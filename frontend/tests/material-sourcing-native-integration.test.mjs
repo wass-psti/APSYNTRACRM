@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {renderNativeMaterialSourcing,nativeColumns} from '../apps/MaterialSourcing/native-screen.js';
+import {renderNativeMaterialSourcing,nativeColumns,loadRequestorAccountNames} from '../apps/MaterialSourcing/native-screen.js';
 import {fixture,workspaceId,id} from '../../scripts/fixtures/cp-ms-crm-03-fixture.mjs';
 const render=(detail=fixture(),filters={},options={})=>renderNativeMaterialSourcing(detail,filters,new Date('2026-11-27T12:00:00Z'),{workspaceId,canCreate:true,...options});
 test('native route uses reconciled UUID records and approved wide-table field order',()=>{
@@ -100,13 +100,38 @@ test('operational columns expose saved selling and VAT totals without restoring 
 
 test('operational columns use original creator identity and shared FOREX references',()=>{
  const detail=fixture();const creator=id(901);detail.items[0].created_by=creator;detail.items[0].updated_by=id(902);
+ detail.members=[{user_id:creator,display_name:'Original & Creator'},{user_id:id(902),display_name:'Latest Editor'}];
  const html=render(detail,{}, {automatic:true});
  const keys=[...html.matchAll(/<th scope="col" data-ms-col="([^"]+)"/g)].map(m=>m[1]);
  assert.deepEqual(keys.slice(0,4),['name','created','selling','requestor']);
- assert.match(html,new RegExp('data-ms-col="requestor"[^>]*>'+creator+'</td>'));
- assert.doesNotMatch(html,new RegExp(id(902)));
+ assert.match(html,/data-ms-col="requestor">Requestor Account Name<\/th>/);
+ assert.match(html,/data-ms-col="requestor"[^>]*>Original &amp; Creator<\/td>/);
+ assert.doesNotMatch(html,new RegExp(creator));
+ assert.doesNotMatch(html,/Latest Editor/);
  assert.match(html,/data-ms-reference-rate="usd"/);assert.match(html,/data-ms-reference-rate="eur"/);
  assert.doesNotMatch(html,/data-ms-commercial="(?:requestor|usd|eur)"/);
  assert.match(html,/actual saved exchange rates remain in pricing history/);
  assert.doesNotMatch(render(detail),new RegExp(creator));
+});
+
+test('missing creator labels never show an account UUID or guess another user; existing directory resolves only exact IDs',async()=>{
+ const detail=fixture(),creator=id(901),other=id(902);detail.items[0].created_by=creator;detail.members=[{user_id:other,display_name:'Other person'}];
+ const html=render(detail,{}, {automatic:true});
+ assert.match(html,/data-ms-col="requestor"[^>]*>Account name unavailable<\/td>/);
+ assert.doesNotMatch(html,/Other person/);
+ const cell={dataset:{msRequestorId:creator},isConnected:true,textContent:'Account name unavailable'};
+ const host={isConnected:true,querySelectorAll:()=>[cell]};
+ let calls=0,current=true;
+ const api={rpc:async(name,args)=>{calls++;assert.equal(name,'material_request_hub_directory');assert.deepEqual(args,{p_workspace_id:workspaceId});return [{id:other,name:'Wrong account'},{id:creator,name:'Original <Creator>'}];}};
+ await loadRequestorAccountNames(host,{api,workspaceId,isCurrent:()=>current});
+ assert.equal(cell.textContent,'Original <Creator>');assert.equal(calls,1);
+ cell.textContent='Account name unavailable';
+ await loadRequestorAccountNames(host,{api:{rpc:async()=>{current=false;return [{id:creator,name:'Late account'}];}},workspaceId,isCurrent:()=>current});
+ assert.equal(cell.textContent,'Account name unavailable');
+ current=true;
+ await loadRequestorAccountNames(host,{api:{rpc:async()=>{throw Error('unavailable');}},workspaceId,isCurrent:()=>current});
+ assert.equal(cell.textContent,'Account name unavailable');
+ await loadRequestorAccountNames(host,{api:{rpc:async()=>[{id:creator,name:'unknown@example.test',email:'unknown@example.test'}]},workspaceId,isCurrent:()=>true});
+ assert.equal(cell.textContent,'Account name unavailable');
+ await loadRequestorAccountNames({...host,querySelectorAll:()=>[]},{api,workspaceId,isCurrent:()=>true});assert.equal(calls,1);
 });

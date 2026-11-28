@@ -423,6 +423,7 @@ try{
   const root=document.querySelector('.main-content');
   detail.items[0].created_by=userId;
   detail.items[0].updated_by='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa99';
+  detail.members=[{user_id:userId,display_name:'Original Creator'},{user_id:detail.items[0].updated_by,display_name:'Latest Editor'}];
   root.innerHTML=native.renderNativeMaterialSourcing(detail,{},new Date(),{workspaceId,canCreate:true,automatic:true});
   const list=root.querySelector('.ms-native-sourcing'),itemId=detail.items[0].id;
   const pair={boardId:'3419881a-a980-4df4-89de-28a467955148',workspaceId,provider:'CRM FOREX board',
@@ -471,7 +472,8 @@ try{
  check(await page.locator('.ms-native-sourcing [data-ms-col="legacySelling"]').count()===0,'operational table does not confuse legacy manual price with calculated price');
  check(await page.locator('[data-ms-financial-value="usd"]').textContent()==='64.25000000','automatic board rate is independent of saved pricing');
  check(await page.locator('.ms-native-sourcing thead th[data-ms-col]').nth(2).getAttribute('data-ms-col')==='selling','selling immediately follows Created');
- check(await page.locator('.ms-native-sourcing tr[data-ms-item]').first().locator('[data-ms-col="requestor"]').textContent()===userId,'original creator account ID, not latest editor');
+ check(await page.locator('.ms-native-sourcing th[data-ms-col="requestor"]').textContent()==='Requestor Account Name','requestor account name heading');
+ check(await page.locator('.ms-native-sourcing tr[data-ms-item]').first().locator('[data-ms-col="requestor"]').textContent()==='Original Creator','original creator account name, not latest editor or UUID');
  for(const [key,rate] of [['usd','64.25000000'],['eur','71.49000000']]){
   const values=await page.locator('[data-ms-reference-rate="'+key+'"]').allTextContents();
   check(values.length>0&&values.every(v=>v===rate),'every '+key+' cell matches current Key Metrics');

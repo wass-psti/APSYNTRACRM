@@ -29,7 +29,7 @@ export const nativeColumns=Object.freeze([
 export const operationalColumns=Object.freeze(nativeColumns.filter(([key])=>key!=='legacySelling').flatMap(column=>{
  const [key]=column;
  if(key==='created')return [column,['selling','Selling VAT-ex/unit','derived']];
- if(key==='requestor')return [[key,'Requestor ID','creator']];
+ if(key==='requestor')return [[key,'Requestor Account Name','creator']];
  if(key==='shipping')return [[key,'Shipping/unit','commercial']];
  if(key==='usd')return [[key,'Stored USD rate','reference-rate']];
  if(key==='eur')return [[key,'Stored EUR rate','reference-rate']];
@@ -57,11 +57,13 @@ function publicCell(record,key){
  if(value?.state!=='present')return {display:'—',sort:'',title:value?.state==='unsupported'?'Historical value requires reconciliation':value?.state==='unavailable'?'Field unavailable':'Not recorded'};
  return {display:value.value,sort:value.value,title:'Stored board value'};
 }
-function rowMarkup(record,overdue,canArchive,automatic=false,creatorId=null){
+// Account labels are presentation only; the persisted creator ID is never replaced.
+const accountName=value=>typeof value==='string'&&value.trim()?value.trim():null;
+function rowMarkup(record,overdue,canArchive,automatic=false,creatorId=null,creatorName=null){
  return '<tr data-ms-item="'+escape(record.id)+'">'+(automatic?operationalColumns:nativeColumns).map(([key,,kind])=>{
   if(key==='name')return '<td data-ms-col="name" data-ms-sort="'+escape(record.name)+'"><button type="button" class="mrh-part-link" data-action="board-item-detail" data-id="'+escape(record.id)+'">'+escape(record.name)+'</button>'+(automatic?'<span hidden data-ms-auto-commercial data-id="'+escape(record.id)+'"></span>':'<button type="button" class="ms-native-read" data-action="mrh-native-commercial" data-id="'+escape(record.id)+'" aria-label="Load commercial values for '+escape(record.name)+'">Load costs</button><button type="button" class="ms-native-read" data-action="mrh-native-procurement" data-id="'+escape(record.id)+'" data-material="'+escape(record.name)+'" aria-label="Open procurement for '+escape(record.name)+'">RFQ &amp; procurement</button>')+(canArchive?'<button type="button" class="ms-native-read" data-action="mrh-native-archive" data-id="'+escape(record.id)+'" aria-label="Archive material '+escape(record.name)+'">Archive</button>':'')+'<span class="ms-native-row-status" data-ms-row-status role="status"></span><small class="ms-native-row-status" data-ms-pricing-state>Pricing not loaded</small>'+(automatic?'':'<small class="ms-native-row-status">Calculated selling (VAT-ex/unit): <span data-ms-derived="selling">—</span></small>')+'</td>';
   if(key==='created')return '<td data-ms-col="created" data-ms-sort="'+escape(record.createdAt||'')+'">'+escape(date(record.createdAt))+'</td>';
-  if(kind==='creator')return '<td data-ms-col="requestor" title="Original item creator account ID">'+escape(creatorId||'—')+'</td>';
+  if(kind==='creator')return '<td data-ms-col="requestor"'+(creatorId&&!creatorName?' data-ms-requestor-id="'+escape(creatorId)+'"':'')+' title="Original item creator account name">'+escape(creatorName||(creatorId?'Account name unavailable':'—'))+'</td>';
   if(kind==='reference-rate')return '<td data-ms-col="'+key+'" data-ms-reference-rate="'+key+'" title="Current FOREX reference rate; saved rates remain in pricing history">—</td>';
   if(kind==='commercial')return '<td data-ms-col="'+key+'" data-ms-commercial="'+key+'" title="Stored material cost">—</td>';
   if(kind==='derived')return '<td data-ms-col="'+key+'" data-ms-derived="'+key+'" title="Saved authoritative pricing">—</td>';
@@ -90,6 +92,7 @@ export function renderNativeMaterialSourcing(detail,filters={},now=new Date(),op
  const all=materialTrackerRows(detail,{today:now}),shown=filterMaterialTrackerRows(all,filters);
  const byId=new Map(projection.records.map(record=>[record.id,record]));
  const creatorById=new Map(detail.items.map(item=>[item.id,item.created_by]));
+ const accountNames=new Map((detail.members||[]).map(member=>[member.user_id,accountName(member.display_name)]));
  const records=shown.map(row=>({record:byId.get(row.id),overdue:row.overdue})).filter(x=>x.record);
  const local=all.filter(row=>row.source==='Local').length,imported=all.filter(row=>row.source==='Import').length,unknown=all.length-local-imported;
  const heading=projection.itemsComplete?'Total items':'Loaded items';
@@ -124,7 +127,7 @@ export function renderNativeMaterialSourcing(detail,filters={},now=new Date(),op
  '<button type="button" class="mrh-export-csv" data-action="mrh-export-csv" title="Export only loaded public fields">⇩ Export CSV</button><span class="mrh-loaded-count" role="status">'+records.length+' of '+all.length+' loaded</span></div>'+
  '<div class="ms-native-table-scroll mrh-tracker-table-scroll" role="region" aria-label="Horizontally scrollable materials table" tabindex="0"><table class="ms-native-table mrh-tracker-table"><thead><tr>'+headings+'</tr></thead><tbody>'+
  '<tr class="mrh-group-row"><th scope="rowgroup" colspan="'+columns.length+'">◇ '+escape(projection.records[0]?.group||'Main group')+' <span class="mrh-group-count">'+fmt(all.length)+'</span></th></tr>'+
- (records.length?records.map(({record,overdue})=>rowMarkup(record,overdue,options.canCreate===true,automatic,creatorById.get(record.id))).join(''):'<tr><td colspan="'+columns.length+'">No matching materials in the authorized board.</td></tr>')+'</tbody></table></div></div>'+
+ (records.length?records.map(({record,overdue})=>rowMarkup(record,overdue,options.canCreate===true,automatic,creatorById.get(record.id),accountNames.get(creatorById.get(record.id)))).join(''):'<tr><td colspan="'+columns.length+'">No matching materials in the authorized board.</td></tr>')+'</tbody></table></div></div>'+
  '<details class="ms-native-surface" aria-label="Archived materials"><summary>Archived materials ('+fmt(archivedRows.length)+(projection.itemsComplete?'':' loaded')+')</summary>'+
  (archivedRows.length?'<ul>'+archivedRows.map(row=>'<li>'+escape(row.title)+' · Archived '+escape(date(row.archived_at))+' '+(options.canCreate===true?'<button type="button" class="secondary" data-action="mrh-native-restore" data-id="'+escape(row.id)+'" aria-label="Restore material '+escape(row.title)+'">Restore</button>':'')+'</li>').join('')+'</ul>':'<p>No archived Main group materials in the loaded records.</p>')+'</details>')+
  '<p class="ms-native-note">'+(automatic?'Totals reflect saved pricing. Stored USD/EUR rate columns show current Key Metrics FOREX references; the actual saved exchange rates remain in pricing history. Commercial values are not included in public CSV.':'Main group is preserved. Load costs reads only the selected item through the existing signed contract. Stored manual selling prices remain separate from calculated pricing. Refresh pricing for board-wide saved calculations. Bulk Import reviews CSV/XLSX rows before creating materials. Commercial values are not included in public CSV.')+'</p></div></section>';
@@ -171,6 +174,22 @@ export async function loadNativeCommercialRow(button,{api,auth,workspaceId,board
  }finally{if(current())button.disabled=false;}
 }
 
+// The already-authorized MRH directory covers eligible creators not in the board shell.
+// No additional request when all names were resolved during initial rendering.
+export async function loadRequestorAccountNames(host,{api,workspaceId,isCurrent}){
+ const cells=[...host.querySelectorAll('[data-ms-requestor-id]')];
+ if(!cells.length||!host.isConnected||!isCurrent())return;
+ try{
+  const members=await api.rpc('material_request_hub_directory',{p_workspace_id:workspaceId});
+  if(!host.isConnected||!isCurrent()||!Array.isArray(members))return;
+  const names=new Map(members.map(member=>[member.id,member.name===member.email?null:accountName(member.name)]));
+  for(const cell of cells){
+   const name=names.get(cell.dataset.msRequestorId);
+   if(name&&cell.isConnected)cell.textContent=name;
+  }
+ }catch{/* Keep the explicit unavailable label; commercial reads continue independently. */}
+}
+
 // Bounded concurrent signed reads; no durable cache or new permission.
 export async function loadOperationalCommercial(host,scope){
  const rows=[...host.querySelectorAll('[data-ms-auto-commercial]')];
@@ -180,5 +199,5 @@ export async function loadOperationalCommercial(host,scope){
    const row=rows[next++];await loadNativeCommercialRow(row,scope);
   }
  }
- await Promise.all(Array.from({length:Math.min(3,rows.length)},worker));
+ await Promise.all([loadRequestorAccountNames(host,scope),...Array.from({length:Math.min(3,rows.length)},worker)]);
 }
