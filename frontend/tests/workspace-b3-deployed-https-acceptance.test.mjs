@@ -145,12 +145,22 @@ test('Cloudflare preview uses the same pinned signed-read endpoint, rejects unap
 });
 
 
-test('Watchdog preview diagnostic uses pinned endpoint; production origin remains excluded',async()=>{
+test('Watchdog preview diagnostic uses pinned endpoint; lookalike production origin remains excluded',async()=>{
  const f=fixture();
  const r=await runWs02dB3DeployedHttpsAcceptance({...f,origin:'https://apsyntracrm-preview.watchdog-521.workers.dev'});
  assert.equal(r.status,'PASS');
  assert.deepEqual(f.count(),{calls:2,sends:1});
  const denied=fixture();
- assert.equal((await runWs02dB3DeployedHttpsAcceptance({...denied,origin:'https://apsyntracrm.watchdog-521.workers.dev'})).stage,'prerequisite');
+ assert.equal((await runWs02dB3DeployedHttpsAcceptance({...denied,origin:'https://apsyntracrm.watchdog-521.workers.dev.evil.invalid'})).stage,'prerequisite');
  assert.equal(denied.count().sends,0);
+});
+
+
+test('Watchdog production diagnostic retains the pinned signed endpoint',async()=>{
+ const f=fixture();
+ const r=await runWs02dB3DeployedHttpsAcceptance({...f,origin:'https://apsyntracrm.watchdog-521.workers.dev'});
+ assert.equal(r.status,'PASS');
+ assert.deepEqual(f.count(),{calls:2,sends:1});
+ const blocked=fixture({response:Response.json({status:'BLOCKED'},{status:401})});
+ assert.equal((await runWs02dB3DeployedHttpsAcceptance({...blocked,origin:'https://apsyntracrm.watchdog-521.workers.dev'})).status,'BLOCKED');
 });

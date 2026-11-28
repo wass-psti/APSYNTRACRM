@@ -151,9 +151,27 @@ test('Watchdog preview preserves exact CORS and workspace-bound signed read',asy
  assert.equal(response.status,200);
  assert.equal(response.headers.get('access-control-allow-origin'),preview);
  assert.equal((await response.json()).moduleProbeCount,12);
- for(const origin of [preview+'.evil.invalid','https://apsyntracrm.watchdog-521.workers.dev']){
+ for(const origin of [preview+'.evil.invalid','https://apsyntracrm.watchdog-521.workers.dev.evil.invalid']){
   const denied=await run(request('OPTIONS',token,origin));
   assert.equal(denied.status,403);
   assert.equal(denied.headers.get('access-control-allow-origin'),null);
  }
+});
+
+
+test('Watchdog production preserves signed reads and exact CORS',async()=>{
+ const production='https://apsyntracrm.watchdog-521.workers.dev';
+ const {calls,run}=fixture();
+ const options=await run(request('OPTIONS',token,production));
+ assert.equal(options.status,200);
+ assert.equal(options.headers.get('access-control-allow-origin'),production);
+ assert.deepEqual(calls,{auth:0,context:0,modules:[]});
+ const response=await run(request('GET',token,production));
+ assert.equal(response.status,200);
+ assert.equal(response.headers.get('access-control-allow-origin'),production);
+ assert.equal((await response.json()).moduleProbeCount,12);
+ assert.equal((await run(request('GET','',production))).status,401);
+ const denied=await run(request('OPTIONS',token,production+'.evil.invalid'));
+ assert.equal(denied.status,403);
+ assert.equal(denied.headers.get('access-control-allow-origin'),null);
 });

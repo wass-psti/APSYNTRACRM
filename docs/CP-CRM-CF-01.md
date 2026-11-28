@@ -198,3 +198,28 @@ reuse OAuth, enable the old account variables or modify production. Provision
 an individual Worker Editor token for apsyntracrm-preview where available;
 never grant account-wide write access merely to make CI pass. A successful
 isolated candidate workflow is not proof of automatic delivery.
+
+## CP-CRM-CF-02A.3 — production hostname reconciliation
+
+Observed 2026-11-29 Manila: the active Worker named apsyntracrm now has
+former preview version 1f49f2c2-6954-49a5-84f9-0ee5492e1c77 and its
+prior preview deployment history. The named preview Worker returns API
+10007 and HTTP 404. Production root redirects to /APSYNTRACRM/ (200),
+with four representative frontend assets byte-identical to commit
+0d384aa93af22bb621a50f3c44b0db746f31aed1. No Worker change was made by this checkpoint. The exact
+cause of the external target change is not established. The previously
+exported original placeholder source and configuration remain checksum-valid;
+its version is not assumed to exist in the current Worker history.
+Temporarily set CF_WATCHDOG_PREVIEW_AUTO_DEPLOY=false to avoid attempting
+an unintended recreation of the missing preview or targeting production.
+Do not re-enable or retarget deployment until the intended topology and
+credential scope are explicitly confirmed. The existing live release stays
+unchanged. All six Edge functions rejected https://apsyntracrm.watchdog-521.workers.dev (403).
+All 27 live bundle file instances matched the repository baseline, with
+existing JWT flags unchanged. Candidate adds only the exact production
+origin, retaining previously supported origins and denial of lookalikes.
+Production Edge activation requires explicit approval; no SQL migrations,
+auth changes, or training-related dependencies. After activation, verify all
+origins and signed browser functionality; do not equate a rendered overview
+with signed write or attachment/PDF acceptance. Reconcile Auth redirect URL
+configuration if an actual login/recovery/invitation redirect is required.
