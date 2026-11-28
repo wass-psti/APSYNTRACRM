@@ -1,4 +1,5 @@
 // Signed, board-wide financial read. No browser arithmetic, durable cache or writes.
+import {readForexBoardRates,describeForexBoard} from './forex-board.js?v=cp-ms-crm-06a1';
 const states=['current','missing','stale','partial','incomplete','unavailable'];
 const labels={current:'Current saved pricing',missing:'No saved pricing',stale:'Stale pricing — save again',partial:'Partial pricing',incomplete:'Incomplete pricing',unavailable:'Pricing unavailable'};
 const decimal=value=>typeof value==='string'&&/^(0|[1-9][0-9]*)([.][0-9]+)?$/.test(value);
@@ -67,4 +68,23 @@ export async function loadBoardPricing(button,{api,boardId,workspaceId,isCurrent
   if(current()){clearProjection(host);put(host,'[data-ms-pricing-status]','Authoritative pricing unavailable. Retry after activation or refresh.');}
   return false;
  }finally{if(current())button.disabled=false;}
+}
+
+// Read saved totals and current reference rates independently.
+export async function loadOperationalBoardPricing(host,{api,boardId,workspaceId,isCurrent}){
+ const current=()=>host.isConnected&&isCurrent();
+ if(!current())return false;
+ const [pricing,forex]=await Promise.allSettled([
+  api.rpc('mrh_pricing_board_projection',{p_board_id:boardId}).then(data=>validateBoardPricing(data,{boardId,workspaceId})),
+  readForexBoardRates(api,boardId,workspaceId)
+ ]);
+ if(!current())return false;
+ if(pricing.status==='fulfilled'){paintBoardPricing(host,pricing.value);put(host,'[data-ms-pricing-status]','');}
+ else{clearProjection(host);put(host,'[data-ms-pricing-status]','Saved pricing unavailable.');}
+ for(const el of host.querySelectorAll('[data-ms-financial-value]')){
+  const key=el.dataset.msFinancialValue;
+  if(['usd','eur'].includes(key))el.textContent=forex.status==='fulfilled'?forex.value[key].rate:'—';
+ }
+ put(host,'[data-ms-fx-summary]',forex.status==='fulfilled'?describeForexBoard(forex.value):'FOREX board rates unavailable.');
+ return pricing.status==='fulfilled'&&forex.status==='fulfilled';
 }
