@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {id,userId,workspaceId} from '../../scripts/fixtures/cp-ms-crm-03-fixture.mjs';
-import {compareProcurementQuotes,readProcurement,applyProcurementCommand} from '../apps/MaterialSourcing/procurement-contract.js';
+import {compareProcurementQuotes,compareProcurementQuotesPhp,readProcurementComparisonForex,readProcurement,applyProcurementCommand} from '../apps/MaterialSourcing/procurement-contract.js';
 const itemId=id(700),rfqId=id(701),operationId=id(702);
 const q={id:id(703),revision:1,quantity:'5',unit_price:'100.25',shipping_total:'10.25',currency:'PHP',shipping_currency:'PHP',tax_basis:'tax_exclusive',issued_on:'2026-11-28',valid_until:'2026-12-31'};
 const q2={...q,id:id(704),unit_price:'99.75'};
@@ -49,5 +49,29 @@ test('invalid selection revision and wrong material page fail closed',async()=>{
 test('route departure prevents mutation and readback',async()=>{
  const f=fixture();
  await assert.rejects(applyProcurementCommand({...f.scope,isCurrent:()=>false},command),/view changed/);
+ assert.equal(f.calls.filter(c=>c[0]==='mrh_procurement_apply').length,0);
+});
+
+const forex={boardId:'3419881a-a980-4df4-89de-28a467955148',workspaceId,provider:'CRM FOREX board',usd:{itemId:id(900),rate:'64.25000000',date:'2026-10-19'},eur:{itemId:id(901),rate:'71.49000000',date:'2026-11-29'}};
+const mixed={...q,quantity:'10',unit_price:'100',shipping_total:'200',currency:'USD',shipping_currency:'USD'};
+const mixed2={...q2,quantity:'10',unit_price:'95',shipping_total:'150',currency:'EUR',shipping_currency:'EUR'};
+const mixed3={...q,id:id(705),quantity:'10',unit_price:'7000',shipping_total:'5000'};
+const phpOptions={asOf:'2026-11-29',forex,workspaceId};
+test('same observations normalize cross-currency quoted totals with freight once',()=>{
+ const result=compareProcurementQuotesPhp([mixed,mixed2,mixed3],phpOptions);
+ assert.deepEqual(result.totals.map(t=>t.quotedTotal),['75000.00','77100.00','78639.00']);
+ assert.equal(result.forex,forex);
+ assert.equal(compareProcurementQuotesPhp([{...mixed,shipping_currency:'EUR'},mixed2],phpOptions).totals[0].quotedTotal,'78548.00');
+});
+test('mixed tax basis, quantity, expired and invalid terms cannot rank',()=>{
+ for(const patch of [{tax_basis:'tax_inclusive'},{quantity:'9'},{valid_until:'2026-11-28'},{currency:'GBP'},{shipping_currency:'GBP'},{valid_until:'2026-02-31'}])
+  assert.equal(compareProcurementQuotesPhp([mixed,{...mixed2,...patch}],phpOptions).comparable,false);
+ assert.throws(()=>compareProcurementQuotesPhp([mixed,mixed2],{...phpOptions,workspaceId:id(999)}));
+});
+test('comparison rate read uses existing signed FOREX RPC only',async()=>{
+ const f=fixture(),original=f.scope.api.rpc;
+ f.scope.api.rpc=async(name,args)=>{if(name==='mrh_read_forex_board_rates'){f.calls.push([name,args]);return forex;}return original(name,args);};
+ assert.deepEqual(await readProcurementComparisonForex(f.scope),forex);
+ assert.equal(f.calls.filter(c=>c[0]==='mrh_read_forex_board_rates').length,1);
  assert.equal(f.calls.filter(c=>c[0]==='mrh_procurement_apply').length,0);
 });

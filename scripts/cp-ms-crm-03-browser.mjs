@@ -420,6 +420,8 @@ try{
  await page.waitForFunction(()=>document.querySelector('#operational-pricing-fixture [data-pricing-field="usd"]')?.value==='64.25000000');
  check(await page.locator('.ms-native-sourcing [data-action="mrh-native-pricing"],.ms-native-sourcing [data-action="mrh-native-commercial"],.ms-native-sourcing [data-action="mrh-native-procurement"]').count()===0,'operational list removes manual controls');
  check(await page.locator('.ms-native-sourcing [aria-label="Authoritative financial totals"],.ms-native-sourcing [data-ms-coverage],.ms-native-sourcing [data-ms-financial-value="shipping"],.ms-native-sourcing [data-ms-financial-value="landed"],.ms-native-sourcing [data-ms-financial-value="sellingVatIn"]').count()===0,'operational list omits redundant pricing summary');
+ check(await page.locator('.ms-native-sourcing th[data-ms-col="selling"],.ms-native-sourcing th[data-ms-col="vatIn"]').count()===2,'operational calculated selling columns');
+ check(await page.locator('.ms-native-sourcing [data-ms-col="legacySelling"]').count()===0,'operational table does not confuse legacy manual price with calculated price');
  check(await page.locator('[data-ms-financial-value="usd"]').textContent()==='64.25000000','automatic board rate is independent of saved pricing');
  check(await operational.locator('[data-pricing-load],[data-pricing-fetch],[data-pricing-fx]').count()===0,'operational detail removes manual load/capture/selector');
  check(await operational.locator('[data-pricing-field="usd"]').getAttribute('readonly')!==null,'board FX is read-only');

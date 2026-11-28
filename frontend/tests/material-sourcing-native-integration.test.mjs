@@ -89,3 +89,11 @@ test('live Pages hash smoke covers all three native runtime assets',()=>{
  for(const name of ['native-screen.js','native-screen.css','reconcile.js'])
   assert.ok(smoke.includes('frontend/apps/MaterialSourcing/'+name));
 });
+
+test('operational columns expose saved selling and VAT totals without restoring the summary or legacy price',()=>{
+ const html=render(fixture(),{}, {automatic:true});
+ assert.match(html,/data-ms-col="selling"[^>]*data-ms-derived="selling"/);
+ assert.match(html,/data-ms-col="vatIn"[^>]*data-ms-derived="vatIn"/);
+ assert.doesNotMatch(html,/data-ms-col="legacySelling"|Authoritative financial totals/);
+ assert.match(html,/Shipping\/unit/);
+});

@@ -25,6 +25,15 @@ export const nativeColumns=Object.freeze([
  ['landed','Landed cost','derived'],['totalLanded','Total landed','derived'],
  ['leadWeeks','Lead (wks)','public'],['requiredDate','Date required','public']
 ]);
+// Production columns: saved calculated prices, not legacy manual selling values.
+export const operationalColumns=Object.freeze(nativeColumns.filter(([key])=>key!=='legacySelling').flatMap(column=>{
+ const [key]=column;
+ if(key==='shipping')return [[key,'Shipping/unit','commercial']];
+ if(key==='usd')return [[key,'Stored USD rate','commercial']];
+ if(key==='eur')return [[key,'Stored EUR rate','commercial']];
+ if(key==='totalLanded')return [column,['selling','Selling VAT-ex/unit','derived'],['vatIn','Total selling VAT-in','derived']];
+ return [column];
+}));
 const moneyKeys=new Set(['legacySelling','buyingPrice','shipping','usd','eur']);
 function card(label,value,icon,note='',sourceFilter=null,financialKey=null){
  const tag=sourceFilter?'button':'article';
@@ -47,8 +56,8 @@ function publicCell(record,key){
  return {display:value.value,sort:value.value,title:'Stored board value'};
 }
 function rowMarkup(record,overdue,canArchive,automatic=false){
- return '<tr data-ms-item="'+escape(record.id)+'">'+nativeColumns.map(([key,,kind])=>{
-  if(key==='name')return '<td data-ms-col="name" data-ms-sort="'+escape(record.name)+'"><button type="button" class="mrh-part-link" data-action="board-item-detail" data-id="'+escape(record.id)+'">'+escape(record.name)+'</button>'+(automatic?'<span hidden data-ms-auto-commercial data-id="'+escape(record.id)+'"></span>':'<button type="button" class="ms-native-read" data-action="mrh-native-commercial" data-id="'+escape(record.id)+'" aria-label="Load commercial values for '+escape(record.name)+'">Load costs</button><button type="button" class="ms-native-read" data-action="mrh-native-procurement" data-id="'+escape(record.id)+'" data-material="'+escape(record.name)+'" aria-label="Open procurement for '+escape(record.name)+'">RFQ &amp; procurement</button>')+(canArchive?'<button type="button" class="ms-native-read" data-action="mrh-native-archive" data-id="'+escape(record.id)+'" aria-label="Archive material '+escape(record.name)+'">Archive</button>':'')+'<span class="ms-native-row-status" data-ms-row-status role="status"></span><small class="ms-native-row-status" data-ms-pricing-state>Pricing not loaded</small><small class="ms-native-row-status">Calculated selling (VAT-ex/unit): <span data-ms-derived="selling">—</span></small></td>';
+ return '<tr data-ms-item="'+escape(record.id)+'">'+(automatic?operationalColumns:nativeColumns).map(([key,,kind])=>{
+  if(key==='name')return '<td data-ms-col="name" data-ms-sort="'+escape(record.name)+'"><button type="button" class="mrh-part-link" data-action="board-item-detail" data-id="'+escape(record.id)+'">'+escape(record.name)+'</button>'+(automatic?'<span hidden data-ms-auto-commercial data-id="'+escape(record.id)+'"></span>':'<button type="button" class="ms-native-read" data-action="mrh-native-commercial" data-id="'+escape(record.id)+'" aria-label="Load commercial values for '+escape(record.name)+'">Load costs</button><button type="button" class="ms-native-read" data-action="mrh-native-procurement" data-id="'+escape(record.id)+'" data-material="'+escape(record.name)+'" aria-label="Open procurement for '+escape(record.name)+'">RFQ &amp; procurement</button>')+(canArchive?'<button type="button" class="ms-native-read" data-action="mrh-native-archive" data-id="'+escape(record.id)+'" aria-label="Archive material '+escape(record.name)+'">Archive</button>':'')+'<span class="ms-native-row-status" data-ms-row-status role="status"></span><small class="ms-native-row-status" data-ms-pricing-state>Pricing not loaded</small>'+(automatic?'':'<small class="ms-native-row-status">Calculated selling (VAT-ex/unit): <span data-ms-derived="selling">—</span></small>')+'</td>';
   if(key==='created')return '<td data-ms-col="created" data-ms-sort="'+escape(record.createdAt||'')+'">'+escape(date(record.createdAt))+'</td>';
   if(kind==='commercial')return '<td data-ms-col="'+key+'" data-ms-commercial="'+key+'" title="Stored material cost">—</td>';
   if(kind==='derived')return '<td data-ms-col="'+key+'" data-ms-derived="'+key+'" title="Saved authoritative pricing">—</td>';
@@ -81,7 +90,8 @@ export function renderNativeMaterialSourcing(detail,filters={},now=new Date(),op
  const heading=projection.itemsComplete?'Total items':'Loaded items';
  const filterOptions=[['all','All sources'],['Local','Local'],['Import','Import'],['Unknown','Unspecified']];
  const metricFilter=source=>adding?null:{source,active:filters.source===source};
- const headings=nativeColumns.map(([key,label,kind])=>'<th scope="col" data-ms-col="'+key+'">'+
+ const columns=automatic?operationalColumns:nativeColumns;
+ const headings=columns.map(([key,label,kind])=>'<th scope="col" data-ms-col="'+key+'">'+
  (kind==='identity'||kind==='public'?'<button type="button" data-action="mrh-native-sort" data-column="'+key+'" aria-label="Sort by '+escape(label)+'">'+escape(label)+' <span aria-hidden="true">↕</span></button>':escape(label))+'</th>').join('');
  return '<section class="mrh-tracker ms-native-sourcing" aria-label="Material Sourcing application">'+
  '<header class="ms-native-header"><div class="ms-native-brand"><span class="ms-native-logo" aria-hidden="true">◈</span><div><h2>Material Sourcing</h2><p>Procurement tracking &amp; material management</p></div></div>'+
@@ -108,8 +118,8 @@ export function renderNativeMaterialSourcing(detail,filters={},now=new Date(),op
  '<label class="mrh-tracker-overdue"><input type="checkbox" id="mrh-tracker-overdue"'+(filters.overdue?' checked':'')+'> Overdue</label>'+
  '<button type="button" class="mrh-export-csv" data-action="mrh-export-csv" title="Export only loaded public fields">⇩ Export CSV</button><span class="mrh-loaded-count" role="status">'+records.length+' of '+all.length+' loaded</span></div>'+
  '<div class="ms-native-table-scroll mrh-tracker-table-scroll" role="region" aria-label="Horizontally scrollable materials table" tabindex="0"><table class="ms-native-table mrh-tracker-table"><thead><tr>'+headings+'</tr></thead><tbody>'+
- '<tr class="mrh-group-row"><th scope="rowgroup" colspan="'+nativeColumns.length+'">◇ '+escape(projection.records[0]?.group||'Main group')+' <span class="mrh-group-count">'+fmt(all.length)+'</span></th></tr>'+
- (records.length?records.map(({record,overdue})=>rowMarkup(record,overdue,options.canCreate===true,automatic)).join(''):'<tr><td colspan="'+nativeColumns.length+'">No matching materials in the authorized board.</td></tr>')+'</tbody></table></div></div>'+
+ '<tr class="mrh-group-row"><th scope="rowgroup" colspan="'+columns.length+'">◇ '+escape(projection.records[0]?.group||'Main group')+' <span class="mrh-group-count">'+fmt(all.length)+'</span></th></tr>'+
+ (records.length?records.map(({record,overdue})=>rowMarkup(record,overdue,options.canCreate===true,automatic)).join(''):'<tr><td colspan="'+columns.length+'">No matching materials in the authorized board.</td></tr>')+'</tbody></table></div></div>'+
  '<details class="ms-native-surface" aria-label="Archived materials"><summary>Archived materials ('+fmt(archivedRows.length)+(projection.itemsComplete?'':' loaded')+')</summary>'+
  (archivedRows.length?'<ul>'+archivedRows.map(row=>'<li>'+escape(row.title)+' · Archived '+escape(date(row.archived_at))+' '+(options.canCreate===true?'<button type="button" class="secondary" data-action="mrh-native-restore" data-id="'+escape(row.id)+'" aria-label="Restore material '+escape(row.title)+'">Restore</button>':'')+'</li>').join('')+'</ul>':'<p>No archived Main group materials in the loaded records.</p>')+'</details>')+
  '<p class="ms-native-note">'+(automatic?'Totals reflect saved pricing. Commercial values are not included in public CSV.':'Main group is preserved. Load costs reads only the selected item through the existing signed contract. Stored manual selling prices remain separate from calculated pricing. Refresh pricing for board-wide saved calculations. Bulk Import reviews CSV/XLSX rows before creating materials. Commercial values are not included in public CSV.')+'</p></div></section>';
