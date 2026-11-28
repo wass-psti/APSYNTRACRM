@@ -135,7 +135,7 @@ export function sortNativeMaterials(button){
 /** Explicit signed single-item request. Never cache or persist commercial values. */
 export async function loadNativeCommercialRow(button,{api,auth,workspaceId,boardId,isCurrent}){
  const row=button.closest('tr[data-ms-item]'),itemId=button.dataset.id;
- if(!row||row.dataset.msItem!==itemId||button.disabled||!isCurrent())return false;
+ if(!row||row.dataset.msItem!==itemId||(button.disabled&&!button.hasAttribute?.('data-ms-auto-commercial'))||!isCurrent())return false;
  const status=row.querySelector('[data-ms-row-status]');
  const current=()=>row.isConnected&&button.isConnected&&isCurrent();
  const clear=()=>{for(const cell of row.querySelectorAll('[data-ms-commercial]')){cell.textContent='—';cell.title='Stored material cost';}};
