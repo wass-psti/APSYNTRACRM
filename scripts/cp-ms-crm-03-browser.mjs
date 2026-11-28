@@ -209,8 +209,8 @@ try{
  check((await page.evaluate(()=>window.msFixture.quotePricingCounts())).writes===1,'explicit quotation pricing saved exactly once');
  await button('Quotation pricing history').click();
  await workflowPanel.getByRole('heading',{name:'Quotation pricing history',exact:true}).waitFor();
- await workflowPanel.getByText('Synthetic Supplier · QUOTE-B · quotation revision 2',{exact:true}).waitFor();
- check(await workflowPanel.getByText('Synthetic Supplier · QUOTE-B · quotation revision 2',{exact:true}).count()===1,'linked pricing history retains quote revision');
+ await workflowPanel.locator('details > summary').filter({hasText:'Synthetic Supplier · QUOTE-B · quotation revision 2'}).waitFor();
+ check(await workflowPanel.locator('details > summary').filter({hasText:'Synthetic Supplier · QUOTE-B · quotation revision 2'}).count()===1,'linked pricing history retains quote revision');
  console.log('CP_MS_CRM_07_QUOTE_PRICING_BROWSER_PASS');
  await button('Link verified PO references').click();
  await button('Load matching supplier PO records').click();
