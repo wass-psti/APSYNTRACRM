@@ -191,7 +191,7 @@ try{
  await workflowPanel.getByText('Sourcing board permission denied.',{exact:true}).waitFor();
  check(await workflowPanel.locator('tbody tr').count()===0,'signed procurement denial exposes no RFQ records');
  await button('Close procurement').click();await page.evaluate(()=>window.msFixture.allow());
- const projectionButton=page.getByRole('button',{name:'Load / refresh authoritative pricing'});
+ const projectionButton=page.getByRole('button',{name:'Refresh pricing'});
  await projectionButton.click();
  await page.getByText('Authoritative pricing loaded.',{exact:false}).waitFor();
  check(await page.evaluate(()=>window.msFixture.projectionReads())===1,'one board-wide pricing call');
