@@ -368,6 +368,75 @@ try{
  check(await fxHost.locator('[data-pricing-fx]').inputValue()===await page.evaluate(()=>window.mrhFxFixture.snapshotId)&&await fxHost.locator('[data-pricing-field="quantity"]').inputValue()==='7.000001','provider failure preserves previous snapshot and draft');
  check(await page.evaluate(()=>window.mrhFxFixture.attempts())===2,'explicit capture only, no hidden retries or auto-save');
  console.log('CP_MS_CRM_04B5_BROWSER_CAPTURE_SELECTION_PASS');
+ // Production automated entry: no manual load controls or writes on open.
+ await page.evaluate(async({detail,workspaceId,userId,boardId})=>{
+  const native=await import('/frontend/apps/MaterialSourcing/native-screen.js');
+  const pricing=await import('/frontend/apps/MaterialSourcing/pricing-projection.js');
+  const {mountOperationalPricingPanel}=await import('/frontend/apps/MaterialSourcing/operational-pricing-panel.js');
+  const {calculatePricingPreview}=await import('/frontend/apps/MaterialSourcing/pricing-panel.js');
+  const {forexObservationRef}=await import('/frontend/apps/MaterialSourcing/forex-board.js');
+  const root=document.querySelector('.main-content');
+  root.innerHTML=native.renderNativeMaterialSourcing(detail,{},new Date(),{workspaceId,canCreate:true,automatic:true});
+  const list=root.querySelector('.ms-native-sourcing'),itemId=detail.items[0].id;
+  const pair={boardId:'3419881a-a980-4df4-89de-28a467955148',workspaceId,provider:'CRM FOREX board',
+   usd:{itemId:'72b2262e-15a3-4e40-996a-d3be9fc56c8c',date:'2026-10-19',rate:'64.25000000'},
+   eur:{itemId:'331dd991-2a85-4ad1-a7c9-499cf6b21ebd',date:'2026-11-29',rate:'71.49000000'}};
+  const snapshotId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa55',versionId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa56';
+  let snapshot=null,saved=null,writes=0,captures=0,reads=0,commercialReads=0,changed=false;
+  let inputs={quantity:'4',source:'Import',buyingPrice:'120.36',currency:'USD',shipping:'20',shipCurrency:'USD'};
+  const auth={isSignedIn:true,userId,getVerifiedUser:async()=>({id:userId})};
+  const state=fx=>({workspaceId,itemId,fxSnapshotId:fx,public:{quantity:{valueJson:'4'}},private:{buyingPrice:{revision:'1'}}});
+  const api={context:async()=>({user_id:userId,workspace_id:workspaceId,profile:{status:'active'}}),allowed:async()=>true,
+   rpc:async(name,args)=>{
+    if(name==='material_request_hub_bootstrap')return {workspaceId,role:'ADMIN'};
+    if(name==='mrh_read_forex_board_rates'){reads++;return structuredClone(pair);}
+    if(name==='mrh_pricing_board_projection')return {boardId,workspaceId,rows:[{itemId,state:'missing',costs:null}],
+     coverage:{total:1,current:0,missing:1,stale:0,partial:0,incomplete:0,unavailable:0},totals:{buying:null,shipping:null,landed:null,sellingVatIn:null},latestFx:null};
+    if(name==='mrh_sourcing_board_viewer_read'){commercialReads++;return {'Buying Price':{value:120.36,revision:1}};}
+    if(args.p_item!==itemId)throw Error('wrong item');
+    if(name==='mrh_pricing_context')return {workspaceId,itemId,state:state(args.p_fx),inputs,snapshots:snapshot?[snapshot]:[],history:saved?[saved]:[],receipt:args.p_version?saved:null};
+    if(name==='mrh_capture_forex_board_fx'){
+     captures++;if(changed){pair.usd.rate='65.25000000';changed=false;}
+     snapshot={snapshotId,workspaceId,itemId,provider:pair.provider,provenance:'board_reported',usd:pair.usd.rate,eur:pair.eur.rate,
+      observationRef:forexObservationRef(pair),observedAt:'2026-11-28T16:00:00Z',retrievedAt:'2026-11-29T00:00:00Z'};
+     return snapshot;
+    }
+    if(name==='mrh_save_pricing_atomic'){
+     writes++;inputs=args.p_draft;
+     saved={pricingVersionId:versionId,itemId,workspaceId,fxSnapshotId:snapshotId,formulaVersion:'mrh-pricing-v1',
+      recordedAt:'2026-11-29T00:00:00Z',calculation:calculatePricingPreview({...inputs,usd:snapshot.usd,eur:snapshot.eur})};
+     return saved;
+    }
+    throw Error('Unexpected RPC '+name);
+   }};
+  const scope={api,auth,boardId,workspaceId,isCurrent:()=>list.isConnected};
+  await Promise.all([pricing.loadOperationalBoardPricing(list,scope),native.loadOperationalCommercial(list,scope)]);
+  const host=document.createElement('div');host.id='operational-pricing-fixture';root.append(host);
+  mountOperationalPricingPanel(host,{input:{api,auth,workspaceId,boardId,itemId},row:{},cells:{},canEdit:true,
+   isCurrent:()=>host.isConnected,canSave:()=>true,onBusy:()=>{},onSaved:async()=>{}});
+  window.mrhOperationalFixture={counts:()=>({reads,writes,captures,commercialReads}),change:()=>{changed=true;}};
+ },{detail:fixture(),workspaceId,userId,boardId});
+ const operational=page.locator('#operational-pricing-fixture'),opSave=operational.locator('[data-pricing-save]');
+ await page.waitForFunction(()=>document.querySelector('#operational-pricing-fixture [data-pricing-field="usd"]')?.value==='64.25000000');
+ check(await page.locator('.ms-native-sourcing [data-action="mrh-native-pricing"],.ms-native-sourcing [data-action="mrh-native-commercial"],.ms-native-sourcing [data-action="mrh-native-procurement"]').count()===0,'operational list removes manual controls');
+ check(await page.locator('[data-ms-financial-value="usd"]').textContent()==='64.25000000','automatic board rate is independent of saved pricing');
+ check(await operational.locator('[data-pricing-load],[data-pricing-fetch],[data-pricing-fx]').count()===0,'operational detail removes manual load/capture/selector');
+ check(await operational.locator('[data-pricing-field="usd"]').getAttribute('readonly')!==null,'board FX is read-only');
+ let counts=await page.evaluate(()=>window.mrhOperationalFixture.counts());
+ check(counts.captures===0&&counts.writes===0&&counts.reads===2&&counts.commercialReads>0,'automatic open performs only signed reads');
+ await operational.locator('[data-pricing-field="quantity"]').fill('5');
+ await page.evaluate(()=>window.mrhOperationalFixture.change());
+ await opSave.click();
+ await operational.getByText('Rates changed or could not be verified.',{exact:false}).waitFor();
+ check(await operational.locator('[data-pricing-field="quantity"]').inputValue()==='5'&&await operational.locator('[data-pricing-field="usd"]').inputValue()==='65.25000000','changed rate refresh preserves draft before save');
+ check((await page.evaluate(()=>window.mrhOperationalFixture.counts())).writes===0,'changed FX cannot silently save');
+ await opSave.click();
+ await operational.getByText('Pricing saved.',{exact:true}).waitFor();
+ counts=await page.evaluate(()=>window.mrhOperationalFixture.counts());
+ check(counts.captures===2&&counts.writes===1,'explicit save persists one verified price');
+ check((await operational.locator('[data-pricing-history]').textContent()).includes('USD 2026-10-19')&&(await operational.locator('[data-pricing-history]').textContent()).includes('EUR 2026-11-29'),'independent historical dates displayed');
+ console.log('CP_MS_CRM_06A1_OPERATIONAL_BROWSER_PASS');
+
  assert.deepEqual(errors,[]);assert.deepEqual(foreign,[]);
  // Real browser storage and Web Locks; only the server/auth transport is synthetic.
  const profile=await mkdtemp(resolve(tmpdir(),'mrh-recovery-'));

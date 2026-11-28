@@ -21,9 +21,9 @@ test('native pricing markup labels uncommitted rates and historical values, esca
 test('native panel is mounted only after signed commercial read and existing save is retained',()=>{
  const app=readFileSync('frontend/app.js','utf8'),detail=readFileSync('frontend/material-sourcing-detail-tabs.js','utf8');
  assert.match(detail,/data-mrh-pricing-host/);
- assert.match(app,/readProtectedSourcingItem\(input\)[\s\S]*?mountNativePricingPanel\(pricingHost/);
+ assert.match(app,/readProtectedSourcingItem\(input\)[\s\S]*?mountOperationalPricingPanel\(pricingHost/);
  assert.match(app,/saveMaterialSourcingAtomic\(\{\.\.\.input,publicChanges,privateChanges:changes\}\)/);
- const module=readFileSync('frontend/apps/MaterialSourcing/pricing-panel.js','utf8');
+ const module=readFileSync('frontend/apps/MaterialSourcing/operational-pricing-panel.js','utf8');
  assert.doesNotMatch(module,/localStorage|sessionStorage|indexedDB/);
  assert.match(module,/mrh_save_pricing_atomic/);
 });

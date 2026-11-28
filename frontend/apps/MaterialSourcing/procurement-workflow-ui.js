@@ -120,8 +120,8 @@ function selectedQuote(snapshot){
  return snapshot.quotes.find(q=>q.id===snapshot.selection?.quote_id&&q.revision===snapshot.selection?.quote_revision);
 }
 
-export async function openProcurementWorkflow(button,{api,auth,workspaceId,isCurrent,canEdit}){
- const panel=button.closest('.ms-native-sourcing')?.querySelector('[data-ms-procurement-workflow]');
+export async function openProcurementWorkflow(button,{api,auth,workspaceId,isCurrent,canEdit,panel:targetPanel}){
+ const panel=targetPanel||button.closest('.ms-native-sourcing')?.querySelector('[data-ms-procurement-workflow]');
  if(!panel||!button.dataset.id||!isCurrent()||panel.dataset.busy==='true'||panel.dataset.pending==='true')return false;
  const doc=button.ownerDocument,host=node(doc,'div'),actor=auth.userId,itemId=button.dataset.id;
  const active=()=>host.isConnected&&panel.contains(host)&&isCurrent()&&auth.isSignedIn&&auth.userId===actor;
