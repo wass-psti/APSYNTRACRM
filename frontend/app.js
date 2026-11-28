@@ -130,9 +130,9 @@ import {canRetainVisibleBoard,replaceVisibleBoardContent} from './board/services
 import {renderBoardLoading,renderBoardLoadingError,setBoardLoadingVisibility} from './board/presentation/loading.js';
 import {MATERIAL_SOURCING_BOARD_ID,MATERIAL_SOURCING_GROUP,planMaterialSourcingSchema} from './material-sourcing-schema-plan.js';
 import {MATERIAL_TRACKER_DEFAULT_FILTERS,isMaterialTrackerBoard,materialTrackerRows,filterMaterialTrackerRows,materialTrackerPublicCsv} from './material-sourcing-tracker.js';
-import {renderNativeMaterialSourcing,sortNativeMaterials,loadNativeCommercialRow,ensureNativeMaterialSourcingStyles} from './apps/MaterialSourcing/native-screen.js?v=cp-ms-crm-06';
+import {renderNativeMaterialSourcing,sortNativeMaterials,loadNativeCommercialRow,loadOperationalCommercial,ensureNativeMaterialSourcingStyles} from './apps/MaterialSourcing/native-screen.js?v=cp-ms-crm-06a1';
 import {findLifecycleMaterial,setMaterialArchived} from './apps/MaterialSourcing/lifecycle.js?v=cp-ms-crm-05b-20261128';
-import {loadBoardPricing} from './apps/MaterialSourcing/pricing-projection.js?v=cp-ms-crm-05a-20261128';
+import {loadBoardPricing,loadOperationalBoardPricing} from './apps/MaterialSourcing/pricing-projection.js?v=cp-ms-crm-06a1';
 import {parseMaterialAddForm,materialAddPublicColumns} from './material-sourcing-add-material.js';
 import {createMaterialSourcingAtomic,retainMaterialCreatePlan,createMaterialWithRecovery,recoverMaterialCreation,MATERIAL_SOURCING_DURABLE_CREATE_ENABLED} from './material-sourcing-atomic-create.js';
 import {showEngineeringDiagnostics} from './engineering-diagnostics-visibility.js';
@@ -140,7 +140,7 @@ import {renderMaterialSourcingDetailTabs,renderMaterialSourcingPublicOverview,re
 import {readMaterialBoardItemTasks,saveMaterialBoardItemTask,renderMaterialBoardItemTasks} from './material-sourcing-board-tasks.js';
 import {planMaterialSourcingPublicChanges,saveMaterialSourcingPublicChange,verifyMaterialSourcingPublicChanges,saveMaterialSourcingAtomic,MATERIAL_SOURCING_ATOMIC_EDIT_ENABLED} from './material-sourcing-public-edit.js';
 import {isMaterialSourcingBoard,readProtectedSourcingItem,writeProtectedSourcingField,planProtectedSourcingChanges,renderProtectedSourcingEditor,createMaterialSourcingPart} from './material-sourcing-application.js?v=cp-ms-crm-04b4';
-import {mountNativePricingPanel} from './apps/MaterialSourcing/pricing-panel.js?v=cp-ms-crm-04b5';
+import {mountOperationalPricingPanel} from './apps/MaterialSourcing/operational-pricing-panel.js?v=cp-ms-crm-06a1';
 import {activateApprovedPublicSourcingColumns,MATERIAL_SOURCING_ACTIVATION_ACK} from './material-sourcing-controlled-activation.js';
 import {BOARD_STRUCTURE_ADMIN_ENABLED,BOARD_STRUCTURE_TYPES,BoardStructureClient,
  applyBoardViewSettings,renderBoardStructureAdmin,describeBoardColumns,parseChoiceConfig,columnOptionLines,
@@ -2132,7 +2132,21 @@ function renderMaterialSourcingTracker(detail,filters,now,options){
     detail?.board?.workspace_id!==workspaceId)
   return '<section class="panel" role="status">Loading Material Sourcing for the current workspace…</section>';
  ensureNativeMaterialSourcingStyles(document);
- return renderNativeMaterialSourcing(detail,filters,now,{...options,workspaceId});
+ return renderNativeMaterialSourcing(detail,filters,now,{...options,workspaceId,automatic:true});
+}
+const mountedSourcingReads=new WeakMap();
+function mountSourcingOperationalReads(force=false){
+ const host=root.querySelector('.ms-native-sourcing');
+ if(!host||(!force&&mountedSourcingReads.has(host))||state.mrhAddView||state.tab!=='sourcing')return;
+ const snapshot={boardId:state.boardId,workspaceId:state.context?.workspace_id,userId:auth.userId};
+ const generation=Symbol('sourcing-read');
+ const authorized=()=>host.isConnected&&boardHistoryAuthorized(snapshot)&&state.tab==='sourcing'&&!state.mrhAddView&&!state.workspaceTransitionPending&&isMaterialTrackerBoard(state.board);
+ if(!authorized())return;
+ mountedSourcingReads.set(host,generation);
+ const isCurrent=()=>authorized()&&mountedSourcingReads.get(host)===generation;
+ const scope={api:db,auth,...snapshot,isCurrent};
+ void loadOperationalBoardPricing(host,scope);
+ void loadOperationalCommercial(host,scope);
 }
 function boardPage(){
  const engineeringUi=showEngineeringDiagnostics(location.search,state.roleVerified===true);
@@ -2572,6 +2586,7 @@ function render(){
   mountBoardPaginationUi();
  }
  mountBoardHorizontalRail(root);
+ mountSourcingOperationalReads();
  if(state.view==='board'&&state.tab==='items')void ensureBoardToolbarPopoverBehavior();
  if(state.context&&auth.isSignedIn)platformSync.start({
   userId:state.context.user_id,workspaceId:state.context.workspace_id,
@@ -3561,6 +3576,7 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
     (!afterLocalSave&&focusedEditor))return false;
  const updated=replaceVisibleBoardContent(root,boardPage(),{
   onMounted:()=>{
+   mountSourcingOperationalReads();
    if(state.tab==='items'){
     mountBoardWindows(root,syncBoardSelectionUi);
     applyBoardItemFilter(state.boardItemSearch);
@@ -7366,6 +7382,7 @@ async function openBoardItemDetails(itemId){
   (sourcing?'<div class="mrh-detail-scroll">'+
    renderMaterialSourcingDetailTabs(renderMaterialSourcingPublicOverview(sourcingPublic,{
     groupTitle:group?.title||'Main group'}))+
+   '<section class="ms-native-surface" aria-label="Material procurement"><button type="button" data-mrh-open-procurement data-id="'+e(itemId)+'" data-material="'+e(item.title||'Material')+'">RFQ &amp; procurement</button><section data-ms-procurement-workflow hidden></section></section>'+
    '</div><div class="mrh-detail-footer">'+
     '<button type="button" class="primary" data-mrh-save-all hidden>Save changes</button>'+
     '<span class="mrh-save-feedback" role="status" aria-live="polite" data-mrh-save-feedback></span>'+
@@ -7387,6 +7404,14 @@ async function openBoardItemDetails(itemId){
    workspaceId:snapshot.workspaceId,itemId};
   const current=()=>modal===itemDialog&&boardHistoryAuthorized(snapshot)&&
    auth.isSignedIn&&auth.userId===snapshot.userId;
+  const procurementButton=itemDialog.querySelector('[data-mrh-open-procurement]');
+  procurementButton?.addEventListener('click',async()=>{
+   if(!current())return;
+   try{
+    const {openProcurementWorkflow}=await import('./apps/MaterialSourcing/procurement-workflow-ui.js?v=cp-ms-crm-06a1');
+    if(current())await openProcurementWorkflow(procurementButton,{api:db,auth,workspaceId:snapshot.workspaceId,isCurrent:current,canEdit:state.edit===true,panel:itemDialog.querySelector('[data-ms-procurement-workflow]')});
+   }catch(error){if(current())notice(error);}
+  });
   let activityRequested=false,taskRequested=false,taskBusy=false;
   const taskHost=itemDialog.querySelector('[data-mrh-board-tasks]');
   const refreshTasks=async()=>{
@@ -7589,18 +7614,19 @@ async function openBoardItemDetails(itemId){
     }
     updateButtons();
     if(pricingHost&&!pricingPanel){
-     pricingPanel=mountNativePricingPanel(pricingHost,{
+     pricingPanel=mountOperationalPricingPanel(pricingHost,{
       input,row:publicRow(),cells:values,canEdit:canProtectedEdit,isCurrent:current,
       canSave:()=>!editing&&!busy&&!needsReopen,
       onBusy:value=>{busy=value;updateButtons();},
       onSaved:async()=>{
        db.invalidateBoardCache?.(snapshot.boardId,{invalidateContext:false});
        const ok=await refresh();
-       if(ok&&current()&&state.boardId===snapshot.boardId)state.board=publicDetail;
+       if(ok&&current()&&state.boardId===snapshot.boardId){state.board=publicDetail;mountSourcingOperationalReads(true);}
        if(!ok)throw new ApiError('Pricing saved; material details require refresh.',409);
       }
      });
     }else pricingPanel?.updateStored(publicRow(),values);
+     mountSourcingOperationalReads(true);
     return true;
    }catch(error){
     if(!current())return false;
@@ -7640,6 +7666,7 @@ async function openBoardItemDetails(itemId){
      if(state.boardId===snapshot.boardId)state.board=board;
      updateDisplay(values);publicSavedDisplay();
      pricingPanel?.updateStored(publicRow(),values);
+     mountSourcingOperationalReads(true);
      statusMessage(total+' change'+(total===1?'':'s')+' saved atomically and verified.');
      return;
     }
@@ -7669,6 +7696,7 @@ async function openBoardItemDetails(itemId){
     if(state.boardId===snapshot.boardId)state.board=board;
     updateDisplay(values);publicSavedDisplay();
     pricingPanel?.updateStored(publicRow(),values);
+     mountSourcingOperationalReads(true);
     statusMessage(total+' change'+(total===1?'':'s')+
      ' saved and verified. Continue editing or select Done editing.');
    }catch(error){
@@ -7683,6 +7711,7 @@ async function openBoardItemDetails(itemId){
      if(state.boardId===snapshot.boardId)state.board=board;
      updateDisplay(values);publicSavedDisplay();
      pricingPanel?.updateStored(publicRow(),values);
+     mountSourcingOperationalReads(true);
      const unresolvedPrivate=Object.entries(originalDraft).filter(([name,raw])=>{
       try{return planProtectedSourcingChanges(persisted,{[name]:raw}).length>0;}
       catch{return true;}
@@ -10165,7 +10194,7 @@ async function action(name,button){
    !state.mrhAddView&&!state.workspaceTransitionPending&&isMaterialTrackerBoard(state.board);
   if(!isCurrent())break;
   try{
-   const {openProcurementWorkflow}=await import('./apps/MaterialSourcing/procurement-workflow-ui.js?v=cp-ms-crm-05d2c-20261128');
+   const {openProcurementWorkflow}=await import('./apps/MaterialSourcing/procurement-workflow-ui.js?v=cp-ms-crm-06a1');
    if(isCurrent())await openProcurementWorkflow(button,{api:db,auth,workspaceId:snapshot.workspaceId,isCurrent,canEdit:state.edit===true});
   }catch(error){if(isCurrent())notice(error);}
   break;
@@ -14591,6 +14620,7 @@ root.addEventListener('change',event=>{
     {overdue:event.target.checked===true})};
   const current=root.querySelector('.mrh-tracker');
   if(current)current.outerHTML=renderMaterialSourcingTracker(state.board,state.mrhTrackerFilters,new Date(),{canCreate:state.edit===true,view:state.mrhAddView?'add':'list'});
+  mountSourcingOperationalReads();
   return;
  }
  if(['ft3-request-from','ft3-request-to'].includes(event.target.id)&&fuelTrackRequestReady()){
@@ -15261,6 +15291,7 @@ root.addEventListener('input',event=>{
   state.mrhTrackerFilters={...state.mrhTrackerFilters,search:String(event.target.value).slice(0,120)};
   const current=root.querySelector('.mrh-tracker');
   if(current)current.outerHTML=renderMaterialSourcingTracker(state.board,state.mrhTrackerFilters,new Date(),{canCreate:state.edit===true,view:state.mrhAddView?'add':'list'});
+  mountSourcingOperationalReads();
   const input=root.querySelector('#mrh-tracker-search');
   if(input){input.focus({preventScroll:true});if(position!=null)input.setSelectionRange(position,position);}
   return;
