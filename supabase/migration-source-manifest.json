@@ -2562,6 +2562,13 @@
       "file": "20261128173413_cp_ms_crm_06a_forex_board.sql",
       "bytes": 7119,
       "sha256": "8abf4a8a76a72af3365d06247102309da586c75d9688d9af0d94d82c792cfdd8"
+    },
+    {
+      "version": "20261128183855",
+      "name": "cp_ms_crm_07a_mrh_quote_pricing",
+      "file": "20261128183855_cp_ms_crm_07a_mrh_quote_pricing.sql",
+      "bytes": 11097,
+      "sha256": "7b4ab37612850b93597b2fa646bcb30e0e557027500ead96a07ba9974e7246cf"
     }
   ],
   "applied_only": [

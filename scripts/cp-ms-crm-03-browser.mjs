@@ -41,6 +41,25 @@ try{
   const workflow=await import('/frontend/apps/MaterialSourcing/procurement-workflow-ui.js');
   const {workflowFixture}=await import('/scripts/fixtures/cp-ms-crm-05d-workflow-fixture.mjs');
   const procurementState=workflowFixture(clientId,workspaceId);
+  const {calculatePricingPreview}=await import('/frontend/apps/MaterialSourcing/pricing-panel.js');
+  const quotePricingReceipts=[];
+  let quotePricingWrites=0,quotePricingBusy=false,quotePricingFinished=false;
+  const fxPair={boardId:'3419881a-a980-4df4-89de-28a467955148',workspaceId,provider:'CRM FOREX board',
+   usd:{itemId:'72b2262e-15a3-4e40-996a-d3be9fc56c8c',date:'2026-10-19',rate:'64.25000000'},
+   eur:{itemId:'331dd991-2a85-4ad1-a7c9-499cf6b21ebd',date:'2026-11-29',rate:'71.49000000'}};
+  const quotePricing={source:()=>'Import',canApply:()=>!quotePricingBusy,begin:()=>{if(quotePricingBusy)return false;quotePricingBusy=true;return true;},
+   finish:async({confirmed})=>{quotePricingBusy=false;quotePricingFinished=confirmed;return confirmed;}};
+  function reviewedFixture(args){
+   const row=procurementState.read({p_item:args.p_item,p_rfq:args.p_rfq,p_limit:1,p_offset:0}).rows[0];
+   if(row?.revision!==args.p_revision||!row.snapshot.selection)throw Error('synthetic stale selection');
+   const selected=row.snapshot.selection,quote=row.snapshot.quotes.find(q=>q.id===selected.quote_id&&q.revision===selected.quote_revision);
+   if(quote.quantity!=='5'||quote.shipping_total!=='10'||quote.currency!=='PHP'||quote.shipping_currency!=='PHP')throw Error('Unexpected fixture terms');
+   const draft={quantity:quote.quantity,source:args.p_source,buyingPrice:quote.unit_price,currency:quote.currency,shipping:'2',shipCurrency:quote.shipping_currency};
+   return {workspaceId,itemId:args.p_item,rfqId:row.rfq_id,rfqRevision:row.revision,quoteId:quote.id,quoteRevision:quote.revision,quote,draft,forex:fxPair,
+    state:{workspaceId,itemId:args.p_item,fxSnapshotId:null,public:{quantity:{valueJson:'5'}},private:{}},
+    calculation:calculatePricingPreview({...draft,usd:fxPair.usd.rate,eur:fxPair.eur.rate}),
+    freight:{quotedTotal:'10',currency:'PHP',perUnit:'2',quotedPhp:'10.00',allocatedPhp:'10.00',differencePhp:'0.00'}};
+  }
   const host=document.querySelector('.main-content');
   const initial=document.querySelectorAll('link[rel="stylesheet"]').length;
   const styles=native.ensureNativeMaterialSourcingStyles(document);
@@ -52,6 +71,16 @@ try{
    board:async(id)=>structuredClone(id===procurement.board.id?procurement:detail),invalidateBoardCache:()=>{},allowed:async()=>!deny,rpc:async(name,args)=>{
     if(name==='mrh_procurement_read')return procurementState.read(args);
     if(name==='mrh_procurement_apply')return procurementState.apply(args);
+    if(name==='mrh_read_forex_board_rates')return structuredClone(fxPair);
+    if(name==='mrh_review_selected_quote_pricing')return reviewedFixture(args);
+    if(name==='mrh_save_selected_quote_pricing'){
+     quotePricingWrites++;const review=args.p_review;
+     const receipt={operationId:args.p_operation,review,recordedAt:'2026-11-29T00:00:00Z',
+      pricing:{workspaceId,itemId:args.p_item,pricingVersionId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa71',fxSnapshotId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa72',
+       formulaVersion:'mrh-pricing-v1',calculation:review.calculation,pricingInputs:{...review.draft,usd:fxPair.usd.rate,eur:fxPair.eur.rate}}};
+     quotePricingReceipts.push(structuredClone(receipt));return receipt;
+    }
+    if(name==='mrh_read_quote_pricing_links')return {workspaceId,itemId:args.p_item,rows:quotePricingReceipts.filter(r=>!args.p_operation||r.operationId===args.p_operation)};
     if(name==='material_request_hub_bootstrap')return {workspaceId,role:'ADMIN'};
     if(name==='wm_set_board_item_archived'){
      const row=detail.items.find(i=>i.id===args.p_item_id);if(!row)throw Error('wrong lifecycle target');
@@ -82,7 +111,7 @@ try{
    }
    if(button.dataset.action==='mrh-native-sort')native.sortNativeMaterials(button);
    if(button.dataset.action==='mrh-native-import')void bulkImport.openMaterialImport({api,auth,workspaceId,isCurrent:()=>active,onComplete:async()=>render()});
-   if(button.dataset.action==='mrh-native-procurement')void workflow.openProcurementWorkflow(button,{api,auth,workspaceId,canEdit:true,isCurrent:()=>active&&button.isConnected&&auth.isSignedIn&&auth.userId===userId});
+   if(button.dataset.action==='mrh-native-procurement')void workflow.openProcurementWorkflow(button,{api,auth,workspaceId,canEdit:true,quotePricing,isCurrent:()=>active&&button.isConnected&&auth.isSignedIn&&auth.userId===userId});
    if(button.dataset.action==='mrh-native-procurement-references')void references.toggleProcurementReferences(button,{api,auth,workspaceId,isCurrent:()=>active&&auth.isSignedIn&&auth.userId===userId});
    if(button.dataset.action==='mrh-native-batch')void batch.openMaterialBatch({api,auth,workspaceId,isCurrent:()=>active,onComplete:async()=>render()});
    if(['mrh-native-archive','mrh-native-restore'].includes(button.dataset.action)){
@@ -96,7 +125,7 @@ try{
    if(button.dataset.action==='mrh-show-items')render();
   });
   host.addEventListener('change',e=>{if(e.target.id==='mrh-tracker-source')render({...filters,source:e.target.value});});
-  window.msFixture={render,procurementCalls:procurementState.calls,loseProcurementReceipt:procurementState.loseNext,lifecycleWrites:()=>lifecycleWrites,projectionReads:()=>projectionReads,denyProjection:()=>{projectionDenied=true;},empty:()=>{empty=true;},deny:()=>{deny=true;},allow:()=>{deny=false;},reads:()=>reads,
+  window.msFixture={render,quotePricingCounts:()=>({writes:quotePricingWrites,finished:quotePricingFinished}),procurementCalls:procurementState.calls,loseProcurementReceipt:procurementState.loseNext,lifecycleWrites:()=>lifecycleWrites,projectionReads:()=>projectionReads,denyProjection:()=>{projectionDenied=true;},empty:()=>{empty=true;},deny:()=>{deny=true;},allow:()=>{deny=false;},reads:()=>reads,
    delay:()=>{let resolve;const promise=new Promise(r=>resolve=r);delay={promise,resolve};},release:()=>{delay.resolve();delay=null;},
    leave:()=>{active=false;host.innerHTML='<h1>Overview</h1>';},return:()=>{active=true;render();}};
   render();
@@ -167,6 +196,22 @@ try{
  await label('Selection reason').fill('Controlled QA selection');
  await button('Save reviewed quotation selection').click();await saved(5);
  check(await workflowPanel.getByText('Selected quotation: Synthetic Supplier — QUOTE-B (rev 2) · Reason: Controlled QA selection',{exact:true}).count()===1,'selection retains amended quotation revision');
+ await button('Compare in PHP').click();
+ await workflowPanel.getByText('Latest FOREX board:',{exact:false}).waitFor();
+ check(await workflowPanel.getByText('485.00',{exact:true}).count()===1,'PHP quotation total includes freight once');
+ await button('Apply selected quotation to pricing').click();
+ await button('Review quotation pricing').click();
+ await workflowPanel.getByText('Freight rounding difference (PHP)',{exact:true}).waitFor();
+ check((await page.evaluate(()=>window.msFixture.quotePricingCounts())).writes===0,'review does not write pricing');
+ check(await workflowPanel.getByText('2 PHP',{exact:true}).count()===1,'total shipping allocated once per unit');
+ await button('Save reviewed quotation pricing').click();
+ await workflowPanel.getByText('Quotation pricing saved and verified.',{exact:false}).waitFor();
+ check((await page.evaluate(()=>window.msFixture.quotePricingCounts())).writes===1,'explicit quotation pricing saved exactly once');
+ await button('Quotation pricing history').click();
+ await workflowPanel.getByRole('heading',{name:'Quotation pricing history',exact:true}).waitFor();
+ await workflowPanel.locator('details > summary').filter({hasText:'Synthetic Supplier · QUOTE-B · quotation revision 2'}).waitFor();
+ check(await workflowPanel.locator('details > summary').filter({hasText:'Synthetic Supplier · QUOTE-B · quotation revision 2'}).count()===1,'linked pricing history retains quote revision');
+ console.log('CP_MS_CRM_07_QUOTE_PRICING_BROWSER_PASS');
  await button('Link verified PO references').click();
  await button('Load matching supplier PO records').click();
  await workflowPanel.getByText('2 matching signed supplier PO records.',{exact:true}).waitFor();

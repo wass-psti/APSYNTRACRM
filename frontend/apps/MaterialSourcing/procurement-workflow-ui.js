@@ -1,5 +1,6 @@
 // Route-owned procurement workflow. All reads and writes use the approved signed contracts.
 import {readProcurement,applyProcurementCommand,compareProcurementQuotes,compareProcurementQuotesPhp,readProcurementComparisonForex} from './procurement-contract.js?v=cp-ms-crm-07';
+import {reviewSelectedQuotePricing,saveSelectedQuotePricing,readQuotePricingLinks} from './quote-pricing-client.js?v=cp-ms-crm-07a';
 import {readProcurementReferences} from './procurement-reference.js';
 import {authorizeMaterialSourcingItem,revalidateMaterialSourcingSession} from '../../material-sourcing-application.js';
 import {MATERIAL_SOURCING_BOARD_ID} from '../../material-sourcing-schema-plan.js';
@@ -120,7 +121,7 @@ function selectedQuote(snapshot){
  return snapshot.quotes.find(q=>q.id===snapshot.selection?.quote_id&&q.revision===snapshot.selection?.quote_revision);
 }
 
-export async function openProcurementWorkflow(button,{api,auth,workspaceId,isCurrent,canEdit,panel:targetPanel}){
+export async function openProcurementWorkflow(button,{api,auth,workspaceId,isCurrent,canEdit,panel:targetPanel,quotePricing}){
  const panel=targetPanel||button.closest('.ms-native-sourcing')?.querySelector('[data-ms-procurement-workflow]');
  if(!panel||!button.dataset.id||!isCurrent()||panel.dataset.busy==='true'||panel.dataset.pending==='true')return false;
  const doc=button.ownerDocument,host=node(doc,'div'),actor=auth.userId,itemId=button.dataset.id;
@@ -261,6 +262,75 @@ export async function openProcurementWorkflow(button,{api,auth,workspaceId,isCur
    field(doc,fields,'Selection reason','reason',{type:'textarea',max:2000});
   },values=>submit('select_quote',{quote_id:quote.id,reason:requiredText(values.reason,2000,'selection reason')},row));
  }
+ function quotePricingForm(row){
+  if(!quotePricing?.canApply()){message('Finish or discard unsaved material pricing edits before applying a quotation.');return;}
+  const selected=selectedQuote(row.snapshot);
+  if(!selected)return;
+  history.replaceChildren();
+  const formHost=node(doc,'fieldset'),result=node(doc,'div');
+  formHost.append(node(doc,'legend','Apply selected quotation to pricing'),
+   node(doc,'p',selected.supplier+' · '+selected.reference+' · quotation revision '+selected.revision),
+   node(doc,'p','Review quantity, buying price, total freight allocation, exchange rates and final calculated prices. Existing prices do not change until you save.'));
+  const source=field(doc,formHost,'Source type','quote_pricing_source',{options:[['','Select source type'],['Local','Local'],['Import','Import']],value:quotePricing.source()||''});
+  let reviewed=null;
+  const invalidate=()=>{reviewed=null;result.replaceChildren();};
+  source.addEventListener('change',invalidate);
+  const reviewButton=action(doc,'Review quotation pricing',()=>void runRead(async()=>{
+   invalidate();
+   if(!quotePricing.canApply())throw Error('Finish unsaved material edits first.');
+   if(!['Local','Import'].includes(source.value))throw Error('Select Local or Import.');
+   const review=await reviewSelectedQuotePricing(scope,row,source.value);
+   if(!active()||!result.isConnected)return;
+   reviewed=review;
+   const d=review.draft,f=review.freight,c=review.calculation.costs,fx=review.forex;
+   const oldQty=review.state.public.quantity?.valueJson||'Not recorded';
+   result.append(table(doc,['Reviewed input','Value'],[
+    ['Existing material quantity',oldQty],['Quotation quantity',d.quantity],
+    ['Buying price/unit',d.buyingPrice+' '+d.currency],['Source type',d.source],
+    ['Quoted shipping total',f.quotedTotal+' '+f.currency],['Allocated shipping/unit',f.perUnit+' '+f.currency],
+    ['Quoted freight in PHP',f.quotedPhp],['Allocated freight in PHP',f.allocatedPhp],
+    ['Freight rounding difference (PHP)',f.differencePhp],
+    ['USD / PHP',fx.usd.rate+' ('+fx.usd.date+')'],['EUR / PHP',fx.eur.rate+' ('+fx.eur.date+')'],
+    ['PHP equivalent/unit',c.php],['Shipping PHP/unit',c.shipPhp],['Landed cost/unit',c.landed],
+    ['Total landed',c.totalLanded],['Selling VAT-ex/unit',c.selling],['Total selling VAT-in',c.vatIn]
+   ]));
+   if(f.differencePhp!=='0.00')result.append(node(doc,'p','The v1 per-unit rounding policy creates a freight allocation difference. The original quoted freight and difference will both be preserved.'));
+   result.append(action(doc,'Save reviewed quotation pricing',()=>void runRead(async()=>{
+    if(!reviewed||!quotePricing.canApply()||!quotePricing.begin())throw Error('Finish unsaved material edits or reopen the material.');
+    const operationId=doc.defaultView.crypto.randomUUID(),draft=reviewed;
+    let confirmed=false;
+    try{
+     const receipt=await saveSelectedQuotePricing(scope,operationId,draft);confirmed=true;
+     if(active()){result.replaceChildren(node(doc,'p','Quotation pricing saved and verified. Pricing version '+receipt.pricing.pricingVersionId+'.'));message('Selected quotation and FX provenance saved.');}
+    }catch(error){
+     if(active()){reviewed=null;result.replaceChildren(node(doc,'p','Save could not be confirmed. Reopen material details and check quotation pricing history before another save. Operation '+operationId+'.'));message(error.message||'Quotation pricing outcome unavailable.');}
+    }finally{
+     const refreshed=await quotePricing.finish({confirmed,uncertain:!confirmed});
+     if(confirmed&&!refreshed&&active())message('Pricing saved and verified; reopen material details to refresh.');
+    }
+   })));
+   message('Review the displayed calculation before saving.');
+  }));
+  formHost.append(source===null?node(doc,'p','Source unavailable'):reviewButton,action(doc,'Cancel pricing review',()=>editor.replaceChildren()),result);
+  editor.replaceChildren(formHost);
+ }
+ function quotePricingHistory(){
+  return runRead(async()=>{
+   const rows=await readQuotePricingLinks(scope);
+   if(!active())return;
+   history.replaceChildren(node(doc,'h4','Quotation pricing history'));
+   if(!rows.length){history.append(node(doc,'p','No linked quotation pricing versions.'));return;}
+   for(const row of rows){
+    const details=node(doc,'details'),r=row.review,c=row.pricing.calculation.costs;
+    details.append(node(doc,'summary',r.quote.supplier+' · '+r.quote.reference+' · quotation revision '+r.quoteRevision),
+     node(doc,'p','RFQ '+r.rfqId+' revision '+r.rfqRevision+' · Pricing '+row.pricing.pricingVersionId+' · FX '+row.pricing.fxSnapshotId),
+     node(doc,'p','Saved '+row.recordedAt+' · USD '+r.forex.usd.rate+' ('+r.forex.usd.date+') · EUR '+r.forex.eur.rate+' ('+r.forex.eur.date+')'),
+     node(doc,'p','Original freight '+r.freight.quotedTotal+' '+r.freight.currency+' · Allocated per unit '+r.freight.perUnit+' · Difference PHP '+r.freight.differencePhp),
+     node(doc,'p','Total landed PHP '+c.totalLanded+' · Selling VAT-ex/unit PHP '+c.selling+' · Total selling VAT-in PHP '+c.vatIn));
+    history.append(details);
+   }
+  });
+ }
  function linkForm(row){
   const chosen=selectedQuote(row.snapshot);let sourceRows=[],clientRows=[];
   form('Verified PO references',fields=>{
@@ -366,9 +436,13 @@ export async function openProcurementWorkflow(button,{api,auth,workspaceId,isCur
   if(s.quotes.length>=2)body.append(comparePhp,phpComparison);
   const actions=node(doc,'div');actions.className='ms-native-header-actions';
   actions.append(action(doc,'View RFQ history',()=>void renderHistory(row)));
+  if(quotePricing)actions.append(action(doc,'Quotation pricing history',()=>void quotePricingHistory()));
   if(write){
    if(s.status==='open')actions.append(action(doc,'Add received quotation',()=>quoteForm(row)));
-   if(['selected','po_linked'].includes(s.status))actions.append(action(doc,'Link verified PO references',()=>linkForm(row)));
+   if(['selected','po_linked'].includes(s.status)){
+    actions.append(action(doc,'Link verified PO references',()=>linkForm(row)));
+    if(quotePricing&&selected)actions.append(action(doc,'Apply selected quotation to pricing',()=>quotePricingForm(row)));
+   }
    if(['open','selected'].includes(s.status))actions.append(action(doc,'Cancel RFQ',()=>transition(row,'cancel')));
    if(['selected','po_linked','cancelled'].includes(s.status))actions.append(action(doc,'Reopen RFQ',()=>transition(row,'reopen')));
   }
