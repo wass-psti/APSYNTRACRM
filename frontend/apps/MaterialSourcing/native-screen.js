@@ -151,7 +151,7 @@ export async function loadNativeCommercialRow(button,{api,auth,workspaceId,board
   status.textContent=button.hasAttribute?.('data-ms-auto-commercial')?'':Object.keys(cells).length?'Stored values loaded':'Signed read verified; no stored commercial values.';
   button.textContent='Reload costs';return true;
  }catch{
-  if(current()){clear();status.textContent='Commercial values unavailable.';}
+  if(current()){clear();status.textContent=button.hasAttribute?.('data-ms-auto-commercial')?'Commercial values unavailable.':'Commercial values unavailable. Retry.';}
   return false;
  }finally{if(current())button.disabled=false;}
 }
