@@ -97,3 +97,16 @@ test('operational columns expose saved selling and VAT totals without restoring 
  assert.doesNotMatch(html,/data-ms-col="legacySelling"|Authoritative financial totals/);
  assert.match(html,/Shipping\/unit/);
 });
+
+test('operational columns use original creator identity and shared FOREX references',()=>{
+ const detail=fixture();const creator=id(901);detail.items[0].created_by=creator;detail.items[0].updated_by=id(902);
+ const html=render(detail,{}, {automatic:true});
+ const keys=[...html.matchAll(/<th scope="col" data-ms-col="([^"]+)"/g)].map(m=>m[1]);
+ assert.deepEqual(keys.slice(0,4),['name','created','selling','requestor']);
+ assert.match(html,new RegExp('data-ms-col="requestor"[^>]*>'+creator+'</td>'));
+ assert.doesNotMatch(html,new RegExp(id(902)));
+ assert.match(html,/data-ms-reference-rate="usd"/);assert.match(html,/data-ms-reference-rate="eur"/);
+ assert.doesNotMatch(html,/data-ms-commercial="(?:requestor|usd|eur)"/);
+ assert.match(html,/actual saved exchange rates remain in pricing history/);
+ assert.doesNotMatch(render(detail),new RegExp(creator));
+});
