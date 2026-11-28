@@ -1,0 +1,38 @@
+name: CP-MS-CRM-06A FOREX board candidate
+on:
+  pull_request:
+    paths:
+      - 'sql/mrh-forex-board-CANDIDATE-NOT-APPLIED.sql'
+      - 'sql/tests/mrh-forex-board-disposable.sql'
+      - '.github/workflows/cp-ms-crm-06a-forex.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sql/mrh-forex-board-CANDIDATE-NOT-APPLIED.sql'
+      - 'sql/tests/mrh-forex-board-disposable.sql'
+      - '.github/workflows/cp-ms-crm-06a-forex.yml'
+permissions:
+  contents: read
+jobs:
+  forex:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Immutable FX regression and board source candidate
+        run: |
+          set -euo pipefail
+          NAME="mrh-forex-$GITHUB_RUN_ID"
+          docker run --rm -d --name "$NAME" -e POSTGRES_PASSWORD=isolatedtest postgres@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f >/dev/null
+          trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 30); do
+            if docker exec "$NAME" pg_isready -U postgres >/dev/null; then break; fi
+            sleep 1
+          done
+          docker cp sql/mrh-pricing-v1-CANDIDATE-NOT-APPLIED.sql "$NAME:/tmp/mrh-pricing-v1.sql"
+          docker cp sql/mrh-fx-snapshots-CANDIDATE-NOT-APPLIED.sql "$NAME:/tmp/mrh-fx-snapshots.sql"
+          docker cp sql/mrh-forex-board-CANDIDATE-NOT-APPLIED.sql "$NAME:/tmp/mrh-forex-board.sql"
+          docker exec -i "$NAME" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q < sql/tests/mrh-fx-snapshots-disposable.sql
+          docker exec -i "$NAME" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q < sql/tests/mrh-forex-board-disposable.sql
