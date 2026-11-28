@@ -4,6 +4,7 @@
  */
 import {authorizeMaterialSourcingViewer,authorizeMaterialSourcingItem,revalidateMaterialSourcingSession} from '../../material-sourcing-application.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+import {describeBoardSnapshot} from './forex-board.js?v=cp-ms-crm-06a1';
 export const FX_PROVIDER='Frankfurter v2 / ECB';
 const required=['quantity','buyingPrice','currency','shipping','shipCurrency','usd','eur'];
 const inputKeys=['quantity','buyingPrice','currency','shipping','shipCurrency','source'];
@@ -58,7 +59,7 @@ export function calculatePricingPreview(inputs){
 }
 const draftValue=v=>v===null||v===undefined?'':typeof v==='string'||typeof v==='number'?String(v):'';
 const money=v=>typeof v==='string'&&/^[0-9]+\.[0-9]{2}$/.test(v)?'₱'+v.replace(/\B(?=(\d{3})+\.)/g,','):'—';
-function costMarkup(result){
+export function costMarkup(result){
  return '<dl class="mrh-detail-field-grid">'+Object.entries(moneyLabels).map(([key,label])=>
   '<div class="mrh-detail-field"><dt>'+esc(label)+'</dt><dd>'+esc(money(result?.costs?.[key]))+'</dd></div>').join('')+'</dl>';
 }
@@ -72,20 +73,21 @@ function previewMessage(result){
  if(result.status==='incomplete')return 'Not calculated — missing '+result.missing.join(', ')+'.';
  return result.status==='partial'?'Preview only — source not classified; selling amounts are unavailable.':'Preview only — not a saved or authoritative price.';
 }
-const same=(a,b)=>{
+export const same=(a,b)=>{
  if(a===b)return true;
  if(!a||!b||typeof a!=='object'||typeof b!=='object')return false;
  const ak=Object.keys(a),bk=Object.keys(b);
  return ak.length===bk.length&&ak.every(k=>Object.hasOwn(b,k)&&same(a[k],b[k]));
 };
-function validContext(result,input,fx){
+export function validContext(result,input,fx){
  return result&&result.workspaceId===input.workspaceId&&result.itemId===input.itemId&&
   result.state?.workspaceId===input.workspaceId&&result.state?.itemId===input.itemId&&
   result.state.fxSnapshotId===fx&&Array.isArray(result.snapshots)&&Array.isArray(result.history)&&
   result.inputs&&typeof result.inputs==='object'&&result.snapshots.every(s=>idPattern.test(s.snapshotId)&&
-   ['legacy_unverified','provider_reported'].includes(s.provenance)&&typeof s.usd==='string'&&typeof s.eur==='string');
+   ['legacy_unverified','provider_reported','board_reported'].includes(s.provenance)&&typeof s.usd==='string'&&typeof s.eur==='string');
 }
 export function describeFxSnapshot(snapshot){
+ if(snapshot.provenance==='board_reported')return describeBoardSnapshot(snapshot)+' · USD '+snapshot.usd+' / EUR '+snapshot.eur;
  const dates=snapshot.provider===FX_PROVIDER&&snapshot.observedAt?
   ' · observation date '+String(snapshot.observedAt).slice(0,10):snapshot.observedAt?' · observed '+snapshot.observedAt:'';
  return (snapshot.provider||snapshot.provenance)+dates+' · USD '+snapshot.usd+' / EUR '+snapshot.eur+' · '+snapshot.snapshotId;
