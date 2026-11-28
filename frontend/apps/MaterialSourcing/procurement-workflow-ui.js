@@ -1,5 +1,5 @@
 // Route-owned procurement workflow. All reads and writes use the approved signed contracts.
-import {readProcurement,applyProcurementCommand,compareProcurementQuotes} from './procurement-contract.js';
+import {readProcurement,applyProcurementCommand,compareProcurementQuotes,compareProcurementQuotesPhp,readProcurementComparisonForex} from './procurement-contract.js?v=cp-ms-crm-07';
 import {readProcurementReferences} from './procurement-reference.js';
 import {authorizeMaterialSourcingItem,revalidateMaterialSourcingSession} from '../../material-sourcing-application.js';
 import {MATERIAL_SOURCING_BOARD_ID} from '../../material-sourcing-schema-plan.js';
@@ -349,6 +349,21 @@ export async function openProcurementWorkflow(button,{api,auth,workspaceId,isCur
   }
   asOf.addEventListener('change',compare);compare();body.append(dateHost,comparison);
   body.append(node(doc,'p','Comparison uses matching quantity, currency, shipping currency, tax basis and validity. No FX conversion, automatic selection or existing price overwrite.'));
+  const phpComparison=node(doc,'div');
+  const comparePhp=action(doc,'Compare in PHP',()=>void runRead(async()=>{
+   phpComparison.replaceChildren(node(doc,'p','Retrieving FOREX observations…'));
+   try{
+    const pair=await readProcurementComparisonForex(scope);
+    if(!active()||!phpComparison.isConnected)return;
+    const result=compareProcurementQuotesPhp(s.quotes,{asOf:validDate(asOf.value),forex:pair,workspaceId});
+    phpComparison.replaceChildren(node(doc,'p','Latest FOREX board: USD '+pair.usd.rate+' ('+pair.usd.date+') · EUR '+pair.eur.rate+' ('+pair.eur.date+'). Comparison date checks quotation validity, not historical exchange rates.'));
+    if(!result.comparable)phpComparison.append(node(doc,'p',result.reason));
+    else phpComparison.append(table(doc,['Supplier','Quotation revision','Comparable quoted total (PHP)'],result.totals.map(t=>[s.quotes.find(q=>q.id===t.id)?.supplier,String(t.revision),t.quotedTotal])),
+     node(doc,'p','Total quoted freight included once. '+result.taxBasis.replaceAll('_',' ')+'; no markup, extra VAT, selection or pricing save.'));
+   }catch(error){if(active()&&phpComparison.isConnected)phpComparison.replaceChildren(node(doc,'p',error.message||'FOREX unavailable.'));}
+  }));
+  asOf.addEventListener('change',()=>phpComparison.replaceChildren());
+  if(s.quotes.length>=2)body.append(comparePhp,phpComparison);
   const actions=node(doc,'div');actions.className='ms-native-header-actions';
   actions.append(action(doc,'View RFQ history',()=>void renderHistory(row)));
   if(write){

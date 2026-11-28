@@ -1,5 +1,6 @@
 // Candidate client. Not wired into the production route before SQL activation.
 import {authorizeMaterialSourcingViewer,authorizeMaterialSourcingItem,revalidateMaterialSourcingSession} from '../../material-sourcing-application.js';
+import {validateForexBoardRates,readForexBoardRates} from './forex-board.js?v=cp-ms-crm-06a1';
 import {MATERIAL_SOURCING_BOARD_ID} from '../../material-sourcing-schema-plan.js';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -38,6 +39,37 @@ export function compareProcurementQuotes(quotes,{asOf}={}){
  totals.sort((a,b)=>a.total<b.total?-1:a.total>b.total?1:0);
  return {comparable:true,currency:first.currency,taxBasis:first.tax_basis,
   totals:totals.map(t=>({id:t.id,quotedTotal:formatScaled(t.total,8)}))};
+}
+// Compare original quotation totals (freight is total, not per unit).
+// The same board observations apply to every quote; no material price is saved.
+export function compareProcurementQuotesPhp(quotes,{asOf,forex,workspaceId}={}){
+ if(!Array.isArray(quotes)||quotes.length<2)return {comparable:false,reason:'At least two quotations required.'};
+ const isDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
+ if(!isDate(asOf))fail('Explicit comparison date required.');
+ const pair=validateForexBoardRates(forex,workspaceId);
+ const qty=scaled(quotes[0].quantity),taxBasis=quotes[0].tax_basis;
+ if(qty===0n||!['tax_exclusive','tax_inclusive'].includes(taxBasis)||
+  quotes.some(q=>scaled(q.quantity)!==qty||!currencies.includes(q.currency)||!currencies.includes(q.shipping_currency)||
+   q.tax_basis!==taxBasis||!isDate(q.issued_on)||!isDate(q.valid_until)||q.issued_on>asOf||q.valid_until<asOf))
+  return {comparable:false,reason:'Different quantities, invalid currencies, tax terms or quotation validity; compare individually.'};
+ if(new Set(quotes.map(q=>q.id)).size!==quotes.length||quotes.some(q=>!validId(q.id)||!revision(q.revision)))fail('Invalid quotation identity.');
+ const rate=currency=>currency==='PHP'?100000000n:BigInt(pair[currency.toLowerCase()].rate.replace('.',''));
+ const totals=quotes.map(q=>{
+  const buying=scaled(q.unit_price)*qty*rate(q.currency);
+  const shipping=scaled(q.shipping_total)*10000n*rate(q.shipping_currency);
+  return {id:q.id,revision:q.revision,total:buying+shipping};
+ });
+ totals.sort((a,b)=>a.total<b.total?-1:a.total>b.total?1:0);
+ const denominator=100000000000000n;
+ return {comparable:true,currency:'PHP',taxBasis,forex:pair,totals:totals.map(t=>({id:t.id,revision:t.revision,quotedTotal:formatScaled((t.total+denominator/2n)/denominator,2)}))};
+}
+export async function readProcurementComparisonForex(input){
+ const s=scope(input),actor=await authorizeMaterialSourcingViewer(s);
+ if(s.isCurrent&&!s.isCurrent())fail('Material view changed.');
+ const pair=await readForexBoardRates(s.api,s.boardId,s.workspaceId);
+ await revalidateMaterialSourcingSession(s,actor);
+ if(s.isCurrent&&!s.isCurrent())fail('Material view changed.');
+ return pair;
 }
 function normalizePage(raw,itemId,limit){
  if(raw?.item_id!==itemId||typeof raw.has_more!=='boolean'||!Array.isArray(raw.rows)||raw.rows.length>limit)
