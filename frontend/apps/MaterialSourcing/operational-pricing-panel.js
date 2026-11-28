@@ -104,5 +104,11 @@ export function mountOperationalPricingPanel(host,{input,row,cells,canEdit,isCur
   finally{if(current()){onBusy(false);setBusy(false);}}
  });
  setBusy(false);void initialize();
- return {preview,updateStored(){if(current()&&!busy)void initialize();}};
+ // A reviewed procurement save uses the same local edit lock as ordinary pricing.
+ const canReplaceDraft=()=>current()&&canEdit&&canSave()&&!busy&&!dirty&&!uncertain&&!!context;
+ return {preview,updateStored(){if(current()&&!busy)void initialize();},
+  canReplaceDraft,
+  beginExternalSave(){if(!canReplaceDraft())return false;setBusy(true);onBusy(true);return true;},
+  endExternalSave(outcomeUncertain=false){if(!current())return;uncertain=outcomeUncertain;onBusy(false);setBusy(false);}
+ };
 }

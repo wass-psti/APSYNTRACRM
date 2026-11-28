@@ -140,7 +140,7 @@ import {renderMaterialSourcingDetailTabs,renderMaterialSourcingPublicOverview,re
 import {readMaterialBoardItemTasks,saveMaterialBoardItemTask,renderMaterialBoardItemTasks} from './material-sourcing-board-tasks.js';
 import {planMaterialSourcingPublicChanges,saveMaterialSourcingPublicChange,verifyMaterialSourcingPublicChanges,saveMaterialSourcingAtomic,MATERIAL_SOURCING_ATOMIC_EDIT_ENABLED} from './material-sourcing-public-edit.js';
 import {isMaterialSourcingBoard,readProtectedSourcingItem,writeProtectedSourcingField,planProtectedSourcingChanges,renderProtectedSourcingEditor,createMaterialSourcingPart} from './material-sourcing-application.js?v=cp-ms-crm-04b4';
-import {mountOperationalPricingPanel} from './apps/MaterialSourcing/operational-pricing-panel.js?v=cp-ms-crm-06a1';
+import {mountOperationalPricingPanel} from './apps/MaterialSourcing/operational-pricing-panel.js?v=cp-ms-crm-07a';
 import {activateApprovedPublicSourcingColumns,MATERIAL_SOURCING_ACTIVATION_ACK} from './material-sourcing-controlled-activation.js';
 import {BOARD_STRUCTURE_ADMIN_ENABLED,BOARD_STRUCTURE_TYPES,BoardStructureClient,
  applyBoardViewSettings,renderBoardStructureAdmin,describeBoardColumns,parseChoiceConfig,columnOptionLines,
@@ -7410,8 +7410,23 @@ async function openBoardItemDetails(itemId){
   procurementButton?.addEventListener('click',async()=>{
    if(!current())return;
    try{
-    const {openProcurementWorkflow}=await import('./apps/MaterialSourcing/procurement-workflow-ui.js?v=cp-ms-crm-07');
-    if(current())await openProcurementWorkflow(procurementButton,{api:db,auth,workspaceId:snapshot.workspaceId,isCurrent:current,canEdit:state.edit===true,panel:itemDialog.querySelector('[data-ms-procurement-workflow]')});
+    const {openProcurementWorkflow}=await import('./apps/MaterialSourcing/procurement-workflow-ui.js?v=cp-ms-crm-07a');
+    if(current())await openProcurementWorkflow(procurementButton,{api:db,auth,workspaceId:snapshot.workspaceId,isCurrent:current,canEdit:state.edit===true,panel:itemDialog.querySelector('[data-ms-procurement-workflow]'),
+     quotePricing:{
+      source:()=>publicRow()?.source,
+      canApply:()=>Boolean(current()&&pricingPanel?.canReplaceDraft()),
+      begin:()=>pricingPanel?.beginExternalSave()===true,
+      finish:async({confirmed,uncertain})=>{
+       if(!current())return false;
+       pricingPanel?.endExternalSave(uncertain);
+       if(uncertain){needsReopen=true;updateButtons();return false;}
+       if(!confirmed)return false;
+       db.invalidateBoardCache?.(snapshot.boardId,{invalidateContext:false});
+       const ok=await refresh();
+       if(ok&&current()&&state.boardId===snapshot.boardId){state.board=publicDetail;mountSourcingOperationalReads(true);}
+       return ok;
+      }
+     }});
    }catch(error){if(current())notice(error);}
   });
   let activityRequested=false,taskRequested=false,taskBusy=false;
@@ -10196,7 +10211,7 @@ async function action(name,button){
    !state.mrhAddView&&!state.workspaceTransitionPending&&isMaterialTrackerBoard(state.board);
   if(!isCurrent())break;
   try{
-   const {openProcurementWorkflow}=await import('./apps/MaterialSourcing/procurement-workflow-ui.js?v=cp-ms-crm-07');
+   const {openProcurementWorkflow}=await import('./apps/MaterialSourcing/procurement-workflow-ui.js?v=cp-ms-crm-07a');
    if(isCurrent())await openProcurementWorkflow(button,{api:db,auth,workspaceId:snapshot.workspaceId,isCurrent,canEdit:state.edit===true});
   }catch(error){if(isCurrent())notice(error);}
   break;
