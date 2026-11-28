@@ -421,6 +421,8 @@ try{
   const {calculatePricingPreview}=await import('/frontend/apps/MaterialSourcing/pricing-panel.js');
   const {forexObservationRef}=await import('/frontend/apps/MaterialSourcing/forex-board.js');
   const root=document.querySelector('.main-content');
+  detail.items[0].created_by=userId;
+  detail.items[0].updated_by='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa99';
   root.innerHTML=native.renderNativeMaterialSourcing(detail,{},new Date(),{workspaceId,canCreate:true,automatic:true});
   const list=root.querySelector('.ms-native-sourcing'),itemId=detail.items[0].id;
   const pair={boardId:'3419881a-a980-4df4-89de-28a467955148',workspaceId,provider:'CRM FOREX board',
@@ -468,6 +470,12 @@ try{
  check(await page.locator('.ms-native-sourcing th[data-ms-col="selling"],.ms-native-sourcing th[data-ms-col="vatIn"]').count()===2,'operational calculated selling columns');
  check(await page.locator('.ms-native-sourcing [data-ms-col="legacySelling"]').count()===0,'operational table does not confuse legacy manual price with calculated price');
  check(await page.locator('[data-ms-financial-value="usd"]').textContent()==='64.25000000','automatic board rate is independent of saved pricing');
+ check(await page.locator('.ms-native-sourcing thead th[data-ms-col]').nth(2).getAttribute('data-ms-col')==='selling','selling immediately follows Created');
+ check(await page.locator('.ms-native-sourcing tr[data-ms-item]').first().locator('[data-ms-col="requestor"]').textContent()===userId,'original creator account ID, not latest editor');
+ for(const [key,rate] of [['usd','64.25000000'],['eur','71.49000000']]){
+  const values=await page.locator('[data-ms-reference-rate="'+key+'"]').allTextContents();
+  check(values.length>0&&values.every(v=>v===rate),'every '+key+' cell matches current Key Metrics');
+ }
  check(await operational.locator('[data-pricing-load],[data-pricing-fetch],[data-pricing-fx]').count()===0,'operational detail removes manual load/capture/selector');
  check(await operational.locator('[data-pricing-field="usd"]').getAttribute('readonly')!==null,'board FX is read-only');
  let counts=await page.evaluate(()=>window.mrhOperationalFixture.counts());

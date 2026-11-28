@@ -85,6 +85,10 @@ export async function loadOperationalBoardPricing(host,{api,boardId,workspaceId,
   const key=el.dataset.msFinancialValue;
   if(['usd','eur'].includes(key))el.textContent=forex.status==='fulfilled'?forex.value[key].rate:'—';
  }
+ for(const cell of host.querySelectorAll('[data-ms-reference-rate]')){
+  const key=cell.dataset.msReferenceRate;
+  cell.textContent=forex.status==='fulfilled'&&['usd','eur'].includes(key)?forex.value[key].rate:'—';
+ }
  put(host,'[data-ms-fx-summary]',forex.status==='fulfilled'?describeForexBoard(forex.value):'FOREX board rates unavailable.');
  return pricing.status==='fulfilled'&&forex.status==='fulfilled';
 }
