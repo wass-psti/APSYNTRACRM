@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from '../workspace-application-routing.js';
 import {sidebarActiveRoute} from '../sidebar-active-route.js';
 import {WORK_MANAGEMENT_BOARD_IDS} from '../workspace-application-ownership.js';
+import {WORK_MANAGEMENT_WORKSPACE_ID} from '../workspace-identity.js';
 import {renderNativeMaterialSourcing} from '../apps/MaterialSourcing/native-screen.js';
 import {fixture,workspaceId} from '../../scripts/fixtures/cp-ms-crm-03-fixture.mjs';
 
@@ -14,13 +15,13 @@ const otherWorkspace='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const render=(detail=fixture(),options={})=>renderNativeMaterialSourcing(detail,{},new Date(),{workspaceId,canCreate:true,...options});
 
 test('Material Sourcing is a direct application with the same signed catalog dependency',()=>{
- const nav=workspaceApplicationsForNavigation(workspaceId,[{id:boardId}]).find(row=>row.id==='materials');
+ const nav=workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID,[{id:boardId}]).find(row=>row.id==='materials');
  assert.equal(nav.href,route);
  assert.equal(nav.label,'Material Sourcing');
  assert.equal(nav.navigationKey,'material-sourcing');
- assert.equal(workspaceApplicationsForNavigation(workspaceId,[]).some(row=>row.id==='materials'),false);
+ assert.equal(workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID,[]).some(row=>row.id==='materials'),false);
  for(const hash of [route,'#/boards/'+boardId,'#/boards/'+boardId+'/sourcing','#/boards/'+boardId+'/native/materials/record']){
-  assert.equal(workspaceApplicationRouteAccess(hash,workspaceId).allowed,true);
+  assert.equal(workspaceApplicationRouteAccess(hash,WORK_MANAGEMENT_WORKSPACE_ID).allowed,true);
   assert.equal(workspaceApplicationRouteAccess(hash,otherWorkspace).allowed,false);
   assert.equal(sidebarActiveRoute(hash,{materialSourcingBoardId:boardId}),'material-sourcing');
  }
