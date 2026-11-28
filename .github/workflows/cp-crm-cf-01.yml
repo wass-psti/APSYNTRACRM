@@ -1,4 +1,4 @@
-name: CP-CRM-CF-01 Cloudflare preview validation
+name: CP-CRM-CF-01 Watchdog production validation and delivery
 on:
   push:
     branches: [main]
@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       hosted_smoke:
-        description: Verify the deployed preview against this commit (read-only)
+        description: Verify the deployed production against this commit (read-only)
         type: boolean
         default: false
       release_sha:
@@ -31,8 +31,8 @@ on:
 permissions:
   contents: read
 jobs:
-  static-preview:
-    if: ${{ github.event_name != 'workflow_run' || (vars.CF_WATCHDOG_PREVIEW_AUTO_DEPLOY == 'true' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main' && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')) }}
+  static-release:
+    if: ${{ github.event_name != 'workflow_run' || (vars.CF_WATCHDOG_PRODUCTION_AUTO_DEPLOY == 'true' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main' && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -57,13 +57,13 @@ jobs:
           node scripts/verify-pages-source.mjs
           node --check scripts/package-cloudflare-assets.mjs
           node scripts/package-cloudflare-assets.mjs
-      - name: Validate isolated Worker configuration without uploading
+      - name: Validate approved production Worker configuration without uploading
         env:
           WRANGLER_SEND_METRICS: 'false'
         run: |
           node --check scripts/deploy-cloudflare-preview.mjs
-          if WRANGLER_CI_OVERRIDE_NAME=apsyntracrm node scripts/deploy-cloudflare-preview.mjs --dry-run; then
-            echo 'Unexpected acceptance of production target' >&2
+          if WRANGLER_CI_OVERRIDE_NAME=apsyntracrm-preview node scripts/deploy-cloudflare-preview.mjs --dry-run; then
+            echo 'Unexpected acceptance of retired preview target' >&2
             exit 1
           fi
           if CLOUDFLARE_ACCOUNT_ID=dcac8518b4a28968b37a6fbe678f3cbe node scripts/deploy-cloudflare-preview.mjs --dry-run; then
@@ -88,14 +88,14 @@ jobs:
           bash scripts/verify-cloudflare-preview.sh "$base"
       - uses: actions/upload-artifact@v4
         with:
-          name: apsyntracrm-cloudflare-preview
+          name: apsyntracrm-cloudflare-production
           path: .cloudflare-build/
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 7
   hosted-smoke:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.hosted_smoke }}
-    needs: static-preview
+    needs: static-release
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -103,16 +103,16 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.release_sha || github.sha }}
-      - name: Compare hosted preview against this commit
-        run: bash scripts/verify-cloudflare-preview.sh https://apsyntracrm-preview.watchdog-521.workers.dev
-  deploy-preview:
-    # Explicitly opt in only after provisioning the dedicated CI credential.
-    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main' && vars.CF_WATCHDOG_PREVIEW_AUTO_DEPLOY == 'true' }}
-    needs: static-preview
+      - name: Compare hosted production against this commit
+        run: bash scripts/verify-cloudflare-preview.sh https://apsyntracrm.watchdog-521.workers.dev
+  deploy-production:
+    # Production rebinding explicitly approved in CP-CRM-CF-02A.4; old preview variable stays false.
+    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main' && vars.CF_WATCHDOG_PRODUCTION_AUTO_DEPLOY == 'true' }}
+    needs: static-release
     runs-on: ubuntu-latest
     timeout-minutes: 25
     concurrency:
-      group: apsyntracrm-cloudflare-preview
+      group: apsyntracrm-cloudflare-production
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
@@ -129,9 +129,10 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$VALIDATED_SHA"
           node scripts/verify-migration-source-manifest.mjs
+          node -e 'const c=JSON.parse(require("fs").readFileSync("wrangler.jsonc","utf8")); if(c.name!=="apsyntracrm"||c.account_id!=="521910d64f92c18a0e6e3eb1b2e93c71") throw Error("Release does not target existing Watchdog production Worker")'
       - uses: actions/download-artifact@v4
         with:
-          name: apsyntracrm-cloudflare-preview
+          name: apsyntracrm-cloudflare-production
           path: .cloudflare-build/
       - name: Check exact revision is still current main
         id: current
@@ -146,7 +147,7 @@ jobs:
             echo "Superseded commit; skipping deployment"
             echo "deploy=false" >> "$GITHUB_OUTPUT"
           fi
-      - name: Deploy only the validated preview artifact
+      - name: Deploy only the validated production artifact
         if: steps.current.outputs.deploy == 'true'
         env:
           CLOUDFLARE_ACCOUNT_ID: 521910d64f92c18a0e6e3eb1b2e93c71
@@ -156,4 +157,4 @@ jobs:
           node scripts/deploy-cloudflare-preview.mjs
       - name: Verify actual hosted release
         if: steps.current.outputs.deploy == 'true'
-        run: bash scripts/verify-cloudflare-preview.sh https://apsyntracrm-preview.watchdog-521.workers.dev
+        run: bash scripts/verify-cloudflare-preview.sh https://apsyntracrm.watchdog-521.workers.dev

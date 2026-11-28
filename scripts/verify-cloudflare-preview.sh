@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Read-only static response verification against the checked-out release.
 set -euo pipefail
-base="${1:?Supply local CI or hosted preview origin}"
+base="${1:?Supply local CI or hosted production origin}"
 case "$base" in
-  http://127.0.0.1:8791|https://apsyntracrm-preview.watchdog-521.workers.dev) ;;
-  *) echo 'Unexpected preview origin' >&2; exit 1 ;;
+  http://127.0.0.1:8791|https://apsyntracrm.watchdog-521.workers.dev) ;;
+  *) echo 'Unexpected production origin' >&2; exit 1 ;;
 esac
 temp="$(mktemp -d)"
 trap 'rm -rf "$temp"' EXIT
@@ -32,4 +32,4 @@ same_asset /APSYNTRACRM/paseo/pages-redirect.js paseo/pages-redirect.js 200
 same_asset /APSYNTRACRM/paseo/pages-restore.js paseo/pages-restore.js 200
 test "$(request -o /dev/null -w '%{http_code}' "$base/APSYNTRACRM/frontend/tests/service-reliability.test.mjs")" = 404
 test "$(request -o /dev/null -w '%{http_code}' "$base/APSYNTRACRM/supabase/config.toml")" = 404
-echo 'PASS read-only static preview smoke; authenticated functionality requires separate acceptance.'
+echo 'PASS read-only static production smoke; authenticated functionality requires separate acceptance.'

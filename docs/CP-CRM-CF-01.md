@@ -235,3 +235,27 @@ harness to select the actual signed fixture date via the existing week-offset
 helper before interacting with each card, plus a boundary regression test.
 No production OT renderer, authorization, database or workflow changes.
 Require the actual signed disposable browser workflow to pass before closure.
+
+## CP-CRM-CF-02A.4 — approved production rebinding
+
+Six exact production-origin candidates from 99e0eff7 were activated:
+Native Issues v11, manage v8, accept v9, invite v9, Paseo v15, B3 v10.
+All deployed bundle files exactly match the approved Git source and existing
+JWT settings. 24 approved-origin preflights, 6 foreign-origin rejections,
+5 unsigned-request denials and Paseo health passed. No DB migration.
+The existing Worker apsyntracrm is the sole Watchdog target. The former
+preview is not recreated. Existing CI workflow and script paths are retained
+for compatibility; config, host, artifact, deployment concurrency and jobs
+now target production. The old CF_WATCHDOG_PREVIEW_AUTO_DEPLOY remains false.
+New CF_WATCHDOG_PRODUCTION_AUTO_DEPLOY is explicitly approved for activation
+only after the production rebind commit is integrated. Reuse the existing
+masked CF_WATCHDOG_PREVIEW_API_TOKEN secret (legacy name); verify actual
+access in CI, do not silently widen permissions or substitute OAuth. The
+wrapper checks existing Worker deployments before upload. Full CRM CI,
+immutable release selection, current-main check and hosted comparisons
+remain required. Rollback baseline is live version
+1f49f2c2-6954-49a5-84f9-0ee5492e1c77 and private artifact backup
+watchdog-live-1f49f2c2.SvLnEh. Original placeholder version 33de221b is not
+available in current history; private source export is preserved separately.
+No rollback has been executed. Signed browser persistence, attachments and
+PDFs require designated QA evidence, not just static smoke.
