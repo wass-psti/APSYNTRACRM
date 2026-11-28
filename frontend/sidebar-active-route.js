@@ -3,15 +3,16 @@
  */
 const PRIMARY_ROUTES=new Set([
  'overview','boards','fm1','time-tracker','fund-tracker','fueltrack','fueltrans','tradelink','talkbox',
- 'paseo','order-intake','daily-department-activity','foundation','security','role-configuration','user-role-management','settings','acceptance'
+ 'paseo','order-intake','material-sourcing','daily-department-activity','foundation','security','role-configuration','user-role-management','settings','acceptance'
 ]);
 export function sidebarActiveRoute(hash,{
  tradelinkBoardId='',fundTrackerBoardId='',fueltrackBoardId='',
- timeTrackerBoardId='',recentBoardIds=[]
+ timeTrackerBoardId='',materialSourcingBoardId='',recentBoardIds=[]
 }={}){
  const path=String(hash||'#/overview').split('?')[0];
  const [section,boardId,tab]=path.replace(/^#\/?/,'').split('/');
  if(section==='boards'&&boardId){
+  if(boardId===materialSourcingBoardId)return 'material-sourcing';
   if(boardId===tradelinkBoardId)return 'tradelink';
   if(boardId===fundTrackerBoardId&&tab==='finance')return 'fund-tracker';
   if(boardId===fueltrackBoardId&&tab==='fueltrack')return 'fueltrack';

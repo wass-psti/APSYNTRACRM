@@ -31,7 +31,7 @@ import {mountAvatarImages} from './profile-avatar.js';
 
 import {renderWorkspaceSwitcher,renderWorkspaceInviteLaunch,openWorkspaceSelector,openWorkspaceInvitationDialog,closeWorkspacePanels,WS01_SWITCHING_ENABLED} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
-import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js';
+import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-ms-crm-06';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js';
 import {readWorkspacePreference,writeWorkspacePreference,watchWorkspacePreference,restoreWorkspacePreference} from './workspace-preference.js';
 import {WorkspaceInvitationClient,WS02D_INVITE_CLIENT_ENABLED} from './workspace-invitation-client.js';
@@ -46,7 +46,7 @@ import {captureAuthReturn,
  inspectRecoveryToken,requestPasswordRecovery,applyRecoveredPassword} from './auth/account-flows.js';
 import {mountAuthExperience} from './auth/experience.js';
 import {sidebarIcon,animateSidebarSelection,stopSidebarSelection} from './sidebar-visuals.js';
-import {sidebarActiveRoute} from './sidebar-active-route.js';
+import {sidebarActiveRoute} from './sidebar-active-route.js?v=cp-ms-crm-06';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
 import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-ms-crm-05c1-readback-20261128';
@@ -130,7 +130,7 @@ import {canRetainVisibleBoard,replaceVisibleBoardContent} from './board/services
 import {renderBoardLoading,renderBoardLoadingError,setBoardLoadingVisibility} from './board/presentation/loading.js';
 import {MATERIAL_SOURCING_BOARD_ID,MATERIAL_SOURCING_GROUP,planMaterialSourcingSchema} from './material-sourcing-schema-plan.js';
 import {MATERIAL_TRACKER_DEFAULT_FILTERS,isMaterialTrackerBoard,materialTrackerRows,filterMaterialTrackerRows,materialTrackerPublicCsv} from './material-sourcing-tracker.js';
-import {renderNativeMaterialSourcing,sortNativeMaterials,loadNativeCommercialRow,ensureNativeMaterialSourcingStyles} from './apps/MaterialSourcing/native-screen.js?v=cp-ms-crm-05d2a-20261128';
+import {renderNativeMaterialSourcing,sortNativeMaterials,loadNativeCommercialRow,ensureNativeMaterialSourcingStyles} from './apps/MaterialSourcing/native-screen.js?v=cp-ms-crm-06';
 import {findLifecycleMaterial,setMaterialArchived} from './apps/MaterialSourcing/lifecycle.js?v=cp-ms-crm-05b-20261128';
 import {loadBoardPricing} from './apps/MaterialSourcing/pricing-projection.js?v=cp-ms-crm-05a-20261128';
 import {parseMaterialAddForm,materialAddPublicColumns} from './material-sourcing-add-material.js';
@@ -484,7 +484,7 @@ const workspaceName=()=>state.workspaceTransitionPending?
  'Switching to '+(state.workspaceTransitionTargetName||'workspace')+'…':
  state.context?.workspace_id===WORK_MANAGEMENT_WORKSPACE_ID?'Work Management':'Current workspace';
 const STANDALONE_APPLICATION_MODULE_KEYS=new Set(['timetracker','frt','tradelink','fueltrack','fueltrans']);
-const isStandaloneApplicationBoard=board=>STANDALONE_APPLICATION_MODULE_KEYS.has(
+const isStandaloneApplicationBoard=board=>board?.id===MATERIAL_SOURCING_BOARD_ID||STANDALONE_APPLICATION_MODULE_KEYS.has(
  moduleByBoardName(board?.name)?.key)||moduleByBoardName(board?.name)?.key==='toolbox';
 const cards=()=>state.showTrash?state.trashed:state.showArchived?state.archived:
  state.boards.filter(board=>!isStandaloneApplicationBoard(board));
@@ -1119,7 +1119,7 @@ function currentSidebarNavigation(){
   .map(board=>board.id);
  return sidebarActiveRoute(location.hash,{
   tradelinkBoardId:TRADELINK_BOARD_ID,fundTrackerBoardId:FRT_BOARD_ID,
-  fueltrackBoardId:FUELTRACK_V3_ID,
+  fueltrackBoardId:FUELTRACK_V3_ID,materialSourcingBoardId:MATERIAL_SOURCING_BOARD_ID,
   timeTrackerBoardId:findTimeTrackerAttendanceBoard(state.boards,moduleByBoardName)?.id,
   recentBoardIds
  });
@@ -1321,7 +1321,7 @@ let shellSidebarSignature=null;
 let shellRoute=null;
 function shell(body){
  stopAuthVisuals();
- const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:currentSidebarNavigation()==='talkbox'?'TalkBox':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'My boards':state.view==='fm1'?'FM1 Ticketing':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='role-configuration'?'Role Configuration':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
+ const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:currentSidebarNavigation()==='talkbox'?'TalkBox':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'My boards':state.view==='fm1'?'FM1 Ticketing':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='role-configuration'?'Role Configuration':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
  const identity=[state.context?.user_id,state.context?.workspace_id].join('|');
  const sidebarSignature=JSON.stringify([state.workspaceTransitionPending,state.roleVerified,state.adminVerified,state.boardCatalogError,name(),
   state.context?.profile?.platform_role,state.crmRoleSnapshot?.effectiveRole,
@@ -2140,7 +2140,7 @@ function boardPage(){
   hidden:document.hidden,
   lowPower:navigator.connection?.saveData===true||
    (Number.isFinite(navigator.deviceMemory)&&navigator.deviceMemory<=4),
-  application:state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':'Board'
+  application:state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':'Board'
  });
  if(state.ttStandalone&&!state.board)return renderBoardLoadingError(state.error,{application:'TimeTracker'});
   if(state.frtStandalone&&!state.board)return renderBoardLoadingError(state.error,{application:'Fund Tracker'});
@@ -2148,6 +2148,10 @@ function boardPage(){
  if(state.fuelTrackStandalone&&!state.board)return renderFuelTrackRouteUnavailable(state.error);
  if(state.fuelTransStandalone&&!state.board)return renderFuelTransRouteUnavailable(state.error);
  if(!state.board)return renderBoardLoadingError(state.error);
+ // Direct native presentation; retain the signed board state and live-content boundary.
+ if(state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'){
+  return '<div data-board-live-content>'+renderMaterialSourcingTracker(state.board,state.mrhTrackerFilters,new Date(),{canCreate:state.edit===true,view:state.mrhAddView?'add':'list'})+'</div>';
+ }
  const b=state.board.board;
  if(state.fuelTrackStandalone&&isFuelTrackV3ApplicationBoard(b))return renderFuelTrackApplication();
  if(moduleByBoardName(b.name)?.key==='fueltrans')return '<div id="fueltrans-native-host"></div>';
@@ -6077,7 +6081,7 @@ function navigateGlobalSearchResult(item){
  if(item.type==='record'&&validUuid(item.boardId)&&validUuid(item.itemId)){
   pendingGlobalSearchItem={boardId:item.boardId,itemId:item.itemId,
    userId:auth.userId,workspaceId:state.context?.workspace_id};
-  const target='#/boards/'+item.boardId+'/items';
+  const target=item.boardId===MATERIAL_SOURCING_BOARD_ID?'#/material-sourcing':'#/boards/'+item.boardId+'/items';
   if(location.hash===target)void onRoute().catch(error=>notice(error));
   else location.hash=target;
   return;
@@ -6437,7 +6441,21 @@ async function onRoute(){
   await loadBoard(attendanceBoard.id,'attendance',null,null,timeTrackerContext);
   return;
  }
+ if(parts[0]==='material-sourcing'){
+  // Reuse the same signed board read and edit/manage checks as the previous sourcing view.
+  await loadBoard(MATERIAL_SOURCING_BOARD_ID,'sourcing');
+  await openPendingGlobalSearchItem(MATERIAL_SOURCING_BOARD_ID);
+  await openPendingNativeSearchRecord(MATERIAL_SOURCING_BOARD_ID);
+  return;
+ }
  if(parts[0]==='boards'&&validUuid(parts[1])){
+  // Existing bookmarks and board entry links open the application immediately.
+  // Explicit legacy board administration and record links remain supported.
+  if(parts[1]===MATERIAL_SOURCING_BOARD_ID&&(!parts[2]||parts[2]==='sourcing')){
+   const target='#/material-sourcing'+(hash.includes('?')?'?'+hash.split('?').slice(1).join('?'):'');
+   history.replaceState(null,'',location.pathname+location.search+target);
+   return onRoute();
+  }
   const legacyTalkBox=state.boards.find(b=>b.id===parts[1]&&moduleByBoardName(b.name)?.key==='toolbox');
   if(legacyTalkBox){
    const target=parts[2]==='talkbox'&&parts[3]&&/^[1-9][0-9]{0,18}$/.test(parts[3])?
@@ -6473,7 +6491,7 @@ async function onRoute(){
   }
   const defaultClock=!parts[2]&&state.boards.some(b=>
     b.id===parts[1]&&moduleByBoardName(b.name)?.key==='timetracker');
-  const requested=parts[2]==='sourcing'&&parts[1]===MATERIAL_SOURCING_BOARD_ID?'sourcing':
+  const requested=parts[1]===MATERIAL_SOURCING_BOARD_ID&&parts[2]==='native'&&parts[3]==='materials'?'sourcing':
     parts[2]==='issues'?'issues':
     parts[2]==='talkbox'&&moduleByBoardName(state.boards.find(b=>b.id===parts[1])?.name)?.key==='toolbox'?'talkbox':
     parts[2]==='native'?'items':

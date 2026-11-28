@@ -67,10 +67,11 @@ test('empty verified board and partial paging avoid fabricated metric assertions
  const partial=renderMaterialSourcingTracker({...detail,has_more:true},{},today);
  assert.match(partial,/Partial board page/);
 });
-test('tracker is its own explicit signed board route, scoped to this board',()=>{
+test('tracker is its own direct signed application route, scoped to this board',()=>{
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
- assert.match(app,/parts\[2\]==='sourcing'&&parts\[1\]===MATERIAL_SOURCING_BOARD_ID/);
- assert.match(app,/key:'sourcing',href:'#\/boards\/'/);
+ assert.match(app,/parts\[0\]==='material-sourcing'/);
+ assert.match(app,/await loadBoard\(MATERIAL_SOURCING_BOARD_ID,'sourcing'\)/);
+ assert.match(app,/parts\[1\]===MATERIAL_SOURCING_BOARD_ID&&\(!parts\[2\]\|\|parts\[2\]==='sourcing'\)/);
  assert.match(app,/renderMaterialSourcingTracker\(state\.board,state\.mrhTrackerFilters,new Date\(\),\{canCreate:state\.edit===true,view:state\.mrhAddView\?'add':'list'\}\)/);
  assert.match(app,/state\.mrhTrackerScope!==mrhScope/);
  assert.doesNotMatch(app,/materialTrackerRows\(.*localStorage/);
