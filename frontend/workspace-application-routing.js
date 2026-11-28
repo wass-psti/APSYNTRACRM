@@ -7,7 +7,7 @@ import {
   WORK_MANAGEMENT_APPLICATIONS,
   WORK_MANAGEMENT_BOARD_IDS,
   applicationsForWorkspace,
-} from "./workspace-application-ownership.js";
+} from "./workspace-application-ownership.js?v=cp-ms-crm-06";
 import {
   isWorkspaceId,
   WORK_MANAGEMENT_WORKSPACE_ID,
@@ -113,7 +113,7 @@ export function workspaceApplicationsForNavigation(workspaceId, boards = []) {
 
   const visible = applicationsForWorkspace(workspaceId).filter(
     (application) => {
-      if (application.routeKind === "board" || application.id === "orders")
+      if (application.routeKind === "board" || application.id === "orders" || application.id === "materials")
         return boardIds.has(application.boardId);
       if (application.requiresBoardModuleKey) {
         const dependencyBoardId =

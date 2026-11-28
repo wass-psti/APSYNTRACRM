@@ -7,7 +7,7 @@ import {reconcileBoard,COMMERCIAL_FIELDS} from './reconcile.js';
 import {materialTrackerRows,filterMaterialTrackerRows} from '../../material-sourcing-tracker.js';
 import {readProtectedSourcingItem} from '../../material-sourcing-application.js';
 import {MATERIAL_SOURCING_GROUP} from '../../material-sourcing-schema-plan.js';
-import {renderMaterialSourcingAddMaterial} from '../../material-sourcing-add-material.js';
+import {renderMaterialSourcingAddMaterial} from '../../material-sourcing-add-material.js?v=cp-ms-crm-06';
 
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>new Intl.NumberFormat('en-PH').format(n);
@@ -85,23 +85,23 @@ export function renderNativeMaterialSourcing(detail,filters={},now=new Date(),op
  (kind==='identity'||kind==='public'?'<button type="button" data-action="mrh-native-sort" data-column="'+key+'" aria-label="Sort by '+escape(label)+'">'+escape(label)+' <span aria-hidden="true">↕</span></button>':escape(label))+'</th>').join('');
  return '<section class="mrh-tracker ms-native-sourcing" aria-label="Material Sourcing application">'+
  '<header class="ms-native-header"><div class="ms-native-brand"><span class="ms-native-logo" aria-hidden="true">◈</span><div><h2>Material Sourcing</h2><p>Procurement tracking &amp; material management</p></div></div>'+
- '<div class="ms-native-header-actions"><span class="ms-native-tag">CRM · Signed board data</span>'+
+ '<div class="ms-native-header-actions">'+
  (adding?'':'<button type="button" class="secondary" data-action="refresh-board" aria-label="Refresh Material Sourcing">↻ Refresh</button>')+'</div></header>'+
  '<div class="ms-native-body"><details class="ms-native-metrics-panel" open><summary>Key metrics</summary><div class="ms-native-metrics">'+
  card(heading,fmt(all.length),'◇')+card('Total buying (PHP)','—','₱','Current complete pricing only',null,'buying')+card('Local',fmt(local),'L','',metricFilter('Local'))+card('Import',fmt(imported),'◎','',metricFilter('Import'))+
  card('Captured USD rate','—','$','Provider reference',null,'usd')+card('Captured EUR rate','—','€','Provider reference',null,'eur')+
  sourceDistribution(local,imported,unknown)+'</div></details>'+
  '<div class="ms-native-rates"><span>⇄ Latest captured provider rates</span><small data-ms-fx-summary>No board FX read yet.</small></div>'+
- (adding?'':'<section class="ms-native-surface" aria-label="Authoritative financial totals"><div class="ms-native-header-actions"><button type="button" class="secondary" data-action="mrh-native-pricing">Load / refresh authoritative pricing</button><span role="status" data-ms-pricing-status>Financial data not loaded.</span></div><p data-ms-coverage>Financial coverage not loaded.</p><div class="ms-native-metrics">'+card('Total shipping (PHP)','—','₱','',null,'shipping')+card('Total landed (PHP)','—','₱','',null,'landed')+card('Total selling (VAT-in)','—','₱','',null,'sellingVatIn')+'</div></section>')+
+ (adding?'':'<section class="ms-native-surface" aria-label="Authoritative financial totals"><div class="ms-native-header-actions"><button type="button" class="secondary" data-action="mrh-native-pricing">Refresh pricing</button><span role="status" data-ms-pricing-status>Financial data not loaded.</span></div><p data-ms-coverage>Financial coverage not loaded.</p><div class="ms-native-metrics">'+card('Total shipping (PHP)','—','₱','',null,'shipping')+card('Total landed (PHP)','—','₱','',null,'landed')+card('Total selling (VAT-in)','—','₱','',null,'sellingVatIn')+'</div></section>')+
  (!projection.itemsComplete?'<p class="mrh-data-warning" role="status">Partial board page: counts, filters and exports apply to loaded records only.</p>':'')+
  (projection.deferred.length?'<p class="mrh-data-warning" role="status">Other-group or archived records are outside the current sourcing projection; their identities remain unchanged.</p>':'')+
  (projection.missingPublicFields.length?'<p class="mrh-data-warning" role="status">Some sourcing fields are not available in this board projection.</p>':'')+
- '<nav class="ms-native-tabs mrh-tracker-viewtabs" aria-label="Material Tracker views">'+
+ '<div class="ms-native-tabs mrh-tracker-viewtabs" role="group" aria-label="Material actions">'+
  (adding?'<button type="button" data-action="mrh-show-items">All items</button><span class="mrh-active-view" aria-current="page">Add Material</span>':'<span class="mrh-active-view" aria-current="page">All items</span><button type="button" data-action="mrh-add-view"> + Add Material</button>')+
- (options.canCreate===true&&!adding?'<button type="button" data-action="mrh-native-import">Bulk Import</button><button type="button" data-action="mrh-native-batch">Batch operations</button>':'<button type="button" disabled title="Use the active signed material list to import">Bulk Import</button>')+(adding?'':'<button type="button" data-action="mrh-native-procurement-references" aria-expanded="false" aria-controls="ms-procurement-references">Supplier &amp; PO references</button>')+'</nav>'+
+ (options.canCreate===true&&!adding?'<button type="button" data-action="mrh-native-import">Bulk Import</button><button type="button" data-action="mrh-native-batch">Batch operations</button>':'')+(adding?'':'<button type="button" data-action="mrh-native-procurement-references" aria-expanded="false" aria-controls="ms-procurement-references">Supplier &amp; PO references</button>')+'</div>'+
  (adding?'':'<section class="ms-native-surface ms-procurement-workflow" aria-label="RFQ and procurement workflow" data-ms-procurement-workflow hidden></section>')+
  (adding?'':'<section id="ms-procurement-references" class="ms-native-surface" aria-label="Procurement references" data-ms-procurement-references hidden></section>')+
- (adding?'<div class="mrh-add-app ms-native-add"><div class="mrh-add-canvas">'+renderMaterialSourcingAddMaterial(detail,{canCreate:options.canCreate===true})+'</div></div>':
+ (adding?'<div class="mrh-add-app ms-native-add"><div class="mrh-add-canvas">'+renderMaterialSourcingAddMaterial(detail,{canCreate:options.canCreate===true,showSetup:false})+'</div></div>':
  '<div class="ms-native-surface"><div class="mrh-tracker-controls">'+
  '<label class="mrh-search-field"><span class="sr-only">Search materials</span><input type="search" id="mrh-tracker-search" placeholder="Search materials, part numbers, brands or RFQs…" maxlength="120" value="'+escape(filters.search||'')+'"></label>'+
  '<label class="mrh-source-filter"><span class="sr-only">Source Type</span><select id="mrh-tracker-source">'+filterOptions.map(([value,label])=>'<option value="'+value+'"'+((filters.source||'all')===value?' selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
@@ -112,7 +112,7 @@ export function renderNativeMaterialSourcing(detail,filters={},now=new Date(),op
  (records.length?records.map(({record,overdue})=>rowMarkup(record,overdue,options.canCreate===true)).join(''):'<tr><td colspan="'+nativeColumns.length+'">No matching materials in the authorized board.</td></tr>')+'</tbody></table></div></div>'+
  '<details class="ms-native-surface" aria-label="Archived materials"><summary>Archived materials ('+fmt(archivedRows.length)+(projection.itemsComplete?'':' loaded')+')</summary>'+
  (archivedRows.length?'<ul>'+archivedRows.map(row=>'<li>'+escape(row.title)+' · Archived '+escape(date(row.archived_at))+' '+(options.canCreate===true?'<button type="button" class="secondary" data-action="mrh-native-restore" data-id="'+escape(row.id)+'" aria-label="Restore material '+escape(row.title)+'">Restore</button>':'')+'</li>').join('')+'</ul>':'<p>No archived Main group materials in the loaded records.</p>')+'</details>')+
- '<p class="ms-native-note">Main group is preserved. Load costs reads only the selected item through the existing signed contract. Stored manual selling prices remain separate from calculated pricing. Load authoritative pricing for board-wide saved calculations. Bulk Import reviews CSV/XLSX rows before creating materials. Full reports remain pending. Commercial values are not included in public CSV.</p></div></section>';
+ '<p class="ms-native-note">Main group is preserved. Load costs reads only the selected item through the existing signed contract. Stored manual selling prices remain separate from calculated pricing. Refresh pricing for board-wide saved calculations. Bulk Import reviews CSV/XLSX rows before creating materials. Commercial values are not included in public CSV.</p></div></section>';
 }
 /** DOM-only sorting of loaded public fields; no write, storage, or commercial sorting. */
 export function sortNativeMaterials(button){

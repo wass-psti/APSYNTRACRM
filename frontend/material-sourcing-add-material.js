@@ -55,7 +55,7 @@ function control(label,name,{placeholder='',type='text',required=false,
   '<label for="'+id+'">'+escape(label)+(required&&!disabled?' <span aria-hidden="true">*</span>':'')+'</label>'+
   input+(hint?'<small>'+escape(hint)+'</small>':disabled?'<small>Column not activated</small>':'')+'</div>';
 }
-export function renderMaterialSourcingAddMaterial(detail,{canCreate=false}={}){
+export function renderMaterialSourcingAddMaterial(detail,{canCreate=false,showSetup=true}={}){
  const valid=detail?.board?.id===MATERIAL_SOURCING_BOARD_ID&&
  detail.board.name==='Material Request Hub'&&detail.board.status==='active'&&
  detail.groups?.some(g=>g.id===MATERIAL_SOURCING_GROUP.id&&g.title===MATERIAL_SOURCING_GROUP.title);
@@ -94,9 +94,9 @@ export function renderMaterialSourcingAddMaterial(detail,{canCreate=false}={}){
      control('Date required','due',{type:'date',disabled:!enabled('due')})+
      control('RFQ Ref No','rfq',{placeholder:'Reference number',wide:true,disabled:!enabled('rfq')})+
     '</div></div>'+
-   (missing.length?'<div class="mrh-add-activation-note" role="note">'+
+   (missing.length&&showSetup?'<div class="mrh-add-activation-note" role="note">'+
     '<span>'+missing.length+' public sourcing fields need activation. This uses the existing signed board schema workflow.</span>'+
-    '<button type="button" class="secondary" data-action="mrh-activate-public">Enable missing fields</button></div>':'')+
+    '<button type="button" class="secondary" data-action="mrh-activate-public">Enable missing fields</button></div>':missing.length?'<p role="status">Some material fields are unavailable. Ask your board administrator to review the configured fields.</p>':'')+
    '<footer class="mrh-add-actions"><button type="submit" class="primary" data-mrh-add-submit>＋ Add Material</button>'+
     (MATERIAL_SOURCING_DURABLE_CREATE_ENABLED?'<button type="button" class="secondary" data-action="mrh-recover-create">Recover previous save</button>':'')+
     '<button type="button" class="secondary" data-action="mrh-show-items">Cancel</button>'+

@@ -93,9 +93,9 @@ const NAVIGATION = Object.freeze({
     order: 140,
   },
   materials: {
-    label: "Material Request Hub",
-    kind: "board",
-    route: "#/boards/:boardId",
+    label: "Material Sourcing",
+    kind: "native",
+    route: "#/material-sourcing",
     order: 150,
   },
 });
