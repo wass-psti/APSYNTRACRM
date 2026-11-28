@@ -44,7 +44,10 @@ test('ordinary markup never trusts injected protected cells or renders arbitrary
 });
 test('production entry connects native screen and keeps existing route and handlers',()=>{
  const app=readFileSync('frontend/app.js','utf8'),index=readFileSync('index.html','utf8');
- assert.match(app,/renderNativeMaterialSourcing\(detail,filters,now,\{\.\.\.options,workspaceId\}\)/);
+ assert.match(app,/renderNativeMaterialSourcing\(detail,filters,now,\{\.\.\.options,workspaceId,automatic:true\}\)/);
+ assert.match(app,/mountSourcingOperationalReads\(/);
+ assert.match(app,/loadOperationalBoardPricing\(host,scope\)/);
+ assert.match(app,/loadOperationalCommercial\(host,scope\)/);
  assert.match(app,/case 'mrh-native-commercial':[\s\S]*?loadNativeCommercialRow\(button,\{api:db,auth,/);
  assert.match(app,/case 'mrh-native-sort'/);
  assert.match(app,/parts\[0\]==='material-sourcing'/);
