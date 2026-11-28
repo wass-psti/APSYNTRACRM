@@ -2135,18 +2135,18 @@ function renderMaterialSourcingTracker(detail,filters,now,options){
  return renderNativeMaterialSourcing(detail,filters,now,{...options,workspaceId,automatic:true});
 }
 const mountedSourcingReads=new WeakMap();
-function mountSourcingOperationalReads(force=false){
+function mountSourcingOperationalReads(force=false,pricingOnly=false){
  const host=root.querySelector('.ms-native-sourcing');
  if(!host||(!force&&mountedSourcingReads.has(host))||state.mrhAddView||state.tab!=='sourcing')return;
  const snapshot={boardId:state.boardId,workspaceId:state.context?.workspace_id,userId:auth.userId};
- const generation=Symbol('sourcing-read');
+ const previous=mountedSourcingReads.get(host);
+ const generation={pricing:Symbol('sourcing-pricing'),commercial:pricingOnly&&previous?previous.commercial:Symbol('sourcing-commercial')};
  const authorized=()=>host.isConnected&&boardHistoryAuthorized(snapshot)&&state.tab==='sourcing'&&!state.mrhAddView&&!state.workspaceTransitionPending&&isMaterialTrackerBoard(state.board);
  if(!authorized())return;
  mountedSourcingReads.set(host,generation);
- const isCurrent=()=>authorized()&&mountedSourcingReads.get(host)===generation;
- const scope={api:db,auth,...snapshot,isCurrent};
- void loadOperationalBoardPricing(host,scope);
- void loadOperationalCommercial(host,scope);
+ const scope={api:db,auth,...snapshot};
+ void loadOperationalBoardPricing(host,{...scope,isCurrent:()=>authorized()&&mountedSourcingReads.get(host)?.pricing===generation.pricing});
+ if(!pricingOnly||!previous)void loadOperationalCommercial(host,{...scope,isCurrent:()=>authorized()&&mountedSourcingReads.get(host)?.commercial===generation.commercial});
 }
 function boardPage(){
  const engineeringUi=showEngineeringDiagnostics(location.search,state.roleVerified===true);
@@ -2900,7 +2900,8 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
   state.context?.workspace_id===workspaceId&&serial===routeSerial&&
   state.view===view&&state.tab===tab&&state.boardId===boardId;
  const sensitive=reason!=='broadcast';
- const boardChanged=boardId&&boardIds.includes(boardId);
+ const forexChanged=view==='board'&&tab==='sourcing'&&boardId===MATERIAL_SOURCING_BOARD_ID&&boardIds.includes('3419881a-a980-4df4-89de-28a467955148');
+ const boardChanged=boardId&&(boardIds.includes(boardId)||forexChanged);
  const refreshBoardCatalog=shouldRefreshWorkspaceBoardList({reason,view});
  // Background reconciliation must recognize a canonical native board by ID,
  // even during a route/tab transition when the tab key is temporarily stale.
@@ -3164,6 +3165,7 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
    }
   }
   if(!isCurrent()||platformSyncEditInProgress())return false;
+  if(tab==='sourcing')mountSourcingOperationalReads(true,!changed);
   if(changed||changedBoards||reason!=='broadcast'||tab!=='items'){
    if(['items','sourcing'].includes(tab))deferVisibleBoardContent();
    else if(tab==='fueltrans'){
@@ -10844,7 +10846,7 @@ async function action(name,button){
     if(talkBoxCurrent(talkBoxState.scope)){talkBoxState.selected=record;render();}
   });break;
  }
- case 'refresh-board':{await loadBoard(state.boardId,state.tab);break;}
+ case 'refresh-board':{await loadBoard(state.boardId,state.tab);mountSourcingOperationalReads(true);break;}
  case 'tt-ojt-leave':{
   const scope=timeTrackerOjtScope(),selected=state.ttOjtSelected;
   if(!scope||!selected||state.ttOjtBusy||state.ttOjtPending||
