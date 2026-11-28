@@ -131,5 +131,7 @@ test('missing creator labels never show an account UUID or guess another user; e
  current=true;
  await loadRequestorAccountNames(host,{api:{rpc:async()=>{throw Error('unavailable');}},workspaceId,isCurrent:()=>current});
  assert.equal(cell.textContent,'Account name unavailable');
+ await loadRequestorAccountNames(host,{api:{rpc:async()=>[{id:creator,name:'unknown@example.test',email:'unknown@example.test'}]},workspaceId,isCurrent:()=>true});
+ assert.equal(cell.textContent,'Account name unavailable');
  await loadRequestorAccountNames({...host,querySelectorAll:()=>[]},{api,workspaceId,isCurrent:()=>true});assert.equal(calls,1);
 });

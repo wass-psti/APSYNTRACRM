@@ -182,7 +182,7 @@ export async function loadRequestorAccountNames(host,{api,workspaceId,isCurrent}
  try{
   const members=await api.rpc('material_request_hub_directory',{p_workspace_id:workspaceId});
   if(!host.isConnected||!isCurrent()||!Array.isArray(members))return;
-  const names=new Map(members.map(member=>[member.id,accountName(member.name)]));
+  const names=new Map(members.map(member=>[member.id,member.name===member.email?null:accountName(member.name)]));
   for(const cell of cells){
    const name=names.get(cell.dataset.msRequestorId);
    if(name&&cell.isConnected)cell.textContent=name;
