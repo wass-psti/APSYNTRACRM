@@ -223,3 +223,15 @@ auth changes, or training-related dependencies. After activation, verify all
 origins and signed browser functionality; do not equate a rendered overview
 with signed write or attachment/PDF acceptance. Reconcile Auth redirect URL
 configuration if an actual login/recovery/invitation redirect is required.
+
+### TimeTracker browser regression
+
+The two failed disposable signed OT browser attempts reached 96 passing
+HTTP/SQL checks, then timed out waiting for a request card on different
+fixture IDs. The harness rendered only the current PHT week while creating
+future (+1 day) and historical (-4/-5 day) fixtures. The run straddled the
+Saturday/Sunday PHT boundary. Candidate changes only the disposable test
+harness to select the actual signed fixture date via the existing week-offset
+helper before interacting with each card, plus a boundary regression test.
+No production OT renderer, authorization, database or workflow changes.
+Require the actual signed disposable browser workflow to pass before closure.

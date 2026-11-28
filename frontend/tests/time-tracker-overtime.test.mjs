@@ -579,3 +579,17 @@ test('signed OT correction passes exact previous decision and verifies response'
  assert.equal((await reverse.editOvertimeDecision(board,request.id,'Rejected',decidedAt,'Approved')).status,'Approved');
  assert.equal(calls.length,2);
 });
+
+
+test('signed OT fixtures on adjacent Philippine weeks select their real date window',()=>{
+ const saturday=new Date('2026-11-28T15:59:59Z');
+ const sunday=new Date('2026-11-28T16:00:00Z');
+ assert.equal(timeTrackerOtWeekOffsetForDate('2026-11-29',saturday),1);
+ assert.equal(timeTrackerOtWeekOffsetForDate('2026-11-25',sunday),-1);
+ for(const at of [saturday,sunday]){
+  for(const day of ['2026-11-24','2026-11-25','2026-11-28','2026-11-29','2026-11-30']){
+   const week=timeTrackerOtWeek(timeTrackerOtWeekOffsetForDate(day,at),at);
+   assert.ok(week.days.includes(day));
+  }
+ }
+});

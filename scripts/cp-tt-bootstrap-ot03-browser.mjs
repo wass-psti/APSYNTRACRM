@@ -7,8 +7,8 @@ import {chromium} from 'playwright';
 
 const repoRoot=resolve(import.meta.dirname,'..');
 const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Isolated signed OT acceptance</title></head><body><main id="ot-root"></main><script type="module">
-import {renderTimeTrackerOvertime,updateTimeTrackerOvertimePreview} from '/frontend/time-tracker-overtime.js';
-window.renderSignedOt=(rows,access,status='Submitted')=>{document.getElementById('ot-root').innerHTML=renderTimeTrackerOvertime({requests:rows,access,filters:{status},now:new Date()});};
+import {renderTimeTrackerOvertime,updateTimeTrackerOvertimePreview,timeTrackerOtWeekOffsetForDate} from '/frontend/time-tracker-overtime.js';
+window.renderSignedOt=(rows,access,status='Submitted',targetId)=>{const now=new Date();const target=rows.find(row=>row.id===targetId);if(targetId&&!target)throw Error('Signed snapshot missing target OT fixture');const weekOffset=target?timeTrackerOtWeekOffsetForDate(target.date,now):0;document.getElementById('ot-root').innerHTML=renderTimeTrackerOvertime({requests:rows,access,filters:{status,weekOffset},now});};
 window.renderDurationForm=access=>{document.getElementById('ot-root').innerHTML=renderTimeTrackerOvertime({requests:[],access,modalOpen:true,now:new Date()});};
 window.renderManualDurationForm=access=>{document.getElementById('ot-root').innerHTML=renderTimeTrackerOvertime({requests:[],access,modalOpen:'manual',now:new Date()});};
 window.updateDurationPreview=form=>updateTimeTrackerOvertimePreview(form);
@@ -56,8 +56,8 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,
    await page.goto(base,{waitUntil:'load'});
    await page.waitForFunction(()=>window.__otBrowserReady===true);
   }
-  async function load(page,actor,status='Submitted',moduleRole='Employee'){
-   return page.evaluate(async({token,board,userId,status,moduleRole})=>{
+  async function load(page,actor,status='Submitted',moduleRole='Employee',targetId=null){
+   return page.evaluate(async({token,board,userId,status,moduleRole,targetId})=>{
     const response=await fetch('/rpc/timetracker_ot_snapshot',{
      method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
      body:JSON.stringify({p_board_id:board})});
@@ -68,11 +68,11 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,
      bootstrapApprover:snapshot.bootstrapApprover,manualOtManager:snapshot.manualOtManager,
      otContractActive:true,durationOtContractActive:snapshot.durationOtContract==='tt-duration-ot-1',
      durationOtHrApprover:snapshot.durationOtHrApprover===true,
-     durationOtApprover:snapshot.durationOtApprover===true,moduleRole},status);
+     durationOtApprover:snapshot.durationOtApprover===true,moduleRole},status,targetId);
     return snapshot;
-   },{token:actor.token,board,userId:actor.id,status,moduleRole});
+   },{token:actor.token,board,userId:actor.id,status,moduleRole,targetId});
   }
-  const original=await load(adminPage,bootstrap,'Submitted','System Admin');
+  const original=await load(adminPage,bootstrap,'Submitted','System Admin',selfPending.id);
   assert.ok(original.rows.some(r=>r.id===selfPending.id));
   const selfCard=adminPage.locator(`[data-request-id="${selfPending.id}"]`);
   await selfCard.locator('summary').click();
@@ -103,6 +103,7 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,
   const ownDurationRow=original.rows.find(r=>r.id===bootstrapDurationRequest.id);
   assert.equal(ownDurationRow?.canReviewOt,true,'Bootstrap snapshot exposes own duration review capability');
   assert.equal(ownDurationRow?.canReviewDuration,true,'Bootstrap snapshot exposes own duration-specific capability');
+  await load(adminPage,bootstrap,'Submitted','System Admin',bootstrapDurationRequest.id);
   const ownDurationCard=adminPage.locator(`[data-request-id="${bootstrapDurationRequest.id}"]`);
   await ownDurationCard.locator('summary').click();
   assert.equal(await ownDurationCard.locator('[data-action="tt-ot-approve"]').count(),1);
@@ -116,7 +117,7 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,
   assert.equal(approvedSelfDuration.rows.find(r=>r.id===bootstrapDurationRequest.id).status,'Approved');
   assert.equal(approvedSelfDuration.rows.find(r=>r.id===bootstrapDurationRequest.id).decidedBy,bootstrap.id);
 
-  await load(adminPage,bootstrap,'Submitted','System Admin');
+  await load(adminPage,bootstrap,'Submitted','System Admin',bootstrapManualDurationRequest.id);
   const ownManualRow=original.rows.find(r=>r.id===bootstrapManualDurationRequest.id);
   assert.equal(ownManualRow?.canReviewOt,true,'Bootstrap snapshot exposes own manual-duration review capability');
   assert.equal(ownManualRow?.canReviewDuration,true,'Bootstrap snapshot exposes own manual-duration capability');
@@ -133,7 +134,7 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,
   assert.equal(rejectedSelfManual.rows.find(r=>r.id===bootstrapManualDurationRequest.id).status,'Rejected');
   assert.equal(rejectedSelfManual.rows.find(r=>r.id===bootstrapManualDurationRequest.id).decidedBy,bootstrap.id);
 
-  const pendingOtherManual=await load(adminPage,bootstrap,'Submitted','System Admin');
+  const pendingOtherManual=await load(adminPage,bootstrap,'Submitted','System Admin',bootstrapOtherManualDurationRequest.id);
   const otherManualRow=pendingOtherManual.rows.find(r=>r.id===bootstrapOtherManualDurationRequest.id);
   assert.ok(otherManualRow,'Bootstrap snapshot includes another employee manual-duration request');
   assert.equal(otherManualRow.ownerId,'cloud:'+worker.id);
@@ -151,7 +152,7 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,
   assert.equal(approvedOtherManual.rows.find(r=>r.id===bootstrapOtherManualDurationRequest.id).status,'Approved');
   assert.equal(approvedOtherManual.rows.find(r=>r.id===bootstrapOtherManualDurationRequest.id).decidedBy,bootstrap.id);
 
-  await load(adminPage,bootstrap,'Submitted','System Admin');
+  await load(adminPage,bootstrap,'Submitted','System Admin',workerPending.id);
   const pendingCard=adminPage.locator(`[data-request-id="${workerPending.id}"]`);
   await pendingCard.locator('summary').click();
   assert.doesNotMatch(await pendingCard.innerText(),/\b\d{1,2}:\d{2}\b/,
@@ -159,7 +160,7 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,
   await pendingCard.locator('[data-action="tt-ot-reject"]').click();
   await adminPage.waitForFunction(id=>window.__otLastDecision?.result?.id===id,workerPending.id);
   assert.equal((await adminPage.evaluate(()=>window.__otLastDecision.result)).status,'Rejected');
-  await load(workerPage,worker,'Rejected');
+  await load(workerPage,worker,'Rejected','Employee',workerPending.id);
   const ownCard=workerPage.locator(`[data-request-id="${workerPending.id}"]`);
   await ownCard.locator('summary').click();
   assert.equal(await ownCard.locator('.tt-ot-pill').innerText(),'Rejected');
@@ -189,7 +190,7 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,
   assert.equal(await workerPage.locator('[data-tt-ot-duration-value]').innerText(),'3 hr 00 min');
 
   // The real signed HR snapshot alone exposes duration approval controls.
-  const hrSnapshot=await load(hrPage,hr,'Submitted','HR');
+  const hrSnapshot=await load(hrPage,hr,'Submitted','HR',durationRequest.id);
   assert.equal(hrSnapshot.durationOtHrApprover,true);
   assert.equal(hrSnapshot.scope,'AUTHORIZED_WORKSPACE_TEAM');
   const durationCard=hrPage.locator(`[data-request-id="${durationRequest.id}"]`);
@@ -198,10 +199,11 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,
   assert.doesNotMatch(await durationCard.innerText(),/\b\d{1,2}:\d{2}\b/,
    'duration OT review rows do not expose start or end times');
   assert.equal(await durationCard.locator('[data-action="tt-ot-approve"]').count(),1);
+  await load(hrPage,hr,'Submitted','HR',hrOwnRequest.id);
   await ownHrCard.locator('summary').click();
   assert.equal(await ownHrCard.locator('[data-action="tt-ot-approve"]').count(),0,
    'HR cannot approve its own request');
-  await load(adminPage,bootstrap,'Submitted','System Admin');
+  await load(adminPage,bootstrap,'Submitted','System Admin',durationRequest.id);
   const bootstrapDuration=adminPage.locator(`[data-request-id="${durationRequest.id}"]`);
   await bootstrapDuration.locator('summary').click();
   assert.equal(await bootstrapDuration.locator('[data-action="tt-ot-approve"]').count(),1,
@@ -217,13 +219,15 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,
     window.__otDurationDecision={status:response.status,result:await response.json()};
    });
   },{token:hr.token,board});
+  await load(hrPage,hr,'Submitted','HR',durationRequest.id);
+  await durationCard.locator('summary').click();
   await durationCard.locator('[data-action="tt-ot-approve"]').click();
   await hrPage.waitForFunction(()=>window.__otDurationDecision?.status===200);
   assert.equal((await hrPage.evaluate(()=>window.__otDurationDecision.result)).status,'Approved');
   const hrApproved=await load(hrPage,hr,'Approved','HR');
   assert.equal(hrApproved.rows.find(row=>row.id===durationRequest.id).status,'Approved');
   assert.equal(hrApproved.rows.find(row=>row.id===durationRequest.id).attendanceCredit,null);
-  await load(workerPage,worker,'Approved');
+  await load(workerPage,worker,'Approved','Employee',durationRequest.id);
   const employeeApproved=workerPage.locator(`[data-request-id="${durationRequest.id}"]`);
   await employeeApproved.locator('summary').click();
   assert.equal(await employeeApproved.locator('[data-action="tt-ot-approve"]').count(),0);
