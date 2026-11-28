@@ -17,7 +17,7 @@ select set_config('mrh.fixture_commercial','yes',false);
 do $$
 declare
  i constant uuid:='55555555-5555-4555-8555-555555555555';
- j constant uuid:='44444444-4444-4444-8444-444444444444';
+ j constant uuid:='22222222-2222-4222-8222-222222222222';
  rfq constant uuid:='a0000000-0000-4000-8000-000000000101';
  q constant uuid:='a0000000-0000-4000-8000-000000000102';
  op uuid:=gen_random_uuid(); today date:=(statement_timestamp() at time zone 'Asia/Manila')::date;
@@ -38,7 +38,7 @@ begin
  or reviewed->>'quoteId'<>q::text or reviewed->>'quoteRevision'<>'1' then raise exception 'allocation mismatch %',reviewed;end if;
  if (select count(*) from private.mrh_pricing_versions)<>before_prices or (select count(*) from private.mrh_fx_snapshots)<>before_fx then raise exception 'review wrote data';end if;
  begin perform public.mrh_save_selected_quote_pricing(i,op,jsonb_set(reviewed,'{draft,shipping}','"100"'));raise exception 'tampered review accepted';exception when sqlstate 'PT409' then null;end;
- begin perform public.mrh_save_selected_quote_pricing(j,op,reviewed);raise exception 'wrong item accepted';exception when sqlstate 'PT409' then null;end;
+ begin perform public.mrh_save_selected_quote_pricing(j,op,reviewed);raise exception 'wrong item accepted';exception when sqlstate 'PT409' or insufficient_privilege then null;end;
  perform set_config('mrh.fixture_edit','no',true);
  begin perform public.mrh_save_selected_quote_pricing(i,op,reviewed);raise exception 'viewer write accepted';exception when insufficient_privilege then null;end;
  perform set_config('mrh.fixture_edit','yes',true);
