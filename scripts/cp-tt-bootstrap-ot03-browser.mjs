@@ -75,7 +75,9 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,
   const original=await load(adminPage,bootstrap,'Submitted','System Admin',selfPending.id);
   assert.ok(original.rows.some(r=>r.id===selfPending.id));
   const selfCard=adminPage.locator(`[data-request-id="${selfPending.id}"]`);
-  await selfCard.locator('summary').click();
+  await selfCard.waitFor({state:'visible'});
+  assert.equal(await selfCard.locator('summary').count(),0,'OT actions and status are directly accessible without View');
+  assert.equal(await selfCard.locator('.tt-ot-reference-hours').isVisible(),true);
   assert.equal(await selfCard.locator('[data-action="tt-ot-approve"]').count(),1);
   assert.equal(await selfCard.locator('[data-action="tt-ot-reject"]').count(),1);
   await adminPage.evaluate(({token,board,durationId,manualDurationId,otherManualDurationId})=>{
@@ -105,7 +107,9 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,
   assert.equal(ownDurationRow?.canReviewDuration,true,'Bootstrap snapshot exposes own duration-specific capability');
   await load(adminPage,bootstrap,'Submitted','System Admin',bootstrapDurationRequest.id);
   const ownDurationCard=adminPage.locator(`[data-request-id="${bootstrapDurationRequest.id}"]`);
-  await ownDurationCard.locator('summary').click();
+  await ownDurationCard.waitFor({state:'visible'});
+  assert.equal(await ownDurationCard.locator('summary').count(),0,'OT actions and status are directly accessible without View');
+  assert.equal(await ownDurationCard.locator('.tt-ot-reference-hours').isVisible(),true);
   assert.equal(await ownDurationCard.locator('[data-action="tt-ot-approve"]').count(),1);
   assert.equal(await ownDurationCard.locator('[data-action="tt-ot-reject"]').count(),1);
   await ownDurationCard.locator('[data-action="tt-ot-approve"]').click();
@@ -122,7 +126,9 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,
   assert.equal(ownManualRow?.canReviewOt,true,'Bootstrap snapshot exposes own manual-duration review capability');
   assert.equal(ownManualRow?.canReviewDuration,true,'Bootstrap snapshot exposes own manual-duration capability');
   const ownManualCard=adminPage.locator(`[data-request-id="${bootstrapManualDurationRequest.id}"]`);
-  await ownManualCard.locator('summary').click();
+  await ownManualCard.waitFor({state:'visible'});
+  assert.equal(await ownManualCard.locator('summary').count(),0,'OT actions and status are directly accessible without View');
+  assert.equal(await ownManualCard.locator('.tt-ot-reference-hours').isVisible(),true);
   assert.equal(await ownManualCard.locator('[data-action="tt-ot-approve"]').count(),1);
   assert.equal(await ownManualCard.locator('[data-action="tt-ot-reject"]').count(),1);
   await ownManualCard.locator('[data-action="tt-ot-reject"]').click();
@@ -141,7 +147,9 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,
   assert.equal(otherManualRow.canReviewOt,true);
   assert.equal(otherManualRow.canReviewDuration,true);
   const otherManualCard=adminPage.locator(`[data-request-id="${bootstrapOtherManualDurationRequest.id}"]`);
-  await otherManualCard.locator('summary').click();
+  await otherManualCard.waitFor({state:'visible'});
+  assert.equal(await otherManualCard.locator('summary').count(),0,'OT actions and status are directly accessible without View');
+  assert.equal(await otherManualCard.locator('.tt-ot-reference-hours').isVisible(),true);
   assert.equal(await otherManualCard.locator('[data-action="tt-ot-approve"]').count(),1);
   await otherManualCard.locator('[data-action="tt-ot-approve"]').click();
   await adminPage.waitForFunction(id=>window.__otLastDecision?.result?.id===id,bootstrapOtherManualDurationRequest.id);
@@ -154,7 +162,9 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,
 
   await load(adminPage,bootstrap,'Submitted','System Admin',workerPending.id);
   const pendingCard=adminPage.locator(`[data-request-id="${workerPending.id}"]`);
-  await pendingCard.locator('summary').click();
+  await pendingCard.waitFor({state:'visible'});
+  assert.equal(await pendingCard.locator('summary').count(),0,'OT actions and status are directly accessible without View');
+  assert.equal(await pendingCard.locator('.tt-ot-reference-hours').isVisible(),true);
   assert.doesNotMatch(await pendingCard.innerText(),/\b\d{1,2}:\d{2}\b/,
    'legacy OT review rows show hours, never clock-time ranges');
   await pendingCard.locator('[data-action="tt-ot-reject"]').click();
@@ -162,7 +172,9 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,
   assert.equal((await adminPage.evaluate(()=>window.__otLastDecision.result)).status,'Rejected');
   await load(workerPage,worker,'Rejected','Employee',workerPending.id);
   const ownCard=workerPage.locator(`[data-request-id="${workerPending.id}"]`);
-  await ownCard.locator('summary').click();
+  await ownCard.waitFor({state:'visible'});
+  assert.equal(await ownCard.locator('summary').count(),0,'OT actions and status are directly accessible without View');
+  assert.equal(await ownCard.locator('.tt-ot-reference-hours').isVisible(),true);
   assert.equal(await ownCard.locator('.tt-ot-pill').innerText(),'Rejected');
   assert.equal(await workerPage.locator('[data-action="tt-ot-approve"]').count(),0);
   await adminPage.reload();
@@ -195,17 +207,23 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,
   assert.equal(hrSnapshot.scope,'AUTHORIZED_WORKSPACE_TEAM');
   const durationCard=hrPage.locator(`[data-request-id="${durationRequest.id}"]`);
   const ownHrCard=hrPage.locator(`[data-request-id="${hrOwnRequest.id}"]`);
-  await durationCard.locator('summary').click();
+  await durationCard.waitFor({state:'visible'});
+  assert.equal(await durationCard.locator('summary').count(),0,'OT actions and status are directly accessible without View');
+  assert.equal(await durationCard.locator('.tt-ot-reference-hours').isVisible(),true);
   assert.doesNotMatch(await durationCard.innerText(),/\b\d{1,2}:\d{2}\b/,
    'duration OT review rows do not expose start or end times');
   assert.equal(await durationCard.locator('[data-action="tt-ot-approve"]').count(),1);
   await load(hrPage,hr,'Submitted','HR',hrOwnRequest.id);
-  await ownHrCard.locator('summary').click();
+  await ownHrCard.waitFor({state:'visible'});
+  assert.equal(await ownHrCard.locator('summary').count(),0,'OT actions and status are directly accessible without View');
+  assert.equal(await ownHrCard.locator('.tt-ot-reference-hours').isVisible(),true);
   assert.equal(await ownHrCard.locator('[data-action="tt-ot-approve"]').count(),0,
    'HR cannot approve its own request');
   await load(adminPage,bootstrap,'Submitted','System Admin',durationRequest.id);
   const bootstrapDuration=adminPage.locator(`[data-request-id="${durationRequest.id}"]`);
-  await bootstrapDuration.locator('summary').click();
+  await bootstrapDuration.waitFor({state:'visible'});
+  assert.equal(await bootstrapDuration.locator('summary').count(),0,'OT actions and status are directly accessible without View');
+  assert.equal(await bootstrapDuration.locator('.tt-ot-reference-hours').isVisible(),true);
   assert.equal(await bootstrapDuration.locator('[data-action="tt-ot-approve"]').count(),1,
    'platform Admin receives the signed duration OT review control');
 
@@ -220,7 +238,9 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,
    });
   },{token:hr.token,board});
   await load(hrPage,hr,'Submitted','HR',durationRequest.id);
-  await durationCard.locator('summary').click();
+  await durationCard.waitFor({state:'visible'});
+  assert.equal(await durationCard.locator('summary').count(),0,'OT actions and status are directly accessible without View');
+  assert.equal(await durationCard.locator('.tt-ot-reference-hours').isVisible(),true);
   await durationCard.locator('[data-action="tt-ot-approve"]').click();
   await hrPage.waitForFunction(()=>window.__otDurationDecision?.status===200);
   assert.equal((await hrPage.evaluate(()=>window.__otDurationDecision.result)).status,'Approved');
@@ -229,7 +249,9 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,
   assert.equal(hrApproved.rows.find(row=>row.id===durationRequest.id).attendanceCredit,null);
   await load(workerPage,worker,'Approved','Employee',durationRequest.id);
   const employeeApproved=workerPage.locator(`[data-request-id="${durationRequest.id}"]`);
-  await employeeApproved.locator('summary').click();
+  await employeeApproved.waitFor({state:'visible'});
+  assert.equal(await employeeApproved.locator('summary').count(),0,'OT actions and status are directly accessible without View');
+  assert.equal(await employeeApproved.locator('.tt-ot-reference-hours').isVisible(),true);
   assert.equal(await employeeApproved.locator('[data-action="tt-ot-approve"]').count(),0);
   assert.equal(await employeeApproved.locator('.tt-ot-pill').innerText(),'Approved');
   assert.deepEqual(errors,[]);

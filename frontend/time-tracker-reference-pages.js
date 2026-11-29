@@ -82,29 +82,30 @@ export function renderReferenceReports(snapshot,now,period,filters={},busy=false
  const ot=otRows(snapshot,start||'9999-12-31',end||'0000-01-01',filters.ownerId||undefined)?.filter(r=>owners.has(r.ownerId))??null;
  const options=[['','All authorized employees'],...names.map(([id,name])=>[id,name+(names.filter(x=>x[1]===name).length>1?' ('+id+')':'')])];
  if(filters.ownerId&&!names.some(x=>x[0]===filters.ownerId))options.push([filters.ownerId,'Previously selected employee (unavailable)']);
- const fields='<div class="ttr-filterbar">'+select('tt-report-employee','Employee',options,filters.ownerId||'')+
- (period==='custom'?'<label>From <input class="ttr-button" type="date" id="tt-report-start" max="'+esc(today)+'" value="'+esc(filters.start||'')+'"></label><label>Through <input class="ttr-button" type="date" id="tt-report-end" max="'+esc(today)+'" value="'+esc(filters.end||'')+'"></label>':'')+
+ const periods=[['all','All dates'],['today','Today'],['week','This week'],['month','This month'],['custom','Custom date range']];
+ const dateFields=period==='custom'?'<div class="ttr-report-dates"><label>From<input class="ttr-button" type="date" id="tt-report-start" max="'+esc(today)+'" value="'+esc(filters.start||'')+'"></label><label>Through<input class="ttr-button" type="date" id="tt-report-end" max="'+esc(today)+'" value="'+esc(filters.end||'')+'"></label></div>':'';
+ const fields='<div class="ttr-filterbar ttr-report-toolbar"><label class="ttr-report-search-label">Search employee<input class="ttr-button" type="search" id="tt-report-search" maxlength="120" placeholder="Search employee" value="'+esc(filters.search||'')+'"></label>'+
+ select('tt-report-employee','Employee',options,filters.ownerId||'')+select('tt-report-period','Date range',periods,period)+
  select('tt-report-record-status','Status',[['all','All statuses'],['Late','Late'],['Active','Active'],['Completed','Completed']],filters.status||'all')+
- '<label>Search records <input class="ttr-button" type="search" id="tt-report-search" maxlength="120" value="'+esc(filters.search||'')+'"></label>'+btn('Reset filters','tt-report-reset')+'</div>'+
+ btn('Reset filters','tt-report-reset')+dateFields+'</div>'+
  (period==='custom'&&(!filters.start||!filters.end||filters.start>filters.end)?'<p class="ttr-note" role="status">Select both dates in chronological order.</p>':'');
- // Credited time is authoritative; only the signed request duration is shown as approved OT.
- const credited=sum(rs),late=rs.filter(r=>r.classification==='Late').length;
- const employees=new Map(),weeks=new Map(),otBy=new Map();
- for(const r of rs){const k=r.ownerId||r.name||r.id;const p=employees.get(k)||{name:r.name,days:new Set(),rows:[],late:0};p.days.add(manilaDay(r.clockIn));p.rows.push(r);p.late+=r.classification==='Late'?1:0;employees.set(k,p);const w=weekStart(manilaDay(r.clockIn));weeks.set(w,(weeks.get(w)||0)+(completed(r)?r.creditedMs:0));}
- for(const r of ot||[]){const p=otBy.get(r.ownerId)||{name:r.name,minutes:0,valid:true};if(!Number.isFinite(r.durationMinutes))p.valid=false;else p.minutes+=r.durationMinutes;otBy.set(r.ownerId,p);}
- const weekly=[...weeks].sort((a,b)=>a[0].localeCompare(b[0])).slice(-12).map(([d,v])=>({label:d.slice(5),value:v/H,display:hours(v)}));
- const top=[...otBy.values()].filter(x=>x.valid).sort((a,b)=>b.minutes-a.minutes).slice(0,8);
- const max=Math.max(1,...top.map(x=>x.minutes));
- const periodButtons=[['all','All dates'],['today','Today'],['week','This week'],['month','This month'],['custom','Custom']].map(([k,v])=>btn(v,'tt-report-preset','data-period="'+k+'" aria-pressed="'+(period===k)+'"',period===k)).join('');
- const body=header('Reports','Review and export hours worked.',refresh()+btn('↓ Export report','tt-export',rs.length&&!busy?'':'disabled',true))+
- '<div class="ttr-filterbar"><div>'+btn('Attendance','tt-report-status','data-status="all"',filters?.status!=='Late')+btn('Overtime','tt-tab','data-target="ot"')+btn('Lateness','tt-report-status','data-status="Late"',filters?.status==='Late')+'</div><div>'+periodButtons+'</div></div>'+fields+
- metrics([['Total credited hours',hours(credited),'Completed sessions'],['Regular hours','—','No separate signed regular total'],['Approved overtime',otText(ot),'Approved requests'],['Late arrivals',late,'Recorded arrivals']])+
- '<div class="ttr-grid ttr-grid-wide">'+panel('Hours per week',bars(weekly))+panel('Overtime by employee','<div class="ttr-horizontal">'+(top.map(x=>'<div><span>'+esc(x.name)+'</span><progress max="'+max+'" value="'+x.minutes+'"></progress><b>'+esc(hours(x.minutes*60000))+'</b></div>').join('')||'<p>No approved overtime in range.</p>')+'</div>')+'</div>'+
- panel('Attendance',table(['Employee','Days worked','Regular','Approved OT','Late','Total hours'],[...employees].map(([id,p])=>[avatar(p.name),String(p.days.size),'—',esc(ot?otText(ot.filter(x=>x.ownerId===id)):'—'),String(p.late),'<strong>'+esc(hours(sum(p.rows)))+'</strong>'])));
- const summary=summarizeTimeTrackerReports(rs);
- return wrap('reports',body+panel('Attendance records',sessionTable(rs),'<span>'+rs.length+' matching sessions · Philippine Time</span>')+
- '<div class="ttr-grid">'+panel('Arrival distribution',bars(summary.arrivals.map(x=>({label:String(x.hour).padStart(2,'0')+':00',value:x.count}))))+panel('Department utilization',table(['Department','Sessions','Average credited hours'],summary.departments.map(x=>[esc(x.department),esc(x.count),esc(x.completed?hours(x.creditedMs/x.completed):'—')])))+'</div>'+
- '<p class="ttr-note">Credited hours use persisted attendance values. Only authorized records are shown; CSV uses the same filters.</p>');
+ const credited=sum(rs),summary=summarizeTimeTrackerReports(rs),late=summary.late;
+ const onTime=rs.filter(r=>r.classification==='On time').length,unclassified=rs.length-onTime-late;
+ const weeks=new Map();
+ for(const r of rs){const w=weekStart(manilaDay(r.clockIn));weeks.set(w,(weeks.get(w)||0)+(completed(r)?r.creditedMs:0));}
+ const short=d=>new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric'}).format(new Date(dayMs(d)));
+ const weekly=[...weeks].sort((a,b)=>a[0].localeCompare(b[0])).slice(-12).map(([d,v])=>({label:short(d)+'–'+short(dayAt(d,6)),value:v/H,display:hours(v)}));
+ const breakdown=[{label:'On time',value:onTime},{label:'Late',value:late},{label:'Unclassified',value:unclassified}];
+ const body=header('Reports','Review attendance and hours worked.',btn('↓ Export report','tt-export',rs.length&&!busy?'':'disabled',true))+
+ fields+metrics([['Total hours',hours(credited),'Completed credited hours'],['Approved overtime',otText(ot),'Approved requests'],['Late arrivals',late,'Recorded arrivals'],['On-time rate',summary.onTimeRate===null?'—':summary.onTimeRate+'%','Classified arrivals only']])+
+ '<div class="ttr-grid ttr-grid-wide">'+panel('Hours per week',weekly.length?bars(weekly):'<p class="ttr-note">No attendance in this range.</p>','<span>Credited hours</span>')+
+ panel('Status breakdown',rs.length?donut(breakdown,rs.length,'records'):'<p class="ttr-note">No matching attendance records.</p>','<span>'+rs.length+' records</span>')+'</div>'+
+ '<section class="ttr-panel ttr-report-records" aria-label="Attendance records">'+table(['Employee','Date ↓','Clock in','Clock out','Hours','Status'],rs.map(r=>{
+  const status=r.status==='Active'?'Active':r.classification==='On time'?'On time':r.classification==='Late'?'Late':r.status||'Unknown';
+  return [avatar(r.name),esc(dayLabel(manilaDay(r.clockIn))),esc(clock(r.clockIn)),esc(r.clockOut?clock(r.clockOut):'—'),'<strong>'+esc(completed(r)?hours(r.creditedMs):'—')+'</strong>',chip(status,status==='On time'?'good':status==='Late'?'warn':'neutral')];
+ }))+'<p class="ttr-note">'+rs.length+' matching sessions · Philippine Time</p></section>'+
+ '<p class="ttr-note">Credited hours use persisted attendance values. Attendance rate, leave, absence and separate regular hours are not inferred. CSV uses the same filters.</p>';
+ return wrap('reports',body);
 }
 export function renderReferenceCalendar(snapshot,now,month,selectedDay){
  const today=manilaDay(now),m=/^\d{4}-(0[1-9]|1[0-2])$/.test(month)?month:today.slice(0,7);

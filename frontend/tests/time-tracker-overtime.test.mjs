@@ -540,14 +540,14 @@ test('manual duration preview updates hours without clock-time controls',()=>{
  assert.equal(updateTimeTrackerManualOtPreview({id:'other'}),false);
 });
 
-test('OT Edit is available only for signed finalized decisions, beside View',()=>{
+test('OT Edit is available only for signed finalized decisions, with no redundant View button',()=>{
  const decidedAt='2026-11-02T02:00:00.123456+00:00';
  const access={otContractActive:true};
  for(const status of ['Approved','Rejected']){
   const row={...rows[1],status,decidedAt,canEditDecision:true};
   const html=renderTimeTrackerOvertime({requests:[row],access,now});
   assert.match(html,/data-action="tt-ot-edit"/);
-  assert.match(html,/<summary>View<\/summary>/);
+  assert.match(html,/Decision \/ Filed by/);assert.doesNotMatch(html,/<summary>View<\/summary>/);
   assert.doesNotMatch(html,/data-action="tt-ot-approve"/);
   assert.doesNotMatch(renderTimeTrackerOvertime({requests:[{...row,canEditDecision:false}],access,now}),/data-action="tt-ot-edit"/);
   assert.doesNotMatch(renderTimeTrackerOvertime({requests:[row],access:{otContractActive:false},now}),/data-action="tt-ot-edit"/);
@@ -592,4 +592,23 @@ test('signed OT fixtures on adjacent Philippine weeks select their real date win
    assert.ok(week.days.includes(day));
   }
  }
+});
+
+test('OT reference has four duration cards and duration-only self-filing layout',()=>{
+ const html=renderTimeTrackerOvertime({requests:rows,access:{otContractActive:true,durationOtContractActive:true},modalOpen:true,now});
+ assert.equal((html.match(/class="tt-ot-reference-metric /g)||[]).length,4);
+ assert.equal((html.match(/<h3>Overtime<\/h3>/g)||[]).length,1);
+ assert.match(html,/value="Myself" readonly/);assert.match(html,/Decision \/ Filed by/);
+ assert.doesNotMatch(html,/id="tt-ot-(start|end)"|<summary>View<\/summary>/);
+});
+
+test('global search can reveal the exact authorized OT request without restoring View',()=>{
+ const first={...rows[0],id:'target',task:'<b>Selected signed reason</b>'};
+ const second={...rows[1],id:'other',task:'Unselected signed reason'};
+ const html=renderTimeTrackerOvertime({requests:[first,second],expandedRequestIds:['target'],now});
+ assert.equal((html.match(/aria-label="Selected overtime request"/g)||[]).length,1);
+ assert.match(html,/&lt;b&gt;Selected signed reason&lt;\/b&gt;/);
+ assert.doesNotMatch(html,/<b>Selected signed reason<\/b>|<summary>View<\/summary>/);
+ assert.doesNotMatch(html,/>Unselected signed reason</);
+ assert.doesNotMatch(renderTimeTrackerOvertime({requests:[second],expandedRequestIds:['target'],now}),/aria-label="Selected overtime request"/);
 });

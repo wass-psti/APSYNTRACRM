@@ -559,7 +559,8 @@ test('native report UI includes period selection and signed-user OT read-only ta
    now:new Date('2026-11-04T04:00:00.000Z')});
  assert.match(html,/Overtime/);
  assert.match(html,/Pending/);
- assert.match(html,/Overtime work/);
+ assert.match(html,/data-search-text="signed employee overtime work 2026-11-02"/);
+ assert.doesNotMatch(html,/<summary>View<\/summary>/);
  assert.doesNotMatch(html,/data-action="tt-ot-approve"/);
  const reports=renderTimeTrackerNative({result:{status:'VERIFIED_READ',
   access:{moduleRole:'Employee',platformRole:'employee',name:'User'},
