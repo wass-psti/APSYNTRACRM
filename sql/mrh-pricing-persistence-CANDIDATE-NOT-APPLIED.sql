@@ -57,7 +57,7 @@ returns jsonb language sql stable security invoker set search_path='' set timezo
    and v.workspace_id=s.workspace_id and v.item_id=s.item_id and v.field_name=f.field_name
   where f.input_key not in ('usd','eur') or exists(select 1 from fx where provenance='legacy_unverified')
  )
- select jsonb_build_object('workspaceId',s.workspace_id,'itemId',s.item_id,
+ select jsonb_build_object('workspaceId',s.workspace_id,'formulaContract','legacy-material-sourcing-v1','itemId',s.item_id,
   'fxSnapshotId',p_fx,'fxProvenance',(select provenance from fx),
   'public',(select data from public_inputs),'private',(select data from private_inputs))
  from scope s
