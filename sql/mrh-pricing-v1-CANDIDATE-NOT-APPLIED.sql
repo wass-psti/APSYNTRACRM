@@ -67,14 +67,16 @@ begin
  if cardinality(invalid)>0 then state:='invalid';
  elsif cardinality(missing)>0 then state:='incomplete';
  else
-  -- PHP Equivalent: round Buying Price using the main Currency's stored rate.
-  buying_php:=round((quantities->>'buyingPrice')::numeric *
-   case p_inputs->>'currency' when 'USD' then (quantities->>'usd')::numeric
-   when 'EUR' then (quantities->>'eur')::numeric else 1 end,2);
-  -- Ship. PHP/Unit uses the independent Ship. Cur dropdown and its stored FX rate.
-  shipping_php:=round((quantities->>'shipping')::numeric *
-   case p_inputs->>'shipCurrency' when 'USD' then (quantities->>'usd')::numeric
-   when 'EUR' then (quantities->>'eur')::numeric else 1 end,2);
+  -- PHP inputs pass through unchanged; foreign buying amounts use Currency's stored rate.
+  buying_php:=case p_inputs->>'currency' when 'PHP' then (quantities->>'buyingPrice')::numeric
+   else round((quantities->>'buyingPrice')::numeric *
+    case p_inputs->>'currency' when 'USD' then (quantities->>'usd')::numeric
+    when 'EUR' then (quantities->>'eur')::numeric end,2) end;
+  -- Foreign shipping amounts use the independent Ship. Cur selector; PHP passes through unchanged.
+  shipping_php:=case p_inputs->>'shipCurrency' when 'PHP' then (quantities->>'shipping')::numeric
+   else round((quantities->>'shipping')::numeric *
+    case p_inputs->>'shipCurrency' when 'USD' then (quantities->>'usd')::numeric
+    when 'EUR' then (quantities->>'eur')::numeric end,2) end;
   -- Landed Cost = PHP Equivalent + Ship. PHP/Unit.
   landed:=buying_php+shipping_php;
   -- Preserve the exact nested Import multiplications and do not round this result.
@@ -83,7 +85,8 @@ begin
   state:=case when source_status='known' then 'complete' else 'partial' end;
   -- Only PHP Equivalent and Ship. PHP/Unit are rounded to two decimals.
   -- SUM and MULTIPLY outputs retain exact numeric precision.
-  costs:=jsonb_build_object('php',buying_php::text,'shipPhp',shipping_php::text,
+  costs:=jsonb_build_object('php',case when p_inputs->>'currency'='PHP' then trim_scale(buying_php)::text else buying_php::text end,
+   'shipPhp',case when p_inputs->>'shipCurrency'='PHP' then trim_scale(shipping_php)::text else shipping_php::text end,
    'landed',trim_scale(landed)::text,
    'totalLanded',trim_scale(landed*(quantities->>'quantity')::numeric)::text,
    'selling',case when selling is null then null else trim_scale(selling)::text end,
