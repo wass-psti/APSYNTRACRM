@@ -111,7 +111,7 @@ export function renderNativeMaterialSourcing(detail,filters={},now=new Date(),op
  const filterOptions=[['all','All sources'],['Local','Local'],['Import','Import'],['Unknown','Unspecified']];
  const metricFilter=source=>adding?null:{source,active:filters.source===source};
  const columns=automatic?operationalColumns:nativeColumns;
- const headings=columns.map(([key,label,kind])=>'<th scope="col" data-ms-col="'+key+'" title="'+escape(label)+'">'+
+ const headings=columns.map(([key,label,kind])=>'<th scope="col" data-ms-col="'+key+'">'+
   (kind==='identity'||kind==='public'?'<button type="button" data-action="mrh-native-sort" data-column="'+key+'" aria-label="Sort by '+escape(label)+'">'+escape(label)+' <span aria-hidden="true">↕</span></button>':escape(label))+'</th>').join('');
  const tabActions='<div class="ms-native-tabs mrh-tracker-viewtabs" role="group" aria-label="Material actions">'+
   (adding?'<button type="button" data-action="mrh-show-items">All items</button><span class="mrh-active-view" aria-current="page">Add Material</span>':'<span class="mrh-active-view" aria-current="page">All items <span class="ms-native-view-count">'+fmt(all.length)+'</span></span><button type="button" data-action="mrh-add-view">+ Add Material</button>')+
@@ -136,7 +136,7 @@ export function renderNativeMaterialSourcing(detail,filters={},now=new Date(),op
    '<tr class="mrh-group-row"><th scope="rowgroup" colspan="'+columns.length+'"><span class="ms-native-group-label">◇ '+escape(projection.records[0]?.group||'Main group')+'</span><span class="mrh-group-count">'+fmt(all.length)+' materials</span></th></tr>'+
    (records.length?records.map(({record,overdue})=>rowMarkup(record,overdue,options.canCreate===true,automatic,creatorById.get(record.id),accountNames.get(creatorById.get(record.id)))).join(''):'<tr><td class="ms-native-empty-state" colspan="'+columns.length+'"><strong>No matching materials</strong><span>Adjust the search or filters to see more records.</span></td></tr>')+
    '</tbody></table></div></div>'+
-   '<details class="ms-native-surface ms-native-archived" aria-label="Archived materials"><summary><span>Archived materials</span><span class="ms-native-archived-count">'+fmt(archivedRows.length)+(projection.itemsComplete?'':' loaded')+'</span></summary>'+
+   '<details class="ms-native-surface ms-native-archived" aria-label="Archived materials"><summary><span>Archived materials ('+fmt(archivedRows.length)+(projection.itemsComplete?'':' loaded')+')</span><span class="ms-native-archived-count">View archive</span></summary>'+
    (archivedRows.length?'<ul>'+archivedRows.map(row=>'<li><span><strong>'+escape(row.title)+'</strong><small>Archived '+escape(date(row.archived_at))+'</small></span>'+(options.canCreate===true?'<button type="button" class="secondary" data-action="mrh-native-restore" data-id="'+escape(row.id)+'" aria-label="Restore material '+escape(row.title)+'">Restore</button>':'')+'</li>').join('')+'</ul>':'<p>No archived Main group materials in the loaded records.</p>')+'</details>'+
   '</section>';
  return '<section class="mrh-tracker ms-native-sourcing ms-native-sourcing--redesign'+(adding?' ms-native-sourcing--add':'')+'" aria-label="Material Sourcing application">'+
