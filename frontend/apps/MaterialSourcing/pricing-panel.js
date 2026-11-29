@@ -6,6 +6,7 @@ import {authorizeMaterialSourcingViewer,authorizeMaterialSourcingItem,revalidate
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 import {describeBoardSnapshot} from './forex-board.js?v=cp-ms-crm-06a1';
 export const FX_PROVIDER='Frankfurter v2 / ECB';
+export const PRICING_FORMULA_CONTRACT='legacy-material-sourcing-v1';
 const required=['quantity','buyingPrice','currency','shipping','shipCurrency','usd','eur'];
 const inputKeys=['quantity','buyingPrice','currency','shipping','shipCurrency','source'];
 const moneyLabels={php:'Buying cost (PHP/unit)',shipPhp:'Shipping (PHP/unit)',landed:'Landed cost (PHP/unit)',totalLanded:'Total landed (PHP)',selling:'Selling price (VAT-ex/unit)',vatIn:'Total selling (VAT-in)'};
@@ -16,11 +17,17 @@ function scaled(value,places){
  return BigInt(whole+fraction.padEnd(places,'0'));
 }
 function round(n,d){return (n+d/2n)/d;}
-function cents(value){return value===null?null:(value/100n).toString()+'.'+(value%100n).toString().padStart(2,'0');}
+function formatScaled(value,places,minimumPlaces=0){
+ const digits=value.toString().padStart(places+1,'0');
+ const whole=places?digits.slice(0,-places):digits;
+ let fraction=places?digits.slice(-places).replace(/0+$/,''):'';
+ if(fraction.length<minimumPlaces)fraction=fraction.padEnd(minimumPlaces,'0');
+ return fraction?whole+'.'+fraction:whole;
+}
 export function calculatePricingPreview(inputs){
  const missing=[],invalid=[],numbers={};
  let sourceStatus='missing';
- const result=(status,costs=null)=>({formulaVersion:'mrh-pricing-v1',status,missing,invalid,sourceStatus,costs});
+ const result=(status,costs=null)=>({formulaVersion:'mrh-pricing-v1',formulaContract:PRICING_FORMULA_CONTRACT,status,missing,invalid,sourceStatus,costs});
  if(!inputs||typeof inputs!=='object'||Array.isArray(inputs)){invalid.push('input');return result('invalid');}
  if(Object.keys(inputs).some(k=>![...required,'source'].includes(k)))invalid.push('unexpectedField');
  for(const key of required){
@@ -33,8 +40,7 @@ export function calculatePricingPreview(inputs){
   }
   const rate=key==='usd'||key==='eur',places=rate?8:6;
   const pattern=rate?/^(0|[1-9][0-9]{0,11})([.][0-9]{1,8})?$/:/^(0|[1-9][0-9]{0,13})([.][0-9]{1,6})?$/;
-  // JS $ can match before a final newline, unlike the intended exact domain.
-  if(value.length>21||!pattern.test(value)||/\s/.test(value)){invalid.push(key);continue;}
+  if(value.length>21||!pattern.test(value)||/\\s/.test(value)){invalid.push(key);continue;}
   const n=scaled(value,places);
   if((rate||key==='quantity')&&n===0n){invalid.push(key);continue;}
   numbers[key]=n;
@@ -46,15 +52,25 @@ export function calculatePricingPreview(inputs){
  }
  if(invalid.length)return result('invalid');
  if(missing.length)return result('incomplete');
- const rate=c=>c==='USD'?numbers.usd:c==='EUR'?numbers.eur:100000000n;
- const buying=round(numbers.buyingPrice*rate(inputs.currency),1000000000000n);
- const shipping=round(numbers.shipping*rate(inputs.shipCurrency),1000000000000n);
- const landed=buying+shipping;
- const selling=sourceStatus==='known'?round(landed*(source==='Local'?130n:169n),100n):null;
- const vat=selling===null?null:round(selling*numbers.quantity*112n,100000000n);
+ const rate=currency=>currency==='USD'?numbers.usd:currency==='EUR'?numbers.eur:100000000n;
+ // The supplied legacy formula uses the main Currency field for both FX conversions.
+ // Ship. Cur remains a stored dropdown value but does not drive either conversion.
+ const buyingPhpCents=round(numbers.buyingPrice*rate(inputs.currency),1000000000000n);
+ const shippingPhpCents=round(numbers.shipping*rate(inputs.currency),1000000000000n);
+ // Landed Cost adds the raw Shipping Cost, not Ship. PHP/Unit.
+ const landedMicros=buyingPhpCents*10000n+numbers.shipping;
+ const totalLanded=landedMicros*numbers.quantity;
+ const firstSelling=landedMicros*130n;
+ const sellingScale=source==='Import'?10:8;
+ const selling=source==='Import'?firstSelling*130n:firstSelling;
+ const vatIn=selling===null?null:numbers.quantity*selling*112n;
  return result(sourceStatus==='known'?'complete':'partial',{
-  php:cents(buying),shipPhp:cents(shipping),landed:cents(landed),
-  totalLanded:cents(round(landed*numbers.quantity,1000000n)),selling:cents(selling),vatIn:cents(vat)
+  php:formatScaled(buyingPhpCents,2,2),
+  shipPhp:formatScaled(shippingPhpCents,2,2),
+  landed:formatScaled(landedMicros,6),
+  totalLanded:formatScaled(totalLanded,12),
+  selling:sourceStatus==='known'?formatScaled(selling,sellingScale):null,
+  vatIn:sourceStatus==='known'?formatScaled(vatIn,6+sellingScale+2):null
  });
 }
 const draftValue=v=>v===null||v===undefined?'':typeof v==='string'||typeof v==='number'?String(v):'';
@@ -65,7 +81,7 @@ export function costMarkup(result){
 }
 export function renderPricingHistory(history=[]){
  if(!history.length)return '<p>No saved pricing versions returned.</p>';
- return '<ol>'+history.map(v=>'<li><strong>'+esc(v.formulaVersion)+'</strong> · '+esc(v.recordedAt)+' · '+esc(v.calculation?.status)+
+ return '<ol>'+history.map(v=>'<li><strong>'+esc(v.formulaVersion)+'</strong> · '+esc(v.calculation?.formulaContract==='legacy-material-sourcing-v1'?'Legacy Material Sourcing formula':'Previously saved formula contract (preserved)')+' · '+esc(v.recordedAt)+' · '+esc(v.calculation?.status)+
   '<p>Version '+esc(v.pricingVersionId)+'; FX '+esc(v.fxSnapshotId||'none')+'</p>'+costMarkup(v.calculation)+'</li>').join('')+'</ol>';
 }
 function previewMessage(result){
@@ -101,7 +117,7 @@ export function renderNativePricingPanel(row,cells){
  const select=(key,options)=>'<select data-pricing-field="'+key+'"><option value="">Not recorded</option>'+
   options.map(v=>'<option value="'+esc(v)+'"'+(fields[key]===v?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select>';
  return '<section class="mrh-private-section mrh-calculated-section" aria-label="Pricing workspace"><h3>Pricing preview &amp; history</h3>'+
-  '<p>Preview rates are editable for estimation only. No rate, calculated price or draft is stored by the preview. Load saved pricing to use an immutable FX snapshot.</p>'+
+  '<p>Preview rates are editable for estimation only. No rate, calculated price or draft is stored by the preview. Load saved pricing to use an immutable FX snapshot.</p>'+'<p>Legacy formula: Ship. PHP/unit uses the main Currency field; Ship. Cur is retained but does not drive this conversion. Landed Cost adds the raw Shipping Cost.</p>'+
   '<p>Legacy manual selling price (VAT-ex): <strong data-pricing-manual>'+esc(draftValue(cells?.['Selling Price (VAT-EX)']?.value)||'—')+'</strong> (separate from calculated prices)</p>'+
   '<div class="mrh-private-grid">'+Object.keys(labels).map(key=>'<label class="mrh-sourcing-field"><span>'+labels[key]+'</span>'+
    (key==='source'?select(key,['Local','Import','Unknown']):key==='currency'||key==='shipCurrency'?select(key,currencies):
