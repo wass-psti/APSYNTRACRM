@@ -49,7 +49,7 @@ begin
  legacy_calc:=jsonb_build_object('formulaVersion','mrh-pricing-v1','status','complete',
   'missing','[]'::jsonb,'invalid','[]'::jsonb,'sourceStatus','known',
   'costs',jsonb_build_object('php','7757.20','shipPhp','1289.00','landed','9046.2',
-   'totalLanded','36184.8','selling','15288.078','vatIn','68490.58944'));
+   'totalLanded','36184.8','selling','15288.08','vatIn','68490.60'));
  insert into private.mrh_pricing_versions(workspace_id,item_id,fx_snapshot_id,formula_version,input_state,pricing_inputs,calculation)
  values(w,i,fx,'mrh-pricing-v1',legacy_state,legacy_inputs,legacy_calc) returning id into legacy_id;
  legacy_before:=private.mrh_pricing_read(w,i,legacy_id);
