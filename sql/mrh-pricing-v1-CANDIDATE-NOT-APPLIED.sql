@@ -1,6 +1,6 @@
--- CP-MS-CRM-04B.1 candidate: NOT APPLIED to production.
--- Pure calculation only; no table reads/writes, clock, provider or authorization changes.
-create function private.mrh_calculate_pricing_v1(p_inputs jsonb)
+-- CP-MS-CRM-10B authoritative legacy formula parity candidate; NOT APPLIED.
+-- Reuses mrh-pricing-v1. No table writes, public RPC, provider call or permission changes.
+create or replace function private.mrh_calculate_pricing_v1(p_inputs jsonb)
 returns jsonb language plpgsql immutable security invoker set search_path='' as $$
 declare
  fields constant text[]:=array['quantity','buyingPrice','currency','shipping','shipCurrency','usd','eur','source'];
@@ -21,8 +21,8 @@ declare
  costs jsonb:=null;
 begin
  if jsonb_typeof(p_inputs) is distinct from 'object' then
-  return jsonb_build_object('formulaVersion','mrh-pricing-v1','status','invalid',
-   'missing',missing,'invalid',array['input'],'sourceStatus','missing','costs',null);
+  return jsonb_build_object('formulaVersion','mrh-pricing-v1','formulaContract','legacy-material-sourcing-v1',
+   'status','invalid','missing',missing,'invalid',array['input'],'sourceStatus','missing','costs',null);
  end if;
  if exists(select 1 from jsonb_object_keys(p_inputs) as k(name) where not(k.name=any(fields))) then
   invalid:=array_append(invalid,'unexpectedField');
@@ -41,8 +41,7 @@ begin
    if raw not in ('PHP','USD','EUR') then invalid:=array_append(invalid,field); end if;
    continue;
   end if;
-  -- Match the established NUMERIC(20,6) and NUMERIC(20,8) input domains.
-  -- Reject excess precision rather than silently rounding a financial input.
+  -- Preserve the existing NUMERIC(20,6) amount and NUMERIC(20,8) rate domains.
   if length(raw)>21 or (field in ('usd','eur') and raw !~ '^(0|[1-9][0-9]{0,11})([.][0-9]{1,8})?$')
    or (field not in ('usd','eur') and raw !~ '^(0|[1-9][0-9]{0,13})([.][0-9]{1,6})?$') then
    invalid:=array_append(invalid,field);
@@ -68,21 +67,31 @@ begin
  if cardinality(invalid)>0 then state:='invalid';
  elsif cardinality(missing)>0 then state:='incomplete';
  else
+  -- PHP Equivalent: round Buying Price using the main Currency's stored rate.
   buying_php:=round((quantities->>'buyingPrice')::numeric *
    case p_inputs->>'currency' when 'USD' then (quantities->>'usd')::numeric
    when 'EUR' then (quantities->>'eur')::numeric else 1 end,2);
+  -- Ship. PHP/Unit follows the supplied legacy formula and also uses Currency,
+  -- not the separate Ship. Cur dropdown.
   shipping_php:=round((quantities->>'shipping')::numeric *
-   case p_inputs->>'shipCurrency' when 'USD' then (quantities->>'usd')::numeric
+   case p_inputs->>'currency' when 'USD' then (quantities->>'usd')::numeric
    when 'EUR' then (quantities->>'eur')::numeric else 1 end,2);
-  landed:=buying_php+shipping_php;
-  selling:=round(landed*case source_type when 'Local' then 1.30 when 'Import' then 1.69 else null end,2);
+  -- Landed Cost = PHP Equivalent + raw Shipping Cost (not Ship. PHP/Unit).
+  landed:=buying_php+(quantities->>'shipping')::numeric;
+  -- Preserve the exact nested Import multiplications and do not round this result.
+  selling:=case source_type when 'Local' then landed*1.30
+   when 'Import' then landed*1.30*1.30 else null end;
   state:=case when source_status='known' then 'complete' else 'partial' end;
+  -- Only PHP Equivalent and Ship. PHP/Unit are rounded to two decimals.
+  -- SUM and MULTIPLY outputs retain exact numeric precision.
   costs:=jsonb_build_object('php',buying_php::text,'shipPhp',shipping_php::text,
-   'landed',landed::text,'totalLanded',round(landed*(quantities->>'quantity')::numeric,2)::text,
-   'selling',selling::text,'vatIn',round(selling*(quantities->>'quantity')::numeric*1.12,2)::text);
+   'landed',trim_scale(landed)::text,
+   'totalLanded',trim_scale(landed*(quantities->>'quantity')::numeric)::text,
+   'selling',case when selling is null then null else trim_scale(selling)::text end,
+   'vatIn',case when selling is null then null else trim_scale(selling*(quantities->>'quantity')::numeric*1.12)::text end);
  end if;
- return jsonb_build_object('formulaVersion','mrh-pricing-v1','status',state,
-  'missing',missing,'invalid',invalid,'sourceStatus',source_status,'costs',costs);
+ return jsonb_build_object('formulaVersion','mrh-pricing-v1','formulaContract','legacy-material-sourcing-v1',
+  'status',state,'missing',missing,'invalid',invalid,'sourceStatus',source_status,'costs',costs);
 end $$;
--- Internal candidate only; no new public RPC or role grants.
+-- Preserve the existing private function boundary and permissions.
 revoke all on function private.mrh_calculate_pricing_v1(jsonb) from public;
