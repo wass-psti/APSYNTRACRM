@@ -108,7 +108,6 @@ begin
  result:=private.mrh_calculate_pricing_v1(base||'{"quantity":"1","buyingPrice":"10.075","currency":"USD","shipping":"0.005","shipCurrency":"EUR","source":"Local"}');
  if result->'costs' is distinct from '{"php":"649.33","shipPhp":"0.36","landed":"649.69","totalLanded":"649.69","selling":"844.597","vatIn":"945.94864"}'::jsonb then raise exception 'Foreign conversion rounding %',result;end if;
  n:=n+1;
- n:=n+1;
  result:=private.mrh_calculate_pricing_v1(base||'{"quantity":"99999999999999.999999","buyingPrice":"99999999999999.999999","currency":"PHP","shipping":"0","shipCurrency":"PHP","source":"Local"}');
  if result->>'status'<>'complete' or result->'costs'->>'totalLanded'<>'9999999999999999999800000000.000000000001' then raise exception 'Large exact amount %',result;end if;
  n:=n+1;
