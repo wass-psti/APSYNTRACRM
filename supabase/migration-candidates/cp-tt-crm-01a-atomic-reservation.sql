@@ -13,7 +13,7 @@ BEGIN
   -- Existing catalog rows represent exclusive custody (one current_request_id).
   -- Lock before aggregation so all existing reservation writers are serialized.
   SELECT stock_quantity INTO stock FROM public.tool_traceability_tools
-   WHERE workspace_id=p_workspace_id AND id=p_tool_id FOR UPDATE;
+   WHERE workspace_id=p_workspace_id AND id=p_tool_id FOR NO KEY UPDATE;
   IF NOT FOUND THEN RETURN; END IF;
   SELECT coalesce(sum(rt.quantity),0),count(*)
     INTO qty,active_requests

@@ -6,7 +6,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 const workspace='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const actors=['11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222'];
 function sql(query,{ok=true}={}){
- const result=spawnSync('psql',['-X','-qAt','-v','ON_ERROR_STOP=1','-c',query],{encoding:'utf8'});
+ const result=spawnSync('psql',['-X','-qAt','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-c',query],{encoding:'utf8'});
  if(ok&&result.status!==0)throw Error(result.stderr||'psql failed');
  return result;
 }
@@ -28,11 +28,15 @@ function query(actor,id,ref,qty){
  return "select set_config('test.actor','"+actor+"',false); select public.tool_traceability_create_request_with_team_v2('"+workspace+"','"+fields(id,ref,qty)+"'::jsonb);";
 }
 function worker(index,id,ref){
- const child=spawn('psql',['-X','-qAt','-v','ON_ERROR_STOP=1','-c',query(actors[index],id,ref)],{env:{...process.env,PGAPPNAME:'tt-race-'+index},stdio:['ignore','pipe','pipe']});
+ const child=spawn('psql',['-X','-qAt','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-c',query(actors[index],id,ref)],{env:{...process.env,PGAPPNAME:'tt-race-'+index},stdio:['ignore','pipe','pipe']});
  let out='',err='';
  child.stdout.on('data',x=>out+=x);child.stderr.on('data',x=>err+=x);
  const done=new Promise((resolve,reject)=>{child.on('error',reject);child.on('close',code=>resolve({code,out,err}));});
  return {child,done};
+}
+function expectConflict(result){
+ assert.notEqual(result.status,0,'expected a rejected transaction');
+ assert.match(result.stderr,/40001/);
 }
 function activeCount(id){
  return Number(sql("select count(*) from public.tool_traceability_request_tools where tool_id='"+id+"' and returned_at is null").stdout.trim());
@@ -100,7 +104,7 @@ console.log('PASS: generated references serialize through the counter in the cur
 
 // Oversized quantity is accepted by the current creation contract.
 const oversized=sql(query(actors[0],'fixture-quantity','FIXTURE-QTY',2),{ok:false});
-assert.equal(oversized.status,corrected?3:0,oversized.stderr);
+if(corrected)expectConflict(oversized);else assert.equal(oversized.status,0,oversized.stderr);
 assert.equal(activeCount('fixture-quantity'),corrected?0:1);
 assert.equal(Number(sql("select borrowed_quantity from public.tool_traceability_tools where id='fixture-quantity'").stdout.trim()),corrected?0:2);
 console.log(corrected?'PASS: oversized reservation rejected with complete rollback':'REPRODUCED: request quantity 2 accepted against stock quantity 1');
@@ -109,13 +113,13 @@ const rejected=requestId(actors[0],'fixture-resubmit','FIXTURE-REJECTED');
 requestUpdate(actors[0],rejected,'Rejected');
 requestId(actors[1],'fixture-resubmit','FIXTURE-NEW-OWNER');
 const resubmit=requestUpdate(actors[0],rejected,'Pending Approval',false);
-assert.equal(resubmit.status,corrected?3:0,resubmit.stderr);
+if(corrected)expectConflict(resubmit);else assert.equal(resubmit.status,0,resubmit.stderr);
 assert.equal(activeCount('fixture-resubmit'),corrected?1:2);
 console.log(corrected?'PASS: resubmission cannot reclaim another request’s tool':'REPRODUCED: rejected request can reclaim a tool already reserved by another request');
 
 const reserveId=requestId(actors[0],'fixture-reserve','FIXTURE-RESERVE');
 const reserve=sql("select set_config('test.actor','"+actors[0]+"',false); select public.tool_traceability_inventory_reserve('"+workspace+"','"+reserveId+"',jsonb_build_object('fixture-reserve',2));",{ok:false});
-assert.equal(reserve.status,corrected?3:0,reserve.stderr);
+if(corrected)expectConflict(reserve);else assert.equal(reserve.status,0,reserve.stderr);
 assert.equal(Number(sql("select quantity from public.tool_traceability_request_tools where tool_id='fixture-reserve'").stdout.trim()),corrected?1:2);
 console.log(corrected?'PASS: existing quantity update cannot exceed stock':'REPRODUCED: existing inventory reservation adjustment accepts excess quantity');
 
@@ -124,7 +128,7 @@ if(corrected){
  requestId(actors[1],'fixture-rollback-z','FIXTURE-BLOCKED');
  const rollbackFields=JSON.stringify({reference:'FIXTURE-ROLLBACK',name:'Fixture',tools:{linkedItems:[{id:'fixture-rollback-a'},{id:'fixture-rollback-z'}]},_toolQuantities:{'fixture-rollback-a':1,'fixture-rollback-z':1},teamLeader:[{id:'eng-1'}],teamMembers:[]});
  const result=sql("select set_config('test.actor','"+actors[0]+"',false); select public.tool_traceability_create_request_with_team_v2('"+workspace+"','"+rollbackFields+"'::jsonb);",{ok:false});
- assert.equal(result.status,3,result.stderr);
+ expectConflict(result);
  assert.equal(activeCount('fixture-rollback-a'),0);
  assert.equal(sql("select availability from public.tool_traceability_tools where id='fixture-rollback-a'").stdout.trim(),'Available');
  assert.equal(sql("select count(*) from public.tool_traceability_requests where reference='FIXTURE-ROLLBACK'").stdout.trim(),'0');
