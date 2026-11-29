@@ -32,15 +32,17 @@ The manually stored Selling Price (VAT-EX) remains a separate legacy value. It i
 
 ## Authoritative formulas
 
-FX(Currency) and FX(Ship. Cur) are independent selectors. Each resolves to 1 for PHP, the stored USD/PHP rate for USD, or the stored EUR/PHP rate for EUR.
+FX(Currency) and FX(Ship. Cur) are independent selectors. Each selects the stored USD/PHP rate for USD or EUR/PHP rate for EUR. PHP is a pass-through and is not rounded.
 
 1. **PHP Equivalent**
 
-   ROUND(Buying Price × FX(Currency), 2)
+   - PHP: Buying Price unchanged.
+   - USD/EUR: ROUND(Buying Price × FX(Currency), 2)
 
 2. **Ship. PHP/Unit**
 
-   ROUND(Shipping Cost × FX(Ship. Cur), 2)
+   - PHP: Shipping Cost unchanged.
+   - USD/EUR: ROUND(Shipping Cost × FX(Ship. Cur), 2)
 
    The shipping conversion is controlled by the separate Ship. Cur dropdown, not the main buying Currency field.
 
@@ -63,7 +65,7 @@ FX(Currency) and FX(Ship. Cur) are independent selectors. Each resolves to 1 for
 
    Quantity × unrounded Selling VAT-EX/Unit × 1.12
 
-Only PHP Equivalent and Ship. PHP/Unit are rounded to two decimal places, using the supplied legacy conversion rule (Math.round(value * 100) / 100). Landed Cost, Total Landed, Selling VAT-EX/Unit and Total Selling VAT-IN retain exact decimal precision. VAT-inclusive totals use the unrounded selling price. The interface formats currency for readability without coercing calculation values through JavaScript floating-point arithmetic.
+Only non-PHP conversions for PHP Equivalent and Ship. PHP/Unit are rounded to two decimal places, using the supplied legacy conversion rule (Math.round(value * 100) / 100). PHP-denominated input amounts pass through unchanged. Landed Cost, Total Landed, Selling VAT-EX/Unit and Total Selling VAT-IN retain exact decimal precision. VAT-inclusive totals use the unrounded selling price. The interface formats currency for readability without coercing calculation values through JavaScript floating-point arithmetic.
 
 Both stored FX rates remain required under the established paired-rate contract. The selected immutable FX snapshot remains the source of rates for each saved pricing version.
 
