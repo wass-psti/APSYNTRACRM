@@ -22,7 +22,7 @@ export function mountOperationalPricingPanel(host,{input,row,cells,canEdit,isCur
  host.querySelector('[data-pricing-fetch-host]').remove();
  host.querySelector('[data-pricing-fx]').closest('label').remove();
  host.querySelector('h3').textContent='Pricing & history';
- host.querySelector('section > p').textContent='Rates come from the FOREX board. The legacy formula uses the main Currency field for Ship. PHP/unit and adds raw Shipping Cost to Landed Cost; Ship. Cur remains recorded separately. Saved prices retain their original exchange rates.';
+ host.querySelector('section > p').textContent='Rates come from the FOREX board. The legacy formula converts Shipping Cost using Ship. Cur, then adds Ship. PHP/unit to PHP Equivalent for Landed Cost. Saved prices retain their original exchange rates.';
  for(const key of ['usd','eur']){field(key).readOnly=true;field(key).value='';}
  const current=()=>host.isConnected&&isCurrent()&&auth.isSignedIn&&auth.userId===actor;
  let context=null,pair=null,busy=false,dirty=false,uncertain=false;
