@@ -106,8 +106,8 @@ html[data-aps-monday-theme="dark"] .ms-native-batch-dialog :is(th,td){border-col
  font-family:inherit;
 }
 html[data-aps-monday-theme="dark"] .ms-native-sourcing--redesign:not(.ms-native-sourcing--add){
- --ms-bg:#101827;--ms-surface:#182335;--ms-ink:#e8eef8;--ms-muted:#a6b4c8;
- --ms-line:#2d3a4f;--ms-soft:#282a4a;--ms-accent:#a99cff;--ms-accent-strong:#c4baff;
+ --ms-bg:#111722;--ms-surface:#1c2432;--ms-ink:#e5edf9;--ms-muted:#a6b4c9;
+ --ms-line:#354154;--ms-soft:#312b51;--ms-accent:#a69aff;--ms-accent-strong:#c4baff;
  color-scheme:dark;box-shadow:0 12px 34px rgba(0,0,0,.2);
 }
 .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-header{
