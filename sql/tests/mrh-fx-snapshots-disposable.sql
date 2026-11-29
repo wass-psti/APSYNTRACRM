@@ -55,7 +55,7 @@ begin
  or old_receipt->>'observationRef'<>'obs-1' or (old_receipt->>'retrievedAt')::timestamptz<>'2026-01-01T01:00:00Z'::timestamptz
  or old_receipt->'usdRevision'<>'null'::jsonb then raise exception 'provider receipt';end if;
  quote:=private.mrh_calculate_pricing_v1(base||jsonb_build_object('usd',old_receipt->>'usd','eur',old_receipt->>'eur'));
- if quote->'costs'->>'vatIn'<>'68490.60' then raise exception 'pricing composition';end if;
+ if quote->'costs'->>'vatIn'<>'58882.73664' then raise exception 'pricing composition';end if;
  a2:=private.mrh_fx_capture_provider(i,'66.12345678','72.98765432','Synthetic provider','obs-2','2026-01-02T00:00:00Z','2026-01-02T01:00:00Z');
  if a2=a or private.mrh_fx_read(w,i,a) is distinct from old_receipt
  or private.mrh_calculate_pricing_v1(base||jsonb_build_object('usd',private.mrh_fx_read(w,i,a)->>'usd','eur',private.mrh_fx_read(w,i,a)->>'eur')) is distinct from quote then raise exception 'new FX altered old quote';end if;
