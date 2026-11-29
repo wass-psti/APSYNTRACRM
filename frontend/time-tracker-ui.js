@@ -762,9 +762,8 @@ export function renderTimeTrackerNative({
  }
  if(selected==='overview'){
   html+=referencePage?renderReferenceOverview(result,now,overviewFilters):renderTimeTrackerOverview({
-  overview:result.overview,access:result.access,now,filters:overviewFilter;
+  overview:result.overview,access:result.access,now,filters:overviewFilters
  });
-  html+=referencePage?renderReferenceOverview(result,now,legacyPage):legacyPage;
  }
  if(selected==='clock')html+=clockPage(result,busy,new Date(now),clockPending,clockPendingAction,locationPreference,{
   success,clockCorrectionNotice,geoPromptVisible,geoPermission,geoMessage,clockStage,workPlanDraft,displayName,referenceShell:reference,gpsDiagnosticsAvailable
@@ -790,17 +789,15 @@ export function renderTimeTrackerNative({
   rows:result.log?.rows||result.records,
   scope:result.log?.scope||'OWN_ATTENDANCE_ONLY',
   period,filters:reportFilters,now,busy,
-  otRequests:result.otRequests||[],otContractActive:result.access?.otContractActive===tru;
+  otRequests:result.otRequests||[],otContractActive:result.access?.otContractActive===true
  });
-  html+=referencePage?renderReferenceReports(result,now,period,reportFilters,legacyPage):legacyPage;
  }
  if(selected==='calendar'){
   html+=referencePage?renderReferenceCalendar(result,now,calendarMonth,calendarSelectedDay):renderTimeTrackerCalendar({
   records:result.log?.rows||result.records,
   scope:result.log?.scope||'OWN_ATTENDANCE_ONLY',
-  month:calendarMonth,selectedDay:calendarSelectedDay,now,bus;
+  month:calendarMonth,selectedDay:calendarSelectedDay,now,busy
  });
-  html+=referencePage?renderReferenceCalendar(result,now,calendarMonth,calendarSelectedDay,legacyPage):legacyPage;
  }
  if(selected==='team')html+=renderTimeTrackerTeam({
   directory:teamDirectory,access:{...result.access,bootstrapTeamEligible:teamEligible===true},
@@ -812,17 +809,15 @@ export function renderTimeTrackerNative({
  });
  if(selected==='monitor'){
   html+=referencePage?renderReferenceMonitor({result:monitorResult,history:monitorHistory,loading:monitorBusy,error:monitorError,now}):renderTimeTrackerMonitor({
-  result:monitorResult,history:monitorHistory,loading:monitorBusy,error:monitorError,no;
+  result:monitorResult,history:monitorHistory,loading:monitorBusy,error:monitorError,now
  });
-  html+=referencePage?renderReferenceMonitor({result:monitorResult,history:monitorHistory,loading:monitorBusy,error:monitorError,now},legacyPage):legacyPage;
  }
  if(selected==='hours'){
   html+=referencePage?renderReferenceHours(result,now,hoursWeekOffset,hoursMonth,hoursSelectedDay):renderTimeTrackerMyHours({
   records:result.records,access:result.access,
   weekOffset:hoursWeekOffset,month:hoursMonth,
-  selectedDay:hoursSelectedDay,now,bus;
+  selectedDay:hoursSelectedDay,now,busy
  });
-  html+=referencePage?renderReferenceHours(result,now,hoursWeekOffset,hoursMonth,hoursSelectedDay,legacyPage):legacyPage;
  }
  if(selected==='ot')html+=renderTimeTrackerOvertime({
   requests:result.otRequests||[],access:result.access,
