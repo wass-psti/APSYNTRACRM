@@ -134,3 +134,13 @@ test('partial preview preserves known costs and leaves source-dependent selling 
  p.previewFx=boardFx();
  assert.equal(validateBoardPricing(p,scope).rows[1].previewCosts.selling,null);
 });
+
+test('legacy saved-only projection payload remains compatible during RPC rollout',()=>{
+ const p=payload();
+ delete p.previewFx;
+ for(const row of p.rows){delete row.previewStatus;delete row.previewCosts;}
+ assert.equal(validateBoardPricing(p,scope).rows[1].state,'missing');
+ const f=multiFixture(['b']);
+ paintBoardPricing(f.host,p);
+ assert.equal(f.rows[0].state.textContent,'No saved pricing');
+});
