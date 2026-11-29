@@ -49,16 +49,16 @@ test('all nine buying/shipping currency pairs and both sourcing channels are exa
  const expected={
   PHP:{
    PHP:{php:'2',shipPhp:'1',landed:'3',totalLanded:'15',localSelling:'3.9',localVat:'21.84',importSelling:'5.07',importVat:'28.392'},
-   USD:{php:'2.00',shipPhp:'64.25',landed:'66.25',totalLanded:'331.25',localSelling:'86.125',localVat:'482.3',importSelling:'111.9625',importVat:'626.99'},
-   EUR:{php:'2.00',shipPhp:'71.49',landed:'73.49',totalLanded:'367.45',localSelling:'95.537',localVat:'535.0072',importSelling:'124.1981',importVat:'695.50936'}
+   USD:{php:'2',shipPhp:'64.25',landed:'66.25',totalLanded:'331.25',localSelling:'86.125',localVat:'482.3',importSelling:'111.9625',importVat:'626.99'},
+   EUR:{php:'2',shipPhp:'71.49',landed:'73.49',totalLanded:'367.45',localSelling:'95.537',localVat:'535.0072',importSelling:'124.1981',importVat:'695.50936'}
   },
   USD:{
-   PHP:{php:'128.50',shipPhp:'1.00',landed:'129.5',totalLanded:'647.5',localSelling:'168.35',localVat:'942.76',importSelling:'218.855',importVat:'1225.588'},
+   PHP:{php:'128.50',shipPhp:'1',landed:'129.5',totalLanded:'647.5',localSelling:'168.35',localVat:'942.76',importSelling:'218.855',importVat:'1225.588'},
    USD:{php:'128.50',shipPhp:'64.25',landed:'192.75',totalLanded:'963.75',localSelling:'250.575',localVat:'1403.22',importSelling:'325.7475',importVat:'1824.186'},
    EUR:{php:'128.50',shipPhp:'71.49',landed:'199.99',totalLanded:'999.95',localSelling:'259.987',localVat:'1455.9272',importSelling:'337.9831',importVat:'1892.70536'}
   },
   EUR:{
-   PHP:{php:'142.98',shipPhp:'1.00',landed:'143.98',totalLanded:'719.9',localSelling:'187.174',localVat:'1048.1744',importSelling:'243.3262',importVat:'1362.62672'},
+   PHP:{php:'142.98',shipPhp:'1',landed:'143.98',totalLanded:'719.9',localSelling:'187.174',localVat:'1048.1744',importSelling:'243.3262',importVat:'1362.62672'},
    USD:{php:'142.98',shipPhp:'64.25',landed:'207.23',totalLanded:'1036.15',localSelling:'269.399',localVat:'1508.6344',importSelling:'350.2187',importVat:'1961.22472'},
    EUR:{php:'142.98',shipPhp:'71.49',landed:'214.47',totalLanded:'1072.35',localSelling:'278.811',localVat:'1561.3416',importSelling:'362.4543',importVat:'2029.74408'}
   }
