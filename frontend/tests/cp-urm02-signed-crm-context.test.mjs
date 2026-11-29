@@ -44,7 +44,10 @@ test('CP-URM-02 displays verified CRM roles in Overview and Settings without mod
  assert.match(app,/stat-value csp-u041[\s\S]*?signedCrmRoleLabel\(state.crmRoleSnapshot,state.context\)/);
  assert.doesNotMatch(app,/sidebar-profile-text/);
  assert.match(app,/Verified CRM tier in the active workspace/);
- assert.match(app,/settings-profile-copy[\s\S]*?signedCrmRoleLabel\(state.crmRoleSnapshot,state.context\)/);
+ const settings=app.slice(app.indexOf('function settingsPage(){'),app.indexOf('function preserveTimeTrackerLogExpansion(){'));
+ assert.match(settings,/const role=signedCrmRoleLabel\(state.crmRoleSnapshot,state.context\);/);
+ assert.match(settings,/class="account-identity-copy"[\s\S]*?<p>\$\{e\(role\)\}<\/p>/);
+ assert.match(settings,/<span>CRM role<\/span><strong>\$\{e\(role\)\}<\/strong>/);
  assert.match(app,/Inherited identity role/);
  assert.match(app,/auth\.accessToken!==token/);
  assert.match(app,/generation!==crmRoleReadGeneration/);
