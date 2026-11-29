@@ -134,6 +134,32 @@ try{
  check(await page.locator('link[rel="stylesheet"]').count()===2,'single startup bundle plus one route-scoped stylesheet');
  check(await rows.count()===3,'native projection displays all three synthetic UUID records');
  check(await page.locator('thead th[data-ms-col]').count()===24,'24 reference columns');
+ check(await page.locator('.ms-native-list-panel').count()===1,'redesigned All items workspace is mounted');
+ check(await page.locator('.ms-native-list-toolbar').count()===1,'redesigned toolbar retains the existing search and filter controls');
+ const desktopLayout=await page.evaluate(()=>{
+  const region=document.querySelector('.ms-native-table-scroll'),table=region?.querySelector('table');
+  const first=table?.querySelector('thead th[data-ms-col="name"]'),second=table?.querySelector('thead th[data-ms-col="created"]');
+  if(!region||!table||!first||!second)return null;
+  region.scrollLeft=600;
+  const rr=region.getBoundingClientRect(),a=first.getBoundingClientRect(),b=second.getBoundingClientRect();
+  return {scrollable:region.scrollWidth>region.clientWidth,firstSticky:getComputedStyle(first).position==='sticky',
+   secondSticky:getComputedStyle(second).position==='sticky',firstAligned:Math.abs(a.left-rr.left)<2,secondAligned:Math.abs(b.left-a.right)<3};
+ });
+ check(!!desktopLayout&&desktopLayout.scrollable&&desktopLayout.firstSticky&&desktopLayout.secondSticky&&desktopLayout.firstAligned&&desktopLayout.secondAligned,
+  'desktop table keeps Part number and Created columns sticky during horizontal scroll');
+ await page.setViewportSize({width:390,height:844});
+ const mobileLayout=await page.evaluate(()=>{
+  const root=document.querySelector('.ms-native-sourcing'),region=root?.querySelector('.ms-native-table-scroll'),table=region?.querySelector('table');
+  const first=table?.querySelector('thead th[data-ms-col="name"]'),second=table?.querySelector('thead th[data-ms-col="created"]');
+  return {rootFits:!!root&&root.getBoundingClientRect().width<=innerWidth+1,
+   scrollable:!!region&&region.clientWidth>0&&region.scrollWidth>region.clientWidth,
+   firstSticky:!!first&&getComputedStyle(first).position==='sticky',
+   secondSticky:!!second&&getComputedStyle(second).position==='sticky'};
+ });
+ check(mobileLayout.rootFits&&mobileLayout.scrollable&&mobileLayout.firstSticky&&mobileLayout.secondSticky,
+  'mobile layout remains contained with a scrollable table and sticky identity columns');
+ await page.setViewportSize({width:1440,height:900});
+
  check(await page.evaluate(()=>window.msFixture.reads())===0,'no commercial calls on initial render');
  const referencesButton=page.getByRole('button',{name:'Supplier & PO references',exact:true});
  const referencesPanel=page.getByRole('region',{name:'Procurement references',exact:true});

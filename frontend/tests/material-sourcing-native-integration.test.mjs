@@ -135,3 +135,36 @@ test('missing creator labels never show an account UUID or guess another user; e
  assert.equal(cell.textContent,'Account name unavailable');
  await loadRequestorAccountNames({...host,querySelectorAll:()=>[]},{api,workspaceId,isCurrent:()=>true});assert.equal(calls,1);
 });
+
+
+test('CP-MS-CRM-10 All Items redesign preserves production columns, controls and responsive design contracts',()=>{
+ const detail=fixture(),creator=id(901),editor=id(902);
+ detail.items[0].created_by=creator;detail.items[0].updated_by=editor;
+ detail.members=[{user_id:creator,display_name:'Fixture Requestor'},{user_id:editor,display_name:'Latest Editor'}];
+ const html=render(detail,{}, {automatic:true});
+ assert.match(html,/ms-native-sourcing--redesign/);
+ assert.match(html,/ms-native-list-panel/);
+ assert.match(html,/ms-native-list-header/);
+ assert.match(html,/ms-native-list-toolbar/);
+ assert.equal((html.match(/class="ms-native-tabs mrh-tracker-viewtabs"/g)||[]).length,1);
+ assert.match(html,/ms-native-table-caption/);
+ assert.match(html,/ms-native-archived/);
+ const keys=[...html.matchAll(/<th scope="col" data-ms-col="([^"]+)"/g)].map(match=>match[1]);
+ assert.equal(keys.length,25);
+ assert.deepEqual(keys.slice(0,5),['name','created','selling','requestor','source']);
+ for(const action of ['mrh-add-view','mrh-native-import','mrh-native-batch','mrh-native-procurement-references','mrh-export-csv','mrh-native-archive'])
+  assert.match(html,new RegExp('data-action="'+action+'"'));
+ for(const id of ['mrh-tracker-search','mrh-tracker-source','mrh-tracker-overdue'])
+  assert.match(html,new RegExp('id="'+id+'"'));
+ assert.match(html,/data-ms-reference-rate="usd"/);
+ assert.match(html,/data-ms-reference-rate="eur"/);
+ assert.match(html,/data-ms-col="requestor"[^>]*>Fixture Requestor<\/td>/);
+ assert.doesNotMatch(html,/Latest Editor|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa99/);
+ const css=readFileSync(new URL('../apps/MaterialSourcing/native-screen.css',import.meta.url),'utf8');
+ assert.match(css,/ms-native-sourcing--redesign/);
+ assert.match(css,/data-ms-col="created"\]\{\s*position:\s*sticky/);
+ assert.match(css,/@container \(max-width:760px\)/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+ assert.match(css,/html\[data-aps-monday-theme="dark"\]/);
+ assert.doesNotMatch(css,/style\s*=/i);
+});
