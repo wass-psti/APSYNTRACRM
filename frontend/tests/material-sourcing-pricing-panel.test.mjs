@@ -72,7 +72,7 @@ test('unknown source keeps landed calculations but does not invent selling value
 test('invalid and incomplete values retain exact decimal input rules',()=>{
  assert.equal(calculatePricingPreview({...base,usd:null}).status,'incomplete');
  assert.equal(calculatePricingPreview({...base,quantity:'0',usd:null}).status,'invalid');
- for(const value of ['1e3','1\\n','1.1234567','01','-1',1])
+ for(const value of ['1e3','1\n','1.1234567','01','-1',1])
   assert.equal(calculatePricingPreview({...base,shipping:value}).status,'invalid');
  assert.equal(calculatePricingPreview({...base,shipCurrency:'GBP'}).status,'invalid');
  assert.equal(calculatePricingPreview({...base,currency:'GBP'}).status,'invalid');
@@ -119,15 +119,15 @@ test('native pricing markup preserves manual selling separately and explains leg
 test('native panel is mounted only after signed commercial read and existing save is retained',()=>{
  const app=readFileSync('frontend/app.js','utf8'),detail=readFileSync('frontend/material-sourcing-detail-tabs.js','utf8');
  assert.match(detail,/data-mrh-pricing-host/);
- assert.match(app,/readProtectedSourcingItem\\(input\\)[\\s\\S]*?mountOperationalPricingPanel\\(pricingHost/);
- assert.match(app,/saveMaterialSourcingAtomic\\(\\{\\.\\.\\.input,publicChanges,privateChanges:changes\\}\\)/);
+ assert.match(app,/readProtectedSourcingItem\(input\)[\s\S]*?mountOperationalPricingPanel\(pricingHost/);
+ assert.match(app,/saveMaterialSourcingAtomic\(\{\.\.\.input,publicChanges,privateChanges:changes\}\)/);
  const module=readFileSync('frontend/apps/MaterialSourcing/operational-pricing-panel.js','utf8');
  assert.doesNotMatch(module,/localStorage|sessionStorage|indexedDB/);
  assert.match(module,/mrh_save_pricing_atomic/);
 });
 
 test('PostgreSQL oracle parity for all generated reference and edge cases',{skip:!process.env.MRH_PRICING_ORACLE},()=>{
- const cases=readFileSync(process.env.MRH_PRICING_ORACLE,'utf8').trim().split('\\n').map(JSON.parse);
+ const cases=readFileSync(process.env.MRH_PRICING_ORACLE,'utf8').trim().split('\n').map(JSON.parse);
  assert.equal(cases.length,104);
  for(const {input,result} of cases)assert.deepEqual(calculatePricingPreview(input),result,JSON.stringify(input));
 });
@@ -140,7 +140,7 @@ test('FX acquisition remains explicit and daily reference rates retain provenanc
  assert.match(label,/observation date 2026-11-27/);
  assert.doesNotMatch(label,/00:00:00/);
  const source=readFileSync('frontend/apps/MaterialSourcing/pricing-panel.js','utf8');
- assert.match(source,/api\\.rpc\\('mrh_capture_latest_fx',\\{p_item:input\\.itemId\\}\\)/);
- assert.match(source,/apply\\(result,receipt\\.snapshotId,false\\)/);
- assert.doesNotMatch(source,/api\\.frankfurter\\.dev|fetch\\(/);
+ assert.match(source,/api\.rpc\('mrh_capture_latest_fx',\{p_item:input\.itemId\}\)/);
+ assert.match(source,/apply\(result,receipt\.snapshotId,false\)/);
+ assert.doesNotMatch(source,/api\.frankfurter\.dev|fetch\(/);
 });
