@@ -90,8 +90,8 @@ The CP-MS-CRM-10B workflow verifies:
 - Local and Import markup, including sequential Import multiplication.
 - PHP, USD and EUR buying currencies.
 - All nine buying-currency / Ship. Cur combinations.
-- The legacy rule that both conversions use the main Currency field.
-- The legacy rule that Landed Cost adds raw Shipping Cost.
+- Buying conversion uses Currency; shipping conversion independently uses Ship. Cur.
+- Landed Cost adds the converted PHP Equivalent and Ship. PHP/Unit values.
 - Half-up rounding for the two explicitly rounded formulas.
 - Unrounded Total Landed, Selling VAT-EX and Total Selling VAT-IN outputs.
 - 81 SQL reference combinations and 23 edge cases, with PostgreSQL-to-browser exact parity.
