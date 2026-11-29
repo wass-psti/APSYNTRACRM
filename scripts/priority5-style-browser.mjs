@@ -56,8 +56,27 @@ const menuHtml=`<!doctype html><html><head><meta charset="utf-8">
 </section></main></div></div>
 <script type="module">import {startActionMenuExperience} from '/frontend/action-menu-experience.js';
 window.__menuReady=!!startActionMenuExperience(document.body);</script></body></html>`;
+const accountHtml=`<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body>
+<div id="app"><div class="shell apsm-shell apsm-destination-route">
+<nav class="aps-monday-rail" aria-label="Rail"></nav><aside class="sidebar aps-sidebar"><div class="brand">APSYNTRA CRM</div><nav class="nav-list"><a class="nav-link active" href="#">Settings</a></nav></aside>
+<main class="main aps-settings-shell"><header class="topbar"><div class="breadcrumb">Workspace › Settings</div></header>
+<div class="main-content"><div class="aps-settings"><div class="account-reference">
+<header class="account-mobile-header"><strong>Settings</strong></header>
+<section class="account-heading"><h1>Account</h1><p>Manage your profile and sign-in details.</p></section>
+<div class="account-layout"><nav class="account-sections"><button>Profile</button><button>Photo</button><button>Security</button></nav>
+<div class="account-cards"><section class="account-card account-profile"><div class="account-identity"><span class="account-avatar">EO</span><div class="account-identity-copy"><h2>Example Operator</h2></div></div>
+<div class="account-row"><div class="account-row-copy"><span>Work email</span><strong>example@example.invalid</strong></div></div></section>
+<div class="account-photo"><section class="settings-avatar-editor"><h4>Profile photo</h4></section></div>
+<section class="account-card account-security"><h2>Security</h2></section></div></div>
+</div></div></div></main></div></div></body></html>`;
 const server=createServer((req,res)=>{
  const pathname=new URL(req.url,'http://127.0.0.1').pathname;
+ if(pathname==='/account-fixture'){
+  res.setHeader('Content-Type','text/html');res.setHeader('Cache-Control','no-store');
+  res.end(accountHtml);return;
+ }
  if(pathname==='/menu-fixture'){
   res.setHeader('Content-Type','text/html');res.setHeader('Cache-Control','no-store');
   res.end(menuHtml);return;
@@ -161,6 +180,42 @@ async function run(){
    loadMs:times(base)},bundled:{requests:1,decodedBytes:optimized[0].bytes,
    loadMs:times(optimized)},samples:base.length,representativeElements:Object.keys(base[0].styles).length}));
   console.log('CSS_CASCADE_PASS: identical computed style for representative elements across three isolated trials');
+  // Account settings must reserve the exact sidebar width in the full
+  // production cascade, including the late 280px shared shell rules.
+  for(const width of [1920,1440,1280,1024,960,821,811,810,390,320]){
+   await page.call('Emulation.setDeviceMetricsOverride',{
+    width,height:900,deviceScaleFactor:1,mobile:false});
+   await page.call('Page.navigate',{url:'http://127.0.0.1:'+port+'/account-fixture?width='+width});
+   await until(()=>page.evaluate("document.readyState==='complete'&&!!document.querySelector('.account-heading')"),120);
+   for(const theme of ['light','dark'])for(const collapsed of [false,true]){
+    const report=await page.evaluate(`(()=>{
+     document.documentElement.setAttribute('data-aps-monday-theme',${JSON.stringify(theme)});
+     const shell=document.querySelector('.shell');
+     shell.classList.toggle('sidebar-user-collapsed',${collapsed});
+     const box=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return {left:r.left,right:r.right,width:r.width}};
+     return {sidebar:box('.aps-sidebar'),main:box('.aps-settings-shell'),header:box('.topbar'),
+      heading:box('.account-heading'),nav:box('.account-sections'),card:box('.account-profile'),
+      rail:box('.aps-monday-rail'),viewport:document.documentElement.clientWidth,
+      scrollWidth:document.documentElement.scrollWidth};
+    })()`);
+    const label=width+'px '+theme+' '+(collapsed?'collapsed':'expanded');
+    assert.ok(report.scrollWidth<=report.viewport+1,label+' must not create horizontal page overflow');
+    if(width>810){
+     assert.ok(report.sidebar.width>0,label+' sidebar must be visible');
+     assert.ok(Math.abs(report.sidebar.right-report.main.left)<=1,label+' sidebar must end at main boundary: '+JSON.stringify(report));
+     assert.ok(report.header.left>=report.sidebar.right-1,label+' topbar overlap');
+     for(const item of [report.heading,report.nav,report.card]){
+      assert.ok(item.left>=report.sidebar.right+16,label+' content must maintain sidebar gutter');
+      assert.ok(item.right<=report.viewport+1,label+' content exceeds viewport');
+     }
+     assert.equal(report.rail.width,0,label+' hidden rail must not consume space');
+    }else{
+     assert.equal(report.sidebar.width,0,label+' mobile sidebar must stay hidden');
+     assert.ok(report.heading.left>=12&&report.card.right<=report.viewport+1,label+' mobile card boundary');
+    }
+   }
+  }
+  console.log('ACCOUNT_SIDEBAR_BOUNDARY_PASS: desktop, compact and mobile widths in both themes');
   // Regression for a real bug exposed by Priority 5 bundling: previously
   // foreground-overlay.js searched only the removed standalone CSS link.
   // Check all three enhanced action menus at desktop/tablet/mobile sizes.
