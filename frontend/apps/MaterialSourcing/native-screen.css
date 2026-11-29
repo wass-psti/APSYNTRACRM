@@ -92,3 +92,387 @@ html[data-aps-monday-theme="dark"] .ms-native-batch-dialog :is(th,td){border-col
 .ms-native-sourcing .ms-procurement-workflow label{display:grid;gap:4px;min-width:0;color:var(--ms-ink)}
 .ms-native-sourcing .ms-procurement-workflow :is(input,textarea,select){max-width:100%;min-width:0;padding:7px;background:var(--ms-bg);color:var(--ms-ink);border:1px solid var(--ms-line);border-radius:6px}
 .ms-native-sourcing .ms-procurement-workflow details{padding:10px;border-bottom:1px solid var(--ms-line)}
+
+
+/* CP-MS-CRM-10 — All Items procurement workspace redesign.
+   Scoped to the production list view; Add Material and CRM shell remain unchanged. */
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add){
+ --ms-bg:#f4f6fa;--ms-surface:#fff;--ms-ink:#172033;--ms-muted:#65738b;
+ --ms-line:#e3e8f0;--ms-soft:#eef2ff;--ms-accent:#4f46e5;--ms-accent-strong:#3730a3;
+ --ms-name-col:248px;--ms-created-col:138px;
+ width:100%;max-width:100%;min-width:0;overflow:hidden;
+ border:1px solid var(--ms-line);border-radius:20px;background:var(--ms-bg);
+ color:var(--ms-ink);box-shadow:0 10px 30px rgba(24,39,75,.06);
+ font-family:inherit;
+}
+html[data-aps-monday-theme="dark"] .ms-native-sourcing--redesign:not(.ms-native-sourcing--add){
+ --ms-bg:#101827;--ms-surface:#182335;--ms-ink:#e8eef8;--ms-muted:#a6b4c8;
+ --ms-line:#2d3a4f;--ms-soft:#282a4a;--ms-accent:#a99cff;--ms-accent-strong:#c4baff;
+ color-scheme:dark;box-shadow:0 12px 34px rgba(0,0,0,.2);
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-header{
+ display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;
+ padding:25px 28px;background:var(--ms-surface);border:0;border-bottom:1px solid var(--ms-line);
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-brand{display:flex;align-items:center;gap:15px;min-width:0}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-brand>div{min-width:0}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-logo{
+ width:48px;height:48px;flex:none;border:1px solid var(--ms-line);border-radius:15px;
+ display:grid;place-items:center;background:var(--ms-soft);color:var(--ms-accent);font-size:27px;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-eyebrow{
+ display:block;margin:0 0 5px;color:var(--ms-accent);font-size:10px;font-weight:800;
+ letter-spacing:.13em;line-height:1.3;text-transform:uppercase;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-brand h2{
+ margin:0;color:var(--ms-ink);font-size:25px;font-weight:750;letter-spacing:-.045em;line-height:1.15;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-brand p{
+ margin:5px 0 0;color:var(--ms-muted);font-size:13px;line-height:1.45;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-header-actions{
+ display:flex;align-items:center;justify-content:flex-end;gap:9px;flex-wrap:wrap;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-header-actions button{
+ min-height:38px;padding:8px 13px;border:1px solid var(--ms-line);border-radius:10px;
+ background:var(--ms-surface);color:var(--ms-ink);font-size:12px;font-weight:700;cursor:pointer;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-header-actions button:hover{
+ border-color:var(--ms-accent);background:var(--ms-soft);color:var(--ms-accent);
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-body{
+ min-width:0;padding:24px 26px 20px;container-type:inline-size;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-metrics-panel{
+ margin:0 0 13px;padding:0;border:0;background:transparent;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-metrics-panel summary{
+ display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;
+ margin:0 0 12px;padding:0;color:var(--ms-ink);font-size:14px;font-weight:750;letter-spacing:0;text-transform:none;
+ list-style:none;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-metrics-panel summary::-webkit-details-marker{display:none}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-metrics-panel summary:after{
+ content:"⌄";color:var(--ms-muted);font-size:16px;font-weight:500;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-metrics-panel summary small{
+ margin-left:auto;color:var(--ms-muted);font-size:11px;font-weight:500;letter-spacing:0;text-transform:none;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-metrics{
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-metric{
+ position:relative;display:flex;align-items:center;gap:12px;min-width:0;min-height:96px;
+ padding:15px 16px;border:1px solid var(--ms-line);border-radius:15px;background:var(--ms-surface);
+ color:var(--ms-ink);box-shadow:0 2px 8px rgba(25,39,67,.025);transition:border-color .16s ease,box-shadow .16s ease,transform .16s ease;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) button.ms-native-metric{width:100%;text-align:left;cursor:pointer;font:inherit}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-metric i{
+ display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:12px;
+ background:var(--ms-soft);color:var(--ms-accent);font-size:16px;font-style:normal;font-weight:800;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-metric>div{min-width:0}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-metric small{
+ display:block;color:var(--ms-muted);font-size:11px;font-weight:550;line-height:1.45;overflow-wrap:anywhere;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-metric strong{
+ display:block;margin-top:3px;color:var(--ms-ink);font-size:22px;font-weight:750;
+ font-variant-numeric:tabular-nums;letter-spacing:-.035em;line-height:1.2;overflow-wrap:anywhere;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) button.ms-native-metric:hover{
+ transform:translateY(-1px);border-color:var(--ms-accent);box-shadow:0 6px 16px rgba(79,70,229,.09);
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) button.ms-native-metric[aria-pressed="true"]{
+ border-color:var(--ms-accent);background:var(--ms-soft);box-shadow:inset 0 0 0 1px var(--ms-accent);
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-distribution{grid-column:span 2}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-distribution svg{width:66px;height:66px;flex:none}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-distribution circle{fill:none;stroke-width:14}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-rates{
+ display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 23px;padding:11px 14px;
+ border:1px solid var(--ms-line);border-radius:12px;background:var(--ms-surface);color:var(--ms-muted);
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-rates-label{
+ display:inline-flex;align-items:center;gap:6px;color:var(--ms-accent);font-size:11px;font-weight:800;
+ letter-spacing:.06em;text-transform:uppercase;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-rates small{font-size:11px;line-height:1.5}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-warning{
+ margin:10px 0;padding:11px 13px;border:1px solid #e8d6a4;border-radius:10px;
+ background:#fff9e9;color:#805b13;font-size:12px;line-height:1.5;
+}
+html[data-aps-monday-theme="dark"] .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-warning{
+ border-color:#65532e;background:#332b1c;color:#f2d89c;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-panel{min-width:0;margin-top:22px}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-header{
+ display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap;margin:0 0 15px;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-header h3{
+ margin:0;color:var(--ms-ink);font-size:21px;font-weight:760;letter-spacing:-.035em;line-height:1.2;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-header p{
+ margin:6px 0 0;color:var(--ms-muted);font-size:12px;line-height:1.5;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-summary{
+ display:flex;align-items:baseline;gap:7px;padding:8px 12px;border:1px solid var(--ms-line);
+ border-radius:10px;background:var(--ms-surface);color:var(--ms-muted);font-size:11px;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-summary strong{
+ color:var(--ms-ink);font-size:17px;font-variant-numeric:tabular-nums;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-tabs{
+ display:flex;align-items:center;gap:6px;max-width:100%;flex-wrap:wrap;margin:0 0 12px;padding:0;
+ border:0;border-bottom:1px solid var(--ms-line);border-radius:0;background:transparent;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-tabs>*{
+ display:inline-flex;align-items:center;gap:7px;min-height:38px;margin:0;padding:8px 12px;
+ border:1px solid transparent;border-radius:9px;background:transparent;color:var(--ms-muted);
+ font-size:12px;font-weight:650;text-decoration:none;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-tabs .mrh-active-view{
+ position:relative;border-color:var(--ms-line);border-bottom-color:var(--ms-surface);
+ border-radius:9px 9px 0 0;background:var(--ms-surface);color:var(--ms-accent);
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-view-count{
+ display:inline-grid;min-width:21px;height:20px;place-items:center;padding:0 6px;
+ border-radius:6px;background:var(--ms-soft);color:var(--ms-accent);font-size:10px;font-weight:800;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-tabs button{
+ cursor:pointer;white-space:normal;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-tabs button:hover{
+ border-color:var(--ms-line);background:var(--ms-surface);color:var(--ms-ink);
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-tabs button[data-action="mrh-add-view"]{
+ border-color:var(--ms-accent);background:var(--ms-accent);color:#fff;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-tabs button[data-action="mrh-add-view"]:hover{
+ background:var(--ms-accent-strong);color:#fff;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-surface{
+ min-width:0;overflow:hidden;border:1px solid var(--ms-line);border-radius:15px;
+ border-top:1px solid var(--ms-line);background:var(--ms-surface);
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-toolbar{
+ display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:13px 14px;
+ border:0;border-bottom:1px solid var(--ms-line);background:var(--ms-surface);color:var(--ms-ink);
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .mrh-search-field{
+ display:flex;flex:1 1 310px;min-width:min(100%,230px);max-width:520px;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .mrh-search-field input{
+ width:100%;min-width:0;min-height:39px;padding:9px 12px;border:1px solid var(--ms-line);
+ border-radius:9px;background:var(--ms-bg);color:var(--ms-ink);font:inherit;font-size:12px;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .mrh-search-field input::placeholder{color:var(--ms-muted);opacity:.85}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .mrh-source-filter select{
+ min-width:145px;min-height:39px;padding:8px 30px 8px 11px;border:1px solid var(--ms-line);
+ border-radius:9px;background:var(--ms-bg);color:var(--ms-ink);font:inherit;font-size:12px;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .mrh-tracker-overdue{
+ display:inline-flex;align-items:center;gap:8px;min-height:39px;padding:8px 11px;
+ border:1px solid var(--ms-line);border-radius:9px;background:var(--ms-bg);color:var(--ms-ink);
+ font-size:12px;white-space:nowrap;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .mrh-tracker-overdue input{
+ width:15px;height:15px;margin:0;accent-color:var(--ms-accent);
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .mrh-export-csv{
+ min-height:39px;padding:8px 12px;border:1px solid var(--ms-line);border-radius:9px;
+ background:var(--ms-surface);color:var(--ms-ink);font-size:12px;font-weight:700;cursor:pointer;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .mrh-export-csv:hover{
+ border-color:var(--ms-accent);background:var(--ms-soft);color:var(--ms-accent);
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .mrh-loaded-count{
+ margin-left:auto;color:var(--ms-muted);font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table-caption{
+ display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+ padding:10px 14px;border-bottom:1px solid var(--ms-line);background:var(--ms-bg);
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table-caption-title{
+ display:inline-flex;align-items:center;gap:9px;color:var(--ms-muted);font-size:10px;font-weight:800;letter-spacing:.1em;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table-caption-title b{
+ padding:3px 7px;border-radius:6px;background:var(--ms-soft);color:var(--ms-accent);font-size:10px;letter-spacing:0;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table-caption small{
+ color:var(--ms-muted);font-size:10px;line-height:1.4;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table-scroll{
+ position:relative;max-width:100%;max-height:68vh;overflow:auto;overscroll-behavior:contain;
+ scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--ms-line) transparent;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table{
+ width:max-content;min-width:100%;border-collapse:separate;border-spacing:0;table-layout:auto;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table :is(th,td){
+ box-sizing:border-box;padding:12px 13px;border:0;border-right:1px solid var(--ms-line);
+ border-bottom:1px solid var(--ms-line);background:var(--ms-surface);color:var(--ms-ink);
+ min-width:118px;max-width:240px;overflow-wrap:anywhere;vertical-align:middle;font-size:12px;line-height:1.45;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table thead th{
+ position:sticky;top:0;z-index:4;min-height:44px;padding:11px 12px;
+ background:var(--ms-bg);color:var(--ms-muted);font-size:10px;font-weight:800;
+ letter-spacing:.055em;text-align:left;text-transform:uppercase;white-space:nowrap;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table thead th button{
+ display:inline-flex;align-items:center;gap:5px;padding:0;border:0;background:transparent;
+ color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table thead th button:hover{color:var(--ms-accent)}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table thead th[aria-sort] button{color:var(--ms-accent)}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table [data-ms-col="name"]{
+ position:sticky;left:0;z-index:3;width:var(--ms-name-col);min-width:var(--ms-name-col);max-width:var(--ms-name-col);
+ border-right:1px solid var(--ms-line);box-shadow:3px 0 7px rgba(22,34,58,.035);
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table [data-ms-col="created"]{
+ position:sticky;left:var(--ms-name-col);z-index:2;width:var(--ms-created-col);
+ min-width:var(--ms-created-col);max-width:var(--ms-created-col);border-right:1px solid var(--ms-line);
+ box-shadow:3px 0 7px rgba(22,34,58,.025);
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table thead [data-ms-col="name"]{z-index:7;background:var(--ms-bg)}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table thead [data-ms-col="created"]{z-index:6;background:var(--ms-bg)}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table tbody tr[data-ms-item]:nth-child(even) td{background:color-mix(in srgb,var(--ms-surface) 94%,var(--ms-bg))}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table tbody tr[data-ms-item]:hover td{background:var(--ms-soft)}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table tbody tr[data-ms-item]:hover [data-ms-col="name"],
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table tbody tr[data-ms-item]:hover [data-ms-col="created"]{background:var(--ms-soft)}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table tbody tr[data-ms-item] td[data-ms-col="name"]{vertical-align:top;padding-top:13px}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table tbody tr[data-ms-item] td[data-ms-col="created"]{white-space:nowrap;color:var(--ms-muted);font-size:11px}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table [data-ms-col="requestor"]{min-width:205px;max-width:230px}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table [data-ms-col="description"]{min-width:230px;max-width:280px}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table [data-ms-col="vendor"]{min-width:165px}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table [data-ms-col="rfq"],
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table [data-ms-col="supplierPo"]{min-width:150px}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table [data-ms-col="quantity"],
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table [data-ms-col="leadWeeks"]{min-width:90px;text-align:right;font-variant-numeric:tabular-nums}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table [data-ms-col="buyingPrice"],
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table [data-ms-col="php"],
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table [data-ms-col="usd"],
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table [data-ms-col="eur"],
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table [data-ms-col="shipping"],
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table [data-ms-col="shipPhp"],
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table [data-ms-col="landed"],
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table [data-ms-col="totalLanded"],
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table [data-ms-col="selling"],
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table [data-ms-col="vatIn"]{
+ text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table .mrh-group-row th{
+ position:static;padding:10px 14px;border-bottom:1px solid var(--ms-line);
+ background:var(--ms-soft);color:var(--ms-accent);text-align:left;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-group-label{font-size:11px;font-weight:800;letter-spacing:.025em}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table .mrh-group-count{
+ float:right;color:var(--ms-muted);font-size:10px;font-weight:650;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-item-main{
+ display:flex;align-items:flex-start;gap:9px;min-width:0;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-item-marker{
+ width:8px;height:8px;margin-top:7px;flex:none;border-radius:50%;background:var(--ms-accent);
+ box-shadow:0 0 0 4px var(--ms-soft);
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-item-copy{display:grid;gap:3px;min-width:0}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table td .mrh-part-link{
+ max-width:100%;padding:0;border:0;background:transparent;color:var(--ms-ink);
+ font-size:13px;font-weight:800;letter-spacing:-.01em;text-align:left;white-space:normal;overflow-wrap:anywhere;cursor:pointer;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table td .mrh-part-link:hover{color:var(--ms-accent);text-decoration:underline;text-underline-offset:3px}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-item-copy small{
+ color:var(--ms-muted);font-size:10px;line-height:1.35;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-item-actions{
+ display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:10px 0 0 17px;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-item-actions .ms-native-read{
+ display:inline-flex;align-items:center;min-height:25px;margin:0;padding:4px 7px;
+ border:1px solid var(--ms-line);border-radius:7px;background:var(--ms-surface);
+ color:var(--ms-muted);font-size:10px;font-weight:650;line-height:1.2;cursor:pointer;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-item-actions .ms-native-read:hover{
+ border-color:var(--ms-accent);background:var(--ms-soft);color:var(--ms-accent);
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-row-status{
+ display:block;margin:5px 0 0 17px;color:var(--ms-muted);font-size:10px;line-height:1.4;white-space:normal;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-pricing-state{font-weight:600}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-requestor-cell{font-weight:650;color:var(--ms-ink)}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .mrh-source{
+ display:inline-flex;align-items:center;min-height:24px;padding:4px 8px;border-radius:7px;
+ background:var(--ms-soft);color:var(--ms-accent);font-size:10px;font-weight:800;line-height:1;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .mrh-source.local{background:#e9f7ef;color:#147444}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .mrh-source.import{background:#eaf3ff;color:#245da8}
+html[data-aps-monday-theme="dark"] .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .mrh-source.local{background:#173c2d;color:#8fe0b4}
+html[data-aps-monday-theme="dark"] .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .mrh-source.import{background:#1c3557;color:#a6ccff}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .mrh-overdue-label{
+ display:inline-flex;align-items:center;min-height:21px;margin-left:4px;padding:3px 7px;
+ border-radius:6px;background:#fff0ed;color:#b54735;font-size:10px;font-weight:800;white-space:nowrap;
+}
+html[data-aps-monday-theme="dark"] .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .mrh-overdue-label{background:#482a2b;color:#ffaaa0}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-empty-state{
+ height:112px;text-align:center;background:var(--ms-surface);color:var(--ms-muted);
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-empty-state strong,
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-empty-state span{display:block}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-empty-state strong{color:var(--ms-ink);font-size:13px}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-empty-state span{margin-top:4px;font-size:11px}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-archived{
+ margin-top:13px;padding:0;overflow:hidden;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-archived summary{
+ display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;
+ padding:12px 15px;cursor:pointer;list-style:none;color:var(--ms-ink);font-size:12px;font-weight:750;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-archived summary::-webkit-details-marker{display:none}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-archived-count{
+ padding:4px 8px;border-radius:7px;background:var(--ms-bg);color:var(--ms-muted);font-size:10px;font-weight:700;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-archived ul{
+ display:grid;gap:0;margin:0;padding:0 15px;list-style:none;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-archived li{
+ display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;
+ border-top:1px solid var(--ms-line);color:var(--ms-ink);font-size:12px;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-archived li>span{display:grid;gap:3px;min-width:0}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-archived li small{color:var(--ms-muted);font-size:10px}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-archived li button{flex:none}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-archived>p{padding:0 15px 12px;color:var(--ms-muted);font-size:11px}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-note{
+ margin:14px 0 0;padding:0 2px;color:var(--ms-muted);font-size:10px;line-height:1.6;
+}
+.ms-native-sourcing--redesign:not(.ms-native-sourcing--add) :is(button,input,select,summary,a):focus-visible{
+ outline:2px solid var(--ms-accent);outline-offset:2px;
+}
+@container (max-width:1100px){
+ .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-distribution{grid-column:span 1}
+}
+@container (max-width:760px){
+ .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-body{padding:17px}
+ .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-header{align-items:flex-start}
+ .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-toolbar .mrh-search-field{flex-basis:100%;max-width:none}
+ .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .mrh-loaded-count{margin-left:0}
+}
+@container (max-width:430px){
+ .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-metrics{grid-template-columns:minmax(0,1fr)}
+ .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-distribution{grid-column:span 1}
+ .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-metric{min-height:72px}
+ .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-header{padding:17px}
+ .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-brand h2{font-size:21px}
+ .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-body{padding:13px}
+ .ms-native-sourcing--redesign:not(.ms-native-sourcing--add){--ms-name-col:190px;--ms-created-col:112px}
+ .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table :is(th,td){padding:10px 11px}
+ .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table [data-ms-col="requestor"]{min-width:185px}
+ .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-tabs>*{min-height:35px;padding:7px 9px;font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){
+ .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) *,
+ .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) *:before,
+ .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) *:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
