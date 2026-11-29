@@ -1,7 +1,7 @@
 name: Tool Traceability native route and reservation verification
 on:
   push:
-    branches: [main, cp-tt-crm-01a-native-route]
+    branches: [main, cp-tt-crm-01a-native-route, cp-tt-crm-01a2-live-submit]
     paths:
       - 'frontend/apps/ToolTraceability/**'
       - 'frontend/tool-traceability-*.js'
@@ -34,12 +34,13 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: |
           node --check frontend/app.js
-          node --test frontend/tests/tool-traceability-foundation.test.mjs frontend/tests/tool-traceability-native-route.test.mjs frontend/tests/workspace-application-routing.test.mjs frontend/tests/workspace-application-ownership.test.mjs frontend/tests/sidebar-active-route.test.mjs
+          node --test frontend/tests/tool-traceability-foundation.test.mjs frontend/tests/tool-traceability-native-route.test.mjs frontend/tests/tool-traceability-submission.test.mjs frontend/tests/workspace-application-routing.test.mjs frontend/tests/workspace-application-ownership.test.mjs frontend/tests/sidebar-active-route.test.mjs
       - run: |
           export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
           test -n "$CHROME_BIN"
           node scripts/cp-tt-crm-01-browser.mjs
       - run: node --test frontend/tests/*.test.mjs
+      - run: node scripts/verify-migration-source-manifest.mjs
       - run: npm run build
   reservation:
     runs-on: ubuntu-latest

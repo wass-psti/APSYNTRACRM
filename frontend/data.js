@@ -230,7 +230,7 @@ const NON_BOARD_DOMAIN_RPC=new Set([
  'order_intake_legacy_change','order_intake_recipient_options',
  'order_intake_bind_recipient','order_intake_notification_read','order_intake_record_confirmation',
  'dda_snapshot_v1','dda_submit_v1',
- 'tool_traceability_list_tools','tool_traceability_list_requests','tool_traceability_personnel_list_v2','tool_traceability_list_my_requests_v1'
+ 'tool_traceability_list_tools','tool_traceability_list_requests','tool_traceability_personnel_list_v2','tool_traceability_list_my_requests_v1','tool_traceability_create_request_with_team_v2'
 ]);
 
 export class DomainApi {

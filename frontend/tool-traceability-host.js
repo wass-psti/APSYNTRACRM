@@ -1,5 +1,5 @@
 // Demand-load the Tool Traceability screen only after the host enters its native route.
-export function createToolTraceabilityHostSync({load=()=>import('./tool-traceability-application.js?v=cp-tt-crm-01a')}={}){
+export function createToolTraceabilityHostSync({load=()=>import('./tool-traceability-application.js?v=cp-tt-crm-01a2')}={}){
   let active=null,module=null,pending=null;
   function dispose(){
     const previous=active;
