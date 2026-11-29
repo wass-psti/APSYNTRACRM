@@ -2407,13 +2407,9 @@ function settingsPage(){
   <strong>Settings</strong>${accountAvatar}
  </header>
  <section class="account-heading" aria-labelledby="settings-title"><h1 id="settings-title">Account</h1><p>Manage your profile and sign-in details.</p></section>
- <div class="account-layout"><nav class="account-sections" aria-label="Account sections">
- <button type="button" data-action="account-section" data-section="profile" aria-current="true">Profile</button>
- <button type="button" data-action="account-section" data-section="photo">Photo</button>
- <button type="button" data-action="account-section" data-section="security">Security</button>
- </nav><div class="account-cards">
+ <div class="account-layout account-layout-simple"><div class="account-cards">
  <section class="account-card account-profile" id="account-profile" aria-label="Profile">
-  <div class="account-identity">${accountAvatar}<div class="account-identity-copy"><h2>${e(name())}</h2><p>${e(role)}</p><div class="account-badges"><span class="account-status${active?' is-active':''}"><span aria-hidden="true">●</span> ${e(status)}</span>${verified?'<span class="account-verified">✓ Verified account</span>':''}</div></div></div>
+  <div class="account-identity"><button type="button" class="account-avatar-edit" data-action="account-photo-open" aria-label="Change photo">${accountAvatar}<span class="account-avatar-pencil" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m4 16-1 5 5-1L20 8l-4-4L4 16zM14 6l4 4"/></svg></span><span class="account-avatar-tooltip" role="tooltip">Change photo</span></button><div class="account-identity-copy"><h2>${e(name())}</h2><p>${e(role)}</p><div class="account-badges"><span class="account-status${active?' is-active':''}"><span aria-hidden="true">●</span> ${e(status)}</span>${verified?'<span class="account-verified">✓ Verified account</span>':''}</div></div></div>
   <section class="settings-profile-editor account-name-editor" aria-labelledby="settings-display-name-title">
    <div class="account-row"><div class="account-row-copy"><span id="settings-display-name-title">Display name</span><div data-profile-name-view><strong>${e(name())}</strong><small>How your name appears across APSYNTRA CRM</small></div></div><button type="button" class="secondary settings-name-edit account-button" data-action="profile-name-edit">Edit</button></div>
   <form id="settings-display-name-form" data-profile-name-form hidden>
@@ -2431,21 +2427,17 @@ function settingsPage(){
   <div class="account-row"><div class="account-row-copy"><span>CRM role</span><strong>${e(role)}</strong></div></div>
   <div class="account-row"><div class="account-row-copy"><span>Workspace</span><strong>${e(workspaceName())}</strong></div></div>
  </section>
- <div id="account-photo" class="account-photo">${photo}</div>
+ <dialog id="account-photo" class="account-photo account-photo-dialog" aria-labelledby="account-photo-heading"><div class="account-photo-modal-heading"><div><h2 id="account-photo-heading">Change profile photo</h2><p>Choose a photo to use across APSYNTRA CRM.</p></div><button type="button" class="account-button" data-action="account-photo-close" aria-label="Close">×</button></div>${photo}<div class="account-photo-modal-footer"><button type="button" class="secondary account-button" data-action="account-photo-close">Cancel</button><button type="button" class="primary" data-account-photo-submit disabled>Save photo</button></div></dialog>
  <section class="account-card account-security" id="account-security" aria-labelledby="account-security-heading">
  <h2 id="account-security-heading">Security</h2>
- <details class="account-password"><summary class="account-row"><div class="account-row-copy"><span>Password</span><strong aria-label="Password hidden">••••••••••</strong></div><span class="account-button">Change</span></summary><form id="settings-change-password-form" autocomplete="off" class="settings-password-form" aria-labelledby="settings-password-heading">
- <div class="settings-password-heading"><span class="settings-password-icon" aria-hidden="true">${settingsIcon('lock')}</span><div><h4 id="settings-password-heading">Change password</h4><p>Update the password used to sign in to your account.</p></div></div>
+ <details class="account-password"><summary class="account-row"><div class="account-row-copy"><span>Password</span><strong class="account-password-closed">Change your sign-in password</strong><strong class="account-password-open">Choose a new password, then confirm it</strong></div><span class="account-button account-password-change">Change password</span></summary>
+ <form id="settings-change-password-form" autocomplete="off" class="settings-password-form" aria-label="Change password">
  <div class="settings-password-fields">
- <div class="settings-password-field"><label for="settings-new-password">New password</label>
- <input id="settings-new-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="72" placeholder="Enter new password" required /></div>
- <div class="settings-password-field"><label for="settings-confirm-password">Confirm password</label>
- <input id="settings-confirm-password" name="confirmation" type="password" autocomplete="new-password" minlength="12" maxlength="72" placeholder="Re-enter new password" required /></div>
- </div>
- <p class="settings-password-hint">${settingsIcon('shield')}<span>Use 12–72 characters. Your password is sent securely to Supabase Auth.</span></p>
- <div class="settings-password-footer"><button type="submit" class="primary settings-password-submit">${settingsIcon('check')}<span>Update password</span></button><p class="settings-password-status" role="status" aria-live="polite" data-password-status></p></div>
+ <div class="settings-password-field"><label for="settings-new-password">New password</label><div class="account-password-input"><input id="settings-new-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="72" placeholder="Enter new password" required /><button type="button" data-action="account-password-toggle" data-password-target="settings-new-password" aria-pressed="false">Show</button></div></div>
+ <div class="settings-password-field"><label for="settings-confirm-password">Confirm new password</label><div class="account-password-input"><input id="settings-confirm-password" name="confirmation" type="password" autocomplete="new-password" minlength="12" maxlength="72" placeholder="Re-enter new password" required /><button type="button" data-action="account-password-toggle" data-password-target="settings-confirm-password" aria-pressed="false">Show</button></div></div></div>
+ <p class="settings-password-hint">Use a password you don’t use anywhere else. 12–72 characters.</p>
+ <div class="settings-password-footer"><button type="button" class="secondary account-button" data-action="account-password-cancel">Cancel</button><button type="submit" class="primary settings-password-submit">Update password</button></div><p class="settings-password-status" role="status" aria-live="polite" data-password-status></p>
  </form></details>
- <div class="account-row"><div class="account-row-copy"><span>Account</span><strong>${verified?'Verified workspace account':'Workspace account'}</strong></div>${verified?'<span class="account-status is-active">✓ Verified</span>':''}</div>
  <div class="account-row"><div class="account-row-copy"><span>This device</span><strong>Signed in as ${e(String(name()).trim().split(/\s+/)[0]||'Member')}</strong></div><button type="button" class="secondary account-button account-signout" data-action="logout">Sign out</button></div>
  </section>
  ${state.roleVerified===true?`<details class="account-diagnostics" ${state.performanceBusy||state.boardTtSignedBusy||state.acceptanceBusy||report||state.boardTtSignedResult||state.acceptance?'open':''}><summary>Advanced account diagnostics</summary><div class="account-diagnostics-content"><div class="account-row"><div class="account-row-copy"><span>Inherited identity role</span><strong>${e(p.platform_role||'unverified')}</strong></div></div><div class="account-row"><div class="account-row-copy"><span>Workspace relationship</span><strong>${e(workspaceRelationLabel(state.workspaceRelationSnapshot,state.context))}</strong></div></div><div class="account-row"><div class="account-row-copy"><span>User identifier</span><strong>${e(state.context.user_id)}</strong></div></div>${performancePanel}<section class="panel settings-session-panel settings-entrance" aria-labelledby="settings-session-heading"><div class="panel-header settings-panel-header"><div class="settings-panel-title"><span aria-hidden="true">${settingsIcon('lock')}</span><h3 id="settings-session-heading">Session security</h3></div><span class="settings-session-indicator"><span class="online-dot"></span>Authenticated</span></div>
@@ -2581,6 +2573,17 @@ function render(){
  mountTradeLinkTabMotion(root);
  paintTradeLinkRecoveryStatus();
  void refreshTradeLinkRecoveryChoices();
+ if(state.view==='settings'){
+  const dialog=root.querySelector('#account-photo');
+  const save=dialog?.querySelector('[data-avatar-save]');
+  const submit=dialog?.querySelector('[data-account-photo-submit]');
+  if(dialog&&save&&submit){
+   const sync=()=>{submit.disabled=save.disabled;};
+   new MutationObserver(sync).observe(save,{attributes:true,attributeFilter:['disabled']});
+   submit.addEventListener('click',()=>save.click());sync();
+   dialog.addEventListener('cancel',event=>{if(state.avatarMutationBusy){event.preventDefault();return;}dialog.querySelector('[data-avatar-clear]:not([hidden])')?.click();});
+  }
+ }
  if(state.view==='settings')mountAvatarPreview(root,{
   client:profileAvatarClient,
   userId:state.context.user_id,
@@ -8687,30 +8690,52 @@ async function action(name,button){
   if(f){f.type=f.type==='password'?'text':'password';button.textContent=f.type==='password'?'Show':'Hide';button.setAttribute('aria-label',f.type==='password'?'Show password':'Hide password');button.setAttribute('aria-pressed',String(f.type==='text'));}
   break;
  }
- case 'account-section':{
-  if(state.view!=='settings'||!auth.isSignedIn)break;
-  const section=String(button.dataset.section||'');
-  if(!['profile','photo','security'].includes(section))break;
-  const settings=root.querySelector('.account-reference');
-  for(const item of settings?.querySelectorAll('.account-sections button')||[]){
-   if(item===button)item.setAttribute('aria-current','true');
-   else item.removeAttribute('aria-current');
+ case 'account-photo-open':{
+  if(state.view!=='settings'||!auth.isSignedIn||state.avatarMutationBusy)break;
+  const dialog=root.querySelector('#account-photo');
+  if(dialog&&!dialog.open)dialog.showModal();
+  break;
+ }
+ case 'account-photo-close':{
+  if(state.view!=='settings'||state.avatarMutationBusy)break;
+  const dialog=root.querySelector('#account-photo');
+  dialog?.querySelector('[data-avatar-clear]:not([hidden])')?.click();
+  if(dialog?.open)dialog.close();
+  root.querySelector('.account-avatar-edit')?.focus();
+  break;
+ }
+ case 'account-password-toggle':{
+  if(state.view!=='settings')break;
+  const id=button.dataset.passwordTarget;
+  if(!['settings-new-password','settings-confirm-password'].includes(id))break;
+  const input=button.closest('form')?.querySelector('#'+id);
+  if(input){input.type=input.type==='password'?'text':'password';button.textContent=input.type==='password'?'Show':'Hide';button.setAttribute('aria-pressed',String(input.type==='text'));}
+  break;
+ }
+ case 'account-password-cancel':{
+  const form=button.closest('form');
+  if(!form||form.querySelector('button[type="submit"]')?.disabled)break;
+  form.reset();
+  for(const toggle of form.querySelectorAll('[data-action="account-password-toggle"]')){
+   const input=form.querySelector('#'+toggle.dataset.passwordTarget);if(input)input.type='password';
+   toggle.textContent='Show';toggle.setAttribute('aria-pressed','false');
   }
-  settings?.querySelector('#account-'+section)?.scrollIntoView({block:'start'});
+  form.querySelector('[data-password-status]').textContent='';
+  const details=form.closest('details');if(details){details.open=false;details.querySelector('summary')?.focus();}
   break;
  }
  case 'mobile-account-security':{
   if(state.view!=='settings'||!auth.isSignedIn)break;
   const menu=button.closest('.account-mobile-menu');
   if(menu)menu.open=false;
-  root.querySelector('.account-sections [data-section="security"]')?.click();
+  root.querySelector('#account-security')?.scrollIntoView({block:'start'});
   break;
  }
  case 'mobile-account-profile':{
   if(state.view!=='settings'||!auth.isSignedIn)break;
   const menu=button.closest('.account-mobile-menu');
   if(menu)menu.open=false;
-  root.querySelector('.account-sections [data-section="profile"]')?.click();
+  root.querySelector('#account-profile')?.scrollIntoView({block:'start'});
   break;
  }
  case 'mobile-account-switch':
@@ -15041,6 +15066,8 @@ root.addEventListener('submit',event=>{
   if(status)status.textContent='Updating password…';
   Promise.resolve(auth.changePassword(password)).then(()=>{
    form.reset();
+   for(const input of form.querySelectorAll('input'))input.type='password';
+   for(const toggle of form.querySelectorAll('[data-action="account-password-toggle"]')){toggle.textContent='Show';toggle.setAttribute('aria-pressed','false');}
    if(status)status.textContent='Password updated successfully.';
   }).catch(err=>{
    if(status)status.textContent=err?.message||'Password update failed.';

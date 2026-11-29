@@ -50,14 +50,13 @@ test('mobile account styles use a new cache key and override desktop settings vi
  assert.match(mobile,/data-status=/);
 });
 
-test('mobile account menu retains switching while default settings shows the reference cards',()=>{
+test('mobile account menu retains switching while default settings shows simplified cards',()=>{
  assert.match(app,/settings-mobile-menu/);
  assert.match(app,/account-mobile-header/);
- assert.match(app,/data-section="profile"/);
- assert.match(app,/data-section="photo"/);
- assert.match(app,/data-section="security"/);
- assert.match(app,/root\.querySelector\('\.account-sections \[data-section="security"\]'\)\?\.click\(\)/);
+ assert.match(app,/data-action="account-photo-open"/);
+ assert.match(app,/root\.querySelector\('#account-security'\)\?\.scrollIntoView/);
+ assert.match(app,/root\.querySelector\('#account-profile'\)\?\.scrollIntoView/);
  const settingsCss=readFileSync('frontend/settings-experience.css','utf8');
- assert.match(settingsCss,/\.account-mobile-header\{/);
- assert.match(settingsCss,/\.account-sections\{position:static;flex-direction:row/);
+ assert.match(settingsCss,/\.account-avatar-pencil/);
+ assert.match(settingsCss,/\.account-layout\.account-layout-simple/);
 });

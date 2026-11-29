@@ -9645,6 +9645,215 @@ html[data-aps-monday-theme="dark"] #app .shell:has(>.aps-settings-shell){
  #app .main.aps-settings-shell .aps-settings .account-sections button{flex:0 1 auto}
 }
 
+/* Account settings reference v2 — page contents only; the sidebar is untouched. */
+#app .main.aps-settings-shell .aps-settings .account-layout.account-layout-simple{display:block;max-width:846px}
+#app .main.aps-settings-shell .aps-settings .account-layout-simple .account-cards{gap:18px}
+#app .main.aps-settings-shell .aps-settings .account-identity{padding:23px;gap:18px}
+#app .main.aps-settings-shell .aps-settings .account-avatar-edit{
+ position:relative;display:block;flex:none;width:86px;height:86px;margin:0;padding:0;
+ border:0;background:transparent;box-shadow:none;border-radius:50%;cursor:pointer;
+}
+#app .main.aps-settings-shell .aps-settings .account-avatar-edit .account-avatar{width:86px;height:86px;font-size:28px}
+#app .main.aps-settings-shell .aps-settings .account-avatar-pencil{
+ display:grid;place-items:center;position:absolute;inset:0;border-radius:50%;color:white;
+ background:#10152ab0;opacity:0;transition:opacity .12s;
+}
+#app .main.aps-settings-shell .aps-settings .account-avatar-tooltip{
+ position:absolute;top:calc(100% + 7px);left:50%;transform:translateX(-50%);z-index:4;
+ padding:5px 9px;border-radius:6px;color:#fff;background:#171a31;font-size:12px;white-space:nowrap;visibility:hidden;
+}
+#app .main.aps-settings-shell .aps-settings .account-avatar-edit:is(:hover,:focus-visible) .account-avatar-pencil{opacity:1}
+#app .main.aps-settings-shell .aps-settings .account-avatar-edit:is(:hover,:focus-visible) .account-avatar-tooltip{visibility:visible}
+#app .main.aps-settings-shell .aps-settings .account-profile{overflow:visible}
+#app .main.aps-settings-shell .aps-settings .account-password-open,
+#app .main.aps-settings-shell .aps-settings .account-password[open] .account-password-closed,
+#app .main.aps-settings-shell .aps-settings .account-password[open] .account-password-change{display:none}
+#app .main.aps-settings-shell .aps-settings .account-password[open] .account-password-open{display:block}
+#app .main.aps-settings-shell .aps-settings .account-password .settings-password-form{
+ background:var(--ar-file)!important;border-top:1px solid var(--ar-border);padding:19px 23px 23px;
+}
+#app .main.aps-settings-shell .aps-settings .account-password .settings-password-fields{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 14px;
+}
+#app .main.aps-settings-shell .aps-settings .account-password .account-current-password{grid-column:1/-1}
+#app .main.aps-settings-shell .aps-settings .account-password .settings-password-field label{
+ text-transform:none;letter-spacing:0;font-size:12px;color:var(--ar-ink);font-weight:650;
+}
+#app .main.aps-settings-shell .aps-settings .account-password .account-password-input{position:relative;min-width:0}
+#app .main.aps-settings-shell .aps-settings .account-password .settings-password-field input{
+ width:100%;height:42px;padding:0 63px 0 13px;background:var(--ar-card)!important;color:var(--ar-ink)!important;
+ border:1px solid var(--ar-control)!important;border-radius:9px;font-size:13px;box-shadow:none;
+}
+#app .main.aps-settings-shell .aps-settings .account-password .account-password-input button{
+ position:absolute;right:6px;top:4px;bottom:4px;padding:0 9px;border:0;background:transparent;color:var(--ar-muted);font-size:12px;cursor:pointer;
+}
+#app .main.aps-settings-shell .aps-settings .account-password .settings-password-hint{margin:13px 0;color:var(--ar-muted);font-size:12px}
+#app .main.aps-settings-shell .aps-settings .account-password .settings-password-footer{display:flex;justify-content:flex-end;gap:9px}
+#app .main.aps-settings-shell .aps-settings .account-password .settings-password-submit,
+#app .main.aps-settings-shell .aps-settings .account-photo-modal-footer .primary{
+ border:1px solid transparent;background:var(--ar-save)!important;color:#fff!important;border-radius:9px;min-height:38px;padding:9px 15px;box-shadow:none;
+}
+#app .main.aps-settings-shell .aps-settings .account-photo-modal-footer .primary:disabled{background:var(--ar-save-disabled)!important;cursor:not-allowed}
+#app .main.aps-settings-shell .aps-settings .account-photo-dialog{
+ box-sizing:border-box;width:min(510px,calc(100vw - 28px));max-height:calc(100dvh - 32px);overflow:auto;
+ margin:auto;padding:0;border:1px solid var(--ar-border);border-radius:18px;background:var(--ar-card)!important;color:var(--ar-ink);
+ box-shadow:0 24px 70px #10122355;
+}
+#app .main.aps-settings-shell .aps-settings .account-photo-dialog:not([open]){display:none!important}
+#app .main.aps-settings-shell .aps-settings .account-photo-dialog::backdrop{background:#171a3180;backdrop-filter:blur(4px)}
+#app .main.aps-settings-shell .aps-settings .account-photo-modal-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:23px 26px 8px}
+#app .main.aps-settings-shell .aps-settings .account-photo-modal-heading h2{font-size:20px;line-height:1.25;margin:0;color:var(--ar-ink)}
+#app .main.aps-settings-shell .aps-settings .account-photo-modal-heading p{font-size:13px;color:var(--ar-muted);margin:3px 0 0}
+#app .main.aps-settings-shell .aps-settings .account-photo-modal-heading button{min-height:34px;padding:4px 11px;font-size:20px}
+#app .main.aps-settings-shell .aps-settings .account-photo-dialog .settings-avatar-editor{
+ border:0!important;border-radius:0;box-shadow:none!important;padding:12px 26px 22px;
+}
+#app .main.aps-settings-shell .aps-settings .account-photo-dialog .settings-avatar-editor-head{display:none}
+#app .main.aps-settings-shell .aps-settings .account-photo-dialog .settings-avatar-layout{display:flex;flex-direction:column;align-items:stretch;gap:8px;margin:0}
+#app .main.aps-settings-shell .aps-settings .account-photo-dialog .settings-avatar-preview{align-self:center;width:118px;height:118px;flex:0 0 auto;font-size:40px;margin:4px 0 7px}
+#app .main.aps-settings-shell .aps-settings .account-photo-dialog .settings-avatar-controls{display:flex;flex-direction:column;gap:8px}
+#app .main.aps-settings-shell .aps-settings .account-photo-dialog .account-file-picker{min-height:70px;flex-direction:row;align-items:center}
+#app .main.aps-settings-shell .aps-settings .account-photo-dialog .settings-avatar-actions{flex-direction:row;flex-wrap:wrap}
+#app .main.aps-settings-shell .aps-settings .account-photo-dialog [data-avatar-save]{display:none}
+#app .main.aps-settings-shell .aps-settings .account-photo-modal-footer{
+ padding:15px 26px;display:flex;justify-content:flex-end;gap:10px;border-top:1px solid var(--ar-border);background:var(--ar-file);
+}
+@media(max-width:810px){
+ #app .main.aps-settings-shell .aps-settings .account-identity{padding:18px;gap:14px}
+ #app .main.aps-settings-shell .aps-settings .account-avatar-edit,
+ #app .main.aps-settings-shell .aps-settings .account-avatar-edit .account-avatar{width:76px;height:76px}
+ #app .main.aps-settings-shell .aps-settings .account-avatar-pencil{
+  inset:auto -1px -1px auto;width:25px;height:25px;border:2px solid var(--ar-card);opacity:1;background:var(--ar-save);border-radius:50%;
+ }
+ #app .main.aps-settings-shell .aps-settings .account-avatar-pencil svg{width:15px;height:15px}
+ #app .main.aps-settings-shell .aps-settings .account-password .settings-password-fields{grid-template-columns:1fr}
+ #app .main.aps-settings-shell .aps-settings .account-password .settings-password-form{padding:15px 17px}
+ #app .main.aps-settings-shell .aps-settings .account-password .settings-password-footer{flex-direction:column-reverse;align-items:stretch}
+ #app .main.aps-settings-shell .aps-settings .account-password .settings-password-footer button{width:100%}
+ #app .main.aps-settings-shell .aps-settings .account-password-change{max-width:52%;white-space:normal;text-align:center}
+ #app .main.aps-settings-shell .aps-settings .account-photo-modal-heading{padding:20px 17px 8px}
+ #app .main.aps-settings-shell .aps-settings .account-photo-dialog .settings-avatar-editor{padding:12px 17px 20px}
+ #app .main.aps-settings-shell .aps-settings .account-photo-modal-footer{padding:14px 17px}
+}
+/* TimeTracker reference pages. These selectors cannot affect the shared sidebar. */
+#app .tt-native .tt-reference-pages{
+ --ttr-bg:#f4f5f9;--ttr-card:#fff;--ttr-ink:#191e3b;--ttr-muted:#606a7e;--ttr-line:#e2e5ee;
+ --ttr-field:#f7f7fb;--ttr-accent:#4c37c8;--ttr-soft:#eae5fa;--ttr-bar:#b5a7eb;
+ --ttr-green:#08674d;--ttr-green-bg:#d9f2e8;--ttr-warn:#8a5700;--ttr-warn-bg:#fff0c9;
+ --ttr-warning-card:#fff8e8;--ttr-warning-border:#efce84;--ttr-neutral:#e9ecf1;
+ color:var(--ttr-ink);display:grid;gap:18px;width:100%;min-width:0;font-size:14px;
+}
+html[data-aps-monday-theme="dark"] #app .tt-native .tt-reference-pages{
+ --ttr-bg:#101223;--ttr-card:#171a31;--ttr-ink:#eeeefc;--ttr-muted:#a8afcd;--ttr-line:#2d3154;
+ --ttr-field:#1e2140;--ttr-accent:#a99bff;--ttr-soft:#2d2950;--ttr-bar:#6a5fc4;
+ --ttr-green:#65e2b4;--ttr-green-bg:#1a3741;--ttr-warn:#f1cb78;--ttr-warn-bg:#463b28;
+ --ttr-warning-card:#2a2935;--ttr-warning-border:#635018;--ttr-neutral:#2d3150;
+}
+#app .tt-native .tt-reference-pages *{box-sizing:border-box}
+#app .tt-native .tt-reference-pages .ttr-head{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+#app .tt-native .tt-reference-pages .ttr-head h2{margin:0;color:var(--ttr-ink);font-size:28px;line-height:1.18;font-weight:750;letter-spacing:-.02em}
+#app .tt-native .tt-reference-pages .ttr-head p{margin:4px 0 0;color:var(--ttr-muted);font-size:14px}
+#app .tt-native .tt-reference-pages :is(.ttr-head-actions,.ttr-calendar-nav){display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#app .tt-native .tt-reference-pages :is(.ttr-button,.ttr-date){
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--ttr-line);
+ background:var(--ttr-card);color:var(--ttr-ink);font-size:13px;font-weight:650;
+ min-height:38px;padding:8px 13px;border-radius:9px;box-shadow:none;white-space:normal;
+}
+#app .tt-native .tt-reference-pages .ttr-button{cursor:pointer}
+#app .tt-native .tt-reference-pages .ttr-button:hover{background:var(--ttr-soft)}
+#app .tt-native .tt-reference-pages .ttr-button.ttr-primary{background:#4c37c8;color:#fff;border-color:#4c37c8}
+#app .tt-native .tt-reference-pages .ttr-button:disabled{opacity:.55;cursor:not-allowed}
+#app .tt-native .tt-reference-pages .ttr-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+#app .tt-native .tt-reference-pages :is(.ttr-metric,.ttr-panel,.ttr-filterbar,.ttr-legacy){
+ background:var(--ttr-card);border:1px solid var(--ttr-line);border-radius:14px;min-width:0;box-shadow:none;color:var(--ttr-ink);
+}
+#app .tt-native .tt-reference-pages .ttr-metric{padding:16px 20px;min-height:118px;display:flex;flex-direction:column;justify-content:center;gap:5px}
+#app .tt-native .tt-reference-pages .ttr-metric>span{font-size:14px;color:var(--ttr-muted)}
+#app .tt-native .tt-reference-pages .ttr-metric>strong{font-size:30px;line-height:1.16;color:var(--ttr-ink);font-weight:750;overflow-wrap:anywhere}
+#app .tt-native .tt-reference-pages .ttr-metric>small{font-size:12px;color:var(--ttr-muted)}
+#app .tt-native .tt-reference-pages .ttr-metric-warn{background:var(--ttr-warning-card);border-color:var(--ttr-warning-border)}
+#app .tt-native .tt-reference-pages .ttr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+#app .tt-native .tt-reference-pages .ttr-grid-wide{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+#app .tt-native .tt-reference-pages .ttr-panel{overflow:hidden}
+#app .tt-native .tt-reference-pages .ttr-panel>header{padding:15px 20px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#app .tt-native .tt-reference-pages .ttr-panel h3{font-size:17px;font-weight:750;line-height:1.3;color:var(--ttr-ink);margin:0}
+#app .tt-native .tt-reference-pages .ttr-panel>header>span{color:var(--ttr-muted);font-size:13px}
+#app .tt-native .tt-reference-pages .ttr-bars{display:block;width:100%;height:auto;max-height:220px;padding:0 16px 12px;overflow:visible}
+#app .tt-native .tt-reference-pages .ttr-bars text{font-size:12px;fill:var(--ttr-muted);font-family:inherit}
+#app .tt-native .tt-reference-pages .ttr-bars .ttr-bar{fill:var(--ttr-accent)}
+#app .tt-native .tt-reference-pages .ttr-bars .ttr-bar-empty{fill:var(--ttr-line)}
+#app .tt-native .tt-reference-pages .ttr-donut-wrap{display:grid;grid-template-columns:145px minmax(0,1fr);gap:16px;padding:6px 20px 22px;align-items:center;min-height:180px}
+#app .tt-native .tt-reference-pages .ttr-donut-wrap svg{width:100%;max-width:145px;height:auto}
+#app .tt-native .tt-reference-pages .ttr-donut-wrap svg text{fill:var(--ttr-muted);font-size:9px}
+#app .tt-native .tt-reference-pages .ttr-donut-wrap svg .ttr-donut-number{font-size:24px;fill:var(--ttr-ink);font-weight:750}
+#app .tt-native .tt-reference-pages .ttr-donut-base{stroke:var(--ttr-line)}
+#app .tt-native .tt-reference-pages .ttr-donut-0{stroke:var(--ttr-accent)}
+#app .tt-native .tt-reference-pages .ttr-donut-1{stroke:#e4a000}
+#app .tt-native .tt-reference-pages .ttr-donut-2{stroke:#c4c9d8}
+#app .tt-native .tt-reference-pages .ttr-legend{display:grid;gap:10px}
+#app .tt-native .tt-reference-pages .ttr-legend>div{display:grid;grid-template-columns:10px 1fr auto;align-items:center;gap:8px;font-size:13px}
+#app .tt-native .tt-reference-pages .ttr-legend i{height:10px;border-radius:3px}
+#app .tt-native .tt-reference-pages .ttr-key-0{background:var(--ttr-accent)}
+#app .tt-native .tt-reference-pages .ttr-key-1{background:#e4a000}
+#app .tt-native .tt-reference-pages .ttr-key-2{background:#c4c9d8}
+#app .tt-native .tt-reference-pages .ttr-table-scroll{overflow:auto;min-width:0}
+#app .tt-native .tt-reference-pages .ttr-table{width:100%;border-collapse:collapse;color:var(--ttr-ink);font-size:13px;background:var(--ttr-card)}
+#app .tt-native .tt-reference-pages .ttr-table :is(th,td){text-align:left;padding:13px 20px;border-bottom:1px solid var(--ttr-line);white-space:nowrap}
+#app .tt-native .tt-reference-pages .ttr-table th{font-weight:650;font-size:12px;color:var(--ttr-muted);background:var(--ttr-field)}
+#app .tt-native .tt-reference-pages .ttr-table td:first-child{font-weight:600}
+#app .tt-native .tt-reference-pages .ttr-table tbody tr:last-child td{border-bottom:0}
+#app .tt-native .tt-reference-pages .ttr-avatar{display:inline-grid;place-items:center;width:28px;height:28px;margin-right:9px;background:var(--ttr-soft);color:var(--ttr-accent);border-radius:50%;font-weight:650;font-size:11px;vertical-align:middle}
+#app .tt-native .tt-reference-pages .ttr-chip{display:inline-flex;align-items:center;border-radius:999px;padding:4px 10px;background:var(--ttr-neutral);color:var(--ttr-muted);font-size:12px;font-weight:650;line-height:1.15}
+#app .tt-native .tt-reference-pages .ttr-chip.ttr-good{background:var(--ttr-green-bg);color:var(--ttr-green)}
+#app .tt-native .tt-reference-pages .ttr-chip.ttr-warn{background:var(--ttr-warn-bg);color:var(--ttr-warn)}
+#app .tt-native .tt-reference-pages .ttr-attention>div{display:flex;align-items:center;gap:8px;padding:12px 20px;border-top:1px solid var(--ttr-line);font-size:13px}
+#app .tt-native .tt-reference-pages .ttr-attention>div strong{flex:1;min-width:0}
+#app .tt-native .tt-reference-pages .ttr-attention .ttr-button{border:0;color:var(--ttr-accent);padding-inline:4px}
+#app .tt-native .tt-reference-pages .ttr-filterbar{padding:12px 20px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+#app .tt-native .tt-reference-pages .ttr-filterbar>div{display:flex;flex-wrap:wrap;gap:6px}
+#app .tt-native .tt-reference-pages .ttr-filterbar .ttr-button{border-radius:999px;min-height:34px}
+#app .tt-native .tt-reference-pages .ttr-horizontal{display:grid;gap:14px;padding:0 20px 22px}
+#app .tt-native .tt-reference-pages .ttr-horizontal>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) 55px;align-items:center;gap:10px;font-size:13px}
+#app .tt-native .tt-reference-pages .ttr-horizontal progress{width:100%;height:10px;accent-color:#4c37c8}
+#app .tt-native .tt-reference-pages .ttr-calendar-scroll{overflow-x:auto}
+#app .tt-native .tt-reference-pages :is(.ttr-weekdays,.ttr-calendar-grid){display:grid;grid-template-columns:repeat(7,minmax(0,1fr));min-width:640px}
+#app .tt-native .tt-reference-pages .ttr-weekdays{background:var(--ttr-field);border-block:1px solid var(--ttr-line)}
+#app .tt-native .tt-reference-pages .ttr-weekdays span{padding:12px;color:var(--ttr-muted);font-size:12px;font-weight:650}
+#app .tt-native .tt-reference-pages .ttr-day{
+ display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:12px 10px;min-height:108px;
+ border:0;border-bottom:1px solid var(--ttr-line);border-right:1px solid var(--ttr-line);
+ background:var(--ttr-card);color:var(--ttr-ink);border-radius:0;font-size:13px;font-weight:600;text-align:left;min-width:0;
+}
+#app .tt-native .tt-reference-pages .ttr-day:is(:hover,[aria-pressed="true"]){background:var(--ttr-soft)}
+#app .tt-native .tt-reference-pages .ttr-day-out{background:var(--ttr-field);color:var(--ttr-muted)}
+#app .tt-native .tt-reference-pages .ttr-day-today>span:first-child{background:#4c37c8;color:white;border-radius:50%;min-width:27px;min-height:27px;display:grid;place-items:center}
+#app .tt-native .tt-reference-pages .ttr-day .ttr-chip{white-space:normal;text-align:left;font-size:11px;padding:4px 7px}
+#app .tt-native .tt-reference-pages .ttr-holiday{display:block;background:var(--ttr-soft);color:var(--ttr-accent);font-size:11px;padding:4px 7px;border-radius:6px;width:100%;overflow-wrap:anywhere}
+#app .tt-native .tt-reference-pages .ttr-note{padding:12px 20px;margin:0;text-align:right;color:var(--ttr-muted);font-size:12px;border-top:1px solid var(--ttr-line)}
+#app .tt-native .tt-reference-pages .ttr-legacy>summary{padding:12px 18px;cursor:pointer;color:var(--ttr-muted);font-size:13px}
+#app .tt-native .tt-reference-pages .ttr-legacy[open]>summary{border-bottom:1px solid var(--ttr-line)}
+#app .tt-native .tt-reference-pages :is(button,summary):focus-visible{outline:2px solid var(--ttr-accent);outline-offset:2px}
+@media(max-width:1100px){
+ #app .tt-native .tt-reference-pages .ttr-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #app .tt-native .tt-reference-pages .ttr-grid-wide{grid-template-columns:1fr}
+}
+@media(max-width:810px){
+ #app .tt-native .tt-reference-pages{gap:13px}
+ #app .tt-native .tt-reference-pages .ttr-head h2{font-size:24px}
+ #app .tt-native .tt-reference-pages .ttr-metric{padding:13px;min-height:103px}
+ #app .tt-native .tt-reference-pages .ttr-metric>strong{font-size:24px}
+ #app .tt-native .tt-reference-pages .ttr-grid{grid-template-columns:1fr}
+ #app .tt-native .tt-reference-pages .ttr-panel>header{padding:13px 15px}
+ #app .tt-native .tt-reference-pages .ttr-table :is(th,td){padding:11px 13px}
+ #app .tt-native .tt-reference-pages .ttr-donut-wrap{grid-template-columns:115px minmax(0,1fr);gap:12px;padding:10px 15px 18px}
+}
+
+#app .tt-native .tt-reference-pages .ttr-monitor-filter{display:flex;flex-wrap:wrap;gap:6px}
+#app .tt-native .tt-reference-pages .ttr-monitor-filter .ttr-button{border-radius:999px;min-height:34px}
+#app .tt-native .tt-reference-pages #tt-reference-monitor-search{min-width:0;width:min(280px,100%);height:36px;border:1px solid var(--ttr-line);border-radius:9px;background:var(--ttr-card);color:var(--ttr-ink);padding:8px 12px}
+#app .tt-native .tt-reference-pages tr[hidden]{display:none!important}
+#app .tt-native .tt-reference-pages .ttr-note .ttr-button{margin-left:8px}
+
 /* frontend/pages-acceptance-experience.css */
 /* CP-PAGES-VIS01 — route-scoped, presentation-only Pages acceptance experience. */
 #app .aps-pages-shell{

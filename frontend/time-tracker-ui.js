@@ -21,6 +21,7 @@ import {renderTimeTrackerEmployees,canViewTimeTrackerEmployees} from './time-tra
 import {renderTimeTrackerOjtClock} from './apps/TimeTracker/time-tracker-ojt.js';
 import {renderTimeTrackerMonitor} from './time-tracker-monitor.js';
 import {renderTimeTrackerGps} from './time-tracker-gps.js';
+import {renderReferenceOverview,renderReferenceReports,renderReferenceCalendar,renderReferenceHours,renderReferenceMonitor} from './time-tracker-reference-pages.js';
 
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
@@ -729,11 +730,12 @@ export function renderTimeTrackerNative({
  ['overview','clock','employees','log','reports','calendar','ot','hours','team','monitor','gps'].includes(view)?view:'clock';
  const sharedOjt=verified&&['SHARED_LOGIN','SHARED_DISABLED','SERVICE_UNAVAILABLE','SETUP_REQUIRED'].includes(result.ojtRoster?.mode);
  const reference=referenceShell&&verified&&!sharedOjt;
+ const referencePage=reference&&['overview','reports','calendar','hours','monitor'].includes(selected);
  let html='<section class="tt-native" aria-label="TimeTracker attendance application"><div class="fm1-app tt-application" data-tt-view="'+selected+'" data-tt-application-root'+(reference?' data-tt-reference-shell':'')+'>'+
   (reference?'':head(verified?result.access:null,busy,selected))+
   (sharedOjt?'<nav class="tt-ojt-navigation" aria-label="Intern attendance"><strong>OJT attendance</strong></nav>':
    navigation(selected,busy,verified&&teamEligible===true,verified&&gpsEligible===true,employeesEligible))+
-  (sharedOjt||selected==='employees'||(verified&&selected==='log')?'':applicationHeading(selected,busy,verified&&adminEligible,verified&&adminFullAccess)+((verified&&(selected==='log'||(selected==='clock'&&TT_LIVE_ATTENDANCE_WRITES_ACCEPTED&&result.access?.attendanceWritesAccepted===true)))?'':notifications(verified,verified&&result.access?.attendanceWritesAccepted===true,busy)));
+  (referencePage||sharedOjt||selected==='employees'||(verified&&selected==='log')?'':applicationHeading(selected,busy,verified&&adminEligible,verified&&adminFullAccess)+((verified&&(selected==='log'||(selected==='clock'&&TT_LIVE_ATTENDANCE_WRITES_ACCEPTED&&result.access?.attendanceWritesAccepted===true)))?'':notifications(verified,verified&&result.access?.attendanceWritesAccepted===true,busy)));
  if(busy&&verified&&selected==='clock')html+='<div class="tt-clock-sync-status" role="status" aria-live="polite">'+
   '<span class="tt-inline-spinner" aria-hidden="true"></span>Synchronizing signed attendance…</div>';
  if(error)html+='<div class="tt-feedback tt-feedback-error" role="alert">'+esc(error)+'</div>';
@@ -758,9 +760,12 @@ export function renderTimeTrackerNative({
   html+=applicationFooter()+'</div></section>';
   return html;
  }
- if(selected==='overview')html+=renderTimeTrackerOverview({
+ if(selected==='overview'){
+  const legacyPage=renderTimeTrackerOverview({
   overview:result.overview,access:result.access,now,filters:overviewFilters
  });
+  html+=referencePage?renderReferenceOverview(result,now,legacyPage):legacyPage;
+ }
  if(selected==='clock')html+=clockPage(result,busy,new Date(now),clockPending,clockPendingAction,locationPreference,{
   success,clockCorrectionNotice,geoPromptVisible,geoPermission,geoMessage,clockStage,workPlanDraft,displayName,referenceShell:reference,gpsDiagnosticsAvailable
  });
@@ -780,17 +785,23 @@ export function renderTimeTrackerNative({
   gpsErrorRecordId:logGpsErrorRecordId,expandedRecordIds:logExpandedRecordIds,mapEnabled,mapTheme,
   adminEligible,adminFullAccess,adminDirectory,selectedIds:adminSelectedIds,adminEditor,adminDeleteConfirm,adminBusy,adminError,adminSuccess
  });
- if(selected==='reports')html+=renderTimeTrackerReports({
+ if(selected==='reports'){
+  const legacyPage=renderTimeTrackerReports({
   rows:result.log?.rows||result.records,
   scope:result.log?.scope||'OWN_ATTENDANCE_ONLY',
   period,filters:reportFilters,now,busy,
   otRequests:result.otRequests||[],otContractActive:result.access?.otContractActive===true
  });
- if(selected==='calendar')html+=renderTimeTrackerCalendar({
+  html+=referencePage?renderReferenceReports(result,now,period,reportFilters,legacyPage):legacyPage;
+ }
+ if(selected==='calendar'){
+  const legacyPage=renderTimeTrackerCalendar({
   records:result.log?.rows||result.records,
   scope:result.log?.scope||'OWN_ATTENDANCE_ONLY',
   month:calendarMonth,selectedDay:calendarSelectedDay,now,busy
  });
+  html+=referencePage?renderReferenceCalendar(result,now,calendarMonth,calendarSelectedDay,legacyPage):legacyPage;
+ }
  if(selected==='team')html+=renderTimeTrackerTeam({
   directory:teamDirectory,access:{...result.access,bootstrapTeamEligible:teamEligible===true},
   filters:teamFilters,loading:teamBusy,error:teamError,now
@@ -799,14 +810,20 @@ export function renderTimeTrackerNative({
   data:gpsData,eligible:gpsEligible,view:gpsView,filters:gpsFilters,
   loading:gpsBusy,error:gpsError,now,mapEnabled
  });
- if(selected==='monitor')html+=renderTimeTrackerMonitor({
+ if(selected==='monitor'){
+  const legacyPage=renderTimeTrackerMonitor({
   result:monitorResult,history:monitorHistory,loading:monitorBusy,error:monitorError,now
  });
- if(selected==='hours')html+=renderTimeTrackerMyHours({
+  html+=referencePage?renderReferenceMonitor({result:monitorResult,history:monitorHistory,loading:monitorBusy,error:monitorError,now},legacyPage):legacyPage;
+ }
+ if(selected==='hours'){
+  const legacyPage=renderTimeTrackerMyHours({
   records:result.records,access:result.access,
   weekOffset:hoursWeekOffset,month:hoursMonth,
   selectedDay:hoursSelectedDay,now,busy
  });
+  html+=referencePage?renderReferenceHours(result,now,hoursWeekOffset,hoursMonth,hoursSelectedDay,legacyPage):legacyPage;
+ }
  if(selected==='ot')html+=renderTimeTrackerOvertime({
   requests:result.otRequests||[],access:result.access,
   filters:otFilters,manualVisibleCount:otManualVisibleCount,expandedRequestIds:otExpandedRequestIds,modalOpen:otModalOpen,form:otDraft,now,busy
