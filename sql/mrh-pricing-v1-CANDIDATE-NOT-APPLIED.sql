@@ -71,13 +71,12 @@ begin
   buying_php:=round((quantities->>'buyingPrice')::numeric *
    case p_inputs->>'currency' when 'USD' then (quantities->>'usd')::numeric
    when 'EUR' then (quantities->>'eur')::numeric else 1 end,2);
-  -- Ship. PHP/Unit follows the supplied legacy formula and also uses Currency,
-  -- not the separate Ship. Cur dropdown.
+  -- Ship. PHP/Unit uses the independent Ship. Cur dropdown and its stored FX rate.
   shipping_php:=round((quantities->>'shipping')::numeric *
-   case p_inputs->>'currency' when 'USD' then (quantities->>'usd')::numeric
+   case p_inputs->>'shipCurrency' when 'USD' then (quantities->>'usd')::numeric
    when 'EUR' then (quantities->>'eur')::numeric else 1 end,2);
-  -- Landed Cost = PHP Equivalent + raw Shipping Cost (not Ship. PHP/Unit).
-  landed:=buying_php+(quantities->>'shipping')::numeric;
+  -- Landed Cost = PHP Equivalent + Ship. PHP/Unit.
+  landed:=buying_php+shipping_php;
   -- Preserve the exact nested Import multiplications and do not round this result.
   selling:=case source_type when 'Local' then landed*1.30
    when 'Import' then landed*1.30*1.30 else null end;
