@@ -53,12 +53,11 @@ export function calculatePricingPreview(inputs){
  if(invalid.length)return result('invalid');
  if(missing.length)return result('incomplete');
  const rate=currency=>currency==='USD'?numbers.usd:currency==='EUR'?numbers.eur:100000000n;
- // The supplied legacy formula uses the main Currency field for both FX conversions.
- // Ship. Cur remains a stored dropdown value but does not drive either conversion.
+ // Buying and shipping conversions use their independent currency selectors.
  const buyingPhpCents=round(numbers.buyingPrice*rate(inputs.currency),1000000000000n);
- const shippingPhpCents=round(numbers.shipping*rate(inputs.currency),1000000000000n);
- // Landed Cost adds the raw Shipping Cost, not Ship. PHP/Unit.
- const landedMicros=buyingPhpCents*10000n+numbers.shipping;
+ const shippingPhpCents=round(numbers.shipping*rate(inputs.shipCurrency),1000000000000n);
+ // Landed Cost adds the two PHP-converted unit amounts.
+ const landedMicros=buyingPhpCents*10000n+shippingPhpCents*10000n;
  const totalLanded=landedMicros*numbers.quantity;
  const firstSelling=landedMicros*130n;
  const sellingScale=source==='Import'?10:8;
@@ -122,7 +121,7 @@ export function renderNativePricingPanel(row,cells){
  const select=(key,options)=>'<select data-pricing-field="'+key+'"><option value="">Not recorded</option>'+
   options.map(v=>'<option value="'+esc(v)+'"'+(fields[key]===v?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select>';
  return '<section class="mrh-private-section mrh-calculated-section" aria-label="Pricing workspace"><h3>Pricing preview &amp; history</h3>'+
-  '<p>Preview rates are editable for estimation only. No rate, calculated price or draft is stored by the preview. Load saved pricing to use an immutable FX snapshot.</p>'+'<p>Legacy formula: Ship. PHP/unit uses the main Currency field; Ship. Cur is retained but does not drive this conversion. Landed Cost adds the raw Shipping Cost.</p>'+
+  '<p>Preview rates are editable for estimation only. No rate, calculated price or draft is stored by the preview. Load saved pricing to use an immutable FX snapshot.</p>'+'<p>Legacy formula: Ship. PHP/unit uses the Ship. Cur field; Ship. Cur is retained but does not drive this conversion. Landed Cost adds the raw Shipping Cost.</p>'+
   '<p>Legacy manual selling price (VAT-ex): <strong data-pricing-manual>'+esc(draftValue(cells?.['Selling Price (VAT-EX)']?.value)||'—')+'</strong> (separate from calculated prices)</p>'+
   '<div class="mrh-private-grid">'+Object.keys(labels).map(key=>'<label class="mrh-sourcing-field"><span>'+labels[key]+'</span>'+
    (key==='source'?select(key,['Local','Import','Unknown']):key==='currency'||key==='shipCurrency'?select(key,currencies):
