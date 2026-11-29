@@ -37,7 +37,7 @@ export function validateBoardPricing(data,{boardId,workspaceId}){
  if(f!==null&&(!f||f.provenance!=='provider_reported'||!decimal(f.usd)||!decimal(f.eur)||!f.provider||
   !f.snapshotId||!f.observationRef||!Number.isFinite(Date.parse(f.observedAt))||!Number.isFinite(Date.parse(f.retrievedAt))))throw Error('Invalid FX provenance');
  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
- const validDate=value=>typeof value==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(value)&&
+ const validDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&
   Number.isFinite(Date.parse(value))&&new Date(value+'T00:00:00.000Z').toISOString().slice(0,10)===value;
  const validObservation=value=>!!value&&uuid.test(value.itemId)&&validDate(value.date)&&decimal(value.rate);
  if(previewFx!==null&&(!previewFx||previewFx.boardId!=='3419881a-a980-4df4-89de-28a467955148'||
