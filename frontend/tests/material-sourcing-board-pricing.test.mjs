@@ -74,7 +74,7 @@ const boardFx=()=>({
 });
 function multiFixture(ids){
  const rows=ids.map(id=>{
-  const derived=keys.map(msDerived=>node({msDerived}));
+  const derived=['php','shipPhp','landed','totalLanded','selling','vatIn'].map(msDerived=>node({msDerived}));
   const state=node();
   return {element:{dataset:{msItem:id},querySelectorAll:()=>derived,querySelector:()=>state},derived,state};
  });
