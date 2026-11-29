@@ -4,7 +4,8 @@ import {filterTimeTrackerReportRows} from './time-tracker-reports.js';
 import {timeTrackerCalendarData} from './time-tracker-calendar.js';
 import {timeTrackerMyHoursData,TT_MY_HOURS_WEEK_TARGET} from './time-tracker-my-hours.js';
 import {formatTimeTrackerDurationMs as hours} from './time-tracker-duration-format.js';
-import {formatTimeTrackerClock as clock} from './time-tracker-time-format.js';
+import {formatTimeTrackerClock as clock,formatTimeTrackerDateTime} from './time-tracker-time-format.js';
+import {classifyTimeTrackerMonitor,formatMonitorDuration,summarizeTimeTrackerMonitorHistory} from './time-tracker-monitor.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const H=3600000,D=86400000;
 const dayMs=d=>Date.parse(d+'T00:00:00Z');
@@ -61,7 +62,7 @@ export function renderReferenceOverview(snapshot,now,old){
  const body=header('Overview','Today’s attendance at a glance.','<span class="ttr-date">'+esc(dayLabel(today))+'</span>'+refresh())+
  metrics([['Clocked in now',o.activeCount,'of '+people.length+' authorized employees'],['Late today',o.lateCount,'Recorded arrivals'],['On leave','—','Leave data unavailable'],['Awaiting OT approval',pendingRows?pendingRows.length:'—',pendingRows?otText(pendingRows):'OT unavailable','warn']])+
  '<div class="ttr-grid ttr-grid-wide">'+panel('Hours this week',bars(week),'<span>'+esc(hours(sum(rowsOf(snapshot).filter(r=>{const d=manilaDay(r.clockIn);return d>=start&&d<=today;}))))+' total</span>')+panel('Today’s attendance',donut([{label:'On time',value:onTime},{label:'Late',value:o.lateCount},{label:'Not in yet',value:notIn}],o.peopleCount,'clocked in'))+'</div>'+
- '<div class="ttr-grid ttr-grid-wide">'+panel('Who’s in today',table(['Employee','Status','Clocked in','Time worked'],peopleRows(people.slice(0,12))),btn('View all in Monitor →','tt-tab','data-target="monitor"'))+panel('Needs your attention','<div class="ttr-attention"><div>'+chip('OT','warn')+'<strong>'+esc(pendingRows?pendingRows.length+' overtime requests need approval':'Overtime availability unverified')+'</strong>'+btn('Review','tt-tab','data-target="ot"')+'</div><div>'+chip('Active','neutral')+'<strong>'+esc(o.stagnantCount+' active sessions at 14h+')+'</strong>'+btn('View','tt-tab','data-target="log"')+'</div><div>'+chip('Late','warn')+'<strong>'+esc(o.lateCount+' employees arrived late today')+'</strong>'+btn('View','tt-tab','data-target="monitor"')+'</div></div>')+'</div>';
+ '<div class="ttr-grid ttr-grid-wide">'+panel('Who’s in today',table(['Employee','Status','Clocked in','Time worked'],peopleRows(people.slice(0,12))),btn('View attendance log →','tt-tab','data-target="log"'))+panel('Needs your attention','<div class="ttr-attention"><div>'+chip('OT','warn')+'<strong>'+esc(pendingRows?pendingRows.length+' overtime requests need approval':'Overtime availability unverified')+'</strong>'+btn('Review','tt-tab','data-target="ot"')+'</div><div>'+chip('Active','neutral')+'<strong>'+esc(o.stagnantCount+' active sessions at 14h+')+'</strong>'+btn('View','tt-tab','data-target="log"')+'</div><div>'+chip('Late','warn')+'<strong>'+esc(o.lateCount+' employees arrived late today')+'</strong>'+btn('View','tt-tab','data-target="log"')+'</div></div>')+'</div>';
  return wrap('overview',body,old);
 }
 export function renderReferenceReports(snapshot,now,period,filters,old){
@@ -110,15 +111,22 @@ export function renderReferenceHours(snapshot,now,weekOffset,month,selectedDay,o
  '<section class="ttr-panel"><header><div class="ttr-calendar-nav">'+btn('‹','tt-hours-week-prev','aria-label="Previous week"')+'<h3>'+esc(model.week.label)+'</h3>'+btn('›','tt-hours-week-next','aria-label="Next week"')+btn('This Week','tt-hours-week-current')+'</div></header>'+table(['Day','Clock in','Clock out','Lunch','Hours','Status'],byDay.map(x=>{const r=x.rows[0];const active=x.rows.some(y=>y.status==='Active');return ['<strong>'+esc(dayLabel(x.d))+'</strong>',esc(r?clock(r.clockIn):'—'),esc(active?'Working now':r?.clockOut?clock(r.clockOut):'—'),'—',esc(x.v?hours(x.v):'—'),chip(active?'Working':r?'Present':x.d>model.today?'Upcoming':'No record',active||r?'good':'neutral')];}))+'<p class="ttr-note">Credited hours use the existing unpaid-break and attendance policy. Active sessions are not finalized.</p></section>';
  return wrap('hours',body,old,'Monthly overview and session details');
 }
-export function renderReferenceMonitor(snapshot,now,old){
- const o=snapshot.overview;if(!o)return old;
- const people=roster(snapshot),working=people.filter(r=>r.status==='Active').length,notIn=people.filter(r=>r.status==='Not in').length,finished=people.filter(r=>r.status==='Completed').length;
- const hourly=o.hourly.map(x=>({label:x.hour+':00',value:x.count}));
- const filters=[['all','All '+people.length],['Active','Working '+working],['Completed','Completed '+finished],['Not in','Not in '+notIn]];
- const personRows=people.map(r=>'<tr data-ttr-monitor-status="'+esc(r.status)+'" data-ttr-monitor-name="'+esc(String(r.name||'').toLowerCase())+'">'+peopleRows([r])[0].map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('');
- const body=header('Monitor','See who is working right now.','<span class="ttr-date">Signed snapshot</span>'+refresh())+
- metrics([['Working',working,'Currently active'],['On break','—','Break data unavailable'],['Not clocked in',notIn,'No session recorded today','warn'],['Average time worked',hours(o.averageCreditedMs),'Recorded attendance']])+
- '<div class="ttr-grid ttr-grid-wide">'+panel('Clock-ins by hour',bars(hourly),'<span>'+o.rows.length+' so far today</span>')+panel('Status now',donut([{label:'Working',value:working},{label:'Completed',value:finished},{label:'Not in',value:notIn}],people.length,'employees'))+'</div>'+
- '<section class="ttr-panel"><header><div class="ttr-monitor-filter">'+filters.map(([key,label])=>btn(label,'tt-reference-monitor-filter','data-status="'+key+'" aria-pressed="'+(key==='all')+'"',key==='all')).join('')+'</div><input type="search" id="tt-reference-monitor-search" aria-label="Search employee" placeholder="Search employee"></header><div class="ttr-table-scroll"><table class="ttr-table"><thead><tr><th>Employee</th><th>Status</th><th>Clocked in</th><th>Time worked</th></tr></thead><tbody>'+personRows+'</tbody></table></div><p class="ttr-note"><span data-ttr-monitor-count>'+people.length+'</span> of '+people.length+' shown · '+btn('Open attendance log','tt-tab','data-target="log"')+'</p></section>';
- return wrap('monitor',body,old,'API health and operational diagnostics');
+/** Presentation only: reuse the existing on-demand diagnostic result and bounded history. */
+export function renderReferenceMonitor({result=null,history=[],loading=false,error='',now=new Date()}={},old=''){
+ const state=classifyTimeTrackerMonitor(result),trend=summarizeTimeTrackerMonitorHistory(history);
+ const checks=result?.checks||[],net=result?.network||{};
+ const passed=checks.filter(c=>c.status==='PASS').length,failed=checks.length-passed;
+ const stamp=result?.sampledAt?formatTimeTrackerDateTime(result.sampledAt,{seconds:true}):'Not checked yet';
+ const controls='<span class="ttr-date">'+esc(loading?'Checking…':stamp)+'</span>'+
+  btn('Run checks','tt-monitor-refresh',loading?'disabled':'',true)+
+  btn('Clear','tt-monitor-clear',!result||loading?'disabled title="Discard in-memory readings"':'title="Discard in-memory readings"');
+ const samples=trend.samples.slice(-8).map((x,i)=>({label:String(trend.count-Math.min(8,trend.count)+i+1),value:x.durationMs,display:formatMonitorDuration(x.durationMs)}));
+ const body=header('Monitor','API health and operational diagnostics. On demand · No recurring telemetry.',controls)+
+  (error?'<p role="alert" class="tt-feedback tt-feedback-error">'+esc(error)+'</p>':'')+
+  metrics([['API health',loading?'Checking…':state,'Latest on-demand check',result&&state!=='HEALTHY AT CHECK'?'warn':''],['Signed checks',result?passed+' / '+checks.length:'—','Verified signed responses'],['Failed checks',result?failed:'—','Latest check',failed?'warn':''],['Check duration',result?formatMonitorDuration(net.sampleMs):'—',trend.count+' in-memory samples']])+
+  '<div class="ttr-grid ttr-grid-wide">'+panel('Check duration history',samples.length?bars(samples):'<p class="ttr-note">Run checks to collect an on-demand sample.</p>','<span>'+esc(trend.count+' samples')+'</span>')+
+   panel('Latest check status',checks.length?donut([{label:'Passed',value:passed},{label:'Failed',value:failed}],checks.length,'checks'):'<p class="ttr-note">No signed checks have been run.</p>')+'</div>'+
+  panel('Signed API checks',table(['Check','Status','Duration','Details'],checks.map(c=>[esc(c.name),chip(c.status,c.status==='PASS'?'good':'warn'),esc(formatMonitorDuration(c.durationMs)),esc(c.detail)])))+
+  '<p class="ttr-note">Readings are measured only when checks are run. No employee records or persistent telemetry are collected.</p>';
+ return wrap('monitor',body,old,'Browser, database and detailed operational diagnostics');
 }

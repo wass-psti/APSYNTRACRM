@@ -814,7 +814,7 @@ export function renderTimeTrackerNative({
   const legacyPage=renderTimeTrackerMonitor({
   result:monitorResult,history:monitorHistory,loading:monitorBusy,error:monitorError,now
  });
-  html+=referencePage?renderReferenceMonitor(result,now,legacyPage):legacyPage;
+  html+=referencePage?renderReferenceMonitor({result:monitorResult,history:monitorHistory,loading:monitorBusy,error:monitorError,now},legacyPage):legacyPage;
  }
  if(selected==='hours'){
   const legacyPage=renderTimeTrackerMyHours({

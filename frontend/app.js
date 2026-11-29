@@ -2430,10 +2430,9 @@ function settingsPage(){
  <dialog id="account-photo" class="account-photo account-photo-dialog" aria-labelledby="account-photo-heading"><div class="account-photo-modal-heading"><div><h2 id="account-photo-heading">Change profile photo</h2><p>Choose a photo to use across APSYNTRA CRM.</p></div><button type="button" class="account-button" data-action="account-photo-close" aria-label="Close">×</button></div>${photo}<div class="account-photo-modal-footer"><button type="button" class="secondary account-button" data-action="account-photo-close">Cancel</button><button type="button" class="primary" data-account-photo-submit disabled>Save photo</button></div></dialog>
  <section class="account-card account-security" id="account-security" aria-labelledby="account-security-heading">
  <h2 id="account-security-heading">Security</h2>
- <details class="account-password"><summary class="account-row"><div class="account-row-copy"><span>Password</span><strong class="account-password-closed">Change your sign-in password</strong><strong class="account-password-open">Enter your current password, then choose a new one</strong></div><span class="account-button account-password-change">Change password</span></summary>
+ <details class="account-password"><summary class="account-row"><div class="account-row-copy"><span>Password</span><strong class="account-password-closed">Change your sign-in password</strong><strong class="account-password-open">Choose a new password, then confirm it</strong></div><span class="account-button account-password-change">Change password</span></summary>
  <form id="settings-change-password-form" autocomplete="off" class="settings-password-form" aria-label="Change password">
  <div class="settings-password-fields">
- <div class="settings-password-field account-current-password"><label for="settings-current-password">Current password</label><div class="account-password-input"><input id="settings-current-password" name="currentPassword" type="password" autocomplete="current-password" required /><button type="button" data-action="account-password-toggle" data-password-target="settings-current-password" aria-pressed="false">Show</button></div></div>
  <div class="settings-password-field"><label for="settings-new-password">New password</label><div class="account-password-input"><input id="settings-new-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="72" placeholder="Enter new password" required /><button type="button" data-action="account-password-toggle" data-password-target="settings-new-password" aria-pressed="false">Show</button></div></div>
  <div class="settings-password-field"><label for="settings-confirm-password">Confirm new password</label><div class="account-password-input"><input id="settings-confirm-password" name="confirmation" type="password" autocomplete="new-password" minlength="12" maxlength="72" placeholder="Re-enter new password" required /><button type="button" data-action="account-password-toggle" data-password-target="settings-confirm-password" aria-pressed="false">Show</button></div></div></div>
  <p class="settings-password-hint">Use a password you don’t use anywhere else. 12–72 characters.</p>
@@ -8708,7 +8707,7 @@ async function action(name,button){
  case 'account-password-toggle':{
   if(state.view!=='settings')break;
   const id=button.dataset.passwordTarget;
-  if(!['settings-current-password','settings-new-password','settings-confirm-password'].includes(id))break;
+  if(!['settings-new-password','settings-confirm-password'].includes(id))break;
   const input=button.closest('form')?.querySelector('#'+id);
   if(input){input.type=input.type==='password'?'text':'password';button.textContent=input.type==='password'?'Show':'Hide';button.setAttribute('aria-pressed',String(input.type==='text'));}
   break;
@@ -11631,16 +11630,6 @@ async function action(name,button){
   if(!Number.isFinite(radius)||radius<100||radius>50000)return;
   state.ttGpsFilters={...state.ttGpsFilters,referenceId,radius};
   render();break;
- }
- case 'tt-reference-monitor-filter':{
-  if(state.ttView!=='monitor'||state.ttAttendance?.status!=='VERIFIED_READ')break;
-  const scope=button.closest('.ttr-monitor');
-  if(!scope||!['all','Active','Completed','Not in'].includes(button.dataset.status))break;
-  for(const b of scope.querySelectorAll('[data-action="tt-reference-monitor-filter"]')){
-   b.setAttribute('aria-pressed',String(b===button));b.classList.toggle('ttr-primary',b===button);
-  }
-  scope.querySelector('#tt-reference-monitor-search')?.dispatchEvent(new Event('input',{bubbles:true}));
-  break;
  }
  case 'tt-monitor-refresh':{
   if(state.ttView!=='monitor'||state.ttMonitorBusy||
@@ -15064,11 +15053,9 @@ root.addEventListener('submit',event=>{
   event.preventDefault();
   const form=event.target;
   if(state.view!=='settings'||!auth.isSignedIn||!state.context)return;
-  const currentPassword=form.elements.namedItem('currentPassword')?.value||'';
   const password=form.elements.namedItem('password')?.value||'';
   const confirmation=form.elements.namedItem('confirmation')?.value||'';
   const status=form.querySelector('[data-password-status]');
-  if(!currentPassword){if(status)status.textContent='Enter your current password.';return;}
   if(password.length<12||password.length>72||password!==confirmation){
    if(status)status.textContent=password!==confirmation?'Passwords do not match.':'Password must contain 12–72 characters.';
    return;
@@ -15077,7 +15064,7 @@ root.addEventListener('submit',event=>{
   if(button.disabled)return;
   button.disabled=true;
   if(status)status.textContent='Updating password…';
-  Promise.resolve(auth.changePasswordWithCurrent(currentPassword,password)).then(()=>{
+  Promise.resolve(auth.changePassword(password)).then(()=>{
    form.reset();
    for(const input of form.querySelectorAll('input'))input.type='password';
    for(const toggle of form.querySelectorAll('[data-action="account-password-toggle"]')){toggle.textContent='Show';toggle.setAttribute('aria-pressed','false');}
@@ -15485,20 +15472,6 @@ root.addEventListener('input',event=>{
   state.ttOtFilters={...state.ttOtFilters,search:query};
   applySearchVisibility(root,{selector:'.tt-ot-request',query,
    emptySelector:'[data-tt-ot-empty]'});
-  return;
- }
- if(event.target.id==='tt-reference-monitor-search'&&state.ttView==='monitor'){
-  const scope=event.target.closest('.ttr-monitor');
-  if(scope){
-   const status=scope.querySelector('[data-action="tt-reference-monitor-filter"][aria-pressed="true"]')?.dataset.status||'all';
-   const query=event.target.value.trim().toLowerCase();
-   let visible=0;
-   for(const row of scope.querySelectorAll('[data-ttr-monitor-status]')){
-    row.hidden=(status!=='all'&&row.dataset.ttrMonitorStatus!==status)||!row.dataset.ttrMonitorName.includes(query);
-    if(!row.hidden)visible++;
-   }
-   const count=scope.querySelector('[data-ttr-monitor-count]');if(count)count.textContent=String(visible);
-  }
   return;
  }
  if(event.target.id==='tt-overview-search'&&state.view==='board'&&state.ttView==='overview'&&

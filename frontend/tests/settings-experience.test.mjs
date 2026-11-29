@@ -237,17 +237,17 @@ test('reference settings shows only profile and security cards, with a closed ph
  assert.match(page,/class="account-avatar-edit" data-action="account-photo-open"/);
  assert.match(page,/<dialog id="account-photo" class="account-photo account-photo-dialog"/);
  assert.doesNotMatch(page,/<dialog[^>]+ open|class="account-sections"|class="account-password" open/);
- for(const value of ['Manage your profile and sign-in details.','Display name','Work email','CRM role','Workspace','Change profile photo','Save photo','This device','Signed in as Example','Sign out','Current password','Confirm new password'])
+ for(const value of ['Manage your profile and sign-in details.','Display name','Work email','CRM role','Workspace','Change profile photo','Save photo','This device','Signed in as Example','Sign out','New password','Confirm new password'])
   assert.ok(page.includes(value),value);
  assert.match(page,/data-account-photo-submit disabled/);
  assert.match(page,/accept="image\/jpeg,image\/png,image\/webp"/);
- assert.match(page,/autocomplete="current-password" required/);
- assert.equal(count(page,/data-action="account-password-toggle"/g),3);
+ assert.doesNotMatch(page,/name="currentPassword"/);
+ assert.equal(count(page,/data-action="account-password-toggle"/g),2);
  assert.match(page,/class="account-password"><summary/);
  assert.doesNotMatch(page,/data-action="copy-token"|class="account-diagnostics"/);
  assert.equal(count(page,/data-action="logout"/g),1);
  assert.match(app,/dialog\.showModal\(\)/);
- assert.match(app,/auth\.changePasswordWithCurrent\(currentPassword,password\)/);
+ assert.match(app,/auth\.changePassword\(password\)/);
 });
 test('unverified or inactive identity is not labeled active or verified',()=>{
  const page=render({roleVerified:false,context:{user_id:'example',profile:{email:'member@example.invalid',status:'inactive'}}});

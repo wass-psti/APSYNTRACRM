@@ -770,20 +770,6 @@ export class AuthClient {
     await this.authorized('/auth/v1/user',{method:'PUT',body:{password:newPassword}});
     return true;
   }
-  // Supabase Auth verifies the current password server-side in the same
-  // authenticated update; no second login or session replacement is performed.
-  async changePasswordWithCurrent(currentPassword,newPassword){
-    if(!this.isSignedIn)throw new ApiError('Please sign in to continue.',401);
-    if(typeof currentPassword!=='string'||!currentPassword)
-      throw new ApiError('Enter your current password.',400);
-    if(typeof newPassword!=='string'||newPassword.length<12||newPassword.length>72)
-      throw new ApiError('Use a password between 12 and 72 characters.',400);
-    const actor=this.userId,token=await this.token();
-    if(!actor||actor!==this.userId)throw new ApiError('Session changed.',409);
-    await this.call('/auth/v1/user',{method:'PUT',accessToken:token,
-      body:{password:newPassword,current_password:currentPassword}});
-    return true;
-  }
   async passwordRecovery(email,redirectTo){
     const redirect=new URL(redirectTo);
     const path='/auth/v1/recover?redirect_to='+encodeURIComponent(redirect.href);
