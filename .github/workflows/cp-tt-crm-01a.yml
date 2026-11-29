@@ -1,0 +1,66 @@
+name: Tool Traceability native route and reservation verification
+on:
+  push:
+    branches: [main, cp-tt-crm-01a-native-route]
+    paths:
+      - 'frontend/apps/ToolTraceability/**'
+      - 'frontend/tool-traceability-*.js'
+      - 'frontend/app.js'
+      - 'frontend/workspace-application-*.js'
+      - 'frontend/tests/tool-traceability-*.test.mjs'
+      - 'scripts/cp-tt-crm-01a*'
+      - 'sql/tests/cp-tt-crm-01a*'
+      - '.github/workflows/cp-tt-crm-01a.yml'
+  pull_request:
+    paths:
+      - 'frontend/apps/ToolTraceability/**'
+      - 'frontend/tool-traceability-*.js'
+      - 'frontend/tests/tool-traceability-*.test.mjs'
+      - 'scripts/cp-tt-crm-01a*'
+      - 'sql/tests/cp-tt-crm-01a*'
+      - '.github/workflows/cp-tt-crm-01a.yml'
+permissions:
+  contents: read
+jobs:
+  route:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: |
+          node --check frontend/app.js
+          node --test frontend/tests/tool-traceability-foundation.test.mjs frontend/tests/tool-traceability-native-route.test.mjs frontend/tests/workspace-application-routing.test.mjs frontend/tests/workspace-application-ownership.test.mjs frontend/tests/sidebar-active-route.test.mjs
+      - run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROME_BIN"
+          node scripts/cp-tt-crm-01-browser.mjs
+      - run: npm run build
+  reservation:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: disposable_only
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: sudo apt-get update -qq && sudo apt-get install -y postgresql-client
+      - run: node scripts/cp-tt-crm-01a-reservation.mjs

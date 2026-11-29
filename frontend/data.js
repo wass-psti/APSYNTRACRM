@@ -229,7 +229,8 @@ const NON_BOARD_DOMAIN_RPC=new Set([
  'fm1_notification_inbox_v1','fm1_notification_mark_read_v1',
  'order_intake_legacy_change','order_intake_recipient_options',
  'order_intake_bind_recipient','order_intake_notification_read','order_intake_record_confirmation',
- 'dda_snapshot_v1','dda_submit_v1'
+ 'dda_snapshot_v1','dda_submit_v1',
+ 'tool_traceability_list_tools','tool_traceability_list_requests','tool_traceability_personnel_list_v2','tool_traceability_list_my_requests_v1'
 ]);
 
 export class DomainApi {

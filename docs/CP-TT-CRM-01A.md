@@ -1,0 +1,7 @@
+# CP-TT-CRM-01A — route and reservation verification
+
+Baseline 55e528562460efcc3aabfb9e93ebe48a4c20c28f. Preserve existing CRM module ownership, canonical board data and permissions; the existing Tool Traceability application entry becomes a direct native route, with legacy explicit board tabs preserved. The native view uses signed existing read RPCs for inventory, requests, roster and creator-scoped My Requests. No fixture fallback, no production write path or new role policy. Host lifecycle disposes on route, identity and workspace changes. The CSS and action namespace are isolated from TimeTracker and CRM global action handlers.
+
+Disposable PostgreSQL 17 regression loads the exact migration-source core creation and roster wrapper functions, with minimal synthetic auth and workspace prerequisites. It exercises explicit-reference concurrency using a held row lock, generated-reference serialization, oversized quantity and two-identity readback. Notification/defect triggers are outside this narrow creation-contract reproduction; full migration-stack integration remains a separate acceptance gate. No production migrations or records are changed. Candidate corrections require disposable verification and explicit production migration approval.
+
+The read route and build can be released separately from borrowing mutations. Signed production browser acceptance is required; automated fixture tests and static deployment do not establish production signed functionality. No external board integrations or model-training dependencies.
