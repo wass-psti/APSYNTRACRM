@@ -9,46 +9,58 @@ import {operationalColumns} from '../apps/MaterialSourcing/native-screen.js';
 
 const base={quantity:'4',buyingPrice:'120.36',currency:'USD',shipping:'20',shipCurrency:'EUR',usd:'64.45',eur:'71',source:'Import'};
 
-test('authoritative legacy formula uses Currency for both conversions and raw shipping for landed cost',()=>{
+test('authoritative legacy formula converts buying and shipping currencies independently',()=>{
  const result=calculatePricingPreview(base);
  assert.deepEqual(result.costs,{
-  php:'7757.20',shipPhp:'1289.00',landed:'7777.2',totalLanded:'31108.8',
-  selling:'13143.468',vatIn:'58882.73664'
+  php:'7757.20',shipPhp:'1420.00',landed:'9177.2',totalLanded:'36708.8',
+  selling:'15509.468',vatIn:'69482.41664'
  });
  assert.equal(result.formulaVersion,'mrh-pricing-v1');
  assert.equal(result.formulaContract,PRICING_FORMULA_CONTRACT);
- const differentShipDropdown=calculatePricingPreview({...base,shipCurrency:'PHP'});
- assert.equal(differentShipDropdown.costs.shipPhp,result.costs.shipPhp);
- assert.equal(differentShipDropdown.costs.landed,result.costs.landed);
+ const phpShipping=calculatePricingPreview({...base,shipCurrency:'PHP'});
+ assert.equal(phpShipping.costs.shipPhp,'20.00');
+ assert.equal(phpShipping.costs.landed,'7777.2');
  const eurBuying=calculatePricingPreview({...base,currency:'EUR'});
  assert.equal(eurBuying.costs.php,'8545.56');
  assert.equal(eurBuying.costs.shipPhp,'1420.00');
- assert.equal(eurBuying.costs.landed,'8565.56');
+ assert.equal(eurBuying.costs.landed,'9965.56');
 });
 
-test('Local and Import formulas preserve the exact multiplication order and unrounded totals',()=>{
+test('Local and Import formulas use landed cost and preserve unrounded selling VAT basis',()=>{
  const inputs={quantity:'1',buyingPrice:'10.075',currency:'PHP',shipping:'0.005',shipCurrency:'EUR',usd:'64.45',eur:'71'};
  const local=calculatePricingPreview({...inputs,source:'Local'});
  assert.deepEqual(local.costs,{
-  php:'10.08',shipPhp:'0.01',landed:'10.085',totalLanded:'10.085',selling:'13.1105',vatIn:'14.68376'
+  php:'10.08',shipPhp:'0.36',landed:'10.44',totalLanded:'10.44',selling:'13.572',vatIn:'15.20064'
  });
  const imported=calculatePricingPreview({...inputs,source:'Import'});
  assert.deepEqual(imported.costs,{
-  php:'10.08',shipPhp:'0.01',landed:'10.085',totalLanded:'10.085',selling:'17.04365',vatIn:'19.088888'
+  php:'10.08',shipPhp:'0.36',landed:'10.44',totalLanded:'10.44',selling:'17.6436',vatIn:'19.760832'
  });
 });
 
-test('all buying and Ship. Cur dropdown combinations use the main Currency for shipping conversion',()=>{
+test('all nine buying/shipping currency pairs and both sourcing channels are exact',()=>{
  const expected={
-  PHP:{php:'2.00',shipPhp:'1.00',landed:'3',totalLanded:'15',localSelling:'3.9',localVat:'21.84',importSelling:'5.07',importVat:'28.392'},
-  USD:{php:'128.50',shipPhp:'64.25',landed:'129.5',totalLanded:'647.5',localSelling:'168.35',localVat:'942.76',importSelling:'218.855',importVat:'1225.588'},
-  EUR:{php:'142.98',shipPhp:'71.49',landed:'143.98',totalLanded:'719.9',localSelling:'187.174',localVat:'1048.1744',importSelling:'243.3262',importVat:'1362.62672'}
+  PHP:{
+   PHP:{php:'2.00',shipPhp:'1.00',landed:'3',totalLanded:'15',localSelling:'3.9',localVat:'21.84',importSelling:'5.07',importVat:'28.392'},
+   USD:{php:'2.00',shipPhp:'64.25',landed:'66.25',totalLanded:'331.25',localSelling:'86.125',localVat:'482.3',importSelling:'111.9625',importVat:'626.99'},
+   EUR:{php:'2.00',shipPhp:'71.49',landed:'73.49',totalLanded:'367.45',localSelling:'95.537',localVat:'535.0072',importSelling:'124.1981',importVat:'695.50936'}
+  },
+  USD:{
+   PHP:{php:'128.50',shipPhp:'1.00',landed:'129.5',totalLanded:'647.5',localSelling:'168.35',localVat:'942.76',importSelling:'218.855',importVat:'1225.588'},
+   USD:{php:'128.50',shipPhp:'64.25',landed:'192.75',totalLanded:'963.75',localSelling:'250.575',localVat:'1403.22',importSelling:'325.7475',importVat:'1824.186'},
+   EUR:{php:'128.50',shipPhp:'71.49',landed:'199.99',totalLanded:'999.95',localSelling:'259.987',localVat:'1455.9272',importSelling:'337.9831',importVat:'1892.70536'}
+  },
+  EUR:{
+   PHP:{php:'142.98',shipPhp:'1.00',landed:'143.98',totalLanded:'719.9',localSelling:'187.174',localVat:'1048.1744',importSelling:'243.3262',importVat:'1362.62672'},
+   USD:{php:'142.98',shipPhp:'64.25',landed:'207.23',totalLanded:'1036.15',localSelling:'269.399',localVat:'1508.6344',importSelling:'350.2187',importVat:'1961.22472'},
+   EUR:{php:'142.98',shipPhp:'71.49',landed:'214.47',totalLanded:'1072.35',localSelling:'278.811',localVat:'1561.3416',importSelling:'362.4543',importVat:'2029.74408'}
+  }
  };
  for(const currency of ['PHP','USD','EUR']){
   for(const shipCurrency of ['PHP','USD','EUR']){
    for(const source of ['Local','Import']){
     const result=calculatePricingPreview({quantity:'5',buyingPrice:'2',currency,shipping:'1',shipCurrency,usd:'64.25',eur:'71.49',source});
-    const row=expected[currency];
+    const row=expected[currency][shipCurrency];
     assert.equal(result.costs.php,row.php,JSON.stringify({currency,shipCurrency,source}));
     assert.equal(result.costs.shipPhp,row.shipPhp,JSON.stringify({currency,shipCurrency,source}));
     assert.equal(result.costs.landed,row.landed,JSON.stringify({currency,shipCurrency,source}));
@@ -63,7 +75,7 @@ test('all buying and Ship. Cur dropdown combinations use the main Currency for s
 test('unknown source keeps landed calculations but does not invent selling values',()=>{
  const result=calculatePricingPreview({...base,source:'Unknown'});
  assert.equal(result.status,'partial');
- assert.equal(result.costs.landed,'7777.2');
+ assert.equal(result.costs.landed,'9177.2');
  assert.equal(result.costs.selling,null);
  assert.equal(result.costs.vatIn,null);
  assert.equal(calculatePricingPreview({...base,buyingPrice:'0',shipping:'0'}).costs.vatIn,'0');
@@ -105,7 +117,7 @@ test('native pricing markup preserves manual selling separately and explains leg
  const html=renderNativePricingPanel({quantity:'4',source:'Import'},{'Buying Price':{value:'<img src=x>'},'Selling Price (VAT-EX)':{value:12}});
  assert.match(html,/estimation only/);
  assert.match(html,/Legacy manual selling price/);
- assert.match(html,/Ship\. PHP\/unit uses the main Currency field/);
+ assert.match(html,/Ship\. PHP\/unit uses the Ship\. Cur field/);
  assert.match(html,/data-pricing-save hidden disabled/);
  assert.match(html,/&lt;img/);
  assert.doesNotMatch(html,/<img/);
