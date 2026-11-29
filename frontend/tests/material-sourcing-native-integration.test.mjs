@@ -138,7 +138,9 @@ test('missing creator labels never show an account UUID or guess another user; e
 
 
 test('CP-MS-CRM-10 All Items redesign preserves production columns, controls and responsive design contracts',()=>{
- const html=render(fixture(),{}, {automatic:true});
+ const detail=fixture(),creator=detail.items[0].created_by;
+ detail.members=[{user_id:creator,display_name:'Fixture Requestor'}];
+ const html=render(detail,{}, {automatic:true});
  assert.match(html,/ms-native-sourcing--redesign/);
  assert.match(html,/ms-native-list-panel/);
  assert.match(html,/ms-native-list-header/);
@@ -155,7 +157,7 @@ test('CP-MS-CRM-10 All Items redesign preserves production columns, controls and
   assert.match(html,new RegExp('id="'+id+'"'));
  assert.match(html,/data-ms-reference-rate="usd"/);
  assert.match(html,/data-ms-reference-rate="eur"/);
- assert.match(html,/data-ms-col="requestor"[^>]*>Lex Mariun Señagan<\/td>/);
+ assert.match(html,/data-ms-col="requestor"[^>]*>Fixture Requestor<\/td>/);
  const css=readFileSync(new URL('../apps/MaterialSourcing/native-screen.css',import.meta.url),'utf8');
  assert.match(css,/ms-native-sourcing--redesign/);
  assert.match(css,/data-ms-col="created"\]\{\s*position:\s*sticky/);
