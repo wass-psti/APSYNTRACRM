@@ -1,5 +1,5 @@
 -- CP-MS-CRM-10B: apply the user-supplied legacy Material Sourcing pricing formulas.
--- Function-only activation: no row updates, table changes, RPC changes or permission changes.
+-- Function-only activation: no row updates, table changes, public RPC changes or permission changes.
 begin;
 
 -- CP-MS-CRM-10B authoritative legacy formula parity candidate; NOT APPLIED.
@@ -75,13 +75,12 @@ begin
   buying_php:=round((quantities->>'buyingPrice')::numeric *
    case p_inputs->>'currency' when 'USD' then (quantities->>'usd')::numeric
    when 'EUR' then (quantities->>'eur')::numeric else 1 end,2);
-  -- Ship. PHP/Unit follows the supplied legacy formula and also uses Currency,
-  -- not the separate Ship. Cur dropdown.
+  -- Ship. PHP/Unit uses the independent Ship. Cur dropdown and its stored FX rate.
   shipping_php:=round((quantities->>'shipping')::numeric *
-   case p_inputs->>'currency' when 'USD' then (quantities->>'usd')::numeric
+   case p_inputs->>'shipCurrency' when 'USD' then (quantities->>'usd')::numeric
    when 'EUR' then (quantities->>'eur')::numeric else 1 end,2);
-  -- Landed Cost = PHP Equivalent + raw Shipping Cost (not Ship. PHP/Unit).
-  landed:=buying_php+(quantities->>'shipping')::numeric;
+  -- Landed Cost = PHP Equivalent + Ship. PHP/Unit.
+  landed:=buying_php+shipping_php;
   -- Preserve the exact nested Import multiplications and do not round this result.
   selling:=case source_type when 'Local' then landed*1.30
    when 'Import' then landed*1.30*1.30 else null end;
@@ -142,7 +141,7 @@ returns jsonb language sql stable security invoker set search_path='' set timezo
 $$;
 
 comment on function private.mrh_calculate_pricing_v1(jsonb) is
- 'mrh-pricing-v1; formulaContract=legacy-material-sourcing-v1; only PHP Equivalent and Ship. PHP/Unit are rounded to 2 decimals; Landed, Total Landed, Selling VAT-EX and Total Selling VAT-IN retain exact numeric precision.';
+ 'mrh-pricing-v1; formulaContract=legacy-material-sourcing-v1; buying and shipping conversions use their independent currency selectors and round to 2 decimals; Landed, Total Landed, Selling VAT-EX and Total Selling VAT-IN retain exact numeric precision.';
 
 comment on function private.mrh_pricing_input_state(uuid,uuid) is
  'Pricing input identity includes formulaContract=legacy-material-sourcing-v1 so older immutable v1 receipts remain preserved and become stale without being rewritten.';
