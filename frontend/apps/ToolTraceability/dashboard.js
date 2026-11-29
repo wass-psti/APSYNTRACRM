@@ -17,6 +17,7 @@ export function mountToolTraceability(container, repository, { today } = {}) {
   let loaded = false;
   let busy = false;
   let reviewed = null;
+  let submitting = false;
   let limit = 50;
   let requestFilter = 'All';
   let personalOnly = false;
@@ -48,7 +49,7 @@ export function mountToolTraceability(container, repository, { today } = {}) {
       </div>
     </div>
     <section class="ttr-panel ttr-ledger"><h2 data-slot="ledger-title">Traceability Log</h2><div class="ttr-body"><div class="ttr-actions ttr-filters" data-slot="filters"></div><div data-slot="requests"></div></div></section>
-    <dialog class="ttr-dialog"><h2>Review Request</h2><div data-slot="summary"></div><div class="ttr-actions"><button type="button" data-ttr-action="cancel">Cancel</button><button class="ttr-primary" type="button" data-ttr-action="submit">Submit preview request</button></div></dialog>
+    <dialog class="ttr-dialog"><h2>Review Request</h2><div data-slot="summary"></div><p role="alert" data-slot="submit-error"></p><div class="ttr-actions"><button type="button" data-ttr-action="cancel">Cancel</button><button class="ttr-primary" type="button" data-ttr-action="submit">Submit preview request</button></div></dialog>
     <p role="status" data-slot="notice"></p>`;
   container.replaceChildren(root);
   const slot = name => root.querySelector('[data-slot="' + name + '"]');
@@ -60,8 +61,12 @@ export function mountToolTraceability(container, repository, { today } = {}) {
     option.value = category;
     input('category').append(option);
   }
-  slot('mode').textContent = repository.mode === 'fixture' ? 'Preview — isolated sample data. No production changes.' : 'Native records — review only; submission is not enabled in this baseline.';
-  action('submit').hidden = repository.mode !== 'fixture' || typeof repository.submit !== 'function';
+  const preview = repository.mode === 'fixture';
+  const canSubmit = typeof repository.submit === 'function';
+  slot('mode').textContent = preview ? 'Preview — isolated sample data. No production changes.' :
+    canSubmit ? 'Native records — signed borrowing requests.' : 'Native records — review only.';
+  action('submit').hidden = !canSubmit;
+  action('submit').textContent = preview ? 'Submit preview request' : 'Submit Request';
 
   function button(text, event, className = '') {
     const node = element(doc, 'button', text, className);
@@ -108,7 +113,7 @@ export function mountToolTraceability(container, repository, { today } = {}) {
       panel.append(element(doc, 'h3', type + (type === 'Tool' ? 's' : '') + ' (' + filtered.filter(tool => tool.itemType === type).length + ')'));
       const group = element(doc, 'div', '', 'ttr-chips');
       for (const tool of visible.filter(item => item.itemType === type)) {
-        const node = chip(tool, 'tool', () => chooseTool(tool), tool.availability !== 'Available' || tool.stockQuantity < 1);
+        const node = chip(tool, 'tool', () => chooseTool(tool), tool.availability !== 'Available' || tool.stockQuantity < 1 || (tool.borrowedQuantity ?? 0) > 0);
         node.dataset.availability = tool.availability;
         group.append(node);
       }
@@ -139,8 +144,9 @@ export function mountToolTraceability(container, repository, { today } = {}) {
   }
   function updateValidation() {
     const errors = validateDraft(draft, snapshot);
-    action('review').disabled = !loaded || busy || errors.length > 0;
-    slot('validation').textContent = errors[0] ?? '';
+    const pending = repository.pendingSubmission?.();
+    action('review').disabled = !loaded || busy || !!pending || errors.length > 0;
+    slot('validation').textContent = pending ? 'Earlier submission unconfirmed. Refresh to check My Requests.' : errors[0] ?? '';
   }
   function renderMetrics() {
     const metrics = dashboardMetrics(snapshot);
@@ -205,7 +211,16 @@ export function mountToolTraceability(container, repository, { today } = {}) {
       snapshot = next;
       loaded = true;
       render();
-      slot('notice').textContent = '';
+      if (next.recoveredRequest) {
+        draft = newDraft(today);
+        personalOnly = true;
+        requestFilter = 'All';
+        render();
+        slot('notice').textContent = 'Recovered saved request ' + next.recoveredRequest.reference + '.';
+      } else {
+        slot('notice').textContent = next.pendingSubmission ?
+          'Earlier submission remains unconfirmed. Check My Requests or contact Logistics before retrying.' : '';
+      }
     } catch (error) {
       if (abort.signal.aborted) return;
       slot('notice').textContent = error.message || 'Could not load Tool Traceability.';
@@ -246,6 +261,7 @@ export function mountToolTraceability(container, repository, { today } = {}) {
     if (!loaded || busy) return;
     try {
       reviewed = requestFields(draft, snapshot);
+      slot('submit-error').textContent = '';
       const summary = slot('summary');
       summary.replaceChildren(element(doc, 'p', 'Leader: ' + reviewed.name),
         element(doc, 'p', 'Tools: ' + draft.toolIds.map(id => snapshot.tools.find(tool => tool.id === id).name).join(', ')),
@@ -255,23 +271,48 @@ export function mountToolTraceability(container, repository, { today } = {}) {
       dialog.showModal();
     } catch (error) { slot('notice').textContent = error.message; }
   }, options);
-  action('cancel').addEventListener('click', () => dialog.close(), options);
+  action('cancel').addEventListener('click', () => { if (!submitting) dialog.close(); }, options);
+  dialog.addEventListener('cancel', event => { if (submitting) event.preventDefault(); }, options);
   action('submit').addEventListener('click', async () => {
-    if (repository.mode !== 'fixture' || !reviewed || busy || !dialog.open) return;
+    if (!canSubmit || !reviewed || busy || !dialog.open || repository.pendingSubmission?.()) return;
     busy = true;
+    submitting = true;
     action('submit').disabled = true;
+    action('cancel').disabled = true;
+    slot('submit-error').textContent = '';
     try {
-      await repository.submit(reviewed);
+      const receipt = await repository.submit(reviewed);
       if (abort.signal.aborted) return;
       draft = newDraft(today);
+      reviewed = null;
       dialog.close();
+      if (!preview) { personalOnly = true; requestFilter = 'All'; }
       busy = false;
       await refresh();
-      if (!abort.signal.aborted && loaded) slot('notice').textContent = 'Preview request submitted. No production records changed.';
+      if (!abort.signal.aborted) {
+        const message = preview ? 'Preview request submitted. No production records changed.' :
+          'Request ' + receipt.reference + ' submitted.';
+        slot('notice').textContent = loaded ? message : message + ' Refresh to reload the records.';
+      }
     } catch (error) {
-      if (!abort.signal.aborted) slot('notice').textContent = error.message;
+      if (abort.signal.aborted) return;
+      // Preserve inputs. On conflict, load the latest inventory; on an uncertain
+      // receipt, use creator-scoped My Requests rather than resending the write.
+      dialog.close();
+      reviewed = null;
+      busy = false;
+      await refresh();
+      if (!abort.signal.aborted && !slot('notice').textContent.startsWith('Recovered saved request')) {
+        slot('notice').textContent = error.message || 'Request could not be submitted.';
+      }
     } finally {
-      if (!abort.signal.aborted) { busy = false; action('submit').disabled = false; updateValidation(); }
+      submitting = false;
+      if (!abort.signal.aborted) {
+        busy = false;
+        action('submit').disabled = false;
+        action('cancel').disabled = false;
+        updateValidation();
+      }
     }
   }, options);
   renderDraft();

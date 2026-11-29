@@ -22,7 +22,7 @@ export function newDraft(today = localDate()) {
 }
 
 export function selectTool(draft, tool) {
-  if (!tool || tool.availability !== 'Available' || tool.stockQuantity < 1) return false;
+  if (!tool || tool.availability !== 'Available' || tool.stockQuantity < 1 || (tool.borrowedQuantity ?? 0) > 0) return false;
   if (draft.toolIds.includes(tool.id)) return false;
   draft.toolIds.push(tool.id);
   return true;
@@ -46,7 +46,7 @@ export function validateDraft(draft, snapshot) {
   if (!draft.toolIds.length) errors.push('Select at least one tool or equipment item.');
   if (new Set(draft.toolIds).size !== draft.toolIds.length || draft.toolIds.some(id => {
     const tool = tools.get(id);
-    return !tool || tool.availability !== 'Available' || tool.stockQuantity < 1;
+    return !tool || tool.availability !== 'Available' || tool.stockQuantity < 1 || (tool.borrowedQuantity ?? 0) > 0;
   })) errors.push('A selected tool is unavailable or duplicated.');
   const leader = people.get(draft.leaderId);
   if (!leader?.active || leader.role !== 'Team Leader') errors.push('Select an active team leader.');
@@ -77,7 +77,7 @@ export function dashboardMetrics(snapshot) {
   // Current native contract describes catalog records, not independently tracked units.
   return {
     total: snapshot.tools.length,
-    available: snapshot.tools.filter(tool => tool.availability === 'Available' && tool.stockQuantity > 0).length,
+    available: snapshot.tools.filter(tool => tool.availability === 'Available' && tool.stockQuantity > 0 && (tool.borrowedQuantity ?? 0) === 0).length,
     inUse: snapshot.tools.filter(tool => tool.availability === 'In Use').length,
     active: snapshot.requests.filter(request => ['Pending Approval', 'Borrowed'].includes(request.requestStatus)).length,
     returned: snapshot.requests.filter(request => request.requestStatus === 'Returned').length

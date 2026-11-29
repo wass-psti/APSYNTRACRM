@@ -32,7 +32,7 @@ test('signed My Requests uses server scope and 50-record page limit',async()=>{
  const result=await repository.load();
  assert.deepEqual(result.myRequests.map(row=>row.id),['mine','mine2']);
  assert.ok(calls.filter(call=>call.name.endsWith('list_my_requests_v1')).every(call=>call.args.p_limit===50&&call.args.p_workspace_id==='w'));
- assert.equal(repository.submit,undefined);
+ assert.equal(typeof repository.submit,'function');
 });
 
 test('host disposes on session change and discards delayed imports',async()=>{

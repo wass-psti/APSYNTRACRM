@@ -180,6 +180,24 @@ if(corrected){
 }
 
 
+// Verify the native submission recovery marker survives the existing payload
+// contract and is returned by creator-scoped My Requests. No new database fields.
+if(corrected){
+ const marker='fixture-client-submission-01';
+ const marked=JSON.parse(fields('fixture-multi-a','FIXTURE-MARKER'));
+ marked.clientSubmissionId=marker;
+ const result=sql("select set_config('test.actor','"+actors[0]+"',false); select public.tool_traceability_create_request_with_team_v2('"+workspace+"','"+JSON.stringify(marked)+"'::jsonb);");
+ const receipt=JSON.parse(result.stdout.trim().split('\n').at(-1));
+ assert.equal(receipt.clientSubmissionId,marker);
+ assert.equal(receipt.loggedBy[0].id,actors[0]);
+ const mine=sql("select set_config('test.actor','"+actors[0]+"',false); select public.tool_traceability_list_my_requests_v1('"+workspace+"');");
+ const page=JSON.parse(mine.stdout.trim().split('\n').at(-1));
+ assert.equal(page.items.find(row=>row.id===receipt.id).clientSubmissionId,marker);
+ const other=sql("select set_config('test.actor','"+actors[1]+"',false); select public.tool_traceability_list_my_requests_v1('"+workspace+"');");
+ assert.ok(!JSON.parse(other.stdout.trim().split('\n').at(-1)).items.some(row=>row.clientSubmissionId===marker));
+ console.log('PASS: native client receipt marker persists through real RPC and creator-scoped readback');
+}
+
 // Existing signed read contract isolates creator histories, using two fixture identities.
 for(const actor of actors){
  const result=sql("select set_config('test.actor','"+actor+"',false); select public.tool_traceability_list_my_requests_v1('"+workspace+"');");

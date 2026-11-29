@@ -1,5 +1,4 @@
-// Existing signed RPCs only. The foundation exposes read operations; live mutations
-// remain deferred until reservation contention and signed acceptance are verified.
+// Existing signed native RPCs; reservation migration 20261129124430 is applied.
 const PREFIX = 'tool_traceability_';
 
 function requirePage(payload) {
@@ -38,7 +37,18 @@ async function readAll(call, name, args, pageSize = 200) {
   return items;
 }
 
-export function createToolTraceabilityRepository({ auth, api, workspaceId }) {
+function browserStorage() {
+  try { return globalThis.localStorage ?? null; } catch { return null; }
+}
+
+function definiteRejection(error) {
+  return !error?.mayHaveCommitted &&
+    ([401, 403].includes(error?.status) ||
+      (error?.status >= 400 && error.status < 500 &&
+       ['40001','40P01','42501','22023','23505','23514','P0002'].includes(error.code)));
+}
+
+export function createToolTraceabilityRepository({ auth, api, workspaceId, storage = browserStorage(), createId = () => globalThis.crypto.randomUUID() }) {
   const userId = auth?.userId;
   if (!auth?.isSignedIn || !userId || !workspaceId || typeof api?.rpc !== 'function') {
     throw new Error('Tool Traceability requires an active signed workspace');
@@ -46,14 +56,51 @@ export function createToolTraceabilityRepository({ auth, api, workspaceId }) {
   function verifySession() {
     if (!auth.isSignedIn || auth.userId !== userId) throw new Error('Tool Traceability session changed');
   }
-  async function call(name, args = {}) {
+  async function call(name, args = {}, options = {}) {
     verifySession();
-    const result = await api.rpc(PREFIX + name, { ...args, p_workspace_id: workspaceId });
+    const result = await api.rpc(PREFIX + name, { ...args, p_workspace_id: workspaceId }, options);
     verifySession();
     return result;
   }
+  const key = 'tool-traceability:pending:' + workspaceId + ':' + userId;
+  let pending = null;
+  let submitting = false;
+  function pendingId() {
+    try { return storage?.getItem(key) || pending; } catch { return pending; }
+  }
+  function setPending(id) {
+    pending = id;
+    try { if (id) storage?.setItem(key, id); else storage?.removeItem(key); } catch { /* in-memory recovery remains available */ }
+  }
+  function validReceipt(row, id) {
+    return row?.clientSubmissionId === id && typeof row.id === 'string' && row.id &&
+      typeof row.reference === 'string' && row.reference && row.loggedBy?.[0]?.id === userId;
+  }
   return {
-    mode: 'signed-read',
+    mode: 'signed',
+    pendingSubmission: pendingId,
+    async submit(fields) {
+      verifySession();
+      if (submitting || pendingId()) throw new Error('An earlier submission is unconfirmed. Refresh My Requests before submitting again.');
+      const id = createId();
+      submitting = true;
+      setPending(id);
+      try {
+        const row = await call('create_request_with_team_v2', { p_fields: { ...fields, clientSubmissionId: id } },
+          { requestKind: 'mutation', retryUnauthorized: false });
+        if (!validReceipt(row, id)) throw new Error('The server receipt could not be verified.');
+        setPending(null);
+        return row;
+      } catch (error) {
+        if (definiteRejection(error)) {
+          setPending(null);
+          throw error;
+        }
+        const uncertain = new Error('Submission result is unconfirmed. Refresh My Requests to check whether it was saved. Do not submit again until verified.');
+        uncertain.mayHaveCommitted = true;
+        throw uncertain;
+      } finally { submitting = false; }
+    },
     async load() {
       const [tools, requests, roster, myRequests] = await Promise.all([
         readAll(call, 'list_tools', {}),
@@ -64,7 +111,10 @@ export function createToolTraceabilityRepository({ auth, api, workspaceId }) {
       const personnel = requirePage(roster);
       if (personnel.items.length !== personnel.total) throw new Error('Incomplete personnel directory');
       verifySession();
-      return { tools, requests, personnel: personnel.items, myRequests };
+      const id = pendingId();
+      const recoveredRequest = id && !submitting ? myRequests.find(row => validReceipt(row, id)) : null;
+      if (recoveredRequest) setPending(null);
+      return { tools, requests, personnel: personnel.items, myRequests, recoveredRequest, pendingSubmission: pendingId() };
     }
   };
 }
