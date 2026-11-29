@@ -15,8 +15,10 @@ declare n integer; mismatches integer;
 begin
  with expected as (
   select m.*,f.usd,f.eur,
-   round(m.buying_price*case m.currency when 'USD' then f.usd when 'EUR' then f.eur else 1 end,2) php,
-   round(m.shipping_cost*case m.shipping_currency when 'USD' then f.usd when 'EUR' then f.eur else 1 end,2) ship_php
+   case when m.currency='PHP' then trim_scale(m.buying_price)
+    else round(m.buying_price*case m.currency when 'USD' then f.usd when 'EUR' then f.eur end,2) end php,
+   case when m.shipping_currency='PHP' then trim_scale(m.shipping_cost)
+    else round(m.shipping_cost*case m.shipping_currency when 'USD' then f.usd when 'EUR' then f.eur end,2) end ship_php
   from material_sourcing.materials m join material_sourcing.fx_snapshots f on f.id=m.fx_snapshot_id
   where m.id like 'crm04b1-%'
  ), calculated as (
@@ -101,7 +103,11 @@ begin
  if result->'costs' is distinct from '{"php":"0.00","shipPhp":"0.00","landed":"0","totalLanded":"0","selling":"0","vatIn":"0"}'::jsonb then raise exception 'Zero distinction';end if;
  n:=n+1;
  result:=private.mrh_calculate_pricing_v1(base||'{"quantity":"1","buyingPrice":"10.075","currency":"PHP","shipping":"0.005","shipCurrency":"PHP","source":"Local"}');
- if result->'costs' is distinct from '{"php":"10.08","shipPhp":"0.01","landed":"10.09","totalLanded":"10.09","selling":"13.117","vatIn":"14.69104"}'::jsonb then raise exception 'Rounding sequence %',result;end if;
+ if result->'costs' is distinct from '{"php":"10.075","shipPhp":"0.005","landed":"10.08","totalLanded":"10.08","selling":"13.104","vatIn":"14.67648"}'::jsonb then raise exception 'Rounding sequence %',result;end if;
+ n:=n+1;
+ result:=private.mrh_calculate_pricing_v1(base||'{"quantity":"1","buyingPrice":"10.075","currency":"USD","shipping":"0.005","shipCurrency":"EUR","source":"Local"}');
+ if result->'costs' is distinct from '{"php":"649.33","shipPhp":"0.36","landed":"649.69","totalLanded":"649.69","selling":"844.597","vatIn":"945.94864"}'::jsonb then raise exception 'Foreign conversion rounding %',result;end if;
+ n:=n+1;
  n:=n+1;
  result:=private.mrh_calculate_pricing_v1(base||'{"quantity":"99999999999999.999999","buyingPrice":"99999999999999.999999","currency":"PHP","shipping":"0","shipCurrency":"PHP","source":"Local"}');
  if result->>'status'<>'complete' or result->'costs'->>'totalLanded'<>'9999999999999999999900000000' then raise exception 'Large exact amount %',result;end if;
@@ -119,7 +125,7 @@ begin
   if private.mrh_calculate_pricing_v1(result)->>'status' is distinct from 'invalid' then raise exception 'Non-object accepted';end if;
   n:=n+1;
  end loop;
- if n<>56 then raise exception 'Unexpected edge count %',n;end if;
+ if n<>57 then raise exception 'Unexpected edge count %',n;end if;
  raise notice 'CP_MS_CRM_04B1_EDGE_CASES_PASS %',n;
 end $$;
 rollback;
