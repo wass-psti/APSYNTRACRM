@@ -10,6 +10,7 @@ on:
       - 'frontend/tests/tool-traceability-*.test.mjs'
       - 'scripts/cp-tt-crm-01a*'
       - 'sql/tests/cp-tt-crm-01a*'
+      - 'supabase/migration-candidates/cp-tt-crm-01a-atomic-reservation.sql'
       - '.github/workflows/cp-tt-crm-01a.yml'
   pull_request:
     paths:
@@ -18,6 +19,7 @@ on:
       - 'frontend/tests/tool-traceability-*.test.mjs'
       - 'scripts/cp-tt-crm-01a*'
       - 'sql/tests/cp-tt-crm-01a*'
+      - 'supabase/migration-candidates/cp-tt-crm-01a-atomic-reservation.sql'
       - '.github/workflows/cp-tt-crm-01a.yml'
 permissions:
   contents: read
@@ -37,6 +39,7 @@ jobs:
           export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
           test -n "$CHROME_BIN"
           node scripts/cp-tt-crm-01-browser.mjs
+      - run: node --test frontend/tests/*.test.mjs
       - run: npm run build
   reservation:
     runs-on: ubuntu-latest
@@ -64,3 +67,7 @@ jobs:
           node-version: '22'
       - run: sudo apt-get update -qq && sudo apt-get install -y postgresql-client
       - run: node scripts/cp-tt-crm-01a-reservation.mjs
+      - name: Verify correction in a fresh disposable database
+        run: |
+          psql -v ON_ERROR_STOP=1 -c 'create database tooltrace_candidate'
+          PGDATABASE=tooltrace_candidate node scripts/cp-tt-crm-01a-reservation.mjs --candidate
