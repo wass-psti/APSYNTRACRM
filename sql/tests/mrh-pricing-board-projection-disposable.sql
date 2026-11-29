@@ -40,7 +40,7 @@ begin
  or r->'totals' is distinct from '{"buying":"0.90","shipping":"0.60","landed":"1.5","sellingVatIn":"2.184"}'::jsonb
  or r->'latestFx'->>'observationRef'<>'05a-2' then raise exception 'projection coverage/totals %',r;end if;
  select x into row_result from jsonb_array_elements(r->'rows') x where x->>'itemId'=k::text;
- if row_result->'costs'->>'php'<>'0.00' or row_result->'costs'->'selling'<>'null'::jsonb then raise exception 'partial zero lost';end if;
+ if row_result->'costs'->>'php'<>'0' or row_result->'costs'->'selling'<>'null'::jsonb then raise exception 'partial zero lost';end if;
  update public.work_board_item_values set value='4',updated_at=clock_timestamp() where item_id=i and column_id=q;
  r:=public.mrh_pricing_board_projection(b);
  if r->'coverage'->>'stale'<>'1' or r->'totals'->'buying'<>'null'::jsonb then raise exception 'stale counted %',r;end if;
