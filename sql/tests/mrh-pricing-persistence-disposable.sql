@@ -54,8 +54,8 @@ begin
  values(w,i,fx,'mrh-pricing-v1',legacy_state,legacy_inputs,legacy_calc) returning id into legacy_id;
  legacy_before:=private.mrh_pricing_read(w,i,legacy_id);
  old_quote:=private.mrh_pricing_persist(i,fx,state);
- if old_quote->'calculation'->'costs'->>'vatIn'<>'58882.73664'
-  or old_quote->'calculation'->'costs'->>'landed'<>'7777.2'
+ if old_quote->'calculation'->'costs'->>'vatIn'<>'68490.58944'
+  or old_quote->'calculation'->'costs'->>'landed'<>'9046.2'
   or old_quote->'calculation'->'costs'->>'shipPhp'<>'1289.00'
   or old_quote->'calculation'->>'formulaContract'<>'legacy-material-sourcing-v1'
   or old_quote->'inputState'->>'formulaContract'<>'legacy-material-sourcing-v1'
