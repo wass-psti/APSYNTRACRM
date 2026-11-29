@@ -374,7 +374,7 @@ try{
   const layout=await page.evaluate(()=>{const host=document.querySelector('.ms-native-sourcing'),scroller=host.querySelector('.ms-native-table-scroll');return {host:host.getBoundingClientRect().width,scroll:scroller.scrollWidth,client:scroller.clientWidth,document:document.documentElement.scrollWidth,viewport:innerWidth};});
   check(layout.host<=width&&layout.scroll>layout.client&&layout.document<=width+1,'contained horizontal scroll at '+width+'px');
  }
- const metricStrip=await page.locator('.ms-native-metrics').evaluate(n=>{
+ const metricStrip=await page.locator('.ms-native-metrics').first().evaluate(n=>{
   const style=getComputedStyle(n),item=n.querySelector('.ms-native-metric'),itemStyle=item&&getComputedStyle(item);
   return {display:style.display,wrap:style.flexWrap,overflow:style.overflowX,scrollable:n.scrollWidth>n.clientWidth,
    itemBorder:itemStyle?.borderWidth,background:itemStyle?.backgroundColor,lineTop:style.borderTopWidth,lineBottom:style.borderBottomWidth};
