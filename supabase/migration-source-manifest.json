@@ -2574,8 +2574,8 @@
       "version": "20261129110000",
       "name": "cp_ms_crm_10b_legacy_formula_parity",
       "file": "20261129110000_cp_ms_crm_10b_legacy_formula_parity.sql",
-      "bytes": 8060,
-      "sha256": "b338fa74e5bcf4e9ab70a927a1227902332f895842064afabd978a66627c4240"
+      "bytes": 8019,
+      "sha256": "e39b30ce47b308b0d383ee9303422fd2ca4a08ca3c4dc2cc029c6d0b46caabbc"
     }
   ],
   "applied_only": [
