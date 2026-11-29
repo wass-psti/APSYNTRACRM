@@ -50,3 +50,13 @@ test('late response is discarded after route leaves',async()=>{
  const pending=loadBoardPricing(f.button,{api:{rpc:()=>new Promise(r=>{resolve=r;})},...scope,isCurrent:()=>current});
  current=false;resolve(payload());assert.equal(await pending,false);assert.equal(f.metric.textContent,'—');
 });
+
+test('board pricing projection renders unrounded legacy totals without numeric coercion',()=>{
+ const p=payload();
+ p.rows[0].costs={php:'7757.20',shipPhp:'1289.00',landed:'7777.2',totalLanded:'31108.8',selling:'13143.468',vatIn:'58882.73664'};
+ p.totals={buying:'31028.80',shipping:'5156.00',landed:'31108.8',sellingVatIn:'58882.73664'};
+ const f=fixture();
+ paintBoardPricing(f.host,p);
+ assert.equal(f.derived.textContent,'₱7,757.20');
+ assert.equal(f.metric.textContent,'₱31,028.80');
+});
