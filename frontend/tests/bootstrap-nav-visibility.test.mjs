@@ -69,10 +69,12 @@ test('application navigation is rendered only for the owning Work Management wor
  const workManagementPrimary=workManagement.split('<nav class="nav-list" aria-label="Primary">')[1].split('</nav>')[0];
  const applicationSection=workManagementPrimary.split('Applications</div>')[1]||'';
  const applicationHrefs=workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID,boards).map(application=>application.href);
- assert.equal(applicationHrefs.length,16);
+ assert.equal(applicationHrefs.length,15);
+ assert.doesNotMatch(applicationSection,/Toolbox Issues/);
+ assert.equal((applicationSection.match(/>TalkBox<\/a>/g)||[]).length,1);
  for(const href of applicationHrefs)assert.ok(applicationSection.includes('href=\"'+href+'\"'),href);
  for(const label of ['FM1 Ticketing','TimeTracker','Fund Tracker','FuelTrack+','TradeLink',
-  'Paseo de Lomboy','TalkBox','FuelTrans Support Portal','Tool Traceability','Toolbox Issues',
+  'Paseo de Lomboy','TalkBox','FuelTrans Support Portal','Tool Traceability',
   'Order Intake','Employee Evaluation','Charter Navigator','APS AIMS','Material Sourcing','Daily Department Activity'])
   assert.ok(applicationSection.includes(label),label);
 
