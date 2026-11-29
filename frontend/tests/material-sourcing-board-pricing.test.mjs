@@ -29,9 +29,10 @@ test('no eligible price is null, not zero; partial selling remains unavailable',
 });
 function node(dataset={}){return {dataset,textContent:'',title:'',isConnected:true};}
 function fixture(){
- const derived=node({msDerived:'php'}),state=node(),metric=node({msFinancialValue:'buying'}),fx=node(),coverage=node(),status=node();
- const row={dataset:{msItem:'a'},querySelectorAll:()=>[derived],querySelector:()=>state};
- const host={isConnected:true,querySelectorAll:s=>s==='tr[data-ms-item]'?[row]:s==='[data-ms-derived]'?[derived]:s==='[data-ms-pricing-state]'?[state]:[metric],
+ const derived=['php','shipPhp','landed','totalLanded','selling','vatIn'].map(msDerived=>node({msDerived}));
+ const state=node(),metric=node({msFinancialValue:'buying'}),fx=node(),coverage=node(),status=node();
+ const row={dataset:{msItem:'a'},querySelectorAll:()=>derived,querySelector:()=>state};
+ const host={isConnected:true,querySelectorAll:s=>s==='tr[data-ms-item]'?[row]:s==='[data-ms-derived]'?derived:s==='[data-ms-pricing-state]'?[state]:[metric],
  querySelector:s=>({'[data-ms-fx-summary]':fx,'[data-ms-coverage]':coverage,'[data-ms-pricing-status]':status}[s])};
  const button={disabled:false,isConnected:true,closest:()=>host};
  return {host,button,derived,state,metric,fx,coverage,status};
@@ -57,6 +58,8 @@ test('board pricing projection renders unrounded legacy totals without numeric c
  p.totals={buying:'31028.80',shipping:'5156.00',landed:'31108.8',sellingVatIn:'58882.73664'};
  const f=fixture();
  paintBoardPricing(f.host,p);
- assert.equal(f.derived.textContent,'₱7,757.20');
+ assert.deepEqual(f.derived.map(el=>el.textContent),[
+  '₱7,757.20','₱1,420.00','₱9,177.20','₱36,708.80','₱15,509.468','₱69,482.41664'
+ ]);
  assert.equal(f.metric.textContent,'₱31,028.80');
 });
