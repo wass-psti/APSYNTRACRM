@@ -41,10 +41,10 @@ test('one board request paints exact totals and clears values on failure',async(
  const f=fixture();let calls=0;
  const api={rpc:async(name,args)=>{calls++;assert.equal(name,'mrh_pricing_board_projection');assert.deepEqual(args,{p_board_id:'board'});return payload();}};
  assert.equal(await loadBoardPricing(f.button,{api,...scope,isCurrent:()=>true}),true);
- assert.equal(calls,1);assert.equal(f.derived.textContent,'₱0.00');assert.equal(f.metric.textContent,'₱0.00');
+ assert.equal(calls,1);assert.equal(f.derived[0].textContent,'₱0.00');assert.equal(f.metric.textContent,'₱0.00');
  assert.match(f.fx.textContent,/Synthetic/);assert.match(f.coverage.textContent,/1 of 2 current/);
  assert.equal(await loadBoardPricing(f.button,{api:{rpc:async()=>{throw Error('offline');}},...scope,isCurrent:()=>true}),false);
- assert.equal(f.metric.textContent,'—');assert.equal(f.derived.textContent,'—');assert.match(f.status.textContent,/unavailable/);
+ assert.equal(f.metric.textContent,'—');assert.equal(f.derived[0].textContent,'—');assert.match(f.status.textContent,/unavailable/);
 });
 test('late response is discarded after route leaves',async()=>{
  const f=fixture();let resolve;let current=true;
@@ -54,8 +54,8 @@ test('late response is discarded after route leaves',async()=>{
 
 test('board pricing projection renders unrounded legacy totals without numeric coercion',()=>{
  const p=payload();
- p.rows[0].costs={php:'7757.20',shipPhp:'1289.00',landed:'7777.2',totalLanded:'31108.8',selling:'13143.468',vatIn:'58882.73664'};
- p.totals={buying:'31028.80',shipping:'5680.00',landed:'31108.8',sellingVatIn:'58882.73664'};
+ p.rows[0].costs={php:'7757.20',shipPhp:'1420.00',landed:'9177.2',totalLanded:'36708.8',selling:'15509.468',vatIn:'69482.41664'};
+ p.totals={buying:'31028.80',shipping:'5680.00',landed:'36708.8',sellingVatIn:'69482.41664'};
  const f=fixture();
  paintBoardPricing(f.host,p);
  assert.deepEqual(f.derived.map(el=>el.textContent),[
