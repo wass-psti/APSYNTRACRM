@@ -1,0 +1,277 @@
+import { CATEGORIES, dashboardMetrics, displayStatus, filterCatalog, newDraft, requestFields, selectPerson, selectTool, validateDraft } from './model.js';
+
+function element(doc, tag, text = '', className = '') {
+  const node = doc.createElement(tag);
+  node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+export function mountToolTraceability(container, repository, { today } = {}) {
+  const doc = container.ownerDocument;
+  const root = element(doc, 'section', '', 'tool-traceability');
+  const abort = new AbortController();
+  const options = { signal: abort.signal };
+  let snapshot = { tools: [], personnel: [], requests: [] };
+  let draft = newDraft(today);
+  let loaded = false;
+  let busy = false;
+  let reviewed = null;
+  let limit = 50;
+  let requestFilter = 'All';
+  let personalOnly = false;
+  root.innerHTML = `
+    <header class="tt-header"><div><h1>Tools &amp; Equipment Traceability</h1><p>Drag items from the catalog to build borrow requests</p></div>
+      <div class="tt-actions"><button type="button" data-action="my">My Requests</button><button type="button" data-action="refresh">Refresh</button></div></header>
+    <p class="tt-mode" data-slot="mode"></p>
+    <div class="tt-metrics" data-slot="metrics"></div>
+    <div class="tt-layout">
+      <aside class="tt-sidebar">
+        <section class="tt-panel"><h2>Personnel</h2><div class="tt-body" data-slot="people"></div></section>
+        <section class="tt-panel"><h2>Catalog</h2><div class="tt-body">
+          <label>Search catalog<input type="search" data-input="search" placeholder="Search catalog..."></label>
+          <label>Category<select data-input="category"><option value="">All categories</option></select></label>
+          <div data-slot="catalog"></div><button type="button" data-action="more" hidden>Load more</button>
+        </div></section>
+      </aside>
+      <div class="tt-main">
+        <section class="tt-panel"><h2>New Request</h2><form class="tt-body" data-form="request">
+          <label>Tools &amp; Equipment</label><div class="tt-drop" data-drop="tools" data-slot="selected-tools"></div>
+          <div class="tt-fields"><div><label>Leader</label><div class="tt-drop" data-drop="leader" data-slot="selected-leader"></div></div>
+          <div><label>Members</label><div class="tt-drop" data-drop="members" data-slot="selected-members"></div></div></div>
+          <div class="tt-fields"><label>Start date<input type="date" data-input="start" required></label><label>Return date<input type="date" data-input="end" required></label></div>
+          <label>Purpose (optional)<textarea data-input="purpose" rows="3" placeholder="Brief description of why these tools are needed..."></textarea></label>
+          <button class="tt-primary" type="submit" data-action="review" disabled>Review Request</button>
+          <p role="status" data-slot="validation"></p>
+        </form></section>
+        <section class="tt-panel"><h2>Inspection Queue <span data-slot="inspection-count"></span></h2><div class="tt-body tt-inspections"><p>Returned — awaiting inspection</p><div data-slot="inspections"></div></div></section>
+      </div>
+    </div>
+    <section class="tt-panel tt-ledger"><h2 data-slot="ledger-title">Traceability Log</h2><div class="tt-body"><div class="tt-actions tt-filters" data-slot="filters"></div><div data-slot="requests"></div></div></section>
+    <dialog class="tt-dialog"><h2>Review Request</h2><div data-slot="summary"></div><div class="tt-actions"><button type="button" data-action="cancel">Cancel</button><button class="tt-primary" type="button" data-action="submit">Submit preview request</button></div></dialog>
+    <p role="status" data-slot="notice"></p>`;
+  container.replaceChildren(root);
+  const slot = name => root.querySelector('[data-slot="' + name + '"]');
+  const input = name => root.querySelector('[data-input="' + name + '"]');
+  const action = name => root.querySelector('[data-action="' + name + '"]');
+  const dialog = root.querySelector('dialog');
+  for (const category of CATEGORIES) {
+    const option = element(doc, 'option', category);
+    option.value = category;
+    input('category').append(option);
+  }
+  slot('mode').textContent = repository.mode === 'fixture' ? 'Preview — isolated sample data. No production changes.' : 'Native records — review only; submission is not enabled in this baseline.';
+  action('submit').hidden = repository.mode !== 'fixture' || typeof repository.submit !== 'function';
+
+  function button(text, event, className = '') {
+    const node = element(doc, 'button', text, className);
+    node.type = 'button';
+    node.addEventListener('click', event, options);
+    return node;
+  }
+  function chip(item, kind, choose, disabled = false) {
+    const node = button(item.name, choose, 'tt-chip');
+    node.disabled = disabled;
+    node.title = item.name + ' · ' + item.id;
+    node.draggable = !disabled;
+    node.dataset.itemId = item.id;
+    node.dataset.itemKind = kind;
+    node.addEventListener('dragstart', event => {
+      event.dataTransfer.setData('text/plain', JSON.stringify({ kind, id: item.id }));
+      event.dataTransfer.effectAllowed = 'copy';
+    }, options);
+    return node;
+  }
+  function chooseTool(tool) {
+    if (selectTool(draft, tool)) renderDraft();
+  }
+  function choosePerson(person) {
+    if (selectPerson(draft, person)) renderDraft();
+  }
+  function renderPeople() {
+    const panel = slot('people');
+    panel.replaceChildren();
+    for (const role of ['Team Leader', 'Team Member']) {
+      const people = snapshot.personnel.filter(person => person.active && person.role === role);
+      panel.append(element(doc, 'h3', role + 's (' + people.length + ')'));
+      const group = element(doc, 'div', '', 'tt-chips');
+      for (const person of people) group.append(chip(person, role, () => choosePerson(person)));
+      panel.append(group);
+    }
+  }
+  function renderCatalog() {
+    const panel = slot('catalog');
+    panel.replaceChildren();
+    const filtered = filterCatalog(snapshot.tools, input('search').value, input('category').value);
+    const visible = filtered.slice(0, limit);
+    for (const type of ['Tool', 'Equipment']) {
+      panel.append(element(doc, 'h3', type + (type === 'Tool' ? 's' : '') + ' (' + filtered.filter(tool => tool.itemType === type).length + ')'));
+      const group = element(doc, 'div', '', 'tt-chips');
+      for (const tool of visible.filter(item => item.itemType === type)) {
+        const node = chip(tool, 'tool', () => chooseTool(tool), tool.availability !== 'Available' || tool.stockQuantity < 1);
+        node.dataset.availability = tool.availability;
+        group.append(node);
+      }
+      panel.append(group);
+    }
+    if (!filtered.length) panel.append(element(doc, 'p', 'No matching catalog items.'));
+    action('more').hidden = visible.length >= filtered.length;
+  }
+  function selected(name, ids, items, empty, remove) {
+    const target = slot(name);
+    target.replaceChildren();
+    if (!ids.length) target.append(element(doc, 'span', empty));
+    for (const id of ids) {
+      const item = items.find(row => row.id === id);
+      const node = button((item?.name ?? 'Unavailable selection') + ' ×', () => { remove(id); renderDraft(); }, 'tt-chip');
+      node.setAttribute('aria-label', 'Remove ' + (item?.name ?? id));
+      target.append(node);
+    }
+  }
+  function renderDraft() {
+    selected('selected-tools', draft.toolIds, snapshot.tools, 'Drag or click catalog items', id => { draft.toolIds = draft.toolIds.filter(value => value !== id); });
+    selected('selected-leader', draft.leaderId ? [draft.leaderId] : [], snapshot.personnel, 'Drag or click a leader', () => { draft.leaderId = ''; });
+    selected('selected-members', draft.memberIds, snapshot.personnel, 'Drag or click members', id => { draft.memberIds = draft.memberIds.filter(value => value !== id); });
+    input('start').value = draft.start;
+    input('end').value = draft.end;
+    input('purpose').value = draft.purpose;
+    updateValidation();
+  }
+  function updateValidation() {
+    const errors = validateDraft(draft, snapshot);
+    action('review').disabled = !loaded || busy || errors.length > 0;
+    slot('validation').textContent = errors[0] ?? '';
+  }
+  function renderMetrics() {
+    const metrics = dashboardMetrics(snapshot);
+    slot('metrics').replaceChildren();
+    for (const [key, label] of [['total','Total tools'],['available','Available'],['inUse','In use'],['active','Active requests'],['returned','Returned']]) {
+      const card = element(doc, 'div', '', 'tt-metric');
+      card.dataset.metric = key;
+      card.append(element(doc, 'span', label), element(doc, 'strong', String(metrics[key])));
+      slot('metrics').append(card);
+    }
+  }
+  function renderInspection() {
+    const returned = snapshot.tools.filter(tool => tool.availability === 'Returned');
+    slot('inspection-count').textContent = String(returned.length);
+    slot('inspections').replaceChildren();
+    for (const tool of returned) {
+      const row = element(doc, 'div', '', 'tt-record');
+      row.append(element(doc, 'strong', tool.name), element(doc, 'p', tool.itemType + ' · ' + (tool.category ?? 'Uncategorized')));
+      row.append(element(doc, 'span', 'Inspection pending', 'tt-pending'));
+      slot('inspections').append(row);
+    }
+    if (!returned.length) slot('inspections').append(element(doc, 'p', 'No items awaiting inspection.'));
+  }
+  function renderLedger() {
+    slot('ledger-title').textContent = personalOnly ? 'My Requests' : 'Traceability Log';
+    action('my').textContent = personalOnly ? 'All Requests' : 'My Requests';
+    slot('filters').replaceChildren();
+    for (const status of ['All','Pending Approval','Borrowed','Overdue','Extension Requested','Returned','Rejected']) {
+      const node = button(status, () => { requestFilter = status; renderLedger(); });
+      node.setAttribute('aria-pressed', String(status === requestFilter));
+      slot('filters').append(node);
+    }
+    const target = slot('requests');
+    target.replaceChildren();
+    const rows = snapshot.requests.filter(request => (!personalOnly || request.isMine === true) &&
+      (requestFilter === 'All' || request.requestStatus === requestFilter || request.extensionState === requestFilter || displayStatus(request, today) === requestFilter));
+    for (const request of rows) {
+      const status = displayStatus(request, today);
+      const record = element(doc, 'article', '', 'tt-record');
+      record.dataset.status = status;
+      record.append(element(doc, 'strong', request.reference + ' · ' + status));
+      record.append(element(doc, 'p', (request.tools?.linkedItems ?? []).map(tool => tool.name ?? tool.id).join(' · ')));
+      record.append(element(doc, 'p', (request.teamLeader?.[0]?.name ?? request.name ?? '') + ' · ' + (request.teamMembers?.length ?? 0) + ' members'));
+      record.append(element(doc, 'p', (request.borrowWindow?.from ?? '—') + ' → ' + (request.borrowWindow?.to ?? '—')));
+      target.append(record);
+    }
+    if (!rows.length) target.append(element(doc, 'p', 'No matching requests.'));
+  }
+  function render() {
+    renderMetrics(); renderPeople(); renderCatalog(); renderDraft(); renderInspection(); renderLedger();
+  }
+  async function refresh() {
+    if (busy) return;
+    busy = true;
+    action('refresh').disabled = true;
+    updateValidation();
+    slot('notice').textContent = 'Loading records…';
+    try {
+      const next = await repository.load();
+      if (abort.signal.aborted) return;
+      snapshot = next;
+      loaded = true;
+      render();
+      slot('notice').textContent = '';
+    } catch (error) {
+      if (abort.signal.aborted) return;
+      slot('notice').textContent = error.message || 'Could not load Tool Traceability.';
+      loaded = false;
+    } finally {
+      if (!abort.signal.aborted) {
+        busy = false;
+        action('refresh').disabled = false;
+        updateValidation();
+      }
+    }
+  }
+  for (const zone of root.querySelectorAll('[data-drop]')) {
+    zone.addEventListener('dragover', event => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; }, options);
+    zone.addEventListener('drop', event => {
+      event.preventDefault();
+      let item;
+      try { item = JSON.parse(event.dataTransfer.getData('text/plain')); } catch { return; }
+      if (!item) return;
+      const kind = zone.dataset.drop;
+      if (kind === 'tools' && item.kind === 'tool') chooseTool(snapshot.tools.find(tool => tool.id === item.id));
+      if (kind === 'leader' && item.kind === 'Team Leader') choosePerson(snapshot.personnel.find(person => person.id === item.id && person.role === item.kind));
+      if (kind === 'members' && item.kind === 'Team Member') choosePerson(snapshot.personnel.find(person => person.id === item.id && person.role === item.kind));
+    }, options);
+  }
+  for (const key of ['start','end','purpose']) {
+    input(key).addEventListener('input', () => { draft[key] = input(key).value; updateValidation(); }, options);
+  }
+  for (const key of ['search','category']) input(key).addEventListener('input', () => { limit = 50; renderCatalog(); }, options);
+  action('more').addEventListener('click', () => { limit += 50; renderCatalog(); }, options);
+  action('refresh').addEventListener('click', refresh, options);
+  action('my').hidden = repository.mode !== 'fixture';
+  action('my').addEventListener('click', () => { personalOnly = !personalOnly; requestFilter = 'All'; renderLedger(); }, options);
+  root.querySelector('form').addEventListener('submit', event => {
+    event.preventDefault();
+    if (!loaded || busy) return;
+    try {
+      reviewed = requestFields(draft, snapshot);
+      const summary = slot('summary');
+      summary.replaceChildren(element(doc, 'p', 'Leader: ' + reviewed.name),
+        element(doc, 'p', 'Tools: ' + draft.toolIds.map(id => snapshot.tools.find(tool => tool.id === id).name).join(', ')),
+        element(doc, 'p', 'Members: ' + draft.memberIds.map(id => snapshot.personnel.find(person => person.id === id).name).join(', ')),
+        element(doc, 'p', reviewed.borrowWindow.from + ' → ' + reviewed.borrowWindow.to),
+        element(doc, 'p', reviewed.purpose || 'No purpose provided'));
+      dialog.showModal();
+    } catch (error) { slot('notice').textContent = error.message; }
+  }, options);
+  action('cancel').addEventListener('click', () => dialog.close(), options);
+  action('submit').addEventListener('click', async () => {
+    if (repository.mode !== 'fixture' || !reviewed || busy || !dialog.open) return;
+    busy = true;
+    action('submit').disabled = true;
+    try {
+      await repository.submit(reviewed);
+      if (abort.signal.aborted) return;
+      draft = newDraft(today);
+      dialog.close();
+      busy = false;
+      await refresh();
+      if (!abort.signal.aborted && loaded) slot('notice').textContent = 'Preview request submitted. No production records changed.';
+    } catch (error) {
+      if (!abort.signal.aborted) slot('notice').textContent = error.message;
+    } finally {
+      if (!abort.signal.aborted) { busy = false; action('submit').disabled = false; updateValidation(); }
+    }
+  }, options);
+  renderDraft();
+  const ready = refresh();
+  return { ready, dispose() { abort.abort(); if (dialog.open) dialog.close(); root.remove(); } };
+}
