@@ -133,7 +133,9 @@ try {
     const otForm = host.querySelector("#tt-ot-form");
     const otRow = host.querySelector('[data-request-id="test-ot"]');
     const otDetails = otRow?.textContent;
-    const otRequestedHours = otRow?.querySelector(".tt-ot-reference-hours")?.textContent;
+    const otRequestedHours = otRow?.querySelector(
+      ".tt-ot-reference-hours",
+    )?.textContent;
     const otLegacyDisclosureCount = otRow?.querySelectorAll("summary").length;
     const otSelfEmployee = host.querySelector("#tt-ot-self-employee");
     const otLegacyFields = host.querySelectorAll(
@@ -206,7 +208,10 @@ try {
       otDetails,
       otRequestedHours,
       otLegacyDisclosureCount,
-      otSelfEmployee: {value: otSelfEmployee?.value, readOnly: otSelfEmployee?.readOnly},
+      otSelfEmployee: {
+        value: otSelfEmployee?.value,
+        readOnly: otSelfEmployee?.readOnly,
+      },
       otDuration,
       otProgress,
       otReasonCount,
@@ -229,7 +234,10 @@ try {
   assert.equal(twelveHour.otRecovered, true);
   assert.equal(twelveHour.otRequestedHours, "2h");
   assert.equal(twelveHour.otLegacyDisclosureCount, 0);
-  assert.deepEqual(twelveHour.otSelfEmployee, {value: "Myself", readOnly: true});
+  assert.deepEqual(twelveHour.otSelfEmployee, {
+    value: "Myself",
+    readOnly: true,
+  });
   assert.match(twelveHour.otDetails, /Pending/);
   assert.doesNotMatch(twelveHour.otDetails, /18:00|20:00|06:00 PM|08:00 PM/);
   assert.equal(twelveHour.otDuration, "2 hr 30 min");
