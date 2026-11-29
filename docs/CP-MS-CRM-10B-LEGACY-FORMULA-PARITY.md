@@ -32,7 +32,7 @@ The manually stored Selling Price (VAT-EX) remains a separate legacy value. It i
 
 ## Authoritative formulas
 
-FX(Currency) is 1 for PHP, the stored USD/PHP rate for USD, and the stored EUR/PHP rate for EUR.
+FX(Currency) and FX(Ship. Cur) are independent selectors. Each resolves to 1 for PHP, the stored USD/PHP rate for USD, or the stored EUR/PHP rate for EUR.
 
 1. **PHP Equivalent**
 
@@ -40,15 +40,13 @@ FX(Currency) is 1 for PHP, the stored USD/PHP rate for USD, and the stored EUR/P
 
 2. **Ship. PHP/Unit**
 
-   ROUND(Shipping Cost × FX(Currency), 2)
+   ROUND(Shipping Cost × FX(Ship. Cur), 2)
 
-   The source formula explicitly references the main Currency field here. The separate Ship. Cur dropdown remains stored and validated as an input, but does not select the conversion rate.
+   The shipping conversion is controlled by the separate Ship. Cur dropdown, not the main buying Currency field.
 
 3. **Landed Cost**
 
-   PHP Equivalent + Shipping Cost
-
-   The raw Shipping Cost is added. It is not replaced by Ship. PHP/Unit.
+   PHP Equivalent + Ship. PHP/Unit
 
 4. **Total Landed**
 
@@ -56,16 +54,16 @@ FX(Currency) is 1 for PHP, the stored USD/PHP rate for USD, and the stored EUR/P
 
 5. **Selling VAT-EX/Unit**
 
-   - Local: (PHP Equivalent + Shipping Cost) × 1.30
-   - Import: ((Landed Cost × 1.30) × 1.30)
+   - Local: Landed Cost × 1.30
+   - Import: Landed Cost × 1.30 × 1.30
 
-   The Import calculation retains the two sequential 1.30 multiplications.
+   The Import calculation retains the two sequential 1.30 multiplications (a 1.69 total factor).
 
 6. **Total Selling VAT-IN**
 
-   Quantity × Selling VAT-EX/Unit × 1.12
+   Quantity × unrounded Selling VAT-EX/Unit × 1.12
 
-Only PHP Equivalent and Ship. PHP/Unit use explicit two-decimal rounding. Landed Cost, Total Landed, Selling VAT-EX/Unit and Total Selling VAT-IN retain exact decimal precision. The interface formats currency for readability without coercing calculation values through JavaScript floating-point arithmetic.
+Only PHP Equivalent and Ship. PHP/Unit are rounded to two decimal places, using the supplied legacy conversion rule (Math.round(value * 100) / 100). Landed Cost, Total Landed, Selling VAT-EX/Unit and Total Selling VAT-IN retain exact decimal precision. VAT-inclusive totals use the unrounded selling price. The interface formats currency for readability without coercing calculation values through JavaScript floating-point arithmetic.
 
 Both stored FX rates remain required under the established paired-rate contract. The selected immutable FX snapshot remains the source of rates for each saved pricing version.
 
