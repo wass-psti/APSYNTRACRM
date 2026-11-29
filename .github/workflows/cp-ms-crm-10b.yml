@@ -1,0 +1,124 @@
+name: CP-MS-CRM-10B legacy formula parity
+on:
+  pull_request:
+    paths:
+      - 'frontend/apps/MaterialSourcing/pricing-panel.js'
+      - 'frontend/apps/MaterialSourcing/operational-pricing-panel.js'
+      - 'frontend/apps/MaterialSourcing/pricing-projection.js'
+      - 'frontend/tests/material-sourcing-pricing-panel.test.mjs'
+      - 'frontend/tests/material-sourcing-board-pricing.test.mjs'
+      - 'sql/mrh-pricing-v1-CANDIDATE-NOT-APPLIED.sql'
+      - 'sql/mrh-pricing-persistence-CANDIDATE-NOT-APPLIED.sql'
+      - 'sql/tests/mrh-pricing-v1-disposable.sql'
+      - 'sql/tests/mrh-pricing-persistence-disposable.sql'
+      - 'sql/tests/mrh-pricing-interface-disposable.sql'
+      - 'sql/tests/mrh-pricing-board-projection-disposable.sql'
+      - 'sql/tests/mrh-forex-board-pricing-disposable.sql'
+      - 'sql/tests/mrh-quote-pricing-disposable.sql'
+      - 'supabase/migrations/20261129110000_cp_ms_crm_10b_legacy_formula_parity.sql'
+      - 'supabase/migration-source-manifest.json'
+      - 'docs/CP-MS-CRM-10B-LEGACY-FORMULA-PARITY.md'
+      - '.github/workflows/cp-ms-crm-10b.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/apps/MaterialSourcing/pricing-panel.js'
+      - 'frontend/apps/MaterialSourcing/operational-pricing-panel.js'
+      - 'frontend/apps/MaterialSourcing/pricing-projection.js'
+      - 'frontend/tests/material-sourcing-pricing-panel.test.mjs'
+      - 'frontend/tests/material-sourcing-board-pricing.test.mjs'
+      - 'sql/mrh-pricing-v1-CANDIDATE-NOT-APPLIED.sql'
+      - 'sql/mrh-pricing-persistence-CANDIDATE-NOT-APPLIED.sql'
+      - 'sql/tests/mrh-pricing-v1-disposable.sql'
+      - 'sql/tests/mrh-pricing-persistence-disposable.sql'
+      - 'sql/tests/mrh-pricing-interface-disposable.sql'
+      - 'sql/tests/mrh-pricing-board-projection-disposable.sql'
+      - 'sql/tests/mrh-forex-board-pricing-disposable.sql'
+      - 'sql/tests/mrh-quote-pricing-disposable.sql'
+      - 'supabase/migrations/20261129110000_cp_ms_crm_10b_legacy_formula_parity.sql'
+      - 'supabase/migration-source-manifest.json'
+      - 'docs/CP-MS-CRM-10B-LEGACY-FORMULA-PARITY.md'
+      - '.github/workflows/cp-ms-crm-10b.yml'
+permissions:
+  contents: read
+jobs:
+  pricing-parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install locked frontend dependencies
+        run: npm ci --ignore-scripts
+      - name: Syntax, manifest and native pricing tests
+        run: |
+          set -euo pipefail
+          node --check frontend/apps/MaterialSourcing/pricing-panel.js
+          node --check frontend/apps/MaterialSourcing/operational-pricing-panel.js
+          node --check frontend/apps/MaterialSourcing/pricing-projection.js
+          node scripts/verify-migration-source-manifest.mjs
+          node --test frontend/tests/material-sourcing-board-pricing.test.mjs
+      - name: PostgreSQL formula, persistence, FX and browser-oracle parity
+        run: |
+          set -euo pipefail
+          NAME="mrh-10b-pricing-$GITHUB_RUN_ID"
+          docker run --rm -d --name "$NAME" -e POSTGRES_PASSWORD=isolatedtest postgres@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f >/dev/null
+          trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 30); do
+            if docker exec "$NAME" pg_isready -U postgres >/dev/null; then break; fi
+            sleep 1
+          done
+          for f in mrh-pricing-v1 mrh-fx-snapshots mrh-pricing-persistence mrh-pricing-interface mrh-forex-board; do
+            docker cp "sql/$f-CANDIDATE-NOT-APPLIED.sql" "$NAME:/tmp/$f.sql"
+          done
+          docker cp sql/mrh-atomic-material-edit-CANDIDATE-NOT-APPLIED.sql "$NAME:/tmp/mrh-atomic-edit.sql"
+          docker cp supabase/migrations/20261129110000_cp_ms_crm_10b_legacy_formula_parity.sql "$NAME:/tmp/cp-ms-crm-10b.sql"
+          docker exec -i "$NAME" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q < sql/tests/mrh-fx-snapshots-disposable.sql
+          docker exec -i "$NAME" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -v cp_ms_crm_10b=1 -q < sql/tests/mrh-pricing-persistence-disposable.sql
+          docker exec -i "$NAME" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q < sql/tests/mrh-pricing-interface-disposable.sql
+          docker exec -i "$NAME" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q < sql/tests/mrh-forex-board-pricing-disposable.sql
+          docker cp "$NAME:/tmp/mrh-pricing-preview-oracle.jsonl" "$RUNNER_TEMP/mrh-pricing-preview-oracle.jsonl"
+          MRH_PRICING_ORACLE="$RUNNER_TEMP/mrh-pricing-preview-oracle.jsonl" node --test frontend/tests/material-sourcing-pricing-panel.test.mjs
+      - name: Board-wide totals and stale-history projection regression
+        run: |
+          set -euo pipefail
+          NAME="mrh-10b-projection-$GITHUB_RUN_ID"
+          docker run --rm -d --name "$NAME" -e POSTGRES_PASSWORD=isolatedtest postgres@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f >/dev/null
+          trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 30); do
+            if docker exec "$NAME" pg_isready -U postgres >/dev/null; then break; fi
+            sleep 1
+          done
+          for f in mrh-pricing-v1 mrh-fx-snapshots mrh-pricing-persistence mrh-pricing-interface mrh-pricing-board-projection; do
+            docker cp "sql/$f-CANDIDATE-NOT-APPLIED.sql" "$NAME:/tmp/$f.sql"
+          done
+          docker cp sql/mrh-atomic-material-edit-CANDIDATE-NOT-APPLIED.sql "$NAME:/tmp/mrh-atomic-edit.sql"
+          docker cp supabase/migrations/20261129110000_cp_ms_crm_10b_legacy_formula_parity.sql "$NAME:/tmp/cp-ms-crm-10b.sql"
+          docker exec -i "$NAME" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q < sql/tests/mrh-fx-snapshots-disposable.sql
+          docker exec -i "$NAME" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -v cp_ms_crm_10b=1 -q < sql/tests/mrh-pricing-persistence-disposable.sql
+          docker exec -i "$NAME" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q < sql/tests/mrh-pricing-interface-disposable.sql
+          docker exec -i "$NAME" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q < sql/tests/mrh-pricing-board-projection-disposable.sql
+      - name: Procurement selected-quotation regression
+        run: |
+          set -euo pipefail
+          NAME="mrh-10b-quote-$GITHUB_RUN_ID"
+          docker run --rm -d --name "$NAME" -e POSTGRES_PASSWORD=isolatedtest postgres@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f >/dev/null
+          trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 30); do
+            if docker exec "$NAME" pg_isready -U postgres >/dev/null; then break; fi
+            sleep 1
+          done
+          for f in mrh-pricing-v1 mrh-fx-snapshots mrh-pricing-persistence mrh-pricing-interface mrh-forex-board mrh-procurement mrh-quote-pricing; do
+            docker cp "sql/$f-CANDIDATE-NOT-APPLIED.sql" "$NAME:/tmp/$f.sql"
+          done
+          docker cp sql/mrh-atomic-material-edit-CANDIDATE-NOT-APPLIED.sql "$NAME:/tmp/mrh-atomic-edit.sql"
+          docker cp supabase/migrations/20261129110000_cp_ms_crm_10b_legacy_formula_parity.sql "$NAME:/tmp/cp-ms-crm-10b.sql"
+          docker exec -i "$NAME" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q < sql/tests/mrh-fx-snapshots-disposable.sql
+          docker exec -i "$NAME" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -v cp_ms_crm_10b=1 -q < sql/tests/mrh-pricing-persistence-disposable.sql
+          docker exec -i "$NAME" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q < sql/tests/mrh-pricing-interface-disposable.sql
+          docker exec -i "$NAME" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q < sql/tests/mrh-forex-board-pricing-disposable.sql
+          docker exec -i "$NAME" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q < sql/tests/mrh-quote-pricing-disposable.sql
