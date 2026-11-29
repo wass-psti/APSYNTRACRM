@@ -74,7 +74,12 @@ export function calculatePricingPreview(inputs){
  });
 }
 const draftValue=v=>v===null||v===undefined?'':typeof v==='string'||typeof v==='number'?String(v):'';
-const money=v=>typeof v==='string'&&/^[0-9]+\.[0-9]{2}$/.test(v)?'₱'+v.replace(/\B(?=(\d{3})+\.)/g,','):'—';
+const money=v=>{
+ if(typeof v!=='string'||!/^(0|[1-9][0-9]*)([.][0-9]+)?$/.test(v))return '—';
+ const [whole,raw='']=v.split('.');
+ const fraction=raw.replace(/0+$/,'').padEnd(2,'0');
+ return '₱'+whole.replace(/\B(?=(\d{3})+(?!\d))/g,',')+'.'+fraction;
+};
 export function costMarkup(result){
  return '<dl class="mrh-detail-field-grid">'+Object.entries(moneyLabels).map(([key,label])=>
   '<div class="mrh-detail-field"><dt>'+esc(label)+'</dt><dd>'+esc(money(result?.costs?.[key]))+'</dd></div>').join('')+'</dl>';
