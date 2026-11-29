@@ -17,7 +17,7 @@ on:
       - 'sql/tests/mrh-pricing-interface-disposable.sql'
       - 'sql/tests/mrh-pricing-board-projection-disposable.sql'
       - 'sql/tests/mrh-pricing-live-preview-disposable.sql'
-      - 'supabase/migrations/20261129200000_cp_ms_crm_10c_live_pricing_projection.sql'
+      - 'supabase/migrations/20261129131650_cp_ms_crm_10c_live_pricing_projection.sql'
       - 'supabase/migration-source-manifest.json'
       - 'scripts/verify-migration-source-manifest.mjs'
       - 'docs/CP-MS-CRM-10C-LIVE-PRICING-PROJECTION.md'
@@ -40,7 +40,7 @@ on:
       - 'sql/tests/mrh-pricing-interface-disposable.sql'
       - 'sql/tests/mrh-pricing-board-projection-disposable.sql'
       - 'sql/tests/mrh-pricing-live-preview-disposable.sql'
-      - 'supabase/migrations/20261129200000_cp_ms_crm_10c_live_pricing_projection.sql'
+      - 'supabase/migrations/20261129131650_cp_ms_crm_10c_live_pricing_projection.sql'
       - 'supabase/migration-source-manifest.json'
       - 'scripts/verify-migration-source-manifest.mjs'
       - 'docs/CP-MS-CRM-10C-LIVE-PRICING-PROJECTION.md'
@@ -82,7 +82,7 @@ jobs:
           done
           docker cp sql/mrh-atomic-material-edit-CANDIDATE-NOT-APPLIED.sql "$NAME:/tmp/mrh-atomic-edit.sql"
           docker cp supabase/migrations/20261129110000_cp_ms_crm_10b_legacy_formula_parity.sql "$NAME:/tmp/cp-ms-crm-10b.sql"
-          docker cp supabase/migrations/20261129200000_cp_ms_crm_10c_live_pricing_projection.sql "$NAME:/tmp/cp-ms-crm-10c.sql"
+          docker cp supabase/migrations/20261129131650_cp_ms_crm_10c_live_pricing_projection.sql "$NAME:/tmp/cp-ms-crm-10c.sql"
           docker exec -i "$NAME" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q < sql/tests/mrh-fx-snapshots-disposable.sql
           docker exec -i "$NAME" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -v cp_ms_crm_10b=1 -q < sql/tests/mrh-pricing-persistence-disposable.sql
           docker exec -i "$NAME" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q < sql/tests/mrh-pricing-interface-disposable.sql
