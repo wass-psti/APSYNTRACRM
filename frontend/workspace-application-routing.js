@@ -7,7 +7,7 @@ import {
   WORK_MANAGEMENT_APPLICATIONS,
   WORK_MANAGEMENT_BOARD_IDS,
   applicationsForWorkspace,
-} from "./workspace-application-ownership.js?v=cp-ms-crm-06";
+} from "./workspace-application-ownership.js?v=cp-tt-crm-01a";
 import {
   isWorkspaceId,
   WORK_MANAGEMENT_WORKSPACE_ID,
@@ -117,7 +117,7 @@ export function workspaceApplicationsForNavigation(workspaceId, boards = []) {
       // TalkBox is the sole issue-management navigation entry. Keep the
       // Toolbox board registered for its existing data, routes and dependency.
       if (application.id === "toolbox") return false;
-      if (application.routeKind === "board" || application.id === "orders" || application.id === "materials")
+      if (application.routeKind === "board" || application.id === "orders" || application.id === "materials" || application.id === "tools")
         return boardIds.has(application.boardId);
       if (application.requiresBoardModuleKey) {
         const dependencyBoardId =

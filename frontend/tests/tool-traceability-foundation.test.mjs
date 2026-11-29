@@ -70,7 +70,7 @@ test('signed repository uses only existing scoped read RPCs and follows paginati
   assert.equal((await repo.load()).tools.length,2);
   assert.equal(repo.submit,undefined);
   assert.ok(calls.every(call=>call.args.p_workspace_id==='w1'));
-  assert.deepEqual(new Set(calls.map(call=>call.name)),new Set(['tool_traceability_list_tools','tool_traceability_list_requests','tool_traceability_personnel_list_v2']));
+  assert.deepEqual(new Set(calls.map(call=>call.name)),new Set(['tool_traceability_list_tools','tool_traceability_list_requests','tool_traceability_personnel_list_v2','tool_traceability_list_my_requests_v1']));
 });
 
 test('signed repository rejects repeated records and changed sessions without fixture fallback', async () => {

@@ -34,8 +34,8 @@ const NAVIGATION = Object.freeze({
   },
   tools: {
     label: "Tool Traceability",
-    kind: "board",
-    route: "#/boards/:boardId",
+    kind: "native",
+    route: "#/tool-traceability",
     order: 90,
   },
   toolbox: {

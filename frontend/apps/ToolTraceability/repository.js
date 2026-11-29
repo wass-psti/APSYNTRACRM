@@ -9,14 +9,14 @@ function requirePage(payload) {
   return payload;
 }
 
-async function readAll(call, name, args) {
+async function readAll(call, name, args, pageSize = 200) {
   const items = [];
   const ids = new Set();
   const cursors = new Set();
   let cursor = null;
   let total = null;
   do {
-    const page = requirePage(await call(name, { ...args, p_limit: 200, p_cursor: cursor }));
+    const page = requirePage(await call(name, { ...args, p_limit: pageSize, p_cursor: cursor }));
     if (total === null) total = page.total;
     if (page.total !== total) throw new Error('Tool Traceability records changed; refresh and retry');
     for (const item of page.items) {
@@ -55,15 +55,16 @@ export function createToolTraceabilityRepository({ auth, api, workspaceId }) {
   return {
     mode: 'signed-read',
     async load() {
-      const [tools, requests, roster] = await Promise.all([
+      const [tools, requests, roster, myRequests] = await Promise.all([
         readAll(call, 'list_tools', {}),
         readAll(call, 'list_requests', {}),
-        call('personnel_list_v2', { p_include_inactive: false })
+        call('personnel_list_v2', { p_include_inactive: false }),
+        readAll(call, 'list_my_requests_v1', {}, 50)
       ]);
       const personnel = requirePage(roster);
       if (personnel.items.length !== personnel.total) throw new Error('Incomplete personnel directory');
       verifySession();
-      return { tools, requests, personnel: personnel.items };
+      return { tools, requests, personnel: personnel.items, myRequests };
     }
   };
 }

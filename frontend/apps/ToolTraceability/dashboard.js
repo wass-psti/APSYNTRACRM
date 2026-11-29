@@ -21,39 +21,39 @@ export function mountToolTraceability(container, repository, { today } = {}) {
   let requestFilter = 'All';
   let personalOnly = false;
   root.innerHTML = `
-    <header class="tt-header"><div><h1>Tools &amp; Equipment Traceability</h1><p>Drag items from the catalog to build borrow requests</p></div>
-      <div class="tt-actions"><button type="button" data-action="my">My Requests</button><button type="button" data-action="refresh">Refresh</button></div></header>
-    <p class="tt-mode" data-slot="mode"></p>
-    <div class="tt-metrics" data-slot="metrics"></div>
-    <div class="tt-layout">
-      <aside class="tt-sidebar">
-        <section class="tt-panel"><h2>Personnel</h2><div class="tt-body" data-slot="people"></div></section>
-        <section class="tt-panel"><h2>Catalog</h2><div class="tt-body">
+    <header class="ttr-header"><div><h1>Tools &amp; Equipment Traceability</h1><p>Drag items from the catalog to build borrow requests</p></div>
+      <div class="ttr-actions"><button type="button" data-ttr-action="my">My Requests</button><button type="button" data-ttr-action="refresh">Refresh</button></div></header>
+    <p class="ttr-mode" data-slot="mode"></p>
+    <div class="ttr-metrics" data-slot="metrics"></div>
+    <div class="ttr-layout">
+      <aside class="ttr-sidebar">
+        <section class="ttr-panel"><h2>Personnel</h2><div class="ttr-body" data-slot="people"></div></section>
+        <section class="ttr-panel"><h2>Catalog</h2><div class="ttr-body">
           <label>Search catalog<input type="search" data-input="search" placeholder="Search catalog..."></label>
           <label>Category<select data-input="category"><option value="">All categories</option></select></label>
-          <div data-slot="catalog"></div><button type="button" data-action="more" hidden>Load more</button>
+          <div data-slot="catalog"></div><button type="button" data-ttr-action="more" hidden>Load more</button>
         </div></section>
       </aside>
-      <div class="tt-main">
-        <section class="tt-panel"><h2>New Request</h2><form class="tt-body" data-form="request">
-          <label>Tools &amp; Equipment</label><div class="tt-drop" data-drop="tools" data-slot="selected-tools"></div>
-          <div class="tt-fields"><div><label>Leader</label><div class="tt-drop" data-drop="leader" data-slot="selected-leader"></div></div>
-          <div><label>Members</label><div class="tt-drop" data-drop="members" data-slot="selected-members"></div></div></div>
-          <div class="tt-fields"><label>Start date<input type="date" data-input="start" required></label><label>Return date<input type="date" data-input="end" required></label></div>
+      <div class="ttr-main">
+        <section class="ttr-panel"><h2>New Request</h2><form class="ttr-body" data-form="request">
+          <label>Tools &amp; Equipment</label><div class="ttr-drop" data-drop="tools" data-slot="selected-tools"></div>
+          <div class="ttr-fields"><div><label>Leader</label><div class="ttr-drop" data-drop="leader" data-slot="selected-leader"></div></div>
+          <div><label>Members</label><div class="ttr-drop" data-drop="members" data-slot="selected-members"></div></div></div>
+          <div class="ttr-fields"><label>Start date<input type="date" data-input="start" required></label><label>Return date<input type="date" data-input="end" required></label></div>
           <label>Purpose (optional)<textarea data-input="purpose" rows="3" placeholder="Brief description of why these tools are needed..."></textarea></label>
-          <button class="tt-primary" type="submit" data-action="review" disabled>Review Request</button>
+          <button class="ttr-primary" type="submit" data-ttr-action="review" disabled>Review Request</button>
           <p role="status" data-slot="validation"></p>
         </form></section>
-        <section class="tt-panel"><h2>Inspection Queue <span data-slot="inspection-count"></span></h2><div class="tt-body tt-inspections"><p>Returned — awaiting inspection</p><div data-slot="inspections"></div></div></section>
+        <section class="ttr-panel"><h2>Inspection Queue <span data-slot="inspection-count"></span></h2><div class="ttr-body ttr-inspections"><p>Returned — awaiting inspection</p><div data-slot="inspections"></div></div></section>
       </div>
     </div>
-    <section class="tt-panel tt-ledger"><h2 data-slot="ledger-title">Traceability Log</h2><div class="tt-body"><div class="tt-actions tt-filters" data-slot="filters"></div><div data-slot="requests"></div></div></section>
-    <dialog class="tt-dialog"><h2>Review Request</h2><div data-slot="summary"></div><div class="tt-actions"><button type="button" data-action="cancel">Cancel</button><button class="tt-primary" type="button" data-action="submit">Submit preview request</button></div></dialog>
+    <section class="ttr-panel ttr-ledger"><h2 data-slot="ledger-title">Traceability Log</h2><div class="ttr-body"><div class="ttr-actions ttr-filters" data-slot="filters"></div><div data-slot="requests"></div></div></section>
+    <dialog class="ttr-dialog"><h2>Review Request</h2><div data-slot="summary"></div><div class="ttr-actions"><button type="button" data-ttr-action="cancel">Cancel</button><button class="ttr-primary" type="button" data-ttr-action="submit">Submit preview request</button></div></dialog>
     <p role="status" data-slot="notice"></p>`;
   container.replaceChildren(root);
   const slot = name => root.querySelector('[data-slot="' + name + '"]');
   const input = name => root.querySelector('[data-input="' + name + '"]');
-  const action = name => root.querySelector('[data-action="' + name + '"]');
+  const action = name => root.querySelector('[data-ttr-action="' + name + '"]');
   const dialog = root.querySelector('dialog');
   for (const category of CATEGORIES) {
     const option = element(doc, 'option', category);
@@ -70,7 +70,7 @@ export function mountToolTraceability(container, repository, { today } = {}) {
     return node;
   }
   function chip(item, kind, choose, disabled = false) {
-    const node = button(item.name, choose, 'tt-chip');
+    const node = button(item.name, choose, 'ttr-chip');
     node.disabled = disabled;
     node.title = item.name + ' · ' + item.id;
     node.draggable = !disabled;
@@ -94,7 +94,7 @@ export function mountToolTraceability(container, repository, { today } = {}) {
     for (const role of ['Team Leader', 'Team Member']) {
       const people = snapshot.personnel.filter(person => person.active && person.role === role);
       panel.append(element(doc, 'h3', role + 's (' + people.length + ')'));
-      const group = element(doc, 'div', '', 'tt-chips');
+      const group = element(doc, 'div', '', 'ttr-chips');
       for (const person of people) group.append(chip(person, role, () => choosePerson(person)));
       panel.append(group);
     }
@@ -106,7 +106,7 @@ export function mountToolTraceability(container, repository, { today } = {}) {
     const visible = filtered.slice(0, limit);
     for (const type of ['Tool', 'Equipment']) {
       panel.append(element(doc, 'h3', type + (type === 'Tool' ? 's' : '') + ' (' + filtered.filter(tool => tool.itemType === type).length + ')'));
-      const group = element(doc, 'div', '', 'tt-chips');
+      const group = element(doc, 'div', '', 'ttr-chips');
       for (const tool of visible.filter(item => item.itemType === type)) {
         const node = chip(tool, 'tool', () => chooseTool(tool), tool.availability !== 'Available' || tool.stockQuantity < 1);
         node.dataset.availability = tool.availability;
@@ -123,7 +123,7 @@ export function mountToolTraceability(container, repository, { today } = {}) {
     if (!ids.length) target.append(element(doc, 'span', empty));
     for (const id of ids) {
       const item = items.find(row => row.id === id);
-      const node = button((item?.name ?? 'Unavailable selection') + ' ×', () => { remove(id); renderDraft(); }, 'tt-chip');
+      const node = button((item?.name ?? 'Unavailable selection') + ' ×', () => { remove(id); renderDraft(); }, 'ttr-chip');
       node.setAttribute('aria-label', 'Remove ' + (item?.name ?? id));
       target.append(node);
     }
@@ -146,9 +146,9 @@ export function mountToolTraceability(container, repository, { today } = {}) {
     const metrics = dashboardMetrics(snapshot);
     slot('metrics').replaceChildren();
     for (const [key, label] of [['total','Total tools'],['available','Available'],['inUse','In use'],['active','Active requests'],['returned','Returned']]) {
-      const card = element(doc, 'div', '', 'tt-metric');
+      const card = element(doc, 'div', '', 'ttr-metric');
       card.dataset.metric = key;
-      card.append(element(doc, 'span', label), element(doc, 'strong', String(metrics[key])));
+      card.append(element(doc, 'span', label), element(doc, 'strong', loaded ? String(metrics[key]) : '—'));
       slot('metrics').append(card);
     }
   }
@@ -157,9 +157,9 @@ export function mountToolTraceability(container, repository, { today } = {}) {
     slot('inspection-count').textContent = String(returned.length);
     slot('inspections').replaceChildren();
     for (const tool of returned) {
-      const row = element(doc, 'div', '', 'tt-record');
+      const row = element(doc, 'div', '', 'ttr-record');
       row.append(element(doc, 'strong', tool.name), element(doc, 'p', tool.itemType + ' · ' + (tool.category ?? 'Uncategorized')));
-      row.append(element(doc, 'span', 'Inspection pending', 'tt-pending'));
+      row.append(element(doc, 'span', 'Inspection pending', 'ttr-pending'));
       slot('inspections').append(row);
     }
     if (!returned.length) slot('inspections').append(element(doc, 'p', 'No items awaiting inspection.'));
@@ -175,11 +175,12 @@ export function mountToolTraceability(container, repository, { today } = {}) {
     }
     const target = slot('requests');
     target.replaceChildren();
-    const rows = snapshot.requests.filter(request => (!personalOnly || request.isMine === true) &&
+    const source = personalOnly ? (snapshot.myRequests ?? snapshot.requests.filter(request => repository.mode === 'fixture' && request.isMine === true)) : snapshot.requests;
+    const rows = source.filter(request =>
       (requestFilter === 'All' || request.requestStatus === requestFilter || request.extensionState === requestFilter || displayStatus(request, today) === requestFilter));
     for (const request of rows) {
       const status = displayStatus(request, today);
-      const record = element(doc, 'article', '', 'tt-record');
+      const record = element(doc, 'article', '', 'ttr-record');
       record.dataset.status = status;
       record.append(element(doc, 'strong', request.reference + ' · ' + status));
       record.append(element(doc, 'p', (request.tools?.linkedItems ?? []).map(tool => tool.name ?? tool.id).join(' · ')));
@@ -209,6 +210,8 @@ export function mountToolTraceability(container, repository, { today } = {}) {
       if (abort.signal.aborted) return;
       slot('notice').textContent = error.message || 'Could not load Tool Traceability.';
       loaded = false;
+      snapshot = { tools: [], personnel: [], requests: [], myRequests: [] };
+      render();
     } finally {
       if (!abort.signal.aborted) {
         busy = false;
@@ -236,7 +239,7 @@ export function mountToolTraceability(container, repository, { today } = {}) {
   for (const key of ['search','category']) input(key).addEventListener('input', () => { limit = 50; renderCatalog(); }, options);
   action('more').addEventListener('click', () => { limit += 50; renderCatalog(); }, options);
   action('refresh').addEventListener('click', refresh, options);
-  action('my').hidden = repository.mode !== 'fixture';
+  action('my').hidden = false;
   action('my').addEventListener('click', () => { personalOnly = !personalOnly; requestFilter = 'All'; renderLedger(); }, options);
   root.querySelector('form').addEventListener('submit', event => {
     event.preventDefault();
