@@ -45,3 +45,16 @@ test('profile editor has accessible save and crop controls with safe text',()=>{
  const source=readFileSync('frontend/profile-avatar.js','utf8');
  assert.doesNotMatch(source,/storage\/v1\/object|rest\/v1\/rpc|fetch\(/);
 });
+
+test('account reference upload retains the actual native control and crop/save actions',()=>{
+ const html=avatarPreviewMarkup('EO',{accountReference:true});
+ assert.match(html,/Profile photo/);
+ assert.match(html,/class="account-file-picker"/);
+ assert.match(html,/for="settings-avatar-file">Choose file/);
+ assert.match(html,/id="settings-avatar-file" type="file"/);
+ assert.match(html,/data-avatar-filename>No file chosen/);
+ assert.match(html,/JPEG, PNG or WebP · up to 5 MB/);
+ assert.match(html,/data-avatar-save disabled>Save photo/);
+ assert.match(html,/data-avatar-crop hidden/);
+ assert.match(html,/data-avatar-remove hidden/);
+});

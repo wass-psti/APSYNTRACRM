@@ -9343,6 +9343,274 @@ html[data-aps-monday-theme="dark"] .ws02-invite-state.is-declined{background:#48
  }
 }
 
+/* Account reference 2026-11-29: scoped, responsive and theme-aware. */
+#app .shell:has(>.aps-settings-shell){
+ --ar-bg:#f4f5f9;--ar-card:#fff;--ar-ink:#191e3b;--ar-muted:#606a7e;
+ --ar-border:#e1e4ed;--ar-control:#cbd2df;--ar-accent:#4c34d9;--ar-selected:#ede9fb;
+ --ar-file:#f4f5f9;--ar-success-bg:#d9f2e8;--ar-success:#08674d;
+ --ar-warn-bg:#fff8e8;--ar-warn-border:#efc56d;--ar-warn:#865000;
+ --ar-danger:#c82020;--ar-save:#5845d8;--ar-save-disabled:#c1b5ef;
+ background:var(--ar-bg);
+}
+html[data-aps-monday-theme="dark"] #app .shell:has(>.aps-settings-shell){
+ --ar-bg:#101223;--ar-card:#171a31;--ar-ink:#eeeefc;--ar-muted:#a8afcd;
+ --ar-border:#2d3154;--ar-control:#3b4272;--ar-accent:#b8aaff;--ar-selected:#2a2748;
+ --ar-file:#1e2140;--ar-success-bg:#1a3741;--ar-success:#65e2b4;
+ --ar-warn-bg:#2a2935;--ar-warn-border:#635018;--ar-warn:#f0cc78;
+ --ar-danger:#ff8585;--ar-save:#5c4fc4;--ar-save-disabled:#36346c;
+}
+#app .shell>.main.aps-settings-shell{
+ background:var(--ar-bg)!important;color:var(--ar-ink)!important;
+}
+#app .shell>.main.aps-settings-shell>.topbar{
+ min-height:53px;height:53px;padding:0 26px;background:var(--ar-card)!important;
+ border-bottom:1px solid var(--ar-border)!important;box-shadow:none;
+}
+#app .shell>.main.aps-settings-shell>.topbar .breadcrumb{color:var(--ar-muted);font-size:13px;gap:4px}
+#app .shell>.main.aps-settings-shell>.topbar .breadcrumb strong{color:var(--ar-ink);font-weight:650}
+#app .shell>.main.aps-settings-shell>.topbar .top-avatar{
+ width:33px;height:33px;border-radius:50%;background:linear-gradient(135deg,#5940cb,#3951d1);
+ color:white;box-shadow:none;
+}
+#app .shell>.main.aps-settings-shell>.main-content{
+ width:100%;max-width:none;margin:0;padding:26px 30px 38px!important;
+}
+#app .main.aps-settings-shell .aps-settings .account-reference{color:var(--ar-ink);font-size:14px;line-height:1.35;min-width:0}
+#app .main.aps-settings-shell .aps-settings .account-heading{margin:0 0 22px}
+#app .main.aps-settings-shell .aps-settings .account-heading h1{
+ margin:0 0 3px;color:var(--ar-ink);font-size:26px;line-height:1.25;font-weight:750;letter-spacing:-.35px;
+}
+#app .main.aps-settings-shell .aps-settings .account-heading p{margin:0;color:var(--ar-muted);font-size:14px}
+#app .main.aps-settings-shell .aps-settings .account-layout{
+ display:grid;grid-template-columns:172px minmax(0,735px);gap:26px;align-items:start;min-width:0;
+}
+#app .main.aps-settings-shell .aps-settings .account-sections{
+ display:flex;flex-direction:column;gap:4px;position:sticky;top:12px;min-width:0;
+}
+#app .main.aps-settings-shell .aps-settings .account-sections button{
+ display:flex;align-items:center;text-align:left;justify-content:flex-start;min-height:38px;padding:8px 13px;
+ margin:0;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--ar-muted);
+ font:inherit;font-weight:500;box-shadow:none;cursor:pointer;
+}
+#app .main.aps-settings-shell .aps-settings .account-sections button:hover,
+#app .main.aps-settings-shell .aps-settings .account-sections button[aria-current="true"]{
+ background:var(--ar-selected);color:var(--ar-accent);font-weight:650;
+}
+#app .main.aps-settings-shell .aps-settings .account-cards{display:grid;gap:17px;min-width:0}
+#app .main.aps-settings-shell .aps-settings .account-cards>:is(section,div,details){min-width:0;scroll-margin-top:18px}
+#app .main.aps-settings-shell .aps-settings .account-card,
+#app .main.aps-settings-shell .aps-settings .account-photo .settings-avatar-editor,
+#app .main.aps-settings-shell .aps-settings .account-diagnostics{
+ background:var(--ar-card)!important;color:var(--ar-ink)!important;
+ border:1px solid var(--ar-border)!important;border-radius:14px;box-shadow:none!important;
+ overflow:hidden;margin:0;min-width:0;
+}
+#app .main.aps-settings-shell .aps-settings .account-identity{
+ display:flex;align-items:center;gap:18px;padding:24px 23px;min-width:0;
+}
+#app .main.aps-settings-shell .aps-settings .account-avatar,
+#app .main.aps-settings-shell .aps-settings .account-photo .settings-avatar-preview{
+ position:relative;display:grid;place-items:center;flex:0 0 69px;width:69px;height:69px;aspect-ratio:1;
+ border:0;outline:0;border-radius:50%;overflow:hidden;color:white;
+ background:linear-gradient(135deg,#5940cb,#3951d1);font-size:23px;font-weight:650;box-shadow:none;
+}
+#app .main.aps-settings-shell .aps-settings .account-avatar img{
+ position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;
+}
+#app .main.aps-settings-shell .aps-settings .account-identity-copy{min-width:0}
+#app .main.aps-settings-shell .aps-settings .account-identity h2{
+ color:var(--ar-ink);font-size:20px;line-height:1.2;font-weight:750;margin:0 0 2px;overflow-wrap:anywhere;
+}
+#app .main.aps-settings-shell .aps-settings .account-identity p{color:var(--ar-muted);margin:0;font-size:14px;overflow-wrap:anywhere}
+#app .main.aps-settings-shell .aps-settings .account-badges{display:flex;flex-wrap:wrap;gap:7px;margin-top:7px}
+#app .main.aps-settings-shell .aps-settings :is(.account-status,.account-verified){
+ display:inline-flex;align-items:center;gap:4px;white-space:nowrap;border-radius:999px;
+ padding:3px 10px;font-size:12px;font-weight:650;line-height:1.35;
+ background:var(--ar-selected);color:var(--ar-accent);
+}
+#app .main.aps-settings-shell .aps-settings .account-status.is-active{background:var(--ar-success-bg);color:var(--ar-success)}
+#app .main.aps-settings-shell .aps-settings .account-row{
+ display:flex;align-items:center;justify-content:space-between;gap:13px;min-width:0;
+ padding:13px 23px;border-top:1px solid var(--ar-border);min-height:61px;color:var(--ar-ink);
+}
+#app .main.aps-settings-shell .aps-settings .account-row-copy{min-width:0;flex:1;overflow-wrap:anywhere}
+#app .main.aps-settings-shell .aps-settings .account-row-copy>span,
+#app .main.aps-settings-shell .aps-settings .account-row-copy small{
+ display:block;font-size:12px;color:var(--ar-muted);line-height:1.4;font-weight:400;
+}
+#app .main.aps-settings-shell .aps-settings .account-row-copy strong{
+ display:block;font-size:14px;font-weight:650;color:var(--ar-ink);line-height:1.35;overflow-wrap:anywhere;
+}
+#app .main.aps-settings-shell .aps-settings .account-name-editor.settings-profile-editor{
+ margin:0;padding:0;border:0;border-radius:0;background:transparent!important;box-shadow:none;
+}
+#app .main.aps-settings-shell .aps-settings .account-name-editor form{padding:0 23px 16px;color:var(--ar-ink)}
+#app .main.aps-settings-shell .aps-settings .account-button{
+ display:inline-flex;flex:none;align-items:center;justify-content:center;padding:8px 15px;min-height:38px;
+ border:1px solid var(--ar-control)!important;border-radius:10px;color:var(--ar-ink)!important;
+ background:var(--ar-card)!important;font-size:13px;font-weight:650;line-height:1.3;
+ margin:0;box-shadow:none!important;cursor:pointer;
+}
+#app .main.aps-settings-shell .aps-settings .account-button:hover{background:var(--ar-file)!important}
+#app .main.aps-settings-shell .aps-settings .account-button.account-signout{
+ color:var(--ar-danger)!important;border-color:var(--ar-danger)!important;
+}
+#app .main.aps-settings-shell .aps-settings .account-photo .settings-avatar-editor{padding:18px 23px 19px}
+#app .main.aps-settings-shell .aps-settings .account-photo .settings-avatar-editor-head h4,
+#app .main.aps-settings-shell .aps-settings .account-security>h2{
+ font-size:16px;font-weight:750;color:var(--ar-ink)!important;line-height:1.3;margin:0;
+}
+#app .main.aps-settings-shell .aps-settings .account-photo .settings-avatar-layout{
+ display:grid;grid-template-columns:69px minmax(0,1fr) auto;grid-template-rows:auto auto;
+ align-items:start;column-gap:17px;row-gap:5px;margin-top:16px;
+}
+#app .main.aps-settings-shell .aps-settings .account-photo .settings-avatar-controls{display:contents}
+#app .main.aps-settings-shell .aps-settings .account-photo .settings-avatar-file-label{
+ position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;
+}
+#app .main.aps-settings-shell .aps-settings .account-photo #settings-avatar-file{
+ grid-column:2;grid-row:1;width:100%;min-width:0;min-height:70px;margin:0;
+ padding:15px;border:1px dashed var(--ar-control)!important;border-radius:13px;
+ background:var(--ar-file)!important;color:var(--ar-muted)!important;font:inherit;font-size:13px;
+}
+#app .main.aps-settings-shell .aps-settings .account-photo #settings-avatar-file::file-selector-button{
+ border:1px solid var(--ar-control);border-radius:10px;padding:10px 15px;margin-right:13px;
+ background:var(--ar-card);color:var(--ar-muted);font:inherit;font-weight:650;cursor:pointer;
+}
+#app .main.aps-settings-shell .aps-settings .account-photo .settings-avatar-controls small{
+ grid-column:2;grid-row:2;font-size:12px;color:var(--ar-muted)!important;
+}
+#app .main.aps-settings-shell .aps-settings .account-photo .settings-avatar-actions{
+ grid-column:3;grid-row:1;display:flex;flex-direction:column;align-items:stretch;gap:6px;margin:2px 0 0;
+}
+#app .main.aps-settings-shell .aps-settings .account-photo .settings-avatar-actions button{
+ min-height:38px;padding:8px 15px;border-radius:10px;font-size:13px;font-weight:650;
+}
+#app .main.aps-settings-shell .aps-settings .account-photo [data-avatar-save]{
+ color:#fff!important;background:var(--ar-save)!important;border:0;box-shadow:none;
+}
+#app .main.aps-settings-shell .aps-settings .account-photo [data-avatar-save]:disabled{
+ background:var(--ar-save-disabled)!important;opacity:1;cursor:not-allowed;
+}
+#app .main.aps-settings-shell .aps-settings .account-photo .settings-avatar-crop{grid-column:2/-1;grid-row:3}
+#app .main.aps-settings-shell .aps-settings .account-photo .settings-avatar-gate{
+ background:var(--ar-warn-bg)!important;border:1px solid var(--ar-warn-border)!important;
+ color:var(--ar-warn)!important;border-radius:10px;padding:8px 13px;margin:15px 0 0;
+ font-size:12px;line-height:1.45;box-shadow:none;
+}
+#app .main.aps-settings-shell .aps-settings .account-security>h2{padding:18px 23px 7px}
+#app .main.aps-settings-shell .aps-settings .account-password>summary{cursor:pointer;list-style:none}
+#app .main.aps-settings-shell .aps-settings .account-password>summary::-webkit-details-marker{display:none}
+#app .main.aps-settings-shell .aps-settings .account-password .settings-password-form{
+ margin:0;padding:16px 23px 20px;background:transparent!important;border:0;box-shadow:none;
+}
+#app .main.aps-settings-shell .aps-settings .account-diagnostics>summary{padding:12px 23px;color:var(--ar-muted);cursor:pointer}
+#app .main.aps-settings-shell .aps-settings .account-diagnostics-content{padding:0 16px 16px}
+#app .main.aps-settings-shell .aps-settings .account-reference :is(button,summary,input,a):focus-visible{
+ outline:2px solid var(--ar-accent);outline-offset:2px;
+}
+#app .main.aps-settings-shell .aps-settings .account-mobile-header{display:none}
+@media(min-width:811px){
+ #app .shell:has(>.aps-settings-shell)>.aps-sidebar{background:var(--ar-card)!important;color:var(--ar-ink)!important;border-color:var(--ar-border)!important}
+}
+@media(max-width:810px){
+ #app .shell.apsm-shell:has(>.aps-settings-shell)>.apsm-app-header{display:none!important}
+ #app .shell>.main.aps-settings-shell>.main-content{padding:0 16px 32px!important}
+ #app .main.aps-settings-shell .aps-settings .account-mobile-header{
+  display:grid;grid-template-columns:36px 1fr 36px;align-items:center;gap:10px;height:58px;
+  margin:0 -16px 20px;padding:0 16px;background:var(--ar-card);border-bottom:1px solid var(--ar-border);
+  color:var(--ar-ink);position:relative;z-index:5;
+ }
+ #app .main.aps-settings-shell .aps-settings .account-mobile-header>strong{font-size:16px;text-align:center}
+ #app .main.aps-settings-shell .aps-settings .account-mobile-header>.account-avatar{width:36px;height:36px;font-size:13px}
+ #app .main.aps-settings-shell .aps-settings .account-mobile-menu>summary{
+  list-style:none;display:grid;place-items:center;width:36px;height:44px;cursor:pointer;
+ }
+ #app .main.aps-settings-shell .aps-settings .account-mobile-menu>summary::-webkit-details-marker{display:none}
+ #app .main.aps-settings-shell .aps-settings .account-mobile-menu-content{
+  position:absolute;top:58px;left:0;right:0;padding:12px 16px;max-height:75vh;overflow:auto;
+  background:var(--ar-card);border-bottom:1px solid var(--ar-border);box-shadow:0 8px 20px #0002;
+ }
+ #app .main.aps-settings-shell .aps-settings .account-mobile-menu-content>nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+ #app .main.aps-settings-shell .aps-settings .account-mobile-menu-content>nav :is(a,button){padding:8px 10px;color:var(--ar-ink);border:1px solid var(--ar-border);border-radius:8px}
+ #app .main.aps-settings-shell .aps-settings .account-heading{margin:0 0 16px}
+ #app .main.aps-settings-shell .aps-settings .account-heading h1{font-size:26px}
+ #app .main.aps-settings-shell .aps-settings .account-layout{display:block}
+ #app .main.aps-settings-shell .aps-settings .account-sections{position:static;flex-direction:row;gap:8px;margin:0 0 16px}
+ #app .main.aps-settings-shell .aps-settings .account-sections button{
+  justify-content:center;border:1px solid var(--ar-border);border-radius:999px;min-height:42px;padding:8px 16px;
+ }
+ #app .main.aps-settings-shell .aps-settings .account-sections button[aria-current="true"]{border-color:transparent}
+ #app .main.aps-settings-shell .aps-settings .account-cards{gap:19px}
+ #app .main.aps-settings-shell .aps-settings .account-identity{flex-direction:column;align-items:flex-start;gap:18px;padding:20px 17px}
+ #app .main.aps-settings-shell .aps-settings .account-identity h2{font-size:21px}
+ #app .main.aps-settings-shell .aps-settings .account-identity>.account-avatar,
+ #app .main.aps-settings-shell .aps-settings .account-photo .settings-avatar-preview{width:76px;height:76px;flex-basis:76px;font-size:25px}
+ #app .main.aps-settings-shell .aps-settings .account-row{padding:15px 17px;min-height:72px}
+ #app .main.aps-settings-shell .aps-settings .account-row-copy>span,
+ #app .main.aps-settings-shell .aps-settings .account-row-copy small{font-size:13px}
+ #app .main.aps-settings-shell .aps-settings .account-row-copy strong{font-size:15px}
+ #app .main.aps-settings-shell .aps-settings .account-button{min-height:46px;padding:10px 17px;font-size:14px}
+ #app .main.aps-settings-shell .aps-settings .account-photo .settings-avatar-editor{padding:17px}
+ #app .main.aps-settings-shell .aps-settings .account-photo .settings-avatar-layout{display:flex;flex-direction:column;align-items:stretch;gap:9px;margin-top:17px}
+ #app .main.aps-settings-shell .aps-settings .account-photo .settings-avatar-preview{margin-bottom:9px}
+ #app .main.aps-settings-shell .aps-settings .account-photo #settings-avatar-file{min-height:108px;padding:16px}
+ #app .main.aps-settings-shell .aps-settings .account-photo #settings-avatar-file::file-selector-button{display:block;width:100%;margin:0 0 12px;min-height:46px;text-align:center}
+ #app .main.aps-settings-shell .aps-settings .account-photo .settings-avatar-actions{margin-top:8px}
+ #app .main.aps-settings-shell .aps-settings .account-photo .settings-avatar-actions button{min-height:50px;font-size:14px}
+ #app .main.aps-settings-shell .aps-settings .account-photo .settings-avatar-controls small,
+ #app .main.aps-settings-shell .aps-settings .account-photo .settings-avatar-gate{font-size:13px}
+ #app .main.aps-settings-shell .aps-settings .account-security>h2{padding:18px 17px 5px}
+ #app .main.aps-settings-shell .aps-settings .account-password .settings-password-form,
+ #app .main.aps-settings-shell .aps-settings .account-name-editor form{padding:14px 17px}
+}
+@media(max-width:360px){
+ #app .main.aps-settings-shell .aps-settings .account-sections button{padding-inline:12px}
+ #app .main.aps-settings-shell .aps-settings .account-row{gap:7px}
+ #app .main.aps-settings-shell .aps-settings .account-button{padding-inline:10px}
+}
+
+/* Reference file chooser keeps the native, keyboard-accessible file control. */
+#app .main.aps-settings-shell .aps-settings .account-photo .account-file-picker{
+ position:relative;grid-column:2;grid-row:1;display:flex;align-items:center;gap:13px;
+ padding:15px;min-height:70px;min-width:0;border:1px dashed var(--ar-control);
+ border-radius:13px;background:var(--ar-file);color:var(--ar-muted);
+}
+#app .main.aps-settings-shell .aps-settings .account-photo .account-file-picker label{
+ display:flex;align-items:center;justify-content:center;flex:none;min-height:38px;
+ border:1px solid var(--ar-control);border-radius:10px;padding:8px 15px;
+ color:var(--ar-muted);background:var(--ar-card);font-size:13px;font-weight:650;
+}
+#app .main.aps-settings-shell .aps-settings .account-photo .account-file-picker [data-avatar-filename]{
+ font-size:13px;overflow-wrap:anywhere;min-width:0;
+}
+#app .main.aps-settings-shell .aps-settings .account-photo .account-file-picker #settings-avatar-file{
+ position:absolute;inset:0;opacity:0;cursor:pointer;min-height:0;height:100%;width:100%;padding:0;margin:0;z-index:1;
+}
+#app .main.aps-settings-shell .aps-settings .account-photo .account-file-picker:focus-within{
+ outline:2px solid var(--ar-accent);outline-offset:2px;
+}
+#app .main.aps-settings-shell .aps-settings .account-photo .account-file-picker:has(input:disabled){opacity:.65}
+#app .shell>.main.aps-settings-shell>.topbar :is(.top-pill,.aps-sync,.topbar-signout,.ws01-topbar-launch){display:none}
+@media(min-width:811px){
+ #app#app .shell:not(.sidebar-user-collapsed):has(>.aps-settings-shell){grid-template-columns:228px minmax(0,1fr)}
+ #app#app .shell.sidebar-user-collapsed:has(>.aps-settings-shell){grid-template-columns:69px minmax(0,1fr)}
+ #app#app .shell:has(>.aps-settings-shell)>.aps-monday-rail{display:none}
+ #app#app .shell:has(>.aps-settings-shell)>.aps-sidebar{grid-column:1;min-width:0;width:auto}
+ #app#app .shell:has(>.aps-settings-shell)>.main{grid-column:2;min-width:0}
+ #app#app .shell:has(>.aps-settings-shell)>.aps-sidebar :is(.brand-text,.nav-link,.workspace-name){color:var(--ar-ink)}
+ #app#app .shell:has(>.aps-settings-shell)>.aps-sidebar :is(.side-section,.workspace-sub){color:var(--ar-muted)}
+ #app#app .shell:has(>.aps-settings-shell)>.aps-sidebar .nav-link.active{background:var(--ar-selected);color:var(--ar-accent)}
+}
+@media(max-width:810px){
+ #app .main.aps-settings-shell .aps-settings .account-photo .account-file-picker{
+  flex-direction:column;align-items:stretch;gap:12px;padding:16px;min-height:108px;
+ }
+ #app .main.aps-settings-shell .aps-settings .account-photo .account-file-picker label{min-height:48px}
+ #app .main.aps-settings-shell .aps-settings .account-sections{position:sticky;top:0;background:var(--ar-bg);z-index:2;padding-block:4px}
+ #app .main.aps-settings-shell .aps-settings .account-cards>:is(section,div,details){scroll-margin-top:60px}
+}
+
 /* frontend/pages-acceptance-experience.css */
 /* CP-PAGES-VIS01 — route-scoped, presentation-only Pages acceptance experience. */
 #app .aps-pages-shell{

@@ -163,9 +163,9 @@ export async function mountAvatarImages(container,client,path,userId,{loadTimeou
  await Promise.all(pending);
  return result;
 }
-export function avatarPreviewMarkup(initials){
+export function avatarPreviewMarkup(initials,{accountReference=false}={}){
  const fallback=escapeHtml(initials||'U');
- return '<section class="settings-avatar-editor" aria-labelledby="settings-avatar-heading">'+
+ const markup='<section class="settings-avatar-editor" aria-labelledby="settings-avatar-heading">'+
   '<div class="settings-avatar-editor-head"><div><h4 id="settings-avatar-heading">Profile picture</h4>'+
   '<p>Choose a photo, adjust its crop, and save it to your account.</p></div></div>'+
   '<div class="settings-avatar-layout"><div class="settings-avatar-preview" aria-label="Profile picture preview">'+
@@ -187,12 +187,21 @@ export function avatarPreviewMarkup(initials){
   '<p class="settings-avatar-status" data-avatar-status role="status" aria-live="polite"></p>'+
   '<p class="settings-avatar-gate">Photos are private. Only you and active members of a shared workspace can view your profile picture. Profile changes remain separate from account roles and permissions.</p>'+
   '</section>';
+ if(!accountReference)return markup;
+ return markup.replace('Profile picture</h4>','Profile photo</h4>')
+  .replace('<p>Choose a photo, adjust its crop, and save it to your account.</p>','')
+  .replace('<label for="settings-avatar-file" class="settings-avatar-file-label">Choose a photo</label><input id="settings-avatar-file" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="settings-avatar-guidance"/>',
+   '<div class="account-file-picker"><label for="settings-avatar-file">Choose file</label><input id="settings-avatar-file" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="settings-avatar-guidance"/><span data-avatar-filename>No file chosen</span></div>')
+  .replace('JPEG, PNG or WebP · Up to 5 MB · Saved as a 256 × 256 WebP image.','JPEG, PNG or WebP · up to 5 MB')
+  .replace('Save profile picture</button>','Save photo</button>')
+  .replace('Photos are private. Only you and active members of a shared workspace can view your profile picture. Profile changes remain separate from account roles and permissions.','Photos are private. Only you and active members of your workspace can see yours.');
 }
 export function mountAvatarPreview(container,{client,userId,currentPath,onSaved,onBusyChange}={}){
  releasePreview();
  const section=container?.querySelector('.settings-avatar-editor');
  if(!section)return;
  const input=section.querySelector('#settings-avatar-file');
+ const filename=section.querySelector('[data-avatar-filename]');
  const image=section.querySelector('[data-avatar-image]');
  const currentImage=section.querySelector('[data-avatar-current]');
  const initials=section.querySelector('[data-avatar-initials]');
@@ -217,7 +226,7 @@ export function mountAvatarPreview(container,{client,userId,currentPath,onSaved,
  };
  const reset=()=>{
   sequence++;selected=null;previewReady=false;releasePreview();
-  input.value='';crop.hidden=true;clear.hidden=true;save.disabled=true;
+  input.value='';if(filename)filename.textContent='No file chosen';crop.hidden=true;clear.hidden=true;save.disabled=true;
   restoreCurrent();status.textContent='';
   for(const slider of sliders)slider.value=slider.id==='settings-avatar-zoom'?'100':'50';
  };
@@ -247,6 +256,7 @@ export function mountAvatarPreview(container,{client,userId,currentPath,onSaved,
  };
  input.addEventListener('change',()=>{
   selected=input.files?.[0]||null;
+  if(filename)filename.textContent=selected?.name||'No file chosen';
   if(!selected){reset();return;}
   void update();
  });
