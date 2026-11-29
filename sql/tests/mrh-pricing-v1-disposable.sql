@@ -16,14 +16,14 @@ begin
  with expected as (
   select m.*,f.usd,f.eur,
    round(m.buying_price*case m.currency when 'USD' then f.usd when 'EUR' then f.eur else 1 end,2) php,
-   round(m.shipping_cost*case m.currency when 'USD' then f.usd when 'EUR' then f.eur else 1 end,2) ship_php
+   round(m.shipping_cost*case m.shipping_currency when 'USD' then f.usd when 'EUR' then f.eur else 1 end,2) ship_php
   from material_sourcing.materials m join material_sourcing.fx_snapshots f on f.id=m.fx_snapshot_id
   where m.id like 'crm04b1-%'
  ), calculated as (
   select e.*,
-   e.php+e.shipping_cost landed,
-   case e.source_type when 'Local' then (e.php+e.shipping_cost)*1.30
-    when 'Import' then (e.php+e.shipping_cost)*1.30*1.30 else null end selling
+   e.php+e.ship_php landed,
+   case e.source_type when 'Local' then e.landed*1.30
+    when 'Import' then e.landed*1.30*1.30 else null end selling
   from expected e
  ), compared as (
   select c.*,private.mrh_calculate_pricing_v1(jsonb_build_object(
@@ -55,7 +55,7 @@ declare
  field text;
 begin
  result:=private.mrh_calculate_pricing_v1(base);
- if result->'costs' is distinct from '{"php":"7757.20","shipPhp":"1289.00","landed":"7777.2","totalLanded":"31108.8","selling":"13143.468","vatIn":"58882.73664"}'::jsonb then
+ if result->'costs' is distinct from '{"php":"7757.20","shipPhp":"1289.00","landed":"9046.2","totalLanded":"36184.8","selling":"15288.078","vatIn":"68490.58944"}'::jsonb then
   raise exception 'Reference amounts mismatch: %',result;end if;
  n:=n+1;
  foreach field in array array['quantity','buyingPrice','currency','shipping','shipCurrency','usd','eur'] loop
@@ -90,7 +90,7 @@ begin
  ) as v(source,expected) loop
   result:=private.mrh_calculate_pricing_v1(base||jsonb_build_object('source',example.source));
   if result->>'status' is distinct from 'partial' or result->>'sourceStatus' is distinct from example.expected
-   or result->'costs'->>'totalLanded' is distinct from '31108.8'
+   or result->'costs'->>'totalLanded' is distinct from '36184.8'
    or result->'costs'->'selling' is distinct from 'null'::jsonb or result->'costs'->'vatIn' is distinct from 'null'::jsonb then raise exception 'Source classification %',result;end if;
   n:=n+1;
  end loop;
