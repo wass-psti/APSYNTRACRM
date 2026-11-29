@@ -7,7 +7,7 @@ const money=value=>{
  if(!decimal(value))return '—';
  const [whole,raw='']=value.split('.');
  const fraction=raw.replace(/0+$/,'').padEnd(2,'0');
- return '₱'+whole.replace(/\\B(?=(\\d{3})+(?!\\d))/g,',')+'.'+fraction;
+ return '₱'+whole.replace(/\B(?=(\d{3})+(?!\d))/g,',')+'.'+fraction;
 };
 const keys=['php','shipPhp','landed','totalLanded','selling','vatIn'];
 export function validateBoardPricing(data,{boardId,workspaceId}){
