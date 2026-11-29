@@ -21,14 +21,18 @@ export function validateBoardPricing(data,{boardId,workspaceId}){
  for(const row of data.rows){
   if(typeof row?.itemId!=='string'||seen.has(row.itemId)||!states.includes(row.state))throw Error('Invalid pricing row');
   seen.add(row.itemId);counts[row.state]++;
+  // Older projections do not include preview fields. Treat them as saved-only
+  // payloads until the 10C RPC is activated; never infer preview values.
+  const previewStatus=row.previewStatus===undefined?null:row.previewStatus;
+  const previewCosts=row.previewCosts===undefined?null:row.previewCosts;
   if(['current','partial'].includes(row.state)){
    if(!row.pricingVersionId||!row.fxSnapshotId||row.formulaVersion!=='mrh-pricing-v1'||
-    !validCosts(row.costs,row.state==='partial')||row.previewStatus!==null||row.previewCosts!==null)throw Error('Invalid saved pricing receipt');
+    !validCosts(row.costs,row.state==='partial')||previewStatus!==null||previewCosts!==null)throw Error('Invalid saved pricing receipt');
   }else{
-   if(row.costs!==null||!['complete','partial','incomplete','invalid','unavailable'].includes(row.previewStatus))throw Error('Invalid preview state');
-   if(['complete','partial'].includes(row.previewStatus)){
-    if(!validCosts(row.previewCosts,row.previewStatus==='partial')||previewFx===null)throw Error('Invalid live preview receipt');
-   }else if(row.previewCosts!==null)throw Error('Unexpected preview costs');
+   if(row.costs!==null||(previewStatus!==null&&!['complete','partial','incomplete','invalid','unavailable'].includes(previewStatus)))throw Error('Invalid preview state');
+   if(['complete','partial'].includes(previewStatus)){
+    if(!validCosts(previewCosts,previewStatus==='partial')||previewFx===null)throw Error('Invalid live preview receipt');
+   }else if(previewCosts!==null)throw Error('Unexpected preview costs');
   }
  }
  if(states.some(k=>counts[k]!==c[k]))throw Error('Invalid coverage distribution');
