@@ -1,0 +1,5 @@
+# CP-TT-CRM-01A.1 conditional activation preflight
+
+Approved blob 184797d2b34c1d2280d780c7a13dd9ceb09d00fa remains unchanged and unapplied. Live preflight identified a return-path custody problem: generic full returns and legacy partial returns can update historical links after the equipment has been reborrowed. Rejected-request resubmission can also reclaim Returned equipment before inspection. Test both original and revised candidates with exact core and lifecycle migrations, numeric ID compatibility, notification and defect triggers, and synthetic identities in separate PostgreSQL 17 databases.
+
+The revised candidate keeps the original atomic reservation functions and corrects generic request closure/resubmission and the legacy partial-return adapter. No migration replay files, production records, roles, grants or frontend write paths are changed. A fresh explicit approval is needed for a revised blob after CI passes. Rollback candidate contains four original function definitions captured from live metadata and compared against source. It is not automatically executable by the deployment workflow. Signed runtime acceptance remains separate.

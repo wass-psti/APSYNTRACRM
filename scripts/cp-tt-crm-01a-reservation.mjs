@@ -10,9 +10,10 @@ function sql(query,{ok=true}={}){
  if(ok&&result.status!==0)throw Error(result.stderr||'psql failed');
  return result;
 }
-function file(path){
- const result=spawnSync('psql',['-X','-q','-v','ON_ERROR_STOP=1','-f',path],{encoding:'utf8'});
+function file(path,variables=[]){
+ const result=spawnSync('psql',['-X','-q','-v','ON_ERROR_STOP=1',...variables,'-f',path],{encoding:'utf8'});
  if(result.status!==0)throw Error(result.stderr);
+ for(const line of result.stderr.split('\n'))if(/NOTICE:.*(?:PASS:|REPRODUCED:)/.test(line))console.log(line);
 }
 function extract(path,name){
  const source=readFileSync(path,'utf8');
@@ -60,7 +61,44 @@ extract('supabase/migrations/20261010014117_tool_traceability_request_roster_aut
 extract(roster,'public.tool_traceability_personnel_list_v2');
 extract('supabase/migrations/20261010004227_tool_traceability_my_requests_native_cp02.sql','public.tool_traceability_list_my_requests_v1');
 
-if(corrected)file('supabase/migration-candidates/cp-tt-crm-01a-atomic-reservation.sql');
+const lifecycle=process.argv.includes('--lifecycle');
+const revised=process.argv.includes('--revised');
+if(lifecycle){
+ const source=readFileSync(runtime,'utf8');
+ const table=source.match(/create table if not exists public\.tool_traceability_notifications\([^\n]+;/i);
+ assert.ok(table);sql(table[0]);
+ extract(runtime,'private.tool_traceability_can_comment');
+ extract(runtime,'public.tool_traceability_return_request');
+ for(const name of [
+ '20261010010519_tool_traceability_partial_return_native_cp04.sql',
+ '20261010015657_tool_traceability_defects_quarantine_inspection_cp07.sql',
+ '20261010151145_tool_traceability_private_notification_inbox_preferences_harden_sender_cp15.sql',
+ '20261010151336_tool_traceability_notification_viewer_readonly_fix_cp15.sql',
+ '20261010152420_tool_traceability_workflow_notification_delivery_cp16.sql',
+ '20261022080839_tt_partial_return_numeric_catalog_identifiers_20261022.sql',
+ '20261022083846_tt_inspection_release_numeric_ids_20261022.sql',
+ '20261022084204_tt_defect_report_numeric_ids_20261022.sql',
+ '20261023053533_tool_traceability_generic_request_extension_guard_20261023.sql',
+ '20261023053905_tool_traceability_private_trigger_execute_hardening_20261023.sql'
+ ])file('supabase/migrations/'+name);
+ sql("insert into public.profiles values('33333333-3333-4333-8333-333333333333','Fixture manager','manager@example.invalid','active','member'); insert into public.workspace_members values('"+workspace+"','33333333-3333-4333-8333-333333333333',true); insert into public.tool_traceability_memberships(workspace_id,user_id,role) values('"+workspace+"','33333333-3333-4333-8333-333333333333','ADMIN')");
+}
+let rollbackBaseline;
+function functionMetadata(){
+ return JSON.parse(sql("select jsonb_agg(jsonb_build_object('schema',n.nspname,'name',p.proname,'args',pg_get_function_identity_arguments(p.oid),'owner',pg_get_userbyid(p.proowner),'acl',p.proacl::text,'definition',pg_get_functiondef(p.oid)) order by n.nspname,p.proname) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where (n.nspname='private' and p.proname='tool_traceability_recalc_inventory') or (n.nspname='public' and p.proname in ('tool_traceability_create_request','tool_traceability_update_request','tool_traceability_return_request'))").stdout.trim());
+}
+function onlyAcl(rows){return rows.map(({definition,...metadata})=>metadata);}
+if(lifecycle){
+ // Reproduce the inspected production execution grants in the disposable DB.
+ sql("revoke all on function private.tool_traceability_recalc_inventory(uuid,text),public.tool_traceability_create_request(uuid,jsonb),public.tool_traceability_update_request(uuid,text,jsonb,bigint),public.tool_traceability_return_request(uuid,text,jsonb,boolean,date,bigint) from public,anon,authenticated; grant execute on function public.tool_traceability_create_request(uuid,jsonb),public.tool_traceability_update_request(uuid,text,jsonb,bigint),public.tool_traceability_return_request(uuid,text,jsonb,boolean,date,bigint) to authenticated");
+ rollbackBaseline=functionMetadata();
+ assert.equal(rollbackBaseline.length,4);
+}
+if(corrected)file(revised?'supabase/migration-candidates/cp-tt-crm-01a1-atomic-custody.sql':'supabase/migration-candidates/cp-tt-crm-01a-atomic-reservation.sql');
+if(lifecycle){
+ assert.deepEqual(onlyAcl(functionMetadata()),onlyAcl(rollbackBaseline));
+ console.log('PASS: candidate preserves four function signatures, owners and execute ACLs');
+}
 sql("insert into public.tool_traceability_tools(id,workspace_id,name,creator_user_id) select id,'"+workspace+"',id,'"+actors[0]+"' from unnest(array['fixture-resubmit','fixture-reserve','fixture-rollback-a','fixture-rollback-z','fixture-multi-a','fixture-multi-z']) id");
 function requestId(actor,id,ref){
  const result=sql(query(actor,id,ref));
@@ -127,7 +165,12 @@ if(corrected){
  // A multi-tool failure must roll back the earlier successful claim and request.
  requestId(actors[1],'fixture-rollback-z','FIXTURE-BLOCKED');
  const rollbackFields=JSON.stringify({reference:'FIXTURE-ROLLBACK',name:'Fixture',tools:{linkedItems:[{id:'fixture-rollback-a'},{id:'fixture-rollback-z'}]},_toolQuantities:{'fixture-rollback-a':1,'fixture-rollback-z':1},teamLeader:[{id:'eng-1'}],teamMembers:[]});
+ const deliveryBefore=lifecycle?sql("select (select count(*) from public.tool_traceability_delivery_ledger16)||( ':' )||(select count(*) from public.tool_traceability_notifications)").stdout.trim():null;
  const result=sql("select set_config('test.actor','"+actors[0]+"',false); select public.tool_traceability_create_request_with_team_v2('"+workspace+"','"+rollbackFields+"'::jsonb);",{ok:false});
+ if(lifecycle){
+  assert.equal(sql("select (select count(*) from public.tool_traceability_delivery_ledger16)||( ':' )||(select count(*) from public.tool_traceability_notifications)").stdout.trim(),deliveryBefore);
+  console.log('PASS: failed multi-tool request rolls back real notification delivery and ledger');
+ }
  expectConflict(result);
  assert.equal(activeCount('fixture-rollback-a'),0);
  assert.equal(sql("select availability from public.tool_traceability_tools where id='fixture-rollback-a'").stdout.trim(),'Available');
@@ -145,3 +188,13 @@ for(const actor of actors){
  assert.ok(page.items.every(row=>row.loggedBy[0].id===actor));
 }
 console.log('PASS: My Requests creator scope on two disposable identities');
+
+if(lifecycle){
+ file('sql/tests/cp-tt-crm-01a1-lifecycle.sql',['-v','revised='+String(revised)]);
+ const countSql="select (select count(*) from public.tool_traceability_tools)||( ':' )||(select count(*) from public.tool_traceability_requests)||( ':' )||(select count(*) from public.tool_traceability_request_tools)";
+ const recordCounts=sql(countSql).stdout.trim();
+ file('supabase/migration-candidates/cp-tt-crm-01a1-rollback.sql');
+ assert.deepEqual(functionMetadata(),rollbackBaseline);
+ assert.equal(sql(countSql).stdout.trim(),recordCounts);
+ console.log('PASS: exact preflight rollback restores four original definitions and ACLs without deleting records');
+}
