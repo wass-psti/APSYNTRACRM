@@ -5,7 +5,9 @@ const scope={boardId:'board',workspaceId:'workspace'};
 const costs={php:'0.00',shipPhp:'0.00',landed:'0.00',totalLanded:'0.00',selling:'0.00',vatIn:'0.00'};
 const payload=()=>({...scope,coverage:{total:2,current:1,missing:1,stale:0,partial:0,incomplete:0,unavailable:0},
  totals:{buying:'0.00',shipping:'0.00',landed:'0.00',sellingVatIn:'0.00'},
- rows:[{itemId:'a',state:'current',pricingVersionId:'v',fxSnapshotId:'f',formulaVersion:'mrh-pricing-v1',costs:{...costs}},{itemId:'b',state:'missing',costs:null}],
+ rows:[{itemId:'a',state:'current',pricingVersionId:'v',fxSnapshotId:'f',formulaVersion:'mrh-pricing-v1',costs:{...costs},previewStatus:null,previewCosts:null},
+  {itemId:'b',state:'missing',costs:null,previewStatus:'unavailable',previewCosts:null}],
+ previewFx:null,
  latestFx:{snapshotId:'f',provider:'Synthetic',provenance:'provider_reported',observationRef:'ref',observedAt:'2026-01-01T00:00:00Z',retrievedAt:'2026-01-02T00:00:00Z',usd:'63.72900000',eur:'69.82800000'}});
 test('exact decimal strings and explicit zero are preserved',()=>{
  const p=payload();p.totals.buying='9007199254740993.01';
@@ -62,4 +64,73 @@ test('board pricing projection renders unrounded legacy totals without numeric c
   '₱7,757.20','₱1,420.00','₱9,177.20','₱36,708.80','₱15,509.468','₱69,482.41664'
  ]);
  assert.equal(f.metric.textContent,'₱31,028.80');
+});
+
+
+const boardFx=()=>({
+ boardId:'3419881a-a980-4df4-89de-28a467955148',workspaceId:'workspace',provider:'CRM FOREX board',
+ usd:{itemId:'11111111-1111-4111-8111-111111111111',date:'2026-11-29',rate:'64.25000000'},
+ eur:{itemId:'22222222-2222-4222-8222-222222222222',date:'2026-11-29',rate:'71.49000000'}
+});
+function multiFixture(ids){
+ const rows=ids.map(id=>{
+  const derived=keys.map(msDerived=>node({msDerived}));
+  const state=node();
+  return {element:{dataset:{msItem:id},querySelectorAll:()=>derived,querySelector:()=>state},derived,state};
+ });
+ const metric=node({msFinancialValue:'buying'}),fx=node(),coverage=node();
+ const host={
+  querySelectorAll:s=>s==='tr[data-ms-item]'?rows.map(row=>row.element):s==='[data-ms-financial-value]'?[metric]:[],
+  querySelector:s=>({'[data-ms-fx-summary]':fx,'[data-ms-coverage]':coverage}[s]||null)
+ };
+ return {host,rows,metric,fx,coverage};
+}
+test('live preview payload requires exact FOREX board provenance and decimal strings',()=>{
+ const p=payload();
+ p.rows[1].previewStatus='complete';
+ p.rows[1].previewCosts={...costs};
+ p.previewFx=boardFx();
+ assert.equal(validateBoardPricing(p,scope).rows[1].previewCosts.php,'0.00');
+ for(const corrupt of [
+  value=>{value.previewFx.boardId='other';},
+  value=>{value.previewFx.usd.rate=64.25;},
+  value=>{value.rows[1].previewCosts.php=0;},
+  value=>{value.rows[1].previewCosts=null;},
+  value=>{value.rows[0].previewStatus='complete';value.rows[0].previewCosts={...costs};}
+ ]){
+  const value=payload();value.rows[1].previewStatus='complete';value.rows[1].previewCosts={...costs};value.previewFx=boardFx();
+  corrupt(value);assert.throws(()=>validateBoardPricing(value,scope));
+ }
+});
+test('stale and missing materials display non-persistent previews while totals remain saved-only',()=>{
+ const p=payload();
+ p.coverage={total:4,current:1,missing:2,stale:1,partial:0,incomplete:0,unavailable:0};
+ p.rows=[
+  {itemId:'saved',state:'current',pricingVersionId:'saved-v',fxSnapshotId:'saved-fx',formulaVersion:'mrh-pricing-v1',costs:{...costs,php:'5',shipPhp:'0',landed:'5',totalLanded:'5',selling:'6.5',vatIn:'7.28'},previewStatus:null,previewCosts:null},
+  {itemId:'stale',state:'stale',pricingVersionId:'old-v',fxSnapshotId:'old-fx',formulaVersion:'mrh-pricing-v1',costs:null,previewStatus:'complete',
+   previewCosts:{php:'0.3',shipPhp:'0.2',landed:'0.5',totalLanded:'2',selling:'0.65',vatIn:'2.912'}},
+  {itemId:'missing',state:'missing',pricingVersionId:null,fxSnapshotId:null,formulaVersion:null,costs:null,previewStatus:'complete',
+   previewCosts:{php:'64.25',shipPhp:'35.75',landed:'100',totalLanded:'200',selling:'169',vatIn:'378.56'}},
+  {itemId:'incomplete',state:'missing',pricingVersionId:null,fxSnapshotId:null,formulaVersion:null,costs:null,previewStatus:'incomplete',previewCosts:null}
+ ];
+ p.totals={buying:'5.00',shipping:'0.00',landed:'5',sellingVatIn:'7.28'};
+ p.previewFx=boardFx();
+ validateBoardPricing(p,scope);
+ const f=multiFixture(['saved','stale','missing','incomplete']);
+ paintBoardPricing(f.host,p);
+ assert.deepEqual(f.rows[1].derived.map(cell=>cell.textContent),['₱0.30','₱0.20','₱0.50','₱2.00','₱0.65','₱2.912']);
+ assert.deepEqual(f.rows[2].derived.map(cell=>cell.textContent),['₱64.25','₱35.75','₱100.00','₱200.00','₱169.00','₱378.56']);
+ assert.ok(f.rows[3].derived.every(cell=>cell.textContent==='—'));
+ assert.match(f.rows[1].state.textContent,/live preview \(not saved\)/);
+ assert.match(f.rows[2].state.title,/Live preview only — not saved/);
+ assert.match(f.rows[3].state.textContent,/required inputs missing/);
+ assert.equal(f.metric.textContent,'₱5.00');
+ assert.match(f.coverage.textContent,/previews are not saved and are excluded from totals/);
+});
+test('partial preview preserves known costs and leaves source-dependent selling blank',()=>{
+ const p=payload();
+ p.rows[1].previewStatus='partial';
+ p.rows[1].previewCosts={php:'1',shipPhp:'2',landed:'3',totalLanded:'3',selling:null,vatIn:null};
+ p.previewFx=boardFx();
+ assert.equal(validateBoardPricing(p,scope).rows[1].previewCosts.selling,null);
 });
