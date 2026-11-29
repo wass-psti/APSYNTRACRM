@@ -14,6 +14,9 @@ insert into public.work_board_items values
  ('44444444-4444-4444-8444-444444444444','617c4c0f-e343-4b3b-8456-50d47dcbaf99','21566a87-b287-4a61-b521-bb233956e09e',null),
  ('55555555-5555-4555-8555-555555555555','617c4c0f-e343-4b3b-8456-50d47dcbaf99','21566a87-b287-4a61-b521-bb233956e09e',null);
 \i /tmp/mrh-pricing-persistence.sql
+\if :{?cp_ms_crm_10b}
+\i /tmp/cp-ms-crm-10b.sql
+\endif
 do $$
 declare
  b constant uuid:='617c4c0f-e343-4b3b-8456-50d47dcbaf99';
@@ -23,7 +26,7 @@ declare
  q constant uuid:='10000000-0000-4000-8000-000000000001';
  s constant uuid:='10000000-0000-4000-8000-000000000002';
  state jsonb; current_state jsonb; old_quote jsonb; receipt jsonb; old_source jsonb; fx uuid; fx2 uuid; provider uuid;
- n int; nf int;
+ n int; nf int; legacy_id uuid; legacy_state jsonb; legacy_inputs jsonb; legacy_calc jsonb; legacy_before jsonb;
 begin
  state:=private.mrh_pricing_input_state(i,null);
  receipt:=private.mrh_pricing_persist(i,null,state);
@@ -38,13 +41,32 @@ begin
  fx:=(private.mrh_fx_capture_legacy(i)->>'snapshotId')::uuid;
  state:=private.mrh_pricing_input_state(i,fx);
  select jsonb_agg(to_jsonb(v) order by field_name) into old_source from private.mrh_sourcing_sensitive_cells v where item_id=i;
+ -- Preserve a representative pre-10B v1 receipt exactly as it existed before
+ -- the authoritative formula contract. The new state marker must not reuse it.
+ legacy_state:=state-'formulaContract';
+ legacy_inputs:=jsonb_build_object('quantity','4','source','Import','buyingPrice','120.36',
+  'currency','USD','shipping','20','shipCurrency','USD','usd','64.45000000','eur','71.00000000');
+ legacy_calc:=jsonb_build_object('formulaVersion','mrh-pricing-v1','status','complete',
+  'missing','[]'::jsonb,'invalid','[]'::jsonb,'sourceStatus','known',
+  'costs',jsonb_build_object('php','7757.20','shipPhp','1289.00','landed','9046.2',
+   'totalLanded','36184.8','selling','15288.08','vatIn','68490.60'));
+ insert into private.mrh_pricing_versions(workspace_id,item_id,fx_snapshot_id,formula_version,input_state,pricing_inputs,calculation)
+ values(w,i,fx,'mrh-pricing-v1',legacy_state,legacy_inputs,legacy_calc) returning id into legacy_id;
+ legacy_before:=private.mrh_pricing_read(w,i,legacy_id);
  old_quote:=private.mrh_pricing_persist(i,fx,state);
- if old_quote->'calculation'->'costs'->>'vatIn'<>'68490.60'
+ if old_quote->'calculation'->'costs'->>'vatIn'<>'68490.58944'
+  or old_quote->'calculation'->'costs'->>'landed'<>'9046.2'
+  or old_quote->'calculation'->'costs'->>'shipPhp'<>'1289.00'
+  or old_quote->'calculation'->>'formulaContract'<>'legacy-material-sourcing-v1'
+  or old_quote->'inputState'->>'formulaContract'<>'legacy-material-sourcing-v1'
+  or old_quote->>'pricingVersionId'=legacy_id::text
   or old_quote->'calculation'->>'status'<>'complete'
   or old_quote->'inputState'->'private'->'buyingPrice'->>'revision'<>'9007199254740993'
   or old_quote->'pricingInputs'->>'buyingPrice'<>'120.36'
   or old_quote->'pricingInputs'->>'usd'<>'64.45000000'
-  or private.mrh_pricing_persist(i,fx,state) is distinct from old_quote then raise exception 'exact calculation/replay %',old_quote;end if;
+  or private.mrh_pricing_persist(i,fx,state) is distinct from old_quote
+  or private.mrh_pricing_read(w,i,legacy_id) is distinct from legacy_before
+  then raise exception 'exact legacy/current calculation replay %',old_quote;end if;
  if (select jsonb_agg(to_jsonb(v) order by field_name) from private.mrh_sourcing_sensitive_cells v where item_id=i) is distinct from old_source
   then raise exception 'source was rewritten';end if;
  insert into private.mrh_sourcing_sensitive_cells values(b,w,i,'Vendor Details','"Synthetic vendor"',1);
@@ -113,6 +135,7 @@ begin
  exception when sqlstate 'PT409' then null;end;
  delete from public.work_board_items where id=i;
  if private.mrh_pricing_read(w,i,(old_quote->>'pricingVersionId')::uuid) is distinct from old_quote
+  or private.mrh_pricing_read(w,i,legacy_id) is distinct from legacy_before
   then raise exception 'historical quote lost';end if;
  raise notice 'CP_MS_CRM_04B3_ATOMIC_PRICING_PERSISTENCE_PASS';
 end $$;

@@ -2569,6 +2569,13 @@
       "file": "20261128183855_cp_ms_crm_07a_mrh_quote_pricing.sql",
       "bytes": 11097,
       "sha256": "7b4ab37612850b93597b2fa646bcb30e0e557027500ead96a07ba9974e7246cf"
+    },
+    {
+      "version": "20261129110000",
+      "name": "cp_ms_crm_10b_legacy_formula_parity",
+      "file": "20261129110000_cp_ms_crm_10b_legacy_formula_parity.sql",
+      "bytes": 8405,
+      "sha256": "79e789ba32deb1d2bd43b61fec5518be267dcac347b691d720695a575e834f6c"
     }
   ],
   "applied_only": [

@@ -34,7 +34,7 @@ begin
  perform public.mrh_procurement_apply(i,rfq,gen_random_uuid(),2,'select_quote',jsonb_build_object('quote_id',q,'reason','QA'));
  reviewed:=public.mrh_review_selected_quote_pricing(i,rfq,3,'Import');
  if reviewed#>>'{draft,shipping}'<>'33.333333' or reviewed#>>'{freight,quotedPhp}'<>'100.00'
- or reviewed#>>'{freight,allocatedPhp}'<>'99.99' or reviewed#>>'{freight,differencePhp}'<>'-0.01'
+ or reviewed#>>'{freight,allocatedPhp}'<>'100.00' or reviewed#>>'{freight,differencePhp}'<>'0.00'
  or reviewed->>'quoteId'<>q::text or reviewed->>'quoteRevision'<>'1' then raise exception 'allocation mismatch %',reviewed;end if;
  if (select count(*) from private.mrh_pricing_versions)<>before_prices or (select count(*) from private.mrh_fx_snapshots)<>before_fx then raise exception 'review wrote data';end if;
  begin perform public.mrh_save_selected_quote_pricing(i,op,jsonb_set(reviewed,'{draft,shipping}','"100"'));raise exception 'tampered review accepted';exception when sqlstate 'PT409' then null;end;
