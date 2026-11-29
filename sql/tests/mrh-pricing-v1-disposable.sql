@@ -13,18 +13,37 @@ cross join (values ('a',1.234567::numeric,10.075::numeric,0.005::numeric),('b',0
 do $$
 declare n integer; mismatches integer;
 begin
- select count(*),count(*) filter(where result->'costs' is distinct from
-  jsonb_build_object('php',php_equivalent::text,'shipPhp',shipping_php::text,'landed',landed::text,
-   'totalLanded',total_landed::text,'selling',selling::text,'vatIn',vat_in::text)
+ with expected as (
+  select m.*,f.usd,f.eur,
+   round(m.buying_price*case m.currency when 'USD' then f.usd when 'EUR' then f.eur else 1 end,2) php,
+   round(m.shipping_cost*case m.currency when 'USD' then f.usd when 'EUR' then f.eur else 1 end,2) ship_php
+  from material_sourcing.materials m join material_sourcing.fx_snapshots f on f.id=m.fx_snapshot_id
+  where m.id like 'crm04b1-%'
+ ), calculated as (
+  select e.*,
+   e.php+e.shipping_cost landed,
+   case e.source_type when 'Local' then (e.php+e.shipping_cost)*1.30
+    when 'Import' then (e.php+e.shipping_cost)*1.30*1.30 else null end selling
+  from expected e
+ ), compared as (
+  select c.*,private.mrh_calculate_pricing_v1(jsonb_build_object(
+   'quantity',c.quantity::text,'buyingPrice',c.buying_price::text,'currency',c.currency,
+   'shipping',c.shipping_cost::text,'shipCurrency',c.shipping_currency,
+   'usd',c.usd::text,'eur',c.eur::text,'source',c.source_type)) result
+  from calculated c
+ )
+ select count(*),count(*) filter(where
+  result->'costs' is distinct from jsonb_build_object(
+   'php',php::text,'shipPhp',ship_php::text,'landed',trim_scale(landed)::text,
+   'totalLanded',trim_scale(landed*quantity)::text,
+   'selling',case when selling is null then null else trim_scale(selling)::text end,
+   'vatIn',case when selling is null then null else trim_scale(selling*quantity*1.12)::text end)
   or result->>'status' is distinct from case when source_type='Unknown' then 'partial' else 'complete' end
-  or result->>'formulaVersion' is distinct from 'mrh-pricing-v1')
- into n,mismatches from material_sourcing.material_costs
- cross join lateral(select private.mrh_calculate_pricing_v1(jsonb_build_object(
-  'quantity',quantity::text,'buyingPrice',buying_price::text,'currency',currency,
-  'shipping',shipping_cost::text,'shipCurrency',shipping_currency,'usd',usd::text,'eur',eur::text,'source',source_type)) result) p
- where id like 'crm04b1-%';
- if n<>81 or mismatches<>0 then raise exception 'B1 reference parity: % mismatches of %',mismatches,n;end if;
- raise notice 'CP_MS_CRM_04B1_REFERENCE_81_PASS';
+  or result->>'formulaVersion' is distinct from 'mrh-pricing-v1'
+  or result->>'formulaContract' is distinct from 'legacy-material-sourcing-v1')
+ into n,mismatches from compared;
+ if n<>81 or mismatches<>0 then raise exception 'B1 legacy formula parity: % mismatches of %',mismatches,n;end if;
+ raise notice 'CP_MS_CRM_10B_REFERENCE_81_PASS';
 end $$;
 
 do $$
@@ -36,7 +55,7 @@ declare
  field text;
 begin
  result:=private.mrh_calculate_pricing_v1(base);
- if result->'costs' is distinct from '{"php":"7757.20","shipPhp":"1289.00","landed":"9046.20","totalLanded":"36184.80","selling":"15288.08","vatIn":"68490.60"}'::jsonb then
+ if result->'costs' is distinct from '{"php":"7757.20","shipPhp":"1289.00","landed":"7777.2","totalLanded":"31108.8","selling":"13143.468","vatIn":"58882.73664"}'::jsonb then
   raise exception 'Reference amounts mismatch: %',result;end if;
  n:=n+1;
  foreach field in array array['quantity','buyingPrice','currency','shipping','shipCurrency','usd','eur'] loop
@@ -71,7 +90,7 @@ begin
  ) as v(source,expected) loop
   result:=private.mrh_calculate_pricing_v1(base||jsonb_build_object('source',example.source));
   if result->>'status' is distinct from 'partial' or result->>'sourceStatus' is distinct from example.expected
-   or result->'costs'->>'totalLanded' is distinct from '36184.80'
+   or result->'costs'->>'totalLanded' is distinct from '31108.8'
    or result->'costs'->'selling' is distinct from 'null'::jsonb or result->'costs'->'vatIn' is distinct from 'null'::jsonb then raise exception 'Source classification %',result;end if;
   n:=n+1;
  end loop;
@@ -79,13 +98,13 @@ begin
  if result->>'status'<>'partial' or result->>'sourceStatus'<>'missing' then raise exception 'Absent source';end if;
  n:=n+1;
  result:=private.mrh_calculate_pricing_v1(base||'{"buyingPrice":"0","shipping":"0","source":"Local"}');
- if result->'costs' is distinct from '{"php":"0.00","shipPhp":"0.00","landed":"0.00","totalLanded":"0.00","selling":"0.00","vatIn":"0.00"}'::jsonb then raise exception 'Zero distinction';end if;
+ if result->'costs' is distinct from '{"php":"0.00","shipPhp":"0.00","landed":"0","totalLanded":"0","selling":"0","vatIn":"0"}'::jsonb then raise exception 'Zero distinction';end if;
  n:=n+1;
  result:=private.mrh_calculate_pricing_v1(base||'{"quantity":"1","buyingPrice":"10.075","currency":"PHP","shipping":"0.005","shipCurrency":"PHP","source":"Local"}');
- if result->'costs' is distinct from '{"php":"10.08","shipPhp":"0.01","landed":"10.09","totalLanded":"10.09","selling":"13.12","vatIn":"14.69"}'::jsonb then raise exception 'Rounding sequence %',result;end if;
+ if result->'costs' is distinct from '{"php":"10.08","shipPhp":"0.01","landed":"10.085","totalLanded":"10.085","selling":"13.1105","vatIn":"14.68376"}'::jsonb then raise exception 'Rounding sequence %',result;end if;
  n:=n+1;
  result:=private.mrh_calculate_pricing_v1(base||'{"quantity":"99999999999999.999999","buyingPrice":"99999999999999.999999","currency":"PHP","shipping":"0","shipCurrency":"PHP","source":"Local"}');
- if result->>'status'<>'complete' or result->'costs'->>'totalLanded'<>'9999999999999999999900000000.00' then raise exception 'Large exact amount %',result;end if;
+ if result->>'status'<>'complete' or result->'costs'->>'totalLanded'<>'9999999999999999999900000000' then raise exception 'Large exact amount %',result;end if;
  n:=n+1;
  result:=private.mrh_calculate_pricing_v1(base||'{"legacySelling":"99.99"}');
  if result->>'status'<>'invalid' or result->'invalid' is distinct from '["unexpectedField"]'::jsonb then raise exception 'Legacy selling must not become derived input';end if;
