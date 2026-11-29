@@ -117,7 +117,7 @@ test('native pricing markup preserves manual selling separately and explains leg
  const html=renderNativePricingPanel({quantity:'4',source:'Import'},{'Buying Price':{value:'<img src=x>'},'Selling Price (VAT-EX)':{value:12}});
  assert.match(html,/estimation only/);
  assert.match(html,/Legacy manual selling price/);
- assert.match(html,/Ship\. PHP\/unit uses the Ship\. Cur field/);
+ assert.match(html,/Ship\. PHP\/unit uses the independent Ship\. Cur field/);
  assert.match(html,/data-pricing-save hidden disabled/);
  assert.match(html,/&lt;img/);
  assert.doesNotMatch(html,/<img/);
