@@ -87,7 +87,7 @@ begin
   selling:=case source_type when 'Local' then landed*1.30
    when 'Import' then landed*1.30*1.30 else null end;
   state:=case when source_status='known' then 'complete' else 'partial' end;
-  -- Only PHP Equivalent and Ship. PHP/Unit are rounded to two decimals.
+  -- Only non-PHP FX conversions round to two decimals; PHP inputs pass through.
   -- SUM and MULTIPLY outputs retain exact numeric precision.
   costs:=jsonb_build_object('php',case when p_inputs->>'currency'='PHP' then trim_scale(buying_php)::text else buying_php::text end,
    'shipPhp',case when p_inputs->>'shipCurrency'='PHP' then trim_scale(shipping_php)::text else shipping_php::text end,
