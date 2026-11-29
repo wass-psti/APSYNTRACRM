@@ -128,8 +128,13 @@ test('native pricing markup preserves manual selling separately and explains leg
  assert.match(html,/data-pricing-save hidden disabled/);
  assert.match(html,/&lt;img/);
  assert.doesNotMatch(html,/<img/);
- assert.match(costMarkup({costs:{selling:'13143.468',vatIn:'58882.73664'}}),/₱13,143\.468/);
- assert.match(costMarkup({costs:{selling:'13143.468',vatIn:'58882.73664'}}),/₱58,882\.73664/);
+ const displayed=costMarkup({costs:{php:'7757.20',shipPhp:'1420.00',landed:'9177.2',totalLanded:'36708.8',selling:'15509.468',vatIn:'69482.41664'}});
+ assert.match(displayed,/₱7,757\.20/);
+ assert.match(displayed,/₱1,420\.00/);
+ assert.match(displayed,/₱9,177\.20/);
+ assert.match(displayed,/₱36,708\.80/);
+ assert.match(displayed,/₱15,509\.468/);
+ assert.match(displayed,/₱69,482\.41664/);
  assert.match(renderPricingHistory([{formulaVersion:'mrh-pricing-v1',recordedAt:'2026-01-01',calculation:{formulaContract:PRICING_FORMULA_CONTRACT,status:'complete',costs:{php:'1.00'}}}]),/Legacy Material Sourcing formula/);
  assert.match(renderPricingHistory([{formulaVersion:'mrh-pricing-v1',recordedAt:'2026-01-01',calculation:{status:'complete',costs:{php:'1.00'}}}]),/Previously saved formula contract/);
  assert.doesNotMatch(renderPricingHistory([{formulaVersion:'<img>',recordedAt:'2026-01-01',calculation:{status:'complete',costs:{php:'1.00'}}}]),/<img>/);
