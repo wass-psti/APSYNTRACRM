@@ -279,7 +279,14 @@ try{
  await page.getByText('Authoritative pricing unavailable.',{exact:false}).waitFor();
  check(await page.locator('[data-ms-financial-value="landed"]').textContent()==='—','failed projection clears previous totals');
  check(await pricedRow.locator('[data-ms-derived="totalLanded"]').textContent()==='—','failed projection clears previous row values');
- if(visualDir)await page.screenshot({path:resolve(visualDir,'native-desktop-light.png'),fullPage:true});
+ const softLines=await page.locator('.ms-native-table tbody tr[data-ms-item]').first().locator('td').first().evaluate(cell=>{
+  const style=getComputedStyle(cell),next=cell.parentElement.nextElementSibling?.querySelector('td');
+  return {vertical:style.borderRightWidth,horizontal:style.borderBottomWidth,
+   firstBackground:style.backgroundColor,nextBackground:next?getComputedStyle(next).backgroundColor:null};
+ });
+ check(softLines.vertical==='0px'&&softLines.horizontal==='1px'&&softLines.nextBackground===softLines.firstBackground,
+  'material register uses soft horizontal row dividers without vertical gridlines or zebra striping');
+  if(visualDir)await page.screenshot({path:resolve(visualDir,'native-desktop-light.png'),fullPage:true});
  await page.locator('[data-action="mrh-native-source"][data-source="Local"]').click();
  check(await rows.count()===1&&(await rows.first().innerText()).includes('SYNTHETIC-B'),'reference Local card filters the list');
  await page.locator('[data-action="mrh-native-source"][data-source="Local"]').click();
@@ -367,15 +374,21 @@ try{
   const layout=await page.evaluate(()=>{const host=document.querySelector('.ms-native-sourcing'),scroller=host.querySelector('.ms-native-table-scroll');return {host:host.getBoundingClientRect().width,scroll:scroller.scrollWidth,client:scroller.clientWidth,document:document.documentElement.scrollWidth,viewport:innerWidth};});
   check(layout.host<=width&&layout.scroll>layout.client&&layout.document<=width+1,'contained horizontal scroll at '+width+'px');
  }
- const narrowMetricColumns=await page.locator('.ms-native-metrics').evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).gridTemplateColumns.split(' ').length));
- check(narrowMetricColumns.length===2&&narrowMetricColumns.every(n=>n===1),'narrow CRM content uses one readable metric column');
+ const metricStrip=await page.locator('.ms-native-metrics').first().evaluate(n=>{
+  const style=getComputedStyle(n),item=n.querySelector('.ms-native-metric'),itemStyle=item&&getComputedStyle(item);
+  return {display:style.display,wrap:style.flexWrap,overflow:style.overflowX,scrollable:n.scrollWidth>n.clientWidth,
+   itemBorder:itemStyle?.borderWidth,background:itemStyle?.backgroundColor,lineTop:style.borderTopWidth,lineBottom:style.borderBottomWidth};
+ });
+ check(metricStrip.display==='flex'&&metricStrip.wrap==='nowrap'&&metricStrip.overflow==='auto'&&metricStrip.scrollable&&
+  metricStrip.itemBorder==='0px'&&metricStrip.lineTop==='1px'&&metricStrip.lineBottom==='1px',
+  'narrow CRM content uses a single horizontally scrollable soft-line metrics strip, not a card grid');
  if(visualDir)await page.screenshot({path:resolve(visualDir,'native-mobile-320-light.png'),fullPage:true});
  await page.setViewportSize({width:390,height:844});
  if(visualDir)await page.screenshot({path:resolve(visualDir,'native-mobile-light.png'),fullPage:true});
- const before=await page.locator('.ms-native-metric').first().evaluate(n=>getComputedStyle(n).backgroundColor);
+ const before=await page.locator('.ms-native-metric').first().evaluate(n=>getComputedStyle(n).color);
  await page.evaluate(()=>document.documentElement.dataset.apsMondayTheme='dark');
- const after=await page.locator('.ms-native-metric').first().evaluate(n=>getComputedStyle(n).backgroundColor);
- check(before!==after,'CRM dark theme applied');
+ const after=await page.locator('.ms-native-metric').first().evaluate(n=>getComputedStyle(n).color);
+ check(before!==after,'CRM dark theme updates the soft-line metrics strip');
  check(await page.evaluate(()=>document.documentElement.dataset.apsMondayTheme)==='dark','screen does not replace CRM theme');
  const colors=await page.locator('.ms-native-tabs [data-action="mrh-add-view"]').evaluate(n=>{
   const color=getComputedStyle(n).color,background=getComputedStyle(n.parentElement).backgroundColor;

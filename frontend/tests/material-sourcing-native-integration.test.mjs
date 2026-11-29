@@ -166,5 +166,9 @@ test('CP-MS-CRM-10 All Items redesign preserves production columns, controls and
  assert.match(css,/@container \(max-width:760px\)/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
  assert.match(css,/html\[data-aps-monday-theme="dark"\]/);
+ assert.match(css,/CP-MS-CRM-10A — Replace boxed grids with a quiet, line-led register/);
+ assert.match(css,/\.ms-native-metrics\{\s*display:flex;flex-flow:row nowrap/);
+ assert.match(css,/border-bottom:1px solid color-mix\(in srgb,var\(--ms-line\)/);
+ assert.match(css,/border-right:0!important;box-shadow:none!important/);
  assert.doesNotMatch(css,/style\s*=/i);
 });
