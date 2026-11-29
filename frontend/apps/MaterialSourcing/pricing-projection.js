@@ -3,7 +3,12 @@ import {readForexBoardRates,describeForexBoard} from './forex-board.js?v=cp-ms-c
 const states=['current','missing','stale','partial','incomplete','unavailable'];
 const labels={current:'Current saved pricing',missing:'No saved pricing',stale:'Stale pricing — save again',partial:'Partial pricing',incomplete:'Incomplete pricing',unavailable:'Pricing unavailable'};
 const decimal=value=>typeof value==='string'&&/^(0|[1-9][0-9]*)([.][0-9]+)?$/.test(value);
-const money=value=>decimal(value)?'₱'+value:'—';
+const money=value=>{
+ if(!decimal(value))return '—';
+ const [whole,raw='']=value.split('.');
+ const fraction=raw.replace(/0+$/,'').padEnd(2,'0');
+ return '₱'+whole.replace(/\\B(?=(\\d{3})+(?!\\d))/g,',')+'.'+fraction;
+};
 const keys=['php','shipPhp','landed','totalLanded','selling','vatIn'];
 export function validateBoardPricing(data,{boardId,workspaceId}){
  if(!data||data.boardId!==boardId||data.workspaceId!==workspaceId||!Array.isArray(data.rows))throw Error('Unexpected pricing scope');
