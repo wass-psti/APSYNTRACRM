@@ -143,12 +143,13 @@ test('CP-MS-CRM-10 All Items redesign preserves production columns, controls and
  assert.match(html,/ms-native-list-panel/);
  assert.match(html,/ms-native-list-header/);
  assert.match(html,/ms-native-list-toolbar/);
+ assert.equal((html.match(/class="ms-native-tabs mrh-tracker-viewtabs"/g)||[]).length,1);
  assert.match(html,/ms-native-table-caption/);
  assert.match(html,/ms-native-archived/);
  const keys=[...html.matchAll(/<th scope="col" data-ms-col="([^"]+)"/g)].map(match=>match[1]);
  assert.equal(keys.length,25);
  assert.deepEqual(keys.slice(0,5),['name','created','selling','requestor','source']);
- for(const action of ['mrh-add-view','mrh-native-import','mrh-native-batch','mrh-native-procurement-references','mrh-export-csv','mrh-native-restore'])
+ for(const action of ['mrh-add-view','mrh-native-import','mrh-native-batch','mrh-native-procurement-references','mrh-export-csv','mrh-native-archive'])
   assert.match(html,new RegExp('data-action="'+action+'"'));
  for(const id of ['mrh-tracker-search','mrh-tracker-source','mrh-tracker-overdue'])
   assert.match(html,new RegExp('id="'+id+'"'));

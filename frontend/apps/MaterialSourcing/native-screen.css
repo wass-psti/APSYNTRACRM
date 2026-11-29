@@ -453,7 +453,6 @@ html[data-aps-monday-theme="dark"] .ms-native-sourcing--redesign:not(.ms-native-
  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-distribution{grid-column:span 1}
 }
 @container (max-width:760px){
- .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-body{padding:17px}
  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-header{align-items:flex-start}
  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-list-toolbar .mrh-search-field{flex-basis:100%;max-width:none}
@@ -463,13 +462,19 @@ html[data-aps-monday-theme="dark"] .ms-native-sourcing--redesign:not(.ms-native-
  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-metrics{grid-template-columns:minmax(0,1fr)}
  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-distribution{grid-column:span 1}
  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-metric{min-height:72px}
- .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-header{padding:17px}
- .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-brand h2{font-size:21px}
- .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-body{padding:13px}
- .ms-native-sourcing--redesign:not(.ms-native-sourcing--add){--ms-name-col:190px;--ms-created-col:112px}
  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table :is(th,td){padding:10px 11px}
  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-table [data-ms-col="requestor"]{min-width:185px}
  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-tabs>*{min-height:35px;padding:7px 9px;font-size:11px}
+}
+@media(max-width:760px){
+ .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-header{padding:20px}
+ .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-body{padding:17px}
+}
+@media(max-width:480px){
+ .ms-native-sourcing--redesign:not(.ms-native-sourcing--add){--ms-name-col:190px;--ms-created-col:112px}
+ .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-header{padding:17px}
+ .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-brand h2{font-size:21px}
+ .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) .ms-native-body{padding:13px}
 }
 @media(prefers-reduced-motion:reduce){
  .ms-native-sourcing--redesign:not(.ms-native-sourcing--add) *,
