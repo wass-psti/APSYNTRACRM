@@ -40,7 +40,7 @@ export function calculatePricingPreview(inputs){
   }
   const rate=key==='usd'||key==='eur',places=rate?8:6;
   const pattern=rate?/^(0|[1-9][0-9]{0,11})([.][0-9]{1,8})?$/:/^(0|[1-9][0-9]{0,13})([.][0-9]{1,6})?$/;
-  if(value.length>21||!pattern.test(value)||/\\s/.test(value)){invalid.push(key);continue;}
+  if(value.length>21||!pattern.test(value)){invalid.push(key);continue;}
   const n=scaled(value,places);
   if((rate||key==='quantity')&&n===0n){invalid.push(key);continue;}
   numbers[key]=n;
