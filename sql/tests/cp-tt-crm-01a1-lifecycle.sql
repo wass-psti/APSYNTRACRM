@@ -93,5 +93,34 @@ BEGIN
   IF NOT EXISTS(SELECT 1 FROM public.tool_traceability_tools WHERE id=tool1 AND availability='Pending Approval' AND current_request_id=old_id AND borrowed_quantity=1) THEN RAISE EXCEPTION 'Original inspection bypass not reproduced';END IF;
   RAISE NOTICE 'REPRODUCED: original candidate resubmits against Returned equipment before inspection';
  END IF;
+ -- Positive resubmission: an available asset can still be reserved by its original request.
+ tool1:='9040';
+ INSERT INTO public.tool_traceability_tools(id,workspace_id,name,creator_user_id) VALUES(tool1,w,'Fixture resubmit asset',a);
+ PERFORM set_config('test.actor',a::text,true);
+ receipt:=public.tool_traceability_create_request_with_team_v2(w,jsonb_build_object('reference','FREE-RESUBMIT','name','Available asset','tools',jsonb_build_object('linkedItems',jsonb_build_array(jsonb_build_object('id',tool1)))));
+ old_id:=receipt->>'id';
+ PERFORM public.tool_traceability_update_request(w,old_id,jsonb_build_object('requestStatus','Rejected'),1);
+ PERFORM public.tool_traceability_update_request(w,old_id,jsonb_build_object('requestStatus','Pending Approval'),2);
+ IF NOT EXISTS(SELECT 1 FROM public.tool_traceability_tools WHERE id=tool1 AND current_request_id=old_id AND availability='Pending Approval' AND borrowed_quantity=1) THEN RAISE EXCEPTION 'Positive resubmission failed';END IF;
+ RAISE NOTICE 'PASS: rejected request can still reclaim an available asset';
+
+ -- Existing quarantine trigger and normal repair/release behavior stay operational.
+ tool1:='9050';
+ INSERT INTO public.tool_traceability_tools(id,workspace_id,name,creator_user_id) VALUES(tool1,w,'Fixture defect asset',a);
+ PERFORM set_config('test.actor',mgr::text,true);
+ receipt:=public.tool_traceability_report_defect_v1(w,tool1,'Fixture inspection defect',1);
+ blocked:=false;
+ BEGIN
+   PERFORM public.tool_traceability_update_tool(w,tool1,jsonb_build_object('availability','Available'));
+ EXCEPTION WHEN check_violation THEN blocked:=true;
+ END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Existing defect quarantine trigger bypassed'; END IF;
+ PERFORM public.tool_traceability_resolve_defect_v1(w,(receipt->>'id')::uuid,'Fixture repair completed',1);
+ SELECT t.version INTO version FROM public.tool_traceability_tools t WHERE t.id=tool1;
+ PERFORM public.tool_traceability_release_inspected_v1(w,tool1,version);
+ PERFORM set_config('test.actor',a::text,true);
+ receipt:=public.tool_traceability_create_request_with_team_v2(w,jsonb_build_object('reference','REPAIRED-TOOL','name','Repaired asset','tools',jsonb_build_object('linkedItems',jsonb_build_array(jsonb_build_object('id',tool1)))));
+ IF NOT EXISTS(SELECT 1 FROM public.tool_traceability_tools WHERE id=tool1 AND current_request_id=receipt->>'id' AND borrowed_quantity=1) THEN RAISE EXCEPTION 'Repaired asset cannot be reserved'; END IF;
+ RAISE NOTICE 'PASS: existing defect quarantine, repair and inspection release remain functional';
 END;
 $test$;
