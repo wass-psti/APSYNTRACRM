@@ -49,3 +49,15 @@ test('mobile account styles use a new cache key and override desktop settings vi
  assert.match(css,/\.apsm-clock-card\[data-status="idle"\] \.apsm-clock-badge/);
  assert.match(mobile,/data-status=/);
 });
+
+test('mobile account menu retains switching while default settings shows the reference cards',()=>{
+ assert.match(app,/settings-mobile-menu/);
+ assert.match(app,/account-mobile-header/);
+ assert.match(app,/data-section="profile"/);
+ assert.match(app,/data-section="photo"/);
+ assert.match(app,/data-section="security"/);
+ assert.match(app,/root\.querySelector\('\.account-sections \[data-section="security"\]'\)\?\.click\(\)/);
+ const settingsCss=readFileSync('frontend/settings-experience.css','utf8');
+ assert.match(settingsCss,/\.account-mobile-header\{/);
+ assert.match(settingsCss,/\.account-sections\{position:static;flex-direction:row/);
+});

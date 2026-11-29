@@ -82,10 +82,13 @@ jobs:
           NAME="mrh-10b-pricing-$GITHUB_RUN_ID"
           docker run --rm -d --name "$NAME" -e POSTGRES_PASSWORD=isolatedtest postgres@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f >/dev/null
           trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
-          for i in $(seq 1 30); do
-            if docker exec "$NAME" pg_isready -U postgres >/dev/null; then break; fi
+          # TCP readiness excludes the temporary Unix-socket-only initdb server.
+          for i in $(seq 1 60); do
+            if docker exec "$NAME" pg_isready -h 127.0.0.1 -U postgres -d postgres >/dev/null; then break; fi
             sleep 1
           done
+          docker exec "$NAME" pg_isready -h 127.0.0.1 -U postgres -d postgres
+          docker exec -e PGPASSWORD=isolatedtest "$NAME" psql -h 127.0.0.1 -X -U postgres -d postgres -v ON_ERROR_STOP=1 -qAtc 'SELECT 1'
           for f in mrh-pricing-v1 mrh-fx-snapshots mrh-pricing-persistence mrh-pricing-interface mrh-forex-board; do
             docker cp "sql/$f-CANDIDATE-NOT-APPLIED.sql" "$NAME:/tmp/$f.sql"
           done
@@ -103,10 +106,13 @@ jobs:
           NAME="mrh-10b-projection-$GITHUB_RUN_ID"
           docker run --rm -d --name "$NAME" -e POSTGRES_PASSWORD=isolatedtest postgres@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f >/dev/null
           trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
-          for i in $(seq 1 30); do
-            if docker exec "$NAME" pg_isready -U postgres >/dev/null; then break; fi
+          # TCP readiness excludes the temporary Unix-socket-only initdb server.
+          for i in $(seq 1 60); do
+            if docker exec "$NAME" pg_isready -h 127.0.0.1 -U postgres -d postgres >/dev/null; then break; fi
             sleep 1
           done
+          docker exec "$NAME" pg_isready -h 127.0.0.1 -U postgres -d postgres
+          docker exec -e PGPASSWORD=isolatedtest "$NAME" psql -h 127.0.0.1 -X -U postgres -d postgres -v ON_ERROR_STOP=1 -qAtc 'SELECT 1'
           for f in mrh-pricing-v1 mrh-fx-snapshots mrh-pricing-persistence mrh-pricing-interface mrh-pricing-board-projection mrh-forex-board; do
             docker cp "sql/$f-CANDIDATE-NOT-APPLIED.sql" "$NAME:/tmp/$f.sql"
           done
@@ -124,10 +130,13 @@ jobs:
           NAME="mrh-10b-quote-$GITHUB_RUN_ID"
           docker run --rm -d --name "$NAME" -e POSTGRES_PASSWORD=isolatedtest postgres@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f >/dev/null
           trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
-          for i in $(seq 1 30); do
-            if docker exec "$NAME" pg_isready -U postgres >/dev/null; then break; fi
+          # TCP readiness excludes the temporary Unix-socket-only initdb server.
+          for i in $(seq 1 60); do
+            if docker exec "$NAME" pg_isready -h 127.0.0.1 -U postgres -d postgres >/dev/null; then break; fi
             sleep 1
           done
+          docker exec "$NAME" pg_isready -h 127.0.0.1 -U postgres -d postgres
+          docker exec -e PGPASSWORD=isolatedtest "$NAME" psql -h 127.0.0.1 -X -U postgres -d postgres -v ON_ERROR_STOP=1 -qAtc 'SELECT 1'
           for f in mrh-pricing-v1 mrh-fx-snapshots mrh-pricing-persistence mrh-pricing-interface mrh-forex-board mrh-procurement mrh-quote-pricing; do
             docker cp "sql/$f-CANDIDATE-NOT-APPLIED.sql" "$NAME:/tmp/$f.sql"
           done

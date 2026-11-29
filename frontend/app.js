@@ -2394,15 +2394,28 @@ function settingsPage(){
   ${report?.entryWaterfall?`<p class="muted">Navigation-to-entry public resource waterfall (same-origin, completed before entry): ${report.entryWaterfall.entryMs} ms to JavaScript entry; ${report.entryWaterfall.groups.javascript.count} JavaScript assets (${report.entryWaterfall.groups.javascript.decodedBytes} decoded bytes; last response ${report.entryWaterfall.groups.javascript.latestEndMs??'—'} ms, last-response request started ${report.entryWaterfall.groups.javascript.latestResponseStartMs??'—'} ms, elapsed ${report.entryWaterfall.groups.javascript.latestResponseDurationMs??'—'} ms, latest request start ${report.entryWaterfall.groups.javascript.latestStartMs??'—'} ms); ${report.entryWaterfall.groups.stylesheet.count} CSS assets (${report.entryWaterfall.groups.stylesheet.decodedBytes} decoded bytes; last response ${report.entryWaterfall.groups.stylesheet.latestEndMs??'—'} ms, last-response request started ${report.entryWaterfall.groups.stylesheet.latestResponseStartMs??'—'} ms, elapsed ${report.entryWaterfall.groups.stylesheet.latestResponseDurationMs??'—'} ms, latest request start ${report.entryWaterfall.groups.stylesheet.latestStartMs??'—'} ms); ${report.entryWaterfall.groups.other.count} other public assets; residual after latest public asset response ${report.entryWaterfall.afterLatestPublicResourceMs??'—'} ms. Request elapsed time includes browser queueing and network work; it is not server-only timing. Latest request start may refer to a different asset than the last response. Residual is not proof of parse, execution or scheduling time; 0 decoded bytes can mean unavailable browser reporting. No URLs, account data or RPC requests collected.</p>`:''}
   ${report?.startup?.reads?.length?`<p class="muted">Workspace signed RPC read durations (network-inclusive; not server-only): ${report.startup.reads.map(read=>`${e(read.operation)} ${read.durationMs} ms`).join('; ')}. Reads are instrumented after the verified session; board and role reads overlap. These durations are not additive.</p>`:''}
   </div></section>`;
- return `<div class="aps-settings"><section class="page-head settings-hero settings-entrance" aria-labelledby="settings-title"><div class="settings-hero-copy"><span class="label-top"><span class="settings-hero-dot" aria-hidden="true"></span>Workspace / Account</span><h1 id="settings-title">Account & security<span class="settings-heading-stop">.</span></h1><p>Your verified user identity and session preferences.</p></div><span class="settings-hero-status">${settingsIcon('shield')}<span>Verified workspace account</span></span><svg class="settings-hero-decoration" viewBox="0 0 420 200" fill="none" aria-hidden="true" focusable="false"><circle cx="355" cy="0" r="120" stroke="currentColor" stroke-opacity=".16"/><circle cx="355" cy="0" r="193" stroke="currentColor" stroke-opacity=".09"/><path d="M105 230C201 70 334 93 446 146" stroke="currentColor" stroke-opacity=".16"/></svg></section>
- <div class="settings-grid">${state.roleVerified===true?performancePanel:''}<section class="panel settings-profile-panel settings-entrance" aria-labelledby="settings-profile-heading"><div class="panel-header settings-panel-header"><div class="settings-panel-title"><span aria-hidden="true">${settingsIcon('user')}</span><h3 id="settings-profile-heading">Profile information</h3></div><span class="settings-auth-provider">Supabase Auth</span></div>
- <div class="panel-body settings-panel-body"><div class="profile settings-profile-identity"><span class="avatar csp-u044 settings-profile-avatar" aria-hidden="true"><span data-avatar-initials>${e(initials(name()))}</span><img data-avatar-current alt="" hidden /></span>
- <div class="settings-profile-copy"><div class="name csp-u040" >${e(name())}</div><div class="role">${e(signedCrmRoleLabel(state.crmRoleSnapshot,state.context))}</div></div></div>
- ${avatarPreviewMarkup(initials(name()))}
- <section class="settings-profile-editor" aria-labelledby="settings-display-name-title">
-  <div class="settings-profile-editor-head"><div><h4 id="settings-display-name-title">Display name</h4><p>Choose how your name appears throughout APSYNTRA CRM.</p></div>
-   <button type="button" class="secondary settings-name-edit" data-action="profile-name-edit">Edit</button></div>
-  <div class="settings-profile-name-current" data-profile-name-view><strong>${e(name())}</strong></div>
+
+ const role=signedCrmRoleLabel(state.crmRoleSnapshot,state.context);
+ const active=p.status==='active';
+ const verified=Boolean(state.context.user_id&&active);
+ const status=active?'Active':String(p.status||'Unknown');
+ const accountAvatar='<span class="account-avatar" aria-hidden="true"><span data-avatar-initials>'+e(initials(name()))+'</span><img data-avatar-current alt="" hidden /></span>';
+ const photo=avatarPreviewMarkup(initials(name()),{accountReference:true});
+ return `<div class="aps-settings"><div class="account-reference">
+ <header class="account-mobile-header">
+  <details class="account-mobile-menu"><summary aria-label="Open navigation"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg></summary><div class="account-mobile-menu-content"><nav aria-label="Workspace navigation"><a href="#/overview">Dashboard</a><a href="#/boards">My boards</a><button type="button" data-action="ws01-open">Workspaces</button></nav><div class="settings-mobile-menu"></div></div></details>
+  <strong>Settings</strong>${accountAvatar}
+ </header>
+ <section class="account-heading" aria-labelledby="settings-title"><h1 id="settings-title">Account</h1><p>Manage your profile and sign-in details.</p></section>
+ <div class="account-layout"><nav class="account-sections" aria-label="Account sections">
+ <button type="button" data-action="account-section" data-section="profile" aria-current="true">Profile</button>
+ <button type="button" data-action="account-section" data-section="photo">Photo</button>
+ <button type="button" data-action="account-section" data-section="security">Security</button>
+ </nav><div class="account-cards">
+ <section class="account-card account-profile" id="account-profile" aria-label="Profile">
+  <div class="account-identity">${accountAvatar}<div class="account-identity-copy"><h2>${e(name())}</h2><p>${e(role)}</p><div class="account-badges"><span class="account-status${active?' is-active':''}"><span aria-hidden="true">●</span> ${e(status)}</span>${verified?'<span class="account-verified">✓ Verified account</span>':''}</div></div></div>
+  <section class="settings-profile-editor account-name-editor" aria-labelledby="settings-display-name-title">
+   <div class="account-row"><div class="account-row-copy"><span id="settings-display-name-title">Display name</span><div data-profile-name-view><strong>${e(name())}</strong><small>How your name appears across APSYNTRA CRM</small></div></div><button type="button" class="secondary settings-name-edit account-button" data-action="profile-name-edit">Edit</button></div>
   <form id="settings-display-name-form" data-profile-name-form hidden>
    <label for="settings-display-name">Display name</label>
    <input id="settings-display-name" type="text" name="displayName" value="${e(p.display_name||'')}" minlength="2" maxlength="80" autocomplete="nickname" required aria-describedby="settings-display-name-help settings-display-name-status"/>
@@ -2413,15 +2426,15 @@ function settingsPage(){
    </div>
    <p id="settings-display-name-status" data-profile-name-status role="status" aria-live="polite"></p>
   </form>
+  </section>
+  <div class="account-row"><div class="account-row-copy"><span>Work email</span><strong>${e(p.email||state.user?.email||'Not available')}</strong></div></div>
+  <div class="account-row"><div class="account-row-copy"><span>CRM role</span><strong>${e(role)}</strong></div></div>
+  <div class="account-row"><div class="account-row-copy"><span>Workspace</span><strong>${e(workspaceName())}</strong></div></div>
  </section>
- <div class="settings-profile-fields">
- <div class="settings-detail settings-detail-wide"><label>Work email</label><strong>${e(p.email||state.user?.email||'Not available')}</strong></div>
- <div class="settings-detail settings-detail-status"><label>Account status</label><strong><span class="status done">${e(p.status)}</span></strong></div>
- <div class="settings-detail"><label>Workspace</label><strong>${e(workspaceName())}</strong></div>
- <div class="settings-detail"><label>Effective CRM role</label><strong>${e(signedCrmRoleLabel(state.crmRoleSnapshot,state.context))}</strong></div>
- <div class="settings-detail"><label>Inherited identity role</label><strong>${e(p.platform_role||'unverified')}</strong></div>
- <div class="settings-detail"><label>Workspace relationship</label><strong>${e(workspaceRelationLabel(state.workspaceRelationSnapshot,state.context))}</strong></div>
- <div class="settings-detail settings-detail-wide settings-detail-identifier"><label>User identifier</label><strong class="csp-u019" >${e(state.context.user_id)}</strong></div></div><form id="settings-change-password-form" autocomplete="off" class="settings-password-form" aria-labelledby="settings-password-heading">
+ <div id="account-photo" class="account-photo">${photo}</div>
+ <section class="account-card account-security" id="account-security" aria-labelledby="account-security-heading">
+ <h2 id="account-security-heading">Security</h2>
+ <details class="account-password"><summary class="account-row"><div class="account-row-copy"><span>Password</span><strong aria-label="Password hidden">••••••••••</strong></div><span class="account-button">Change</span></summary><form id="settings-change-password-form" autocomplete="off" class="settings-password-form" aria-labelledby="settings-password-heading">
  <div class="settings-password-heading"><span class="settings-password-icon" aria-hidden="true">${settingsIcon('lock')}</span><div><h4 id="settings-password-heading">Change password</h4><p>Update the password used to sign in to your account.</p></div></div>
  <div class="settings-password-fields">
  <div class="settings-password-field"><label for="settings-new-password">New password</label>
@@ -2431,14 +2444,17 @@ function settingsPage(){
  </div>
  <p class="settings-password-hint">${settingsIcon('shield')}<span>Use 12–72 characters. Your password is sent securely to Supabase Auth.</span></p>
  <div class="settings-password-footer"><button type="submit" class="primary settings-password-submit">${settingsIcon('check')}<span>Update password</span></button><p class="settings-password-status" role="status" aria-live="polite" data-password-status></p></div>
- </form><p class="settings-profile-footnote">${settingsIcon('shield')}<span>Identity details are provided by your signed workspace session.</span></p></div></section>
- ${state.roleVerified===true?`<section class="panel settings-session-panel settings-entrance" aria-labelledby="settings-session-heading"><div class="panel-header settings-panel-header"><div class="settings-panel-title"><span aria-hidden="true">${settingsIcon('lock')}</span><h3 id="settings-session-heading">Session security</h3></div><span class="settings-session-indicator"><span class="online-dot"></span>Authenticated</span></div>
+ </form></details>
+ <div class="account-row"><div class="account-row-copy"><span>Account</span><strong>${verified?'Verified workspace account':'Workspace account'}</strong></div>${verified?'<span class="account-status is-active">✓ Verified</span>':''}</div>
+ <div class="account-row"><div class="account-row-copy"><span>This device</span><strong>Signed in as ${e(String(name()).trim().split(/\s+/)[0]||'Member')}</strong></div><button type="button" class="secondary account-button account-signout" data-action="logout">Sign out</button></div>
+ </section>
+ ${state.roleVerified===true?`<details class="account-diagnostics" ${state.performanceBusy||state.boardTtSignedBusy||state.acceptanceBusy||report||state.boardTtSignedResult||state.acceptance?'open':''}><summary>Advanced account diagnostics</summary><div class="account-diagnostics-content"><div class="account-row"><div class="account-row-copy"><span>Inherited identity role</span><strong>${e(p.platform_role||'unverified')}</strong></div></div><div class="account-row"><div class="account-row-copy"><span>Workspace relationship</span><strong>${e(workspaceRelationLabel(state.workspaceRelationSnapshot,state.context))}</strong></div></div><div class="account-row"><div class="account-row-copy"><span>User identifier</span><strong>${e(state.context.user_id)}</strong></div></div>${performancePanel}<section class="panel settings-session-panel settings-entrance" aria-labelledby="settings-session-heading"><div class="panel-header settings-panel-header"><div class="settings-panel-title"><span aria-hidden="true">${settingsIcon('lock')}</span><h3 id="settings-session-heading">Session security</h3></div><span class="settings-session-indicator"><span class="online-dot"></span>Authenticated</span></div>
  <div class="panel-body settings-panel-body"><div class="settings-session-intro"><span class="settings-session-intro-badge" aria-hidden="true">${settingsIcon('shield')}</span><p class="muted csp-u032" >Your login uses the existing Supabase Auth project. Your session refreshes automatically and is kept in this browser tab.</p></div>
  <div class="note settings-session-callout">${settingsIcon('shield')}<span>The application never requires a database password or privileged backend key. Permissions are enforced by the existing workspace RPCs and row-level security.</span></div>
  <div class="settings-detail settings-auth-detail"><label>Authentication</label><strong>Signed in and verified</strong></div>
  <div class="csp-u015 settings-session-actions" >
  <button class="secondary settings-token-button" data-action="copy-token">${settingsIcon('copy')}<span>Copy short-lived access token</span></button>
- <button class="secondary settings-signout-button" data-action="logout">${settingsIcon('logout')}<span>Sign out</span></button></div>
+ </div>
  <div class="note security-note settings-token-warning">${settingsIcon('lock')}<div><b>Access token:</b> Copy only when necessary for local acceptance testing. Anyone holding it may act as your account until it expires. Never share it in chat or commit it.</div></div>
  <div class="csp-u047 settings-verify-block settings-persistence-link" ><a class="secondary" href="#/acceptance">${settingsIcon('check')}<span>GitHub Pages persistence acceptance</span></a></div>
  <div class="csp-u006 settings-verify-block" >
@@ -2463,7 +2479,8 @@ function settingsPage(){
   <div class="csp-u058" >${e(check.detail)}</div></div>`).join('')}
   <p class="muted csp-u026" >These checks do not certify the local 5173 host or native transaction writes.</p></div>` : ''}
  </div>
- </div></section>`:''}</div></div>`;
+ </div></section></div></details>`:''}
+ </div></div></div></div>`;
 }
 function preserveTimeTrackerLogExpansion(){
  if(state.view!=='board'||state.tab!=='attendance'||state.ttView!=='log'||
@@ -2559,7 +2576,7 @@ function render(){
  else if(state.view==='tradelink')shell(renderTradeLinkRouteUnavailable(state.error));
  else if(state.view==='settings')shell(settingsPage());
  else shell(overview());
- if(state.view==='settings')root.querySelector('.aps-settings')?.insertAdjacentHTML('afterbegin',mobileAccountMarkup());
+ if(state.view==='settings')root.querySelector('.settings-mobile-menu')?.insertAdjacentHTML('afterbegin',mobileAccountMarkup());
  if(state.view==='overview')void readMobileHomeClock();
  mountTradeLinkTabMotion(root);
  paintTradeLinkRecoveryStatus();
@@ -8670,20 +8687,30 @@ async function action(name,button){
   if(f){f.type=f.type==='password'?'text':'password';button.textContent=f.type==='password'?'Show':'Hide';button.setAttribute('aria-label',f.type==='password'?'Show password':'Hide password');button.setAttribute('aria-pressed',String(f.type==='text'));}
   break;
  }
+ case 'account-section':{
+  if(state.view!=='settings'||!auth.isSignedIn)break;
+  const section=String(button.dataset.section||'');
+  if(!['profile','photo','security'].includes(section))break;
+  const settings=root.querySelector('.account-reference');
+  for(const item of settings?.querySelectorAll('.account-sections button')||[]){
+   if(item===button)item.setAttribute('aria-current','true');
+   else item.removeAttribute('aria-current');
+  }
+  settings?.querySelector('#account-'+section)?.scrollIntoView({block:'start'});
+  break;
+ }
  case 'mobile-account-security':{
   if(state.view!=='settings'||!auth.isSignedIn)break;
-  const settings=root.querySelector('.aps-settings');
-  const expanded=settings?.classList.toggle('apsm-security-expanded')||false;
-  button.setAttribute('aria-expanded',String(expanded));
-  if(expanded)root.querySelector('.settings-session-panel')?.scrollIntoView({block:'start'});
+  const menu=button.closest('.account-mobile-menu');
+  if(menu)menu.open=false;
+  root.querySelector('.account-sections [data-section="security"]')?.click();
   break;
  }
  case 'mobile-account-profile':{
   if(state.view!=='settings'||!auth.isSignedIn)break;
-  const settings=root.querySelector('.aps-settings');
-  const expanded=settings?.classList.toggle('apsm-profile-expanded')||false;
-  button.setAttribute('aria-expanded',String(expanded));
-  if(expanded)root.querySelector('.settings-profile-panel')?.scrollIntoView({block:'start'});
+  const menu=button.closest('.account-mobile-menu');
+  if(menu)menu.open=false;
+  root.querySelector('.account-sections [data-section="profile"]')?.click();
   break;
  }
  case 'mobile-account-switch':

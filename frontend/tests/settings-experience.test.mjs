@@ -45,12 +45,12 @@ test('scope, page header, topbar, stylesheet and exact-commit smoke assets are i
  const page=render();
  assert.ok(page.startsWith('<div class="aps-settings">'));
  assert.ok(page.endsWith('</div>'));
- assert.match(page,/class="page-head settings-hero settings-entrance" aria-labelledby="settings-title"/);
+ assert.match(page,/class="account-heading" aria-labelledby="settings-title"/);
  assert.match(page,/id="settings-title"/);
- assert.match(page,/class="settings-hero-status"/);
- assert.match(page,/class="settings-grid"/);
- assert.match(page,/aria-labelledby="settings-profile-heading"/);
- assert.match(page,/aria-labelledby="settings-session-heading"/);
+ assert.match(page,/class="account-verified">✓ Verified account/);
+ assert.match(page,/class="account-layout"/);
+ assert.match(page,/id="account-profile" aria-label="Profile"/);
+ assert.match(page,/aria-labelledby="account-security-heading"/);
  assert.match(app,/classList\.toggle\('aps-settings-shell',state\.view==='settings'\)/);
  assert.match(app,/mountSettingsMotion\(root\.querySelector\('\.aps-settings'\),state\.view\)/);
  assert.match(app,/stopSettingsMotion\(\)/);
@@ -63,16 +63,18 @@ test('scope, page header, topbar, stylesheet and exact-commit smoke assets are i
 
 test('profile preserves authoritative identity fields, user ID and signed workspace context',()=>{
  const page=render();
- assert.match(page,/Profile information/);
+ assert.match(page,/id="account-profile" aria-label="Profile"/);
  assert.match(page,/Supabase Auth/);
  assert.match(page,/Example Operator/);
  assert.match(page,/operator@example.invalid/);
  assert.match(page,/11111111-1111-4111-8111-111111111111/);
  assert.match(page,/Test Workspace/);
  assert.match(page,/employee/);
- assert.match(page,/class="status done">active<\/span>/);
- assert.equal(count(page,/class="settings-detail(?:\s|")/g),8); // six profile fields plus one session authentication field
- assert.equal(count(page,/class="panel settings-profile-panel/g),1);
+ assert.match(page,/class="account-status is-active">/);
+ assert.match(page,/Active<\/span>/);
+ assert.equal(count(page,/class="account-card account-profile"/g),1);
+ assert.equal(count(page,/class="account-card account-security"/g),1);
+ assert.equal(count(page,/class="account-card account-profile"/g),1);
  assert.equal(count(page,/class="panel settings-session-panel/g),1);
 });
 
@@ -149,10 +151,12 @@ test('DOM sections, controls and profile grid are balanced and semantically labe
   const closes=count(page,new RegExp('</'+tag+'>','g'));
   assert.equal(opens,closes,tag+' closing tags');
  }
- assert.equal(count(page,/<section class="panel settings-/g),2);
+ assert.equal(count(page,/<section class="panel settings-/g),1);
  assert.equal(count(page,/csp-u006 settings-verify-block/g),2);
  assert.equal(count(page,/settings-persistence-link/g),1);
- assert.match(page,/class="settings-profile-fields"/);
+ assert.match(page,/class="account-cards"/);
+ assert.match(page,/class="account-password"/);
+ assert.match(page,/class="account-file-picker"/);
  assert.match(page,/class="csp-u015 settings-session-actions"/);
  assert.match(page,/class="note security-note settings-token-warning"/);
  assert.match(page,/class="note settings-session-callout"/);
@@ -207,13 +211,13 @@ test('mounted settings components remain stationary on entry and refresh',()=>{
 // Nonbootstrap accounts retain self-service account settings without privileged session tools.
 test('unverified role hides bootstrap-only session controls without suppressing password management',()=>{
  const page=render({roleVerified:false});
- assert.match(page,/Profile information/);
+ assert.match(page,/id="account-profile" aria-label="Profile"/);
  assert.match(page,/settings-change-password-form/);
  assert.match(page,/settings-new-password/);
  assert.match(page,/settings-confirm-password/);
  assert.doesNotMatch(page,/settings-session-panel|data-action="copy-token"|data-action="verify-backend"/);
  assert.doesNotMatch(page,/settings-performance-panel|data-action="profile-rendering"|On-demand browser performance/);
- assert.equal(count(page,/class="panel settings-profile-panel/g),1);
+ assert.equal(count(page,/class="account-card account-profile"/g),1);
 });
 
 test('only verified bootstrap administrators see the performance profiler',()=>{
@@ -223,6 +227,33 @@ test('only verified bootstrap administrators see the performance profiler',()=>{
  for(const roleVerified of [false,null,undefined]){
   const page=render({roleVerified});
   assert.doesNotMatch(page,/settings-performance-panel|data-action="profile-rendering"/);
-  assert.match(page,/Profile information/);
+  assert.match(page,/id="account-profile" aria-label="Profile"/);
  }
+});
+
+test('reference settings shows all three sections in order for regular signed users',()=>{
+ const page=render({roleVerified:false});
+ const ids=['account-profile','account-photo','account-security'];
+ const positions=ids.map(id=>page.indexOf('id="'+id+'"'));
+ assert.ok(positions.every((position,i)=>position>=0&&(!i||position>positions[i-1])));
+ for(const section of ['profile','photo','security'])
+  assert.match(page,new RegExp('data-action="account-section" data-section="'+section+'"'));
+ for(const value of ['Manage your profile and sign-in details.','Display name','Work email','CRM role','Workspace','Profile photo','Save photo','This device','Signed in as Example','Sign out'])
+  assert.ok(page.includes(value),value);
+ assert.match(page,/data-avatar-save disabled/);
+ assert.match(page,/accept="image\/jpeg,image\/png,image\/webp"/);
+ assert.match(page,/class="account-password"><summary/);
+ assert.doesNotMatch(page,/class="account-password" open|data-action="copy-token"|class="account-diagnostics"/);
+ assert.equal(count(page,/data-action="logout"/g),1);
+ assert.match(app,/case 'account-section':\{/);
+ assert.match(app,/settings\?\.querySelector\('#account-'\+section\)\?\.scrollIntoView/);
+});
+test('unverified or inactive identity is not labeled active or verified',()=>{
+ const page=render({roleVerified:false,context:{user_id:'example',profile:{email:'member@example.invalid',status:'inactive'}}});
+ assert.doesNotMatch(page,/class="account-status is-active"|Verified workspace account|Verified account/);
+ assert.match(page,/inactive/);
+});
+test('reference stylesheet defines both palettes and mobile layout while remaining scoped',()=>{
+ for(const marker of ['--ar-bg:#f4f5f9','--ar-bg:#101223','--ar-card:#171a31','grid-template-columns:172px minmax(0,735px)','@media(max-width:810px)','account-mobile-header','account-file-picker','account-password','account-sections','account-signout'])
+  assert.ok(css.includes(marker),marker);
 });
