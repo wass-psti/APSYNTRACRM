@@ -6,11 +6,11 @@ const now=new Date('2026-11-25T06:00:00Z');
 const owner='cloud:actor';
 const row={id:'record-1',ownerId:owner,name:'Example <operator>',department:'Engineering',location:'Office-Base Duty',clockIn:'2026-11-25T00:00:00Z',clockOut:'2026-11-25T10:00:00Z',classification:'On time',status:'Completed',creditedMs:9*3600000,lateMinutes:0};
 const s={access:{userId:'actor',otContractActive:true,overviewDirectory:[{id:'actor',status:'active',display_name:'Example <operator>'},{id:'other',status:'active',display_name:'Other'}]},records:[row],log:{rows:[row]},otRequests:[{id:'ot',ownerId:owner,date:'2026-11-25',status:'Approved',durationMinutes:120,name:row.name}],overview:{scope:'OWN_ATTENDANCE_ONLY',people:[row],rows:[row],activeCount:0,peopleCount:1,lateCount:0,averageCreditedMs:row.creditedMs,stagnantCount:0,hourly:[{hour:'08',count:1}]}};
-test('five reference pages render escaped signed data and retain legacy controls',()=>{
- const pages=[renderReferenceOverview(s,now,'legacy'),renderReferenceReports(s,now,'all',{},'legacy'),renderReferenceCalendar(s,now,'2026-11','2026-11-25','legacy'),renderReferenceHours(s,now,0,'2026-11','','legacy'),renderReferenceMonitor({},'legacy')];
- for(const html of pages){assert.match(html,/tt-reference-pages/);assert.match(html,/ttr-metrics/);assert.match(html,/legacy/);assert.doesNotMatch(html,/<operator>/);assert.doesNotMatch(html,/Other/);}
+test('five reference pages render escaped signed data without duplicate legacy layouts',()=>{
+ const pages=[renderReferenceOverview(s,now),renderReferenceReports(s,now,'all',{}),renderReferenceCalendar(s,now,'2026-11','2026-11-25','legacy'),renderReferenceHours(s,now,0,'2026-11','','legacy'),renderReferenceMonitor({},'legacy')];
+ for(const html of pages){assert.match(html,/tt-reference-pages/);assert.match(html,/ttr-metrics/);assert.doesNotMatch(html,/ttr-legacy|>legacy</);assert.doesNotMatch(html,/<operator>/);assert.doesNotMatch(html,/Other/);}
  assert.match(pages[0],/Leave data unavailable/);
- assert.match(pages[1],/Approved overtime/);
+ assert.match(pages[1],/Approved overtime/);assert.match(pages[1],/id="tt-report-employee"/);
  assert.match(pages[2],/data-action="tt-calendar-day"/);
  assert.match(pages[3],/45h expected/);
  assert.match(pages[4],/data-action="tt-monitor-refresh"/);
@@ -34,4 +34,17 @@ test('settings retains the existing signed password update contract',()=>{
  const app=readFileSync('frontend/app.js','utf8');
  assert.match(app,/auth\.changePassword\(password\)/);
  assert.doesNotMatch(source,/changePasswordWithCurrent/);
+});
+
+test('custom report dates and exact owner filters use the same report filtering as CSV',async()=>{
+ const {filterTimeTrackerReportRows}=await import('../time-tracker-reports.js');
+ const other={...row,id:'record-2',ownerId:'cloud:other',name:'Another employee',clockIn:'2026-11-24T00:00:00Z',clockOut:'2026-11-24T09:00:00Z'};
+ const rows=[row,other],filters={ownerId:owner,start:'2026-11-25',end:'2026-11-25'};
+ assert.deepEqual(filterTimeTrackerReportRows(rows,{period:'custom',filters,now}).map(r=>r.id),[row.id]);
+ assert.deepEqual(filterTimeTrackerReportRows(rows,{period:'custom',filters:{...filters,ownerId:'cloud:other'},now}),[]);
+ const html=renderReferenceReports({...s,log:{rows}},now,'custom',filters);
+ assert.match(html,/id="tt-report-start"/);assert.match(html,/id="tt-report-end"/);
+ assert.match(html,/value="cloud:actor" selected/);
+ assert.match(html,/1 matching sessions/);
+ assert.doesNotMatch(html,/<td>Another employee/);
 });

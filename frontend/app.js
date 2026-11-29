@@ -11853,6 +11853,10 @@ async function action(name,button){
   }finally{state.ttBusy=false;render();}
   break;
  }
+ case 'tt-report-reset':{
+  if(state.view!=='board'||state.tab!=='attendance'||state.ttView!=='reports'||state.ttAttendance?.status!=='VERIFIED_READ'||state.ttBusy)return;
+  state.ttReportPeriod='all';state.ttReportFilters={...TT_REPORT_DEFAULT_FILTERS};render();break;
+ }
  case 'tt-report-preset':{
   if(state.view!=='board'||state.tab!=='attendance'||state.ttView!=='reports'||
      state.ttAttendance?.status!=='VERIFIED_READ'||state.ttBusy)return;
@@ -14827,6 +14831,18 @@ root.addEventListener('change',event=>{
     state.ttView==='reports'&&['all','today','week','month','custom'].includes(event.target.value)){
   state.ttReportPeriod=event.target.value;render();
  }
+ if(['tt-report-employee','tt-report-record-status'].includes(event.target.id)&&state.view==='board'&&state.tab==='attendance'&&state.ttView==='reports'&&state.ttAttendance?.status==='VERIFIED_READ'&&!state.ttBusy){
+  const value=event.target.value;
+  if(event.target.id==='tt-report-employee'){
+   const rows=state.ttAttendance.log?.rows||state.ttAttendance.records||[];
+   if(value&&!rows.some(r=>r.ownerId===value))return;
+   state.ttReportFilters={...state.ttReportFilters,ownerId:value};
+  }else{
+   if(!['all','Late','Active','Completed'].includes(value))return;
+   state.ttReportFilters={...state.ttReportFilters,status:value};
+  }
+  render();return;
+ }
  if(['tt-report-start','tt-report-end'].includes(event.target.id)&&
     state.ttView==='reports'&&state.ttAttendance?.status==='VERIFIED_READ'){
   const key=event.target.id==='tt-report-start'?'start':'end';
@@ -15477,7 +15493,10 @@ root.addEventListener('input',event=>{
  if(event.target.id==='tt-overview-search'&&state.view==='board'&&state.ttView==='overview'&&
     state.ttAttendance?.status==='VERIFIED_READ'){
   state.ttOverviewFilters={...state.ttOverviewFilters,search:String(event.target.value).slice(0,120)};
-  applyTimeTrackerOverviewFilters(root);
+  if(root.querySelector('.ttr-overview')){
+   const id=event.target.id,pos=event.target.selectionStart;render();
+   const field=root.querySelector('#'+id);field?.focus();if(pos!==null)field?.setSelectionRange(pos,pos);
+  }else applyTimeTrackerOverviewFilters(root);
   return;
  }
  if(event.target.id==='tt-log-search'&&state.view==='board'&&state.ttView==='log'&&
@@ -15491,7 +15510,10 @@ root.addEventListener('input',event=>{
     state.ttAttendance?.status==='VERIFIED_READ'){
   state.ttReportFilters={...state.ttReportFilters,
    search:String(event.target.value).slice(0,120)};
-  applyTimeTrackerReportSearch(root,state.ttReportFilters.search);
+  if(root.querySelector('.ttr-reports')){
+   const id=event.target.id,pos=event.target.selectionStart;render();
+   const field=root.querySelector('#'+id);field?.focus();if(pos!==null)field?.setSelectionRange(pos,pos);
+  }else applyTimeTrackerReportSearch(root,state.ttReportFilters.search);
   return;
  }
  if(event.target.id==='search-board-items'&&state.view==='board'&&state.tab==='items'){
