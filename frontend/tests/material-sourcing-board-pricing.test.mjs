@@ -41,10 +41,10 @@ test('one board request paints exact totals and clears values on failure',async(
  const f=fixture();let calls=0;
  const api={rpc:async(name,args)=>{calls++;assert.equal(name,'mrh_pricing_board_projection');assert.deepEqual(args,{p_board_id:'board'});return payload();}};
  assert.equal(await loadBoardPricing(f.button,{api,...scope,isCurrent:()=>true}),true);
- assert.equal(calls,1);assert.equal(f.derived[0].textContent,'₱0.00');assert.equal(f.metric.textContent,'₱0.00');
+ assert.equal(calls,1);assert.deepEqual(f.derived.map(el=>el.textContent),Array(6).fill('₱0.00'));assert.equal(f.metric.textContent,'₱0.00');
  assert.match(f.fx.textContent,/Synthetic/);assert.match(f.coverage.textContent,/1 of 2 current/);
  assert.equal(await loadBoardPricing(f.button,{api:{rpc:async()=>{throw Error('offline');}},...scope,isCurrent:()=>true}),false);
- assert.equal(f.metric.textContent,'—');assert.equal(f.derived[0].textContent,'—');assert.match(f.status.textContent,/unavailable/);
+ assert.equal(f.metric.textContent,'—');assert.ok(f.derived.every(el=>el.textContent==='—'));assert.match(f.status.textContent,/unavailable/);
 });
 test('late response is discarded after route leaves',async()=>{
  const f=fixture();let resolve;let current=true;
