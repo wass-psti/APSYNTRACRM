@@ -133,7 +133,9 @@ try {
     const otForm = host.querySelector("#tt-ot-form");
     const otRow = host.querySelector('[data-request-id="test-ot"]');
     const otDetails = otRow.querySelector(".tt-ot-attribution")?.textContent;
-    const otRequestedHours = otRow.querySelector(".tt-ot-reference-hours")?.textContent;
+    const otRequestedHours = otRow.querySelector(
+      ".tt-ot-reference-hours",
+    )?.textContent;
     const otViewDisclosures = otRow.querySelectorAll("details, summary").length;
     const otLegacyFields = host.querySelectorAll(
       '#tt-ot-start, #tt-ot-end, #tt-ot-form input[type="time"]',
@@ -229,7 +231,10 @@ try {
   assert.equal(twelveHour.otViewDisclosures, 0);
   assert.match(twelveHour.otDetails, /Filed by:\s*Test Employee/);
   assert.match(twelveHour.otDetails, /Approved by:\s*—/);
-  assert.doesNotMatch(twelveHour.otDetails, /Requested duration:|Actual OT:|Payable OT:|Reason:|18:00|20:00|06:00 PM|08:00 PM/);
+  assert.doesNotMatch(
+    twelveHour.otDetails,
+    /Requested duration:|Actual OT:|Payable OT:|Reason:|18:00|20:00|06:00 PM|08:00 PM/,
+  );
   assert.equal(twelveHour.otDuration, "2 hr 30 min");
   assert.equal(twelveHour.otProgress, 150);
   assert.equal(twelveHour.otReasonCount, "26 / 500");
@@ -721,8 +726,14 @@ try {
     false,
   );
   assert.equal(await page.locator(".tt-ot-manual-badge").count(), 1);
-  assert.match(await page.locator(".tt-ot-attribution").innerText(), /Filed by:\s*System Admin/);
-  assert.match(await page.locator(".tt-ot-attribution").innerText(), /Approved by:\s*—/);
+  assert.match(
+    await page.locator(".tt-ot-attribution").innerText(),
+    /Filed by:\s*System Admin/,
+  );
+  assert.match(
+    await page.locator(".tt-ot-attribution").innerText(),
+    /Approved by:\s*—/,
+  );
   assert.equal(await page.locator('[data-action="tt-ot-approve"]').count(), 1);
   assert.equal(await page.locator('[data-action="tt-ot-reject"]').count(), 1);
   assert.equal(await page.locator("#tt-ot-week-jump-form").count(), 1);
