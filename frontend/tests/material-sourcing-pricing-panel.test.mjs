@@ -18,7 +18,7 @@ test('authoritative legacy formula converts buying and shipping currencies indep
  assert.equal(result.formulaVersion,'mrh-pricing-v1');
  assert.equal(result.formulaContract,PRICING_FORMULA_CONTRACT);
  const phpShipping=calculatePricingPreview({...base,shipCurrency:'PHP'});
- assert.equal(phpShipping.costs.shipPhp,'20.00');
+ assert.equal(phpShipping.costs.shipPhp,'20');
  assert.equal(phpShipping.costs.landed,'7777.2');
  const eurBuying=calculatePricingPreview({...base,currency:'EUR'});
  assert.equal(eurBuying.costs.php,'8545.56');
@@ -104,7 +104,7 @@ test('large decimal quantities remain exact without floating-point coercion',()=
   ...base,quantity:'99999999999999.999999',buyingPrice:'99999999999999.999999',
   currency:'PHP',shipping:'0',shipCurrency:'PHP',source:'Local'
  });
- assert.equal(result.costs.totalLanded,'9999999999999999999900000000');
+ assert.equal(result.costs.totalLanded,'9999999999999999999800000000.000000000001');
 });
 
 test('all 14 legacy fields map to the native CRM pricing columns',()=>{
