@@ -55,7 +55,7 @@ test('late response is discarded after route leaves',async()=>{
 test('board pricing projection renders unrounded legacy totals without numeric coercion',()=>{
  const p=payload();
  p.rows[0].costs={php:'7757.20',shipPhp:'1289.00',landed:'7777.2',totalLanded:'31108.8',selling:'13143.468',vatIn:'58882.73664'};
- p.totals={buying:'31028.80',shipping:'5156.00',landed:'31108.8',sellingVatIn:'58882.73664'};
+ p.totals={buying:'31028.80',shipping:'5680.00',landed:'31108.8',sellingVatIn:'58882.73664'};
  const f=fixture();
  paintBoardPricing(f.host,p);
  assert.deepEqual(f.derived.map(el=>el.textContent),[
