@@ -30,18 +30,25 @@ test('Local and Import formulas use landed cost and preserve unrounded selling V
  const inputs={quantity:'1',buyingPrice:'10.075',currency:'PHP',shipping:'0.005',shipCurrency:'EUR',usd:'64.45',eur:'71'};
  const local=calculatePricingPreview({...inputs,source:'Local'});
  assert.deepEqual(local.costs,{
-  php:'10.08',shipPhp:'0.36',landed:'10.44',totalLanded:'10.44',selling:'13.572',vatIn:'15.20064'
+  php:'10.075',shipPhp:'0.36',landed:'10.435',totalLanded:'10.435',selling:'13.5655',vatIn:'15.19336'
  });
  const imported=calculatePricingPreview({...inputs,source:'Import'});
  assert.deepEqual(imported.costs,{
-  php:'10.08',shipPhp:'0.36',landed:'10.44',totalLanded:'10.44',selling:'17.6436',vatIn:'19.760832'
+  php:'10.075',shipPhp:'0.36',landed:'10.435',totalLanded:'10.435',selling:'17.63515',vatIn:'19.751368'
  });
+});
+
+test('PHP-denominated amounts pass through while foreign conversions round to two decimals',()=>{
+ const result=calculatePricingPreview({quantity:'1',buyingPrice:'10.075',currency:'USD',shipping:'0.005',shipCurrency:'EUR',usd:'64.45',eur:'71',source:'Local'});
+ assert.deepEqual(result.costs,{php:'649.33',shipPhp:'0.36',landed:'649.69',totalLanded:'649.69',selling:'844.597',vatIn:'945.94864'});
+ const phpPassThrough=calculatePricingPreview({quantity:'1',buyingPrice:'10.075',currency:'PHP',shipping:'0.005',shipCurrency:'PHP',usd:'64.45',eur:'71',source:'Local'});
+ assert.deepEqual(phpPassThrough.costs,{php:'10.075',shipPhp:'0.005',landed:'10.08',totalLanded:'10.08',selling:'13.104',vatIn:'14.67648'});
 });
 
 test('all nine buying/shipping currency pairs and both sourcing channels are exact',()=>{
  const expected={
   PHP:{
-   PHP:{php:'2.00',shipPhp:'1.00',landed:'3',totalLanded:'15',localSelling:'3.9',localVat:'21.84',importSelling:'5.07',importVat:'28.392'},
+   PHP:{php:'2',shipPhp:'1',landed:'3',totalLanded:'15',localSelling:'3.9',localVat:'21.84',importSelling:'5.07',importVat:'28.392'},
    USD:{php:'2.00',shipPhp:'64.25',landed:'66.25',totalLanded:'331.25',localSelling:'86.125',localVat:'482.3',importSelling:'111.9625',importVat:'626.99'},
    EUR:{php:'2.00',shipPhp:'71.49',landed:'73.49',totalLanded:'367.45',localSelling:'95.537',localVat:'535.0072',importSelling:'124.1981',importVat:'695.50936'}
   },
