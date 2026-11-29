@@ -22,8 +22,8 @@ begin
  ), calculated as (
   select e.*,
    e.php+e.ship_php landed,
-   case e.source_type when 'Local' then e.landed*1.30
-    when 'Import' then e.landed*1.30*1.30 else null end selling
+   case e.source_type when 'Local' then (e.php+e.ship_php)*1.30
+    when 'Import' then (e.php+e.ship_php)*1.30*1.30 else null end selling
   from expected e
  ), compared as (
   select c.*,private.mrh_calculate_pricing_v1(jsonb_build_object(
