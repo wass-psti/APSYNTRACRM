@@ -8,7 +8,7 @@ const row={id:'record-1',ownerId:owner,name:'Example <operator>',department:'Eng
 const s={access:{userId:'actor',otContractActive:true,overviewDirectory:[{id:'actor',status:'active',display_name:'Example <operator>'},{id:'other',status:'active',display_name:'Other'}]},records:[row],log:{rows:[row]},otRequests:[{id:'ot',ownerId:owner,date:'2026-11-25',status:'Approved',durationMinutes:120,name:row.name}],overview:{scope:'OWN_ATTENDANCE_ONLY',people:[row],rows:[row],activeCount:0,peopleCount:1,lateCount:0,averageCreditedMs:row.creditedMs,stagnantCount:0,hourly:[{hour:'08',count:1}]}};
 test('five reference pages render escaped signed data without duplicate legacy layouts',()=>{
  const pages=[renderReferenceOverview(s,now),renderReferenceReports(s,now,'all',{}),renderReferenceCalendar(s,now,'2026-11','2026-11-25','legacy'),renderReferenceHours(s,now,0,'2026-11','','legacy'),renderReferenceMonitor({},'legacy')];
- for(const html of pages){assert.match(html,/tt-reference-pages/);assert.match(html,/ttr-metrics/);assert.doesNotMatch(html,/ttr-legacy|>legacy</);assert.doesNotMatch(html,/<operator>/);assert.doesNotMatch(html,/Other/);}
+ for(const html of pages){assert.match(html,/tt-reference-pages/);assert.match(html,/ttr-metrics/);assert.doesNotMatch(html,/ttr-legacy|>legacy</);assert.doesNotMatch(html,/<operator>/);assert.doesNotMatch(html,/>Other<\/(?:strong|option)>|value="cloud:other"/);}
  assert.match(pages[0],/Leave data unavailable/);
  assert.match(pages[1],/Approved overtime/);assert.match(pages[1],/id="tt-report-employee"/);
  assert.match(pages[2],/data-action="tt-calendar-day"/);

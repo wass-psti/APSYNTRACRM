@@ -95,7 +95,7 @@ export function renderReferenceReports(snapshot,now,period,filters={},busy=false
  for(const r of rs){const w=weekStart(manilaDay(r.clockIn));weeks.set(w,(weeks.get(w)||0)+(completed(r)?r.creditedMs:0));}
  const short=d=>new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric'}).format(new Date(dayMs(d)));
  const weekly=[...weeks].sort((a,b)=>a[0].localeCompare(b[0])).slice(-12).map(([d,v])=>({label:short(d)+'–'+short(dayAt(d,6)),value:v/H,display:hours(v)}));
- const breakdown=[{label:'On time',value:onTime},{label:'Late',value:late},{label:'Other / unclassified',value:unclassified}];
+ const breakdown=[{label:'On time',value:onTime},{label:'Late',value:late},{label:'Unclassified',value:unclassified}];
  const body=header('Reports','Review attendance and hours worked.',btn('↓ Export report','tt-export',rs.length&&!busy?'':'disabled',true))+
  fields+metrics([['Total hours',hours(credited),'Completed credited hours'],['Approved overtime',otText(ot),'Approved requests'],['Late arrivals',late,'Recorded arrivals'],['On-time rate',summary.onTimeRate===null?'—':summary.onTimeRate+'%','Classified arrivals only']])+
  '<div class="ttr-grid ttr-grid-wide">'+panel('Hours per week',weekly.length?bars(weekly):'<p class="ttr-note">No attendance in this range.</p>','<span>Credited hours</span>')+

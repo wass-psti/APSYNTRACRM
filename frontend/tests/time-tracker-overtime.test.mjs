@@ -540,7 +540,7 @@ test('manual duration preview updates hours without clock-time controls',()=>{
  assert.equal(updateTimeTrackerManualOtPreview({id:'other'}),false);
 });
 
-test('OT Edit is available only for signed finalized decisions, beside View',()=>{
+test('OT Edit is available only for signed finalized decisions, with no redundant View button',()=>{
  const decidedAt='2026-11-02T02:00:00.123456+00:00';
  const access={otContractActive:true};
  for(const status of ['Approved','Rejected']){
@@ -600,4 +600,15 @@ test('OT reference has four duration cards and duration-only self-filing layout'
  assert.equal((html.match(/<h3>Overtime<\/h3>/g)||[]).length,1);
  assert.match(html,/value="Myself" readonly/);assert.match(html,/Decision \/ Filed by/);
  assert.doesNotMatch(html,/id="tt-ot-(start|end)"|<summary>View<\/summary>/);
+});
+
+test('global search can reveal the exact authorized OT request without restoring View',()=>{
+ const first={...rows[0],id:'target',task:'<b>Selected signed reason</b>'};
+ const second={...rows[1],id:'other',task:'Unselected signed reason'};
+ const html=renderTimeTrackerOvertime({requests:[first,second],expandedRequestIds:['target'],now});
+ assert.equal((html.match(/aria-label="Selected overtime request"/g)||[]).length,1);
+ assert.match(html,/&lt;b&gt;Selected signed reason&lt;\/b&gt;/);
+ assert.doesNotMatch(html,/<b>Selected signed reason<\/b>|<summary>View<\/summary>/);
+ assert.doesNotMatch(html,/>Unselected signed reason</);
+ assert.doesNotMatch(renderTimeTrackerOvertime({requests:[second],expandedRequestIds:['target'],now}),/aria-label="Selected overtime request"/);
 });

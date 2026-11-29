@@ -15533,6 +15533,9 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-overtime
 @media(max-width:1050px){#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-metric{min-height:96px;padding:13px}#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-metric strong{font-size:23px}#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-filters .tt-ot-reference-search{flex-basis:100%}#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-labels button{padding:4px}}
 
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-row> .tt-ot-detail{grid-column:1/-1;border-top:1px solid var(--ot-line);padding:10px 0 2px}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-row> .tt-ot-detail p{margin:5px 0 0;overflow-wrap:anywhere}
+
 /* frontend/time-tracker-my-hours-command.css */
 /* CP-TT-HOURS-VIS01: Personal My Hours presentation only.
  * Signed self-only data and original 45h credit policy are unchanged.

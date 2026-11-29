@@ -198,7 +198,9 @@ const row=(r,access,query='',expandedRequestIds=[],otContractActive=false)=>{
   (canReview?'<div class="tt-ot-review-actions">'+button('tt-ot-approve','Approve',true)+button('tt-ot-reject','Reject')+'</div>':'')+
   (r.canEditDecision&&otContractActive?button('tt-ot-edit','Edit'):'')+
   (r.canWithdraw&&otContractActive?button('tt-ot-withdraw','Remove'):'')+
-  '</div></article>';
+  '</div>'+
+  (expandedRequestIds.includes(r.id)?'<section class="tt-ot-detail" aria-label="Selected overtime request"><strong>Selected request</strong><p>'+esc(r.task||'Not supplied')+'</p></section>':'')+
+  '</article>';
 };
 const shiftPhtDay=(day,offset)=>new Date(Date.parse(day+'T00:00:00Z')+offset*msDay).toISOString().slice(0,10);
 export function timeTrackerOtDurationLabel(minutes){
@@ -253,7 +255,7 @@ function requestForm({date='',reason='',durationMinutes=120}={},now=new Date(),o
     '<h3 id="tt-ot-modal-title">File Overtime</h3>'+
     '<p id="tt-ot-modal-description">Request approval for hours beyond the regular shift.</p></div>'+
     '<button type="button" data-action="tt-ot-close" aria-label="Close overtime request"'+(busy?' disabled':'')+'>×</button></header>'+
-   '<form id="tt-ot-form"><div class="tt-ot-form-grid"><label class="tt-ot-self-employee"><span>Employee</span><input type="text" value="Myself" readonly aria-label="Employee: Myself"></label>'+
+   '<form id="tt-ot-form"><div class="tt-ot-form-grid"><label class="tt-ot-self-employee" for="tt-ot-self-employee"><span>Employee</span><input id="tt-ot-self-employee" type="text" value="Myself" readonly aria-label="Employee: Myself"></label>'+
     '<label class="tt-ot-date-field" for="tt-ot-date"><span>Overtime date</span>'+
      '<input id="tt-ot-date" name="date" type="date" required'+(busy?' disabled':'')+' min="'+esc(shiftPhtDay(phtDay(now),0))+
      '" max="'+esc(shiftPhtDay(phtDay(now),7))+'" value="'+esc(selectedDate)+'" aria-describedby="tt-ot-date-help">'+
@@ -347,7 +349,7 @@ export function renderTimeTrackerOvertime({
  '<div class="tt-ot-reference-filters"><div class="tt-ot-tabs">'+statuses.map(([status,label,count])=>
  '<button type="button" data-action="tt-ot-status" data-status="'+status+'" aria-pressed="'+(opts.status===status)+'"'+(opts.status===status?' class="is-active"':'')+'>'+label+' <span>'+count+'</span></button>').join('')+'</div>'+
  '<div class="tt-ot-reference-search"><input id="tt-ot-search" type="search" aria-label="Search employee or reason" maxlength="120" placeholder="Search employee or reason…" value="'+esc(opts.search)+'"></div></div>'+
- '<div class="tt-ot-reference-row tt-ot-reference-labels"><span>Employee</span><button type="button" data-action="tt-ot-sort" aria-label="Sort by date">Date '+(opts.sort==='oldest'?'↑':'↓')+'</button><span>Duration</span><span>Decision / Filed by</span><span>Status</span><span>Actions</span></div>'+
+ '<div class="tt-ot-reference-row tt-ot-reference-labels"><span>Employee</span><button type="button" data-action="tt-ot-sort" aria-label="Sort by date">Date '+(opts.sort==='oldest'?'↑':'↓')+'</button><span>Requested Hours</span><span>Decision / Filed by</span><span>Status</span><span>Actions</span></div>'+
  m.statusRows.map(r=>row(r,access,m.search,expandedRequestIds,access.otContractActive===true)).join('')+
  '<div class="tt-ot-empty" data-tt-ot-empty'+(m.visible.length?' hidden':'')+'><span class="tt-ot-reference-empty-icon" aria-hidden="true">◷</span>'+
  (m.submitted+m.approved+m.rejected===0?'<strong>No overtime this week</strong><p>Overtime requests for this week will appear here.</p><button type="button" class="tt-ot-reference-primary" data-action="'+(canManage?'tt-ot-manual-open':'tt-ot-open')+'"'+disabled(canManage?manualFiling:filing)+'>+ File Overtime</button>':'<strong>No matching requests</strong><p>Try a different week, search or status.</p>')+'</div>'+

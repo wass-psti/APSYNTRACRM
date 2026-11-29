@@ -31,7 +31,9 @@ const app=readFileSync('frontend/app.js','utf8');
 test('OT uses a compact, data-driven weekly reference layout without a decorative scene',()=>{
  const markup=render();
  assert.match(markup,/tt-overtime tt-overtime-command tt-ot-reference/);
- assert.match(markup,/Approved overtime this week/);
+ assert.match(markup,/<span>Approved<\/span><strong>2h<\/strong>/);
+ assert.match(markup,/<span>Requested<\/span><strong>5h<\/strong>/);
+ assert.equal((markup.match(/class="tt-ot-reference-metric /g)||[]).length,4);
  assert.match(markup,/Awaiting approval/);
  assert.match(markup,/Rejected/);
  assert.match(markup,/tt-ot-reference-table/);
