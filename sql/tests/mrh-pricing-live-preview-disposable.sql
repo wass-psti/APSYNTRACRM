@@ -56,6 +56,8 @@ declare
 begin
  -- A stale row with complete current inputs must receive a live preview.
  -- The saved version remains untouched.
+ insert into public.work_board_items values
+  (incomplete_item,b,g,null),(current_item,b,g,null);
  insert into public.work_board_item_values(item_id,column_id,value) values
   (missing_item,quantity_col,'2'),(missing_item,source_col,'"Import"'),
   (current_item,quantity_col,'1'),(current_item,source_col,'"Local"');
@@ -68,9 +70,6 @@ begin
   (b,w,current_item,'Currency','"PHP"',1),
   (b,w,current_item,'Shipping Cost','0',1),
   (b,w,current_item,'Shipping Cost Currency','"PHP"',1);
- insert into public.work_board_items values
-  (incomplete_item,b,g,null),(current_item,b,g,null);
-
  fx:=private.mrh_fx_capture_provider(current_item,'63','70','Synthetic saved provider','10c-current','2026-01-01','2026-01-02');
  perform private.mrh_pricing_persist(current_item,fx,private.mrh_pricing_input_state(current_item,fx));
 
