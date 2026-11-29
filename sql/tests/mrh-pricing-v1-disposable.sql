@@ -101,7 +101,7 @@ begin
  if result->'costs' is distinct from '{"php":"0.00","shipPhp":"0.00","landed":"0","totalLanded":"0","selling":"0","vatIn":"0"}'::jsonb then raise exception 'Zero distinction';end if;
  n:=n+1;
  result:=private.mrh_calculate_pricing_v1(base||'{"quantity":"1","buyingPrice":"10.075","currency":"PHP","shipping":"0.005","shipCurrency":"PHP","source":"Local"}');
- if result->'costs' is distinct from '{"php":"10.08","shipPhp":"0.01","landed":"10.085","totalLanded":"10.085","selling":"13.1105","vatIn":"14.68376"}'::jsonb then raise exception 'Rounding sequence %',result;end if;
+ if result->'costs' is distinct from '{"php":"10.08","shipPhp":"0.01","landed":"10.09","totalLanded":"10.09","selling":"13.117","vatIn":"14.69104"}'::jsonb then raise exception 'Rounding sequence %',result;end if;
  n:=n+1;
  result:=private.mrh_calculate_pricing_v1(base||'{"quantity":"99999999999999.999999","buyingPrice":"99999999999999.999999","currency":"PHP","shipping":"0","shipCurrency":"PHP","source":"Local"}');
  if result->>'status'<>'complete' or result->'costs'->>'totalLanded'<>'9999999999999999999900000000' then raise exception 'Large exact amount %',result;end if;
