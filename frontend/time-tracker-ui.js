@@ -761,10 +761,9 @@ export function renderTimeTrackerNative({
   return html;
  }
  if(selected==='overview'){
-  const legacyPage=renderTimeTrackerOverview({
+  html+=referencePage?renderReferenceOverview(result,now,overviewFilters):renderTimeTrackerOverview({
   overview:result.overview,access:result.access,now,filters:overviewFilters
  });
-  html+=referencePage?renderReferenceOverview(result,now,legacyPage):legacyPage;
  }
  if(selected==='clock')html+=clockPage(result,busy,new Date(now),clockPending,clockPendingAction,locationPreference,{
   success,clockCorrectionNotice,geoPromptVisible,geoPermission,geoMessage,clockStage,workPlanDraft,displayName,referenceShell:reference,gpsDiagnosticsAvailable
@@ -786,21 +785,19 @@ export function renderTimeTrackerNative({
   adminEligible,adminFullAccess,adminDirectory,selectedIds:adminSelectedIds,adminEditor,adminDeleteConfirm,adminBusy,adminError,adminSuccess
  });
  if(selected==='reports'){
-  const legacyPage=renderTimeTrackerReports({
+  html+=referencePage?renderReferenceReports(result,now,period,reportFilters,busy):renderTimeTrackerReports({
   rows:result.log?.rows||result.records,
   scope:result.log?.scope||'OWN_ATTENDANCE_ONLY',
   period,filters:reportFilters,now,busy,
   otRequests:result.otRequests||[],otContractActive:result.access?.otContractActive===true
  });
-  html+=referencePage?renderReferenceReports(result,now,period,reportFilters,legacyPage):legacyPage;
  }
  if(selected==='calendar'){
-  const legacyPage=renderTimeTrackerCalendar({
+  html+=referencePage?renderReferenceCalendar(result,now,calendarMonth,calendarSelectedDay):renderTimeTrackerCalendar({
   records:result.log?.rows||result.records,
   scope:result.log?.scope||'OWN_ATTENDANCE_ONLY',
   month:calendarMonth,selectedDay:calendarSelectedDay,now,busy
  });
-  html+=referencePage?renderReferenceCalendar(result,now,calendarMonth,calendarSelectedDay,legacyPage):legacyPage;
  }
  if(selected==='team')html+=renderTimeTrackerTeam({
   directory:teamDirectory,access:{...result.access,bootstrapTeamEligible:teamEligible===true},
@@ -811,18 +808,16 @@ export function renderTimeTrackerNative({
   loading:gpsBusy,error:gpsError,now,mapEnabled
  });
  if(selected==='monitor'){
-  const legacyPage=renderTimeTrackerMonitor({
+  html+=referencePage?renderReferenceMonitor({result:monitorResult,history:monitorHistory,loading:monitorBusy,error:monitorError,now}):renderTimeTrackerMonitor({
   result:monitorResult,history:monitorHistory,loading:monitorBusy,error:monitorError,now
  });
-  html+=referencePage?renderReferenceMonitor({result:monitorResult,history:monitorHistory,loading:monitorBusy,error:monitorError,now},legacyPage):legacyPage;
  }
  if(selected==='hours'){
-  const legacyPage=renderTimeTrackerMyHours({
+  html+=referencePage?renderReferenceHours(result,now,hoursWeekOffset,hoursMonth,hoursSelectedDay):renderTimeTrackerMyHours({
   records:result.records,access:result.access,
   weekOffset:hoursWeekOffset,month:hoursMonth,
   selectedDay:hoursSelectedDay,now,busy
  });
-  html+=referencePage?renderReferenceHours(result,now,hoursWeekOffset,hoursMonth,hoursSelectedDay,legacyPage):legacyPage;
  }
  if(selected==='ot')html+=renderTimeTrackerOvertime({
   requests:result.otRequests||[],access:result.access,

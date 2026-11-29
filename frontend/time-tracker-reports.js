@@ -7,7 +7,7 @@ import {manilaDay} from './time-tracker-overview.js';
 import {reconcileTimeTrackerAccounting} from './time-tracker-accounting-reconciliation.js';
 
 export const TT_REPORT_DEFAULT_FILTERS=Object.freeze({
- search:'',status:'all',start:'',end:''
+ search:'',status:'all',start:'',end:'',ownerId:''
 });
 const PHT_OFFSET=8*60*60*1000;
 const DAY=24*60*60*1000;
@@ -56,6 +56,7 @@ export function filterTimeTrackerReportRows(rows=[],{
   const day=manilaDay(r.clockIn);
   return (!earliest||day>=earliest)&&day<=today&&
    (period!=='custom'||day>=start&&day<=end)&&
+   (!options.ownerId||r.ownerId===options.ownerId)&&
    (status==='all'||status==='Late'&&r.classification==='Late'||
     status==='Active'&&r.status==='Active'||
     status==='Completed'&&r.status==='Completed')&&
