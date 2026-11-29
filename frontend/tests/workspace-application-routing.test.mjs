@@ -20,19 +20,19 @@ const allCanonicalBoards = WORK_MANAGEMENT_BOARD_APPLICATIONS.map(
   }),
 );
 
-test("Work Management receives the complete ordered 16-application navigation catalog", () => {
+test("Work Management receives the ordered 15-application navigation catalog without duplicate Toolbox Issues", () => {
   const applications = workspaceApplicationsForNavigation(
     WORK_MANAGEMENT_WORKSPACE_ID,
     allCanonicalBoards,
   );
-  assert.equal(applications.length, 16);
+  assert.equal(applications.length, 15);
   assert.deepEqual(
     applications.map((application) => application.id),
-    WORK_MANAGEMENT_APPLICATIONS.map((application) => application.id),
+    WORK_MANAGEMENT_APPLICATIONS.filter((application) => application.id !== "toolbox").map((application) => application.id),
   );
   assert.equal(
     new Set(applications.map((application) => application.href)).size,
-    16,
+    15,
   );
   assert.ok(
     applications.every(
@@ -89,8 +89,8 @@ test("board-backed applications appear only when their canonical board is in the
     ],
   );
   assert.ok(withToolbox.some((application) => application.id === "talkbox"));
-  assert.ok(withToolbox.some((application) => application.id === "toolbox"));
-  assert.equal(withToolbox.length, 10);
+  assert.ok(!withToolbox.some((application) => application.id === "toolbox"));
+  assert.equal(withToolbox.length, 9);
   assert.ok(withToolbox.some((application) => application.id === "daily-department-activity"));
   assert.ok(withToolbox.some((application) => application.id === "fueltrans"));
 });
@@ -323,4 +323,22 @@ test("FuelTrans and Order Intake have distinct presentation icons and stable rou
     assert.notEqual(svg, sidebarIcon("ticket"));
   }
   assert.notEqual(sidebarIcon(fuel.icon), sidebarIcon(orders.icon));
+});
+
+
+test("Material Sourcing uses distinct outline and solid package-search icon variants", () => {
+  const applications = workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID, allCanonicalBoards);
+  const material = applications.find((application) => application.id === "materials");
+  assert.equal(material.icon, "materials");
+  assert.equal(material.href, "#/material-sourcing");
+  const svg = sidebarIcon(material.icon);
+  const fallback = sidebarIcon("boards");
+  assert.match(svg, /viewBox="0 0 24 24" width="19" height="19"/);
+  assert.match(svg, /aria-hidden="true" focusable="false"/);
+  for (const variant of ["icon-outline", "icon-solid"]) {
+    const group = (markup) => markup.split('class="' + variant + '"')[1].split("</g>")[0];
+    assert.notEqual(group(svg), group(fallback));
+  }
+  assert.equal(applications.filter((application) => application.id === "talkbox").length, 1);
+  assert.equal(applications.some((application) => application.label === "Toolbox Issues"), false);
 });

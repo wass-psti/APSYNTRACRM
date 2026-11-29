@@ -23,6 +23,7 @@ const APPLICATION_ICONS = Object.freeze({
   tradelink: "tradelink",
   "paseo-de-lomboy": "paseo",
   talkbox: "talkbox",
+  materials: "materials",
   "daily-department-activity": "orders",
 });
 
@@ -113,6 +114,9 @@ export function workspaceApplicationsForNavigation(workspaceId, boards = []) {
 
   const visible = applicationsForWorkspace(workspaceId).filter(
     (application) => {
+      // TalkBox is the sole issue-management navigation entry. Keep the
+      // Toolbox board registered for its existing data, routes and dependency.
+      if (application.id === "toolbox") return false;
       if (application.routeKind === "board" || application.id === "orders" || application.id === "materials")
         return boardIds.has(application.boardId);
       if (application.requiresBoardModuleKey) {

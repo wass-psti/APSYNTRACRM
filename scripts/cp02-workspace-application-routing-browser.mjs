@@ -26,10 +26,11 @@ try {
   });
 
   const result = await page.evaluate(async () => {
-    const [routing, ownership, identity] = await Promise.all([
+    const [routing, ownership, identity, visuals] = await Promise.all([
       import("/frontend/workspace-application-routing.js"),
       import("/frontend/workspace-application-ownership.js"),
       import("/frontend/workspace-identity.js"),
+      import("/frontend/sidebar-visuals.js"),
     ]);
     const otherWorkspaceId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     const boards = ownership.WORK_MANAGEMENT_BOARD_APPLICATIONS.map(
@@ -52,7 +53,8 @@ try {
       const link = document.createElement("a");
       link.href = application.href;
       link.dataset.applicationId = application.id;
-      link.textContent = application.label;
+      link.innerHTML = visuals.sidebarIcon(application.icon);
+      link.append(document.createTextNode(application.label));
       navigation.append(link);
     }
     document.body.replaceChildren(navigation);
@@ -90,6 +92,9 @@ try {
         "#/boards/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/items",
         otherWorkspaceId,
       ).allowed,
+      duplicateToolboxAbsent: !navigation.querySelector('[data-application-id="toolbox"]'),
+      materialIconCorrect: workManagement.find(application => application.id === "materials")?.icon === "materials" &&
+        navigation.querySelector('[data-application-id="materials"] svg')?.outerHTML !== navigation.querySelector('[data-application-id="tools"] svg')?.outerHTML,
       talkboxDependencyRetained: workManagement.some(
         (application) =>
           application.id === "talkbox" && application.href === "#/talkbox",
@@ -105,12 +110,17 @@ try {
   assert.equal(result.ordinaryRouteAllowed, true);
   assert.equal(result.customBoardRouteAllowed, true);
   assert.equal(result.talkboxDependencyRetained, true);
+  assert.equal(result.duplicateToolboxAbsent, true);
+  assert.equal(result.materialIconCorrect, true);
 
   await page.setViewportSize({ width: 390, height: 844 });
   const mobileLinkCount = await page
     .locator('nav[aria-label="Workspace applications"] a')
     .count();
   assert.equal(mobileLinkCount, 15);
+  assert.equal(await page.locator('[data-application-id="toolbox"]').count(), 0);
+  assert.equal(await page.locator('[data-application-id="talkbox"]').count(), 1);
+  assert.equal(await page.locator('[data-application-id="materials"] svg').count(), 1);
   assert.deepEqual(pageErrors, []);
 
   console.log(
