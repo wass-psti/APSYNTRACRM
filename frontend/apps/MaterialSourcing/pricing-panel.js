@@ -123,7 +123,7 @@ export function renderNativePricingPanel(row,cells){
  const select=(key,options)=>'<select data-pricing-field="'+key+'"><option value="">Not recorded</option>'+
   options.map(v=>'<option value="'+esc(v)+'"'+(fields[key]===v?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select>';
  return '<section class="mrh-private-section mrh-calculated-section" aria-label="Pricing workspace"><h3>Pricing preview &amp; history</h3>'+
-  '<p>Preview rates are editable for estimation only. No rate, calculated price or draft is stored by the preview. Load saved pricing to use an immutable FX snapshot.</p>'+'<p>Legacy formula: Ship. PHP/unit uses the independent Ship. Cur field. Landed Cost adds PHP Equivalent and Ship. PHP/unit.</p>'+
+  '<p>Preview rates are editable for estimation only. No rate, calculated price or draft is stored by the preview. Load saved pricing to use an immutable FX snapshot.</p>'+'<p>Legacy formula: PHP amounts pass through unchanged; USD/EUR amounts use their selected currency rates and round to 2 decimals. Ship. PHP/unit uses Ship. Cur. Landed Cost adds PHP Equivalent and Ship. PHP/unit.</p>'+
   '<p>Legacy manual selling price (VAT-ex): <strong data-pricing-manual>'+esc(draftValue(cells?.['Selling Price (VAT-EX)']?.value)||'—')+'</strong> (separate from calculated prices)</p>'+
   '<div class="mrh-private-grid">'+Object.keys(labels).map(key=>'<label class="mrh-sourcing-field"><span>'+labels[key]+'</span>'+
    (key==='source'?select(key,['Local','Import','Unknown']):key==='currency'||key==='shipCurrency'?select(key,currencies):
