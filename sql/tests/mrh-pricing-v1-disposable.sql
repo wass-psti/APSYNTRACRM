@@ -110,7 +110,7 @@ begin
  n:=n+1;
  n:=n+1;
  result:=private.mrh_calculate_pricing_v1(base||'{"quantity":"99999999999999.999999","buyingPrice":"99999999999999.999999","currency":"PHP","shipping":"0","shipCurrency":"PHP","source":"Local"}');
- if result->>'status'<>'complete' or result->'costs'->>'totalLanded'<>'9999999999999999999900000000' then raise exception 'Large exact amount %',result;end if;
+ if result->>'status'<>'complete' or result->'costs'->>'totalLanded'<>'9999999999999999999800000000.000000000001' then raise exception 'Large exact amount %',result;end if;
  n:=n+1;
  result:=private.mrh_calculate_pricing_v1(base||'{"legacySelling":"99.99"}');
  if result->>'status'<>'invalid' or result->'invalid' is distinct from '["unexpectedField"]'::jsonb then raise exception 'Legacy selling must not become derived input';end if;
