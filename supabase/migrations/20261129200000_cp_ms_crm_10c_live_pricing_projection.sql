@@ -63,10 +63,10 @@ begin
    v.formula_version,
    v.pricing_inputs,
    v.calculation,
-   private.mrh_pricing_input_state(i.id,v.fx_snapshot_id) as input_state,
+   state_read.input_state,
    case
     when v.id is null then 'missing'
-    when private.mrh_pricing_input_state(i.id,v.fx_snapshot_id) is distinct from v.input_state then 'stale'
+    when state_read.input_state is distinct from v.input_state then 'stale'
     when v.formula_version<>'mrh-pricing-v1' then 'unavailable'
     when v.calculation->>'status'='complete' then 'current'
     when v.calculation->>'status'='partial' then 'partial'
@@ -74,6 +74,7 @@ begin
    end as state
   from items i
   left join latest v on v.item_id=i.id
+  cross join lateral (select private.mrh_pricing_input_state(i.id,v.fx_snapshot_id) as input_state) state_read
  ), preview_sources as materialized (
   select c.*,
    case
