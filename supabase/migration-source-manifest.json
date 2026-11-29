@@ -2578,6 +2578,13 @@
       "sha256": "79e789ba32deb1d2bd43b61fec5518be267dcac347b691d720695a575e834f6c"
     },
     {
+      "version": "20261129124430",
+      "name": "cp_tt_crm_01a2_atomic_custody",
+      "file": "20261129124430_cp_tt_crm_01a2_atomic_custody.sql",
+      "bytes": 16086,
+      "sha256": "b15eb5816ec845eba2b71107333461eb8db98dea78e5de75c311ceb7c703d7df"
+    },
+    {
       "version": "20261129200000",
       "name": "cp_ms_crm_10c_live_pricing_projection",
       "file": "20261129200000_cp_ms_crm_10c_live_pricing_projection.sql",
