@@ -53,19 +53,21 @@ export function calculatePricingPreview(inputs){
  if(invalid.length)return result('invalid');
  if(missing.length)return result('incomplete');
  const rate=currency=>currency==='USD'?numbers.usd:currency==='EUR'?numbers.eur:100000000n;
- // Buying and shipping conversions use their independent currency selectors.
- const buyingPhpCents=round(numbers.buyingPrice*rate(inputs.currency),1000000000000n);
- const shippingPhpCents=round(numbers.shipping*rate(inputs.shipCurrency),1000000000000n);
- // Landed Cost adds the two PHP-converted unit amounts.
- const landedMicros=buyingPhpCents*10000n+shippingPhpCents*10000n;
+ // PHP inputs pass through unchanged; foreign amounts use their own FX selector.
+ const buyingPhpMicros=inputs.currency==='PHP'?numbers.buyingPrice:
+  round(numbers.buyingPrice*rate(inputs.currency),1000000000000n)*10000n;
+ const shippingPhpMicros=inputs.shipCurrency==='PHP'?numbers.shipping:
+  round(numbers.shipping*rate(inputs.shipCurrency),1000000000000n)*10000n;
+ // Landed Cost adds the two PHP unit amounts after any required FX rounding.
+ const landedMicros=buyingPhpMicros+shippingPhpMicros;
  const totalLanded=landedMicros*numbers.quantity;
  const firstSelling=landedMicros*130n;
  const sellingScale=source==='Import'?10:8;
  const selling=source==='Import'?firstSelling*130n:firstSelling;
  const vatIn=selling===null?null:numbers.quantity*selling*112n;
  return result(sourceStatus==='known'?'complete':'partial',{
-  php:formatScaled(buyingPhpCents,2,2),
-  shipPhp:formatScaled(shippingPhpCents,2,2),
+  php:formatScaled(buyingPhpMicros,6,inputs.currency==='PHP'?0:2),
+  shipPhp:formatScaled(shippingPhpMicros,6,inputs.shipCurrency==='PHP'?0:2),
   landed:formatScaled(landedMicros,6),
   totalLanded:formatScaled(totalLanded,12),
   selling:sourceStatus==='known'?formatScaled(selling,sellingScale):null,
