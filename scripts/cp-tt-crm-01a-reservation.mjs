@@ -10,8 +10,8 @@ function sql(query,{ok=true}={}){
  if(ok&&result.status!==0)throw Error(result.stderr||'psql failed');
  return result;
 }
-function file(path){
- const result=spawnSync('psql',['-X','-q','-v','ON_ERROR_STOP=1','-f',path],{encoding:'utf8'});
+function file(path,variables=[]){
+ const result=spawnSync('psql',['-X','-q','-v','ON_ERROR_STOP=1',...variables,'-f',path],{encoding:'utf8'});
  if(result.status!==0)throw Error(result.stderr);
 }
 function extract(path,name){
@@ -60,7 +60,29 @@ extract('supabase/migrations/20261010014117_tool_traceability_request_roster_aut
 extract(roster,'public.tool_traceability_personnel_list_v2');
 extract('supabase/migrations/20261010004227_tool_traceability_my_requests_native_cp02.sql','public.tool_traceability_list_my_requests_v1');
 
-if(corrected)file('supabase/migration-candidates/cp-tt-crm-01a-atomic-reservation.sql');
+const lifecycle=process.argv.includes('--lifecycle');
+const revised=process.argv.includes('--revised');
+if(lifecycle){
+ const source=readFileSync(runtime,'utf8');
+ const table=source.match(/create table if not exists public\.tool_traceability_notifications\([^\n]+;/i);
+ assert.ok(table);sql(table[0]);
+ extract(runtime,'private.tool_traceability_can_comment');
+ extract(runtime,'public.tool_traceability_return_request');
+ for(const name of [
+ '20261010010519_tool_traceability_partial_return_native_cp04.sql',
+ '20261010015657_tool_traceability_defects_quarantine_inspection_cp07.sql',
+ '20261010151145_tool_traceability_private_notification_inbox_preferences_harden_sender_cp15.sql',
+ '20261010151336_tool_traceability_notification_viewer_readonly_fix_cp15.sql',
+ '20261010152420_tool_traceability_workflow_notification_delivery_cp16.sql',
+ '20261022080839_tt_partial_return_numeric_catalog_identifiers_20261022.sql',
+ '20261022083846_tt_inspection_release_numeric_ids_20261022.sql',
+ '20261022084204_tt_defect_report_numeric_ids_20261022.sql',
+ '20261023053533_tool_traceability_generic_request_extension_guard_20261023.sql',
+ '20261023053905_tool_traceability_private_trigger_execute_hardening_20261023.sql'
+ ])file('supabase/migrations/'+name);
+ sql("insert into public.profiles values('33333333-3333-4333-8333-333333333333','Fixture manager','manager@example.invalid','active','member'); insert into public.workspace_members values('"+workspace+"','33333333-3333-4333-8333-333333333333',true); insert into public.tool_traceability_memberships(workspace_id,user_id,role) values('"+workspace+"','33333333-3333-4333-8333-333333333333','ADMIN')");
+}
+if(corrected)file(revised?'supabase/migration-candidates/cp-tt-crm-01a1-atomic-custody.sql':'supabase/migration-candidates/cp-tt-crm-01a-atomic-reservation.sql');
 sql("insert into public.tool_traceability_tools(id,workspace_id,name,creator_user_id) select id,'"+workspace+"',id,'"+actors[0]+"' from unnest(array['fixture-resubmit','fixture-reserve','fixture-rollback-a','fixture-rollback-z','fixture-multi-a','fixture-multi-z']) id");
 function requestId(actor,id,ref){
  const result=sql(query(actor,id,ref));
@@ -145,3 +167,5 @@ for(const actor of actors){
  assert.ok(page.items.every(row=>row.loggedBy[0].id===actor));
 }
 console.log('PASS: My Requests creator scope on two disposable identities');
+
+if(lifecycle)file('sql/tests/cp-tt-crm-01a1-lifecycle.sql',['-v','revised='+String(revised)]);
