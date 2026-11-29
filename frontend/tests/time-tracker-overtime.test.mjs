@@ -547,7 +547,7 @@ test('OT Edit is available only for signed finalized decisions, beside View',()=
   const row={...rows[1],status,decidedAt,canEditDecision:true};
   const html=renderTimeTrackerOvertime({requests:[row],access,now});
   assert.match(html,/data-action="tt-ot-edit"/);
-  assert.match(html,/<summary>View<\/summary>/);
+  assert.match(html,/Decision \/ Filed by/);assert.doesNotMatch(html,/<summary>View<\/summary>/);
   assert.doesNotMatch(html,/data-action="tt-ot-approve"/);
   assert.doesNotMatch(renderTimeTrackerOvertime({requests:[{...row,canEditDecision:false}],access,now}),/data-action="tt-ot-edit"/);
   assert.doesNotMatch(renderTimeTrackerOvertime({requests:[row],access:{otContractActive:false},now}),/data-action="tt-ot-edit"/);
@@ -592,4 +592,12 @@ test('signed OT fixtures on adjacent Philippine weeks select their real date win
    assert.ok(week.days.includes(day));
   }
  }
+});
+
+test('OT reference has four duration cards and duration-only self-filing layout',()=>{
+ const html=renderTimeTrackerOvertime({requests:rows,access:{otContractActive:true,durationOtContractActive:true},modalOpen:true,now});
+ assert.equal((html.match(/class="tt-ot-reference-metric /g)||[]).length,4);
+ assert.equal((html.match(/<h3>Overtime<\/h3>/g)||[]).length,1);
+ assert.match(html,/value="Myself" readonly/);assert.match(html,/Decision \/ Filed by/);
+ assert.doesNotMatch(html,/id="tt-ot-(start|end)"|<summary>View<\/summary>/);
 });

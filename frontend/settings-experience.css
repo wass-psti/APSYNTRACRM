@@ -1237,3 +1237,15 @@ html[data-aps-monday-theme="dark"] #app .tt-native .tt-reference-pages{
 #app .tt-native .tt-reference-pages #tt-reference-monitor-search{min-width:0;width:min(280px,100%);height:36px;border:1px solid var(--ttr-line);border-radius:9px;background:var(--ttr-card);color:var(--ttr-ink);padding:8px 12px}
 #app .tt-native .tt-reference-pages tr[hidden]{display:none!important}
 #app .tt-native .tt-reference-pages .ttr-note .ttr-button{margin-left:8px}
+
+/* Reports: one compact reference toolbar, four real metrics, chart pair and single records table. */
+#app .tt-native .ttr-reports .ttr-report-toolbar{align-items:end;justify-content:flex-start;gap:12px;padding:13px 20px}
+#app .tt-native .ttr-reports .ttr-report-toolbar>label,#app .tt-native .ttr-reports .ttr-report-dates>label{display:flex;flex-direction:column;gap:5px;min-width:0;color:var(--ttr-muted);font-size:12px;font-weight:600;flex:1 1 135px}
+#app .tt-native .ttr-reports .ttr-report-toolbar .ttr-report-search-label{flex:1.4 1 190px}
+#app .tt-native .ttr-reports .ttr-report-toolbar :is(input,select){width:100%;min-width:0;text-align:left;justify-content:flex-start;font-weight:400;min-height:40px}
+#app .tt-native .ttr-reports .ttr-report-toolbar>[data-action="tt-report-reset"]{margin-left:auto;border:0;color:var(--ttr-accent);background:transparent}
+#app .tt-native .ttr-reports .ttr-report-dates{display:flex;gap:12px;flex:1 1 100%;flex-wrap:wrap}
+#app .tt-native .ttr-reports .ttr-report-records .ttr-table td{padding-block:15px}
+#app .tt-native .ttr-reports .ttr-report-records .ttr-table th{padding-block:13px}
+#app .tt-native .ttr-reports .ttr-grid-wide{align-items:stretch}
+@media(max-width:810px){#app .tt-native .ttr-reports .ttr-report-toolbar{padding:12px}#app .tt-native .ttr-reports .ttr-report-toolbar>label{flex-basis:42%}}

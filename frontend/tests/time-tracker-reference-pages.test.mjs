@@ -48,3 +48,11 @@ test('custom report dates and exact owner filters use the same report filtering 
  assert.match(html,/1 matching sessions/);
  assert.doesNotMatch(html,/<td>Another employee/);
 });
+
+test('report reference has one filter toolbar, compact records and real classification breakdown',()=>{
+ const html=renderReferenceReports(s,now,'all',{});
+ assert.equal((html.match(/class="ttr-filterbar ttr-report-toolbar"/g)||[]).length,1);
+ assert.match(html,/id="tt-report-period"/);assert.match(html,/Status breakdown/);
+ assert.match(html,/On-time rate/);assert.match(html,/100%/);
+ assert.match(html,/Date ↓/);assert.doesNotMatch(html,/Overtime by employee|<th scope="col">Regular/);
+});
