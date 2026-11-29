@@ -134,7 +134,7 @@ import {MATERIAL_SOURCING_BOARD_ID,MATERIAL_SOURCING_GROUP,planMaterialSourcingS
 import {MATERIAL_TRACKER_DEFAULT_FILTERS,isMaterialTrackerBoard,materialTrackerRows,filterMaterialTrackerRows,materialTrackerPublicCsv} from './material-sourcing-tracker.js';
 import {renderNativeMaterialSourcing,sortNativeMaterials,loadNativeCommercialRow,loadOperationalCommercial,ensureNativeMaterialSourcingStyles} from './apps/MaterialSourcing/native-screen.js?v=cp-ms-crm-10a-soft-lines';
 import {findLifecycleMaterial,setMaterialArchived} from './apps/MaterialSourcing/lifecycle.js?v=cp-ms-crm-05b-20261128';
-import {loadBoardPricing,loadOperationalBoardPricing} from './apps/MaterialSourcing/pricing-projection.js?v=cp-ms-crm-08';
+import {loadBoardPricing,loadOperationalBoardPricing} from './apps/MaterialSourcing/pricing-projection.js?v=cp-ms-crm-10c';
 import {parseMaterialAddForm,materialAddPublicColumns} from './material-sourcing-add-material.js';
 import {createMaterialSourcingAtomic,retainMaterialCreatePlan,createMaterialWithRecovery,recoverMaterialCreation,MATERIAL_SOURCING_DURABLE_CREATE_ENABLED} from './material-sourcing-atomic-create.js';
 import {showEngineeringDiagnostics} from './engineering-diagnostics-visibility.js';
