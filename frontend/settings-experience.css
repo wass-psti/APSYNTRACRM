@@ -1030,6 +1030,10 @@ html[data-aps-monday-theme="dark"] #app .shell:has(>.aps-settings-shell){
 }
 
 /* Account settings reference v2 — page contents only; the sidebar is untouched. */
+/* Center the heading and cards together inside the reserved workspace track. */
+@media(min-width:811px){
+ #app .main.aps-settings-shell .aps-settings .account-reference{width:100%;max-width:846px;margin-inline:auto;box-sizing:border-box}
+}
 #app .main.aps-settings-shell .aps-settings .account-layout.account-layout-simple{display:block;max-width:846px}
 #app .main.aps-settings-shell .aps-settings .account-layout-simple .account-cards{gap:18px}
 #app .main.aps-settings-shell .aps-settings .account-identity{padding:23px;gap:18px}

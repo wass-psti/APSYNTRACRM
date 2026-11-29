@@ -258,3 +258,10 @@ test('reference stylesheet defines both palettes and mobile layout while remaini
  for(const marker of ['--ar-bg:#f4f5f9','--ar-bg:#101223','--ar-card:#171a31','grid-template-columns:172px minmax(0,735px)','@media(max-width:810px)','account-mobile-header','account-file-picker','account-password','account-sections','account-signout'])
   assert.ok(css.includes(marker),marker);
 });
+
+test('desktop account reference centers the heading and cards within the workspace without altering mobile',()=>{
+ const page=render();
+ assert.match(page,/class="account-reference">[\s\S]*class="account-heading"[\s\S]*class="account-layout account-layout-simple"/);
+ assert.match(css,/@media\(min-width:811px\)\{\s*#app \.main\.aps-settings-shell \.aps-settings \.account-reference\{width:100%;max-width:846px;margin-inline:auto;box-sizing:border-box\}\s*\}/);
+ assert.match(css,/\.account-layout\.account-layout-simple\{display:block;max-width:846px\}/);
+});
