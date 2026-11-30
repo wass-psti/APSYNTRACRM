@@ -183,7 +183,8 @@ const row=(r,access,query='',expandedRequestIds=[],otContractActive=false)=>{
  const initials=r.name.trim().split(/\s+/).slice(0,2).map(v=>v[0]||'').join('').toUpperCase();
  const canReview=r.status==='Submitted'&&r.canReviewOt===true;
  const directory=Array.isArray(access?.overviewDirectory)?access.overviewDirectory:[];
- const decider=directory.find(u=>u.id===r.decidedBy)?.display_name;
+ const decisionUser=directory.find(u=>u.id===r.decidedBy);
+ const decider=decisionUser?.display_name||decisionUser?.displayName||decisionUser?.name;
  const filer=r.isManual?(access?.manualOtManager===true?r.submittedByName:''):r.submittedByName||r.name;
  const button=(action,label,primary=false)=>'<button type="button" class="'+(primary?'tt-ot-reference-primary':'tt-ot-reference-secondary')+
   '" data-action="'+action+'" data-id="'+esc(r.id)+'"'+
@@ -193,7 +194,9 @@ const row=(r,access,query='',expandedRequestIds=[],otContractActive=false)=>{
   '<div class="tt-ot-reference-person"><span class="tt-ot-reference-avatar" aria-hidden="true">'+esc(initials)+'</span><strong>'+esc(r.name)+'</strong></div>'+
   '<span class="tt-ot-reference-date">'+esc(fmt(r.date))+'</span>'+
   '<strong class="tt-ot-reference-hours">'+esc(minutesLabel(r.durationMinutes).trim())+'</strong>'+
-  '<div class="tt-ot-reference-reason tt-ot-reference-attribution"><span>'+esc(r.status==='Submitted'?'Awaiting review':decider||(r.decidedBy?'Name unavailable':'—'))+'</span><small>'+esc(r.isManual&&filer?'Entered by '+filer:filer?'Filed by '+filer:'Filer name unavailable')+'</small>'+(r.isManual?' <em class="tt-ot-manual-badge">Manual Entry</em>':'')+'</div>'+
+  '<div class="tt-ot-reference-reason tt-ot-reference-field" data-field-label="Reason">'+esc(r.task||'Not supplied')+'</div>'+
+  '<div class="tt-ot-reference-attribution tt-ot-reference-field" data-field-label="Filed by"><span>'+esc(filer||'Name unavailable')+'</span>'+(r.isManual?' <em class="tt-ot-manual-badge">Manual Entry</em>':'')+'</div>'+
+  '<div class="tt-ot-reference-field" data-field-label="Approved / Rejected by">'+esc(r.status==='Submitted'?'Awaiting review':decider||'Name unavailable')+'</div>'+
   '<span class="tt-ot-pill tt-ot-'+r.status.toLowerCase()+'">'+esc(r.status==='Submitted'?'Pending':r.status)+'</span>'+
   '<div class="tt-ot-reference-actions">'+
   (canReview?'<div class="tt-ot-review-actions">'+button('tt-ot-approve','Approve',true)+button('tt-ot-reject','Reject')+'</div>':'')+
@@ -350,7 +353,7 @@ export function renderTimeTrackerOvertime({
  '<div class="tt-ot-reference-filters"><div class="tt-ot-tabs">'+statuses.map(([status,label,count])=>
  '<button type="button" data-action="tt-ot-status" data-status="'+status+'" aria-pressed="'+(opts.status===status)+'"'+(opts.status===status?' class="is-active"':'')+'>'+label+' <span>'+count+'</span></button>').join('')+'</div>'+
  '<div class="tt-ot-reference-search"><input id="tt-ot-search" type="search" aria-label="Search employee or reason" maxlength="120" placeholder="Search employee or reason…" value="'+esc(opts.search)+'"></div></div>'+
- '<div class="tt-ot-reference-row tt-ot-reference-labels"><span>Employee</span><button type="button" data-action="tt-ot-sort" aria-label="Sort by date">Date '+(opts.sort==='oldest'?'↑':'↓')+'</button><span>Requested Hours</span><span>Decision / Filed by</span><span>Status</span><span>Actions</span></div>'+
+ '<div class="tt-ot-reference-row tt-ot-reference-labels"><span>Employee</span><button type="button" data-action="tt-ot-sort" aria-label="Sort by date">Date '+(opts.sort==='oldest'?'↑':'↓')+'</button><span>Requested Hours</span><span>Reason</span><span>Filed by</span><span>Approved / Rejected by</span><span>Status</span><span>Actions</span></div>'+
  m.statusRows.map(r=>row(r,access,m.search,expandedRequestIds,access.otContractActive===true)).join('')+
  '<div class="tt-ot-empty" data-tt-ot-empty'+(m.visible.length?' hidden':'')+'><span class="tt-ot-reference-empty-icon" aria-hidden="true">◷</span>'+
  (m.submitted+m.approved+m.rejected===0?'<strong>No overtime this week</strong><p>Overtime requests for this week will appear here.</p><button type="button" class="tt-ot-reference-primary" data-action="'+(canManage?'tt-ot-manual-open':'tt-ot-open')+'"'+disabled(canManage?manualFiling:filing)+'>+ File Overtime</button>':'<strong>No matching requests</strong><p>Try a different week, search or status.</p>')+'</div>'+
