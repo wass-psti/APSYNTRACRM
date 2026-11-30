@@ -22,6 +22,12 @@ try {
   await page.goto(origin+'/frontend/tests/fixtures/tool-traceability-preview.html');
   await page.locator('[data-metric="total"] strong').waitFor();
   assert.equal(await page.locator('[data-metric="total"] strong').textContent(),'6');
+  for (const reference of ['TRC-DEMO-0001','TRC-DEMO-0002','TRC-DEMO-0003']) {
+    await page.getByRole('button',{name:'View details for '+reference}).click();
+    await page.locator('.ttr-detail').waitFor();
+    assert.match(await page.locator('[data-slot="detail-content"]').textContent(),new RegExp(reference));
+    await page.locator('[data-ttr-action="close-detail"]').click();
+  }
   await page.locator('[data-input="search"]').fill('wrench');
   assert.equal(await page.locator('[data-slot="catalog"] button').count(),2);
   await page.locator('[data-item-id="t1"]').click();
@@ -34,7 +40,7 @@ try {
   await page.locator('[data-input="end"]').fill('2026-11-30');
   await page.locator('[data-input="purpose"]').fill('Fixture repair');
   await page.locator('[data-ttr-action="review"]').click();
-  assert.equal(await page.locator('dialog').isVisible(),true);
+  assert.equal(await page.locator('dialog:not(.ttr-detail)').isVisible(),true);
   assert.match(await page.locator('[data-slot="summary"]').textContent(),/Fixture repair/);
   await page.locator('[data-ttr-action="submit"]').click();
   await page.locator('[data-slot="notice"]').filter({hasText:'Preview request submitted'}).waitFor();

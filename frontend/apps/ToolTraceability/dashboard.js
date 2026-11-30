@@ -21,6 +21,9 @@ export function mountToolTraceability(container, repository, { today } = {}) {
   let limit = 50;
   let requestFilter = 'All';
   let personalOnly = false;
+  let detailSequence = 0;
+  let detailBusy = false;
+  let canInspect = false;
   root.innerHTML = `
     <header class="ttr-header"><div><h1>Tools &amp; Equipment Traceability</h1><p>Drag items from the catalog to build borrow requests</p></div>
       <div class="ttr-actions"><button type="button" data-ttr-action="my">My Requests</button><button type="button" data-ttr-action="refresh">Refresh</button></div></header>
@@ -45,17 +48,19 @@ export function mountToolTraceability(container, repository, { today } = {}) {
           <button class="ttr-primary" type="submit" data-ttr-action="review" disabled>Review Request</button>
           <p role="status" data-slot="validation"></p>
         </form></section>
-        <section class="ttr-panel"><h2>Inspection Queue <span data-slot="inspection-count"></span></h2><div class="ttr-body ttr-inspections"><p>Returned — awaiting inspection</p><div data-slot="inspections"></div></div></section>
+        <section class="ttr-panel"><h2>Inspection Queue <span data-slot="inspection-count"></span></h2><div class="ttr-body ttr-inspections"><p>Returned — awaiting inspection</p><div data-slot="inspection-actions"></div><div data-slot="inspections"></div></div></section>
       </div>
     </div>
     <section class="ttr-panel ttr-ledger"><h2 data-slot="ledger-title">Traceability Log</h2><div class="ttr-body"><div class="ttr-actions ttr-filters" data-slot="filters"></div><div data-slot="requests"></div></div></section>
     <dialog class="ttr-dialog"><h2>Review Request</h2><div data-slot="summary"></div><p role="alert" data-slot="submit-error"></p><div class="ttr-actions"><button type="button" data-ttr-action="cancel">Cancel</button><button class="ttr-primary" type="button" data-ttr-action="submit">Submit preview request</button></div></dialog>
+    <dialog class="ttr-dialog ttr-detail" aria-labelledby="ttr-detail-title"><h2 id="ttr-detail-title">Request Details</h2><div data-slot="detail-content"></div><p role="alert" data-slot="detail-error"></p><div class="ttr-actions" data-slot="detail-actions"></div><div class="ttr-actions"><button type="button" data-ttr-action="close-detail">Close</button></div></dialog>
     <p role="status" data-slot="notice"></p>`;
   container.replaceChildren(root);
   const slot = name => root.querySelector('[data-slot="' + name + '"]');
   const input = name => root.querySelector('[data-input="' + name + '"]');
   const action = name => root.querySelector('[data-ttr-action="' + name + '"]');
   const dialog = root.querySelector('dialog');
+  const details = root.querySelector('.ttr-detail');
   for (const category of CATEGORIES) {
     const option = element(doc, 'option', category);
     option.value = category;
@@ -162,14 +167,154 @@ export function mountToolTraceability(container, repository, { today } = {}) {
     const returned = snapshot.tools.filter(tool => tool.availability === 'Returned');
     slot('inspection-count').textContent = String(returned.length);
     slot('inspections').replaceChildren();
+    slot('inspection-actions').replaceChildren();
+    if (canInspect && returned.length) {
+      const release = button('Release inspected items (' + returned.length + ')', () => releaseInspections(returned));
+      release.disabled = busy;
+      slot('inspection-actions').append(release);
+    }
     for (const tool of returned) {
       const row = element(doc, 'div', '', 'ttr-record');
       row.append(element(doc, 'strong', tool.name), element(doc, 'p', tool.itemType + ' · ' + (tool.category ?? 'Uncategorized')));
       row.append(element(doc, 'span', 'Inspection pending', 'ttr-pending'));
+      if (canInspect) {
+        const release = button('Release after inspection', () => releaseInspections([tool]));
+        release.disabled = busy;
+        row.append(release);
+      }
       slot('inspections').append(row);
     }
     if (!returned.length) slot('inspections').append(element(doc, 'p', 'No items awaiting inspection.'));
   }
+  async function releaseInspections(tools) {
+    if (busy || !canInspect || !tools.length) return;
+    if (!doc.defaultView.confirm('Confirm all ' + tools.length + ' selected tools have been physically inspected and are fit for use. Release to Available?')) return;
+    busy = true;
+    renderInspection();
+    updateValidation();
+    let completed = 0;
+    let message;
+    try {
+      for (const tool of tools) {
+        if (abort.signal.aborted) return;
+        await repository.releaseInspection(tool);
+        completed++;
+      }
+      message = completed + ' inspected tools released.';
+    } catch (error) {
+      message = completed + ' releases confirmed. Stopped: ' + (error.message || 'Outcome unconfirmed') + '. Refresh before retrying.';
+    } finally {
+      busy = false;
+      if (!abort.signal.aborted) {
+        await refresh();
+        slot('notice').textContent = message || 'Refresh to verify release outcomes.';
+      }
+    }
+  }
+  function detailValue(value) {
+    if (value === null || value === undefined || value === '') return 'Not recorded';
+    if (Array.isArray(value)) return value.length ? value.map(detailValue).join(' · ') : 'None';
+    if (typeof value === 'object') return Object.entries(value).map(([key, item]) => key + ': ' + detailValue(item)).join('; ');
+    return String(value);
+  }
+  function detailRow(target, label, value) {
+    const row = element(doc, 'div', '', 'ttr-detail-row');
+    row.append(element(doc, 'dt', label), element(doc, 'dd', detailValue(value)));
+    target.append(row);
+  }
+  function personNames(people) {
+    return (people ?? []).map(person => person.name ?? person.id);
+  }
+  function renderDetails(result) {
+    const { request, attachments = [], capabilities = [], own = false } = result;
+    const target = slot('detail-content');
+    const list = element(doc, 'dl', '', 'ttr-detail-grid');
+    detailRow(list, 'Reference', request.reference);
+    detailRow(list, 'Request name', request.name);
+    detailRow(list, 'Status', displayStatus(request, today));
+    detailRow(list, 'Extension state', request.extensionState);
+    detailRow(list, 'Submitted by', personNames(request.loggedBy));
+    detailRow(list, 'Team leader', personNames(request.teamLeader));
+    detailRow(list, 'Team members', personNames(request.teamMembers));
+    detailRow(list, 'Start date', request.borrowWindow?.from);
+    detailRow(list, 'Return due', request.borrowWindow?.to);
+    detailRow(list, 'Actual return', request.actualReturn);
+    detailRow(list, 'Purpose', request.purpose);
+    detailRow(list, 'Tools and equipment', (request.tools?.linkedItems ?? []).map(tool => tool.name ?? tool.id));
+    detailRow(list, 'Created', request.createdAt);
+    detailRow(list, 'Updated', request.updatedAt);
+    const shown = new Set(['reference','name','requestStatus','extensionState','loggedBy','teamLeader','teamMembers','borrowWindow','actualReturn','purpose','tools','createdAt','updatedAt','id','version','updates','clientSubmissionId','isMine']);
+    for (const [key, value] of Object.entries(request)) {
+      if (!shown.has(key)) detailRow(list, key.replace(/([a-z])([A-Z])/g, '$1 $2'), value);
+    }
+    target.replaceChildren(list, element(doc, 'h3', 'Updates'));
+    const updates = request.updates ?? [];
+    if (!updates.length) target.append(element(doc, 'p', 'No recorded updates.'));
+    for (const update of updates) {
+      const row = element(doc, 'div', '', 'ttr-record');
+      row.append(element(doc, 'strong', (update.creator?.name ?? 'Unknown author') + ' · ' + (update.created_at ?? '')),
+        element(doc, 'p', update.text_body ?? ''));
+      target.append(row);
+    }
+    target.append(element(doc, 'h3', 'Attachments'));
+    if (!attachments.length) target.append(element(doc, 'p', 'No recorded attachments.'));
+    for (const attachment of attachments) target.append(element(doc, 'p', attachment.name + ' · ' + (attachment.mime_type ?? '') + ' · ' + (attachment.size_bytes ?? 0) + ' bytes'));
+    const actions = slot('detail-actions');
+    actions.replaceChildren();
+    if (typeof repository.transition !== 'function') return;
+    const can = capability => capabilities.includes(capability);
+    const add = (label, operation) => actions.append(button(label, () => changeRequest(request, operation, label)));
+    if (request.requestStatus === 'Pending Approval') {
+      if (can('approve')) add('Approve', 'approve');
+      if (can('reject') || (own && can('edit_own'))) add('Reject request', 'reject');
+    }
+    if (request.requestStatus === 'Borrowed' && can('return')) add('Record full return', 'return');
+    if (request.requestStatus === 'Rejected' && (can('edit_request') || (own && can('edit_own')))) add('Resubmit', 'resubmit');
+  }
+  async function openDetails(request) {
+    const seq = ++detailSequence;
+    slot('detail-error').textContent = '';
+    slot('detail-actions').replaceChildren();
+    slot('detail-content').textContent = 'Loading request details…';
+    if (!details.open) details.showModal();
+    try {
+      const result = repository.detail ? await repository.detail(request.id) : { request };
+      if (abort.signal.aborted || seq !== detailSequence || !details.open) return;
+      renderDetails(result);
+    } catch (error) {
+      if (abort.signal.aborted || seq !== detailSequence || !details.open) return;
+      slot('detail-content').textContent = '';
+      slot('detail-error').textContent = error.message || 'Unable to load request details.';
+    }
+  }
+  async function changeRequest(request, operation, label) {
+    if (busy || detailBusy) return;
+    const warning = operation === 'return' ? 'Confirm every borrowed item has physically been returned. Record full return for ' : label + ' for ';
+    if (!doc.defaultView.confirm(warning + request.reference + '?')) return;
+    const reason = operation === 'reject' ? doc.defaultView.prompt('Rejection reason (optional)', '') : '';
+    if (reason === null) return;
+    detailBusy = true;
+    busy = true;
+    for (const control of slot('detail-actions').querySelectorAll('button')) control.disabled = true;
+    slot('detail-error').textContent = '';
+    try {
+      await repository.transition(request, operation, reason);
+      if (abort.signal.aborted) return;
+      busy = false;
+      await refresh();
+      if (!abort.signal.aborted) await openDetails(request);
+    } catch (error) {
+      if (abort.signal.aborted) return;
+      slot('detail-error').textContent = (error.message || 'Action could not be confirmed') + ' Refresh the records before attempting another action.';
+    } finally {
+      detailBusy = false;
+      busy = false;
+      if (!abort.signal.aborted) updateValidation();
+    }
+  }
+  action('close-detail').addEventListener('click', () => { if (!detailBusy) details.close(); }, options);
+  details.addEventListener('cancel', event => { if (detailBusy) event.preventDefault(); }, options);
+  details.addEventListener('close', () => { detailSequence++; }, options);
   function renderLedger() {
     slot('ledger-title').textContent = personalOnly ? 'My Requests' : 'Traceability Log';
     action('my').textContent = personalOnly ? 'All Requests' : 'My Requests';
@@ -192,6 +337,11 @@ export function mountToolTraceability(container, repository, { today } = {}) {
       record.append(element(doc, 'p', (request.tools?.linkedItems ?? []).map(tool => tool.name ?? tool.id).join(' · ')));
       record.append(element(doc, 'p', (request.teamLeader?.[0]?.name ?? request.name ?? '') + ' · ' + (request.teamMembers?.length ?? 0) + ' members'));
       record.append(element(doc, 'p', (request.borrowWindow?.from ?? '—') + ' → ' + (request.borrowWindow?.to ?? '—')));
+      const controls = element(doc, 'div', '', 'ttr-actions ttr-record-actions');
+      const view = button('View Details', () => openDetails(request));
+      view.setAttribute('aria-label', 'View details for ' + request.reference);
+      controls.append(view);
+      record.append(controls);
       target.append(record);
     }
     if (!rows.length) target.append(element(doc, 'p', 'No matching requests.'));
@@ -209,6 +359,11 @@ export function mountToolTraceability(container, repository, { today } = {}) {
       const next = await repository.load();
       if (abort.signal.aborted) return;
       snapshot = next;
+      canInspect = false;
+      if (repository.inspectionAccess) {
+        try { canInspect = await repository.inspectionAccess(); } catch { /* detail viewing remains available */ }
+      }
+      if (abort.signal.aborted) return;
       loaded = true;
       render();
       if (next.recoveredRequest) {
@@ -317,5 +472,5 @@ export function mountToolTraceability(container, repository, { today } = {}) {
   }, options);
   renderDraft();
   const ready = refresh();
-  return { ready, dispose() { abort.abort(); if (dialog.open) dialog.close(); root.remove(); } };
+  return { ready, dispose() { abort.abort(); if (dialog.open) dialog.close(); if (details.open) details.close(); root.remove(); } };
 }

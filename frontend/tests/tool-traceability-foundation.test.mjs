@@ -84,3 +84,35 @@ test('signed repository rejects repeated records and changed sessions without fi
   auth.userId='u2';
   await assert.rejects(repo.load(),/session changed/);
 });
+
+
+test('request detail uses scoped update-inclusive RPC, paginates attachments and uses existing versioned mutations', async () => {
+  const calls=[];
+  const auth={isSignedIn:true,userId:'u1'};
+  const row={id:'r1',version:2,requestStatus:'Borrowed',loggedBy:[{id:'u1'}],updates:[]};
+  const api={async rpc(name,args,options){
+    calls.push({name,args,options});
+    if(name.endsWith('get_item')) return row;
+    if(name.endsWith('bootstrap')) return {capabilities:['view','return','manage_tools']};
+    if(name.endsWith('attachment_page_v2')) return args.p_offset===0?{items:[{id:'a1'}],total:2,cursor:'1'}:{items:[{id:'a2'}],total:2,cursor:null};
+    if(name.endsWith('return_request')) return {...row,requestStatus:'Returned'};
+    if(name.endsWith('release_inspected_v1')) return {id:'t1',availability:'Available',version:3};
+    throw Error(name);
+  }};
+  const repo=createToolTraceabilityRepository({auth,api,workspaceId:'w1'});
+  const result=await repo.detail('r1');
+  assert.equal(result.own,true);
+  assert.equal(result.attachments.length,2);
+  assert.equal(calls[0].args.p_include_updates,true);
+  assert.equal(await repo.inspectionAccess(),true);
+  await repo.transition(row,'return');
+  const transition=calls.find(c=>c.name.endsWith('return_request'));
+  assert.equal(transition.args.p_expected_version,2);
+  assert.equal(transition.args.p_full_return,true);
+  assert.equal(transition.options.retryUnauthorized,false);
+  await repo.releaseInspection({id:'t1',availability:'Returned',version:2});
+  assert.equal(calls.at(-1).args.p_expected_tool_version,2);
+  await assert.rejects(repo.releaseInspection({id:'t1',availability:'In Use',version:2}),/Refresh/);
+  auth.userId='u2';
+  await assert.rejects(repo.detail('r1'),/session changed/);
+});

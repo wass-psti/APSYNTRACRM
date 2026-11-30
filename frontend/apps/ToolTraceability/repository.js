@@ -79,6 +79,40 @@ export function createToolTraceabilityRepository({ auth, api, workspaceId, stora
   return {
     mode: 'signed',
     pendingSubmission: pendingId,
+    async detail(id) {
+      const request = await call('get_item', { p_board: 'requests', p_item_id: id, p_include_updates: true });
+      if (request?.id !== id) throw new Error('Request detail identity mismatch.');
+      const access = await call('bootstrap');
+      const attachments = await readAll((name, args) => {
+        const { p_cursor, ...rest } = args;
+        return call(name, { ...rest, p_offset: Number(p_cursor ?? 0) });
+      }, 'attachment_page_v2', { p_request_id: id }, 50);
+      const capabilities = Array.isArray(access?.capabilities) ? access.capabilities : [];
+      const own = request.loggedBy?.some(person => person.id === userId);
+      return { request, attachments, capabilities, own };
+    },
+    async transition(request, operation, reason = '') {
+      if (!request?.id || !Number.isSafeInteger(request.version) || request.version < 1) throw new Error('Refresh the request before changing its status.');
+      const args = { p_request_id: request.id, p_expected_version: request.version };
+      const names = { approve: 'approve_request', reject: 'reject_request', return: 'return_request', resubmit: 'resubmit_request' };
+      if (!Object.hasOwn(names, operation)) throw new Error('Unsupported request action.');
+      if (operation === 'reject') args.p_reason = reason || null;
+      if (operation === 'return') args.p_full_return = true;
+      const receipt = await call(names[operation], args, { requestKind: 'mutation', retryUnauthorized: false });
+      if (receipt?.id !== request.id) throw new Error('Action receipt unconfirmed. Refresh before retrying.');
+      return receipt;
+    },
+    async inspectionAccess() {
+      const access = await call('bootstrap');
+      return Array.isArray(access?.capabilities) && access.capabilities.includes('manage_tools');
+    },
+    async releaseInspection(tool) {
+      if (tool?.availability !== 'Returned' || !tool.id || !Number.isSafeInteger(tool.version) || tool.version < 1) throw new Error('Refresh the returned tool before release.');
+      const receipt = await call('release_inspected_v1', { p_tool_id: tool.id, p_expected_tool_version: tool.version },
+        { requestKind: 'mutation', retryUnauthorized: false });
+      if (receipt?.id !== tool.id || receipt.availability !== 'Available') throw new Error('Inspection release unconfirmed. Refresh before retrying.');
+      return receipt;
+    },
     async submit(fields) {
       verifySession();
       if (submitting || pendingId()) throw new Error('An earlier submission is unconfirmed. Refresh My Requests before submitting again.');
