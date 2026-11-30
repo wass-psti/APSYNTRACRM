@@ -904,3 +904,22 @@ test('historical actual clock-out override is sent explicitly and never uses liv
  assert.equal(result.clockOutMethod,'admin_entered_actual');
  assert.equal(historical,1);assert.equal(live,0);
 });
+
+test('Clock-only snapshot opens Log with honest loading feedback instead of partial records',()=>{
+ const html=renderTimeTrackerNative({view:'log',referenceShell:true,busy:true,
+  result:{status:'VERIFIED_READ',clockOnly:true,access:{moduleRole:'Employee',name:'Signed employee'},records:[],otRequests:[]}});
+ assert.match(html,/aria-busy="true"/);
+ assert.match(html,/Loading attendance sessions…/);
+ assert.doesNotMatch(html,/No authorized attendance sessions|tt-log-table|data-action="tt-log-admin-add"/);
+ const app=readFileSync('frontend/app.js','utf8');
+ assert.match(app,/if\(requiresDetail&&next==='log'\)render\(\);\s*if\(requiresDetail\)await loadTimeTracker\(\);/);
+});
+test('independent signed history reads are dispatched before awaiting the attendance state',()=>{
+ const source=readFileSync('frontend/time-tracker-native.js','utf8');
+ const snapshot=source.slice(source.indexOf(' async snapshot(boardId,'),source.indexOf(' async employeeDirectory(boardId)'));
+ const readStart=snapshot.indexOf('let raw=null,row=null');
+ assert.ok(readStart>0);
+ for(const name of ['const ojtAdminRead','const ojtAttendanceRead','const sharedReadRequest'])
+  assert.ok(snapshot.indexOf(name)>snapshot.indexOf('const access=await this.access')&&snapshot.indexOf(name)<readStart);
+ assert.match(snapshot,/await checkIdentity\(this.auth,this.api,access,boardId\)/);
+});
