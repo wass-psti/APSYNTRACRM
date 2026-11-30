@@ -1,0 +1,43 @@
+name: CP-NATIVE-ACCESS-SPLIT-02D Disposable Domain Acceptance
+on:
+  push:
+    branches: [main]
+    paths:
+      - "sql/cp-native-access-split-02d-domain-contract-candidate.sql"
+      - "sql/tests/cp-native-access-split-02d-domain-contract.sql"
+      - ".github/workflows/cp-native-access-split-02d.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  domain-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify existing source and candidate in isolated PostgreSQL
+        env:
+          PGPASSWORD: disposable_only
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+          PGDATABASE: postgres
+        run: |
+          psql -X -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-urm-app-toolbox-01-disposable-setup.sql \
+            -f supabase/migrations/20261113042607_cp_urm_app_toolbox_01_source_membership_role_assignment.sql \
+            -f sql/tests/cp-urm-app-toolbox-01-disposable-acceptance.sql \
+            -f sql/tests/cp-native-access-split-02d-domain-contract.sql
