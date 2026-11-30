@@ -73,12 +73,12 @@ try {
     };
   });
   assert.equal(registered.scope, origin + '/APSYNTRACRM/');
-  assert.equal(registered.scriptURL, origin + '/APSYNTRACM/service-worker.js');
+  assert.equal(registered.scriptURL, origin + '/APSYNTRACRM/service-worker.js');
 
   await page.evaluate(async () => {
     const owned = await caches.open('apsyntra-crm-public-static-retirement-test');
     await owned.put(
-      new Request(location.origin + '/APSYNTRACM/frontend/retirement-test.js'),
+      new Request(location.origin + '/APSYNTRACRM/frontend/retirement-test.js'),
       new Response('owned-cache-entry'),
     );
     const unrelated = await caches.open('unrelated-app-cache');
