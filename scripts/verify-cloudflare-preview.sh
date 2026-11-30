@@ -22,6 +22,14 @@ test "$(request -o /dev/null -w '%{http_code}' "$base/")" = 302
 test "$(request -o /dev/null -w '%{redirect_url}' "$base/")" = "$base/APSYNTRACRM/"
 same_asset /APSYNTRACRM/ index.html 200
 same_asset /APSYNTRACRM/frontend/app.js frontend/app.js 200
+# CP-NATIVE-ACCESS-SPLIT-02B: verify the access and role-management module bytes.
+same_asset /APSYNTRACRM/frontend/native-access-policy.js frontend/native-access-policy.js 200
+same_asset /APSYNTRACRM/frontend/native-application-role-assignment.js frontend/native-application-role-assignment.js 200
+same_asset /APSYNTRACRM/frontend/native-application-role-editor.js frontend/native-application-role-editor.js 200
+same_asset /APSYNTRACRM/frontend/user-role-management.js frontend/user-role-management.js 200
+same_asset /APSYNTRACRM/frontend/user-role-batch.js frontend/user-role-batch.js 200
+same_asset /APSYNTRACRM/frontend/native-application-access.js frontend/native-application-access.js 200
+same_asset /APSYNTRACRM/frontend/apps/ToolTraceability/role-policy.js frontend/apps/ToolTraceability/role-policy.js 200
 same_asset /APSYNTRACRM/frontend/startup-guard.js frontend/startup-guard.js 200
 same_asset /APSYNTRACRM/frontend/apsyntra-styles.bundle.css frontend/apsyntra-styles.bundle.css 200
 same_asset /APSYNTRACRM/frontend/vendor/supabase-auth.js frontend/vendor/supabase-auth.js 200
