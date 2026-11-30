@@ -25,7 +25,8 @@ test('Monday presentation must preserve host-authorized applications and admin c
 test('native application section is generated from the canonical manifest for Work Management only',()=>{
  assert.equal(BOARD_MODULES.length,12);
  assert.equal(WORK_MANAGEMENT_BOARD_APPLICATIONS.length,12);
- assert.match(sidebar,/workspaceApplicationsForNavigation\(state\.context\?\.workspace_id,state\.boards\)/);
+ assert.match(sidebar,/workspaceApplicationsForNavigation\(state\.context\?\.workspace_id,state\.boards,\{/);
+ assert.match(sidebar,/materialAccess:state\.crmRoleSnapshot\?\.userId===state\.context\?\.user_id/);
  assert.match(sidebar,/const applicationNav=applications\.map/);
  assert.match(sidebar,/const applicationSection=applications\.length\?/);
  assert.match(sidebar,/active\(application\.navigationKey\)/);

@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {readMaterialSourcingEntry,ordinaryMaterialEntry} from '../apps/MaterialSourcing/native-entry.js';
+import {renderNativeMaterialSourcing} from '../apps/MaterialSourcing/native-screen.js';
+import {materialTrackerRows,materialTrackerPublicCsv,filterMaterialTrackerRows} from '../material-sourcing-tracker.js';
+import {MATERIAL_SOURCING_BOARD_ID as boardId,MATERIAL_SOURCING_GROUP as group} from '../material-sourcing-schema-plan.js';
+import {WORK_MANAGEMENT_WORKSPACE_ID as workspaceId} from '../workspace-identity.js';
+import {workspaceApplicationsForNavigation} from '../workspace-application-routing.js';
+const userId='11111111-1111-4111-8111-111111111111';
+const id=n=>'11111111-0000-4000-8000-'+String(n).padStart(12,'0');
+const column={id:'915dea1d-1020-4145-b92b-2d3e6c9e8d9d',name:'Quantity',data_type:'number',column_key:'quantity',position:0,system_key:null,visible:true};
+const row=(n,archived=false)=>({id:id(n),board_id:boardId,group_id:group.id,title:'Part '+n,position:1,archived_at:archived?'2026-11-30T01:00:00Z':null,created_at:'2026-11-01T01:00:00Z',updated_at:'2026-11-30T01:00:00Z'});
+const page=(n,overrides={})=>({contract:'mrh-native-ordinary-v1',userId,workspaceId,role:'REQUESTOR',boardView:false,board:{id:boardId,workspace_id:workspaceId,name:'Material Request Hub',status:'active'},groups:[{id:group.id,board_id:boardId,title:group.title}],columns:[column],items:[row(n,n===2)],values:[{item_id:id(n),column_id:column.id,value:n}],counts:{total_count:2,active_count:1,archived_count:1},has_more:n===1,next_cursor:n===1?{id:id(n),position:1}:null,...overrides});
+function setup(pages){
+ const auth={isSignedIn:true,userId,accessToken:'signed-test-token'};
+ const calls=[];let fullCalls=0;
+ const opts={auth,userId,workspaceId,api:{rpc:async(name,args)=>{calls.push({name,args});const result=pages.shift();if(result instanceof Error)throw result;return result;}},readFullBoard:async()=>{fullCalls++;return {board:page(1).board,items:[row(1)],columns:[],groups:[],values:[]};}};
+ return {opts,calls,auth,fullCalls:()=>fullCalls};
+}
+test('ordinary signed entry uses only dedicated pages and preserves archive, sorting inputs and public export',async()=>{
+ const s=setup([page(1),page(2)]);
+ const detail=await readMaterialSourcingEntry(s.opts);
+ assert.equal(ordinaryMaterialEntry(detail),true);
+ assert.equal(s.fullCalls(),0);
+ assert.deepEqual(s.calls.map(c=>c.name),['mrh_native_ordinary_page','mrh_native_ordinary_page']);
+ assert.deepEqual(s.calls[1].args,{p_after_position:1,p_after_id:id(1),p_limit:200});
+ assert.deepEqual(detail.items.map(i=>i.id),[id(1),id(2)]);
+ const rows=materialTrackerRows(detail);assert.equal(rows.length,1);
+ assert.equal(rows[0].quantity,'1');assert.equal(filterMaterialTrackerRows(rows,{search:'Part 1'}).length,1);
+ const csv=materialTrackerPublicCsv(rows);assert.match(csv,/Part 1/);assert.doesNotMatch(csv,/Part 2|Buying price/);
+ const html=renderNativeMaterialSourcing(detail,{},new Date(),{workspaceId,ordinaryOnly:true,automatic:true,canCreate:true,view:'add'});
+ assert.match(html,/Material Sourcing/);assert.match(html,/Part 1/);assert.match(html,/Archived materials \(1\)/);
+ assert.match(html,/data-action="mrh-native-sort"/);assert.match(html,/data-action="mrh-export-csv"/);
+ assert.doesNotMatch(html,/data-ms-auto-commercial|data-ms-commercial=|data-ms-derived=|data-action="mrh-add-view"|data-action="mrh-native-(?:import|batch|restore|archive|procurement-references)"/);
+});
+test('existing board viewers use full path only after native entitlement, with fresh receipt',async()=>{
+ const s=setup([page(1,{boardView:true}),page(1,{boardView:true})]);
+ const detail=await readMaterialSourcingEntry(s.opts);
+ assert.equal(detail.materialEntryMode,'board');assert.equal(s.fullCalls(),1);assert.equal(s.calls.length,2);
+});
+test('revocation never falls back to a generic board grant',async()=>{
+ const failure=Object.assign(new Error('denied'),{status:403});
+ const s=setup([failure]);await assert.rejects(readMaterialSourcingEntry(s.opts),/denied/);assert.equal(s.fullCalls(),0);
+ const later=setup([page(1,{boardView:true}),failure]);await assert.rejects(readMaterialSourcingEntry(later.opts),/denied/);
+});
+test('identity, cursor, foreign cells, unknown columns and count drift fail closed',async()=>{
+ for(const pages of [[page(1,{userId:id(3)})],[page(1),page(2,{next_cursor:{id:id(1),position:1}})],
+  [page(1,{values:[{item_id:id(2),column_id:column.id,value:7}]})],
+  [page(1,{columns:[{...column,id:id(5),name:'Buying Price'}]})],
+  [page(1),page(2,{counts:{total_count:3,active_count:2,archived_count:1}})]]){
+  const s=setup(pages);await assert.rejects(readMaterialSourcingEntry(s.opts));assert.equal(s.fullCalls(),0);
+ }
+});
+test('navigation discovers entitled ordinary users, does not infer grants from board for explicit denial',()=>{
+ const nav=(boards,materialAccess)=>workspaceApplicationsForNavigation(workspaceId,boards,{materialAccess}).some(x=>x.id==='materials');
+ assert.equal(nav([],true),true);assert.equal(nav([{id:boardId}],false),false);
+ assert.equal(nav([{id:boardId}],null),true);
+});
+test('application integration uses the independent entry contract for initial, explicit and background refresh',()=>{
+ const app=readFileSync('frontend/app.js','utf8');
+ assert.match(app,/if\(materialRoute\)\{[\s\S]*?await readMaterialSourcingState\(materialCurrent\)/);
+ assert.match(app,/return refreshMaterialSourcingView\(\{background:true\}\)/);
+ assert.match(app,/if\(boardId===MATERIAL_SOURCING_BOARD_ID&&tab==='sourcing'\)return refreshMaterialSourcingView\(\)/);
+ assert.match(app,/ordinaryMaterialEntry\(state.board\)\|\|\(!force/);
+});
