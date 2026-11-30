@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {timeTrackerOtWeek,timeTrackerOtWeekOffsetForDate,overtimeDurationMinutes,
  validateOvertimeDraft,validateDurationOvertimeDraft,validateManualOvertimeDraft,
  validateManualDurationOvertimeDraft,timeTrackerOtMetrics,
- renderTimeTrackerOvertime,timeTrackerOtDurationLabel,updateTimeTrackerOvertimePreview,
+ renderTimeTrackerOvertime as renderTimeTrackerOvertimeBase,timeTrackerOtDurationLabel,updateTimeTrackerOvertimePreview,
  updateTimeTrackerManualOtPreview,TT_OT_WRITES_ACCEPTED}
  from '../time-tracker-overtime.js';
 import {TimeTrackerNativeClient} from '../time-tracker-native.js';
@@ -13,6 +13,27 @@ const now=new Date('2026-11-02T08:00:00Z');
 const admin='a1208d7e-8d27-4f77-947a-9c6fcd742ed0';
 const worker='ed2ef1bc-50ea-4eea-8b83-2d6ec8434797';
 const workspace='00000000-0000-4000-8000-000000000001';
+const attendanceId='50000000-0000-4000-8000-000000000099';
+const historicalAttendanceId='50000000-0000-4000-8000-000000000098';
+const testPhtDay=at=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).format(at);
+const previousPhtDay=day=>new Date(Date.parse(day+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+const renderTimeTrackerOvertime=options=>{
+ const at=options?.now||now,today=testPhtDay(at),yesterday=previousPhtDay(today);
+ const selfRecord={id:attendanceId,ownerId:'cloud:'+admin,name:'Administrator',status:'Active',
+  clockIn:today+'T00:00:00.000Z',clockOut:null,location:'Main Workspace'};
+ const historicalRecord={id:historicalAttendanceId,ownerId:'cloud:'+worker,name:'Worker One',status:'Completed',
+  clockIn:yesterday+'T00:00:00.000Z',clockOut:yesterday+'T09:00:00.000Z',location:'Main Workspace'};
+ const access={userId:admin,overviewDirectory:[
+  {id:admin,status:'active',display_name:'Administrator'},
+  {id:worker,status:'active',display_name:'Worker One'}],...(options?.access||{})};
+ const form=options?.form||(options?.modalOpen==='manual'?{
+  employeeId:worker,date:yesterday,durationMinutes:120,reason:'Historical overtime recorded for verified work',
+  attendanceRecordId:historicalAttendanceId
+ }:{date:today,durationMinutes:120,reason:'Additional engineering work',attendanceRecordId});
+ return renderTimeTrackerOvertimeBase({...options,access,form,
+  records:options?.records||[selfRecord,historicalRecord]});
+};
+
 const board='46bf4ee7-368a-4c35-842c-8593ea1f6ac3';
 const rows=[
  {id:'one',ownerId:'cloud:'+worker,name:'Worker One',date:'2026-11-02',
@@ -42,7 +63,7 @@ test('duration and reason enforce same-day maximum six-hour contract',()=>{
 });
 test('manual OT accepts historical dates using duration only',()=>{
  const directory=[{id:worker,status:'active'}];
- const past={employeeId:worker,date:'2025-01-02',durationMinutes:120,
+ const past={employeeId:worker,date:'2025-01-02',durationMinutes:120,attendanceRecordId:historicalAttendanceId,
   reason:'Emergency preparation overtime entered by an administrator'};
  assert.equal(validateManualDurationOvertimeDraft(past,directory,now).valid,true);
  assert.equal(validateManualDurationOvertimeDraft({...past,date:'2026-11-02'},directory,now).valid,false);
@@ -419,11 +440,11 @@ test('employee OT modal wiring captures edits, preserves retry drafts and manage
  assert.match(app,/const overtimeDialog=root\.querySelector\('\.tt-ot-modal'\)/);
 });
 
-test('duration OT validates current/future work date and half-hour duration increments',()=>{
- const valid={date:'2026-11-02',durationMinutes:180,reason:'Additional planned inspection work'};
+test('duration OT validates yesterday/today work dates, exact attendance and half-hour increments',()=>{
+ const valid={date:'2026-11-02',durationMinutes:180,reason:'Additional planned inspection work',attendanceRecordId:attendanceId};
  assert.equal(validateDurationOvertimeDraft(valid,now).durationMinutes,180);
  assert.equal(validateDurationOvertimeDraft({...valid,durationMinutes:30},now).valid,true);
- for(const change of [{date:'2026-11-01'},{date:'2026-11-10'},{durationMinutes:29},
+ for(const change of [{date:'2026-10-31'},{date:'2026-11-03'},{attendanceRecordId:'missing'},{durationMinutes:29},
   {durationMinutes:45},{durationMinutes:361},{durationMinutes:30.5},{durationMinutes:'180'}]){
   assert.equal(validateDurationOvertimeDraft({...valid,...change},now).valid,false);
  }
@@ -614,7 +635,7 @@ test('global search can reveal the exact authorized OT request without restoring
 });
 
 test('OT rows show escaped reasons and distinct signed filer and reviewer fields',()=>{
- const request={...rows[1],task:'<script>Reason</script>',submittedBy:worker,submittedByName:'Filing Employee',decidedBy:admin};
+ const request={...rows[1],task:'<script>Reason</script>',submittedBy:worker,submittedByName:'Filing Employee',decidedBy:admin,decidedByName:'Reviewing HR'};
  const html=renderTimeTrackerOvertime({requests:[request],access:{overviewDirectory:[{id:admin,display_name:'Reviewing HR'}]},now});
  assert.match(html,/data-field-label="Reason">&lt;script&gt;Reason&lt;\/script&gt;/);
  assert.match(html,/data-field-label="Filed by"><span>Filing Employee<\/span>/);
