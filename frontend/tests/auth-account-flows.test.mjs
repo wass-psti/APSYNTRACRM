@@ -227,7 +227,7 @@ test('failed revocation never claims global logout, mismatched token never updat
 test('password validation fails before provider update and prevents replay without a recovery ticket',async()=>{
  const auth={call:async()=>{throw Error('Unexpected network request');},clear(){}};
  await assert.rejects(applyRecoveredPassword(auth,null,'SafePassword2026','SafePassword2026'),/unavailable/);
- await assert.rejects(applyRecoveredPassword(auth,{accessToken:'x',userId:'id'},'short','short'),/12 and 72/);
+ await assert.rejects(applyRecoveredPassword(auth,{accessToken:'x',userId:'id'},'short','short'),/6 and 72/);
  await assert.rejects(applyRecoveredPassword(auth,{accessToken:'x',userId:'id'},'SafePassword2026','Mismatch'),/do not match/);
  assert.match(app,/recoveryContext=null/);
  assert.match(app,/renderLogin\(.*mode:'login'/s);
