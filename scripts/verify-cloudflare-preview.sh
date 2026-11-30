@@ -33,6 +33,9 @@ same_asset /APSYNTRACRM/frontend/apps/ToolTraceability/role-policy.js frontend/a
 # CP-02D.2: verify the FuelTrans native adapter and mounted form.
 same_asset /APSYNTRACRM/frontend/fueltrans/supabase-client.js frontend/fueltrans/supabase-client.js 200
 same_asset /APSYNTRACRM/frontend/fueltrans/app.js frontend/fueltrans/app.js 200
+same_asset /APSYNTRACRM/frontend/fueltrans-native.js frontend/fueltrans-native.js 200
+same_asset /APSYNTRACRM/frontend/fueltrans/storage-client.js frontend/fueltrans/storage-client.js 200
+same_asset /APSYNTRACRM/frontend/fueltrans-lazy.js frontend/fueltrans-lazy.js 200
 same_asset /APSYNTRACRM/frontend/startup-guard.js frontend/startup-guard.js 200
 same_asset /APSYNTRACRM/frontend/apsyntra-styles.bundle.css frontend/apsyntra-styles.bundle.css 200
 same_asset /APSYNTRACRM/frontend/vendor/supabase-auth.js frontend/vendor/supabase-auth.js 200
