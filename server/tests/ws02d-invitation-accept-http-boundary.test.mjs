@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createInvitationAcceptanceBoundary} from '../ws02d-invitation-accept-http-boundary.mjs';
-const origin='https://wass-psti.github.io';
+const origin='https://apsyntracrm.watchdog-521.workers.dev';
 const url='https://jtlusodorfnyzgyuewkz.supabase.co/functions/v1/ws02d-accept';
 const jwt='headerheaderhead.payloadpayloadpayload.signaturesignature';
 const token='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.'+'bd'.repeat(32);
