@@ -19,6 +19,7 @@ on:
       - "scripts/package-cloudflare-assets.mjs"
       - "scripts/deploy-cloudflare-preview.mjs"
       - "scripts/verify-cloudflare-preview.sh"
+      - "scripts/verify-cloudflare-responsive-browser.mjs"
       - ".github/workflows/cp-crm-cf-01.yml"
       - "scripts/verify-pages-source.mjs"
       - "scripts/cp-frt-sec10-*.mjs"
@@ -139,6 +140,9 @@ jobs:
             sleep 2
           done
           bash scripts/verify-cloudflare-preview.sh "$base"
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable' >&2; exit 1; }
+          CHROME_BIN="$BROWSER" node scripts/verify-cloudflare-responsive-browser.mjs "$base"
       # Production delivery is handled by cp-crm-cf-01.yml after this full validation
       # succeeds on main; that workflow rechecks the exact release before deploying.
       - name: Check shipped JavaScript syntax
