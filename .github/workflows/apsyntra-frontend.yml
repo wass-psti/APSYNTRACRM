@@ -124,8 +124,23 @@ jobs:
           test ! -e .cloudflare-build/APSYNTRACRM/supabase
           test ! -e .cloudflare-build/APSYNTRACRM/scripts
           test ! -e .cloudflare-build/APSYNTRACRM/docs
-      # Full local Workers runtime and production deployment acceptance are handled
-      # by cp-crm-cf-01.yml after this full validation succeeds on main.
+      - name: Verify static HTTP behavior in local Workers runtime
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4.166.0 dev --config wrangler.jsonc --local --ip 127.0.0.1 --port 8791 > /tmp/cf-preview.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat /tmp/cf-preview.log' EXIT
+          base=http://127.0.0.1:8791
+          for attempt in $(seq 1 45); do
+            if curl -fsS "$base/APSYNTRACRM/" -o /tmp/cf-index; then break; fi
+            sleep 2
+          done
+          bash scripts/verify-cloudflare-preview.sh "$base"
+      # Production delivery is handled by cp-crm-cf-01.yml after this full validation
+      # succeeds on main; that workflow rechecks the exact release before deploying.
       - name: Check shipped JavaScript syntax
         run: |
           for source in frontend/*.js; do node --check "$source"; done
