@@ -64,7 +64,7 @@ test('selected-intern Clock requires the signed shared-read RPC instead of silen
  const missing={rpc:async()=>{throw new Error('PGRST202 Could not find the function timetracker_shared_read_snapshot');}};
  const client=new TimeTrackerNativeClient({auth:{},api:missing});
  await assert.rejects(client.sharedReadSnapshot(access.boardId,access,intern),
-  /20261127160000_cp_tt_shared_read_visibility\\.sql/);
+  error=>error.message.includes('20261127160000_cp_tt_shared_read_visibility.sql'));
  assert.equal(await client.sharedReadSnapshot(access.boardId,access,null),null,
   'ordinary optional shared-read callers retain predeployment compatibility');
 });
