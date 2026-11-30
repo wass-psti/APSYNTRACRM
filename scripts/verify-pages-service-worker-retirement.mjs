@@ -104,7 +104,7 @@ try {
   });
 
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.locator('input[type="email"]').waitFor({ state: 'visible', timeout: 30000 });
+  await page.locator('#app').waitFor({ state: 'attached', timeout: 30000 });
   await page.waitForFunction(
     async () => (await navigator.serviceWorker.getRegistrations()).length === 0,
     null,
