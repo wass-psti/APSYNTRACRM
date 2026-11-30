@@ -148,6 +148,8 @@ CREATE OR REPLACE FUNCTION public.tool_traceability_next_reference(p_workspace_i
  SET search_path TO 'public', 'private', 'pg_temp'
 AS $function$ declare v bigint; begin if not private.tool_traceability_has_access(p_workspace_id) then raise exception 'access denied' using errcode='42501'; end if; insert into public.tool_traceability_reference_counters(workspace_id,value) values(p_workspace_id,0) on conflict do nothing; update public.tool_traceability_reference_counters set value=value+1,updated_at=now() where workspace_id=p_workspace_id returning value into v; return 'TRC-'||lpad(v::text,4,'0'); end $function$;
 
+\i sql/tests/cp-tt-crm-03a-production-baseline.sql
+
 CREATE OR REPLACE FUNCTION public.tool_traceability_create_item(p_workspace_id uuid, p_board text, p_fields jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql

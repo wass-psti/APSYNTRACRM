@@ -1,7 +1,6 @@
 \set ON_ERROR_STOP on
 \i sql/tests/cp-tt-crm-01a-reservation-setup.sql
 \i sql/tests/cp-tt-crm-03a-dependencies.sql
-\i sql/tests/cp-tt-crm-03a-production-baseline.sql
 
 -- Three roles, two workspaces, no operational data.
 INSERT INTO public.workspaces VALUES('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
