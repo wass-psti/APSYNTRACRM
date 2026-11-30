@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {renderBoardLoading,renderBoardLoadingError,setBoardLoadingVisibility} from '../board/presentation/loading.js';
+import {resolveApplicationLoadingState} from '../application-loading.js';
 const app=readFileSync('frontend/app.js','utf8');
 const css=readFileSync('frontend/board-loading.css','utf8');
 test('all applications render the same accessible indeterminate splash',()=>{
@@ -52,4 +53,20 @@ test('native authorization and attendance read both use the shared splash',()=>{
  for(const path of ['frontend/fm1/components.js','frontend/fueltrans-lazy.js','frontend/fueltrans/app.js'])
   assert.match(readFileSync(path,'utf8'),/renderBoardLoading\(\)/);
  assert.match(readFileSync('frontend/fueltrans-native.js','utf8'),/board-loading\.css/);
+});
+
+test('TimeTracker entry replaces the previous signed dashboard while refresh retains the mounted page',()=>{
+ const signed={pending:true,hasRenderedShell:true,isSignedIn:true,
+  userId:'actor',workspaceId:'workspace',renderedScope:'actor|workspace'};
+ assert.equal(resolveApplicationLoadingState({...signed,destinationEntryPending:true}),'show-loader');
+ assert.equal(resolveApplicationLoadingState(signed),'retain-shell');
+ assert.equal(resolveApplicationLoadingState({...signed,pending:false,destinationEntryPending:true}),'ready');
+ assert.equal(resolveApplicationLoadingState({...signed,renderedScope:'other|workspace'}),'show-loader');
+ assert.equal(resolveApplicationLoadingState({...signed,workspaceTransitionPending:true}),'show-loader');
+ assert.match(app,/destinationEntryPending:timeTrackerEntryPending/);
+ assert.match(app,/state\.ttStandalone=true;state\.view='time-tracker';state\.ttAttendance=null;/);
+ assert.match(app,/if\(tab==='attendance'&&!state\.board\)state\.nativeInitialRead=null;/);
+ assert.ok(app.includes(".aps-time-tracker-shell .main-content > .apx-loader'))return;"));
+ assert.match(css,/\.aps-time-tracker-shell \.apx-loader__inner\{animation:none;\}/);
+ assert.match(readFileSync('frontend/mobile-home.css','utf8'),/\.aps-time-tracker-shell > \.main-content:has\(> \.apx-loader\)/);
 });

@@ -11,6 +11,8 @@
  display:flex;flex-direction:column;align-items:center;gap:22px;text-align:center;
  animation:apx-in .3s ease-out .15s both;
 }
+/* TimeTracker entry feedback is visible immediately, even on a short read. */
+#app .aps-time-tracker-shell .apx-loader__inner{animation:none;}
 .apx-loader__logo{width:64px;height:64px;display:block;object-fit:contain;}
 .apx-loader__title{font-size:17px;font-weight:600;letter-spacing:.02em;margin:0 0 6px;color:var(--apx-text);}
 .apx-loader__title span{font-weight:400;color:var(--apx-muted);}
