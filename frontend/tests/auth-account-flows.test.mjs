@@ -104,6 +104,8 @@ test('production redirect has fixed HTTPS origin, clean base path and no open re
  assert.equal(u.pathname,'/APSYNTRACRM/');
  assert.equal(u.search,'?auth_action=recovery');
  assert.equal(u.hash,'');
+ assert.equal(new URL(REQUEST_RECEIVED_URL).origin,'https://apsyntracrm.watchdog-521.workers.dev');
+ assert.equal(new URL(REQUEST_RECEIVED_URL).pathname,'/APSYNTRACRM/');
  assert.doesNotMatch(RECOVERY_REDIRECT_URL,/redirect_to=|next=|access_token/);
  assert.match(client,/passwordRecovery\(email,redirectTo\)/);
  assert.match(client,/encodeURIComponent\(redirect.href\)/);
