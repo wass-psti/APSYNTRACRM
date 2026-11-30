@@ -253,7 +253,7 @@ import {renderRoleConfiguration,ROLE_MODULE_OPTIONS} from './role-configuration-
 import {mountRoleConfigurationMotion,stopRoleConfigurationMotion} from './role-configuration-visuals.js';
 import {mountUserRoleMotion,stopUserRoleMotion} from './user-role-visuals.js';
 import {settingsIcon,mountSettingsMotion,stopSettingsMotion} from './settings-visuals.js';
-import {crmPlatformRoleChangeNeeded,FUELTRANS_WORKSPACE_ROLES,SCOPED_SIX_MODULE_IDS,UserRoleManagementClient,renderUserRoleManagement,selectDefaultUserRoleTarget,defaultModuleRoleForAssignment,MODULE_ROLE_OPTIONS,APSYNTRA_CRM_PLATFORM_ROLES,moduleRoleDisplayLabel} from './user-role-management.js?v=cp-tt-crm-03b1';
+import {crmPlatformRoleChangeNeeded,FUELTRANS_WORKSPACE_ROLES,SCOPED_SIX_MODULE_IDS,UserRoleManagementClient,renderUserRoleManagement,selectDefaultUserRoleTarget,defaultModuleRoleForAssignment,MODULE_ROLE_OPTIONS,APSYNTRA_CRM_PLATFORM_ROLES,moduleRoleDisplayLabel,nativeBatchRole} from './user-role-management.js?v=cp-tt-crm-03b2';
 import {parseSignedCrmRole,signedCrmRoleLabel,signedCrmIdentityLabel,currentSignedCrmRole} from './crm-role-context.js';
 import {workspaceRelationFromCatalog,workspaceRelationLabel} from './workspace-relation-context.js';
 
@@ -12029,7 +12029,7 @@ async function action(name,button){
     const options=moduleId==='fueltrans'&&snapshot.fueltransWorkspaceAvailable===true?
      FUELTRANS_WORKSPACE_ROLES:MODULE_ROLE_OPTIONS[moduleId]||[];
     const selectedRole=state.userRoleBatchModuleRoles[moduleId];
-    return {moduleId,role:options.includes(selectedRole)?selectedRole:options[0]||''};
+    return {moduleId,role:nativeBatchRole(moduleId,selectedRole,options)};
    });
    const plan=planNativeApplicationBatch(snapshot,{userIds:selectedIds,
     actorUserId:state.context?.user_id,applications,enabled});
@@ -12045,7 +12045,7 @@ async function action(name,button){
    const targetEmails=selectedIds.map(id=>snapshot.users.find(user=>user.id===id)?.email).filter(Boolean);
    const appLabels=applications.map(item=>{
     const name=ROLE_MODULE_OPTIONS.find(([id])=>id===item.moduleId)?.[1]||item.moduleId;
-    return '<li>'+e(name)+' — '+e(enabled?item.role:'Revoke existing role')+'</li>';
+    return '<li>'+e(name)+' — '+e(enabled?moduleRoleDisplayLabel(item.moduleId,item.role):'Revoke existing role')+'</li>';
    }).join('');
    const fields='<div class="note">Review '+plan.operations.length+' planned member/application changes across '+
     applications.length+' selected application(s). '+plan.unchanged.length+' unchanged pair(s) will be skipped and '+

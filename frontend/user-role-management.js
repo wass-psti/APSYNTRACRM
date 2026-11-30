@@ -41,6 +41,10 @@ export function defaultModuleRoleForAssignment(resourceId,assignment,options=[])
  if(resourceId==='tool-traceability'&&options.includes('USER'))return 'USER';
  return options[0]||'';
 }
+export function nativeBatchRole(moduleId,selectedRole,options=[]){
+ if(options.includes(selectedRole))return selectedRole;
+ return moduleId==='tool-traceability'?defaultModuleRoleForAssignment(moduleId,null,options):options[0]||'';
+}
 export const SCOPED_SIX_MODULE_IDS=Object.freeze([
  'time-tracker','fueltrack-plus','tradelink',
  'order-intake','employee-eval','aps-aims'
@@ -428,8 +432,7 @@ function renderNativeApplicationBatch({data,actorUserId,busy,batchSelected=[],ba
    (moduleId==='material-request-hub'&&data.workspaceScopedMrhAvailable!==true);
   const options=unavailable?[]:moduleId==='fueltrans'?FUELTRANS_WORKSPACE_ROLES:
    MODULE_ROLE_OPTIONS[moduleId]||[];
-  const role=options.includes(batchModuleRoles[moduleId])?batchModuleRoles[moduleId]:
-   moduleId==='tool-traceability'?defaultModuleRoleForAssignment(moduleId,null,options):options[0]||'';
+  const role=nativeBatchRole(moduleId,batchModuleRoles[moduleId],options);
   return {moduleId,name,options,role,selected:options.length>0&&batchModulesSelected.includes(moduleId)};
  });
  const selectedApplications=applications.filter(application=>application.selected);

@@ -148,3 +148,12 @@ test('central checkbox form cannot enable actions outside existing role bounds o
  const html=renderUserRoleManagement({verified:true,data,applicationAccessOnly:true,batchMode:true});
  assert.match(html,/id="user-role-batch-app-role-charter-navigator"[^>]*><option value="admin" selected>admin<\/option>/);
 });
+
+
+test('native batch role planner and picker share the same default without changing other application defaults',async()=>{
+ const {nativeBatchRole}=await import('../user-role-management.js');
+ assert.equal(nativeBatchRole('tool-traceability',undefined,MODULE_ROLE_OPTIONS['tool-traceability']),'USER');
+ assert.equal(nativeBatchRole('tool-traceability','LOGISTICS',MODULE_ROLE_OPTIONS['tool-traceability']),'LOGISTICS');
+ assert.equal(nativeBatchRole('charter-navigator',undefined,MODULE_ROLE_OPTIONS['charter-navigator']),'admin');
+ assert.equal(nativeBatchRole('tool-traceability',undefined,[]),'');
+});
