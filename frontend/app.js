@@ -132,7 +132,8 @@ import {canRetainVisibleBoard,replaceVisibleBoardContent} from './board/services
 import {renderBoardLoading,renderBoardLoadingError,setBoardLoadingVisibility} from './board/presentation/loading.js';
 import {MATERIAL_SOURCING_BOARD_ID,MATERIAL_SOURCING_GROUP,planMaterialSourcingSchema} from './material-sourcing-schema-plan.js';
 import {MATERIAL_TRACKER_DEFAULT_FILTERS,isMaterialTrackerBoard,materialTrackerRows,filterMaterialTrackerRows,materialTrackerPublicCsv} from './material-sourcing-tracker.js';
-import {renderNativeMaterialSourcing,sortNativeMaterials,loadNativeCommercialRow,loadOperationalCommercial,ensureNativeMaterialSourcingStyles} from './apps/MaterialSourcing/native-screen.js?v=cp-ms-crm-10a-soft-lines';
+import {renderNativeMaterialSourcing,sortNativeMaterials,loadNativeCommercialRow,loadOperationalCommercial,ensureNativeMaterialSourcingStyles} from './apps/MaterialSourcing/native-screen.js?v=cp-native-access-split-02d6';
+import {readMaterialSourcingEntry,ordinaryMaterialEntry} from './apps/MaterialSourcing/native-entry.js';
 import {findLifecycleMaterial,setMaterialArchived} from './apps/MaterialSourcing/lifecycle.js?v=cp-ms-crm-05b-20261128';
 import {loadBoardPricing,loadOperationalBoardPricing} from './apps/MaterialSourcing/pricing-projection.js?v=cp-ms-crm-10c';
 import {parseMaterialAddForm,materialAddPublicColumns} from './material-sourcing-add-material.js';
@@ -1250,7 +1251,9 @@ function sidebar(){
  const selectedNav=currentSidebarNavigation();
  const active=key=>selectedNav===key;
  const applications=state.workspaceTransitionPending?[]:
-  workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards);
+  workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards,{
+   materialAccess:currentSignedCrmRole(state.crmRoleSnapshot,state.context)?.materialAccess??null
+  });
  const applicationNav=applications.map(application=>sidebarNav(
   application.href,application.label,application.icon,
   active(application.navigationKey),{application:true}
@@ -1376,7 +1379,7 @@ function shell(body){
  const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':currentSidebarNavigation()==='talkbox'?'TalkBox':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'My boards':state.view==='fm1'?'FM1 Ticketing':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='role-configuration'?'Role Configuration':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
  const identity=[state.context?.user_id,state.context?.workspace_id].join('|');
  const sidebarSignature=JSON.stringify([state.workspaceTransitionPending,state.roleVerified,state.adminVerified,state.boardCatalogError,name(),
-  state.context?.profile?.platform_role,state.crmRoleSnapshot?.effectiveRole,
+  state.context?.profile?.platform_role,state.crmRoleSnapshot?.effectiveRole,state.crmRoleSnapshot?.materialAccess,
   state.workspaceRelationSnapshot?.relation,workspaceName(),
   state.boards.filter(board=>!isStandaloneApplicationBoard(board)).map(board=>[board.id,board.name]),
   state.boards.map(board=>[board.id,board.name])]);
@@ -2243,16 +2246,18 @@ function renderMaterialSourcingTracker(detail,filters,now,options){
     detail?.board?.workspace_id!==workspaceId)
   return '<section class="panel" role="status">Loading Material Sourcing for the current workspace…</section>';
  ensureNativeMaterialSourcingStyles(document);
- return renderNativeMaterialSourcing(detail,filters,now,{...options,workspaceId,automatic:true});
+ const ordinaryOnly=ordinaryMaterialEntry(detail);
+ return renderNativeMaterialSourcing(detail,filters,now,{...options,workspaceId,automatic:true,ordinaryOnly,
+  canCreate:!ordinaryOnly&&options.canCreate===true});
 }
 const mountedSourcingReads=new WeakMap();
 function mountSourcingOperationalReads(force=false,pricingOnly=false){
  const host=root.querySelector('.ms-native-sourcing');
- if(!host||(!force&&mountedSourcingReads.has(host))||state.mrhAddView||state.tab!=='sourcing')return;
+ if(!host||ordinaryMaterialEntry(state.board)||(!force&&mountedSourcingReads.has(host))||state.mrhAddView||state.tab!=='sourcing')return;
  const snapshot={boardId:state.boardId,workspaceId:state.context?.workspace_id,userId:auth.userId};
  const previous=mountedSourcingReads.get(host);
  const generation={pricing:Symbol('sourcing-pricing'),commercial:pricingOnly&&previous?previous.commercial:Symbol('sourcing-commercial')};
- const authorized=()=>host.isConnected&&boardHistoryAuthorized(snapshot)&&state.tab==='sourcing'&&!state.mrhAddView&&!state.workspaceTransitionPending&&isMaterialTrackerBoard(state.board);
+ const authorized=()=>host.isConnected&&!ordinaryMaterialEntry(state.board)&&boardHistoryAuthorized(snapshot)&&state.tab==='sourcing'&&!state.mrhAddView&&!state.workspaceTransitionPending&&isMaterialTrackerBoard(state.board);
  if(!authorized())return;
  mountedSourcingReads.set(host,generation);
  const scope={api:db,auth,...snapshot};
@@ -3103,6 +3108,9 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
   });
   return false;
  }
+ // Material Sourcing revalidates application entry independently of generic board access.
+ if(view==='board'&&boardId===MATERIAL_SOURCING_BOARD_ID&&tab==='sourcing')
+  return refreshMaterialSourcingView({background:true});
  // Revocation takes precedence over preserving local editor state. This is
  // an authoritative signed board-view check, not a client-side visibility rule.
  if(view==='board'&&boardId&&!nativeModuleId&&await db.allowed(boardId,'view')!==true){
@@ -3385,7 +3393,8 @@ async function refreshSignedCrmRole({force=false}={}){
   if(generation!==crmRoleReadGeneration||!auth.isSignedIn||
      auth.userId!==actor||auth.accessToken!==token||
      state.context?.user_id!==actor||state.context?.workspace_id!==workspace)return;
-  state.crmRoleSnapshot=role;
+  const material=Array.isArray(raw.modules)?raw.modules.find(module=>module.moduleId==='material-request-hub'):null;
+  state.crmRoleSnapshot={...role,materialAccess:typeof material?.allowed==='boolean'?material.allowed:null};
   // A workspace CRM Admin assignment does not alter profiles.platform_role.
   // Re-check the existing signed admin RPC when the authoritative CRM tier
   // changes; keep route and sidebar eligibility synchronized after reassignment.
@@ -3754,7 +3763,45 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
 /** Routine same-board updates never replace the signed board with a loader.
  * The server still verifies view and edit/manage access on each read.
  */
+async function readMaterialSourcingState(isCurrent){
+ const userId=state.context?.user_id,workspaceId=state.context?.workspace_id;
+ const detail=await readMaterialSourcingEntry({api:db,auth,userId,workspaceId,isCurrent,
+  readFullBoard:()=>readVisibleBoardSnapshot(MATERIAL_SOURCING_BOARD_ID,'sourcing')});
+ if(ordinaryMaterialEntry(detail))return [detail,false,false,null];
+ const [edit,manage,boardUi]=await Promise.all([db.allowed(MATERIAL_SOURCING_BOARD_ID,'edit'),
+  db.allowed(MATERIAL_SOURCING_BOARD_ID,'manage'),boardStructureClient.read(MATERIAL_SOURCING_BOARD_ID)]);
+ return [detail,edit,manage,boardUi];
+}
+async function refreshMaterialSourcingView({background=false}={}){
+ const seq=routeSerial,refresh=++visibleBoardRefreshSerial,userId=auth.userId,workspaceId=state.context?.workspace_id;
+ const current=()=>seq===routeSerial&&refresh===visibleBoardRefreshSerial&&auth.isSignedIn&&auth.userId===userId&&
+  state.context?.user_id===userId&&state.context?.workspace_id===workspaceId&&state.view==='board'&&
+  state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'&&!state.workspaceTransitionPending;
+ try{
+  const [detail,edit,manage,boardUi]=await readMaterialSourcingState(current);
+  if(!current())return false;
+  const modeChanged=ordinaryMaterialEntry(detail)!==ordinaryMaterialEntry(state.board);
+  const rightsChanged=state.edit!==edit||state.boardManage!==manage;
+  if(!modeChanged&&!rightsChanged&&background&&platformSyncEditInProgress())return false;
+  if(modeChanged||rightsChanged){hideModal();state.mrhAddView=false;}
+  const changed=modeChanged||rightsChanged||JSON.stringify(state.board)!==JSON.stringify(detail);
+  state.board=detail;state.edit=edit;state.boardManage=manage;state.boardUi=boardUi;state.error=null;
+  if(modeChanged||rightsChanged)render();
+  else if(changed)deferVisibleBoardContent();
+  if(!ordinaryMaterialEntry(detail))mountSourcingOperationalReads(true);
+  return true;
+ }catch(error){
+  if(!current())return false;
+  if([401,403,404].includes(Number(error?.status))||error?.code==='42501'||error?.code==='P0002'){
+   hideModal();state.board=null;state.boardUi=null;state.edit=false;state.boardManage=false;state.mrhAddView=false;
+   state.error=errorMessage(error);render();return false;
+  }
+  if(!background)notice(error);
+  return false;
+ }
+}
 async function refreshVisibleBoard(boardId,tab){
+ if(boardId===MATERIAL_SOURCING_BOARD_ID&&tab==='sourcing')return refreshMaterialSourcingView();
  const identity=state.context?.user_id,workspace=state.context?.workspace_id,
   seq=routeSerial,refresh=++visibleBoardRefreshSerial;
  const current=()=>refresh===visibleBoardRefreshSerial&&seq===routeSerial&&
@@ -3850,6 +3897,7 @@ function timeTrackerViewStorage(){
 async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeContext=null){
  const enteringTimeTracker=state.boardId!==boardId||state.tab!=='attendance';
  const nativeModuleId=nativeApplicationModuleForBoardRoute(boardId,tab);
+ const materialRoute=boardId===MATERIAL_SOURCING_BOARD_ID&&tab==='sourcing';
  if(nativeModuleId&&(!nativeContext||nativeContext.moduleId!==nativeModuleId||
     nativeContext.userId!==state.context?.user_id||
     nativeContext.workspaceId!==state.context?.workspace_id||
@@ -3936,21 +3984,22 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
  if(tab==='talkbox')state.view='talkbox';else state.view='board';state.boardId=boardId;state.tab=tab;state.loading=true;state.board=null;state.boardUi=null;state.boardPageBusy=false;state.boardPageError='';state.boardManage=false;state.error=null;state.issues=[];state.tradeLinkActivity=null;state.tradeLinkActivityError='';state.tradeLinkActivityBusy=false;state.tradeLinkAnalytics=null;state.tradeLinkAnalyticsError='';state.tradeLinkAnalyticsRunId++;state.tradeLinkAnalyticsBusy=false;state.frtFinanceView='tracker';state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;
  render();
  try{
-   const viewRead=nativeModuleId?Promise.resolve(true):db.allowed(boardId,'view');
-   const remainingReads=Promise.all([
+   const viewRead=nativeModuleId||materialRoute?Promise.resolve(true):db.allowed(boardId,'view');
+   const materialCurrent=()=>seq===routeSerial&&auth.isSignedIn&&state.context?.user_id===auth.userId&&state.boardId===boardId&&state.tab===tab;
+   const remainingReads=(materialRoute?readMaterialSourcingState(materialCurrent):Promise.all([
     nativeModuleId?(nativeContext?Promise.resolve(nativeContext):
       db.nativeApplicationBoardContext(nativeModuleId)):readVisibleBoardSnapshot(boardId,tab),
     db.allowed(boardId,'edit').catch(()=>false),
     nativeModuleId==='tradelink'?readTradeLinkManagementAccess():
      db.allowed(boardId,'manage').catch(()=>false),
     nativeModuleId?Promise.resolve(null):boardStructureClient.read(boardId)
-   ]).then(values=>({values}),error=>({error}));
+   ])).then(values=>({values}),error=>({error}));
    // Start the other independent server reads immediately. Layout preferences
    // are local-only and are started as soon as signed board-view access resolves.
    const view=await viewRead;
    if(!view)throw new ApiError('Board view access changed.',403);
    if(seq!==routeSerial)return;
-   const preferencesRead=nativeModuleId?Promise.resolve(false):
+   const preferencesRead=nativeModuleId||materialRoute?Promise.resolve(false):
     boardPreferences.hydrate(state.context,boardId).catch(()=>false);
    const [readResult]=await Promise.all([remainingReads,preferencesRead]);
    if(readResult.error)throw readResult.error;
@@ -3968,6 +4017,7 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
    if(seq!==routeSerial||!auth.isSignedIn||auth.userId!==state.context?.user_id||
       detail.board.workspace_id!==state.context?.workspace_id)return;
    state.board=detail;state.edit=edit;state.boardManage=manage;state.boardUi=boardUi;
+   if(materialRoute&&ordinaryMaterialEntry(detail))state.mrhAddView=false;
    if(tab==='items'&&!nativeModuleId)
     void readBoardGroupPreferences({userId:state.context.user_id,
      workspaceId:state.context.workspace_id,boardId});
@@ -6710,7 +6760,7 @@ async function onRoute(){
   return;
  }
  if(parts[0]==='material-sourcing'){
-  // Reuse the same signed board read and edit/manage checks as the previous sourcing view.
+  // Resolve the application entitlement; independently authorized board users retain the full sourcing path.
   await loadBoard(MATERIAL_SOURCING_BOARD_ID,'sourcing');
   await openPendingGlobalSearchItem(MATERIAL_SOURCING_BOARD_ID);
   await openPendingNativeSearchRecord(MATERIAL_SOURCING_BOARD_ID);
@@ -7616,6 +7666,21 @@ async function openBoardActivity(){
  redrawBoardHistory();modal.querySelector('[data-dismiss]')?.focus();
 }
 async function openBoardItemDetails(itemId){
+ if(state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'){
+  if(!await refreshMaterialSourcingView())return;
+  if(ordinaryMaterialEntry(state.board)){
+   const row=materialTrackerRows(state.board).find(item=>item.id===itemId);
+   if(!row)return;
+   hideModal();modal=document.createElement('div');modal.className='modal-backdrop board-detail-backdrop';
+   modal.innerHTML='<aside class="board-item-drawer mrh-detail-drawer" role="dialog" aria-modal="true" aria-labelledby="board-detail-title">'+
+    '<div class="board-item-drawer-header"><span class="label-top">Material Sourcing</span><button type="button" class="modal-close" data-dismiss aria-label="Close item details">×</button></div>'+
+    '<h2 id="board-detail-title">'+e(row.partNumber)+'</h2><div class="mrh-detail-scroll">'+
+    renderMaterialSourcingPublicOverview(row,{groupTitle:'Main group'})+'</div></aside>';
+   document.body.append(modal);
+   modal.addEventListener('click',event=>{if(event.target===modal||event.target.closest('[data-dismiss]'))hideModal();});
+   modal.querySelector('[data-dismiss]')?.focus();return;
+  }
+ }
  if(!activeBoardLayout())return;
  const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context.workspace_id};
  // Revalidate server-side board access before revealing details from cached state.
@@ -10609,6 +10674,7 @@ async function action(name,button){
      !isMaterialTrackerBoard(state.board)||!auth.isSignedIn||
      state.board?.board?.workspace_id!==state.context?.workspace_id||
      state.context?.user_id!==auth.userId)return;
+  if(!await refreshMaterialSourcingView())return;
   const rows=filterMaterialTrackerRows(materialTrackerRows(state.board),state.mrhTrackerFilters);
   const csv=materialTrackerPublicCsv(rows);
   const url=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));
@@ -10680,7 +10746,7 @@ async function action(name,button){
   if(state.view!=='board'||state.tab!=='sourcing'||!isMaterialTrackerBoard(state.board))break;
   // All signed board viewers can navigate to Add Material; only authorized
   // editors receive the active create form and server mutation contract.
-  if(state.mrhAddBusy)break;
+  if(state.mrhAddBusy||ordinaryMaterialEntry(state.board))break;
   state.mrhAddView=name==='mrh-add-view';
   render();
   if(state.mrhAddView)root.querySelector('#mrh-add-partNumber')?.focus({preventScroll:true});
