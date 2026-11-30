@@ -52,7 +52,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify existing Pages source and package exact browser assets
+      - name: Verify public-source boundary and package exact browser assets
         run: |
           node scripts/verify-pages-source.mjs
           node --check scripts/package-cloudflare-assets.mjs
