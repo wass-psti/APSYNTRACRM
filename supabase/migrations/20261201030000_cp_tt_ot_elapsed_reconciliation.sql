@@ -69,7 +69,6 @@ BEGIN
   $new$AND r.decided_at IS NOT NULL AND r.submitted_at<=r.decided_at$new$),
  ('private.tt_process_auto_clockouts()',
   $old$v_threshold:=private.tt_auto_clockout_threshold(v_clock_in);
-
       v_grace_deadline$old$,
   $new$v_threshold:=private.tt_auto_clockout_threshold(v_clock_in);
       UPDATE private.tt_auto_clockout_sessions
