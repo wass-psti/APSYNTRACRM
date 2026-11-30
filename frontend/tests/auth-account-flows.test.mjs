@@ -100,7 +100,7 @@ test('login and recovery navigation retain known form IDs and accessible passwor
 });
 test('production redirect has fixed HTTPS origin, clean base path and no open redirect parameter',()=>{
  const u=new URL(RECOVERY_REDIRECT_URL);
- assert.equal(u.origin,'https://wass-psti.github.io');
+ assert.equal(u.origin,'https://apsyntracrm.watchdog-521.workers.dev');
  assert.equal(u.pathname,'/APSYNTRACRM/');
  assert.equal(u.search,'?auth_action=recovery');
  assert.equal(u.hash,'');

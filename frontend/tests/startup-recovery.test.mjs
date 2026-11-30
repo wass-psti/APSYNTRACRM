@@ -76,7 +76,7 @@ test('unrelated window errors and rejected noncritical promises never poison ent
 });
 test('only the actual entry module element error fails promptly and never reveals secrets',()=>{
  const g=guardFixture();
- g.listeners.get('error')({target:{tagName:'SCRIPT',src:'https://wass-psti.github.io/APSYNTRACRM/frontend/app.js'}});
+ g.listeners.get('error')({target:{tagName:'SCRIPT',src:'https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/frontend/app.js'}});
  assert.equal(g.window.__APSYNTRA_STARTUP.state,'FATAL_ERROR');
  const content=g.content.children[0].children.map(c=>c.textContent).join(' ');
  assert.doesNotMatch(content,/access_token|Bearer|module URL/);

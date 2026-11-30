@@ -21,7 +21,7 @@ function classSet(){
   contains:name=>data.has(name)};
 }
 function fixture({supported=true,cssom=true,
- href='https://wass-psti.github.io/APSYNTRACRM/frontend/foreground-overlay.css'}={}){
+ href='https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/frontend/foreground-overlay.css'}={}){
  const rules=[],pending=[];
  const sheet={
   href,
@@ -44,7 +44,7 @@ function fixture({supported=true,cssom=true,
     key==='top'&&value==='anchor(bottom)';
   }},
   innerWidth:1100,innerHeight:820,
-  location:{origin:'https://wass-psti.github.io'},
+  location:{origin:'https://apsyntracrm.watchdog-521.workers.dev'},
   requestAnimationFrame:callback=>{pending.push(callback);return pending.length;},
   cancelAnimationFrame:()=>{},
   addEventListener:(name,fn)=>listeners.set('window:'+name,fn),
@@ -52,7 +52,7 @@ function fixture({supported=true,cssom=true,
  };
  const document={
   defaultView:window,
-  baseURI:'https://wass-psti.github.io/APSYNTRACRM/',
+  baseURI:'https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/',
   styleSheets:cssom?[sheet]:[],
   createElement:()=>({showPopover(){}}),
   addEventListener:(name,fn)=>listeners.set('document:'+name,fn),
@@ -357,7 +357,7 @@ test('top-left geometry failure triggers cleanup without exposing detached menu'
 });
 
 test('Priority 5 bundled CSS restores top-layer action menus without weakening same-origin checks',()=>{
- const bundle=fixture({href:'https://wass-psti.github.io/APSYNTRACRM/frontend/apsyntra-styles.bundle.css?v=1'});
+ const bundle=fixture({href:'https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/frontend/apsyntra-styles.bundle.css?v=1'});
  const stop=showForegroundPopover(bundle.menu,bundle.trigger,{kind:'action'});
  assert.equal(typeof stop,'function');
  bundle.flush();
@@ -368,8 +368,8 @@ test('Priority 5 bundled CSS restores top-layer action menus without weakening s
  stop();assert.equal(bundle.rules.length,0);
  for(const href of [
   'https://evil.example/APSYNTRACRM/frontend/apsyntra-styles.bundle.css',
-  'https://wass-psti.github.io/another/frontend/apsyntra-styles.bundle.css',
-  'https://wass-psti.github.io/APSYNTRACRM/frontend/user-data.css'
+  'https://apsyntracrm.watchdog-521.workers.dev/another/frontend/apsyntra-styles.bundle.css',
+  'https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/frontend/user-data.css'
  ]){
   const excluded=fixture({href});
   assert.equal(showForegroundPopover(excluded.menu,excluded.trigger,{kind:'action'}),null);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {summarizeEntryWaterfall} from '../performance-entry-waterfall.js';
 const entry=(name,startTime,responseEnd,decodedBodySize=100)=>({name,startTime,responseEnd,decodedBodySize});
-const origin='https://wass-psti.github.io';
+const origin='https://apsyntracrm.watchdog-521.workers.dev';
 test('fixed numeric waterfall counts only same-origin public resources completed before entry',()=>{
  const entries=[
   entry(origin+'/APSYNTRACRM/frontend/app.js?token=TOP_SECRET',12,230,1000),

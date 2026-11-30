@@ -16144,7 +16144,8 @@ globalSearchController=startGlobalSearch({
 startInputExperience(document.body);
 startMetricsExperience(document.body);
 watchWorkspacePreference({onChange:change=>void reconcileWorkspacePreferenceChange(change)});
-// Register public static caching only after the signed startup promise settles.
-// A worker/module failure cannot block initialization or make startup fatal.
+// Retire the legacy Pages static cache after the signed startup promise settles.
+// This unregisters the old Pages worker; the Cloudflare origin never registers one.
+// A module failure cannot block initialization or make startup fatal.
 void boot().then(()=>import('./static-cache-registration.js').then(
- module=>module.registerStaticCache()).catch(()=>{})).catch(()=>{});
+ module=>module.registerStaticCache({enabled:false})).catch(()=>{})).catch(()=>{});

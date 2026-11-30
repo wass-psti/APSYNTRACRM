@@ -44,7 +44,7 @@ function harness(){
   setOffline:v=>offline=v,setReply:r=>reply=r,
   get puts(){return putCount}};
 }
-test('registration limited to canonical HTTPS Pages origin and path',async()=>{
+test('legacy registration remains limited to the retired HTTPS Pages origin and path',async()=>{
  const calls=[];
  const navigatorRef={serviceWorker:{register:async(...args)=>{
   calls.push(args);return {update:async()=>true};}}};
@@ -53,7 +53,7 @@ test('registration limited to canonical HTTPS Pages origin and path',async()=>{
  assert.deepEqual(calls[0],['/APSYNTRACRM/service-worker.js',
   {scope:'/APSYNTRACRM/',updateViaCache:'none'}]);
  for(const changed of [{protocol:'http:'},{origin:'https://evil.example'},
-  {pathname:'/OTHER/'},{pathname:'/APSYNTRACRM-attacker/'}]){
+  {pathname:'/OTHER/'},{pathname:'/APSYNTRACRM-attacker/'},{origin:'https://apsyntracrm.watchdog-521.workers.dev'}]){
   assert.equal(await registerStaticCache({navigatorRef,
    locationRef:{...locationRef,...changed}}),false);
  }
@@ -136,6 +136,6 @@ test('worker bootstrap is optional and occurs only after application initializat
  const finished=app.indexOf('finishInitialization();');
  const registered=app.indexOf("import('./static-cache-registration.js')");
  assert.ok(finished>=0&&registered>finished);
- assert.match(app,/module=>module\.registerStaticCache\(\)\)\.catch\(\(\)=>\{\}\)/);
+ assert.match(app,/module=>module\.registerStaticCache\(\{enabled:false\}\)\)\.catch\(\(\)=>\{\}\)/);
  assert.doesNotMatch(html,/static-cache-bootstrap/);
 });

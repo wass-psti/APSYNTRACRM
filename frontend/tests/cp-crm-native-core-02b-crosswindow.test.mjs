@@ -36,14 +36,14 @@ test("real signed CRM UI required and a cached startup indicator is never accept
   assert.equal(
     eligibleSignedPage(
       "AUTHENTICATED Sign in with your existing work account",
-      "https://wass-psti.github.io/APSYNTRACRM/",
+      "https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/",
     ),
     false,
   );
   assert.equal(
     eligibleSignedPage(
       "Secure session Sign out",
-      "https://wass-psti.github.io/APSYNTRACRM/#/tradelink",
+      "https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/#/tradelink",
     ),
     true,
   );
