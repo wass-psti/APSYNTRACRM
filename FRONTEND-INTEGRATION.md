@@ -4,7 +4,7 @@ The first user-facing frontend lives in `index.html` and `frontend/`, on `main`.
 
 ## Login and navigation
 
-**Production and primary acceptance URL:** https://wass-psti.github.io/APSYNTRACRM/#/overview . GitHub Pages serves the static frontend; **the existing WatchdogWorkspace Supabase HTTPS endpoint** serves Auth, board RPCs, RLS-backed Issue reads/writes and event reads. Port `127.0.0.1:5173` is no longer a frontend deployment prerequisite. Use that existing local host only for optional debugging or legacy Node-only native Huly adapters that have not yet been assigned approved HTTPS hosting. Do not start a second listener or replace existing backend APIs.
+**Production and primary acceptance URL:** https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/#/overview . Cloudflare Workers serves the static frontend; **the existing WatchdogWorkspace Supabase HTTPS endpoint** serves Auth, board RPCs, RLS-backed Issue reads/writes and event reads. Port `127.0.0.1:5173` is no longer a frontend deployment prerequisite. Use that existing local host only for optional debugging or legacy Node-only native Huly adapters that have not yet been assigned approved HTTPS hosting. Do not start a second listener or replace existing backend APIs.
 
 Sign in with an **existing** WatchdogWorkspace Supabase Auth email/password account. No account creation is implemented. The frontend requests an actual access/refresh token from `/auth/v1/token?grant_type=password`, verifies it with `/auth/v1/user`, stores the session in tab-scoped `sessionStorage`, and refreshes tokens when near expiration. Sign-out calls Supabase Auth and clears the session. No password is persisted.
 

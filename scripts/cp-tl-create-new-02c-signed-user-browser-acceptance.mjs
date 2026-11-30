@@ -18,7 +18,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
-const BASE = "https://wass-psti.github.io/APSYNTRACRM/";
+const BASE = "https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/";
 const BOARD_ID = "264ca40d-6e4a-4e4f-97e6-3bd77c97cd88";
 const cdpUrl = process.argv
   .find((value) => value.startsWith("--cdp-url="))

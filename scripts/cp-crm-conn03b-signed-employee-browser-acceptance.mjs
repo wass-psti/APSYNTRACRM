@@ -11,7 +11,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
-const origin = "https://wass-psti.github.io";
+const origin = "https://apsyntracrm.watchdog-521.workers.dev";
 const base = `${origin}/APSYNTRACRM/`;
 const cdp = process.argv
   .find((arg) => arg.startsWith("--cdp-url="))

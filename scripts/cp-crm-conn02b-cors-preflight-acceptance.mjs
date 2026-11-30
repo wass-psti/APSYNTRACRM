@@ -13,7 +13,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import assert from "node:assert/strict";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
-const APP_URL = "https://wass-psti.github.io/APSYNTRACRM/";
+const APP_URL = "https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/";
 const API_URL =
   "https://jtlusodorfnyzgyuewkz.supabase.co/rest/v1/rpc/wm_auth_access_context";
 const RPC_PATH = "/rest/v1/rpc/wm_auth_access_context";
@@ -140,7 +140,7 @@ async function runMode(executable, cache) {
     await page.call("Page.navigate", { url: APP_URL });
     await until(() =>
       page.evaluate(
-        'document.readyState==="complete" && location.origin==="https://wass-psti.github.io"',
+        'document.readyState==="complete" && location.origin==="https://apsyntracrm.watchdog-521.workers.dev"',
       ),
     );
     const args = JSON.stringify({ apiUrl: API_URL, apiKey: API_KEY, cache });

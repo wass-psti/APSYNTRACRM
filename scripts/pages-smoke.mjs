@@ -7,7 +7,7 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {classifyPagesSmokeHead} from './pages-smoke-supersession.mjs';
-const origin='https://wass-psti.github.io/APSYNTRACRM/';
+const origin='https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/';
 const sha=process.env.EXPECTED_DEPLOY_SHA || process.env.GITHUB_SHA || 'main';
 const inMainCI=process.env.GITHUB_ACTIONS==='true' &&
  process.env.GITHUB_REF==='refs/heads/main';
@@ -23,7 +23,7 @@ async function githubJSON(path){
   headers:githubHeaders,redirect:'error',cache:'no-store',
   signal:AbortSignal.timeout(15000)
  });
- assert.equal(response.status,200,'GitHub Pages source ancestry HTTP '+response.status);
+ assert.equal(response.status,200,'Cloudflare production source ancestry HTTP '+response.status);
  return response.json();
 }
 async function sourceIsSuperseded(){
@@ -35,7 +35,7 @@ async function sourceIsSuperseded(){
  return classifyPagesSmokeHead(sha,head,comparison)==='SUPERSEDED';
 }
 function reportSuperseded(){
- console.log('LIVE PAGES SMOKE: SUPERSEDED — a newer verified descendant is main.');
+ console.log('LIVE CLOUDFLARE SMOKE: SUPERSEDED — a newer verified descendant is main.');
  console.log('This source commit was NOT deployment-verified. Latest main remains responsible for live verification.');
 }
 const paths=['index.html','frontend/apsyntra-styles.bundle.css','frontend/app.js','frontend/apps/MaterialSourcing/native-screen.js','frontend/apps/MaterialSourcing/native-screen.css','frontend/apps/MaterialSourcing/reconcile.js','frontend/apps/MaterialSourcing/pricing-panel.js','frontend/apps/MaterialSourcing/pricing-projection.js','frontend/apps/MaterialSourcing/lifecycle.js','frontend/apps/MaterialSourcing/bulk-import.js','frontend/apps/MaterialSourcing/bulk-import-ui.js','frontend/apps/MaterialSourcing/batch-operations.js','frontend/apps/MaterialSourcing/batch-operations-ui.js','frontend/apps/MaterialSourcing/procurement-reference.js','frontend/apps/MaterialSourcing/procurement-reference-ui.js','frontend/apps/MaterialSourcing/procurement-contract.js','frontend/apps/MaterialSourcing/procurement-workflow-ui.js','frontend/order-intake-operational-client.js','frontend/material-sourcing-atomic-create.js','frontend/material-sourcing-public-edit.js','frontend/material-sourcing-add-material.js','frontend/material-sourcing-application.js','frontend/fueltrans-lazy.js','frontend/board/import/import-ui.js','frontend/board/import/import-readiness.js','frontend/board/import/import-choice-setup.js','frontend/board/import/import-core.js','frontend/board/inline/inline-context.js','frontend/board/columns/column-recovery.js','frontend/board/bulk/bulk02-client.js','frontend/board/inline/typed-cmp02.js','frontend/board/columns/column-catalog.js','frontend/board/import/import-parse.js','frontend/excel-date-normalization.js','frontend/board-import.css','frontend/config.js','frontend/session.js','frontend/auth/account-flows.js','frontend/auth/markup.js',
@@ -66,7 +66,7 @@ const digest=x=>createHash('sha256').update(x).digest('hex');
 function url(path){
  const remote=new URL(path==='index.html'?'./':path,origin);
  remote.searchParams.set('deploy_verify',sha);
- assert.equal(remote.origin,'https://wass-psti.github.io');
+ assert.equal(remote.origin,'https://apsyntracrm.watchdog-521.workers.dev');
  return remote;
 }
 async function fetchAsset(path){
@@ -120,11 +120,11 @@ for(let attempt=1;attempt<=25;attempt++){
  try{
   await check();
   if(await sourceIsSuperseded()){reportSuperseded();process.exit(0);}
-  console.log('LIVE PAGES SMOKE: PASS for '+sha);process.exit(0);
+  console.log('LIVE CLOUDFLARE SMOKE: PASS for '+sha);process.exit(0);
  }catch(error){
   last=error;console.error('Deployment propagation attempt '+attempt+': '+error.message);
   if(attempt<25)await sleep(4000);
  }
 }
-console.error('LIVE PAGES SMOKE: FAIL — '+last?.message);
+console.error('LIVE CLOUDFLARE SMOKE: FAIL — '+last?.message);
 process.exitCode=1;
