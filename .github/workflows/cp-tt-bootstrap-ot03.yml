@@ -9,6 +9,10 @@ on:
       - "frontend/tests/time-tracker-overtime.test.mjs"
       - "frontend/tests/time-tracker-ot-reliability.test.mjs"
       - "frontend/tests/time-tracker-duration-overtime-policy.test.mjs"
+      - "frontend/tests/time-tracker-elapsed-overtime.test.mjs"
+      - "frontend/apps/TimeTracker/time-tracker-policy.js"
+      - "supabase/migrations/20261201030000_cp_tt_ot_elapsed_reconciliation.sql"
+      - "supabase/tests/tt_elapsed_overtime_policy.integration.sql"
       - "frontend/time-tracker-duration-overtime-policy.js"
       - "supabase/migrations/20261126120000_cp_tt_duration_overtime.sql"
       - "supabase/migrations/20261127100000_cp_tt_ot_duration_approver_scope_and_manual_duration.sql"
@@ -33,6 +37,10 @@ on:
       - "frontend/tests/time-tracker-overtime.test.mjs"
       - "frontend/tests/time-tracker-ot-reliability.test.mjs"
       - "frontend/tests/time-tracker-duration-overtime-policy.test.mjs"
+      - "frontend/tests/time-tracker-elapsed-overtime.test.mjs"
+      - "frontend/apps/TimeTracker/time-tracker-policy.js"
+      - "supabase/migrations/20261201030000_cp_tt_ot_elapsed_reconciliation.sql"
+      - "supabase/tests/tt_elapsed_overtime_policy.integration.sql"
       - "frontend/time-tracker-duration-overtime-policy.js"
       - "supabase/migrations/20261126120000_cp_tt_duration_overtime.sql"
       - "supabase/migrations/20261127100000_cp_tt_ot_duration_approver_scope_and_manual_duration.sql"
@@ -236,3 +244,21 @@ jobs:
           set -euo pipefail
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/tt_admin_manual_attendance_hybrid.integration.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ../supabase/tests/tt_manual_attendance_duration_ot_joint.integration.sql
+      - name: Rehearse elapsed policy migration on the disposable joint baseline
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261201030000_cp_tt_ot_elapsed_reconciliation.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ../supabase/tests/tt_elapsed_overtime_policy.integration.sql
+
+  elapsed-duration-unit:
+    name: Elapsed TimeTracker duration unit regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test frontend/tests/time-tracker-elapsed-overtime.test.mjs
