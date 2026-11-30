@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {DomainApi} from '../data.js';
 import {connectFuelTrans,currentSession,insertTicket,updateFuelTransMembership} from '../fueltrans/supabase-client.js';
 
 const workspaceId='00000000-0000-4000-8000-000000000001';
@@ -101,4 +102,56 @@ test('User Directory save verifies exact workspace, target, role, status, access
   assert.equal(calls,8);
   assert.equal(f.calls.some(c=>c.name==='apsyntra_fueltrans_native_edit_access'),false);
  }finally{disconnect();globalThis.fetch=old;}
+});
+
+test('FuelTrans uses shell-only board identity and retries one invalidated preflight before any write',async()=>{
+ const old=globalThis.fetch;const f=host({manage:true});
+ let attempts=0,writes=0;
+ f.context.api.board=async(id,options)=>{
+  assert.equal(id,f.context.boardId);
+  assert.deepEqual(options,{complete:false,includeItems:false});
+  attempts++;
+  assert.equal(writes,0);
+  if(attempts===1)throw Object.assign(Error('Board changed while its pages were loading.'),{code:'BOARD_READ_INVALIDATED'});
+  return {board:{workspace_id:workspaceId,name:'FuelTrans Standalone'}};
+ };
+ const disconnect=connectFuelTrans(f.context);
+ globalThis.fetch=async()=>{writes++;return new Response(JSON.stringify([{workspace_id:workspaceId,user_id:targetId,...changes,updated_at:'2026-11-30T08:01:00Z'}]),{status:200});};
+ try{
+  await updateFuelTransMembership({workspaceId,userId:targetId,expectedUpdatedAt:revision,changes});
+  assert.equal(attempts,2);
+  assert.equal(writes,1);
+ }finally{disconnect();globalThis.fetch=old;}
+});
+
+test('repeated invalidation or host replacement cannot trigger a write or unbounded retry',async()=>{
+ const old=globalThis.fetch;let writes=0;
+ globalThis.fetch=async()=>{writes++;throw Error('Unexpected write');};
+ try{
+  for(const replace of [false,true]){
+   const f=host({manage:true});let attempts=0,live=true;
+   f.context.isCurrent=()=>live;
+   f.context.api.board=async()=>{
+    attempts++;
+    if(replace)live=false;
+    throw Object.assign(Error('Board read invalidated'),{code:'BOARD_READ_INVALIDATED'});
+   };
+   const disconnect=connectFuelTrans(f.context);
+   try{await assert.rejects(updateFuelTransMembership({workspaceId,userId:targetId,expectedUpdatedAt:revision,changes}),/invalidated/);}
+   finally{disconnect();}
+   assert.equal(attempts,replace?1:2);
+  }
+  assert.equal(writes,0);
+ }finally{globalThis.fetch=old;}
+});
+
+test('native edit receipt is a known signed read and never invalidates parallel board snapshots',async()=>{
+ const calls=[];
+ const api=new DomainApi({userId,accessToken:'synthetic-token',authorized:async(path,opts)=>{calls.push({path,opts});return {contract,workspaceId,allowed:true};}});
+ const generation=api.boardReadGeneration;
+ await api.rpc('apsyntra_fueltrans_native_edit_access',{p_workspace_id:workspaceId});
+ assert.equal(api.boardReadGeneration,generation);
+ assert.equal(calls[0].opts.requestKind,'read');
+ assert.equal(calls[0].opts.retryableRead,true);
+ assert.equal(calls[0].opts.preflightCacheEligible,true);
 });

@@ -159,6 +159,8 @@ const BOARD_READ_RPC=new Set([
  'frt_archive_list',
  'charter_dispatch',
  'has_module_access','list_module_directory','list_module_state',
+ // Signed STABLE, self-only FuelTrans edit receipt; never invalidate board reads.
+ 'apsyntra_fueltrans_native_edit_access',
  'timetracker_clock_snapshot',
  'timetracker_ot_snapshot','timetracker_attendance_capabilities',
  'timetracker_board_private_snapshot','timetracker_team_directory_snapshot',

@@ -24,11 +24,31 @@ async function hostSession(required='view',context=host){
  const mountedContext=context===host;
  const isCurrent=()=>Boolean(context&&context.isCurrent()&&(!mountedContext||host===context));
  if(!isCurrent())throw Error('Open FuelTrans from its authorized CRM board.')
- const user=await context.auth.getVerifiedUser();
- const [access,board,allowed,moduleAllowed]=await Promise.all([context.api.context(),context.api.board(context.boardId),fuelTransPermission(context,required),context.api.rpc('has_module_access',{p_module_id:'fueltrans'})]);
- if(!isCurrent()||user.id!==context.userId||access.user_id!==user.id||access.workspace_id!==context.workspaceId||board.board?.workspace_id!==context.workspaceId||board.board?.name!=='FuelTrans Standalone'||!allowed||moduleAllowed!==true)
-  throw Error('FuelTrans board access changed. Reopen the board.');
- return {access_token:await context.auth.token(),user,workspaceId:context.workspaceId};
+ // Only board identity is needed. Do not load generic item pages as part of
+ // a native domain read or a write preflight. Retry a transient invalidation
+ // once, before any mutation is transmitted, and only in the same host.
+ for(let attempt=0;attempt<2;attempt++){
+  if(!isCurrent())throw Error('FuelTrans access changed.');
+  const user=await context.auth.getVerifiedUser();
+  if(!isCurrent()||user.id!==context.userId)throw Error('FuelTrans board access changed. Reopen the board.');
+  let access,board,allowed,moduleAllowed;
+  try{
+   [access,board,allowed,moduleAllowed]=await Promise.all([
+    context.api.context(),
+    context.api.board(context.boardId,{complete:false,includeItems:false}),
+    fuelTransPermission(context,required),
+    context.api.rpc('has_module_access',{p_module_id:'fueltrans'})
+   ]);
+  }catch(error){
+   if(attempt===0&&error?.code==='BOARD_READ_INVALIDATED'&&isCurrent())continue;
+   throw error;
+  }
+  if(!isCurrent()||user.id!==context.userId||access.user_id!==user.id||access.workspace_id!==context.workspaceId||board.board?.workspace_id!==context.workspaceId||board.board?.name!=='FuelTrans Standalone'||!allowed||moduleAllowed!==true)
+   throw Error('FuelTrans board access changed. Reopen the board.');
+  const token=await context.auth.token();
+  if(!isCurrent())throw Error('FuelTrans access changed.');
+  return {access_token:token,user,workspaceId:context.workspaceId};
+ }
 }
 const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const seconds=()=>Math.floor(Date.now()/1000);
