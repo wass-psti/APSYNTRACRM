@@ -2611,6 +2611,13 @@
       "file": "20261130040758_cp_tt_crm_03a_role_policy.sql",
       "bytes": 40040,
       "sha256": "08414659be7c5c12e86fd8252fd657419c255c039104455922d8667c2a1d8989"
+    },
+    {
+      "version": "20261130082218",
+      "name": "cp_native_access_split_02d_domain_contract",
+      "file": "20261130082218_cp_native_access_split_02d_domain_contract.sql",
+      "bytes": 11678,
+      "sha256": "2d5e6ceb223b37bca5a85289bc34a467e2b6ecd6206e86ce4f7674cd89c363bb"
     }
   ],
   "applied_only": [
