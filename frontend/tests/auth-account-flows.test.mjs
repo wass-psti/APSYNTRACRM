@@ -71,7 +71,7 @@ test('registration validation handles names, format, password and mismatched con
  }),{});
  const bad=validateRegistration({name:'',email:'bad',password:'x',confirmation:'y'});
  assert.ok(bad.name);assert.ok(bad.email);assert.ok(bad.password);assert.ok(bad.confirmation);
- assert.match(validatePassword(''),/12 and 72/);
+ assert.match(validatePassword(''),/6 and 72/);
  assert.match(validatePassword('lettersbutnonumbers'),/letter and one number/);
  assert.equal(validatePassword('LongEnough2026'), '');
  assert.match(source,/REGISTRATION_ADMISSION_ENABLED=false/);
