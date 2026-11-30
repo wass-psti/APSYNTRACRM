@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {renderAuthMarkup} from '../auth/markup.js';
-import {formSubmitAction,validateAccessRequest,FORM_SUBMIT_RECIPIENT_ALIAS} from '../request-access.js';
+import {formSubmitAction,validateAccessRequest,FORM_SUBMIT_RECIPIENT_ALIAS,REQUEST_RECEIVED_URL} from '../request-access.js';
 import {
  REGISTRATION_ADMISSION_ENABLED,REGISTRATION_BLOCKED,RECOVERY_REDIRECT_URL,
  RECOVERY_CONFIRMATION,validateRegistration,validatePassword,
