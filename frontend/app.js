@@ -1252,7 +1252,10 @@ function sidebar(){
  const active=key=>selectedNav===key;
  const applications=state.workspaceTransitionPending?[]:
   workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards,{
-   materialAccess:currentSignedCrmRole(state.crmRoleSnapshot,state.context)?.materialAccess??null
+   materialAccess:state.crmRoleSnapshot?.userId===state.context?.user_id&&
+    state.crmRoleSnapshot?.workspaceId===state.context?.workspace_id&&
+    state.crmRoleSnapshot?.identityRole===state.context?.profile?.platform_role?
+    state.crmRoleSnapshot?.materialAccess??null:null
   });
  const applicationNav=applications.map(application=>sidebarNav(
   application.href,application.label,application.icon,
@@ -2246,9 +2249,8 @@ function renderMaterialSourcingTracker(detail,filters,now,options){
     detail?.board?.workspace_id!==workspaceId)
   return '<section class="panel" role="status">Loading Material Sourcing for the current workspace…</section>';
  ensureNativeMaterialSourcingStyles(document);
- const ordinaryOnly=ordinaryMaterialEntry(detail);
- return renderNativeMaterialSourcing(detail,filters,now,{...options,workspaceId,automatic:true,ordinaryOnly,
-  canCreate:!ordinaryOnly&&options.canCreate===true});
+ if(ordinaryMaterialEntry(detail))return renderNativeMaterialSourcing(detail,filters,now,{...options,workspaceId,automatic:true,ordinaryOnly:true,canCreate:false});
+ return renderNativeMaterialSourcing(detail,filters,now,{...options,workspaceId,automatic:true});
 }
 const mountedSourcingReads=new WeakMap();
 function mountSourcingOperationalReads(force=false,pricingOnly=false){
@@ -3109,8 +3111,11 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
   return false;
  }
  // Material Sourcing revalidates application entry independently of generic board access.
- if(view==='board'&&boardId===MATERIAL_SOURCING_BOARD_ID&&tab==='sourcing')
+ if(view==='board'&&boardId===MATERIAL_SOURCING_BOARD_ID&&tab==='sourcing'){
+  state.context=mergeProfileAvatarContext(state.context,current);state.user=auth.session?.user;
+  if(reason!=='broadcast')void refreshSignedCrmRole().catch(()=>{});
   return refreshMaterialSourcingView({background:true});
+ }
  // Revocation takes precedence over preserving local editor state. This is
  // an authoritative signed board-view check, not a client-side visibility rule.
  if(view==='board'&&boardId&&!nativeModuleId&&await db.allowed(boardId,'view')!==true){
