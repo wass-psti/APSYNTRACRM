@@ -82,30 +82,26 @@ export function projectOjtAttendance(raw,scope,internId){
 export function reconcileOjtAttendanceSnapshot(personal,sharedRead,internId){
  if(!uuid.test(internId||'')||personal?.internId!==internId||
    !Array.isArray(personal.records))fail('Verified intern attendance scope mismatch');
- let records;
- if(sharedRead!==null&&sharedRead!==undefined){
-  if(sharedRead.internId!==internId||!Array.isArray(sharedRead.internAttendance))
-   fail('Verified shared intern attendance scope mismatch');
-  records=sharedRead.internAttendance.filter(row=>row?.internId===internId).map(row=>{
-   if(!uuid.test(row?.id||'')||!safeName(row.name)||!validTime(row.clockIn)||
-     (row.clockOut!==null&&!validTime(row.clockOut))||
-     (row.clockOut!==null&&Date.parse(row.clockOut)<Date.parse(row.clockIn))||
-     typeof row.location!=='string'||row.location.length>100||
-     (row.workNote!==null&&typeof row.workNote!=='string'))
-    fail('Invalid signed intern Clock record');
-   return Object.freeze({id:row.id,name:row.name,clockIn:row.clockIn,
-    clockOut:row.clockOut,location:row.location,workNote:row.workNote||'',
-    status:row.clockOut?'Completed':'Active'});
-  });
- }else{
-  records=personal.records.map(row=>Object.freeze({...row,name:personal.name}));
- }
+ if(!sharedRead||sharedRead.internId!==internId||
+   !Array.isArray(sharedRead.internAttendance))
+  fail('Signed shared OJT attendance snapshot unavailable');
+ const records=sharedRead.internAttendance.filter(row=>row?.internId===internId).map(row=>{
+  if(!uuid.test(row?.id||'')||!safeName(row.name)||!validTime(row.clockIn)||
+    (row.clockOut!==null&&!validTime(row.clockOut))||
+    (row.clockOut!==null&&Date.parse(row.clockOut)<Date.parse(row.clockIn))||
+    typeof row.location!=='string'||row.location.length>100||
+    (row.workNote!==null&&typeof row.workNote!=='string'))
+   fail('Invalid signed intern Clock record');
+  return Object.freeze({id:row.id,name:row.name,clockIn:row.clockIn,
+   clockOut:row.clockOut,location:row.location,workNote:row.workNote||'',
+   status:row.clockOut?'Completed':'Active'});
+ });
  records.sort((a,b)=>Date.parse(b.clockIn)-Date.parse(a.clockIn));
- records=records.slice(0,50);
- if(records.filter(row=>row.status==='Active').length>1)
+ const limited=records.slice(0,50);
+ if(limited.filter(row=>row.status==='Active').length>1)
   fail('Conflicting OJT sessions require administrator review');
- return Object.freeze({...personal,records:Object.freeze(records),
-  active:records.find(row=>row.status==='Active')||null,sharedRead:sharedRead||null});
+ return Object.freeze({...personal,records:Object.freeze(limited),
+  active:limited.find(row=>row.status==='Active')||null,sharedRead});
 }
 /** Reject asynchronous Clock reads after identity, route, workspace or tab changes. */
 export function isCurrentOjtClockRead({

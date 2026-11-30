@@ -115,6 +115,11 @@ test('two interns can hold separate active sessions without inheriting each othe
  assert.equal(beta.records.some(row=>row.id===record),false);
 });
 
+test('Clock reconciliation refuses to claim idle when the authoritative shared-read snapshot is missing',()=>{
+ const personal=projectOjtAttendance({...attendance(),records:[]},scope,intern);
+ assert.throws(()=>reconcileOjtAttendanceSnapshot(personal,null,intern),
+  /Signed shared OJT attendance snapshot unavailable/);
+});
 test('signed shared-read snapshot wins over stale personal Clock state and preserves completed state',()=>{
  const personal=projectOjtAttendance(attendance(),scope,intern);
  const completed={id:record,internId:intern,name:'Intern Alpha',clockIn:stamp,
@@ -269,10 +274,13 @@ test('app wires dropdown selection, signed attendance and admin roster actions',
  const sharedEnd=app.indexOf('function timeTrackerOjtAdminScope(',sharedStart);
  assert.ok(sharedStart>=0&&sharedEnd>sharedStart);
  const shared=app.slice(sharedStart,sharedEnd);
- assert.match(shared,/const personal=await timeTrackerOjt\.snapshot\(scope,internId\)/);
  assert.match(shared,/timeTracker\.sharedReadSnapshot\(scope\.boardId,access,internId\)/);
- assert.ok(shared.indexOf('timeTrackerOjt.snapshot(')<shared.indexOf('timeTracker.sharedReadSnapshot('));
+ assert.match(shared,/sharedRead\.internAttendance\.filter\(row=>row\.internId===internId\)/);
  assert.match(shared,/reconcileOjtAttendanceSnapshot\(personal,sharedRead,internId\)/);
+ assert.doesNotMatch(shared,/timeTrackerOjt\.snapshot|catch\s*\{/);
+ assert.match(app,/state\.ttOjtError=errorMessage\(err\)/);
+ assert.match(app,/sessionAtRead=appOjtIdentityScope\(\)\?\.sessionId/);
+ assert.doesNotMatch(app,/clearTimeTrackerOjtSelection\(\);\s*state\.ttOjtError='The selected intern is no longer active/);
  assert.doesNotMatch(shared,/captureAttendanceGeo|timeTrackerOjt\.commit/);
  assert.match(app,/timeTrackerOjt\.setIntern\(scope/);
  assert.match(app,/timeTrackerOjt\.setGroup\(scope/);

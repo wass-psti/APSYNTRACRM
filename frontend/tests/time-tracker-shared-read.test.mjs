@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {projectTimeTrackerSharedRead,projectOwnAttendance} from '../time-tracker-native.js';
+import {TimeTrackerNativeClient,projectTimeTrackerSharedRead,projectOwnAttendance} from '../time-tracker-native.js';
 import {timeTrackerLogRowsForSnapshot,renderTimeTrackerLog} from '../time-tracker-log.js';
 import {renderTimeTrackerOjtSharedRead} from '../time-tracker-ui.js';
 import {renderTimeTrackerOvertime} from '../time-tracker-overtime.js';
@@ -58,4 +58,13 @@ test('selected OJT shared views show peers and only read controls',()=>{
  assert.match(html,/Intern Person/);
  assert.match(html,/Pending/);
  assert.doesNotMatch(html,/data-action="tt-(log-admin|ot-approve|ot-reject|ot-withdraw)/);
+});
+
+test('selected-intern Clock requires the signed shared-read RPC instead of silently falling back',async()=>{
+ const missing={rpc:async()=>{throw new Error('PGRST202 Could not find the function timetracker_shared_read_snapshot');}};
+ const client=new TimeTrackerNativeClient({auth:{},api:missing});
+ await assert.rejects(client.sharedReadSnapshot(access.boardId,access,intern),
+  /20261127160000_cp_tt_shared_read_visibility\\.sql/);
+ assert.equal(await client.sharedReadSnapshot(access.boardId,access,null),null,
+  'ordinary optional shared-read callers retain predeployment compatibility');
 });
