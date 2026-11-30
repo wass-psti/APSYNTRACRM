@@ -12,7 +12,7 @@ import {
  validateTrustedDeliveryDraft,submitTrustedWorkspaceInvitation
 } from './ws02d-trusted-delivery.mjs';
 
-const TRUSTED_ORIGIN='https://wass-psti.github.io';
+const TRUSTED_ORIGIN='https://apsyntracrm.watchdog-521.workers.dev';
 const MAX_BODY_BYTES=4096;
 const JWT_PATTERN=/^[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
