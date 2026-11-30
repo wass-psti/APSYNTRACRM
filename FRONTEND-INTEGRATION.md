@@ -53,7 +53,7 @@ The legacy `--full` mode is now an **optional developer check for the unported N
 
 ## Cloudflare production workflow
 
-See [docs/PAGES-OPERATIONS.md](docs/PAGES-OPERATIONS.md). Changes committed to `main` trigger frontend CI and the existing GitHub Pages deployment. The `live-pages` job within the frontend workflow verifies deployed asset hashes, Supabase Auth reachability, and unsigned native endpoint rejection without credentials. Within the app, Settings → Verify backend connection provides six genuine signed read-only checks. For write/persistence acceptance, manually establish an **isolated** `APSYNTRA QA` board and navigate to `#/acceptance`. Only a clearly confirmed QA board can receive the optional create/update/CAS/removal/audit test. There is no continuously running local host requirement for these supported features.
+See [docs/PAGES-OPERATIONS.md](docs/PAGES-OPERATIONS.md). Changes committed to `main` trigger full frontend and disposable-database validation. After successful validation, `cp-crm-cf-01.yml` packages the exact public frontend assets, deploys the validated commit to the existing Cloudflare Worker, and verifies the hosted assets. GitHub Pages is retired as a production delivery target. Within the app, Settings → Verify backend connection provides six genuine signed read-only checks. For write/persistence acceptance, manually establish an **isolated** `APSYNTRA QA` board and navigate to `#/acceptance`. Only a clearly confirmed QA board can receive the optional create/update/CAS/removal/audit test. There is no continuously running local host requirement for these supported features.
 
 ## October 30, 2026 — QA persistence acceptance
 
