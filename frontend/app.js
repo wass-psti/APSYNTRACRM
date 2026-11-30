@@ -3988,23 +3988,41 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
  state.nativeInitialRead=['attendance','finance','fueltrack','talkbox'].includes(tab)?tab:null;state.ttReadLoading=false;
  if(tab==='talkbox')state.view='talkbox';else state.view='board';state.boardId=boardId;state.tab=tab;state.loading=true;state.board=null;state.boardUi=null;state.boardPageBusy=false;state.boardPageError='';state.boardManage=false;state.error=null;state.issues=[];state.tradeLinkActivity=null;state.tradeLinkActivityError='';state.tradeLinkActivityBusy=false;state.tradeLinkAnalytics=null;state.tradeLinkAnalyticsError='';state.tradeLinkAnalyticsRunId++;state.tradeLinkAnalyticsBusy=false;state.frtFinanceView='tracker';state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;
  render();
+ // Material Sourcing has its own complete ordinary/full read contract.
+ // Keep the established native and generic board fan-out unchanged.
+ if(materialRoute){
+  const actor=auth.userId,workspace=state.context?.workspace_id;
+  const materialCurrent=()=>seq===routeSerial&&auth.isSignedIn&&auth.userId===actor&&
+   state.context?.user_id===actor&&state.context?.workspace_id===workspace&&state.boardId===boardId&&state.tab===tab;
+  try{
+   const [detail,edit,manage,boardUi]=await readMaterialSourcingState(materialCurrent);
+   if(!materialCurrent())return;
+   state.board=detail;state.edit=edit;state.boardManage=manage;state.boardUi=boardUi;
+   if(ordinaryMaterialEntry(detail))state.mrhAddView=false;
+  }catch(error){
+   if(!materialCurrent())return;
+   state.board=null;state.edit=false;state.boardManage=false;state.boardUi=null;state.error=errorMessage(error);
+  }finally{
+   if(materialCurrent()){state.loading=false;render();}
+  }
+  return;
+ }
  try{
-   const viewRead=materialRoute?Promise.resolve(true):nativeModuleId?Promise.resolve(true):db.allowed(boardId,'view');
-   const materialCurrent=()=>seq===routeSerial&&auth.isSignedIn&&state.context?.user_id===auth.userId&&state.boardId===boardId&&state.tab===tab;
-   const remainingReads=(materialRoute?readMaterialSourcingState(materialCurrent):Promise.all([
+   const viewRead=nativeModuleId?Promise.resolve(true):db.allowed(boardId,'view');
+   const remainingReads=Promise.all([
     nativeModuleId?(nativeContext?Promise.resolve(nativeContext):
       db.nativeApplicationBoardContext(nativeModuleId)):readVisibleBoardSnapshot(boardId,tab),
     db.allowed(boardId,'edit').catch(()=>false),
     nativeModuleId==='tradelink'?readTradeLinkManagementAccess():
      db.allowed(boardId,'manage').catch(()=>false),
     nativeModuleId?Promise.resolve(null):boardStructureClient.read(boardId)
-   ])).then(values=>({values}),error=>({error}));
+   ]).then(values=>({values}),error=>({error}));
    // Start the other independent server reads immediately. Layout preferences
    // are local-only and are started as soon as signed board-view access resolves.
    const view=await viewRead;
    if(!view)throw new ApiError('Board view access changed.',403);
    if(seq!==routeSerial)return;
-   const preferencesRead=nativeModuleId||materialRoute?Promise.resolve(false):
+   const preferencesRead=nativeModuleId?Promise.resolve(false):
     boardPreferences.hydrate(state.context,boardId).catch(()=>false);
    const [readResult]=await Promise.all([remainingReads,preferencesRead]);
    if(readResult.error)throw readResult.error;
@@ -4022,7 +4040,6 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
    if(seq!==routeSerial||!auth.isSignedIn||auth.userId!==state.context?.user_id||
       detail.board.workspace_id!==state.context?.workspace_id)return;
    state.board=detail;state.edit=edit;state.boardManage=manage;state.boardUi=boardUi;
-   if(materialRoute&&ordinaryMaterialEntry(detail))state.mrhAddView=false;
    if(tab==='items'&&!nativeModuleId)
     void readBoardGroupPreferences({userId:state.context.user_id,
      workspaceId:state.context.workspace_id,boardId});
