@@ -82,8 +82,6 @@ test('selected intern Clock reconciles from the signed shared-read rows by immut
  const personal=projectOjtAttendance({...attendance(),records:[]},scope,intern);
  const shared={internId:intern,internAttendance:[
   {id:record,internId:intern,name:'Intern Alpha',clockIn:stamp,clockOut:null,
-   location:'Office-Base Duty',workNote:''},
-  {id:intern2,internId:intern2,name:'Intern Beta',clockIn:stamp,clockOut:null,
    location:'Office-Base Duty',workNote:''}
  ]};
  const alpha=reconcileOjtAttendanceSnapshot(personal,shared,intern);
@@ -98,6 +96,25 @@ test('selected intern Clock reconciles from the signed shared-read rows by immut
  const back=reconcileOjtAttendanceSnapshot(personal,shared,intern);
  assert.equal(back.active.id,record,'switching back restores Alpha own session');
 });
+test('two interns can hold separate active sessions without inheriting each other',()=>{
+ const recordB='dddddddd-dddd-4ddd-8ddd-ddddddddddde';
+ const rowA={id:record,internId:intern,name:'Intern Alpha',clockIn:stamp,clockOut:null,
+  location:'Office-Base Duty',workNote:''};
+ const rowB={id:recordB,internId:intern2,name:'Intern Beta',clockIn:stamp,clockOut:null,
+  location:'Offsite (Home)',workNote:'Beta work'};
+ const all={internId:intern,internAttendance:[rowA,rowB]};
+ const alphaPersonal=projectOjtAttendance({...attendance(),records:[]},scope,intern);
+ const betaPersonal=projectOjtAttendance({...attendance(),internId:intern2,
+  name:'Intern Beta',records:[]},scope,intern2);
+ const alpha=reconcileOjtAttendanceSnapshot(alphaPersonal,all,intern);
+ const beta=reconcileOjtAttendanceSnapshot(betaPersonal,{...all,internId:intern2},intern2);
+ assert.equal(alpha.active.id,record);
+ assert.equal(beta.active.id,recordB);
+ assert.notEqual(alpha.active.id,beta.active.id);
+ assert.equal(alpha.records.some(row=>row.id===recordB),false);
+ assert.equal(beta.records.some(row=>row.id===record),false);
+});
+
 test('signed shared-read snapshot wins over stale personal Clock state and preserves completed state',()=>{
  const personal=projectOjtAttendance(attendance(),scope,intern);
  const completed={id:record,internId:intern,name:'Intern Alpha',clockIn:stamp,
