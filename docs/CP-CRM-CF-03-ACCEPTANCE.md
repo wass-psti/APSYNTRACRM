@@ -41,16 +41,22 @@ Existing Edge Function CORS continues to accept both the former Pages origin and
 
 ## M3 — CI/CD consolidation
 
-- `.github/workflows/apsyntra-frontend.yml`: removes the Pages artifact-build, Pages deploy and live-Pages smoke jobs. Full frontend and disposable PostgreSQL validation remain.
-- `.github/workflows/cp-crm-cf-01.yml`: remains the production Cloudflare delivery workflow and retains exact-commit, migration-manifest, account/service identity, and post-deploy hosted-source checks.
+- `.github/workflows/apsyntra-frontend.yml` retains full frontend and disposable PostgreSQL validation. Its frontend job now verifies the origin-neutral public-source boundary and builds the Cloudflare public runtime; it no longer packages a GitHub Pages artifact or invokes Pages smoke checks.
+- `.github/workflows/cp-crm-cf-01.yml` remains the production Cloudflare delivery workflow. After successful full validation on `main`, it packages the exact validated commit, runs the local Workers runtime acceptance, preserves migration-manifest verification and account/service identity checks, and deploys only when the validated commit is still the current `main`.
+- The Cloudflare production package intentionally excludes the legacy `service-worker.js`; the hosted smoke test requires that route to return HTTP 404.
 - Production auto-deploy remains bound to `main` through the existing `CF_WATCHDOG_PRODUCTION_AUTO_DEPLOY=true` variable.
-- `scripts/verify-pages-source.mjs` is retained as a public-source exclusion check; its name does not make GitHub Pages a deployment target.
+- `scripts/verify-pages-source.mjs` is retained as an origin-neutral public-source boundary check. It no longer requires `.nojekyll` or a Pages-specific artifact.
+- The legacy Pages artifact builder and smoke scripts are not invoked by the production validation or delivery workflows.
 
 ## M4 — GitHub Pages retirement
 
-The application now invokes the existing service-worker helper in retirement mode. On the former Pages origin, it unregisters only the APSYNTRA-owned service worker and deletes only APSYNTRA-namespaced public static caches. On Cloudflare, it does not register or unregister a worker.
+The application invokes the existing service-worker helper in retirement mode. On the former Pages origin, it unregisters only the APSYNTRA-owned service worker and deletes only APSYNTRA-namespaced public static caches. On Cloudflare, it does not register or unregister a worker.
 
-GitHub Pages has not yet been unpublished. Retirement must follow successful merge, exact-commit Cloudflare deployment, callback validation and signed application acceptance.
+The legacy service-worker source remains in the repository temporarily so the still-published Pages origin can deliver the updated frontend and perform cleanup for existing clients. It is excluded from the Cloudflare production artifact.
+
+**Current Pages state:** GitHub Pages is still configured as a legacy build from `main` at the repository root, its API status is `built`, and its public URL still returns HTTP 200. The former Pages Actions deployment job is removed, but the legacy branch-source build remains active until the Pages site is unpublished. Therefore Pages retirement is not yet complete.
+
+Retirement must follow successful merge, the exact-commit Cloudflare deployment, delivery of the service-worker retirement update to the former Pages origin, signed application acceptance and verification that APSYNTRA's owned service worker has been unregistered.
 
 ## M5 — Final certification gates
 
@@ -58,6 +64,8 @@ GitHub Pages has not yet been unpublished. Retirement must follow successful mer
 - [ ] Merge to `main`.
 - [ ] Exact `main` commit is deployed to the existing Worker.
 - [ ] Hosted Worker assets match the validated source.
+- [ ] Cloudflare does not publish or register the legacy service worker.
+- [ ] Former Pages origin has delivered the retirement update and APSYNTRA's owned service worker/cache entries are removed.
 - [ ] Signed Auth restoration, refresh and recovery callback are accepted.
 - [ ] Access-request confirmation callback is accepted.
 - [ ] Invitation destination contract is accepted without enabling any dormant invitation feature.
@@ -70,4 +78,4 @@ GitHub Pages has not yet been unpublished. Retirement must follow successful mer
 
 No database migration, application-role change, permission expansion, RLS change, credential rotation, new service, training loop or model-parameter optimization is introduced. Existing inference-only execution remains unchanged.
 
-**Current classification:** IMPLEMENTED-UNVERIFIED on the feature branch for source changes; production Auth redirect allowlist update VERIFIED; Cloudflare HTTP baseline VERIFIED; GitHub Pages unpublishing and final signed/browser certification PENDING.
+**Current classification:** Canonical URL/callback changes and production Auth redirect allowlist VERIFIED; Cloudflare baseline HTTP checks VERIFIED; branch source and CI changes IMPLEMENTED-UNVERIFIED pending the updated branch run; exact-main deployment, authenticated browser acceptance, Pages service-worker cleanup and Pages unpublishing PENDING.
