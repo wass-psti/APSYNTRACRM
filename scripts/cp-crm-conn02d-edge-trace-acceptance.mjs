@@ -9,7 +9,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
 export const API_HOST = "jtlusodorfnyzgyuewkz.supabase.co";
-export const APP_ORIGIN = "https://wass-psti.github.io";
+export const APP_ORIGIN = "https://apsyntracrm.watchdog-521.workers.dev";
 export const REQUEST_TIMEOUT_MS = 15000;
 
 export const PROBES = Object.freeze([

@@ -5,7 +5,7 @@ const uuid=n=>`${String(n).padStart(8,'0')}-1111-4111-8111-111111111111`;
 const id=uuid(1),actorId=uuid(2),sessionId=uuid(3),workspaceId=uuid(4),requestId=uuid(5);
 const bearer='headheadhead.payloadpayloadpayload.signsignsign';
 const request=()=>new Request('https://example.invalid/functions/v1/ws02d-invite',{
- method:'POST',headers:{origin:'https://wass-psti.github.io',authorization:'Bearer '+bearer,'content-type':'application/json'},
+ method:'POST',headers:{origin:'https://apsyntracrm.watchdog-521.workers.dev',authorization:'Bearer '+bearer,'content-type':'application/json'},
  body:JSON.stringify({workspaceId,requestId,email:'test@example.invalid',role:'member',message:''})
 });
 const providerConfig={apiKey:'re_'+'a'.repeat(20),verifiedSender:'notify@verified.example.com'};

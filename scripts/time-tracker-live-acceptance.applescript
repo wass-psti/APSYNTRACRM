@@ -9,10 +9,10 @@ on run
     if (count of windows) is 0 then error "Chromium has no open window. Sign in to APSYNTRA CRM first."
     set activeTab to active tab of front window
     set activeUrl to URL of activeTab
-    if activeUrl does not start with "https://wass-psti.github.io/APSYNTRACRM" then
-      error "The active Chromium tab is not the APSYNTRA CRM GitHub Pages application."
+    if activeUrl does not start with "https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM" then
+      error "The active Chromium tab is not the APSYNTRA CRM Cloudflare production application."
     end if
-    set URL of activeTab to "https://wass-psti.github.io/APSYNTRACRM/#/time-tracker"
+    set URL of activeTab to "https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/#/time-tracker"
     delay 2
 
     tell activeTab

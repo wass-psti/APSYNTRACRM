@@ -5,7 +5,7 @@ import {
 } from '../ws02d-b3-user-scoped-rpc.mjs';
 import {createB3TrustedReadStagingFixture}
  from '../ws02d-b3-signed-read-staging.mjs';
-const origin='https://wass-psti.github.io';
+const origin='https://apsyntracrm.watchdog-521.workers.dev';
 const projectUrl='https://jtlusodorfnyzgyuewkz.supabase.co/';
 const pub='sb_publishable_synthetic_no_secret_123456';
 const actor='cccccccc-cccc-4ccc-8ccc-cccccccccccc';

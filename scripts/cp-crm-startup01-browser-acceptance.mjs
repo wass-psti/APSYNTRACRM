@@ -34,7 +34,7 @@ try{
  const required=await failure.evaluate(()=>{
   const entry=document.createElement('script');
   Object.defineProperty(entry,'src',{
-   value:'https://wass-psti.github.io/APSYNTRACRM/frontend/app.js'
+   value:'https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/frontend/app.js'
   });
   document.body.append(entry);
   entry.dispatchEvent(new Event('error'));

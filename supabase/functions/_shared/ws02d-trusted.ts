@@ -244,7 +244,7 @@ async function deliver(
   const apiKey = Deno.env.get('RESEND_API_KEY');
   const from = Deno.env.get('APSYNTRA_INVITE_FROM');
   const appUrl = Deno.env.get('APSYNTRA_INVITE_APP_URL') ||
-    'https://wass-psti.github.io/APSYNTRACRM/';
+    'https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/';
   if (!from || !appUrl.startsWith('https://') ||
       (transport === 'resend' && !apiKey))
     return fail(503, 'Mail delivery not configured');

@@ -5,7 +5,7 @@
 import { pathToFileURL } from 'node:url';
 
 const defaultApi = 'https://jtlusodorfnyzgyuewkz.supabase.co/functions/v1/pdl-guest-api';
-const pagesOrigin = 'https://wass-psti.github.io';
+const pagesOrigin = 'https://apsyntracrm.watchdog-521.workers.dev';
 
 async function safeRead(request, url, token = '', method = 'GET') {
   try {
