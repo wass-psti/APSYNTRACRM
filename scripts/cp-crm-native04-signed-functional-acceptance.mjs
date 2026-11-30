@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
-const base = "https://wass-psti.github.io/APSYNTRACRM/";
+const base = "https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/";
 const cdp = process.argv.find((arg) => arg.startsWith("--cdp-url="))?.slice(10);
 if (!cdp || !/^http:\/\/127\.0\.0\.1:\d+$/.test(cdp))
   throw new Error("Specify an existing local --cdp-url=http://127.0.0.1:PORT");

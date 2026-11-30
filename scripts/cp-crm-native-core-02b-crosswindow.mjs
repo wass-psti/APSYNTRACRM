@@ -10,7 +10,7 @@ import {
   APPS,
   isSignedText,
 } from "./cp-crm-native-access-final02-signed-matrix.mjs";
-const base = "https://wass-psti.github.io/APSYNTRACRM/";
+const base = "https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/";
 const uuid =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const keyFor = (id) =>

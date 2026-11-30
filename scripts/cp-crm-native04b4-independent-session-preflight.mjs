@@ -12,7 +12,7 @@
 import { readFileSync } from "node:fs";
 import { assessQaManifest } from "./cp-crm-native04b1-qa-manifest.mjs";
 
-const BASE = "https://wass-psti.github.io/APSYNTRACRM/";
+const BASE = "https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/";
 const USER_API = "https://jtlusodorfnyzgyuewkz.supabase.co/auth/v1/user";
 const UUID =
   /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;

@@ -18,7 +18,7 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 
-const BASE='https://wass-psti.github.io/APSYNTRACRM/';
+const BASE='https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/';
 const cdpUrl=process.argv.find(value=>value.startsWith('--cdp-url='))?.slice('--cdp-url='.length);
 const simulateGenericDenials=process.argv.includes('--simulate-generic-denials');
 const deniedGenericRpcs=new Set([

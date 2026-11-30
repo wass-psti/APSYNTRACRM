@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { BOARD_MODULES } from "../frontend/board/services/manifest.js";
 import { pathToFileURL } from "node:url";
-const BASE = "https://wass-psti.github.io/APSYNTRACRM/";
+const BASE = "https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/";
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const KEY = /^[a-f0-9]{16}$/;

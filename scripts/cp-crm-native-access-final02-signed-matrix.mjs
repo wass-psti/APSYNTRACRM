@@ -10,7 +10,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 
-export const BASE = "https://wass-psti.github.io/APSYNTRACRM/";
+export const BASE = "https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/";
 export const APPS = [
   {
     moduleId: "time-tracker",

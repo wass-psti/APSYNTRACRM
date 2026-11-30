@@ -8,7 +8,7 @@
  *   --cdp-url=http://127.0.0.1:9225
  */
 import assert from "node:assert/strict";
-const BASE = "https://wass-psti.github.io/APSYNTRACRM/";
+const BASE = "https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/";
 const cdp = process.argv.find((arg) => arg.startsWith("--cdp-url="))?.slice(10);
 if (!cdp || !/^http:\/\/127\.0\.0\.1:\d+$/.test(cdp)) {
   console.error("Provide --cdp-url=http://127.0.0.1:<existing-port>");

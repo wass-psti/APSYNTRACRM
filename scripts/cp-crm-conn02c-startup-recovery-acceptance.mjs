@@ -11,7 +11,7 @@ import { createServer } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright";
 
-const APP_URL = "https://wass-psti.github.io/APSYNTRACRM/#/overview";
+const APP_URL = "https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/#/overview";
 
 function chromiumPath() {
   const candidates = [
