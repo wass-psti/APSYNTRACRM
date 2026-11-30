@@ -5,7 +5,7 @@ import {
 } from '../ws02d-invitation-http-boundary.mjs';
 
 const url='https://jtlusodorfnyzgyuewkz.supabase.co/functions/v1/ws02d-invite';
-const origin='https://wass-psti.github.io';
+const origin='https://apsyntracrm.watchdog-521.workers.dev';
 const wrongOrigin='https://evil.invalid';
 const token='headerheaderhead.payloadpayloadpayload.signaturesignature';
 const actor={id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',

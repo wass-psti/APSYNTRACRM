@@ -5,7 +5,7 @@ concurrency:
 
 on:
   push:
-    branches: [main, integration/cp-ms-crm-04b5, cp-dda-fe-03a-reference-ci, cp-ws-auth-continuity-01, cp-db-migration-history-01-recovered-source, fix/cp-board-import-sync-01-authoritative-reconciliation, fix/cp-main-workspace-owner-admin-ci-20261113, fix/cp-urm-app-toolbox-01-20261113, cp-frt-exec-02, feature/cp-role-configuration-bootstrap, feature/cp-rc02-live-user-role-management, fix/form-field-identifiers, security/cp-frt-sec03-frontend-signed-acceptance, feature/cp-frt-sec04-signed-ui-acceptance, feature/cp-frt-sec06-crm-platform-rbac, fix/cp-frt-sec06-rpc-rollout-compatibility, feature/cp-frt-sec07-signed-activation-gate, feature/cp-frt-sec09-signed-authorization-acceptance, feature/cp-frt-sec10-transition-revocation-acceptance, fix/cp-frt-sec10-session-eligibility-feedback, feat/fueltrack-backend-core-20261109, fix/cp-frt-sec11-signed-effective-permissions, fix/cp-frt-sec11-board-refresh-reconcile, fix/annotate-temporary-csp-styles, feature/cp-frt-sec10-nonprod-live-acceptance, feat/cp-ft3-functional-closure-20261111, fix/cp-ft3-idempotent-receipt-retry-20261111, fix/board-import-valid-xlsx-compression-20261111, fix/board-import-monday-zip64-entry-metadata-20261111, fix/board-import-uncached-formula-cells-20261111, fix/cp-bimp-04-import-flow-20261111, fix/cp-bimp-05-item-remap-explicit-skip-20261111, fix/board-import-utc-timestamp-values-20261111, fix/board-import-date-normalizer-cache-bust-20261111, fix/board-import-long-description-inference-20261111, fix/cp-bimp-06-invalid-token-import-recovery-20261111, feat/cp-bimp-11-existing-board-compatibility-20261111, feat/cp-bimp-12-cross-config-20261111, feat/cp-bimp-13-bounded-import-20261112, feat/cp-bimp-14-recoverable-20261112, feat/cp-bimp-15-durable-20261112, release/cp-bimp-16-integrated-20261112, feat/cp-bimp-17-existing-config-diagnostics-20261112, fix/tradelink-operational-blockers-20261112, feat/cp-tl-func-02-page-and-quotation-20261112, fix/tradelink-null-count-startup-20261116,feat/cp-tl-legacy-workflow-05-revision-history-01, feat/cp-tl-document-bulk-actions-01, fix/cp-crm-auth-password-06]
+    branches: [main, integration/cp-ms-crm-04b5, cp-dda-fe-03a-reference-ci, cp-ws-auth-continuity-01, cp-db-migration-history-01-recovered-source, fix/cp-board-import-sync-01-authoritative-reconciliation, fix/cp-main-workspace-owner-admin-ci-20261113, fix/cp-urm-app-toolbox-01-20261113, cp-frt-exec-02, feature/cp-role-configuration-bootstrap, feature/cp-rc02-live-user-role-management, fix/form-field-identifiers, security/cp-frt-sec03-frontend-signed-acceptance, feature/cp-frt-sec04-signed-ui-acceptance, feature/cp-frt-sec06-crm-platform-rbac, fix/cp-frt-sec06-rpc-rollout-compatibility, feature/cp-frt-sec07-signed-activation-gate, feature/cp-frt-sec09-signed-authorization-acceptance, feature/cp-frt-sec10-transition-revocation-acceptance, fix/cp-frt-sec10-session-eligibility-feedback, feat/fueltrack-backend-core-20261109, fix/cp-frt-sec11-signed-effective-permissions, fix/cp-frt-sec11-board-refresh-reconcile, fix/annotate-temporary-csp-styles, feature/cp-frt-sec10-nonprod-live-acceptance, feat/cp-ft3-functional-closure-20261111, fix/cp-ft3-idempotent-receipt-retry-20261111, fix/board-import-valid-xlsx-compression-20261111, fix/board-import-monday-zip64-entry-metadata-20261111, fix/board-import-uncached-formula-cells-20261111, fix/cp-bimp-04-import-flow-20261111, fix/cp-bimp-05-item-remap-explicit-skip-20261111, fix/board-import-utc-timestamp-values-20261111, fix/board-import-date-normalizer-cache-bust-20261111, fix/board-import-long-description-inference-20261111, fix/cp-bimp-06-invalid-token-import-recovery-20261111, feat/cp-bimp-11-existing-board-compatibility-20261111, feat/cp-bimp-12-cross-config-20261111, feat/cp-bimp-13-bounded-import-20261112, feat/cp-bimp-14-recoverable-20261112, feat/cp-bimp-15-durable-20261112, release/cp-bimp-16-integrated-20261112, feat/cp-bimp-17-existing-config-diagnostics-20261112, fix/tradelink-operational-blockers-20261112, feat/cp-tl-func-02-page-and-quotation-20261112, fix/tradelink-null-count-startup-20261116,feat/cp-tl-legacy-workflow-05-revision-history-01, feat/cp-tl-document-bulk-actions-01, fix/cp-crm-auth-password-06, feat/cp-crm-cf-03-cloudflare-sole-origin]
     paths:
       - "package.json"
       - "package-lock.json"
@@ -19,16 +19,14 @@ on:
       - "scripts/package-cloudflare-assets.mjs"
       - "scripts/deploy-cloudflare-preview.mjs"
       - "scripts/verify-cloudflare-preview.sh"
+      - "scripts/verify-cloudflare-responsive-browser.mjs"
+      - "scripts/verify-pages-service-worker-retirement.mjs"
       - ".github/workflows/cp-crm-cf-01.yml"
-      - ".nojekyll"
       - "scripts/verify-pages-source.mjs"
-      - "scripts/package-github-pages-assets.mjs"
       - "scripts/cp-frt-sec10-*.mjs"
       - "scripts/cp-board-col01-*.mjs"
       - "docs/CP-FRT-SEC10-ISOLATED-LIVE-ACCEPTANCE.md"
-      - "scripts/pages-smoke.mjs"
       - "scripts/cp-crm-load-01d-navigation-browser.mjs"
-      - "scripts/pages-smoke-supersession.mjs"
       - "scripts/sec14-legacy-read-consumer-guard.mjs"
       - "docs/CP-FRT-SEC14-LEGACY-RPC-CONSUMER-COMPATIBILITY.md"
       - "docs/PAGES-OPERATIONS.md"
@@ -114,24 +112,41 @@ jobs:
           node-version: "22"
       - name: Install locked frontend dependencies (FM1 validation)
         run: npm ci --no-audit --no-fund
-      - name: Verify GitHub Pages-only runtime and public credentials
+      - name: Verify public-source boundary and client configuration
         run: node scripts/verify-pages-source.mjs
       - name: Rebuild the pinned Supabase Auth browser module
         run: npm run build:auth-vendor
-      - name: Build and verify curated public GitHub Pages artifact
+      - name: Build and verify the Cloudflare public runtime
         run: |
           set -euo pipefail
-          node --check scripts/package-github-pages-assets.mjs
-          node scripts/package-github-pages-assets.mjs
-          test -f .github-pages-build/index.html
-          test -f .github-pages-build/.nojekyll
-          test ! -e .github-pages-build/supabase
-          test ! -e .github-pages-build/scripts
-          test ! -e .github-pages-build/docs
-          test ! -e .github-pages-build/package.json
-          test ! -e .github-pages-build/wrangler.jsonc
-          test ! -e .github-pages-build/frontend/apps/Paseo/source
-          test ! -e .github-pages-build/frontend/tests
+          node --check scripts/package-cloudflare-assets.mjs
+          node --check scripts/verify-pages-service-worker-retirement.mjs
+          node scripts/package-cloudflare-assets.mjs
+          test -f .cloudflare-build/APSYNTRACRM/index.html
+          test ! -e .cloudflare-build/APSYNTRACRM/service-worker.js
+          test ! -e .cloudflare-build/APSYNTRACRM/supabase
+          test ! -e .cloudflare-build/APSYNTRACRM/scripts
+          test ! -e .cloudflare-build/APSYNTRACRM/docs
+      - name: Verify static HTTP behavior in local Workers runtime
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4.166.0 dev --config wrangler.jsonc --local --ip 127.0.0.1 --port 8791 > /tmp/cf-preview.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat /tmp/cf-preview.log' EXIT
+          base=http://127.0.0.1:8791
+          for attempt in $(seq 1 45); do
+            if curl -fsS "$base/APSYNTRACRM/" -o /tmp/cf-index; then break; fi
+            sleep 2
+          done
+          bash scripts/verify-cloudflare-preview.sh "$base"
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable' >&2; exit 1; }
+          CHROME_BIN="$BROWSER" node scripts/verify-cloudflare-responsive-browser.mjs "$base"
+      # Production delivery is handled by cp-crm-cf-01.yml after this full validation
+      # succeeds on main; that workflow rechecks the exact release before deploying.
       - name: Check shipped JavaScript syntax
         run: |
           for source in frontend/*.js; do node --check "$source"; done
@@ -611,96 +626,5 @@ jobs:
           PGDATABASE: cp_crm_global_search_disposable
         run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-crm-global-search-prefix-index-usage.sql
 
-  pages-build:
-    if: github.ref == 'refs/heads/main'
-    needs: [frontend, disposable-ot-postgres, disposable-collaboration-postgres, disposable-toolbox-postgres, disposable-board-import-sync-postgres, global-search-postgres]
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          ref: ${{ github.sha }}
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Verify the frontend runtime and package the public-only artifact
-        run: |
-          set -euo pipefail
-          node scripts/verify-pages-source.mjs
-          node --check scripts/package-github-pages-assets.mjs
-          node scripts/package-github-pages-assets.mjs
-          test -f .github-pages-build/index.html
-          test -f .github-pages-build/404.html
-          test -f .github-pages-build/.nojekyll
-          test ! -e .github-pages-build/supabase
-          test ! -e .github-pages-build/scripts
-          test ! -e .github-pages-build/docs
-          test ! -e .github-pages-build/package.json
-          test ! -e .github-pages-build/wrangler.jsonc
-          test ! -e .github-pages-build/frontend/apps/Paseo/source
-          test ! -e .github-pages-build/frontend/tests
-      - name: Upload curated GitHub Pages artifact
-        uses: actions/upload-pages-artifact@v4
-        with:
-          path: .github-pages-build
-          retention-days: 1
-
-  pages-deploy:
-    if: github.ref == 'refs/heads/main' && vars.APSYNTRA_PAGES_AUTO_DEPLOY == 'true'
-    needs: [pages-build]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Confirm the validated commit is still current main
-        id: current
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VALIDATED_SHA: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
-          if [[ "$current" == "$VALIDATED_SHA" ]]; then
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-            echo "Superseded Pages release; skipping deployment."
-          fi
-      - name: Deploy the validated public-only Pages artifact
-        id: deployment
-        if: steps.current.outputs.deploy == 'true'
-        uses: actions/deploy-pages@v4
-
-  live-pages:
-    needs: [frontend, disposable-ot-postgres, disposable-collaboration-postgres, disposable-toolbox-postgres, disposable-board-import-sync-postgres, global-search-postgres, pages-build, pages-deploy]
-    if: >-
-      ${{ always() &&
-        github.ref == 'refs/heads/main' &&
-        (vars.APSYNTRA_PAGES_AUTO_DEPLOY != 'true' || needs.pages_deploy.result == 'success')
-      }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Verify live GitHub Pages assets match this main commit
-        env:
-          EXPECTED_DEPLOY_SHA: ${{ github.sha }}
-          GH_TOKEN: ${{ github.token }}
-          VERIFY_PRIVATE_SOURCE_EXCLUSION: ${{ vars.APSYNTRA_PAGES_AUTO_DEPLOY }}
-        run: node scripts/pages-smoke.mjs
+# Production frontend delivery and hosted acceptance are owned by
+# cp-crm-cf-01.yml after this full validation workflow succeeds.

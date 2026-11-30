@@ -13,7 +13,7 @@ const vars={
  APSYNTRA_INVITE_SMTP_USER:'test@invalid.example',
  APSYNTRA_INVITE_SMTP_PASSWORD:'synthetic-example-only',
  APSYNTRA_INVITE_FROM:'invite@example.invalid',
- APSYNTRA_INVITE_APP_URL:'https://wass-psti.github.io/APSYNTRACRM/'
+ APSYNTRA_INVITE_APP_URL:'https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/'
 };
 const env=values=>({get:k=>values[k]});
 const respond=(sqlEnabled,values=vars)=>summarizeInvitationReadiness({

@@ -81,7 +81,7 @@ test('normalized recipient uses trusted signed issuance, provider sees URL fragm
  assert.equal(JSON.stringify(result).includes(token),false);
  assert.equal(Object.isFrozen(result),true);
  assert.match(inviteLinkForTrustedEmail(token),
-  /^https:\/\/wass-psti\.github\.io\/APSYNTRACRM\/#\/invitations\/accept\//);
+  /^https:\/\/apsyntracrm\.watchdog-521\.workers\.dev\/APSYNTRACRM\/#\/invitations\/accept\//);
 });
 
 test('idempotent reissue does not reveal or resend an unrecoverable token',async()=>{

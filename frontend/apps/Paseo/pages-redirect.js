@@ -1,4 +1,4 @@
-// GitHub Pages serves the repository root 404 for unknown Paseo deep links.
+// Static hosting serves the repository root 404 for unknown Paseo deep links.
 // Restore only our booking subpath; never redirect CRM or unrelated URLs.
 (() => {
   const prefix = '/APSYNTRACRM/paseo/';

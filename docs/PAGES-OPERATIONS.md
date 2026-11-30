@@ -1,12 +1,16 @@
-# APSYNTRA CRM — GitHub Pages–first runtime and acceptance baseline
+# APSYNTRA CRM — Cloudflare production runtime and acceptance baseline
 
 ## Architecture decision
 
-**Primary frontend URL:** https://wass-psti.github.io/APSYNTRACRM/#/overview
+**Legacy transition URL (temporary):** https://wass-psti.github.io/APSYNTRACRM/#/overview
+
+**Canonical production URL:** https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/#/overview
+
+GitHub Pages remains temporarily published during the controlled cutover so existing clients can receive the service-worker retirement update. Cloudflare Workers is the canonical production origin for all new production access and acceptance. Unpublish Pages only after exact-commit Worker deployment and signed browser acceptance succeed.
 
 | Layer | Production / acceptance owner | Public browser connection |
 |---|---|---|
-| Static HTML, CSS and ES modules | GitHub Pages, deployed from APSYNTRACRM/main | GitHub Pages HTTPS |
+| Static HTML, CSS and ES modules | Existing Cloudflare Worker, deployed from validated main | Cloudflare Worker HTTPS |
 | Interactive sign-in, session renewal and sign-out | Existing WatchdogWorkspace Supabase Auth | `https://jtlusodorfnyzgyuewkz.supabase.co/auth/v1/*` |
 | Workspace isolation, board RBAC and board-item operations | Existing authoritative `wm_*` RPCs | `/rest/v1/rpc/*` on same Supabase HTTPS origin |
 | Issue reads | Existing `public.huly_sb02_documents` security-invoker RLS view | Supabase PostgREST |
@@ -65,7 +69,7 @@ Browser-accessible checks cannot certify the unhosted Node native transaction ad
 
 ### Native acceptance procedure
 
-1. Sign into `https://wass-psti.github.io/APSYNTRACRM/#/acceptance` with your existing account.
+1. Sign into `https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/#/acceptance` with your existing account.
 2. Confirm an isolated nonproduction board exactly named `APSYNTRA QA` is available and authorized; do not run this against any production board.
 3. Select **Verify hosted native transactions**, type `APSYNTRA QA` in the confirmation, and run the signed test once.
 4. Expect six checks: authorized scope, create persistence, server operator update, forged-actor denial, cross-workspace denial, removal plus independent audit evidence.

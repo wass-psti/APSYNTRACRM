@@ -59,6 +59,15 @@ test('registration limited to canonical HTTPS Pages origin and path',async()=>{
  }
  assert.equal(calls.length,1);
 });
+test('Cloudflare production origin does not register a service worker',async()=>{
+ const calls=[];
+ const navigatorRef={serviceWorker:{register:async(...args)=>{calls.push(args);return {update:async()=>true};}}};
+ const result=await registerStaticCache({navigatorRef,locationRef:{
+  origin:'https://apsyntracrm.watchdog-521.workers.dev',protocol:'https:',pathname:'/APSYNTRACRM/'
+ }});
+ assert.equal(result,false);
+ assert.deepEqual(calls,[]);
+});
 test('only public static GET scripts/styles/logo enter the cache; never documents or signed APIs',async()=>{
  const h=harness();
  const requests=[
@@ -136,6 +145,6 @@ test('worker bootstrap is optional and occurs only after application initializat
  const finished=app.indexOf('finishInitialization();');
  const registered=app.indexOf("import('./static-cache-registration.js')");
  assert.ok(finished>=0&&registered>finished);
- assert.match(app,/module=>module\.registerStaticCache\(\)\)\.catch\(\(\)=>\{\}\)/);
+ assert.match(app,/module=>module\.registerStaticCache\(\{enabled:false\}\)\)\.catch\(\(\)=>\{\}\)/);
  assert.doesNotMatch(html,/static-cache-bootstrap/);
 });

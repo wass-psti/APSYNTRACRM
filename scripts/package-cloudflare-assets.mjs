@@ -1,4 +1,4 @@
-/** Package the committed Pages runtime without rebundling or changing its URL layout. */
+/** Package the committed public runtime without rebundling or changing its URL layout. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -11,7 +11,7 @@ const output = resolve(root, '.cloudflare-build');
 const prefix = 'APSYNTRACRM';
 const maxFiles = 20_000;
 const maxBytes = 25 * 1024 * 1024;
-const rootFiles = new Set(['index.html', '404.html', 'service-worker.js']);
+const rootFiles = new Set(['index.html', '404.html']);
 const extensions = /\.(js|mjs|css|html|webp|png|jpe?g|svg|woff2?|ttf|ico|json|txt)$/i;
 
 function isRuntime(path) {
@@ -31,12 +31,13 @@ const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: '
   .split('\0').filter(Boolean);
 const paths = [...new Set(tracked.filter(isRuntime))].sort();
 const required = [
-  'index.html', '404.html', 'service-worker.js', 'frontend/app.js',
+  'index.html', '404.html', 'frontend/app.js',
   'frontend/startup-guard.js', 'frontend/apsyntra-styles.bundle.css',
   'frontend/vendor/supabase-auth.js', 'frontend/vendor/frt-pdf-engine.js',
   'paseo/index.html', 'paseo/404.html', 'paseo/pages-redirect.js', 'paseo/pages-restore.js',
 ];
 for (const path of required) assert.ok(paths.includes(path), 'Missing runtime asset: ' + path);
+assert.ok(!paths.includes('service-worker.js'), 'Legacy service worker must not ship to Cloudflare');
 assert.ok(paths.length + 1 <= maxFiles, 'Cloudflare free-plan asset count exceeded');
 
 // Verify the two shipped HTML entry points reference assets in the package.

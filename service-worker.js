@@ -1,5 +1,6 @@
-/* APSYNTRA CRM: public, immutable-by-content frontend resources only.
- * Network-first by design: a new Pages deployment is never pinned behind stale JS.
+/* APSYNTRA CRM: legacy public static resources only.
+ * Network-first by design: a new static deployment is never pinned behind stale JS.
+ * This worker remains available only on the former Pages origin during retirement.
  * Bump this version on worker-policy changes; cached assets remain network-revalidated.
  */
 const STATIC_CACHE='apsyntra-crm-public-static-v1-20261116';

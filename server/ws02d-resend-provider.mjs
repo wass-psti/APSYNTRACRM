@@ -24,7 +24,7 @@ export function createResendInvitationProvider({
   if(typeof to!=='string'||to.length>254||!EMAIL.test(to)||
    typeof subject!=='string'||subject.length<1||subject.length>160||
    typeof text!=='string'||text.length<1||text.length>4000||
-   !UUID.test(invitationId)||!text.includes('https://wass-psti.github.io/APSYNTRACRM/#/invitations/accept/'))
+   !UUID.test(invitationId)||!text.includes('https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/#/invitations/accept/'))
    throw new Error('Invalid trusted invitation envelope');
   let response;
   try{

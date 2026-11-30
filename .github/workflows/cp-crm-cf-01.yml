@@ -52,7 +52,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify existing Pages source and package exact browser assets
+      - name: Verify public-source boundary and package exact browser assets
         run: |
           node scripts/verify-pages-source.mjs
           node --check scripts/package-cloudflare-assets.mjs
@@ -97,14 +97,33 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.hosted_smoke }}
     needs: static-release
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
           ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.release_sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser acceptance dependencies
+        run: npm ci --no-audit --no-fund
       - name: Compare hosted production against this commit
         run: bash scripts/verify-cloudflare-preview.sh https://apsyntracrm.watchdog-521.workers.dev
+      - name: Verify desktop and mobile production browser access
+        shell: bash
+        run: |
+          set -euo pipefail
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable' >&2; exit 1; }
+          CHROME_BIN="$BROWSER" node scripts/verify-cloudflare-responsive-browser.mjs https://apsyntracrm.watchdog-521.workers.dev
+      - name: Verify former Pages service-worker retirement in Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable' >&2; exit 1; }
+          CHROME_BIN="$BROWSER" node scripts/verify-pages-service-worker-retirement.mjs
   deploy-production:
     # Production rebinding explicitly approved in CP-CRM-CF-02A.4; old preview variable stays false.
     if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main' && vars.CF_WATCHDOG_PRODUCTION_AUTO_DEPLOY == 'true' }}

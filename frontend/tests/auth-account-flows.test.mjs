@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {renderAuthMarkup} from '../auth/markup.js';
-import {formSubmitAction,validateAccessRequest,FORM_SUBMIT_RECIPIENT_ALIAS} from '../request-access.js';
+import {formSubmitAction,validateAccessRequest,FORM_SUBMIT_RECIPIENT_ALIAS,REQUEST_RECEIVED_URL} from '../request-access.js';
 import {
  REGISTRATION_ADMISSION_ENABLED,REGISTRATION_BLOCKED,RECOVERY_REDIRECT_URL,
  RECOVERY_CONFIRMATION,validateRegistration,validatePassword,
@@ -100,10 +100,14 @@ test('login and recovery navigation retain known form IDs and accessible passwor
 });
 test('production redirect has fixed HTTPS origin, clean base path and no open redirect parameter',()=>{
  const u=new URL(RECOVERY_REDIRECT_URL);
- assert.equal(u.origin,'https://wass-psti.github.io');
+ const html=readFileSync('index.html','utf8');
+ assert.match(html,/<link rel="canonical" href="https:\/\/apsyntracrm\.watchdog-521\.workers\.dev\/APSYNTRACRM\/"\/>/);
+ assert.equal(u.origin,'https://apsyntracrm.watchdog-521.workers.dev');
  assert.equal(u.pathname,'/APSYNTRACRM/');
  assert.equal(u.search,'?auth_action=recovery');
  assert.equal(u.hash,'');
+ assert.equal(new URL(REQUEST_RECEIVED_URL).origin,'https://apsyntracrm.watchdog-521.workers.dev');
+ assert.equal(new URL(REQUEST_RECEIVED_URL).pathname,'/APSYNTRACRM/');
  assert.doesNotMatch(RECOVERY_REDIRECT_URL,/redirect_to=|next=|access_token/);
  assert.match(client,/passwordRecovery\(email,redirectTo\)/);
  assert.match(client,/encodeURIComponent\(redirect.href\)/);

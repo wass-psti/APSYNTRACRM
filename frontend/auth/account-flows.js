@@ -5,7 +5,7 @@
  */
 import {PASSWORD_MIN_LENGTH,PASSWORD_MAX_LENGTH,validatePassword} from './password-policy.js';
 export const REGISTRATION_ADMISSION_ENABLED=false;
-export const RECOVERY_REDIRECT_URL='https://wass-psti.github.io/APSYNTRACRM/?auth_action=recovery';
+export const RECOVERY_REDIRECT_URL='https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/?auth_action=recovery';
 export {PASSWORD_MIN_LENGTH,PASSWORD_MAX_LENGTH,validatePassword};
 export const RECOVERY_CONFIRMATION='If the address is eligible, password recovery instructions will be sent. Check your inbox and spam folder.';
 export const REGISTRATION_BLOCKED='Self-service registration is temporarily unavailable while verified-email signup and automatic personal Main Workspace provisioning are being secured. Existing accounts can still sign in.';

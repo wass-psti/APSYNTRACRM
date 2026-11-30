@@ -22,7 +22,11 @@ same_asset() {
 test "$(request -o /dev/null -w '%{http_code}' "$base/")" = 302
 test "$(request -o /dev/null -w '%{redirect_url}' "$base/")" = "$base/APSYNTRACRM/"
 same_asset /APSYNTRACRM/ index.html 200
+# Verify the actual not-found fallback; direct /404.html is normalized by auto-trailing-slash.
+same_asset /APSYNTRACRM/__cf_missing_root_route 404.html 404
 same_asset /APSYNTRACRM/frontend/app.js frontend/app.js 200
+# The retired Pages-only service worker must never be registered or published on Cloudflare.
+test "$(request -o /dev/null -w '%{http_code}' "$base/APSYNTRACRM/service-worker.js")" = 404
 # CP-NATIVE-ACCESS-SPLIT-02B: verify the access and role-management module bytes.
 same_asset /APSYNTRACRM/frontend/native-access-policy.js frontend/native-access-policy.js 200
 same_asset /APSYNTRACRM/frontend/native-application-role-assignment.js frontend/native-application-role-assignment.js 200
@@ -44,6 +48,7 @@ same_asset /APSYNTRACRM/frontend/vendor/supabase-auth.js frontend/vendor/supabas
 same_asset /APSYNTRACRM/frontend/vendor/frt-pdf-engine.js frontend/vendor/frt-pdf-engine.js 200
 same_asset /APSYNTRACRM/paseo/ paseo/index.html 200
 same_asset /APSYNTRACRM/paseo/courts paseo/404.html 404
+same_asset /APSYNTRACRM/paseo/admin/sign-in paseo/404.html 404
 same_asset /APSYNTRACRM/paseo/pages-redirect.js paseo/pages-redirect.js 200
 same_asset /APSYNTRACRM/paseo/pages-restore.js paseo/pages-restore.js 200
 test "$(request -o /dev/null -w '%{http_code}' "$base/APSYNTRACRM/frontend/tests/service-reliability.test.mjs")" = 404

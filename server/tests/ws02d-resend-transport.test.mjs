@@ -11,7 +11,7 @@ const token=invitationId+'.'+'ab'.repeat(32);
 const env={
  to:'recipient@example.invalid',
  subject:'APSYNTRA CRM invitation',
- text:'Use the one-time link: https://wass-psti.github.io/APSYNTRACRM/#/invitations/accept/'+token,
+ text:'Use the one-time link: https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/#/invitations/accept/'+token,
  invitationId
 };
 const providerMessageId='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';

@@ -1,6 +1,6 @@
 /** FormSubmit receives access REQUESTS ONLY. No credentials or user creation. */
 export const FORM_SUBMIT_RECIPIENT_ALIAS='a87807597aa2d1a9a77c6e28e2413e1a';
-export const REQUEST_RECEIVED_URL='https://wass-psti.github.io/APSYNTRACRM/?request_access=received#/register';
+export const REQUEST_RECEIVED_URL='https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/?request_access=received#/register';
 export function formSubmitAction(alias=FORM_SUBMIT_RECIPIENT_ALIAS){
  const recipient=String(alias||'').trim();
  return /^[a-zA-Z0-9_-]{8,128}$/.test(recipient)?'https://formsubmit.co/'+recipient:'';
