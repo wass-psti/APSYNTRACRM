@@ -13,7 +13,7 @@
 const INVITE_TOKEN=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[0-9a-f]{64}$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const EMAIL=/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
-const INVITE_HOME='https://wass-psti.github.io/APSYNTRACRM/';
+const INVITE_HOME='https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/';
 export const WS02D_TRUSTED_DELIVERY_ENABLED=false;
 
 export function validateTrustedDeliveryDraft(draft){
