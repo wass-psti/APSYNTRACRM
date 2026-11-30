@@ -1,16 +1,16 @@
-# APSYNTRA CRM — GitHub Pages–first runtime and acceptance baseline
+# APSYNTRA CRM — Cloudflare production runtime and acceptance baseline
 
 ## Architecture decision
 
-**Retired frontend URL:** https://wass-psti.github.io/APSYNTRACRM/#/overview
+**Legacy transition URL (temporary):** https://wass-psti.github.io/APSYNTRACRM/#/overview
 
-**Current production URL:** https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/#/overview
+**Canonical production URL:** https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/#/overview
 
-GitHub Pages is no longer a production deployment target. Use the Cloudflare Worker for all new production access and acceptance.
+GitHub Pages remains temporarily published during the controlled cutover so existing clients can receive the service-worker retirement update. Cloudflare Workers is the canonical production origin for all new production access and acceptance. Unpublish Pages only after exact-commit Worker deployment and signed browser acceptance succeed.
 
 | Layer | Production / acceptance owner | Public browser connection |
 |---|---|---|
-| Static HTML, CSS and ES modules | GitHub Pages, deployed from APSYNTRACRM/main | GitHub Pages HTTPS |
+| Static HTML, CSS and ES modules | Existing Cloudflare Worker, deployed from validated main | Cloudflare Worker HTTPS |
 | Interactive sign-in, session renewal and sign-out | Existing WatchdogWorkspace Supabase Auth | `https://jtlusodorfnyzgyuewkz.supabase.co/auth/v1/*` |
 | Workspace isolation, board RBAC and board-item operations | Existing authoritative `wm_*` RPCs | `/rest/v1/rpc/*` on same Supabase HTTPS origin |
 | Issue reads | Existing `public.huly_sb02_documents` security-invoker RLS view | Supabase PostgREST |
