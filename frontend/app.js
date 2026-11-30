@@ -2694,6 +2694,7 @@ function render(){
   shell(!snapshot||(snapshot.busy&&!snapshot.rows?.length)?sharedApplicationLoading():renderOrderIntake({route:orderIntakeRoute,snapshot,
    record:orderIntakeCurrent(scope)?orderIntakeRecord:null,tableState:orderIntakeTable}));
  }
+ else if(state.view==='order-intake-unavailable')shell('<section class="panel aps-board-loading-error" role="alert" aria-label="Order Intake application unavailable"><div><h2>Order Intake unavailable</h2><p>'+e(state.error)+'</p><a class="secondary" href="#/boards">Return to My Boards</a></div></section>');
  else if(state.view==='tradelink')shell(renderTradeLinkRouteUnavailable(state.error));
  else if(state.view==='settings')shell(settingsPage());
  else shell(overview());
@@ -6598,6 +6599,22 @@ async function onRoute(){
  if(parts[0]==='order-intake'){
   let nextRoute=parseOrderIntakeRoute(hash);
   if(!nextRoute)return;
+  // Check the existing signed module authority before opening any Order Intake view.
+  const routeRead=beginApplicationRouteRead('Order Intake');
+  let accessError='';
+  try{
+   if(await db.rpc('has_module_access',{p_module_id:'order-intake'})!==true)
+    accessError='Access denied by your workspace permissions.';
+  }catch(error){
+   accessError='Order Intake access could not be verified: '+errorMessage(error);
+  }
+  if(!finishApplicationRouteRead(routeRead))return;
+  if(accessError){
+   clearOrderIntake();stopTimeTrackerClock();
+   state.view='order-intake-unavailable';state.boardId=null;state.board=null;state.boardUi=null;
+   state.loading=false;state.boardManage=false;state.edit=false;state.error=accessError;
+   render();return;
+  }
   const entering=state.view!=='order-intake';
   if(entering&&hash==='#/order-intake'){
    const saved=readOrderIntakePreference(orderIntakeScope());
