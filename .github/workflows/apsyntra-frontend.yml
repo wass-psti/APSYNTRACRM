@@ -20,6 +20,7 @@ on:
       - "scripts/deploy-cloudflare-preview.mjs"
       - "scripts/verify-cloudflare-preview.sh"
       - "scripts/verify-cloudflare-responsive-browser.mjs"
+      - "scripts/verify-pages-service-worker-retirement.mjs"
       - ".github/workflows/cp-crm-cf-01.yml"
       - "scripts/verify-pages-source.mjs"
       - "scripts/cp-frt-sec10-*.mjs"
@@ -119,6 +120,7 @@ jobs:
         run: |
           set -euo pipefail
           node --check scripts/package-cloudflare-assets.mjs
+          node --check scripts/verify-pages-service-worker-retirement.mjs
           node scripts/package-cloudflare-assets.mjs
           test -f .cloudflare-build/APSYNTRACRM/index.html
           test ! -e .cloudflare-build/APSYNTRACRM/service-worker.js
