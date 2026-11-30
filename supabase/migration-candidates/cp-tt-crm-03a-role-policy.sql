@@ -34,7 +34,7 @@ RETURNS jsonb LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
  'actions', CASE WHEN p_role IN ('ADMIN','LOGISTICS') THEN '{"create_request":true,"add_personnel":true,"edit_personnel":true,"add_catalog":true,"approve":true,"reject":true,"return":true,"resubmit":true,"inspection_release":true}'::jsonb
  WHEN p_role='USER' THEN '{"create_request":true,"add_personnel":false,"edit_personnel":false,"add_catalog":false,"approve":false,"reject":true,"return":false,"resubmit":true,"inspection_release":false}'::jsonb
  ELSE '{"create_request":false,"add_personnel":false,"edit_personnel":false,"add_catalog":false,"approve":false,"reject":false,"return":false,"resubmit":false,"inspection_release":false}'::jsonb END) AS d) defaults
-$;
+$$;
 REVOKE ALL ON FUNCTION private.tool_traceability_policy_defaults03a(text) FROM PUBLIC,anon,authenticated;
 
 CREATE FUNCTION private.tool_traceability_policy_effective03a(p_workspace_id uuid,p_role text)
