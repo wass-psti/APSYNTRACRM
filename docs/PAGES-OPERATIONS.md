@@ -69,7 +69,7 @@ Browser-accessible checks cannot certify the unhosted Node native transaction ad
 
 ### Native acceptance procedure
 
-1. Sign into `https://wass-psti.github.io/APSYNTRACRM/#/acceptance` with your existing account.
+1. Sign into `https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/#/acceptance` with your existing account.
 2. Confirm an isolated nonproduction board exactly named `APSYNTRA QA` is available and authorized; do not run this against any production board.
 3. Select **Verify hosted native transactions**, type `APSYNTRA QA` in the confirmation, and run the signed test once.
 4. Expect six checks: authorized scope, create persistence, server operator update, forged-actor denial, cross-workspace denial, removal plus independent audit evidence.
