@@ -38,14 +38,11 @@ INSERT INTO public.work_board_item_values(item_id,column_id,value) VALUES
 INSERT INTO private.mrh_sourcing_sensitive_cells VALUES
  ('617c4c0f-e343-4b3b-8456-50d47dcbaf99','11111111-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000001','Buying Price','987654',1);
 INSERT INTO public.material_request_hub_memberships VALUES
- ('00000000-0000-4000-8000-000000000001','11111111-1111-4111-8111-111111111111','REQUESTOR',true,'active'),
  ('00000000-0000-4000-8000-000000000001','22222222-2222-4222-8222-222222222222','ADMIN',true,'active'),
  ('00000000-0000-4000-8000-000000000001','44444444-4444-4444-8444-444444444444','REQUESTOR',true,'active'),
  ('00000000-0000-4000-8000-000000000001','88888888-8888-4888-8888-888888888888','REQUESTOR',true,'active');
 INSERT INTO public.work_board_members(board_id,user_id,role) VALUES
  ('617c4c0f-e343-4b3b-8456-50d47dcbaf99','22222222-2222-4222-8222-222222222222','owner');
-INSERT INTO public.module_role_assignments VALUES
- ('11111111-1111-4111-8111-111111111111','material-request-hub','ADMIN',true);
 -- Existing production function definitions, captured verbatim; no data.
 CREATE OR REPLACE FUNCTION public.work_board_access(p_board_id uuid, p_required text DEFAULT 'view'::text)
  RETURNS boolean
