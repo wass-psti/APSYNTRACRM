@@ -1,6 +1,6 @@
 /** Gate the shipped frontend against accidental local-host or privileged backend coupling. */
 import assert from 'node:assert/strict';
-import {readFileSync,readdirSync,statSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 const read=p=>readFileSync(p,'utf8');
 const html=read('index.html'),cfg=read('frontend/config.js'),app=read('frontend/app.js');
 assert.match(html,/Content-Security-Policy/);

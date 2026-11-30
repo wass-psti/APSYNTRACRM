@@ -10,9 +10,9 @@ import {classifyPagesSmokeHead} from './pages-smoke-supersession.mjs';
 const origin='https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/';
 const sha=process.env.EXPECTED_DEPLOY_SHA || process.env.GITHUB_SHA || 'main';
 const inMainCI=process.env.GITHUB_ACTIONS==='true' &&
- process.env.GITHUB_REF==='refs/heads/main';
+ process.env.GITHUB_REF==='refs/heads/main' && sha===process.env.GITHUB_SHA;
 const repository=process.env.GITHUB_REPOSITORY;
-if(inMainCI && (repository!=='wass-psti/APSYNTRACRM'||sha!==process.env.GITHUB_SHA))
+if(process.env.GITHUB_ACTIONS==='true' && process.env.GITHUB_REF==='refs/heads/main' && repository!=='wass-psti/APSYNTRACRM')
  throw Error('Pages smoke CI repository or commit mismatch');
 const githubHeaders={
  'Accept':'application/vnd.github+json',

@@ -1,4 +1,4 @@
-name: CP-CRM-CF-01 Watchdog production validation and delivery
+name: CP-CRM-CF-03 Cloudflare sole-origin production validation and delivery
 on:
   push:
     branches: [main]
@@ -52,7 +52,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify existing Pages source and package exact browser assets
+      - name: Verify canonical Cloudflare source and package exact browser assets
         run: |
           node scripts/verify-pages-source.mjs
           node --check scripts/package-cloudflare-assets.mjs
@@ -103,8 +103,10 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.release_sha || github.sha }}
-      - name: Compare hosted production against this commit
-        run: bash scripts/verify-cloudflare-preview.sh https://apsyntracrm.watchdog-521.workers.dev
+      - name: Compare Cloudflare production against this commit
+        run: |
+          bash scripts/verify-cloudflare-preview.sh https://apsyntracrm.watchdog-521.workers.dev
+          EXPECTED_DEPLOY_SHA="${{ inputs.release_sha || github.sha }}" GH_TOKEN="${{ github.token }}" VERIFY_PRIVATE_SOURCE_EXCLUSION=true node scripts/pages-smoke.mjs
   deploy-production:
     # Production rebinding explicitly approved in CP-CRM-CF-02A.4; old preview variable stays false.
     if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main' && vars.CF_WATCHDOG_PRODUCTION_AUTO_DEPLOY == 'true' }}
@@ -160,6 +162,12 @@ jobs:
         run: |
           test -n "$CLOUDFLARE_API_TOKEN"
           node scripts/deploy-cloudflare-preview.mjs
-      - name: Verify actual hosted release
+      - name: Verify actual hosted release and every public runtime asset
         if: steps.current.outputs.deploy == 'true'
-        run: bash scripts/verify-cloudflare-preview.sh https://apsyntracrm.watchdog-521.workers.dev
+        env:
+          EXPECTED_DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
+          GH_TOKEN: ${{ github.token }}
+          VERIFY_PRIVATE_SOURCE_EXCLUSION: 'true'
+        run: |
+          bash scripts/verify-cloudflare-preview.sh https://apsyntracrm.watchdog-521.workers.dev
+          node scripts/pages-smoke.mjs
