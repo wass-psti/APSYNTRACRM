@@ -20,15 +20,11 @@ on:
       - "scripts/deploy-cloudflare-preview.mjs"
       - "scripts/verify-cloudflare-preview.sh"
       - ".github/workflows/cp-crm-cf-01.yml"
-      - ".nojekyll"
       - "scripts/verify-pages-source.mjs"
-      - "scripts/package-github-pages-assets.mjs"
       - "scripts/cp-frt-sec10-*.mjs"
       - "scripts/cp-board-col01-*.mjs"
       - "docs/CP-FRT-SEC10-ISOLATED-LIVE-ACCEPTANCE.md"
-      - "scripts/pages-smoke.mjs"
       - "scripts/cp-crm-load-01d-navigation-browser.mjs"
-      - "scripts/pages-smoke-supersession.mjs"
       - "scripts/sec14-legacy-read-consumer-guard.mjs"
       - "docs/CP-FRT-SEC14-LEGACY-RPC-CONSUMER-COMPATIBILITY.md"
       - "docs/PAGES-OPERATIONS.md"
@@ -114,24 +110,22 @@ jobs:
           node-version: "22"
       - name: Install locked frontend dependencies (FM1 validation)
         run: npm ci --no-audit --no-fund
-      - name: Verify GitHub Pages-only runtime and public credentials
+      - name: Verify public-source boundary and client configuration
         run: node scripts/verify-pages-source.mjs
       - name: Rebuild the pinned Supabase Auth browser module
         run: npm run build:auth-vendor
-      - name: Build and verify curated public GitHub Pages artifact
+      - name: Build and verify the Cloudflare public runtime
         run: |
           set -euo pipefail
-          node --check scripts/package-github-pages-assets.mjs
-          node scripts/package-github-pages-assets.mjs
-          test -f .github-pages-build/index.html
-          test -f .github-pages-build/.nojekyll
-          test ! -e .github-pages-build/supabase
-          test ! -e .github-pages-build/scripts
-          test ! -e .github-pages-build/docs
-          test ! -e .github-pages-build/package.json
-          test ! -e .github-pages-build/wrangler.jsonc
-          test ! -e .github-pages-build/frontend/apps/Paseo/source
-          test ! -e .github-pages-build/frontend/tests
+          node --check scripts/package-cloudflare-assets.mjs
+          node scripts/package-cloudflare-assets.mjs
+          test -f .cloudflare-build/APSYNTRACRM/index.html
+          test ! -e .cloudflare-build/APSYNTRACRM/service-worker.js
+          test ! -e .cloudflare-build/APSYNTRACRM/supabase
+          test ! -e .cloudflare-build/APSYNTRACRM/scripts
+          test ! -e .cloudflare-build/APSYNTRACRM/docs
+      # Full local Workers runtime and production deployment acceptance are handled
+      # by cp-crm-cf-01.yml after this full validation succeeds on main.
       - name: Check shipped JavaScript syntax
         run: |
           for source in frontend/*.js; do node --check "$source"; done
