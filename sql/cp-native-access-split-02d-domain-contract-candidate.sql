@@ -142,4 +142,30 @@ REVOKE ALL ON FUNCTION public.apsyntra_role_fueltrans_separated_set(uuid,uuid,te
  FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.apsyntra_role_fueltrans_separated_set(uuid,uuid,text,text,boolean,timestamptz)
  TO authenticated;
+-- Advertise the exact candidate contract through the existing signed snapshots.
+-- Preserve both old contract identifiers and their existing fields for old clients.
+DO $snapshot_patch$
+DECLARE v_source text;v_new text;v_anchor text;
+BEGIN
+ v_source:=pg_get_functiondef('public.apsyntra_role_user_management_snapshot(uuid)'::regprocedure);
+ v_anchor:=$anchorworkspaceId',p_workspace_id,'adminVerified',true,$anchor$;
+ IF position(v_anchor IN v_source)=0 OR position('nativeRoleOnlyContract' IN v_source)>0
+ THEN RAISE EXCEPTION 'Unexpected central membership snapshot definition' USING ERRCODE='55000'; END IF;
+ v_new:=replace(v_source,v_anchor,v_anchor||
+  $fieldsnativeRoleOnlyContract','cp-native-access-split-02d-v1',$fields$);
+ EXECUTE v_new;
+ v_source:=pg_get_functiondef('public.apsyntra_role_fueltrans_workspace_snapshot(uuid)'::regprocedure);
+ v_anchor:=$anchorworkspaceId',p_workspace_id,'contract','cp-urm-fueltrans-workspace-v1',$anchor$;
+ IF position(v_anchor IN v_source)=0 OR position('separatedContract' IN v_source)>0
+ THEN RAISE EXCEPTION 'Unexpected FuelTrans membership snapshot definition' USING ERRCODE='55000'; END IF;
+ v_new:=replace(v_source,v_anchor,v_anchor||$fields$
+  'separatedContract','cp-native-access-split-02d-v1',
+  'clientAccessAvailable',coalesce(private.fueltrans_current_role(p_workspace_id)='admin'
+   AND private.fueltrans_crm_access(p_workspace_id,'manage'),false),$fields$);
+ v_anchor:=$anchorenabled',(m.enabled AND m.status='active'),$anchor$;
+ IF position(v_anchor IN v_new)=0 THEN
+  RAISE EXCEPTION 'Unexpected FuelTrans enabled projection' USING ERRCODE='55000'; END IF;
+ v_new:=replace(v_new,v_anchor,v_anchor||$fieldsrawEnabled',m.enabled,$fields$);
+ EXECUTE v_new;
+END $snapshot_patch$;
 COMMIT;

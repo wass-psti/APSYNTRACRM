@@ -24,6 +24,10 @@ CREATE FUNCTION private.fueltrans_current_role(uuid) RETURNS text LANGUAGE sql S
 CREATE FUNCTION private.fueltrans_crm_access(uuid,text) RETURNS boolean LANGUAGE sql STABLE
  AS $$ SELECT $2='manage' AND current_setting('cp_test.fueltrans_manage',true)='yes' $$;
 
+-- Load the existing FuelTrans snapshot and setter, including its exact-target correction.
+CREATE FUNCTION public.is_platform_admin(uuid) RETURNS boolean LANGUAGE sql STABLE AS $SELECT false$;
+\ir ../../supabase/migrations/20261117160134_cp_urm_fueltrans_activate01_workspace_role_rpcs.sql
+\ir ../../supabase/migrations/20261118040000_cp_urm_fueltrans_nonbootstrap_admin_target.sql
 \ir ../cp-native-access-split-02d-domain-contract-candidate.sql
 
 DO $accept$
@@ -37,6 +41,10 @@ DECLARE
  expected_status text;expected_enabled boolean;
 BEGIN
  PERFORM set_config('request.jwt.claim.sub',actor::text,false);
+ IF public.apsyntra_role_user_management_snapshot(w1)->>'nativeRoleOnlyContract' IS DISTINCT FROM 'cp-native-access-split-02d-v1'
+ THEN RAISE EXCEPTION 'Toolbox capability marker missing'; END IF;
+ IF public.apsyntra_role_fueltrans_workspace_snapshot(w1)->>'separatedContract' IS DISTINCT FROM 'cp-native-access-split-02d-v1'
+ THEN RAISE EXCEPTION 'FuelTrans capability marker missing'; END IF;
  -- Existing Toolbox test left target active, role supervisor. Revoke via deployed
  -- central writer, then edit disabled role through the new isolated candidate.
  SELECT updated_at INTO old_shadow FROM public.module_role_assignments WHERE user_id=target AND module_id='toolbox-issues';
@@ -81,6 +89,10 @@ BEGIN
    IF NOT EXISTS(SELECT 1 FROM public.fueltrans_memberships WHERE workspace_id=w1 AND user_id=target
     AND role='local_l2_support' AND enabled=expected_enabled AND status=expected_status AND client_code IS NULL)
    THEN RAISE EXCEPTION 'FuelTrans ordinary role-only lost status or enabled flag: %, %',expected_status,expected_enabled; END IF;
+   IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(public.apsyntra_role_fueltrans_workspace_snapshot(w1)->'assignments') a
+    WHERE a->>'userId'=target::text AND (a->>'rawEnabled')::boolean=expected_enabled
+     AND a->>'status'=expected_status AND (a->>'enabled')::boolean=(expected_enabled AND expected_status='active'))
+   THEN RAISE EXCEPTION 'FuelTrans snapshot raw state mismatch'; END IF;
   END LOOP;
  END LOOP;
  RAISE NOTICE 'PASS FuelTrans ordinary role-only raw status/enabled preservation (8 combinations)';
@@ -90,6 +102,8 @@ BEGIN
  WHERE workspace_id=w1 AND user_id=target RETURNING updated_at INTO rev;
  PERFORM set_config('cp_test.fueltrans_role','viewer',false);
  PERFORM set_config('cp_test.fueltrans_manage','yes',false);
+ IF public.apsyntra_role_fueltrans_workspace_snapshot(w1)->>'clientAccessAvailable' IS DISTINCT FROM 'false'
+ THEN RAISE EXCEPTION 'FuelTrans unauthorized capability advertised'; END IF;
  BEGIN
   PERFORM public.apsyntra_role_fueltrans_separated_set(w1,target,'access',NULL,false,rev);
   RAISE EXCEPTION 'FuelTrans non-domain-admin access accepted';
@@ -101,6 +115,8 @@ BEGIN
   RAISE EXCEPTION 'FuelTrans board-manage missing accepted';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  PERFORM set_config('cp_test.fueltrans_manage','yes',false);
+ IF public.apsyntra_role_fueltrans_workspace_snapshot(w1)->>'clientAccessAvailable' IS DISTINCT FROM 'true'
+ THEN RAISE EXCEPTION 'FuelTrans existing domain authority capability not advertised'; END IF;
  old_rev:=rev;
  r:=public.apsyntra_role_fueltrans_separated_set(w1,target,'access',NULL,false,rev);
  rev:=(r->>'currentRevision')::timestamptz;
