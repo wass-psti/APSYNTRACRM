@@ -107,20 +107,23 @@ test('Toolbox role client rejects roles outside the authoritative source members
 });
 
 
-test('Tool Traceability central access uses the native role labels and exposes shared policy controls in both workflows',async()=>{
+test('Tool Traceability central access exposes only grant/revoke and links to the native role editor',async()=>{
  const {defaultModuleRoleForAssignment,moduleRoleDisplayLabel}=await import('../user-role-management.js');
- const data={workspaceId:w,users:[{id:u,name:'Member',email:'member@example.invalid',activeWorkspaceCount:1}],moduleAssignments:[{userId:u,moduleId:'tool-traceability',role:'USER',enabled:true}],boardAssignments:[],boards:[],toolTraceabilityWorkspaceAvailable:true};
+ const data={workspaceId:w,users:[{id:u,name:'Member',email:'member@example.invalid',activeWorkspaceCount:1}],moduleAssignments:[{userId:u,moduleId:'tool-traceability',role:'LOGISTICS',enabled:true}],boardAssignments:[],boards:[],toolTraceabilityWorkspaceAvailable:true};
  for(const batchMode of [false,true]){
   const h=renderUserRoleManagement({verified:true,data,selectedUserId:u,applicationAccessOnly:true,batchMode});
-  for(const r of ['ADMIN','LOGISTICS','USER'])assert.match(h,new RegExp('data-action="tool-traceability-policy-edit" data-role="'+r+'"'));
-  if(!batchMode)assert.match(h,/Active: Employee/);
-  else assert.match(h,/<option value="USER" selected>Employee<\/option>/);
+  assert.doesNotMatch(h,/data-action="tool-traceability-policy-edit"/);
+  assert.match(h,/href="#\/tool-traceability"/);
+  if(!batchMode){
+   assert.match(h,/Revoke Tool Traceability access/);
+   assert.doesNotMatch(h,/Assign or change Tool Traceability application role/);
+  }else assert.doesNotMatch(h,/id="user-role-batch-app-role-tool-traceability"/);
  }
+ const disabled={...data,moduleAssignments:data.moduleAssignments.map(a=>({...a,enabled:false}))};
+ assert.match(renderUserRoleManagement({verified:true,data:disabled,selectedUserId:u,applicationAccessOnly:true}),/Grant Tool Traceability access/);
  assert.equal(defaultModuleRoleForAssignment('tool-traceability',null,MODULE_ROLE_OPTIONS['tool-traceability']),'USER');
  assert.equal(moduleRoleDisplayLabel('tool-traceability','VIEWER'),'Viewer (legacy)');
  assert.equal(moduleRoleDisplayLabel('tradelink','User'),'User');
- assert.doesNotMatch(renderUserRoleManagement({verified:true,data:{...data,toolTraceabilityWorkspaceAvailable:false},applicationAccessOnly:true}),/tool-traceability-policy-edit/);
- assert.doesNotMatch(renderUserRoleManagement({verified:true,data,applicationAccessOnly:false}),/tool-traceability-policy-edit/);
 });
 test('shared Tool Traceability editor preserves server action bounds and validates request dependencies',async()=>{
  const {toolPolicyDraft,toolPolicyFields,validateToolPolicyDraft,toolPolicyMatches}=await import('../apps/ToolTraceability/role-policy.js');
@@ -156,4 +159,21 @@ test('native batch role planner and picker share the same default without changi
  assert.equal(nativeBatchRole('tool-traceability','LOGISTICS',MODULE_ROLE_OPTIONS['tool-traceability']),'LOGISTICS');
  assert.equal(nativeBatchRole('charter-navigator',undefined,MODULE_ROLE_OPTIONS['charter-navigator']),'admin');
  assert.equal(nativeBatchRole('tool-traceability',undefined,[]),'');
+});
+
+
+test('access-only Tool Traceability batch preserves active and disabled assigned roles and defaults new grants to Employee',async()=>{
+ const {planNativeApplicationBatch}=await import('../user-role-batch.js');
+ const ids=['a','b','c','d'];
+ const data={users:ids.map(id=>({id,activeWorkspaceCount:1})),boards:[],boardAssignments:[],toolTraceabilityWorkspaceAvailable:true,moduleAssignments:[
+  {userId:'a',moduleId:'tool-traceability',role:'LOGISTICS',enabled:true,updatedAt:'v1'},
+  {userId:'b',moduleId:'tool-traceability',role:'ADMIN',enabled:false,updatedAt:'v2'},
+  {userId:'d',moduleId:'tool-traceability',role:'VIEWER',enabled:false,updatedAt:'v4'}]};
+ const grant=planNativeApplicationBatch(data,{userIds:ids,applications:[{moduleId:'tool-traceability',role:'ADMIN'}],enabled:true});
+ assert.deepEqual(grant.unchanged,[{userId:'a',moduleId:'tool-traceability'}]);
+ assert.deepEqual(grant.operations.map(o=>[o.userId,o.role,o.expectedUpdatedAt]),[['b','ADMIN','v2'],['c','USER',null],['d','VIEWER','v4']]);
+ const revoke=planNativeApplicationBatch(data,{userIds:ids,applications:[{moduleId:'tool-traceability'}],enabled:false});
+ assert.deepEqual(revoke.operations.map(o=>[o.userId,o.role,o.enabled]),[['a','LOGISTICS',false]]);
+ const {nativeApplicationRoleAssignmentPersisted}=await import('../native-application-role-assignment.js');
+ assert.equal(nativeApplicationRoleAssignmentPersisted({moduleAssignments:[{userId:'a',moduleId:'tool-traceability',role:'USER',enabled:false}]},{userId:'a',moduleId:'tool-traceability',role:'LOGISTICS',enabled:false}),false);
 });

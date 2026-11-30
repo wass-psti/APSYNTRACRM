@@ -2,6 +2,7 @@
  * The backend remains the final authorization authority for each individual write.
  */
 import {MODULE_ROLE_OPTIONS,FUELTRANS_WORKSPACE_ROLES,SCOPED_SIX_MODULE_IDS} from './user-role-management.js';
+import {hasSeparatedNativeAccess,nativeAccessRole} from './native-access-policy.js';
 
 export function planUserRoleBatch(data,{userIds=[],actorUserId=null,scope,resourceId,role,enabled=true}={}){
  if(!data||!Array.isArray(data.users)||!Array.isArray(data.boards)||
@@ -84,15 +85,19 @@ export function planNativeApplicationBatch(data,{
   const roles=moduleId==='fueltrans'?
    (data.fueltransWorkspaceAvailable===true?FUELTRANS_WORKSPACE_ROLES:[]):
    MODULE_ROLE_OPTIONS[moduleId];
-  if(!roles.includes(role))throw Error('Select a supported role for '+moduleId);
+  if(!hasSeparatedNativeAccess(moduleId)&&!roles.includes(role))throw Error('Select a supported role for '+moduleId);
  }
  const operations=[],unchanged=[],skipped=[];
  for(const application of applications){
   for(const userId of targets){
    try{
+    const moduleId=application.moduleId;
+    const record=data.moduleAssignments.find(a=>a.userId===userId&&a.moduleId===moduleId);
+    const role=hasSeparatedNativeAccess(moduleId)?
+     nativeAccessRole(moduleId,record,MODULE_ROLE_OPTIONS[moduleId]):application.role;
     const result=planUserRoleBatch(data,{
-     userIds:[userId],actorUserId,scope:'module',resourceId:application.moduleId,
-     role:application.role,enabled
+     userIds:[userId],actorUserId,scope:'module',resourceId:moduleId,
+     role,enabled
     });
     operations.push(...result.operations);
     unchanged.push(...result.unchanged.map(id=>({userId:id,moduleId:application.moduleId})));

@@ -3,7 +3,8 @@
  */
 import {ROLE_MODULE_OPTIONS} from './role-configuration-ui.js';
 import {roleConfigurationIcon} from './role-configuration-visuals.js';
-import {TOOL_ROLE_LABELS,CONFIGURABLE_TOOL_ROLES} from './apps/ToolTraceability/role-policy.js';
+import {TOOL_ROLE_LABELS} from './apps/ToolTraceability/role-policy.js';
+import {hasSeparatedNativeAccess} from './native-access-policy.js';
 export const moduleRoleDisplayLabel=(moduleId,role)=>moduleId==='tool-traceability'?(TOOL_ROLE_LABELS[role]??role):role;
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -439,7 +440,7 @@ function renderNativeApplicationBatch({data,actorUserId,busy,batchSelected=[],ba
  let html='<section class="panel user-role-batch-panel user-role-native-batch" aria-label="Bulk native application access">'+
   '<div class="user-role-batch-heading"><div class="user-role-batch-eyebrow">NATIVE APPLICATION ACCESS / BULK WORKFLOW</div>'+
   '<div class="user-role-batch-title-row"><div><h2>Configure multiple applications</h2>'+
-  '<p>Apply application roles across selected members and applications in one reviewed operation.</p></div>'+
+  '<p>Review access changes across selected members and applications. For Tool Traceability, roles are retained and configured within the application. Other application role workflows remain available during migration.</p></div>'+
   '<span class="user-role-batch-workspace">Active workspace</span></div></div>'+
   '<div class="panel-body user-role-batch-layout"><div class="user-role-batch-main">'+
   '<fieldset class="user-role-batch-users"><legend><span class="user-role-batch-step">01</span> Select members</legend>'+
@@ -454,15 +455,17 @@ function renderNativeApplicationBatch({data,actorUserId,busy,batchSelected=[],ba
   '<p class="user-role-batch-count" role="status" aria-live="polite">'+batchSelected.length+' selected of '+allowed.length+' available workspace members</p>'+
   '<div class="user-role-batch-selection-actions"><button type="button" class="secondary" data-action="user-role-batch-select-eligible">Select all available members</button>'+
   '<button type="button" class="secondary" data-action="user-role-batch-clear"'+(batchSelected.length?'':' disabled')+'>Clear selection</button></div></fieldset>'+
-  '<fieldset class="user-role-native-app-picker"><legend><span class="user-role-batch-step">02</span> Select applications and roles</legend>'+
+  '<fieldset class="user-role-native-app-picker"><legend><span class="user-role-batch-step">02</span> Select applications</legend>'+
   '<div class="user-role-native-app-list">'+applications.map(application=>
    '<div class="user-role-native-app-row" data-native-app-row="'+esc(application.moduleId)+'">'+
    '<label class="user-role-native-app-choice"><input type="checkbox" id="user-role-batch-app-'+esc(application.moduleId)+'" data-user-role-batch-app value="'+esc(application.moduleId)+'"'+
    (application.selected?' checked':'')+(application.options.length?'':' disabled')+'><span><strong>'+esc(application.name)+'</strong>'+
    (application.options.length?'':'<small>Application assignment service unavailable</small>')+'</span></label>'+
-   '<label class="user-role-native-app-role">Role<select id="user-role-batch-app-role-'+esc(application.moduleId)+'" data-user-role-batch-app-role data-module-id="'+esc(application.moduleId)+'"'+
-   (application.options.length?'':' disabled')+'>'+application.options.map(role=>
-    '<option value="'+esc(role)+'"'+(role===application.role?' selected':'')+'>'+esc(moduleRoleDisplayLabel(application.moduleId,role))+'</option>').join('')+'</select></label></div>'
+   (hasSeparatedNativeAccess(application.moduleId)?
+    '<span class="muted">Access only · roles managed in application</span>':
+    '<label class="user-role-native-app-role">Role<select id="user-role-batch-app-role-'+esc(application.moduleId)+'" data-user-role-batch-app-role data-module-id="'+esc(application.moduleId)+'"'+
+    (application.options.length?'':' disabled')+'>'+application.options.map(role=>
+     '<option value="'+esc(role)+'"'+(role===application.role?' selected':'')+'>'+esc(moduleRoleDisplayLabel(application.moduleId,role))+'</option>').join('')+'</select></label>')+'</div>'
   ).join('')+'</div></fieldset>'+
   '<div class="user-role-native-batch-action"><label for="user-role-batch-action">Operation</label>'+
   '<select id="user-role-batch-action"><option value="assign"'+(batchAction==='assign'?' selected':'')+'>Assign or change access</option>'+
@@ -508,7 +511,7 @@ export function renderUserRoleManagement({verified=false,data=null,selectedUserI
   '<button type="button" data-action="user-role-mode" data-mode="individual" aria-pressed="'+(!batchMode)+'">Individual configuration</button>'+
   '<button type="button" data-action="user-role-mode" data-mode="batch" aria-pressed="'+batchMode+'">Batch configuration</button></div>';
  if(applicationAccessOnly&&data.toolTraceabilityWorkspaceAvailable===true){
-  html+='<section class="panel user-role-platform-panel" aria-label="Tool Traceability access configuration"><div class="panel-header"><h3>Tool Traceability</h3><span>Role capabilities and section visibility</span></div><div class="panel-body"><p class="muted">Configure the same live role policies as the Tool Traceability application. These settings apply to the selected role across this workspace, not just the selected member. Employee is the default; legacy Viewer assignments are preserved.</p><div class="user-role-mode-nav" role="group" aria-label="Configure Tool Traceability role">'+CONFIGURABLE_TOOL_ROLES.map(role=>'<button type="button" class="secondary" data-action="tool-traceability-policy-edit" data-role="'+esc(role)+'" '+(busy?'disabled':'')+'>Configure '+esc(TOOL_ROLE_LABELS[role])+'</button>').join('')+'</div></div></section>';
+  html+='<section class="panel user-role-platform-panel" aria-label="Tool Traceability access"><div class="panel-header"><h3>Tool Traceability</h3><span>Application access only</span></div><div class="panel-body"><p>Grant or revoke access here. Existing roles are retained. New members receive the Employee default. Manage member roles, sections and actions inside Tool Traceability.</p><a class="secondary" href="#/tool-traceability">Open Tool Traceability</a></div></section>';
  }
  if(batchMode){
   if(applicationAccessOnly)return html+renderNativeApplicationBatch({data,actorUserId,busy,batchSelected,
@@ -655,6 +658,13 @@ export function renderUserRoleManagement({verified=false,data=null,selectedUserI
    (fueltransScoped&&a?.clientManaged===true)||activeWorkspaceCount===null||
    (globalModuleRoleBlocked&&!workspaceScopedModule)||
    (id==='material-request-hub'&&!data.workspaceScopedMrhAvailable);
+  if(applicationAccessOnly&&hasSeparatedNativeAccess(id)){
+   html+='<tr><td><strong>'+esc(name)+'</strong></td><td>'+esc(a?.enabled?'Access granted':'No access')+'</td><td>Roles managed in application</td><td>'+
+    (!a?.enabled?'<button class="secondary" aria-label="Grant '+esc(name)+' access" data-action="user-role-edit-module" data-user-id="'+esc(u.id)+'" data-resource="'+esc(id)+'" '+(editBlocked?'disabled title="'+esc(editReason)+'"':'')+'>Grant access</button>':
+     '<button class="secondary" aria-label="Revoke '+esc(name)+' access" data-action="user-role-revoke-module" data-user-id="'+esc(u.id)+'" data-resource="'+esc(id)+'" '+(revokeBlocked?'disabled title="'+esc(editReason)+'"':'')+'>Revoke access</button>')+
+    '</td></tr>';
+   continue;
+  }
   html+='<tr><td><strong>'+esc(name)+'</strong></td><td>'+esc(status)+'</td><td>'+esc(note)+'</td><td>'+
    '<button class="secondary" aria-label="Assign or change '+esc(name)+' application role" data-action="user-role-edit-module" data-user-id="'+esc(u.id)+'" data-resource="'+esc(id)+'" '+
    (editBlocked?'disabled title="'+esc(editReason)+'"':'')+'>Assign / change</button> '+

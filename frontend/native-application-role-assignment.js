@@ -106,6 +106,8 @@ export function nativeApplicationRoleAssignmentPersisted(
   )
     return false;
   const current = assignmentFor(snapshot, userId, moduleId);
+  if (moduleId === "tool-traceability")
+    return current?.enabled === enabled && current.role === role;
   return enabled
     ? current?.enabled === true && current.role === role
     : !current || current.enabled !== true;
