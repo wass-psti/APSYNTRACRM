@@ -45,7 +45,7 @@ function definiteRejection(error) {
   return !error?.mayHaveCommitted &&
     ([401, 403].includes(error?.status) ||
       (error?.status >= 400 && error.status < 500 &&
-       ['40001','40P01','42501','22023','23505','23514','P0002'].includes(error.code)));
+       ['PT409','40001','40P01','42501','22023','23505','23514','P0002'].includes(error.code)));
 }
 
 export function createToolTraceabilityRepository({ auth, api, workspaceId, storage = browserStorage(), createId = () => globalThis.crypto.randomUUID() }) {

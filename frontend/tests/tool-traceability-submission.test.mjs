@@ -9,7 +9,7 @@ function setup() {
  const api={async rpc(name,args,options){
   calls.push({name,args,options});
   if(name.endsWith('create_request_with_team_v2')){
-   if(behavior==='conflict')throw Object.assign(new Error('Tool unavailable'),{status:409,code:'40001'});
+   if(behavior==='conflict'||behavior==='terminal')throw Object.assign(new Error('Tool unavailable'),{status:409,code:behavior==='terminal'?'PT409':'40001'});
    const row={id:'r1',reference:'TRC-0001',loggedBy:[{id:'u1'}],clientSubmissionId:args.p_fields.clientSubmissionId};
    if(behavior==='delayed')await new Promise(resolve=>{finish=resolve;});
    rows.push(row);
@@ -58,4 +58,11 @@ test('session change during mutation does not return receipt to changed identity
  await assert.rejects(repo.load(),/session changed/);
  assert.equal(x.build().pendingSubmission(),null);
  x.auth.userId='u1';assert.equal((await x.build().load()).recoveredRequest.reference,'TRC-0001');
+});
+
+test('PT409 stock conflict clears pending marker without automatic replay',async()=>{
+ const x=setup(),repo=x.build();x.set('terminal');
+ await assert.rejects(repo.submit(fields),e=>e.code==='PT409'&&e.status===409);
+ assert.equal(repo.pendingSubmission(),null);assert.equal(x.calls.length,1);assert.equal(x.rows.length,0);
+ x.set('ok');await repo.submit(fields);assert.equal(x.rows.length,1);
 });
