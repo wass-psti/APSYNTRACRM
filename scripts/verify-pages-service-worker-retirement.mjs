@@ -14,29 +14,38 @@ const expectedFiles = [
 ];
 
 async function responseBytes(url) {
-  const response = await fetch(url, { cache: 'no-store', redirect: 'follow' });
-  if (!response.ok) return { status: response.status, bytes: null };
-  return { status: response.status, bytes: Buffer.from(await response.arrayBuffer()) };
+  try {
+    const response = await fetch(url, {
+      cache: 'no-store',
+      redirect: 'follow',
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) return { status: response.status, bytes: null };
+    return { status: response.status, bytes: Buffer.from(await response.arrayBuffer()) };
+  } catch {
+    return { status: 0, bytes: null };
+  }
 }
 
 async function waitForPublishedRelease() {
   for (let attempt = 1; attempt <= 30; attempt += 1) {
-    let ready = true;
-    for (const item of expectedFiles) {
+    const results = await Promise.all(expectedFiles.map(async item => {
       const url = pagesBase + item.url + (item.url.includes('?') ? '&' : '?') +
         '__cf_retirement=' + Date.now() + '-' + attempt;
       const actual = await responseBytes(url);
       const expected = readFileSync(item.file);
-      if (actual.status !== 200 || !actual.bytes || !actual.bytes.equals(expected)) {
-        ready = false;
-        console.log('WAIT Pages has not published exact ' + item.file + ' yet (HTTP ' + actual.status + ')');
-        break;
-      }
-    }
-    if (ready) {
+      return {
+        file: item.file,
+        status: actual.status,
+        matches: actual.status === 200 && Boolean(actual.bytes) && actual.bytes.equals(expected),
+      };
+    }));
+    const missing = results.find(result => !result.matches);
+    if (!missing) {
       console.log('PASS former Pages origin serves the exact checked-out index, app.js and legacy worker source');
       return;
     }
+    console.log('WAIT Pages has not published exact ' + missing.file + ' yet (HTTP ' + missing.status + ')');
     await new Promise(resolve => setTimeout(resolve, 10000));
   }
   throw new Error('Former Pages origin did not publish the exact main-branch retirement update within five minutes');
