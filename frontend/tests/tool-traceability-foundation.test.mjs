@@ -116,3 +116,37 @@ test('request detail uses scoped update-inclusive RPC, paginates attachments and
   auth.userId='u2';
   await assert.rejects(repo.detail('r1'),/session changed/);
 });
+
+
+test('catalog and personnel management reuse native mutation contracts and role labels preserve USER', async () => {
+  const calls=[];
+  const auth={isSignedIn:true,userId:'u1'};
+  const api={async rpc(name,args,options){
+    calls.push({name,args,options});
+    if(name.endsWith('personnel_manage_v2'))return {id:args.p_person_id??'p1',name:args.p_name,role:args.p_person_role,team:args.p_team,active:args.p_active,version:2};
+    if(name.endsWith('create_tool'))return {id:'t1',...args.p_fields,version:1};
+    if(name.endsWith('roles_page_v2'))return {items:[],total:0,cursor:null,capability_matrix:{USER:['view']}};
+    if(name.endsWith('roles_update_v2'))return {user_id:args.p_user_id,role:args.p_role,enabled:args.p_enabled};
+    if(name.endsWith('bootstrap'))return {role:'ADMIN',capabilities:['manage_personnel','manage_tools','admin']};
+    throw Error(name);
+  }};
+  const repo=createToolTraceabilityRepository({auth,api,workspaceId:'w1'});
+  assert.equal((await repo.access()).role,'ADMIN');
+  const p=await repo.savePersonnel({name:' Test Person ',role:'Team Member',team:'Test Team'});
+  assert.equal(calls.at(-1).args.p_expected_version,null);
+  assert.equal(calls.at(-1).args.p_person_id,null);
+  await repo.savePersonnel({name:'Test Person',role:'Team Leader',team:'Test Team'},p);
+  assert.equal(calls.at(-1).args.p_expected_version,2);
+  assert.equal(calls.at(-1).options.retryUnauthorized,false);
+  await repo.createCatalog({name:'Fixture',itemType:'Equipment',category:'Safety'});
+  assert.equal(calls.at(-1).args.p_fields.availability,'Available');
+  await assert.rejects(repo.createCatalog({name:'',itemType:'Tool'}),/valid catalog/);
+  await repo.rolePage('a',20);
+  assert.equal(calls.at(-1).args.p_offset,20);
+  await repo.saveRole({user_id:'u2',role:'LOGISTICS',enabled:true,updated_at:'v1'},'USER');
+  assert.equal(calls.at(-1).args.p_role,'USER');
+  assert.equal(calls.at(-1).args.p_expected_updated_at,'v1');
+  await assert.rejects(repo.saveRole({user_id:'u2',protected_bootstrap:true},'USER'),/Protected/);
+  auth.userId='u3';
+  await assert.rejects(repo.createCatalog({name:'Fixture',itemType:'Tool'}),/session changed/);
+});

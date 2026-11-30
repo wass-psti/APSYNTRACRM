@@ -1,3 +1,4 @@
+import { createManagement } from './management.js';
 import { CATEGORIES, dashboardMetrics, displayStatus, filterCatalog, newDraft, requestFields, selectPerson, selectTool, validateDraft } from './model.js';
 
 function element(doc, tag, text = '', className = '') {
@@ -24,15 +25,16 @@ export function mountToolTraceability(container, repository, { today } = {}) {
   let detailSequence = 0;
   let detailBusy = false;
   let canInspect = false;
+  let capabilities = [];
   root.innerHTML = `
     <header class="ttr-header"><div><h1>Tools &amp; Equipment Traceability</h1><p>Drag items from the catalog to build borrow requests</p></div>
-      <div class="ttr-actions"><button type="button" data-ttr-action="my">My Requests</button><button type="button" data-ttr-action="refresh">Refresh</button></div></header>
+      <div class="ttr-actions"><button type="button" data-ttr-action="roles" hidden>Role Configuration</button><button type="button" data-ttr-action="my">My Requests</button><button type="button" data-ttr-action="refresh">Refresh</button></div></header>
     <p class="ttr-mode" data-slot="mode"></p>
     <div class="ttr-metrics" data-slot="metrics"></div>
     <div class="ttr-layout">
       <aside class="ttr-sidebar">
-        <section class="ttr-panel"><h2>Personnel</h2><div class="ttr-body" data-slot="people"></div></section>
-        <section class="ttr-panel"><h2>Catalog</h2><div class="ttr-body">
+        <section class="ttr-panel"><h2 class="ttr-panel-heading">Personnel <button type="button" data-ttr-action="add-personnel" hidden>+ Add Personnel</button></h2><div class="ttr-body" data-slot="people"></div></section>
+        <section class="ttr-panel"><h2 class="ttr-panel-heading">Catalog <button type="button" data-ttr-action="add-catalog" hidden>+ Add Catalog</button></h2><div class="ttr-body">
           <label>Search catalog<input type="search" data-input="search" placeholder="Search catalog..."></label>
           <label>Category<select data-input="category"><option value="">All categories</option></select></label>
           <div data-slot="catalog"></div><button type="button" data-ttr-action="more" hidden>Load more</button>
@@ -54,6 +56,7 @@ export function mountToolTraceability(container, repository, { today } = {}) {
     <section class="ttr-panel ttr-ledger"><h2 data-slot="ledger-title">Traceability Log</h2><div class="ttr-body"><div class="ttr-actions ttr-filters" data-slot="filters"></div><div data-slot="requests"></div></div></section>
     <dialog class="ttr-dialog"><h2>Review Request</h2><div data-slot="summary"></div><p role="alert" data-slot="submit-error"></p><div class="ttr-actions"><button type="button" data-ttr-action="cancel">Cancel</button><button class="ttr-primary" type="button" data-ttr-action="submit">Submit preview request</button></div></dialog>
     <dialog class="ttr-dialog ttr-detail" aria-labelledby="ttr-detail-title"><h2 id="ttr-detail-title">Request Details</h2><div data-slot="detail-content"></div><p role="alert" data-slot="detail-error"></p><div class="ttr-actions" data-slot="detail-actions"></div><div class="ttr-actions"><button type="button" data-ttr-action="close-detail">Close</button></div></dialog>
+    <dialog class="ttr-dialog ttr-management" aria-labelledby="ttr-management-title"><h2 id="ttr-management-title">Management</h2><div data-slot="management-content"></div><p role="alert" data-slot="management-error"></p><div class="ttr-actions" data-slot="management-actions"></div></dialog>
     <p role="status" data-slot="notice"></p>`;
   container.replaceChildren(root);
   const slot = name => root.querySelector('[data-slot="' + name + '"]');
@@ -61,6 +64,10 @@ export function mountToolTraceability(container, repository, { today } = {}) {
   const action = name => root.querySelector('[data-ttr-action="' + name + '"]');
   const dialog = root.querySelector('dialog');
   const details = root.querySelector('.ttr-detail');
+  const management = createManagement({ root, repository, signal: abort.signal, refresh, isBusy:()=>busy, getSnapshot:()=>snapshot, onNotice:message=>{slot('notice').textContent=message;} });
+  action('add-personnel').addEventListener('click',()=>management.personnel(),options);
+  action('add-catalog').addEventListener('click',()=>management.catalog(),options);
+  action('roles').addEventListener('click',()=>management.roles(),options);
   for (const category of CATEGORIES) {
     const option = element(doc, 'option', category);
     option.value = category;
@@ -105,7 +112,16 @@ export function mountToolTraceability(container, repository, { today } = {}) {
       const people = snapshot.personnel.filter(person => person.active && person.role === role);
       panel.append(element(doc, 'h3', role + 's (' + people.length + ')'));
       const group = element(doc, 'div', '', 'ttr-chips');
-      for (const person of people) group.append(chip(person, role, () => choosePerson(person)));
+      for (const person of people) {
+        const item = chip(person, role, () => choosePerson(person));
+        if (capabilities.includes('manage_personnel')) {
+          const wrap = element(doc,'div','','ttr-person-chip');
+          const edit = button('Edit',()=>management.personnel(person));
+          edit.setAttribute('aria-label','Edit personnel '+person.name);
+          wrap.append(item,edit);
+          group.append(wrap);
+        } else group.append(item);
+      }
       panel.append(group);
     }
   }
@@ -347,6 +363,9 @@ export function mountToolTraceability(container, repository, { today } = {}) {
     if (!rows.length) target.append(element(doc, 'p', 'No matching requests.'));
   }
   function render() {
+    action('add-personnel').hidden = !capabilities.includes('manage_personnel');
+    action('add-catalog').hidden = !capabilities.includes('manage_tools');
+    action('roles').hidden = !capabilities.includes('admin');
     renderMetrics(); renderPeople(); renderCatalog(); renderDraft(); renderInspection(); renderLedger();
   }
   async function refresh() {
@@ -360,8 +379,11 @@ export function mountToolTraceability(container, repository, { today } = {}) {
       if (abort.signal.aborted) return;
       snapshot = next;
       canInspect = false;
-      if (repository.inspectionAccess) {
-        try { canInspect = await repository.inspectionAccess(); } catch { /* detail viewing remains available */ }
+      capabilities = [];
+      if (repository.access) {
+        try { capabilities = (await repository.access()).capabilities; canInspect = capabilities.includes('manage_tools'); } catch { /* existing record views remain available */ }
+      } else if (repository.inspectionAccess) {
+        try { canInspect = await repository.inspectionAccess(); } catch { /* existing record views remain available */ }
       }
       if (abort.signal.aborted) return;
       loaded = true;
@@ -380,6 +402,8 @@ export function mountToolTraceability(container, repository, { today } = {}) {
       if (abort.signal.aborted) return;
       slot('notice').textContent = error.message || 'Could not load Tool Traceability.';
       loaded = false;
+      capabilities = [];
+      canInspect = false;
       snapshot = { tools: [], personnel: [], requests: [], myRequests: [] };
       render();
     } finally {
@@ -472,5 +496,5 @@ export function mountToolTraceability(container, repository, { today } = {}) {
   }, options);
   renderDraft();
   const ready = refresh();
-  return { ready, dispose() { abort.abort(); if (dialog.open) dialog.close(); if (details.open) details.close(); root.remove(); } };
+  return { ready, dispose() { abort.abort(); if (dialog.open) dialog.close(); if (details.open) details.close(); management.dispose(); root.remove(); } };
 }

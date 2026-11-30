@@ -79,6 +79,47 @@ export function createToolTraceabilityRepository({ auth, api, workspaceId, stora
   return {
     mode: 'signed',
     pendingSubmission: pendingId,
+    async access() {
+      const access = await call('bootstrap');
+      return { role: access?.role ?? null, capabilities: Array.isArray(access?.capabilities) ? access.capabilities : [] };
+    },
+    async savePersonnel(fields, existing = null) {
+      const name = String(fields.name ?? '').trim();
+      const team = String(fields.team ?? '').trim();
+      if (name.length < 2 || name.length > 160 || team.length < 2 || team.length > 100 ||
+          !['Team Leader','Team Member'].includes(fields.role)) throw new Error('Enter a valid name, roster role and team.');
+      if (existing && (!existing.id || !Number.isSafeInteger(existing.version) || existing.version < 1)) throw new Error('Refresh personnel before editing.');
+      const row = await call('personnel_manage_v2', {
+        p_person_id: existing?.id ?? null, p_name: name, p_person_role: fields.role, p_team: team,
+        p_active: existing?.active ?? true, p_expected_version: existing?.version ?? null
+      }, { requestKind: 'mutation', retryUnauthorized: false });
+      if (!row?.id || (existing && row.id !== existing.id) || row.name !== name || row.role !== fields.role || row.team !== team || row.active !== (existing?.active ?? true)) throw new Error('Personnel save unconfirmed. Refresh before retrying.');
+      return row;
+    },
+    async createCatalog(fields) {
+      const name = String(fields.name ?? '').trim();
+      const itemType = fields.itemType;
+      const category = fields.category || '';
+      if (!name || name.length > 300 || !['Tool','Equipment'].includes(itemType) ||
+          !['','Power Tool','Hand Tool','Measurement','Safety','Heavy Equipment'].includes(category)) throw new Error('Enter a valid catalog name, type and optional category.');
+      const row = await call('create_tool', { p_fields: { name, itemType, category, availability: 'Available' } },
+        { requestKind: 'mutation', retryUnauthorized: false });
+      if (!row?.id || row.name !== name || row.itemType !== itemType || (row.category ?? '') !== category || row.availability !== 'Available') throw new Error('Catalog save unconfirmed. Refresh before retrying.');
+      return row;
+    },
+    async rolePage(search = '', offset = 0) {
+      const page = requirePage(await call('roles_page_v2', { p_search: search.trim(), p_offset: offset, p_limit: 20 }));
+      return page;
+    },
+    async saveRole(member, role) {
+      if (!member?.user_id || !['ADMIN','LOGISTICS','USER'].includes(role)) throw new Error('Select a valid module role.');
+      if (member.protected_bootstrap) throw new Error('Protected bootstrap administrator.');
+      const row = await call('roles_update_v2', { p_user_id: member.user_id, p_role: role,
+        p_enabled: member.role ? member.enabled : true, p_expected_updated_at: member.updated_at ?? null },
+        { requestKind: 'mutation', retryUnauthorized: false });
+      if (row?.user_id !== member.user_id || row.role !== role) throw new Error('Role assignment unconfirmed. Refresh before retrying.');
+      return row;
+    },
     async detail(id) {
       const request = await call('get_item', { p_board: 'requests', p_item_id: id, p_include_updates: true });
       if (request?.id !== id) throw new Error('Request detail identity mismatch.');

@@ -34,7 +34,7 @@ try {
   await page.locator('[data-input="end"]').fill('2026-11-30');
   await page.locator('[data-input="purpose"]').fill('Fixture repair');
   await page.locator('[data-ttr-action="review"]').click();
-  assert.equal(await page.locator('dialog:not(.ttr-detail)').isVisible(),true);
+  assert.equal(await page.locator('dialog:not(.ttr-detail):not(.ttr-management)').isVisible(),true);
   assert.match(await page.locator('[data-slot="summary"]').textContent(),/Fixture repair/);
   await page.locator('[data-ttr-action="submit"]').click();
   await page.locator('[data-slot="notice"]').filter({hasText:'Preview request submitted'}).waitFor();
@@ -65,6 +65,17 @@ try {
       const save=()=>localStorage.setItem('signed-fixture-data',JSON.stringify(data));
       window.ttCalls=0;window.ttBehavior='ok';
       const api={async rpc(name,args){
+        if(name.endsWith('bootstrap'))return {role:'ADMIN',capabilities:['manage_personnel','manage_tools','admin']};
+        if(name.endsWith('personnel_manage_v2')){
+          const row={id:args.p_person_id??'p-added',name:args.p_name,role:args.p_person_role,team:args.p_team,active:args.p_active,version:1};
+          data.personnel=data.personnel.filter(p=>p.id!==row.id);data.personnel.push(row);save();return row;
+        }
+        if(name.endsWith('create_tool')){
+          const row={id:'t-added',...args.p_fields,stockQuantity:1,borrowedQuantity:0,version:1};
+          data.tools.push(row);save();return row;
+        }
+        if(name.endsWith('roles_page_v2'))return {items:[{user_id:'u2',display_name:'Fixture Employee',role:'USER',status:'active',enabled:true}],total:1,cursor:null,capability_matrix:{ADMIN:['admin'],LOGISTICS:['manage_tools'],USER:['view']}};
+
         if(name.endsWith('create_request_with_team_v2')){
           window.ttCalls++;
           const fields=args.p_fields;
@@ -126,5 +137,23 @@ try {
   assert.equal(await page.locator('[data-slot="requests"] article').count(),2);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
   assert.deepEqual(errors,[]);
+  await page.setViewportSize({width:1440,height:1000});
+  await page.getByRole('button',{name:'+ Add Personnel',exact:true}).click();
+  await page.getByLabel('Full name',{exact:true}).fill('Fixture Added Person');
+  await page.getByLabel('Team',{exact:true}).fill('Fixture Team');
+  await page.getByRole('button',{name:'Add Personnel',exact:true}).click();
+  await page.locator('[data-slot="notice"]').filter({hasText:'Personnel added.'}).waitFor();
+  await page.locator('[data-item-id="p-added"]').waitFor();
+  await page.getByRole('button',{name:'+ Add Catalog',exact:true}).click();
+  await page.locator('.ttr-management').getByLabel('Name',{exact:true}).fill('Fixture Added Tool');
+  await page.getByRole('button',{name:'Add to Catalog',exact:true}).click();
+  await page.locator('[data-slot="notice"]').filter({hasText:'Catalog item added.'}).waitFor();
+  await page.locator('[data-item-id="t-added"]').waitFor();
+  await page.getByRole('button',{name:'Role Configuration',exact:true}).click();
+  await page.getByText('Fixture Employee',{exact:true}).waitFor();
+  assert.equal(await page.getByLabel('Role for Fixture Employee').inputValue(),'USER');
+  await page.locator('.ttr-management').getByRole('button',{name:'Close',exact:true}).click();
+  assert.deepEqual(errors,[]);
+  console.log('PASS: isolated management create flows and role assignment list');
   console.log('PASS: isolated signed RPC simulator — native submission, rapid double-click, server conflict draft recovery, receipt recovery, reload persistence, My Requests and mobile layout');
 } finally { await browser.close(); }
