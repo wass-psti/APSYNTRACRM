@@ -134,12 +134,12 @@ test('native application batch plans multiple apps across multiple users and rec
  });
  assert.equal(plan.selectedCount,2);
  assert.equal(plan.applicationCount,2);
- assert.equal(plan.operations.length,3);
- assert.deepEqual(plan.unchanged,[{userId:a,moduleId:'tradelink'}]);
+ assert.equal(plan.operations.length,2);
+ assert.deepEqual(plan.unchanged,[{userId:a,moduleId:'tradelink'},{userId:b,moduleId:'time-tracker'}]);
  assert.deepEqual(plan.skipped,[]);
  assert.ok(plan.operations.some(op=>op.userId===b&&op.resourceId==='tradelink'));
  assert.ok(plan.operations.some(op=>op.userId===a&&op.resourceId==='time-tracker'));
- assert.ok(plan.operations.some(op=>op.userId===b&&op.resourceId==='time-tracker'&&op.role==='Supervisor'));
+ assert.ok(plan.operations.some(op=>op.userId===a&&op.resourceId==='time-tracker'&&op.role==='Employee'));
 });
 
 test('native application batch isolates unsupported workspace scopes and preserves valid app operations',async()=>{

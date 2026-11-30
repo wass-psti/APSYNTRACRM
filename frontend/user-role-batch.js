@@ -2,7 +2,7 @@
  * The backend remains the final authorization authority for each individual write.
  */
 import {MODULE_ROLE_OPTIONS,FUELTRANS_WORKSPACE_ROLES,SCOPED_SIX_MODULE_IDS} from './user-role-management.js';
-import {hasSeparatedNativeAccess,nativeAccessRole} from './native-access-policy.js';
+import {hasSeparatedNativeAccess,nativeAccessRole,isIneffectiveCharterLegacy} from './native-access-policy.js';
 
 export function planUserRoleBatch(data,{userIds=[],actorUserId=null,scope,resourceId,role,enabled=true}={}){
  if(!data||!Array.isArray(data.users)||!Array.isArray(data.boards)||
@@ -93,9 +93,11 @@ export function planNativeApplicationBatch(data,{
    try{
     const moduleId=application.moduleId;
     const record=data.moduleAssignments.find(a=>a.userId===userId&&a.moduleId===moduleId);
-    const role=hasSeparatedNativeAccess(moduleId)?
-     nativeAccessRole(moduleId,record,MODULE_ROLE_OPTIONS[moduleId]):application.role;
-    const result=planUserRoleBatch(data,{
+    const options=moduleId==='fueltrans'?FUELTRANS_WORKSPACE_ROLES:MODULE_ROLE_OPTIONS[moduleId];
+    const role=hasSeparatedNativeAccess(moduleId)?nativeAccessRole(moduleId,record,options):application.role;
+    const legacyNoAccess=!enabled&&isIneffectiveCharterLegacy(moduleId,record);
+    const planningData=legacyNoAccess?{...data,moduleAssignments:data.moduleAssignments.filter(a=>a!==record)}:data;
+    const result=planUserRoleBatch(planningData,{
      userIds:[userId],actorUserId,scope:'module',resourceId:moduleId,
      role,enabled
     });

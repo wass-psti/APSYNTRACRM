@@ -113,7 +113,7 @@ test('Tool Traceability central access exposes only grant/revoke and links to th
  for(const batchMode of [false,true]){
   const h=renderUserRoleManagement({verified:true,data,selectedUserId:u,applicationAccessOnly:true,batchMode});
   assert.doesNotMatch(h,/data-action="tool-traceability-policy-edit"/);
-  assert.match(h,/href="#\/tool-traceability"/);
+  assert.match(h,/roles and permissions within each application/i);
   if(!batchMode){
    assert.match(h,/Revoke Tool Traceability access/);
    assert.doesNotMatch(h,/Assign or change Tool Traceability application role/);
@@ -149,7 +149,7 @@ test('central checkbox form cannot enable actions outside existing role bounds o
  assert.deepEqual(toolPolicyDraftFromForm(policy,form),{role:'USER',version:7,sections:{dashboard:false,catalog:true},actions:{create_request:false,add_catalog:false}});
  const data={workspaceId:w,users:[{id:u,name:'Member',activeWorkspaceCount:1}],moduleAssignments:[],boardAssignments:[],boards:[],toolTraceabilityWorkspaceAvailable:true,charterWorkspaceAvailable:true};
  const html=renderUserRoleManagement({verified:true,data,applicationAccessOnly:true,batchMode:true});
- assert.match(html,/id="user-role-batch-app-role-charter-navigator"[^>]*><option value="admin" selected>admin<\/option>/);
+ assert.doesNotMatch(html,/id="user-role-batch-app-role-charter-navigator"/);
 });
 
 
@@ -176,4 +176,41 @@ test('access-only Tool Traceability batch preserves active and disabled assigned
  assert.deepEqual(revoke.operations.map(o=>[o.userId,o.role,o.enabled]),[['a','LOGISTICS',false]]);
  const {nativeApplicationRoleAssignmentPersisted}=await import('../native-application-role-assignment.js');
  assert.equal(nativeApplicationRoleAssignmentPersisted({moduleAssignments:[{userId:'a',moduleId:'tool-traceability',role:'USER',enabled:false}]},{userId:'a',moduleId:'tool-traceability',role:'LOGISTICS',enabled:false}),false);
+});
+
+
+test('all twelve access-only defaults are valid existing non-admin roles and central selectors are removed',async()=>{
+ const {NATIVE_ACCESS_DEFAULTS,nativeAccessRole,nativeAccessEnabled}=await import('../native-access-policy.js');
+ const {FUELTRANS_WORKSPACE_ROLES}=await import('../user-role-management.js');
+ const {planNativeApplicationBatch}=await import('../user-role-batch.js');
+ assert.deepEqual(Object.keys(NATIVE_ACCESS_DEFAULTS).sort(),Object.keys(MODULE_ROLE_OPTIONS).sort());
+ const data={workspaceId:w,users:[{id:u,name:'Member',activeWorkspaceCount:1}],moduleAssignments:[],boards:[],boardAssignments:[],fueltransWorkspaceAvailable:true,frtWorkspaceAvailable:true,scopedSixAvailable:true,charterWorkspaceAvailable:true,toolTraceabilityWorkspaceAvailable:true,workspaceScopedMrhAvailable:true};
+ const html=renderUserRoleManagement({verified:true,data,applicationAccessOnly:true,batchMode:true});
+ assert.doesNotMatch(html,/data-user-role-batch-app-role/);
+ for(const [moduleId,role] of Object.entries(NATIVE_ACCESS_DEFAULTS)){
+  const options=moduleId==='fueltrans'?FUELTRANS_WORKSPACE_ROLES:MODULE_ROLE_OPTIONS[moduleId];
+  assert.equal(nativeAccessRole(moduleId,null,options),role);
+  const planned=planNativeApplicationBatch(data,{userIds:[u],applications:[{moduleId,role:options[0]}],enabled:true});
+  assert.equal(planned.operations[0].role,role);
+  const stored={userId:u,moduleId,role:options[0],enabled:false,updatedAt:'v1'};
+  const existing={...data,moduleAssignments:[stored]};
+  assert.equal(planNativeApplicationBatch(existing,{userIds:[u],applications:[{moduleId}],enabled:true}).operations[0].role,stored.role);
+  stored.enabled=true;
+  assert.equal(planNativeApplicationBatch(existing,{userIds:[u],applications:[{moduleId}],enabled:true}).operations.length,0);
+  assert.equal(planNativeApplicationBatch(existing,{userIds:[u],applications:[{moduleId}],enabled:false}).operations[0].role,stored.role);
+ }
+ const legacy={userId:u,moduleId:'charter-navigator',role:'Employee',enabled:true};
+ assert.equal(nativeAccessEnabled('charter-navigator',legacy,['admin','user']),false);
+ const legacyData={...data,moduleAssignments:[legacy]};
+ assert.equal(planNativeApplicationBatch(legacyData,{userIds:[u],applications:[{moduleId:'charter-navigator'}],enabled:true}).operations[0].role,'user');
+ assert.equal(planNativeApplicationBatch(legacyData,{userIds:[u],applications:[{moduleId:'charter-navigator'}],enabled:false}).operations.length,0);
+});
+test('application-local role planner preserves access status, rejects unrelated target and does not grant access',async()=>{
+ const {planNativeLocalRoleChange,renderNativeLocalRoleEditor}=await import('../native-application-role-editor.js');
+ const data={users:[{id:u,name:'Member',activeWorkspaceCount:1}],moduleAssignments:[{userId:u,moduleId:'tradelink',role:'User',enabled:false,scopedSource:true,updatedAt:'v1'}],boards:[],boardAssignments:[],scopedSixAvailable:true};
+ const change=planNativeLocalRoleChange(data,{moduleId:'tradelink',userId:u,role:'General Manager'});
+ assert.equal(change.enabled,false);assert.equal(change.expectedUpdatedAt,'v1');
+ assert.throws(()=>planNativeLocalRoleChange(data,{moduleId:'time-tracker',userId:u,role:'Employee'}),/Grant access/);
+ assert.doesNotMatch(renderNativeLocalRoleEditor(data,'tradelink','actor'),/name="enabled"/);
+ assert.throws(()=>planNativeLocalRoleChange(data,{moduleId:'tradelink',userId:u,actorUserId:u,role:'User'}),/unavailable/);
 });

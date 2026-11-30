@@ -1,0 +1,44 @@
+/** A role editor for one application only. No grant/revoke control.
+ * The signed CRM administrator snapshot and existing writer retain their
+ * original authority. Tool Traceability uses its established native editor.
+ */
+import {MODULE_ROLE_OPTIONS,FUELTRANS_WORKSPACE_ROLES,moduleRoleDisplayLabel} from './user-role-management.js';
+import {planUserRoleBatch} from './user-role-batch.js';
+import {isIneffectiveCharterLegacy} from './native-access-policy.js';
+
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function optionsFor(moduleId){return moduleId==='fueltrans'?FUELTRANS_WORKSPACE_ROLES:MODULE_ROLE_OPTIONS[moduleId]||[];}
+export function nativeRoleTargets(snapshot,moduleId,actorUserId){
+ if(!optionsFor(moduleId).length||moduleId==='tool-traceability')return [];
+ return snapshot.users.filter(user=>!user.protected&&user.id!==actorUserId).map(user=>{
+  const record=snapshot.moduleAssignments.find(r=>r.moduleId===moduleId&&r.userId===user.id);
+  // Some setters require a previously granted membership. Do not manufacture
+  // access as a side effect of role assignment or route around domain limits.
+  const reason=!record?'Grant access in Native Application Access first.':
+   record.clientManaged?'Client-managed membership uses its existing domain workflow.':
+   isIneffectiveCharterLegacy(moduleId,record)?'Grant workspace access first; legacy role is not effective.':
+   !record.enabled&&(moduleId==='toolbox-issues'||!record.scopedSource&&['charter-navigator','fund-released-tracker', 'time-tracker','fueltrack-plus','tradelink','order-intake','employee-eval','aps-aims'].includes(moduleId))?'This existing membership contract requires access before changing its role.':'';
+  return {user,record,reason};
+ });
+}
+export function planNativeLocalRoleChange(snapshot,{moduleId,userId,actorUserId,role}){
+ const target=nativeRoleTargets(snapshot,moduleId,actorUserId).find(x=>x.user.id===userId);
+ if(!target||target.reason)throw Error(target?.reason||'Application member unavailable.');
+ const options=optionsFor(moduleId);
+ if(!options.includes(role))throw Error('Select a supported application role.');
+ // Run existing target and workspace checks even for an unchanged role.
+ planUserRoleBatch(snapshot,{userIds:[userId],actorUserId,scope:'module',resourceId:moduleId,role,enabled:true});
+ const record=target.record;
+ if(record.role===role)return null;
+ return {userId,resourceId:moduleId,role,enabled:record.enabled,expectedUpdatedAt:record.updatedAt??null};
+}
+export function renderNativeLocalRoleEditor(snapshot,moduleId,actorUserId){
+ const targets=nativeRoleTargets(snapshot,moduleId,actorUserId);
+ const available=targets.filter(x=>!x.reason);
+ return '<p>Change roles for this application only. Access remains unchanged. Grant or revoke entry in Native Application Access.</p>'+
+  '<label>Workspace member<select name="member" required><option value="">Choose member</option>'+
+  available.map(({user,record})=>'<option value="'+esc(user.id)+'">'+esc(user.name||user.email)+' — '+esc(moduleRoleDisplayLabel(moduleId,record.role))+' ('+(record.enabled?'access granted':'access revoked')+')</option>').join('')+'</select></label>'+
+  '<label>New application role<select name="role" required><option value="">Choose role</option>'+
+  optionsFor(moduleId).map(role=>'<option value="'+esc(role)+'">'+esc(moduleRoleDisplayLabel(moduleId,role))+'</option>').join('')+'</select></label>'+
+  '<p class="muted">'+available.length+' editable member(s) · '+(targets.length-available.length)+' require existing access or domain-specific management.</p>';
+}
