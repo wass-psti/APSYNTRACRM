@@ -124,7 +124,7 @@ test('staged HTTP boundary accepts only independently verified user and active s
  });
  const request=new Request('https://example.invalid/ws02d',{
   method:'POST',
-  headers:{origin:'https://wass-psti.github.io',
+  headers:{origin:'https://apsyntracrm.watchdog-521.workers.dev',
    authorization:'Bearer '+jwt(),'content-type':'application/json'},
   body:JSON.stringify({
    workspaceId:'00000000-0000-4000-8000-000000000001',
