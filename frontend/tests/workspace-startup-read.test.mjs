@@ -272,11 +272,33 @@ test('initial account role guard defers both shell rendering and route initializ
  assert.equal(run({context:{}},true),undefined);
  assert.equal(run({context:{}},false),'dispatch');
  const renderGuard=app.slice(pendingRender,nextShell);
- const render=new Function('initialAccountRoleReadPending','root','sharedApplicationLoading',renderGuard+'return "shell";');
- const root={innerHTML:''};
- assert.equal(render(true,root,()=>'<loading>'),undefined);
+ const render=new Function('initialAccountRoleReadPending','root','sharedApplicationLoading',
+  'timeTrackerEntryPending','auth','state','shellIdentity','shell',renderGuard+'return "shell";');
+ const root={innerHTML:'',querySelector:()=>null};
+ const loading=()=>'<loading>';
+ const auth={isSignedIn:true,userId:'actor'};
+ const state={context:{user_id:'actor',workspace_id:'workspace'},workspaceTransitionPending:false};
+ const mounted=[];
+ const shell=body=>mounted.push(body);
+ const runRender=(initial,pending,scope='actor|workspace')=>
+  render(initial,root,loading,pending,auth,state,scope,shell);
+ assert.equal(runRender(true,false),undefined);
  assert.equal(root.innerHTML,'<loading>');
- assert.equal(render(false,root,()=>'<loading>'),'shell');
+ assert.equal(runRender(true,true),undefined);
+ assert.deepEqual(mounted,[],'initial role guard takes precedence over TimeTracker entry');
+ assert.equal(runRender(false,false),'shell');
+ assert.equal(runRender(false,true),undefined);
+ assert.deepEqual(mounted,['<loading>']);
+ root.querySelector=()=>({});
+ assert.equal(runRender(false,true),undefined);
+ assert.deepEqual(mounted,['<loading>'],'same-scope splash is retained without remounting');
+ assert.equal(runRender(false,true,'other|workspace'),undefined);
+ assert.deepEqual(mounted,['<loading>','<loading>'],'different scope cannot retain old splash');
+ state.workspaceTransitionPending=true;
+ assert.equal(runRender(false,true),'shell','entry branch does not bypass workspace transition');
+ state.workspaceTransitionPending=false;
+ auth.isSignedIn=false;
+ assert.equal(runRender(false,true),'shell','entry branch does not bypass signed session guard');
  const startup=app.slice(app.indexOf('async function refreshWorkspace(){'),app.indexOf('async function loadUserRoleManagement(){'));
  assert.ok(startup.indexOf('initialAccountRoleReadPending=true')<startup.indexOf('await readWorkspaceStartup('));
  assert.ok(startup.indexOf('state.adminVerified=adminVerified;')<startup.indexOf('initialAccountRoleReadPending=false;'));

@@ -7,6 +7,7 @@
  */
 export function resolveApplicationLoadingState({
  pending = false,
+ destinationEntryPending = false,
  hasRenderedShell = false,
  isSignedIn = false,
  userId = null,
@@ -15,6 +16,8 @@ export function resolveApplicationLoadingState({
  workspaceTransitionPending = false
 } = {}) {
  if (!pending) return 'ready';
+ // A new destination must not reveal the previous page while it loads.
+ if (destinationEntryPending) return 'show-loader';
 
  const identity = typeof userId === 'string' ? userId.trim() : '';
  const workspace = typeof workspaceId === 'string' ? workspaceId.trim() : '';

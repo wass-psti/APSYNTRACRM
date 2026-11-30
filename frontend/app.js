@@ -2484,8 +2484,13 @@ function preserveTimeTrackerLogExpansion(){
  state.ttLogExpandedIds=retainTimeTrackerLogDetailIds(state.ttAttendance,state.ttLogExpandedIds);
 }
 function render(){
+ const timeTrackerEntryPending=state.ttStandalone===true&&(
+  applicationRouteRead?.label==='TimeTracker'||
+  (state.view==='board'&&state.tab==='attendance'&&!state.ttAttendance&&
+   (state.loading||state.nativeInitialRead==='attendance'||state.ttReadLoading)));
  const loadingState=resolveApplicationLoadingState({
   pending:applicationReadPending(),
+  destinationEntryPending:timeTrackerEntryPending,
   hasRenderedShell:!!root.querySelector(':scope > .shell'),
   isSignedIn:auth.isSignedIn===true&&state.context?.user_id===auth.userId,
   userId:state.context?.user_id,
@@ -2512,6 +2517,14 @@ function render(){
  }
  if(!state.context){applicationRouteRead=null;fm1Module?.unmountFm1Application();closeTradeLinkSavedDocumentOutput();renderLogin();return;}
  if(initialAccountRoleReadPending){root.innerHTML=sharedApplicationLoading();return;}
+ if(timeTrackerEntryPending&&auth.isSignedIn&&state.context.user_id===auth.userId&&
+    !state.workspaceTransitionPending){
+  // Keep one splash mounted through authorization, board and attendance reads.
+  // Never retain the previous dashboard on entry or remount the animation.
+  if(shellIdentity===[state.context.user_id,state.context.workspace_id].join('|')&&
+     root.querySelector(':scope > .shell .aps-time-tracker-shell .main-content > .apx-loader'))return;
+  shell(sharedApplicationLoading());return;
+ }
  if(applicationRouteRead){shell(sharedApplicationLoading());return;}
  if(state.view!=='fm1')fm1Module?.unmountFm1Application();
  preserveTimeTrackerLogExpansion();
@@ -3848,7 +3861,9 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
     void readBoardGroupPreferences({userId:state.context.user_id,
      workspaceId:state.context.workspace_id,boardId});
  }catch(err){if(seq!==routeSerial)return;state.error=errorMessage(err);}
- finally{if(seq===routeSerial){state.loading=false;render();}}
+ finally{if(seq===routeSerial){state.loading=false;
+   if(tab==='attendance'&&!state.board)state.nativeInitialRead=null;
+   render();}}
  if(seq!==routeSerial||!state.board){if(seq===routeSerial)state.nativeInitialRead=null;return;}
  state.nativeInitialRead=null;
  if(tab==='items'&&TT_BOARD_GPS_PROJECTION_ENABLED&&
@@ -6477,7 +6492,7 @@ async function onRoute(){
   return;
  }
  if(parts[0]==='time-tracker'){
-  state.ttStandalone=true;
+  state.ttStandalone=true;state.view='time-tracker';state.ttAttendance=null;
   const routeRead=beginApplicationRouteRead('TimeTracker');
   let timeTrackerContext;
   try{timeTrackerContext=await db.nativeApplicationBoardContext('time-tracker');}
