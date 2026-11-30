@@ -202,7 +202,8 @@ const row=(r,access,query='',expandedRequestIds=[],otContractActive=false)=>{
   '<div class="tt-ot-reference-person"><span class="tt-ot-reference-avatar" aria-hidden="true">'+esc(initials)+'</span><strong>'+esc(r.name)+'</strong></div>'+
   '<span class="tt-ot-reference-date">'+esc(fmt(r.date))+'</span>'+
   '<strong class="tt-ot-reference-hours">'+esc(minutesLabel(r.durationMinutes).trim())+'</strong>'+
-  '<div class="tt-ot-reference-reason tt-ot-reference-attribution"><span>'+esc(decision)+'</span><small>Filed by '+esc(filer)+'</small>'+(r.isManual?' <em class="tt-ot-manual-badge">Manual Entry</em>':'')+'</div>'+
+  '<div class="tt-ot-reference-reason" data-field-label="Reason"><span>'+esc(r.task||'Not supplied')+'</span></div>'+
+  '<div class="tt-ot-reference-attribution"><small data-field-label="Filed by"><span>'+esc(filer)+'</span></small><small data-field-label="Approved / Rejected by">'+esc(decision)+'</small>'+(r.isManual?' <em class="tt-ot-manual-badge">Manual Entry</em>':'')+'</div>'+
   '<span class="tt-ot-pill tt-ot-'+r.status.toLowerCase()+'">'+esc(r.status==='Submitted'?'Pending':r.status)+'</span>'+
   '<div class="tt-ot-reference-actions">'+
   (canReview?'<div class="tt-ot-review-actions">'+button('tt-ot-approve','Approve',true)+button('tt-ot-reject','Reject')+'</div>':'')+
