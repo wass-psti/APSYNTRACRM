@@ -258,7 +258,8 @@ function attendanceCandidates(records=[],employeeId='',date='',selectedId=''){
  if(!employeeId||!validDay(date))return {kind:'missing',records:[],record:null};
  const matches=(Array.isArray(records)?records:[]).filter(r=>
   r&&r.ownerId==='cloud:'+employeeId&&['Active','Completed'].includes(r.status)&&
-  validDay(phtDay(r.clockIn))&&phtDay(r.clockIn)===date);
+  typeof r.clockIn==='string'&&Number.isFinite(Date.parse(r.clockIn))&&
+  phtDay(r.clockIn)===date);
  matches.sort((a,b)=>Date.parse(b.clockIn)-Date.parse(a.clockIn));
  const active=matches.filter(r=>r.status==='Active');
  if(active.length>1)return {kind:'conflict',records:matches,record:null};
