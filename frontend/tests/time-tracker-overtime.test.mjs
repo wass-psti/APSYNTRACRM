@@ -547,7 +547,7 @@ test('OT Edit is available only for signed finalized decisions, with no redundan
   const row={...rows[1],status,decidedAt,canEditDecision:true};
   const html=renderTimeTrackerOvertime({requests:[row],access,now});
   assert.match(html,/data-action="tt-ot-edit"/);
-  assert.match(html,/Decision \/ Filed by/);assert.doesNotMatch(html,/<summary>View<\/summary>/);
+  assert.match(html,/<span>Reason<\/span><span>Filed by<\/span><span>Approved \/ Rejected by<\/span>/);assert.doesNotMatch(html,/<summary>View<\/summary>/);
   assert.doesNotMatch(html,/data-action="tt-ot-approve"/);
   assert.doesNotMatch(renderTimeTrackerOvertime({requests:[{...row,canEditDecision:false}],access,now}),/data-action="tt-ot-edit"/);
   assert.doesNotMatch(renderTimeTrackerOvertime({requests:[row],access:{otContractActive:false},now}),/data-action="tt-ot-edit"/);
@@ -598,7 +598,7 @@ test('OT reference has four duration cards and duration-only self-filing layout'
  const html=renderTimeTrackerOvertime({requests:rows,access:{otContractActive:true,durationOtContractActive:true},modalOpen:true,now});
  assert.equal((html.match(/class="tt-ot-reference-metric /g)||[]).length,4);
  assert.equal((html.match(/<h3>Overtime<\/h3>/g)||[]).length,1);
- assert.match(html,/value="Myself" readonly/);assert.match(html,/Decision \/ Filed by/);
+ assert.match(html,/value="Myself" readonly/);assert.match(html,/<span>Reason<\/span><span>Filed by<\/span><span>Approved \/ Rejected by<\/span>/);
  assert.doesNotMatch(html,/id="tt-ot-(start|end)"|<summary>View<\/summary>/);
 });
 
@@ -609,6 +609,15 @@ test('global search can reveal the exact authorized OT request without restoring
  assert.equal((html.match(/aria-label="Selected overtime request"/g)||[]).length,1);
  assert.match(html,/&lt;b&gt;Selected signed reason&lt;\/b&gt;/);
  assert.doesNotMatch(html,/<b>Selected signed reason<\/b>|<summary>View<\/summary>/);
- assert.doesNotMatch(html,/>Unselected signed reason</);
+ assert.match(html,/>Unselected signed reason</); // The reason is now visible in its own column.
  assert.doesNotMatch(renderTimeTrackerOvertime({requests:[second],expandedRequestIds:['target'],now}),/aria-label="Selected overtime request"/);
 });
+
+test('OT rows show escaped reasons and distinct signed filer and reviewer fields',()=>{
+ const request={...rows[1],task:'<script>Reason</script>',submittedBy:worker,submittedByName:'Filing Employee',decidedBy:admin};
+ const html=renderTimeTrackerOvertime({requests:[request],access:{overviewDirectory:[{id:admin,display_name:'Reviewing HR'}]},now});
+ assert.match(html,/data-field-label="Reason">&lt;script&gt;Reason&lt;\/script&gt;/);
+ assert.match(html,/data-field-label="Filed by"><span>Filing Employee<\/span>/);
+ assert.match(html,/data-field-label="Approved \/ Rejected by">Reviewing HR<\/div>/);
+ assert.doesNotMatch(html,/<script>Reason<\/script>/);
+ });
