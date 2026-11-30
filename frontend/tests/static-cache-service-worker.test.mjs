@@ -59,6 +59,15 @@ test('registration limited to canonical HTTPS Pages origin and path',async()=>{
  }
  assert.equal(calls.length,1);
 });
+test('Cloudflare production origin does not register a service worker',async()=>{
+ const calls=[];
+ const navigatorRef={serviceWorker:{register:async(...args)=>{calls.push(args);return {update:async()=>true};}}};
+ const result=await registerStaticCache({navigatorRef,locationRef:{
+  origin:'https://apsyntracrm.watchdog-521.workers.dev',protocol:'https:',pathname:'/APSYNTRACRM/'
+ }});
+ assert.equal(result,false);
+ assert.deepEqual(calls,[]);
+});
 test('only public static GET scripts/styles/logo enter the cache; never documents or signed APIs',async()=>{
  const h=harness();
  const requests=[
