@@ -914,26 +914,34 @@ function timeTrackerEmployeeDirectoryRefreshReady(){
   canViewTimeTrackerEmployees(state.ttAttendance.access)&&!state.ttLogAdminBusy&&
   !state.ttLogAdminEditor&&!state.ttOjtBusy&&!platformSyncEditInProgress();
 }
-async function refreshTimeTrackerEmployeeDirectory({onFocus=false}={}){
+async function refreshTimeTrackerEmployeeDirectory({onFocus=false,onEntry=false}={}){
  if(ttEmployeeDirectoryInFlight||!timeTrackerEmployeeDirectoryRefreshReady()||
-    Date.now()-ttEmployeeDirectoryLastCheck<(onFocus?5000:TT_EMPLOYEE_DIRECTORY_POLL_MS))return;
+    (!onEntry&&Date.now()-ttEmployeeDirectoryLastCheck<(onFocus?5000:TT_EMPLOYEE_DIRECTORY_POLL_MS)))return;
  const before=state.ttAttendance,route=routeSerial,run=state.ttRunId,boardId=state.boardId,
   actor=state.context?.user_id,workspace=state.context?.workspace_id;
+ const stillCurrent=()=>timeTrackerEmployeeDirectoryRefreshReady()&&state.ttAttendance===before&&
+  route===routeSerial&&run===state.ttRunId&&state.boardId===boardId&&
+  actor===state.context?.user_id&&workspace===state.context?.workspace_id;
  ttEmployeeDirectoryInFlight=true;ttEmployeeDirectoryLastCheck=Date.now();
  try{
   const fresh=await timeTracker.employeeDirectory(boardId);
-  if(!timeTrackerEmployeeDirectoryRefreshReady()||state.ttAttendance!==before||
-     route!==routeSerial||run!==state.ttRunId||state.boardId!==boardId||
-     actor!==state.context?.user_id||workspace!==state.context?.workspace_id||
-     fresh.userId!==actor||fresh.workspaceId!==workspace||fresh.boardId!==boardId||
-     fresh.moduleRole!==before.access.moduleRole)return;
+  if(!stillCurrent())return;
+  if(fresh.userId!==actor||fresh.workspaceId!==workspace||fresh.boardId!==boardId||
+     fresh.moduleRole!==before.access.moduleRole){
+   if(onEntry)await loadTimeTracker(route);
+   return;
+  }
   if(JSON.stringify(fresh.employees)===JSON.stringify(before.access.employees)&&
      JSON.stringify(fresh.departmentCatalog)===JSON.stringify(before.access.departmentCatalog)&&
      JSON.stringify(fresh.overviewDirectory)===JSON.stringify(before.access.overviewDirectory))return;
   state.ttAttendance={...before,access:{...before.access,employees:fresh.employees,
    departmentCatalog:fresh.departmentCatalog,overviewDirectory:fresh.overviewDirectory}};
   render();
- }catch{/* Retain the last verified view on transient failure; writes reauthorize independently. */}
+ }catch{
+  // On entry, fall back to the full signed read on rejection or a changed role.
+  // Polling retains the last verified view; writes independently reauthorize.
+  if(onEntry&&stillCurrent())await loadTimeTracker(route);
+ }
  finally{ttEmployeeDirectoryInFlight=false;}
 }
 setInterval(()=>{void refreshTimeTrackerEmployeeDirectory();},TT_EMPLOYEE_DIRECTORY_POLL_MS);
@@ -11330,13 +11338,20 @@ async function action(name,button){
   saveTimeTrackerViewPreference(timeTrackerViewStorage(),timeTrackerWorkNoteScope()||{},next);
   // Hydrate secondary views before displaying controls that require full signed data.
   const requiresDetail=next!=='clock'&&state.ttAttendance?.clockOnly===true;
-  // Show the destination immediately while the complete signed Log is fetched.
-  if(requiresDetail&&next==='log')render();
+  // Show the destination immediately while its first complete signed data is fetched.
+  if(requiresDetail&&['log','employees'].includes(next))render();
   if(requiresDetail)await loadTimeTracker();
   else render();
   if(state.ttView===next&&state.tab==='attendance')
    animateTabContent('.tt-secondary-content, .tt-clock-stage');
-  if(next==='employees'&&!requiresDetail)await loadTimeTracker();
+  if(next==='employees'&&!requiresDetail){
+   // A full signed snapshot already contains the directory and OJT data. Refresh
+   // just the directory on entry, keeping the current page interactive.
+   if(state.ttEmployeesTab==='directory'&&state.ttAttendance?.access?.employees&&
+      timeTrackerEmployeeDirectoryRefreshReady()&&!ttEmployeeDirectoryInFlight)
+    void refreshTimeTrackerEmployeeDirectory({onEntry:true});
+   else await loadTimeTracker();
+  }
   if(next==='team')await loadTimeTrackerTeam();
   if(next==='monitor')await loadTimeTrackerMonitor();
   if(next==='gps')await loadTimeTrackerGps();
