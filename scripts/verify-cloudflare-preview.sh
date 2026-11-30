@@ -13,7 +13,8 @@ request() {
 }
 same_asset() {
   local url="$1" file="$2" expected="$3" actual
-  actual="$(request -o "$temp/body" -w '%{http_code}' "$base$url")"
+  # Add a unique query key so Cloudflare edge cache cannot return a stale prior release during certification.
+  actual="$(request -o "$temp/body" -w '%{http_code}' "$base$url?__cf_verify=$(date +%s%N)")"
   test "$actual" = "$expected" || { echo "FAIL $url: expected $expected, received $actual" >&2; exit 1; }
   cmp "$file" "$temp/body" || { echo "FAIL $url: response differs from checkout" >&2; exit 1; }
   echo "PASS $expected $url byte-for-byte"
