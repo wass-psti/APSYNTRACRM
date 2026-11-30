@@ -22,12 +22,6 @@ try {
   await page.goto(origin+'/frontend/tests/fixtures/tool-traceability-preview.html');
   await page.locator('[data-metric="total"] strong').waitFor();
   assert.equal(await page.locator('[data-metric="total"] strong').textContent(),'6');
-  for (const reference of ['TRC-DEMO-0001','TRC-DEMO-0002','TRC-DEMO-0003']) {
-    await page.getByRole('button',{name:'View details for '+reference}).click();
-    await page.locator('.ttr-detail').waitFor();
-    assert.match(await page.locator('[data-slot="detail-content"]').textContent(),new RegExp(reference));
-    await page.locator('[data-ttr-action="close-detail"]').click();
-  }
   await page.locator('[data-input="search"]').fill('wrench');
   assert.equal(await page.locator('[data-slot="catalog"] button').count(),2);
   await page.locator('[data-item-id="t1"]').click();
@@ -51,6 +45,14 @@ try {
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
   assert.deepEqual(errors,[]);
   console.log('PASS: desktop dashboard, duplicate-name selection, drag/drop, roster, date validation, review, fixture submit, My Requests, mobile overflow');
+  await page.setViewportSize({width:1440,height:1000});
+  await page.locator('[data-ttr-action="my"]').click();
+  for (const reference of ['TRC-DEMO-0001','TRC-DEMO-0002','TRC-DEMO-0003']) {
+    await page.getByRole('button',{name:'View details for '+reference}).click();
+    await page.locator('.ttr-detail').waitFor();
+    assert.match(await page.locator('[data-slot="detail-content"]').textContent(),new RegExp(reference));
+    await page.locator('[data-ttr-action="close-detail"]').click();
+  }
   // Exercise the real signed repository and native dashboard against an isolated
   // RPC simulator, not an authenticated production account or real inventory.
   async function mountSigned() {
