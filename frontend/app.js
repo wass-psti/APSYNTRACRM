@@ -2101,16 +2101,21 @@ function timeTrackerOjtScope(){
   state.view!=='board'||state.tab!=='attendance')return null;
  return {userId:a.userId,workspaceId:a.workspaceId,boardId:a.boardId};
 }
-// Shared reads are optional for the personal OJT Clock; failed peer reads
-// never turn a successful personal clock action into a failed write.
+// The signed shared-read RPC is the authoritative OJT Clock/Log source. Unlike
+// the personal snapshot, it also returns a selected intern's historical rows
+// created under an earlier shared-login actor. Never silently fall back to an
+// incomplete personal snapshot: that can incorrectly show an active intern as idle.
 async function timeTrackerOjtSnapshotWithShared(scope,internId){
- const personal=await timeTrackerOjt.snapshot(scope,internId);
- let sharedRead=null;
  const access=state.ttAttendance?.access;
- if(access&&access.userId===scope.userId&&access.workspaceId===scope.workspaceId&&access.boardId===scope.boardId){
-  try{sharedRead=await timeTracker.sharedReadSnapshot(scope.boardId,access,internId);}
-  catch{/* Do not retain stale peer data or block personal OJT attendance. */}
- }
+ if(!access||access.userId!==scope.userId||access.workspaceId!==scope.workspaceId||
+   access.boardId!==scope.boardId)
+  throw new Error('Verified TimeTracker access changed. Refresh and select your intern again.');
+ const intern=state.ttAttendance?.ojtRoster?.interns?.find(row=>row.id===internId);
+ if(!intern)throw new Error('The selected intern is no longer active. Select your name again.');
+ const sharedRead=await timeTracker.sharedReadSnapshot(scope.boardId,access,internId);
+ if(!sharedRead)throw new Error('Signed shared OJT attendance snapshot is unavailable. Refresh TimeTracker.');
+ const personal={internId,name:intern.name,
+  records:sharedRead.internAttendance.filter(row=>row.internId===internId)};
  return reconcileOjtAttendanceSnapshot(personal,sharedRead,internId);
 }
 function timeTrackerOjtAdminScope(){
@@ -5455,14 +5460,13 @@ async function loadTimeTracker(seq=routeSerial,nativeContext=null){
       if(run!==state.ttRunId||seq!==routeSerial||state.ttOjtSelected!==selected)return;
       state.ttOjtSnapshot=personal;
       state.ttOjtPending=false;
-     }catch{
+      state.ttOjtError='';
+     }catch(err){
       if(run!==state.ttRunId||seq!==routeSerial)return;
-      clearTimeTrackerOjtSelection();
-      state.ttOjtError='The selected intern is no longer active. Select your name again.';
-      if(isSharedOjtActor()){
-       ojtIdentityGate.reset({forget:true});
-       void prepareAppOjtGate();
-      }
+      // Keep the verified app-wide intern identity. A missing shared-read
+      // migration or transient read failure is not an invalid intern identity.
+      state.ttOjtSnapshot=null;state.ttOjtPending=false;
+      state.ttOjtError=errorMessage(err);
      }
     }
     if(state.ttView==='clock')ttClockLastCheckAt=Date.now();
@@ -6242,7 +6246,8 @@ async function refreshCorrectedTimeTrackerOjtClock({onFocus=false,force=false}={
  const request=++ttOjtClockSyncRun;
  ttOjtClockSyncInFlight=true;
  const route=routeSerial,run=state.ttRunId,boardId=state.boardId,
-  actor=state.context?.user_id,workspace=state.context?.workspace_id;
+  actor=state.context?.user_id,workspace=state.context?.workspace_id,
+  sessionAtRead=appOjtIdentityScope()?.sessionId;
  try{
   const fresh=await timeTrackerOjtSnapshotWithShared(scope,selected.id);
   if(request!==ttOjtClockSyncRun||state.ttAttendance!==before||
@@ -6250,7 +6255,7 @@ async function refreshCorrectedTimeTrackerOjtClock({onFocus=false,force=false}={
      selectedAtRead:selected,currentSelected:state.ttOjtSelected,
      selectedId:selected.id,currentSelectedId:state.ttOjtSelected?.id,
      currentIdentityId:currentAppOjtIdentity()?.id,
-     sessionAtRead:appOjtIdentityScope()?.sessionId,currentSessionId:appOjtIdentityScope()?.sessionId,
+     sessionAtRead,currentSessionId:appOjtIdentityScope()?.sessionId,
      scope,currentScope:timeTrackerOjtScope(),routeAtRead:route,currentRoute:routeSerial,
      runAtRead:run,currentRun:state.ttRunId,
      view:state.ttView
@@ -6264,16 +6269,21 @@ async function refreshCorrectedTimeTrackerOjtClock({onFocus=false,force=false}={
    row.id,row.clockIn,row.clockOut,row.location,row.workNote,row.status
   ]));
   const changed=signature(previousView)!==signature(nextView);
-  state.ttOjtSnapshot=fresh;
+  const hadError=Boolean(state.ttOjtError);
+  state.ttOjtSnapshot=fresh;state.ttOjtError='';
   if(changed){
    const oldActive=previousView?.active||null,newActive=nextView.active||null;
-   if(oldActive?.id!==newActive?.id||oldActive?.clockOut!==newActive?.clockOut){
-    state.ttOjtError='';state.ttOjtSuccess='';
-   }
-   render();
+   if(oldActive?.id!==newActive?.id||oldActive?.clockOut!==newActive?.clockOut)
+    state.ttOjtSuccess='';
   }
- }catch{
-  // Keep the last verified intern snapshot on transient failures.
+  if(changed||hadError)render();
+ }catch(err){
+  // Keep the last verified Clock state, but make an unavailable authoritative
+  // read visible instead of silently presenting a potentially false idle Clock.
+  const message=errorMessage(err);
+  if(state.ttAttendance===before&&state.ttOjtSelected===selected&&state.ttOjtError!==message){
+   state.ttOjtError=message;render();
+  }
  }finally{
   if(request===ttOjtClockSyncRun)ttOjtClockSyncInFlight=false;
  }

@@ -264,8 +264,11 @@ export class TimeTrackerNativeClient{
    await checkIdentity(this.auth,this.api,access,boardId);
    return result;
   }catch(error){
-   if(/PGRST202|Could not find the function|Unexpected RPC timetracker_shared_read_snapshot/.test(String(error?.message||error)))
+   if(/PGRST202|Could not find the function|Unexpected RPC timetracker_shared_read_snapshot/.test(String(error?.message||error))){
+    if(internId!==null&&internId!==undefined)
+     throw new Error('The signed shared OJT attendance read is not deployed. Apply supabase/migrations/20261127160000_cp_tt_shared_read_visibility.sql in Supabase, then refresh TimeTracker.');
     return null;
+   }
    throw error;
   }
  }

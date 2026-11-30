@@ -56,6 +56,13 @@ test('another intern cannot inherit Clive active session; switching back restore
  assert.equal(projectTimeTrackerOjtView(result,selected,cliveAgain,now).active.id,'ojt:'+cliveRow.id);
 });
 
+test('missing authoritative shared-read does not render a false idle Clock',()=>{
+ const html=renderTimeTrackerNative({result,ojtSelected:selected,ojtAttendance:null,
+  ojtError:'The signed shared OJT attendance read is not deployed. Apply the migration, then refresh.'});
+ assert.match(html,/signed shared OJT attendance read is not deployed/i);
+ assert.match(html,/data-action="tt-refresh"/);
+ assert.doesNotMatch(html,/data-session-state="idle"/);
+});
 test('signed shared-read completion overrides a stale active personal snapshot',()=>{
  const personal={internId:internA,name:selected.name,records:[{
   id:cliveRow.id,clockIn:cliveRow.clockIn,clockOut:null,location:cliveRow.location,

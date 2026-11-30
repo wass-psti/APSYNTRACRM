@@ -758,7 +758,9 @@ export function renderTimeTrackerNative({
  if(sharedOjt){
   const projected=projectTimeTrackerOjtView(result,ojtSelected,ojtAttendance,now);
   if(!projected)return '<section class="tt-native"><div class="tt-unavailable" role="status">'+
-   (busy||ojtBusy?'Loading verified intern attendance…':'Intern attendance could not be verified. Refresh or use the app-wide Switch intern control.')+
+   (busy||ojtBusy?'Loading verified intern attendance…':
+    ojtError?'<span role="alert">'+esc(ojtError)+'</span>':
+    'Intern attendance could not be verified. Refresh or use the app-wide Switch intern control.')+
    '<button type="button" class="secondary" data-action="tt-refresh">Refresh</button></div></section>';
   result=projected;
   displayName=ojtAttendance.name;
