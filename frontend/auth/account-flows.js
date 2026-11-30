@@ -3,10 +3,10 @@
  * corrected and the verified server-side admission gate is approved.
  * This module never saves recovery tokens to sessionStorage/localStorage.
  */
+import {PASSWORD_MIN_LENGTH,PASSWORD_MAX_LENGTH,validatePassword} from './password-policy.js';
 export const REGISTRATION_ADMISSION_ENABLED=false;
 export const RECOVERY_REDIRECT_URL='https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/?auth_action=recovery';
-export const PASSWORD_MIN_LENGTH=12;
-export const PASSWORD_MAX_LENGTH=72;
+export {PASSWORD_MIN_LENGTH,PASSWORD_MAX_LENGTH,validatePassword};
 export const RECOVERY_CONFIRMATION='If the address is eligible, password recovery instructions will be sent. Check your inbox and spam folder.';
 export const REGISTRATION_BLOCKED='Self-service registration is temporarily unavailable while verified-email signup and automatic personal Main Workspace provisioning are being secured. Existing accounts can still sign in.';
 
@@ -21,14 +21,6 @@ export function validateRegistration({name='',email='',password='',confirmation=
  if(pw)errors.password=pw;
  if(password!==confirmation)errors.confirmation='Passwords do not match.';
  return errors;
-}
-export function validatePassword(value){
- const pw=String(value??'');
- if(pw.length<PASSWORD_MIN_LENGTH||pw.length>PASSWORD_MAX_LENGTH)
-  return 'Use a password between 12 and 72 characters.';
- if(!/[A-Za-z]/.test(pw)||!/[0-9]/.test(pw))
-  return 'Include at least one letter and one number.';
- return '';
 }
 export function safeRecoveryError(error){
  if(error?.status===429)return 'Too many requests. Please try again later.';

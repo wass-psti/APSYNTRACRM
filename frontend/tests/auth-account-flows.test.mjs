@@ -71,7 +71,7 @@ test('registration validation handles names, format, password and mismatched con
  }),{});
  const bad=validateRegistration({name:'',email:'bad',password:'x',confirmation:'y'});
  assert.ok(bad.name);assert.ok(bad.email);assert.ok(bad.password);assert.ok(bad.confirmation);
- assert.match(validatePassword(''),/12 and 72/);
+ assert.match(validatePassword(''),/6 and 72/);
  assert.match(validatePassword('lettersbutnonumbers'),/letter and one number/);
  assert.equal(validatePassword('LongEnough2026'), '');
  assert.match(source,/REGISTRATION_ADMISSION_ENABLED=false/);
@@ -231,7 +231,7 @@ test('failed revocation never claims global logout, mismatched token never updat
 test('password validation fails before provider update and prevents replay without a recovery ticket',async()=>{
  const auth={call:async()=>{throw Error('Unexpected network request');},clear(){}};
  await assert.rejects(applyRecoveredPassword(auth,null,'SafePassword2026','SafePassword2026'),/unavailable/);
- await assert.rejects(applyRecoveredPassword(auth,{accessToken:'x',userId:'id'},'short','short'),/12 and 72/);
+ await assert.rejects(applyRecoveredPassword(auth,{accessToken:'x',userId:'id'},'short','short'),/6 and 72/);
  await assert.rejects(applyRecoveredPassword(auth,{accessToken:'x',userId:'id'},'SafePassword2026','Mismatch'),/do not match/);
  assert.match(app,/recoveryContext=null/);
  assert.match(app,/renderLogin\(.*mode:'login'/s);
@@ -256,4 +256,5 @@ test('auth styling uses existing responsive design and strict CSP',()=>{
  assert.doesNotMatch(css,/@import|url\(https?:|@keyframes|animation:.*infinite/);
  assert.doesNotMatch(source,/\.innerHTML\s*=|document\.write|eval\(|\.storage\.setItem\(|\.storage\.getItem\(/);
  assert.match(smoke,/'frontend\/auth\/account-flows\.js'/);
+ assert.ok(smoke.includes("'frontend/auth/password-policy.js'"));
 });

@@ -1,6 +1,7 @@
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './config.js';
 import {GoTrueClient} from './vendor/supabase-auth.js';
 import {classifyAuthFailure} from './auth/failure-classification.js';
+import {PASSWORD_MIN_LENGTH,PASSWORD_MAX_LENGTH} from './auth/password-policy.js';
 
 const STORE_KEY='apsyntra.crm.auth.v1';
 const MIGRATION_KEY='apsyntra.crm.auth.migration.v1';
@@ -765,8 +766,8 @@ export class AuthClient {
   }
   async changePassword(newPassword){
     if(!this.isSignedIn)throw new ApiError('Please sign in to continue.',401);
-    if(typeof newPassword!=='string'||newPassword.length<12||newPassword.length>72)
-      throw new ApiError('Use a password between 12 and 72 characters.',400);
+    if(typeof newPassword!=='string'||newPassword.length<PASSWORD_MIN_LENGTH||newPassword.length>PASSWORD_MAX_LENGTH)
+      throw new ApiError('Use a password between 6 and 72 characters.',400);
     await this.authorized('/auth/v1/user',{method:'PUT',body:{password:newPassword}});
     return true;
   }
