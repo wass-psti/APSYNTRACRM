@@ -167,13 +167,30 @@ export function projectTimeTrackerSharedRead(response,access,internId=null){
     !Array.isArray(response.directory)||!Array.isArray(response.internAttendance)||
     response.internAttendance.length>25000||!Array.isArray(response.overtime))
   deny('Signed shared TimeTracker read identity or schema mismatch');
+ const seenInternRecords=new Set();
+ const internAttendance=response.internAttendance.map(row=>{
+  if(!isRecord(row)||!uuid.test(row.id||'')||!uuid.test(row.internId||'')||
+     seenInternRecords.has(row.id)||typeof row.name!=='string'||
+     row.name.trim().length<2||row.name.trim().length>100||!safeTime(row.clockIn)||
+     (row.clockOut!==null&&!safeTime(row.clockOut))||
+     (row.clockOut!==null&&Date.parse(row.clockOut)<Date.parse(row.clockIn))||
+     typeof row.location!=='string'||row.location.length>100||
+     (row.workNote!==undefined&&row.workNote!==null&&typeof row.workNote!=='string')||
+     (typeof row.workNote==='string'&&row.workNote.length>500))
+   deny('Signed shared OJT attendance schema mismatch');
+  seenInternRecords.add(row.id);
+  return Object.freeze({id:row.id,internId:row.internId,name:row.name.trim(),
+   clockIn:row.clockIn,clockOut:row.clockOut,location:row.location,
+   workNote:typeof row.workNote==='string'?row.workNote:''});
+ });
  const log=projectTimeTrackerLog({value:response.attendance,directory:response.directory,
   userId:access.userId,moduleRole:access.moduleRole,sharedRead:true});
  const overtime=projectTimeTrackerOtRows(response.overtime.map(r=>({
   ...r,canReviewOt:false,canReviewDuration:false,canEditDecision:false,canWithdraw:false
  })));
- return Object.freeze({log,internAttendance:response.internAttendance,overtime});
+ return Object.freeze({internId,log,internAttendance:Object.freeze(internAttendance),overtime});
 }
+
 export class TimeTrackerNativeClient{
  constructor({auth,api}){this.auth=auth;this.api=api;}
  async access(boardId,{nativeContext=null,includeDirectory=true}={}){

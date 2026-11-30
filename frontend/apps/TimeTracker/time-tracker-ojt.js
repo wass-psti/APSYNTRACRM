@@ -75,6 +75,51 @@ export function projectOjtAttendance(raw,scope,internId){
  return Object.freeze({internId,name:raw.name,records:Object.freeze(records),
   active:records.find(x=>x.status==='Active')||null});
 }
+/** Reconcile the intern-specific Clock with the signed OJT rows used by Log.
+ * The shared-read response is already actor/workspace/board scoped. Filter by
+ * immutable intern UUID only; never attribute attendance by display name.
+ */
+export function reconcileOjtAttendanceSnapshot(personal,sharedRead,internId){
+ if(!uuid.test(internId||'')||personal?.internId!==internId||
+   !Array.isArray(personal.records))fail('Verified intern attendance scope mismatch');
+ let records;
+ if(sharedRead!==null&&sharedRead!==undefined){
+  if(sharedRead.internId!==internId||!Array.isArray(sharedRead.internAttendance))
+   fail('Verified shared intern attendance scope mismatch');
+  records=sharedRead.internAttendance.filter(row=>row?.internId===internId).map(row=>{
+   if(!uuid.test(row?.id||'')||!safeName(row.name)||!validTime(row.clockIn)||
+     (row.clockOut!==null&&!validTime(row.clockOut))||
+     (row.clockOut!==null&&Date.parse(row.clockOut)<Date.parse(row.clockIn))||
+     typeof row.location!=='string'||row.location.length>100||
+     (row.workNote!==null&&typeof row.workNote!=='string'))
+    fail('Invalid signed intern Clock record');
+   return Object.freeze({id:row.id,name:row.name,clockIn:row.clockIn,
+    clockOut:row.clockOut,location:row.location,workNote:row.workNote||'',
+    status:row.clockOut?'Completed':'Active'});
+  });
+ }else{
+  records=personal.records.map(row=>Object.freeze({...row,name:personal.name}));
+ }
+ records.sort((a,b)=>Date.parse(b.clockIn)-Date.parse(a.clockIn));
+ records=records.slice(0,50);
+ if(records.filter(row=>row.status==='Active').length>1)
+  fail('Conflicting OJT sessions require administrator review');
+ return Object.freeze({...personal,records:Object.freeze(records),
+  active:records.find(row=>row.status==='Active')||null,sharedRead:sharedRead||null});
+}
+/** Reject asynchronous Clock reads after identity, route, workspace or tab changes. */
+export function isCurrentOjtClockRead({
+ selectedAtRead,currentSelected,selectedId,currentSelectedId,currentIdentityId,
+ sessionAtRead,currentSessionId,scope,currentScope,routeAtRead,currentRoute,runAtRead,currentRun,view
+}={}){
+ return !!selectedAtRead&&selectedAtRead===currentSelected&&uuid.test(selectedId||'')&&
+  selectedId===currentSelectedId&&selectedId===currentIdentityId&&
+  typeof sessionAtRead==='string'&&sessionAtRead===currentSessionId&&
+  scoped(scope)&&scoped(currentScope)&&scope.userId===currentScope.userId&&
+  scope.workspaceId===currentScope.workspaceId&&scope.boardId===currentScope.boardId&&
+  routeAtRead===currentRoute&&runAtRead===currentRun&&view==='clock';
+}
+
 export function projectOjtAdminAttendance(raw,scope){
  if(!scoped(scope)||raw?.contract!=='tt-ojt-admin-attendance-1'||!same(raw,scope)||
    !Array.isArray(raw.records)||raw.records.length>100)fail('Signed intern report unavailable');

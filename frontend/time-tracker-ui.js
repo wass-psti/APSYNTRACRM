@@ -721,7 +721,7 @@ export function projectTimeTrackerOjtView(result,selected,attendance,now=new Dat
   !selected?.id||selected.id!==attendance?.internId||
   !result.ojtRoster.interns?.some(row=>row.id===selected.id))return null;
  const records=attendance.records.map(row=>({
-  ...row,id:'ojt:'+row.id,ownerId:'cloud:'+selected.id,name:attendance.name,
+  ...row,id:'ojt:'+row.id,ownerId:'cloud:'+selected.id,name:row.name||attendance.name,
   department:'OJT',classification:new Date(Date.parse(row.clockIn)+8*3600000).toISOString().slice(11,16)>'08:00'?'Late':'On time',
   creditedMs:row.clockOut?creditedAttendanceMs(row.clockIn,row.clockOut):null,isOjt:true
  }));
