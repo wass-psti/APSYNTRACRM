@@ -4,7 +4,7 @@ import {createResendInvitationProvider} from '../ws02d-resend-provider.mjs';
 const invitationId='11111111-1111-4111-8111-111111111111';
 const providerId='22222222-2222-4222-8222-222222222222';
 const envelope={invitationId,to:'recipient@example.invalid',subject:'Workspace invitation',
- text:'Sign in: https://wass-psti.github.io/APSYNTRACRM/#/invitations/accept/'+invitationId+'.'+'ab'.repeat(32)};
+ text:'Sign in: https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/#/invitations/accept/'+invitationId+'.'+'ab'.repeat(32)};
 const args={enabled:true,apiKey:'re_exampleSecretNeverSentToBrowser123456',
  verifiedSender:'noreply@verified.example.com'};
 test('missing credentials, unverified sender and default-off fail closed',async()=>{
