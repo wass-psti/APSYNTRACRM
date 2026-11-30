@@ -2,7 +2,7 @@
 
 ## Boundaries
 
-APSYNTRA CRM registers `service-worker.js` only on the canonical `https://wass-psti.github.io/APSYNTRACRM/` HTTPS deployment. Its scope is `/APSYNTRACRM/`, with `updateViaCache: 'none'`. The registration module is dynamically imported only after `finishInitialization()`; import, registration, and update failures cannot block initial startup, authentication, or signed API requests. No registration is attempted on the canonical local Vite testing host.
+The legacy GitHub Pages service worker was scoped to `/APSYNTRACRM/` and is now retired by CP-CRM-CF-03. The application calls `registerStaticCache({enabled:false})` after signed startup, which unregisters only the owned legacy worker and purges only the `apsyntra-crm-public-static-*` caches. The Cloudflare production origin never registers a service worker. Import and cleanup failures cannot block initialization, authentication, or signed API requests. No registration is attempted on the canonical local Vite testing host.
 
 The worker intercepts **only** same-origin, query-free GET requests for JavaScript and CSS under `/APSYNTRACRM/frontend/` and the exact public logo file. It excludes private/document/test/fixture paths, requests with Authorization/Cookie/Range headers, navigation and HTML, signed Supabase Auth/PostgREST/Storage calls, any other origin, approval documents, JSON, PDFs, images other than the public logo, opaque/redirected/error responses, private/no-store responses, responses with Set-Cookie or Content-Disposition, and mismatched MIME types. Assets larger than 2 MiB are not retained; at most 96 responses are retained. Cache API storage contains **public executable frontend assets only**; no user data or general API response is persisted.
 

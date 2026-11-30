@@ -1,4 +1,4 @@
-/** Independent post-deployment smoke test against the LIVE GitHub Pages CDN.
+/** Independent post-deployment smoke test against the LIVE Cloudflare Worker.
  * No access tokens, cookies, database writes or server-side secrets are used.
  * Compares served assets with the exact checked-out source SHA.
  */
@@ -13,7 +13,7 @@ const inMainCI=process.env.GITHUB_ACTIONS==='true' &&
  process.env.GITHUB_REF==='refs/heads/main' && sha===process.env.GITHUB_SHA;
 const repository=process.env.GITHUB_REPOSITORY;
 if(process.env.GITHUB_ACTIONS==='true' && process.env.GITHUB_REF==='refs/heads/main' && repository!=='wass-psti/APSYNTRACRM')
- throw Error('Pages smoke CI repository or commit mismatch');
+ throw Error('Cloudflare smoke CI repository mismatch');
 const githubHeaders={
  'Accept':'application/vnd.github+json',
  ...(process.env.GH_TOKEN?{Authorization:'Bearer '+process.env.GH_TOKEN}:{})
@@ -38,7 +38,7 @@ function reportSuperseded(){
  console.log('LIVE CLOUDFLARE SMOKE: SUPERSEDED — a newer verified descendant is main.');
  console.log('This source commit was NOT deployment-verified. Latest main remains responsible for live verification.');
 }
-const paths=['index.html','frontend/apsyntra-styles.bundle.css','frontend/app.js','frontend/apps/MaterialSourcing/native-screen.js','frontend/apps/MaterialSourcing/native-screen.css','frontend/apps/MaterialSourcing/reconcile.js','frontend/apps/MaterialSourcing/pricing-panel.js','frontend/apps/MaterialSourcing/pricing-projection.js','frontend/apps/MaterialSourcing/lifecycle.js','frontend/apps/MaterialSourcing/bulk-import.js','frontend/apps/MaterialSourcing/bulk-import-ui.js','frontend/apps/MaterialSourcing/batch-operations.js','frontend/apps/MaterialSourcing/batch-operations-ui.js','frontend/apps/MaterialSourcing/procurement-reference.js','frontend/apps/MaterialSourcing/procurement-reference-ui.js','frontend/apps/MaterialSourcing/procurement-contract.js','frontend/apps/MaterialSourcing/procurement-workflow-ui.js','frontend/order-intake-operational-client.js','frontend/material-sourcing-atomic-create.js','frontend/material-sourcing-public-edit.js','frontend/material-sourcing-add-material.js','frontend/material-sourcing-application.js','frontend/fueltrans-lazy.js','frontend/board/import/import-ui.js','frontend/board/import/import-readiness.js','frontend/board/import/import-choice-setup.js','frontend/board/import/import-core.js','frontend/board/inline/inline-context.js','frontend/board/columns/column-recovery.js','frontend/board/bulk/bulk02-client.js','frontend/board/inline/typed-cmp02.js','frontend/board/columns/column-catalog.js','frontend/board/import/import-parse.js','frontend/excel-date-normalization.js','frontend/board-import.css','frontend/config.js','frontend/session.js','frontend/auth/account-flows.js','frontend/auth/markup.js',
+const paths=['index.html','frontend/apsyntra-styles.bundle.css','frontend/app.js','frontend/apps/MaterialSourcing/native-screen.js','frontend/apps/MaterialSourcing/native-screen.css','frontend/apps/MaterialSourcing/reconcile.js','frontend/apps/MaterialSourcing/pricing-panel.js','frontend/apps/MaterialSourcing/pricing-projection.js','frontend/apps/MaterialSourcing/lifecycle.js','frontend/apps/MaterialSourcing/bulk-import.js','frontend/apps/MaterialSourcing/bulk-import-ui.js','frontend/apps/MaterialSourcing/batch-operations.js','frontend/apps/MaterialSourcing/batch-operations-ui.js','frontend/apps/MaterialSourcing/procurement-reference.js','frontend/apps/MaterialSourcing/procurement-reference-ui.js','frontend/apps/MaterialSourcing/procurement-contract.js','frontend/apps/MaterialSourcing/procurement-workflow-ui.js','frontend/order-intake-operational-client.js','frontend/material-sourcing-atomic-create.js','frontend/material-sourcing-public-edit.js','frontend/material-sourcing-add-material.js','frontend/material-sourcing-application.js','frontend/fueltrans-lazy.js','frontend/board/import/import-ui.js','frontend/board/import/import-readiness.js','frontend/board/import/import-choice-setup.js','frontend/board/import/import-core.js','frontend/board/inline/inline-context.js','frontend/board/columns/column-recovery.js','frontend/board/bulk/bulk02-client.js','frontend/board/inline/typed-cmp02.js','frontend/board/columns/column-catalog.js','frontend/board/import/import-parse.js','frontend/excel-date-normalization.js','frontend/board-import.css','frontend/config.js','frontend/session.js','frontend/auth/account-flows.js','frontend/auth/markup.js','frontend/request-access.js','frontend/static-cache-registration.js',
  'frontend/data.js','frontend/platform-sync.js','frontend/foreground-overlay.js','frontend/select-experience.js','frontend/action-menu-experience.js','frontend/search-experience.js','frontend/global-search.js','frontend/input-experience.js','frontend/metrics-experience.js','frontend/acceptance.js','frontend/pages-persistence.js',
  'frontend/pages-acceptance-ui.js','frontend/native-client.js','frontend/native-qa.js',
  'frontend/board/services/manifest.js','frontend/board/foundation/foundation.js','frontend/board/presentation/foundation-ui.js',
@@ -89,7 +89,7 @@ async function check(){
    'supabase/functions/_shared/ws02d-trusted.ts',
    'scripts/verify-pages-source.mjs',
    'scripts/package-cloudflare-assets.mjs',
-   'docs/CP-CRM-CF-01.md',
+   'docs/CP-CRM-CF-01.md','docs/CP-CRM-CF-03-ACCEPTANCE.md',
    'wrangler.jsonc',
    'package.json',
    'frontend/apps/Paseo/source/src/app/router.tsx'

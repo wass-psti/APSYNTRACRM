@@ -16,7 +16,7 @@ No SQL, data, account, role, membership, auth provider or production credential 
 
 ## Password recovery implementation
 
-Password recovery uses the existing AuthClient.passwordRecovery and Supabase Auth provider. The redirect target is fixed to https://wass-psti.github.io/APSYNTRACRM/?auth_action=recovery; it must be allowed in Supabase Authentication URL Configuration. Delivery depends on the hosted SMTP provider and configured rate limits; these settings were not modified or verified.
+Password recovery uses the existing AuthClient.passwordRecovery and Supabase Auth provider. The redirect target is fixed to https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/?auth_action=recovery; it must be allowed in Supabase Authentication URL Configuration. Delivery depends on the hosted SMTP provider and configured rate limits; these settings were not modified or verified.
 
 The browser accepts the provider's implicit recovery access_token fragment or a type=recovery token_hash query, scrubs callback tokens synchronously from browser history before normal app routing, and validates with the existing Auth /user endpoint. The token is held only in ephemeral memory; it is never added to the normal signed workspace session or sessionStorage. Invalid, expired, malformed or unverified links cannot open an enabled reset form.
 
@@ -31,3 +31,6 @@ Mocked test identities verify signup blocking, form rendering, password policy, 
 Still required: separate approved backend admission hardening; production SMTP and redirect allowlist verification; genuine nonproduction email verification/reset and expired/replayed-link tests; real signed-session authorization/RLS checks; keyboard/mobile/screen-reader browser acceptance; and evidence of revocation of old sessions. These are not assumed from frontend tests or Pages asset checks.
 
 Status: frontend registration UI implemented but intentionally BLOCKED; recovery implemented subject to provider redirect/email configuration and authenticated end-to-end verification. No production readiness claim until all gates pass.
+
+
+**CP-CRM-CF-03 origin migration:** The CRM recovery redirect now targets the Cloudflare production URL. The shared Supabase project's global Site URL remains assigned to Watchdog Automation Work Management; only CRM-specific redirect entries are changed.

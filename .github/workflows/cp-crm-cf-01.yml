@@ -7,6 +7,8 @@ on:
       - 'scripts/package-cloudflare-assets.mjs'
       - 'scripts/deploy-cloudflare-preview.mjs'
       - 'scripts/verify-cloudflare-preview.sh'
+      - 'scripts/cp-crm-cf-03-edge-cors-acceptance.mjs'
+      - 'docs/CP-CRM-CF-03-ACCEPTANCE.md'
       - '.github/workflows/cp-crm-cf-01.yml'
       - 'index.html'
       - '404.html'
@@ -103,10 +105,14 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.release_sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Compare Cloudflare production against this commit
         run: |
           bash scripts/verify-cloudflare-preview.sh https://apsyntracrm.watchdog-521.workers.dev
           EXPECTED_DEPLOY_SHA="${{ inputs.release_sha || github.sha }}" GH_TOKEN="${{ github.token }}" VERIFY_PRIVATE_SOURCE_EXCLUSION=true node scripts/pages-smoke.mjs
+          node scripts/cp-crm-cf-03-edge-cors-acceptance.mjs
   deploy-production:
     # Production rebinding explicitly approved in CP-CRM-CF-02A.4; old preview variable stays false.
     if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main' && vars.CF_WATCHDOG_PRODUCTION_AUTO_DEPLOY == 'true' }}
@@ -171,3 +177,4 @@ jobs:
         run: |
           bash scripts/verify-cloudflare-preview.sh https://apsyntracrm.watchdog-521.workers.dev
           node scripts/pages-smoke.mjs
+          node scripts/cp-crm-cf-03-edge-cors-acceptance.mjs

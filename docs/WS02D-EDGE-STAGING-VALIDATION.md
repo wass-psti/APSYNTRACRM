@@ -132,3 +132,6 @@ sensitive payloads or modifying membership.
 - Treating an accepted workspace invitation as a board access grant.
 - Exposing a direct browser SQL EXECUTE grant to invitation tables/functions.
 - Modifying production auth triggers, RLS, migrations or feature flags.
+
+
+**CP-CRM-CF-03 origin note:** `APSYNTRA_INVITE_APP_URL` for APSYNTRA CRM invitation links must use `https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/`. The shared Edge CORS default remains `https://wass-psti.github.io` for the separate Watchdog Automation Work Management application; Cloudflare production and preview origins remain explicitly supported. Do not change the shared default as part of the CRM-only retirement.
