@@ -4,12 +4,28 @@ import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from '../config.js';
 export const CONFIG=Object.freeze({url:SUPABASE_URL,publishableKey:SUPABASE_PUBLISHABLE_KEY});
 let host=null;
 export function connectFuelTrans(context){host=context;return ()=>{if(host===context)host=null;};}
+// Preserve existing board permissions; only native FuelTrans edit operations
+// may use a signed, workspace-bound receipt from the same server RLS gate.
+async function fuelTransPermission(context,required){
+ if(await context.api.allowed(context.boardId,required))return true;
+ if(required!=='edit')return false;
+ try{
+  const receipt=await context.api.rpc('apsyntra_fueltrans_native_edit_access',{p_workspace_id:context.workspaceId});
+  return receipt?.contract==='cp-native-access-split-02d2-v1'&&
+   receipt.workspaceId===context.workspaceId&&receipt.allowed===true;
+ }catch(error){
+  // The candidate is intentionally inactive until production approval.
+  // A missing RPC retains the old denial; other failures remain visible.
+  if(error?.code==='PGRST202')return false;
+  throw error;
+ }
+}
 async function hostSession(required='view',context=host){
  const mountedContext=context===host;
  const isCurrent=()=>Boolean(context&&context.isCurrent()&&(!mountedContext||host===context));
  if(!isCurrent())throw Error('Open FuelTrans from its authorized CRM board.')
  const user=await context.auth.getVerifiedUser();
- const [access,board,allowed,moduleAllowed]=await Promise.all([context.api.context(),context.api.board(context.boardId),context.api.allowed(context.boardId,required),context.api.rpc('has_module_access',{p_module_id:'fueltrans'})]);
+ const [access,board,allowed,moduleAllowed]=await Promise.all([context.api.context(),context.api.board(context.boardId),fuelTransPermission(context,required),context.api.rpc('has_module_access',{p_module_id:'fueltrans'})]);
  if(!isCurrent()||user.id!==context.userId||access.user_id!==user.id||access.workspace_id!==context.workspaceId||board.board?.workspace_id!==context.workspaceId||board.board?.name!=='FuelTrans Standalone'||!allowed||moduleAllowed!==true)
   throw Error('FuelTrans board access changed. Reopen the board.');
  return {access_token:await context.auth.token(),user,workspaceId:context.workspaceId};
@@ -26,7 +42,7 @@ async function request(url,{method='GET',token=null,body,extra={},timeout=15000,
  if(parsed.pathname.startsWith('/rest/')){
   const workspace=body?.workspace_id||body?.p_workspace_id||parsed.searchParams.get('workspace_id')?.replace(/^eq\./,'');
   if(workspace!==context.workspaceId)throw Error('FuelTrans workspace does not match the active board.');
-  if(method!=='GET'&&!await context.api.allowed(context.boardId,parsed.pathname.endsWith('/fueltrans_memberships')?'manage':'edit'))throw Error('Board editing permission is required.');
+  if(method!=='GET'&&!await fuelTransPermission(context,parsed.pathname.endsWith('/fueltrans_memberships')?'manage':'edit'))throw Error('Board editing permission is required.');
   if(!isCurrent())throw Error('FuelTrans access changed.');
  }
 const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),timeout);try{const r=await fetch(url,{method,signal:ctrl.signal,headers:{...headers(token,{'Content-Type':'application/json',...extra})},...(body!==undefined?{body:JSON.stringify(body)}:{})});let data=null;const ct=r.headers.get('content-type')||'';if(r.status!==204){const raw=await r.text();if(raw){try{data=JSON.parse(raw);}catch{data=raw;}}}
@@ -139,7 +155,12 @@ export async function updateFuelTransMembership({workspaceId,userId,expectedUpda
  const q=new URLSearchParams({workspace_id:`eq.${workspaceId}`,user_id:`eq.${userId}`,updated_at:`eq.${expectedUpdatedAt}`,select:'workspace_id,user_id,role,status,enabled,client_code,updated_at'});
  const {data}=await db('fueltrans_memberships',q.toString(),{method:'PATCH',body:{...changes,updated_at:new Date().toISOString()},extra:{Prefer:'return=representation'}});
  if(!Array.isArray(data)||data.length!==1)throw Error('Membership changed or permission denied. Refresh and retry.');
- return data[0];
+ const row=data[0];
+ if(row.workspace_id!==workspaceId||row.user_id!==userId||
+    row.role!==changes.role||row.status!==changes.status||row.enabled!==changes.enabled||
+    row.client_code!==changes.client_code||!Number.isFinite(Date.parse(row.updated_at)))
+  throw Error('Membership write outcome unverified. Refresh before retrying; do not replay the write automatically.');
+ return row;
 }
 export async function markNotificationRead(workspaceId,id,userId){
  const q=new URLSearchParams({workspace_id:`eq.${workspaceId}`,id:`eq.${id}`,recipient_user_id:`eq.${userId}`,read_at:'is.null',select:'id,read_at'});

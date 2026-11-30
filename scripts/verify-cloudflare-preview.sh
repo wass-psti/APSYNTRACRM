@@ -30,6 +30,9 @@ same_asset /APSYNTRACRM/frontend/user-role-management.js frontend/user-role-mana
 same_asset /APSYNTRACRM/frontend/user-role-batch.js frontend/user-role-batch.js 200
 same_asset /APSYNTRACRM/frontend/native-application-access.js frontend/native-application-access.js 200
 same_asset /APSYNTRACRM/frontend/apps/ToolTraceability/role-policy.js frontend/apps/ToolTraceability/role-policy.js 200
+# CP-02D.2: verify the FuelTrans native adapter and mounted form.
+same_asset /APSYNTRACRM/frontend/fueltrans/supabase-client.js frontend/fueltrans/supabase-client.js 200
+same_asset /APSYNTRACRM/frontend/fueltrans/app.js frontend/fueltrans/app.js 200
 same_asset /APSYNTRACRM/frontend/startup-guard.js frontend/startup-guard.js 200
 same_asset /APSYNTRACRM/frontend/apsyntra-styles.bundle.css frontend/apsyntra-styles.bundle.css 200
 same_asset /APSYNTRACRM/frontend/vendor/supabase-auth.js frontend/vendor/supabase-auth.js 200
