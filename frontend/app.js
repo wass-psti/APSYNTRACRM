@@ -1250,13 +1250,13 @@ function sidebar(){
  const recent=state.boards.filter(board=>!isStandaloneApplicationBoard(board));
  const selectedNav=currentSidebarNavigation();
  const active=key=>selectedNav===key;
- const applications=state.workspaceTransitionPending?[]:
+ const applications=state.workspaceTransitionPending?[]:state.crmRoleSnapshot?
   workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards,{
    materialAccess:state.crmRoleSnapshot?.userId===state.context?.user_id&&
     state.crmRoleSnapshot?.workspaceId===state.context?.workspace_id&&
     state.crmRoleSnapshot?.identityRole===state.context?.profile?.platform_role?
     state.crmRoleSnapshot?.materialAccess??null:null
-  });
+  }):workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards);
  const applicationNav=applications.map(application=>sidebarNav(
   application.href,application.label,application.icon,
   active(application.navigationKey),{application:true}
@@ -3989,7 +3989,7 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
  if(tab==='talkbox')state.view='talkbox';else state.view='board';state.boardId=boardId;state.tab=tab;state.loading=true;state.board=null;state.boardUi=null;state.boardPageBusy=false;state.boardPageError='';state.boardManage=false;state.error=null;state.issues=[];state.tradeLinkActivity=null;state.tradeLinkActivityError='';state.tradeLinkActivityBusy=false;state.tradeLinkAnalytics=null;state.tradeLinkAnalyticsError='';state.tradeLinkAnalyticsRunId++;state.tradeLinkAnalyticsBusy=false;state.frtFinanceView='tracker';state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;
  render();
  try{
-   const viewRead=nativeModuleId||materialRoute?Promise.resolve(true):db.allowed(boardId,'view');
+   const viewRead=materialRoute?Promise.resolve(true):nativeModuleId?Promise.resolve(true):db.allowed(boardId,'view');
    const materialCurrent=()=>seq===routeSerial&&auth.isSignedIn&&state.context?.user_id===auth.userId&&state.boardId===boardId&&state.tab===tab;
    const remainingReads=(materialRoute?readMaterialSourcingState(materialCurrent):Promise.all([
     nativeModuleId?(nativeContext?Promise.resolve(nativeContext):
