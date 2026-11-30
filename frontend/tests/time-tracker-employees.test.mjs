@@ -114,7 +114,10 @@ test('native reader reuses one existing Supabase directory RPC under signed boar
 test('the menu refreshes on open and search never fetches raw Supabase Auth accounts',()=>{
  const app=readFileSync('frontend/app.js','utf8');
  const css=readFileSync('frontend/apps/TimeTracker/time-tracker-refined.css','utf8');
- assert.match(app,/if\(next==='employees'&&!requiresDetail\)await loadTimeTracker\(\)/);
+ const entry=app.slice(app.indexOf("case 'tt-tab':"),app.indexOf("case 'tt-map-fullscreen':"));
+ assert.match(entry,/if\(next==='employees'&&!requiresDetail\)\{/);
+ assert.match(entry,/if\(state\.ttEmployeesTab==='directory'&&state\.ttAttendance\?\.access\?\.employees&&\s*timeTrackerEmployeeDirectoryRefreshReady\(\)&&!ttEmployeeDirectoryInFlight\)\s*void refreshTimeTrackerEmployeeDirectory\(\{onEntry:true\}\);\s*else await loadTimeTracker\(\);/);
+ assert.match(entry,/if\(next==='employees'&&!canViewTimeTrackerEmployees\(state\.ttAttendance\.access\)\)return;/);
  assert.match(app,/requiresDetail=next!=='clock'&&state\.ttAttendance\?\.clockOnly===true/);
  assert.match(app,/case 'tt-employees-refresh'/);
  assert.match(app,/ttEmployeesSearch/);
