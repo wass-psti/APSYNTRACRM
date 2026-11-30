@@ -16235,4 +16235,4 @@ watchWorkspacePreference({onChange:change=>void reconcileWorkspacePreferenceChan
 // Register public static caching only after the signed startup promise settles.
 // A worker/module failure cannot block initialization or make startup fatal.
 void boot().then(()=>import('./static-cache-registration.js').then(
- module=>module.registerStaticCache()).catch(()=>{})).catch(()=>{});
+ module=>module.registerStaticCache({enabled:false})).catch(()=>{})).catch(()=>{});
