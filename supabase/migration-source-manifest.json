@@ -2625,6 +2625,13 @@
       "file": "20261130093737_cp_native_access_split_02d2_effective_entry.sql",
       "bytes": 23973,
       "sha256": "f0fe62150dea4da2cc83480bad89ff0d2c80742886878abdaf07aee7a14f8637"
+    },
+    {
+      "version": "20261130102031",
+      "name": "cp_native_access_split_02d4_additional_canonical_boards",
+      "file": "20261130102031_cp_native_access_split_02d4_additional_canonical_boards.sql",
+      "bytes": 11494,
+      "sha256": "d84934b2f5488bb1aa48c3012fc07129927719f0bec214f5518c8a8c5218719a"
     }
   ],
   "applied_only": [
