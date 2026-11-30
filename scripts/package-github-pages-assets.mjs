@@ -6,7 +6,7 @@
  * is copied to the Pages artifact root, preserving the existing project-site URL.
  */
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,7 +25,6 @@ assert.ok(existsSync(join(source, 'index.html')), 'Missing packaged frontend ent
 assert.ok(existsSync(join(source, 'paseo/index.html')), 'Missing packaged Paseo entry point');
 
 rmSync(output, { recursive: true, force: true });
-mkdirSync(output, { recursive: true });
 cpSync(source, output, { recursive: true, dereference: false });
 writeFileSync(join(output, '.nojekyll'), '');
 
