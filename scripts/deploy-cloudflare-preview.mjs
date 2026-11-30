@@ -1,4 +1,4 @@
-/** Deploy only the approved existing Watchdog production Worker. Legacy script filename retained for CI compatibility. */
+/** Manual production deployment for the existing Watchdog Worker. Historical filename retained for workflow compatibility. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';

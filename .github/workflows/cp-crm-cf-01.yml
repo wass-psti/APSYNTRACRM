@@ -1,4 +1,4 @@
-name: CP-CRM-CF-01 Watchdog production validation and delivery
+name: CP-CRM-CF-01 Watchdog production validation (manual Wrangler release)
 on:
   push:
     branches: [main]
@@ -13,7 +13,8 @@ on:
       - 'service-worker.js'
       - 'frontend/**'
       - 'paseo/**'
-  # Deployment follows the exact successful full CRM validation run, not a moving main ref.
+  # Read-only release packaging may follow successful validation on main.
+  # Production deployment is manual through Wrangler; see docs/CP-CRM-MANUAL-WRANGLER-DEPLOYMENT.md.
   workflow_run:
     workflows: ["APSYNTRA CRM Frontend Validation"]
     types: [completed]
@@ -124,61 +125,3 @@ jobs:
           BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable' >&2; exit 1; }
           CHROME_BIN="$BROWSER" node scripts/verify-pages-service-worker-retirement.mjs
-  deploy-production:
-    # Production rebinding explicitly approved in CP-CRM-CF-02A.4; old preview variable stays false.
-    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main' && vars.CF_WATCHDOG_PRODUCTION_AUTO_DEPLOY == 'true' }}
-    needs: static-release
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    concurrency:
-      group: apsyntracrm-cloudflare-production
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.release_sha || github.sha }}
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Verify release and migration manifest after full CRM CI
-        env:
-          VALIDATED_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$VALIDATED_SHA"
-          node scripts/verify-migration-source-manifest.mjs
-          node -e 'const c=JSON.parse(require("fs").readFileSync("wrangler.jsonc","utf8")); if(c.name!=="apsyntracrm"||c.account_id!=="521910d64f92c18a0e6e3eb1b2e93c71") throw Error("Release does not target existing Watchdog production Worker")'
-      - uses: actions/download-artifact@v4
-        with:
-          name: apsyntracrm-cloudflare-production
-          path: .cloudflare-build/
-      - name: Check exact revision is still current main
-        id: current
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          # Repository may be private. The existing contents: read token is
-          # scoped to this step; checkout credentials remain nonpersistent.
-          current="$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq '.object.sha')"
-          [[ "$current" =~ ^[0-9a-f]{40}$ ]]
-          if [ "$current" = "$(git rev-parse HEAD)" ]; then
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Superseded commit; skipping deployment"
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Deploy only the validated production artifact
-        if: steps.current.outputs.deploy == 'true'
-        env:
-          CLOUDFLARE_ACCOUNT_ID: 521910d64f92c18a0e6e3eb1b2e93c71
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_WATCHDOG_PREVIEW_API_TOKEN }}
-        run: |
-          test -n "$CLOUDFLARE_API_TOKEN"
-          node scripts/deploy-cloudflare-preview.mjs
-      - name: Verify actual hosted release
-        if: steps.current.outputs.deploy == 'true'
-        run: bash scripts/verify-cloudflare-preview.sh https://apsyntracrm.watchdog-521.workers.dev

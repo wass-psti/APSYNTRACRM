@@ -10,6 +10,10 @@
   },
   "scripts": {
     "build:auth-vendor": "node scripts/build-supabase-auth-vendor.mjs",
+    "build:cloudflare:production": "node scripts/verify-pages-source.mjs && npm run build:auth-vendor && node --check scripts/package-cloudflare-assets.mjs && node scripts/package-cloudflare-assets.mjs && test -f .cloudflare-build/APSYNTRACRM/index.html && test ! -e .cloudflare-build/APSYNTRACRM/service-worker.js && test ! -e .cloudflare-build/APSYNTRACRM/supabase && test ! -e .cloudflare-build/APSYNTRACRM/scripts && test ! -e .cloudflare-build/APSYNTRACRM/docs",
+    "verify:cloudflare:local": "bash scripts/verify-cloudflare-preview.sh http://127.0.0.1:8791",
+    "deploy:cloudflare:production": "node scripts/deploy-cloudflare-preview.mjs",
+    "verify:cloudflare:production": "bash scripts/verify-cloudflare-preview.sh https://apsyntracrm.watchdog-521.workers.dev",
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",

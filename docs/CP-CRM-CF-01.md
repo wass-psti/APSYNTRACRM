@@ -1,3 +1,11 @@
+## Current production deployment model
+
+**Current operating procedure (2026-11-30):** production releases are performed manually with the existing Wrangler deployment script. GitHub Actions remains paused, and the historical CI production-deployment job has been removed. The repository, validation workflows, Cloudflare Worker and deployment history remain intact.
+
+Use [CP-CRM-MANUAL-WRANGLER-DEPLOYMENT.md](CP-CRM-MANUAL-WRANGLER-DEPLOYMENT.md) for the current release procedure. Earlier preview/CI references below are historical checkpoint evidence and are not current production deployment instructions.
+
+---
+
 # CP-CRM-CF-01 — Cloudflare parallel frontend
 
 GitHub Pages remains the current frontend. The separate Cloudflare target is
