@@ -15780,6 +15780,8 @@ root.addEventListener('change',event=>{
  }
  if(target?.id==='tt-ot-attendance-record'){
   state.ttOtDraft={...state.ttOtDraft,attendanceRecordId:target.value||''};
+  render();
+  root.querySelector('#tt-ot-attendance-record')?.focus({preventScroll:true});
  }
 });
 root.addEventListener('invalid',event=>{
