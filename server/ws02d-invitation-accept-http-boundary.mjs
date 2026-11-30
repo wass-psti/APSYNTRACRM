@@ -4,7 +4,7 @@
  * verified signed DB context, not a privileged service-role substitute.
  * Not mounted or enabled on production; contains no project credentials.
  */
-const ORIGIN='https://wass-psti.github.io';
+const ORIGIN='https://apsyntracrm.watchdog-521.workers.dev';
 const TOKEN=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[0-9a-f]{64}$/;
 const JWT=/^[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
