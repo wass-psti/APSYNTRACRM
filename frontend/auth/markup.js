@@ -4,6 +4,7 @@
  * @typedef {{message?:string,notice?:string,year?:number,mode?:string,resetReady?:boolean,emailValue?:string,requestAlias?:string,requestReceivedUrl?:string}} AuthMarkupOptions
  */
 import {formSubmitAction,FORM_SUBMIT_RECIPIENT_ALIAS,REQUEST_RECEIVED_URL} from '../request-access.js';
+import {PASSWORD_MIN_LENGTH,PASSWORD_MAX_LENGTH} from './password-policy.js';
 const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,
  char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 /** @param {AuthMarkupOptions} options */
@@ -48,9 +49,9 @@ export function renderAuthMarkup({message='',notice='',year=new Date().getFullYe
       <button type="submit" class="primary wide auth-submit">Send recovery instructions</button>
      </form>`;
  const resetForm=`<form id="reset-form" aria-describedby="reset-guidance">
-      <p id="reset-guidance" class="auth-form-explanation">Choose a new password with at least 12 characters, one letter, and one number. A verified recovery link is required.</p>
-      <div class="field"><label for="reset-password">New password</label><div class="password-wrap"><input id="reset-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="72" required placeholder="New password" ${resetReady?'':'disabled'}/><button type="button" class="eye-btn" data-action="toggle-password" data-password-target="reset-password" aria-controls="reset-password" aria-label="Show password" aria-pressed="false" ${resetReady?'':'disabled'}>Show</button></div></div>
-      <div class="field"><label for="reset-confirm">Confirm new password</label><div class="password-wrap"><input id="reset-confirm" name="confirmation" type="password" autocomplete="new-password" minlength="12" maxlength="72" required placeholder="Repeat new password" ${resetReady?'':'disabled'}/><button type="button" class="eye-btn" data-action="toggle-password" data-password-target="reset-confirm" aria-controls="reset-confirm" aria-label="Show password" aria-pressed="false" ${resetReady?'':'disabled'}>Show</button></div></div>
+      <p id="reset-guidance" class="auth-form-explanation">Choose a new password with at least ${PASSWORD_MIN_LENGTH} characters, one letter, and one number. A verified recovery link is required.</p>
+      <div class="field"><label for="reset-password">New password</label><div class="password-wrap"><input id="reset-password" name="password" type="password" autocomplete="new-password" minlength="${PASSWORD_MIN_LENGTH}" maxlength="${PASSWORD_MAX_LENGTH}" required placeholder="New password" ${resetReady?'':'disabled'}/><button type="button" class="eye-btn" data-action="toggle-password" data-password-target="reset-password" aria-controls="reset-password" aria-label="Show password" aria-pressed="false" ${resetReady?'':'disabled'}>Show</button></div></div>
+      <div class="field"><label for="reset-confirm">Confirm new password</label><div class="password-wrap"><input id="reset-confirm" name="confirmation" type="password" autocomplete="new-password" minlength="${PASSWORD_MIN_LENGTH}" maxlength="${PASSWORD_MAX_LENGTH}" required placeholder="Repeat new password" ${resetReady?'':'disabled'}/><button type="button" class="eye-btn" data-action="toggle-password" data-password-target="reset-confirm" aria-controls="reset-confirm" aria-label="Show password" aria-pressed="false" ${resetReady?'':'disabled'}>Show</button></div></div>
       <button type="submit" class="primary wide auth-submit" ${resetReady?'':'disabled'}>Update password</button>
       ${resetReady?'':'<p class="auth-form-explanation" role="alert">Your recovery link is unavailable or expired. Request a new link.</p>'}
      </form>`;
