@@ -1157,9 +1157,13 @@ BEGIN
  ($old$LEFT JOIN public.profiles submitter ON submitter.id=r.submitted_by$old$,
   $new$LEFT JOIN public.profiles submitter ON submitter.id=r.submitted_by
  LEFT JOIN public.profiles decision_actor ON decision_actor.id=r.decided_by$new$),
- ('''submittedByName'',CASE WHEN v_ot_approver OR v_bootstrap THEN COALESCE(submitter.display_name,''TimeTracker administrator'') ELSE NULL END,',
+ ('''submittedByName'',CASE WHEN v_bootstrap OR
+    (v_manual_admin AND r.submission_source=''manual_admin'')
+    THEN COALESCE(submitter.display_name,''TimeTracker administrator'') ELSE NULL END,',
   '''submittedByName'',CASE WHEN r.submitted_by IS NOT NULL THEN COALESCE(submitter.display_name,''TimeTracker member'') ELSE NULL END,'),
- ('''decidedBy'',CASE WHEN v_ot_approver OR v_bootstrap THEN r.decided_by::text ELSE NULL END',
+ ('''decidedBy'',CASE WHEN v_bootstrap OR
+    (v_manual_admin AND r.submission_source=''manual_admin'')
+    THEN r.decided_by::text ELSE NULL END',
   '''decidedBy'',CASE WHEN v_ot_approver OR v_bootstrap THEN r.decided_by::text ELSE NULL END,
   ''decidedByName'',CASE WHEN r.decided_by IS NOT NULL THEN COALESCE(decision_actor.display_name,''Reviewer unavailable'') ELSE NULL END'),
  ('''canEditDecision'',',
