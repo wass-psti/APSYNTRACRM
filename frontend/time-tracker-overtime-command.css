@@ -785,3 +785,16 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-overtime
 #app .aps-board-shell .tt-native .tt-overtime-command .tt-ot-attendance-warning{
  background:#fff7ed;border-color:#f1d8bd;color:#8a603d;
 }
+
+
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-overtime-command .tt-ot-form-grid select{
+ border-color:var(--crm-dark-border);background:var(--crm-dark-surface);color:var(--crm-dark-text);
+}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-overtime-command .tt-ot-attendance-selected,
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-overtime-command .tt-ot-attendance-warning{
+ border-color:var(--crm-dark-border);background:var(--crm-dark-raised);color:var(--crm-dark-text);
+}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-overtime-command .tt-ot-attendance-selected :is(strong,span),
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-overtime-command .tt-ot-attendance-selected small{
+ color:var(--crm-dark-muted);
+}
