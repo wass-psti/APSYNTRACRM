@@ -70,13 +70,20 @@ export function createManagement({ root, repository, signal, refresh, isBusy, ge
     } catch (err) {
       if (signal.aborted) return;
       error.textContent = (err.message || 'Save failed') + ' Check the latest records before retrying.';
-      // A failed receipt is never automatically replayed.
+      // A failed receipt is never automatically replayed. A terminal
+      // validation or permission rejection is safe to correct in the form.
+      if (!err.mayHaveCommitted && ['22023','42501','23514'].includes(err.code)) control.disabled = false;
     } finally {
       saving = false;
     }
   }
-  function addSave(label, work, message) {
-    const control = button(label, () => commit(control, work, message));
+  function addSave(label, validate, work, message) {
+    const control = button(label, () => {
+      error.textContent = '';
+      const invalid = validate();
+      if (invalid) { error.textContent = invalid; return; }
+      return commit(control, work, message);
+    });
     control.className = 'ttr-primary';
     footer.append(control);
     return control;
@@ -92,10 +99,10 @@ export function createManagement({ root, repository, signal, refresh, isBusy, ge
     for (const t of teams) { const option = node('option'); option.value = t; list.append(option); }
     team.setAttribute('list', list.id);
     content.append(list, node('p', 'Team is required by the existing roster contract. Select or enter a team.'));
-    addSave(existing ? 'Save changes' : 'Add Personnel', async () => {
-      if (!name.reportValidity() || !team.reportValidity()) throw new Error('Name and team are required.');
-      await repository.savePersonnel({ name: name.value, role: role.value, team: team.value }, existing);
-    }, existing ? 'Personnel updated.' : 'Personnel added.');
+    addSave(existing ? 'Save changes' : 'Add Personnel',
+      () => name.value.trim().length < 2 || team.value.trim().length < 2 ? 'Enter a name and team (at least two characters each).' : '',
+      () => repository.savePersonnel({ name: name.value, role: role.value, team: team.value }, existing),
+      existing ? 'Personnel updated.' : 'Personnel added.');
     name.focus();
   }
   function catalog() {
@@ -103,10 +110,8 @@ export function createManagement({ root, repository, signal, refresh, isBusy, ge
     const name = textField('Name', '', 300);
     const type = selectField('Type', TOOL_TYPES.map(t => [t,t]), 'Tool');
     const category = selectField('Category (optional)', [['','Uncategorized'], ...CATEGORIES.map(c => [c,c])], '');
-    addSave('Add to Catalog', async () => {
-      if (!name.reportValidity()) throw new Error('Name is required.');
-      await repository.createCatalog({name:name.value,itemType:type.value,category:category.value});
-    }, 'Catalog item added.');
+    addSave('Add to Catalog', () => name.value.trim() ? '' : 'Name is required.',
+      () => repository.createCatalog({name:name.value,itemType:type.value,category:category.value}), 'Catalog item added.');
     name.focus();
   }
   async function roles(search = '', offset = 0) {

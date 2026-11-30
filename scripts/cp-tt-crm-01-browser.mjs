@@ -74,7 +74,8 @@ try {
           const row={id:'t-added',...args.p_fields,stockQuantity:1,borrowedQuantity:0,version:1};
           data.tools.push(row);save();return row;
         }
-        if(name.endsWith('roles_page_v2'))return {items:[{user_id:'u2',display_name:'Fixture Employee',role:'USER',status:'active',enabled:true}],total:1,cursor:null,capability_matrix:{ADMIN:['admin'],LOGISTICS:['manage_tools'],USER:['view']}};
+        if(name.endsWith('roles_page_v2'))return {items:[{user_id:'u2',display_name:'Fixture Employee',role:data.moduleRole??'USER',status:'active',enabled:true,updated_at:'fixture-version'}],total:1,cursor:null,capability_matrix:{ADMIN:['admin'],LOGISTICS:['manage_tools'],USER:['view']}};
+        if(name.endsWith('roles_update_v2')){data.moduleRole=args.p_role;save();return {user_id:args.p_user_id,role:args.p_role,enabled:args.p_enabled};}
 
         if(name.endsWith('create_request_with_team_v2')){
           window.ttCalls++;
@@ -139,12 +140,18 @@ try {
   assert.deepEqual(errors,[]);
   await page.setViewportSize({width:1440,height:1000});
   await page.getByRole('button',{name:'+ Add Personnel',exact:true}).click();
+  await page.getByRole('button',{name:'Add Personnel',exact:true}).click();
+  await page.locator('[data-slot="management-error"]').filter({hasText:'Enter a name and team'}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Add Personnel',exact:true}).isEnabled(),true);
   await page.getByLabel('Full name',{exact:true}).fill('Fixture Added Person');
   await page.getByLabel('Team',{exact:true}).fill('Fixture Team');
   await page.getByRole('button',{name:'Add Personnel',exact:true}).click();
   await page.locator('[data-slot="notice"]').filter({hasText:'Personnel added.'}).waitFor();
   await page.locator('[data-item-id="p-added"]').waitFor();
   await page.getByRole('button',{name:'+ Add Catalog',exact:true}).click();
+  await page.getByRole('button',{name:'Add to Catalog',exact:true}).click();
+  await page.locator('[data-slot="management-error"]').filter({hasText:'Name is required.'}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Add to Catalog',exact:true}).isEnabled(),true);
   await page.locator('.ttr-management').getByLabel('Name',{exact:true}).fill('Fixture Added Tool');
   await page.getByRole('button',{name:'Add to Catalog',exact:true}).click();
   await page.locator('[data-slot="notice"]').filter({hasText:'Catalog item added.'}).waitFor();
@@ -152,6 +159,13 @@ try {
   await page.getByRole('button',{name:'Role Configuration',exact:true}).click();
   await page.getByText('Fixture Employee',{exact:true}).waitFor();
   assert.equal(await page.getByLabel('Role for Fixture Employee').inputValue(),'USER');
+  await page.getByLabel('Role for Fixture Employee').selectOption('LOGISTICS');
+  page.once('dialog',dialog=>dialog.accept());
+  await page.getByRole('button',{name:'Save role',exact:true}).click();
+  await page.locator('[data-slot="notice"]').filter({hasText:'Tool Traceability role updated.'}).waitFor();
+  await page.getByRole('button',{name:'Role Configuration',exact:true}).click();
+  await page.getByText('Fixture Employee',{exact:true}).waitFor();
+  assert.equal(await page.getByLabel('Role for Fixture Employee').inputValue(),'LOGISTICS');
   await page.locator('.ttr-management').getByRole('button',{name:'Close',exact:true}).click();
   assert.deepEqual(errors,[]);
   console.log('PASS: isolated management create flows and role assignment list');
