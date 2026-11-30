@@ -66,10 +66,16 @@ test('visible directory refresh is signed, scoped, read-only and does not overwr
  assert.match(poll,/state.ttView==='employees'/);
  assert.match(poll,/state.ttEmployeesTab==='directory'/);
  assert.match(poll,/!platformSyncEditInProgress\(\)/);
- assert.match(poll,/state.ttAttendance!==before/);
+ assert.match(poll,/state\.ttAttendance===before/);
+ assert.match(poll,/route===routeSerial&&run===state\.ttRunId&&state\.boardId===boardId/);
+ assert.match(poll,/actor===state\.context\?\.user_id&&workspace===state\.context\?\.workspace_id/);
+ assert.match(poll,/if\(!stillCurrent\(\)\)return;/);
  assert.match(poll,/fresh.workspaceId!==workspace/);
  assert.match(poll,/fresh.moduleRole!==before.access.moduleRole/);
  assert.match(poll,/state.ttAttendance=\{\.\.\.before,access:/);
- assert.doesNotMatch(poll,/loadTimeTracker\(|\.commit\(|\.mutate/);
+ assert.match(poll,/if\(onEntry\)await loadTimeTracker\(route\)/);
+ assert.match(poll,/if\(onEntry&&stillCurrent\(\)\)await loadTimeTracker\(route\)/);
+ assert.equal((poll.match(/loadTimeTracker\(/g)||[]).length,2,'full reads are restricted to the two guarded entry fallbacks');
+ assert.doesNotMatch(poll,/\.commit\(|\.mutate/);
  assert.match(app,/TT_EMPLOYEE_DIRECTORY_POLL_MS=30000/);
 });

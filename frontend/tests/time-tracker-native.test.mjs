@@ -912,7 +912,7 @@ test('Clock-only snapshot opens Log with honest loading feedback instead of part
  assert.match(html,/Loading attendance sessions…/);
  assert.doesNotMatch(html,/No authorized attendance sessions|tt-log-table|data-action="tt-log-admin-add"/);
  const app=readFileSync('frontend/app.js','utf8');
- assert.match(app,/if\(requiresDetail&&next==='log'\)render\(\);\s*if\(requiresDetail\)await loadTimeTracker\(\);/);
+ assert.match(app,/if\(requiresDetail&&\['log','employees'\]\.includes\(next\)\)render\(\);\s*if\(requiresDetail\)await loadTimeTracker\(\);/);
 });
 test('independent signed history reads are dispatched before awaiting the attendance state',()=>{
  const source=readFileSync('frontend/time-tracker-native.js','utf8');

@@ -33181,6 +33181,34 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell.aps-time-tracker-shell 
  #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-board.tt-employees-unified .tt-employee-role { white-space:normal;overflow-wrap:anywhere; }
 }
 
+
+/* Employees fills the signed TimeTracker content area without changing other views. */
+#app#app .shell .aps-time-tracker-shell .tt-native:has(.tt-application[data-tt-view="employees"]),
+#app#app .shell .aps-time-tracker-shell .tt-native .tt-application[data-tt-view="employees"] {
+  box-sizing:border-box;width:100%;max-width:none;min-width:0;margin-inline:0;
+}
+#app#app .shell .aps-time-tracker-shell .tt-application[data-tt-view="employees"] .tt-employees-board.tt-employees-unified {
+  box-sizing:border-box;width:100%;max-width:none;min-width:0;margin:0;padding:clamp(14px,2vw,24px);
+}
+#app#app .shell .aps-time-tracker-shell .tt-application[data-tt-view="employees"] .tt-employees-toolbar {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:10px;
+}
+#app#app .shell .aps-time-tracker-shell .tt-application[data-tt-view="employees"] .tt-employees-toolbar label,
+#app#app .shell .aps-time-tracker-shell .tt-application[data-tt-view="employees"] :is(#tt-employees-search,#tt-employees-department-filter) {
+  width:100%;max-width:none;min-width:0;
+}
+#app#app .shell .aps-time-tracker-shell .tt-application[data-tt-view="employees"] #tt-employees-search {
+  padding-inline-start:32px;
+}
+#app#app .shell .aps-time-tracker-shell .tt-application[data-tt-view="employees"] [data-tt-employees-count] {grid-column:1/-1;}
+#app#app .shell .aps-time-tracker-shell .tt-application[data-tt-view="employees"] :is(.tt-employees-table-wrap,.tt-departments-list,.tt-ojt-admin-people,.tt-ojt-attendance-list) {
+  max-height:none;min-width:0;
+}
+@media(max-width:620px){
+  #app#app .shell .aps-time-tracker-shell .tt-application[data-tt-view="employees"] .tt-employees-toolbar {grid-template-columns:minmax(0,1fr);}
+  #app#app .shell .aps-time-tracker-shell .tt-application[data-tt-view="employees"] .tt-employees-table-wrap {overflow-x:auto;}
+}
+
 /* CP-TT-CLOCK-STATE — verified idle/active visual hierarchy and Work Plan. */
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact { --tt-session-data:#E6F1FB;--tt-session-ink:#0b3157;--tt-session-label:#174e86; }
 #app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-time-dashboard .tt-clock-hero { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px;position:relative; }
