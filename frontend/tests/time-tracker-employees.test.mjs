@@ -118,7 +118,7 @@ test('the menu refreshes on open and search never fetches raw Supabase Auth acco
  assert.match(entry,/if\(next==='employees'&&!requiresDetail\)\{/);
  assert.match(entry,/if\(state\.ttEmployeesTab==='directory'&&state\.ttAttendance\?\.access\?\.employees&&\s*timeTrackerEmployeeDirectoryRefreshReady\(\)&&!ttEmployeeDirectoryInFlight\)\s*void refreshTimeTrackerEmployeeDirectory\(\{onEntry:true\}\);\s*else await loadTimeTracker\(\);/);
  assert.match(entry,/if\(next==='employees'&&!canViewTimeTrackerEmployees\(state\.ttAttendance\.access\)\)return;/);
- assert.match(app,/requiresDetail=next!=='clock'&&state\.ttAttendance\?\.clockOnly===true/);
+ assert.match(app,/requiresDetail=next!=='clock'&&state\.ttAttendance\?\.ojtRoster\?\.mode!=='SHARED_LOGIN'&&state\.ttAttendance\?\.clockOnly===true/);
  assert.match(app,/case 'tt-employees-refresh'/);
  assert.match(app,/ttEmployeesSearch/);
  assert.match(app,/id==='tt-employees-search'/);

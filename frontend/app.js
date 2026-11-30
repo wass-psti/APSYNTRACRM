@@ -212,7 +212,7 @@ import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
 import {FundTrackerNativeClient} from './fund-tracker-native.js';
 import {renderFundTrackerNative} from './fund-tracker-ui.js';
 import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,fundTrackerRecordHref} from './fund-tracker-application.js';
-import {renderTimeTrackerNative,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js';
+import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js';
 import {isTimeTrackerHomeNoteRequired,createTimeTrackerWorkNoteDraft} from './time-tracker-offsite-note.js';
 import {mountTimeTrackerPixi,stopTimeTrackerPixi} from './time-tracker-pixi-scene.js';
 import {startSelectExperience} from './select-experience.js';
@@ -2060,6 +2060,11 @@ async function switchAppOjtIdentity(){
  clearTimeTrackerOjtSelection();
  state.ttAttendance=null;state.ttBusy=false;state.ttReadLoading=false;
  state.ttOtDraft={};state.ttOtModalOpen=false;state.ttLogExpandedIds=[];state.ttLogSelectedIds=[];
+ state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorHistory=[];state.ttMonitorBusy=false;state.ttMonitorError='';
+ state.ttReportFilters={...TT_REPORT_DEFAULT_FILTERS};state.ttLogFilters={...TT_LOG_DEFAULT_FILTERS};
+ state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtExpandedRequestIds=[];
+ state.ttView='clock';state.ttOverviewFilters={search:'',location:'all',department:'all',status:'all',sort:'newest'};
+ state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';
  ttWorkNoteDraft.clear();
  ojtIdentityGate.reset({forget:true});
  await prepareAppOjtGate();
@@ -2099,6 +2104,10 @@ function timeTrackerOjtAdminScope(){
   state.view!=='board'||state.tab!=='attendance'||state.ttView!=='employees')return null;
  return {userId:a.userId,workspaceId:a.workspaceId,boardId:a.boardId};
 }
+function timeTrackerDisplaySnapshot(){
+ if(!isSharedOjtActor())return state.ttAttendance;
+ return projectTimeTrackerOjtView(state.ttAttendance,state.ttOjtSelected,state.ttOjtSnapshot);
+}
 function renderTimeTrackerApplication(){
  // Keep the last signed attendance snapshot visible during refresh. Route
  // changes clear the snapshot before loading, so this only retains same-route data.
@@ -2108,7 +2117,7 @@ function renderTimeTrackerApplication(){
   displayName:name(),referenceShell:state.ttStandalone===true,
   ojtSelected:timeTrackerOjtScope()?state.ttOjtSelected:null,
   ojtAttendance:timeTrackerOjtScope()?state.ttOjtSnapshot:null,
-  ojtBusy:state.ttOjtBusy||state.ttOjtPending,
+  ojtBusy:state.ttOjtBusy,ojtPending:state.ttOjtPending,
   ojtError:state.ttOjtError,ojtSuccess:state.ttOjtSuccess,
   ojtGeoProgress:state.ttOjtGeoProgress||'',
   ojtLocationSelection:state.ttOjtLocationSelection||'Office-Base Duty',
@@ -5329,7 +5338,8 @@ async function loadTimeTracker(seq=routeSerial,nativeContext=null){
   if(run===state.ttRunId&&seq===routeSerial&&auth.isSignedIn&&
     state.context?.user_id===identity&&state.context?.workspace_id===ws)
    {state.ttAttendance=snapshot;
-    if(['SHARED_LOGIN','SHARED_DISABLED','SERVICE_UNAVAILABLE','SETUP_REQUIRED'].includes(snapshot.ojtRoster?.mode))
+    if(['SHARED_DISABLED','SERVICE_UNAVAILABLE','SETUP_REQUIRED'].includes(snapshot.ojtRoster?.mode)||
+     (snapshot.ojtRoster?.mode==='SHARED_LOGIN'&&['employees','team','gps'].includes(state.ttView)))
      state.ttView='clock';
     if(state.ttView==='employees'&&(snapshot?.status!=='VERIFIED_READ'||!canViewTimeTrackerEmployees(snapshot.access))){
      state.ttView='clock';state.ttEmployeesTab='directory';state.ttEmployeesSearch='';state.ttEmployeesDepartment='';
@@ -5445,7 +5455,7 @@ async function openTimeTrackerAdminEditor(recordIds,mode='single',{timeOnly=fals
   const scope=timeTrackerOjtLogAdminScope();
   const preview=state.ttAttendance?.ojtAdminAttendance?.records?.find(row=>'ojt:'+row.id===ids[0]);
   if(!scope||mode!=='single'||ids.length!==1||!preview||
-     !timeTrackerLogRowsForSnapshot(state.ttAttendance).some(row=>row.isOjt&&row.id===ids[0])){
+     !timeTrackerLogRowsForSnapshot(timeTrackerDisplaySnapshot()).some(row=>row.isOjt&&row.id===ids[0])){
    state.ttLogAdminError='Select one authorized intern attendance record.';render();return;
   }
   const identity=scope.userId,boardId=scope.boardId,seq=routeSerial;
@@ -5647,7 +5657,7 @@ function deleteTimeTrackerAdminRecords(recordIds){
  const ids=[...new Set(recordIds||[])];
  if(ids.some(id=>String(id).startsWith('ojt:'))){
   const scope=timeTrackerOjtLogAdminScope();
-  const row=timeTrackerLogRowsForSnapshot(state.ttAttendance).find(r=>
+  const row=timeTrackerLogRowsForSnapshot(timeTrackerDisplaySnapshot()).find(r=>
    r.isOjt&&r.id===ids[0]);
   if(!scope||ids.length!==1||!row){
    state.ttLogAdminError='Select one authorized intern attendance record.';render();return;
@@ -6000,6 +6010,7 @@ async function verifyTimeTrackerAttendance(){
  }
 }
 async function submitTimeTrackerAction(form,actionName){
+ if(state.ttAttendance?.ojtRoster?.mode==='SHARED_LOGIN')return;
  // Capture the live textarea before any validation or GPS-triggered rerender.
  // Retain exact whitespace for editing; only the payload is trimmed.
  if(actionName==='clock-in'&&form?.querySelector('#tt-note'))
@@ -11099,14 +11110,15 @@ async function action(name,button){
  }
  case 'tt-ojt-clock':{
   const scope=timeTrackerOjtScope(),selected=state.ttOjtSelected;
-  if(!scope||!selected||state.ttOjtBusy||state.ttOjtPending||
+  if(!scope||!selected||state.ttOjtBusy||state.ttOjtPending||state.ttBusy||
+   currentAppOjtIdentity()?.id!==selected.id||state.ttOjtSnapshot?.internId!==selected.id||
    state.ttAttendance?.status!=='VERIFIED_READ')break;
   const active=state.ttOjtSnapshot?.active||null,action=active?'clock-out':'clock-in';
-  const locationValue=active?.location||String(document.getElementById('tt-ojt-location')?.value||'');
-  const note=active||locationValue!=='Offsite (Home)'?'':String(document.getElementById('tt-ojt-note')?.value||'').trim();
+  const locationValue=active?.location||String(document.getElementById('tt-location')?.value||'');
+  const note=active||locationValue!=='Offsite (Home)'?'':String(document.getElementById('tt-note')?.value||'').trim();
   if(!active)state.ttOjtLocationSelection=locationValue;
   if(action==='clock-in')ttWorkNoteDraft.write(timeTrackerWorkNoteScope(selected.id),
-   document.getElementById('tt-ojt-note')?.value||'');
+   document.getElementById('tt-note')?.value||'');
   if(action==='clock-in'&&locationValue==='Offsite (Home)'&&!note){
    state.ttOjtError='Work Plan is required for Offsite (Home).';render();break;
   }
@@ -11122,21 +11134,24 @@ async function action(name,button){
      }
     }
    });
-   state.ttOjtGeoProgress='';
-   if(!timeTrackerOjtScope()||state.ttOjtSelected!==selected)
+   if(!timeTrackerOjtScope()||state.ttOjtSelected!==selected||currentAppOjtIdentity()?.id!==selected.id)
     throw Error('Identity changed before location capture');
+   state.ttOjtGeoProgress='';
    // Unknown write outcomes require a fresh signed snapshot, never replay.
    state.ttOjtPending=true;
    await timeTrackerOjt.commit(scope,selected.id,{
     action,recordId:active?.id||null,location:locationValue,geo,workNote:note
    });
-   state.ttOjtSnapshot=await timeTrackerOjtSnapshotWithShared(scope,selected.id);
+   const fresh=await timeTrackerOjtSnapshotWithShared(scope,selected.id);
+   if(state.ttOjtSelected!==selected||currentAppOjtIdentity()?.id!==selected.id||!timeTrackerOjtScope())break;
+   state.ttOjtSnapshot=fresh;
    state.ttOjtPending=false;
    if(action==='clock-in')ttWorkNoteDraft.clear(timeTrackerWorkNoteScope(selected.id));
    state.ttOjtSuccess=action==='clock-in'?
     'Clock in successfully recorded for '+selected.name+'.':
     'Clock out successfully recorded for '+selected.name+'.';
   }catch(err){
+   if(state.ttOjtSelected!==selected||currentAppOjtIdentity()?.id!==selected.id)break;
    const gpsHelp={
     TT_GEO_DENIED:'Browser location permission is blocked. Allow Location for this site in browser settings and retry. No attendance request was sent.',
     TT_GEO_TIMEOUT:'GPS timed out. Keep this page open, enable device location and Wi-Fi, move near a window, then retry. No attendance request was sent.',
@@ -11146,7 +11161,7 @@ async function action(name,button){
    state.ttOjtError=state.ttOjtPending?
     'Attendance result is uncertain. Use Refresh to verify the record before trying again.':
     (gpsHelp[err?.code]||errorMessage(err));
-  }finally{state.ttOjtBusy=false;state.ttOjtGeoProgress='';render();}
+  }finally{if(state.ttOjtSelected===selected){state.ttOjtBusy=false;state.ttOjtGeoProgress='';render();}}
   break;
  }
  case 'tt-ojt-group-enable':
@@ -11202,7 +11217,7 @@ async function action(name,button){
   }
   break;
  }
- case 'tt-refresh':{if(!state.ttBusy&&!state.ttLogAdminBusy){const team=state.ttView==='team',gps=state.ttView==='gps',log=state.ttView==='log';await loadTimeTracker();if(team&&state.roleVerified===true&&state.ttAttendance?.status==='VERIFIED_READ')await loadTimeTrackerTeam();if(gps&&state.ttAttendance?.status==='VERIFIED_READ')await loadTimeTrackerGps();if(log&&state.ttAttendance?.status==='VERIFIED_READ')await loadTimeTrackerLogGps();}break;}
+ case 'tt-refresh':{if(!state.ttBusy&&!state.ttOjtBusy&&!state.ttLogAdminBusy){const team=state.ttView==='team',gps=state.ttView==='gps',log=state.ttView==='log';await loadTimeTracker();if(team&&state.roleVerified===true&&state.ttAttendance?.status==='VERIFIED_READ')await loadTimeTrackerTeam();if(gps&&state.ttAttendance?.status==='VERIFIED_READ')await loadTimeTrackerGps();if(log&&state.ttAttendance?.status==='VERIFIED_READ')await loadTimeTrackerLogGps();}break;}
  case 'tt-employees-department-edit':{
    if(state.ttBusy||state.ttView!=='employees'||state.ttAttendance?.status!=='VERIFIED_READ'||
       !['System Admin','IT Administrator'].includes(state.ttAttendance.access.moduleRole)||
@@ -11352,9 +11367,11 @@ async function action(name,button){
   await loadTimeTracker();break;
  }
  case 'tt-tab':{
-  if(state.ttBusy||state.ttLogAdminBusy||state.ttLogAdminEditor||state.view!=='board'||state.tab!=='attendance'||
+  if(state.ttBusy||state.ttOjtBusy||state.ttOjtPending||state.ttLogAdminBusy||state.ttLogAdminEditor||state.view!=='board'||state.tab!=='attendance'||
      state.ttAttendance?.status!=='VERIFIED_READ')return;
   const next=button.dataset.target;
+  if(state.ttAttendance?.ojtRoster?.mode==='SHARED_LOGIN'&&
+   (!state.ttOjtSelected||state.ttOjtSnapshot?.internId!==state.ttOjtSelected.id||['employees','team','gps'].includes(next)))return;
   if(!['overview','clock','employees','log','reports','calendar','ot','hours','team','monitor','gps'].includes(next))return;
   if(next==='gps'&&state.roleVerified!==true&&state.ttAttendance.access?.moduleRole!=='Supervisor')return;
   if(next==='team'&&state.roleVerified!==true)return;
@@ -11366,7 +11383,7 @@ async function action(name,button){
   state.ttView=next;
   saveTimeTrackerViewPreference(timeTrackerViewStorage(),timeTrackerWorkNoteScope()||{},next);
   // Hydrate secondary views before displaying controls that require full signed data.
-  const requiresDetail=next!=='clock'&&state.ttAttendance?.clockOnly===true;
+  const requiresDetail=next!=='clock'&&state.ttAttendance?.ojtRoster?.mode!=='SHARED_LOGIN'&&state.ttAttendance?.clockOnly===true;
   // Show the destination immediately while its first complete signed data is fetched.
   if(requiresDetail&&['log','employees'].includes(next))render();
   if(requiresDetail)await loadTimeTracker();
@@ -11413,7 +11430,7 @@ async function action(name,button){
  case 'tt-log-open-detail':{
   if(state.view!=='board'||state.tab!=='attendance'||state.ttView!=='log'||
      state.ttAttendance?.status!=='VERIFIED_READ'||state.ttLogAdminEditor)return;
-  const rows=timeTrackerLogRowsForSnapshot(state.ttAttendance);
+  const rows=timeTrackerLogRowsForSnapshot(timeTrackerDisplaySnapshot());
   const id=button.dataset.recordId;
   const selectedRow=rows.find(r=>r.id===id);
   if(!selectedRow)return;
@@ -11467,7 +11484,7 @@ async function action(name,button){
  case 'tt-log-detail-toggle-select':{
   if(!timeTrackerAdminLogReady()||state.ttAttendance.access.moduleRole!=='System Admin'||state.ttLogAdminBusy)return;
   const id=button.dataset.recordId;
-  const record=timeTrackerLogRowsForSnapshot(state.ttAttendance).find(row=>row.id===id);
+  const record=timeTrackerLogRowsForSnapshot(timeTrackerDisplaySnapshot()).find(row=>row.id===id);
   if(!state.ttLogExpandedIds.includes(id)||!record)return;
   if(record.isOjt){
    if(state.ttLogSelectedIds.includes(id)){
@@ -11492,7 +11509,7 @@ async function action(name,button){
  case 'tt-log-row-select':{
   if(!timeTrackerAdminLogReady()||state.ttAttendance.access.moduleRole!=='System Admin'||state.ttLogAdminBusy)return;
   const id=button.dataset.recordId;
-  const record=timeTrackerLogRowsForSnapshot(state.ttAttendance).find(r=>r.id===id);
+  const record=timeTrackerLogRowsForSnapshot(timeTrackerDisplaySnapshot()).find(r=>r.id===id);
   if(!record)return;
   if(record.isOjt){
    state.ttLogSelectedIds=state.ttLogSelectedIds.includes(id)?[]:[id];
@@ -11529,7 +11546,7 @@ async function action(name,button){
    if(next.period!=='all')next.date='';
   }
   state.ttLogFilters=next;
-  const visible=new Set(filterTimeTrackerLogRows(timeTrackerLogRowsForSnapshot(state.ttAttendance),next).map(r=>r.id));
+  const visible=new Set(filterTimeTrackerLogRows(timeTrackerLogRowsForSnapshot(timeTrackerDisplaySnapshot()),next).map(r=>r.id));
   state.ttLogSelectedIds=state.ttLogSelectedIds.filter(id=>visible.has(id));
   state.ttLogExpandedIds=[];
   render();
@@ -11599,7 +11616,7 @@ async function action(name,button){
  }
  case 'tt-log-admin-manual-clock-out':{
   if(!timeTrackerAdminLogReady()||state.ttAttendance.access.moduleRole!=='System Admin'||
-     !timeTrackerLogRowsForSnapshot(state.ttAttendance).some(row=>row.id===button.dataset.recordId&&row.status==='Active'&&!row.clockOut))return;
+     !timeTrackerLogRowsForSnapshot(timeTrackerDisplaySnapshot()).some(row=>row.id===button.dataset.recordId&&row.status==='Active'&&!row.clockOut))return;
   await openTimeTrackerAdminEditor([button.dataset.recordId],'single',{manualClockout:true});break;
  }
  case 'tt-log-admin-correct-time':{
@@ -11659,13 +11676,14 @@ async function action(name,button){
  }
  case 'tt-overview-export':{
   if(state.ttBusy||state.ttView!=='overview'||
-     state.ttAttendance?.status!=='VERIFIED_READ'||!state.ttAttendance.overview)return;
-  const rows=filterTimeTrackerOverviewRows(state.ttAttendance.overview.rows,state.ttOverviewFilters);
+     state.ttAttendance?.status!=='VERIFIED_READ'||!timeTrackerDisplaySnapshot()?.overview)return;
+  const overview=timeTrackerDisplaySnapshot().overview;
+  const rows=filterTimeTrackerOverviewRows(overview.rows,state.ttOverviewFilters);
   if(!rows.length)return;
   const blob=new Blob([timeTrackerOverviewCsv(rows)],{type:'text/csv;charset=utf-8'});
   const url=URL.createObjectURL(blob);
   try{const link=document.createElement('a');link.href=url;
-    link.download='timetracker-authorized-overview-'+state.ttAttendance.overview.day+'.csv';
+    link.download='timetracker-authorized-overview-'+overview.day+'.csv';
     link.click();
   }finally{URL.revokeObjectURL(url);}
   break;
@@ -11673,7 +11691,7 @@ async function action(name,button){
  case 'tt-log-export':{
   if(state.ttBusy||state.ttView!=='log'||state.view!=='board'||
      state.tab!=='attendance'||state.ttAttendance?.status!=='VERIFIED_READ')return;
-  const rows=filterTimeTrackerLogRows(timeTrackerLogRowsForSnapshot(state.ttAttendance),state.ttLogFilters);
+  const rows=filterTimeTrackerLogRows(timeTrackerLogRowsForSnapshot(timeTrackerDisplaySnapshot()),state.ttLogFilters);
   if(!rows.length)return;
   const blob=new Blob([timeTrackerLogCsv(rows)],{type:'text/csv;charset=utf-8'});
   const url=URL.createObjectURL(blob);
@@ -11686,7 +11704,7 @@ async function action(name,button){
   if(state.view!=='board'||state.tab!=='attendance'||state.ttView!=='reports'||
      state.ttAttendance?.status!=='VERIFIED_READ'||state.ttBusy)return;
   const records=filterTimeTrackerReportRows(
-   state.ttAttendance.log?.rows||state.ttAttendance.records,
+   timeTrackerDisplaySnapshot()?.log?.rows||timeTrackerDisplaySnapshot()?.records||[],
    {period:state.ttReportPeriod,filters:state.ttReportFilters}
   );
   if(!records.length)return;
@@ -11914,6 +11932,7 @@ async function action(name,button){
    return;
   }
   if(isFiling){
+   if(state.ttAttendance?.ojtRoster?.mode==='SHARED_LOGIN')return;
    const manual=name==='tt-ot-manual-open';
    const filing=timeTrackerOtFilingAvailability(state.ttAttendance.access,state.ttBusy,manual);
    if(!filing.canOpen){toast(filing.reason,true);return;}
@@ -15015,7 +15034,7 @@ root.addEventListener('change',event=>{
   const next={...TT_LOG_DEFAULT_FILTERS,...state.ttLogFilters,date,period:'all',start:'',end:''};
   if(next.view==='today')next.view='all';
   state.ttLogFilters=next;
-  const visible=new Set(filterTimeTrackerLogRows(timeTrackerLogRowsForSnapshot(state.ttAttendance),next).map(r=>r.id));
+  const visible=new Set(filterTimeTrackerLogRows(timeTrackerLogRowsForSnapshot(timeTrackerDisplaySnapshot()),next).map(r=>r.id));
   state.ttLogSelectedIds=state.ttLogSelectedIds.filter(id=>visible.has(id));
   state.ttLogExpandedIds=[];
   render();
@@ -15051,6 +15070,10 @@ root.addEventListener('change',event=>{
   }
  }
  if(event.target.id==='tt-location'){
+  if(timeTrackerOjtScope()&&state.ttOjtSelected){
+   state.ttOjtLocationSelection=String(event.target.value||'Office-Base Duty');
+   event.target.blur?.();render();return;
+  }
   saveTimeTrackerLocationPreference(typeof localStorage==='undefined'?null:localStorage,{
    userId:state.context?.user_id,workspaceId:state.context?.workspace_id
   },event.target.value);
@@ -15353,6 +15376,7 @@ root.addEventListener('submit',event=>{
  }
  if(event.target.id==='tt-ot-form'){
   event.preventDefault();
+  if(state.ttAttendance?.ojtRoster?.mode==='SHARED_LOGIN')return;
   if(state.view!=='board'||state.tab!=='attendance'||state.ttView!=='ot')return;
   const filing=timeTrackerOtFilingAvailability(state.ttAttendance?.access,state.ttBusy);
   if(state.ttAttendance?.status!=='VERIFIED_READ'||!filing.canSubmit){
@@ -15560,7 +15584,7 @@ root.addEventListener('input',event=>{
  }
  if(preserveManualClockOutDraft(event)||preserveManualAttendanceDraft(event))return;
  if(event.target.id==='tt-note'&&event.target.closest('#tt-clock-form')){
-  ttWorkNoteDraft.write(timeTrackerWorkNoteScope(),event.target.value);
+  ttWorkNoteDraft.write(timeTrackerWorkNoteScope(timeTrackerOjtScope()?state.ttOjtSelected?.id||'':''),event.target.value);
   event.target.setCustomValidity(event.target.required&&event.target.value&&!event.target.value.trim()?'Work Plan is required for Offsite (Home).':'');
   if(event.target.value.trim()){const message=root.querySelector('#tt-work-plan-validation');if(message)message.hidden=true;event.target.removeAttribute('aria-invalid');}
   return;
