@@ -66,7 +66,13 @@ try {
   const appUrl = origin + appPath + '/';
   const response = await page.goto(appUrl, { waitUntil: 'domcontentloaded' });
   assert.equal(response?.status(), 200, 'Former Pages origin must still serve the retirement update during acceptance');
-  await page.locator('input[type="email"]').waitFor({ state: 'visible', timeout: 30000 });
+  await page.locator('#app').waitFor({ state: 'attached', timeout: 30000 });
+  // Wait for the app's startup-completion cleanup, not a specific login form.
+  await page.waitForFunction(
+    async () => (await navigator.serviceWorker.getRegistrations()).length === 0,
+    null,
+    { timeout: 60000 },
+  );
 
   const initialRegistrations = await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length);
   assert.equal(initialRegistrations, 0, 'New frontend must not register the legacy service worker');
