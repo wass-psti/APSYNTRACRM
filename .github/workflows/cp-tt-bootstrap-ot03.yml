@@ -5,14 +5,19 @@ on:
     paths:
       - ".github/workflows/cp-tt-bootstrap-ot03.yml"
       - "frontend/app.js"
+      - "frontend/styles.css"
+      - "frontend/time-tracker-overtime-command.css"
       - "frontend/time-tracker-*.js"
       - "frontend/tests/time-tracker-overtime.test.mjs"
+      - "frontend/tests/time-tracker-ot-attendance-reconciliation.test.mjs"
       - "frontend/tests/time-tracker-ot-reliability.test.mjs"
       - "frontend/tests/time-tracker-duration-overtime-policy.test.mjs"
       - "frontend/tests/time-tracker-elapsed-overtime.test.mjs"
       - "frontend/apps/TimeTracker/time-tracker-policy.js"
       - "supabase/migrations/20261201030000_cp_tt_ot_elapsed_reconciliation.sql"
+      - "supabase/migrations/20261201040000_cp_tt_ot_attendance_reconciliation.sql"
       - "supabase/tests/tt_elapsed_overtime_policy.integration.sql"
+      - "supabase/tests/tt_ot_late_reconciliation.integration.sql"
       - "frontend/time-tracker-duration-overtime-policy.js"
       - "supabase/migrations/20261126120000_cp_tt_duration_overtime.sql"
       - "supabase/migrations/20261127100000_cp_tt_ot_duration_approver_scope_and_manual_duration.sql"
@@ -33,14 +38,19 @@ on:
     paths:
       - ".github/workflows/cp-tt-bootstrap-ot03.yml"
       - "frontend/app.js"
+      - "frontend/styles.css"
+      - "frontend/time-tracker-overtime-command.css"
       - "frontend/time-tracker-*.js"
       - "frontend/tests/time-tracker-overtime.test.mjs"
+      - "frontend/tests/time-tracker-ot-attendance-reconciliation.test.mjs"
       - "frontend/tests/time-tracker-ot-reliability.test.mjs"
       - "frontend/tests/time-tracker-duration-overtime-policy.test.mjs"
       - "frontend/tests/time-tracker-elapsed-overtime.test.mjs"
       - "frontend/apps/TimeTracker/time-tracker-policy.js"
       - "supabase/migrations/20261201030000_cp_tt_ot_elapsed_reconciliation.sql"
+      - "supabase/migrations/20261201040000_cp_tt_ot_attendance_reconciliation.sql"
       - "supabase/tests/tt_elapsed_overtime_policy.integration.sql"
+      - "supabase/tests/tt_ot_late_reconciliation.integration.sql"
       - "frontend/time-tracker-duration-overtime-policy.js"
       - "supabase/migrations/20261126120000_cp_tt_duration_overtime.sql"
       - "supabase/migrations/20261127100000_cp_tt_ot_duration_approver_scope_and_manual_duration.sql"
@@ -78,7 +88,7 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Validate TimeTracker OT contract and migration manifest
         run: |
-          node --test frontend/tests/time-tracker-overtime.test.mjs frontend/tests/time-tracker-duration-overtime-policy.test.mjs frontend/tests/time-tracker-ot-withdrawal.test.mjs frontend/tests/time-tracker-ot-reliability.test.mjs
+          node --test frontend/tests/time-tracker-overtime.test.mjs frontend/tests/time-tracker-duration-overtime-policy.test.mjs frontend/tests/time-tracker-ot-withdrawal.test.mjs frontend/tests/time-tracker-ot-reliability.test.mjs frontend/tests/time-tracker-ot-attendance-reconciliation.test.mjs
           node scripts/verify-migration-source-manifest.mjs
           node --check scripts/cp-tt-bootstrap-ot03-browser.mjs
           bash -n scripts/cp-tt-bootstrap-ot02-signed-disposable.sh
@@ -239,16 +249,18 @@ jobs:
               -f ../supabase/migrations/20261127180000_cp_tt_ot_edit_decision.sql
           }
           if [ "$MERGE_ORDER" = manual-first ]; then manual; overtime; else overtime; manual; fi
-      - name: Run hybrid and joint manual-OT acceptance
+      - name: Run hybrid manual-attendance acceptance
         run: |
           set -euo pipefail
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/tt_admin_manual_attendance_hybrid.integration.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ../supabase/tests/tt_manual_attendance_duration_ot_joint.integration.sql
-      - name: Rehearse elapsed policy migration on the disposable joint baseline
+      - name: Rehearse elapsed and record-bound OT migrations on the disposable joint baseline
         run: |
           set -euo pipefail
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261201030000_cp_tt_ot_elapsed_reconciliation.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ../supabase/tests/tt_elapsed_overtime_policy.integration.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261201040000_cp_tt_ot_attendance_reconciliation.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ../supabase/tests/tt_manual_attendance_duration_ot_joint.integration.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ../supabase/tests/tt_ot_late_reconciliation.integration.sql
 
   elapsed-duration-unit:
     name: Elapsed TimeTracker duration unit regression
