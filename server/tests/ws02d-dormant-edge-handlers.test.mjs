@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {dormantWorkspaceInvitationHandler} from '../../supabase/functions/_shared/ws02d-inactive.mjs';
-const origin='https://wass-psti.github.io';
+const origin='https://apsyntracrm.watchdog-521.workers.dev';
 for(const [name,mode] of [['ws02d-invite','invite'],['ws02d-accept','accept']]){
  test(`${name}: repository route is a default-off trusted candidate, not proof of deployment`,()=>{
   const source=readFileSync(`supabase/functions/${name}/index.ts`,'utf8');
