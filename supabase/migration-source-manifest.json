@@ -2604,6 +2604,13 @@
       "file": "20261130020604_cp_tt_crm_01a4_terminal_conflict.sql",
       "bytes": 4193,
       "sha256": "e10f8d65277ab44919ac9a5a580e8236c6ccdff6d569b5c3689859b63deefa3f"
+    },
+    {
+      "version": "20261130040758",
+      "name": "cp_tt_crm_03a_role_policy",
+      "file": "20261130040758_cp_tt_crm_03a_role_policy.sql",
+      "bytes": 40040,
+      "sha256": "08414659be7c5c12e86fd8252fd657419c255c039104455922d8667c2a1d8989"
     }
   ],
   "applied_only": [
