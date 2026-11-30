@@ -59,7 +59,9 @@ const paths=['index.html','frontend/apsyntra-styles.bundle.css','frontend/app.js
  'frontend/apsyntra-logo.webp','frontend/time-tracker-map.js',
  'frontend/time-tracker-log.js','frontend/time-tracker-gps.js',
  'frontend/time-tracker-gps.css','frontend/initialization-core.js',
- 'frontend/initialization-neural-scene.js','frontend/initialization-core.css'];
+ 'frontend/initialization-neural-scene.js','frontend/initialization-core.css',
+ 'paseo/index.html','paseo/pages-redirect.js','paseo/pages-restore.js',
+ 'paseo/assets/index-B7JvIaHa.js','paseo/assets/index-BnBeAX06.css'];
 const digest=x=>createHash('sha256').update(x).digest('hex');
 function url(path){
  const remote=new URL(path==='index.html'?'./':path,origin);
@@ -81,6 +83,23 @@ async function fetchAsset(path){
 }
 async function check(){
  for(const path of paths){await fetchAsset(path);console.log('PASS: live '+path);}
+ if(process.env.VERIFY_PRIVATE_SOURCE_EXCLUSION==='true'){
+  const privatePaths=[
+   'supabase/functions/apsyntra-native-issues/index.ts',
+   'supabase/functions/_shared/ws02d-trusted.ts',
+   'scripts/verify-pages-source.mjs',
+   'scripts/package-cloudflare-assets.mjs',
+   'docs/CP-CRM-CF-01.md',
+   'wrangler.jsonc',
+   'package.json',
+   'frontend/apps/Paseo/source/src/app/router.tsx'
+  ];
+  for(const path of privatePaths){
+   const response=await fetch(url(path),{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)});
+   assert.equal(response.status,404,'Private source must not be published: '+path+' HTTP '+response.status);
+   console.log('PASS: private source excluded '+path);
+  }
+ }
  const backend=new URL('https://jtlusodorfnyzgyuewkz.supabase.co/auth/v1/health');
  const key=readFileSync('frontend/config.js','utf8').match(/sb_publishable_[A-Za-z0-9_]+/)?.[0];
  assert.ok(key,'Public publishable key missing');
