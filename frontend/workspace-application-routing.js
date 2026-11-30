@@ -98,7 +98,7 @@ export function workspaceApplicationRouteAccess(hash, workspaceId) {
  * Board-backed entries appear only when their canonical board is in the
  * current signed workspace catalog. Native routes retain their existing links.
  */
-export function workspaceApplicationsForNavigation(workspaceId, boards = []) {
+export function workspaceApplicationsForNavigation(workspaceId, boards = [], {materialAccess=null}={}) {
   if (
     !isWorkspaceId(workspaceId) ||
     workspaceId.toLowerCase() !== WORK_MANAGEMENT_WORKSPACE_ID
@@ -117,6 +117,7 @@ export function workspaceApplicationsForNavigation(workspaceId, boards = []) {
       // TalkBox is the sole issue-management navigation entry. Keep the
       // Toolbox board registered for its existing data, routes and dependency.
       if (application.id === "toolbox") return false;
+      if (application.id === "materials" && typeof materialAccess === "boolean") return materialAccess;
       if (application.routeKind === "board" || application.id === "orders" || application.id === "materials" || application.id === "tools")
         return boardIds.has(application.boardId);
       if (application.requiresBoardModuleKey) {
