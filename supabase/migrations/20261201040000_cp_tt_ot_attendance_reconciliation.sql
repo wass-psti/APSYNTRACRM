@@ -228,12 +228,8 @@ BEGIN
   RAISE EXCEPTION 'Invalid OT attendance reconciliation identity' USING ERRCODE='22023';
  END IF;
  IF NOT private.tt_auto_clockout_employee_eligible(p_workspace_id,p_board_id,p_owner)
-  OR private.tt_role_in_workspace(p_owner,p_workspace_id) IS DISTINCT FROM 'OJT' THEN
-  -- The explicit role test is retained for workspaces with a dedicated OJT role;
-  -- shared OJT identities are excluded by the signed eligibility predicate.
-  IF NOT private.tt_auto_clockout_employee_eligible(p_workspace_id,p_board_id,p_owner) THEN
-   RETURN pg_catalog.jsonb_build_object('applied',false,'reason','employee_not_eligible');
-  END IF;
+  OR private.tt_role_in_workspace(p_owner,p_workspace_id)='OJT' THEN
+  RETURN pg_catalog.jsonb_build_object('applied',false,'reason','employee_not_eligible');
  END IF;
 
  SELECT COALESCE(sum(r.duration_minutes),0)::integer INTO v_minutes
@@ -559,7 +555,8 @@ DECLARE v_ws uuid; v_actor uuid:=auth.uid();
 BEGIN
  v_ws:=public.timetracker_ot_require_scope(p_board_id);
  IF NOT private.tt_auto_clockout_employee_eligible(v_ws,p_board_id,v_actor)
-  OR private.tt_role_in_workspace(v_actor,v_ws) IS DISTINCT FROM 'Employee' THEN
+  OR private.tt_role_in_workspace(v_actor,v_ws) IS NULL
+  OR private.tt_role_in_workspace(v_actor,v_ws)='OJT' THEN
   RAISE EXCEPTION 'Regular employee OT scope required' USING ERRCODE='42501';
  END IF;
  RETURN private.tt_ot_submit_duration_request(
@@ -578,7 +575,8 @@ DECLARE v_ws uuid; v_actor uuid:=auth.uid();
 BEGIN
  v_ws:=public.timetracker_ot_require_scope(p_board_id);
  IF NOT private.tt_auto_clockout_employee_eligible(v_ws,p_board_id,v_actor)
-  OR private.tt_role_in_workspace(v_actor,v_ws) IS DISTINCT FROM 'Employee' THEN
+  OR private.tt_role_in_workspace(v_actor,v_ws) IS NULL
+  OR private.tt_role_in_workspace(v_actor,v_ws)='OJT' THEN
   RAISE EXCEPTION 'Regular employee OT scope required' USING ERRCODE='42501';
  END IF;
  IF p_attendance_record_id IS NULL THEN
