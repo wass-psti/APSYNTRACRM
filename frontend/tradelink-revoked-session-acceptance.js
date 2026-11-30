@@ -9,7 +9,7 @@ import {TRADELINK_BOARD_ID} from './tradelink-board-items.js';
 import {runTradeLinkStageASignedReadOnly} from './tradelink-stage-a-signed-acceptance.js';
 
 export const TL03_REVOKED_SESSION_CHECKPOINT='CP-TL-03E-LOCAL-SESSION-REVOCATION';
-const ORIGIN='https://wass-psti.github.io';
+const ORIGIN='https://apsyntracrm.watchdog-521.workers.dev';
 const HOST='https://jtlusodorfnyzgyuewkz.supabase.co';
 const URL=HOST+'/rest/v1/rpc/tl03_documents_list';
 const STATES=new Set(['PASS','FAIL','BLOCKED','INCONCLUSIVE']);

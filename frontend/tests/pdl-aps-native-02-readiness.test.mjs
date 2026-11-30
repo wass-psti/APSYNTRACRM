@@ -8,7 +8,7 @@ const makeRequest = ({recordsA=[],recordsB=[],denyB=false}={}) => {
   const request=async (url, options) => {
     calls.push({url,options});
     const token=options.headers.authorization?.slice(7);
-    const headers={'access-control-allow-origin':'https://wass-psti.github.io'};
+    const headers={'access-control-allow-origin':'https://apsyntracrm.watchdog-521.workers.dev'};
     const response=(body,status=200)=>Response.json(body,{status,headers});
     if (options.method==='OPTIONS')return new Response(null,{status:204,headers});
     if (url.endsWith('/v1/health'))return response({paymentsLive:false});

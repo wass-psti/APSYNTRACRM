@@ -16,7 +16,7 @@ import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './config.js';
 import {validUuid} from './data.js';
 
 export const WS02D_B3_FOREIGN_RLS_CHECKPOINT='CP-WS-02D-B3-FOREIGN-TABLE-RLS';
-const ORIGIN='https://wass-psti.github.io';
+const ORIGIN='https://apsyntracrm.watchdog-521.workers.dev';
 const HOST='https://jtlusodorfnyzgyuewkz.supabase.co';
 const TABLE='/rest/v1/order_intake_orders';
 const TIME_TO_LIVE_MS=15*60*1000;

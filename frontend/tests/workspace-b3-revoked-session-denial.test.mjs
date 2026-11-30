@@ -24,7 +24,7 @@ function setup({post=401,ack=true,pre='PASS',t=good}={}){
  const readRunner=async({auth:source,origin})=>{
   read++;
   assert.equal(source,auth);
-  assert.equal(origin,'https://wass-psti.github.io');
+  assert.equal(origin,'https://apsyntracrm.watchdog-521.workers.dev');
   return {status:pre,genuineDeployedReadVerified:pre==='PASS'};
  };
  const fetchImpl=async(url,request)=>{
@@ -37,7 +37,7 @@ function setup({post=401,ack=true,pre='PASS',t=good}={}){
   if(post===null)throw Error('Never expose request or token');
   return {status:post};
  };
- return {auth,readRunner,fetchImpl,origin:'https://wass-psti.github.io',
+ return {auth,readRunner,fetchImpl,origin:'https://apsyntracrm.watchdog-521.workers.dev',
   clock:()=>now,counts:()=>({loggedOut,sent,read})};
 }
 

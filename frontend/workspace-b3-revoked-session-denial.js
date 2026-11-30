@@ -10,7 +10,7 @@ import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './config.js';
 import {runWs02dB3DeployedHttpsAcceptance} from './workspace-b3-deployed-https-acceptance.js';
 
 export const WS02D_B3_REVOKED_SESSION_CHECKPOINT='CP-WS-02D-B3-LOCAL-SESSION-REVOCATION';
-const ORIGIN='https://wass-psti.github.io';
+const ORIGIN='https://apsyntracrm.watchdog-521.workers.dev';
 const HOST='https://jtlusodorfnyzgyuewkz.supabase.co';
 const ENDPOINT=HOST+'/functions/v1/apsyntra-ws02d-b3-read';
 const STATES=new Set(['PASS','FAIL','BLOCKED','INCONCLUSIVE']);

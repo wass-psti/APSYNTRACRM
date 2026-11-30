@@ -61,7 +61,7 @@ small{display:block;color:inherit;opacity:.8}h1{font-size:1.5rem}h2{font-size:1.
 import {createOtpRequestControl} from './ws02d-otp-request-control.js';
 const BASE='https://jeqwjlxubntsddeauvqa.supabase.co';
 // Explicit staging redirect fallback; GoTrue still formats the email from its Magic Link template.
-const OTP_REDIRECT='https://wass-psti.github.io/APSYNTRACRM/frontend/ws02d-staging-signin.html';
+const OTP_REDIRECT='https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/frontend/ws02d-staging-signin.html';
 const KEY='sb_publishable_i7UQfD8eqxNadP8mhmxy3g_w4gbyWco';
 let otpStorage=null;try{otpStorage=globalThis.localStorage}catch{}
 const otpRequestControl=createOtpRequestControl({storage:otpStorage});
