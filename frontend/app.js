@@ -12148,6 +12148,28 @@ async function action(name,button){
   }finally{state.ttBusy=false;render();}
   break;
  }
+ case 'tt-ot-delete':{
+  if(!TT_OT_WRITES_ACCEPTED||state.ttBusy||state.view!=='board'||state.tab!=='attendance'||
+     state.ttView!=='ot'||state.ttAttendance?.status!=='VERIFIED_READ')return;
+  const requestId=button.dataset.id;
+  const request=state.ttAttendance.otRequests?.find(row=>row.id===requestId);
+  if(state.ttAttendance.access?.otContractActive!==true||request?.canDeleteDecision!==true||
+     !['Approved','Rejected'].includes(request.status)||!request.decidedAt){
+   toast('This finalized overtime request is no longer available for deletion. Refresh overtime and try again.',true);
+   return;
+  }
+  if(!confirm('Delete this finalized overtime request? Its approved duration will be removed and the linked attendance record will be recalculated. Manual clock-outs and admin corrections will be preserved. This action is audited.'))return;
+  state.ttBusy=true;render();
+  try{
+   const result=await timeTracker.deleteFinalizedOvertime(state.boardId,requestId,request.status,request.decidedAt);
+   await loadTimeTracker();
+   const reconciliation=result.attendanceReconciliation;
+   toast(reconciliation?.reason==='manual_clockout_preserved'?
+    'Overtime request deleted. The manual clock-out was preserved.':
+    'Overtime request deleted and attendance recalculated.');
+  }finally{state.ttBusy=false;render();}
+  break;
+ }
  case 'tt-ot-edit':{
   if(!TT_OT_WRITES_ACCEPTED||state.ttBusy||state.view!=='board'||
      state.tab!=='attendance'||state.ttView!=='ot'||
@@ -12161,8 +12183,8 @@ async function action(name,button){
   }
   const decision=request.status==='Approved'?'Rejected':'Approved';
   const note=decision==='Rejected'?
-   ' This removes the approval entitlement. Completed attendance timestamps are not changed.':
-   ' Existing approval deadlines and attendance eligibility still apply.';
+   ' This removes the approved duration and recalculates the linked attendance record to its regular cutoff.':
+   ' The same attendance record may reopen if its extended cutoff has not elapsed.';
   if(!confirm('Change overtime status: '+request.status+' to '+decision+'?'+note+' This correction will be audited.'))return;
   state.ttBusy=true;render();
   try{
@@ -15544,7 +15566,8 @@ root.addEventListener('submit',event=>{
     const minutes=value*60;
     return Number.isInteger(minutes)?minutes:null;
    })(),
-   reason:root.querySelector('#tt-ot-manual-reason')?.value||''
+   reason:root.querySelector('#tt-ot-manual-reason')?.value||'',
+   attendanceRecordId:root.querySelector('#tt-ot-attendance-record')?.value||''
   };
   let weekOffset;
   try{weekOffset=timeTrackerOtWeekOffsetForDate(draft.date);}
@@ -15575,7 +15598,8 @@ root.addEventListener('submit',event=>{
     const minutes=value*60;
     return Number.isInteger(minutes)?minutes:null;
    })(),
-   reason:root.querySelector('#tt-ot-reason')?.value||''
+   reason:root.querySelector('#tt-ot-reason')?.value||'',
+   attendanceRecordId:root.querySelector('#tt-ot-attendance-record')?.value||''
   };
   state.ttOtDraft={...draft};
   state.ttBusy=true;render();
@@ -15731,6 +15755,33 @@ function preserveManualClockOutDraft(event){
 root.addEventListener('change',event=>{
  if(!preserveManualClockOutDraft(event))preserveManualAttendanceDraft(event);
 });
+root.addEventListener('change',event=>{
+ const target=event.target;
+ if(state.view!=='board'||state.tab!=='attendance'||state.ttView!=='ot'||!state.ttOtModalOpen||state.ttBusy)return;
+ if(['tt-ot-date','tt-ot-manual-date','tt-ot-manual-employee'].includes(target?.id)){
+  const manual=state.ttOtModalOpen==='manual';
+  state.ttOtDraft={
+   ...state.ttOtDraft,
+   ...(manual?{
+    employeeId:root.querySelector('#tt-ot-manual-employee')?.value||'',
+    date:root.querySelector('#tt-ot-manual-date')?.value||'',
+    durationMinutes:(()=>{const n=Number(root.querySelector('#tt-ot-manual-duration-hours')?.value)*60;return Number.isInteger(n)?n:null;})(),
+    reason:root.querySelector('#tt-ot-manual-reason')?.value||''
+   }:{
+    date:root.querySelector('#tt-ot-date')?.value||'',
+    durationMinutes:(()=>{const n=Number(root.querySelector('#tt-ot-duration-hours')?.value)*60;return Number.isInteger(n)?n:null;})(),
+    reason:root.querySelector('#tt-ot-reason')?.value||''
+   }),
+   attendanceRecordId:''
+  };
+  render();
+  root.querySelector('#'+target.id)?.focus({preventScroll:true});
+  return;
+ }
+ if(target?.id==='tt-ot-attendance-record'){
+  state.ttOtDraft={...state.ttOtDraft,attendanceRecordId:target.value||''};
+ }
+});
 root.addEventListener('invalid',event=>{
  if(event.target.id!=='tt-note'||!event.target.required)return;
  const message=root.querySelector('#tt-work-plan-validation');
@@ -15748,7 +15799,8 @@ root.addEventListener('input',event=>{
     const minutes=value*60;
     return Number.isInteger(minutes)?minutes:null;
    })(),
-   reason:manualOvertimeForm.querySelector('#tt-ot-manual-reason')?.value||''
+   reason:manualOvertimeForm.querySelector('#tt-ot-manual-reason')?.value||'',
+   attendanceRecordId:manualOvertimeForm.querySelector('#tt-ot-attendance-record')?.value||''
   };
   updateTimeTrackerManualOtPreview(manualOvertimeForm);return;
  }
@@ -15762,7 +15814,8 @@ root.addEventListener('input',event=>{
     const minutes=value*60;
     return Number.isInteger(minutes)?minutes:null;
    })(),
-   reason:overtimeForm.querySelector('#tt-ot-reason')?.value||''
+   reason:overtimeForm.querySelector('#tt-ot-reason')?.value||'',
+   attendanceRecordId:overtimeForm.querySelector('#tt-ot-attendance-record')?.value||''
   };
   updateTimeTrackerOvertimePreview(overtimeForm);
   return;
