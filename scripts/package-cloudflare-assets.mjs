@@ -1,4 +1,4 @@
-/** Package the committed Pages runtime without rebundling or changing its URL layout. */
+/** Package the committed public runtime without rebundling or changing its URL layout. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
