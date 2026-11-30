@@ -109,7 +109,7 @@ export function createToolTraceabilityRepository({ auth, api, workspaceId, stora
     },
     async rolePolicy(role) {
       const row = await call('role_policy_get_v1', { p_role: role });
-      if (row?.role !== role || !Number.isSafeInteger(row.version) || !row.sections || !row.actions) throw new Error('Invalid role policy');
+      if (row?.role !== role || !Number.isSafeInteger(row.version) || !row.sections || !row.actions || !row.actionLimits) throw new Error('Invalid role policy');
       return row;
     },
     async saveRolePolicy(policy) {

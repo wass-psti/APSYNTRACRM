@@ -150,3 +150,30 @@ test('catalog and personnel management reuse native mutation contracts and role 
   auth.userId='u3';
   await assert.rejects(repo.createCatalog({name:'Fixture',itemType:'Tool'}),/session changed/);
 });
+
+
+test('role policy reads and writes exact workspace and role version, rejects mismatched receipt', async () => {
+  const calls=[];
+  const auth={isSignedIn:true,userId:'fixture'};
+  const row={role:'USER',version:2,sections:{dashboard:true},actions:{create_request:true},actionLimits:{create_request:true}};
+  let wrong=false;
+  const api={async rpc(name,args,opts){
+    calls.push({name,args,opts});
+    if(name.endsWith('bootstrap'))return {role:'USER',capabilities:['view','create_request'],rolePolicy:row};
+    if(name.endsWith('role_policy_get_v1'))return row;
+    if(name.endsWith('role_policy_save_v1'))return {...row,version:wrong?2:3,sections:args.p_sections,actions:args.p_actions};
+    throw Error(name);
+  }};
+  const repo=createToolTraceabilityRepository({auth,api,workspaceId:'w1'});
+  assert.deepEqual((await repo.access()).rolePolicy,row);
+  const current=await repo.rolePolicy('USER');
+  const update={...current,sections:{dashboard:false}};
+  assert.equal((await repo.saveRolePolicy(update)).version,3);
+  assert.equal(calls.at(-1).args.p_expected_version,2);
+  assert.equal(calls.at(-1).args.p_workspace_id,'w1');
+  assert.equal(calls.at(-1).opts.retryUnauthorized,false);
+  wrong=true;
+  await assert.rejects(repo.saveRolePolicy(update),/unconfirmed/);
+  auth.userId='different';
+  await assert.rejects(repo.rolePolicy('USER'),/session changed/);
+});

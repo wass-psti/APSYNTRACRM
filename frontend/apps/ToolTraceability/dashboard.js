@@ -413,6 +413,7 @@ export function mountToolTraceability(container, repository, { today } = {}) {
       slot('notice').textContent = error.message || 'Could not load Tool Traceability.';
       loaded = false;
       capabilities = [];
+      rolePolicy = null;
       canInspect = false;
       snapshot = { tools: [], personnel: [], requests: [], myRequests: [] };
       render();

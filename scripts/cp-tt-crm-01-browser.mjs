@@ -64,8 +64,21 @@ try {
       const auth={isSignedIn:true,userId:'fixture-signed'};
       const save=()=>localStorage.setItem('signed-fixture-data',JSON.stringify(data));
       window.ttCalls=0;window.ttBehavior='ok';
+      const defaultPolicy=role=>{
+        const sections={dashboard:true,personnel:true,catalog:true,new_request:true,my_requests:true,traceability_log:true,inspection_queue:true,request_details:true};
+        const actions=Object.fromEntries(['create_request','add_personnel','edit_personnel','add_catalog','approve','reject','return','resubmit','inspection_release'].map(k=>[k,role!=='USER'||['create_request','reject','resubmit'].includes(k)]));
+        return {role,version:0,sections,actions,actionLimits:{...actions}};
+      };
+      const policy=role=>data.policies?.[role]??defaultPolicy(role);
       const api={async rpc(name,args){
-        if(name.endsWith('bootstrap'))return {role:'ADMIN',capabilities:['manage_personnel','manage_tools','admin']};
+        if(name.endsWith('bootstrap'))return {role:'ADMIN',capabilities:['manage_personnel','manage_tools','admin'],rolePolicy:policy('ADMIN')};
+        if(name.endsWith('role_policy_get_v1'))return policy(args.p_role);
+        if(name.endsWith('role_policy_save_v1')){
+          const old=policy(args.p_role);
+          if(old.version!==args.p_expected_version)throw Object.assign(Error('Stale'),{code:'PT409',status:409});
+          const row={...old,version:old.version+1,sections:args.p_sections,actions:args.p_actions};
+          data.policies??={};data.policies[args.p_role]=row;save();return row;
+        }
         if(name.endsWith('personnel_manage_v2')){
           const row={id:args.p_person_id??'p-added',name:args.p_name,role:args.p_person_role,team:args.p_team,active:args.p_active,version:1};
           data.personnel=data.personnel.filter(p=>p.id!==row.id);data.personnel.push(row);save();return row;
@@ -166,8 +179,33 @@ try {
   await page.getByRole('button',{name:'Role Configuration',exact:true}).click();
   await page.getByText('Fixture Employee',{exact:true}).waitFor();
   assert.equal(await page.getByLabel('Role for Fixture Employee').inputValue(),'LOGISTICS');
-  await page.locator('.ttr-management').getByRole('button',{name:'Close',exact:true}).click();
+  await page.getByRole('button',{name:'Configure sections and actions'}).click();
+  await page.getByLabel('Application role').selectOption('ADMIN');
+  await page.getByLabel('Dashboard totals',{exact:true}).uncheck();
+  await page.getByLabel('Add catalog items',{exact:true}).uncheck();
+  await page.getByRole('button',{name:'Save configuration',exact:true}).click();
+  await page.locator('[data-slot="notice"]').filter({hasText:'Role configuration saved.'}).waitFor();
+  assert.equal(await page.locator('[data-section="dashboard"]').isHidden(),true);
+  assert.equal(await page.locator('[data-ttr-action="add-catalog"]').isHidden(),true);
+  assert.equal(await page.locator('[data-ttr-action="roles"]').isVisible(),true);
+  await page.reload();
+  await mountSigned();
+  assert.equal(await page.locator('[data-section="dashboard"]').isHidden(),true);
+  assert.equal(await page.locator('[data-ttr-action="add-catalog"]').isHidden(),true);
+  await page.getByRole('button',{name:'Role Configuration',exact:true}).click();
+  await page.getByRole('button',{name:'Configure sections and actions'}).click();
+  await page.getByLabel('Application role').selectOption('USER');
+  await page.getByLabel('Add catalog items',{exact:true}).waitFor();
+  assert.equal(await page.getByLabel('Add catalog items',{exact:true}).isDisabled(),true);
+  await page.getByLabel('Application role').selectOption('ADMIN');
+  await page.getByLabel('Dashboard totals',{exact:true}).check();
+  await page.getByLabel('Add catalog items',{exact:true}).check();
+  await page.getByRole('button',{name:'Save configuration',exact:true}).click();
+  await page.locator('[data-slot="notice"]').filter({hasText:'Role configuration saved.'}).waitFor();
+  assert.equal(await page.locator('[data-section="dashboard"]').isVisible(),true);
+  assert.equal(await page.locator('[data-ttr-action="add-catalog"]').isVisible(),true);
   assert.deepEqual(errors,[]);
+  console.log('PASS: role policy editor, role bounds, save, refresh, reload and restoration in isolated RPC simulator');
   console.log('PASS: isolated management create flows and role assignment list');
   console.log('PASS: isolated signed RPC simulator — native submission, rapid double-click, server conflict draft recovery, receipt recovery, reload persistence, My Requests and mobile layout');
 } finally { await browser.close(); }

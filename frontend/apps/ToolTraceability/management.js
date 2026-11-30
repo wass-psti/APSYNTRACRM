@@ -126,7 +126,7 @@ export function createManagement({ root, repository, signal, refresh, isBusy, ge
       const policy = await repository.rolePolicy(role);
       if (signal.aborted || current!==sequence || !dialog.open) return;
       fields.replaceChildren(node('p','Section switches control display. Action switches control supported native operations within the existing role permissions.'));
-      const baseline = new Set(role==='USER'?['create_request','reject','resubmit']:Object.keys(policy.actions));
+      const baseline = new Set(Object.keys(policy.actionLimits).filter(key=>policy.actionLimits[key]===true));
       const draft = {role:policy.role,version:policy.version,sections:{...policy.sections},actions:{...policy.actions}};
       const labels={dashboard:'Dashboard totals',personnel:'Personnel',catalog:'Catalog',new_request:'New Request',my_requests:'My Requests',traceability_log:'Traceability Log',inspection_queue:'Inspection Queue',request_details:'Request detail view',create_request:'Submit requests',add_personnel:'Add personnel',edit_personnel:'Edit personnel',add_catalog:'Add catalog items',approve:'Approve requests',reject:'Reject eligible requests',return:'Record returns',resubmit:'Resubmit eligible requests',inspection_release:'Release inspected equipment'};
       for(const group of ['sections','actions']){
@@ -159,7 +159,7 @@ export function createManagement({ root, repository, signal, refresh, isBusy, ge
       if (signal.aborted || current !== sequence || !dialog.open) return;
       results.replaceChildren(node('p','Employee is the standard USER role. Existing Viewer assignments and disabled memberships are preserved.'));
       const matrix = node('section');
-      matrix.append(node('h3','Current server capability matrix (read-only)'));
+      matrix.append(node('h3','Existing server role boundaries (read-only)'));
       for (const key of ['ADMIN','LOGISTICS','USER']) {
         matrix.append(node('h3',roleLabels[key]),node('p',(page.capability_matrix?.[key] ?? []).map(x=>x.replaceAll('_',' ')).join(' · ')));
       }

@@ -15,7 +15,7 @@ BEGIN
 END
 $preflight$;
 CREATE TABLE private.tool_traceability_role_policy03a (
- workspace_id uuid NOT NULL REFERENCES public.workspaces(id),
+ workspace_id uuid NOT NULL REFERENCES public.workspaces(id) ON DELETE CASCADE,
  role text NOT NULL CHECK (role IN ('ADMIN','LOGISTICS','USER')),
  sections jsonb NOT NULL,
  actions jsonb NOT NULL,
@@ -29,12 +29,12 @@ REVOKE ALL ON private.tool_traceability_role_policy03a FROM PUBLIC,anon,authenti
 
 CREATE FUNCTION private.tool_traceability_policy_defaults03a(p_role text)
 RETURNS jsonb LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
- SELECT jsonb_build_object('role',p_role,'version',0,
+ SELECT d || jsonb_build_object('actionLimits',d->'actions') FROM (SELECT jsonb_build_object('role',p_role,'version',0,
  'sections','{"dashboard":true,"personnel":true,"catalog":true,"new_request":true,"my_requests":true,"traceability_log":true,"inspection_queue":true,"request_details":true}'::jsonb,
  'actions', CASE WHEN p_role IN ('ADMIN','LOGISTICS') THEN '{"create_request":true,"add_personnel":true,"edit_personnel":true,"add_catalog":true,"approve":true,"reject":true,"return":true,"resubmit":true,"inspection_release":true}'::jsonb
  WHEN p_role='USER' THEN '{"create_request":true,"add_personnel":false,"edit_personnel":false,"add_catalog":false,"approve":false,"reject":true,"return":false,"resubmit":true,"inspection_release":false}'::jsonb
- ELSE '{"create_request":false,"add_personnel":false,"edit_personnel":false,"add_catalog":false,"approve":false,"reject":false,"return":false,"resubmit":false,"inspection_release":false}'::jsonb END)
-$$;
+ ELSE '{"create_request":false,"add_personnel":false,"edit_personnel":false,"add_catalog":false,"approve":false,"reject":false,"return":false,"resubmit":false,"inspection_release":false}'::jsonb END) AS d) defaults
+$;
 REVOKE ALL ON FUNCTION private.tool_traceability_policy_defaults03a(text) FROM PUBLIC,anon,authenticated;
 
 CREATE FUNCTION private.tool_traceability_policy_effective03a(p_workspace_id uuid,p_role text)
