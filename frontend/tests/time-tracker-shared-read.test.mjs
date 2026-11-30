@@ -17,7 +17,7 @@ const response={contract:'tt-shared-read-1',actorId:self,workspaceId:access.work
  boardId:access.boardId,internId:null,directory:[
  {id:self,status:'active',display_name:'Self Person'},{id:peer,status:'active',display_name:'Peer Person'}],
  attendance:{version:1,records:[record('self',self),record('peer',peer)]},
- internAttendance:[{id:'intern-record',internId:intern,name:'Intern Person',
+ internAttendance:[{id:'41000000-0000-4000-8000-000000000001',internId:intern,name:'Intern Person',
  clockIn:'2026-11-27T00:00:00Z',clockOut:null,location:'Office-Base Duty'}],
  overtime:[{id:'peer-ot',ownerId:'cloud:'+peer,name:'Peer Person',date:'2026-11-27',
  status:'Submitted',durationMinutes:120,otPolicy:'duration-v1',canReviewOt:true,
@@ -26,7 +26,7 @@ const response={contract:'tt-shared-read-1',actorId:self,workspaceId:access.work
 test('signed peer projection includes regular and intern records without altering personal Clock',()=>{
  const sharedRead=projectTimeTrackerSharedRead(response,access);
  const rows=timeTrackerLogRowsForSnapshot({status:'VERIFIED_READ',access,sharedRead});
- assert.deepEqual(rows.map(r=>r.id),['self','peer','ojt:intern-record']);
+ assert.deepEqual(rows.map(r=>r.id),['self','peer','ojt:41000000-0000-4000-8000-000000000001']);
  assert.deepEqual(projectOwnAttendance(response.attendance,self).map(r=>r.id),['self']);
  assert.equal(sharedRead.log.scope,'AUTHORIZED_WORKSPACE_TEAM');
  const html=renderTimeTrackerLog({records:rows,scope:sharedRead.log.scope,now});
@@ -47,6 +47,7 @@ test('reject mismatched signed actor, board, workspace and selected intern',()=>
  for(const key of ['actorId','workspaceId','boardId','internId','contract'])
   assert.throws(()=>projectTimeTrackerSharedRead({...response,[key]:'mismatch'},access),/identity or schema mismatch/);
  assert.throws(()=>projectTimeTrackerSharedRead(response,access,intern),/identity or schema mismatch/);
+ assert.throws(()=>projectTimeTrackerSharedRead({...response,internAttendance:[{...response.internAttendance[0],id:'bad-id'}]},access),/OJT attendance schema mismatch/);
 });
 test('selected OJT shared views show peers and only read controls',()=>{
  const sharedRead=projectTimeTrackerSharedRead({...response,internId:intern},access,intern);

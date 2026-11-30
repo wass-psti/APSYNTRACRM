@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {
  projectOjtRoster,projectOjtAdmin,projectOjtAttendance,projectOjtAdminAttendance,
+ reconcileOjtAttendanceSnapshot,isCurrentOjtClockRead,
  TimeTrackerOjtClient,TIMETRACKER_SHARED_OJT_USER_ID,
  isEligibleTimeTrackerSharedOjtAccount,renderTimeTrackerOjtAdmin,renderTimeTrackerOjtClock
 } from '../apps/TimeTracker/time-tracker-ojt.js';
@@ -75,6 +76,54 @@ test('attendance projection is bound to the selected intern and rejects conflict
  assert.throws(()=>projectOjtAttendance({...attendance(),records:[
   ...attendance().records,{...attendance().records[0],id:intern2}
  ]},scope,intern),/Conflicting OJT sessions/);
+});
+
+test('selected intern Clock reconciles from the signed shared-read rows by immutable intern ID',()=>{
+ const personal=projectOjtAttendance({...attendance(),records:[]},scope,intern);
+ const shared={internId:intern,internAttendance:[
+  {id:record,internId:intern,name:'Intern Alpha',clockIn:stamp,clockOut:null,
+   location:'Office-Base Duty',workNote:''},
+  {id:intern2,internId:intern2,name:'Intern Beta',clockIn:stamp,clockOut:null,
+   location:'Office-Base Duty',workNote:''}
+ ]};
+ const alpha=reconcileOjtAttendanceSnapshot(personal,shared,intern);
+ assert.equal(alpha.active.id,record);
+ assert.equal(alpha.records[0].name,'Intern Alpha');
+ const betaPersonal=projectOjtAttendance({...attendance(),internId:intern2,
+  name:'Intern Beta',records:[]},scope,intern2);
+ const beta=reconcileOjtAttendanceSnapshot(betaPersonal,
+  {...shared,internId:intern2},intern2);
+ assert.equal(beta.active,null,'Alpha session must not leak to Beta');
+ assert.deepEqual(beta.records,[]);
+ const back=reconcileOjtAttendanceSnapshot(personal,shared,intern);
+ assert.equal(back.active.id,record,'switching back restores Alpha own session');
+});
+test('signed shared-read snapshot wins over stale personal Clock state and preserves completed state',()=>{
+ const personal=projectOjtAttendance(attendance(),scope,intern);
+ const completed={id:record,internId:intern,name:'Intern Alpha',clockIn:stamp,
+  clockOut:'2026-11-23T17:00:00.000Z',location:'Office-Base Duty',workNote:''};
+ const reconciled=reconcileOjtAttendanceSnapshot(personal,
+  {internId:intern,internAttendance:[completed]},intern);
+ assert.equal(reconciled.active,null);
+ assert.equal(reconciled.records[0].status,'Completed');
+ assert.equal(reconciled.records[0].clockOut,completed.clockOut);
+ const removedFromAuthoritativeRead=reconcileOjtAttendanceSnapshot(personal,
+  {internId:intern,internAttendance:[]},intern);
+ assert.equal(removedFromAuthoritativeRead.active,null);
+ assert.deepEqual(removedFromAuthoritativeRead.records,[]);
+});
+test('OJT Clock read guard discards stale responses after switching intern, route or session',()=>{
+ const selected={id:intern};
+ const base={selectedAtRead:selected,currentSelected:selected,selectedId:intern,
+  currentSelectedId:intern,currentIdentityId:intern,scope,currentScope:scope,
+  routeAtRead:3,currentRoute:3,runAtRead:7,currentRun:7,view:'clock'};
+ assert.equal(isCurrentOjtClockRead(base),true);
+ assert.equal(isCurrentOjtClockRead({...base,currentIdentityId:intern2}),false);
+ assert.equal(isCurrentOjtClockRead({...base,currentSelected:{id:intern}}),false);
+ assert.equal(isCurrentOjtClockRead({...base,currentScope:{...scope,boardId:intern2}}),false);
+ assert.equal(isCurrentOjtClockRead({...base,currentRoute:4}),false);
+ assert.equal(isCurrentOjtClockRead({...base,currentRun:8}),false);
+ assert.equal(isCurrentOjtClockRead({...base,view:'log'}),false);
 });
 
 test('client uses scoped intern-ID RPCs and does not issue identity tokens',async()=>{
@@ -194,6 +243,9 @@ test('app wires dropdown selection, signed attendance and admin roster actions',
  assert.match(app,/timeTrackerOjtSnapshotWithShared\(scope,id\)/);
  assert.match(app,/timeTrackerOjt\.commit\(scope,selected\.id/);
  assert.match(app,/timeTrackerOjtSnapshotWithShared\(scope,selected\.id\)/);
+ assert.match(app,/async function refreshCorrectedTimeTrackerOjtClock/);
+ assert.match(app,/isCurrentOjtClockRead\(/);
+ assert.match(app,/refreshCorrectedTimeTrackerClock\(\{onFocus:true,force:true\}\)/);
  const sharedStart=app.indexOf('async function timeTrackerOjtSnapshotWithShared(');
  const sharedEnd=app.indexOf('function timeTrackerOjtAdminScope(',sharedStart);
  assert.ok(sharedStart>=0&&sharedEnd>sharedStart);
@@ -201,7 +253,7 @@ test('app wires dropdown selection, signed attendance and admin roster actions',
  assert.match(shared,/const personal=await timeTrackerOjt\.snapshot\(scope,internId\)/);
  assert.match(shared,/timeTracker\.sharedReadSnapshot\(scope\.boardId,access,internId\)/);
  assert.ok(shared.indexOf('timeTrackerOjt.snapshot(')<shared.indexOf('timeTracker.sharedReadSnapshot('));
- assert.match(shared,/return \{\.\.\.personal,sharedRead\}/);
+ assert.match(shared,/reconcileOjtAttendanceSnapshot\(personal,sharedRead,internId\)/);
  assert.doesNotMatch(shared,/captureAttendanceGeo|timeTrackerOjt\.commit/);
  assert.match(app,/timeTrackerOjt\.setIntern\(scope/);
  assert.match(app,/timeTrackerOjt\.setGroup\(scope/);

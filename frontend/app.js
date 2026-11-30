@@ -241,7 +241,8 @@ import {findTimeTrackerAttendanceBoard,TIMETRACKER_APPLICATION_ROUTE} from './ti
 import {canViewTimeTrackerEmployees} from './time-tracker-application.js';
 import {FUELTRANS_APPLICATION_ROUTE,FUELTRANS_BOARD_ID,fuelTransApplicationHref,parseFuelTransApplicationRoute} from './fueltrans-application-route.js';
 import {openTimeTrackerAddDepartmentModal} from './apps/TimeTracker/time-tracker-add-department-modal.js';
-import {TimeTrackerOjtClient,isEligibleTimeTrackerSharedOjtAccount,TIMETRACKER_SHARED_OJT_USER_ID} from './apps/TimeTracker/time-tracker-ojt.js';
+import {TimeTrackerOjtClient,isEligibleTimeTrackerSharedOjtAccount,TIMETRACKER_SHARED_OJT_USER_ID,
+ reconcileOjtAttendanceSnapshot,isCurrentOjtClockRead} from './apps/TimeTracker/time-tracker-ojt.js';
 import {buildTimeTrackerOjtAdminPatch} from './apps/TimeTracker/time-tracker-ojt-admin-editor.js';
 import {OjtIdentityGate,ojtSessionId,ojtIdentityKey,renderOjtIdentityGate} from './apps/TimeTracker/ojt-identity-gate.js';
 import {attendanceSnapshotOutcome,attendanceAuthFailure,attendanceClockError} from './time-tracker-clock-recovery.js';
@@ -900,8 +901,13 @@ let ttClockTimer=null;
 let ttClockSyncInFlight=false;
 let ttClockLastCheckAt=0;
 let ttClockSyncScope='';
+let ttOjtClockSyncInFlight=false;
+let ttOjtClockSyncRun=0;
 const TT_CLOCK_CORRECTION_POLL_MS=45000;
 const TT_CLOCK_FOCUS_MIN_MS=10000;
+function invalidateTimeTrackerOjtClockSync(){
+ ttOjtClockSyncRun++;ttOjtClockSyncInFlight=false;ttClockLastCheckAt=0;ttClockSyncScope='';
+}
 function stopTimeTrackerClock(){
  if(ttClockTimer!==null){clearInterval(ttClockTimer);ttClockTimer=null;}
 }
@@ -952,9 +958,11 @@ function maintainTimeTrackerClock(){
   (state.ttView==='clock'&&root.querySelector('#tt-clock-hours')||
    state.ttView==='overview'&&root.querySelector('#tt-overview-time'));
  if(!mounted){stopTimeTrackerClock();return;}
- const scope=[state.context?.workspace_id,state.context?.user_id,state.boardId].join(':');
+ const internId=isSharedOjtActor()&&state.ttAttendance?.ojtRoster?.mode==='SHARED_LOGIN'?
+  state.ttOjtSelected?.id||'':'';
+ const scope=[state.context?.workspace_id,state.context?.user_id,state.boardId,internId].join(':');
  if(scope!==ttClockSyncScope){
-  ttClockSyncScope=scope;ttClockLastCheckAt=Date.now();
+  ttClockSyncScope=scope;ttClockLastCheckAt=internId?0:Date.now();
  }
  const tick=()=>{
   if(state.ttView==='clock')syncTimeTrackerClock(root);
@@ -970,14 +978,16 @@ function maintainTimeTrackerClock(){
  * No local attendance mutation, automatic write, or trust in other tabs.
  * Poll both idle and active regular Clock screens; never poll hidden views.
  */
-async function refreshCorrectedTimeTrackerClock({onFocus=false}={}){
+async function refreshCorrectedTimeTrackerClock({onFocus=false,force=false}={}){
  const before=state.ttAttendance;
+ if(isSharedOjtActor()&&before?.ojtRoster?.mode==='SHARED_LOGIN')
+  return refreshCorrectedTimeTrackerOjtClock({onFocus,force});
  if(ttClockSyncInFlight||document.hidden||!auth.isSignedIn||
    state.view!=='board'||state.tab!=='attendance'||state.ttView!=='clock'||
    before?.status!=='VERIFIED_READ'||state.ttBusy||state.ttLogAdminBusy||navigator.onLine===false||
    ['SHARED_LOGIN','SHARED_DISABLED','SERVICE_UNAVAILABLE','SETUP_REQUIRED'].includes(before.ojtRoster?.mode))return;
  const now=Date.now();
- if(now-ttClockLastCheckAt<(onFocus?TT_CLOCK_FOCUS_MIN_MS:TT_CLOCK_CORRECTION_POLL_MS))return;
+ if(!force&&now-ttClockLastCheckAt<(onFocus?TT_CLOCK_FOCUS_MIN_MS:TT_CLOCK_CORRECTION_POLL_MS))return;
  ttClockLastCheckAt=now;
  ttClockSyncInFlight=true;
  const route=routeSerial,run=state.ttRunId,boardId=state.boardId,
@@ -2070,6 +2080,7 @@ async function switchAppOjtIdentity(){
  await prepareAppOjtGate();
 }
 function clearTimeTrackerOjtSelection(){
+ invalidateTimeTrackerOjtClockSync();
  if(state.ttOjtSelected?.id)ttWorkNoteDraft.clear(timeTrackerWorkNoteScope(state.ttOjtSelected.id));
  state.ttOjtSelected=null;state.ttOjtSnapshot=null;
  state.ttOjtBusy=false;state.ttOjtPending=false;
@@ -2094,7 +2105,7 @@ async function timeTrackerOjtSnapshotWithShared(scope,internId){
   try{sharedRead=await timeTracker.sharedReadSnapshot(scope.boardId,access,internId);}
   catch{/* Do not retain stale peer data or block personal OJT attendance. */}
  }
- return {...personal,sharedRead};
+ return reconcileOjtAttendanceSnapshot(personal,sharedRead,internId);
 }
 function timeTrackerOjtAdminScope(){
  const a=state.ttAttendance?.access;
@@ -5353,8 +5364,10 @@ async function loadTimeTracker(seq=routeSerial,nativeContext=null){
       void prepareAppOjtGate();
       return;
      }
-     if(state.ttOjtSelected?.id!==appIntern.id)
+     if(state.ttOjtSelected?.id!==appIntern.id){
+      invalidateTimeTrackerOjtClockSync();
       state.ttOjtSelected={...appIntern,scope:{...ojtScope}};
+     }
     }
     if(!ojtScope||!state.ttOjtSelected||
       state.ttOjtSelected.scope.userId!==ojtScope.userId||
@@ -6134,6 +6147,61 @@ async function submitTimeTrackerAction(form,actionName){
   state.ttError=attendanceClockError(err,{commitAttempted,action:actionName});
  }finally{
   if(sameSession()){state.ttBusy=false;state.ttClockStage='idle';render();}
+ }
+}
+
+/** Refresh only the selected intern's signed OJT attendance while Clock is visible.
+ * A response is discarded if the intern, identity, route, workspace or view changes.
+ */
+async function refreshCorrectedTimeTrackerOjtClock({onFocus=false,force=false}={}){
+ const before=state.ttAttendance,scope=timeTrackerOjtScope(),selected=state.ttOjtSelected;
+ if(ttOjtClockSyncInFlight||document.hidden||!auth.isSignedIn||
+   state.view!=='board'||state.tab!=='attendance'||state.ttView!=='clock'||
+   before?.status!=='VERIFIED_READ'||before?.ojtRoster?.mode!=='SHARED_LOGIN'||
+   !scope||!selected||currentAppOjtIdentity()?.id!==selected.id||
+   selected.scope?.userId!==scope.userId||selected.scope?.workspaceId!==scope.workspaceId||
+   selected.scope?.boardId!==scope.boardId||state.ttOjtBusy||state.ttOjtPending||
+   state.ttBusy||state.ttLogAdminBusy||navigator.onLine===false)return;
+ const now=Date.now();
+ if(!force&&now-ttClockLastCheckAt<(onFocus?TT_CLOCK_FOCUS_MIN_MS:TT_CLOCK_CORRECTION_POLL_MS))return;
+ ttClockLastCheckAt=now;
+ const request=++ttOjtClockSyncRun;
+ ttOjtClockSyncInFlight=true;
+ const route=routeSerial,run=state.ttRunId,boardId=state.boardId,
+  actor=state.context?.user_id,workspace=state.context?.workspace_id;
+ try{
+  const fresh=await timeTrackerOjtSnapshotWithShared(scope,selected.id);
+  if(request!==ttOjtClockSyncRun||state.ttAttendance!==before||
+    !isCurrentOjtClockRead({
+     selectedAtRead:selected,currentSelected:state.ttOjtSelected,
+     selectedId:selected.id,currentSelectedId:state.ttOjtSelected?.id,
+     currentIdentityId:currentAppOjtIdentity()?.id,scope,currentScope:timeTrackerOjtScope(),
+     routeAtRead:route,currentRoute:routeSerial,runAtRead:run,currentRun:state.ttRunId,
+     view:state.ttView
+    })||state.boardId!==boardId||state.context?.user_id!==actor||
+    state.context?.workspace_id!==workspace||fresh?.internId!==selected.id)return;
+  const previous=state.ttOjtSnapshot;
+  const previousView=projectTimeTrackerOjtView(before,selected,previous);
+  const nextView=projectTimeTrackerOjtView(before,selected,fresh);
+  if(!nextView)return;
+  const signature=view=>JSON.stringify((view?.records||[]).map(row=>[
+   row.id,row.clockIn,row.clockOut,row.location,row.workNote,row.status
+  ]));
+  const changed=signature(previousView)!==signature(nextView);
+  state.ttOjtSnapshot=fresh;
+  if(changed){
+   const oldActive=previousView?.active||null,newActive=nextView.active||null;
+   if(oldActive?.id!==newActive?.id||oldActive?.clockOut!==newActive?.clockOut){
+    state.ttOjtError='';
+    state.ttOjtSuccess=newActive?'Active attendance synchronized from the server.':
+     'Attendance status synchronized from the server.';
+   }
+   render();
+  }
+ }catch{
+  // Keep the last verified intern snapshot on transient failures.
+ }finally{
+  if(request===ttOjtClockSyncRun)ttOjtClockSyncInFlight=false;
  }
 }
 
@@ -11388,6 +11456,10 @@ async function action(name,button){
   if(requiresDetail&&['log','employees'].includes(next))render();
   if(requiresDetail)await loadTimeTracker();
   else render();
+  if(next==='clock'&&isSharedOjtActor()){
+   ttClockLastCheckAt=0;
+   void refreshCorrectedTimeTrackerClock({onFocus:true,force:true});
+  }
   if(state.ttView===next&&state.tab==='attendance')
    animateTabContent('.tt-secondary-content, .tt-clock-stage');
   if(next==='employees'&&!requiresDetail){
