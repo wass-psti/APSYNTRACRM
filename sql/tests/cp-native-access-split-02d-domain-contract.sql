@@ -25,7 +25,7 @@ CREATE FUNCTION private.fueltrans_crm_access(uuid,text) RETURNS boolean LANGUAGE
  AS $$ SELECT $2='manage' AND current_setting('cp_test.fueltrans_manage',true)='yes' $$;
 
 -- Load the existing FuelTrans snapshot and setter, including its exact-target correction.
-CREATE FUNCTION public.is_platform_admin(uuid) RETURNS boolean LANGUAGE sql STABLE AS $SELECT false$;
+CREATE FUNCTION public.is_platform_admin(uuid) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT false$$;
 \ir ../../supabase/migrations/20261117160134_cp_urm_fueltrans_activate01_workspace_role_rpcs.sql
 \ir ../../supabase/migrations/20261118040000_cp_urm_fueltrans_nonbootstrap_admin_target.sql
 \ir ../cp-native-access-split-02d-domain-contract-candidate.sql
