@@ -310,7 +310,7 @@ test("authoritative readback confirms exact assignment and revocation state only
         enabled: false,
       },
     ),
-    true,
+    false,
   );
   assert.equal(
     nativeApplicationRoleAssignmentPersisted(null, {
@@ -516,4 +516,13 @@ test("two-member multi-application assignments and revocations survive refreshed
       }),
     ),
   );
+});
+
+
+test("bulk writer is available during reconciliation and revocation requires retained role",()=>{
+ const app=readFileSync("frontend/app.js","utf8");
+ const block=app.slice(app.indexOf("case 'user-role-native-batch-review':"),app.indexOf("case 'user-role-batch-review':"));
+ assert.ok(block.indexOf("const assignmentTools=await import")<block.indexOf("let readbackAvailable=false"));
+ assert.equal(nativeApplicationRoleAssignmentPersisted({moduleAssignments:[{userId,moduleId:"tradelink",role:"General Manager",enabled:false}]},{userId,moduleId:"tradelink",role:"User",enabled:false}),false);
+ assert.equal(nativeApplicationRoleAssignmentPersisted({moduleAssignments:[{userId,moduleId:"tradelink",role:"User",enabled:false}]},{userId,moduleId:"tradelink",role:"User",enabled:false}),true);
 });

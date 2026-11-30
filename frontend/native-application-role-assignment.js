@@ -106,8 +106,6 @@ export function nativeApplicationRoleAssignmentPersisted(
   )
     return false;
   const current = assignmentFor(snapshot, userId, moduleId);
-  if (current && current.role !== role) return false;
-  return enabled
-    ? current?.enabled === true && current.role === role
-    : !current || current.enabled !== true;
+  // A disabled record must still exist with the original stored role.
+  return current?.enabled === enabled && current.role === role;
 }

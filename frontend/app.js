@@ -253,8 +253,8 @@ import {renderRoleConfiguration,ROLE_MODULE_OPTIONS} from './role-configuration-
 import {mountRoleConfigurationMotion,stopRoleConfigurationMotion} from './role-configuration-visuals.js';
 import {mountUserRoleMotion,stopUserRoleMotion} from './user-role-visuals.js';
 import {settingsIcon,mountSettingsMotion,stopSettingsMotion} from './settings-visuals.js';
-import {crmPlatformRoleChangeNeeded,FUELTRANS_WORKSPACE_ROLES,SCOPED_SIX_MODULE_IDS,UserRoleManagementClient,renderUserRoleManagement,selectDefaultUserRoleTarget,defaultModuleRoleForAssignment,MODULE_ROLE_OPTIONS,APSYNTRA_CRM_PLATFORM_ROLES,moduleRoleDisplayLabel,nativeBatchRole} from './user-role-management.js?v=cp-native-access-split-02';
-import {hasSeparatedNativeAccess,nativeAccessRole,nativeAccessEnabled,nativeRoleModuleForApplication,isIneffectiveCharterLegacy} from './native-access-policy.js?v=cp-native-access-split-02';
+import {crmPlatformRoleChangeNeeded,FUELTRANS_WORKSPACE_ROLES,SCOPED_SIX_MODULE_IDS,UserRoleManagementClient,renderUserRoleManagement,selectDefaultUserRoleTarget,defaultModuleRoleForAssignment,MODULE_ROLE_OPTIONS,APSYNTRA_CRM_PLATFORM_ROLES,moduleRoleDisplayLabel,nativeBatchRole} from './user-role-management.js?v=cp-native-access-split-02a';
+import {hasSeparatedNativeAccess,nativeAccessRole,nativeAccessEnabled,nativeRoleModuleForApplication,isIneffectiveCharterLegacy} from './native-access-policy.js?v=cp-native-access-split-02a';
 import {parseSignedCrmRole,signedCrmRoleLabel,signedCrmIdentityLabel,currentSignedCrmRole} from './crm-role-context.js';
 import {workspaceRelationFromCatalog,workspaceRelationLabel} from './workspace-relation-context.js';
 
@@ -1334,6 +1334,33 @@ let boardItemFilterScope='';
 let shellIdentity=null;
 let shellSidebarSignature=null;
 let shellRoute=null;
+// The same signed CRM administrative authority is exposed only within the
+// current application's existing shell. No new authorization is granted.
+function currentNativeLocalRoleModule(){
+ if(!state.adminVerified||!auth.isSignedIn||state.context?.user_id!==auth.userId||
+    state.workspaceTransitionPending||state.loading||applicationRouteRead)return null;
+ const route=workspaceApplicationRouteAccess(location.hash,state.context?.workspace_id);
+ if(!route.allowed)return null;
+ const moduleId=nativeRoleModuleForApplication(route.application);
+ if(!moduleId||moduleId==='tool-traceability')return null;
+ if(route.application?.boardId&&state.view==='board'&&state.board?.board?.id===route.application.boardId)return moduleId;
+ if(moduleId==='toolbox-issues'&&state.view==='talkbox')return moduleId;
+ if(moduleId==='order-intake'&&state.view==='order-intake')return moduleId;
+ return null;
+}
+function syncNativeLocalRoleButton(container){
+ if(!container)return;
+ const moduleId=currentNativeLocalRoleModule();
+ const existing=container.querySelector('[data-action="native-local-roles"]');
+ if(!moduleId){existing?.remove();return;}
+ if(existing?.dataset.moduleId===moduleId)return;
+ existing?.remove();
+ const button=document.createElement('button');
+ button.type='button';button.className='secondary';
+ button.dataset.action='native-local-roles';button.dataset.moduleId=moduleId;
+ button.textContent='Role configuration';
+ container.querySelector('[data-action="logout"]')?.before(button);
+}
 function shell(body){
  stopAuthVisuals();
  const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':currentSidebarNavigation()==='talkbox'?'TalkBox':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'My boards':state.view==='fm1'?'FM1 Ticketing':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='role-configuration'?'Role Configuration':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
@@ -1433,33 +1460,6 @@ function shell(body){
  updatePlatformSyncIndicator(platformSync.lastStatus);
  avatarHydrationPromise=mountAvatarImages(root,profileAvatarClient,state.context?.profile?.avatar_path,state.context?.user_id);
  void mountSignedTimeTrackerMaps();
-}
-// The same signed CRM administrative authority is exposed only within the
-// current application's existing shell. No new authorization is granted.
-function currentNativeLocalRoleModule(){
- if(!state.adminVerified||!auth.isSignedIn||state.context?.user_id!==auth.userId||
-    state.workspaceTransitionPending||state.loading||applicationRouteRead)return null;
- const route=workspaceApplicationRouteAccess(location.hash,state.context?.workspace_id);
- if(!route.allowed)return null;
- const moduleId=nativeRoleModuleForApplication(route.application);
- if(!moduleId||moduleId==='tool-traceability')return null;
- if(route.application?.boardId&&state.view==='board'&&state.board?.board?.id===route.application.boardId)return moduleId;
- if(moduleId==='toolbox-issues'&&state.view==='talkbox')return moduleId;
- if(moduleId==='order-intake'&&state.view==='order-intake')return moduleId;
- return null;
-}
-function syncNativeLocalRoleButton(container){
- if(!container)return;
- const moduleId=currentNativeLocalRoleModule();
- const existing=container.querySelector('[data-action="native-local-roles"]');
- if(!moduleId){existing?.remove();return;}
- if(existing?.dataset.moduleId===moduleId)return;
- existing?.remove();
- const button=document.createElement('button');
- button.type='button';button.className='secondary';
- button.dataset.action='native-local-roles';button.dataset.moduleId=moduleId;
- button.textContent='Role configuration';
- container.querySelector('[data-action="logout"]')?.before(button);
 }
 function animateTabContent(selector){
  if(document.hidden||window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)return;
@@ -12127,6 +12127,7 @@ async function action(name,button){
      throw new ApiError('Verified CRM Administrator and active workspace are required.',403);
     state.userRoleBusy=true;state.userRoleError='';render();
     const writeResults=[];
+    const assignmentTools=await import('./native-application-role-assignment.js');
     let readbackAvailable=false;
     try{
      const current=await userRoleManager.snapshot(ctx.workspace_id,{
@@ -12148,7 +12149,6 @@ async function action(name,button){
      if(currentIdentity?.id!==ctx.user_id||currentContext.user_id!==ctx.user_id||
         currentContext.workspace_id!==ctx.workspace_id)
       throw new ApiError('Signed identity or active workspace changed before application writes.',403);
-     const assignmentTools=await import('./native-application-role-assignment.js');
      for(const op of plan.operations){
       try{
        await assignmentTools.writeNativeApplicationRoleAssignment(userRoleManager,{
@@ -12526,7 +12526,15 @@ async function action(name,button){
    openModal(accessOnly?(enabled?'Grant application access':'Revoke application access'):(enabled?'Assign / modify':'Revoke')+' role',fields,async fd=>{
       if(accessOnly&&(state.view!=='role-configuration'||state.roleTab!=='application-access'||state.context?.workspace_id!==reviewedWorkspace||state.context?.user_id!==reviewedActor||state.userRoleSelected!==userId))throw new ApiError('Application access context changed. Reopen the confirmation.',409);
       state.userRoleBusy=true;
-      try{await applyUserRoleChange({userId,scope,resourceId,role:accessOnly?current:enabled?String(fd.get('role')):current,
+      try{
+       if(accessOnly){
+        const fresh=await userRoleManager.snapshot(reviewedWorkspace,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true});
+        const actual=fresh.moduleAssignments.find(r=>r.userId===userId&&r.moduleId===resourceId);
+        if(JSON.stringify(actual??null)!==JSON.stringify(record??null)||state.context?.workspace_id!==reviewedWorkspace||state.context?.user_id!==reviewedActor)
+         throw new ApiError('Application membership changed since review. Reopen the confirmation.',409);
+        state.userRoleData=fresh;
+       }
+       await applyUserRoleChange({userId,scope,resourceId,role:accessOnly?current:enabled?String(fd.get('role')):current,
         enabled,expectedUpdatedAt:record?.updatedAt||null});}
       finally{state.userRoleBusy=false;render();}
    },{submitLabel:accessOnly?(enabled?'Grant access':'Confirm revoke access'):enabled?'Apply role change':'Confirm revoke access',destructive:!enabled});
