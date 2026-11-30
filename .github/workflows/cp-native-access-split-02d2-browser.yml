@@ -1,0 +1,29 @@
+name: CP-NATIVE-ACCESS-SPLIT-02D.2 User Directory Browser Acceptance
+on:
+  push:
+    branches: [main]
+    paths:
+      - "frontend/fueltrans/app.js"
+      - "frontend/fueltrans/supabase-client.js"
+      - "frontend/tests/fueltrans-native-entry.test.mjs"
+      - "scripts/cp-native-access-split-02d2-user-directory.mjs"
+      - ".github/workflows/cp-native-access-split-02d2-browser.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: node --test frontend/tests/fueltrans-host.test.mjs frontend/tests/fueltrans-native-entry.test.mjs frontend/tests/fueltrans-native-search.test.mjs
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/cp-native-access-split-02d2-user-directory.mjs
