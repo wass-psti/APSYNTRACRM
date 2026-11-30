@@ -18,7 +18,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
 const TOKEN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[0-9a-f]{64}$/;
 const MAX_BYTES = 4096;
-const DEFAULT_ORIGIN = 'https://apsyntracrm.watchdog-521.workers.dev';
+const DEFAULT_ORIGIN = 'https://wass-psti.github.io';
 const CLOUDFLARE_ORIGINS = new Set(['https://apsyntracrm-preview.alexsenaganwatchdog.workers.dev', 'https://apsyntracrm-preview.watchdog-521.workers.dev', 'https://apsyntracrm.watchdog-521.workers.dev']);
 const userId = (v: unknown): v is string => typeof v === 'string' && UUID.test(v);
 const dataObject = (v: unknown): v is ObjectMap =>
