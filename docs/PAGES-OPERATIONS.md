@@ -2,7 +2,11 @@
 
 ## Architecture decision
 
-**Primary frontend URL:** https://wass-psti.github.io/APSYNTRACRM/#/overview
+**Retired frontend URL:** https://wass-psti.github.io/APSYNTRACRM/#/overview
+
+**Current production URL:** https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/#/overview
+
+GitHub Pages is no longer a production deployment target. Use the Cloudflare Worker for all new production access and acceptance.
 
 | Layer | Production / acceptance owner | Public browser connection |
 |---|---|---|
