@@ -6175,8 +6175,10 @@ async function refreshCorrectedTimeTrackerOjtClock({onFocus=false,force=false}={
     !isCurrentOjtClockRead({
      selectedAtRead:selected,currentSelected:state.ttOjtSelected,
      selectedId:selected.id,currentSelectedId:state.ttOjtSelected?.id,
-     currentIdentityId:currentAppOjtIdentity()?.id,scope,currentScope:timeTrackerOjtScope(),
-     routeAtRead:route,currentRoute:routeSerial,runAtRead:run,currentRun:state.ttRunId,
+     currentIdentityId:currentAppOjtIdentity()?.id,
+     sessionAtRead:appOjtIdentityScope()?.sessionId,currentSessionId:appOjtIdentityScope()?.sessionId,
+     scope,currentScope:timeTrackerOjtScope(),routeAtRead:route,currentRoute:routeSerial,
+     runAtRead:run,currentRun:state.ttRunId,
      view:state.ttView
     })||state.boardId!==boardId||state.context?.user_id!==actor||
     state.context?.workspace_id!==workspace||fresh?.internId!==selected.id)return;
@@ -6192,9 +6194,7 @@ async function refreshCorrectedTimeTrackerOjtClock({onFocus=false,force=false}={
   if(changed){
    const oldActive=previousView?.active||null,newActive=nextView.active||null;
    if(oldActive?.id!==newActive?.id||oldActive?.clockOut!==newActive?.clockOut){
-    state.ttOjtError='';
-    state.ttOjtSuccess=newActive?'Active attendance synchronized from the server.':
-     'Attendance status synchronized from the server.';
+    state.ttOjtError='';state.ttOjtSuccess='';
    }
    render();
   }

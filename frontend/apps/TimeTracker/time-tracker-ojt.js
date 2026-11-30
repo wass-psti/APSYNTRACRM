@@ -110,10 +110,11 @@ export function reconcileOjtAttendanceSnapshot(personal,sharedRead,internId){
 /** Reject asynchronous Clock reads after identity, route, workspace or tab changes. */
 export function isCurrentOjtClockRead({
  selectedAtRead,currentSelected,selectedId,currentSelectedId,currentIdentityId,
- scope,currentScope,routeAtRead,currentRoute,runAtRead,currentRun,view
+ sessionAtRead,currentSessionId,scope,currentScope,routeAtRead,currentRoute,runAtRead,currentRun,view
 }={}){
  return !!selectedAtRead&&selectedAtRead===currentSelected&&uuid.test(selectedId||'')&&
   selectedId===currentSelectedId&&selectedId===currentIdentityId&&
+  typeof sessionAtRead==='string'&&sessionAtRead===currentSessionId&&
   scoped(scope)&&scoped(currentScope)&&scope.userId===currentScope.userId&&
   scope.workspaceId===currentScope.workspaceId&&scope.boardId===currentScope.boardId&&
   routeAtRead===currentRoute&&runAtRead===currentRun&&view==='clock';

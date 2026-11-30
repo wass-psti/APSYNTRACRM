@@ -26,12 +26,18 @@ test('Clive Clock hydrates an existing active session from the signed Log snapsh
  const view=projectTimeTrackerOjtView(result,selected,attendance,now);
  assert.equal(view.active.id,'ojt:'+cliveRow.id);
  assert.equal(view.records.length,1);
+ assert.equal(view.access.attendanceWritesAccepted,false);
+ assert.equal(view.access.ojtReadOnly,true);
  const html=renderTimeTrackerNative({result,ojtSelected:selected,ojtAttendance:attendance,now});
  assert.match(html,/data-session-state="active"/);
  assert.match(html,/End session/);
  assert.doesNotMatch(html,/Not clocked in/);
  assert.match(html,/Sessions today<\/span><strong>1<\/strong>/);
  assert.match(html,/data-tt-live-total=/);
+ for(const tab of ['overview','clock','log','ot','reports','calendar','hours','monitor'])
+  assert.ok(html.includes('data-target="'+tab+'"'),tab);
+ assert.match(html,/data-action="tt-ojt-clock"/);
+ assert.doesNotMatch(html,/tt-ojt-intern-select|Intern attendance|data-target="employees"|data-target="gps"/);
 });
 
 test('another intern cannot inherit Clive active session; switching back restores Clive only',()=>{

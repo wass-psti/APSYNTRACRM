@@ -133,9 +133,11 @@ test('OJT Clock read guard discards stale responses after switching intern, rout
  const selected={id:intern};
  const base={selectedAtRead:selected,currentSelected:selected,selectedId:intern,
   currentSelectedId:intern,currentIdentityId:intern,scope,currentScope:scope,
+  sessionAtRead:'session-1',currentSessionId:'session-1',
   routeAtRead:3,currentRoute:3,runAtRead:7,currentRun:7,view:'clock'};
  assert.equal(isCurrentOjtClockRead(base),true);
  assert.equal(isCurrentOjtClockRead({...base,currentIdentityId:intern2}),false);
+ assert.equal(isCurrentOjtClockRead({...base,currentSessionId:'session-2'}),false);
  assert.equal(isCurrentOjtClockRead({...base,currentSelected:{id:intern}}),false);
  assert.equal(isCurrentOjtClockRead({...base,currentScope:{...scope,boardId:intern2}}),false);
  assert.equal(isCurrentOjtClockRead({...base,currentRoute:4}),false);
