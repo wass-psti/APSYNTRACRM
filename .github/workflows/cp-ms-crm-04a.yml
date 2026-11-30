@@ -67,10 +67,18 @@ jobs:
           NAME="mrh-edit-$GITHUB_RUN_ID"
           docker run --rm -d --name "$NAME" -e POSTGRES_PASSWORD=isolatedtest postgres@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f >/dev/null
           trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
+          ready=false
           for i in $(seq 1 30); do
-            if docker exec "$NAME" pg_isready -U postgres >/dev/null 2>&1; then break; fi
+            if docker exec "$NAME" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; then
+              ready=true
+              break
+            fi
             sleep 1
           done
+          if [ "$ready" != true ]; then
+            docker logs "$NAME"
+            exit 1
+          fi
           docker cp sql/mrh-atomic-material-edit-CANDIDATE-NOT-APPLIED.sql "$NAME:/tmp/mrh-edit.sql"
           docker exec -i "$NAME" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q < sql/tests/mrh-atomic-edit-disposable.sql
       - name: Representative live-body CRUD and two-session concurrency
@@ -79,10 +87,18 @@ jobs:
           NAME="mrh-representative-$GITHUB_RUN_ID"
           docker run --rm -d --name "$NAME" -e POSTGRES_PASSWORD=isolatedtest postgres@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f >/dev/null
           trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
+          ready=false
           for i in $(seq 1 30); do
-            if docker exec "$NAME" pg_isready -U postgres >/dev/null; then break; fi
+            if docker exec "$NAME" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; then
+              ready=true
+              break
+            fi
             sleep 1
           done
+          if [ "$ready" != true ]; then
+            docker logs "$NAME"
+            exit 1
+          fi
           docker cp sql/tests/mrh-atomic-edit-live-dependencies.sql "$NAME:/tmp/mrh-live-dependencies.sql"
           docker cp sql/mrh-atomic-material-create-PRODUCTION-ACTIVATED-20261111.sql "$NAME:/tmp/mrh-create.sql"
           docker cp sql/mrh-atomic-material-edit-CANDIDATE-NOT-APPLIED.sql "$NAME:/tmp/mrh-edit.sql"
