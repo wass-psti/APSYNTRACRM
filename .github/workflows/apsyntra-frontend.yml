@@ -622,7 +622,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: \${{ github.sha }}
+          ref: ${{ github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -659,13 +659,13 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: \${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Confirm the validated commit is still current main
         id: current
         env:
-          GH_TOKEN: \${{ github.token }}
-          VALIDATED_SHA: \${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+          VALIDATED_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
@@ -683,7 +683,7 @@ jobs:
   live-pages:
     needs: [frontend, disposable-ot-postgres, disposable-collaboration-postgres, disposable-toolbox-postgres, disposable-board-import-sync-postgres, global-search-postgres, pages-build, pages-deploy]
     if: >-
-      \${{ always() &&
+      ${{ always() &&
         github.ref == 'refs/heads/main' &&
         (vars.APSYNTRA_PAGES_AUTO_DEPLOY != 'true' || needs.pages_deploy.result == 'success')
       }}
