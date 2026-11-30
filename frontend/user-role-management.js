@@ -4,7 +4,7 @@
 import {ROLE_MODULE_OPTIONS} from './role-configuration-ui.js';
 import {roleConfigurationIcon} from './role-configuration-visuals.js';
 import {TOOL_ROLE_LABELS} from './apps/ToolTraceability/role-policy.js';
-import {hasSeparatedNativeAccess,nativeAccessEnabled,isIneffectiveCharterLegacy} from './native-access-policy.js';
+import {hasSeparatedNativeAccess,nativeAccessEnabled,isIneffectiveCharterLegacy,NATIVE_SEPARATED_MEMBERSHIP_CONTRACT,fueltransClientAccessAllowed} from './native-access-policy.js?v=cp-native-access-split-02d';
 export const moduleRoleDisplayLabel=(moduleId,role)=>moduleId==='tool-traceability'?(TOOL_ROLE_LABELS[role]??role):role;
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -69,7 +69,8 @@ export class UserRoleManagementClient {
     Number.isInteger(u.activeWorkspaceCount)&&u.activeWorkspaceCount>=1);
   const workspaceScopedMrhAvailable=d.roleManagementContract===
     'cp-rc03-workspace-scoped-mrh-v1'&&workspaceScopeCountsAvailable;
-  const scopeMetadata={workspaceScopeCountsAvailable,workspaceScopedMrhAvailable};
+  const scopeMetadata={workspaceScopeCountsAvailable,workspaceScopedMrhAvailable,
+   toolboxRoleOnlyAvailable:d.nativeRoleOnlyContract===NATIVE_SEPARATED_MEMBERSHIP_CONTRACT};
   let crm;
   try {
    crm=await this.api.rpc('apsyntra_crm_platform_role_snapshot',{p_workspace_id:workspaceId});
@@ -193,6 +194,14 @@ export class UserRoleManagementClient {
   const frtOverriddenUsers=new Set(scopedFrt.map(a=>a.userId));
   const toolTraceabilityWorkspaceAvailable=tooltraceWorkspace!==null;
   const fueltransWorkspaceAvailable=fueltransWorkspace!==null;
+  const fueltransSeparatedAvailable=fueltransWorkspace?.separatedContract===NATIVE_SEPARATED_MEMBERSHIP_CONTRACT;
+  if(fueltransSeparatedAvailable&&(
+   typeof fueltransWorkspace.clientAccessAvailable!=='boolean'||
+   !fueltransWorkspace.assignments.every(a=>typeof a.rawEnabled==='boolean'&&
+     ['active','inactive','pending','suspended'].includes(a.status)&&
+     a.enabled===(a.rawEnabled&&a.status==='active'))))
+   throw Error('Invalid separated FuelTrans membership state');
+  const fueltransClientAccessAvailable=fueltransSeparatedAvailable&&fueltransWorkspace.clientAccessAvailable===true;
   const scoped=fueltransWorkspace?.assignments||[];
   const moduleAssignments=[
    ...d.moduleAssignments.filter(a=>
@@ -208,7 +217,7 @@ export class UserRoleManagementClient {
    ...charterAssignments
   ];
   return {...d,...scopeMetadata,moduleAssignments,crmPlatformRoles:crm.roles,
-   crmPlatformUnavailable:false,fueltransWorkspaceAvailable,
+   crmPlatformUnavailable:false,fueltransWorkspaceAvailable,fueltransSeparatedAvailable,fueltransClientAccessAvailable,
    toolTraceabilityWorkspaceAvailable,frtWorkspaceAvailable,scopedSixAvailable,charterWorkspaceAvailable};
  }
  async mutate({workspaceId,userId,scope,resourceId,role,enabled,expectedUpdatedAt=null}){
@@ -323,6 +332,41 @@ export class UserRoleManagementClient {
      r.scope!=='module'||r.resourceId!=='fueltrans'||
      r.after?.role!==role||r.after?.enabled!==enabled)
    throw Error('FuelTrans workspace role acknowledgement invalid');
+  return r;
+ }
+ async setToolboxRoleOnly({workspaceId,userId,role,enabled,expectedUpdatedAt,record}){
+  if(!UUID.test(workspaceId||'')||!UUID.test(userId||'')||
+   !MODULE_ROLE_OPTIONS['toolbox-issues'].includes(role)||typeof enabled!=='boolean'||
+   !record||record.enabled!==enabled||record.updatedAt!==expectedUpdatedAt||
+   typeof expectedUpdatedAt!=='string'||!Number.isFinite(Date.parse(expectedUpdatedAt)))
+   throw Error('Invalid Toolbox role-only request');
+  const r=await this.api.rpc('apsyntra_role_toolbox_role_only_set',{
+   p_workspace_id:workspaceId,p_target_user_id:userId,p_role:role,p_expected_updated_at:expectedUpdatedAt});
+  if(r?.effective!==true||r.workspaceId!==workspaceId||r.targetUserId!==userId||
+   r.scope!=='module'||r.resourceId!=='toolbox-issues'||r.before?.role!==record.role||
+   r.before?.enabled!==enabled||r.after?.role!==role||r.after?.enabled!==enabled)
+   throw Error('Toolbox role-only acknowledgement invalid');
+  return r;
+ }
+ async setFueltransSeparated({workspaceId,userId,role,enabled,operation,expectedUpdatedAt,record}){
+  if(!UUID.test(workspaceId||'')||!UUID.test(userId||'')||!record||
+   typeof enabled!=='boolean'||typeof record.rawEnabled!=='boolean'||
+   record.updatedAt!==expectedUpdatedAt||typeof expectedUpdatedAt!=='string'||
+   !Number.isFinite(Date.parse(expectedUpdatedAt))||!['role','access'].includes(operation)||
+   (operation==='role'&&(record.clientManaged||!FUELTRANS_WORKSPACE_ROLES.includes(role)||record.enabled!==enabled))||
+   (operation==='access'&&(!record.clientManaged||role!==record.role)))
+   throw Error('Invalid separated FuelTrans membership request');
+  const r=await this.api.rpc('apsyntra_role_fueltrans_separated_set',{
+   p_workspace_id:workspaceId,p_target_user_id:userId,p_operation:operation,
+   p_role:operation==='role'?role:null,p_enabled:operation==='access'?enabled:null,
+   p_expected_updated_at:expectedUpdatedAt});
+  if(r?.effective!==true||r.workspaceId!==workspaceId||r.targetUserId!==userId||
+   r.scope!=='module'||r.resourceId!=='fueltrans'||r.before?.role!==record.role||
+   r.before?.enabled!==record.enabled||r.before?.rawEnabled!==record.rawEnabled||
+   r.before?.status!==record.status||r.after?.role!==role||r.after?.enabled!==enabled||
+   r.before?.clientCode!==r.after?.clientCode||
+   (operation==='role'&&(r.after?.status!==record.status||r.after?.rawEnabled!==record.rawEnabled)))
+   throw Error('Separated FuelTrans membership acknowledgement invalid');
   return r;
  }
  async setCrmPlatformRole({workspaceId,userId,role,expectedUpdatedAt=null}){
@@ -627,12 +671,15 @@ export function renderUserRoleManagement({verified=false,data=null,selectedUserI
    delegatedModules.has(id)?'Existing domain role handler':'Central role contract';
   const tooltraceScoped=id==='tool-traceability'&&data.toolTraceabilityWorkspaceAvailable===true;
   const workspaceScopedModule=id==='material-request-hub'||id==='toolbox-issues'||fueltransScoped||tooltraceScoped||frtScoped||sixScoped||charterScoped;
+  const clientManaged=fueltransScoped&&a?.clientManaged===true;
+  const clientEditBlocked=clientManaged&&(!applicationAccessOnly||!fueltransClientAccessAllowed(data,a,true));
+  const clientRevokeBlocked=clientManaged&&(!applicationAccessOnly||!fueltransClientAccessAllowed(data,a,false));
   const editBlocked=locked||!opt.length||(id==='fueltrans'&&!fueltransScoped)||
    (id==='tool-traceability'&&!tooltraceScoped)||
    (id==='fund-released-tracker'&&!frtScoped)||
    (id==='charter-navigator'&&!charterScoped)||
 
-   (fueltransScoped&&a?.clientManaged===true)||activeWorkspaceCount===null||
+   clientEditBlocked||activeWorkspaceCount===null||
    (globalModuleRoleBlocked&&!workspaceScopedModule)||
    (id==='material-request-hub'&&!data.workspaceScopedMrhAvailable);
   const editReason=busy?'Another role change is in progress.':
@@ -641,7 +688,7 @@ export function renderUserRoleManagement({verified=false,data=null,selectedUserI
    id==='fund-released-tracker'&&!frtScoped?'Fund Tracker workspace membership backend is not activated.':
    id==='charter-navigator'&&!charterScoped?'Charter Navigator requires its workspace membership backend.':
 
-   fueltransScoped&&a?.clientManaged===true?'Client-specific FuelTrans membership requires its domain assignment editor.':
+   clientEditBlocked?'Client-specific FuelTrans membership requires its existing domain authority and eligible membership status.':
    u.protected?'Protected administrator accounts cannot be modified.':
    isSelf?'Self-assignment is not permitted.':
    !opt.length?'No supported role options are configured for this application.':
@@ -652,7 +699,7 @@ export function renderUserRoleManagement({verified=false,data=null,selectedUserI
    (id==='fueltrans'&&!fueltransScoped)||
    (id==='tool-traceability'&&!tooltraceScoped)||
    (id==='fund-released-tracker'&&!frtScoped)||
-   (fueltransScoped&&a?.clientManaged===true)||activeWorkspaceCount===null||
+   clientRevokeBlocked||activeWorkspaceCount===null||
    (globalModuleRoleBlocked&&!workspaceScopedModule)||
    (id==='material-request-hub'&&!data.workspaceScopedMrhAvailable);
   if(applicationAccessOnly&&hasSeparatedNativeAccess(id)){

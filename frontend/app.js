@@ -253,8 +253,8 @@ import {renderRoleConfiguration,ROLE_MODULE_OPTIONS} from './role-configuration-
 import {mountRoleConfigurationMotion,stopRoleConfigurationMotion} from './role-configuration-visuals.js';
 import {mountUserRoleMotion,stopUserRoleMotion} from './user-role-visuals.js';
 import {settingsIcon,mountSettingsMotion,stopSettingsMotion} from './settings-visuals.js';
-import {crmPlatformRoleChangeNeeded,FUELTRANS_WORKSPACE_ROLES,SCOPED_SIX_MODULE_IDS,UserRoleManagementClient,renderUserRoleManagement,selectDefaultUserRoleTarget,defaultModuleRoleForAssignment,MODULE_ROLE_OPTIONS,APSYNTRA_CRM_PLATFORM_ROLES,moduleRoleDisplayLabel,nativeBatchRole} from './user-role-management.js?v=cp-native-access-split-02a';
-import {hasSeparatedNativeAccess,nativeAccessRole,nativeAccessEnabled,nativeRoleModuleForApplication,isIneffectiveCharterLegacy} from './native-access-policy.js?v=cp-native-access-split-02a';
+import {crmPlatformRoleChangeNeeded,FUELTRANS_WORKSPACE_ROLES,SCOPED_SIX_MODULE_IDS,UserRoleManagementClient,renderUserRoleManagement,selectDefaultUserRoleTarget,defaultModuleRoleForAssignment,MODULE_ROLE_OPTIONS,APSYNTRA_CRM_PLATFORM_ROLES,moduleRoleDisplayLabel,nativeBatchRole} from './user-role-management.js?v=cp-native-access-split-02d';
+import {hasSeparatedNativeAccess,nativeAccessRole,nativeAccessEnabled,nativeRoleModuleForApplication,isIneffectiveCharterLegacy,fueltransClientAccessAllowed} from './native-access-policy.js?v=cp-native-access-split-02d';
 import {parseSignedCrmRole,signedCrmRoleLabel,signedCrmIdentityLabel,currentSignedCrmRole} from './crm-role-context.js';
 import {workspaceRelationFromCatalog,workspaceRelationLabel} from './workspace-relation-context.js';
 
@@ -3554,17 +3554,19 @@ async function loadSystemAdminManagement(){
  state.systemAdminError='';
  return state.systemAdminData;
 }
-async function applyUserRoleChange({userId,scope,resourceId,role,enabled,expectedUpdatedAt}){
+async function applyUserRoleChange({userId,scope,resourceId,role,enabled,expectedUpdatedAt,operation='legacy'}){
  if(state.adminVerified!==true||!(await roleConfig.adminVerified()))throw new ApiError('CRM Administrator required.',403);
  const identity=await auth.getVerifiedUser(),ctx=await db.context();
  if(identity?.id!==ctx.user_id||ctx.user_id!==state.context?.user_id||
     ctx.workspace_id!==state.context?.workspace_id)throw new ApiError('Signed identity or workspace changed.',403);
  const assignmentTools=scope==='module'?
-  await import('./native-application-role-assignment.js'):null;
+  await import('./native-application-role-assignment.js?v=cp-native-access-split-02d'):null;
+ const clientManaged=scope==='module'&&resourceId==='fueltrans'&&
+  state.userRoleData?.moduleAssignments.some(a=>a.userId===userId&&a.moduleId===resourceId&&a.clientManaged===true)?true:undefined;
  if(scope==='module'){
   await assignmentTools.writeNativeApplicationRoleAssignment(userRoleManager,{
    workspaceId:ctx.workspace_id,userId,moduleId:resourceId,role,enabled,
-   expectedUpdatedAt,snapshot:state.userRoleData
+   expectedUpdatedAt,snapshot:state.userRoleData,operation
   });
  }else{
   await userRoleManager.mutate({workspaceId:ctx.workspace_id,userId,scope,
@@ -3574,7 +3576,7 @@ async function applyUserRoleChange({userId,scope,resourceId,role,enabled,expecte
  else await loadUserRoleManagement();
  const persisted=scope==='module'?
   assignmentTools.nativeApplicationRoleAssignmentPersisted(state.userRoleData,{userId,
-   moduleId:resourceId,role,enabled}):
+   moduleId:resourceId,role,enabled,clientManaged}):
   (()=>{
    const actual=state.userRoleData?.boardAssignments.find(r=>
     r.userId===userId&&r.boardId===resourceId);
@@ -12060,7 +12062,7 @@ async function action(name,button){
      !user.protected&&user.id!==state.context?.user_id).map(user=>user.id);
     render();break;
    }
-   const {planUserRoleBatch}=await import('./user-role-batch.js');
+   const {planUserRoleBatch}=await import('./user-role-batch.js?v=cp-native-access-split-02d');
    const data=state.userRoleData,scope=state.userRoleBatchScope;
    const choices=scope==='module'?ROLE_MODULE_OPTIONS:data.boards.map(b=>[b.id,b.name]);
    const resourceId=choices.some(([id])=>id===state.userRoleBatchResource)?
@@ -12083,7 +12085,7 @@ async function action(name,button){
    if(!state.adminVerified||state.userRoleBusy||!state.userRoleData||
       !state.userRoleBatchMode||state.view!=='role-configuration'||
       state.roleTab!=='application-access')break;
-   const {planNativeApplicationBatch}=await import('./user-role-batch.js');
+   const {planNativeApplicationBatch}=await import('./user-role-batch.js?v=cp-native-access-split-02d');
    const snapshot=state.userRoleData;
    const selectedIds=[...state.userRoleBatchSelected];
    const moduleIds=[...state.userRoleBatchModulesSelected];
@@ -12127,7 +12129,7 @@ async function action(name,button){
      throw new ApiError('Verified CRM Administrator and active workspace are required.',403);
     state.userRoleBusy=true;state.userRoleError='';render();
     const writeResults=[];
-    const assignmentTools=await import('./native-application-role-assignment.js');
+    const assignmentTools=await import('./native-application-role-assignment.js?v=cp-native-access-split-02d');
     let readbackAvailable=false;
     try{
      const current=await userRoleManager.snapshot(ctx.workspace_id,{
@@ -12140,7 +12142,7 @@ async function action(name,button){
        const previous=plan.operations[index];
        return op.userId===previous.userId&&op.resourceId===previous.resourceId&&
         op.role===previous.role&&op.enabled===previous.enabled&&
-        op.expectedUpdatedAt===previous.expectedUpdatedAt;
+        op.expectedUpdatedAt===previous.expectedUpdatedAt&&op.clientManaged===previous.clientManaged;
       });
      if(!sameOperations||JSON.stringify(freshPlan.unchanged)!==JSON.stringify(plan.unchanged)||
         JSON.stringify(freshPlan.skipped)!==JSON.stringify(plan.skipped))
@@ -12154,7 +12156,7 @@ async function action(name,button){
        await assignmentTools.writeNativeApplicationRoleAssignment(userRoleManager,{
         workspaceId:ctx.workspace_id,userId:op.userId,moduleId:op.resourceId,
         role:op.role,enabled:op.enabled,expectedUpdatedAt:op.expectedUpdatedAt,
-        snapshot:current
+        snapshot:current,operation:'access'
        });
        writeResults.push({op,error:''});
       }catch(error){
@@ -12176,7 +12178,7 @@ async function action(name,button){
      for(const {op,error} of writeResults){
       const persisted=readbackAvailable&&assignmentTools.nativeApplicationRoleAssignmentPersisted(
        state.userRoleData,{userId:op.userId,moduleId:op.resourceId,
-        role:op.role,enabled:op.enabled});
+        role:op.role,enabled:op.enabled,clientManaged:op.clientManaged});
       results.push({userId:op.userId,moduleId:op.resourceId,
        email:state.userRoleData?.users.find(user=>user.id===op.userId)?.email||
         snapshot.users.find(user=>user.id===op.userId)?.email||'',
@@ -12207,7 +12209,7 @@ async function action(name,button){
    if(!state.adminVerified||state.userRoleBusy||!state.userRoleData||
       !state.userRoleBatchMode||!(state.view==='user-role-management'||
        (state.view==='role-configuration'&&state.roleTab==='application-access')))break;
-   const {planUserRoleBatch,unverifiedBatchRoleAssignments}=await import('./user-role-batch.js');
+   const {planUserRoleBatch,unverifiedBatchRoleAssignments}=await import('./user-role-batch.js?v=cp-native-access-split-02d');
    const snapshot=state.userRoleData;
    const scope=state.view==='role-configuration'?'module':state.userRoleBatchScope;
    const choices=scope==='module'?ROLE_MODULE_OPTIONS:
@@ -12476,6 +12478,8 @@ async function action(name,button){
    if(!user||userId!==state.userRoleSelected)throw new ApiError('Protected or stale target.',403);
    if(userId===state.context?.user_id)
     throw new ApiError('The signed-in administrator cannot assign application or board roles to their own account.',403);
+   const enabled=!name.includes('revoke');
+   const accessOnly=scope==='module'&&state.view==='role-configuration'&&state.roleTab==='application-access'&&hasSeparatedNativeAccess(resourceId);
    if(scope==='module'){
      const workspaceCount=user.activeWorkspaceCount;
      if(!Number.isInteger(workspaceCount)||workspaceCount<1)
@@ -12486,7 +12490,8 @@ async function action(name,button){
      if(resourceId==='fueltrans'&&
         (state.userRoleData.fueltransWorkspaceAvailable!==true||
          state.userRoleData.moduleAssignments.some(a=>a.moduleId==='fueltrans'&&
-          a.userId===userId&&a.clientManaged===true)))
+          a.userId===userId&&a.clientManaged===true&&
+          (!accessOnly||!fueltransClientAccessAllowed(state.userRoleData,a,enabled)))))
        throw new ApiError('FuelTrans requires an active non-client workspace membership contract.',409);
      if(resourceId==='charter-navigator'&&state.userRoleData.charterWorkspaceAvailable!==true)
        throw new ApiError('Charter workspace role backend is not activated.',409);
@@ -12508,12 +12513,10 @@ async function action(name,button){
       state.userRoleData.moduleAssignments.find(r=>r.userId===userId&&r.moduleId===resourceId):
       state.userRoleData.boardAssignments.find(r=>r.userId===userId&&r.boardId===resourceId);
    if(record?.role==='owner')throw new ApiError('Board owner is protected.',403);
-   const enabled=!name.includes('revoke');
    const options=scope==='module'?(resourceId==='fueltrans'&&state.userRoleData.fueltransWorkspaceAvailable===true?FUELTRANS_WORKSPACE_ROLES:MODULE_ROLE_OPTIONS[resourceId]):['viewer','editor'];
    if(!options?.length)throw new ApiError('Unsupported role resource.');
-   const accessOnly=scope==='module'&&state.view==='role-configuration'&&state.roleTab==='application-access'&&hasSeparatedNativeAccess(resourceId);
    if(accessOnly&&nativeAccessEnabled(resourceId,record,options)===enabled){toast('Application access is already in the requested state.');break;}
-   const current=accessOnly?nativeAccessRole(resourceId,record,options):scope==='module'?defaultModuleRoleForAssignment(resourceId,record,options):
+   const current=accessOnly?nativeAccessRole(resourceId,record,options,state.userRoleData):scope==='module'?defaultModuleRoleForAssignment(resourceId,record,options):
       (record?.role&&options.includes(record.role)?record.role:options[0]);
    const label=scope==='module'?ROLE_MODULE_OPTIONS.find(m=>m[0]===resourceId)?.[1]:
       state.userRoleData.boards.find(b=>b.id===resourceId)?.name;
@@ -12535,7 +12538,7 @@ async function action(name,button){
         state.userRoleData=fresh;
        }
        await applyUserRoleChange({userId,scope,resourceId,role:accessOnly?current:enabled?String(fd.get('role')):current,
-        enabled,expectedUpdatedAt:record?.updatedAt||null});}
+        enabled,expectedUpdatedAt:record?.updatedAt||null,operation:accessOnly?'access':'legacy'});}
       finally{state.userRoleBusy=false;render();}
    },{submitLabel:accessOnly?(enabled?'Grant access':'Confirm revoke access'):enabled?'Apply role change':'Confirm revoke access',destructive:!enabled});
    break;
@@ -12552,7 +12555,7 @@ async function action(name,button){
    };
    const readSnapshot=()=>userRoleManager.snapshot(workspaceId,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true});
    await assertScope();
-   const editor=await import('./native-application-role-editor.js');
+   const editor=await import('./native-application-role-editor.js?v=cp-native-access-split-02d');
    const snapshot=await readSnapshot();
    await assertScope();
    const label=ROLE_MODULE_OPTIONS.find(([id])=>id===moduleId)?.[1];
@@ -12566,16 +12569,20 @@ async function action(name,button){
     const fresh=editor.planNativeLocalRoleChange(current,target);
     if(JSON.stringify(planned)!==JSON.stringify(fresh))throw new ApiError('Membership changed since review. Reopen the editor.',409);
     await assertScope();
-    const writer=await import('./native-application-role-assignment.js');
+    const writer=await import('./native-application-role-assignment.js?v=cp-native-access-split-02d');
     state.userRoleBusy=true;
     try{
      await writer.writeNativeApplicationRoleAssignment(userRoleManager,{
       workspaceId,userId:planned.userId,moduleId,role:planned.role,enabled:planned.enabled,
-      expectedUpdatedAt:planned.expectedUpdatedAt,snapshot:current
+      expectedUpdatedAt:planned.expectedUpdatedAt,snapshot:current,operation:'role'
      });
      const persisted=await readSnapshot();
      const row=persisted.moduleAssignments.find(r=>r.userId===planned.userId&&r.moduleId===moduleId);
-     if(row?.role!==planned.role||row.enabled!==planned.enabled)throw new ApiError('Role write outcome unverified. Reopen and refresh.',409);
+     const before=current.moduleAssignments.find(r=>r.userId===planned.userId&&r.moduleId===moduleId);
+     if(row?.role!==planned.role||row.enabled!==planned.enabled||
+      (moduleId==='fueltrans'&&current.fueltransSeparatedAvailable===true&&
+       (row.status!==before.status||row.rawEnabled!==before.rawEnabled||row.clientManaged!==before.clientManaged)))
+      throw new ApiError('Role write outcome unverified. Reopen and refresh.',409);
      await assertScope();
     }catch(error){
      if(!error?.status||error.status>=500||error.mayHaveCommitted)error.schemaOutcomeUncertain=true;

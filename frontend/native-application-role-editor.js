@@ -17,7 +17,7 @@ export function nativeRoleTargets(snapshot,moduleId,actorUserId){
   const reason=!record?'Grant access in Native Application Access first.':
    record.clientManaged?'Client-managed membership uses its existing domain workflow.':
    isIneffectiveCharterLegacy(moduleId,record)?'Grant workspace access first; legacy role is not effective.':
-   !record.enabled&&(moduleId==='toolbox-issues'||!record.scopedSource&&['charter-navigator','fund-released-tracker', 'time-tracker','fueltrack-plus','tradelink','order-intake','employee-eval','aps-aims'].includes(moduleId))?'This existing membership contract requires access before changing its role.':'';
+   !record.enabled&&((moduleId==='toolbox-issues'&&snapshot.toolboxRoleOnlyAvailable!==true)||!record.scopedSource&&['charter-navigator','fund-released-tracker', 'time-tracker','fueltrack-plus','tradelink','order-intake','employee-eval','aps-aims'].includes(moduleId))?'This existing membership contract requires access before changing its role.':'';
   return {user,record,reason};
  });
 }

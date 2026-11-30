@@ -4,6 +4,7 @@
  * cannot drift into different persistence contracts.
  */
 import { SCOPED_SIX_MODULE_IDS } from "./user-role-management.js";
+import { fueltransClientAccessAllowed } from "./native-access-policy.js?v=cp-native-access-split-02d";
 
 function assignmentFor(snapshot, userId, moduleId) {
   return (
@@ -23,6 +24,7 @@ export async function writeNativeApplicationRoleAssignment(
     enabled,
     expectedUpdatedAt = null,
     snapshot,
+    operation = "legacy",
   } = {},
 ) {
   if (
@@ -37,9 +39,39 @@ export async function writeNativeApplicationRoleAssignment(
     throw Error("Invalid native application role change");
   const common = { workspaceId, userId, role, enabled };
 
+  if (
+    moduleId === "toolbox-issues" &&
+    operation === "role" &&
+    snapshot?.toolboxRoleOnlyAvailable === true
+  ) {
+    return manager.setToolboxRoleOnly({
+      ...common,
+      expectedUpdatedAt,
+      record: assignmentFor(snapshot, userId, moduleId),
+    });
+  }
   if (moduleId === "fueltrans") {
     if (snapshot?.fueltransWorkspaceAvailable !== true)
       throw Error("FuelTrans workspace role contract is unavailable.");
+    const record = assignmentFor(snapshot, userId, moduleId);
+    if (operation === "role" && snapshot.fueltransSeparatedAvailable === true) {
+      return manager.setFueltransSeparated({
+        ...common,
+        operation,
+        expectedUpdatedAt,
+        record,
+      });
+    }
+    if (record?.clientManaged === true && operation === "access") {
+      if (!fueltransClientAccessAllowed(snapshot, record, enabled))
+        throw Error("FuelTrans client access contract is unavailable.");
+      return manager.setFueltransSeparated({
+        ...common,
+        operation,
+        expectedUpdatedAt,
+        record,
+      });
+    }
     return manager.setFueltransWorkspaceRole({ ...common, expectedUpdatedAt });
   }
   if (moduleId === "charter-navigator") {
@@ -95,7 +127,7 @@ export async function writeNativeApplicationRoleAssignment(
 /** Confirm an assignment only from a freshly retrieved authoritative snapshot. */
 export function nativeApplicationRoleAssignmentPersisted(
   snapshot,
-  { userId, moduleId, role, enabled } = {},
+  { userId, moduleId, role, enabled, clientManaged } = {},
 ) {
   if (
     !snapshot ||
@@ -107,5 +139,9 @@ export function nativeApplicationRoleAssignmentPersisted(
     return false;
   const current = assignmentFor(snapshot, userId, moduleId);
   // A disabled record must still exist with the original stored role.
-  return current?.enabled === enabled && current.role === role;
+  return (
+    current?.enabled === enabled &&
+    current.role === role &&
+    (clientManaged === undefined || current.clientManaged === clientManaged)
+  );
 }

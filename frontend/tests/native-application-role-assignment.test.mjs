@@ -371,13 +371,13 @@ test("individual and native bulk UI share the same write and authoritative readb
   );
   assert.match(
     individual,
-    /await import\('\.\/native-application-role-assignment\.js'\)/,
+    /await import\('\.\/native-application-role-assignment\.js\?v=cp-native-access-split-02d'\)/,
   );
   assert.match(individual, /nativeApplicationRoleAssignmentPersisted/);
   assert.match(bulk, /writeNativeApplicationRoleAssignment\(userRoleManager/);
   assert.match(
     bulk,
-    /await import\('\.\/native-application-role-assignment\.js'\)/,
+    /await import\('\.\/native-application-role-assignment\.js\?v=cp-native-access-split-02d'\)/,
   );
   assert.match(bulk, /nativeApplicationRoleAssignmentPersisted/);
   assert.doesNotMatch(app, /^import .*native-application-role-assignment/m);

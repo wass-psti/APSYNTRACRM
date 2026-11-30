@@ -2,9 +2,9 @@
  * The backend remains the final authorization authority for each individual write.
  */
 import {MODULE_ROLE_OPTIONS,FUELTRANS_WORKSPACE_ROLES,SCOPED_SIX_MODULE_IDS} from './user-role-management.js';
-import {hasSeparatedNativeAccess,nativeAccessRole,isIneffectiveCharterLegacy} from './native-access-policy.js';
+import {hasSeparatedNativeAccess,nativeAccessRole,isIneffectiveCharterLegacy,fueltransClientAccessAllowed,isFueltransClientRole} from './native-access-policy.js?v=cp-native-access-split-02d';
 
-export function planUserRoleBatch(data,{userIds=[],actorUserId=null,scope,resourceId,role,enabled=true}={}){
+export function planUserRoleBatch(data,{userIds=[],actorUserId=null,scope,resourceId,role,enabled=true,nativeAccessOnly=false}={}){
  if(!data||!Array.isArray(data.users)||!Array.isArray(data.boards)||
     !Array.isArray(data.moduleAssignments)||!Array.isArray(data.boardAssignments)||
     !Array.isArray(userIds)||!['module','board'].includes(scope)||typeof enabled!=='boolean')
@@ -13,7 +13,8 @@ export function planUserRoleBatch(data,{userIds=[],actorUserId=null,scope,resour
  if(!users.length)throw Error('Select at least one workspace member');
  if(scope==='module'){
   const valid=resourceId==='fueltrans'?
-    data.fueltransWorkspaceAvailable===true&&FUELTRANS_WORKSPACE_ROLES.includes(role):
+    data.fueltransWorkspaceAvailable===true&&(FUELTRANS_WORKSPACE_ROLES.includes(role)||
+     (nativeAccessOnly&&data.fueltransClientAccessAvailable===true&&isFueltransClientRole(role))):
     Object.hasOwn(MODULE_ROLE_OPTIONS,resourceId)&&MODULE_ROLE_OPTIONS[resourceId].includes(role);
   if(!valid)throw Error('Unsupported application role');
  }else if(!data.boards.some(b=>b.id===resourceId)||!['viewer','editor'].includes(role))
@@ -43,9 +44,13 @@ export function planUserRoleBatch(data,{userIds=[],actorUserId=null,scope,resour
     throw Error('Workspace-scoped Tool Traceability role management is unavailable');
    if(resourceId==='material-request-hub'&&data.workspaceScopedMrhAvailable!==true)
     throw Error('Workspace-scoped Material Request Hub role management is unavailable');
-   if(resourceId==='fueltrans'&&(data.fueltransWorkspaceAvailable!==true||
-       data.moduleAssignments.some(a=>a.moduleId==='fueltrans'&&a.userId===userId&&a.clientManaged)))
-    throw Error('FuelTrans workspace membership contract unavailable or client-managed');
+   if(resourceId==='fueltrans'){
+    const current=data.moduleAssignments.find(a=>a.moduleId==='fueltrans'&&a.userId===userId);
+    if(data.fueltransWorkspaceAvailable!==true||
+     (current?.clientManaged?(!nativeAccessOnly||!fueltransClientAccessAllowed(data,current,enabled)||role!==current.role):
+      !FUELTRANS_WORKSPACE_ROLES.includes(role)))
+     throw Error('FuelTrans workspace membership contract unavailable or client-managed');
+   }
   }
   const record=(scope==='module'?data.moduleAssignments:data.boardAssignments).find(a=>
    a.userId===userId&&(scope==='module'?a.moduleId:a.boardId)===resourceId);
@@ -55,7 +60,8 @@ export function planUserRoleBatch(data,{userIds=[],actorUserId=null,scope,resour
   if(!enabled&&!isActive){unchanged.push(userId);continue;}
   if(enabled&&isActive&&record.role===role){unchanged.push(userId);continue;}
   operations.push(Object.freeze({userId,scope,resourceId,role:enabled?role:record.role,
-   enabled,expectedUpdatedAt:record?.updatedAt||null}));
+   enabled,expectedUpdatedAt:record?.updatedAt||null,
+   ...(resourceId==='fueltrans'&&record?.clientManaged===true?{clientManaged:true}:{})}));
  }
  return Object.freeze({operations:Object.freeze(operations),unchanged:Object.freeze(unchanged),
   selectedCount:users.length});
@@ -94,12 +100,12 @@ export function planNativeApplicationBatch(data,{
     const moduleId=application.moduleId;
     const record=data.moduleAssignments.find(a=>a.userId===userId&&a.moduleId===moduleId);
     const options=moduleId==='fueltrans'?FUELTRANS_WORKSPACE_ROLES:MODULE_ROLE_OPTIONS[moduleId];
-    const role=hasSeparatedNativeAccess(moduleId)?nativeAccessRole(moduleId,record,options):application.role;
+    const role=hasSeparatedNativeAccess(moduleId)?nativeAccessRole(moduleId,record,options,data):application.role;
     const legacyNoAccess=!enabled&&isIneffectiveCharterLegacy(moduleId,record);
     const planningData=legacyNoAccess?{...data,moduleAssignments:data.moduleAssignments.filter(a=>a!==record)}:data;
     const result=planUserRoleBatch(planningData,{
      userIds:[userId],actorUserId,scope:'module',resourceId:moduleId,
-     role,enabled
+     role,enabled,nativeAccessOnly:true
     });
     operations.push(...result.operations);
     unchanged.push(...result.unchanged.map(id=>({userId:id,moduleId:application.moduleId})));

@@ -29,9 +29,19 @@ export function isIneffectiveCharterLegacy(moduleId,record){
 export function nativeAccessEnabled(moduleId,record,options){
  return record?.enabled===true&&(options.includes(record.role)||record.clientManaged===true);
 }
-export function nativeAccessRole(moduleId,record,options){
+export const NATIVE_SEPARATED_MEMBERSHIP_CONTRACT='cp-native-access-split-02d-v1';
+const FUELTRANS_CLIENT_ROLES=Object.freeze(['unioil','aramco','rephil','petron']);
+export function isFueltransClientRole(role){return FUELTRANS_CLIENT_ROLES.includes(role);}
+export function fueltransClientAccessAllowed(snapshot,record,enabled){
+ return snapshot?.fueltransSeparatedAvailable===true&&snapshot?.fueltransClientAccessAvailable===true&&
+  record?.moduleId==='fueltrans'&&record.clientManaged===true&&
+  (!enabled||!['pending','suspended'].includes(record.status));
+}
+export function nativeAccessRole(moduleId,record,options,snapshot){
  if(!hasSeparatedNativeAccess(moduleId))throw Error('Unknown native application.');
  const role=record&&!isIneffectiveCharterLegacy(moduleId,record)?record.role:NATIVE_ACCESS_DEFAULTS[moduleId];
- if(!options.includes(role))throw Error('Existing application role is not supported; review it within the application.');
+ if(!options.includes(role)&&!(moduleId==='fueltrans'&&
+  fueltransClientAccessAllowed(snapshot,record,false)&&isFueltransClientRole(role)))
+  throw Error('Existing application role is not supported; review it within the application.');
  return role;
 }
