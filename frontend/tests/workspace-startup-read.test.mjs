@@ -255,7 +255,7 @@ test('optional signed-browser acceptance tools do not require Playwright during 
 });
 
 
-test('initial account role guard defers both shell rendering and route initialization',()=>{
+test('initial account role guard defers both shell rendering and route initialization',async()=>{
  const app=readFileSync('frontend/app.js','utf8');
  const renderStart=app.indexOf('function render(){');
  const pendingRender=app.indexOf('if(initialAccountRoleReadPending){root.innerHTML=sharedApplicationLoading();return;}',renderStart);
@@ -267,10 +267,18 @@ test('initial account role guard defers both shell rendering and route initializ
  const routeDispatch=app.indexOf('if(state.workspaceTransitionPending)',routeStart);
  assert.ok(routeStart>=0&&noContext>routeStart&&pendingRoute>noContext&&routeDispatch>pendingRoute);
  const guard=app.slice(noContext,routeDispatch);
- const run=new Function('state','initialAccountRoleReadPending',guard+'return "dispatch";');
- assert.equal(run({context:null},false),undefined);
- assert.equal(run({context:{}},true),undefined);
- assert.equal(run({context:{}},false),'dispatch');
+ const run=new Function('state','initialAccountRoleReadPending','isSharedOjtActor','prepareAppOjtGate',
+  'return (async()=>{'+guard+'return "dispatch";})()');
+ const gateCalls=[];
+ const runRoute=(context,initial,shared=false,confirmed=false)=>
+  run({context},initial,()=>shared,async()=>{gateCalls.push(confirmed);return confirmed;});
+ assert.equal(await runRoute(null,false,true),undefined);
+ assert.equal(await runRoute({},true,true),undefined);
+ assert.equal(await runRoute({},false),'dispatch');
+ assert.deepEqual(gateCalls,[],'missing context, pending role and regular accounts never invoke the OJT gate');
+ assert.equal(await runRoute({},false,true,false),undefined,'unconfirmed intern cannot dispatch');
+ assert.equal(await runRoute({},false,true,true),'dispatch','confirmed intern can dispatch');
+ assert.deepEqual(gateCalls,[false,true]);
  const renderGuard=app.slice(pendingRender,nextShell);
  const render=new Function('initialAccountRoleReadPending','root','sharedApplicationLoading',
   'timeTrackerEntryPending','auth','state','shellIdentity','shell',renderGuard+'return "shell";');
