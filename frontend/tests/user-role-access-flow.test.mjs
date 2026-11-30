@@ -37,7 +37,7 @@ test('role dialogs require an explicit submit button, not typed acknowledgement;
  const handler=app.slice(app.indexOf("case 'user-role-edit-crm-platform':"),app.indexOf("case 'role-tab':"));
  assert.doesNotMatch(handler,/input\('Type APPLY|fd\.get\('ack'\)|Confirm by typing/);
  assert.match(handler,/submitLabel:reverting\?'Confirm CRM role revert':'Apply CRM role'/);
- assert.match(handler,/submitLabel:enabled\?'Apply role change':'Confirm revoke access'/);
+ assert.match(handler,/submitLabel:accessOnly\?\(enabled\?'Grant access':'Confirm revoke access'\):enabled\?'Apply role change':'Confirm revoke access'/);
  assert.match(handler,/if\(!state\.adminVerified\|\|state\.userRoleBusy\|\|!state\.userRoleData\)return/);
  assert.match(handler,/!u\.protected|!user\.protected/);
  assert.match(handler,/userId===state\.context\?\.user_id/);

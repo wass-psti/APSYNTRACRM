@@ -155,7 +155,7 @@ export function createManagement({ root, repository, signal, refresh, isBusy, ge
     try {
       const page = await repository.rolePage(search, offset);
       if (signal.aborted || current !== sequence || !dialog.open) return;
-      results.replaceChildren(node('p','Employee is the standard USER role. Grant or revoke application access in Native Application Access. Existing roles and disabled memberships are preserved here.'));
+      results.replaceChildren(node('p','Employee is the standard USER role. Grant or revoke application access in Native Application Access. Assigning a role here never grants entry; new assignments remain disabled until access is granted.'));
       const matrix = node('section');
       matrix.append(node('h3','Existing server role boundaries (read-only)'));
       for (const key of ['ADMIN','LOGISTICS','USER']) {
@@ -169,7 +169,7 @@ export function createManagement({ root, repository, signal, refresh, isBusy, ge
         row.append(node('strong',member.display_name ?? 'Member'),node('p',(roleLabels[member.role] ?? 'Unassigned') + ' · ' + member.status));
         const select = node('select');
         const choices = Object.entries(roleLabels).filter(([key])=>key!=='VIEWER'||member.role==='VIEWER');
-        if (!member.role) choices.unshift(['','Grant application access first']);
+        if (!member.role) choices.unshift(['','Choose role (access remains off)']);
         for (const [key,label] of choices) { const opt=node('option',label); opt.value=key; select.append(opt); }
         select.value = member.role ?? '';
         select.setAttribute('aria-label','Role for '+member.display_name);
@@ -178,8 +178,8 @@ export function createManagement({ root, repository, signal, refresh, isBusy, ge
           if (!doc.defaultView.confirm('Change Tool Traceability role for '+member.display_name+' to '+roleLabels[select.value]+'?')) return;
           await commit(save,()=>repository.saveRole(member,select.value),'Tool Traceability role updated.');
         });
-        select.disabled = !!member.protected_bootstrap || !member.role;
-        save.disabled = !!member.protected_bootstrap || !member.role;
+        select.disabled = !!member.protected_bootstrap;
+        save.disabled = !!member.protected_bootstrap;
         row.append(select,save);
         results.append(row);
       }

@@ -127,9 +127,9 @@ export function createToolTraceabilityRepository({ auth, api, workspaceId, stora
     async saveRole(member, role) {
       if (!member?.user_id || !['ADMIN','LOGISTICS','USER'].includes(role)) throw new Error('Select a valid module role.');
       if (member.protected_bootstrap) throw new Error('Protected bootstrap administrator.');
-      if (!member.role || typeof member.enabled !== 'boolean' || !member.updated_at) throw new Error('Grant application access first, then refresh roles.');
+      if (typeof member.enabled !== 'boolean' || (member.role ? !member.updated_at : member.enabled || member.updated_at)) throw new Error('Refresh the authoritative membership before assigning a role.');
       const row = await call('roles_update_v2', { p_user_id: member.user_id, p_role: role,
-        p_enabled: member.enabled, p_expected_updated_at: member.updated_at },
+        p_enabled: member.enabled, p_expected_updated_at: member.updated_at ?? null },
         { requestKind: 'mutation', retryUnauthorized: false });
       if (row?.user_id !== member.user_id || row.role !== role || row.enabled !== member.enabled) throw new Error('Role assignment unconfirmed. Refresh before retrying.');
       return row;

@@ -182,9 +182,12 @@ test('role policy reads and writes exact workspace and role version, rejects mis
 test('native Tool Traceability role editor never creates access or re-enables a disabled membership',async()=>{
  const calls=[];
  const repo=createToolTraceabilityRepository({auth:{isSignedIn:true,userId:'u1'},workspaceId:'w1',api:{async rpc(name,args){calls.push(args);return {user_id:args.p_user_id,role:args.p_role,enabled:args.p_enabled};}}});
- await assert.rejects(repo.saveRole({user_id:'u2',role:null,enabled:false},'USER'),/Grant application access first/);
+ await assert.rejects(repo.saveRole({user_id:'u2',role:null,enabled:true},'USER'),/Refresh/);
  assert.equal(calls.length,0);
- await repo.saveRole({user_id:'u2',role:'LOGISTICS',enabled:false,updated_at:'v1'},'USER');
+ await repo.saveRole({user_id:'u2',role:null,enabled:false,updated_at:null},'LOGISTICS');
  assert.equal(calls[0].p_enabled,false);
- assert.equal(calls[0].p_expected_updated_at,'v1');
+ assert.equal(calls[0].p_expected_updated_at,null);
+ await repo.saveRole({user_id:'u2',role:'LOGISTICS',enabled:false,updated_at:'v1'},'USER');
+ assert.equal(calls[1].p_enabled,false);
+ assert.equal(calls[1].p_expected_updated_at,'v1');
 });

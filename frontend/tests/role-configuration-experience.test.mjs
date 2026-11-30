@@ -153,7 +153,9 @@ test('Native Application Access supports individual assignments and multi-app bu
    status:'Saved & verified',detail:'Persisted application role confirmed by refreshed readback.'}]});
  assert.match(bulk,/Configure multiple applications/);
  assert.equal((bulk.match(/data-user-role-batch-app value=/g)||[]).length,ROLE_MODULE_OPTIONS.length);
- assert.equal((bulk.match(/data-user-role-batch-app-role/g)||[]).length,ROLE_MODULE_OPTIONS.length);
+ assert.equal((bulk.match(/data-user-role-batch-app-role/g)||[]).length,ROLE_MODULE_OPTIONS.length-1);
+ assert.doesNotMatch(bulk,/id="user-role-batch-app-role-tool-traceability"/);
+ assert.match(bulk,/Access only · roles managed in application/);
  assert.match(bulk,/data-action="user-role-native-batch-review"/);
  assert.match(bulk,/2 selected/);
  assert.match(bulk,/Latest bulk operation results/);
