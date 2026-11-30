@@ -4,6 +4,7 @@ export const TT_OT_MAX_WEEK_OFFSET=5200;
 export const TT_OT_DEFAULT_FILTERS=Object.freeze({weekOffset:0,status:'All',search:'',sort:'newest'});
 /** Signed workflow, not clock state, determines filing readiness. */
 export function timeTrackerOtFilingAvailability(access={},busy=false,manual=false){
+ if(access.ojtReadOnly===true)return {canOpen:false,canSubmit:false,reason:'Intern overtime filing requires an intern-specific signed workflow.'};
  const permitted=!manual||access.manualOtManager===true;
  const ready=TT_OT_WRITES_ACCEPTED&&access.otContractActive===true&&
   access.durationOtContractActive===true;
@@ -333,10 +334,10 @@ export function renderTimeTrackerOvertime({
  const metric=(label,value,detail,cls='')=>'<article class="tt-ot-reference-metric '+cls+'"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(detail)+'</small></article>';
  return '<section class="tt-overtime tt-overtime-command tt-ot-reference" aria-label="TimeTracker overtime requests">'+
  '<header class="tt-ot-reference-header"><div><h3>Overtime</h3><p>Review and file overtime requests.</p></div><div class="tt-ot-reference-header-actions">'+
- '<button type="button" class="tt-ot-reference-secondary" data-action="tt-refresh" aria-label="Refresh overtime"'+disabled(filing)+'>↻</button>'+
+ '<button type="button" class="tt-ot-reference-secondary" data-action="tt-refresh" aria-label="Refresh overtime"'+(busy?' disabled':'')+'>↻</button>'+
  '<button type="button" class="'+(canManage?'tt-ot-reference-secondary':'tt-ot-reference-primary')+'" data-action="tt-ot-open"'+disabled(filing)+'>'+(canManage?'File my overtime':'+ File Overtime')+'</button>'+
  (canManage?'<button type="button" class="tt-ot-reference-primary" data-action="tt-ot-manual-open"'+disabled(manualFiling)+'>+ File Overtime</button>':'')+'</div></header>'+
- (busy?'<p class="tt-ot-gate" role="status">'+esc(filing.reason)+'</p>':'')+
+ (busy||access.ojtReadOnly===true?'<p class="tt-ot-gate" role="status">'+esc(filing.reason)+'</p>':'')+
  '<div class="tt-ot-reference-metrics">'+metric('Requested',minutesLabel(m.approvedMinutes+m.pendingMinutes+m.rejectedMinutes).trim(),(m.submitted+m.approved+m.rejected)+' requests')+
  metric('Approved',minutesLabel(m.approvedMinutes).trim(),m.approved+' requests')+
  metric('Awaiting approval',minutesLabel(m.pendingMinutes).trim(),m.submitted+' requests','tt-ot-reference-pending')+

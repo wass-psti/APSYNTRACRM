@@ -10,7 +10,7 @@ import {
 } from './time-tracker-native.js';
 import {timeTrackerManilaDay} from './time-tracker-policy.js';
 import {formatTimeTrackerAutoClockoutTime} from './time-tracker-auto-clockout.js';
-import {renderTimeTrackerOverview} from './time-tracker-overview.js';
+import {renderTimeTrackerOverview,projectTimeTrackerOverview} from './time-tracker-overview.js';
 import {renderTimeTrackerLog,timeTrackerLogRowsForSnapshot} from './time-tracker-log.js';
 import {renderTimeTrackerReports} from './time-tracker-reports.js';
 import {renderTimeTrackerCalendar} from './time-tracker-calendar.js';
@@ -18,7 +18,6 @@ import {renderTimeTrackerOvertime} from './time-tracker-overtime.js';
 import {renderTimeTrackerMyHours} from './time-tracker-my-hours.js';
 import {renderTimeTrackerTeam} from './time-tracker-team.js';
 import {renderTimeTrackerEmployees,canViewTimeTrackerEmployees} from './time-tracker-application.js';
-import {renderTimeTrackerOjtClock} from './apps/TimeTracker/time-tracker-ojt.js';
 import {renderTimeTrackerMonitor} from './time-tracker-monitor.js';
 import {renderTimeTrackerGps} from './time-tracker-gps.js';
 import {renderReferenceOverview,renderReferenceReports,renderReferenceCalendar,renderReferenceHours,renderReferenceMonitor} from './time-tracker-reference-pages.js';
@@ -287,10 +286,10 @@ function heading(title,desc){
   esc(desc)+'</p></div></div>';
 }
 function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-out',locationPreference='',{
- success='',clockCorrectionNotice='',geoPromptVisible=false,geoPermission='unknown',geoMessage='',clockStage='idle',workPlanDraft='',displayName='',referenceShell=false,gpsDiagnosticsAvailable=false
+ success='',clockCorrectionNotice='',geoPromptVisible=false,geoPermission='unknown',geoMessage='',clockStage='idle',workPlanDraft='',displayName='',referenceShell=false,gpsDiagnosticsAvailable=false,ojtMode=false
 }={}){
  const {access,records,active}=result;
- const writeReady=TT_LIVE_ATTENDANCE_WRITES_ACCEPTED&&access?.attendanceWritesAccepted===true;
+ const writeReady=ojtMode||(TT_LIVE_ATTENDANCE_WRITES_ACCEPTED&&access?.attendanceWritesAccepted===true);
  const t=timeTrackerClockParts(now);
  const today=timeTrackerManilaDay(now);
  const todayRows=records.filter(r=>timeTrackerManilaDay(r.clockIn)===today);
@@ -318,11 +317,11 @@ function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-
   'Please press Start Session or End Session to request a fresh location fix.');
  const employeeDepartment=access?.employeeDepartment||null;
  const location=TT_LOCATIONS.includes(locationPreference)?locationPreference:'Office-Base Duty';
- const requireHomeNote=isTimeTrackerHomeNoteRequired(location,access?.email,access?.userId);
+ const requireHomeNote=ojtMode?location==='Offsite (Home)':isTimeTrackerHomeNoteRequired(location,access?.email,access?.userId);
  // Exempt employees have no Home note field, whether starting or ending a session.
  const showHomeNote=location==='Offsite (Home)'&&requireHomeNote;
  const showActiveHomeNote=active?.location==='Offsite (Home)'&&
-  isTimeTrackerHomeNoteRequired(active.location,access?.email,access?.userId);
+  (ojtMode||isTimeTrackerHomeNoteRequired(active.location,access?.email,access?.userId));
  const autoClockout=active&&result.autoClockout?.recordId===active.id?result.autoClockout:null;
  const overtimeCutoff=autoClockout?.overtimeCutoffAt;
  const cutoffWorkMs=overtimeCutoff?creditedAttendanceMs(active.clockIn,overtimeCutoff):TT_POLICY.requiredWorkMs;
@@ -408,7 +407,7 @@ function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-
    '<section class="tt-clock-card tt-attendance-console'+(active?' tt-compact-active':'')+'" aria-label="Attendance clock form">'+
     (success?'<div class="tt-clock-confirmed" role="status" aria-live="polite">'+
      '<span class="tt-clock-confirmed-icon" aria-hidden="true">✓</span>'+
-     '<div><strong>'+((success.startsWith('Clock Out')||success.startsWith('Attendance closed on the server.'))?'Successfully clocked out':'Successfully clocked in')+
+     '<div><strong>'+((/^clock out/i.test(success)||success.startsWith('Attendance closed on the server.'))?'Successfully clocked out':'Successfully clocked in')+
      '</strong><p>'+esc(success)+'</p></div></div>':'')+
     (clockCorrectionNotice?'<p class="tt-clock-sync-status" role="status" aria-live="polite">'+esc(clockCorrectionNotice)+'</p>':'')+
     '<div class="tt-console-kicker"><span class="tt-console-kicker-mark" aria-hidden="true"></span> ATTENDANCE CONTROL</div>'+
@@ -447,9 +446,9 @@ function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-
      (clockPending?
       '<p class="tt-clock-hint" role="status">'+(clockPendingAction==='clock-in'?'Clock-in':'Clock-out')+
       ' status needs verification. A second attendance write is blocked until a fresh signed read confirms the result.</p>'+
-      '<button class="tt-start-button" type="button" data-action="tt-clock-verify"'+
+      '<button class="tt-start-button" type="button" data-action="'+(ojtMode?'tt-refresh':'tt-clock-verify')+'"'+
        (busy?' disabled':'')+'>Verify session status</button>':
-      '<button class="tt-start-button" type="submit" name="tt-action" value="'+
+      '<button class="tt-start-button" '+(ojtMode?'type="button" data-action="tt-ojt-clock"':'type="submit" name="tt-action"')+' value="'+
        (active?'clock-out':'clock-in')+'"'+
        (busy||!writeReady||(!active&&!employeeDepartment)?' disabled':'')+'>'+
        (busy&&clockStage==='auto-location'?'Getting GPS for automatic clock-out…':
@@ -716,26 +715,72 @@ export function renderTimeTrackerOjtSharedRead(sharedRead){
    r.name,r.date,r.durationMinutes===null?'—':String(r.durationMinutes/60),r.status==='Submitted'?'Pending':r.status]))+
   '</details></section>';
 }
+/** Presentation-only projection. Never use the projected access for an RPC or a write. */
+export function projectTimeTrackerOjtView(result,selected,attendance,now=new Date()){
+ if(result?.status!=='VERIFIED_READ'||result.ojtRoster?.mode!=='SHARED_LOGIN'||
+  !selected?.id||selected.id!==attendance?.internId||
+  !result.ojtRoster.interns?.some(row=>row.id===selected.id))return null;
+ const records=attendance.records.map(row=>({
+  ...row,id:'ojt:'+row.id,ownerId:'cloud:'+selected.id,name:attendance.name,
+  department:'OJT',classification:new Date(Date.parse(row.clockIn)+8*3600000).toISOString().slice(11,16)>'08:00'?'Late':'On time',
+  creditedMs:row.clockOut?creditedAttendanceMs(row.clockIn,row.clockOut):null,isOjt:true
+ }));
+ const directory=[{id:selected.id,display_name:attendance.name,status:'active'}];
+ const overview=projectTimeTrackerOverview({
+  value:{version:1,records:records.map(row=>({
+   id:row.id,ownerId:row.ownerId,clockIn:{timestamp:row.clockIn,location:row.location,department:row.department},
+   clockOut:row.clockOut?{timestamp:row.clockOut}:null
+  }))},directory,userId:selected.id,moduleRole:'Employee',now
+ });
+ const signed=attendance.sharedRead;
+ const ownLog=records.map(row=>({...row,ownerId:'ojt:'+selected.id}));
+ const peerRows=signed?timeTrackerLogRowsForSnapshot({status:'VERIFIED_READ',sharedRead:signed}):[];
+ const byId=new Map(peerRows.map(row=>[row.id,row]));
+ for(const row of ownLog)byId.set(row.id,row);
+ return {...result,clockOnly:false,sharedRead:null,autoClockout:null,autoClockoutUnavailable:false,
+  access:{...result.access,userId:selected.id,name:attendance.name,moduleRole:'Employee',employeeDepartment:'OJT',
+   overviewDirectory:directory,attendanceWritesAccepted:false,manualOtManager:false,
+   ojtReadOnly:true,otContractActive:false,durationOtContractActive:false},
+  records,active:records.find(row=>row.status==='Active')||null,overview,
+  log:{scope:signed?.log?.scope||'OWN_ATTENDANCE_ONLY',rows:[...byId.values()]},
+  otRequests:signed?.overtime||[],ojtSharedReadUnavailable:!signed
+ };
+}
 export function renderTimeTrackerNative({
  result=null,displayName='',referenceShell=false,busy=false,clockPending=false,clockPendingAction='clock-out',locationPreference='',workPlanDraft='',ojtWorkPlanDraft='',geoPromptVisible=false,geoPermission='unknown',geoMessage='',clockStage='idle',clockCorrectionNotice='',error='',success='',period='all',view='clock',now=new Date(),employeesSearch='',employeesTab='directory',employeesDepartment='',overviewFilters={},logFilters={},reportFilters={},calendarMonth='',calendarSelectedDay='',otFilters={},otManualVisibleCount=50,otExpandedRequestIds=[],otModalOpen=false,otDraft={},hoursWeekOffset=0,hoursMonth='',hoursSelectedDay='',teamEligible=false,teamDirectory=null,teamFilters={},teamBusy=false,teamError='',monitorResult=null,monitorHistory=[],monitorBusy=false,monitorError='',
  logGpsEligible=false,logGpsData=null,logGpsBusy=false,logGpsError='',logGpsErrorRecordId='',logExpandedRecordIds=[],mapEnabled=false,mapTheme='map',gpsEligible=false,gpsData=null,gpsView='map',gpsFilters={},gpsBusy=false,gpsError='',
  adminEligible=false,adminFullAccess=adminEligible,adminDirectory=[],adminSelectedIds=[],adminEditor=null,adminDeleteConfirm=null,adminBusy=false,adminError='',adminSuccess='',
- ojtSelected=null,ojtAttendance=null,ojtBusy=false,ojtError='',ojtSuccess='',
+ ojtSelected=null,ojtAttendance=null,ojtBusy=false,ojtPending=false,ojtError='',ojtSuccess='',
  ojtLocationSelection='Office-Base Duty',ojtGeoProgress='',gpsDiagnosticsAvailable=false
 }={}){
+ const sharedOjt=result?.status==='VERIFIED_READ'&&['SHARED_LOGIN','SHARED_DISABLED','SERVICE_UNAVAILABLE','SETUP_REQUIRED'].includes(result.ojtRoster?.mode);
+ const ojtMode=sharedOjt&&result.ojtRoster.mode==='SHARED_LOGIN';
+ if(sharedOjt){
+  const projected=projectTimeTrackerOjtView(result,ojtSelected,ojtAttendance,now);
+  if(!projected)return '<section class="tt-native"><div class="tt-unavailable" role="status">'+
+   (busy||ojtBusy?'Loading verified intern attendance…':'Intern attendance could not be verified. Refresh or use the app-wide Switch intern control.')+
+   '<button type="button" class="secondary" data-action="tt-refresh">Refresh</button></div></section>';
+  result=projected;
+  displayName=ojtAttendance.name;
+  busy=busy||ojtBusy;
+  clockPending=ojtPending;clockPendingAction=result.active?'clock-out':'clock-in';
+  teamEligible=false;gpsEligible=false;logGpsEligible=false;adminEligible=false;adminFullAccess=false;
+  mapEnabled=false;otModalOpen=false;gpsDiagnosticsAvailable=false;
+  workPlanDraft=ojtWorkPlanDraft;locationPreference=ojtLocationSelection;
+  error=ojtError;success=ojtSuccess;
+  geoPromptVisible=!!ojtGeoProgress;geoMessage=ojtGeoProgress;clockStage=ojtGeoProgress?'location':'idle';
+ }
  const verified=result?.status==='VERIFIED_READ';
  const employeesEligible=verified&&canViewTimeTrackerEmployees(result.access);
  const selected=((view==='employees'&&!employeesEligible)||(view==='team'&&teamEligible!==true)||
   (view==='gps'&&gpsEligible!==true))?'clock':
  ['overview','clock','employees','log','reports','calendar','ot','hours','team','monitor','gps'].includes(view)?view:'clock';
- const sharedOjt=verified&&['SHARED_LOGIN','SHARED_DISABLED','SERVICE_UNAVAILABLE','SETUP_REQUIRED'].includes(result.ojtRoster?.mode);
- const reference=referenceShell&&verified&&!sharedOjt;
+ const reference=referenceShell&&verified;
  const referencePage=reference&&['overview','reports','calendar','hours','monitor'].includes(selected);
  let html='<section class="tt-native" aria-label="TimeTracker attendance application"><div class="fm1-app tt-application" data-tt-view="'+selected+'" data-tt-application-root'+(reference?' data-tt-reference-shell':'')+'>'+
   (reference?'':head(verified?result.access:null,busy,selected))+
-  (sharedOjt?'<nav class="tt-ojt-navigation" aria-label="Intern attendance"><strong>OJT attendance</strong></nav>':
-   navigation(selected,busy,verified&&teamEligible===true,verified&&gpsEligible===true,employeesEligible))+
-  (referencePage||sharedOjt||selected==='employees'||(verified&&['log','ot'].includes(selected))?'':applicationHeading(selected,busy,verified&&adminEligible,verified&&adminFullAccess)+((verified&&(selected==='log'||(selected==='clock'&&TT_LIVE_ATTENDANCE_WRITES_ACCEPTED&&result.access?.attendanceWritesAccepted===true)))?'':notifications(verified,verified&&result.access?.attendanceWritesAccepted===true,busy)));
+  navigation(selected,busy,verified&&teamEligible===true,verified&&gpsEligible===true,employeesEligible)+
+  (referencePage||selected==='employees'||(verified&&['log','ot'].includes(selected))?'':applicationHeading(selected,busy,verified&&adminEligible,verified&&adminFullAccess)+((verified&&(selected==='log'||(selected==='clock'&&(ojtMode||(TT_LIVE_ATTENDANCE_WRITES_ACCEPTED&&result.access?.attendanceWritesAccepted===true)))))?'':notifications(verified,verified&&result.access?.attendanceWritesAccepted===true,busy)));
  if(busy&&verified&&selected==='clock')html+='<div class="tt-clock-sync-status" role="status" aria-live="polite">'+
   '<span class="tt-inline-spinner" aria-hidden="true"></span>Synchronizing signed attendance…</div>';
  if(error)html+='<div class="tt-feedback tt-feedback-error" role="alert">'+esc(error)+'</div>';
@@ -751,22 +796,15 @@ export function renderTimeTrackerNative({
    '</div></div>'+applicationFooter()+'</div></section>';
   return html;
  }
- if(sharedOjt){
-  html+=renderTimeTrackerOjtClock({roster:result.ojtRoster,selected:ojtSelected,
-   attendance:ojtAttendance,busy:busy||ojtBusy,error:ojtError,success:ojtSuccess,
-   workPlanDraft:ojtWorkPlanDraft,locationSelection:ojtLocationSelection,geoProgress:ojtGeoProgress});
-  if(ojtSelected&&result.ojtRoster?.mode==='SHARED_LOGIN'&&ojtAttendance)
-   html+=renderTimeTrackerOjtSharedRead(ojtAttendance.sharedRead);
-  html+=applicationFooter()+'</div></section>';
-  return html;
- }
+ if(ojtMode&&result.ojtSharedReadUnavailable&&['log','reports','calendar','ot'].includes(selected))
+  html+='<p class="tt-muted" role="status">Shared records are unavailable. Only verified personal attendance is available; refresh to retry.</p>';
  if(selected==='overview'){
   html+=referencePage?renderReferenceOverview(result,now,overviewFilters):renderTimeTrackerOverview({
   overview:result.overview,access:result.access,now,filters:overviewFilters
  });
  }
  if(selected==='clock')html+=clockPage(result,busy,new Date(now),clockPending,clockPendingAction,locationPreference,{
-  success,clockCorrectionNotice,geoPromptVisible,geoPermission,geoMessage,clockStage,workPlanDraft,displayName,referenceShell:reference,gpsDiagnosticsAvailable
+  success,clockCorrectionNotice,geoPromptVisible,geoPermission,geoMessage,clockStage,workPlanDraft,displayName,referenceShell:reference,gpsDiagnosticsAvailable,ojtMode
  });
  if(selected==='employees'){
   html+=renderTimeTrackerEmployees({

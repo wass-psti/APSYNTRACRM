@@ -215,7 +215,10 @@ test('app wires dropdown selection, signed attendance and admin roster actions',
  assert.ok(draftWrite>=0&&gpsCapture>draftWrite,
   'OJT work-plan draft must be persisted before requesting GPS');
  assert.doesNotMatch(app,/timeTrackerOjt\.select\(|timeTrackerOjt\.leave\(|tt-ojt-choose|ojtPin|p_pin|private PIN/i);
- assert.match(ui,/renderTimeTrackerOjtClock/);
+ assert.doesNotMatch(ui,/renderTimeTrackerOjtClock/);
+ assert.match(ui,/projectTimeTrackerOjtView/);
+ assert.match(ui,/navigation\(selected/);
+ assert.match(ui,/ojtMode/);
  assert.match(ui,/renderTimeTrackerEmployees\(\{/);
  assert.match(ui,/ojtAdmin:result\.ojtAdmin/);
  assert.match(ui,/ojtAttendance:result\.ojtAdminAttendance/);
