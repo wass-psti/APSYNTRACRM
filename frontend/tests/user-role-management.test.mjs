@@ -137,3 +137,14 @@ test('shared Tool Traceability editor preserves server action bounds and validat
  assert.equal(validateToolPolicyDraft(draft),'');
  assert.equal(toolPolicyMatches(p,{...p,version:3}),false);
 });
+
+
+test('central checkbox form cannot enable actions outside existing role bounds or alter legacy batch defaults',async()=>{
+ const {toolPolicyDraftFromForm}=await import('../apps/ToolTraceability/role-policy.js');
+ const policy={role:'USER',version:7,sections:{dashboard:true,catalog:true},actions:{create_request:true,add_catalog:false},actionLimits:{create_request:true,add_catalog:false}};
+ const form=new FormData();form.set('sections:catalog','on');form.set('actions:add_catalog','on');
+ assert.deepEqual(toolPolicyDraftFromForm(policy,form),{role:'USER',version:7,sections:{dashboard:false,catalog:true},actions:{create_request:false,add_catalog:false}});
+ const data={workspaceId:w,users:[{id:u,name:'Member',activeWorkspaceCount:1}],moduleAssignments:[],boardAssignments:[],boards:[],toolTraceabilityWorkspaceAvailable:true,charterWorkspaceAvailable:true};
+ const html=renderUserRoleManagement({verified:true,data,applicationAccessOnly:true,batchMode:true});
+ assert.match(html,/id="user-role-batch-app-role-charter-navigator"[^>]*><option value="admin" selected>admin<\/option>/);
+});

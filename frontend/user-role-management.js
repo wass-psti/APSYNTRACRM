@@ -428,7 +428,8 @@ function renderNativeApplicationBatch({data,actorUserId,busy,batchSelected=[],ba
    (moduleId==='material-request-hub'&&data.workspaceScopedMrhAvailable!==true);
   const options=unavailable?[]:moduleId==='fueltrans'?FUELTRANS_WORKSPACE_ROLES:
    MODULE_ROLE_OPTIONS[moduleId]||[];
-  const role=options.includes(batchModuleRoles[moduleId])?batchModuleRoles[moduleId]:defaultModuleRoleForAssignment(moduleId,null,options);
+  const role=options.includes(batchModuleRoles[moduleId])?batchModuleRoles[moduleId]:
+   moduleId==='tool-traceability'?defaultModuleRoleForAssignment(moduleId,null,options):options[0]||'';
   return {moduleId,name,options,role,selected:options.length>0&&batchModulesSelected.includes(moduleId)};
  });
  const selectedApplications=applications.filter(application=>application.selected);

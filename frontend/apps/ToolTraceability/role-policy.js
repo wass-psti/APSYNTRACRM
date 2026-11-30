@@ -21,7 +21,15 @@ export function toolPolicyFields(policy,group){
   checked:policy[group][key]===true,disabled:group==='actions'&&policy.actionLimits[key]!==true}));
 }
 export function toolPolicyMatches(a,b){
- return a?.role===b?.role && a.version===b.version && ['sections','actions'].every(group=>
+ return !!a && !!b && a.role===b.role && a.version===b.version && ['sections','actions'].every(group=>
   a[group] && b[group] && Object.keys(a[group]).length===Object.keys(b[group]).length &&
   Object.keys(a[group]).every(key=>a[group][key]===b[group][key]));
+}
+
+export function toolPolicyDraftFromForm(policy,form){
+ const draft=toolPolicyDraft(policy);
+ for(const group of ['sections','actions'])for(const field of toolPolicyFields(policy,group)){
+  if(!field.disabled)draft[group][field.key]=form.has(group+':'+field.key);
+ }
+ return draft;
 }

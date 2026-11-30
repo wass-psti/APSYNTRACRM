@@ -253,7 +253,7 @@ import {renderRoleConfiguration,ROLE_MODULE_OPTIONS} from './role-configuration-
 import {mountRoleConfigurationMotion,stopRoleConfigurationMotion} from './role-configuration-visuals.js';
 import {mountUserRoleMotion,stopUserRoleMotion} from './user-role-visuals.js';
 import {settingsIcon,mountSettingsMotion,stopSettingsMotion} from './settings-visuals.js';
-import {crmPlatformRoleChangeNeeded,FUELTRANS_WORKSPACE_ROLES,SCOPED_SIX_MODULE_IDS,UserRoleManagementClient,renderUserRoleManagement,selectDefaultUserRoleTarget,defaultModuleRoleForAssignment,MODULE_ROLE_OPTIONS,APSYNTRA_CRM_PLATFORM_ROLES,moduleRoleDisplayLabel} from './user-role-management.js?v=cp-tt-crm-03b';
+import {crmPlatformRoleChangeNeeded,FUELTRANS_WORKSPACE_ROLES,SCOPED_SIX_MODULE_IDS,UserRoleManagementClient,renderUserRoleManagement,selectDefaultUserRoleTarget,defaultModuleRoleForAssignment,MODULE_ROLE_OPTIONS,APSYNTRA_CRM_PLATFORM_ROLES,moduleRoleDisplayLabel} from './user-role-management.js?v=cp-tt-crm-03b1';
 import {parseSignedCrmRole,signedCrmRoleLabel,signedCrmIdentityLabel,currentSignedCrmRole} from './crm-role-context.js';
 import {workspaceRelationFromCatalog,workspaceRelationLabel} from './workspace-relation-context.js';
 
@@ -12481,7 +12481,7 @@ async function action(name,button){
    try{
     await assertScope();
     const [{createToolTraceabilityRepository},policyUi]=await Promise.all([
-     import('./apps/ToolTraceability/repository.js'),import('./apps/ToolTraceability/role-policy.js')
+     import('./apps/ToolTraceability/repository.js'),import('./apps/ToolTraceability/role-policy.js?v=cp-tt-crm-03b1')
     ]);
     const repository=createToolTraceabilityRepository({auth,api:db,workspaceId});
     const policy=await repository.rolePolicy(role);
@@ -12493,10 +12493,7 @@ async function action(name,button){
         '<label class="settings-detail"><span>'+e(label)+(disabled?' (outside existing role permissions)':'')+'</span><input type="checkbox" name="'+e(group+':'+key)+'"'+(checked?' checked':'')+(disabled?' disabled':'')+'></label>').join('')+'</fieldset>').join('');
     openModal('Tool Traceability — '+policyUi.TOOL_ROLE_LABELS[role],fields,async fd=>{
      await assertScope();
-     const draft=policyUi.toolPolicyDraft(policy);
-     for(const group of ['sections','actions'])for(const field of policyUi.toolPolicyFields(policy,group)){
-      if(!field.disabled)draft[group][field.key]=fd.has(group+':'+field.key);
-     }
+     const draft=policyUi.toolPolicyDraftFromForm(policy,fd);
      const invalid=policyUi.validateToolPolicyDraft(draft);
      if(invalid)throw new ApiError(invalid,400);
      if(policyUi.toolPolicyMatches(draft,policy))return;
