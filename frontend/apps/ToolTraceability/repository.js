@@ -81,7 +81,7 @@ export function createToolTraceabilityRepository({ auth, api, workspaceId, stora
     pendingSubmission: pendingId,
     async access() {
       const access = await call('bootstrap');
-      return { role: access?.role ?? null, capabilities: Array.isArray(access?.capabilities) ? access.capabilities : [] };
+      return { role: access?.role ?? null, capabilities: Array.isArray(access?.capabilities) ? access.capabilities : [], rolePolicy: access?.rolePolicy ?? null };
     },
     async savePersonnel(fields, existing = null) {
       const name = String(fields.name ?? '').trim();
@@ -107,6 +107,19 @@ export function createToolTraceabilityRepository({ auth, api, workspaceId, stora
       if (!row?.id || row.name !== name || row.itemType !== itemType || (row.category ?? '') !== category || row.availability !== 'Available') throw new Error('Catalog save unconfirmed. Refresh before retrying.');
       return row;
     },
+    async rolePolicy(role) {
+      const row = await call('role_policy_get_v1', { p_role: role });
+      if (row?.role !== role || !Number.isSafeInteger(row.version) || !row.sections || !row.actions) throw new Error('Invalid role policy');
+      return row;
+    },
+    async saveRolePolicy(policy) {
+      const row = await call('role_policy_save_v1', { p_role: policy.role, p_sections: policy.sections,
+        p_actions: policy.actions, p_expected_version: policy.version }, { requestKind: 'mutation', retryUnauthorized: false });
+      if (row?.role !== policy.role || row.version !== policy.version + 1 ||
+          Object.keys(policy.sections).some(k => row.sections?.[k] !== policy.sections[k]) ||
+          Object.keys(policy.actions).some(k => row.actions?.[k] !== policy.actions[k])) throw new Error('Role policy save unconfirmed. Refresh before retrying.');
+      return row;
+    },
     async rolePage(search = '', offset = 0) {
       const page = requirePage(await call('roles_page_v2', { p_search: search.trim(), p_offset: offset, p_limit: 20 }));
       return page;
@@ -130,7 +143,7 @@ export function createToolTraceabilityRepository({ auth, api, workspaceId, stora
       }, 'attachment_page_v2', { p_request_id: id }, 50);
       const capabilities = Array.isArray(access?.capabilities) ? access.capabilities : [];
       const own = request.loggedBy?.some(person => person.id === userId);
-      return { request, attachments, capabilities, own };
+      return { request, attachments, capabilities, own, rolePolicy: access?.rolePolicy ?? null };
     },
     async transition(request, operation, reason = '') {
       if (!request?.id || !Number.isSafeInteger(request.version) || request.version < 1) throw new Error('Refresh the request before changing its status.');

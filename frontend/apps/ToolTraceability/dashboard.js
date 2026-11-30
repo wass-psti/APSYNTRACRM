@@ -1,4 +1,4 @@
-import { createManagement } from './management.js?v=cp-tt-crm-03a';
+import { createManagement } from './management.js?v=cp-tt-crm-03a-policy';
 import { CATEGORIES, dashboardMetrics, displayStatus, filterCatalog, newDraft, requestFields, selectPerson, selectTool, validateDraft } from './model.js';
 
 function element(doc, tag, text = '', className = '') {
@@ -26,22 +26,25 @@ export function mountToolTraceability(container, repository, { today } = {}) {
   let detailBusy = false;
   let canInspect = false;
   let capabilities = [];
+  let rolePolicy = null;
+  const visible = key => rolePolicy?.sections?.[key] !== false;
+  const allowed = key => rolePolicy?.actions?.[key] !== false;
   root.innerHTML = `
     <header class="ttr-header"><div><h1>Tools &amp; Equipment Traceability</h1><p>Drag items from the catalog to build borrow requests</p></div>
       <div class="ttr-actions"><button type="button" data-ttr-action="roles" hidden>Role Configuration</button><button type="button" data-ttr-action="my">My Requests</button><button type="button" data-ttr-action="refresh">Refresh</button></div></header>
     <p class="ttr-mode" data-slot="mode"></p>
-    <div class="ttr-metrics" data-slot="metrics"></div>
+    <div class="ttr-metrics" data-section="dashboard" data-slot="metrics"></div>
     <div class="ttr-layout">
       <aside class="ttr-sidebar">
-        <section class="ttr-panel"><h2 class="ttr-panel-heading">Personnel <button type="button" data-ttr-action="add-personnel" hidden>+ Add Personnel</button></h2><div class="ttr-body" data-slot="people"></div></section>
-        <section class="ttr-panel"><h2 class="ttr-panel-heading">Catalog <button type="button" data-ttr-action="add-catalog" hidden>+ Add Catalog</button></h2><div class="ttr-body">
+        <section class="ttr-panel" data-section="personnel"><h2 class="ttr-panel-heading">Personnel <button type="button" data-ttr-action="add-personnel" hidden>+ Add Personnel</button></h2><div class="ttr-body" data-slot="people"></div></section>
+        <section class="ttr-panel" data-section="catalog"><h2 class="ttr-panel-heading">Catalog <button type="button" data-ttr-action="add-catalog" hidden>+ Add Catalog</button></h2><div class="ttr-body">
           <label>Search catalog<input type="search" data-input="search" placeholder="Search catalog..."></label>
           <label>Category<select data-input="category"><option value="">All categories</option></select></label>
           <div data-slot="catalog"></div><button type="button" data-ttr-action="more" hidden>Load more</button>
         </div></section>
       </aside>
       <div class="ttr-main">
-        <section class="ttr-panel"><h2>New Request</h2><form class="ttr-body" data-form="request">
+        <section class="ttr-panel" data-section="new_request"><h2>New Request</h2><form class="ttr-body" data-form="request">
           <label>Tools &amp; Equipment</label><div class="ttr-drop" data-drop="tools" data-slot="selected-tools"></div>
           <div class="ttr-fields"><div><label>Leader</label><div class="ttr-drop" data-drop="leader" data-slot="selected-leader"></div></div>
           <div><label>Members</label><div class="ttr-drop" data-drop="members" data-slot="selected-members"></div></div></div>
@@ -50,7 +53,7 @@ export function mountToolTraceability(container, repository, { today } = {}) {
           <button class="ttr-primary" type="submit" data-ttr-action="review" disabled>Review Request</button>
           <p role="status" data-slot="validation"></p>
         </form></section>
-        <section class="ttr-panel"><h2>Inspection Queue <span data-slot="inspection-count"></span></h2><div class="ttr-body ttr-inspections"><p>Returned — awaiting inspection</p><div data-slot="inspection-actions"></div><div data-slot="inspections"></div></div></section>
+        <section class="ttr-panel" data-section="inspection_queue"><h2>Inspection Queue <span data-slot="inspection-count"></span></h2><div class="ttr-body ttr-inspections"><p>Returned — awaiting inspection</p><div data-slot="inspection-actions"></div><div data-slot="inspections"></div></div></section>
       </div>
     </div>
     <section class="ttr-panel ttr-ledger"><h2 data-slot="ledger-title">Traceability Log</h2><div class="ttr-body"><div class="ttr-actions ttr-filters" data-slot="filters"></div><div data-slot="requests"></div></div></section>
@@ -64,7 +67,7 @@ export function mountToolTraceability(container, repository, { today } = {}) {
   const action = name => root.querySelector('[data-ttr-action="' + name + '"]');
   const dialog = root.querySelector('dialog');
   const details = root.querySelector('.ttr-detail');
-  const management = createManagement({ root, repository, signal: abort.signal, refresh, isBusy:()=>busy, getSnapshot:()=>snapshot, onNotice:message=>{slot('notice').textContent=message;} });
+  const management = createManagement({ root, repository, signal: abort.signal, refresh, isBusy:()=>busy, getSnapshot:()=>snapshot, policyAvailable:()=>!!rolePolicy, onNotice:message=>{slot('notice').textContent=message;} });
   action('add-personnel').addEventListener('click',()=>management.personnel(),options);
   action('add-catalog').addEventListener('click',()=>management.catalog(),options);
   action('roles').addEventListener('click',()=>management.roles(),options);
@@ -114,7 +117,7 @@ export function mountToolTraceability(container, repository, { today } = {}) {
       const group = element(doc, 'div', '', 'ttr-chips');
       for (const person of people) {
         const item = chip(person, role, () => choosePerson(person));
-        if (capabilities.includes('manage_personnel')) {
+        if (capabilities.includes('manage_personnel') && allowed('edit_personnel')) {
           const wrap = element(doc,'div','','ttr-person-chip');
           const edit = button('Edit',()=>management.personnel(person));
           edit.setAttribute('aria-label','Edit personnel '+person.name);
@@ -166,8 +169,8 @@ export function mountToolTraceability(container, repository, { today } = {}) {
   function updateValidation() {
     const errors = validateDraft(draft, snapshot);
     const pending = repository.pendingSubmission?.();
-    action('review').disabled = !loaded || busy || !!pending || errors.length > 0;
-    slot('validation').textContent = pending ? 'Earlier submission unconfirmed. Refresh to check My Requests.' : errors[0] ?? '';
+    action('review').disabled = !loaded || busy || !allowed('create_request') || !!pending || errors.length > 0;
+    slot('validation').textContent = !allowed('create_request') ? 'Request creation is disabled for this role.' : pending ? 'Earlier submission unconfirmed. Refresh to check My Requests.' : errors[0] ?? '';
   }
   function renderMetrics() {
     const metrics = dashboardMetrics(snapshot);
@@ -242,7 +245,8 @@ export function mountToolTraceability(container, repository, { today } = {}) {
     return (people ?? []).map(person => person.name ?? person.id);
   }
   function renderDetails(result) {
-    const { request, attachments = [], capabilities = [], own = false } = result;
+    const { request, attachments = [], capabilities = [], own = false, rolePolicy: freshPolicy = null } = result;
+    const permits = key => freshPolicy?.actions?.[key] !== false;
     const target = slot('detail-content');
     const list = element(doc, 'dl', '', 'ttr-detail-grid');
     detailRow(list, 'Reference', request.reference);
@@ -281,13 +285,14 @@ export function mountToolTraceability(container, repository, { today } = {}) {
     const can = capability => capabilities.includes(capability);
     const add = (label, operation) => actions.append(button(label, () => changeRequest(request, operation, label)));
     if (request.requestStatus === 'Pending Approval') {
-      if (can('approve')) add('Approve', 'approve');
-      if (can('reject') || (own && can('edit_own'))) add('Reject request', 'reject');
+      if (can('approve') && permits('approve')) add('Approve', 'approve');
+      if (permits('reject') && (can('reject') || (own && can('edit_own')))) add('Reject request', 'reject');
     }
-    if (request.requestStatus === 'Borrowed' && can('return')) add('Record full return', 'return');
-    if (request.requestStatus === 'Rejected' && (can('edit_request') || (own && can('edit_own')))) add('Resubmit', 'resubmit');
+    if (request.requestStatus === 'Borrowed' && can('return') && permits('return')) add('Record full return', 'return');
+    if (request.requestStatus === 'Rejected' && permits('resubmit') && (can('edit_request') || (own && can('edit_own')))) add('Resubmit', 'resubmit');
   }
   async function openDetails(request) {
+    if (!visible('request_details')) return;
     const seq = ++detailSequence;
     slot('detail-error').textContent = '';
     slot('detail-actions').replaceChildren();
@@ -332,6 +337,10 @@ export function mountToolTraceability(container, repository, { today } = {}) {
   details.addEventListener('cancel', event => { if (detailBusy) event.preventDefault(); }, options);
   details.addEventListener('close', () => { detailSequence++; }, options);
   function renderLedger() {
+    if (!visible('traceability_log')) personalOnly = true;
+    else if (!visible('my_requests')) personalOnly = false;
+    root.querySelector('.ttr-ledger').hidden = !visible('traceability_log') && !visible('my_requests');
+    action('my').hidden = !visible('traceability_log') || !visible('my_requests');
     slot('ledger-title').textContent = personalOnly ? 'My Requests' : 'Traceability Log';
     action('my').textContent = personalOnly ? 'All Requests' : 'My Requests';
     slot('filters').replaceChildren();
@@ -356,15 +365,16 @@ export function mountToolTraceability(container, repository, { today } = {}) {
       const controls = element(doc, 'div', '', 'ttr-actions ttr-record-actions');
       const view = button('View Details', () => openDetails(request));
       view.setAttribute('aria-label', 'View details for ' + request.reference);
-      controls.append(view);
+      if (visible('request_details')) controls.append(view);
       record.append(controls);
       target.append(record);
     }
     if (!rows.length) target.append(element(doc, 'p', 'No matching requests.'));
   }
   function render() {
-    action('add-personnel').hidden = !capabilities.includes('manage_personnel');
-    action('add-catalog').hidden = !capabilities.includes('manage_tools');
+    for (const section of root.querySelectorAll('[data-section]')) section.hidden = !visible(section.dataset.section);
+    action('add-personnel').hidden = !capabilities.includes('manage_personnel') || !allowed('add_personnel');
+    action('add-catalog').hidden = !capabilities.includes('manage_tools') || !allowed('add_catalog');
     action('roles').hidden = !capabilities.includes('admin');
     renderMetrics(); renderPeople(); renderCatalog(); renderDraft(); renderInspection(); renderLedger();
   }
@@ -381,7 +391,7 @@ export function mountToolTraceability(container, repository, { today } = {}) {
       canInspect = false;
       capabilities = [];
       if (repository.access) {
-        try { capabilities = (await repository.access()).capabilities; canInspect = capabilities.includes('manage_tools'); } catch { /* existing record views remain available */ }
+        try { const access = await repository.access(); capabilities = access.capabilities; rolePolicy = access.rolePolicy ?? null; canInspect = capabilities.includes('manage_tools') && allowed('inspection_release'); } catch { /* existing record views remain available */ }
       } else if (repository.inspectionAccess) {
         try { canInspect = await repository.inspectionAccess(); } catch { /* existing record views remain available */ }
       }
@@ -437,7 +447,7 @@ export function mountToolTraceability(container, repository, { today } = {}) {
   action('my').addEventListener('click', () => { personalOnly = !personalOnly; requestFilter = 'All'; renderLedger(); }, options);
   root.querySelector('form').addEventListener('submit', event => {
     event.preventDefault();
-    if (!loaded || busy) return;
+    if (!loaded || busy || !allowed('create_request') || !visible('new_request')) return;
     try {
       reviewed = requestFields(draft, snapshot);
       slot('submit-error').textContent = '';
@@ -453,7 +463,7 @@ export function mountToolTraceability(container, repository, { today } = {}) {
   action('cancel').addEventListener('click', () => { if (!submitting) dialog.close(); }, options);
   dialog.addEventListener('cancel', event => { if (submitting) event.preventDefault(); }, options);
   action('submit').addEventListener('click', async () => {
-    if (!canSubmit || !reviewed || busy || !dialog.open || repository.pendingSubmission?.()) return;
+    if (!canSubmit || !allowed('create_request') || !visible('new_request') || !reviewed || busy || !dialog.open || repository.pendingSubmission?.()) return;
     busy = true;
     submitting = true;
     action('submit').disabled = true;

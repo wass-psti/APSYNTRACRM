@@ -3,7 +3,7 @@ import { CATEGORIES, PERSON_ROLES, TOOL_TYPES } from './model.js';
 
 const roleLabels = { ADMIN: 'Admin', LOGISTICS: 'Logistics', USER: 'Employee', VIEWER: 'Viewer (legacy)' };
 
-export function createManagement({ root, repository, signal, refresh, isBusy, getSnapshot, onNotice }) {
+export function createManagement({ root, repository, signal, refresh, isBusy, getSnapshot, policyAvailable, onNotice }) {
   const doc = root.ownerDocument;
   const dialog = root.querySelector('.ttr-management');
   const title = dialog.querySelector('h2');
@@ -114,6 +114,37 @@ export function createManagement({ root, repository, signal, refresh, isBusy, ge
       () => repository.createCatalog({name:name.value,itemType:type.value,category:category.value}), 'Catalog item added.');
     name.focus();
   }
+  async function editPolicy(role = 'USER') {
+    if (!start('Role Capabilities and Section Visibility')) return;
+    const current = sequence;
+    const roleSelect = selectField('Application role', ['ADMIN','LOGISTICS','USER'].map(k=>[k,roleLabels[k]]), role);
+    roleSelect.addEventListener('change',()=>editPolicy(roleSelect.value),{signal});
+    const fields = node('div');
+    content.append(fields);
+    fields.append(node('p','Loading role configuration…'));
+    try {
+      const policy = await repository.rolePolicy(role);
+      if (signal.aborted || current!==sequence || !dialog.open) return;
+      fields.replaceChildren(node('p','Section switches control display. Action switches control supported native operations within the existing role permissions.'));
+      const baseline = new Set(role==='USER'?['create_request','reject','resubmit']:Object.keys(policy.actions));
+      const draft = {role:policy.role,version:policy.version,sections:{...policy.sections},actions:{...policy.actions}};
+      const labels={dashboard:'Dashboard totals',personnel:'Personnel',catalog:'Catalog',new_request:'New Request',my_requests:'My Requests',traceability_log:'Traceability Log',inspection_queue:'Inspection Queue',request_details:'Request detail view',create_request:'Submit requests',add_personnel:'Add personnel',edit_personnel:'Edit personnel',add_catalog:'Add catalog items',approve:'Approve requests',reject:'Reject eligible requests',return:'Record returns',resubmit:'Resubmit eligible requests',inspection_release:'Release inspected equipment'};
+      for(const group of ['sections','actions']){
+        fields.append(node('h3',group==='sections'?'Section visibility':'Available actions'));
+        for(const key of Object.keys(draft[group])){
+          const label=node('label');label.className='ttr-policy-toggle';
+          const check=node('input');check.type='checkbox';check.checked=draft[group][key];
+          check.disabled=group==='actions'&&!baseline.has(key);
+          check.addEventListener('change',()=>{draft[group][key]=check.checked;},{signal});
+          label.append(check,node('span',labels[key]??key));
+          fields.append(label);
+        }
+      }
+      footer.prepend(button('Role assignments',()=>roles()));
+      addSave('Save configuration',()=>draft.sections.new_request && draft.actions.create_request && (!draft.sections.catalog || !draft.sections.personnel)?'Keep catalog and personnel visible when request creation is enabled.':'',
+        ()=>repository.saveRolePolicy(draft),'Role configuration saved.');
+    }catch(err){if(!signal.aborted&&current===sequence)fields.textContent=err.message||'Role policy unavailable.';}
+  }
   async function roles(search = '', offset = 0) {
     if (!start('Tool Traceability Role Configuration')) return;
     const current = sequence;
@@ -132,6 +163,8 @@ export function createManagement({ root, repository, signal, refresh, isBusy, ge
       for (const key of ['ADMIN','LOGISTICS','USER']) {
         matrix.append(node('h3',roleLabels[key]),node('p',(page.capability_matrix?.[key] ?? []).map(x=>x.replaceAll('_',' ')).join(' · ')));
       }
+      if (policyAvailable?.()) matrix.append(button('Configure sections and actions',()=>editPolicy()));
+      else matrix.append(node('p','Configurable policy requires the verified backend activation.'));
       results.append(matrix,node('h3','Member assignments ('+page.total+')'));
       for (const member of page.items) {
         const row = node('div'); row.className = 'ttr-record';
