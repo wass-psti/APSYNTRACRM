@@ -243,6 +243,7 @@ import {FUELTRANS_APPLICATION_ROUTE,FUELTRANS_BOARD_ID,fuelTransApplicationHref,
 import {openTimeTrackerAddDepartmentModal} from './apps/TimeTracker/time-tracker-add-department-modal.js';
 import {TimeTrackerOjtClient,isEligibleTimeTrackerSharedOjtAccount,TIMETRACKER_SHARED_OJT_USER_ID} from './apps/TimeTracker/time-tracker-ojt.js';
 import {buildTimeTrackerOjtAdminPatch} from './apps/TimeTracker/time-tracker-ojt-admin-editor.js';
+import {OjtIdentityGate,ojtSessionId,ojtIdentityKey,renderOjtIdentityGate} from './apps/TimeTracker/ojt-identity-gate.js';
 import {attendanceSnapshotOutcome,attendanceAuthFailure,attendanceClockError} from './time-tracker-clock-recovery.js';
 import {signedMapPoints,mountTimeTrackerMaps,disposeTimeTrackerMaps,setTimeTrackerMapTheme,retryTimeTrackerMaps,toggleTimeTrackerMapFullscreen} from './time-tracker-map.js';
 import {inspectMySignedEffectiveAccess,sanitizeEffectiveAccessReport} from './signed-effective-access.js';
@@ -439,6 +440,8 @@ const tradeLinkAttachments=new TradeLinkAttachmentClient({auth,api:db});
 const row01BootId=crypto.randomUUID();
 const timeTracker=new TimeTrackerNativeClient({auth,api:db});
 const timeTrackerOjt=new TimeTrackerOjtClient({auth,api:db});
+const ojtIdentityGate=new OjtIdentityGate({client:timeTrackerOjt,storage:(()=>{try{return window.sessionStorage;}catch{return null;}})()});
+let ojtGateMarkup='';
 const fundTracker=new FundTrackerNativeClient({auth,api:db});
 const roleConfig=new RoleConfigurationClient(db);
 const userRoleManager=new UserRoleManagementClient(db);
@@ -1368,6 +1371,13 @@ function shell(body){
  }
  // Discard previously mounted tabs before relocating the freshly rendered, signed tab set.
  const shellElement=root.querySelector(':scope > .shell');
+ const ojtTopActions=shellElement?.querySelector('.top-actions');
+ if(ojtTopActions&&!ojtTopActions.querySelector('[data-action="ojt-app-switch"]')&&currentAppOjtIdentity()){
+  const switchButton=document.createElement('button');
+  switchButton.type='button';switchButton.className='secondary';switchButton.dataset.action='ojt-app-switch';
+  switchButton.textContent=currentAppOjtIdentity().name+' · Switch intern';switchButton.setAttribute('aria-label','Switch intern');
+  ojtTopActions.querySelector('[data-action="logout"]')?.before(switchButton);
+ }
  if(shellElement)syncTimeTrackerSidebar(shellElement,{enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',fresh:true});
  syncSidebarLayout();
  const previousRoute=shellRoute;
@@ -1980,6 +1990,43 @@ function issuesPage(){
  `<div class="panel">${empty('No issues yet','No active APSYNTRA Issues were found for this board.',canEdit?'<button class="primary" data-action="new-issue">＋ Create first issue</button>':'')}</div>`}`;
 }
 
+function isSharedOjtActor(){
+ return auth.isSignedIn&&auth.userId===TIMETRACKER_SHARED_OJT_USER_ID&&state.context?.user_id===auth.userId;
+}
+function appOjtIdentityScope(){
+ if(!isSharedOjtActor())return null;
+ const board=findTimeTrackerAttendanceBoard(state.boards,moduleByBoardName);
+ const scope={userId:auth.userId,workspaceId:state.context?.workspace_id,boardId:board?.id,sessionId:ojtSessionId(auth.accessToken)};
+ return ojtIdentityKey(scope)?scope:null;
+}
+function currentAppOjtIdentity(){return ojtIdentityGate.identity(appOjtIdentityScope());}
+function appOjtScopeCurrent(scope){return !!scope&&ojtIdentityKey(scope)===ojtIdentityKey(appOjtIdentityScope());}
+function renderAppOjtGate(){
+ const markup=renderOjtIdentityGate(ojtIdentityGate,appOjtIdentityScope());
+ if(ojtGateMarkup===markup&&root.querySelector(':scope > .ojt-identity-gate'))return;
+ ojtGateMarkup=markup;
+ root.innerHTML=markup;
+}
+async function prepareAppOjtGate(force=false){
+ const scope=appOjtIdentityScope();
+ if(!scope){renderAppOjtGate();return false;}
+ const pending=ojtIdentityGate.prepare(scope,{force,isCurrent:()=>appOjtScopeCurrent(scope)});
+ if(!currentAppOjtIdentity())renderAppOjtGate();
+ await pending;
+ if(!appOjtScopeCurrent(scope))return false;
+ if(!currentAppOjtIdentity())renderAppOjtGate();
+ return !!currentAppOjtIdentity();
+}
+async function switchAppOjtIdentity(){
+ if(!isSharedOjtActor()||state.ttOjtBusy||state.ttOjtPending)return;
+ routeSerial++;state.ttRunId++;stopTimeTrackerClock();
+ clearTimeTrackerOjtSelection();
+ state.ttAttendance=null;state.ttBusy=false;state.ttReadLoading=false;
+ state.ttOtDraft={};state.ttOtModalOpen=false;state.ttLogExpandedIds=[];state.ttLogSelectedIds=[];
+ ttWorkNoteDraft.clear();
+ ojtIdentityGate.reset({forget:true});
+ await prepareAppOjtGate();
+}
 function clearTimeTrackerOjtSelection(){
  if(state.ttOjtSelected?.id)ttWorkNoteDraft.clear(timeTrackerWorkNoteScope(state.ttOjtSelected.id));
  state.ttOjtSelected=null;state.ttOjtSnapshot=null;
@@ -2355,6 +2402,7 @@ function mobileAccountMarkup(){
    '<p>No other accounts remembered in this tab.</p>')+'</div>'+
   '<button type="button" class="apsm-account-add" data-action="mobile-account-switch">+ Add existing account</button>'+
   '<div class="apsm-account-list"><button type="button" data-action="mobile-account-profile" aria-expanded="false">'+settingsIcon('user')+'<span>Profile settings</span><span aria-hidden="true">›</span></button><button type="button" data-action="mobile-account-security" aria-expanded="false">'+settingsIcon('shield')+'<span>Account &amp; security</span><span aria-hidden="true">›</span></button></div>'+
+  (currentAppOjtIdentity()?'<h2>Intern identity</h2><div class="apsm-account-list"><button type="button" data-action="ojt-app-switch"><span>'+e(currentAppOjtIdentity().name)+' · Switch intern</span><span aria-hidden="true">›</span></button></div>':'')+
   '<h2>This account</h2><button type="button" class="apsm-account-signout" data-action="logout">'+settingsIcon('logout')+'<span>Sign out of '+e(identity.name)+'</span></button></section>';
 }
 // Home reads are isolated from the full TimeTracker editor and never issue attendance writes.
@@ -2484,6 +2532,10 @@ function preserveTimeTrackerLogExpansion(){
  state.ttLogExpandedIds=retainTimeTrackerLogDetailIds(state.ttAttendance,state.ttLogExpandedIds);
 }
 function render(){
+ if(!auth.isSignedIn&&ojtIdentityGate.key)ojtIdentityGate.reset({forget:true});
+ if(isSharedOjtActor()&&!initialAccountRoleReadPending&&!currentAppOjtIdentity()){
+  renderAppOjtGate();return;
+ }
  const timeTrackerEntryPending=state.ttStandalone===true&&(
   applicationRouteRead?.label==='TimeTracker'||
   (state.view==='board'&&state.tab==='attendance'&&!state.ttAttendance&&
@@ -5246,6 +5298,17 @@ async function loadTimeTracker(seq=routeSerial,nativeContext=null){
      state.ttView='clock';state.ttEmployeesTab='directory';state.ttEmployeesSearch='';state.ttEmployeesDepartment='';
     }
     const ojtScope=timeTrackerOjtScope();
+    const appIntern=currentAppOjtIdentity();
+    if(ojtScope&&isSharedOjtActor()){
+     if(!appIntern||!snapshot.ojtRoster?.interns?.some(row=>row.id===appIntern.id)){
+      clearTimeTrackerOjtSelection();
+      ojtIdentityGate.reset({forget:true});
+      void prepareAppOjtGate();
+      return;
+     }
+     if(state.ttOjtSelected?.id!==appIntern.id)
+      state.ttOjtSelected={...appIntern,scope:{...ojtScope}};
+    }
     if(!ojtScope||!state.ttOjtSelected||
       state.ttOjtSelected.scope.userId!==ojtScope.userId||
       state.ttOjtSelected.scope.workspaceId!==ojtScope.workspaceId||
@@ -5253,11 +5316,19 @@ async function loadTimeTracker(seq=routeSerial,nativeContext=null){
      clearTimeTrackerOjtSelection();
     }else{
      try{
-      state.ttOjtSnapshot=await timeTrackerOjtSnapshotWithShared(ojtScope,state.ttOjtSelected.id);
+      const selected=state.ttOjtSelected;
+      const personal=await timeTrackerOjtSnapshotWithShared(ojtScope,selected.id);
+      if(run!==state.ttRunId||seq!==routeSerial||state.ttOjtSelected!==selected)return;
+      state.ttOjtSnapshot=personal;
       state.ttOjtPending=false;
      }catch{
+      if(run!==state.ttRunId||seq!==routeSerial)return;
       clearTimeTrackerOjtSelection();
       state.ttOjtError='The selected intern is no longer active. Select your name again.';
+      if(isSharedOjtActor()){
+       ojtIdentityGate.reset({forget:true});
+       void prepareAppOjtGate();
+      }
      }
     }
     if(state.ttView==='clock')ttClockLastCheckAt=Date.now();
@@ -6236,6 +6307,7 @@ async function onRoute(){
  if(!state.context||!auth.isSignedIn)syncDda();
  if(!state.context)return;
  if(initialAccountRoleReadPending)return;
+ if(isSharedOjtActor()&&!await prepareAppOjtGate())return;
  if(state.workspaceTransitionPending){
   syncDda();
   syncToolTraceability();
@@ -8611,6 +8683,21 @@ async function openBoardStructure(){
 }
 
 async function action(name,button){
+ if(name==='ojt-app-retry'){
+  if(isSharedOjtActor()&&await prepareAppOjtGate(true))await onRoute();
+  return;
+ }
+ if(name==='ojt-app-confirm'){
+  const scope=appOjtIdentityScope();
+  const id=String(root.querySelector('#ojt-app-identity')?.value||'');
+  if(!scope||!id)return;
+  const pending=ojtIdentityGate.confirm(scope,id,{isCurrent:()=>appOjtScopeCurrent(scope)});
+  renderAppOjtGate();
+  if(await pending&&appOjtScopeCurrent(scope))await onRoute();
+  else if(appOjtScopeCurrent(scope))renderAppOjtGate();
+  return;
+ }
+ if(name==='ojt-app-switch'){await switchAppOjtIdentity();return;}
  if(name==='pdl-refresh'){await loadPaseoManagement();return;}
  if(name==='pdl-more'){if(state.paseoManagement?.nextCursor&&!state.paseoManagement?.loadingMore)await loadPaseoManagement(state.paseoManagement.nextCursor);return;}
  switch(name){
@@ -8795,6 +8882,7 @@ async function action(name,button){
     if(isB3LocalRevoke&&(!state.ws02dB3RevokeArmed||state.view!=='security'||
        !auth.isSignedIn||!state.context))break;
     pendingInvitation=null;invitationAcceptanceStatus='';
+    ojtIdentityGate.reset({forget:true});
     startupRecoveryActive=false;
     closeWorkspacePanels();clearBulkActivation();platformSync.stop();
     let revoked=null;
@@ -10963,6 +11051,7 @@ async function action(name,button){
  }
  case 'refresh-board':{await loadBoard(state.boardId,state.tab);mountSourcingOperationalReads(true);break;}
  case 'tt-ojt-leave':{
+  if(isSharedOjtActor()){await switchAppOjtIdentity();break;}
   const scope=timeTrackerOjtScope(),selected=state.ttOjtSelected;
   if(!scope||!selected||state.ttOjtBusy||state.ttOjtPending||
     state.ttOjtSnapshot?.active)break;
@@ -15276,6 +15365,7 @@ root.addEventListener('change',async event=>{
   return;
  }
  if(event.target?.id!=='tt-ojt-intern-select')return;
+ if(isSharedOjtActor()){await switchAppOjtIdentity();return;}
  const scope=timeTrackerOjtScope();
  const id=String(event.target.value||'');
  const intern=state.ttAttendance?.ojtRoster?.interns?.find(row=>row.id===id);
