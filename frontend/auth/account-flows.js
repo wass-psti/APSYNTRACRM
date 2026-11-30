@@ -4,7 +4,7 @@
  * This module never saves recovery tokens to sessionStorage/localStorage.
  */
 export const REGISTRATION_ADMISSION_ENABLED=false;
-export const RECOVERY_REDIRECT_URL='https://wass-psti.github.io/APSYNTRACRM/?auth_action=recovery';
+export const RECOVERY_REDIRECT_URL='https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/?auth_action=recovery';
 export const PASSWORD_MIN_LENGTH=12;
 export const PASSWORD_MAX_LENGTH=72;
 export const RECOVERY_CONFIRMATION='If the address is eligible, password recovery instructions will be sent. Check your inbox and spam folder.';
