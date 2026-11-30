@@ -105,3 +105,35 @@ test('Toolbox role client rejects roles outside the authoritative source members
    resourceId:'toolbox-issues',role,enabled:true}));
  }
 });
+
+
+test('Tool Traceability central access uses the native role labels and exposes shared policy controls in both workflows',async()=>{
+ const {defaultModuleRoleForAssignment,moduleRoleDisplayLabel}=await import('../user-role-management.js');
+ const data={workspaceId:w,users:[{id:u,name:'Member',email:'member@example.invalid',activeWorkspaceCount:1}],moduleAssignments:[{userId:u,moduleId:'tool-traceability',role:'USER',enabled:true}],boardAssignments:[],boards:[],toolTraceabilityWorkspaceAvailable:true};
+ for(const batchMode of [false,true]){
+  const h=renderUserRoleManagement({verified:true,data,selectedUserId:u,applicationAccessOnly:true,batchMode});
+  for(const r of ['ADMIN','LOGISTICS','USER'])assert.match(h,new RegExp('data-action="tool-traceability-policy-edit" data-role="'+r+'"'));
+  if(!batchMode)assert.match(h,/Active: Employee/);
+  else assert.match(h,/<option value="USER" selected>Employee<\/option>/);
+ }
+ assert.equal(defaultModuleRoleForAssignment('tool-traceability',null,MODULE_ROLE_OPTIONS['tool-traceability']),'USER');
+ assert.equal(moduleRoleDisplayLabel('tool-traceability','VIEWER'),'Viewer (legacy)');
+ assert.equal(moduleRoleDisplayLabel('tradelink','User'),'User');
+ assert.doesNotMatch(renderUserRoleManagement({verified:true,data:{...data,toolTraceabilityWorkspaceAvailable:false},applicationAccessOnly:true}),/tool-traceability-policy-edit/);
+ assert.doesNotMatch(renderUserRoleManagement({verified:true,data,applicationAccessOnly:false}),/tool-traceability-policy-edit/);
+});
+test('shared Tool Traceability editor preserves server action bounds and validates request dependencies',async()=>{
+ const {toolPolicyDraft,toolPolicyFields,validateToolPolicyDraft,toolPolicyMatches}=await import('../apps/ToolTraceability/role-policy.js');
+ const p={role:'USER',version:2,sections:{new_request:true,catalog:true,personnel:true},actions:{create_request:true,add_catalog:false},actionLimits:{create_request:true,add_catalog:false}};
+ const fields=toolPolicyFields(p,'actions');
+ assert.deepEqual(fields.map(f=>[f.key,f.checked,f.disabled]),[['create_request',true,false],['add_catalog',false,true]]);
+ const draft=toolPolicyDraft(p);
+ assert.equal(toolPolicyMatches(p,draft),true);
+ draft.sections.catalog=false;
+ assert.match(validateToolPolicyDraft(draft),/catalog and personnel/);
+ assert.equal(p.sections.catalog,true);
+ assert.equal(toolPolicyMatches(p,draft),false);
+ draft.actions.create_request=false;
+ assert.equal(validateToolPolicyDraft(draft),'');
+ assert.equal(toolPolicyMatches(p,{...p,version:3}),false);
+});

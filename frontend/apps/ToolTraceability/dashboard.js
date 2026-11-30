@@ -1,4 +1,4 @@
-import { createManagement } from './management.js?v=cp-tt-crm-03a-policy';
+import { createManagement } from './management.js?v=cp-tt-crm-03b';
 import { CATEGORIES, dashboardMetrics, displayStatus, filterCatalog, newDraft, requestFields, selectPerson, selectTool, validateDraft } from './model.js';
 
 function element(doc, tag, text = '', className = '') {

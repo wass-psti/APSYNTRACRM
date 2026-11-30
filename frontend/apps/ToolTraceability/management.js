@@ -1,7 +1,7 @@
 
 import { CATEGORIES, PERSON_ROLES, TOOL_TYPES } from './model.js';
 
-const roleLabels = { ADMIN: 'Admin', LOGISTICS: 'Logistics', USER: 'Employee', VIEWER: 'Viewer (legacy)' };
+import { TOOL_ROLE_LABELS as roleLabels, CONFIGURABLE_TOOL_ROLES, toolPolicyDraft, validateToolPolicyDraft, toolPolicyFields } from './role-policy.js';
 
 export function createManagement({ root, repository, signal, refresh, isBusy, getSnapshot, policyAvailable, onNotice }) {
   const doc = root.ownerDocument;
@@ -117,7 +117,7 @@ export function createManagement({ root, repository, signal, refresh, isBusy, ge
   async function editPolicy(role = 'USER') {
     if (!start('Role Capabilities and Section Visibility')) return;
     const current = sequence;
-    const roleSelect = selectField('Application role', ['ADMIN','LOGISTICS','USER'].map(k=>[k,roleLabels[k]]), role);
+    const roleSelect = selectField('Application role', CONFIGURABLE_TOOL_ROLES.map(k=>[k,roleLabels[k]]), role);
     roleSelect.addEventListener('change',()=>editPolicy(roleSelect.value),{signal});
     const fields = node('div');
     content.append(fields);
@@ -126,22 +126,20 @@ export function createManagement({ root, repository, signal, refresh, isBusy, ge
       const policy = await repository.rolePolicy(role);
       if (signal.aborted || current!==sequence || !dialog.open) return;
       fields.replaceChildren(node('p','Section switches control display. Action switches control supported native operations within the existing role permissions.'));
-      const baseline = new Set(Object.keys(policy.actionLimits).filter(key=>policy.actionLimits[key]===true));
-      const draft = {role:policy.role,version:policy.version,sections:{...policy.sections},actions:{...policy.actions}};
-      const labels={dashboard:'Dashboard totals',personnel:'Personnel',catalog:'Catalog',new_request:'New Request',my_requests:'My Requests',traceability_log:'Traceability Log',inspection_queue:'Inspection Queue',request_details:'Request detail view',create_request:'Submit requests',add_personnel:'Add personnel',edit_personnel:'Edit personnel',add_catalog:'Add catalog items',approve:'Approve requests',reject:'Reject eligible requests',return:'Record returns',resubmit:'Resubmit eligible requests',inspection_release:'Release inspected equipment'};
+      const draft = toolPolicyDraft(policy);
       for(const group of ['sections','actions']){
         fields.append(node('h3',group==='sections'?'Section visibility':'Available actions'));
-        for(const key of Object.keys(draft[group])){
+        for(const {key,label:fieldLabel,checked,disabled} of toolPolicyFields(policy,group)){
           const label=node('label');label.className='ttr-policy-toggle';
-          const check=node('input');check.type='checkbox';check.checked=draft[group][key];
-          check.disabled=group==='actions'&&!baseline.has(key);
+          const check=node('input');check.type='checkbox';check.checked=checked;
+          check.disabled=disabled;
           check.addEventListener('change',()=>{draft[group][key]=check.checked;},{signal});
-          label.append(check,node('span',labels[key]??key));
+          label.append(check,node('span',fieldLabel));
           fields.append(label);
         }
       }
       footer.prepend(button('Role assignments',()=>roles()));
-      addSave('Save configuration',()=>draft.sections.new_request && draft.actions.create_request && (!draft.sections.catalog || !draft.sections.personnel)?'Keep catalog and personnel visible when request creation is enabled.':'',
+      addSave('Save configuration',()=>validateToolPolicyDraft(draft),
         ()=>repository.saveRolePolicy(draft),'Role configuration saved.');
     }catch(err){if(!signal.aborted&&current===sequence)fields.textContent=err.message||'Role policy unavailable.';}
   }

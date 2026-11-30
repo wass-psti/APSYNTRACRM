@@ -3,6 +3,8 @@
  */
 import {ROLE_MODULE_OPTIONS} from './role-configuration-ui.js';
 import {roleConfigurationIcon} from './role-configuration-visuals.js';
+import {TOOL_ROLE_LABELS,CONFIGURABLE_TOOL_ROLES} from './apps/ToolTraceability/role-policy.js';
+export const moduleRoleDisplayLabel=(moduleId,role)=>moduleId==='tool-traceability'?(TOOL_ROLE_LABELS[role]??role):role;
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -36,6 +38,7 @@ export function effectiveModuleRoleLabel(assignment,options=[]){
 export function defaultModuleRoleForAssignment(resourceId,assignment,options=[]){
  if(assignment?.role&&options.includes(assignment.role))return assignment.role;
  if(resourceId==='charter-navigator'&&options.includes('user'))return 'user';
+ if(resourceId==='tool-traceability'&&options.includes('USER'))return 'USER';
  return options[0]||'';
 }
 export const SCOPED_SIX_MODULE_IDS=Object.freeze([
@@ -425,7 +428,7 @@ function renderNativeApplicationBatch({data,actorUserId,busy,batchSelected=[],ba
    (moduleId==='material-request-hub'&&data.workspaceScopedMrhAvailable!==true);
   const options=unavailable?[]:moduleId==='fueltrans'?FUELTRANS_WORKSPACE_ROLES:
    MODULE_ROLE_OPTIONS[moduleId]||[];
-  const role=options.includes(batchModuleRoles[moduleId])?batchModuleRoles[moduleId]:options[0]||'';
+  const role=options.includes(batchModuleRoles[moduleId])?batchModuleRoles[moduleId]:defaultModuleRoleForAssignment(moduleId,null,options);
   return {moduleId,name,options,role,selected:options.length>0&&batchModulesSelected.includes(moduleId)};
  });
  const selectedApplications=applications.filter(application=>application.selected);
@@ -455,7 +458,7 @@ function renderNativeApplicationBatch({data,actorUserId,busy,batchSelected=[],ba
    (application.options.length?'':'<small>Application assignment service unavailable</small>')+'</span></label>'+
    '<label class="user-role-native-app-role">Role<select id="user-role-batch-app-role-'+esc(application.moduleId)+'" data-user-role-batch-app-role data-module-id="'+esc(application.moduleId)+'"'+
    (application.options.length?'':' disabled')+'>'+application.options.map(role=>
-    '<option value="'+esc(role)+'"'+(role===application.role?' selected':'')+'>'+esc(role)+'</option>').join('')+'</select></label></div>'
+    '<option value="'+esc(role)+'"'+(role===application.role?' selected':'')+'>'+esc(moduleRoleDisplayLabel(application.moduleId,role))+'</option>').join('')+'</select></label></div>'
   ).join('')+'</div></fieldset>'+
   '<div class="user-role-native-batch-action"><label for="user-role-batch-action">Operation</label>'+
   '<select id="user-role-batch-action"><option value="assign"'+(batchAction==='assign'?' selected':'')+'>Assign or change access</option>'+
@@ -500,6 +503,9 @@ export function renderUserRoleManagement({verified=false,data=null,selectedUserI
  html+='<div class="user-role-mode-nav" role="group" aria-label="Configuration workflow">'+
   '<button type="button" data-action="user-role-mode" data-mode="individual" aria-pressed="'+(!batchMode)+'">Individual configuration</button>'+
   '<button type="button" data-action="user-role-mode" data-mode="batch" aria-pressed="'+batchMode+'">Batch configuration</button></div>';
+ if(applicationAccessOnly&&data.toolTraceabilityWorkspaceAvailable===true){
+  html+='<section class="panel user-role-platform-panel" aria-label="Tool Traceability access configuration"><div class="panel-header"><h3>Tool Traceability</h3><span>Role capabilities and section visibility</span></div><div class="panel-body"><p class="muted">Configure the same live role policies as the Tool Traceability application. These settings apply to the selected role across this workspace, not just the selected member. Employee is the default; legacy Viewer assignments are preserved.</p><div class="user-role-mode-nav" role="group" aria-label="Configure Tool Traceability role">'+CONFIGURABLE_TOOL_ROLES.map(role=>'<button type="button" class="secondary" data-action="tool-traceability-policy-edit" data-role="'+esc(role)+'" '+(busy?'disabled':'')+'>Configure '+esc(TOOL_ROLE_LABELS[role])+'</button>').join('')+'</div></div></section>';
+ }
  if(batchMode){
   if(applicationAccessOnly)return html+renderNativeApplicationBatch({data,actorUserId,busy,batchSelected,
    batchMemberSearch,batchModulesSelected,batchModuleRoles,batchAction,results:nativeBatchResults})+'</div>';
@@ -608,7 +614,7 @@ export function renderUserRoleManagement({verified=false,data=null,selectedUserI
   const frtScoped=id==='fund-released-tracker'&&data.frtWorkspaceAvailable===true;
   const sixScoped=SCOPED_SIX_MODULE_IDS.includes(id)&&data.scopedSixAvailable===true;
   const charterScoped=id==='charter-navigator'&&data.charterWorkspaceAvailable===true;
-  const status=effectiveModuleRoleLabel(a,opt);
+  const status=id==='tool-traceability'&&a&&opt.includes(a.role)?(a.enabled?'Active: ':'Disabled: ')+moduleRoleDisplayLabel(id,a.role):effectiveModuleRoleLabel(a,opt);
   const note=fueltransScoped?'Workspace FuelTrans membership':
    id==='tool-traceability'&&data.toolTraceabilityWorkspaceAvailable?'Workspace Tool Traceability membership':
    frtScoped?'Workspace Fund Tracker membership':

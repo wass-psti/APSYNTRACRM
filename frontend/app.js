@@ -2,7 +2,7 @@ import {renderRecoveryChoices} from './tradelink/draft-recovery-ui.js';
 import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller.js';
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js';
 import {syncFuelTrans} from './fueltrans-lazy.js';
-import {syncToolTraceability} from './tool-traceability-host.js?v=cp-tt-crm-03a-policy';
+import {syncToolTraceability} from './tool-traceability-host.js?v=cp-tt-crm-03b';
 import {TOOL_TRACEABILITY_SECTION,TOOL_TRACEABILITY_ROUTE,TOOL_TRACEABILITY_HOST_MARKUP} from './tool-traceability-route.js';
 import {syncDda} from './dda-native-host.js?v=cp-dda-ui-05-20261126';
 import {DDA_APPLICATION,DDA_RELEASE_ENABLED,DDA_ROUTE_SECTION,DDA_HOST_MARKUP} from './dda-release.js';
@@ -33,7 +33,7 @@ import {mountAvatarImages} from './profile-avatar.js';
 
 import {renderWorkspaceSwitcher,renderWorkspaceInviteLaunch,openWorkspaceSelector,openWorkspaceInvitationDialog,closeWorkspacePanels,WS01_SWITCHING_ENABLED} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
-import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-tt-crm-03a-policy';
+import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-tt-crm-03b';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js';
 import {readWorkspacePreference,writeWorkspacePreference,watchWorkspacePreference,restoreWorkspacePreference} from './workspace-preference.js';
 import {WorkspaceInvitationClient,WS02D_INVITE_CLIENT_ENABLED} from './workspace-invitation-client.js';
@@ -48,7 +48,7 @@ import {captureAuthReturn,
  inspectRecoveryToken,requestPasswordRecovery,applyRecoveredPassword} from './auth/account-flows.js';
 import {mountAuthExperience} from './auth/experience.js';
 import {sidebarIcon,animateSidebarSelection,stopSidebarSelection} from './sidebar-visuals.js';
-import {sidebarActiveRoute} from './sidebar-active-route.js?v=cp-tt-crm-03a-policy';
+import {sidebarActiveRoute} from './sidebar-active-route.js?v=cp-tt-crm-03b';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
 import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-ms-crm-05c1-readback-20261128';
@@ -253,7 +253,7 @@ import {renderRoleConfiguration,ROLE_MODULE_OPTIONS} from './role-configuration-
 import {mountRoleConfigurationMotion,stopRoleConfigurationMotion} from './role-configuration-visuals.js';
 import {mountUserRoleMotion,stopUserRoleMotion} from './user-role-visuals.js';
 import {settingsIcon,mountSettingsMotion,stopSettingsMotion} from './settings-visuals.js';
-import {crmPlatformRoleChangeNeeded,FUELTRANS_WORKSPACE_ROLES,SCOPED_SIX_MODULE_IDS,UserRoleManagementClient,renderUserRoleManagement,selectDefaultUserRoleTarget,defaultModuleRoleForAssignment,MODULE_ROLE_OPTIONS,APSYNTRA_CRM_PLATFORM_ROLES} from './user-role-management.js';
+import {crmPlatformRoleChangeNeeded,FUELTRANS_WORKSPACE_ROLES,SCOPED_SIX_MODULE_IDS,UserRoleManagementClient,renderUserRoleManagement,selectDefaultUserRoleTarget,defaultModuleRoleForAssignment,MODULE_ROLE_OPTIONS,APSYNTRA_CRM_PLATFORM_ROLES,moduleRoleDisplayLabel} from './user-role-management.js?v=cp-tt-crm-03b';
 import {parseSignedCrmRole,signedCrmRoleLabel,signedCrmIdentityLabel,currentSignedCrmRole} from './crm-role-context.js';
 import {workspaceRelationFromCatalog,workspaceRelationLabel} from './workspace-relation-context.js';
 
@@ -12455,13 +12455,66 @@ async function action(name,button){
    if(!label)throw new ApiError('Unknown board or application.');
    const fields='<div class="note">Target: '+e(user.name||user.email)+' / '+e(label)+
        '. The change is enforced immediately by the existing central backend and recorded in immutable audit history.</div>'+
-      (enabled?select('Role','role',options.map(r=>[r,r]),current):'');
+      (enabled?select('Role','role',options.map(r=>[r,moduleRoleDisplayLabel(resourceId,r)]),current):'');
    openModal((enabled?'Assign / modify':'Revoke')+' role',fields,async fd=>{
       state.userRoleBusy=true;
       try{await applyUserRoleChange({userId,scope,resourceId,role:enabled?String(fd.get('role')):current,
         enabled,expectedUpdatedAt:record?.updatedAt||null});}
       finally{state.userRoleBusy=false;render();}
    },{submitLabel:enabled?'Apply role change':'Confirm revoke access',destructive:!enabled});
+   break;
+ }
+ case 'tool-traceability-policy-edit':{
+   if(!state.adminVerified||state.roleBusy||state.userRoleBusy||state.view!=='role-configuration'||
+      state.roleTab!=='application-access'||state.userRoleData?.toolTraceabilityWorkspaceAvailable!==true)break;
+   const role=button.dataset.role;
+   if(!['ADMIN','LOGISTICS','USER'].includes(role))break;
+   const workspaceId=state.context?.workspace_id,userId=state.context?.user_id;
+   const assertScope=async()=>{
+    const identity=await auth.getVerifiedUser(),ctx=await db.context();
+    if(!state.adminVerified||!auth.isSignedIn||identity?.id!==userId||auth.userId!==userId||
+       ctx.user_id!==userId||ctx.workspace_id!==workspaceId||state.context?.user_id!==userId||
+       state.context?.workspace_id!==workspaceId||state.view!=='role-configuration'||
+       state.roleTab!=='application-access')throw new ApiError('Signed role configuration context changed.',403);
+   };
+   state.userRoleBusy=true;
+   try{
+    await assertScope();
+    const [{createToolTraceabilityRepository},policyUi]=await Promise.all([
+     import('./apps/ToolTraceability/repository.js'),import('./apps/ToolTraceability/role-policy.js')
+    ]);
+    const repository=createToolTraceabilityRepository({auth,api:db,workspaceId});
+    const policy=await repository.rolePolicy(role);
+    await assertScope();
+    const fields='<div class="note">Live workspace policy for '+e(policyUi.TOOL_ROLE_LABELS[role])+
+      ' · Revision '+e(policy.version)+'. Section visibility affects display; action settings remain within existing module permissions. All members of this role are affected.</div>'+
+      ['sections','actions'].map(group=>'<fieldset><legend>'+ (group==='sections'?'Section visibility':'Available actions')+'</legend>'+
+       policyUi.toolPolicyFields(policy,group).map(({key,label,checked,disabled})=>
+        '<label class="settings-detail"><span>'+e(label)+(disabled?' (outside existing role permissions)':'')+'</span><input type="checkbox" name="'+e(group+':'+key)+'"'+(checked?' checked':'')+(disabled?' disabled':'')+'></label>').join('')+'</fieldset>').join('');
+    openModal('Tool Traceability — '+policyUi.TOOL_ROLE_LABELS[role],fields,async fd=>{
+     await assertScope();
+     const draft=policyUi.toolPolicyDraft(policy);
+     for(const group of ['sections','actions'])for(const field of policyUi.toolPolicyFields(policy,group)){
+      if(!field.disabled)draft[group][field.key]=fd.has(group+':'+field.key);
+     }
+     const invalid=policyUi.validateToolPolicyDraft(draft);
+     if(invalid)throw new ApiError(invalid,400);
+     if(policyUi.toolPolicyMatches(draft,policy))return;
+     state.userRoleBusy=true;
+     try{
+      const receipt=await repository.saveRolePolicy(draft);
+      const persisted=await repository.rolePolicy(role);
+      await assertScope();
+      if(!policyUi.toolPolicyMatches(receipt,persisted))throw new ApiError('Saved configuration could not be verified. Close and reopen the role editor.',409);
+     }catch(err){
+      // A timeout or unconfirmed receipt is never replayed from a stale form.
+      if(err?.mayHaveCommitted||!err?.status||err.status>=500)err.schemaOutcomeUncertain=true;
+      throw err;
+     }finally{state.userRoleBusy=false;}
+    },{submitLabel:'Save configuration',successMessage:'Tool Traceability configuration verified.',disableOnConflict:true,
+      recoveryLabel:'Close and reopen configuration'});
+   }catch(err){notice(err);}
+   finally{state.userRoleBusy=false;}
    break;
  }
  case 'role-tab':{
