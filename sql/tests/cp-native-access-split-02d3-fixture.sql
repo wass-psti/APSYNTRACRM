@@ -1,5 +1,7 @@
 -- Disposable extensions only. Uses the earlier effective-entry fixture and candidate.
 CREATE TABLE public.apsyntra_charter_workspace_roles(workspace_id uuid,user_id uuid,role text,enabled boolean,PRIMARY KEY(workspace_id,user_id));
+-- Replace the earlier disposable stub (its argument names differ).
+DROP FUNCTION public.apsyntra_charter_current_role(uuid,uuid);
 CREATE OR REPLACE FUNCTION public.apsyntra_charter_current_role(p_user_id uuid, p_workspace_id uuid)
  RETURNS text
  LANGUAGE sql

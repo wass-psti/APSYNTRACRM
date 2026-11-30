@@ -137,10 +137,15 @@ jobs:
       - name: Check exact revision is still current main
         id: current
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          current="$(git ls-remote origin refs/heads/main | cut -f1)"
-          test -n "$current"
+          # Repository may be private. The existing contents: read token is
+          # scoped to this step; checkout credentials remain nonpersistent.
+          current="$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq '.object.sha')"
+          [[ "$current" =~ ^[0-9a-f]{40}$ ]]
           if [ "$current" = "$(git rev-parse HEAD)" ]; then
             echo "deploy=true" >> "$GITHUB_OUTPUT"
           else
