@@ -113,3 +113,10 @@ save with confirmation, then remove redundant access controls while preserving
 domain status and role/client editing; restore all QA state and terminate QA
 sessions. No broader role hierarchy, generic board manage privileges, new
 dependencies, training loops or unrelated application changes introduced.
+
+
+## Post-validation canonical route inspection and deployed frontend
+
+Cloudflare production run [46390324022 / 141751143481](https://github.com/wass-psti/APSYNTRACRM/actions/runs/46390324022/job/141751143481) deployed revision `8604e7b67e7e38763a35dd6a981559f483ffb6a5`, Worker version `98011b4b-d438-459d-a102-a2e1d5ae7e44`. All 22 hosted byte comparisons passed; the separate authenticated runtime gate remains open.
+
+Additional source inspection shows TalkBox relies on `findTalkBoxBoard(state.boards, ...)` and `loadBoard`, Material Sourcing uses `loadBoard(MATERIAL_SOURCING_BOARD_ID, 'sourcing')`, and APS AIMS, Employee Evaluation and Charter Navigator use board routes. The production `wm_list_boards` and `wm_get_board_shell` paths require existing board visibility; the existing native provisioning helper covers only four earlier modules and this candidate extends FuelTrans only. Therefore 12/12 entitlement parity does not certify all 12 browser routes. Read-only counts on the five exact canonical boards: Toolbox Issues 0 raw items / 2 board members; APS AIMS 0 / 1; Employee Evaluation 0 / 1; Charter Navigator 0 / 2; Material Request Hub 7 / 2. Do not grant blanket generic board access, especially to populated MRH; verify its existing role-specific read/write and commercial field contracts. Do not confuse legacy TalkBox or other boards with the canonical application containers. Resolve these remaining route prerequisites in the next scoped checkpoint before final signed QA certification. No additional production permissions or data were changed. Existing candidate blob and tests remain unchanged.
