@@ -66,7 +66,7 @@ try {
   const appUrl = origin + appPath + '/';
   const response = await page.goto(appUrl, { waitUntil: 'domcontentloaded' });
   assert.equal(response?.status(), 200, 'Former Pages origin must still serve the retirement update during acceptance');
-  await page.locator('#app').waitFor({ state: 'attached', timeout: 30000 });
+  await page.locator('#app .auth-layout').waitFor({ state: 'visible', timeout: 60000 });
   // Wait for the app's startup-completion cleanup, not a specific login form.
   await page.waitForFunction(
     async () => (await navigator.serviceWorker.getRegistrations()).length === 0,
@@ -104,7 +104,7 @@ try {
   });
 
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.locator('#app').waitFor({ state: 'attached', timeout: 30000 });
+  await page.locator('#app .auth-layout').waitFor({ state: 'visible', timeout: 60000 });
   await page.waitForFunction(
     async () => (await navigator.serviceWorker.getRegistrations()).length === 0,
     null,
