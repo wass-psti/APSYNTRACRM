@@ -2,7 +2,7 @@
  * Does not read payloads, invoke Auth/SQL, send email or grant memberships.
  * This guard must be replaced only after signed rollout and recovery proof.
  */
-const APP_ORIGIN='https://wass-psti.github.io';
+const APP_ORIGIN='https://apsyntracrm.watchdog-521.workers.dev';
 export function dormantWorkspaceInvitationHandler(request){
  const origin=request?.headers?.get('origin');
  const allowed=origin===APP_ORIGIN;
