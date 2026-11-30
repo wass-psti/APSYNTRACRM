@@ -1375,7 +1375,7 @@ function shell(body){
  if(ojtTopActions&&!ojtTopActions.querySelector('[data-action="ojt-app-switch"]')&&currentAppOjtIdentity()){
   const switchButton=document.createElement('button');
   switchButton.type='button';switchButton.className='secondary';switchButton.dataset.action='ojt-app-switch';
-  switchButton.textContent='Switch intern';switchButton.setAttribute('aria-label','Switch intern');
+  switchButton.textContent=currentAppOjtIdentity().name+' · Switch intern';switchButton.setAttribute('aria-label','Switch intern');
   ojtTopActions.querySelector('[data-action="logout"]')?.before(switchButton);
  }
  if(shellElement)syncTimeTrackerSidebar(shellElement,{enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',fresh:true});
@@ -2402,6 +2402,7 @@ function mobileAccountMarkup(){
    '<p>No other accounts remembered in this tab.</p>')+'</div>'+
   '<button type="button" class="apsm-account-add" data-action="mobile-account-switch">+ Add existing account</button>'+
   '<div class="apsm-account-list"><button type="button" data-action="mobile-account-profile" aria-expanded="false">'+settingsIcon('user')+'<span>Profile settings</span><span aria-hidden="true">›</span></button><button type="button" data-action="mobile-account-security" aria-expanded="false">'+settingsIcon('shield')+'<span>Account &amp; security</span><span aria-hidden="true">›</span></button></div>'+
+  (currentAppOjtIdentity()?'<h2>Intern identity</h2><div class="apsm-account-list"><button type="button" data-action="ojt-app-switch"><span>'+e(currentAppOjtIdentity().name)+' · Switch intern</span><span aria-hidden="true">›</span></button></div>':'')+
   '<h2>This account</h2><button type="button" class="apsm-account-signout" data-action="logout">'+settingsIcon('logout')+'<span>Sign out of '+e(identity.name)+'</span></button></section>';
 }
 // Home reads are isolated from the full TimeTracker editor and never issue attendance writes.
@@ -2531,6 +2532,7 @@ function preserveTimeTrackerLogExpansion(){
  state.ttLogExpandedIds=retainTimeTrackerLogDetailIds(state.ttAttendance,state.ttLogExpandedIds);
 }
 function render(){
+ if(!auth.isSignedIn&&ojtIdentityGate.key)ojtIdentityGate.reset({forget:true});
  if(isSharedOjtActor()&&!initialAccountRoleReadPending&&!currentAppOjtIdentity()){
   renderAppOjtGate();return;
  }
@@ -5320,8 +5322,13 @@ async function loadTimeTracker(seq=routeSerial,nativeContext=null){
       state.ttOjtSnapshot=personal;
       state.ttOjtPending=false;
      }catch{
+      if(run!==state.ttRunId||seq!==routeSerial)return;
       clearTimeTrackerOjtSelection();
       state.ttOjtError='The selected intern is no longer active. Select your name again.';
+      if(isSharedOjtActor()){
+       ojtIdentityGate.reset({forget:true});
+       void prepareAppOjtGate();
+      }
      }
     }
     if(state.ttView==='clock')ttClockLastCheckAt=Date.now();
