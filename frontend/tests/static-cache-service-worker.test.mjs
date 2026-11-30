@@ -136,6 +136,6 @@ test('worker bootstrap is optional and occurs only after application initializat
  const finished=app.indexOf('finishInitialization();');
  const registered=app.indexOf("import('./static-cache-registration.js')");
  assert.ok(finished>=0&&registered>finished);
- assert.match(app,/module=>module\.registerStaticCache\(\)\)\.catch\(\(\)=>\{\}\)/);
+ assert.match(app,/module=>module\.registerStaticCache\(\{enabled:false\}\)\)\.catch\(\(\)=>\{\}\)/);
  assert.doesNotMatch(html,/static-cache-bootstrap/);
 });
