@@ -252,5 +252,5 @@ test('auth styling uses existing responsive design and strict CSP',()=>{
  assert.doesNotMatch(css,/@import|url\(https?:|@keyframes|animation:.*infinite/);
  assert.doesNotMatch(source,/\.innerHTML\s*=|document\.write|eval\(|\.storage\.setItem\(|\.storage\.getItem\(/);
  assert.match(smoke,/'frontend\/auth\/account-flows\.js'/);
- assert.match(smoke,/'frontend\\/auth\\/password-policy\\.js'/);
+ assert.ok(smoke.includes("'frontend/auth/password-policy.js'"));
 });
