@@ -51,7 +51,7 @@ bash "$HOME/APSYNTRACRM-SB07/bin/apsyntra-sb07-accept.sh" --full
 
 The legacy `--full` mode is now an **optional developer check for the unported Node native API only**, not a GitHub Pages production acceptance requirement; it requires the same-origin Huly API to be mounted on the existing `http://127.0.0.1:5173` host and fails explicitly if unavailable. **Write acceptance is disabled** unless both original `SB07_WRITE_APPROVED=yes` and `SB07_NONPRODUCTION_BOARD=yes` are set AND an explicitly selected, approved isolated nonproduction board/workspace is supplied. The launcher will never auto-select a production board for writes. Legacy local-host middleware acceptance is a separate optional developer concern. The new **Supabase-hosted native Issue transaction subset** was accepted through the GitHub Pages signed QA test and does not require this local endpoint.
 
-## GitHub Pages-first workflow
+## Cloudflare production workflow
 
 See [docs/PAGES-OPERATIONS.md](docs/PAGES-OPERATIONS.md). Changes committed to `main` trigger frontend CI and the existing GitHub Pages deployment. The `live-pages` job within the frontend workflow verifies deployed asset hashes, Supabase Auth reachability, and unsigned native endpoint rejection without credentials. Within the app, Settings → Verify backend connection provides six genuine signed read-only checks. For write/persistence acceptance, manually establish an **isolated** `APSYNTRA QA` board and navigate to `#/acceptance`. Only a clearly confirmed QA board can receive the optional create/update/CAS/removal/audit test. There is no continuously running local host requirement for these supported features.
 
