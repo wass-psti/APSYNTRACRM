@@ -775,6 +775,15 @@ export function renderTimeTrackerNative({
    ojtAttendance:result.ojtAdminAttendance,ojtBusy
   });
  }
+ // A Clock-only snapshot is not a verified Log history. Never display it as
+ // an empty or partial attendance list, or enable record actions against it.
+ if(selected==='log'&&result.clockOnly===true){
+  html+='<section class="tt-log tt-log-command" aria-label="Attendance Log" data-tt-log-reference aria-busy="true">'+
+   '<header class="tt-log-reference-header"><h2>Attendance Log</h2></header>'+
+   '<div class="tt-log-entry-status" role="status" aria-live="polite">'+
+   '<span class="tt-inline-spinner" aria-hidden="true"></span>Loading attendance sessions…</div></section>';
+  return html+applicationFooter()+'</div></section>';
+ }
  if(selected==='log')html+=renderTimeTrackerLog({
   records:timeTrackerLogRowsForSnapshot(result),
    otRequests:result.otRequests||[],otContractActive:result.access?.otContractActive===true,

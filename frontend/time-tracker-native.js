@@ -274,6 +274,18 @@ export class TimeTrackerNativeClient{
   const departmentRead=this.api.rpc('timetracker_employee_department_for_clock',{
    p_board_id:boardId
   }).then(response=>({response}),error=>({error}));
+  // Start independent signed history reads now instead of serializing them
+  // behind Clock capability, department, OT and attendance-state requests.
+  const designatedSharedOjt=access.userId===TIMETRACKER_SHARED_OJT_USER_ID;
+  const ojtAdminRead=!clockOnly&&canManageOjt?
+   this.api.rpc('timetracker_ojt_admin_snapshot',{p_board_id:boardId})
+    .then(response=>({response}),error=>({error})):Promise.resolve(null);
+  const ojtAttendanceRead=!clockOnly&&canManageOjt?
+   this.api.rpc('timetracker_ojt_admin_attendance',{p_board_id:boardId})
+    .then(response=>({response}),error=>({error})):Promise.resolve(null);
+  const sharedReadRequest=!clockOnly&&!designatedSharedOjt&&['Employee','OJT'].includes(access.moduleRole)?
+   this.sharedReadSnapshot(boardId,access)
+    .then(response=>({response}),error=>({error})):Promise.resolve(null);
   let raw=null,row=null;
   if(clockOnly){
    try{
@@ -422,7 +434,6 @@ export class TimeTrackerNativeClient{
   }
   // Optional OJT feature detection uses the already-verified native session.
   // Ordinary TimeTracker snapshots must remain compatible with older backends.
-  const designatedSharedOjt=access.userId===TIMETRACKER_SHARED_OJT_USER_ID;
   let ojtRoster=null,ojtAdmin=null,ojtAdminAttendance=null;
   if(designatedSharedOjt){
    try{
@@ -439,17 +450,21 @@ export class TimeTrackerNativeClient{
   }
   if(!clockOnly&&canManageOjt){
    try{
-    ojtAdmin=projectOjtAdmin(
-     await this.api.rpc('timetracker_ojt_admin_snapshot',{p_board_id:boardId}),access);
-    ojtAdminAttendance=projectOjtAdminAttendance(
-     await this.api.rpc('timetracker_ojt_admin_attendance',{p_board_id:boardId}),access);
+    const adminReply=await ojtAdminRead;
+    if(adminReply.error)throw adminReply.error;
+    ojtAdmin=projectOjtAdmin(adminReply.response,access);
+    const attendanceReply=await ojtAttendanceRead;
+    if(attendanceReply.error)throw attendanceReply.error;
+    ojtAdminAttendance=projectOjtAdminAttendance(attendanceReply.response,access);
    }catch(error){
     if(!/PGRST202|Could not find the function|Unexpected RPC timetracker_ojt_/.test(String(error?.message||error)))throw error;
    }
   }
   let sharedRead=null;
   if(!clockOnly&&!designatedSharedOjt&&['Employee','OJT'].includes(access.moduleRole)){
-   sharedRead=await this.sharedReadSnapshot(boardId,access);
+   const sharedReply=await sharedReadRequest;
+   if(sharedReply.error)throw sharedReply.error;
+   sharedRead=sharedReply.response;
    if(sharedRead){
     // Preserve existing signed own-row capabilities; peer rows are read-only.
     const byId=new Map(sharedRead.overtime.map(r=>[r.id,r]));

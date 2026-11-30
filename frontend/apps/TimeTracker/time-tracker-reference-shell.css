@@ -265,11 +265,11 @@ html[data-aps-monday-theme="dark"] #app#app .shell .main.aps-time-tracker-shell 
 #app#app .tt-log-reference-header [data-action="tt-log-filter-apply"] {background:#4f3fb8;color:#fff}
 #app#app .shell.tt-sidebar-mounted > .main.aps-time-tracker-shell:has(.tt-log[data-tt-log-reference]) > .main-content {padding:0}
 #app#app .tt-native .tt-application[data-tt-view="log"]:has([data-tt-log-reference]) {gap:0}
-#app#app .tt-native .tt-log[data-tt-log-reference] {--tt-log-bg:var(--tt-shell-surface,#fff);--tt-log-ink:var(--tt-shell-ink,#14123a);--tt-log-muted:var(--tt-shell-muted,#4a4860);--tt-log-line:var(--tt-shell-line,#e7e4ef);--tt-log-accent:var(--tt-shell-accent,#3b2fa0);--tt-log-hover:var(--tt-shell-hover,#f6f4fd);--tt-log-selected:var(--tt-shell-selected,#dfd9f9);padding:0;gap:0;min-width:0;min-height:calc(100dvh - 56px);background:var(--tt-log-bg);color:var(--tt-log-ink)}
+#app#app .tt-native .tt-log[data-tt-log-reference] {--tt-log-bg:var(--tt-shell-surface,#fff);--tt-log-ink:var(--tt-shell-ink,#14123a);--tt-log-muted:var(--tt-shell-muted,#4a4860);--tt-log-line:var(--tt-shell-line,#e7e4ef);--tt-log-accent:var(--tt-shell-accent,#3b2fa0);--tt-log-hover:var(--tt-shell-hover,#f6f4fd);--tt-log-selected:var(--tt-shell-selected,#dfd9f9);padding:0;gap:0;min-width:0;min-height:calc(100dvh - 56px);align-content:start;grid-auto-rows:max-content;background:var(--tt-log-bg);color:var(--tt-log-ink)}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-flat-stats {display:flex;flex-wrap:nowrap;gap:0;padding:0 8px;overflow-x:auto;border-bottom:1px solid var(--tt-log-line)}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-view-tab {display:flex;align-items:center;gap:8px;height:46px;flex:none;padding:0 18px;border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;color:var(--tt-log-muted);box-shadow:none;font:600 13.5px Inter,system-ui,sans-serif}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-view-tab.is-current {border-bottom-color:#4f3fb8;color:var(--tt-log-accent)}
-#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-view-tab span {padding:1px 8px;border-radius:999px;background:var(--tt-log-selected);color:var(--tt-log-accent);font-size:11.5px;font-weight:600}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-view-tab span {min-inline-size:5ch;box-sizing:content-box;text-align:center;font-variant-numeric:tabular-nums;padding:1px 8px;border-radius:999px;background:var(--tt-log-selected);color:var(--tt-log-accent);font-size:11.5px;font-weight:600}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-records {margin:0;padding:0;border:0;background:transparent;box-shadow:none}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-reference-toolbar {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:4px 12px;border-bottom:1px solid var(--tt-log-line);flex-wrap:wrap}
 #app#app .tt-native .tt-log[data-tt-log-reference] :is(.tt-log-admin-toolbar,.tt-log-admin-toolbar-copy,.tt-log-admin-toolbar-actions,.tt-log-reference-actions) {display:flex;align-items:center;gap:4px;min-width:0;width:auto;padding:0;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none;flex-direction:row}
@@ -746,3 +746,7 @@ html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log[data-tt-log-refer
 .tt-log-table[data-tt-log-width-duration="928"] {--tt-log-px-duration:928px}
 .tt-log-table[data-tt-log-width-duration="944"] {--tt-log-px-duration:944px}
 .tt-log-table[data-tt-log-width-duration="960"] {--tt-log-px-duration:960px}
+
+/* Keep Log controls at the same coordinates as the result count changes. */
+html:has(#app .tt-log[data-tt-log-reference]) {scrollbar-gutter:stable;}
+#app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-entry-status {display:flex;align-items:center;justify-content:center;gap:10px;min-height:120px;padding:16px;color:var(--tt-log-muted);font:500 13px Inter,system-ui,sans-serif;}

@@ -278,3 +278,16 @@ test('native Log route receives only signed OT snapshot data and preserves the b
  const overtime=readFileSync('frontend/time-tracker-overtime.js','utf8');
  assert.match(overtime,/attendanceClockInAt:typeof r\.attendanceClockInAt==='string'\?r\.attendanceClockInAt:null/);
 });
+
+test('reference Log keeps its grid tracks content-sized and badge widths stable at every result count',()=>{
+ const reference=readFileSync('frontend/apps/TimeTracker/time-tracker-reference-shell.css','utf8');
+ assert.match(reference,/\.tt-log\[data-tt-log-reference\]\s*\{[^}]*align-content:start;grid-auto-rows:max-content/);
+ assert.match(reference,/\.tt-log-view-tab span\s*\{[^}]*min-inline-size:5ch[^}]*font-variant-numeric:tabular-nums/);
+ assert.match(reference,/scrollbar-gutter:stable/);
+ for(const filters of [{},{view:'Active'},{view:'Completed'},{view:'today'},{date:'2026-11-01'}]){
+  const html=render({filters,adminFullAccess:true});
+  assert.match(html,/tt-log-reference-header/);
+  assert.match(html,/tt-log-flat-stats/);
+  assert.match(html,/tt-log-reference-toolbar/);
+ }
+});

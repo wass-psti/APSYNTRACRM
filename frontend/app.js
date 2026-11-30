@@ -11241,6 +11241,8 @@ async function action(name,button){
   saveTimeTrackerViewPreference(timeTrackerViewStorage(),timeTrackerWorkNoteScope()||{},next);
   // Hydrate secondary views before displaying controls that require full signed data.
   const requiresDetail=next!=='clock'&&state.ttAttendance?.clockOnly===true;
+  // Show the destination immediately while the complete signed Log is fetched.
+  if(requiresDetail&&next==='log')render();
   if(requiresDetail)await loadTimeTracker();
   else render();
   if(state.ttView===next&&state.tab==='attendance')
