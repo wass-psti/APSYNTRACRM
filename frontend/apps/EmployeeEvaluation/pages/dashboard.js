@@ -4,6 +4,7 @@ import {showEmployeeEditor} from './employee-editor.js';
 import {employeeWriteMessage} from '../domain/employee-profile.js';
 import {showEvaluationConfiguration} from './configuration.js';
 import {describeStoredEvaluation} from '../domain/historical-scoring.js';
+import {readPeriodSettings} from '../domain/period-settings.js';
 const PAGE_SIZE=24;
 export function mountEmployeeEvaluation(container,repository){
   const doc=container.ownerDocument;
@@ -45,10 +46,15 @@ export function mountEmployeeEvaluation(container,repository){
     if (disposed) return;
     const loaded = await refresh();
     if (disposed) return;
-    const confirmed = loaded && saved && snapshot.settings &&
-      snapshot.settings.revision === saved.revision &&
-      snapshot.settings.active_period === saved.active_period &&
-      snapshot.settings.evaluation_window === saved.evaluation_window;
+    let confirmed = false;
+    if (loaded && saved && snapshot.settings) {
+      try {
+        const persisted = readPeriodSettings(snapshot.settings);
+        const expected = readPeriodSettings(saved);
+        confirmed = ['revision','activePeriod','evaluationWindow','windowOpenDate',
+          'windowCloseDate','gracePeriodDays'].every(key=>persisted[key]===expected[key]);
+      } catch {confirmed = false;}
+    }
     find('write-status').textContent = error ?
       employeeWriteMessage(error) + (loaded ? ' Period refreshed; review current values.' : ' Refresh before retrying.') :
       confirmed ? 'Evaluation period saved and confirmed after refresh.' :
