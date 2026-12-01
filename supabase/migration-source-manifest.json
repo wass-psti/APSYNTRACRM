@@ -2660,6 +2660,13 @@
       "file": "20261201210000_cp_lrm_01_native_leave_foundation.sql",
       "bytes": 21856,
       "sha256": "04c0c76e1b97cf89e8f70010a89b51acb15cd303e715155226d4a51971c7f8ef"
+    },
+    {
+      "version": "20261201230000",
+      "name": "cp_lrm_02_system_admin_delegated_filing",
+      "file": "20261201230000_cp_lrm_02_system_admin_delegated_filing.sql",
+      "bytes": 5116,
+      "sha256": "f0b9e39692ebec5b9aacead5b6b6c84156779aa58cb5d6d672a083138eb8f3e3"
     }
   ],
   "applied_only": [

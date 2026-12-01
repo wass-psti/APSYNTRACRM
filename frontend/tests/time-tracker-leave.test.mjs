@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {leaveDuration,renderLeaveManager} from '../apps/TimeTracker/time-tracker-leave.js';
+import {leaveDuration,renderLeaveManager,canFileForOthers,mountLeaveManager} from '../apps/TimeTracker/time-tracker-leave.js';
 
 test('inclusive date-only calculations exclude weekends in every browser timezone',()=>{
  assert.deepEqual(leaveDuration('2026-12-04','2026-12-07'),{calendarDays:4,workingDays:2});
@@ -55,4 +55,59 @@ test('pending records do not inflate approved leave statistics',()=>{
  const html=renderLeaveManager({...snapshot,can_review:true});
  assert.match(html,/Approved this month<\/span><strong>0 days/);
  assert.match(html,/Team availability<\/span><strong>100%/);
+});
+
+test('only System Admin gets the employee selector; HR and other roles self-file',()=>{
+ for(const role of ['HR','Employee','Supervisor','IT Administrator']){
+  const data={...snapshot,role,can_review:role==='HR'};
+  assert.equal(canFileForOthers(data),false);
+  assert.match(renderLeaveManager(data,{modal:{kind:'file'}}),/value="Myself" readonly/);
+  assert.doesNotMatch(renderLeaveManager(data,{modal:{kind:'file'}}),/select name="employee"/);
+ }
+ const admin={...snapshot,role:'System Admin',can_review:true};
+ assert.equal(canFileForOthers(admin),true);
+ const html=renderLeaveManager(admin,{modal:{kind:'file'}});
+ assert.match(html,/select name="employee"/);
+ assert.match(html,/<option value="employee" selected>Myself<\/option>/);
+ assert.match(html,/<option value="other">Other<\/option>/);
+ assert.equal(canFileForOthers({...admin,can_review:false}),false);
+});
+
+test('same mounted scope retains content, filters and open filing modal during background reads',async t=>{
+ let now=100000,reads=0,writes=0,connected=true,current=true;
+ t.mock.method(Date,'now',()=>now);
+ const listeners={},scope={userId:'employee',workspaceId:'workspace'};
+ let receipt={...snapshot,contract:'tt-lrm-1',workspace_id:'workspace',role:'System Admin',can_review:true};
+ const doc={activeElement:null,hidden:false};
+ let markup='';
+ const host={
+  ownerDocument:doc,get isConnected(){return connected;},
+  set innerHTML(v){markup=v;writes++;},get innerHTML(){return markup;},
+  set textContent(v){markup=v;writes++;},
+  contains(el){return !!el;},
+  querySelectorAll(){return [];},
+  querySelector(selector){return selector==='dialog'&&markup.includes('<dialog')?{showModal(){},addEventListener(){}}:null;},
+  addEventListener(name,fn){listeners[name]=fn;}
+ };
+ const api={async rpc(name){assert.equal(name,'timetracker_lrm_snapshot');reads++;return receipt;}};
+ const opts={api,scope,isCurrent:()=>current};
+ await mountLeaveManager(host,opts);
+ assert.equal(reads,1);
+ const first=writes;
+ now+=16000;await mountLeaveManager(host,opts);
+ assert.equal(reads,2);assert.equal(writes,first);
+ const click=(action,extra={})=>listeners.click({target:{closest:()=>({dataset:{lrmAction:action,...extra}})}});
+ click('tab',{tab:'requests'});click('status',{status:'Pending'});
+ click('file');assert.match(markup,/<dialog/);
+ const openWrites=writes;
+ receipt={...receipt,requests:[...receipt.requests,{...receipt.requests[0],id:'c'}]};
+ now+=16000;await mountLeaveManager(host,opts);
+ assert.equal(reads,3);assert.equal(writes,openWrites);assert.match(markup,/<dialog/);
+ click('close');assert.doesNotMatch(markup,/<dialog/);assert.match(markup,/Pending 3/);
+ assert.match(markup,/data-status="Pending" aria-pressed="true"/);
+ click('file');receipt={...receipt,role:'Employee',can_review:false,employees:[],requests:receipt.requests.filter(r=>r.employee_id==='employee')};
+ now+=16000;await mountLeaveManager(host,opts);
+ assert.doesNotMatch(markup,/<dialog/);assert.doesNotMatch(markup,/data-lrm-action="approve"/);
+ current=false;connected=false;const before=reads;
+ now+=16000;await mountLeaveManager(host,opts);assert.equal(reads,before);
 });
