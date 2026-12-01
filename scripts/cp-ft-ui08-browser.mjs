@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {readFile,mkdir} from 'node:fs/promises';
 import {join,extname} from 'node:path';
 import {chromium} from 'playwright';
 
 const root=process.cwd();
+const artifacts=join(root,'.tmp','ft-ui08');await mkdir(artifacts,{recursive:true});
 const workspace='11111111-1111-4111-8111-111111111111';
 const userId='22222222-2222-4222-8222-222222222222';
 const ticketId='33333333-3333-4333-8333-333333333333';
@@ -56,7 +57,7 @@ for(const filename of ['styles.css','reference-design.css','operational-design02
 }
 const root=document.createElement('div');shadow.append(root);
 mountFuelTrans(root,{workspaceId:'${workspace}',route:'dashboard',base:'#/boards/fixture/fueltrans'});`;
-const browser=await chromium.launch({headless:true});
+const browser=await chromium.launch({headless:true,...(process.env.FUELTRANS_TEST_BROWSER?{executablePath:process.env.FUELTRANS_TEST_BROWSER}:{})});
 const page=await browser.newPage({viewport:{width:1200,height:860},serviceWorkers:'block'});
 const pageErrors=[];
 page.on('pageerror',e=>pageErrors.push(e.message));
@@ -67,10 +68,11 @@ await page.route('http://localhost/**',async route=>{
  else if(url.pathname==='/fixture-boot.js'){body=boot;contentType='application/javascript';}
  else if(url.pathname==='/frontend/fueltrans/supabase-client.js'){body=mockClient;contentType='application/javascript';}
  else if(url.pathname==='/frontend/fueltrans/storage-client.js'){body=mockStorage;contentType='application/javascript';}
+ else if(url.pathname==='/frontend/apsyntra-logo.webp'){body=Buffer.from('');contentType='image/webp';}
  else if(url.pathname.startsWith('/frontend/')){
   const file=join(root,url.pathname.slice(1));
   body=await readFile(file);
-  contentType=extname(file)==='.css'?'text/css':'application/javascript';
+  contentType=extname(file)==='.png'?'image/png':extname(file)==='.css'?'text/css':'application/javascript';
  }else{throw Error('Unexpected fixture request: '+url.pathname);}
  await route.fulfill({status:200,body,contentType});
 });
@@ -92,44 +94,44 @@ for(const size of [1200,768,540,390]){
  assert.ok(state.width<=size,'no page horizontal overflow at '+size);
  assert.equal(state.sidebar,'rgb(21, 30, 46)');
  assert.equal(state.nav,size<=700?'flex':'block');
- await page.screenshot({path:'/private/tmp/ft-ui08-dashboard-'+size+'.png',fullPage:true});
+ await page.screenshot({path:artifacts+'/ft-ui08-dashboard-'+size+'.png',fullPage:true});
 }
 await page.setViewportSize({width:1200,height:860});
 await pick('.ft-navigation a').filter({hasText:'Create Ticket'}).click();
 await pick('#ticket-form').waitFor();
-assert.equal(await pick('.source-step-progress li').count(),5);
+assert.equal(await pick('.source-step-progress li').count(),3);
 assert.equal(await pick('.source-step-progress li.current').count(),1);
 assert.equal(await pick('[data-create-stage]:not([hidden])').count(),1);
 assert.equal(await pick('[data-client-choice]').count(),4,'one client choice for each active network');
 await pick('[data-client-choice="ARAMCO"]').click();
 assert.equal(await pick('select[name=client]').inputValue(),'ARAMCO');
 assert.equal(await pick('[data-client-choice="ARAMCO"]').getAttribute('aria-pressed'),'true');
-await pick('select[name=client]').selectOption('UNIOIL');
+await pick('[data-client-choice="UNIOIL"]').click();
 assert.equal(await pick('[data-client-choice="UNIOIL"]').getAttribute('aria-pressed'),'true');
 assert.equal(await pick('[data-client-choice="ARAMCO"]').getAttribute('aria-pressed'),'false');
 await page.setViewportSize({width:390,height:860});
 assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'client choices mobile overflow');
-await page.screenshot({path:'/private/tmp/ft-ui08-client-cards-390.png',fullPage:true});
+await page.screenshot({path:artifacts+'/ft-ui08-client-cards-390.png',fullPage:true});
 await page.setViewportSize({width:1200,height:860});
 await pick('input[name=stationId]').fill('1013C');
 await pick('input[name=stationName]').fill('UNIOIL AIRPORT ROAD');
 await pick('#create-next').click();
 assert.equal(await pick('[data-create-stage="1"]:visible').count(),1);
-await pick('select[name=category]').selectOption('POS Software Issue');
-await pick('select[name=systemType]').selectOption({index:1});
-await pick('select[name=priority]').selectOption('Medium');
+await pick('[data-choice-field="category"][data-choice-value="POS Software Issue"]').click();
+await pick('[data-choice-field="systemType"][data-choice-value="POS"]').click();
+await pick('[data-choice-field="priority"][data-choice-value="Medium"]').click();
 await pick('select[name=impactLevel]').selectOption({index:1});
 await pick('#create-next').click();
 await pick('input[name=title]').fill('Synthetic POS failure ticket');
 await pick('textarea[name=description]').fill('Synthetic report with sufficient details and a reproducible issue.');
-await pick('#create-next').click();
 await pick('select[name=reportingChannel]').selectOption({index:1});
-await pick('#create-next').click();
-assert.equal(await pick('[data-create-stage="4"]:visible').count(),1);
+await pick('.source-review-details summary').click();
+assert.equal(await pick('[data-create-stage="2"]:visible').count(),1);
 assert.equal(await pick('.source-step-progress li.current').count(),1);
-assert.equal(await pick('.source-step-progress li.completed').count(),4);
+assert.equal(await pick('#source-step-progress button[aria-current="step"]').count(),1);
+assert.equal(await pick('#create-submit').isEnabled(),true);
 assert.equal(await pick('#create-submit:visible').count(),1);
-await page.screenshot({path:'/private/tmp/ft-ui08-wizard-review.png',fullPage:true});
+await page.screenshot({path:artifacts+'/ft-ui08-wizard-review.png',fullPage:true});
 
 await pick('.ft-navigation a').filter({hasText:'Ticket Queue'}).click();
 await pick('.ft-ticket-card').first().waitFor();
@@ -138,7 +140,7 @@ assert.equal(await pick('.ft-queue-tabs button').count(),3);
 await pick('[data-queue-status="Open"]').click();
 assert.equal(await pick('.ft-ticket-card').count(),1);
 assert.equal(await pick('[data-queue-status="Open"]').getAttribute('aria-pressed'),'true');
-await page.screenshot({path:'/private/tmp/ft-ui08-queue.png',fullPage:true});
+await page.screenshot({path:artifacts+'/ft-ui08-queue.png',fullPage:true});
 
 await pick('.ft-ticket-number').first().click();
 await pick('.ft-detail-columns').waitFor();
@@ -146,7 +148,7 @@ assert.equal(await pick('.ft-detail-timers>div').count(),4);
 assert.equal(await pick('.ft-detail-secondary').evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
 assert.equal(await pick('.ft-incident-grid dt').count(),14);
 assert.equal(await pick('.ft-detail-primary #trusted-history').count(),1);
-await page.screenshot({path:'/private/tmp/ft-ui08-detail.png',fullPage:true});
+await page.screenshot({path:artifacts+'/ft-ui08-detail.png',fullPage:true});
 
 await pick('.ft-navigation a').filter({hasText:'Global L1 Workspace'}).click();
 await pick('.ft-workflow-banner').waitFor();
@@ -166,7 +168,7 @@ for(const width of [1200,768,540,390]){
  await page.waitForTimeout(80);
  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth);
  assert.equal(overflow,false,'station view horizontal overflow at '+width);
- await page.screenshot({path:'/private/tmp/ft-ui08-stations-'+width+'.png',fullPage:true});
+ await page.screenshot({path:artifacts+'/ft-ui08-stations-'+width+'.png',fullPage:true});
 }
 await page.setViewportSize({width:1200,height:860});
 await pick('#station-history-filter input[name=stationId]').fill('NO_MATCH');
@@ -253,7 +255,7 @@ for(const width of [1200,768,540,390]){
  await page.setViewportSize({width,height:860});
  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth);
  assert.equal(overflow,false,'source review must not overflow at '+width);
- await page.screenshot({path:'/private/tmp/ft-ui08-source-'+width+'.png',fullPage:true});
+ await page.screenshot({path:artifacts+'/ft-ui08-source-'+width+'.png',fullPage:true});
 }
 await page.setViewportSize({width:1200,height:860});
 const invalidCsv='Client,Site ID,Station Name\nUNIOIL,1013C,Airport Road\nUNIOIL,1013C,Conflicting Name\n';
@@ -266,14 +268,14 @@ assert.equal(await pick('#station-owner-packet-form').count(),0,'invalid candida
 await pick('.ft-navigation a').filter({hasText:'Analytics & Reports'}).click();
 await pick('.report-tabs').waitFor();
 assert.equal(await pick('[data-report-tab]').count(),4);
-await page.screenshot({path:'/private/tmp/ft-ui08-analytics.png',fullPage:true});
+await page.screenshot({path:artifacts+'/ft-ui08-analytics.png',fullPage:true});
 
 await pick('.ft-navigation a').filter({hasText:'Report Issue'}).click();
 await pick('#bug-form').waitFor();
 assert.equal(await pick('.ft-severity-option').count(),4);
 await pick('input[name=severity][value=high]').check();
 assert.equal(await pick('input[name=severity]:checked').inputValue(),'high');
-await page.screenshot({path:'/private/tmp/ft-ui08-report-issue.png',fullPage:true});
+await page.screenshot({path:artifacts+'/ft-ui08-report-issue.png',fullPage:true});
 
 assert.deepEqual(pageErrors,[],'no browser page errors');
 await browser.close();
