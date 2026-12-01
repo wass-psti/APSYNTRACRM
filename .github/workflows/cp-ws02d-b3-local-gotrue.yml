@@ -2,7 +2,7 @@ name: CP-WS-02D/B3 Disposable Real GoTrue Signed-Session Acceptance
 
 on:
   push:
-    branches: [main, cp-crm-auth-multidevice-01]
+    branches: [main]
     paths:
       - '.github/workflows/cp-ws02d-b3-local-gotrue.yml'
       - 'scripts/cp-crm-auth-multidevice-01-gotrue.mjs'
