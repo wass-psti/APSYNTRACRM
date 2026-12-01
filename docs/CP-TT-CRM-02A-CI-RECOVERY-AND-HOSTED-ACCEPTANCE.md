@@ -388,3 +388,11 @@ Obtain a supported schema-only export path without changing production credentia
 - The current `main` asset does not contain the legacy `section.dataset.localRoleSection=roleModule` generator or the duplicate `Manage application roles` heading. The hosted asset contains both. Byte-for-byte parity therefore **fails**, and the live Worker is serving a stale frontend asset relative to current `main`.
 - No deployment was attempted: the current-main validation workflow cannot obtain hosted runners, so its frontend and PostgreSQL gates have not passed. Do not bypass those gates by directly deploying the unvalidated asset.
 
+
+
+### Final CP-TT-CRM-02A.5 execution evidence
+
+- Dispatched the full frontend validation workflow against the then-current main revision `ea8eea1baac399cdf583a9a1514ecc2b15db5a46`: run `46631876826`.
+- All six PostgreSQL prerequisite jobs again failed before runner assignment with empty step lists; frontend was skipped. The check annotation again cites recent account payments / spending limit.
+- Added this latest run and its exact result to GitHub Support ticket `#5083672`. The authenticated ticket now shows **Open / 6 comments**; no GitHub Support response is visible.
+- A separate exploratory read-only catalog aggregation query failed with SQLSTATE `53100` (temporary-file space exhaustion) because its catalog joins multiplied rows. No DDL or DML was issued. A subsequent Supabase project check still reported `ACTIVE_HEALTHY` on PostgreSQL 17.6.1.165. No further broad catalog aggregation was attempted.
