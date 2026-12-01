@@ -12,7 +12,7 @@ export async function verifyFuelTransTwoSessionBrowser({restPort,workspaceId,act
  const base='http://127.0.0.1:'+restPort;
  const boardId='77777777-7777-4777-8777-777777777777';
  const root=process.cwd();
- const browser=await chromium.launch({headless:true});
+ const browser=await chromium.launch({headless:true,...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{})});
  const contexts=[];
  const errors=[];
  async function openActor(actor,route,{viewport={width:1200,height:860},observe=null}={}){
