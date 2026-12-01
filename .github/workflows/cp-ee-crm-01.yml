@@ -9,6 +9,8 @@ on:
       - 'scripts/cp-ee-crm-01-browser.mjs'
       - 'sql/tests/cp-ee-crm-01b2-provisioning-rollback.sql'
       - 'sql/tests/cp-ee-crm-01b3-role-compatibility.sql'
+      - 'sql/cp-ee-crm-01b3-scoped-role-sync-CANDIDATE-NOT-APPLIED.sql'
+      - 'sql/tests/cp-ee-crm-01b3-role-sync-acceptance.sql'
       - '.github/workflows/cp-ee-crm-01.yml'
   push:
     branches: [main]
@@ -20,6 +22,8 @@ on:
       - 'scripts/cp-ee-crm-01-browser.mjs'
       - 'sql/tests/cp-ee-crm-01b2-provisioning-rollback.sql'
       - 'sql/tests/cp-ee-crm-01b3-role-compatibility.sql'
+      - 'sql/cp-ee-crm-01b3-scoped-role-sync-CANDIDATE-NOT-APPLIED.sql'
+      - 'sql/tests/cp-ee-crm-01b3-role-sync-acceptance.sql'
       - '.github/workflows/cp-ee-crm-01.yml'
 permissions:
   contents: read
@@ -107,4 +111,6 @@ jobs:
             cat supabase/migrations/20261020075544_m19632_employee_eval_authenticated_self_read_grant.sql
             cat supabase/migrations/20261021061125_employee_evaluation_management_read_role_scoped_20261021.sql
             cat sql/tests/cp-ee-crm-01b3-role-compatibility.sql
+            cat sql/cp-ee-crm-01b3-scoped-role-sync-CANDIDATE-NOT-APPLIED.sql
+            cat sql/tests/cp-ee-crm-01b3-role-sync-acceptance.sql
           } | docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d employee_evaluation_role_disposable -v ON_ERROR_STOP=1
