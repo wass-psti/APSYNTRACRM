@@ -79,7 +79,7 @@ export function showEvaluationConfiguration(container, snapshot, onSave) {
 
   const staff = add(container,'section','','ee-panel');
   add(staff,'h2','Comprehensive staff criteria');
-  add(staff,'p','Five department-specific factors plus five universal factors. No unsupported department fallback.');
+  add(staff,'p','Five department-specific factors plus five universal factors. Expand a criterion to read its recovered original description. No unsupported department fallback.');
   const label = add(staff,'label','Departmental framework');
   const selector = add(label,'select');
   for (const [id,name] of STAFF_DEPARTMENTS) {
@@ -90,7 +90,10 @@ export function showEvaluationConfiguration(container, snapshot, onSave) {
   function drawStaff() {
     staffList.replaceChildren();
     for (const criterion of getStaffCriteria(selector.value) || []) {
-      add(staffList,'li',criterion.title);
+      const item = add(staffList,'li');
+      const details = add(item,'details');
+      add(details,'summary',criterion.title);
+      if (criterion.description) add(details,'p',criterion.description);
     }
   }
   selector.addEventListener('change',drawStaff);
