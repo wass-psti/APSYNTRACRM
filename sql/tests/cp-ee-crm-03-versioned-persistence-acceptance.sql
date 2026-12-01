@@ -138,6 +138,36 @@ BEGIN
   RAISE EXCEPTION 'expected V3 to legacy rejection';
  EXCEPTION WHEN SQLSTATE '22023' THEN NULL;
  END;
- RAISE NOTICE '14 V3/legacy persistence acceptance checks passed';
+ -- 15: re-submitting a returned V3 evaluation preserves all initial snapshots.
+ saved:=pg_temp.employee_evaluation_save_v3(base||jsonb_build_object(
+  'id',v_id,'revision',3,'status','Submitted','ratings',full_ratings,
+  'comments',repeat('C',20),'strengths',repeat('S',10),
+  'improvements',repeat('I',10),'recommendation','Retain'));
+ IF saved->>'status'<>'Submitted' OR (saved->>'revision')::bigint<>4
+ OR saved->'employee_snapshot' IS DISTINCT FROM original->'employee_snapshot'
+ OR saved->'criteria_snapshot' IS DISTINCT FROM original->'criteria_snapshot'
+ THEN RAISE EXCEPTION 'returned resubmission changed historical context'; END IF;
+ -- 16: existing reviewer contract can review a V3 result without recalculating it.
+ UPDATE pg_temp.employee_evaluation_employees SET role='admin' WHERE id=a;
+ saved:=pg_temp.employee_evaluation_review_transition(v_id,'Reviewed','Reviewed as submitted',4);
+ IF saved->>'status'<>'Reviewed' OR (saved->>'revision')::bigint<>5
+ OR (saved->>'overall_score')::numeric<>4.10
+ OR saved->>'framework_key'<>'staff-v3'
+ OR saved->'department_snapshot' IS DISTINCT FROM original->'department_snapshot'
+ THEN RAISE EXCEPTION 'V3 review transition failed'; END IF;
+ -- 17: finalization preserves the score and original criteria generation.
+ saved:=pg_temp.employee_evaluation_review_transition(v_id,'Finalized','Final review complete',5);
+ IF saved->>'status'<>'Finalized' OR (saved->>'revision')::bigint<>6
+ OR saved->'criteria_snapshot' IS DISTINCT FROM original->'criteria_snapshot'
+ OR saved->>'criteria_version'<>'v3-source-catalog-2'
+ THEN RAISE EXCEPTION 'V3 finalization changed historical context'; END IF;
+ -- 18: finalized scores cannot be edited via V3 write contract.
+ BEGIN
+  PERFORM pg_temp.employee_evaluation_save_v3(base||jsonb_build_object(
+   'id',v_id,'revision',6,'status','Draft'));
+  RAISE EXCEPTION 'expected finalized edit rejection';
+ EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
+ END;
+ RAISE NOTICE '18 V3/legacy persistence and review acceptance checks passed';
 END;
 $accept$;
