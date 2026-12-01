@@ -173,6 +173,7 @@ jobs:
           node --check frontend/fueltrans/station-evidence07.js
           node --check scripts/cp-ft-ui07-browser.mjs
           node --check scripts/cp-ft-ui07-real-browser.mjs
+          node --check scripts/cp-crm-cf-04h-rollback-failure-simulation.mjs
           node --check frontend/fueltrans/station-owner-review08.js
           node --check frontend/fueltrans/station-staging08.js
           node --check scripts/cp-ft-ui08-browser.mjs
