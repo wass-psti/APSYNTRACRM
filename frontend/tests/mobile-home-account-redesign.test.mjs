@@ -26,7 +26,9 @@ test('mobile account switch explicitly requires a fresh login and stores no cred
  assert.match(app,/target&&!mobileAccountChoices\.has\(target\)/);
  assert.match(app,/insertAdjacentHTML\('afterbegin',mobileAccountMarkup\(\)\)/);
  assert.match(app,/auth\.onExpired=\(\)=>\{boardCacheChannel\.stop\(\);db\.invalidateBoardCache\(\);boardPreferences\.clearMemory\(\);ttWorkNoteDraft\.clear\(\);clearTimeTrackerGpsDiagnostics\(\);mobileAccountChoices\.clear\(\)/);
- assert.match(app,/if\(isMobileSwitch\)await auth\.signOut\(\{scope:'local'\}\)/);
+ assert.match(app,/const isMobileSwitch=name==='mobile-account-switch'/);
+ assert.match(app,/if\(!isB3LocalRevoke&&!isTl03LocalRevoke&&!isB3RlsHandoff\)await auth\.signOut\(\{scope:'local'\}\)/);
+ assert.match(app,/isMobileSwitch\?'Sign in to the existing account to continue\.'/);
 });
 
 test('mobile settings actions preserve signed security revocation and login cleanup',()=>{

@@ -239,7 +239,7 @@ test('password validation fails before provider update and prevents replay witho
 test('existing login, sessions, RLS, bootstrap access and signed routes remain unchanged',()=>{
  assert.match(app,/await auth\.signIn\(email,password\)/);
  assert.match(app,/await refreshWorkspace\(\)/);
- assert.match(app,/await auth\.signOut\(\)/);
+ assert.match(app,/auth\.signOut\(\{scope:'local'\}\)/);
  assert.match(app,/roleConfig\.bootstrapVerified\(\)/);
  assert.match(app,/if\(!state\.context\)return/);
  assert.match(app,/window\.addEventListener\('hashchange'/);

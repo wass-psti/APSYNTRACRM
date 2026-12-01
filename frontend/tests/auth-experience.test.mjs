@@ -67,7 +67,7 @@ test('redesign is scoped to login, and authentication flow and expired session r
  assert.match(source,/if\(event\.target\.id==='login-form'\)\{event\.preventDefault\(\);login\(event\.target\)/);
  assert.match(source,/await auth\.signIn\(email,password\)/);
  assert.match(source,/await refreshWorkspace\(\)/);
- assert.match(source,/await auth\.signOut\(\)/);
+ assert.match(source,/auth\.signOut\(\{scope:'local'\}\)/);
  assert.match(source,/renderLogin\('Session expired\. Please sign in again\.'\)/);
  assert.match(source,/button\.setAttribute\('aria-pressed',String\(f\.type==='text'\)\)/);
 });

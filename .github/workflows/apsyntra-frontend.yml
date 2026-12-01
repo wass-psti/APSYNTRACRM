@@ -157,6 +157,7 @@ jobs:
           node --check frontend/workspace-preference.js
           node --check scripts/build-supabase-auth-vendor.mjs
           node --check scripts/cp-ws-auth-continuity-browser.mjs
+          node --check scripts/cp-crm-auth-multidevice-01-gotrue.mjs
           node --check scripts/cp-board-col01-signed-http.mjs
           node --check frontend/fueltrans/station-evidence07.js
           node --check scripts/cp-ft-ui07-browser.mjs

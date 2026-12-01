@@ -5,6 +5,10 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/cp-ws02d-b3-local-gotrue.yml'
+      - 'scripts/cp-crm-auth-multidevice-01-gotrue.mjs'
+      - 'frontend/session.js'
+      - 'frontend/app.js'
+      - 'frontend/vendor/supabase-auth.js'
       - 'scripts/ws02d-b3-gotrue-disposable-acceptance.mjs'
       - 'scripts/ws02d-b3-https-rls-acceptance.mjs'
       - 'sql/tests/cp-ws02d-b3-local-user-scoped-rls.sql'
@@ -12,6 +16,13 @@ on:
       - 'server/ws02d-b3-user-scoped-rpc.mjs'
       - 'server/ws02d-gotrue-live-read-adapters.mjs'
       - 'server/ws02d-gotrue-actor-verifier.mjs'
+  pull_request:
+    paths:
+      - '.github/workflows/cp-ws02d-b3-local-gotrue.yml'
+      - 'scripts/cp-crm-auth-multidevice-01-gotrue.mjs'
+      - 'frontend/session.js'
+      - 'frontend/app.js'
+      - 'frontend/vendor/supabase-auth.js'
   workflow_dispatch:
 
 permissions:
@@ -106,6 +117,11 @@ jobs:
           exit 1
       - name: Verify real local GoTrue-signed JWT, session revocation and workspace isolation
         run: node scripts/ws02d-b3-gotrue-disposable-acceptance.mjs
+      - name: Verify CP-CRM-AUTH-MULTIDEVICE-01 independent three-device sessions
+        env:
+          JWT_SECRET_FILE: ${{ runner.temp }}/ws02d-b3-ci-jwt-secret
+          GOTRUE_URL: http://127.0.0.1:9999
+        run: node scripts/cp-crm-auth-multidevice-01-gotrue.mjs
 
       - name: Stage disposable signed-user RLS policies and scoped read RPCs
         run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-ws02d-b3-local-user-scoped-rls.sql
