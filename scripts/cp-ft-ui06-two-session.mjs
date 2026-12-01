@@ -62,12 +62,17 @@ async function signup(role){
  assert.match(uuid,UUID);
  const signin=await requireStatus(call(authBase,'/token?grant_type=password',{method:'POST',body:{email,password}}),200,'GoTrue password login '+role);
  assert.match(signin?.access_token||'',/^[A-Za-z0-9_-]+\./);
- const claims=JSON.parse(Buffer.from(signin.access_token.split('.')[1],'base64url').toString('utf8'));
+ assert.ok(signin.refresh_token,'GoTrue must return a refresh token for the signed-in identity');
+ const refreshed=await requireStatus(call(authBase,'/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:signin.refresh_token}}),200,'GoTrue refresh-token continuity '+role);
+ assert.match(refreshed?.access_token||'',/^[A-Za-z0-9_-]+\./);
+ assert.ok(refreshed.refresh_token,'GoTrue must rotate the refresh token');
+ const claims=JSON.parse(Buffer.from(refreshed.access_token.split('.')[1],'base64url').toString('utf8'));
  assert.equal(claims.sub,uuid);
  assert.equal(claims.role,'authenticated');
- const who=await requireStatus(call(authBase,'/user',{token:signin.access_token}),200,'GoTrue identity verification '+role);
+ const who=await requireStatus(call(authBase,'/user',{token:refreshed.access_token}),200,'GoTrue refreshed identity verification '+role);
  assert.equal(who.id,uuid);
- return {role,email,id:uuid,token:signin.access_token,
+ console.log('GOTRUE_REFRESH_TOKEN_ROTATION_SAME_USER_CONTINUITY PASS '+role);
+ return {role,email,id:uuid,token:refreshed.access_token,refreshToken:refreshed.refresh_token,
   user:{id:uuid,email},
   member:{user_id:uuid,workspace_id:role==='foreign'?otherWorkspaceId:workspaceId,
    enabled:true,status:'active',role:role==='foreign'?'admin':role==='global_l1_competitor'?'global_l1_support':role==='client_manager'?'viewer':role,
