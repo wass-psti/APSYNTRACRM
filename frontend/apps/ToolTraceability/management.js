@@ -139,7 +139,7 @@ export function createManagement({ root, repository, signal, refresh, isBusy, ge
           fields.append(label);
         }
       }
-      footer.prepend(button('Role assignments',()=>roles()));
+      footer.prepend(button('Role Configuration',()=>roles()));
       addSave('Save configuration',()=>validateToolPolicyDraft(draft),
         ()=>repository.saveRolePolicy(draft),'Role configuration saved.');
     }catch(err){if(!signal.aborted&&current===sequence)fields.textContent=err.message||'Role policy unavailable.';}
