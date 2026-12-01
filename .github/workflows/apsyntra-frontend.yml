@@ -102,6 +102,13 @@ on:
   workflow_dispatch:
 jobs:
   frontend:
+    needs:
+      - disposable-postgres
+      - disposable-toolbox-postgres
+      - disposable-collaboration-postgres
+      - disposable-ot-postgres
+      - disposable-board-import-sync-postgres
+      - global-search-postgres
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -207,6 +214,84 @@ jobs:
           BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
           CHROME_BIN="$BROWSER" npm run test:ws-auth:browser
+
+      # Keep production deployment in this existing validation job. This avoids
+      # starting a second GitHub-hosted runner for a duplicate checkout/install.
+      - name: Verify role-management and Tool Traceability release regressions
+        if: github.ref == 'refs/heads/main'
+        run: |
+          node --test \
+            frontend/tests/cloudflare-production-build.test.mjs \
+            frontend/tests/application-role-configuration.test.mjs \
+            frontend/tests/cp-role-ui01.test.mjs \
+            frontend/tests/native-application-role-assignment.test.mjs \
+            frontend/tests/role-configuration-client.test.mjs \
+            frontend/tests/role-configuration-experience.test.mjs \
+            frontend/tests/role-configuration-gate.test.mjs \
+            frontend/tests/role-configuration-ui.test.mjs \
+            frontend/tests/tool-traceability-native-route.test.mjs
+
+      - name: Validate the exact production Worker deployment without uploading
+        if: github.ref == 'refs/heads/main'
+        run: npm run deploy:cloudflare:production -- --dry-run
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+
+      - name: Confirm the scoped Cloudflare deployment credential is configured
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${CLOUDFLARE_API_TOKEN:-}" ]]; then
+            echo "::error::Repository secret CLOUDFLARE_API_TOKEN is not configured."
+            exit 1
+          fi
+
+      - name: Deploy the validated package to the existing Cloudflare Worker
+        id: cloudflare_deploy
+        if: github.ref == 'refs/heads/main'
+        run: npm run deploy:cloudflare:production
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '521910d64f92c18a0e6e3eb1b2e93c71'
+          WRANGLER_SEND_METRICS: 'false'
+
+      - name: Verify hosted production assets against this exact main commit
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            echo "Hosted verification attempt ${attempt}/3"
+            if npm run verify:cloudflare:production; then
+              echo "Hosted production matches the checked-out main commit."
+              exit 0
+            fi
+            if [[ "$attempt" -lt 3 ]]; then sleep 20; fi
+          done
+          echo "::error::Hosted production did not match the validated package after three attempts."
+          exit 1
+
+      - name: Roll back the Worker if post-deployment acceptance fails
+        id: cloudflare_rollback
+        if: failure() && steps.cloudflare_deploy.outcome == 'success' && github.ref == 'refs/heads/main'
+        run: npx --yes wrangler@4.166.0 rollback --name apsyntracrm --message "Automatic rollback after CP-CRM-CF-04A hosted verification failure for ${GITHUB_SHA}"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '521910d64f92c18a0e6e3eb1b2e93c71'
+          WRANGLER_SEND_METRICS: 'false'
+
+      - name: Verify production availability after rollback
+        if: failure() && steps.cloudflare_rollback.outcome == 'success' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          base='https://apsyntracrm.watchdog-521.workers.dev'
+          curl --fail --silent --show-error --retry 5 --retry-delay 5 "$base/APSYNTRACRM/" -o /dev/null
+          curl --fail --silent --show-error --retry 5 --retry-delay 5 "$base/APSYNTRACRM/frontend/app.js" -o /dev/null
+          echo "The previous Worker deployment was restored and its primary routes respond successfully."
 
   disposable-postgres:
     runs-on: ubuntu-latest
@@ -627,5 +712,5 @@ jobs:
           PGDATABASE: cp_crm_global_search_disposable
         run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-crm-global-search-prefix-index-usage.sql
 
-# Production frontend delivery and hosted acceptance are owned by
-# cp-crm-cf-01.yml after this full validation workflow succeeds.
+# Production delivery is performed at the end of the frontend job above.
+# That job waits for all existing disposable PostgreSQL acceptance jobs.

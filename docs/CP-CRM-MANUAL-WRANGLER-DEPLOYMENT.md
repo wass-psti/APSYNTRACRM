@@ -7,7 +7,7 @@
 
 ## Normal production release
 
-Routine production delivery is owned by `.github/workflows/cp-crm-cf-04a-deploy.yml`. A commit merged into `main` triggers the workflow, which installs the locked dependencies, builds the public runtime, runs role-management and Tool Traceability regression checks, validates the local Workers runtime, and deploys through the Cloudflare API using the repository secret `CLOUDFLARE_API_TOKEN`.
+Routine production delivery is appended to the existing frontend validation job in `.github/workflows/apsyntra-frontend.yml` and runs only on `main`. An application-relevant commit merged into `main` triggers the existing frontend workflow. After its full frontend, browser and local Workers checks pass, the same runner runs role-management and Tool Traceability regressions, performs a Wrangler dry run, and deploys through the Cloudflare API using the repository secret `CLOUDFLARE_API_TOKEN`.
 
 Do not perform a separate manual Wrangler upload or Cloudflare dashboard asset upload for normal releases. The workflow uses the existing `npm run deploy:cloudflare:production` entrypoint, pinned Wrangler version, existing `wrangler.jsonc` and curated asset package.
 

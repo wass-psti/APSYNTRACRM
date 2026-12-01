@@ -1,6 +1,6 @@
 # CP-CRM-CF-04A — GitHub Build and Direct Cloudflare Artifact Delivery
 
-**Status:** Implementation candidate; production execution awaits GitHub Actions billing availability and the repository deployment secret  
+**Status:** Workflow integrated into the existing frontend validation job; production execution awaits GitHub Actions billing availability and the repository deployment secret  
 **Repository:** `wass-psti/APSYNTRACRM` (private)  
 **Production branch:** `main`  
 **Existing Worker:** `apsyntracrm`  
@@ -28,22 +28,24 @@ No new Worker, Cloudflare Git integration, Pages project, custom domain, databas
 
 ## GitHub workflow
 
-Workflow: `.github/workflows/cp-crm-cf-04a-deploy.yml`
+Workflow: `.github/workflows/apsyntra-frontend.yml` (existing `frontend` job; deployment runs only on `main`)
 
-Trigger: every push to `main` (including pull-request merges).
+Trigger: the existing frontend validation workflow's application-relevant push paths. The deployment steps are guarded to run only for `refs/heads/main`.
 
 Execution order:
 
-1. Check out the exact pushed `main` commit without persisting a checkout credential.
-2. Install pinned Node.js 22.23.4.
-3. Run `npm ci --no-audit --no-fund` against the committed `package-lock.json`.
-4. Run `npm run build:cloudflare:production` to verify the public source boundary, build the pinned Supabase Auth browser vendor and package only approved public runtime assets.
-5. Run `npm run test:cloudflare:production`. This executes the role-management and Tool Traceability regression tests, verifies the curated package and fixed Worker identity, performs a Wrangler dry run, starts the local Workers runtime and compares its static responses byte-for-byte with the package.
+1. Reuse the existing frontend validation job's checkout and runner.
+2. Reuse the existing frontend validation job's Node.js setup and locked dependency installation.
+3. Reuse the existing frontend validation job's `npm ci --no-audit --no-fund` against the committed `package-lock.json`.
+4. Reuse the existing frontend validation job's public-source check, pinned Supabase Auth vendor build and curated Cloudflare asset packaging.
+5. Complete the existing full frontend test suite, browser acceptance and local Workers runtime verification, then run the explicit role-management and Tool Traceability regression tests and a Wrangler dry run.
 6. Verify the deployment secret exists without printing its value.
 7. Run `npm run deploy:cloudflare:production`. The existing deploy entrypoint verifies the exact Worker name/account and confirms that the Worker already exists before running pinned Wrangler 4.166.0.
 8. Run `npm run verify:cloudflare:production` against the existing production hostname. The verifier uses unique cache-busting query parameters and compares the hosted application and required assets byte-for-byte with the exact checked-out commit.
 9. Retry hosted verification up to three times to allow for edge propagation.
 10. If deployment succeeded but post-deployment acceptance still fails, run `wrangler rollback` to restore the preceding Worker version and verify that the primary production routes are available.
+
+The deployment steps are part of the existing `frontend` job, so no second runner, checkout or dependency installation is added. That job waits for all existing disposable PostgreSQL acceptance jobs, then completes the frontend, role-management, Tool Traceability, browser and local Workers checks before deploying. Deployment is guarded to run only on `main`; feature branches continue to receive validation without production deployment.
 
 A failed install, package build, regression test, dry run, missing deployment secret or deployment preflight prevents the deploy step from running. The workflow serializes production releases so two deployments cannot race.
 
@@ -57,7 +59,11 @@ Store the token as a GitHub Actions repository secret named:
 
 The workflow exposes the secret only to the deployment and rollback steps. It is never written to the repository, build artifact, logs, or application runtime. The account ID is a non-secret identifier already pinned in `wrangler.jsonc`.
 
-If Cloudflare's token UI cannot scope Workers Editor to the existing Worker, stop and reassess the available least-privilege scope before creating a broader credential.
+Use the existing Worker dashboard's **Settings → API token for external CI/CD → Create token** control. Cloudflare describes this control as creating an account API token that can deploy only the selected Worker. Name it `GitHub Actions APSYNTRACRM Production Deploy`, copy the one-time value directly into GitHub repository Settings → Secrets and variables → Actions → New repository secret, using the name `CLOUDFLARE_API_TOKEN`. Do not paste the token into chat, source files or logs. If the Worker-specific token control cannot be used, stop and reassess the available least-privilege scope before creating a broader credential.
+
+## GitHub Pages retirement recheck
+
+A live repository inspection found that GitHub Pages had become configured again with `main` as its legacy source and that `https://wass-psti.github.io/APSYNTRACRM/` returned the CRM with HTTP 200. The Pages site was unpublished through the repository Pages API. A subsequent read of the Pages configuration returned HTTP 404 (no configured Pages site). The public endpoint continued to return the previous HTML from the GitHub Pages CDN with `Cache-Control: max-age=600` and a cache-hit response. Treat this as stale edge content until the cache expires and the public endpoint is rechecked; do not consider Pages retirement fully certified based on the configuration API alone.
 
 ## GitHub Actions billing dependency
 
