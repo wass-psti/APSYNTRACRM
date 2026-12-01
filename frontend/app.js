@@ -1388,16 +1388,23 @@ function nativeRoleApplicationLabel(moduleId){
   (moduleId==='tool-traceability'?'Tool Traceability':'Application');
 }
 function syncApplicationRoleTabs(shellElement){
- const content=shellElement?.querySelector('.main-content');
- if(!content)return;
+ const main=shellElement?.querySelector('.main');
+ const content=main?.querySelector(':scope > .main-content');
+ if(!main||!content)return;
  const moduleId=currentNativeRoleTabModule();
- let nav=content.querySelector(':scope > [data-application-role-tabs]');
- let rolePanel=content.querySelector(':scope > [data-application-role-panel="roles"]');
+ let nav=main.querySelector(':scope > [data-application-role-tabs]');
+ let rolePanel=main.querySelector(':scope > [data-application-role-panel="roles"]');
  if(!moduleId){
   nav?.remove();
   rolePanel?.remove();
-  delete content.dataset.applicationRoleModule;
-  delete content.dataset.applicationRoleTab;
+  content.hidden=false;
+  content.removeAttribute('role');
+  content.removeAttribute('aria-label');
+  content.removeAttribute('aria-labelledby');
+  content.removeAttribute('tabindex');
+  if(content.id.startsWith('application-role-application-'))content.removeAttribute('id');
+  delete main.dataset.applicationRoleModule;
+  delete main.dataset.applicationRoleTab;
   state.applicationRoleTabModule=null;
   state.applicationRoleTab='application';
   if(state.view!==TOOL_TRACEABILITY_SECTION)state.toolTraceabilityRoleAvailable=false;
@@ -1440,11 +1447,14 @@ function syncApplicationRoleTabs(shellElement){
    launch.dataset.moduleId=moduleId;
   }
   rolePanel.append(heading,description,launch);
-  content.prepend(nav);
-  content.append(rolePanel);
+  if(!content.id)content.id='application-role-application-'+moduleId;
+  content.setAttribute('role','tabpanel');
+  content.setAttribute('aria-label',label+' application');
+  content.tabIndex=0;
+  content.before(nav);
+  content.after(rolePanel);
  }
  const active=state.applicationRoleTab==='roles'?'roles':'application';
- if(!content.id)content.id='application-role-application-'+moduleId;
  nav.replaceChildren();
  const tabDefinitions=[
   ['application','Application',content.id],
@@ -1464,10 +1474,12 @@ function syncApplicationRoleTabs(shellElement){
   tab.textContent=label;
   nav.append(tab);
  }
+ content.setAttribute('aria-labelledby','application-role-tab-'+moduleId+'-application');
  rolePanel.setAttribute('aria-labelledby','application-role-tab-'+moduleId+'-roles');
+ content.hidden=active!=='application';
  rolePanel.hidden=active!=='roles';
- content.dataset.applicationRoleModule=moduleId;
- content.dataset.applicationRoleTab=active;
+ main.dataset.applicationRoleModule=moduleId;
+ main.dataset.applicationRoleTab=active;
 }
 function shell(body){
  stopAuthVisuals();
