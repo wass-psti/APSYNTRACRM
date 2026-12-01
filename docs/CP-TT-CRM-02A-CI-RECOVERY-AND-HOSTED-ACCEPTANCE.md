@@ -245,3 +245,11 @@ The direct Cloudflare deployment architecture remains unchanged. No second deplo
 | Inference-only/no-training constraint | Preserved; no training or model-parameter optimization code/process/dependency introduced |
 
 The active architecture remains GitHub Actions building and validating `main`, followed by direct Cloudflare API deployment to the existing Worker. No Cloudflare GitHub App deployment path, second Worker, local repository clone, self-hosted runner, production migration, permission expansion or additional spend was introduced.
+
+
+### Latest-main confirmation after credential activation
+
+- GitHub Actions was dispatched again against the actual current main revision `8e3131b20de592f3c5fc3b12247a36ced62ac73b`: run `46626669355`.
+- All six prerequisite PostgreSQL jobs again failed before steps were assigned; the frontend job was skipped. The check-run annotation repeated the account payment/spending-limit restriction.
+- This confirms the missing deployment secret is no longer the current blocker. Runner eligibility remains the blocking dependency.
+- The Supabase branch cost was re-quoted through the connected organization: `$0.01344/hour`. No explicit cost approval has been given; no branch was created.
