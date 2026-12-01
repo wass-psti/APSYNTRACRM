@@ -2646,6 +2646,20 @@
       "file": "20261201030000_cp_tt_ot_elapsed_reconciliation.sql",
       "bytes": 5110,
       "sha256": "b3bf50cf90a02427d2c3c7f9ca7853c50b023eba05685211893fad328d080014"
+    },
+    {
+      "version": "20261201040000",
+      "name": "cp_tt_ot_attendance_reconciliation",
+      "file": "20261201040000_cp_tt_ot_attendance_reconciliation.sql",
+      "bytes": 56040,
+      "sha256": "17ca41454a5c81c353bd3e9a7a03d6662552d40462e04eaaa9a848aff0d96fd7"
+    },
+    {
+      "version": "20261201050000",
+      "name": "cp_tt_ot_duration_edit_reconciliation",
+      "file": "20261201050000_cp_tt_ot_duration_edit_reconciliation.sql",
+      "bytes": 8613,
+      "sha256": "69fcdb37663a813efd9340068299ac1a63d63856b554277c0f77edda90d4459a"
     }
   ],
   "applied_only": [
