@@ -12,7 +12,9 @@ DECLARE
  -- Employee Evaluation already uses a linked domain role for its existing RPCs.
  -- Mirror only the explicitly authorized enabled scoped assignment, atomically.
  -- Revocation leaves the stored domain role intact; no implicit identity creation.
- IF p_module_id='employee-eval' AND v_result.enabled IS TRUE THEN
+ -- Platform administrators retain their independent existing effective-role override.
+ IF p_module_id='employee-eval' AND v_result.enabled IS TRUE
+  AND NOT public.is_platform_admin(p_target_user_id) THEN
   SELECT * INTO v_linked_employee
    FROM public.employee_evaluation_employees e
    WHERE e.workspace_id=p_workspace_id AND e.auth_user_id=p_target_user_id AND e.active

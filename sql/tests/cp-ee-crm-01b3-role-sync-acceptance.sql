@@ -10,6 +10,7 @@ DECLARE
  actor constant uuid:='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
  target constant uuid:='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
  unmapped constant uuid:='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+ platform_target constant uuid:='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
  target_employee uuid; reply jsonb; rev timestamptz; previous_rev timestamptz; before_count bigint; before_audit bigint;
 BEGIN
  INSERT INTO public.employee_evaluation_employees(workspace_id,auth_user_id,employee_code,name,email,role)
@@ -83,6 +84,21 @@ BEGIN
  INSERT INTO public.workspace_members VALUES(w,unmapped,true);
  PERFORM public.apsyntra_role_scoped_six_set(w,unmapped,'employee-eval','employee',true,NULL);
  IF EXISTS(SELECT 1 FROM public.employee_evaluation_employees WHERE auth_user_id=unmapped) THEN RAISE EXCEPTION 'Unexpected identity provisioning'; END IF;
+ -- A platform-admin override is already independent of the scoped assignment.
+ INSERT INTO auth.users VALUES(platform_target);
+ INSERT INTO public.profiles(id,platform_role,status) VALUES(platform_target,'admin_general_manager','active');
+ INSERT INTO public.workspace_members VALUES(w,platform_target,true);
+ INSERT INTO public.employee_evaluation_employees(workspace_id,auth_user_id,employee_code,name,email,role)
+ VALUES(w,platform_target,'SYN-PLATFORM','Synthetic Platform Admin','platform@example.invalid','admin');
+ PERFORM public.apsyntra_role_scoped_six_set(w,platform_target,'employee-eval','employee',true,NULL);
+ IF (SELECT role FROM public.employee_evaluation_employees WHERE workspace_id=w AND auth_user_id=platform_target)<>'admin'
+ OR (SELECT revision FROM public.employee_evaluation_employees WHERE workspace_id=w AND auth_user_id=platform_target)<>1
+ THEN RAISE EXCEPTION 'Platform admin override altered'; END IF;
+ PERFORM set_config('test.actor',platform_target::text,true);
+ IF lower(public.module_role_for('employee-eval')) IS DISTINCT FROM 'admin'
+ OR public.employee_evaluation_my_snapshot()#>>'{employee,role}' IS DISTINCT FROM 'admin'
+ THEN RAISE EXCEPTION 'Platform admin effective role parity lost'; END IF;
+ RAISE NOTICE 'PASS: independent platform-admin role override preserved';
  PERFORM set_config('test.actor',target::text,true);
  PERFORM set_config('test.workspace',other_w::text,true);
  IF public.employee_evaluation_my_snapshot()#>>'{employee,role}' IS DISTINCT FROM 'admin'
