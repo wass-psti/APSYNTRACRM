@@ -24,6 +24,9 @@ export function showEvaluationConfiguration(container, snapshot, onSave) {
     add(period,'p','No evaluation settings record exists. The existing update contract cannot create the initial record; period editing is unavailable until the backend is initialized through an approved operation.');
   } else {
     const initial = readPeriodSettings(snapshot.settings);
+    if (Number.isFinite(Date.parse(snapshot.settings.updated_at))) {
+      add(period,'p','Last saved: '+new Date(snapshot.settings.updated_at).toLocaleString('en-PH',{timeZone:'Asia/Manila'})+' (UTC+8)');
+    }
     const form = add(period,'form','','ee-editor');
     const fields = add(form,'div','','ee-editor-fields');
     function field(title, type, value) {
@@ -57,6 +60,7 @@ export function showEvaluationConfiguration(container, snapshot, onSave) {
     const actions = add(form,'div','','ee-editor-actions');
     const submit = add(actions,'button','Save evaluation period');
     submit.type = 'submit';
+    add(form,'p','The current backend authorizes submissions by evaluation-window state; configured dates are stored but date-boundary enforcement requires the versioned V3.0 save contract.');
     const status = add(form,'p','');
     status.setAttribute('role','status');
     form.addEventListener('submit', async event => {
@@ -66,8 +70,10 @@ export function showEvaluationConfiguration(container, snapshot, onSave) {
       try {
         await onSave({
           activePeriod:name.value, evaluationWindow:state.value,
-          windowOpenDate:opening.value ? new Date(opening.value).toISOString() : null,
-          windowCloseDate:closing.value ? new Date(closing.value).toISOString() : null,
+          windowOpenDate:opening.value === localDate(initial.windowOpenDate) ?
+            initial.windowOpenDate : opening.value ? new Date(opening.value).toISOString() : null,
+          windowCloseDate:closing.value === localDate(initial.windowCloseDate) ?
+            initial.windowCloseDate : closing.value ? new Date(closing.value).toISOString() : null,
           gracePeriodDays:grace.value
         });
         status.textContent = 'Save returned; verify the refreshed period.';
