@@ -36727,7 +36727,7 @@ html[data-aps-monday-theme="dark"]
   }
 }
 /* CP-CRM-ROLE-UI-01 — application-local role configuration navigation. */
-#app .main-content > .application-role-tabs {
+#app .main > .application-role-tabs {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -36768,13 +36768,10 @@ html[data-aps-monday-theme="dark"]
   outline: 2px solid var(--crm-app-focus, currentColor);
   outline-offset: 2px;
 }
-#app .main-content[data-application-role-tab="roles"] > :not([data-application-role-tabs]):not([data-application-role-panel="roles"]) {
+#app .main > .application-role-configuration-panel[hidden] {
   display: none !important;
 }
-#app .main-content > .application-role-configuration-panel[hidden] {
-  display: none !important;
-}
-#app .main-content > .application-role-configuration-panel:not([hidden]) {
+#app .main > .application-role-configuration-panel:not([hidden]) {
   display: block;
   min-width: 0;
   margin: 0 0 20px;
@@ -36802,7 +36799,7 @@ html[data-aps-monday-theme="dark"]
   padding: 10px 17px;
 }
 @media (max-width: 650px) {
-  #app .main-content > .application-role-tabs {
+  #app .main > .application-role-tabs {
     flex-wrap: nowrap;
     margin-bottom: 14px;
     scrollbar-width: thin;
@@ -36811,7 +36808,7 @@ html[data-aps-monday-theme="dark"]
     min-height: 44px;
     padding-inline: 14px;
   }
-  #app .main-content > .application-role-configuration-panel:not([hidden]) {
+  #app .main > .application-role-configuration-panel:not([hidden]) {
     padding: 18px 15px;
   }
   #app .application-role-configuration-panel > button {
