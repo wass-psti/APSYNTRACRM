@@ -1,115 +1,44 @@
-name: CP-CRM-CF-01 Watchdog production validation (manual Wrangler release)
+name: CP-CRM-CF-01 Read-only Cloudflare production acceptance
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'wrangler.jsonc'
-      - 'scripts/package-cloudflare-assets.mjs'
-      - 'scripts/deploy-cloudflare-preview.mjs'
-      - 'scripts/verify-cloudflare-preview.sh'
-      - '.github/workflows/cp-crm-cf-01.yml'
-      - 'index.html'
-      - '404.html'
-      - 'service-worker.js'
-      - 'frontend/**'
-      - 'paseo/**'
-  # Read-only release packaging may follow successful validation on main.
-  # Production deployment is manual through Wrangler; see docs/CP-CRM-MANUAL-WRANGLER-DEPLOYMENT.md.
-  workflow_run:
-    workflows: ["APSYNTRA CRM Frontend Validation"]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
     inputs:
       hosted_smoke:
-        description: Verify the deployed production against this commit (read-only)
+        description: Run read-only hosted production and browser verification
         type: boolean
         default: false
       release_sha:
-        description: Optional exact main-history commit for read-only hosted verification
+        description: Optional exact main-history commit to compare against production
         type: string
         default: ''
 permissions:
   contents: read
 jobs:
-  static-release:
-    if: ${{ github.event_name != 'workflow_run' || (vars.CF_WATCHDOG_PRODUCTION_AUTO_DEPLOY == 'true' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main' && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')) }}
+  hosted-smoke:
+    if: ${{ inputs.hosted_smoke }}
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.release_sha || github.sha }}
+          ref: ${{ inputs.release_sha || github.sha }}
           fetch-depth: 0
-      - name: Verify immutable revision belongs to main history
+      - name: Verify selected revision belongs to main history
         env:
-          REQUESTED_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.release_sha || github.sha }}
+          REQUESTED_SHA: ${{ inputs.release_sha || github.sha }}
         run: |
           set -euo pipefail
           [[ "$REQUESTED_SHA" =~ ^[0-9a-f]{40}$ ]]
           test "$(git rev-parse HEAD)" = "$REQUESTED_SHA"
-          git merge-base --is-ancestor HEAD origin/main
-      - uses: actions/setup-node@v4
+          git fetch origin main
+          git merge-base --is-ancestor "$REQUESTED_SHA" origin/main
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
-      - name: Verify public-source boundary and package exact browser assets
-        run: |
-          node scripts/verify-pages-source.mjs
-          node --check scripts/package-cloudflare-assets.mjs
-          node scripts/package-cloudflare-assets.mjs
-      - name: Validate approved production Worker configuration without uploading
-        env:
-          WRANGLER_SEND_METRICS: 'false'
-        run: |
-          node --check scripts/deploy-cloudflare-preview.mjs
-          if WRANGLER_CI_OVERRIDE_NAME=apsyntracrm-preview node scripts/deploy-cloudflare-preview.mjs --dry-run; then
-            echo 'Unexpected acceptance of retired preview target' >&2
-            exit 1
-          fi
-          if CLOUDFLARE_ACCOUNT_ID=dcac8518b4a28968b37a6fbe678f3cbe node scripts/deploy-cloudflare-preview.mjs --dry-run; then
-            echo 'Unexpected acceptance of previous account' >&2
-            exit 1
-          fi
-          node scripts/deploy-cloudflare-preview.mjs --dry-run
-      - name: Verify static HTTP behavior in local Workers runtime on CI
-        env:
-          WRANGLER_SEND_METRICS: 'false'
-        shell: bash
-        run: |
-          set -euo pipefail
-          npx --yes wrangler@4.166.0 dev --config wrangler.jsonc --local --ip 127.0.0.1 --port 8791 > /tmp/cf-preview.log 2>&1 &
-          pid=$!
-          trap 'kill "$pid" 2>/dev/null || true; cat /tmp/cf-preview.log' EXIT
-          base=http://127.0.0.1:8791
-          for attempt in $(seq 1 45); do
-            if curl -fsS "$base/APSYNTRACRM/" -o /tmp/cf-index; then break; fi
-            sleep 2
-          done
-          bash scripts/verify-cloudflare-preview.sh "$base"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: apsyntracrm-cloudflare-production
-          path: .cloudflare-build/
-          if-no-files-found: error
-          include-hidden-files: true
-          retention-days: 7
-  hosted-smoke:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.hosted_smoke }}
-    needs: static-release
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.release_sha || github.sha }}
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Install browser acceptance dependencies
+          cache: npm
+      - name: Install locked browser acceptance dependencies
         run: npm ci --no-audit --no-fund
-      - name: Compare hosted production against this commit
+      - name: Compare hosted production against the selected main revision
         run: bash scripts/verify-cloudflare-preview.sh https://apsyntracrm.watchdog-521.workers.dev
       - name: Verify desktop and mobile production browser access
         shell: bash
