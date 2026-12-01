@@ -200,6 +200,14 @@ jobs:
           fi
           tail -n 20 /tmp/apsyntra-frontend-tests.log
 
+      # CP-CRM-CF-04G: exercise the real FuelTrans module with disposable GoTrue,
+      # PostgREST, and PostgreSQL services. No production credentials or data.
+      - name: Verify FuelTrans two-session, token-refresh, and browser lifecycle in disposable services
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          npx --yes playwright install chromium --with-deps
+          FT_UI07_BROWSER=1 bash scripts/cp-ft-ui06-gotrue-postgrest.sh
 
       - name: Verify CP-CRM-LOAD-01D in-place application navigation in Chromium
         run: |
