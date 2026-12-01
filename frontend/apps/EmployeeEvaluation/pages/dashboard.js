@@ -1,0 +1,84 @@
+import {DEPARTMENTS,departmentLabel,directoryMetrics,employeeHistory,filterEmployees,initials} from '../domain/directory.js';
+const PAGE_SIZE=24;
+export function mountEmployeeEvaluation(container,repository){
+  const doc=container.ownerDocument;
+  const root=doc.createElement('section');
+  root.className='ee-app';
+  // Static markup only. All employee values are inserted with textContent.
+  root.innerHTML='<header class="ee-header"><div><h1>Employee Evaluations</h1><p>Employee directory and evaluation history</p></div><button type="button" data-ee-refresh>Refresh</button></header><p role="status" data-ee-status></p><div data-ee-body hidden><div class="ee-metrics" data-ee-metrics></div><section class="ee-panel" data-ee-period></section><section class="ee-panel" data-ee-departments></section><div class="ee-filters"><label>Search employees<input type="search" data-ee-search placeholder="Name, employee code or position"></label><label>Department<select data-ee-department><option value="">All departments</option></select></label></div><p data-ee-count></p><div class="ee-grid" data-ee-grid></div><nav class="ee-pages" aria-label="Employee directory pages"><button type="button" data-ee-prev>Previous</button><span data-ee-page></span><button type="button" data-ee-next>Next</button></nav></div>';
+  container.replaceChildren(root);
+  const find=key=>root.querySelector('[data-ee-'+key+']');
+  const add=(parent,tag,value,className='')=>{
+    const node=doc.createElement(tag);node.textContent=String(value??'');node.className=className;parent.append(node);return node;
+  };
+  let snapshot=null,disposed=false,serial=0,page=0;
+  for(const department of DEPARTMENTS){const option=add(find('department'),'option',department.label);option.value=department.id;}
+  function renderDirectory(){
+    if(!snapshot)return;
+    const rows=filterEmployees(snapshot,find('search').value,find('department').value);
+    const pages=Math.max(1,Math.ceil(rows.length/PAGE_SIZE));
+    page=Math.min(page,pages-1);
+    const grid=find('grid');grid.replaceChildren();
+    find('count').textContent=rows.length+' matching employee'+(rows.length===1?'':'s');
+    if(!rows.length)add(grid,'p','No matching employees.');
+    for(const employee of rows.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE)){
+      const card=add(grid,'article','','ee-card');
+      const header=add(card,'div','','ee-person');
+      const avatar=add(header,'span',initials(employee.name),'ee-avatar');avatar.setAttribute('aria-hidden','true');
+      const name=add(header,'div','','ee-person-name');add(name,'h2',employee.name);add(name,'p',departmentLabel(employee.department));
+      if(employee.employee_code)add(card,'p','Employee ID: '+employee.employee_code);
+      if(employee.job_title)add(card,'p',employee.job_title);
+      const rows=employeeHistory(snapshot,employee.id);
+      add(card,'p',rows.length+' legacy evaluation record'+(rows.length===1?'':'s'));
+      if(rows.length){
+        const history=add(card,'details','');add(history,'summary','View legacy history');
+        for(const row of rows){
+          const detail=add(history,'div','','ee-history');
+          add(detail,'strong',row.period+' · '+row.status);
+          add(detail,'p',new Date(row.created_at).toLocaleString('en-PH',{timeZone:'Asia/Manila'})+' (UTC+8)');
+          add(detail,'p','Legacy weighted score: '+(row.overall_score??'Unavailable'));
+        }
+      }else add(card,'p','No evaluation recorded.');
+    }
+    find('page').textContent='Page '+(page+1)+' of '+pages;
+    find('prev').disabled=page===0;find('next').disabled=page>=pages-1;
+  }
+  function render(){
+    const metrics=directoryMetrics(snapshot);
+    const area=find('metrics');area.replaceChildren();
+    for(const [label,value] of [['Active employees',metrics.employees],['Legacy evaluated',metrics.legacyEvaluated],['V3.0 average','—'],['Engineering',metrics.engineering],['Directory coverage','—']]){
+      const card=add(area,'div','','ee-metric');add(card,'span',label);add(card,'strong',value);
+    }
+    const period=find('period');period.replaceChildren();
+    add(period,'h2','Evaluation period');
+    add(period,'p',snapshot.scope==='personal'?'Configuration is not included in the personal snapshot.':snapshot.settings?'Legacy period: '+snapshot.settings.active_period+' · '+snapshot.settings.evaluation_window:'No evaluation period configured.');
+    add(period,'p','V3.0 submissions are not available in this foundation.');
+    const departments=find('departments');departments.replaceChildren();add(departments,'h2','Department distribution');
+    const chips=add(departments,'div','','ee-chips');
+    for(const department of metrics.departments)add(chips,'span',department.label+': '+department.count);
+    renderDirectory();find('body').hidden=false;
+  }
+  async function refresh(){
+    const request=++serial;
+    snapshot=null;find('body').hidden=true;find('grid').replaceChildren();find('metrics').replaceChildren();
+    find('period').replaceChildren();find('departments').replaceChildren();
+    find('refresh').disabled=true;find('status').textContent='Loading employee records…';
+    try{
+      const result=await repository.load();
+      if(disposed||request!==serial)return false;
+      snapshot=result;page=0;render();
+      find('status').textContent=({personal:'Personal view',team:'Supervisor view',management:'Management view'})[snapshot.scope]+' · Legacy records are separate from V3.0 evaluations.';
+      return true;
+    }catch{
+      if(disposed||request!==serial)return false;
+      snapshot=null;find('body').hidden=true;
+      find('status').textContent='Employee Evaluation could not load. Confirm your employee mapping and workspace access, then retry.';
+      return false;
+    }finally{if(!disposed&&request===serial)find('refresh').disabled=false;}
+  }
+  for(const key of ['search','department'])find(key).addEventListener(key==='search'?'input':'change',()=>{page=0;renderDirectory();});
+  find('prev').addEventListener('click',()=>{page=Math.max(0,page-1);renderDirectory();});
+  find('next').addEventListener('click',()=>{page++;renderDirectory();});
+  find('refresh').addEventListener('click',()=>void refresh());
+  return {ready:refresh(),dispose(){disposed=true;serial++;snapshot=null;root.remove();}};
+}
