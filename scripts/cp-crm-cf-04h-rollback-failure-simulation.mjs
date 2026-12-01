@@ -54,8 +54,8 @@ try {
     'const args=process.argv.slice(2);',
     "if(args[0]!=='--yes'||args[1]!=='wrangler@4.166.0'||args[2]!=='rollback'||args[3]!==process.env.ROLLBACK_TARGET)process.exit(3);",
     "if(args[4]!=='--name'||args[5]!=='apsyntracrm'||args[6]!=='--message')process.exit(4);",
-    "writeFileSync(process.env.ACTIVE_VERSION_FILE,args[3]+'\n');",
-    "process.stdout.write('MOCK_WRANGLER_ROLLBACK_PASS '+args[3]+'\n');"
+    "writeFileSync(process.env.ACTIVE_VERSION_FILE,args[3]);",
+    "process.stdout.write('MOCK_WRANGLER_ROLLBACK_PASS '+args[3]);"
   ].join('\n');
   const curlSource = [
     '#!/usr/bin/env node',
