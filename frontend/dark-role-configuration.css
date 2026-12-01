@@ -153,3 +153,12 @@ html[data-aps-monday-theme="dark"] #app .aps-role-configuration :is(
  .role-stat-card,.role-refresh-button,.role-proposal-button,.role-activation-button
 ) {transition:none;transform:none}
 }
+
+/* Local role dialogs are mounted directly in body, outside #app. */
+html[data-aps-monday-theme="dark"] .modal:has(.aps-native-local-role-editor) { color-scheme: dark; background: #292929; color: #ededed; }
+html[data-aps-monday-theme="dark"] .modal:has(.aps-native-local-role-editor) :is(h2,h3,p,label,td) { color: #ededed; }
+html[data-aps-monday-theme="dark"] .modal:has(.aps-native-local-role-editor) .muted { color: #c3c8d2; }
+html[data-aps-monday-theme="dark"] .aps-native-local-role-editor select { background: #202226; color: #ededed; border-color: #697180; }
+html[data-aps-monday-theme="dark"] .aps-native-local-role-roster .board-table th { background: #34373d; color: #ededed; border-color: #555; }
+html[data-aps-monday-theme="dark"] .aps-native-local-role-roster .board-table td { background: #292929; color: #ededed; border-color: #555; }
+html[data-aps-monday-theme="dark"] .modal:has(.aps-native-local-role-editor) :is(.modal-close,.secondary) { background: #34373d; color: #ededed; border-color: #697180; }
