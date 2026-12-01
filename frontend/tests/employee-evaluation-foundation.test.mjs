@@ -166,3 +166,44 @@ test('duplicate supervisor descendants and stale or failed writes are not retrie
  assert.equal(writes,0);await assert.rejects(repo.save(actor,values),/Unconfirmed/);
  await assert.rejects(repo.save(actor,values),/Refresh/);assert.equal(writes,1);
 });
+
+test('canonical personnel operations require explicit selection, current revisions and fresh readback',async()=>{
+ const context=fixture(),actor={...employee,revision:1},staff={...second,revision:3},calls=[];
+ const directory={contract:'cp-ee-personnel-v1',workspaceId:workspace_id,
+ employees:[{id:actor.id,linked:true,revision:1,departmentId:null},{id:staff.id,linked:false,revision:3,departmentId:null}],
+ departments:[{id:'ENG',name:'Engineering',parentId:null,short:'ENG'}],
+ personnel:[{personId:'p1',name:'Fixture Staff',email:'staff@example.invalid',departmentId:'ENG',matchingUnlinkedEmployeeId:staff.id},
+ {personId:'p2',name:'Already enrolled',email:'admin@example.invalid',departmentId:'ENG',linkedEmployeeId:actor.id}]};
+ context.api.rpc=async(name,args,options)=>{
+  calls.push({name,args,options});
+  if(name.endsWith('my_snapshot'))return {schemaVersion:2,employee:actor,evaluations:[]};
+  if(name.endsWith('management_snapshot'))return {schemaVersion:2,actor,employees:[actor,staff],evaluations:[],settings:{}};
+  if(name==='employee_evaluation_personnel_snapshot_v1')return structuredClone(directory);
+  if(name==='employee_evaluation_link_personnel_v1')return {...staff,revision:4,linked:true};
+  if(name==='employee_evaluation_assign_department_v1')return {...staff,revision:4,dda_department_id:'ENG',department:'Engineering'};
+  if(name==='employee_evaluation_linked_lifecycle_v1')return {...actor,revision:2,active:false};
+  throw Error('Unexpected RPC');
+ };
+ const repo=createEmployeeEvaluationRepository(context);
+ await repo.load();assert.throws(()=>repo.linkPersonnel('p1'),/available verified/);
+ await repo.loadPersonnel();assert.throws(()=>repo.linkPersonnel('p2'),/available verified/);
+ assert.equal(calls.filter(x=>x.options?.requestKind==='mutation').length,0);
+ await repo.linkPersonnel('p1');
+ assert.deepEqual(calls.at(-1).args,{p_workspace_id:workspace_id,p_person_id:'p1',p_employee_id:staff.id,p_expected_revision:3});
+ assert.equal(calls.at(-1).options.retryUnauthorized,false);
+ assert.throws(()=>repo.assignDepartment(staff.id,'ENG'),/Select an employee/);
+ await repo.load();await repo.loadPersonnel();await repo.assignDepartment(staff.id,'ENG');
+ assert.deepEqual(calls.at(-1).args,{p_workspace_id:workspace_id,p_employee_id:staff.id,p_expected_revision:3,p_department_id:'ENG'});
+ await repo.load();await repo.loadPersonnel();await repo.changeLinkedLifecycle(actor.id,false);
+ assert.deepEqual(calls.at(-1).args,{p_workspace_id:workspace_id,p_employee_id:actor.id,p_expected_revision:1,p_active:false});
+ await repo.load();directory.employees[1].revision=4;
+ await assert.rejects(repo.loadPersonnel(),/records changed/);
+});
+test('legacy directory remains usable when the optional personnel RPC is not deployed',async()=>{
+ const context=fixture();const rpc=context.api.rpc;
+ context.api.rpc=async(name,args)=>{if(name==='employee_evaluation_personnel_snapshot_v1')throw Error('RPC unavailable');return rpc(name,args);};
+ const repo=createEmployeeEvaluationRepository(context);
+ assert.equal((await repo.load()).scope,'management');
+ await assert.rejects(repo.loadPersonnel(),/RPC unavailable/);
+ assert.equal((await repo.load()).employees.length,2);
+});
