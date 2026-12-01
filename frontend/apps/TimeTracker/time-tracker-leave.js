@@ -96,38 +96,73 @@ export function renderLeaveManager(data,{filter='',status='',page=0,tab='dashboa
   body='<div class="tt-lrm-metrics">'+metric('Total requests',decided.length,'Decided requests')+['Approved','Rejected','Cancelled'].map(s=>metric(s,count(s),percent(count(s)))).join('')+'</div><section class="tt-lrm-panel tt-lrm-list"><div class="tt-lrm-toolbar">'+searchBox('Search employee')+'<label>From <input type="date" data-lrm-from value="'+esc(from)+'"></label><label>To <input type="date" data-lrm-to value="'+esc(to)+'"></label><select aria-label="Leave type" data-lrm-type>'+option('','Type: All',!typeFilter)+types.map(t=>option(t.id,t.name,typeFilter===t.id)).join('')+'</select><select aria-label="Status" data-lrm-status>'+option('','Status: All',!status)+['Approved','Rejected','Cancelled'].map(s=>option(s,s,status===s)).join('')+'</select>'+btn('reset','Reset filters')+'</div>'+table(['Employee','Type','Dates','Duration','Status','Decided by','Decided on'],visible.map(r=>{const h=history.find(h=>h.request_id===r.id&&h.new_status===r.status);return row([avatar(r.employee_name),typeMark(r.type_id),esc(span(r)),esc(days(r.working_days)),badge(r.status),esc(h?.actor_name||employeeName(r.reviewed_by)),esc(dateTime(dateOf(r)))+btn('view','View','data-id="'+esc(r.id)+'"')]);}))+pagination(filtered.length,visible.length)+'</section>';
  }
  let popup='';
- if(modal?.kind==='file')popup=dialog('File Leave','Request time off for approval.','<form data-lrm-form="submit"><div class="tt-lrm-fields"><label>Employee<input value="Myself" readonly></label><label>Leave type<select name="type" required><option value="">Select leave type</option>'+types.map(t=>option(t.id,t.name)).join('')+'</select></label><div class="tt-lrm-date-pair"><label>From<input type="date" name="start" required></label><label>To<input type="date" name="end" required></label></div><div class="tt-lrm-duration"><strong>Duration</strong><span data-lrm-duration aria-live="polite">Select dates</span></div><label>Reason<textarea name="reason" maxlength="2000" required></textarea></label><p data-lrm-projection>Pending requests do not deduct credits.</p></div>'+footer('File Leave')+'</form>');
+ if(modal?.kind==='file')popup=dialog('File Leave','Request time off for approval.','<form data-lrm-form="submit"><div class="tt-lrm-fields"><label>Employee'+(canFileForOthers(data)?'<select name="employee" required>'+option(data.actor_id,'Myself',true)+employees.filter(e=>e.id!==data.actor_id).map(e=>option(e.id,e.name)).join('')+'</select>':'<input value="Myself" readonly>')+'</label><label>Leave type<select name="type" required><option value="">Select leave type</option>'+types.map(t=>option(t.id,t.name)).join('')+'</select></label><div class="tt-lrm-date-pair"><label>From<input type="date" name="start" required></label><label>To<input type="date" name="end" required></label></div><div class="tt-lrm-duration"><strong>Duration</strong><span data-lrm-duration aria-live="polite">Select dates</span></div><label>Reason<textarea name="reason" maxlength="2000" required></textarea></label><p data-lrm-projection>Pending requests do not deduct credits.</p></div>'+footer('File Leave')+'</form>');
  const selected=requests.find(r=>r.id===modal?.id);
- if(modal?.kind==='view'&&selected)popup=dialog('Leave request',selected.employee_name,'<div class="tt-lrm-fields"><p>'+typeMark(selected.type_id)+' · '+esc(span(selected))+' · '+esc(days(selected.working_days))+'</p><p>'+badge(selected.status)+'</p><p><strong>Reason</strong><br>'+esc(selected.reason)+'</p><p>Submitted: '+esc(dateTime(selected.submitted_at))+'</p><p>Review feedback: '+esc(selected.review_comment||'—')+'</p>'+table(['Decision','Reviewer','Date','Comment','Credit change'],history.filter(h=>h.request_id===selected.id).map(h=>row([h.new_status,h.actor_name,dateTime(h.created_at),h.comment||'—',h.used_delta].map(esc))))+'</div>');
+ if(modal?.kind==='view'&&selected)popup=dialog('Leave request',selected.employee_name,'<div class="tt-lrm-fields"><p>'+typeMark(selected.type_id)+' · '+esc(span(selected))+' · '+esc(days(selected.working_days))+'</p><p>'+badge(selected.status)+'</p><p><strong>Reason</strong><br>'+esc(selected.reason)+'</p><p>Submitted: '+esc(dateTime(selected.submitted_at))+'</p><p>Filed by: '+esc(history.find(h=>h.request_id===selected.id&&h.new_status==='Pending'&&!h.previous_status)?.actor_name||selected.employee_name)+'</p><p>Review feedback: '+esc(selected.review_comment||'—')+'</p>'+table(['Decision','Reviewer','Date','Comment','Credit change'],history.filter(h=>h.request_id===selected.id).map(h=>row([h.new_status,h.actor_name,dateTime(h.created_at),h.comment||'—',h.used_delta].map(esc))))+'</div>');
  if(modal?.kind==='approve'&&selected&&eligible&&selected.status==='Pending'&&selected.employee_id!==data.actor_id)popup=dialog('Approve leave',selected.employee_name,'<div class="tt-lrm-fields"><p>'+esc(typeName(selected.type_id))+' · '+esc(days(selected.working_days))+'</p><div class="tt-lrm-actions">'+btn('decide','Approve with Pay','data-id="'+esc(selected.id)+'" data-status="Approved"',true)+btn('decide','Approve without Pay','data-id="'+esc(selected.id)+'" data-status="Approved Without Pay"')+'</div></div>');
  if(modal?.kind==='adjust'&&eligible&&employees.some(e=>e.id===modal.id))popup=dialog('Adjust leave balance',employeeName(modal.id),'<form data-lrm-form="adjust"><div class="tt-lrm-fields"><input type="hidden" name="employee" value="'+esc(modal.id)+'"><label>Leave type<select name="type" required>'+balanceTypes.map(t=>option(t.id,t.name)).join('')+'</select></label><label>Credit change (+ allocation / − correction)<input type="number" name="delta" step="0.01" required></label><label>Adjustment reason<textarea name="note" maxlength="2000" required></textarea></label>'+table(['Type','Transaction','Allocated change','Used change','Date','Note'],ledger.filter(l=>l.employee_id===modal.id).map(l=>row([typeName(l.type_id),l.kind,l.allocated_delta,l.used_delta,dateTime(l.created_at),l.note].map(esc))))+'</div>'+footer('Save credit change')+'</form>');
  if(modal?.kind==='notifications')popup=dialog('Notifications','Leave updates','<div class="tt-lrm-fields">'+((data.notifications||[]).map(n=>'<p>'+esc(n.message)+' · '+esc(dateTime(n.created_at))+' '+(n.read_at?'Read':btn('read','Mark as read','data-id="'+esc(n.id)+'"'))+'</p>').join('')||'<p>No notifications.</p>')+'</div>');
  const descriptions={dashboard:eligible?'Team leave at a glance.':'Your leave at a glance.',requests:'Review and track leave requests.',balances:eligible?'See how many leave days each employee has left.':'See your remaining leave days.',history:'Past leave requests and decisions.'};
  return '<div class="tt-lrm"><header class="tt-lrm-header"><div><h2>Leave Manager</h2><p>'+esc(descriptions[tab]||descriptions.dashboard)+'</p></div><div class="tt-lrm-actions">'+(tab==='history'?btn('export','↓ Export'):'')+((data.notifications||[]).some(n=>!n.read_at)?btn('notifications','Notifications'):'')+btn('file','+ File Leave','',true)+'</div></header><nav class="tt-lrm-tabs" aria-label="Leave Manager sections">'+[['dashboard','Dashboard'],['requests','Requests'+(pending.length?' '+pending.length:'')],['balances','Balances'],['history','History']].map(([id,label])=>btn('tab',label,'data-tab="'+id+'" aria-pressed="'+(tab===id)+'"')).join('')+'</nav><p data-lrm-feedback role="status" aria-live="polite"></p>'+body+popup+'</div>';
 }
-const mounts=new WeakSet();
+export const canFileForOthers=data=>data?.role==='System Admin'&&data?.can_review===true;
+const mounts=new WeakMap();
 export async function mountLeaveManager(host,{api,scope,isCurrent}){
- if(!host||mounts.has(host))return;
- mounts.add(host);
+ if(!host)return;
+ const previous=mounts.get(host);
+ if(previous)return previous();
  const valid=()=>host.isConnected&&isCurrent();
- let data,tab='dashboard',filter='',status='',page=0,busy=false,modal=null,from='',to='',typeFilter='',sortDesc=true;
+ let data,inFlight=null,lastRead=0,dirty=false,tab='dashboard',filter='',status='',page=0,busy=false,modal=null,from='',to='',typeFilter='',sortDesc=true;
  const current=()=>valid()&&data?.actor_id===scope.userId&&data?.workspace_id===scope.workspaceId;
  const feedback=(msg)=>{if(valid()){const f=host.querySelector('dialog [data-lrm-feedback]')||host.querySelector('[data-lrm-feedback]');if(f)f.textContent=msg;}};
- const draw=()=>{if(!current())return;host.innerHTML=renderLeaveManager(data,{tab,filter,status,page,modal,from,to,typeFilter,sortDesc});
+ const draw=()=>{if(!current())return;dirty=false;const active=host.ownerDocument.activeElement;const hadSearch=active?.matches?.('[data-lrm-search]')&&host.contains(active);const tableScroll=[...host.querySelectorAll('.tt-lrm-table')].map(e=>e.scrollLeft);host.innerHTML=renderLeaveManager(data,{tab,filter,status,page,modal,from,to,typeFilter,sortDesc});
+  host.querySelectorAll('.tt-lrm-table').forEach((e,i)=>{e.scrollLeft=tableScroll[i]||0;});
+  if(hadSearch&&!modal){const input=host.querySelector('[data-lrm-search]');input?.focus({preventScroll:true});}
   const dialog=host.querySelector('dialog');if(dialog){dialog.showModal();dialog.addEventListener('cancel',e=>{e.preventDefault();if(!busy){modal=null;draw();}});}};
  const rpc=(name,args={})=>{if(!valid())throw new Error('Signed leave context changed.');return api.rpc('timetracker_lrm_'+name,{p_workspace:scope.workspaceId,...args});};
- async function refresh(){
-  const next=await rpc('snapshot');
-  if(!valid())return;
-  if(next?.contract!=='tt-lrm-1'||next.actor_id!==scope.userId||next.workspace_id!==scope.workspaceId)throw new Error('Leave scope verification failed.');
-  data=next;draw();
+ async function refresh({force=false,quiet=false}={}){
+  if(!valid()||(!force&&busy))return;
+  if(inFlight){if(!force)return inFlight;await inFlight.catch(()=>{});if(!valid())return;}
+  if(!force&&Date.now()-lastRead<15000)return;
+  lastRead=Date.now();
+  const task=(async()=>{
+   const next=await rpc('snapshot');
+   if(!valid())return;
+   if(next?.contract!=='tt-lrm-1'||next.actor_id!==scope.userId||next.workspace_id!==scope.workspaceId){
+    data=null;modal=null;host.textContent='Leave scope verification failed. Reopen Leave Manager to retry.';throw new Error('Leave scope verification failed.');
+   }
+   const accessChanged=!!data&&(data.role!==next.role||data.can_review!==next.can_review);
+   const changed=JSON.stringify(data)!==JSON.stringify(next);
+   data=next;
+   if(accessChanged){modal=null;dirty=false;draw();return;}
+   if(changed)dirty=true;
+   const active=host.ownerDocument.activeElement;
+   const editing=host.contains(active)&&active?.matches?.('input, select, textarea');
+   if(!quiet||(!modal&&!editing&&dirty))draw();
+  })();
+  inFlight=task;
+  try{await task;}finally{if(inFlight===task)inFlight=null;}
  }
+ const background=async()=>{
+  if(!valid()||busy||host.ownerDocument.hidden)return;
+  try{await refresh({quiet:true});}
+  catch(e){
+   if(!valid())return;
+   if(['42501','PGRST301','PGRST302'].includes(String(e?.code))||[401,403].includes(e?.status)){
+    data=null;modal=null;host.textContent='Leave access could not be verified. Reopen Leave Manager to retry.';
+   }else if(data)feedback('Could not refresh leave records. Last verified data is shown.');
+  }
+ };
+ mounts.set(host,background);
+ const poll=setInterval(()=>{if(!valid()){clearInterval(poll);return;}void background();},30000);
+ poll.unref?.();
+ host.addEventListener('focusout',()=>{queueMicrotask(()=>{if(current()&&!busy&&!modal&&dirty&&!host.contains(host.ownerDocument.activeElement))draw();});});
  const errorMessage=e=>e?.message||'Request failed. Refresh to verify the server state.';
  const run=async(fn,success,onVerified)=>{
   if(busy||!current())return;busy=true;
   const controls=[...host.querySelectorAll('button,fieldset')].filter(x=>!x.disabled);
   controls.forEach(x=>{x.disabled=true;});
-  try{await fn();if(valid()){modal=null;await refresh();onVerified?.();feedback(success);}}
+  try{if(inFlight)await inFlight;if(!current())return;await fn();if(valid()){modal=null;await refresh({force:true});onVerified?.();feedback(success);}}
   catch(e){feedback(errorMessage(e));}
   finally{busy=false;if(valid())controls.forEach(x=>{if(x.isConnected)x.disabled=false;});}
  };
@@ -142,7 +177,7 @@ export async function mountLeaveManager(host,{api,scope,isCurrent}){
   if(action==='reset'){filter='';status='';from='';to='';typeFilter='';page=0;draw();return;}
   if(action==='export'){
    const rows=data.requests.filter(r=>r.status!=='Pending'&&(!status||(status==='Approved'?approved(r):r.status===status))&&(!typeFilter||r.type_id===typeFilter)&&(!filter||[r.employee_name,r.reason,data.types.find(t=>t.id===r.type_id)?.name].join(' ').toLowerCase().includes(filter.toLowerCase()))).map(r=>({r,h:data.history.find(h=>h.request_id===r.id&&h.new_status===r.status)})).filter(({r,h})=>{const d=(h?.created_at||r.reviewed_at||'').slice(0,10);return (!from||d>=from)&&(!to||d<=to);});
-   const cell=v=>'"'+String(v??'').replace(/^[=+@\-\t\r\n]/,"'if(action==='tab'){tab=b.dataset.tab;page=0;draw();return;}").replaceAll('"','""')+'"';
+   const cell=v=>'"'+String(v??'').replace(/^[=+@\-\t\r\n]/,m=>"'"+m).replaceAll('"','""')+'"';
    const csv=[['Employee','Type','From','To','Working days','Status','Decided by','Decided on'],...rows.map(({r,h})=>[r.employee_name,data.types.find(t=>t.id===r.type_id)?.name,r.start_date,r.end_date,r.working_days,r.status,h?.actor_name,h?.created_at||r.reviewed_at])].map(r=>r.map(cell).join(',')).join('\r\n');
    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='leave-history.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return;
   }
@@ -174,7 +209,7 @@ export async function mountLeaveManager(host,{api,scope,isCurrent}){
   const f=event.target.closest?.('[data-lrm-form="submit"]');if(!f)return;
   const d=leaveDuration(f.elements.start.value,f.elements.end.value);
   f.querySelector('[data-lrm-duration]').textContent=d?days(d.workingDays):'Select valid dates';
-  const t=data.types.find(t=>t.id===f.elements.type.value),b=data.balances.find(b=>b.employee_id===data.actor_id&&b.type_id===t?.id);
+  const t=data.types.find(t=>t.id===f.elements.type.value),b=data.balances.find(b=>b.employee_id===(canFileForOthers(data)?f.elements.employee?.value||data.actor_id:data.actor_id)&&b.type_id===t?.id);
   f.querySelector('[data-lrm-projection]').textContent=d&&t?.deduction==='working_days'?'If approved with pay: '+days(num(b?.remaining)-d.workingDays)+' remaining. Pending requests do not deduct credits.':'Pending requests do not deduct credits.';
  });
  const keys=new Map();
@@ -190,18 +225,21 @@ export async function mountLeaveManager(host,{api,scope,isCurrent}){
   if(kind==='submit'){
    const duration=leaveDuration(values.start,values.end);
    if(!duration?.workingDays||!values.reason.trim()||(data.types.find(t=>t.id===values.type)?.single_day&&values.start!==values.end)){feedback('Valid working dates and a reason are required.');return;}
-   void run(()=>rpc('submit',{p_id:id,p_type:values.type,p_start:values.start,p_end:values.end,p_reason:values.reason}),'Leave request submitted.',()=>keys.delete(payload));
+   const target=values.employee||data.actor_id;
+   if(target!==data.actor_id&&(!canFileForOthers(data)||!data.employees.some(e=>e.id===target))){feedback('Only System Admin may file for an eligible employee.');return;}
+   const args={p_id:id,p_type:values.type,p_start:values.start,p_end:values.end,p_reason:values.reason};
+   void run(()=>target===data.actor_id?rpc('submit',args):rpc('submit_for',{...args,p_employee:target}),'Leave request submitted.',()=>keys.delete(payload));
   }else if(kind==='adjust'&&data.can_review){
    if(!Number(values.delta)||!values.note.trim()||!window.confirm('Confirm this leave credit adjustment?'))return;
    void run(()=>rpc('adjust',{p_operation:id,p_employee:values.employee,p_type:values.type,p_delta:Number(values.delta),p_note:values.note}),'Credit adjustment saved.',()=>keys.delete(payload));
   }
  });
  host.textContent='Loading leave records…';
- try{await refresh();}catch(e){
+ try{await refresh({force:true});}catch(e){
   if(valid()){
    host.textContent=errorMessage(e);
    const retry=document.createElement('button');retry.type='button';retry.textContent='Retry';
-   retry.addEventListener('click',async()=>{retry.disabled=true;try{await refresh();}catch(err){if(valid()){host.firstChild.textContent=errorMessage(err);retry.disabled=false;}}});
+   retry.addEventListener('click',async()=>{retry.disabled=true;try{await refresh({force:true});}catch(err){if(valid()){host.firstChild.textContent=errorMessage(err);retry.disabled=false;}}});
    host.append(retry);
   }
  }
