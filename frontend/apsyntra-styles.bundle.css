@@ -7487,6 +7487,16 @@ html[data-aps-monday-theme="dark"] .ws02-invite-state.is-declined{background:#48
  }
 }
 
+/* Contain application-local role selectors and their assignment table. */
+.modal:has(.aps-native-local-role-editor) form,
+.aps-native-local-role-editor,
+.aps-native-local-role-roster { min-width: 0; }
+.aps-native-local-role-editor label { display: block; min-width: 0; }
+.aps-native-local-role-editor select { display: block; width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.aps-native-local-role-roster .table-scroll { max-width: 100%; overflow-x: auto; }
+.aps-native-local-role-roster .board-table td { overflow-wrap: anywhere; }
+.aps-native-local-role-roster .board-table th { color: #515b6f; }
+
 /* frontend/user-role-experience.css */
 /* CP-USER-ROLE-VIS01 — visual-only signed User Role Management surface.
    All selectors are scoped to #/user-role-management; never override shared RBAC UI. */
@@ -37980,6 +37990,15 @@ html[data-aps-monday-theme="dark"] #app .aps-role-configuration :is(
  .role-stat-card,.role-refresh-button,.role-proposal-button,.role-activation-button
 ) {transition:none;transform:none}
 }
+
+/* Local role dialogs are mounted directly in body, outside #app. */
+html[data-aps-monday-theme="dark"] .modal:has(.aps-native-local-role-editor) { color-scheme: dark; background: #292929; color: #ededed; }
+html[data-aps-monday-theme="dark"] .modal:has(.aps-native-local-role-editor) :is(h2,h3,p,label,td) { color: #ededed; }
+html[data-aps-monday-theme="dark"] .modal:has(.aps-native-local-role-editor) .muted { color: #c3c8d2; }
+html[data-aps-monday-theme="dark"] .aps-native-local-role-editor select { background: #202226; color: #ededed; border-color: #697180; }
+html[data-aps-monday-theme="dark"] .aps-native-local-role-roster .board-table th { background: #34373d; color: #ededed; border-color: #555; }
+html[data-aps-monday-theme="dark"] .aps-native-local-role-roster .board-table td { background: #292929; color: #ededed; border-color: #555; }
+html[data-aps-monday-theme="dark"] .modal:has(.aps-native-local-role-editor) :is(.modal-close,.secondary) { background: #34373d; color: #ededed; border-color: #697180; }
 
 /* frontend/dark-overview-legibility.css */
 /* CP-CRM-DARK-04 — focused Overview legibility/layout fix. Dark mode only.

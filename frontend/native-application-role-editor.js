@@ -38,11 +38,11 @@ export function renderNativeLocalRoleEditor(snapshot,moduleId,actorUserId){
  const available=targets.filter(x=>!x.reason);
  const assigned=targets.filter(x=>x.record);
  const sorted=[...assigned].sort((a,b)=>registeredRoleName(a.user.name).localeCompare(registeredRoleName(b.user.name)));
- const roster='<section aria-label="Application role assignments"><h3>Current role assignments ('+assigned.length+')</h3>'+
+ const roster='<section aria-label="Application role assignments" class="aps-native-local-role-roster"><h3>Current role assignments ('+assigned.length+')</h3>'+
   '<div class="table-scroll" tabindex="0"><table class="board-table" aria-label="Application members"><thead><tr><th>Registered name</th><th>Application role</th><th>Access</th></tr></thead><tbody>'+
   (sorted.map(({user,record,reason})=>'<tr><td>'+esc(registeredRoleName(user.name))+'<div class="muted">'+esc(user.email||'')+'</div></td><td>'+esc(moduleRoleDisplayLabel(moduleId,record.role))+'</td><td>'+esc(record.enabled?'Granted':'Revoked')+(reason?'<div class="muted">'+esc(reason)+'</div>':'')+'</td></tr>').join('')||'<tr><td colspan="3">No existing editable-scope assignments.</td></tr>')+
   '</tbody></table></div></section>';
- return '<section aria-label="Role Configuration"><p>Change roles for this application only. Access remains unchanged. Grant or revoke entry in Native Application Access.</p>'+
+ return '<section aria-label="Role Configuration" class="aps-native-local-role-editor"><p>Change roles for this application only. Access remains unchanged. Grant or revoke entry in Native Application Access.</p>'+
   '<label>Workspace member<select name="member" required><option value="">Choose member</option>'+
   available.map(({user,record})=>'<option value="'+esc(user.id)+'">'+esc(registeredRoleName(user.name))+' ('+esc(user.email||'')+') — '+esc(moduleRoleDisplayLabel(moduleId,record.role))+' ('+(record.enabled?'access granted':'access revoked')+')</option>').join('')+'</select></label>'+
   '<label>New application role<select name="role" required><option value="">Choose role</option>'+
