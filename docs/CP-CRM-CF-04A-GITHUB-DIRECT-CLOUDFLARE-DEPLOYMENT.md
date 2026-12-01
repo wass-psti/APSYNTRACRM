@@ -1,6 +1,6 @@
 # CP-CRM-CF-04A — GitHub Build and Direct Cloudflare Artifact Delivery
 
-**Status:** Workflow integrated into the existing frontend validation job; production execution awaits GitHub Actions billing availability and the repository deployment secret  
+**Status:** Workflow integrated; CP-CRM-CF-04B verified the current runner block and Worker-scoped token metadata. First automated production release remains blocked by GitHub Actions budget and the missing repository secret  
 **Repository:** `wass-psti/APSYNTRACRM` (private)  
 **Production branch:** `main`  
 **Existing Worker:** `apsyntracrm`  
@@ -51,7 +51,7 @@ A failed install, package build, regression test, dry run, missing deployment se
 
 ## Cloudflare API credential
 
-Create one Cloudflare API token specifically for this deployment workflow. Use a custom token with the **Workers Editor** role scoped to the single existing Worker `apsyntracrm` in account `521910d64f92c18a0e6e3eb1b2e93c71`. Do not use the global API key, Account Admin, Workers Admin, zone DNS, billing, Pages or unrelated product permissions.
+The Worker-specific token was created through the existing Worker's **API token for external CI/CD** control. Cloudflare's account token list now shows `CI/CD token for apsyntracrm`, permission **Individual Workers Editor**, and no use recorded. The token creation form was scoped to the existing `apsyntracrm` Worker. Its one-time value is not recoverable from the masked account-token list. The GitHub repository secret is still absent, so the existing token cannot currently be used by Actions. Do not substitute the preview token or the masked value. Creating a replacement and storing it as a GitHub secret is a credential change and requires explicit authorization.
 
 Store the token as a GitHub Actions repository secret named:
 
@@ -59,11 +59,11 @@ Store the token as a GitHub Actions repository secret named:
 
 The workflow exposes the secret only to the deployment and rollback steps. It is never written to the repository, build artifact, logs, or application runtime. The account ID is a non-secret identifier already pinned in `wrangler.jsonc`.
 
-Use the existing Worker dashboard's **Settings → API token for external CI/CD → Create token** control. Cloudflare describes this control as creating an account API token that can deploy only the selected Worker. Name it `GitHub Actions APSYNTRACRM Production Deploy`, copy the one-time value directly into GitHub repository Settings → Secrets and variables → Actions → New repository secret, using the name `CLOUDFLARE_API_TOKEN`. Do not paste the token into chat, source files or logs. If the Worker-specific token control cannot be used, stop and reassess the available least-privilege scope before creating a broader credential.
+Cloudflare's token list confirms the existing Worker-specific token metadata. The account API token page masks the value as `cfat...f48d`; this suffix is identification evidence only, not a usable credential. The repository's read-only secret inventory still contains only `CF_WATCHDOG_PREVIEW_API_TOKEN`. The production `CLOUDFLARE_API_TOKEN` secret is absent.
 
 ## GitHub Pages retirement recheck
 
-A live repository inspection found that GitHub Pages had become configured again with `main` as its legacy source and that `https://wass-psti.github.io/APSYNTRACRM/` returned the CRM with HTTP 200. The Pages site was unpublished through the repository Pages API. A subsequent read of the Pages configuration returned HTTP 404 (no configured Pages site). The public endpoint continued to return the previous HTML from the GitHub Pages CDN with `Cache-Control: max-age=600` and a cache-hit response. Treat this as stale edge content until the cache expires and the public endpoint is rechecked; do not consider Pages retirement fully certified based on the configuration API alone.
+GitHub Pages was unpublished through the repository Pages API. The Pages configuration endpoint returns HTTP 404, and after CDN cache expiry the public URL `https://wass-psti.github.io/APSYNTRACRM/` also returns HTTP 404 (`Site not found`). Cloudflare remains the working canonical origin.
 
 ## GitHub Actions billing dependency
 
@@ -93,7 +93,7 @@ Cloudflare Workers supports version rollback through Wrangler. The workflow atte
 
 ## Outstanding activation gates
 
-1. GitHub Actions account-level billing must permit job startup without an unapproved spending change.
-2. The single-Worker Cloudflare API token must be created and saved as `CLOUDFLARE_API_TOKEN` in repository Actions secrets.
+1. GitHub must restore Actions runner eligibility through the existing support/billing resolution. No budget increase or paid usage was authorized or performed.
+2. The existing Worker-scoped token value must be securely available to the repository. Its one-time value is not recoverable from the account token list; creating a replacement and saving it as `CLOUDFLARE_API_TOKEN` requires explicit authorization.
 3. The first workflow must complete successfully against the actual hosted Worker.
 4. The production asset comparison and authenticated browser acceptance must pass before final certification.
