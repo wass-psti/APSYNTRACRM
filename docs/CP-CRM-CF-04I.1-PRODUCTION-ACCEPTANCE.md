@@ -160,7 +160,14 @@ The form was inspected only; it was not submitted. This avoided creating a parti
 
 **PARTIALLY VERIFIED — session refresh passed; create/claim/escalate/resolve lifecycle not executed.**
 
-The production UI route and complete create-ticket form rendered successfully. However, the available browser connector is read-only (tab listing and page-context reading). On the Air:
+The production UI route and complete create-ticket form rendered successfully. Read-only source and membership inspection further established:
+- The current signed-in user has an existing active FuelTrans `admin` membership in the production workspace.
+- The existing `workflow-domain.js` already supports the full sequence: `Open` → `Under L1 Review` → `Escalated to L2` → `Under L2 Review` → `Resolved`.
+- The existing `admin` role is already included in both L1 and L2 role sets. No new role, membership, or authorization change is required.
+- Escalation requires a 3–500 character reason; resolution requires 15–4,000 characters of resolution details.
+- The existing application mutation flow re-reads the active membership and latest ticket before writing and uses the existing expected-revision update contract.
+
+The available browser connector is read-only (tab listing and page-context reading). On the Air:
 - Chromium's `execute JavaScript through AppleScript` setting is disabled.
 - macOS System Events returned `osascript is not allowed assistive access`.
 - No browser click/type interaction capability is exposed by the connected Browser tool.
@@ -181,6 +188,14 @@ Latest read-only production Supabase observations:
 | `fueltrans_tickets` | 1 |
 | `fueltrans_ticket_events_v2` | 43 |
 
+Existing event type reconciliation:
+- `ticket.created`: 11
+- `ticket.deleted`: 10
+- `ticket.soft_deleted`: 11
+- `ticket.updated`: 11
+
+No existing event rows were found for the new lifecycle event names `ticket_claimed` or `status_changed`; actual lifecycle event persistence therefore remains an explicit acceptance item.
+
 The one existing ticket row is already soft-deleted:
 - Ticket number: `FT-20261022-EF60F251`
 - Status: `Open`
@@ -193,28 +208,27 @@ No temporary FuelTrans QA ticket/session was created in this attempt. QA cleanup
 
 ## 9. M8 — Cloudflare deployment and asset integrity
 
-**PASS — latest application revision deployed and hosted asset parity verified.**
+**PASS — latest main application revision deployed and hosted asset parity verified.**
 
-GitHub Actions run [#46706533553](https://github.com/wass-psti/APSYNTRACRM/actions/runs/46706533553):
-- Conclusion: **success**.
+The initial application deployment was performed by run [#46706533553](https://github.com/wass-psti/APSYNTRACRM/actions/runs/46706533553):
+- Conclusion: **success**, all seven jobs.
 - Checked-out application revision: `8b9e44cbe0f1d65b539c25991c0686749c282e61`.
-- All seven jobs completed successfully.
-- The frontend job built and verified the Cloudflare public runtime.
-- The production Worker identity and static asset configuration remained canonical.
+- Cloudflare Worker version: `b15715aa-995b-4624-991c-9aa4fac13c1b`.
+- Hosted production assets passed byte-for-byte verification.
+
+A later main commit `969299716341b56a9971bf58737913b9971fd052` corrected three Employee Evaluation configuration guidance strings in `frontend/apps/EmployeeEvaluation/pages/configuration.js`. Its Employee Evaluation workflow [#46708978055](https://github.com/wass-psti/APSYNTRACRM/actions/runs/46708978055) passed all six jobs. The full frontend validation and production deployment workflow [#46708978052](https://github.com/wass-psti/APSYNTRACRM/actions/runs/46708978052) then completed successfully with all seven jobs passing.
+
+The latest deployment log confirms:
+- The workflow checked out exact main revision `969299716341b56a9971bf58737913b9971fd052`.
 - The scoped `CLOUDFLARE_API_TOKEN` was present in the workflow environment (secret value not exposed).
 - The current Worker version was captured and rollback dry-run completed.
 - The isolated rollback failure-path exercise passed.
-- The validated package was deployed to the existing Worker `apsyntracrm`.
-- Cloudflare returned current Worker version ID `b15715aa-995b-4624-991c-9aa4fac13c1b`.
-- Wrangler reported 632 static assets, of which 10 changed assets were uploaded and 576 were already uploaded.
-- The hosted production verification passed byte-for-byte for the root, missing-route response, `frontend/app.js`, FuelTrans assets, and the other manifest-selected application assets.
-- The workflow ended with: `Hosted production matches the checked-out main commit.`
+- The validated package deployed to the existing Worker `apsyntracrm`.
+- Cloudflare returned Worker version ID `3159efb7-a3bf-4a11-bffe-54a20ae982f5`.
+- Hosted root, `frontend/app.js`, and `frontend/fueltrans/app.js` passed byte-for-byte verification; the complete manifest-selected asset check finished with `Hosted production matches the checked-out main commit.`
+- Conditional production rollback steps were skipped because deployment and hosted verification passed.
 
-The same push also triggered Employee Evaluation foundation run [#46706533552](https://github.com/wass-psti/APSYNTRACRM/actions/runs/46706533552), which completed successfully with all six jobs passing. The Employee Evaluation implementation was therefore included in the deployed application revision `8b9e44c`.
-
-The subsequent main commit `37de1b55236be675385b649cdf4b4aa69fd02c9a` changed only this acceptance document. The current main branch is that documentation commit; its application source parent remains the deployed `8b9e44c` revision. No application code changed after the successful deployment.
-
-The actual production rollback was not executed because deployment and hosted verification passed. The workflow's conditional rollback steps were skipped, as expected. No production traffic disruption was introduced.
+Thus, application revision `9692997` is the latest verified deployed application source at the time of this record. This supersedes the earlier `8b9e44c` deployment reference.
 
 ## 10. M9 — Final handoff certification
 
