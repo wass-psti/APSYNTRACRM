@@ -7,7 +7,7 @@ import {describeStoredEvaluation} from '../domain/historical-scoring.js';
 import {readPeriodSettings} from '../domain/period-settings.js';
 import {showEvaluationEditor} from './evaluation-editor.js';
 import {CATALOG_VERSION} from '../domain/criteria.js';
-import {historicalAverage} from '../domain/historical-scoring.js';
+import {historicalAverage,performanceGroups,periodCompletion} from '../domain/historical-scoring.js';
 const PAGE_SIZE=24;
 export function mountEmployeeEvaluation(container,repository){
   const doc=container.ownerDocument;
@@ -200,6 +200,9 @@ export function mountEmployeeEvaluation(container,repository){
         }
         if(row.review_comment)add(detail,'p','Review comment: '+row.review_comment);
         if(Array.isArray(row.criteria_snapshot)){
+          add(detail,'p','Original department: '+(row.department_snapshot?.name??'Unavailable'));
+          add(detail,'p','Original supervisor: '+(row.supervisor_snapshot?.name??'Unassigned or unavailable'));
+          add(detail,'p','Original position: '+(row.employee_snapshot?.jobTitle??'Unavailable'));
           add(detail,'p','Original employee: '+(row.employee_snapshot?.name??'Unavailable'));
           add(detail,'p','Original evaluator: '+(row.evaluator_snapshot?.name??'Unavailable'));
           for(const criterion of row.criteria_snapshot)add(detail,'p',criterion.title+': '+(row.ratings?.[criterion.id]??'Not rated'));
@@ -226,8 +229,9 @@ export function mountEmployeeEvaluation(container,repository){
     const metrics=directoryMetrics(snapshot);
     const management=snapshot.scope==='management';find('add').hidden=!management;find('personnel').hidden=!management||typeof repository.loadPersonnel!=='function';find('status-filter').hidden=!management;
     if(!management)find('filter-status').value='active';
+    const completion=periodCompletion(snapshot);
     const area=find('metrics');area.replaceChildren();
-    for(const [label,value] of [[snapshot.scope==='team'?'Team members':'Active employees',metrics.employees],['Legacy evaluated',metrics.legacyEvaluated],['Staff V3 average',historicalAverage(snapshot.evaluations,'staff-v3',CATALOG_VERSION)?.toFixed(2)??'—'],['Leadership V3 average',historicalAverage(snapshot.evaluations,'leadership-v3',CATALOG_VERSION)?.toFixed(2)??'—'],['Engineering',metrics.engineering],['Directory coverage','—']]){
+    for(const [label,value] of [[snapshot.scope==='team'?'Team members':'Active employees',metrics.employees],['Legacy evaluated',metrics.legacyEvaluated],['Staff V3 average',historicalAverage(snapshot.evaluations,'staff-v3',CATALOG_VERSION)?.toFixed(2)??'—'],['Leadership V3 average',historicalAverage(snapshot.evaluations,'leadership-v3',CATALOG_VERSION)?.toFixed(2)??'—'],['Engineering',metrics.engineering],['Current period completion',completion?completion.completed+' / '+completion.active:'—']]){
       const card=add(area,'div','','ee-metric');add(card,'span',label);add(card,'strong',value);
     }
     const period=find('period');period.replaceChildren();
@@ -236,6 +240,11 @@ export function mountEmployeeEvaluation(container,repository){
     add(period,'p','V3.0 evaluations use the configured period and server-authoritative scoring.');
     add(period,'p','Directory identifiers may be company employee codes or internal CRM UUIDs. Internal UUIDs are not company-issued employee codes.');
     const departments=find('departments');departments.replaceChildren();add(departments,'h2','Department distribution');
+    const summary=add(departments,'div','','ee-history');
+    add(summary,'h3','Historical departmental performance');
+    const groups=performanceGroups(snapshot.evaluations);
+    if(!groups.length)add(summary,'p','No completed evaluation scores available.');
+    for(const group of groups)add(summary,'p',group.department+' · '+group.framework+' · '+group.version+' · '+group.average.toFixed(2)+' ('+group.count+' evaluations)');
     const chips=add(departments,'div','','ee-chips');
     const selector=find('department'),selection=selector.value;
     selector.replaceChildren();
