@@ -17,7 +17,7 @@ export function showEvaluationConfiguration(container, snapshot, onSave) {
     return node;
   };
   add(container,'h2','Evaluation configuration');
-  add(container,'p','Review the active period and source-verified assessment catalogs. Period edits use the existing revision-aware backend contract; the criteria are fixed source-derived references until a versioned server persistence contract is deployed.');
+  add(container,'p','Review the active period and source-verified assessment catalogs. Period edits use the existing revision-aware backend contract; the fixed source-derived criteria are used by the active versioned V3.0 evaluation save contract.');
   const period = add(container,'section','','ee-panel');
   add(period,'h2','Evaluation period');
   if (!snapshot.settings) {
@@ -60,7 +60,7 @@ export function showEvaluationConfiguration(container, snapshot, onSave) {
     const actions = add(form,'div','','ee-editor-actions');
     const submit = add(actions,'button','Save evaluation period');
     submit.type = 'submit';
-    add(form,'p','The current backend authorizes submissions by evaluation-window state; configured dates are stored but date-boundary enforcement requires the versioned V3.0 save contract.');
+    add(form,'p','New evaluations require an Open window. Eligible existing evaluations can be saved during Open or Grace Period. Closed prevents evaluation saves. Opening and closing dates and grace days are stored configuration; they do not automatically change the window state.');
     const status = add(form,'p','');
     status.setAttribute('role','status');
     form.addEventListener('submit', async event => {
@@ -114,6 +114,6 @@ export function showEvaluationConfiguration(container, snapshot, onSave) {
   const method = add(container,'section','','ee-panel');
   add(method,'h2','Scoring and compatibility');
   add(method,'p','Catalog version: '+CATALOG_VERSION+'. V3.0 staff evaluations average ten ratings; leadership evaluations average fifteen. Ratings are whole numbers from 1 to 5 and results round to two decimal places.');
-  add(method,'p','Legacy evaluations keep their original weighted scores. The new catalogs are reference-only until a versioned server-side save contract is activated.');
+  add(method,'p','Legacy evaluations keep their original weighted scores. V3.0 evaluations use the active versioned server-side save contract, which preserves the original criteria and personnel snapshots and calculates scores on the server.');
   add(method,'p','Quick Evaluation criteria, leadership performance descriptions and unsupported departmental mappings still require source recovery. The 30 comprehensive staff criterion descriptions were recovered from V2.0. No automatic assessment creation or access grants occur here.');
 }
