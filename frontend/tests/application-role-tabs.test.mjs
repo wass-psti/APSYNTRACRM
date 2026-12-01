@@ -84,8 +84,8 @@ test('CRM shell replaces both global placement points with an application-local 
   assert.match(app, /function currentNativeRoleTabModule\(\)/);
   assert.match(app, /function syncApplicationRoleTabs\(shellElement\)/);
   assert.match(app, /syncApplicationRoleTabs\(shellElement\)/);
-  assert.match(app, /data-application-role-tabs/);
-  assert.match(app, /data-application-role-panel="roles"/);
+  assert.match(app, /nav\.dataset\.applicationRoleTabs='true'/);
+  assert.match(app, /rolePanel\.dataset\.applicationRolePanel='roles'/);
   assert.match(app, /data-application-role-tab/);
   assert.match(app, /aria-selected/);
   assert.match(app, /ArrowLeft.*ArrowRight.*Home.*End/);
