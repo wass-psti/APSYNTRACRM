@@ -125,13 +125,13 @@ await pick('#create-next').click();
 await pick('input[name=title]').fill('Synthetic POS failure ticket');
 await pick('textarea[name=description]').fill('Synthetic report with sufficient details and a reproducible issue.');
 await pick('select[name=reportingChannel]').selectOption({index:1});
-await pick('.source-review-details summary').click();
+assert.equal(await pick('.source-create-panel details, [name=handoverFlag], .source-step-shortcuts').count(),0);
 assert.equal(await pick('[data-create-stage="2"]:visible').count(),1);
 assert.equal(await pick('.source-step-progress li.current').count(),1);
 assert.equal(await pick('#source-step-progress button[aria-current="step"]').count(),1);
 assert.equal(await pick('#create-submit').isEnabled(),true);
 assert.equal(await pick('#create-submit:visible').count(),1);
-await page.screenshot({path:artifacts+'/ft-ui08-wizard-review.png',fullPage:true});
+await page.screenshot({path:artifacts+'/ft-ui08-wizard-issue-details.png',fullPage:true});
 
 await pick('.ft-navigation a').filter({hasText:'Ticket Queue'}).click();
 await pick('.ft-ticket-card').first().waitFor();

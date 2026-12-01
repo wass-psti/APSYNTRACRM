@@ -8,13 +8,14 @@ import {makeTicketDraft, normalizeTicketDraftState} from '../fueltrans/ticket-dr
 const member={workspace_id:'11111111-1111-4111-8111-111111111111',role:'admin',enabled:true,status:'active'};
 const draft={client:'UNIOIL',stationId:'UNI-001',stationName:'Airport Road',category:'Station Assistance',systemType:'POS',priority:'High',impactLevel:'Minor Degradation',title:'Terminal is offline',description:'The terminal cannot connect after restarting.',reportingChannel:'Phone Call'};
 
-test('exactly three named stages retain the contact, review and evidence controls',()=>{
+test('exactly three named stages retain reference fields and evidence, without legacy controls',()=>{
  assert.deepEqual(SOURCE_CREATE_STEPS,['Client & Location','Classification','Issue Details']);
  const markup=renderCreateTicketForm({forced:null,localInfo:{shift:'Shift A',operationalDate:'2026-12-01',nearBoundary:false}});
  assert.equal((markup.match(/data-create-stage=/g)||[]).length,3);
- for(const field of Object.keys(draft).concat(['contactName','contactPhone','errorCode','handoverFlag','escalationJustification','affectedTransactions','downtimeMinutes','affectedTerminals']))assert.ok(markup.includes(`name="${field}"`),field);
+ for(const field of Object.keys(draft).concat(['escalationJustification','affectedTransactions','downtimeMinutes','affectedTerminals']))assert.ok(markup.includes(`name="${field}"`),field);
  assert.match(markup,/id="create-submit" disabled hidden/);
- assert.match(markup,/id="source-create-review"/);
+ assert.doesNotMatch(markup,/<details\b|<summary\b|source-step-shortcuts|name="(?:contactName|contactPhone|errorCode|handoverFlag)"/);
+ assert.equal((markup.match(/data-go-step=/g)||[]).length,3);
  assert.match(markup,/id="create-evidence-files"/);
 });
 
@@ -66,4 +67,12 @@ test('client membership remains locked to its own logo and payload scope',()=>{
  assert.equal((markup.match(/data-client-choice=/g)||[]).length,1);
  assert.match(markup,/data-client-choice="PETRON"[^>]*disabled/);
  assert.throws(()=>validateSourceTicketDraft(draft,{...member,role:'petron'}),/Client does not match/);
+});
+
+test('simplified form defaults to unflagged handover and no reporter metadata',()=>{
+ const valid=validateSourceTicketDraft(draft,member);
+ const row=buildSourceTicketRecord(valid,member,{id:'22222222-2222-4222-8222-222222222222',email:'qa@example.test'},{id:'ticket-test',now:'2026-12-01T10:00:00Z'});
+ assert.equal(row.payload.handoverFlag,false);
+ assert.equal(row.payload.handoverFlaggedAt,null);
+ assert.equal(row.payload.issueDetails,draft.description);
 });
