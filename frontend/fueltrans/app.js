@@ -1,7 +1,7 @@
 import {renderBoardLoading} from '../board/presentation/loading.js';
 import {select,verifiedUser,signOut,clearSession,insertTicket,listTickets,countTickets,readTicket,readCollection,updateTicket,markNotificationRead,readBugDraftState,saveBugDraftState,readAllTicketsForSnapshot,countAllTicketsForSnapshot,updateFuelTransMembership,submitSharedIssue,readSharedIssues,triageSharedIssue,readTrustedTicketHistory,readFreshFuelTransMembership,readTicketDraftState,saveTicketDraftState,findActiveTicketDuplicates} from './supabase-client.js';
 import {canTransition,canClaim,canAcceptAssigned,canHandover,canArchive,canOperate,mayReadAdministration,buildChange} from './workflow-domain.js';
-import {FUELTRANS_ROLES,MEMBER_STATUSES,validateMembershipChange,canDelegate,buildDelegation} from './membership-domain.js';
+import {FUELTRANS_ROLES,MEMBER_STATUSES,validateMembershipChange,usesCentralMembershipAccess,membershipFormAccess,canDelegate,buildDelegation} from './membership-domain.js';
 import {listEvidence,uploadEvidence,signedEvidenceUrl} from './storage-client.js';
 import {BUG_SEVERITIES,BUG_STATUSES,LOGO_CATALOG,missingSharedIssueSchema,validateBugDraft,normalizeBugState,makeBugDraft,findBug,replaceBug} from './support-domain.js';
 import {collectReadOnlySnapshot,snapshotSha256} from './export-domain.js';
@@ -838,7 +838,7 @@ async function auxiliary(route,revision){
  if(route==='users')extra.order='updated_at.desc';
  const rows=await readCollection(table,ws,{selectFields:fields,page:pg,limit,extra});if(revision!==viewRevision)return;
  const rendered=rows.map(x=>{
-  if(route==='users')return `<tr><td>${h(x.display_name||x.user_id)}${x.user_id===state.user.id?' (you)':''}</td><td>${h(x.email||'—')}</td><td colspan="3">${x.user_id===state.user.id?`<span class="muted">${h(x.role)} · Your own membership cannot be edited here.</span>`:`<form class="member-edit" data-user-id="${h(x.user_id)}"><label>Role<select name="role">${FUELTRANS_ROLES.map(r=>`<option value="${h(r)}" ${r===x.role?'selected':''}>${h(r)}</option>`).join('')}</select></label><label>Client<select name="client_code"><option value="">None</option>${CLIENTS.map(c=>`<option value="${h(c)}" ${c===x.client_code?'selected':''}>${h(c)}</option>`).join('')}</select></label><label>Status<select name="status">${MEMBER_STATUSES.map(v=>`<option value="${v}" ${v===x.status?'selected':''}>${v}</option>`).join('')}</select></label><label class="member-enabled"><input type="checkbox" name="enabled" ${x.enabled?'checked':''}> Enabled</label><button type="submit">Save</button></form>`}</td></tr>`;
+  if(route==='users')return `<tr><td>${h(x.display_name||x.user_id)}${x.user_id===state.user.id?' (you)':''}</td><td>${h(x.email||'—')}</td><td colspan="3">${x.user_id===state.user.id?`<span class="muted">${h(x.role)} · Your own membership cannot be edited here.</span>`:`<form class="member-edit" data-user-id="${h(x.user_id)}"><label>Role<select name="role">${FUELTRANS_ROLES.map(r=>`<option value="${h(r)}" ${r===x.role?'selected':''}>${h(r)}</option>`).join('')}</select></label><label>Client<select name="client_code"><option value="">None</option>${CLIENTS.map(c=>`<option value="${h(c)}" ${c===x.client_code?'selected':''}>${h(c)}</option>`).join('')}</select></label><label data-domain-access-status>Status<select name="status">${MEMBER_STATUSES.map(v=>`<option value="${v}" ${v===x.status?'selected':''}>${v}</option>`).join('')}</select></label><label class="member-enabled" data-domain-access-enabled><input type="checkbox" name="enabled" ${x.enabled?'checked':''}> Enabled</label><span class="muted" data-central-access-note style="display:none">${x.enabled&&x.status==='active'?'Access granted':'No access'} · Managed in Native Application Access</span><button type="submit">Save</button></form>`}</td></tr>`;
   if(route==='sessions')return `<tr><td>${h(x.user_id)}</td><td>${h(friendlyTime(x.created_at))}</td><td>${h(friendlyTime(x.last_activity))}</td><td>${h(x.terminated_at?'Terminated':'Recorded')}</td></tr>`;
   if(route==='audit')return `<tr><td>${h(x.actor_user_id||'—')}</td><td>${h(x.event_type||'—')}</td><td>${h(x.action||'—')}</td><td>${h(friendlyTime(x.occurred_at))}</td></tr>`;
   return `<tr><td>${h(x.message)}</td><td>${h(x.ticket_id||'—')}</td><td>${h(friendlyTime(x.created_at))}</td><td>${x.read_at?'Read':x.recipient_user_id===state.user.id?`<button type="button" class="secondary" data-notification="${h(x.id)}">Mark read</button>`:'Unread'}</td></tr>`;
@@ -847,19 +847,35 @@ async function auxiliary(route,revision){
  layout(`${pageHeader(title,'Server-scoped records; access is controlled by Supabase RLS.')}<div class="panel"><div class="table-wrap"><table><thead><tr>${head.map(x=>`<th>${h(x)}</th>`).join('')}</tr></thead><tbody>${rendered||`<tr><td colspan="${head.length}" class="empty">No accessible records.</td></tr>`}</tbody></table></div><div class="pager"><button class="secondary" id="aux-prev" ${pg===0?'disabled':''}>← Previous</button><span>Page ${pg+1}</span><button class="secondary" id="aux-next" ${rows.length<limit?'disabled':''}>Next →</button></div></div>`);
  document.getElementById('aux-prev').onclick=()=>{state.viewPage=Math.max(0,state.viewPage-1);go(route);};
  document.getElementById('aux-next').onclick=()=>{state.viewPage++;go(route);};
- if(route==='users')for(const form of document.querySelectorAll('.member-edit'))form.onsubmit=async e=>{
+ if(route==='users')for(const form of document.querySelectorAll('.member-edit')){
+  const target=rows.find(x=>x.user_id===form.dataset.userId);
+  const readForm=()=>({role:form.elements.role.value,client_code:form.elements.client_code.value,
+   status:form.elements.status.value,enabled:form.elements.enabled.checked});
+  const syncAccess=()=>{
+   const central=usesCentralMembershipAccess(target,readForm());
+   form.querySelector('[data-domain-access-status]').style.display=central?'none':'';
+   form.querySelector('[data-domain-access-enabled]').style.display=central?'none':'';
+   form.querySelector('[data-central-access-note]').style.display=central?'':'none';
+   form.elements.status.disabled=central;form.elements.enabled.disabled=central;
+   if(central){form.elements.status.value=target.status;form.elements.enabled.checked=target.enabled;}
+  };
+  form.elements.role.addEventListener('change',syncAccess);
+  form.elements.client_code.addEventListener('change',syncAccess);
+  syncAccess();
+  form.onsubmit=async e=>{
   e.preventDefault();if(state.busy)return;
-  const target=rows.find(x=>x.user_id===form.dataset.userId);const submit=form.querySelector('button[type=submit]');submit.disabled=true;state.busy=true;
+  const submit=form.querySelector('button[type=submit]');submit.disabled=true;state.busy=true;
   try{
    if(state.active?.workspace_id!==ws)throw Error('Workspace changed.');
    const freshAdmin=await readFreshFuelTransMembership(ws,state.user.id);
    if(!mayReadAdministration(freshAdmin))throw Error('Administrator authorization is no longer active.');
-   const changes=validateMembershipChange(freshAdmin,target,{role:form.elements.role.value,client_code:form.elements.client_code.value,status:form.elements.status.value,enabled:form.elements.enabled.checked},state.user.id);
+   const changes=validateMembershipChange(freshAdmin,target,membershipFormAccess(target,readForm()),state.user.id);
    if(!confirm(`Update FuelTrans membership of ${target.display_name||target.email||target.user_id}?`))return;
    await updateFuelTransMembership({workspaceId:ws,userId:target.user_id,expectedUpdatedAt:target.updated_at,changes});
    await go('users');say('Membership change saved.');
   }catch(err){say(err.message);}finally{state.busy=false;if(submit.isConnected)submit.disabled=false;}
- };
+  };
+ }
  if(route==='notifications')for(const btn of document.querySelectorAll('[data-notification]'))btn.onclick=async()=>{btn.disabled=true;try{await markNotificationRead(ws,btn.dataset.notification,state.user.id);await go(route);}catch(e){btn.disabled=false;say(e.message);}};
 }
 function reportRowsTable(head,rows,empty='No matching records in the visible workspace.'){

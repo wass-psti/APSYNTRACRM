@@ -5,6 +5,18 @@ export const FUELTRANS_ROLES=Object.freeze(['admin','fueltrans','watchdog_employ
 export const MEMBER_STATUSES=Object.freeze(['active','inactive','suspended','pending']);
 const UUID=/^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
 export function validUuid(value){return typeof value==='string'&&UUID.test(value);}
+// Ordinary active/inactive access is centrally managed. Preserve the existing
+// domain editor for client-scoped and exceptional membership lifecycle states.
+export function usesCentralMembershipAccess(target,form=target){
+ const ordinary=m=>Boolean(m&&FUELTRANS_ROLES.includes(m.role)&&
+  !CLIENTS.includes(m.role.toUpperCase())&&!String(m.client_code??'').trim());
+ return ordinary(target)&&ordinary(form)&&
+  ((target.status==='active'&&target.enabled===true)||(target.status==='inactive'&&target.enabled===false));
+}
+export function membershipFormAccess(target,form){
+ return usesCentralMembershipAccess(target,form)?
+  {...form,status:target.status,enabled:target.enabled}:form;
+}
 export function validateMembershipChange(admin,target,form,actorId){
  if(!mayReadAdministration(admin)||!target||!validUuid(target.workspace_id)||target.workspace_id!==admin.workspace_id||!validUuid(target.user_id))throw Error('Admin membership and same-workspace target required.');
  if(target.user_id===actorId)throw Error('Editing your own administrator membership is disabled here.');
