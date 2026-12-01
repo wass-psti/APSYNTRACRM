@@ -1,4 +1,5 @@
 import {WORK_MANAGEMENT_WORKSPACE_ID} from '../../../workspace-identity.js';
+import {employeeProfileInput,employeeProfilePatch} from '../domain/employee-profile.js';
 const ROLES=['admin','supervisor','employee'];
 function requireEmployee(row, workspaceId) {
   if(!row||typeof row.id!=='string'||!row.id||row.workspace_id!==workspaceId||
@@ -19,7 +20,7 @@ function requireRows(rows, workspaceId, employeeIds, ownId=null) {
   }
   return rows;
 }
-// Both deployed snapshot endpoints take zero arguments. Never call a write RPC.
+// Snapshot reads and employee writes use the existing deployed RPCs.
 export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=auth?.userId}) {
   if(workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID||!userId||!auth?.isSignedIn||
      auth.userId!==userId||typeof api?.rpc!=='function')
@@ -34,14 +35,15 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
     if(result?.schemaVersion!==2)throw Error('Unsupported evaluation snapshot.');
     return result;
   }
-  return {
-    async load(){
+  let latest=null,writing=false;
+  async function load(){
+      latest=null;
       const personal=await call('employee_evaluation_my_snapshot');
       const employee=requireEmployee(personal.employee,workspaceId);
       if(!employee.active)throw Error('Employee directory mapping is inactive.');
       const own=requireRows(personal.evaluations,workspaceId,new Set([employee.id]),employee.id);
       if(employee.role==='employee')
-        return {scope:'personal',actor:employee,employees:[employee],evaluations:own,settings:null};
+        return latest={scope:'personal',actor:employee,employees:[employee],evaluations:own,settings:null};
       const management=await call('employee_evaluation_management_snapshot');
       const actor=requireEmployee(management.actor,workspaceId);
       if(actor.id!==employee.id||actor.role!==employee.role||!actor.active||
@@ -59,8 +61,26 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
       // Supervisor management snapshot excludes their own evaluations.
       const all=new Map(own.map(row=>[row.id,row]));
       for(const row of evaluations)all.set(row.id,row);
-      return {scope:actor.role==='admin'?'management':'team',actor,employees,
+      return latest={scope:actor.role==='admin'?'management':'team',actor,employees,
         evaluations:[...all.values()],settings:Object.keys(settings).length?settings:null};
     }
-  };
+  async function save(employee,values){
+    checkSession();
+    if(writing||latest?.scope!=='management')throw Error('Refresh the management directory before saving.');
+    const existing=employee&&latest.employees.find(row=>row.id===employee.id);
+    if(employee&&(!existing||existing.revision!==employee.revision))throw Error('EMPLOYEE_EVAL_REVISION_CONFLICT');
+    const payload=employee?employeeProfilePatch(existing,values):employeeProfileInput(values,true);
+    if(employee&&Object.keys(payload).length===1)return existing;
+    const priorIds=new Set(latest.employees.map(row=>row.id));
+    writing=true;latest=null;
+    try{
+      const result=await api.rpc(employee?'employee_evaluation_update_employee':'employee_evaluation_create_employee',
+        employee?{p_id:existing.id,p_patch:payload}:{p_input:payload},{requestKind:'mutation',retryUnauthorized:false});
+      checkSession();
+      const saved=requireEmployee(result,workspaceId);
+      if(!Number.isSafeInteger(saved.revision)||saved.revision<1||(employee&&(saved.id!==existing.id||saved.revision!==existing.revision+1))||(!employee&&(priorIds.has(saved.id)||saved.revision!==1||saved.role!=='employee')))throw Error('Unconfirmed employee write response.');
+      return saved;
+    }finally{writing=false;}
+  }
+  return {load,save};
 }

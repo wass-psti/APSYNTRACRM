@@ -111,3 +111,58 @@ test('supervisor team excludes self while personal history remains available',as
  assert.equal(employeeHistory(snapshot,supervisor.id)[0].id,'own');
  assert.equal(directoryMetrics({...snapshot,employees:[supervisor]}).employees,0);
 });
+
+test('directory writes use existing RPCs, revision and narrow fields',async()=>{
+ const context=fixture(),actor={...employee,revision:1},staff={...second,revision:3},calls=[];
+ context.api.rpc=async(name,args,options)=>{
+  calls.push({name,args,options});
+  if(name.endsWith('my_snapshot'))return {schemaVersion:2,employee:actor,evaluations:[]};
+  if(name.endsWith('management_snapshot'))return {schemaVersion:2,actor,employees:[actor,staff],evaluations:[],settings:{}};
+  return name.endsWith('create_employee')?{...staff,id:'new',revision:1}:{...staff,revision:4};
+ };
+ const repo=createEmployeeEvaluationRepository(context);
+ const values={name:' Fixture Staff ',employeeCode:'CODE',email:'staff@example.invalid',jobTitle:'Engineer',department:'Engineering',supervisorId:actor.id,active:true,role:'admin',auth_user_id:'foreign'};
+ await assert.rejects(repo.save(null,values),/Refresh/);
+ await repo.load();await repo.save(null,values);
+ assert.deepEqual(calls.at(-1).args,{p_input:{name:'Fixture Staff',employeeCode:'CODE',email:'staff@example.invalid',jobTitle:'Engineer',department:'Engineering',supervisorId:actor.id,active:true,role:'employee'}});
+ assert.equal(calls.at(-1).options.retryUnauthorized,false);
+ await assert.rejects(repo.save(null,values),/Refresh/);
+ await repo.load();await repo.save(staff,values);
+ assert.deepEqual(calls.at(-1).args,{p_id:staff.id,p_patch:{revision:3,jobTitle:'Engineer',department:'Engineering',supervisorId:actor.id}});
+});
+test('inactive directory filtering is management only and metrics remain active-only',()=>{
+ const snapshot={scope:'management',actor:employee,employees:[employee,{...second,active:false}],evaluations:[]};
+ assert.equal(filterEmployees(snapshot,'','','inactive').length,1);
+ assert.equal(filterEmployees(snapshot,'','','all').length,2);
+ assert.equal(directoryMetrics(snapshot).employees,1);
+ assert.equal(filterEmployees({...snapshot,scope:'personal'},'','','all').length,1);
+});
+
+test('ordinary employee and supervisor cannot invoke directory write methods',async()=>{
+ for(const role of ['employee','supervisor']){
+  const actor={...employee,role,revision:1};const context=fixture();let writes=0;
+  context.api.rpc=async name=>{
+   if(name.endsWith('my_snapshot'))return {schemaVersion:2,employee:actor,evaluations:[]};
+   if(name.endsWith('management_snapshot'))return {schemaVersion:2,actor,employees:[actor],evaluations:[],settings:{}};
+   writes++;throw Error('Unexpected write');
+  };
+  const repo=createEmployeeEvaluationRepository(context);await repo.load();
+  await assert.rejects(repo.save(null,{name:'Synthetic',active:true}),/Refresh/);assert.equal(writes,0);
+ }
+});
+test('duplicate supervisor descendants and stale or failed writes are not retried',async()=>{
+ const {supervisorOptions}=await import('../apps/EmployeeEvaluation/domain/employee-profile.js');
+ const descendants=[{...employee,revision:1},{...second,role:'supervisor',supervisor_id:employee.id},{...second,id:'e3',role:'supervisor',supervisor_id:'e2'},{...employee,id:'e4'}];
+ assert.deepEqual(supervisorOptions(descendants,employee.id).map(row=>row.id),['e4']);
+ const context=fixture();const actor={...employee,revision:1};let writes=0;
+ context.api.rpc=async name=>{
+  if(name.endsWith('my_snapshot'))return {schemaVersion:2,employee:actor,evaluations:[]};
+  if(name.endsWith('management_snapshot'))return {schemaVersion:2,actor,employees:[actor],evaluations:[],settings:{}};
+  writes++;throw Object.assign(Error('Unconfirmed write'),{mayHaveCommitted:true});
+ };
+ const repo=createEmployeeEvaluationRepository(context);await repo.load();
+ const values={name:'Changed',active:true,department:'engineering'};
+ await assert.rejects(repo.save({...actor,revision:0},values),/REVISION_CONFLICT/);
+ assert.equal(writes,0);await assert.rejects(repo.save(actor,values),/Unconfirmed/);
+ await assert.rejects(repo.save(actor,values),/Refresh/);assert.equal(writes,1);
+});
