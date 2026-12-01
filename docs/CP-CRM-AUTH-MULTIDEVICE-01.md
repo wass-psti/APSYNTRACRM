@@ -24,7 +24,7 @@ The production Supabase Dashboard Authentication → Sessions page was inspected
 | Time-box user sessions | Never |
 | Inactivity timeout | Never |
 | Detect and revoke potentially compromised refresh tokens | Enabled |
-| Numeric refresh-token reuse interval | Not independently readable from the available dashboard context |
+| Numeric refresh-token reuse interval | Project value not independently readable; Supabase documents a 10-second default |
 | Numeric access-token lifetime | Not independently readable from the available dashboard context |
 
 The single-session-per-user setting is not enabled. The configured time-box and inactivity controls do not explain periodic session termination.
@@ -89,6 +89,8 @@ The repository pins @supabase/auth-js 2.119.2. Its bundled provider already impl
 - Transient refresh retry handling.
 
 Separate devices have separate browser storage and do not share a browser lock or BroadcastChannel. Each successful password sign-in receives its own Supabase session and refresh-token chain.
+
+Supabase documents a 10-second default refresh-token reuse interval. Reuse outside the permitted interval can terminate the affected session's refresh-token family. The production dashboard field did not expose the effective numeric project value, so the documented default is not treated as proof of the configured value. Each device's separate Auth session should have its own refresh-token family; a refresh race within one session should not by itself revoke the other independent device sessions.
 
 No refresh_token_already_used errors were observed in the sampled production logs. The current evidence does not justify replacing the SDK, adding another refresh scheduler, disabling reuse detection, or changing the refresh-token reuse interval.
 
@@ -205,3 +207,8 @@ The production single-session setting is disabled. Current evidence does not dem
 A genuine three-client GoTrue acceptance is included in CI to prove that independent server-side sessions survive concurrent refreshes and a local logout, while explicit global logout still revokes all sessions.
 
 The original historical incident cannot be attributed exclusively to the global logout defect without user/device-level event correlation. The correction removes that verified failure path; final hosted acceptance is still required before closure.
+
+
+## Reference
+
+Supabase Auth session lifecycle, single-session controls, JWT session IDs, and refresh-token reuse detection: https://supabase.com/docs/guides/auth/sessions
