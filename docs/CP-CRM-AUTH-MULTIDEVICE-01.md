@@ -166,8 +166,8 @@ The script refuses to run unless the CI, localhost GoTrue, and disposable Postgr
 
 ### 3.3 CI integration
 
-- The dedicated implementation branch is included in the existing frontend validation workflow.
-- The disposable real-GoTrue workflow now runs for this branch and for pull requests touching the Auth implementation or acceptance script.
+- The existing frontend validation workflow is manually dispatchable from the implementation branch; the branch was deliberately not added to its automatic push list.
+- The disposable real-GoTrue workflow has a pull-request path filter covering the changed Auth implementation and acceptance script, plus manual dispatch.
 - The existing GoTrue version, PostgreSQL fixture, and other workspace acceptance steps are preserved.
 - No production Auth credentials or user identities are used.
 
@@ -198,7 +198,19 @@ The implementation is not certified complete until the following are evidenced:
 - [ ] Existing signed-in browser session remains intact after deployment.
 - [ ] No production Auth setting or session was modified during acceptance.
 
-## 6. Current technical conclusion
+## 6. CI execution blocker
+
+At the latest repository inspection, GitHub's repository Actions permissions endpoint returned:
+
+`{"enabled":false,"sha_pinning_required":false}`
+
+The repository has zero registered self-hosted runners. The two manually dispatched validation runs (IDs `46557815990` and `46557820492`) remained queued with no jobs, and the PR check rollup exposed only the unrelated Supabase Preview check as skipped.
+
+This is a repository-level Actions configuration issue, not a failed test result. The frontend validation workflow is configured for manual dispatch; the GoTrue workflow is configured for pull requests and manual dispatch. Neither has produced acceptance evidence while Actions are disabled.
+
+Re-enabling repository Actions would affect the repository's workflow execution capability beyond this implementation and could activate unrelated CI/CD or maintenance workflows. No repository Actions setting was changed. Explicit repository-owner authorization is required before enabling it. Once authorized, rerun both acceptance workflows against the current PR head SHA, require successful completion, then merge and verify the existing production delivery path.
+
+## 7. Current technical conclusion
 
 The confirmed defect is the global default used by ordinary application logout. The implementation now makes local sign-out the default and requires explicit global scope for account-wide revocation.
 
