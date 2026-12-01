@@ -1,49 +1,140 @@
-// Source-derived criterion titles only. Descriptions and indicators remain outstanding.
-// Stable IDs are scoped to the catalog version; unsupported departments have no fallback.
+// Original blueprint IDs are retained. Department scope distinguishes reused IDs.
+// Leadership titles were supplied without IDs; index IDs are explicit and version-scoped.
+// Descriptions/indicators and the seven Quick Evaluation criteria remain unverified.
 export const CATALOG_VERSION = 'v3-title-catalog-1';
 const departments = {
   "ENG": [
-    "Technical Competence & Engineering Skills",
-    "Fieldwork Execution & Commissioning Skills",
-    "Documentation & Reporting",
-    "Team Coordination & Client Interaction",
-    "Initiative & Professional Attitude"
+    [
+      "tech_competence",
+      "Technical Competence & Engineering Skills"
+    ],
+    [
+      "fieldwork",
+      "Fieldwork Execution & Commissioning Skills"
+    ],
+    [
+      "documentation",
+      "Documentation & Reporting"
+    ],
+    [
+      "team_client",
+      "Team Coordination & Client Interaction"
+    ],
+    [
+      "initiative",
+      "Initiative & Professional Attitude"
+    ]
   ],
   "FIN": [
-    "Financial Accuracy & Compliance",
-    "Timeliness of Financial Deliverables",
-    "Documentation, Filing & Record Integrity",
-    "Cross-Department Coordination",
-    "Ethical Standards & Confidentiality"
+    [
+      "accuracy",
+      "Financial Accuracy & Compliance"
+    ],
+    [
+      "timeliness",
+      "Timeliness of Financial Deliverables"
+    ],
+    [
+      "documentation",
+      "Documentation, Filing & Record Integrity"
+    ],
+    [
+      "coordination",
+      "Cross-Department Coordination"
+    ],
+    [
+      "ethics",
+      "Ethical Standards & Confidentiality"
+    ]
   ],
   "HR": [
-    "HR & Administrative Compliance",
-    "Employee Support & Responsiveness",
-    "Documentation, Memos & Policy Management",
-    "Organizational Management",
-    "Confidentiality & Ethics"
+    [
+      "hr_compliance",
+      "HR & Administrative Compliance"
+    ],
+    [
+      "support",
+      "Employee Support & Responsiveness"
+    ],
+    [
+      "documentation",
+      "Documentation, Memos & Policy Management"
+    ],
+    [
+      "organization",
+      "Organizational Management"
+    ],
+    [
+      "confidentiality",
+      "Confidentiality & Ethics"
+    ]
   ],
   "ML": [
-    "Procurement Efficiency",
-    "Inventory & Warehouse Management",
-    "Delivery & Logistics Execution",
-    "Coordination with Engineering & Finance",
-    "Work Ethics & Reliability"
+    [
+      "procurement",
+      "Procurement Efficiency"
+    ],
+    [
+      "inventory",
+      "Inventory & Warehouse Management"
+    ],
+    [
+      "delivery",
+      "Delivery & Logistics Execution"
+    ],
+    [
+      "coordination",
+      "Coordination with Engineering & Finance"
+    ],
+    [
+      "ethics",
+      "Work Ethics & Reliability"
+    ]
   ],
   "SALES": [
-    "Sales Performance & Target Achievement",
-    "Technical Understanding of Automation Products",
-    "Proposal Preparation & Presentation Quality",
-    "Customer Service & Client Interaction",
-    "Market Development & Initiative"
+    [
+      "performance",
+      "Sales Performance & Target Achievement"
+    ],
+    [
+      "technical",
+      "Technical Understanding of Automation Products"
+    ],
+    [
+      "proposals",
+      "Proposal Preparation & Presentation Quality"
+    ],
+    [
+      "customer",
+      "Customer Service & Client Interaction"
+    ],
+    [
+      "market",
+      "Market Development & Initiative"
+    ]
   ]
 };
 const universal = [
-  "Attendance & Reliability",
-  "Compliance with Company Policies",
-  "Teamwork & Collaboration",
-  "Communication Skills",
-  "Problem-Solving Ability & Initiative"
+  [
+    "attendance",
+    "Attendance & Reliability"
+  ],
+  [
+    "compliance",
+    "Compliance with Company Policies"
+  ],
+  [
+    "teamwork",
+    "Teamwork & Collaboration"
+  ],
+  [
+    "communication",
+    "Communication Skills"
+  ],
+  [
+    "problem_solving",
+    "Problem-Solving Ability & Initiative"
+  ]
 ];
 const leadership = [
   "Leadership Capability & Influence",
@@ -63,15 +154,13 @@ const leadership = [
   "Initiative, Innovation & Continuous Process Improvement"
 ];
 
-function criteria(prefix, titles) {
-  return titles.map((title, index) => ({id: prefix + '-' + (index + 1), title}));
+function criteria(entries, scope) {
+  return entries.map(([id,title])=>({id,title,scope}));
 }
-
 export function getStaffCriteria(departmentId) {
   if (!Object.hasOwn(departments, departmentId)) return null;
-  return [...criteria('staff-' + departmentId, departments[departmentId]), ...criteria('staff-universal', universal)];
+  return [...criteria(departments[departmentId], departmentId), ...criteria(universal, 'universal')];
 }
-
 export function getLeadershipCriteria() {
-  return criteria('leadership', leadership);
+  return leadership.map((title,index)=>({id:'leadership-'+(index+1),title,scope:'leadership'}));
 }
