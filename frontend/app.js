@@ -2667,18 +2667,7 @@ function render(){
  if(state.view!=='fm1')fm1Module?.unmountFm1Application();
  preserveTimeTrackerLogExpansion();
  captureTradeLinkTabMotion(root);
- if(state.view==='board'){
-  shell(boardPage());
-  const leaveHost=root.querySelector('#tt-lrm-host');
-  if(leaveHost){
-   const scope={userId:state.context?.user_id,workspaceId:state.context?.workspace_id};
-   const isCurrent=()=>auth.isSignedIn===true&&auth.userId===scope.userId&&
-    state.context?.user_id===scope.userId&&state.context?.workspace_id===scope.workspaceId&&
-    !state.workspaceTransitionPending&&state.view==='board'&&state.tab==='attendance'&&
-    state.ttView==='leave'&&state.ttAttendance?.status==='VERIFIED_READ'&&!isSharedOjtActor();
-   if(isCurrent())void mountLeaveManager(leaveHost,{api:db,scope,isCurrent});
-  }
- }
+ if(state.view==='board')shell(boardPage());
  else if(state.view==='acceptance'&&state.roleVerified===true)shell(renderPagesAcceptance({qaBoard:state.boards.find(b=>b.name===QA_BOARD_NAME),result:state.pagesAcceptance,running:state.pagesBusy,nativeResult:state.nativeAcceptance,nativeRunning:state.nativeBusy}));
  else if(state.view==='foundation'&&state.roleVerified===true)shell(renderFoundation({
    rows:state.foundationRows,loading:state.foundationBusy,provisioning:state.provisionBusy,
@@ -2738,6 +2727,17 @@ function render(){
  else if(state.view==='tradelink')shell(renderTradeLinkRouteUnavailable(state.error));
  else if(state.view==='settings')shell(settingsPage());
  else shell(overview());
+ if(state.view==='board'&&state.tab==='attendance'&&state.ttView==='leave'){
+  const leaveHost=root.querySelector('#tt-lrm-host');
+  if(leaveHost){
+   const scope={userId:state.context?.user_id,workspaceId:state.context?.workspace_id};
+   const isCurrent=()=>auth.isSignedIn===true&&auth.userId===scope.userId&&
+    state.context?.user_id===scope.userId&&state.context?.workspace_id===scope.workspaceId&&
+    !state.workspaceTransitionPending&&state.view==='board'&&state.tab==='attendance'&&
+    state.ttView==='leave'&&state.ttAttendance?.status==='VERIFIED_READ'&&!isSharedOjtActor();
+   if(isCurrent())void mountLeaveManager(leaveHost,{api:db,scope,isCurrent});
+  }
+ }
  if(state.view==='settings')root.querySelector('.settings-mobile-menu')?.insertAdjacentHTML('afterbegin',mobileAccountMarkup());
  if(state.view==='overview')void readMobileHomeClock();
  mountTradeLinkTabMotion(root);
@@ -11621,7 +11621,8 @@ async function action(name,button){
   state.ttView=next;
   saveTimeTrackerViewPreference(timeTrackerViewStorage(),timeTrackerWorkNoteScope()||{},next);
   // Hydrate secondary views before displaying controls that require full signed data.
-  const requiresDetail=!['clock','leave'].includes(next)&&state.ttAttendance?.ojtRoster?.mode!=='SHARED_LOGIN'&&state.ttAttendance?.clockOnly===true;
+  if(next==='leave'){render();break;}
+  const requiresDetail=next!=='clock'&&state.ttAttendance?.ojtRoster?.mode!=='SHARED_LOGIN'&&state.ttAttendance?.clockOnly===true;
   // Show the destination immediately while its first complete signed data is fetched.
   if(requiresDetail&&['log','employees'].includes(next))render();
   if(requiresDetail)await loadTimeTracker();
