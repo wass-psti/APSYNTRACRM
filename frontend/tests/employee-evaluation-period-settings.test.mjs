@@ -24,9 +24,15 @@ function fixture(settings=baseSettings){
       assert.ok(stored,'An existing period must be initialized.');
       if(args.p_patch.revision!==stored.revision) throw Error('EMPLOYEE_EVAL_REVISION_CONFLICT');
       const patch=args.p_patch;
-      stored={...stored,active_period:patch.activePeriod,evaluation_window:patch.evaluationWindow,
-        window_open_date:patch.windowOpenDate,window_close_date:patch.windowCloseDate,
-        grace_period_days:patch.gracePeriodDays,revision:stored.revision+1};
+      const columns = {
+        activePeriod:'active_period',evaluationWindow:'evaluation_window',
+        windowOpenDate:'window_open_date',windowCloseDate:'window_close_date',
+        gracePeriodDays:'grace_period_days'
+      };
+      for (const [key,column] of Object.entries(columns)) {
+        if (Object.hasOwn(patch,key)) stored[column] = patch[key];
+      }
+      stored.revision++;
       return {...stored};
     }
     throw Error('Unexpected RPC: '+name);
@@ -54,6 +60,11 @@ test('period validation matches deployed write contract and leaves unchanged per
   assert.throws(()=>readPeriodSettings(null),/not initialized/);
   assert.equal(readPeriodSettings({...baseSettings,window_open_date:'2027-01-01T00:00:00+00:00'}).windowOpenDate,
     '2027-01-01T00:00:00.000Z');
+  const previous={...baseSettings,window_open_date:'2027-01-01T00:00:12.123Z'};
+  assert.deepEqual(buildPeriodPatch(previous,{
+    activePeriod:'Changed',evaluationWindow:'Closed',windowOpenDate:'2027-01-01T00:00:12.123Z',
+    windowCloseDate:null,gracePeriodDays:'3'
+  }),{revision:4,activePeriod:'Changed'});
 });
 test('settings update uses existing RPC, optimistic revision and refreshed persistence',async()=>{
   const ctx=fixture(),repository=ctx.create();
