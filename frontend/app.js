@@ -216,6 +216,7 @@ import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
 import {FundTrackerNativeClient} from './fund-tracker-native.js';
 import {renderFundTrackerNative} from './fund-tracker-ui.js';
 import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,fundTrackerRecordHref} from './fund-tracker-application.js';
+import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js';
 import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js';
 import {isTimeTrackerHomeNoteRequired,createTimeTrackerWorkNoteDraft} from './time-tracker-offsite-note.js';
 import {mountTimeTrackerPixi,stopTimeTrackerPixi} from './time-tracker-pixi-scene.js';
@@ -2726,6 +2727,17 @@ function render(){
  else if(state.view==='tradelink')shell(renderTradeLinkRouteUnavailable(state.error));
  else if(state.view==='settings')shell(settingsPage());
  else shell(overview());
+ if(state.view==='board'&&state.tab==='attendance'&&state.ttView==='leave'){
+  const leaveHost=root.querySelector('#tt-lrm-host');
+  if(leaveHost){
+   const scope={userId:state.context?.user_id,workspaceId:state.context?.workspace_id};
+   const isCurrent=()=>auth.isSignedIn===true&&auth.userId===scope.userId&&
+    state.context?.user_id===scope.userId&&state.context?.workspace_id===scope.workspaceId&&
+    !state.workspaceTransitionPending&&state.view==='board'&&state.tab==='attendance'&&
+    state.ttView==='leave'&&state.ttAttendance?.status==='VERIFIED_READ'&&!isSharedOjtActor();
+   if(isCurrent())void mountLeaveManager(leaveHost,{api:db,scope,isCurrent});
+  }
+ }
  if(state.view==='settings')root.querySelector('.settings-mobile-menu')?.insertAdjacentHTML('afterbegin',mobileAccountMarkup());
  if(state.view==='overview')void readMobileHomeClock();
  mountTradeLinkTabMotion(root);
@@ -11596,8 +11608,9 @@ async function action(name,button){
      state.ttAttendance?.status!=='VERIFIED_READ')return;
   const next=button.dataset.target;
   if(state.ttAttendance?.ojtRoster?.mode==='SHARED_LOGIN'&&
-   (!state.ttOjtSelected||state.ttOjtSnapshot?.internId!==state.ttOjtSelected.id||['employees','team','gps'].includes(next)))return;
-  if(!['overview','clock','employees','log','reports','calendar','ot','hours','team','monitor','gps'].includes(next))return;
+   (!state.ttOjtSelected||state.ttOjtSnapshot?.internId!==state.ttOjtSelected.id||['employees','team','gps','leave'].includes(next)))return;
+  if(!['overview','clock','employees','log','reports','calendar','ot','leave','hours','team','monitor','gps'].includes(next))return;
+  if(next==='leave'&&isSharedOjtActor())return;
   if(next==='gps'&&state.roleVerified!==true&&state.ttAttendance.access?.moduleRole!=='Supervisor')return;
   if(next==='team'&&state.roleVerified!==true)return;
   if(next==='employees'&&!canViewTimeTrackerEmployees(state.ttAttendance.access))return;
@@ -11608,6 +11621,7 @@ async function action(name,button){
   state.ttView=next;
   saveTimeTrackerViewPreference(timeTrackerViewStorage(),timeTrackerWorkNoteScope()||{},next);
   // Hydrate secondary views before displaying controls that require full signed data.
+  if(next==='leave'){render();break;}
   const requiresDetail=next!=='clock'&&state.ttAttendance?.ojtRoster?.mode!=='SHARED_LOGIN'&&state.ttAttendance?.clockOnly===true;
   // Show the destination immediately while its first complete signed data is fetched.
   if(requiresDetail&&['log','employees'].includes(next))render();

@@ -30,7 +30,7 @@ const date=v=>v&&Number.isFinite(Date.parse(v))?
 const hrs=formatTimeTrackerDurationMs;
 const sections=[
  ['overview','Overview',true],['clock','Clock',true],['employees','Employees',true],['log','Log',true],
- ['ot','OT',true],['reports','Reports',true],['calendar','Calendar',true],
+ ['ot','OT',true],['leave','Leave',true],['reports','Reports',true],['calendar','Calendar',true],
  ['hours','My Hours',true],['team','Team',true],
  ['monitor','Monitor',true],['gps','GPS',true]
 ];
@@ -166,12 +166,12 @@ export function ownAttendanceCsv(records){
  return '\uFEFF'+rows.map(row=>row.map(safe).join(',')) .join('\r\n')+'\r\n';
 }
 
-function navigation(view,busy,bootstrapEligible=false,gpsEligible=false,employeesEligible=false){
+function navigation(view,busy,bootstrapEligible=false,gpsEligible=false,employeesEligible=false,leaveEligible=false){
  return '<nav class="tt-navigation fm1-tabs" aria-label="TimeTracker sections">'+
   '<div class="tt-navigation-scroll" role="tablist" aria-label="TimeTracker views">'+
   sections.filter(([key])=>(key!=='team'||bootstrapEligible===true)&&
    (key!=='gps'||gpsEligible===true)&&
-   (key!=='employees'||employeesEligible===true)).map(([key,label,enabled])=>
+   (key!=='employees'||employeesEligible===true)&&(key!=='leave'||leaveEligible===true)).map(([key,label,enabled])=>
    '<button type="button" role="tab" class="tt-nav-tab fm1-tab'+(view===key?' is-current is-active':'')+
    '" aria-selected="'+(view===key)+'" data-action="tt-tab" data-target="'+key+'"'+
    (!enabled||busy?' disabled aria-disabled="true"':'')+
@@ -775,14 +775,14 @@ export function renderTimeTrackerNative({
  const verified=result?.status==='VERIFIED_READ';
  const employeesEligible=verified&&canViewTimeTrackerEmployees(result.access);
  const selected=((view==='employees'&&!employeesEligible)||(view==='team'&&teamEligible!==true)||
-  (view==='gps'&&gpsEligible!==true))?'clock':
- ['overview','clock','employees','log','reports','calendar','ot','hours','team','monitor','gps'].includes(view)?view:'clock';
+  (view==='gps'&&gpsEligible!==true)||(view==='leave'&&(!verified||sharedOjt)))?'clock':
+ ['overview','clock','employees','log','reports','calendar','ot','leave','hours','team','monitor','gps'].includes(view)?view:'clock';
  const reference=referenceShell&&verified;
  const referencePage=reference&&['overview','reports','calendar','hours','monitor'].includes(selected);
  let html='<section class="tt-native" aria-label="TimeTracker attendance application"><div class="fm1-app tt-application" data-tt-view="'+selected+'" data-tt-application-root'+(reference?' data-tt-reference-shell':'')+'>'+
   (reference?'':head(verified?result.access:null,busy,selected))+
-  navigation(selected,busy,verified&&teamEligible===true,verified&&gpsEligible===true,employeesEligible)+
-  (referencePage||selected==='employees'||(verified&&['log','ot'].includes(selected))?'':applicationHeading(selected,busy,verified&&adminEligible,verified&&adminFullAccess)+((verified&&(selected==='log'||(selected==='clock'&&(ojtMode||(TT_LIVE_ATTENDANCE_WRITES_ACCEPTED&&result.access?.attendanceWritesAccepted===true)))))?'':notifications(verified,verified&&result.access?.attendanceWritesAccepted===true,busy)));
+  navigation(selected,busy,verified&&teamEligible===true,verified&&gpsEligible===true,employeesEligible,verified&&!sharedOjt)+
+  (referencePage||selected==='employees'||selected==='leave'||(verified&&['log','ot'].includes(selected))?'':applicationHeading(selected,busy,verified&&adminEligible,verified&&adminFullAccess)+((verified&&(selected==='log'||(selected==='clock'&&(ojtMode||(TT_LIVE_ATTENDANCE_WRITES_ACCEPTED&&result.access?.attendanceWritesAccepted===true)))))?'':notifications(verified,verified&&result.access?.attendanceWritesAccepted===true,busy)));
  if(busy&&verified&&selected==='clock')html+='<div class="tt-clock-sync-status" role="status" aria-live="polite">'+
   '<span class="tt-inline-spinner" aria-hidden="true"></span>Synchronizing signed attendance…</div>';
  if(error)html+='<div class="tt-feedback tt-feedback-error" role="alert">'+esc(error)+'</div>';
@@ -800,6 +800,7 @@ export function renderTimeTrackerNative({
  }
  if(ojtMode&&result.ojtSharedReadUnavailable&&['log','reports','calendar','ot'].includes(selected))
   html+='<p class="tt-muted" role="status">Shared records are unavailable. Only verified personal attendance is available; refresh to retry.</p>';
+ if(selected==='leave')html+='<section id="tt-lrm-host" class="tt-secondary-content" aria-label="Leave Request Manager"></section>';
  if(selected==='overview'){
   html+=referencePage?renderReferenceOverview(result,now,overviewFilters):renderTimeTrackerOverview({
   overview:result.overview,access:result.access,now,filters:overviewFilters
