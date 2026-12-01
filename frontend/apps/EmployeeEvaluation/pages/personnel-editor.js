@@ -1,5 +1,5 @@
 // Shared directory controls. No automatic enrollment or writes on load.
-export function showPersonnelEditor(container,directory,employees,repository,{onClose,onEmployeeChange,onDepartmentChange,isCurrent}){
+export function showPersonnelEditor(container,directory,employees,repository,{onClose,onEmployeeChange,onDepartmentChange,isCurrent,onBusy=()=>{}}){
  const doc=container.ownerDocument;
  const add=(parent,tag,text)=>{const el=doc.createElement(tag);if(text!==undefined)el.textContent=text;parent.append(el);return el;};
  const button=(parent,text,action)=>{const el=add(parent,'button',text);el.type='button';el.addEventListener('click',action);return el;};
@@ -63,12 +63,11 @@ export function showPersonnelEditor(container,directory,employees,repository,{on
  }
  async function mutate(operation,after){
   if(busy||!active())return;
-  busy=true;const prior=controls().map(el=>[el,el.disabled]);for(const [el] of prior)el.disabled=true;
+  busy=true;onBusy(true);const prior=controls().map(el=>[el,el.disabled]);for(const [el] of prior)el.disabled=true;
   let result,error;
   try{result=await operation();}catch(cause){error=cause;}
-  if(active())await after(result,error);
-  busy=false;
-  if(active())for(const [el,disabled] of prior)if(el.isConnected)el.disabled=disabled;
+  try{if(active())await after(result,error);}
+  finally{busy=false;onBusy(false);if(active())for(const [el,disabled] of prior)if(el.isConnected)el.disabled=disabled;}
  }
  async function renderDepartments(){
   if(busy||!active())return;
