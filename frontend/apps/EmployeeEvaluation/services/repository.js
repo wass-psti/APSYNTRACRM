@@ -71,13 +71,14 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
     if(employee&&(!existing||existing.revision!==employee.revision))throw Error('EMPLOYEE_EVAL_REVISION_CONFLICT');
     const payload=employee?employeeProfilePatch(existing,values):employeeProfileInput(values,true);
     if(employee&&Object.keys(payload).length===1)return existing;
+    const priorIds=new Set(latest.employees.map(row=>row.id));
     writing=true;latest=null;
     try{
       const result=await api.rpc(employee?'employee_evaluation_update_employee':'employee_evaluation_create_employee',
         employee?{p_id:existing.id,p_patch:payload}:{p_input:payload},{requestKind:'mutation',retryUnauthorized:false});
       checkSession();
       const saved=requireEmployee(result,workspaceId);
-      if(!Number.isSafeInteger(saved.revision)||saved.revision<1||(employee&&(saved.id!==existing.id||saved.revision!==existing.revision+1)))throw Error('Unconfirmed employee write response.');
+      if(!Number.isSafeInteger(saved.revision)||saved.revision<1||(employee&&(saved.id!==existing.id||saved.revision!==existing.revision+1))||(!employee&&(priorIds.has(saved.id)||saved.revision!==1||saved.role!=='employee')))throw Error('Unconfirmed employee write response.');
       return saved;
     }finally{writing=false;}
   }

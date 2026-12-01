@@ -18,12 +18,12 @@ export function showEmployeeEditor(container,snapshot,employee,onSave,onCancel){
  const department=field('Department','department',employee?.department);
  const suggestions=node(form,'datalist');suggestions.id='ee-directory-departments';department.setAttribute('list',suggestions.id);
  for(const label of [...new Set(snapshot.employees.map(row=>row.department?.trim()).filter(Boolean))].sort())node(suggestions,'option').value=label;
- const supervisor=node(node(fields,'label','Supervisor'),'select');supervisor.name='supervisorId';
+ const supervisor=node(node(fields,'label','Supervisor'),'select');supervisor.name='supervisorId';supervisor.setAttribute('aria-label','Supervisor');
  node(supervisor,'option','Unassigned').value='';
  for(const row of supervisorOptions(snapshot.employees,employee?.id))node(supervisor,'option',row.name+' · '+departmentLabel(row.department)).value=row.id;
  if(employee?.supervisor_id&&![...supervisor.options].some(o=>o.value===employee.supervisor_id))node(supervisor,'option','Existing supervisor (review required)').value=employee.supervisor_id;
  supervisor.value=employee?.supervisor_id??'';
- const status=node(node(fields,'label','Directory status'),'select');status.name='active';
+ const status=node(node(fields,'label','Directory status'),'select');status.name='active';status.setAttribute('aria-label','Directory status');
  node(status,'option','Active').value='true';node(status,'option','Inactive').value='false';status.value=String(employee?.active??true);
  if(employee?.id===snapshot.actor.id)status.disabled=true;
  const actions=node(form,'div');actions.className='ee-editor-actions';

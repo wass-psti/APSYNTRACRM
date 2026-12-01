@@ -22,11 +22,13 @@ export function mountEmployeeEvaluation(container,repository){
   async function saveEmployee(employee,values){
     if(saving||disposed)return;
     saving=true;find('refresh').disabled=true;find('add').disabled=true;
-    let saved=false,error=null;
-    try{await repository.save(employee,values);saved=true;}catch(cause){error=cause;}
+    let saved=null,error=null;
+    try{saved=await repository.save(employee,values);}catch(cause){error=cause;}
     if(disposed)return;
     closeEditor();const loaded=await refresh();if(disposed)return;
-    find('write-status').textContent=saved?(loaded?'Employee saved. Directory refreshed.':'Save returned successfully; directory reload failed. Refresh before editing.'):
+    const persisted=loaded&&saved&&snapshot.employees.find(row=>row.id===saved.id);
+    const matches=persisted&&persisted.revision===saved.revision&&['name','job_title','department','supervisor_id','active','employee_code','email','role'].every(key=>(persisted[key]??null)===(saved[key]??null));
+    find('write-status').textContent=saved?(matches?'Employee saved. Directory refreshed.':loaded?'Save returned successfully, but the refreshed record differs or is unavailable. Review before editing again.':'Save returned successfully; directory reload failed. Refresh before editing.'):
       employeeWriteMessage(error)+(loaded?' Directory refreshed.':' Directory reload failed; refresh before retrying.');
     saving=false;find('add').disabled=false;find('refresh').disabled=false;
   }

@@ -8,6 +8,7 @@ on:
       - 'frontend/tests/fixtures/employee-evaluation-preview*'
       - 'scripts/cp-ee-crm-01-browser.mjs'
       - 'sql/tests/cp-ee-crm-01b2-provisioning-rollback.sql'
+      - 'sql/tests/cp-ee-crm-02-directory-acceptance.sql'
       - 'sql/tests/cp-ee-crm-01b3-role-compatibility.sql'
       - 'sql/cp-ee-crm-01b3-scoped-role-sync-CANDIDATE-NOT-APPLIED.sql'
       - 'sql/tests/cp-ee-crm-01b3-role-sync-acceptance.sql'
@@ -21,6 +22,7 @@ on:
       - 'frontend/tests/fixtures/employee-evaluation-preview*'
       - 'scripts/cp-ee-crm-01-browser.mjs'
       - 'sql/tests/cp-ee-crm-01b2-provisioning-rollback.sql'
+      - 'sql/tests/cp-ee-crm-02-directory-acceptance.sql'
       - 'sql/tests/cp-ee-crm-01b3-role-compatibility.sql'
       - 'sql/cp-ee-crm-01b3-scoped-role-sync-CANDIDATE-NOT-APPLIED.sql'
       - 'sql/tests/cp-ee-crm-01b3-role-sync-acceptance.sql'
@@ -114,3 +116,34 @@ jobs:
             cat sql/cp-ee-crm-01b3-scoped-role-sync-CANDIDATE-NOT-APPLIED.sql
             cat sql/tests/cp-ee-crm-01b3-role-sync-acceptance.sql
           } | docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d employee_evaluation_role_disposable -v ON_ERROR_STOP=1
+
+  directory-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: employee_evaluation_directory_disposable
+        options: >-
+          --health-cmd "pg_isready -U postgres -d employee_evaluation_directory_disposable"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Existing employee directory write contracts
+        run: |
+          {
+            cat sql/tests/cp-urm-scoped02b-setup.sql
+            cat sql/tests/cp-urm-scoped02b-live-role-baseline.sql
+            cat supabase/migrations/20261118062000_cp_urm_scoped02b_six_modules.sql
+            cat supabase/migrations/20261020074835_m19629_employee_eval_workspace_foundation_default_deny.sql
+            cat supabase/migrations/20261020074855_m19629_employee_eval_identity_link_guard.sql
+            cat supabase/migrations/20261021063130_employee_eval_create_employee_default_deny_20261021.sql
+            cat supabase/migrations/20261021063631_employee_eval_update_employee_function_default_deny_20261021.sql
+            cat sql/tests/cp-ee-crm-02-directory-acceptance.sql
+          } | docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d employee_evaluation_directory_disposable -v ON_ERROR_STOP=1
