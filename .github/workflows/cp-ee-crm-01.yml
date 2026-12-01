@@ -13,6 +13,7 @@ on:
       - 'sql/tests/cp-ee-crm-02a1-personnel-acceptance.sql'
       - 'sql/cp-ee-crm-03-*-CANDIDATE-NOT-APPLIED.sql'
       - 'sql/tests/cp-ee-crm-03-*.sql'
+      - 'scripts/cp-ee-crm-03-concurrency.sh'
       - 'scripts/cp-ee-crm-02a2-concurrency.sh'
       - 'sql/tests/cp-ee-crm-01b3-role-compatibility.sql'
       - 'sql/cp-ee-crm-01b3-scoped-role-sync-CANDIDATE-NOT-APPLIED.sql'
@@ -32,6 +33,7 @@ on:
       - 'sql/tests/cp-ee-crm-02a1-personnel-acceptance.sql'
       - 'sql/cp-ee-crm-03-*-CANDIDATE-NOT-APPLIED.sql'
       - 'sql/tests/cp-ee-crm-03-*.sql'
+      - 'scripts/cp-ee-crm-03-concurrency.sh'
       - 'scripts/cp-ee-crm-02a2-concurrency.sh'
       - 'sql/tests/cp-ee-crm-01b3-role-compatibility.sql'
       - 'sql/cp-ee-crm-01b3-scoped-role-sync-CANDIDATE-NOT-APPLIED.sql'
@@ -239,3 +241,15 @@ jobs:
             cat sql/tests/cp-ee-crm-03-versioned-persistence-acceptance.sql
             printf '%s\n' "SELECT 'V3 persistence acceptance passed' AS result;" 'ROLLBACK;'
           } | docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d employee_evaluation_v3_disposable -v ON_ERROR_STOP=1
+      - name: Real simultaneous V3 evaluation revision and uniqueness races
+        run: |
+          {
+            cat sql/tests/cp-ee-crm-03-concurrency-setup.sql
+            cat supabase/migrations/20261020074835_m19629_employee_eval_workspace_foundation_default_deny.sql
+            cat supabase/migrations/20261021063536_employee_eval_save_function_default_deny_20261021.sql
+            printf '%s\n' 'GRANT EXECUTE ON FUNCTION public.employee_evaluation_save(jsonb) TO authenticated;'
+            printf '%s\n' 'ALTER TABLE public.employee_evaluation_employees ADD COLUMN dda_department_id text;'
+            cat sql/cp-ee-crm-03-versioned-persistence-CANDIDATE-NOT-APPLIED.sql
+          } | docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d employee_evaluation_v3_disposable -v ON_ERROR_STOP=1
+          bash scripts/cp-ee-crm-03-concurrency.sh "${{ job.services.postgres.id }}"
+
