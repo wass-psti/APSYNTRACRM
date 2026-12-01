@@ -1155,3 +1155,76 @@
 .aps-native-local-role-roster .table-scroll { max-width: 100%; overflow-x: auto; }
 .aps-native-local-role-roster .board-table td { overflow-wrap: anywhere; }
 .aps-native-local-role-roster .board-table th { color: #515b6f; }
+
+/* CP-CRM-ROLE-UI-01 — application-local role tabs. */
+#app .aps-native-application-tabs{min-width:0}
+#app .aps-native-application-tablist{
+ display:flex;align-items:center;gap:7px;flex-wrap:wrap;
+ margin:0 0 22px;padding:7px;
+ border:1px solid #e5e9f4;border-radius:14px;
+ background:#fff;box-shadow:0 5px 18px #25345a08
+}
+#app .aps-native-application-tab{
+ display:inline-flex;align-items:center;justify-content:center;
+ min-height:42px;padding:9px 16px;border:1px solid transparent;
+ border-radius:10px;background:transparent;color:#64718b;
+ font:700 12px/1.2 inherit;cursor:pointer
+}
+#app .aps-native-application-tab[aria-selected="true"]{
+ border-color:#e0e4fb;background:#f0f1ff;color:#4f55c9;
+ box-shadow:inset 0 0 0 1px #e9eaff
+}
+#app .aps-native-application-tab:focus-visible{
+ outline:2px solid #5f63e5;outline-offset:3px
+}
+#app .aps-native-application-panel[hidden]{display:none}
+#app .aps-native-role-panel{
+ min-width:0;padding:clamp(18px,2.5vw,28px);
+ border:1px solid #e5e9f4;border-radius:16px;background:#fff;
+ box-shadow:0 8px 24px #25345a08
+}
+#app .aps-native-role-panel-head{
+ display:flex;align-items:flex-start;justify-content:space-between;gap:16px;
+ margin-bottom:18px
+}
+#app .aps-native-role-panel-head h2{
+ margin:0 0 6px;color:#273452;font-size:20px;font-weight:800
+}
+#app .aps-native-role-panel-head p{
+ margin:0;color:#77839b;font-size:12px;line-height:1.6
+}
+#app .aps-native-role-panel form{
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+ gap:16px;align-items:start
+}
+#app .aps-native-role-panel form>section{grid-column:1/-1}
+#app .aps-native-role-panel form>p{grid-column:1/-1}
+#app .aps-native-role-panel form>label{
+ display:grid;gap:7px;color:#44516d;font-size:12px;font-weight:750
+}
+#app .aps-native-role-panel form select{
+ width:100%;min-height:43px;padding:9px 11px;
+ border:1px solid #dfe5f0;border-radius:10px;background:#fff;color:#293653
+}
+#app .aps-native-role-panel form select:focus-visible{
+ outline:2px solid #6569e6;outline-offset:2px
+}
+#app .aps-native-role-form-actions{
+ grid-column:1/-1;display:flex;justify-content:flex-end;padding-top:4px
+}
+@media(max-width:650px){
+ #app .aps-native-application-tablist{display:grid;grid-template-columns:1fr 1fr}
+ #app .aps-native-application-tab{width:100%;padding-inline:9px}
+ #app .aps-native-role-panel form{grid-template-columns:1fr}
+ #app .aps-native-role-panel form>section,
+ #app .aps-native-role-panel form>p,
+ #app .aps-native-role-form-actions{grid-column:1}
+ #app .aps-native-role-panel-head{flex-direction:column}
+}
+@media(max-width:395px){
+ #app .aps-native-application-tab{font-size:11px}
+ #app .aps-native-role-panel{padding:15px}
+}
+@media(prefers-reduced-motion:reduce){
+ #app .aps-native-application-tab{transition:none}
+}
