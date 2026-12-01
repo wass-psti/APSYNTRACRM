@@ -835,15 +835,19 @@ export class TimeTrackerNativeClient{
   const form=validateDurationOvertimeDraft(draft);
   if(!form.valid)deny(form.message);
   await checkIdentity(this.auth,this.api,before.access,boardId);
-  const receipt=await this.api.rpc('timetracker_ot_submit_duration',{
-   p_board_id:boardId,p_date:form.date,p_duration_minutes:form.durationMinutes,p_reason:form.reason
+  const receipt=await this.api.rpc('timetracker_ot_submit_duration_for_record',{
+   p_board_id:boardId,p_date:form.date,p_duration_minutes:form.durationMinutes,
+   p_reason:form.reason,p_attendance_record_id:form.attendanceRecordId
   });
   if(!isRecord(receipt)||!uuid.test(receipt.id||'')||
      receipt.workspaceId!==before.access.workspaceId||
      receipt.ownerId!=='cloud:'+before.access.userId||
      receipt.status!=='Submitted'||receipt.otPolicy!=='duration-v1'||
-     receipt.durationMinutes!==form.durationMinutes)
-   deny('OT submission receipt is not verified');
+     receipt.durationMinutes!==form.durationMinutes||
+     receipt.attendanceRecordId!==form.attendanceRecordId||
+     !safeTime(receipt.attendanceClockInAt)||
+     new Date(Date.parse(receipt.attendanceClockInAt)+8*3600000).toISOString().slice(0,10)!==form.date)
+   deny('OT submission receipt or attendance association is not verified');
   await checkIdentity(this.auth,this.api,before.access,boardId);
   return Object.freeze({id:receipt.id,status:receipt.status});
  }
@@ -852,13 +856,14 @@ export class TimeTrackerNativeClient{
   const before=await this.snapshot(boardId);
   if(before.access.otContractActive!==true||before.access.durationOtContractActive!==true||
      before.access.manualOtManager!==true)
-   deny('System Admin manual duration OT submission is unavailable');
+   deny('HR, IT Administrator or System Admin manual duration OT submission is unavailable');
   const form=validateManualDurationOvertimeDraft(draft,before.access.overviewDirectory);
   if(!form.valid)deny(form.message);
   await checkIdentity(this.auth,this.api,before.access,boardId);
-  const receipt=await this.api.rpc('timetracker_ot_submit_manual_duration',{
+  const receipt=await this.api.rpc('timetracker_ot_submit_manual_duration_for_record',{
    p_board_id:boardId,p_owner_id:form.employeeId,p_date:form.date,
-   p_duration_minutes:form.durationMinutes,p_reason:form.reason
+   p_duration_minutes:form.durationMinutes,p_reason:form.reason,
+   p_attendance_record_id:form.attendanceRecordId
   });
   if(!isRecord(receipt)||!uuid.test(receipt.id||'')||
      receipt.workspaceId!==before.access.workspaceId||
@@ -866,8 +871,11 @@ export class TimeTrackerNativeClient{
      receipt.submittedBy!==before.access.userId||
      receipt.submissionSource!=='manual_admin'||
      receipt.status!=='Submitted'||receipt.otPolicy!=='manual-duration-v1'||
-     receipt.durationMinutes!==form.durationMinutes)
-   deny('Manual duration OT submission receipt is not verified');
+     receipt.durationMinutes!==form.durationMinutes||
+     receipt.attendanceRecordId!==form.attendanceRecordId||
+     !safeTime(receipt.attendanceClockInAt)||
+     new Date(Date.parse(receipt.attendanceClockInAt)+8*3600000).toISOString().slice(0,10)!==form.date)
+   deny('Manual OT submission receipt or attendance association is not verified');
   await checkIdentity(this.auth,this.api,before.access,boardId);
   return Object.freeze({id:receipt.id,status:receipt.status,ownerId:receipt.ownerId});
  }
@@ -939,6 +947,30 @@ export class TimeTrackerNativeClient{
    deny('OT decision correction receipt is not verified');
   await checkIdentity(this.auth,this.api,before.access,boardId);
   return Object.freeze({id:requestId,status:decision});
+ }
+ async deleteFinalizedOvertime(boardId,requestId,expectedStatus,expectedDecidedAt){
+  if(!TT_OT_WRITES_ACCEPTED||!uuid.test(requestId||'')||
+     !['Approved','Rejected'].includes(expectedStatus)||
+     typeof expectedDecidedAt!=='string'||!Number.isFinite(Date.parse(expectedDecidedAt)))
+   deny('Invalid finalized OT deletion');
+  const before=await this.snapshot(boardId);
+  const request=before.otRequests.find(r=>r.id===requestId);
+  if(before.access.otContractActive!==true||request?.canDeleteDecision!==true||
+     request.status!==expectedStatus||request.decidedAt!==expectedDecidedAt)
+   deny('OT request changed or is outside the signed delete scope; refresh and try again');
+  await checkIdentity(this.auth,this.api,before.access,boardId);
+  const receipt=await this.api.rpc('timetracker_ot_delete_finalized',{
+   p_board_id:boardId,p_request_id:requestId,
+   p_expected_status:expectedStatus,p_expected_decided_at:expectedDecidedAt
+  });
+  if(!isRecord(receipt)||receipt.id!==requestId||
+     receipt.workspaceId!==before.access.workspaceId||receipt.status!=='Withdrawn'||
+     receipt.deletedBy!==before.access.userId||
+     receipt.attendanceRecordId!==request.attendanceRecordId)
+   deny('Finalized OT deletion receipt is not verified');
+  await checkIdentity(this.auth,this.api,before.access,boardId);
+  return Object.freeze({id:requestId,status:receipt.status,
+   attendanceReconciliation:receipt.attendanceReconciliation||null});
  }
  async completeAutomaticClockOut(boardId,{recordId,geo}={}){
   if(!uuid.test(recordId||''))deny('A valid pending attendance record is required');

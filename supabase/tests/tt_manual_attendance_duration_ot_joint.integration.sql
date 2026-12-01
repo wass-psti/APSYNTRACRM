@@ -45,13 +45,42 @@ BEGIN
  PERFORM private.tt_activate_isolated_auto_clockout(today,0);
  started:=date_trunc('milliseconds',GREATEST(today::timestamp AT TIME ZONE 'Asia/Manila',clock_timestamp()-INTERVAL '20 minutes'));
  cutoff:=private.tt_duration_ot_cutoff(started,private.tt_auto_clockout_threshold(started),180);
- -- A genuine signed-scope RPC path (session table and JWT claims are disposable fixtures).
+
+ -- New filing must fail closed when no matching attendance UUID exists.
  PERFORM set_config('request.jwt.claim.sub',emp::text,true);
  PERFORM set_config('request.jwt.claim.session_id',emp_session::text,true);
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',emp::text,'session_id',emp_session::text,'role','authenticated')::text,true);
  PERFORM set_config('app.tt_admin_test_role','Employee',true);
- receipt:=public.timetracker_ot_submit_duration(board,today,180,'Pre-filed overtime for joint acceptance');
+ BEGIN
+  PERFORM public.timetracker_ot_submit_duration_for_record(
+   board,today,180,'No matching attendance should block filing',
+   'ffffffff-ffff-4fff-8fff-ffffffffffff'::uuid);
+  RAISE EXCEPTION 'OT filing without a matching attendance UUID unexpectedly succeeded';
+ EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL;
+ END;
+
+ -- The real #914 active manual creation RPC owns the canonical attendance write.
+ PERFORM set_config('request.jwt.claim.sub',admin::text,true);
+ PERFORM set_config('request.jwt.claim.session_id',admin_session::text,true);
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',admin::text,'session_id',admin_session::text,'role','authenticated')::text,true);
+ PERFORM set_config('app.tt_admin_test_role','System Admin',true);
+ SELECT revision INTO rev FROM public.module_state_entries
+ WHERE workspace_id=ws AND module_id='time-tracker' AND state_key='timetracker.attendance.v1' AND scope='shared' AND owner_key='*';
+ receipt:=public.timetracker_attendance_admin_create(board,emp,started,'Office-Base Duty',NULL,'Joint test missed clock-in',rev);
+ record_id:=(receipt->>'recordId')::uuid;
+ IF record_id IS NULL OR receipt->>'mode' IS DISTINCT FROM 'COMMITTED'
+ THEN RAISE EXCEPTION 'Active manual clock-in failed: %',receipt; END IF;
+ PERFORM private.tt_reconcile_auto_clockout_sessions();
+
+ -- Filing now binds to the exact Active record before approval.
+ PERFORM set_config('request.jwt.claim.sub',emp::text,true);
+ PERFORM set_config('request.jwt.claim.session_id',emp_session::text,true);
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',emp::text,'session_id',emp_session::text,'role','authenticated')::text,true);
+ PERFORM set_config('app.tt_admin_test_role','Employee',true);
+ receipt:=public.timetracker_ot_submit_duration(board,today,180,'Record-bound overtime for joint acceptance');
  req:=(receipt->>'id')::uuid;
+ IF receipt->>'attendanceRecordId' IS DISTINCT FROM record_id::text
+ THEN RAISE EXCEPTION 'OT filing did not bind to the exact active attendance record: %',receipt; END IF;
 
  -- Platform Admin resolves to System Admin in the signed workspace role source.
  PERFORM set_config('request.jwt.claim.sub',admin::text,true);
@@ -66,39 +95,15 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.list_module_directory('time-tracker') u WHERE u.id=emp) THEN
   RAISE EXCEPTION 'Platform Admin TimeTracker directory omitted active employee'; END IF;
 
- -- Prove the platform Admin role can make the same server-side decision, not merely
- -- render an approval button. This request has no attendance association to bind.
- PERFORM set_config('request.jwt.claim.sub',emp::text,true);
- PERFORM set_config('request.jwt.claim.session_id',emp_session::text,true);
- PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',emp::text,'session_id',emp_session::text,'role','authenticated')::text,true);
- receipt:=public.timetracker_ot_submit_duration(board,today+1,60,'Pre-filed overtime for platform Admin approval');
- admin_req:=(receipt->>'id')::uuid;
- PERFORM set_config('request.jwt.claim.sub',admin::text,true);
- PERFORM set_config('request.jwt.claim.session_id',admin_session::text,true);
- PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',admin::text,'session_id',admin_session::text,'role','authenticated')::text,true);
- receipt:=public.timetracker_ot_decide_duration(board,admin_req,'Approved');
- IF receipt->>'status' IS DISTINCT FROM 'Approved' OR receipt->>'decidedBy' IS DISTINCT FROM admin::text
- THEN RAISE EXCEPTION 'Platform Admin duration approval failed: %',receipt; END IF;
-
  PERFORM set_config('request.jwt.claim.sub',hr::text,true);
  PERFORM set_config('request.jwt.claim.session_id',hr_session::text,true);
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',hr::text,'session_id',hr_session::text,'role','authenticated')::text,true);
  PERFORM set_config('app.tt_admin_test_role','HR',true);
  receipt:=public.timetracker_ot_decide_duration(board,req,'Approved');
- IF receipt->>'status' IS DISTINCT FROM 'Approved' OR receipt->>'attendanceRecordId' IS NOT NULL
- THEN RAISE EXCEPTION 'Pre-filing approval did not remain unbound: %',receipt; END IF;
- -- The real #914 active manual creation RPC owns the canonical attendance write.
- PERFORM set_config('request.jwt.claim.sub',admin::text,true);
- PERFORM set_config('request.jwt.claim.session_id',admin_session::text,true);
- PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',admin::text,'session_id',admin_session::text,'role','authenticated')::text,true);
- PERFORM set_config('app.tt_admin_test_role','System Admin',true);
- SELECT revision INTO rev FROM public.module_state_entries
- WHERE workspace_id=ws AND module_id='time-tracker' AND state_key='timetracker.attendance.v1' AND scope='shared' AND owner_key='*';
- receipt:=public.timetracker_attendance_admin_create(board,emp,started,'Office-Base Duty',NULL,'Joint test missed clock-in',rev);
- record_id:=(receipt->>'recordId')::uuid;
- IF record_id IS NULL OR receipt->>'mode' IS DISTINCT FROM 'COMMITTED'
- THEN RAISE EXCEPTION 'Active manual clock-in failed: %',receipt; END IF;
- PERFORM private.tt_reconcile_auto_clockout_sessions();
+ IF receipt->>'status' IS DISTINCT FROM 'Approved'
+  OR receipt->>'attendanceRecordId' IS DISTINCT FROM record_id::text
+  OR receipt#>>'{attendanceReconciliation,applied}' IS DISTINCT FROM 'true'
+ THEN RAISE EXCEPTION 'Record-bound OT approval/reconciliation failed: %',receipt; END IF;
  result:=private.tt_process_auto_clockouts();
  IF result->>'failed' IS DISTINCT FROM '0'
  THEN RAISE EXCEPTION 'Combined worker failed: %',result; END IF;
@@ -124,8 +129,8 @@ BEGIN
  receipt:=public.timetracker_ot_edit_decision(board,req,'Approved',old_decision,'Rejected');
  IF receipt->>'status' IS DISTINCT FROM 'Rejected'
   OR receipt->>'previousStatus' IS DISTINCT FROM 'Approved'
-  OR EXISTS(SELECT 1 FROM public.timetracker_ot_requests r WHERE r.id=req
-   AND r.attendance_record_id IS NOT NULL)
+  OR NOT EXISTS(SELECT 1 FROM public.timetracker_ot_requests r WHERE r.id=req
+   AND r.attendance_record_id=joint_case.record_id)
   OR EXISTS(SELECT 1 FROM private.tt_auto_clockout_sessions q WHERE q.board_id=board
    AND q.record_id=joint_case.record_id AND q.overtime_cutoff_at IS NOT NULL)
  THEN RAISE EXCEPTION 'Revocation did not remove active entitlement: %',receipt; END IF;

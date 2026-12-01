@@ -756,3 +756,45 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-overtime
   animation:none!important;transition:none!important;
  }
 }
+
+
+/* CP-TT-OT-RECONCILE-02 — exact attendance session selection */
+#app .aps-board-shell .tt-native .tt-overtime-command .tt-ot-form-grid select{
+ background:#fbfcff;border:1px solid #dbe5f5;border-radius:9px;
+ color:#304a70;padding:11px;width:100%;min-width:0;font-size:12px;
+}
+#app .aps-board-shell .tt-native .tt-overtime-command .tt-ot-attendance-field{
+ grid-column:1/-1;letter-spacing:0;color:#597090;
+}
+#app .aps-board-shell .tt-native .tt-overtime-command .tt-ot-attendance-field small,
+#app .aps-board-shell .tt-native .tt-overtime-command .tt-ot-attendance-selected small{
+ color:#71829c;font-size:10px;line-height:1.45;letter-spacing:0;
+}
+#app .aps-board-shell .tt-native .tt-overtime-command .tt-ot-attendance-selected,
+#app .aps-board-shell .tt-native .tt-overtime-command .tt-ot-attendance-warning{
+ grid-column:1/-1;display:grid;gap:6px;padding:12px 14px;
+ border:1px solid #dce6f5;border-radius:10px;background:#f5f8ff;
+ color:#465c86;font-size:11px;line-height:1.45;
+}
+#app .aps-board-shell .tt-native .tt-overtime-command .tt-ot-attendance-selected>span{
+ color:#7187ae;font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;
+}
+#app .aps-board-shell .tt-native .tt-overtime-command .tt-ot-attendance-selected strong{
+ color:#2e4a78;font-size:12px;
+}
+#app .aps-board-shell .tt-native .tt-overtime-command .tt-ot-attendance-warning{
+ background:#fff7ed;border-color:#f1d8bd;color:#8a603d;
+}
+
+
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-overtime-command .tt-ot-form-grid select{
+ border-color:var(--crm-dark-border);background:var(--crm-dark-surface);color:var(--crm-dark-text);
+}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-overtime-command .tt-ot-attendance-selected,
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-overtime-command .tt-ot-attendance-warning{
+ border-color:var(--crm-dark-border);background:var(--crm-dark-raised);color:var(--crm-dark-text);
+}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-overtime-command .tt-ot-attendance-selected :is(strong,span),
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-overtime-command .tt-ot-attendance-selected small{
+ color:var(--crm-dark-muted);
+}
