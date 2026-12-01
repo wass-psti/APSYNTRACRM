@@ -7,7 +7,7 @@ import {describeStoredEvaluation} from '../domain/historical-scoring.js';
 import {readPeriodSettings} from '../domain/period-settings.js';
 import {showEvaluationEditor} from './evaluation-editor.js';
 import {CATALOG_VERSION} from '../domain/criteria.js';
-import {historicalAverage,performanceGroups,periodCompletion} from '../domain/historical-scoring.js';
+import {historicalAverage,performanceGroups,periodCompletion,eligibleEvaluationTarget,individualTrends} from '../domain/historical-scoring.js';
 const PAGE_SIZE=24;
 export function mountEmployeeEvaluation(container,repository){
   const doc=container.ownerDocument;
@@ -174,8 +174,7 @@ export function mountEmployeeEvaluation(container,repository){
     add(card,'p','Supervisor: '+(supervisor?.name||(employee.supervisor_id?'Not in current view':'Unassigned')));
     if(snapshot.scope==='management'){const edit=add(card,'button','Edit employee');edit.type='button';edit.addEventListener('click',()=>openEditor(employee));}
     const rows=employeeHistory(snapshot,employee.id);
-    const eligible=employee.active&&employee.id!==snapshot.actor.id&&
-      (snapshot.scope==='management'||(snapshot.scope==='team'&&employee.supervisor_id===snapshot.actor.id));
+    const eligible=eligibleEvaluationTarget(snapshot,employee);
     const current=rows.find(row=>row.period===snapshot.settings?.active_period);
     const window=snapshot.settings?.evaluation_window;
     if(eligible&&typeof repository.saveEvaluationV3==='function'&&window==='Open'&&!current){
@@ -188,6 +187,14 @@ export function mountEmployeeEvaluation(container,repository){
     }
     add(card,'p',rows.length+' evaluation record'+(rows.length===1?'':'s'));
     if(rows.length){
+      const trends=individualTrends(rows);
+      if(trends.length){
+        const trend=add(card,'details','');add(trend,'summary','Individual performance trends');
+        for(const group of trends){
+          add(trend,'h3',group.framework+' · '+group.version);
+          for(const point of group.points)add(trend,'p',point.period+' · '+point.score.toFixed(2));
+        }
+      }
       const history=add(card,'details','');add(history,'summary','View evaluation history');
       for(const row of rows){
         const detail=add(history,'div','','ee-history');
