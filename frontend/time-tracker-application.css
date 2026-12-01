@@ -715,3 +715,39 @@
     scroll-behavior: auto !important;
   }
 }
+
+
+/* Native leave manager: scoped to its own host, never changes attendance layout. */
+#tt-lrm-host { min-width: 0; width: 100%; }
+.tt-lrm { display: grid; gap: 16px; min-width: 0; }
+.tt-lrm-header,.tt-lrm-tabs,.tt-lrm-actions {
+ display:flex; flex-wrap:wrap; align-items:center; gap:8px;
+}
+.tt-lrm-header { justify-content:space-between; }
+.tt-lrm-header h2,.tt-lrm-panel h3 { margin:0 0 8px; }
+.tt-lrm-header p { margin:0; }
+.tt-lrm-tabs button[aria-pressed="true"] { font-weight:600; border-color:var(--fm1-accent,#167e71); }
+.tt-lrm-panel { min-width:0; border:1px solid var(--fm1-line,#dce5e9); border-radius:12px; padding:16px; background:var(--fm1-surface,transparent); }
+.tt-lrm-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; }
+.tt-lrm-metric { display:grid; text-align:left; gap:6px; padding:12px; border:1px solid var(--fm1-line,#dce5e9); border-radius:10px; background:transparent; color:inherit; cursor:pointer; }
+.tt-lrm-metric strong { font-size:1.5rem; }
+.tt-lrm-table { overflow-x:auto; width:100%; margin-top:10px; }
+.tt-lrm-table table { width:100%; border-collapse:collapse; text-align:left; }
+.tt-lrm-table th,.tt-lrm-table td { padding:10px 8px; vertical-align:top; border-bottom:1px solid var(--fm1-line,#dce5e9); }
+.tt-lrm-table td { overflow-wrap:anywhere; min-width:90px; }
+.tt-lrm-table details { min-width:140px; max-width:300px; }
+.tt-lrm-panel fieldset { border:0; padding:0; margin:0; min-width:0; display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr)); align-items:end; }
+.tt-lrm-panel label { display:grid; gap:5px; min-width:0; }
+.tt-lrm-panel input,.tt-lrm-panel select,.tt-lrm-panel textarea { width:100%; box-sizing:border-box; }
+.tt-lrm-panel textarea { min-height:80px; resize:vertical; }
+.tt-lrm-panel [data-lrm-duration] { margin:0; }
+.tt-lrm [data-lrm-feedback]:empty { display:none; }
+.tt-lrm [data-lrm-feedback] { padding:8px 12px; border:1px solid var(--fm1-line,#dce5e9); border-radius:8px; overflow-wrap:anywhere; }
+.tt-lrm-notifications { list-style:none; padding:0; }
+.tt-lrm-notifications li { padding:10px 0; border-bottom:1px solid var(--fm1-line,#dce5e9); }
+@media(max-width:600px) {
+ .tt-lrm-panel { padding:12px; }
+ .tt-lrm-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .tt-lrm-tabs { flex-wrap:nowrap; overflow-x:auto; }
+ .tt-lrm-tabs button { flex-shrink:0; }
+}
