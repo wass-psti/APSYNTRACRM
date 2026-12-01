@@ -11,6 +11,9 @@ on:
       - "package-lock.json"
       - "scripts/build-supabase-auth-vendor.mjs"
       - "scripts/cp-ws-auth-continuity-browser.mjs"
+      - "scripts/cp-ft-ui06-two-session.mjs"
+      - "scripts/cp-ft-ui06-gotrue-postgrest.sh"
+      - "scripts/cp-ft-ui07-real-browser.mjs"
       - "index.html"
       - "404.html"
       - "service-worker.js"
@@ -258,6 +261,57 @@ jobs:
             exit 1
           fi
 
+      # Keep the last known-good Worker version and asset fingerprints before deployment.
+      # Wrangler's versions deploy --dry-run validates the rollback target without shifting traffic.
+      - name: Capture and dry-run the current Worker rollback target
+        id: cloudflare_rollback_preflight
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '521910d64f92c18a0e6e3eb1b2e93c71'
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -euo pipefail
+          versions_json="$(npx --yes wrangler@4.166.0 versions list --name apsyntracrm --json)"
+          version_id="$(printf '%s' "$versions_json" | node -e '
+            let input = "";
+            process.stdin.on("data", chunk => input += chunk);
+            process.stdin.on("end", () => {
+              const data = JSON.parse(input);
+              const isId = value => typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value);
+              function findVersion(value) {
+                if (Array.isArray(value)) {
+                  for (const item of value) {
+                    const id = item?.id ?? item?.version_id ?? item?.versionId;
+                    if (isId(id)) return id;
+                    const nested = findVersion(item);
+                    if (nested) return nested;
+                  }
+                } else if (value && typeof value === "object") {
+                  for (const key of ["items", "versions", "result", "data"]) {
+                    const nested = findVersion(value[key]);
+                    if (nested) return nested;
+                  }
+                }
+                return null;
+              }
+              const id = findVersion(data);
+              if (!id) {
+                console.error("No prior production Worker version was found; deployment is blocked.");
+                process.exit(1);
+              }
+              process.stdout.write(id);
+            });
+          ')"
+          echo "version_id=$version_id" >> "$GITHUB_OUTPUT"
+          npx --yes wrangler@4.166.0 versions deploy "${version_id}@100%" --name apsyntracrm --dry-run --yes
+          base='https://apsyntracrm.watchdog-521.workers.dev'
+          root_sha="$(curl --fail --silent --show-error -H 'Cache-Control: no-cache' "$base/APSYNTRACRM/" | sha256sum | awk '{print $1}')"
+          app_sha="$(curl --fail --silent --show-error -H 'Cache-Control: no-cache' "$base/APSYNTRACRM/frontend/app.js" | sha256sum | awk '{print $1}')"
+          echo "root_sha256=$root_sha" >> "$GITHUB_OUTPUT"
+          echo "app_sha256=$app_sha" >> "$GITHUB_OUTPUT"
+
       - name: Deploy the validated package to the existing Cloudflare Worker
         id: cloudflare_deploy
         if: github.ref == 'refs/heads/main'
@@ -285,8 +339,8 @@ jobs:
 
       - name: Roll back the Worker if post-deployment acceptance fails
         id: cloudflare_rollback
-        if: failure() && steps.cloudflare_deploy.outcome == 'success' && github.ref == 'refs/heads/main'
-        run: npx --yes wrangler@4.166.0 rollback --name apsyntracrm --message "Automatic rollback after CP-CRM-CF-04A hosted verification failure for ${GITHUB_SHA}"
+        if: failure() && steps.cloudflare_deploy.outcome == 'success' && steps.cloudflare_rollback_preflight.outcome == 'success' && github.ref == 'refs/heads/main'
+        run: npx --yes wrangler@4.166.0 rollback "${{ steps.cloudflare_rollback_preflight.outputs.version_id }}" --name apsyntracrm --message "Automatic rollback after CP-CRM-CF-04A hosted verification failure for ${GITHUB_SHA}"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: '521910d64f92c18a0e6e3eb1b2e93c71'
@@ -295,12 +349,17 @@ jobs:
       - name: Verify production availability after rollback
         if: failure() && steps.cloudflare_rollback.outcome == 'success' && github.ref == 'refs/heads/main'
         shell: bash
+        env:
+          EXPECTED_ROOT_SHA256: ${{ steps.cloudflare_rollback_preflight.outputs.root_sha256 }}
+          EXPECTED_APP_SHA256: ${{ steps.cloudflare_rollback_preflight.outputs.app_sha256 }}
         run: |
           set -euo pipefail
           base='https://apsyntracrm.watchdog-521.workers.dev'
-          curl --fail --silent --show-error --retry 5 --retry-delay 5 "$base/APSYNTRACRM/" -o /dev/null
-          curl --fail --silent --show-error --retry 5 --retry-delay 5 "$base/APSYNTRACRM/frontend/app.js" -o /dev/null
-          echo "The previous Worker deployment was restored and its primary routes respond successfully."
+          root_sha="$(curl --fail --silent --show-error --retry 5 --retry-delay 5 "$base/APSYNTRACRM/" | sha256sum | awk '{print $1}')"
+          app_sha="$(curl --fail --silent --show-error --retry 5 --retry-delay 5 "$base/APSYNTRACRM/frontend/app.js" | sha256sum | awk '{print $1}')"
+          test "$root_sha" = "$EXPECTED_ROOT_SHA256" || { echo "::error::Rollback root asset did not match the pre-deployment production asset."; exit 1; }
+          test "$app_sha" = "$EXPECTED_APP_SHA256" || { echo "::error::Rollback app.js did not match the pre-deployment production asset."; exit 1; }
+          echo "The previous Worker version was restored and both primary assets match their pre-deployment SHA-256 fingerprints."
 
   disposable-postgres:
     runs-on: ubuntu-latest
