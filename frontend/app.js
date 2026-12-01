@@ -14806,7 +14806,7 @@ root.addEventListener('ttr-role-configuration-availability',event=>{
  const available=dashboard.dataset.roleConfigurationAvailable==='true';
  if(state.toolTraceabilityRoleAvailable===available)return;
  state.toolTraceabilityRoleAvailable=available;
- render();
+ syncApplicationRoleTabs(root.querySelector(':scope > .shell'));
 });
 root.addEventListener('click',event=>{
  if(boardSuppressedClick&&event.target.closest('[data-board-tab]')){
