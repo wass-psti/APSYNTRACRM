@@ -10,8 +10,8 @@ export function readPeriodSettings(settings) {
     revision: settings.revision,
     activePeriod: settings.active_period,
     evaluationWindow: settings.evaluation_window,
-    windowOpenDate: settings.window_open_date ?? null,
-    windowCloseDate: settings.window_close_date ?? null,
+    windowOpenDate: checkedDate(settings.window_open_date, 'opening date'),
+    windowCloseDate: checkedDate(settings.window_close_date, 'closing date'),
     gracePeriodDays: settings.grace_period_days
   };
 }
