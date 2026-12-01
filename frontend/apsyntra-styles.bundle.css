@@ -21411,6 +21411,12 @@ html[data-aps-monday-theme="dark"] #app .ft3-approval-unavailable-icon{border-co
  }
 }
 
+/* Keep the horizontally scrollable portal navigation inside the mobile page shell. */
+@media(max-width:850px){
+ .tl-reference-portal{overflow-x:clip;}
+ .tl-reference-portal .tl-reference-portal-links{min-width:0;max-width:100%;}
+}
+
 /* frontend/tradelink-ui-refresh.css */
 /* CP-TL-UI-REFRESH-01 — clearer document drafting, responsive line items,
    section navigation and persistent save access. Presentation only. */
