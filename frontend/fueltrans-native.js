@@ -1,5 +1,6 @@
 import {mountFuelTrans} from './fueltrans/app.js';
 import {connectFuelTrans} from './fueltrans/supabase-client.js';
+import {registeredRoleNameMap} from './registered-role-name.js';
 let mounted=null;
 /** Retain form state across host redraws, dispose on identity/workspace/board exit. */
 export function syncFuelTrans({container,auth,api,boardId,workspaceId,userId,route='dashboard',base=null,refresh=false,onMutation}){
@@ -30,6 +31,13 @@ export function syncFuelTrans({container,auth,api,boardId,workspaceId,userId,rou
   isCurrent:()=>element.isConnected&&auth.userId===userId&&
    (location.hash===appBase||location.hash.startsWith(appBase+'/'))};
  const disconnect=connectFuelTrans(context);
- const dispose=mountFuelTrans(root,{workspaceId,route,base:appBase});
+ const readRegisteredNames=async()=>{
+  if(!context.isCurrent())return new Map();
+  try{
+   const snapshot=await api.rpc('apsyntra_role_user_management_snapshot',{p_workspace_id:workspaceId});
+   return context.isCurrent()?registeredRoleNameMap(snapshot,workspaceId):new Map();
+  }catch{return new Map();} // Domain-only admins keep their existing editor without broader profile authority.
+ };
+ const dispose=mountFuelTrans(root,{workspaceId,route,base:appBase,readRegisteredNames});
  mounted={key,element,root,disconnect,dispose,refresh:()=>root.dispatchEvent(new Event('apsyntra:refresh'))};
 }

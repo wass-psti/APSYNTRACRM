@@ -1,5 +1,6 @@
 
 import { CATEGORIES, PERSON_ROLES, TOOL_TYPES } from './model.js';
+import {registeredRoleName} from '../../registered-role-name.js';
 
 import { TOOL_ROLE_LABELS as roleLabels, CONFIGURABLE_TOOL_ROLES, toolPolicyDraft, validateToolPolicyDraft, toolPolicyFields } from './role-policy.js';
 
@@ -166,16 +167,17 @@ export function createManagement({ root, repository, signal, refresh, isBusy, ge
       results.append(matrix,node('h3','Member assignments ('+page.total+')'));
       for (const member of page.items) {
         const row = node('div'); row.className = 'ttr-record';
-        row.append(node('strong',member.display_name ?? 'Member'),node('p',(roleLabels[member.role] ?? 'Unassigned') + ' · ' + member.status));
+        const memberName=registeredRoleName(member.display_name);
+        row.append(node('strong',memberName),node('p',(roleLabels[member.role] ?? 'Unassigned') + ' · ' + member.status));
         const select = node('select');
         const choices = Object.entries(roleLabels).filter(([key])=>key!=='VIEWER'||member.role==='VIEWER');
         if (!member.role) choices.unshift(['','Choose role (access remains off)']);
         for (const [key,label] of choices) { const opt=node('option',label); opt.value=key; select.append(opt); }
         select.value = member.role ?? '';
-        select.setAttribute('aria-label','Role for '+member.display_name);
+        select.setAttribute('aria-label','Role for '+memberName);
         const save = button('Save role', async () => {
           if (!['ADMIN','LOGISTICS','USER'].includes(select.value) || select.value===member.role || saving || isBusy()) return;
-          if (!doc.defaultView.confirm('Change Tool Traceability role for '+member.display_name+' to '+roleLabels[select.value]+'?')) return;
+          if (!doc.defaultView.confirm('Change Tool Traceability role for '+memberName+' to '+roleLabels[select.value]+'?')) return;
           await commit(save,()=>repository.saveRole(member,select.value),'Tool Traceability role updated.');
         });
         select.disabled = !!member.protected_bootstrap;

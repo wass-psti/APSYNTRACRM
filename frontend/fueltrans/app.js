@@ -1,4 +1,5 @@
 import {renderBoardLoading} from '../board/presentation/loading.js';
+import {registeredRoleName} from '../registered-role-name.js';
 import {select,verifiedUser,signOut,clearSession,insertTicket,listTickets,countTickets,readTicket,readCollection,updateTicket,markNotificationRead,readBugDraftState,saveBugDraftState,readAllTicketsForSnapshot,countAllTicketsForSnapshot,updateFuelTransMembership,submitSharedIssue,readSharedIssues,triageSharedIssue,readTrustedTicketHistory,readFreshFuelTransMembership,readTicketDraftState,saveTicketDraftState,findActiveTicketDuplicates} from './supabase-client.js';
 import {canTransition,canClaim,canAcceptAssigned,canHandover,canArchive,canOperate,mayReadAdministration,buildChange} from './workflow-domain.js';
 import {FUELTRANS_ROLES,MEMBER_STATUSES,validateMembershipChange,usesCentralMembershipAccess,membershipFormAccess,canDelegate,buildDelegation} from './membership-domain.js';
@@ -141,7 +142,7 @@ const navigation=[
   ['l1-workspace','Global L1 Workspace','◉'],['l2-dispatch','Local L2 Dispatch','↗'],
   ['handover','Shift Handover','⇄'],['station-history','Recorded Stations','▣']]},
  {label:'INSIGHTS',links:[['reports','Analytics & Reports','▥'],['notifications','Notifications','♧'],['report-bug','Report Issue','⚑']]},
- {label:'SYSTEM',links:[['admin','Administration','⚙'],['users','User Directory','♙'],
+ {label:'SYSTEM',links:[['admin','Administration','⚙'],['users','Role Configuration','♙'],
   ['sessions','Sessions','◷'],['audit','Audit Events','☰'],
   ['it-issues','IT Issue Queue','⚑'],['logo-files','Logo Files','▣'],
   ['disaster-recovery','Disaster Recovery','♙']]}
@@ -830,15 +831,17 @@ async function auxiliary(route,revision){
   loadDeleted().catch(e=>{if(list.isConnected)list.textContent=e.message;});
   return;
  }
- const mapping={users:['fueltrans_memberships','workspace_id,user_id,display_name,email,role,client_code,status,enabled,updated_at','User Directory'],sessions:['fueltrans_sessions','session_id,user_id,created_at,last_activity,terminated_at','Sessions'],audit:['fueltrans_audit_events','id,actor_user_id,event_type,action,occurred_at','Audit Events'],notifications:['fueltrans_notifications','id,recipient_user_id,recipient_scope,ticket_id,message,created_at,read_at','Notifications']};
+ const mapping={users:['fueltrans_memberships','workspace_id,user_id,display_name,email,role,client_code,status,enabled,updated_at','Role Configuration'],sessions:['fueltrans_sessions','session_id,user_id,created_at,last_activity,terminated_at','Sessions'],audit:['fueltrans_audit_events','id,actor_user_id,event_type,action,occurred_at','Audit Events'],notifications:['fueltrans_notifications','id,recipient_user_id,recipient_scope,ticket_id,message,created_at,read_at','Notifications']};
  const [table,fields,title]=mapping[route];let extra={};
  if(route==='sessions')extra.order='last_activity.desc';
  if(route==='audit')extra.order='occurred_at.desc';
  if(route==='notifications')extra.order='created_at.desc';
  if(route==='users')extra.order='updated_at.desc';
  const rows=await readCollection(table,ws,{selectFields:fields,page:pg,limit,extra});if(revision!==viewRevision)return;
+ const registeredNames=route==='users'&&host.readRegisteredNames?await host.readRegisteredNames():new Map();if(revision!==viewRevision||disposed)return;
+ const memberName=x=>registeredRoleName(registeredNames.get(x.user_id)||x.display_name);
  const rendered=rows.map(x=>{
-  if(route==='users')return `<tr><td>${h(x.display_name||x.user_id)}${x.user_id===state.user.id?' (you)':''}</td><td>${h(x.email||'—')}</td><td colspan="3">${x.user_id===state.user.id?`<span class="muted">${h(x.role)} · Your own membership cannot be edited here.</span>`:`<form class="member-edit" data-user-id="${h(x.user_id)}"><label>Role<select name="role">${FUELTRANS_ROLES.map(r=>`<option value="${h(r)}" ${r===x.role?'selected':''}>${h(r)}</option>`).join('')}</select></label><label>Client<select name="client_code"><option value="">None</option>${CLIENTS.map(c=>`<option value="${h(c)}" ${c===x.client_code?'selected':''}>${h(c)}</option>`).join('')}</select></label><label data-domain-access-status>Status<select name="status">${MEMBER_STATUSES.map(v=>`<option value="${v}" ${v===x.status?'selected':''}>${v}</option>`).join('')}</select></label><label class="member-enabled" data-domain-access-enabled><input type="checkbox" name="enabled" ${x.enabled?'checked':''}> Enabled</label><span class="muted" data-central-access-note style="display:none">${x.enabled&&x.status==='active'?'Access granted':'No access'} · Managed in Native Application Access</span><button type="submit">Save</button></form>`}</td></tr>`;
+  if(route==='users')return `<tr><td>${h(memberName(x))}${x.user_id===state.user.id?' (you)':''}</td><td>${h(x.email||'—')}</td><td colspan="3">${x.user_id===state.user.id?`<span class="muted">${h(x.role)} · Your own membership cannot be edited here.</span>`:`<form class="member-edit" data-user-id="${h(x.user_id)}"><label>Role<select name="role">${FUELTRANS_ROLES.map(r=>`<option value="${h(r)}" ${r===x.role?'selected':''}>${h(r)}</option>`).join('')}</select></label><label>Client<select name="client_code"><option value="">None</option>${CLIENTS.map(c=>`<option value="${h(c)}" ${c===x.client_code?'selected':''}>${h(c)}</option>`).join('')}</select></label><label data-domain-access-status>Status<select name="status">${MEMBER_STATUSES.map(v=>`<option value="${v}" ${v===x.status?'selected':''}>${v}</option>`).join('')}</select></label><label class="member-enabled" data-domain-access-enabled><input type="checkbox" name="enabled" ${x.enabled?'checked':''}> Enabled</label><span class="muted" data-central-access-note style="display:none">${x.enabled&&x.status==='active'?'Access granted':'No access'} · Managed in Native Application Access</span><button type="submit">Save</button></form>`}</td></tr>`;
   if(route==='sessions')return `<tr><td>${h(x.user_id)}</td><td>${h(friendlyTime(x.created_at))}</td><td>${h(friendlyTime(x.last_activity))}</td><td>${h(x.terminated_at?'Terminated':'Recorded')}</td></tr>`;
   if(route==='audit')return `<tr><td>${h(x.actor_user_id||'—')}</td><td>${h(x.event_type||'—')}</td><td>${h(x.action||'—')}</td><td>${h(friendlyTime(x.occurred_at))}</td></tr>`;
   return `<tr><td>${h(x.message)}</td><td>${h(x.ticket_id||'—')}</td><td>${h(friendlyTime(x.created_at))}</td><td>${x.read_at?'Read':x.recipient_user_id===state.user.id?`<button type="button" class="secondary" data-notification="${h(x.id)}">Mark read</button>`:'Unread'}</td></tr>`;
@@ -870,7 +873,7 @@ async function auxiliary(route,revision){
    const freshAdmin=await readFreshFuelTransMembership(ws,state.user.id);
    if(!mayReadAdministration(freshAdmin))throw Error('Administrator authorization is no longer active.');
    const changes=validateMembershipChange(freshAdmin,target,membershipFormAccess(target,readForm()),state.user.id);
-   if(!confirm(`Update FuelTrans membership of ${target.display_name||target.email||target.user_id}?`))return;
+   if(!confirm(`Update FuelTrans membership of ${memberName(target)+' ('+(target.email||'account email unavailable')+')'}?`))return;
    await updateFuelTransMembership({workspaceId:ws,userId:target.user_id,expectedUpdatedAt:target.updated_at,changes});
    await go('users');say('Membership change saved.');
   }catch(err){say(err.message);}finally{state.busy=false;if(submit.isConnected)submit.disabled=false;}

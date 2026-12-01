@@ -1374,7 +1374,9 @@ function syncNativeLocalRoleButton(container){
  const button=document.createElement('button');
  button.type='button';button.className='secondary';
  button.dataset.action='native-local-roles';button.dataset.moduleId=moduleId;
- button.textContent='Role configuration';
+ button.textContent='Role Configuration';
+ button.setAttribute('aria-label','Role Configuration for this application');
+ button.setAttribute('aria-haspopup','dialog');
  container.querySelector('[data-action="logout"]')?.before(button);
 }
 function shell(body){
@@ -1425,6 +1427,23 @@ function shell(body){
  const shellElement=root.querySelector(':scope > .shell');
  const ojtTopActions=shellElement?.querySelector('.top-actions');
  syncNativeLocalRoleButton(ojtTopActions);
+ const roleModule=currentNativeLocalRoleModule();
+ const roleEntry=shellElement?.querySelector('[data-local-role-section]');
+ if(roleEntry&&roleEntry.dataset.localRoleSection!==roleModule)roleEntry.remove();
+ if(roleModule&&!shellElement?.querySelector('[data-local-role-section]')){
+  const content=shellElement?.querySelector('.main-content');
+  if(content){
+   const section=document.createElement('section');
+   section.className='section-header';
+   section.dataset.localRoleSection=roleModule;
+   section.setAttribute('aria-label','Application Role Configuration');
+   const heading=document.createElement('strong');heading.textContent='Role Configuration';
+   const launch=document.createElement('button');launch.type='button';launch.className='secondary';
+   launch.dataset.action='native-local-roles';launch.dataset.moduleId=roleModule;
+   launch.textContent='Manage application roles';launch.setAttribute('aria-haspopup','dialog');
+   section.append(heading,launch);content.before(section);
+  }
+ }
  if(ojtTopActions&&!ojtTopActions.querySelector('[data-action="ojt-app-switch"]')&&currentAppOjtIdentity()){
   const switchButton=document.createElement('button');
   switchButton.type='button';switchButton.className='secondary';switchButton.dataset.action='ojt-app-switch';
@@ -12747,7 +12766,7 @@ async function action(name,button){
    await assertScope();
    const label=ROLE_MODULE_OPTIONS.find(([id])=>id===moduleId)?.[1];
    if(!label)throw new ApiError('Unknown application role configuration.',400);
-   openModal(label+' — Role configuration',editor.renderNativeLocalRoleEditor(snapshot,moduleId,actorId),async fd=>{
+   openModal(label+' — Role Configuration',editor.renderNativeLocalRoleEditor(snapshot,moduleId,actorId),async fd=>{
     await assertScope();
     const target={moduleId,actorUserId:actorId,userId:String(fd.get('member')||''),role:String(fd.get('role')||'')};
     const planned=editor.planNativeLocalRoleChange(snapshot,target);
