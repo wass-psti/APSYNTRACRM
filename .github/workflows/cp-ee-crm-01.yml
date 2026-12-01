@@ -1,0 +1,47 @@
+name: Employee Evaluation foundation
+on:
+  pull_request:
+    paths:
+      - 'frontend/apps/EmployeeEvaluation/**'
+      - 'frontend/employee-evaluation-*.js'
+      - 'frontend/tests/employee-evaluation-foundation.test.mjs'
+      - 'frontend/tests/fixtures/employee-evaluation-preview*'
+      - 'scripts/cp-ee-crm-01-browser.mjs'
+      - '.github/workflows/cp-ee-crm-01.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/apps/EmployeeEvaluation/**'
+      - 'frontend/employee-evaluation-*.js'
+      - 'frontend/tests/employee-evaluation-foundation.test.mjs'
+      - 'frontend/tests/fixtures/employee-evaluation-preview*'
+      - 'scripts/cp-ee-crm-01-browser.mjs'
+      - '.github/workflows/cp-ee-crm-01.yml'
+permissions:
+  contents: read
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - name: Foundation and existing global search regression
+        run: |
+          for file in frontend/apps/EmployeeEvaluation/*/*.js; do node --check "$file"; done
+          node --check frontend/employee-evaluation-host.js
+          node --check frontend/employee-evaluation-application.js
+          node --test frontend/tests/employee-evaluation-foundation.test.mjs frontend/tests/global-search-native-apps.test.mjs
+          node scripts/verify-migration-source-manifest.mjs
+      - name: Isolated Chromium acceptance
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROME_BIN"
+          node scripts/cp-ee-crm-01-browser.mjs
+      - name: Cloudflare package
+        run: npm run build:cloudflare:production
