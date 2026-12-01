@@ -170,7 +170,7 @@ export function mountEmployeeEvaluation(container,repository){
     }
     const period=find('period');period.replaceChildren();
     add(period,'h2','Evaluation period');
-    add(period,'p',snapshot.scope==='personal'?'Configuration is not included in the personal snapshot.':snapshot.settings?'Legacy period: '+snapshot.settings.active_period+' · '+snapshot.settings.evaluation_window:'No evaluation period configured.');
+    add(period,'p',snapshot.scope==='personal'?'Configuration is not included in the personal snapshot.':snapshot.settings?'Current period: '+snapshot.settings.active_period+' · '+snapshot.settings.evaluation_window:'No evaluation period configured.');
     add(period,'p','V3.0 submissions are not available in this foundation.');
     add(period,'p','Directory identifiers may be company employee codes or internal CRM UUIDs. Internal UUIDs are not company-issued employee codes.');
     const departments=find('departments');departments.replaceChildren();add(departments,'h2','Department distribution');
