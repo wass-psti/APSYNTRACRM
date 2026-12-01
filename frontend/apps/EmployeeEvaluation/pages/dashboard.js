@@ -1,24 +1,24 @@
-import {DEPARTMENTS,departmentLabel,directoryMetrics,employeeHistory,filterEmployees,initials} from '../domain/directory.js';
+import {departmentFilterValue,departmentFilterId,departmentLabel,directoryMetrics,employeeHistory,filterEmployees,initials} from '../domain/directory.js';
 const PAGE_SIZE=24;
 export function mountEmployeeEvaluation(container,repository){
   const doc=container.ownerDocument;
   const root=doc.createElement('section');
   root.className='ee-app';
   // Static markup only. All employee values are inserted with textContent.
-  root.innerHTML='<header class="ee-header"><div><h1>Employee Evaluations</h1><p>Employee directory and evaluation history</p></div><button type="button" data-ee-refresh>Refresh</button></header><p role="status" data-ee-status></p><div data-ee-body hidden><div class="ee-metrics" data-ee-metrics></div><section class="ee-panel" data-ee-period></section><section class="ee-panel" data-ee-departments></section><section class="ee-panel" data-ee-own hidden></section><div class="ee-filters"><label>Search employees<input type="search" data-ee-search placeholder="Name, employee code or position"></label><label>Department<select data-ee-department><option value="">All departments</option></select></label></div><p data-ee-count></p><div class="ee-grid" data-ee-grid></div><nav class="ee-pages" aria-label="Employee directory pages"><button type="button" data-ee-prev>Previous</button><span data-ee-page></span><button type="button" data-ee-next>Next</button></nav></div>';
+  root.innerHTML='<header class="ee-header"><div><h1>Employee Evaluations</h1><p>Employee directory and evaluation history</p></div><button type="button" data-ee-refresh>Refresh</button></header><p role="status" data-ee-status></p><div data-ee-body hidden><div class="ee-metrics" data-ee-metrics></div><section class="ee-panel" data-ee-period></section><section class="ee-panel" data-ee-departments></section><section class="ee-panel" data-ee-own hidden></section><div class="ee-filters"><label>Search employees<input type="search" data-ee-search placeholder="Name, directory identifier or position"></label><label>Department<select data-ee-department><option value="">All departments</option></select></label></div><p data-ee-count></p><div class="ee-grid" data-ee-grid></div><nav class="ee-pages" aria-label="Employee directory pages"><button type="button" data-ee-prev>Previous</button><span data-ee-page></span><button type="button" data-ee-next>Next</button></nav></div>';
   container.replaceChildren(root);
   const find=key=>root.querySelector('[data-ee-'+key+']');
   const add=(parent,tag,value,className='')=>{
     const node=doc.createElement(tag);node.textContent=String(value??'');node.className=className;parent.append(node);return node;
   };
   let snapshot=null,disposed=false,serial=0,page=0;
-  for(const department of DEPARTMENTS){const option=add(find('department'),'option',department.label);option.value=department.id;}
+
   function renderEmployeeCard(parent,employee){
     const card=add(parent,'article','','ee-card');
     const header=add(card,'div','','ee-person');
     const avatar=add(header,'span',initials(employee.name),'ee-avatar');avatar.setAttribute('aria-hidden','true');
     const name=add(header,'div','','ee-person-name');add(name,'h2',employee.name);add(name,'p',departmentLabel(employee.department));
-    if(employee.employee_code)add(card,'p','Employee ID: '+employee.employee_code);
+    if(employee.employee_code)add(card,'p','Directory identifier: '+employee.employee_code);
     if(employee.job_title)add(card,'p',employee.job_title);
     const rows=employeeHistory(snapshot,employee.id);
     add(card,'p',rows.length+' legacy evaluation record'+(rows.length===1?'':'s'));
@@ -34,7 +34,7 @@ export function mountEmployeeEvaluation(container,repository){
   }
   function renderDirectory(){
     if(!snapshot)return;
-    const rows=filterEmployees(snapshot,find('search').value,find('department').value);
+    const rows=filterEmployees(snapshot,find('search').value,departmentFilterId(find('department').value));
     const pages=Math.max(1,Math.ceil(rows.length/PAGE_SIZE));
     page=Math.min(page,pages-1);
     const grid=find('grid');grid.replaceChildren();
@@ -54,9 +54,17 @@ export function mountEmployeeEvaluation(container,repository){
     add(period,'h2','Evaluation period');
     add(period,'p',snapshot.scope==='personal'?'Configuration is not included in the personal snapshot.':snapshot.settings?'Legacy period: '+snapshot.settings.active_period+' · '+snapshot.settings.evaluation_window:'No evaluation period configured.');
     add(period,'p','V3.0 submissions are not available in this foundation.');
+    add(period,'p','Directory identifiers may be company employee codes or internal CRM UUIDs. Internal UUIDs are not company-issued employee codes.');
     const departments=find('departments');departments.replaceChildren();add(departments,'h2','Department distribution');
     const chips=add(departments,'div','','ee-chips');
-    for(const department of metrics.departments)add(chips,'span',department.label+': '+department.count);
+    const selector=find('department'),selection=selector.value;
+    selector.replaceChildren();
+    const all=add(selector,'option','All departments');all.value='';
+    for(const department of metrics.departments){
+      add(chips,'span',department.label+': '+department.count);
+      const option=add(selector,'option',department.label);option.value=departmentFilterValue(department.id);
+    }
+    if([...selector.options].some(option=>option.value===selection))selector.value=selection;
     const own=find('own');own.replaceChildren();own.hidden=snapshot.scope!=='team';
     if(snapshot.scope==='team'){add(own,'h2','Your personal evaluation history');renderEmployeeCard(own,snapshot.actor);}
     renderDirectory();find('body').hidden=false;

@@ -2,10 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {WORK_MANAGEMENT_WORKSPACE_ID as workspace_id} from '../workspace-identity.js';
 import {createEmployeeEvaluationRepository} from '../apps/EmployeeEvaluation/services/repository.js';
-import {directoryMetrics,filterEmployees,employeeHistory} from '../apps/EmployeeEvaluation/domain/directory.js';
+import {directoryMetrics,filterEmployees,employeeHistory,departmentFilterValue,departmentFilterId} from '../apps/EmployeeEvaluation/domain/directory.js';
 import {createEmployeeEvaluationHostSync} from '../employee-evaluation-host.js';
-import {workspaceApplicationsForNavigation} from '../workspace-application-routing.js';
+import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from '../workspace-application-routing.js';
 import {WORK_MANAGEMENT_BOARD_IDS} from '../workspace-application-ownership.js';
+import {sidebarActiveRoute} from '../sidebar-active-route.js';
+import {nativeRoleModuleForApplication} from '../native-access-policy.js';
+import {readFileSync} from 'node:fs';
 const employee={id:'e1',workspace_id,name:'Fixture Admin',role:'admin',active:true,department:'engineering'};
 const second={id:'e2',workspace_id,name:'Fixture Staff',role:'employee',active:true,department:'finance'};
 const record={id:'r1',workspace_id,employee_id:'e2',created_at:'2026-01-01T00:00:00Z',status:'Submitted',overall_score:4.5};
@@ -57,11 +60,40 @@ test('candidate host cancels stale imports and disposes mounted application',asy
  assert.equal(await first,false);assert.equal(mounts,0);
  assert.equal(await sync(context),true);await sync();assert.equal(disposals,1);
 });
-test('canonical existing board remains singular; candidate route not activated',()=>{
- const nav=workspaceApplicationsForNavigation(workspace_id,[{id:WORK_MANAGEMENT_BOARD_IDS.evaluation}]);
+test('candidate native route preserves the canonical board dependency, ownership and role module',()=>{
+ const boardId=WORK_MANAGEMENT_BOARD_IDS.evaluation;
+ const nav=workspaceApplicationsForNavigation(workspace_id,[{id:boardId}]);
  assert.equal(nav.filter(row=>row.id==='evaluation').length,1);
- assert.equal(nav.find(row=>row.id==='evaluation').href,'#/boards/'+WORK_MANAGEMENT_BOARD_IDS.evaluation);
- assert.equal(workspaceApplicationsForNavigation('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',[]).length,0);
+ assert.equal(nav.find(row=>row.id==='evaluation').href,'#/employee-evaluation');
+ assert.equal(workspaceApplicationsForNavigation(workspace_id,[]).some(row=>row.id==='evaluation'),false);
+ const foreign='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+ assert.equal(workspaceApplicationsForNavigation(foreign,[{id:boardId}]).length,0);
+ for(const route of ['#/employee-evaluation','#/boards/'+boardId,'#/boards/'+boardId+'/native/evaluation/record']){
+   const access=workspaceApplicationRouteAccess(route,workspace_id);
+   assert.equal(access.allowed,true);
+   assert.equal(access.application.boardId,boardId);
+   assert.equal(nativeRoleModuleForApplication(access.application),'employee-eval');
+   assert.equal(workspaceApplicationRouteAccess(route,foreign).allowed,false);
+   assert.equal(sidebarActiveRoute(route,{employeeEvaluationBoardId:boardId}),'employee-evaluation');
+ }
+ const app=readFileSync('frontend/app.js','utf8');
+ assert.ok(app.indexOf('const applicationRoute=workspaceApplicationRouteAccess')<app.indexOf('if(parts[0]===EMPLOYEE_EVALUATION_SECTION)'));
+ assert.match(app,/moduleId==='employee-eval'&&state.view===EMPLOYEE_EVALUATION_SECTION/);
+ assert.match(app,/parts\[1\]===WORK_MANAGEMENT_BOARD_IDS\.evaluation&&!parts\[2\]/);
+ assert.match(app,/preserveContent:preserveDda\|\|preserveToolTraceability\|\|preserveEmployeeEvaluation/);
+});
+test('all actual department values reconcile with employee count, including nonstandard and unassigned',()=>{
+ const rows=[{...employee,department:'Engineering'},{...second,department:'QA ONLY'},
+  {...second,id:'e3',department:null},{...second,id:'e4',department:' finance '}];
+ const snapshot={employees:rows,evaluations:[]};
+ const metrics=directoryMetrics(snapshot);
+ assert.equal(metrics.employees,4);
+ assert.equal(metrics.departments.reduce((sum,d)=>sum+d.count,0),4);
+ assert.equal(metrics.engineering,1);
+ assert.equal(metrics.departments.find(d=>d.id==='QA ONLY').count,1);
+ assert.deepEqual(filterEmployees(snapshot,'',departmentFilterId(departmentFilterValue('QA ONLY'))).map(e=>e.id),['e2']);
+ assert.deepEqual(filterEmployees(snapshot,'',departmentFilterId(departmentFilterValue(null))).map(e=>e.id),['e3']);
+ assert.deepEqual(filterEmployees(snapshot,'','finance').map(e=>e.id),['e4']);
 });
 
 test('supervisor team excludes self while personal history remains available',async()=>{
