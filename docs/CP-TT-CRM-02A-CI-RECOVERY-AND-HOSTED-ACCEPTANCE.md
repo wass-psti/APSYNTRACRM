@@ -63,3 +63,60 @@ The manual Wrangler release path is marked superseded by CP-CRM-CF-04. No manual
 ## Explicit boundaries
 
 No database migration, production role mutation, new grant/revocation, RLS change, authorization expansion, dependency addition, new Worker, manual Wrangler production deployment, GitHub billing change, OAuth scope expansion, or model training was performed.
+
+
+## CP-TT-CRM-02A.1 — external recovery and runtime evidence (2026-12-01)
+
+### GitHub Actions billing block
+
+- Dispatched the existing `apsyntra-frontend.yml` workflow on `main`: run `46616883380`, commit `9dc8d08b05abd36f295a4de128ebd3ae4743feb3`.
+- The `frontend` job failed before runner assignment in two seconds. GitHub API reports `runner_id: 0`, empty `runner_name`, and no steps.
+- Check-run annotation explicitly reports: `The job was not started because recent account payments have failed or your spending limit needs to be increased.`
+- Read-only billing review: GitHub Pro is active; the latest visible payment-history entry (2026-11-30) succeeded; Actions usage shows gross $18.51, included-usage discount $18.51, and $0 billed; Budgets and Alerts shows no configured budgets.
+- No subscription, payment method, spending limit, or budget was changed.
+- GitHub Support ticket **#5083672** was successfully submitted under Actions billing and payments, requesting investigation of a stale billing authorization or other account-level runner restriction without an unapproved spending change.
+
+### Cloudflare GitHub App recovery
+
+- GitHub installation `186832167` for Cloudflare Workers and Pages is installed, not suspended, and currently grants access to all repositories owned by `wass-psti`.
+- Re-saved the installation with its final access scope unchanged at **All repositories**. No repository scope was narrowed.
+- Started a new Cloudflare GitHub connection as `wass-psti`; the flow returned to the existing installation settings but did not repair the Cloudflare-side link.
+- Rechecked the Cloudflare branch endpoint for `wass-psti/APSYNTRACRM`. It still returns HTTP 401, Cloudflare error `8000011`, indicating an internal Git installation issue.
+- Cloudflare's current Git integration troubleshooting guidance says error `8000011` can mean the Cloudflare account has no link to the repository owner's GitHub App installation or that GitHub no longer recognizes the link. It also warns that seeing the repository in the picker does not prove the Cloudflare-side link exists. Reinstallation and support are the documented escalation path.
+- The Cloudflare Free support portal does not offer a case category for this Git integration issue; its `Other` category is unavailable for case submission on the Free plan. No inaccurate API-token or billing case was submitted.
+- Uninstalling the GitHub App was not attempted. The installation is scoped to all repositories, so uninstalling it could temporarily interrupt Git-backed builds for other projects using the same installation. This account-wide operational impact requires explicit approval before proceeding.
+
+### Main-branch delivery architecture observation
+
+- A separate commit already present on `main`, `9dc8d08b05abd36f295a4de128ebd3ae4743feb3`, adds `.github/workflows/cp-crm-cf-04a-deploy.yml`, a direct GitHub Actions-to-Cloudflare deployment workflow.
+- The workflow requires repository secret `CLOUDFLARE_API_TOKEN`. Read-only `gh secret list` showed only `CF_WATCHDOG_PREVIEW_API_TOKEN`; the required deployment secret is not present.
+- This direct-deployment workflow is therefore not activated and cannot deploy. It is a second, unapproved delivery path alongside the previously documented Cloudflare Workers Builds approach. No token was created and no secret was added. Do not activate both delivery paths concurrently without reconciling the architecture.
+
+### Hosted production acceptance
+
+- The existing signed-in Chromium session remained authenticated after a hard refresh on `#/time-tracker`.
+- The hosted TimeTracker screen still displays both the application-local `Manage application roles` launcher and the designated `Role Configuration` entry. The live `frontend/app.js` still contains the old duplicate-section generator.
+- The current `main` source removes that generator and retains the designated Role Configuration navigation and editor. The hosted Worker is still serving the pre-cleanup revision; the cleanup has not been deployed.
+- Role editing, save, and refresh persistence were not tested against production records.
+
+### Nonproduction persistence-test prerequisite
+
+- The existing Supabase project `jtlusodorfnyzgyuewkz` is healthy.
+- Its existing `apsyntra-invites-staging` branch has no production data and currently contains only `profiles`, `workspaces`, and `workspace_members`; it has no recorded migrations and is not a suitable Role Configuration test environment.
+- The other existing `ojt-migration-test` branch reports `MIGRATIONS_FAILED` and is not suitable.
+- A new isolated Supabase branch can be created from the production schema without copying production data. The quoted cost is **$0.01344 per hour**. No branch was created because the nonzero recurring cost requires explicit user approval.
+
+### Current acceptance
+
+| Gate | Result |
+| --- | --- |
+| GitHub Actions runner recovery | Blocked; GitHub Support ticket #5083672 open |
+| Cloudflare GitHub App link | Blocked; HTTP 401 / 8000011 persists |
+| First successful Workers Build | Pending |
+| Twelve-mapping and role-editor tests | Source coverage committed; CI execution pending |
+| Exact main revision deployed | Not deployed |
+| Hosted duplicate absent | Failed; duplicate remains on hosted TimeTracker |
+| Signed-in session after refresh | Verified |
+| Role edit/save/readback using nonproduction data | Pending isolated test branch and test fixture |
+
+No production role assignments, database migrations, application authorization rules, Cloudflare production deployments, API tokens, or GitHub secrets were changed during this recovery attempt. No model training or training-related execution path was introduced.
