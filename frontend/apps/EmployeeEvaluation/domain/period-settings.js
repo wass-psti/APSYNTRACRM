@@ -37,8 +37,12 @@ export function buildPeriodPatch(settings, fields) {
   if (windowOpenDate && windowCloseDate && windowCloseDate < windowOpenDate) {
     throw Error('Closing date must not precede opening date.');
   }
-  const patch = {revision: old.revision, activePeriod, evaluationWindow: fields.evaluationWindow,
+  const values = {activePeriod, evaluationWindow: fields.evaluationWindow,
     windowOpenDate, windowCloseDate, gracePeriodDays};
-  const changed = Object.entries(patch).some(([key, value]) => key !== 'revision' && value !== old[key]);
-  return changed ? patch : null;
+  const patch = {revision: old.revision};
+  // Only send changed keys. Preserve stored timestamp precision on untouched dates.
+  for (const [key, value] of Object.entries(values)) {
+    if (value !== old[key]) patch[key] = value;
+  }
+  return Object.keys(patch).length > 1 ? patch : null;
 }
