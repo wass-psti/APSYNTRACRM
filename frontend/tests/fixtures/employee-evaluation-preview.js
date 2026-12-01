@@ -3,6 +3,13 @@ import {WORK_MANAGEMENT_WORKSPACE_ID as workspace_id} from '../../workspace-iden
 const actor={id:'a',name:'Fixture Admin',workspace_id,role:'admin',active:true,department:'engineering',employee_code:'SYN-001',email:'admin@example.invalid',revision:1};
 const staff={id:'b',name:'Fixture Finance',workspace_id,role:'employee',active:true,department:'finance',employee_code:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',email:'staff@example.invalid',revision:1,supervisor_id:actor.id};
 const rows=[actor,staff];let next=0;
+const linked=new Map([['p-admin','a'],['p-staff','b']]);
+const departments=[{id:'ENG',name:'Engineering',parentId:null,short:'ENG'},{id:'FIN',name:'Finance',parentId:null,short:'FIN'}];
+const people=[{personId:'p-admin',name:actor.name,email:actor.email,employeeCode:actor.employee_code,departmentId:'ENG',department:'Engineering'},
+ {personId:'p-staff',name:staff.name,email:staff.email,employeeCode:staff.employee_code,departmentId:'FIN',department:'Finance'},
+ {personId:'p-new',name:'Verified New Personnel',email:'verified@example.invalid',employeeCode:'VERIFIED-001',departmentId:'ENG',department:'Engineering'}];
+let ddaRevision=0;const receipts=new Map();
+const ddaSnapshot=()=>({workspaceId:workspace_id,revision:ddaRevision,directory:{departments,people:[],unassigned:[]},categories:[],records:[]});
 const auth={isSignedIn:true,userId:'fixture-auth'};
 const api={async rpc(name,args){
  if(window.fixtureFailure)throw Error('Fixture failure');
@@ -10,6 +17,33 @@ const api={async rpc(name,args){
  const report=window.fixtureNonstandard?{...staff,department:'QA ONLY'}:staff;
  if(name==='employee_evaluation_my_snapshot')return structuredClone({schemaVersion:2,employee:current,evaluations:[]});
  if(name==='employee_evaluation_management_snapshot')return structuredClone({schemaVersion:2,actor:current,employees:window.fixtureSupervisor?[current,report]:rows,evaluations:[],settings:{}});
+ if(name==='employee_evaluation_personnel_snapshot_v1')return structuredClone({contract:'cp-ee-personnel-v1',workspaceId:workspace_id,
+  employees:rows.map(row=>({id:row.id,linked:[...linked.values()].includes(row.id),revision:row.revision,departmentId:row.dda_department_id??null})),
+  personnel:people.map(row=>({...row,linkedEmployeeId:linked.get(row.personId)??null,matchingUnlinkedEmployeeId:null})),departments});
+ if(name==='employee_evaluation_link_personnel_v1'){
+  const person=people.find(row=>row.personId===args.p_person_id);
+  if(linked.has(person.personId))throw Error('Already linked');
+  const row={id:'linked-'+(++next),workspace_id,revision:2,role:'employee',active:true,name:person.name,email:person.email,
+   employee_code:person.employeeCode,department:person.department,dda_department_id:person.departmentId};
+  rows.push(row);linked.set(person.personId,row.id);return {...row,linked:true};
+ }
+ if(name==='employee_evaluation_assign_department_v1'||name==='employee_evaluation_linked_lifecycle_v1'){
+  const row=rows.find(row=>row.id===args.p_employee_id);
+  if(row.revision!==args.p_expected_revision)throw Error('EMPLOYEE_EVAL_REVISION_CONFLICT');
+  if(name.endsWith('assign_department_v1')){row.dda_department_id=args.p_department_id;row.department=departments.find(d=>d.id===args.p_department_id).name;}
+  else row.active=args.p_active;
+  row.revision++;return {...row};
+ }
+ if(name==='dda_snapshot_v1')return structuredClone(ddaSnapshot());
+ if(name==='dda_submit_v1'){
+  const prior=receipts.get(args.p_request_id);
+  if(prior)return structuredClone({...ddaSnapshot(),...prior,replayed:true});
+  if(args.p_expected_revision!==ddaRevision||args.p_action!=='save-department')throw Error('Unexpected DDA command');
+  const record=args.p_record,index=departments.findIndex(row=>row.id===record.id);
+  if(index<0)departments.push(record);else departments[index]=record;
+  ddaRevision++;const receipt={acknowledgedRequestId:args.p_request_id,acknowledgedRevision:ddaRevision};receipts.set(args.p_request_id,receipt);
+  return structuredClone({...ddaSnapshot(),...receipt});
+ }
  if(name==='employee_evaluation_create_employee'||name==='employee_evaluation_update_employee'){
   if(window.fixtureWriteFailure)throw Error('EMPLOYEE_EVAL_REVISION_CONFLICT');
   const input=args.p_input??args.p_patch;
