@@ -102,6 +102,13 @@ on:
   workflow_dispatch:
 jobs:
   frontend:
+    needs:
+      - disposable-postgres
+      - disposable-toolbox-postgres
+      - disposable-collaboration-postgres
+      - disposable-ot-postgres
+      - disposable-board-import-sync-postgres
+      - global-search-postgres
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -705,5 +712,5 @@ jobs:
           PGDATABASE: cp_crm_global_search_disposable
         run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-crm-global-search-prefix-index-usage.sql
 
-# Production frontend delivery and hosted acceptance are owned by
-# cp-crm-cf-01.yml after this full validation workflow succeeds.
+# Production delivery is performed at the end of the frontend job above.
+# That job waits for all existing disposable PostgreSQL acceptance jobs.
