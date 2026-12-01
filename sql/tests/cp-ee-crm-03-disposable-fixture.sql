@@ -12,6 +12,8 @@ CREATE TEMP TABLE employee_evaluation_evaluations(
  ratings jsonb NOT NULL DEFAULT '{}'::jsonb,comments text,strengths text,improvements text,
  recommendation text,overall_score numeric(4,2),status text NOT NULL,
  revision bigint NOT NULL DEFAULT 1,submitted_at timestamptz,
+ review_comment text,reviewed_at timestamptz,finalized_at timestamptz,returned_at timestamptz,
+ reviewed_by uuid,finalized_by uuid,returned_by uuid,
  created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now(),
  UNIQUE(workspace_id,employee_id,period));
 CREATE TEMP TABLE employee_evaluation_settings(
