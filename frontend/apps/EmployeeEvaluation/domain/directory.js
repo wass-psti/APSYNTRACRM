@@ -23,9 +23,10 @@ export function activeEmployees(snapshot) {
   return snapshot.employees.filter(employee=>employee.active===true &&
     (snapshot.scope!=='team'||employee.id!==snapshot.actor.id));
 }
-export function filterEmployees(snapshot, search='', department='') {
+export function filterEmployees(snapshot, search='', department='', status='active') {
   const query=search.trim().toLowerCase();
-  return activeEmployees(snapshot).filter(employee=>
+  const rows=snapshot.scope==='management'&&status!=='active'?snapshot.employees.filter(row=>status==='all'||!row.active):activeEmployees(snapshot);
+  return rows.filter(employee=>
     (department===''||departmentKey(employee.department)===department)&&
     [employee.name,employee.employee_code,employee.job_title,departmentLabel(employee.department)]
       .some(value=>String(value??'').toLowerCase().includes(query))

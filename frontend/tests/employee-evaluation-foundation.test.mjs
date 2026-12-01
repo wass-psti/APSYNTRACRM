@@ -111,3 +111,29 @@ test('supervisor team excludes self while personal history remains available',as
  assert.equal(employeeHistory(snapshot,supervisor.id)[0].id,'own');
  assert.equal(directoryMetrics({...snapshot,employees:[supervisor]}).employees,0);
 });
+
+test('directory writes use existing RPCs, revision and narrow fields',async()=>{
+ const context=fixture(),actor={...employee,revision:1},staff={...second,revision:3},calls=[];
+ context.api.rpc=async(name,args,options)=>{
+  calls.push({name,args,options});
+  if(name.endsWith('my_snapshot'))return {schemaVersion:2,employee:actor,evaluations:[]};
+  if(name.endsWith('management_snapshot'))return {schemaVersion:2,actor,employees:[actor,staff],evaluations:[],settings:{}};
+  return {...staff,revision:name.endsWith('create_employee')?1:4};
+ };
+ const repo=createEmployeeEvaluationRepository(context);
+ const values={name:' Fixture Staff ',employeeCode:'CODE',email:'staff@example.invalid',jobTitle:'Engineer',department:'Engineering',supervisorId:actor.id,active:true,role:'admin',auth_user_id:'foreign'};
+ await assert.rejects(repo.save(null,values),/Refresh/);
+ await repo.load();await repo.save(null,values);
+ assert.deepEqual(calls.at(-1).args,{p_input:{name:'Fixture Staff',employeeCode:'CODE',email:'staff@example.invalid',jobTitle:'Engineer',department:'Engineering',supervisorId:actor.id,active:true,role:'employee'}});
+ assert.equal(calls.at(-1).options.retryUnauthorized,false);
+ await assert.rejects(repo.save(null,values),/Refresh/);
+ await repo.load();await repo.save(staff,values);
+ assert.deepEqual(calls.at(-1).args,{p_id:staff.id,p_patch:{revision:3,jobTitle:'Engineer',department:'Engineering',supervisorId:actor.id}});
+});
+test('inactive directory filtering is management only and metrics remain active-only',()=>{
+ const snapshot={scope:'management',actor:employee,employees:[employee,{...second,active:false}],evaluations:[]};
+ assert.equal(filterEmployees(snapshot,'','','inactive').length,1);
+ assert.equal(filterEmployees(snapshot,'','','all').length,2);
+ assert.equal(directoryMetrics(snapshot).employees,1);
+ assert.equal(filterEmployees({...snapshot,scope:'personal'},'','','all').length,1);
+});

@@ -3,7 +3,7 @@ import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js';
 import {syncFuelTrans} from './fueltrans-lazy.js';
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-native-access-split-01a';
-import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-01a';
+import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-02';
 import {EMPLOYEE_EVALUATION_SECTION,EMPLOYEE_EVALUATION_ROUTE,EMPLOYEE_EVALUATION_HOST_MARKUP} from './employee-evaluation-route.js';
 import {WORK_MANAGEMENT_BOARD_IDS} from './workspace-application-ownership.js?v=cp-ee-crm-01a';
 import {TOOL_TRACEABILITY_SECTION,TOOL_TRACEABILITY_ROUTE,TOOL_TRACEABILITY_HOST_MARKUP} from './tool-traceability-route.js';
