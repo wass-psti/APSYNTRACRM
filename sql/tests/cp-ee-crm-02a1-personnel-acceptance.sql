@@ -13,7 +13,8 @@ UPDATE public.profiles SET email=CASE id
 INSERT INTO dda.department(workspace_id,id,name) VALUES
  ('11111111-1111-4111-8111-111111111111','ENG','Engineering'),
  ('11111111-1111-4111-8111-111111111111','OPS','Operations'),
- ('22222222-2222-4222-8222-222222222222','ENG','Foreign Engineering');
+ ('22222222-2222-4222-8222-222222222222','ENG','Foreign Engineering'),
+ ('22222222-2222-4222-8222-222222222222','FOREIGN','Foreign only department');
 INSERT INTO dda.person(workspace_id,id,name,department_id,position) VALUES
  ('11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Existing administrator','ENG','Administrator'),
  ('11111111-1111-4111-8111-111111111111','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','Existing personnel','ENG','Technician'),
@@ -47,7 +48,15 @@ BEGIN
  SELECT jsonb_agg(to_jsonb(d) ORDER BY workspace_id,id) INTO dda_before FROM dda.department d;
  PERFORM set_config('test.workspace',w::text,true);
  PERFORM set_config('test.actor',actor::text,true);
- snapshot:=public.employee_evaluation_personnel_snapshot_v1();
+ BEGIN
+  PERFORM public.employee_evaluation_personnel_snapshot_v1(other_w);
+  RAISE EXCEPTION 'Wrong workspace snapshot accepted' USING ERRCODE='P9999';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN
+  PERFORM public.employee_evaluation_link_personnel_v1(other_w,target,existing_id,1);
+  RAISE EXCEPTION 'Wrong workspace link accepted' USING ERRCODE='P9999';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ snapshot:=public.employee_evaluation_personnel_snapshot_v1(w);
  IF snapshot->>'workspaceId'<>w::text OR jsonb_array_length(snapshot->'personnel')<>3
  OR jsonb_array_length(snapshot->'departments')<>2 OR jsonb_array_length(snapshot->'employees')<>2
  THEN RAISE EXCEPTION 'Snapshot scope or identity filtering failed'; END IF;
@@ -55,48 +64,75 @@ BEGIN
  WHERE p->>'personId'=target::text AND p->>'matchingUnlinkedEmployeeId'=existing_id::text
  AND p->>'departmentId'='ENG') THEN RAISE EXCEPTION 'Existing employee match not returned'; END IF;
  BEGIN
-  PERFORM public.employee_evaluation_link_personnel_v1(target,existing_id,2);
+  PERFORM public.employee_evaluation_link_personnel_v1(w,target,existing_id,2);
   RAISE EXCEPTION 'Stale revision accepted' USING ERRCODE='P9999';
  EXCEPTION WHEN serialization_failure THEN NULL; END;
  BEGIN
-  PERFORM public.employee_evaluation_link_personnel_v1(target,foreign_id,1);
+  PERFORM public.employee_evaluation_link_personnel_v1(w,target,foreign_id,1);
   RAISE EXCEPTION 'Foreign employee accepted' USING ERRCODE='P9999';
  EXCEPTION WHEN no_data_found THEN NULL; END;
  BEGIN
-  PERFORM public.employee_evaluation_link_personnel_v1(missing);
+  PERFORM public.employee_evaluation_link_personnel_v1(w,missing);
   RAISE EXCEPTION 'Non-account identity accepted' USING ERRCODE='P9999';
  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
  BEGIN
-  PERFORM public.employee_evaluation_link_personnel_v1(foreign_person);
+  PERFORM public.employee_evaluation_link_personnel_v1(w,foreign_person);
   RAISE EXCEPTION 'Foreign DDA identity accepted' USING ERRCODE='P9999';
  EXCEPTION WHEN no_data_found THEN NULL; END;
- result:=public.employee_evaluation_link_personnel_v1(target,existing_id,1);
+ result:=public.employee_evaluation_link_personnel_v1(w,target,existing_id,1);
  IF result->>'id'<>existing_id::text OR result->>'revision'<>'2' OR result->>'linked'<>'true'
  OR result->>'employee_code'<>'KEEP-CODE' OR result->>'name'<>'Keep this name'
  OR result->>'department'<>'Legacy department' OR result->>'supervisor_id'<>admin_id::text
- OR result ? 'auth_user_id' THEN RAISE EXCEPTION 'Existing link did not preserve employee history'; END IF;
+ OR result->>'dda_department_id' IS NOT NULL OR result ? 'auth_user_id' THEN RAISE EXCEPTION 'Existing link did not preserve employee history'; END IF;
  BEGIN
-  PERFORM public.employee_evaluation_link_personnel_v1(target);
+  PERFORM public.employee_evaluation_link_personnel_v1(w,target);
   RAISE EXCEPTION 'Duplicate link accepted' USING ERRCODE='P9999';
  EXCEPTION WHEN unique_violation THEN NULL; END;
- result:=public.employee_evaluation_link_personnel_v1(newcomer);
+ result:=public.employee_evaluation_link_personnel_v1(w,newcomer);
  saved_id:=(result->>'id')::uuid;
  IF result->>'linked'<>'true' OR result->>'revision'<>'2' OR result->>'role'<>'employee'
- OR result->>'employee_code'<>newcomer::text OR result->>'department'<>'Operations'
+ OR result->>'employee_code'<>newcomer::text OR result->>'department'<>'Operations' OR result->>'dda_department_id'<>'OPS'
  OR (SELECT auth_user_id FROM public.employee_evaluation_employees WHERE id=saved_id)<>newcomer
  THEN RAISE EXCEPTION 'New linked employee invalid'; END IF;
  IF public.has_module_access('employee-eval',newcomer) THEN RAISE EXCEPTION 'Enrollment granted access'; END IF;
- snapshot:=public.employee_evaluation_personnel_snapshot_v1();
+ snapshot:=public.employee_evaluation_personnel_snapshot_v1(w);
  IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(snapshot->'personnel') p
  WHERE p->>'personId'=newcomer::text AND p->>'linkedEmployeeId'=saved_id::text)
  THEN RAISE EXCEPTION 'Fresh snapshot missing linked employee'; END IF;
+ BEGIN
+  PERFORM public.employee_evaluation_assign_department_v1(w,existing_id,1,'ENG');
+  RAISE EXCEPTION 'Stale department assignment accepted' USING ERRCODE='P9999';
+ EXCEPTION WHEN serialization_failure THEN NULL; END;
+ BEGIN
+  PERFORM public.employee_evaluation_assign_department_v1(w,existing_id,2,'FOREIGN');
+  RAISE EXCEPTION 'Foreign department accepted' USING ERRCODE='P9999';
+ EXCEPTION WHEN no_data_found THEN NULL; END;
+ result:=public.employee_evaluation_assign_department_v1(w,existing_id,2,'ENG');
+ IF result->>'dda_department_id'<>'ENG' OR result->>'department'<>'Engineering'
+ OR result->>'revision'<>'3' OR result->>'supervisor_id'<>admin_id::text THEN RAISE EXCEPTION 'Canonical assignment failed'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.employee_evaluation_activity a WHERE a.entity_id=existing_id::text
+ AND a.metadata->>'previousDepartment'='Legacy department' AND a.metadata->>'departmentId'='ENG')
+ THEN RAISE EXCEPTION 'Historical department audit missing'; END IF;
+ result:=public.employee_evaluation_assign_department_v1(w,existing_id,3,'ENG');
+ IF result->>'revision'<>'3' THEN RAISE EXCEPTION 'No-op assignment changed revision'; END IF;
+ -- A shared registry rename preserves the point-in-time label and stable ID.
+ UPDATE dda.department SET name='Engineering renamed' WHERE workspace_id=w AND id='ENG';
+ IF (SELECT department FROM public.employee_evaluation_employees WHERE id=existing_id)<>'Engineering'
+ OR (SELECT dda_department_id FROM public.employee_evaluation_employees WHERE id=existing_id)<>'ENG'
+ THEN RAISE EXCEPTION 'DDA rename rewrote historical assignment'; END IF;
+ UPDATE dda.department SET name='Engineering' WHERE workspace_id=w AND id='ENG';
+ -- Existing free-text profile edit must clear a stale canonical reference.
+ result:=public.employee_evaluation_update_employee(existing_id,jsonb_build_object('revision',3,'department','Manual department'));
+ IF result->>'dda_department_id' IS NOT NULL OR result->>'department'<>'Manual department'
+ OR result->>'supervisor_id'<>admin_id::text OR result->>'revision'<>'4'
+ THEN RAISE EXCEPTION 'Legacy department compatibility failed'; END IF;
  PERFORM set_config('test.actor',target::text,true);
  BEGIN
-  PERFORM public.employee_evaluation_personnel_snapshot_v1();
+  PERFORM public.employee_evaluation_personnel_snapshot_v1(w);
   RAISE EXCEPTION 'Supervisor personnel snapshot accepted' USING ERRCODE='P9999';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN
-  PERFORM public.employee_evaluation_link_personnel_v1(missing);
+  PERFORM public.employee_evaluation_link_personnel_v1(w,missing);
   RAISE EXCEPTION 'Supervisor link accepted' USING ERRCODE='P9999';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  IF (SELECT to_jsonb(e) FROM public.employee_evaluation_employees e WHERE id=admin_id) IS DISTINCT FROM admin_before
@@ -104,14 +140,14 @@ BEGIN
  OR (SELECT jsonb_agg(to_jsonb(r) ORDER BY user_id,module_id) FROM public.module_role_assignments r) IS DISTINCT FROM legacy_before
  OR (SELECT jsonb_agg(to_jsonb(d) ORDER BY workspace_id,id) FROM dda.department d) IS DISTINCT FROM dda_before
  OR (SELECT count(*) FROM public.employee_evaluation_employees)<>4
- OR (SELECT count(*) FROM public.employee_evaluation_activity)<>3
+ OR (SELECT count(*) FROM public.employee_evaluation_activity)<>5
  THEN RAISE EXCEPTION 'Existing identities, grants, catalog or audit changed unexpectedly'; END IF;
- IF has_function_privilege('anon','public.employee_evaluation_personnel_snapshot_v1()','EXECUTE')
- OR has_function_privilege('anon','public.employee_evaluation_link_personnel_v1(uuid,uuid,bigint)','EXECUTE')
- OR NOT has_function_privilege('authenticated','public.employee_evaluation_personnel_snapshot_v1()','EXECUTE')
- OR NOT has_function_privilege('authenticated','public.employee_evaluation_link_personnel_v1(uuid,uuid,bigint)','EXECUTE')
+ IF has_function_privilege('anon','public.employee_evaluation_personnel_snapshot_v1(uuid)','EXECUTE')
+ OR has_function_privilege('anon','public.employee_evaluation_link_personnel_v1(uuid,uuid,uuid,bigint)','EXECUTE')
+ OR NOT has_function_privilege('authenticated','public.employee_evaluation_personnel_snapshot_v1(uuid)','EXECUTE')
+ OR NOT has_function_privilege('authenticated','public.employee_evaluation_link_personnel_v1(uuid,uuid,uuid,bigint)','EXECUTE')
  THEN RAISE EXCEPTION 'Candidate RPC grants invalid'; END IF;
- RAISE NOTICE 'PASS: UUID selection, DDA catalog, explicit existing/new links, CAS, duplicate, workspace, denial, unchanged grants and audit';
+ RAISE NOTICE 'PASS: UUID selection, explicit workspace binding, DDA canonical assignment, historical label, legacy edits, explicit existing/new links, CAS, duplicate, denial, unchanged grants and audit';
 END $test$;
 ROLLBACK;
 DO $$ BEGIN
