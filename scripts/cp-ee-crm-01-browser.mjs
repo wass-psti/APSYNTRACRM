@@ -149,6 +149,62 @@ try{
  await page.getByRole('button',{name:'Refresh'}).click();
  assert.equal(await page.getByRole('button',{name:'Configuration'}).isVisible(),false);
  console.log('PASS: configuration catalog, uninitialized guard, revisioned period save, reload, supervisor exclusion and mobile layout');
+ // Exercise actual assessment controls against the isolated RPC fixture.
+ await page.evaluate(()=>window.fixtureSupervisor=false);
+ await page.getByRole('button',{name:'Refresh'}).click();
+ await page.locator('[data-ee-department]').selectOption('');
+ const editor=page.locator('[data-ee-editor]');
+ const finance=page.locator('.ee-card').filter({has:page.getByRole('heading',{name:'Fixture Finance',exact:true})});
+ const leadership=page.locator('.ee-card').filter({has:page.getByRole('heading',{name:'Verified New Personnel',exact:true})});
+ const confirmed=()=>page.locator('[data-ee-write-status]').filter({hasText:'Evaluation saved and confirmed after refresh.'}).waitFor();
+ const rate=async(count,value)=>{
+  const ratings=editor.getByLabel('Rating (1–5)');
+  assert.equal(await ratings.count(),count);
+  for(let i=0;i<count;i++)await ratings.nth(i).selectOption(value);
+ };
+ const remarks=async()=>{
+  await editor.getByLabel('Comments',{exact:true}).fill('Synthetic assessment comments for acceptance.');
+  await editor.getByLabel('Strengths',{exact:true}).fill('Consistent delivery');
+  await editor.getByLabel('Areas for improvement').fill('Improve documentation');
+  await editor.getByLabel('Recommendation').selectOption('Retain');
+ };
+ await page.setViewportSize({width:1440,height:900});
+ await finance.getByRole('button',{name:'New evaluation'}).click();
+ await editor.getByLabel('Assessment framework').selectOption('staff-v3');
+ await editor.getByRole('button',{name:'Submit evaluation'}).click();
+ await editor.getByRole('status').filter({hasText:'Complete every rating'}).waitFor();
+ await rate(10,'4');await remarks();
+ assert.match(await editor.textContent(),/Preview: 4.00/);
+ await editor.getByRole('button',{name:'Save draft'}).click();await confirmed();
+ await page.getByRole('button',{name:'Refresh'}).click();
+ await finance.getByRole('button',{name:'Resume evaluation'}).click();
+ assert.equal(await editor.getByLabel('Rating (1–5)').first().inputValue(),'4');
+ await editor.getByRole('button',{name:'Submit evaluation'}).click();await confirmed();
+ const review=async(status)=>{
+  await finance.getByText('View evaluation history',{exact:true}).click();
+  await finance.getByRole('button',{name:'Review evaluation'}).click();
+  await editor.getByLabel('Review comment').fill('Synthetic review acceptance');
+  await editor.getByRole('button',{name:status,exact:true}).click();await confirmed();
+ };
+ await review('Returned');
+ await finance.getByRole('button',{name:'Resume evaluation'}).click();
+ await rate(10,'5');await editor.getByRole('button',{name:'Submit evaluation'}).click();await confirmed();
+ await review('Reviewed');await review('Finalized');
+ await finance.getByText('View evaluation history',{exact:true}).click();
+ assert.match(await finance.textContent(),/FY2027 · Finalized/);
+ assert.match(await finance.textContent(),/Original employee: Fixture Finance/);
+ assert.match(await finance.textContent(),/score: 5/);
+ await page.setViewportSize({width:375,height:800});
+ await leadership.getByRole('button',{name:'New evaluation'}).click();
+ await editor.getByLabel('Assessment framework').selectOption('leadership-v3');
+ await rate(15,'3');await remarks();
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+ await editor.getByRole('button',{name:'Submit evaluation'}).click();await confirmed();
+ await page.getByRole('button',{name:'Refresh'}).click();
+ await leadership.getByText('View evaluation history',{exact:true}).click();
+ assert.match(await leadership.textContent(),/FY2027 · Submitted/);
+ assert.match(await leadership.textContent(),/score: 3/);
+ console.log('PASS: Staff and Leadership assessment interactions, lifecycle, application refresh and mobile form');
  assert.deepEqual(errors,[]);
  console.log('PASS: isolated signed-adapter simulation, search, filter, missing settings, mobile, dark theme, retry and stale-data removal');
 }finally{await browser.close();}
