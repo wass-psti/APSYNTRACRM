@@ -71,6 +71,15 @@ The authenticated personal-account billing pages were inspected without changing
 - Billing overview included-usage discounts: $18.51.
 - Next payment due: displayed as "-".
 
+The expanded `product:actions` usage breakdown shows:
+
+| SKU | Units | Price/unit | Gross | Billed |
+|---|---:|---:|---:|---:|
+| Actions Linux | 3,001.33 min | $0.006 | $18.01 | $0 |
+| Actions macOS 3-core | 8 min | $0.062 | $0.50 | $0 |
+| Actions storage | 10.64 GB-hr | $0.000336 | Less than $0.01 | $0 |
+| **Total** | | | **$18.51** | **$0** |
+
 The dashboard's zero billed amount is not sufficient to prove whether any included compute remains or whether the runner scheduler considers the account eligible. See the explicit budget state below.
 
 ### Budgets and alerts
@@ -83,13 +92,13 @@ The account-level Actions budget row shows:
 
 Other product budgets are also set to $0.00 and display Usage blocked. No budget, stop-usage setting, subscription, payment method, or spending limit was changed.
 
-### Official billing semantics
+### Official billing semantics and assessment
 
 GitHub's current documentation explains that private-repository standard GitHub-hosted runner compute draws from the plan's included compute allowance, and that the GitHub Pro allowance is $18 USD per month. It also states that usage is blocked after included compute is consumed when no valid payment method is available, and that configured budgets can limit spending when a payment method exists.
 
 Reference: https://docs.github.com/en/billing/concepts/product-billing/github-actions
 
-The observed $18.51 gross / $0 billed and the $0.00 Actions budget / Usage blocked status do not, by themselves, reveal whether included compute remains. Support must confirm the actual account compute balance, payment eligibility, and whether the $0.00 budget blocks included compute in this account. Do not assume a hidden balance or disable usage-stop to test.
+The observed Actions usage is $18.51 gross, including 3,001.33 Linux minutes and 8 macOS minutes. This is consistent with the included compute allowance having been consumed and the $0.00 budget preventing additional metered usage. The exact account-level remaining included-compute balance and next reset timestamp are not displayed in the inspected pages, so Support must confirm those values and whether any separate payment/eligibility hold exists. Do not assume a hidden balance or disable usage-stop to test.
 
 ## 4. GitHub Support escalation
 
