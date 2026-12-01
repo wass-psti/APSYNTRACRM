@@ -1,0 +1,98 @@
+// Shared directory controls. No automatic enrollment or writes on load.
+export function showPersonnelEditor(container,directory,employees,repository,{onClose,onEmployeeChange,onDepartmentChange,isCurrent}){
+ const doc=container.ownerDocument;
+ const add=(parent,tag,text)=>{const el=doc.createElement(tag);if(text!==undefined)el.textContent=text;parent.append(el);return el;};
+ const button=(parent,text,action)=>{const el=add(parent,'button',text);el.type='button';el.addEventListener('click',action);return el;};
+ const option=(select,value,label)=>{const el=add(select,'option',label);el.value=value;return el;};
+ const select=(parent,label)=>{const el=add(add(parent,'label',label),'select');el.setAttribute('aria-label',label);return el;};
+ container.replaceChildren();container.hidden=false;
+ add(container,'h2','Personnel and departments');
+ add(container,'p','Explicitly enroll existing personnel. This does not grant application access or change CRM account status.');
+ const actions=add(container,'div');actions.className='ee-editor-actions';
+ const personnelTab=button(actions,'Personnel',()=>renderPersonnel());
+ const departmentTab=button(actions,'Departments',()=>void renderDepartments());
+ button(actions,'Close',onClose);
+ const content=add(container,'div');const status=add(container,'p');status.setAttribute('role','status');
+ let renderSerial=0,busy=false;
+ const active=()=>container.isConnected&&isCurrent();
+ const controls=()=>Array.from(container.querySelectorAll('button,input,select'));
+ function renderPersonnel(){
+  if(busy||!active())return;
+  renderSerial++;content.replaceChildren();status.textContent='';
+  personnelTab.setAttribute('aria-pressed','true');departmentTab.setAttribute('aria-pressed','false');
+  add(content,'h3','Verified personnel selection');
+  const search=add(add(content,'label','Search verified personnel'),'input');search.type='search';
+  const person=select(content,'Verified personnel');const details=add(content,'p');
+  const link=button(content,'Enroll selected personnel',()=>void mutate(()=>repository.linkPersonnel(person.value),onEmployeeChange));
+  function selected(){return directory.personnel.find(row=>row.personId===person.value);}
+  function describe(){
+   const row=selected();
+   link.disabled=!row||Boolean(row.linkedEmployeeId||row.conflictingEmailEmployeeId||
+     (row.conflictingEmployeeId&&row.conflictingEmployeeId!==row.matchingUnlinkedEmployeeId));
+   link.textContent=row?.matchingUnlinkedEmployeeId?'Link existing employee':'Enroll selected personnel';
+   details.textContent=row?row.name+' · '+row.email+' · '+row.department+
+     (row.linkedEmployeeId?' · Already enrolled':row.matchingUnlinkedEmployeeId?' · Existing unlinked employee':
+       row.conflictingEmployeeId||row.conflictingEmailEmployeeId?' · Identity conflict; reconcile first':' · Available for enrollment'):'Select a verified person.';
+  }
+  function filter(){
+   const query=search.value.trim().toLowerCase(),prior=person.value;
+   person.replaceChildren();option(person,'','Select personnel');
+   for(const row of directory.personnel.filter(row=>[row.name,row.email,row.department,row.employeeCode].some(value=>String(value??'').toLowerCase().includes(query))))
+    option(person,row.personId,row.name+' · '+row.department+(row.linkedEmployeeId?' (enrolled)':''));
+   if([...person.options].some(item=>item.value===prior))person.value=prior;
+   describe();
+  }
+  search.addEventListener('input',filter);person.addEventListener('change',describe);filter();
+  add(content,'h3','Employee participation and department assignment');
+  const employee=select(content,'Employee');option(employee,'','Select employee');
+  for(const row of employees)option(employee,row.id,row.name+(row.active?'':' (inactive)'));
+  const department=select(content,'Canonical department');option(department,'','Select department');
+  for(const row of directory.departments)option(department,row.id,row.name);
+  const history=add(content,'p');
+  const assign=button(content,'Assign department',()=>void mutate(()=>repository.assignDepartment(employee.value,department.value),onEmployeeChange));
+  const lifecycle=button(content,'Change participation',()=>{const row=employees.find(row=>row.id===employee.value);if(row)void mutate(()=>repository.changeLinkedLifecycle(row.id,!row.active),onEmployeeChange);});
+  function employeeChanged(){
+   const row=employees.find(row=>row.id===employee.value),meta=directory.employees.find(row=>row.id===employee.value);
+   department.value=meta?.departmentId??'';
+   history.textContent=row?'Recorded department: '+(row.department??'Unassigned')+' · '+(meta?.linked?'Linked account':'Unlinked employee'):'Select an employee.';
+   lifecycle.textContent=row?.active?'Deactivate participation':'Reactivate participation';
+   lifecycle.disabled=!meta?.linked;
+   assign.disabled=!row||!department.value;
+  }
+  employee.addEventListener('change',employeeChanged);department.addEventListener('change',()=>{assign.disabled=!employee.value||!department.value;});employeeChanged();
+ }
+ async function mutate(operation,after){
+  if(busy||!active())return;
+  busy=true;const prior=controls().map(el=>[el,el.disabled]);for(const [el] of prior)el.disabled=true;
+  let result,error;
+  try{result=await operation();}catch(cause){error=cause;}
+  if(active())await after(result,error);
+  busy=false;
+  if(active())for(const [el,disabled] of prior)if(el.isConnected)el.disabled=disabled;
+ }
+ async function renderDepartments(){
+  if(busy||!active())return;
+  const serial=++renderSerial;content.replaceChildren();status.textContent='Loading shared department catalog…';
+  personnelTab.setAttribute('aria-pressed','false');departmentTab.setAttribute('aria-pressed','true');
+  let snapshot;
+  try{snapshot=await repository.loadSharedDepartments();}catch(error){if(active()&&serial===renderSerial)status.textContent='Shared department catalog unavailable. Refresh before retrying.';return;}
+  if(!active()||serial!==renderSerial)return;
+  status.textContent=snapshot.recoveries.length?'Previous department request reconciled. Review the current catalog.':'';
+  add(content,'h3','Shared DDA department catalog');
+  add(content,'p','Changes are shared with Daily Department Activity. Existing evaluation department labels are preserved.');
+  const record=select(content,'Department to edit');option(record,'','Create department');
+  for(const row of snapshot.departments)option(record,row.id,row.name);
+  const name=add(add(content,'label','Department name'),'input');name.maxLength=120;
+  const short=add(add(content,'label','Abbreviation'),'input');short.maxLength=8;
+  const parent=select(content,'Parent department');
+  function populate(){
+   const row=snapshot.departments.find(row=>row.id===record.value);
+   name.value=row?.name??'';short.value=row?.short??'';parent.replaceChildren();option(parent,'','None');
+   for(const item of snapshot.departments.filter(item=>!item.parentId&&item.id!==record.value))option(parent,item.id,item.name);
+   parent.value=row?.parentId??'';
+  }
+  record.addEventListener('change',populate);populate();
+  button(content,'Save department',()=>void mutate(()=>repository.saveSharedDepartment({name:name.value,short:short.value,parentId:parent.value||null},record.value),onDepartmentChange));
+ }
+ renderPersonnel();
+}
