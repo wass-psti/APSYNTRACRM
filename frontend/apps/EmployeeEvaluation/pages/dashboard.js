@@ -2,19 +2,20 @@ import {departmentFilterValue,departmentFilterId,departmentKey,departmentLabel,d
 import {showPersonnelEditor} from './personnel-editor.js';
 import {showEmployeeEditor} from './employee-editor.js';
 import {employeeWriteMessage} from '../domain/employee-profile.js';
+import {showEvaluationConfiguration} from './configuration.js';
 const PAGE_SIZE=24;
 export function mountEmployeeEvaluation(container,repository){
   const doc=container.ownerDocument;
   const root=doc.createElement('section');
   root.className='ee-app';
   // Static markup only. All employee values are inserted with textContent.
-  root.innerHTML='<header class="ee-header"><div><h1>Employee Evaluations</h1><p>Employee directory and evaluation history</p></div><div class="ee-editor-actions"><button type="button" data-ee-personnel hidden>Personnel &amp; departments</button><button type="button" data-ee-add hidden>Add employee</button><button type="button" data-ee-refresh>Refresh</button></div></header><p role="status" data-ee-status></p><p aria-live="polite" data-ee-write-status></p><div data-ee-body hidden><section class="ee-panel" data-ee-editor hidden></section><div class="ee-metrics" data-ee-metrics></div><section class="ee-panel" data-ee-period></section><section class="ee-panel" data-ee-departments></section><section class="ee-panel" data-ee-own hidden></section><div class="ee-filters"><label>Search employees<input type="search" data-ee-search placeholder="Name, directory identifier or position"></label><label>Department<select data-ee-department><option value="">All departments</option></select></label><label data-ee-status-filter hidden>Directory status<select data-ee-filter-status><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All records</option></select></label></div><p data-ee-count></p><div class="ee-grid" data-ee-grid></div><nav class="ee-pages" aria-label="Employee directory pages"><button type="button" data-ee-prev>Previous</button><span data-ee-page></span><button type="button" data-ee-next>Next</button></nav></div>';
+  root.innerHTML='<header class="ee-header"><div><h1>Employee Evaluations</h1><p>Employee directory and evaluation history</p></div><div class="ee-editor-actions"><button type="button" data-ee-personnel hidden>Personnel &amp; departments</button><button type="button" data-ee-add hidden>Add employee</button><button type="button" data-ee-refresh>Refresh</button></div></header><p role="status" data-ee-status></p><p aria-live="polite" data-ee-write-status></p><nav class="ee-editor-actions" data-ee-tabs hidden aria-label="Employee Evaluation views"><button type="button" data-ee-tab-directory aria-pressed="true">Employee Directory</button><button type="button" data-ee-tab-configuration aria-pressed="false">Configuration</button></nav><div data-ee-body hidden><section class="ee-panel" data-ee-editor hidden></section><div data-ee-directory><div class="ee-metrics" data-ee-metrics></div><section class="ee-panel" data-ee-period></section><section class="ee-panel" data-ee-departments></section><section class="ee-panel" data-ee-own hidden></section><div class="ee-filters"><label>Search employees<input type="search" data-ee-search placeholder="Name, directory identifier or position"></label><label>Department<select data-ee-department><option value="">All departments</option></select></label><label data-ee-status-filter hidden>Directory status<select data-ee-filter-status><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All records</option></select></label></div><p data-ee-count></p><div class="ee-grid" data-ee-grid></div><nav class="ee-pages" aria-label="Employee directory pages"><button type="button" data-ee-prev>Previous</button><span data-ee-page></span><button type="button" data-ee-next>Next</button></nav></div><section data-ee-configuration hidden></section></div>';
   container.replaceChildren(root);
   const find=key=>root.querySelector('[data-ee-'+key+']');
   const add=(parent,tag,value,className='')=>{
     const node=doc.createElement(tag);node.textContent=String(value??'');node.className=className;parent.append(node);return node;
   };
-  let snapshot=null,disposed=false,serial=0,page=0,saving=false,editorSerial=0;
+  let snapshot=null,disposed=false,serial=0,page=0,saving=false,editorSerial=0,selectedView='directory';
   function closeEditor(){editorSerial++;find('editor').replaceChildren();find('editor').hidden=true;}
   function openEditor(employee=null){
     if(saving||snapshot?.scope!=='management')return;
@@ -34,6 +35,38 @@ export function mountEmployeeEvaluation(container,repository){
     saving=false;find('add').disabled=false;find('refresh').disabled=false;
   }
 
+  async function savePeriod(fields) {
+    if (saving || disposed || snapshot?.scope !== 'management') throw Error('Refresh the management view before saving.');
+    saving = true;
+    for (const key of ['refresh','add','personnel']) find(key).disabled = true;
+    let saved = null, error = null;
+    try {saved = await repository.savePeriodSettings(fields);} catch (cause) {error = cause;}
+    if (disposed) return;
+    const loaded = await refresh();
+    if (disposed) return;
+    const confirmed = loaded && saved && snapshot.settings &&
+      snapshot.settings.revision === saved.revision &&
+      snapshot.settings.active_period === saved.active_period &&
+      snapshot.settings.evaluation_window === saved.evaluation_window;
+    find('write-status').textContent = error ?
+      employeeWriteMessage(error) + (loaded ? ' Period refreshed; review current values.' : ' Refresh before retrying.') :
+      confirmed ? 'Evaluation period saved and confirmed after refresh.' :
+      'Period update not confirmed. Refresh and inspect current values before retrying.';
+    saving = false;
+    for (const key of ['refresh','add','personnel']) find(key).disabled = false;
+    if (error) throw error;
+  }
+  function showView() {
+    const management = snapshot?.scope === 'management';
+    if (!management) selectedView = 'directory';
+    const config = management && selectedView === 'configuration';
+    find('tabs').hidden = !management;
+    find('directory').hidden = config;
+    find('configuration').hidden = !config;
+    find('tab-directory').setAttribute('aria-pressed', String(!config));
+    find('tab-configuration').setAttribute('aria-pressed', String(config));
+    if (config) showEvaluationConfiguration(find('configuration'), snapshot, savePeriod);
+  }
   function setPersonnelBusy(value){
     saving=value;
     for(const key of ['refresh','add','personnel'])find(key).disabled=value;
@@ -140,7 +173,7 @@ export function mountEmployeeEvaluation(container,repository){
     if([...selector.options].some(option=>option.value===selection))selector.value=selection;
     const own=find('own');own.replaceChildren();own.hidden=snapshot.scope!=='team';
     if(snapshot.scope==='team'){add(own,'h2','Your personal evaluation history');renderEmployeeCard(own,snapshot.actor);}
-    renderDirectory();find('body').hidden=false;
+    renderDirectory();showView();find('body').hidden=false;
   }
   async function refresh(){
     const request=++serial;
@@ -167,5 +200,7 @@ export function mountEmployeeEvaluation(container,repository){
   find('refresh').addEventListener('click',()=>{if(!saving){find('write-status').textContent='';void refresh();}});
   find('add').addEventListener('click',()=>openEditor());
   find('personnel').addEventListener('click',()=>void openPersonnel());
+  find('tab-directory').addEventListener('click',()=>{selectedView='directory';closeEditor();showView();});
+  find('tab-configuration').addEventListener('click',()=>{if(snapshot?.scope==='management'&&!saving){selectedView='configuration';closeEditor();showView();}});
   return {ready:refresh(),dispose(){disposed=true;serial++;snapshot=null;root.remove();}};
 }
