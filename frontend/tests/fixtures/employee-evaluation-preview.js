@@ -2,6 +2,8 @@ import {mountEmployeeEvaluationApplication} from '../../employee-evaluation-appl
 import {WORK_MANAGEMENT_WORKSPACE_ID as workspace_id} from '../../workspace-identity.js';
 import {getStaffCriteria,getLeadershipCriteria} from '../../apps/EmployeeEvaluation/domain/criteria.js';
 const evaluations=[];
+// Read-only test observation; never used by the application.
+window.fixtureEvaluationReadback=()=>structuredClone(evaluations);
 const actor={id:'a',name:'Fixture Admin',workspace_id,role:'admin',active:true,department:'engineering',employee_code:'SYN-001',email:'admin@example.invalid',revision:1};
 const staff={id:'b',name:'Fixture Finance',workspace_id,role:'employee',active:true,department:'finance',dda_department_id:'FIN',employee_code:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',email:'staff@example.invalid',revision:1,supervisor_id:actor.id};
 const rows=[actor,staff];let next=0;
