@@ -445,9 +445,31 @@ Function definitions were captured for:
 
 The existing `public.profiles_self_or_admin_select` policy expression was also captured for reference. These are source-schema definitions, not exported records.
 
-### Discrepancy discovered
+### M45 dependency discrepancy — resolved
 
-The M46 migration source references `public.work_board_access`, but that relation did not appear in the current production catalog extraction alongside the other M45 dependency tables. Do not assume it exists or recreate it speculatively. Resolve the historical-vs-current schema discrepancy from migration source and object dependency evidence before writing executable baseline DDL.
+The earlier inventory note incorrectly described `public.work_board_access` as a relation. A direct production catalog lookup established that it is an existing **function**, not a table or view:
+
+- Signature: `public.work_board_access(uuid, text)`
+- Return type: `boolean`
+- Language: PL/pgSQL
+- Volatility: STABLE
+- Security mode: SECURITY DEFINER
+- Search path: `public`
+- Its complete live definition is recorded in the updated inventory JSON.
+
+The M46 migration calls this function in its board item workspace and realtime topic contracts. The function is present in production; there is no missing-relation issue to resolve. The M45 baseline must preserve it and its dependencies, including `current_workspace_id`, `apsyntra_crm_explicit_role`, `is_platform_admin`, `profiles`, `work_boards`, and `work_board_members`.
+
+### Expanded read-only catalog findings
+
+Additional production catalog queries verified:
+
+- 1,317 table constraints (public 688, private 412, agt 183, dda 34).
+- 112 non-internal triggers (public 64, private 37, agt 11, dda 0).
+- 876 functions; no stored procedures in the four application schemas.
+- 10 installed extensions, including `http`, `pg_cron`, `pg_trgm`, `pgcrypto`, `uuid-ossp`, and `supabase_vault`.
+- Function security modes: 638 SECURITY DEFINER and 238 invoker functions.
+
+These counts are live catalog inventory, not proof that full object definitions have been exported.
 
 ### Committed inventory artifact
 
@@ -476,3 +498,13 @@ The M46 migration source references `public.work_board_access`, but that relatio
 The supported Supabase CLI `db dump --schema-only` command was attempted earlier against this project. It reached the remote dump stage but requires its pinned `pg_dump` Docker container; Docker Desktop's daemon is unavailable on the authorized workstation. The host's `pg_dump 18.6` does not have the temporary connection credentials created internally by the CLI. Do not enable a local Docker stack or reset production database credentials merely to work around this.
 
 The committed JSON is explicitly a **partial catalog inventory**, not a restorable database baseline. M1 remains open until a supported remote schema-only export captures all required objects, dependencies, policies, grants and routine definitions, followed by deterministic comparison against production. Do not replay M46 or later migrations against the existing staging project until the baseline is complete.
+
+### CP-TT-CRM-02A.6.1 — remote export attempt and exact remaining prerequisite
+
+The official Supabase CLI reference confirms that `supabase db dump` runs `pg_dump` in a container. The authorized Mac has Supabase CLI 2.121.0 and native `pg_dump` 18.6, but its Docker daemon is unavailable. The current remote execution environment also has no configured Supabase/Postgres connection environment variables or `~/.pgpass`. The connected Supabase SQL tool provides read-only catalog/query access but does not provide a database connection URI or password for native `pg_dump`.
+
+No production database password was reset, requested through an unsafe channel, or exposed. No local repository setup or Docker installation was performed. No new project/branch or paid runner was created.
+
+A raw native `pg_dump` is technically available on the Mac, but it cannot authenticate without an approved database connection credential. The CLI's container-based filtering also must not be bypassed by dumping Supabase-managed schemas indiscriminately. A safe direct export can proceed once an approved secret-backed connection is made available, scoped to `public,private,agt,dda`, schema-only, with post-export validation for excluded managed-schema dependencies.
+
+Current status remains **IMPLEMENTED-UNVERIFIED / BLOCKED for complete DDL export**. The catalog inventory and M45 function discrepancy correction are committed; the complete restorable baseline is not.
