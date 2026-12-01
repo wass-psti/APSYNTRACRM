@@ -128,6 +128,7 @@ try{
  assert.equal(await pick('#create-submit').isDisabled(),false,'Submit enables after all required fields across the three steps are valid');
  const submitColor=await pick('#create-submit').evaluate(button=>getComputedStyle(button).backgroundColor);
  assert.equal(submitColor,'rgb(22, 163, 74)','ready Submit button is green');
+ await pick('.source-create-review-shell summary').click();
  assert.match(await pick('#source-create-review').innerText(),/UNIOIL/);
  assert.match(await pick('#source-create-review').innerText(),/Synthetic POS failure ticket/);
 
