@@ -8,3 +8,11 @@
 .ee-editor{display:grid;gap:12px}.ee-editor-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.ee-editor-actions{display:flex;gap:8px;flex-wrap:wrap}.ee-app [data-ee-write-status]:not(:empty){margin:8px 0}.ee-editor input[readonly]{opacity:.8}.ee-filters{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}@media(max-width:480px){.ee-editor-fields,.ee-filters{grid-template-columns:1fr}}
 
 .ee-personnel-content{display:grid;gap:12px}.ee-personnel-content h3{margin:6px 0 0;font-size:.95rem}.ee-personnel-content button{justify-self:start}.ee-editor-actions button[aria-pressed="true"]{border-color:#2563eb;outline:1px solid #2563eb}
+
+/* Versioned Employee Evaluation configuration; theme-safe and responsive. */
+.ee-app [data-ee-tabs]{margin:8px 0 14px}
+.ee-app [data-ee-tabs] button[aria-pressed="true"]{border-color:#2563eb;outline:1px solid #2563eb}
+.ee-app [data-ee-configuration]{display:grid;gap:12px;min-width:0}
+.ee-criteria-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 22px;padding-left:23px;margin:6px 0}
+.ee-criteria-list li{padding:2px 0;overflow-wrap:anywhere;font-size:.88rem;line-height:1.45}
+@media(max-width:650px){.ee-criteria-list{grid-template-columns:1fr}}
