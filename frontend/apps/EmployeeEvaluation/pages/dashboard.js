@@ -3,6 +3,7 @@ import {showPersonnelEditor} from './personnel-editor.js';
 import {showEmployeeEditor} from './employee-editor.js';
 import {employeeWriteMessage} from '../domain/employee-profile.js';
 import {showEvaluationConfiguration} from './configuration.js';
+import {describeStoredEvaluation} from '../domain/historical-scoring.js';
 const PAGE_SIZE=24;
 export function mountEmployeeEvaluation(container,repository){
   const doc=container.ownerDocument;
@@ -123,14 +124,18 @@ export function mountEmployeeEvaluation(container,repository){
     add(card,'p','Supervisor: '+(supervisor?.name||(employee.supervisor_id?'Not in current view':'Unassigned')));
     if(snapshot.scope==='management'){const edit=add(card,'button','Edit employee');edit.type='button';edit.addEventListener('click',()=>openEditor(employee));}
     const rows=employeeHistory(snapshot,employee.id);
-    add(card,'p',rows.length+' legacy evaluation record'+(rows.length===1?'':'s'));
+    add(card,'p',rows.length+' evaluation record'+(rows.length===1?'':'s'));
     if(rows.length){
-      const history=add(card,'details','');add(history,'summary','View legacy history');
+      const history=add(card,'details','');add(history,'summary','View evaluation history');
       for(const row of rows){
         const detail=add(history,'div','','ee-history');
         add(detail,'strong',row.period+' · '+row.status);
         add(detail,'p',new Date(row.created_at).toLocaleString('en-PH',{timeZone:'Asia/Manila'})+' (UTC+8)');
-        add(detail,'p','Legacy weighted score: '+(row.overall_score??'Unavailable'));
+        const scoring=describeStoredEvaluation(row);
+        add(detail,'p',scoring.label+' score: '+(scoring.score??'Unavailable'));
+        if (scoring.framework!=='legacy-weighted-v2') {
+          add(detail,'p','Framework: '+scoring.framework+' · Criteria version: '+(scoring.criteriaVersion??'Unknown'));
+        }
       }
     }else add(card,'p','No evaluation recorded.');
   }
