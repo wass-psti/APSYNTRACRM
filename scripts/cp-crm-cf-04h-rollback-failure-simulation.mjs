@@ -25,8 +25,8 @@ assert.match(verifyBlock, /if: failure\(\) && steps\.cloudflare_rollback\.outcom
 const rollbackMatch = rollbackBlock.match(/^\s+run:\s+(.+)$/m);
 assert.ok(rollbackMatch, 'Rollback command must be a single executable command');
 const rollbackCommand = rollbackMatch[1]
-  .replaceAll('\${{ steps.cloudflare_rollback_preflight.outputs.version_id }}', '"$ROLLBACK_TARGET"')
-  .replaceAll('\${GITHUB_SHA}', '"$GITHUB_SHA"');
+  .replaceAll('${{ steps.cloudflare_rollback_preflight.outputs.version_id }}', '"$ROLLBACK_TARGET"')
+  .replaceAll('${GITHUB_SHA}', '"$GITHUB_SHA"');
 
 const verifyMatch = verifyBlock.match(/^\s+run:\s+\|\n([\s\S]*?)\n\s{6}- name:/m);
 assert.ok(verifyMatch, 'Post-rollback verification shell block must exist');
@@ -45,8 +45,8 @@ try {
     'const args=process.argv.slice(2);',
     "if(args[0]!=='--yes'||args[1]!=='wrangler@4.166.0'||args[2]!=='rollback'||args[3]!==process.env.ROLLBACK_TARGET)process.exit(3);",
     "if(args[4]!=='--name'||args[5]!=='apsyntracrm'||args[6]!=='--message')process.exit(4);",
-    "writeFileSync(process.env.ACTIVE_VERSION_FILE,args[3]+'\\n');",
-    "process.stdout.write('MOCK_WRANGLER_ROLLBACK_PASS '+args[3]+'\\n');"
+    "writeFileSync(process.env.ACTIVE_VERSION_FILE,args[3]+'\n');",
+    "process.stdout.write('MOCK_WRANGLER_ROLLBACK_PASS '+args[3]+'\n');"
   ].join('\n');
   const curlSource = [
     '#!/usr/bin/env node',
