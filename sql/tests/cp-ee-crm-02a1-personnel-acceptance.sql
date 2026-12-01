@@ -126,6 +126,24 @@ BEGIN
  IF result->>'dda_department_id' IS NOT NULL OR result->>'department'<>'Manual department'
  OR result->>'supervisor_id'<>admin_id::text OR result->>'revision'<>'4'
  THEN RAISE EXCEPTION 'Legacy department compatibility failed'; END IF;
+ -- Linked participation preserves account identity and existing grants.
+ BEGIN
+  PERFORM public.employee_evaluation_linked_lifecycle_v1(w,admin_id,1,false);
+  RAISE EXCEPTION 'Self deactivation accepted' USING ERRCODE='P9999';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN
+  PERFORM public.employee_evaluation_linked_lifecycle_v1(w,existing_id,3,false);
+  RAISE EXCEPTION 'Stale lifecycle accepted' USING ERRCODE='P9999';
+ EXCEPTION WHEN serialization_failure THEN NULL; END;
+ result:=public.employee_evaluation_linked_lifecycle_v1(w,existing_id,4,false);
+ IF result->>'active'<>'false' OR result->>'revision'<>'5' OR result->>'role'<>'supervisor'
+ OR result->>'supervisor_id'<>admin_id::text THEN RAISE EXCEPTION 'Linked deactivation failed'; END IF;
+ result:=public.employee_evaluation_linked_lifecycle_v1(w,existing_id,5,true);
+ IF result->>'active'<>'true' OR result->>'revision'<>'6' OR result->>'role'<>'supervisor'
+ OR (SELECT auth_user_id FROM public.employee_evaluation_employees WHERE id=existing_id)<>target
+ THEN RAISE EXCEPTION 'Linked reactivation failed'; END IF;
+ result:=public.employee_evaluation_linked_lifecycle_v1(w,existing_id,6,true);
+ IF result->>'revision'<>'6' THEN RAISE EXCEPTION 'No-op lifecycle changed revision'; END IF;
  PERFORM set_config('test.actor',target::text,true);
  BEGIN
   PERFORM public.employee_evaluation_personnel_snapshot_v1(w);
@@ -140,14 +158,14 @@ BEGIN
  OR (SELECT jsonb_agg(to_jsonb(r) ORDER BY user_id,module_id) FROM public.module_role_assignments r) IS DISTINCT FROM legacy_before
  OR (SELECT jsonb_agg(to_jsonb(d) ORDER BY workspace_id,id) FROM dda.department d) IS DISTINCT FROM dda_before
  OR (SELECT count(*) FROM public.employee_evaluation_employees)<>4
- OR (SELECT count(*) FROM public.employee_evaluation_activity)<>5
+ OR (SELECT count(*) FROM public.employee_evaluation_activity)<>7
  THEN RAISE EXCEPTION 'Existing identities, grants, catalog or audit changed unexpectedly'; END IF;
  IF has_function_privilege('anon','public.employee_evaluation_personnel_snapshot_v1(uuid)','EXECUTE')
  OR has_function_privilege('anon','public.employee_evaluation_link_personnel_v1(uuid,uuid,uuid,bigint)','EXECUTE')
  OR NOT has_function_privilege('authenticated','public.employee_evaluation_personnel_snapshot_v1(uuid)','EXECUTE')
  OR NOT has_function_privilege('authenticated','public.employee_evaluation_link_personnel_v1(uuid,uuid,uuid,bigint)','EXECUTE')
  THEN RAISE EXCEPTION 'Candidate RPC grants invalid'; END IF;
- RAISE NOTICE 'PASS: UUID selection, explicit workspace binding, DDA canonical assignment, historical label, legacy edits, explicit existing/new links, CAS, duplicate, denial, unchanged grants and audit';
+ RAISE NOTICE 'PASS: UUID selection, explicit workspace binding, DDA canonical assignment, historical label, legacy edits, linked lifecycle, explicit existing/new links, CAS, duplicate, denial, unchanged grants and audit';
 END $test$;
 ROLLBACK;
 DO $$ BEGIN
