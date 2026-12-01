@@ -8,7 +8,8 @@
 
 ## Release and deployment evidence
 
-- Latest `main` revision: `d65f58e0653a55537f24d7b9d7d8716ed9653c0d`.
+- Latest application/CI revision deployed: `d65f58e0653a55537f24d7b9d7d8716ed9653c0d`.
+- Handoff acceptance record commit: documentation-only `70d3b457357949bfa5ff1c8f32e55160db734be5`; it does not change the deployed application bundle.
 - Workflow: [APSYNTRA CRM Frontend Validation — Run #46695903901](https://github.com/wass-psti/APSYNTRACRM/actions/runs/46695903901).
 - Trigger: direct push to `main`.
 - Workflow result: **success**; all six PostgreSQL jobs and the frontend job passed.
