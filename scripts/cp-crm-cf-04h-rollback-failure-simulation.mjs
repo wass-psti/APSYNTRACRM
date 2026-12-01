@@ -95,7 +95,7 @@ try {
     encoding:'utf8', env:{...env, MOCK_CORRUPT_APP:'1'}
   });
   assert.notEqual(negative.status, 0, 'Mismatched post-rollback app.js must be rejected');
-  assert.match(negative.stderr, /Rollback app\.js did not match/);
+  assert.match(negative.stdout, /Rollback app\.js did not match/);
 
   console.log('CP_CRM_CF_04H_ROLLBACK_FAILURE_SIMULATION_PASS');
   console.log('Captured rollback target selected; mocked rollback restored the previous version.');
