@@ -30,6 +30,7 @@ on:
       - "scripts/cp-board-col01-*.mjs"
       - "docs/CP-FRT-SEC10-ISOLATED-LIVE-ACCEPTANCE.md"
       - "scripts/cp-crm-load-01d-navigation-browser.mjs"
+      - "scripts/cp-crm-cf-04h-rollback-failure-simulation.mjs"
       - "scripts/sec14-legacy-read-consumer-guard.mjs"
       - "docs/CP-FRT-SEC14-LEGACY-RPC-CONSUMER-COMPATIBILITY.md"
       - "docs/PAGES-OPERATIONS.md"
@@ -311,6 +312,10 @@ jobs:
           app_sha="$(curl --fail --silent --show-error -H 'Cache-Control: no-cache' "$base/APSYNTRACRM/frontend/app.js" | sha256sum | awk '{print $1}')"
           echo "root_sha256=$root_sha" >> "$GITHUB_OUTPUT"
           echo "app_sha256=$app_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Exercise isolated Cloudflare rollback failure path
+        if: github.ref == 'refs/heads/main'
+        run: node scripts/cp-crm-cf-04h-rollback-failure-simulation.mjs
 
       - name: Deploy the validated package to the existing Cloudflare Worker
         id: cloudflare_deploy
