@@ -1,4 +1,6 @@
 import {WORK_MANAGEMENT_WORKSPACE_ID} from '../../../workspace-identity.js';
+import {createActivityRepository} from '../../DailyDepartmentActivity/activity-repository.js';
+import {saveDepartment as buildDepartment} from '../../DailyDepartmentActivity/activity-model.js';
 import {employeeProfileInput,employeeProfilePatch} from '../domain/employee-profile.js';
 const ROLES=['admin','supervisor','employee'];
 function requireEmployee(row, workspaceId) {
@@ -21,7 +23,7 @@ function requireRows(rows, workspaceId, employeeIds, ownId=null) {
   return rows;
 }
 // Snapshot reads and employee writes use the existing deployed RPCs.
-export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=auth?.userId}) {
+export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=auth?.userId,storage}) {
   if(workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID||!userId||!auth?.isSignedIn||
      auth.userId!==userId||typeof api?.rpc!=='function')
     throw Error('An active Work Management session is required.');
@@ -148,5 +150,37 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
       {p_employee_id:employeeId,p_expected_revision:employee.revision,p_active:active},
       row=>row.id===employeeId&&row.active===active&&row.revision===employee.revision+Number(employee.active!==active));
   }
-  return {load,save,loadPersonnel,linkPersonnel,assignDepartment,changeLinkedLifecycle};
+  let ddaRepository=null,ddaLatest=null;
+  function dda(){
+    if(!ddaRepository)ddaRepository=createActivityRepository({auth,api,workspaceId,storage:storage??globalThis.localStorage});
+    return ddaRepository;
+  }
+  async function loadSharedDepartments(){
+    checkSession();ddaLatest=null;
+    if(writing||latest?.scope!=='management'||!latest.personnelDirectory)throw Error('Refresh the personnel directory first.');
+    const base=latest;
+    const snapshot=await dda().load(workspaceId);
+    checkSession();
+    if(latest!==base||writing)throw Error('Directory changed; refresh.');
+    ddaLatest=snapshot;
+    return {departments:snapshot.directory.departments,recoveries:snapshot.recoveries??[]};
+  }
+  async function saveSharedDepartment(input,id=''){
+    checkSession();
+    if(writing||latest?.scope!=='management'||!latest.personnelDirectory||!ddaLatest)
+      throw Error('Load the shared department catalog first.');
+    const prior=ddaLatest;
+    const record=buildDepartment(prior.directory,input,id);
+    const requestId=crypto.randomUUID();
+    writing=true;latest=null;ddaLatest=null;
+    try{
+      const result=await dda().mutate({workspaceId,requestId,expectedRevision:prior.revision,action:'save-department',record});
+      checkSession();
+      if(!result.directory.departments.some(row=>row.id===record.id&&row.name===record.name&&
+        (row.parentId??null)===record.parentId&&(row.short??'')===record.short))
+        throw Error('Shared department change was not confirmed.');
+      return record;
+    }finally{writing=false;}
+  }
+  return {load,save,loadPersonnel,linkPersonnel,assignDepartment,changeLinkedLifecycle,loadSharedDepartments,saveSharedDepartment};
 }
