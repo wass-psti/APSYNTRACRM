@@ -244,10 +244,7 @@ try {
   assert.equal(countSessions(userId), 0, "explicit global logout terminates all device sessions");
   assert.equal(countActiveRefreshTokens(userId), 0);
 
-  await assert.rejects(
-    devices[2].auth.refresh(),
-    "the remaining device cannot refresh after explicit global revocation",
-  );
+  await assert.rejects(devices[2].auth.refresh());
   assert.equal(devices[2].auth.isSignedIn, false);
 
   process.stdout.write(
