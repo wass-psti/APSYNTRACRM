@@ -2,6 +2,8 @@ import {WORK_MANAGEMENT_WORKSPACE_ID} from '../../../workspace-identity.js';
 import {createActivityRepository} from '../../DailyDepartmentActivity/activity-repository.js';
 import {saveDepartment as buildDepartment} from '../../DailyDepartmentActivity/activity-model.js';
 import {employeeProfileInput,employeeProfilePatch} from '../domain/employee-profile.js';
+import {buildPeriodPatch,readPeriodSettings} from '../domain/period-settings.js';
+import {buildEvaluationV3Input} from '../domain/evaluation-write.js';
 const ROLES=['admin','supervisor','employee'];
 function requireEmployee(row, workspaceId) {
   if(!row||typeof row.id!=='string'||!row.id||row.workspace_id!==workspaceId||
@@ -66,6 +68,92 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
       return latest={scope:actor.role==='admin'?'management':'team',actor,employees,
         evaluations:[...all.values()],settings:Object.keys(settings).length?settings:null};
     }
+  async function savePeriodSettings(fields) {
+    checkSession();
+    if (writing || latest?.scope !== 'management' || !latest.settings) {
+      throw Error('Evaluation period is not initialized. Refresh before editing.');
+    }
+    const previous = latest.settings;
+    const patch = buildPeriodPatch(previous, fields);
+    // A no-op still requires server reconciliation before the UI can claim success.
+    if (!patch) {
+      const current = await call('employee_evaluation_management_snapshot');
+      if (current.actor?.id !== latest.actor.id || current.actor.role !== 'admin') {
+        throw Error('Evaluation management scope changed. Refresh.');
+      }
+      const authoritative = readPeriodSettings(current.settings);
+      const expected = readPeriodSettings(previous);
+      if (Object.keys(expected).some(key=>authoritative[key]!==expected[key])) {
+        throw Error('EMPLOYEE_EVAL_REVISION_CONFLICT');
+      }
+      return current.settings;
+    }
+    writing = true;
+    latest = null;
+    try {
+      const result = await api.rpc('employee_evaluation_update_settings', {p_patch: patch},
+        {requestKind:'mutation',retryUnauthorized:false});
+      checkSession();
+      const confirmed = readPeriodSettings(result);
+      if (result.workspace_id !== workspaceId || confirmed.revision !== patch.revision + 1 ||
+          Object.keys(patch).some(key => key !== 'revision' && confirmed[key] !== patch[key])) {
+        throw Error('Unconfirmed evaluation period update. Refresh to reconcile.');
+      }
+      return result;
+    } finally {writing = false;}
+  }
+  async function saveEvaluationV3(employeeId,fields,existingId=null) {
+    checkSession();
+    if(writing || !latest || !['management','team'].includes(latest.scope) || !latest.settings)
+      throw Error('Refresh the evaluation directory before saving.');
+    const source=latest;
+    const employee=source.employees.find(row=>row.id===employeeId);
+    const existing=existingId ? source.evaluations.find(row=>row.id===existingId) : null;
+    if(!employee || (existingId && !existing))throw Error('Select a verified evaluation record.');
+    const input=buildEvaluationV3Input({actor:source.actor,employee,
+      settings:source.settings,existing,fields});
+    writing=true;latest=null;
+    try {
+      const result=await api.rpc('employee_evaluation_save_v3',{p_input:input},
+        {requestKind:'mutation',retryUnauthorized:false});
+      checkSession();
+      if(!result || result.workspace_id!==workspaceId ||
+        result.employee_id!==employee.id || result.evaluator_id!==source.actor.id ||
+        result.period!==input.period || result.framework_key!==input.frameworkKey ||
+        result.criteria_version!==input.criteriaVersion || result.scoring_model!=='unweighted-v3' ||
+        result.status!==input.status || typeof result.id!=='string' ||
+        (existing ? result.id!==existing.id || result.revision!==existing.revision+1 :
+          result.revision!==1 || source.evaluations.some(row=>row.id===result.id)) ||
+        !Array.isArray(result.criteria_snapshot) ||
+        result.criteria_snapshot.length!==(input.frameworkKey==='staff-v3'?10:15) ||
+        result.employee_snapshot?.id!==employee.id ||
+        result.evaluator_snapshot?.id!==source.actor.id ||
+        !Number.isFinite(Number(result.overall_score)) ||
+        Number(result.overall_score)<0 || Number(result.overall_score)>5) {
+        throw Error('Unconfirmed versioned evaluation write. Refresh to reconcile.');
+      }
+      return result;
+    } finally {writing=false;}
+  }
+
+  async function reviewEvaluation(id,status,comment,revision){
+    checkSession();
+    const row=latest?.evaluations.find(item=>item.id===id);
+    const allowed=row?.status==='Submitted'?['Reviewed','Returned']:row?.status==='Reviewed'?['Finalized','Returned']:[];
+    if(writing||latest?.scope!=='management'||!row||row.revision!==revision||!allowed.includes(status))
+      throw Error('Refresh the evaluation before reviewing.');
+    if(typeof comment!=='string'||comment.length>10000||(status==='Returned'&&comment.trim().length<5))
+      throw Error('Provide a valid review comment.');
+    writing=true;latest=null;
+    try{
+      const saved=await api.rpc('employee_evaluation_review_transition',{p_evaluation_id:id,p_target_status:status,p_review_comment:comment,p_expected_revision:revision},{requestKind:'mutation',retryUnauthorized:false});
+      checkSession();
+      if(saved?.id!==id||saved.workspace_id!==workspaceId||saved.revision!==revision+1||saved.status!==status||Number(saved.overall_score)!==Number(row.overall_score))
+        throw Error('Review not confirmed. Refresh before retrying.');
+      return saved;
+    }finally{writing=false;}
+  }
+
   async function save(employee,values){
     checkSession();
     if(writing||latest?.scope!=='management')throw Error('Refresh the management directory before saving.');
@@ -182,5 +270,5 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
       return record;
     }finally{writing=false;}
   }
-  return {load,save,loadPersonnel,linkPersonnel,assignDepartment,changeLinkedLifecycle,loadSharedDepartments,saveSharedDepartment};
+  return {load,save,saveEvaluationV3,reviewEvaluation,savePeriodSettings,loadPersonnel,linkPersonnel,assignDepartment,changeLinkedLifecycle,loadSharedDepartments,saveSharedDepartment};
 }

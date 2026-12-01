@@ -1,0 +1,119 @@
+import {CATALOG_VERSION, getStaffCriteria, getLeadershipCriteria} from '../domain/criteria.js';
+import {readPeriodSettings} from '../domain/period-settings.js';
+
+const STAFF_DEPARTMENTS = [
+  ['ENG','Engineering'],['FIN','Finance and Accounting'],['HR','HR and Administration'],
+  ['ML','Materials and Logistics'],['SALES','Sales and Marketing']
+];
+
+export function showEvaluationConfiguration(container, snapshot, onSave) {
+  const doc = container.ownerDocument;
+  container.replaceChildren();
+  const add = (parent,tag,text='',className='') => {
+    const node = doc.createElement(tag);
+    node.textContent = text;
+    if (className) node.className = className;
+    parent.append(node);
+    return node;
+  };
+  add(container,'h2','Evaluation configuration');
+  add(container,'p','Review the active period and source-verified assessment catalogs. Period edits use the existing revision-aware backend contract; the criteria are fixed source-derived references until a versioned server persistence contract is deployed.');
+  const period = add(container,'section','','ee-panel');
+  add(period,'h2','Evaluation period');
+  if (!snapshot.settings) {
+    add(period,'p','No evaluation settings record exists. The existing update contract cannot create the initial record; period editing is unavailable until the backend is initialized through an approved operation.');
+  } else {
+    const initial = readPeriodSettings(snapshot.settings);
+    if (Number.isFinite(Date.parse(snapshot.settings.updated_at))) {
+      add(period,'p','Last saved: '+new Date(snapshot.settings.updated_at).toLocaleString('en-PH',{timeZone:'Asia/Manila'})+' (UTC+8)');
+    }
+    const form = add(period,'form','','ee-editor');
+    const fields = add(form,'div','','ee-editor-fields');
+    function field(title, type, value) {
+      const label = add(fields,'label',title);
+      const input = add(label,'input');
+      input.type = type;
+      if (value != null) input.value = String(value);
+      return input;
+    }
+    const name = field('Active period', 'text', initial.activePeriod);
+    name.maxLength = 100; name.required = true;
+    const stateLabel = add(fields,'label','Evaluation window');
+    const state = add(stateLabel,'select');
+    for (const value of ['Open','Grace Period','Closed']) {
+      const option = add(state,'option',value);
+      option.value = value;
+    }
+    state.value = initial.evaluationWindow;
+    function localDate(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (!Number.isFinite(d.getTime())) return '';
+      const local = new Date(d.getTime() - d.getTimezoneOffset()*60000);
+      return local.toISOString().slice(0,16);
+    }
+    const opening = field('Opens (local time)', 'datetime-local', localDate(initial.windowOpenDate));
+    const closing = field('Closes (local time)', 'datetime-local', localDate(initial.windowCloseDate));
+    const grace = field('Grace period (days)', 'number', initial.gracePeriodDays);
+    grace.min = '0'; grace.max = '3650'; grace.step = '1'; grace.required = true;
+    add(form,'p','Period revision '+initial.revision+'. Dates use your browser’s local time zone; saving converts them to UTC.');
+    const actions = add(form,'div','','ee-editor-actions');
+    const submit = add(actions,'button','Save evaluation period');
+    submit.type = 'submit';
+    add(form,'p','The current backend authorizes submissions by evaluation-window state; configured dates are stored but date-boundary enforcement requires the versioned V3.0 save contract.');
+    const status = add(form,'p','');
+    status.setAttribute('role','status');
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      submit.disabled = true;
+      status.textContent = 'Saving evaluation period…';
+      try {
+        const fields = {
+          activePeriod:name.value, evaluationWindow:state.value,
+          windowOpenDate:opening.value === localDate(initial.windowOpenDate) ?
+            initial.windowOpenDate : opening.value ? new Date(opening.value).toISOString() : null,
+          windowCloseDate:closing.value === localDate(initial.windowCloseDate) ?
+            initial.windowCloseDate : closing.value ? new Date(closing.value).toISOString() : null,
+          gracePeriodDays:grace.value
+        };
+        await onSave(fields);
+        if (form.isConnected) status.textContent = 'Save returned; verify the refreshed period.';
+      } catch (error) {
+        if (form.isConnected) status.textContent = error?.message || 'Unable to save. Refresh and retry.';
+      } finally {if (form.isConnected) submit.disabled=false;}
+    });
+  }
+
+  const staff = add(container,'section','','ee-panel');
+  add(staff,'h2','Comprehensive staff criteria');
+  add(staff,'p','Five department-specific factors plus five universal factors. Expand a criterion to read its recovered original description. No unsupported department fallback.');
+  const label = add(staff,'label','Departmental framework');
+  const selector = add(label,'select');
+  for (const [id,name] of STAFF_DEPARTMENTS) {
+    const option = add(selector,'option',name);
+    option.value=id;
+  }
+  const staffList = add(staff,'ol','','ee-criteria-list');
+  function drawStaff() {
+    staffList.replaceChildren();
+    for (const criterion of getStaffCriteria(selector.value) || []) {
+      const item = add(staffList,'li');
+      const details = add(item,'details');
+      add(details,'summary',criterion.title);
+      if (criterion.description) add(details,'p',criterion.description);
+    }
+  }
+  selector.addEventListener('change',drawStaff);
+  drawStaff();
+
+  const management = add(container,'section','','ee-panel');
+  add(management,'h2','GM leadership criteria');
+  const leadershipList = add(management,'ol','','ee-criteria-list');
+  for (const criterion of getLeadershipCriteria()) add(leadershipList,'li',criterion.title);
+
+  const method = add(container,'section','','ee-panel');
+  add(method,'h2','Scoring and compatibility');
+  add(method,'p','Catalog version: '+CATALOG_VERSION+'. V3.0 staff evaluations average ten ratings; leadership evaluations average fifteen. Ratings are whole numbers from 1 to 5 and results round to two decimal places.');
+  add(method,'p','Legacy evaluations keep their original weighted scores. The new catalogs are reference-only until a versioned server-side save contract is activated.');
+  add(method,'p','Quick Evaluation criteria, leadership performance descriptions and unsupported departmental mappings still require source recovery. The 30 comprehensive staff criterion descriptions were recovered from V2.0. No automatic assessment creation or access grants occur here.');
+}
