@@ -144,3 +144,47 @@ Read-only `gh secret list` currently shows `CF_WATCHDOG_PREVIEW_API_TOKEN` only.
 The production deployment credential must be a new Cloudflare token limited to the existing Worker `apsyntracrm`, stored as the GitHub Actions repository secret `CLOUDFLARE_API_TOKEN`. Creating and storing that credential is a security-sensitive change and has not been performed pending explicit approval.
 
 The current delivery architecture therefore has two independent activation prerequisites: GitHub Actions runner eligibility (GitHub Support ticket #5083672) and explicit authorization to create/store the Worker-scoped production token. No Workers Builds connection is required.
+
+
+## CP-TT-CRM-02A.2 — recovery execution record (2026-12-01)
+
+### Latest GitHub Actions execution
+
+- Rechecked the current `main` revision: `2db0375e56f6960646e8f1ea08a42f51fefb94cc`.
+- Dispatched workflow run `46621886365` against that exact revision.
+- GitHub returned six prerequisite PostgreSQL jobs as failed and the frontend job as skipped. The failed jobs have no execution steps.
+- The disposable PostgreSQL check-run annotation was independently read and repeats the explicit account-level message: `The job was not started because recent account payments have failed or your spending limit needs to be increased.`
+- Therefore, no PostgreSQL acceptance SQL or frontend role regression tests executed. This is a runner eligibility block, not an assertion failure.
+- GitHub Support ticket `#5083672` remains the known escalation. No matching response was present in the connected Gmail search. No subscription, payment method, spending limit or Actions budget was changed.
+
+### Worker-scoped credential preparation
+
+- Opened the existing `apsyntracrm` Worker Settings page and verified Cloudflare's dedicated **API token for external CI/CD** control.
+- The Worker-specific creation form displayed scope `apsyntracrm` and permission `Individual Workers Editor`. This is the documented least-privilege deployment credential; no global API key, Account Admin, Workers Admin, DNS, Pages or unrelated permissions were selected.
+- Cloudflare displayed a successful creation confirmation for a token named `CI/CD token for apsyntracrm`. The token was not successfully transferred into the GitHub repository secret store. The current GitHub repository secrets still list only `CF_WATCHDOG_PREVIEW_API_TOKEN`; `CLOUDFLARE_API_TOKEN` is absent.
+- Cloudflare Account API Tokens lists the newly created token, with Individual Workers Editor permission and no use recorded. Treat it as an unused credential. Before deployment, either securely copy this one-time token into GitHub Actions secret `CLOUDFLARE_API_TOKEN` or revoke it and create a replacement through the same Worker-specific control. Never place the token in source, logs, chat or application runtime.
+- No production deployment was attempted with an unavailable secret.
+
+### Isolated persistence environment
+
+- Rechecked Supabase development branches. The existing `apsyntra-invites-staging` branch remains unsuitable for role persistence acceptance; it has only the minimal invite-related schema. The `ojt-migration-test` branch remains `MIGRATIONS_FAILED`.
+- The suitable option remains a fresh isolated branch from the production schema without production data. The previously quoted compute cost is $0.01344/hour. The branch has not been created because the explicit cost approval was not present in this request.
+- No production data, role assignments, schema, migrations or authorization policies were modified.
+
+### Acceptance status
+
+| Gate | Result |
+| --- | --- |
+| Current main revision independently checked | Verified |
+| GitHub Support response / runner restoration | Pending; latest run still blocked |
+| Worker-scoped token creation | Created; not yet stored in GitHub |
+| GitHub Actions deployment secret | Missing |
+| Twelve-mapping regression execution | Blocked before runner assignment |
+| PostgreSQL acceptance execution | Blocked before runner assignment |
+| Isolated role edit/save/refresh persistence | Pending isolated branch |
+| Exact main revision deployment | Not attempted; preconditions unavailable |
+| Hosted duplicate removal | Not accepted; no new Worker deployment |
+| Authentication and session continuity | Previous signed-in refresh observation retained; post-deployment acceptance pending |
+| Inference-only/no-training constraint | No training code or training-related workflow introduced |
+
+The direct Cloudflare deployment architecture remains unchanged. No second deployment system, self-hosted runner, local clone/setup, production migration, or additional role/authorization restrictions were introduced.
