@@ -1,0 +1,70 @@
+import {getStaffCriteria,getLeadershipCriteria} from '../domain/criteria.js';
+import {calculateScore,classifyScore} from '../domain/scoring.js';
+
+// Native form; server owns the persisted score and snapshots.
+export function showEvaluationEditor(panel,employee,settings,existing,onSave,onClose){
+ const doc=panel.ownerDocument;
+ const add=(parent,tag,text='')=>{const el=doc.createElement(tag);el.textContent=text;parent.append(el);return el;};
+ panel.replaceChildren();panel.hidden=false;
+ add(panel,'h2','Evaluate '+employee.name);
+ add(panel,'p',settings.active_period+' · '+settings.evaluation_window);
+ const form=add(panel,'form');const frameworkLabel=add(form,'label','Assessment framework');
+ const framework=add(frameworkLabel,'select');
+ for(const [value,label] of [['staff-v3','Staff Evaluation'],['leadership-v3','Leadership Evaluation']]){
+  if(value==='staff-v3'&&!existing&&!getStaffCriteria(employee.dda_department_id))continue;
+  const option=add(framework,'option',label);option.value=value;
+ }
+ if(existing){framework.value=existing.framework_key;framework.disabled=true;}
+ const criteriaArea=add(form,'section');const preview=add(form,'p');preview.setAttribute('aria-live','polite');
+ const controls=new Map();let catalog=[];
+ function ratings(){return Object.fromEntries([...controls].filter(([,el])=>el.value!=='').map(([id,el])=>[id,Number(el.value)]));}
+ function updatePreview(){
+  const values=ratings();
+  preview.textContent=Object.keys(values).length+' / '+catalog.length+' rated';
+  if(catalog.length&&Object.keys(values).length===catalog.length){
+   const score=calculateScore(framework.value,catalog.map(item=>values[item.id]));
+   preview.textContent+=' · Preview: '+score.toFixed(2)+' · '+classifyScore(score);
+  }
+ }
+ function renderCriteria(){
+  criteriaArea.replaceChildren();controls.clear();
+  catalog=existing?.criteria_snapshot??(framework.value==='staff-v3'?getStaffCriteria(employee.dda_department_id):getLeadershipCriteria())??[];
+  for(const item of catalog){
+   const group=add(criteriaArea,'fieldset');add(group,'legend',item.title);
+   if(item.description)add(group,'p',item.description);
+   const label=add(group,'label','Rating (1–5)');const select=add(label,'select');
+   for(const value of ['','1','2','3','4','5']){const option=add(select,'option',value||'Not rated');option.value=value;}
+   select.value=String(existing?.ratings?.[item.id]??'');controls.set(item.id,select);
+   select.addEventListener('change',updatePreview);
+  }
+  updatePreview();
+ }
+ framework.addEventListener('change',renderCriteria);renderCriteria();
+ const remarks={};
+ for(const [key,label] of [['comments','Comments'],['strengths','Strengths'],['improvements','Areas for improvement']]){
+  const input=add(add(form,'label',label),'textarea');input.value=existing?.[key]??'';input.maxLength=10000;remarks[key]=input;
+ }
+ const recommendation=add(add(form,'label','Recommendation'),'select');
+ for(const value of ['','Promote','Retain','Develop','Monitor','Action Required']){const option=add(recommendation,'option',value||'Select recommendation');option.value=value;}
+ recommendation.value=existing?.recommendation??'';
+ const feedback=add(form,'p');feedback.setAttribute('role','status');
+ const actions=add(form,'div');actions.className='ee-editor-actions';
+ let busy=false;
+ const buttons=[];
+ for(const [status,label] of [['Draft','Save draft'],['Submitted','Submit evaluation']]){
+  const button=add(actions,'button',label);button.type='button';buttons.push(button);
+  button.addEventListener('click',async()=>{
+   if(busy)return;
+   const fields={frameworkKey:framework.value,status,ratings:ratings(),recommendation:recommendation.value};
+   for(const [key,input] of Object.entries(remarks))fields[key]=input.value;
+   if(status==='Submitted'&&(Object.keys(fields.ratings).length!==catalog.length||fields.comments.trim().length<20||fields.strengths.trim().length<10||fields.improvements.trim().length<10||!fields.recommendation)){
+    feedback.textContent='Complete every rating, comments (20 characters), strengths and improvements (10 each), and recommendation.';return;
+   }
+   busy=true;for(const el of form.elements)el.disabled=true;
+   try{await onSave(fields);}catch(error){feedback.textContent=error?.message||'Evaluation save not confirmed.';}
+   finally{busy=false;for(const el of form.elements)el.disabled=false;framework.disabled=Boolean(existing);}
+  });
+ }
+ const close=add(actions,'button','Cancel');close.type='button';close.addEventListener('click',()=>{if(!busy)onClose();});
+ form.addEventListener('submit',event=>event.preventDefault());
+}
