@@ -2639,6 +2639,13 @@
       "file": "20261130110431_cp_native_access_split_02d6_material_ordinary_entry.sql",
       "bytes": 7282,
       "sha256": "b368f3444377abc9b22a0c6e96f2824f1354d4e7d303a5923eab66679063c73f"
+    },
+    {
+      "version": "20261201032022",
+      "name": "cp_ee_crm_01b4_scoped_role_sync",
+      "file": "20261201032022_cp_ee_crm_01b4_scoped_role_sync.sql",
+      "bytes": 2882,
+      "sha256": "ee110de9f890aa3633e3745b275c8af5eadf9ef5aefdba507d511af5760c86f0"
     }
   ],
   "applied_only": [
