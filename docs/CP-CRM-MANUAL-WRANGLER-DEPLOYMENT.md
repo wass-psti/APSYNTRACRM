@@ -1,41 +1,32 @@
-# APSYNTRACRM — Legacy Manual Wrangler Deployment Procedure
+# APSYNTRACRM — Production Deployment Procedure
 
-**Status:** Superseded by CP-CRM-CF-04  
+**Status:** GitHub-native build and direct Cloudflare API delivery (CP-CRM-CF-04A)  
 **Production URL:** https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/  
 **Existing Worker:** apsyntracrm  
 **Cloudflare account:** 521910d64f92c18a0e6e3eb1b2e93c71
 
-Routine production deployment is now owned by Cloudflare Workers Builds, connected to the private GitHub repository `wass-psti/APSYNTRACRM` and listening to `main`.
-
-Do not use manual Wrangler deployment for normal releases. The npm command `npm run deploy:cloudflare:production` remains in the repository because Workers Builds invokes it as its deploy command; it is not a separate routine release process.
-
 ## Normal production release
 
-1. Merge the reviewed change into `main`.
-2. Cloudflare Workers Builds installs locked dependencies.
-3. The configured package, role-management, Tool Traceability and local Workers runtime checks execute.
-4. Only a successful pre-deployment build invokes the guarded Wrangler deploy entrypoint.
-5. Verify the active Worker version and hosted production behavior.
+Routine production delivery is owned by `.github/workflows/cp-crm-cf-04a-deploy.yml`. A commit merged into `main` triggers the workflow, which installs the locked dependencies, builds the public runtime, runs role-management and Tool Traceability regression checks, validates the local Workers runtime, and deploys through the Cloudflare API using the repository secret `CLOUDFLARE_API_TOKEN`.
 
-See [CP-CRM-CF-04 — GitHub-Native Cloudflare Workers Builds](CP-CRM-CF-04-WORKERS-BUILDS.md) for the canonical build configuration and acceptance evidence.
+Do not perform a separate manual Wrangler upload or Cloudflare dashboard asset upload for normal releases. The workflow uses the existing `npm run deploy:cloudflare:production` entrypoint, pinned Wrangler version, existing `wrangler.jsonc` and curated asset package.
 
-## Emergency rollback
+## Production rollback
 
-If a deployment passes pre-deployment checks but fails hosted acceptance:
+If a release deploys but its hosted asset acceptance fails, the workflow attempts `wrangler rollback` to restore the preceding Worker version. Verify the workflow rollback result and primary production routes. Cloudflare's dashboard deployment history remains available for manual incident recovery if automated rollback itself fails.
 
-1. Open Cloudflare Workers & Pages.
-2. Select the existing `apsyntracrm` Worker.
-3. Open Deployments and identify the last known-good version recorded before the failed release.
-4. Use Cloudflare's rollback action to restore that version.
-5. Verify the Worker URL, application index and core application behavior.
-6. Record the failed commit, failed build, restored version and hosted verification result.
+## Existing invariants
 
-Rollback is an exceptional recovery action, not a routine deployment method. Do not delete the Worker, replace its hostname, or create another production service during rollback.
+- The Worker remains `apsyntracrm` in account `521910d64f92c18a0e6e3eb1b2e93c71`.
+- The only production hostname remains `apsyntracrm.watchdog-521.workers.dev`.
+- The application remains under `/APSYNTRACRM/`.
+- GitHub remains private and owns source, build and release history.
+- Cloudflare owns Worker hosting and production delivery.
+- Supabase configuration, database state, authentication and existing role behavior remain unchanged.
+- No additional Worker, domain, database migration or paid subscription is introduced.
 
-## Preserved release invariants
+## Current activation prerequisites
 
-- The Worker name and account remain `apsyntracrm` and `521910d64f92c18a0e6e3eb1b2e93c71`.
-- The production hostname and application path remain unchanged.
-- `wrangler.jsonc` and `scripts/package-cloudflare-assets.mjs` remain the runtime and public-asset sources of truth.
-- Supabase configuration, database state, authentication and application permissions remain unchanged.
-- No new domain, Worker, database migration or GitHub Actions billing plan is required.
+- GitHub Actions must be able to start hosted runners. The previous account inspection showed an Actions usage block associated with the zero-dollar Actions budget after included usage was exhausted. This workflow does not modify billing or authorize paid spending.
+- Add the Cloudflare token as a GitHub repository Actions secret named `CLOUDFLARE_API_TOKEN`. The token should have Workers Editor permission scoped to the existing `apsyntracrm` Worker only.
+- Complete the first successful workflow run and production asset comparison before certifying automatic delivery.
