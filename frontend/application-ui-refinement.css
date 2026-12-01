@@ -257,7 +257,7 @@ html[data-aps-monday-theme="dark"]
   outline-offset: 2px;
 }
 #app .main > .application-role-configuration-panel[hidden] {
-  display: none !important;
+  display: none;
 }
 #app .main > .application-role-configuration-panel:not([hidden]) {
   display: block;
