@@ -145,7 +145,7 @@ Desktop Commander reports:
 - Device: `Informations-MacBook-Pro.local`
 - Device ID: `51c5350c-2bc4-43f2-ab26-eace0f810a55`
 - Latest observed status: **Online** (app version 0.3.4; last seen approximately three minutes before the latest check).
-- Remote calls to `get_config`, `list_processes`, `list_sessions`, and a read-only `start_process` command remained in **pending** state and did not return results. No second copy of those calls was submitted while their outcomes were uncertain.
+- Remote calls to `get_config`, `list_processes`, `list_sessions`, and a read-only `start_process` command all failed with `Timeout - no response from device`. The device-list API continued to report Online, demonstrating that its presence indicator did not establish a working command channel. No second copy of those calls was submitted while their outcomes were uncertain.
 
 The initial Offline condition was resolved at the device-list level. The remaining blocker is the Remote command channel not completing calls despite the Online indicator. The Help Center article for Offline devices does not explain this pending-call condition; no unsupported diagnosis is claimed.
 
