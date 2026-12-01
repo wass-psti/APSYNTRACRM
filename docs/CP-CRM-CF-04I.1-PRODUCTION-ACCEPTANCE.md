@@ -1,16 +1,16 @@
 # CP-CRM-CF-04I.1 — Remote Execution Recovery, Live Acceptance Execution, and Final Production Certification
 
-**Recorded:** 2026-12-02  
+**Recorded:** 2026-12-02 (Asia/Manila)  
 **Repository:** `wass-psti/APSYNTRACRM`  
 **Branch:** `main`  
 **Production origin:** `https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/`  
-**Status:** **PARTIALLY VERIFIED — M1, M2, M3, M5, M6, M7 and M9 remain open; M4 data reconciliation and M8 deployment evidence verified**
+**Status:** **PARTIALLY VERIFIED — M1, M3, M4, M5, and M8 verified; GitHub Support determination and production FuelTrans lifecycle/cleanup remain open**
 
 ## 1. Objective and scope
 
-Continue CP-CRM-CF-04I using the existing production CRM, current authenticated session, existing Supabase project, and deployed Cloudflare Worker.
+Continue CP-CRM-CF-04I using the existing production CRM, authenticated Chromium profile, existing Supabase project, and deployed Cloudflare Worker.
 
-Do not rebuild application architecture, add infrastructure, change role/authorization/RLS behavior, alter production business records for test convenience, or create a parallel FuelTrans implementation.
+No new application architecture, infrastructure, role/authorization/RLS behavior, database migration, production data fixture through direct SQL, or dependency is introduced.
 
 Production FuelTrans lifecycle acceptance must use the existing application UI and normal authenticated host/session contract. Read-only database queries may reconcile state, but direct SQL/service-role writes are not an acceptable substitute for application-driven lifecycle testing.
 
@@ -18,161 +18,228 @@ No gradient descent, backpropagation, training, retraining, fine-tuning, model p
 
 ## 2. M1 — Desktop Commander remote execution recovery
 
-**BLOCKED — device presence is not command-channel availability.**
+**PASS — alternate authorized device is responsive.**
 
-Device registry:
-- Device: `Informations-MacBook-Pro.local`
-- Device ID: `51c5350c-2bc4-43f2-ab26-eace0f810a55`
-- Reported status: **Online**
-- Agent version: `0.3.4`
-- Last-seen at the latest check: approximately 13 minutes earlier.
+The previously used MacBook Pro command channel remained unavailable. Work was moved to the user's explicitly requested alternate device:
 
-A fresh harmless command was submitted through the registered device:
+- Device: `Alexs-MacBook-Air.local`
+- Device ID: `73a206ff-f2d3-43cc-81f6-bdab034a89b2`
+- Device status at inspection: **Online**
+- Desktop Commander version: `0.3.4`
+- OS: macOS `27.2.1`
+- Architecture: Apple Silicon / arm64
+- Node runtime: `24.22.3`
+
+A harmless remote command completed successfully:
 
 ```bash
 echo APSYNTRA_REMOTE_CHANNEL_OK
+hostname
+sw_vers
 ```
 
-Remote call ID: `69d00616-e9c3-4f01-811d-ea9c57b83257`.
+Actual output included:
 
-Observed result:
-- Initial response: running call, no output.
-- Subsequent result checks: still pending.
-- The prior `get_config`, `list_processes`, and `list_sessions` calls had each failed with `Timeout - no response from device`.
-- No command was duplicated while its result was pending.
+```text
+APSYNTRA_REMOTE_CHANNEL_OK
+Alexs-MacBook-Air.local
+ProductVersion: 27.2.1
+```
 
-The registry's Online indicator therefore does not prove that the command channel is responsive. The device's last-seen time is stale relative to the current acceptance attempt.
-
-**Minimum recovery action:** On the MacBook, inspect the existing Desktop Commander Remote agent terminal. Confirm that the agent is still running and that it has reached `Device ready`. If it is stalled or disconnected, restart the existing agent using the official [Connect your computer instructions](https://desktopcommander.app/help/devices/connect-computer). Keep the terminal open. Do not remove/re-pair the device or broaden its filesystem permissions as a workaround.
+This establishes a working remote command channel on the Air. No changes were made to the MacBook Pro's agent or configuration.
 
 ## 3. M2 — GitHub Support case #5084168
 
 **PENDING — actual human determination not retrieved.**
 
-Searches performed:
-- Exact case number `5084168`.
-- GitHub Support sender and subject searches.
-- Broader archived/other-folder Gmail searches.
+Checks performed:
+- Exact case number searched in connected Gmail, including archived/other folders.
+- GitHub Support-related sender and subject searches.
+- Signed-in GitHub Support contact portal opened in the Chromium profile.
+- The portal displayed the signed-in account as `wass-psti`, Personal / Standard support.
+- The portal's virtual assistant displayed a connection error.
+- Direct `/requests/5084168` and `/requests` paths redirected to a GitHub Help page-not-found screen.
 
-No matching email or support determination was returned. The connected GitHub repository integration does not expose the private GitHub Support ticket record. The current browser integration can read the existing CRM tab but cannot navigate the authenticated Support portal.
+No matching email, ticket comment, or human Support determination was returned. The GitHub repository integration does not expose private Support tickets.
 
-No account billing hold, payment status, or Actions eligibility determination is inferred from generic public documentation.
+No account-level billing hold, Actions eligibility determination, or Support resolution is inferred from generic public documentation.
 
-**Required evidence:** Open the authenticated [GitHub Support portal](https://support.github.com/), select My Tickets, open case #5084168, and record the latest human comment, author/team, timestamp, and explicit determination. If the case has no human response or remains open, preserve that status as pending.
+GitHub's official [Viewing and updating support tickets guide](https://docs.github.com/en/support/contacting-github-support/viewing-and-updating-support-tickets) states that current tickets are viewed from **My Tickets** in the GitHub Support Portal. The actual case comment history remains required evidence.
 
-## 4. M3 — Twelve core applications
+## 4. M3 — Twelve core applications: authenticated live content inspection
 
-**PENDING — no authenticated route-by-route content sweep completed.**
+**PASS — all twelve canonical production routes were opened and their rendered content inspected through the existing signed-in Chromium profile.**
 
-The connected browser exposes the existing production tab at the CRM overview and returns its rendered page text. That page contains the Work Management navigation and application entries, including FM1 Ticketing, TimeTracker, Fund Tracker, FuelTrack+, TradeLink, Paseo, TalkBox, FuelTrans Support Portal, Tool Traceability, Order Intake, Employee Evaluation, Charter Navigator, APS AIMS, Material Sourcing, Daily Department Activity, and Role Configuration.
+The CRM shell identified the signed-in user as Lex Mariun Señagan and exposed the existing secure session/sign-out controls. The following route content was observed:
 
-This confirms the current production shell and navigation entries are present. It does not prove each route's authenticated content load, data completion, or workflow behavior.
+| Application | Production content observed |
+|---|---|
+| FM1 Ticketing (`#/fm1`) | Overview rendered; 2 live tickets; 0 P1/P2 incidents; 1 unread notification; contract configuration awaiting acceptance |
+| TimeTracker (`#/time-tracker`) | Attendance workspace rendered; current user not clocked in; today's attendance summary loaded |
+| Fund Tracker (`#/fund-tracker`) | Signed financial workspace rendered; current company WAO; 0 requests in that company scope |
+| FuelTrack+ (`#/fueltrack/requests`) | Verified request ledger rendered; 1 request, completed |
+| TradeLink (`#/tradelink/documents`) | All Documents view rendered; 11 documents; first page and document actions visible |
+| TalkBox (`#/talkbox`) | Issue workspace rendered; 1 signed issue; 0 saved meetings |
+| FuelTrans (`#/fueltrans`) | FuelTrans dashboard rendered inside its existing mounted application; 0 active dashboard tickets |
+| Tool Traceability (`#/tool-traceability`) | Native catalog rendered; 77 tools, 77 available, 0 active requests, 1 returned |
+| Order Intake (`#/order-intake`) | All active registry pages reported loaded; 909 active records |
+| Employee Evaluation (`#/employee-evaluation`) | Employee directory rendered; 5 active employees |
+| Material Sourcing (`#/material-sourcing`) | All Items rendered; 4 items (3 Local, 0 Import, 1 Unspecified); USD/PHP and EUR/PHP reference values displayed |
+| Daily Department Activity (`#/daily-department-activity`) | Activity workspace and filters rendered for 2026-12-02; 0 matching activities |
 
-The Browser connector available in this session is read-only (list tabs and read tab context). Desktop Commander command execution is not returning, so the route-by-route inspection cannot currently be performed.
+Additional route observation:
+- Paseo de Lomboy (`#/paseo`) rendered its booking overview; 3 of 3 courts enabled and 0 recent reservations.
 
-## 5. M4 — Order Intake complete record reconciliation
+No application-level error screen was observed during the route inspection. Some non-active/background tabs displayed the existing `Connecting · Suspended in background` status; this was not treated as proof of a live realtime connection. FuelTrans session restoration is separately recorded in M5.
 
-**VERIFIED — database dataset integrity; UI pagination execution remains pending.**
+## 5. M4 — Order Intake complete 910-record reconciliation
 
-Read-only production Supabase query against `public.order_intake_registry` returned:
+**PASS — all 910 unified records are accounted for across active and archived application views.**
+
+The actual Order Intake active view reported:
+
+- `909 matching of 909 loaded orders`.
+- `All available pages loaded; refresh for current records.`
+- Dashboard counts and order list were rendered.
+
+The Archived view independently reported:
+
+- `1 matching of 1 loaded orders`.
+- Page 1 of 1.
+- One existing archived native record: `M19514-QA-ONLY-20261020` (company `M19514 QA ONLY`, internal QA record).
+
+Read-only production database reconciliation returned:
 
 | Check | Result |
 |---|---:|
-| Total unified records | 910 |
+| Unified registry rows | 910 |
 | Distinct record IDs | 910 |
-| Non-archived records | 909 |
-| Archived records | 1 |
+| Non-archived rows | 909 |
+| Archived rows | 1 |
 | Ordered ID digest | `6e9fd63e98ff4517bcf86ae02d09485d` |
 
-A grouped source reconciliation confirms:
+Grouped reconciliation:
+- 909 legacy records, all with source keys and PO numbers.
+- 1 archived native record, with a missing source key and a PO number present.
 
-| Record kind | Archived | Rows | Missing source key | Missing PO number |
-|---|---:|---:|---:|---:|
-| Legacy | null | 909 | 0 | 0 |
-| Native | true | 1 | 1 | 0 |
+The active and archived application views therefore account for all 910 distinct registry records. The existing archived QA-labelled row was observed but not modified; it is not the temporary FuelTrans QA ticket in this initiative.
 
-All 909 legacy records have source keys and PO numbers. The one missing source key belongs to the single archived native record, not a legacy business order.
+## 6. M5 — FuelTrans production shadow-root content and session restoration
 
-This establishes that all 910 distinct registry records are present in the production read model. It does **not** prove that the actual browser reader completed its ten-or-fewer page requests, rendered the complete view, or repeated successfully after refresh. Those live UI checks remain open. No business order was changed.
+**PASS — live mounted application content and authentication refresh observed; ticket form rendered.**
 
-## 6. M5 — FuelTrans production shadow root
+The actual production route `#/fueltrans` rendered the FuelTrans application content, including:
+- Dashboard
+- Create Ticket
+- Ticket Queue
+- Global L1 Workspace
+- Local L2 Dispatch
+- Shift Handover
+- Recorded Stations
+- Analytics & Reports
+- Notifications
+- Administration
+- Sessions
+- Audit Events
+- IT Issue Queue
+- Disaster Recovery
 
-**PENDING — source contract previously verified; live shadow DOM not inspected.**
+The page displayed the authenticated user as Lex Mariun Señagan, role `admin`, and the existing shift context.
 
-Prior source inspection established that `frontend/fueltrans-native.js` creates and mounts the existing FuelTrans shadow-root application and that the host supplies the existing user, workspace, and board context.
+A real Chromium page reload was performed on the FuelTrans route. After reload:
+- The signed-in identity remained available.
+- FuelTrans rendered again.
+- The CRM session returned to `Live synced`.
+- The authoritative synchronization timestamp advanced to the new check time.
 
-The current browser tab is not on FuelTrans, and the remote command channel does not return. No claim is made that the production shadow root was inspected in this acceptance attempt.
+The production create-ticket route `#/fueltrans/create-ticket` was also opened. Its actual form rendered the client, station, classification, impact, issue details, reporting channel, attachment, and submission fields.
 
-Required live evidence: navigate through the existing CRM, inspect the mounted shadow-root DOM and visible content, record route and load state, and confirm the application is rendered without a persistent loading or runtime error state.
+The form was inspected only; it was not submitted. This avoided creating a partial or unintended production record without a working UI interaction channel.
 
-## 7. M6 — Production authentication refresh and actual ticket lifecycle
+## 7. M6 — FuelTrans production ticket lifecycle
 
-**PENDING — no production lifecycle writes performed.**
+**PARTIALLY VERIFIED — session refresh passed; create/claim/escalate/resolve lifecycle not executed.**
 
-Existing source and prior disposable acceptance support the FuelTrans refresh and ticket lifecycle contracts, but they are not a substitute for live production host acceptance.
+The production UI route and complete create-ticket form rendered successfully. However, the available browser connector is read-only (tab listing and page-context reading). On the Air:
+- Chromium's `execute JavaScript through AppleScript` setting is disabled.
+- macOS System Events returned `osascript is not allowed assistive access`.
+- No browser click/type interaction capability is exposed by the connected Browser tool.
 
-After browser control is restored:
-1. Use the current signed-in CRM account and the existing FuelTrans entry point.
-2. Verify the production host/session refresh behavior without exposing tokens.
-3. Create one clearly identified temporary QA ticket through the normal FuelTrans UI.
-4. Record the server-generated ticket reference.
-5. Exercise supported ticket lifecycle transitions through the existing UI and legitimate workflow participants.
-6. Verify that refresh/session continuation does not lose the authenticated user or ticket state.
+No browser security or accessibility setting was changed to bypass this limitation.
 
-No direct SQL or service-role write may be used to simulate the application workflow. Stop if the current account cannot perform a required lifecycle action through the existing contract; record the exact UI result rather than bypassing it.
+The actual create/claim/escalate/resolve lifecycle must still be executed through the production UI after an approved interactive browser control path is available. Do not substitute direct database writes, service-role calls, or a disposable environment for this production acceptance.
 
-## 8. M7 — Persistence, history, and QA cleanup
+## 8. M7 — Persistence, lifecycle history, and QA cleanup
 
-**PENDING — no QA fixture created, therefore no cleanup claimed.**
+**PENDING — no new QA ticket was created, so no cleanup is claimed.**
 
-The latest read-only production observations remain:
-- `fueltrans_sessions`: 0 rows.
-- `fueltrans_tickets`: 1 row (soft-deleted).
-- `fueltrans_ticket_events_v2`: 43 historical events.
+Latest read-only production Supabase observations:
 
-No production ticket/session/event records were modified during this implementation.
+| Table | Rows |
+|---|---:|
+| `fueltrans_sessions` | 0 |
+| `fueltrans_tickets` | 1 |
+| `fueltrans_ticket_events_v2` | 43 |
 
-After M6, reconcile the temporary ticket's persisted state and event history through the application and read-only database queries. Retire/delete only that temporary QA ticket through the supported UI, then confirm no active QA record remains and historical business data is unchanged.
+The one existing ticket row is already soft-deleted:
+- Ticket number: `FT-20261022-EF60F251`
+- Status: `Open`
+- Created: `2026-10-22 02:03:26.782+00`
+- Deleted: `2026-10-22 02:04:01.222951+00`
 
-## 9. M8 — Cloudflare deployed asset reconciliation
+No active production FuelTrans ticket was found. The existing soft-deleted record and its historical events were not restored, permanently deleted, or otherwise changed.
 
-**VERIFIED — existing production deployment evidence.**
+No temporary FuelTrans QA ticket/session was created in this attempt. QA cleanup therefore remains pending until the application-driven lifecycle is executed and the temporary record is retired through the supported application workflow.
+
+## 9. M8 — Cloudflare deployment and asset integrity
+
+**PASS — existing production release evidence remains valid.**
 
 GitHub Actions run [#46695903901](https://github.com/wass-psti/APSYNTRACRM/actions/runs/46695903901):
 - Conclusion: **success**.
 - Head/application revision: `d65f58e0653a55537f24d7b9d7d8716ed9653c0d`.
 - All seven jobs completed successfully.
-- Frontend job successfully built and verified the Cloudflare public runtime.
-- The job's exact production Worker deployment validation passed.
-- The job's Cloudflare deployment credential configuration check passed.
-- The job's rollback-target capture and dry-run passed.
-- The job's isolated rollback failure-path exercise passed.
+- Frontend job built and verified the Cloudflare public runtime.
+- Exact production Worker deployment validation passed.
+- Cloudflare deployment credential configuration check passed.
+- Rollback target capture and Wrangler dry-run passed.
+- Isolated rollback failure-path exercise passed.
 - The validated package deployed to the existing Worker.
-- The hosted production assets were verified against the exact main commit.
-- Both rollback-on-failure and post-rollback availability steps were correctly skipped because post-deployment acceptance passed.
+- Hosted production assets were verified against the exact application revision.
 
-The later main commits in this acceptance sequence are documentation-only. GitHub compare `d65f58e...ed727c9` confirms only these two files were added:
-- `docs/CP-CRM-CF-04H-PRODUCTION-ACCEPTANCE.md`
-- `docs/CP-CRM-CF-04I-PRODUCTION-ACCEPTANCE.md`
+The later main commits in this acceptance sequence are documentation-only. No application source, Worker configuration, or migration changed after the deployed application revision. The successful byte-for-byte hosted asset verification remains applicable to the unchanged application package.
 
-No application source, build asset, Worker configuration, or database migration changed after the deployed application revision. The successful byte-for-byte hosted asset verification therefore remains applicable to the unchanged application package.
-
-A new deployment was not triggered: it would add no application changes and would needlessly redeploy the unchanged package merely to publish documentation.
+The actual production rollback was not executed because the deployment and hosted verification passed. No production traffic disruption was introduced.
 
 ## 10. M9 — Final handoff certification
 
-**NOT READY — acceptance gates remain open.**
+**NOT READY — two external/production workflow gates remain open.**
 
-This record is an interim evidence log, not a final production certificate. Final certification requires M1, M2, M3, M5, M6, and M7 to pass with actual production evidence, and then a final main-branch handoff record that accurately identifies each evidence source and result.
+Verified:
+- M1: alternate Desktop Commander device command channel responsive.
+- M3: twelve core application routes inspected.
+- M4: 910 Order Intake records reconciled across active and archived views.
+- M5: FuelTrans mounted application content and session refresh verified.
+- M8: existing Cloudflare release and asset reconciliation evidence verified.
 
-## 11. Scope and change control
+Open:
+1. M2: actual human GitHub Support determination for case #5084168.
+2. M6: production FuelTrans create/claim/escalate/resolve workflow through interactive UI.
+3. M7: persistence/history verification and cleanup of the temporary FuelTrans QA record after M6.
 
-- No frontend or backend source changed.
-- No Supabase schema, migration, role, RLS, permission, or production data changes.
+## 11. Scope preservation and changes
+
+- Only this acceptance documentation file is changed by this update.
+- No frontend/backend source changes.
+- No Supabase schema or migration changes.
+- No production business-data writes.
+- No FuelTrans QA ticket created in this attempt.
+- No existing soft-deleted FuelTrans record modified.
+- No GitHub Actions budget, account, billing, or repository visibility settings changed.
 - No Cloudflare Worker or deployment configuration changes.
 - No GitHub Pages changes.
-- No new infrastructure or dependencies.
-- No production QA record was created while the live application path was unavailable.
-- Existing inference-only architecture remains unchanged; no training-related execution path or dependency was introduced.
+- No browser security/accessibility setting changed.
+- No new application dependency or infrastructure.
+- Existing inference-only architecture remains unchanged; no training-related execution path or dependency introduced.
 
-**Disposition:** M4's 910-record database reconciliation and M8's existing Cloudflare deployment/asset evidence are verified. M1 is still blocked despite the device presence indicator reporting Online. M2 lacks the actual private Support determination. M3, M5, M6, and M7 require live authenticated browser control. M9 must remain open until those gates pass.
+**Disposition:** M1, M3, M4, M5, and M8 are verified. M2, the write-bearing portion of M6, and M7 remain open. CP-CRM-CF-04I.1 is not yet handoff-certified.
