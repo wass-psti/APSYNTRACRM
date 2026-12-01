@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {getStaffCriteria, getLeadershipCriteria, CATALOG_VERSION} from '../apps/EmployeeEvaluation/domain/criteria.js';
+
+test('five staff frameworks have ten distinct criteria and shared universal factors', () => {
+  const reference = getStaffCriteria('ENG').slice(5);
+  for (const id of ['ENG','FIN','HR','ML','SALES']) {
+    const criteria = getStaffCriteria(id);
+    assert.equal(criteria.length, 10);
+    assert.equal(new Set(criteria.map(c => c.id)).size, 10);
+    assert.deepEqual(criteria.slice(5), reference);
+  }
+  for (const id of ['IT','OJT_PENDING','unknown','__proto__',null]) assert.equal(getStaffCriteria(id), null);
+});
+test('leadership has fifteen stable distinct criteria', () => {
+  const criteria = getLeadershipCriteria();
+  assert.equal(criteria.length, 15);
+  assert.equal(new Set(criteria.map(c => c.id)).size, 15);
+  assert.deepEqual(criteria, getLeadershipCriteria());
+  assert.equal(CATALOG_VERSION, 'v3-title-catalog-1');
+});
