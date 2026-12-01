@@ -193,27 +193,32 @@ No temporary FuelTrans QA ticket/session was created in this attempt. QA cleanup
 
 ## 9. M8 — Cloudflare deployment and asset integrity
 
-**PASS — existing production release evidence remains valid.**
+**PASS — latest application revision deployed and hosted asset parity verified.**
 
-GitHub Actions run [#46695903901](https://github.com/wass-psti/APSYNTRACRM/actions/runs/46695903901):
+GitHub Actions run [#46706533553](https://github.com/wass-psti/APSYNTRACRM/actions/runs/46706533553):
 - Conclusion: **success**.
-- Head/application revision: `d65f58e0653a55537f24d7b9d7d8716ed9653c0d`.
+- Checked-out application revision: `8b9e44cbe0f1d65b539c25991c0686749c282e61`.
 - All seven jobs completed successfully.
-- Frontend job built and verified the Cloudflare public runtime.
-- Exact production Worker deployment validation passed.
-- Cloudflare deployment credential configuration check passed.
-- Rollback target capture and Wrangler dry-run passed.
-- Isolated rollback failure-path exercise passed.
-- The validated package deployed to the existing Worker.
-- Hosted production assets were verified against the exact application revision.
+- The frontend job built and verified the Cloudflare public runtime.
+- The production Worker identity and static asset configuration remained canonical.
+- The scoped `CLOUDFLARE_API_TOKEN` was present in the workflow environment (secret value not exposed).
+- The current Worker version was captured and rollback dry-run completed.
+- The isolated rollback failure-path exercise passed.
+- The validated package was deployed to the existing Worker `apsyntracrm`.
+- Cloudflare returned current Worker version ID `b15715aa-995b-4624-991c-9aa4fac13c1b`.
+- Wrangler reported 632 static assets, of which 10 changed assets were uploaded and 576 were already uploaded.
+- The hosted production verification passed byte-for-byte for the root, missing-route response, `frontend/app.js`, FuelTrans assets, and the other manifest-selected application assets.
+- The workflow ended with: `Hosted production matches the checked-out main commit.`
 
-The later main commits in this acceptance sequence are documentation-only. No application source, Worker configuration, or migration changed after the deployed application revision. The successful byte-for-byte hosted asset verification remains applicable to the unchanged application package.
+The same push also triggered Employee Evaluation foundation run [#46706533552](https://github.com/wass-psti/APSYNTRACRM/actions/runs/46706533552), which completed successfully with all six jobs passing. The Employee Evaluation implementation was therefore included in the deployed application revision `8b9e44c`.
 
-The actual production rollback was not executed because the deployment and hosted verification passed. No production traffic disruption was introduced.
+The subsequent main commit `37de1b55236be675385b649cdf4b4aa69fd02c9a` changed only this acceptance document. The current main branch is that documentation commit; its application source parent remains the deployed `8b9e44c` revision. No application code changed after the successful deployment.
+
+The actual production rollback was not executed because deployment and hosted verification passed. The workflow's conditional rollback steps were skipped, as expected. No production traffic disruption was introduced.
 
 ## 10. M9 — Final handoff certification
 
-**NOT READY — two external/production workflow gates remain open.**
+**NOT READY — GitHub Support determination and production FuelTrans lifecycle/cleanup remain open.**
 
 Verified:
 - M1: alternate Desktop Commander device command channel responsive.
@@ -223,9 +228,9 @@ Verified:
 - M8: existing Cloudflare release and asset reconciliation evidence verified.
 
 Open:
-1. M2: actual human GitHub Support determination for case #5084168.
-2. M6: production FuelTrans create/claim/escalate/resolve workflow through interactive UI.
-3. M7: persistence/history verification and cleanup of the temporary FuelTrans QA record after M6.
+1. M2: actual human GitHub Support determination for case #5084168. Gmail searches for the exact case number and GitHub Support correspondence returned no messages; the Support portal route for the case returned page-not-found, and its virtual assistant returned a connection error.
+2. M6: production FuelTrans create/claim/escalate/resolve workflow through an interactive UI. The available Browser integration can read tabs but does not expose click/type controls. Chromium JavaScript execution is disabled and macOS Accessibility access was denied; neither protection was bypassed.
+3. M7: persistence/history verification and cleanup of the temporary FuelTrans QA record after M6. No new QA record was created, so no cleanup is claimed.
 
 ## 11. Scope preservation and changes
 
