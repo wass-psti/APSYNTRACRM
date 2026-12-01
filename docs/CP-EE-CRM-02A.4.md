@@ -1,6 +1,6 @@
 # CP-EE-CRM-02A.4 — Signed runtime acceptance record
 
-Status: OPEN — signed browser attachment and controlled fixture acceptance outstanding.
+Status: OPEN — genuine signed read-only administrator acceptance verified; controlled writes and mobile acceptance outstanding.
 
 ## Fresh production evidence (2026-12-01)
 
@@ -30,3 +30,17 @@ The live Employee Evaluation RPC inventory contains linking and lifecycle operat
 7. Reconcile original employee identities, rows, role assignments, department registry and memberships against pretest baseline, accounting separately for approved fixture audit evidence. Record actual signed evidence and close only after all acceptance gates pass.
 
 No new feature work or migrations are required solely because the signed browser gate is unavailable.
+
+## Resumed signed acceptance — 2026-12-01
+
+- User provided a hosted Employee Evaluation management-view screenshot showing Work Management, four active employees, and the existing manual and personnel controls.
+- In-app browser connector still returned originating-context error. On the authorized deployment device an existing Chromium CRM session was available. A separate acceptance tab opened the production Employee Evaluation route using the existing session, without extracting tokens, changing credentials, or navigating the existing TimeTracker tab.
+- Actual signed UI displayed Management view, Work Management, Secure session, four employee cards and the existing QA fixture. The admin-gated personnel and shared DDA RPC-backed panels loaded successfully.
+- Personnel panel: 38 selectable personnel entries, 4 already enrolled, 4 employee choices, 7 canonical department choices. Empty selection disabled enrollment; enrolled selection disabled duplicate enrollment; unlinked selection enabled explicit enrollment. Name search narrowed 38 to 1 and clearing restored 38. Manual employee form opened and canceled without saving.
+- Shared DDA catalog: all seven IDs, names, abbreviations and parent fields matched fresh independent database readback: ENG, FIN, HR, IT, ML, OJT_PENDING, SALES. All parent fields null; abbreviations empty. No shared department mutation submitted.
+- Desktop signed viewport 2056 x 1114: dark and light appearance both rendered without document or app horizontal overflow. Actual appearance toggle used; original Chromium dark appearance restored.
+- Browser reload preserved signed management access and Work Management context, four employee cards and the fixture. Reopened panel returned 38 personnel, four enrolled, four employees, seven departments. Selected fixture showed linked participation and canonical department controls; canceled without saving.
+- Temporary mobile acceptance window initially reported desktop viewport despite requested narrow bounds; later tab became unavailable. No mobile pass claimed.
+- Existing M19635-QA-BOOTSTRAP is a linked active domain admin at revision 3, QA ONLY department, no canonical department, no active direct reports or related evaluations. Original QA record retained; earlier authorization was for bootstrap self-read, not a new lifecycle or linking mutation. No separately approved isolated write target or disposition has been established.
+- Post-interaction production reconciliation: four linked employees, seven DDA departments, 42 DDA personnel, zero evaluations, three activities, zero canonical assignments, 377 migrations; fixture revision 3. All six original fingerprints listed above unchanged. No employee, department, access, role, membership, credential or migration changes.
+- Milestones: M1-M3 verified using actual signed Chromium UI; M4 blocked by isolated write-target/disposition requirement; M5 read-only reload and continuity verified, post-write persistence pending; M6 desktop light/dark verified, mobile pending; M7 read-only preservation verified, post-write reconciliation pending; M8 open. No additional implementation or deployment required unless a demonstrated defect emerges.
