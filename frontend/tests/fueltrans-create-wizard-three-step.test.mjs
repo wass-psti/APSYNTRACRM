@@ -34,15 +34,15 @@ test('final submit readiness validates required fields across all three stages',
 
 test('the three-stage layout retains existing ticket data and contact workflows',()=>{
  for(const field of ['client','stationId','stationName','category','systemType','priority','impactLevel','title','description','reportingChannel','contactName','contactPhone','handoverFlag','escalationJustification','affectedTransactions']){
-  assert.ok(createForm.includes(\`name="\${field}"\`),\`missing field \${field}\`);
+  assert.ok(createForm.includes(`name="${field}"`),`missing field ${field}`);
  }
  for(const id of ['find-station-history','batch-station-list','create-evidence-files','create-duplicate-warning','source-create-review']){
-  assert.ok(createForm.includes(\`id="\${id}"\`),\`missing existing workflow \${id}\`);
+  assert.ok(createForm.includes(`id="${id}"`),`missing existing workflow ${id}`);
  }
 });
 
 test('client cards use all four supplied logos and the enabled submit state is green',()=>{
- for(const client of ['unioil','aramco','rephil','petron'])assert.ok(app.includes(\`./assets/\${client}.webp\`),\`missing \${client} logo\`);
+ for(const client of ['unioil','aramco','rephil','petron'])assert.ok(app.includes(`./assets/${client}.webp`),`missing ${client} logo`);
  assert.match(app,/class="source-client-logo"/);
  const latestCss=css.slice(css.lastIndexOf('/* CP-FT-UI-10'));
  assert.match(latestCss,/grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
