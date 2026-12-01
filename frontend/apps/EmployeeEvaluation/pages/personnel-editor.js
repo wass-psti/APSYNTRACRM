@@ -12,7 +12,7 @@ export function showPersonnelEditor(container,directory,employees,repository,{on
  const personnelTab=button(actions,'Personnel',()=>renderPersonnel());
  const departmentTab=button(actions,'Departments',()=>void renderDepartments());
  button(actions,'Close',onClose);
- const content=add(container,'div');const status=add(container,'p');status.setAttribute('role','status');
+ const content=add(container,'div');content.className='ee-personnel-content';const status=add(container,'p');status.setAttribute('role','status');
  let renderSerial=0,busy=false;
  const active=()=>container.isConnected&&isCurrent();
  const controls=()=>Array.from(container.querySelectorAll('button,input,select'));
