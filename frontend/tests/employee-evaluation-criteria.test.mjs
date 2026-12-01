@@ -10,6 +10,13 @@ test('five staff frameworks have ten distinct criteria and shared universal fact
     assert.equal(new Set(criteria.map(c => c.id)).size, 10);
     assert.deepEqual(criteria.slice(5), reference);
   }
+  assert.equal(getStaffCriteria('ENG')[0].id, 'tech_competence');
+  assert.equal(getStaffCriteria('FIN')[0].id, 'accuracy');
+  assert.equal(getStaffCriteria('HR')[0].id, 'hr_compliance');
+  assert.equal(getStaffCriteria('ML')[0].id, 'procurement');
+  assert.equal(getStaffCriteria('SALES')[0].id, 'performance');
+  assert.equal(getStaffCriteria('ENG')[5].id, 'attendance');
+  assert.equal(getStaffCriteria('ENG')[9].id, 'problem_solving');
   for (const id of ['IT','OJT_PENDING','unknown','__proto__',null]) assert.equal(getStaffCriteria(id), null);
 });
 test('leadership has fifteen stable distinct criteria', () => {
