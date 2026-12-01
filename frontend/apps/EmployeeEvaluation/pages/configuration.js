@@ -68,14 +68,15 @@ export function showEvaluationConfiguration(container, snapshot, onSave) {
       submit.disabled = true;
       status.textContent = 'Saving evaluation period…';
       try {
-        await onSave({
+        const fields = {
           activePeriod:name.value, evaluationWindow:state.value,
           windowOpenDate:opening.value === localDate(initial.windowOpenDate) ?
             initial.windowOpenDate : opening.value ? new Date(opening.value).toISOString() : null,
           windowCloseDate:closing.value === localDate(initial.windowCloseDate) ?
             initial.windowCloseDate : closing.value ? new Date(closing.value).toISOString() : null,
           gracePeriodDays:grace.value
-        });
+        };
+        await onSave(fields);
         if (form.isConnected) status.textContent = 'Save returned; verify the refreshed period.';
       } catch (error) {
         if (form.isConnected) status.textContent = error?.message || 'Unable to save. Refresh and retry.';
