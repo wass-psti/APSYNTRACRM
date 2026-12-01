@@ -76,10 +76,10 @@ export function showEvaluationConfiguration(container, snapshot, onSave) {
             initial.windowCloseDate : closing.value ? new Date(closing.value).toISOString() : null,
           gracePeriodDays:grace.value
         });
-        status.textContent = 'Save returned; verify the refreshed period.';
+        if (form.isConnected) status.textContent = 'Save returned; verify the refreshed period.';
       } catch (error) {
-        status.textContent = error?.message || 'Unable to save. Refresh and retry.';
-      } finally {submit.disabled=false;}
+        if (form.isConnected) status.textContent = error?.message || 'Unable to save. Refresh and retry.';
+      } finally {if (form.isConnected) submit.disabled=false;}
     });
   }
 
@@ -114,5 +114,5 @@ export function showEvaluationConfiguration(container, snapshot, onSave) {
   add(method,'h2','Scoring and compatibility');
   add(method,'p','Catalog version: '+CATALOG_VERSION+'. V3.0 staff evaluations average ten ratings; leadership evaluations average fifteen. Ratings are whole numbers from 1 to 5 and results round to two decimal places.');
   add(method,'p','Legacy evaluations keep their original weighted scores. The new catalogs are reference-only until a versioned server-side save contract is activated.');
-  add(method,'p','Quick Evaluation criteria, original performance descriptions and unsupported departmental mappings still require source recovery. No automatic assessment creation or access grants occur here.');
+  add(method,'p','Quick Evaluation criteria, leadership performance descriptions and unsupported departmental mappings still require source recovery. The 30 comprehensive staff criterion descriptions were recovered from V2.0. No automatic assessment creation or access grants occur here.');
 }
