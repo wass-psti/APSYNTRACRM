@@ -72,5 +72,5 @@ BEGIN
     RAISE EXCEPTION '15 criterion 52/15 rounding failed';
   END IF;
 END;
-$;
+$$;
 ROLLBACK;
