@@ -7,6 +7,7 @@ on:
       - 'frontend/tests/employee-evaluation-foundation.test.mjs'
       - 'frontend/tests/fixtures/employee-evaluation-preview*'
       - 'scripts/cp-ee-crm-01-browser.mjs'
+      - 'sql/tests/cp-ee-crm-01b2-provisioning-rollback.sql'
       - '.github/workflows/cp-ee-crm-01.yml'
   push:
     branches: [main]
@@ -16,6 +17,7 @@ on:
       - 'frontend/tests/employee-evaluation-foundation.test.mjs'
       - 'frontend/tests/fixtures/employee-evaluation-preview*'
       - 'scripts/cp-ee-crm-01-browser.mjs'
+      - 'sql/tests/cp-ee-crm-01b2-provisioning-rollback.sql'
       - '.github/workflows/cp-ee-crm-01.yml'
 permissions:
   contents: read
@@ -45,3 +47,30 @@ jobs:
           node scripts/cp-ee-crm-01-browser.mjs
       - name: Cloudflare package
         run: npm run build:cloudflare:production
+
+  provisioning-rollback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: employee_evaluation_disposable
+        options: >-
+          --health-cmd "pg_isready -U postgres -d employee_evaluation_disposable"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify provisioning atomicity using original schema and trigger
+        run: |
+          {
+            printf '%s\n' 'CREATE ROLE anon; CREATE ROLE authenticated; CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY); CREATE TABLE public.workspaces(id uuid PRIMARY KEY); CREATE TABLE public.workspace_members(workspace_id uuid, user_id uuid, active boolean, PRIMARY KEY(workspace_id,user_id));'
+            cat supabase/migrations/20261020074835_m19629_employee_eval_workspace_foundation_default_deny.sql
+            cat supabase/migrations/20261020074855_m19629_employee_eval_identity_link_guard.sql
+            cat sql/tests/cp-ee-crm-01b2-provisioning-rollback.sql
+          } | docker exec -i "${{ job.services.postgres.id }}" psql -U postgres -d employee_evaluation_disposable -v ON_ERROR_STOP=1
