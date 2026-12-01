@@ -11,6 +11,7 @@ on:
       - "package-lock.json"
       - "scripts/build-supabase-auth-vendor.mjs"
       - "scripts/cp-ws-auth-continuity-browser.mjs"
+      - "scripts/cp-ft-ui10-browser.mjs"
       - "index.html"
       - "404.html"
       - "service-worker.js"
