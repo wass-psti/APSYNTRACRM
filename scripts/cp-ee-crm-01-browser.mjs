@@ -18,6 +18,12 @@ try{
  await page.goto(origin+'/frontend/tests/fixtures/employee-evaluation-preview.html');
  await page.locator('.ee-card').first().waitFor();
  assert.equal(await page.locator('.ee-card').count(),2);
+ assert.match(await page.locator('[data-ee-grid]').textContent(),/Directory identifier: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/);
+ assert.match(await page.locator('[data-ee-grid]').textContent(),/Directory identifier: SYN-001/);
+ assert.match(await page.locator('[data-ee-period]').textContent(),/Internal UUIDs are not company-issued employee codes/);
+ await page.getByRole('searchbox').fill('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+ assert.equal(await page.locator('.ee-card').count(),1);
+ await page.getByRole('searchbox').fill('');
  assert.match(await page.locator('[data-ee-period]').textContent(),/No evaluation period configured/);
  await page.getByRole('searchbox').fill('Finance');assert.equal(await page.locator('.ee-card').count(),1);
  await page.getByRole('searchbox').fill('');await page.locator('[data-ee-department]').selectOption('department:engineering');
