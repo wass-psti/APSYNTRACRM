@@ -146,8 +146,8 @@ export function projectTimeTrackerOtRows(rows=[]){
    submittedBy:typeof r.submittedBy==='string'?r.submittedBy:null,
    submittedByName:String(r.submittedByName||'').slice(0,100),
    submissionSource,isManual:submissionSource==='manual_admin',otPolicy,
-   attendanceRecordId:typeof r.attendanceRecordId==='string'?r.attendanceRecordId:null,
-    attendanceClockInAt:typeof r.attendanceClockInAt==='string'?r.attendanceClockInAt:null,
+   attendanceRecordId:validUuid(r.attendanceRecordId)&&typeof r.attendanceClockInAt==='string'&&Number.isFinite(Date.parse(r.attendanceClockInAt))?r.attendanceRecordId:null,
+   attendanceClockInAt:validUuid(r.attendanceRecordId)&&typeof r.attendanceClockInAt==='string'&&Number.isFinite(Date.parse(r.attendanceClockInAt))?r.attendanceClockInAt:null,
    canDeleteDecision:['Approved','Rejected'].includes(r.status)&&r.canDeleteDecision===true&&
     typeof r.decidedAt==='string'&&Number.isFinite(Date.parse(r.decidedAt)),
    canEditDecision:['Approved','Rejected'].includes(r.status)&&r.canEditDecision===true&&
@@ -257,13 +257,17 @@ export function updateTimeTrackerOvertimePreview(form){
 }
 function attendanceCandidates(records=[],employeeId='',date='',selectedId=''){
  if(!employeeId||!validDay(date))return {kind:'missing',records:[],record:null};
- const matches=(Array.isArray(records)?records:[]).filter(r=>
+ const ownerRecords=(Array.isArray(records)?records:[]).filter(r=>
   r&&r.ownerId==='cloud:'+employeeId&&['Active','Completed'].includes(r.status)&&
-  typeof r.clockIn==='string'&&Number.isFinite(Date.parse(r.clockIn))&&
-  phtDay(r.clockIn)===date);
+  typeof r.clockIn==='string'&&Number.isFinite(Date.parse(r.clockIn)));
+ const activeEverywhere=ownerRecords.filter(r=>r.status==='Active');
+ if(activeEverywhere.length>1)return {
+  kind:'conflict',records:activeEverywhere,record:null,
+  message:'Multiple Active sessions exist across this employee’s attendance history. Resolve the conflict before filing or editing OT.'
+ };
+ const matches=ownerRecords.filter(r=>phtDay(r.clockIn)===date);
  matches.sort((a,b)=>Date.parse(b.clockIn)-Date.parse(a.clockIn));
  const active=matches.filter(r=>r.status==='Active');
- if(active.length>1)return {kind:'conflict',records:matches,record:null};
  if(active.length===1)return {kind:'single',records:matches,record:active[0]};
  if(matches.length===1)return {kind:'single',records:matches,record:matches[0]};
  if(matches.length>1)return {kind:'multiple',records:matches,
@@ -275,15 +279,15 @@ function attendanceClockLabel(value){
  const h24=Math.floor(minutes/60),h=h24%12||12;
  return h+':'+String(minutes%60).padStart(2,'0')+' '+(h24>=12?'PM':'AM');
 }
-function attendanceSelectionHtml(selection,busy=false){
- const disabled=busy?' disabled':'';
- if(selection.kind==='conflict')return '<input type="hidden" id="tt-ot-attendance-record" value=""><div class="tt-ot-attendance-warning" role="alert">Multiple Active sessions exist for this employee. Resolve the attendance conflict before filing OT.</div>';
- if(selection.kind==='missing')return '<input type="hidden" id="tt-ot-attendance-record" value=""><div class="tt-ot-attendance-warning" role="status">No matching attendance log exists for this employee and Philippine work date. OT filing is unavailable until the matching log exists.</div>';
- if(selection.kind==='multiple')return '<label class="tt-ot-attendance-field" for="tt-ot-attendance-record"><span>Attendance session</span><select id="tt-ot-attendance-record" required'+disabled+'><option value="">Select the matching clock-in session</option>'+
+function attendanceSelectionHtml(selection,busy=false,inputId='tt-ot-attendance-record'){
+ const id=esc(inputId),disabled=busy?' disabled':'';
+ if(selection.kind==='conflict')return '<input type="hidden" id="'+id+'" value=""><div class="tt-ot-attendance-warning" role="alert">'+esc(selection.message||'Multiple Active sessions exist for this employee. Resolve the attendance conflict before changing OT.')+'</div>';
+ if(selection.kind==='missing')return '<input type="hidden" id="'+id+'" value=""><div class="tt-ot-attendance-warning" role="status">The exact attendance session could not be verified for this employee and Philippine work date. OT editing is unavailable until the original log is available.</div>';
+ if(selection.kind==='multiple')return '<label class="tt-ot-attendance-field" for="'+id+'"><span>Attendance session</span><select id="'+id+'" required'+disabled+'><option value="">Select the matching clock-in session</option>'+
   selection.records.map(r=>'<option value="'+esc(r.id)+'"'+(selection.record?.id===r.id?' selected':'')+'>'+esc((r.name||'Workforce member')+' · '+attendanceClockLabel(r.clockIn)+' · '+(r.location||'Unspecified')+' · '+r.status)+'</option>').join('')+
   '</select><small>Multiple completed logs share this date. Select the exact session this OT applies to.</small></label>';
  const record=selection.record;
- return '<input type="hidden" id="tt-ot-attendance-record" value="'+esc(record.id)+'"><div class="tt-ot-attendance-selected"><span>Matched attendance session</span><strong>'+esc(record.status+' · '+attendanceClockLabel(record.clockIn))+'</strong><small>'+esc((record.location||'Unspecified')+' · '+fmt(phtDay(record.clockIn)))+'</small></div>';
+ return '<input type="hidden" id="'+id+'" value="'+esc(record.id)+'"><div class="tt-ot-attendance-selected"><span>'+(selection.bound?'Permanently bound attendance session':'Matched attendance session')+'</span><strong>'+esc(record.status+' · '+attendanceClockLabel(record.clockIn))+'</strong><small>'+esc((record.location||'Unspecified')+' · '+fmt(phtDay(record.clockIn)))+'</small></div>';
 }
 function requestForm({
  date='',reason='',durationMinutes=120,attendanceRecordId=''
@@ -362,6 +366,58 @@ function manualRequestForm({
    (!busy&&!enabled?'<button type="button" data-action="tt-refresh">Refresh overtime</button>':'')+'</div>'+
   '<footer class="tt-ot-modal-footer"><button type="button" data-action="tt-ot-close"'+(busy?' disabled':'')+'>Cancel</button><button type="submit"'+(enabled?'':' disabled')+'>File Overtime</button></footer></form></section></div>';
 }
+function editRequestForm(requests=[],records=[],draft={},access={},busy=false){
+ const request=projectTimeTrackerOtRows(requests).find(r=>r.id===draft.requestId);
+ if(!request||!request.canEditDecision||!['duration-v1','manual-duration-v1'].includes(request.otPolicy))return '';
+ const employeeId=request.ownerId.startsWith('cloud:')?request.ownerId.slice(6):'';
+ const rows=Array.isArray(records)?records:[];
+ let selection;
+ if(request.attendanceRecordId){
+  const bound=rows.filter(r=>r&&r.id===request.attendanceRecordId&&
+   r.ownerId===request.ownerId&&typeof r.clockIn==='string'&&
+   phtDay(r.clockIn)===request.date&&
+   Date.parse(r.clockIn)===Date.parse(request.attendanceClockInAt||''));
+  selection=bound.length===1?
+   {kind:'single',records:bound,record:bound[0],bound:true}:
+   {kind:'missing',records:[],record:null};
+ }else{
+  selection=attendanceCandidates(rows,employeeId,request.date,draft.attendanceRecordId||'');
+ }
+ if(draft.decision==='Approved'&&selection.record?.status==='Completed'&&
+  rows.some(r=>r&&r.ownerId===request.ownerId&&r.status==='Active'&&r.id!==selection.record.id)){
+  selection={kind:'conflict',records:[],record:null,
+   message:'This Completed attendance cannot be reopened while another Active session exists for this employee. Close the other session first, or reject the OT correction.'};
+ }
+ const amount=Number.isInteger(draft.durationMinutes)&&draft.durationMinutes>=30&&
+  draft.durationMinutes<=360&&draft.durationMinutes%30===0?draft.durationMinutes:request.durationMinutes;
+ const hours=Number.isInteger(amount)?amount/60:'';
+ const decision=['Approved','Rejected'].includes(draft.decision)?draft.decision:request.status;
+ const attendanceReady=!!selection.record;
+ const enabled=!busy&&attendanceReady&&request.canEditDecision;
+ const filer=request.submittedByName||request.name||'Employee';
+ const reviewer=request.decidedByName||'Reviewer unavailable';
+ const statusText=selection.message||(!attendanceReady?
+  'The original attendance UUID must be verified before this correction can be saved.':
+  'Edits are audited and recalculate the original attendance session. They never create a replacement attendance record.');
+ return '<div class="tt-ot-backdrop" data-tt-ot-edit-backdrop><section class="tt-ot-modal tt-ot-edit-modal" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="tt-ot-edit-title">'+
+  '<header class="tt-ot-modal-header"><div><span class="tt-ot-modal-eyebrow">AUDITED HR / SYSTEM ADMIN CORRECTION</span><h3 id="tt-ot-edit-title">Edit overtime request</h3>'+
+  '<p>Correct the approved hours or reverse the decision for the original attendance session.</p></div>'+
+  '<button type="button" data-action="tt-ot-edit-close" aria-label="Close overtime edit"'+(busy?' disabled':'')+'>×</button></header>'+
+  '<form id="tt-ot-edit-form" data-request-id="'+esc(request.id)+'"><div class="tt-ot-form-grid">'+
+  '<label>Employee<input type="text" value="'+esc(request.name)+'" readonly></label>'+
+  '<label>Original work date<input type="text" value="'+esc(fmt(request.date))+'" readonly></label>'+
+  '<label>Filed by<input type="text" value="'+esc(filer)+'" readonly></label>'+
+  '<label>Last reviewed by<input type="text" value="'+esc(reviewer)+'" readonly></label>'+
+  '<label for="tt-ot-edit-duration-hours"><span>Overtime duration (hours)</span><input id="tt-ot-edit-duration-hours" type="number" min="0.5" max="6" step="0.5" required value="'+esc(hours)+'"'+(busy?' disabled':'')+'></label>'+
+  '<label for="tt-ot-edit-decision"><span>Decision</span><select id="tt-ot-edit-decision" required'+(busy?' disabled':'')+'>'+
+  '<option value="Approved"'+(decision==='Approved'?' selected':'')+'>Approved</option>'+
+  '<option value="Rejected"'+(decision==='Rejected'?' selected':'')+'>Rejected</option></select></label>'+
+  attendanceSelectionHtml(selection,busy,'tt-ot-edit-attendance-record')+
+  '<label class="tt-ot-edit-reason"><span>Original reason</span><textarea rows="3" readonly>'+esc(request.task||'No reason supplied')+'</textarea></label>'+
+  '<p class="tt-ot-gate" role="status">'+esc(statusText)+'</p></div>'+
+  '<footer class="tt-ot-modal-footer"><button type="button" data-action="tt-ot-edit-close"'+(busy?' disabled':'')+'>Cancel</button>'+
+  '<button type="submit"'+(enabled?'':' disabled')+'>'+(busy?'Saving…':'Save OT changes')+'</button></footer></form></section></div>';
+}
 export function updateTimeTrackerManualOtPreview(form){
  if(!form||form.id!=='tt-ot-manual-form')return false;
  const raw=form.querySelector('#tt-ot-manual-duration-hours')?.value??'';
@@ -374,7 +430,7 @@ export function updateTimeTrackerManualOtPreview(form){
  return true;
 }
 export function renderTimeTrackerOvertime({
- requests=[],records=[],access={},filters={},expandedRequestIds=[],modalOpen=false,form={},now=new Date(),busy=false
+ requests=[],records=[],access={},filters={},expandedRequestIds=[],modalOpen=false,form={},editDraft=null,now=new Date(),busy=false
 }={}){
  const opts={...TT_OT_DEFAULT_FILTERS,...filters},m=timeTrackerOtMetrics(requests,opts,now);
  const statuses=[['All','All',m.submitted+m.approved+m.rejected],['Submitted','Pending',m.submitted],['Approved','Approved',m.approved],['Rejected','Rejected',m.rejected]];
@@ -406,5 +462,6 @@ export function renderTimeTrackerOvertime({
  '<div class="tt-ot-empty" data-tt-ot-empty'+(m.visible.length?' hidden':'')+'><span class="tt-ot-reference-empty-icon" aria-hidden="true">◷</span>'+
  (m.submitted+m.approved+m.rejected===0?'<strong>No overtime this week</strong><p>Overtime requests for this week will appear here.</p><button type="button" class="tt-ot-reference-primary" data-action="'+(canManage?'tt-ot-manual-open':'tt-ot-open')+'"'+disabled(canManage?manualFiling:filing)+'>+ File Overtime</button>':'<strong>No matching requests</strong><p>Try a different week, search or status.</p>')+'</div>'+
  '<footer class="tt-ot-reference-footer"><span class="tt-ot-reference-workflow">'+(access.otContractActive===true?'Workflow verified':'Read-only workflow')+'</span><strong>'+m.visible.length+' of '+m.statusRows.length+' total</strong></footer></section>'+
- (modalOpen==='manual'?manualRequestForm(form,access,now,busy,records):modalOpen?requestForm(form,now,access,busy,records):'')+'</section>';
+ (modalOpen==='manual'?manualRequestForm(form,access,now,busy,records):modalOpen?requestForm(form,now,access,busy,records):'')+
+ (editDraft?editRequestForm(requests,records,editDraft,access,busy):'')+'</section>';
 }

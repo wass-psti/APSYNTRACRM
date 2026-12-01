@@ -747,7 +747,7 @@ export function projectTimeTrackerOjtView(result,selected,attendance,now=new Dat
  };
 }
 export function renderTimeTrackerNative({
- result=null,displayName='',referenceShell=false,busy=false,clockPending=false,clockPendingAction='clock-out',locationPreference='',workPlanDraft='',ojtWorkPlanDraft='',geoPromptVisible=false,geoPermission='unknown',geoMessage='',clockStage='idle',clockCorrectionNotice='',error='',success='',period='all',view='clock',now=new Date(),employeesSearch='',employeesTab='directory',employeesDepartment='',overviewFilters={},logFilters={},reportFilters={},calendarMonth='',calendarSelectedDay='',otFilters={},otManualVisibleCount=50,otExpandedRequestIds=[],otModalOpen=false,otDraft={},hoursWeekOffset=0,hoursMonth='',hoursSelectedDay='',teamEligible=false,teamDirectory=null,teamFilters={},teamBusy=false,teamError='',monitorResult=null,monitorHistory=[],monitorBusy=false,monitorError='',
+ result=null,displayName='',referenceShell=false,busy=false,clockPending=false,clockPendingAction='clock-out',locationPreference='',workPlanDraft='',ojtWorkPlanDraft='',geoPromptVisible=false,geoPermission='unknown',geoMessage='',clockStage='idle',clockCorrectionNotice='',error='',success='',period='all',view='clock',now=new Date(),employeesSearch='',employeesTab='directory',employeesDepartment='',overviewFilters={},logFilters={},reportFilters={},calendarMonth='',calendarSelectedDay='',otFilters={},otManualVisibleCount=50,otExpandedRequestIds=[],otModalOpen=false,otDraft={},otEditDraft=null,hoursWeekOffset=0,hoursMonth='',hoursSelectedDay='',teamEligible=false,teamDirectory=null,teamFilters={},teamBusy=false,teamError='',monitorResult=null,monitorHistory=[],monitorBusy=false,monitorError='',
  logGpsEligible=false,logGpsData=null,logGpsBusy=false,logGpsError='',logGpsErrorRecordId='',logExpandedRecordIds=[],mapEnabled=false,mapTheme='map',gpsEligible=false,gpsData=null,gpsView='map',gpsFilters={},gpsBusy=false,gpsError='',
  adminEligible=false,adminFullAccess=adminEligible,adminDirectory=[],adminSelectedIds=[],adminEditor=null,adminDeleteConfirm=null,adminBusy=false,adminError='',adminSuccess='',
  ojtSelected=null,ojtAttendance=null,ojtBusy=false,ojtPending=false,ojtError='',ojtSuccess='',
@@ -768,7 +768,7 @@ export function renderTimeTrackerNative({
   clockPending=ojtPending;clockPendingAction=result.active?'clock-out':'clock-in';
   teamEligible=false;gpsEligible=false;logGpsEligible=false;adminEligible=false;adminFullAccess=false;
   mapEnabled=false;otModalOpen=false;gpsDiagnosticsAvailable=false;
-  workPlanDraft=ojtWorkPlanDraft;locationPreference=ojtLocationSelection;
+  workPlanDraft=ojtWorkPlanDraft;locationPreference=ojtLocationSelection;otEditDraft=null;
   error=ojtError;success=ojtSuccess;
   geoPromptVisible=!!ojtGeoProgress;geoMessage=ojtGeoProgress;clockStage=ojtGeoProgress?'location':'idle';
  }
@@ -870,7 +870,7 @@ export function renderTimeTrackerNative({
  }
  if(selected==='ot')html+=renderTimeTrackerOvertime({
   requests:result.otRequests||[],records:result.log?.rows||[],access:result.access,
-  filters:otFilters,manualVisibleCount:otManualVisibleCount,expandedRequestIds:otExpandedRequestIds,modalOpen:otModalOpen,form:otDraft,now,busy
+  filters:otFilters,manualVisibleCount:otManualVisibleCount,expandedRequestIds:otExpandedRequestIds,modalOpen:otModalOpen,form:otDraft,editDraft:otEditDraft,now,busy
  });
  html+=applicationFooter()+'</div></section>';
  return html;

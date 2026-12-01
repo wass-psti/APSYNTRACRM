@@ -948,6 +948,59 @@ export class TimeTrackerNativeClient{
   await checkIdentity(this.auth,this.api,before.access,boardId);
   return Object.freeze({id:requestId,status:decision});
  }
+ async editOvertimeDuration(boardId,requestId,expectedStatus,expectedDecidedAt,
+  expectedDurationMinutes,durationMinutes,decision,attendanceRecordId=null){
+  if(!TT_OT_WRITES_ACCEPTED||!uuid.test(requestId||'')||
+     !['Approved','Rejected'].includes(expectedStatus)||
+     !['Approved','Rejected'].includes(decision)||
+     typeof expectedDecidedAt!=='string'||!Number.isFinite(Date.parse(expectedDecidedAt))||
+     !Number.isInteger(expectedDurationMinutes)||expectedDurationMinutes<30||
+     expectedDurationMinutes>360||expectedDurationMinutes%30!==0||
+     !Number.isInteger(durationMinutes)||durationMinutes<30||
+     durationMinutes>360||durationMinutes%30!==0||
+     (attendanceRecordId!==null&&!uuid.test(attendanceRecordId||'')))
+   deny('Invalid OT duration correction');
+  const before=await this.snapshot(boardId);
+  const request=before.otRequests.find(r=>r.id===requestId);
+  if(before.access.otContractActive!==true||request?.canEditDecision!==true||
+     !['duration-v1','manual-duration-v1'].includes(request.otPolicy)||
+     request.status!==expectedStatus||request.decidedAt!==expectedDecidedAt||
+     request.durationMinutes!==expectedDurationMinutes)
+   deny('OT status, duration or review scope changed; refresh and try again');
+  if(request.attendanceRecordId&&attendanceRecordId!==request.attendanceRecordId)
+   deny('The original attendance UUID is permanently bound and cannot be changed');
+  await checkIdentity(this.auth,this.api,before.access,boardId);
+  const receipt=await this.api.rpc('timetracker_ot_edit_duration',{
+   p_board_id:boardId,p_request_id:requestId,
+   p_expected_status:expectedStatus,p_expected_decided_at:expectedDecidedAt,
+   p_expected_duration_minutes:expectedDurationMinutes,
+   p_duration_minutes:durationMinutes,p_decision:decision,
+   p_attendance_record_id:attendanceRecordId
+  });
+  if(!isRecord(receipt)||receipt.id!==requestId||
+     receipt.workspaceId!==before.access.workspaceId||
+     receipt.previousStatus!==expectedStatus||receipt.status!==decision||
+     receipt.previousDurationMinutes!==expectedDurationMinutes||
+     receipt.durationMinutes!==durationMinutes||
+     receipt.decidedBy!==before.access.userId||
+     receipt.otPolicy!==request.otPolicy||
+     receipt.submissionSource!==request.submissionSource||
+     !uuid.test(receipt.attendanceRecordId||'')||
+     typeof receipt.attendanceClockInAt!=='string'||
+     !Number.isFinite(Date.parse(receipt.attendanceClockInAt))||
+     !isRecord(receipt.attendanceReconciliation)||
+     (request.attendanceRecordId&&receipt.attendanceRecordId!==request.attendanceRecordId)||
+     (attendanceRecordId&&receipt.attendanceRecordId!==attendanceRecordId)||
+     (request.attendanceClockInAt&&receipt.attendanceClockInAt!==request.attendanceClockInAt))
+   deny('OT duration correction receipt is not verified');
+  await checkIdentity(this.auth,this.api,before.access,boardId);
+  return Object.freeze({
+   id:receipt.id,status:receipt.status,durationMinutes:receipt.durationMinutes,
+   attendanceRecordId:receipt.attendanceRecordId,
+   attendanceClockInAt:receipt.attendanceClockInAt,
+   attendanceReconciliation:receipt.attendanceReconciliation
+  });
+ }
  async deleteFinalizedOvertime(boardId,requestId,expectedStatus,expectedDecidedAt){
   if(!TT_OT_WRITES_ACCEPTED||!uuid.test(requestId||'')||
      !['Approved','Rejected'].includes(expectedStatus)||

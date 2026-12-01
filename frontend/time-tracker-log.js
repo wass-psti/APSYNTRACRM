@@ -492,14 +492,18 @@ export function timeTrackerLogApprovedOtRecords(records=[],otRequests=[],otContr
   byDay.set(day,group);
  }
  for(const request of otRequests){
-  if(request?.status!=='Approved'||!Number.isInteger(request.durationMinutes)||request.durationMinutes<=0)continue;
+  if(request?.status!=='Approved'||!['duration-v1','manual-duration-v1'].includes(request.otPolicy)||
+     !Number.isInteger(request.durationMinutes)||request.durationMinutes<=0||
+     typeof request.date!=='string'||
+     !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(request.attendanceRecordId||'')||
+     !validTime(request.attendanceClockInAt))continue;
   const group=byDay.get(key(request.ownerId,request.date))||[];
-  const candidates=request.attendanceRecordId!=null?
-   group.filter(row=>row.id===request.attendanceRecordId):group;
+  // The OT tag is projected only from the permanent UUID and original clock-in
+  // timestamp. Date-only fallback is deliberately prohibited.
+  const candidates=group.filter(row=>row.id===request.attendanceRecordId&&
+   Date.parse(row.clockIn)===Date.parse(request.attendanceClockInAt));
   if(candidates.length!==1)continue;
   const row=candidates[0];
-  if(request.attendanceClockInAt!=null&&
-     (!validTime(request.attendanceClockInAt)||Date.parse(request.attendanceClockInAt)!==Date.parse(row.clockIn)))continue;
   if(row.status!=='Completed'||row.classification==='Administrative closure'||!validTime(row.clockOut))continue;
   const regularMs=TT_REGULAR_WORK_MINUTES*60000;
   if(creditedAttendanceMs(row.clockIn,row.clockOut)<=regularMs||
