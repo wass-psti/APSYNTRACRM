@@ -396,3 +396,83 @@ Obtain a supported schema-only export path without changing production credentia
 - All six PostgreSQL prerequisite jobs again failed before runner assignment with empty step lists; frontend was skipped. The check annotation again cites recent account payments / spending limit.
 - Added this latest run and its exact result to GitHub Support ticket `#5083672`. The authenticated ticket now shows **Open / 6 comments**; no GitHub Support response is visible.
 - A separate exploratory read-only catalog aggregation query failed with SQLSTATE `53100` (temporary-file space exhaustion) because its catalog joins multiplied rows. No DDL or DML was issued. A subsequent Supabase project check still reported `ACTIVE_HEALTHY` on PostgreSQL 17.6.1.165. No further broad catalog aggregation was attempted.
+
+
+## CP-TT-CRM-02A.6 — M1 production schema inventory checkpoint (2026-12-01)
+
+### Execution scope
+
+- Used the existing APSYNTRACRM production project `jtlusodorfnyzgyuewkz` as the schema authority.
+- All database inspection was read-only. No production rows, DDL, role assignments, credentials or secrets were modified or exported.
+- No Supabase branch/project was created and no additional infrastructure charge was incurred.
+- All work was committed directly to repository `main`; no local repository clone or setup was performed.
+
+### Verified production catalog inventory
+
+Read-only PostgreSQL catalog queries returned the following objects in the four application schemas:
+
+| Schema | Tables | Views | Sequences | Indexes | Routines |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| public | 126 | 5 | 17 | 308 | 553 |
+| private | 73 | 0 | 8 | 139 | 255 |
+| agt | 38 | 4 | 8 | 79 | 59 |
+| dda | 7 | 0 | 0 | 12 | 9 |
+| **Total** | **244** | **9** | **33** | **538** | **876** |
+
+- The public schema currently has 108 row-level-security policies. These were inventoried only; no policy changes were made.
+- Production remains `ACTIVE_HEALTHY` on PostgreSQL 17.6.1.165.
+- Production migration ledger and repository migration file inventory both contain 377 versions, with exact version-set parity (previously verified).
+- The tracked history still begins with M46 and lacks the Stage G M45 bootstrap artifact.
+
+### M45 dependency objects captured
+
+A targeted read-only extraction captured column metadata, defaults, identity attributes, RLS flags, constraints, indexes and non-internal triggers for the existing core dependency tables:
+
+- `public.profiles`
+- `public.workspaces`
+- `public.work_boards`
+- `public.work_board_groups`
+- `public.work_board_items`
+- `public.work_board_item_updates`
+- `public.work_board_item_files`
+- `public.work_board_events`
+
+Function definitions were captured for:
+
+- `public.ensure_default_workspace_membership()`
+- `public.is_platform_admin(uuid)`
+- `public.work_board_realtime_broadcast_change()`
+
+The existing `public.profiles_self_or_admin_select` policy expression was also captured for reference. These are source-schema definitions, not exported records.
+
+### Discrepancy discovered
+
+The M46 migration source references `public.work_board_access`, but that relation did not appear in the current production catalog extraction alongside the other M45 dependency tables. Do not assume it exists or recreate it speculatively. Resolve the historical-vs-current schema discrepancy from migration source and object dependency evidence before writing executable baseline DDL.
+
+### Committed inventory artifact
+
+- Added `supabase/baselines/production-schema-inventory-20261201.json`.
+- Commit: `6c814d200ea0348072a22bc08edc9ea81ce8f734`.
+- The artifact contains the verified object counts, targeted M45 dependency definitions, and explicit completeness/blocker metadata.
+- It contains no production records, credentials, API keys or secrets.
+
+### M1 acceptance status
+
+| Acceptance criterion | Result |
+| --- | --- |
+| Use existing APSYNTRACRM project only | Verified |
+| Read-only production catalog extraction | Verified |
+| No production records or credentials exported | Verified |
+| Inventory of application schemas | Verified |
+| Targeted M45 dependency object metadata | Verified |
+| Commit schema inventory directly to main | Verified |
+| Full schema-only DDL for all application objects | Pending |
+| Full functions/triggers/policies/grants/types/extensions export | Pending |
+| Executable M45 baseline | Not yet established |
+| Baseline parity against production | Pending |
+
+### Exact blocker and required continuation
+
+The supported Supabase CLI `db dump --schema-only` command was attempted earlier against this project. It reached the remote dump stage but requires its pinned `pg_dump` Docker container; Docker Desktop's daemon is unavailable on the authorized workstation. The host's `pg_dump 18.6` does not have the temporary connection credentials created internally by the CLI. Do not enable a local Docker stack or reset production database credentials merely to work around this.
+
+The committed JSON is explicitly a **partial catalog inventory**, not a restorable database baseline. M1 remains open until a supported remote schema-only export captures all required objects, dependencies, policies, grants and routine definitions, followed by deterministic comparison against production. Do not replay M46 or later migrations against the existing staging project until the baseline is complete.
