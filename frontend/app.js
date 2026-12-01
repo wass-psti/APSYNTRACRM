@@ -1438,7 +1438,7 @@ function shell(body){
    breadcrumb:crumb,
    avatarMarkup:'<span data-avatar-initials aria-hidden="true">'+e(initials(name()))+'</span><img data-avatar-current alt="" hidden />',
    body,
-   preserveContent:preserveLeave||preserveDda||preserveToolTraceability||preserveEmployeeEvaluation
+   preserveContent:preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveLeave
   });
   if(scrollPositions)restoreBoardGroupScroll(existing.querySelector('.main-content'),scrollPositions);
  }else{
