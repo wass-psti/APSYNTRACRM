@@ -6,7 +6,7 @@ RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
 DECLARE u uuid:=auth.uid(); w uuid; employees jsonb; personnel jsonb; departments jsonb;
 BEGIN
  w:=public.current_workspace_id(u);
- IF u IS NULL OR w IS NULL OR NOT public.has_module_access('employee-eval',u)
+ IF u IS NULL OR w IS NULL OR NOT coalesce(public.has_module_access('employee-eval',u),false)
  OR NOT EXISTS(SELECT 1 FROM public.workspace_members m WHERE m.workspace_id=w AND m.user_id=u AND m.active)
  OR NOT EXISTS(SELECT 1 FROM public.employee_evaluation_employees e WHERE e.workspace_id=w AND e.auth_user_id=u AND e.active AND e.role='admin')
  THEN RAISE EXCEPTION 'EMPLOYEE_EVAL_ADMIN_REQUIRED' USING ERRCODE='42501'; END IF;
@@ -39,7 +39,7 @@ DECLARE u uuid:=auth.uid(); w uuid; person dda.person%ROWTYPE; profile public.pr
  saved public.employee_evaluation_employees%ROWTYPE; created jsonb; target_id uuid;
 BEGIN
  w:=public.current_workspace_id(u);
- IF u IS NULL OR w IS NULL OR NOT public.has_module_access('employee-eval',u)
+ IF u IS NULL OR w IS NULL OR NOT coalesce(public.has_module_access('employee-eval',u),false)
  OR NOT EXISTS(SELECT 1 FROM public.workspace_members m WHERE m.workspace_id=w AND m.user_id=u AND m.active)
  OR NOT EXISTS(SELECT 1 FROM public.employee_evaluation_employees e WHERE e.workspace_id=w AND e.auth_user_id=u AND e.active AND e.role='admin')
  THEN RAISE EXCEPTION 'EMPLOYEE_EVAL_ADMIN_REQUIRED' USING ERRCODE='42501'; END IF;
