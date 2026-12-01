@@ -33,3 +33,25 @@ export function historicalAverage(evaluations, framework, criteriaVersion) {
   const total = selected.reduce((sum,{view})=>sum+view.score,0);
   return Math.round(total * 100 / selected.length) / 100;
 }
+
+ // Group only completed, recognized records by immutable department and scoring generation.
+export function performanceGroups(rows) {
+  const groups=new Map();
+  for(const row of rows){
+    const view=describeStoredEvaluation(row);
+    if(!COMPLETED.includes(row.status)||view.score===null||!view.criteriaVersion)continue;
+    const department=row.department_snapshot;
+    const id=department?.id??null;
+    const name=department?.name??'Historical department unavailable';
+    const key=JSON.stringify([id,name,view.framework,view.criteriaVersion]);
+    if(!groups.has(key))groups.set(key,{department:name,framework:view.framework,version:view.criteriaVersion,count:0,total:0});
+    const group=groups.get(key);group.count++;group.total+=view.score;
+  }
+  return [...groups.values()].map(({total,...group})=>({...group,average:Math.round(total*100/group.count)/100}));
+}
+export function periodCompletion(snapshot){
+  if(!snapshot.settings)return null;
+  const ids=new Set(snapshot.employees.filter(row=>row.active).map(row=>row.id));
+  const rows=snapshot.evaluations.filter(row=>row.period===snapshot.settings.active_period&&ids.has(row.employee_id));
+  return {active:ids.size,completed:new Set(rows.filter(row=>COMPLETED.includes(row.status)).map(row=>row.employee_id)).size};
+}
