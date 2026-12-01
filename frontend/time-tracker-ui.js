@@ -869,7 +869,7 @@ export function renderTimeTrackerNative({
  });
  }
  if(selected==='ot')html+=renderTimeTrackerOvertime({
-  requests:result.otRequests||[],access:result.access,
+  requests:result.otRequests||[],records:result.log?.rows||[],access:result.access,
   filters:otFilters,manualVisibleCount:otManualVisibleCount,expandedRequestIds:otExpandedRequestIds,modalOpen:otModalOpen,form:otDraft,now,busy
  });
  html+=applicationFooter()+'</div></section>';
