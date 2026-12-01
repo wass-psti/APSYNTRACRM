@@ -28,7 +28,7 @@ export function renderLeaveManager(data,{filter='',status='',page=0,tab='dashboa
  const approved=requests.filter(r=>['Approved','Approved Without Pay'].includes(r.status));
  const current=approved.filter(r=>r.start_date<=data.today&&r.end_date>=data.today);
  const upcoming=approved.filter(r=>r.start_date>data.today).sort((a,b)=>a.start_date.localeCompare(b.start_date));
- const filtered=requests.filter(r=>(!status||r.status===status)&&(!filter||
+ const filtered=requests.filter(r=>(!status||r.status===status||(status==='current'&&current.includes(r))||(status==='upcoming'&&upcoming.includes(r)))&&(!filter||
  [r.employee_name,r.department,r.id,typeName(r.type_id)].join(' ').toLowerCase().includes(filter.toLowerCase())));
  const visible=filtered.slice(page*25,page*25+25);
  const eligible=data.can_review===true;
@@ -50,7 +50,7 @@ export function renderLeaveManager(data,{filter='',status='',page=0,tab='dashboa
  let body='';
  if(tab==='dashboard')body=panel('Leave activity','<div class="tt-lrm-metrics">'+
   [['Total requests',requests.length],...counts,['Currently on leave',current.length],['Upcoming leave',upcoming.length]].map(([label,n])=>
-   '<button type="button" class="tt-lrm-metric" data-lrm-action="metric" data-status="'+esc(STATUSES.includes(label)?label:'')+'"><strong>'+n+'</strong><span>'+esc(label)+'</span></button>').join('')+'</div>')+
+   '<button type="button" class="tt-lrm-metric" data-lrm-action="metric" data-status="'+esc(STATUSES.includes(label)?label:label==='Currently on leave'?'current':label==='Upcoming leave'?'upcoming':'')+'"><strong>'+n+'</strong><span>'+esc(label)+'</span></button>').join('')+'</div>')+
   panel('Recent submissions',requests.length?table(['Employee','Type','Dates','Status'],requests.slice(0,10).map(r=>row([r.employee_name,typeName(r.type_id),r.start_date+' – '+r.end_date,r.status]))):'<p>No leave requests yet.</p>')+
   panel('Upcoming approved leave',upcoming.length?table(['Employee','Department','Type','Dates'],upcoming.slice(0,25).map(r=>row([r.employee_name,r.department,typeName(r.type_id),r.start_date+' – '+r.end_date]))):'<p>No upcoming approved leave.</p>');
  if(tab==='profile')body=panel('My profile','<p><strong>'+esc(data.profile?.name)+'</strong> · '+esc(data.profile?.department||'Department not assigned')+'</p><p>Employee ID: '+esc(data.actor_id)+'</p>'+
@@ -61,7 +61,7 @@ export function renderLeaveManager(data,{filter='',status='',page=0,tab='dashboa
    '<p data-lrm-duration aria-live="polite">Select dates to calculate duration.</p><label>Reason<textarea name="reason" maxlength="2000" required></textarea></label>'+
    '<button type="submit" class="primary">Submit request</button></fieldset></form>');
  if(tab==='requests')body=panel(eligible?'Leave requests':'My leave requests',
-  '<div class="tt-lrm-actions"><label>Search<input type="search" data-lrm-search value="'+esc(filter)+'" placeholder="Employee, reference, department"></label><label>Status<select data-lrm-status>'+option('','All statuses')+STATUSES.map(s=>option(s,s)).join('')+'</select></label></div>'+
+  '<div class="tt-lrm-actions"><label>Search<input type="search" data-lrm-search value="'+esc(filter)+'" placeholder="Employee, reference, department"></label><label>Status<select data-lrm-status>'+option('','All statuses')+STATUSES.map(s=>option(s,s)).join('')+option('current','Currently on leave')+option('upcoming','Upcoming leave')+'</select></label></div>'+
   (visible.length?table(['Reference / details','Employee','Department','Leave type','Dates','Duration','Status','Actions'],requestRows):'<p>No matching requests.</p>')+
   '<div class="tt-lrm-actions">'+btn('prev','Previous',page===0?'disabled':'')+'<span>Page '+(page+1)+' of '+Math.max(1,Math.ceil(filtered.length/25))+'</span>'+btn('next','Next',(page+1)*25>=filtered.length?'disabled':'')+'</div>');
  if(tab==='balances'&&eligible)body=panel('Manage leave credits',
@@ -96,11 +96,11 @@ export async function mountLeaveManager(host,{api,scope,isCurrent}){
   data=next;draw();
  }
  const errorMessage=e=>e?.message||'Request failed. Refresh to verify the server state.';
- const run=async(fn,success)=>{
+ const run=async(fn,success,onVerified)=>{
   if(busy||!current())return;busy=true;
   const controls=[...host.querySelectorAll('button,fieldset')].filter(x=>!x.disabled);
   controls.forEach(x=>{x.disabled=true;});
-  try{await fn();if(valid()){await refresh();feedback(success);}}
+  try{await fn();if(valid()){await refresh();onVerified?.();feedback(success);}}
   catch(e){feedback(errorMessage(e));}
   finally{busy=false;if(valid())controls.forEach(x=>{if(x.isConnected)x.disabled=false;});}
  };
@@ -143,10 +143,10 @@ export async function mountLeaveManager(host,{api,scope,isCurrent}){
   if(kind==='submit'){
    const duration=leaveDuration(values.start,values.end);
    if(!duration?.workingDays||!values.reason.trim()){feedback('Valid working dates and a reason are required.');return;}
-   void run(()=>rpc('submit',{p_id:id,p_type:values.type,p_start:values.start,p_end:values.end,p_reason:values.reason}),'Leave request submitted.');
+   void run(()=>rpc('submit',{p_id:id,p_type:values.type,p_start:values.start,p_end:values.end,p_reason:values.reason}),'Leave request submitted.',()=>keys.delete(payload));
   }else if(kind==='adjust'&&data.can_review){
    if(!Number(values.delta)||!values.note.trim()||!window.confirm('Confirm this leave credit adjustment?'))return;
-   void run(()=>rpc('adjust',{p_operation:id,p_employee:values.employee,p_type:values.type,p_delta:Number(values.delta),p_note:values.note}),'Credit adjustment saved.');
+   void run(()=>rpc('adjust',{p_operation:id,p_employee:values.employee,p_type:values.type,p_delta:Number(values.delta),p_note:values.note}),'Credit adjustment saved.',()=>keys.delete(payload));
   }
  });
  host.textContent='Loading leave records…';
@@ -154,7 +154,7 @@ export async function mountLeaveManager(host,{api,scope,isCurrent}){
   if(valid()){
    host.textContent=errorMessage(e);
    const retry=document.createElement('button');retry.type='button';retry.textContent='Retry';
-   retry.addEventListener('click',()=>{mounts.delete(host);void mountLeaveManager(host,{api,scope,isCurrent});},{once:true});
+   retry.addEventListener('click',async()=>{retry.disabled=true;try{await refresh();}catch(err){if(valid()){host.firstChild.textContent=errorMessage(err);retry.disabled=false;}}});
    host.append(retry);
   }
  }
