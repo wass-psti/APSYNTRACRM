@@ -2,7 +2,7 @@
 
 ## Status
 
-**PARTIALLY ACCEPTED — current-main production release and hosted static/browser checks verified; genuine same-user two-device production logout acceptance remains pending a second authenticated device.**
+**ACCEPTED — same-user two-device production logout isolation confirmed; the surviving primary session independently refreshed and remained authenticated.**
 
 Assessment date: 2026-12-01.
 
@@ -153,22 +153,63 @@ Separate headless Chromium acceptance against the production origin passed:
 | CRM mobile | 390 × 844 | PASS, sign-in form visible, no overflow |
 | Paseo mobile | 390 × 844 | PASS, no horizontal overflow |
 
-## 8. Remaining acceptance gate
+## 8. Hosted same-user two-device acceptance — PASS
 
-**The only uncompleted criterion is a genuine hosted two-device test using two independent production sessions for the same existing user.**
+The user explicitly confirmed that both physical devices were signed in using the same existing account.
 
-The accessible browser inventory contained one signed-in CRM session. A second authenticated device was not available for this test.
+The user then reported the genuine production interaction:
 
-No production QA identity was created, no magic-link or OTP email was sent, no password was requested, and no existing production session was revoked to manufacture a second session.
+- The second device initiated ordinary logout.
+- Only the device that initiated logout was signed out.
+- All other devices remained signed in.
 
-Required final interaction:
+The second-device observation is user-reported evidence; it was not represented as directly instrumented by the connected browser.
 
-1. Sign in to the CRM on a second physical device using the same existing account.
-2. Confirm that both devices show an active CRM session.
-3. Sign out locally on the second device.
-4. Verify that the first device remains signed in and can refresh and continue making authenticated requests.
+### Surviving primary-device verification
 
-Do not test global revocation against the real production account because it would intentionally terminate all of that account's sessions. Its explicit behavior is covered by the existing isolated GoTrue acceptance and the production-shipped password-recovery flow.
+After the second-device logout report, the existing primary MacBook Pro CRM tab was reloaded in place. The browser was then independently inspected.
+
+| Post-logout primary-device check | Result |
+| --- | --- |
+| Original CRM route retained (`#/tool-traceability`) | PASS |
+| Secure session indicator | PASS |
+| Live synced / Authorized Realtime connected | PASS |
+| Sign-out control remains available | PASS |
+| Session Expired notification | Absent |
+| Login screen after refresh | Absent |
+
+The primary session therefore survived a real browser refresh after the other device logged out, and the application continued to report an authenticated, live-synchronized state.
+
+### Logout and global-revocation contract
+
+The current-main production files were fetched from the Worker with cache-busting query parameters and compared byte-for-byte with current main commit `9fe1f378eba624a11adb833ea06ead80c1a892ee`. All six authentication-critical assets matched:
+
+- `frontend/session.js`
+- `frontend/app.js`
+- `frontend/auth/account-flows.js`
+- `frontend/auth/password-policy.js`
+- `frontend/vendor/supabase-auth.js`
+- `frontend/config.js`
+
+The shipped implementation retains:
+- Default `AuthClient.signOut()` scope: `local`.
+- Ordinary application logout explicitly invokes `auth.signOut({scope:'local'})`.
+- Explicit account-wide revocation remains available through `/auth/v1/logout?scope=global` in the password-recovery flow.
+
+Global revocation was not invoked against the real production account. The current-main disposable GoTrue acceptance run `46572421484` exercised the real GoTrue v2.189.0 server and disposable PostgreSQL 17, reporting:
+
+```text
+CP_CRM_AUTH_MULTIDEVICE_01_GOTRUE_PASS
+devices=3
+sessions=3
+concurrent_refresh=3
+same_client_refresh_coalesced=YES
+local_logout_isolation=2
+global_logout=all
+cleanup=verified
+```
+
+This verifies explicit global revocation semantics without terminating the real user's production sessions.
 
 ## 9. Scope safeguards
 
@@ -185,11 +226,35 @@ Do not test global revocation against the real production account because it wou
 
 The authentication correction is present in the current-main production Worker and is byte-exact to the verified release artifact. The existing signed-in browser session survived a real refresh. Desktop/mobile CRM and mobile Paseo entry points passed. Local logout and explicit global revocation contracts are preserved.
 
-**CP-CRM-AUTH-MULTIDEVICE-02 remains partially accepted until the same user's second independent production device session is available for the final hosted logout-isolation test.**
+**CP-CRM-AUTH-MULTIDEVICE-02 and CP-CRM-AUTH-MULTIDEVICE-03 are ACCEPTED. The same-user hosted logout-isolation test passed, the surviving primary session refreshed successfully, and explicit global revocation remains covered by isolated GoTrue acceptance without revoking the real production account.**
 
 
 ## 10. Post-release mainline continuity
 
-After the selected runtime release commit `c35da1fc4e4d8f7fb5f3b6f54449f8b3609744fe`, main advanced through a separate CP-EE-CRM-01B.4 commit (`62993819645f15d143bee7199d7d0a1763bbb268`) and this CP-02 certification record. The CP-EE commit added its own documentation and migration-source/manifest updates; those changes are outside CP-02 and were not executed by this initiative.
+After the selected runtime release commit `c35da1fc4e4d8f7fb5f3b6f54449f8b3609744fe`, main continued to advance through independent CP-EE-CRM work, including the current-main Employee Evaluation route activation at `9fe1f378eba624a11adb833ea06ead80c1a892ee`. The earlier 570-file runtime-tree comparison was valid for the mainline state at the time of CP-02 verification; it is not asserted as a full-runtime comparison against the later Employee Evaluation activation.
 
-A fresh Git-tree comparison between the selected release commit and the latest main tree returned **570 runtime files in each tree with zero path or blob-SHA differences**. The deployed artifact therefore remains byte-exact to the current mainline runtime despite those independent documentation/database-source changes.
+For final CP-03 authentication acceptance, the six authentication-critical production assets were independently compared byte-for-byte with the latest mainline revision `9fe1f378eba624a11adb833ea06ead80c1a892ee`. All six matched exactly. The current-main application logout code still explicitly uses local scope, and the current-main session and account-flow implementations preserve the verified local/global logout contract.
+
+## 11. CP-CRM-AUTH-MULTIDEVICE-03 final certification
+
+**Final result: ACCEPTED.**
+
+The final hosted test was completed after the user confirmed the same existing account was authenticated on both devices. The user observed that signing out on the second device logged out only that device and left all other devices signed in. The connected primary MacBook Pro browser was then refreshed in place and independently verified to retain its secure session, live synchronization, and authenticated CRM controls without a session-expired notification or login screen.
+
+Current-main GitHub Actions evidence on `9fe1f378eba624a11adb833ea06ead80c1a892ee`:
+
+- Frontend validation run `46572421448`: 4,267 tests, 4,266 passed, zero failed, one skipped; the separate authentication/backend contract suite reported 57 passed, zero failed.
+- Disposable GoTrue run `46572421484`: the three-device multi-device acceptance marker passed with three independent sessions, three concurrent refreshes, two surviving sessions after local logout, explicit global revocation of disposable test sessions, and verified cleanup.
+- Cloudflare release-validation run `46572598169`: static release job succeeded. Its hosted-smoke job was skipped; CP-03 therefore relies on the direct production asset comparisons and live authenticated-browser refresh recorded above, not on a claim that this skipped job ran.
+
+### Final scope and safety record
+
+- No production Supabase Auth configuration was changed.
+- No production password, recovery token, user, or session was modified.
+- No global logout was issued against the real production account.
+- No production database migration, role, permission, RLS policy, or business record was changed.
+- No Worker deployment or rollback was needed for this acceptance.
+- No unrelated application functionality was changed.
+- No gradient descent, backpropagation, model training, retraining, fine-tuning, or model-parameter update process was introduced or executed.
+
+The multi-device authentication issue is closed. Ordinary logout is verified to terminate only the initiating device's session; other same-user device sessions remain active. Explicit global revocation remains available for intentional account-wide revocation and was verified only against disposable GoTrue sessions.
