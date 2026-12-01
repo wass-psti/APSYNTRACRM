@@ -21,11 +21,13 @@ const api={async rpc(name,args){
  if(name==='employee_evaluation_update_settings'){
   const patch=args.p_patch;
   if(patch.revision!==periodSettings.revision)throw Error('EMPLOYEE_EVAL_REVISION_CONFLICT');
-  periodSettings.active_period=patch.activePeriod;
-  periodSettings.evaluation_window=patch.evaluationWindow;
-  periodSettings.window_open_date=patch.windowOpenDate;
-  periodSettings.window_close_date=patch.windowCloseDate;
-  periodSettings.grace_period_days=patch.gracePeriodDays;
+  for(const [key,column] of Object.entries({
+    activePeriod:'active_period',evaluationWindow:'evaluation_window',
+    windowOpenDate:'window_open_date',windowCloseDate:'window_close_date',
+    gracePeriodDays:'grace_period_days'
+  })){
+    if(Object.hasOwn(patch,key))periodSettings[column]=patch[key];
+  }
   periodSettings.revision++;
   return structuredClone(periodSettings);
  }
