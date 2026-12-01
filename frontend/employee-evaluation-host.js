@@ -1,0 +1,24 @@
+// Do not mount a pending response after a workspace or session transition.
+export function createEmployeeEvaluationHostSync({load=()=>import('./employee-evaluation-application.js?v=cp-ee-crm-01')}={}){
+  let active=null;
+  function dispose(){const previous=active;active=null;previous?.mounted?.dispose();}
+  return function sync({container,auth,api,workspaceId,userId}={}){
+    if(!container||!auth?.isSignedIn||auth.userId!==userId||!workspaceId){dispose();return Promise.resolve(false);}
+    if(active?.container===container&&active.auth===auth&&active.api===api&&active.userId===userId&&active.workspaceId===workspaceId)return active.ready;
+    dispose();
+    const current={container,auth,api,workspaceId,userId,mounted:null,ready:null};active=current;
+    container.textContent='Loading Employee Evaluation…';
+    const stillCurrent=()=>active===current&&container.isConnected&&auth.isSignedIn&&auth.userId===userId;
+    current.ready=Promise.resolve().then(load).then(async module=>{
+      if(!stillCurrent())return false;
+      current.mounted=module.mountEmployeeEvaluationApplication(container,{auth,api,workspaceId,userId});
+      const result=await current.mounted.ready;
+      return stillCurrent()&&result===true;
+    }).catch(()=>{
+      if(!stillCurrent())return false;
+      dispose();container.textContent='Employee Evaluation could not load. Reopen the application to retry.';return false;
+    });
+    return current.ready;
+  };
+}
+export const syncEmployeeEvaluation=createEmployeeEvaluationHostSync();
