@@ -176,6 +176,10 @@ try{
  await rate(10,'4');await remarks();
  assert.match(await editor.textContent(),/Preview: 4.00/);
  await editor.getByRole('button',{name:'Save draft'}).click();await confirmed();
+ const readStaff=()=>page.evaluate(()=>window.fixtureEvaluationReadback().find(row=>row.framework_key==='staff-v3'));
+ const original=await readStaff();assert.equal(original.revision,1);assert.equal(original.status,'Draft');assert.equal(original.overall_score,4);
+ assert.deepEqual(Object.values(original.ratings),Array(10).fill(4));
+ const checkStaff=async(revision,status,score)=>{const row=await readStaff();assert.equal(row.revision,revision);assert.equal(row.status,status);assert.equal(row.overall_score,score);assert.deepEqual(Object.values(row.ratings),Array(10).fill(score));for(const key of ['criteria_snapshot','employee_snapshot','department_snapshot','evaluator_snapshot'])assert.deepEqual(row[key],original[key]);};
  await page.getByRole('button',{name:'Refresh'}).click();
  await finance.getByRole('button',{name:'Resume evaluation'}).click();
  assert.equal(await editor.getByLabel('Rating (1–5)').first().inputValue(),'4');
@@ -186,10 +190,12 @@ try{
   await editor.getByLabel('Review comment').fill('Synthetic review acceptance');
   await editor.getByRole('button',{name:status,exact:true}).click();await confirmed();
  };
- await review('Returned');
+ await checkStaff(2,'Submitted',4);
+ await review('Returned');await checkStaff(3,'Returned',4);
  await finance.getByRole('button',{name:'Resume evaluation'}).click();
  await rate(10,'5');await editor.getByRole('button',{name:'Submit evaluation'}).click();await confirmed();
- await review('Reviewed');await review('Finalized');
+ await checkStaff(4,'Submitted',5);
+ await review('Reviewed');await checkStaff(5,'Reviewed',5);await review('Finalized');await checkStaff(6,'Finalized',5);
  await finance.getByText('View evaluation history',{exact:true}).click();
  assert.match(await finance.textContent(),/FY2027 · Finalized/);
  assert.match(await finance.textContent(),/Original employee: Fixture Finance/);
@@ -204,6 +210,8 @@ try{
  await leadership.getByText('View evaluation history',{exact:true}).click();
  assert.match(await leadership.textContent(),/FY2027 · Submitted/);
  assert.match(await leadership.textContent(),/score: 3/);
+ const lead=await page.evaluate(()=>window.fixtureEvaluationReadback().find(row=>row.framework_key==='leadership-v3'));
+ assert.equal(lead.revision,1);assert.equal(lead.criteria_snapshot.length,15);assert.equal(lead.overall_score,3);assert.deepEqual(Object.values(lead.ratings),Array(15).fill(3));
  console.log('PASS: Staff and Leadership assessment interactions, lifecycle, application refresh and mobile form');
  assert.deepEqual(errors,[]);
  console.log('PASS: isolated signed-adapter simulation, search, filter, missing settings, mobile, dark theme, retry and stale-data removal');
