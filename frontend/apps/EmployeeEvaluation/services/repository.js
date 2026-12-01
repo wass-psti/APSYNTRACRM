@@ -136,6 +136,24 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
     } finally {writing=false;}
   }
 
+  async function reviewEvaluation(id,status,comment,revision){
+    checkSession();
+    const row=latest?.evaluations.find(item=>item.id===id);
+    const allowed=row?.status==='Submitted'?['Reviewed','Returned']:row?.status==='Reviewed'?['Finalized','Returned']:[];
+    if(writing||latest?.scope!=='management'||!row||row.revision!==revision||!allowed.includes(status))
+      throw Error('Refresh the evaluation before reviewing.');
+    if(typeof comment!=='string'||comment.length>10000||(status==='Returned'&&comment.trim().length<5))
+      throw Error('Provide a valid review comment.');
+    writing=true;latest=null;
+    try{
+      const saved=await api.rpc('employee_evaluation_review_transition',{p_evaluation_id:id,p_target_status:status,p_review_comment:comment,p_expected_revision:revision},{requestKind:'mutation',retryUnauthorized:false});
+      checkSession();
+      if(saved?.id!==id||saved.workspace_id!==workspaceId||saved.revision!==revision+1||saved.status!==status||Number(saved.overall_score)!==Number(row.overall_score))
+        throw Error('Review not confirmed. Refresh before retrying.');
+      return saved;
+    }finally{writing=false;}
+  }
+
   async function save(employee,values){
     checkSession();
     if(writing||latest?.scope!=='management')throw Error('Refresh the management directory before saving.');
@@ -252,5 +270,5 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
       return record;
     }finally{writing=false;}
   }
-  return {load,save,saveEvaluationV3,savePeriodSettings,loadPersonnel,linkPersonnel,assignDepartment,changeLinkedLifecycle,loadSharedDepartments,saveSharedDepartment};
+  return {load,save,saveEvaluationV3,reviewEvaluation,savePeriodSettings,loadPersonnel,linkPersonnel,assignDepartment,changeLinkedLifecycle,loadSharedDepartments,saveSharedDepartment};
 }
