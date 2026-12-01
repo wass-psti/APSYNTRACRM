@@ -87,7 +87,7 @@ test('wrong origin does not trigger logout or token requests',async()=>{
  assert.deepEqual(x.counts(),{loggedOut:0,sent:0,read:0});
 });
 
-test('existing AuthClient keeps global logout default, but explicit local uses current-session scope',async()=>{
+test('AuthClient defaults to local logout and preserves explicit global revocation',async()=>{
  const calls=[];
  const client=new AuthClient({
   fetchImpl:async(url,options)=>{
@@ -99,9 +99,9 @@ test('existing AuthClient keeps global logout default, but explicit local uses c
  });
  const save=()=>client.save({access_token:good,refresh_token:'synthetic_refresh_token',
   user:{id:'11111111-1111-4111-8111-111111111111'},expires_in:3600});
- save();assert.equal(await client.signOut({scope:'local'}),true);
- assert.ok(calls[0].url.endsWith('/auth/v1/logout?scope=local'));
  save();assert.equal(await client.signOut(),true);
+ assert.ok(calls[0].url.endsWith('/auth/v1/logout?scope=local'));
+ save();assert.equal(await client.signOut({scope:'global'}),true);
  assert.ok(calls[1].url.endsWith('/auth/v1/logout'));
  assert.equal(calls[1].url.includes('?scope='),false);
  await assert.rejects(client.signOut({scope:'others'}),/Unsupported sign-out scope/);
