@@ -37,6 +37,9 @@ test('existing domain editors keep their role writes and use registered names in
  assert.match(fuel,/updateFuelTransMembership\(\{workspaceId:ws,userId:target.user_id,expectedUpdatedAt:target.updated_at,changes\}/);
  assert.match(host,/apsyntra_role_user_management_snapshot/);
  assert.match(tool,/repository.saveRole\(member,select.value\)/);
- assert.match(app,/section.dataset.localRoleSection=roleModule/);
+ assert.match(app,/function syncApplicationRoleTabs\(shellElement\)/);
+ assert.match(app,/rolePanel\.dataset\.applicationRolePanel='roles'/);
+ assert.match(app,/data-application-role-tab/);
+ assert.doesNotMatch(app,/data-local-role-section|syncNativeLocalRoleButton/);
  assert.match(app,/currentNativeLocalRoleModule\(\)!==moduleId/);
 });
