@@ -58,7 +58,97 @@
     },
     "policies": {
       "public": 108
-    }
+    },
+    "constraints": {
+      "agt": 183,
+      "dda": 34,
+      "private": 412,
+      "public": 688,
+      "total": 1317
+    },
+    "triggers": {
+      "agt": 11,
+      "dda": 0,
+      "private": 37,
+      "public": 64,
+      "total": 112
+    },
+    "routine_kinds": {
+      "agt": {
+        "functions": 59,
+        "procedures": 0
+      },
+      "dda": {
+        "functions": 9,
+        "procedures": 0
+      },
+      "private": {
+        "functions": 255,
+        "procedures": 0
+      },
+      "public": {
+        "functions": 553,
+        "procedures": 0
+      }
+    },
+    "security_definer_functions": {
+      "agt": 0,
+      "dda": 2,
+      "private": 177,
+      "public": 459
+    },
+    "extensions": [
+      {
+        "name": "http",
+        "version": "1.6",
+        "schema": "mrh_fx_http"
+      },
+      {
+        "name": "hypopg",
+        "version": "1.4.1",
+        "schema": "extensions"
+      },
+      {
+        "name": "index_advisor",
+        "version": "0.2.0",
+        "schema": "extensions"
+      },
+      {
+        "name": "pg_cron",
+        "version": "1.6.4",
+        "schema": "pg_catalog"
+      },
+      {
+        "name": "pg_stat_statements",
+        "version": "1.11",
+        "schema": "extensions"
+      },
+      {
+        "name": "pg_trgm",
+        "version": "1.6",
+        "schema": "extensions"
+      },
+      {
+        "name": "pgcrypto",
+        "version": "1.3",
+        "schema": "extensions"
+      },
+      {
+        "name": "plpgsql",
+        "version": "1.0",
+        "schema": "pg_catalog"
+      },
+      {
+        "name": "supabase_vault",
+        "version": "0.3.1",
+        "schema": "vault"
+      },
+      {
+        "name": "uuid-ossp",
+        "version": "1.1",
+        "schema": "extensions"
+      }
+    ]
   },
   "stage_g_m45_dependency_objects": {
     "public_tables": [
@@ -640,13 +730,19 @@
       "name": "profiles_self_or_admin_select",
       "command": "SELECT",
       "using": "id = auth.uid() OR is_platform_admin()"
+    },
+    "work_board_access": {
+      "object_type": "function",
+      "signature": "public.work_board_access(uuid,text)",
+      "exists_in_production": true,
+      "definition": "CREATE OR REPLACE FUNCTION public.work_board_access(p_board_id uuid, p_required text DEFAULT 'view'::text) RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$ DECLARE caller uuid:=auth.uid(); member_role text; ws uuid; board_ws uuid; cap text; BEGIN IF caller IS NULL THEN RETURN false; END IF; IF NOT EXISTS(SELECT 1 FROM public.profiles p WHERE p.id=caller AND p.status='active') THEN RETURN false; END IF; SELECT workspace_id INTO board_ws FROM public.work_boards WHERE id=p_board_id; IF board_ws IS NULL THEN RETURN false; END IF; ws:=public.current_workspace_id(caller); IF ws IS NULL OR ws<>board_ws THEN RETURN false; END IF; IF p_required IS NULL OR p_required NOT IN ('view','edit','manage') THEN RETURN false; END IF; cap:=public.apsyntra_crm_explicit_role(caller,ws); IF cap='viewer' AND p_required IN ('edit','manage') THEN RETURN false; END IF; IF cap IN ('employee','supervisor') AND p_required='manage' THEN RETURN false; END IF; IF public.is_platform_admin(caller) THEN RETURN true; END IF; SELECT role INTO member_role FROM public.work_board_members WHERE board_id=p_board_id AND user_id=caller; IF p_required='manage' THEN RETURN coalesce(member_role='owner',false); END IF; IF p_required='edit' THEN RETURN coalesce(member_role IN ('owner','editor'),false); END IF; RETURN coalesce(member_role IN ('owner','editor','viewer'),false); END; $function$"
     }
   },
   "completeness": {
     "status": "PARTIAL_CATALOG_INVENTORY_NOT_RESTORABLE_BASELINE",
-    "missing": "Full schema-only DDL for all 244 application tables, 876 routines, 108 policies, all constraints/indexes/triggers/types/extensions/grants and dependencies is not yet captured.",
-    "missing_relation_check": "The tracked M46 migration references public.work_board_access, but that relation did not appear in the current catalog result for the M45 dependency set. Resolve this discrepancy before authoring executable baseline SQL.",
-    "export_blocker": "Supabase CLI schema dump reached remote database but requires Docker for its pg_dump container; Docker daemon is unavailable on the authorized workstation.",
-    "next_step": "Use an approved remote pg_dump/schema-export endpoint or provision a supported managed export path; do not synthesize a runnable baseline from partial catalog metadata."
+    "missing": "Full schema-only DDL and dependency-ordered export for all application objects remains outstanding, including complete table/constraint/index/view/routine/trigger/policy definitions, ownership and grants.",
+    "missing_relation_check": "RESOLVED: public.work_board_access is not a relation; it is an existing public function with signature public.work_board_access(uuid,text). Its live definition was captured. M46 references this function, not a table.",
+    "export_blocker": "The supported Supabase CLI db dump invokes pg_dump inside a Docker container. The authorized workstation has pg_dump 18.6 but Docker daemon is unavailable. No database connection password is configured in the remote shell environment or ~/.pgpass; the connector's read-only SQL access does not expose a pg_dump connection URI. Do not reset production credentials to work around this.",
+    "next_step": "Obtain an approved secret-backed direct database connection for the existing workstation or an approved zero-cost managed export runner, then run a schema-only export scoped to public, private, agt and dda. Verify object parity before accepting."
   }
 }
