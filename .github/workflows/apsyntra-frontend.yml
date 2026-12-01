@@ -171,6 +171,11 @@ jobs:
           node --check frontend/fueltrans/app.js
           node --check frontend/fueltrans/ticket-create16.js
           node --check frontend/tests/fueltrans-create-wizard-three-step.test.mjs
+      - name: Verify FuelTrans three-step ticket wizard in Chromium
+        run: |
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER"
+          CHROME_BIN="$BROWSER" node scripts/cp-ft-ui10-browser.mjs
       - name: Check main HTML entry point
         run: |
           test -f index.html
