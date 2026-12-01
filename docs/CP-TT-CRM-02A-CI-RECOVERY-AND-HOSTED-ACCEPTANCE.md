@@ -376,3 +376,15 @@ Build and validate a complete schema-only baseline that can initialize a no-prod
 ### Next execution dependency
 
 Obtain a supported schema-only export path without changing production credentials or starting an unapproved local stack. The current CLI route is blocked solely by the absent Docker daemon on the authorized workstation; the GitHub hosted route remains blocked by account-level runner eligibility. Once a provenance-verified M45 schema-only baseline exists, commit it as the earliest migration, validate the baseline and all 377 existing migrations in PostgreSQL 17, then provision the isolated branch (after cost confirmation) and execute role persistence acceptance. Keep the zero-dollar Actions spending restriction unchanged.
+
+
+### Latest-main runner and hosted-asset verification addendum
+
+- After the prior checkpoint, `main` advanced to `999626a592e7bf0057754a11dc3224d1c2fd1d0e` (CP-CRM-CF-04E runner-allocation evidence).
+- Manual dispatch run `46630618220` was against `b3892604a5f856fdbb9dd87cccae4cebfd08f3d7`; all six prerequisite jobs again had zero steps and failed before runner assignment, while frontend was skipped. Check annotation retained the payment/spending-limit restriction.
+- Independently fetched the current `main` `frontend/app.js` through authenticated GitHub API and the deployed Worker asset through the production origin. SHA-256:
+  - Current `main`: `d938b2f80803950d193050c4445c2e894bbf96faedb56c7b1ad0787cd041d74d` (944,422 bytes).
+  - Hosted Worker asset: `c7f9bb967b8a7fb98072fd3a2fd9dc31a640dddf6017051ab155fe22aefdf66f` (945,207 bytes).
+- The current `main` asset does not contain the legacy `section.dataset.localRoleSection=roleModule` generator or the duplicate `Manage application roles` heading. The hosted asset contains both. Byte-for-byte parity therefore **fails**, and the live Worker is serving a stale frontend asset relative to current `main`.
+- No deployment was attempted: the current-main validation workflow cannot obtain hosted runners, so its frontend and PostgreSQL gates have not passed. Do not bypass those gates by directly deploying the unvalidated asset.
+
