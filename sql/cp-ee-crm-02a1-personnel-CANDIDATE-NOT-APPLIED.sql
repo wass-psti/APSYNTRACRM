@@ -149,4 +149,49 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.employee_evaluation_assign_department_v1(uuid,uuid,bigint,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.employee_evaluation_assign_department_v1(uuid,uuid,bigint,text) TO authenticated;
+-- Linked participation lifecycle is independent of module access.
+-- Reuse the role writer's lock; reactivation reconciles an enabled assignment.
+CREATE FUNCTION public.employee_evaluation_linked_lifecycle_v1(p_workspace_id uuid,p_employee_id uuid,p_expected_revision bigint,p_active boolean)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE u uuid:=auth.uid(); w uuid; target uuid; old_row public.employee_evaluation_employees%ROWTYPE;
+ saved public.employee_evaluation_employees%ROWTYPE; next_role text;
+BEGIN
+ w:=public.current_workspace_id(u);
+ IF u IS NULL OR w IS NULL OR w IS DISTINCT FROM p_workspace_id OR NOT coalesce(public.has_module_access('employee-eval',u),false)
+ OR NOT EXISTS(SELECT 1 FROM public.workspace_members m WHERE m.workspace_id=w AND m.user_id=u AND m.active)
+ OR NOT EXISTS(SELECT 1 FROM public.employee_evaluation_employees e WHERE e.workspace_id=w AND e.auth_user_id=u AND e.active AND e.role='admin')
+ THEN RAISE EXCEPTION 'EMPLOYEE_EVAL_ADMIN_REQUIRED' USING ERRCODE='42501'; END IF;
+ IF p_employee_id IS NULL OR p_expected_revision IS NULL OR p_expected_revision<1 OR p_active IS NULL
+ THEN RAISE EXCEPTION 'EMPLOYEE_EVAL_INVALID_INPUT' USING ERRCODE='22023'; END IF;
+ SELECT e.auth_user_id INTO target FROM public.employee_evaluation_employees e WHERE e.workspace_id=w AND e.id=p_employee_id;
+ IF NOT FOUND OR target IS NULL THEN RAISE EXCEPTION 'EMPLOYEE_EVAL_LINKED_EMPLOYEE_REQUIRED' USING ERRCODE='P0002'; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended(w::text||':'||target::text||':employee-eval',0));
+ SELECT e.* INTO old_row FROM public.employee_evaluation_employees e WHERE e.workspace_id=w AND e.id=p_employee_id FOR UPDATE;
+ IF NOT FOUND OR old_row.auth_user_id IS DISTINCT FROM target THEN RAISE EXCEPTION 'EMPLOYEE_EVAL_IDENTITY_RECONCILIATION_REQUIRED' USING ERRCODE='40001'; END IF;
+ IF old_row.revision<>p_expected_revision THEN RAISE EXCEPTION 'EMPLOYEE_EVAL_REVISION_CONFLICT' USING ERRCODE='40001'; END IF;
+ IF old_row.active=p_active THEN RETURN to_jsonb(old_row)-'auth_user_id'; END IF;
+ IF target=u AND NOT p_active THEN RAISE EXCEPTION 'EMPLOYEE_EVAL_SELF_ADMIN_PROTECTED' USING ERRCODE='42501'; END IF;
+ next_role:=old_row.role;
+ IF p_active THEN
+  IF NOT EXISTS(SELECT 1 FROM public.workspace_members m JOIN public.profiles p ON p.id=m.user_id AND p.status='active'
+   WHERE m.workspace_id=w AND m.user_id=target AND m.active)
+  THEN RAISE EXCEPTION 'EMPLOYEE_EVAL_PERSON_NOT_VERIFIED' USING ERRCODE='22023'; END IF;
+  IF NOT public.is_platform_admin(target) THEN
+   next_role:=coalesce(public.apsyntra_scoped_module_role('employee-eval',target,w),old_row.role);
+  END IF;
+  IF next_role NOT IN ('admin','supervisor','employee') THEN RAISE EXCEPTION 'EMPLOYEE_EVAL_ROLE_RECONCILIATION_REQUIRED' USING ERRCODE='22023'; END IF;
+ END IF;
+ IF (NOT p_active OR next_role='employee') AND EXISTS(SELECT 1 FROM public.employee_evaluation_employees e
+ WHERE e.workspace_id=w AND e.supervisor_id=p_employee_id AND e.active)
+ THEN RAISE EXCEPTION 'EMPLOYEE_EVAL_DIRECT_REPORTS_PRESENT' USING ERRCODE='22023'; END IF;
+ UPDATE public.employee_evaluation_employees e SET active=p_active,role=next_role,revision=e.revision+1,updated_at=clock_timestamp()
+ WHERE e.workspace_id=w AND e.id=p_employee_id RETURNING * INTO saved;
+ INSERT INTO public.employee_evaluation_activity(workspace_id,action,entity_type,entity_id,summary,actor_user_id,metadata)
+ VALUES(w,'UPDATE','employee',p_employee_id::text,'Linked employee participation changed',u,
+ jsonb_build_object('previousRevision',old_row.revision,'revision',saved.revision,'previousActive',old_row.active,
+ 'active',saved.active,'previousRole',old_row.role,'role',saved.role,'supervisorId',old_row.supervisor_id));
+ RETURN to_jsonb(saved)-'auth_user_id';
+END $$;
+REVOKE ALL ON FUNCTION public.employee_evaluation_linked_lifecycle_v1(uuid,uuid,bigint,boolean) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.employee_evaluation_linked_lifecycle_v1(uuid,uuid,bigint,boolean) TO authenticated;
 COMMIT;
