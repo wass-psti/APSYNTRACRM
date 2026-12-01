@@ -17,7 +17,7 @@ export function showEvaluationConfiguration(container, snapshot, onSave) {
     return node;
   };
   add(container,'h2','Evaluation configuration');
-  add(container,'p','Review the active period and source-verified assessment catalogs. All configuration changes use the existing revision-aware backend contract.');
+  add(container,'p','Review the active period and source-verified assessment catalogs. Period edits use the existing revision-aware backend contract; the criteria are fixed source-derived references until a versioned server persistence contract is deployed.');
   const period = add(container,'section','','ee-panel');
   add(period,'h2','Evaluation period');
   if (!snapshot.settings) {
