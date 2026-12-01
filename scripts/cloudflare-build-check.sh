@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deterministic pre-deployment checks for Cloudflare Workers Builds.
+# Deterministic pre-deployment checks for GitHub-built Cloudflare API releases.
 set -euo pipefail
 
 BASE="http://127.0.0.1:8791"
