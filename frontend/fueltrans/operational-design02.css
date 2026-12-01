@@ -625,3 +625,125 @@
 .ft-main .source-client-card[aria-pressed="true"]{
  background:#eaf2ff!important;color:#1455b8!important;border-color:#125ff0!important;
 }
+
+/* Three-step Create Ticket, scoped to preserve the surrounding application shell. */
+.ft-main .source-create-panel {
+ --create-surface:#fcfcff;--create-muted:#65758d;--create-text:#192b46;
+ --create-border:#d9dde6;--create-subtle:#f4f5f8;--create-selected:#eaf1ff;
+ --create-accent:#1556e8;
+ max-width:985px;padding:34px;background:var(--create-surface);color:var(--create-text);
+ border-color:var(--create-border);box-shadow:0 8px 12px rgb(25 38 59 / 10%);
+}
+.ft-main .source-create-panel .source-visually-hidden {
+ position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+ clip-path:inset(50%);white-space:nowrap;border:0;
+}
+.ft-main .source-step-progress {grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:32px}
+.ft-main .source-step-progress li,.ft-main .source-step-progress li.current {
+ padding:0;min-height:80px;color:var(--create-muted);background:transparent;border:0;
+}
+.ft-main .source-step-progress li::before {display:none}
+.ft-main .source-step-progress li:not(:last-child)::after {
+ top:25px;left:calc(50% + 38px);right:calc(-50% + 38px);height:3px;background:var(--create-border);
+}
+.ft-main #source-step-progress button,.ft-main #source-step-progress button:hover {
+ display:flex;align-items:center;flex-direction:column;gap:12px;padding:4px;
+ width:100%;min-width:0;background:transparent;color:inherit;font-size:.875rem;font-weight:500;
+}
+.ft-main .source-step-number {
+ display:grid;place-items:center;width:48px;height:48px;border-radius:50%;
+ border:2px solid var(--create-border);background:var(--create-surface);font-size:1rem;font-weight:700;
+}
+.ft-main #source-step-progress .current button {color:var(--create-text)}
+.ft-main .source-step-progress .current .source-step-number {
+ border:3px solid var(--create-accent);color:var(--create-accent);box-shadow:0 0 0 5px var(--create-selected);
+}
+.ft-main .source-create-stage {border:0;padding:0;margin:0}
+.ft-main .source-create-stage .form-grid {gap:24px 18px}
+.ft-main .source-create-stage .form-grid label {align-content:start}
+.ft-main .source-create-panel .source-field-label,.ft-main .source-create-stage label,
+.ft-main .source-choice-field>span {color:var(--create-text);font-size:1rem;font-weight:500}
+.ft-main .source-required {color:#d52a37}
+.ft-main .source-create-panel .muted {color:var(--create-muted);font-size:.875rem;line-height:1.5}
+.ft-main .source-create-stage :is(input,select,textarea) {
+ min-height:48px;background:var(--create-surface);color:var(--create-text);
+ border:1px solid var(--create-border);font-size:1rem;font-weight:400;padding:12px 16px;
+}
+.ft-main .source-create-stage input::placeholder,.ft-main .source-create-stage textarea::placeholder {color:var(--create-muted)}
+.ft-main .source-create-stage input[readonly] {background:var(--create-subtle);color:var(--create-muted)}
+.ft-main .source-create-stage textarea {min-height:150px}
+.ft-main .source-client-cards {margin:14px 0 28px;gap:16px}
+.ft-main .source-client-card {min-height:128px;padding:16px 12px;gap:12px;border-width:2px;border-radius:12px}
+.ft-main .source-client-card strong {font-size:.875rem;font-weight:600;letter-spacing:0}
+.ft-main .source-client-logo {display:grid;place-items:center;background:#fff;border-radius:6px;width:100%;padding:6px}
+.ft-main .source-client-logo img {display:block;width:100%;max-width:160px;height:48px;object-fit:contain}
+.ft-main .source-create-panel .source-client-card[aria-pressed="false"] {
+ background:var(--create-surface)!important;color:var(--create-muted)!important;border-color:var(--create-border)!important;
+}
+.ft-main .source-create-panel .source-client-card[aria-pressed="true"] {
+ background:var(--create-selected)!important;color:var(--create-accent)!important;border-color:var(--create-accent)!important;
+}
+.ft-main .source-choice-field {display:grid;gap:12px}
+.ft-main .source-choices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ft-main #ticket-form .source-choice,.ft-main #ticket-form .source-choice:hover {
+ min-height:48px;padding:12px 14px;border:2px solid var(--create-border);border-radius:9px;
+ background:var(--create-surface);color:var(--create-text);font-size:1rem;font-weight:500;
+}
+.ft-main .source-choices-category .source-choice {text-align:left}
+.ft-main .source-choices-priority {grid-template-columns:repeat(4,minmax(0,1fr))}
+.ft-main #ticket-form .source-choices-priority [data-choice-value="Low"] {background:#eef0f4;color:#526174}
+.ft-main #ticket-form .source-choices-priority [data-choice-value="Medium"] {background:#e6efff;color:#134be8}
+.ft-main #ticket-form .source-choices-priority [data-choice-value="High"] {background:#fff2e3;color:#a94700}
+.ft-main #ticket-form .source-choices-priority [data-choice-value="Critical"] {background:#fbe7e9;color:#b7212f}
+.ft-main #ticket-form .source-choice[aria-pressed="true"] {border-color:var(--create-accent);box-shadow:0 0 0 1px var(--create-accent);font-weight:700}
+.ft-main .source-create-panel :is(button,input,textarea,select,summary):focus-visible {outline:3px solid var(--create-accent);outline-offset:3px}
+.ft-main .source-create-panel details {margin:20px 0;padding:14px;border:1px solid var(--create-border);border-radius:8px;background:var(--create-subtle)}
+.ft-main .source-create-panel summary {cursor:pointer;font-size:.875rem;color:var(--create-text);font-weight:500}
+.ft-main .source-create-panel details[open]>summary {margin-bottom:16px}
+.ft-main .source-create-panel .source-draft-actions {margin:24px 0 0}
+.ft-main .source-create-panel .source-create-review dl>div {background:var(--create-surface);border-color:var(--create-border)}
+.ft-main .source-create-panel .source-create-review dd {color:var(--create-text)}
+.ft-main .source-create-panel .source-create-review dt {color:var(--create-muted)}
+.ft-main .source-create-panel .source-checkbox {display:flex;align-items:center;gap:10px;font-size:.875rem}
+.ft-main .source-create-panel .source-checkbox input {min-height:18px;width:18px;height:18px}
+.ft-main .source-evidence-picker input {border-style:dashed;padding:20px;max-width:100%}
+.ft-main .source-create-panel .source-evidence-picker {background:var(--create-subtle);border-color:var(--create-border)}
+.ft-main .source-create-panel .source-critical {background:var(--create-subtle);border-color:#d64d5a}
+.ft-main #create-description-help {display:flex;justify-content:space-between;gap:12px;font-weight:400}
+.ft-main #create-evidence-help,.ft-main #create-evidence-status {margin:0}
+.ft-main .source-submit-guidance {padding:14px;border:1px solid var(--create-border);border-radius:8px;background:var(--create-subtle);margin-top:24px}
+.ft-main #create-submit-status {font-size:.875rem;line-height:1.5;margin:0 0 10px}
+.ft-main .source-step-shortcuts {display:flex;flex-wrap:wrap;gap:8px}
+.ft-main .source-step-shortcuts button {font-size:.875rem}
+.ft-main .source-create-panel button.secondary {border:1px solid var(--create-border);background:var(--create-surface);color:var(--create-text)}
+.ft-main .source-create-nav {border:0;padding:0;margin-top:32px}
+.ft-main .source-create-nav button {min-height:48px;font-size:1rem}
+.ft-main #create-next {background:#1556e8;color:#fff}
+.ft-main #create-submit:disabled {background:#e9ecf1;color:#667085;opacity:1;box-shadow:none}
+.ft-main #create-submit:not(:disabled) {background:#15803d;color:white}
+.ft-main #create-submit:not(:disabled):hover {background:#166534}
+:host-context(.dark) .source-create-panel,:host-context([data-theme="dark"]) .source-create-panel {
+ color-scheme:dark;--create-surface:#1b2638;--create-subtle:#141e2d;--create-text:#edf2fc;
+ --create-muted:#b4bfd2;--create-border:#465570;--create-selected:#223d68;--create-accent:#8bb4ff;
+}
+@container fueltrans (max-width:700px) {
+ .ft-main .source-create-panel {padding:22px}
+ .ft-main .source-client-cards {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ft-main .source-choices-category {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ft-main .source-create-stage .form-grid {grid-template-columns:1fr}
+}
+@container fueltrans (max-width:440px) {
+ .ft-main .source-create-panel {padding:16px}
+ .ft-main #source-step-progress button {font-size:.75rem;gap:10px}
+ .ft-main .source-step-number {width:38px;height:38px}
+ .ft-main .source-step-progress li:not(:last-child)::after {top:22px;left:calc(50% + 25px);right:calc(-50% + 25px)}
+ .ft-main .source-client-cards {gap:10px}
+ .ft-main .source-client-card {min-height:108px;padding:12px 8px}
+ .ft-main .source-choices-category,.ft-main .source-choices-priority {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ft-main #ticket-form .source-choice {font-size:.875rem;padding:10px 6px}
+ .ft-main .source-create-nav #source-create-step-count {order:-1;flex-basis:100%;text-align:center}
+ .ft-main .source-create-nav {flex-wrap:wrap}
+ .ft-main .source-create-nav button {flex:1}
+ .ft-main .source-draft-actions .button-row {flex-wrap:wrap}
+ .ft-main .source-draft-actions button {width:auto;flex:1}
+}

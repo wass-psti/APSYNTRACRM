@@ -1,3 +1,4 @@
+import {renderCreateTicketForm} from './create-ticket-view.js';
 import {renderBoardLoading} from '../board/presentation/loading.js';
 import {registeredRoleName} from '../registered-role-name.js';
 import {select,verifiedUser,signOut,clearSession,insertTicket,listTickets,countTickets,readTicket,readCollection,updateTicket,markNotificationRead,readBugDraftState,saveBugDraftState,readAllTicketsForSnapshot,countAllTicketsForSnapshot,updateFuelTransMembership,submitSharedIssue,readSharedIssues,triageSharedIssue,readTrustedTicketHistory,readFreshFuelTransMembership,readTicketDraftState,saveTicketDraftState,findActiveTicketDuplicates} from './supabase-client.js';
@@ -14,7 +15,7 @@ import {parseReportWindow,applyReportWindow,reportWindowLabel} from './report-wi
 import {buildLifecycleExportWorkbook} from './lifecycle-export.js';
 import {buildClientSummaryPdfDefinition} from './report-pdf.js';
 import {SYSTEM_TYPES,normalizeQueueFilters,buildQueueFiltersQuery} from './queue-filters15.js';
-import {CATEGORIES,IMPACTS,CHANNELS,SOURCE_CREATE_STEPS,sourceOperationalInfo,validateSourceTicketDraft,buildSourceTicketRecord} from './ticket-create16.js';
+import {sourceOperationalInfo,validateSourceTicketDraft,buildSourceTicketRecord} from './ticket-create16.js';
 import {makeTicketDraft,normalizeTicketDraftState,isMeaningfulTicketDraft,sanitizeTicketDraft} from './ticket-draft17.js';
 import {validateCreateEvidence,uploadCreatedTicketEvidence,creationEvidenceMessage} from './create-evidence18.js';
 import {buildStationHistoryQuery,projectStationHistory} from './station-lookup18.js';
@@ -307,18 +308,8 @@ async function details(id,revision){
 }
 function createForm(){
  const m=state.active;if(!canCreate(m)){say('Not allowed to create tickets.');return;}
- const forced=clientForMembership(m),localInfo=sourceOperationalInfo(),options=(items,prompt='Select…')=>`<option value="">${h(prompt)}</option>${items.map(v=>`<option value="${h(v)}">${h(v)}</option>`).join('')}`;
- layout(`${pageHeader('Create New Ticket','Submit a support request for station technical issues.')}<section class="panel source-create-panel"><ol class="source-step-progress" id="source-step-progress" aria-label="Ticket creation steps">${SOURCE_CREATE_STEPS.map((name,i)=>`<li data-stage-label="${i}">${h(name)}</li>`).join('')}</ol><p class="muted">Operational ${h(localInfo.shift)} · ${h(new Date(localInfo.operationalDate).toLocaleDateString())}. Shift and operational date use your device’s local time.</p><details class="source-draft-actions" aria-label="Private ticket draft" open><summary>Private ticket draft &amp; recovery</summary><p class="muted" id="create-draft-status" role="status">Checking saved draft…</p><div class="button-row"><button id="create-save-draft" type="button" class="secondary">Save draft</button><button id="create-restore-draft" type="button" class="secondary" disabled>Restore saved draft</button><button id="create-discard-draft" type="button" class="secondary" disabled>Discard saved draft</button></div></details><form id="ticket-form" novalidate>
- <section data-create-stage="0" class="source-create-stage"><h2>1. Client &amp; Location</h2>
- <div class="source-client-cards" role="group" aria-label="Choose client organization">
-  ${(forced?[forced]:CLIENTS).map(client=>`<button type="button" class="source-client-card" data-client-choice="${h(client)}" aria-pressed="${forced===client?'true':'false'}" ${forced?'disabled':''}><span class="source-client-symbol" aria-hidden="true">${h(client.slice(0,1))}</span><strong>${h(client)}</strong></button>`).join('')}
- </div><p class="muted source-client-help">Select the client here or use the client dropdown below. Station names remain unverified until confirmed against an approved directory.</p>
- <div class="form-grid"><label>Client *<select name="client" ${forced?'disabled':''} required>${forced?`<option value="${h(forced)}">${h(forced)}</option>`:options(CLIENTS,'Select client')}</select></label><label>Station ID *<input name="stationId" minlength="3" maxlength="120" required autocomplete="off"></label><label>Station Name *<input name="stationName" minlength="3" maxlength="160" required></label><div class="full source-station-history"><button type="button" class="secondary" id="find-station-history">Find previous station entries</button><p class="muted" id="station-history-status" role="status">Uses matching tickets visible to this account. Historical names are suggestions, not a verified station registry.</p><div id="station-history-suggestions" class="source-station-suggestions"></div></div></div><div class="full source-batch-stations" aria-label="Additional batch stations"><h3>Additional stations (optional)</h3><p class="muted">Create one ticket per station, up to 10 total. Each station is submitted separately. Any incomplete submissions are clearly reported.</p><div id="batch-station-list"></div><button type="button" class="secondary" id="batch-add-station">+ Add Another Station</button><p class="muted" id="batch-station-feedback" role="status">1 station selected.</p></div></section>
- <section data-create-stage="1" class="source-create-stage" hidden><h2>2. Classification</h2><div class="form-grid"><label>Ticket Category *<select name="category" required>${options(CATEGORIES,'Select category')}</select></label><label>System Type *<select name="systemType" required>${options(SYSTEM_TYPES,'Select system')}</select></label><label>Priority Level *<select name="priority" required>${options(PRIORITIES,'Select priority')}</select></label><label>Impact Level *<select name="impactLevel" required>${options(IMPACTS,'Select impact')}</select></label><label>Estimated Downtime (minutes)<input type="number" name="downtimeMinutes" min="0" max="525600" step="any"></label><label>Affected Terminals / Lanes<input type="number" name="affectedTerminals" min="0" max="10000" step="1"></label></div></section>
- <section data-create-stage="2" class="source-create-stage" hidden><h2>3. Issue Details</h2><div class="form-grid"><label class="full">Ticket Title *<input name="title" minlength="5" maxlength="160" required></label><label class="full">Issue Description *<textarea name="description" minlength="20" maxlength="10000" rows="7" required></textarea></label><label>Error Code / Reference<input name="errorCode" maxlength="50"></label><div class="full" id="critical-create-fields" hidden><div class="source-critical"><h3>Critical priority — additional information required</h3><label>Escalation Justification *<textarea name="escalationJustification" maxlength="500" minlength="10" rows="3"></textarea></label><label>Estimated Affected Transactions *<input name="affectedTransactions" type="number" min="1" max="100000000" step="1"></label></div></div></div></section>
- <section data-create-stage="3" class="source-create-stage" hidden><h2>4. Contact &amp; Handover</h2><div class="form-grid"><label>Reporting Channel *<select name="reportingChannel" required>${options(CHANNELS,'Select channel')}</select></label><label>Reporter Contact Name<input name="contactName" maxlength="120"></label><label>Reporter Phone<input name="contactPhone" maxlength="50" autocomplete="off"></label><label class="full source-evidence-picker">Attach evidence at creation (optional, up to 5 files)<input id="create-evidence-files" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf,text/plain" aria-describedby="create-evidence-help create-evidence-status"></label><p id="create-evidence-help" class="muted full">Allowed: JPEG, PNG, WebP, PDF, text. Maximum 10 MB per file, 25 MB total. Files are uploaded only after the ticket is created and will not be included in the saved draft.</p><p id="create-evidence-status" role="status" class="muted full">No attachments selected.</p><label class="source-checkbox">Flag for shift handover <input type="checkbox" name="handoverFlag" ${localInfo.nearBoundary?'checked':''}></label></div><p class="muted">Handover is suggested only near the original 05:00–07:00 or 17:00–19:00 boundary; you control the flag.</p></section>
- <section data-create-stage="4" class="source-create-stage" hidden><h2>5. Review &amp; Submit</h2><div id="source-create-review" class="source-create-review" role="status"></div><div id="create-duplicate-warning" class="source-duplicate-warning" role="status"></div><p class="muted">Drafts are private and revision-checked; duplicate lookup inspects only RLS-visible active tickets and cannot guarantee uniqueness under concurrency. Sequential FTS numbering and personnel suggestions remain unverified. Batch station submits are sequential and non-atomic; check each confirmed ticket before any retry. Creation-time attachments use a non-atomic confirmed-ticket-then-private-storage upload; failures must be retried from Ticket Details. Tickets use UUID-based identifiers.</p></section>
- <div class="source-create-nav"><button type="button" class="secondary" id="create-back">← Back</button><span id="source-create-step-count" aria-live="polite">Step 1 of 5</span><button type="button" id="create-next">Continue →</button><button type="submit" id="create-submit" hidden>Submit Ticket</button></div></form>${pendingTicketReconciliationPanel()}</section>`);
+ const forced=clientForMembership(m),localInfo=sourceOperationalInfo();
+ layout(`${pageHeader('Create New Ticket','Submit a support request for station technical issues.')}<section class="panel source-create-panel">${renderCreateTicketForm({forced,localInfo})}${pendingTicketReconciliationPanel()}</section>`);
  bindPendingTicketReconciliation();
  const form=document.getElementById('ticket-form');let step=0;const stages=[...form.querySelectorAll('[data-create-stage]')];
  const clientSelect=form.elements.client;
@@ -369,8 +360,8 @@ function createForm(){
  const selectedEvidence=()=>validateCreateEvidence(evidencePicker.files);
  evidencePicker.addEventListener('change',()=>{const el=document.getElementById('create-evidence-status');try{const files=selectedEvidence();el.textContent=files.length?`${files.length} file(s) selected, ${files.reduce((n,f)=>n+f.size,0)} bytes. Not uploaded yet.`:'No attachments selected.';}catch(error){el.textContent='Invalid selection: '+error.message;}});
  const readInput=()=>{const f=Object.fromEntries(new FormData(form));if(forced)f.client=forced;f.handoverFlag=form.elements.handoverFlag.checked;return f;};
- const syncStep=()=>{stages.forEach((stage,i)=>stage.hidden=i!==step);document.getElementById('source-step-progress').querySelectorAll('[data-stage-label]').forEach((label,i)=>{label.classList.toggle('current',i===step);label.classList.toggle('completed',i<step);label.setAttribute('aria-current',i===step?'step':'false');});document.getElementById('create-back').disabled=step===0;document.getElementById('create-next').hidden=step===4;document.getElementById('create-submit').hidden=step!==4;document.getElementById('source-create-step-count').textContent=`Step ${step+1} of ${stages.length}`;};
- function review(){try{showCritical();const files=selectedEvidence();const v=validateSourceTicketDraft(readInput(),state.active);const allStations=validateBatchStations({stationId:v.stationId,stationName:v.stationName},batchSnapshot());for(const station of allStations)stationTicketTitle(v.name,station);const info=sourceOperationalInfo();document.getElementById('source-create-review').innerHTML=`<dl>${[['Client',v.client],['Stations',allStations.map(s=>`${s.stationId} — ${s.stationName}`).join('; ')],['System',v.systemType],['Priority',v.priority],['Impact',v.impactLevel],['Title',v.name],['Reporting channel',v.reportingChannel],['Estimated downtime',v.downtimeMinutes===null?'Unknown':`${v.downtimeMinutes} minutes`],['Operational shift',info.shift],['Issue details',v.details],['Creation attachments',files.length?`${files.length} selected; uploads happen after ticket creation`:'None']].map(([k,v])=>`<div><dt>${h(k)}</dt><dd>${h(v)}</dd></div>`).join('')}</dl>`;return true;}catch(err){say(err.message);return false;}}
+ const syncStep=()=>{stages.forEach((stage,i)=>stage.hidden=i!==step);document.getElementById('source-step-progress').querySelectorAll('[data-stage-label]').forEach((label,i)=>{label.classList.toggle('current',i===step);label.querySelector('button').setAttribute('aria-current',i===step?'step':'false');});document.getElementById('create-back').disabled=step===0;document.getElementById('create-next').hidden=step===stages.length-1;document.getElementById('create-submit').hidden=step!==stages.length-1;document.getElementById('source-create-step-count').textContent=`Step ${step+1} of ${stages.length}`;};
+ function review({quiet=false}={}){try{showCritical();const files=selectedEvidence();const v=validateSourceTicketDraft(readInput(),state.active);const allStations=validateBatchStations({stationId:v.stationId,stationName:v.stationName},batchSnapshot());for(const station of allStations)stationTicketTitle(v.name,station);const info=sourceOperationalInfo();document.getElementById('source-create-review').innerHTML=`<dl>${[['Client',v.client],['Stations',allStations.map(s=>`${s.stationId} — ${s.stationName}`).join('; ')],['System',v.systemType],['Priority',v.priority],['Impact',v.impactLevel],['Title',v.name],['Reporting channel',v.reportingChannel],['Estimated downtime',v.downtimeMinutes===null?'Unknown':`${v.downtimeMinutes} minutes`],['Operational shift',info.shift],['Issue details',v.details],['Creation attachments',files.length?`${files.length} selected; uploads happen after ticket creation`:'None']].map(([k,v])=>`<div><dt>${h(k)}</dt><dd>${h(v)}</dd></div>`).join('')}</dl>`;return true;}catch(err){document.getElementById('source-create-review').textContent='Complete the required fields to see the ticket summary.';if(!quiet)say(err.message);return false;}}
  // Checkpoint 17: isolated per-user/workspace persistence, compare-and-swap and explicit restore.
  const draftWorkspace=m.workspace_id,draftUser=state.user.id,draftView=viewRevision;
  let draftRev=0,savedDraft=null,draftLoaded=false,draftSaving=null,autoSaveTimer=null,draftDirty=false,draftSubmitted=false;
@@ -393,7 +384,7 @@ function createForm(){
  form.addEventListener('input',()=>{draftDirty=true;if(draftLoaded)scheduleSave();});
  form.addEventListener('change',()=>{draftDirty=true;if(draftLoaded)scheduleSave();});
  document.getElementById('create-save-draft').onclick=()=>void saveDraft(true);
- restoreDraft.onclick=()=>{if(!savedDraft||!draftLoaded)return;for(const [k,v] of Object.entries(savedDraft.form)){const el=form.elements.namedItem(k);if(!el)continue;if(el instanceof HTMLInputElement&&el.type==='checkbox')el.checked=v===true;else el.value=String(v??'');}batchStations=(savedDraft.batchStations||[]).map(s=>({...s}));drawBatch();step=0;showCritical();syncClientCards();syncStep();draftDirty=false;draftStatus.textContent=`Restored private ticket draft saved ${new Date(savedDraft.savedAt).toLocaleString()}.`;say('Private draft restored. Verify details before submitting.');};
+ restoreDraft.onclick=()=>{if(!savedDraft||!draftLoaded)return;for(const [k,v] of Object.entries(savedDraft.form)){const el=form.elements.namedItem(k);if(!el)continue;if(el instanceof HTMLInputElement&&el.type==='checkbox')el.checked=v===true;else el.value=String(v??'');}batchStations=(savedDraft.batchStations||[]).map(s=>({...s}));drawBatch();step=0;showCritical();syncClientCards();syncStep();syncSubmission();draftDirty=false;draftStatus.textContent=`Restored private ticket draft saved ${new Date(savedDraft.savedAt).toLocaleString()}.`;say('Private draft restored. Verify details before submitting.');};
  discardDraft.onclick=async()=>{if(!draftLoaded||!savedDraft||state.busy)return;if(!confirm('Discard your saved private ticket draft? Current unsaved form input will remain.'))return;
   if(autoSaveTimer)clearTimeout(autoSaveTimer);if(draftSaving)await draftSaving;
   try{const row=await saveTicketDraftState(draftWorkspace,draftUser,draftRev,null);draftRev=row.revision;savedDraft=null;draftDirty=false;if(stillHere()){draftStatus.textContent='Saved draft discarded.';updateDraftUI();say('Saved private draft discarded.');}}
@@ -405,18 +396,40 @@ function createForm(){
   if(!stillHere())throw Error('Form context changed during duplicate lookup.');
   return rows;
  };
- form.elements.priority.addEventListener('change',showCritical);showCritical();syncStep();
- document.getElementById('create-back').onclick=()=>{step=Math.max(0,step-1);syncStep();say('');};
- document.getElementById('create-next').onclick=async()=>{if(state.busy)return;showCritical();const invalid=[...stages[step].querySelectorAll('input,select,textarea')].find(el=>!el.checkValidity());if(invalid){invalid.reportValidity();say('Complete the required source fields before continuing.');return;}if(step===0){try{validateBatchStations({stationId:form.elements.stationId.value,stationName:form.elements.stationName.value},batchSnapshot());}catch(err){say(err.message);return;}}if(step===3){if(!review())return;state.busy=true;try{const v=validateSourceTicketDraft(readInput(),state.active);const batch=validateBatchStations({stationId:v.stationId,stationName:v.stationName},batchSnapshot());const rows=[];for(const st of batch)rows.push(...await checkDuplicates({...v,...st}));const box=document.getElementById('create-duplicate-warning');box.innerHTML=rows.length?`<strong>Possible active duplicates (${rows.length}, up to 5 visible)</strong><ul>${rows.map(x=>`<li>${h(x.ticket_number||x.id)} · ${h(x.status)}</li>`).join('')}</ul><p>These records are visible under your access policy. Review before creating another ticket.</p>`:'<p>No matching active tickets visible to this account. This is not a concurrency guarantee.</p>';}catch(err){say('Duplicate check unavailable: '+err.message+' Submission not enabled.');return;}finally{state.busy=false;}}step=Math.min(stages.length-1,step+1);syncStep();say('');};
- form.onsubmit=async e=>{e.preventDefault();if(step!==4||state.busy)return;
+ const syncChoices=()=>{for(const button of form.querySelectorAll('[data-choice-field]'))button.setAttribute('aria-pressed',String(form.elements[button.dataset.choiceField].value===button.dataset.choiceValue));};
+ for(const button of form.querySelectorAll('[data-choice-field]'))button.onclick=()=>{const field=form.elements[button.dataset.choiceField];field.value=button.dataset.choiceValue;field.dispatchEvent(new Event('change',{bubbles:true}));};
+ function syncSubmission(){
+  showCritical();syncChoices();
+  let message='All required fields are complete. Ready to submit.',valid=false;
+  try{
+   const v=validateSourceTicketDraft(readInput(),state.active);
+   const stations=validateBatchStations({stationId:v.stationId,stationName:v.stationName},batchSnapshot());
+   for(const station of stations)stationTicketTitle(v.name,station);
+   selectedEvidence();
+   if([...form.elements].some(el=>el.willValidate&&!el.validity.valid))throw Error('Check the entered field values.');
+   valid=true;
+  }catch(error){message='Complete all required fields to enable submission. '+error.message;}
+  const pending=pendingUncertainTicket?.workspaceId===draftWorkspace&&pendingUncertainTicket?.userId===draftUser;
+  document.getElementById('create-submit').disabled=!valid||state.busy||draftSubmitted||pending;
+  document.getElementById('create-submit-status').textContent=pending?'Verify the previous uncertain submission before creating another ticket.':draftSubmitted?'Ticket submission has been processed.':state.busy?'Verifying and submitting ticket…':message;
+  document.getElementById('create-description-count').textContent=form.elements.description.value.length+' characters';
+  if(step===stages.length-1)review({quiet:true});
+ }
+ const navigate=(next)=>{step=Math.max(0,Math.min(stages.length-1,next));syncStep();syncSubmission();document.getElementById('create-heading-'+step).focus();};
+ for(const button of document.querySelectorAll('[data-go-step]'))button.onclick=()=>navigate(Number(button.dataset.goStep));
+ form.addEventListener('input',syncSubmission);
+ form.addEventListener('change',syncSubmission);
+ document.getElementById('create-back').onclick=()=>navigate(step-1);
+ document.getElementById('create-next').onclick=()=>navigate(step+1);
+ showCritical();syncStep();syncSubmission();
+ form.onsubmit=async e=>{e.preventDefault();if(step!==stages.length-1||state.busy||draftSubmitted)return;syncSubmission();if(document.getElementById('create-submit').disabled)return;
  if(pendingUncertainTicket?.workspaceId===draftWorkspace&&pendingUncertainTicket?.userId===draftUser){say('A previous ticket submission is uncertain. Use the read-only verification control; do not create another ticket yet.');return;}
- showCritical();if(!review())return;const btn=document.getElementById('create-submit');state.busy=true;btn.disabled=true;say('Verifying active FuelTrans membership and saving ticket…');try{
+ showCritical();if(!review())return;const submitInput=readInput(),submitBatch=batchSnapshot(),pendingEvidence=selectedEvidence();const btn=document.getElementById('create-submit');state.busy=true;syncSubmission();say('Verifying active FuelTrans membership and saving ticket…');try{
   const member=await readFreshFuelTransMembership(state.active.workspace_id,state.user.id);
   if(!canCreate(member))throw Error('Ticket creation access was revoked.');
-  const valid=validateSourceTicketDraft(readInput(),member);
-  const pendingEvidence=selectedEvidence(); // Preflight all files BEFORE ticket insert.
+  const valid=validateSourceTicketDraft(submitInput,member);
   if(member.workspace_id!==draftWorkspace||state.user.id!==draftUser)throw Error('Ticket creator context changed.');
-  const stations=validateBatchStations({stationId:valid.stationId,stationName:valid.stationName},batchSnapshot());
+  const stations=validateBatchStations({stationId:valid.stationId,stationName:valid.stationName},submitBatch);
   for(const station of stations)stationTicketTitle(valid.name,station);
   const found=[];for(const station of stations)found.push(...await checkDuplicates({...valid,...station}));
   if(found.length&&!confirm(`${found.length} potentially duplicate active ticket(s) detected for the selected stations. Proceed with sequential non-atomic creation?`)){say('Submission cancelled.');return;}
@@ -426,7 +439,7 @@ function createForm(){
     if(state.active?.workspace_id!==draftWorkspace||state.user?.id!==draftUser)throw Error('Creator workspace/identity changed.');
     const current=await readFreshFuelTransMembership(draftWorkspace,draftUser);
     if(!canCreate(current))throw Error('FuelTrans creation access revoked during batch.');
-    const entry=validateSourceTicketDraft({...readInput(),...station,title:stationTicketTitle(readInput().title,station)},current);
+    const entry=validateSourceTicketDraft({...submitInput,...station,title:stationTicketTitle(submitInput.title,station)},current);
     const id=crypto.randomUUID(),now=new Date().toISOString();
     return buildSourceTicketRecord(entry,current,state.user,{id,now});
    },insert:insertTicket,
@@ -443,7 +456,7 @@ function createForm(){
    const saved=result.confirmed[result.confirmed.length-1];postCreateNotice={ticketId:saved.ticketId,message};say(message);location.hash=`ticket/${encodeURIComponent(saved.ticketId)}`;
   }else{say(message);if(result.failure?.stage==='insert_uncertain'){draftSubmitted=true;btn.disabled=true;const wrapper=form.parentElement;wrapper.insertAdjacentHTML('beforeend',pendingTicketReconciliationPanel());bindPendingTicketReconciliation();}}
 
- }catch(err){say(err.message);}finally{state.busy=false;if(btn.isConnected)btn.disabled=draftSubmitted;}};
+ }catch(err){say(err.message);}finally{state.busy=false;if(btn.isConnected)syncSubmission();}};
 }
 async function recordedStations(revision){
  const member=state.active,workspaceId=member.workspace_id;

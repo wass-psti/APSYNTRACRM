@@ -3,7 +3,7 @@
 // Intentionally a single draft per user per FuelTrans workspace, not an atomic batch form.
 export const TICKET_DRAFT_STATE_KEY='standalone_ticket_draft_v1';
 export const TICKET_DRAFT_FIELDS=Object.freeze({
- client:20,stationId:120,stationName:160,systemType:120,priority:40,
+ client:20,stationId:120,stationName:160,category:120,systemType:120,priority:40,
  impactLevel:100,downtimeMinutes:30,affectedTerminals:30,title:160,
  description:10000,errorCode:50,escalationJustification:500,
  affectedTransactions:30,reportingChannel:100,contactName:120,contactPhone:50,
