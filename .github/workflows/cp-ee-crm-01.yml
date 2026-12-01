@@ -9,6 +9,8 @@ on:
       - 'scripts/cp-ee-crm-01-browser.mjs'
       - 'sql/tests/cp-ee-crm-01b2-provisioning-rollback.sql'
       - 'sql/tests/cp-ee-crm-02-directory-acceptance.sql'
+      - 'sql/cp-ee-crm-02a1-personnel-CANDIDATE-NOT-APPLIED.sql'
+      - 'sql/tests/cp-ee-crm-02a1-personnel-acceptance.sql'
       - 'sql/tests/cp-ee-crm-01b3-role-compatibility.sql'
       - 'sql/cp-ee-crm-01b3-scoped-role-sync-CANDIDATE-NOT-APPLIED.sql'
       - 'sql/tests/cp-ee-crm-01b3-role-sync-acceptance.sql'
@@ -23,6 +25,8 @@ on:
       - 'scripts/cp-ee-crm-01-browser.mjs'
       - 'sql/tests/cp-ee-crm-01b2-provisioning-rollback.sql'
       - 'sql/tests/cp-ee-crm-02-directory-acceptance.sql'
+      - 'sql/cp-ee-crm-02a1-personnel-CANDIDATE-NOT-APPLIED.sql'
+      - 'sql/tests/cp-ee-crm-02a1-personnel-acceptance.sql'
       - 'sql/tests/cp-ee-crm-01b3-role-compatibility.sql'
       - 'sql/cp-ee-crm-01b3-scoped-role-sync-CANDIDATE-NOT-APPLIED.sql'
       - 'sql/tests/cp-ee-crm-01b3-role-sync-acceptance.sql'
@@ -147,3 +151,37 @@ jobs:
             cat supabase/migrations/20261021063631_employee_eval_update_employee_function_default_deny_20261021.sql
             cat sql/tests/cp-ee-crm-02-directory-acceptance.sql
           } | docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d employee_evaluation_directory_disposable -v ON_ERROR_STOP=1
+
+  personnel-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: employee_evaluation_personnel_disposable
+        options: >-
+          --health-cmd "pg_isready -U postgres -d employee_evaluation_personnel_disposable"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Canonical personnel selection and linking against disposable original contracts
+        run: |
+          {
+            cat sql/tests/cp-urm-scoped02b-setup.sql
+            cat sql/tests/cp-urm-scoped02b-live-role-baseline.sql
+            cat supabase/migrations/20261118062000_cp_urm_scoped02b_six_modules.sql
+            cat supabase/migrations/20261020074835_m19629_employee_eval_workspace_foundation_default_deny.sql
+            cat supabase/migrations/20261020074855_m19629_employee_eval_identity_link_guard.sql
+            cat supabase/migrations/20261021063130_employee_eval_create_employee_default_deny_20261021.sql
+            cat supabase/migrations/20261021063631_employee_eval_update_employee_function_default_deny_20261021.sql
+            printf '%s\n' 'CREATE ROLE service_role NOLOGIN; CREATE SCHEMA agt; CREATE TABLE agt.workspace(id uuid PRIMARY KEY); INSERT INTO agt.workspace SELECT id FROM public.workspaces; CREATE TABLE agt.department(code text PRIMARY KEY,name text,parent_code text); CREATE TABLE agt.person(workspace_id uuid,user_id uuid,display_name text,department_code text); CREATE FUNCTION private.wm_board_config_session_active() RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT auth.uid() IS NOT NULL $$;'
+            cat supabase/migrations/20261126075745_cp_dda_fe_03a_prod_persistence_rpc.sql
+            cat sql/cp-ee-crm-02a1-personnel-CANDIDATE-NOT-APPLIED.sql
+            cat sql/tests/cp-ee-crm-02a1-personnel-acceptance.sql
+          } | docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d employee_evaluation_personnel_disposable -v ON_ERROR_STOP=1
