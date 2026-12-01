@@ -45,7 +45,7 @@ Execution order:
 9. Retry hosted verification up to three times to allow for edge propagation.
 10. If deployment succeeded but post-deployment acceptance still fails, run `wrangler rollback` to restore the preceding Worker version and verify that the primary production routes are available.
 
-The deployment steps are part of the existing `frontend` job, so no second runner, checkout or dependency installation is added. They are guarded to run only on `main`; feature branches continue to receive validation without production deployment.
+The deployment steps are part of the existing `frontend` job, so no second runner, checkout or dependency installation is added. That job waits for all existing disposable PostgreSQL acceptance jobs, then completes the frontend, role-management, Tool Traceability, browser and local Workers checks before deploying. Deployment is guarded to run only on `main`; feature branches continue to receive validation without production deployment.
 
 A failed install, package build, regression test, dry run, missing deployment secret or deployment preflight prevents the deploy step from running. The workflow serializes production releases so two deployments cannot race.
 
@@ -59,7 +59,11 @@ Store the token as a GitHub Actions repository secret named:
 
 The workflow exposes the secret only to the deployment and rollback steps. It is never written to the repository, build artifact, logs, or application runtime. The account ID is a non-secret identifier already pinned in `wrangler.jsonc`.
 
-If Cloudflare's token UI cannot scope Workers Editor to the existing Worker, stop and reassess the available least-privilege scope before creating a broader credential.
+Use the existing Worker dashboard's **Settings → API token for external CI/CD → Create token** control. Cloudflare describes this control as creating an account API token that can deploy only the selected Worker. Name it `GitHub Actions APSYNTRACRM Production Deploy`, copy the one-time value directly into GitHub repository Settings → Secrets and variables → Actions → New repository secret, using the name `CLOUDFLARE_API_TOKEN`. Do not paste the token into chat, source files or logs. If the Worker-specific token control cannot be used, stop and reassess the available least-privilege scope before creating a broader credential.
+
+## GitHub Pages retirement recheck
+
+A live repository inspection found that GitHub Pages had become configured again with `main` as its legacy source and that `https://wass-psti.github.io/APSYNTRACRM/` returned the CRM with HTTP 200. The Pages site was unpublished through the repository Pages API. A subsequent read of the Pages configuration returned HTTP 404 (no configured Pages site). The public endpoint continued to return the previous HTML from the GitHub Pages CDN with `Cache-Control: max-age=600` and a cache-hit response. Treat this as stale edge content until the cache expires and the public endpoint is rechecked; do not consider Pages retirement fully certified based on the configuration API alone.
 
 ## GitHub Actions billing dependency
 
