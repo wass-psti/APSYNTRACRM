@@ -731,6 +731,7 @@ export class AuthClient {
       }
     }
   }
+  // Ordinary sign-out is local; account-wide revocation must be explicitly requested.
   async signOut({scope='local'}={}){
     if(scope!=='global'&&scope!=='local')throw new ApiError('Unsupported sign-out scope.');
     if(this.provider){
