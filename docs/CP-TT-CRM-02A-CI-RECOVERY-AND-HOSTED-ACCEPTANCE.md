@@ -188,3 +188,60 @@ The current delivery architecture therefore has two independent activation prere
 | Inference-only/no-training constraint | No training code or training-related workflow introduced |
 
 The direct Cloudflare deployment architecture remains unchanged. No second deployment system, self-hosted runner, local clone/setup, production migration, or additional role/authorization restrictions were introduced.
+
+
+## CP-TT-CRM-02A.3 — runner, credential and hosted evidence (2026-12-01)
+
+### Main revision and GitHub Actions rerun
+
+- Current `main` at the start of this checkpoint was `9e7932e3565a08d53ff1e682fca236bb3cd9e7df` (CP-CRM-CF-04B first-release blocker reconciliation).
+- Re-dispatched the existing `apsyntra-frontend.yml` workflow after adding the production deployment secret: run `46625321170`, head `9e7932e3565a08d53ff1e682fca236bb3cd9e7df`.
+- The six prerequisite PostgreSQL jobs failed in approximately two seconds with empty step lists; the frontend job was skipped. The disposable PostgreSQL check-run annotation again stated that the job was not started because recent account payments had failed or the spending limit needed to be increased.
+- The authenticated GitHub **Budgets and alerts** page shows the account's Actions budget at `$0.00 / $0.00` and status `Usage blocked`. The current-month usage page shows gross usage `$18.51` and billed usage `$0`. No budget, spending limit, payment method, subscription or plan was changed.
+- The GitHub Support portal did not expose ticket `#5083672` at the attempted request/ticket URLs, and the connected Gmail search returned no matching response. The ticket's current support-agent status could not be independently verified. No duplicate support ticket was submitted.
+- Root cause remains external to the repository workflow: GitHub is refusing hosted runner startup before any job steps. Removing the zero-dollar Actions budget or increasing it would change the spending guardrail and was not done.
+
+### Worker-scoped Cloudflare deployment credential
+
+- The previously created but unstored Worker token was deleted from Cloudflare's Account API Tokens list because its one-time value had not been securely stored.
+- Recreated a replacement through the existing `apsyntracrm` Worker's **API token for external CI/CD** control. Cloudflare's creation flow identified the scope as the single `apsyntracrm` Worker and the permission as **Individual Workers Editor**.
+- Copied the new one-time token directly from the Cloudflare UI into the GitHub repository secret form. The secret value was not printed, placed in source, or added to any runtime variable.
+- GitHub confirmed **Repository secret added**. A subsequent `gh secret list` read confirmed `CLOUDFLARE_API_TOKEN` exists, timestamp `2026-12-01T10:18:25Z`, alongside the unchanged preview secret `CF_WATCHDOG_PREVIEW_API_TOKEN`.
+- The subsequent workflow run `46625321170` still failed before runner assignment. Therefore the new secret is configured, but it has not yet been consumed by Wrangler and successful token-authenticated deployment is not yet proven.
+
+### Main source versus hosted Worker
+
+- Current `main` `frontend/app.js` blob: `cb80fa5dcf33836c7362b84be9811c0f4a05b8e8`. The source no longer contains the `Manage application roles` label or the legacy `section.dataset.localRoleSection=roleModule` generator; it retains the shell cleanup for a previously mounted duplicate.
+- Fetched the actual public Worker entry point and its referenced `frontend/app.js` asset. SHA-256 of the current `main` file: `d938b2f80803950d193050c4445c2e894bbf96faedb56c7b1ad0787cd041d74d`. SHA-256 of the hosted asset: `c7f9bb967b8a7fb98072fd3a2fd9dc31a640dddf6017051ab155fe22aefdf66f`. They are not identical.
+- The hosted JavaScript still contains `Manage application roles`. The authenticated in-app browser also renders that duplicate on TimeTracker.
+- The header `Role Configuration` launcher and sidebar `Role Configuration` navigation entry are both present in the authenticated browser. The same page reports `Secure session`, `Live synced`, and an authorized Realtime connection at the time of inspection.
+- This is direct proof that the production Worker is still serving an older app asset. No production deployment was attempted because the mandatory PostgreSQL and frontend validation gates did not run.
+
+### Role persistence and test environment
+
+- Read-only inspection of the production database's PostgreSQL catalog confirmed the existing native role snapshot/write RPC families, including the scoped-six, FuelTrans, Fund Tracker, Charter Navigator, Tool Traceability and shared user-management contracts. No production rows or definitions were changed.
+- The current `application-role-configuration.test.mjs` covers all twelve application mappings, supported defaults, the shared role editors, the retained Tool Traceability save path and the duplicate-section cleanup.
+- The existing workflow's PostgreSQL jobs run against disposable PostgreSQL 17 services, but none started in run `46625321170`; no SQL acceptance is claimed.
+- The existing invite staging branch is not a ready role-persistence environment, and the other existing test branch is still migration-failed. A new production-schema-derived Supabase branch remains the appropriate isolated runtime environment. Its previously quoted nonzero hourly cost has not been explicitly approved, so no new branch was created.
+- No real production user's role was changed, and no production role assignment was used as a test fixture.
+
+### Updated acceptance matrix
+
+| Gate | Result |
+| --- | --- |
+| Worker-scoped credential recreated | Verified |
+| `CLOUDFLARE_API_TOKEN` stored as GitHub repository secret | Verified |
+| GitHub hosted runner restoration | Blocked by Actions budget/account restriction |
+| GitHub Support ticket `#5083672` resolution | Pending; current ticket status inaccessible |
+| PostgreSQL 17 disposable acceptance | Not executed; jobs never started |
+| Twelve-mapping / role-editor regression execution | Not executed; frontend job skipped |
+| Isolated role edit/save/refresh persistence | Pending isolated branch |
+| Main source duplicate cleanup | Verified |
+| Hosted duplicate absent | Failed; hosted asset still contains duplicate |
+| Header and sidebar Role Configuration entry points | Verified in current authenticated browser |
+| Current authenticated session / Realtime | Verified at inspection; fresh refresh persistence not retested |
+| Exact main revision deployment | Not attempted; validation gates did not pass |
+| Temporary Supabase resources | None created; nothing to clean up |
+| Inference-only/no-training constraint | Preserved; no training or model-parameter optimization code/process/dependency introduced |
+
+The active architecture remains GitHub Actions building and validating `main`, followed by direct Cloudflare API deployment to the existing Worker. No Cloudflare GitHub App deployment path, second Worker, local repository clone, self-hosted runner, production migration, permission expansion or additional spend was introduced.
