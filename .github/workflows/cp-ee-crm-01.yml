@@ -11,6 +11,7 @@ on:
       - 'sql/tests/cp-ee-crm-02-directory-acceptance.sql'
       - 'sql/cp-ee-crm-02a1-personnel-CANDIDATE-NOT-APPLIED.sql'
       - 'sql/tests/cp-ee-crm-02a1-personnel-acceptance.sql'
+      - 'scripts/cp-ee-crm-02a2-concurrency.sh'
       - 'sql/tests/cp-ee-crm-01b3-role-compatibility.sql'
       - 'sql/cp-ee-crm-01b3-scoped-role-sync-CANDIDATE-NOT-APPLIED.sql'
       - 'sql/tests/cp-ee-crm-01b3-role-sync-acceptance.sql'
@@ -27,6 +28,7 @@ on:
       - 'sql/tests/cp-ee-crm-02-directory-acceptance.sql'
       - 'sql/cp-ee-crm-02a1-personnel-CANDIDATE-NOT-APPLIED.sql'
       - 'sql/tests/cp-ee-crm-02a1-personnel-acceptance.sql'
+      - 'scripts/cp-ee-crm-02a2-concurrency.sh'
       - 'sql/tests/cp-ee-crm-01b3-role-compatibility.sql'
       - 'sql/cp-ee-crm-01b3-scoped-role-sync-CANDIDATE-NOT-APPLIED.sql'
       - 'sql/tests/cp-ee-crm-01b3-role-sync-acceptance.sql'
@@ -182,6 +184,11 @@ jobs:
             cat supabase/migrations/20261021063631_employee_eval_update_employee_function_default_deny_20261021.sql
             printf '%s\n' 'CREATE ROLE service_role NOLOGIN; CREATE SCHEMA agt; CREATE TABLE agt.workspace(id uuid PRIMARY KEY); INSERT INTO agt.workspace SELECT id FROM public.workspaces; CREATE TABLE agt.department(code text PRIMARY KEY,name text,parent_code text); CREATE TABLE agt.person(workspace_id uuid,user_id uuid,display_name text,department_code text); CREATE FUNCTION private.wm_board_config_session_active() RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT auth.uid() IS NOT NULL $$;'
             cat supabase/migrations/20261126075745_cp_dda_fe_03a_prod_persistence_rpc.sql
+            cat sql/cp-ee-crm-01b3-scoped-role-sync-CANDIDATE-NOT-APPLIED.sql
             cat sql/cp-ee-crm-02a1-personnel-CANDIDATE-NOT-APPLIED.sql
             cat sql/tests/cp-ee-crm-02a1-personnel-acceptance.sql
           } | docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d employee_evaluation_personnel_disposable -v ON_ERROR_STOP=1
+      - name: Simultaneous personnel and role transaction acceptance
+        run: bash scripts/cp-ee-crm-02a2-concurrency.sh "${{ job.services.postgres.id }}"
+      - name: Candidate exact fingerprint
+        run: sha256sum sql/cp-ee-crm-02a1-personnel-CANDIDATE-NOT-APPLIED.sql

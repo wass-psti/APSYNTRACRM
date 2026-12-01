@@ -1,4 +1,6 @@
 import {WORK_MANAGEMENT_WORKSPACE_ID} from '../../../workspace-identity.js';
+import {createActivityRepository} from '../../DailyDepartmentActivity/activity-repository.js';
+import {saveDepartment as buildDepartment} from '../../DailyDepartmentActivity/activity-model.js';
 import {employeeProfileInput,employeeProfilePatch} from '../domain/employee-profile.js';
 const ROLES=['admin','supervisor','employee'];
 function requireEmployee(row, workspaceId) {
@@ -21,7 +23,7 @@ function requireRows(rows, workspaceId, employeeIds, ownId=null) {
   return rows;
 }
 // Snapshot reads and employee writes use the existing deployed RPCs.
-export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=auth?.userId}) {
+export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=auth?.userId,storage}) {
   if(workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID||!userId||!auth?.isSignedIn||
      auth.userId!==userId||typeof api?.rpc!=='function')
     throw Error('An active Work Management session is required.');
@@ -82,5 +84,103 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
       return saved;
     }finally{writing=false;}
   }
-  return {load,save};
+  async function loadPersonnel(){
+    checkSession();
+    if(writing||latest?.scope!=='management')throw Error('Refresh the management directory first.');
+    const base=latest;
+    const result=await api.rpc('employee_evaluation_personnel_snapshot_v1',{p_workspace_id:workspaceId},{requestKind:'read'});
+    checkSession();
+    if(latest!==base||writing)throw Error('Directory changed; refresh.');
+    if(result?.contract!=='cp-ee-personnel-v1'||result.workspaceId!==workspaceId||
+       !Array.isArray(result.employees)||!Array.isArray(result.personnel)||!Array.isArray(result.departments))
+      throw Error('Invalid personnel snapshot.');
+    const unique=(rows,key)=>rows.every(row=>row&&typeof row[key]==='string'&&row[key])&&new Set(rows.map(row=>row[key])).size===rows.length;
+    const ids=new Set(base.employees.map(row=>row.id));
+    const departments=new Set(result.departments.map(row=>row?.id));
+    if(!unique(result.employees,'id')||!unique(result.personnel,'personId')||!unique(result.departments,'id')||
+       result.employees.length!==ids.size||result.employees.some(row=>!ids.has(row.id)||typeof row.linked!=='boolean'||
+         row.revision!==base.employees.find(e=>e.id===row.id)?.revision||(row.departmentId!=null&&!departments.has(row.departmentId)))||
+       result.departments.some(row=>typeof row.name!=='string'||!row.name.trim())||
+       result.personnel.some(row=>typeof row.name!=='string'||typeof row.email!=='string'||!departments.has(row.departmentId)||
+         [row.linkedEmployeeId,row.matchingUnlinkedEmployeeId,row.conflictingEmployeeId,row.conflictingEmailEmployeeId].some(id=>id!=null&&!ids.has(id))))
+      throw Error('Personnel and employee records changed; refresh.');
+    base.personnelDirectory=result;
+    return result;
+  }
+  async function personnelWrite(operation,args,verify){
+    checkSession();
+    if(writing||latest?.scope!=='management'||!latest.personnelDirectory)throw Error('Refresh the personnel directory before saving.');
+    writing=true;latest=null;
+    try{
+      const result=await api.rpc(operation,{p_workspace_id:workspaceId,...args},{requestKind:'mutation',retryUnauthorized:false});
+      checkSession();
+      const row=requireEmployee(result,workspaceId);
+      if(!verify(row))throw Error('Unconfirmed personnel change.');
+      return row;
+    }finally{writing=false;}
+  }
+  function linkPersonnel(personId){
+    const directory=latest?.personnelDirectory;
+    const person=directory?.personnel.find(row=>row.personId===personId);
+    if(!person||person.linkedEmployeeId||person.conflictingEmailEmployeeId||
+       (person.conflictingEmployeeId&&person.conflictingEmployeeId!==person.matchingUnlinkedEmployeeId))
+      throw Error('Select an available verified person.');
+    const employee=latest.employees.find(row=>row.id===person.matchingUnlinkedEmployeeId);
+    if(employee&&!employee.active)throw Error('Reactivate the existing employee before linking.');
+    const ids=new Set(latest.employees.map(row=>row.id));
+    return personnelWrite('employee_evaluation_link_personnel_v1',
+      {p_person_id:personId,p_employee_id:employee?.id??null,p_expected_revision:employee?.revision??null},
+      row=>row.linked===true&&row.revision===(employee?employee.revision+1:2)&&
+      (employee?row.id===employee.id:!ids.has(row.id)));
+  }
+  function assignDepartment(employeeId,departmentId){
+    const employee=latest?.employees.find(row=>row.id===employeeId);
+    const department=latest?.personnelDirectory?.departments.find(row=>row.id===departmentId);
+    if(!employee||!department)throw Error('Select an employee and canonical department.');
+    return personnelWrite('employee_evaluation_assign_department_v1',
+      {p_employee_id:employeeId,p_expected_revision:employee.revision,p_department_id:departmentId},
+      row=>row.id===employeeId&&row.dda_department_id===departmentId&&row.department===department.name&&
+      [employee.revision,employee.revision+1].includes(row.revision));
+  }
+  function changeLinkedLifecycle(employeeId,active){
+    const employee=latest?.employees.find(row=>row.id===employeeId);
+    const link=latest?.personnelDirectory?.employees.find(row=>row.id===employeeId);
+    if(!employee||!link?.linked||typeof active!=='boolean')throw Error('Select a linked employee.');
+    return personnelWrite('employee_evaluation_linked_lifecycle_v1',
+      {p_employee_id:employeeId,p_expected_revision:employee.revision,p_active:active},
+      row=>row.id===employeeId&&row.active===active&&row.revision===employee.revision+Number(employee.active!==active));
+  }
+  let ddaRepository=null,ddaLatest=null;
+  function dda(){
+    if(!ddaRepository)ddaRepository=createActivityRepository({auth,api,workspaceId,storage:storage??globalThis.localStorage});
+    return ddaRepository;
+  }
+  async function loadSharedDepartments(){
+    checkSession();ddaLatest=null;
+    if(writing||latest?.scope!=='management'||!latest.personnelDirectory)throw Error('Refresh the personnel directory first.');
+    const base=latest;
+    const snapshot=await dda().load(workspaceId);
+    checkSession();
+    if(latest!==base||writing)throw Error('Directory changed; refresh.');
+    ddaLatest=snapshot;
+    return {departments:snapshot.directory.departments,recoveries:snapshot.recoveries??[]};
+  }
+  async function saveSharedDepartment(input,id=''){
+    checkSession();
+    if(writing||latest?.scope!=='management'||!latest.personnelDirectory||!ddaLatest)
+      throw Error('Load the shared department catalog first.');
+    const prior=ddaLatest;
+    const record=buildDepartment(prior.directory,input,id);
+    const requestId=crypto.randomUUID();
+    writing=true;latest=null;ddaLatest=null;
+    try{
+      const result=await dda().mutate({workspaceId,requestId,expectedRevision:prior.revision,action:'save-department',record});
+      checkSession();
+      if(!result.directory.departments.some(row=>row.id===record.id&&row.name===record.name&&
+        (row.parentId??null)===record.parentId&&(row.short??'')===record.short))
+        throw Error('Shared department change was not confirmed.');
+      return record;
+    }finally{writing=false;}
+  }
+  return {load,save,loadPersonnel,linkPersonnel,assignDepartment,changeLinkedLifecycle,loadSharedDepartments,saveSharedDepartment};
 }

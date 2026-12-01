@@ -1,4 +1,5 @@
 import {departmentFilterValue,departmentFilterId,departmentKey,departmentLabel,directoryMetrics,employeeHistory,filterEmployees,initials} from '../domain/directory.js';
+import {showPersonnelEditor} from './personnel-editor.js';
 import {showEmployeeEditor} from './employee-editor.js';
 import {employeeWriteMessage} from '../domain/employee-profile.js';
 const PAGE_SIZE=24;
@@ -7,17 +8,17 @@ export function mountEmployeeEvaluation(container,repository){
   const root=doc.createElement('section');
   root.className='ee-app';
   // Static markup only. All employee values are inserted with textContent.
-  root.innerHTML='<header class="ee-header"><div><h1>Employee Evaluations</h1><p>Employee directory and evaluation history</p></div><div class="ee-editor-actions"><button type="button" data-ee-add hidden>Add employee</button><button type="button" data-ee-refresh>Refresh</button></div></header><p role="status" data-ee-status></p><p aria-live="polite" data-ee-write-status></p><div data-ee-body hidden><section class="ee-panel" data-ee-editor hidden></section><div class="ee-metrics" data-ee-metrics></div><section class="ee-panel" data-ee-period></section><section class="ee-panel" data-ee-departments></section><section class="ee-panel" data-ee-own hidden></section><div class="ee-filters"><label>Search employees<input type="search" data-ee-search placeholder="Name, directory identifier or position"></label><label>Department<select data-ee-department><option value="">All departments</option></select></label><label data-ee-status-filter hidden>Directory status<select data-ee-filter-status><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All records</option></select></label></div><p data-ee-count></p><div class="ee-grid" data-ee-grid></div><nav class="ee-pages" aria-label="Employee directory pages"><button type="button" data-ee-prev>Previous</button><span data-ee-page></span><button type="button" data-ee-next>Next</button></nav></div>';
+  root.innerHTML='<header class="ee-header"><div><h1>Employee Evaluations</h1><p>Employee directory and evaluation history</p></div><div class="ee-editor-actions"><button type="button" data-ee-personnel hidden>Personnel &amp; departments</button><button type="button" data-ee-add hidden>Add employee</button><button type="button" data-ee-refresh>Refresh</button></div></header><p role="status" data-ee-status></p><p aria-live="polite" data-ee-write-status></p><div data-ee-body hidden><section class="ee-panel" data-ee-editor hidden></section><div class="ee-metrics" data-ee-metrics></div><section class="ee-panel" data-ee-period></section><section class="ee-panel" data-ee-departments></section><section class="ee-panel" data-ee-own hidden></section><div class="ee-filters"><label>Search employees<input type="search" data-ee-search placeholder="Name, directory identifier or position"></label><label>Department<select data-ee-department><option value="">All departments</option></select></label><label data-ee-status-filter hidden>Directory status<select data-ee-filter-status><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All records</option></select></label></div><p data-ee-count></p><div class="ee-grid" data-ee-grid></div><nav class="ee-pages" aria-label="Employee directory pages"><button type="button" data-ee-prev>Previous</button><span data-ee-page></span><button type="button" data-ee-next>Next</button></nav></div>';
   container.replaceChildren(root);
   const find=key=>root.querySelector('[data-ee-'+key+']');
   const add=(parent,tag,value,className='')=>{
     const node=doc.createElement(tag);node.textContent=String(value??'');node.className=className;parent.append(node);return node;
   };
-  let snapshot=null,disposed=false,serial=0,page=0,saving=false;
-  function closeEditor(){find('editor').replaceChildren();find('editor').hidden=true;}
+  let snapshot=null,disposed=false,serial=0,page=0,saving=false,editorSerial=0;
+  function closeEditor(){editorSerial++;find('editor').replaceChildren();find('editor').hidden=true;}
   function openEditor(employee=null){
     if(saving||snapshot?.scope!=='management')return;
-    find('write-status').textContent='';showEmployeeEditor(find('editor'),snapshot,employee,saveEmployee,closeEditor);
+    closeEditor();find('write-status').textContent='';showEmployeeEditor(find('editor'),snapshot,employee,saveEmployee,closeEditor);
   }
   async function saveEmployee(employee,values){
     if(saving||disposed)return;
@@ -31,6 +32,50 @@ export function mountEmployeeEvaluation(container,repository){
     find('write-status').textContent=saved?(matches?'Employee saved. Directory refreshed.':loaded?'Save returned successfully, but the refreshed record differs or is unavailable. Review before editing again.':'Save returned successfully; directory reload failed. Refresh before editing.'):
       employeeWriteMessage(error)+(loaded?' Directory refreshed.':' Directory reload failed; refresh before retrying.');
     saving=false;find('add').disabled=false;find('refresh').disabled=false;
+  }
+
+  function setPersonnelBusy(value){
+    saving=value;
+    for(const key of ['refresh','add','personnel'])find(key).disabled=value;
+  }
+  async function openPersonnel(){
+    if(saving||snapshot?.scope!=='management')return;
+    closeEditor();const request=editorSerial;
+    const panel=find('editor');panel.hidden=false;panel.textContent='Loading verified personnel…';
+    const current=()=>!disposed&&request===editorSerial&&panel.isConnected;
+    try{
+      const directory=await repository.loadPersonnel();
+      if(!current())return;
+      showPersonnelEditor(panel,directory,snapshot.employees,repository,{
+        isCurrent:current,onBusy:setPersonnelBusy,onClose:closeEditor,
+        onEmployeeChange:async(saved,error)=>{
+          const loaded=await refresh();if(disposed)return;
+          const persisted=loaded&&saved&&snapshot.employees.find(row=>row.id===saved.id);
+          let confirmed=Boolean(persisted&&persisted.revision===saved.revision&&
+            ['employee_code','name','email','role','active','department','dda_department_id','supervisor_id'].every(key=>(persisted[key]??null)===(saved[key]??null)));
+          if(confirmed&&saved.linked===true){
+            try{const fresh=await repository.loadPersonnel();confirmed=fresh.employees.some(row=>row.id===saved.id&&row.linked);}
+            catch{confirmed=false;}
+          }
+          find('write-status').textContent=error?employeeWriteMessage(error)+(loaded?' Directory refreshed.':' Refresh required.'):
+            confirmed?'Employee change saved and confirmed.':'Employee change returned; refresh and verify before retrying.';
+        },
+        onDepartmentChange:async(saved,error)=>{
+          const loaded=await refresh();if(disposed)return;
+          let confirmed=false;
+          if(loaded&&saved){
+            try{const fresh=await repository.loadPersonnel();confirmed=fresh.departments.some(row=>row.id===saved.id&&row.name===saved.name&&(row.parentId??null)===saved.parentId&&(row.short??'')===saved.short);}
+            catch{}
+          }
+          find('write-status').textContent=error?'Department change not confirmed. Reopen Departments to reconcile the previous request.':
+            confirmed?'Shared department saved and confirmed.':'Department change returned; verify the shared catalog before retrying.';
+        }
+      });
+    }catch{
+      if(!current())return;
+      panel.textContent='Verified personnel and department controls are unavailable. The existing directory remains usable.';
+      const close=add(panel,'button','Close');close.type='button';close.addEventListener('click',closeEditor);
+    }
   }
 
   function renderEmployeeCard(parent,employee){
@@ -70,7 +115,7 @@ export function mountEmployeeEvaluation(container,repository){
   }
   function render(){
     const metrics=directoryMetrics(snapshot);
-    const management=snapshot.scope==='management';find('add').hidden=!management;find('status-filter').hidden=!management;
+    const management=snapshot.scope==='management';find('add').hidden=!management;find('personnel').hidden=!management||typeof repository.loadPersonnel!=='function';find('status-filter').hidden=!management;
     if(!management)find('filter-status').value='active';
     const area=find('metrics');area.replaceChildren();
     for(const [label,value] of [[snapshot.scope==='team'?'Team members':'Active employees',metrics.employees],['Legacy evaluated',metrics.legacyEvaluated],['V3.0 average','—'],['Engineering',metrics.engineering],['Directory coverage','—']]){
@@ -99,7 +144,7 @@ export function mountEmployeeEvaluation(container,repository){
   }
   async function refresh(){
     const request=++serial;
-    closeEditor();find('add').hidden=true;
+    closeEditor();find('add').hidden=true;find('personnel').hidden=true;
     snapshot=null;find('body').hidden=true;find('grid').replaceChildren();find('metrics').replaceChildren();
     find('period').replaceChildren();find('departments').replaceChildren();find('own').replaceChildren();
     find('refresh').disabled=true;find('status').textContent='Loading employee records…';
@@ -121,5 +166,6 @@ export function mountEmployeeEvaluation(container,repository){
   find('next').addEventListener('click',()=>{page++;renderDirectory();});
   find('refresh').addEventListener('click',()=>{if(!saving){find('write-status').textContent='';void refresh();}});
   find('add').addEventListener('click',()=>openEditor());
+  find('personnel').addEventListener('click',()=>void openPersonnel());
   return {ready:refresh(),dispose(){disposed=true;serial++;snapshot=null;root.remove();}};
 }

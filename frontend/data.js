@@ -172,7 +172,7 @@ const BOARD_READ_RPC=new Set([
  'material_request_hub_list_requests','material_request_hub_get_request','material_request_hub_directory',
  // Verified STABLE, item-scoped commercial read; never invalidates a parallel board read.
  'mrh_sourcing_board_viewer_read',
- 'employee_evaluation_management_snapshot','employee_evaluation_my_snapshot',
+ 'employee_evaluation_management_snapshot','employee_evaluation_my_snapshot','employee_evaluation_personnel_snapshot_v1',
  'fm1_service_status_v1','fm1_list_tickets_v1','fm1_ticket_detail_v1',
  'fm1_notification_inbox_v1','fm1_deadline_warning_policy_v1','fm1_operational_report_v1'
 ]);
@@ -232,6 +232,7 @@ const NON_BOARD_DOMAIN_RPC=new Set([
  'order_intake_legacy_change','order_intake_recipient_options',
  'order_intake_bind_recipient','order_intake_notification_read','order_intake_record_confirmation',
  'dda_snapshot_v1','dda_submit_v1',
+ 'employee_evaluation_link_personnel_v1','employee_evaluation_assign_department_v1','employee_evaluation_linked_lifecycle_v1',
  'tool_traceability_list_tools','tool_traceability_list_requests','tool_traceability_personnel_list_v2','tool_traceability_list_my_requests_v1','tool_traceability_create_request_with_team_v2'
 ]);
 
