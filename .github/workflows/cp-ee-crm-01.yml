@@ -234,7 +234,8 @@ jobs:
                 -e 's/public\.has_module_access/pg_temp.has_module_access/g' \
                 -e 's/auth\.uid()/pg_temp.ee_test_uid()/g' \
                 sql/cp-ee-crm-03-scoring-CANDIDATE-NOT-APPLIED.sql \
-                sql/cp-ee-crm-03-versioned-persistence-CANDIDATE-NOT-APPLIED.sql
+                sql/cp-ee-crm-03-versioned-persistence-CANDIDATE-NOT-APPLIED.sql \
+                supabase/migrations/20261021062620_employee_eval_review_transition_default_deny_20261021.sql
             cat sql/tests/cp-ee-crm-03-versioned-persistence-acceptance.sql
             printf '%s\n' "SELECT 'V3 persistence acceptance passed' AS result;" 'ROLLBACK;'
           } | docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d employee_evaluation_v3_disposable -v ON_ERROR_STOP=1
