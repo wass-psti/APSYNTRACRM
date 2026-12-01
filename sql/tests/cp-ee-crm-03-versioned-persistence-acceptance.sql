@@ -118,6 +118,26 @@ BEGIN
  OR (saved->>'revision')::bigint<>3
  OR saved->'criteria_snapshot' IS DISTINCT FROM original->'criteria_snapshot'
  THEN RAISE EXCEPTION 'write integrity failed'; END IF;
- RAISE NOTICE '12 V3 persistence acceptance checks passed';
+ -- 13: an existing untagged weighted record must remain editable through the legacy RPC.
+ UPDATE pg_temp.employee_evaluation_settings SET evaluation_window='Open' WHERE workspace_id=w;
+ INSERT INTO pg_temp.employee_evaluation_evaluations
+ (workspace_id,employee_id,evaluator_id,period,status,ratings,revision,overall_score)
+ VALUES (w,e2,a,'FY2026-Q4','Draft','{}'::jsonb,1,0);
+ saved:=pg_temp.employee_evaluation_save(jsonb_build_object(
+  'employeeId',e2,'evaluatorId',a,'period','FY2026-Q4','id',
+  (SELECT ev.id FROM pg_temp.employee_evaluation_evaluations ev WHERE ev.employee_id=e2),
+  'revision',1,'status','Draft','ratings','{"c1":4,"c2":5}'::jsonb));
+ IF saved->>'framework_key' IS NOT NULL OR (saved->>'overall_score')::numeric<>4.50
+ OR (saved->>'revision')::bigint<>2 THEN
+  RAISE EXCEPTION 'legacy weighted save regression';
+ END IF;
+ -- 14: the V3 RPC must not overwrite a legacy record.
+ BEGIN
+  PERFORM pg_temp.employee_evaluation_save_v3(base||jsonb_build_object(
+   'employeeId',e2,'id',(saved->>'id')::uuid,'revision',2));
+  RAISE EXCEPTION 'expected V3 to legacy rejection';
+ EXCEPTION WHEN SQLSTATE '22023' THEN NULL;
+ END;
+ RAISE NOTICE '14 V3/legacy persistence acceptance checks passed';
 END;
 $accept$;
