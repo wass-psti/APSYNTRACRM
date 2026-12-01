@@ -82,6 +82,21 @@ test('settings update uses existing RPC, optimistic revision and refreshed persi
   assert.equal(reloaded.settings.active_period,'FY2027');
   assert.equal(reloaded.settings.evaluation_window,'Open');
 });
+test('no-op save verifies the currently persisted revision without a mutation',async()=>{
+  const ctx=fixture(),repo=ctx.create();
+  await repo.load();
+  const unchanged={activePeriod:'FY2026',evaluationWindow:'Closed',
+    windowOpenDate:null,windowCloseDate:null,gracePeriodDays:'3'};
+  const saved=await repo.savePeriodSettings(unchanged);
+  assert.equal(saved.revision,4);
+  assert.equal(ctx.calls.filter(call=>call.name==='employee_evaluation_update_settings').length,0);
+  assert.equal(ctx.calls.filter(call=>call.name==='employee_evaluation_management_snapshot').length,2);
+  const stale=fixture(),first=stale.create(),second=stale.create();
+  await first.load();
+  await second.load();
+  await first.savePeriodSettings({...unchanged,activePeriod:'FY2027'});
+  await assert.rejects(second.savePeriodSettings(unchanged),/REVISION_CONFLICT/);
+});
 test('uninitialized settings cannot be implicitly inserted by the client',async()=>{
   const ctx=fixture(null),repository=ctx.create();
   await repository.load();
