@@ -1490,3 +1490,9 @@
   box-sizing:border-box;
  }
 }
+
+/* Keep the horizontally scrollable portal navigation inside the mobile page shell. */
+@media(max-width:850px){
+ .tl-reference-portal{overflow-x:clip;}
+ .tl-reference-portal .tl-reference-portal-links{min-width:0;max-width:100%;}
+}
