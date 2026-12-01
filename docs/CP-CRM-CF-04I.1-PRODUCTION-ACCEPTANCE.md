@@ -18,27 +18,19 @@ No gradient descent, backpropagation, training, retraining, fine-tuning, model p
 
 ## 2. M1 — Desktop Commander remote execution recovery
 
-**PASS — alternate authorized device is responsive.**
+**PARTIAL — initial command succeeded; subsequent remote calls are pending.**
 
-The previously used MacBook Pro command channel remained unavailable. Work was moved to the user's explicitly requested alternate device:
+The previously used MacBook Pro command channel remained unavailable at the start of this attempt. Work was moved to the user's explicitly requested alternate device:
 
 - Device: `Alexs-MacBook-Air.local`
 - Device ID: `73a206ff-f2d3-43cc-81f6-bdab034a89b2`
-- Device status at inspection: **Online**
+- Device registry status at the latest check: **Online**
 - Desktop Commander version: `0.3.4`
 - OS: macOS `27.2.1`
 - Architecture: Apple Silicon / arm64
 - Node runtime: `24.22.3`
 
-A harmless remote command completed successfully:
-
-```bash
-echo APSYNTRA_REMOTE_CHANNEL_OK
-hostname
-sw_vers
-```
-
-Actual output included:
+A harmless initial remote command completed successfully and returned:
 
 ```text
 APSYNTRA_REMOTE_CHANNEL_OK
@@ -46,7 +38,11 @@ Alexs-MacBook-Air.local
 ProductVersion: 27.2.1
 ```
 
-This establishes a working remote command channel on the Air. No changes were made to the MacBook Pro's agent or configuration.
+However, later `start_process` and `list_processes` calls remained pending and returned no result. The device registry continued to show Online, but its last-seen time became stale. The Online indicator is not sufficient to certify current command-channel responsiveness.
+
+Desktop Commander's Help Center searches for the pending remote-call issue returned no matching article. A support outcome was recorded as still blocked under case `f87a83bb-d792-4b6c-ac6e-d8d02fae10eb`.
+
+No changes were made to the MacBook Pro's agent or configuration, and no device permission or security setting was changed.
 
 ## 3. M2 — GitHub Support case #5084168
 
@@ -235,16 +231,16 @@ Thus, application revision `9692997` is the latest verified deployed application
 **NOT READY — GitHub Support determination and production FuelTrans lifecycle/cleanup remain open.**
 
 Verified:
-- M1: alternate Desktop Commander device command channel responsive.
 - M3: twelve core application routes inspected.
 - M4: 910 Order Intake records reconciled across active and archived views.
 - M5: FuelTrans mounted application content and session refresh verified.
 - M8: existing Cloudflare release and asset reconciliation evidence verified.
 
 Open:
-1. M2: actual human GitHub Support determination for case #5084168. Gmail searches for the exact case number and GitHub Support correspondence returned no messages; the Support portal route for the case returned page-not-found, and its virtual assistant returned a connection error.
-2. M6: production FuelTrans create/claim/escalate/resolve workflow through an interactive UI. The available Browser integration can read tabs but does not expose click/type controls. Chromium JavaScript execution is disabled and macOS Accessibility access was denied; neither protection was bypassed.
-3. M7: persistence/history verification and cleanup of the temporary FuelTrans QA record after M6. No new QA record was created, so no cleanup is claimed.
+1. M1: restore current command-channel responsiveness on Alexs-MacBook-Air.local; its initial harmless command passed, but later calls remained pending despite the device registry showing Online.
+2. M2: actual human GitHub Support determination for case #5084168. Gmail searches for the exact case number and GitHub Support correspondence returned no messages; the Support portal route for the case returned page-not-found, and its virtual assistant returned a connection error.
+3. M6: production FuelTrans create/claim/escalate/resolve workflow through an interactive UI. The available Browser integration can read tabs but does not expose click/type controls. Chromium JavaScript execution is disabled and macOS Accessibility access was denied; neither protection was bypassed.
+4. M7: persistence/history verification and cleanup of the temporary FuelTrans QA record after M6. No new QA record was created, so no cleanup is claimed.
 
 ## 11. Scope preservation and changes
 
@@ -261,4 +257,4 @@ Open:
 - No new application dependency or infrastructure.
 - Existing inference-only architecture remains unchanged; no training-related execution path or dependency introduced.
 
-**Disposition:** M1, M3, M4, M5, and M8 are verified. M2, the write-bearing portion of M6, and M7 remain open. CP-CRM-CF-04I.1 is not yet handoff-certified.
+**Disposition:** M3, M4, M5, and M8 are verified. M1 is partial; M2, the write-bearing portion of M6, and M7 remain open. CP-CRM-CF-04I.1 is not yet handoff-certified.
