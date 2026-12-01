@@ -119,7 +119,7 @@ jobs:
         run: node scripts/ws02d-b3-gotrue-disposable-acceptance.mjs
       - name: Verify CP-CRM-AUTH-MULTIDEVICE-01 independent three-device sessions
         env:
-          JWT_SECRET_FILE: $RUNNER_TEMP/ws02d-b3-ci-jwt-secret
+          JWT_SECRET_FILE: ${{ runner.temp }}/ws02d-b3-ci-jwt-secret
           GOTRUE_URL: http://127.0.0.1:9999
         run: node scripts/cp-crm-auth-multidevice-01-gotrue.mjs
 
