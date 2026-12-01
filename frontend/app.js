@@ -253,6 +253,8 @@ import {attendanceSnapshotOutcome,attendanceAuthFailure,attendanceClockError} fr
 import {signedMapPoints,mountTimeTrackerMaps,disposeTimeTrackerMaps,setTimeTrackerMapTheme,retryTimeTrackerMaps,toggleTimeTrackerMapFullscreen} from './time-tracker-map.js';
 import {inspectMySignedEffectiveAccess,sanitizeEffectiveAccessReport} from './signed-effective-access.js';
 import {RoleConfigurationClient} from './role-configuration-client.js';
+import {renderNativeLocalRoleEditor,planNativeLocalRoleChange} from './native-application-role-editor.js';
+import {nativeApplicationRoleAssignmentPersisted,writeNativeApplicationRoleAssignment} from './native-application-role-assignment.js';
 import {stagedProposalReadbackVerified} from './role-configuration-client.js';
 import {renderRoleConfiguration,ROLE_MODULE_OPTIONS} from './role-configuration-ui.js';
 import {mountRoleConfigurationMotion,stopRoleConfigurationMotion} from './role-configuration-visuals.js';
@@ -462,7 +464,7 @@ async function getSystemAdminClient(){
 let performanceProfileAbort=null;
 const startupCriticalPath=createStartupCriticalPath();
 const state={workspaceTransitionPending:false,workspaceTransitionTargetId:null,workspaceTransitionTargetName:'',performanceBusy:false,performanceReport:null,context:null,boardCatalogError:'',crmRoleSnapshot:null,workspaceRelationSnapshot:null,avatarMutationBusy:false,user:null,boards:[],archived:[],trashed:[],showArchived:false,showTrash:false,boardSearch:'',boardItemSearch:'',mrhTrackerFilters:{...MATERIAL_TRACKER_DEFAULT_FILTERS},mrhTrackerScope:'',mrhAddView:false,mrhAddBusy:false,groupEditId:null,groupEditBusy:false,inlineCell:null,inlineCellBusy:false,inlineAddBusy:false,row01Busy:false,row01Result:null,bulk02Busy:false,bulk02Result:null,bulk02Access:null,boardLifecycleBusy:false,columnOrderBusy:false,board:null,boardUi:null,boardPageBusy:false,boardPageError:'',issues:[],edit:false,boardManage:false,
-  view:'overview',boardId:null,tab:'items',fuelTrackSection:'dashboard',fuelTrackAnalyticsView:'fuel-price',fuelTrackAnalyticsRange:'all',fuelTrackAnalyticsMetric:'both',fuelTrackRequestFilters:{...FUELTRACK_REQUEST_FILTER_DEFAULTS},fuelTrackRequestScope:'',fuelTrackBackend:null,fuelTrackBackendBusy:false,fuelTrackBackendError:'',fuelTrackPreflight:null,fuelTrackPreflightBusy:false,fuelTrackPendingSubmission:null,fuelTrackReceiptLink:null,fuelTrackRefuelingDialog:null,fuelTrackActivity:null,fuelTrackActivityBusy:false,fuelTrackActivityError:'',fuelTrackActivityFilters:{...FUELTRACK_ACTIVITY_FILTER_DEFAULTS},loading:false,loadingIssues:false,frtFinance:null,frtFinanceBusy:false,frtFinanceView:'tracker',frtStatusFilter:'all',ttStandalone:false,frtStandalone:false,tlStandalone:false,fuelTrackStandalone:false,fuelTransStandalone:false,ttBoardGpsEligible:false,ttBoardAttendance:null,ttAttendance:null,ttOjtSelected:null,ttOjtSnapshot:null,ttOjtBusy:false,ttOjtError:'',ttOjtSuccess:'',ttOjtPending:false,ttClockPending:null,ttAutoClockoutBusy:false,ttAutoClockoutRunId:0,ttBusy:false,ttError:'',ttSuccess:'',ttClockCorrectionNotice:'',ttClockStage:'idle',ttGeoPromptVisible:false,ttGeoPermission:'unknown',ttGeoMessage:'',ttRunId:0,ttReportPeriod:'all',ttReportFilters:{...TT_REPORT_DEFAULT_FILTERS},ttCalendarMonth:'',ttCalendarSelectedDay:'',ttOtFilters:{...TT_OT_DEFAULT_FILTERS},ttOtManualVisibleCount:50,ttOtExpandedRequestIds:[],ttOtModalOpen:false,ttOtDraft:{},ttHoursWeekOffset:0,ttHoursMonth:'',ttHoursSelectedDay:'',ttTeam:null,ttTeamBusy:false,ttTeamError:'',ttTeamRunId:0,ttTeamFilters:{search:'',role:'All',layout:'list'},ttMonitor:null,ttMonitorHistory:[],ttMonitorBusy:false,ttMonitorError:'',ttMonitorRunId:0,ttLogGpsData:null,ttLogGpsBusy:false,ttLogGpsError:'',ttLogGpsErrorRecordId:'',ttLogGpsRunId:0,ttLogGpsCacheAt:0,ttLogExpandedIds:[],ttLogSelectedIds:[],ttLogAdminEditor:null,ttLogAdminDeleteConfirm:null,ttLogAdminBusy:false,ttLogAdminError:'',ttLogAdminSuccess:'',ttGpsData:null,ttGpsBusy:false,ttGpsError:'',ttGpsRunId:0,ttGpsCacheAt:0,ttGpsView:'map',ttGpsFilters:{},ttMapConsent:true,ttMapConsentIdentity:'',ttView:'clock',ttEmployeesSearch:'',ttEmployeesTab:'directory',ttEmployeesDepartment:'',ttOverviewFilters:{search:'',location:'all',department:'all',status:'all',sort:'newest'},ttLogFilters:{...TT_LOG_DEFAULT_FILTERS},frtFinanceDetail:null,frtFinanceDetailBusy:false,frtFinanceDetailId:null,frtFinanceDetailRevision:0,filter:'',error:null,authBusy:false,acceptance:null,acceptanceBusy:false,boardTtSignedResult:null,boardTtSignedBusy:false,pagesAcceptance:null,pagesBusy:false,nativeAcceptance:null,nativeBusy:false,foundationRows:[],foundationBusy:false,provisionBusy:false,foundationLog:[],foundationError:'',foundationTesting:false,foundationTestResult:null,securityBusy:false,securityResult:null,securityProgress:[],securityWriteBusy:false,securityWriteResult:null,frtSecurityBusy:false,frtSecurityResult:null,ci07Busy:false,ci07Result:null,ci07RunId:0,sec14Busy:false,sec14Result:null,sec14RunId:0,sec14DenialBusy:false,sec14DenialResult:null,sec14DenialRunId:0,sec07Busy:false,sec07Result:null,sec09Busy:false,sec09Result:null,sec09RunId:0,sec10Busy:false,sec10Result:null,sec10RunId:0,effectiveAccessBusy:false,effectiveAccessResult:null,effectiveAccessRunId:0,securityBoardsError:'',tradeLinkSetupBusy:false,tl03ReadBusy:false,tl03ReadResult:null,tl03ReadRunId:0,tl03RevokeArmed:false,tl03RevokedReport:null,ws01B2Busy:false,ws01B2Result:null,ws01B2RunId:0,ws02dB3Busy:false,ws02dB3Report:null,ws02dB3RunId:0,ws02dB3HttpsBusy:false,ws02dB3HttpsReport:null,ws02dB3HttpsRunId:0,ws02dB3RlsBusy:false,ws02dB3RlsReport:null,ws02dB3RlsRunId:0,ws02dB3HandoffPending:false,ws02dB3RevokeArmed:false,ws02dB3RevokedReport:null,b2QaBusy:false,b2QaReport:null,b2QaRunId:0,b4QaBusy:false,b4QaReport:null,b4QaRunId:0,phaseBDenialBusy:false,phaseBDenialReport:null,phaseBDenialRunId:0,tradeLinkSection:'overview',tradeLinkModuleRole:'',tradeLinkActivity:null,tradeLinkActivityBusy:false,tradeLinkActivityError:'',tradeLinkAnalytics:null,tradeLinkAnalyticsBusy:false,tradeLinkAnalyticsRunId:0,tradeLinkAnalyticsError:'',tradeLinkDraft:initialTradeLinkDraftView(),roleVerified:false,adminVerified:false,roleData:null,roleTab:'roles',roleBusy:false,roleError:'',userRoleData:null,userRoleSelected:null,userRoleSection:'applications',userRoleBoardSearch:'',userRoleBatchMode:false,userRoleBatchSelected:[],userRoleBatchMemberSearch:'',userRoleBatchIdentity:'',userRoleBatchScope:'module',userRoleBatchResource:'',userRoleBatchRole:'',userRoleBatchAction:'assign',userRoleBatchModulesSelected:[],userRoleBatchModuleRoles:{},userRoleNativeBatchResults:[],userRoleBusy:false,userRoleError:'',systemAdminData:null,systemAdminBusy:false,systemAdminError:''};
+  view:'overview',boardId:null,tab:'items',fuelTrackSection:'dashboard',fuelTrackAnalyticsView:'fuel-price',fuelTrackAnalyticsRange:'all',fuelTrackAnalyticsMetric:'both',fuelTrackRequestFilters:{...FUELTRACK_REQUEST_FILTER_DEFAULTS},fuelTrackRequestScope:'',fuelTrackBackend:null,fuelTrackBackendBusy:false,fuelTrackBackendError:'',fuelTrackPreflight:null,fuelTrackPreflightBusy:false,fuelTrackPendingSubmission:null,fuelTrackReceiptLink:null,fuelTrackRefuelingDialog:null,fuelTrackActivity:null,fuelTrackActivityBusy:false,fuelTrackActivityError:'',fuelTrackActivityFilters:{...FUELTRACK_ACTIVITY_FILTER_DEFAULTS},loading:false,loadingIssues:false,frtFinance:null,frtFinanceBusy:false,frtFinanceView:'tracker',frtStatusFilter:'all',ttStandalone:false,frtStandalone:false,tlStandalone:false,fuelTrackStandalone:false,fuelTransStandalone:false,ttBoardGpsEligible:false,ttBoardAttendance:null,ttAttendance:null,ttOjtSelected:null,ttOjtSnapshot:null,ttOjtBusy:false,ttOjtError:'',ttOjtSuccess:'',ttOjtPending:false,ttClockPending:null,ttAutoClockoutBusy:false,ttAutoClockoutRunId:0,ttBusy:false,ttError:'',ttSuccess:'',ttClockCorrectionNotice:'',ttClockStage:'idle',ttGeoPromptVisible:false,ttGeoPermission:'unknown',ttGeoMessage:'',ttRunId:0,ttReportPeriod:'all',ttReportFilters:{...TT_REPORT_DEFAULT_FILTERS},ttCalendarMonth:'',ttCalendarSelectedDay:'',ttOtFilters:{...TT_OT_DEFAULT_FILTERS},ttOtManualVisibleCount:50,ttOtExpandedRequestIds:[],ttOtModalOpen:false,ttOtDraft:{},ttHoursWeekOffset:0,ttHoursMonth:'',ttHoursSelectedDay:'',ttTeam:null,ttTeamBusy:false,ttTeamError:'',ttTeamRunId:0,ttTeamFilters:{search:'',role:'All',layout:'list'},ttMonitor:null,ttMonitorHistory:[],ttMonitorBusy:false,ttMonitorError:'',ttMonitorRunId:0,ttLogGpsData:null,ttLogGpsBusy:false,ttLogGpsError:'',ttLogGpsErrorRecordId:'',ttLogGpsRunId:0,ttLogGpsCacheAt:0,ttLogExpandedIds:[],ttLogSelectedIds:[],ttLogAdminEditor:null,ttLogAdminDeleteConfirm:null,ttLogAdminBusy:false,ttLogAdminError:'',ttLogAdminSuccess:'',ttGpsData:null,ttGpsBusy:false,ttGpsError:'',ttGpsRunId:0,ttGpsCacheAt:0,ttGpsView:'map',ttGpsFilters:{},ttMapConsent:true,ttMapConsentIdentity:'',ttView:'clock',ttEmployeesSearch:'',ttEmployeesTab:'directory',ttEmployeesDepartment:'',ttOverviewFilters:{search:'',location:'all',department:'all',status:'all',sort:'newest'},ttLogFilters:{...TT_LOG_DEFAULT_FILTERS},frtFinanceDetail:null,frtFinanceDetailBusy:false,frtFinanceDetailId:null,frtFinanceDetailRevision:0,filter:'',error:null,authBusy:false,acceptance:null,acceptanceBusy:false,boardTtSignedResult:null,boardTtSignedBusy:false,pagesAcceptance:null,pagesBusy:false,nativeAcceptance:null,nativeBusy:false,foundationRows:[],foundationBusy:false,provisionBusy:false,foundationLog:[],foundationError:'',foundationTesting:false,foundationTestResult:null,securityBusy:false,securityResult:null,securityProgress:[],securityWriteBusy:false,securityWriteResult:null,frtSecurityBusy:false,frtSecurityResult:null,ci07Busy:false,ci07Result:null,ci07RunId:0,sec14Busy:false,sec14Result:null,sec14RunId:0,sec14DenialBusy:false,sec14DenialResult:null,sec14DenialRunId:0,sec07Busy:false,sec07Result:null,sec09Busy:false,sec09Result:null,sec09RunId:0,sec10Busy:false,sec10Result:null,sec10RunId:0,effectiveAccessBusy:false,effectiveAccessResult:null,effectiveAccessRunId:0,securityBoardsError:'',tradeLinkSetupBusy:false,tl03ReadBusy:false,tl03ReadResult:null,tl03ReadRunId:0,tl03RevokeArmed:false,tl03RevokedReport:null,ws01B2Busy:false,ws01B2Result:null,ws01B2RunId:0,ws02dB3Busy:false,ws02dB3Report:null,ws02dB3RunId:0,ws02dB3HttpsBusy:false,ws02dB3HttpsReport:null,ws02dB3HttpsRunId:0,ws02dB3RlsBusy:false,ws02dB3RlsReport:null,ws02dB3RlsRunId:0,ws02dB3HandoffPending:false,ws02dB3RevokeArmed:false,ws02dB3RevokedReport:null,b2QaBusy:false,b2QaReport:null,b2QaRunId:0,b4QaBusy:false,b4QaReport:null,b4QaRunId:0,phaseBDenialBusy:false,phaseBDenialReport:null,phaseBDenialRunId:0,tradeLinkSection:'overview',tradeLinkModuleRole:'',tradeLinkActivity:null,tradeLinkActivityBusy:false,tradeLinkActivityError:'',tradeLinkAnalytics:null,tradeLinkAnalyticsBusy:false,tradeLinkAnalyticsRunId:0,tradeLinkAnalyticsError:'',tradeLinkDraft:initialTradeLinkDraftView(),roleVerified:false,adminVerified:false,roleData:null,roleTab:'roles',roleBusy:false,roleError:'',nativeRoleTab:'application',nativeRoleSnapshot:null,nativeRoleBusy:false,nativeRoleError:'',userRoleData:null,userRoleSelected:null,userRoleSection:'applications',userRoleBoardSearch:'',userRoleBatchMode:false,userRoleBatchSelected:[],userRoleBatchMemberSearch:'',userRoleBatchIdentity:'',userRoleBatchScope:'module',userRoleBatchResource:'',userRoleBatchRole:'',userRoleBatchAction:'assign',userRoleBatchModulesSelected:[],userRoleBatchModuleRoles:{},userRoleNativeBatchResults:[],userRoleBusy:false,userRoleError:'',systemAdminData:null,systemAdminBusy:false,systemAdminError:''};
 // A work plan is an unsaved, signed-scope draft until Clock In succeeds.
 const ttWorkNoteDraft=createTimeTrackerWorkNoteDraft();
 function timeTrackerWorkNoteScope(internId=''){
@@ -1273,8 +1275,7 @@ function sidebar(){
   applicationSection+
   (engineeringUi?sidebarNav('#/foundation','12-board foundation','foundation',active('foundation')):'')+
   (engineeringUi?sidebarNav('#/security','Access acceptance','security',active('security')):'')+
-  (state.adminVerified===true?'<div class="side-section sidebar-nav-section">Administration</div>'+
-   sidebarNav('#/role-configuration','Role Configuration','roles',active('role-configuration')):'')+
+  (state.adminVerified===true?'<div class="side-section sidebar-nav-section">Administration</div>':'')+
    sidebarNav('#/user-role-management','Teams','users',active('user-role-management'))+
   '<div class="side-section sidebar-nav-section">Account</div>'+
   sidebarNav('#/settings','Settings','settings',active('settings'))+
@@ -1371,24 +1372,62 @@ function currentNativeLocalRoleModule(){
     state.boards.some(board=>board.id===WORK_MANAGEMENT_BOARD_IDS.evaluation))return moduleId;
  return null;
 }
-function syncNativeLocalRoleButton(container){
- if(!container)return;
- const moduleId=currentNativeLocalRoleModule();
- const existing=container.querySelector('[data-action="native-local-roles"]');
- if(!moduleId){existing?.remove();return;}
- if(existing?.dataset.moduleId===moduleId)return;
- existing?.remove();
- const button=document.createElement('button');
- button.type='button';button.className='secondary';
- button.dataset.action='native-local-roles';button.dataset.moduleId=moduleId;
- button.textContent='Role Configuration';
- button.setAttribute('aria-label','Role Configuration for this application');
- button.setAttribute('aria-haspopup','dialog');
- container.querySelector('[data-action="logout"]')?.before(button);
+let nativeRoleModuleScope='';
+function nativeRoleTabPanel(moduleId){
+ const label=ROLE_MODULE_OPTIONS.find(([id])=>id===moduleId)?.[1]||moduleId;
+ if(state.nativeRoleBusy)return '<section class="aps-native-role-panel" aria-live="polite"><p>Loading application role configuration…</p></section>';
+ if(state.nativeRoleError)return '<section class="aps-native-role-panel" role="alert"><p>'+e(state.nativeRoleError)+'</p><button type="button" class="secondary" data-action="native-role-refresh">Retry</button></section>';
+ if(!state.nativeRoleSnapshot)return '<section class="aps-native-role-panel"><p>Open this tab to load the latest '+e(label)+' role assignments.</p><button type="button" class="secondary" data-action="native-role-refresh">Load role configuration</button></section>';
+ return '<section class="aps-native-role-panel"><div class="aps-native-role-panel-head"><div><h2>'+e(label)+' roles</h2><p>Changes apply only to this application. Existing access remains unchanged.</p></div><button type="button" class="secondary" data-action="native-role-refresh">Refresh</button></div><form data-native-role-form data-module-id="'+e(moduleId)+'">'+renderNativeLocalRoleEditor(state.nativeRoleSnapshot,moduleId,state.context?.user_id)+'<div class="aps-native-role-form-actions"><button type="submit" class="primary">Save application role</button></div></form></section>';
+}
+function renderNativeApplicationRoleTabs(applicationContent,moduleId){
+ const label=ROLE_MODULE_OPTIONS.find(([id])=>id===moduleId)?.[1]||moduleId;
+ const active=state.nativeRoleTab==='roles'?'roles':'application';
+ return '<div class="aps-native-application-tabs" data-native-role-module="'+e(moduleId)+'"><nav class="aps-native-application-tablist" role="tablist" aria-label="'+e(label)+' application tabs"><button type="button" role="tab" class="aps-native-application-tab" data-action="native-role-tab" data-tab="application" aria-selected="'+(active==='application')+'" aria-controls="native-application-panel">Application</button><button type="button" role="tab" class="aps-native-application-tab" data-action="native-role-tab" data-tab="roles" aria-selected="'+(active==='roles')+'" aria-controls="native-role-configuration-panel">Role Configuration</button></nav><section id="native-application-panel" role="tabpanel" class="aps-native-application-panel" '+(active==='application'?'':'hidden')+'>'+applicationContent+'</section><section id="native-role-configuration-panel" role="tabpanel" class="aps-native-application-panel" '+(active==='roles'?'':'hidden')+'>'+nativeRoleTabPanel(moduleId)+'</section></div>';
+}
+async function loadNativeRoleSnapshot(moduleId){
+ if(state.nativeRoleBusy)return;
+ const workspaceId=state.context?.workspace_id,actorId=state.context?.user_id;
+ if(!workspaceId||!actorId||currentNativeLocalRoleModule()!==moduleId)return;
+ state.nativeRoleBusy=true;state.nativeRoleError='';render();
+ try{
+  const actor=await auth.getVerifiedUser(),ctx=await db.context();
+  if(actor?.id!==actorId||ctx.user_id!==actorId||ctx.workspace_id!==workspaceId||currentNativeLocalRoleModule()!==moduleId||!(await roleConfig.adminVerified()))throw new ApiError('Application role configuration context changed. Refresh the application and try again.',403);
+  const snapshot=await userRoleManager.snapshot(workspaceId,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true});
+  const latest=await db.context();
+  if(!auth.isSignedIn||auth.userId!==actorId||latest.user_id!==actorId||latest.workspace_id!==workspaceId||currentNativeLocalRoleModule()!==moduleId)throw new ApiError('The signed application context changed while loading roles.',409);
+  state.nativeRoleSnapshot=snapshot;
+ }catch(error){state.nativeRoleError=errorMessage(error);}
+ finally{state.nativeRoleBusy=false;render();}
+}
+async function saveNativeRoleForm(form){
+ const moduleId=String(form.dataset.moduleId||'');
+ if(!moduleId||moduleId!==currentNativeLocalRoleModule()||state.nativeRoleBusy||!state.nativeRoleSnapshot)return;
+ const workspaceId=state.context?.workspace_id,actorId=state.context?.user_id,snapshot=state.nativeRoleSnapshot;
+ const target={moduleId,actorUserId:actorId,userId:String(form.elements.namedItem('member')?.value||''),role:String(form.elements.namedItem('role')?.value||'')};
+ let planned;try{planned=planNativeLocalRoleChange(snapshot,target);}catch(error){toast(errorMessage(error),true);return;}
+ if(!planned){toast('The selected application role is already current.');return;}
+ state.nativeRoleBusy=true;state.nativeRoleError='';render();
+ try{
+  const assertScope=async()=>{const actor=await auth.getVerifiedUser(),ctx=await db.context();if(actor?.id!==actorId||ctx.user_id!==actorId||ctx.workspace_id!==workspaceId||currentNativeLocalRoleModule()!==moduleId||!(await roleConfig.adminVerified()))throw new ApiError('Application role configuration context changed. No further change was attempted.',403);};
+  await assertScope();
+  const fresh=await userRoleManager.snapshot(workspaceId,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true});
+  const freshPlan=planNativeLocalRoleChange(fresh,target);
+  if(JSON.stringify(planned)!==JSON.stringify(freshPlan))throw new ApiError('The application membership changed since this tab was loaded. Refresh and review the current role.',409);
+  await assertScope();
+  await writeNativeApplicationRoleAssignment(userRoleManager,{workspaceId,userId:planned.userId,moduleId,role:planned.role,enabled:planned.enabled,expectedUpdatedAt:planned.expectedUpdatedAt,snapshot:fresh,operation:'role'});
+  const persisted=await userRoleManager.snapshot(workspaceId,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true});
+  if(!nativeApplicationRoleAssignmentPersisted(persisted,{userId:planned.userId,moduleId,role:planned.role,enabled:planned.enabled}))throw new ApiError('The role write was acknowledged, but refreshed application data did not confirm it. Refresh before retrying.',409);
+  await assertScope();state.nativeRoleSnapshot=persisted;toast('Application role saved and verified. Existing access remains unchanged.');
+ }catch(error){state.nativeRoleError=errorMessage(error);notice(error);}
+ finally{state.nativeRoleBusy=false;render();}
 }
 function shell(body){
  stopAuthVisuals();
  const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':state.view===EMPLOYEE_EVALUATION_SECTION?'Employee Evaluation':currentSidebarNavigation()==='talkbox'?'TalkBox':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'My boards':state.view==='fm1'?'FM1 Ticketing':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='role-configuration'?'Role Configuration':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
+ const roleModule=currentNativeLocalRoleModule();
+ if(roleModule!==nativeRoleModuleScope){nativeRoleModuleScope=roleModule||'';state.nativeRoleTab='application';state.nativeRoleSnapshot=null;state.nativeRoleError='';state.nativeRoleBusy=false;}
+ if(roleModule)body=renderNativeApplicationRoleTabs(body,roleModule);
  const identity=[state.context?.user_id,state.context?.workspace_id].join('|');
  const sidebarSignature=JSON.stringify([state.workspaceTransitionPending,state.roleVerified,state.adminVerified,state.boardCatalogError,name(),
   state.context?.profile?.platform_role,state.crmRoleSnapshot?.effectiveRole,state.crmRoleSnapshot?.materialAccess,
@@ -1437,24 +1476,6 @@ function shell(body){
  // Discard previously mounted tabs before relocating the freshly rendered, signed tab set.
  const shellElement=root.querySelector(':scope > .shell');
  const ojtTopActions=shellElement?.querySelector('.top-actions');
- syncNativeLocalRoleButton(ojtTopActions);
- const roleModule=currentNativeLocalRoleModule();
- const roleEntry=shellElement?.querySelector('[data-local-role-section]');
- if(roleEntry&&roleEntry.dataset.localRoleSection!==roleModule)roleEntry.remove();
- if(roleModule&&!shellElement?.querySelector('[data-local-role-section]')){
-  const content=shellElement?.querySelector('.main-content');
-  if(content){
-   const section=document.createElement('section');
-   section.className='section-header';
-   section.dataset.localRoleSection=roleModule;
-   section.setAttribute('aria-label','Application Role Configuration');
-   const heading=document.createElement('strong');heading.textContent='Role Configuration';
-   const launch=document.createElement('button');launch.type='button';launch.className='secondary';
-   launch.dataset.action='native-local-roles';launch.dataset.moduleId=roleModule;
-   launch.textContent='Manage application roles';launch.setAttribute('aria-haspopup','dialog');
-   section.append(heading,launch);content.before(section);
-  }
- }
  if(ojtTopActions&&!ojtTopActions.querySelector('[data-action="ojt-app-switch"]')&&currentAppOjtIdentity()){
   const switchButton=document.createElement('button');
   switchButton.type='button';switchButton.className='secondary';switchButton.dataset.action='ojt-app-switch';
@@ -12832,6 +12853,15 @@ async function action(name,button){
    },{submitLabel:'Save application role',successMessage:'Application role verified; access unchanged.',disableOnConflict:true,recoveryLabel:'Close and reopen role configuration'});
    break;
  }
+ case 'native-role-tab':{
+   const moduleId=currentNativeLocalRoleModule();if(!moduleId||state.nativeRoleBusy)break;
+   if(button.dataset.tab==='application'){state.nativeRoleTab='application';render();break;}
+   if(button.dataset.tab==='roles'){state.nativeRoleTab='roles';state.nativeRoleSnapshot=null;state.nativeRoleError='';void loadNativeRoleSnapshot(moduleId);}
+   break;
+ }
+ case 'native-role-refresh':{
+   const moduleId=currentNativeLocalRoleModule();if(moduleId&&!state.nativeRoleBusy){state.nativeRoleTab='roles';state.nativeRoleSnapshot=null;void loadNativeRoleSnapshot(moduleId);}break;
+ }
  case 'role-tab':{
    if(!state.adminVerified)return;
    const tab=button.dataset.tab;
@@ -14730,7 +14760,9 @@ root.addEventListener('keydown',event=>{
   event.preventDefault();trigger.click();
  }
 });
-root.addEventListener('submit',event=>{if(teamsController?.handleSubmit(event))return;},true);
+root.addEventListener('submit',event=>{
+ if(event.target.matches('[data-native-role-form]')){event.preventDefault();void saveNativeRoleForm(event.target);return;}
+if(teamsController?.handleSubmit(event))return;},true);
 resetOrderIntakeDrag=bindWorkflowDrag(root,{
  enabled:()=>state.view==='order-intake'&&orderIntakeRoute?.section==='workflow'&&!orderIntakeLifecycleBusy,
  findRow:id=>orderIntakeRead.read(orderIntakeScope())?.rows.find(row=>row.id===id),
