@@ -431,6 +431,9 @@ try{
  console.log('PASS booking payment verification and customer projection persist across modules');
 
  await modules.goto(base+'paseo/admin/payments');
+ // Wait for the initial server readback to hydrate the controlled recipient field
+ // before editing; a late initial read must not overwrite the test input.
+ await modules.waitForFunction(() => document.querySelector('#admin-qr-recipient-gcash')?.value==='Test Recipient');
  await modules.locator('#admin-qr-recipient-gcash').fill('Acceptance Recipient');
  await modules.locator('#admin-qr-image-gcash').setInputFiles({
    name:'test-qr.png',mimeType:'image/png',
@@ -508,6 +511,9 @@ try{
  await modules.getByRole('button',{name:'Add maintenance block'}).click();
  await modules.getByText(/The maintenance period could not be confirmed/).waitFor();
  await modules.goto(base+'paseo/admin/payments');
+ // Wait for the initial server readback to hydrate the controlled recipient field
+ // before editing; a late initial read must not overwrite the test input.
+ await modules.waitForFunction(() => document.querySelector('#admin-qr-recipient-gcash')?.value==='Acceptance Recipient');
  await modules.locator('#admin-qr-recipient-gcash').fill('Different Recipient');
  await modules.locator('#admin-qr-image-gcash').setInputFiles({
    name:'second-qr.png',mimeType:'image/png',
