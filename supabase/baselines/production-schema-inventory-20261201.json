@@ -1,0 +1,652 @@
+{
+  "artifact": "APSYNTRACRM production schema inventory",
+  "generated_at": "2026-12-01",
+  "source": {
+    "project_ref": "jtlusodorfnyzgyuewkz",
+    "project_name": "APSYNTRACRM",
+    "postgres": "17.6.1.165",
+    "region": "ap-southeast-2",
+    "method": "read-only PostgreSQL catalog queries through Supabase connection"
+  },
+  "scope": {
+    "schemas": [
+      "public",
+      "private",
+      "agt",
+      "dda"
+    ],
+    "rows_exported": false,
+    "credentials_exported": false,
+    "production_modified": false
+  },
+  "migration_history": {
+    "database_versions": 377,
+    "repository_sql_migration_files": 377,
+    "version_set_parity": true,
+    "first_repository_migration": "20260917142647_stage_g_m46_boards_backend_data_contract_recovery.sql",
+    "missing_prerequisite": "Stage G M45 baseline is not tracked in repository"
+  },
+  "inventory_counts": {
+    "relations_by_schema": {
+      "agt": {
+        "tables": 38,
+        "views": 4,
+        "sequences": 8,
+        "indexes": 79
+      },
+      "dda": {
+        "tables": 7,
+        "indexes": 12
+      },
+      "private": {
+        "tables": 73,
+        "sequences": 8,
+        "indexes": 139
+      },
+      "public": {
+        "tables": 126,
+        "views": 5,
+        "sequences": 17,
+        "indexes": 308
+      }
+    },
+    "routines": {
+      "agt": 59,
+      "dda": 9,
+      "private": 255,
+      "public": 553
+    },
+    "policies": {
+      "public": 108
+    }
+  },
+  "stage_g_m45_dependency_objects": {
+    "public_tables": [
+      {
+        "name": "profiles",
+        "row_security": true,
+        "columns": [
+          [
+            "id",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "email",
+            "text",
+            true,
+            null
+          ],
+          [
+            "display_name",
+            "text",
+            false,
+            null
+          ],
+          [
+            "platform_role",
+            "text",
+            true,
+            "'employee'::text"
+          ],
+          [
+            "status",
+            "text",
+            true,
+            "'active'::text"
+          ],
+          [
+            "created_at",
+            "timestamptz",
+            true,
+            "now()"
+          ],
+          [
+            "updated_at",
+            "timestamptz",
+            true,
+            "now()"
+          ],
+          [
+            "email_verified_at",
+            "timestamptz",
+            false,
+            null
+          ],
+          [
+            "avatar_path",
+            "text",
+            false,
+            null
+          ]
+        ],
+        "constraints": [
+          "profiles_pkey PRIMARY KEY (id)",
+          "profiles_id_fkey FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE",
+          "profiles_platform_role_check",
+          "profiles_status_check",
+          "profiles_avatar_path_owner_shape"
+        ],
+        "indexes": [
+          "profiles_pkey"
+        ]
+      },
+      {
+        "name": "workspaces",
+        "row_security": true,
+        "columns": [
+          [
+            "id",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "name",
+            "text",
+            true,
+            null
+          ],
+          [
+            "created_at",
+            "timestamptz",
+            true,
+            "now()"
+          ]
+        ]
+      },
+      {
+        "name": "work_boards",
+        "row_security": true,
+        "columns": [
+          [
+            "id",
+            "uuid",
+            true,
+            "gen_random_uuid()"
+          ],
+          [
+            "workspace_id",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "name",
+            "text",
+            true,
+            null
+          ],
+          [
+            "description",
+            "text",
+            true,
+            "''::text"
+          ],
+          [
+            "status",
+            "text",
+            true,
+            "'active'::text"
+          ],
+          [
+            "created_by",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "updated_by",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "created_at",
+            "timestamptz",
+            true,
+            "now()"
+          ],
+          [
+            "updated_at",
+            "timestamptz",
+            true,
+            "now()"
+          ],
+          [
+            "archived_at",
+            "timestamptz",
+            false,
+            null
+          ],
+          [
+            "trashed_at",
+            "timestamptz",
+            false,
+            null
+          ]
+        ],
+        "constraints": [
+          "work_boards_pkey",
+          "work_boards_workspace_id_fkey",
+          "work_boards_created_by_fkey",
+          "work_boards_updated_by_fkey",
+          "work_boards_name_check",
+          "work_boards_description_check",
+          "work_boards_status_check"
+        ],
+        "indexes": [
+          "work_boards_pkey",
+          "work_boards_workspace_status_idx"
+        ],
+        "triggers": [
+          "work_boards_realtime_change"
+        ]
+      },
+      {
+        "name": "work_board_groups",
+        "row_security": true,
+        "columns": [
+          [
+            "id",
+            "uuid",
+            true,
+            "gen_random_uuid()"
+          ],
+          [
+            "board_id",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "title",
+            "text",
+            true,
+            null
+          ],
+          [
+            "position",
+            "integer",
+            true,
+            "0"
+          ],
+          [
+            "created_at",
+            "timestamptz",
+            true,
+            "now()"
+          ],
+          [
+            "updated_at",
+            "timestamptz",
+            true,
+            "now()"
+          ],
+          [
+            "accent_color",
+            "text",
+            true,
+            "'#5b7cfa'::text"
+          ]
+        ]
+      },
+      {
+        "name": "work_board_items",
+        "row_security": true,
+        "columns": [
+          [
+            "id",
+            "uuid",
+            true,
+            "gen_random_uuid()"
+          ],
+          [
+            "board_id",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "group_id",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "title",
+            "text",
+            true,
+            null
+          ],
+          [
+            "status",
+            "text",
+            false,
+            "'not_started'::text"
+          ],
+          [
+            "assignee_id",
+            "uuid",
+            false,
+            null
+          ],
+          [
+            "due_date",
+            "date",
+            false,
+            null
+          ],
+          [
+            "notes",
+            "text",
+            true,
+            "''::text"
+          ],
+          [
+            "position",
+            "integer",
+            true,
+            "0"
+          ],
+          [
+            "archived_at",
+            "timestamptz",
+            false,
+            null
+          ],
+          [
+            "created_by",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "updated_by",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "created_at",
+            "timestamptz",
+            true,
+            "now()"
+          ],
+          [
+            "updated_at",
+            "timestamptz",
+            true,
+            "now()"
+          ]
+        ],
+        "constraints": [
+          "work_board_items_pkey",
+          "work_board_items_board_id_fkey",
+          "work_board_items_group_id_fkey",
+          "work_board_items_assignee_id_fkey",
+          "work_board_items_created_by_fkey",
+          "work_board_items_updated_by_fkey",
+          "work_board_items_title_check",
+          "work_board_items_notes_check",
+          "work_board_items_position_check"
+        ],
+        "indexes": [
+          "work_board_items_pkey",
+          "work_board_items_active_board_count_idx",
+          "work_board_items_assignee_idx",
+          "work_board_items_board_id_idx",
+          "work_board_items_board_position_id_idx",
+          "work_board_items_group_position_idx",
+          "work_board_items_match_status_idx",
+          "work_board_items_match_title_idx",
+          "work_board_items_search_prefix_idx",
+          "work_board_items_search_trgm_idx"
+        ],
+        "triggers": [
+          "work_board_items_realtime_change"
+        ]
+      },
+      {
+        "name": "work_board_item_updates",
+        "row_security": true,
+        "columns": [
+          [
+            "id",
+            "bigint",
+            true,
+            "GENERATED BY DEFAULT AS IDENTITY"
+          ],
+          [
+            "board_id",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "item_id",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "body",
+            "text",
+            true,
+            null
+          ],
+          [
+            "created_by",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "created_at",
+            "timestamptz",
+            true,
+            "now()"
+          ],
+          [
+            "updated_at",
+            "timestamptz",
+            true,
+            "now()"
+          ]
+        ],
+        "constraints": [
+          "work_board_item_updates_pkey",
+          "work_board_item_updates_board_id_fkey",
+          "work_board_item_updates_item_id_fkey",
+          "work_board_item_updates_created_by_fkey",
+          "work_board_item_updates_body_check"
+        ],
+        "indexes": [
+          "work_board_item_updates_pkey",
+          "work_board_item_updates_item_idx"
+        ],
+        "triggers": [
+          "work_board_item_updates_realtime_change"
+        ]
+      },
+      {
+        "name": "work_board_item_files",
+        "row_security": true,
+        "columns": [
+          [
+            "id",
+            "uuid",
+            true,
+            "gen_random_uuid()"
+          ],
+          [
+            "board_id",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "item_id",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "storage_path",
+            "text",
+            true,
+            null
+          ],
+          [
+            "file_name",
+            "text",
+            true,
+            null
+          ],
+          [
+            "mime_type",
+            "text",
+            true,
+            "'application/octet-stream'::text"
+          ],
+          [
+            "size_bytes",
+            "bigint",
+            true,
+            null
+          ],
+          [
+            "created_by",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "created_at",
+            "timestamptz",
+            true,
+            "now()"
+          ]
+        ],
+        "constraints": [
+          "work_board_item_files_pkey",
+          "work_board_item_files_board_id_fkey",
+          "work_board_item_files_item_id_fkey",
+          "work_board_item_files_created_by_fkey",
+          "work_board_item_files_file_name_check",
+          "work_board_item_files_size_bytes_check",
+          "work_board_item_files_storage_path_key"
+        ],
+        "indexes": [
+          "work_board_item_files_pkey",
+          "work_board_item_files_item_idx",
+          "work_board_item_files_storage_path_key"
+        ],
+        "triggers": [
+          "work_board_item_files_realtime_change"
+        ]
+      },
+      {
+        "name": "work_board_events",
+        "row_security": true,
+        "columns": [
+          [
+            "id",
+            "bigint",
+            true,
+            "GENERATED ALWAYS AS IDENTITY"
+          ],
+          [
+            "board_id",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "actor_id",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "event_type",
+            "text",
+            true,
+            null
+          ],
+          [
+            "message",
+            "text",
+            true,
+            null
+          ],
+          [
+            "entity_type",
+            "text",
+            false,
+            null
+          ],
+          [
+            "entity_id",
+            "text",
+            false,
+            null
+          ],
+          [
+            "payload",
+            "jsonb",
+            true,
+            "'{}'::jsonb"
+          ],
+          [
+            "created_at",
+            "timestamptz",
+            true,
+            "now()"
+          ]
+        ],
+        "constraints": [
+          "work_board_events_pkey",
+          "work_board_events_board_id_fkey",
+          "work_board_events_actor_id_fkey"
+        ],
+        "indexes": [
+          "work_board_events_pkey",
+          "work_board_events_board_idx"
+        ],
+        "triggers": []
+      }
+    ],
+    "captured_routines": [
+      {
+        "name": "public.ensure_default_workspace_membership()",
+        "purpose": "profiles AFTER INSERT trigger function",
+        "definition_captured": true
+      },
+      {
+        "name": "public.is_platform_admin(uuid)",
+        "purpose": "profile platform-admin predicate",
+        "definition_captured": true
+      },
+      {
+        "name": "public.work_board_realtime_broadcast_change()",
+        "purpose": "board change realtime trigger function",
+        "definition_captured": true
+      }
+    ],
+    "captured_policy": {
+      "table": "public.profiles",
+      "name": "profiles_self_or_admin_select",
+      "command": "SELECT",
+      "using": "id = auth.uid() OR is_platform_admin()"
+    }
+  },
+  "completeness": {
+    "status": "PARTIAL_CATALOG_INVENTORY_NOT_RESTORABLE_BASELINE",
+    "missing": "Full schema-only DDL for all 244 application tables, 876 routines, 108 policies, all constraints/indexes/triggers/types/extensions/grants and dependencies is not yet captured.",
+    "missing_relation_check": "The tracked M46 migration references public.work_board_access, but that relation did not appear in the current catalog result for the M45 dependency set. Resolve this discrepancy before authoring executable baseline SQL.",
+    "export_blocker": "Supabase CLI schema dump reached remote database but requires Docker for its pg_dump container; Docker daemon is unavailable on the authorized workstation.",
+    "next_step": "Use an approved remote pg_dump/schema-export endpoint or provision a supported managed export path; do not synthesize a runnable baseline from partial catalog metadata."
+  }
+}
