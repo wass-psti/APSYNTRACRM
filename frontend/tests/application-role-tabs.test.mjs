@@ -114,7 +114,7 @@ test('Tool Traceability uses its existing role editor from the application role 
   assert.match(app, /ttr-role-configuration-availability/);
 });
 
-test('role tabs remain responsive, keyboard visible, and compatible with the generated CSS bundle', () => {
+test('role tabs remain responsive, keyboard visible, and use a dedicated stylesheet', () => {
   const roleTabStyles = css;
   assert.ok(roleTabStyles.includes('min-height: 44px'));
   assert.ok(roleTabStyles.includes('overflow-x: auto'));
