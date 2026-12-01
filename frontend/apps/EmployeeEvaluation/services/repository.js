@@ -3,6 +3,7 @@ import {createActivityRepository} from '../../DailyDepartmentActivity/activity-r
 import {saveDepartment as buildDepartment} from '../../DailyDepartmentActivity/activity-model.js';
 import {employeeProfileInput,employeeProfilePatch} from '../domain/employee-profile.js';
 import {buildPeriodPatch,readPeriodSettings} from '../domain/period-settings.js';
+import {buildEvaluationV3Input} from '../domain/evaluation-write.js';
 const ROLES=['admin','supervisor','employee'];
 function requireEmployee(row, workspaceId) {
   if(!row||typeof row.id!=='string'||!row.id||row.workspace_id!==workspaceId||
@@ -101,6 +102,40 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
       return result;
     } finally {writing = false;}
   }
+  async function saveEvaluationV3(employeeId,fields,existingId=null) {
+    checkSession();
+    if(writing || !latest || !['management','team'].includes(latest.scope) || !latest.settings)
+      throw Error('Refresh the evaluation directory before saving.');
+    const source=latest;
+    const employee=source.employees.find(row=>row.id===employeeId);
+    const existing=existingId ? source.evaluations.find(row=>row.id===existingId) : null;
+    if(!employee || (existingId && !existing))throw Error('Select a verified evaluation record.');
+    const input=buildEvaluationV3Input({actor:source.actor,employee,
+      settings:source.settings,existing,fields});
+    writing=true;latest=null;
+    try {
+      const result=await api.rpc('employee_evaluation_save_v3',{p_input:input},
+        {requestKind:'mutation',retryUnauthorized:false});
+      checkSession();
+      if(!result || result.workspace_id!==workspaceId ||
+        result.employee_id!==employee.id || result.evaluator_id!==source.actor.id ||
+        result.period!==input.period || result.framework_key!==input.frameworkKey ||
+        result.criteria_version!==input.criteriaVersion || result.scoring_model!=='unweighted-v3' ||
+        result.status!==input.status || typeof result.id!=='string' ||
+        (existing ? result.id!==existing.id || result.revision!==existing.revision+1 :
+          result.revision!==1 || source.evaluations.some(row=>row.id===result.id)) ||
+        !Array.isArray(result.criteria_snapshot) ||
+        result.criteria_snapshot.length!==(input.frameworkKey==='staff-v3'?10:15) ||
+        result.employee_snapshot?.id!==employee.id ||
+        result.evaluator_snapshot?.id!==source.actor.id ||
+        !Number.isFinite(Number(result.overall_score)) ||
+        Number(result.overall_score)<0 || Number(result.overall_score)>5) {
+        throw Error('Unconfirmed versioned evaluation write. Refresh to reconcile.');
+      }
+      return result;
+    } finally {writing=false;}
+  }
+
   async function save(employee,values){
     checkSession();
     if(writing||latest?.scope!=='management')throw Error('Refresh the management directory before saving.');
@@ -217,5 +252,5 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
       return record;
     }finally{writing=false;}
   }
-  return {load,save,savePeriodSettings,loadPersonnel,linkPersonnel,assignDepartment,changeLinkedLifecycle,loadSharedDepartments,saveSharedDepartment};
+  return {load,save,saveEvaluationV3,savePeriodSettings,loadPersonnel,linkPersonnel,assignDepartment,changeLinkedLifecycle,loadSharedDepartments,saveSharedDepartment};
 }
