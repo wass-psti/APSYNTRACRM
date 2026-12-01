@@ -247,11 +247,6 @@ try {
   await assert.rejects(devices[2].auth.refresh());
   assert.equal(devices[2].auth.isSignedIn, false);
 
-  process.stdout.write(
-    "CP_CRM_AUTH_MULTIDEVICE_01_GOTRUE_PASS " +
-      "devices=3 sessions=3 concurrent_refresh=3 same_client_refresh_coalesced=YES " +
-      "local_logout_isolation=2 global_logout=all cleanup=pending\n",
-  );
 } finally {
   for (const device of devices) {
     try {
@@ -276,5 +271,7 @@ try {
 }
 
 process.stdout.write(
-  "CP_CRM_AUTH_MULTIDEVICE_01_CLEANUP_PASS temporary_identity=deleted sessions=0\n",
+  "CP_CRM_AUTH_MULTIDEVICE_01_GOTRUE_PASS " +
+    "devices=3 sessions=3 concurrent_refresh=3 same_client_refresh_coalesced=YES " +
+    "local_logout_isolation=2 global_logout=all cleanup=verified\n",
 );
