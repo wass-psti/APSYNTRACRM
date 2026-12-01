@@ -123,6 +123,32 @@ try{
  await page.locator('[data-ee-department]').selectOption('department:QA ONLY');
  assert.equal(await page.locator('[data-ee-grid] .ee-card').count(),1);
  assert.match(await page.locator('[data-ee-grid]').textContent(),/QA ONLY/);
+ // Configuration is management-only and never creates settings implicitly.
+ await page.evaluate(()=>{window.fixtureSupervisor=false;window.fixtureNonstandard=false;});
+ await page.getByRole('button',{name:'Refresh'}).click();
+ await page.getByRole('button',{name:'Configuration'}).click();
+ assert.match(await page.locator('[data-ee-configuration]').textContent(),/No evaluation settings record exists/);
+ assert.equal(await page.getByRole('button',{name:'Save evaluation period'}).count(),0);
+ assert.equal(await page.locator('[data-ee-configuration] .ee-criteria-list').first().locator('li').count(),10);
+ assert.equal(await page.locator('[data-ee-configuration] .ee-criteria-list').last().locator('li').count(),15);
+ await page.evaluate(()=>window.fixtureSettingsEnabled=true);
+ await page.getByRole('button',{name:'Refresh'}).click();
+ await page.getByLabel('Active period').fill('FY2027');
+ await page.getByLabel('Evaluation window').selectOption('Open');
+ await page.getByLabel('Grace period (days)').fill('2');
+ await page.getByRole('button',{name:'Save evaluation period'}).click();
+ await page.locator('[data-ee-write-status]').filter({hasText:'saved and confirmed'}).waitFor();
+ assert.equal(await page.getByLabel('Active period').inputValue(),'FY2027');
+ assert.equal(await page.getByLabel('Evaluation window').inputValue(),'Open');
+ await page.getByLabel('Departmental framework').selectOption('ML');
+ assert.match(await page.locator('[data-ee-configuration] .ee-criteria-list').first().textContent(),/Procurement Efficiency/);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+ await page.getByRole('button',{name:'Employee Directory'}).click();
+ await page.locator('.ee-card').first().waitFor();
+ await page.evaluate(()=>window.fixtureSupervisor=true);
+ await page.getByRole('button',{name:'Refresh'}).click();
+ assert.equal(await page.getByRole('button',{name:'Configuration'}).isVisible(),false);
+ console.log('PASS: configuration catalog, uninitialized guard, revisioned period save, reload, supervisor exclusion and mobile layout');
  assert.deepEqual(errors,[]);
  console.log('PASS: isolated signed-adapter simulation, search, filter, missing settings, mobile, dark theme, retry and stale-data removal');
 }finally{await browser.close();}
