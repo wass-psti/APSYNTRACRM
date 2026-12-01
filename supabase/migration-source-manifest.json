@@ -2646,6 +2646,13 @@
       "file": "20261201032022_cp_ee_crm_01b4_scoped_role_sync.sql",
       "bytes": 2882,
       "sha256": "ee110de9f890aa3633e3745b275c8af5eadf9ef5aefdba507d511af5760c86f0"
+    },
+    {
+      "version": "20261201051446",
+      "name": "cp_ee_crm_02a3_canonical_directory",
+      "file": "20261201051446_cp_ee_crm_02a3_canonical_directory.sql",
+      "bytes": 16533,
+      "sha256": "b9b1abe4b39155692ec7eac16a0f6174cdd9b306e612ca2a64d8622fe9b756a0"
     }
   ],
   "applied_only": [
