@@ -36,8 +36,11 @@ test('application role tab reuses existing signed snapshot, role editor, and ass
 test('native role editor remains application-scoped and never grants access as a side effect',()=>{
  const userId='22222222-2222-4222-8222-222222222222';
  const actorId='77777777-7777-4777-8777-777777777777';
- const snapshot={users:[{id:userId,name:'Example',email:'example@example.invalid',protected:false}],
-  moduleAssignments:[{userId,moduleId:'time-tracker',role:'Employee',enabled:true,updatedAt:'2026-11-20T10:00:00Z'}]};
+ const snapshot={workspaceId:'11111111-1111-4111-8111-111111111111',
+  users:[{id:userId,name:'Example',email:'example@example.invalid',protected:false,activeWorkspaceCount:1}],
+  boards:[],boardAssignments:[],moduleAssignments:[{userId,moduleId:'time-tracker',role:'Employee',enabled:true,updatedAt:'2026-11-20T10:00:00Z'}],
+  fueltransWorkspaceAvailable:true,frtWorkspaceAvailable:true,scopedSixAvailable:true,
+  charterWorkspaceAvailable:true,toolTraceabilityWorkspaceAvailable:true,workspaceScopedMrhAvailable:true};
  assert.equal(nativeRoleTargets(snapshot,'time-tracker',actorId).length,1);
  assert.equal(nativeRoleTargets(snapshot,'tool-traceability',actorId).length,0);
  assert.match(renderNativeLocalRoleEditor(snapshot,'time-tracker',actorId),/Change roles for this application only/);
