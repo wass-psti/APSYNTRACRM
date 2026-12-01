@@ -120,3 +120,27 @@ No database migration, production role mutation, new grant/revocation, RLS chang
 | Role edit/save/readback using nonproduction data | Pending isolated test branch and test fixture |
 
 No production role assignments, database migrations, application authorization rules, Cloudflare production deployments, API tokens, or GitHub secrets were changed during this recovery attempt. No model training or training-related execution path was introduced.
+
+
+## Architecture reconciliation against the latest main revision
+
+The subsequent CP-CRM-CF-04A work on `main` has now integrated direct Cloudflare API deployment into the existing `apsyntra-frontend.yml` validation job. Its runbook explicitly states that Cloudflare Workers Builds and the Cloudflare GitHub App repository connection are no longer required for production releases.
+
+Therefore, the earlier CP-TT-CRM-02A.1 sub-objectives to repair the Workers Builds GitHub App connection and establish a Workers Build are superseded by the current main-branch delivery architecture. Do not uninstall or reinstall the Cloudflare GitHub App as part of this initiative; doing so would add risk without helping the active pipeline.
+
+The active main-branch release sequence is now:
+
+1. Existing disposable PostgreSQL acceptance jobs.
+2. Frontend, role-management, Tool Traceability and browser regression checks.
+3. Exact Worker deployment dry run.
+4. Presence check for repository secret `CLOUDFLARE_API_TOKEN`.
+5. Direct deployment of the validated package to the existing `apsyntracrm` Worker.
+6. Hosted byte-for-byte verification and rollback on post-deployment failure.
+
+Latest main-branch run `46618582540` again failed before runner allocation. The six prerequisite jobs were marked failed with no steps; the frontend job was skipped because its prerequisites failed. Its check-run annotation repeats the account billing/spending-limit restriction.
+
+Read-only `gh secret list` currently shows `CF_WATCHDOG_PREVIEW_API_TOKEN` only. The production secret `CLOUDFLARE_API_TOKEN` is absent. The existing preview token is not a substitute for the production Worker credential.
+
+The production deployment credential must be a new Cloudflare token limited to the existing Worker `apsyntracrm`, stored as the GitHub Actions repository secret `CLOUDFLARE_API_TOKEN`. Creating and storing that credential is a security-sensitive change and has not been performed pending explicit approval.
+
+The current delivery architecture therefore has two independent activation prerequisites: GitHub Actions runner eligibility (GitHub Support ticket #5083672) and explicit authorization to create/store the Worker-scoped production token. No Workers Builds connection is required.
