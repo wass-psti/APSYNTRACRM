@@ -184,31 +184,39 @@ The script refuses to run unless the CI, localhost GoTrue, and disposable Postgr
 - No local repository clone or local development setup was used.
 - No gradient descent, backpropagation, training, retraining, fine-tuning, or model-parameter update mechanism was introduced or executed.
 
-## 5. Outstanding acceptance gates
+## 5. Acceptance status
 
-The implementation is not certified complete until the following are evidenced:
+- [x] Repository-level GitHub Actions re-enabled with explicit owner approval.
+- [x] Real disposable GoTrue/PostgreSQL three-device acceptance passed (run `46562239341`, source SHA `008d8bb09bfc44956466a85fb9d5719e452f3fce`).
+- [x] Temporary synthetic QA identity, sessions, and refresh-token records were deleted and verified absent.
+- [x] Latest mainline Employee Evaluation commits were synchronized into this branch without conflicts (merge commit `d92e1084be01aeab54603908ae14944562a629bb`, main parent `b4908c70164e6266ea5a3924bc6f848589682b88`).
+- [x] Three legacy frontend assertions were corrected to verify the intended local logout behavior.
+- [ ] Full frontend validation must pass on the current branch head.
+- [ ] Mainline merge must be verified.
+- [ ] Existing Cloudflare production delivery path must complete successfully.
+- [ ] Deployed application source must contain the local logout correction.
+- [ ] Hosted application assets and authentication entry points must remain functional.
+- [ ] Existing signed-in browser session must remain intact after deployment.
+- [ ] No production Auth setting or session may be modified during acceptance.
 
-- [ ] Full frontend CI passes, including all existing regression tests.
-- [ ] Disposable GoTrue/PostgreSQL three-device acceptance passes.
-- [ ] The temporary QA identity is deleted and its sessions are absent.
-- [ ] Mainline merge is verified.
-- [ ] The existing Cloudflare production delivery path completes successfully.
-- [ ] The deployed application source contains the local logout correction.
-- [ ] Hosted application assets and authentication entry points remain functional.
-- [ ] Existing signed-in browser session remains intact after deployment.
-- [ ] No production Auth setting or session was modified during acceptance.
+## 6. CI execution and recovery
 
-## 6. CI execution blocker
+The repository owner authorized repository-level Actions re-enablement on 2026-12-01. The setting is now verified as:
 
-At the latest repository inspection, GitHub's repository Actions permissions endpoint returned:
+`{"enabled":true,"allowed_actions":"all","sha_pinning_required":false}`
 
-`{"enabled":false,"sha_pinning_required":false}`
+Existing workflow defaults remain `default_workflow_permissions=read` and `can_approve_pull_request_reviews=false`. No workflow permission expansion, production secret change, or repository access-role change was made.
 
-The repository has zero registered self-hosted runners. The two manually dispatched validation runs (IDs `46557815990` and `46557820492`) remained queued with no jobs, and the PR check rollup exposed only the unrelated Supabase Preview check as skipped.
+The two manually dispatched acceptance workflows were able to start on GitHub-hosted runners after re-enablement:
 
-This is a repository-level Actions configuration issue, not a failed test result. The frontend validation workflow is configured for manual dispatch; the GoTrue workflow is configured for pull requests and manual dispatch. Neither has produced acceptance evidence while Actions are disabled.
+- GoTrue run `46562239341` completed successfully. Its logs contain `CP_CRM_AUTH_MULTIDEVICE_01_GOTRUE_PASS devices=3 sessions=3 concurrent_refresh=3 same_client_refresh_coalesced=YES local_logout_isolation=2 global_logout=all cleanup=verified`.
+- Frontend run `46562234926` completed with 4,254 passing tests, 3 failures, and 1 skipped test out of 4,258. All three failures were stale static assertions that expected the former unscoped sign-out or an obsolete mobile account-switch branch. The implementation behavior was not reverted. The assertions in `frontend/tests/auth-account-flows.test.mjs`, `frontend/tests/auth-experience.test.mjs`, and `frontend/tests/mobile-home-account-redesign.test.mjs` now verify the current explicit local-scope behavior.
 
-Re-enabling repository Actions would affect the repository's workflow execution capability beyond this implementation and could activate unrelated CI/CD or maintenance workflows. No repository Actions setting was changed. Explicit repository-owner authorization is required before enabling it. Once authorized, rerun both acceptance workflows against the current PR head SHA, require successful completion, then merge and verify the existing production delivery path.
+After those test-only corrections, main advanced with the Employee Evaluation foundation. The latest main commit `b4908c70164e6266ea5a3924bc6f848589682b88` was merged into the feature branch as `d92e1084be01aeab54603908ae14944562a629bb`; the merge had no reported conflicts. Final frontend and GoTrue acceptance must be tied to this current head before merging the authentication PR.
+
+Re-enablement caused the repository's existing pull-request path-filtered workflows to start for this PR. The inspected Material Sourcing 10B/10C, Workspace Invitation, Financial Workflow, TimeTracker, and Paseo workflows run unit/browser tests or disposable PostgreSQL fixtures. The frontend validation workflow builds and tests a local Cloudflare Workers runtime; it explicitly does not deploy production. The existing production Wrangler release remains a separate manual operation.
+
+This is no longer blocked by repository Actions configuration. Remaining work is the corrected full frontend rerun, current-head GoTrue confirmation, direct merge, and the separately controlled production delivery and hosted acceptance.
 
 ## 7. Current technical conclusion
 
