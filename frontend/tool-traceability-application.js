@@ -1,5 +1,5 @@
 import { createToolTraceabilityRepository } from './apps/ToolTraceability/repository.js?v=cp-native-access-split-01a';
-import { mountToolTraceability } from './apps/ToolTraceability/dashboard.js?v=cp-native-access-split-01a';
+import { mountToolTraceability } from './apps/ToolTraceability/dashboard.js?v=cp-crm-role-ui-01';
 
 // Native signed runtime; no fixture fallback.
 export {TOOL_TRACEABILITY_ROUTE} from './tool-traceability-route.js';
