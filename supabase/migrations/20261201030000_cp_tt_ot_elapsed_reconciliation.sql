@@ -83,8 +83,8 @@ BEGIN
  LOOP
   d:=pg_catalog.pg_get_functiondef(target::regprocedure);
   -- The candidate expression occurs in both the predicate and priority.
-  IF pg_catalog.cardinality(pg_catalog.string_to_array(d,old))
-     <>CASE WHEN old LIKE 's.threshold_at<=v_now%' THEN 3 ELSE 2 END THEN
+  IF (old LIKE 's.threshold_at<=v_now%' AND pg_catalog.cardinality(pg_catalog.string_to_array(d,old))<>3)
+     OR (old NOT LIKE 's.threshold_at<=v_now%' AND pg_catalog.cardinality(pg_catalog.string_to_array(d,old))<>2) THEN
    RAISE EXCEPTION 'Elapsed OT baseline drift: % / %',target,old USING ERRCODE='55000';
   END IF;
   EXECUTE pg_catalog.replace(d,old,replacement);

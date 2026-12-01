@@ -16,6 +16,7 @@ on:
       - "frontend/apps/TimeTracker/time-tracker-policy.js"
       - "supabase/migrations/20261201030000_cp_tt_ot_elapsed_reconciliation.sql"
       - "supabase/migrations/20261201040000_cp_tt_ot_attendance_reconciliation.sql"
+      - "supabase/migrations/20261201050000_cp_tt_ot_duration_edit_reconciliation.sql"
       - "supabase/tests/tt_elapsed_overtime_policy.integration.sql"
       - "supabase/tests/tt_ot_late_reconciliation.integration.sql"
       - "frontend/time-tracker-duration-overtime-policy.js"
@@ -49,6 +50,7 @@ on:
       - "frontend/apps/TimeTracker/time-tracker-policy.js"
       - "supabase/migrations/20261201030000_cp_tt_ot_elapsed_reconciliation.sql"
       - "supabase/migrations/20261201040000_cp_tt_ot_attendance_reconciliation.sql"
+      - "supabase/migrations/20261201050000_cp_tt_ot_duration_edit_reconciliation.sql"
       - "supabase/tests/tt_elapsed_overtime_policy.integration.sql"
       - "supabase/tests/tt_ot_late_reconciliation.integration.sql"
       - "frontend/time-tracker-duration-overtime-policy.js"
@@ -259,6 +261,7 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261201030000_cp_tt_ot_elapsed_reconciliation.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ../supabase/tests/tt_elapsed_overtime_policy.integration.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261201040000_cp_tt_ot_attendance_reconciliation.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ../supabase/migrations/20261201050000_cp_tt_ot_duration_edit_reconciliation.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ../supabase/tests/tt_manual_attendance_duration_ot_joint.integration.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ../supabase/tests/tt_ot_late_reconciliation.integration.sql
 
