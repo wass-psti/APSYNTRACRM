@@ -22,19 +22,37 @@ const snapshot={
 };
 test('employee requests expose cancellation but not reviewer controls, and escape reasons',()=>{
  const html=renderLeaveManager({...snapshot,can_review:false,requests:snapshot.requests.slice(0,1)},{tab:'requests'});
- assert.match(html,/Cancel/);
- assert.doesNotMatch(html,/Approve with Pay/);
+ assert.match(html,/data-status="Cancelled"/);
+ assert.doesNotMatch(html,/data-lrm-action="approve"/);
  assert.doesNotMatch(html,/<script>/);
  assert.match(html,/&lt;script&gt;/);
 });
 test('reviewers can decide other requests, never their own',()=>{
  const html=renderLeaveManager({...snapshot,can_review:true},{tab:'requests'});
- assert.equal((html.match(/Approve with Pay/g)||[]).length,1);
- assert.match(html,/Approve without Pay/);
+ assert.equal((html.match(/data-lrm-action="approve"/g)||[]).length,1);
+ const modal=renderLeaveManager({...snapshot,can_review:true},{tab:'requests',modal:{kind:'approve',id:'b'}});
+ assert.match(modal,/Approve with Pay/);
+ assert.match(modal,/Approve without Pay/);
  assert.match(html,/Reject/);
  assert.match(html,/Cancel/);
 });
 test('pending work days remain separate from used credits',()=>{
- const html=renderLeaveManager(snapshot,{tab:'profile'});
- assert.match(html,/<td>10<\/td><td>2<\/td><td>8<\/td><td>2<\/td>/);
+ const html=renderLeaveManager(snapshot,{tab:'balances',modal:{kind:'file'}});
+ assert.match(html,/<strong>8<\/strong> \/ 10 left/);
+ assert.match(html,/Pending requests do not deduct credits/);
+ assert.match(html,/name="reason" maxlength="2000" required/);
+});
+
+test('reference navigation contains four tabs and file modal is shared',()=>{
+ const html=renderLeaveManager({...snapshot,can_review:true},{modal:{kind:'file'}});
+ assert.equal((html.match(/data-lrm-action="tab"/g)||[]).length,4);
+ assert.match(html,/Leave Manager/);
+ assert.match(html,/<dialog/);
+ assert.match(html,/value="Myself" readonly/);
+ assert.doesNotMatch(html,/My Profile|User Guide/);
+});
+test('pending records do not inflate approved leave statistics',()=>{
+ const html=renderLeaveManager({...snapshot,can_review:true});
+ assert.match(html,/Approved this month<\/span><strong>0 days/);
+ assert.match(html,/Team availability<\/span><strong>100%/);
 });

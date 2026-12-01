@@ -30,7 +30,7 @@ const date=v=>v&&Number.isFinite(Date.parse(v))?
 const hrs=formatTimeTrackerDurationMs;
 const sections=[
  ['overview','Overview',true],['clock','Clock',true],['employees','Employees',true],['log','Log',true],
- ['ot','OT',true],['leave','Leave',true],['reports','Reports',true],['calendar','Calendar',true],
+ ['ot','OT',true],['leave','Leave Manager',true],['reports','Reports',true],['calendar','Calendar',true],
  ['hours','My Hours',true],['team','Team',true],
  ['monitor','Monitor',true],['gps','GPS',true]
 ];
@@ -800,7 +800,7 @@ export function renderTimeTrackerNative({
  }
  if(ojtMode&&result.ojtSharedReadUnavailable&&['log','reports','calendar','ot'].includes(selected))
   html+='<p class="tt-muted" role="status">Shared records are unavailable. Only verified personal attendance is available; refresh to retry.</p>';
- if(selected==='leave')html+='<section id="tt-lrm-host" class="tt-secondary-content" aria-label="Leave Request Manager"></section>';
+ if(selected==='leave')html+='<section id="tt-lrm-host" class="tt-secondary-content" aria-label="Leave Manager"></section>';
  if(selected==='overview'){
   html+=referencePage?renderReferenceOverview(result,now,overviewFilters):renderTimeTrackerOverview({
   overview:result.overview,access:result.access,now,filters:overviewFilters
