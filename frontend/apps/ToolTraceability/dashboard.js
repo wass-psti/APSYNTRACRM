@@ -26,12 +26,13 @@ export function mountToolTraceability(container, repository, { today } = {}) {
   let detailBusy = false;
   let canInspect = false;
   let capabilities = [];
+  let roleConfigurationAvailable = false;
   let rolePolicy = null;
   const visible = key => rolePolicy?.sections?.[key] !== false;
   const allowed = key => rolePolicy?.actions?.[key] !== false;
   root.innerHTML = `
     <header class="ttr-header"><div><h1>Tools &amp; Equipment Traceability</h1><p>Drag items from the catalog to build borrow requests</p></div>
-      <div class="ttr-actions"><button type="button" data-ttr-action="roles" hidden>Role Configuration</button><button type="button" data-ttr-action="my">My Requests</button><button type="button" data-ttr-action="refresh">Refresh</button></div></header>
+      <div class="ttr-actions"><button type="button" data-ttr-action="my">My Requests</button><button type="button" data-ttr-action="refresh">Refresh</button></div></header>
     <p class="ttr-mode" data-slot="mode"></p>
     <div class="ttr-metrics" data-section="dashboard" data-slot="metrics"></div>
     <div class="ttr-layout">
@@ -70,7 +71,9 @@ export function mountToolTraceability(container, repository, { today } = {}) {
   const management = createManagement({ root, repository, signal: abort.signal, refresh, isBusy:()=>busy, getSnapshot:()=>snapshot, policyAvailable:()=>!!rolePolicy, onNotice:message=>{slot('notice').textContent=message;} });
   action('add-personnel').addEventListener('click',()=>management.personnel(),options);
   action('add-catalog').addEventListener('click',()=>management.catalog(),options);
-  action('roles').addEventListener('click',()=>management.roles(),options);
+  root.addEventListener('ttr-role-configuration-open',()=>{
+    if (capabilities.includes('admin')) management.roles();
+  }, options);
   for (const category of CATEGORIES) {
     const option = element(doc, 'option', category);
     option.value = category;
@@ -375,8 +378,13 @@ export function mountToolTraceability(container, repository, { today } = {}) {
     for (const section of root.querySelectorAll('[data-section]')) section.hidden = !visible(section.dataset.section);
     action('add-personnel').hidden = !capabilities.includes('manage_personnel') || !allowed('add_personnel');
     action('add-catalog').hidden = !capabilities.includes('manage_tools') || !allowed('add_catalog');
-    action('roles').hidden = !capabilities.includes('admin');
     renderMetrics(); renderPeople(); renderCatalog(); renderDraft(); renderInspection(); renderLedger();
+    const available = capabilities.includes('admin');
+    root.dataset.roleConfigurationAvailable = String(available);
+    if (available !== roleConfigurationAvailable) {
+      roleConfigurationAvailable = available;
+      root.dispatchEvent(new Event('ttr-role-configuration-availability', { bubbles: true }));
+    }
   }
   async function refresh() {
     if (busy) return;
