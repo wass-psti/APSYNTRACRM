@@ -10,7 +10,7 @@ ALTER TABLE public.employee_evaluation_employees ADD CONSTRAINT employee_eval_dd
 
 -- Legacy free-text edits must not retain a stale canonical reference.
 CREATE FUNCTION public.employee_evaluation_clear_stale_department_v1() RETURNS trigger
-LANGUAGE plpgsql SET search_path='' AS $
+LANGUAGE plpgsql SET search_path='' AS $$
 BEGIN
  IF NEW.dda_department_id IS NOT NULL AND NEW.dda_department_id IS NOT DISTINCT FROM OLD.dda_department_id
  AND NEW.department IS DISTINCT FROM OLD.department
@@ -19,7 +19,7 @@ BEGIN
   NEW.dda_department_id:=NULL;
  END IF;
  RETURN NEW;
-END $;
+END $$;
 REVOKE ALL ON FUNCTION public.employee_evaluation_clear_stale_department_v1() FROM PUBLIC,anon,authenticated;
 CREATE TRIGGER employee_eval_clear_stale_department BEFORE UPDATE OF department ON public.employee_evaluation_employees
  FOR EACH ROW EXECUTE FUNCTION public.employee_evaluation_clear_stale_department_v1();
@@ -120,7 +120,7 @@ GRANT EXECUTE ON FUNCTION public.employee_evaluation_link_personnel_v1(uuid,uuid
 -- An explicit selection records the canonical ID and a point-in-time label.
 -- Renaming a DDA department does not rewrite historical employee labels.
 CREATE FUNCTION public.employee_evaluation_assign_department_v1(p_workspace_id uuid,p_employee_id uuid,p_expected_revision bigint,p_department_id text)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE u uuid:=auth.uid(); w uuid; old_row public.employee_evaluation_employees%ROWTYPE;
  saved public.employee_evaluation_employees%ROWTYPE; dep_name text;
 BEGIN
@@ -146,7 +146,7 @@ BEGIN
  'previousDepartmentId',old_row.dda_department_id,'previousDepartment',old_row.department,
  'departmentId',saved.dda_department_id,'department',saved.department,'supervisorId',old_row.supervisor_id));
  RETURN to_jsonb(saved)-'auth_user_id';
-END $;
+END $$;
 REVOKE ALL ON FUNCTION public.employee_evaluation_assign_department_v1(uuid,uuid,bigint,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.employee_evaluation_assign_department_v1(uuid,uuid,bigint,text) TO authenticated;
 COMMIT;
