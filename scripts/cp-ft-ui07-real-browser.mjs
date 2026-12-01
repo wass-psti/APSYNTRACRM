@@ -12,7 +12,7 @@ export async function verifyFuelTransTwoSessionBrowser({restPort,workspaceId,act
  const base='http://127.0.0.1:'+restPort;
  const boardId='77777777-7777-4777-8777-777777777777';
  const root=process.cwd();
- const browser=await chromium.launch({headless:true});
+ const browser=await chromium.launch({headless:true,...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{})});
  const contexts=[];
  const errors=[];
  async function openActor(actor,route,{viewport={width:1200,height:860},observe=null}={}){
@@ -87,17 +87,17 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
   await reporter.pick('input[name=stationId]').fill('TEST07');
   await reporter.pick('input[name=stationName]').fill('SYNTHETIC TEST STATION');
   await reporter.pick('#create-next').click();
-  await reporter.pick('select[name=category]').selectOption('POS Software Issue');
-  await reporter.pick('select[name=systemType]').selectOption({index:1});
-  await reporter.pick('select[name=priority]').selectOption('Medium');
+  // The native form renders these fields as visible choice buttons;
+  // their backing <select> elements are intentionally hidden.
+  await reporter.pick('.source-choice[data-choice-field="category"][data-choice-value="POS Software Issue"]').click();
+  await reporter.pick('.source-choice[data-choice-field="systemType"][data-choice-value="POS"]').click();
+  await reporter.pick('.source-choice[data-choice-field="priority"][data-choice-value="Medium"]').click();
   await reporter.pick('select[name=impactLevel]').selectOption({index:1});
   await reporter.pick('#create-next').click();
   await reporter.pick('input[name=title]').fill('Disposable browser-created POS incident');
   await reporter.pick('textarea[name=description]').fill('Isolated two-account browser test of a POS incident; no real station is affected.');
-  await reporter.pick('#create-next').click();
   await reporter.pick('select[name=reportingChannel]').selectOption({index:1});
-  await reporter.pick('#create-next').click();
-  await reporter.pick('#source-create-review').waitFor();
+  // Issue Details is the final stage; submit directly instead of expecting a removed review stage.
   await reporter.pick('#create-submit').click();
   await reporter.pick('.ft-detail-columns').waitFor({timeout:15000});
   const hash=new URL(reporter.page.url()).hash;

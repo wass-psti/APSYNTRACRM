@@ -173,3 +173,10 @@ test('reference split workspace omits duplicate board table and technical draft 
  assert.match(source,/state\.tradeLinkSection=tradeLinkRoute\.section/);
  assert.match(source,/loadBoard\(TRADELINK_BOARD_ID,'tradelink',tradeLinkRoute\.draftType,tradeLinkRoute\.editId,tradeLinkContext\)/);
 });
+
+test('mobile portal navigation scrolls inside the TradeLink shell without widening the page',()=>{
+ const css=readFileSync('frontend/tradelink-reference-ui.css','utf8');
+ assert.match(css,/@media\(max-width:850px\)\{\s*\.tl-reference-portal\{overflow-x:clip;\}/);
+ assert.match(css,/\.tl-reference-portal \.tl-reference-portal-links\{min-width:0;max-width:100%;\}/);
+ assert.match(css,/\.tl-reference-portal \.tl-reference-portal-links\{overflow-x:auto;flex-wrap:nowrap;max-width:100%\}/);
+});

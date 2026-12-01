@@ -68,6 +68,9 @@ try {
    {key:'paseo',href:'#/paseo',label:'Paseo de Lomboy'},
    {key:'order-intake',href:'#/order-intake',label:'Order Intake'},
    {key:'fueltrans',href:'#/fueltrans',label:'FuelTrans Support Portal'},
+   {key:'tool-traceability',href:'#/tool-traceability',label:'Tool Traceability'},
+   {key:'employee-evaluation',href:'#/employee-evaluation',label:'Employee Evaluation'},
+   {key:'material-sourcing',href:'#/material-sourcing',label:'Material Sourcing'},
    {key:'daily-department-activity',href:'#/daily-department-activity',label:'Daily Department Activity'}
   ];
   const labels = Object.fromEntries(links.map(link=>[link.key,link.label]));
@@ -152,6 +155,9 @@ try {
    ['#/paseo','paseo'],
    ['#/order-intake','order-intake'],
    ['#/fueltrans/ticket/123','fueltrans'],
+   ['#/tool-traceability','tool-traceability'],
+   ['#/employee-evaluation','employee-evaluation'],
+   ['#/material-sourcing','material-sourcing'],
    ['#/daily-department-activity','daily-department-activity']
   ];
   const routeResults = [];
@@ -171,7 +177,7 @@ try {
    routeResults.push({hash,selected,activeLinkCount:activeLinks.length});
   }
 
-  await traverse('back','#/fueltrans/ticket/123');
+  await traverse('back','#/material-sourcing');
   await traverse('forward','#/daily-department-activity');
   ensure(root.querySelector('.shell')===shellBefore,'history navigation replaced the shell');
 
@@ -234,7 +240,7 @@ try {
  });
 
  assert.deepEqual(pageErrors,[],'Chromium reported page errors');
- assert.equal(result.routeCases,10);
+ assert.equal(result.routeCases,13);
  assert.equal(result.backForward,'PASS');
  assert.equal(result.sameScopeShellRetained,true);
  assert.equal(result.sidebarCatalogRefreshPreservedScroll,true);

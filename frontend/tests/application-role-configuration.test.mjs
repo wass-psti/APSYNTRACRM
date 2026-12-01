@@ -4,8 +4,28 @@ import {readFileSync} from 'node:fs';
 import {registeredRoleName,registeredRoleNameMap} from '../registered-role-name.js';
 import {renderNativeLocalRoleEditor} from '../native-application-role-editor.js';
 import {MODULE_ROLE_OPTIONS,FUELTRANS_WORKSPACE_ROLES} from '../user-role-management.js';
+import {NATIVE_ACCESS_DEFAULTS,nativeRoleModuleForApplication} from '../native-access-policy.js';
 const id='12345678-1234-4234-8234-123456789abc';
 const ws='00000000-0000-4000-8000-000000000001';
+test('all twelve application role mappings resolve to supported module roles and defaults',()=>{
+ const applications={
+  timetracker:'time-tracker',fueltrack:'fueltrack-plus',tradelink:'tradelink',
+  toolbox:'toolbox-issues',talkbox:'toolbox-issues',frt:'fund-released-tracker',
+  fueltrans:'fueltrans',orders:'order-intake',tools:'tool-traceability',
+  materials:'material-request-hub',aims:'aps-aims',evaluation:'employee-eval',
+  charter:'charter-navigator'
+ };
+ for(const [applicationId,moduleId] of Object.entries(applications))
+  assert.equal(nativeRoleModuleForApplication({id:applicationId}),moduleId);
+ const moduleIds=[...new Set(Object.values(applications))].sort();
+ assert.equal(moduleIds.length,12);
+ assert.deepEqual(Object.keys(NATIVE_ACCESS_DEFAULTS).sort(),moduleIds);
+ for(const moduleId of moduleIds){
+  const options=moduleId==='fueltrans'?FUELTRANS_WORKSPACE_ROLES:MODULE_ROLE_OPTIONS[moduleId];
+  assert.ok(Array.isArray(options)&&options.length>0,moduleId+' has supported roles');
+  assert.ok(options.includes(NATIVE_ACCESS_DEFAULTS[moduleId]),moduleId+' default role is supported');
+ }
+});
 test('registered names are never replaced by UUIDs; signed workspace directory is required',()=>{
  assert.equal(registeredRoleName(id),'Registered name unavailable');
  assert.equal(registeredRoleName('  Registered Member  '),'Registered Member');
@@ -37,6 +57,10 @@ test('existing domain editors keep their role writes and use registered names in
  assert.match(fuel,/updateFuelTransMembership\(\{workspaceId:ws,userId:target.user_id,expectedUpdatedAt:target.updated_at,changes\}/);
  assert.match(host,/apsyntra_role_user_management_snapshot/);
  assert.match(tool,/repository.saveRole\(member,select.value\)/);
- assert.match(app,/section.dataset.localRoleSection=roleModule/);
+ assert.doesNotMatch(app,/section\.dataset\.localRoleSection=roleModule/);
+ assert.match(app,/shellElement\?\.querySelector\('\[data-local-role-section\]'\)\?\.remove\(\)/);
+ assert.match(app,/syncNativeLocalRoleButton\(ojtTopActions\)/);
+ assert.match(app,/case 'native-local-roles'/);
  assert.match(app,/currentNativeLocalRoleModule\(\)!==moduleId/);
+ assert.match(app,/sidebarNav\('#\/role-configuration','Role Configuration','roles'/);
 });

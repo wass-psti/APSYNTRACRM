@@ -216,6 +216,7 @@ import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
 import {FundTrackerNativeClient} from './fund-tracker-native.js';
 import {renderFundTrackerNative} from './fund-tracker-ui.js';
 import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,fundTrackerRecordHref} from './fund-tracker-application.js';
+import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js';
 import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js';
 import {isTimeTrackerHomeNoteRequired,createTimeTrackerWorkNoteDraft} from './time-tracker-offsite-note.js';
 import {mountTimeTrackerPixi,stopTimeTrackerPixi} from './time-tracker-pixi-scene.js';
@@ -1402,6 +1403,18 @@ function shell(body){
  disposeTimeTrackerMaps();
  const existing=root.querySelector(':scope > .shell');
  const reusable=existing&&shellIdentity===identity;
+ const existingLeave=existing?.querySelector('#tt-lrm-host');
+ const leaveRole=state.ttAttendance?.access?.moduleRole||'';
+ const preserveLeave=!!existingLeave&&reusable&&shellRoute===route&&
+  body.includes('id="tt-lrm-host"')&&state.view==='board'&&state.tab==='attendance'&&state.ttView==='leave'&&
+  auth.isSignedIn===true&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
+  state.ttAttendance?.status==='VERIFIED_READ'&&!isSharedOjtActor()&&existingLeave.dataset.lrmScopeRole===leaveRole;
+ // A sidebar replacement must not discard the relocated TimeTracker tab list.
+ if(preserveLeave&&shellSidebarSignature!==sidebarSignature){
+  const nav=existing.querySelector('.aps-sidebar .tt-navigation');
+  const application=existing.querySelector('.main-content .tt-application');
+  if(nav&&application)application.prepend(nav);
+ }
  const preserveDda=body===DDA_HOST_MARKUP&&reusable&&shellRoute===route&&
   auth.isSignedIn&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
   !!existing.querySelector('#dda-native-host');
@@ -1425,7 +1438,7 @@ function shell(body){
    breadcrumb:crumb,
    avatarMarkup:'<span data-avatar-initials aria-hidden="true">'+e(initials(name()))+'</span><img data-avatar-current alt="" hidden />',
    body,
-   preserveContent:preserveDda||preserveToolTraceability||preserveEmployeeEvaluation
+   preserveContent:preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveLeave
   });
   if(scrollPositions)restoreBoardGroupScroll(existing.querySelector('.main-content'),scrollPositions);
  }else{
@@ -1438,30 +1451,16 @@ function shell(body){
  const shellElement=root.querySelector(':scope > .shell');
  const ojtTopActions=shellElement?.querySelector('.top-actions');
  syncNativeLocalRoleButton(ojtTopActions);
- const roleModule=currentNativeLocalRoleModule();
- const roleEntry=shellElement?.querySelector('[data-local-role-section]');
- if(roleEntry&&roleEntry.dataset.localRoleSection!==roleModule)roleEntry.remove();
- if(roleModule&&!shellElement?.querySelector('[data-local-role-section]')){
-  const content=shellElement?.querySelector('.main-content');
-  if(content){
-   const section=document.createElement('section');
-   section.className='section-header';
-   section.dataset.localRoleSection=roleModule;
-   section.setAttribute('aria-label','Application Role Configuration');
-   const heading=document.createElement('strong');heading.textContent='Role Configuration';
-   const launch=document.createElement('button');launch.type='button';launch.className='secondary';
-   launch.dataset.action='native-local-roles';launch.dataset.moduleId=roleModule;
-   launch.textContent='Manage application roles';launch.setAttribute('aria-haspopup','dialog');
-   section.append(heading,launch);content.before(section);
-  }
- }
+ // Remove any legacy duplicate section from a reused shell. The header and
+ // dedicated sidebar Role Configuration entry remain the only launch points.
+ shellElement?.querySelector('[data-local-role-section]')?.remove();
  if(ojtTopActions&&!ojtTopActions.querySelector('[data-action="ojt-app-switch"]')&&currentAppOjtIdentity()){
   const switchButton=document.createElement('button');
   switchButton.type='button';switchButton.className='secondary';switchButton.dataset.action='ojt-app-switch';
   switchButton.textContent=currentAppOjtIdentity().name+' · Switch intern';switchButton.setAttribute('aria-label','Switch intern');
   ojtTopActions.querySelector('[data-action="logout"]')?.before(switchButton);
  }
- if(shellElement)syncTimeTrackerSidebar(shellElement,{enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',fresh:true});
+ if(shellElement)syncTimeTrackerSidebar(shellElement,{enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',fresh:!preserveLeave});
  syncSidebarLayout();
  const previousRoute=shellRoute;
  shellIdentity=identity;
@@ -2740,6 +2739,20 @@ function render(){
  else if(state.view==='tradelink')shell(renderTradeLinkRouteUnavailable(state.error));
  else if(state.view==='settings')shell(settingsPage());
  else shell(overview());
+ if(state.view==='board'&&state.tab==='attendance'&&state.ttView==='leave'){
+  const leaveHost=root.querySelector('#tt-lrm-host');
+  if(leaveHost){
+   const scope={userId:state.context?.user_id,workspaceId:state.context?.workspace_id};
+   const leaveRole=state.ttAttendance?.access?.moduleRole||'';
+   leaveHost.dataset.lrmScopeRole=leaveRole;
+   const isCurrent=()=>auth.isSignedIn===true&&auth.userId===scope.userId&&
+    state.context?.user_id===scope.userId&&state.context?.workspace_id===scope.workspaceId&&
+    !state.workspaceTransitionPending&&state.view==='board'&&state.tab==='attendance'&&
+    state.ttView==='leave'&&state.ttAttendance?.status==='VERIFIED_READ'&&!isSharedOjtActor()&&
+    (state.ttAttendance?.access?.moduleRole||'')===leaveRole;
+   if(isCurrent())void mountLeaveManager(leaveHost,{api:db,scope,isCurrent});
+  }
+ }
  if(state.view==='settings')root.querySelector('.settings-mobile-menu')?.insertAdjacentHTML('afterbegin',mobileAccountMarkup());
  if(state.view==='overview')void readMobileHomeClock();
  mountTradeLinkTabMotion(root);
@@ -11610,8 +11623,9 @@ async function action(name,button){
      state.ttAttendance?.status!=='VERIFIED_READ')return;
   const next=button.dataset.target;
   if(state.ttAttendance?.ojtRoster?.mode==='SHARED_LOGIN'&&
-   (!state.ttOjtSelected||state.ttOjtSnapshot?.internId!==state.ttOjtSelected.id||['employees','team','gps'].includes(next)))return;
-  if(!['overview','clock','employees','log','reports','calendar','ot','hours','team','monitor','gps'].includes(next))return;
+   (!state.ttOjtSelected||state.ttOjtSnapshot?.internId!==state.ttOjtSelected.id||['employees','team','gps','leave'].includes(next)))return;
+  if(!['overview','clock','employees','log','reports','calendar','ot','leave','hours','team','monitor','gps'].includes(next))return;
+  if(next==='leave'&&isSharedOjtActor())return;
   if(next==='gps'&&state.roleVerified!==true&&state.ttAttendance.access?.moduleRole!=='Supervisor')return;
   if(next==='team'&&state.roleVerified!==true)return;
   if(next==='employees'&&!canViewTimeTrackerEmployees(state.ttAttendance.access))return;
@@ -11622,6 +11636,7 @@ async function action(name,button){
   state.ttView=next;
   saveTimeTrackerViewPreference(timeTrackerViewStorage(),timeTrackerWorkNoteScope()||{},next);
   // Hydrate secondary views before displaying controls that require full signed data.
+  if(next==='leave'){render();break;}
   const requiresDetail=next!=='clock'&&state.ttAttendance?.ojtRoster?.mode!=='SHARED_LOGIN'&&state.ttAttendance?.clockOnly===true;
   // Show the destination immediately while its first complete signed data is fetched.
   if(requiresDetail&&['log','employees'].includes(next))render();
