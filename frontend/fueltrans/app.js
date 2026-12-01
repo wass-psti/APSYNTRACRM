@@ -1,7 +1,7 @@
 import {renderCreateTicketForm} from './create-ticket-view.js';
 import {renderBoardLoading} from '../board/presentation/loading.js';
 import {registeredRoleName} from '../registered-role-name.js';
-import {select,verifiedUser,signOut,clearSession,insertTicket,listTickets,countTickets,readTicket,readCollection,updateTicket,markNotificationRead,readBugDraftState,saveBugDraftState,readAllTicketsForSnapshot,countAllTicketsForSnapshot,updateFuelTransMembership,submitSharedIssue,readSharedIssues,triageSharedIssue,readTrustedTicketHistory,readFreshFuelTransMembership,readTicketDraftState,saveTicketDraftState,findActiveTicketDuplicates} from './supabase-client.js';
+import {select,verifiedUser,signOut,clearSession,insertTicket,listTickets,countTickets,readTicket,readCollection,updateTicket,markNotificationRead,readBugDraftState,saveBugDraftState,readAllTicketsForSnapshot,countAllTicketsForSnapshot,updateFuelTransMembership,submitSharedIssue,readSharedIssues,triageSharedIssue,readTrustedTicketHistory,readFreshFuelTransMembership,findActiveTicketDuplicates} from './supabase-client.js';
 import {canTransition,canClaim,canAcceptAssigned,canHandover,canArchive,canOperate,mayReadAdministration,buildChange} from './workflow-domain.js';
 import {FUELTRANS_ROLES,MEMBER_STATUSES,validateMembershipChange,usesCentralMembershipAccess,membershipFormAccess,canDelegate,buildDelegation} from './membership-domain.js';
 import {listEvidence,uploadEvidence,signedEvidenceUrl} from './storage-client.js';
@@ -15,17 +15,15 @@ import {parseReportWindow,applyReportWindow,reportWindowLabel} from './report-wi
 import {buildLifecycleExportWorkbook} from './lifecycle-export.js';
 import {buildClientSummaryPdfDefinition} from './report-pdf.js';
 import {SYSTEM_TYPES,normalizeQueueFilters,buildQueueFiltersQuery} from './queue-filters15.js';
-import {sourceOperationalInfo,validateSourceTicketDraft,buildSourceTicketRecord} from './ticket-create16.js';
-import {makeTicketDraft,normalizeTicketDraftState,isMeaningfulTicketDraft,sanitizeTicketDraft} from './ticket-draft17.js';
+import {validateSourceTicketDraft,buildSourceTicketRecord} from './ticket-create16.js';
 import {validateCreateEvidence,uploadCreatedTicketEvidence,creationEvidenceMessage} from './create-evidence18.js';
-import {buildStationHistoryQuery,projectStationHistory} from './station-lookup18.js';
 import {buildRecordedStationsQuery,projectRecordedStations,STATION_HISTORY_PAGE_SIZE} from './station-history03.js';
 import {parseStationSourceCsv,reconcileStationSource,stationReconciliationCsv,STATION_SOURCE_MAX_BYTES} from './station-source04.js';
 import {stationCandidateEvidence} from './station-evidence07.js';
 import {buildStationOwnerReviewPacket} from './station-owner-review08.js';
 import {stageStationRegistryLocally} from './station-staging08.js';
 import {buildUnsignedStationApprovalRequest} from './station-import-plan09.js';
-import {MAX_BATCH_STATIONS,validateBatchStations,stationTicketTitle,runSequentialTicketBatch,batchOutcomeMessage} from './batch-create19.js';
+import {validateBatchStations,stationTicketTitle,runSequentialTicketBatch,batchOutcomeMessage} from './batch-create19.js';
 import {reconcileUncertainTicket,validateUncertainReceipt} from './ticket-reconcile21.js';
 import {TICKET_DELETION_ROLES,executeSoftDelete,executeRestore} from './ticket-delete23.js';
 import {callTicketDeletionRpc} from './supabase-client.js';
@@ -308,8 +306,8 @@ async function details(id,revision){
 }
 function createForm(){
  const m=state.active;if(!canCreate(m)){say('Not allowed to create tickets.');return;}
- const forced=clientForMembership(m),localInfo=sourceOperationalInfo();
- layout(`${pageHeader('Create New Ticket','Submit a support request for station technical issues.')}<section class="panel source-create-panel">${renderCreateTicketForm({forced,localInfo})}${pendingTicketReconciliationPanel()}</section>`);
+ const forced=clientForMembership(m);
+ layout(`${pageHeader('Create New Ticket','Submit a support request for station technical issues.')}<section class="panel source-create-panel">${renderCreateTicketForm({forced})}${pendingTicketReconciliationPanel()}</section>`);
  bindPendingTicketReconciliation();
  const form=document.getElementById('ticket-form');let step=0;const stages=[...form.querySelectorAll('[data-create-stage]')];
  const clientSelect=form.elements.client;
@@ -323,76 +321,19 @@ function createForm(){
  };
  clientSelect.addEventListener('change',syncClientCards);
  syncClientCards();
- let batchStations=[];
- const batchList=form.querySelector('#batch-station-list'),batchStatus=form.querySelector('#batch-station-feedback'),batchAdd=form.querySelector('#batch-add-station');
- const batchSnapshot=()=>batchStations.map(s=>({stationId:s.stationId,stationName:s.stationName}));
- const drawBatch=()=>{batchList.replaceChildren();batchStations.forEach((s,i)=>{
-  const line=document.createElement('div');line.className='source-batch-row';
-  for(const [field,max,label] of [['stationId',120,'Station ID'],['stationName',160,'Station Name']]){
-   const wrap=document.createElement('label');wrap.textContent=`${label} ${i+2} *`;
-   const input=document.createElement('input');input.required=true;input.minLength=3;input.maxLength=max;input.value=s[field];input.setAttribute('aria-label',`${label} ${i+2}`);input.dataset.batchField=field;
-   input.addEventListener('input',()=>{batchStations[i][field]=input.value;form.dispatchEvent(new Event('input',{bubbles:true}));});wrap.append(input);line.append(wrap);
-  }
-  const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='Remove';remove.setAttribute('aria-label',`Remove station ${i+2}`);remove.onclick=()=>{batchStations.splice(i,1);drawBatch();form.dispatchEvent(new Event('change',{bubbles:true}));};line.append(remove);batchList.append(line);
- });batchAdd.disabled=batchStations.length>=MAX_BATCH_STATIONS-1;batchStatus.textContent=`${batchStations.length+1} station(s) selected. Each gets an independent ticket.`;};
- batchAdd.onclick=()=>{if(batchStations.length>=MAX_BATCH_STATIONS-1)return;batchStations.push({stationId:'',stationName:''});drawBatch();form.dispatchEvent(new Event('change',{bubbles:true}));};
- drawBatch();
- const stationHistoryStatus=form.querySelector('#station-history-status'),stationHistoryMatches=form.querySelector('#station-history-suggestions');
- form.querySelector('#find-station-history').onclick=async()=>{
-  const btn=form.querySelector('#find-station-history');if(btn.disabled||state.busy)return;
-  const client=forced||form.elements.client.value,stationId=form.elements.stationId.value.trim(),workspaceId=m.workspace_id;
-  btn.disabled=true;stationHistoryStatus.textContent='Searching previously recorded stations…';stationHistoryMatches.replaceChildren();
-  try{
-   const fresh=await readFreshFuelTransMembership(workspaceId,state.user.id);
-   const q=buildStationHistoryQuery({workspaceId,member:fresh,client,stationId});
-   const rows=await select('fueltrans_tickets',q);
-   if(!form.isConnected||viewRevision!==draftView||state.active?.workspace_id!==workspaceId||form.elements.stationId.value.trim()!==stationId||(forced||form.elements.client.value)!==client)return;
-   const matches=projectStationHistory(rows,{workspaceId,client,stationId});
-   stationHistoryStatus.textContent=matches.length?`${matches.length} previously recorded station entries. Select only after confirming the station is correct.`:'No matching stations found in visible ticket history. This does not validate a new station.';
-   for(const match of matches){const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent=`${match.stationId} — ${match.stationName}`;button.onclick=()=>{form.elements.stationId.value=match.stationId;form.elements.stationName.value=match.stationName;stationHistoryStatus.textContent='Historical station selected. Confirm the values before submission.';form.dispatchEvent(new Event('input',{bubbles:true}));};stationHistoryMatches.append(button);}
-  }catch(error){if(form.isConnected)stationHistoryStatus.textContent='Station lookup unavailable: '+error.message;}
-  finally{if(btn.isConnected)btn.disabled=false;}
- };
-
  const critical=form.querySelector('#critical-create-fields');const criticalInputs=[...critical.querySelectorAll('input,textarea')];
  const showCritical=()=>{const enabled=form.elements.priority.value==='Critical';critical.hidden=!enabled;for(const el of criticalInputs)el.required=enabled;};
  const evidencePicker=form.querySelector('#create-evidence-files');
  const selectedEvidence=()=>validateCreateEvidence(evidencePicker.files);
  evidencePicker.addEventListener('change',()=>{const el=document.getElementById('create-evidence-status');try{const files=selectedEvidence();el.textContent=files.length?`${files.length} file(s) selected, ${files.reduce((n,f)=>n+f.size,0)} bytes. Not uploaded yet.`:'No attachments selected.';}catch(error){el.textContent='Invalid selection: '+error.message;}});
- const readInput=()=>{const f=Object.fromEntries(new FormData(form));if(forced)f.client=forced;f.handoverFlag=form.elements.handoverFlag.checked;return f;};
+ const readInput=()=>{const f=Object.fromEntries(new FormData(form));if(forced)f.client=forced;f.handoverFlag=false;return f;};
  const syncStep=()=>{stages.forEach((stage,i)=>stage.hidden=i!==step);document.getElementById('source-step-progress').querySelectorAll('[data-stage-label]').forEach((label,i)=>{label.classList.toggle('current',i===step);label.querySelector('button').setAttribute('aria-current',i===step?'step':'false');});document.getElementById('create-back').disabled=step===0;document.getElementById('create-next').hidden=step===stages.length-1;document.getElementById('create-submit').hidden=step!==stages.length-1;document.getElementById('source-create-step-count').textContent=`Step ${step+1} of ${stages.length}`;};
- function review({quiet=false}={}){try{showCritical();const files=selectedEvidence();const v=validateSourceTicketDraft(readInput(),state.active);const allStations=validateBatchStations({stationId:v.stationId,stationName:v.stationName},batchSnapshot());for(const station of allStations)stationTicketTitle(v.name,station);const info=sourceOperationalInfo();document.getElementById('source-create-review').innerHTML=`<dl>${[['Client',v.client],['Stations',allStations.map(s=>`${s.stationId} — ${s.stationName}`).join('; ')],['System',v.systemType],['Priority',v.priority],['Impact',v.impactLevel],['Title',v.name],['Reporting channel',v.reportingChannel],['Estimated downtime',v.downtimeMinutes===null?'Unknown':`${v.downtimeMinutes} minutes`],['Operational shift',info.shift],['Issue details',v.details],['Creation attachments',files.length?`${files.length} selected; uploads happen after ticket creation`:'None']].map(([k,v])=>`<div><dt>${h(k)}</dt><dd>${h(v)}</dd></div>`).join('')}</dl>`;return true;}catch(err){document.getElementById('source-create-review').textContent='Complete the required fields to see the ticket summary.';if(!quiet)say(err.message);return false;}}
- // Checkpoint 17: isolated per-user/workspace persistence, compare-and-swap and explicit restore.
- const draftWorkspace=m.workspace_id,draftUser=state.user.id,draftView=viewRevision;
- let draftRev=0,savedDraft=null,draftLoaded=false,draftSaving=null,autoSaveTimer=null,draftDirty=false,draftSubmitted=false;
- const stillHere=()=>!draftSubmitted&&state.route==='create-ticket'&&state.active?.workspace_id===draftWorkspace&&state.user?.id===draftUser&&viewRevision===draftView&&form.isConnected;
- const draftStatus=document.getElementById('create-draft-status'),restoreDraft=document.getElementById('create-restore-draft'),discardDraft=document.getElementById('create-discard-draft');
- const updateDraftUI=()=>{restoreDraft.disabled=!savedDraft||!draftLoaded;discardDraft.disabled=!savedDraft||!draftLoaded;};
- const saveDraft=async(manual=false)=>{
-  if(!stillHere()||!draftLoaded||state.busy)return;
-  if(draftSaving){if(manual)await draftSaving;else return;}
-  const snapshot=readInput();
-  if(!isMeaningfulTicketDraft(snapshot)){if(manual)say('Enter a station, title or description before saving a draft.');return;}
-  const serialized=JSON.stringify(sanitizeTicketDraft(snapshot));
-  const draft=makeTicketDraft(snapshot,new Date().toISOString(),batchSnapshot());
-  draftSaving=(async()=>{const row=await saveTicketDraftState(draftWorkspace,draftUser,draftRev,draft);draftRev=row.revision;savedDraft=draft;draftDirty=false;})();
-  try{await draftSaving;if(stillHere()){draftStatus.textContent=`Private draft saved at ${new Date(draft.savedAt).toLocaleString()}.`;updateDraftUI();if(manual)say('Draft saved privately to your FuelTrans account.');}}
-  catch(error){if(stillHere()){draftStatus.textContent='Draft was not saved — '+error.message;say(error.message);}}
-  finally{draftSaving=null;if(stillHere()&&serialized!==JSON.stringify(sanitizeTicketDraft(readInput())))scheduleSave();}
- };
- function scheduleSave(){if(autoSaveTimer)clearTimeout(autoSaveTimer);autoSaveTimer=setTimeout(()=>{if(stillHere()&&draftLoaded&&!draftSaving)void saveDraft();},1800);}
- form.addEventListener('input',()=>{draftDirty=true;if(draftLoaded)scheduleSave();});
- form.addEventListener('change',()=>{draftDirty=true;if(draftLoaded)scheduleSave();});
- document.getElementById('create-save-draft').onclick=()=>void saveDraft(true);
- restoreDraft.onclick=()=>{if(!savedDraft||!draftLoaded)return;for(const [k,v] of Object.entries(savedDraft.form)){const el=form.elements.namedItem(k);if(!el)continue;if(el instanceof HTMLInputElement&&el.type==='checkbox')el.checked=v===true;else el.value=String(v??'');}batchStations=(savedDraft.batchStations||[]).map(s=>({...s}));drawBatch();step=0;showCritical();syncClientCards();syncStep();syncSubmission();draftDirty=false;draftStatus.textContent=`Restored private ticket draft saved ${new Date(savedDraft.savedAt).toLocaleString()}.`;say('Private draft restored. Verify details before submitting.');};
- discardDraft.onclick=async()=>{if(!draftLoaded||!savedDraft||state.busy)return;if(!confirm('Discard your saved private ticket draft? Current unsaved form input will remain.'))return;
-  if(autoSaveTimer)clearTimeout(autoSaveTimer);if(draftSaving)await draftSaving;
-  try{const row=await saveTicketDraftState(draftWorkspace,draftUser,draftRev,null);draftRev=row.revision;savedDraft=null;draftDirty=false;if(stillHere()){draftStatus.textContent='Saved draft discarded.';updateDraftUI();say('Saved private draft discarded.');}}
-  catch(err){if(stillHere())say('Discard failed: '+err.message);}
- };
- void (async()=>{try{const record=normalizeTicketDraftState(await readTicketDraftState(draftWorkspace,draftUser));if(!stillHere())return;draftRev=record.revision;savedDraft=record.draft;draftLoaded=true;draftStatus.textContent=savedDraft?`Saved draft available from ${new Date(savedDraft.savedAt).toLocaleString()}. Select Restore; unsaved input is not overwritten.`:'No saved private ticket draft.';updateDraftUI();if(draftDirty)scheduleSave();}catch(err){if(stillHere()){draftLoaded=false;draftStatus.textContent='Draft storage unavailable: '+err.message+' (no silent local fallback).';}}})();
+ // Capture creator context independently of the removed private draft controls.
+ const createWorkspace=m.workspace_id,createUser=state.user.id,createView=viewRevision;
+ let submitted=false;
+ const stillHere=()=>!submitted&&state.route==='create-ticket'&&state.active?.workspace_id===createWorkspace&&state.user?.id===createUser&&viewRevision===createView&&form.isConnected;
  const checkDuplicates=async(valid)=>{
-  const rows=await findActiveTicketDuplicates({workspaceId:draftWorkspace,client:valid.client,stationId:valid.stationId,systemType:valid.systemType});
+  const rows=await findActiveTicketDuplicates({workspaceId:createWorkspace,client:valid.client,stationId:valid.stationId,systemType:valid.systemType});
   if(!stillHere())throw Error('Form context changed during duplicate lookup.');
   return rows;
  };
@@ -403,17 +344,16 @@ function createForm(){
   let message='All required fields are complete. Ready to submit.',valid=false;
   try{
    const v=validateSourceTicketDraft(readInput(),state.active);
-   const stations=validateBatchStations({stationId:v.stationId,stationName:v.stationName},batchSnapshot());
+   const stations=validateBatchStations({stationId:v.stationId,stationName:v.stationName});
    for(const station of stations)stationTicketTitle(v.name,station);
    selectedEvidence();
    if([...form.elements].some(el=>el.willValidate&&!el.validity.valid))throw Error('Check the entered field values.');
    valid=true;
   }catch(error){message='Complete all required fields to enable submission. '+error.message;}
-  const pending=pendingUncertainTicket?.workspaceId===draftWorkspace&&pendingUncertainTicket?.userId===draftUser;
-  document.getElementById('create-submit').disabled=!valid||state.busy||draftSubmitted||pending;
-  document.getElementById('create-submit-status').textContent=pending?'Verify the previous uncertain submission before creating another ticket.':draftSubmitted?'Ticket submission has been processed.':state.busy?'Verifying and submitting ticket…':message;
+  const pending=pendingUncertainTicket?.workspaceId===createWorkspace&&pendingUncertainTicket?.userId===createUser;
+  document.getElementById('create-submit').disabled=!valid||state.busy||submitted||pending;
+  document.getElementById('create-submit-status').textContent=pending?'Verify the previous uncertain submission before creating another ticket.':submitted?'Ticket submission has been processed.':state.busy?'Verifying and submitting ticket…':message;
   document.getElementById('create-description-count').textContent=form.elements.description.value.length+' characters';
-  if(step===stages.length-1)review({quiet:true});
  }
  const navigate=(next)=>{step=Math.max(0,Math.min(stages.length-1,next));syncStep();syncSubmission();document.getElementById('create-heading-'+step).focus();};
  for(const button of document.querySelectorAll('[data-go-step]'))button.onclick=()=>navigate(Number(button.dataset.goStep));
@@ -422,39 +362,37 @@ function createForm(){
  document.getElementById('create-back').onclick=()=>navigate(step-1);
  document.getElementById('create-next').onclick=()=>navigate(step+1);
  showCritical();syncStep();syncSubmission();
- form.onsubmit=async e=>{e.preventDefault();if(step!==stages.length-1||state.busy||draftSubmitted)return;syncSubmission();if(document.getElementById('create-submit').disabled)return;
- if(pendingUncertainTicket?.workspaceId===draftWorkspace&&pendingUncertainTicket?.userId===draftUser){say('A previous ticket submission is uncertain. Use the read-only verification control; do not create another ticket yet.');return;}
- showCritical();if(!review())return;const submitInput=readInput(),submitBatch=batchSnapshot(),pendingEvidence=selectedEvidence();const btn=document.getElementById('create-submit');state.busy=true;syncSubmission();say('Verifying active FuelTrans membership and saving ticket…');try{
+ form.onsubmit=async e=>{e.preventDefault();if(step!==stages.length-1||state.busy||submitted)return;syncSubmission();if(document.getElementById('create-submit').disabled)return;
+ if(pendingUncertainTicket?.workspaceId===createWorkspace&&pendingUncertainTicket?.userId===createUser){say('A previous ticket submission is uncertain. Use the read-only verification control; do not create another ticket yet.');return;}
+ showCritical();const submitInput=readInput(),pendingEvidence=selectedEvidence();const btn=document.getElementById('create-submit');state.busy=true;syncSubmission();say('Verifying active FuelTrans membership and saving ticket…');try{
   const member=await readFreshFuelTransMembership(state.active.workspace_id,state.user.id);
   if(!canCreate(member))throw Error('Ticket creation access was revoked.');
   const valid=validateSourceTicketDraft(submitInput,member);
-  if(member.workspace_id!==draftWorkspace||state.user.id!==draftUser)throw Error('Ticket creator context changed.');
-  const stations=validateBatchStations({stationId:valid.stationId,stationName:valid.stationName},submitBatch);
+  if(member.workspace_id!==createWorkspace||state.user.id!==createUser)throw Error('Ticket creator context changed.');
+  const stations=validateBatchStations({stationId:valid.stationId,stationName:valid.stationName});
   for(const station of stations)stationTicketTitle(valid.name,station);
   const found=[];for(const station of stations)found.push(...await checkDuplicates({...valid,...station}));
-  if(found.length&&!confirm(`${found.length} potentially duplicate active ticket(s) detected for the selected stations. Proceed with sequential non-atomic creation?`)){say('Submission cancelled.');return;}
-  if(stations.length>1&&!confirm(`Create ${stations.length} tickets sequentially? Earlier confirmed tickets cannot be rolled back automatically if a later station fails.`)){say('Batch submission cancelled.');return;}
+  if(found.length&&!confirm(`${found.length} potentially duplicate active ticket(s) detected for the selected stations. Proceed with ticket creation?`)){say('Submission cancelled.');return;}
   const result=await runSequentialTicketBatch({stations,
    prepare:async(station)=>{
-    if(state.active?.workspace_id!==draftWorkspace||state.user?.id!==draftUser)throw Error('Creator workspace/identity changed.');
-    const current=await readFreshFuelTransMembership(draftWorkspace,draftUser);
+    if(!stillHere())throw Error('Creator workspace/identity or form context changed.');
+    const current=await readFreshFuelTransMembership(createWorkspace,createUser);
+    if(!stillHere())throw Error('Creator context changed during membership verification.');
     if(!canCreate(current))throw Error('FuelTrans creation access revoked during batch.');
     const entry=validateSourceTicketDraft({...submitInput,...station,title:stationTicketTitle(submitInput.title,station)},current);
     const id=crypto.randomUUID(),now=new Date().toISOString();
     return buildSourceTicketRecord(entry,current,state.user,{id,now});
    },insert:insertTicket,
-   onProgress:()=>{draftSubmitted=true;if(autoSaveTimer)clearTimeout(autoSaveTimer);},
+   onProgress:()=>{submitted=true;},
    afterInsert:async(saved)=>{
-    const evidence=await uploadCreatedTicketEvidence({workspaceId:draftWorkspace,ticketId:saved.id,files:pendingEvidence,upload:async(ws,id,file)=>{const live=await readFreshFuelTransMembership(ws,draftUser);if(!canCreate(live))throw Error('FuelTrans creation rights revoked.');return uploadEvidence(ws,id,file);}});
+    const evidence=await uploadCreatedTicketEvidence({workspaceId:createWorkspace,ticketId:saved.id,files:pendingEvidence,upload:async(ws,id,file)=>{const live=await readFreshFuelTransMembership(ws,createUser);if(!canCreate(live))throw Error('FuelTrans creation rights revoked.');return uploadEvidence(ws,id,file);}});
     return evidence.failed>0?creationEvidenceMessage(evidence):null;
    }});
   if(result.failure?.stage==='insert_uncertain'){pendingUncertainTicket=validateUncertainReceipt(result.failure.receipt);}
   const message=batchOutcomeMessage(result);
   if(result.confirmed.length){
-   if(draftSaving)await draftSaving.catch(()=>{});
-   if(!result.failure){try{if(draftLoaded){const cleared=await saveTicketDraftState(draftWorkspace,draftUser,draftRev,null);draftRev=cleared.revision;}}catch(error){console.warn('Saved ticket draft cleanup failed:',error.message);}}
    const saved=result.confirmed[result.confirmed.length-1];postCreateNotice={ticketId:saved.ticketId,message};say(message);location.hash=`ticket/${encodeURIComponent(saved.ticketId)}`;
-  }else{say(message);if(result.failure?.stage==='insert_uncertain'){draftSubmitted=true;btn.disabled=true;const wrapper=form.parentElement;wrapper.insertAdjacentHTML('beforeend',pendingTicketReconciliationPanel());bindPendingTicketReconciliation();}}
+  }else{say(message);if(result.failure?.stage==='insert_uncertain'){submitted=true;btn.disabled=true;const wrapper=form.parentElement;wrapper.insertAdjacentHTML('beforeend',pendingTicketReconciliationPanel());bindPendingTicketReconciliation();}}
 
  }catch(err){say(err.message);}finally{state.busy=false;if(btn.isConnected)syncSubmission();}};
 }

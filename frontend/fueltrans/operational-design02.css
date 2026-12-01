@@ -697,24 +697,12 @@
 .ft-main #ticket-form .source-choices-priority [data-choice-value="Critical"] {background:#fbe7e9;color:#b7212f}
 .ft-main #ticket-form .source-choice[aria-pressed="true"] {border-color:var(--create-accent);box-shadow:0 0 0 1px var(--create-accent);font-weight:700}
 .ft-main .source-create-panel :is(button,input,textarea,select,summary):focus-visible {outline:3px solid var(--create-accent);outline-offset:3px}
-.ft-main .source-create-panel details {margin:20px 0;padding:14px;border:1px solid var(--create-border);border-radius:8px;background:var(--create-subtle)}
-.ft-main .source-create-panel summary {cursor:pointer;font-size:.875rem;color:var(--create-text);font-weight:500}
-.ft-main .source-create-panel details[open]>summary {margin-bottom:16px}
-.ft-main .source-create-panel .source-draft-actions {margin:24px 0 0}
-.ft-main .source-create-panel .source-create-review dl>div {background:var(--create-surface);border-color:var(--create-border)}
-.ft-main .source-create-panel .source-create-review dd {color:var(--create-text)}
-.ft-main .source-create-panel .source-create-review dt {color:var(--create-muted)}
-.ft-main .source-create-panel .source-checkbox {display:flex;align-items:center;gap:10px;font-size:.875rem}
-.ft-main .source-create-panel .source-checkbox input {min-height:18px;width:18px;height:18px}
 .ft-main .source-evidence-picker input {border-style:dashed;padding:20px;max-width:100%}
 .ft-main .source-create-panel .source-evidence-picker {background:var(--create-subtle);border-color:var(--create-border)}
 .ft-main .source-create-panel .source-critical {background:var(--create-subtle);border-color:#d64d5a}
 .ft-main #create-description-help {display:flex;justify-content:space-between;gap:12px;font-weight:400}
 .ft-main #create-evidence-help,.ft-main #create-evidence-status {margin:0}
-.ft-main .source-submit-guidance {padding:14px;border:1px solid var(--create-border);border-radius:8px;background:var(--create-subtle);margin-top:24px}
 .ft-main #create-submit-status {font-size:.875rem;line-height:1.5;margin:0 0 10px}
-.ft-main .source-step-shortcuts {display:flex;flex-wrap:wrap;gap:8px}
-.ft-main .source-step-shortcuts button {font-size:.875rem}
 .ft-main .source-create-panel button.secondary {border:1px solid var(--create-border);background:var(--create-surface);color:var(--create-text)}
 .ft-main .source-create-nav {border:0;padding:0;margin-top:32px}
 .ft-main .source-create-nav button {min-height:48px;font-size:1rem}

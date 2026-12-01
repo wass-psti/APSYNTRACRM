@@ -92,6 +92,8 @@ try {
  await pick('#ticket-form').waitFor();
  assert.equal(await pick('[data-create-stage]').count(),3);
  assert.equal(await pick('#source-step-progress button').count(),3);
+ assert.equal(await pick('[data-go-step]').count(),3);
+ assert.equal(await pick('.source-create-panel details, .source-create-panel summary, [name=handoverFlag], [name=contactName], [name=contactPhone], [name=errorCode], .source-step-shortcuts').count(),0);
  assert.deepEqual(await pick('#source-step-progress button').allTextContents(),['1Client & Location','2Classification','3Issue Details']);
  for(const client of ['UNIOIL','ARAMCO','REPHIL','PETRON']){
   const logo=pick(`img[alt="${client} logo"]`);
@@ -149,27 +151,14 @@ try {
  await step(2);await gate(false);
  await step(1);await pick('[name=affectedTerminals]').fill('2');
  await step(2);await gate(true);
- // Batch and attachment constraints are also part of submission preflight.
- await step(0);await pick('.source-batch-stations summary').click();await pick('#batch-add-station').click();
- await step(2);await gate(false);
- await step(0);await pick('[aria-label="Station ID 2"]').fill('UNI-001');await pick('[aria-label="Station Name 2"]').fill('Duplicate Station');
- await step(2);await gate(false);
- await step(0);await pick('[aria-label="Remove station 2"]').click();
- await step(2);await gate(true);
+ // Attachment constraints remain part of submission preflight.
  await pick('#create-evidence-files').setInputFiles({name:'invalid.exe',mimeType:'application/octet-stream',buffer:Buffer.from('invalid')});await gate(false);
  await pick('#create-evidence-files').setInputFiles([]);await gate(true);
- await pick('.source-contact-details summary').click();
- await pick('[name=contactName]').fill('Station Reporter');await pick('[name=contactPhone]').fill('09123456789');
- await pick('[name=errorCode]').fill('POS-42');await pick('[name=handoverFlag]').check();
- await pick('.source-review-details summary').click();
- assert.match(await pick('#source-create-review').innerText(),/Airport Road/);
- // Save, edit, and restore without losing the now-required Category.
- await pick('.source-draft-actions summary').click();await pick('#create-save-draft').click();
- await page.waitForFunction(()=>globalThis.__draft?.form.category==='Station Assistance');
- await step(1);await choose('category','Deployment');
- await pick('#create-restore-draft').click();
- assert.equal(await pick('[name=category]').inputValue(),'Station Assistance');
+ // Values persist across freely navigable stages without draft storage.
+ await step(1);assert.equal(await pick('[name=category]').inputValue(),'Station Assistance');
+ await step(0);assert.equal(await pick('[name=stationName]').inputValue(),'Airport Road');
  await step(2);await gate(true);
+ assert.equal(await page.evaluate(()=>globalThis.__draft??null),null,'no hidden draft writes');
  await page.screenshot({path:join(artifacts,'step-3-ready-desktop.png'),fullPage:true});
  for(const theme of ['light','dark']){
   await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
@@ -201,11 +190,12 @@ try {
  assert.equal(created.ticket_number,null,'database still allocates ticket reference');
  assert.equal(created.payload.category,'Station Assistance');
  assert.equal(created.payload.priorityLevel,'Critical');
- assert.equal(created.payload.handoverFlag,true);
+ assert.equal(created.payload.handoverFlag,false);
+ assert.equal(created.payload.handoverFlaggedAt,null);
  assert.equal(created.payload.reportingChannel,'Phone Call');
- for(const value of ['Station Reporter','09123456789','POS-42','Affected Terminals/Lanes: 2','Est. Affected Transactions: 12'])assert.ok(created.payload.issueDetails.includes(value),value);
+ for(const value of ['Affected Terminals/Lanes: 2','Est. Affected Transactions: 12'])assert.ok(created.payload.issueDetails.includes(value),value);
  assert.deepEqual(pageErrors,[],'no browser errors');
- console.log('PASS: three steps, unrestricted empty/keyboard navigation, complete-form submit gating, critical/batch/evidence constraints, draft restore, all four logos, unchanged payload/preflight, and light/dark layouts at 1440/768/390/320px. Fixture only; no live writes.');
+ console.log('PASS: three steps, unrestricted empty/keyboard navigation, complete-form submit gating, critical/evidence constraints, absent legacy controls, in-form value persistence, all four logos, unchanged payload/preflight, and light/dark layouts at 1440/768/390/320px. Fixture only; no live writes.');
 } finally {
  await browser.close();
 }
