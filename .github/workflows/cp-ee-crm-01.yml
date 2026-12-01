@@ -12,6 +12,7 @@ on:
       - 'sql/cp-ee-crm-02a1-personnel-CANDIDATE-NOT-APPLIED.sql'
       - 'sql/tests/cp-ee-crm-02a1-personnel-acceptance.sql'
       - 'sql/cp-ee-crm-03-*-CANDIDATE-NOT-APPLIED.sql'
+      - 'sql/tests/cp-ee-crm-03-*.sql'
       - 'scripts/cp-ee-crm-02a2-concurrency.sh'
       - 'sql/tests/cp-ee-crm-01b3-role-compatibility.sql'
       - 'sql/cp-ee-crm-01b3-scoped-role-sync-CANDIDATE-NOT-APPLIED.sql'
@@ -30,6 +31,7 @@ on:
       - 'sql/cp-ee-crm-02a1-personnel-CANDIDATE-NOT-APPLIED.sql'
       - 'sql/tests/cp-ee-crm-02a1-personnel-acceptance.sql'
       - 'sql/cp-ee-crm-03-*-CANDIDATE-NOT-APPLIED.sql'
+      - 'sql/tests/cp-ee-crm-03-*.sql'
       - 'scripts/cp-ee-crm-02a2-concurrency.sh'
       - 'sql/tests/cp-ee-crm-01b3-role-compatibility.sql'
       - 'sql/cp-ee-crm-01b3-scoped-role-sync-CANDIDATE-NOT-APPLIED.sql'
@@ -194,3 +196,45 @@ jobs:
         run: bash scripts/cp-ee-crm-02a2-concurrency.sh "${{ job.services.postgres.id }}"
       - name: Candidate exact fingerprint
         run: sha256sum sql/cp-ee-crm-02a1-personnel-CANDIDATE-NOT-APPLIED.sql
+
+  versioned-scoring:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: employee_evaluation_v3_disposable
+        options: >-
+          --health-cmd "pg_isready -U postgres -d employee_evaluation_v3_disposable"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Original V3 catalog and closed first-period PostgreSQL acceptance
+        run: |
+          {
+            printf '%s\n' 'CREATE ROLE anon; CREATE ROLE authenticated;'
+            cat sql/cp-ee-crm-03-scoring-CANDIDATE-NOT-APPLIED.sql
+            cat sql/tests/cp-ee-crm-03-scoring-acceptance.sql
+            cat sql/tests/cp-ee-crm-03-period-bootstrap-acceptance.sql
+          } | docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d employee_evaluation_v3_disposable -v ON_ERROR_STOP=1
+      - name: Transactional V3 persistence and legacy weighted regression
+        run: |
+          {
+            printf '%s\n' 'BEGIN;'
+            cat sql/tests/cp-ee-crm-03-disposable-fixture.sql
+            sed -e 's/public\.employee_evaluation_/pg_temp.employee_evaluation_/g' \
+                -e 's/public\.workspace_members/pg_temp.workspace_members/g' \
+                -e 's/public\.current_workspace_id/pg_temp.current_workspace_id/g' \
+                -e 's/public\.has_module_access/pg_temp.has_module_access/g' \
+                -e 's/auth\.uid()/pg_temp.ee_test_uid()/g' \
+                sql/cp-ee-crm-03-scoring-CANDIDATE-NOT-APPLIED.sql \
+                sql/cp-ee-crm-03-versioned-persistence-CANDIDATE-NOT-APPLIED.sql
+            cat sql/tests/cp-ee-crm-03-versioned-persistence-acceptance.sql
+            printf '%s\n' "SELECT 'V3 persistence acceptance passed' AS result;" 'ROLLBACK;'
+          } | docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d employee_evaluation_v3_disposable -v ON_ERROR_STOP=1
