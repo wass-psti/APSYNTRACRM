@@ -625,3 +625,70 @@
 .ft-main .source-client-card[aria-pressed="true"]{
  background:#eaf2ff!important;color:#1455b8!important;border-color:#125ff0!important;
 }
+
+
+/* CP-FT-UI-10: three-stage ticket creation, supplied client logos and final-step gating. */
+.ft-main .source-create-panel{width:min(100%,1000px);max-width:1000px;margin-inline:auto;}
+.ft-main .source-step-progress{grid-template-columns:repeat(3,minmax(0,1fr));}
+.ft-main .source-step-progress li button{
+ display:block;width:100%;min-width:0;padding:0;border:0;border-radius:4px;
+ background:transparent;color:inherit;font:inherit;line-height:1.45;
+ text-align:center;white-space:normal;cursor:pointer;
+}
+.ft-main .source-step-progress li button:focus-visible{outline:2px solid var(--ft-blue,#2563eb);outline-offset:4px;}
+.ft-main .source-client-card{min-height:118px;gap:10px;background:var(--ft-surface,#fff);color:var(--ft-text,#334155);}
+.ft-main .source-client-card .source-client-logo{
+ display:block;width:min(100%,180px);height:48px;object-fit:contain;object-position:center;
+ background:transparent;border:0;border-radius:0;
+}
+.ft-main .source-client-card[aria-pressed="false"]{
+ background:var(--ft-surface,#fff)!important;color:var(--ft-text,#475569)!important;
+ border-color:var(--ft-border,#cbd5e1)!important;
+}
+.ft-main .source-client-card[aria-pressed="true"]{
+ background:var(--ft-selected,#eaf2ff)!important;color:var(--ft-blue,#1455b8)!important;
+ border-color:var(--ft-blue,#125ff0)!important;
+}
+.ft-main .source-quick-template{display:grid;gap:7px;}
+.ft-main .source-quick-template>span{font-size:11px;font-weight:400;}
+.ft-main .source-quick-template select:disabled{opacity:.8;cursor:not-allowed;}
+.ft-main .source-create-completion{
+ display:flex;align-items:center;justify-content:space-between;gap:16px;
+ margin-top:20px;padding:14px 16px;border:1px solid var(--ft-border,#d7e0ec);
+ border-radius:10px;background:var(--ft-surface-subtle,#f7f9fc);color:var(--ft-text,#24364f);
+}
+.ft-main .source-create-completion strong{font-size:13px;font-weight:700;}
+.ft-main .source-create-completion p{margin:4px 0 0;font-size:11px;}
+.ft-main .source-create-completion>[data-completion-state]{
+ flex:0 0 auto;padding:6px 10px;border:1px solid #e1a5a5;border-radius:999px;
+ background:#fff1f1;color:#a12b2b;font-size:11px;font-weight:700;
+}
+.ft-main .source-create-completion[data-ready="true"]>[data-completion-state]{
+ border-color:#8dd4ae;background:#eaf8ef;color:#187346;
+}
+.ft-main .source-create-review-shell{
+ margin-top:14px;padding:13px 15px;border:1px solid var(--ft-border,#d7e0ec);
+ border-radius:9px;background:var(--ft-surface,#fff);
+}
+.ft-main .source-create-review-shell>summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--ft-text,#263b5c);}
+.ft-main .source-create-review-shell .source-create-review{margin-top:12px;}
+.ft-main .source-create-safety-note{margin-top:14px;font-size:10px;line-height:1.5;}
+.ft-main .source-create-nav #create-submit:not(:disabled){
+ background:#16a34a!important;border-color:#16a34a!important;color:#fff!important;box-shadow:0 2px 5px #16a34a2b;
+}
+.ft-main .source-create-nav #create-submit:not(:disabled):hover{background:#15803d!important;border-color:#15803d!important;}
+.ft-main .source-create-nav #create-submit:disabled{
+ background:#e8edf3!important;border-color:#d6dee9!important;color:#91a0b5!important;
+ box-shadow:none!important;cursor:not-allowed;opacity:1;
+}
+@container fueltrans (max-width:690px){
+ .ft-main .source-create-panel{padding:18px 14px;}
+ .ft-main .source-step-progress li{padding-inline:3px;font-size:10px;}
+ .ft-main .source-step-progress li::before{width:27px;height:27px;}
+ .ft-main .source-create-completion{align-items:flex-start;flex-direction:column;gap:9px;}
+ .ft-main .source-create-nav{gap:8px;flex-wrap:wrap;}
+ .ft-main .source-create-nav #source-create-step-count{order:3;width:100%;text-align:center;}
+ .ft-main .source-create-nav #create-back,
+ .ft-main .source-create-nav #create-next,
+ .ft-main .source-create-nav #create-submit{min-width:0;flex:1 1 42%;}
+}

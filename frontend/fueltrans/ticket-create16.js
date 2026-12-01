@@ -1,5 +1,5 @@
 // Partial native conversion of src/generated/components/CreateTicketTab.jsx.
-// The original has five form stages. Native conversion now has batch stations,
+// The original conversion now uses a three-step wizard. It retains batch stations,
 // saved drafts, creation evidence and historical station suggestions. Rich text,
 // authoritative personnel and server-allocated FTS numbering remain incomplete.
 import {validateTicketForm,createTicketRecord} from './ticket-domain.js';
@@ -8,7 +8,7 @@ export {SYSTEM_TYPES};
 export const CATEGORIES=Object.freeze(['Station Assistance','POS Software Issue','Station Inquiry','POS L2','Deployment']);
 export const IMPACTS=Object.freeze(['Informational','Minor Degradation','Partial Service Interruption','Major Service Interruption','Complete Station Outage']);
 export const CHANNELS=Object.freeze(['Phone Call','Email or Message','Client Portal','Internal Monitoring','Walk-in Report']);
-export const SOURCE_CREATE_STEPS=Object.freeze(['Client & Location','Classification','Issue Details','Contact','Review']);
+export const SOURCE_CREATE_STEPS=Object.freeze(['Client & Location','Classification','Issue Details']);
 const optional=(value,max,label)=>{const v=String(value??'').trim();if(v.length>max)throw Error(`${label} is too long.`);return v;};
 function boundedCount(raw,max,label,{whole=false,positive=false}={}){
  const value=String(raw??'').trim();if(!value)return null;
