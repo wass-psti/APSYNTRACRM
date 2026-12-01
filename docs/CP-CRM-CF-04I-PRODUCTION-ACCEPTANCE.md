@@ -144,14 +144,16 @@ No direct SQL/service-role mutation is an acceptable substitute for the applicat
 Desktop Commander reports:
 - Device: `Informations-MacBook-Pro.local`
 - Device ID: `51c5350c-2bc4-43f2-ab26-eace0f810a55`
-- Status: **Offline**
-- Last seen: approximately five hours ago.
+- Latest observed status: **Online** (app version 0.3.4; last seen approximately three minutes before the latest check).
+- Remote calls to `get_config`, `list_processes`, `list_sessions`, and a read-only `start_process` command remained in **pending** state and did not return results. No second copy of those calls was submitted while their outcomes were uncertain.
 
-The official Desktop Commander Help Center states that an Offline device means its Remote agent is not running. The user must restart the agent on the Mac and keep its terminal open until it displays **Device ready**.
+The initial Offline condition was resolved at the device-list level. The remaining blocker is the Remote command channel not completing calls despite the Online indicator. The Help Center article for Offline devices does not explain this pending-call condition; no unsupported diagnosis is claimed.
 
-Official instructions: [Why can't Desktop Commander Remote find my computer?](https://desktopcommander.app/help/troubleshooting/remote-cant-find-computer)
+Official troubleshooting reference: [Why can't Desktop Commander Remote find my computer?](https://desktopcommander.app/help/troubleshooting/remote-cant-find-computer)
 
-For macOS, restart the existing agent using the setup command from [Connect your computer](https://desktopcommander.app/help/devices/connect-computer):
+If the device remains Online but remote calls continue to pend, the next diagnostic step is to inspect the existing Remote agent terminal and its diagnostic output on the Mac. Do not remove/re-pair the device or change its permissions as a workaround.
+
+For macOS, the setup command is documented at [Connect your computer](https://desktopcommander.app/help/devices/connect-computer):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wonderwhy-er/DesktopCommanderMCP/main/scripts/remote/remote-macos.sh | sh
