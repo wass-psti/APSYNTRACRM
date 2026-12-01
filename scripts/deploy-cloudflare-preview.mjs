@@ -1,4 +1,4 @@
-/** Cloudflare Workers Builds deployment entrypoint for the existing Watchdog production Worker. */
+/** Direct Cloudflare API deployment entrypoint for the existing Watchdog production Worker. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';

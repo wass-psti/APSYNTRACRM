@@ -152,7 +152,7 @@ jobs:
           BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable' >&2; exit 1; }
           CHROME_BIN="$BROWSER" node scripts/verify-cloudflare-responsive-browser.mjs "$base"
-      # Production delivery is manual through the existing Wrangler entrypoints.
+      # Production delivery runs below in this same validated main-branch job.
       # See docs/CP-CRM-MANUAL-WRANGLER-DEPLOYMENT.md.
       - name: Check shipped JavaScript syntax
         run: |
