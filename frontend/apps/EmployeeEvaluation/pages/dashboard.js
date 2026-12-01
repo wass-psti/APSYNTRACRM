@@ -41,27 +41,30 @@ export function mountEmployeeEvaluation(container,repository){
     if (saving || disposed || snapshot?.scope !== 'management') throw Error('Refresh the management view before saving.');
     saving = true;
     for (const key of ['refresh','add','personnel']) find(key).disabled = true;
-    let saved = null, error = null;
-    try {saved = await repository.savePeriodSettings(fields);} catch (cause) {error = cause;}
-    if (disposed) return;
-    const loaded = await refresh();
-    if (disposed) return;
-    let confirmed = false;
-    if (loaded && saved && snapshot.settings) {
-      try {
-        const persisted = readPeriodSettings(snapshot.settings);
-        const expected = readPeriodSettings(saved);
-        confirmed = ['revision','activePeriod','evaluationWindow','windowOpenDate',
-          'windowCloseDate','gracePeriodDays'].every(key=>persisted[key]===expected[key]);
-      } catch {confirmed = false;}
+    let saved = null, error = null, loaded = false;
+    try {
+      try {saved = await repository.savePeriodSettings(fields);} catch (cause) {error = cause;}
+      if (disposed) return;
+      loaded = await refresh();
+      if (disposed) return;
+      let confirmed = false;
+      if (loaded && saved && snapshot?.settings) {
+        try {
+          const persisted = readPeriodSettings(snapshot.settings);
+          const expected = readPeriodSettings(saved);
+          confirmed = ['revision','activePeriod','evaluationWindow','windowOpenDate',
+            'windowCloseDate','gracePeriodDays'].every(key=>persisted[key]===expected[key]);
+        } catch {confirmed = false;}
+      }
+      find('write-status').textContent = error ?
+        employeeWriteMessage(error) + (loaded ? ' Period refreshed; review current values.' : ' Refresh before retrying.') :
+        confirmed ? 'Evaluation period saved and confirmed after refresh.' :
+        'Period update not confirmed. Refresh and inspect current values before retrying.';
+      if (error) throw error;
+    } finally {
+      saving = false;
+      if (!disposed) for (const key of ['refresh','add','personnel']) find(key).disabled = false;
     }
-    find('write-status').textContent = error ?
-      employeeWriteMessage(error) + (loaded ? ' Period refreshed; review current values.' : ' Refresh before retrying.') :
-      confirmed ? 'Evaluation period saved and confirmed after refresh.' :
-      'Period update not confirmed. Refresh and inspect current values before retrying.';
-    saving = false;
-    for (const key of ['refresh','add','personnel']) find(key).disabled = false;
-    if (error) throw error;
   }
   function showView() {
     const management = snapshot?.scope === 'management';
