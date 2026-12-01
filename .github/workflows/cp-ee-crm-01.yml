@@ -4,7 +4,7 @@ on:
     paths:
       - 'frontend/apps/EmployeeEvaluation/**'
       - 'frontend/employee-evaluation-*.js'
-      - 'frontend/tests/employee-evaluation-foundation.test.mjs'
+      - 'frontend/tests/employee-evaluation-*.test.mjs'
       - 'frontend/tests/fixtures/employee-evaluation-preview*'
       - 'scripts/cp-ee-crm-01-browser.mjs'
       - 'sql/tests/cp-ee-crm-01b2-provisioning-rollback.sql'
@@ -21,7 +21,7 @@ on:
     paths:
       - 'frontend/apps/EmployeeEvaluation/**'
       - 'frontend/employee-evaluation-*.js'
-      - 'frontend/tests/employee-evaluation-foundation.test.mjs'
+      - 'frontend/tests/employee-evaluation-*.test.mjs'
       - 'frontend/tests/fixtures/employee-evaluation-preview*'
       - 'scripts/cp-ee-crm-01-browser.mjs'
       - 'sql/tests/cp-ee-crm-01b2-provisioning-rollback.sql'
@@ -52,7 +52,7 @@ jobs:
           for file in frontend/apps/EmployeeEvaluation/*/*.js; do node --check "$file"; done
           node --check frontend/employee-evaluation-host.js
           node --check frontend/employee-evaluation-application.js
-          node --test frontend/tests/employee-evaluation-foundation.test.mjs frontend/tests/global-search-native-apps.test.mjs frontend/tests/workspace-application-routing.test.mjs
+          node --test frontend/tests/employee-evaluation-*.test.mjs frontend/tests/global-search-native-apps.test.mjs frontend/tests/workspace-application-routing.test.mjs
           node scripts/verify-migration-source-manifest.mjs
       - name: Isolated Chromium acceptance
         run: |
