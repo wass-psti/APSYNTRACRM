@@ -36,7 +36,7 @@ jobs:
           for file in frontend/apps/EmployeeEvaluation/*/*.js; do node --check "$file"; done
           node --check frontend/employee-evaluation-host.js
           node --check frontend/employee-evaluation-application.js
-          node --test frontend/tests/employee-evaluation-foundation.test.mjs frontend/tests/global-search-native-apps.test.mjs
+          node --test frontend/tests/employee-evaluation-foundation.test.mjs frontend/tests/global-search-native-apps.test.mjs frontend/tests/workspace-application-routing.test.mjs
           node scripts/verify-migration-source-manifest.mjs
       - name: Isolated Chromium acceptance
         run: |
