@@ -1366,6 +1366,11 @@ function currentNativeLocalRoleModule(){
  const moduleId=nativeRoleModuleForApplication(route.application);
  if(!moduleId||moduleId==='tool-traceability')return null;
  if(route.application?.boardId&&state.view==='board'&&state.board?.board?.id===route.application.boardId)return moduleId;
+ if(moduleId==='time-tracker'&&state.ttStandalone)return moduleId;
+ if(moduleId==='fund-released-tracker'&&state.frtStandalone)return moduleId;
+ if(moduleId==='tradelink'&&state.tlStandalone)return moduleId;
+ if(moduleId==='fueltrack-plus'&&state.fuelTrackStandalone)return moduleId;
+ if(moduleId==='fueltrans'&&state.fuelTransStandalone)return moduleId;
  if(moduleId==='toolbox-issues'&&state.view==='talkbox')return moduleId;
  if(moduleId==='order-intake'&&state.view==='order-intake')return moduleId;
  if(moduleId==='employee-eval'&&state.view===EMPLOYEE_EVALUATION_SECTION&&
@@ -1447,13 +1452,15 @@ function syncApplicationRoleTabs(shellElement){
    launch.dataset.moduleId=moduleId;
   }
   rolePanel.append(heading,description,launch);
-  if(!content.id)content.id='application-role-application-'+moduleId;
-  content.setAttribute('role','tabpanel');
-  content.setAttribute('aria-label',label+' application');
-  content.tabIndex=0;
   content.before(nav);
   content.after(rolePanel);
  }
+ const label=nativeRoleApplicationLabel(moduleId);
+ if(!content.id||content.id.startsWith('application-role-application-'))
+  content.id='application-role-application-'+moduleId;
+ content.setAttribute('role','tabpanel');
+ content.setAttribute('aria-label',label+' application');
+ content.tabIndex=0;
  const active=state.applicationRoleTab==='roles'?'roles':'application';
  nav.replaceChildren();
  const tabDefinitions=[
