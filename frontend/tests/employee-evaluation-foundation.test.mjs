@@ -63,3 +63,19 @@ test('canonical existing board remains singular; candidate route not activated',
  assert.equal(nav.find(row=>row.id==='evaluation').href,'#/boards/'+WORK_MANAGEMENT_BOARD_IDS.evaluation);
  assert.equal(workspaceApplicationsForNavigation('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',[]).length,0);
 });
+
+test('supervisor team excludes self while personal history remains available',async()=>{
+ const supervisor={...employee,role:'supervisor'};
+ const subordinate={...second,supervisor_id:supervisor.id};
+ const own={...record,id:'own',employee_id:supervisor.id};
+ const context=fixture();
+ context.api.rpc=async name=>name.endsWith('my_snapshot')?
+   {schemaVersion:2,employee:supervisor,evaluations:[own]}:
+   {schemaVersion:2,actor:supervisor,employees:[supervisor,subordinate],evaluations:[record],settings:{}};
+ const snapshot=await createEmployeeEvaluationRepository(context).load();
+ assert.equal(snapshot.scope,'team');
+ assert.equal(directoryMetrics(snapshot).employees,1);
+ assert.deepEqual(filterEmployees(snapshot).map(row=>row.id),[subordinate.id]);
+ assert.equal(employeeHistory(snapshot,supervisor.id)[0].id,'own');
+ assert.equal(directoryMetrics({...snapshot,employees:[supervisor]}).employees,0);
+});

@@ -7,7 +7,8 @@ export function departmentLabel(id) {
   return DEPARTMENTS.find(department=>department.id===id)?.label || id || 'Unassigned';
 }
 export function activeEmployees(snapshot) {
-  return snapshot.employees.filter(employee=>employee.active===true);
+  return snapshot.employees.filter(employee=>employee.active===true &&
+    (snapshot.scope!=='team'||employee.id!==snapshot.actor.id));
 }
 export function filterEmployees(snapshot, search='', department='') {
   const query=search.trim().toLowerCase();

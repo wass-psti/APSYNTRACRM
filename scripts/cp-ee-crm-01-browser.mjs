@@ -33,6 +33,13 @@ try{
  await page.evaluate(()=>window.fixtureFailure=false);
  await page.getByRole('button',{name:'Refresh'}).click();
  await page.locator('.ee-card').first().waitFor();
+ await page.locator('[data-ee-department]').selectOption('');
+ await page.evaluate(()=>window.fixtureSupervisor=true);
+ await page.getByRole('button',{name:'Refresh'}).click();
+ await page.locator('[data-ee-own] .ee-card').waitFor();
+ assert.equal(await page.locator('[data-ee-grid] .ee-card').count(),1);
+ assert.match(await page.locator('[data-ee-own]').textContent(),/Fixture Admin/);
+ assert.equal(await page.locator('.ee-metric strong').first().textContent(),'1');
  assert.deepEqual(errors,[]);
  console.log('PASS: isolated signed-adapter simulation, search, filter, missing settings, mobile, dark theme, retry and stale-data removal');
 }finally{await browser.close();}

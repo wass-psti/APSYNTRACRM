@@ -33,7 +33,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Foundation and existing global search regression
         run: |
-          find frontend/apps/EmployeeEvaluation -name '*.js' -exec node --check {} \;
+          for file in frontend/apps/EmployeeEvaluation/*/*.js; do node --check "$file"; done
           node --check frontend/employee-evaluation-host.js
           node --check frontend/employee-evaluation-application.js
           node --test frontend/tests/employee-evaluation-foundation.test.mjs frontend/tests/global-search-native-apps.test.mjs
