@@ -96,10 +96,8 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
   await reporter.pick('#create-next').click();
   await reporter.pick('input[name=title]').fill('Disposable browser-created POS incident');
   await reporter.pick('textarea[name=description]').fill('Isolated two-account browser test of a POS incident; no real station is affected.');
-  await reporter.pick('#create-next').click();
   await reporter.pick('select[name=reportingChannel]').selectOption({index:1});
-  await reporter.pick('#create-next').click();
-  await reporter.pick('#source-create-review').waitFor();
+  // Issue Details is the final stage; submit directly instead of expecting a removed review stage.
   await reporter.pick('#create-submit').click();
   await reporter.pick('.ft-detail-columns').waitFor({timeout:15000});
   const hash=new URL(reporter.page.url()).hash;
