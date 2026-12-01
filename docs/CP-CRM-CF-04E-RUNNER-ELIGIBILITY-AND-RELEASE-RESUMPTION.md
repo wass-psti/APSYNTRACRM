@@ -5,6 +5,7 @@
 **Branch:** `main`  
 **Current main SHA at inspection:** `b3892604a5f856fdbb9dd87cccae4cebfd08f3d7`  
 **Latest automatic run:** [46630310668](https://github.com/wass-psti/APSYNTRACRM/actions/runs/46630310668)  
+**Additional manual dispatch:** [46630618220](https://github.com/wass-psti/APSYNTRACRM/actions/runs/46630618220)  
 **Support case:** [#5083672](https://help.github.com/ticket/personal/0/5083672)
 
 ## 1. Objective and recommended resolution
@@ -13,13 +14,15 @@ Restore GitHub-hosted runner allocation for the existing private repository with
 
 The evidence now shows an account-level Actions budget explicitly set to $0.00 with status "Usage blocked". GitHub Support must determine whether that budget state alone prevents jobs from using remaining included compute, whether included compute has been exhausted, or whether a separate account/payment eligibility hold exists. The UI and public documentation do not expose enough account-specific state to decide that safely.
 
-## 2. Current main and automatic workflow result
+## 2. Current main and workflow results
 
-The current main branch is:
+The current main branch at the time of the tests is:
 
 `b3892604a5f856fdbb9dd87cccae4cebfd08f3d7`
 
-This revision includes the merge of PR #1037. The normal `push` trigger automatically dispatched the existing workflow:
+This revision includes the merge of PR #1037. Two workflows were observed against that exact revision:
+
+### Automatic main push
 
 - Run: [46630310668](https://github.com/wass-psti/APSYNTRACRM/actions/runs/46630310668)
 - Event: `push`
@@ -28,9 +31,18 @@ This revision includes the merge of PR #1037. The normal `push` trigger automati
 - Conclusion: `failure`
 - Duration: approximately 3 seconds.
 
+### Manual workflow dispatch
+
+- Run: [46630618220](https://github.com/wass-psti/APSYNTRACRM/actions/runs/46630618220)
+- Event: `workflow_dispatch`
+- Branch: `main`
+- Head SHA: `b3892604a5f856fdbb9dd87cccae4cebfd08f3d7`
+- Conclusion: `failure`
+- Duration: approximately 5 seconds.
+
 ### Actual runner allocation
 
-All six PostgreSQL prerequisite jobs failed before any step was executed:
+Both runs show the same result. All six PostgreSQL prerequisite jobs failed before any step was executed:
 
 | Job | Runner ID | Runner name | Steps |
 |---|---:|---|---:|
@@ -41,7 +53,7 @@ All six PostgreSQL prerequisite jobs failed before any step was executed:
 | Authoritative board counts and scoped pagination (PostgreSQL 17) | 0 | Empty | 0 |
 | disposable-collaboration-postgres | 0 | Empty | 0 |
 
-The frontend job was skipped and had no runner. GitHub's check annotation again states:
+The frontend job was skipped and had no runner. GitHub's check annotation states:
 
 > The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings
 
@@ -91,7 +103,7 @@ The latest follow-up asks Support to answer:
 
 The request explicitly disallows a plan upgrade, a positive Actions budget, paid overage, disabling stop-usage behavior, and payment-method changes. Support is asked to escalate to the billing/Actions team with access to account-level runner eligibility.
 
-**Result:** A customer follow-up was successfully posted and verified in the existing ticket. This is not a GitHub Support determination.
+**Result:** Customer follow-ups were successfully posted and verified in the existing ticket. This is not a GitHub Support determination.
 
 ## 5. Production credential and asset state
 
