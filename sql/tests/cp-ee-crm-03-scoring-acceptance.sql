@@ -65,6 +65,12 @@ BEGIN
   EXCEPTION WHEN SQLSTATE '22023' THEN NULL;
   END;
   IF public.employee_evaluation_score_v3('staff-v3','ENG','{"attendance":3,"teamwork":4}',false) IS DISTINCT FROM 3.50 THEN RAISE EXCEPTION 'draft mean failed'; END IF;
+  IF public.employee_evaluation_score_v3('staff-v3','ENG','{"tech_competence":5,"fieldwork":5,"documentation":5,"team_client":5,"initiative":5,"attendance":4,"compliance":4,"teamwork":4,"communication":4,"problem_solving":4}'::jsonb,true) IS DISTINCT FROM 4.50 THEN
+    RAISE EXCEPTION '10 criterion 45/10 rounding failed';
+  END IF;
+  IF public.employee_evaluation_score_v3('leadership-v3',NULL,'{"leadership":4,"delegation":4,"development":4,"planning":4,"decision_making":4,"problem_solving":4,"compliance":4,"documentation":3,"team_output":3,"client_handling":3,"collaboration":3,"communication":3,"integrity":3,"attitude":3,"initiative":3}'::jsonb,true) IS DISTINCT FROM 3.47 THEN
+    RAISE EXCEPTION '15 criterion 52/15 rounding failed';
+  END IF;
 END;
-$$;
+$;
 ROLLBACK;
