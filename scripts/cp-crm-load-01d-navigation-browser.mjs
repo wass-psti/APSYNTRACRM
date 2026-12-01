@@ -177,7 +177,7 @@ try {
    routeResults.push({hash,selected,activeLinkCount:activeLinks.length});
   }
 
-  await traverse('back','#/fueltrans/ticket/123');
+  await traverse('back','#/material-sourcing');
   await traverse('forward','#/daily-department-activity');
   ensure(root.querySelector('.shell')===shellBefore,'history navigation replaced the shell');
 
