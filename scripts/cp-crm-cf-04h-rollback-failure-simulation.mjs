@@ -28,9 +28,18 @@ const rollbackCommand = rollbackMatch[1]
   .replaceAll('${{ steps.cloudflare_rollback_preflight.outputs.version_id }}', '"$ROLLBACK_TARGET"')
   .replaceAll('${GITHUB_SHA}', '"$GITHUB_SHA"');
 
-const verifyMatch = verifyBlock.match(/^\s+run:\s+\|\n([\s\S]*?)\n\s{6}- name:/m);
-assert.ok(verifyMatch, 'Post-rollback verification shell block must exist');
-const verifyScript = verifyMatch[1].split('\n').map(line => line.replace(/^          /, '')).join('\n');
+const verifyRunMarker = '        run: |\\n';
+const verifyRunStart = verifyBlock.indexOf(verifyRunMarker);
+assert.notEqual(verifyRunStart, -1, 'Post-rollback verification shell block must exist');
+const verifyLines = verifyBlock.slice(verifyRunStart + verifyRunMarker.length).split('\\n');
+const verifyEnd = verifyLines.findIndex(line => /^      - name:|^  [A-Za-z0-9_-]+:/.test(line));
+const verifyScript = verifyLines.slice(0, verifyEnd === -1 ? verifyLines.length : verifyEnd)
+  .map(line => line.startsWith('          ') ? line.slice(10) : line)
+  .join('\\n')
+  .trimEnd();
+assert.match(verifyScript, /EXPECTED_ROOT_SHA256/);
+assert.match(verifyScript, /EXPECTED_APP_SHA256/);
+
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 
 const temp = await mkdtemp(join(tmpdir(), 'cp-crm-cf-04h-'));
