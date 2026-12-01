@@ -21401,6 +21401,15 @@ html[data-aps-monday-theme="dark"] #app .ft3-approval-unavailable-icon{border-co
 .tl-reference-portal .tl-ref-actions-menu :is(button,a,select):focus-visible{
  outline:2px solid #315de6;outline-offset:2px;
 }
+/* CP-NATIVE-ROLE-CONFIG-03D.2 — keep the TradeLink content shell within its parent on tablet and mobile. */
+@media(max-width:850px){
+ .tl-reference-portal .tl-reference-overview,
+ .tl-reference-portal .tl-app-layout{
+  width:calc(100% - var(--tl-shell-space) - var(--tl-shell-space));
+  min-width:0;
+  box-sizing:border-box;
+ }
+}
 
 /* frontend/tradelink-ui-refresh.css */
 /* CP-TL-UI-REFRESH-01 — clearer document drafting, responsive line items,

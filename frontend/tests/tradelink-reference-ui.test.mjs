@@ -131,6 +131,7 @@ test('CSS scope, responsive rules and reduced-motion behavior are bounded to Tra
  assert.match(css,/\.tl-reference-portal \.tl-reference-document-tabs a\.active/);
  assert.match(css,/@media\(max-width:1200px\)/);
  assert.match(css,/@media\(max-width:850px\)/);
+ assert.match(css,/@media\(max-width:850px\)\{\s*\.tl-reference-portal \.tl-reference-overview,\s*\.tl-reference-portal \.tl-app-layout\{\s*width:calc\(100% - var\(--tl-shell-space\) - var\(--tl-shell-space\)\);\s*min-width:0;\s*box-sizing:border-box;/);
  assert.match(css,/@media\(max-width:620px\)/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
  assert.match(css,/summary:focus-visible/);
