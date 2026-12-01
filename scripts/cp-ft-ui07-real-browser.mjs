@@ -87,9 +87,11 @@ boardId:'${boardId}',workspaceId:'${workspaceId}',userId:u.id,route:${JSON.strin
   await reporter.pick('input[name=stationId]').fill('TEST07');
   await reporter.pick('input[name=stationName]').fill('SYNTHETIC TEST STATION');
   await reporter.pick('#create-next').click();
-  await reporter.pick('select[name=category]').selectOption('POS Software Issue');
-  await reporter.pick('select[name=systemType]').selectOption({index:1});
-  await reporter.pick('select[name=priority]').selectOption('Medium');
+  // The native form renders these fields as visible choice buttons;
+  // their backing <select> elements are intentionally hidden.
+  await reporter.pick('.source-choice[data-choice-field="category"][data-choice-value="POS Software Issue"]').click();
+  await reporter.pick('.source-choice[data-choice-field="systemType"][data-choice-value="POS"]').click();
+  await reporter.pick('.source-choice[data-choice-field="priority"][data-choice-value="Medium"]').click();
   await reporter.pick('select[name=impactLevel]').selectOption({index:1});
   await reporter.pick('#create-next').click();
   await reporter.pick('input[name=title]').fill('Disposable browser-created POS incident');
