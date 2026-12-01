@@ -186,3 +186,10 @@ Do not test global revocation against the real production account because it wou
 The authentication correction is present in the current-main production Worker and is byte-exact to the verified release artifact. The existing signed-in browser session survived a real refresh. Desktop/mobile CRM and mobile Paseo entry points passed. Local logout and explicit global revocation contracts are preserved.
 
 **CP-CRM-AUTH-MULTIDEVICE-02 remains partially accepted until the same user's second independent production device session is available for the final hosted logout-isolation test.**
+
+
+## 10. Post-release mainline continuity
+
+After the selected runtime release commit `c35da1fc4e4d8f7fb5f3b6f54449f8b3609744fe`, main advanced through a separate CP-EE-CRM-01B.4 commit (`62993819645f15d143bee7199d7d0a1763bbb268`) and this CP-02 certification record. The CP-EE commit added its own documentation and migration-source/manifest updates; those changes are outside CP-02 and were not executed by this initiative.
+
+A fresh Git-tree comparison between the selected release commit and the latest main tree returned **570 runtime files in each tree with zero path or blob-SHA differences**. The deployed artifact therefore remains byte-exact to the current mainline runtime despite those independent documentation/database-source changes.
