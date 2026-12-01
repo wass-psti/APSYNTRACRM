@@ -310,3 +310,69 @@ The active architecture remains GitHub Actions building and validating `main`, f
 ### Required next technical dependency
 
 Build and validate a complete schema-only baseline that can initialize a no-production-data Supabase branch before replaying the tracked migration stream. The baseline must include the existing Stage G M45 core objects required by the first tracked migration, and then replay all migrations in order with PostgreSQL 17. Only after that branch reaches a healthy migration state can role editor writes, authoritative snapshots, revision checks and fresh-session persistence be tested. Keep GitHub Actions billing restrictions unchanged while Support investigates; do not bypass runner assignment or deploy an unvalidated asset.
+
+
+## CP-TT-CRM-02A.5 — baseline reconstruction and runner recovery checkpoint (2026-12-01)
+
+### Authoritative production inventory
+
+- Supabase project `jtlusodorfnyzgyuewkz` is `ACTIVE_HEALTHY`, PostgreSQL `17.6.1.165` (engine 17), region `ap-southeast-2`.
+- Production migration ledger contains 377 versions. The current `main` tree contains 377 SQL migration files. An exact set comparison found no duplicate repository versions, no repository-only versions and no database-only versions.
+- The first tracked migration remains `20260917142647_stage_g_m46_boards_backend_data_contract_recovery.sql`; its header explicitly states it is a forward-only recovery for the certified M45 production schema and its SQL references pre-existing `public.work_board_items`, `public.work_board_item_updates`, `public.work_board_item_files`, `public.work_board_events`, `public.profiles` and `public.work_board_access`.
+- Read-only catalog inventory for application schemas: `public` 126 tables / 5 views / 17 sequences; `private` 73 tables / 8 sequences; `agt` 38 tables / 4 views / 8 sequences; `dda` 7 tables. These counts exclude platform-managed schemas and are not a complete schema dump.
+- The repository has no root `supabase/config.toml`; there is no tracked M45 bootstrap SQL file. Prior `CP-CRM-PERF-01B` documentation independently recorded this same M45 baseline gap and required a protected schema-only bootstrap.
+
+### Schema-only export attempt
+
+- The user has now explicitly authorized reconstructing a schema-only baseline from production, excluding all production rows and credentials.
+- Existing authorized Mac toolchain has Supabase CLI `2.121.0` and local `pg_dump 18.6`. Supabase CLI authentication is valid for the correct project.
+- Executed `supabase db dump --project-ref jtlusodorfnyzgyuewkz --schema public,private,agt,dda --file /tmp/apsyntracrm-schema-only.sql`. CLI successfully initialized its temporary login role and reached the remote dump stage, but failed before producing the file because Docker Desktop's daemon is not running / unavailable at `unix:///Users/informationtechnology/.docker/run/docker.sock`.
+- CLI dry-run confirms it wraps `pg_dump --schema-only` in its pinned Docker image. The host has `pg_dump 18.6`, but the CLI did not expose the temporary login-role connection credentials for a direct host invocation.
+- No Docker daemon was started, no new local repository was cloned, no database password was reset or exposed, and no production database object was modified.
+- A valid full M45 baseline has therefore **not** been generated. Do not substitute a partial catalog-derived script or an incomplete public-only schema for the full baseline.
+
+### Role mapping and regression source inspection
+
+- Read `frontend/tests/application-role-configuration.test.mjs`. It defines 13 application IDs mapping to 12 unique role modules (Toolbox and TalkBox share the Toolbox Issues module), checks all defaults against supported role options, checks all eleven shared editors for registered-name presentation and retained internal IDs, and checks existing domain editor write paths and duplicate-section cleanup.
+- Read `frontend/tests/role-configuration-client.test.mjs`. It checks bootstrap verification, workspace-scoped snapshots, staged proposal-only writes, exact persisted proposal readback and UI success messaging only after authoritative readback.
+- These files were inspected from GitHub but were not executed. No role write was issued against production.
+
+### GitHub runner revalidation
+
+- Manually dispatched `.github/workflows/apsyntra-frontend.yml` against `main`: run `46630618220`, head `b3892604a5f856fdbb9dd87cccae4cebfd08f3d7`.
+- All six PostgreSQL prerequisite jobs failed before runner assignment; all had empty step lists. The frontend job was skipped. Check annotation again states: `The job was not started because recent account payments have failed or your spending limit needs to be increased.`
+- This is a current-main, manual-dispatch reproduction. No hosted runner was assigned and no application build or PostgreSQL test step ran.
+- GitHub Support ticket `#5083672` remains open. Authenticated ticket view shows four comments, including prior follow-ups; no Support response or account-level determination is present. The Actions spending restriction has not been relaxed.
+
+### Branch cost and environment gating
+
+- Current Supabase organization branch cost quote: `$0.01344/hour`.
+- No new branch was created. The previous failed `cp-tt-crm-02a4-role-acceptance` branch has already been deleted and is absent from the current branch list.
+- The user has approved an isolated no-production-data branch in principle, but the current quoted hourly amount has not been explicitly confirmed for this new provisioning attempt. Obtain confirmation of `$0.01344/hour` before creating the next branch. Do not create a branch while the baseline is still unavailable.
+
+### Out-of-scope advisor observation
+
+- Supabase's read-only advisor output surfaced an existing RLS-disabled advisory covering 65 tables across several schemas. This CP does not authorize an RLS or authorization redesign; no remediation SQL was run and no policy/permission state was changed. Keep this observation separate from the functional role persistence work.
+
+### Updated acceptance matrix
+
+| Gate | Result |
+| --- | --- |
+| Production Supabase health and PostgreSQL 17 | Verified |
+| Repository migration file count vs production ledger | Verified exact 377/377 version-set parity |
+| M45 baseline provenance / tracked source | Failed: no baseline artifact in repository |
+| Production schema-only export | Blocked: Supabase CLI requires unavailable Docker daemon for its pg_dump container |
+| Production schema/row separation | No data exported; no production writes |
+| Fresh no-production-data branch | Pending baseline and explicit hourly-cost confirmation |
+| GitHub Support ticket #5083672 | Open, four comments, no Support response |
+| Current-main hosted runner assignment | Failed: run 46630618220, runner jobs never started |
+| Twelve application role mapping source checks | Inspected; not executed |
+| Role editor and role client regressions | Inspected; not executed |
+| Production role RPC catalog | Previously verified 10/10 signatures present; read-only |
+| Isolated role edit/save/fresh-session readback | Pending |
+| Latest-main Cloudflare release and asset parity | Pending; validation pipeline did not run |
+| Inference-only / no-training requirement | Preserved; no training-related code or execution path introduced |
+
+### Next execution dependency
+
+Obtain a supported schema-only export path without changing production credentials or starting an unapproved local stack. The current CLI route is blocked solely by the absent Docker daemon on the authorized workstation; the GitHub hosted route remains blocked by account-level runner eligibility. Once a provenance-verified M45 schema-only baseline exists, commit it as the earliest migration, validate the baseline and all 377 existing migrations in PostgreSQL 17, then provision the isolated branch (after cost confirmation) and execute role persistence acceptance. Keep the zero-dollar Actions spending restriction unchanged.
