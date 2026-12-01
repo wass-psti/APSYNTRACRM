@@ -5,6 +5,9 @@ import {employeeWriteMessage} from '../domain/employee-profile.js';
 import {showEvaluationConfiguration} from './configuration.js';
 import {describeStoredEvaluation} from '../domain/historical-scoring.js';
 import {readPeriodSettings} from '../domain/period-settings.js';
+import {showEvaluationEditor} from './evaluation-editor.js';
+import {CATALOG_VERSION} from '../domain/criteria.js';
+import {historicalAverage} from '../domain/historical-scoring.js';
 const PAGE_SIZE=24;
 export function mountEmployeeEvaluation(container,repository){
   const doc=container.ownerDocument;
@@ -121,6 +124,44 @@ export function mountEmployeeEvaluation(container,repository){
     }
   }
 
+  async function evaluationMutation(operation){
+    if(saving||disposed)return;
+    setPersonnelBusy(true);
+    let saved=null,error=null;
+    try{
+      try{saved=await operation();}catch(cause){error=cause;}
+      if(disposed)return;
+      const loaded=await refresh();
+      if(disposed)return;
+      const persisted=loaded&&saved&&snapshot.evaluations.find(row=>row.id===saved.id);
+      const confirmed=persisted&&persisted.revision===saved.revision&&persisted.status===saved.status&&
+        Number(persisted.overall_score)===Number(saved.overall_score)&&persisted.framework_key===saved.framework_key;
+      find('write-status').textContent=error?employeeWriteMessage(error)+' Refresh before retrying.':
+        confirmed?'Evaluation saved and confirmed after refresh.':'Evaluation change not confirmed. Refresh before retrying.';
+    }finally{if(!disposed)setPersonnelBusy(false);}
+  }
+  function openEvaluation(employee,existing=null){
+    if(saving||disposed)return;
+    closeEditor();
+    showEvaluationEditor(find('editor'),employee,snapshot.settings,existing,
+      fields=>evaluationMutation(()=>repository.saveEvaluationV3(employee.id,fields,existing?.id??null)),closeEditor);
+  }
+  function openReview(row){
+    if(saving||disposed)return;
+    closeEditor();const panel=find('editor');panel.hidden=false;
+    add(panel,'h2','Review evaluation · '+row.period);
+    const label=add(panel,'label','Review comment');const comment=add(label,'textarea');comment.maxLength=10000;
+    const feedback=add(panel,'p','');feedback.setAttribute('role','status');
+    const actions=add(panel,'div','','ee-editor-actions');
+    for(const status of row.status==='Submitted'?['Reviewed','Returned']:['Finalized','Returned']){
+      const button=add(actions,'button',status);button.type='button';
+      button.addEventListener('click',()=>{
+        if(status==='Returned'&&comment.value.trim().length<5){feedback.textContent='Enter a return reason of at least five characters.';return;}
+        void evaluationMutation(()=>repository.reviewEvaluation(row.id,status,comment.value,row.revision));
+      });
+    }
+    const cancel=add(actions,'button','Cancel');cancel.type='button';cancel.addEventListener('click',()=>{if(!saving)closeEditor();});
+  }
   function renderEmployeeCard(parent,employee){
     const card=add(parent,'article','','ee-card');
     const header=add(card,'div','','ee-person');
@@ -133,6 +174,18 @@ export function mountEmployeeEvaluation(container,repository){
     add(card,'p','Supervisor: '+(supervisor?.name||(employee.supervisor_id?'Not in current view':'Unassigned')));
     if(snapshot.scope==='management'){const edit=add(card,'button','Edit employee');edit.type='button';edit.addEventListener('click',()=>openEditor(employee));}
     const rows=employeeHistory(snapshot,employee.id);
+    const eligible=employee.active&&employee.id!==snapshot.actor.id&&
+      (snapshot.scope==='management'||(snapshot.scope==='team'&&employee.supervisor_id===snapshot.actor.id));
+    const current=rows.find(row=>row.period===snapshot.settings?.active_period);
+    const window=snapshot.settings?.evaluation_window;
+    if(eligible&&typeof repository.saveEvaluationV3==='function'&&window==='Open'&&!current){
+      const button=add(card,'button','New evaluation');button.type='button';button.addEventListener('click',()=>openEvaluation(employee));
+    }
+    if(eligible&&current&&current.evaluator_id===snapshot.actor.id&&current.criteria_version===CATALOG_VERSION&&
+      ['staff-v3','leadership-v3'].includes(current.framework_key)&&Array.isArray(current.criteria_snapshot)&&
+      ['Draft','Returned'].includes(current.status)&&['Open','Grace Period'].includes(window)){
+      const button=add(card,'button','Resume evaluation');button.type='button';button.addEventListener('click',()=>openEvaluation(employee,current));
+    }
     add(card,'p',rows.length+' evaluation record'+(rows.length===1?'':'s'));
     if(rows.length){
       const history=add(card,'details','');add(history,'summary','View evaluation history');
@@ -142,6 +195,15 @@ export function mountEmployeeEvaluation(container,repository){
         add(detail,'p',new Date(row.created_at).toLocaleString('en-PH',{timeZone:'Asia/Manila'})+' (UTC+8)');
         const scoring=describeStoredEvaluation(row);
         add(detail,'p',scoring.label+' score: '+(scoring.score??'Unavailable'));
+        if(snapshot.scope==='management'&&typeof repository.reviewEvaluation==='function'&&['Submitted','Reviewed'].includes(row.status)){
+          const button=add(detail,'button','Review evaluation');button.type='button';button.addEventListener('click',()=>openReview(row));
+        }
+        if(row.review_comment)add(detail,'p','Review comment: '+row.review_comment);
+        if(Array.isArray(row.criteria_snapshot)){
+          add(detail,'p','Original employee: '+(row.employee_snapshot?.name??'Unavailable'));
+          add(detail,'p','Original evaluator: '+(row.evaluator_snapshot?.name??'Unavailable'));
+          for(const criterion of row.criteria_snapshot)add(detail,'p',criterion.title+': '+(row.ratings?.[criterion.id]??'Not rated'));
+        }
         if (scoring.framework!=='legacy-weighted-v2') {
           add(detail,'p','Framework: '+scoring.framework+' · Criteria version: '+(scoring.criteriaVersion??'Unknown'));
         }
@@ -165,13 +227,13 @@ export function mountEmployeeEvaluation(container,repository){
     const management=snapshot.scope==='management';find('add').hidden=!management;find('personnel').hidden=!management||typeof repository.loadPersonnel!=='function';find('status-filter').hidden=!management;
     if(!management)find('filter-status').value='active';
     const area=find('metrics');area.replaceChildren();
-    for(const [label,value] of [[snapshot.scope==='team'?'Team members':'Active employees',metrics.employees],['Legacy evaluated',metrics.legacyEvaluated],['V3.0 average','—'],['Engineering',metrics.engineering],['Directory coverage','—']]){
+    for(const [label,value] of [[snapshot.scope==='team'?'Team members':'Active employees',metrics.employees],['Legacy evaluated',metrics.legacyEvaluated],['Staff V3 average',historicalAverage(snapshot.evaluations,'staff-v3',CATALOG_VERSION)?.toFixed(2)??'—'],['Leadership V3 average',historicalAverage(snapshot.evaluations,'leadership-v3',CATALOG_VERSION)?.toFixed(2)??'—'],['Engineering',metrics.engineering],['Directory coverage','—']]){
       const card=add(area,'div','','ee-metric');add(card,'span',label);add(card,'strong',value);
     }
     const period=find('period');period.replaceChildren();
     add(period,'h2','Evaluation period');
     add(period,'p',snapshot.scope==='personal'?'Configuration is not included in the personal snapshot.':snapshot.settings?'Current period: '+snapshot.settings.active_period+' · '+snapshot.settings.evaluation_window:'No evaluation period configured.');
-    add(period,'p','V3.0 submissions are not available in this foundation.');
+    add(period,'p','V3.0 evaluations use the configured period and server-authoritative scoring.');
     add(period,'p','Directory identifiers may be company employee codes or internal CRM UUIDs. Internal UUIDs are not company-issued employee codes.');
     const departments=find('departments');departments.replaceChildren();add(departments,'h2','Department distribution');
     const chips=add(departments,'div','','ee-chips');
@@ -214,7 +276,7 @@ export function mountEmployeeEvaluation(container,repository){
   find('refresh').addEventListener('click',()=>{if(!saving){find('write-status').textContent='';void refresh();}});
   find('add').addEventListener('click',()=>openEditor());
   find('personnel').addEventListener('click',()=>void openPersonnel());
-  find('tab-directory').addEventListener('click',()=>{selectedView='directory';closeEditor();showView();});
+  find('tab-directory').addEventListener('click',()=>{if(!saving){selectedView='directory';closeEditor();showView();}});
   find('tab-configuration').addEventListener('click',()=>{if(snapshot?.scope==='management'&&!saving){selectedView='configuration';closeEditor();showView();}});
   return {ready:refresh(),dispose(){disposed=true;serial++;snapshot=null;root.remove();}};
 }
