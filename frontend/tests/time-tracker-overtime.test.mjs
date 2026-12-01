@@ -171,7 +171,7 @@ test('System Admin sees hours-only manual OT controls and review actions only fo
  assert.match(html,/tt-ot-manual-employee/);
  assert.match(html,/ADMINISTRATIVE ENTRY/);
  assert.match(html,/Manual Entry/);
- assert.match(html,/Entered by Administrator/);
+ assert.match(html,/tt-ot-reference-filer"><small>Filed by<\/small><span>Administrator<\/span>/);
  assert.match(html,/id="tt-ot-manual-duration-hours"/);
  assert.doesNotMatch(html,/id="tt-ot-manual-(start|end)"/);
  assert.equal((html.match(/data-action="tt-ot-approve"/g)||[]).length,1);
@@ -547,7 +547,7 @@ test('OT Edit is available only for signed finalized decisions, with no redundan
   const row={...rows[1],status,decidedAt,canEditDecision:true};
   const html=renderTimeTrackerOvertime({requests:[row],access,now});
   assert.match(html,/data-action="tt-ot-edit"/);
-  assert.match(html,/Decision \/ Filed by/);assert.doesNotMatch(html,/<summary>View<\/summary>/);
+  assert.match(html,/<span>Filed by<\/span><span>Approved \/ Rejected by<\/span>/);assert.doesNotMatch(html,/<summary>View<\/summary>/);
   assert.doesNotMatch(html,/data-action="tt-ot-approve"/);
   assert.doesNotMatch(renderTimeTrackerOvertime({requests:[{...row,canEditDecision:false}],access,now}),/data-action="tt-ot-edit"/);
   assert.doesNotMatch(renderTimeTrackerOvertime({requests:[row],access:{otContractActive:false},now}),/data-action="tt-ot-edit"/);
@@ -598,7 +598,7 @@ test('OT reference has four duration cards and duration-only self-filing layout'
  const html=renderTimeTrackerOvertime({requests:rows,access:{otContractActive:true,durationOtContractActive:true},modalOpen:true,now});
  assert.equal((html.match(/class="tt-ot-reference-metric /g)||[]).length,4);
  assert.equal((html.match(/<h3>Overtime<\/h3>/g)||[]).length,1);
- assert.match(html,/value="Myself" readonly/);assert.match(html,/Decision \/ Filed by/);
+ assert.match(html,/value="Myself" readonly/);assert.match(html,/<span>Filed by<\/span><span>Approved \/ Rejected by<\/span>/);
  assert.doesNotMatch(html,/id="tt-ot-(start|end)"|<summary>View<\/summary>/);
 });
 
@@ -611,4 +611,23 @@ test('global search can reveal the exact authorized OT request without restoring
  assert.doesNotMatch(html,/<b>Selected signed reason<\/b>|<summary>View<\/summary>/);
  assert.doesNotMatch(html,/>Unselected signed reason</);
  assert.doesNotMatch(renderTimeTrackerOvertime({requests:[second],expandedRequestIds:['target'],now}),/aria-label="Selected overtime request"/);
+});
+
+test('OT filer and latest reviewer are separate signed fields for every visible status',()=>{
+ const approved={...rows[0],id:'approved-attribution',status:'Approved',filedByName:'Original Filer',reviewerName:'Approving HR'};
+ const rejected={...approved,id:'rejected-attribution',status:'Rejected',reviewerName:'Rejecting Admin'};
+ const pending={...approved,id:'pending-attribution',status:'Submitted',reviewerName:'Stale Reviewer'};
+ const html=renderTimeTrackerOvertime({requests:[approved,rejected,pending],access:{moduleRole:'Employee'},now});
+ assert.match(html,/<span>Filed by<\/span><span>Approved \/ Rejected by<\/span>/);
+ assert.equal((html.match(/<span>Original Filer<\/span>/g)||[]).length,3);
+ assert.match(html,/<small>Approved by<\/small><span>Approving HR<\/span>/);
+ assert.match(html,/<small>Rejected by<\/small><span>Rejecting Admin<\/span>/);
+ assert.match(html,/<small>Decision<\/small><span>Awaiting review<\/span>/);
+ assert.doesNotMatch(html,/Stale Reviewer/);
+ const unknown=renderTimeTrackerOvertime({requests:[{...approved,reviewerName:''}],now});
+ assert.match(unknown,/<small>Approved by<\/small><span>Name unavailable<\/span>/);
+ const escaped=renderTimeTrackerOvertime({requests:[{...approved,reviewerName:'<script>bad</script>',filedByName:'<b>filer</b>'}],now});
+ assert.match(escaped,/&lt;script&gt;bad&lt;\/script&gt;/);
+ assert.match(escaped,/&lt;b&gt;filer&lt;\/b&gt;/);
+ assert.doesNotMatch(escaped,/<script>/);
 });
