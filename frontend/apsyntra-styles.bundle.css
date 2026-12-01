@@ -36818,8 +36818,8 @@ html[data-aps-monday-theme="dark"]
 @media (prefers-reduced-motion: reduce) {
   #app .application-role-tabs *,
   #app .application-role-configuration-panel * {
-    scroll-behavior: auto !important;
-    transition: none !important;
+    scroll-behavior: auto;
+    transition: none;
   }
 }
 
