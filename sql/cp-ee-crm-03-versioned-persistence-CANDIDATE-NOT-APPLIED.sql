@@ -247,7 +247,7 @@ BEGIN
  IF cur.framework_key IS NOT NULL THEN RAISE EXCEPTION 'EMPLOYEE_EVAL_VERSIONED_WRITE_REQUIRED' USING ERRCODE='22023'; END IF;
  IF cur.evaluator_id<>actor.id OR cur.employee_id<>target.id OR cur.period<>period_name OR cur.status NOT IN ('Draft','Returned')
  THEN RAISE EXCEPTION 'EMPLOYEE_EVAL_EDIT_DENIED' USING ERRCODE='42501'; END IF;
- UPDATE public.employee_evaluation_evaluations SET ratings=ratings,comments=comments_text,strengths=strengths_text,
+ UPDATE public.employee_evaluation_evaluations SET ratings=coalesce(p_input->'ratings','{}'::jsonb),comments=comments_text,strengths=strengths_text,
  improvements=improvements_text,recommendation=recommendation_text,
  overall_score=CASE WHEN total>0 THEN round(score/total,2) ELSE 0 END,status=st,revision=revision+1,
  updated_at=transaction_timestamp(),submitted_at=CASE WHEN st='Submitted' THEN transaction_timestamp() END
