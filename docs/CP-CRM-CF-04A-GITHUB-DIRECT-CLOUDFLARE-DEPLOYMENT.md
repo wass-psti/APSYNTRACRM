@@ -45,7 +45,7 @@ Execution order:
 9. Retry hosted verification up to three times to allow for edge propagation.
 10. If deployment succeeded but post-deployment acceptance still fails, run `wrangler rollback` to restore the preceding Worker version and verify that the primary production routes are available.
 
-The deployment steps are part of the existing `frontend` job, so no second runner, checkout or dependency installation is added. That job waits for all existing disposable PostgreSQL acceptance jobs, then completes the frontend, role-management, Tool Traceability, browser and local Workers checks before deploying. Deployment is guarded to run only on `main`; feature branches continue to receive validation without production deployment.
+The deployment steps are part of the existing `frontend` job, so no second runner, checkout or dependency installation is added. That job waits for all existing disposable PostgreSQL acceptance jobs, then completes the frontend, role-management, Tool Traceability, browser and local Workers checks before deploying. Deployment is guarded to run only on `main`; feature branches continue to receive validation without production deployment. Main-branch runs are not canceled when a newer commit arrives, preventing cancellation during an active production deploy or rollback; the latest pending run proceeds after the active release finishes.
 
 A failed install, package build, regression test, dry run, missing deployment secret or deployment preflight prevents the deploy step from running. The workflow serializes production releases so two deployments cannot race.
 
