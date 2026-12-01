@@ -1,6 +1,6 @@
 # CP-CRM-CF-04 — GitHub-Native Cloudflare Workers Builds
 
-**Status:** Implementation candidate; connect and certify through the existing Worker dashboard  
+**Status:** Merged to main; GitHub integration recovery and first Workers Build pending  
 **Repository:** `wass-psti/APSYNTRACRM` (private)  
 **Production branch:** `main`  
 **Worker:** `apsyntracrm`  
@@ -43,6 +43,20 @@ Configure the existing Worker at **Workers & Pages → apsyntracrm → Settings 
 Set the build variable `SKIP_DEPENDENCY_INSTALL=1`. The build command then performs a clean, lockfile-based `npm ci` itself. The repository pins Node with `.nvmrc` and npm with `packageManager` so the build image uses the same supported toolchain as the repository.
 
 Do not add runtime secrets or Supabase service-role credentials to build variables. The build only needs the repository's public frontend configuration and npm dependencies.
+
+## Current connection recovery
+
+The repository implementation is merged, but the existing Worker's Git connection has not yet been saved. During the dashboard connection attempt, Cloudflare's repository-branches endpoint returned HTTP 401 with error code `8000011` (internal issue with the Git installation). The repository appeared in the picker, but the branch list could not be loaded.
+
+Before retrying the connection:
+
+1. In GitHub account settings, open **Installed GitHub Apps → Cloudflare Workers and Pages → Configure**.
+2. Verify that the installation is active and that repository access includes `wass-psti/APSYNTRACRM`. If repository access is restricted, add only this repository.
+3. Complete GitHub's normal reauthentication prompt if it requests sudo mode.
+4. Return to the existing `apsyntracrm` Worker and reconnect GitHub from **Settings → Builds**.
+5. Confirm the `main` branch is selectable before saving the build configuration.
+
+Do not uninstall the GitHub App as the first recovery step. The same installation may be used by other Cloudflare Workers or Pages projects. If repository access is already correct and error `8000011` persists after reauthorization and reconnecting, follow Cloudflare's documented Git integration recovery or contact Cloudflare Support before uninstalling an account-wide integration.
 
 ## Build and deployment sequence
 
