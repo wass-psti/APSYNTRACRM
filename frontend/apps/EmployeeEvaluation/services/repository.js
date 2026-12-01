@@ -74,7 +74,19 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
     }
     const previous = latest.settings;
     const patch = buildPeriodPatch(previous, fields);
-    if (!patch) return previous;
+    // A no-op still requires server reconciliation before the UI can claim success.
+    if (!patch) {
+      const current = await call('employee_evaluation_management_snapshot');
+      if (current.actor?.id !== latest.actor.id || current.actor.role !== 'admin') {
+        throw Error('Evaluation management scope changed. Refresh.');
+      }
+      const authoritative = readPeriodSettings(current.settings);
+      const expected = readPeriodSettings(previous);
+      if (Object.keys(expected).some(key=>authoritative[key]!==expected[key])) {
+        throw Error('EMPLOYEE_EVAL_REVISION_CONFLICT');
+      }
+      return current.settings;
+    }
     writing = true;
     latest = null;
     try {
