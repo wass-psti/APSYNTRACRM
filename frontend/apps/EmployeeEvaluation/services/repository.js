@@ -2,6 +2,7 @@ import {WORK_MANAGEMENT_WORKSPACE_ID} from '../../../workspace-identity.js';
 import {createActivityRepository} from '../../DailyDepartmentActivity/activity-repository.js';
 import {saveDepartment as buildDepartment} from '../../DailyDepartmentActivity/activity-model.js';
 import {employeeProfileInput,employeeProfilePatch} from '../domain/employee-profile.js';
+import {buildPeriodPatch,readPeriodSettings} from '../domain/period-settings.js';
 const ROLES=['admin','supervisor','employee'];
 function requireEmployee(row, workspaceId) {
   if(!row||typeof row.id!=='string'||!row.id||row.workspace_id!==workspaceId||
@@ -66,6 +67,28 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
       return latest={scope:actor.role==='admin'?'management':'team',actor,employees,
         evaluations:[...all.values()],settings:Object.keys(settings).length?settings:null};
     }
+  async function savePeriodSettings(fields) {
+    checkSession();
+    if (writing || latest?.scope !== 'management' || !latest.settings) {
+      throw Error('Evaluation period is not initialized. Refresh before editing.');
+    }
+    const previous = latest.settings;
+    const patch = buildPeriodPatch(previous, fields);
+    if (!patch) return previous;
+    writing = true;
+    latest = null;
+    try {
+      const result = await api.rpc('employee_evaluation_update_settings', {p_patch: patch},
+        {requestKind:'mutation',retryUnauthorized:false});
+      checkSession();
+      const confirmed = readPeriodSettings(result);
+      if (result.workspace_id !== workspaceId || confirmed.revision !== patch.revision + 1 ||
+          Object.keys(patch).some(key => key !== 'revision' && confirmed[key] !== patch[key])) {
+        throw Error('Unconfirmed evaluation period update. Refresh to reconcile.');
+      }
+      return result;
+    } finally {writing = false;}
+  }
   async function save(employee,values){
     checkSession();
     if(writing||latest?.scope!=='management')throw Error('Refresh the management directory before saving.');
@@ -182,5 +205,5 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
       return record;
     }finally{writing=false;}
   }
-  return {load,save,loadPersonnel,linkPersonnel,assignDepartment,changeLinkedLifecycle,loadSharedDepartments,saveSharedDepartment};
+  return {load,save,savePeriodSettings,loadPersonnel,linkPersonnel,assignDepartment,changeLinkedLifecycle,loadSharedDepartments,saveSharedDepartment};
 }
