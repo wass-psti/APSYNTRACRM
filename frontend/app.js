@@ -1516,7 +1516,12 @@ function shell(body){
  if(!preserveDda)syncDda();
  if(!preserveToolTraceability)syncToolTraceability();
  if(!preserveEmployeeEvaluation)syncEmployeeEvaluation();
- if(shellIdentity!==identity){closeWorkspacePanels();timeTrackerSubmenuOpen=true;}
+ if(shellIdentity!==identity){
+  state.applicationRoleTabModule=null;
+  state.applicationRoleTab='application';
+  state.toolTraceabilityRoleAvailable=false;
+  closeWorkspacePanels();timeTrackerSubmenuOpen=true;
+ }
  if(reusable){
   updateExistingApplicationShell({
    existing,
