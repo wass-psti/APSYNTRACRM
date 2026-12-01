@@ -191,13 +191,16 @@ The script refuses to run unless the CI, localhost GoTrue, and disposable Postgr
 - [x] Temporary synthetic QA identity, sessions, and refresh-token records were deleted and verified absent.
 - [x] Latest mainline Employee Evaluation commits were synchronized into this branch without conflicts (merge commit `d92e1084be01aeab54603908ae14944562a629bb`, main parent `b4908c70164e6266ea5a3924bc6f848589682b88`).
 - [x] Three legacy frontend assertions were corrected to verify the intended local logout behavior.
-- [ ] Full frontend validation must pass on the current branch head.
+- [x] Full frontend validation passed on tested source SHA `784f272ef8e47ba8171dd27c2f6416c9a8eff891` (run `46563163534`): 4,266 tests, 4,265 passed, 0 failed, 1 skipped; all seven workflow jobs succeeded.
+- [x] Isolated Chromium navigation and CP-CRM-SESSION-01A recovery acceptance passed in that frontend run.
+- [x] Current-head GoTrue/PostgreSQL acceptance passed on the same source SHA (run `46563168714`); temporary QA user, sessions, and refresh-token records were removed and verified absent.
+- [x] The PR's 50 check entries reported 49 successes and one skipped Supabase Preview; no failed checks were present at the time of inspection.
 - [ ] Mainline merge must be verified.
 - [ ] Existing Cloudflare production delivery path must complete successfully.
 - [ ] Deployed application source must contain the local logout correction.
 - [ ] Hosted application assets and authentication entry points must remain functional.
 - [ ] Existing signed-in browser session must remain intact after deployment.
-- [ ] No production Auth setting or session may be modified during acceptance.
+- [x] No production Auth setting, production session, or business record was modified by the acceptance workflows.
 
 ## 6. CI execution and recovery
 
@@ -216,7 +219,7 @@ After those test-only corrections, main advanced with the Employee Evaluation fo
 
 Re-enablement caused the repository's existing pull-request path-filtered workflows to start for this PR. The inspected Material Sourcing 10B/10C, Workspace Invitation, Financial Workflow, TimeTracker, and Paseo workflows run unit/browser tests or disposable PostgreSQL fixtures. The frontend validation workflow builds and tests a local Cloudflare Workers runtime; it explicitly does not deploy production. The existing production Wrangler release remains a separate manual operation.
 
-This is no longer blocked by repository Actions configuration. Remaining work is the corrected full frontend rerun, current-head GoTrue confirmation, direct merge, and the separately controlled production delivery and hosted acceptance.
+This is no longer blocked by repository Actions configuration. The corrected full frontend and current-head GoTrue acceptance have both passed. The remaining gates are direct merge, the existing Cloudflare production delivery path, and hosted acceptance.
 
 ## 7. Current technical conclusion
 
