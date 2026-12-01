@@ -18,7 +18,7 @@ function fixture(settings=baseSettings){
     calls.push({name,args,options});
     if(name==='employee_evaluation_my_snapshot') return {schemaVersion:2,employee:actor,evaluations:[]};
     if(name==='employee_evaluation_management_snapshot') return {
-      schemaVersion:2,actor,employees:[actor],evaluations:[],settings:stored||{}
+      schemaVersion:2,actor,employees:[actor],evaluations:[],settings:stored?{...stored}:{}
     };
     if(name==='employee_evaluation_update_settings') {
       assert.ok(stored,'An existing period must be initialized.');
