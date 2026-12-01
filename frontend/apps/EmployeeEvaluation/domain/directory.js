@@ -3,8 +3,21 @@ export const DEPARTMENTS = Object.freeze([
   ['engineering','Engineering'], ['finance','Finance'], ['admin','Admin/HR'],
   ['logistics','Logistics'], ['sales','Sales & Marketing']
 ].map(([id,label])=>Object.freeze({id,label})));
-export function departmentLabel(id) {
-  return DEPARTMENTS.find(department=>department.id===id)?.label || id || 'Unassigned';
+export function departmentKey(value) {
+  const name=typeof value==='string'?value.trim():'';
+  if(!name)return null;
+  const lower=name.toLowerCase();
+  return DEPARTMENTS.find(department=>department.id===lower||department.label.toLowerCase()===lower)?.id??name;
+}
+export function departmentLabel(value) {
+  const id=departmentKey(value);
+  return DEPARTMENTS.find(department=>department.id===id)?.label||id||'Unassigned';
+}
+export function departmentFilterValue(id) {
+  return id===null?'unassigned':'department:'+id;
+}
+export function departmentFilterId(value) {
+  return value==='unassigned'?null:value.startsWith('department:')?value.slice('department:'.length):'';
 }
 export function activeEmployees(snapshot) {
   return snapshot.employees.filter(employee=>employee.active===true &&
@@ -13,7 +26,7 @@ export function activeEmployees(snapshot) {
 export function filterEmployees(snapshot, search='', department='') {
   const query=search.trim().toLowerCase();
   return activeEmployees(snapshot).filter(employee=>
-    (!department||employee.department===department)&&
+    (department===''||departmentKey(employee.department)===department)&&
     [employee.name,employee.employee_code,employee.job_title,departmentLabel(employee.department)]
       .some(value=>String(value??'').toLowerCase().includes(query))
   ).sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
@@ -27,10 +40,19 @@ export function directoryMetrics(snapshot) {
   const ids=new Set(employees.map(row=>row.id));
   const evaluated=new Set(snapshot.evaluations.filter(row=>ids.has(row.employee_id)&&
     ['Submitted','Reviewed','Finalized'].includes(row.status)).map(row=>row.employee_id));
+  const counts=new Map(DEPARTMENTS.map(department=>[department.id,0]));
+  for(const employee of employees){
+    const id=departmentKey(employee.department);
+    counts.set(id,(counts.get(id)??0)+1);
+  }
+  const departments=[...DEPARTMENTS];
+  const extra=[...counts.keys()].filter(id=>!DEPARTMENTS.some(department=>department.id===id))
+    .sort((a,b)=>departmentLabel(a).localeCompare(departmentLabel(b)));
+  for(const id of extra)departments.push({id,label:departmentLabel(id)});
   return {
-    employees:employees.length, legacyEvaluated:evaluated.size,
-    engineering:employees.filter(row=>row.department==='engineering').length,
-    departments:DEPARTMENTS.map(department=>({...department,count:employees.filter(row=>row.department===department.id).length}))
+    employees:employees.length,legacyEvaluated:evaluated.size,
+    engineering:counts.get('engineering'),
+    departments:departments.map(department=>({...department,count:counts.get(department.id)}))
   };
 }
 export function initials(name) {

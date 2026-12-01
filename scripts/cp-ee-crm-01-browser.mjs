@@ -20,7 +20,7 @@ try{
  assert.equal(await page.locator('.ee-card').count(),2);
  assert.match(await page.locator('[data-ee-period]').textContent(),/No evaluation period configured/);
  await page.getByRole('searchbox').fill('Finance');assert.equal(await page.locator('.ee-card').count(),1);
- await page.getByRole('searchbox').fill('');await page.locator('[data-ee-department]').selectOption('engineering');
+ await page.getByRole('searchbox').fill('');await page.locator('[data-ee-department]').selectOption('department:engineering');
  assert.equal(await page.locator('.ee-card').count(),1);
  await page.setViewportSize({width:375,height:800});
  await page.evaluate(()=>document.documentElement.dataset.theme='dark');
@@ -40,6 +40,12 @@ try{
  assert.equal(await page.locator('[data-ee-grid] .ee-card').count(),1);
  assert.match(await page.locator('[data-ee-own]').textContent(),/Fixture Admin/);
  assert.equal(await page.locator('.ee-metric strong').first().textContent(),'1');
+ await page.evaluate(()=>window.fixtureNonstandard=true);
+ await page.getByRole('button',{name:'Refresh'}).click();
+ await page.locator('[data-ee-departments]').filter({hasText:'QA ONLY: 1'}).waitFor();
+ await page.locator('[data-ee-department]').selectOption('department:QA ONLY');
+ assert.equal(await page.locator('[data-ee-grid] .ee-card').count(),1);
+ assert.match(await page.locator('[data-ee-grid]').textContent(),/QA ONLY/);
  assert.deepEqual(errors,[]);
  console.log('PASS: isolated signed-adapter simulation, search, filter, missing settings, mobile, dark theme, retry and stale-data removal');
 }finally{await browser.close();}

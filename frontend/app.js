@@ -3,6 +3,9 @@ import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js';
 import {syncFuelTrans} from './fueltrans-lazy.js';
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-native-access-split-01a';
+import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-01a';
+import {EMPLOYEE_EVALUATION_SECTION,EMPLOYEE_EVALUATION_ROUTE,EMPLOYEE_EVALUATION_HOST_MARKUP} from './employee-evaluation-route.js';
+import {WORK_MANAGEMENT_BOARD_IDS} from './workspace-application-ownership.js?v=cp-ee-crm-01a';
 import {TOOL_TRACEABILITY_SECTION,TOOL_TRACEABILITY_ROUTE,TOOL_TRACEABILITY_HOST_MARKUP} from './tool-traceability-route.js';
 import {syncDda} from './dda-native-host.js?v=cp-dda-ui-05-20261126';
 import {DDA_APPLICATION,DDA_RELEASE_ENABLED,DDA_ROUTE_SECTION,DDA_HOST_MARKUP} from './dda-release.js';
@@ -33,7 +36,7 @@ import {mountAvatarImages} from './profile-avatar.js';
 
 import {renderWorkspaceSwitcher,renderWorkspaceInviteLaunch,openWorkspaceSelector,openWorkspaceInvitationDialog,closeWorkspacePanels,WS01_SWITCHING_ENABLED} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
-import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-native-access-split-01a';
+import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-ee-crm-01a';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js';
 import {readWorkspacePreference,writeWorkspacePreference,watchWorkspacePreference,restoreWorkspacePreference} from './workspace-preference.js';
 import {WorkspaceInvitationClient,WS02D_INVITE_CLIENT_ENABLED} from './workspace-invitation-client.js';
@@ -48,7 +51,7 @@ import {captureAuthReturn,
  inspectRecoveryToken,requestPasswordRecovery,applyRecoveredPassword} from './auth/account-flows.js';
 import {mountAuthExperience} from './auth/experience.js';
 import {sidebarIcon,animateSidebarSelection,stopSidebarSelection} from './sidebar-visuals.js';
-import {sidebarActiveRoute} from './sidebar-active-route.js?v=cp-native-access-split-01a';
+import {sidebarActiveRoute} from './sidebar-active-route.js?v=cp-ee-crm-01a';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
 import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-ms-crm-05c1-readback-20261128';
@@ -492,7 +495,7 @@ const workspaceName=()=>state.workspaceTransitionPending?
  'Switching to '+(state.workspaceTransitionTargetName||'workspace')+'…':
  state.context?.workspace_id===WORK_MANAGEMENT_WORKSPACE_ID?'Work Management':'Current workspace';
 const STANDALONE_APPLICATION_MODULE_KEYS=new Set(['timetracker','frt','tradelink','fueltrack','fueltrans','tools']);
-const isStandaloneApplicationBoard=board=>board?.id===MATERIAL_SOURCING_BOARD_ID||STANDALONE_APPLICATION_MODULE_KEYS.has(
+const isStandaloneApplicationBoard=board=>board?.id===MATERIAL_SOURCING_BOARD_ID||board?.id===WORK_MANAGEMENT_BOARD_IDS.evaluation||STANDALONE_APPLICATION_MODULE_KEYS.has(
  moduleByBoardName(board?.name)?.key)||moduleByBoardName(board?.name)?.key==='toolbox';
 const cards=()=>state.showTrash?state.trashed:state.showArchived?state.archived:
  state.boards.filter(board=>!isStandaloneApplicationBoard(board));
@@ -1100,6 +1103,7 @@ function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''
  stopPagesAcceptanceMotion();
  syncDda();
  syncToolTraceability();
+ syncEmployeeEvaluation();
  const formsubmitReturn=mode==='register'&&new URLSearchParams(location.search).get('request_access')==='received';
  root.innerHTML=renderAuthMarkup({message,emailValue,notice:notice||(formsubmitReturn?
   'Returned from FormSubmit. If the provider confirmed success, the request was sent for administrator review. No account has been created.':''),mode,resetReady:mode==='reset'&&!!recoveryContext,invitationPending:pendingInvitation?.status==='ready'});
@@ -1146,6 +1150,7 @@ function currentSidebarNavigation(){
  return sidebarActiveRoute(location.hash,{
   tradelinkBoardId:TRADELINK_BOARD_ID,fundTrackerBoardId:FRT_BOARD_ID,
   fueltrackBoardId:FUELTRACK_V3_ID,materialSourcingBoardId:MATERIAL_SOURCING_BOARD_ID,
+  employeeEvaluationBoardId:WORK_MANAGEMENT_BOARD_IDS.evaluation,
   timeTrackerBoardId:findTimeTrackerAttendanceBoard(state.boards,moduleByBoardName)?.id,
   recentBoardIds
  });
@@ -1362,6 +1367,8 @@ function currentNativeLocalRoleModule(){
  if(route.application?.boardId&&state.view==='board'&&state.board?.board?.id===route.application.boardId)return moduleId;
  if(moduleId==='toolbox-issues'&&state.view==='talkbox')return moduleId;
  if(moduleId==='order-intake'&&state.view==='order-intake')return moduleId;
+ if(moduleId==='employee-eval'&&state.view===EMPLOYEE_EVALUATION_SECTION&&
+    state.boards.some(board=>board.id===WORK_MANAGEMENT_BOARD_IDS.evaluation))return moduleId;
  return null;
 }
 function syncNativeLocalRoleButton(container){
@@ -1381,7 +1388,7 @@ function syncNativeLocalRoleButton(container){
 }
 function shell(body){
  stopAuthVisuals();
- const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':currentSidebarNavigation()==='talkbox'?'TalkBox':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'My boards':state.view==='fm1'?'FM1 Ticketing':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='role-configuration'?'Role Configuration':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
+ const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':state.view===EMPLOYEE_EVALUATION_SECTION?'Employee Evaluation':currentSidebarNavigation()==='talkbox'?'TalkBox':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'My boards':state.view==='fm1'?'FM1 Ticketing':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='role-configuration'?'Role Configuration':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
  const identity=[state.context?.user_id,state.context?.workspace_id].join('|');
  const sidebarSignature=JSON.stringify([state.workspaceTransitionPending,state.roleVerified,state.adminVerified,state.boardCatalogError,name(),
   state.context?.profile?.platform_role,state.crmRoleSnapshot?.effectiveRole,state.crmRoleSnapshot?.materialAccess,
@@ -1401,8 +1408,12 @@ function shell(body){
  const preserveToolTraceability=body===TOOL_TRACEABILITY_HOST_MARKUP&&reusable&&shellRoute===route&&
   auth.isSignedIn&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
   !!existing.querySelector('#tool-traceability-native-host');
+ const preserveEmployeeEvaluation=body===EMPLOYEE_EVALUATION_HOST_MARKUP&&reusable&&shellRoute===route&&
+  auth.isSignedIn&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
+  !!existing.querySelector('#employee-evaluation-native-host');
  if(!preserveDda)syncDda();
  if(!preserveToolTraceability)syncToolTraceability();
+ if(!preserveEmployeeEvaluation)syncEmployeeEvaluation();
  if(shellIdentity!==identity){closeWorkspacePanels();timeTrackerSubmenuOpen=true;}
  if(reusable){
   updateExistingApplicationShell({
@@ -1414,7 +1425,7 @@ function shell(body){
    breadcrumb:crumb,
    avatarMarkup:'<span data-avatar-initials aria-hidden="true">'+e(initials(name()))+'</span><img data-avatar-current alt="" hidden />',
    body,
-   preserveContent:preserveDda||preserveToolTraceability
+   preserveContent:preserveDda||preserveToolTraceability||preserveEmployeeEvaluation
   });
   if(scrollPositions)restoreBoardGroupScroll(existing.querySelector('.main-content'),scrollPositions);
  }else{
@@ -2697,6 +2708,13 @@ function render(){
  else if(state.view==='talkbox')shell(renderTalkBoxNativeApplication());
  else if(state.view==='time-tracker')shell(renderTimeTrackerRouteUnavailable());
  else if(state.view==='paseo')shell(renderPaseoNative());
+ else if(state.view===EMPLOYEE_EVALUATION_SECTION){
+  if(state.workspaceTransitionPending||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId||!auth.isSignedIn){syncEmployeeEvaluation();shell(sharedApplicationLoading());}
+  else{
+   shell(EMPLOYEE_EVALUATION_HOST_MARKUP);
+   void syncEmployeeEvaluation({container:root.querySelector('#employee-evaluation-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id});
+  }
+ }
  else if(state.view===TOOL_TRACEABILITY_SECTION){
   if(state.workspaceTransitionPending||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId||!auth.isSignedIn){syncToolTraceability();shell(sharedApplicationLoading());}
   else{
@@ -3466,6 +3484,7 @@ async function refreshWorkspace(){
  if(workspaceIdentityChanged){
   syncDda();
   syncToolTraceability();
+  syncEmployeeEvaluation();
   clearOrderIntake();
   trashBoardSelection.clear();
   crmRoleReadGeneration++;crmRoleLastReadAt=0;state.crmRoleSnapshot=null;
@@ -6523,7 +6542,7 @@ async function onRoute(){
  applicationRouteRead=null;state.nativeInitialRead=null;state.ttReadLoading=false;
  closeTradeLinkSavedDocumentOutput();
  syncFuelTrans({container:null});
- if(!state.context||!auth.isSignedIn){syncToolTraceability();}
+ if(!state.context||!auth.isSignedIn){syncToolTraceability();syncEmployeeEvaluation();}
  if(!state.context||!auth.isSignedIn)syncDda();
  if(!state.context)return;
  if(initialAccountRoleReadPending)return;
@@ -6531,6 +6550,7 @@ async function onRoute(){
  if(state.workspaceTransitionPending){
   syncDda();
   syncToolTraceability();
+  syncEmployeeEvaluation();
   clearOrderIntake();
   history.replaceState(null,'',location.pathname+location.search+routeHome);
   approvedRouteHash=routeHome;
@@ -6544,6 +6564,7 @@ async function onRoute(){
  const routeQuery=new URLSearchParams(hash.split('?')[1]||'').get('q')||'';
  const parts=routePath.replace(/^#\/?/,'').split('/');
  if(parts[0]!==TOOL_TRACEABILITY_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId)syncToolTraceability();
+ if(parts[0]!==EMPLOYEE_EVALUATION_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId)syncEmployeeEvaluation();
  if(parts[0]!==DDA_ROUTE_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId)syncDda();
  if(parts[0]!=='order-intake')clearOrderIntake();
  if(parts[0]!=='user-role-management')teamsController?.unmount();
@@ -6611,6 +6632,13 @@ async function onRoute(){
   if(recordId&&recordId.length<=180)pendingNativeSearchSelection={applicationId:'fm1',recordId,boardId:null,
    userId:auth.userId,workspaceId:state.context?.workspace_id};
  }else if(parts[0]==='fm1'&&pendingNativeSearchSelection?.applicationId==='fm1')pendingNativeSearchSelection=null;
+ if(parts[0]===EMPLOYEE_EVALUATION_SECTION){
+  if(hash!==EMPLOYEE_EVALUATION_ROUTE)history.replaceState(null,'',location.pathname+location.search+EMPLOYEE_EVALUATION_ROUTE);
+  if(state.view!==EMPLOYEE_EVALUATION_SECTION){routeSerial++;stopTimeTrackerClock();}
+  state.view=EMPLOYEE_EVALUATION_SECTION;state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
+  state.boardManage=false;state.edit=false;state.error='';
+  render();return;
+ }
  if(parts[0]===TOOL_TRACEABILITY_SECTION){
   if(hash!==TOOL_TRACEABILITY_ROUTE)history.replaceState(null,'',location.pathname+location.search+TOOL_TRACEABILITY_ROUTE);
   if(state.view!==TOOL_TRACEABILITY_SECTION){routeSerial++;stopTimeTrackerClock();}
@@ -6842,6 +6870,10 @@ async function onRoute(){
    history.replaceState(null,'',location.pathname+location.search+target);
    return onRoute();
   }
+  if(parts[1]===WORK_MANAGEMENT_BOARD_IDS.evaluation&&!parts[2]&&state.boards.some(board=>board.id===parts[1])){
+   history.replaceState(null,'',location.pathname+location.search+EMPLOYEE_EVALUATION_ROUTE);
+   return onRoute();
+  }
   const legacyToolTraceability=state.boards.find(b=>b.id===parts[1]&&moduleByBoardName(b.name)?.key==='tools');
   if(legacyToolTraceability&&!parts[2]){
    history.replaceState(null,'',location.pathname+location.search+TOOL_TRACEABILITY_ROUTE);
@@ -7020,6 +7052,7 @@ let startupRecoveryStage='authentication';
 function renderBootstrapFailure(error){
  syncDda();
  syncToolTraceability();
+ syncEmployeeEvaluation();
  startupRecoveryActive=true;
  initialAccountRoleReadPending=false;
  platformSync.stop();
@@ -9188,6 +9221,7 @@ async function action(name,button){
       clearOrderIntake();
       syncDda();
       syncToolTraceability();
+      syncEmployeeEvaluation();
       state.workspaceTransitionPending=true;
       state.workspaceTransitionTargetId=receipt.workspaceId;
       state.workspaceTransitionTargetName=typeof targetWorkspace?.name==='string'?
@@ -9229,6 +9263,7 @@ async function action(name,button){
        // hidden and let the existing Refresh action retry the signed context read.
        syncDda();
        syncToolTraceability();
+       syncEmployeeEvaluation();
        state.workspaceTransitionPending=true;
        state.workspaceTransitionTargetId=receipt.workspaceId;
        state.workspaceTransitionTargetName=typeof targetWorkspace?.name==='string'?

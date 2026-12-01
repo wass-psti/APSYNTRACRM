@@ -1,4 +1,4 @@
-import {DEPARTMENTS,departmentLabel,directoryMetrics,employeeHistory,filterEmployees,initials} from '../domain/directory.js';
+import {departmentFilterValue,departmentFilterId,departmentLabel,directoryMetrics,employeeHistory,filterEmployees,initials} from '../domain/directory.js';
 const PAGE_SIZE=24;
 export function mountEmployeeEvaluation(container,repository){
   const doc=container.ownerDocument;
@@ -12,7 +12,7 @@ export function mountEmployeeEvaluation(container,repository){
     const node=doc.createElement(tag);node.textContent=String(value??'');node.className=className;parent.append(node);return node;
   };
   let snapshot=null,disposed=false,serial=0,page=0;
-  for(const department of DEPARTMENTS){const option=add(find('department'),'option',department.label);option.value=department.id;}
+
   function renderEmployeeCard(parent,employee){
     const card=add(parent,'article','','ee-card');
     const header=add(card,'div','','ee-person');
@@ -34,7 +34,7 @@ export function mountEmployeeEvaluation(container,repository){
   }
   function renderDirectory(){
     if(!snapshot)return;
-    const rows=filterEmployees(snapshot,find('search').value,find('department').value);
+    const rows=filterEmployees(snapshot,find('search').value,departmentFilterId(find('department').value));
     const pages=Math.max(1,Math.ceil(rows.length/PAGE_SIZE));
     page=Math.min(page,pages-1);
     const grid=find('grid');grid.replaceChildren();
@@ -56,7 +56,14 @@ export function mountEmployeeEvaluation(container,repository){
     add(period,'p','V3.0 submissions are not available in this foundation.');
     const departments=find('departments');departments.replaceChildren();add(departments,'h2','Department distribution');
     const chips=add(departments,'div','','ee-chips');
-    for(const department of metrics.departments)add(chips,'span',department.label+': '+department.count);
+    const selector=find('department'),selection=selector.value;
+    selector.replaceChildren();
+    const all=add(selector,'option','All departments');all.value='';
+    for(const department of metrics.departments){
+      add(chips,'span',department.label+': '+department.count);
+      const option=add(selector,'option',department.label);option.value=departmentFilterValue(department.id);
+    }
+    if([...selector.options].some(option=>option.value===selection))selector.value=selection;
     const own=find('own');own.replaceChildren();own.hidden=snapshot.scope!=='team';
     if(snapshot.scope==='team'){add(own,'h2','Your personal evaluation history');renderEmployeeCard(own,snapshot.actor);}
     renderDirectory();find('body').hidden=false;

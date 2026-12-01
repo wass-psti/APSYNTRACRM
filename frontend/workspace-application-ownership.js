@@ -4,6 +4,7 @@
  * ownership metadata, not an authorization or role system.
  */
 import {DDA_APPLICATION,DDA_RELEASE_ENABLED} from "./dda-release.js";
+import {EMPLOYEE_EVALUATION_ROUTE} from "./employee-evaluation-route.js";
 import { BOARD_MODULES } from "./board/services/manifest.js";
 import {
   isWorkspaceId,
@@ -76,8 +77,8 @@ const NAVIGATION = Object.freeze({
   },
   evaluation: {
     label: "Employee Evaluation",
-    kind: "board",
-    route: "#/boards/:boardId",
+    kind: "native",
+    route: EMPLOYEE_EVALUATION_ROUTE,
     order: 120,
   },
   charter: {

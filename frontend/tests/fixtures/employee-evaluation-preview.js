@@ -6,8 +6,9 @@ const auth={isSignedIn:true,userId:'fixture-auth'};
 const api={async rpc(name){
  if(window.fixtureFailure)throw Error('Fixture failure');
  const current=window.fixtureSupervisor?{...actor,role:'supervisor'}:actor;
+ const report=window.fixtureNonstandard?{...staff,department:'QA ONLY'}:staff;
  if(name==='employee_evaluation_my_snapshot')return {schemaVersion:2,employee:current,evaluations:[]};
- if(name==='employee_evaluation_management_snapshot')return {schemaVersion:2,actor:current,employees:[current,{...staff,supervisor_id:actor.id}],evaluations:[],settings:{}};
+ if(name==='employee_evaluation_management_snapshot')return {schemaVersion:2,actor:current,employees:[current,{...report,supervisor_id:actor.id}],evaluations:[],settings:{}};
  throw Error('Unexpected RPC');
 }};
 mountEmployeeEvaluationApplication(document.querySelector('#app'),{auth,api,workspaceId:workspace_id});

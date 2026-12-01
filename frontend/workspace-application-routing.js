@@ -7,7 +7,7 @@ import {
   WORK_MANAGEMENT_APPLICATIONS,
   WORK_MANAGEMENT_BOARD_IDS,
   applicationsForWorkspace,
-} from "./workspace-application-ownership.js?v=cp-tt-crm-01a";
+} from "./workspace-application-ownership.js?v=cp-ee-crm-01a";
 import {
   isWorkspaceId,
   WORK_MANAGEMENT_WORKSPACE_ID,
@@ -118,7 +118,7 @@ export function workspaceApplicationsForNavigation(workspaceId, boards = [], {ma
       // Toolbox board registered for its existing data, routes and dependency.
       if (application.id === "toolbox") return false;
       if (application.id === "materials" && typeof materialAccess === "boolean") return materialAccess;
-      if (application.routeKind === "board" || application.id === "orders" || application.id === "materials" || application.id === "tools")
+      if (application.routeKind === "board" || application.id === "orders" || application.id === "materials" || application.id === "tools" || application.id === "evaluation")
         return boardIds.has(application.boardId);
       if (application.requiresBoardModuleKey) {
         const dependencyBoardId =
