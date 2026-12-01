@@ -194,7 +194,8 @@ try {
   await mountSigned();
   assert.equal(await page.locator('[data-section="dashboard"]').isHidden(),true);
   assert.equal(await page.locator('[data-ttr-action="add-catalog"]').isHidden(),true);
-  await page.locator('#app').dispatchEvent('ttr-role-configuration-open');
+  await page.getByRole('tab',{name:'Role Configuration',exact:true}).click();
+  await page.getByRole('button',{name:'Manage application roles',exact:true}).click();
   await page.getByRole('button',{name:'Configure sections and actions'}).click();
   await page.getByLabel('Application role').selectOption('USER');
   await page.getByLabel('Add catalog items',{exact:true}).waitFor();
