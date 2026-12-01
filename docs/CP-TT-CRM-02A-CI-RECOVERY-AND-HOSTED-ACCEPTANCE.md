@@ -253,3 +253,60 @@ The active architecture remains GitHub Actions building and validating `main`, f
 - All six prerequisite PostgreSQL jobs again failed before steps were assigned; the frontend job was skipped. The check-run annotation repeated the account payment/spending-limit restriction.
 - This confirms the missing deployment secret is no longer the current blocker. Runner eligibility remains the blocking dependency.
 - The Supabase branch cost was re-quoted through the connected organization: `$0.01344/hour`. No explicit cost approval has been given; no branch was created.
+
+
+## CP-TT-CRM-02A.4 — recovery execution and branch provisioning diagnosis (2026-12-01)
+
+### GitHub Support escalation
+
+- Recovered the correct authenticated ticket route: `https://help.github.com/ticket/personal/0/5083672`.
+- Confirmed ticket `#5083672` remains **Open**, with the original report and one follow-up comment visible (2 comments total).
+- Submitted a follow-up containing workflow runs `46626669355` and `46625321170`, the six pre-runner job failures, the zero-dollar Actions budget / Usage blocked evidence, current-month gross usage `$18.51` and billed usage `$0`, and the request to restore included runner eligibility without a subscription upgrade or increased spending limit.
+- No Support response or resolution is present yet. No duplicate ticket was created.
+
+### Current main and latest runner evidence
+
+- At inspection, latest `main` was `9b9a3c89974d8c4842572153e949cc35dde5e95d` (CP-CRM-CF-04C checkpoint).
+- Automatic run `46628252722` against that revision failed. All six prerequisite PostgreSQL jobs have empty step lists; frontend was skipped. The exact GitHub check annotation again states that the job was not started because recent account payments have failed or the spending limit needs to be increased.
+- `CLOUDFLARE_API_TOKEN` remains present in repository secrets (created `2026-12-01T10:18:25Z`). Its value is not retrievable from GitHub and was never exposed. The secret is configured, but no workflow runner has consumed it.
+
+### Isolated branch provisioning diagnosis and cleanup
+
+- The user authorized the temporary isolated branch at the previously quoted `$0.01344/hour`. Branch `cp-tt-crm-02a4-role-acceptance` was created as no-production-data (`with_data=false`), ID `7ce4bc8b-22f5-46e1-9844-a62866803acf`, project ref `dzqkiuiobzjnhpnqqtnf`.
+- Supabase marked it `MIGRATIONS_FAILED`. PostgreSQL 17.12 was reachable, but the project schema was empty: no public tables and no rows in `supabase_migrations.schema_migrations`.
+- Queried the branch's actual PostgreSQL logs for the provisioning window. The first project migration attempted `DROP TRIGGER IF EXISTS work_boards_realtime_change ON public.work_boards` and failed with SQLSTATE `42P01`, `relation "public.work_boards" does not exist`. The branch migration stream therefore assumes an existing Stage G M45 baseline that is not present in the repository's tracked migration history.
+- This is a migration-baseline reconstruction gap, not a PostgreSQL connectivity failure. Blindly resetting or replaying the branch would repeat the same first-migration failure. The branch cannot certify real application role persistence in this state.
+- Deleted the unusable branch immediately to stop hourly charges. A subsequent branch listing confirms it is absent. No test data was inserted, no production data was copied, and no production schema or role assignment was changed.
+- A replacement branch must be created only after an independently verified schema-only baseline is available; do not use `with_data=true` as a shortcut because that would copy production data.
+
+### Read-only production contract inspection
+
+- Queried the production PostgreSQL catalog without modifying rows or definitions. All ten required role snapshot/write signatures were present: scoped-six, FuelTrans, Tool Traceability, Fund Tracker, Charter, shared role management, user-management snapshot, Tool Traceability page/update and central role configuration snapshot.
+- Existing frontend source tests enumerate 13 registered application IDs mapping to 12 unique role modules (Toolbox and TalkBox share the Toolbox Issues module), check all twelve defaults against supported role options, cover the shared role editors, and verify the duplicate-section cleanup.
+- These are source and production-catalog observations only. They are not a substitute for executing the committed Node tests or the role write/readback contract against an isolated database.
+
+### Updated CP-TT-CRM-02A.4 acceptance
+
+| Gate | Result |
+| --- | --- |
+| GitHub Support ticket located and follow-up posted | Verified; still open, no support response |
+| Zero-dollar Actions budget preserved | Verified; unchanged |
+| Hosted runner eligibility restored | Blocked by GitHub account billing/runner restriction |
+| Latest-main PostgreSQL runner execution | Not started by GitHub |
+| Latest-main frontend regression execution | Skipped by GitHub |
+| Temporary isolated branch provisioned | Created, then failed due missing tracked baseline |
+| Branch failure root cause | Verified from PostgreSQL logs: missing `public.work_boards` relation in first tracked migration |
+| Failed branch deleted to stop hourly charges | Verified |
+| Twelve mapping and editor tests | Source inspected; execution pending |
+| Production role RPC contracts | Read-only catalog presence verified |
+| Isolated role edit/save/fresh-session readback | Pending; no valid isolated schema available |
+| Cloudflare deployment secret | Verified present |
+| Exact latest-main production deployment | Pending; no CI runner / no successful validation |
+| Hosted duplicate removed | Not achieved; prior live asset mismatch remains unresolved |
+| Authentication and session continuity | Existing browser session observed active; post-release continuity not certified |
+| Temporary test resources | Failed branch removed; no remaining branch created by this checkpoint |
+| Inference-only / no-training requirement | Preserved; no training loops, parameter updates, or training dependencies introduced |
+
+### Required next technical dependency
+
+Build and validate a complete schema-only baseline that can initialize a no-production-data Supabase branch before replaying the tracked migration stream. The baseline must include the existing Stage G M45 core objects required by the first tracked migration, and then replay all migrations in order with PostgreSQL 17. Only after that branch reaches a healthy migration state can role editor writes, authoritative snapshots, revision checks and fresh-session persistence be tested. Keep GitHub Actions billing restrictions unchanged while Support investigates; do not bypass runner assignment or deploy an unvalidated asset.
