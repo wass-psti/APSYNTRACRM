@@ -3,6 +3,7 @@ import {WORK_MANAGEMENT_WORKSPACE_ID as workspace_id} from '../../workspace-iden
 const actor={id:'a',name:'Fixture Admin',workspace_id,role:'admin',active:true,department:'engineering',employee_code:'SYN-001',email:'admin@example.invalid',revision:1};
 const staff={id:'b',name:'Fixture Finance',workspace_id,role:'employee',active:true,department:'finance',employee_code:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',email:'staff@example.invalid',revision:1,supervisor_id:actor.id};
 const rows=[actor,staff];let next=0;
+const periodSettings={workspace_id,active_period:'FY2026',evaluation_window:'Closed',window_open_date:null,window_close_date:null,grace_period_days:3,revision:1};
 const linked=new Map([['p-admin','a'],['p-staff','b']]);
 const departments=[{id:'ENG',name:'Engineering',parentId:null,short:'ENG'},{id:'FIN',name:'Finance',parentId:null,short:'FIN'}];
 const people=[{personId:'p-admin',name:actor.name,email:actor.email,employeeCode:actor.employee_code,departmentId:'ENG',department:'Engineering'},
@@ -16,7 +17,18 @@ const api={async rpc(name,args){
  const current=window.fixtureSupervisor?{...actor,role:'supervisor'}:actor;
  const report=window.fixtureNonstandard?{...staff,department:'QA ONLY'}:staff;
  if(name==='employee_evaluation_my_snapshot')return structuredClone({schemaVersion:2,employee:current,evaluations:[]});
- if(name==='employee_evaluation_management_snapshot')return structuredClone({schemaVersion:2,actor:current,employees:window.fixtureSupervisor?[current,report]:rows,evaluations:[],settings:{}});
+ if(name==='employee_evaluation_management_snapshot')return structuredClone({schemaVersion:2,actor:current,employees:window.fixtureSupervisor?[current,report]:rows,evaluations:[],settings:window.fixtureSettingsEnabled?periodSettings:{}});
+ if(name==='employee_evaluation_update_settings'){
+  const patch=args.p_patch;
+  if(patch.revision!==periodSettings.revision)throw Error('EMPLOYEE_EVAL_REVISION_CONFLICT');
+  periodSettings.active_period=patch.activePeriod;
+  periodSettings.evaluation_window=patch.evaluationWindow;
+  periodSettings.window_open_date=patch.windowOpenDate;
+  periodSettings.window_close_date=patch.windowCloseDate;
+  periodSettings.grace_period_days=patch.gracePeriodDays;
+  periodSettings.revision++;
+  return structuredClone(periodSettings);
+ }
  if(name==='employee_evaluation_personnel_snapshot_v1')return structuredClone({contract:'cp-ee-personnel-v1',workspaceId:workspace_id,
   employees:rows.map(row=>({id:row.id,linked:[...linked.values()].includes(row.id),revision:row.revision,departmentId:row.dda_department_id??null})),
   personnel:people.map(row=>({...row,linkedEmployeeId:linked.get(row.personId)??null,matchingUnlinkedEmployeeId:null})),departments});
