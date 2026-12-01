@@ -1168,7 +1168,7 @@
  display:inline-flex;align-items:center;justify-content:center;
  min-height:42px;padding:9px 16px;border:1px solid transparent;
  border-radius:10px;background:transparent;color:#64718b;
- font:700 12px/1.2 inherit;cursor:pointer
+ font:inherit;font-size:12px;font-weight:700;line-height:1.2;cursor:pointer
 }
 #app .aps-native-application-tab[aria-selected="true"]{
  border-color:#e0e4fb;background:#f0f1ff;color:#4f55c9;
