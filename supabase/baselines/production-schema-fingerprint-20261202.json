@@ -7,7 +7,7 @@
     "region": "ap-southeast-2"
   },
   "source": {
-    "method": "Read-only pg_catalog introspection using supabase/tests/m45-replay/schema-fingerprint.sql",
+    "method": "Read-only pg_catalog introspection using supabase/tests/m45-replay/schema-fingerprint.sql; includes non-internal auth triggers",
     "schemas": [
       "public",
       "private",
@@ -34,7 +34,7 @@
       "policy": 108,
       "schema": 4,
       "routine": 890,
-      "trigger": 114,
+      "trigger": 116,
       "relation": 292,
       "sequence": 33,
       "extension": 10,
@@ -253,6 +253,12 @@
         "category": "trigger"
       },
       {
+        "md5": "634fc4984020a795fe34354c9d60dd83",
+        "count": 2,
+        "schema": "auth",
+        "category": "trigger"
+      },
+      {
         "md5": "4f98b1949608df176b4626be6fd14392",
         "count": 39,
         "schema": "private",
@@ -264,6 +270,7 @@
         "schema": "public",
         "category": "trigger"
       }
-    ]
+    ],
+    "auth_trigger_scope": "auth non-internal triggers only"
   }
 }

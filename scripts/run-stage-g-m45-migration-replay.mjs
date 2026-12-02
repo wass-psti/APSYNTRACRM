@@ -16,6 +16,7 @@ const ot01FixtureVersion = '20261103040950';
 const gps03FixtureVersion = '20261103040951';
 const live01FixtureVersion = '20261103040952';
 const boardFixtureVersion = '20261103040911';
+const historicalAuthFixtureVersion = '20261108031746';
 const projectId = 'cp-tt-crm-02a8-replay';
 const root = process.cwd();
 const migrationsDir = join(root, 'supabase', 'migrations');
@@ -33,6 +34,7 @@ const ot01FixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures'
 const gps03FixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', gps03FixtureVersion + '_cp_tt_replay_gps03_read_path_redaction.sql');
 const live01FixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', live01FixtureVersion + '_cp_tt_replay_live01_atomic_attendance.sql');
 const boardFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', boardFixtureVersion + '_cp_tt_replay_canonical_tradelink_board.sql');
+const historicalAuthFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', historicalAuthFixtureVersion + '_cp_tt_replay_ws02b_historical_auth_baseline.sql');
 const artifactPath = join(root, 'artifacts', 'cp-tt-crm-02a8-replay-result.json');
 const keepStack = process.env.CP_TT_CRM_02A8_KEEP_STACK === '1';
 
@@ -81,7 +83,7 @@ function readJson(path) {
 }
 
 function validateSource() {
-  const required = [baselinePath, baselineManifestPath, ledgerPath, fingerprintPath, fingerprintSqlPath, preconditionFixturePath, fixturePath, frtFixturePath, frtAclFixturePath, boardConfigFixturePath, ot01FixturePath, gps03FixturePath, live01FixturePath, boardFixturePath];
+  const required = [baselinePath, baselineManifestPath, ledgerPath, fingerprintPath, fingerprintSqlPath, preconditionFixturePath, fixturePath, frtFixturePath, frtAclFixturePath, boardConfigFixturePath, ot01FixturePath, gps03FixturePath, live01FixturePath, boardFixturePath, historicalAuthFixturePath];
   for (const path of required) if (!existsSync(path)) fail('Missing replay input: ' + path);
 
   const baseline = readFileSync(baselinePath);
@@ -126,7 +128,8 @@ function validateSource() {
       || actualVersions.includes(ot01FixtureVersion)
       || actualVersions.includes(gps03FixtureVersion)
       || actualVersions.includes(live01FixtureVersion)
-      || actualVersions.includes(boardFixtureVersion)) {
+      || actualVersions.includes(boardFixtureVersion)
+      || actualVersions.includes(historicalAuthFixtureVersion)) {
     fail('Replay fixture version collides with a registered production migration.');
   }
   if (actualVersions[0] <= baselineVersion
@@ -147,7 +150,9 @@ function validateSource() {
       || live01FixtureVersion >= '20261103040953'
       || boardFixtureVersion <= boardConfigFixtureVersion
       || boardFixtureVersion >= '20261103040912'
-      || ot01FixtureVersion <= boardFixtureVersion) {
+      || ot01FixtureVersion <= boardFixtureVersion
+      || historicalAuthFixtureVersion <= boardFixtureVersion
+      || historicalAuthFixtureVersion >= '20261108031747') {
     fail('Synthetic baseline/fixture versions are not correctly ordered around the dependent production migrations.');
   }
   if (production.migration_ledger.count !== ledger.production_migration_count
@@ -177,6 +182,13 @@ function validateSource() {
     live01FixtureHash: sha256(readFileSync(live01FixturePath)),
     boardFixtureVersion,
     boardFixtureHash: sha256(readFileSync(boardFixturePath)),
+    historicalAuthFixtureVersion,
+    historicalAuthFixtureHash: sha256(readFileSync(historicalAuthFixturePath)),
+    historicalAuthFunctionMd5: {
+      handle_new_user: '89efd34397c75bb0a823d19c2dbeed75',
+      ensure_default_workspace_membership: 'a8b4fff0e5bd27acbb16e3aab3768a25',
+      sync_profile_email_verification: '51a5b28aa039e72a1485726071d465fe',
+    },
     firstVersion: actualVersions[0],
     latestVersion: actualVersions[actualVersions.length - 1],
     migrationSetSha256: sourceHash.digest('hex'),
@@ -216,6 +228,7 @@ function createWorkdir() {
   copyFileSync(gps03FixturePath, join(migrationDir, gps03FixtureVersion + '_cp_tt_replay_gps03_read_path_redaction.sql'));
   copyFileSync(live01FixturePath, join(migrationDir, live01FixtureVersion + '_cp_tt_replay_live01_atomic_attendance.sql'));
   copyFileSync(boardFixturePath, join(migrationDir, boardFixtureVersion + '_cp_tt_replay_canonical_tradelink_board.sql'));
+  copyFileSync(historicalAuthFixturePath, join(migrationDir, historicalAuthFixtureVersion + '_cp_tt_replay_ws02b_historical_auth_baseline.sql'));
   for (const fileName of readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort()) {
     copyFileSync(join(migrationsDir, fileName), join(migrationDir, fileName));
   }
@@ -268,12 +281,12 @@ try {
   // failure can occur after Docker services are created but before "start"
   // returns successfully; finally must still attempt an explicit stop.
   stackStarted = true;
-  cli(workdir, ['start'], 'Start disposable Supabase PostgreSQL 17 stack and replay M45, test fixture, and registered migrations');
+  cli(workdir, ['start'], 'Start disposable Supabase PostgreSQL 17 stack and replay M45, historical Auth fixture, other test fixtures, and registered migrations');
 
   const localLedger = readPsql(container,
     "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version ~ '^[0-9]{14}$'",
     'Verify complete replay migration ledger');
-  const expectedVersions = [baselineVersion, preconditionFixtureVersion, fixtureVersion, frtFixtureVersion, frtAclFixtureVersion, boardConfigFixtureVersion, ot01FixtureVersion, gps03FixtureVersion, live01FixtureVersion, boardFixtureVersion, ...source.migrationVersions];
+  const expectedVersions = [baselineVersion, preconditionFixtureVersion, fixtureVersion, frtFixtureVersion, frtAclFixtureVersion, boardConfigFixtureVersion, ot01FixtureVersion, gps03FixtureVersion, live01FixtureVersion, boardFixtureVersion, historicalAuthFixtureVersion, ...source.migrationVersions];
   const expectedLedger = expectedVersions.join(',');
   if (localLedger !== expectedLedger) fail('Complete local migration ledger mismatch. Expected ' + expectedVersions.length + ' ordered versions, got ' + (localLedger ? localLedger.split(',').length : 0) + '.');
 
@@ -310,7 +323,10 @@ try {
       synthetic_live01_fixture_sha256: source.live01FixtureHash,
       synthetic_canonical_tradelink_board_fixture_version: boardFixtureVersion,
       synthetic_canonical_tradelink_board_fixture_sha256: source.boardFixtureHash,
-      replayed_version_count: source.migrationCount + 10,
+      synthetic_historical_auth_fixture_version: source.historicalAuthFixtureVersion,
+      synthetic_historical_auth_fixture_sha256: source.historicalAuthFixtureHash,
+      historical_auth_function_md5: source.historicalAuthFunctionMd5,
+      replayed_version_count: source.migrationCount + 11,
       production_migration_count: source.migrationCount,
       first_production_migration: source.firstVersion,
       latest_production_migration: source.latestVersion,
@@ -342,7 +358,7 @@ try {
       '- **PostgreSQL:** ' + postgresVersion,
       '- **M45 baseline SHA-256:** ' + source.baselineHash,
       '- **Production migrations replayed:** ' + source.migrationCount,
-      '- **Local migration ledger:** ' + expectedVersions.length + ' exact ordered versions verified (M45 + 9 disposable fixtures + production migrations)',
+      '- **Local migration ledger:** ' + expectedVersions.length + ' exact ordered versions verified (M45 + 10 disposable fixtures + production migrations)',
       '- **Production schema fingerprint parity:** ' + (comparison.passed ? 'PASS' : 'FAIL'),
       '- **Production database modified:** No',
       '',
@@ -359,7 +375,7 @@ try {
 
   if (!comparison.passed) fail('Production/replay fingerprint mismatch: ' + JSON.stringify(comparison.differences));
   console.log('\nCP_TT_CRM_02A_8_REPLAY_PASS');
-  console.log('M45 baseline and ' + source.migrationCount + ' production migrations replayed.');
+  console.log('M45 baseline, 10 disposable fixtures, and ' + source.migrationCount + ' production migrations replayed.');
   console.log('Production and replay application-schema fingerprints match.');
 } catch (error) {
   if (!resultArtifact) {

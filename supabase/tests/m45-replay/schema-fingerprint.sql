@@ -1,6 +1,7 @@
 -- CP-TT-CRM-02A.8 deterministic application-schema fingerprint.
 -- Read-only. Compares application-owned schema objects; excludes row data and
--- PostgreSQL-internal triggers. Run identically against production and replay.
+-- PostgreSQL-internal triggers. Also includes non-internal auth-schema triggers only.
+-- Run identically against production and replay.
 WITH target_schemas AS (
   SELECT unnest(ARRAY['public','private','agt','dda']::text[]) AS name
 ),
@@ -63,6 +64,13 @@ object_rows AS (
   WHERE NOT t.tgisinternal
 
   UNION ALL
+  SELECT 'trigger','auth',c.relname||'.'||t.tgname,
+         concat_ws('|',pg_get_triggerdef(t.oid,true),t.tgenabled::text)
+  FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
+  JOIN pg_namespace n ON n.oid=c.relnamespace
+  WHERE n.nspname='auth' AND NOT t.tgisinternal
+
+  UNION ALL
   SELECT 'policy',schemaname,tablename||'.'||policyname,
          concat_ws('|',permissive,roles::text,cmd,coalesce(qual,''),coalesce(with_check,''))
   FROM pg_policies WHERE schemaname IN ('public','private','agt','dda')
@@ -104,6 +112,7 @@ grouped AS (
 )
 SELECT jsonb_pretty(jsonb_build_object(
   'schemas',(SELECT jsonb_agg(name ORDER BY name) FROM target_schemas),
+  'auth_trigger_scope','auth non-internal triggers only',
   'fingerprints',(SELECT jsonb_agg(jsonb_build_object('category',category,'schema',schema_name,'count',object_count,'md5',digest)
     ORDER BY category,schema_name) FROM grouped),
   'totals',(SELECT jsonb_object_agg(category,total_count)
