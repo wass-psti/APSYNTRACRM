@@ -87,7 +87,7 @@ function rowMarkup(record,overdue,canArchive,automatic=false,creatorId=null,crea
 // document retains its single deterministic stylesheet; only this route adds
 // the scoped reference styles, once per document.
 export function ensureNativeMaterialSourcingStyles(doc){
- const href=new URL('./native-screen.css?v=cp-ms-crm-10a-soft-lines',import.meta.url).href;
+ const href=new URL('./native-screen.css?v=cp-ms-crm-11a3-requests',import.meta.url).href;
  const existing=Array.from(doc.querySelectorAll('link[rel="stylesheet"]')).find(link=>link.href===href);
  if(existing)return existing;
  const link=doc.createElement('link');link.rel='stylesheet';link.href=href;doc.head.append(link);return link;
