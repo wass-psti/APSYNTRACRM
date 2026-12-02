@@ -4662,7 +4662,7 @@ async function commitTradeLinkDraft(form){
   }
   let command;
   try{
-   command=prepareTradeLinkDraftCommand(state.tradeLinkDraft,fields,{actorId:auth.userId,executivePreview:state.context?.profile?.email?.trim().toLowerCase()==='asenagan@watchdogautomation.com.ph'&&state.tradeLinkModuleRole==='General Manager'});
+   command=prepareTradeLinkDraftCommand(state.tradeLinkDraft,fields,{actorId:auth.userId,actorEmail:state.context?.profile?.email||'',executivePreview:state.context?.profile?.email?.trim().toLowerCase()==='asenagan@watchdogautomation.com.ph'&&state.tradeLinkModuleRole==='General Manager'});
   }catch(err){
    if(same()){
     state.tradeLinkDraft={...state.tradeLinkDraft,formValues,
@@ -4680,6 +4680,7 @@ async function commitTradeLinkDraft(form){
   pending={command:{documentId:command.documentId,expectedRevision:command.expectedRevision,
    draft:command.draft,initialState,
    ...(command.approvalFreePreview?{approvalFreePreview:true}:{}),
+   ...(command.singleApprovalPreview?{singleApprovalPreview:true}:{}),
    reviseApproved:state.tradeLinkDraft.selected?.record?.workflow_state==='approved'},
    receipt:null,uncertain:false};
   state.tradeLinkDraft={...state.tradeLinkDraft,
@@ -4724,6 +4725,10 @@ async function commitTradeLinkDraft(form){
    record.content?.documentType!==draft.documentType||
    !tradeLinkSavedDraftMatches(record,savedDraft)||
    record.workflow_state!==workflowState||
+   (pending.command.singleApprovalPreview&&(
+    record.approval_policy!=='dsenagan-management-single-v1'||
+    (record.content?.verifiedByEmail||'')!==''||
+    record.content?.approvedByEmail!=='asenagan@watchdogautomation.com.ph'))||
    (workflowState==='approved'&&(initialState!=='for-approval'||!['quotation','po'].includes(draft.documentType)||
     approvalBundle?.currentRevision!==receipt.revision||approvalBundle?.selected?.board_item_id!==receipt.boardItemId||
     approvalBundle.selected.approval_policy!=='gm-creator-approval-free-v1'||approvalBundle.selected.approved!==true||
