@@ -350,4 +350,7 @@ test('Material Request Hub lifecycle writes use mutation transport without inval
  assert.ok(calls.every(call=>call.options.requestKind==='mutation'));
  assert.equal(invalidations,0);
  assert.deepEqual(events,[]);
+ const reads=['material_request_hub_bootstrap','material_request_hub_directory','material_request_hub_list_requests','material_request_hub_get_request'];
+ for(const name of reads)await api.rpc(name,{p_workspace_id:workspace,p_request_id:'mrh-12345678-1234-4234-8234-123456789012'});
+ assert.equal(invalidations,0,'request lifecycle reads must not invalidate unrelated board snapshots');
 });
