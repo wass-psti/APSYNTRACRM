@@ -38,7 +38,7 @@ test('list and detail use existing request lifecycle RPCs and workspace scope',a
 });
 test('request creation and editing call existing RPCs with expected version',async()=>{
  const calls=[];const api={rpc:async(name,args)=>{calls.push([name,args]);return request;}};
- const client=createRequestLifecycleClient({api,workspaceId,userId,role:'REQUESTOR'});
+ const client=createRequestLifecycleClient({api,workspaceId,userId,role:'REQUESTOR',capabilities:projection('REQUESTOR')});
  await client.create({name:'New request',requestedQty:'3',remarks:'Test'});
  await client.update(request,{name:'Updated request',requestedQty:'4'});
  assert.equal(calls[0][0],'material_request_hub_create_request');
@@ -59,7 +59,7 @@ test('approval, rejection and release preserve expected-version handling',async(
 });
 test('stale or invalid requests are not silently mutated',async()=>{
  let calls=0;const api={rpc:async()=>{calls++;return request;}};
- const client=createRequestLifecycleClient({api,workspaceId,userId,role:'REQUESTOR'});
+ const client=createRequestLifecycleClient({api,workspaceId,userId,role:'REQUESTOR',capabilities:projection('REQUESTOR')});
  await assert.rejects(client.update({...request,version:null},{name:'Changed'}),/version is unavailable/);
  await assert.rejects(client.reject(request,'  '),/rejection reason is required/);
  await assert.rejects(client.release(request),/not available for this role/);
@@ -67,7 +67,7 @@ test('stale or invalid requests are not silently mutated',async()=>{
 });
 test('comments and attachment registration use existing RPC contracts',async()=>{
  const calls=[];const api={rpc:async(name,args)=>{calls.push([name,args]);return {};}};
- const client=createRequestLifecycleClient({api,workspaceId,userId,role:'REQUESTOR'});
+ const client=createRequestLifecycleClient({api,workspaceId,userId,role:'REQUESTOR',capabilities:projection('REQUESTOR')});
  await client.comment(request,'Please review.');
  await client.registerAttachment(request,{storagePath:workspaceId+'/'+request.id+'/file.pdf',name:'file.pdf',mimeType:'application/pdf',sizeBytes:100});
  assert.equal(calls[0][0],'material_request_hub_add_update');
@@ -84,8 +84,8 @@ test('unified feature projection controls request actions rather than a second r
 });
 test('queue reads use the existing release and request groups',async()=>{
  const calls=[];const api={rpc:async(name,args)=>{calls.push([name,args]);return {items:[],cursor:null};}};
- const warehouse=createRequestLifecycleClient({api,workspaceId,userId,role:'WAREHOUSE'});
- const approver=createRequestLifecycleClient({api,workspaceId,userId,role:'APPROVER'});
+ const warehouse=createRequestLifecycleClient({api,workspaceId,userId,role:'WAREHOUSE',capabilities:projection('WAREHOUSE')});
+ const approver=createRequestLifecycleClient({api,workspaceId,userId,role:'APPROVER',capabilities:projection('APPROVER')});
  await warehouse.list({view:'queue'});await approver.list({view:'queue'});
  assert.equal(calls[0][1].p_where.group.release_queue,true);
  assert.equal(calls[1][1].p_where.group.request_queue,true);
