@@ -98,7 +98,7 @@ function normalizeFields(fields={}){
 }
 async function storageRequest(auth,path,options={}){
  const token=await auth.token();
- const response=await fetch(SUPABASE_URL+path,{...options,headers:{
+ const response=await fetch(SUPABASE_URL+path,{mode:'cors',redirect:'error',cache:'no-store',credentials:'omit',...options,headers:{
   apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+token,...(options.headers||{})
  }});
  if(!response.ok){let message='Attachment storage request failed ('+response.status+').';try{const data=await response.json();message=data.message||data.error||message;}catch{}fail(message,response.status);}
