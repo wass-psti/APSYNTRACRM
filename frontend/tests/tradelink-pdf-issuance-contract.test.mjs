@@ -45,6 +45,17 @@ test('issuance receipt contract binds every stage, template and hash to current 
  for(const altered of [{revision:6},{content:{...record.content,approvedByEmail:'dsenagan@watchdogautomation.com.ph'}},{archived_at:stamp},{workspace_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'}])
   assert.throws(()=>validateTradeLinkPdfIssuanceReceipt(receipt,{...record,...altered},ws),/approval evidence/);
 });
+
+test('dsenagan quotation electronic receipt contract requires only asenagan Management stage',()=>{
+ const singleRecord={...record,approval_policy:'dsenagan-management-single-v1',
+  content:{...record.content,verifiedByEmail:'',
+   approvedByEmail:'asenagan@watchdogautomation.com.ph'}};
+ const singleReceipt={...receipt,stages:[stage('secondary',1)]};
+ assert.equal(validateTradeLinkPdfIssuanceReceipt(singleReceipt,singleRecord,ws),singleReceipt);
+ assert.throws(()=>validateTradeLinkPdfIssuanceReceipt({...singleReceipt,
+  stages:[stage('primary',0),stage('secondary',1)]},singleRecord,ws),/approval evidence/);
+});
+
 test('packing list is not given artificial approval stages',()=>{
  assert.throws(()=>validateTradeLinkPdfIssuanceReceipt({...receipt,documentType:'packing',stages:[]},
   {...record,document_type:'packing'},ws),/approval evidence/);
