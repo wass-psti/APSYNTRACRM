@@ -29,7 +29,8 @@
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-labels{font-weight:650;color:var(--ot-muted);background:var(--ot-soft)}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-person{display:flex;gap:9px;align-items:center;min-width:0;overflow-wrap:anywhere}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-avatar{display:grid;place-items:center;flex:0 0 30px;height:30px;border-radius:50%;background:#ebe5fb;color:#4b33aa;font-size:11px;font-weight:750}
-#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-reason{min-width:0;overflow-wrap:anywhere;line-height:1.4}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-reason{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere;line-height:1.4}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-reason small{color:var(--ot-muted);font-size:11px;font-weight:600}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-actions{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-review-actions{display:flex;gap:5px;margin:0;flex-wrap:wrap}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-details{position:relative}
@@ -136,6 +137,6 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-overtime
 /* Distinct filer and reviewer fields; labels stay visible when mobile headers are hidden. */
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-attribution{min-width:0;overflow-wrap:anywhere;align-content:center}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-attribution small{font-weight:600}
-@media(min-width:1051px){#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-filer small{display:none}}
+@media(min-width:1051px){#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-filer small,#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-reason small{display:none}}
 @media(max-width:1050px){#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-row:not(.tt-ot-reference-labels){grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:560px){#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-row:not(.tt-ot-reference-labels){grid-template-columns:repeat(2,minmax(0,1fr))}}
