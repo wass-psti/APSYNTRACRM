@@ -1,0 +1,86 @@
+name: CP-MS-CRM-11A.3 disposable request lifecycle acceptance
+on:
+  pull_request:
+    paths:
+      - 'frontend/app.js'
+      - 'frontend/data.js'
+      - 'frontend/apps/MaterialSourcing/**'
+      - 'frontend/tests/material-sourcing-*.test.mjs'
+      - 'frontend/tests/board-cache-channel.test.mjs'
+      - 'sql/tests/cp-ms-crm-11a3-*.sql'
+      - 'supabase/migrations/20261005003141_material_request_hub_workspace_integration.sql'
+      - 'supabase/migrations/20261005004113_material_request_hub_list_pagination_fix.sql'
+      - 'supabase/migrations/20261005004728_material_request_hub_capability_alignment_fix.sql'
+      - '.github/workflows/cp-ms-crm-11a3.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/app.js'
+      - 'frontend/data.js'
+      - 'frontend/apps/MaterialSourcing/**'
+      - 'frontend/tests/material-sourcing-*.test.mjs'
+      - 'frontend/tests/board-cache-channel.test.mjs'
+      - 'sql/tests/cp-ms-crm-11a3-*.sql'
+      - 'supabase/migrations/20261005003141_material_request_hub_workspace_integration.sql'
+      - 'supabase/migrations/20261005004113_material_request_hub_list_pagination_fix.sql'
+      - 'supabase/migrations/20261005004728_material_request_hub_capability_alignment_fix.sql'
+      - '.github/workflows/cp-ms-crm-11a3.yml'
+permissions:
+  contents: read
+jobs:
+  request-lifecycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Check request lifecycle syntax
+        run: |
+          set -euo pipefail
+          node --check frontend/apps/MaterialSourcing/request-lifecycle-ui.js
+          node --check frontend/app.js
+          node --check frontend/data.js
+      - name: Run request lifecycle and board cache contract tests
+        run: node --test frontend/tests/material-sourcing-request-lifecycle.test.mjs frontend/tests/board-cache-channel.test.mjs
+      - name: Run complete frontend regression and production build
+        run: |
+          npm test
+          npm run build
+      - name: Apply existing request RPC migrations to disposable PostgreSQL 17 only
+        env:
+          PGPASSWORD: disposable_only
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+        run: |
+          set -euo pipefail
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          psql -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-ms-crm-11a3-request-lifecycle-setup.sql \
+            -f supabase/migrations/20261005003141_material_request_hub_workspace_integration.sql \
+            -f supabase/migrations/20261005004113_material_request_hub_list_pagination_fix.sql \
+            -f supabase/migrations/20261005004728_material_request_hub_capability_alignment_fix.sql \
+            -f sql/tests/cp-ms-crm-11a3-request-lifecycle-acceptance.sql
