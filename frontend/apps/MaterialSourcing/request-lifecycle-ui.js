@@ -169,7 +169,7 @@ function renderRequestDetail(request,capabilities,userId,role){
 function renderRejectForm(){return '<form data-ms-reject-form><label>Reason for rejection<textarea name="reason" maxlength="2000" required></textarea></label><div class="ms-request-actions"><button type="submit">Confirm rejection</button><button type="button" data-ms-request-action="cancel-form">Cancel</button></div></form>';}
 function renderList(state){
  const items=state.items;
- return '<div class="ms-request-list"><div class="ms-request-toolbar"><h3>'+(state.view==='mine'?'My Requests':'Request Queue')+'</h3><button type="button" data-ms-request-action="close">Back to All Items</button>'+
+ return '<div class="ms-request-list"><div class="ms-request-toolbar"><h3>'+(state.view==='mine'?'My Requests':state.role==='WAREHOUSE'?'Release Queue':'Request Queue')+'</h3><button type="button" data-ms-request-action="close">Back to All Items</button>'+
   (state.capabilities.canCreate?'<button data-ms-request-action="create">+ New request</button>':'')+'</div>'+
   (state.error?'<p role="alert">'+esc(state.error)+'</p>':'')+
   (items.length?items.map(item=>renderRequestCard(item,state.capabilities)).join(''):'<p>No requests found in this view.</p>')+
@@ -179,7 +179,7 @@ export function mountMaterialRequestLifecycle(host,{api,auth,workspaceId,role,ca
  const panel=host?.querySelector('[data-ms-request-lifecycle]');
  if(!panel||panel.dataset.mounted==='true'||!ROLES.has(String(role??'').toUpperCase())||capabilities?.canViewMaterials!==true)return false;
  const userId=auth?.userId,client=createRequestLifecycleClient({api,workspaceId,userId,role,capabilities});
- const state={view:'mine',items:[],cursor:null,selected:null,busy:false,error:'',capabilities:client.capabilities};
+ const state={view:'mine',items:[],cursor:null,selected:null,busy:false,error:'',role:String(role).toUpperCase(),capabilities:client.capabilities};
  const styleHref=new URL('./request-lifecycle.css?v=cp-ms-crm-11a3',import.meta.url).href;
  if(![...host.ownerDocument.querySelectorAll('link[rel="stylesheet"]')].some(link=>link.href===styleHref)){
   const link=host.ownerDocument.createElement('link');link.rel='stylesheet';link.href=styleHref;host.ownerDocument.head.append(link);
