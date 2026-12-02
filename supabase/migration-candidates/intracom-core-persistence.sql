@@ -99,6 +99,7 @@ create table intracom.resolution (
   summary text not null check (btrim(summary) <> ''),
   closer_id uuid not null,
   credited_id uuid,
+  credited_snapshot jsonb,
   attribution_override_reason text,
   duplicate_thread_id uuid,
   closed_at timestamptz not null default now(),
@@ -107,7 +108,8 @@ create table intracom.resolution (
   foreign key (workspace_id,duplicate_thread_id) references intracom.thread(workspace_id,id),
   check (duplicate_thread_id is distinct from thread_id),
   check ((outcome='Duplicate') = (duplicate_thread_id is not null)),
-  check ((outcome in ('Resolved','Decision Recorded','Discussion Completed')) = (credited_id is not null))
+  check ((outcome in ('Resolved','Decision Recorded','Discussion Completed')) = (credited_id is not null)),
+  check ((credited_id is null) = (credited_snapshot is null))
 );
 create table intracom.command_receipt (
   workspace_id uuid not null,
@@ -181,6 +183,7 @@ declare
   t intracom.thread%rowtype;
   receipt intracom.command_receipt%rowtype;
   identity jsonb;
+  credit_identity jsonb;
   command jsonb;
   before_state jsonb;
   result jsonb;
@@ -313,14 +316,14 @@ begin
         else related_id:=null; end if;
         if outcome in ('Resolved','Decision Recorded','Discussion Completed') then
           credited:=coalesce(nullif(record->>'creditedId','')::uuid,t.owner_id);
-          perform intracom.actor_snapshot(w,credited);
+          credit_identity:=intracom.actor_snapshot(w,credited);
           if credited is distinct from t.owner_id and nullif(btrim(record->>'overrideReason'),'') is null then
             raise exception 'Attribution override reason is required' using errcode='22023';
           end if;
         else credited:=null; end if;
         insert into intracom.resolution(workspace_id,thread_id,version,outcome,summary,
-          closer_id,credited_id,attribution_override_reason,duplicate_thread_id,closed_at)
-        values(w,t.id,t.version+1,outcome,btrim(record->>'summary'),actor,credited,
+          closer_id,credited_id,credited_snapshot,attribution_override_reason,duplicate_thread_id,closed_at)
+        values(w,t.id,t.version+1,outcome,btrim(record->>'summary'),actor,credited,credit_identity,
           nullif(btrim(record->>'overrideReason'),''),related_id,at_time);
         update intracom.thread set status='Closed',waiting_on=null,waiting_for=null,waiting_since=null
           where workspace_id=w and id=t.id;
