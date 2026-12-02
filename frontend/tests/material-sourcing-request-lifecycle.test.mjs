@@ -130,6 +130,7 @@ test('warehouse request queue is presented as Release Queue',async()=>{
 test('request attachments require matching supported extension and MIME type',()=>{
  const file=(name,type,size=10)=>({name,type,size});
  assert.deepEqual(validateMaterialRequestAttachment(file('quote.pdf','application/pdf')),{name:'quote.pdf',mimeType:'application/pdf',sizeBytes:10});
+ assert.deepEqual(validateMaterialRequestAttachment(file('quote.pdf','')),{name:'quote.pdf',mimeType:'application/pdf',sizeBytes:10});
  assert.throws(()=>validateMaterialRequestAttachment(file('quote.pdf','image/png')),/MIME type does not match/);
  assert.throws(()=>validateMaterialRequestAttachment(file('payload.exe','application/octet-stream')),/not supported/);
  assert.throws(()=>validateMaterialRequestAttachment(file('large.pdf','application/pdf',10*1024*1024+1)),/10 MB/);
