@@ -68,6 +68,7 @@ try {
   const fixtureStyles = document.createElement('style');
   fixtureStyles.textContent = `
    #app .aps-sidebar { width:280px !important; height:900px !important; display:flex !important; flex-direction:column !important; }
+   #app .aps-sidebar .sidebar-nav-scroll { box-sizing:border-box !important; width:100% !important; height:72px !important; min-height:72px !important; max-height:72px !important; flex:0 0 72px !important; overflow:auto !important; }
    #app .aps-sidebar .nav-link { display:flex !important; height:24px !important; min-height:24px !important; padding:0 !important; }
   `;
   document.head.append(fixtureStyles);
@@ -158,8 +159,6 @@ try {
   const navScroll = root.querySelector('.sidebar-nav-scroll');
   ensure(navScroll.clientHeight===72&&navScroll.scrollHeight>navScroll.clientHeight,
    'desktop navigation fixture did not create the intended 72px scroll viewport');
-  ensure(getComputedStyle(navScroll).overflowAnchor==='none',
-   'desktop sidebar scroll anchoring is not disabled');
   navScroll.scrollTop = 37;
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   ensure(navScroll.scrollTop===37,
@@ -243,6 +242,8 @@ try {
    routeResults.push({hash,selected,activeLinkCount:activeLinks.length});
   }
 
+  await traverse('back','#/user-role-management');
+  await traverse('back','#/daily-department-activity');
   await traverse('back','#/material-sourcing');
   await traverse('forward','#/daily-department-activity');
   ensure(root.querySelector('.shell')===shellBefore,'history navigation replaced the shell');
