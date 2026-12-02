@@ -127,7 +127,7 @@ export function renderNativeMaterialSourcing(detail,filters={},now=new Date(),op
   (adding?'<button type="button" data-action="mrh-show-items">All items</button><span class="mrh-active-view" aria-current="page">Add Material</span>':'<span class="mrh-active-view" aria-current="page">All items <span class="ms-native-view-count">'+fmt(all.length)+'</span></span>'+(features.canOpenAddMaterial?'<button type="button" data-action="mrh-add-view">+ Add Material</button>':''))+
   (features.canImportMaterials===true&&!adding?'<button type="button" data-action="mrh-native-import">Bulk Import</button>':'')+
   (features.canBatchOperations===true&&!adding?'<button type="button" data-action="mrh-native-batch">Batch operations</button>':'')+
-  (features.role&&!adding?'<button type="button" data-ms-request-view="mine" aria-pressed="false">My Requests</button><button type="button" data-ms-request-view="queue" aria-pressed="false">Request Queue</button>':'')+
+  (features.role&&features.canViewMaterials===true&&!adding?'<button type="button" data-ms-request-view="mine" aria-pressed="false">My Requests</button><button type="button" data-ms-request-view="queue" aria-pressed="false">Request Queue</button>':'')+
   (adding||!features.canViewSupplierReferences?'':'<button type="button" data-action="mrh-native-procurement-references" aria-expanded="false" aria-controls="ms-procurement-references">Supplier &amp; PO references</button>')+'</div>';
  const listContent=adding?
   '<div class="mrh-add-app ms-native-add"><div class="mrh-add-canvas">'+renderMaterialSourcingAddMaterial(detail,{canCreate:options.canCreate===true,showSetup:false})+'</div></div>':
