@@ -42,6 +42,7 @@ jobs:
           node --check frontend/apps/MaterialSourcing/native-entry.js
           node --check frontend/apps/MaterialSourcing/native-screen.js
           node --check frontend/apps/MaterialSourcing/feature-capabilities.js
+          node --check frontend/apps/MaterialSourcing/request-workspace.js
           node --check frontend/material-sourcing-add-material.js
           node --check scripts/cp-ms-crm-03-browser.mjs
       - name: Run focused Material Sourcing regression
