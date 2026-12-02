@@ -144,7 +144,7 @@ async function uploadAttachment(client,auth,workspaceId,request,file,isCurrent=(
   if(error?.mayHaveCommitted){
    try{
     const detail=await client.get(request.id);
-    metadataRegistered=(detail?.assets||[]).some(asset=>asset?.storagePath===storagePath);
+    if(Array.isArray(detail?.assets))metadataRegistered=detail.assets.some(asset=>asset?.storagePath===storagePath);
    }catch{}
   }
   if(shouldRemoveUnregisteredAttachment(error,metadataRegistered)){
