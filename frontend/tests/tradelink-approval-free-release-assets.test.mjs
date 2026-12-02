@@ -4,12 +4,12 @@ import {readFileSync} from 'node:fs';
 
 const read=path=>readFileSync(new URL('../../'+path,import.meta.url),'utf8');
 test('TradeLink approval-free release uses consistent browser asset identities',()=>{
- const tag='cp-tl-universal-edit-01k-20261126-01';
+ const tag='cp-tl-account-approval-01-20261202-01';
  const creator='cp-tl-creator-attribution-01-20261127-01';
  const selection='cp-tl-opt-02-20261127-01';
  const repository='cp-tl-opt-01-20261127-01';
  const approval='cp-tl-universal-edit-01k-20261126-01-cp-tl-approval-02-20261127';
- const snapshotRelease='cp-tl-opt-04b-20261127-01';
+ const snapshotRelease='cp-tl-account-approval-01-20261202-01';
  const imports=[
   ['index.html','./frontend/app.js'],
   ['frontend/app.js','./tradelink-ui.js',selection],
