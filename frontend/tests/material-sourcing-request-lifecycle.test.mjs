@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequestLifecycleClient,filterMyRequests,requestLifecycleCapabilities} from '../apps/MaterialSourcing/request-lifecycle-ui.js';
+const workspaceId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const userId='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const otherId='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const request={id:'mrh-12345678-1234-4234-8234-123456789012',creator:{id:userId,name:'Requestor'},approvalStatus:'⏳ Pending',version:7};
+test('five existing roles map to the approved request lifecycle capabilities',()=>{
+ const expected={
+  ADMIN:['canView','canCreate','canEdit','canApprove','canReject','canRelease','canComment','canAttach'],
+  REQUESTOR:['canView','canCreate','canEdit','canComment','canAttach'],
+  APPROVER:['canView','canApprove','canReject','canComment','canAttach'],
+  WAREHOUSE:['canView','canRelease','canComment','canAttach'],
+  VIEWER:['canView']
+ };
+ for(const [role,enabled] of Object.entries(expected)){
+  const capabilities=requestLifecycleCapabilities(role);
+  for(const key of Object.keys(capabilities))assert.equal(capabilities[key],enabled.includes(key),role+' '+key);
+ }
+ assert.equal(requestLifecycleCapabilities('UNKNOWN').canView,false);
+});
+test('My Requests filters by the authenticated creator identity',()=>{
+ const rows=[request,{...request,id:'mrh-22345678-1234-4234-8234-123456789012',creator:{id:otherId}}];
+ assert.deepEqual(filterMyRequests(rows,userId),[request]);
+});
+test('list and detail use existing request lifecycle RPCs and workspace scope',async()=>{
+ const calls=[];const api={rpc:async(name,args)=>{calls.push([name,args]);return name.endsWith('list_requests')?{items:[request],cursor:null}:{...request};}};
+ const client=createRequestLifecycleClient({api,workspaceId,userId,role:'REQUESTOR'});
+ const page=await client.list({view:'mine'});
+ assert.equal(page.items.length,1);
+ await client.get(request.id);
+ assert.equal(calls[0][0],'material_request_hub_list_requests');
+ assert.deepEqual(calls[0][1].p_workspace_id,workspaceId);
+ assert.equal(calls[1][0],'material_request_hub_get_request');
+});
+test('request creation and editing call existing RPCs with expected version',async()=>{
+ const calls=[];const api={rpc:async(name,args)=>{calls.push([name,args]);return request;}};
+ const client=createRequestLifecycleClient({api,workspaceId,userId,role:'REQUESTOR'});
+ await client.create({name:'New request',requestedQty:'3',remarks:'Test'});
+ await client.update(request,{name:'Updated request',requestedQty:'4'});
+ assert.equal(calls[0][0],'material_request_hub_create_request');
+ assert.equal(calls[1][0],'material_request_hub_update_request');
+ assert.equal(calls[1][1].p_expected_version,7);
+});
+test('approval, rejection and release preserve expected-version handling',async()=>{
+ const calls=[];const api={rpc:async(name,args)=>{calls.push([name,args]);return request;}};
+ const approver=createRequestLifecycleClient({api,workspaceId,userId,role:'APPROVER'});
+ await approver.approve(request);await approver.reject(request,'Incomplete specification');
+ assert.equal(calls[0][1].p_expected_version,7);
+ assert.equal(calls[1][1].p_expected_version,7);
+ const approved={...request,approvalStatus:'Approved'};
+ const warehouse=createRequestLifecycleClient({api,workspaceId,userId,role:'WAREHOUSE'});
+ await warehouse.release(approved);
+ assert.equal(calls[2][0],'material_request_hub_release_request');
+ assert.equal(calls[2][1].p_expected_version,7);
+});
+test('stale or invalid requests are not silently mutated',async()=>{
+ let calls=0;const api={rpc:async()=>{calls++;return request;}};
+ const client=createRequestLifecycleClient({api,workspaceId,userId,role:'REQUESTOR'});
+ await assert.rejects(client.update({...request,version:null},{name:'Changed'}),/version is unavailable/);
+ await assert.rejects(client.reject(request,'  '),/rejection reason is required/);
+ await assert.rejects(client.release(request),/not available for this role/);
+ assert.equal(calls,0);
+});
+test('comments and attachment registration use existing RPC contracts',async()=>{
+ const calls=[];const api={rpc:async(name,args)=>{calls.push([name,args]);return {};}};
+ const client=createRequestLifecycleClient({api,workspaceId,userId,role:'REQUESTOR'});
+ await client.comment(request,'Please review.');
+ await client.registerAttachment(request,{storagePath:workspaceId+'/'+request.id+'/file.pdf',name:'file.pdf',mimeType:'application/pdf',sizeBytes:100});
+ assert.equal(calls[0][0],'material_request_hub_add_update');
+ assert.equal(calls[1][0],'material_request_hub_register_attachment');
+});
