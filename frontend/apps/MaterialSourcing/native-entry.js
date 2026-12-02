@@ -39,7 +39,7 @@ export async function readMaterialSourcingEntry({api,auth,userId,workspaceId,rea
      !Array.isArray(page.groups)||page.groups.length!==1||page.groups[0].id!==MATERIAL_SOURCING_GROUP.id||
      page.groups[0].board_id!==MATERIAL_SOURCING_BOARD_ID||page.groups[0].title!==MATERIAL_SOURCING_GROUP.title)invalid();
   if(!roleCapabilities){
-   let bootstrap=null;
+   let bootstrap=null,roleLookupUnavailable=false;
    try{bootstrap=await api.rpc('material_request_hub_bootstrap',{p_workspace_id:workspaceId});}
    catch(error){
     check();
@@ -47,12 +47,12 @@ export async function readMaterialSourcingEntry({api,auth,userId,workspaceId,rea
     // access. A missing separate MRH domain role must not block that route;
     // existing board VIEW/EDIT context continues to govern board features.
     if(error?.status===403){
-     roleCapabilities=[];materialRole=null;materialBoardView=page.boardView;
+     roleCapabilities=[];materialRole=null;materialBoardView=page.boardView;roleLookupUnavailable=true;
     }else throw error;
    }
    check();
-   if(!bootstrap)invalid();
-   {
+   if(!roleLookupUnavailable){
+    if(!bootstrap)invalid();
     const bootstrapRole=String(bootstrap?.role||'').toUpperCase();
     const allowedRoles=new Set(['ADMIN','REQUESTOR','APPROVER','WAREHOUSE','VIEWER']);
     const allowedCapabilities=new Set(['view','create','edit','approve','reject','release','comment','attach','admin']);
