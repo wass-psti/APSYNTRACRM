@@ -68,7 +68,8 @@ test('role-aware toolbar exposes discoverable actions without crossing existing 
  const requestorHtml=render(fixture(),{featureCapabilities:requestor});
  assert.match(requestorHtml,/data-action="mrh-add-view"/);
  assert.match(requestorHtml,/data-action="mrh-native-archive"/);
- assert.doesNotMatch(requestorHtml,/data-action="mrh-native-import"|data-action="mrh-native-batch"/);
+ assert.match(requestorHtml,/data-action="mrh-native-batch"/);
+ assert.doesNotMatch(requestorHtml,/data-action="mrh-native-import"/);
  const requestorAdd=render(fixture(),{featureCapabilities:requestor,view:'add'});
  assert.match(requestorAdd,/mrh-add-unavailable/);
  assert.doesNotMatch(requestorAdd,/id="mrh-add-material-form"|data-mrh-add-submit/);
