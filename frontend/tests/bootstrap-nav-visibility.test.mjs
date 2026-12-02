@@ -71,7 +71,7 @@ test('application navigation is rendered only for the owning Work Management wor
  const applicationHrefs=workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID,boards).map(application=>application.href);
  assert.equal(applicationHrefs.length,15);
  assert.equal((workManagementPrimary.match(/WorkTracer Portal/g)||[]).length,1);
- assert.doesNotMatch(workManagementPrimary,/Applications<\\/div>/);
+ assert.doesNotMatch(workManagementPrimary,/Applications/);
  assert.doesNotMatch(applicationSection,/Toolbox Issues/);
  assert.equal((applicationSection.match(/>TalkBox<\/a>/g)||[]).length,1);
  for(const href of applicationHrefs)assert.ok(applicationSection.includes('href=\"'+href+'\"'),href);
