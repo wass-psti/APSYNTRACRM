@@ -33,6 +33,7 @@ export function createRequestLifecycleClient({api,workspaceId,userId,role,capabi
  return Object.freeze({
   capabilities,
   async list({view='mine',cursor=null,limit=50}={}){
+   if(!capabilities.canView)fail('Request viewing is not available for this role.',403);
    const p_where=view==='queue'?
     (String(role).toUpperCase()==='WAREHOUSE'?{group:{release_queue:true}}:
      String(role).toUpperCase()==='ADMIN'?{group:{request_queue:true,release_queue:true}}:
@@ -44,7 +45,7 @@ export function createRequestLifecycleClient({api,workspaceId,userId,role,capabi
     fail('The request list returned an invalid response.',502);
    return {items:view==='mine'?filterMyRequests(page.items,userId):page.items,cursor:page.cursor};
   },
-  async get(id){return call('material_request_hub_get_request',{p_request_id:getRequestId(id)});},
+  async get(id){if(!capabilities.canView)fail('Request viewing is not available for this role.',403);return call('material_request_hub_get_request',{p_request_id:getRequestId(id)});},
   async create(fields){
    if(!capabilities.canCreate)fail('Request creation is not available for this role.',403);
    return call('material_request_hub_create_request',{p_fields:normalizeFields(fields)});
@@ -169,7 +170,7 @@ function renderList(state){
 }
 export function mountMaterialRequestLifecycle(host,{api,auth,workspaceId,role,capabilities,isCurrent=()=>true}={}){
  const panel=host?.querySelector('[data-ms-request-lifecycle]');
- if(!panel||panel.dataset.mounted==='true')return false;
+ if(!panel||panel.dataset.mounted==='true'||!ROLES.has(String(role??'').toUpperCase())||capabilities?.canViewMaterials!==true)return false;
  const userId=auth?.userId,client=createRequestLifecycleClient({api,workspaceId,userId,role,capabilities});
  const state={view:'mine',items:[],cursor:null,selected:null,busy:false,error:'',capabilities:client.capabilities};
  const styleHref=new URL('./request-lifecycle.css?v=cp-ms-crm-11a3',import.meta.url).href;
