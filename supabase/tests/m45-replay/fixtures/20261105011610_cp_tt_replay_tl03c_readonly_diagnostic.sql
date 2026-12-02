@@ -8,7 +8,7 @@ BEGIN
   FROM public.work_boards
   WHERE id='264ca40d-6e4a-4e4f-97e6-3bd77c97cd88'::uuid;
 
-  RAISE NOTICE 'CP_TL03C_DIAGNOSTIC private_schema=%, auth_private_usage=%, session_fn=%, board_access_fn=%, module_role_fn=%, add_item_fn=%, set_cell_fn=%, archive_item_fn=%, docs_table=%, events_table=%, board_exists=%, board_workspace=%, board_name=%, board_status=%, board_archived=%, board_trashed=%, board_marker=%',
+  RAISE EXCEPTION 'CP_TL03C_DIAGNOSTIC private_schema=%, auth_private_usage=%, session_fn=%, board_access_fn=%, module_role_fn=%, add_item_fn=%, set_cell_fn=%, archive_item_fn=%, docs_table=%, events_table=%, board_exists=%, board_workspace=%, board_name=%, board_status=%, board_archived=%, board_trashed=%, board_marker=%',
     to_regnamespace('private') IS NOT NULL,
     has_schema_privilege('authenticated','private','USAGE'),
     to_regprocedure('private.wm_board_config_session_active()') IS NOT NULL,
