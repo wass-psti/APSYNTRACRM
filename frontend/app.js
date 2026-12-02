@@ -10808,6 +10808,7 @@ async function action(name,button){
  case 'mrh-native-procurement':{
   const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context?.workspace_id};
   const isCurrent=()=>button.isConnected&&boardHistoryAuthorized(snapshot)&&state.tab==='sourcing'&&
+   materialSourcingFeatureProjection().canViewProcurement===true&&
    !state.mrhAddView&&!state.workspaceTransitionPending&&isMaterialTrackerBoard(state.board);
   if(!isCurrent())break;
   try{
@@ -10819,6 +10820,7 @@ async function action(name,button){
  case 'mrh-native-procurement-references':{
   const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context?.workspace_id};
   const isCurrent=()=>button.isConnected&&boardHistoryAuthorized(snapshot)&&state.tab==='sourcing'&&
+   materialSourcingFeatureProjection().canViewProcurement===true&&
    !state.mrhAddView&&!state.workspaceTransitionPending&&isMaterialTrackerBoard(state.board);
   if(!isCurrent())break;
   try{
@@ -10885,6 +10887,7 @@ async function action(name,button){
  case 'mrh-native-pricing':{
   const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context?.workspace_id};
   const isCurrent=()=>boardHistoryAuthorized(snapshot)&&state.tab==='sourcing'&&!state.mrhAddView&&
+   materialSourcingFeatureProjection().canViewCommercial===true&&
    state.context?.user_id===snapshot.userId&&!state.workspaceTransitionPending&&
    isMaterialTrackerBoard(state.board)&&state.board.board.workspace_id===snapshot.workspaceId;
   if(!isCurrent())break;
@@ -10894,6 +10897,7 @@ async function action(name,button){
  case 'mrh-native-commercial':{
   const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context?.workspace_id};
   const isCurrent=()=>boardHistoryAuthorized(snapshot)&&state.tab==='sourcing'&&
+   materialSourcingFeatureProjection().canViewCommercial===true&&
    state.context?.user_id===snapshot.userId&&!state.workspaceTransitionPending&&
    isMaterialTrackerBoard(state.board)&&state.board.board.workspace_id===snapshot.workspaceId&&
    state.board.items?.some(item=>item.id===button.dataset.id&&item.group_id===MATERIAL_SOURCING_GROUP.id&&!item.archived_at);
