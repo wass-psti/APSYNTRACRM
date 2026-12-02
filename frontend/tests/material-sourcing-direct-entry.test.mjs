@@ -58,6 +58,10 @@ test('native Add Material hides setup activation but keeps form and recovery',()
 });
 
 test('role-aware toolbar exposes discoverable actions without crossing existing operation contracts',()=>{
+ const addAction=app.slice(app.indexOf("case 'mrh-add-view':"),app.indexOf("case 'mrh-new-part':",app.indexOf("case 'mrh-add-view':")));
+ assert.match(addAction,/state\.mrhAddView=name==='mrh-add-view'/);
+ assert.doesNotMatch(addAction,/ordinaryMaterialEntry/);
+
  const caps={
   ADMIN:['view','create','edit','approve','reject','release','comment','attach','admin'],
   REQUESTOR:['view','create','edit','comment','attach'],
