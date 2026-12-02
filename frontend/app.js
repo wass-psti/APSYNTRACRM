@@ -5750,8 +5750,10 @@ async function openTimeTrackerAdminEditor(recordIds,mode='single',{timeOnly=fals
      state.context?.workspace_id!==workspace||state.boardId!==boardId)return;
   state.ttLogAdminEditor={mode,manualClockout,timeOnly:timeOnly||state.ttAttendance.access.moduleRole==='IT Administrator',
    recordIds:ids,records:snapshot.records,
-   directory:snapshot.directory,revision:snapshot.revision,
-   actorId:snapshot.actorId,workspaceId:snapshot.workspaceId,boardId:snapshot.boardId};
+   directory:snapshot.directory,
+   departments:state.ttAttendance.access.departmentCatalog?.departments||[],
+   revision:snapshot.revision,actorId:snapshot.actorId,
+   workspaceId:snapshot.workspaceId,boardId:snapshot.boardId};
  }catch(err){
   if(seq===routeSerial&&state.boardId===boardId)state.ttLogAdminError=errorMessage(err);
  }finally{
@@ -5865,7 +5867,8 @@ async function saveTimeTrackerAdminEditor(form){
  let plan;
  try{
   plan=editor.manualClockout?buildTimeTrackerManualClockOut(new FormData(form),editor.records[0]):buildTimeTrackerAdminPatch(new FormData(form),{
-   mode:editor.mode,record:editor.records[0]||null,records:editor.records
+   mode:editor.mode,record:editor.records[0]||null,records:editor.records,
+   departments:editor.departments||[]
   });
   if(editor.timeOnly&&(
      editor.mode!=='single'||Object.keys(plan.patch).some(k=>!['clockInAt','clockOutAt'].includes(k))))

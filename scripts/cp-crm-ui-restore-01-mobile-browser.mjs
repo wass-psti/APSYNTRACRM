@@ -115,12 +115,17 @@ try {
     (await page.locator(".apsm-applications .apsm-list-row").count()) === 2,
     "signed application navigation catalog was not rendered",
   );
-  const applicationHeading = page.locator(".apsm-applications .apsm-heading h2");
+  const applicationHeading = page.locator(
+    ".apsm-applications .apsm-heading h2",
+  );
   check(
     (await applicationHeading.textContent())?.trim() === "WorkTracer Portal",
     "mobile application catalog does not display the WorkTracer Portal heading",
   );
-  check(await applicationHeading.isVisible(), "mobile WorkTracer Portal heading is hidden");
+  check(
+    await applicationHeading.isVisible(),
+    "mobile WorkTracer Portal heading is hidden",
+  );
   const lightHeadingColor = await applicationHeading.evaluate(
     (element) => getComputedStyle(element).color,
   );

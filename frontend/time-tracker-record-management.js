@@ -2,12 +2,23 @@ import {formatTimeTrackerDurationMs,parseTimeTrackerDuration} from './time-track
 import {formatTimeTrackerAdminWallDateTime,parseTimeTrackerAdminWallDateTime,formatTimeTrackerDateTime} from './time-tracker-time-format.js';
 /** System Admin attendance record editor. All mutations are delegated to the signed PostgreSQL RPC. */
 import {TT_LOCATIONS,creditedAttendanceMs} from './time-tracker-policy.js';
+import {validTimeTrackerDepartmentName} from './time-tracker-team.js';
 
 export const TT_ADMIN_RECORD_LIMIT=100;
-export const TT_ADMIN_DEPARTMENTS=Object.freeze([
-  'HR','Materials and Logistics','Engineering','Finance and Accounting',
-  'Sales and Marketing','Information Technology','General Administration'
-]);
+
+/** Preserve the signed Employees > Departments catalog order and remove duplicates. */
+export function normalizeTimeTrackerAdminDepartments(departments=[]){
+  if(!Array.isArray(departments))return [];
+  const seen=new Set(),names=[];
+  for(const item of departments){
+    const name=typeof item==='string'?item:item?.name;
+    if(!validTimeTrackerDepartmentName(name))continue;
+    const key=name.toLowerCase();
+    if(seen.has(key))continue;
+    seen.add(key);names.push(name);
+  }
+  return names;
+}
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({
   '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
@@ -58,8 +69,9 @@ function readGeo(formData,prefix,current,{bulk}){
 }
 
 /** Build a sparse patch. Blank fields in bulk mode always mean leave unchanged. */
-export function buildTimeTrackerAdminPatch(formData,{mode='single',record=null,records=[]}={}){
+export function buildTimeTrackerAdminPatch(formData,{mode='single',record=null,records=[],departments=[]}={}){
   const bulk=mode==='bulk',patch={};
+  const allowedDepartments=new Set(normalizeTimeTrackerAdminDepartments(departments));
   const read=key=>String(formData.get(key)??'').trim();
   const assign=(key,value)=>{if(value!==undefined)patch[key]=value;};
 
@@ -77,7 +89,9 @@ export function buildTimeTrackerAdminPatch(formData,{mode='single',record=null,r
   }
   const department=read('department');
   if(department){
-    if(!TT_ADMIN_DEPARTMENTS.includes(department))throw Error('Select a valid department.');
+    const currentDepartment=String(record?.clockIn?.department??'');
+    if(!allowedDepartments.has(department)&&department!==currentDepartment)
+      throw Error('Select a department from the current TimeTracker Employees list.');
     if(bulk||department!==record?.clockIn?.department||
       department!==(hasClockOut(record)?record.clockOut.department:record?.clockIn?.department))assign('department',department);
   }
@@ -149,9 +163,9 @@ export function buildTimeTrackerAdminPatch(formData,{mode='single',record=null,r
 }
 
 const option=(value,label,selected)=>`<option value="${esc(value)}"${selected===value?' selected':''}>${esc(label)}</option>`;
-const selectField=(label,name,items,value,{bulk=false}={})=>
-  `<label class="tt-admin-field"><span>${esc(label)}</span><select name="${name}"${bulk?'':' required'}>`+
-  (bulk?option('','No change',value):'')+
+const selectField=(label,name,items,value,{bulk=false,disabled=false,required=!bulk,emptyLabel=null}={})=>
+  `<label class="tt-admin-field"><span>${esc(label)}</span><select name="${name}"${required?' required':''}${disabled?' disabled':''}>`+
+  (bulk?option('','No change',value):emptyLabel!==null?option('',emptyLabel,value):'')+
   items.map(item=>option(item.value,item.label,value)).join('')+
   '</select></label>';
 const inputField=(label,name,value,{type='text',step=null,min=null,max=null,placeholder='',required=false}={})=>
@@ -180,7 +194,7 @@ function gpsFields(record,kind,{bulk=false,reference=false}={}){
     '</div>'+(reference?'':'<p>Changed coordinates are stored as administrative corrections, not browser-captured GPS.</p>')+'</fieldset>';
 }
 
-export function renderTimeTrackerAdminEditor({editor,directory=[],busy=false,error='',timeOnly=false}={}){
+export function renderTimeTrackerAdminEditor({editor,directory=[],departments=[],busy=false,error='',timeOnly=false}={}){
   if(!editor)return '';
   const bulk=editor.mode==='bulk';
   const record=bulk?null:editor.records?.[0]||null;
@@ -211,6 +225,14 @@ export function renderTimeTrackerAdminEditor({editor,directory=[],busy=false,err
       '</div></footer></form></div>';
   }
   const currentEmployee=employeeId(record);
+  const departmentNames=normalizeTimeTrackerAdminDepartments(
+    Array.isArray(editor.departments)?editor.departments:departments
+  );
+  const currentDepartment=String(record?.clockIn?.department??'').trim();
+  const departmentItems=departmentNames.map(value=>({value,label:value}));
+  if(!bulk&&currentDepartment&&!departmentNames.includes(currentDepartment))
+    departmentItems.push({value:currentDepartment,label:currentDepartment+' (current record)'});
+  const departmentCatalogUnavailable=departmentNames.length===0;
   const employeeItems=[...directory.map(member=>({
     value:member.id,label:member.displayName||member.display_name||'Workforce member'
   }))];
@@ -218,7 +240,6 @@ export function renderTimeTrackerAdminEditor({editor,directory=[],busy=false,err
     employeeItems.push({value:currentEmployee,label:record.ownerName||record.name||'Current employee'});
   const employeeOptions=employeeItems.map(item=>option(item.value,item.label,bulk?'':currentEmployee)).join('');
   const locationItems=TT_LOCATIONS.map(value=>({value,label:value}));
-  const departmentItems=TT_ADMIN_DEPARTMENTS.map(value=>({value,label:value}));
   const status=hasClockOut(record)?'Completed':'Active';
   const durationMode=Number.isSafeInteger(record?.creditedMsOverride)?'manual':'auto';
   const durationMs=Number.isSafeInteger(record?.creditedMsOverride)?record.creditedMsOverride:
@@ -252,7 +273,10 @@ export function renderTimeTrackerAdminEditor({editor,directory=[],busy=false,err
       '<fieldset class="tt-admin-editor-fields"'+(busy?' disabled':'')+'><div class="tt-admin-editor-body">'+
       '<div class="tt-admin-grid tt-admin-grid-two tt-edit-record-identity">'+
       '<label class="tt-admin-field"><span>Employee</span><select name="employeeId">'+employeeOptions+'</select></label>'+
-      selectField('Department','department',departmentItems,record?.clockIn?.department||'')+
+      selectField('Department','department',departmentItems,currentDepartment,{
+       required:false,disabled:departmentCatalogUnavailable,
+       emptyLabel:currentDepartment?null:'Unassigned'
+      })+
       selectField('Work location','location',locationItems,record?.clockIn?.location||'')+
       selectField('Status','status',[{value:'Active',label:'Active'},{value:'Completed',label:'Completed'}],status)+
       '</div><div class="tt-edit-record-clocks">'+
@@ -283,7 +307,10 @@ export function renderTimeTrackerAdminEditor({editor,directory=[],busy=false,err
     '<section class="tt-admin-field-section"><h4>Employee and attendance</h4><div class="tt-admin-grid tt-admin-grid-two">'+
     `<label class="tt-admin-field"><span>Employee</span><select name="employeeId">${bulk?option('','No change','') :''}${employeeOptions}</select></label>`+
     selectField('Work location','location',locationItems,bulk?'':record?.clockIn?.location||'',{bulk})+
-    selectField('Department','department',departmentItems,bulk?'':record?.clockIn?.department||'',{bulk})+
+    selectField('Department','department',departmentItems,bulk?'':currentDepartment,{
+     bulk,disabled:departmentCatalogUnavailable,required:false,
+     emptyLabel:currentDepartment?null:'Unassigned'
+    })+
     selectField('Attendance status','status',[
       {value:'Active',label:'Active'},{value:'Completed',label:'Completed'}
     ],bulk?'':status,{bulk})+

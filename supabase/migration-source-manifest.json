@@ -2697,6 +2697,13 @@
       "sha256": "f76c3924a3cdb9a317a5cd630c068e673e540138cc6e7e57ab2360a9bf561f51"
     },
     {
+      "version": "20261202010000",
+      "name": "cp_tt_admin_department_catalog_validation",
+      "file": "20261202010000_cp_tt_admin_department_catalog_validation.sql",
+      "bytes": 10974,
+      "sha256": "b763663077dfda1fc19f5efccef21d7b73ddbad1ee727035ff9cdfc1197aa2e1"
+    },
+    {
       "version": "20261202110000",
       "name": "cp_tl_account_approval_01",
       "file": "20261202110000_cp_tl_account_approval_01.sql",
