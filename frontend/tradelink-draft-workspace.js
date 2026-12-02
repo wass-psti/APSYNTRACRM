@@ -428,7 +428,7 @@ export function prepareTradeLinkDraftCommand(view,fields,{
   signedEmail==='dsenagan@watchdogautomation.com.ph'&&(!selected||selected.record.created_by===actorId);
  const draft=parseTradeLinkDraftForm(fields,{
   lineId:index=>pending?.items?.[index]?.id||lineId(index),
-  purpose:'save',executivePreview:executivePreview&&!selected||selected?.record?.approval_policy===GM_SALES_EXEMPT_POLICY,
+  purpose:'save',executivePreview:executivePreview&&!selected||selected?.record?.approval_policy===GM_SALES_EXEMPT_POLICY||singleApprovalPreview,
   approvalFreePreview,singleApprovalPreview
  });
  if(selected){
