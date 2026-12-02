@@ -10987,7 +10987,7 @@ async function action(name,button){
   if(state.view!=='board'||state.tab!=='sourcing'||!isMaterialTrackerBoard(state.board))break;
   // All MRH viewers can discover Add Material; only the existing ADMIN +
   // board EDIT contract receives the active create form and mutation contract.
-  if(state.mrhAddBusy)break;
+  if(state.mrhAddBusy||(name==='mrh-add-view'&&materialSourcingFeatureProjection().canOpenAddMaterial!==true))break;
   state.mrhAddView=name==='mrh-add-view';
   render();
   if(state.mrhAddView)root.querySelector('#mrh-add-partNumber')?.focus({preventScroll:true});
