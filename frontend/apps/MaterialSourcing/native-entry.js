@@ -43,10 +43,10 @@ export async function readMaterialSourcingEntry({api,auth,userId,workspaceId,rea
    try{bootstrap=await api.rpc('material_request_hub_bootstrap',{p_workspace_id:workspaceId});}
    catch(error){
     check();
-    // Existing board viewers without a separate MRH domain membership keep
-    // their board VIEW/EDIT path; do not turn an optional role lookup into a
-    // new application-entry restriction.
-    if(page.boardView===true&&[401,403].includes(error?.status)){
+    // The signed native-entry contract remains authoritative for application
+    // access. A missing separate MRH domain role must not block that route;
+    // existing board VIEW/EDIT context continues to govern board features.
+    if(error?.status===403){
      roleCapabilities=[];materialRole=null;materialBoardView=true;
     }else throw error;
    }
