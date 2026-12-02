@@ -213,11 +213,11 @@ test('TradeLink document menu correction is delivered through versioned applicat
  const ui=readFileSync(new URL('../tradelink-ui.js',import.meta.url),'utf8');
  const application=readFileSync(new URL('../tradelink-application.js',import.meta.url),'utf8');
  const creator='cp-tl-creator-attribution-01-20261127-01';
- const selection='cp-tl-opt-02-20261127-01';
+ const selection='cp-tl-account-approval-01-20261202-01';
  const entryVersion=index.split('frontend/app.js?v=')[1]?.split('"')[0];
  assert.ok(entryVersion?.includes(creator)&&entryVersion?.includes(selection));
  assert.ok(app.includes('tradelink-ui.js?v='+selection));
- assert.ok(app.includes('tradelink-draft-workspace.js?v=cp-tl-opt-04b-20261127-01'));
+ assert.ok(app.includes('tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01'));
  assert.ok(ui.includes('tradelink-application.js?v='+selection));
  assert.ok(application.includes('tradelink-draft-workspace.js?v='+selection));
 });
