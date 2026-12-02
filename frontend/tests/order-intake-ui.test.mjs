@@ -9,9 +9,9 @@ import { WORK_MANAGEMENT_WORKSPACE_ID } from '../workspace-identity.js';
 import { sidebarActiveRoute } from '../sidebar-active-route.js';
 
 const row = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', po_number: 'PO-001', client_name: 'Pump & Co',
-  account_manager: 'Sales', company: 'Example', industry: 'Water', date_received: '2026-11-20',
+  account_manager: 'Sales', company: 'Example', industry: 'Water', date_received: '2026-11-20',po_date:'2026-11-19',delivery_date:'2026-12-10',
   fiscal_year: 2026, status: 'Working on it', currency: 'PHP', po_amount: '100.00',
-  procurement_expenses: '5.00', gross_profit: '84.29' };
+  vat_exclusive_amount:'89.29',vat_amount:'10.71',procurement_expenses: '5.00', gross_profit: '84.29',record_kind:'native',archived:false,revision:1 };
 const another = { ...row, id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', po_number: 'PO-002',
   status: 'Collected', fiscal_year: 2025, currency: 'USD' };
 const route = section => parseOrderIntakeRoute(orderIntakeHref(section));
@@ -76,10 +76,22 @@ test('all views render actual records and honest partial scope; HTML is escaped'
   assert.match(html,/PHP 100.00/); assert.match(html,/USD 100.00/);
   assert.match(html,/All available pages loaded/);
 });
-test('host wiring retains scope cleanup and uses native route without deleting board', () => {
+test('redesigned overview, workflow, orders table and details drawer use the live row collection',()=>{
+ const overview=renderOrderIntake({route:route('dashboard'),snapshot:{rows:[row,another],hasMore:false}});
+ assert.match(overview,/oi-pipeline/);assert.match(overview,/Total orders/);assert.match(overview,/Completed/);
+ const board=renderOrderIntake({route:route('workflow'),snapshot:{rows:[row,another],hasMore:false}});
+ assert.match(board,/oi-workflow-board/);assert.match(board,/data-oi-stage="Working on it"/);
+ const orders=renderOrderIntake({route:route('all-orders'),snapshot:{rows:[row,another],hasMore:false},tableState:{page:0,selected:new Set(),results:[],busy:false}});
+ assert.match(orders,/oi-orders-table/);assert.match(orders,/oi-status-pill/);assert.match(orders,/data-oi-select=/);
+ const details=renderOrderIntake({route:parseOrderIntakeRoute(orderIntakeHref('all-orders',{},row.id)),snapshot:{rows:[row],hasMore:false},record:{row}});
+ assert.match(details,/role="dialog"/);assert.match(details,/Financials/);assert.match(details,/Progress/);
+});
+test('host wiring retains scope cleanup and workspace-derived editor suggestions', () => {
   const src=readFileSync(new URL('../app.js',import.meta.url),'utf8');
   assert.match(src,/state.view='order-intake';state.boardId=null/);
   assert.match(src,/currentOrderIntakeRead\(\).open\(scope,completeOrderIntakeView\(\)\)/);
   assert.match(src,/clearOrderIntake\(\);\s*trashBoardSelection.clear/);
+  assert.match(src,/suggestionRows/);
+  assert.match(src,/orderEditorMarkup\(save.pendingDraft\(\)\|\|orderEditorDraft\(row\),suggestions\)/);
   assert.match(src,/data-oi-action/);
 });

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {orderEditorDraft,validateOrderDraft,orderEditorMarkup,createOrderEditorSave,nativeEditable} from '../order-intake-editor.js';
 import {renderOrderIntake} from '../order-intake-ui.js';
 import {parseOrderIntakeRoute} from '../order-intake-route.js';
-const draft={...orderEditorDraft(),poNumber:'00001',clientName:'Client <A>',company:'Company',industry:'Water',
+const draft={...orderEditorDraft(),poNumber:'00001',clientName:'Client <A>',company:'Company',industry:'Water',currency:'PHP',
  poDate:'2026-11-24',dateReceived:'2026-11-24',deliveryDate:'2026-12-01',poAmount:'112.00',procurementExpenses:'5.00'};
 const record={id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',workspace_id:'w',record_kind:'native',archived:false,revision:1,
  po_number:'00001',client_name:'Client <A>',company:'Company',industry:'Water',po_date:draft.poDate,date_received:draft.dateReceived,
@@ -16,8 +16,16 @@ test('editor validates all backend fields and computes exact financials',()=>{
  assert.deepEqual(preview,{vatExclusiveAmount:'100.00',vatAmount:'12.00',grossProfit:'95.00'});
  assert.equal(validateOrderDraft({...draft,vatRate:'0',procurementExpenses:'150'}).preview.grossProfit,'-38.00');
  for(const patch of [{poNumber:' '},{poAmount:'1.234'},{poAmount:'0'},{vatRate:'-1'},{procurementExpenses:'-1'},
-  {deliveryDate:'2026-11-23'},{dateReceived:'2026-02-30'},{currency:'JPY'},{poAmount:'9999999999999999.01'}])assert.throws(()=>validateOrderDraft({...draft,...patch}));
+  {deliveryDate:'2026-11-23'},{dateReceived:'2026-02-30'},{currency:'JPY'},{currency:''},{poAmount:'9999999999999999.01'}])assert.throws(()=>validateOrderDraft({...draft,...patch}));
  assert.doesNotThrow(()=>validateOrderDraft({...draft,poAmount:'9999999999999999.00'}));
+});
+test('workspace suggestions are sourced dynamically and currency requires an explicit choice',()=>{
+ assert.equal(orderEditorDraft().currency,'');
+ const html=orderEditorMarkup(draft,{clientName:['Client A'],company:['WASS','PSTI'],industry:['Mining'],accountManager:['Dana Reyes']});
+ assert.match(html,/datalist id="oi-suggestions-company"/);
+ assert.match(html,/value="WASS"/);
+ assert.match(html,/value="Dana Reyes"/);
+ assert.doesNotMatch(html,/value="Example Company"/);
 });
 test('native editor only; historical detail stays read-only and form content escaped',()=>{
  assert.equal(nativeEditable(record),true);
@@ -29,6 +37,7 @@ test('native editor only; historical detail stays read-only and form content esc
  assert.match(render(record),/data-oi-action="edit"/);
  assert.doesNotMatch(render({...record,record_kind:'legacy'}),/data-oi-action="edit"/);
  assert.match(render(record),/New purchase order/);
+ assert.match(render(record),/role="dialog"/);
 });
 test('ambiguous create retains request ID and original values, confirms exact readback',async()=>{
  const calls=[];

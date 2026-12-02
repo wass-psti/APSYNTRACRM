@@ -10,7 +10,7 @@ import {parseOrderIntakeRoute} from '../frontend/order-intake-route.js';
 export async function verifyLifecycleSigned({auth,api,workspace,sql}){
  const client=new OrderIntakeRegistryClient({auth,api,workspaceId:workspace});
  const draft={...orderEditorDraft(),poNumber:'CP05-'+randomUUID(),clientName:'Disposable lifecycle',company:'Fixture',
-  industry:'Water',poDate:'2026-11-24',dateReceived:'2026-11-24',deliveryDate:'2026-12-01',poAmount:'112.00',procurementExpenses:'5.00'};
+  industry:'Water',currency:'PHP',poDate:'2026-11-24',dateReceived:'2026-11-24',deliveryDate:'2026-12-01',poAmount:'112.00',procurementExpenses:'5.00'};
  const initial=await createOrderEditorSave({client})(draft);
  let row=initial;
  const move=async target=>{row=await saveLifecycle({client,row,action:'status',target});assert.equal(row.status,target);};

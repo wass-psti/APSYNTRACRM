@@ -12,9 +12,17 @@ const fields = [
  ['procurementExpenses','procurement_expenses','Procurement expenses'],
  ['status','status','Status'],['notes','notes','Notes',12000]
 ];
-const required = new Set(['poNumber','clientName','company','industry']);
+const required = new Set(['poNumber','clientName','company','industry','currency']);
 const dates = new Set(['poDate','dateReceived','deliveryDate']);
 const money = new Set(['poAmount','procurementExpenses']);
+const suggestionFields = new Set(['clientName','company','industry','accountManager','buyerInCharge','endUserInCharge']);
+const groups = [
+ ['Order',['poNumber','clientName','company','industry']],
+ ['Dates',['poDate','dateReceived','deliveryDate']],
+ ['Amounts',['currency','poAmount','vatRate','procurementExpenses']],
+ ['People',['accountManager','buyerInCharge','endUserInCharge']],
+ ['Status & notes',['status','notes']]
+];
 const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 export function nativeEditable(row) {
  return row?.record_kind==='native' && row.archived===false && Number.isSafeInteger(row.revision) && row.revision>0;
@@ -23,7 +31,7 @@ export function orderEditorDraft(row=null) {
  if(row&&!nativeEditable(row))throw new Error('Historical orders retain their original source data.');
  if(row)return Object.fromEntries(fields.map(([key,column])=>[key,String(row[column]??'')]));
  return {poNumber:'',clientName:'',poDate:'',dateReceived:'',deliveryDate:'',company:'',industry:'',
-  accountManager:'',buyerInCharge:'',endUserInCharge:'',currency:'PHP',poAmount:'',vatRate:'12',
+  accountManager:'',buyerInCharge:'',endUserInCharge:'',currency:'',poAmount:'',vatRate:'12',
   procurementExpenses:'0.00',status:'Working on it',notes:''};
 }
 function validDate(value) {
@@ -49,15 +57,35 @@ export function validateOrderDraft(draft) {
  const preview=previewOrderFinancials({amount:order.poAmount,vatRate:order.vatRate,expenses:order.procurementExpenses});
  return {order,preview};
 }
-export function orderEditorMarkup(draft) {
- return '<div class="oi-editor">'+fields.map(([key,,label,max])=>{
-  const value=esc(draft[key]);
-  const title='<label>'+esc(label);
-  if(key==='notes')return title+'<textarea name="'+key+'" maxlength="'+max+'" rows="3">'+value+'</textarea></label>';
-  if(key==='currency'||key==='status')return title+'<select name="'+key+'" required>'+ (key==='currency'?ORDER_CURRENCIES:ORDER_INTAKE_STATUSES).map(option=>'<option value="'+esc(option)+'"'+(draft[key]===option?' selected':'')+'>'+esc(option)+'</option>').join('')+'</select></label>';
-  const numeric=money.has(key)||key==='vatRate';
-  return title+'<input name="'+key+'" type="'+(dates.has(key)?'date':'text')+'" value="'+value+'"'+(numeric?' inputmode="decimal"':'')+(max?' maxlength="'+max+'"':'')+(required.has(key)||dates.has(key)||numeric?' required':'')+'></label>';
- }).join('')+'<div class="oi-editor-preview" aria-live="polite" data-oi-preview></div><p role="alert" data-oi-editor-error></p></div>';
+function suggestionValues(key,suggestions) {
+ if(!suggestionFields.has(key))return [];
+ const values=Array.isArray(suggestions?.[key])?suggestions[key]:[];
+ return [...new Set(values.map(value=>String(value??'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+}
+function editorField(key,draft,suggestions) {
+ const meta=fields.find(field=>field[0]===key);
+ const [, , label,max]=meta;
+ const value=esc(draft[key]);
+ const marked=required.has(key)||dates.has(key)||money.has(key)||key==='vatRate'||key==='status';
+ const title='<label>'+esc(label)+(marked?' <span class="oi-required" aria-hidden="true">*</span>':'');
+ if(key==='notes')return title+'<textarea name="'+key+'" maxlength="'+max+'" rows="3">'+value+'</textarea></label>';
+ if(key==='currency'||key==='status'){
+  const values=key==='currency'?ORDER_CURRENCIES:ORDER_INTAKE_STATUSES;
+  const placeholder=key==='currency'?'<option value="">Select currency</option>':'';
+  return title+'<select name="'+key+'"'+(marked?' required':'')+'>'+placeholder+values.map(option=>'<option value="'+esc(option)+'"'+(draft[key]===option?' selected':'')+'>'+esc(option)+'</option>').join('')+'</select></label>';
+ }
+ const numeric=money.has(key)||key==='vatRate';
+ const type=dates.has(key)?'date':'text';
+ const suggestionsList=suggestionValues(key,suggestions);
+ const listId='oi-suggestions-'+key;
+ const listAttribute=suggestionsList.length?' list="'+listId+'"':'';
+ const datalist=suggestionsList.length?'<datalist id="'+listId+'">'+suggestionsList.map(option=>'<option value="'+esc(option)+'"></option>').join('')+'</datalist>':'';
+ return title+'<input name="'+key+'" type="'+type+'" value="'+value+'"'+(numeric?' inputmode="decimal"':'')+(max?' maxlength="'+max+'"':'')+(marked?' required':'')+listAttribute+'>'+datalist+'</label>';
+}
+export function orderEditorMarkup(draft,suggestions={}) {
+ return '<div class="oi-editor-layout">'+groups.map(([heading,keys])=>
+  '<section class="oi-editor-section"><h3>'+esc(heading)+'</h3><div class="oi-editor">'+keys.map(key=>editorField(key,draft,suggestions)).join('')+'</div></section>'
+ ).join('')+'<section class="oi-editor-preview" aria-live="polite"><h3>Live financial preview</h3><div data-oi-preview></div></section><p role="alert" data-oi-editor-error></p></div>';
 }
 export function updateOrderEditorPreview(form) {
  const target=form.querySelector('[data-oi-preview]');

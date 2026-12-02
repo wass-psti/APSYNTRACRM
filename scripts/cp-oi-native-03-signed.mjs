@@ -9,7 +9,7 @@ export async function verifyOrderEditorSigned({client,api,auth,sql,workspace}) {
  const mutations=new OrderIntakeRegistryClient({auth,api,workspaceId:workspace});
  const id=randomUUID();
  const draft={...orderEditorDraft(),poNumber:'CP03-'+id,clientName:'Disposable client',company:'Fixture',
-  industry:'Water',poDate:'2026-11-24',dateReceived:'2026-11-24',deliveryDate:'2026-12-01',
+  industry:'Water',currency:'PHP',poDate:'2026-11-24',dateReceived:'2026-11-24',deliveryDate:'2026-12-01',
   poAmount:'112.00',procurementExpenses:'5.00'};
  const save=createOrderEditorSave({client:mutations,newId:()=>id});
  const created=await save(draft);
