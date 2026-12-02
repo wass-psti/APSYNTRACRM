@@ -24,6 +24,7 @@ const dbCpu12FixtureVersion = '20261114151933';
 const nativeBoardFixtureVersion = '20261119024302';
 const tl03SharedHelperBeforeVersion = '20261126082752';
 const tl03SharedHelperAfterVersion = '20261126082754';
+const toolTraceabilityPersonnelPre03aVersion = '20261130040757';
 const projectId = 'cp-tt-crm-02a8-replay';
 const root = process.cwd();
 const migrationsDir = join(root, 'supabase', 'migrations');
@@ -49,6 +50,7 @@ const dbCpu12FixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtur
 const nativeBoardFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', nativeBoardFixtureVersion + '_cp_tt_replay_native_application_board_shells.sql');
 const tl03SharedHelperBeforePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', tl03SharedHelperBeforeVersion + '_cp_tt_replay_tl03_shared_helper_prerequisite.sql');
 const tl03SharedHelperAfterPath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', tl03SharedHelperAfterVersion + '_cp_tt_replay_tl03_shared_helper_reset.sql');
+const toolTraceabilityPersonnelPre03aPath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', toolTraceabilityPersonnelPre03aVersion + '_cp_tt_replay_tool_traceability_personnel_pre03a.sql');
 const artifactPath = join(root, 'artifacts', 'cp-tt-crm-02a8-replay-result.json');
 const keepStack = process.env.CP_TT_CRM_02A8_KEEP_STACK === '1';
 
@@ -97,7 +99,7 @@ function readJson(path) {
 }
 
 function validateSource() {
-  const required = [baselinePath, baselineManifestPath, ledgerPath, fingerprintPath, fingerprintSqlPath, defaultPrivilegesFixturePath, preconditionFixturePath, fixturePath, frtFixturePath, frtAclFixturePath, boardConfigFixturePath, ot01FixturePath, gps03FixturePath, live01FixturePath, boardFixturePath, historicalAuthFixturePath, boardTimestampFixturePath, mrhBoardFixturePath, dbCpu12FixturePath, nativeBoardFixturePath, tl03SharedHelperBeforePath, tl03SharedHelperAfterPath];
+  const required = [baselinePath, baselineManifestPath, ledgerPath, fingerprintPath, fingerprintSqlPath, defaultPrivilegesFixturePath, preconditionFixturePath, fixturePath, frtFixturePath, frtAclFixturePath, boardConfigFixturePath, ot01FixturePath, gps03FixturePath, live01FixturePath, boardFixturePath, historicalAuthFixturePath, boardTimestampFixturePath, mrhBoardFixturePath, dbCpu12FixturePath, nativeBoardFixturePath, tl03SharedHelperBeforePath, tl03SharedHelperAfterPath, toolTraceabilityPersonnelPre03aPath];
   for (const path of required) if (!existsSync(path)) fail('Missing replay input: ' + path);
 
   const baseline = readFileSync(baselinePath);
@@ -150,7 +152,8 @@ function validateSource() {
       || actualVersions.includes(dbCpu12FixtureVersion)
       || actualVersions.includes(nativeBoardFixtureVersion)
       || actualVersions.includes(tl03SharedHelperBeforeVersion)
-      || actualVersions.includes(tl03SharedHelperAfterVersion)) {
+      || actualVersions.includes(tl03SharedHelperAfterVersion)
+      || actualVersions.includes(toolTraceabilityPersonnelPre03aVersion)) {
     fail('Replay fixture version collides with a registered production migration.');
   }
   if (actualVersions[0] <= baselineVersion
@@ -188,7 +191,9 @@ function validateSource() {
       || tl03SharedHelperBeforeVersion <= nativeBoardFixtureVersion
       || tl03SharedHelperBeforeVersion >= '20261126082753'
       || tl03SharedHelperAfterVersion <= '20261126082753'
-      || tl03SharedHelperAfterVersion >= '20261126093000') {
+      || tl03SharedHelperAfterVersion >= '20261126093000'
+      || toolTraceabilityPersonnelPre03aVersion <= tl03SharedHelperAfterVersion
+      || toolTraceabilityPersonnelPre03aVersion >= '20261130040758') {
     fail('Synthetic baseline/fixture versions are not correctly ordered around the dependent production migrations.');
   }
   if (production.migration_ledger.count !== ledger.production_migration_count
@@ -241,6 +246,8 @@ function validateSource() {
     tl03SharedHelperBeforeHash: sha256(readFileSync(tl03SharedHelperBeforePath)),
     tl03SharedHelperAfterVersion,
     tl03SharedHelperAfterHash: sha256(readFileSync(tl03SharedHelperAfterPath)),
+    toolTraceabilityPersonnelPre03aVersion,
+    toolTraceabilityPersonnelPre03aHash: sha256(readFileSync(toolTraceabilityPersonnelPre03aPath)),
     firstVersion: actualVersions[0],
     latestVersion: actualVersions[actualVersions.length - 1],
     migrationSetSha256: sourceHash.digest('hex'),
@@ -289,6 +296,7 @@ function createWorkdir() {
   copyFileSync(nativeBoardFixturePath, join(migrationDir, nativeBoardFixtureVersion + '_cp_tt_replay_native_application_board_shells.sql'));
   copyFileSync(tl03SharedHelperBeforePath, join(migrationDir, tl03SharedHelperBeforeVersion + '_cp_tt_replay_tl03_shared_helper_prerequisite.sql'));
   copyFileSync(tl03SharedHelperAfterPath, join(migrationDir, tl03SharedHelperAfterVersion + '_cp_tt_replay_tl03_shared_helper_reset.sql'));
+  copyFileSync(toolTraceabilityPersonnelPre03aPath, join(migrationDir, toolTraceabilityPersonnelPre03aVersion + '_cp_tt_replay_tool_traceability_personnel_pre03a.sql'));
   for (const fileName of readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort()) {
     copyFileSync(join(migrationsDir, fileName), join(migrationDir, fileName));
   }
@@ -346,7 +354,7 @@ try {
   const localLedger = readPsql(container,
     "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version ~ '^[0-9]{14}$'",
     'Verify complete replay migration ledger');
-  const expectedVersions = [baselineVersion, defaultPrivilegesFixtureVersion, preconditionFixtureVersion, fixtureVersion, frtFixtureVersion, frtAclFixtureVersion, boardConfigFixtureVersion, ot01FixtureVersion, gps03FixtureVersion, live01FixtureVersion, boardFixtureVersion, historicalAuthFixtureVersion, boardTimestampFixtureVersion, mrhBoardFixtureVersion, dbCpu12FixtureVersion, nativeBoardFixtureVersion, tl03SharedHelperBeforeVersion, tl03SharedHelperAfterVersion, ...source.migrationVersions];
+  const expectedVersions = [baselineVersion, defaultPrivilegesFixtureVersion, preconditionFixtureVersion, fixtureVersion, frtFixtureVersion, frtAclFixtureVersion, boardConfigFixtureVersion, ot01FixtureVersion, gps03FixtureVersion, live01FixtureVersion, boardFixtureVersion, historicalAuthFixtureVersion, boardTimestampFixtureVersion, mrhBoardFixtureVersion, dbCpu12FixtureVersion, nativeBoardFixtureVersion, tl03SharedHelperBeforeVersion, tl03SharedHelperAfterVersion, toolTraceabilityPersonnelPre03aVersion, ...source.migrationVersions];
   const expectedLedger = expectedVersions.join(',');
   if (localLedger !== expectedLedger) fail('Complete local migration ledger mismatch. Expected ' + expectedVersions.length + ' ordered versions, got ' + (localLedger ? localLedger.split(',').length : 0) + '.');
 
@@ -402,7 +410,9 @@ try {
       synthetic_tl03_shared_helper_before_sha256: source.tl03SharedHelperBeforeHash,
       synthetic_tl03_shared_helper_after_version: source.tl03SharedHelperAfterVersion,
       synthetic_tl03_shared_helper_after_sha256: source.tl03SharedHelperAfterHash,
-      replayed_version_count: source.migrationCount + 18,
+      synthetic_tool_traceability_personnel_pre03a_version: source.toolTraceabilityPersonnelPre03aVersion,
+      synthetic_tool_traceability_personnel_pre03a_sha256: source.toolTraceabilityPersonnelPre03aHash,
+      replayed_version_count: source.migrationCount + 19,
       production_migration_count: source.migrationCount,
       first_production_migration: source.firstVersion,
       latest_production_migration: source.latestVersion,
@@ -434,7 +444,7 @@ try {
       '- **PostgreSQL:** ' + postgresVersion,
       '- **M45 baseline SHA-256:** ' + source.baselineHash,
       '- **Production migrations replayed:** ' + source.migrationCount,
-      '- **Local migration ledger:** ' + expectedVersions.length + ' exact ordered versions verified (M45 + 17 disposable fixtures + production migrations)',
+      '- **Local migration ledger:** ' + expectedVersions.length + ' exact ordered versions verified (M45 + 18 disposable fixtures + production migrations)',
       '- **Production schema fingerprint parity:** ' + (comparison.passed ? 'PASS' : 'FAIL'),
       '- **Production database modified:** No',
       '',
@@ -451,7 +461,7 @@ try {
 
   if (!comparison.passed) fail('Production/replay fingerprint mismatch: ' + JSON.stringify(comparison.differences));
   console.log('\nCP_TT_CRM_02A_8_REPLAY_PASS');
-  console.log('M45 baseline, 17 disposable fixtures, and ' + source.migrationCount + ' production migrations replayed.');
+  console.log('M45 baseline, 18 disposable fixtures, and ' + source.migrationCount + ' production migrations replayed.');
   console.log('Production and replay application-schema fingerprints match.');
 } catch (error) {
   if (!resultArtifact) {
