@@ -1,0 +1,295 @@
+
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+const cliVersion = '2.121.0';
+const baselineVersion = '20260916100000';
+const projectId = 'cp-tt-crm-02a8-replay';
+const root = process.cwd();
+const migrationsDir = join(root, 'supabase', 'migrations');
+const baselinePath = join(root, 'supabase', 'baselines', 'stage-g-m45-pre-m46-bootstrap.sql');
+const baselineManifestPath = join(root, 'supabase', 'baselines', 'stage-g-m45-pre-m46-manifest.json');
+const ledgerPath = join(root, 'supabase', 'baselines', 'production-migration-ledger-20261202.json');
+const fingerprintPath = join(root, 'supabase', 'baselines', 'production-schema-fingerprint-20261202.json');
+const fingerprintSqlPath = join(root, 'supabase', 'tests', 'm45-replay', 'schema-fingerprint.sql');
+const artifactPath = join(root, 'artifacts', 'cp-tt-crm-02a8-replay-result.json');
+const keepStack = process.env.CP_TT_CRM_02A8_KEEP_STACK === '1';
+
+function fail(message) {
+  throw new Error(message);
+}
+
+function run(command, args, label, options = {}) {
+  console.log('\n================ ' + label + ' ================');
+  const result = spawnSync(command, args, {
+    cwd: options.cwd || root,
+    encoding: 'utf8',
+    shell: false,
+    stdio: options.stdio || 'inherit',
+    input: options.input,
+  });
+  if (result.error) {
+    if (result.error.code === 'ENOENT') fail(command + ' is required for CP-TT-CRM-02A.8.');
+    throw result.error;
+  }
+  if (result.status !== 0) {
+    const detail = [result.stdout, result.stderr].filter(Boolean).join('\n');
+    fail(label + ' failed with exit code ' + (result.status ?? 'unknown') + '\n' + detail);
+  }
+  return result;
+}
+
+function cli(workdir, args, label) {
+  return run('npx', ['--yes', 'supabase@' + cliVersion, '--workdir', workdir, ...args], label);
+}
+
+function stableJson(value) {
+  if (Array.isArray(value)) return value.map(stableJson);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, stableJson(value[key])]));
+  }
+  return value;
+}
+
+function sha256(value) {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+function readJson(path) {
+  return JSON.parse(readFileSync(path, 'utf8'));
+}
+
+function validateSource() {
+  const required = [baselinePath, baselineManifestPath, ledgerPath, fingerprintPath, fingerprintSqlPath];
+  for (const path of required) if (!existsSync(path)) fail('Missing replay input: ' + path);
+
+  const baseline = readFileSync(baselinePath);
+  const baselineHash = sha256(baseline);
+  const baselineManifest = readJson(baselineManifestPath);
+  const ledger = readJson(ledgerPath);
+  const production = readJson(fingerprintPath);
+  const migrationFiles = readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
+
+  if (baselineHash !== baselineManifest.publication.artifact_sha256) fail('M45 baseline checksum mismatch.');
+  if (baseline.includes(Buffer.from('lmsenagan@watchdogautomation.com.ph'))) fail('M45 privacy redaction missing.');
+  if (ledger.version_set_parity !== 'verified_exact') fail('Production ledger is not certified exact.');
+  if (migrationFiles.length !== ledger.production_migration_count) fail('Migration file count differs from production ledger.');
+  if (ledger.migrations.length !== ledger.production_migration_count) fail('Ledger version list count mismatch.');
+
+  const actualVersions = [];
+  const sourceHash = createHash('sha256');
+  for (const fileName of migrationFiles) {
+    const parts = fileName.split('_');
+    const version = parts[0];
+    const migrationName = parts.slice(1).join('_').replace(/\.sql$/, '');
+    if (version.length !== 14 || !/^[0-9]+$/.test(version)) fail('Invalid migration filename: ' + fileName);
+    const contents = readFileSync(join(migrationsDir, fileName));
+    if (contents.length === 0) fail('Empty migration: ' + fileName);
+    actualVersions.push(version);
+    sourceHash.update(version + ':' + sha256(contents) + '\n');
+    const registered = ledger.migrations.find((entry) => entry.version === version);
+    if (!registered || registered.name !== migrationName) fail('Production ledger mismatch: ' + fileName);
+  }
+
+  for (let index = 1; index < actualVersions.length; index += 1) {
+    if (actualVersions[index] === actualVersions[index - 1]) fail('Duplicate migration version: ' + actualVersions[index]);
+  }
+
+  const expectedVersions = ledger.migrations.map((entry) => entry.version).sort();
+  if (JSON.stringify(actualVersions) !== JSON.stringify(expectedVersions)) fail('Production and repository migration version sets differ.');
+  if (actualVersions[0] <= baselineVersion) fail('Synthetic baseline version must precede M46.');
+  if (production.migration_ledger.count !== ledger.production_migration_count
+      || production.migration_ledger.latest !== ledger.latest_version) fail('Production fingerprint and ledger are from different states.');
+
+  return {
+    baselineHash,
+    baselineBytes: baseline.length,
+    baselineLines: baseline.toString('utf8').split('\n').length,
+    migrationCount: migrationFiles.length,
+    firstVersion: actualVersions[0],
+    latestVersion: actualVersions[actualVersions.length - 1],
+    migrationSetSha256: sourceHash.digest('hex'),
+    productionFingerprint: production.fingerprint,
+    productionFingerprintSha256: sha256(JSON.stringify(stableJson(production.fingerprint))),
+  };
+}
+
+function createWorkdir() {
+  const workdir = mkdtempSync(join(tmpdir(), 'cp-tt-crm-02a8-'));
+  const supabaseDir = join(workdir, 'supabase');
+  const migrationDir = join(supabaseDir, 'migrations');
+  mkdirSync(migrationDir, { recursive: true });
+  writeFileSync(join(supabaseDir, 'config.toml'), [
+    'project_id = "' + projectId + '"',
+    '',
+    '[db]',
+    'major_version = 17',
+    '',
+    '[db.migrations]',
+    'enabled = true',
+    'schema_paths = []',
+    '',
+    '[db.seed]',
+    'enabled = false',
+    'sql_paths = []',
+    '',
+  ].join('\n'), 'utf8');
+
+  copyFileSync(baselinePath, join(migrationDir, baselineVersion + '_stage_g_m45_pre_m46_bootstrap.sql'));
+  for (const fileName of readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort()) {
+    copyFileSync(join(migrationsDir, fileName), join(migrationDir, fileName));
+  }
+  return workdir;
+}
+
+function readPsql(container, query, label) {
+  const result = run('docker', [
+    'exec', container, 'psql', '-X', '-U', 'postgres', '-d', 'postgres',
+    '-v', 'ON_ERROR_STOP=1', '-Atqc', query,
+  ], label, { stdio: 'pipe' });
+  return result.stdout.trim();
+}
+
+function readFingerprint(container) {
+  const sql = readFileSync(fingerprintSqlPath, 'utf8');
+  const result = run('docker', [
+    'exec', '-i', container, 'psql', '-X', '-U', 'postgres', '-d', 'postgres',
+    '-v', 'ON_ERROR_STOP=1', '-At',
+  ], 'Calculate replay schema fingerprint', { stdio: 'pipe', input: sql });
+  return JSON.parse(result.stdout.trim());
+}
+
+function compareFingerprints(expected, actual) {
+  const before = new Map(expected.fingerprints.map((row) => [row.category + '/' + row.schema, row]));
+  const after = new Map(actual.fingerprints.map((row) => [row.category + '/' + row.schema, row]));
+  const keys = [...new Set([...before.keys(), ...after.keys()])].sort();
+  const differences = [];
+  for (const key of keys) {
+    const left = before.get(key);
+    const right = after.get(key);
+    if (!left || !right || left.count !== right.count || left.md5 !== right.md5) {
+      differences.push({ key, production: left || null, replay: right || null });
+    }
+  }
+  const totalsMatch = JSON.stringify(stableJson(expected.totals)) === JSON.stringify(stableJson(actual.totals));
+  return { passed: differences.length === 0 && totalsMatch, totalsMatch, differences };
+}
+
+const source = validateSource();
+const workdir = createWorkdir();
+const container = 'supabase_db_' + projectId;
+let stackStarted = false;
+let resultArtifact;
+
+try {
+  run('npx', ['--yes', 'supabase@' + cliVersion, '--version'], 'Verify pinned Supabase CLI', { stdio: 'pipe' });
+  run('docker', ['info', '--format', '{{.ServerVersion}}'], 'Verify disposable Docker runtime', { stdio: 'pipe' });
+  cli(workdir, ['start'], 'Start disposable Supabase PostgreSQL 17 stack');
+  stackStarted = true;
+  cli(workdir, ['db', 'reset', '--local', '--yes', '--no-seed'], 'Replay M45 plus all registered production migrations');
+
+  const localLedger = readPsql(container,
+    "select count(*)::int || '|' || min(version) || '|' || max(version) from supabase_migrations.schema_migrations where version ~ '^[0-9]{14}$'",
+    'Verify replay migration ledger');
+  const expectedLedger = (source.migrationCount + 1) + '|' + baselineVersion + '|' + source.latestVersion;
+  if (localLedger !== expectedLedger) fail('Local migration ledger mismatch. Expected ' + expectedLedger + ', got ' + localLedger);
+
+  const postgresVersion = readPsql(container, "select current_setting('server_version')", 'Verify PostgreSQL version');
+  if (!postgresVersion.startsWith('17.')) fail('Replay runtime is not PostgreSQL 17: ' + postgresVersion);
+
+  const actualFingerprint = readFingerprint(container);
+  const comparison = compareFingerprints(source.productionFingerprint, actualFingerprint);
+  resultArtifact = {
+    checkpoint: 'CP-TT-CRM-02A.8',
+    status: comparison.passed ? 'PASS' : 'FAIL',
+    generated_at: new Date().toISOString(),
+    runtime: { supabase_cli: cliVersion, postgres: postgresVersion, project_id: projectId, migration_ledger: localLedger },
+    source: {
+      m45_baseline_sha256: source.baselineHash,
+      m45_baseline_bytes: source.baselineBytes,
+      m45_baseline_lines: source.baselineLines,
+      synthetic_baseline_version: baselineVersion,
+      production_migration_count: source.migrationCount,
+      first_production_migration: source.firstVersion,
+      latest_production_migration: source.latestVersion,
+      migration_set_sha256: source.migrationSetSha256,
+    },
+    production_fingerprint_sha256: source.productionFingerprintSha256,
+    replay_fingerprint: actualFingerprint,
+    fingerprint_comparison: comparison,
+    safety: {
+      production_database_modified: false,
+      production_rows_exported: false,
+      production_credentials_used: false,
+      secrets_exported: false,
+      existing_local_worktree_modified: false,
+      model_training_or_gradient_descent_introduced: false,
+    },
+  };
+
+  mkdirSync(join(root, 'artifacts'), { recursive: true });
+  writeFileSync(artifactPath, JSON.stringify(resultArtifact, null, 2) + '\n', 'utf8');
+
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const rows = Object.entries(source.productionFingerprint.totals).sort()
+      .map(([name, count]) => '| ' + name + ' | ' + count + ' |');
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, [
+      '## CP-TT-CRM-02A.8 replay result',
+      '',
+      '- **Status:** ' + resultArtifact.status,
+      '- **PostgreSQL:** ' + postgresVersion,
+      '- **M45 baseline SHA-256:** ' + source.baselineHash,
+      '- **Production migrations replayed:** ' + source.migrationCount,
+      '- **Local migration ledger:** ' + localLedger,
+      '- **Production schema fingerprint parity:** ' + (comparison.passed ? 'PASS' : 'FAIL'),
+      '- **Production database modified:** No',
+      '',
+      '| Schema object | Count |',
+      '|---|---:|',
+      ...rows,
+      '',
+      comparison.differences.length === 0
+        ? 'No fingerprint differences.'
+        : comparison.differences.map((item) => '- ' + item.key + ' differs').join('\n'),
+      '',
+    ].join('\n') + '\n');
+  }
+
+  if (!comparison.passed) fail('Production/replay fingerprint mismatch: ' + JSON.stringify(comparison.differences));
+  console.log('\nCP_TT_CRM_02A_8_REPLAY_PASS');
+  console.log('M45 baseline and ' + source.migrationCount + ' production migrations replayed.');
+  console.log('Production and replay application-schema fingerprints match.');
+} catch (error) {
+  if (!resultArtifact) {
+    resultArtifact = {
+      checkpoint: 'CP-TT-CRM-02A.8',
+      status: 'FAILED',
+      generated_at: new Date().toISOString(),
+      error: String(error && (error.stack || error)),
+      source: { m45_baseline_sha256: source.baselineHash, production_migration_count: source.migrationCount },
+      safety: {
+        production_database_modified: false,
+        production_rows_exported: false,
+        production_credentials_used: false,
+        secrets_exported: false,
+        existing_local_worktree_modified: false,
+        model_training_or_gradient_descent_introduced: false,
+      },
+    };
+    mkdirSync(join(root, 'artifacts'), { recursive: true });
+    writeFileSync(artifactPath, JSON.stringify(resultArtifact, null, 2) + '\n', 'utf8');
+  }
+  throw error;
+} finally {
+  if (stackStarted && !keepStack) {
+    try {
+      cli(workdir, ['stop', '--project-id', projectId, '--no-backup'], 'Remove disposable Supabase stack');
+    } catch (cleanupError) {
+      console.error('Disposable stack cleanup warning:', cleanupError);
+    }
+  }
+  if (!keepStack) rmSync(workdir, { recursive: true, force: true });
+}
