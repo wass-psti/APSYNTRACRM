@@ -59,7 +59,7 @@ test('native Add Material hides setup activation but keeps form and recovery',()
 
 test('role-aware toolbar exposes discoverable actions without crossing existing operation contracts',()=>{
  const addStart=app.indexOf("case 'mrh-add-view':");
- const addEnd=app.indexOf("\\n case '",addStart+1);
+ const addEnd=app.indexOf("\n case '",addStart+1);
  const addAction=app.slice(addStart,addEnd<0?undefined:addEnd);
  assert.match(addAction,/state\.mrhAddView=name==='mrh-add-view'/);
  assert.doesNotMatch(addAction,/ordinaryMaterialEntry/);
