@@ -52,7 +52,7 @@ test('request lifecycle uses only the established RPC contracts and signed priva
 test('native route exposes requests without changing role assignments or database schema',()=>{
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  const screen=readFileSync(new URL('../apps/MaterialSourcing/native-screen.js',import.meta.url),'utf8');
- const data=readFileSync(new URL('../../data.js',import.meta.url),'utf8');
+ const data=readFileSync(new URL('../data.js',import.meta.url),'utf8');
  assert.match(screen,/data-action="mrh-native-requests"/);
  assert.match(screen,/data-ms-request-workspace/);
  assert.match(app,/case 'mrh-native-requests'/);
