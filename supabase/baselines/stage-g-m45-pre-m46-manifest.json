@@ -1,0 +1,119 @@
+{
+  "artifact": "Stage G M45 pre-M46 bootstrap SQL source",
+  "classification": "HISTORICAL_CANONICAL_BOOTSTRAP_SQL_NOT_PRODUCTION_PG_DUMP",
+  "path": "supabase/baselines/stage-g-m45-pre-m46-bootstrap.sql",
+  "source": {
+    "repository": "wass-psti/WatchdogWorkspace",
+    "origin_url": "https://github.com/wass-psti/WatchdogWorkspace.git",
+    "remote_access_note": "The connected GitHub API returned 404 for the historical repository. Source provenance was recovered from the pre-existing local Git object database; no new clone was created.",
+    "source_commit": "556e098c51281714a88e6f899254a01117b839c7",
+    "source_commit_parent": "1a4354b1222c665276b768d67ac8c1723807ab89",
+    "source_commit_message": "Implement M45 Boards collection and route recovery",
+    "source_commit_timestamp": "2026-09-17T16:13:26+08:00",
+    "source_path": "supabase/schema.sql",
+    "source_git_blob_sha": "abb8d2af6b6182fb34db74696b167d32c1851f20",
+    "source_sha256": "deee001fc7762ada0ab358fd8c826b45f1bfc4c6aa0dc0d0131ac65638459e43",
+    "source_bytes": 236202,
+    "source_lines": 3761,
+    "unchanged_schema_blob_since_commit": "49d29c460015cb86db8ec168079e84a1cc21bc8c",
+    "m46_successor_commit": "ae0a92ce84a7525881dfef5e2028422e15441835",
+    "m46_successor_parent": "556e098c51281714a88e6f899254a01117b839c7",
+    "m46_successor_message": "Implement M46 Boards backend and data contract recovery",
+    "m46_schema_file_change": "The M46 successor appends 436 lines to supabase/schema.sql; the M45 parent file is the pre-M46 version."
+  },
+  "publication": {
+    "target_repository": "wass-psti/APSYNTRACRM",
+    "target_branch": "main",
+    "target_visibility_at_publication": "public",
+    "source_commit": "e3c9b7e25993aa56d8541fb58b444b8d93f6e85e",
+    "artifact_git_blob_sha": "0b0535dcadb8a5213532a1f322270f3389cb68be",
+    "artifact_sha256": "381d1998547a126970e76ce988a9f036fe71486a977fbc50594b6dbcf38a24d5",
+    "artifact_bytes": 236178,
+    "artifact_lines": 3761,
+    "redactions": {
+      "count": 6,
+      "field": "hard-coded bootstrap administrator email identity",
+      "replacement": "bootstrap-admin@example.invalid",
+      "reason": "Avoid publishing an individual email identifier in a public repository.",
+      "source_sql_structure_otherwise_unchanged": true
+    }
+  },
+  "object_inventory": {
+    "table_definitions": 17,
+    "board_table_definitions": 9,
+    "function_definitions": 114,
+    "unique_wm_function_names": 44,
+    "m46_board_rpc_contract_names": 40,
+    "m46_board_rpc_names_matched": 40,
+    "m46_board_rpc_names_missing": 0,
+    "policy_definitions": 11,
+    "trigger_definitions": 13,
+    "explicit_create_index_statements": 14,
+    "extension_declarations": 3,
+    "extra_wm_functions_outside_m46_board_contract": [
+      "wm_auth_access_context",
+      "wm_restore_board_backup_v4",
+      "wm_restore_workspace_backup_v4",
+      "wm_runtime_capabilities"
+    ]
+  },
+  "known_pre_m46_production_divergence": {
+    "evidence": "M46-BOARDS-BACKEND-DATA-CONTRACT-RECOVERY.md in the historical source tree",
+    "production_had_40_board_rpc_signatures": true,
+    "production_had_9_board_tables": true,
+    "production_capabilities_schema_version": "1.34.0",
+    "production_had_board_contract_attestation": false,
+    "source_contains_realtime_helper_functions": true,
+    "pre_m46_production_missing_realtime_helper_functions": 2,
+    "source_contains_realtime_policies": true,
+    "pre_m46_production_missing_realtime_policies": 2,
+    "source_contains_board_change_triggers": true,
+    "pre_m46_production_missing_board_change_triggers": 8,
+    "m46_forward_migration_reestablishes_realtime_objects": true,
+    "classification": "Canonical bootstrap source is not an exact byte-for-byte production catalog dump; the documented M45 production divergence must be retained in parity checks."
+  },
+  "source_characteristics": {
+    "pure_schema_only_dump": false,
+    "bootstrap_dml_present": true,
+    "production_row_dump_present": false,
+    "production_rows_exported": false,
+    "credentials_or_key_material_found": false,
+    "hard_coded_bootstrap_identity_redacted": true,
+    "platform_dependencies": [
+      "auth.users",
+      "auth.uid()",
+      "realtime.messages",
+      "realtime.send",
+      "storage.objects",
+      "Supabase-managed schemas and extensions"
+    ]
+  },
+  "current_replay_target": {
+    "production_snapshot_sha256": "918d07f90d83dcfbd557ae1979fd116f5812e7efd54a1a29808cf5d219ed61b8",
+    "production_snapshot_bytes": 2728872,
+    "current_migration_files": 383,
+    "production_migration_versions": 383,
+    "required_order": "Apply this M45 bootstrap in a disposable full Supabase/PostgreSQL 17 environment, then replay the 383 existing migrations in chronological order."
+  },
+  "verification": {
+    "historical_m45_commit_and_m46_parent_relationship": "VERIFIED_FROM_LOCAL_GIT_OBJECTS",
+    "source_git_blob_and_sha256": "VERIFIED",
+    "board_table_coverage": "9/9 VERIFIED",
+    "m46_board_rpc_name_coverage": "40/40 VERIFIED",
+    "privacy_redaction": "6/6 VERIFIED",
+    "credential_pattern_scan": "PASS",
+    "production_database_modified": false,
+    "production_records_exported": false,
+    "new_supabase_project_or_branch_created": false,
+    "postgresql_17_replay": "PENDING",
+    "full_383_migration_replay": "PENDING",
+    "current_production_fingerprint_parity": "PENDING"
+  },
+  "execution_notes": [
+    "This artifact is a historical bootstrap SQL source, not a pure pg_dump.",
+    "It contains bootstrap DML for role normalization and default workspace/module policy seeding; it contains no production row export.",
+    "The baseline is outside supabase/migrations and must not be treated as a production migration.",
+    "Do not apply this artifact to production. Use only a disposable full Supabase/PostgreSQL 17 environment for replay.",
+    "The redacted bootstrap identity is a synthetic placeholder for isolated testing; production identity and role assignments are unchanged."
+  ]
+}
