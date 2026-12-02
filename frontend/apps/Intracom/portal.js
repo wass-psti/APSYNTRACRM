@@ -9,7 +9,7 @@ const options=(values,selected='',empty='')=>(empty?'<option value="">'+escape(e
   values.map(item=>{const value=typeof item==='string'?item:item.id,label=typeof item==='string'?item:item.name;
     return '<option value="'+escape(value)+'"'+(selected===value?' selected':'')+'>'+escape(label)+'</option>';
   }).join('');
-const select=(label,key,values,selected='',empty='')=>'<label>'+escape(label)+'<select name="'+key+'">'+options(values,selected,empty)+'</select></label>';
+const select=(label,key,values,selected='',empty='')=>'<label>'+escape(label)+'<select name="'+key+'" aria-label="'+escape(label)+'">'+options(values,selected,empty)+'</select></label>';
 const input=(label,key,value='',type='text',required=false)=>'<label>'+escape(label)+'<input type="'+type+'" name="'+key+'" value="'+escape(value)+'"'+(required?' required':'')+'></label>';
 const textarea=(label,key,value='',required=false)=>'<label>'+escape(label)+'<textarea name="'+key+'" rows="3"'+(required?' required':'')+'>'+escape(value)+'</textarea></label>';
 const button=(label,action,value='',active=false)=>'<button type="button" data-ic-action="'+action+'" data-ic-value="'+escape(value)+'"'+(active?' aria-current="page"':'')+'>'+escape(label)+'</button>';
@@ -95,7 +95,7 @@ export function mountIntracom(container) {
   }
   function render(){
     const views={feed:feedView,toolbox:toolboxView,departments:departmentsView,new:createView,detail:detailView,notifications:notificationView,reports:reportView,admin:adminView};
-    root.innerHTML='<header class="ic-header"><div><h1>INTRACOM Portal</h1><p>Discuss issues. Assign actions. Track resolutions.</p></div><span class="ic-tag">Frontend prototype · synthetic data only</span></header><p class="ic-demo">No real employee data or backend changes. Demo workflow actions do not confer CRM permissions. Changes reset on leaving the module.</p><label>Demo participant<select data-ic-person>'+options(PEOPLE,actor)+'</select></label><nav class="ic-tabs" aria-label="INTRACOM sections">'+pages.map((p,i)=>button(labels[i]+(p==='notifications'?' ('+inbox().filter(n=>!n.read).length+')':''),'page',p,page===p)).join('')+'</nav><div class="ic-content">'+views[page]()+'</div>';
+    root.innerHTML='<header class="ic-header"><div><h1>INTRACOM Portal</h1><p>Discuss issues. Assign actions. Track resolutions.</p></div><span class="ic-tag">Frontend prototype · synthetic data only</span></header><p class="ic-demo">No real employee data or backend changes. Demo workflow actions do not confer CRM permissions. Changes reset on leaving the module.</p><label>Demo participant<select data-ic-person aria-label="Demo participant">'+options(PEOPLE,actor)+'</select></label><nav class="ic-tabs" aria-label="INTRACOM sections">'+pages.map((p,i)=>button(labels[i]+(p==='notifications'?' ('+inbox().filter(n=>!n.read).length+')':''),'page',p,page===p)).join('')+'</nav><div class="ic-content">'+views[page]()+'</div>';
     updateAudience();
   }
   function updateAudience(){const field=root.querySelector('[data-ic-form="create"] select[name="department"]'),label=root.querySelector('[data-ic-audience]');if(field&&label)label.textContent=field.value===HR?'Restricted to authorized HR and IT staff (simulated audience only)':'Visible to all APSGroup users (simulated audience only)';}
