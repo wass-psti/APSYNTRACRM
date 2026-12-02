@@ -39,18 +39,30 @@ export async function readMaterialSourcingEntry({api,auth,userId,workspaceId,rea
      !Array.isArray(page.groups)||page.groups.length!==1||page.groups[0].id!==MATERIAL_SOURCING_GROUP.id||
      page.groups[0].board_id!==MATERIAL_SOURCING_BOARD_ID||page.groups[0].title!==MATERIAL_SOURCING_GROUP.title)invalid();
   if(!roleCapabilities){
-   const bootstrap=await api.rpc('material_request_hub_bootstrap',{p_workspace_id:workspaceId});
+   let bootstrap=null;
+   try{bootstrap=await api.rpc('material_request_hub_bootstrap',{p_workspace_id:workspaceId});}
+   catch(error){
+    check();
+    // Existing board viewers without a separate MRH domain membership keep
+    // their board VIEW/EDIT path; do not turn an optional role lookup into a
+    // new application-entry restriction.
+    if(page.boardView===true&&[401,403].includes(error?.status)){
+     roleCapabilities=[];materialRole=null;materialBoardView=true;
+    }else throw error;
+   }
    check();
-   const bootstrapRole=String(bootstrap?.role||'').toUpperCase();
-   const allowedRoles=new Set(['ADMIN','REQUESTOR','APPROVER','WAREHOUSE','VIEWER']);
-   const allowedCapabilities=new Set(['view','create','edit','approve','reject','release','comment','attach','admin']);
-   if(bootstrap?.workspaceId!==workspaceId||!allowedRoles.has(bootstrapRole)||
-      !Array.isArray(bootstrap.capabilities)||
-      bootstrap.capabilities.some(value=>!allowedCapabilities.has(value))||
-      new Set(bootstrap.capabilities).size!==bootstrap.capabilities.length)invalid();
-   roleCapabilities=[...bootstrap.capabilities];
-   materialRole=bootstrapRole;
-   materialBoardView=page.boardView;
+   if(bootstrap){
+    const bootstrapRole=String(bootstrap?.role||'').toUpperCase();
+    const allowedRoles=new Set(['ADMIN','REQUESTOR','APPROVER','WAREHOUSE','VIEWER']);
+    const allowedCapabilities=new Set(['view','create','edit','approve','reject','release','comment','attach','admin']);
+    if(bootstrap?.workspaceId!==workspaceId||!allowedRoles.has(bootstrapRole)||
+       !Array.isArray(bootstrap.capabilities)||
+       bootstrap.capabilities.some(value=>!allowedCapabilities.has(value))||
+       new Set(bootstrap.capabilities).size!==bootstrap.capabilities.length)invalid();
+    roleCapabilities=[...bootstrap.capabilities];
+    materialRole=bootstrapRole;
+    materialBoardView=page.boardView;
+   }
   }else if(materialBoardView!==page.boardView)invalid();
   if(!cursor&&page.boardView){
    const full=await readFullBoard();
