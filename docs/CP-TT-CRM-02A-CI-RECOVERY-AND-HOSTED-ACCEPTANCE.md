@@ -535,7 +535,7 @@ The export's direct declarations and live catalog counts reconcile: 250 tables, 
 ### Migration ledger reconciliation
 
 - Recovered the three production-applied Employee Evaluation SQL sources whose versions were previously missing from `main`: `20261201174302`, `20261201174314`, and `20261201174323`. Each source was fetched from the repository's existing candidate file, compared byte-for-byte to the recorded production migration statement, and added to `supabase/migrations` with its checksum registered in `supabase/migration-source-manifest.json`.
-- The repository now has 383 SQL migration files, with 383 production ledger versions. The latest recorded version is `20261202000000`. Exact version-set parity is checked separately before final acceptance.
+- The repository and production ledger now have exact version-set parity: 383 unique SQL migration files and 383 unique production ledger versions, with zero repository-only versions, zero production-only versions and no duplicate repository versions. The latest recorded version is `20261202000000`.
 
 ### Important baseline classification — M45 remains open
 

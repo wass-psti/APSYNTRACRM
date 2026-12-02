@@ -94,7 +94,10 @@
     "manifest_baseline_files": 222,
     "manifest_forward_files": 161,
     "latest_version": "20261202000000",
-    "version_set_parity": "to be verified in final acceptance"
+    "version_set_parity": "verified_exact",
+    "repository_only_versions": 0,
+    "production_only_versions": 0,
+    "duplicate_repository_versions": 0
   },
   "validation": {
     "no_top_level_insert_statements": true,
