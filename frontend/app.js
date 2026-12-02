@@ -14838,7 +14838,16 @@ root.addEventListener('click',event=>{
   return;
  }
  const toolRole=event.target.closest?.('[data-action="tool-traceability-role-open"]');
- if(!toolRole||currentNativeRoleTabModule()!=='tool-traceability')return;
+ if(!toolRole)return;
+ const rolePanel=toolRole.closest('[data-application-role-panel="roles"]');
+ const main=toolRole.closest('.main');
+ const roleTabId=rolePanel?.getAttribute('aria-labelledby');
+ const roleTab=roleTabId
+  ? [...root.querySelectorAll('[data-application-role-tab]')].find(item=>item.id===roleTabId)
+  : null;
+ if(!rolePanel||main?.dataset.applicationRoleModule!=='tool-traceability'||
+    rolePanel.id!=='application-role-configuration-tool-traceability'||
+    rolePanel.hidden||roleTab?.getAttribute('aria-selected')!=='true')return;
  const dashboard=root.querySelector('#tool-traceability-native-host .tool-traceability');
  if(dashboard?.dataset.roleConfigurationAvailable==='true')
   dashboard.dispatchEvent(new Event('ttr-role-configuration-open',{bubbles:true}));

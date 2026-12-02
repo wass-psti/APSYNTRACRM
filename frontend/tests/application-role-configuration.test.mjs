@@ -65,3 +65,24 @@ test('existing domain editors keep their role writes and use registered names in
  assert.match(app,/currentNativeLocalRoleModule\(\)!==moduleId/);
  assert.doesNotMatch(app,/sidebarNav\('#\/role-configuration','Role Configuration','roles'/);
 });
+
+test('Tool Traceability role editor launches from its selected application tab and retains the dashboard admin check',()=>{
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const dashboard=readFileSync(new URL('../apps/ToolTraceability/dashboard.js',import.meta.url),'utf8');
+ const management=readFileSync(new URL('../apps/ToolTraceability/management.js',import.meta.url),'utf8');
+ const start=app.indexOf("const toolRole=event.target.closest?.('[data-action=\"tool-traceability-role-open\"]');");
+ assert.notEqual(start,-1,'Tool Traceability role launch handler exists');
+ const end=app.indexOf("\n});",start);
+ assert.ok(end>start,'Tool Traceability role launch handler is complete');
+ const launch=app.slice(start,end);
+ assert.match(launch,/toolRole\.closest\('\[data-application-role-panel="roles"\]'\)/);
+ assert.match(launch,/main\?\.dataset\.applicationRoleModule!=='tool-traceability'/);
+ assert.match(launch,/rolePanel\.hidden/);
+ assert.match(launch,/roleTab\?\.getAttribute\('aria-selected'\)!=='true'/);
+ assert.match(launch,/dashboard\?\.dataset\.roleConfigurationAvailable==='true'/);
+ assert.doesNotMatch(launch,/currentNativeRoleTabModule/);
+ assert.match(dashboard,/if \(capabilities\.includes\('admin'\)\) management\.roles\(\)/);
+ assert.match(management,/async function roles\(search = '', offset = 0\)/);
+ assert.match(management,/repository\.rolePage\(search, offset\)/);
+ assert.match(management,/repository\.saveRole\(member,select\.value\)/);
+});
