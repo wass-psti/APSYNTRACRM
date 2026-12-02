@@ -25,3 +25,5 @@
 @media(max-width:600px){.intracom .ic-header,.intracom .ic-thread{display:grid}.intracom .ic-cards button{flex-basis:8rem}.intracom button{min-height:2.75rem}.intracom .ic-fields{grid-template-columns:1fr}}
 
 html[data-aps-monday-theme="dark"] .intracom [data-ic-error]{color:#ffb4b4}
+
+.intracom .ic-formatted{white-space:pre-wrap}.intracom .ic-formatted a,.intracom .ic-panel a{color:var(--crm-native-link,var(--purple));text-decoration:underline}.intracom .ic-excerpt{font-size:.9rem;max-width:65ch}.intracom [data-ic-target]:focus{outline:2px solid currentColor;outline-offset:3px}
