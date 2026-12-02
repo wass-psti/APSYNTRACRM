@@ -9,7 +9,7 @@ const source=async path=>readFile(new URL(path,root),'utf8');
 
 test('application imports the dual-review capability before using reviewer actions',async()=>{
  const app=await source('frontend/app.js');
- assert.match(app,/import\s*\{[^}]*\bTL03_DUAL_REVIEW_ENABLED\b[^}]*\}\s*from\s*['\"]\.\/tradelink-native\.js\?v=cp-tl-opt-04b-20261127-01['\"]/s);
+ assert.match(app,/import\s*\{[^}]*\bTL03_DUAL_REVIEW_ENABLED\b[^}]*\}\s*from\s*['\"]\.\/tradelink-native\.js\?v=cp-tl-account-approval-01-20261202-01['\"]/s);
 });
 
 test('dual-review capability is enabled and all existing status labels remain present',()=>{
@@ -24,7 +24,7 @@ test('new document save defaults to For Approval and accepts explicit Draft only
  const client=await source('frontend/tradelink-domain-client.js');
  const workspace=await source('frontend/tradelink-draft-workspace.js');
  const app=await source('frontend/app.js');
- assert.match(workspace,/async save\(\{documentId,expectedRevision=0,draft,initialState='for-approval',reviseApproved=false,approvalFreePreview=false\}/);
+ assert.match(workspace,/async save\(\{documentId,expectedRevision=0,draft,initialState='for-approval',reviseApproved=false,approvalFreePreview=false,singleApprovalPreview=false\}/);
  assert.match(app,/fields\.get\('documentStatus'\)\|\|'for-approval'/);
  assert.match(app,/!\['draft','for-approval'\]\.includes\(initialState\)/);
  assert.match(client,/p_initial_state:initialState/);
