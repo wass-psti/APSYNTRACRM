@@ -100,14 +100,14 @@ VALUES
 ('35f1e75b-3664-4534-87c7-21077a8d8505','b520cefe-6abb-446a-abec-ae5589329a99','col_876764b4665b447fb01ddf9c67c9c9b0','Dispatch Status','status',NULL,6,true,false,'{"labels":[{"id":"status_3552a178172ba2c296a4","name":"Not started","color":"#7f8a9a","active":true,"position":0,"description":""},{"id":"status_9214b4e4460fcdb9f3a3","name":"In progress","color":"#4f7df3","active":true,"position":1,"description":""},{"id":"status_61326117ed4a9ddf3f75","name":"Blocked","color":"#e64f70","active":true,"position":2,"description":""},{"id":"status_6b2ded51d81a4403d8a4","name":"Done","color":"#23b784","active":true,"position":3,"description":""}],"default_label_id":"status_3552a178172ba2c296a4"}'::jsonb,'10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','2026-10-30T05:40:02.881495+00:00','2026-10-30T06:10:50.273541+00:00'),
 ('65b52258-3ae9-49c4-a85d-f67befa505a8','b520cefe-6abb-446a-abec-ae5589329a99','col_17f858b07e184c0f877d16805536f9d9','Client Ref','text',NULL,7,true,false,'{}'::jsonb,'10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','2026-10-30T05:40:02.881495+00:00','2026-10-30T06:10:50.273541+00:00');
 
+DO $native_board_postflight$
+BEGIN
  IF (SELECT count(*) FROM public.work_boards WHERE id='b520cefe-6abb-446a-abec-ae5589329a99'::uuid AND workspace_id='00000000-0000-4000-8000-000000000001'::uuid AND name='FuelTrans Standalone' AND description LIKE '[APSYNTRA:MODULE:fueltrans:v1]%' AND status='active' AND archived_at IS NULL AND trashed_at IS NULL)<>1
  OR (SELECT count(*) FROM public.work_board_groups WHERE board_id='b520cefe-6abb-446a-abec-ae5589329a99'::uuid)<>1
  OR (SELECT count(*) FROM public.work_board_columns WHERE board_id='b520cefe-6abb-446a-abec-ae5589329a99'::uuid)<>8
  OR (SELECT count(*) FROM public.work_board_items WHERE board_id='b520cefe-6abb-446a-abec-ae5589329a99'::uuid)<>0 THEN
   RAISE EXCEPTION 'Canonical native board historical shell failed: FuelTrans Standalone';
  END IF;
-DO $native_board_postflight$
-BEGIN
  IF (SELECT count(*) FROM public.work_boards WHERE id='7af78b3f-67bf-4600-9aa1-9006d19d486e'::uuid AND workspace_id='00000000-0000-4000-8000-000000000001'::uuid AND name='FuelTrack+ v3' AND description LIKE '[APSYNTRA:MODULE:fueltrack:v1]%' AND status='active' AND archived_at IS NULL AND trashed_at IS NULL)<>1
  OR (SELECT count(*) FROM public.work_board_groups WHERE board_id='7af78b3f-67bf-4600-9aa1-9006d19d486e'::uuid)<>1
  OR (SELECT count(*) FROM public.work_board_columns WHERE board_id='7af78b3f-67bf-4600-9aa1-9006d19d486e'::uuid)<>8
