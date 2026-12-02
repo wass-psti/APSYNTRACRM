@@ -47,7 +47,7 @@ export async function readMaterialSourcingEntry({api,auth,userId,workspaceId,rea
     // access. A missing separate MRH domain role must not block that route;
     // existing board VIEW/EDIT context continues to govern board features.
     if(error?.status===403){
-     roleCapabilities=[];materialRole=null;materialBoardView=true;
+     roleCapabilities=[];materialRole=null;materialBoardView=page.boardView;
     }else throw error;
    }
    check();
