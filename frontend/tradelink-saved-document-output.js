@@ -1,5 +1,5 @@
-import {renderTradeLinkQuotationPrint} from './tradelink/quotation-print.js?v=cp-tl-opt-04b-20261127-01';
-import {GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY} from './tradelink/approval-policy.js?v=cp-tl-universal-edit-01k-20261126-01';
+import {renderTradeLinkQuotationPrint} from './tradelink/quotation-print.js?v=cp-tl-account-approval-01-20261202-01';
+import {GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY,DSENAGAN_MANAGEMENT_SINGLE_POLICY} from './tradelink/approval-policy.js?v=cp-tl-account-approval-01-20261202-01';
 /**
  * CP-TL-09B — Official TradeLink output from an authenticated, revision-matched
  * saved document. Uses recovered v1.42 company profiles and six module layouts.
@@ -8,7 +8,7 @@ import {GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY} from './tradelin
  */
 import {ApiError} from './session.js';
 import {TRADELINK_MAX_ITEMS} from './tradelink/limits.js';
-import {normalizeTradeLinkDomainRow,normalizeTradeLinkDocumentRenderSnapshot} from './tradelink-domain-client.js?v=cp-tl-opt-04b-20261127-01';
+import {normalizeTradeLinkDomainRow,normalizeTradeLinkDocumentRenderSnapshot} from './tradelink-domain-client.js?v=cp-tl-account-approval-01-20261202-01';
 import {calculateTradeLinkAmounts,formatTradeLinkAmount,TRADELINK_CURRENCIES} from './tradelink-finance.js';
 import {resolveTradeLinkOfficialTemplate,TRADELINK_DEFAULT_TERMS,
  TRADELINK_TEMPLATE_VERSION} from './tradelink-official-templates.js';
@@ -161,7 +161,9 @@ function renderApproval(data,row,creatorName){
     'NOT APPROVED · PDF NOT ISSUED')+'</span><span>'+(state?'Approved revision '+safe(row.revision):
     'This print view does not approve the document')+'</span></div>'+
   (assignments.length?'<div class="tl-official-assignees"><h3>Workflow assignments / recorded responsibility</h3><dl>'+
-   assignments.map(([key,label])=>pair(label,row.approval_policy===GM_CREATOR_APPROVAL_FREE_POLICY?'Not Applicable':key==='verifiedBy'&&row.approval_policy===GM_SALES_EXEMPT_POLICY?'Sales Supervisor approval — Exempted':data[key]||data[key+'Email'])).join('')+'</dl></div>':'')+
+   assignments.map(([key,label])=>pair(label,row.approval_policy===GM_CREATOR_APPROVAL_FREE_POLICY?'Not Applicable':key==='verifiedBy'&&row.approval_policy===GM_SALES_EXEMPT_POLICY?'Sales Supervisor approval — Exempted':
+    key==='verifiedBy'&&row.approval_policy===DSENAGAN_MANAGEMENT_SINGLE_POLICY?'Sales Supervisor approval — Not Required':
+    key==='approvedBy'&&row.approval_policy===DSENAGAN_MANAGEMENT_SINGLE_POLICY?'asenagan@watchdogautomation.com.ph':data[key]||data[key+'Email'])).join('')+'</dl></div>':'')+
   '<p class="tl-official-approval-note">The APPROVED mark is shown only when the signed TradeLink workflow state is Approved. Assigned reviewers are identified separately from recorded approval actions. Electronic PDF approval and issuance have NOT been verified; this is a browser print copy, not an electronically issued PDF.</p>'+
   '</section>';
 }
