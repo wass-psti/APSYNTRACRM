@@ -134,3 +134,10 @@ test('GitHub Pages registers and verifies OT CSS under strict CSP',()=>{
  assert.match(index,/style-src-attr 'none'/);
  assert.match(index,/script type="module" src="\.\/frontend\/app\.js(?:\?v=[^"]+)?"/);
 });
+
+test('OT Reason has a dedicated desktop grid track and remains readable on mobile',()=>{
+ const desktopGrid=referenceCss.match(/\\.tt-ot-reference-row\\{min-height:56px;grid-template-columns:([^}]+)\\}/)?.[1]||'';
+ assert.equal((desktopGrid.match(/minmax\\(/g)||[]).length,8);
+ assert.match(referenceCss,/\\.tt-ot-reference-reason\\{min-width:0;overflow-wrap:anywhere;line-height:1\\.4\\}/);
+ assert.match(referenceCss,/@media\\(max-width:560px\\)[\\s\\S]*?\\.tt-ot-reference-reason\\{grid-column:1\\/-1\\}/);
+});
