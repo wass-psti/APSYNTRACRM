@@ -383,7 +383,10 @@ export function mountToolTraceability(container, repository, { today } = {}) {
     root.dataset.roleConfigurationAvailable = String(available);
     if (available !== roleConfigurationAvailable) {
       roleConfigurationAvailable = available;
-      root.dispatchEvent(new Event('ttr-role-configuration-availability', { bubbles: true }));
+      root.dispatchEvent(new CustomEvent('ttr-role-configuration-availability', {
+        bubbles: true,
+        detail: { available },
+      }));
     }
   }
   async function refresh() {
