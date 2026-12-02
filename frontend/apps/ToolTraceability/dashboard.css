@@ -12,3 +12,6 @@
 .ttr-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.ttr-panel-heading button{font-weight:500;letter-spacing:normal;text-transform:none}.ttr-person-chip{display:flex;max-width:100%;gap:3px;align-items:center}.ttr-person-chip .ttr-chip{min-width:0}.ttr-person-chip button:last-child{font-size:.72rem}.ttr-management{max-height:85vh;overflow:auto}.ttr-management [data-slot='management-content']{padding:4px 0}.ttr-management section{border-bottom:1px solid var(--ttr-border);padding-bottom:10px}
 
 .ttr-management .ttr-policy-toggle{display:flex;align-items:center;gap:10px;padding:8px 0;font-size:.87rem}.ttr-management .ttr-policy-toggle input{width:18px;height:18px;margin:0;flex:none}
+
+/* Native management dialog is hosted outside hidden workspace panels. */
+.ttr-dialog-host{display:contents}

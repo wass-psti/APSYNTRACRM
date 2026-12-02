@@ -8,6 +8,40 @@ function element(doc, tag, text = '', className = '') {
   return node;
 }
 
+/**
+ * Keep the existing native management dialog outside application panels that
+ * can be hidden when the user switches workspace tabs. The dialog keeps its
+ * existing controller and event listeners; only its DOM host changes.
+ */
+export function createToolTraceabilityDialogHost(root, dialog) {
+  const doc = root.ownerDocument;
+  if (!doc.body || !dialog) throw Error('Tool Traceability dialog host unavailable.');
+
+  const host = doc.createElement('div');
+  host.className = 'tool-traceability ttr-dialog-host';
+
+  function syncTheme() {
+    const theme = root.getAttribute('data-theme');
+    if (theme) host.setAttribute('data-theme', theme);
+    else host.removeAttribute('data-theme');
+  }
+
+  syncTheme();
+  doc.body.append(host);
+  host.append(dialog);
+
+  const Observer = doc.defaultView?.MutationObserver;
+  const observer = Observer ? new Observer(syncTheme) : null;
+  observer?.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+
+  return {
+    dispose() {
+      observer?.disconnect();
+      host.remove();
+    }
+  };
+}
+
 export function mountToolTraceability(container, repository, { today } = {}) {
   const doc = container.ownerDocument;
   const root = element(doc, 'section', '', 'tool-traceability');
@@ -69,6 +103,7 @@ export function mountToolTraceability(container, repository, { today } = {}) {
   const dialog = root.querySelector('dialog');
   const details = root.querySelector('.ttr-detail');
   const management = createManagement({ root, repository, signal: abort.signal, refresh, isBusy:()=>busy, getSnapshot:()=>snapshot, policyAvailable:()=>!!rolePolicy, onNotice:message=>{slot('notice').textContent=message;} });
+  const managementDialogHost = createToolTraceabilityDialogHost(root, root.querySelector('.ttr-management'));
   action('add-personnel').addEventListener('click',()=>management.personnel(),options);
   action('add-catalog').addEventListener('click',()=>management.catalog(),options);
   root.addEventListener('ttr-role-configuration-open',()=>{
@@ -518,5 +553,5 @@ export function mountToolTraceability(container, repository, { today } = {}) {
   }, options);
   renderDraft();
   const ready = refresh();
-  return { ready, dispose() { abort.abort(); if (dialog.open) dialog.close(); if (details.open) details.close(); management.dispose(); root.remove(); } };
+  return { ready, dispose() { abort.abort(); if (dialog.open) dialog.close(); if (details.open) details.close(); management.dispose(); managementDialogHost.dispose(); root.remove(); } };
 }
