@@ -34,6 +34,7 @@ const baselineManifestPath = join(root, 'supabase', 'baselines', 'stage-g-m45-pr
 const ledgerPath = join(root, 'supabase', 'baselines', 'production-migration-ledger-20261202.json');
 const fingerprintPath = join(root, 'supabase', 'baselines', 'production-schema-fingerprint-20261202.json');
 const fingerprintSqlPath = join(root, 'supabase', 'tests', 'm45-replay', 'schema-fingerprint.sql');
+const objectInventorySqlPath = join(root, 'supabase', 'tests', 'm45-replay', 'schema-object-inventory.sql');
 const preconditionFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', preconditionFixtureVersion + '_cp_tt_replay_m45_precondition_alignment.sql');
 const fixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', fixtureVersion + '_cp_tt_replay_named_bootstrap_accounts.sql');
 const frtFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', frtFixtureVersion + '_cp_tt_replay_frt_qa_cleanup_fixture.sql');
@@ -99,7 +100,7 @@ function readJson(path) {
 }
 
 function validateSource() {
-  const required = [baselinePath, baselineManifestPath, ledgerPath, fingerprintPath, fingerprintSqlPath, defaultPrivilegesFixturePath, preconditionFixturePath, fixturePath, frtFixturePath, frtAclFixturePath, boardConfigFixturePath, ot01FixturePath, gps03FixturePath, live01FixturePath, boardFixturePath, historicalAuthFixturePath, boardTimestampFixturePath, mrhBoardFixturePath, dbCpu12FixturePath, nativeBoardFixturePath, tl03SharedHelperBeforePath, tl03SharedHelperAfterPath, toolTraceabilityPersonnelPre03aPath];
+  const required = [baselinePath, baselineManifestPath, ledgerPath, fingerprintPath, fingerprintSqlPath, objectInventorySqlPath, defaultPrivilegesFixturePath, preconditionFixturePath, fixturePath, frtFixturePath, frtAclFixturePath, boardConfigFixturePath, ot01FixturePath, gps03FixturePath, live01FixturePath, boardFixturePath, historicalAuthFixturePath, boardTimestampFixturePath, mrhBoardFixturePath, dbCpu12FixturePath, nativeBoardFixturePath, tl03SharedHelperBeforePath, tl03SharedHelperAfterPath, toolTraceabilityPersonnelPre03aPath];
   for (const path of required) if (!existsSync(path)) fail('Missing replay input: ' + path);
 
   const baseline = readFileSync(baselinePath);
@@ -311,6 +312,15 @@ function readPsql(container, query, label) {
   return result.stdout.trim();
 }
 
+function readObjectInventory(container) {
+  const sql = readFileSync(objectInventorySqlPath, 'utf8');
+  const result = run('docker', [
+    'exec', '-i', container, 'psql', '-X', '-U', 'postgres', '-d', 'postgres',
+    '-v', 'ON_ERROR_STOP=1', '-At',
+  ], 'Capture replay schema object inventory', { stdio: 'pipe', input: sql });
+  return JSON.parse(result.stdout.trim());
+}
+
 function readFingerprint(container) {
   const sql = readFileSync(fingerprintSqlPath, 'utf8');
   const result = run('docker', [
@@ -362,6 +372,11 @@ try {
   if (!postgresVersion.startsWith('17.')) fail('Replay runtime is not PostgreSQL 17: ' + postgresVersion);
 
   const actualFingerprint = readFingerprint(container);
+  const actualObjects = readObjectInventory(container);
+  const objectInventoryPath = join(root, 'artifacts', 'cp-tt-crm-02a8-replay-objects.json');
+  mkdirSync(join(root, 'artifacts'), { recursive: true });
+  writeFileSync(objectInventoryPath, JSON.stringify(actualObjects, null, 2) + '\n', 'utf8');
+  const objectInventoryHash = sha256(readFileSync(objectInventoryPath));
   const comparison = compareFingerprints(source.productionFingerprint, actualFingerprint);
   resultArtifact = {
     checkpoint: 'CP-TT-CRM-02A.8',
@@ -420,6 +435,11 @@ try {
     },
     production_fingerprint_sha256: source.productionFingerprintSha256,
     replay_fingerprint: actualFingerprint,
+    replay_object_inventory: {
+      path: 'artifacts/cp-tt-crm-02a8-replay-objects.json',
+      object_count: actualObjects.length,
+      sha256: objectInventoryHash,
+    },
     fingerprint_comparison: comparison,
     safety: {
       production_database_modified: false,
