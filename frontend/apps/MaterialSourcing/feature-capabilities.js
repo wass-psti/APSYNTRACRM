@@ -10,7 +10,7 @@ export function projectMaterialSourcingFeatures({role,capabilities,boardView=fal
  const valid=ROLES.has(normalized)&&Array.isArray(capabilities)&&
   capabilities.every(value=>typeof value==='string'&&CAPABILITIES.has(value))&&
   new Set(capabilities).size===capabilities.length&&
-  typeof boardView==='boolean'&&typeof boardEdit==='boolean';
+  typeof boardView==='boolean'&&typeof boardEdit==='boolean'&&(!boardEdit||boardView);
  if(!valid)return Object.freeze({
   role:null,capabilities:Object.freeze([]),canViewMaterials:false,canOpenAddMaterial:false,
   canCreateMaterial:false,canImportMaterials:false,canBatchOperations:false,
@@ -21,7 +21,8 @@ export function projectMaterialSourcingFeatures({role,capabilities,boardView=fal
  });
  const grants=new Set(capabilities);
  const canViewMaterials=grants.has('view');
- const canCreateMaterial=normalized==='ADMIN'&&boardEdit;
+ const canEditBoard=canViewMaterials&&boardView&&boardEdit;
+ const canCreateMaterial=canViewMaterials&&normalized==='ADMIN'&&canEditBoard;
  return Object.freeze({
   role:normalized,capabilities:Object.freeze([...capabilities]),
   canViewMaterials,canOpenAddMaterial:canViewMaterials,
@@ -30,7 +31,7 @@ export function projectMaterialSourcingFeatures({role,capabilities,boardView=fal
   canCreateMaterial,canImportMaterials:canCreateMaterial,
   canBatchOperations:canCreateMaterial,
   // Archive/restore uses the existing board EDIT contract, not MRH ADMIN.
-  canArchiveRestore:boardEdit,
+  canArchiveRestore:canEditBoard,
   // Protected commercial and procurement reads retain their existing board VIEW checks.
   canViewCommercial:canViewMaterials&&boardView,
   canViewProcurement:canViewMaterials&&boardView,
