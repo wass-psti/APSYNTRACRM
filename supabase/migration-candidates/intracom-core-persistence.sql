@@ -185,7 +185,7 @@ declare
   before_state jsonb;
   result jsonb;
   event_detail jsonb := '{}'::jsonb;
-  at_time timestamptz := clock_timestamp();
+  at_time timestamptz;
   d text; s text; p text; owner uuid; target date;
   wait_on text; wait_for text; wait_since timestamptz;
   related_id uuid; quote_id uuid; reply_id uuid; credited uuid; outcome text;
@@ -205,6 +205,7 @@ begin
     end if;
     return receipt.response || jsonb_build_object('replayed',true);
   end if;
+  at_time:=clock_timestamp();
   if action='create' then
     if thread_key is not null or expected_version is not null then
       raise exception 'Create does not accept an existing thread or version' using errcode='22023';
@@ -229,6 +230,7 @@ begin
     if expected_version is distinct from t.version then
       raise exception 'Thread version changed; refresh before retrying' using errcode='PT409';
     end if;
+    at_time:=clock_timestamp();
     before_state:=to_jsonb(t);
     if action in ('reopen','request-reopen') then
       if t.status<>'Closed' or nullif(btrim(record->>'reason'),'') is null then
