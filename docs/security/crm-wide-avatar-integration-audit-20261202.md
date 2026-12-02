@@ -26,10 +26,14 @@ The current backend contract does **not** expose other employees' `avatar_path` 
 | TimeTracker Overview — `frontend/time-tracker-overview.js` | Initials beside employee names | The signed overview projection has employee UUID/name but no `avatar_path`. |
 | TimeTracker Employees Directory — `frontend/apps/TimeTracker/time-tracker-application.js` | Initials avatar beside each directory name | The signed directory has member UUID/name/role/status but no `avatar_path`. |
 | TimeTracker Team — `frontend/time-tracker-team.js` | Initials/acronym avatar | The signed team directory has no profile-picture reference. |
+| TimeTracker OJT Intern picker and roster — `frontend/apps/TimeTracker/time-tracker-ojt.js` | Initials beside each intern | Each intern has a separate intern UUID, while multiple interns can share one authenticated `userId`; there is no per-intern `avatar_path`. |
+| TimeTracker OJT admin editor — `frontend/apps/TimeTracker/time-tracker-ojt-admin-editor.js` | Initials beside intern attendance context | The signed attendance record identifies the intern but has no private image reference. |
 | TimeTracker Attendance Log — `frontend/time-tracker-log.js` | Initials in the session row and detail dialog | Records expose a cloud owner UUID, but not the owner's `avatar_path`. |
 | TimeTracker OT — `frontend/time-tracker-overtime.js` | Initials beside the employee name | OT and reviewer projections do not include profile-picture references. |
+| TimeTracker admin attendance corrections — `frontend/time-tracker-record-management.js` | Initials in correction, clock-out and delete context | The record owner name/UUID projection has no profile-picture reference. |
 | TimeTracker Leave Manager — `frontend/apps/TimeTracker/time-tracker-leave.js` | Initials beside employee names | Leave employee/request projections do not include profile-picture references. |
 | Employee Evaluation — `frontend/apps/EmployeeEvaluation/pages/dashboard.js` | Initials on employee cards | The employee directory projection does not include an authorized profile-picture reference. |
+| FuelTrans Support sidebar/toolbar — `frontend/fueltrans/app.js` | Initials beside the signed-in member name | Its membership projection selects display name/email but no avatar path; the current user's own path could be passed from the shared auth context. |
 | TradeLink Activity — `frontend/tradelink-activity.js` | Initials beside the recorded actor | The activity projection supplies actor presentation data but no profile-picture reference. |
 | Work Management People, Invite and Activity | Existing shared avatar component | Already has an authorized per-user avatar path in its signed member/activity data. |
 | Account Settings and CRM topbar | Existing shared avatar component | Correctly displays only the authenticated user's own avatar path. |
@@ -41,6 +45,8 @@ This is the set of concrete identity surfaces identified in this pass. It does n
 The private Storage policy answers whether a caller may retrieve an object **after its path is known**. It does not reveal the random object path for another user. The current auth-context RPC returns only the caller's path, while the profile-table SELECT policy prevents ordinary employees from querying other profiles.
 
 The object name contains a random UUID, so it cannot be derived from the employee UUID. Querying `public.profiles` directly from the browser would fail under the intended RLS policy for ordinary employees. Weakening that policy or making the bucket public would expose more profile data than required and is not an acceptable workaround.
+
+OJT shared-login identities are a separate case. `projectOjtRoster()` returns an intern-specific `id` and name, while each roster group also carries a `userId` for the shared authenticated account. Multiple interns can therefore share one auth profile. Looking up `profiles.avatar_path` by that shared `userId` would assign the same account photo to every intern and would not identify the actual person. Per-intern photos need a mapping keyed by the immutable intern UUID, surfaced in the signed OJT roster/admin projections, plus an explicitly authorized private Storage upload/read contract scoped to the TimeTracker workspace/board. The generic employee-profile RPC below must not be used to guess an intern's photo.
 
 ## Smallest backend addition proposed — not included in this PR
 
@@ -59,6 +65,7 @@ Required security contract:
 4. Return only `user_id`, nullable `avatar_path`, and the profile `updated_at`; do not return email, display name, role, or other profile fields.
 5. Revoke execution from `PUBLIC` and `anon`; grant execution only to `authenticated`.
 6. Do not change the existing `profiles` SELECT policy, expose service-role credentials, or make Storage public.
+7. Do not resolve OJT intern photos through the shared login's auth UUID. OJT requires a separate intern-UUID-to-avatar-reference contract and private Storage authorization.
 
 The frontend can then batch the visible employee UUIDs through this one read contract, reuse `avatarImageMarkup` / `mountAvatarImages`, and continue using `ProfileAvatarClient.signedUrl()` for private image retrieval. Cache the UUID-to-path mapping by current workspace and authenticated session; invalidate it on workspace/session changes and refresh it when the authorized directory snapshot changes. Because uploaded objects use immutable UUID paths, a replacement photo naturally produces a new signed-URL cache key.
 
