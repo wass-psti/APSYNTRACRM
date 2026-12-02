@@ -28,7 +28,7 @@ export async function readMaterialSourcingEntry({api,auth,userId,workspaceId,rea
  const check=()=>{if(!current())denied();};
  check();
  const items=[],values=[],seen=new Set();
- let cursor=null,columns=null,counts=null,role=null,board=null;
+ let cursor=null,columns=null,counts=null,role=null,board=null,roleCapabilities=null,materialRole=null,materialBoardView=false;
  while(true){
   const page=await api.rpc('mrh_native_ordinary_page',{p_after_position:cursor?.position??null,p_after_id:cursor?.id??null,p_limit:200});
   check();
@@ -38,6 +38,20 @@ export async function readMaterialSourcingEntry({api,auth,userId,workspaceId,rea
      page.board.workspace_id!==workspaceId||page.board.name!=='Material Request Hub'||page.board.status!=='active'||
      !Array.isArray(page.groups)||page.groups.length!==1||page.groups[0].id!==MATERIAL_SOURCING_GROUP.id||
      page.groups[0].board_id!==MATERIAL_SOURCING_BOARD_ID||page.groups[0].title!==MATERIAL_SOURCING_GROUP.title)invalid();
+  if(!roleCapabilities){
+   const bootstrap=await api.rpc('material_request_hub_bootstrap',{p_workspace_id:workspaceId});
+   check();
+   const bootstrapRole=String(bootstrap?.role||'').toUpperCase();
+   const allowedRoles=new Set(['ADMIN','REQUESTOR','APPROVER','WAREHOUSE','VIEWER']);
+   const allowedCapabilities=new Set(['view','create','edit','approve','reject','release','comment','attach','admin']);
+   if(bootstrap?.workspaceId!==workspaceId||!allowedRoles.has(bootstrapRole)||
+      !Array.isArray(bootstrap.capabilities)||
+      bootstrap.capabilities.some(value=>!allowedCapabilities.has(value))||
+      new Set(bootstrap.capabilities).size!==bootstrap.capabilities.length)invalid();
+   roleCapabilities=[...bootstrap.capabilities];
+   materialRole=bootstrapRole;
+   materialBoardView=page.boardView;
+  }else if(materialBoardView!==page.boardView)invalid();
   if(!cursor&&page.boardView){
    const full=await readFullBoard();
    check();
@@ -49,7 +63,7 @@ export async function readMaterialSourcingEntry({api,auth,userId,workspaceId,rea
    if(receipt?.contract!=='mrh-native-ordinary-v1'||receipt.userId!==userId||
       receipt.workspaceId!==workspaceId||receipt.role!==page.role||receipt.boardView!==true||
       receipt.board?.id!==MATERIAL_SOURCING_BOARD_ID)denied();
-   return {...full,materialEntryMode:'board'};
+   return {...full,materialEntryMode:'board',materialRole,materialCapabilities:roleCapabilities,materialBoardView:true};
   }
   if(page.boardView||!Array.isArray(page.columns)||!Array.isArray(page.items)||
      !Array.isArray(page.values)||typeof page.has_more!=='boolean')invalid();
@@ -102,6 +116,6 @@ export async function readMaterialSourcingEntry({api,auth,userId,workspaceId,rea
  check();
  return {board,groups:[{id:MATERIAL_SOURCING_GROUP.id,title:MATERIAL_SOURCING_GROUP.title,board_id:board.id}],
   columns,items,values,members:[],pagination:{has_more:false,total_count:counts.total_count},
-  materialEntryMode:'ordinary'};
+  materialEntryMode:'ordinary',materialRole,materialCapabilities:roleCapabilities,materialBoardView};
 }
 export const ordinaryMaterialEntry=detail=>detail?.materialEntryMode==='ordinary';
