@@ -1380,7 +1380,7 @@ function currentNativeLocalRoleModule(){
 function currentNativeRoleTabModule(){
  const moduleId=currentNativeLocalRoleModule();
  if(moduleId)return moduleId;
- if(!state.adminVerified||!auth.isSignedIn||state.context?.user_id!==auth.userId||
+ if(!auth.isSignedIn||state.context?.user_id!==auth.userId||
     state.workspaceTransitionPending||state.loading||state.view!==TOOL_TRACEABILITY_SECTION||
     state.toolTraceabilityRoleAvailable!==true||
     applicationRoleModuleForState(state)!=='tool-traceability')return null;
