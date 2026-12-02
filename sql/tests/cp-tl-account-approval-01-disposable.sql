@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 -- CP-TL-ACCOUNT-APPROVAL-01 disposable PostgreSQL 17 acceptance.
 -- Synthetic records only; the transaction is always rolled back.
 BEGIN;
