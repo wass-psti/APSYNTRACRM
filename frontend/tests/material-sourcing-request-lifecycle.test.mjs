@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRequestLifecycleClient,filterMyRequests,requestLifecycleCapabilities} from '../apps/MaterialSourcing/request-lifecycle-ui.js';
+import {createRequestLifecycleClient,filterMyRequests,requestLifecycleCapabilities,validateMaterialRequestAttachment} from '../apps/MaterialSourcing/request-lifecycle-ui.js';
 import {projectMaterialSourcingFeatures} from '../apps/MaterialSourcing/feature-capabilities.js';
 const workspaceId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const userId='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -125,4 +125,12 @@ test('warehouse request queue is presented as Release Queue',async()=>{
  const screen=readFileSync(new URL('../apps/MaterialSourcing/native-screen.js',import.meta.url),'utf8');
  assert.match(module,/state\.role==='WAREHOUSE'\?'Release Queue':'Request Queue'/);
  assert.match(screen,/features\.role==='WAREHOUSE'\?'Release Queue':'Request Queue'/);
+});
+
+test('request attachments require matching supported extension and MIME type',()=>{
+ const file=(name,type,size=10)=>({name,type,size});
+ assert.deepEqual(validateMaterialRequestAttachment(file('quote.pdf','application/pdf')),{name:'quote.pdf',mimeType:'application/pdf',sizeBytes:10});
+ assert.throws(()=>validateMaterialRequestAttachment(file('quote.pdf','image/png')),/MIME type does not match/);
+ assert.throws(()=>validateMaterialRequestAttachment(file('payload.exe','application/octet-stream')),/not supported/);
+ assert.throws(()=>validateMaterialRequestAttachment(file('large.pdf','application/pdf',10*1024*1024+1)),/10 MB/);
 });
