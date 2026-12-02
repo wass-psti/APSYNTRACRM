@@ -12,7 +12,8 @@ const executablePath =
     ? "/Applications/Chromium.app/Contents/MacOS/Chromium"
     : chromium.executablePath());
 const port = process.env.TT_CLOCK_A11Y_PORT || "5194";
-const url = `http://127.0.0.1:${port}/frontend/tests/fixtures/time-tracker-component.html`;
+const url =
+  `http://127.0.0.1:${port}/frontend/tests/fixtures/time-tracker-component.html`;
 
 let server;
 let browser;
@@ -192,7 +193,9 @@ try {
       stageTopDelta: Math.abs(stageAfter.top - stageBefore.top),
       stageHeightDelta: Math.abs(stageAfter.height - stageBefore.height),
       elapsed: root.querySelector("#tt-session-elapsed")?.textContent,
-      creditedTotal: root.querySelector("[data-tt-live-total] strong")?.textContent,
+      creditedTotal: root.querySelector(
+        "[data-tt-live-total] strong",
+      )?.textContent,
       clockIn: root.querySelector("#tt-session-elapsed")?.dataset.clockIn,
       noteValue: note.value,
     };
