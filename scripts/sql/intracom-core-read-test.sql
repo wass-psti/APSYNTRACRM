@@ -65,6 +65,10 @@ begin
  result:=intracom.toolbox_counts(w,sales,allowed,'ENG');
  assert (result->'counts'->>'Closed')::bigint=1;
 
+ begin
+   perform intracom.participation(w,sales,today,today,null,null,'Cebu');
+   raise exception 'Unknown office source was silently accepted';
+ exception when invalid_parameter_value then null; end;
  result:=intracom.participation(w,sales,today,today);
  select sum((p->>'total')::bigint) into total from jsonb_array_elements(result->'people') p;
  select (select count(*) from intracom.thread where workspace_id=w and department_id<>'HR')+
