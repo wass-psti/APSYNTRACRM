@@ -127,6 +127,7 @@ export function renderNativeMaterialSourcing(detail,filters={},now=new Date(),op
   (adding?'<button type="button" data-action="mrh-show-items">All items</button><span class="mrh-active-view" aria-current="page">Add Material</span>':'<span class="mrh-active-view" aria-current="page">All items <span class="ms-native-view-count">'+fmt(all.length)+'</span></span>'+(features.canOpenAddMaterial?'<button type="button" data-action="mrh-add-view">+ Add Material</button>':''))+
   (features.canImportMaterials===true&&!adding?'<button type="button" data-action="mrh-native-import">Bulk Import</button>':'')+
   (features.canBatchOperations===true&&!adding?'<button type="button" data-action="mrh-native-batch">Batch operations</button>':'')+
+  (features.role!==null&&!adding?'<button type="button" data-action="mrh-native-requests">My Requests &amp; Queues</button>':'')+
   (adding||!features.canViewSupplierReferences?'':'<button type="button" data-action="mrh-native-procurement-references" aria-expanded="false" aria-controls="ms-procurement-references">Supplier &amp; PO references</button>')+'</div>';
  const listContent=adding?
   '<div class="mrh-add-app ms-native-add"><div class="mrh-add-canvas">'+renderMaterialSourcingAddMaterial(detail,{canCreate:options.canCreate===true,showSetup:false})+'</div></div>':
@@ -136,6 +137,7 @@ export function renderNativeMaterialSourcing(detail,filters={},now=new Date(),op
    tabActions+
    '<section class="ms-native-surface ms-procurement-workflow" aria-label="RFQ and procurement workflow" data-ms-procurement-workflow hidden></section>'+
    '<section id="ms-procurement-references" class="ms-native-surface" aria-label="Procurement references" data-ms-procurement-references hidden></section>'+
+   '<section class="ms-native-surface ms-request-host" data-ms-request-workspace aria-label="Material Request Hub requests" hidden></section>'+
    '<div class="ms-native-surface ms-native-list-surface"><div class="mrh-tracker-controls ms-native-list-toolbar">'+
    '<label class="mrh-search-field"><span class="sr-only">Search materials</span><input type="search" id="mrh-tracker-search" placeholder="Search materials, part numbers, brands or RFQs…" maxlength="120" value="'+escape(filters.search||'')+'"></label>'+
    '<label class="mrh-source-filter"><span class="sr-only">Source Type</span><select id="mrh-tracker-source">'+filterOptions.map(([value,label])=>'<option value="'+value+'"'+((filters.source||'all')===value?' selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
