@@ -59,8 +59,9 @@ test('existing domain editors keep their role writes and use registered names in
  assert.match(tool,/repository.saveRole\(member,select.value\)/);
  assert.doesNotMatch(app,/section\.dataset\.localRoleSection=roleModule/);
  assert.match(app,/shellElement\?\.querySelector\('\[data-local-role-section\]'\)\?\.remove\(\)/);
- assert.match(app,/syncNativeLocalRoleButton\(ojtTopActions\)/);
+ assert.match(app,/function syncApplicationRoleTabs\(shellElement\)/);
+ assert.match(app,/syncApplicationRoleTabs\(shellElement\)/);
  assert.match(app,/case 'native-local-roles'/);
  assert.match(app,/currentNativeLocalRoleModule\(\)!==moduleId/);
- assert.match(app,/sidebarNav\('#\/role-configuration','Role Configuration','roles'/);
+ assert.doesNotMatch(app,/sidebarNav\('#\/role-configuration','Role Configuration','roles'/);
 });
