@@ -60,6 +60,9 @@ export function addReply(thread, input, actor, now = new Date()) {
 export function changeThread(thread, input, {actor, now = new Date(), threads = []} = {}) {
   requireField(person(actor),'Select a synthetic actor.');
   const at = dateTime(now);
+  if (input.action === 'pin') {
+    return activity(thread,thread.pinned?'Unpinned':'Pinned',actor,at,'Demo workspace pin changed.',{pinned:!thread.pinned});
+  }
   if (input.action === 'request-reopen') {
     requireField(thread.status === 'Closed' && clean(input.reason),'A closed thread and reopening reason are required.');
     return activity(thread,'Reopening requested',actor,at,clean(input.reason));
