@@ -264,8 +264,11 @@ let resultArtifact;
 try {
   run('npx', ['--yes', 'supabase@' + cliVersion, '--version'], 'Verify pinned Supabase CLI', { stdio: 'pipe' });
   run('docker', ['info', '--format', '{{.ServerVersion}}'], 'Verify disposable Docker runtime', { stdio: 'pipe' });
-  cli(workdir, ['start'], 'Start disposable Supabase PostgreSQL 17 stack and replay M45, test fixture, and registered migrations');
+  // Mark the stack as potentially started before invoking the CLI. A migration
+  // failure can occur after Docker services are created but before "start"
+  // returns successfully; finally must still attempt an explicit stop.
   stackStarted = true;
+  cli(workdir, ['start'], 'Start disposable Supabase PostgreSQL 17 stack and replay M45, test fixture, and registered migrations');
 
   const localLedger = readPsql(container,
     "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version ~ '^[0-9]{14}$'",
