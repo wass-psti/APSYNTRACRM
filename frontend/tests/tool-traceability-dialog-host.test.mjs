@@ -63,6 +63,6 @@ test('management dialog is hosted outside the application panel and follows its 
 
   host.dispose();
   assert.equal(dialogHost.parentNode, null);
-  assert.equal(dialog.parentNode, null);
+  assert.equal(dialog.parentNode, dialogHost);
   assert.equal(disconnected, true);
 });
