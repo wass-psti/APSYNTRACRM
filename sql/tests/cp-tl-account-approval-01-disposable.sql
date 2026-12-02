@@ -13,11 +13,12 @@ DECLARE
   'documentType','quotation','documentNumber','','date','2026-12-02',
   'vendorId','watchdog-sales','templateId','watchdog-sales-reference-v1',
   'customerName','CP-TL-ACCOUNT-APPROVAL-01 synthetic client',
-  'customerEmail','synthetic@example.test','validity','30 days',
+  'customerEmail','synthetic@example.test','customerPhone','09170000001',
+  'targetDeliveryDate','2026-12-16','validity','30 days',
   'deliveryCommitment','Within 14 days','paymentTerms','Net 30',
   'approvedBy','Management',
   'approvedByEmail','asenagan@watchdogautomation.com.ph',
-  'currency','PHP','terms','Disposable approval test',
+  'currency','PHP','vatType','12','terms','Disposable approval test',
   'items',pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
    'id','cp-tl-account-approval-line','kind','item',
    'description','Synthetic quotation item','quantity',1,'unitPrice',10)));
