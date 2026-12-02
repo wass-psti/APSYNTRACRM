@@ -1,0 +1,49 @@
+name: CP-MS-CRM-11A.1 role-aware Material Sourcing actions
+on:
+  pull_request:
+    paths:
+      - 'frontend/app.js'
+      - 'frontend/apps/MaterialSourcing/**'
+      - 'frontend/material-sourcing-add-material.js'
+      - 'frontend/tests/material-sourcing-*.test.mjs'
+      - 'frontend/tests/mrh-approved-board-viewer-commercial-read.test.mjs'
+      - '.github/workflows/cp-ms-crm-11a1.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/app.js'
+      - 'frontend/apps/MaterialSourcing/**'
+      - 'frontend/material-sourcing-add-material.js'
+      - 'frontend/tests/material-sourcing-*.test.mjs'
+      - 'frontend/tests/mrh-approved-board-viewer-commercial-read.test.mjs'
+      - '.github/workflows/cp-ms-crm-11a1.yml'
+permissions:
+  contents: read
+jobs:
+  role-aware-material-sourcing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked frontend dependencies
+        run: npm ci --ignore-scripts
+      - name: Verify changed JavaScript modules
+        run: |
+          set -euo pipefail
+          node --check frontend/app.js
+          node --check frontend/apps/MaterialSourcing/native-entry.js
+          node --check frontend/apps/MaterialSourcing/native-screen.js
+          node --check frontend/apps/MaterialSourcing/feature-capabilities.js
+          node --check frontend/material-sourcing-add-material.js
+      - name: Run Material Sourcing role, action and workflow regressions
+        run: |
+          set -euo pipefail
+          node --test frontend/tests/material-sourcing-*.test.mjs frontend/tests/mrh-approved-board-viewer-commercial-read.test.mjs
+      - name: Build production frontend
+        run: npm run build
