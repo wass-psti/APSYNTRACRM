@@ -34,3 +34,21 @@ BEGIN
   END IF;
 END;
 $precondition$;
+
+-- Production catalog reconstruction: private FRT QA exemption relation.
+-- Empty schema only; no production rows or sequence state are exported.
+BEGIN;
+SET LOCAL search_path = public, private;
+CREATE TABLE private.frt_qa_auth_exemptions (
+  email text NOT NULL,
+  workspace_id uuid NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT frt_qa_auth_exemptions_email_check CHECK (email = lower(TRIM(BOTH FROM email)) AND POSITION(('@'::text) IN (email)) > 1),
+  CONSTRAINT frt_qa_auth_exemptions_pkey PRIMARY KEY (email),
+  CONSTRAINT frt_qa_auth_exemptions_workspace_exact CHECK (workspace_id = '09815a5b-70bc-41df-960c-f7c661c477a1'::uuid),
+  CONSTRAINT frt_qa_auth_exemptions_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES public.workspaces(id) ON DELETE RESTRICT
+);
+ALTER TABLE private.frt_qa_auth_exemptions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE private.frt_qa_auth_exemptions NO FORCE ROW LEVEL SECURITY;
+REVOKE ALL PRIVILEGES ON TABLE private.frt_qa_auth_exemptions FROM PUBLIC, anon, authenticated, service_role;
+COMMIT;
