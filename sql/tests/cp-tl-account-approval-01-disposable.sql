@@ -4,7 +4,7 @@
 BEGIN;
 DO $test$
 DECLARE
- creator uuid:='ffffffff-ffff-4fff-8fff-ffffffffffff';
+ creator uuid:='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
  manager uuid:='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
  aac uuid:='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
  board uuid:='264ca40d-6e4a-4e4f-97e6-3bd77c97cd88';
@@ -23,13 +23,17 @@ DECLARE
    'description','Synthetic quotation item','quantity',1,'unitPrice',10)));
  receipt jsonb; denied boolean:=false;
 BEGIN
+ UPDATE auth.users SET email='dsenagan-fixture-original@example.test'
+  WHERE id='ffffffff-ffff-4fff-8fff-ffffffffffff';
+ UPDATE auth.users SET email='dsenagan@watchdogautomation.com.ph'
+  WHERE id=creator;
  IF private.tl03_gm_approval_policy(board,creator,'quotation',payload)
    IS DISTINCT FROM 'dsenagan-management-single-v1'
  THEN RAISE EXCEPTION 'dsenagan quotation did not resolve to the dedicated policy'; END IF;
  IF private.tl03_gm_approval_policy(board,creator,'po',payload)
    IS DISTINCT FROM 'standard-dual-v1'
  THEN RAISE EXCEPTION 'dsenagan policy leaked into Supplier PO'; END IF;
- IF private.tl03_gm_approval_policy(board,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','quotation',payload)
+ IF private.tl03_gm_approval_policy(board,'ffffffff-ffff-4fff-8fff-ffffffffffff','quotation',payload)
    IS DISTINCT FROM 'standard-dual-v1'
  THEN RAISE EXCEPTION 'Other creator lost standard dual review'; END IF;
  IF private.tl03_review_assignee('quotation',payload,'primary')<>''
