@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequestLifecycleClient,filterMyRequests,requestLifecycleCapabilities} from '../apps/MaterialSourcing/request-lifecycle-ui.js';
+import {projectMaterialSourcingFeatures} from '../apps/MaterialSourcing/feature-capabilities.js';
 const workspaceId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const userId='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const otherId='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const request={id:'mrh-12345678-1234-4234-8234-123456789012',creator:{id:userId,name:'Requestor'},approvalStatus:'⏳ Pending',version:7};
+const roleGrants={ADMIN:['view','create','edit','approve','reject','release','comment','attach','admin'],REQUESTOR:['view','create','edit','comment','attach'],APPROVER:['view','approve','reject','comment','attach'],WAREHOUSE:['view','release','comment','attach'],VIEWER:['view']};
+const projection=role=>projectMaterialSourcingFeatures({role,capabilities:roleGrants[role],boardView:true,boardEdit:role==='ADMIN'});
 test('five existing roles map to the approved request lifecycle capabilities',()=>{
  const expected={
   ADMIN:['canView','canCreate','canEdit','canApprove','canReject','canRelease','canComment','canAttach'],
@@ -14,7 +17,7 @@ test('five existing roles map to the approved request lifecycle capabilities',()
   VIEWER:['canView']
  };
  for(const [role,enabled] of Object.entries(expected)){
-  const capabilities=requestLifecycleCapabilities(role);
+  const capabilities=requestLifecycleCapabilities(role,projection(role));
   for(const key of Object.keys(capabilities))assert.equal(capabilities[key],enabled.includes(key),role+' '+key);
  }
  assert.equal(requestLifecycleCapabilities('UNKNOWN').canView,false);
@@ -25,7 +28,7 @@ test('My Requests filters by the authenticated creator identity',()=>{
 });
 test('list and detail use existing request lifecycle RPCs and workspace scope',async()=>{
  const calls=[];const api={rpc:async(name,args)=>{calls.push([name,args]);return name.endsWith('list_requests')?{items:[request],cursor:null}:{...request};}};
- const client=createRequestLifecycleClient({api,workspaceId,userId,role:'REQUESTOR'});
+ const client=createRequestLifecycleClient({api,workspaceId,userId,role:'REQUESTOR',capabilities:projection('REQUESTOR')});
  const page=await client.list({view:'mine'});
  assert.equal(page.items.length,1);
  await client.get(request.id);
@@ -44,12 +47,12 @@ test('request creation and editing call existing RPCs with expected version',asy
 });
 test('approval, rejection and release preserve expected-version handling',async()=>{
  const calls=[];const api={rpc:async(name,args)=>{calls.push([name,args]);return request;}};
- const approver=createRequestLifecycleClient({api,workspaceId,userId,role:'APPROVER'});
+ const approver=createRequestLifecycleClient({api,workspaceId,userId,role:'APPROVER',capabilities:projection('APPROVER')});
  await approver.approve(request);await approver.reject(request,'Incomplete specification');
  assert.equal(calls[0][1].p_expected_version,7);
  assert.equal(calls[1][1].p_expected_version,7);
  const approved={...request,approvalStatus:'Approved'};
- const warehouse=createRequestLifecycleClient({api,workspaceId,userId,role:'WAREHOUSE'});
+ const warehouse=createRequestLifecycleClient({api,workspaceId,userId,role:'WAREHOUSE',capabilities:projection('WAREHOUSE')});
  await warehouse.release(approved);
  assert.equal(calls[2][0],'material_request_hub_release_request');
  assert.equal(calls[2][1].p_expected_version,7);
