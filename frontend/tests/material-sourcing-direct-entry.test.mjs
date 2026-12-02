@@ -6,6 +6,7 @@ import {sidebarActiveRoute} from '../sidebar-active-route.js';
 import {WORK_MANAGEMENT_BOARD_IDS} from '../workspace-application-ownership.js';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from '../workspace-identity.js';
 import {renderNativeMaterialSourcing} from '../apps/MaterialSourcing/native-screen.js';
+import {projectMaterialSourcingFeatures} from '../apps/MaterialSourcing/feature-capabilities.js';
 import {fixture,workspaceId} from '../../scripts/fixtures/cp-ms-crm-03-fixture.mjs';
 
 const boardId=WORK_MANAGEMENT_BOARD_IDS.materials;
@@ -54,4 +55,30 @@ test('native Add Material hides setup activation but keeps form and recovery',()
  assert.match(html,/data-action="mrh-show-items"/);
  assert.doesNotMatch(html,/data-action="mrh-activate-public"|Enable missing fields/);
  assert.match(html,/Some material fields are unavailable/);
+});
+
+test('role-aware toolbar exposes discoverable actions without crossing existing operation contracts',()=>{
+ const caps={
+  ADMIN:['view','create','edit','approve','reject','release','comment','attach','admin'],
+  REQUESTOR:['view','create','edit','comment','attach'],
+  APPROVER:['view','approve','reject','comment','attach'],
+  WAREHOUSE:['view','release','comment','attach'],
+  VIEWER:['view']
+ };
+ const admin=projectMaterialSourcingFeatures({role:'ADMIN',capabilities:caps.ADMIN,boardView:true,boardEdit:true});
+ const adminHtml=render(fixture(),{featureCapabilities:admin});
+ for(const action of ['mrh-add-view','mrh-native-import','mrh-native-batch','mrh-native-procurement-references','mrh-native-commercial','mrh-native-pricing','mrh-native-archive'])
+  assert.ok(adminHtml.includes('data-action="'+action+'"'),action);
+ const requestor=projectMaterialSourcingFeatures({role:'REQUESTOR',capabilities:caps.REQUESTOR,boardView:true,boardEdit:true});
+ const requestorHtml=render(fixture(),{featureCapabilities:requestor});
+ assert.match(requestorHtml,/data-action="mrh-add-view"/);
+ assert.match(requestorHtml,/data-action="mrh-native-archive"/);
+ assert.doesNotMatch(requestorHtml,/data-action="mrh-native-import"|data-action="mrh-native-batch"/);
+ const requestorAdd=render(fixture(),{featureCapabilities:requestor,view:'add'});
+ assert.match(requestorAdd,/mrh-add-unavailable/);
+ assert.doesNotMatch(requestorAdd,/id="mrh-add-material-form"|data-mrh-add-submit/);
+ const ordinary=projectMaterialSourcingFeatures({role:'REQUESTOR',capabilities:caps.REQUESTOR,boardView:false,boardEdit:false});
+ const ordinaryHtml=render(fixture(),{ordinaryOnly:true,featureCapabilities:ordinary});
+ assert.match(ordinaryHtml,/data-action="mrh-add-view"/);
+ assert.doesNotMatch(ordinaryHtml,/data-action="mrh-native-import"|data-action="mrh-native-batch"|data-action="mrh-native-archive"|data-action="mrh-native-procurement-references"/);
 });
