@@ -23,6 +23,7 @@ const APPLICATION_ICONS = Object.freeze({
   tradelink: "tradelink",
   "paseo-de-lomboy": "paseo",
   talkbox: "talkbox",
+  intracom: "talkbox",
   materials: "materials",
   "daily-department-activity": "orders",
 });
