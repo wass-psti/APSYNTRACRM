@@ -53,6 +53,25 @@ test('ordinary signed entry uses only dedicated pages and preserves archive, sor
  assert.match(add,/mrh-add-unavailable/);assert.match(add,/Add Material/);
  assert.doesNotMatch(add,/id="mrh-add-material-form"|data-mrh-add-submit/);
 });
+test('ordinary native entry is not blocked by an absent optional MRH domain role',async()=>{
+ const s=setup([page(1),page(2)]);
+ const original=s.opts.api.rpc;
+ s.opts.api.rpc=async(name,args)=>{
+  if(name==='material_request_hub_bootstrap')throw Object.assign(new Error('domain role not assigned'),{status:403});
+  return original(name,args);
+ };
+ const detail=await readMaterialSourcingEntry(s.opts);
+ assert.equal(detail.materialEntryMode,'ordinary');
+ assert.equal(detail.materialRole,null);
+ assert.deepEqual(detail.materialCapabilities,[]);
+ assert.equal(detail.materialBoardView,false);
+ assert.equal(s.fullCalls(),0);
+ const features=projectMaterialSourcingFeatures({role:detail.materialRole,capabilities:detail.materialCapabilities,boardView:false,boardEdit:false});
+ assert.equal(features.canViewMaterials,false);
+ assert.equal(features.canOpenAddMaterial,false);
+ assert.equal(features.canCreateMaterial,false);
+ assert.equal(features.canViewCommercial,false);
+});
 test('board-only viewers retain full-board access when no MRH domain role is assigned',async()=>{
  const s=setup([page(1,{boardView:true}),page(1,{boardView:true})]);
  const original=s.opts.api.rpc;
