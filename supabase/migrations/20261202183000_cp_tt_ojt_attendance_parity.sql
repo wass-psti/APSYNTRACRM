@@ -267,9 +267,9 @@ BEGIN
  $recalc$||anchor);
  definition:=replace(definition,'WHEN v_clock_out IS DISTINCT FROM v_existing.clock_out_at THEN',
   'WHEN (p_patch ? ''clockOutAt'') AND v_clock_out IS DISTINCT FROM v_existing.clock_out_at THEN');
- anchor:='clock_out_actor=CASE WHEN v_existing.clock_out_at IS NULL AND v_clock_out IS NOT NULL THEN auth.uid() ELSE clock_out_actor END';
- IF cardinality(string_to_array(definition,anchor))<>2 THEN RAISE EXCEPTION 'Unexpected OJT clock-out actor contract'; END IF;
- definition:=replace(definition,anchor,'clock_out_actor=CASE WHEN (p_patch ? ''clockOutAt'') AND v_clock_out IS DISTINCT FROM v_existing.clock_out_at THEN auth.uid() WHEN v_existing.clock_out_at IS NULL AND v_clock_out IS NOT NULL THEN auth.uid() ELSE clock_out_actor END');
+ IF (SELECT count(*) FROM regexp_matches(definition,$pattern$clock_out_actor\s*=\s*CASE\s+WHEN$pattern$,'g'))<>1 THEN RAISE EXCEPTION 'Unexpected OJT clock-out actor contract'; END IF;
+ definition:=regexp_replace(definition,$pattern$clock_out_actor\s*=\s*CASE\s+WHEN$pattern$,
+  'clock_out_actor=CASE WHEN (p_patch ? ''clockOutAt'') AND v_clock_out IS DISTINCT FROM v_existing.clock_out_at THEN auth.uid() WHEN','g');
  anchor:='IF v_clock_in IS NULL OR';
  IF cardinality(string_to_array(definition,anchor))<>2 THEN RAISE EXCEPTION 'Unexpected OJT date validation'; END IF;
  EXECUTE replace(definition,anchor,anchor||' (v_clock_out IS NULL AND v_clock_in IS DISTINCT FROM v_existing.clock_in_at AND (v_clock_in AT TIME ZONE ''Asia/Manila'')::date<(v_now AT TIME ZONE ''Asia/Manila'')::date) OR');
