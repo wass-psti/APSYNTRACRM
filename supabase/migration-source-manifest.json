@@ -2700,8 +2700,8 @@
       "version": "20261202110000",
       "name": "cp_tl_account_approval_01",
       "file": "20261202110000_cp_tl_account_approval_01.sql",
-      "bytes": 36780,
-      "sha256": "ca8b9ba8e337e086a84b7a1577ba5e871949c5272a6da7030ab2d62a1eaf3e56"
+      "bytes": 37168,
+      "sha256": "3637e327dfc17f459608ec35dfcaeee9a26eae9422f9d30afe53de285714968e"
     }
   ],
   "applied_only": [
