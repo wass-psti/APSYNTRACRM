@@ -119,10 +119,11 @@ export async function openMaterialRequestWorkspace(button,{api,auth,workspaceId,
  const host=source?.querySelector?.('[data-ms-request-workspace]');
  if(!host||!api||!auth||!workspaceId||!auth.isSignedIn||
     typeof isCurrent!=='function'||!isCurrent())return false;
+ if(host.dataset.msRequestWorkspaceOpen==='true'){host.hidden=false;return true;}
  const actorId=auth.userId;
  const current=()=>isCurrent()&&auth.isSignedIn&&auth.userId===actorId&&host.isConnected;
  const state={view:'my',items:[],cursor:null,selected:null,loading:false,busy:false,error:'',editing:false};
- host.hidden=false;
+ host.dataset.msRequestWorkspaceOpen='true';host.hidden=false;
  const setError=error=>{state.error=message(error);render();};
  const rpc=(name,args)=>{if(!current())throw new Error('The signed workspace changed. Refresh the application.');return api.rpc(name,args);};
  const loadList=async({reset=true}={})=>{
@@ -299,7 +300,7 @@ export async function openMaterialRequestWorkspace(button,{api,auth,workspaceId,
   else if(target.dataset.msRequestOpen)await loadDetail(target.dataset.msRequestOpen);
   else if(target.hasAttribute('data-ms-request-more'))await loadList({reset:false});
   else if(target.hasAttribute('data-ms-request-new')){state.editing=true;render();}
-  else if(target.hasAttribute('data-ms-request-close')){host.hidden=true;host.replaceChildren();}
+  else if(target.hasAttribute('data-ms-request-close')){host.hidden=true;host.dataset.msRequestWorkspaceOpen='false';host.replaceChildren();cleanup();observer?.disconnect();}
   else if(target.hasAttribute('data-ms-request-back')){state.selected=null;state.editing=false;await loadList({reset:true});}
   else if(target.hasAttribute('data-ms-request-cancel-edit')){state.editing=false;render();}
   else if(target.hasAttribute('data-ms-request-approve'))await performLifecycle('approve');
