@@ -1445,8 +1445,15 @@ function syncApplicationRoleTabs(shellElement){
   launch.className='secondary';
   launch.textContent='Manage application roles';
   launch.setAttribute('aria-haspopup','dialog');
-  if(moduleId==='tool-traceability')launch.dataset.action='tool-traceability-role-open';
-  else{
+  if(moduleId==='tool-traceability'){
+   launch.dataset.action='tool-traceability-role-open';
+   launch.addEventListener('click',()=>{
+    if(rolePanel.hidden||main.dataset.applicationRoleModule!=='tool-traceability')return;
+    const dashboard=root.querySelector('#tool-traceability-native-host .tool-traceability');
+    if(dashboard?.dataset.roleConfigurationAvailable==='true')
+     dashboard.dispatchEvent(new Event('ttr-role-configuration-open',{bubbles:true}));
+   });
+  }else{
    launch.dataset.action='native-local-roles';
    launch.dataset.moduleId=moduleId;
   }
@@ -14825,32 +14832,16 @@ root.addEventListener('keydown',event=>{
 
 root.addEventListener('click',event=>{
  const tab=event.target.closest?.('[data-application-role-tab]');
- if(tab){
-  const moduleId=currentNativeRoleTabModule();
-  const nextTab=tab.dataset.applicationRoleTab;
-  if(!moduleId||moduleId!==tab.dataset.moduleId||
-     !['application','roles'].includes(nextTab))return;
-  state.applicationRoleTabModule=moduleId;
-  state.applicationRoleTab=nextTab;
-  render();
-  [...root.querySelectorAll('[data-application-role-tab]')].find(item=>
-   item.dataset.moduleId===moduleId&&item.dataset.applicationRoleTab===nextTab)?.focus();
-  return;
- }
- const toolRole=event.target.closest?.('[data-action="tool-traceability-role-open"]');
- if(!toolRole)return;
- const rolePanel=toolRole.closest('[data-application-role-panel="roles"]');
- const main=toolRole.closest('.main');
- const roleTabId=rolePanel?.getAttribute('aria-labelledby');
- const roleTab=roleTabId
-  ? [...root.querySelectorAll('[data-application-role-tab]')].find(item=>item.id===roleTabId)
-  : null;
- if(!rolePanel||main?.dataset.applicationRoleModule!=='tool-traceability'||
-    rolePanel.id!=='application-role-configuration-tool-traceability'||
-    rolePanel.hidden||roleTab?.getAttribute('aria-selected')!=='true')return;
- const dashboard=root.querySelector('#tool-traceability-native-host .tool-traceability');
- if(dashboard?.dataset.roleConfigurationAvailable==='true')
-  dashboard.dispatchEvent(new Event('ttr-role-configuration-open',{bubbles:true}));
+ if(!tab)return;
+ const moduleId=currentNativeRoleTabModule();
+ const nextTab=tab.dataset.applicationRoleTab;
+ if(!moduleId||moduleId!==tab.dataset.moduleId||
+    !['application','roles'].includes(nextTab))return;
+ state.applicationRoleTabModule=moduleId;
+ state.applicationRoleTab=nextTab;
+ render();
+ [...root.querySelectorAll('[data-application-role-tab]')].find(item=>
+  item.dataset.moduleId===moduleId&&item.dataset.applicationRoleTab===nextTab)?.focus();
 });
 root.addEventListener('keydown',event=>{
  const tab=event.target.closest?.('[data-application-role-tab]');
