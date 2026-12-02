@@ -743,6 +743,21 @@ function referenceCreator(creatorName,documentSaved=false){
    'Signed server identity and timestamp are captured on successful save.')+'</small>'+
   '</div></div>';
 }
+function renderSingleManagementApprovalWorkflow(creatorName,documentSaved,actorEmail='',documentId='',workflowState='draft',reviewStages=null){
+ const approver='asenagan@watchdogautomation.com.ph';
+ return '<section id="tl-section-approval" class="tl-reference-approval" aria-label="Verification and approval workflow">'+
+  '<h4>Verification &amp; Approval Workflow</h4>'+referenceCreator(creatorName,documentSaved)+
+  '<div class="tl-reference-approval-stage"><strong>Sales Supervisor approval — Not Required</strong>'+
+   '<p>This quotation requires one Management approval only.</p></div>'+
+  '<div class="tl-reference-approval-stage"><strong>Management approver</strong>'+
+   '<p class="tl-reference-assigned-account">'+escape(approver)+'</p>'+
+   '<input type="hidden" name="approvedBy" value="Management">'+
+   '<input type="hidden" name="approvedByEmail" value="'+escape(approver)+'">'+
+   referenceAssignedPdfStage('approvedByEmail',approver,'Management review','secondary',{
+    actorEmail,documentSaved,documentId,workflowState,
+    reviewedAt:reviewStages?.secondary?.recordedAt||null
+   })+'</div></section>';
+}
 function renderApprovalFreeWorkflow(creatorName,documentSaved){
  return '<section id="tl-section-approval" class="tl-reference-approval" aria-label="Verification and approval workflow">'+
   '<h4>Verification &amp; Approval Workflow</h4>'+referenceCreator(creatorName,documentSaved)+
@@ -882,6 +897,9 @@ export function quotationReviewControlEligibility({
 function renderQuotationVerification(fieldValue,data,creatorName='',reviewContext={}){
  if(reviewContext.approvalFreePreview)
   return renderApprovalFreeWorkflow(creatorName,reviewContext.documentSaved);
+ if(reviewContext.singleApprovalPreview)
+  return renderSingleManagementApprovalWorkflow(creatorName,reviewContext.documentSaved,
+   reviewContext.actorEmail,reviewContext.documentId,reviewContext.workflowState,reviewContext.reviewStages);
  const {actorEmail='',documentSaved=false,documentId='',workflowState='draft',reviewStages=null,gmPreview=false}=reviewContext;
  const {primary}=QUOTATION_APPROVAL_HIERARCHY;
  const exempt=reviewStages?.approvalPolicy===GM_SALES_EXEMPT_POLICY;
