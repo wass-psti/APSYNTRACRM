@@ -48,8 +48,9 @@ test('dsenagan quotation routing removes the supervisor and fixes asenagan as so
  assert.equal(routed.approvedBy,'Management');
  assert.equal(routed.approvedByEmail,'asenagan@watchdogautomation.com.ph');
  assert.equal(base.verifiedByEmail,'aacsenagan@watchdogautomation.com.ph');
- assert.throws(()=>applyQuotationApprovalHierarchy({...base,approvedByEmail:'aacsenagan@watchdogautomation.com.ph'},
-  {singleApprovalPreview:true}),/not/);
+ const forged=applyQuotationApprovalHierarchy({...base,approvedByEmail:'aacsenagan@watchdogautomation.com.ph'},
+  {singleApprovalPreview:true});
+ assert.equal(forged.approvedByEmail,'asenagan@watchdogautomation.com.ph');
 });
 
 test('dsenagan editor displays one required Management approver and no aacsenagan assignment',()=>{
