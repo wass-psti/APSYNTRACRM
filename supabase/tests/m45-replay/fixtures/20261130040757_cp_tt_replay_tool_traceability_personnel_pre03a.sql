@@ -184,55 +184,55 @@ CREATE TABLE toolbox_private.toolbox_attachment_scans (
 
 ALTER TABLE public.toolbox_issue_attachments ADD CONSTRAINT toolbox_issue_attachments_update_id_fkey FOREIGN KEY (update_id) REFERENCES public.toolbox_issue_updates(id) ON DELETE CASCADE;
 
-CREATE INDEX IF NOT EXISTS toolbox_activity_workspace_cursor_idx ON public.toolbox_issues_activity USING btree (workspace_id, created_at DESC, id DESC)
+CREATE INDEX IF NOT EXISTS toolbox_activity_workspace_cursor_idx ON public.toolbox_issues_activity USING btree (workspace_id, created_at DESC, id DESC);
 
-CREATE INDEX IF NOT EXISTS toolbox_attachment_reconcile_due_idx ON toolbox_private.toolbox_attachment_reconcile_candidates USING btree (state, first_observed_at, next_attempt_at)
+CREATE INDEX IF NOT EXISTS toolbox_attachment_reconcile_due_idx ON toolbox_private.toolbox_attachment_reconcile_candidates USING btree (state, first_observed_at, next_attempt_at);
 
-CREATE INDEX IF NOT EXISTS toolbox_attachment_scans_due_idx ON toolbox_private.toolbox_attachment_scans USING btree (state, next_attempt_at, created_at)
+CREATE INDEX IF NOT EXISTS toolbox_attachment_scans_due_idx ON toolbox_private.toolbox_attachment_scans USING btree (state, next_attempt_at, created_at);
 
-CREATE INDEX IF NOT EXISTS toolbox_dependency_inbound_idx ON public.toolbox_issue_dependencies USING btree (workspace_id, blocked_id, blocker_id)
+CREATE INDEX IF NOT EXISTS toolbox_dependency_inbound_idx ON public.toolbox_issue_dependencies USING btree (workspace_id, blocked_id, blocker_id);
 
-CREATE INDEX IF NOT EXISTS toolbox_issue_updates_issue_idx ON public.toolbox_issue_updates USING btree (workspace_id, issue_id, created_at DESC)
+CREATE INDEX IF NOT EXISTS toolbox_issue_updates_issue_idx ON public.toolbox_issue_updates USING btree (workspace_id, issue_id, created_at DESC);
 
-CREATE INDEX IF NOT EXISTS toolbox_issue_updates_parent_idx ON public.toolbox_issue_updates USING btree (workspace_id, issue_id, reply_to_update_id) WHERE (reply_to_update_id IS NOT NULL)
+CREATE INDEX IF NOT EXISTS toolbox_issue_updates_parent_idx ON public.toolbox_issue_updates USING btree (workspace_id, issue_id, reply_to_update_id) WHERE (reply_to_update_id IS NOT NULL);
 
-CREATE INDEX IF NOT EXISTS toolbox_issues_activity_workspace_idx ON public.toolbox_issues_activity USING btree (workspace_id, created_at DESC)
+CREATE INDEX IF NOT EXISTS toolbox_issues_activity_workspace_idx ON public.toolbox_issues_activity USING btree (workspace_id, created_at DESC);
 
-CREATE INDEX IF NOT EXISTS toolbox_issues_reporting_scope_idx ON public.toolbox_issues USING btree (workspace_id, archived_at, created_at)
+CREATE INDEX IF NOT EXISTS toolbox_issues_reporting_scope_idx ON public.toolbox_issues USING btree (workspace_id, archived_at, created_at);
 
-CREATE INDEX IF NOT EXISTS toolbox_issues_workspace_active_idx ON public.toolbox_issues USING btree (workspace_id, archived_at, updated_at DESC)
+CREATE INDEX IF NOT EXISTS toolbox_issues_workspace_active_idx ON public.toolbox_issues USING btree (workspace_id, archived_at, updated_at DESC);
 
-CREATE INDEX IF NOT EXISTS toolbox_notifications_inbox_idx ON public.toolbox_notification_deliveries USING btree (workspace_id, user_id, created_at DESC, id DESC)
+CREATE INDEX IF NOT EXISTS toolbox_notifications_inbox_idx ON public.toolbox_notification_deliveries USING btree (workspace_id, user_id, created_at DESC, id DESC);
 
-CREATE INDEX IF NOT EXISTS toolbox_notifications_worker_idx ON public.toolbox_notification_deliveries USING btree (next_attempt_at, id) WHERE (email_state = ANY (ARRAY['queued'::text, 'retry'::text, 'sending'::text]))
+CREATE INDEX IF NOT EXISTS toolbox_notifications_worker_idx ON public.toolbox_notification_deliveries USING btree (next_attempt_at, id) WHERE (email_state = ANY (ARRAY['queued'::text, 'retry'::text, 'sending'::text]));
 
-CREATE INDEX IF NOT EXISTS toolbox_updates_parent_lookup_idx ON public.toolbox_issue_updates USING btree (workspace_id, issue_id, parent_update_id, id)
+CREATE INDEX IF NOT EXISTS toolbox_updates_parent_lookup_idx ON public.toolbox_issue_updates USING btree (workspace_id, issue_id, parent_update_id, id);
 
-CREATE INDEX IF NOT EXISTS work_board_item_values_column_idx ON public.work_board_item_values USING btree (column_id, item_id)
+CREATE INDEX IF NOT EXISTS work_board_item_values_column_idx ON public.work_board_item_values USING btree (column_id, item_id);
 
-CREATE INDEX IF NOT EXISTS work_board_item_values_match_text_idx ON public.work_board_item_values USING btree (column_id, lower(btrim(COALESCE((value #>> '{}'::text[]), ''::text))), item_id)
+CREATE INDEX IF NOT EXISTS work_board_item_values_match_text_idx ON public.work_board_item_values USING btree (column_id, lower(btrim(COALESCE((value #>> '{}'::text[]), ''::text))), item_id);
 
-CREATE INDEX IF NOT EXISTS work_board_item_values_search_prefix_idx ON public.work_board_item_values USING btree ("left"(lower(COALESCE((value #>> '{}'::text[]), (value)::text, ''::text)), 2))
+CREATE INDEX IF NOT EXISTS work_board_item_values_search_prefix_idx ON public.work_board_item_values USING btree ("left"(lower(COALESCE((value #>> '{}'::text[]), (value)::text, ''::text)), 2));
 
-CREATE INDEX IF NOT EXISTS work_board_item_values_search_trgm_idx ON public.work_board_item_values USING gin (lower(COALESCE((value #>> '{}'::text[]), (value)::text, ''::text)) gin_trgm_ops)
+CREATE INDEX IF NOT EXISTS work_board_item_values_search_trgm_idx ON public.work_board_item_values USING gin (lower(COALESCE((value #>> '{}'::text[]), (value)::text, ''::text)) gin_trgm_ops);
 
-CREATE INDEX IF NOT EXISTS work_board_items_active_board_count_idx ON public.work_board_items USING btree (board_id) WHERE (archived_at IS NULL)
+CREATE INDEX IF NOT EXISTS work_board_items_active_board_count_idx ON public.work_board_items USING btree (board_id) WHERE (archived_at IS NULL);
 
-CREATE INDEX IF NOT EXISTS work_board_items_assignee_idx ON public.work_board_items USING btree (assignee_id, archived_at)
+CREATE INDEX IF NOT EXISTS work_board_items_assignee_idx ON public.work_board_items USING btree (assignee_id, archived_at);
 
-CREATE INDEX IF NOT EXISTS work_board_items_board_id_idx ON public.work_board_items USING btree (board_id)
+CREATE INDEX IF NOT EXISTS work_board_items_board_id_idx ON public.work_board_items USING btree (board_id);
 
-CREATE INDEX IF NOT EXISTS work_board_items_board_position_id_idx ON public.work_board_items USING btree (board_id, "position", id)
+CREATE INDEX IF NOT EXISTS work_board_items_board_position_id_idx ON public.work_board_items USING btree (board_id, "position", id);
 
-CREATE INDEX IF NOT EXISTS work_board_items_group_position_idx ON public.work_board_items USING btree (group_id, archived_at, "position", id)
+CREATE INDEX IF NOT EXISTS work_board_items_group_position_idx ON public.work_board_items USING btree (group_id, archived_at, "position", id);
 
-CREATE INDEX IF NOT EXISTS work_board_items_match_status_idx ON public.work_board_items USING btree (lower(btrim(COALESCE(status, ''::text))), board_id, group_id) WHERE (archived_at IS NULL)
+CREATE INDEX IF NOT EXISTS work_board_items_match_status_idx ON public.work_board_items USING btree (lower(btrim(COALESCE(status, ''::text))), board_id, group_id) WHERE (archived_at IS NULL);
 
-CREATE INDEX IF NOT EXISTS work_board_items_match_title_idx ON public.work_board_items USING btree (board_id, group_id, lower(btrim(title))) WHERE (archived_at IS NULL)
+CREATE INDEX IF NOT EXISTS work_board_items_match_title_idx ON public.work_board_items USING btree (board_id, group_id, lower(btrim(title))) WHERE (archived_at IS NULL);
 
-CREATE INDEX IF NOT EXISTS work_board_items_search_prefix_idx ON public.work_board_items USING btree ("left"(lower(((((COALESCE(title, ''::text) || ' '::text) || COALESCE(notes, ''::text)) || ' '::text) || COALESCE(status, ''::text))), 2))
+CREATE INDEX IF NOT EXISTS work_board_items_search_prefix_idx ON public.work_board_items USING btree ("left"(lower(((((COALESCE(title, ''::text) || ' '::text) || COALESCE(notes, ''::text)) || ' '::text) || COALESCE(status, ''::text))), 2));
 
-CREATE INDEX IF NOT EXISTS work_board_items_search_trgm_idx ON public.work_board_items USING gin (lower(((((COALESCE(title, ''::text) || ' '::text) || COALESCE(notes, ''::text)) || ' '::text) || COALESCE(status, ''::text))) gin_trgm_ops)
+CREATE INDEX IF NOT EXISTS work_board_items_search_trgm_idx ON public.work_board_items USING gin (lower(((((COALESCE(title, ''::text) || ' '::text) || COALESCE(notes, ''::text)) || ' '::text) || COALESCE(status, ''::text))) gin_trgm_ops);
 
 CREATE OR REPLACE FUNCTION public.frt_host_workspaces()
  RETURNS jsonb
