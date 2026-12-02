@@ -37194,6 +37194,104 @@ html[data-aps-monday-theme="dark"]
   }
 }
 
+/* frontend/application-role-tabs.css */
+/* CP-CRM-ROLE-UI-01 — application-local role configuration navigation. */
+#app .main > .application-role-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  margin: 0 0 18px;
+  padding: 5px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border: 1px solid var(--crm-app-stroke, color-mix(in srgb, currentColor 16%, transparent));
+  border-radius: 12px;
+  background: color-mix(in srgb, currentColor 3%, transparent);
+  scrollbar-width: thin;
+}
+#app .application-role-tabs .application-role-tab {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#app .application-role-tabs .application-role-tab[aria-selected="true"] {
+  border-color: var(--crm-app-stroke-strong, color-mix(in srgb, currentColor 24%, transparent));
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  font-weight: 760;
+}
+#app .application-role-tabs .application-role-tab:focus-visible {
+  outline: 2px solid var(--crm-app-focus, currentColor);
+  outline-offset: 2px;
+}
+#app .main > .application-role-configuration-panel[hidden] {
+  display: none;
+}
+#app .main > .application-role-configuration-panel:not([hidden]) {
+  display: block;
+  min-width: 0;
+  margin: 0 0 20px;
+  padding: clamp(18px, 2.4vw, 28px);
+  border: 1px solid var(--crm-app-stroke, color-mix(in srgb, currentColor 16%, transparent));
+  border-radius: 14px;
+  background: color-mix(in srgb, currentColor 3%, transparent);
+}
+#app .application-role-configuration-panel h2 {
+  margin: 0 0 8px;
+  color: inherit;
+  font-size: clamp(19px, 2vw, 24px);
+  font-weight: 760;
+}
+#app .application-role-configuration-panel p {
+  max-width: 720px;
+  margin: 0 0 18px;
+  color: inherit;
+  opacity: .76;
+  font-size: 13px;
+  line-height: 1.65;
+}
+#app .application-role-configuration-panel > button {
+  min-height: 44px;
+  padding: 10px 17px;
+}
+@media (max-width: 650px) {
+  #app .main > .application-role-tabs {
+    flex-wrap: nowrap;
+    margin-bottom: 14px;
+    scrollbar-width: thin;
+  }
+  #app .application-role-tabs .application-role-tab {
+    min-height: 44px;
+    padding-inline: 14px;
+  }
+  #app .main > .application-role-configuration-panel:not([hidden]) {
+    padding: 18px 15px;
+  }
+  #app .application-role-configuration-panel > button {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app .application-role-tabs *,
+  #app .application-role-configuration-panel * {
+    scroll-behavior: auto;
+    transition: none;
+  }
+}
+
 /* frontend/uiverse-design-system.css */
 /* CP-CRM-UI-REDESIGN-01 — Uiverse-inspired shared control and surface system.
  * Original adaptation, not copied third-party markup. Uiverse reference:
