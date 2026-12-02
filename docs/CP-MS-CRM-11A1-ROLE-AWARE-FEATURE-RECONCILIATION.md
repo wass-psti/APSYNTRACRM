@@ -29,7 +29,7 @@ The `create` capability above concerns Material Request Hub request records. It 
 
 ## Frontend feature behavior
 
-- All five active role types with `view` can discover the Add Material view.
+- All five defined MRH role types with `view` can discover the Add Material view when assigned.
 - If the existing creation contract is not satisfied, Add Material opens the existing explanatory read-only state rather than an editable form or a misleading hidden action.
 - Bulk Import and Batch Operations remain available only when the existing ADMIN plus board EDIT requirements are satisfied.
 - Archive/Restore follows existing board EDIT eligibility and does not acquire an unnecessary MRH ADMIN requirement.
