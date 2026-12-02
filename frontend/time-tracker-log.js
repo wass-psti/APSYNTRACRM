@@ -8,6 +8,7 @@ import {manilaDay} from './time-tracker-overview.js';
 import {TT_REGULAR_WORK_MINUTES} from './time-tracker-duration-overtime-policy.js';
 import {mapFrame} from './time-tracker-map.js';
 import {renderTimeTrackerAdminEditor,renderTimeTrackerAdminDeleteDialog,renderTimeTrackerManualClockOut,TT_ADMIN_RECORD_LIMIT} from './time-tracker-record-management.js';
+import {ojtClosureLabel} from './apps/TimeTracker/time-tracker-ojt.js';
 import {renderTimeTrackerOjtAdminEditor} from './apps/TimeTracker/time-tracker-ojt-admin-editor.js';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({
@@ -30,6 +31,7 @@ export function timeTrackerLogRowsForSnapshot(snapshot){
   (r.clockOut===null||validTime(r.clockOut))).map(r=>Object.freeze({
    id:'ojt:'+r.id,ownerId:'ojt:'+r.internId,name:r.name,
    clockIn:r.clockIn,clockOut:r.clockOut,department:'OJT',
+   clockOutBasis:r.clockOut?ojtClosureLabel(r.closureMethod):'',
    location:TT_LOCATIONS.includes(r.location)?r.location:'Unspecified',
    status:r.clockOut?'Completed':'Active',
    classification:manilaClockMinutes(r.clockIn)>480?'Late':'On time',
@@ -485,7 +487,10 @@ export function timeTrackerLogApprovedOtRecords(records=[],otRequests=[],otContr
  const key=(owner,date)=>owner+'|'+date;
  const byDay=new Map();
  for(const row of safeRows(records)){
-  if(row.isOjt||row.department==='OJT'||typeof row.ownerId!=='string'||!row.ownerId.startsWith('cloud:'))continue;
+  if(typeof row.ownerId!=='string')continue;
+  if(row.isOjt||row.department==='OJT'){
+   if(!row.ownerId.startsWith('ojt:')||!row.id.startsWith('ojt:'))continue;
+  }else if(!row.ownerId.startsWith('cloud:'))continue;
   const day=key(row.ownerId,manilaDay(row.clockIn));
   const group=byDay.get(day)||[];
   group.push(row);
@@ -493,6 +498,7 @@ export function timeTrackerLogApprovedOtRecords(records=[],otRequests=[],otContr
  }
  for(const request of otRequests){
   if(request?.status!=='Approved'||!Number.isInteger(request.durationMinutes)||request.durationMinutes<=0)continue;
+  if(request.ownerId?.startsWith('ojt:')&&!request.attendanceRecordId?.startsWith('ojt:'))continue;
   const group=byDay.get(key(request.ownerId,request.date))||[];
   const candidates=request.attendanceRecordId!=null?
    group.filter(row=>row.id===request.attendanceRecordId):group;

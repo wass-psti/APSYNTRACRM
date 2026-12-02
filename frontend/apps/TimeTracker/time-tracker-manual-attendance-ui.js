@@ -9,6 +9,7 @@ export function manualAttendancePreviewRoster(snapshot){
  return (snapshot?.access?.overviewDirectory||[])
   .filter(m=>m.status==='active'&&!shared.has(m.id))
   .map(m=>({id:m.id,type:'regular',name:m.display_name,active:true}))
+  .concat(groups.filter(g=>g.enabled).flatMap(g=>g.interns.filter(i=>i.active).map(i=>({id:i.id,type:'intern',name:i.name+' (OJT)',active:true}))))
   .sort((a,b)=>String(a.name).localeCompare(String(b.name)));
 }
 export function readManualAttendanceDraft(form){
@@ -104,7 +105,7 @@ export function renderManualAttendanceEditor({editor,busy=false,error='',now=new
  (warning?'<p class="tt-admin-error" role="status" data-tt-manual-readiness-warning>'+esc(warning)+'</p>':'')+
  '<fieldset class="tt-admin-editor-fields"'+(busy?' disabled':'')+'><div class="tt-admin-editor-body">'+
  '<label class="tt-admin-field tt-manual-employee-field"><span>Employee</span><select name="employee" required>'+
- opt('','Select employee…',employee)+(editor.roster||[]).filter(m=>m.type==='regular'&&m.active).map(m=>opt('regular:'+m.id,m.name,employee)).join('')+'</select></label>'+
+ opt('','Select employee…',employee)+(editor.roster||[]).filter(m=>m.active).map(m=>opt(m.type+':'+m.id,m.name,employee)).join('')+'</select></label>'+
  '<div class="tt-admin-grid tt-admin-grid-two tt-manual-form-grid">'+
  input('Attendance date','date','date',date,'required max="'+today+'" data-previous-date="'+esc(date)+'"')+
  input('Clock-in time','clockInTime','time',d.clockInTime||'','required')+
@@ -134,7 +135,7 @@ export function validateManualAttendanceForm(form,editor,now=new Date()){
  const draft=syncManualAttendanceForm(form,now);
  const entry=buildManualAttendanceEntry(draft,{now,roster:editor.roster});
  const capability=editor.capability||{};
- if(entry.status==='active'&&capability.activeReady!==true)
+ if(entry.employeeType==='regular'&&entry.status==='active'&&capability.activeReady!==true)
   throw Error('Regular employee auto clock-out is not active. Today’s manual clock-in is unavailable.');
  if(entry.status==='completed'&&capability.historicalReady!==true)
   throw Error('Historical attendance creation is not available.');

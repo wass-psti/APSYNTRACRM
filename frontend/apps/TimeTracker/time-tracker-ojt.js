@@ -23,6 +23,15 @@ const same=(r,s)=>r?.actorId===s.userId&&r?.workspaceId===s.workspaceId&&
 const scoped=a=>a&&uuid.test(a.userId||'')&&uuid.test(a.workspaceId||'')&&uuid.test(a.boardId||'');
 const safeName=n=>typeof n==='string'&&n.trim().length>=2&&n.trim().length<=100;
 const sharedModes=['PERSONAL','SHARED_LOGIN','SHARED_DISABLED'];
+export function ojtClosureLabel(method){
+ switch(method){
+  case 'nine_credited_hours': return 'Automatic – Nine credited hours';
+  case 'approved_overtime': return 'Automatic – Approved overtime';
+  case 'intern': return 'Manual – Intern';
+  case 'administrator': return 'Manual – Administrator';
+  default: return 'Unknown – Historical record without sufficient provenance';
+ }
+}
 export function projectOjtRoster(raw,scope){
  if(!scoped(scope)||raw?.contract!=='tt-ojt-roster-1'||!same(raw,scope)||
   !sharedModes.includes(raw.mode)||!Array.isArray(raw.interns)||raw.interns.length>300)
@@ -67,7 +76,7 @@ export function projectOjtAttendance(raw,scope,internId){
     (x.workNote!==null&&typeof x.workNote!=='string'))
    fail('Invalid intern attendance record');
   seen.add(x.id);
-  return Object.freeze({id:x.id,clockIn:x.clockIn,clockOut:x.clockOut,
+  return Object.freeze({id:x.id,clockIn:x.clockIn,clockOut:x.clockOut,closureMethod:x.closureMethod,scheduledCutoff:x.scheduledCutoff,
    location:x.location,workNote:x.workNote||'',status:x.clockOut?'Completed':'Active'});
  });
  if(records.filter(x=>x.status==='Active').length>1)
@@ -93,7 +102,7 @@ export function reconcileOjtAttendanceSnapshot(personal,sharedRead,internId){
     (row.workNote!==null&&typeof row.workNote!=='string'))
    fail('Invalid signed intern Clock record');
   return Object.freeze({id:row.id,name:row.name,clockIn:row.clockIn,
-   clockOut:row.clockOut,location:row.location,workNote:row.workNote||'',
+   clockOut:row.clockOut,closureMethod:row.closureMethod,scheduledCutoff:row.scheduledCutoff,location:row.location,workNote:row.workNote||'',
    status:row.clockOut?'Completed':'Active'});
  });
  records.sort((a,b)=>Date.parse(b.clockIn)-Date.parse(a.clockIn));
@@ -128,7 +137,7 @@ export function projectOjtAdminAttendance(raw,scope){
     fail('Invalid OJT admin attendance row');
   ids.add(x.id);
   return Object.freeze({id:x.id,internId:x.internId,name:x.name,
-   clockIn:x.clockIn,clockOut:x.clockOut,location:String(x.location||''),
+   clockIn:x.clockIn,clockOut:x.clockOut,...(x.closureMethod?{closureMethod:x.closureMethod}:{}),location:String(x.location||''),
     workNote:typeof x.workNote==='string'?x.workNote.slice(0,500):'',
     revision:Number.isSafeInteger(x.revision)&&x.revision>=1?x.revision:null});
  }))});

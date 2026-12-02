@@ -35,9 +35,9 @@ function wallTime(day,time){
 export function buildManualAttendanceEntry(input,{now=new Date(),roster=[]}={}){
  const {employeeId,employeeType,date,clockInTime,status,clockOutMode='standard',
   clockOutDate,clockOutTime,location}=input||{};
- const member=roster.find(r=>r.id===employeeId&&r.type==='regular'&&r.active===true);
- if(!uuid.test(employeeId||'')||employeeType!=='regular'||!member)
-  throw Error('Select an active regular employee from the authorized roster.');
+ const member=roster.find(r=>r.id===employeeId&&r.type===employeeType&&r.active===true);
+ if(!uuid.test(employeeId||'')||!['regular','intern'].includes(employeeType)||!member)
+  throw Error('Select an active employee from the authorized roster.');
  const policy=manualAttendanceDatePolicy(date,now);
  if(!policy.allowed)throw Error('Attendance date is invalid or in the future.');
  if(status!==policy.defaultStatus)

@@ -465,6 +465,7 @@ export function renderTimeTrackerManualClockOut({editor,busy=false,error='',now=
   '</div><p>Attendance date: '+esc(day)+'. Select a later date for overnight work. Future times are not allowed.</p></section>'+
   '<section class="tt-admin-field-section"><h4>Working-hours preview</h4><div class="tt-admin-grid tt-admin-grid-three">'+
   metric('Elapsed','elapsed')+metric('Unpaid break','unpaid')+metric('Credited hours','credited')+'</div>'+
+  (editor.ojt?'<label>Reason for manual clock-out<textarea name="reason" required maxlength="500"></textarea></label>':'')+
   '<p data-tt-clockout-preview="message" role="status" aria-live="polite">'+esc(time?preview.message:'Enter a clock-out time to calculate working hours.')+'</p></section>'+
   '</div></fieldset><footer class="tt-admin-editor-actions"><span class="tt-admin-editor-footnote">The original record and administrator identity remain in the audit history.</span><div>'+
   '<button type="button" class="secondary" data-action="tt-log-admin-cancel"'+(busy?' disabled':'')+'>Cancel</button>'+

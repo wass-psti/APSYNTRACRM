@@ -19,6 +19,10 @@ on:
       - "supabase/migrations/20261123140000_cp_tt_ojt_dropdown_identity.sql"
       - "supabase/migration-source-manifest.json"
       - "sql/tests/cp-tt-ojt-dropdown-*.sql"
+      - "scripts/test-ojt-attendance-parity.mjs"
+      - "supabase/migrations/*_cp_tt_ojt_attendance_parity.sql"
+      - "sql/tests/ojt-*.sql"
+      - "frontend/tests/time-tracker-ojt-parity.test.mjs"
       - "docs/CP-TT-OJT-01-SHARED-LOGIN.md"
       - ".github/workflows/cp-tt-ojt-dropdown.yml"
   push:
@@ -41,6 +45,10 @@ on:
       - "supabase/migrations/20261123140000_cp_tt_ojt_dropdown_identity.sql"
       - "supabase/migration-source-manifest.json"
       - "sql/tests/cp-tt-ojt-dropdown-*.sql"
+      - "scripts/test-ojt-attendance-parity.mjs"
+      - "supabase/migrations/*_cp_tt_ojt_attendance_parity.sql"
+      - "sql/tests/ojt-*.sql"
+      - "frontend/tests/time-tracker-ojt-parity.test.mjs"
       - "docs/CP-TT-OJT-01-SHARED-LOGIN.md"
       - ".github/workflows/cp-tt-ojt-dropdown.yml"
   workflow_dispatch:
@@ -79,6 +87,8 @@ jobs:
           node --check frontend/time-tracker-clock-recovery.js
       - name: Test dropdown-only OJT identity and existing attendance contracts
         run: node --test frontend/tests/time-tracker-ojt-shared-login.test.mjs frontend/tests/time-tracker-ojt-gps-log-reliability.test.mjs frontend/tests/time-tracker-ojt-admin-management.test.mjs
+      - name: Test intern filing and credited hours
+        run: node --test frontend/tests/time-tracker-ojt-parity.test.mjs
       - name: Verify recovered migration source manifest
         run: node scripts/verify-migration-source-manifest.mjs
 
@@ -123,3 +133,13 @@ jobs:
             -f sql/tests/cp-tt-ojt-dropdown-disposable-acceptance.sql \
             -f supabase/migrations/20261123150000_cp_tt_ojt_admin_record_management.sql \
             -f sql/tests/cp-tt-ojt-admin-management-disposable-acceptance.sql
+      - name: Exercise intern attendance parity on a fresh database
+        env:
+          PGPASSWORD: disposable_only
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+        run: |
+          createdb ojt_parity
+          # The earlier acceptance step created the two cluster-wide fixture roles.
+          node scripts/test-ojt-attendance-parity.mjs | sed '/^CREATE ROLE \(anon\|authenticated\) NOLOGIN;$/d' | psql -X -v ON_ERROR_STOP=1 -d ojt_parity
