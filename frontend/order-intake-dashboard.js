@@ -25,7 +25,7 @@ function pipeline(rows,statuses){
  }));
  if(unknown.length)phases.push({label:'Other / unknown',className:'other',count:unknown.reduce((sum,item)=>sum+item.count,0),detail:unknown.map(item=>item.label+' '+item.count).join(' · ')});
  const total=rows.filter(row=>row.archived!==true).length;
- const track=phases.map(phase=>'<span class="oi-pipeline-segment oi-phase-'+phase.className+'" style="width:'+(total?phase.count/total*100:0)+'%" title="'+esc(phase.label+': '+phase.count)+'"></span>').join('');
+ const track=phases.map(phase=>'<div class="oi-pipeline-segment oi-phase-'+phase.className+'"><meter min="0" max="'+Math.max(1,total)+'" value="'+phase.count+'" aria-label="'+esc(phase.label+' '+phase.count)+'">'+phase.count+'</meter></div>').join('');
  return '<section class="oi-panel oi-pipeline"><header class="oi-section-heading"><div><h2>Pipeline</h2><p>'+total+' orders by workflow phase</p></div><a href="#/order-intake/workflow">Open workflow board →</a></header>'+
   '<div class="oi-pipeline-track" role="img" aria-label="'+esc(phases.map(phase=>phase.label+' '+phase.count).join(', '))+'">'+track+'</div>'+
   '<div class="oi-pipeline-grid">'+phases.map(phase=>'<article class="oi-pipeline-phase"><span class="oi-phase-dot oi-phase-'+phase.className+'"></span><span>'+esc(phase.label)+'</span><strong>'+phase.count+'</strong><small>'+esc(phase.detail||'No orders in this phase')+'</small></article>').join('')+'</div></section>';
@@ -42,7 +42,7 @@ function financeTable(groups,basis){
  const cell=(group,key)=>'<td>'+value(group,key)+'<small>'+group[key+'Count']+' / '+group.count+' with value</small></td>';
  const heading=historical?'Historical source figures':'Order value & profitability';
  const profitLabel=historical?'Reported profit':'Gross profit';
- return '<section class="oi-panel oi-finance-panel"><header><div><h2>'+heading+'</h2><p>'+(historical?'Original reported amounts; no VAT or currency conversion is inferred.':'Grouped by currency. VAT-inclusive PO value is not recognized revenue.')+'</p></div></header>'+
+ return '<section class="oi-panel oi-finance-panel"><header><div><h2>'+heading+'</h2><p>'+(historical?'Original reported amounts; no VAT or currency conversion is inferred.':'Grouped by currency. VAT-inclusive PO value is not recognized accounting revenue.')+'</p></div></header>'+
  (items.length?'<div class="oi-table-scroll" tabindex="0" aria-label="'+basis+' financial totals"><table class="oi-finance-table"><thead><tr><th scope="col">Currency</th><th scope="col">Orders</th><th scope="col">Order value</th><th scope="col">Expenses</th><th scope="col">'+profitLabel+'</th></tr></thead><tbody>'+
  items.map(group=>'<tr><th scope="row">'+esc(group.currency)+'</th><td>'+group.count+'</td>'+cell(group,'amount')+cell(group,'expenses')+cell(group,'profit')+'</tr>').join('')+'</tbody></table></div>':'<p>No matching orders with known currency.</p>')+'</section>';
 }
@@ -62,9 +62,9 @@ export function renderSalesDashboard(rows,{recentOrders='',complete=false}={}){
  '<div class="oi-overview-grid">'+
  financeTable(p.finance,'native')+
  '<section class="oi-panel oi-breakdown"><header><div><h2>Breakdown</h2><p>Orders by current record attributes</p></div></header>'+
- distribution('Account manager',p.managers)+distribution('Company',p.companies)+distribution('Industry',p.industries)+'</section>'+
+ distribution('Account distribution by manager',p.managers)+distribution('Company',p.companies)+distribution('Industry',p.industries)+distribution('Monthly orders',p.months)+'</section>'+
  '</div>'+
  '<section class="oi-panel oi-recent-orders"><header class="oi-section-heading"><div><h2>Recent orders</h2><p>Latest received orders in the current filter</p></div><a href="#/order-intake/all-orders">View all orders →</a></header>'+recentOrders+'</section>'+
  (p.finance.some(group=>group.basis==='historical')?'<details class="oi-history-finance"><summary>Historical source financial figures</summary>'+financeTable(p.finance,'historical')+'</details>':'')+
- '<div class="oi-dashboard-footnote">Gross profit is the VAT-exclusive PO amount less procurement expenses. Amounts are grouped by their original currency; no currency conversion is applied. Unknown values are not treated as zero.</div></section>';
+ '<div class="oi-dashboard-footnote">Gross profit is the VAT-exclusive PO amount less procurement expenses. Amounts are grouped by their original currency; no currency conversion is applied. Unknown values are not treated as zero. '+p.unknownCurrency+' unknown currency · '+p.unknownReceived+' unknown received date · '+p.unknownStatus+' unknown status.</div></section>';
 }
