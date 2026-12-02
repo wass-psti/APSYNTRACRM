@@ -5,6 +5,8 @@ on:
     paths:
       - 'supabase/migration-candidates/intracom-core-persistence.sql'
       - 'scripts/sql/intracom-core-persistence-test.sql'
+      - 'supabase/migration-candidates/intracom-core-read.sql'
+      - 'scripts/sql/intracom-core-read-test.sql'
       - 'scripts/intracom-core-concurrency.sh'
       - '.github/workflows/cp-ic-crm-03a-persistence.yml'
   workflow_dispatch:
@@ -36,5 +38,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify core persistence and directory contracts
         run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-core-persistence-test.sql
+      - name: Verify scoped discussion reads and reporting
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-core-read-test.sql
       - name: Verify independent concurrent transactions
         run: bash scripts/intracom-core-concurrency.sh
