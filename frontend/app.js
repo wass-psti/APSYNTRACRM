@@ -718,8 +718,12 @@ function openOrderIntakeEditor(edit=false){
  if(!edit&&orderIntakeCreateScope!==scope){orderIntakeCreateScope=scope;orderIntakeCreateSave=null;}
  const save=edit?createOrderEditorSave({client,row,isCurrent:current}):
   (orderIntakeCreateSave??=createOrderEditorSave({client,isCurrent:current}));
+ // Suggest values only from workspace-scoped active and archived registry rows; all fields remain editable.
+ const suggestionRows=[...(orderIntakeRead.read(scope)?.rows||[]),...(orderIntakeArchived.read(scope)?.rows||[])];
+ const suggestionColumns={clientName:'client_name',company:'company',industry:'industry',accountManager:'account_manager',buyerInCharge:'buyer_in_charge',endUserInCharge:'end_user_in_charge'};
+ const suggestions=Object.fromEntries(Object.entries(suggestionColumns).map(([key,column])=>[key,suggestionRows.map(item=>key==='clientName'?(item.client_name||item.historical_client_name):item[column])]));
  let view;
- openModal(edit?'Edit purchase order':'New purchase order',orderEditorMarkup(save.pendingDraft()||orderEditorDraft(row)),async fd=>{
+ openModal(edit?'Edit purchase order':'New purchase order',orderEditorMarkup(save.pendingDraft()||orderEditorDraft(row),suggestions),async fd=>{
   const feedback=view.querySelector('[data-oi-editor-error]');
   feedback.textContent='';
   try{

@@ -9,7 +9,7 @@ import {verifyConfirmationBrowser} from './cp-oi-native-07-browser.mjs';
 
 export async function verifyConfirmationSigned({auth,api,workspace,foreign,signin,sql}){
  const client=new OrderIntakeOperationalClient({auth,api,workspaceId:workspace});
- const row=await createOrderEditorSave({client})({...orderEditorDraft(),poNumber:'CP07-'+randomUUID(),clientName:'Fixture client',company:'WASS',industry:'Water',poDate:'2026-11-24',dateReceived:'2026-11-24',deliveryDate:'2026-12-01',poAmount:'112.00'});
+ const row=await createOrderEditorSave({client})({...orderEditorDraft(),poNumber:'CP07-'+randomUUID(),clientName:'Fixture client',company:'WASS',industry:'Water',currency:'PHP',poDate:'2026-11-24',dateReceived:'2026-11-24',deliveryDate:'2026-12-01',poAmount:'112.00'});
  const input={entity:'watchdog-sales',currency:'PHP',quotation:'Q-001',payment:'30 days',warranty:'12 months',signatory:'Alex P. Señagan',items:[{description:'Fixture equipment',quantity:'2',unit:'pc',unitPrice:'56.00'}]};
  const doc=buildConfirmation(row,input);
  const logo='data:image/png;base64,'+readFileSync(new URL('../frontend/assets/tradelink/'+doc.entity.logoAsset,import.meta.url)).toString('base64');

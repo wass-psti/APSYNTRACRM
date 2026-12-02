@@ -50,6 +50,7 @@ open();
   await page.goto('http://127.0.0.1:'+server.address().port+'/__editor');
   await page.getByLabel('PO number',{exact:true}).fill('CP03-BROWSER-'+Date.now());
   for(const [label,value] of [['Client name','Browser client'],['Company','Fixture'],['Industry','Water'],['PO date','2026-11-24'],['Date received','2026-11-24'],['Delivery date','2026-12-01'],['PO amount (VAT-inclusive)','112.00'],['Procurement expenses','5.00']])await page.getByLabel(label,{exact:true}).fill(value);
+  await page.getByLabel('Currency',{exact:true}).selectOption('PHP');
   await page.getByText(/Gross profit: 95.00/).waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
   await page.getByRole('button',{name:'Save',exact:true}).click();

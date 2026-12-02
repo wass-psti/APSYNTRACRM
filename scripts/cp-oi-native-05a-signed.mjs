@@ -61,7 +61,7 @@ export async function verifyOperationalLifecycle({auth,api,workspace,foreign,sig
  assert.deepEqual(events.rows.map(r=>r.type),['RESTORED','ARCHIVED','STATUS_UPDATED','STATUS_UPDATED']);
  const html=renderOrderIntake({route:parseOrderIntakeRoute('#/order-intake/all-orders/record/'+row.id),snapshot:{rows:[row],hasMore:false},record:{row,activity:events}});
  assert.match(html,/Change status/);assert.match(html,/Notification recipient/);assert.match(html,/Notification available in recipient inbox/);assert.doesNotMatch(html,/Edit purchase order/);
- const draft={...orderEditorDraft(),poNumber:'CP05A-'+randomUUID(),clientName:'Disposable native',company:'Fixture',industry:'Water',poDate:'2026-11-24',dateReceived:'2026-11-24',deliveryDate:'2026-12-01',poAmount:'112.00'};
+ const draft={...orderEditorDraft(),poNumber:'CP05A-'+randomUUID(),clientName:'Disposable native',company:'Fixture',industry:'Water',currency:'PHP',poDate:'2026-11-24',dateReceived:'2026-11-24',deliveryDate:'2026-12-01',poAmount:'112.00'};
  let native=await createOrderEditorSave({client:actor})(draft);
  await actor.bindRecipient(native,manager.auth.userId);
  native=await saveLifecycle({client:actor,row:native,action:'status',target:'Delayed'});
