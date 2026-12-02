@@ -138,6 +138,7 @@ import {MATERIAL_SOURCING_BOARD_ID,MATERIAL_SOURCING_GROUP,planMaterialSourcingS
 import {MATERIAL_TRACKER_DEFAULT_FILTERS,isMaterialTrackerBoard,materialTrackerRows,filterMaterialTrackerRows,materialTrackerPublicCsv} from './material-sourcing-tracker.js';
 import {renderNativeMaterialSourcing,sortNativeMaterials,loadNativeCommercialRow,loadOperationalCommercial,ensureNativeMaterialSourcingStyles} from './apps/MaterialSourcing/native-screen.js?v=cp-ms-crm-11a2';
 import {readMaterialSourcingEntry,ordinaryMaterialEntry} from './apps/MaterialSourcing/native-entry.js?v=cp-ms-crm-11a2';
+import {mountMaterialRequestLifecycle} from './apps/MaterialSourcing/request-lifecycle-ui.js?v=cp-ms-crm-11a3';
 import {projectMaterialSourcingFeatures} from './apps/MaterialSourcing/feature-capabilities.js';
 import {findLifecycleMaterial,setMaterialArchived} from './apps/MaterialSourcing/lifecycle.js?v=cp-ms-crm-05b-20261128';
 import {loadBoardPricing,loadOperationalBoardPricing} from './apps/MaterialSourcing/pricing-projection.js?v=cp-ms-crm-10c';
@@ -2421,8 +2422,14 @@ function renderMaterialSourcingTracker(detail,filters,now,options){
 const mountedSourcingReads=new WeakMap();
 function mountSourcingOperationalReads(force=false,pricingOnly=false){
  const host=root.querySelector('.ms-native-sourcing');
- if(!host||ordinaryMaterialEntry(state.board)||(!force&&mountedSourcingReads.has(host))||state.mrhAddView||state.tab!=='sourcing')return;
+ if(!host||state.mrhAddView||state.tab!=='sourcing')return;
  const snapshot={boardId:state.boardId,workspaceId:state.context?.workspace_id,userId:auth.userId};
+ const requestCurrent=()=>host.isConnected&&state.view==='board'&&auth.isSignedIn&&auth.userId===snapshot.userId&&
+  state.context?.user_id===snapshot.userId&&state.context?.workspace_id===snapshot.workspaceId&&
+  state.boardId===snapshot.boardId&&state.tab==='sourcing'&&!state.workspaceTransitionPending;
+ mountMaterialRequestLifecycle(host,{api:db,auth,workspaceId:snapshot.workspaceId,
+  role:state.board?.materialRole,capabilities:materialSourcingFeatureProjection(),isCurrent:requestCurrent});
+ if(ordinaryMaterialEntry(state.board)||(!force&&mountedSourcingReads.has(host)))return;
  const previous=mountedSourcingReads.get(host);
  const generation={pricing:Symbol('sourcing-pricing'),commercial:pricingOnly&&previous?previous.commercial:Symbol('sourcing-commercial')};
  const authorized=()=>host.isConnected&&!ordinaryMaterialEntry(state.board)&&boardHistoryAuthorized(snapshot)&&state.tab==='sourcing'&&!state.mrhAddView&&!state.workspaceTransitionPending&&isMaterialTrackerBoard(state.board);
