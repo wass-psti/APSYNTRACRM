@@ -118,3 +118,11 @@ test('request lifecycle module contains no model training or parameter-update ex
  const source=readFileSync(new URL('../apps/MaterialSourcing/request-lifecycle-ui.js',import.meta.url),'utf8');
  assert.doesNotMatch(source,/gradient descent|backpropagation|fine.?tun(e|ing)|training loop|optimizer\.step|model\.parameters/i);
 });
+
+test('warehouse request queue is presented as Release Queue',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const module=readFileSync(new URL('../apps/MaterialSourcing/request-lifecycle-ui.js',import.meta.url),'utf8');
+ const screen=readFileSync(new URL('../apps/MaterialSourcing/native-screen.js',import.meta.url),'utf8');
+ assert.match(module,/state\.role==='WAREHOUSE'\?'Release Queue':'Request Queue'/);
+ assert.match(screen,/features\.role==='WAREHOUSE'\?'Release Queue':'Request Queue'/);
+});
