@@ -9,8 +9,9 @@ Reconcile the approved CP-MS-CRM-11A.1 feature projection against the current `m
 - Load the authoritative MRH domain role and capability list from the existing signed `material_request_hub_bootstrap` RPC during native entry.
 - Keep the domain role separate from the effective module-entry role and board VIEW/EDIT state.
 - Project existing capabilities into presentation flags only; do not add roles, grants, memberships, policies, RPCs or schema migrations.
-- Keep material creation, import and batch operations under the existing ADMIN plus board EDIT contract.
-- Keep archive/restore under the existing board EDIT contract.
+- Keep material creation and bulk import under the existing ADMIN plus board EDIT contract; preserve batch edit/archive/restore for any existing board editor.
+- Keep archive/restore and batch operations under the existing board EDIT contract.
+- Preserve full-board VIEW/EDIT users who have no separate MRH domain-role membership: the optional role lookup must not block their existing board route or board-authorized actions.
 - Keep commercial, RFQ/procurement and supplier-reference presentation tied to existing board VIEW eligibility.
 - Keep Add Material discoverable for MRH viewers while showing the existing read-only explanation when the creation contract is not satisfied.
 - Preserve existing application operation handlers and signed server contracts.
