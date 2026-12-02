@@ -20,7 +20,7 @@ test('all five MRH roles preserve request capabilities without treating request 
   assert.equal(features.canViewProcurement,true);
   assert.equal(features.canCreateMaterial,role==='ADMIN');
   assert.equal(features.canImportMaterials,role==='ADMIN');
-  assert.equal(features.canBatchOperations,role==='ADMIN');
+  assert.equal(features.canBatchOperations,true);
   assert.equal(features.canArchiveRestore,true);
   assert.equal(features.canCreateRequests,capabilities.includes('create'));
   assert.equal(features.canEditRequests,capabilities.includes('edit'));
@@ -58,6 +58,19 @@ test('material creation remains ADMIN plus existing board EDIT, independently of
  assert.equal(requestor.canArchiveRestore,true);
 });
 
+test('board-only viewers retain existing board VIEW/EDIT features without an invented MRH role',()=>{
+ const features=projectMaterialSourcingFeatures({role:null,capabilities:[],boardView:true,boardEdit:true});
+ assert.equal(features.role,null);
+ assert.equal(features.canViewMaterials,true);
+ assert.equal(features.canOpenAddMaterial,true);
+ assert.equal(features.canCreateMaterial,false);
+ assert.equal(features.canImportMaterials,false);
+ assert.equal(features.canBatchOperations,true);
+ assert.equal(features.canArchiveRestore,true);
+ assert.equal(features.canViewCommercial,true);
+ assert.equal(features.canViewProcurement,true);
+ assert.equal(features.canViewSupplierReferences,true);
+});
 test('invalid or incomplete role projections do not expose optional actions',()=>{
  for(const input of [
   {role:'UNKNOWN',capabilities:['view'],boardView:true,boardEdit:true},
