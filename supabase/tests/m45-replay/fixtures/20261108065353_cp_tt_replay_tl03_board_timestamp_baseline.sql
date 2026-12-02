@@ -5,6 +5,8 @@
 -- sql/cp-tl03c-write-permission-candidate.sql. No production object is changed.
 -- The two EXECUTE grants reproduce the exact existing historical production
 -- ACL for authenticated; anon and PUBLIC remain without execute access.
+-- The preceding disposable default-ACL fixture removes the local-only
+-- service_role default so the wrapper matches the production ACL exactly.
 BEGIN;
 
 DO $board_timestamp_preflight$
@@ -20,6 +22,7 @@ BEGIN
   OR md5(pg_get_functiondef(f.oid))<>'661e491750fbc9eeb0f619d701496306'
   OR f.proacl::text IS DISTINCT FROM '{postgres=X/postgres}'
   OR w.proacl::text IS DISTINCT FROM '{postgres=X/postgres}'
+  OR has_function_privilege('service_role',w.oid,'EXECUTE')
   OR has_function_privilege('authenticated',f.oid,'EXECUTE')
   OR has_function_privilege('authenticated',w.oid,'EXECUTE')
   OR has_function_privilege('anon',f.oid,'EXECUTE')
@@ -156,6 +159,7 @@ BEGIN
   OR md5(pg_get_functiondef(f.oid))<>'5cea3b91eeb7711f4247daa8f93f6ab2'
   OR f.proacl::text IS DISTINCT FROM '{postgres=X/postgres,authenticated=X/postgres}'
   OR w.proacl::text IS DISTINCT FROM '{postgres=X/postgres,authenticated=X/postgres}'
+  OR has_function_privilege('service_role',w.oid,'EXECUTE')
   OR NOT has_function_privilege('authenticated',f.oid,'EXECUTE')
   OR NOT has_function_privilege('authenticated',w.oid,'EXECUTE')
   OR has_function_privilege('anon',f.oid,'EXECUTE')
