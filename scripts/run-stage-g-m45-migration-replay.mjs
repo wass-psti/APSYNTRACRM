@@ -12,6 +12,7 @@ const fixtureVersion = '20261010020915';
 const frtFixtureVersion = '20261030085702';
 const frtAclFixtureVersion = '20261031123240';
 const boardConfigFixtureVersion = '20261103024033';
+const ot01FixtureVersion = '20261103040950';
 const gps03FixtureVersion = '20261103040951';
 const live01FixtureVersion = '20261103040952';
 const projectId = 'cp-tt-crm-02a8-replay';
@@ -27,6 +28,7 @@ const fixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', fi
 const frtFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', frtFixtureVersion + '_cp_tt_replay_frt_qa_cleanup_fixture.sql');
 const frtAclFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', frtAclFixtureVersion + '_cp_tt_replay_frt_acl_precondition.sql');
 const boardConfigFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', boardConfigFixtureVersion + '_cp_tt_replay_board_config_legacy_functions.sql');
+const ot01FixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', ot01FixtureVersion + '_cp_tt_replay_ot01_bootstrap.sql');
 const gps03FixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', gps03FixtureVersion + '_cp_tt_replay_gps03_read_path_redaction.sql');
 const live01FixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', live01FixtureVersion + '_cp_tt_replay_live01_atomic_attendance.sql');
 const artifactPath = join(root, 'artifacts', 'cp-tt-crm-02a8-replay-result.json');
@@ -77,7 +79,7 @@ function readJson(path) {
 }
 
 function validateSource() {
-  const required = [baselinePath, baselineManifestPath, ledgerPath, fingerprintPath, fingerprintSqlPath, preconditionFixturePath, fixturePath, frtFixturePath, frtAclFixturePath, boardConfigFixturePath, gps03FixturePath, live01FixturePath];
+  const required = [baselinePath, baselineManifestPath, ledgerPath, fingerprintPath, fingerprintSqlPath, preconditionFixturePath, fixturePath, frtFixturePath, frtAclFixturePath, boardConfigFixturePath, ot01FixturePath, gps03FixturePath, live01FixturePath];
   for (const path of required) if (!existsSync(path)) fail('Missing replay input: ' + path);
 
   const baseline = readFileSync(baselinePath);
@@ -119,6 +121,7 @@ function validateSource() {
       || actualVersions.includes(frtFixtureVersion)
       || actualVersions.includes(frtAclFixtureVersion)
       || actualVersions.includes(boardConfigFixtureVersion)
+      || actualVersions.includes(ot01FixtureVersion)
       || actualVersions.includes(gps03FixtureVersion)
       || actualVersions.includes(live01FixtureVersion)) {
     fail('Replay fixture version collides with a registered production migration.');
@@ -133,7 +136,9 @@ function validateSource() {
       || frtAclFixtureVersion >= '20261031123241'
       || boardConfigFixtureVersion <= frtAclFixtureVersion
       || boardConfigFixtureVersion >= '20261103024034'
-      || gps03FixtureVersion <= boardConfigFixtureVersion
+      || ot01FixtureVersion <= boardConfigFixtureVersion
+      || ot01FixtureVersion >= '20261103040951'
+      || gps03FixtureVersion <= ot01FixtureVersion
       || gps03FixtureVersion >= '20261103040953'
       || live01FixtureVersion <= gps03FixtureVersion
       || live01FixtureVersion >= '20261103040953') {
@@ -158,6 +163,8 @@ function validateSource() {
     frtAclFixtureHash: sha256(readFileSync(frtAclFixturePath)),
     boardConfigFixtureVersion,
     boardConfigFixtureHash: sha256(readFileSync(boardConfigFixturePath)),
+    ot01FixtureVersion,
+    ot01FixtureHash: sha256(readFileSync(ot01FixturePath)),
     gps03FixtureVersion,
     gps03FixtureHash: sha256(readFileSync(gps03FixturePath)),
     live01FixtureVersion,
@@ -197,6 +204,7 @@ function createWorkdir() {
   copyFileSync(frtFixturePath, join(migrationDir, frtFixtureVersion + '_cp_tt_replay_frt_qa_cleanup_fixture.sql'));
   copyFileSync(frtAclFixturePath, join(migrationDir, frtAclFixtureVersion + '_cp_tt_replay_frt_acl_precondition.sql'));
   copyFileSync(boardConfigFixturePath, join(migrationDir, boardConfigFixtureVersion + '_cp_tt_replay_board_config_legacy_functions.sql'));
+  copyFileSync(ot01FixturePath, join(migrationDir, ot01FixtureVersion + '_cp_tt_replay_ot01_bootstrap.sql'));
   copyFileSync(gps03FixturePath, join(migrationDir, gps03FixtureVersion + '_cp_tt_replay_gps03_read_path_redaction.sql'));
   copyFileSync(live01FixturePath, join(migrationDir, live01FixtureVersion + '_cp_tt_replay_live01_atomic_attendance.sql'));
   for (const fileName of readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort()) {
@@ -253,7 +261,7 @@ try {
   const localLedger = readPsql(container,
     "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version ~ '^[0-9]{14}$'",
     'Verify complete replay migration ledger');
-  const expectedVersions = [baselineVersion, preconditionFixtureVersion, fixtureVersion, frtFixtureVersion, frtAclFixtureVersion, boardConfigFixtureVersion, gps03FixtureVersion, live01FixtureVersion, ...source.migrationVersions];
+  const expectedVersions = [baselineVersion, preconditionFixtureVersion, fixtureVersion, frtFixtureVersion, frtAclFixtureVersion, boardConfigFixtureVersion, ot01FixtureVersion, gps03FixtureVersion, live01FixtureVersion, ...source.migrationVersions];
   const expectedLedger = expectedVersions.join(',');
   if (localLedger !== expectedLedger) fail('Complete local migration ledger mismatch. Expected ' + expectedVersions.length + ' ordered versions, got ' + (localLedger ? localLedger.split(',').length : 0) + '.');
 
@@ -282,11 +290,13 @@ try {
       synthetic_frt_acl_fixture_sha256: source.frtAclFixtureHash,
       synthetic_board_config_fixture_version: boardConfigFixtureVersion,
       synthetic_board_config_fixture_sha256: source.boardConfigFixtureHash,
+      synthetic_ot01_fixture_version: ot01FixtureVersion,
+      synthetic_ot01_fixture_sha256: source.ot01FixtureHash,
       synthetic_gps03_fixture_version: gps03FixtureVersion,
       synthetic_gps03_fixture_sha256: source.gps03FixtureHash,
       synthetic_live01_fixture_version: live01FixtureVersion,
       synthetic_live01_fixture_sha256: source.live01FixtureHash,
-      replayed_version_count: source.migrationCount + 8,
+      replayed_version_count: source.migrationCount + 9,
       production_migration_count: source.migrationCount,
       first_production_migration: source.firstVersion,
       latest_production_migration: source.latestVersion,
@@ -318,7 +328,7 @@ try {
       '- **PostgreSQL:** ' + postgresVersion,
       '- **M45 baseline SHA-256:** ' + source.baselineHash,
       '- **Production migrations replayed:** ' + source.migrationCount,
-      '- **Local migration ledger:** ' + expectedVersions.length + ' exact ordered versions verified (M45 + 7 disposable fixtures + production migrations)',
+      '- **Local migration ledger:** ' + expectedVersions.length + ' exact ordered versions verified (M45 + 8 disposable fixtures + production migrations)',
       '- **Production schema fingerprint parity:** ' + (comparison.passed ? 'PASS' : 'FAIL'),
       '- **Production database modified:** No',
       '',
