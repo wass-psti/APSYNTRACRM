@@ -236,6 +236,19 @@ export function mountMaterialRequestLifecycle(host,{api,auth,workspaceId,role,ca
    return true;
   }
  }
+ async function refreshAfterUncertain(error){
+  if(!error?.mayHaveCommitted||!state.selected?.id||!isCurrent())return false;
+  try{
+   const latest=await client.get(state.selected.id);
+   if(!isCurrent())return false;
+   state.selected=latest;
+   state.error='The operation may have completed. The latest request details have been refreshed; verify the result before retrying.';
+   return true;
+  }catch{
+   state.error='The operation may have completed. Refresh this request before retrying.';
+   return true;
+  }
+ }
  host.addEventListener('click',async event=>{
   const viewButton=event.target.closest?.('[data-ms-request-view]');
   if(viewButton&&host.contains(viewButton)){
@@ -280,7 +293,7 @@ export function mountMaterialRequestLifecycle(host,{api,auth,workspaceId,role,ca
    }
   }catch(error){
    state.busy=false;
-   if(!await refreshAfterConflict(error))state.error=error.message||'Request operation failed.';
+   if(!await refreshAfterConflict(error)&&!await refreshAfterUncertain(error))state.error=error.message||'Request operation failed.';
    render();
   }
  });
@@ -297,11 +310,25 @@ export function mountMaterialRequestLifecycle(host,{api,auth,workspaceId,role,ca
     if(isCurrent())await refreshSelected();
    }else if(form.matches('[data-ms-request-form]')){
     const fields=Object.fromEntries(data.entries());
-    const result=state.selected?.__form==='edit'?
-     await client.update(state.selected,fields):await client.create(fields);
+    const creating=state.selected?.__form==='create';
+    const result=creating?await client.create(fields):await client.update(state.selected,fields);
     if(!isCurrent())return;
-    state.selected=result?.id?await client.get(result.id):null;
-    if(!state.selected)await load(true);
+    if(creating){
+     state.selected=null;state.view='mine';
+     if(result?.id){
+      try{state.selected=await client.get(result.id);}
+      catch{
+       state.error='Request '+result.id+' was created, but its details could not be loaded. Check My Requests before submitting again.';
+       const page=await client.list({view:'mine',limit:50});if(isCurrent()){state.items=page.items;state.cursor=page.cursor;}
+      }
+     }else{
+      state.error='The request submission returned no request ID. Check My Requests before trying again.';
+      const page=await client.list({view:'mine',limit:50});if(isCurrent()){state.items=page.items;state.cursor=page.cursor;}
+     }
+    }else{
+     state.selected=result?.id?await client.get(result.id):null;
+     if(!state.selected){state.error='Request update completed. Refresh the request before making further changes.';}
+    }
    }else if(form.matches('[data-ms-comment-form]')){
     await client.comment(state.selected,data.get('comment'));
     if(isCurrent())await refreshSelected();
