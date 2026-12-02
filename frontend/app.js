@@ -1268,7 +1268,7 @@ function sidebar(){
   active(application.navigationKey),{application:true}
  )).join('');
  const applicationSection=applications.length?
-  '<div class="side-section sidebar-nav-section">Applications</div>'+applicationNav:'';
+  '<div class="side-section sidebar-nav-section">WorkTracer Portal</div>'+applicationNav:'';
  const nav=sidebarNav('#/overview','Overview','overview',active('overview'))+
   sidebarNav('#/boards','My boards','boards',active('boards'),{count:state.boards.filter(board=>!isStandaloneApplicationBoard(board)).length})+
   applicationSection+
