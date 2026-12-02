@@ -638,7 +638,9 @@ test('OT table preserves the submitted reason in its own column before Requested
   requests:[{...rows[0],id:'reason-column',task:reason}],
   access:{otContractActive:true,durationOtContractActive:true},now
  });
- const header=html.match(/<div class="tt-ot-reference-row tt-ot-reference-labels">([\\s\\S]*?)<\\/div>/)?.[1]||'';
+ const headerStart=html.indexOf('<div class="tt-ot-reference-row tt-ot-reference-labels">');
+ const headerEnd=html.indexOf('</div>',headerStart);
+ const header=headerStart>=0&&headerEnd>headerStart?html.slice(headerStart,headerEnd):'';
  const headerTokens=[
   '<span>Employee</span>',
   '<button type="button" data-action="tt-ot-sort" aria-label="Sort by date">Date ',
