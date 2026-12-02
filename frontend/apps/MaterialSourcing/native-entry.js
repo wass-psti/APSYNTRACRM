@@ -51,7 +51,8 @@ export async function readMaterialSourcingEntry({api,auth,userId,workspaceId,rea
     }else throw error;
    }
    check();
-   if(bootstrap){
+   if(!bootstrap)invalid();
+   {
     const bootstrapRole=String(bootstrap?.role||'').toUpperCase();
     const allowedRoles=new Set(['ADMIN','REQUESTOR','APPROVER','WAREHOUSE','VIEWER']);
     const allowedCapabilities=new Set(['view','create','edit','approve','reject','release','comment','attach','admin']);
