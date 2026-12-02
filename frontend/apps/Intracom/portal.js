@@ -1,6 +1,7 @@
 import {DEPARTMENTS,HR,TYPES,PRIORITIES,STATUSES,OUTCOMES,PEOPLE,makeThread,addReply,changeThread,findThreads,captureToolbox,toolboxQueues,participation,recognition,dateInManila} from './domain.js';
 import {createFixtures,DEMO_ACTOR} from './fixtures.js';
 import {eventRecipients} from './notifications.js';
+import {createDemoStorage} from './storage.js';
 
 import {escape,formattedText,searchMatches,daysWaiting,dueLabel,weeklyActivity,departmentGroups} from './presentation.js';
 const name=id=>PEOPLE.find(p=>p.id===id)?.name || 'Unassigned';
@@ -16,13 +17,16 @@ const button=(label,action,value='',active=false)=>'<button type="button" data-i
 const form=(kind,body,submit)=>'<form data-ic-form="'+kind+'">'+body+'<button type="submit" class="ic-primary">'+escape(submit)+'</button><p data-ic-error role="alert"></p></form>';
 const tags=t=>t.tags.map(tag=>'<span class="ic-tag">'+escape(tag)+'</span>').join('');
 const reportRange=days=>{const end=dateInManila(),start=new Date(end+'T00:00:00Z');start.setUTCDate(start.getUTCDate()-days+1);return {start:start.toISOString().slice(0,10),end};};
-export function mountIntracom(container) {
+export function mountIntracom(container,{accountId=''}={}) {
   const doc=container.ownerDocument;
   const style=doc.createElement('link');style.rel='stylesheet';style.href=new URL('./styles.css',import.meta.url).href;
   const root=doc.createElement('section');root.className='intracom';root.setAttribute('aria-label','INTRACOM Portal');
   container.replaceChildren(style,root);
-  let threads=createFixtures(), snapshot=captureToolbox(threads), notifications=[], actor=DEMO_ACTOR, page='feed', feed='All Departments', selected='', nextId=7;
-  let targetFocus='', filters={}, draft={}, drafts={}, draftNote='',toolboxFilter={}, queue='Open',live=false, meeting=false, reportFilters=reportRange(30), reportTab='Participation', month=dateInManila().slice(0,7),preferences={},showAllReports=false;
+  let browserStorage;try{browserStorage=doc.defaultView?.localStorage;}catch{}
+  const storage=createDemoStorage(browserStorage,accountId), saved=storage.load();
+  let threads=saved?.threads||createFixtures(), snapshot=captureToolbox(threads), notifications=saved?.notifications||[], actor=DEMO_ACTOR, page='feed', feed='All Departments', selected='', nextId=saved?.nextId||7;
+  let targetFocus='', filters={}, draft={...saved?.drafts?.[DEMO_ACTOR]}, drafts=saved?.drafts||{}, draftNote='',departmentSelection='',toolboxFilter={}, queue='Open',live=false, meeting=false, reportFilters=reportRange(30), reportTab='Participation', month=dateInManila().slice(0,7),preferences=saved?.preferences||{},showAllReports=false;
+  function persist(){return storage.save({threads,notifications,nextId,drafts,preferences});}
   const pages=['feed','toolbox','departments','new','notifications','reports','admin'];
   const labels=['Discussion Feed','Daily Toolbox','Department Workspaces','New Thread','Notifications','Management Reports','Administration'];
   const current=()=>threads.find(t=>t.id===selected);
@@ -43,7 +47,7 @@ export function mountIntracom(container) {
       form('filter','<div class="ic-fields">'+input('Search','query',filters.query)+select('Department','department',DEPARTMENTS,filters.department,'All departments')+select('Type','type',TYPES,filters.type,'All types')+select('Priority','priority',PRIORITIES,filters.priority,'All priorities')+select('Status','status',STATUSES,filters.status,'All statuses')+select('Owner','owner',PEOPLE,filters.owner,'All owners')+input('From','start',filters.start,'date')+input('To','end',filters.end,'date')+select('Sort','sort',[{id:'latest',name:'Latest activity'},{id:'relevance',name:'Relevance'}],filters.sort||'latest')+'</div>','Apply filters')+rows(findThreads(list,filters),{query:filters.query});
   }
   function createView(){
-    return '<h2>New Thread</h2><p>Drafts are private to the selected demo participant and are not saved to CRM.</p><p role="status">'+escape(draftNote)+'</p><p>Formatting: **bold**, *italic*, [label](https://example.com).</p>'+
+    return '<h2>New Thread</h2><p>Synthetic drafts are stored in this browser when available, not saved to CRM. Do not enter real company information.</p><p role="status">'+escape(draftNote)+'</p><p>Formatting: **bold**, *italic*, [label](https://example.com).</p>'+
       form('create','<div class="ic-fields">'+select('Type','type',TYPES,draft.type||'Topic')+select('Owning workspace','department',DEPARTMENTS,draft.department||PEOPLE.find(p=>p.id===actor).department)+select('Priority','priority',PRIORITIES,draft.priority||'Normal')+select('Owner (optional)','owner',PEOPLE,draft.owner,'Unassigned')+input('Target date','targetDate',draft.targetDate,'date')+'</div>'+input('Title','title',draft.title,'text',true)+textarea('Description (for issues: what happened, affected site/team, impact and requested action)','body',draft.body,true)+input('Tags (comma separated)','tags',draft.tags)+input('Next action','nextAction',draft.nextAction)+select('Mention demo participant','mentions',PEOPLE,draft.mentions,'No mention')+select('Related demo thread','related',threads.map(t=>({id:t.id,name:t.reference+' '+t.title})),draft.related,'No related thread')+input('Mock attachment name (no upload)','attachment',draft.attachment)+'<p data-ic-audience></p>'+button('Save draft','draft'),'Publish thread');
   }
   function detailView(){
@@ -59,8 +63,8 @@ export function mountIntracom(container) {
       (closed?'<p>This thread is closed and read-only.</p>'+form('request-reopen',textarea('Reason for requesting reopening','reason','',true),'Request reopening')+form('reopen',textarea('Reopening reason','reason','',true)+select('Owner','owner',PEOPLE,t.owner,'Unassigned')+input('Target date','targetDate',t.targetDate,'date'),'Reopen thread'):
       form('reply','<p>Formatting: **bold**, *italic*, [label](https://example.com).</p>'+textarea('Reply','body','',true)+select('Quote reply','quote',t.replies.filter(r=>!r.hidden).map(r=>({id:r.id,name:r.body.slice(0,80)})),'','No quote')+select('Mention demo participant','mentions',PEOPLE,'','No mention')+input('Mock attachment name (no upload)','attachment'),'Post reply')+
       form('edit',textarea('Edit description','body',t.body,true),'Save revision')+(t.replies.some(r=>!r.hidden)?form('hide-reply',select('Reply to moderate','reply',t.replies.filter(r=>!r.hidden).map(r=>({id:r.id,name:r.body.slice(0,80)})),'','Choose reply')+textarea('Moderation reason','reason','',true),'Hide reply'):'')+
-      '<h3>Workflow</h3>'+form('update','<div class="ic-fields">'+select('Status','status',STATUSES.slice(0,3),t.status)+select('Owner','owner',PEOPLE,t.owner,'Unassigned')+input('Target date','targetDate',t.targetDate,'date')+input('Next action','nextAction',t.nextAction)+input('Waiting on','waitingOn',t.waitingOn)+input('Input needed','waitingFor',t.waitingFor)+'</div>','Save progress')+
-      form('transfer','<div class="ic-fields">'+select('Destination workspace','department',DEPARTMENTS.filter(d=>(d===HR)===(t.department===HR)),t.department)+select('Destination owner','owner',PEOPLE,'','Destination triage queue')+'</div>','Transfer thread')+
+      '<h3>Workflow</h3>'+form('update','<div class="ic-fields">'+select('Status','status',STATUSES.slice(0,3),t.status)+select('Priority','priority',PRIORITIES,t.priority)+select('Owner','owner',PEOPLE,t.owner,'Unassigned')+input('Target date','targetDate',t.targetDate,'date')+input('Next action','nextAction',t.nextAction)+input('Waiting on','waitingOn',t.waitingOn)+input('Input needed','waitingFor',t.waitingFor)+'</div>','Save progress')+
+      form('transfer','<div class="ic-fields">'+select('Destination workspace','department',DEPARTMENTS.filter(d=>(d===HR)===(t.department===HR)),t.department)+select('Destination owner','owner',PEOPLE.filter(p=>p.department===t.department),'','Destination triage queue')+'</div>','Transfer thread')+
       form('request-close',select('Proposed outcome','outcome',OUTCOMES,'','Choose outcome')+textarea('Proposed resolution','summary','',true),'Request closure')+
       form('close',select('Closing outcome','outcome',OUTCOMES,'','Choose outcome')+textarea('Resolution summary','summary','',true)+select('Canonical duplicate','duplicate',duplicateOptions,'','Not applicable')+select('Credited employee','credited',PEOPLE,t.owner,'Choose employee')+input('Attribution override reason','overrideReason'),'Close thread'))+
       '<h3>Description revisions</h3>'+t.revisions.map(r=>'<p>'+escape(date(r.at))+' · '+escape(r.body)+'</p>').join('')+'<h3>Activity history</h3><ol>'+t.history.map(e=>'<li tabindex="-1" data-ic-target="'+escape(e.id)+'">'+escape(e.kind)+' · '+escape(name(e.actor))+' · '+escape(date(e.at))+' · '+escape(e.detail)+'</li>').join('')+'</ol><h3>Resolution history</h3>'+t.resolutions.map(r=>'<p tabindex="-1" data-ic-target="'+escape(r.id)+'">'+escape(r.outcome)+' · '+escape(r.summary)+'</p>').join('');
@@ -72,10 +76,10 @@ export function mountIntracom(container) {
       '<div class="ic-cards">'+STATUSES.map(status=>button(status+' · '+queues[status].length,'queue',status,queue===status)).join('')+'</div><p>High priority: '+Object.values(queues).flat().filter(t=>t.status!=='Closed'&&t.priority==='High').length+' · Due/overdue: '+Object.values(queues).flat().filter(t=>t.status!=='Closed'&&t.targetDate&&t.targetDate<=date(model.asOf)).length+' · Unassigned: '+Object.values(queues).flat().filter(t=>t.status!=='Closed'&&!t.owner).length+' · Waiting: '+queues['Waiting for Input'].length+'</p><h3>'+escape(queue)+'</h3><p>'+escape({'Open':'High priority, unassigned, then newest','In Progress':'Overdue and due today first','Waiting for Input':'Longest waiting first','Closed':'Most recent closure first'}[queue])+'</p>'+rows(queues[queue],{asOf:model.asOf})+'</div>';
   }
   function departmentsView(){
-    const groups=departmentGroups(findThreads(threads,{department:filters.department}));
+    const groups=departmentGroups(findThreads(threads,{department:departmentSelection}));
     const sections=[['Pinned threads',groups.pinned],['Active threads',groups.active],['Closed threads',groups.closed]];
     return '<h2>Department Workspaces</h2><div class="ic-cards">'+DEPARTMENTS.map(d=>button(d+' · '+threads.filter(t=>t.department===d).length,'department',d)).join('')+'</div>'+
-      (filters.department?'<h3>'+escape(filters.department)+'</h3>'+button('New thread in this department','department-new',filters.department)+sections.map(([label,items])=>'<h3>'+label+' · '+items.length+'</h3>'+rows(items)).join(''):'<p>Select a synthetic workspace.</p>');
+      (departmentSelection?'<h3>'+escape(departmentSelection)+'</h3>'+button('New thread in this department','department-new',departmentSelection)+sections.map(([label,items])=>'<h3>'+label+' · '+items.length+'</h3>'+rows(items)).join(''):'<p>Select a synthetic workspace.</p>');
   }
   function reportView(){
     const rows=participation(threads,reportFilters),ranked=recognition(threads,month);const cutoff=ranked[2];const shortlisted=ranked.filter((r,i)=>i<3||cutoff&&r.points===cutoff.points&&r.closures===cutoff.closures&&r.total===cutoff.total);const limit=showAllReports?rows.length:10;
@@ -120,21 +124,21 @@ export function mountIntracom(container) {
     else if(action==='thread')openThread(value);
     else if(action==='target'){const [id,target]=JSON.parse(value);openThread(id,target);}
     else if(action==='pin'){const t=current();if(t)replace(changeThread(t,{action:'pin'},{actor,threads}),'pin');}
-    else if(action==='department'){filters={department:value};page='departments';}
+    else if(action==='department'){departmentSelection=value;page='departments';}
     else if(action==='department-new'){draft={...draft,department:value};page='new';}
     else if(action==='queue')queue=value;
     else if(action==='live')live=!live;
     else if(action==='meeting')meeting=!meeting;
     else if(action==='report-tab')reportTab=value;
     else if(action==='report-all')showAllReports=!showAllReports;
-    else if(action==='draft')draftNote='Draft saved in this demo session.';
+    else if(action==='draft')draftNote=persist()?'Draft saved in this browser.':'Draft saved in this demo session.';
     else if(action==='range')reportFilters={...reportFilters,...reportRange(Number(value))};
     else if(action==='notice'){const n=inbox().find(x=>String(x.id)===value);if(n){n.read=true;openThread(n.thread,n.target);}}
     else if(action==='read-all')inbox().forEach(n=>n.read=true);
     else if(action==='follow'||action==='mute'){
       const t=current();if(t){const key=action==='follow'?'followers':'muted';t[key]=t[key].includes(actor)?t[key].filter(id=>id!==actor):[...t[key],actor];}
     }
-    render();
+    persist();render();
     focusContent();
   }
   function submit(event){
@@ -149,10 +153,10 @@ export function mountIntracom(container) {
       else if(kind==='create'){draft=input;drafts[actor]={...draft};if(input.related&&!threads.some(t=>t.id===input.related&&(t.department===HR)===(input.department===HR)))throw new Error('Choose a related thread in the same demo audience.');const t=makeThread(input,{id:String(nextId).padStart(4,'0'),actor});nextId++;threads.push(t);notify(t,'Published');draft={};delete drafts[actor];draftNote='';openThread(t.id);}
       else if(kind==='reply')replace(addReply(current(),input,actor),'Reply');
       else replace(changeThread(current(),{...input,action:kind},{actor,threads}),kind);
-      render();focusContent();
+      persist();render();focusContent();
     }catch(error){f.querySelector('[data-ic-error]').textContent=error.message;}
   }
-  function change(event){if(event.target.matches('[data-ic-person]')){if(page==='new')saveDraft();actor=event.target.value;draft={...drafts[actor]};draftNote='';page='feed';filters={};render();}else updateAudience();}
+  function change(event){if(event.target.matches('[data-ic-form="transfer"] select[name="department"]')){const owner=event.target.form.elements.owner;owner.innerHTML=options(PEOPLE.filter(p=>p.department===event.target.value),'','Destination triage queue');return;}if(event.target.matches('[data-ic-person]')){if(page==='new')saveDraft();actor=event.target.value;draft={...drafts[actor]};draftNote='';page='feed';filters={};persist();render();}else updateAudience();}
   root.addEventListener('click',click);root.addEventListener('submit',submit);root.addEventListener('change',change);render();
   return {dispose(){root.removeEventListener('click',click);root.removeEventListener('submit',submit);root.removeEventListener('change',change);container.replaceChildren();}};
 }
