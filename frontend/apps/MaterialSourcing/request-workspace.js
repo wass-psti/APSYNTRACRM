@@ -117,9 +117,8 @@ export async function openMaterialRequestWorkspace(button,{api,auth,workspaceId,
  const host=source?.querySelector?.('[data-ms-request-workspace]');
  if(!host||!api||!auth||!workspaceId||!auth.isSignedIn||
     typeof isCurrent!=='function'||!isCurrent())return false;
- const actorId=auth.userId,token=auth.accessToken;
- const current=()=>isCurrent()&&auth.isSignedIn&&auth.userId===actorId&&
-  auth.accessToken===token&&host.isConnected;
+ const actorId=auth.userId;
+ const current=()=>isCurrent()&&auth.isSignedIn&&auth.userId===actorId&&host.isConnected;
  const state={view:'my',items:[],cursor:null,selected:null,loading:false,busy:false,error:'',editing:false};
  host.hidden=false;
  const setError=error=>{state.error=message(error);render();};
@@ -293,7 +292,7 @@ export async function openMaterialRequestWorkspace(button,{api,auth,workspaceId,
  };
  const click=async event=>{
   const target=event.target.closest?.('[data-ms-request-view],[data-ms-request-open],[data-ms-request-more],[data-ms-request-new],[data-ms-request-close],[data-ms-request-back],[data-ms-request-cancel-edit],[data-ms-request-approve],[data-ms-request-reject],[data-ms-request-release],[data-ms-request-download]');
-  if(!target||!host.contains(target))return;
+  if(!target||!host.contains(target)||(state.busy&&!target.hasAttribute('data-ms-request-close')))return;
   if(target.dataset.msRequestView){state.view=target.dataset.msRequestView;state.selected=null;state.editing=false;await loadList({reset:true});}
   else if(target.dataset.msRequestOpen)await loadDetail(target.dataset.msRequestOpen);
   else if(target.hasAttribute('data-ms-request-more'))await loadList({reset:false});
@@ -308,7 +307,7 @@ export async function openMaterialRequestWorkspace(button,{api,auth,workspaceId,
  };
  const submit=async event=>{
   const form=event.target;
-  if(!host.contains(form))return;
+  if(!host.contains(form)||state.busy)return;
   if(form.matches('[data-ms-request-form]')){event.preventDefault();await submitRequest(form);}
   else if(form.matches('[data-ms-request-comment]')){event.preventDefault();await addComment(form);}
   else if(form.matches('[data-ms-request-attachment]')){event.preventDefault();await uploadAttachment(form);}
