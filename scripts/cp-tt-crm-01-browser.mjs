@@ -191,12 +191,14 @@ try {
   await page.locator('[data-slot="notice"]').filter({hasText:'Role configuration saved.'}).waitFor();
   assert.equal(await page.locator('[data-section="dashboard"]').isHidden(),true);
   assert.equal(await page.locator('[data-ttr-action="add-catalog"]').isHidden(),true);
-  assert.equal(await page.locator('[data-ttr-action="roles"]').isVisible(),true);
+  assert.equal(await page.locator('[data-ttr-action="roles"]').count(),0);
   await page.reload();
   await mountSigned();
   assert.equal(await page.locator('[data-section="dashboard"]').isHidden(),true);
   assert.equal(await page.locator('[data-ttr-action="add-catalog"]').isHidden(),true);
-  await page.getByRole('button',{name:'Role Configuration',exact:true}).click();
+  await page.locator('.tool-traceability').evaluate(root=>root.dispatchEvent(
+    new Event('ttr-role-configuration-open',{bubbles:true}),
+  ));
   await page.getByRole('button',{name:'Configure sections and actions'}).click();
   await page.getByLabel('Application role').selectOption('USER');
   await page.getByLabel('Add catalog items',{exact:true}).waitFor();
