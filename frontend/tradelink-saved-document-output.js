@@ -162,7 +162,8 @@ function renderApproval(data,row,creatorName){
     'This print view does not approve the document')+'</span></div>'+
   (assignments.length?'<div class="tl-official-assignees"><h3>Workflow assignments / recorded responsibility</h3><dl>'+
    assignments.map(([key,label])=>pair(label,row.approval_policy===GM_CREATOR_APPROVAL_FREE_POLICY?'Not Applicable':key==='verifiedBy'&&row.approval_policy===GM_SALES_EXEMPT_POLICY?'Sales Supervisor approval — Exempted':
-    key==='verifiedBy'&&row.approval_policy===DSENAGAN_MANAGEMENT_SINGLE_POLICY?'Sales Supervisor approval — Not Required':data[key]||data[key+'Email'])).join('')+'</dl></div>':'')+
+    key==='verifiedBy'&&row.approval_policy===DSENAGAN_MANAGEMENT_SINGLE_POLICY?'Sales Supervisor approval — Not Required':
+    key==='approvedBy'&&row.approval_policy===DSENAGAN_MANAGEMENT_SINGLE_POLICY?'asenagan@watchdogautomation.com.ph':data[key]||data[key+'Email'])).join('')+'</dl></div>':'')+
   '<p class="tl-official-approval-note">The APPROVED mark is shown only when the signed TradeLink workflow state is Approved. Assigned reviewers are identified separately from recorded approval actions. Electronic PDF approval and issuance have NOT been verified; this is a browser print copy, not an electronically issued PDF.</p>'+
   '</section>';
 }
