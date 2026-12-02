@@ -1,12 +1,13 @@
 -- CP-TT-CRM-02A.8 disposable-only PostgreSQL default-ACL alignment.
 -- Production's postgres/public function default ACL is owner-only. The local
--- Supabase stack adds service_role EXECUTE by default; remove that local-only
--- default so future replay-created public functions match the captured source.
+-- Supabase stack adds authenticated and service_role EXECUTE by default;
+-- remove those local-only defaults so replay-created public functions match
+-- the captured production source.
 -- This affects future functions in the disposable database only; no existing
 -- function, production grant, role, or application permission is changed.
 BEGIN;
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
-  REVOKE EXECUTE ON FUNCTIONS FROM service_role;
+  REVOKE EXECUTE ON FUNCTIONS FROM authenticated, service_role;
 DO $default_acl_check$
 DECLARE v_acl text;
 BEGIN

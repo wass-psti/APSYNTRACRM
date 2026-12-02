@@ -6,7 +6,7 @@
 -- The two EXECUTE grants reproduce the exact existing historical production
 -- ACL for authenticated; anon and PUBLIC remain without execute access.
 -- The preceding disposable default-ACL fixture removes the local-only
--- service_role default so the wrapper matches the production ACL exactly.
+-- authenticated and service_role defaults so the wrapper matches the production ACL exactly.
 BEGIN;
 
 DO $board_timestamp_preflight$
