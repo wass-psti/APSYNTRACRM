@@ -10817,6 +10817,21 @@ async function action(name,button){
    sortNativeMaterials(button);
   break;
  }
+ case 'mrh-native-requests':{
+  const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context?.workspace_id};
+  const isCurrent=()=>button.isConnected&&boardHistoryAuthorized(snapshot)&&state.tab==='sourcing'&&
+   materialSourcingFeatureProjection().role!==null&&!state.mrhAddView&&
+   !state.workspaceTransitionPending&&isMaterialTrackerBoard(state.board);
+  if(!isCurrent())break;
+  try{
+   const {openMaterialRequestWorkspace}=await import('./apps/MaterialSourcing/request-workspace.js?v=cp-ms-crm-11a3');
+   if(isCurrent())await openMaterialRequestWorkspace(button,{
+    api:db,auth,workspaceId:snapshot.workspaceId,
+    capabilities:materialSourcingFeatureProjection().capabilities,isCurrent
+   });
+  }catch(error){if(isCurrent())notice(error);}
+  break;
+ }
  case 'mrh-native-procurement':{
   const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context?.workspace_id};
   const isCurrent=()=>button.isConnected&&boardHistoryAuthorized(snapshot)&&state.tab==='sourcing'&&
