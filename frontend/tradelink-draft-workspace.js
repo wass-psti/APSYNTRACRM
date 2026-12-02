@@ -3,7 +3,7 @@
  */
 import {ApiError} from './session.js';
 import {TRADELINK_MAX_ITEMS} from './tradelink/limits.js';
-import {GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY,tradeLinkGmApprovalPreview} from './tradelink/approval-policy.js?v=cp-tl-universal-edit-01k-20261126-01';
+import {GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY,DSENAGAN_MANAGEMENT_SINGLE_POLICY,tradeLinkGmApprovalPreview} from './tradelink/approval-policy.js?v=cp-tl-account-approval-01-20261202-01';
 import {validUuid} from './data.js';
 import {calculateTradeLinkAmounts,formatTradeLinkAmount,TRADELINK_CURRENCIES,TRADELINK_VAT_CODES} from './tradelink-finance.js';
 import {TRADELINK_BOARD_ID,isTradeLinkBoard} from './tradelink-board-items.js';
@@ -19,7 +19,7 @@ import {TradeLinkNativeClient,TL03_DOMAIN_READS_ENABLED,
  TL03_WORKFLOW_REVIEW_ENABLED,TL03_WORKFLOW_DECISION_ENABLED,
  TL03_WORKFLOW_OPERATIONAL_ENABLED,TL03_DUAL_REVIEW_ENABLED,
  validateTradeLinkDraftEnvelope,
- normalizeTradeLinkDomainRow} from './tradelink-native.js?v=cp-tl-opt-04b-20261127-01';
+ normalizeTradeLinkDomainRow} from './tradelink-native.js?v=cp-tl-account-approval-01-20261202-01';
 
 export const TL03_DRAFT_INTERFACE_ENABLED=true; // presentation only
 const typeLabels=Object.freeze([
@@ -148,13 +148,14 @@ const quotationEmailValid=value=>/^[a-zA-Z0-9.!#$%&'*+\/=?^_`{|}~-]+@[a-zA-Z0-9]
 const quotationPhoneValid=value=>new RegExp('^(?:'+QUOTATION_PHONE_PATTERN+')$').test(value);
 
 export function parseTradeLinkDraftForm(fields,{
- lineId=()=>globalThis.crypto?.randomUUID?.(),purpose='readiness',executivePreview=false,approvalFreePreview=false
+ lineId=()=>globalThis.crypto?.randomUUID?.(),purpose='readiness',executivePreview=false,approvalFreePreview=false,singleApprovalPreview=false
 }={}){
  if(!fields||typeof fields.get!=='function')
   throw new ApiError('TradeLink Draft input is missing.',400);
  const value=k=>String(fields.get(k)??'').trim();
  const type=value('documentType');
  const approvalFree=approvalFreePreview&&['quotation','po'].includes(type);
+ const singleApproval=singleApprovalPreview&&type==='quotation';
  const companyProfileId=value('vendorId')||TRADELINK_DEFAULT_COMPANY_PROFILE_ID;
  if(!isTradeLinkCompanyProfileId(companyProfileId))
   throw new ApiError('Select a valid TradeLink company profile.',400);
@@ -180,7 +181,7 @@ export function parseTradeLinkDraftForm(fields,{
  };
  for(const key of ['date','dueDate','customerName','customerContact','referenceNumber','remarks',
   'verifiedBy','verifiedByEmail','approvedBy','approvedByEmail']){
-  if(!approvalFree||!['verifiedBy','verifiedByEmail','approvedBy','approvedByEmail'].includes(key))addText(key);
+  if((!approvalFree&&!singleApproval)||!['verifiedBy','verifiedByEmail','approvedBy','approvedByEmail'].includes(key))addText(key);
  }
  if(type==='quotation')addText('customerAddress');
  const validDocumentDate=value=>!value||/^\d{4}-\d{2}-\d{2}$/.test(value)&&
@@ -355,7 +356,8 @@ export function parseTradeLinkDraftForm(fields,{
    draft.quoteStatus=quoteStatus;
   }
  }
- return validateTradeLinkDraftEnvelope(validateTradeLinkModuleAccountAssignments(draft,{executivePreview,approvalFreePreview:approvalFree}),
+ const routed=singleApproval?applyQuotationApprovalHierarchy(draft,{singleApprovalPreview:true}):draft;
+ return validateTradeLinkDraftEnvelope(validateTradeLinkModuleAccountAssignments(routed,{executivePreview,approvalFreePreview:approvalFree,singleApprovalPreview:singleApproval}),
   {allowUnassignedNumber:true});
 }
 /**
@@ -408,7 +410,7 @@ export function tradeLinkApprovalFreeDraftPreview({executivePreview=false,actorI
 }
 export function prepareTradeLinkDraftCommand(view,fields,{
  documentId=()=>globalThis.crypto?.randomUUID?.(),
- lineId=()=>globalThis.crypto?.randomUUID?.(),executivePreview=false,actorId=''
+ lineId=()=>globalThis.crypto?.randomUUID?.(),executivePreview=false,actorId='',actorEmail=''
 }={}){
  const selected=view?.mode==='edit'?view.selected:null;
  if(view?.mode==='edit'&&(!selected||!validUuid(selected.documentId)||
@@ -421,10 +423,13 @@ export function prepareTradeLinkDraftCommand(view,fields,{
   throw new ApiError('Invalid saved Draft revision.',409);
  const pending=view?.pendingCreateDraft;
  const approvalFreePreview=tradeLinkApprovalFreeDraftPreview({executivePreview,actorId,record:selected?.record});
+ const signedEmail=String(actorEmail||'').trim().toLowerCase();
+ const singleApprovalPreview=selected?.record?.approval_policy===DSENAGAN_MANAGEMENT_SINGLE_POLICY||
+  signedEmail==='dsenagan@watchdogautomation.com.ph'&&(!selected||selected.record.created_by===actorId);
  const draft=parseTradeLinkDraftForm(fields,{
   lineId:index=>pending?.items?.[index]?.id||lineId(index),
-  purpose:'save',executivePreview:executivePreview&&!selected||selected?.record?.approval_policy===GM_SALES_EXEMPT_POLICY,
-  approvalFreePreview
+  purpose:'save',executivePreview:executivePreview&&!selected||selected?.record?.approval_policy===GM_SALES_EXEMPT_POLICY||singleApprovalPreview,
+  approvalFreePreview,singleApprovalPreview
  });
  if(selected){
   const existingContent=selected.record.content||{};
@@ -449,6 +454,7 @@ export function prepareTradeLinkDraftCommand(view,fields,{
   throw new ApiError('A previous save may have succeeded. Refresh All Documents before changing this Draft.',409);
  return {documentId:id,expectedRevision,draft,
   ...(approvalFreePreview&&['quotation','po'].includes(draft.documentType)?{approvalFreePreview:true}:{}),
+  ...(singleApprovalPreview?{singleApprovalPreview:true}:{}),
   pendingCreateDraft:selected?null:pending||draft};
 }
 /** Reconcile a saved record against the authoritative signed bounded list.
@@ -596,10 +602,10 @@ export class TradeLinkDraftWorkspace{
   return this.client.operate({
    documentId,expectedRevision,documentType,action,fromState,reason});
  }
- async save({documentId,expectedRevision=0,draft,initialState='for-approval',reviseApproved=false,approvalFreePreview=false}={}){
+ async save({documentId,expectedRevision=0,draft,initialState='for-approval',reviseApproved=false,approvalFreePreview=false,singleApprovalPreview=false}={}){
   if(!TL03_DOMAIN_WRITES_ENABLED)disabled();
   const operation=expectedRevision===0?'create':reviseApproved?'revise-approved':'update';
-  const payload=validateTradeLinkDraftEnvelope(applyQuotationApprovalHierarchy(draft,{approvalFreePreview}),
+  const payload=validateTradeLinkDraftEnvelope(applyQuotationApprovalHierarchy(draft,{approvalFreePreview,singleApprovalPreview}),
    {allowUnassignedNumber:operation==='create'&&this.automaticNumberingEnabled});
   const id=documentId||globalThis.crypto?.randomUUID?.();
   return this.client.commit({documentId:id,expectedRevision,operation,
@@ -667,8 +673,9 @@ export const TRADELINK_MODULE_ACCOUNT_OPTIONS=Object.freeze({
   approvedBy:Object.freeze(['asenagan@watchdogautomation.com.ph','dsenagan@watchdogautomation.com.ph','amsenagan@watchdogautomation.com.ph'])
  })
 });
-export function validateTradeLinkModuleAccountAssignments(draft,{executivePreview=false,approvalFreePreview=false}={}){
+export function validateTradeLinkModuleAccountAssignments(draft,{executivePreview=false,approvalFreePreview=false,singleApprovalPreview=false}={}){
  if(approvalFreePreview&&['quotation','po'].includes(draft?.documentType))return draft;
+ if(singleApprovalPreview&&draft?.documentType==='quotation')return draft;
  const allowed=TRADELINK_MODULE_ACCOUNT_OPTIONS[draft?.documentType];
  if(!allowed)return draft;
  for(const [field,options] of Object.entries(allowed)){
@@ -735,6 +742,21 @@ function referenceCreator(creatorName,documentSaved=false){
    'Original creator identity is read from the saved document record.':
    'Signed server identity and timestamp are captured on successful save.')+'</small>'+
   '</div></div>';
+}
+function renderSingleManagementApprovalWorkflow(creatorName,documentSaved,actorEmail='',documentId='',workflowState='draft',reviewStages=null){
+ const approver='asenagan@watchdogautomation.com.ph';
+ return '<section id="tl-section-approval" class="tl-reference-approval" aria-label="Verification and approval workflow">'+
+  '<h4>Verification &amp; Approval Workflow</h4>'+referenceCreator(creatorName,documentSaved)+
+  '<div class="tl-reference-approval-stage"><strong>Sales Supervisor approval — Not Required</strong>'+
+   '<p>This quotation requires one Management approval only.</p></div>'+
+  '<div class="tl-reference-approval-stage"><strong>Management approver</strong>'+
+   '<p class="tl-reference-assigned-account">'+escape(approver)+'</p>'+
+   '<input type="hidden" name="approvedBy" value="Management">'+
+   '<input type="hidden" name="approvedByEmail" value="'+escape(approver)+'">'+
+   referenceAssignedPdfStage('approvedByEmail',approver,'Management review','secondary',{
+    actorEmail,documentSaved,documentId,workflowState,
+    reviewedAt:reviewStages?.secondary?.recordedAt||null
+   })+'</div></section>';
 }
 function renderApprovalFreeWorkflow(creatorName,documentSaved){
  return '<section id="tl-section-approval" class="tl-reference-approval" aria-label="Verification and approval workflow">'+
@@ -830,8 +852,12 @@ export function quotationSecondaryOptionsForDocument(documentNumber=''){
 /** Canonicalize the fixed first-stage reviewer, and reject unauthorized second-stage
  * nominees at the signed Draft-save boundary. Actual review and approval
  * authorization continues to be enforced by the backend. */
-export function applyQuotationApprovalHierarchy(draft,{approvalFreePreview=false}={}){
+export function applyQuotationApprovalHierarchy(draft,{approvalFreePreview=false,singleApprovalPreview=false}={}){
  if(draft?.documentType!=='quotation'||approvalFreePreview)return draft;
+ if(singleApprovalPreview){
+  const {verifiedBy,verifiedByEmail,...withoutPrimary}=draft;
+  return {...withoutPrimary,approvedBy:'Management',approvedByEmail:'asenagan@watchdogautomation.com.ph'};
+ }
  const secondaryOptions=quotationSecondaryOptionsForDocument(draft.documentNumber);
  const email=String(draft.approvedByEmail||secondaryOptions[0]).trim().toLowerCase();
  if(!secondaryOptions.includes(email))
@@ -871,6 +897,9 @@ export function quotationReviewControlEligibility({
 function renderQuotationVerification(fieldValue,data,creatorName='',reviewContext={}){
  if(reviewContext.approvalFreePreview)
   return renderApprovalFreeWorkflow(creatorName,reviewContext.documentSaved);
+ if(reviewContext.singleApprovalPreview)
+  return renderSingleManagementApprovalWorkflow(creatorName,reviewContext.documentSaved,
+   reviewContext.actorEmail,reviewContext.documentId,reviewContext.workflowState,reviewContext.reviewStages);
  const {actorEmail='',documentSaved=false,documentId='',workflowState='draft',reviewStages=null,gmPreview=false}=reviewContext;
  const {primary}=QUOTATION_APPROVAL_HIERARCHY;
  const exempt=reviewStages?.approvalPolicy===GM_SALES_EXEMPT_POLICY;
@@ -1380,6 +1409,11 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
  const type=editing?data.documentType:fieldValue('documentType','quotation');
  const approvalFree=['quotation','po'].includes(type)&&tradeLinkApprovalFreeDraftPreview({
   executivePreview:tradeLinkGmApprovalPreview(actorEmail,actorModuleRole),actorId,record:editing?row:null});
+ const singleApproval=type==='quotation'&&(
+  row?.approval_policy===DSENAGAN_MANAGEMENT_SINGLE_POLICY||
+  actorEmail.trim().toLowerCase()==='dsenagan@watchdogautomation.com.ph'&&(!editing||row?.created_by===actorId));
+ if(editing&&row.approval_policy===DSENAGAN_MANAGEMENT_SINGLE_POLICY&&!reviewStages)
+  reviewStages={approvalPolicy:row.approval_policy};
  if(editing&&row.approval_policy===GM_CREATOR_APPROVAL_FREE_POLICY&&!reviewStages)reviewStages={approvalPolicy:row.approval_policy};
  const contactEmailError=type==='quotation'&&
   tradeLinkDraftFieldForError(error)==='customerEmail'?error:'';
@@ -1545,7 +1579,7 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
      '<small>Recovered from the original TradeLink v1.42.0 template. Changes are saved with this document revision. No PDF, approval or document is generated by changing terms locally; eligible saved records remain printable through the existing workflow.</small>'+
     '</label></details>'+
    (type==='quotation'?renderQuotationVerification(fieldValue,data,creatorName,{
-    actorEmail,documentSaved:editing,documentId,workflowState,reviewStages,approvalFreePreview:approvalFree,gmPreview:tradeLinkGmApprovalPreview(actorEmail,actorModuleRole)}):
+    actorEmail,documentSaved:editing,documentId,workflowState,reviewStages,approvalFreePreview:approvalFree,singleApprovalPreview:singleApproval,gmPreview:tradeLinkGmApprovalPreview(actorEmail,actorModuleRole)}):
     renderReferenceModuleWorkflow(type,fieldValue,data,creatorName,{
      actorEmail,documentSaved:editing,documentId,workflowState,reviewStages,approvalFreePreview:approvalFree,gmPreview:tradeLinkGmApprovalPreview(actorEmail,actorModuleRole)}))+
    '<div class="tl-draft-actions">'+
@@ -1554,6 +1588,7 @@ function renderEditor(row,mode,canManage,formValues=null,draftNotice='',error=''
     (editing?'Saved revision '+escape(row?.revision??'—')+
      ' loaded. Changes remain local until Save Changes.':
      approvalFree?'Not saved. Save requests approval-free completion; choose Draft explicitly when needed.':
+      singleApproval?'Not saved. One Management approval by asenagan is required. Choose Draft explicitly when needed.':
       'Not saved. Save creates a For Approval document; choose Draft explicitly when needed.')+'</p>'+
    renderTradeLinkDraftLocalSummary(type)+
   '</form></div></section>';
