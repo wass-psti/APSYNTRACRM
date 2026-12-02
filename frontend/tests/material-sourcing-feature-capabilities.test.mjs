@@ -22,6 +22,14 @@ test('all five MRH roles preserve the backend request capabilities without treat
   assert.equal(features.canImportMaterials,role==='ADMIN');
   assert.equal(features.canBatchOperations,role==='ADMIN');
   assert.equal(features.canArchiveRestore,true);
+  assert.equal(features.canCreateRequests,capabilities.includes('create'));
+  assert.equal(features.canEditRequests,capabilities.includes('edit'));
+  assert.equal(features.canApproveRequests,capabilities.includes('approve'));
+  assert.equal(features.canRejectRequests,capabilities.includes('reject'));
+  assert.equal(features.canReleaseRequests,capabilities.includes('release'));
+  assert.equal(features.canComment,capabilities.includes('comment'));
+  assert.equal(features.canAttach,capabilities.includes('attach'));
+  assert.equal(features.canAdministerMRH,capabilities.includes('admin'));
   assert.deepEqual(features.capabilities,capabilities);
  }
 });
