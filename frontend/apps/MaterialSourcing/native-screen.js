@@ -154,9 +154,12 @@ export function renderNativeMaterialSourcing(detail,filters={},now=new Date(),op
   '<header class="ms-native-header"><div class="ms-native-brand"><span class="ms-native-logo" aria-hidden="true">◈</span><div><span class="ms-native-eyebrow">PROCUREMENT WORKSPACE</span><h2>Material Sourcing</h2><p>Materials, supplier pricing and procurement tracking</p></div></div>'+
   '<div class="ms-native-header-actions">'+(adding?'':'<button type="button" class="secondary" data-action="refresh-board" aria-label="Refresh Material Sourcing">↻ Refresh</button>')+'</div></header>'+
   '<div class="ms-native-body"><details class="ms-native-metrics-panel" open><summary><span>Key metrics</span><small>Current sourcing overview</small></summary><div class="ms-native-metrics">'+
-  card(heading,fmt(all.length),'◇')+(features.canViewCommercial?card('Total buying (PHP)','—','₱','Current complete pricing only',null,'buying'):'')+
+  card(heading,fmt(all.length),'◇')+
+  (features.canViewCommercial?card('Total buying (PHP)','—','₱','Current complete pricing only',null,'buying'):'')+
   card('Local',fmt(local),'L','',metricFilter('Local'))+card('Import',fmt(imported),'◎','',metricFilter('Import'))+
-  (features.canViewCommercial?card(automatic?'USD / PHP':'Captured USD rate','—','+
+  (features.canViewCommercial?
+   card(automatic?'USD / PHP':'Captured USD rate','—','$',automatic?'FOREX board':'Provider reference',null,'usd')+
+   card(automatic?'EUR / PHP':'Captured EUR rate','—','€',automatic?'FOREX board':'Provider reference',null,'eur'):'')+
   sourceDistribution(local,imported,unknown)+'</div></details>'+
   (features.canViewCommercial?'<div class="ms-native-rates"><span class="ms-native-rates-label">⇄ FOREX reference</span><small data-ms-fx-summary>Latest FOREX board rates have not loaded.</small></div>':'')+
   (adding||automatic||ordinaryOnly?'':'<section class="ms-native-surface" aria-label="Authoritative financial totals"><div class="ms-native-header-actions"><button type="button" class="secondary" data-action="mrh-native-pricing">Refresh pricing</button><span role="status" data-ms-pricing-status>Financial data not loaded.</span></div><p data-ms-coverage>Financial coverage not loaded.</p><div class="ms-native-metrics">'+card('Total shipping (PHP)','—','₱','',null,'shipping')+card('Total landed (PHP)','—','₱','',null,'landed')+card('Total selling (VAT-in)','—','₱','',null,'sellingVatIn')+'</div></section>')+
