@@ -47,8 +47,13 @@ BEGIN
  SET LOCAL ROLE authenticated;
  receipt:=public.tl03_document_create(board,doc,payload,'for-approval');
  IF receipt->>'state'<>'for-approval' OR receipt->>'revision'<>'1'
-  OR receipt->>'documentId'<>doc::text
+  OR receipt->>'documentId'<>doc::text OR receipt->>'boardItemId' IS NULL
  THEN RAISE EXCEPTION 'Single-review quotation was not saved pending approval: %',receipt; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.work_board_items i
+  JOIN public.tradelink_documents d ON d.board_item_id=i.id
+  WHERE d.id=doc AND i.id=(receipt->>'boardItemId')::uuid
+   AND i.board_id=board AND i.title=d.document_number AND i.archived_at IS NULL)
+ THEN RAISE EXCEPTION 'Current shared-save Board projection was not preserved'; END IF;
  RESET ROLE;
 
  -- The excluded aacsenagan account cannot record either stage.
