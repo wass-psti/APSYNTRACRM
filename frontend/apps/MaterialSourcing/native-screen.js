@@ -62,9 +62,8 @@ const accountName=value=>typeof value==='string'&&value.trim()?value.trim():null
 function rowMarkup(record,overdue,canArchive,automatic=false,creatorId=null,creatorName=null,ordinaryOnly=false,canViewCommercial=!ordinaryOnly,canViewProcurement=!ordinaryOnly){
  return '<tr data-ms-item="'+escape(record.id)+'">'+(ordinaryOnly?nativeColumns.filter(([,,kind])=>kind==='identity'||kind==='public'):automatic?operationalColumns:nativeColumns).map(([key,,kind])=>{
   if(key==='name'){
-   const readActions=!canViewCommercial?'':automatic?'<span hidden data-ms-auto-commercial data-id="'+escape(record.id)+'"></span>':
-    '<button type="button" class="ms-native-read" data-action="mrh-native-commercial" data-id="'+escape(record.id)+'" aria-label="Load commercial values for '+escape(record.name)+'">Load costs</button>'+
-    '<button type="button" class="ms-native-read" data-action="mrh-native-procurement" data-id="'+escape(record.id)+'" data-material="'+escape(record.name)+'" aria-label="Open procurement for '+escape(record.name)+'">RFQ &amp; procurement</button>';
+   const readActions=(canViewCommercial?(automatic?'<span hidden data-ms-auto-commercial data-id="'+escape(record.id)+'"></span>':'<button type="button" class="ms-native-read" data-action="mrh-native-commercial" data-id="'+escape(record.id)+'" aria-label="Load commercial values for '+escape(record.name)+'">Load costs</button>'):'')+
+    (canViewProcurement?'<button type="button" class="ms-native-read" data-action="mrh-native-procurement" data-id="'+escape(record.id)+'" data-material="'+escape(record.name)+'" aria-label="Open procurement for '+escape(record.name)+'">RFQ &amp; procurement</button>':'');
    return '<td data-ms-col="name" class="ms-native-item-cell" data-ms-sort="'+escape(record.name)+'">'+
     '<div class="ms-native-item-main"><span class="ms-native-item-marker" aria-hidden="true"></span><div class="ms-native-item-copy">'+
     '<button type="button" class="mrh-part-link" data-action="board-item-detail" data-id="'+escape(record.id)+'">'+escape(record.name)+'</button>'+
