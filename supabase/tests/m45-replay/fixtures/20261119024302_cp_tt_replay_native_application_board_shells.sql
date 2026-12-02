@@ -184,6 +184,41 @@ VALUES
 ('223e314a-d83a-4745-8a81-b148e717b9f8','8219a2a9-be85-479e-af0c-e4a399495f58','col_c15033dc1a874aa9bd96348e28faee42','Charter Status','status',NULL,6,true,false,'{"labels":[{"id":"status_3552a178172ba2c296a4","name":"Not started","color":"#7f8a9a","active":true,"position":0,"description":""},{"id":"status_9214b4e4460fcdb9f3a3","name":"In progress","color":"#4f7df3","active":true,"position":1,"description":""},{"id":"status_61326117ed4a9ddf3f75","name":"Blocked","color":"#e64f70","active":true,"position":2,"description":""},{"id":"status_6b2ded51d81a4403d8a4","name":"Done","color":"#23b784","active":true,"position":3,"description":""}],"default_label_id":"status_3552a178172ba2c296a4"}'::jsonb,'10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','2026-10-30T05:40:12.685013+00:00','2026-10-30T06:11:23.195561+00:00'),
 ('5d3e5c4b-c7b1-4fa4-b7ff-886e0d432277','8219a2a9-be85-479e-af0c-e4a399495f58','col_7ba1df9619ac488ba68f128ee9aab8dd','Vessel Ref','text',NULL,7,true,false,'{}'::jsonb,'10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','2026-10-30T05:40:12.685013+00:00','2026-10-30T06:11:23.195561+00:00');
 
+-- Temporary prerequisite for the intervening historical TradeLink projection
+-- verification migration. The helper is removed again before the registered
+-- shared-document migration creates it with its production grants.
+CREATE FUNCTION private.tl03_can_view_documents(p_board_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
+AS $view$
+DECLARE
+ v_actor uuid:=auth.uid();
+BEGIN
+ IF v_actor IS NULL
+  OR p_board_id IS DISTINCT FROM '264ca40d-6e4a-4e4f-97e6-3bd77c97cd88'::uuid
+  OR private.wm_board_config_session_active() IS DISTINCT FROM TRUE
+  OR public.has_module_access('tradelink',v_actor) IS DISTINCT FROM TRUE
+ THEN
+  RETURN false;
+ END IF;
+
+ RETURN EXISTS(
+  SELECT 1
+  FROM auth.users u
+  JOIN public.profiles p ON p.id=u.id
+  JOIN public.work_boards b ON b.id=p_board_id
+  JOIN public.workspace_members wm
+   ON wm.user_id=v_actor AND wm.workspace_id=b.workspace_id AND wm.active IS TRUE
+  WHERE u.id=v_actor AND u.email_confirmed_at IS NOT NULL
+   AND p.status='active'
+   AND b.workspace_id=public.current_workspace_id(v_actor)
+   AND b.name='TradeLink' AND b.status='active'
+   AND b.archived_at IS NULL AND b.trashed_at IS NULL
+   AND b.description LIKE '[APSYNTRA:MODULE:tradelink:v1]%'
+ );
+END;
+$view$;
+
 DO $native_board_postflight$
 BEGIN
  IF (SELECT count(*) FROM public.work_boards WHERE id='e761b849-f144-4ad2-a418-af9e68b5cc58'::uuid AND workspace_id='00000000-0000-4000-8000-000000000001'::uuid AND name='Toolbox Issues' AND description LIKE '[APSYNTRA:MODULE:toolbox:v1]%' AND status='active' AND archived_at IS NULL AND trashed_at IS NULL)<>1
