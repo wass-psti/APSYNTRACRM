@@ -216,6 +216,7 @@ function createWorkdir() {
     '',
     '[db]',
     'major_version = 17',
+    'port = 55432',
     '',
     '[db.migrations]',
     'enabled = true',
