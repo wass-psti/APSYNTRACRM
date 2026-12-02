@@ -63,6 +63,9 @@ test('role-aware toolbar exposes discoverable actions without crossing existing 
  const addAction=app.slice(addStart,addEnd<0?undefined:addEnd);
  assert.match(addAction,/state\.mrhAddView=name==='mrh-add-view'/);
  assert.doesNotMatch(addAction,/ordinaryMaterialEntry/);
+ assert.match(app,/materialSourcingFeatureProjection\(\)\.canBatchOperations===true/);
+ assert.match(app,/materialSourcingFeatureProjection\(\)\.canImportMaterials===true/);
+ assert.match(app,/materialSourcingFeatureProjection\(\)\.canArchiveRestore===true/);
 
  const caps={
   ADMIN:['view','create','edit','approve','reject','release','comment','attach','admin'],
