@@ -33,17 +33,17 @@ The `create` capability above concerns Material Request Hub request records. It 
 - If the existing creation contract is not satisfied, Add Material opens the existing explanatory read-only state rather than an editable form or a misleading hidden action.
 - Bulk Import and Batch Operations remain available only when the existing ADMIN plus board EDIT requirements are satisfied.
 - Archive/Restore follows existing board EDIT eligibility and does not acquire an unnecessary MRH ADMIN requirement.
-- Commercial, RFQ/procurement and Supplier/PO reference controls remain tied to their existing board VIEW contracts.
+- Commercial cost reads, RFQ/procurement row actions, and Supplier/PO reference controls use their separate projected capabilities, each tied to the existing board VIEW contract. The RFQ/procurement row action remains visible in the automatic full-board renderer.
 - Search, public-field filters, public CSV export, sorting, refresh and read-only material details remain available on the ordinary-entry route.
 - The role and capability projection is refreshed from the signed bootstrap on each native-entry load; no local role cache is introduced.
 
 ## Production inventory baseline
 
-Read-only production inspection before implementation returned 40 active, enabled MRH memberships: 2 ADMIN and 38 REQUESTOR. APPROVER, WAREHOUSE and VIEWER had no active assignments. This checkpoint does not create assignments or promote users.
+Read-only production inspection before implementation returned 40 active, enabled MRH memberships: 2 ADMIN and 38 REQUESTOR. APPROVER, WAREHOUSE and VIEWER had no active assignments. Session inspection found active sessions for the two assigned roles. Signed-session function probes confirmed the selected ADMIN account's existing board VIEW/EDIT and ADMIN MRH capabilities, while the selected REQUESTOR account's ordinary entry has no board VIEW/EDIT. This checkpoint does not create assignments or promote users.
 
 ## Acceptance tests
 
-1. Exercise ADMIN, REQUESTOR, APPROVER, WAREHOUSE and VIEWER capability projections.
+1. Exercise ADMIN, REQUESTOR, APPROVER, WAREHOUSE and VIEWER capability projections using disposable signed-entry fixtures, including the ordinary route.
 2. Verify ordinary-entry Add Material discoverability without rendering a submit form or exposing board-edit actions.
 3. Verify full-board ADMIN plus EDIT retains Add Material, import, batch, archive/restore and procurement presentation.
 4. Verify non-ADMIN board editors do not receive material creation, import or batch controls merely because their MRH role has a request-level `create` capability.
