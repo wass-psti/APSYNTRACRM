@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {readMaterialSourcingEntry,ordinaryMaterialEntry} from '../apps/MaterialSourcing/native-entry.js';
 import {renderNativeMaterialSourcing} from '../apps/MaterialSourcing/native-screen.js';
+import {projectMaterialSourcingFeatures} from '../apps/MaterialSourcing/feature-capabilities.js';
 import {materialTrackerRows,materialTrackerPublicCsv,filterMaterialTrackerRows} from '../material-sourcing-tracker.js';
 import {MATERIAL_SOURCING_BOARD_ID as boardId,MATERIAL_SOURCING_GROUP as group} from '../material-sourcing-schema-plan.js';
 import {WORK_MANAGEMENT_WORKSPACE_ID as workspaceId} from '../workspace-identity.js';
@@ -15,7 +16,17 @@ const page=(n,overrides={})=>({contract:'mrh-native-ordinary-v1',userId,workspac
 function setup(pages){
  const auth={isSignedIn:true,userId,accessToken:'signed-test-token'};
  const calls=[];let fullCalls=0;
- const opts={auth,userId,workspaceId,api:{rpc:async(name,args)=>{calls.push({name,args});const result=pages.shift();if(result instanceof Error)throw result;return result;}},readFullBoard:async()=>{fullCalls++;return {board:page(1).board,items:[row(1)],columns:[],groups:[],values:[]};}};
+ const capabilities={ADMIN:['view','create','edit','approve','reject','release','comment','attach','admin'],
+  REQUESTOR:['view','create','edit','comment','attach'],APPROVER:['view','approve','reject','comment','attach'],
+  WAREHOUSE:['view','release','comment','attach'],VIEWER:['view']};
+ const opts={auth,userId,workspaceId,api:{rpc:async(name,args)=>{
+  calls.push({name,args});
+  if(name==='material_request_hub_bootstrap'){
+   const role=String(pages[0]?.role||'REQUESTOR').toUpperCase();
+   return {workspaceId,role,capabilities:capabilities[role]};
+  }
+  const result=pages.shift();if(result instanceof Error)throw result;return result;
+ }},readFullBoard:async()=>{fullCalls++;return {board:page(1).board,items:[row(1)],columns:[],groups:[],values:[]};}};
  return {opts,calls,auth,fullCalls:()=>fullCalls};
 }
 test('ordinary signed entry uses only dedicated pages and preserves archive, sorting inputs and public export',async()=>{
@@ -23,21 +34,96 @@ test('ordinary signed entry uses only dedicated pages and preserves archive, sor
  const detail=await readMaterialSourcingEntry(s.opts);
  assert.equal(ordinaryMaterialEntry(detail),true);
  assert.equal(s.fullCalls(),0);
- assert.deepEqual(s.calls.map(c=>c.name),['mrh_native_ordinary_page','mrh_native_ordinary_page']);
- assert.deepEqual(s.calls[1].args,{p_after_position:1,p_after_id:id(1),p_limit:200});
+ assert.deepEqual(s.calls.map(c=>c.name),['mrh_native_ordinary_page','material_request_hub_bootstrap','mrh_native_ordinary_page']);
+ assert.deepEqual(s.calls[2].args,{p_after_position:1,p_after_id:id(1),p_limit:200});
+ assert.equal(detail.materialRole,'REQUESTOR');
+ assert.deepEqual(detail.materialCapabilities,['view','create','edit','comment','attach']);
+ assert.equal(detail.materialBoardView,false);
  assert.deepEqual(detail.items.map(i=>i.id),[id(1),id(2)]);
  const rows=materialTrackerRows(detail);assert.equal(rows.length,1);
  assert.equal(rows[0].quantity,'1');assert.equal(filterMaterialTrackerRows(rows,{search:'Part 1'}).length,1);
  const csv=materialTrackerPublicCsv(rows);assert.match(csv,/Part 1/);assert.doesNotMatch(csv,/Part 2|Buying price/);
- const html=renderNativeMaterialSourcing(detail,{},new Date(),{workspaceId,ordinaryOnly:true,automatic:true,canCreate:true,view:'add'});
+ const features=projectMaterialSourcingFeatures({role:detail.materialRole,capabilities:detail.materialCapabilities,boardView:false,boardEdit:false});
+ const html=renderNativeMaterialSourcing(detail,{},new Date(),{workspaceId,ordinaryOnly:true,automatic:true,featureCapabilities:features,view:'list'});
  assert.match(html,/Material Sourcing/);assert.match(html,/Part 1/);assert.match(html,/Archived materials \(1\)/);
  assert.match(html,/data-action="mrh-native-sort"/);assert.match(html,/data-action="mrh-export-csv"/);
- assert.doesNotMatch(html,/data-ms-auto-commercial|data-ms-commercial=|data-ms-derived=|data-action="mrh-add-view"|data-action="mrh-native-(?:import|batch|restore|archive|procurement-references)"/);
+ assert.match(html,/data-action="mrh-add-view"/);
+ assert.doesNotMatch(html,/data-ms-auto-commercial|data-ms-commercial=|data-ms-derived=|data-action="mrh-native-(?:import|batch|restore|archive|procurement-references)"/);
+ const add=renderNativeMaterialSourcing(detail,{},new Date(),{workspaceId,ordinaryOnly:true,automatic:true,featureCapabilities:features,view:'add'});
+ assert.match(add,/mrh-add-unavailable/);assert.match(add,/Add Material/);
+ assert.doesNotMatch(add,/id="mrh-add-material-form"|data-mrh-add-submit/);
+});
+test('ordinary native entry is not blocked by an absent optional MRH domain role',async()=>{
+ const s=setup([page(1),page(2)]);
+ const original=s.opts.api.rpc;
+ s.opts.api.rpc=async(name,args)=>{
+  if(name==='material_request_hub_bootstrap')throw Object.assign(new Error('domain role not assigned'),{status:403});
+  return original(name,args);
+ };
+ const detail=await readMaterialSourcingEntry(s.opts);
+ assert.equal(detail.materialEntryMode,'ordinary');
+ assert.equal(detail.materialRole,null);
+ assert.deepEqual(detail.materialCapabilities,[]);
+ assert.equal(detail.materialBoardView,false);
+ assert.equal(s.fullCalls(),0);
+ const features=projectMaterialSourcingFeatures({role:detail.materialRole,capabilities:detail.materialCapabilities,boardView:false,boardEdit:false});
+ assert.equal(features.canViewMaterials,false);
+ assert.equal(features.canOpenAddMaterial,false);
+ assert.equal(features.canCreateMaterial,false);
+ assert.equal(features.canViewCommercial,false);
+});
+test('board-only viewers retain full-board access when no MRH domain role is assigned',async()=>{
+ const s=setup([page(1,{boardView:true}),page(1,{boardView:true})]);
+ const original=s.opts.api.rpc;
+ s.opts.api.rpc=async(name,args)=>{
+  if(name==='material_request_hub_bootstrap')throw Object.assign(new Error('domain role not assigned'),{status:403});
+  return original(name,args);
+ };
+ const detail=await readMaterialSourcingEntry(s.opts);
+ assert.equal(detail.materialEntryMode,'board');
+ assert.equal(detail.materialRole,null);
+ assert.deepEqual(detail.materialCapabilities,[]);
+ assert.equal(detail.materialBoardView,true);
+ assert.equal(s.fullCalls(),1);
+ const features=projectMaterialSourcingFeatures({role:detail.materialRole,capabilities:detail.materialCapabilities,boardView:true,boardEdit:true});
+ assert.equal(features.canOpenAddMaterial,true);
+ assert.equal(features.canCreateMaterial,false);
+ assert.equal(features.canImportMaterials,false);
+ assert.equal(features.canBatchOperations,true);
+ assert.equal(features.canArchiveRestore,true);
+ assert.equal(features.canViewCommercial,true);
+ assert.equal(features.canViewProcurement,true);
+});
+test('all five disposable MRH roles preserve their signed domain role and feature projection',async()=>{
+ const expected={
+  ADMIN:['view','create','edit','approve','reject','release','comment','attach','admin'],
+  REQUESTOR:['view','create','edit','comment','attach'],
+  APPROVER:['view','approve','reject','comment','attach'],
+  WAREHOUSE:['view','release','comment','attach'],
+  VIEWER:['view']
+ };
+ for(const [role,capabilities] of Object.entries(expected)){
+  const s=setup([page(1,{role}),page(2,{role})]);
+  const detail=await readMaterialSourcingEntry(s.opts);
+  assert.equal(detail.materialRole,role);
+  assert.deepEqual(detail.materialCapabilities,capabilities);
+  assert.equal(detail.materialEntryMode,'ordinary');
+  assert.equal(s.fullCalls(),0);
+  const features=projectMaterialSourcingFeatures({role:detail.materialRole,capabilities:detail.materialCapabilities,boardView:false,boardEdit:false});
+  assert.equal(features.canOpenAddMaterial,true);
+  assert.equal(features.canCreateMaterial,false);
+  assert.equal(features.canImportMaterials,false);
+  assert.equal(features.canBatchOperations,false);
+  assert.equal(features.canArchiveRestore,false);
+  assert.equal(features.canViewCommercial,false);
+  assert.equal(features.canViewProcurement,false);
+ }
 });
 test('existing board viewers use full path only after native entitlement, with fresh receipt',async()=>{
  const s=setup([page(1,{boardView:true}),page(1,{boardView:true})]);
  const detail=await readMaterialSourcingEntry(s.opts);
- assert.equal(detail.materialEntryMode,'board');assert.equal(s.fullCalls(),1);assert.equal(s.calls.length,2);
+ assert.equal(detail.materialEntryMode,'board');assert.equal(detail.materialRole,'REQUESTOR');
+ assert.equal(detail.materialBoardView,true);assert.equal(s.fullCalls(),1);assert.equal(s.calls.length,3);
 });
 test('revocation never falls back to a generic board grant',async()=>{
  const failure=Object.assign(new Error('denied'),{status:403});

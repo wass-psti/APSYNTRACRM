@@ -505,7 +505,8 @@ try{
  },{detail:fixture(),workspaceId,userId,boardId});
  const operational=page.locator('#operational-pricing-fixture'),opSave=operational.locator('[data-pricing-save]');
  await page.waitForFunction(()=>document.querySelector('#operational-pricing-fixture [data-pricing-field="usd"]')?.value==='64.25000000');
- check(await page.locator('.ms-native-sourcing [data-action="mrh-native-pricing"],.ms-native-sourcing [data-action="mrh-native-commercial"],.ms-native-sourcing [data-action="mrh-native-procurement"]').count()===0,'operational list removes manual controls');
+ check(await page.locator('.ms-native-sourcing [data-action="mrh-native-pricing"],.ms-native-sourcing [data-action="mrh-native-commercial"]').count()===0,'operational list removes manual pricing and commercial controls');
+ check(await page.locator('.ms-native-sourcing [data-action="mrh-native-procurement"]').count()>0,'operational list retains the existing RFQ and procurement action');
  check(await page.locator('.ms-native-sourcing [aria-label="Authoritative financial totals"],.ms-native-sourcing [data-ms-coverage],.ms-native-sourcing [data-ms-financial-value="shipping"],.ms-native-sourcing [data-ms-financial-value="landed"],.ms-native-sourcing [data-ms-financial-value="sellingVatIn"]').count()===0,'operational list omits redundant pricing summary');
  check(await page.locator('.ms-native-sourcing th[data-ms-col="selling"],.ms-native-sourcing th[data-ms-col="vatIn"]').count()===2,'operational calculated selling columns');
  check(await page.locator('.ms-native-sourcing [data-ms-col="legacySelling"]').count()===0,'operational table does not confuse legacy manual price with calculated price');
