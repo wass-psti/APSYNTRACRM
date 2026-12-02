@@ -657,10 +657,10 @@ test('OT table preserves the submitted reason in its own column before Requested
   assert.ok(position>previous,'Missing or misordered OT column: '+token);
   previous=position;
  }
- assert.ok(html.includes('class="tt-ot-reference-reason">&lt;b&gt;Urgent site inspection&lt;/b&gt; &amp; equipment follow-up</div>'));
+ assert.ok(html.includes('class="tt-ot-reference-reason"><small>Reason</small><span>&lt;b&gt;Urgent site inspection&lt;/b&gt; &amp; equipment follow-up</span></div>'));
  assert.doesNotMatch(html,/<b>Urgent site inspection/);
  assert.match(html,/class="tt-ot-reference-filer"/);
  assert.match(html,/class="tt-ot-reference-reviewer"/);
  const missingReason=renderTimeTrackerOvertime({requests:[{...rows[0],task:''}],now});
- assert.ok(missingReason.includes('class="tt-ot-reference-reason">—</div>'));
+ assert.ok(missingReason.includes('class="tt-ot-reference-reason"><small>Reason</small><span>—</span></div>'));
 });
