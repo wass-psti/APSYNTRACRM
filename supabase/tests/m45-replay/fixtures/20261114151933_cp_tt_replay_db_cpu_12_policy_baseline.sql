@@ -196,7 +196,7 @@ BEGIN
     ) AND policyname='cp1612ab_source_read_ws'
     AND roles=ARRAY['watchdog_board_runtime']::name[]
     AND cmd='SELECT' AND permissive='PERMISSIVE'
-    AND qual LIKE '%current_setting(''watchdog.workspace_id''%')
+    AND qual LIKE '%current_setting(''watchdog.workspace_id''%'
   ) OR (schemaname='watchdog_board' AND (
       (tablename='attachments' AND policyname='cp161_files_ws')
       OR (tablename='audit_events' AND policyname='cp161_audit_ws')
