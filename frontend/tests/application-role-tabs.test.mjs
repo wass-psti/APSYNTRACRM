@@ -90,7 +90,8 @@ test('CRM shell replaces both global placement points with an application-local 
   assert.match(app, /ArrowLeft.*ArrowRight.*Home.*End/);
 
   assert.doesNotMatch(app, /function syncNativeLocalRoleButton\(/);
-  assert.doesNotMatch(app, /data-local-role-section/);
+  assert.doesNotMatch(app, /section\.dataset\.localRoleSection=roleModule/);
+  assert.match(app, /querySelector\('\[data-local-role-section\]'\)\?\.remove/);
   assert.doesNotMatch(app, /syncNativeLocalRoleButton\(/);
 });
 
