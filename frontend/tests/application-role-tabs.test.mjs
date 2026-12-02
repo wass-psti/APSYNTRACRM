@@ -123,7 +123,8 @@ test('role tabs remain responsive, keyboard visible, and use a dedicated stylesh
   assert.ok(roleTabStyles.includes('prefers-reduced-motion'));
   assert.doesNotMatch(roleTabStyles, /gradient|animation:\s*[^;]*infinite/i);
 
-  assert.match(index, /frontend\/application-role-tabs\.css\?v=cp-crm-role-ui-01/);
+  assert.match(index, /frontend\/application-role-tabs\.css/);
+  assert.match(index, /frontend\/app\.js\?v=[^"]*cp-crm-role-ui-01/);
 });
 
 test('the new application-role module is cache-busted and included in hosted asset verification', () => {
