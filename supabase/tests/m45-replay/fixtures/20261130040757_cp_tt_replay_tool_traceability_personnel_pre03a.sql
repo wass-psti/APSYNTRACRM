@@ -48,10 +48,9 @@ END;$function$;
 
 DO $personnel_postflight$
 BEGIN
- IF md5(prosrc) IS DISTINCT FROM 'b88874970f716e30bb6ae3add17219b2'
- FROM pg_proc
- WHERE oid='public.tool_traceability_personnel_manage_v2(uuid,text,text,text,text,boolean,bigint)'::regprocedure
- THEN
+ IF (SELECT md5(prosrc) FROM pg_proc
+     WHERE oid='public.tool_traceability_personnel_manage_v2(uuid,text,text,text,text,boolean,bigint)'::regprocedure)
+    IS DISTINCT FROM 'b88874970f716e30bb6ae3add17219b2' THEN
   RAISE EXCEPTION 'Tool Traceability personnel pre-03A function fingerprint mismatch';
  END IF;
 END;
