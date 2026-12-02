@@ -54,7 +54,7 @@ BEGIN
  END IF;
  RETURN new;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.ensure_default_workspace_membership()
  RETURNS trigger
@@ -73,7 +73,7 @@ BEGIN
  ON CONFLICT(workspace_id,user_id) DO UPDATE SET active=true;
  RETURN new;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.sync_profile_email_verification()
  RETURNS trigger
@@ -89,7 +89,7 @@ begin
   where id = new.id;
   return new;
 end;
-$function$
+$function$;
 
 DO $historical_postflight$
 BEGIN
