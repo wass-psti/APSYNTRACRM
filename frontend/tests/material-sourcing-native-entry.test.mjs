@@ -84,3 +84,16 @@ test('application integration uses the independent entry contract for initial, e
  assert.match(app,/if\(boardId===MATERIAL_SOURCING_BOARD_ID&&tab==='sourcing'\)return refreshMaterialSourcingView\(\)/);
  assert.match(app,/ordinaryMaterialEntry\(state.board\)\|\|\(!force/);
 });
+
+test('signed MRH bootstrap must match the native-entry role and workspace',async()=>{
+ const mismatch=setup([page(1)]);
+ const original=mismatch.opts.api.rpc;
+ mismatch.opts.api.rpc=async(name,args)=>{
+  if(name==='material_request_hub_bootstrap')return {workspaceId,role:'ADMIN',capabilities:['view','create','edit','approve','reject','release','comment','attach','admin']};
+  return original(name,args);
+ };
+ await assert.rejects(readMaterialSourcingEntry(mismatch.opts),/incomplete or changed/);
+ assert.equal(mismatch.fullCalls(),0);
+ const changed=setup([page(1),page(2,{role:'APPROVER'})]);
+ await assert.rejects(readMaterialSourcingEntry(changed.opts),/incomplete or changed/);
+});
