@@ -2412,7 +2412,7 @@ function mountSourcingOperationalReads(force=false,pricingOnly=false){
  const host=root.querySelector('.ms-native-sourcing');
  if(!host||state.mrhAddView||state.tab!=='sourcing')return;
  const snapshot={boardId:state.boardId,workspaceId:state.context?.workspace_id,userId:auth.userId};
- const requestCurrent=()=>host.isConnected&&auth.isSignedIn&&auth.userId===snapshot.userId&&
+ const requestCurrent=()=>host.isConnected&&state.view==='board'&&auth.isSignedIn&&auth.userId===snapshot.userId&&
   state.context?.user_id===snapshot.userId&&state.context?.workspace_id===snapshot.workspaceId&&
   state.boardId===snapshot.boardId&&state.tab==='sourcing'&&!state.workspaceTransitionPending;
  mountMaterialRequestLifecycle(host,{api:db,auth,workspaceId:snapshot.workspaceId,
