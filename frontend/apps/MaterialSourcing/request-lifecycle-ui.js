@@ -54,7 +54,7 @@ export function createRequestLifecycleClient({api,workspaceId,userId,role,capabi
   async update(request,fields){
    if(!capabilities.canEdit)fail('Request editing is not available for this role.',403);
    if(!request||(!own(request,userId)&&String(role).toUpperCase()!=='ADMIN'))fail('Only your eligible requests can be edited.',403);
-   if(!['pending','rejected'].includes(statusValue(request.approvalStatus))||request.releasedDate)fail('This request is no longer editable.',409);
+   if(String(role).toUpperCase()!=='ADMIN'&&(!['pending','rejected'].includes(statusValue(request.approvalStatus))||request.releasedDate))fail('This request is no longer editable.',409);
    return call('material_request_hub_update_request',{p_request_id:getRequestId(request.id),p_fields:normalizeFields(fields),p_expected_version:versionOf(request)});
   },
   async approve(request){
@@ -142,7 +142,8 @@ function renderRequestCard(request,capabilities){
   '<button type="button" data-ms-request-action="open" data-request-id="'+esc(request.id)+'">View details</button></article>';
 }
 function renderRequestDetail(request,capabilities,userId,role){
- const status=statusValue(request.approvalStatus),canEdit=capabilities.canEdit&&(own(request,userId)||String(role).toUpperCase()==='ADMIN')&&['pending','rejected'].includes(status)&&!request.releasedDate;
+ const status=statusValue(request.approvalStatus),isAdmin=String(role).toUpperCase()==='ADMIN';
+ const canEdit=capabilities.canEdit&&(isAdmin||(own(request,userId)&&['pending','rejected'].includes(status)&&!request.releasedDate));
  return '<div class="ms-request-detail"><button type="button" data-ms-request-action="back">← Back to requests</button>'+
   '<h3>'+esc(request.name)+'</h3><p><span class="ms-request-status '+status+'">'+statusLabel(status)+'</span> · Version '+esc(request.version)+'</p>'+
   '<dl><dt>Request ID</dt><dd>'+esc(request.id)+'</dd><dt>Requestor</dt><dd>'+esc(request.creator?.name||'—')+'</dd>'+
