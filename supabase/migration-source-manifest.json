@@ -2695,6 +2695,13 @@
       "file": "20261202000000_cp_tt_ot_separate_actor_attribution.sql",
       "bytes": 1287,
       "sha256": "f76c3924a3cdb9a317a5cd630c068e673e540138cc6e7e57ab2360a9bf561f51"
+    },
+    {
+      "version": "20261202110000",
+      "name": "cp_tl_account_approval_01",
+      "file": "20261202110000_cp_tl_account_approval_01.sql",
+      "bytes": 37873,
+      "sha256": "25df4c5069867facaedbeb35416b9481407690bf65a15a769ed5be18ebda8ba8"
     }
   ],
   "applied_only": [
