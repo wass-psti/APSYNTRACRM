@@ -2281,6 +2281,13 @@ function timeTrackerOjtAdminScope(){
   state.view!=='board'||state.tab!=='attendance'||state.ttView!=='employees')return null;
  return {userId:a.userId,workspaceId:a.workspaceId,boardId:a.boardId};
 }
+function decideInternOvertime(request,decision){
+ const {boardId,userId,workspaceId}=state.ttAttendance.access;
+ return timeTrackerOjt.perform({boardId,userId,workspaceId},'timetracker_ojt_decide_ot',{
+  p_request_id:request.id.slice(4),p_expected_status:request.status,
+  p_expected_at:request.decidedAt,p_decision:decision
+ });
+}
 function timeTrackerDisplaySnapshot(){
  if(!isSharedOjtActor())return state.ttAttendance;
  return projectTimeTrackerOjtView(state.ttAttendance,state.ttOjtSelected,state.ttOjtSnapshot);
@@ -5833,7 +5840,13 @@ async function saveTimeTrackerAdminEditor(form){
   state.ttLogAdminBusy=true;state.ttLogAdminError='';render();
   try{
    let receipt;
-   if(entry.status==='active'){
+   if(entry.employeeType==='intern'){
+    editor.requestId=editor.requestId||crypto.randomUUID();
+    receipt=await timeTrackerOjt.perform({boardId,userId:editor.actorId,workspaceId:editor.workspaceId},'timetracker_ojt_manual_attendance',{
+     p_intern_id:entry.employeeId,p_record_id:editor.requestId,p_clock_in:entry.clockInAt,p_clock_out:entry.clockOutAt,
+     p_location:entry.location,p_note:entry.workNote,p_reason:entry.reason
+    });
+   }else if(entry.status==='active'){
     if(editor.capability?.activeReady!==true)
      throw Error('Regular employee auto clock-out is not active. Today’s manual clock-in is unavailable.');
     receipt=await timeTracker.createManualClockIn(boardId,entry,editor.revision);
@@ -5849,7 +5862,7 @@ async function saveTimeTrackerAdminEditor(form){
    await loadTimeTracker(seq);
    if(seq!==routeSerial||state.boardId!==boardId)return;
    const visible=state.ttAttendance?.status==='VERIFIED_READ'&&
-    (state.ttAttendance.log?.rows||[]).some(row=>row.id===receipt.recordId);
+    timeTrackerLogRowsForSnapshot(state.ttAttendance).some(row=>row.id===(entry.employeeType==='intern'?'ojt:':'')+receipt.recordId);
    if(entry.status==='active')
     state.ttLogAdminSuccess=visible?
      'Manual clock-in recorded. The employee can refresh their Clock.':
@@ -5893,6 +5906,11 @@ async function saveTimeTrackerAdminEditor(form){
   try{
    ojtPlan=editor.manualClockout?buildTimeTrackerManualClockOut(new FormData(form),editor.record):buildTimeTrackerOjtAdminPatch(new FormData(form),{
     record:editor.record,timeOnly:editor.timeOnly});
+   if(editor.manualClockout){
+    const reason=String(new FormData(form).get('reason')||'').trim();
+    if(!reason||reason.length>500)throw Error('Enter a reason for the manual clock-out.');
+    ojtPlan={...ojtPlan,reason};
+   }
   }catch(err){state.ttLogAdminError=errorMessage(err);render();return;}
   const seq=routeSerial,boardId=scope.boardId;
   state.ttLogAdminBusy=true;state.ttLogAdminError='';render();
@@ -12368,9 +12386,11 @@ async function action(name,button){
    return;
   }
   if(isFiling){
-   if(state.ttAttendance?.ojtRoster?.mode==='SHARED_LOGIN')return;
+   const shared=state.ttAttendance?.ojtRoster?.mode==='SHARED_LOGIN';
+   if(shared&&(name==='tt-ot-manual-open'||!timeTrackerDisplaySnapshot()?.access.otContractActive))return;
    const manual=name==='tt-ot-manual-open';
-   const filing=timeTrackerOtFilingAvailability(state.ttAttendance.access,state.ttBusy,manual);
+   const filing=shared?timeTrackerOtFilingAvailability(timeTrackerDisplaySnapshot().access,state.ttBusy,manual):
+    timeTrackerOtFilingAvailability(state.ttAttendance.access,state.ttBusy,manual);
    if(!filing.canOpen){toast(filing.reason,true);return;}
    state.ttOtDraft={};state.ttOtModalOpen=manual?'manual':true;
   }
@@ -12402,11 +12422,16 @@ async function action(name,button){
   if(!TT_OT_WRITES_ACCEPTED||state.ttBusy||state.view!=='board'||state.tab!=='attendance'||
      state.ttView!=='ot'||state.ttAttendance?.status!=='VERIFIED_READ')return;
   const requestId=button.dataset.id;
-  if(!state.ttAttendance.otRequests?.some(row=>row.id===requestId&&row.status==='Submitted'&&row.canWithdraw===true))return;
+  const selected=requestId.startsWith('ojt:')?state.ttOjtSelected:null;
+  const snapshot=selected?timeTrackerDisplaySnapshot():state.ttAttendance;
+  if(!snapshot?.otRequests?.some(row=>row.id===requestId&&row.status==='Submitted'&&row.canWithdraw===true))return;
   if(!confirm('Remove this pending overtime request? This action cannot be undone.'))return;
   state.ttBusy=true;render();
   try{
-   await timeTracker.withdrawOvertime(state.boardId,requestId);
+   if(selected)await timeTrackerOjt.perform(selected.scope,'timetracker_ojt_withdraw_ot',{
+    p_intern_id:selected.id,p_request_id:requestId.slice(4)
+   });
+   else await timeTracker.withdrawOvertime(state.boardId,requestId);
    await loadTimeTracker();
    toast('Overtime request removed.');
   }finally{state.ttBusy=false;render();}
@@ -12430,7 +12455,8 @@ async function action(name,button){
   if(!confirm('Change overtime status: '+request.status+' to '+decision+'?'+note+' This correction will be audited.'))return;
   state.ttBusy=true;render();
   try{
-   await timeTracker.editOvertimeDecision(state.boardId,requestId,request.status,request.decidedAt,decision);
+   if(requestId.startsWith('ojt:'))await decideInternOvertime(request,decision);
+   else await timeTracker.editOvertimeDecision(state.boardId,requestId,request.status,request.decidedAt,decision);
    await loadTimeTracker();
    toast('Overtime status updated to '+decision.toLowerCase()+'.');
   }finally{state.ttBusy=false;render();}
@@ -12452,7 +12478,8 @@ async function action(name,button){
   if(!confirm(decision+' this overtime request? The decision will be audited. Authorized reviewers may correct it later.'))return;
   state.ttBusy=true;render();
   try{
-   await timeTracker.decideOvertime(state.boardId,requestId,decision);
+   if(requestId.startsWith('ojt:'))await decideInternOvertime(request,decision);
+   else await timeTracker.decideOvertime(state.boardId,requestId,decision);
    await loadTimeTracker();
    toast('Overtime request '+decision.toLowerCase()+'.');
   }finally{state.ttBusy=false;render();}
@@ -15855,9 +15882,16 @@ root.addEventListener('submit',event=>{
  }
  if(event.target.id==='tt-ot-form'){
   event.preventDefault();
-  if(state.ttAttendance?.ojtRoster?.mode==='SHARED_LOGIN')return;
   if(state.view!=='board'||state.tab!=='attendance'||state.ttView!=='ot')return;
-  const filing=timeTrackerOtFilingAvailability(state.ttAttendance?.access,state.ttBusy);
+  const shared=state.ttAttendance?.ojtRoster?.mode==='SHARED_LOGIN';
+  const display=shared?timeTrackerDisplaySnapshot():state.ttAttendance,intern=shared?state.ttOjtSelected:null;
+  const filing=shared?timeTrackerOtFilingAvailability(display?.access||{},state.ttBusy):
+   timeTrackerOtFilingAvailability(state.ttAttendance?.access,state.ttBusy);
+  const recordId=event.target.elements?.recordId?.value;
+  if(shared&&(!intern||intern.id!==currentAppOjtIdentity()?.id||
+   !display?.access.internSessions?.some(row=>row.id===recordId))){
+   toast('Select one of your attendance sessions.',true);return;
+  }
   if(state.ttAttendance?.status!=='VERIFIED_READ'||!filing.canSubmit){
    toast(filing.reason||'Overtime workflow needs verification. Refresh overtime and try again.',true);
    return;
@@ -15871,10 +15905,13 @@ root.addEventListener('submit',event=>{
    })(),
    reason:root.querySelector('#tt-ot-reason')?.value||''
   };
+  if(intern)draft.recordId=recordId;
   state.ttOtDraft={...draft};
   state.ttBusy=true;render();
   root.querySelector('.tt-ot-modal')?.focus({preventScroll:true});
-  Promise.resolve().then(()=>timeTracker.submitOvertime(state.boardId,draft))
+  Promise.resolve().then(()=>intern?timeTrackerOjt.perform(intern.scope,'timetracker_ojt_file_ot',{
+   p_intern_id:intern.id,p_record_id:recordId.slice(4),p_minutes:draft.durationMinutes,p_reason:draft.reason
+  }):timeTracker.submitOvertime(state.boardId,draft))
    .then(async()=>{state.ttOtModalOpen=false;state.ttOtDraft={};
      await loadTimeTracker();toast('OT request submitted for authorized approval.');})
    .catch(notice).finally(()=>{
@@ -16051,6 +16088,7 @@ root.addEventListener('input',event=>{
     state.ttView==='ot'&&state.ttOtModalOpen&&!state.ttBusy){
   state.ttOtDraft={
    date:overtimeForm.querySelector('#tt-ot-date')?.value||'',
+   recordId:overtimeForm.elements.recordId?.value||'',
    durationMinutes:(()=>{
     const value=Number(overtimeForm.querySelector('#tt-ot-duration-hours')?.value);
     const minutes=value*60;

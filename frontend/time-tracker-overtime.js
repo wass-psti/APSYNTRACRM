@@ -249,7 +249,7 @@ export function updateTimeTrackerOvertimePreview(form){
  if(count)count.textContent=reason.length+' / 500';
  return true;
 }
-function requestForm({date='',reason='',durationMinutes=120}={},now=new Date(),otContractActive=false,busy=false,durationMode=false){
+function requestForm({date='',reason='',durationMinutes=120,recordId=''}={},now=new Date(),otContractActive=false,busy=false,durationMode=false,internSessions=null){
  const selectedDate=date||phtDay(now);
  const amount=Number.isInteger(durationMinutes)&&durationMinutes>=30&&durationMinutes<=360&&durationMinutes%30===0?durationMinutes:null;
  const durationHours=amount===null?'':amount/60;
@@ -262,10 +262,14 @@ function requestForm({date='',reason='',durationMinutes=120}={},now=new Date(),o
     '<p id="tt-ot-modal-description">Request approval for hours beyond the regular shift.</p></div>'+
     '<button type="button" data-action="tt-ot-close" aria-label="Close overtime request"'+(busy?' disabled':'')+'>×</button></header>'+
    '<form id="tt-ot-form"><div class="tt-ot-form-grid"><label class="tt-ot-self-employee" for="tt-ot-self-employee"><span>Employee</span><input id="tt-ot-self-employee" type="text" value="Myself" readonly aria-label="Employee: Myself"></label>'+
+    (Array.isArray(internSessions)?
+     '<label>Attendance session<select name="recordId" required><option value="">Select a session</option>'+
+      internSessions.map(r=>'<option value="'+esc(r.id)+'"'+(r.id===recordId?' selected':'')+'>'+
+       esc(new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'}).format(new Date(r.clockIn)))+' · '+esc(r.status)+'</option>').join('')+'</select></label>':
     '<label class="tt-ot-date-field" for="tt-ot-date"><span>Overtime date</span>'+
      '<input id="tt-ot-date" name="date" type="date" required'+(busy?' disabled':'')+' min="'+esc(shiftPhtDay(phtDay(now),0))+
      '" max="'+esc(shiftPhtDay(phtDay(now),7))+'" value="'+esc(selectedDate)+'" aria-describedby="tt-ot-date-help">'+
-     '<small id="tt-ot-date-help">Choose the Philippine work date: today or one of the next 7 days.</small></label>'+
+     '<small id="tt-ot-date-help">Choose the Philippine work date: today or one of the next 7 days.</small></label>')+
     '<section class="tt-ot-schedule" aria-labelledby="tt-ot-schedule-title">'+
      '<h4 id="tt-ot-schedule-title" class="tt-ot-duration-title">Overtime duration</h4>'+
      '<label for="tt-ot-duration-hours"><span>Requested overtime (hours)</span>'+
@@ -360,5 +364,5 @@ export function renderTimeTrackerOvertime({
  '<div class="tt-ot-empty" data-tt-ot-empty'+(m.visible.length?' hidden':'')+'><span class="tt-ot-reference-empty-icon" aria-hidden="true">◷</span>'+
  (m.submitted+m.approved+m.rejected===0?'<strong>No overtime this week</strong><p>Overtime requests for this week will appear here.</p><button type="button" class="tt-ot-reference-primary" data-action="'+(canManage?'tt-ot-manual-open':'tt-ot-open')+'"'+disabled(canManage?manualFiling:filing)+'>+ File Overtime</button>':'<strong>No matching requests</strong><p>Try a different week, search or status.</p>')+'</div>'+
  '<footer class="tt-ot-reference-footer"><span class="tt-ot-reference-workflow">'+(access.otContractActive===true?'Workflow verified':'Read-only workflow')+'</span><strong>'+m.visible.length+' of '+m.statusRows.length+' total</strong></footer></section>'+
- (modalOpen==='manual'?manualRequestForm(form,access,now,busy):modalOpen?requestForm(form,now,access.otContractActive===true,busy,access.durationOtContractActive===true):'')+'</section>';
+ (modalOpen==='manual'?manualRequestForm(form,access,now,busy):modalOpen?requestForm(form,now,access.otContractActive===true,busy,access.durationOtContractActive===true,access.internSessions):'')+'</section>';
 }

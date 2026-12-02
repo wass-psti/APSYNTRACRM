@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {manualAttendancePreviewRoster,renderManualAttendanceEditor,validateManualAttendanceForm} from '../apps/TimeTracker/time-tracker-manual-attendance-ui.js';
 const now=new Date('2026-11-24T04:14:00Z');
-const roster=[{id:'a',type:'regular',name:'Employee <A>',active:true},{id:'b',type:'ojt',name:'Intern B',active:true}];
+const roster=[{id:'a',type:'regular',name:'Employee <A>',active:true},{id:'b',type:'intern',name:'Intern B',active:true}];
 const ready={activeReady:true,historicalReady:true,schedulerMode:'active'};
 const render=(draft={},extras={})=>renderManualAttendanceEditor({
  editor:{mode:'manual',roster,draft,capability:ready,signedCreateReady:true,...extras},now
@@ -27,7 +27,7 @@ test('manual form defaults to an active same-day regular employee session',()=>{
  assert.match(html,/data-tt-manual-clockout-mode hidden/);
  assert.match(html,/data-tt-manual-out hidden/);
  assert.match(html,/Employee &lt;A&gt;/);
- assert.doesNotMatch(html,/Intern B/);
+ assert.match(html,/value="intern:b">Intern B/);
  assert.match(html,/type="submit" class="primary">Save Attendance Log/);
  assert.match(html,/value="active" selected/);
 });
@@ -71,13 +71,13 @@ test('actual clock-out override reveals date and time fields',()=>{
  assert.doesNotMatch(html,/data-tt-manual-out hidden/);
 });
 
-test('signed roster preview includes only active regular employees and excludes shared OJT identities',()=>{
+test('signed roster preview includes active intern identities and excludes shared login accounts',()=>{
  const rows=manualAttendancePreviewRoster({access:{overviewDirectory:[
   {id:'a',display_name:'Regular',status:'active'},{id:'s',display_name:'Shared login',status:'active'},
   {id:'x',display_name:'Inactive',status:'disabled'}]},ojtAdmin:{groups:[
   {userId:'s',enabled:true,interns:[{id:'b',name:'Intern',active:true},{id:'c',name:'Inactive',active:false}]},
   {userId:'d',enabled:false,interns:[{id:'e',name:'Disabled group',active:true}]}]}});
- assert.deepEqual(rows.map(r=>[r.type,r.id]),[['regular','a']]);
+ assert.deepEqual(rows.map(r=>[r.type,r.id]),[['intern','b'],['regular','a']]);
 });
 
 test('unverified or uncertain service cannot submit',()=>{
@@ -100,7 +100,7 @@ test('application routes current-day and historical writes through separate sign
  assert.match(log,/Clock-out basis/);
 });
 
-test('same-day manual clock-in remains disabled when regular scheduler is suspended',()=>{
+test('same-day manual clock-in remains disabled when scheduler is suspended',()=>{
  const html=render({},{capability:{activeReady:false,historicalReady:true,schedulerMode:'suspended'}});
  assert.match(html,/Today’s active manual clock-in is disabled/);
  assert.match(html,/type="submit" class="primary" disabled/);
@@ -116,4 +116,10 @@ test('historical correction is unavailable if the signed historical capability i
  const html=render({date:'2026-11-23',status:'completed'},{capability:{activeReady:true,historicalReady:false,schedulerMode:'active'}});
  assert.match(html,/Historical attendance service is not verified/);
  assert.match(html,/type="submit" class="primary" disabled/);
+});
+
+test('active manual attendance readiness validation also covers OJT identities',()=>{
+ const source=readFileSync(new URL('../apps/TimeTracker/time-tracker-manual-attendance-ui.js',import.meta.url),'utf8');
+ assert.match(source,/if\(entry\.status==='active'&&capability\.activeReady!==true\)/);
+ assert.doesNotMatch(source,/entry\.employeeType==='regular'&&entry\.status==='active'/);
 });

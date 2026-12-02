@@ -181,14 +181,16 @@ export function projectTimeTrackerSharedRead(response,access,internId=null){
   seenInternRecords.add(row.id);
   return Object.freeze({id:row.id,internId:row.internId,name:row.name.trim(),
    clockIn:row.clockIn,clockOut:row.clockOut,location:row.location,
+   closureMethod:row.closureMethod,scheduledCutoff:row.scheduledCutoff,
    workNote:typeof row.workNote==='string'?row.workNote:''});
  });
  const log=projectTimeTrackerLog({value:response.attendance,directory:response.directory,
   userId:access.userId,moduleRole:access.moduleRole,sharedRead:true});
  const overtime=projectTimeTrackerOtRows(response.overtime.map(r=>({
-  ...r,canReviewOt:false,canReviewDuration:false,canEditDecision:false,canWithdraw:false
+  ...r,canReviewOt:false,canReviewDuration:false,canEditDecision:false,
+  canWithdraw:response.ojtParity===true&&internId!==null&&r.ownerId==='ojt:'+internId&&r.submittedBy===access.userId&&r.status==='Submitted'
  })));
- return Object.freeze({internId,log,internAttendance:Object.freeze(internAttendance),overtime});
+ return Object.freeze({internId,log,ojtParity:response.ojtParity===true,internAttendance:Object.freeze(internAttendance),overtime});
 }
 
 export class TimeTrackerNativeClient{
@@ -369,7 +371,8 @@ export class TimeTrackerNativeClient{
     (response.scope==='AUTHORIZED_WORKSPACE_TEAM'&&
      (response.bootstrapApprover===true||
       (durationOtApprover&&(allowed.has(row.ownerId)||row.isManual)))));
-   otRequests=projected;
+   otRequests=durationOtApprover&&Array.isArray(response.ojtOvertime)?
+    [...projected,...projectTimeTrackerOtRows(response.ojtOvertime)]:projected;
    otAccess=Object.freeze({scope:response.scope,
     bootstrapApprover:response.bootstrapApprover,
     manualOtManager,otContractActive:true,durationOtContractActive,

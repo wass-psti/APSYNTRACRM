@@ -2709,6 +2709,13 @@
       "file": "20261202110000_cp_tl_account_approval_01.sql",
       "bytes": 37873,
       "sha256": "25df4c5069867facaedbeb35416b9481407690bf65a15a769ed5be18ebda8ba8"
+    },
+    {
+      "version": "20261202183000",
+      "name": "cp_tt_ojt_attendance_parity",
+      "file": "20261202183000_cp_tt_ojt_attendance_parity.sql",
+      "bytes": 20720,
+      "sha256": "b27c8d13985558344085b85bd555b83d0dba790476885169f9fb49546b9afd3b"
     }
   ],
   "applied_only": [
