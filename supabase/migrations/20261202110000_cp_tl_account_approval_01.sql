@@ -13,7 +13,11 @@ BEGIN
   OR to_regprocedure('private.tl03_approval_evidence_complete(uuid,bigint)') IS NULL
   OR to_regprocedure('private.tl03_record_review_stage(uuid,uuid,bigint,text)') IS NULL
   OR to_regprocedure('private.tl03_save(uuid,uuid,bigint,text,jsonb,text)') IS NULL
+  OR to_regprocedure('private.tl03_can_view_documents(uuid)') IS NULL
  THEN RAISE EXCEPTION 'CP-TL-ACCOUNT-APPROVAL-01 prerequisites missing'; END IF;
+ IF position('revise-approved' in pg_catalog.pg_get_functiondef(
+  'private.tl03_save(uuid,uuid,bigint,text,jsonb,text)'::regprocedure))=0
+ THEN RAISE EXCEPTION 'CP-TL-ACCOUNT-APPROVAL-01 requires the active universal shared-save implementation'; END IF;
  SELECT pg_catalog.pg_get_constraintdef(c.oid) INTO policy_check
  FROM pg_catalog.pg_constraint c
  WHERE c.conrelid='private.tradelink_revision_approval_exemptions'::regclass
@@ -279,13 +283,13 @@ BEGIN
  approval_policy:=private.tl03_gm_approval_policy(p_board_id,document_creator,payload->>'documentType',payload);
  primary_email:=private.tl03_review_assignee(payload->>'documentType',payload,'primary');
  secondary_email:=private.tl03_review_assignee(payload->>'documentType',payload,'secondary');
+ IF approval_policy='gm-creator-approval-free-v1' THEN
+  IF p_initial_state='for-approval' THEN target_state:='approved'; END IF;
+ ELSE
  IF approval_policy='dsenagan-management-single-v1' AND
   (primary_email<>'' OR secondary_email<>'asenagan@watchdogautomation.com.ph')
  THEN RAISE EXCEPTION 'Dsenagan quotations require only asenagan@watchdogautomation.com.ph'
   USING ERRCODE='22023'; END IF;
- IF approval_policy='gm-creator-approval-free-v1' THEN
-  IF p_initial_state='for-approval' THEN target_state:='approved'; END IF;
- ELSE
  IF secondary_email='' OR (approval_policy NOT IN ('gm-sales-supervisor-exempt-v1','dsenagan-management-single-v1')
   AND (primary_email='' OR primary_email=secondary_email))
  THEN RAISE EXCEPTION 'Two different assigned TradeLink reviewers are required'
@@ -315,21 +319,10 @@ BEGIN
    )
   THEN RAISE EXCEPTION 'TradeLink Create New capability required'
    USING ERRCODE='42501'; END IF;
- ELSIF p_operation='update' THEN
-  IF private.tl03_can_manage(p_board_id) IS DISTINCT FROM TRUE
-   AND (
-    private.tl03_can_create_draft(p_board_id) IS DISTINCT FROM TRUE
-    OR NOT EXISTS(
-     SELECT 1 FROM public.tradelink_documents existing
-     WHERE existing.id=p_document_id AND existing.board_id=p_board_id
-      AND existing.workspace_id=actor_workspace AND existing.created_by=actor
-    )
-   )
-  THEN RAISE EXCEPTION 'TradeLink Draft creator scope required'
-   USING ERRCODE='42501'; END IF;
  ELSE
   IF private.tl03_can_manage(p_board_id) IS DISTINCT FROM TRUE
-  THEN RAISE EXCEPTION 'Signed TradeLink manager capability required'
+   AND private.tl03_can_view_documents(p_board_id) IS DISTINCT FROM TRUE
+  THEN RAISE EXCEPTION 'Signed TradeLink document access required'
    USING ERRCODE='42501'; END IF;
  END IF;
  SELECT * INTO d FROM public.tradelink_documents WHERE id=p_document_id FOR UPDATE;
@@ -338,36 +331,10 @@ BEGIN
    AND private.tl03_can_create_draft(p_board_id) IS DISTINCT FROM TRUE
   THEN RAISE EXCEPTION 'TradeLink Create New capability required'
    USING ERRCODE='42501'; END IF;
- ELSIF p_operation='update' THEN
-  IF private.tl03_can_manage(p_board_id) IS DISTINCT FROM TRUE
-   AND NOT (
-    private.tl03_can_create_draft(p_board_id) IS TRUE
-    AND d.id IS NOT NULL AND d.board_id=p_board_id
-    AND d.workspace_id=actor_workspace AND d.created_by=actor
-    AND d.archived_at IS NULL
-    AND (
-     d.workflow_state='draft'
-     OR (
-      p_expected_revision<9223372036854775807
-      AND d.revision=p_expected_revision+1
-      AND d.workflow_state=target_state
-      AND d.content=payload
-      AND EXISTS(
-       SELECT 1 FROM public.tradelink_document_events e
-       WHERE e.document_id=d.id AND e.board_id=p_board_id
-        AND e.workspace_id=actor_workspace AND e.revision=d.revision
-        AND e.operation='updated' AND e.actor_id=actor
-        AND e.metadata->>'fromState'='draft'
-        AND e.metadata->>'toState'=target_state
-      )
-     )
-    )
-   )
-  THEN RAISE EXCEPTION 'Only the creator may revise their own TradeLink Draft'
-   USING ERRCODE='42501'; END IF;
  ELSE
   IF private.tl03_can_manage(p_board_id) IS DISTINCT FROM TRUE
-  THEN RAISE EXCEPTION 'Signed TradeLink manager capability required'
+   AND private.tl03_can_view_documents(p_board_id) IS DISTINCT FROM TRUE
+  THEN RAISE EXCEPTION 'Signed TradeLink document access required'
    USING ERRCODE='42501'; END IF;
  END IF;
  IF p_operation='create' THEN
@@ -645,8 +612,15 @@ BEGIN
        AND payload->>'vendorId'='watchdog-sales'
        AND payload->>'templateId'='watchdog-sales-reference-v1')
    )
-   OR payload->>'verifiedByEmail' IS DISTINCT FROM d.content->>'verifiedByEmail'
-   OR payload->>'approvedByEmail' IS DISTINCT FROM d.content->>'approvedByEmail'
+   -- A non-creator revising an approval-free historical revision must use
+   -- the standard signed reviewer workflow for the NEW revision. The prior
+   -- snapshot and its approval evidence remain immutable.
+   OR (
+    NOT (private.tl03_revision_approval_policy(d.id,d.revision)='gm-creator-approval-free-v1'
+      AND approval_policy='standard-dual-v1')
+    AND (payload->>'verifiedByEmail' IS DISTINCT FROM d.content->>'verifiedByEmail'
+      OR payload->>'approvedByEmail' IS DISTINCT FROM d.content->>'approvedByEmail')
+   )
   THEN RAISE EXCEPTION 'Approved revision must preserve number, company and reviewers'
     USING ERRCODE='PT409'; END IF;
   IF payload=d.content THEN
@@ -671,9 +645,22 @@ BEGIN
  THEN RAISE EXCEPTION 'TradeLink Board projection drift; reconcile before saving'
   USING ERRCODE='PT409'; END IF;
  IF payload->>'documentNumber' IS DISTINCT FROM d.document_number THEN
+  IF private.tl03_can_manage(p_board_id) IS TRUE THEN
   PERFORM public.wm_set_board_cell_if_current(d.board_item_id,NULL,
    pg_catalog.to_jsonb(payload->>'documentNumber'),
    pg_catalog.to_jsonb(d.document_number));
+  ELSE
+   -- The linked item is already locked and its board, title and archive state verified.
+   IF pg_catalog.char_length(payload->>'documentNumber') NOT BETWEEN 1 AND 240
+    OR pg_catalog.btrim(payload->>'documentNumber') IS DISTINCT FROM payload->>'documentNumber'
+   THEN RAISE EXCEPTION 'Item name must contain 1-240 characters'; END IF;
+   UPDATE public.work_board_items SET title=payload->>'documentNumber',updated_by=actor,updated_at=pg_catalog.now()
+    WHERE id=d.board_item_id AND board_id=p_board_id AND title=d.document_number AND archived_at IS NULL;
+   IF NOT FOUND THEN RAISE EXCEPTION 'TradeLink Board projection changed during save' USING ERRCODE='PT409'; END IF;
+   UPDATE public.work_boards SET updated_at=pg_catalog.now(),updated_by=actor WHERE id=p_board_id;
+   PERFORM public.work_board_log(p_board_id,'item.cell_updated','Item name updated','item',d.board_item_id::text,
+    pg_catalog.jsonb_build_object('column_id',NULL,'column_name','Item','column_key','title'));
+  END IF;
  END IF;
  UPDATE public.tradelink_documents SET
   document_number=payload->>'documentNumber',content=payload,
