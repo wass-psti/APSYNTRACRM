@@ -59,4 +59,5 @@ test('native route exposes requests without changing role assignments or databas
  assert.match(app,/materialSourcingFeatureProjection\(\)\.capabilities/);
  assert.match(data,/material_request_hub_create_request/);
  assert.match(data,/material_request_hub_register_attachment/);
+ assert.doesNotMatch(app,/material_request_hub_admin_set_role|material_request_hub_memberships|module_role_assignments/);
 });
