@@ -61,7 +61,8 @@ test('stale or invalid requests are not silently mutated',async()=>{
  let calls=0;const api={rpc:async()=>{calls++;return request;}};
  const client=createRequestLifecycleClient({api,workspaceId,userId,role:'REQUESTOR',capabilities:projection('REQUESTOR')});
  await assert.rejects(client.update({...request,version:null},{name:'Changed'}),/version is unavailable/);
- await assert.rejects(client.reject(request,'  '),/rejection reason is required/);
+ const approver=createRequestLifecycleClient({api,workspaceId,userId,role:'APPROVER',capabilities:projection('APPROVER')});
+ await assert.rejects(approver.reject(request,'  '),/rejection reason is required/);
  await assert.rejects(client.release(request),/not available for this role/);
  assert.equal(calls,0);
 });
