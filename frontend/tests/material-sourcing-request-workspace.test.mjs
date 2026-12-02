@@ -45,7 +45,7 @@ test('request lifecycle uses only the established RPC contracts and signed priva
   'material_request_hub_register_attachment'
  ])assert.ok(source.includes(rpc),'missing existing lifecycle RPC '+rpc);
  assert.match(source,/material-request-hub-attachments/);
- assert.match(source,/Authorization:'Bearer '\\+accessToken/);
+ assert.match(source,/Authorization:'Bearer '\+accessToken/);
  assert.doesNotMatch(source,/service_role|gradient descent|backpropagation|fine.?tun(e|ing)|train(ing)? loop/i);
 });
 
