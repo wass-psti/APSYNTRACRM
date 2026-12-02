@@ -53,6 +53,34 @@ test('ordinary signed entry uses only dedicated pages and preserves archive, sor
  assert.match(add,/mrh-add-unavailable/);assert.match(add,/Add Material/);
  assert.doesNotMatch(add,/id="mrh-add-material-form"|data-mrh-add-submit/);
 });
+test('all five disposable MRH role fixtures preserve their signed domain role and feature projection',async()=>{
+ const expected={
+  ADMIN:['view','create','edit','approve','reject','release','comment','attach','admin'],
+  REQUESTOR:['view','create','edit','comment','attach'],
+  APPROVER:['view','approve','reject','comment','attach'],
+  WAREHOUSE:['view','release','comment','attach'],
+  VIEWER:['view']
+ };
+ for(const [role,capabilities] of Object.entries(expected)){
+  const s=setup([page(1,{role}),page(2,{role})]);
+  const detail=await readMaterialSourcingEntry(s.opts);
+  assert.equal(detail.materialRole,role);
+  assert.deepEqual(detail.materialCapabilities,capabilities);
+  assert.equal(detail.materialEntryMode,'ordinary');
+  assert.equal(s.fullCalls(),0);
+  const features=projectMaterialSourcingFeatures({
+   role:detail.materialRole,capabilities:detail.materialCapabilities,
+   boardView:false,boardEdit:false
+  });
+  assert.equal(features.canOpenAddMaterial,true);
+  assert.equal(features.canCreateMaterial,false);
+  assert.equal(features.canImportMaterials,false);
+  assert.equal(features.canBatchOperations,false);
+  assert.equal(features.canArchiveRestore,false);
+  assert.equal(features.canViewCommercial,false);
+  assert.equal(features.canViewProcurement,false);
+ }
+});
 test('existing board viewers use full path only after native entitlement, with fresh receipt',async()=>{
  const s=setup([page(1,{boardView:true}),page(1,{boardView:true})]);
  const detail=await readMaterialSourcingEntry(s.opts);
