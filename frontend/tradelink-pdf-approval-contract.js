@@ -7,6 +7,7 @@
  */
 import {ApiError} from './session.js';
 import {validUuid} from './data.js';
+import {DSENAGAN_MANAGEMENT_SINGLE_POLICY} from './tradelink/approval-policy.js?v=cp-tl-account-approval-01-20261202-01';
 
 export const TRADELINK_ELECTRONIC_PDF_ISSUANCE_ENABLED=false;
 export const TRADELINK_PDF_TEMPLATE_ACTIVATED=false;
@@ -52,7 +53,8 @@ export function validateTradeLinkPdfIssuanceReceipt(receipt,record,workspaceId){
     typeof receipt.pdfStoragePath!=='string'||!receipt.pdfStoragePath.startsWith(workspaceId+'/')||
     receipt.pdfStoragePath.length>1024||
     !Object.hasOwn(requiredStages,record.document_type))fail();
- const names=requiredStages[record.document_type];
+ const names=record.document_type==='quotation'&&record.approval_policy===DSENAGAN_MANAGEMENT_SINGLE_POLICY?
+  ['secondary']:requiredStages[record.document_type];
  if(names.length===0||!Array.isArray(receipt.stages)||receipt.stages.length!==names.length)fail();
  let previous=0;
  for(let i=0;i<names.length;i++){

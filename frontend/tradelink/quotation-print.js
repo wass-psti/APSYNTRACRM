@@ -1,6 +1,6 @@
 // Reference quotation layouts: print-only presentation of an already verified revision.
 import {calculateTradeLinkAmounts,formatTradeLinkAmount} from '../tradelink-finance.js';
-import {GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY} from './approval-policy.js?v=cp-tl-universal-edit-01k-20261126-01';
+import {GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY,DSENAGAN_MANAGEMENT_SINGLE_POLICY} from './approval-policy.js?v=cp-tl-account-approval-01-20261202-01';
 
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const display=value=>value==null||value===''?'—':escape(value);
@@ -46,6 +46,7 @@ function approval(row,data,creatorName){
  const approved=row.workflow_state==='approved';
  const exempt=row.approval_policy===GM_SALES_EXEMPT_POLICY;
  const approvalFree=row.approval_policy===GM_CREATOR_APPROVAL_FREE_POLICY;
+ const singleManagement=row.approval_policy===DSENAGAN_MANAGEMENT_SINGLE_POLICY;
  const stage=(title,identity,at)=>'<div class="tl-quote-stage"><h3>'+title+
   '</h3><strong>'+display(identity)+'</strong><p class="'+
   (stamp(at)?'tl-quote-reviewed':'')+'">'+
@@ -65,6 +66,7 @@ function approval(row,data,creatorName){
   '</div>'+
   '<div class="tl-quote-responsibility'+(approvalFree?' is-creator-authority':'')+'"><h3>WORKFLOW ASSIGNMENTS / RECORDED RESPONSIBILITY</h3>'+
    (approvalFree?authorityStage('REVIEWED BY:','Creator has approval authority'):
+    singleManagement?authorityStage('REVIEWED BY:','Sales Supervisor approval is not required for this creator'):
     exempt?'<div class="tl-quote-stage"><h3>REVIEWED BY:</h3><strong>Not Applicable</strong>'+
      '<p>Sales Supervisor approval — Exempted</p></div>':
      stage('REVIEWED BY:',data.verifiedByEmail||data.verifiedBy,row.primary_reviewed_at))+
