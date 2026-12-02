@@ -1,4 +1,4 @@
-import { createManagement } from './management.js?v=cp-crm-role-ui-01a4';
+import { createManagement } from './management.js?v=cp-crm-role-ui-01a4-theme-01';
 import { CATEGORIES, dashboardMetrics, displayStatus, filterCatalog, newDraft, requestFields, selectPerson, selectTool, validateDraft } from './model.js';
 
 function element(doc, tag, text = '', className = '') {
