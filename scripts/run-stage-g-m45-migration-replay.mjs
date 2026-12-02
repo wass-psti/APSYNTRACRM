@@ -354,7 +354,7 @@ try {
   const localLedger = readPsql(container,
     "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version ~ '^[0-9]{14}$'",
     'Verify complete replay migration ledger');
-  const expectedVersions = [baselineVersion, defaultPrivilegesFixtureVersion, preconditionFixtureVersion, fixtureVersion, frtFixtureVersion, frtAclFixtureVersion, boardConfigFixtureVersion, ot01FixtureVersion, gps03FixtureVersion, live01FixtureVersion, boardFixtureVersion, historicalAuthFixtureVersion, boardTimestampFixtureVersion, mrhBoardFixtureVersion, dbCpu12FixtureVersion, nativeBoardFixtureVersion, tl03SharedHelperBeforeVersion, tl03SharedHelperAfterVersion, toolTraceabilityPersonnelPre03aVersion, ...source.migrationVersions];
+  const expectedVersions = [baselineVersion, defaultPrivilegesFixtureVersion, preconditionFixtureVersion, fixtureVersion, frtFixtureVersion, frtAclFixtureVersion, boardConfigFixtureVersion, ot01FixtureVersion, gps03FixtureVersion, live01FixtureVersion, boardFixtureVersion, historicalAuthFixtureVersion, boardTimestampFixtureVersion, mrhBoardFixtureVersion, dbCpu12FixtureVersion, nativeBoardFixtureVersion, tl03SharedHelperBeforeVersion, tl03SharedHelperAfterVersion, toolTraceabilityPersonnelPre03aVersion, ...source.migrationVersions].sort();
   const expectedLedger = expectedVersions.join(',');
   if (localLedger !== expectedLedger) fail('Complete local migration ledger mismatch. Expected ' + expectedVersions.length + ' ordered versions, got ' + (localLedger ? localLedger.split(',').length : 0) + '.');
 
