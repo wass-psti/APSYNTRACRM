@@ -56,3 +56,29 @@ test('participation and recognition use distinct qualifying events and resolver 
   assert.equal(recognition(threads,'2026-12')[0].points,13);
   assert.equal(dateInManila('2026-12-01T16:00:00Z'),'2026-12-02');
 });
+
+import {eventRecipients} from '../apps/Intracom/notifications.js';
+test('demo requests do not change lifecycle; revisions and hidden replies preserve audit and reporting',()=>{
+  let t=create({owner:actor});
+  t=change(t,{action:'request-close',outcome:'Resolved',summary:'Ready'});
+  assert.equal(t.status,'Open');
+  t=change(t,{action:'edit',body:'Updated description'});
+  assert.equal(t.revisions[0].body,'Demo content');
+  t=addReply(t,{body:'Searchable reply',mentions:['demo-1']},actor,now);
+  assert.equal(findThreads([t],{query:'Searchable reply'}).length,1);
+  t=change(t,{action:'hide-reply',reply:t.replies[0].id,reason:'Demo moderation'});
+  assert.equal(findThreads([t],{query:'Searchable reply'}).length,0);
+  assert.equal(participation([t])[0].replies,0);
+  t=change(t,{action:'close',outcome:'Resolved',summary:'Resolved'});
+  t=change(t,{action:'request-reopen',reason:'Follow-up'});
+  assert.equal(t.status,'Closed');
+  assert.equal(t.history.at(-1).kind,'Reopening requested');
+});
+test('demo notifications deduplicate mentions and followers while direct alerts survive mute',()=>{
+  let t=create({owner:'demo-1'});
+  t=addReply(t,{body:'Reply',mentions:['demo-1','demo-1']},actor,now);
+  assert.deepEqual(eventRecipients(t,'Reply',actor,{preferences:{'demo-1':{mute:true}}}),['demo-1']);
+  t=addReply(t,{body:'Routine update'},actor,now);
+  assert.deepEqual(eventRecipients(t,'Reply',actor,{preferences:{'demo-1':{mute:true}}}),[]);
+  assert.deepEqual(eventRecipients(t,'Reply',actor),['demo-1']);
+});
