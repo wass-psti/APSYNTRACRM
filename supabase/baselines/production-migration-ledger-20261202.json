@@ -16,6 +16,7 @@
     "prior_snapshot_latest_version": "20261202000000",
     "prior_snapshot_migration_count": 383,
     "migrations_applied_after_snapshot": [
+      "20261202000000",
       "20261202010000",
       "20261202110000"
     ],
