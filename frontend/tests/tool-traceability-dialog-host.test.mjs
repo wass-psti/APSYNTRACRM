@@ -53,7 +53,7 @@ test('management dialog is hosted outside the application panel and follows its 
 
   assert.equal(dialog.parentNode, dialogHost);
   assert.equal(dialogHost.parentNode, doc.body);
-  assert.equal(dialogHost.className, 'tool-traceability ttr-dialog-host');
+  assert.equal(dialogHost.className, 'ttr-dialog-host');
   assert.equal(dialogHost.getAttribute('data-theme'), 'dark');
   assert.equal(root.children.includes(dialog), false);
 

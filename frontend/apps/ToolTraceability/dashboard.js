@@ -18,7 +18,7 @@ export function createToolTraceabilityDialogHost(root, dialog) {
   if (!doc.body || !dialog) throw Error('Tool Traceability dialog host unavailable.');
 
   const host = doc.createElement('div');
-  host.className = 'tool-traceability ttr-dialog-host';
+  host.className = 'ttr-dialog-host';
 
   function syncTheme() {
     const theme = root.getAttribute('data-theme');
