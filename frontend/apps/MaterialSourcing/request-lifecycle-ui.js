@@ -176,6 +176,120 @@ export function mountMaterialRequestLifecycle(host,{api,auth,workspaceId,role,ca
  if(![...host.ownerDocument.querySelectorAll('link[rel="stylesheet"]')].some(link=>link.href===styleHref)){
   const link=host.ownerDocument.createElement('link');link.rel='stylesheet';link.href=styleHref;host.ownerDocument.head.append(link);
  }
+ const listSurface=host.querySelector('.ms-native-list-surface');
+ const header=host.querySelector('.ms-native-list-header');
+ const restore=()=>{panel.hidden=true;if(listSurface)listSurface.hidden=false;if(header)header.hidden=false;};
+ const show=()=>{panel.hidden=false;if(listSurface)listSurface.hidden=true;if(header)header.hidden=true;};
+ const render=()=>{
+  if(!panel.isConnected||!isCurrent())return;
+  const body=state.selected?.__form==='reject'?renderRejectForm():
+   state.selected?.__form?renderRequestForm(state.selected.__form==='edit'?state.selected:null):
+   state.selected?renderRequestDetail(state.selected,state.capabilities,userId,role):renderList(state);
+  panel.innerHTML=(state.error?'<p role="alert">'+esc(state.error)+'</p>':'')+body;
+ };
+ async function load(reset=true){
+  if(state.busy||!isCurrent())return;
+  state.busy=true;state.error='';
+  if(reset){state.items=[];state.cursor=null;}
+  render();
+  try{
+   const page=await client.list({view:state.view,cursor:reset?null:state.cursor,limit:50});
+   if(!isCurrent())return;
+   state.items=reset?page.items:[...state.items,...page.items];
+   state.cursor=page.cursor;
+  }catch(error){if(isCurrent())state.error=error.message||'Unable to load requests.';}
+  finally{state.busy=false;render();}
+ }
+ async function openRequest(id){
+  if(!isCurrent())return;
+  state.busy=true;state.error='';render();
+  try{
+   const request=await client.get(id);
+   if(!isCurrent())return;
+   state.selected=request;
+  }catch(error){if(isCurrent())state.error=error.message||'Unable to load request details.';}
+  finally{state.busy=false;render();}
+ }
+ async function refreshSelected(){
+  if(state.selected?.id&&isCurrent())await openRequest(state.selected.id);
+  else await load(true);
+ }
+ host.addEventListener('click',async event=>{
+  const viewButton=event.target.closest?.('[data-ms-request-view]');
+  if(viewButton&&host.contains(viewButton)){
+   if(!isCurrent())return;
+   state.view=viewButton.dataset.msRequestView==='queue'?'queue':'mine';
+   state.selected=null;state.error='';show();
+   host.querySelectorAll('[data-ms-request-view]').forEach(button=>button.setAttribute('aria-pressed',String(button===viewButton)));
+   await load(true);return;
+  }
+  const button=event.target.closest?.('[data-ms-request-action]');
+  if(!button||!host.contains(button)||state.busy||!isCurrent())return;
+  const action=button.dataset.msRequestAction;
+  try{
+   if(action==='close'){
+    state.selected=null;state.error='';restore();
+    host.querySelectorAll('[data-ms-request-view]').forEach(item=>item.setAttribute('aria-pressed','false'));
+    return;
+   }
+   if(action==='cancel-form'||action==='back'){
+    state.selected=null;state.error='';await load(true);return;
+   }
+   if(action==='create'){state.selected={__form:'create'};state.error='';render();return;}
+   if(action==='edit'){state.selected={...state.selected,__form:'edit'};state.error='';render();return;}
+   if(action==='open'){await openRequest(button.dataset.requestId);return;}
+   if(action==='more'){await load(false);return;}
+   if(action==='reject'){state.selected={...state.selected,__form:'reject'};state.error='';render();return;}
+   if(action==='approve'||action==='release'){
+    state.busy=true;state.error='';render();
+    if(action==='approve')await client.approve(state.selected);
+    else await client.release(state.selected);
+    if(!isCurrent())return;
+    await refreshSelected();return;
+   }
+   if(action==='download'){
+    const path=String(button.dataset.storagePath||'');
+    if(!path.startsWith(workspaceId+'/'))fail('Attachment path is outside the current workspace.',403);
+    const blob=await storageRequest(auth,'/storage/v1/object/authenticated/'+BUCKET+'/'+path.split('/').map(encodeURIComponent).join('/'));
+    if(!isCurrent())return;
+    const url=URL.createObjectURL(blob),anchor=host.ownerDocument.createElement('a');
+    anchor.href=url;anchor.download=button.dataset.fileName||'attachment';anchor.click();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);return;
+   }
+  }catch(error){
+   state.busy=false;state.error=error.message||'Request operation failed.';render();
+  }
+ });
+ host.addEventListener('submit',async event=>{
+  const form=event.target;
+  if(!form.matches?.('[data-ms-request-form],[data-ms-comment-form],[data-ms-attachment-form],[data-ms-reject-form]')||!isCurrent())return;
+  event.preventDefault();
+  if(state.busy)return;
+  const data=new FormData(form);
+  state.busy=true;state.error='';render();
+  try{
+   if(form.matches('[data-ms-reject-form]')){
+    await client.reject(state.selected,data.get('reason'));
+    if(isCurrent())await refreshSelected();
+   }else if(form.matches('[data-ms-request-form]')){
+    const fields=Object.fromEntries(data.entries());
+    const result=state.selected?.__form==='edit'?
+     await client.update(state.selected,fields):await client.create(fields);
+    if(!isCurrent())return;
+    state.selected=result?.id?await client.get(result.id):null;
+    if(!state.selected)await load(true);
+   }else if(form.matches('[data-ms-comment-form]')){
+    await client.comment(state.selected,data.get('comment'));
+    if(isCurrent())await refreshSelected();
+   }else if(form.matches('[data-ms-attachment-form]')){
+    const file=form.querySelector('input[type="file"]')?.files?.[0];
+    if(!file)fail('Choose a file first.');
+    await uploadAttachment(client,auth,workspaceId,state.selected,file,isCurrent);
+    if(isCurrent())await refreshSelected();
+   }
+  }catch(error){state.error=error.message||'Request operation failed.';}
+  finally{state.busy=false;render();}
+ });
  panel.dataset.mounted='true';
  panel.hidden=true;
  return true;
