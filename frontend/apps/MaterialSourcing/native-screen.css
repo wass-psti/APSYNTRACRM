@@ -556,7 +556,7 @@ html[data-aps-monday-theme="dark"] .ms-native-sourcing--redesign:not(.ms-native-
 
 /* CP-MS-CRM-11A.3 — native request lifecycle */
 .ms-request-host[hidden]{display:none!important}
-.ms-request-workspace{padding:18px;display:grid;gap:16px;color:var(--ms-text);background:var(--ms-surface);border:1px solid var(--ms-line);border-radius:12px}
+.ms-request-workspace{padding:18px;display:grid;gap:16px;color:var(--ms-ink);background:var(--ms-surface);border:1px solid var(--ms-line);border-radius:12px}
 .ms-request-header,.ms-request-detail-head,.ms-request-tabs,.ms-request-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}
 .ms-request-header h3,.ms-request-detail h3{margin:4px 0}
 .ms-request-header p,.ms-request-detail>p{margin:4px 0;color:var(--ms-muted)}
@@ -597,4 +597,4 @@ html[data-aps-monday-theme="dark"] .ms-native-sourcing--redesign:not(.ms-native-
  .ms-request-form label,.ms-request-comment-form label,.ms-request-attachment-form label{grid-column:1}
  .ms-request-tabs button:last-child{margin-left:0}
 }
-html[data-aps-monday-theme="dark"] .ms-request-workspace{color:var(--ms-text);background:var(--ms-surface)}
+html[data-aps-monday-theme="dark"] .ms-request-workspace{color:var(--ms-ink);background:var(--ms-surface)}
