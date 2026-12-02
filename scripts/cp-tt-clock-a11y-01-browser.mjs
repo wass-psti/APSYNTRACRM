@@ -182,6 +182,7 @@ try {
       selectors.map((selector) => [selector, root.querySelector(selector)]),
     );
     const stageAfter = after[".tt-clock-stage"].getBoundingClientRect();
+    const liveTotal = root.querySelector("[data-tt-live-total] strong");
     return {
       patched,
       stable: selectors.every(
@@ -193,9 +194,7 @@ try {
       stageTopDelta: Math.abs(stageAfter.top - stageBefore.top),
       stageHeightDelta: Math.abs(stageAfter.height - stageBefore.height),
       elapsed: root.querySelector("#tt-session-elapsed")?.textContent,
-      creditedTotal: root.querySelector(
-        "[data-tt-live-total] strong",
-      )?.textContent,
+      creditedTotal: liveTotal?.textContent,
       clockIn: root.querySelector("#tt-session-elapsed")?.dataset.clockIn,
       noteValue: note.value,
     };
