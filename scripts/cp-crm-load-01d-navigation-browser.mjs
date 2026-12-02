@@ -68,7 +68,6 @@ try {
   const fixtureStyles = document.createElement('style');
   fixtureStyles.textContent = `
    #app .aps-sidebar { width:280px !important; height:900px !important; display:flex !important; flex-direction:column !important; }
-   #app .aps-sidebar .sidebar-nav-scroll { box-sizing:border-box !important; width:100% !important; height:72px !important; min-height:72px !important; max-height:72px !important; flex:0 0 72px !important; overflow:auto !important; }
    #app .aps-sidebar .nav-link { display:flex !important; height:24px !important; min-height:24px !important; padding:0 !important; }
   `;
   document.head.append(fixtureStyles);
@@ -115,7 +114,7 @@ try {
     '<div class="side-section sidebar-nav-section">WorkTracer Portal</div>'+
     '<div class="side-section sidebar-nav-section">Administration</div>'+
     '<div class="side-section sidebar-nav-section">Account</div>'+
-    '<div class="sidebar-nav-scroll">'+markup+'</div></aside>';
+    '<div class="sidebar-nav-scroll" style="box-sizing:border-box;width:100%;height:72px;min-height:72px;max-height:72px;flex:0 0 72px;overflow:auto">'+markup+'</div></aside>';
   }
 
   function renderRoute(hash,{identity='user-1|workspace-1',sidebarSignature='catalog-v1',body=null}={}){
@@ -159,6 +158,8 @@ try {
   const navScroll = root.querySelector('.sidebar-nav-scroll');
   ensure(navScroll.clientHeight===72&&navScroll.scrollHeight>navScroll.clientHeight,
    'desktop navigation fixture did not create the intended 72px scroll viewport');
+  ensure(getComputedStyle(navScroll).overflowAnchor==='none',
+   'desktop sidebar scroll anchoring is not disabled');
   navScroll.scrollTop = 37;
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   ensure(navScroll.scrollTop===37,
@@ -229,9 +230,16 @@ try {
    ensure(root.querySelector('.aps-sidebar')===sidebarBefore,hash+' replaced the sidebar');
    ensure(root.querySelector('.topbar')===headerBefore,hash+' replaced the top navigation');
    ensure(root.querySelector('.main-content')===mainContentBefore,hash+' replaced the content host');
+   ensure(root.querySelector('.sidebar-nav-scroll')===navScroll,
+    hash+' replaced the sidebar scroll viewport');
+   ensure(navScroll.clientHeight===72&&navScroll.scrollHeight>navScroll.clientHeight,
+    hash+' changed the sidebar scroll viewport dimensions (height '+getComputedStyle(navScroll).height+
+    ', scrollHeight '+navScroll.scrollHeight+', clientHeight '+navScroll.clientHeight+
+    ', style '+navScroll.getAttribute('style')+')');
    ensure(navScroll.scrollTop===37,
     hash+' changed sidebar scroll position from 37 to '+navScroll.scrollTop+
-    ' (scrollHeight '+navScroll.scrollHeight+', clientHeight '+navScroll.clientHeight+')');
+    ' (scrollHeight '+navScroll.scrollHeight+', clientHeight '+navScroll.clientHeight+
+    ', computed height '+getComputedStyle(navScroll).height+', flex '+getComputedStyle(navScroll).flex+')');
    routeResults.push({hash,selected,activeLinkCount:activeLinks.length});
   }
 
