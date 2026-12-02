@@ -15,9 +15,22 @@ BEGIN
   OR to_regprocedure('private.tl03_save(uuid,uuid,bigint,text,jsonb,text)') IS NULL
   OR to_regprocedure('private.tl03_can_view_documents(uuid)') IS NULL
  THEN RAISE EXCEPTION 'CP-TL-ACCOUNT-APPROVAL-01 prerequisites missing'; END IF;
- IF position('revise-approved' in pg_catalog.pg_get_functiondef(
-  'private.tl03_save(uuid,uuid,bigint,text,jsonb,text)'::regprocedure))=0
- THEN RAISE EXCEPTION 'CP-TL-ACCOUNT-APPROVAL-01 requires the active universal shared-save implementation'; END IF;
+ IF md5(pg_catalog.pg_get_functiondef(
+    'private.tl03_save(uuid,uuid,bigint,text,jsonb,text)'::regprocedure))
+     IS DISTINCT FROM '2295d31bd64d898e99c8ea5e6bda58db'
+  OR md5(pg_catalog.pg_get_functiondef(
+    'private.tl03_record_review_stage(uuid,uuid,bigint,text)'::regprocedure))
+     IS DISTINCT FROM 'ba5caaf01e04f40643282dffff2e19f8'
+  OR md5(pg_catalog.pg_get_functiondef(
+    'private.tl03_approval_evidence_complete(uuid,bigint)'::regprocedure))
+     IS DISTINCT FROM 'e11637d8ba87f25a4d1370f9a9c83a07'
+  OR md5(pg_catalog.pg_get_functiondef(
+    'private.tl03_gm_approval_policy(uuid,uuid,text,jsonb)'::regprocedure))
+     IS DISTINCT FROM 'd42360e81bcc3abce942c49f24f5785a'
+  OR md5(pg_catalog.pg_get_functiondef(
+    'private.tl03_capture_revision_approval_exemption()'::regprocedure))
+     IS DISTINCT FROM '311d63e3e52234d767a8426343246de1'
+ THEN RAISE EXCEPTION 'CP-TL-ACCOUNT-APPROVAL-01 active TradeLink function baseline drift'; END IF;
  SELECT pg_catalog.pg_get_constraintdef(c.oid) INTO policy_check
  FROM pg_catalog.pg_constraint c
  WHERE c.conrelid='private.tradelink_revision_approval_exemptions'::regclass
