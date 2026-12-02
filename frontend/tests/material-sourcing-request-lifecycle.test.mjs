@@ -91,3 +91,13 @@ test('queue reads use the existing release and request groups',async()=>{
  assert.equal(calls[0][1].p_where.group.release_queue,true);
  assert.equal(calls[1][1].p_where.group.request_queue,true);
 });
+
+test('native lifecycle mount binds navigation, click, and form interactions',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const source=readFileSync(new URL('../apps/MaterialSourcing/request-lifecycle-ui.js',import.meta.url),'utf8');
+ assert.match(source,/host\.addEventListener\('click'/);
+ assert.match(source,/host\.addEventListener\('submit'/);
+ assert.match(source,/data-ms-request-view/);
+ assert.match(source,/data-ms-request-action/);
+ assert.match(source,/data-ms-attachment-form/);
+});
