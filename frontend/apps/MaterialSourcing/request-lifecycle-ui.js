@@ -1,8 +1,14 @@
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from '../../config.js';
 
 const BUCKET='material-request-hub-attachments';
-const EXTENSIONS=new Set(['pdf','png','jpg','jpeg','webp','gif','doc','docx','xls','xlsx','csv','txt']);
-const MIME_TYPES=new Set(['application/pdf','image/png','image/jpeg','image/webp','image/gif','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','text/csv','text/plain']);
+const MIME_BY_EXTENSION=Object.freeze({
+ pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',
+ webp:'image/webp',gif:'image/gif',doc:'application/msword',
+ docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+ xls:'application/vnd.ms-excel',
+ xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+ csv:'text/csv',txt:'text/plain'
+});
 const ROLES=new Set(['ADMIN','REQUESTOR','APPROVER','WAREHOUSE','VIEWER']);
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fail=(message,status=400)=>{const error=new Error(message);error.status=status;throw error;};
@@ -106,18 +112,27 @@ async function storageRequest(auth,path,options={}){
  if(!response.ok){let message='Attachment storage request failed ('+response.status+').';try{const data=await response.json();message=data.message||data.error||message;}catch{}fail(message,response.status);}
  return response.status===204?null:response.blob();
 }
+export function validateMaterialRequestAttachment(file){
+ if(!file||typeof file.name!=='string'||!Number.isSafeInteger(file.size)||file.size<1||file.size>10485760)
+  fail('Choose a file between 1 byte and 10 MB.');
+ const name=file.name.trim(),extension=name.split('.').pop()?.toLowerCase();
+ const mimeType=MIME_BY_EXTENSION[extension];
+ if(!name||!mimeType||String(file.type||'').toLowerCase()!==mimeType)
+  fail('This file type is not supported or its MIME type does not match.');
+ return {name,mimeType,sizeBytes:file.size};
+}
 async function uploadAttachment(client,auth,workspaceId,request,file,isCurrent=()=>true){
  if(!isCurrent())fail('Request view changed before the attachment upload.',409);
- if(!(file instanceof File)||file.size<1||file.size>10485760)fail('Choose a file between 1 byte and 10 MB.');
- const name=file.name.trim(),extension=name.split('.').pop().toLowerCase();
- if(!EXTENSIONS.has(extension)||!MIME_TYPES.has(file.type))fail('This file type is not supported.');
+ if(!(file instanceof File))fail('Choose a valid attachment file.');
+ const validated=validateMaterialRequestAttachment(file);
+ const {name,mimeType}=validated;
  const safeName=name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-180);
  const storagePath=workspaceId+'/'+request.id+'/'+crypto.randomUUID()+'-'+safeName;
  const path='/storage/v1/object/'+BUCKET+'/'+storagePath.split('/').map(encodeURIComponent).join('/');
  await storageRequest(auth,path,{method:'POST',headers:{'Content-Type':file.type,'x-upsert':'false'},body:file});
  try{
   if(!isCurrent())fail('Request view changed during the attachment upload.',409);
-  return await client.registerAttachment(request,{storagePath,name,mimeType:file.type,sizeBytes:file.size});
+  return await client.registerAttachment(request,{storagePath,name,mimeType,sizeBytes:validated.sizeBytes});
  }catch(error){
   try{await storageRequest(auth,path,{method:'DELETE'});}catch{}
   throw error;
