@@ -151,7 +151,7 @@ function renderRequestDetail(request,capabilities,userId,role){
   '<dt>Stock code</dt><dd>'+esc(request.stockCode?.displayValue||'—')+'</dd><dt>Available quantity</dt><dd>'+esc(request.availableQty?.displayValue??'—')+'</dd>'+
   '<dt>Remarks</dt><dd>'+esc(request.remarks||'—')+'</dd><dt>Rejection reason</dt><dd>'+esc(request.rejectionReason||'—')+'</dd>'+
   '<dt>Released</dt><dd>'+esc(request.releasedDate||'Not released')+'</dd></dl>'+
-  '<h4>Subitems</h4><div class="ms-request-subitems">'+(request.subitems||[]).map(item=>'<p>'+esc(item.name)+' · '+esc(item.status||'—')+' · '+esc(item.date||'—')+'</p>').join('')+'</div>'+'
+  '<h4>Subitems</h4><div class="ms-request-subitems">'+(request.subitems||[]).map(item=>'<p>'+esc(item.name)+' · '+esc(item.status||'—')+' · '+esc(item.date||'—')+'</p>').join('')+'</div>'+
   '<div class="ms-request-actions">'+(canEdit?'<button data-ms-request-action="edit">Edit request</button>':'')+
   (capabilities.canApprove&&status==='pending'?'<button data-ms-request-action="approve">Approve</button>':'')+
   (capabilities.canReject&&status==='pending'?'<button data-ms-request-action="reject">Reject</button>':'')+
