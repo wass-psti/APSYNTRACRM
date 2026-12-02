@@ -24,12 +24,13 @@
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-tabs button{border:0;border-radius:999px;padding:9px 13px;color:var(--ot-ink);background:var(--ot-soft);font-weight:600}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-tabs button.is-active{background:var(--ot-ink);color:var(--ot-bg)}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-workflow{color:var(--ot-muted);font-size:12px}
-#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-row{display:grid;grid-template-columns:minmax(130px,1.3fr) minmax(86px,.7fr) minmax(72px,.55fr) minmax(120px,1.4fr) minmax(75px,.65fr) minmax(124px,1.1fr);align-items:center;gap:10px;padding:12px 18px;border:0;border-bottom:1px solid var(--ot-line);border-radius:0;background:var(--ot-bg);box-shadow:none;font-size:12px;overflow:visible}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-row{display:grid;grid-template-columns:minmax(120px,1.2fr) minmax(86px,.8fr) minmax(140px,1.45fr) minmax(82px,.7fr) minmax(100px,1fr) minmax(118px,1.1fr) minmax(75px,.65fr) minmax(88px,.8fr);align-items:center;gap:10px;padding:12px 18px;border:0;border-bottom:1px solid var(--ot-line);border-radius:0;background:var(--ot-bg);box-shadow:none;font-size:12px;overflow:visible}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-row[hidden]{display:none}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-labels{font-weight:650;color:var(--ot-muted);background:var(--ot-soft)}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-person{display:flex;gap:9px;align-items:center;min-width:0;overflow-wrap:anywhere}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-avatar{display:grid;place-items:center;flex:0 0 30px;height:30px;border-radius:50%;background:#ebe5fb;color:#4b33aa;font-size:11px;font-weight:750}
-#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-reason{overflow-wrap:anywhere}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-reason{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere;line-height:1.4}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-reason small{color:var(--ot-muted);font-size:11px;font-weight:600}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-actions{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-review-actions{display:flex;gap:5px;margin:0;flex-wrap:wrap}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-details{position:relative}
@@ -116,7 +117,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-overtime
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-filters{border-bottom:1px solid var(--ot-line);padding:12px 18px}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-filters .tt-ot-reference-search{padding:0;border:0;flex:0 1 300px}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-search input{width:100%;min-height:38px}
-#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-row{min-height:56px;grid-template-columns:minmax(110px,1.25fr) minmax(92px,.8fr) minmax(70px,.6fr) minmax(100px,1fr) minmax(110px,1.05fr) minmax(78px,.65fr) minmax(120px,1.1fr)}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-row{min-height:56px;grid-template-columns:minmax(110px,1.2fr) minmax(92px,.8fr) minmax(140px,1.45fr) minmax(78px,.65fr) minmax(100px,1fr) minmax(110px,1.05fr) minmax(78px,.65fr) minmax(90px,.8fr)}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-labels{min-height:40px}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-labels button{border:0;background:transparent;color:inherit;font:inherit;text-align:left;padding:0;cursor:pointer}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-attribution{display:grid;gap:4px}
@@ -136,6 +137,6 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-overtime
 /* Distinct filer and reviewer fields; labels stay visible when mobile headers are hidden. */
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-attribution{min-width:0;overflow-wrap:anywhere;align-content:center}
 #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-attribution small{font-weight:600}
-@media(min-width:1051px){#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-filer small{display:none}}
+@media(min-width:1051px){#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-filer small,#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-reason small{display:none}}
 @media(max-width:1050px){#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-row:not(.tt-ot-reference-labels){grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:560px){#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-row:not(.tt-ot-reference-labels){grid-template-columns:repeat(2,minmax(0,1fr))}}
