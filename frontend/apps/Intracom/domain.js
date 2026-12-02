@@ -1,4 +1,4 @@
-// INTRACOM v1.4 frontend prototype. No network, storage or identity API.
+// INTRACOM v1.4 frontend prototype. No network or identity API.
 export const DEPARTMENTS = Object.freeze([
   'Management', 'Sales & Marketing', 'Engineering & Technical Services', 'IT',
   'HR & Administration', 'Finance & Accounting', 'Procurement & Logistics'
@@ -109,13 +109,15 @@ export function changeThread(thread, input, {actor, now = new Date(), threads = 
   }
   requireField(input.action === 'update','Choose a workflow action.');
   const status = input.status ?? thread.status, owner = input.owner ?? thread.owner;
+  const priority = input.priority ?? thread.priority;
+  requireField(PRIORITIES.includes(priority),'Choose a priority.');
   requireField(STATUSES.slice(0,3).includes(status),'Choose an active status.');
   requireField(!owner || person(owner),'Choose a synthetic owner.');
   requireField(status !== 'In Progress' || thread.type !== 'Issue' || owner,'Assign an owner before starting an issue.');
   requireField(dateValue(input.targetDate),'Enter a valid target date.');
   const waitingOn = clean(input.waitingOn ?? thread.waitingOn), waitingFor = clean(input.waitingFor ?? thread.waitingFor);
   requireField(status !== 'Waiting for Input' || waitingOn && waitingFor,'Waiting for Input requires a person/team and input description.');
-  return activity(thread,'Updated',actor,at,status,{status,owner,targetDate:input.targetDate ?? thread.targetDate,
+  return activity(thread,'Updated',actor,at,status,{status,owner,priority,targetDate:input.targetDate ?? thread.targetDate,
     nextAction:clean(input.nextAction ?? thread.nextAction),waitingOn:status === 'Waiting for Input' ? waitingOn : '',
     waitingFor:status === 'Waiting for Input' ? waitingFor : '',
     waitingSince:status === 'Waiting for Input' ? thread.waitingSince || at : '',
