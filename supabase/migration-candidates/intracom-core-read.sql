@@ -128,7 +128,7 @@ begin
     order by e.version),'[]'::jsonb) into events
   from intracom.thread_event e where e.workspace_id=p_workspace_id and e.thread_id=p_thread_id;
   select coalesce(jsonb_agg(jsonb_build_object('version',r.version,'outcome',r.outcome,'summary',r.summary,
-    'closerId',r.closer_id,'creditedId',r.credited_id,'duplicateThreadId',case when exists(select 1 from intracom.thread linked
+    'closerId',r.closer_id,'creditedId',r.credited_id,'credited',r.credited_snapshot,'duplicateThreadId',case when exists(select 1 from intracom.thread linked
       where linked.workspace_id=r.workspace_id and linked.id=r.duplicate_thread_id
       and linked.department_id=any(coalesce(p_department_ids,'{}'::text[]))) then r.duplicate_thread_id end,'closedAt',r.closed_at)
     order by r.version),'[]'::jsonb) into resolutions
