@@ -21,3 +21,7 @@
 .ttr-dialog-host button:disabled{opacity:.5;cursor:not-allowed}
 .ttr-dialog-host button:focus-visible,.ttr-dialog-host input:focus-visible,.ttr-dialog-host select:focus-visible,.ttr-dialog-host textarea:focus-visible{outline:2px solid var(--ttr-accent);outline-offset:2px}
 .ttr-dialog-host [hidden]{display:none!important}
+
+.ttr-dialog-host h3,.ttr-dialog-host label{font-size:.76rem;font-weight:600;color:var(--ttr-muted);margin:10px 0 6px;display:block}
+.ttr-dialog-host p{color:var(--ttr-muted);font-size:.87rem;line-height:1.5;overflow-wrap:anywhere}
+.ttr-dialog-host .ttr-primary{background:var(--ttr-accent);border-color:var(--ttr-accent);color:#fff;font-weight:600}
