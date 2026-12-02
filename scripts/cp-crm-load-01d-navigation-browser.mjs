@@ -196,7 +196,7 @@ try {
    const changed = new Promise(resolve=>window.addEventListener('hashchange',resolve,{once:true}));
    history[method]();
    await changed;
-   ensure(location.hash===expected,method+' should restore '+expected);
+   ensure(location.hash===expected,method+' should restore '+expected+' (actual '+location.hash+', history length '+history.length+')');
   }
 
   const routeCases = [
@@ -244,10 +244,10 @@ try {
 
   await traverse('back','#/user-role-management');
   await traverse('back','#/daily-department-activity');
-  await traverse('back','#/user-role-management');
-  await traverse('back','#/daily-department-activity');
   await traverse('back','#/material-sourcing');
-  await traverse('forward','#/daily-department-activity');
+  await traverse('back','#/employee-evaluation');
+  await traverse('back','#/tool-traceability');
+  await traverse('forward','#/employee-evaluation');
   ensure(root.querySelector('.shell')===shellBefore,'history navigation replaced the shell');
 
   const draft = root.querySelector('[data-draft]');
