@@ -150,3 +150,13 @@ test('application integration uses the independent entry contract for initial, e
  assert.match(app,/if\(boardId===MATERIAL_SOURCING_BOARD_ID&&tab==='sourcing'\)return refreshMaterialSourcingView\(\)/);
  assert.match(app,/ordinaryMaterialEntry\(state.board\)\|\|\(!force/);
 });
+
+test('deferred board refresh preserves an open Material Request lifecycle panel',()=>{
+ const app=readFileSync('frontend/app.js','utf8');
+ const start=app.indexOf('function flushVisibleBoardContent');
+ const end=app.indexOf('/** Routine same-board updates',start);
+ assert.ok(start>=0&&end>start,'visible board refresh function is present');
+ const flush=app.slice(start,end);
+ assert.match(flush,/const lifecyclePanel=root\.querySelector\('\.ms-native-sourcing \[data-ms-request-lifecycle\]'\)/);
+ assert.match(flush,/if\(lifecyclePanel&&!lifecyclePanel\.hidden\)return false/);
+});
