@@ -1,0 +1,23 @@
+name: TimeTracker clock and attendance regression
+on:
+  pull_request:
+    paths:
+      - 'frontend/app.js'
+      - 'frontend/time-tracker-*.js'
+      - 'frontend/apps/TimeTracker/**'
+      - 'frontend/tests/time-tracker-*.test.mjs'
+      - '.github/workflows/time-tracker-clock.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  time-tracker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify elapsed clock, resume, timestamps, attendance, OT and OJT
+        run: node --test frontend/tests/time-tracker-*.test.mjs

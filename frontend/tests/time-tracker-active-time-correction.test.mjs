@@ -125,7 +125,8 @@ test('visible Clock polling uses signed reads, revision guard and no automatic w
  assert.doesNotMatch(ui,/current\.replaceWith\(|current\.innerHTML\s*=/);
  assert.doesNotMatch(scope,/\.commit\(|mutateAttendanceRecords\(/);
  assert.match(app,/TT_CLOCK_CORRECTION_POLL_MS=45000/);
- assert.match(app,/if\(!document\.hidden\)void refreshCorrectedTimeTrackerClock\(\{onFocus:true\}\)/);
+ assert.match(app,/if\(!document\.hidden\)resumeTimeTrackerClock\(\)/);
+ assert.match(app,/function resumeTimeTrackerClock\(\)\{[\s\S]*?if\(document\.hidden\)return;[\s\S]*?refreshCorrectedTimeTrackerClock\(\{onFocus:true\}\)/);
  assert.match(app,/case 'tt-log-admin-correct-time'/);
  assert.match(app,/\{timeOnly:true\}/);
 });

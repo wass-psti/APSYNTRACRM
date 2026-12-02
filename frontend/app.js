@@ -981,6 +981,14 @@ function maintainTimeTrackerClock(){
   if(!document.hidden&&state.ttView==='clock')void refreshCorrectedTimeTrackerClock();
  },1000);
 }
+function resumeTimeTrackerClock(){
+ if(document.hidden)return;
+ // Paint from the signed start and current wall time immediately; neither a
+ // throttled interval nor a pending/unchanged API snapshot should delay it.
+ // maintainTimeTrackerClock reuses the single interval and current view state.
+ maintainTimeTrackerClock();
+ void refreshCorrectedTimeTrackerClock({onFocus:true});
+}
 /** A periodic signed read reconciles administrator corrections made in another browser.
  * No local attendance mutation, automatic write, or trust in other tabs.
  * Poll both idle and active regular Clock screens; never poll hidden views.
@@ -16216,7 +16224,7 @@ document.addEventListener('visibilitychange',()=>{
  if(document.hidden)checkpointTradeLinkRecovery();
  platformSync.visibilityChanged();
  setBoardLoadingVisibility(root,document.hidden);
- if(!document.hidden)void refreshCorrectedTimeTrackerClock({onFocus:true});
+ if(!document.hidden)resumeTimeTrackerClock();
  if(!document.hidden)void refreshTimeTrackerEmployeeDirectory({onFocus:true});
 });
 // Window focus is distinct from document visibility: switching between two
@@ -16228,7 +16236,8 @@ window.addEventListener('focus',()=>{
   void readBoardGroupPreferences({userId:state.context.user_id,
    workspaceId:state.context.workspace_id,boardId:state.boardId});
 });
-window.addEventListener('focus',()=>{void refreshCorrectedTimeTrackerClock({onFocus:true});void refreshTimeTrackerEmployeeDirectory({onFocus:true});mobileClockRead=null;void readMobileHomeClock();});
+window.addEventListener('focus',()=>{resumeTimeTrackerClock();void refreshTimeTrackerEmployeeDirectory({onFocus:true});mobileClockRead=null;void readMobileHomeClock();});
+document.addEventListener('resume',resumeTimeTrackerClock);
 // An additional tab may begin a Clock action; surface its pending marker
 // immediately, without replaying writes or trusting browser data as attendance.
 window.addEventListener('storage',event=>{
@@ -16241,6 +16250,7 @@ window.addEventListener('storage',event=>{
 
 window.addEventListener('pageshow',event=>{
  if(event.persisted)platformSync.focusChanged();
+ if(event.persisted)resumeTimeTrackerClock();
 });
 window.addEventListener('resize',syncSidebarLayout);
 window.addEventListener('resize',()=>void readMobileHomeClock());
