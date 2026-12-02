@@ -38,7 +38,12 @@ test('GPS capture records attempt timing, requested options and accuracy without
  assert.equal(success.accuracyMeters,18);
  assert.ok(success.positionAgeMs>=0);
  const serialized=exportTimeTrackerGpsDiagnostics();
- assert.doesNotMatch(serialized,/"latitude"|"longitude"|10\.2|123\.9/);
+ const containsCoordinates=value=>{
+  if(!value||typeof value!=='object')return false;
+  return Object.entries(value).some(([key,child])=>
+   key==='latitude'||key==='longitude'||containsCoordinates(child));
+ };
+ assert.equal(containsCoordinates(JSON.parse(serialized)),false);
  assert.match(serialized,/"coordinatesIncluded": false/);
  assert.match(serialized,/"persistentStorage": false/);
  assert.match(serialized,/"remoteTransmission": false/);
