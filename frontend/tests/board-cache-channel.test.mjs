@@ -333,3 +333,22 @@ test('scoped role writes publish post-success hints but never on denied response
  await assert.rejects(api.rpc(names[0],{p_workspace_id:workspace,p_role:'DENIED'}));
  assert.equal(hints.length,names.length);
 });
+
+test('Material Request Hub lifecycle writes use mutation transport without invalidating board snapshots',async()=>{
+ const calls=[],events=[];let invalidations=0;
+ const auth={userId:user,accessToken:'token',authorized:async(path,options)=>{calls.push({path,options});return {ok:true};}};
+ const api=new DomainApi(auth);
+ api.invalidateBoardCache=()=>{invalidations++;return true;};
+ api.onBoardMutation=hint=>events.push(hint);
+ const writes=[
+  'material_request_hub_create_request','material_request_hub_update_request',
+  'material_request_hub_approve_request','material_request_hub_reject_request',
+  'material_request_hub_release_request','material_request_hub_add_update',
+  'material_request_hub_register_attachment'
+ ];
+ for(const name of writes)await api.rpc(name,{p_workspace_id:workspace,p_request_id:'mrh-12345678-1234-4234-8234-123456789012',p_expected_version:1});
+ assert.equal(calls.length,writes.length);
+ assert.ok(calls.every(call=>call.options.requestKind==='mutation'));
+ assert.equal(invalidations,0);
+ assert.deepEqual(events,[]);
+});
