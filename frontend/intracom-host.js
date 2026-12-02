@@ -12,7 +12,7 @@ export function createIntracomHostSync({load=()=>import('./apps/Intracom/portal.
     const valid=()=>active===current&&container.isConnected&&auth.isSignedIn&&auth.userId===userId;
     current.ready=Promise.resolve().then(load).then(module=>{
       if(!valid())return false;
-      current.mounted=module.mountIntracom(container);return true;
+      current.mounted=module.mountIntracom(container,{accountId:userId});return true;
     }).catch(()=>{
       if(valid()){dispose();container.textContent='INTRACOM could not load. Reopen the application to retry.';}
       return false;
