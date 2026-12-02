@@ -127,6 +127,17 @@ export const WORK_MANAGEMENT_BOARD_APPLICATIONS = Object.freeze(
 export const WORK_MANAGEMENT_AUXILIARY_APPLICATIONS = Object.freeze([
   ...(DDA_RELEASE_ENABLED ? [DDA_APPLICATION] : []),
   Object.freeze({
+    id: "intracom",
+    moduleKey: null,
+    name: "INTRACOM Portal",
+    label: "INTRACOM",
+    routeKind: "auxiliary",
+    route: "#/intracom",
+    navigationOrder: 170,
+    boardId: null,
+    ownerWorkspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
+  }),
+  Object.freeze({
     id: "fm1-ticketing",
     moduleKey: null,
     name: "FM1 Ticketing",
@@ -211,7 +222,7 @@ export function validateWorkspaceApplicationOwnership() {
   );
   return (
     WORK_MANAGEMENT_BOARD_APPLICATIONS.length === 12 &&
-    WORK_MANAGEMENT_AUXILIARY_APPLICATIONS.length === 3 + Number(DDA_RELEASE_ENABLED) &&
+    WORK_MANAGEMENT_AUXILIARY_APPLICATIONS.length === 4 + Number(DDA_RELEASE_ENABLED) &&
     new Set(moduleKeys).size === 12 &&
     new Set(applicationIds).size === WORK_MANAGEMENT_APPLICATIONS.length &&
     new Set(boardIds).size === 12 &&
