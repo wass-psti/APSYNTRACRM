@@ -71,9 +71,9 @@ function requestCard(item){
   '<span>'+escape(item.sourceInventory?.[0]||item.sourceInventory||'—')+'</span></button>';
 }
 
-function detailMarkup(request,capabilities){
+function detailMarkup(request,capabilities,actorId){
  const currentStatus=status(request.approvalStatus);
- const editable=can(capabilities,'edit')&&['Pending','Rejected'].includes(currentStatus)&&!request.releasedDate;
+ const editable=can(capabilities,'edit')&&(can(capabilities,'admin')||request.creator?.id===actorId)&&['Pending','Rejected'].includes(currentStatus)&&!request.releasedDate;
  const updates=Array.isArray(request.updates)?request.updates:[];
  const assets=Array.isArray(request.assets)?request.assets:[];
  const lifecycle=[
@@ -162,7 +162,7 @@ export async function openMaterialRequestWorkspace(button,{api,auth,workspaceId,
     '<p>Submit, review and process material requests.</p></div>'+
     '<button type="button" data-ms-request-close aria-label="Close requests">Close</button></header>'+
    (state.error?'<p class="ms-request-error" role="alert">'+escape(state.error)+'</p>':'')+
-   (state.selected?detailMarkup(state.selected,capabilities):
+   (state.selected?detailMarkup(state.selected,capabilities,actorId):
     '<nav class="ms-request-tabs" aria-label="Request views">'+tabs.map(([key,label])=>
      '<button type="button" data-ms-request-view="'+key+'" aria-pressed="'+(state.view===key)+'">'+label+'</button>').join('')+
     (can(capabilities,'create')?'<button type="button" data-ms-request-new>+ New request</button>':'')+'</nav>'+
