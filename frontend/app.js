@@ -138,6 +138,7 @@ import {MATERIAL_SOURCING_BOARD_ID,MATERIAL_SOURCING_GROUP,planMaterialSourcingS
 import {MATERIAL_TRACKER_DEFAULT_FILTERS,isMaterialTrackerBoard,materialTrackerRows,filterMaterialTrackerRows,materialTrackerPublicCsv} from './material-sourcing-tracker.js';
 import {renderNativeMaterialSourcing,sortNativeMaterials,loadNativeCommercialRow,loadOperationalCommercial,ensureNativeMaterialSourcingStyles} from './apps/MaterialSourcing/native-screen.js?v=cp-native-access-split-02d6';
 import {readMaterialSourcingEntry,ordinaryMaterialEntry} from './apps/MaterialSourcing/native-entry.js';
+import {projectMaterialSourcingFeatures} from './apps/MaterialSourcing/feature-capabilities.js';
 import {findLifecycleMaterial,setMaterialArchived} from './apps/MaterialSourcing/lifecycle.js?v=cp-ms-crm-05b-20261128';
 import {loadBoardPricing,loadOperationalBoardPricing} from './apps/MaterialSourcing/pricing-projection.js?v=cp-ms-crm-10c';
 import {parseMaterialAddForm,materialAddPublicColumns} from './material-sourcing-add-material.js';
@@ -2382,8 +2383,17 @@ function renderMaterialSourcingTracker(detail,filters,now,options){
     detail?.board?.workspace_id!==workspaceId)
   return '<section class="panel" role="status">Loading Material Sourcing for the current workspace…</section>';
  ensureNativeMaterialSourcingStyles(document);
- if(ordinaryMaterialEntry(detail))return renderNativeMaterialSourcing(detail,filters,now,{...options,workspaceId,automatic:true,ordinaryOnly:true,canCreate:false});
- return renderNativeMaterialSourcing(detail,filters,now,{...options,workspaceId,automatic:true});
+ const ordinaryOnly=ordinaryMaterialEntry(detail);
+ const featureCapabilities=projectMaterialSourcingFeatures({
+  role:detail.materialRole,capabilities:detail.materialCapabilities,
+  boardView:detail.materialBoardView===true,
+  boardEdit:!ordinaryOnly&&options.canCreate===true
+ });
+ return renderNativeMaterialSourcing(detail,filters,now,{
+  ...options,workspaceId,automatic:true,ordinaryOnly,featureCapabilities,
+  canCreate:featureCapabilities.canCreateMaterial,
+  canArchiveRestore:featureCapabilities.canArchiveRestore
+ });
 }
 const mountedSourcingReads=new WeakMap();
 function mountSourcingOperationalReads(force=false,pricingOnly=false){
@@ -10961,7 +10971,7 @@ async function action(name,button){
   if(state.view!=='board'||state.tab!=='sourcing'||!isMaterialTrackerBoard(state.board))break;
   // All signed board viewers can navigate to Add Material; only authorized
   // editors receive the active create form and server mutation contract.
-  if(state.mrhAddBusy||ordinaryMaterialEntry(state.board))break;
+  if(state.mrhAddBusy)break;
   state.mrhAddView=name==='mrh-add-view';
   render();
   if(state.mrhAddView)root.querySelector('#mrh-add-partNumber')?.focus({preventScroll:true});
