@@ -70,6 +70,28 @@ BEGIN
       false
     );
 
+  -- Mirror the two existing production bootstrap identities in this disposable
+  -- database. These synthetic users cannot authenticate because their password
+  -- hashes are empty; no production identity or credential is copied.
+  UPDATE public.profiles
+  SET platform_role = 'admin_general_manager',
+      status = 'active'
+  WHERE id IN (
+    '10000000-0000-4000-8000-000000000001'::uuid,
+    '10000000-0000-4000-8000-000000000002'::uuid
+  );
+
+  PERFORM public.sync_module_roles(
+    '10000000-0000-4000-8000-000000000001'::uuid,
+    'admin_general_manager',
+    NULL
+  );
+  PERFORM public.sync_module_roles(
+    '10000000-0000-4000-8000-000000000002'::uuid,
+    'admin_general_manager',
+    NULL
+  );
+
   SELECT count(*) INTO v_existing
   FROM auth.users u
   JOIN public.profiles p ON p.id = u.id
@@ -82,6 +104,7 @@ BEGIN
     )
     AND u.email_confirmed_at IS NOT NULL
     AND (u.banned_until IS NULL OR u.banned_until <= now())
+    AND p.platform_role = 'admin_general_manager'
     AND p.status = 'active'
     AND w.active;
 
