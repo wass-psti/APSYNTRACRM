@@ -21,7 +21,7 @@ DECLARE
   'currency','PHP','vatType','12','terms','Disposable approval test',
   'items',pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
    'id','cp-tl-account-approval-line','kind','item',
-   'description','Synthetic quotation item','quantity',1,'unitPrice',10)));
+   'description','Synthetic quotation item','quantity',1,'unit','pc','unitPrice',10)));
  receipt jsonb; denied boolean:=false;
 BEGIN
  UPDATE auth.users SET email='dsenagan-fixture-original@example.test'
