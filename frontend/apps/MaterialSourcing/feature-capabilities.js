@@ -25,7 +25,7 @@ export function projectMaterialSourcingFeatures({role,capabilities,boardView=fal
  const canEditBoard=canViewMaterials&&boardView&&boardEdit;
  const canCreateMaterial=canViewMaterials&&!boardOnly&&normalized==='ADMIN'&&canEditBoard;
  return Object.freeze({
-  role:normalized,capabilities:Object.freeze([...capabilities]),
+  role:boardOnly?null:normalized,capabilities:Object.freeze([...capabilities]),
   canViewMaterials,canOpenAddMaterial:canViewMaterials,
   canCreateMaterial,canImportMaterials:canCreateMaterial,
   canBatchOperations:canEditBoard,
