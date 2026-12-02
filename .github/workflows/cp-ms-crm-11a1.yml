@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'frontend/app.js'
+      - 'index.html'
       - 'frontend/apps/MaterialSourcing/**'
       - 'frontend/material-sourcing-add-material.js'
       - 'frontend/tests/material-sourcing-*.test.mjs'
@@ -12,6 +13,7 @@ on:
     branches: [main]
     paths:
       - 'frontend/app.js'
+      - 'index.html'
       - 'frontend/apps/MaterialSourcing/**'
       - 'frontend/material-sourcing-add-material.js'
       - 'frontend/tests/material-sourcing-*.test.mjs'
