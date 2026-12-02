@@ -333,7 +333,8 @@ begin
   insert into intracom.thread_event(workspace_id,thread_id,version,actor_id,actor_snapshot,event_kind,
     before_state,after_state,detail,recorded_at)
   values(w,t.id,t.version,actor,identity,action,before_state,to_jsonb(t),event_detail,at_time);
-  result:=jsonb_build_object('threadId',t.id,'referenceNo',t.reference_no,'version',t.version,
+  result:=jsonb_build_object('contract','intracom-command-v1','workspaceId',w,'requestId',request_key,
+    'threadId',t.id,'referenceNo',t.reference_no,'version',t.version,
     'status',t.status,'replyId',reply_id,'replayed',false);
   update intracom.command_receipt set response=result where workspace_id=w and actor_id=actor and request_id=request_key;
   return result;
