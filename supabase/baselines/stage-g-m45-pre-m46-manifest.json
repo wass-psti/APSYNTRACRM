@@ -89,11 +89,25 @@
     ]
   },
   "current_replay_target": {
-    "production_snapshot_sha256": "918d07f90d83dcfbd557ae1979fd116f5812e7efd54a1a29808cf5d219ed61b8",
-    "production_snapshot_bytes": 2728872,
-    "current_migration_files": 383,
-    "production_migration_versions": 383,
-    "required_order": "Apply this M45 bootstrap in a disposable full Supabase/PostgreSQL 17 environment, then replay the 383 existing migrations in chronological order."
+    "production_migration_count": 384,
+    "first_production_migration": "20260917142647",
+    "latest_production_migration": "20261202110000",
+    "repository_migration_files": 384,
+    "production_migration_versions": 384,
+    "version_set_parity": "verified_exact",
+    "production_fingerprint_path": "supabase/baselines/production-schema-fingerprint-20261202.json",
+    "production_migration_ledger_path": "supabase/baselines/production-migration-ledger-20261202.json",
+    "production_schema_fingerprint_captured_at": "2026-12-02",
+    "prior_schema_only_snapshot": {
+      "path": "supabase/baselines/production-schema-snapshot-20261202.sql",
+      "sha256": "918d07f90d83dcfbd557ae1979fd116f5812e7efd54a1a29808cf5d219ed61b8",
+      "bytes": 2728872,
+      "migration_count": 383,
+      "latest_version": "20261202000000",
+      "classification": "historical_snapshot_superseded_by_20261202110000"
+    },
+    "required_order": "Apply this historical M45 bootstrap in a disposable full Supabase/PostgreSQL 17 environment, then replay all 384 registered production migrations in chronological order. Compare the resulting catalog fingerprint with the live production fingerprint captured in production-schema-fingerprint-20261202.json.",
+    "production_replay": "PROHIBITED"
   },
   "verification": {
     "historical_m45_commit_and_m46_parent_relationship": "VERIFIED_FROM_LOCAL_GIT_OBJECTS",
