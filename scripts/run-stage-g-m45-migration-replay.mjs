@@ -32,7 +32,9 @@ const defaultPrivilegesFixturePath = join(root, 'supabase', 'tests', 'm45-replay
 const baselineManifestPath = join(root, 'supabase', 'baselines', 'stage-g-m45-pre-m46-manifest.json');
 const ledgerPath = join(root, 'supabase', 'baselines', 'production-migration-ledger-20261202.json');
 const fingerprintPath = join(root, 'supabase', 'baselines', 'production-schema-fingerprint-20261202.json');
+const objectIdentityPath = join(root, 'supabase', 'baselines', 'production-schema-object-identities-20261202.json');
 const fingerprintSqlPath = join(root, 'supabase', 'tests', 'm45-replay', 'schema-fingerprint.sql');
+const objectIdentitySqlPath = join(root, 'supabase', 'tests', 'm45-replay', 'schema-object-identities.sql');
 const objectInventorySqlPath = join(root, 'supabase', 'tests', 'm45-replay', 'schema-object-inventory.sql');
 const preconditionFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', preconditionFixtureVersion + '_cp_tt_replay_m45_precondition_alignment.sql');
 const fixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', fixtureVersion + '_cp_tt_replay_named_bootstrap_accounts.sql');
@@ -99,7 +101,7 @@ function readJson(path) {
 }
 
 function validateSource() {
-  const required = [baselinePath, baselineManifestPath, ledgerPath, fingerprintPath, fingerprintSqlPath, objectInventorySqlPath, defaultPrivilegesFixturePath, preconditionFixturePath, fixturePath, frtFixturePath, frtAclFixturePath, boardConfigFixturePath, ot01FixturePath, gps03FixturePath, live01FixturePath, boardFixturePath, historicalAuthFixturePath, boardTimestampFixturePath, mrhBoardFixturePath, dbCpu12FixturePath, nativeBoardFixturePath, tl03SharedHelperResetPath, toolTraceabilityPersonnelPre03aPath];
+  const required = [baselinePath, baselineManifestPath, ledgerPath, fingerprintPath, objectIdentityPath, fingerprintSqlPath, objectIdentitySqlPath, objectInventorySqlPath, defaultPrivilegesFixturePath, preconditionFixturePath, fixturePath, frtFixturePath, frtAclFixturePath, boardConfigFixturePath, ot01FixturePath, gps03FixturePath, live01FixturePath, boardFixturePath, historicalAuthFixturePath, boardTimestampFixturePath, mrhBoardFixturePath, dbCpu12FixturePath, nativeBoardFixturePath, tl03SharedHelperResetPath, toolTraceabilityPersonnelPre03aPath];
   for (const path of required) if (!existsSync(path)) fail('Missing replay input: ' + path);
 
   const baseline = readFileSync(baselinePath);
@@ -107,6 +109,7 @@ function validateSource() {
   const baselineManifest = readJson(baselineManifestPath);
   const ledger = readJson(ledgerPath);
   const production = readJson(fingerprintPath);
+  const productionObjectInventory = readJson(objectIdentityPath);
   const migrationFiles = readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
 
   if (baselineHash !== baselineManifest.publication.artifact_sha256) fail('M45 baseline checksum mismatch.');
@@ -195,6 +198,13 @@ function validateSource() {
   }
   if (production.migration_ledger.count !== ledger.production_migration_count
       || production.migration_ledger.latest !== ledger.latest_version) fail('Production fingerprint and ledger are from different states.');
+  if (!Array.isArray(productionObjectInventory.objects)
+      || productionObjectInventory.object_count !== productionObjectInventory.objects.length
+      || JSON.stringify(productionObjectInventory.schemas) !== JSON.stringify(production.fingerprint.schemas)) {
+    fail('Production object-identity baseline is incomplete or uses a different application-schema scope.');
+  }
+  const expectedIdentityKeys = productionObjectInventory.objects.map((item) => item.category + '/' + item.schema + '/' + item.object_name);
+  if (new Set(expectedIdentityKeys).size !== expectedIdentityKeys.length) fail('Production object-identity baseline contains duplicate identities.');
 
   return {
     baselineHash,
@@ -248,6 +258,10 @@ function validateSource() {
     migrationSetSha256: sourceHash.digest('hex'),
     productionFingerprint: production.fingerprint,
     productionFingerprintSha256: sha256(JSON.stringify(stableJson(production.fingerprint))),
+    productionObjectInventory,
+    objectIdentityHash: sha256(readFileSync(objectIdentityPath)),
+    objectIdentitySqlHash: sha256(readFileSync(objectIdentitySqlPath)),
+    objectIdentityCount: productionObjectInventory.object_count,
   };
 }
 
@@ -323,6 +337,44 @@ function readFingerprint(container) {
   return JSON.parse(result.stdout.trim());
 }
 
+function compareObjectInventories(expected, actual) {
+  const expectedMap = new Map();
+  const actualMap = new Map();
+  const expectedDuplicates = [];
+  const actualDuplicates = [];
+
+  for (const item of expected.objects) {
+    const key = item.category + '/' + item.schema + '/' + item.object_name;
+    if (expectedMap.has(key)) expectedDuplicates.push(key);
+    expectedMap.set(key, item.definition_md5);
+  }
+  for (const item of actual) {
+    const key = item.category + '/' + item.schema + '/' + item.object_name;
+    if (actualMap.has(key)) actualDuplicates.push(key);
+    actualMap.set(key, createHash('md5').update(item.definition).digest('hex'));
+  }
+
+  const missing = [...expectedMap.keys()].filter((key) => !actualMap.has(key)).sort();
+  const extra = [...actualMap.keys()].filter((key) => !expectedMap.has(key)).sort();
+  const changed = [...expectedMap.keys()]
+    .filter((key) => actualMap.has(key) && expectedMap.get(key) !== actualMap.get(key))
+    .sort()
+    .map((key) => ({ key, production_md5: expectedMap.get(key), replay_md5: actualMap.get(key) }));
+
+  return {
+    passed: missing.length === 0 && extra.length === 0 && changed.length === 0
+      && expectedDuplicates.length === 0 && actualDuplicates.length === 0
+      && expected.object_count === actual.length,
+    expected_count: expected.object_count,
+    actual_count: actual.length,
+    missing,
+    extra,
+    changed,
+    duplicate_expected: expectedDuplicates,
+    duplicate_replay: actualDuplicates,
+  };
+}
+
 function compareFingerprints(expected, actual) {
   const before = new Map(expected.fingerprints.map((row) => [row.category + '/' + row.schema, row]));
   const after = new Map(actual.fingerprints.map((row) => [row.category + '/' + row.schema, row]));
@@ -380,9 +432,10 @@ try {
   writeFileSync(objectInventoryPath, JSON.stringify(actualObjects, null, 2) + '\n', 'utf8');
   const objectInventoryHash = sha256(readFileSync(objectInventoryPath));
   const comparison = compareFingerprints(source.productionFingerprint, actualFingerprint);
+  const objectInventoryComparison = compareObjectInventories(source.productionObjectInventory, actualObjects);
   resultArtifact = {
     checkpoint: 'CP-TT-CRM-02A.8',
-    status: comparison.passed ? 'PASS' : 'FAIL',
+    status: comparison.passed && objectInventoryComparison.passed ? 'PASS' : 'FAIL',
     generated_at: new Date().toISOString(),
     runtime: { supabase_cli: cliVersion, postgres: postgresVersion, project_id: projectId, migration_ledger: localLedger },
     source: {
@@ -432,6 +485,9 @@ try {
       first_production_migration: source.firstVersion,
       latest_production_migration: source.latestVersion,
       migration_set_sha256: source.migrationSetSha256,
+      production_object_identity_count: source.objectIdentityCount,
+      production_object_identity_sha256: source.objectIdentityHash,
+      object_identity_sql_sha256: source.objectIdentitySqlHash,
     },
     production_fingerprint_sha256: source.productionFingerprintSha256,
     replay_fingerprint: actualFingerprint,
@@ -441,6 +497,7 @@ try {
       sha256: objectInventoryHash,
     },
     fingerprint_comparison: comparison,
+    object_inventory_comparison: objectInventoryComparison,
     safety: {
       production_database_modified: false,
       production_rows_exported: false,
@@ -466,7 +523,9 @@ try {
       '- **Production migrations replayed:** ' + source.migrationCount,
       '- **Local migration ledger:** ' + expectedVersions.length + ' exact ordered versions verified (M45 + 17 disposable fixtures + production migrations)',
       '- **Production schema fingerprint parity:** ' + (comparison.passed ? 'PASS' : 'FAIL'),
-      '- **Production database modified:** No',
+      '- **Production/replay object identity parity:** ' + (objectInventoryComparison.passed ? 'PASS' : 'FAIL'),
+      '- **Object identities:** ' + objectInventoryComparison.actual_count + ' replayed / ' + objectInventoryComparison.expected_count + ' production; missing ' + objectInventoryComparison.missing.length + ', extra ' + objectInventoryComparison.extra.length + ', changed definitions ' + objectInventoryComparison.changed.length,
+      '- **Production database modified:** No
       '',
       '| Schema object | Count |',
       '|---|---:|',
@@ -479,10 +538,10 @@ try {
     ].join('\n') + '\n');
   }
 
-  if (!comparison.passed) fail('Production/replay fingerprint mismatch: ' + JSON.stringify(comparison.differences));
+  if (!comparison.passed || !objectInventoryComparison.passed) fail('Production/replay schema parity mismatch. Fingerprints: ' + JSON.stringify(comparison.differences) + '; object identities: ' + JSON.stringify({ missing: objectInventoryComparison.missing, extra: objectInventoryComparison.extra, changed: objectInventoryComparison.changed }));
   console.log('\nCP_TT_CRM_02A_8_REPLAY_PASS');
   console.log('M45 baseline, 17 disposable fixtures, and ' + source.migrationCount + ' production migrations replayed.');
-  console.log('Production and replay application-schema fingerprints match.');
+  console.log('Production and replay application-schema fingerprints and object identities match.');
 } catch (error) {
   if (!resultArtifact) {
     resultArtifact = {
