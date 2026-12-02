@@ -32,7 +32,6 @@ for file in \
  sql/candidates/cp-tl-gm-approval-02-history.sql \
  sql/candidates/cp-tl-gm-approval-02-save.sql \
  sql/tests/cp-tl-create-new-02-user-six-module-disposable.sql \
- supabase/migrations/20261125071129_cp_tl_document_creator_identification_01.sql \
  supabase/migrations/20261123080322_cp_tl_document_identity_order_01.sql \
  supabase/migrations/20261123103806_cp_tl_document_bulk_actions.sql \
  sql/candidates/cp-tl-gm-approval-02-list.sql \
@@ -40,6 +39,8 @@ for file in \
  echo "== $file =="
  docker exec -i "$NAME" psql -h 127.0.0.1 -X -v ON_ERROR_STOP=1 -U postgres -d postgres -q -f "/repo/$file"
 done
+echo '== supabase/migrations/20261125071129_cp_tl_document_creator_identification_01.sql =='
+docker exec -i "$NAME" psql -h 127.0.0.1 -X -v ON_ERROR_STOP=1 -U postgres -d postgres -q -f "/repo/supabase/migrations/20261125071129_cp_tl_document_creator_identification_01.sql"
 for file in sql/candidates/cp-tl-gm-05a-production-baseline.sql supabase/migrations/20261126045855_cp_tl_gm_direct_executive_approval.sql sql/tests/cp-tl-gm-05a-direct-executive-disposable.sql; do
  echo "== $file =="
  docker exec -i "$NAME" psql -h 127.0.0.1 -X -v ON_ERROR_STOP=1 -U postgres -d postgres -q -f "/repo/$file"
