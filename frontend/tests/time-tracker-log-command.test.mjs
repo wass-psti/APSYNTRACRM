@@ -291,3 +291,13 @@ test('reference Log keeps its grid tracks content-sized and badge widths stable 
   assert.match(html,/tt-log-reference-toolbar/);
  }
 });
+
+test('mobile reference Log keeps Search and Filter adjacent and expands the open panel without covering view tabs',()=>{
+ const reference=readFileSync('frontend/apps/TimeTracker/time-tracker-reference-shell.css','utf8');
+ const mobile=reference.slice(reference.lastIndexOf('@media(max-width:650px)'));
+ assert.match(mobile,/\.tt-log-controls\s*\{[^}]*height:auto[^}]*flex-wrap:wrap/);
+ assert.match(mobile,/\.tt-log-search\s*\{[^}]*flex:0 1 calc\(100% - 128px\)/);
+ assert.match(mobile,/\.tt-log-filter-popover\[open\]\s*\{[^}]*position:relative[^}]*flex:1 1 100%/);
+ assert.match(mobile,/\.tt-log-filter-popover\[open\]>\s*summary\s*\{[^}]*top:-47px/);
+ assert.match(mobile,/\.tt-log-filter-popover\[open\]\s*\.tt-log-filter-panel\s*\{[^}]*position:static/);
+});

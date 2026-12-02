@@ -34496,6 +34496,48 @@ html[data-aps-monday-theme="dark"] #app#app .tt-native .tt-log[data-tt-log-refer
 html:has(#app .tt-log[data-tt-log-reference]) {scrollbar-gutter:stable;}
 #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-entry-status {display:flex;align-items:center;justify-content:center;gap:10px;min-height:120px;padding:16px;color:var(--tt-log-muted);font:500 13px Inter,system-ui,sans-serif;}
 
+/* Mobile Attendance Log controls: keep Search and Filter in one row.
+ * When expanded, the filter panel occupies its own flow row and cannot cover
+ * the All sessions / Today / Completed / Active view tabs. */
+@media(max-width:650px){
+ #app#app .tt-log-reference-header .tt-log-controls{
+  box-sizing:border-box;
+  height:auto;
+  min-height:40px;
+  flex:1 1 100%;
+  flex-wrap:wrap;
+  align-items:flex-start;
+  row-gap:8px;
+ }
+ #app#app .tt-log-reference-header .tt-log-controls .tt-log-search{
+  flex:0 1 calc(100% - 128px);
+  min-width:0;
+  align-self:center;
+ }
+ #app#app .tt-log-reference-header .tt-log-controls .tt-log-filter-popover{
+  flex:0 0 auto;
+  min-width:0;
+ }
+ #app#app .tt-log-reference-header .tt-log-controls .tt-log-filter-popover[open]{
+  position:relative;
+  flex:1 1 100%;
+  width:100%;
+ }
+ #app#app .tt-log-reference-header .tt-log-controls .tt-log-filter-popover[open]>summary{
+  position:absolute;
+  top:-47px;
+  right:6px;
+ }
+ #app#app .tt-log-reference-header .tt-log-controls .tt-log-filter-popover[open] .tt-log-filter-panel{
+  position:static;
+  inset:auto;
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  margin:0;
+ }
+}
+
 /* frontend/monday-inspired-ui.css */
 /* APSYNTRA CRM / Monday-inspired UI — isolated presentation pass.
  * Boards and the workspace chrome only. No domain, auth, or RPC overrides.
