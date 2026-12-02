@@ -43,7 +43,9 @@ export function buildTimeTrackerOjtAdminPatch(form,{record,timeOnly=false}={}){
   (record.clockOut?Date.parse(record.clockOut):null);
  if(end!==null&&end<start)
   throw Error('Clock-Out cannot be earlier than Clock-In.');
- return Object.freeze({patch:Object.freeze(patch),reason:val(form,'reason').slice(0,500)});
+ const reason=val(form,'reason');
+ if(!reason||reason.length>500)throw Error('Enter a correction reason of 1–500 characters.');
+ return Object.freeze({patch:Object.freeze(patch),reason});
 }
 
 export function renderTimeTrackerOjtAdminEditor({editor=null,busy=false,error=''}={}){
@@ -107,9 +109,9 @@ export function renderTimeTrackerOjtAdminEditor({editor=null,busy=false,error=''
     '</p>':'')+
    '<fieldset class="tt-admin-editor-fields"'+(busy?' disabled':'')+'><div class="tt-admin-editor-body">'+
     context+clockSections+
-    '<section class="tt-admin-field-section"><h4>Correction note (optional)</h4>'+
-     '<label class="tt-admin-field"><span>Additional context, if needed</span>'+
-      '<textarea name="reason" maxlength="500" rows="3" placeholder="Optional explanation for this correction"></textarea></label></section>'+
+    '<section class="tt-admin-field-section"><h4>Correction reason</h4>'+
+     '<label class="tt-admin-field"><span>Reason for the change</span>'+
+      '<textarea name="reason" maxlength="500" rows="3" required placeholder="Why are these values being corrected?"></textarea></label></section>'+
    '</div></fieldset>'+
    '<footer class="tt-admin-editor-actions"><span class="tt-admin-editor-footnote">'+
     'Before/after corrections are retained in private append-only audit history.</span><div>'+

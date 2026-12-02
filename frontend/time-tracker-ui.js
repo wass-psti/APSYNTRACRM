@@ -14,6 +14,7 @@ import {renderTimeTrackerOverview,projectTimeTrackerOverview} from './time-track
 import {renderTimeTrackerLog,timeTrackerLogRowsForSnapshot} from './time-tracker-log.js';
 import {renderTimeTrackerReports} from './time-tracker-reports.js';
 import {renderTimeTrackerCalendar} from './time-tracker-calendar.js';
+import {ojtClosureLabel} from './apps/TimeTracker/time-tracker-ojt.js';
 import {renderTimeTrackerOvertime} from './time-tracker-overtime.js';
 import {renderTimeTrackerMyHours} from './time-tracker-my-hours.js';
 import {renderTimeTrackerTeam} from './time-tracker-team.js';
@@ -736,14 +737,17 @@ export function projectTimeTrackerOjtView(result,selected,attendance,now=new Dat
   }))},directory,userId:selected.id,moduleRole:'Employee',now
  });
  const signed=attendance.sharedRead;
- const ownLog=records.map(row=>({...row,ownerId:'ojt:'+selected.id}));
+ const ownLog=records.map(row=>({...row,ownerId:'ojt:'+selected.id,clockOutBasis:row.clockOut?ojtClosureLabel(row.closureMethod):''}));
  const peerRows=signed?timeTrackerLogRowsForSnapshot({status:'VERIFIED_READ',sharedRead:signed}):[];
  const byId=new Map(peerRows.map(row=>[row.id,row]));
  for(const row of ownLog)byId.set(row.id,row);
- return {...result,clockOnly:false,sharedRead:null,autoClockout:null,autoClockoutUnavailable:false,
+ const active=records.find(row=>row.status==='Active');
+ const cutoff=active?.scheduledCutoff;
+ const overtime=active&&signed?.overtime?.some(r=>r.status==='Approved'&&r.attendanceRecordId===active.id);
+ return {...result,clockOnly:false,sharedRead:null,autoClockout:active&&cutoff?{recordId:active.id,status:'MONITORING',cutoffAt:cutoff,overtimeCutoffAt:overtime?cutoff:null}:null,autoClockoutUnavailable:false,
   access:{...result.access,userId:selected.id,name:attendance.name,moduleRole:'Employee',employeeDepartment:'OJT',
    overviewDirectory:directory,attendanceWritesAccepted:false,manualOtManager:false,
-   ojtReadOnly:true,otContractActive:false,durationOtContractActive:false},
+   ojtReadOnly:!signed?.ojtParity,otContractActive:signed?.ojtParity===true,durationOtContractActive:signed?.ojtParity===true,internSessions:records},
   records,active:records.find(row=>row.status==='Active')||null,overview,
   log:{scope:signed?.log?.scope||'OWN_ATTENDANCE_ONLY',rows:[...byId.values()]},
   otRequests:signed?.overtime||[],ojtSharedReadUnavailable:!signed
@@ -770,7 +774,7 @@ export function renderTimeTrackerNative({
   busy=busy||ojtBusy;
   clockPending=ojtPending;clockPendingAction=result.active?'clock-out':'clock-in';
   teamEligible=false;gpsEligible=false;logGpsEligible=false;adminEligible=false;adminFullAccess=false;
-  mapEnabled=false;otModalOpen=false;gpsDiagnosticsAvailable=false;
+  mapEnabled=false;gpsDiagnosticsAvailable=false;
   workPlanDraft=ojtWorkPlanDraft;locationPreference=ojtLocationSelection;
   error=ojtError;success=ojtSuccess;
   geoPromptVisible=!!ojtGeoProgress;geoMessage=ojtGeoProgress;clockStage=ojtGeoProgress?'location':'idle';

@@ -5,7 +5,7 @@ import {manualAttendanceToday,manualAttendanceDatePolicy,buildManualAttendanceEn
 const now=new Date('2026-11-24T04:14:00Z');
 const regular='11111111-1111-4111-8111-111111111111';
 const ojt='22222222-2222-4222-8222-222222222222';
-const roster=[{id:regular,type:'regular',active:true},{id:ojt,type:'ojt',active:true}];
+const roster=[{id:regular,type:'regular',active:true},{id:ojt,type:'intern',active:true}];
 const base={employeeId:regular,employeeType:'regular',date:'2026-11-24',
  clockInTime:'08:00',status:'active',location:'Office-Base Duty',reason:'Missed clock-in'};
 const build=(patch={})=>buildManualAttendanceEntry({...base,...patch},{now,roster});
@@ -70,14 +70,14 @@ test('invalid, missing, equal, reversed and future timestamps fail closed',()=>{
   clockOutDate:'2026-11-25',clockOutTime:'12:00'}),/Clock-out cannot be in the future/);
 });
 
-test('only selected active regular employees are accepted; OJT remains separate',()=>{
+test('only active roster members with the matching identity type are accepted',()=>{
  assert.throws(()=>build({employeeId:'33333333-3333-4333-8333-333333333333'}),/authorized roster/);
- assert.throws(()=>build({employeeId:ojt,employeeType:'ojt'}),/regular employee/);
- assert.throws(()=>build({employeeType:'ojt'}),/regular employee/);
+ assert.equal(build({employeeId:ojt,employeeType:'intern'}).employeeId,ojt);
+ assert.throws(()=>build({employeeType:'intern'}),/authorized roster/);
  assert.throws(()=>build({reason:' '}),/reason/);
  assert.throws(()=>build({location:'Offsite (Home)'}),/work note/);
  assert.equal(build({location:'Offsite (Home)',workNote:'Project work'}).workNote,'Project work');
- assert.throws(()=>buildManualAttendanceEntry(base,{now,roster:[{id:regular,type:'regular',active:false}]}),/active regular employee/);
+ assert.throws(()=>buildManualAttendanceEntry(base,{now,roster:[{id:regular,type:'regular',active:false}]}),/active employee/);
 });
 
 test('historical actual clock-out is limited to the supported 48-hour shift window',()=>{
