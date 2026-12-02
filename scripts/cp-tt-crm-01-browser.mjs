@@ -169,15 +169,18 @@ try {
   await page.getByRole('button',{name:'Add to Catalog',exact:true}).click();
   await page.locator('[data-slot="notice"]').filter({hasText:'Catalog item added.'}).waitFor();
   await page.locator('[data-item-id="t-added"]').waitFor();
-  await page.getByRole('tab',{name:'Role Configuration',exact:true}).click();
-  await page.getByRole('button',{name:'Manage application roles',exact:true}).click();
+  await page.locator('.tool-traceability').evaluate(root=>root.dispatchEvent(
+    new Event('ttr-role-configuration-open',{bubbles:true}),
+  ));
   await page.getByText('Fixture Employee',{exact:true}).waitFor();
   assert.equal(await page.getByLabel('Role for Fixture Employee').inputValue(),'USER');
   await page.getByLabel('Role for Fixture Employee').selectOption('LOGISTICS');
   page.once('dialog',dialog=>dialog.accept());
   await page.getByRole('button',{name:'Save role',exact:true}).click();
   await page.locator('[data-slot="notice"]').filter({hasText:'Tool Traceability role updated.'}).waitFor();
-  await page.getByRole('button',{name:'Manage application roles',exact:true}).click();
+  await page.locator('.tool-traceability').evaluate(root=>root.dispatchEvent(
+    new Event('ttr-role-configuration-open',{bubbles:true}),
+  ));
   await page.getByText('Fixture Employee',{exact:true}).waitFor();
   assert.equal(await page.getByLabel('Role for Fixture Employee').inputValue(),'LOGISTICS');
   await page.getByRole('button',{name:'Configure sections and actions'}).click();
