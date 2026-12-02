@@ -10969,8 +10969,8 @@ async function action(name,button){
  case 'mrh-add-view':
  case 'mrh-show-items':{
   if(state.view!=='board'||state.tab!=='sourcing'||!isMaterialTrackerBoard(state.board))break;
-  // All signed board viewers can navigate to Add Material; only authorized
-  // editors receive the active create form and server mutation contract.
+  // All MRH viewers can discover Add Material; only the existing ADMIN +
+  // board EDIT contract receives the active create form and mutation contract.
   if(state.mrhAddBusy)break;
   state.mrhAddView=name==='mrh-add-view';
   render();
