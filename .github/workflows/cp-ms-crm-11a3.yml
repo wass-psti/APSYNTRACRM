@@ -9,6 +9,7 @@ on:
       - 'frontend/tests/board-cache-channel.test.mjs'
       - 'sql/tests/cp-ms-crm-11a3-*.sql'
       - 'supabase/migrations/20261005003141_material_request_hub_workspace_integration.sql'
+      - 'supabase/migrations/20261005004113_material_request_hub_list_pagination_fix.sql'
       - 'supabase/migrations/20261005004728_material_request_hub_capability_alignment_fix.sql'
       - '.github/workflows/cp-ms-crm-11a3.yml'
   push:
@@ -21,6 +22,7 @@ on:
       - 'frontend/tests/board-cache-channel.test.mjs'
       - 'sql/tests/cp-ms-crm-11a3-*.sql'
       - 'supabase/migrations/20261005003141_material_request_hub_workspace_integration.sql'
+      - 'supabase/migrations/20261005004113_material_request_hub_list_pagination_fix.sql'
       - 'supabase/migrations/20261005004728_material_request_hub_capability_alignment_fix.sql'
       - '.github/workflows/cp-ms-crm-11a3.yml'
 permissions:
