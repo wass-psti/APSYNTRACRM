@@ -3892,7 +3892,7 @@
  background:#22b99d;box-shadow:0 0 0 3px #20b99d1a
 }
 #app .aps-sidebar .sidebar-nav-scroll{
- min-height:0;flex:1;overflow-x:hidden;overflow-y:auto;
+ min-height:0;flex:1;overflow-x:hidden;overflow-y:auto;overflow-anchor:none;
  scrollbar-width:thin;scrollbar-color:#cad2e8 transparent;
  overscroll-behavior:contain;padding:6px 0 17px;
  -webkit-overflow-scrolling:touch

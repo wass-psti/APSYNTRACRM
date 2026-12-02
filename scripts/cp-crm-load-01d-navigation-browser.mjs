@@ -150,6 +150,8 @@ try {
   const headerBefore = root.querySelector('.topbar');
   const mainContentBefore = root.querySelector('.main-content');
   const navScroll = root.querySelector('.sidebar-nav-scroll');
+  ensure(getComputedStyle(navScroll).overflowAnchor==='none',
+   'desktop sidebar scroll anchoring is not disabled');
   navScroll.scrollTop = 37;
   const portalHeading = root.querySelector('.aps-sidebar .side-section');
   ensure(portalHeading?.textContent.trim()==='WorkTracer Portal',
@@ -217,7 +219,9 @@ try {
    ensure(root.querySelector('.aps-sidebar')===sidebarBefore,hash+' replaced the sidebar');
    ensure(root.querySelector('.topbar')===headerBefore,hash+' replaced the top navigation');
    ensure(root.querySelector('.main-content')===mainContentBefore,hash+' replaced the content host');
-   ensure(navScroll.scrollTop===37,hash+' changed sidebar scroll position');
+   ensure(navScroll.scrollTop===37,
+    hash+' changed sidebar scroll position from 37 to '+navScroll.scrollTop+
+    ' (scrollHeight '+navScroll.scrollHeight+', clientHeight '+navScroll.clientHeight+')');
    routeResults.push({hash,selected,activeLinkCount:activeLinks.length});
   }
 
