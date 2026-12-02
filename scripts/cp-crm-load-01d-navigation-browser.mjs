@@ -108,7 +108,7 @@ try {
     '<div class="side-section sidebar-nav-section">WorkTracer Portal</div>'+
     '<div class="side-section sidebar-nav-section">Administration</div>'+
     '<div class="side-section sidebar-nav-section">Account</div>'+
-    '<div class="sidebar-nav-scroll" style="width:100%;height:72px;overflow:auto">'+markup+'</div></aside>';
+    '<div class="sidebar-nav-scroll" style="width:100%;height:72px;max-height:72px;flex:none;overflow:auto">'+markup+'</div></aside>';
   }
 
   function renderRoute(hash,{identity='user-1|workspace-1',sidebarSignature='catalog-v1',body=null}={}){
