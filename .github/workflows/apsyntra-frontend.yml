@@ -222,6 +222,13 @@ jobs:
           test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
           CHROME_BIN="$BROWSER" node scripts/cp-crm-load-01d-navigation-browser.mjs
 
+      - name: Verify mobile WorkTracer Portal navigation and theme acceptance
+        run: |
+          set -euo pipefail
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
+          CHROME_BIN="$BROWSER" node scripts/cp-crm-ui-restore-01-mobile-browser.mjs
+
       - name: Verify CP-CRM-SESSION-01A Auth recovery in isolated Chromium
         run: |
           set -euo pipefail

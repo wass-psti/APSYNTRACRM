@@ -50,6 +50,12 @@ try {
   const {resolveApplicationLoadingState,isCurrentApplicationRouteRead} = loadingModule;
   const {sidebarActiveRoute} = routeModule;
   const ensure = (condition,message)=>{if(!condition)throw new Error(message);};
+  document.documentElement.dataset.apsMondayTheme = 'light';
+  const stylesheetResponse = await fetch('/frontend/apsyntra-styles.bundle.css');
+  ensure(stylesheetResponse.ok,'production stylesheet fixture could not be loaded');
+  const stylesheet = document.createElement('style');
+  stylesheet.textContent = await stylesheetResponse.text();
+  document.head.append(stylesheet);
   const ids = {
    tradelinkBoardId:'tl-board',
    fundTrackerBoardId:'frt-board',
@@ -71,7 +77,9 @@ try {
    {key:'tool-traceability',href:'#/tool-traceability',label:'Tool Traceability'},
    {key:'employee-evaluation',href:'#/employee-evaluation',label:'Employee Evaluation'},
    {key:'material-sourcing',href:'#/material-sourcing',label:'Material Sourcing'},
-   {key:'daily-department-activity',href:'#/daily-department-activity',label:'Daily Department Activity'}
+   {key:'daily-department-activity',href:'#/daily-department-activity',label:'Daily Department Activity'},
+   {key:'user-role-management',href:'#/user-role-management',label:'Teams'},
+   {key:'settings',href:'#/settings',label:'Settings'}
   ];
   const labels = Object.fromEntries(links.map(link=>[link.key,link.label]));
   const root = document.createElement('div');
@@ -87,7 +95,11 @@ try {
     return '<a class="nav-link'+(active?' active':'')+'" style="display:block;height:24px" href="'+link.href+'"'+
      (active?' aria-current="page"':'')+'>'+link.label+'</a>';
    }).join('');
-   return '<aside class="aps-sidebar"><div class="sidebar-nav-scroll" style="width:120px;height:72px;overflow:auto">'+markup+'</div></aside>';
+   return '<aside class="aps-sidebar" style="width:280px">'+
+    '<div class="side-section sidebar-nav-section">WorkTracer Portal</div>'+
+    '<div class="side-section sidebar-nav-section">Administration</div>'+
+    '<div class="side-section sidebar-nav-section">Account</div>'+
+    '<div class="sidebar-nav-scroll" style="width:100%;height:72px;overflow:auto">'+markup+'</div></aside>';
   }
 
   function renderRoute(hash,{identity='user-1|workspace-1',sidebarSignature='catalog-v1',body=null}={}){
@@ -130,6 +142,23 @@ try {
   const mainContentBefore = root.querySelector('.main-content');
   const navScroll = root.querySelector('.sidebar-nav-scroll');
   navScroll.scrollTop = 37;
+  const portalHeading = root.querySelector('.aps-sidebar .side-section');
+  ensure(portalHeading?.textContent.trim()==='WorkTracer Portal',
+   'desktop sidebar does not display WorkTracer Portal');
+  ensure(portalHeading.getBoundingClientRect().width>0,
+   'desktop WorkTracer Portal heading is not visible');
+  ensure(root.querySelectorAll('.aps-sidebar .side-section')[1]?.textContent.trim()==='Administration',
+   'Administration section is missing');
+  ensure(root.querySelectorAll('.aps-sidebar .side-section')[2]?.textContent.trim()==='Account',
+   'Account section is missing');
+  const lightSidebarColor = getComputedStyle(sidebarBefore).color;
+  document.documentElement.dataset.apsMondayTheme = 'dark';
+  const darkSidebarColor = getComputedStyle(sidebarBefore).color;
+  ensure(lightSidebarColor!==darkSidebarColor,
+   'desktop sidebar text did not respond to dark appearance');
+  document.documentElement.dataset.apsMondayTheme = 'light';
+  ensure(document.documentElement.scrollWidth<=innerWidth+1,
+   'desktop navigation fixture has horizontal overflow');
 
   window.addEventListener('hashchange',()=>renderRoute(location.hash));
   async function navigate(hash){
@@ -158,7 +187,9 @@ try {
    ['#/tool-traceability','tool-traceability'],
    ['#/employee-evaluation','employee-evaluation'],
    ['#/material-sourcing','material-sourcing'],
-   ['#/daily-department-activity','daily-department-activity']
+   ['#/daily-department-activity','daily-department-activity'],
+   ['#/user-role-management','user-role-management'],
+   ['#/settings','settings']
   ];
   const routeResults = [];
   for(const [hash,expected] of routeCases){
@@ -240,7 +271,7 @@ try {
  });
 
  assert.deepEqual(pageErrors,[],'Chromium reported page errors');
- assert.equal(result.routeCases,13);
+ assert.equal(result.routeCases,15);
  assert.equal(result.backForward,'PASS');
  assert.equal(result.sameScopeShellRetained,true);
  assert.equal(result.sidebarCatalogRefreshPreservedScroll,true);

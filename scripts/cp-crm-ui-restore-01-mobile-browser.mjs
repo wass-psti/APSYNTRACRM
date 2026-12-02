@@ -70,7 +70,10 @@ const server = createServer((request, response) => {
   response.end("Not found");
 });
 
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({
+  headless: true,
+  ...(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : {}),
+});
 let checks = 0;
 const check = (condition, message) => {
   assert.ok(condition, message);
@@ -111,6 +114,48 @@ try {
   check(
     (await page.locator(".apsm-applications .apsm-list-row").count()) === 2,
     "signed application navigation catalog was not rendered",
+  );
+  const applicationHeading = page.locator(".apsm-applications .apsm-heading h2");
+  check(
+    (await applicationHeading.textContent())?.trim() === "WorkTracer Portal",
+    "mobile application catalog does not display the WorkTracer Portal heading",
+  );
+  check(await applicationHeading.isVisible(), "mobile WorkTracer Portal heading is hidden");
+  const lightHeadingColor = await applicationHeading.evaluate(
+    (element) => getComputedStyle(element).color,
+  );
+  const headingLayout = await applicationHeading.evaluate((element) => ({
+    width: element.clientWidth,
+    scrollWidth: element.scrollWidth,
+  }));
+  check(
+    headingLayout.scrollWidth <= headingLayout.width + 1,
+    "mobile WorkTracer Portal heading is clipped horizontally",
+  );
+  await page.evaluate(() => {
+    document.documentElement.dataset.apsMondayTheme = "dark";
+  });
+  const darkHeadingColor = await applicationHeading.evaluate(
+    (element) => getComputedStyle(element).color,
+  );
+  check(
+    darkHeadingColor !== lightHeadingColor,
+    "mobile WorkTracer Portal heading did not respond to dark appearance",
+  );
+  const darkPageWidth = await page.evaluate(() => ({
+    width: innerWidth,
+    pageWidth: document.documentElement.scrollWidth,
+  }));
+  check(
+    darkPageWidth.pageWidth <= darkPageWidth.width + 1,
+    "dark mobile launcher caused horizontal overflow",
+  );
+  await page.evaluate(() => {
+    document.documentElement.dataset.apsMondayTheme = "light";
+  });
+  check(
+    (await page.locator('.apsm-bottom-nav a[href="#/settings"]').count()) === 1,
+    "mobile Settings destination is missing",
   );
   check(
     (await page.locator(".apsm-boards .apsm-list-row").count()) === 1,
