@@ -121,7 +121,7 @@ export function validateMaterialRequestAttachment(file){
   fail('Choose a file between 1 byte and 10 MB.');
  const name=file.name.trim(),extension=name.split('.').pop()?.toLowerCase();
  const mimeType=MIME_BY_EXTENSION[extension];
- if(!name||!mimeType||String(file.type||'').toLowerCase()!==mimeType)
+ if(!name||!mimeType||(file.type&&String(file.type).toLowerCase()!==mimeType))
   fail('This file type is not supported or its MIME type does not match.');
  return {name,mimeType,sizeBytes:file.size};
 }
@@ -133,7 +133,7 @@ async function uploadAttachment(client,auth,workspaceId,request,file,isCurrent=(
  const safeName=name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-180);
  const storagePath=workspaceId+'/'+request.id+'/'+crypto.randomUUID()+'-'+safeName;
  const path='/storage/v1/object/'+BUCKET+'/'+storagePath.split('/').map(encodeURIComponent).join('/');
- await storageRequest(auth,path,{method:'POST',headers:{'Content-Type':file.type,'x-upsert':'false'},body:file});
+ await storageRequest(auth,path,{method:'POST',headers:{'Content-Type':mimeType,'x-upsert':'false'},body:file});
  try{
   if(!isCurrent())fail('Request view changed during the attachment upload.',409);
   return await client.registerAttachment(request,{storagePath,name,mimeType,sizeBytes:validated.sizeBytes});
