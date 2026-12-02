@@ -43,7 +43,8 @@ export function createRequestLifecycleClient({api,workspaceId,userId,role,capabi
    });
    if(!page||!Array.isArray(page.items)||!(page.cursor===null||typeof page.cursor==='string'))
     fail('The request list returned an invalid response.',502);
-   return {items:view==='mine'?filterMyRequests(page.items,userId):page.items,cursor:page.cursor};
+   const items=view==='mine'?filterMyRequests(page.items,userId):page.items.filter(item=>statusValue(item.approvalStatus)!=='approved'||!item.releasedDate);
+   return {items,cursor:page.cursor};
   },
   async get(id){if(!capabilities.canView)fail('Request viewing is not available for this role.',403);return call('material_request_hub_get_request',{p_request_id:getRequestId(id)});},
   async create(fields){
@@ -218,6 +219,23 @@ export function mountMaterialRequestLifecycle(host,{api,auth,workspaceId,role,ca
   if(state.selected?.id&&isCurrent())await openRequest(state.selected.id);
   else await load(true);
  }
+ function isStaleVersion(error){
+  return Number(error?.status)===409||String(error?.code||'')==='40001'||
+   /stale request version/i.test(String(error?.message||''));
+ }
+ async function refreshAfterConflict(error){
+  if(!isStaleVersion(error)||!state.selected?.id||!isCurrent())return false;
+  try{
+   const latest=await client.get(state.selected.id);
+   if(!isCurrent())return false;
+   state.selected=latest;
+   state.error='This request changed while you were working. The latest version has been loaded; review it before trying again.';
+   return true;
+  }catch{
+   state.error='This request changed while you were working. Refresh the request before trying again.';
+   return true;
+  }
+ }
  host.addEventListener('click',async event=>{
   const viewButton=event.target.closest?.('[data-ms-request-view]');
   if(viewButton&&host.contains(viewButton)){
@@ -261,7 +279,9 @@ export function mountMaterialRequestLifecycle(host,{api,auth,workspaceId,role,ca
     setTimeout(()=>URL.revokeObjectURL(url),30000);return;
    }
   }catch(error){
-   state.busy=false;state.error=error.message||'Request operation failed.';render();
+   state.busy=false;
+   if(!await refreshAfterConflict(error))state.error=error.message||'Request operation failed.';
+   render();
   }
  });
  host.addEventListener('submit',async event=>{
@@ -291,7 +311,12 @@ export function mountMaterialRequestLifecycle(host,{api,auth,workspaceId,role,ca
     await uploadAttachment(client,auth,workspaceId,state.selected,file,isCurrent);
     if(isCurrent())await refreshSelected();
    }
-  }catch(error){state.error=error.message||'Request operation failed.';}
+  }catch(error){
+   if(state.selected?.__form==='create'&&error?.mayHaveCommitted){
+    state.selected=null;state.view='mine';state.error='The submission response was not confirmed. Check My Requests before submitting again; no automatic retry was sent.';
+    try{const page=await client.list({view:'mine',limit:50});if(isCurrent()){state.items=page.items;state.cursor=page.cursor;}}catch{}
+   }else if(!await refreshAfterConflict(error))state.error=error.message||'Request operation failed.';
+  }
   finally{state.busy=false;render();}
  });
  panel.dataset.mounted='true';
