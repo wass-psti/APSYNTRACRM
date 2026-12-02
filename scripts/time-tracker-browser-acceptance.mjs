@@ -1025,7 +1025,9 @@ try {
     );
     return {
       controls: rect(controls),
-      search: rect(controls?.querySelector(".tt-log-search .aps-search-field")),
+      search: rect(
+        controls?.querySelector(".tt-log-search .aps-search-field"),
+      ),
       clear: rect(controls?.querySelector(".tt-log-search .aps-search-clear")),
       filter: rect(controls?.querySelector(".tt-log-filter-trigger")),
       tabs: rect(document.querySelector(".tt-log-flat-stats")),
@@ -1076,7 +1078,9 @@ try {
     const panel = controls?.querySelector(".tt-log-filter-panel");
     return {
       controls: rect(controls),
-      search: rect(controls?.querySelector(".tt-log-search .aps-search-field")),
+      search: rect(
+        controls?.querySelector(".tt-log-search .aps-search-field"),
+      ),
       filter: rect(controls?.querySelector(".tt-log-filter-trigger")),
       panel: rect(panel),
       popover: rect(controls?.querySelector(".tt-log-filter-popover")),
@@ -1118,7 +1122,8 @@ try {
   );
   assert.ok(
     mobileLogOpen.panel.bottom <= mobileLogOpen.tabs.top + 1,
-    "Expanded Filter panel must not cover All sessions / Today / Completed / Active",
+    "Expanded Filter panel must not cover All sessions / Today / " +
+      "Completed / Active",
   );
   await page.locator(".tt-log-filter-trigger").click();
   assert.equal(await page.locator(".tt-log-filter-panel").isVisible(), false);
