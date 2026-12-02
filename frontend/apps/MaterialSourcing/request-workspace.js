@@ -73,7 +73,9 @@ function requestCard(item){
 
 function detailMarkup(request,capabilities,actorId){
  const currentStatus=status(request.approvalStatus);
- const editable=can(capabilities,'edit')&&(can(capabilities,'admin')||request.creator?.id===actorId)&&['Pending','Rejected'].includes(currentStatus)&&!request.releasedDate;
+ const administrator=can(capabilities,'admin');
+ const editable=can(capabilities,'edit')&&(administrator||
+  (request.creator?.id===actorId&&['Pending','Rejected'].includes(currentStatus)&&!request.releasedDate));
  const updates=Array.isArray(request.updates)?request.updates:[];
  const assets=Array.isArray(request.assets)?request.assets:[];
  const lifecycle=[
