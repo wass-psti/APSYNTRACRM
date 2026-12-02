@@ -138,7 +138,7 @@ try{
     await page.reload();
     await page.getByRole('heading',{name:'INTRACOM Portal'}).waitFor();
     await page.getByRole('button',{name:/IC-0007 · Browser demo issue/}).click();
-    assert.ok(await page.getByText('Quoted response',{exact:true}).isVisible());
+    assert.equal(await page.locator('article[data-ic-target] .ic-formatted').filter({hasText:'Quoted response'}).count(),1);
     const transfer=page.locator('[data-ic-form="transfer"]');
     await transfer.getByLabel('Destination workspace').selectOption('IT');
     assert.deepEqual(await transfer.getByLabel('Destination owner').locator('option').evaluateAll(els=>els.map(e=>e.value)),['','demo-3']);
