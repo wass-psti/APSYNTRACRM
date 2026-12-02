@@ -32,12 +32,7 @@ for file in \
  sql/tests/cp-tl-gm-approval-02-legacy-pending-fixture.sql \
  supabase/migrations/20261125012603_cp_tl_gm_approval_exemption.sql \
  supabase/migrations/20261125071129_cp_tl_document_creator_identification_01.sql \
- sql/candidates/cp-tl-gm-approval-02-policy.sql \
- sql/candidates/cp-tl-gm-approval-02-review.sql \
- sql/candidates/cp-tl-gm-approval-02-history.sql \
- sql/candidates/cp-tl-gm-approval-02-save.sql \
  sql/tests/cp-tl-create-new-02-user-six-module-disposable.sql \
- sql/candidates/cp-tl-gm-approval-02-list.sql \
  sql/tests/cp-tl-gm-approval-02-policy-disposable.sql; do
  echo "== $file =="
  if [[ "$file" == "supabase/migrations/20261125071129_cp_tl_document_creator_identification_01.sql" ]]; then
