@@ -56,6 +56,7 @@ import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-vi
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
 import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-ms-crm-05c1-readback-20261128';
 import {nativeApplicationModuleForBoardId,nativeApplicationModuleForBoardRoute,workspaceRouteAllowsBoardCatalogFallback} from './native-application-access.js';
+import {applicationRoleModuleForState} from './application-role-tabs.js?v=cp-crm-role-ui-01';
 import {BoardCacheChannel} from './board/cache-channel.js';
 import {BoardTrashPermanentDeleteClient,eligibleTrashBoard} from './board/crud/trash-permanent-delete.js';
 import {modalRecoveryKind,installModalRecoveryAction} from './modal-recovery.js';
@@ -463,7 +464,7 @@ async function getSystemAdminClient(){
 let performanceProfileAbort=null;
 const startupCriticalPath=createStartupCriticalPath();
 const state={workspaceTransitionPending:false,workspaceTransitionTargetId:null,workspaceTransitionTargetName:'',performanceBusy:false,performanceReport:null,context:null,boardCatalogError:'',crmRoleSnapshot:null,workspaceRelationSnapshot:null,avatarMutationBusy:false,user:null,boards:[],archived:[],trashed:[],showArchived:false,showTrash:false,boardSearch:'',boardItemSearch:'',mrhTrackerFilters:{...MATERIAL_TRACKER_DEFAULT_FILTERS},mrhTrackerScope:'',mrhAddView:false,mrhAddBusy:false,groupEditId:null,groupEditBusy:false,inlineCell:null,inlineCellBusy:false,inlineAddBusy:false,row01Busy:false,row01Result:null,bulk02Busy:false,bulk02Result:null,bulk02Access:null,boardLifecycleBusy:false,columnOrderBusy:false,board:null,boardUi:null,boardPageBusy:false,boardPageError:'',issues:[],edit:false,boardManage:false,
-  view:'overview',boardId:null,tab:'items',fuelTrackSection:'dashboard',fuelTrackAnalyticsView:'fuel-price',fuelTrackAnalyticsRange:'all',fuelTrackAnalyticsMetric:'both',fuelTrackRequestFilters:{...FUELTRACK_REQUEST_FILTER_DEFAULTS},fuelTrackRequestScope:'',fuelTrackBackend:null,fuelTrackBackendBusy:false,fuelTrackBackendError:'',fuelTrackPreflight:null,fuelTrackPreflightBusy:false,fuelTrackPendingSubmission:null,fuelTrackReceiptLink:null,fuelTrackRefuelingDialog:null,fuelTrackActivity:null,fuelTrackActivityBusy:false,fuelTrackActivityError:'',fuelTrackActivityFilters:{...FUELTRACK_ACTIVITY_FILTER_DEFAULTS},loading:false,loadingIssues:false,frtFinance:null,frtFinanceBusy:false,frtFinanceView:'tracker',frtStatusFilter:'all',ttStandalone:false,frtStandalone:false,tlStandalone:false,fuelTrackStandalone:false,fuelTransStandalone:false,ttBoardGpsEligible:false,ttBoardAttendance:null,ttAttendance:null,ttOjtSelected:null,ttOjtSnapshot:null,ttOjtBusy:false,ttOjtError:'',ttOjtSuccess:'',ttOjtPending:false,ttClockPending:null,ttAutoClockoutBusy:false,ttAutoClockoutRunId:0,ttBusy:false,ttError:'',ttSuccess:'',ttClockCorrectionNotice:'',ttClockStage:'idle',ttGeoPromptVisible:false,ttGeoPermission:'unknown',ttGeoMessage:'',ttRunId:0,ttReportPeriod:'all',ttReportFilters:{...TT_REPORT_DEFAULT_FILTERS},ttCalendarMonth:'',ttCalendarSelectedDay:'',ttOtFilters:{...TT_OT_DEFAULT_FILTERS},ttOtManualVisibleCount:50,ttOtExpandedRequestIds:[],ttOtModalOpen:false,ttOtDraft:{},ttHoursWeekOffset:0,ttHoursMonth:'',ttHoursSelectedDay:'',ttTeam:null,ttTeamBusy:false,ttTeamError:'',ttTeamRunId:0,ttTeamFilters:{search:'',role:'All',layout:'list'},ttMonitor:null,ttMonitorHistory:[],ttMonitorBusy:false,ttMonitorError:'',ttMonitorRunId:0,ttLogGpsData:null,ttLogGpsBusy:false,ttLogGpsError:'',ttLogGpsErrorRecordId:'',ttLogGpsRunId:0,ttLogGpsCacheAt:0,ttLogExpandedIds:[],ttLogSelectedIds:[],ttLogAdminEditor:null,ttLogAdminDeleteConfirm:null,ttLogAdminBusy:false,ttLogAdminError:'',ttLogAdminSuccess:'',ttGpsData:null,ttGpsBusy:false,ttGpsError:'',ttGpsRunId:0,ttGpsCacheAt:0,ttGpsView:'map',ttGpsFilters:{},ttMapConsent:true,ttMapConsentIdentity:'',ttView:'clock',ttEmployeesSearch:'',ttEmployeesTab:'directory',ttEmployeesDepartment:'',ttOverviewFilters:{search:'',location:'all',department:'all',status:'all',sort:'newest'},ttLogFilters:{...TT_LOG_DEFAULT_FILTERS},frtFinanceDetail:null,frtFinanceDetailBusy:false,frtFinanceDetailId:null,frtFinanceDetailRevision:0,filter:'',error:null,authBusy:false,acceptance:null,acceptanceBusy:false,boardTtSignedResult:null,boardTtSignedBusy:false,pagesAcceptance:null,pagesBusy:false,nativeAcceptance:null,nativeBusy:false,foundationRows:[],foundationBusy:false,provisionBusy:false,foundationLog:[],foundationError:'',foundationTesting:false,foundationTestResult:null,securityBusy:false,securityResult:null,securityProgress:[],securityWriteBusy:false,securityWriteResult:null,frtSecurityBusy:false,frtSecurityResult:null,ci07Busy:false,ci07Result:null,ci07RunId:0,sec14Busy:false,sec14Result:null,sec14RunId:0,sec14DenialBusy:false,sec14DenialResult:null,sec14DenialRunId:0,sec07Busy:false,sec07Result:null,sec09Busy:false,sec09Result:null,sec09RunId:0,sec10Busy:false,sec10Result:null,sec10RunId:0,effectiveAccessBusy:false,effectiveAccessResult:null,effectiveAccessRunId:0,securityBoardsError:'',tradeLinkSetupBusy:false,tl03ReadBusy:false,tl03ReadResult:null,tl03ReadRunId:0,tl03RevokeArmed:false,tl03RevokedReport:null,ws01B2Busy:false,ws01B2Result:null,ws01B2RunId:0,ws02dB3Busy:false,ws02dB3Report:null,ws02dB3RunId:0,ws02dB3HttpsBusy:false,ws02dB3HttpsReport:null,ws02dB3HttpsRunId:0,ws02dB3RlsBusy:false,ws02dB3RlsReport:null,ws02dB3RlsRunId:0,ws02dB3HandoffPending:false,ws02dB3RevokeArmed:false,ws02dB3RevokedReport:null,b2QaBusy:false,b2QaReport:null,b2QaRunId:0,b4QaBusy:false,b4QaReport:null,b4QaRunId:0,phaseBDenialBusy:false,phaseBDenialReport:null,phaseBDenialRunId:0,tradeLinkSection:'overview',tradeLinkModuleRole:'',tradeLinkActivity:null,tradeLinkActivityBusy:false,tradeLinkActivityError:'',tradeLinkAnalytics:null,tradeLinkAnalyticsBusy:false,tradeLinkAnalyticsRunId:0,tradeLinkAnalyticsError:'',tradeLinkDraft:initialTradeLinkDraftView(),roleVerified:false,adminVerified:false,roleData:null,roleTab:'roles',roleBusy:false,roleError:'',userRoleData:null,userRoleSelected:null,userRoleSection:'applications',userRoleBoardSearch:'',userRoleBatchMode:false,userRoleBatchSelected:[],userRoleBatchMemberSearch:'',userRoleBatchIdentity:'',userRoleBatchScope:'module',userRoleBatchResource:'',userRoleBatchRole:'',userRoleBatchAction:'assign',userRoleBatchModulesSelected:[],userRoleBatchModuleRoles:{},userRoleNativeBatchResults:[],userRoleBusy:false,userRoleError:'',systemAdminData:null,systemAdminBusy:false,systemAdminError:''};
+  view:'overview',boardId:null,tab:'items',fuelTrackSection:'dashboard',fuelTrackAnalyticsView:'fuel-price',fuelTrackAnalyticsRange:'all',fuelTrackAnalyticsMetric:'both',fuelTrackRequestFilters:{...FUELTRACK_REQUEST_FILTER_DEFAULTS},fuelTrackRequestScope:'',fuelTrackBackend:null,fuelTrackBackendBusy:false,fuelTrackBackendError:'',fuelTrackPreflight:null,fuelTrackPreflightBusy:false,fuelTrackPendingSubmission:null,fuelTrackReceiptLink:null,fuelTrackRefuelingDialog:null,fuelTrackActivity:null,fuelTrackActivityBusy:false,fuelTrackActivityError:'',fuelTrackActivityFilters:{...FUELTRACK_ACTIVITY_FILTER_DEFAULTS},loading:false,loadingIssues:false,frtFinance:null,frtFinanceBusy:false,frtFinanceView:'tracker',frtStatusFilter:'all',ttStandalone:false,frtStandalone:false,tlStandalone:false,fuelTrackStandalone:false,fuelTransStandalone:false,ttBoardGpsEligible:false,ttBoardAttendance:null,ttAttendance:null,ttOjtSelected:null,ttOjtSnapshot:null,ttOjtBusy:false,ttOjtError:'',ttOjtSuccess:'',ttOjtPending:false,ttClockPending:null,ttAutoClockoutBusy:false,ttAutoClockoutRunId:0,ttBusy:false,ttError:'',ttSuccess:'',ttClockCorrectionNotice:'',ttClockStage:'idle',ttGeoPromptVisible:false,ttGeoPermission:'unknown',ttGeoMessage:'',ttRunId:0,ttReportPeriod:'all',ttReportFilters:{...TT_REPORT_DEFAULT_FILTERS},ttCalendarMonth:'',ttCalendarSelectedDay:'',ttOtFilters:{...TT_OT_DEFAULT_FILTERS},ttOtManualVisibleCount:50,ttOtExpandedRequestIds:[],ttOtModalOpen:false,ttOtDraft:{},ttHoursWeekOffset:0,ttHoursMonth:'',ttHoursSelectedDay:'',ttTeam:null,ttTeamBusy:false,ttTeamError:'',ttTeamRunId:0,ttTeamFilters:{search:'',role:'All',layout:'list'},ttMonitor:null,ttMonitorHistory:[],ttMonitorBusy:false,ttMonitorError:'',ttMonitorRunId:0,ttLogGpsData:null,ttLogGpsBusy:false,ttLogGpsError:'',ttLogGpsErrorRecordId:'',ttLogGpsRunId:0,ttLogGpsCacheAt:0,ttLogExpandedIds:[],ttLogSelectedIds:[],ttLogAdminEditor:null,ttLogAdminDeleteConfirm:null,ttLogAdminBusy:false,ttLogAdminError:'',ttLogAdminSuccess:'',ttGpsData:null,ttGpsBusy:false,ttGpsError:'',ttGpsRunId:0,ttGpsCacheAt:0,ttGpsView:'map',ttGpsFilters:{},ttMapConsent:true,ttMapConsentIdentity:'',ttView:'clock',ttEmployeesSearch:'',ttEmployeesTab:'directory',ttEmployeesDepartment:'',ttOverviewFilters:{search:'',location:'all',department:'all',status:'all',sort:'newest'},ttLogFilters:{...TT_LOG_DEFAULT_FILTERS},frtFinanceDetail:null,frtFinanceDetailBusy:false,frtFinanceDetailId:null,frtFinanceDetailRevision:0,filter:'',error:null,authBusy:false,acceptance:null,acceptanceBusy:false,boardTtSignedResult:null,boardTtSignedBusy:false,pagesAcceptance:null,pagesBusy:false,nativeAcceptance:null,nativeBusy:false,foundationRows:[],foundationBusy:false,provisionBusy:false,foundationLog:[],foundationError:'',foundationTesting:false,foundationTestResult:null,securityBusy:false,securityResult:null,securityProgress:[],securityWriteBusy:false,securityWriteResult:null,frtSecurityBusy:false,frtSecurityResult:null,ci07Busy:false,ci07Result:null,ci07RunId:0,sec14Busy:false,sec14Result:null,sec14RunId:0,sec14DenialBusy:false,sec14DenialResult:null,sec14DenialRunId:0,sec07Busy:false,sec07Result:null,sec09Busy:false,sec09Result:null,sec09RunId:0,sec10Busy:false,sec10Result:null,sec10RunId:0,effectiveAccessBusy:false,effectiveAccessResult:null,effectiveAccessRunId:0,securityBoardsError:'',tradeLinkSetupBusy:false,tl03ReadBusy:false,tl03ReadResult:null,tl03ReadRunId:0,tl03RevokeArmed:false,tl03RevokedReport:null,ws01B2Busy:false,ws01B2Result:null,ws01B2RunId:0,ws02dB3Busy:false,ws02dB3Report:null,ws02dB3RunId:0,ws02dB3HttpsBusy:false,ws02dB3HttpsReport:null,ws02dB3HttpsRunId:0,ws02dB3RlsBusy:false,ws02dB3RlsReport:null,ws02dB3RlsRunId:0,ws02dB3HandoffPending:false,ws02dB3RevokeArmed:false,ws02dB3RevokedReport:null,b2QaBusy:false,b2QaReport:null,b2QaRunId:0,b4QaBusy:false,b4QaReport:null,b4QaRunId:0,phaseBDenialBusy:false,phaseBDenialReport:null,phaseBDenialRunId:0,tradeLinkSection:'overview',tradeLinkModuleRole:'',tradeLinkActivity:null,tradeLinkActivityBusy:false,tradeLinkActivityError:'',tradeLinkAnalytics:null,tradeLinkAnalyticsBusy:false,tradeLinkAnalyticsRunId:0,tradeLinkAnalyticsError:'',tradeLinkDraft:initialTradeLinkDraftView(),roleVerified:false,adminVerified:false,roleData:null,roleTab:'roles',applicationRoleTabModule:null,applicationRoleTab:'application',toolTraceabilityRoleAvailable:false,roleBusy:false,roleError:'',userRoleData:null,userRoleSelected:null,userRoleSection:'applications',userRoleBoardSearch:'',userRoleBatchMode:false,userRoleBatchSelected:[],userRoleBatchMemberSearch:'',userRoleBatchIdentity:'',userRoleBatchScope:'module',userRoleBatchResource:'',userRoleBatchRole:'',userRoleBatchAction:'assign',userRoleBatchModulesSelected:[],userRoleBatchModuleRoles:{},userRoleNativeBatchResults:[],userRoleBusy:false,userRoleError:'',systemAdminData:null,systemAdminBusy:false,systemAdminError:''};
 // A work plan is an unsaved, signed-scope draft until Clock In succeeds.
 const ttWorkNoteDraft=createTimeTrackerWorkNoteDraft();
 function timeTrackerWorkNoteScope(internId=''){
@@ -1274,8 +1275,7 @@ function sidebar(){
   applicationSection+
   (engineeringUi?sidebarNav('#/foundation','12-board foundation','foundation',active('foundation')):'')+
   (engineeringUi?sidebarNav('#/security','Access acceptance','security',active('security')):'')+
-  (state.adminVerified===true?'<div class="side-section sidebar-nav-section">Administration</div>'+
-   sidebarNav('#/role-configuration','Role Configuration','roles',active('role-configuration')):'')+
+  (state.adminVerified===true?'<div class="side-section sidebar-nav-section">Administration</div>':'')+
    sidebarNav('#/user-role-management','Teams','users',active('user-role-management'))+
   '<div class="side-section sidebar-nav-section">Account</div>'+
   sidebarNav('#/settings','Settings','settings',active('settings'))+
@@ -1366,26 +1366,125 @@ function currentNativeLocalRoleModule(){
  const moduleId=nativeRoleModuleForApplication(route.application);
  if(!moduleId||moduleId==='tool-traceability')return null;
  if(route.application?.boardId&&state.view==='board'&&state.board?.board?.id===route.application.boardId)return moduleId;
+ if(moduleId==='time-tracker'&&state.ttStandalone)return moduleId;
+ if(moduleId==='fund-released-tracker'&&state.frtStandalone)return moduleId;
+ if(moduleId==='tradelink'&&state.tlStandalone)return moduleId;
+ if(moduleId==='fueltrack-plus'&&state.fuelTrackStandalone)return moduleId;
+ if(moduleId==='fueltrans'&&state.fuelTransStandalone)return moduleId;
  if(moduleId==='toolbox-issues'&&state.view==='talkbox')return moduleId;
  if(moduleId==='order-intake'&&state.view==='order-intake')return moduleId;
  if(moduleId==='employee-eval'&&state.view===EMPLOYEE_EVALUATION_SECTION&&
     state.boards.some(board=>board.id===WORK_MANAGEMENT_BOARD_IDS.evaluation))return moduleId;
  return null;
 }
-function syncNativeLocalRoleButton(container){
- if(!container)return;
+function currentNativeRoleTabModule(){
  const moduleId=currentNativeLocalRoleModule();
- const existing=container.querySelector('[data-action="native-local-roles"]');
- if(!moduleId){existing?.remove();return;}
- if(existing?.dataset.moduleId===moduleId)return;
- existing?.remove();
- const button=document.createElement('button');
- button.type='button';button.className='secondary';
- button.dataset.action='native-local-roles';button.dataset.moduleId=moduleId;
- button.textContent='Role Configuration';
- button.setAttribute('aria-label','Role Configuration for this application');
- button.setAttribute('aria-haspopup','dialog');
- container.querySelector('[data-action="logout"]')?.before(button);
+ if(moduleId)return moduleId;
+ if(!auth.isSignedIn||state.context?.user_id!==auth.userId||
+    state.workspaceTransitionPending||state.loading||state.view!==TOOL_TRACEABILITY_SECTION||
+    state.toolTraceabilityRoleAvailable!==true||
+    applicationRoleModuleForState(state)!=='tool-traceability')return null;
+ return 'tool-traceability';
+}
+function nativeRoleApplicationLabel(moduleId){
+ return ROLE_MODULE_OPTIONS.find(([id])=>id===moduleId)?.[1]||
+  (moduleId==='tool-traceability'?'Tool Traceability':'Application');
+}
+function syncApplicationRoleTabs(shellElement){
+ const main=shellElement?.querySelector('.main');
+ const content=main?.querySelector(':scope > .main-content');
+ if(!main||!content)return;
+ const moduleId=currentNativeRoleTabModule();
+ let nav=main.querySelector(':scope > [data-application-role-tabs]');
+ let rolePanel=main.querySelector(':scope > [data-application-role-panel="roles"]');
+ if(!moduleId){
+  nav?.remove();
+  rolePanel?.remove();
+  content.hidden=false;
+  content.removeAttribute('role');
+  content.removeAttribute('aria-label');
+  content.removeAttribute('aria-labelledby');
+  content.removeAttribute('tabindex');
+  if(content.id.startsWith('application-role-application-'))content.removeAttribute('id');
+  delete main.dataset.applicationRoleModule;
+  delete main.dataset.applicationRoleTab;
+  state.applicationRoleTabModule=null;
+  state.applicationRoleTab='application';
+  if(state.view!==TOOL_TRACEABILITY_SECTION)state.toolTraceabilityRoleAvailable=false;
+  return;
+ }
+ if(moduleId!=='tool-traceability')state.toolTraceabilityRoleAvailable=false;
+ if(state.applicationRoleTabModule!==moduleId){
+  state.applicationRoleTabModule=moduleId;
+  state.applicationRoleTab='application';
+ }
+ if(!nav||!rolePanel||nav.dataset.moduleId!==moduleId){
+  nav?.remove();
+  rolePanel?.remove();
+  const label=nativeRoleApplicationLabel(moduleId);
+  nav=document.createElement('nav');
+  nav.className='application-role-tabs';
+  nav.dataset.applicationRoleTabs='true';
+  nav.dataset.moduleId=moduleId;
+  nav.setAttribute('role','tablist');
+  nav.setAttribute('aria-label',label+' navigation');
+  rolePanel=document.createElement('section');
+  rolePanel.dataset.applicationRolePanel='roles';
+  rolePanel.className='application-role-configuration-panel';
+  rolePanel.id='application-role-configuration-'+moduleId;
+  rolePanel.setAttribute('role','tabpanel');
+  rolePanel.setAttribute('aria-label',label+' role configuration');
+  rolePanel.tabIndex=0;
+  const heading=document.createElement('h2');
+  heading.textContent='Role Configuration';
+  const description=document.createElement('p');
+  description.textContent='Manage roles assigned within '+label+'. Existing application access remains unchanged.';
+  const launch=document.createElement('button');
+  launch.type='button';
+  launch.className='secondary';
+  launch.textContent='Manage application roles';
+  launch.setAttribute('aria-haspopup','dialog');
+  if(moduleId==='tool-traceability')launch.dataset.action='tool-traceability-role-open';
+  else{
+   launch.dataset.action='native-local-roles';
+   launch.dataset.moduleId=moduleId;
+  }
+  rolePanel.append(heading,description,launch);
+  content.before(nav);
+  content.after(rolePanel);
+ }
+ const label=nativeRoleApplicationLabel(moduleId);
+ if(!content.id||content.id.startsWith('application-role-application-'))
+  content.id='application-role-application-'+moduleId;
+ content.setAttribute('role','tabpanel');
+ content.setAttribute('aria-label',label+' application');
+ content.tabIndex=0;
+ const active=state.applicationRoleTab==='roles'?'roles':'application';
+ nav.replaceChildren();
+ const tabDefinitions=[
+  ['application','Application',content.id],
+  ['roles','Role Configuration',rolePanel.id]
+ ];
+ for(const [key,label,controls] of tabDefinitions){
+  const tab=document.createElement('button');
+  tab.type='button';
+  tab.className='application-role-tab'+(active===key?' is-active':'');
+  tab.id='application-role-tab-'+moduleId+'-'+key;
+  tab.dataset.applicationRoleTab=key;
+  tab.dataset.moduleId=moduleId;
+  tab.setAttribute('role','tab');
+  tab.setAttribute('aria-controls',controls);
+  tab.setAttribute('aria-selected',String(active===key));
+  tab.tabIndex=active===key?0:-1;
+  tab.textContent=label;
+  nav.append(tab);
+ }
+ content.setAttribute('aria-labelledby','application-role-tab-'+moduleId+'-application');
+ rolePanel.setAttribute('aria-labelledby','application-role-tab-'+moduleId+'-roles');
+ content.hidden=active!=='application';
+ rolePanel.hidden=active!=='roles';
+ main.dataset.applicationRoleModule=moduleId;
+ main.dataset.applicationRoleTab=active;
 }
 function shell(body){
  stopAuthVisuals();
@@ -1427,7 +1526,7 @@ function shell(body){
  if(!preserveDda)syncDda();
  if(!preserveToolTraceability)syncToolTraceability();
  if(!preserveEmployeeEvaluation)syncEmployeeEvaluation();
- if(shellIdentity!==identity){closeWorkspacePanels();timeTrackerSubmenuOpen=true;}
+ if(shellIdentity!==identity){state.applicationRoleTabModule=null;state.applicationRoleTab='application';state.toolTraceabilityRoleAvailable=false;closeWorkspacePanels();timeTrackerSubmenuOpen=true;}
  if(reusable){
   updateExistingApplicationShell({
    existing,
@@ -1450,7 +1549,7 @@ function shell(body){
  // Discard previously mounted tabs before relocating the freshly rendered, signed tab set.
  const shellElement=root.querySelector(':scope > .shell');
  const ojtTopActions=shellElement?.querySelector('.top-actions');
- syncNativeLocalRoleButton(ojtTopActions);
+ syncApplicationRoleTabs(shellElement);
  // Remove any legacy duplicate section from a reused shell. The header and
  // dedicated sidebar Role Configuration entry remain the only launch points.
  shellElement?.querySelector('[data-local-role-section]')?.remove();
@@ -14698,6 +14797,43 @@ root.addEventListener('keydown',event=>{
  else if(!event.shiftKey&&event.target===last){event.preventDefault();first.focus();}
 });
 
+root.addEventListener('click',event=>{
+ const tab=event.target.closest?.('[data-application-role-tab]');
+ if(tab){
+  const moduleId=currentNativeRoleTabModule();
+  const nextTab=tab.dataset.applicationRoleTab;
+  if(!moduleId||moduleId!==tab.dataset.moduleId||
+     !['application','roles'].includes(nextTab))return;
+  state.applicationRoleTabModule=moduleId;
+  state.applicationRoleTab=nextTab;
+  render();
+  [...root.querySelectorAll('[data-application-role-tab]')].find(item=>
+   item.dataset.moduleId===moduleId&&item.dataset.applicationRoleTab===nextTab)?.focus();
+  return;
+ }
+ const toolRole=event.target.closest?.('[data-action="tool-traceability-role-open"]');
+ if(!toolRole||currentNativeRoleTabModule()!=='tool-traceability')return;
+ const dashboard=root.querySelector('#tool-traceability-native-host .tool-traceability');
+ if(dashboard?.dataset.roleConfigurationAvailable==='true')
+  dashboard.dispatchEvent(new Event('ttr-role-configuration-open',{bubbles:true}));
+});
+root.addEventListener('keydown',event=>{
+ const tab=event.target.closest?.('[data-application-role-tab]');
+ if(!tab||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+ const tabs=[...tab.closest('[role="tablist"]').querySelectorAll('[data-application-role-tab]')];
+ if(!tabs.length)return;
+ event.preventDefault();
+ const current=tabs.indexOf(tab);
+ const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:
+  (current+(event.key==='ArrowRight'?1:tabs.length-1))%tabs.length;
+ tabs[next].click();
+});
+root.addEventListener('ttr-role-configuration-availability',event=>{
+ const available=event.detail?.available===true;
+ if(state.toolTraceabilityRoleAvailable===available)return;
+ state.toolTraceabilityRoleAvailable=available;
+ syncApplicationRoleTabs(root.querySelector(':scope > .shell'));
+});
 root.addEventListener('click',event=>{
  if(boardSuppressedClick&&event.target.closest('[data-board-tab]')){
   event.preventDefault();boardSuppressedClick=false;
