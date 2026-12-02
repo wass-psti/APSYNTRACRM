@@ -1002,6 +1002,136 @@ try {
   });
   await page.locator(".tt-log-search .aps-search-mark").waitFor();
   assert.equal(await page.locator(".tt-log-search > svg").isVisible(), false);
+
+  // The mobile Search, clear control and Filter must share one row. When the
+  // disclosure opens, its panel must take document flow space rather than
+  // covering All sessions / Today / Completed / Active.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator("#tt-log-search").fill("mobile layout check");
+  await page.locator(".tt-log-search .aps-search-clear").waitFor({
+    state: "visible",
+  });
+  await page.locator("#tt-log-search").evaluate((input) => input.blur());
+  const mobileLogClosed = await page.evaluate(() => {
+    const rect = (element) => {
+      const box = element?.getBoundingClientRect();
+      return box
+        ? {
+            left: box.left,
+            right: box.right,
+            top: box.top,
+            bottom: box.bottom,
+          }
+        : null;
+    };
+    const controls = document.querySelector(
+      ".tt-log-reference-header .tt-log-controls",
+    );
+    return {
+      controls: rect(controls),
+      search: rect(controls?.querySelector(".tt-log-search .aps-search-field")),
+      clear: rect(controls?.querySelector(".tt-log-search .aps-search-clear")),
+      filter: rect(controls?.querySelector(".tt-log-filter-trigger")),
+      tabs: rect(document.querySelector(".tt-log-flat-stats")),
+    };
+  });
+  assert.ok(
+    mobileLogClosed.controls &&
+      mobileLogClosed.search &&
+      mobileLogClosed.clear &&
+      mobileLogClosed.filter &&
+      mobileLogClosed.tabs,
+    "Mobile Log search, clear, Filter and view tabs must all be present",
+  );
+  assert.ok(
+    mobileLogClosed.clear.right <= mobileLogClosed.search.right + 1,
+    "Clear-search control must remain inside the Search field",
+  );
+  assert.ok(
+    mobileLogClosed.search.right <= mobileLogClosed.filter.left + 1,
+    "Filter must sit to the right of Search and its clear control",
+  );
+  assert.ok(
+    mobileLogClosed.filter.right <= mobileLogClosed.controls.right + 1,
+    "Filter must remain inside the mobile controls row",
+  );
+  assert.ok(
+    mobileLogClosed.controls.bottom <= mobileLogClosed.tabs.top + 1,
+    "Closed mobile controls must not overlap the attendance view tabs",
+  );
+
+  await page.locator(".tt-log-filter-trigger").click();
+  await page.locator(".tt-log-filter-panel").waitFor({ state: "visible" });
+  const mobileLogOpen = await page.evaluate(() => {
+    const rect = (element) => {
+      const box = element?.getBoundingClientRect();
+      return box
+        ? {
+            left: box.left,
+            right: box.right,
+            top: box.top,
+            bottom: box.bottom,
+          }
+        : null;
+    };
+    const controls = document.querySelector(
+      ".tt-log-reference-header .tt-log-controls",
+    );
+    const panel = controls?.querySelector(".tt-log-filter-panel");
+    return {
+      controls: rect(controls),
+      search: rect(controls?.querySelector(".tt-log-search .aps-search-field")),
+      filter: rect(controls?.querySelector(".tt-log-filter-trigger")),
+      panel: rect(panel),
+      popover: rect(controls?.querySelector(".tt-log-filter-popover")),
+      panelPosition: panel ? getComputedStyle(panel).position : null,
+      filterPosition: controls?.querySelector(".tt-log-filter-trigger")
+        ? getComputedStyle(controls.querySelector(".tt-log-filter-trigger"))
+            .position
+        : null,
+      popoverPosition: controls?.querySelector(".tt-log-filter-popover")
+        ? getComputedStyle(controls.querySelector(".tt-log-filter-popover"))
+            .position
+        : null,
+      tabs: rect(document.querySelector(".tt-log-flat-stats")),
+    };
+  });
+  assert.ok(
+    mobileLogOpen.panel &&
+      mobileLogOpen.tabs &&
+      mobileLogOpen.controls &&
+      mobileLogOpen.search &&
+      mobileLogOpen.filter,
+    "Expanded mobile Filter and attendance tabs must remain measurable",
+  );
+  assert.equal(
+    mobileLogOpen.panelPosition,
+    "static",
+    "Mobile Filter panel must participate in document flow",
+  );
+  assert.ok(
+    mobileLogOpen.search.right <= mobileLogOpen.filter.left + 1,
+    "Expanded Filter trigger must remain to the right of Search: " +
+      JSON.stringify(mobileLogOpen),
+  );
+  assert.ok(
+    mobileLogOpen.filter.right <= mobileLogOpen.controls.right + 1,
+    "Expanded Filter trigger must remain inside the controls row",
+  );
+  assert.ok(
+    mobileLogOpen.panel.bottom <= mobileLogOpen.tabs.top + 1,
+    "Expanded Filter panel must not cover All sessions / Today / " +
+      "Completed / Active",
+  );
+  await page.locator(".tt-log-filter-trigger").click();
+  assert.equal(await page.locator(".tt-log-filter-panel").isVisible(), false);
+  const allSessionsTab = page.locator('.tt-log-view-tab[data-target="all"]');
+  await allSessionsTab.click();
+  assert.equal(await allSessionsTab.getAttribute("aria-pressed"), "true");
+  await page.locator(".tt-log-search .aps-search-clear").click();
+  assert.equal(await page.locator("#tt-log-search").inputValue(), "");
+  await page.setViewportSize({ width: 1280, height: 900 });
+
   await page.evaluate(() => window.__stopLogSearchTest());
   await page.locator("#tt-log-date").waitFor();
   await page.evaluate(async () => {
