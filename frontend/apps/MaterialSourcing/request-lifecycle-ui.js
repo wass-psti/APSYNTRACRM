@@ -13,20 +13,12 @@ const versionOf=request=>Number.isSafeInteger(Number(request?.version))&&Number(
 const own=(request,userId)=>request?.creator?.id===userId;
 export function requestLifecycleCapabilities(role,projection=null){
  const normalized=String(role??'').trim().toUpperCase();
- if(projection&&typeof projection==='object')return Object.freeze({
-  canView:projection.canViewMaterials===true,canCreate:projection.canCreateRequests===true,
-  canEdit:projection.canEditRequests===true,canApprove:projection.canApproveRequests===true,
-  canReject:projection.canRejectRequests===true,canRelease:projection.canReleaseRequests===true,
-  canComment:projection.canComment===true,canAttach:projection.canAttach===true
- });
  if(!ROLES.has(normalized))return Object.freeze({canView:false,canCreate:false,canEdit:false,canApprove:false,canReject:false,canRelease:false,canComment:false,canAttach:false});
  return Object.freeze({
-  canView:true,canCreate:normalized==='ADMIN'||normalized==='REQUESTOR',
-  canEdit:normalized==='ADMIN'||normalized==='REQUESTOR',
-  canApprove:normalized==='ADMIN'||normalized==='APPROVER',
-  canReject:normalized==='ADMIN'||normalized==='APPROVER',
-  canRelease:normalized==='ADMIN'||normalized==='WAREHOUSE',
-  canComment:normalized!=='VIEWER',canAttach:normalized!=='VIEWER'
+  canView:projection?.canViewMaterials===true,canCreate:projection?.canCreateRequests===true,
+  canEdit:projection?.canEditRequests===true,canApprove:projection?.canApproveRequests===true,
+  canReject:projection?.canRejectRequests===true,canRelease:projection?.canReleaseRequests===true,
+  canComment:projection?.canComment===true,canAttach:projection?.canAttach===true
  });
 }
 export function filterMyRequests(items,userId){
@@ -34,7 +26,7 @@ export function filterMyRequests(items,userId){
  return items.filter(item=>own(item,userId));
 }
 export function createRequestLifecycleClient({api,workspaceId,userId,role,capabilities:projection=null}={}){
- if(!api||typeof api.rpc!=='function'||!workspaceId||!userId)fail('The signed request context is unavailable.',403);
+ if(!api||typeof api.rpc!=='function'||!workspaceId||!userId||!ROLES.has(String(role??'').toUpperCase()))fail('The signed request context is unavailable.',403);
  const capabilities=requestLifecycleCapabilities(role,projection);
  const call=(name,args)=>api.rpc(name,{p_workspace_id:workspaceId,...args});
  const getRequestId=id=>{if(!validId(id))fail('Invalid request identifier.');return id;};
