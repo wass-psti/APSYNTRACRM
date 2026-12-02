@@ -87,7 +87,7 @@ begin
  if released->>'version'<>'4' or released->>'releasedDate' is null then raise exception 'Warehouse release failed'; end if;
 
  detail:=public.material_request_hub_get_request(w,request_id);
- if jsonb_array_length(detail->'updates')<>2 or jsonb_array_length(detail->'assets')<>2 then
+ if jsonb_array_length(detail->'updates')<>3 or jsonb_array_length(detail->'assets')<>3 then
   raise exception 'Request detail did not return comments and attachments';
  end if;
  page:=public.material_request_hub_list_requests(w,'{}'::jsonb,'{}'::jsonb,50,null);
