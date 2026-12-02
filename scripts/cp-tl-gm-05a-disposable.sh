@@ -38,6 +38,27 @@ for file in \
  sql/candidates/cp-tl-gm-approval-02-list.sql \
  sql/tests/cp-tl-gm-approval-02-policy-disposable.sql; do
  echo "== $file =="
+ if [[ "$file" == "supabase/migrations/20261125071129_cp_tl_document_creator_identification_01.sql" ]]; then
+  echo "== creator migration baseline diagnostics =="
+  docker exec "$NAME" psql -h 127.0.0.1 -X -v ON_ERROR_STOP=1 -U postgres -d postgres -c "
+   SELECT
+    to_regclass('public.tradelink_documents') IS NOT NULL AS documents_table,
+    to_regclass('public.profiles') IS NOT NULL AS profiles_table,
+    to_regprocedure('private.tl03_can_manage(uuid)') IS NOT NULL AS can_manage,
+    to_regprocedure('private.tl03_can_read_own_document(uuid,uuid)') IS NOT NULL AS can_read_own,
+    to_regprocedure('private.tl03_documents_page(uuid,text,text,text,text,text,timestamptz,uuid,integer)') IS NOT NULL AS private_page,
+    to_regprocedure('public.tl03_document_read(uuid,uuid)') IS NOT NULL AS document_read,
+    to_regprocedure('public.tl03_document_revision_bundle(uuid,uuid,bigint)') IS NOT NULL AS revision_bundle,
+    to_regprocedure('private.tl03_document_creator_name(uuid,uuid)') IS NOT NULL AS creator_name_already_exists,
+    CASE WHEN to_regprocedure('private.tl03_documents_page(uuid,text,text,text,text,text,timestamptz,uuid,integer)') IS NOT NULL
+     THEN md5(pg_get_functiondef(to_regprocedure('private.tl03_documents_page(uuid,text,text,text,text,text,timestamptz,uuid,integer)'))) END AS page_md5,
+    CASE WHEN to_regprocedure('public.tl03_document_revision_bundle(uuid,uuid,bigint)') IS NOT NULL
+     THEN md5(pg_get_functiondef(to_regprocedure('public.tl03_document_revision_bundle(uuid,uuid,bigint)'))) END AS bundle_md5,
+    CASE WHEN to_regprocedure('public.tl03_document_read(uuid,uuid)') IS NOT NULL
+     THEN md5(pg_get_functiondef(to_regprocedure('public.tl03_document_read(uuid,uuid)'))) END AS read_md5,
+    EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='profiles' AND column_name='display_name') AS profile_display_name,
+    EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='profiles' AND column_name='email') AS profile_email;"
+ fi
  docker exec -i "$NAME" psql -h 127.0.0.1 -X -v ON_ERROR_STOP=1 -U postgres -d postgres -q -f "/repo/$file"
 done
 for file in sql/candidates/cp-tl-gm-05a-production-baseline.sql supabase/migrations/20261126045855_cp_tl_gm_direct_executive_approval.sql sql/tests/cp-tl-gm-05a-direct-executive-disposable.sql; do
