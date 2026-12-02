@@ -29,7 +29,7 @@ const nextEvent = (thread, kind, actor, at, detail = '') => ({
   id:thread.id + ':' + (thread.history.length + 1),kind,actor,at,detail
 });
 function activity(thread, kind, actor, at, detail, changes = {}) {
-  return {...thread,...changes,lastActivity:at,history:[...thread.history,nextEvent(thread,kind,actor,at,detail)]};
+  return {...thread,...changes,readBy:[actor],lastActivity:at,history:[...thread.history,nextEvent(thread,kind,actor,at,detail)]};
 }
 export function makeThread(input, {id, actor, now = new Date()} = {}) {
   const at = dateTime(now);
@@ -42,7 +42,7 @@ export function makeThread(input, {id, actor, now = new Date()} = {}) {
   requireField(dateValue(input.targetDate), 'Enter a valid target date.');
   const base = {id,reference:'IC-' + id,department:input.department,publicationDepartment:input.department,
     type:input.type,title:clean(input.title),body:clean(input.body),priority:input.priority || 'Normal',
-    tags:clean(input.tags).split(',').map(clean).filter(Boolean),status:'Open',author:actor,owner:input.owner || '',
+    tags:clean(input.tags).split(',').map(clean).filter(Boolean),related:clean(input.related),attachment:clean(input.attachment),mentions:[...new Set((Array.isArray(input.mentions)?input.mentions:[input.mentions]).filter(id=>person(id)))],revisions:[],status:'Open',author:actor,owner:input.owner || '',
     targetDate:input.targetDate || '',nextAction:clean(input.nextAction),waitingOn:'',waitingFor:'',waitingSince:'',
     createdAt:at,lastActivity:at,replies:[],history:[],resolutions:[],followers:[...new Set([actor,input.owner].filter(Boolean))],
     muted:[],readBy:[],pinned:false};
@@ -54,12 +54,16 @@ export function addReply(thread, input, actor, now = new Date()) {
   requireField(!input.quote || thread.replies.some(reply => reply.id === input.quote && !reply.hidden),'Choose an existing visible reply.');
   const at = dateTime(now);
   const reply = {id:thread.id + ':reply:' + (thread.replies.length + 1),author:actor,body:clean(input.body),
-    quote:input.quote || '',at,hidden:false,publicationDepartment:thread.department};
+    quote:input.quote || '',at,hidden:false,attachment:clean(input.attachment),mentions:[...new Set((Array.isArray(input.mentions)?input.mentions:[input.mentions]).filter(id=>person(id)))],publicationDepartment:thread.department};
   return activity(thread,'Reply',actor,at,reply.id,{replies:[...thread.replies,reply]});
 }
 export function changeThread(thread, input, {actor, now = new Date(), threads = []} = {}) {
   requireField(person(actor),'Select a synthetic actor.');
   const at = dateTime(now);
+  if (input.action === 'request-reopen') {
+    requireField(thread.status === 'Closed' && clean(input.reason),'A closed thread and reopening reason are required.');
+    return activity(thread,'Reopening requested',actor,at,clean(input.reason));
+  }
   if (input.action === 'reopen') {
     requireField(thread.status === 'Closed','Only closed threads can reopen.');
     requireField(clean(input.reason),'A reopening reason is required.');
@@ -69,6 +73,18 @@ export function changeThread(thread, input, {actor, now = new Date(), threads = 
       targetDate:input.targetDate ?? thread.targetDate,waitingOn:'',waitingFor:'',waitingSince:''});
   }
   requireField(thread.status !== 'Closed','Closed threads are read-only.');
+  if (input.action === 'request-close') {
+    requireField(OUTCOMES.includes(input.outcome) && clean(input.summary),'Choose a proposed outcome and summary.');
+    return activity(thread,'Closure requested',actor,at,input.outcome+': '+clean(input.summary));
+  }
+  if (input.action === 'edit') {
+    requireField(clean(input.body),'Description is required.');
+    return activity(thread,'Edited',actor,at,'Description revised.',{body:clean(input.body),revisions:[...thread.revisions,{body:thread.body,actor,at}]});
+  }
+  if (input.action === 'hide-reply') {
+    requireField(clean(input.reason) && thread.replies.some(r=>r.id===input.reply && !r.hidden),'Choose a visible reply and enter a moderation reason.');
+    return activity(thread,'Reply hidden',actor,at,clean(input.reason),{replies:thread.replies.map(r=>r.id===input.reply?{...r,hidden:true,hiddenBy:actor,hiddenAt:at,hiddenReason:clean(input.reason)}:r)});
+  }
   if (input.action === 'close') {
     requireField(OUTCOMES.includes(input.outcome) && clean(input.summary),'Choose an outcome and enter a resolution summary.');
     if (input.outcome === 'Duplicate') requireField(threads.some(other => other.id === input.duplicate && other.id !== thread.id && sameAudience(thread,other)),'Choose a different canonical thread in the same audience.');
@@ -127,10 +143,15 @@ export function captureToolbox(threads, now = new Date()) {
 export function toolboxQueues(snapshot, {department='',owner=''} = {}) {
   const rows = snapshot.rows.filter(t => (!department || t.department === department) && (!owner || t.owner === owner));
   const day = dateInManila(snapshot.asOf);
-  const urgent = t => Number(t.priority === 'High') + Number(!t.owner) + Number(!!t.targetDate && t.targetDate <= day);
-  return Object.fromEntries(STATUSES.map(status => [status,rows.filter(t=>t.status===status)
-    .sort((a,b)=> status === 'Closed' ? b.lastActivity.localeCompare(a.lastActivity) :
-      urgent(b)-urgent(a) || b.lastActivity.localeCompare(a.lastActivity))]));
+  const dueRank=t=>!t.targetDate?0:t.targetDate<day?2:t.targetDate===day?1:0;
+  const closedAt=t=>t.resolutions.at(-1)?.at||t.lastActivity;
+  function compare(status,a,b){
+    if(status==='Closed')return closedAt(b).localeCompare(closedAt(a)) || a.id.localeCompare(b.id);
+    if(status==='Open')return Number(b.priority==='High')-Number(a.priority==='High') || Number(!b.owner)-Number(!a.owner) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id);
+    if(status==='Waiting for Input')return a.waitingSince.localeCompare(b.waitingSince) || a.id.localeCompare(b.id);
+    return dueRank(b)-dueRank(a) || b.lastActivity.localeCompare(a.lastActivity) || a.id.localeCompare(b.id);
+  }
+  return Object.fromEntries(STATUSES.map(status => [status,rows.filter(t=>t.status===status).sort((a,b)=>compare(status,a,b))]));
 }
 export function participation(threads,{start='',end='',department='',company='',office=''}={}) {
   const scores = new Map();
