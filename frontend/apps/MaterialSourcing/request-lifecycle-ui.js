@@ -126,6 +126,7 @@ async function uploadAttachment(client,auth,workspaceId,request,file,isCurrent=(
 function renderRequestForm(request=null){
  const edit=!!request;
  return '<form class="ms-request-form" data-ms-request-form>'+
+  (edit&&statusValue(request.approvalStatus)==='rejected'?'<p class="ms-request-note">Editing saves corrections, but the existing request update RPC does not resubmit a rejected request or change its approval status.</p>':'')+
   '<label>Request name<input name="name" maxlength="240" required value="'+esc(request?.name||'')+'"></label>'+
   '<label>Request type<select name="typeOfRequest"><option value="">Select type</option>'+['Client PO','Project BOM'].map(v=>'<option '+(request?.typeOfRequest?.[0]===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'+
   '<label>Source inventory<select name="sourceInventory"><option value="">Select inventory</option>'+['WASS Inventory','PSTI Inventory','WAO Inventory','IFAB'].map(v=>'<option '+(request?.sourceInventory?.[0]===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'+
@@ -146,6 +147,7 @@ function renderRequestDetail(request,capabilities,userId,role){
  const canEdit=capabilities.canEdit&&(isAdmin||(own(request,userId)&&['pending','rejected'].includes(status)&&!request.releasedDate));
  return '<div class="ms-request-detail"><button type="button" data-ms-request-action="back">← Back to requests</button>'+
   '<h3>'+esc(request.name)+'</h3><p><span class="ms-request-status '+status+'">'+statusLabel(status)+'</span> · Version '+esc(request.version)+'</p>'+
+  (status==='rejected'&&canEdit?'<p class="ms-request-note">This existing update operation saves corrections but does not return a rejected request to the pending approval queue.</p>':'')+
   '<dl><dt>Request ID</dt><dd>'+esc(request.id)+'</dd><dt>Requestor</dt><dd>'+esc(request.creator?.name||'—')+'</dd>'+
   '<dt>Type</dt><dd>'+esc(request.typeOfRequest?.[0]||'—')+'</dd><dt>Source</dt><dd>'+esc(request.sourceInventory?.[0]||'—')+'</dd>'+
   '<dt>Invoice</dt><dd>'+esc(request.typeOfInvoice?.[0]||'—')+'</dd><dt>Quantity</dt><dd>'+esc(request.requestedQty??'—')+'</dd>'+
