@@ -53,6 +53,28 @@ test('ordinary signed entry uses only dedicated pages and preserves archive, sor
  assert.match(add,/mrh-add-unavailable/);assert.match(add,/Add Material/);
  assert.doesNotMatch(add,/id="mrh-add-material-form"|data-mrh-add-submit/);
 });
+test('board-only viewers retain full-board access when no MRH domain role is assigned',async()=>{
+ const s=setup([page(1,{boardView:true}),page(1,{boardView:true})]);
+ const original=s.opts.api.rpc;
+ s.opts.api.rpc=async(name,args)=>{
+  if(name==='material_request_hub_bootstrap')throw Object.assign(new Error('domain role not assigned'),{status:403});
+  return original(name,args);
+ };
+ const detail=await readMaterialSourcingEntry(s.opts);
+ assert.equal(detail.materialEntryMode,'board');
+ assert.equal(detail.materialRole,null);
+ assert.deepEqual(detail.materialCapabilities,[]);
+ assert.equal(detail.materialBoardView,true);
+ assert.equal(s.fullCalls(),1);
+ const features=projectMaterialSourcingFeatures({role:detail.materialRole,capabilities:detail.materialCapabilities,boardView:true,boardEdit:true});
+ assert.equal(features.canOpenAddMaterial,true);
+ assert.equal(features.canCreateMaterial,false);
+ assert.equal(features.canImportMaterials,false);
+ assert.equal(features.canBatchOperations,true);
+ assert.equal(features.canArchiveRestore,true);
+ assert.equal(features.canViewCommercial,true);
+ assert.equal(features.canViewProcurement,true);
+});
 test('all five disposable MRH roles preserve their signed domain role and feature projection',async()=>{
  const expected={
   ADMIN:['view','create','edit','approve','reject','release','comment','attach','admin'],
