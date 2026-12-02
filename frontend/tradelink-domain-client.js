@@ -7,7 +7,7 @@ import {TRADELINK_MAX_ITEMS,TRADELINK_MAX_PAYLOAD_BYTES,tradeLinkJsonbTextByteLe
 import {validUuid} from './data.js';
 import {TRADELINK_BOARD_ID,isTradeLinkBoard} from './tradelink-board-items.js';
 import {normalizeTradeLinkAnalyticsSummary} from './tradelink-analytics.js';
-import {STANDARD_APPROVAL_POLICY,GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY,tradeLinkReviewEvidenceComplete} from './tradelink/approval-policy.js?v=cp-tl-universal-edit-01k-20261126-01';
+import {STANDARD_APPROVAL_POLICY,GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY,DSENAGAN_MANAGEMENT_SINGLE_POLICY,tradeLinkReviewEvidenceComplete} from './tradelink/approval-policy.js?v=cp-tl-account-approval-01-20261202-01';
 // Stage A read RPCs enforce signed-session, board and General Manager checks.
 export const TL03_DOMAIN_READS_ENABLED=true;
 // Stage B authenticated EXECUTE grants are live; server enforces session and workspace permissions.
@@ -43,7 +43,7 @@ const STATES=new Set(['draft','for-approval','submitted','under-review','revisio
 const OPS=new Set(['create','update','revise-approved','archive','restore']);
 const deny=(message,status=403)=>{throw new ApiError(message,status);};
 const knownApprovalPolicy=policy=>policy===undefined||
- policy===STANDARD_APPROVAL_POLICY||policy===GM_SALES_EXEMPT_POLICY||policy===GM_CREATOR_APPROVAL_FREE_POLICY;
+ policy===STANDARD_APPROVAL_POLICY||policy===GM_SALES_EXEMPT_POLICY||policy===GM_CREATOR_APPROVAL_FREE_POLICY||policy===DSENAGAN_MANAGEMENT_SINGLE_POLICY;
 const approvalEvidenceComplete=(policy,primaryAt,secondaryAt)=>
  knownApprovalPolicy(policy)&&tradeLinkReviewEvidenceComplete(policy,primaryAt,secondaryAt);
 
@@ -160,6 +160,7 @@ export function normalizeTradeLinkRevisionBundle(value,workspaceId,documentId,re
     (typeof selected.secondary_reviewed_at!=='string'||!Number.isFinite(Date.parse(selected.secondary_reviewed_at))))||
    !knownApprovalPolicy(selected.approval_policy)||
    ([GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY].includes(selected.approval_policy)&&!['quotation','po'].includes(selected.document_type))||
+   (selected.approval_policy===DSENAGAN_MANAGEMENT_SINGLE_POLICY&&selected.document_type!=='quotation')||
    (selected.approved&&!approvalEvidenceComplete(selected.approval_policy,selected.primary_reviewed_at,selected.secondary_reviewed_at))||
    !revisions.some(row=>row.revision===selected.revision&&
     row.approved===selected.approved&&row.snapshotSource===selected.snapshot_source&&
@@ -679,6 +680,7 @@ export class TradeLinkDomainClient{
    !STATES.has(result.state)||!validStage(result.primary)||
    !validStage(result.secondary)||!knownApprovalPolicy(result.approvalPolicy)||
    (result.approvalPolicy===GM_SALES_EXEMPT_POLICY&&result.primary!==null)||
+   (result.approvalPolicy===DSENAGAN_MANAGEMENT_SINGLE_POLICY&&result.primary!==null)||
     (result.approvalPolicy===GM_CREATOR_APPROVAL_FREE_POLICY&&(result.primary!==null||result.secondary!==null)))
    deny('Invalid signed TradeLink review-stage response.',409);
   return result;
@@ -735,6 +737,7 @@ export class TradeLinkDomainClient{
    !knownApprovalPolicy(result.approvalPolicy)||
    result.approvalPolicy===GM_CREATOR_APPROVAL_FREE_POLICY||
     (result.approvalPolicy===GM_SALES_EXEMPT_POLICY&&(stage!=='secondary'||result.primaryAt!=null))||
+   (result.approvalPolicy===DSENAGAN_MANAGEMENT_SINGLE_POLICY&&(stage!=='secondary'||result.primaryAt!=null))||
    (result.state==='approved'&&!approvalEvidenceComplete(result.approvalPolicy,result.primaryAt,result.secondaryAt))||
    typeof result.idempotent!=='boolean')
    deny('Signed TradeLink review receipt mismatch.',409);

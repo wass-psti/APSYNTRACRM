@@ -101,9 +101,9 @@ import {TRADELINK_BOARD_ID,tradeLinkSetupStatus,configureTradeLinkColumns,
  isTradeLinkBoard} from './tradelink-board-items.js';
 import {TRADELINK_APPLICATION_ROUTE,tradeLinkApplicationHref,parseTradeLinkApplicationRoute} from './tradelink-application-route.js';
 import {normalizeTradeLinkSection,renderTradeLinkApplication,filterTradeLinkRenderedRows,
- searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-opt-02-20261127-01';
+ searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01';
 import {renderTradeLinkSavedDocumentOutput,mountTradeLinkSavedDocumentOutput,
- closeTradeLinkSavedDocumentOutput} from './tradelink-saved-document-output.js?v=cp-tl-opt-04b-20261127-01';
+ closeTradeLinkSavedDocumentOutput} from './tradelink-saved-document-output.js?v=cp-tl-account-approval-01-20261202-01';
 import {TradeLinkAttachmentClient,TL03_ATTACHMENTS_ENABLED}
  from './tradelink-attachments.js';
 import {TradeLinkDraftWorkspace,initialTradeLinkDraftView,resetTradeLinkDraftForm,parseTradeLinkDraftForm,
@@ -114,12 +114,12 @@ import {TradeLinkDraftWorkspace,initialTradeLinkDraftView,resetTradeLinkDraftFor
  prepareTradeLinkDraftCommand,tradeLinkApprovalFreeDraftPreview,
  renderTradeLinkDraftLineItem,snapshotTradeLinkDraftLineItems,restoreTradeLinkPendingSave,updateTradeLinkDraftLocalAmounts,
  updateTradeLinkLineRowTotals,updateTradeLinkDraftInputCurrencyLabels,updateTradeLinkDraftLocalSummary,
- normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-opt-04b-20261127-01';
+ normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01';
 import {summarizeTradeLinkSubmitReadiness} from './tradelink-submit-readiness.js';
 import {TL03_DOMAIN_READS_ENABLED,TL03_ANALYTICS_ENABLED,TL03_WORKFLOW_SUBMIT_ENABLED,
  TL03_WORKFLOW_REVIEW_ENABLED,TL03_WORKFLOW_DECISION_ENABLED,
  TL03_WORKFLOW_OPERATIONAL_ENABLED,TL03_DUAL_REVIEW_ENABLED,
- tradeLinkBoardProjectionMatches,tradeLinkSavedDraftMatches} from './tradelink-native.js?v=cp-tl-opt-04b-20261127-01';
+ tradeLinkBoardProjectionMatches,tradeLinkSavedDraftMatches} from './tradelink-native.js?v=cp-tl-account-approval-01-20261202-01';
 import {runTradeLinkStageASignedReadOnly,renderTradeLinkStageAAcceptance,sanitizeTradeLinkStageAReport} from './tradelink-stage-a-signed-acceptance.js';
 import {runTradeLinkLocalSessionRevocation,renderTradeLinkSessionRevocation,renderTradeLinkSignedOutRevocationResult,sanitizeTradeLinkRevocationReport} from './tradelink-revoked-session-acceptance.js';
 import {runWs01B2SignedDiscovery,renderWs01B2SignedAcceptance,sanitizeWs01B2Report} from './workspace-b2-signed-acceptance.js';
@@ -136,12 +136,12 @@ import {canRetainVisibleBoard,replaceVisibleBoardContent} from './board/services
 import {renderBoardLoading,renderBoardLoadingError,setBoardLoadingVisibility} from './board/presentation/loading.js';
 import {MATERIAL_SOURCING_BOARD_ID,MATERIAL_SOURCING_GROUP,planMaterialSourcingSchema} from './material-sourcing-schema-plan.js';
 import {MATERIAL_TRACKER_DEFAULT_FILTERS,isMaterialTrackerBoard,materialTrackerRows,filterMaterialTrackerRows,materialTrackerPublicCsv} from './material-sourcing-tracker.js';
-import {renderNativeMaterialSourcing,sortNativeMaterials,loadNativeCommercialRow,loadOperationalCommercial,ensureNativeMaterialSourcingStyles} from './apps/MaterialSourcing/native-screen.js?v=cp-ms-crm-11a1';
-import {readMaterialSourcingEntry,ordinaryMaterialEntry} from './apps/MaterialSourcing/native-entry.js?v=cp-ms-crm-11a1';
+import {renderNativeMaterialSourcing,sortNativeMaterials,loadNativeCommercialRow,loadOperationalCommercial,ensureNativeMaterialSourcingStyles} from './apps/MaterialSourcing/native-screen.js?v=cp-ms-crm-11a2';
+import {readMaterialSourcingEntry,ordinaryMaterialEntry} from './apps/MaterialSourcing/native-entry.js?v=cp-ms-crm-11a2';
 import {projectMaterialSourcingFeatures} from './apps/MaterialSourcing/feature-capabilities.js';
 import {findLifecycleMaterial,setMaterialArchived} from './apps/MaterialSourcing/lifecycle.js?v=cp-ms-crm-05b-20261128';
 import {loadBoardPricing,loadOperationalBoardPricing} from './apps/MaterialSourcing/pricing-projection.js?v=cp-ms-crm-10c';
-import {parseMaterialAddForm,materialAddPublicColumns} from './material-sourcing-add-material.js?v=cp-ms-crm-11a1';
+import {parseMaterialAddForm,materialAddPublicColumns} from './material-sourcing-add-material.js?v=cp-ms-crm-11a2';
 import {createMaterialSourcingAtomic,retainMaterialCreatePlan,createMaterialWithRecovery,recoverMaterialCreation,MATERIAL_SOURCING_DURABLE_CREATE_ENABLED} from './material-sourcing-atomic-create.js';
 import {showEngineeringDiagnostics} from './engineering-diagnostics-visibility.js';
 import {renderMaterialSourcingDetailTabs,renderMaterialSourcingPublicOverview,renderMaterialSourcingUnavailableDetails,classifyMaterialSourcingDetailError,selectMaterialSourcingDetailTab,materialSourcingItemAuditRows,renderMaterialSourcingItemActivity} from './material-sourcing-detail-tabs.js?v=cp-ms-crm-04b4';
@@ -4775,7 +4775,7 @@ async function commitTradeLinkDraft(form){
   }
   let command;
   try{
-   command=prepareTradeLinkDraftCommand(state.tradeLinkDraft,fields,{actorId:auth.userId,executivePreview:state.context?.profile?.email?.trim().toLowerCase()==='asenagan@watchdogautomation.com.ph'&&state.tradeLinkModuleRole==='General Manager'});
+   command=prepareTradeLinkDraftCommand(state.tradeLinkDraft,fields,{actorId:auth.userId,actorEmail:state.context?.profile?.email||'',executivePreview:state.context?.profile?.email?.trim().toLowerCase()==='asenagan@watchdogautomation.com.ph'&&state.tradeLinkModuleRole==='General Manager'});
   }catch(err){
    if(same()){
     state.tradeLinkDraft={...state.tradeLinkDraft,formValues,
@@ -4793,6 +4793,7 @@ async function commitTradeLinkDraft(form){
   pending={command:{documentId:command.documentId,expectedRevision:command.expectedRevision,
    draft:command.draft,initialState,
    ...(command.approvalFreePreview?{approvalFreePreview:true}:{}),
+   ...(command.singleApprovalPreview?{singleApprovalPreview:true}:{}),
    reviseApproved:state.tradeLinkDraft.selected?.record?.workflow_state==='approved'},
    receipt:null,uncertain:false};
   state.tradeLinkDraft={...state.tradeLinkDraft,
@@ -4837,6 +4838,10 @@ async function commitTradeLinkDraft(form){
    record.content?.documentType!==draft.documentType||
    !tradeLinkSavedDraftMatches(record,savedDraft)||
    record.workflow_state!==workflowState||
+   (pending.command.singleApprovalPreview&&(
+    record.approval_policy!=='dsenagan-management-single-v1'||
+    (record.content?.verifiedByEmail||'')!==''||
+    record.content?.approvedByEmail!=='asenagan@watchdogautomation.com.ph'))||
    (workflowState==='approved'&&(initialState!=='for-approval'||!['quotation','po'].includes(draft.documentType)||
     approvalBundle?.currentRevision!==receipt.revision||approvalBundle?.selected?.board_item_id!==receipt.boardItemId||
     approvalBundle.selected.approval_policy!=='gm-creator-approval-free-v1'||approvalBundle.selected.approved!==true||

@@ -1,4 +1,4 @@
-name: CP-MS-CRM-11A.1 role-aware Material Sourcing actions
+name: CP-MS-CRM-11A.2 mainline Material Sourcing role acceptance
 on:
   pull_request:
     paths:
@@ -7,8 +7,8 @@ on:
       - 'frontend/apps/MaterialSourcing/**'
       - 'frontend/material-sourcing-add-material.js'
       - 'frontend/tests/material-sourcing-*.test.mjs'
-      - 'frontend/tests/mrh-approved-board-viewer-commercial-read.test.mjs'
-      - '.github/workflows/cp-ms-crm-11a1.yml'
+      - 'scripts/cp-ms-crm-03-browser.mjs'
+      - '.github/workflows/cp-ms-crm-11a2.yml'
   push:
     branches: [main]
     paths:
@@ -17,12 +17,12 @@ on:
       - 'frontend/apps/MaterialSourcing/**'
       - 'frontend/material-sourcing-add-material.js'
       - 'frontend/tests/material-sourcing-*.test.mjs'
-      - 'frontend/tests/mrh-approved-board-viewer-commercial-read.test.mjs'
-      - '.github/workflows/cp-ms-crm-11a1.yml'
+      - 'scripts/cp-ms-crm-03-browser.mjs'
+      - '.github/workflows/cp-ms-crm-11a2.yml'
 permissions:
   contents: read
 jobs:
-  role-aware-material-sourcing:
+  material-sourcing-role-acceptance:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -33,9 +33,9 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - name: Install locked frontend dependencies
+      - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
-      - name: Verify changed JavaScript modules
+      - name: Check Material Sourcing JavaScript syntax
         run: |
           set -euo pipefail
           node --check frontend/app.js
@@ -43,9 +43,10 @@ jobs:
           node --check frontend/apps/MaterialSourcing/native-screen.js
           node --check frontend/apps/MaterialSourcing/feature-capabilities.js
           node --check frontend/material-sourcing-add-material.js
-      - name: Run Material Sourcing role, action and workflow regressions
-        run: |
-          set -euo pipefail
-          node --test frontend/tests/material-sourcing-*.test.mjs frontend/tests/mrh-approved-board-viewer-commercial-read.test.mjs
+          node --check scripts/cp-ms-crm-03-browser.mjs
+      - name: Run focused Material Sourcing regression
+        run: node --test frontend/tests/material-sourcing-*.test.mjs frontend/tests/mrh-approved-board-viewer-commercial-read.test.mjs
+      - name: Run full frontend regression
+        run: node --test frontend/tests/*.test.mjs
       - name: Build production frontend
         run: npm run build

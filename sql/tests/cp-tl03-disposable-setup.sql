@@ -27,7 +27,8 @@ AS $$SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
 CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE
 AS $$SELECT jsonb_build_object('session_id',nullif(current_setting('request.jwt.claim.session_id',true),''))$$;
 
-CREATE TABLE public.profiles(id uuid PRIMARY KEY REFERENCES auth.users(id),status text NOT NULL DEFAULT 'active');
+-- Mirror the production profile columns required by TradeLink creator attribution.
+CREATE TABLE public.profiles(id uuid PRIMARY KEY REFERENCES auth.users(id),status text NOT NULL DEFAULT 'active',display_name text,email text);
 CREATE TABLE public.workspace_members(workspace_id uuid NOT NULL,user_id uuid NOT NULL REFERENCES auth.users(id),
  active boolean NOT NULL DEFAULT true,PRIMARY KEY(workspace_id,user_id));
 CREATE TABLE public.module_role_assignments(user_id uuid NOT NULL REFERENCES auth.users(id),module_id text NOT NULL,

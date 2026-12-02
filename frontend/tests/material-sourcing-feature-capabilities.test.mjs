@@ -10,7 +10,7 @@ const roleCapabilities={
  VIEWER:['view']
 };
 
-test('all five MRH roles preserve the backend request capabilities without treating request creation as material creation',()=>{
+test('all five MRH roles preserve request capabilities without treating request creation as material creation',()=>{
  for(const [role,capabilities] of Object.entries(roleCapabilities)){
   const features=projectMaterialSourcingFeatures({role,capabilities,boardView:true,boardEdit:true});
   assert.equal(features.role,role);
@@ -34,7 +34,7 @@ test('all five MRH roles preserve the backend request capabilities without treat
  }
 });
 
-test('ordinary entry retains discoverability but does not fabricate board edit or commercial access',()=>{
+test('ordinary entry keeps Add Material discoverable without fabricating board editing or commercial access',()=>{
  for(const [role,capabilities] of Object.entries(roleCapabilities)){
   const features=projectMaterialSourcingFeatures({role,capabilities,boardView:false,boardEdit:false});
   assert.equal(features.canViewMaterials,true);
@@ -49,7 +49,7 @@ test('ordinary entry retains discoverability but does not fabricate board edit o
  }
 });
 
-test('material creation remains ADMIN plus existing board EDIT, independently of MRH request capabilities',()=>{
+test('material creation remains ADMIN plus existing board EDIT, independently of request-level create',()=>{
  const admin=projectMaterialSourcingFeatures({role:'ADMIN',capabilities:roleCapabilities.ADMIN,boardView:true,boardEdit:false});
  const requestor=projectMaterialSourcingFeatures({role:'REQUESTOR',capabilities:roleCapabilities.REQUESTOR,boardView:true,boardEdit:true});
  assert.equal(admin.canCreateMaterial,false);
@@ -58,7 +58,7 @@ test('material creation remains ADMIN plus existing board EDIT, independently of
  assert.equal(requestor.canArchiveRestore,true);
 });
 
-test('invalid or incomplete signed role projections fail closed for optional actions',()=>{
+test('invalid or incomplete role projections do not expose optional actions',()=>{
  for(const input of [
   {role:'UNKNOWN',capabilities:['view'],boardView:true,boardEdit:true},
   {role:'ADMIN',capabilities:['view','invented'],boardView:true,boardEdit:true},

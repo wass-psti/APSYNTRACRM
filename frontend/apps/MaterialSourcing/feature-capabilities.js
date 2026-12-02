@@ -26,17 +26,12 @@ export function projectMaterialSourcingFeatures({role,capabilities,boardView=fal
  return Object.freeze({
   role:normalized,capabilities:Object.freeze([...capabilities]),
   canViewMaterials,canOpenAddMaterial:canViewMaterials,
-  // Add Material is an ADMIN + board EDIT operation in the existing atomic RPC.
-  // The MRH "create" capability refers to MRH requests, not material rows.
   canCreateMaterial,canImportMaterials:canCreateMaterial,
   canBatchOperations:canCreateMaterial,
-  // Archive/restore uses the existing board EDIT contract, not MRH ADMIN.
   canArchiveRestore:canEditBoard,
-  // Protected commercial and procurement reads retain their existing board VIEW checks.
   canViewCommercial:canViewMaterials&&boardView,
   canViewProcurement:canViewMaterials&&boardView,
   canViewSupplierReferences:canViewMaterials&&boardView,
-  // These are the existing MRH request-workflow capabilities, not board grants.
   canCreateRequests:grants.has('create'),canEditRequests:grants.has('edit'),
   canApproveRequests:grants.has('approve'),canRejectRequests:grants.has('reject'),
   canReleaseRequests:grants.has('release'),canComment:grants.has('comment'),

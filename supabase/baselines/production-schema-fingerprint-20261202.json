@@ -1,0 +1,269 @@
+{
+  "artifact": "APSYNTRACRM production application-schema fingerprint",
+  "captured_at": "2026-12-02",
+  "project": {
+    "ref": "jtlusodorfnyzgyuewkz",
+    "postgres": "17.6.1.165",
+    "region": "ap-southeast-2"
+  },
+  "source": {
+    "method": "Read-only pg_catalog introspection using supabase/tests/m45-replay/schema-fingerprint.sql",
+    "schemas": [
+      "public",
+      "private",
+      "agt",
+      "dda"
+    ]
+  },
+  "scope": {
+    "rows_exported": false,
+    "credentials_exported": false,
+    "secrets_exported": false,
+    "production_modified": false
+  },
+  "migration_ledger": {
+    "count": 384,
+    "first": "20260917142647",
+    "latest": "20261202110000",
+    "version_set_parity": "verified_exact"
+  },
+  "fingerprint": {
+    "totals": {
+      "index": 552,
+      "column": 2283,
+      "policy": 108,
+      "schema": 4,
+      "routine": 890,
+      "trigger": 114,
+      "relation": 292,
+      "sequence": 33,
+      "extension": 10,
+      "constraint": 1351,
+      "default_privilege": 6
+    },
+    "schemas": [
+      "agt",
+      "dda",
+      "private",
+      "public"
+    ],
+    "fingerprints": [
+      {
+        "md5": "64b9d929b77379edb49607bb253aa948",
+        "count": 314,
+        "schema": "agt",
+        "category": "column"
+      },
+      {
+        "md5": "f13944658aaabfa51e23c7f0904a47ad",
+        "count": 40,
+        "schema": "dda",
+        "category": "column"
+      },
+      {
+        "md5": "527fc7edbe2a87ae07d86e3d2f497c88",
+        "count": 672,
+        "schema": "private",
+        "category": "column"
+      },
+      {
+        "md5": "883922f9873d382d0203307f3bacb2bb",
+        "count": 1257,
+        "schema": "public",
+        "category": "column"
+      },
+      {
+        "md5": "babb45ad6ca488311abb94434961d293",
+        "count": 183,
+        "schema": "agt",
+        "category": "constraint"
+      },
+      {
+        "md5": "e0dacdd8e8f0564383f88c02ac8110de",
+        "count": 34,
+        "schema": "dda",
+        "category": "constraint"
+      },
+      {
+        "md5": "8cebdd4b65833e6a089f6e308ee49823",
+        "count": 446,
+        "schema": "private",
+        "category": "constraint"
+      },
+      {
+        "md5": "922e37cd62ba1d85790e761aa87881c9",
+        "count": 688,
+        "schema": "public",
+        "category": "constraint"
+      },
+      {
+        "md5": "560ba166b7e64cc0326cb894ea839597",
+        "count": 6,
+        "schema": "public",
+        "category": "default_privilege"
+      },
+      {
+        "md5": "2cf982f3da667eea6a38460935b0d7c4",
+        "count": 6,
+        "schema": "extensions",
+        "category": "extension"
+      },
+      {
+        "md5": "960b39f873e3334e3e0b88d5e51b9ab2",
+        "count": 1,
+        "schema": "mrh_fx_http",
+        "category": "extension"
+      },
+      {
+        "md5": "d8b59be4a2c9f6b4f15947ba6f92d267",
+        "count": 2,
+        "schema": "pg_catalog",
+        "category": "extension"
+      },
+      {
+        "md5": "c73cc3879d6ed0a73a655e36135e50c5",
+        "count": 1,
+        "schema": "vault",
+        "category": "extension"
+      },
+      {
+        "md5": "9fd5f2d30119e4528b7e5d9cd7321f93",
+        "count": 79,
+        "schema": "agt",
+        "category": "index"
+      },
+      {
+        "md5": "bf45e457ee07b1c8fc1bcfbb5ad08b57",
+        "count": 12,
+        "schema": "dda",
+        "category": "index"
+      },
+      {
+        "md5": "f552a98c26b62078b82b7d5a67741fd3",
+        "count": 153,
+        "schema": "private",
+        "category": "index"
+      },
+      {
+        "md5": "96f9effcd1a9613296f722071c4f6dec",
+        "count": 308,
+        "schema": "public",
+        "category": "index"
+      },
+      {
+        "md5": "2f66ac23a711cd1f9c9b4d6d21e5786a",
+        "count": 108,
+        "schema": "public",
+        "category": "policy"
+      },
+      {
+        "md5": "6592f190c68905e2b1e6944c706aec6c",
+        "count": 50,
+        "schema": "agt",
+        "category": "relation"
+      },
+      {
+        "md5": "6c05b26dc701c5d0d948e6b71d23c0c2",
+        "count": 7,
+        "schema": "dda",
+        "category": "relation"
+      },
+      {
+        "md5": "9aa015530c04ac2e728034ed7940239e",
+        "count": 87,
+        "schema": "private",
+        "category": "relation"
+      },
+      {
+        "md5": "9874edfb3a8765be99e8fa48dcae2f6c",
+        "count": 148,
+        "schema": "public",
+        "category": "relation"
+      },
+      {
+        "md5": "043e088455ad62ace117d957e23a9bd5",
+        "count": 59,
+        "schema": "agt",
+        "category": "routine"
+      },
+      {
+        "md5": "8255dbcd6b516c5588b92809c5fdcb78",
+        "count": 9,
+        "schema": "dda",
+        "category": "routine"
+      },
+      {
+        "md5": "a9cea5e0493ebc7197726b88647eeac6",
+        "count": 260,
+        "schema": "private",
+        "category": "routine"
+      },
+      {
+        "md5": "ca6bf01e27bd1970e4d8b734e9c301a9",
+        "count": 562,
+        "schema": "public",
+        "category": "routine"
+      },
+      {
+        "md5": "2dd3ab453984ce6becd49f38fe30fb15",
+        "count": 1,
+        "schema": "agt",
+        "category": "schema"
+      },
+      {
+        "md5": "c4da07fda44d442f6cad42be91ca6578",
+        "count": 1,
+        "schema": "dda",
+        "category": "schema"
+      },
+      {
+        "md5": "20ac92c444ddbdea65330de3ed54f4bb",
+        "count": 1,
+        "schema": "private",
+        "category": "schema"
+      },
+      {
+        "md5": "47f4aab431ad15057e4c858e3b3aa3f9",
+        "count": 1,
+        "schema": "public",
+        "category": "schema"
+      },
+      {
+        "md5": "25a2c85226cfb4627464117f0b7272b8",
+        "count": 8,
+        "schema": "agt",
+        "category": "sequence"
+      },
+      {
+        "md5": "cb7a922eaa710f3f0c0ef8e3dd2015fc",
+        "count": 8,
+        "schema": "private",
+        "category": "sequence"
+      },
+      {
+        "md5": "376a07336317ccc76f12a4958f3f6c0d",
+        "count": 17,
+        "schema": "public",
+        "category": "sequence"
+      },
+      {
+        "md5": "d2effe962eec2135c4738a5222661e73",
+        "count": 11,
+        "schema": "agt",
+        "category": "trigger"
+      },
+      {
+        "md5": "4f98b1949608df176b4626be6fd14392",
+        "count": 39,
+        "schema": "private",
+        "category": "trigger"
+      },
+      {
+        "md5": "cc33577ff490f1f178acf8c4bacd06c6",
+        "count": 64,
+        "schema": "public",
+        "category": "trigger"
+      }
+    ]
+  }
+}

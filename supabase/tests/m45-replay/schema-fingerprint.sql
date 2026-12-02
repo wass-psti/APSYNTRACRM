@@ -1,0 +1,111 @@
+-- CP-TT-CRM-02A.8 deterministic application-schema fingerprint.
+-- Read-only. Compares application-owned schema objects; excludes row data and
+-- PostgreSQL-internal triggers. Run identically against production and replay.
+WITH target_schemas AS (
+  SELECT unnest(ARRAY['public','private','agt','dda']::text[]) AS name
+),
+object_rows AS (
+  SELECT 'schema'::text AS category,n.nspname AS schema_name,n.nspname AS object_name,
+         coalesce(n.nspacl,acldefault('n'::"char",n.nspowner))::text AS definition
+  FROM pg_namespace n JOIN target_schemas s ON s.name=n.nspname
+
+  UNION ALL
+  SELECT 'relation',n.nspname,c.relname,
+         concat_ws('|',c.relkind::text,c.relpersistence::text,c.relrowsecurity::text,
+           c.relforcerowsecurity::text,c.relispartition::text,coalesce(pg_get_expr(c.relpartbound,c.oid),''),
+           coalesce(array_to_string(c.reloptions,','),''),
+           coalesce(c.relacl,acldefault(CASE WHEN c.relkind='S' THEN 'S'::"char" ELSE 'r'::"char" END,c.relowner))::text,
+           CASE WHEN c.relkind IN ('v','m') THEN coalesce(pg_get_viewdef(c.oid,true),'') ELSE '' END)
+  FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+  JOIN target_schemas s ON s.name=n.nspname
+  WHERE c.relkind IN ('r','p','v','m','S','f')
+
+  UNION ALL
+  SELECT 'column',n.nspname,c.relname||'.'||lpad(a.attnum::text,4,'0')||'.'||a.attname,
+         concat_ws('|',a.attname,format_type(a.atttypid,a.atttypmod),a.attnotnull::text,
+           coalesce(pg_get_expr(d.adbin,d.adrelid),''),a.attidentity::text,a.attgenerated::text,
+           coalesce(coll.collname,''),a.attstorage::text,a.attcompression::text)
+  FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace
+  JOIN target_schemas s ON s.name=n.nspname
+  LEFT JOIN pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum
+  LEFT JOIN pg_collation coll ON coll.oid=a.attcollation
+  WHERE a.attnum>0 AND NOT a.attisdropped AND c.relkind IN ('r','p','v','m','f')
+
+  UNION ALL
+  SELECT 'constraint',coalesce(rn.nspname,tn.nspname),coalesce(rc.relname,t.typname)||'.'||con.conname,
+         concat_ws('|',con.contype::text,pg_get_constraintdef(con.oid,true),con.convalidated::text,
+           con.condeferrable::text,con.condeferred::text,con.conislocal::text,con.coninhcount::text)
+  FROM pg_constraint con
+  LEFT JOIN pg_class rc ON rc.oid=con.conrelid LEFT JOIN pg_namespace rn ON rn.oid=rc.relnamespace
+  LEFT JOIN pg_type t ON t.oid=con.contypid LEFT JOIN pg_namespace tn ON tn.oid=t.typnamespace
+  WHERE rn.nspname IN ('public','private','agt','dda') OR tn.nspname IN ('public','private','agt','dda')
+
+  UNION ALL
+  SELECT 'index',n.nspname,idx.relname,
+         concat_ws('|',pg_get_indexdef(i.indexrelid),i.indisunique::text,i.indisprimary::text,
+           i.indisvalid::text,i.indisready::text,i.indislive::text,i.indimmediate::text,i.indnullsnotdistinct::text)
+  FROM pg_index i JOIN pg_class tbl ON tbl.oid=i.indrelid JOIN pg_namespace n ON n.oid=tbl.relnamespace
+  JOIN pg_class idx ON idx.oid=i.indexrelid JOIN target_schemas s ON s.name=n.nspname
+
+  UNION ALL
+  SELECT 'routine',n.nspname,p.proname||'('||pg_get_function_identity_arguments(p.oid)||')',
+         concat_ws('|',p.prokind::text,pg_get_functiondef(p.oid),p.provolatile::text,p.proisstrict::text,
+           p.prosecdef::text,p.proleakproof::text,p.proparallel::text,coalesce(p.proconfig::text,''),
+           coalesce(p.proacl,acldefault('f'::"char",p.proowner))::text)
+  FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace JOIN target_schemas s ON s.name=n.nspname
+  WHERE p.prokind IN ('f','p','w')
+
+  UNION ALL
+  SELECT 'trigger',n.nspname,c.relname||'.'||t.tgname,
+         concat_ws('|',pg_get_triggerdef(t.oid,true),t.tgenabled::text)
+  FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace
+  JOIN target_schemas s ON s.name=n.nspname
+  WHERE NOT t.tgisinternal
+
+  UNION ALL
+  SELECT 'policy',schemaname,tablename||'.'||policyname,
+         concat_ws('|',permissive,roles::text,cmd,coalesce(qual,''),coalesce(with_check,''))
+  FROM pg_policies WHERE schemaname IN ('public','private','agt','dda')
+
+  UNION ALL
+  SELECT 'type',n.nspname,t.typname,
+         concat_ws('|',t.typtype::text,format_type(t.oid,NULL),t.typnotnull::text,
+           coalesce(format_type(nullif(t.typbasetype,0),t.typtypmod),''),
+           coalesce((SELECT string_agg(e.enumlabel,',' ORDER BY e.enumsortorder) FROM pg_enum e WHERE e.enumtypid=t.oid),''),
+           coalesce(t.typdefault,''))
+  FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace JOIN target_schemas s ON s.name=n.nspname
+  WHERE t.typtype IN ('e','d','r','m')
+
+  UNION ALL
+  SELECT 'sequence',n.nspname,c.relname,
+         concat_ws('|',q.seqtypid::regtype::text,q.seqstart::text,q.seqincrement::text,q.seqmin::text,
+           q.seqmax::text,q.seqcache::text,q.seqcycle::text,
+           coalesce((SELECT format('%s.%s',dep.refobjid::regclass,a.attname)
+             FROM pg_attribute a WHERE a.attrelid=dep.refobjid AND a.attnum=dep.refobjsubid), ''))
+  FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace JOIN target_schemas s ON s.name=n.nspname
+  JOIN pg_sequence q ON q.seqrelid=c.oid
+  LEFT JOIN pg_depend dep ON dep.classid='pg_class'::regclass AND dep.objid=c.oid
+    AND dep.refclassid='pg_class'::regclass AND dep.deptype IN ('a','i')
+
+  UNION ALL
+  SELECT 'default_privilege',coalesce(n.nspname,'*'),r.rolname||'.'||d.defaclobjtype::text,
+         coalesce(d.defaclacl,acldefault(d.defaclobjtype,r.oid))::text
+  FROM pg_default_acl d JOIN pg_roles r ON r.oid=d.defaclrole LEFT JOIN pg_namespace n ON n.oid=d.defaclnamespace
+  WHERE d.defaclnamespace=0 OR n.nspname IN ('public','private','agt','dda')
+
+  UNION ALL
+  SELECT 'extension',n.nspname,e.extname,concat_ws('|',e.extname,n.nspname,e.extversion)
+  FROM pg_extension e JOIN pg_namespace n ON n.oid=e.extnamespace
+),
+grouped AS (
+  SELECT category,schema_name,count(*)::int AS object_count,
+         md5(string_agg(object_name||E'\x1f'||definition,E'\x1e' ORDER BY object_name)) AS digest
+  FROM object_rows GROUP BY category,schema_name
+)
+SELECT jsonb_pretty(jsonb_build_object(
+  'schemas',(SELECT jsonb_agg(name ORDER BY name) FROM target_schemas),
+  'fingerprints',(SELECT jsonb_agg(jsonb_build_object('category',category,'schema',schema_name,'count',object_count,'md5',digest)
+    ORDER BY category,schema_name) FROM grouped),
+  'totals',(SELECT jsonb_object_agg(category,total_count)
+    FROM (SELECT category,sum(object_count)::int AS total_count FROM grouped GROUP BY category) t)
+)) AS fingerprint;

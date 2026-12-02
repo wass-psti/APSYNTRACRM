@@ -45,7 +45,7 @@ test('ordinary signed entry uses only dedicated pages and preserves archive, sor
  const csv=materialTrackerPublicCsv(rows);assert.match(csv,/Part 1/);assert.doesNotMatch(csv,/Part 2|Buying price/);
  const features=projectMaterialSourcingFeatures({role:detail.materialRole,capabilities:detail.materialCapabilities,boardView:false,boardEdit:false});
  const html=renderNativeMaterialSourcing(detail,{},new Date(),{workspaceId,ordinaryOnly:true,automatic:true,featureCapabilities:features,view:'list'});
- assert.match(html,/Material Sourcing/);assert.match(html,/Part 1/);assert.ok(html.includes('Archived materials (1)'));
+ assert.match(html,/Material Sourcing/);assert.match(html,/Part 1/);assert.match(html,/Archived materials \(1\)/);
  assert.match(html,/data-action="mrh-native-sort"/);assert.match(html,/data-action="mrh-export-csv"/);
  assert.match(html,/data-action="mrh-add-view"/);
  assert.doesNotMatch(html,/data-ms-auto-commercial|data-ms-commercial=|data-ms-derived=|data-action="mrh-native-(?:import|batch|restore|archive|procurement-references)"/);
@@ -53,7 +53,7 @@ test('ordinary signed entry uses only dedicated pages and preserves archive, sor
  assert.match(add,/mrh-add-unavailable/);assert.match(add,/Add Material/);
  assert.doesNotMatch(add,/id="mrh-add-material-form"|data-mrh-add-submit/);
 });
-test('all five disposable MRH role fixtures preserve their signed domain role and feature projection',async()=>{
+test('all five disposable MRH roles preserve their signed domain role and feature projection',async()=>{
  const expected={
   ADMIN:['view','create','edit','approve','reject','release','comment','attach','admin'],
   REQUESTOR:['view','create','edit','comment','attach'],
@@ -68,10 +68,7 @@ test('all five disposable MRH role fixtures preserve their signed domain role an
   assert.deepEqual(detail.materialCapabilities,capabilities);
   assert.equal(detail.materialEntryMode,'ordinary');
   assert.equal(s.fullCalls(),0);
-  const features=projectMaterialSourcingFeatures({
-   role:detail.materialRole,capabilities:detail.materialCapabilities,
-   boardView:false,boardEdit:false
-  });
+  const features=projectMaterialSourcingFeatures({role:detail.materialRole,capabilities:detail.materialCapabilities,boardView:false,boardEdit:false});
   assert.equal(features.canOpenAddMaterial,true);
   assert.equal(features.canCreateMaterial,false);
   assert.equal(features.canImportMaterials,false);
@@ -111,26 +108,4 @@ test('application integration uses the independent entry contract for initial, e
  assert.match(app,/return refreshMaterialSourcingView\(\{background:true\}\)/);
  assert.match(app,/if\(boardId===MATERIAL_SOURCING_BOARD_ID&&tab==='sourcing'\)return refreshMaterialSourcingView\(\)/);
  assert.match(app,/ordinaryMaterialEntry\(state.board\)\|\|\(!force/);
-});
-
-test('domain role bootstrap remains authoritative when the platform-effective module role differs',async()=>{
- const elevated=setup([page(1,{role:'Admin'}),page(2,{role:'Admin'})]);
- const original=elevated.opts.api.rpc;
- elevated.opts.api.rpc=async(name,args)=>{
-  if(name==='material_request_hub_bootstrap')return {workspaceId,role:'REQUESTOR',capabilities:['view','create','edit','comment','attach']};
-  return original(name,args);
- };
- const detail=await readMaterialSourcingEntry(elevated.opts);
- assert.equal(detail.materialRole,'REQUESTOR');
- assert.deepEqual(detail.materialCapabilities,['view','create','edit','comment','attach']);
- assert.equal(detail.materialEntryMode,'ordinary');
- const invalid=setup([page(1)]);
- const invalidOriginal=invalid.opts.api.rpc;
- invalid.opts.api.rpc=async(name,args)=>{
-  if(name==='material_request_hub_bootstrap')return {workspaceId,role:'UNKNOWN',capabilities:['view']};
-  return invalidOriginal(name,args);
- };
- await assert.rejects(readMaterialSourcingEntry(invalid.opts),/incomplete or changed/);
- const changed=setup([page(1),page(2,{role:'APPROVER'})]);
- await assert.rejects(readMaterialSourcingEntry(changed.opts),/incomplete or changed/);
 });

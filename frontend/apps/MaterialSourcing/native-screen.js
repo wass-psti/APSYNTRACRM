@@ -7,7 +7,7 @@ import {reconcileBoard,COMMERCIAL_FIELDS} from './reconcile.js';
 import {materialTrackerRows,filterMaterialTrackerRows} from '../../material-sourcing-tracker.js';
 import {readProtectedSourcingItem} from '../../material-sourcing-application.js';
 import {MATERIAL_SOURCING_GROUP} from '../../material-sourcing-schema-plan.js';
-import {renderMaterialSourcingAddMaterial} from '../../material-sourcing-add-material.js?v=cp-ms-crm-11a1';
+import {renderMaterialSourcingAddMaterial} from '../../material-sourcing-add-material.js?v=cp-ms-crm-11a2';
 
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>new Intl.NumberFormat('en-PH').format(n);
@@ -156,10 +156,89 @@ export function renderNativeMaterialSourcing(detail,filters={},now=new Date(),op
   '<div class="ms-native-body"><details class="ms-native-metrics-panel" open><summary><span>Key metrics</span><small>Current sourcing overview</small></summary><div class="ms-native-metrics">'+
   card(heading,fmt(all.length),'◇')+(features.canViewCommercial?card('Total buying (PHP)','—','₱','Current complete pricing only',null,'buying'):'')+
   card('Local',fmt(local),'L','',metricFilter('Local'))+card('Import',fmt(imported),'◎','',metricFilter('Import'))+
-  (features.canViewCommercial?card(automatic?'USD / PHP':'Captured USD rate','—','$',automatic?'FOREX board':'Provider reference',null,'usd')+
-  card(automatic?'EUR / PHP':'Captured EUR rate','—','€',automatic?'FOREX board':'Provider reference',null,'eur'):'')+
+  (features.canViewCommercial?card(automatic?'USD / PHP':'Captured USD rate','—','+
   sourceDistribution(local,imported,unknown)+'</div></details>'+
   (features.canViewCommercial?'<div class="ms-native-rates"><span class="ms-native-rates-label">⇄ FOREX reference</span><small data-ms-fx-summary>Latest FOREX board rates have not loaded.</small></div>':'')+
+  (adding||automatic||ordinaryOnly?'':'<section class="ms-native-surface" aria-label="Authoritative financial totals"><div class="ms-native-header-actions"><button type="button" class="secondary" data-action="mrh-native-pricing">Refresh pricing</button><span role="status" data-ms-pricing-status>Financial data not loaded.</span></div><p data-ms-coverage>Financial coverage not loaded.</p><div class="ms-native-metrics">'+card('Total shipping (PHP)','—','₱','',null,'shipping')+card('Total landed (PHP)','—','₱','',null,'landed')+card('Total selling (VAT-in)','—','₱','',null,'sellingVatIn')+'</div></section>')+
+  (!projection.itemsComplete?'<p class="mrh-data-warning ms-native-warning" role="status">Partial board page: counts, filters and exports apply to loaded records only.</p>':'')+
+  (projection.deferred.length?'<p class="mrh-data-warning ms-native-warning" role="status">Other-group or archived records are outside the current sourcing projection; their identities remain unchanged.</p>':'')+
+  (projection.missingPublicFields.length?'<p class="mrh-data-warning ms-native-warning" role="status">Some sourcing fields are not available in this board projection.</p>':'')+
+  (adding?tabActions:'')+
+  listContent+
+  '<p class="ms-native-note">'+(ordinaryOnly?'Ordinary material records. Commercial data and editing retain their existing independent access requirements.':automatic?'Totals reflect saved pricing. Stored USD/EUR rate columns show current Key Metrics FOREX references; the actual saved exchange rates remain in pricing history. Commercial values are not included in public CSV.':'Main group is preserved. Load costs reads only the selected item through the existing signed contract. Stored manual selling prices remain separate from calculated pricing. Refresh pricing for board-wide saved calculations. Bulk Import reviews CSV/XLSX rows before creating materials. Commercial values are not included in public CSV.')+'</p></div></section>';
+}/** DOM-only sorting of loaded public fields; no write, storage, or commercial sorting. */
+export function sortNativeMaterials(button){
+ const table=button.closest('table.ms-native-table'),key=button.dataset.column;
+ if(!table||!nativeColumns.some(([k,,kind])=>k===key&&(kind==='public'||kind==='identity')))return false;
+ const head=button.closest('th'),asc=head.getAttribute('aria-sort')!=='ascending';
+ for(const th of table.querySelectorAll('th[aria-sort]'))th.removeAttribute('aria-sort');
+ head.setAttribute('aria-sort',asc?'ascending':'descending');
+ const rows=[...table.querySelectorAll('tbody tr[data-ms-item]')],collator=new Intl.Collator('en',{numeric:true,sensitivity:'base'});
+ const val=row=>row.querySelector('[data-ms-col="'+key+'"]')?.dataset.msSort||'';
+ rows.sort((a,b)=>{
+  const x=val(a),y=val(b);
+  if(!x||!y)return x? -1:y?1:0;
+  const cmp=['quantity','leadWeeks'].includes(key)?Number(x)-Number(y):collator.compare(x,y);
+  return asc?cmp:-cmp;
+ });
+ const tbody=table.tBodies[0];for(const row of rows)tbody.append(row);
+ return true;
+}
+/** Explicit signed single-item request. Never cache or persist commercial values. */
+export async function loadNativeCommercialRow(button,{api,auth,workspaceId,boardId,isCurrent}){
+ const row=button.closest('tr[data-ms-item]'),itemId=button.dataset.id;
+ if(!row||row.dataset.msItem!==itemId||(button.disabled&&!button.hasAttribute?.('data-ms-auto-commercial'))||!isCurrent())return false;
+ const status=row.querySelector('[data-ms-row-status]');
+ const current=()=>row.isConnected&&button.isConnected&&isCurrent();
+ const clear=()=>{for(const cell of row.querySelectorAll('[data-ms-commercial]')){cell.textContent='—';cell.title='Stored material cost';}};
+ clear();button.disabled=true;status.textContent='Loading…';
+ try{
+  const cells=await readProtectedSourcingItem({api,auth,workspaceId,boardId,itemId});
+  if(!current())return false;
+  for(const cell of row.querySelectorAll('[data-ms-commercial]')){
+   const key=cell.dataset.msCommercial,value=cells[COMMERCIAL_FIELDS[key]]?.value;
+   cell.textContent=value===undefined?'—':moneyKeys.has(key)?money(value):String(value);
+   cell.title=value===undefined?'Not recorded':'Stored signed value; not a calculated total';
+  }
+  status.textContent=button.hasAttribute?.('data-ms-auto-commercial')?'':Object.keys(cells).length?'Stored values loaded':'Signed read verified; no stored commercial values.';
+  button.textContent='Reload costs';return true;
+ }catch{
+  if(current()){clear();status.textContent=button.hasAttribute?.('data-ms-auto-commercial')?'Commercial values unavailable.':'Commercial values unavailable. Retry.';}
+  return false;
+ }finally{if(current())button.disabled=false;}
+}
+
+// The already-authorized MRH directory covers eligible creators not in the board shell.
+// No additional request when all names were resolved during initial rendering.
+export async function loadRequestorAccountNames(host,{api,workspaceId,isCurrent}){
+ const cells=[...host.querySelectorAll('[data-ms-requestor-id]')];
+ if(!cells.length||!host.isConnected||!isCurrent())return;
+ try{
+  const members=await api.rpc('material_request_hub_directory',{p_workspace_id:workspaceId});
+  if(!host.isConnected||!isCurrent()||!Array.isArray(members))return;
+  const names=new Map(members.map(member=>[member.id,member.name===member.email?null:accountName(member.name)]));
+  for(const cell of cells){
+   const name=names.get(cell.dataset.msRequestorId);
+   if(name&&cell.isConnected)cell.textContent=name;
+  }
+ }catch{/* Keep the explicit unavailable label; commercial reads continue independently. */}
+}
+
+// Bounded concurrent signed reads; no durable cache or new permission.
+export async function loadOperationalCommercial(host,scope){
+ const rows=[...host.querySelectorAll('[data-ms-auto-commercial]')];
+ let next=0;
+ async function worker(){
+  while(next<rows.length&&host.isConnected&&scope.isCurrent()){
+   const row=rows[next++];await loadNativeCommercialRow(row,scope);
+  }
+ }
+ await Promise.all([loadRequestorAccountNames(host,scope),...Array.from({length:Math.min(3,rows.length)},worker)]);
+}
+,automatic?'FOREX board':'Provider reference',null,'usd')+
+  card(automatic?'EUR / PHP':'Captured EUR rate','—','€',automatic?'FOREX board':'Provider reference',null,'eur'):'')+
+  sourceDistribution(local,imported,unknown)+'</div></details>'+
+  (ordinaryOnly?'':'<div class="ms-native-rates"><span class="ms-native-rates-label">⇄ FOREX reference</span><small data-ms-fx-summary>Latest FOREX board rates have not loaded.</small></div>')+
   (adding||automatic||ordinaryOnly?'':'<section class="ms-native-surface" aria-label="Authoritative financial totals"><div class="ms-native-header-actions"><button type="button" class="secondary" data-action="mrh-native-pricing">Refresh pricing</button><span role="status" data-ms-pricing-status>Financial data not loaded.</span></div><p data-ms-coverage>Financial coverage not loaded.</p><div class="ms-native-metrics">'+card('Total shipping (PHP)','—','₱','',null,'shipping')+card('Total landed (PHP)','—','₱','',null,'landed')+card('Total selling (VAT-in)','—','₱','',null,'sellingVatIn')+'</div></section>')+
   (!projection.itemsComplete?'<p class="mrh-data-warning ms-native-warning" role="status">Partial board page: counts, filters and exports apply to loaded records only.</p>':'')+
   (projection.deferred.length?'<p class="mrh-data-warning ms-native-warning" role="status">Other-group or archived records are outside the current sourcing projection; their identities remain unchanged.</p>':'')+
