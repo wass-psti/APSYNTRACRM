@@ -25,3 +25,7 @@
 .ttr-dialog-host h3,.ttr-dialog-host label{font-size:.76rem;font-weight:600;color:var(--ttr-muted);margin:10px 0 6px;display:block}
 .ttr-dialog-host p{color:var(--ttr-muted);font-size:.87rem;line-height:1.5;overflow-wrap:anywhere}
 .ttr-dialog-host .ttr-primary{background:var(--ttr-accent);border-color:var(--ttr-accent);color:#fff;font-weight:600}
+
+/* Match the CRM's actual persisted appearance attribute for the native app and its body-level dialog host. */
+html[data-aps-monday-theme="dark"] .tool-traceability,
+html[data-aps-monday-theme="dark"] .ttr-dialog-host{--ttr-bg:#080b0d;--ttr-card:#101518;--ttr-border:#30383d;--ttr-text:#e3e7eb;--ttr-muted:#a2abb5;--ttr-accent:#fb7185;color-scheme:dark}
