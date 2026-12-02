@@ -45,7 +45,7 @@ test('ordinary signed entry uses only dedicated pages and preserves archive, sor
  const csv=materialTrackerPublicCsv(rows);assert.match(csv,/Part 1/);assert.doesNotMatch(csv,/Part 2|Buying price/);
  const features=projectMaterialSourcingFeatures({role:detail.materialRole,capabilities:detail.materialCapabilities,boardView:false,boardEdit:false});
  const html=renderNativeMaterialSourcing(detail,{},new Date(),{workspaceId,ordinaryOnly:true,automatic:true,featureCapabilities:features,view:'list'});
- assert.match(html,/Material Sourcing/);assert.match(html,/Part 1/);assert.match(html,/Archived materials \\(1\\)/);
+ assert.match(html,/Material Sourcing/);assert.match(html,/Part 1/);assert.ok(html.includes('Archived materials (1)'));
  assert.match(html,/data-action="mrh-native-sort"/);assert.match(html,/data-action="mrh-export-csv"/);
  assert.match(html,/data-action="mrh-add-view"/);
  assert.doesNotMatch(html,/data-ms-auto-commercial|data-ms-commercial=|data-ms-derived=|data-action="mrh-native-(?:import|batch|restore|archive|procurement-references)"/);
