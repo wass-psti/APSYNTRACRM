@@ -238,10 +238,6 @@ export async function loadOperationalCommercial(host,scope){
  }
  await Promise.all([loadRequestorAccountNames(host,scope),...Array.from({length:Math.min(3,rows.length)},worker)]);
 }
-,automatic?'FOREX board':'Provider reference',null,'usd')+
-  card(automatic?'EUR / PHP':'Captured EUR rate','—','€',automatic?'FOREX board':'Provider reference',null,'eur'):'')+
-  sourceDistribution(local,imported,unknown)+'</div></details>'+
-  (ordinaryOnly?'':'<div class="ms-native-rates"><span class="ms-native-rates-label">⇄ FOREX reference</span><small data-ms-fx-summary>Latest FOREX board rates have not loaded.</small></div>')+
   (adding||automatic||ordinaryOnly?'':'<section class="ms-native-surface" aria-label="Authoritative financial totals"><div class="ms-native-header-actions"><button type="button" class="secondary" data-action="mrh-native-pricing">Refresh pricing</button><span role="status" data-ms-pricing-status>Financial data not loaded.</span></div><p data-ms-coverage>Financial coverage not loaded.</p><div class="ms-native-metrics">'+card('Total shipping (PHP)','—','₱','',null,'shipping')+card('Total landed (PHP)','—','₱','',null,'landed')+card('Total selling (VAT-in)','—','₱','',null,'sellingVatIn')+'</div></section>')+
   (!projection.itemsComplete?'<p class="mrh-data-warning ms-native-warning" role="status">Partial board page: counts, filters and exports apply to loaded records only.</p>':'')+
   (projection.deferred.length?'<p class="mrh-data-warning ms-native-warning" role="status">Other-group or archived records are outside the current sourcing projection; their identities remain unchanged.</p>':'')+
