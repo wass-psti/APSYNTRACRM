@@ -18,7 +18,7 @@ test('Monday presentation must preserve host-authorized applications and admin c
  assert.doesNotMatch(presentation.slice(start,end),/\.remove\(|\.hidden\s*=\s*true/);
  assert.match(presentation.slice(start,end),/a\[href="#\/overview"\]/);
  assert.match(sidebar,/state\.adminVerified===true/);
- assert.match(sidebar,/role-configuration/);
+ assert.doesNotMatch(sidebar,/sidebarNav\('#\/role-configuration'/);
  assert.match(sidebar,/user-role-management/);
 });
 
