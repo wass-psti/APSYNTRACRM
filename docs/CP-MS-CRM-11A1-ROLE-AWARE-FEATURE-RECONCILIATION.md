@@ -7,7 +7,7 @@ Reconcile Material Sourcing's existing MRH role capabilities with the board perm
 ## Verified source contracts retained
 
 - `material_request_hub_bootstrap(workspace_id)` supplies the authoritative workspace-scoped MRH role and its existing capability list.
-- `mrh_native_ordinary_page` supplies the signed native-entry role and the independent board VIEW state.
+- `mrh_native_ordinary_page` supplies the effective module-entry role and independent board VIEW state; the platform role ceiling can make this differ from the domain role.
 - `work_board_access(board_id, 'edit')` remains authoritative for board editing.
 - `mrh_create_material_atomic` continues to require the existing MRH ADMIN role and board EDIT access.
 - Commercial item reads and procurement reads continue to use their existing signed board VIEW checks.
@@ -48,7 +48,7 @@ Read-only production inspection before implementation returned 40 active, enable
 3. Verify full-board ADMIN plus EDIT retains Add Material, import, batch, archive/restore and procurement presentation.
 4. Verify non-ADMIN board editors do not receive material creation, import or batch controls merely because their MRH role has a request-level `create` capability.
 5. Verify board VIEW remains required for commercial and procurement read UI.
-6. Verify native-entry bootstrap role and capabilities match the signed native page role.
+6. Verify the bootstrap domain role and capabilities remain authoritative and separate from the effective module-entry role, including the platform-admin role-ceiling case.
 7. Verify session/workspace changes still invalidate the native entry.
 8. Run focused Material Sourcing tests and production frontend build.
 9. Merge the verified change to `main`, allow the existing main-branch production workflow to run, and compare hosted primary asset fingerprints to the merged revision.
