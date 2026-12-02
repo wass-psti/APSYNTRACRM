@@ -101,3 +101,14 @@ test('native lifecycle mount binds navigation, click, and form interactions',asy
  assert.match(source,/data-ms-request-action/);
  assert.match(source,/data-ms-attachment-form/);
 });
+
+test('administrator editing retains the existing all-state override while requestors remain state-limited',async()=>{
+ const calls=[];const api={rpc:async(name,args)=>{calls.push([name,args]);return request;}};
+ const terminal={...request,approvalStatus:'Approved',releasedDate:'2026-12-02T00:00:00Z'};
+ const admin=createRequestLifecycleClient({api,workspaceId,userId,role:'ADMIN',capabilities:projection('ADMIN')});
+ await admin.update(terminal,{name:'Administrator correction'});
+ assert.equal(calls[0][0],'material_request_hub_update_request');
+ assert.equal(calls[0][1].p_expected_version,7);
+ const requestor=createRequestLifecycleClient({api,workspaceId,userId,role:'REQUESTOR',capabilities:projection('REQUESTOR')});
+ await assert.rejects(requestor.update(terminal,{name:'Requestor correction'}),/no longer editable/);
+});
