@@ -1384,8 +1384,6 @@ function currentNativeRoleTabModule(){
     state.workspaceTransitionPending||state.loading||state.view!==TOOL_TRACEABILITY_SECTION||
     state.toolTraceabilityRoleAvailable!==true||
     applicationRoleModuleForState(state)!=='tool-traceability')return null;
- const route=workspaceApplicationRouteAccess(location.hash,state.context?.workspace_id);
- if(!route.allowed||nativeRoleModuleForApplication(route.application)!=='tool-traceability')return null;
  return 'tool-traceability';
 }
 function nativeRoleApplicationLabel(moduleId){
@@ -14831,10 +14829,7 @@ root.addEventListener('keydown',event=>{
  tabs[next].click();
 });
 root.addEventListener('ttr-role-configuration-availability',event=>{
- const host=event.target.closest?.('#tool-traceability-native-host');
- const dashboard=host?.querySelector('.tool-traceability');
- if(!dashboard)return;
- const available=dashboard.dataset.roleConfigurationAvailable==='true';
+ const available=event.detail?.available===true;
  if(state.toolTraceabilityRoleAvailable===available)return;
  state.toolTraceabilityRoleAvailable=available;
  syncApplicationRoleTabs(root.querySelector(':scope > .shell'));
