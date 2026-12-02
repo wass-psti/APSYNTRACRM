@@ -137,5 +137,8 @@ test('request attachments require matching supported extension and MIME type',()
 
 test('uncertain attachment registration preserves the uploaded object for reconciliation',()=>{
  assert.equal(shouldRemoveUnregisteredAttachment(new Error('permission denied')),true);
- assert.equal(shouldRemoveUnregisteredAttachment(Object.assign(new Error('receipt lost'),{mayHaveCommitted:true})),false);
+ const uncertain=Object.assign(new Error('receipt lost'),{mayHaveCommitted:true});
+ assert.equal(shouldRemoveUnregisteredAttachment(uncertain),false,'unknown registration state must preserve the object');
+ assert.equal(shouldRemoveUnregisteredAttachment(uncertain,true),false,'committed metadata must preserve the object');
+ assert.equal(shouldRemoveUnregisteredAttachment(uncertain,false),true,'confirmed absent metadata permits cleanup');
 });
