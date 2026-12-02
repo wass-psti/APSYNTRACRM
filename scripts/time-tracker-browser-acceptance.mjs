@@ -416,6 +416,10 @@ try {
   assert.equal(await badge.textContent(), "Active");
   assert.equal(
     await page.locator("#tt-session-elapsed").textContent(),
+    "05:13:54",
+  );
+  assert.equal(
+    await page.locator("[data-tt-live-total] strong").textContent(),
     "04:13:54",
   );
   assert.equal(await page.locator(".tt-session-ring > svg").isVisible(), true);

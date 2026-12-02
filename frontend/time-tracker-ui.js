@@ -71,7 +71,7 @@ export function timeTrackerClockParts(at=new Date()){
  };
 }
 
-/** Live credited work for the signed session, using the same PHT lunch policy as attendance totals. */
+/** Goal progress uses the same PHT lunch policy as attendance totals. */
 function normalizedGoalMs(value){
  return Number.isFinite(value)&&value>=TT_POLICY.requiredWorkMs&&value<=15*60*60*1000?
   value:TT_POLICY.requiredWorkMs;
@@ -85,10 +85,13 @@ export function timeTrackerSessionElapsed(clockIn,at=new Date(),targetWorkMs=TT_
  const start=Date.parse(clockIn);
  const now=new Date(at).getTime();
  if(!Number.isFinite(start)||!Number.isFinite(now))return {label:'00:00:00',progress:0};
- const elapsed=creditedAttendanceMs(clockIn,at);
+ // Session duration is wall time. Credited work pauses at lunch, but a label
+ // saying "Elapsed this session" must continue advancing through that break.
+ const elapsed=Math.max(0,now-start);
+ const credited=creditedAttendanceMs(clockIn,at);
  return {
   label:formatTimeTrackerDurationMs(elapsed),
-  progress:Math.min(1,elapsed/normalizedGoalMs(targetWorkMs))
+  progress:Math.min(1,credited/normalizedGoalMs(targetWorkMs))
  };
 }
 
@@ -387,7 +390,7 @@ function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-
         ' · auto clock-out <strong data-tt-auto-clockout-inline-time>'+
          esc(autoDeadline?formatTimeTrackerAutoClockoutTime(autoDeadline):'')+'</strong></span>'+
        ' · <span data-tt-goal-remaining="'+esc(active.clockIn)+'" data-tt-goal-target-ms="'+goalTargetMs+'">'+timeTrackerGoalRemaining(active.clockIn,now,goalTargetMs)+'</span></p>'+
-       '<span class="tt-compact-sr">Elapsed working time excludes the unpaid 12 PM to 1 PM Philippine lunch break.</span>'+
+       '<span class="tt-compact-sr">Elapsed session time includes lunch. Goal progress and total logged exclude the unpaid 12 PM to 1 PM Philippine lunch break.</span>'+
        '<p class="tt-clock-hint tt-auto-clockout-state'+
         (autoUnavailable||autoClockout?.status!=='MONITORING'?'':' tt-compact-sr')+'" role="status"'+
         ((autoClockout||autoUnavailable)?'':' hidden')+'>'+
