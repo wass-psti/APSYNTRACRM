@@ -11,6 +11,7 @@ const preconditionFixtureVersion = '20261010020914';
 const fixtureVersion = '20261010020915';
 const frtFixtureVersion = '20261030085702';
 const frtAclFixtureVersion = '20261031123240';
+const boardConfigFixtureVersion = '20261103024033';
 const projectId = 'cp-tt-crm-02a8-replay';
 const root = process.cwd();
 const migrationsDir = join(root, 'supabase', 'migrations');
@@ -23,6 +24,7 @@ const preconditionFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'f
 const fixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', fixtureVersion + '_cp_tt_replay_named_bootstrap_accounts.sql');
 const frtFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', frtFixtureVersion + '_cp_tt_replay_frt_qa_cleanup_fixture.sql');
 const frtAclFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', frtAclFixtureVersion + '_cp_tt_replay_frt_acl_precondition.sql');
+const boardConfigFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', boardConfigFixtureVersion + '_cp_tt_replay_board_config_legacy_functions.sql');
 const artifactPath = join(root, 'artifacts', 'cp-tt-crm-02a8-replay-result.json');
 const keepStack = process.env.CP_TT_CRM_02A8_KEEP_STACK === '1';
 
@@ -71,7 +73,7 @@ function readJson(path) {
 }
 
 function validateSource() {
-  const required = [baselinePath, baselineManifestPath, ledgerPath, fingerprintPath, fingerprintSqlPath, preconditionFixturePath, fixturePath, frtFixturePath, frtAclFixturePath];
+  const required = [baselinePath, baselineManifestPath, ledgerPath, fingerprintPath, fingerprintSqlPath, preconditionFixturePath, fixturePath, frtFixturePath, frtAclFixturePath, boardConfigFixturePath];
   for (const path of required) if (!existsSync(path)) fail('Missing replay input: ' + path);
 
   const baseline = readFileSync(baselinePath);
@@ -111,7 +113,8 @@ function validateSource() {
   if (actualVersions.includes(preconditionFixtureVersion)
       || actualVersions.includes(fixtureVersion)
       || actualVersions.includes(frtFixtureVersion)
-      || actualVersions.includes(frtAclFixtureVersion)) {
+      || actualVersions.includes(frtAclFixtureVersion)
+      || actualVersions.includes(boardConfigFixtureVersion)) {
     fail('Replay fixture version collides with a registered production migration.');
   }
   if (actualVersions[0] <= baselineVersion
@@ -121,7 +124,9 @@ function validateSource() {
       || frtFixtureVersion <= fixtureVersion
       || frtFixtureVersion >= '20261030085703'
       || frtAclFixtureVersion <= frtFixtureVersion
-      || frtAclFixtureVersion >= '20261031123241') {
+      || frtAclFixtureVersion >= '20261031123241'
+      || boardConfigFixtureVersion <= frtAclFixtureVersion
+      || boardConfigFixtureVersion >= '20261103024034') {
     fail('Synthetic baseline/fixture versions are not correctly ordered around the dependent production migrations.');
   }
   if (production.migration_ledger.count !== ledger.production_migration_count
@@ -141,6 +146,8 @@ function validateSource() {
     frtFixtureHash: sha256(readFileSync(frtFixturePath)),
     frtAclFixtureVersion,
     frtAclFixtureHash: sha256(readFileSync(frtAclFixturePath)),
+    boardConfigFixtureVersion,
+    boardConfigFixtureHash: sha256(readFileSync(boardConfigFixturePath)),
     firstVersion: actualVersions[0],
     latestVersion: actualVersions[actualVersions.length - 1],
     migrationSetSha256: sourceHash.digest('hex'),
@@ -175,6 +182,7 @@ function createWorkdir() {
   copyFileSync(fixturePath, join(migrationDir, fixtureVersion + '_cp_tt_replay_named_bootstrap_accounts.sql'));
   copyFileSync(frtFixturePath, join(migrationDir, frtFixtureVersion + '_cp_tt_replay_frt_qa_cleanup_fixture.sql'));
   copyFileSync(frtAclFixturePath, join(migrationDir, frtAclFixtureVersion + '_cp_tt_replay_frt_acl_precondition.sql'));
+  copyFileSync(boardConfigFixturePath, join(migrationDir, boardConfigFixtureVersion + '_cp_tt_replay_board_config_legacy_functions.sql'));
   for (const fileName of readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort()) {
     copyFileSync(join(migrationsDir, fileName), join(migrationDir, fileName));
   }
@@ -229,7 +237,7 @@ try {
   const localLedger = readPsql(container,
     "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version ~ '^[0-9]{14}$'",
     'Verify complete replay migration ledger');
-  const expectedVersions = [baselineVersion, preconditionFixtureVersion, fixtureVersion, frtFixtureVersion, frtAclFixtureVersion, ...source.migrationVersions];
+  const expectedVersions = [baselineVersion, preconditionFixtureVersion, fixtureVersion, frtFixtureVersion, frtAclFixtureVersion, boardConfigFixtureVersion, ...source.migrationVersions];
   const expectedLedger = expectedVersions.join(',');
   if (localLedger !== expectedLedger) fail('Complete local migration ledger mismatch. Expected ' + expectedVersions.length + ' ordered versions, got ' + (localLedger ? localLedger.split(',').length : 0) + '.');
 
@@ -256,7 +264,9 @@ try {
       synthetic_frt_cleanup_fixture_sha256: source.frtFixtureHash,
       synthetic_frt_acl_fixture_version: frtAclFixtureVersion,
       synthetic_frt_acl_fixture_sha256: source.frtAclFixtureHash,
-      replayed_version_count: source.migrationCount + 5,
+      synthetic_board_config_fixture_version: boardConfigFixtureVersion,
+      synthetic_board_config_fixture_sha256: source.boardConfigFixtureHash,
+      replayed_version_count: source.migrationCount + 6,
       production_migration_count: source.migrationCount,
       first_production_migration: source.firstVersion,
       latest_production_migration: source.latestVersion,
@@ -288,7 +298,7 @@ try {
       '- **PostgreSQL:** ' + postgresVersion,
       '- **M45 baseline SHA-256:** ' + source.baselineHash,
       '- **Production migrations replayed:** ' + source.migrationCount,
-      '- **Local migration ledger:** ' + expectedVersions.length + ' exact ordered versions verified (M45 + 4 disposable fixtures + production migrations)',
+      '- **Local migration ledger:** ' + expectedVersions.length + ' exact ordered versions verified (M45 + 5 disposable fixtures + production migrations)',
       '- **Production schema fingerprint parity:** ' + (comparison.passed ? 'PASS' : 'FAIL'),
       '- **Production database modified:** No',
       '',
