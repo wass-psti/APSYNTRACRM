@@ -46,7 +46,7 @@ declare
  input jsonb;
  result jsonb;
  original jsonb;
- thread_id uuid;
+ fixture_thread_id uuid;
  hr_thread uuid;
  reply_id uuid;
  ref bigint;
@@ -61,12 +61,12 @@ begin
  input:=jsonb_build_object('departmentId','SALES','type','Issue','title','Fixture issue','body','Original body','mentions',jsonb_build_array(eng,eng));
  result:=intracom.submit(w,sales,request_id,null,null,'create',input);
  original:=result;
- thread_id:=(result->>'threadId')::uuid; ref:=(result->>'referenceNo')::bigint; v:=1;
+ fixture_thread_id:=(result->>'threadId')::uuid; ref:=(result->>'referenceNo')::bigint; v:=1;
  assert (result->>'version')::bigint=v;
  result:=intracom.submit(w,sales,request_id,null,null,'create',input);
  assert (result->>'replayed')::boolean and result->>'threadId'=original->>'threadId';
  assert (select count(*)=1 from intracom.thread);
- assert (select cardinality(mentions)=1 from intracom.thread where id=thread_id);
+ assert (select cardinality(mentions)=1 from intracom.thread where id=fixture_thread_id);
  begin
    perform intracom.submit(w,sales,request_id,null,null,'create',input||'{"title":"Changed request"}');
    raise exception 'Changed request key accepted';
@@ -84,68 +84,68 @@ begin
    raise exception 'Unknown department accepted';
  exception when invalid_parameter_value then null; end;
  begin
-   perform intracom.submit(w,sales,gen_random_uuid(),thread_id,v,'update','{"status":"In Progress"}');
+   perform intracom.submit(w,sales,gen_random_uuid(),fixture_thread_id,v,'update','{"status":"In Progress"}');
    raise exception 'Unassigned issue started';
  exception when check_violation then null; end;
- result:=intracom.submit(w,sales,gen_random_uuid(),thread_id,v,'update',jsonb_build_object('status','In Progress','ownerId',sales,'priority','High'));v:=v+1;
+ result:=intracom.submit(w,sales,gen_random_uuid(),fixture_thread_id,v,'update',jsonb_build_object('status','In Progress','ownerId',sales,'priority','High'));v:=v+1;
  assert (result->>'version')::bigint=v;
  begin
-   perform intracom.submit(w,sales,gen_random_uuid(),thread_id,v-1,'edit','{"body":"Stale body"}');
+   perform intracom.submit(w,sales,gen_random_uuid(),fixture_thread_id,v-1,'edit','{"body":"Stale body"}');
    raise exception 'Stale write accepted';
  exception when sqlstate 'PT409' then null; end;
  begin
-   perform intracom.submit(w,sales,gen_random_uuid(),thread_id,v,'update','{"status":"Waiting for Input"}');
+   perform intracom.submit(w,sales,gen_random_uuid(),fixture_thread_id,v,'update','{"status":"Waiting for Input"}');
    raise exception 'Waiting without input accepted';
  exception when check_violation then null; end;
- result:=intracom.submit(w,sales,gen_random_uuid(),thread_id,v,'update','{"status":"Waiting for Input","waitingOn":"Engineering","waitingFor":"Site details"}');v:=v+1;
- assert (select waiting_since is not null from intracom.thread where id=thread_id);
- result:=intracom.submit(w,sales,gen_random_uuid(),thread_id,v,'edit','{"body":"Revised body"}');v:=v+1;
- assert (select previous_body='Original body' from intracom.thread_revision where version=v and intracom.thread_revision.thread_id=thread_id);
- result:=intracom.submit(w,eng,gen_random_uuid(),thread_id,v,'reply','{"body":"Site details"}');v:=v+1;
+ result:=intracom.submit(w,sales,gen_random_uuid(),fixture_thread_id,v,'update','{"status":"Waiting for Input","waitingOn":"Engineering","waitingFor":"Site details"}');v:=v+1;
+ assert (select waiting_since is not null from intracom.thread where id=fixture_thread_id);
+ result:=intracom.submit(w,sales,gen_random_uuid(),fixture_thread_id,v,'edit','{"body":"Revised body"}');v:=v+1;
+ assert (select previous_body='Original body' from intracom.thread_revision where version=v and intracom.thread_revision.thread_id=fixture_thread_id);
+ result:=intracom.submit(w,eng,gen_random_uuid(),fixture_thread_id,v,'reply','{"body":"Site details"}');v:=v+1;
  reply_id:=(result->>'replyId')::uuid;
- result:=intracom.submit(w,sales,gen_random_uuid(),thread_id,v,'reply',jsonb_build_object('body','Thanks','quotedReplyId',reply_id));v:=v+1;
- assert (select count(*)=2 from intracom.reply where intracom.reply.thread_id=thread_id);
- result:=intracom.submit(w,sales,gen_random_uuid(),thread_id,v,'pin','{}');v:=v+1;
- assert (select pinned from intracom.thread where id=thread_id);
+ result:=intracom.submit(w,sales,gen_random_uuid(),fixture_thread_id,v,'reply',jsonb_build_object('body','Thanks','quotedReplyId',reply_id));v:=v+1;
+ assert (select count(*)=2 from intracom.reply where intracom.reply.thread_id=fixture_thread_id);
+ result:=intracom.submit(w,sales,gen_random_uuid(),fixture_thread_id,v,'pin','{}');v:=v+1;
+ assert (select pinned from intracom.thread where id=fixture_thread_id);
  begin
-   perform intracom.submit(w,sales,gen_random_uuid(),thread_id,v,'transfer',jsonb_build_object('departmentId','ENG','ownerId',sales));
+   perform intracom.submit(w,sales,gen_random_uuid(),fixture_thread_id,v,'transfer',jsonb_build_object('departmentId','ENG','ownerId',sales));
    raise exception 'Wrong destination owner accepted';
  exception when invalid_parameter_value then null; end;
- result:=intracom.submit(w,sales,gen_random_uuid(),thread_id,v,'transfer',jsonb_build_object('departmentId','ENG','ownerId',eng));v:=v+1;
- assert (select department_id='ENG' and publication_department_id='SALES' and reference_no=ref and owner_id=eng and not pinned and waiting_since is null from intracom.thread where id=thread_id);
+ result:=intracom.submit(w,sales,gen_random_uuid(),fixture_thread_id,v,'transfer',jsonb_build_object('departmentId','ENG','ownerId',eng));v:=v+1;
+ assert (select department_id='ENG' and publication_department_id='SALES' and reference_no=ref and owner_id=eng and not pinned and waiting_since is null from intracom.thread where id=fixture_thread_id);
  begin
-   perform intracom.submit(w,sales,gen_random_uuid(),thread_id,v,'transfer','{"departmentId":"HR"}');
+   perform intracom.submit(w,sales,gen_random_uuid(),fixture_thread_id,v,'transfer','{"departmentId":"HR"}');
    raise exception 'Cross-audience transfer accepted';
  exception when invalid_parameter_value then null; end;
  result:=intracom.submit(w,hr,gen_random_uuid(),null,null,'create','{"departmentId":"HR","type":"Topic","title":"Private fixture","body":"Private fixture only"}');
  hr_thread:=(result->>'threadId')::uuid;
  begin
-   perform intracom.submit(w,eng,gen_random_uuid(),thread_id,v,'close',jsonb_build_object('outcome','Duplicate','summary','Wrong audience','duplicateThreadId',hr_thread));
+   perform intracom.submit(w,eng,gen_random_uuid(),fixture_thread_id,v,'close',jsonb_build_object('outcome','Duplicate','summary','Wrong audience','duplicateThreadId',hr_thread));
    raise exception 'Cross-audience duplicate accepted';
  exception when invalid_parameter_value then null; end;
  begin
-   perform intracom.submit(w,eng,gen_random_uuid(),thread_id,v,'close',jsonb_build_object('outcome','Resolved','summary','Done','creditedId',sales));
+   perform intracom.submit(w,eng,gen_random_uuid(),fixture_thread_id,v,'close',jsonb_build_object('outcome','Resolved','summary','Done','creditedId',sales));
    raise exception 'Unexplained credit override accepted';
  exception when invalid_parameter_value then null; end;
- result:=intracom.submit(w,eng,gen_random_uuid(),thread_id,v,'request-close','{"outcome":"Resolved","summary":"Ready to close"}');v:=v+1;
+ result:=intracom.submit(w,eng,gen_random_uuid(),fixture_thread_id,v,'request-close','{"outcome":"Resolved","summary":"Ready to close"}');v:=v+1;
  assert result->>'status'='Open';
- result:=intracom.submit(w,eng,gen_random_uuid(),thread_id,v,'close','{"outcome":"Resolved","summary":"First resolution"}');v:=v+1;
+ result:=intracom.submit(w,eng,gen_random_uuid(),fixture_thread_id,v,'close','{"outcome":"Resolved","summary":"First resolution"}');v:=v+1;
  assert result->>'status'='Closed';
  begin
-   perform intracom.submit(w,sales,gen_random_uuid(),thread_id,v,'reply','{"body":"Late reply"}');
+   perform intracom.submit(w,sales,gen_random_uuid(),fixture_thread_id,v,'reply','{"body":"Late reply"}');
    raise exception 'Closed reply accepted';
  exception when invalid_parameter_value then null; end;
- result:=intracom.submit(w,sales,gen_random_uuid(),thread_id,v,'request-reopen','{"reason":"Review follow-up"}');v:=v+1;
+ result:=intracom.submit(w,sales,gen_random_uuid(),fixture_thread_id,v,'request-reopen','{"reason":"Review follow-up"}');v:=v+1;
  assert result->>'status'='Closed';
- result:=intracom.submit(w,eng,gen_random_uuid(),thread_id,v,'reopen','{"reason":"Review follow-up"}');v:=v+1;
+ result:=intracom.submit(w,eng,gen_random_uuid(),fixture_thread_id,v,'reopen','{"reason":"Review follow-up"}');v:=v+1;
  assert result->>'status'='Open';
- result:=intracom.submit(w,eng,gen_random_uuid(),thread_id,v,'close','{"outcome":"Resolved","summary":"Second resolution"}');v:=v+1;
- assert (select count(*)=2 from intracom.resolution r where r.thread_id=thread_id and r.credited_id=eng);
- assert (select count(*)=v from intracom.thread_event e where e.thread_id=thread_id);
- assert (select count(*)=2 from intracom.reply r where r.thread_id=thread_id);
- assert (select author_snapshot->>'company'='WASS' and author_snapshot->>'office' is null from intracom.thread where id=thread_id);
+ result:=intracom.submit(w,eng,gen_random_uuid(),fixture_thread_id,v,'close','{"outcome":"Resolved","summary":"Second resolution"}');v:=v+1;
+ assert (select count(*)=2 from intracom.resolution r where r.thread_id=fixture_thread_id and r.credited_id=eng);
+ assert (select count(*)=v from intracom.thread_event e where e.thread_id=fixture_thread_id);
+ assert (select count(*)=2 from intracom.reply r where r.thread_id=fixture_thread_id);
+ assert (select author_snapshot->>'company'='WASS' and author_snapshot->>'office' is null from intracom.thread where id=fixture_thread_id);
  begin
-   perform intracom.submit(w2,foreign_user,gen_random_uuid(),thread_id,v,'reopen','{"reason":"Wrong workspace"}');
+   perform intracom.submit(w2,foreign_user,gen_random_uuid(),fixture_thread_id,v,'reopen','{"reason":"Wrong workspace"}');
    raise exception 'Cross-workspace thread mutation accepted';
  exception when no_data_found then null; end;
  -- Independent connections use these fresh threads for concurrency testing.
