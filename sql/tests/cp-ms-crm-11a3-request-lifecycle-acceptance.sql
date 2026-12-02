@@ -41,6 +41,9 @@ begin
  ));
  request_id:=created->>'id';
  if request_id is null or created->>'version'<>'1' then raise exception 'Request creation failed'; end if;
+ comment:=public.material_request_hub_add_update(w,request_id,'Requestor initial comment');
+ attachment:=public.material_request_hub_register_attachment(w,request_id,null,
+  w::text||'/'||request_id||'/requestor-proof.pdf','requestor-proof.pdf','application/pdf',90);
 
  updated:=public.material_request_hub_update_request(w,request_id,jsonb_build_object('name','CP-MS-CRM-11A.3 edited fixture'),1);
  if updated->>'version'<>'2' then raise exception 'Requestor edit did not advance version'; end if;
@@ -52,6 +55,11 @@ begin
  end;
 
  perform set_config('test.actor',approver_id::text,true);
+ begin
+  perform public.material_request_hub_create_request(w,jsonb_build_object('name','Approver cannot create'));
+  raise exception 'Approver create unexpectedly succeeded';
+ exception when sqlstate '42501' then null;
+ end;
  comment:=public.material_request_hub_add_update(w,request_id,'Approver review comment');
  if comment->>'text_body'<>'Approver review comment' then raise exception 'Approver comment failed'; end if;
  attachment:=public.material_request_hub_register_attachment(w,request_id,null,
@@ -60,8 +68,18 @@ begin
 
  approved:=public.material_request_hub_approve_request(w,request_id,2);
  if approved->>'version'<>'3' or approved->>'approvalStatus' not like '%Approved%' then raise exception 'Approval failed'; end if;
-
+ perform set_config('test.actor',requestor_id::text,true);
+ begin
+  perform public.material_request_hub_release_request(w,request_id,3);
+  raise exception 'Requestor release unexpectedly succeeded';
+ exception when sqlstate '42501' then null;
+ end;
  perform set_config('test.actor',warehouse_id::text,true);
+ begin
+  perform public.material_request_hub_approve_request(w,request_id,3);
+  raise exception 'Warehouse approval unexpectedly succeeded';
+ exception when sqlstate '42501' then null;
+ end;
  comment:=public.material_request_hub_add_update(w,request_id,'Warehouse review comment');
  attachment:=public.material_request_hub_register_attachment(w,request_id,null,
   w::text||'/'||request_id||'/warehouse-proof.pdf','warehouse-proof.pdf','application/pdf',120);
@@ -80,6 +98,11 @@ begin
  perform set_config('test.actor',requestor_id::text,true);
  rejected:=public.material_request_hub_create_request(w,jsonb_build_object('name','Rejected request fixture','requestedQty',1));
  second_id:=rejected->>'id';
+ begin
+  perform public.material_request_hub_approve_request(w,second_id,1);
+  raise exception 'Requestor approval unexpectedly succeeded';
+ exception when sqlstate '42501' then null;
+ end;
  perform set_config('test.actor',approver_id::text,true);
  rejected:=public.material_request_hub_reject_request(w,second_id,'Missing supporting specification',1);
  if rejected->>'approvalStatus' not like '%Rejected%' or rejected->>'version'<>'2' then raise exception 'Rejection failed'; end if;
@@ -92,6 +115,9 @@ begin
  third_id:=created->>'id';
  updated:=public.material_request_hub_update_request(w,second_id,jsonb_build_object('name','Admin corrected another request'),3);
  if updated->>'version'<>'4' then raise exception 'Administrator could not edit request'; end if;
+ approved:=public.material_request_hub_approve_request(w,third_id,1);
+ released:=public.material_request_hub_release_request(w,third_id,2);
+ if approved->>'version'<>'2' or released->>'version'<>'3' then raise exception 'Administrator lifecycle actions failed'; end if;
 
  perform set_config('test.actor',viewer_id::text,true);
  bootstrap:=public.material_request_hub_bootstrap(w);
