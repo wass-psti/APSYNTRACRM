@@ -72,8 +72,10 @@ jobs:
           PGDATABASE: postgres
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq postgresql-client
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
           psql -v ON_ERROR_STOP=1 \
             -f sql/tests/cp-ms-crm-11a3-request-lifecycle-setup.sql \
             -f supabase/migrations/20261005003141_material_request_hub_workspace_integration.sql \
