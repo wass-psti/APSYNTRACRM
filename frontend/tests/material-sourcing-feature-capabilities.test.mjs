@@ -64,6 +64,7 @@ test('invalid or incomplete signed role projections fail closed for optional act
   {role:'ADMIN',capabilities:['view','invented'],boardView:true,boardEdit:true},
   {role:'ADMIN',capabilities:['view','view'],boardView:true,boardEdit:true},
   {role:'ADMIN',capabilities:['view'],boardView:'yes',boardEdit:true},
+  {role:'ADMIN',capabilities:['view'],boardView:false,boardEdit:true},
   {role:'ADMIN',capabilities:null,boardView:true,boardEdit:true}
  ]){
   const features=projectMaterialSourcingFeatures(input);
