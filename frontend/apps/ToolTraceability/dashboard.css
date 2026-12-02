@@ -15,7 +15,8 @@
 
 /* Native management dialog is hosted outside hidden workspace panels. */
 .ttr-dialog-host{display:contents;--ttr-bg:var(--surface-color,#fff);--ttr-card:var(--card-color,#f8fafc);--ttr-border:var(--border-color,#d6dce4);--ttr-text:var(--text-color,#18212b);--ttr-muted:#526171;--ttr-accent:#b91c44;color:var(--ttr-text);font:inherit}
-.ttr-dialog-host[data-theme="dark"]{--ttr-bg:#080b0d;--ttr-card:#101518;--ttr-border:#30383d;--ttr-text:#e3e7eb;--ttr-muted:#a2abb5;--ttr-accent:#fb7185;color-scheme:dark}
+.ttr-dialog-host[data-theme="dark"]{--ttr-bg:var(--crm-dark-surface,#242832);--ttr-card:var(--crm-dark-raised,#2c313d);--ttr-border:var(--crm-dark-border,#495365);--ttr-text:var(--crm-dark-text,#edf0f7);--ttr-muted:var(--crm-dark-muted,#bec8d9);--ttr-accent:var(--crm-dark-accent,#9ea8ff);color-scheme:dark}
+.ttr-dialog-host .ttr-management{background:var(--ttr-bg);color:var(--ttr-text);border:1px solid var(--ttr-border)}
 .ttr-dialog-host button,.ttr-dialog-host input,.ttr-dialog-host select,.ttr-dialog-host textarea{font:inherit;color:var(--ttr-text);background:var(--ttr-card);border:1px solid var(--ttr-border);border-radius:6px;padding:8px;min-width:0}
 .ttr-dialog-host button{cursor:pointer;min-height:36px;font-size:.83rem}
 .ttr-dialog-host button:disabled{opacity:.5;cursor:not-allowed}
@@ -28,4 +29,4 @@
 
 /* Match the CRM's actual persisted appearance attribute for the native app and its body-level dialog host. */
 html[data-aps-monday-theme="dark"] .tool-traceability,
-html[data-aps-monday-theme="dark"] .ttr-dialog-host{--ttr-bg:#080b0d;--ttr-card:#101518;--ttr-border:#30383d;--ttr-text:#e3e7eb;--ttr-muted:#a2abb5;--ttr-accent:#fb7185;color-scheme:dark}
+html[data-aps-monday-theme="dark"] .ttr-dialog-host{--ttr-bg:var(--crm-dark-surface,#242832);--ttr-card:var(--crm-dark-raised,#2c313d);--ttr-border:var(--crm-dark-border,#495365);--ttr-text:var(--crm-dark-text,#edf0f7);--ttr-muted:var(--crm-dark-muted,#bec8d9);--ttr-accent:var(--crm-dark-accent,#9ea8ff);color-scheme:dark}
