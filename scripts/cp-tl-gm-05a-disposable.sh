@@ -26,15 +26,15 @@ for file in \
  supabase/migrations/20261119073346_tradelink_user_draft_creation.sql \
  supabase/migrations/20261119073608_tradelink_document_read_policy_consolidation.sql \
  supabase/migrations/20261119085430_cp_tl_create_new_02_user_board_projection_insert.sql \
+ supabase/migrations/20261123080322_cp_tl_document_identity_order_01.sql \
+ supabase/migrations/20261123103806_cp_tl_document_bulk_actions.sql \
+ supabase/migrations/20261125071129_cp_tl_document_creator_identification_01.sql \
  sql/tests/cp-tl-gm-approval-02-legacy-pending-fixture.sql \
  sql/candidates/cp-tl-gm-approval-02-policy.sql \
  sql/candidates/cp-tl-gm-approval-02-review.sql \
  sql/candidates/cp-tl-gm-approval-02-history.sql \
  sql/candidates/cp-tl-gm-approval-02-save.sql \
  sql/tests/cp-tl-create-new-02-user-six-module-disposable.sql \
- supabase/migrations/20261123080322_cp_tl_document_identity_order_01.sql \
- supabase/migrations/20261123103806_cp_tl_document_bulk_actions.sql \
- supabase/migrations/20261125071129_cp_tl_document_creator_identification_01.sql \
  sql/candidates/cp-tl-gm-approval-02-list.sql \
  sql/tests/cp-tl-gm-approval-02-policy-disposable.sql; do
  echo "== $file =="
