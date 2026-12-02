@@ -223,6 +223,13 @@ const BOARD_MUTATION_RPC=new Set([
 
 // Domain writes outside the board data model must not flush unrelated board
 // snapshots or publish board mutation broadcasts.
+const DOMAIN_MUTATION_RPC=new Set([
+ 'material_request_hub_create_request','material_request_hub_update_request',
+ 'material_request_hub_approve_request','material_request_hub_reject_request',
+ 'material_request_hub_release_request','material_request_hub_add_update',
+ 'material_request_hub_register_attachment'
+]);
+
 const NON_BOARD_DOMAIN_RPC=new Set([
  'fm1_service_status_v1','fm1_list_tickets_v1','fm1_ticket_detail_v1',
  'fm1_create_ticket_v1','fm1_transition_ticket_v1','fm1_record_milestone_v1',
@@ -411,7 +418,8 @@ export class DomainApi {
  }
  rpc(name,args={},options={}){
    if(!/^[a-z][a-z0-9_]+$/.test(name))throw new ApiError('Invalid operation.');
-   const mutates=BOARD_MUTATION_RPC.has(name);
+   const boardMutates=BOARD_MUTATION_RPC.has(name);
+   const mutates=boardMutates||DOMAIN_MUTATION_RPC.has(name);
    const knownRead=BOARD_READ_RPC.has(name);
    // Unknown calls may mutate: preserve the original fail-closed behavior.
    if(!mutates&&!knownRead&&!NON_BOARD_DOMAIN_RPC.has(name))this.invalidateBoardCache();
@@ -438,13 +446,14 @@ export class DomainApi {
    return Promise.resolve(request).then(result=>{
     // Commit-time invalidation avoids evicting valid snapshots on denied writes.
     // A missing board identifier invalidates all boards rather than guessing.
-    const boardId=validUuid(args?.p_board_id)?args.p_board_id:null;
-    this.invalidateBoardCache(boardId);
-    try{
-     const revision=typeof result?.board?.updated_at==='string'?
-      result.board.updated_at:null;
-     this.onBoardMutation?.({boardId,revision});
-    }catch{/* A cross-tab hint must never affect a signed mutation receipt. */}
+    if(boardMutates){
+     const boardId=validUuid(args?.p_board_id)?args.p_board_id:null;
+     this.invalidateBoardCache(boardId);
+     try{
+      const revision=typeof result?.board?.updated_at==='string'?result.board.updated_at:null;
+      this.onBoardMutation?.({boardId,revision});
+     }catch{/* A cross-tab hint must never affect a signed mutation receipt. */}
+    }
     return result;
    });
  }
