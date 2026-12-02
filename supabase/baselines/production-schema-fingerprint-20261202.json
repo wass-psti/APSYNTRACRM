@@ -7,12 +7,17 @@
     "region": "ap-southeast-2"
   },
   "source": {
-    "method": "Read-only pg_catalog introspection using supabase/tests/m45-replay/schema-fingerprint.sql; includes non-internal auth triggers; excludes only managed diagnostic extensions hypopg and index_advisor after confirming zero dependencies from public/private/agt/dda.",
+    "method": "Read-only pg_catalog reconstruction across all nine application-owned schemas (public, private, agt, dda, toolbox_private, pdl_booking, watchdog_board, huly_rewrite, wm_internal); full object identities and definition hashes; includes non-internal auth triggers; tracks installed extensions separately; excludes only hypopg and index_advisor after confirming zero dependencies from application schemas.",
     "schemas": [
-      "public",
-      "private",
       "agt",
-      "dda"
+      "dda",
+      "huly_rewrite",
+      "pdl_booking",
+      "private",
+      "public",
+      "toolbox_private",
+      "watchdog_board",
+      "wm_internal"
     ]
   },
   "scope": {
@@ -24,7 +29,30 @@
       "hypopg",
       "index_advisor"
     ],
-    "environment_extension_application_dependency_count": 0
+    "environment_extension_application_dependency_count": 0,
+    "application_schemas": [
+      "agt",
+      "dda",
+      "huly_rewrite",
+      "pdl_booking",
+      "private",
+      "public",
+      "toolbox_private",
+      "watchdog_board",
+      "wm_internal"
+    ],
+    "platform_managed_schemas_excluded": [
+      "auth (except non-internal triggers)",
+      "storage",
+      "realtime",
+      "extensions (extension members represented by extension records)",
+      "graphql",
+      "graphql_public",
+      "vault",
+      "cron",
+      "supabase_migrations",
+      "supabase_functions"
+    ]
   },
   "migration_ledger": {
     "count": 385,
@@ -34,23 +62,28 @@
   },
   "fingerprint": {
     "totals": {
-      "index": 552,
-      "column": 2283,
-      "policy": 108,
-      "schema": 4,
-      "routine": 890,
-      "trigger": 116,
-      "relation": 292,
-      "sequence": 33,
+      "index": 608,
+      "column": 2500,
+      "policy": 123,
+      "schema": 9,
+      "routine": 918,
+      "trigger": 119,
+      "relation": 318,
+      "sequence": 35,
       "extension": 8,
-      "constraint": 1351,
+      "constraint": 1477,
       "default_privilege": 6
     },
     "schemas": [
       "agt",
       "dda",
+      "huly_rewrite",
+      "pdl_booking",
       "private",
-      "public"
+      "public",
+      "toolbox_private",
+      "watchdog_board",
+      "wm_internal"
     ],
     "fingerprints": [
       {
@@ -66,19 +99,43 @@
         "category": "column"
       },
       {
-        "md5": "527fc7edbe2a87ae07d86e3d2f497c88",
+        "md5": "239b773a0946fbc98fe849fd85adcb47",
+        "count": 19,
+        "schema": "huly_rewrite",
+        "category": "column"
+      },
+      {
+        "md5": "cc8f1a8a38b77406c30edfead049151c",
+        "count": 78,
+        "schema": "pdl_booking",
+        "category": "column"
+      },
+      {
+        "md5": "5dcef178fed817d9f8a7f867bda0f079",
         "count": 672,
         "schema": "private",
         "category": "column"
       },
       {
-        "md5": "883922f9873d382d0203307f3bacb2bb",
+        "md5": "c7b974fd4d349e0b51d51e34c06dfa07",
         "count": 1257,
         "schema": "public",
         "category": "column"
       },
       {
-        "md5": "babb45ad6ca488311abb94434961d293",
+        "md5": "02775fbcabc5c0a290a630e7932043cc",
+        "count": 21,
+        "schema": "toolbox_private",
+        "category": "column"
+      },
+      {
+        "md5": "18f5e10ec913a97db56e05598a4097c2",
+        "count": 99,
+        "schema": "watchdog_board",
+        "category": "column"
+      },
+      {
+        "md5": "67495a1bc1b30533487c44d45cf6e1ce",
         "count": 183,
         "schema": "agt",
         "category": "constraint"
@@ -90,15 +147,39 @@
         "category": "constraint"
       },
       {
-        "md5": "5d4ac69d6d0277dd701276a903aaab81",
+        "md5": "d0ccd6c05b6bfb55af03da652cf6acd1",
+        "count": 10,
+        "schema": "huly_rewrite",
+        "category": "constraint"
+      },
+      {
+        "md5": "1a007cbb7e6a239aca1a841eee062bcb",
+        "count": 46,
+        "schema": "pdl_booking",
+        "category": "constraint"
+      },
+      {
+        "md5": "a1b3105609c8b8cef24ae26033cc1730",
         "count": 446,
         "schema": "private",
         "category": "constraint"
       },
       {
-        "md5": "69eb2df91b4bf7859fd7ba529bd14c72",
+        "md5": "f2846702e4cce681c6184a6dbc075864",
         "count": 688,
         "schema": "public",
+        "category": "constraint"
+      },
+      {
+        "md5": "191bee6309b2561593d648beea9b6c1e",
+        "count": 9,
+        "schema": "toolbox_private",
+        "category": "constraint"
+      },
+      {
+        "md5": "09dc8f15a37b605e1d3389899e63b6e7",
+        "count": 61,
+        "schema": "watchdog_board",
         "category": "constraint"
       },
       {
@@ -144,6 +225,18 @@
         "category": "index"
       },
       {
+        "md5": "ea0596cfe63cdfdecab57778ca5c0659",
+        "count": 5,
+        "schema": "huly_rewrite",
+        "category": "index"
+      },
+      {
+        "md5": "c8f45d8af57149696ca4232658b536a4",
+        "count": 21,
+        "schema": "pdl_booking",
+        "category": "index"
+      },
+      {
         "md5": "f552a98c26b62078b82b7d5a67741fd3",
         "count": 153,
         "schema": "private",
@@ -156,9 +249,33 @@
         "category": "index"
       },
       {
-        "md5": "2f66ac23a711cd1f9c9b4d6d21e5786a",
+        "md5": "d413f88f4df094660c3fa82a804b7670",
+        "count": 4,
+        "schema": "toolbox_private",
+        "category": "index"
+      },
+      {
+        "md5": "07fce5fd3fcdefa2333db880e56913f0",
+        "count": 26,
+        "schema": "watchdog_board",
+        "category": "index"
+      },
+      {
+        "md5": "d59a5cf1974f7fb1adb183908b99d4a9",
+        "count": 5,
+        "schema": "huly_rewrite",
+        "category": "policy"
+      },
+      {
+        "md5": "99363d98b6f4b9fb86cdecd83e4d5b5e",
         "count": 108,
         "schema": "public",
+        "category": "policy"
+      },
+      {
+        "md5": "594615dc332af5bce72a1ee2b3333d84",
+        "count": 10,
+        "schema": "watchdog_board",
         "category": "policy"
       },
       {
@@ -174,6 +291,18 @@
         "category": "relation"
       },
       {
+        "md5": "0d1b7c7b1622e1b0cf6d9413037bf9a6",
+        "count": 3,
+        "schema": "huly_rewrite",
+        "category": "relation"
+      },
+      {
+        "md5": "963c729b11522e0a49a06b426c150f22",
+        "count": 10,
+        "schema": "pdl_booking",
+        "category": "relation"
+      },
+      {
         "md5": "9aa015530c04ac2e728034ed7940239e",
         "count": 87,
         "schema": "private",
@@ -186,27 +315,63 @@
         "category": "relation"
       },
       {
-        "md5": "043e088455ad62ace117d957e23a9bd5",
+        "md5": "39cb14da0383c81765f5e8995cc7eb3b",
+        "count": 2,
+        "schema": "toolbox_private",
+        "category": "relation"
+      },
+      {
+        "md5": "9f954fd9d72a2cb610d89a34be8169ac",
+        "count": 11,
+        "schema": "watchdog_board",
+        "category": "relation"
+      },
+      {
+        "md5": "ac9cc7928b805667cfec8721915bf559",
         "count": 59,
         "schema": "agt",
         "category": "routine"
       },
       {
-        "md5": "8255dbcd6b516c5588b92809c5fdcb78",
+        "md5": "2a4e3eee4fb38f922828b6476523d49e",
         "count": 9,
         "schema": "dda",
         "category": "routine"
       },
       {
-        "md5": "befaa67d216138f9d78aca2ed3f206bf",
+        "md5": "09f6db5f18a2c972ffaecb9788751282",
+        "count": 3,
+        "schema": "huly_rewrite",
+        "category": "routine"
+      },
+      {
+        "md5": "d2c0d7e0ba04dec25a96810a4f591c5e",
+        "count": 9,
+        "schema": "pdl_booking",
+        "category": "routine"
+      },
+      {
+        "md5": "fa393ff4129531b1677feecedb351412",
         "count": 260,
         "schema": "private",
         "category": "routine"
       },
       {
-        "md5": "5b2a35b02a1cfb87c66e5adaf65c3c21",
+        "md5": "dae7efbe1c45557af43bf2af9694a60b",
         "count": 562,
         "schema": "public",
+        "category": "routine"
+      },
+      {
+        "md5": "730272ab813af4ad5b93c9f2e20ae9cc",
+        "count": 15,
+        "schema": "toolbox_private",
+        "category": "routine"
+      },
+      {
+        "md5": "b1efbc9f49f13e3df79ccc4d24750dde",
+        "count": 1,
+        "schema": "wm_internal",
         "category": "routine"
       },
       {
@@ -222,6 +387,18 @@
         "category": "schema"
       },
       {
+        "md5": "d5464f5e89ba263a4df9f94b08b6223f",
+        "count": 1,
+        "schema": "huly_rewrite",
+        "category": "schema"
+      },
+      {
+        "md5": "e9ac40e187b6954362936b952028a0a8",
+        "count": 1,
+        "schema": "pdl_booking",
+        "category": "schema"
+      },
+      {
         "md5": "20ac92c444ddbdea65330de3ed54f4bb",
         "count": 1,
         "schema": "private",
@@ -234,9 +411,33 @@
         "category": "schema"
       },
       {
+        "md5": "3e23e67a65941dbdeb20d5cb27316091",
+        "count": 1,
+        "schema": "toolbox_private",
+        "category": "schema"
+      },
+      {
+        "md5": "64b37726ab348a15dcec11c9f52a2216",
+        "count": 1,
+        "schema": "watchdog_board",
+        "category": "schema"
+      },
+      {
+        "md5": "1a58fa692387a475401bd34f0db93972",
+        "count": 1,
+        "schema": "wm_internal",
+        "category": "schema"
+      },
+      {
         "md5": "25a2c85226cfb4627464117f0b7272b8",
         "count": 8,
         "schema": "agt",
+        "category": "sequence"
+      },
+      {
+        "md5": "5ef41b9183ffdc0f5d224df1f770f3d5",
+        "count": 1,
+        "schema": "huly_rewrite",
         "category": "sequence"
       },
       {
@@ -252,6 +453,12 @@
         "category": "sequence"
       },
       {
+        "md5": "8caf9f1faae5e0c59fbec8fc4f2cbd62",
+        "count": 1,
+        "schema": "watchdog_board",
+        "category": "sequence"
+      },
+      {
         "md5": "d2effe962eec2135c4738a5222661e73",
         "count": 11,
         "schema": "agt",
@@ -264,13 +471,19 @@
         "category": "trigger"
       },
       {
-        "md5": "7964846a1a89925a7d9971fa682e3e92",
+        "md5": "9637be2f76de98d492929c5ea035334b",
+        "count": 3,
+        "schema": "huly_rewrite",
+        "category": "trigger"
+      },
+      {
+        "md5": "8ef5b5ce5a7f237c6a2fc82719e40025",
         "count": 39,
         "schema": "private",
         "category": "trigger"
       },
       {
-        "md5": "cc33577ff490f1f178acf8c4bacd06c6",
+        "md5": "8c9a33139834357a84cd64a4025b111d",
         "count": 64,
         "schema": "public",
         "category": "trigger"
