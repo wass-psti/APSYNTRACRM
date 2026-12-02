@@ -25,6 +25,7 @@ same_asset /APSYNTRACRM/ index.html 200
 # Verify the actual not-found fallback; direct /404.html is normalized by auto-trailing-slash.
 same_asset /APSYNTRACRM/__cf_missing_root_route 404.html 404
 same_asset /APSYNTRACRM/frontend/app.js frontend/app.js 200
+same_asset /APSYNTRACRM/frontend/mobile-home.js frontend/mobile-home.js 200
 # The retired Pages-only service worker must never be registered or published on Cloudflare.
 test "$(request -o /dev/null -w '%{http_code}' "$base/APSYNTRACRM/service-worker.js")" = 404
 # CP-NATIVE-ACCESS-SPLIT-02B: verify the access and role-management module bytes.

@@ -13,7 +13,7 @@ test('mobile shell loads after existing frontend scripts and built styles', () =
   assert.equal((entry.match(/<link rel="stylesheet"/g) || []).length, 1);
   assert.ok(entry.includes('frontend/mobile-home.css'));
   assert.match(entry, /apsyntra-styles\.bundle\.css\?v=cp-mobile-workspace-switch-01/);
-  assert.match(entry, /mobile-home\.js\?v=cp-mobile-workspace-switch-01/);
+  assert.match(entry, /mobile-home\.js\?v=cp-mobile-workspace-switch-01-account-03-worktracer-portal-01/);
   assert.ok(css.includes('APSYNTRA CRM mobile home / immersive application routes'));
   assert.ok(entry.indexOf('frontend/mobile-home.js') > entry.indexOf('frontend/monday-inspired-ui.js'));
   assert.ok(entry.indexOf('frontend/mobile-home.js') > entry.indexOf('frontend/app.js'));
