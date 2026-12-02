@@ -70,3 +70,20 @@ test('comments and attachment registration use existing RPC contracts',async()=>
  assert.equal(calls[0][0],'material_request_hub_add_update');
  assert.equal(calls[1][0],'material_request_hub_register_attachment');
 });
+
+test('unified feature projection controls request actions rather than a second role map',()=>{
+ const projected={canViewMaterials:true,canCreateRequests:false,canEditRequests:false,canApproveRequests:false,canRejectRequests:false,canReleaseRequests:false,canComment:false,canAttach:false};
+ const capabilities=requestLifecycleCapabilities('ADMIN',projected);
+ assert.equal(capabilities.canView,true);
+ assert.equal(capabilities.canCreate,false);
+ assert.equal(capabilities.canApprove,false);
+ assert.equal(capabilities.canAttach,false);
+});
+test('queue reads use the existing release and request groups',async()=>{
+ const calls=[];const api={rpc:async(name,args)=>{calls.push([name,args]);return {items:[],cursor:null};}};
+ const warehouse=createRequestLifecycleClient({api,workspaceId,userId,role:'WAREHOUSE'});
+ const approver=createRequestLifecycleClient({api,workspaceId,userId,role:'APPROVER'});
+ await warehouse.list({view:'queue'});await approver.list({view:'queue'});
+ assert.equal(calls[0][1].p_where.group.release_queue,true);
+ assert.equal(calls[1][1].p_where.group.request_queue,true);
+});
