@@ -609,7 +609,7 @@ test('global search can reveal the exact authorized OT request without restoring
  assert.equal((html.match(/aria-label="Selected overtime request"/g)||[]).length,1);
  assert.match(html,/&lt;b&gt;Selected signed reason&lt;\/b&gt;/);
  assert.doesNotMatch(html,/<b>Selected signed reason<\/b>|<summary>View<\/summary>/);
- assert.doesNotMatch(html,/>Unselected signed reason</);
+ assert.match(html,/class="tt-ot-reference-reason"><small>Reason<\/small><span>Unselected signed reason<\/span><\/div>/);
  assert.doesNotMatch(renderTimeTrackerOvertime({requests:[second],expandedRequestIds:['target'],now}),/aria-label="Selected overtime request"/);
 });
 
@@ -659,8 +659,8 @@ test('OT table preserves the submitted reason in its own column before Requested
  }
  assert.ok(html.includes('class="tt-ot-reference-reason"><small>Reason</small><span>&lt;b&gt;Urgent site inspection&lt;/b&gt; &amp; equipment follow-up</span></div>'));
  assert.doesNotMatch(html,/<b>Urgent site inspection/);
- assert.match(html,/class="tt-ot-reference-filer"/);
- assert.match(html,/class="tt-ot-reference-reviewer"/);
+ assert.match(html,/class="[^"]*\btt-ot-reference-filer\b[^"]*"/);
+ assert.match(html,/class="[^"]*\btt-ot-reference-reviewer\b[^"]*"/);
  const missingReason=renderTimeTrackerOvertime({requests:[{...rows[0],task:''}],now});
  assert.ok(missingReason.includes('class="tt-ot-reference-reason"><small>Reason</small><span>—</span></div>'));
 });
