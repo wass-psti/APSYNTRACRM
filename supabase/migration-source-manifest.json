@@ -2655,6 +2655,27 @@
       "sha256": "b9b1abe4b39155692ec7eac16a0f6174cdd9b306e612ca2a64d8622fe9b756a0"
     },
     {
+      "version": "20261201174302",
+      "name": "cp_ee_crm_03_scoring",
+      "file": "20261201174302_cp_ee_crm_03_scoring.sql",
+      "bytes": 2709,
+      "sha256": "c1c7fba58943acee3288675ded4a711c9264a2d7e83deda6a89a0cc342600a6b"
+    },
+    {
+      "version": "20261201174314",
+      "name": "cp_ee_crm_03_versioned_persistence",
+      "file": "20261201174314_cp_ee_crm_03_versioned_persistence.sql",
+      "bytes": 29028,
+      "sha256": "9454c19288694722a53e082468460d97445f4393a38f0147ac0bf4c6853cbdac"
+    },
+    {
+      "version": "20261201174323",
+      "name": "cp_ee_crm_03_period_seed",
+      "file": "20261201174323_cp_ee_crm_03_period_seed.sql",
+      "bytes": 726,
+      "sha256": "3c0fbc1bdca0b799947e26cc4a8824e97cd34b774f9e949adc4c2142b43b0fdf"
+    },
+    {
       "version": "20261201210000",
       "name": "cp_lrm_01_native_leave_foundation",
       "file": "20261201210000_cp_lrm_01_native_leave_foundation.sql",
