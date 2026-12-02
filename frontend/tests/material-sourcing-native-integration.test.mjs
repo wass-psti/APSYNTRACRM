@@ -57,7 +57,7 @@ test('production entry connects native screen and keeps existing route and handl
  assert.match(app,/createMaterialSourcingAtomic\(/);assert.match(app,/readMaterialBoardItemTasks\(/);
  assert.equal((index.match(/<link rel="stylesheet"/g)||[]).length,1);
  assert.match(app,/ensureNativeMaterialSourcingStyles\(document\)/);
- assert.match(index,/frontend\/app\.js\?v=[^"]*cp-ms-crm-11a2/);
+ assert.match(index,/frontend\/app\.js\?v=[^"]*cp-ms-crm-11a3/);
 });
 
 test('native module graph stays within the shipped frontend tree; CP02 compatibility export remains identical',async()=>{
