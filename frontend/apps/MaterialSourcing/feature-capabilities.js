@@ -15,7 +15,9 @@ export function projectMaterialSourcingFeatures({role,capabilities,boardView=fal
   role:null,capabilities:Object.freeze([]),canViewMaterials:false,canOpenAddMaterial:false,
   canCreateMaterial:false,canImportMaterials:false,canBatchOperations:false,
   canArchiveRestore:false,canViewCommercial:false,canViewProcurement:false,
-  canViewSupplierReferences:false
+  canViewSupplierReferences:false,canCreateRequests:false,canEditRequests:false,
+  canApproveRequests:false,canRejectRequests:false,canReleaseRequests:false,
+  canComment:false,canAttach:false,canAdministerMRH:false
  });
  const grants=new Set(capabilities);
  const canViewMaterials=grants.has('view');
@@ -32,6 +34,11 @@ export function projectMaterialSourcingFeatures({role,capabilities,boardView=fal
   // Protected commercial and procurement reads retain their existing board VIEW checks.
   canViewCommercial:canViewMaterials&&boardView,
   canViewProcurement:canViewMaterials&&boardView,
-  canViewSupplierReferences:canViewMaterials&&boardView
+  canViewSupplierReferences:canViewMaterials&&boardView,
+  // These are the existing MRH request-workflow capabilities, not board grants.
+  canCreateRequests:grants.has('create'),canEditRequests:grants.has('edit'),
+  canApproveRequests:grants.has('approve'),canRejectRequests:grants.has('reject'),
+  canReleaseRequests:grants.has('release'),canComment:grants.has('comment'),
+  canAttach:grants.has('attach'),canAdministerMRH:grants.has('admin')
  });
 }
