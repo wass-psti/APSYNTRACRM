@@ -233,7 +233,15 @@ const NON_BOARD_DOMAIN_RPC=new Set([
  'order_intake_bind_recipient','order_intake_notification_read','order_intake_record_confirmation',
  'dda_snapshot_v1','dda_submit_v1',
  'employee_evaluation_link_personnel_v1','employee_evaluation_assign_department_v1','employee_evaluation_linked_lifecycle_v1',
- 'tool_traceability_list_tools','tool_traceability_list_requests','tool_traceability_personnel_list_v2','tool_traceability_list_my_requests_v1','tool_traceability_create_request_with_team_v2'
+ 'tool_traceability_list_tools','tool_traceability_list_requests','tool_traceability_personnel_list_v2','tool_traceability_list_my_requests_v1','tool_traceability_create_request_with_team_v2',
+ // Material Request Hub records are a separate domain; their lifecycle writes
+ // must not invalidate unrelated board snapshots or role assignments.
+ 'material_request_hub_bootstrap','material_request_hub_directory',
+ 'material_request_hub_list_requests','material_request_hub_get_request',
+ 'material_request_hub_create_request','material_request_hub_update_request',
+ 'material_request_hub_approve_request','material_request_hub_reject_request',
+ 'material_request_hub_release_request','material_request_hub_add_update',
+ 'material_request_hub_register_attachment'
 ]);
 
 export class DomainApi {
