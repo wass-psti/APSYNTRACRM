@@ -89,6 +89,20 @@ test('forward migration grants only IT time editing, requires reason, and retain
  assert.match(forward,/public\.timetracker_ot_require_scope\(p_board_id\)/);
 });
 
+test('attendance record edits validate department against the live workspace catalog',()=>{
+ const catalogForward=readFileSync(
+  'supabase/migrations/20261202010000_cp_tt_admin_department_catalog_validation.sql','utf8'
+ );
+ assert.match(catalogForward,/CREATE OR REPLACE FUNCTION private\.tt_attendance_admin_apply_patch/);
+ assert.match(catalogForward,/PERFORM private\.tt_department_catalog_init\(p_workspace\)/);
+ assert.match(catalogForward,/FROM private\.tt_department_catalog c/);
+ assert.match(catalogForward,/WHERE c\.workspace_id=p_workspace AND c\.name=v_department/);
+ assert.doesNotMatch(catalogForward,/v_department NOT IN\s*\(/);
+ assert.match(catalogForward,/REVOKE ALL ON FUNCTION private\.tt_attendance_admin_apply_patch\(jsonb,jsonb,uuid,uuid\)/);
+ assert.match(catalogForward,/Selected employee is not active in this TimeTracker workspace/);
+ assert.match(catalogForward,/Attendance work location is invalid/);
+});
+
 test('new forward migration makes the correction note optional while preserving audit and scope',()=>{
  const forward=readFileSync(
   'supabase/migrations/20261120183000_cp_tt_optional_attendance_correction_note.sql','utf8'

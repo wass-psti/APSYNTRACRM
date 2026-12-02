@@ -192,6 +192,7 @@ try {
           clockIn: { timestamp: "2026-11-20T10:05:00.000Z" },
           clockOut: null,
         },
+        departments: [{ name: "Engineering" }, { name: "OJT" }],
       },
     ).patch;
     return {
@@ -894,9 +895,42 @@ try {
     status: "Completed",
     creditedMs: 32400000,
   };
+  const adminDepartments = [
+    {
+      id: "10000000-0000-4000-8000-000000000101",
+      name: "Engineering",
+      assignedCount: 4,
+    },
+    {
+      id: "10000000-0000-4000-8000-000000000102",
+      name: "Information Technology",
+      assignedCount: 3,
+    },
+    {
+      id: "10000000-0000-4000-8000-000000000103",
+      name: "OJT",
+      assignedCount: 0,
+    },
+    {
+      id: "10000000-0000-4000-8000-000000000104",
+      name: "Quality Assurance",
+      assignedCount: 0,
+    },
+  ];
   const adminResult = {
     ...verifiedResult,
-    access: { ...verifiedResult.access, moduleRole: "System Admin" },
+    access: {
+      ...verifiedResult.access,
+      moduleRole: "System Admin",
+      departmentCatalog: {
+        contract: "tt-department-catalog-1",
+        actorId: "20000000-0000-4000-8000-000000000001",
+        workspaceId: "10000000-0000-4000-8000-000000000001",
+        boardId: "30000000-0000-4000-8000-000000000001",
+        revision: 1,
+        departments: adminDepartments,
+      },
+    },
     records: [adminProjectedRecord],
     log: { scope: "AUTHORIZED_WORKSPACE_TEAM", rows: [adminProjectedRecord] },
   };
@@ -1236,6 +1270,7 @@ try {
           recordIds: [record.id],
           records: [record],
           directory,
+          departments: result.access.departmentCatalog.departments,
           revision: 1,
           actorId: "20000000-0000-4000-8000-000000000001",
           workspaceId: "10000000-0000-4000-8000-000000000001",
@@ -1245,6 +1280,20 @@ try {
     { result: adminResult, directory: adminDirectory, record: adminRawRecord },
   );
   await page.getByRole("dialog", { name: "Edit attendance record" }).waitFor();
+  const departmentSelect = page.locator(
+    '#tt-attendance-admin-form select[name="department"]',
+  );
+  const departmentValues = await departmentSelect
+    .locator("option")
+    .evaluateAll((options) => options.map((option) => option.value));
+  assert.deepEqual(
+    departmentValues,
+    adminDepartments.map((department) => department.name),
+  );
+  assert.ok(departmentValues.includes("OJT"));
+  assert.ok(departmentValues.includes("Quality Assurance"));
+  assert.ok(!departmentValues.includes("General Administration"));
+
   for (const selector of [
     '#tt-attendance-admin-form select[name="employeeId"]',
     '#tt-attendance-admin-form select[name="location"]',
@@ -1498,6 +1547,7 @@ try {
           recordIds: [record.id, "50000000-0000-4000-8000-000000000002"],
           records: [record, record],
           directory,
+          departments: result.access.departmentCatalog.departments,
           revision: 1,
           actorId: "20000000-0000-4000-8000-000000000001",
           workspaceId: "10000000-0000-4000-8000-000000000001",
