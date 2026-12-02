@@ -67,6 +67,7 @@ function run(command, args, label, options = {}) {
     shell: false,
     stdio: options.stdio || 'inherit',
     input: options.input,
+    maxBuffer: options.maxBuffer || 64 * 1024 * 1024,
   });
   if (result.error) {
     if (result.error.code === 'ENOENT') fail(command + ' is required for CP-TT-CRM-02A.8.');
