@@ -2,11 +2,11 @@
   "artifact": "APSYNTRACRM production migration ledger",
   "captured_at": "2026-12-02",
   "project_ref": "jtlusodorfnyzgyuewkz",
-  "production_migration_count": 384,
+  "production_migration_count": 385,
   "first_version": "20260917142647",
   "latest_version": "20261202110000",
   "version_set_parity": "verified_exact",
-  "repository_migration_file_count": 384,
+  "repository_migration_file_count": 385,
   "repository_only_versions": [],
   "production_only_versions": [],
   "duplicate_repository_versions": [],
@@ -16,6 +16,8 @@
     "prior_snapshot_latest_version": "20261202000000",
     "prior_snapshot_migration_count": 383,
     "migrations_applied_after_snapshot": [
+      "20261202000000",
+      "20261202010000",
       "20261202110000"
     ],
     "current_schema_comparison_source": "live production catalog fingerprint captured in production-schema-fingerprint-20261202.json"
@@ -1552,6 +1554,10 @@
     {
       "version": "20261202000000",
       "name": "cp_tt_ot_separate_actor_attribution"
+    },
+    {
+      "version": "20261202010000",
+      "name": "cp_tt_admin_department_catalog_validation"
     },
     {
       "version": "20261202110000",

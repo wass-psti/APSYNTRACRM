@@ -87,7 +87,7 @@ export function renderManualAttendanceEditor({editor,busy=false,error='',now=new
   completed&&!historicalReady?
    'Historical attendance service is not verified. Saving is disabled.':
    !completed&&!activeReady?
-    'Regular employee auto clock-out is not active or could not be verified. Today’s active manual clock-in is disabled; past-date corrections remain available.':'';
+    'Automatic clock-out scheduler is not active or could not be verified. Today’s active manual clock-in is disabled; past-date corrections remain available.':'';
  const input=(label,name,type,value,attrs='')=>'<label class="tt-admin-field"><span>'+esc(label)+'</span><input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+attrs+'></label>';
  const employee=d.employeeType&&d.employeeId?d.employeeType+':'+d.employeeId:'';
  const policyText=policy.activeAllowed?
@@ -135,8 +135,8 @@ export function validateManualAttendanceForm(form,editor,now=new Date()){
  const draft=syncManualAttendanceForm(form,now);
  const entry=buildManualAttendanceEntry(draft,{now,roster:editor.roster});
  const capability=editor.capability||{};
- if(entry.employeeType==='regular'&&entry.status==='active'&&capability.activeReady!==true)
-  throw Error('Regular employee auto clock-out is not active. Today’s manual clock-in is unavailable.');
+ if(entry.status==='active'&&capability.activeReady!==true)
+  throw Error('Automatic clock-out scheduler is not active. Today’s manual clock-in is unavailable.');
  if(entry.status==='completed'&&capability.historicalReady!==true)
   throw Error('Historical attendance creation is not available.');
  return entry;

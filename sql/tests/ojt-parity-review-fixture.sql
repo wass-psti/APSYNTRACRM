@@ -13,3 +13,10 @@ CREATE TABLE public.timetracker_ot_requests(
  id uuid,workspace_id uuid,owner_id uuid,ot_date date,duration_minutes integer,reason text,status text,
  submission_source text,ot_policy text,attendance_record_id uuid,attendance_clock_in_at timestamptz,decided_at timestamptz,submitted_at timestamptz
 );
+
+-- Minimal scheduler catalog for the OJT active manual-attendance readiness gate.
+CREATE SCHEMA IF NOT EXISTS cron;
+CREATE TABLE IF NOT EXISTS cron.job(jobname text,active boolean);
+INSERT INTO cron.job(jobname,active)
+SELECT 'tt-ojt-auto-clockout-9h',true
+WHERE NOT EXISTS(SELECT 1 FROM cron.job WHERE jobname='tt-ojt-auto-clockout-9h');

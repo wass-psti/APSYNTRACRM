@@ -31,6 +31,7 @@ test('management dialog is hosted outside the application panel and follows its 
   let disconnected = false;
   const doc = {
     body: null,
+    documentElement: null,
     defaultView: {
       MutationObserver: class {
         constructor(callback) { observerCallback = callback; }
@@ -41,8 +42,9 @@ test('management dialog is hosted outside the application panel and follows its 
     createElement() { return fakeNode(doc); }
   };
   doc.body = fakeNode(doc);
+  doc.documentElement = fakeNode(doc);
+  doc.documentElement.setAttribute('data-aps-monday-theme', 'dark');
   const root = fakeNode(doc);
-  root.setAttribute('data-theme', 'dark');
   const dialog = fakeNode(doc);
   const hiddenApplicationPanel = fakeNode(doc);
   hiddenApplicationPanel.append(root);
@@ -57,7 +59,7 @@ test('management dialog is hosted outside the application panel and follows its 
   assert.equal(dialogHost.getAttribute('data-theme'), 'dark');
   assert.equal(root.children.includes(dialog), false);
 
-  root.setAttribute('data-theme', 'light');
+  doc.documentElement.setAttribute('data-aps-monday-theme', 'light');
   observerCallback();
   assert.equal(dialogHost.getAttribute('data-theme'), 'light');
 

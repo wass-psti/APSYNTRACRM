@@ -1,4 +1,4 @@
-import { createManagement } from './management.js?v=cp-native-access-split-01a';
+import { createManagement } from './management.js?v=cp-crm-role-ui-01a4-theme-01';
 import { CATEGORIES, dashboardMetrics, displayStatus, filterCatalog, newDraft, requestFields, selectPerson, selectTool, validateDraft } from './model.js';
 
 function element(doc, tag, text = '', className = '') {
@@ -21,7 +21,7 @@ export function createToolTraceabilityDialogHost(root, dialog) {
   host.className = 'ttr-dialog-host';
 
   function syncTheme() {
-    const theme = root.getAttribute('data-theme');
+    const theme = doc.documentElement.getAttribute('data-aps-monday-theme');
     if (theme) host.setAttribute('data-theme', theme);
     else host.removeAttribute('data-theme');
   }
@@ -32,7 +32,10 @@ export function createToolTraceabilityDialogHost(root, dialog) {
 
   const Observer = doc.defaultView?.MutationObserver;
   const observer = Observer ? new Observer(syncTheme) : null;
-  observer?.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  observer?.observe(doc.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-aps-monday-theme']
+  });
 
   return {
     dispose() {

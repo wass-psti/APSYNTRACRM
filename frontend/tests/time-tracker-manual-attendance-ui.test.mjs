@@ -100,7 +100,7 @@ test('application routes current-day and historical writes through separate sign
  assert.match(log,/Clock-out basis/);
 });
 
-test('same-day manual clock-in remains disabled when regular scheduler is suspended',()=>{
+test('same-day manual clock-in remains disabled when scheduler is suspended',()=>{
  const html=render({},{capability:{activeReady:false,historicalReady:true,schedulerMode:'suspended'}});
  assert.match(html,/Today’s active manual clock-in is disabled/);
  assert.match(html,/type="submit" class="primary" disabled/);
@@ -116,4 +116,10 @@ test('historical correction is unavailable if the signed historical capability i
  const html=render({date:'2026-11-23',status:'completed'},{capability:{activeReady:true,historicalReady:false,schedulerMode:'active'}});
  assert.match(html,/Historical attendance service is not verified/);
  assert.match(html,/type="submit" class="primary" disabled/);
+});
+
+test('active manual attendance readiness validation also covers OJT identities',()=>{
+ const source=readFileSync(new URL('../apps/TimeTracker/time-tracker-manual-attendance-ui.js',import.meta.url),'utf8');
+ assert.match(source,/if\(entry\.status==='active'&&capability\.activeReady!==true\)/);
+ assert.doesNotMatch(source,/entry\.employeeType==='regular'&&entry\.status==='active'/);
 });

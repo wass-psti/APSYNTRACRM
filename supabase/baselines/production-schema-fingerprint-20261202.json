@@ -22,7 +22,7 @@
     "production_modified": false
   },
   "migration_ledger": {
-    "count": 384,
+    "count": 385,
     "first": "20260917142647",
     "latest": "20261202110000",
     "version_set_parity": "verified_exact"
@@ -85,13 +85,13 @@
         "category": "constraint"
       },
       {
-        "md5": "8cebdd4b65833e6a089f6e308ee49823",
+        "md5": "5d4ac69d6d0277dd701276a903aaab81",
         "count": 446,
         "schema": "private",
         "category": "constraint"
       },
       {
-        "md5": "922e37cd62ba1d85790e761aa87881c9",
+        "md5": "69eb2df91b4bf7859fd7ba529bd14c72",
         "count": 688,
         "schema": "public",
         "category": "constraint"
@@ -193,13 +193,13 @@
         "category": "routine"
       },
       {
-        "md5": "a9cea5e0493ebc7197726b88647eeac6",
+        "md5": "befaa67d216138f9d78aca2ed3f206bf",
         "count": 260,
         "schema": "private",
         "category": "routine"
       },
       {
-        "md5": "ca6bf01e27bd1970e4d8b734e9c301a9",
+        "md5": "5b2a35b02a1cfb87c66e5adaf65c3c21",
         "count": 562,
         "schema": "public",
         "category": "routine"
@@ -259,7 +259,7 @@
         "category": "trigger"
       },
       {
-        "md5": "4f98b1949608df176b4626be6fd14392",
+        "md5": "7964846a1a89925a7d9971fa682e3e92",
         "count": 39,
         "schema": "private",
         "category": "trigger"

@@ -85,9 +85,15 @@ BEGIN
  SELECT i.* INTO person FROM private.tt_ojt_interns i JOIN private.tt_ojt_shared_accounts g USING(workspace_id,board_id,shared_user_id)
  WHERE i.id=p_intern_id AND i.workspace_id=ws AND i.board_id=p_board_id AND i.active AND g.enabled;
  IF NOT FOUND THEN RAISE EXCEPTION 'Active intern required' USING ERRCODE='42501'; END IF;
- IF p_record_id IS NULL OR day IS NULL OR p_clock_in>now() OR length(trim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 500
+ IF p_record_id IS NULL OR day IS NULL OR p_clock_in>now() OR p_location IS NULL OR p_location NOT IN (
+  'Office-Base Duty','Offsite (Home)','Local Field Works',
+  'Out of Town Assignment','International Field Assignments')
+ OR length(trim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 500
  OR length(coalesce(p_note,''))>500 OR (p_location='Offsite (Home)' AND trim(coalesce(p_note,''))='')
  OR (day=today AND finish IS NOT NULL) THEN RAISE EXCEPTION 'Invalid manual entry'; END IF;
+ IF day=today AND NOT EXISTS (
+  SELECT 1 FROM cron.job WHERE jobname='tt-ojt-auto-clockout-9h' AND active
+ ) THEN RAISE EXCEPTION 'OJT automatic clock-out scheduler is not active'; END IF;
  IF day<today THEN
   finish:=coalesce(finish,private.tt_auto_clockout_threshold(p_clock_in));
   IF finish<=p_clock_in OR finish>now() OR finish>p_clock_in+interval '48 hours' THEN RAISE EXCEPTION 'Invalid historical clock-out'; END IF;
@@ -112,7 +118,7 @@ BEGIN
   INSERT INTO private.tt_ojt_audit(workspace_id,board_id,actor_id,intern_id,record_id,action,after_row,reason)
   VALUES(ws,p_board_id,auth.uid(),person.id,a.id,'admin-create',to_jsonb(a),trim(p_reason));
  END IF;
- RETURN jsonb_build_object('recordId',a.id,'clockOutMethod',CASE WHEN finish IS NOT NULL AND p_clock_out IS NULL THEN 'standard_nine_credited_hours' ELSE method END);
+ RETURN jsonb_build_object('recordId',a.id,'clockOutMethod',method);
 END $$;
 REVOKE ALL ON FUNCTION public.timetracker_ojt_manual_attendance(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.timetracker_ojt_manual_attendance(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text) TO authenticated;
@@ -261,6 +267,9 @@ BEGIN
  $recalc$||anchor);
  definition:=replace(definition,'WHEN v_clock_out IS DISTINCT FROM v_existing.clock_out_at THEN',
   'WHEN (p_patch ? ''clockOutAt'') AND v_clock_out IS DISTINCT FROM v_existing.clock_out_at THEN');
+ anchor:='clock_out_actor=CASE WHEN v_existing.clock_out_at IS NULL AND v_clock_out IS NOT NULL THEN auth.uid() ELSE clock_out_actor END';
+ IF cardinality(string_to_array(definition,anchor))<>2 THEN RAISE EXCEPTION 'Unexpected OJT clock-out actor contract'; END IF;
+ definition:=replace(definition,anchor,'clock_out_actor=CASE WHEN (p_patch ? ''clockOutAt'') AND v_clock_out IS DISTINCT FROM v_existing.clock_out_at THEN auth.uid() WHEN v_existing.clock_out_at IS NULL AND v_clock_out IS NOT NULL THEN auth.uid() ELSE clock_out_actor END');
  anchor:='IF v_clock_in IS NULL OR';
  IF cardinality(string_to_array(definition,anchor))<>2 THEN RAISE EXCEPTION 'Unexpected OJT date validation'; END IF;
  EXECUTE replace(definition,anchor,anchor||' (v_clock_out IS NULL AND v_clock_in IS DISTINCT FROM v_existing.clock_in_at AND (v_clock_in AT TIME ZONE ''Asia/Manila'')::date<(v_now AT TIME ZONE ''Asia/Manila'')::date) OR');
