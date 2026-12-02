@@ -64,7 +64,7 @@ COMMIT;
 -- secrets, or live sequence values are copied.
 BEGIN;
 
-SET LOCAL search_path = public, private, toolbox_private;
+SET LOCAL search_path = public, private, toolbox_private, extensions;
 
 -- Disposable replay only. Reconstructs production catalog definitions, not production records.
 
