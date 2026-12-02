@@ -1,0 +1,40 @@
+name: INTRACOM disposable persistence contract
+on:
+  push:
+    branches: [main, cp-ic-crm-03a-backend-foundation]
+    paths:
+      - 'supabase/migration-candidates/intracom-core-persistence.sql'
+      - 'scripts/sql/intracom-core-persistence-test.sql'
+      - 'scripts/intracom-core-concurrency.sh'
+      - '.github/workflows/cp-ic-crm-03a-persistence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: intracom_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d intracom_fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGDATABASE: intracom_fixture
+      PGPASSWORD: fixture-only
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify core persistence and directory contracts
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-core-persistence-test.sql
+      - name: Verify independent concurrent transactions
+        run: bash scripts/intracom-core-concurrency.sh
