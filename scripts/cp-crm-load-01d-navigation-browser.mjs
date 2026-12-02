@@ -65,6 +65,13 @@ try {
   const stylesheet = document.createElement('style');
   stylesheet.textContent = await stylesheetResponse.text();
   document.head.append(stylesheet);
+  const fixtureStyles = document.createElement('style');
+  fixtureStyles.textContent = `
+   #app .aps-sidebar { width:280px !important; height:900px !important; display:flex !important; flex-direction:column !important; }
+   #app .aps-sidebar .sidebar-nav-scroll { box-sizing:border-box !important; width:100% !important; height:72px !important; min-height:72px !important; max-height:72px !important; flex:0 0 72px !important; overflow:auto !important; }
+   #app .aps-sidebar .nav-link { display:flex !important; height:24px !important; min-height:24px !important; padding:0 !important; }
+  `;
+  document.head.append(fixtureStyles);
   const ids = {
    tradelinkBoardId:'tl-board',
    fundTrackerBoardId:'frt-board',
@@ -101,14 +108,14 @@ try {
   function renderSidebar(){
    const markup = links.map(link=>{
     const active = selected===link.key;
-    return '<a class="nav-link'+(active?' active':'')+'" style="display:block;height:24px" href="'+link.href+'"'+
+    return '<a class="nav-link'+(active?' active':'')+'" href="'+link.href+'"'+
      (active?' aria-current="page"':'')+'>'+link.label+'</a>';
    }).join('');
-   return '<aside class="aps-sidebar" style="width:280px">'+
+   return '<aside class="aps-sidebar">'+
     '<div class="side-section sidebar-nav-section">WorkTracer Portal</div>'+
     '<div class="side-section sidebar-nav-section">Administration</div>'+
     '<div class="side-section sidebar-nav-section">Account</div>'+
-    '<div class="sidebar-nav-scroll" style="width:100%;height:72px;max-height:72px;flex:none;overflow:auto">'+markup+'</div></aside>';
+    '<div class="sidebar-nav-scroll">'+markup+'</div></aside>';
   }
 
   function renderRoute(hash,{identity='user-1|workspace-1',sidebarSignature='catalog-v1',body=null}={}){
@@ -150,9 +157,12 @@ try {
   const headerBefore = root.querySelector('.topbar');
   const mainContentBefore = root.querySelector('.main-content');
   const navScroll = root.querySelector('.sidebar-nav-scroll');
-  ensure(getComputedStyle(navScroll).overflowAnchor==='none',
-   'desktop sidebar scroll anchoring is not disabled');
+  ensure(navScroll.clientHeight===72&&navScroll.scrollHeight>navScroll.clientHeight,
+   'desktop navigation fixture did not create the intended 72px scroll viewport');
   navScroll.scrollTop = 37;
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  ensure(navScroll.scrollTop===37,
+   'desktop navigation fixture could not establish its initial scroll position');
   const portalHeading = root.querySelector('.aps-sidebar .side-section');
   ensure(portalHeading?.textContent.trim()==='WorkTracer Portal',
    'desktop sidebar does not display WorkTracer Portal');

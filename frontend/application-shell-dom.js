@@ -15,11 +15,9 @@ export function updateExistingApplicationShell({
  preserveContent = false
 } = {}) {
  const oldSidebar = existing.querySelector('.aps-sidebar');
- const oldNavScroll = oldSidebar?.querySelector('.sidebar-nav-scroll');
- const scrollTop = oldNavScroll?.scrollTop ?? 0;
 
  if (renderedSidebarSignature !== sidebarSignature) {
-  const scroll = scrollTop;
+  const scroll = oldSidebar?.querySelector('.sidebar-nav-scroll')?.scrollTop || 0;
   const template = existing.ownerDocument.createElement('template');
   template.innerHTML = renderSidebar();
   oldSidebar?.replaceWith(template.content.firstElementChild);
@@ -36,7 +34,6 @@ export function updateExistingApplicationShell({
    if (active) link.setAttribute('aria-current', 'page');
    else link.removeAttribute('aria-current');
   }
-  if (oldNavScroll) oldNavScroll.scrollTop = scrollTop;
  }
 
  existing.querySelector('.breadcrumb strong').textContent = breadcrumb;
