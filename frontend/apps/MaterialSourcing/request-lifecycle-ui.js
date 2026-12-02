@@ -158,9 +158,10 @@ function renderRequestDetail(request,capabilities,userId,role){
   (capabilities.canAttach?'<form data-ms-attachment-form><label>Attach file<input type="file" name="file" required></label><button type="submit">Upload attachment</button></form>':'')+
   '</div>';
 }
+function renderRejectForm(){return '<form data-ms-reject-form><label>Reason for rejection<textarea name="reason" maxlength="2000" required></textarea></label><div class="ms-request-actions"><button type="submit">Confirm rejection</button><button type="button" data-ms-request-action="cancel-form">Cancel</button></div></form>';}
 function renderList(state){
  const items=state.items;
- return '<div class="ms-request-list"><div class="ms-request-toolbar"><h3>'+(state.view==='mine'?'My Requests':'Request Queue')+'</h3>'+
+ return '<div class="ms-request-list"><div class="ms-request-toolbar"><h3>'+(state.view==='mine'?'My Requests':'Request Queue')+'</h3><button type="button" data-ms-request-action="close">Back to All Items</button>'+
   (state.capabilities.canCreate?'<button data-ms-request-action="create">+ New request</button>':'')+'</div>'+
   (state.error?'<p role="alert">'+esc(state.error)+'</p>':'')+
   (items.length?items.map(item=>renderRequestCard(item,state.capabilities)).join(''):'<p>No requests found in this view.</p>')+
@@ -175,7 +176,7 @@ export function mountMaterialRequestLifecycle(host,{api,auth,workspaceId,role,ca
  const header=host.querySelector('.ms-native-list-header');
  const restore=()=>{panel.hidden=true;if(listSurface)listSurface.hidden=false;if(header)header.hidden=false;};
  const show=()=>{panel.hidden=false;if(listSurface)listSurface.hidden=true;if(header)header.hidden=true;};
- const render=()=>{if(!panel.isConnected||!isCurrent())return;panel.innerHTML=state.selected?renderRequestDetail(state.selected,state.capabilities,userId,role):renderList(state);};
+ const render=()=>{if(!panel.isConnected||!isCurrent())return;const body=state.selected?.__form==='reject'?renderRejectForm():state.selected?.__form?renderRequestForm(state.selected.__form==='edit'?state.selected:null):state.selected?renderRequestDetail(state.selected,state.capabilities,userId,role):renderList(state);panel.innerHTML=(state.error?'<p role="alert">'+esc(state.error)+'</p>':'')+body;};
  async function load(reset=true){
   if(state.busy||!isCurrent())return;
   state.busy=true;state.error='';if(reset){state.items=[];state.cursor=null;}
@@ -210,6 +211,7 @@ export function mountMaterialRequestLifecycle(host,{api,auth,workspaceId,role,ca
   if(!button||!host.contains(button)||state.busy||!isCurrent())return;
   const action=button.dataset.msRequestAction;
   try{
+   if(action==='close'){state.selected=null;restore();host.querySelectorAll('[data-ms-request-view]').forEach(item=>item.setAttribute('aria-pressed','false'));return;}
    if(action==='cancel-form'||action==='back'){state.selected=null;await load(true);return;}
    if(action==='create'){state.selected={__form:'create'};render();return;}
    if(action==='edit'){state.selected={...state.selected,__form:'edit'};render();return;}
@@ -228,10 +230,12 @@ export function mountMaterialRequestLifecycle(host,{api,auth,workspaceId,role,ca
  });
  host.addEventListener('submit',async event=>{
   const form=event.target;
-  if(!form.matches?.('[data-ms-request-form],[data-ms-comment-form],[data-ms-attachment-form]')||!isCurrent())return;
+  if(!form.matches?.('[data-ms-request-form],[data-ms-comment-form],[data-ms-attachment-form],[data-ms-reject-form]')||!isCurrent())return;
   event.preventDefault();if(state.busy)return;state.busy=true;state.error='';render();
   try{
-   if(form.matches('[data-ms-request-form]')){
+   if(form.matches('[data-ms-reject-form]')){
+    const data=new FormData(form);await client.reject(state.selected,data.get('reason'));await refreshSelected();
+   }else if(form.matches('[data-ms-request-form]')){
     const data=new FormData(form),fields=Object.fromEntries(data.entries());
     const result=state.selected?.__form==='edit'?await client.update(state.selected,fields):await client.create(fields);
     state.selected=result?.id?await client.get(result.id):null;
