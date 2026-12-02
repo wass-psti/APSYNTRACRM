@@ -59,7 +59,7 @@ This known source-versus-production difference must remain explicit in the recon
 
 - This is not a pure schema-only dump. It includes bootstrap DML for profile normalization and default workspace/module-policy seeding.
 - It contains no exported production table rows or credential/key material.
-- A credential-pattern scan passed. The only email identity literal in the original source was replaced in the published copy as described above.
+- A credential-pattern scan passed. The bootstrap administrator email literal was replaced in the published copy as described above; the generic `unknown@local.invalid` fallback remains unchanged.
 - It depends on Supabase-managed Auth, Realtime and Storage schemas/functions, including `auth.users`, `auth.uid()`, `realtime.messages`, `realtime.send` and Storage objects.
 - The file is deliberately stored under `supabase/baselines/`, not `supabase/migrations/`. It must not be registered as a production migration or applied to production.
 
