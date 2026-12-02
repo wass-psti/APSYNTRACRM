@@ -112,7 +112,8 @@ async function storageRequest(auth,path,options={}){
  if(!response.ok){let message='Attachment storage request failed ('+response.status+').';try{const data=await response.json();message=data.message||data.error||message;}catch{}fail(message,response.status);}
  return response.status===204?null:response.blob();
 }
-async function uploadAttachment(client,auth,workspaceId,request,file){
+async function uploadAttachment(client,auth,workspaceId,request,file,isCurrent=()=>true){
+ if(!isCurrent())fail('Request view changed before the attachment upload.',409);
  if(!(file instanceof File)||file.size<1||file.size>10485760)fail('Choose a file between 1 byte and 10 MB.');
  const name=file.name.trim(),extension=name.split('.').pop().toLowerCase();
  if(!EXTENSIONS.has(extension)||!MIME_TYPES.has(file.type))fail('This file type is not supported.');
@@ -121,6 +122,7 @@ async function uploadAttachment(client,auth,workspaceId,request,file){
  const path='/storage/v1/object/'+BUCKET+'/'+storagePath.split('/').map(encodeURIComponent).join('/');
  await storageRequest(auth,path,{method:'POST',headers:{'Content-Type':file.type,'x-upsert':'false'},body:file});
  try{
+  if(!isCurrent())fail('Request view changed during the attachment upload.',409);
   return await client.registerAttachment(request,{storagePath,name,mimeType:file.type,sizeBytes:file.size});
  }catch(error){
   try{await storageRequest(auth,path,{method:'DELETE'});}catch{}
@@ -178,85 +180,10 @@ export function mountMaterialRequestLifecycle(host,{api,auth,workspaceId,role,ca
  if(!panel||panel.dataset.mounted==='true')return false;
  const userId=auth?.userId,client=createRequestLifecycleClient({api,workspaceId,userId,role,capabilities});
  const state={view:'mine',items:[],cursor:null,selected:null,busy:false,error:'',capabilities:client.capabilities};
- const styleId='ms-request-lifecycle-styles';
- if(!host.ownerDocument.getElementById(styleId)){const style=host.ownerDocument.createElement('style');style.id=styleId;style.textContent='.ms-request-lifecycle{margin:14px 0;padding:16px;border:1px solid var(--border-color,rgba(128,128,128,.25));border-radius:12px;background:var(--surface-color,transparent)}.ms-request-list,.ms-request-detail{display:grid;gap:12px}.ms-request-toolbar,.ms-request-actions{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}.ms-request-card{padding:14px;border:1px solid var(--border-color,rgba(128,128,128,.25));border-radius:10px;display:grid;gap:8px}.ms-request-card>div{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.ms-request-status{font-size:12px;padding:3px 8px;border-radius:999px;background:var(--surface-muted,rgba(128,128,128,.12))}.ms-request-status.approved{color:var(--success-color,#16834a)}.ms-request-status.rejected{color:var(--danger-color,#b42318)}.ms-request-form,.ms-request-detail form{display:grid;gap:12px;max-width:720px}.ms-request-form label,.ms-request-detail label{display:grid;gap:5px}.ms-request-form input,.ms-request-form select,.ms-request-form textarea,.ms-request-detail textarea,.ms-request-detail input{width:100%;min-width:0;padding:9px;border:1px solid var(--border-color,rgba(128,128,128,.3));border-radius:8px;background:var(--input-background,transparent);color:inherit}.ms-request-detail dl{display:grid;grid-template-columns:minmax(110px,180px) 1fr;gap:8px}.ms-request-detail dt{font-weight:600}.ms-request-detail dd{margin:0;overflow-wrap:anywhere}.ms-request-comments article{padding:10px 0;border-bottom:1px solid var(--border-color,rgba(128,128,128,.2))}.ms-request-comments p{white-space:pre-wrap}.ms-request-attachments{display:flex;gap:8px;flex-wrap:wrap}.ms-request-lifecycle button{cursor:pointer}@media(max-width:640px){.ms-request-detail dl{grid-template-columns:1fr;gap:4px}.ms-request-detail dd{margin-bottom:8px}.ms-request-toolbar{align-items:flex-start}}';host.ownerDocument.head.append(style);}
- const listSurface=host.querySelector('.ms-native-list-surface');
- const header=host.querySelector('.ms-native-list-header');
- const restore=()=>{panel.hidden=true;if(listSurface)listSurface.hidden=false;if(header)header.hidden=false;};
- const show=()=>{panel.hidden=false;if(listSurface)listSurface.hidden=true;if(header)header.hidden=true;};
- const render=()=>{if(!panel.isConnected||!isCurrent())return;const body=state.selected?.__form==='reject'?renderRejectForm():state.selected?.__form?renderRequestForm(state.selected.__form==='edit'?state.selected:null):state.selected?renderRequestDetail(state.selected,state.capabilities,userId,role):renderList(state);panel.innerHTML=(state.error?'<p role="alert">'+esc(state.error)+'</p>':'')+body;};
- async function load(reset=true){
-  if(state.busy||!isCurrent())return;
-  state.busy=true;state.error='';if(reset){state.items=[];state.cursor=null;}
-  render();
-  try{
-   const page=await client.list({view:state.view,cursor:reset?null:state.cursor,limit:50});
-   if(!isCurrent())return;
-   state.items=reset?page.items:[...state.items,...page.items];state.cursor=page.cursor;
-  }catch(error){if(isCurrent())state.error=error.message||'Unable to load requests.';}
-  finally{state.busy=false;render();}
+ const styleHref=new URL('./request-lifecycle.css?v=cp-ms-crm-11a3',import.meta.url).href;
+ if(![...host.ownerDocument.querySelectorAll('link[rel="stylesheet"]')].some(link=>link.href===styleHref)){
+  const link=host.ownerDocument.createElement('link');link.rel='stylesheet';link.href=styleHref;host.ownerDocument.head.append(link);
  }
- async function openRequest(id){
-  if(!isCurrent())return;
-  state.busy=true;state.error='';render();
-  try{const request=await client.get(id);if(!isCurrent())return;state.selected=request;}
-  catch(error){state.error=error.message||'Unable to load request details.';}
-  finally{state.busy=false;render();}
- }
- async function refreshSelected(){
-  if(state.selected&&isCurrent())await openRequest(state.selected.id);
-  else await load(true);
- }
- host.addEventListener('click',async event=>{
-  const viewButton=event.target.closest?.('[data-ms-request-view]');
-  if(viewButton&&host.contains(viewButton)){
-   if(!isCurrent())return;
-   state.view=viewButton.dataset.msRequestView==='queue'?'queue':'mine';state.selected=null;show();
-   host.querySelectorAll('[data-ms-request-view]').forEach(button=>button.setAttribute('aria-pressed',String(button===viewButton)));
-   await load(true);return;
-  }
-  const button=event.target.closest?.('[data-ms-request-action]');
-  if(!button||!host.contains(button)||state.busy||!isCurrent())return;
-  const action=button.dataset.msRequestAction;
-  try{
-   if(action==='close'){state.selected=null;restore();host.querySelectorAll('[data-ms-request-view]').forEach(item=>item.setAttribute('aria-pressed','false'));return;}
-   if(action==='cancel-form'||action==='back'){state.selected=null;await load(true);return;}
-   if(action==='create'){state.selected={__form:'create'};render();return;}
-   if(action==='edit'){state.selected={...state.selected,__form:'edit'};render();return;}
-   if(action==='open'){await openRequest(button.dataset.requestId);return;}
-   if(action==='more'){await load(false);return;}
-   if(action==='approve'){state.busy=true;render();await client.approve(state.selected);await refreshSelected();return;}
-   if(action==='release'){state.busy=true;render();await client.release(state.selected);await refreshSelected();return;}
-   if(action==='reject'){state.selected={...state.selected,__form:'reject'};render();return;}
-   if(action==='download'){
-    const path=String(button.dataset.storagePath||'');if(!path.startsWith(workspaceId+'/'))fail('Attachment path is outside the current workspace.',403);
-    const blob=await storageRequest(auth,'/storage/v1/object/authenticated/'+BUCKET+'/'+path.split('/').map(encodeURIComponent).join('/'));
-    if(!isCurrent())return;
-    const url=URL.createObjectURL(blob),anchor=document.createElement('a');anchor.href=url;anchor.download=button.dataset.fileName||'attachment';anchor.click();setTimeout(()=>URL.revokeObjectURL(url),30000);return;
-   }
-  }catch(error){state.error=error.message||'Request operation failed.';render();}
- });
- host.addEventListener('submit',async event=>{
-  const form=event.target;
-  if(!form.matches?.('[data-ms-request-form],[data-ms-comment-form],[data-ms-attachment-form],[data-ms-reject-form]')||!isCurrent())return;
-  event.preventDefault();if(state.busy)return;state.busy=true;state.error='';render();
-  try{
-   if(form.matches('[data-ms-reject-form]')){
-    const data=new FormData(form);await client.reject(state.selected,data.get('reason'));await refreshSelected();
-   }else if(form.matches('[data-ms-request-form]')){
-    const data=new FormData(form),fields=Object.fromEntries(data.entries());
-    const result=state.selected?.__form==='edit'?await client.update(state.selected,fields):await client.create(fields);
-    state.selected=result?.id?await client.get(result.id):null;
-    if(!state.selected)await load(true);
-   }else if(form.matches('[data-ms-comment-form]')){
-    const data=new FormData(form);await client.comment(state.selected,data.get('comment'));await refreshSelected();
-   }else if(form.matches('[data-ms-attachment-form]')){
-    const file=form.querySelector('input[type="file"]')?.files?.[0];if(!file)fail('Choose a file first.');
-    await uploadAttachment(client,auth,workspaceId,state.selected,file);await refreshSelected();
-   }
-  }catch(error){state.error=error.message||'Request operation failed.';}
-  finally{state.busy=false;render();}
- });
  panel.dataset.mounted='true';
  panel.hidden=true;
  return true;
