@@ -81,6 +81,33 @@ BEGIN
 END;
 $policy_fixture_preflight$;
 
+-- The legacy Watchdog compatibility schema is not part of the M45
+-- application-schema fingerprint and is absent from the registered migrations.
+-- Only empty table shells and the one policy column used by CP-DB-CPU-12 are
+-- reconstructed; no legacy records or additional application columns are copied.
+CREATE SCHEMA watchdog_board;
+CREATE TABLE watchdog_board.attachments(workspace_id uuid);
+CREATE TABLE watchdog_board.audit_events(workspace_id uuid);
+CREATE TABLE watchdog_board.inventory_loans(workspace_id uuid);
+CREATE TABLE watchdog_board.inventory_tools(workspace_id uuid);
+CREATE TABLE watchdog_board.items(workspace_id uuid);
+CREATE TABLE watchdog_board.objects(workspace_id uuid);
+CREATE TABLE watchdog_board.pilot_cutovers(workspace_id uuid);
+CREATE TABLE watchdog_board.toolbox_legacy_relations(workspace_id uuid);
+CREATE TABLE watchdog_board.toolbox_subitems(workspace_id uuid);
+CREATE TABLE watchdog_board.toolbox_updates(workspace_id uuid);
+
+ALTER TABLE watchdog_board.attachments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE watchdog_board.audit_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE watchdog_board.inventory_loans ENABLE ROW LEVEL SECURITY;
+ALTER TABLE watchdog_board.inventory_tools ENABLE ROW LEVEL SECURITY;
+ALTER TABLE watchdog_board.items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE watchdog_board.objects ENABLE ROW LEVEL SECURITY;
+ALTER TABLE watchdog_board.pilot_cutovers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE watchdog_board.toolbox_legacy_relations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE watchdog_board.toolbox_subitems ENABLE ROW LEVEL SECURITY;
+ALTER TABLE watchdog_board.toolbox_updates ENABLE ROW LEVEL SECURITY;
+
 -- Reproduce only the existing read-only runtime ACL needed by the four
 -- Tool Traceability source tables. No write privileges or role membership.
 GRANT USAGE ON SCHEMA public,watchdog_board TO watchdog_board_runtime;
