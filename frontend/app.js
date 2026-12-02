@@ -136,11 +136,12 @@ import {canRetainVisibleBoard,replaceVisibleBoardContent} from './board/services
 import {renderBoardLoading,renderBoardLoadingError,setBoardLoadingVisibility} from './board/presentation/loading.js';
 import {MATERIAL_SOURCING_BOARD_ID,MATERIAL_SOURCING_GROUP,planMaterialSourcingSchema} from './material-sourcing-schema-plan.js';
 import {MATERIAL_TRACKER_DEFAULT_FILTERS,isMaterialTrackerBoard,materialTrackerRows,filterMaterialTrackerRows,materialTrackerPublicCsv} from './material-sourcing-tracker.js';
-import {renderNativeMaterialSourcing,sortNativeMaterials,loadNativeCommercialRow,loadOperationalCommercial,ensureNativeMaterialSourcingStyles} from './apps/MaterialSourcing/native-screen.js?v=cp-native-access-split-02d6';
-import {readMaterialSourcingEntry,ordinaryMaterialEntry} from './apps/MaterialSourcing/native-entry.js';
+import {renderNativeMaterialSourcing,sortNativeMaterials,loadNativeCommercialRow,loadOperationalCommercial,ensureNativeMaterialSourcingStyles} from './apps/MaterialSourcing/native-screen.js?v=cp-ms-crm-11a2';
+import {readMaterialSourcingEntry,ordinaryMaterialEntry} from './apps/MaterialSourcing/native-entry.js?v=cp-ms-crm-11a2';
+import {projectMaterialSourcingFeatures} from './apps/MaterialSourcing/feature-capabilities.js';
 import {findLifecycleMaterial,setMaterialArchived} from './apps/MaterialSourcing/lifecycle.js?v=cp-ms-crm-05b-20261128';
 import {loadBoardPricing,loadOperationalBoardPricing} from './apps/MaterialSourcing/pricing-projection.js?v=cp-ms-crm-10c';
-import {parseMaterialAddForm,materialAddPublicColumns} from './material-sourcing-add-material.js';
+import {parseMaterialAddForm,materialAddPublicColumns} from './material-sourcing-add-material.js?v=cp-ms-crm-11a2';
 import {createMaterialSourcingAtomic,retainMaterialCreatePlan,createMaterialWithRecovery,recoverMaterialCreation,MATERIAL_SOURCING_DURABLE_CREATE_ENABLED} from './material-sourcing-atomic-create.js';
 import {showEngineeringDiagnostics} from './engineering-diagnostics-visibility.js';
 import {renderMaterialSourcingDetailTabs,renderMaterialSourcingPublicOverview,renderMaterialSourcingUnavailableDetails,classifyMaterialSourcingDetailError,selectMaterialSourcingDetailTab,materialSourcingItemAuditRows,renderMaterialSourcingItemActivity} from './material-sourcing-detail-tabs.js?v=cp-ms-crm-04b4';
@@ -2376,14 +2377,27 @@ function renderTimeTrackerRouteUnavailable(){
 }
 
 // Existing board route and event handlers remain authoritative.
+function materialSourcingFeatureProjection(detail=state.board,boardEdit=state.edit===true){
+ const ordinaryOnly=ordinaryMaterialEntry(detail);
+ return projectMaterialSourcingFeatures({
+  role:detail?.materialRole,capabilities:detail?.materialCapabilities,
+  boardView:detail?.materialBoardView===true,
+  boardEdit:!ordinaryOnly&&boardEdit===true
+ });
+}
 function renderMaterialSourcingTracker(detail,filters,now,options){
  const workspaceId=state.context?.workspace_id;
  if(!auth.isSignedIn||state.context?.user_id!==auth.userId||state.workspaceTransitionPending||
     detail?.board?.workspace_id!==workspaceId)
   return '<section class="panel" role="status">Loading Material Sourcing for the current workspace…</section>';
  ensureNativeMaterialSourcingStyles(document);
- if(ordinaryMaterialEntry(detail))return renderNativeMaterialSourcing(detail,filters,now,{...options,workspaceId,automatic:true,ordinaryOnly:true,canCreate:false});
- return renderNativeMaterialSourcing(detail,filters,now,{...options,workspaceId,automatic:true});
+ const ordinaryOnly=ordinaryMaterialEntry(detail);
+ const featureCapabilities=materialSourcingFeatureProjection(detail,options.canCreate===true);
+ return renderNativeMaterialSourcing(detail,filters,now,{
+  ...options,workspaceId,automatic:true,ordinaryOnly,featureCapabilities,
+  canCreate:featureCapabilities.canCreateMaterial,
+  canArchiveRestore:featureCapabilities.canArchiveRestore
+ });
 }
 const mountedSourcingReads=new WeakMap();
 function mountSourcingOperationalReads(force=false,pricingOnly=false){
@@ -10799,6 +10813,7 @@ async function action(name,button){
  case 'mrh-native-procurement':{
   const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context?.workspace_id};
   const isCurrent=()=>button.isConnected&&boardHistoryAuthorized(snapshot)&&state.tab==='sourcing'&&
+   materialSourcingFeatureProjection().canViewProcurement===true&&
    !state.mrhAddView&&!state.workspaceTransitionPending&&isMaterialTrackerBoard(state.board);
   if(!isCurrent())break;
   try{
@@ -10810,6 +10825,7 @@ async function action(name,button){
  case 'mrh-native-procurement-references':{
   const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context?.workspace_id};
   const isCurrent=()=>button.isConnected&&boardHistoryAuthorized(snapshot)&&state.tab==='sourcing'&&
+   materialSourcingFeatureProjection().canViewSupplierReferences===true&&
    !state.mrhAddView&&!state.workspaceTransitionPending&&isMaterialTrackerBoard(state.board);
   if(!isCurrent())break;
   try{
@@ -10821,7 +10837,8 @@ async function action(name,button){
  case 'mrh-native-batch':{
   const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context?.workspace_id};
   const isCurrent=()=>boardHistoryAuthorized(snapshot)&&state.tab==='sourcing'&&!state.mrhAddView&&
-   state.edit===true&&!state.workspaceTransitionPending&&isMaterialTrackerBoard(state.board);
+   state.edit===true&&materialSourcingFeatureProjection().canBatchOperations===true&&
+   !state.workspaceTransitionPending&&isMaterialTrackerBoard(state.board);
   if(!isCurrent()||state.mrhAddBusy||state.mrhLifecycleBusy||state.mrhImportOpen)break;
   state.mrhImportOpen=true;
   try{
@@ -10836,7 +10853,8 @@ async function action(name,button){
  case 'mrh-native-import':{
   const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context?.workspace_id};
   const isCurrent=()=>boardHistoryAuthorized(snapshot)&&state.tab==='sourcing'&&!state.mrhAddView&&
-   state.edit===true&&!state.workspaceTransitionPending&&isMaterialTrackerBoard(state.board);
+   state.edit===true&&materialSourcingFeatureProjection().canImportMaterials===true&&
+   !state.workspaceTransitionPending&&isMaterialTrackerBoard(state.board);
   if(!isCurrent()||state.mrhAddBusy||state.mrhLifecycleBusy||state.mrhImportOpen)break;
   state.mrhImportOpen=true;
   try{
@@ -10852,7 +10870,8 @@ async function action(name,button){
  case 'mrh-native-restore':{
   const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context?.workspace_id};
   const isCurrent=()=>boardHistoryAuthorized(snapshot)&&state.tab==='sourcing'&&!state.mrhAddView&&
-   state.edit===true&&!state.workspaceTransitionPending&&isMaterialTrackerBoard(state.board);
+   state.edit===true&&materialSourcingFeatureProjection().canArchiveRestore===true&&
+   !state.workspaceTransitionPending&&isMaterialTrackerBoard(state.board);
   if(!isCurrent()||state.mrhLifecycleBusy||button.disabled)break;
   const itemId=button.dataset.id,archived=name==='mrh-native-archive';
   const item=findLifecycleMaterial(state.board,snapshot.workspaceId,itemId);
@@ -10873,6 +10892,7 @@ async function action(name,button){
  case 'mrh-native-pricing':{
   const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context?.workspace_id};
   const isCurrent=()=>boardHistoryAuthorized(snapshot)&&state.tab==='sourcing'&&!state.mrhAddView&&
+   materialSourcingFeatureProjection().canViewCommercial===true&&
    state.context?.user_id===snapshot.userId&&!state.workspaceTransitionPending&&
    isMaterialTrackerBoard(state.board)&&state.board.board.workspace_id===snapshot.workspaceId;
   if(!isCurrent())break;
@@ -10882,6 +10902,7 @@ async function action(name,button){
  case 'mrh-native-commercial':{
   const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context?.workspace_id};
   const isCurrent=()=>boardHistoryAuthorized(snapshot)&&state.tab==='sourcing'&&
+   materialSourcingFeatureProjection().canViewCommercial===true&&
    state.context?.user_id===snapshot.userId&&!state.workspaceTransitionPending&&
    isMaterialTrackerBoard(state.board)&&state.board.board.workspace_id===snapshot.workspaceId&&
    state.board.items?.some(item=>item.id===button.dataset.id&&item.group_id===MATERIAL_SOURCING_GROUP.id&&!item.archived_at);
@@ -10964,9 +10985,9 @@ async function action(name,button){
  case 'mrh-add-view':
  case 'mrh-show-items':{
   if(state.view!=='board'||state.tab!=='sourcing'||!isMaterialTrackerBoard(state.board))break;
-  // All signed board viewers can navigate to Add Material; only authorized
-  // editors receive the active create form and server mutation contract.
-  if(state.mrhAddBusy||ordinaryMaterialEntry(state.board))break;
+  // All MRH viewers can discover Add Material; only the existing ADMIN +
+  // board EDIT contract receives the active create form and mutation contract.
+  if(state.mrhAddBusy)break;
   state.mrhAddView=name==='mrh-add-view';
   render();
   if(state.mrhAddView)root.querySelector('#mrh-add-partNumber')?.focus({preventScroll:true});
