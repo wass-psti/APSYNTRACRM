@@ -1275,6 +1275,7 @@ function sidebar(){
   applicationSection+
   (engineeringUi?sidebarNav('#/foundation','12-board foundation','foundation',active('foundation')):'')+
   (engineeringUi?sidebarNav('#/security','Access acceptance','security',active('security')):'')+
+  (state.adminVerified===true?'<div class="side-section sidebar-nav-section">Administration</div>':'')+
    sidebarNav('#/user-role-management','Teams','users',active('user-role-management'))+
   '<div class="side-section sidebar-nav-section">Account</div>'+
   sidebarNav('#/settings','Settings','settings',active('settings'))+
@@ -1365,6 +1366,11 @@ function currentNativeLocalRoleModule(){
  const moduleId=nativeRoleModuleForApplication(route.application);
  if(!moduleId||moduleId==='tool-traceability')return null;
  if(route.application?.boardId&&state.view==='board'&&state.board?.board?.id===route.application.boardId)return moduleId;
+ if(moduleId==='time-tracker'&&state.ttStandalone)return moduleId;
+ if(moduleId==='fund-released-tracker'&&state.frtStandalone)return moduleId;
+ if(moduleId==='tradelink'&&state.tlStandalone)return moduleId;
+ if(moduleId==='fueltrack-plus'&&state.fuelTrackStandalone)return moduleId;
+ if(moduleId==='fueltrans'&&state.fuelTransStandalone)return moduleId;
  if(moduleId==='toolbox-issues'&&state.view==='talkbox')return moduleId;
  if(moduleId==='order-intake'&&state.view==='order-intake')return moduleId;
  if(moduleId==='employee-eval'&&state.view===EMPLOYEE_EVALUATION_SECTION&&
@@ -1481,21 +1487,6 @@ function syncApplicationRoleTabs(shellElement){
  rolePanel.hidden=active!=='roles';
  main.dataset.applicationRoleModule=moduleId;
  main.dataset.applicationRoleTab=active;
-}
-
- if(!container)return;
- const moduleId=currentNativeLocalRoleModule();
- const existing=container.querySelector('[data-action="native-local-roles"]');
- if(!moduleId){existing?.remove();return;}
- if(existing?.dataset.moduleId===moduleId)return;
- existing?.remove();
- const button=document.createElement('button');
- button.type='button';button.className='secondary';
- button.dataset.action='native-local-roles';button.dataset.moduleId=moduleId;
- button.textContent='Role Configuration';
- button.setAttribute('aria-label','Role Configuration for this application');
- button.setAttribute('aria-haspopup','dialog');
- container.querySelector('[data-action="logout"]')?.before(button);
 }
 function shell(body){
  stopAuthVisuals();
