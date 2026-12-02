@@ -631,3 +631,34 @@ test('OT filer and latest reviewer are separate signed fields for every visible 
  assert.match(escaped,/&lt;b&gt;filer&lt;\/b&gt;/);
  assert.doesNotMatch(escaped,/<script>/);
 });
+
+test('OT table preserves the submitted reason in its own column before Requested Hours',()=>{
+ const reason='<b>Urgent site inspection</b> & equipment follow-up';
+ const html=renderTimeTrackerOvertime({
+  requests:[{...rows[0],id:'reason-column',task:reason}],
+  access:{otContractActive:true,durationOtContractActive:true},now
+ });
+ const header=html.match(/<div class="tt-ot-reference-row tt-ot-reference-labels">([\\s\\S]*?)<\\/div>/)?.[1]||'';
+ const headerTokens=[
+  '<span>Employee</span>',
+  '<button type="button" data-action="tt-ot-sort" aria-label="Sort by date">Date ',
+  '<span>Reason</span>',
+  '<span>Requested Hours</span>',
+  '<span>Filed by</span>',
+  '<span>Approved / Rejected by</span>',
+  '<span>Status</span>',
+  '<span>Actions</span>'
+ ];
+ let previous=-1;
+ for(const token of headerTokens){
+  const position=header.indexOf(token);
+  assert.ok(position>previous,'Missing or misordered OT column: '+token);
+  previous=position;
+ }
+ assert.ok(html.includes('class="tt-ot-reference-reason">&lt;b&gt;Urgent site inspection&lt;/b&gt; &amp; equipment follow-up</div>'));
+ assert.doesNotMatch(html,/<b>Urgent site inspection/);
+ assert.match(html,/class="tt-ot-reference-filer"/);
+ assert.match(html,/class="tt-ot-reference-reviewer"/);
+ const missingReason=renderTimeTrackerOvertime({requests:[{...rows[0],task:''}],now});
+ assert.ok(missingReason.includes('class="tt-ot-reference-reason">—</div>'));
+});
