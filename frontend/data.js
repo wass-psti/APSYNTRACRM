@@ -231,6 +231,8 @@ const DOMAIN_MUTATION_RPC=new Set([
 ]);
 
 const NON_BOARD_DOMAIN_RPC=new Set([
+ 'material_request_hub_bootstrap','material_request_hub_directory',
+ 'material_request_hub_list_requests','material_request_hub_get_request',
  'fm1_service_status_v1','fm1_list_tickets_v1','fm1_ticket_detail_v1',
  'fm1_create_ticket_v1','fm1_transition_ticket_v1','fm1_record_milestone_v1',
  'fm1_record_priority_v1','fm1_request_hold_v1','fm1_validate_hold_v1',
