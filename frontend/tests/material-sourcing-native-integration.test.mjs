@@ -44,7 +44,9 @@ test('ordinary markup never trusts injected protected cells or renders arbitrary
 });
 test('production entry connects native screen and keeps existing route and handlers',()=>{
  const app=readFileSync('frontend/app.js','utf8'),index=readFileSync('index.html','utf8');
- assert.match(app,/renderNativeMaterialSourcing\(detail,filters,now,\{\.\.\.options,workspaceId,automatic:true\}\)/);
+ assert.match(app,/function materialSourcingFeatureProjection\(/);
+ assert.match(app,/const featureCapabilities=materialSourcingFeatureProjection\(detail,options\.canCreate===true\)/);
+ assert.match(app,/renderNativeMaterialSourcing\(detail,filters,now,\{[\s\S]*?featureCapabilities,[\s\S]*?canCreate:featureCapabilities\.canCreateMaterial,[\s\S]*?canArchiveRestore:featureCapabilities\.canArchiveRestore/);
  assert.match(app,/mountSourcingOperationalReads\(/);
  assert.match(app,/loadOperationalBoardPricing\(host,\{\.\.\.scope,isCurrent:/);
  assert.match(app,/loadOperationalCommercial\(host,\{\.\.\.scope,isCurrent:/);
@@ -90,6 +92,30 @@ test('live Pages hash smoke covers all three native runtime assets',()=>{
   assert.ok(smoke.includes('frontend/apps/MaterialSourcing/'+name));
 });
 
+test('commercial and procurement row actions follow their separate feature capabilities',()=>{
+ const detail=fixture();
+ const commercialOnly=render(detail,{}, {featureCapabilities:{
+  canViewMaterials:true,canOpenAddMaterial:true,canCreateMaterial:false,canImportMaterials:false,
+  canBatchOperations:false,canArchiveRestore:false,canViewCommercial:true,canViewProcurement:false,
+  canViewSupplierReferences:false
+ }});
+ assert.match(commercialOnly,/data-action="mrh-native-commercial"/);
+ assert.doesNotMatch(commercialOnly,/data-action="mrh-native-procurement"/);
+ const procurementOnly=render(detail,{}, {featureCapabilities:{
+  canViewMaterials:true,canOpenAddMaterial:true,canCreateMaterial:false,canImportMaterials:false,
+  canBatchOperations:false,canArchiveRestore:false,canViewCommercial:false,canViewProcurement:true,
+  canViewSupplierReferences:true
+ }});
+ assert.doesNotMatch(procurementOnly,/data-action="mrh-native-commercial"/);
+ assert.match(procurementOnly,/data-action="mrh-native-procurement"/);
+ assert.match(procurementOnly,/data-action="mrh-native-procurement-references"/);
+ const automaticProcurement=render(detail,{}, {automatic:true,featureCapabilities:{
+  canViewMaterials:true,canOpenAddMaterial:true,canCreateMaterial:false,canImportMaterials:false,
+  canBatchOperations:false,canArchiveRestore:false,canViewCommercial:true,canViewProcurement:true,
+  canViewSupplierReferences:true
+ }});
+ assert.match(automaticProcurement,/data-action="mrh-native-procurement"/);
+});
 test('operational columns expose saved selling and VAT totals without restoring the summary or legacy price',()=>{
  const html=render(fixture(),{}, {automatic:true});
  assert.match(html,/data-ms-col="selling"[^>]*data-ms-derived="selling"/);
