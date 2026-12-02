@@ -1,0 +1,114 @@
+{
+  "artifact": "APSYNTRACRM current production schema-only snapshot",
+  "generated_at": "2026-12-02T10:40:02+08:00",
+  "project": {
+    "ref": "jtlusodorfnyzgyuewkz",
+    "name": "APSYNTRACRM",
+    "postgres": "17.6.1.165",
+    "region": "ap-southeast-2"
+  },
+  "source": {
+    "method": "Supabase CLI 2.121.0 db dump using its authenticated remote pg_dump container",
+    "schema_filter": [
+      "public",
+      "private",
+      "agt",
+      "dda"
+    ],
+    "schema_only": true
+  },
+  "scope": {
+    "rows_exported": false,
+    "credentials_exported": false,
+    "secrets_exported": false,
+    "production_modified": false,
+    "schemas_exported": [
+      "public",
+      "private",
+      "agt",
+      "dda"
+    ]
+  },
+  "file": {
+    "path": "supabase/baselines/production-schema-snapshot-20261202.sql",
+    "bytes": 2728872,
+    "sha256": "918d07f90d83dcfbd557ae1979fd116f5812e7efd54a1a29808cf5d219ed61b8"
+  },
+  "catalog_counts": {
+    "tables": 250,
+    "views": 9,
+    "sequences": 33,
+    "indexes": 552,
+    "functions": 890,
+    "procedures": 0,
+    "constraints": 1351,
+    "triggers": 114,
+    "policies": 108,
+    "extensions_observed": 10
+  },
+  "per_schema": {
+    "public": {
+      "tables": 126,
+      "views": 5,
+      "sequences": 17,
+      "indexes": 308,
+      "functions": 562,
+      "constraints": 688,
+      "triggers": 64,
+      "policies": 108
+    },
+    "private": {
+      "tables": 79,
+      "views": 0,
+      "sequences": 8,
+      "indexes": 153,
+      "functions": 260,
+      "constraints": 446,
+      "triggers": 39,
+      "policies": 0
+    },
+    "agt": {
+      "tables": 38,
+      "views": 4,
+      "sequences": 8,
+      "indexes": 79,
+      "functions": 59,
+      "constraints": 183,
+      "triggers": 11,
+      "policies": 0
+    },
+    "dda": {
+      "tables": 7,
+      "views": 0,
+      "sequences": 0,
+      "indexes": 12,
+      "functions": 9,
+      "constraints": 34,
+      "triggers": 0,
+      "policies": 0
+    }
+  },
+  "migration_context": {
+    "production_ledger_versions": 383,
+    "repository_migration_files": 383,
+    "manifest_baseline_files": 222,
+    "manifest_forward_files": 161,
+    "latest_version": "20261202000000",
+    "version_set_parity": "to be verified in final acceptance"
+  },
+  "validation": {
+    "no_top_level_insert_statements": true,
+    "no_top_level_copy_statements": true,
+    "credential_pattern_scan_matches": 0,
+    "secret_pattern_scan_matches": 0,
+    "contains_grants_and_default_privileges": true,
+    "extension_ddl_included": false
+  },
+  "classification": "CURRENT_PRODUCTION_SCHEMA_SNAPSHOT_NOT_M45_BOOTSTRAP",
+  "limitations": [
+    "This is the complete schema-only export of the current production application schemas, not a historical Stage G M45 baseline.",
+    "It includes the cumulative effects of the recorded migration stream and must not be applied before replaying those same migrations.",
+    "The export excludes production rows and Supabase-managed schemas; it relies on the target Supabase environment providing compatible platform schemas and extensions.",
+    "A separately reconstructed and validated historical M45 bootstrap remains required before the M46-through-current migration stream can be replayed on a blank environment."
+  ]
+}

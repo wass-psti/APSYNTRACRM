@@ -508,3 +508,43 @@ No production database password was reset, requested through an unsafe channel, 
 A raw native `pg_dump` is technically available on the Mac, but it cannot authenticate without an approved database connection credential. The CLI's container-based filtering also must not be bypassed by dumping Supabase-managed schemas indiscriminately. A safe direct export can proceed once an approved secret-backed connection is made available, scoped to `public,private,agt,dda`, schema-only, with post-export validation for excluded managed-schema dependencies.
 
 Current status remains **IMPLEMENTED-UNVERIFIED / BLOCKED for complete DDL export**. The catalog inventory and M45 function discrepancy correction are committed; the complete restorable baseline is not.
+
+
+## CP-TT-CRM-02A.6.2 — Current production schema-only snapshot recovery (2026-12-02)
+
+### Export provenance and integrity
+
+- Retrieved a complete schema-only export from the existing APSYNTRACRM production project using Supabase CLI 2.121.0 and its authenticated remote pg_dump container. The Docker daemon on the workstation was not enabled or changed.
+- Export scope was explicitly limited to `public`, `private`, `agt` and `dda`. No production table rows were exported. The SQL was scanned for top-level INSERT/COPY data statements and common credential/secret patterns; no matches were found.
+- Immutable local evidence copy: `/tmp/cp-tt-02a62-locked-sHKPMU/production-schema-current.sql`, read-only and filesystem-locked after export.
+- SHA-256: `918d07f90d83dcfbd557ae1979fd116f5812e7efd54a1a29808cf5d219ed61b8`; size: 2,728,872 bytes; 52,589 lines.
+- The dump contains application-schema DDL, function definitions, views, sequences/identity definitions, triggers, policies, grants/revokes and default privileges. It does not include extension installation DDL or Supabase-managed schemas; the target Supabase platform must provide compatible dependencies.
+
+### Live catalog reconciliation
+
+| Schema | Tables | Views | Sequences | Indexes | Functions | Constraints | Triggers | Policies |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| public | 126 | 5 | 17 | 308 | 562 | 688 | 64 | 108 |
+| private | 79 | 0 | 8 | 153 | 260 | 446 | 39 | 0 |
+| agt | 38 | 4 | 8 | 79 | 59 | 183 | 11 | 0 |
+| dda | 7 | 0 | 0 | 12 | 9 | 34 | 0 | 0 |
+| **Total** | **250** | **9** | **33** | **552** | **890** | **1,351** | **114** | **108** |
+
+The export's direct declarations and live catalog counts reconcile: 250 tables, 890 functions, 9 views, 114 triggers and 108 policies. Indexes are created both directly and through table/constraint definitions; the live catalog reports 552. Constraints are created both inline and as separate ALTER TABLE statements; the live catalog reports 1,351.
+
+### Migration ledger reconciliation
+
+- Recovered the three production-applied Employee Evaluation SQL sources whose versions were previously missing from `main`: `20261201174302`, `20261201174314`, and `20261201174323`. Each source was fetched from the repository's existing candidate file, compared byte-for-byte to the recorded production migration statement, and added to `supabase/migrations` with its checksum registered in `supabase/migration-source-manifest.json`.
+- The repository now has 383 SQL migration files, with 383 production ledger versions. The latest recorded version is `20261202000000`. Exact version-set parity is checked separately before final acceptance.
+
+### Important baseline classification — M45 remains open
+
+This export is a **current production schema snapshot**, not a historical Stage G M45 bootstrap. It includes the cumulative schema state after the current migration stream. Applying this snapshot and then replaying M46 through current migrations would replay changes against an already-evolved schema and is not a valid blank-environment bootstrap strategy.
+
+The snapshot is retained as a protected recovery/comparison artifact only. It must not be copied into `supabase/migrations`, applied to a blank branch as M45, or used to claim full migration replay. The required historical M45 baseline must still be reconstructed from authoritative pre-M46 source/provenance or another explicitly approved historical recovery source, then tested on PostgreSQL 17 before any disposable branch is provisioned.
+
+### Production and scope safeguards
+
+- Production access remained read-only. No DDL, DML, migration application, role/permission change, credential reset, or branch creation occurred.
+- No Docker daemon was started; no paid Supabase branch/project was created.
+- No role, RLS, session, authorization or application behavior was changed. No training or model-parameter optimization code was introduced.
