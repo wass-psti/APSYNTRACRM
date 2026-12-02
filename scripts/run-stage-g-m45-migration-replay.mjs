@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 
 const cliVersion = '2.121.0';
 const baselineVersion = '20260916100000';
+const fixtureVersion = '20261010020915';
 const projectId = 'cp-tt-crm-02a8-replay';
 const root = process.cwd();
 const migrationsDir = join(root, 'supabase', 'migrations');
@@ -15,6 +16,7 @@ const baselineManifestPath = join(root, 'supabase', 'baselines', 'stage-g-m45-pr
 const ledgerPath = join(root, 'supabase', 'baselines', 'production-migration-ledger-20261202.json');
 const fingerprintPath = join(root, 'supabase', 'baselines', 'production-schema-fingerprint-20261202.json');
 const fingerprintSqlPath = join(root, 'supabase', 'tests', 'm45-replay', 'schema-fingerprint.sql');
+const fixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', fixtureVersion + '_cp_tt_replay_named_bootstrap_accounts.sql');
 const artifactPath = join(root, 'artifacts', 'cp-tt-crm-02a8-replay-result.json');
 const keepStack = process.env.CP_TT_CRM_02A8_KEEP_STACK === '1';
 
@@ -63,7 +65,7 @@ function readJson(path) {
 }
 
 function validateSource() {
-  const required = [baselinePath, baselineManifestPath, ledgerPath, fingerprintPath, fingerprintSqlPath];
+  const required = [baselinePath, baselineManifestPath, ledgerPath, fingerprintPath, fingerprintSqlPath, fixturePath];
   for (const path of required) if (!existsSync(path)) fail('Missing replay input: ' + path);
 
   const baseline = readFileSync(baselinePath);
@@ -100,7 +102,10 @@ function validateSource() {
 
   const expectedVersions = ledger.migrations.map((entry) => entry.version).sort();
   if (JSON.stringify(actualVersions) !== JSON.stringify(expectedVersions)) fail('Production and repository migration version sets differ.');
-  if (actualVersions[0] <= baselineVersion) fail('Synthetic baseline version must precede M46.');
+  if (actualVersions.includes(fixtureVersion)) fail('Replay fixture version collides with a registered production migration.');
+  if (actualVersions[0] <= baselineVersion || fixtureVersion <= baselineVersion || fixtureVersion >= '20261010020916') {
+    fail('Synthetic baseline/fixture versions are not correctly ordered around the dependent production migration.');
+  }
   if (production.migration_ledger.count !== ledger.production_migration_count
       || production.migration_ledger.latest !== ledger.latest_version) fail('Production fingerprint and ledger are from different states.');
 
@@ -109,6 +114,9 @@ function validateSource() {
     baselineBytes: baseline.length,
     baselineLines: baseline.toString('utf8').split('\n').length,
     migrationCount: migrationFiles.length,
+    migrationVersions: actualVersions,
+    fixtureVersion,
+    fixtureHash: sha256(readFileSync(fixturePath)),
     firstVersion: actualVersions[0],
     latestVersion: actualVersions[actualVersions.length - 1],
     migrationSetSha256: sourceHash.digest('hex'),
@@ -139,6 +147,7 @@ function createWorkdir() {
   ].join('\n'), 'utf8');
 
   copyFileSync(baselinePath, join(migrationDir, baselineVersion + '_stage_g_m45_pre_m46_bootstrap.sql'));
+  copyFileSync(fixturePath, join(migrationDir, fixtureVersion + '_cp_tt_replay_named_bootstrap_accounts.sql'));
   for (const fileName of readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort()) {
     copyFileSync(join(migrationsDir, fileName), join(migrationDir, fileName));
   }
@@ -187,15 +196,15 @@ let resultArtifact;
 try {
   run('npx', ['--yes', 'supabase@' + cliVersion, '--version'], 'Verify pinned Supabase CLI', { stdio: 'pipe' });
   run('docker', ['info', '--format', '{{.ServerVersion}}'], 'Verify disposable Docker runtime', { stdio: 'pipe' });
-  cli(workdir, ['start'], 'Start disposable Supabase PostgreSQL 17 stack');
+  cli(workdir, ['start'], 'Start disposable Supabase PostgreSQL 17 stack and replay M45, test fixture, and registered migrations');
   stackStarted = true;
-  cli(workdir, ['db', 'reset', '--local', '--yes', '--no-seed'], 'Replay M45 plus all registered production migrations');
 
   const localLedger = readPsql(container,
-    "select count(*)::int || '|' || min(version) || '|' || max(version) from supabase_migrations.schema_migrations where version ~ '^[0-9]{14}$'",
-    'Verify replay migration ledger');
-  const expectedLedger = (source.migrationCount + 1) + '|' + baselineVersion + '|' + source.latestVersion;
-  if (localLedger !== expectedLedger) fail('Local migration ledger mismatch. Expected ' + expectedLedger + ', got ' + localLedger);
+    "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version ~ '^[0-9]{14}$'",
+    'Verify complete replay migration ledger');
+  const expectedVersions = [baselineVersion, fixtureVersion, ...source.migrationVersions];
+  const expectedLedger = expectedVersions.join(',');
+  if (localLedger !== expectedLedger) fail('Complete local migration ledger mismatch. Expected ' + expectedVersions.length + ' ordered versions, got ' + (localLedger ? localLedger.split(',').length : 0) + '.');
 
   const postgresVersion = readPsql(container, "select current_setting('server_version')", 'Verify PostgreSQL version');
   if (!postgresVersion.startsWith('17.')) fail('Replay runtime is not PostgreSQL 17: ' + postgresVersion);
@@ -212,6 +221,9 @@ try {
       m45_baseline_bytes: source.baselineBytes,
       m45_baseline_lines: source.baselineLines,
       synthetic_baseline_version: baselineVersion,
+      synthetic_fixture_version: fixtureVersion,
+      synthetic_fixture_sha256: source.fixtureHash,
+      replayed_version_count: source.migrationCount + 2,
       production_migration_count: source.migrationCount,
       first_production_migration: source.firstVersion,
       latest_production_migration: source.latestVersion,
@@ -243,7 +255,7 @@ try {
       '- **PostgreSQL:** ' + postgresVersion,
       '- **M45 baseline SHA-256:** ' + source.baselineHash,
       '- **Production migrations replayed:** ' + source.migrationCount,
-      '- **Local migration ledger:** ' + localLedger,
+      '- **Local migration ledger:** ' + expectedVersions.length + ' exact ordered versions verified (M45 + fixture + production migrations)',
       '- **Production schema fingerprint parity:** ' + (comparison.passed ? 'PASS' : 'FAIL'),
       '- **Production database modified:** No',
       '',
