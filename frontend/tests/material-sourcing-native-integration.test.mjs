@@ -109,6 +109,12 @@ test('commercial and procurement row actions follow their separate feature capab
  assert.doesNotMatch(procurementOnly,/data-action="mrh-native-commercial"/);
  assert.match(procurementOnly,/data-action="mrh-native-procurement"/);
  assert.match(procurementOnly,/data-action="mrh-native-procurement-references"/);
+ const automaticProcurement=render(detail,{}, {automatic:true,featureCapabilities:{
+  canViewMaterials:true,canOpenAddMaterial:true,canCreateMaterial:false,canImportMaterials:false,
+  canBatchOperations:false,canArchiveRestore:false,canViewCommercial:true,canViewProcurement:true,
+  canViewSupplierReferences:true
+ }});
+ assert.match(automaticProcurement,/data-action="mrh-native-procurement"/);
 });
 test('operational columns expose saved selling and VAT totals without restoring the summary or legacy price',()=>{
  const html=render(fixture(),{}, {automatic:true});
