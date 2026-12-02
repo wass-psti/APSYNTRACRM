@@ -66,6 +66,8 @@ test('role-aware toolbar exposes discoverable actions without crossing existing 
  assert.match(app,/materialSourcingFeatureProjection\(\)\.canBatchOperations===true/);
  assert.match(app,/materialSourcingFeatureProjection\(\)\.canImportMaterials===true/);
  assert.match(app,/materialSourcingFeatureProjection\(\)\.canArchiveRestore===true/);
+ assert.match(app,/materialSourcingFeatureProjection\(\)\.canViewProcurement===true/);
+ assert.match(app,/materialSourcingFeatureProjection\(\)\.canViewCommercial===true/);
 
  const caps={
   ADMIN:['view','create','edit','approve','reject','release','comment','attach','admin'],
