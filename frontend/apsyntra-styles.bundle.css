@@ -20100,6 +20100,64 @@ html[data-aps-monday-theme="dark"] #app .ft3-approval-unavailable-icon{border-co
  .oi-history-notice { margin-left:15px !important; margin-right:15px !important; }
 }
 
+/* Keep Order Intake consistent with APSYNTRA's shared dark-theme switch. */
+html[data-aps-monday-theme="dark"] .oi-app {
+ --oi-purple:#aaa2ff; --oi-purple-dark:#dedaff; --oi-ink:var(--crm-dark-text,#edf0f7);
+ --oi-muted:var(--crm-dark-muted,#bec8d9); --oi-border:var(--crm-dark-border,#495365);
+ --oi-card:var(--crm-dark-surface,#242832); --oi-page:var(--crm-dark-canvas,#15171c);
+ --oi-soft:var(--crm-dark-accent-surface,#373d64);
+}
+html[data-aps-monday-theme="dark"] .oi-filter-field input,
+html[data-aps-monday-theme="dark"] .oi-filter-field select,
+html[data-aps-monday-theme="dark"] .oi-editor input,
+html[data-aps-monday-theme="dark"] .oi-editor select,
+html[data-aps-monday-theme="dark"] .oi-editor textarea {
+ background:var(--crm-dark-canvas,#15171c); border-color:var(--oi-border); color:var(--oi-ink);
+}
+html[data-aps-monday-theme="dark"] .oi-orders-table thead th,
+html[data-aps-monday-theme="dark"] .oi-workflow-lane,
+html[data-aps-monday-theme="dark"] .oi-record-tabs,
+html[data-aps-monday-theme="dark"] .oi-bulk-toolbar {
+ background:var(--crm-dark-raised,#2c313d);
+}
+html[data-aps-monday-theme="dark"] .oi-orders-table tbody tr:hover,
+html[data-aps-monday-theme="dark"] .oi-workflow-card,
+html[data-aps-monday-theme="dark"] .oi-record-tabs a[aria-current="page"] {
+ background:var(--crm-dark-hover,#363e4c);
+}
+html[data-aps-monday-theme="dark"] .oi-status-pill {
+ background:var(--crm-dark-raised,#2c313d); color:var(--oi-ink);
+}
+html[data-aps-monday-theme="dark"] .oi-status-in-transit,
+html[data-aps-monday-theme="dark"] .oi-status-customs-clearance,
+html[data-aps-monday-theme="dark"] .oi-status-waiting-for-delivery { background:#243b5e; color:#c5dcff; }
+html[data-aps-monday-theme="dark"] .oi-status-delayed { background:#4b2d25; color:#ffd0b8; }
+html[data-aps-monday-theme="dark"] .oi-status-delivered,
+html[data-aps-monday-theme="dark"] .oi-status-arrived,
+html[data-aps-monday-theme="dark"] .oi-status-receiving-report { background:#1e414a; color:#b9e9ef; }
+html[data-aps-monday-theme="dark"] .oi-status-working-on-it,
+html[data-aps-monday-theme="dark"] .oi-status-processed,
+html[data-aps-monday-theme="dark"] .oi-status-po-issued-to-supplier,
+html[data-aps-monday-theme="dark"] .oi-status-po-acknowledged { background:#37345f; color:#d5d0ff; }
+html[data-aps-monday-theme="dark"] .oi-status-collected,
+html[data-aps-monday-theme="dark"] .oi-status-closed { background:#34313f; color:#d5d0e2; }
+html[data-aps-monday-theme="dark"] .oi-status-cancelled { background:#492d37; color:#ffd1dc; }
+html[data-aps-monday-theme="dark"] .oi-avatar,
+html[data-aps-monday-theme="dark"] .oi-metric-icon { background:#37345f; color:#dedaff; }
+html[data-aps-monday-theme="dark"] .oi-metric-card:nth-child(3) .oi-metric-icon { background:#4b2d25; color:#ffd0b8; }
+html[data-aps-monday-theme="dark"] .oi-metric-card:nth-child(4) .oi-metric-icon { background:#34313f; color:#d5d0e2; }
+html[data-aps-monday-theme="dark"] .oi-history-tag { border-color:var(--oi-border); color:var(--oi-muted); }
+html[data-aps-monday-theme="dark"] .oi-history-notice,
+html[data-aps-monday-theme="dark"] .oi-cancelled-note { background:#3f3828; color:#f0d99a; }
+html[data-aps-monday-theme="dark"] .oi-error { background:#462d2d; border-color:#83514d; color:#ffd4cb; }
+html[data-aps-monday-theme="dark"] .oi-detail-financials article.primary { background:var(--oi-soft); }
+html[data-aps-monday-theme="dark"] .oi-progress li:before { background:var(--oi-border); }
+html[data-aps-monday-theme="dark"] .oi-progress li.is-complete:before,
+html[data-aps-monday-theme="dark"] .oi-progress li.is-current:before { background:var(--oi-purple); }
+html[data-aps-monday-theme="dark"] .oi-progress li>span { background:var(--oi-card); border-color:var(--oi-border); color:var(--oi-muted); }
+html[data-aps-monday-theme="dark"] .oi-progress li.is-complete>span { background:var(--oi-purple); color:#171522; }
+html[data-aps-monday-theme="dark"] .oi-progress li.is-current>span { background:var(--oi-card); color:var(--oi-purple); }
+
 /* frontend/tradelink-reference-ui.css */
 /* CP-TL-03D — Reference-led TradeLink surface, scoped to its portal only.
    Visual authority: user's 2026-11-06 source screenshots (six document modules).
