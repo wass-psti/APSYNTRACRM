@@ -7,10 +7,11 @@ const CAPABILITIES=new Set(['view','create','edit','approve','reject','release',
 
 export function projectMaterialSourcingFeatures({role,capabilities,boardView=false,boardEdit=false}={}){
  const normalized=String(role??'').trim().toUpperCase();
- const valid=ROLES.has(normalized)&&Array.isArray(capabilities)&&
+ const boardOnly=!normalized&&Array.isArray(capabilities)&&capabilities.length===0&&boardView===true;
+ const valid=boardOnly||(ROLES.has(normalized)&&Array.isArray(capabilities)&&
   capabilities.every(value=>typeof value==='string'&&CAPABILITIES.has(value))&&
   new Set(capabilities).size===capabilities.length&&
-  typeof boardView==='boolean'&&typeof boardEdit==='boolean'&&(!boardEdit||boardView);
+  typeof boardView==='boolean'&&typeof boardEdit==='boolean'&&(!boardEdit||boardView));
  if(!valid)return Object.freeze({
   role:null,capabilities:Object.freeze([]),canViewMaterials:false,canOpenAddMaterial:false,
   canCreateMaterial:false,canImportMaterials:false,canBatchOperations:false,
@@ -20,14 +21,14 @@ export function projectMaterialSourcingFeatures({role,capabilities,boardView=fal
   canComment:false,canAttach:false,canAdministerMRH:false
  });
  const grants=new Set(capabilities);
- const canViewMaterials=grants.has('view');
+ const canViewMaterials=grants.has('view')||boardOnly;
  const canEditBoard=canViewMaterials&&boardView&&boardEdit;
- const canCreateMaterial=canViewMaterials&&normalized==='ADMIN'&&canEditBoard;
+ const canCreateMaterial=canViewMaterials&&!boardOnly&&normalized==='ADMIN'&&canEditBoard;
  return Object.freeze({
   role:normalized,capabilities:Object.freeze([...capabilities]),
   canViewMaterials,canOpenAddMaterial:canViewMaterials,
   canCreateMaterial,canImportMaterials:canCreateMaterial,
-  canBatchOperations:canCreateMaterial,
+  canBatchOperations:canEditBoard,
   canArchiveRestore:canEditBoard,
   canViewCommercial:canViewMaterials&&boardView,
   canViewProcurement:canViewMaterials&&boardView,
