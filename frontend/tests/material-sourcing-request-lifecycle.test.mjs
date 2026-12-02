@@ -113,7 +113,8 @@ test('administrator editing retains the existing all-state override while reques
  await assert.rejects(requestor.update(terminal,{name:'Requestor correction'}),/no longer editable/);
 });
 
-test('request lifecycle module contains no model training or parameter-update execution path',()=>{
+test('request lifecycle module contains no model training or parameter-update execution path',async()=>{
+ const {readFileSync}=await import('node:fs');
  const source=readFileSync(new URL('../apps/MaterialSourcing/request-lifecycle-ui.js',import.meta.url),'utf8');
  assert.doesNotMatch(source,/gradient descent|backpropagation|fine.?tun(e|ing)|training loop|optimizer\.step|model\.parameters/i);
 });
