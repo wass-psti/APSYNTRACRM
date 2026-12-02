@@ -102,9 +102,9 @@ try {
     };
   });
 
-  assert.equal(result.workManagementCount, 15);
+  assert.equal(result.workManagementCount, 16);
   assert.equal(result.foreignWorkspaceCount, 0);
-  assert.equal(result.renderedLinkCount, 15);
+  assert.equal(result.renderedLinkCount, 16);
   assert.equal(result.deniedForeignRoutes, 0);
   assert.equal(result.deniedOwnerRoutes, 0);
   assert.equal(result.ordinaryRouteAllowed, true);
@@ -117,7 +117,7 @@ try {
   const mobileLinkCount = await page
     .locator('nav[aria-label="Workspace applications"] a')
     .count();
-  assert.equal(mobileLinkCount, 15);
+  assert.equal(mobileLinkCount, 16);
   assert.equal(await page.locator('[data-application-id="toolbox"]').count(), 0);
   assert.equal(await page.locator('[data-application-id="talkbox"]').count(), 1);
   assert.equal(await page.locator('[data-application-id="materials"] svg').count(), 1);
