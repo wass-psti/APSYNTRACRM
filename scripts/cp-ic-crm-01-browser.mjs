@@ -56,6 +56,8 @@ try{
         await page.getByRole('button',{name:label+' · '+count,exact:true}).click();
         assert.equal(await page.locator('.ic-thread').count(),count);
       }
+      await page.getByRole('button',{name:'Waiting for Input · 1',exact:true}).click();
+      assert.ok(await page.getByText(/0 day\(s\) waiting/).isVisible());
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'No horizontal page overflow');
       const heading=page.getByRole('heading',{name:'INTRACOM Portal'});assert.ok(await heading.isVisible());
       evidence.push({viewport,theme,toolboxCounts:[1,1,1,2],color:await heading.evaluate(el=>getComputedStyle(el).color)});
@@ -74,6 +76,19 @@ try{
     assert.equal(await create.getByLabel('Title',{exact:true}).inputValue(),'Browser demo issue');
     await create.getByRole('button',{name:'Publish thread'}).click();
     await page.getByRole('heading',{name:'Browser demo issue'}).waitFor();
+    await page.getByRole('button',{name:'Pin thread',exact:true}).click();
+    await page.getByRole('button',{name:'Department Workspaces',exact:true}).click();
+    await page.getByRole('button',{name:/^Engineering & Technical Services · /}).click();
+    await page.getByRole('heading',{name:'Pinned threads · 1'}).waitFor();
+    await page.getByRole('button',{name:/IC-0007 · Browser demo issue/}).click();
+    const edit=page.locator('[data-ic-form="edit"]');
+    await edit.getByLabel('Edit description').fill('**Bold** *italic* [Plan](https://example.com/plan) <img src=x onerror=alert(1)>');
+    await edit.getByRole('button',{name:'Save revision'}).click();
+    assert.equal(await page.locator('.ic-formatted strong').textContent(),'Bold');
+    assert.equal(await page.locator('.ic-formatted em').textContent(),'italic');
+    assert.equal(await page.locator('.ic-formatted a').getAttribute('href'),'https://example.com/plan');
+    assert.equal(await page.locator('.ic-formatted img').count(),0);
+    await page.getByRole('button',{name:'Unpin thread',exact:true}).click();
     const update=page.locator('[data-ic-form="update"]');
     await update.getByLabel('Status',{exact:true}).selectOption('Waiting for Input');
     await update.getByRole('button',{name:'Save progress'}).click();
@@ -87,6 +102,12 @@ try{
     await reply.getByLabel('Quote reply').selectOption({label:'Synthetic reply'});
     await reply.getByRole('button',{name:'Post reply'}).click();
     assert.equal(await page.locator('.intracom blockquote').textContent(),'Synthetic reply');
+    await page.getByRole('button',{name:'Discussion Feed',exact:true}).click();
+    const search=page.locator('[data-ic-form="filter"]');
+    await search.getByLabel('Search').fill('Synthetic reply');
+    await search.getByRole('button',{name:'Apply filters'}).click();
+    await page.getByRole('button',{name:'Open matching reply',exact:true}).click();
+    assert.match(await page.evaluate(()=>document.activeElement.textContent),/Synthetic reply/);
     const close=page.locator('[data-ic-form="close"]');
     await close.getByLabel('Closing outcome').selectOption('Resolved');
     await close.getByLabel('Resolution summary').fill('Browser resolution');
@@ -105,7 +126,10 @@ try{
     await page.getByLabel('Demo participant').selectOption('demo-1');
     await page.getByRole('button',{name:/^Notifications/}).click();
     assert.ok(await page.getByRole('button',{name:'Published · Browser demo issue'}).isVisible());
+    await page.getByRole('button',{name:'Published · Browser demo issue'}).click();
+    assert.match(await page.evaluate(()=>document.activeElement.textContent),/Published/);
     await page.getByRole('button',{name:'Management Reports',exact:true}).click();
+    await page.getByRole('heading',{name:'Weekly activity',exact:true}).waitFor();
     await page.getByRole('button',{name:'Monthly Top 3',exact:true}).click();
     assert.ok(await page.getByRole('heading',{name:/Demo Engineer · /}).isVisible());
     const keyboardTarget=page.getByRole('button',{name:'Discussion Feed',exact:true});
