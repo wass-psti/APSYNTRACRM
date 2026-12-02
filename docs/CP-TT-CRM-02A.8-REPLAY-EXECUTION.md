@@ -109,3 +109,49 @@ After the GitHub account payment failure is resolved or the account's standard A
 against the current `main` branch. The workflow supports `workflow_dispatch`. Inspect the actual job logs and uploaded result artifact. Fix any genuine migration/dependency/fingerprint mismatch, rerun, and commit the passing replay evidence to `main`.
 
 Until then, the replay and final fingerprint parity remain **PENDING**. Do not apply the M45 baseline to production or substitute the older 383-migration snapshot for the current live fingerprint.
+
+
+## CP-TT-CRM-02A.8.1 runtime recovery attempt — 2026-12-02
+
+The existing workflow was manually dispatched against the then-current `main` revision:
+
+- Run: [46809094747](https://github.com/wass-psti/APSYNTRACRM/actions/runs/46809094747)
+- Event: `workflow_dispatch`
+- Head SHA: `70de548bfc062bbb971011e9ee9849b000e03d91`
+- Workflow ID: `437846291`
+- Result: failed before runner startup
+- Job: `143214502343`
+- Executed steps: **0**
+
+The GitHub check-run annotation again returned the exact account-level rejection:
+
+`The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings`
+
+The repository owner is the personal GitHub account `wass-psti`, not an organization. The repository remains private. The connected GitHub CLI credential can administer the repository and dispatch workflows, but its OAuth scopes do not include `user`; the personal billing API returned HTTP 404 and explicitly requested the `user` scope. No OAuth scope was added because billing access is not necessary to execute the repository workflow and would expand account permissions.
+
+### Account-owner resolution path
+
+Use the personal account billing page: https://github.com/settings/billing
+
+1. Open **Billing & Licensing** and inspect the account's payment information and any failed/past-due payment.
+2. Inspect **Budgets and alerts** for any Actions product/repository budget that has reached its limit or has stop-usage enforcement enabled.
+3. Check included compute usage and whether a valid payment method is on file. Private-repository standard GitHub-hosted runner usage draws from the account's included compute allowance; additional usage is billable.
+4. Correct only the actual failed payment or restrictive budget identified by GitHub. Do not raise a spending limit blindly; retain an appropriate budget and stop-usage control if desired.
+5. If payment and budgets are already valid but the annotation persists, contact GitHub Support for a billing/Actions lock review. The workflow has already been shown to be recognized and the job rejected before execution.
+
+GitHub's official documentation:
+- [Unlocking a locked account](https://docs.github.com/en/billing/how-tos/troubleshooting/locked-account)
+- [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
+- [Setting up budgets](https://docs.github.com/en/billing/how-tos/set-up-budgets)
+
+### Manifest correction
+
+The M45 manifest's replay-target summary previously described 383 migrations and referenced the earlier 383-migration schema-only snapshot. This was stale after production applied `20261202110000`.
+
+The manifest was corrected on `main` to record the current exact 384-version migration set and live production fingerprint artifact, while retaining the 383-migration SQL dump explicitly as a historical superseded snapshot.
+
+Manifest update commit: `8e590b4ac585ae7be402abd699c54d6e5d4a2480`.
+
+### Current status
+
+The replay implementation and production source artifacts remain intact. The standard GitHub-hosted workflow is ready to be dispatched again against the updated `main` after the account-level billing restriction is cleared. No alternative runner, paid service, production database modification, or public repository visibility change was introduced.
