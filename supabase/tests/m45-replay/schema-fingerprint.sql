@@ -104,6 +104,24 @@ object_rows AS (
   UNION ALL
   SELECT 'extension',n.nspname,e.extname,concat_ws('|',e.extname,n.nspname,e.extversion)
   FROM pg_extension e JOIN pg_namespace n ON n.oid=e.extnamespace
+  WHERE e.extname NOT IN ('hypopg','index_advisor')
+),
+environment_extension_members AS (
+  SELECT e.extname,d.classid,d.objid
+  FROM pg_extension e JOIN pg_depend d
+    ON d.refclassid='pg_extension'::regclass AND d.refobjid=e.oid AND d.deptype='e'
+  WHERE e.extname IN ('hypopg','index_advisor')
+),
+environment_extension_application_dependencies AS (
+  SELECT count(*)::int AS dependency_count
+  FROM environment_extension_members m
+  JOIN pg_depend dep ON dep.refclassid=m.classid AND dep.refobjid=m.objid
+  LEFT JOIN pg_class c ON dep.classid='pg_class'::regclass AND c.oid=dep.objid
+  LEFT JOIN pg_proc p ON dep.classid='pg_proc'::regclass AND p.oid=dep.objid
+  LEFT JOIN pg_type t ON dep.classid='pg_type'::regclass AND t.oid=dep.objid
+  LEFT JOIN pg_namespace n ON n.oid=coalesce(c.relnamespace,p.pronamespace,t.typnamespace)
+  JOIN target_schemas s ON s.name=n.nspname
+  WHERE dep.deptype <> 'e'
 ),
 grouped AS (
   SELECT category,schema_name,count(*)::int AS object_count,
@@ -113,6 +131,8 @@ grouped AS (
 SELECT jsonb_pretty(jsonb_build_object(
   'schemas',(SELECT jsonb_agg(name ORDER BY name) FROM target_schemas),
   'auth_trigger_scope','auth non-internal triggers only',
+  'environment_extensions_excluded',to_jsonb(ARRAY['hypopg','index_advisor']::text[]),
+  'environment_extension_application_dependency_count',(SELECT dependency_count FROM environment_extension_application_dependencies),
   'fingerprints',(SELECT jsonb_agg(jsonb_build_object('category',category,'schema',schema_name,'count',object_count,'md5',digest)
     ORDER BY category,schema_name) FROM grouped),
   'totals',(SELECT jsonb_object_agg(category,total_count)

@@ -7,7 +7,7 @@
     "region": "ap-southeast-2"
   },
   "source": {
-    "method": "Read-only pg_catalog introspection using supabase/tests/m45-replay/schema-fingerprint.sql; includes non-internal auth triggers",
+    "method": "Read-only pg_catalog introspection using supabase/tests/m45-replay/schema-fingerprint.sql; includes non-internal auth triggers; excludes only managed diagnostic extensions hypopg and index_advisor after confirming zero dependencies from public/private/agt/dda.",
     "schemas": [
       "public",
       "private",
@@ -19,7 +19,12 @@
     "rows_exported": false,
     "credentials_exported": false,
     "secrets_exported": false,
-    "production_modified": false
+    "production_modified": false,
+    "environment_extensions_excluded": [
+      "hypopg",
+      "index_advisor"
+    ],
+    "environment_extension_application_dependency_count": 0
   },
   "migration_ledger": {
     "count": 385,
@@ -37,7 +42,7 @@
       "trigger": 116,
       "relation": 292,
       "sequence": 33,
-      "extension": 10,
+      "extension": 8,
       "constraint": 1351,
       "default_privilege": 6
     },
@@ -103,8 +108,8 @@
         "category": "default_privilege"
       },
       {
-        "md5": "2cf982f3da667eea6a38460935b0d7c4",
-        "count": 6,
+        "md5": "c286166fd8ab4f23d6724c7be0d34ae0",
+        "count": 4,
         "schema": "extensions",
         "category": "extension"
       },
@@ -271,6 +276,11 @@
         "category": "trigger"
       }
     ],
-    "auth_trigger_scope": "auth non-internal triggers only"
+    "auth_trigger_scope": "auth non-internal triggers only",
+    "environment_extensions_excluded": [
+      "hypopg",
+      "index_advisor"
+    ],
+    "environment_extension_application_dependency_count": 0
   }
 }
