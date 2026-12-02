@@ -7,11 +7,11 @@ const CAPABILITIES=new Set(['view','create','edit','approve','reject','release',
 
 export function projectMaterialSourcingFeatures({role,capabilities,boardView=false,boardEdit=false}={}){
  const normalized=String(role??'').trim().toUpperCase();
- const boardOnly=!normalized&&Array.isArray(capabilities)&&capabilities.length===0&&boardView===true;
- const valid=boardOnly||(ROLES.has(normalized)&&Array.isArray(capabilities)&&
+ const validBoardContext=typeof boardView==='boolean'&&typeof boardEdit==='boolean'&&(!boardEdit||boardView);
+ const boardOnly=validBoardContext&&!normalized&&Array.isArray(capabilities)&&capabilities.length===0&&boardView===true;
+ const valid=validBoardContext&&(boardOnly||(ROLES.has(normalized)&&Array.isArray(capabilities)&&
   capabilities.every(value=>typeof value==='string'&&CAPABILITIES.has(value))&&
-  new Set(capabilities).size===capabilities.length&&
-  typeof boardView==='boolean'&&typeof boardEdit==='boolean'&&(!boardEdit||boardView));
+  new Set(capabilities).size===capabilities.length));
  if(!valid)return Object.freeze({
   role:null,capabilities:Object.freeze([]),canViewMaterials:false,canOpenAddMaterial:false,
   canCreateMaterial:false,canImportMaterials:false,canBatchOperations:false,
