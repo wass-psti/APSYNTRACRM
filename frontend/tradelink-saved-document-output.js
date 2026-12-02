@@ -1,4 +1,4 @@
-import {renderTradeLinkQuotationPrint} from './tradelink/quotation-print.js?v=cp-tl-opt-04b-20261127-01';
+import {renderTradeLinkQuotationPrint} from './tradelink/quotation-print.js?v=cp-tl-account-approval-01-20261202-01';
 import {GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY,DSENAGAN_MANAGEMENT_SINGLE_POLICY} from './tradelink/approval-policy.js?v=cp-tl-account-approval-01-20261202-01';
 /**
  * CP-TL-09B — Official TradeLink output from an authenticated, revision-matched
@@ -8,7 +8,7 @@ import {GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY,DSENAGAN_MANAGEME
  */
 import {ApiError} from './session.js';
 import {TRADELINK_MAX_ITEMS} from './tradelink/limits.js';
-import {normalizeTradeLinkDomainRow,normalizeTradeLinkDocumentRenderSnapshot} from './tradelink-domain-client.js?v=cp-tl-opt-04b-20261127-01';
+import {normalizeTradeLinkDomainRow,normalizeTradeLinkDocumentRenderSnapshot} from './tradelink-domain-client.js?v=cp-tl-account-approval-01-20261202-01';
 import {calculateTradeLinkAmounts,formatTradeLinkAmount,TRADELINK_CURRENCIES} from './tradelink-finance.js';
 import {resolveTradeLinkOfficialTemplate,TRADELINK_DEFAULT_TERMS,
  TRADELINK_TEMPLATE_VERSION} from './tradelink-official-templates.js';
