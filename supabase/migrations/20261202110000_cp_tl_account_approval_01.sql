@@ -279,6 +279,10 @@ BEGIN
  approval_policy:=private.tl03_gm_approval_policy(p_board_id,document_creator,payload->>'documentType',payload);
  primary_email:=private.tl03_review_assignee(payload->>'documentType',payload,'primary');
  secondary_email:=private.tl03_review_assignee(payload->>'documentType',payload,'secondary');
+ IF approval_policy='dsenagan-management-single-v1' AND
+  (primary_email<>'' OR secondary_email<>'asenagan@watchdogautomation.com.ph')
+ THEN RAISE EXCEPTION 'Dsenagan quotations require only asenagan@watchdogautomation.com.ph'
+  USING ERRCODE='22023'; END IF;
  IF approval_policy='gm-creator-approval-free-v1' THEN
   IF p_initial_state='for-approval' THEN target_state:='approved'; END IF;
  ELSE
