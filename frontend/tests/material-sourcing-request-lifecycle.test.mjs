@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRequestLifecycleClient,filterMyRequests,requestLifecycleCapabilities,validateMaterialRequestAttachment} from '../apps/MaterialSourcing/request-lifecycle-ui.js';
+import {createRequestLifecycleClient,filterMyRequests,requestLifecycleCapabilities,validateMaterialRequestAttachment,shouldRemoveUnregisteredAttachment} from '../apps/MaterialSourcing/request-lifecycle-ui.js';
 import {projectMaterialSourcingFeatures} from '../apps/MaterialSourcing/feature-capabilities.js';
 const workspaceId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const userId='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -133,4 +133,9 @@ test('request attachments require matching supported extension and MIME type',()
  assert.throws(()=>validateMaterialRequestAttachment(file('quote.pdf','image/png')),/MIME type does not match/);
  assert.throws(()=>validateMaterialRequestAttachment(file('payload.exe','application/octet-stream')),/not supported/);
  assert.throws(()=>validateMaterialRequestAttachment(file('large.pdf','application/pdf',10*1024*1024+1)),/10 MB/);
+});
+
+test('uncertain attachment registration preserves the uploaded object for reconciliation',()=>{
+ assert.equal(shouldRemoveUnregisteredAttachment(new Error('permission denied')),true);
+ assert.equal(shouldRemoveUnregisteredAttachment(Object.assign(new Error('receipt lost'),{mayHaveCommitted:true})),false);
 });
