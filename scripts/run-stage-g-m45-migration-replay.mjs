@@ -418,7 +418,7 @@ try {
       synthetic_tl03_shared_helper_reset_sha256: source.tl03SharedHelperResetHash,
       synthetic_tool_traceability_personnel_pre03a_version: source.toolTraceabilityPersonnelPre03aVersion,
       synthetic_tool_traceability_personnel_pre03a_sha256: source.toolTraceabilityPersonnelPre03aHash,
-      replayed_version_count: source.migrationCount + 18,
+      replayed_version_count: source.migrationCount + 19,
       production_migration_count: source.migrationCount,
       first_production_migration: source.firstVersion,
       latest_production_migration: source.latestVersion,
@@ -472,7 +472,7 @@ try {
 
   if (!comparison.passed) fail('Production/replay fingerprint mismatch: ' + JSON.stringify(comparison.differences));
   console.log('\nCP_TT_CRM_02A_8_REPLAY_PASS');
-  console.log('M45 baseline, 17 disposable fixtures, and ' + source.migrationCount + ' production migrations replayed.');
+  console.log('M45 baseline, 18 disposable fixtures, and ' + source.migrationCount + ' production migrations replayed.');
   console.log('Production and replay application-schema fingerprints match.');
 } catch (error) {
   if (!resultArtifact) {
