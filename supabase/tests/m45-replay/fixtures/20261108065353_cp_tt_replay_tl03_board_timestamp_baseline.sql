@@ -25,8 +25,13 @@ BEGIN
   OR has_function_privilege('anon',f.oid,'EXECUTE')
   OR has_function_privilege('anon',w.oid,'EXECUTE')
  THEN
-  RAISE EXCEPTION 'Historical TradeLink timestamp fixture requires the exact Stage A function and ACL state'
-   USING ERRCODE='55000';
+  RAISE EXCEPTION 'Historical TradeLink baseline mismatch: private_exists %, wrapper_exists %, function_md5 %, owner %, security_definer %, config %, function_acl %, private_auth_exec %, private_anon_exec %, wrapper_acl %, wrapper_auth_exec %, wrapper_anon_exec %',
+   f.oid IS NOT NULL,w.oid IS NOT NULL,md5(pg_get_functiondef(f.oid)),
+   pg_get_userbyid(f.proowner),f.prosecdef,f.proconfig,coalesce(f.proacl::text,'<null>'),
+   has_function_privilege('authenticated',f.oid,'EXECUTE'),
+   has_function_privilege('anon',f.oid,'EXECUTE'),coalesce(w.proacl::text,'<null>'),
+   has_function_privilege('authenticated',w.oid,'EXECUTE'),
+   has_function_privilege('anon',w.oid,'EXECUTE') USING ERRCODE='55000';
  END IF;
 END;
 $board_timestamp_preflight$;
@@ -136,7 +141,7 @@ BEGIN
   pg_catalog.jsonb_build_object('revision',rev,'operation',p_operation));
  RETURN pg_catalog.jsonb_build_object('documentId',p_document_id,'boardItemId',item_id,
   'revision',rev,'state','draft','operation',p_operation,'idempotent',false);
-END $commit$;;
+END $commit$;
 
 DO $board_timestamp_postflight$
 DECLARE f pg_proc%rowtype; w pg_proc%rowtype;
