@@ -112,6 +112,8 @@ async function storageRequest(auth,path,options={}){
  if(!response.ok){let message='Attachment storage request failed ('+response.status+').';try{const data=await response.json();message=data.message||data.error||message;}catch{}fail(message,response.status);}
  return response.status===204?null:response.blob();
 }
+export function shouldRemoveUnregisteredAttachment(error){return error?.mayHaveCommitted!==true;}
+
 export function validateMaterialRequestAttachment(file){
  if(!file||typeof file.name!=='string'||!Number.isSafeInteger(file.size)||file.size<1||file.size>10485760)
   fail('Choose a file between 1 byte and 10 MB.');
@@ -134,7 +136,11 @@ async function uploadAttachment(client,auth,workspaceId,request,file,isCurrent=(
   if(!isCurrent())fail('Request view changed during the attachment upload.',409);
   return await client.registerAttachment(request,{storagePath,name,mimeType,sizeBytes:validated.sizeBytes});
  }catch(error){
-  try{await storageRequest(auth,path,{method:'DELETE'});}catch{}
+  // A lost mutation receipt may mean the metadata row committed. Keep the
+  // uploaded object until request detail is refreshed and reconciled.
+  if(shouldRemoveUnregisteredAttachment(error)){
+   try{await storageRequest(auth,path,{method:'DELETE'});}catch{}
+  }
   throw error;
  }
 }
