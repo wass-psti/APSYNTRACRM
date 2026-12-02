@@ -60,7 +60,7 @@ echo CP_TL_GM_05A_SELECTOR_ROLLBACK_EVIDENCE_PASS
 echo CP_TL_GM_APPROVAL_05A_DISPOSABLE_PASS
 
 # Exercise the new policy only after the historical recovery checks have passed.
-for file in sql/candidates/cp-tl-gm-06a-approval-free.sql sql/tests/cp-tl-gm-06a-approval-free-disposable.sql supabase/migrations/20261126072856_tradelink_universal_edit_shared_save.sql supabase/migrations/20261125071129_cp_tl_document_creator_identification_01.sql supabase/migrations/20261126082753_tradelink_shared_projection_verification.sql supabase/migrations/20261126093000_cp_tl_shared_document_visibility_01.sql supabase/migrations/20261126093001_cp_tl_gm_ar_reconciliation.sql supabase/migrations/20261202110000_cp_tl_account_approval_01.sql sql/tests/cp-tl-account-approval-01-disposable.sql; do
+for file in sql/candidates/cp-tl-gm-06a-approval-free.sql sql/tests/cp-tl-gm-06a-approval-free-disposable.sql supabase/migrations/20261126072856_tradelink_universal_edit_shared_save.sql supabase/migrations/20261125071129_cp_tl_document_creator_identification_01.sql supabase/migrations/20261126093000_cp_tl_shared_document_visibility_01.sql supabase/migrations/20261126082753_tradelink_shared_projection_verification.sql supabase/migrations/20261126093001_cp_tl_gm_ar_reconciliation.sql supabase/migrations/20261202110000_cp_tl_account_approval_01.sql sql/tests/cp-tl-account-approval-01-disposable.sql; do
  echo "== $file =="
  docker exec -i "$NAME" psql -h 127.0.0.1 -X -v ON_ERROR_STOP=1 -U postgres -d postgres -q -f "/repo/$file"
 done
