@@ -10820,7 +10820,7 @@ async function action(name,button){
  case 'mrh-native-procurement-references':{
   const snapshot={boardId:state.boardId,userId:auth.userId,workspaceId:state.context?.workspace_id};
   const isCurrent=()=>button.isConnected&&boardHistoryAuthorized(snapshot)&&state.tab==='sourcing'&&
-   materialSourcingFeatureProjection().canViewProcurement===true&&
+   materialSourcingFeatureProjection().canViewSupplierReferences===true&&
    !state.mrhAddView&&!state.workspaceTransitionPending&&isMaterialTrackerBoard(state.board);
   if(!isCurrent())break;
   try{
