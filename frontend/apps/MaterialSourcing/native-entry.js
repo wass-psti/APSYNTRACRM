@@ -41,17 +41,17 @@ export async function readMaterialSourcingEntry({api,auth,userId,workspaceId,rea
   if(!roleCapabilities){
    const bootstrap=await api.rpc('material_request_hub_bootstrap',{p_workspace_id:workspaceId});
    check();
-   const normalizedRole=String(page.role||'').toUpperCase();
    const bootstrapRole=String(bootstrap?.role||'').toUpperCase();
+   const allowedRoles=new Set(['ADMIN','REQUESTOR','APPROVER','WAREHOUSE','VIEWER']);
    const allowedCapabilities=new Set(['view','create','edit','approve','reject','release','comment','attach','admin']);
-   if(bootstrap?.workspaceId!==workspaceId||bootstrapRole!==normalizedRole||
+   if(bootstrap?.workspaceId!==workspaceId||!allowedRoles.has(bootstrapRole)||
       !Array.isArray(bootstrap.capabilities)||
       bootstrap.capabilities.some(value=>!allowedCapabilities.has(value))||
       new Set(bootstrap.capabilities).size!==bootstrap.capabilities.length)invalid();
    roleCapabilities=[...bootstrap.capabilities];
-   materialRole=normalizedRole;
+   materialRole=bootstrapRole;
    materialBoardView=page.boardView;
-  }else if(materialRole!==String(page.role||'').toUpperCase()||materialBoardView!==page.boardView)invalid();
+  }else if(materialBoardView!==page.boardView)invalid();
   if(!cursor&&page.boardView){
    const full=await readFullBoard();
    check();
