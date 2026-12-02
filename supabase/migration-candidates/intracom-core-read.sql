@@ -128,13 +128,17 @@ begin
     order by e.version),'[]'::jsonb) into events
   from intracom.thread_event e where e.workspace_id=p_workspace_id and e.thread_id=p_thread_id;
   select coalesce(jsonb_agg(jsonb_build_object('version',r.version,'outcome',r.outcome,'summary',r.summary,
-    'closerId',r.closer_id,'creditedId',r.credited_id,'duplicateThreadId',r.duplicate_thread_id,'closedAt',r.closed_at)
+    'closerId',r.closer_id,'creditedId',r.credited_id,'duplicateThreadId',case when exists(select 1 from intracom.thread linked
+      where linked.workspace_id=r.workspace_id and linked.id=r.duplicate_thread_id
+      and linked.department_id=any(coalesce(p_department_ids,'{}'::text[]))) then r.duplicate_thread_id end,'closedAt',r.closed_at)
     order by r.version),'[]'::jsonb) into resolutions
   from intracom.resolution r where r.workspace_id=p_workspace_id and r.thread_id=p_thread_id;
   select count(*) into revision_count from intracom.thread_revision r
     where r.workspace_id=p_workspace_id and r.thread_id=p_thread_id;
   return jsonb_build_object('contract','intracom-detail-v1','workspaceId',p_workspace_id,
-    'thread',to_jsonb(t)||jsonb_build_object('reference',intracom.display_reference(t.reference_no)),
+    'thread',(to_jsonb(t)-'related_thread_id')||jsonb_build_object('reference',intracom.display_reference(t.reference_no),
+      'related_thread_id',case when exists(select 1 from intracom.thread linked where linked.workspace_id=t.workspace_id
+        and linked.id=t.related_thread_id and linked.department_id=any(coalesce(p_department_ids,'{}'::text[]))) then t.related_thread_id end),
     'replies',replies,'events',events,'resolutions',resolutions,'revisionCount',revision_count);
 end $$;
 
@@ -173,6 +177,7 @@ begin
   if p_start is null or p_end is null or p_start>p_end then
     raise exception 'Valid reporting range required' using errcode='22023';
   end if;
+  if p_office is not null then raise exception 'Canonical office source is not available' using errcode='22023'; end if;
   with published as (
     select t.id as event_id,t.author_id,t.author_snapshot,t.publication_department_id as department_id,
       t.created_at as at_time,'thread' as kind
