@@ -63,6 +63,7 @@ begin
  original:=result;
  fixture_thread_id:=(result->>'threadId')::uuid; ref:=(result->>'referenceNo')::bigint; v:=1;
  assert (result->>'version')::bigint=v;
+ assert result->>'contract'='intracom-command-v1' and result->>'requestId'=request_id::text and result->>'workspaceId'=w::text;
  result:=intracom.submit(w,sales,request_id,null,null,'create',input);
  assert (result->>'replayed')::boolean and result->>'threadId'=original->>'threadId';
  assert (select count(*)=1 from intracom.thread);
@@ -140,7 +141,7 @@ begin
  result:=intracom.submit(w,eng,gen_random_uuid(),fixture_thread_id,v,'reopen','{"reason":"Review follow-up"}');v:=v+1;
  assert result->>'status'='Open';
  result:=intracom.submit(w,eng,gen_random_uuid(),fixture_thread_id,v,'close','{"outcome":"Resolved","summary":"Second resolution"}');v:=v+1;
- assert (select count(*)=2 from intracom.resolution r where r.thread_id=fixture_thread_id and r.credited_id=eng);
+ assert (select count(*)=2 from intracom.resolution r where r.thread_id=fixture_thread_id and r.credited_id=eng and r.credited_snapshot->>'name'='Fixture Engineer');
  assert (select count(*)=v from intracom.thread_event e where e.thread_id=fixture_thread_id);
  assert (select count(*)=2 from intracom.reply r where r.thread_id=fixture_thread_id);
  assert (select author_snapshot->>'company'='WASS' and author_snapshot->>'office' is null from intracom.thread where id=fixture_thread_id);
