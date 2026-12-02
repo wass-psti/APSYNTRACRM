@@ -23,6 +23,15 @@ const server = await createServer({
  logLevel:'error',
  server:{host:'127.0.0.1',port:0,strictPort:false}
 });
+server.middlewares.use((request,response,next)=>{
+ if(request.url==='/frontend/__cp-crm-load-01d-navigation.html'){
+  response.statusCode=200;
+  response.setHeader('content-type','text/html; charset=utf-8');
+  response.end('<!doctype html><html lang="en" data-aps-monday-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body></body></html>');
+  return;
+ }
+ next();
+});
 let browser;
 
 try {
@@ -38,7 +47,7 @@ try {
  const page = await browser.newPage({viewport:{width:1440,height:900}});
  const pageErrors = [];
  page.on('pageerror',error=>pageErrors.push(error.message));
- await page.goto(origin+'/frontend/application-shell-dom.js',{waitUntil:'domcontentloaded'});
+ await page.goto(origin+'/frontend/__cp-crm-load-01d-navigation.html',{waitUntil:'domcontentloaded'});
 
  const result = await page.evaluate(async()=>{
   const [shellModule,loadingModule,routeModule] = await Promise.all([
@@ -151,12 +160,16 @@ try {
    'Administration section is missing');
   ensure(root.querySelectorAll('.aps-sidebar .side-section')[2]?.textContent.trim()==='Account',
    'Account section is missing');
-  const lightSidebarColor = getComputedStyle(sidebarBefore).color;
-  document.documentElement.dataset.apsMondayTheme = 'dark';
-  const darkSidebarColor = getComputedStyle(sidebarBefore).color;
-  ensure(lightSidebarColor!==darkSidebarColor,
-   'desktop sidebar text did not respond to dark appearance');
-  document.documentElement.dataset.apsMondayTheme = 'light';
+  const lightPortalColor = getComputedStyle(portalHeading).color;
+  const lightSidebarBackground = getComputedStyle(sidebarBefore).backgroundColor;
+  document.documentElement.setAttribute('data-aps-monday-theme','dark');
+  const darkPortalColor = getComputedStyle(portalHeading).color;
+  const darkSidebarBackground = getComputedStyle(sidebarBefore).backgroundColor;
+  ensure(lightPortalColor!==darkPortalColor,
+   'desktop WorkTracer Portal label did not respond to dark appearance');
+  ensure(lightSidebarBackground!==darkSidebarBackground,
+   'desktop sidebar surface did not respond to dark appearance');
+  document.documentElement.setAttribute('data-aps-monday-theme','light');
   ensure(document.documentElement.scrollWidth<=innerWidth+1,
    'desktop navigation fixture has horizontal overflow');
 
