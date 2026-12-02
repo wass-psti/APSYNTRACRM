@@ -11,8 +11,14 @@ const statusLabel=value=>({approved:'Approved',rejected:'Rejected',pending:'Pend
 const validId=value=>typeof value==='string'&&/^mrh-[0-9a-f-]{36}$/i.test(value);
 const versionOf=request=>Number.isSafeInteger(Number(request?.version))&&Number(request.version)>0?Number(request.version):fail('The current request version is unavailable. Refresh before continuing.',409);
 const own=(request,userId)=>request?.creator?.id===userId;
-export function requestLifecycleCapabilities(role){
+export function requestLifecycleCapabilities(role,projection=null){
  const normalized=String(role??'').trim().toUpperCase();
+ if(projection&&typeof projection==='object')return Object.freeze({
+  canView:projection.canViewMaterials===true,canCreate:projection.canCreateRequests===true,
+  canEdit:projection.canEditRequests===true,canApprove:projection.canApproveRequests===true,
+  canReject:projection.canRejectRequests===true,canRelease:projection.canReleaseRequests===true,
+  canComment:projection.canComment===true,canAttach:projection.canAttach===true
+ });
  if(!ROLES.has(normalized))return Object.freeze({canView:false,canCreate:false,canEdit:false,canApprove:false,canReject:false,canRelease:false,canComment:false,canAttach:false});
  return Object.freeze({
   canView:true,canCreate:normalized==='ADMIN'||normalized==='REQUESTOR',
@@ -27,9 +33,9 @@ export function filterMyRequests(items,userId){
  if(!Array.isArray(items)||typeof userId!=='string')return [];
  return items.filter(item=>own(item,userId));
 }
-export function createRequestLifecycleClient({api,workspaceId,userId,role}={}){
+export function createRequestLifecycleClient({api,workspaceId,userId,role,capabilities:projection=null}={}){
  if(!api||typeof api.rpc!=='function'||!workspaceId||!userId)fail('The signed request context is unavailable.',403);
- const capabilities=requestLifecycleCapabilities(role);
+ const capabilities=requestLifecycleCapabilities(role,projection);
  const call=(name,args)=>api.rpc(name,{p_workspace_id:workspaceId,...args});
  const getRequestId=id=>{if(!validId(id))fail('Invalid request identifier.');return id;};
  return Object.freeze({
@@ -170,8 +176,10 @@ function renderList(state){
 export function mountMaterialRequestLifecycle(host,{api,auth,workspaceId,role,capabilities,isCurrent=()=>true}={}){
  const panel=host?.querySelector('[data-ms-request-lifecycle]');
  if(!panel||panel.dataset.mounted==='true')return false;
- const userId=auth?.userId,client=createRequestLifecycleClient({api,workspaceId,userId,role});
+ const userId=auth?.userId,client=createRequestLifecycleClient({api,workspaceId,userId,role,capabilities});
  const state={view:'mine',items:[],cursor:null,selected:null,busy:false,error:'',capabilities:client.capabilities};
+ const styleId='ms-request-lifecycle-styles';
+ if(!host.ownerDocument.getElementById(styleId)){const style=host.ownerDocument.createElement('style');style.id=styleId;style.textContent='.ms-request-lifecycle{margin:14px 0;padding:16px;border:1px solid var(--border-color,rgba(128,128,128,.25));border-radius:12px;background:var(--surface-color,transparent)}.ms-request-list,.ms-request-detail{display:grid;gap:12px}.ms-request-toolbar,.ms-request-actions{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}.ms-request-card{padding:14px;border:1px solid var(--border-color,rgba(128,128,128,.25));border-radius:10px;display:grid;gap:8px}.ms-request-card>div{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.ms-request-status{font-size:12px;padding:3px 8px;border-radius:999px;background:var(--surface-muted,rgba(128,128,128,.12))}.ms-request-status.approved{color:var(--success-color,#16834a)}.ms-request-status.rejected{color:var(--danger-color,#b42318)}.ms-request-form,.ms-request-detail form{display:grid;gap:12px;max-width:720px}.ms-request-form label,.ms-request-detail label{display:grid;gap:5px}.ms-request-form input,.ms-request-form select,.ms-request-form textarea,.ms-request-detail textarea,.ms-request-detail input{width:100%;min-width:0;padding:9px;border:1px solid var(--border-color,rgba(128,128,128,.3));border-radius:8px;background:var(--input-background,transparent);color:inherit}.ms-request-detail dl{display:grid;grid-template-columns:minmax(110px,180px) 1fr;gap:8px}.ms-request-detail dt{font-weight:600}.ms-request-detail dd{margin:0;overflow-wrap:anywhere}.ms-request-comments article{padding:10px 0;border-bottom:1px solid var(--border-color,rgba(128,128,128,.2))}.ms-request-comments p{white-space:pre-wrap}.ms-request-attachments{display:flex;gap:8px;flex-wrap:wrap}.ms-request-lifecycle button{cursor:pointer}@media(max-width:640px){.ms-request-detail dl{grid-template-columns:1fr;gap:4px}.ms-request-detail dd{margin-bottom:8px}.ms-request-toolbar{align-items:flex-start}}';host.ownerDocument.head.append(style);}
  const listSurface=host.querySelector('.ms-native-list-surface');
  const header=host.querySelector('.ms-native-list-header');
  const restore=()=>{panel.hidden=true;if(listSurface)listSurface.hidden=false;if(header)header.hidden=false;};
