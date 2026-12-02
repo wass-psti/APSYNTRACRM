@@ -28,7 +28,7 @@ The Sales Supervisor account `aacsenagan@watchdogautomation.com.ph` is not assig
 - `frontend/tradelink-domain-client.js`: recognizes and validates the new policy's signed review response.
 - `frontend/app.js`: verifies the persisted policy and reviewer assignment after save.
 - `frontend/tradelink/quotation-print.js` and `frontend/tradelink-saved-document-output.js`: show the Supervisor stage as not required and identify asenagan as the approver.
-- `supabase/migrations/20261202110000_cp_tl_account_approval_01.sql`: extends the existing immutable revision policy, capture trigger, evidence evaluator, review RPC and save RPC. It preserves historical exemption rows and checks their digest before commit.
+- `supabase/migrations/20261202110000_cp_tl_account_approval_01.sql`: extends the existing immutable revision policy, capture trigger, evidence evaluator and review RPC while carrying forward the production `20261126072856` universal shared-save implementation (including user Board-item creation and `revise-approved`). It preserves historical exemption rows and checks their digest before commit.
 - `sql/tests/cp-tl-account-approval-01-disposable.sql`: verifies the dedicated policy, exact assignment, rejection of the excluded account, one real Management approval, idempotency, and unchanged PO/other-creator behavior.
 
 ## Validation
