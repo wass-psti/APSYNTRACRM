@@ -112,7 +112,9 @@ async function storageRequest(auth,path,options={}){
  if(!response.ok){let message='Attachment storage request failed ('+response.status+').';try{const data=await response.json();message=data.message||data.error||message;}catch{}fail(message,response.status);}
  return response.status===204?null:response.blob();
 }
-export function shouldRemoveUnregisteredAttachment(error){return error?.mayHaveCommitted!==true;}
+export function shouldRemoveUnregisteredAttachment(error,metadataRegistered=null){
+ return error?.mayHaveCommitted!==true||metadataRegistered===false;
+}
 
 export function validateMaterialRequestAttachment(file){
  if(!file||typeof file.name!=='string'||!Number.isSafeInteger(file.size)||file.size<1||file.size>10485760)
@@ -136,9 +138,16 @@ async function uploadAttachment(client,auth,workspaceId,request,file,isCurrent=(
   if(!isCurrent())fail('Request view changed during the attachment upload.',409);
   return await client.registerAttachment(request,{storagePath,name,mimeType,sizeBytes:validated.sizeBytes});
  }catch(error){
-  // A lost mutation receipt may mean the metadata row committed. Keep the
-  // uploaded object until request detail is refreshed and reconciled.
-  if(shouldRemoveUnregisteredAttachment(error)){
+  // A lost mutation receipt may mean the metadata row committed. Read the
+  // existing request contract before deciding whether the object is orphaned.
+  let metadataRegistered=null;
+  if(error?.mayHaveCommitted){
+   try{
+    const detail=await client.get(request.id);
+    metadataRegistered=(detail?.assets||[]).some(asset=>asset?.storagePath===storagePath);
+   }catch{}
+  }
+  if(shouldRemoveUnregisteredAttachment(error,metadataRegistered)){
    try{await storageRequest(auth,path,{method:'DELETE'});}catch{}
   }
   throw error;
