@@ -3939,6 +3939,8 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
  const focusedEditor=focused?.closest?.('[data-board-live-content] input,'+
   '[data-board-live-content] textarea,[data-board-live-content] select,'+
   '[data-board-live-content] [contenteditable="true"]');
+ const lifecyclePanel=root.querySelector('.ms-native-sourcing [data-ms-request-lifecycle]');
+ if(lifecyclePanel&&!lifecyclePanel.hidden)return false;
  if(modal?.isConnected||state.inlineCell||state.inlineCellBusy||
     state.inlineAddBusy||state.groupEditId||state.groupEditBusy||
     state.mrhAddBusy||state.mrhAddView&&state.tab==='sourcing'||state.ttBusy||
