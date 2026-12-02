@@ -1,8 +1,8 @@
 -- CP-TT-CRM-02A.8 disposable-only canonical native application board shells.
--- Reconstructs the three existing canonical board identities required by
+-- Reconstructs the four existing canonical board identities required by
 -- CP-NATIVE-APP-ACCESS-01. The existing TradeLink board is restored separately.
 -- Board/group/column configuration metadata is copied; no board items, files,
--- updates, attendance rows, funding records or fuel records are imported.
+-- updates, attendance rows, funding, FuelTrack or FuelTrans records are imported.
 -- Every created_by/updated_by reference uses the synthetic replay administrator.
 BEGIN;
 
@@ -11,19 +11,23 @@ BEGIN
  IF EXISTS (SELECT 1 FROM public.work_boards WHERE id IN (
    '46bf4ee7-368a-4c35-842c-8593ea1f6ac3'::uuid,
    'f36da8fe-8d9d-4629-9938-12533cb3ca39'::uuid,
-   '7af78b3f-67bf-4600-9aa1-9006d19d486e'::uuid))
+   '7af78b3f-67bf-4600-9aa1-9006d19d486e'::uuid,
+   'b520cefe-6abb-446a-abec-ae5589329a99'::uuid))
  OR EXISTS (SELECT 1 FROM public.work_board_groups WHERE board_id IN (
    '46bf4ee7-368a-4c35-842c-8593ea1f6ac3'::uuid,
    'f36da8fe-8d9d-4629-9938-12533cb3ca39'::uuid,
-   '7af78b3f-67bf-4600-9aa1-9006d19d486e'::uuid))
+   '7af78b3f-67bf-4600-9aa1-9006d19d486e'::uuid,
+   'b520cefe-6abb-446a-abec-ae5589329a99'::uuid))
  OR EXISTS (SELECT 1 FROM public.work_board_columns WHERE board_id IN (
    '46bf4ee7-368a-4c35-842c-8593ea1f6ac3'::uuid,
    'f36da8fe-8d9d-4629-9938-12533cb3ca39'::uuid,
-   '7af78b3f-67bf-4600-9aa1-9006d19d486e'::uuid))
+   '7af78b3f-67bf-4600-9aa1-9006d19d486e'::uuid,
+   'b520cefe-6abb-446a-abec-ae5589329a99'::uuid))
  OR EXISTS (SELECT 1 FROM public.work_board_items WHERE board_id IN (
    '46bf4ee7-368a-4c35-842c-8593ea1f6ac3'::uuid,
    'f36da8fe-8d9d-4629-9938-12533cb3ca39'::uuid,
-   '7af78b3f-67bf-4600-9aa1-9006d19d486e'::uuid))
+   '7af78b3f-67bf-4600-9aa1-9006d19d486e'::uuid,
+   'b520cefe-6abb-446a-abec-ae5589329a99'::uuid))
  THEN RAISE EXCEPTION 'Canonical native board fixture requires three unused board identities'; END IF;
  IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE id='10000000-0000-4000-8000-000000000001'::uuid AND status='active')
  THEN RAISE EXCEPTION 'Canonical native board fixture requires the synthetic bootstrap profile'; END IF;
@@ -39,6 +43,9 @@ VALUES('f36da8fe-8d9d-4629-9938-12533cb3ca39','00000000-0000-4000-8000-000000000
 INSERT INTO public.work_boards(id,workspace_id,name,description,status,created_by,updated_by,created_at,updated_at,archived_at,trashed_at)
 VALUES('46bf4ee7-368a-4c35-842c-8593ea1f6ac3','00000000-0000-4000-8000-000000000001','TimeTracker Attendance','[APSYNTRA:MODULE:timetracker:v1] Attendance summaries under restricted domain authorization. Domain records are not imported by provisioning.','active','10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','2026-10-30T05:40:09.88255+00:00','2026-11-03T04:41:44.026405+00:00',NULL,NULL);
 
+INSERT INTO public.work_boards(id,workspace_id,name,description,status,created_by,updated_by,created_at,updated_at,archived_at,trashed_at)
+VALUES('b520cefe-6abb-446a-abec-ae5589329a99','00000000-0000-4000-8000-000000000001','FuelTrans Standalone','[APSYNTRA:MODULE:fueltrans:v1] Fuel transfer dispatch and delivery references. Domain records are not imported by provisioning.','active','10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','2026-10-30T05:40:02.881495+00:00','2026-10-30T06:10:50.273541+00:00',NULL,NULL);
+
 INSERT INTO public.work_board_groups(id,board_id,title,position,created_at,updated_at,accent_color)
 VALUES ('180e7ed3-08e8-451a-bc46-fd5b9e54e366','7af78b3f-67bf-4600-9aa1-9006d19d486e','Main group',0,'2026-10-30T05:40:07.705257+00:00','2026-11-11T05:16:11.884127+00:00','#5b7cfa');
 
@@ -48,6 +55,9 @@ VALUES ('6dfe5462-5b96-4e21-b1ca-0842c34a3d7c','f36da8fe-8d9d-4629-9938-12533cb3
 INSERT INTO public.work_board_groups(id,board_id,title,position,created_at,updated_at,accent_color)
 VALUES ('8d43c020-e50f-4173-a98e-27b6de99bf2f','46bf4ee7-368a-4c35-842c-8593ea1f6ac3','Main group',0,'2026-10-30T05:40:09.88255+00:00','2026-11-03T04:41:44.026405+00:00','#5b7cfa'),
 ('d0224e2b-20c0-41a3-90f0-046aad545191','46bf4ee7-368a-4c35-842c-8593ea1f6ac3','Main Group II',1,'2026-10-30T05:40:09.88255+00:00','2026-11-03T04:41:44.026405+00:00','#7c5ce7');
+
+INSERT INTO public.work_board_groups(id,board_id,title,position,created_at,updated_at,accent_color)
+VALUES ('2c55fa3d-6c4f-4596-9684-9d00644c2c2b','b520cefe-6abb-446a-abec-ae5589329a99','Main group',0,'2026-10-30T05:40:02.881495+00:00','2026-10-30T06:10:50.273541+00:00','#5b7cfa');
 
 INSERT INTO public.work_board_columns(id,board_id,column_key,name,data_type,system_key,position,visible,required,config,created_by,updated_by,created_at,updated_at)
 VALUES ('b58ed359-8a5a-4f70-98ba-180dfaf8ca35','7af78b3f-67bf-4600-9aa1-9006d19d486e','col_cd75cd40ec694bf29d1a25399a83d58c','Source Record ID','text',NULL,0,true,false,'{}'::jsonb,'10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','2026-10-30T05:40:07.705257+00:00','2026-11-11T05:16:11.884127+00:00'),
@@ -79,6 +89,23 @@ VALUES ('a71de5c5-d1c4-42ee-9be4-fed064497173','46bf4ee7-368a-4c35-842c-8593ea1f
 ('40d4e6f2-13d9-4d3a-bbf5-48fd69dd0694','46bf4ee7-368a-4c35-842c-8593ea1f6ac3','col_9117651cb71c4592930439a5a6427b9c','Attendance Status','status',NULL,6,true,false,'{"labels":[{"id":"status_3552a178172ba2c296a4","name":"Not started","color":"#7f8a9a","active":true,"position":0,"description":""},{"id":"status_9214b4e4460fcdb9f3a3","name":"In progress","color":"#4f7df3","active":true,"position":1,"description":""},{"id":"status_61326117ed4a9ddf3f75","name":"Blocked","color":"#e64f70","active":true,"position":2,"description":""},{"id":"status_6b2ded51d81a4403d8a4","name":"Done","color":"#23b784","active":true,"position":3,"description":""}],"default_label_id":"status_3552a178172ba2c296a4"}'::jsonb,'10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','2026-10-30T05:40:09.88255+00:00','2026-11-03T04:41:44.026405+00:00'),
 ('f3121a75-507f-4888-b4a5-610fdf6652d2','46bf4ee7-368a-4c35-842c-8593ea1f6ac3','col_894eb22a0df84c6b827c7b6b1dbe7900','Shift Ref','text',NULL,7,true,false,'{}'::jsonb,'10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','2026-10-30T05:40:09.88255+00:00','2026-11-03T04:41:44.026405+00:00');
 
+INSERT INTO public.work_board_columns(id,board_id,column_key,name,data_type,system_key,position,visible,required,config,created_by,updated_by,created_at,updated_at)
+VALUES
+('f89fb7f8-676a-4e0a-8faa-09887f30ebea','b520cefe-6abb-446a-abec-ae5589329a99','col_631b71f040bf40baa6817773f26ac771','Source Record ID','text',NULL,0,true,false,'{}'::jsonb,'10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','2026-10-30T05:40:02.881495+00:00','2026-10-30T06:10:50.273541+00:00'),
+('20c9532a-e873-4a69-8922-57725b8be609','b520cefe-6abb-446a-abec-ae5589329a99','col_afaa710170444650ab960d1bbae209cc','Source Revision','number',NULL,1,true,false,'{}'::jsonb,'10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','2026-10-30T05:40:02.881495+00:00','2026-10-30T06:10:50.273541+00:00'),
+('d59a9b67-d3e2-43b4-986b-830876e75e18','b520cefe-6abb-446a-abec-ae5589329a99','col_7dbe85f2d7f348ccbeced19398fe7b76','Sync State','status',NULL,2,true,false,'{"labels":[{"id":"status_7c6c2e5d48ab37a007cb","name":"Pending","color":"#7f8a9a","active":true,"position":0,"description":""},{"id":"status_f6dbc93312ac2dd66d39","name":"Synchronized","color":"#4f7df3","active":true,"position":1,"description":""},{"id":"status_981f1875779561e79585","name":"Conflict","color":"#e64f70","active":true,"position":2,"description":""},{"id":"status_c89b33f8b3f6f452ef6f","name":"Restricted","color":"#23b784","active":true,"position":3,"description":""}],"default_label_id":"status_7c6c2e5d48ab37a007cb"}'::jsonb,'10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','2026-10-30T05:40:02.881495+00:00','2026-10-30T06:10:50.273541+00:00'),
+('0cab3cc9-5ac8-465d-80e9-f5dea5f0775b','b520cefe-6abb-446a-abec-ae5589329a99','col_56bbed2c0415410a93b176415370fa0a','Transaction Ref','text',NULL,3,true,false,'{}'::jsonb,'10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','2026-10-30T05:40:02.881495+00:00','2026-10-30T06:10:50.273541+00:00'),
+('3ea6a050-6ea7-42ac-98bc-dc9a9f77340c','b520cefe-6abb-446a-abec-ae5589329a99','col_9294fd1183f44abc9f5a5bbaf3c557c5','Fuel Date','date',NULL,4,true,false,'{}'::jsonb,'10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','2026-10-30T05:40:02.881495+00:00','2026-10-30T06:10:50.273541+00:00'),
+('bb64e90c-6371-4d8f-91f2-5bcca735f9ec','b520cefe-6abb-446a-abec-ae5589329a99','col_8883d3d06c484ad999ab0a80997f166f','Volume Liters','number',NULL,5,true,false,'{}'::jsonb,'10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','2026-10-30T05:40:02.881495+00:00','2026-10-30T06:10:50.273541+00:00'),
+('35f1e75b-3664-4534-87c7-21077a8d8505','b520cefe-6abb-446a-abec-ae5589329a99','col_876764b4665b447fb01ddf9c67c9c9b0','Dispatch Status','status',NULL,6,true,false,'{"labels":[{"id":"status_3552a178172ba2c296a4","name":"Not started","color":"#7f8a9a","active":true,"position":0,"description":""},{"id":"status_9214b4e4460fcdb9f3a3","name":"In progress","color":"#4f7df3","active":true,"position":1,"description":""},{"id":"status_61326117ed4a9ddf3f75","name":"Blocked","color":"#e64f70","active":true,"position":2,"description":""},{"id":"status_6b2ded51d81a4403d8a4","name":"Done","color":"#23b784","active":true,"position":3,"description":""}],"default_label_id":"status_3552a178172ba2c296a4"}'::jsonb,'10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','2026-10-30T05:40:02.881495+00:00','2026-10-30T06:10:50.273541+00:00'),
+('65b52258-3ae9-49c4-a85d-f67befa505a8','b520cefe-6abb-446a-abec-ae5589329a99','col_17f858b07e184c0f877d16805536f9d9','Client Ref','text',NULL,7,true,false,'{}'::jsonb,'10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','2026-10-30T05:40:02.881495+00:00','2026-10-30T06:10:50.273541+00:00');
+
+ IF (SELECT count(*) FROM public.work_boards WHERE id='b520cefe-6abb-446a-abec-ae5589329a99'::uuid AND workspace_id='00000000-0000-4000-8000-000000000001'::uuid AND name='FuelTrans Standalone' AND description LIKE '[APSYNTRA:MODULE:fueltrans:v1]%' AND status='active' AND archived_at IS NULL AND trashed_at IS NULL)<>1
+ OR (SELECT count(*) FROM public.work_board_groups WHERE board_id='b520cefe-6abb-446a-abec-ae5589329a99'::uuid)<>1
+ OR (SELECT count(*) FROM public.work_board_columns WHERE board_id='b520cefe-6abb-446a-abec-ae5589329a99'::uuid)<>8
+ OR (SELECT count(*) FROM public.work_board_items WHERE board_id='b520cefe-6abb-446a-abec-ae5589329a99'::uuid)<>0 THEN
+  RAISE EXCEPTION 'Canonical native board historical shell failed: FuelTrans Standalone';
+ END IF;
 DO $native_board_postflight$
 BEGIN
  IF (SELECT count(*) FROM public.work_boards WHERE id='7af78b3f-67bf-4600-9aa1-9006d19d486e'::uuid AND workspace_id='00000000-0000-4000-8000-000000000001'::uuid AND name='FuelTrack+ v3' AND description LIKE '[APSYNTRA:MODULE:fueltrack:v1]%' AND status='active' AND archived_at IS NULL AND trashed_at IS NULL)<>1
