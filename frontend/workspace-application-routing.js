@@ -7,7 +7,7 @@ import {
   WORK_MANAGEMENT_APPLICATIONS,
   WORK_MANAGEMENT_BOARD_IDS,
   applicationsForWorkspace,
-} from "./workspace-application-ownership.js?v=cp-ee-crm-01a";
+} from "./workspace-application-ownership.js?v=cp-ic-crm-01";
 import {
   isWorkspaceId,
   WORK_MANAGEMENT_WORKSPACE_ID,
