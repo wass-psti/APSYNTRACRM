@@ -19,7 +19,6 @@ const status=value=>String(value||'Pending').replace(/^.*Approved.*$/i,'Approved
  .replace(/^.*Rejected.*$/i,'Rejected').replace(/^.*Pending.*$/i,'Pending');
 const date=value=>value&&Number.isFinite(Date.parse(value))?
  new Date(value).toLocaleString('en-PH',{dateStyle:'medium',timeStyle:'short'}):'—';
-const fieldValue=value=>value&&typeof value==='object'?'':String(value??'');
 const pathUrl=path=>SUPABASE_URL.replace(/\/$/,'')+'/storage/v1/object/'+BUCKET+'/'+
  path.split('/').map(encodeURIComponent).join('/');
 const can=(capabilities,key)=>Array.isArray(capabilities)&&capabilities.includes(key);
@@ -116,7 +115,7 @@ function detailMarkup(request,capabilities){
 export async function openMaterialRequestWorkspace(button,{api,auth,workspaceId,capabilities,isCurrent=()=>true,fetchImpl=globalThis.fetch?.bind(globalThis)}={}){
  const source=button?.closest?.('.ms-native-sourcing');
  const host=source?.querySelector?.('[data-ms-request-workspace]');
- if(!host||!api||!auth||!workspaceId||!auth.isSignedIn||auth.userId!==auth.userId||
+ if(!host||!api||!auth||!workspaceId||!auth.isSignedIn||
     typeof isCurrent!=='function'||!isCurrent())return false;
  const actorId=auth.userId,token=auth.accessToken;
  const current=()=>isCurrent()&&auth.isSignedIn&&auth.userId===actorId&&
@@ -145,7 +144,7 @@ export async function openMaterialRequestWorkspace(button,{api,auth,workspaceId,
   finally{state.loading=false;if(current())render();}
  };
  const loadDetail=async id=>{
-  if(!validId(id)||state.busy||!current())return;
+  if(!validId(id)||!current())return;
   state.busy=true;render();
   try{
    const result=await rpc('material_request_hub_get_request',{p_workspace_id:workspaceId,p_request_id:id});
