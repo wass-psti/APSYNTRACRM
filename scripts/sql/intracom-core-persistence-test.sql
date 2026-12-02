@@ -7,7 +7,7 @@ create schema dda;
 create table public.profiles(id uuid primary key,display_name text,status text not null);
 create table public.workspaces(id uuid primary key);
 create table public.workspace_members(workspace_id uuid not null references public.workspaces(id),user_id uuid not null references public.profiles(id),active boolean not null,primary key(workspace_id,user_id));
-create table dda.department(workspace_id uuid not null,id text not null,name text not null,primary key(workspace_id,id));
+create table dda.department(workspace_id uuid not null,id text not null,name text not null,parent_id text,primary key(workspace_id,id));
 create table dda.person(workspace_id uuid not null,id uuid not null,name text not null,department_id text,company text not null,primary key(workspace_id,id),foreign key(workspace_id,department_id) references dda.department(workspace_id,id));
 insert into public.workspaces values ('00000000-0000-4000-8000-000000000001'),('00000000-0000-4000-8000-000000000002');
 insert into public.profiles values
@@ -22,7 +22,7 @@ insert into public.workspace_members values
  ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000013',true),
  ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000014',true),
  ('00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000015',true);
-insert into dda.department values
+insert into dda.department(workspace_id,id,name) values
  ('00000000-0000-4000-8000-000000000001','SALES','Sales and Marketing'),
  ('00000000-0000-4000-8000-000000000001','ENG','Engineering'),
  ('00000000-0000-4000-8000-000000000001','HR','HR and Administration'),
