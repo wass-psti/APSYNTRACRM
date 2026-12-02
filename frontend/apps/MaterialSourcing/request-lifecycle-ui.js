@@ -147,8 +147,11 @@ function renderRequestDetail(request,capabilities,userId,role){
   '<dl><dt>Request ID</dt><dd>'+esc(request.id)+'</dd><dt>Requestor</dt><dd>'+esc(request.creator?.name||'—')+'</dd>'+
   '<dt>Type</dt><dd>'+esc(request.typeOfRequest?.[0]||'—')+'</dd><dt>Source</dt><dd>'+esc(request.sourceInventory?.[0]||'—')+'</dd>'+
   '<dt>Invoice</dt><dd>'+esc(request.typeOfInvoice?.[0]||'—')+'</dd><dt>Quantity</dt><dd>'+esc(request.requestedQty??'—')+'</dd>'+
+  '<dt>Description</dt><dd>'+esc(request.description?.displayValue||'—')+'</dd><dt>Unit price</dt><dd>'+esc(request.unitPrice?.displayValue??'—')+'</dd>'+
+  '<dt>Stock code</dt><dd>'+esc(request.stockCode?.displayValue||'—')+'</dd><dt>Available quantity</dt><dd>'+esc(request.availableQty?.displayValue??'—')+'</dd>'+
   '<dt>Remarks</dt><dd>'+esc(request.remarks||'—')+'</dd><dt>Rejection reason</dt><dd>'+esc(request.rejectionReason||'—')+'</dd>'+
   '<dt>Released</dt><dd>'+esc(request.releasedDate||'Not released')+'</dd></dl>'+
+  '<h4>Subitems</h4><div class="ms-request-subitems">'+(request.subitems||[]).map(item=>'<p>'+esc(item.name)+' · '+esc(item.status||'—')+' · '+esc(item.date||'—')+'</p>').join('')+'</div>'+'
   '<div class="ms-request-actions">'+(canEdit?'<button data-ms-request-action="edit">Edit request</button>':'')+
   (capabilities.canApprove&&status==='pending'?'<button data-ms-request-action="approve">Approve</button>':'')+
   (capabilities.canReject&&status==='pending'?'<button data-ms-request-action="reject">Reject</button>':'')+
