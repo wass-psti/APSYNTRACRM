@@ -319,11 +319,11 @@ export function mountMaterialRequestLifecycle(host,{api,auth,workspaceId,role,ca
       try{state.selected=await client.get(result.id);}
       catch{
        state.error='Request '+result.id+' was created, but its details could not be loaded. Check My Requests before submitting again.';
-       const page=await client.list({view:'mine',limit:50});if(isCurrent()){state.items=page.items;state.cursor=page.cursor;}
+       try{const page=await client.list({view:'mine',limit:50});if(isCurrent()){state.items=page.items;state.cursor=page.cursor;}}catch{}
       }
      }else{
       state.error='The request submission returned no request ID. Check My Requests before trying again.';
-      const page=await client.list({view:'mine',limit:50});if(isCurrent()){state.items=page.items;state.cursor=page.cursor;}
+      try{const page=await client.list({view:'mine',limit:50});if(isCurrent()){state.items=page.items;state.cursor=page.cursor;}}catch{}
      }
     }else{
      state.selected=result?.id?await client.get(result.id):null;
