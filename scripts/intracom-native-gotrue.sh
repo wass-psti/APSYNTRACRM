@@ -3,7 +3,7 @@ set -eu
 # CP-IC-CRM-03A.1. All resources are disposable and use an isolated Docker network.
 # No production Supabase credentials, customer tickets, or existing local stack.
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-ID="cpic03a1-$"
+ID="cpic03a1-$$"
 NETWORK="$ID-net"
 DB="$ID-pg"
 AUTH="$ID-auth"
