@@ -22,6 +22,10 @@ const browserFixtureHtml = readFileSync(
   new URL("./fixtures/intracom-react-foundation.html", import.meta.url),
   "utf8",
 );
+const generatedReactBundle = readFileSync(
+  new URL("../apps/Intracom/ui/generated/intracom-react-host.js", import.meta.url),
+  "utf8",
+);
 
 test("browser acceptance exercises the generated production React bundle", () => {
   assert.match(browserFixtureSource, /ui\/generated\/intracom-react-host\.js/);
@@ -31,6 +35,14 @@ test("browser acceptance exercises the generated production React bundle", () =>
     "Browser acceptance must not bypass the production React bundle.",
   );
   assert.match(browserFixtureHtml, /ui\/generated\/intracom-react-host\.css/);
+});
+
+test("the generated browser bundle does not require Node.js process.env", () => {
+  assert.doesNotMatch(
+    generatedReactBundle,
+    /\\bprocess\\s*\\.\\s*env\\b/,
+    "The React production bundle must replace process.env.NODE_ENV at build time.",
+  );
 });
 
 test("production host loads the self-contained React bundle and its stylesheet", () => {
@@ -44,19 +56,19 @@ test("production host loads the self-contained React bundle and its stylesheet",
 });
 
 test("INTRACOM production assets use a new cache version", () => {
-  assert.match(appSource, /intracom-host\.js\?v=cp-intracom-ui-01b-20261203/);
+  assert.match(appSource, /intracom-host\.js\?v=cp-intracom-ui-02a-20261203/);
   assert.match(
     intracomHostSource,
-    /intracom-react-host\.js\?v=cp-intracom-ui-01b-20261203/,
+    /intracom-react-host\.js\?v=cp-intracom-ui-02a-20261203/,
   );
   assert.match(
     intracomHostSource,
-    /intracom-react-host\.css\?v=cp-intracom-ui-01b-20261203/,
+    /intracom-react-host\.css\?v=cp-intracom-ui-02a-20261203/,
   );
 });
 
 function makeContainer() {
-  return { isConnected: true, textContent: "" };
+  return { isConnected: true, textContent: "", dataset: {} };
 }
 
 function makeAuth(userId) {
@@ -231,4 +243,6 @@ test("mount failures release the host and preserve the existing retry message", 
     false,
   );
   assert.match(container.textContent, /INTRACOM could not load/);
+  assert.equal(container.dataset.icErrorStage, "react-host");
+  assert.match(container.textContent, /Retry INTRACOM/);
 });
