@@ -40,7 +40,7 @@ test("browser acceptance exercises the generated production React bundle", () =>
 test("the generated browser bundle does not require Node.js process.env", () => {
   assert.doesNotMatch(
     generatedReactBundle,
-    /\\bprocess\\s*\\.\\s*env\\b/,
+    /\bprocess\s*\.\s*env\b/,
     "The React production bundle must replace process.env.NODE_ENV at build time.",
   );
 });
