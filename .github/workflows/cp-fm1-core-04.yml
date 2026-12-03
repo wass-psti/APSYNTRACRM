@@ -58,6 +58,22 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
+      - name: Capture canonical INTRACOM host formatting
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from "node:fs";
+          import prettier from "prettier";
+          const path = "frontend/intracom-host.js";
+          const config = await prettier.resolveConfig(path);
+          process.stdout.write("CONFIG " + JSON.stringify(config) + "\\n");
+          const formatted = await prettier.format(readFileSync(path, "utf8"), {
+            ...config,
+            filepath: path,
+          });
+          process.stdout.write("=== HOST PRETTIER START ===\\n");
+          process.stdout.write(formatted);
+          process.stdout.write("=== HOST PRETTIER END ===\\n");
+          NODE
       - name: Verify JavaScript syntax
         run: npm run check
       - name: Run complete frontend regression suite
