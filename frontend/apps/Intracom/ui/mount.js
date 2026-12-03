@@ -9,25 +9,23 @@ export function mountIntracomReactHost(
   const root = createRoot(container);
   let settled = false;
   let resolveReady;
-  let rejectReady;
 
-  const ready = new Promise((resolve, reject) => {
+  const ready = new Promise((resolve) => {
     resolveReady = resolve;
-    rejectReady = reject;
   });
 
-  function onReady(error) {
+  function onReady() {
     if (settled) return;
     settled = true;
-    if (error) rejectReady(error);
-    else resolveReady(true);
+    resolveReady(true);
   }
 
   try {
     root.render(h(IntracomApp, { module, mode, props, onReady }));
   } catch (error) {
-    onReady(error);
+    settled = true;
     root.unmount();
+    throw error;
   }
 
   return {
