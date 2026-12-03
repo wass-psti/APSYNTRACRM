@@ -17,30 +17,24 @@ function optionMarkup(option, selectedValue) {
  const label=typeof option==='string'?option:(option.label||option.value);
  return '<option value="'+esc(value)+'"'+(value===selectedValue?' selected':'')+'>'+esc(label)+'</option>';
 }
-function renderGroupedOptions(groups, selectedValue='', legacyOptions=[], legacyLabel='Existing stored values (legacy)') {
+function renderGroupedOptions(groups, selectedValue='') {
  const canonical=groups.flatMap(group=>group.options.map(option=>typeof option==='string'?option:option.value));
  let html=groups.map(group=>'<optgroup label="'+esc(group.label)+'">'+
   group.options.map(option=>optionMarkup(option,selectedValue)).join('')+'</optgroup>').join('');
- if(legacyOptions.length){
-  html+='<optgroup label="'+esc(legacyLabel)+'">'+
-   legacyOptions.map(option=>optionMarkup(option,selectedValue)).join('')+'</optgroup>';
- }
- const legacyValues=legacyOptions.map(option=>typeof option==='string'?option:option.value);
- if(selectedValue&&!canonical.includes(selectedValue)&&!legacyValues.includes(selectedValue)){
+ if(selectedValue&&!canonical.includes(selectedValue)){
   html+='<optgroup label="Previously saved value">'+
    optionMarkup({value:selectedValue,label:selectedValue},selectedValue)+'</optgroup>';
  }
  return html;
 }
 export function renderFRTExpenseCategoryOptions(selectedValue='') {
- return renderGroupedOptions(FRT_EXPENSE_CATEGORY_GROUPS,selectedValue,FRT_LEGACY_EXPENSE_CATEGORIES);
+ return renderGroupedOptions(FRT_EXPENSE_CATEGORY_GROUPS,selectedValue);
 }
 export function renderFRTFundSourceOptions(selectedValue='') {
- return renderGroupedOptions(FRT_FUND_SOURCE_GROUPS,selectedValue,FRT_LEGACY_FUND_SOURCE_OPTIONS);
+ return renderGroupedOptions(FRT_FUND_SOURCE_GROUPS,selectedValue);
 }
 export function renderFRTDepartmentOptions(selectedValue='') {
- return renderGroupedOptions([{label:'Departments',options:FRT_DEPARTMENT_OPTIONS}],
-  selectedValue,FRT_LEGACY_DEPARTMENT_OPTIONS);
+ return renderGroupedOptions([{label:'Departments',options:FRT_DEPARTMENT_OPTIONS}],selectedValue);
 }
 function renderCompanyOptions(companies,selectedCompany) {
  const valid=companies.filter(company=>/^[A-Za-z0-9_-]{1,32}$/.test(company?.code||''));

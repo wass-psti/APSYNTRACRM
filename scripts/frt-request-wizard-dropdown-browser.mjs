@@ -28,24 +28,24 @@ try {
   assert.equal(await page.locator('[name="companyCode"] option').count(), 4);
   assert.equal(
     await page.locator('[name="fundSource"] option').count(),
-    17,
-    "placeholder plus 13 canonical and 3 legacy fund sources",
+    14,
+    "placeholder plus 13 canonical fund sources",
   );
   assert.equal(
     await page.locator('[name="expenseCategory"] option').count(),
-    72,
-    "placeholder plus 70 canonical and one legacy category",
+    71,
+    "placeholder plus 70 canonical expense categories",
   );
   assert.equal(
     await page.locator('[name="department"] option').count(),
-    11,
-    "placeholder plus six canonical and four legacy departments",
+    7,
+    "placeholder plus six canonical departments",
   );
   assert.equal(
     await page.locator('[name="expenseCategory"] optgroup').count(),
-    5,
+    4,
   );
-  assert.equal(await page.locator('[name="fundSource"] optgroup').count(), 8);
+  assert.equal(await page.locator('[name="fundSource"] optgroup').count(), 7);
 
   await page.locator(".frt-wizard-next").click();
   assert.equal(await step(), "1", "required fields prevent an empty first step");
@@ -161,6 +161,9 @@ try {
     await page.locator('[name="expenseCategory"]').inputValue(),
     "Trainings & Seminars",
   );
+  assert.equal(await page.locator('[name="fundSource"] optgroup[label="Previously saved value"] option').count(), 1);
+  assert.equal(await page.locator('[name="department"] optgroup[label="Previously saved value"] option').count(), 1);
+  assert.equal(await page.locator('[name="expenseCategory"] optgroup[label="Previously saved value"] option').count(), 1);
   assert.equal(
     await page.locator("[data-frt-fund-source-preview]").getAttribute("data-classification"),
     "same-company",
