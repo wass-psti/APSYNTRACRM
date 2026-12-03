@@ -188,8 +188,9 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,
   }),{userId:worker.id});
   const hours=workerPage.locator('#tt-ot-duration-hours');
   assert.equal(await hours.count(),1);
-  assert.equal(await workerPage.locator('#tt-ot-start,#tt-ot-end').count(),0);
-  await hours.fill('3');
+  assert.equal(await workerPage.locator('#tt-ot-start,#tt-ot-end').count(),2);
+  await workerPage.locator('#tt-ot-start').fill('22:00');
+  await workerPage.locator('#tt-ot-end').fill('02:00');
   await workerPage.locator('#tt-ot-reason').fill('Additional engineering inspection work');
   await adminPage.evaluate(({workerId})=>window.renderManualDurationForm({
    userId:'platform-admin',moduleRole:'System Admin',manualOtManager:true,
@@ -197,9 +198,15 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,
    overviewDirectory:[{id:workerId,status:'active',display_name:'Worker One'}]
   }),{workerId:worker.id});
   assert.equal(await adminPage.locator('#tt-ot-manual-duration-hours').count(),1);
-  assert.equal(await adminPage.locator('#tt-ot-manual-start,#tt-ot-manual-end').count(),0);
+  assert.equal(await adminPage.locator('#tt-ot-manual-start,#tt-ot-manual-end').count(),2);
+  await adminPage.locator('#tt-ot-manual-start').fill('22:00');
+  await adminPage.locator('#tt-ot-manual-end').fill('02:00');
   await workerPage.evaluate(()=>window.updateDurationPreview(document.querySelector('#tt-ot-form')));
-  assert.equal(await workerPage.locator('[data-tt-ot-duration-value]').innerText(),'3 hr 00 min');
+  await adminPage.evaluate(()=>window.updateManualDurationPreview(document.querySelector('#tt-ot-manual-form')));
+  assert.equal(await hours.inputValue(),'4');
+  assert.equal(await workerPage.locator('[data-tt-ot-duration-value]').innerText(),'4 hr 00 min');
+  assert.equal(await adminPage.locator('#tt-ot-manual-duration-hours').inputValue(),'4');
+  assert.match(await adminPage.locator('[data-tt-ot-manual-duration]').innerText(),/4h/);
 
   // The real signed HR snapshot alone exposes duration approval controls.
   const hrSnapshot=await load(hrPage,hr,'Submitted','HR',durationRequest.id);
