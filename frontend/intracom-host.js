@@ -3,8 +3,41 @@ import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
 
 export const INTRACOM_NATIVE_ENABLED = false;
 
+async function loadReactStylesheet(container) {
+  const doc = container.ownerDocument;
+  const href = new URL(
+    './apps/Intracom/ui/generated/intracom-react-host.css',
+    import.meta.url,
+  ).href;
+  let link = doc.querySelector('link[data-ic-react-styles]');
+
+  if (link?.sheet) return;
+  if (!link) {
+    link = doc.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    link.dataset.icReactStyles = 'true';
+  }
+
+  const ready = new Promise((resolve, reject) => {
+    link.addEventListener('load', resolve, {once: true});
+    link.addEventListener(
+      'error',
+      () => reject(new Error('INTRACOM design system stylesheet could not be loaded.')),
+      {once: true},
+    );
+  });
+
+  if (!link.isConnected) doc.head.append(link);
+  if (link.sheet) return;
+  await ready;
+}
+
 async function mountReactHost({container, module, mode, props}) {
-  const {mountIntracomReactHost} = await import('./apps/Intracom/ui/mount.js');
+  await loadReactStylesheet(container);
+  const {mountIntracomReactHost} = await import(
+    './apps/Intracom/ui/generated/intracom-react-host.js'
+  );
   return mountIntracomReactHost(container, {module, mode, props});
 }
 

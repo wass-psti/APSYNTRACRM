@@ -1,10 +1,26 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   createIntracomHostSync,
   INTRACOM_NATIVE_ENABLED,
 } from "../intracom-host.js";
 import { WORK_MANAGEMENT_WORKSPACE_ID } from "../workspace-identity.js";
+
+const intracomHostSource = readFileSync(
+  new URL("../intracom-host.js", import.meta.url),
+  "utf8",
+);
+
+test("production host loads the self-contained React bundle and its stylesheet", () => {
+  assert.match(intracomHostSource, /generated\/intracom-react-host\.js/);
+  assert.match(intracomHostSource, /generated\/intracom-react-host\.css/);
+  assert.doesNotMatch(
+    intracomHostSource,
+    /ui\/mount\.js/,
+    "The production host must not import source modules with bare React dependencies.",
+  );
+});
 
 function makeContainer() {
   return { isConnected: true, textContent: "" };
