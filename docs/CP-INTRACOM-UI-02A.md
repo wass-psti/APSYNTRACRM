@@ -56,9 +56,9 @@ This explains why the previous checks passed while the signed-in INTRACOM route 
 | AC11 | Chromium acceptance passes at 1440 × 900 and 390 × 844 |
 | AC12 | No unexpected browser exceptions, failed first-party requests or horizontal overflow |
 | AC13 | Existing INTRACOM and CRM regression suites pass |
-| AC14 | Candidate checks pass before merge; main delivery and hosted verification succeed before release is declared complete |
+| AC14 | Candidate checks pass before merge; main delivery and hosted asset parity succeed |
 | AC15 | The HTML entry point references the new app.js cache key |
-| AC16 | Repository visibility remains public |
+| AC16 | The deployed production Worker passes Chromium INTRACOM runtime acceptance; failure invokes rollback |\n| AC17 | Repository visibility remains public |
 
 ## Delivery evidence
 
