@@ -361,30 +361,42 @@ REVOKE ALL ON FUNCTION public.timetracker_ot_submit_duration(uuid,date,integer,t
  FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.timetracker_ot_submit_duration(uuid,date,integer,text) TO authenticated;
 
--- The interval RPC keeps its own window and overlap checks; only the
--- shift-end and ambiguity cutoffs are removed.
-DO $interval$
-DECLARE d text; old text;
+-- The interval RPC keeps its own window and overlap checks (CP-TT-OT-OVERNIGHT-01
+-- and -01B); only the shift-end and ambiguity cutoffs are removed. Replaced as a
+-- whole so the migration does not depend on stored source line endings.
+CREATE OR REPLACE FUNCTION public.timetracker_ot_submit_interval(p_board_id uuid,p_date date,
+ p_start_time time without time zone,p_end_time time without time zone,p_reason text)
+RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=''
+AS $f$
+DECLARE v_ws uuid;v_actor uuid:=auth.uid();v_now timestamptz:=pg_catalog.clock_timestamp();v_today date;
+ v_start_at timestamptz;v_end_at timestamptz;v_minutes integer;v_id uuid;
+ v_reason text:=pg_catalog.btrim(COALESCE(p_reason,''));
 BEGIN
- d:=pg_catalog.pg_get_functiondef('public.timetracker_ot_submit_interval(uuid,date,time,time,text)'::regprocedure);
- old:=$old$   IF (v_record->'clockOut' IS NOT NULL AND v_record->'clockOut'<>'null'::jsonb) OR v_now>=private.tt_auto_clockout_threshold(v_clock_in) THEN
-    RAISE EXCEPTION 'File OT before the regular shift ends' USING ERRCODE='PT409';END IF;$old$;
- IF pg_catalog.cardinality(pg_catalog.string_to_array(d,old))<>2 THEN
-  RAISE EXCEPTION 'Interval OT shift-end cutoff source drift' USING ERRCODE='55000'; END IF;
- d:=pg_catalog.replace(d,old,'   -- CP-TT-OT-NO-CUTOFF-01: filing is allowed after the regular shift ends.');
- old:=$old$  IF v_count>1 THEN RAISE EXCEPTION 'Ambiguous attendance' USING ERRCODE='PT409';END IF;$old$;
- IF pg_catalog.cardinality(pg_catalog.string_to_array(d,old))<>2 THEN
-  RAISE EXCEPTION 'Interval OT ambiguity source drift' USING ERRCODE='55000'; END IF;
- d:=pg_catalog.replace(d,old,'  -- Several logs on one date are resolved at approval (active log preferred).');
- old:=$old$  IF v_count=1 THEN
-   SELECT r INTO v_record FROM private.tt_duration_ot_matching_records(v_state,v_actor,p_date) r;$old$;
- IF pg_catalog.cardinality(pg_catalog.string_to_array(d,old))<>2 THEN
-  RAISE EXCEPTION 'Interval OT record lookup source drift' USING ERRCODE='55000'; END IF;
- d:=pg_catalog.replace(d,old,$new$  IF v_count>=1 THEN
-   v_record:=private.tt_ot_select_attendance_record(v_state,v_actor,p_date);$new$);
- EXECUTE d;
-END;
-$interval$;
+ v_ws:=public.timetracker_ot_require_scope(p_board_id);
+ IF NOT private.tt_auto_clockout_employee_eligible(v_ws,p_board_id,v_actor) OR private.tt_role_in_workspace(v_actor,v_ws) IS NOT DISTINCT FROM 'OJT' THEN
+  RAISE EXCEPTION 'Regular employee OT scope required' USING ERRCODE='42501';END IF;
+ PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_ws::text||':time-tracker:attendance:'||v_actor::text,0));
+ v_today:=(v_now AT TIME ZONE 'Asia/Manila')::date;
+ IF p_date IS NULL OR p_start_time IS NULL OR p_end_time IS NULL OR p_date<v_today-1 OR p_date>v_today+7 OR pg_catalog.length(v_reason) NOT BETWEEN 10 AND 500 THEN
+  RAISE EXCEPTION 'Choose yesterday or a date within the next 7 days and provide a valid interval and reason' USING ERRCODE='22023';END IF;
+ v_start_at:=(p_date+p_start_time) AT TIME ZONE 'Asia/Manila';
+ v_end_at:=(p_date+(CASE WHEN p_end_time<=p_start_time THEN 1 ELSE 0 END)+p_end_time) AT TIME ZONE 'Asia/Manila';
+ v_minutes:=(extract(epoch FROM v_end_at-v_start_at)/60)::integer;
+ IF v_minutes NOT BETWEEN 30 AND 360 OR v_minutes%30<>0 THEN RAISE EXCEPTION 'Overtime interval must be 30–360 minutes in 30-minute increments' USING ERRCODE='22023';END IF;
+ IF p_date<v_today AND v_end_at>v_now THEN RAISE EXCEPTION 'A previous-day overtime interval must have ended already' USING ERRCODE='22023';END IF;
+ -- CP-TT-OT-NO-CUTOFF-01: no shift-end cutoff; several logs on one date are
+ -- resolved at approval (active log preferred).
+ IF private.tt_ot_interval_conflicts(v_ws,v_actor,p_date,v_start_at,v_end_at,NULL) THEN
+  RAISE EXCEPTION 'Overtime interval overlaps an existing active request for this employee' USING ERRCODE='23P01'; END IF;
+ INSERT INTO public.timetracker_ot_requests(workspace_id,owner_id,ot_date,duration_minutes,reason,submitted_by,submission_source,ot_policy,interval_start_at,interval_end_at)
+ VALUES(v_ws,v_actor,p_date,v_minutes,v_reason,v_actor,'employee','duration-v1',v_start_at,v_end_at) RETURNING id INTO v_id;
+ INSERT INTO public.timetracker_ot_audit(workspace_id,request_id,actor_id,event,details)
+ VALUES(v_ws,v_id,v_actor,'submitted',pg_catalog.jsonb_build_object('otPolicy','duration-v1','workDate',p_date,'startAt',v_start_at,'endAt',v_end_at,'durationMinutes',v_minutes));
+ RETURN pg_catalog.jsonb_build_object('id',v_id::text,'workspaceId',v_ws::text,'ownerId','cloud:'||v_actor::text,'status','Submitted','otPolicy','duration-v1',
+  'durationMinutes',v_minutes,'intervalStartAt',v_start_at,'intervalEndAt',v_end_at);
+END;$f$;
+REVOKE ALL ON FUNCTION public.timetracker_ot_submit_interval(uuid,date,time,time,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.timetracker_ot_submit_interval(uuid,date,time,time,text) TO authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Decisions

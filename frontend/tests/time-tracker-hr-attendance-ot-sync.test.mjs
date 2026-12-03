@@ -152,3 +152,16 @@ test('administrative OT filing has no cutoff and extends active logs once approv
  assert.match(sql,/r\.ot_policy='manual-duration-v1' AND r\.status='Approved'/);
  assert.match(sql,/'grant'',true\);/);
 });
+
+test('TimeTracker OT/attendance migrations never match multi-line source text (CRLF-safe on Windows)',()=>{
+ for(const f of ['20261203130000_cp_tt_ot_no_cutoff_attendance_sync.sql',
+  '20261203140000_cp_tt_hr_attendance_admin_and_corrections.sql','20261203150000_cp_tt_admin_ot_no_cutoff.sql']){
+  const sql=readFileSync('supabase/migrations/'+f,'utf8');
+  for(const m of sql.matchAll(/old:=\$(o|old)\$([\s\S]*?)\$\1\$/g))assert.doesNotMatch(m[2],/\n/,f);
+  for(const m of sql.matchAll(/old:='((?:[^']|'')*)'/g))assert.doesNotMatch(m[1],/\n/,f);
+ }
+ const ot=readFileSync('supabase/migrations/20261203130000_cp_tt_ot_no_cutoff_attendance_sync.sql','utf8');
+ const interval=ot.split('CREATE OR REPLACE FUNCTION public.timetracker_ot_submit_interval')[1].split('$f$;')[0];
+ assert.doesNotMatch(interval,/File OT before the regular shift ends|Ambiguous attendance/);
+ assert.match(interval,/tt_ot_interval_conflicts/);
+});
