@@ -1,0 +1,62 @@
+.ic-react-root {
+  min-width: 0;
+  width: 100%;
+  color: var(--ic-text);
+}
+
+.ic-react-root .ic-legacy-mount {
+  min-width: 0;
+  width: 100%;
+}
+
+.ic-react-root .ic-ui-loading {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--ic-muted);
+  font-size: 0.875rem;
+}
+
+.ic-react-root .ic-ui-loading__spinner {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--ic-border-strong);
+  border-inline-end-color: var(--ic-accent);
+  border-radius: 50%;
+  animation: ic-ui-spin 700ms linear infinite;
+}
+
+@keyframes ic-ui-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 640px) {
+  .ic-react-root .ic-ui-page-header__row {
+    display: grid;
+  }
+
+  .ic-react-root .ic-ui-page-header__actions {
+    width: 100%;
+  }
+
+  .ic-react-root .ic-ui-page-header__actions > * {
+    flex: 1 1 auto;
+  }
+
+  .ic-react-root .ic-ui-button {
+    min-height: 2.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ic-react-root .ic-ui-button {
+    transition: none;
+  }
+
+  .ic-react-root .ic-ui-loading__spinner {
+    animation: none;
+  }
+}

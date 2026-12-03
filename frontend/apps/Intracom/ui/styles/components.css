@@ -1,0 +1,272 @@
+.ic-react-root .ic-ui-button {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid var(--ic-border-strong);
+  border-radius: var(--ic-radius-control);
+  background: var(--ic-surface);
+  color: var(--ic-text);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.ic-react-root .ic-ui-button:hover:not(:disabled) {
+  border-color: var(--ic-accent);
+  background: var(--ic-surface-soft);
+}
+
+.ic-react-root .ic-ui-button:focus-visible {
+  outline: 2px solid var(--ic-focus);
+  outline-offset: 3px;
+}
+
+.ic-react-root .ic-ui-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+.ic-react-root .ic-ui-button--primary {
+  border-color: var(--ic-accent);
+  background: var(--ic-accent);
+  color: #ffffff;
+}
+
+.ic-react-root .ic-ui-button--primary:hover:not(:disabled) {
+  border-color: var(--ic-accent-hover);
+  background: var(--ic-accent-hover);
+}
+
+.ic-react-root .ic-ui-button--ghost {
+  border-color: transparent;
+  background: transparent;
+}
+
+.ic-react-root .ic-ui-button--danger {
+  border-color: var(--ic-danger);
+  background: var(--ic-danger);
+  color: #ffffff;
+}
+
+.ic-react-root .ic-ui-button--small {
+  min-height: 2.125rem;
+  padding: 0.4rem 0.65rem;
+  font-size: 0.875rem;
+}
+
+.ic-react-root .ic-ui-button--large {
+  min-height: 2.875rem;
+  padding: 0.7rem 1.1rem;
+}
+
+.ic-react-root .ic-ui-badge {
+  display: inline-flex;
+  min-height: 1.5rem;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--ic-border);
+  border-radius: 999px;
+  background: var(--ic-surface-soft);
+  color: var(--ic-text-secondary);
+  font-size: 0.75rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.ic-react-root .ic-ui-badge--info {
+  border-color: color-mix(in srgb, var(--ic-info) 25%, var(--ic-border));
+  background: color-mix(in srgb, var(--ic-info) 10%, var(--ic-surface));
+  color: var(--ic-info);
+}
+
+.ic-react-root .ic-ui-badge--success {
+  border-color: color-mix(in srgb, var(--ic-success) 28%, var(--ic-border));
+  background: color-mix(in srgb, var(--ic-success) 10%, var(--ic-surface));
+  color: var(--ic-success);
+}
+
+.ic-react-root .ic-ui-badge--warning {
+  border-color: color-mix(in srgb, var(--ic-warning) 30%, var(--ic-border));
+  background: color-mix(in srgb, var(--ic-warning) 10%, var(--ic-surface));
+  color: var(--ic-warning);
+}
+
+.ic-react-root .ic-ui-badge--danger {
+  border-color: color-mix(in srgb, var(--ic-danger) 28%, var(--ic-border));
+  background: color-mix(in srgb, var(--ic-danger) 10%, var(--ic-surface));
+  color: var(--ic-danger);
+}
+
+.ic-react-root .ic-ui-card {
+  min-width: 0;
+  padding: var(--ic-space-4);
+  border: 1px solid var(--ic-border);
+  border-radius: var(--ic-radius-card);
+  background: var(--ic-surface);
+  box-shadow: var(--ic-shadow-card);
+}
+
+.ic-react-root .ic-ui-card__header,
+.ic-react-root .ic-ui-page-header__row {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ic-space-3);
+}
+
+.ic-react-root .ic-ui-card__header {
+  margin-bottom: var(--ic-space-3);
+}
+
+.ic-react-root .ic-ui-card__heading,
+.ic-react-root .ic-ui-page-header__copy {
+  min-width: 0;
+}
+
+.ic-react-root .ic-ui-card__title {
+  margin: 0;
+  color: var(--ic-text);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.ic-react-root .ic-ui-card__description,
+.ic-react-root .ic-ui-page-header__description {
+  margin: 0.3rem 0 0;
+  color: var(--ic-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.ic-react-root .ic-ui-page-header {
+  display: grid;
+  gap: var(--ic-space-2);
+  min-width: 0;
+  margin-bottom: var(--ic-space-4);
+}
+
+.ic-react-root .ic-ui-page-header__eyebrow {
+  margin: 0;
+  color: var(--ic-muted);
+  font-size: 0.7rem;
+  font-weight: 750;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.ic-react-root .ic-ui-page-header__title {
+  margin: 0;
+  color: var(--ic-text);
+  font-size: clamp(1.5rem, 2vw, 1.875rem);
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+
+.ic-react-root .ic-ui-page-header__actions,
+.ic-react-root .ic-ui-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ic-space-2);
+}
+
+.ic-react-root .ic-ui-section-nav {
+  min-width: 0;
+  margin-block: var(--ic-space-3);
+}
+
+.ic-react-root .ic-ui-section-nav__list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ic-space-2);
+}
+
+.ic-react-root .ic-ui-section-nav__item[aria-current="page"] {
+  border-color: var(--ic-accent);
+  background: var(--ic-accent-soft);
+  color: var(--ic-accent);
+}
+
+.ic-react-root .ic-ui-empty-state {
+  display: grid;
+  justify-items: center;
+  gap: var(--ic-space-2);
+  padding: clamp(1.5rem, 4vw, 3rem);
+  border: 1px dashed var(--ic-border-strong);
+  border-radius: var(--ic-radius-card);
+  background: var(--ic-surface);
+  text-align: center;
+}
+
+.ic-react-root .ic-ui-empty-state__mark {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ic-accent-soft);
+  color: var(--ic-accent);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.ic-react-root .ic-ui-empty-state__title,
+.ic-react-root .ic-ui-error__title {
+  margin: 0;
+  color: var(--ic-text);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.ic-react-root .ic-ui-empty-state__description,
+.ic-react-root .ic-ui-error__description {
+  max-width: 52ch;
+  margin: 0;
+  color: var(--ic-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.ic-react-root .ic-ui-field {
+  display: grid;
+  min-width: 0;
+  gap: 0.35rem;
+}
+
+.ic-react-root .ic-ui-field__label {
+  color: var(--ic-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.ic-react-root .ic-ui-field__hint {
+  margin: 0;
+  color: var(--ic-muted);
+  font-size: 0.75rem;
+}
+
+.ic-react-root .ic-ui-field__error {
+  margin: 0;
+  color: var(--ic-danger);
+  font-size: 0.8rem;
+}
+
+.ic-react-root .ic-ui-error {
+  display: grid;
+  gap: var(--ic-space-2);
+  padding: var(--ic-space-4);
+  border: 1px solid var(--ic-danger);
+  border-radius: var(--ic-radius-card);
+  background: var(--ic-surface);
+}

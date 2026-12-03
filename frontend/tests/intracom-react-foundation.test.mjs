@@ -1,0 +1,166 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createIntracomHostSync, INTRACOM_NATIVE_ENABLED} from '../intracom-host.js';
+import {WORK_MANAGEMENT_WORKSPACE_ID} from '../workspace-identity.js';
+
+function makeContainer() {
+  return {isConnected: true, textContent: ''};
+}
+
+function makeAuth(userId) {
+  return {isSignedIn: true, userId};
+}
+
+function deferred() {
+  let resolve;
+  const promise = new Promise(done => {
+    resolve = done;
+  });
+  return {promise, resolve};
+}
+
+test('demo host uses the React mount adapter and preserves the existing demo mount contract', async () => {
+  const container = makeContainer();
+  const auth = makeAuth('demo-user');
+  const module = {mountIntracom() {}};
+  const mountedOptions = [];
+  const sync = createIntracomHostSync({
+    native: false,
+    load: async () => module,
+    mount: async options => {
+      mountedOptions.push(options);
+      return {ready: Promise.resolve(true), dispose() {}};
+    },
+  });
+
+  assert.equal(await sync({
+    container,
+    auth,
+    api: {},
+    userId: 'demo-user',
+    workspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
+  }), true);
+  assert.equal(mountedOptions.length, 1);
+  assert.equal(mountedOptions[0].mode, 'demo');
+  assert.equal(mountedOptions[0].module, module);
+  assert.deepEqual(mountedOptions[0].props, {accountId: 'demo-user'});
+});
+
+test('native host waits for renderer readiness and leaves native activation disabled', async () => {
+  const ready = deferred();
+  const container = makeContainer();
+  const auth = makeAuth('native-user');
+  const api = {rpc() {}};
+  const module = {mountNativeIntracom() {}};
+  let disposed = false;
+  const sync = createIntracomHostSync({
+    native: true,
+    load: async () => module,
+    mount: async options => {
+      assert.equal(options.mode, 'native');
+      assert.deepEqual(options.props, {auth, api, workspaceId: WORK_MANAGEMENT_WORKSPACE_ID});
+      return {
+        ready: ready.promise,
+        dispose() {
+          disposed = true;
+        },
+      };
+    },
+  });
+
+  const pending = sync({
+    container,
+    auth,
+    api,
+    userId: 'native-user',
+    workspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  let completed = false;
+  pending.then(() => {
+    completed = true;
+  });
+  await Promise.resolve();
+  assert.equal(completed, false);
+  ready.resolve(true);
+  assert.equal(await pending, true);
+  assert.equal(disposed, false);
+  assert.equal(INTRACOM_NATIVE_ENABLED, false);
+});
+
+test('changing the mounted account disposes the previous React and legacy renderer root', async () => {
+  const disposed = [];
+  const sync = createIntracomHostSync({
+    native: false,
+    load: async () => ({mountIntracom() {}}),
+    mount: async ({props}) => ({
+      ready: Promise.resolve(true),
+      dispose() {
+        disposed.push(props.accountId);
+      },
+    }),
+  });
+  const firstAuth = makeAuth('first-user');
+  const secondAuth = makeAuth('second-user');
+
+  assert.equal(await sync({
+    container: makeContainer(),
+    auth: firstAuth,
+    userId: 'first-user',
+    workspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
+  }), true);
+  assert.equal(await sync({
+    container: makeContainer(),
+    auth: secondAuth,
+    userId: 'second-user',
+    workspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
+  }), true);
+  assert.deepEqual(disposed, ['first-user']);
+});
+
+test('a session change during module loading prevents mounting', async () => {
+  const pendingModule = deferred();
+  const auth = makeAuth('changing-user');
+  const container = makeContainer();
+  let mountCount = 0;
+  const sync = createIntracomHostSync({
+    native: false,
+    load: () => pendingModule.promise,
+    mount: async () => {
+      mountCount += 1;
+      return {dispose() {}};
+    },
+  });
+
+  const pending = sync({
+    container,
+    auth,
+    userId: 'changing-user',
+    workspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  auth.isSignedIn = false;
+  pendingModule.resolve({mountIntracom() {}});
+  assert.equal(await pending, false);
+  assert.equal(mountCount, 0);
+});
+
+test('mount failures release the host and preserve the existing retry message', async () => {
+  const container = makeContainer();
+  const auth = makeAuth('failed-user');
+  const sync = createIntracomHostSync({
+    native: false,
+    load: async () => ({mountIntracom() {}}),
+    mount: async () => {
+      throw new Error('component mount failed');
+    },
+  });
+
+  assert.equal(await sync({
+    container,
+    auth,
+    userId: 'failed-user',
+    workspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
+  }), false);
+  assert.match(container.textContent, /INTRACOM could not load/);
+});

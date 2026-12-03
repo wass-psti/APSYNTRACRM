@@ -1,0 +1,61 @@
+.ic-react-root {
+  --ic-background: var(--crm-canvas, #f3f5f9);
+  --ic-surface: var(--crm-surface, #ffffff);
+  --ic-surface-raised: var(--crm-surface-raised, #ffffff);
+  --ic-surface-soft: var(--crm-surface-soft, #f7f8fb);
+  --ic-text: var(--crm-ink, #172235);
+  --ic-text-secondary: var(--crm-text, #39475c);
+  --ic-muted: var(--crm-muted, #758297);
+  --ic-border: var(--crm-line, #e4e8ef);
+  --ic-border-strong: var(--crm-line-strong, #d4dbe6);
+  --ic-accent: var(--crm-accent, #5268c9);
+  --ic-accent-hover: var(--crm-accent-hover, #4055b4);
+  --ic-accent-soft: var(--crm-accent-soft, #edf1ff);
+  --ic-focus: var(--crm-focus, #6178dc);
+  --ic-success: var(--crm-success, #23845f);
+  --ic-warning: var(--crm-warning, #a46b25);
+  --ic-danger: var(--crm-danger, #b84e5c);
+  --ic-info: var(--crm-accent, #5268c9);
+  --ic-input: var(--crm-surface-soft, #f7f8fb);
+  --ic-radius-control: var(--crm-radius-control, 9px);
+  --ic-radius-card: var(--crm-radius-card, 14px);
+  --ic-shadow-card: var(--crm-shadow-card, 0 1px 2px #17223508, 0 8px 24px #1722350a);
+  --ic-space-1: 0.25rem;
+  --ic-space-2: 0.5rem;
+  --ic-space-3: 0.75rem;
+  --ic-space-4: 1rem;
+  --ic-space-5: 1.25rem;
+  --ic-space-6: 1.5rem;
+  --ic-density-gap: 0.75rem;
+  --crm-native-ink: var(--ic-text);
+  --crm-native-border: var(--ic-border);
+  --crm-native-panel: var(--ic-surface);
+  --crm-native-link: var(--ic-accent);
+  --crm-native-input: var(--ic-input);
+  min-width: 0;
+  width: 100%;
+  color: var(--ic-text);
+  color-scheme: light;
+}
+
+html[data-aps-monday-theme="dark"] .ic-react-root {
+  --ic-background: var(--crm-canvas, #111925);
+  --ic-surface: var(--crm-surface, #1b2635);
+  --ic-surface-raised: var(--crm-surface-raised, #202c3d);
+  --ic-surface-soft: var(--crm-surface-soft, #202c3b);
+  --ic-text: var(--crm-ink, #edf2f8);
+  --ic-text-secondary: var(--crm-text, #d4deeb);
+  --ic-muted: var(--crm-muted, #a1aec0);
+  --ic-border: var(--crm-line, #344255);
+  --ic-border-strong: var(--crm-line-strong, #46566d);
+  --ic-accent: var(--crm-accent, #aebcff);
+  --ic-accent-hover: var(--crm-accent-hover, #c8d1ff);
+  --ic-accent-soft: var(--crm-accent-soft, #303d5a);
+  --ic-focus: var(--crm-focus, #b5c2ff);
+  --ic-success: var(--crm-success, #8bd7b5);
+  --ic-warning: var(--crm-warning, #e5c184);
+  --ic-danger: var(--crm-danger, #f1a2ac);
+  --ic-info: var(--crm-accent, #aebcff);
+  --ic-input: var(--crm-surface-soft, #202c3b);
+  color-scheme: dark;
+}
