@@ -485,7 +485,7 @@ test('administrative filing sends a previous-day overnight interval to the manua
  const endAt=new Date(Date.parse(today+'T02:00:00Z')-28800000).toISOString();
  const snapshot={mode:'ACTIVE',actorId:admin,workspaceId:workspace,
   scope:'AUTHORIZED_WORKSPACE_TEAM',bootstrapApprover:false,manualOtManager:true,
-  durationOtContract:'tt-duration-ot-1',durationOtHrApprover:false,rows:[]};
+  durationOtContract:'tt-duration-ot-1',durationOtApprover:true,durationOtHrApprover:false,rows:[]};
  const argsSeen={};
  const receipt={id:'50000000-0000-4000-8000-000000000052',workspaceId:workspace,
   ownerId:'cloud:'+worker,submittedBy:admin,submissionSource:'manual_admin',
@@ -666,12 +666,14 @@ test('signed OT fixtures on adjacent Philippine weeks select their real date win
  }
 });
 
-test('OT reference has four duration cards and duration-only self-filing layout',()=>{
+test('OT reference has four duration cards and interval-based self-filing layout',()=>{
  const html=renderTimeTrackerOvertime({requests:rows,access:{otContractActive:true,durationOtContractActive:true},modalOpen:true,now});
  assert.equal((html.match(/class="tt-ot-reference-metric /g)||[]).length,4);
  assert.equal((html.match(/<h3>Overtime<\/h3>/g)||[]).length,1);
  assert.match(html,/value="Myself" readonly/);assert.match(html,/<span>Filed by<\/span><span>Approved \/ Rejected by<\/span>/);
- assert.doesNotMatch(html,/id="tt-ot-(start|end)"|<summary>View<\/summary>/);
+ assert.match(html,/id="tt-ot-start"/);assert.match(html,/id="tt-ot-end"/);
+ assert.match(html,/id="tt-ot-duration-hours"[^>]*readonly/);
+ assert.doesNotMatch(html,/<summary>View<\\/summary>/);
 });
 
 test('global search can reveal the exact authorized OT request without restoring View',()=>{
