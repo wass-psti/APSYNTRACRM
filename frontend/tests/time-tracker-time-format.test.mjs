@@ -29,7 +29,7 @@ test('wall clock format remains reversible while OT filing uses requested hours 
  const html=renderTimeTrackerOvertime({modalOpen:true,now:new Date('2026-11-20T04:00:00Z'),
   requests:[{id:'ot',name:'Employee',date:'2026-11-20',status:'Submitted',durationMinutes:120,task:'Job'}]});
  assert.match(html,/id="tt-ot-duration-hours" name="durationHours" type="number"/);
- assert.match(html,/min="0\.5" max="6" step="0\.5"/);
+ assert.match(html,/id="tt-ot-duration-minutes" name="durationMinutes" type="number"/);
  assert.match(html,/>2h<\/strong>/);
  assert.doesNotMatch(html,/tt-ot-start|tt-ot-end|Overtime starts|Overtime ends/);
  assert.doesNotMatch(html,/06:00 PM|08:00 PM|18:00|20:00/);

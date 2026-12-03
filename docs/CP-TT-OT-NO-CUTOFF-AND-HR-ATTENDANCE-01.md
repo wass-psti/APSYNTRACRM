@@ -42,3 +42,12 @@ Both migrations patch existing functions with exact-anchor drift checks and roll
 OT filed by a System Admin for an employee (**Overtime › + File Overtime**, “Administrative entry”) follows the same no-cutoff rule: any past date, today, or up to 7 days ahead. Once approved, the hours are added to the employee’s log for that date; an active log is clocked out automatically at 9 hours + approved OT, and rejection after approval caps it at 9 hours again.
 
 Migration: `supabase/migrations/20261203150000_cp_tt_admin_ot_no_cutoff.sql` (requires `20261203130000`).
+
+## Follow-up: CP-TT-OT-EXACT-01 (exact minutes, edit and delete)
+
+- **Exact duration:** OT is entered as Hours (0–8) + Minutes (0–59): any whole number of minutes from 1 minute to 8 h 00 m, for employee and administrative requests.
+- **Edit (reason + duration):** the filer while the request is pending; System Admin / HR at any stage. Changing the duration of an approved request removes the previous overtime from the attendance log and applies the new one (active sessions re-evaluate the auto clock-out).
+- **Delete:** System Admin / HR at any stage. Deleting an approved request removes its overtime from the log. The request is kept as *Withdrawn* with a `deleted` audit event.
+- The decision button is now labelled **Change decision**; **Edit** opens the request editor.
+
+Migration: `supabase/migrations/20261203160000_cp_tt_ot_edit_delete_exact_minutes.sql` (requires `20261203130000` and `20261203150000`).

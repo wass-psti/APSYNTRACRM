@@ -225,7 +225,7 @@ try {
   assert.equal(twelveHour.otIntervalFields, 0);
   assert.equal(twelveHour.otHoursType, "number");
   assert.equal(twelveHour.otHoursValue, "2.5");
-  assert.deepEqual(twelveHour.otHoursLimits, ["0.5", "6", "0.5"]);
+  assert.deepEqual(twelveHour.otHoursLimits, ["0", "8", "1"]);
   assert.equal(twelveHour.otValid, true);
   assert.equal(twelveHour.otInvalid, true);
   assert.equal(twelveHour.otRecovered, true);
@@ -724,7 +724,7 @@ try {
   const manualHours = page.locator("#tt-ot-manual-duration-hours");
   assert.deepEqual(
     await manualHours.evaluate((el) => [el.type, el.min, el.max, el.step]),
-    ["number", "0.5", "6", "0.5"],
+    ["number", "0", "8", "1"],
   );
   assert.equal(await page.locator("#tt-ot-manual-employee option").count(), 3);
   assert.equal(
