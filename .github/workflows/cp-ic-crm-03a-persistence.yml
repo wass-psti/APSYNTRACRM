@@ -1,7 +1,7 @@
 name: INTRACOM disposable persistence contract
 on:
   push:
-    branches: [main, cp-ic-crm-03a-backend-foundation, cp-ic-crm-03a1-native-rpc]
+    branches: [main, cp-crm-release-coordination-01b-regression-plan, cp-ic-crm-03a-backend-foundation, cp-ic-crm-03a1-native-rpc]
     paths:
       - 'supabase/migration-candidates/intracom-core-persistence.sql'
       - 'scripts/sql/intracom-core-persistence-test.sql'
