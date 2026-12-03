@@ -46,6 +46,7 @@ on:
       - "scripts/cp-tt-bootstrap-ot02-signed-disposable.*"
       - "scripts/cp-tt-bootstrap-ot03-browser.mjs"
       - "supabase/pending-migrations/20261203120000_cp_tt_ot_overnight_01b_multiple_intervals.sql"
+      - "sql/tests/cp-tt-ot-overnight-01b-interval-conflict.sql"
   # Keep disposable SQL fixtures and the registered OT self-review migration in both trigger path lists.
   # The worker fixture replays the actual current-main migration source.
   workflow_dispatch:
