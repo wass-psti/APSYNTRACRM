@@ -23,7 +23,10 @@ async function loadReactStylesheet(container) {
     link.addEventListener("load", resolve, { once: true });
     link.addEventListener(
       "error",
-      () => reject(new Error("INTRACOM design system stylesheet could not be loaded.")),
+      () =>
+        reject(
+          new Error("INTRACOM design system stylesheet could not be loaded."),
+        ),
       { once: true },
     );
   });
@@ -35,15 +38,17 @@ async function loadReactStylesheet(container) {
 
 async function mountReactHost({ container, module, mode, props }) {
   await loadReactStylesheet(container);
-  const { mountIntracomReactHost } = await import(
-    "./apps/Intracom/ui/generated/intracom-react-host.js?v=cp-intracom-ui-01b-20261203"
-  );
+  const { mountIntracomReactHost } =
+    await import("./apps/Intracom/ui/generated/intracom-react-host.js?v=cp-intracom-ui-01b-20261203");
   return mountIntracomReactHost(container, { module, mode, props });
 }
 
 export function createIntracomHostSync({
   native = INTRACOM_NATIVE_ENABLED,
-  load = () => native ? import("./apps/Intracom/native-portal.js") : import("./apps/Intracom/portal.js"),
+  load = () =>
+    native
+      ? import("./apps/Intracom/native-portal.js")
+      : import("./apps/Intracom/portal.js"),
   mount = mountReactHost,
 } = {}) {
   let active = null;
@@ -54,8 +59,19 @@ export function createIntracomHostSync({
     previous?.mounted?.dispose();
   }
 
-  return function sync({ container = null, auth, api, userId, workspaceId } = {}) {
-    if (!container || !auth?.isSignedIn || auth.userId !== userId || workspaceId !== WORK_MANAGEMENT_WORKSPACE_ID) {
+  return function sync({
+    container = null,
+    auth,
+    api,
+    userId,
+    workspaceId,
+  } = {}) {
+    if (
+      !container ||
+      !auth?.isSignedIn ||
+      auth.userId !== userId ||
+      workspaceId !== WORK_MANAGEMENT_WORKSPACE_ID
+    ) {
       dispose();
       return Promise.resolve(false);
     }
@@ -72,11 +88,23 @@ export function createIntracomHostSync({
 
     dispose();
 
-    const current = { container, auth, api, userId, workspaceId, mounted: null, ready: null };
+    const current = {
+      container,
+      auth,
+      api,
+      userId,
+      workspaceId,
+      mounted: null,
+      ready: null,
+    };
     active = current;
     container.textContent = "Loading INTRACOM…";
 
-    const valid = () => active === current && container.isConnected && auth.isSignedIn && auth.userId === userId;
+    const valid = () =>
+      active === current &&
+      container.isConnected &&
+      auth.isSignedIn &&
+      auth.userId === userId;
 
     current.ready = Promise.resolve()
       .then(async () => {
@@ -102,7 +130,8 @@ export function createIntracomHostSync({
       .catch(() => {
         if (valid()) {
           dispose();
-          container.textContent = "INTRACOM could not load. Reopen the application to retry.";
+          container.textContent =
+            "INTRACOM could not load. Reopen the application to retry.";
         }
         return false;
       });
