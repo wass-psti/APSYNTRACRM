@@ -16,6 +16,8 @@ on:
       - 'scripts/intracom-native-gotrue.sh'
       - 'scripts/intracom-native-gotrue.mjs'
       - 'scripts/cp-intracom-ui-01-browser.mjs'
+      - 'scripts/build-intracom-react-host.mjs'
+      - 'scripts/package-cloudflare-assets.mjs'
       - 'frontend/apps/Intracom/**'
       - 'frontend/intracom-route.js'
       - 'frontend/tests/intracom-*.test.mjs'
