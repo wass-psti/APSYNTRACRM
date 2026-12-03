@@ -127,30 +127,35 @@ test("fund-source classification derives lender and borrower without writing acc
   );
 });
 
-test("grouped selectors include canonical options and legacy values", () => {
+test("new request selectors expose only canonical options and retain legacy values for drafts", () => {
   const categories = renderFRTExpenseCategoryOptions();
   const fundSources = renderFRTFundSourceOptions();
   const departments = renderFRTDepartmentOptions();
 
-  assert.equal((categories.match(/<option /g) || []).length, 71);
-  assert.equal((categories.match(/<optgroup /g) || []).length, 5);
-  assert.match(categories, /Trainings &amp; Seminars/);
+  assert.equal((categories.match(/<option /g) || []).length, 70);
+  assert.equal((categories.match(/<optgroup /g) || []).length, 4);
+  assert.doesNotMatch(categories, /Trainings &amp; Seminars/);
   assert.match(categories, /DC Supplies &amp; Materials Expense/);
 
-  assert.equal((fundSources.match(/<option /g) || []).length, 16);
-  assert.equal((fundSources.match(/<optgroup /g) || []).length, 8);
+  assert.equal((fundSources.match(/<option /g) || []).length, 13);
+  assert.equal((fundSources.match(/<optgroup /g) || []).length, 7);
   assert.match(fundSources, /Executive — WASS/);
   assert.match(fundSources, /Standard — WAO/);
-  assert.match(fundSources, /PSTI PNB/);
-  assert.match(fundSources, /CASH IN BANK/);
+  assert.doesNotMatch(fundSources, /<option value="(?:CASH IN BANK|PSTI PNB|WASS)">/);
 
-  assert.equal((departments.match(/<option /g) || []).length, 10);
-  assert.equal((departments.match(/<optgroup /g) || []).length, 2);
-  assert.match(departments, /Materials &amp; Logistics/);
+  assert.equal((departments.match(/<option /g) || []).length, 6);
+  assert.equal((departments.match(/<optgroup /g) || []).length, 1);
+  assert.doesNotMatch(departments, /Materials &amp; Logistics/);
 
-  assert.match(renderFRTExpenseCategoryOptions("Trainings & Seminars"), /selected/);
-  assert.match(renderFRTDepartmentOptions("Engineering"), /selected/);
-  assert.match(renderFRTFundSourceOptions("PSTI PNB"), /selected/);
+  const savedCategory = renderFRTExpenseCategoryOptions("Trainings & Seminars");
+  const savedDepartment = renderFRTDepartmentOptions("Engineering");
+  const savedFundSource = renderFRTFundSourceOptions("PSTI PNB");
+  assert.match(savedCategory, /Previously saved value/);
+  assert.match(savedCategory, /Trainings &amp; Seminars/);
+  assert.match(savedDepartment, /Previously saved value/);
+  assert.match(savedDepartment, /Engineering/);
+  assert.match(savedFundSource, /Previously saved value/);
+  assert.match(savedFundSource, /PSTI PNB/);
   assert.match(renderFRTExpenseCategoryOptions("Historical category"), /Previously saved value/);
 });
 

@@ -20,7 +20,7 @@ The source lists 70 enumerated category values across four groups. Its group-hea
 | Liabilities & Equity | 17 |
 | **Total** | **70** |
 
-The production legacy value Trainings & Seminars remains selectable in an additional legacy group. The other existing production category values (DC Supplies & Materials Expense, DC Travel & Subsistence, and Rental Expense) are already canonical and are not duplicated.
+The production legacy value Trainings & Seminars is not offered for new requests. It remains available only when restoring an existing saved draft, through a separate Previously saved value option. The other existing production category values (DC Supplies & Materials Expense, DC Travel & Subsistence, and Rental Expense) are already canonical.
 
 ### Fund sources
 
@@ -32,7 +32,7 @@ The reference enumerates 10 granular Executive options and three Standard option
 | Standard | 3 |
 | **Total** | **13** |
 
-Both modes are visible in the grouped selector. No user allowlist or new role-based restriction is introduced. Three production legacy values remain selectable: CASH IN BANK, PSTI PNB, and WASS.
+Both modes are visible in the grouped selector. No user allowlist or new role-based restriction is introduced. The three production legacy values (CASH IN BANK, PSTI PNB, and WASS) are retained for saved-draft restoration but are not offered for new requests.
 
 Each canonical fund-source option carries its originating company code. CASH ON HAND is explicitly non-intercompany. An unknown or legacy source without an encoded company is not assigned an inferred lender.
 
@@ -47,12 +47,7 @@ Six canonical departments are provided:
 - Technical
 - Sales & Marketing
 
-The four production legacy values remain selectable:
-
-- Engineering
-- FINANCE
-- HR/Admin
-- Materials & Logistics
+The four production legacy values (Engineering, FINANCE, HR/Admin, and Materials & Logistics) are retained for saved-draft restoration but are not offered for new requests.
 
 Company codes and names continue to come from the existing signed company bootstrap. The configuration module does not duplicate company records.
 
@@ -66,7 +61,7 @@ Company codes and names continue to come from the existing signed company bootst
 - A different source company produces an intercompany preview with source company as lender and requesting company as borrower.
 - Same-company funding and cash-on-hand selections do not produce an intercompany classification.
 - Legacy values with insufficient source metadata are retained without inventing a classification.
-- Draft restoration preserves known legacy values and retains previously saved unknown values as a visible legacy selection.
+- New requests show only the canonical 70/13/6 choices. Draft restoration reintroduces any previously saved legacy value in a separate Previously saved value group without rewriting the stored value.
 - Multiple expense rows and existing FormData payload mapping remain supported.
 
 The preview is informational only. It does not write an intercompany ledger record or change accounting calculations.

@@ -28,24 +28,24 @@ try {
   assert.equal(await page.locator('[name="companyCode"] option').count(), 4);
   assert.equal(
     await page.locator('[name="fundSource"] option').count(),
-    17,
-    "placeholder plus 13 canonical and 3 legacy fund sources",
+    14,
+    "placeholder plus 13 canonical fund sources",
   );
   assert.equal(
     await page.locator('[name="expenseCategory"] option').count(),
-    72,
-    "placeholder plus 70 canonical and one legacy category",
+    71,
+    "placeholder plus 70 canonical expense categories",
   );
   assert.equal(
     await page.locator('[name="department"] option').count(),
-    11,
-    "placeholder plus six canonical and four legacy departments",
+    7,
+    "placeholder plus six canonical departments",
   );
   assert.equal(
     await page.locator('[name="expenseCategory"] optgroup').count(),
-    5,
+    4,
   );
-  assert.equal(await page.locator('[name="fundSource"] optgroup').count(), 8);
+  assert.equal(await page.locator('[name="fundSource"] optgroup').count(), 7);
 
   await page.locator(".frt-wizard-next").click();
   assert.equal(await step(), "1", "required fields prevent an empty first step");
@@ -109,7 +109,7 @@ try {
   assert.equal(await step(), "3");
 
   await page.locator('[name="requestName"]').fill("Approved test request");
-  await page.locator('[name="department"]').selectOption("Materials & Logistics");
+  await page.locator('[name="department"]').selectOption("Operations");
   await page
     .locator('[name="description"]')
     .fill("Two verified expense categories");
@@ -120,7 +120,7 @@ try {
   assert.ok(submitted, "valid form reaches the existing submit handler");
   assert.equal(submitted.companyCode, "WASS");
   assert.equal(submitted.fundSource, "CASH IN BANK – WASS – BPI");
-  assert.equal(submitted.department, "Materials & Logistics");
+  assert.equal(submitted.department, "Operations");
   assert.deepEqual(submitted.items, [
     { category: "DC Supplies & Materials Expense", amount: "120.50" },
     { category: "Freight In", amount: "85.25" },
@@ -161,6 +161,9 @@ try {
     await page.locator('[name="expenseCategory"]').inputValue(),
     "Trainings & Seminars",
   );
+  assert.equal(await page.locator('[name="fundSource"] optgroup[label="Previously saved value"] option').count(), 1);
+  assert.equal(await page.locator('[name="department"] optgroup[label="Previously saved value"] option').count(), 1);
+  assert.equal(await page.locator('[name="expenseCategory"] optgroup[label="Previously saved value"] option').count(), 1);
   assert.equal(
     await page.locator("[data-frt-fund-source-preview]").getAttribute("data-classification"),
     "same-company",
