@@ -75,6 +75,10 @@ BEGIN
     RAISE EXCEPTION 'CP-DB-CPU-12 replay fixture found an unexpected missing pre-existing policy';
   END IF;
 
+  IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname='watchdog_board') THEN
+    RAISE EXCEPTION 'CP-DB-CPU-12 replay fixture requires watchdog_board schema to be absent before reconstruction';
+  END IF;
+
   IF NOT v_role_exists THEN
     EXECUTE 'CREATE ROLE watchdog_board_runtime NOLOGIN NOINHERIT';
   END IF;
@@ -85,6 +89,7 @@ $policy_fixture_preflight$;
 -- live production catalog. Only DDL/ACL metadata is reproduced; no row data is
 -- copied. This is required because watchdog_board is outside registered M45
 -- migrations but remains part of the certified nine-schema object inventory.
+CREATE SCHEMA watchdog_board AUTHORIZATION postgres;
 CREATE SEQUENCE watchdog_board."audit_events_id_seq" AS bigint INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1 NO CYCLE;
 CREATE TABLE watchdog_board."attachments" (
   "id" uuid NOT NULL,
