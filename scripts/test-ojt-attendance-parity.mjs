@@ -25,4 +25,16 @@ for (const [file, start, end] of [
 statements.push(read('sql/tests/ojt-parity-review-fixture.sql'),
  migration('20261202183000_cp_tt_ojt_attendance_parity'),
  read('sql/tests/ojt-attendance-parity.sql'));
+// Intern OT without a log (20261203170000, intern section only) and intern
+// OT edit/delete (20261203180000).
+{
+ const sql = migration('20261203170000_cp_tt_ot_interns_hr_notifications');
+ const start = sql.indexOf('ALTER TABLE private.tt_ojt_duration_requests ADD COLUMN');
+ const stop = sql.lastIndexOf('-- ----', sql.indexOf('-- HR can file administrative employee OT'));
+ if (start < 0 || stop < start) throw Error('Missing intern OT section in 20261203170000');
+ statements.push("DO $r$BEGIN CREATE ROLE service_role NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END$r$;",
+  'BEGIN;', sql.slice(start, stop), 'COMMIT;',
+  migration('20261203180000_cp_tt_ojt_ot_edit_delete'),
+  read('sql/tests/ojt-ot-edit-delete.sql'));
+}
 process.stdout.write(statements.join('\n'));

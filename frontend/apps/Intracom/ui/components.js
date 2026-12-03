@@ -231,11 +231,7 @@ export function ErrorState({
       ? h(
           "div",
           { className: "ic-ui-error__action" },
-          h(
-            Button,
-            { variant: "secondary", onClick: onRetry },
-            retryLabel,
-          ),
+          h(Button, { variant: "secondary", onClick: onRetry }, retryLabel),
         )
       : null,
   );

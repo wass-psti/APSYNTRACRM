@@ -2767,6 +2767,13 @@
       "sha256": "8650da1bedf73595bf26dcf206b75220c5f08648d4edb89748ce746435fe9f5e"
     },
     {
+      "version": "20261203150800",
+      "name": "cp_ft_dropdown_01b_shared_saved_account_catalog",
+      "file": "20261203150800_cp_ft_dropdown_01b_shared_saved_account_catalog.sql",
+      "bytes": 4997,
+      "sha256": "beb73a2c1053db141bb6268e102546df9f9d51fcc805d20708ebb807a69d029a"
+    },
+    {
       "version": "20261203160000",
       "name": "cp_tt_ot_edit_delete_exact_minutes",
       "file": "20261203160000_cp_tt_ot_edit_delete_exact_minutes.sql",
@@ -2779,6 +2786,13 @@
       "file": "20261203170000_cp_tt_ot_interns_hr_notifications.sql",
       "bytes": 19366,
       "sha256": "ef145a97ba7b42ff10d9b3510258964c7e9f369fa00424c63c4dbf1ca9a26932"
+    },
+    {
+      "version": "20261203180000",
+      "name": "cp_tt_ojt_ot_edit_delete",
+      "file": "20261203180000_cp_tt_ojt_ot_edit_delete.sql",
+      "bytes": 9733,
+      "sha256": "e026a4eae37ff09a2f364b65097797e2ab3c0ae0b5f0111574066a4e2cf03ca2"
     }
   ],
   "applied_only": [
