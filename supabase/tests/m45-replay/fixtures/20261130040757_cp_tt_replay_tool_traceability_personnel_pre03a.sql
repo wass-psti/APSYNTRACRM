@@ -802,7 +802,7 @@ BEGIN
        WHERE d.workspace_id=p_workspace_id AND d.blocker_id=p_issue_id),'[]'::jsonb)
   ) INTO v_out;
   RETURN v_out;
-END;$function$
+END;$function$;
 
 REVOKE ALL ON FUNCTION toolbox_get_issue_dependencies(uuid,bigint) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_get_issue_dependencies(uuid,bigint) TO authenticated;
@@ -1052,7 +1052,7 @@ BEGIN
      AND read_at IS NULL;
   GET DIAGNOSTICS v_changed=ROW_COUNT;
   RETURN v_changed=1;
-END;$function$
+END;$function$;
 
 REVOKE ALL ON FUNCTION toolbox_notification_mark_read(uuid,bigint) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_notification_mark_read(uuid,bigint) TO authenticated;
@@ -1080,7 +1080,7 @@ BEGIN
         AND email_state IN ('queued','retry');
   END IF;
   RETURN p_enabled;
-END;$function$
+END;$function$;
 
 REVOKE ALL ON FUNCTION toolbox_notification_set_email(uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_notification_set_email(uuid,boolean) TO authenticated;
@@ -1111,7 +1111,7 @@ BEGIN
       lease_until=now()+interval '3 minutes',last_error=NULL
   FROM candidates c WHERE d.id=c.id
   RETURNING d.id,d.workspace_id,d.user_id,d.message,d.attempts;
-END;$function$
+END;$function$;
 
 REVOKE ALL ON FUNCTION toolbox_notifications_claim(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_notifications_claim(integer) TO service_role;
@@ -1144,7 +1144,7 @@ BEGIN
     WHERE d.id=p_id AND d.attempts=p_attempt AND d.email_state='sending';
   GET DIAGNOSTICS v_changed=ROW_COUNT;
   RETURN v_changed=1;
-END;$function$
+END;$function$;
 
 REVOKE ALL ON FUNCTION toolbox_notifications_finish(bigint,smallint,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_notifications_finish(bigint,smallint,text,text) TO service_role;
@@ -1238,7 +1238,7 @@ BEGIN
     jsonb_build_object('blocker_id',v.blocker_id,'blocked_id',v.blocked_id));
   IF TG_OP='DELETE' THEN RETURN OLD; END IF;
   RETURN NEW;
-END;$function$
+END;$function$;
 
 REVOKE ALL ON FUNCTION toolbox_private.audit_issue_dependency() FROM PUBLIC, anon, authenticated, service_role;
 
@@ -1551,7 +1551,7 @@ BEGIN
     AND (NEW.actor_user_id IS NULL OR m.user_id<>NEW.actor_user_id)
   ON CONFLICT(event_id,user_id) DO NOTHING;
   RETURN NEW;
-END;$function$
+END;$function$;
 
 REVOKE ALL ON FUNCTION toolbox_private.enqueue_issue_notifications() FROM PUBLIC, anon, authenticated, service_role;
 
@@ -1643,7 +1643,7 @@ BEGIN
     RAISE EXCEPTION 'Dependency endpoint does not belong to workspace' USING ERRCODE='23514';
   END IF;
   RETURN NEW;
-END;$function$
+END;$function$;
 
 REVOKE ALL ON FUNCTION toolbox_private.validate_issue_dependency() FROM PUBLIC, anon, authenticated, service_role;
 
@@ -1827,7 +1827,7 @@ BEGIN
   END IF;
   RETURN jsonb_build_object('workspace_id',p_workspace_id,'blocker_id',p_blocker_id,
       'blocked_id',p_blocked_id,'enabled',p_enabled,'changed',v_changed=1);
-END;$function$
+END;$function$;
 
 REVOKE ALL ON FUNCTION toolbox_set_issue_dependency(uuid,bigint,bigint,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_set_issue_dependency(uuid,bigint,bigint,boolean) TO authenticated;
