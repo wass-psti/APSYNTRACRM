@@ -200,6 +200,8 @@ test("application routes preserve the FRT board snapshot and use URL-backed view
     "frtFinanceRunId:0",
     "const runId=++state.frtFinanceRunId",
     "runId===state.frtFinanceRunId&&seq===routeSerial",
+    "if(seq===routeSerial&&pending&&pendingNativeSearchSelection===pending)",
+    "location.hash===hash&&state.view==='board'&&state.boardId===fundTrackerBoard.id",
     "if(parts[0]!=='fund-tracker'&&state.frtFinanceBusy)",
     "preserveFRTNavigation?state.frtFinanceView:'tracker'",
     "navigateFundTracker({view:next,page:0})",

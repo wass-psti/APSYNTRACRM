@@ -4184,10 +4184,12 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
   render();
   await loadFRTFinance(pending?.navigationScope||state.frtRouteCompanyCode||
    state.frtFinance?.companyCode||null,seq,pending?.query||state.frtSearchQuery);
-  if(pending&&state.frtFinance?.requests?.some(row=>row.requestId===pending.recordId))
+  if(seq===routeSerial&&pending&&
+     state.frtFinance?.requests?.some(row=>row.requestId===pending.recordId))
    await loadFRTFinanceDetail(pending.recordId,seq);
-  if(pending)pendingNativeSearchSelection=null;
-  if(!pending&&state.frtReturnScrollTop>0){
+  if(seq===routeSerial&&pending&&pendingNativeSearchSelection===pending)
+   pendingNativeSearchSelection=null;
+  if(seq===routeSerial&&!pending&&state.frtReturnScrollTop>0){
    window.scrollTo({top:state.frtReturnScrollTop,behavior:'auto'});
    state.frtReturnScrollTop=0;
   }
@@ -4377,9 +4379,11 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
   if(pending)state.frtFinanceView='tracker';
   await loadFRTFinance(pending?.navigationScope||state.frtRouteCompanyCode||null,
    seq,pending?.query||state.frtSearchQuery);
-  if(pending&&state.frtFinance?.requests?.some(row=>row.requestId===pending.recordId))
+  if(seq===routeSerial&&pending&&
+     state.frtFinance?.requests?.some(row=>row.requestId===pending.recordId))
    await loadFRTFinanceDetail(pending.recordId,seq);
-  if(pending)pendingNativeSearchSelection=null;
+  if(seq===routeSerial&&pending&&pendingNativeSearchSelection===pending)
+   pendingNativeSearchSelection=null;
  }
  if(tab==='items'&&moduleByBoardName(state.board.board?.name)?.key==='frt'){
   const identity=state.context?.user_id,workspace=state.context?.workspace_id;
@@ -7129,7 +7133,7 @@ async function onRoute(){
    state.view='board';render();return;
   }
   await loadBoard(fundTrackerBoard.id,'finance',null,null,fundTrackerContext);
-  if(state.view==='board'&&state.boardId===fundTrackerBoard.id)
+  if(location.hash===hash&&state.view==='board'&&state.boardId===fundTrackerBoard.id)
    finishFundTrackerRouteActions();
   return;
  }
