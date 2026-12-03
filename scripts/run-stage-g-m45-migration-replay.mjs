@@ -28,7 +28,7 @@ const projectId = 'cp-tt-crm-02a8-replay';
 const root = process.cwd();
 const migrationsDir = join(root, 'supabase', 'migrations');
 const baselinePath = join(root, 'supabase', 'baselines', 'stage-g-m45-pre-m46-bootstrap.sql');
-const defaultPrivilegesFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', defaultPrivilegesFixtureVersion + '_cp_tt_replay_public_function_default_acl.sql');
+const defaultPrivilegesFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', defaultPrivilegesFixtureVersion + '_cp_tt_replay_public_default_acl_alignment.sql');
 const baselineManifestPath = join(root, 'supabase', 'baselines', 'stage-g-m45-pre-m46-manifest.json');
 const ledgerPath = join(root, 'supabase', 'baselines', 'production-migration-ledger-20261202.json');
 const fingerprintPath = join(root, 'supabase', 'baselines', 'production-schema-fingerprint-20261202.json');
@@ -288,7 +288,7 @@ function createWorkdir() {
   ].join('\n'), 'utf8');
 
   copyFileSync(baselinePath, join(migrationDir, baselineVersion + '_stage_g_m45_pre_m46_bootstrap.sql'));
-  copyFileSync(defaultPrivilegesFixturePath, join(migrationDir, defaultPrivilegesFixtureVersion + '_cp_tt_replay_public_function_default_acl.sql'));
+  copyFileSync(defaultPrivilegesFixturePath, join(migrationDir, defaultPrivilegesFixtureVersion + '_cp_tt_replay_public_default_acl_alignment.sql'));
   copyFileSync(preconditionFixturePath, join(migrationDir, preconditionFixtureVersion + '_cp_tt_replay_m45_precondition_alignment.sql'));
   copyFileSync(fixturePath, join(migrationDir, fixtureVersion + '_cp_tt_replay_named_bootstrap_accounts.sql'));
   copyFileSync(frtFixturePath, join(migrationDir, frtFixtureVersion + '_cp_tt_replay_frt_qa_cleanup_fixture.sql'));
