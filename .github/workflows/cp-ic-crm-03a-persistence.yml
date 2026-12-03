@@ -21,6 +21,8 @@ on:
       - 'frontend/apps/Intracom/**'
       - 'frontend/intracom-route.js'
       - 'frontend/tests/intracom-*.test.mjs'
+      - 'frontend/tests/fixtures/intracom-react-foundation.html'
+      - 'frontend/tests/fixtures/intracom-react-foundation.js'
       - 'frontend/intracom-host.js'
       - 'scripts/intracom-core-concurrency.sh'
       - '.github/workflows/cp-ic-crm-03a-persistence.yml'
