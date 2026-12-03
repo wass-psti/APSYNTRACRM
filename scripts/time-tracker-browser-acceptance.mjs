@@ -719,7 +719,7 @@ try {
   assert.equal(await page.locator("#tt-ot-manual-form").count(), 1);
   assert.equal(
     await page.locator('#tt-ot-manual-form input[type="time"]').count(),
-    2,
+    0,
   );
   const manualHours = page.locator("#tt-ot-manual-duration-hours");
   assert.deepEqual(
