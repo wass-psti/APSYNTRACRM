@@ -34,3 +34,7 @@ Activation prerequisites:
 If a migration fails, stop at the recorded applied prefix and recover via
 the existing migration procedure. If frontend activation fails, revert its
 flag through the existing release lane and preserve persisted data.
+
+## Reconciliation against TimeTracker 01B
+
+The pending TimeTracker migration reserves version 20261203120000. The staged INTRACOM versions now follow that reservation; source bytes and order are unchanged. The previous package remains available by its commit ID. These are proposed versions only, not production registration. Recheck current ledger and repository before approved application.
