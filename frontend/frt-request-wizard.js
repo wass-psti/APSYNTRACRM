@@ -1,18 +1,96 @@
 /** FRT reference-aligned three-step request wizard; DOM-only, no RPC or persistence. */
+import {
+  FRT_DEPARTMENT_OPTIONS,
+  FRT_EXPENSE_CATEGORY_GROUPS,
+  FRT_FUND_SOURCE_GROUPS,
+  FRT_LEGACY_DEPARTMENT_OPTIONS,
+  FRT_LEGACY_EXPENSE_CATEGORIES,
+  FRT_LEGACY_FUND_SOURCE_OPTIONS,
+  resolveFRTFundSourceClassification,
+} from './frt-dropdown-config.js';
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const field=(label,name,{type='text',required=false,placeholder='',max=180}={})=>
  `<div class="frt-wizard-field"><label for="frt-wizard-${name}">${esc(label)}${required?' <b aria-hidden="true">*</b>':''}</label>`+
  `<input id="frt-wizard-${name}" name="${name}" type="${type}" ${required?'required':''} maxlength="${max}" placeholder="${esc(placeholder)}" autocomplete="off"/></div>`;
-const category=(number)=>`<div class="frt-wizard-expense" data-expense-index="${number}">
- <div class="frt-wizard-expense-heading"><span class="frt-wizard-index">${number}</span><strong>Expense Item</strong>
- ${number>1?'<button type="button" class="frt-wizard-remove" data-frt-remove-expense aria-label="Remove expense item '+number+'">Remove</button>':''}</div>
- <div class="frt-wizard-grid"><div class="frt-wizard-field"><label for="frt-expense-category-${number}">Category <b aria-hidden="true">*</b></label>
- <input id="frt-expense-category-${number}" name="expenseCategory" required maxlength="180" placeholder="Expense category" autocomplete="off"/></div>
- <div class="frt-wizard-field"><label for="frt-expense-amount-${number}">Amount (PHP) <b aria-hidden="true">*</b></label>
- <input id="frt-expense-amount-${number}" name="expenseAmount" required inputmode="decimal" placeholder="0.00" pattern="[0-9]+(\\.[0-9]{1,2})?" autocomplete="off"/></div></div></div>`;
-export function renderFRTRequestWizard({companies=[],selectedCompany='',requestDate=''}={}){
- const options=companies.filter(c=>/^[A-Za-z0-9_-]{1,32}$/.test(c?.code||'')).map(c=>
-  `<option value="${esc(c.code)}"${c.code===selectedCompany?' selected':''}>${esc(c.name||c.code)}</option>`).join('');
+function optionMarkup(option, selectedValue) {
+ const value=typeof option==='string'?option:option.value;
+ const label=typeof option==='string'?option:(option.label||option.value);
+ return '<option value="'+esc(value)+'"'+(value===selectedValue?' selected':'')+'>'+esc(label)+'</option>';
+}
+function renderGroupedOptions(groups, selectedValue='', legacyOptions=[], legacyLabel='Existing stored values (legacy)') {
+ const canonical=groups.flatMap(group=>group.options.map(option=>typeof option==='string'?option:option.value));
+ let html=groups.map(group=>'<optgroup label="'+esc(group.label)+'">'+
+  group.options.map(option=>optionMarkup(option,selectedValue)).join('')+'</optgroup>').join('');
+ if(legacyOptions.length){
+  html+='<optgroup label="'+esc(legacyLabel)+'">'+
+   legacyOptions.map(option=>optionMarkup(option,selectedValue)).join('')+'</optgroup>';
+ }
+ const legacyValues=legacyOptions.map(option=>typeof option==='string'?option:option.value);
+ if(selectedValue&&!canonical.includes(selectedValue)&&!legacyValues.includes(selectedValue)){
+  html+='<optgroup label="Previously saved value">'+
+   optionMarkup({value:selectedValue,label:selectedValue},selectedValue)+'</optgroup>';
+ }
+ return html;
+}
+export function renderFRTExpenseCategoryOptions(selectedValue='') {
+ return renderGroupedOptions(FRT_EXPENSE_CATEGORY_GROUPS,selectedValue,FRT_LEGACY_EXPENSE_CATEGORIES);
+}
+export function renderFRTFundSourceOptions(selectedValue='') {
+ return renderGroupedOptions(FRT_FUND_SOURCE_GROUPS,selectedValue,FRT_LEGACY_FUND_SOURCE_OPTIONS);
+}
+export function renderFRTDepartmentOptions(selectedValue='') {
+ return renderGroupedOptions([{label:'Departments',options:FRT_DEPARTMENT_OPTIONS}],
+  selectedValue,FRT_LEGACY_DEPARTMENT_OPTIONS);
+}
+function renderCompanyOptions(companies,selectedCompany) {
+ const valid=companies.filter(company=>/^[A-Za-z0-9_-]{1,32}$/.test(company?.code||''));
+ return '<option value="" selected>Select company</option>'+valid.map(company=>{
+  const name=company.name||company.code;
+  return '<option value="'+esc(company.code)+'"'+
+   (company.code===selectedCompany?' selected':'')+' data-company-name="'+esc(name)+'">'+
+   esc(company.code+' — '+name)+'</option>';
+ }).join('');
+}
+function renderFRTFundSourceField() {
+ return '<div class="frt-wizard-field"><label for="frt-wizard-fund-source">Fund Source Account <b aria-hidden="true">*</b></label>'+
+  '<select id="frt-wizard-fund-source" name="fundSource" required>'+
+  '<option value="">Select fund source</option>'+renderFRTFundSourceOptions()+'</select></div>'+
+  '<p class="frt-wizard-helper" data-frt-fund-source-preview data-classification="unselected" role="status" aria-live="polite">'+
+  'Select a fund source to preview its classification.</p>';
+}
+function renderFRTDepartmentField() {
+ return '<div class="frt-wizard-field"><label for="frt-wizard-department">Department <b aria-hidden="true">*</b></label>'+
+  '<select id="frt-wizard-department" name="department" required>'+
+  '<option value="">Select department</option>'+renderFRTDepartmentOptions()+'</select></div>';
+}
+function companiesFromView(view) {
+ const select=view?.querySelector('[name="companyCode"]');
+ return [...(select?.options||[])].filter(option=>option.value).map(option=>({
+  code:option.value,name:option.dataset.companyName||option.textContent
+ }));
+}
+function updateFRTFundSourcePreview(view) {
+ const preview=view?.querySelector('[data-frt-fund-source-preview]');
+ if(!preview)return null;
+ const classification=resolveFRTFundSourceClassification({
+  companyCode:view.querySelector('[name="companyCode"]')?.value||'',
+  fundSource:view.querySelector('[name="fundSource"]')?.value||'',
+  companies:companiesFromView(view)
+ });
+ preview.textContent=classification.message;
+ preview.dataset.classification=classification.kind;
+ return classification;
+}
+const category=(number,selectedValue='')=>'<div class="frt-wizard-expense" data-expense-index="'+number+'">'+
+ ' <div class="frt-wizard-expense-heading"><span class="frt-wizard-index">'+number+'</span><strong>Expense Item</strong>'+
+ (number>1?'<button type="button" class="frt-wizard-remove" data-frt-remove-expense aria-label="Remove expense item '+number+'">Remove</button>':'')+'</div>'+
+ ' <div class="frt-wizard-grid"><div class="frt-wizard-field"><label for="frt-expense-category-'+number+'">Category <b aria-hidden="true">*</b></label>'+
+ ' <select id="frt-expense-category-'+number+'" name="expenseCategory" required>'+
+ ' <option value="">Select category</option>'+renderFRTExpenseCategoryOptions(selectedValue)+'</select></div>'+
+ ' <div class="frt-wizard-field"><label for="frt-expense-amount-'+number+'">Amount (PHP) <b aria-hidden="true">*</b></label>'+
+ ' <input id="frt-expense-amount-'+number+'" name="expenseAmount" required inputmode="decimal" placeholder="0.00" pattern="[0-9]+(\\.[0-9]{1,2})?" autocomplete="off"/></div></div></div>';
+export function renderFRTRequestWizard({companies=[],requestDate=''}={}){
+ const options=renderCompanyOptions(companies,'');
  return `<div class="frt-wizard-intro"><p>Set up basic request information</p><span class="frt-wizard-status">Filing status: Not Filed</span></div>
  <div class="frt-wizard-steps" aria-label="New Fund Request steps">
  <div data-frt-step-indicator="1" class="is-active"><span>1</span><strong>Basic Info</strong></div>
@@ -25,7 +103,7 @@ export function renderFRTRequestWizard({companies=[],selectedCompany='',requestD
  <div class="frt-wizard-field"><label for="frt-wizard-request-date">Request Date <b aria-hidden="true">*</b></label>
  <input id="frt-wizard-request-date" name="requestDate" type="date" required value="${esc(requestDate)}"/></div></div>
  ${field('Date Needed','dateNeeded',{type:'date',required:true})}
- ${field('Fund Source Account','fundSource',{required:true,placeholder:'Enter the fund source'})}
+ ${renderFRTFundSourceField()}
  <fieldset class="frt-wizard-expenses"><legend>Expense Categories</legend><div data-frt-expenses>${category(1)}</div>
  <button type="button" class="frt-wizard-add" data-frt-add-expense>＋ Add Category</button>
  <p class="frt-wizard-helper">Complete each expense category and amount before continuing.</p></fieldset>
@@ -51,7 +129,7 @@ export function renderFRTRequestWizard({companies=[],selectedCompany='',requestD
  <section class="frt-wizard-page" data-frt-step="3" aria-label="Details" hidden>
  <p class="frt-wizard-section-lead">Add description and references</p>
  ${field('Fund Request Name','requestName',{required:true,placeholder:'Request title'})}
- ${field('Department','department',{required:true,placeholder:'Enter department'})}
+ ${renderFRTDepartmentField()}
  <div class="frt-wizard-field"><label for="frt-wizard-description">Expense Description <b aria-hidden="true">*</b></label>
  <textarea id="frt-wizard-description" name="description" rows="4" required maxlength="2500" placeholder="Describe the purpose, project details, or requirements..."></textarea><small>Provide context and justification for this expense</small></div>
  <div class="frt-wizard-grid">${field('Order / Project No. (optional)','orderIntakeNo',{placeholder:'e.g., OI-2026-001'})}
@@ -118,6 +196,9 @@ export function enhanceFRTRequestWizard(view){
   if(remove){remove.closest('.frt-wizard-expense')?.remove();}
  });
  view.addEventListener('input',event=>{if(event.target.matches('[name="expenseAmount"]'))event.target.setCustomValidity('');});
+ view.addEventListener('change',event=>{
+  if(event.target.matches('[name="companyCode"],[name="fundSource"]'))updateFRTFundSourcePreview(view);
+ });
  form.addEventListener('keydown',event=>{
   if(event.key==='Enter'&&event.target.tagName!=='TEXTAREA'&&step<3){event.preventDefault();next.click();}
  });
@@ -125,6 +206,7 @@ export function enhanceFRTRequestWizard(view){
   if(step!==3||!validate()){event.preventDefault();event.stopImmediatePropagation();}
  },true);
  show();
+ updateFRTFundSourcePreview(view);
  return {getStep:()=>step,setStep(nextStep){if(Number.isInteger(nextStep)&&nextStep>=1&&nextStep<=3){step=nextStep;show();}},validate};
 }
 export function restoreFRTWizardDraft(view,draft,{companies=[]}={}){
@@ -137,17 +219,30 @@ export function restoreFRTWizardDraft(view,draft,{companies=[]}={}){
   'description','orderIntakeNo','recipientName','recipientBank'];
  for(const name of fields){
   const control=form.elements.namedItem(name);
-  if(control&&typeof draft[name]==='string')control.value=draft[name];
+  if(control&&typeof draft[name]==='string'){
+   if(control.tagName==='SELECT')ensureFRTSelectValue(control,draft[name]);
+   control.value=draft[name];
+  }
  }
- host.innerHTML=draft.items.map((item,index)=>category(index+1)).join('');
+ host.innerHTML=draft.items.map((item,index)=>category(index+1,String(item?.category||''))).join('');
  for(const [index,item] of draft.items.entries()){
   const row=host.children[index];
   const categoryField=row?.querySelector('[name="expenseCategory"]');
   const amountField=row?.querySelector('[name="expenseAmount"]');
-  if(categoryField)categoryField.value=String(item?.category||'');
+  if(categoryField){
+   if(categoryField.tagName==='SELECT')ensureFRTSelectValue(categoryField,String(item?.category||''));
+   categoryField.value=String(item?.category||'');
+  }
   if(amountField)amountField.value=String(item?.amount||'');
  }
+ updateFRTFundSourcePreview(view);
  return true;
+}
+function ensureFRTSelectValue(select,value){
+ if(!select||!value||[...select.options].some(option=>option.value===value))return;
+ let group=[...select.querySelectorAll('optgroup')].find(item=>item.label==='Previously saved value');
+ if(!group){group=document.createElement('optgroup');group.label='Previously saved value';select.append(group);}
+ const option=document.createElement('option');option.value=value;option.textContent=value;group.append(option);
 }
 export function collectFRTWizardRequest(formData){
  const categories=formData.getAll('expenseCategory').map(v=>String(v||'').trim());

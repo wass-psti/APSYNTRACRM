@@ -1,0 +1,184 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  FRT_CANONICAL_EXPENSE_CATEGORY_COUNT,
+  FRT_CANONICAL_FUND_SOURCE_COUNT,
+  FRT_DEPARTMENT_OPTIONS,
+  FRT_EXPENSE_CATEGORIES,
+  FRT_EXPENSE_CATEGORY_GROUPS,
+  FRT_FUND_SOURCE_GROUPS,
+  FRT_FUND_SOURCE_OPTIONS,
+  FRT_LEGACY_DEPARTMENT_OPTIONS,
+  FRT_LEGACY_EXPENSE_CATEGORIES,
+  FRT_LEGACY_FUND_SOURCE_OPTIONS,
+  resolveFRTFundSourceClassification,
+} from "../frt-dropdown-config.js";
+import {
+  renderFRTDepartmentOptions,
+  renderFRTExpenseCategoryOptions,
+  renderFRTFundSourceOptions,
+  renderFRTRequestWizard,
+} from "../frt-request-wizard.js";
+
+const companies = [
+  { code: "WASS", name: "Watchdog Automation Sales & Services" },
+  { code: "PSTI", name: "PLC Systems Technik, Inc." },
+  { code: "WAO", name: "Watchdog Automation OPC" },
+];
+
+test("canonical expense groups contain exactly 70 unique categories", () => {
+  assert.deepEqual(
+    FRT_EXPENSE_CATEGORY_GROUPS.map((group) => group.options.length),
+    [3, 35, 15, 17],
+  );
+  assert.equal(FRT_CANONICAL_EXPENSE_CATEGORY_COUNT, 70);
+  assert.equal(FRT_EXPENSE_CATEGORIES.length, 70);
+  assert.equal(new Set(FRT_EXPENSE_CATEGORIES).size, 70);
+});
+
+test("fund sources contain ten executive and three standard options", () => {
+  const executive = FRT_FUND_SOURCE_OPTIONS.filter(
+    (option) => option.mode === "executive",
+  );
+  const standard = FRT_FUND_SOURCE_OPTIONS.filter(
+    (option) => option.mode === "standard",
+  );
+
+  assert.equal(executive.length, 10);
+  assert.equal(standard.length, 3);
+  assert.equal(FRT_CANONICAL_FUND_SOURCE_COUNT, 13);
+  assert.equal(new Set(FRT_FUND_SOURCE_OPTIONS.map((option) => option.value)).size, 13);
+  assert.deepEqual(
+    FRT_FUND_SOURCE_GROUPS.map((group) => group.options.length),
+    [4, 4, 1, 1, 1, 1, 1],
+  );
+});
+
+test("canonical departments and production legacy values are retained", () => {
+  assert.equal(FRT_DEPARTMENT_OPTIONS.length, 6);
+  assert.deepEqual(FRT_LEGACY_DEPARTMENT_OPTIONS, [
+    "Engineering",
+    "FINANCE",
+    "HR/Admin",
+    "Materials & Logistics",
+  ]);
+  assert.deepEqual(FRT_LEGACY_EXPENSE_CATEGORIES, ["Trainings & Seminars"]);
+  assert.deepEqual(
+    FRT_LEGACY_FUND_SOURCE_OPTIONS.map((option) => option.value),
+    ["CASH IN BANK", "PSTI PNB", "WASS"],
+  );
+});
+
+test("fund-source classification derives lender and borrower without writing accounting data", () => {
+  const sameCompany = resolveFRTFundSourceClassification({
+    companyCode: "WASS",
+    fundSource: "CASH IN BANK – WASS – BPI",
+    companies,
+  });
+  assert.equal(sameCompany.kind, "same-company");
+  assert.match(sameCompany.message, /Watchdog Automation Sales & Services/);
+
+  const intercompany = resolveFRTFundSourceClassification({
+    companyCode: "PSTI",
+    fundSource: "CASH IN BANK – WASS – BPI",
+    companies,
+  });
+  assert.equal(intercompany.kind, "intercompany");
+  assert.equal(intercompany.lenderCompanyCode, "WASS");
+  assert.equal(intercompany.borrowerCompanyCode, "PSTI");
+  assert.equal(intercompany.lenderCompanyName, "Watchdog Automation Sales & Services");
+  assert.equal(intercompany.borrowerCompanyName, "PLC Systems Technik, Inc.");
+  assert.match(intercompany.message, /Lender: WASS \(Watchdog Automation Sales & Services\)/);
+  assert.match(intercompany.message, /Borrower: PSTI \(PLC Systems Technik, Inc\.\)/);
+  assert.match(intercompany.message, /does not create a ledger entry/);
+
+  const legacySource = resolveFRTFundSourceClassification({
+    companyCode: "WASS",
+    fundSource: "PSTI PNB",
+    companies,
+  });
+  assert.equal(legacySource.kind, "intercompany");
+  assert.equal(legacySource.lenderCompanyCode, "PSTI");
+  assert.equal(legacySource.borrowerCompanyCode, "WASS");
+
+  assert.equal(
+    resolveFRTFundSourceClassification({
+      companyCode: "WASS",
+      fundSource: "CASH ON HAND",
+      companies,
+    }).kind,
+    "cash",
+  );
+  assert.equal(
+    resolveFRTFundSourceClassification({
+      companyCode: "WASS",
+      fundSource: "CASH IN BANK",
+      companies,
+    }).kind,
+    "legacy-unmapped",
+  );
+  assert.equal(
+    resolveFRTFundSourceClassification({
+      companyCode: "WASS",
+      fundSource: "Unrecognized old value",
+      companies,
+    }).kind,
+    "unknown",
+  );
+});
+
+test("grouped selectors include canonical options and legacy values", () => {
+  const categories = renderFRTExpenseCategoryOptions();
+  const fundSources = renderFRTFundSourceOptions();
+  const departments = renderFRTDepartmentOptions();
+
+  assert.equal((categories.match(/<option /g) || []).length, 71);
+  assert.equal((categories.match(/<optgroup /g) || []).length, 5);
+  assert.match(categories, /Trainings &amp; Seminars/);
+  assert.match(categories, /DC Supplies &amp; Materials Expense/);
+
+  assert.equal((fundSources.match(/<option /g) || []).length, 16);
+  assert.equal((fundSources.match(/<optgroup /g) || []).length, 8);
+  assert.match(fundSources, /Executive — WASS/);
+  assert.match(fundSources, /Standard — WAO/);
+  assert.match(fundSources, /PSTI PNB/);
+  assert.match(fundSources, /CASH IN BANK/);
+
+  assert.equal((departments.match(/<option /g) || []).length, 10);
+  assert.equal((departments.match(/<optgroup /g) || []).length, 2);
+  assert.match(departments, /Materials &amp; Logistics/);
+
+  assert.match(renderFRTExpenseCategoryOptions("Trainings & Seminars"), /selected/);
+  assert.match(renderFRTDepartmentOptions("Engineering"), /selected/);
+  assert.match(renderFRTFundSourceOptions("PSTI PNB"), /selected/);
+  assert.match(renderFRTExpenseCategoryOptions("Historical category"), /Previously saved value/);
+});
+
+test("request wizard uses database company labels and starts with an empty company selection", () => {
+  const html = renderFRTRequestWizard({
+    companies,
+    selectedCompany: "PSTI",
+    requestDate: "2026-12-03",
+  });
+
+  assert.match(html, /<option value="" selected>Select company<\/option>/);
+  assert.doesNotMatch(html, /<option value="PSTI" selected/);
+  assert.match(html, /WASS — Watchdog Automation Sales &amp; Services/);
+  assert.match(html, /name="fundSource" required/);
+  assert.match(html, /name="expenseCategory" required/);
+  assert.match(html, /name="department" required/);
+  assert.match(html, /data-frt-fund-source-preview/);
+  assert.match(html, /name="requestDate" type="date" required value="2026-12-03"/);
+});
+
+test("company names are escaped and both fund-source presentation modes remain visible", () => {
+  const html = renderFRTRequestWizard({
+    companies: [{ code: "WASS", name: '<img src=x onerror="alert(1)">' }],
+    selectedCompany: "WASS",
+  });
+
+  assert.doesNotMatch(html, /<img src=x/);
+  assert.match(html, /&lt;img src=x onerror=&quot;alert\(1\)&quot;&gt;/);
+  assert.match(html, /Executive — WASS/);
+  assert.match(html, /Standard — WASS/);
+});
