@@ -751,3 +751,24 @@ test('OT table preserves the submitted reason in its own column before Requested
  const missingReason=renderTimeTrackerOvertime({requests:[{...rows[0],task:''}],now});
  assert.ok(missingReason.includes('class="tt-ot-reference-reason"><small>Reason</small><span>—</span></div>'));
 });
+
+test('same-day non-overlapping OT intervals remain separate in totals and the request list',()=>{
+ const sameDate=[
+  {...rows[0],id:'same-day-interval-one',date:'2026-11-02',status:'Submitted',
+   otPolicy:'duration-v1',intervalStartAt:'2026-11-02T02:00:00.000Z',
+   intervalEndAt:'2026-11-02T04:00:00.000Z',durationMinutes:120},
+  {...rows[0],id:'same-day-interval-two',date:'2026-11-02',status:'Approved',
+   otPolicy:'duration-v1',intervalStartAt:'2026-11-02T04:00:00.000Z',
+   intervalEndAt:'2026-11-02T06:00:00.000Z',durationMinutes:120}
+ ];
+ const metrics=timeTrackerOtMetrics(sameDate,{weekOffset:0},now);
+ assert.equal(metrics.all.length,2);
+ assert.equal(metrics.submitted,1);
+ assert.equal(metrics.approved,1);
+ assert.equal(metrics.pendingMinutes,120);
+ assert.equal(metrics.approvedMinutes,120);
+ const html=renderTimeTrackerOvertime({requests:sameDate,
+  access:{otContractActive:true,durationOtContractActive:true},now});
+ assert.match(html,/data-request-id="same-day-interval-one"/);
+ assert.match(html,/data-request-id="same-day-interval-two"/);
+});
