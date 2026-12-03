@@ -122,12 +122,14 @@ export function validateManualDurationOvertimeDraft({
  if(typeof employeeId!=='string'||!directory.some(user=>user&&user.id===employeeId&&user.status==='active'))
   return {valid:false,message:'Select an active TimeTracker employee.'};
  if(!validDay(date))return {valid:false,message:'Select a valid overtime date.'};
- if(date>=phtDay(at))return {valid:false,message:'Administrative overtime must use a past date.'};
+ if(date>phtDay(at))return {valid:false,message:'Administrative overtime cannot be entered for a future date.'};
  let interval=null;
  if(start||end){interval=intervalValues(date,start,end);
   if(!interval||interval.durationMinutes%30!==0)return {valid:false,message:'Choose start and end times for 0.5 to 6 hours in 0.5-hour increments.'};
   if(!intervalElapsed(interval,at))return {valid:false,message:'The overtime end time must already have elapsed.'};
- }else if(!Number.isInteger(durationMinutes)||durationMinutes<30||durationMinutes>360||durationMinutes%30!==0)
+ }else if(date===phtDay(at))
+  return {valid:false,message:'Enter start and end times for current-day overtime so the completed interval can be verified.'};
+ else if(!Number.isInteger(durationMinutes)||durationMinutes<30||durationMinutes>360||durationMinutes%30!==0)
   return {valid:false,message:'Choose start and end times for 0.5 to 6 hours in 0.5-hour increments.'};
  const reasonResult=validateReason(reason);if(!reasonResult.valid)return reasonResult;
  return {valid:true,employeeId,date,...(interval||{durationMinutes}),reason:reasonResult.reason};
@@ -329,13 +331,13 @@ function manualRequestForm({employeeId='',date='',start='',end='',durationMinute
  const interval=intervalValues(date,start,end);
  const amount=interval?.durationMinutes??null;
  const hours=amount===null?'':amount/60;
- const maxDate=shiftPhtDay(phtDay(now),-1);
+ const maxDate=phtDay(now);
  return '<div class="tt-ot-backdrop" data-tt-ot-backdrop><section class="tt-ot-modal tt-ot-manual-section" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="tt-ot-modal-title">'+
   '<header class="tt-ot-modal-header"><div><span class="tt-ot-modal-eyebrow">ADMINISTRATIVE ENTRY · System Admin / Admin</span><h3 id="tt-ot-modal-title">File Overtime</h3><p>Enter historical overtime for an employee using total hours only.</p></div>'+
   '<button type="button" data-action="tt-ot-close" aria-label="Close overtime request"'+(busy?' disabled':'')+'>×</button></header>'+
   '<form id="tt-ot-manual-form"><div class="tt-ot-form-grid">'+
   '<label>Employee<select id="tt-ot-manual-employee" required'+(busy?' disabled':'')+'><option value="">Select employee</option>'+options+'</select></label>'+
-  '<label>Overtime date<input id="tt-ot-manual-date" type="date" required max="'+esc(maxDate)+'" value="'+esc(date)+'"'+(busy?' disabled':'')+'><small>Historical dates only. The original date remains attached when overtime ends after midnight.</small></label>'+
+  '<label>Overtime date<input id="tt-ot-manual-date" type="date" required max="'+esc(maxDate)+'" value="'+esc(date)+'"'+(busy?' disabled':'')+'><small>Today and historical dates only. The original date remains attached when overtime ends after midnight.</small></label>'+
   '<div class="tt-ot-time-fields"><label for="tt-ot-manual-start"><span>Overtime starts</span><input id="tt-ot-manual-start" type="time" required value="'+esc(start)+'"'+(busy?' disabled':'')+'></label><label for="tt-ot-manual-end"><span>Overtime ends</span><input id="tt-ot-manual-end" type="time" required value="'+esc(end)+'"'+(busy?' disabled':'')+'></label><small>An ending time earlier than or equal to the starting time is treated as the following day.</small></div>'+
   '<label for="tt-ot-manual-duration-hours"><span>Requested overtime (hours)</span><input id="tt-ot-manual-duration-hours" type="number" min="0.5" max="6" step="0.5" required readonly value="'+esc(hours)+'"'+(busy?' disabled':'')+'></label>'+
   '<div class="tt-ot-reference-duration"><span>Total overtime</span><strong data-tt-ot-manual-duration aria-live="polite">'+esc(amount===null?'—':minutesLabel(amount).trim())+'</strong></div>'+

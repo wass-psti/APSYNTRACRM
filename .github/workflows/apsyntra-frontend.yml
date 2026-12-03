@@ -890,4 +890,5 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 \
             -f sql/tests/cp-tt-ot-overnight-01-disposable-setup.sql \
             -f supabase/migrations/20261203090000_cp_tt_ot_overnight_01.sql \
+            -f supabase/migrations/20261203100000_cp_tt_ot_overnight_01a_admin_current_day.sql \
             -f sql/tests/cp-tt-ot-overnight-01-disposable-acceptance.sql
