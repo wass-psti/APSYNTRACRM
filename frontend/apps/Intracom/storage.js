@@ -225,20 +225,7 @@ export function normalizeDemoState(value, now = new Date()) {
   // Mixed collections retain every valid thread and leave the stored source untouched.
   if (value.threads.length > 0 && threads.length === 0) return null;
 
-  const notifications = value.notifications
-    .filter(
-      (notification) =>
-        isRecord(notification) &&
-        personIds.has(notification.recipient) &&
-        typeof notification.thread === "string" &&
-        typeof notification.text === "string",
-    )
-    .map((notification, index) => ({
-      ...notification,
-      id: notification.id ?? index + 1,
-      target: stringValue(notification.target),
-      read: notification.read === true,
-    }));
+  const notifications = value.notifications.filter(isRecord);
 
   const highestThreadId = threads.reduce((highest, thread) => {
     const numericId = Number.parseInt(thread.id, 10);
