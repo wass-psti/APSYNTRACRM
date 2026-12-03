@@ -16070,6 +16070,8 @@ root.addEventListener('input',event=>{
   state.ttOtDraft={
    employeeId:manualOvertimeForm.querySelector('#tt-ot-manual-employee')?.value||'',
    date:manualOvertimeForm.querySelector('#tt-ot-manual-date')?.value||'',
+   start:manualOvertimeForm.querySelector('#tt-ot-manual-start')?.value||'',
+   end:manualOvertimeForm.querySelector('#tt-ot-manual-end')?.value||'',
    durationMinutes:(()=>{
     const value=Number(manualOvertimeForm.querySelector('#tt-ot-manual-duration-hours')?.value);
     const minutes=value*60;
@@ -16084,6 +16086,8 @@ root.addEventListener('input',event=>{
     state.ttView==='ot'&&state.ttOtModalOpen&&!state.ttBusy){
   state.ttOtDraft={
    date:overtimeForm.querySelector('#tt-ot-date')?.value||'',
+   start:overtimeForm.querySelector('#tt-ot-start')?.value||'',
+   end:overtimeForm.querySelector('#tt-ot-end')?.value||'',
    recordId:overtimeForm.elements.recordId?.value||'',
    durationMinutes:(()=>{
     const value=Number(overtimeForm.querySelector('#tt-ot-duration-hours')?.value);
