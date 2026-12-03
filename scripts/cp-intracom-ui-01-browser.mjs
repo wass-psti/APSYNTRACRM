@@ -132,10 +132,7 @@ try {
     const button = document.querySelector(
       ".ic-ui-preview .ic-ui-button--primary",
     );
-    return (
-      button &&
-      getComputedStyle(button).color === "rgb(23, 34, 53)"
-    );
+    return button && getComputedStyle(button).color === "rgb(23, 34, 53)";
   });
   const darkPrimaryText = await gallery
     .getByRole("button", { name: "Create discussion" })
