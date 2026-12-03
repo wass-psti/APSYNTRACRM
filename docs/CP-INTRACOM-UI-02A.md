@@ -58,7 +58,8 @@ This explains why the previous checks passed while the signed-in INTRACOM route 
 | AC13 | Existing INTRACOM and CRM regression suites pass |
 | AC14 | Candidate checks pass before merge; main delivery and hosted asset parity succeed |
 | AC15 | The HTML entry point references the new app.js cache key |
-| AC16 | The deployed production Worker passes Chromium INTRACOM runtime acceptance; failure invokes rollback |\n| AC17 | Repository visibility remains public |
+| AC16 | The deployed production Worker passes Chromium INTRACOM runtime acceptance; failure invokes rollback |
+| AC17 | Repository visibility remains public |
 
 ## Delivery evidence
 
