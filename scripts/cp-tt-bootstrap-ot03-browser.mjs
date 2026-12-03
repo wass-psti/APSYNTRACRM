@@ -90,7 +90,8 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   await workerPage.evaluate(userId=>window.renderDurationForm({
    userId,otContractActive:true,durationOtContractActive:true,moduleRole:'Employee'
   }),worker.id);
-  await workerPage.locator('#tt-ot-date').fill(overnightDate);
+  const employeeWorkDate=await workerPage.locator('#tt-ot-date').getAttribute('min');
+  await workerPage.locator('#tt-ot-date').fill(employeeWorkDate);
   await workerPage.locator('#tt-ot-duration-hours').fill('4');
   await workerPage.evaluate(()=>window.updateDurationPreview(document.querySelector('#tt-ot-form')));
   assert.equal(await workerPage.locator('#tt-ot-duration-hours').inputValue(),'4',
@@ -99,9 +100,10 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   await adminPage.evaluate(({adminId,workerId})=>window.renderManualDurationForm({
    userId:adminId,otContractActive:true,durationOtContractActive:true,
    manualOtManager:true,moduleRole:'System Admin',
-   overviewDirectory:[{id:workerId,status:'active',name:'Worker'}]
+   overviewDirectory:[{id:workerId,status:'active',display_name:'Worker'}]
   }),{adminId:admin.id,workerId:worker2.id});
-  await adminPage.locator('#tt-ot-manual-date').fill(overnightDate);
+  const manualWorkDate=await adminPage.locator('#tt-ot-manual-date').getAttribute('max');
+  await adminPage.locator('#tt-ot-manual-date').fill(manualWorkDate);
   await adminPage.locator('#tt-ot-manual-duration-hours').fill('4');
   await adminPage.evaluate(()=>window.updateManualDurationPreview(document.querySelector('#tt-ot-manual-form')));
   assert.equal(await adminPage.locator('#tt-ot-manual-duration-hours').inputValue(),'4',
