@@ -161,6 +161,29 @@ assert.equal(overnightManualRequest.otPolicy,'manual-duration-v1');
 assert.equal(overnightManualRequest.durationMinutes,240);
 assert.equal(Date.parse(overnightManualRequest.intervalStartAt),Date.parse(overnightStart));
 assert.equal(Date.parse(overnightManualRequest.intervalEndAt),Date.parse(overnightEnd));
+
+const overnightManualAdjacent=receipt(await rpc(admin,'timetracker_ot_submit_manual_interval',{
+ p_board_id:board,p_owner_id:worker2.id,p_date:overnightDate,p_start_time:'02:00',p_end_time:'04:00',
+ p_reason:'Second adjacent administrative overtime interval'
+}),'second adjacent administrative interval');
+assert.equal(overnightManualAdjacent.durationMinutes,120);
+const overnightEmployeeAdjacent=receipt(await rpc(worker2,'timetracker_ot_submit_interval',{
+ p_board_id:board,p_date:overnightDate,p_start_time:'04:00',p_end_time:'06:00',
+ p_reason:'Third adjacent employee overtime interval'
+}),'third adjacent employee interval');
+assert.equal(overnightEmployeeAdjacent.durationMinutes,120);
+const overnightManualApproval=receipt(await rpc(hr,'timetracker_ot_decide_manual_duration',{
+ p_board_id:board,p_request_id:overnightManualRequest.id,p_decision:'Approved'
+}),'HR approves first administrative overnight interval');
+assert.equal(overnightManualApproval.status,'Approved');
+const overlappingSameDate=await rpc(worker2,'timetracker_ot_submit_interval',{
+ p_board_id:board,p_date:overnightDate,p_start_time:'03:30',p_end_time:'05:30',
+ p_reason:'Overlapping employee interval must be rejected'
+});
+assert.equal(overlappingSameDate.status,400,'same-date overlap must be rejected');
+assert.equal(overlappingSameDate.data?.code,'23P01');
+assert.match(overlappingSameDate.data?.message||'',/Overtime interval overlaps/);
+console.log('SIGNED_GOTRUE_MULTIPLE_ADJACENT_INTERVALS_AND_OVERLAP_REJECTION_PASS');
 const overnightApproval=receipt(await rpc(hr,'timetracker_ot_decide_duration',{
  p_board_id:board,p_request_id:overnightEmployeeRequest.id,p_decision:'Approved'
 }),'HR approves signed overnight employee request');
