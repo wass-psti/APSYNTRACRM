@@ -6,7 +6,7 @@ export const INTRACOM_NATIVE_ENABLED = false;
 async function loadReactStylesheet(container) {
   const doc = container.ownerDocument;
   const href = new URL(
-    './apps/Intracom/ui/generated/intracom-react-host.css',
+    './apps/Intracom/ui/generated/intracom-react-host.css?v=cp-intracom-ui-01b-20261203',
     import.meta.url,
   ).href;
   let link = doc.querySelector('link[data-ic-react-styles]');
@@ -36,7 +36,7 @@ async function loadReactStylesheet(container) {
 async function mountReactHost({container, module, mode, props}) {
   await loadReactStylesheet(container);
   const {mountIntracomReactHost} = await import(
-    './apps/Intracom/ui/generated/intracom-react-host.js'
+    './apps/Intracom/ui/generated/intracom-react-host.js?v=cp-intracom-ui-01b-20261203'
   );
   return mountIntracomReactHost(container, {module, mode, props});
 }
