@@ -79,6 +79,14 @@ try {
     await page.goto(fixtureUrl, { waitUntil: "domcontentloaded" });
 
     const result = await page.evaluate(async () => {
+      const entryResponse = await fetch("/APSYNTRACRM/");
+      if (!entryResponse.ok) {
+        throw new Error("The deployed CRM HTML entry point could not be loaded.");
+      }
+      const entryHtml = await entryResponse.text();
+      if (!entryHtml.includes("cp-intracom-ui-02a-20261203")) {
+        throw new Error("The CRM HTML entry point does not reference the INTRACOM recovery cache key.");
+      }
       const hostUrl = new URL(
         "/APSYNTRACRM/frontend/intracom-host.js?v=cp-intracom-ui-02a-20261203",
         location.origin,
@@ -315,6 +323,7 @@ try {
         stylesheetLoaded: Boolean(
           document.querySelector("link[data-ic-react-styles]")?.sheet,
         ),
+        entryCacheKeyVerified: true,
         pageOverflow: document.documentElement.scrollWidth > innerWidth + 1,
       };
 
@@ -339,6 +348,7 @@ try {
     assert.equal(result.hostRetryAttempts, 2);
     assert.equal(result.reactRetryAttempts, 2);
     assert.equal(result.stylesheetLoaded, true);
+    assert.equal(result.entryCacheKeyVerified, true);
     assert.equal(result.pageOverflow, false);
 
     evidence.push(result);
