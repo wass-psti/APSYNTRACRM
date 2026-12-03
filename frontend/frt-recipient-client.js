@@ -43,11 +43,14 @@ export class FRTRecipientClient{
   await this.scope(workspaceId,companyCode,role);
   const result=await this.api.rpc('frt_list_saved_recipients',{
    p_workspace_id:workspaceId,p_company:companyCode});
-  if(!Array.isArray(result)||result.length>200||result.some(r=>
+  // At most 57 shared catalog profiles plus 200 creator-scoped personal rows.
+  if(!Array.isArray(result)||result.length>257||result.some(r=>
    !uuid.test(r?.id||'')||typeof r?.recipientName!=='string'||
    typeof r?.accountName!=='string'||typeof r?.bankName!=='string'||
-   typeof r?.accountNumber!=='string'))fail('Recipient list response is invalid.',409);
-  return result;
+   typeof r?.accountNumber!=='string'||
+   (r?.isPreconfigured!==undefined&&typeof r.isPreconfigured!=='boolean')))
+   fail('Recipient list response is invalid.',409);
+  return result.map(r=>({...r,isPreconfigured:r.isPreconfigured===true}));
  }
  async save({workspaceId,companyCode,role,recipientName,accountName,bankName,accountNumber}){
   await this.scope(workspaceId,companyCode,role);
