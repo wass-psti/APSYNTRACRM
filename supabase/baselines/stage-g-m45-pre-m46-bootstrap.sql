@@ -811,6 +811,7 @@ create table if not exists public.module_state_key_policies (
 );
 
 revoke all on public.module_state_key_policies from anon, authenticated;
+alter table public.module_state_key_policies enable row level security;
 
 insert into public.module_state_key_policies(module_id,key_pattern,match_type,required_scope,max_bytes,writable,description) values
   ('time-tracker','timetracker.attendance.v1','exact','shared',26214400,true,'Shared attendance records'),
@@ -1585,7 +1586,6 @@ create table if not exists public.work_board_groups (
   id uuid primary key default gen_random_uuid(),
   board_id uuid not null references public.work_boards(id) on delete cascade,
   title text not null check (char_length(btrim(title)) between 1 and 120),
-  accent_color text not null default '#5b7cfa' check (accent_color ~ '^#[0-9A-Fa-f]{6}$'),
   position integer not null default 0 check (position >= 0),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
