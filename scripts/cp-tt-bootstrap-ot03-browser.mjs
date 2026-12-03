@@ -7,11 +7,11 @@ import {chromium} from 'playwright';
 
 const repoRoot=resolve(import.meta.dirname,'..');
 const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Isolated signed OT acceptance</title></head><body><main id="ot-root"></main><script type="module">
-import {renderTimeTrackerOvertime,updateTimeTrackerOvertimePreview,timeTrackerOtWeekOffsetForDate} from '/frontend/time-tracker-overtime.js';
+import {renderTimeTrackerOvertime,updateTimeTrackerOvertimePreview,updateTimeTrackerManualOtPreview,timeTrackerOtWeekOffsetForDate} from '/frontend/time-tracker-overtime.js';
 window.renderSignedOt=(rows,access,status='Submitted',targetId)=>{const now=new Date();const target=rows.find(row=>row.id===targetId);if(targetId&&!target)throw Error('Signed snapshot missing target OT fixture');const weekOffset=target?timeTrackerOtWeekOffsetForDate(target.date,now):0;document.getElementById('ot-root').innerHTML=renderTimeTrackerOvertime({requests:rows,access,filters:{status,weekOffset},now});};
 window.renderDurationForm=access=>{document.getElementById('ot-root').innerHTML=renderTimeTrackerOvertime({requests:[],access,modalOpen:true,now:new Date()});};
 window.renderManualDurationForm=access=>{document.getElementById('ot-root').innerHTML=renderTimeTrackerOvertime({requests:[],access,modalOpen:'manual',now:new Date()});};
-window.updateDurationPreview=form=>updateTimeTrackerOvertimePreview(form);
+window.updateDurationPreview=form=>updateTimeTrackerOvertimePreview(form);\nwindow.updateManualDurationPreview=form=>updateTimeTrackerManualOtPreview(form);
 window.__otBrowserReady=true;
 </script></body></html>`;
 const allowedModules=new Set(['time-tracker-overtime.js','time-tracker-duration-format.js','time-tracker-time-format.js']);
@@ -181,7 +181,7 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,
   await adminPage.waitForFunction(()=>window.__otBrowserReady===true);
   const afterReload=await load(adminPage,bootstrap,'Submitted','System Admin');
   assert.equal(afterReload.rows.find(r=>r.id===workerPending.id).status,'Rejected');
-  // Exercise the new duration-only employee form in a real Chromium context.
+  // Exercise the interval-based employee and manual forms in real Chromium.
   await workerPage.evaluate(({userId})=>window.renderDurationForm({
    userId,moduleRole:'Employee',otContractActive:true,
    durationOtContractActive:true,durationOtHrApprover:false
