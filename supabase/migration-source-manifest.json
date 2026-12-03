@@ -2744,6 +2744,20 @@
       "file": "20261203120000_cp_tt_ot_overnight_01b_multiple_intervals.sql",
       "bytes": 10090,
       "sha256": "83af4527631533d835bc2ba242f9ea4319da98c388cb7f44b40da74d7711bd48"
+    },
+    {
+      "version": "20261203130000",
+      "name": "cp_tt_ot_no_cutoff_attendance_sync",
+      "file": "20261203130000_cp_tt_ot_no_cutoff_attendance_sync.sql",
+      "bytes": 37943,
+      "sha256": "a9e9199d62a2ad74fcb1349f4805c7673913d9e33e0e3ae3a9eba4bc6705f48e"
+    },
+    {
+      "version": "20261203140000",
+      "name": "cp_tt_hr_attendance_admin_and_corrections",
+      "file": "20261203140000_cp_tt_hr_attendance_admin_and_corrections.sql",
+      "bytes": 21176,
+      "sha256": "5fff6f37ba95e0ff6aead8c2797c919020cfec8c3d669f0c0d506b8c2926c97c"
     }
   ],
   "applied_only": [

@@ -63,11 +63,14 @@ export function projectTimeTrackerLog({value,directory=[],userId,moduleRole,shar
    clockOutMethod==='automatic'?
     'Automatic (9 credited hours / approved OT)':
    outTime?'Employee-recorded clock-out':'Not recorded';
+  const overtimeAdded=outTime&&isObject(record.overtimeAdjustments)&&
+   Object.keys(record.overtimeAdjustments).length>0;
   rows.push(Object.freeze({
    id:record.id,ownerId:record.ownerId,name:members.get(record.ownerId).name,
    clockIn:inTime,clockOut:outTime,
    department:text(record.clockIn.department||'Unassigned',80),
-   location,status,classification,clockOutMethod,clockOutBasis,
+   location,status,classification,clockOutMethod,
+   clockOutBasis:overtimeAdded?clockOutBasis+' + approved overtime':clockOutBasis,
    workNote:typeof record.clockIn.workNote==='string'?record.clockIn.workNote.slice(0,500):'',
    creditedMs:outTime?creditedAttendanceRecordMs(record,inTime,outTime):null,
    workDurationMs:outTime?completedLogWorkDurationMs(inTime,outTime,record.creditedMsOverride):null

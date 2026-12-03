@@ -19,8 +19,8 @@ test('manual form defaults to an active same-day regular employee session',()=>{
  assert.match(html,/Session status/);
  assert.match(html,/Work location/);
  assert.match(html,/name="reason" maxlength="500" rows="2" required/);
- assert.match(html,/Times are in Philippine Time\. Ongoing sessions can only be added for today\./);
- assert.match(html,/The employee can clock out from their own Clock screen\./);
+ assert.match(html,/Times are in Philippine Time\. An active clock-in appears on the employee’s Clock/);
+ assert.match(html,/they can clock out from their own screen\./);
  assert.match(html,/data-tt-manual-work-note hidden/);
  assert.match(html,/name="date" type="date" value="2026-11-24" required max="2026-11-24"/);
  assert.match(html,/value="active" selected/);
@@ -59,7 +59,7 @@ test('past dates become completed historical records with standard calculation b
  assert.match(html,/data-tt-manual-out hidden/);
  assert.match(html,/Historical records never enter today/);
  assert.match(html,/data-tt-manual-history/);
- assert.match(html,/Historical corrections create completed HR records/);
+ assert.match(html,/Completed logs are kept as HR records/);
 });
 
 test('actual clock-out override reveals date and time fields',()=>{
@@ -90,11 +90,11 @@ test('application routes current-day and historical writes through separate sign
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  const native=readFileSync(new URL('../time-tracker-native.js',import.meta.url),'utf8');
  const log=readFileSync(new URL('../time-tracker-log.js',import.meta.url),'utf8');
- assert.match(app,/case 'tt-log-admin-add':\{\s*if\(!timeTrackerAdminLogReady\(\)\|\|state.ttAttendance.access.moduleRole!=='System Admin'/);
+ assert.match(app,/case 'tt-log-admin-add':\{\s*if\(!timeTrackerAdminLogReady\(\)\|\|!TT_ATTENDANCE_MANAGER_ROLES\.includes\(state\.ttAttendance\.access\.moduleRole\)/);
  assert.match(app,/capability\?\.historicalReady===true/);
  assert.match(app,/createManualClockIn\(boardId,entry,editor\.revision\)/);
  assert.match(app,/createHistoricalAttendance\(boardId,entry,editor\.revision,editor\.requestId\)/);
- assert.match(app,/The employee’s current Clock is unchanged/);
+ assert.match(app,/Attendance log recorded with the entered actual clock-out/);
  assert.match(native,/timetracker_attendance_admin_create_historical/);
  assert.match(native,/tt-admin-attendance-capability-3/);
  assert.match(log,/Clock-out basis/);

@@ -195,6 +195,7 @@ function gpsFields(record,kind,{bulk=false,reference=false}={}){
 }
 
 export function renderTimeTrackerAdminEditor({editor,directory=[],departments=[],busy=false,error='',timeOnly=false}={}){
+  const allowLocation=Array.isArray(editor?.correctionFields)&&editor.correctionFields.includes('location');
   if(!editor)return '';
   const bulk=editor.mode==='bulk';
   const record=bulk?null:editor.records?.[0]||null;
@@ -204,18 +205,21 @@ export function renderTimeTrackerAdminEditor({editor,directory=[],departments=[]
     return '<div class="tt-admin-editor-backdrop" data-tt-admin-backdrop>'+
      '<form id="tt-attendance-admin-form" class="tt-admin-editor" role="dialog" aria-modal="true" aria-labelledby="tt-admin-editor-title" data-mode="single" data-tt-admin-dialog data-tt-reference-correction>'+
      '<header class="tt-admin-editor-head"><div class="tt-admin-editor-title-group">'+
-      '<span class="tt-admin-eyebrow">AUTHORIZED ADMIN · TIME CORRECTION ONLY</span>'+
-      '<h3 id="tt-admin-editor-title">'+(active?'Correct clock-in time':'Correct attendance times')+'</h3>'+
+      '<span class="tt-admin-eyebrow">'+(allowLocation?'SYSTEM ADMIN / HR · LOG CORRECTION':'AUTHORIZED ADMIN · TIME CORRECTION ONLY')+'</span>'+
+      '<h3 id="tt-admin-editor-title">'+(allowLocation?'Correct attendance log':active?'Correct clock-in time':'Correct attendance times')+'</h3>'+
       '<p>Changes are recorded in the private append-only audit history.</p></div>'+
       '<button type="button" class="tt-admin-close" data-action="tt-log-admin-cancel"'+(busy?' disabled':'')+' aria-label="Close editor">×</button></header>'+
      (error?'<p class="tt-admin-error" role="alert">'+esc(error)+'</p>':'')+
      '<fieldset class="tt-admin-editor-fields"'+(busy?' disabled':'')+'><div class="tt-admin-editor-body">'+
       '<div class="tt-admin-record-context">'+referenceAvatar(record.ownerName||record.name)+'<div><strong>'+esc(record.ownerName||record.name||'Employee')+'</strong>'+
        '<small>'+esc((active?'Active clock-in session':'Completed attendance session')+' · '+timeTrackerAdminDateTimeLocal(record.clockIn?.timestamp).slice(0,10))+'</small></div><span class="tt-admin-record-status" data-completed="'+(!active)+'">'+(active?'Active':'Completed')+'</span></div>'+
+      (allowLocation?'<section class="tt-admin-field-section"><h4>Work location</h4><div class="tt-admin-grid tt-admin-grid-two">'+
+       selectField('Work location','location',TT_LOCATIONS.map(value=>({value,label:value})),record.clockIn?.location||'',{required:false,emptyLabel:TT_LOCATIONS.includes(record.clockIn?.location)?null:'Unspecified'})+
+       '</div></section>':'')+
       '<section class="tt-admin-field-section"><h4>Philippine Time (UTC+08:00)</h4><div class="tt-admin-grid tt-admin-grid-two">'+
        referenceDateFields('Clock-in','clockIn',record.clockIn?.timestamp)+
        (active?'':referenceDateFields('Clock-out','clockOut',record.clockOut?.timestamp))+
-      '</div><p>Active sessions remain active, and their Clock timer updates from the corrected start time after signed synchronization. Completed sessions recalculate credited hours. GPS and employee ownership remain unchanged.</p></section>'+
+      '</div><p>Active sessions remain active, and their Clock timer updates from the corrected start time after signed synchronization. Completed sessions recalculate credited hours. '+(active?'Use Manual clock-out to record the time-out of an active session. ':'')+'GPS and employee ownership remain unchanged.</p></section>'+
       '<section class="tt-admin-field-section"><h4>Correction note (optional)</h4>'+
        '<label class="tt-admin-field"><span>Additional context, if needed</span>'+
        '<textarea name="reason" maxlength="500" rows="3" placeholder="Optional explanation for this time correction"></textarea></label></section>'+

@@ -1,5 +1,6 @@
 // CP-TT-MANUAL-ATTENDANCE: shared client-side date and payload rules.
 // The signed database RPC independently enforces every rule.
+import {creditedAttendanceMs} from './time-tracker-policy.js';
 export const TT_MANUAL_LOCATIONS=Object.freeze([
  'Office-Base Duty','Offsite (Home)','Local Field Works',
  'Out of Town Assignment','International Field Assignments'
@@ -23,9 +24,22 @@ export function manualAttendanceDatePolicy(day,now=new Date()){
  if(!validDay(day))return {allowed:false,activeAllowed:false,historicalAllowed:false,defaultStatus:null};
  const today=manualAttendanceToday(now);
  if(day>today)return {allowed:false,activeAllowed:false,historicalAllowed:false,defaultStatus:null};
+ // Today: clock the employee in now (active, synchronized with their Clock)
+ // or record a shift that has already ended (completed). Past dates: completed.
  const activeAllowed=day===today;
- return {allowed:true,activeAllowed,historicalAllowed:!activeAllowed,
+ return {allowed:true,activeAllowed,historicalAllowed:true,
   defaultStatus:activeAllowed?'active':'completed'};
+}
+/** Nine credited hours after clock-in, excluding the 12–1 PM PHT lunch. */
+export function manualAttendanceStandardClockOut(start){
+ const ms=new Date(start).getTime();
+ if(!Number.isFinite(ms))return null;
+ let low=ms,high=ms+48*3600000;
+ while(low<high){
+  const mid=Math.floor((low+high)/2);
+  if(creditedAttendanceMs(ms,mid)>=9*3600000)high=mid;else low=mid+1;
+ }
+ return new Date(low);
 }
 function wallTime(day,time){
  if(!validDay(day)||typeof time!=='string'||!timePattern.test(time))
@@ -40,10 +54,9 @@ export function buildManualAttendanceEntry(input,{now=new Date(),roster=[]}={}){
   throw Error('Select an active employee from the authorized roster.');
  const policy=manualAttendanceDatePolicy(date,now);
  if(!policy.allowed)throw Error('Attendance date is invalid or in the future.');
- if(status!==policy.defaultStatus)
-  throw Error(policy.activeAllowed?
-   'Today’s manual clock-in must remain an active session.':
-   'Past attendance must be completed; active entries are allowed only today.');
+ if(!['active','completed'].includes(status)||
+    (status==='active'&&!policy.activeAllowed)||(status==='completed'&&!policy.historicalAllowed))
+  throw Error('Past attendance must be completed; active entries are allowed only today.');
  const start=wallTime(date,clockInTime);
  if(start>now)throw Error('Clock-in cannot be in the future.');
  let end=null;
@@ -61,6 +74,8 @@ export function buildManualAttendanceEntry(input,{now=new Date(),roster=[]}={}){
     throw Error('Clock-out must be within 48 hours of clock-in.');
   }else if(clockOutTime){
    throw Error('Clear the actual clock-out time or choose the actual-time method.');
+  }else if(manualAttendanceStandardClockOut(start)>now){
+   throw Error('The standard 9-hour clock-out has not been reached yet. Record an active clock-in instead, or enter the actual clock-out time.');
   }
  }
  if(!TT_MANUAL_LOCATIONS.includes(location))throw Error('Select a valid work location.');

@@ -6,7 +6,7 @@ import {formatTimeTrackerDateTime} from './time-tracker-time-format.js';
  */
 import {
  TT_LOCATIONS,creditedAttendanceMs,filterMyAttendancePeriod,
- TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_POLICY
+ TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_POLICY,timeTrackerAdminRecordedToday
 } from './time-tracker-native.js';
 import {timeTrackerManilaDay} from './time-tracker-policy.js';
 import {formatTimeTrackerAutoClockoutTime} from './time-tracker-auto-clockout.js';
@@ -300,6 +300,8 @@ function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-
  const credited=todayRows.reduce((sum,r)=>sum+(r.creditedMs===null?
   creditedAttendanceMs(r.clockIn,now):r.creditedMs||0),0);
  const status=active?'Active':'Not clocked in';
+ // HR or a System Admin already logged today on this employee's behalf.
+ const adminLogged=!active&&!ojtMode?timeTrackerAdminRecordedToday(records,now):null;
  const locationEnabled=geoPermission==='granted';
  const geoWarning=geoPermission==='denied'||geoPermission==='unavailable';
  const automaticGps=clockStage==='auto-location'||clockStage==='auto-saving';
@@ -454,13 +456,17 @@ function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-
        (busy?' disabled':'')+'>Verify session status</button>':
       '<button class="tt-start-button" '+(ojtMode?'type="button" data-action="tt-ojt-clock"':'type="submit" name="tt-action"')+' value="'+
        (active?'clock-out':'clock-in')+'"'+
-       (busy||!writeReady||(!active&&!employeeDepartment)?' disabled':'')+'>'+
+       (busy||!writeReady||(!active&&!employeeDepartment)||adminLogged?' disabled':'')+'>'+
        (busy&&clockStage==='auto-location'?'Getting GPS for automatic clock-out…':
         busy&&clockStage==='auto-saving'?'Completing automatic clock-out…':
         busy&&clockStage==='location'?'Getting GPS…':
         busy&&clockStage==='saving'?'Saving securely…':
         busy&&clockStage==='verifying'?'Verifying record…':
         active?'End session':'Start session')+'</button>')+
+     (adminLogged?
+      '<p class="tt-write-restriction" role="status" data-tt-admin-logged>HR or a System Admin already recorded your attendance for today ('+
+       esc(formatTimeTrackerAutoClockoutTime(adminLogged.clockIn))+(adminLogged.clockOut?' – '+esc(formatTimeTrackerAutoClockoutTime(adminLogged.clockOut)):'')+
+       '). Ask them to correct that log if it needs changes.</p>':'')+
      (!writeReady?
       '<p class="tt-write-restriction" role="status">Live writes remain disabled until server-side offsite work-note, dedicated-board authorization and audit logging are accepted.</p>':
       '')+
@@ -756,7 +762,7 @@ export function projectTimeTrackerOjtView(result,selected,attendance,now=new Dat
 export function renderTimeTrackerNative({
  result=null,displayName='',referenceShell=false,busy=false,clockPending=false,clockPendingAction='clock-out',locationPreference='',workPlanDraft='',ojtWorkPlanDraft='',geoPromptVisible=false,geoPermission='unknown',geoMessage='',clockStage='idle',clockCorrectionNotice='',error='',success='',period='all',view='clock',now=new Date(),employeesSearch='',employeesTab='directory',employeesDepartment='',overviewFilters={},logFilters={},reportFilters={},calendarMonth='',calendarSelectedDay='',otFilters={},otManualVisibleCount=50,otExpandedRequestIds=[],otModalOpen=false,otDraft={},hoursWeekOffset=0,hoursMonth='',hoursSelectedDay='',teamEligible=false,teamDirectory=null,teamFilters={},teamBusy=false,teamError='',monitorResult=null,monitorHistory=[],monitorBusy=false,monitorError='',
  logGpsEligible=false,logGpsData=null,logGpsBusy=false,logGpsError='',logGpsErrorRecordId='',logExpandedRecordIds=[],mapEnabled=false,mapTheme='map',gpsEligible=false,gpsData=null,gpsView='map',gpsFilters={},gpsBusy=false,gpsError='',
- adminEligible=false,adminFullAccess=adminEligible,adminDirectory=[],adminSelectedIds=[],adminEditor=null,adminDeleteConfirm=null,adminBusy=false,adminError='',adminSuccess='',
+ adminEligible=false,adminFullAccess=adminEligible,adminCanCreate=adminFullAccess,adminDirectory=[],adminSelectedIds=[],adminEditor=null,adminDeleteConfirm=null,adminBusy=false,adminError='',adminSuccess='',
  ojtSelected=null,ojtAttendance=null,ojtBusy=false,ojtPending=false,ojtError='',ojtSuccess='',
  ojtLocationSelection='Office-Base Duty',ojtGeoProgress='',gpsDiagnosticsAvailable=false
 }={}){
@@ -773,7 +779,7 @@ export function renderTimeTrackerNative({
   displayName=ojtAttendance.name;
   busy=busy||ojtBusy;
   clockPending=ojtPending;clockPendingAction=result.active?'clock-out':'clock-in';
-  teamEligible=false;gpsEligible=false;logGpsEligible=false;adminEligible=false;adminFullAccess=false;
+  teamEligible=false;gpsEligible=false;logGpsEligible=false;adminEligible=false;adminFullAccess=false;adminCanCreate=false;
   mapEnabled=false;gpsDiagnosticsAvailable=false;
   workPlanDraft=ojtWorkPlanDraft;locationPreference=ojtLocationSelection;
   error=ojtError;success=ojtSuccess;
@@ -839,7 +845,7 @@ export function renderTimeTrackerNative({
   filters:logFilters,now,busy,
   gpsEligible:logGpsEligible,gpsData:logGpsData,gpsBusy:logGpsBusy,gpsError:logGpsError,
   gpsErrorRecordId:logGpsErrorRecordId,expandedRecordIds:logExpandedRecordIds,mapEnabled,mapTheme,
-  adminEligible,adminFullAccess,adminDirectory,
+  adminEligible,adminFullAccess,adminCanCreate,adminDirectory,
   adminDepartments:adminEditor?.departments||result.access?.departmentCatalog?.departments||[],
   selectedIds:adminSelectedIds,adminEditor,adminDeleteConfirm,adminBusy,adminError,adminSuccess
  });
