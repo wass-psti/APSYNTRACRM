@@ -124,7 +124,7 @@ BEGIN
   RAISE EXCEPTION 'Authorized TimeTracker OT approver required' USING ERRCODE='42501';END IF;
  IF p_decision IS NULL OR p_decision NOT IN ('Approved','Rejected') THEN RAISE EXCEPTION 'Invalid decision' USING ERRCODE='22023';END IF;
  SELECT owner_id INTO v_owner FROM public.timetracker_ot_requests WHERE id=p_request_id AND workspace_id=v_ws AND ot_policy='duration-v1' AND status='Submitted';
- IF NOT FOUND OR (v_owner=v_actor AND NOT v_bootstrap) THEN RAISE EXCEPTION 'Request unavailable or self-approval prohibited' USING ERRCODE='42501';END IF;
+ IF NOT FOUND OR v_owner=v_actor THEN RAISE EXCEPTION 'Request unavailable or self-approval prohibited' USING ERRCODE='42501';END IF;
  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_ws::text||':time-tracker:attendance:'||v_owner::text,0));
  SELECT * INTO v_req FROM public.timetracker_ot_requests WHERE id=p_request_id AND workspace_id=v_ws AND owner_id=v_owner AND ot_policy='duration-v1' AND status='Submitted' FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Request no longer pending' USING ERRCODE='PT409';END IF;
