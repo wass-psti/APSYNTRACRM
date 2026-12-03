@@ -109,7 +109,7 @@ try {
   assert.equal(await step(), "3");
 
   await page.locator('[name="requestName"]').fill("Approved test request");
-  await page.locator('[name="department"]').selectOption("Materials & Logistics");
+  await page.locator('[name="department"]').selectOption("Operations");
   await page
     .locator('[name="description"]')
     .fill("Two verified expense categories");
@@ -120,7 +120,7 @@ try {
   assert.ok(submitted, "valid form reaches the existing submit handler");
   assert.equal(submitted.companyCode, "WASS");
   assert.equal(submitted.fundSource, "CASH IN BANK – WASS – BPI");
-  assert.equal(submitted.department, "Materials & Logistics");
+  assert.equal(submitted.department, "Operations");
   assert.deepEqual(submitted.items, [
     { category: "DC Supplies & Materials Expense", amount: "120.50" },
     { category: "Freight In", amount: "85.25" },
