@@ -22,7 +22,7 @@ BEGIN
  INSERT INTO public.timetracker_ot_requests
   (workspace_id,owner_id,ot_date,duration_minutes,reason,status,submitted_by,
    submission_source,ot_policy,interval_start_at,interval_end_at)
- VALUES(v_workspace,v_employee,v_day,240,'First overnight interval for overlap acceptance',
+ VALUES(v_workspace,v_employee,v_day,120,'First interval for overlap acceptance',
   'Submitted',v_admin,'manual_admin','manual-duration-v1',v_start,v_end)
  RETURNING id INTO v_first;
 
@@ -43,7 +43,7 @@ BEGIN
  INSERT INTO public.timetracker_ot_requests
   (workspace_id,owner_id,ot_date,duration_minutes,reason,status,submitted_by,
    submission_source,ot_policy,interval_start_at,interval_end_at)
- VALUES(v_workspace,v_employee,v_day,120,'Third adjacent employee interval',
+ VALUES(v_workspace,v_employee,v_day,360,'Third adjacent employee interval',
   'Submitted',v_employee,'employee','duration-v1',
   (v_day+time '20:00') AT TIME ZONE 'Asia/Manila',
   (v_day+1+time '02:00') AT TIME ZONE 'Asia/Manila')
@@ -73,8 +73,8 @@ BEGIN
   decided_by=v_admin,decided_at=pg_catalog.clock_timestamp()
  WHERE id=v_first;
  IF NOT private.tt_ot_interval_conflicts(v_workspace,v_employee,v_day,
-   (v_day+time '01:30') AT TIME ZONE 'Asia/Manila',
-   (v_day+time '03:30') AT TIME ZONE 'Asia/Manila',NULL) THEN
+   (v_day+time '17:30') AT TIME ZONE 'Asia/Manila',
+   (v_day+time '17:45') AT TIME ZONE 'Asia/Manila',NULL) THEN
   RAISE EXCEPTION 'Approved interval stopped blocking overlap';
  END IF;
 
