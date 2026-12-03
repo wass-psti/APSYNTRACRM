@@ -17786,6 +17786,50 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-overtime
  #app .frt-ref .frt-exec-aging-card.is-approved{grid-column:auto}
 }
 
+/* CP-FT-NAV-01A — route-aware register filters, drilldowns and responsive details. */
+#app .frt-ref .frt-ref-metric-button{width:100%;font:inherit;text-align:left;cursor:pointer;color:inherit;border-left:0;border-right:0;border-bottom:0}
+#app .frt-ref .frt-ref-metric-button:hover{border-color:#9aace7;box-shadow:0 9px 20px #273b5b18;transform:translateY(-1px)}
+#app .frt-ref .frt-ref-metric-button.is-selected{outline:2px solid #5e78e8;outline-offset:1px}
+#app .frt-ref .frt-ref-metric-copy{min-width:0}
+#app .frt-ref-legend button{display:inline-flex;align-items:center;gap:5px;padding:4px 7px;border:1px solid transparent;border-radius:7px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+#app .frt-ref-legend button:hover{background:#edf2fc;border-color:#dbe4f4}
+#app .frt-ref-legend button b{margin-left:2px}
+#app .frt-ref-filters input{min-height:33px;min-width:120px;max-width:220px;padding:6px 9px;border:1px solid #d5e0ee;border-radius:8px;background:#fff;color:#334057;font:inherit}
+#app .frt-ref-filters input[type=search]{flex:1 1 190px}
+#app .frt-ref-filters button{min-height:33px}
+#app .frt-ref-request-open{max-width:300px;padding:2px 0;border:0;background:transparent;color:#26334c;text-align:left;font:inherit;font-weight:750;cursor:pointer}
+#app .frt-ref-request-open:hover{color:#3d74ea;text-decoration:underline}
+#app .frt-ref-pagination{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:12px}
+#app .frt-ref-pagination span{min-width:92px;text-align:center;color:#65738a}
+#app .frt-request-detail-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:7px}
+#app .frt-request-detail-actions button{min-height:32px}
+#app .frt-opex-toolbar-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:9px}
+#app .frt-ref-filters button:focus-visible,#app .frt-ref-legend button:focus-visible,
+#app .frt-ref-metric-button:focus-visible,#app .frt-ref-request-open:focus-visible{outline:2px solid #4d66ef;outline-offset:3px}
+@media(max-width:760px){
+ #app .frt-ref-filters{align-items:stretch}
+ #app .frt-ref-filters label{flex:0 0 auto;align-self:center}
+ #app .frt-ref-filters input,#app .frt-ref-filters select{flex:1 1 130px;min-width:0;max-width:none}
+ #app .frt-ref-filters>span{flex:1 0 100%;margin-left:0}
+ #app .frt-ref-pagination{justify-content:space-between}
+ #app .frt-request-detail-actions{justify-content:flex-start}
+ #app .frt-opex-toolbar-actions{width:100%;justify-content:flex-start}
+}
+@media(max-width:480px){
+ #app .frt-ref-metric-button{min-height:88px}
+ #app .frt-ref-pagination .frt-ref-action{padding:7px 9px}
+ #app .frt-ref-pagination span{font-size:9px;min-width:72px}
+}
+
+/* Mobile request details become a focused full-screen reading surface. */
+#app .frt-ref-table-scroll{overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+@media(max-width:640px){
+ #app .frt-ref-nav{justify-content:flex-start;scrollbar-width:thin}
+ #app .frt-request-details[data-frt-detail-root]{position:fixed;inset:0;z-index:1200;max-width:100vw;max-height:100dvh;margin:0;border-radius:0;overflow:auto;overscroll-behavior:contain;background:var(--crm-native-elevated,#fff);box-shadow:0 0 0 100vmax #101c3666}
+ #app .frt-request-details[data-frt-detail-root]>.panel-header{position:sticky;top:0;z-index:2;background:var(--crm-native-elevated,#fff);box-shadow:0 2px 8px #10213a18}
+ #app .frt-request-details[data-frt-detail-root] .panel-body{padding:14px}
+}
+
 /* frontend/frt-collaboration.css */
 /* Fund Release Tracker discussion, activity and notification panels. */
 .frt-collab-panel{width:min(920px,calc(100vw - 28px));max-width:920px;max-height:min(86vh,900px);overflow:auto}
@@ -43515,38 +43559,3 @@ html[data-aps-monday-theme="dark"] #app .ft3-new-boundary{border-color:#4b7168;b
 html[data-aps-monday-theme="dark"] #app .ft3-receipt-action,html[data-aps-monday-theme="dark"] #app .ft3-new-retry{border-color:#42665f;background:#24443e;color:#c8eee3}
 html[data-aps-monday-theme="dark"] #app .ft3-new-submit:disabled{border-color:#49635f;background:#49635f;color:#d4e3df}
 @media(prefers-reduced-motion:reduce){#app .ft3-new-request *{scroll-behavior:auto;transition:none!important}#app .ft3-new-submit:not(:disabled):hover{transform:none}}
-
-/* CP-FT-NAV-01A — route-aware register filters, drilldowns and responsive details. */
-#app .frt-ref .frt-ref-metric-button{width:100%;font:inherit;text-align:left;cursor:pointer;color:inherit;border-left:0;border-right:0;border-bottom:0}
-#app .frt-ref .frt-ref-metric-button:hover{border-color:#9aace7;box-shadow:0 9px 20px #273b5b18;transform:translateY(-1px)}
-#app .frt-ref .frt-ref-metric-button.is-selected{outline:2px solid #5e78e8;outline-offset:1px}
-#app .frt-ref .frt-ref-metric-copy{min-width:0}
-#app .frt-ref-legend button{display:inline-flex;align-items:center;gap:5px;padding:4px 7px;border:1px solid transparent;border-radius:7px;background:transparent;color:inherit;font:inherit;cursor:pointer}
-#app .frt-ref-legend button:hover{background:#edf2fc;border-color:#dbe4f4}
-#app .frt-ref-legend button b{margin-left:2px}
-#app .frt-ref-filters input{min-height:33px;min-width:120px;max-width:220px;padding:6px 9px;border:1px solid #d5e0ee;border-radius:8px;background:#fff;color:#334057;font:inherit}
-#app .frt-ref-filters input[type=search]{flex:1 1 190px}
-#app .frt-ref-filters button{min-height:33px}
-#app .frt-ref-request-open{max-width:300px;padding:2px 0;border:0;background:transparent;color:#26334c;text-align:left;font:inherit;font-weight:750;cursor:pointer}
-#app .frt-ref-request-open:hover{color:#3d74ea;text-decoration:underline}
-#app .frt-ref-pagination{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:12px}
-#app .frt-ref-pagination span{min-width:92px;text-align:center;color:#65738a}
-#app .frt-request-detail-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:7px}
-#app .frt-request-detail-actions button{min-height:32px}
-#app .frt-opex-toolbar-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:9px}
-#app .frt-ref-filters button:focus-visible,#app .frt-ref-legend button:focus-visible,
-#app .frt-ref-metric-button:focus-visible,#app .frt-ref-request-open:focus-visible{outline:2px solid #4d66ef;outline-offset:3px}
-@media(max-width:760px){
- #app .frt-ref-filters{align-items:stretch}
- #app .frt-ref-filters label{flex:0 0 auto;align-self:center}
- #app .frt-ref-filters input,#app .frt-ref-filters select{flex:1 1 130px;min-width:0;max-width:none}
- #app .frt-ref-filters>span{flex:1 0 100%;margin-left:0}
- #app .frt-ref-pagination{justify-content:space-between}
- #app .frt-request-detail-actions{justify-content:flex-start}
- #app .frt-opex-toolbar-actions{width:100%;justify-content:flex-start}
-}
-@media(max-width:480px){
- #app .frt-ref-metric-button{min-height:88px}
- #app .frt-ref-pagination .frt-ref-action{padding:7px 9px}
- #app .frt-ref-pagination span{font-size:9px;min-width:72px}
-}

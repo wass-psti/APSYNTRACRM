@@ -66,6 +66,13 @@ try {
   assert.ok(await page.locator('[data-action="frt-finance-view"]').count() >= 4);
   assert.ok(await page.locator('[data-action="frt-finance-refresh"]').count() >= 1);
   assert.ok(await page.locator('[data-frt-section="archive"]').count() >= 1);
+  assert.equal(await page.locator('[data-frt-search-form]').count(), 1);
+  assert.equal(await page.locator('[data-frt-search-form] input[name="search"]').count(), 1);
+  assert.equal(await page.locator('[data-frt-search-form] select[name="status"]').count(), 1);
+  assert.equal(await page.locator('[data-frt-search-form] input[name="from"]').count(), 1);
+  assert.equal(await page.locator('[data-action="frt-finance-page"]').count(), 2);
+  assert.ok(await page.locator('[data-action="frt-finance-filter-status"]').count() >= 6);
+  assert.ok(await page.locator('[data-action="frt-finance-detail"]').count() >= 1);
 
   const agingPanel = page.locator(".frt-exec-aging");
   const agingGrid = page.locator(".frt-exec-aging-grid");
@@ -98,11 +105,33 @@ try {
       if (!action) return;
       window.__fundTrackerAction = action.dataset.action;
       window.__fundTrackerView = action.dataset.view || null;
+      window.__fundTrackerStatus = action.dataset.status || null;
+    });
+    document.addEventListener("submit", (event) => {
+      if (!event.target.matches("[data-frt-search-form]")) return;
+      event.preventDefault();
+      window.__fundTrackerFilters = Object.fromEntries(new FormData(event.target));
     });
   });
   await page.locator('[data-action="frt-finance-view"][data-view="executive"]').click();
   assert.equal(await page.evaluate(() => window.__fundTrackerAction), "frt-finance-view");
   assert.equal(await page.evaluate(() => window.__fundTrackerView), "executive");
+  await page.locator('[data-action="frt-finance-filter-status"][data-status="pending"]').first().click();
+  assert.equal(await page.evaluate(() => window.__fundTrackerStatus), "pending");
+  const filterForm = page.locator('[data-frt-search-form]');
+  await filterForm.locator('input[name="search"]').fill("DV-WASS");
+  await filterForm.locator('select[name="status"]').selectOption("pending");
+  await filterForm.locator('select[name="filing"]').selectOption("NOT_FILED");
+  await filterForm.locator('input[name="from"]').fill("2026-11-01");
+  await filterForm.locator('input[name="to"]').fill("2026-11-30");
+  await filterForm.locator('button[type="submit"]').click();
+  assert.deepEqual(await page.evaluate(() => window.__fundTrackerFilters), {
+    search: "DV-WASS",
+    status: "pending",
+    filing: "NOT_FILED",
+    from: "2026-11-01",
+    to: "2026-11-30",
+  });
 
   await page.setViewportSize({ width: 768, height: 900 });
   assert.equal(await columnCount(), 3, "Tablet aging cards use three columns");
@@ -145,6 +174,36 @@ try {
     await page.locator(".frt-exec-aging-label").first().evaluate((element) => getComputedStyle(element).color),
     darkThemeColors.muted,
     "Metric labels use the existing dark muted-text token",
+  );
+
+  const mobileDetail = await page.evaluate(() => {
+    const panel = document.createElement("section");
+    panel.className = "panel frt-request-details";
+    panel.setAttribute("data-frt-detail-root", "");
+    panel.textContent = "Mobile request details";
+    document.querySelector("#app").appendChild(panel);
+    return {
+      position: getComputedStyle(panel).position,
+      height: panel.getBoundingClientRect().height,
+      viewportHeight: window.innerHeight,
+    };
+  });
+  assert.equal(mobileDetail.position, "fixed", "Mobile request details use the full-screen overlay layout");
+  assert.ok(mobileDetail.height <= mobileDetail.viewportHeight, "Mobile request details remain within the viewport");
+
+  await page.setContent(
+    '<!doctype html><html><head><meta charset="utf-8"></head><body>' +
+      '<div id="app"><div class="aps-board-shell">' +
+      renderFundTrackerNative({ result: report, view: "opex" }) +
+      "</div></div></body></html>",
+    { waitUntil: "domcontentloaded" },
+  );
+  await page.addStyleTag({ content: styles });
+  assert.equal(await page.locator("#frt-intercompany-ledger").count(), 1);
+  assert.equal(await page.locator('[data-action="frt-finance-ledger"]').count(), 1);
+  assert.equal(
+    await page.locator(".frt-opex-toolbar-actions button").innerText(),
+    "Open Intercompany Ledger",
   );
 
   await page.emulateMedia({ reducedMotion: "reduce" });

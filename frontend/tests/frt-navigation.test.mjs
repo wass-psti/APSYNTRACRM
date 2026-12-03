@@ -182,6 +182,7 @@ test("KPI and executive status summaries expose functional status-filter navigat
 test("OPEX exposes a direct Intercompany Ledger shortcut without inventing unavailable drilldowns", () => {
   const html = renderFRTFinanceReadOnly({ result: report, view: "opex" });
   assert.match(html, /data-action="frt-finance-ledger"/);
+  assert.match(html, /id="frt-intercompany-ledger"/);
   assert.match(html, /Open Intercompany Ledger/);
   assert.match(html, /Category Breakdown/);
   assert.doesNotMatch(html, /data-action="frt-category-drilldown"/);
@@ -198,11 +199,13 @@ test("application routes preserve the FRT board snapshot and use URL-backed view
     "navigateFundTracker({companyCode:code,page:0})",
     "navigateFundTrackerRecord(requestId)",
     "finishFundTrackerRouteActions()",
+    "frtFinanceScopeKey=identity+'|'+workspace",
+    "scrollIntoView({block:'start'})",
     "data-frt-search-form",
     "frt-finance-page",
     "frt-finance-filter-status",
   ]) assert.ok(app.includes(fragment), fragment);
-  assert.equal(app.includes("create board"), false);
+  assert.doesNotMatch(app, /createFundTrackerBoard|createFRTBoard/);
   assert.equal(app.includes("fundTracker.createRequest("), true);
 });
 
@@ -234,6 +237,8 @@ test("responsive navigation styles and generated stylesheet include the new cont
     ".frt-request-detail-actions",
     ".frt-opex-toolbar-actions",
     "@media(max-width:760px)",
+    ".frt-request-details[data-frt-detail-root]",
+    "@media(max-width:640px)",
   ]) {
     assert.ok(dashboardCss.includes(selector), selector);
     assert.ok(styleBundle.includes(selector), selector);

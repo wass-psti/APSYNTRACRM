@@ -229,7 +229,7 @@ function renderFRTIntercompanyMatrix(result){
   const detail=result.icStatus==='INVALID_CONTRACT'
    ?'The signed intercompany ledger response did not match the expected contract. No balances are displayed.'
    :'The intercompany ledger service is not available yet. Existing FRT workflows remain usable.';
-  return '<section class="frt-opex-ic frt-ic-dashboard"><header><div><h3>Risk-Aware IC Matrix</h3>'+
+  return '<section id="frt-intercompany-ledger" class="frt-opex-ic frt-ic-dashboard"><header><div><h3>Risk-Aware IC Matrix</h3>'+
    '<p>Bilateral intercompany receivables, payables and loan maturity</p></div><span>Unavailable</span></header>'+
    renderOpexUnavailable('Intercompany ledger unavailable',detail)+
    '<button type="button" class="frt-ic-row-action" data-action="frt-ic-retry-read">'+

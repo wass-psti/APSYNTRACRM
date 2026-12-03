@@ -927,3 +927,12 @@
  #app .frt-ref-pagination .frt-ref-action{padding:7px 9px}
  #app .frt-ref-pagination span{font-size:9px;min-width:72px}
 }
+
+/* Mobile request details become a focused full-screen reading surface. */
+#app .frt-ref-table-scroll{overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+@media(max-width:640px){
+ #app .frt-ref-nav{justify-content:flex-start;scrollbar-width:thin}
+ #app .frt-request-details[data-frt-detail-root]{position:fixed;inset:0;z-index:1200;max-width:100vw;max-height:100dvh;margin:0;border-radius:0;overflow:auto;overscroll-behavior:contain;background:var(--crm-native-elevated,#fff);box-shadow:0 0 0 100vmax #101c3666}
+ #app .frt-request-details[data-frt-detail-root]>.panel-header{position:sticky;top:0;z-index:2;background:var(--crm-native-elevated,#fff);box-shadow:0 2px 8px #10213a18}
+ #app .frt-request-details[data-frt-detail-root] .panel-body{padding:14px}
+}
