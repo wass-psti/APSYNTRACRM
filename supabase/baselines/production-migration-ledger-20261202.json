@@ -2,11 +2,11 @@
   "artifact": "APSYNTRACRM production migration ledger",
   "captured_at": "2026-12-03",
   "project_ref": "jtlusodorfnyzgyuewkz",
-  "production_migration_count": 387,
+  "production_migration_count": 389,
   "first_version": "20260917142647",
-  "latest_version": "20261203090000",
+  "latest_version": "20261203091000",
   "version_set_parity": "verified_exact",
-  "repository_migration_file_count": 387,
+  "repository_migration_file_count": 389,
   "repository_only_versions": [],
   "production_only_versions": [],
   "duplicate_repository_versions": [],
@@ -19,9 +19,11 @@
       "20261202000000",
       "20261202010000",
       "20261202110000",
-      "20261203090000"
+      "20261203031632",
+      "20261203090000",
+      "20261203091000"
     ],
-    "current_schema_comparison_source": "Live production catalog fingerprint and object identities captured after migration 20261203090000."
+    "current_schema_comparison_source": "Live production catalog fingerprint and object identities captured after migration 20261203091000."
   },
   "migrations": [
     {
@@ -1569,8 +1571,16 @@
       "name": "cp_tt_ojt_attendance_parity"
     },
     {
+      "version": "20261203031632",
+      "name": "cp_tt_ot_bootstrap_self_review_recovery"
+    },
+    {
       "version": "20261203090000",
       "name": "cp_tt_ot_overnight_01"
+    },
+    {
+      "version": "20261203091000",
+      "name": "cp_tt_ot_bootstrap_self_review_recovery"
     }
   ]
 }
