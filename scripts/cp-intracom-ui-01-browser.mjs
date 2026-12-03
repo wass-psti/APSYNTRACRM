@@ -128,51 +128,18 @@ try {
   }));
   assert.equal(dark.scheme, "dark");
   assert.notEqual(dark.color, light.color);
+  await page.waitForFunction(() => {
+    const button = document.querySelector(
+      ".ic-ui-preview .ic-ui-button--primary",
+    );
+    return (
+      button &&
+      getComputedStyle(button).color === "rgb(23, 34, 53)"
+    );
+  });
   const darkPrimaryText = await gallery
     .getByRole("button", { name: "Create discussion" })
     .evaluate((element) => getComputedStyle(element).color);
-  const darkPrimaryDetails = await gallery
-    .getByRole("button", { name: "Create discussion" })
-    .evaluate((element) => ({
-      className: element.className,
-      color: getComputedStyle(element).color,
-      token: getComputedStyle(element.closest(".ic-react-root"))
-        .getPropertyValue("--ic-accent-foreground")
-        .trim(),
-      theme: document.documentElement.getAttribute("data-aps-monday-theme"),
-    }));
-  const matchedButtonRules = await gallery
-    .getByRole("button", { name: "Create discussion" })
-    .evaluate((element) => {
-      const matches = [];
-      function inspect(rules) {
-        for (const rule of rules) {
-          if (rule.cssRules?.length) inspect(rule.cssRules);
-          else if (rule.selectorText && element.matches(rule.selectorText)) {
-            matches.push({
-              selector: rule.selectorText,
-              color: rule.style?.getPropertyValue("color") || "",
-              important: rule.style?.getPropertyPriority("color") || "",
-            });
-          }
-        }
-      }
-      for (const sheet of document.styleSheets) {
-        try {
-          inspect(sheet.cssRules);
-        } catch {
-          // Ignore inaccessible third-party stylesheets in this local fixture.
-        }
-      }
-      return matches;
-    });
-  console.log(
-    "CP_INTRACOM_DARK_BUTTON_DIAGNOSTIC " +
-      JSON.stringify({
-        ...darkPrimaryDetails,
-        matchedButtonRules,
-      }),
-  );
   assert.equal(darkPrimaryText, "rgb(23, 34, 53)");
 
   await page.emulateMedia({ reducedMotion: "reduce" });
