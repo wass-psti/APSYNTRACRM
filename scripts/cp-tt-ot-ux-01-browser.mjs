@@ -32,7 +32,7 @@ const server=createServer((req,res)=>{
  }
  const active=url.searchParams.get('inactive')!=='1';
  const markup=renderTimeTrackerOvertime({
-  access:{bootstrapApprover:false,otContractActive:active},
+  access:{bootstrapApprover:false,otContractActive:active,durationOtContractActive:active},
   modalOpen:true,now
  });
  const html='<!doctype html><html><head><meta charset="utf-8">'+
@@ -59,9 +59,10 @@ try{
  assert.ok(desktop&&desktop.width<=680.5,'desktop dialog must stay within the 680px design width');
  assert.equal(await page.locator('#tt-ot-start,#tt-ot-end').count(),0,
   'duration-only filing must not render overtime start/end controls');
- assert.equal(await page.locator('#tt-ot-date').getAttribute('min'),'2026-10-03');
+ assert.equal(await page.locator('#tt-ot-date').getAttribute('min'),'2026-11-02');
  assert.equal(await page.locator('#tt-ot-date').getAttribute('max'),'2026-11-09');
  const hours=page.locator('#tt-ot-duration-hours');
+ assert.equal(await hours.getAttribute('readonly'),null);
  await hours.fill('2');
  assert.equal(await page.locator('[data-tt-ot-duration-value]').textContent(),'2 hr 00 min');
  assert.equal(await page.locator('[data-tt-ot-duration-progress]').getAttribute('value'),'120');
