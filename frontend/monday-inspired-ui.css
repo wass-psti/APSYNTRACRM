@@ -1777,3 +1777,36 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .board-horizontal-rail{
 html[data-aps-monday-theme="dark"] #app .aps-board-shell .board-horizontal-rail::-webkit-scrollbar-thumb{
  background:#b1bbcc;
 }
+
+/* CP-TT-OT-INTERNS-NOTIFY-01: TimeTracker approvals in the header bell. */
+#app .topbar .aps-monday-top-icon[data-aps-monday-notifications] { position: relative; }
+#app .topbar .aps-monday-top-icon .tt-notify-badge {
+  position: absolute; top: -4px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 999px; background: #e2445c; color: #fff; font: 700 11px/18px Inter, system-ui, sans-serif;
+  text-align: center; box-shadow: 0 0 0 2px var(--aps-surface, #fff); pointer-events: none;
+}
+.aps-monday-notifications .tt-notify-summary { display: flex; gap: 8px; padding: 12px 16px 4px; flex-wrap: wrap; }
+.aps-monday-notifications .tt-notify-chip {
+  border: 1px solid #d0d4e4; background: #f5f6f8; color: #323338; border-radius: 999px;
+  padding: 6px 12px; font: 500 13px/1.2 Inter, system-ui, sans-serif; cursor: pointer;
+}
+.aps-monday-notifications .tt-notify-chip strong { color: #5b4bd5; margin-right: 2px; }
+.aps-monday-notifications .tt-notify-list { list-style: none; margin: 0; padding: 8px; display: grid; gap: 4px; }
+.aps-monday-notifications .tt-notify-item {
+  width: 100%; display: grid; grid-template-columns: 32px 1fr auto; gap: 10px; align-items: center;
+  text-align: left; border: 0; background: transparent; border-radius: 10px; padding: 10px; cursor: pointer; color: inherit;
+}
+.aps-monday-notifications .tt-notify-item:hover, .aps-monday-notifications .tt-notify-item:focus-visible { background: #f0eefe; outline: none; }
+.aps-monday-notifications .tt-notify-icon {
+  width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+  background: #ece9ff; color: #5b4bd5; font-size: 15px;
+}
+.aps-monday-notifications .tt-notify-leave .tt-notify-icon { background: #e3f6ee; color: #00855f; }
+.aps-monday-notifications .tt-notify-text { display: grid; gap: 2px; min-width: 0; }
+.aps-monday-notifications .tt-notify-text strong { font: 600 14px/1.3 Inter, system-ui, sans-serif; }
+.aps-monday-notifications .tt-notify-text span { font-size: 12px; color: #676879; }
+.aps-monday-notifications .tt-notify-item time { font-size: 12px; color: #676879; white-space: nowrap; }
+html[data-aps-monday-theme="dark"] .aps-monday-notifications .tt-notify-chip { background: #30324e; border-color: #4b4e69; color: #e4e6e9; }
+html[data-aps-monday-theme="dark"] .aps-monday-notifications .tt-notify-item:hover { background: #30324e; }
+html[data-aps-monday-theme="dark"] .aps-monday-notifications .tt-notify-text span,
+html[data-aps-monday-theme="dark"] .aps-monday-notifications .tt-notify-item time { color: #c3c6d4; }

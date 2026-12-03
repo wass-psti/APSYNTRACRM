@@ -2772,6 +2772,13 @@
       "file": "20261203160000_cp_tt_ot_edit_delete_exact_minutes.sql",
       "bytes": 23940,
       "sha256": "41c94613a3279142c11673479152ae1b00d227aaffaf9d70b591604475c647fc"
+    },
+    {
+      "version": "20261203170000",
+      "name": "cp_tt_ot_interns_hr_notifications",
+      "file": "20261203170000_cp_tt_ot_interns_hr_notifications.sql",
+      "bytes": 19366,
+      "sha256": "ef145a97ba7b42ff10d9b3510258964c7e9f369fa00424c63c4dbf1ca9a26932"
     }
   ],
   "applied_only": [

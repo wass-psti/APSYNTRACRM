@@ -51,3 +51,15 @@ Migration: `supabase/migrations/20261203150000_cp_tt_admin_ot_no_cutoff.sql` (re
 - The decision button is now labelled **Change decision**; **Edit** opens the request editor.
 
 Migration: `supabase/migrations/20261203160000_cp_tt_ot_edit_delete_exact_minutes.sql` (requires `20261203130000` and `20261203150000`).
+
+## Follow-up: CP-TT-OT-INTERNS-NOTIFY-01 (interns, HR filing, no-log flag, bell)
+
+- **OT employee picker** (System Admin **and HR**): the live TimeTracker directory plus active interns from the OJT roster, labelled “(OJT)”.
+- **Intern OT by date:** `timetracker_ojt_file_ot_admin` links the intern’s log for that date when one exists (active first). Without a log, the request is still filed.
+- **No log found:** OT rows for employees and interns without an attendance log on that date show a “No log found” badge and can still be approved or rejected. If a log appears later for that date, approved OT applies to its automatic clock-out.
+- Intern OT uses the exact-minute rule (1 minute to 8 hours).
+- **Employees page:** the “Recent intern attendance” list is removed (use Log).
+- **Bell:** `timetracker_notifications` shows pending OT (employees and interns) to HR and System Admin, and pending leave requests to HR only. Badge count, list, and clicking an item opens OT or Leave Manager. Refreshes on load, on opening the bell, after TimeTracker reloads and every minute.
+- **GPS tab:** clicking now works for HR / System Admin / Supervisor (it was ignored for anyone but Supervisors and bootstrap admins). It is a read-only evidence map; clock-in GPS capture is separate and unchanged.
+
+Migration: `supabase/migrations/20261203170000_cp_tt_ot_interns_hr_notifications.sql` (requires `20261203160000`).

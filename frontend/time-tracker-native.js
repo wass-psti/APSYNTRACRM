@@ -3,7 +3,7 @@ import {TT_LOCATIONS,creditedAttendanceMs,creditedAttendanceRecordMs,completedLo
 export {TT_LOCATIONS,creditedAttendanceMs} from './time-tracker-policy.js';
 import {projectTimeTrackerOverview,TT_TEAM_OVERVIEW_ROLES} from './time-tracker-overview.js';
 import {projectTimeTrackerLog} from './time-tracker-history.js';
-import {projectTimeTrackerOtRows,validateDurationOvertimeDraft,validateManualDurationOvertimeDraft,validateOvertimeRequestEdit,TT_OT_WRITES_ACCEPTED} from './time-tracker-overtime.js';
+import {projectTimeTrackerOtRows,validateDurationOvertimeDraft,validateManualDurationOvertimeDraft,validateOvertimeRequestEdit,timeTrackerOtManualRoster,TT_OT_WRITES_ACCEPTED} from './time-tracker-overtime.js';
 import {projectTimeTrackerTeamDirectory,projectTimeTrackerTeamDepartments,TT_TEAM_DEPARTMENTS,validTimeTrackerDepartmentName} from './time-tracker-team.js';
 import {projectTimeTrackerEmployees,projectTimeTrackerEmployeeDepartments,projectTimeTrackerDepartmentCatalog,canViewTimeTrackerEmployees} from './time-tracker-application.js';
 import {validateTimeTrackerGps} from './time-tracker-gps.js';
@@ -354,7 +354,7 @@ export class TimeTrackerNativeClient{
   let otRequests=clockOnly?[]:projectOwnOvertime(otRow?.value||{version:1,requests:[]},access.userId)
    .map(row=>Object.freeze({...row,ownerId:'cloud:'+access.userId,name:access.name}));
   let otAccess=Object.freeze({scope:'OWN_OT_ONLY',
-   bootstrapApprover:false,manualOtManager:false,otContractActive:false,durationOtContractActive:false,durationOtApprover:false,durationOtHrApprover:false});
+   bootstrapApprover:false,manualOtManager:false,otContractActive:false,durationOtContractActive:false,durationOtApprover:false,durationOtHrApprover:false,ojtInterns:Object.freeze([])});
   // The signed snapshot is the source of OT scope and manual-management capability.
   try{
    if(!clockOnly){
@@ -384,10 +384,15 @@ export class TimeTrackerNativeClient{
       (durationOtApprover&&(allowed.has(row.ownerId)||row.isManual)))));
    otRequests=durationOtApprover&&Array.isArray(response.ojtOvertime)?
     [...projected,...projectTimeTrackerOtRows(response.ojtOvertime)]:projected;
+   // Active interns for the System Admin / HR OT employee picker.
+   const ojtInterns=durationOtApprover&&Array.isArray(response.ojtInterns)?
+    Object.freeze(response.ojtInterns.filter(i=>isRecord(i)&&uuid.test(i.id||'')&&
+     typeof i.name==='string'&&i.name.trim().length>=2&&i.name.length<=100)
+     .slice(0,2000).map(i=>Object.freeze({id:i.id,name:i.name.trim()}))):Object.freeze([]);
    otAccess=Object.freeze({scope:response.scope,
     bootstrapApprover:response.bootstrapApprover,
     manualOtManager,otContractActive:true,durationOtContractActive,
-    durationOtApprover,durationOtHrApprover});
+    durationOtApprover,durationOtHrApprover,ojtInterns});
    }
   }catch(error){
    // Only missing RPC is an expected predeployment state. All other errors
@@ -868,9 +873,26 @@ export class TimeTrackerNativeClient{
   const before=await this.snapshot(boardId);
   if(before.access.otContractActive!==true||before.access.durationOtContractActive!==true||
      before.access.manualOtManager!==true)
-   deny('System Admin manual duration OT submission is unavailable');
-  const form=validateManualDurationOvertimeDraft(draft,before.access.overviewDirectory);
+   deny('System Admin / HR manual duration OT submission is unavailable');
+  const roster=timeTrackerOtManualRoster(before.access);
+  const form=validateManualDurationOvertimeDraft(draft,roster);
   if(!form.valid)deny(form.message);await checkIdentity(this.auth,this.api,before.access,boardId);
+  if(form.employeeId.startsWith('ojt:')){
+   // Interns are filed by date; the server links their log when one exists.
+   const internId=form.employeeId.slice(4);
+   if(!uuid.test(internId))deny('Select an active intern');
+   const receipt=await this.api.rpc('timetracker_ojt_file_ot_admin',{
+    p_board_id:boardId,p_intern_id:internId,p_date:form.date,
+    p_minutes:form.durationMinutes,p_reason:form.reason
+   });
+   if(!isRecord(receipt)||receipt.internId!==internId||receipt.status!=='Submitted'||
+      receipt.durationMinutes!==form.durationMinutes||receipt.submittedBy!==before.access.userId||
+      typeof receipt.id!=='string'||!receipt.id.startsWith('ojt:'))
+    deny('Intern OT submission receipt is not verified');
+   await checkIdentity(this.auth,this.api,before.access,boardId);
+   return Object.freeze({id:receipt.id,status:receipt.status,ownerId:'ojt:'+internId,
+    attendanceFound:receipt.attendanceFound===true});
+  }
   const receipt=await this.api.rpc('timetracker_ot_submit_manual_duration',{
    p_board_id:boardId,p_owner_id:form.employeeId,p_date:form.date,
    p_duration_minutes:form.durationMinutes,p_reason:form.reason
