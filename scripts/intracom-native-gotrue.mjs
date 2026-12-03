@@ -68,7 +68,8 @@ const report=await e.loadParticipation({start:'2020-01-01',end:'2100-01-01'});as
 console.log('INTRACOM_REAL_GOTRUE_TWO_SESSION_RPC_PASS');
 // Exercise the actual operational renderer with real signed RPC responses, in
 // separate browser contexts. Tokens remain server-side in this test-only proxy.
-const actors={sales,eng},originServer=createServer(async(req,res)=>{
+const actors={sales,eng};let interruptedRequest=null,replayedRequest=false;
+const originServer=createServer(async(req,res)=>{
  try{
    const url=new URL(req.url,'http://127.0.0.1');
    if(url.pathname==='/'){
@@ -77,7 +78,15 @@ const actors={sales,eng},originServer=createServer(async(req,res)=>{
      res.writeHead(200,{'Content-Type':'text/html'});res.end(html);return;
    }
    const match=url.pathname.match(/^\/fixture-rpc\/(sales|eng)\/(intracom_(?:directory|list|detail|submit|toolbox|participation)_v1)$/);
-   if(match&&req.method==='POST'){let body='';for await(const chunk of req)body+=chunk;const result=await call(restBase,'/rpc/'+match[2],{method:'POST',body:JSON.parse(body),token:actors[match[1]].token});res.writeHead(result.status,{'Content-Type':'application/json'});res.end(JSON.stringify(result.data));return;}
+   if(match&&req.method==='POST'){
+     let body='';for await(const chunk of req)body+=chunk;
+     const args=JSON.parse(body),result=await call(restBase,'/rpc/'+match[2],{method:'POST',body:args,token:actors[match[1]].token});
+     if(match[1]==='sales'&&match[2]==='intracom_submit_v1'&&args.p_action==='create'&&args.p_record?.title==='Native browser issue'&&result.status===200){
+       if(!interruptedRequest){interruptedRequest=args.p_request_id;res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({code:'NETWORK_UNAVAILABLE',message:'Fixture response interrupted after commit'}));return;}
+       replayedRequest=args.p_request_id===interruptedRequest&&result.data.replayed===true;
+     }
+     res.writeHead(result.status,{'Content-Type':'application/json'});res.end(JSON.stringify(result.data));return;
+   }
    if(/^\/frontend\/[a-zA-Z0-9_./-]+\.(js|css)$/.test(url.pathname)&&!url.pathname.includes('..')){res.writeHead(200,{'Content-Type':url.pathname.endsWith('.css')?'text/css':'text/javascript'});res.end(readFileSync('.'+url.pathname));return;}
    res.writeHead(404);res.end();
  }catch{if(!res.headersSent)res.writeHead(500);res.end('Fixture request failed');}
@@ -94,7 +103,13 @@ try{
  await p.getByLabel('Title',{exact:true}).fill('Native browser issue');
  await p.getByLabel('Description',{exact:true}).fill('**Native** persistent browser discussion');
  await p.getByRole('button',{name:'Publish thread'}).click();
+ await p.getByRole('alert').getByText('Fixture response interrupted after commit').waitFor();
+ assert.equal(await p.getByLabel('Title',{exact:true}).inputValue(),'Native browser issue');
+ await p.getByRole('button',{name:'Publish thread'}).click();
  await p.getByRole('heading',{name:'Native browser issue'}).waitFor();
+ assert.ok(replayedRequest,'An ambiguous commit must reuse its exact request ID');
+ assert.equal((await s.listThreads({query:'Native browser issue'})).items.length,1);
+ console.log('INTRACOM_NATIVE_AMBIGUOUS_COMMIT_RECOVERY_PASS');
  assert.equal(await p.locator('.ic-formatted strong').textContent(),'Native');
  await q.goto(origin+'/?actor=eng');await q.getByText('Signed in as Fixture Engineering').waitFor();
  await q.getByRole('button',{name:/IC-.*Native browser issue/}).click();
