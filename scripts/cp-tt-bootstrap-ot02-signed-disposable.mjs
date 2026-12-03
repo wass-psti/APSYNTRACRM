@@ -163,12 +163,12 @@ assert.equal(Date.parse(overnightManualRequest.intervalStartAt),Date.parse(overn
 assert.equal(Date.parse(overnightManualRequest.intervalEndAt),Date.parse(overnightEnd));
 
 const overnightManualAdjacent=receipt(await rpc(admin,'timetracker_ot_submit_manual_interval',{
- p_board_id:board,p_owner_id:worker2.id,p_date:overnightDate,p_start_time:'02:00',p_end_time:'04:00',
+ p_board_id:board,p_owner_id:worker2.id,p_date:overnightDate,p_start_time:'20:00',p_end_time:'22:00',
  p_reason:'Second adjacent administrative overtime interval'
 }),'second adjacent administrative interval');
 assert.equal(overnightManualAdjacent.durationMinutes,120);
 const overnightEmployeeAdjacent=receipt(await rpc(worker2,'timetracker_ot_submit_interval',{
- p_board_id:board,p_date:overnightDate,p_start_time:'04:00',p_end_time:'06:00',
+ p_board_id:board,p_date:overnightDate,p_start_time:'18:00',p_end_time:'20:00',
  p_reason:'Third adjacent employee overtime interval'
 }),'third adjacent employee interval');
 assert.equal(overnightEmployeeAdjacent.durationMinutes,120);
@@ -177,7 +177,7 @@ const overnightManualApproval=receipt(await rpc(hr,'timetracker_ot_decide_manual
 }),'HR approves first administrative overnight interval');
 assert.equal(overnightManualApproval.status,'Approved');
 const overlappingSameDate=await rpc(worker2,'timetracker_ot_submit_interval',{
- p_board_id:board,p_date:overnightDate,p_start_time:'03:30',p_end_time:'05:30',
+ p_board_id:board,p_date:overnightDate,p_start_time:'19:30',p_end_time:'21:30',
  p_reason:'Overlapping employee interval must be rejected'
 });
 assert.equal(overlappingSameDate.status,400,'same-date overlap must be rejected');
