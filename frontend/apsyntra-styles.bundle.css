@@ -15568,6 +15568,49 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-overtime
 @media(max-width:1050px){#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-row:not(.tt-ot-reference-labels){grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:560px){#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-row:not(.tt-ot-reference-labels){grid-template-columns:repeat(2,minmax(0,1fr))}}
 
+/* CP-TT-OT-UI-01: separate the Manila work date from its clock interval. */
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-date{
+ display:grid;
+ justify-items:start;
+ align-content:center;
+ gap:6px;
+ min-width:0;
+ color:var(--ot-ink);
+ font-size:13px;
+ font-weight:700;
+ line-height:1.25;
+ font-variant-numeric:tabular-nums;
+}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-date small{
+ display:inline-flex;
+ align-items:center;
+ width:max-content;
+ max-width:100%;
+ min-height:27px;
+ box-sizing:border-box;
+ padding:5px 9px;
+ border:1px solid var(--ot-line);
+ border-radius:8px;
+ background:var(--ot-soft);
+ color:var(--ot-ink);
+ font-size:12px;
+ font-weight:650;
+ line-height:1.2;
+ letter-spacing:.015em;
+ white-space:normal;
+ font-variant-numeric:tabular-nums;
+}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-date small{
+ background:#343746;
+ border-color:#4b5060;
+ color:#f0edff;
+}
+@media(max-width:560px){
+ #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-date{gap:5px;font-size:13px}
+ #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-date small{min-height:26px;padding:5px 8px;font-size:11px}
+}
+
+
 /* frontend/time-tracker-my-hours-command.css */
 /* CP-TT-HOURS-VIS01: Personal My Hours presentation only.
  * Signed self-only data and original 45h credit policy are unchanged.
