@@ -77,15 +77,15 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,
   assert.ok(employeeOvernightRow,'Signed employee snapshot includes the overnight request');
   assert.equal(employeeOvernightRow.date,overnightDate,'Original employee overtime date is retained');
   assert.equal(employeeOvernightRow.durationMinutes,240,'Signed employee snapshot reports four hours');
-  assert.equal(employeeOvernightRow.intervalStartAt,overnightStart);
-  assert.equal(employeeOvernightRow.intervalEndAt,overnightEnd);
+  assert.equal(Date.parse(employeeOvernightRow.intervalStartAt),Date.parse(overnightStart));
+  assert.equal(Date.parse(employeeOvernightRow.intervalEndAt),Date.parse(overnightEnd));
   const manualOvernightSnapshot=await load(adminPage,admin,'Submitted','System Admin',overnightManualRequest.id);
   const manualOvernightRow=manualOvernightSnapshot.rows.find(row=>row.id===overnightManualRequest.id);
   assert.ok(manualOvernightRow,'Signed administrator snapshot includes the manual overnight request');
   assert.equal(manualOvernightRow.date,overnightDate);
   assert.equal(manualOvernightRow.durationMinutes,240);
-  assert.equal(manualOvernightRow.intervalStartAt,overnightStart);
-  assert.equal(manualOvernightRow.intervalEndAt,overnightEnd);
+  assert.equal(Date.parse(manualOvernightRow.intervalStartAt),Date.parse(overnightStart));
+  assert.equal(Date.parse(manualOvernightRow.intervalEndAt),Date.parse(overnightEnd));
 
   await workerPage.evaluate(userId=>window.renderDurationForm({
    userId,otContractActive:true,durationOtContractActive:true,moduleRole:'Employee'
