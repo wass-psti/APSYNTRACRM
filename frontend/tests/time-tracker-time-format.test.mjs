@@ -66,3 +66,15 @@ test('all attendance CSV exports present AM/PM rather than raw ISO clock stamps'
   assert.doesNotMatch(csv,/2026-11-20T10:05:00/);
  }
 });
+
+
+test('overtime intervals display Philippine AM/PM and retain next-day indicator',()=>{
+ const html=renderTimeTrackerOvertime({now:new Date('2026-11-20T04:00:00Z'),requests:[
+  {id:'midnight',name:'Employee',date:'2026-11-20',status:'Approved',durationMinutes:120,task:'Midnight maintenance',intervalStartAt:'2026-11-19T16:00:00Z',intervalEndAt:'2026-11-19T18:00:00Z'},
+  {id:'noon',name:'Employee',date:'2026-11-20',status:'Submitted',durationMinutes:120,task:'Noon maintenance',intervalStartAt:'2026-11-20T04:00:00Z',intervalEndAt:'2026-11-20T06:00:00Z'},
+  {id:'overnight',name:'Employee',date:'2026-11-20',status:'Approved',durationMinutes:240,task:'Overnight maintenance',intervalStartAt:'2026-11-20T14:00:00Z',intervalEndAt:'2026-11-20T18:00:00Z'}]});
+ assert.match(html,/12:00 AM–02:00 AM/);
+ assert.match(html,/12:00 PM–02:00 PM/);
+ assert.match(html,/10:00 PM–02:00 AM \(\+1 day\)/);
+ assert.doesNotMatch(html,/22:00–02:00/);
+});

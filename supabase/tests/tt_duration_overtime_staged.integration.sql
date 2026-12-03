@@ -59,6 +59,66 @@ BEGIN
 END;
 $test$;
 
+-- CP-TT-OT-OVERNIGHT-01D: desired-behavior regression. Current date-only
+-- submission rejects this case. Run only in the disposable signed fixture.
+DO $same_day_reconciliation$
+DECLARE
+ ws constant uuid:='10000000-0000-4000-8000-000000000001';
+ board constant uuid:='10000000-0000-4000-8000-000000000021';
+ emp constant uuid:=current_setting('apsyntra.test_emp')::uuid;
+ hr constant uuid:=current_setting('apsyntra.test_hr')::uuid;
+ emp_session constant uuid:=current_setting('apsyntra.test_emp_session')::uuid;
+ rec constant uuid:='30000000-0000-4000-8000-000000000081';
+ d date;
+ started timestamptz;
+ base timestamptz;
+ old_id uuid;
+ new_id uuid;
+ receipt jsonb;
+BEGIN
+ IF current_setting('apsyntra.test_disposable',true) IS DISTINCT FROM 'on' THEN
+  RAISE EXCEPTION 'Disposable database required';
+ END IF;
+ d:=(clock_timestamp() AT TIME ZONE 'Asia/Manila')::date;
+ started:=date_trunc('milliseconds',GREATEST(clock_timestamp()-interval '30 minutes',
+  d::timestamp AT TIME ZONE 'Asia/Manila'));
+ base:=private.tt_auto_clockout_threshold(started);
+ IF base<=clock_timestamp() OR base<((d+time '02:00') AT TIME ZONE 'Asia/Manila') THEN
+  RAISE EXCEPTION 'Invalid incident fixture cutoff';
+ END IF;
+ BEGIN
+  INSERT INTO public.module_state_entries(workspace_id,module_id,state_key,scope,owner_key,value,revision,updated_by)
+   VALUES(ws,'time-tracker','timetracker.attendance.v1','shared','*',
+    jsonb_build_object('records',jsonb_build_array(jsonb_build_object(
+     'id',rec::text,'ownerId','cloud:'||emp::text,
+     'clockIn',jsonb_build_object('timestamp',started),'clockOut',NULL)))::text,1,emp)
+   ON CONFLICT(workspace_id,module_id,state_key,scope,owner_key)
+   DO UPDATE SET value=EXCLUDED.value,revision=public.module_state_entries.revision+1;
+  INSERT INTO public.timetracker_ot_requests(workspace_id,owner_id,ot_date,
+   duration_minutes,reason,status,submitted_by,submission_source,ot_policy,
+   interval_start_at,interval_end_at,decided_by,decided_at)
+   VALUES(ws,emp,d,120,'Synthetic approved midnight administrative overtime',
+    'Approved',hr,'manual_admin','manual-duration-v1',
+    (d+time '00:00') AT TIME ZONE 'Asia/Manila',
+    (d+time '02:00') AT TIME ZONE 'Asia/Manila',hr,clock_timestamp())
+   RETURNING id INTO old_id;
+  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',emp::text,'session_id',emp_session::text)::text,true);
+  receipt:=public.timetracker_ot_submit_duration(board,d,120,'Additional non-overlapping regular shift overtime');
+  new_id:=(receipt->>'id')::uuid;
+  IF receipt->>'status'<>'Submitted' OR new_id IS NULL OR new_id=old_id THEN
+   RAISE EXCEPTION 'Expected a separate submitted employee request: %',receipt;
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM public.timetracker_ot_requests WHERE id=old_id AND status='Approved')
+   OR NOT EXISTS(SELECT 1 FROM public.timetracker_ot_requests WHERE id=new_id AND status='Submitted' AND duration_minutes=120) THEN
+   RAISE EXCEPTION 'Existing administrative approval or new request was lost';
+  END IF;
+  RAISE EXCEPTION USING ERRCODE='PT999',MESSAGE='rollback incident regression';
+ EXCEPTION WHEN SQLSTATE 'PT999' THEN NULL;
+ END;
+ RAISE NOTICE 'PASS: approved midnight manual OT coexists with later employee duration request';
+END;
+$same_day_reconciliation$;
+
 DO $rpc$
 DECLARE
  ws constant uuid:='10000000-0000-4000-8000-000000000001';
