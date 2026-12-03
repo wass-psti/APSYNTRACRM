@@ -1,0 +1,199 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+
+const baseUrl = process.env.FRT_BROWSER_BASE_URL || "http://127.0.0.1:5173";
+const browser = await chromium.launch({
+  headless: true,
+  ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE
+    ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE }
+    : {}),
+});
+
+try {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 800 },
+    deviceScaleFactor: 1,
+  });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(baseUrl + "/scripts/fixtures/frt-request-wizard.html", {
+    waitUntil: "networkidle",
+  });
+  await page.waitForFunction(() => window.__wizardReady === true);
+
+  const step = () =>
+    page.locator("[data-frt-step]:not([hidden])").getAttribute("data-frt-step");
+
+  assert.equal(await page.locator('[name="companyCode"]').inputValue(), "WASS");
+  assert.equal(await page.locator('[name="companyCode"] option').count(), 4);
+  assert.equal(
+    await page.locator('[name="fundSource"] option').count(),
+    17,
+    "placeholder plus 13 canonical and 3 legacy fund sources",
+  );
+  assert.equal(
+    await page.locator('[name="expenseCategory"] option').count(),
+    72,
+    "placeholder plus 70 canonical and one legacy category",
+  );
+  assert.equal(
+    await page.locator('[name="department"] option').count(),
+    11,
+    "placeholder plus six canonical and four legacy departments",
+  );
+  assert.equal(
+    await page.locator('[name="expenseCategory"] optgroup').count(),
+    5,
+  );
+  assert.equal(await page.locator('[name="fundSource"] optgroup').count(), 8);
+
+  await page.locator(".frt-wizard-next").click();
+  assert.equal(await step(), "1", "required fields prevent an empty first step");
+
+  await page.locator('[name="dateNeeded"]').fill("2026-12-15");
+  await page
+    .locator('[name="fundSource"]')
+    .selectOption("CASH IN BANK – WASS – BPI");
+  assert.equal(
+    await page.locator("[data-frt-fund-source-preview]").getAttribute("data-classification"),
+    "same-company",
+  );
+
+  await page.locator('[name="companyCode"]').selectOption("PSTI");
+  assert.equal(
+    await page.locator("[data-frt-fund-source-preview]").getAttribute("data-classification"),
+    "intercompany",
+  );
+  assert.match(
+    await page.locator("[data-frt-fund-source-preview]").textContent(),
+    /Watchdog Automation Sales & Services lends to PLC Systems Technik, Inc\./,
+  );
+
+  await page.locator('[name="companyCode"]').selectOption("WASS");
+  await page.locator('[name="fundSource"]').selectOption("CASH ON HAND");
+  assert.equal(
+    await page.locator("[data-frt-fund-source-preview]").getAttribute("data-classification"),
+    "cash",
+  );
+  await page.locator('[name="fundSource"]').selectOption("CASH IN BANK – WASS – BPI");
+
+  await page
+    .locator('[name="expenseCategory"]')
+    .selectOption("DC Supplies & Materials Expense");
+  await page.locator('[name="expenseAmount"]').fill("120.50");
+  await page.locator("[data-frt-add-expense]").click();
+  assert.equal(await page.locator('[name="expenseCategory"]').count(), 2);
+  await page.locator('[name="expenseCategory"]').nth(1).selectOption("Freight In");
+  await page.locator('[name="expenseAmount"]').nth(1).fill("85.25");
+
+  await page.locator(".frt-wizard-next").click();
+  assert.equal(await step(), "2");
+  await page.locator(".frt-wizard-back").click();
+  assert.equal(await step(), "1");
+  assert.equal(
+    await page.locator('[name="expenseCategory"]').nth(0).inputValue(),
+    "DC Supplies & Materials Expense",
+  );
+  assert.equal(
+    await page.locator('[name="expenseCategory"]').nth(1).inputValue(),
+    "Freight In",
+  );
+  await page.locator(".frt-wizard-next").click();
+  assert.equal(await step(), "2");
+
+  await page.locator('[name="recipientName"]').fill("Example Supplier");
+  await page.locator('[name="recipientBank"]').fill("Example Bank");
+  await page.locator('[name="recipientAccount"]').fill("1234567");
+  await page.locator(".frt-wizard-next").click();
+  assert.equal(await step(), "3");
+
+  await page.locator('[name="requestName"]').fill("Approved test request");
+  await page.locator('[name="department"]').selectOption("Materials & Logistics");
+  await page
+    .locator('[name="description"]')
+    .fill("Two verified expense categories");
+  await page.locator('[name="orderIntakeNo"]').fill("OI-2026-01");
+  await page.locator('button[type="submit"]').click();
+
+  const submitted = await page.evaluate(() => window.__submitted);
+  assert.ok(submitted, "valid form reaches the existing submit handler");
+  assert.equal(submitted.companyCode, "WASS");
+  assert.equal(submitted.fundSource, "CASH IN BANK – WASS – BPI");
+  assert.equal(submitted.department, "Materials & Logistics");
+  assert.deepEqual(submitted.items, [
+    { category: "DC Supplies & Materials Expense", amount: "120.50" },
+    { category: "Freight In", amount: "85.25" },
+  ]);
+  assert.equal(submitted.recipientName, "Example Supplier");
+
+  const bounds = await page.locator(".frt-wizard-modal").evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return {
+      width: Math.round(rect.width),
+      height: Math.round(rect.height),
+      overflow: getComputedStyle(
+        document.querySelector(".frt-wizard-scroll"),
+      ).overflowY,
+    };
+  });
+  assert.ok(bounds.width <= 610 && bounds.width > 400);
+  assert.ok(bounds.height <= 600 && bounds.height >= 450);
+  assert.equal(bounds.overflow, "auto");
+
+  const restored = await page.evaluate(() =>
+    window.__restoreDraft({
+      companyCode: "PSTI",
+      requestDate: "2026-12-03",
+      dateNeeded: "2026-12-15",
+      fundSource: "PSTI PNB",
+      requestName: "Legacy draft",
+      department: "Engineering",
+      description: "Restored legacy values",
+      items: [{ category: "Trainings & Seminars", amount: "25.00" }],
+    }),
+  );
+  assert.equal(restored, true);
+  assert.equal(await page.locator('[name="companyCode"]').inputValue(), "PSTI");
+  assert.equal(await page.locator('[name="fundSource"]').inputValue(), "PSTI PNB");
+  assert.equal(await page.locator('[name="department"]').inputValue(), "Engineering");
+  assert.equal(
+    await page.locator('[name="expenseCategory"]').inputValue(),
+    "Trainings & Seminars",
+  );
+  assert.equal(
+    await page.locator("[data-frt-fund-source-preview]").getAttribute("data-classification"),
+    "same-company",
+  );
+
+  await page.setViewportSize({ width: 390, height: 780 });
+  const mobile = await page.locator(".frt-wizard-modal").evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const grid = document.querySelector('[data-frt-step="3"] .frt-wizard-grid');
+    return {
+      width: Math.round(rect.width),
+      columns: getComputedStyle(grid).gridTemplateColumns.split(" ").filter(Boolean).length,
+    };
+  });
+  assert.ok(mobile.width <= 390 && mobile.width >= 300);
+  assert.equal(mobile.columns, 1);
+  assert.deepEqual(errors, []);
+
+  process.stdout.write(
+    "CP_FT_DROPDOWN_01A_BROWSER_PASS: " +
+      JSON.stringify({
+        canonicalCategories: 70,
+        canonicalFundSources: 13,
+        canonicalDepartments: 6,
+        legacyValues: true,
+        companySelection: true,
+        intercompanyPreview: true,
+        multipleExpenseLines: 2,
+        draftRestore: true,
+        desktop: bounds,
+        mobile,
+      }) +
+      "\n",
+  );
+} finally {
+  await browser.close();
+}

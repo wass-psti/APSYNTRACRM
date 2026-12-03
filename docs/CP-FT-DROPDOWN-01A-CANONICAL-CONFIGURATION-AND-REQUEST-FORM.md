@@ -1,0 +1,96 @@
+# CP-FT-DROPDOWN-01A — Canonical Configuration and Request Form
+
+## Scope
+
+Implement the shared dropdown configuration and connect it to the existing three-step Fund Tracker request wizard. Preserve the existing request creation RPC, request payload, company bootstrap, active-company context, recipient workflow, financial calculations and application architecture.
+
+This phase does not implement recipient-account changes, tracker row actions, Activity Log, OPEX exports or accounting templates.
+
+## Canonical configuration
+
+### Expense categories
+
+The shared configuration contains 70 unique canonical values across four groups:
+
+| Group | Canonical options |
+| --- | ---: |
+| Current Assets | 3 |
+| Expenses | 35 |
+| Cost of Goods / Service | 15 |
+| Liabilities & Equity | 17 |
+| **Total** | **70** |
+
+The production legacy value Trainings & Seminars remains selectable in an additional legacy group. The other existing production category values (DC Supplies & Materials Expense, DC Travel & Subsistence, and Rental Expense) are already canonical and are not duplicated.
+
+### Fund sources
+
+The shared configuration contains 13 canonical options across both presentation modes:
+
+| Mode | Options |
+| --- | ---: |
+| Executive | 10 |
+| Standard | 3 |
+| **Total** | **13** |
+
+Both modes are visible in the grouped selector. No user allowlist or new role-based restriction is introduced. Three production legacy values remain selectable: CASH IN BANK, PSTI PNB, and WASS.
+
+Each canonical fund-source option carries its originating company code. CASH ON HAND is explicitly non-intercompany. An unknown or legacy source without an encoded company is not assigned an inferred lender.
+
+### Departments
+
+Six canonical departments are provided:
+
+- Management
+- Accounting / Finance
+- Human Resources
+- Operations
+- Technical
+- Sales & Marketing
+
+The four production legacy values remain selectable:
+
+- Engineering
+- FINANCE
+- HR/Admin
+- Materials & Logistics
+
+Company codes and names continue to come from the existing signed company bootstrap. The configuration module does not duplicate company records.
+
+## Request form behavior
+
+- The current active company is selected when the wizard opens.
+- All companies supplied by the existing company bootstrap remain explicitly selectable.
+- Company labels show the database-backed code and name.
+- Fund source, expense category and department are required grouped selectors.
+- The lender/borrower preview recalculates when either the requesting company or fund source changes.
+- A different source company produces an intercompany preview with source company as lender and requesting company as borrower.
+- Same-company funding and cash-on-hand selections do not produce an intercompany classification.
+- Legacy values with insufficient source metadata are retained without inventing a classification.
+- Draft restoration preserves known legacy values and retains previously saved unknown values as a visible legacy selection.
+- Multiple expense rows and existing FormData payload mapping remain supported.
+
+The preview is informational only. It does not write an intercompany ledger record or change accounting calculations.
+
+## Production company names
+
+The company selector continues to use the existing frt_companies records and their IDs/codes. Canonical company labels:
+
+| Code | Name |
+| --- | --- |
+| WASS | Watchdog Automation Sales & Services |
+| PSTI | PLC Systems Technik, Inc. |
+| WAO | Watchdog Automation OPC |
+
+PSTI name reconciliation retains its existing company record and financial relationships.
+
+## Validation
+
+The implementation adds:
+
+- Unit tests for category/fund-source/department counts and legacy values.
+- Classification tests for same-company, intercompany, cash-on-hand and unmapped legacy sources.
+- Markup tests for database-backed company labels and escaped values.
+- Chromium browser acceptance for grouped selectors, explicit company selection, dynamic classification, multiple expense rows, draft restoration and responsive layout.
+- Full existing frontend regression and production build in GitHub Actions.
+
+No database schema or migration changes are required. No gradient descent, model training, retraining, fine-tuning or training dependencies are introduced.
