@@ -32,6 +32,7 @@ const baselinePath = join(root, 'supabase', 'baselines', 'stage-g-m45-pre-m46-bo
 const defaultPrivilegesFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', defaultPrivilegesFixtureVersion + '_cp_tt_replay_public_default_acl_alignment.sql');
 const baselineManifestPath = join(root, 'supabase', 'baselines', 'stage-g-m45-pre-m46-manifest.json');
 const ledgerPath = join(root, 'supabase', 'baselines', 'production-migration-ledger-20261202.json');
+const migrationSourceManifestPath = join(root, 'supabase', 'migration-source-manifest.json');
 const fingerprintPath = join(root, 'supabase', 'baselines', 'production-schema-fingerprint-20261202.json');
 const objectIdentityPath = join(root, 'supabase', 'baselines', 'production-schema-object-identities-20261202.json');
 const fingerprintSqlPath = join(root, 'supabase', 'tests', 'm45-replay', 'schema-fingerprint.sql');
@@ -103,21 +104,28 @@ function readJson(path) {
 }
 
 function validateSource() {
-  const required = [baselinePath, baselineManifestPath, ledgerPath, fingerprintPath, objectIdentityPath, fingerprintSqlPath, objectIdentitySqlPath, defaultPrivilegesFixturePath, preconditionFixturePath, fixturePath, frtFixturePath, frtAclFixturePath, boardConfigFixturePath, ot01FixturePath, gps03FixturePath, live01FixturePath, boardFixturePath, historicalAuthFixturePath, boardTimestampFixturePath, mrhBoardFixturePath, dbCpu12FixturePath, nativeBoardFixturePath, tl03SharedHelperResetPath, toolTraceabilityPersonnelPre03aPath, frtMembershipCatalogDeltaPath];
+  const required = [baselinePath, baselineManifestPath, ledgerPath, migrationSourceManifestPath, fingerprintPath, objectIdentityPath, fingerprintSqlPath, objectIdentitySqlPath, defaultPrivilegesFixturePath, preconditionFixturePath, fixturePath, frtFixturePath, frtAclFixturePath, boardConfigFixturePath, ot01FixturePath, gps03FixturePath, live01FixturePath, boardFixturePath, historicalAuthFixturePath, boardTimestampFixturePath, mrhBoardFixturePath, dbCpu12FixturePath, nativeBoardFixturePath, tl03SharedHelperResetPath, toolTraceabilityPersonnelPre03aPath, frtMembershipCatalogDeltaPath];
   for (const path of required) if (!existsSync(path)) fail('Missing replay input: ' + path);
 
   const baseline = readFileSync(baselinePath);
   const baselineHash = sha256(baseline);
   const baselineManifest = readJson(baselineManifestPath);
   const ledger = readJson(ledgerPath);
+  const migrationSourceManifest = readJson(migrationSourceManifestPath);
   const production = readJson(fingerprintPath);
   const productionObjectInventory = readJson(objectIdentityPath);
   const migrationFiles = readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
+  const sourceMigrationEntries = [...(migrationSourceManifest.files || []), ...(migrationSourceManifest.forward_migrations || [])];
+  const sourceMigrationByVersion = new Map();
+  for (const entry of sourceMigrationEntries) {
+    if (sourceMigrationByVersion.has(entry.version)) fail('Duplicate replayable migration in source manifest: ' + entry.version);
+    sourceMigrationByVersion.set(entry.version, entry);
+  }
 
+  if (sourceMigrationEntries.length !== migrationFiles.length) fail('Migration source manifest file count differs from repository migration files.');
   if (baselineHash !== baselineManifest.publication.artifact_sha256) fail('M45 baseline checksum mismatch.');
   if (baseline.includes(Buffer.from('lmsenagan@watchdogautomation.com.ph'))) fail('M45 privacy redaction missing.');
   if (ledger.version_set_parity !== 'verified_exact') fail('Production ledger is not certified exact.');
-  if (migrationFiles.length !== ledger.production_migration_count) fail('Migration file count differs from production ledger.');
   if (ledger.migrations.length !== ledger.production_migration_count) fail('Ledger version list count mismatch.');
 
   const actualVersions = [];
@@ -129,6 +137,9 @@ function validateSource() {
     if (version.length !== 14 || !/^[0-9]+$/.test(version)) fail('Invalid migration filename: ' + fileName);
     const contents = readFileSync(join(migrationsDir, fileName));
     if (contents.length === 0) fail('Empty migration: ' + fileName);
+    const sourceEntry = sourceMigrationByVersion.get(version);
+    if (!sourceEntry || sourceEntry.file !== fileName || sourceEntry.name !== migrationName) fail('Migration source manifest mismatch: ' + fileName);
+    if (sourceEntry.bytes !== contents.length || sourceEntry.sha256 !== sha256(contents)) fail('Migration source manifest checksum mismatch: ' + fileName);
     actualVersions.push(version);
     sourceHash.update(version + ':' + sha256(contents) + '\n');
     const registered = ledger.migrations.find((entry) => entry.version === version);
@@ -139,8 +150,57 @@ function validateSource() {
     if (actualVersions[index] === actualVersions[index - 1]) fail('Duplicate migration version: ' + actualVersions[index]);
   }
 
+  const appliedOnlyEntries = migrationSourceManifest.applied_only || [];
+  const compatibilityPairs = migrationSourceManifest.compatibility_pairs || [];
+  if (compatibilityPairs.length !== appliedOnlyEntries.length) fail('Every applied-only migration archive must have one explicit replay compatibility mapping.');
+  const excludedAppliedOnlyVersions = [];
+  for (const appliedOnly of appliedOnlyEntries) {
+    const archivePath = join(root, 'supabase', 'applied-only', appliedOnly.file);
+    if (!existsSync(archivePath)) fail('Missing applied-only migration archive: ' + appliedOnly.file);
+    const archiveContents = readFileSync(archivePath);
+    const archiveHash = sha256(archiveContents);
+    if (archiveContents.length !== appliedOnly.bytes || archiveHash !== appliedOnly.sha256) fail('Applied-only migration archive checksum mismatch: ' + appliedOnly.version);
+
+    const pair = compatibilityPairs.find((entry) => entry.version === appliedOnly.version);
+    if (!pair || pair.name !== appliedOnly.name || pair.applied_only_file !== appliedOnly.file
+        || pair.applied_only_sha256 !== appliedOnly.sha256) {
+      fail('Applied-only migration compatibility mapping mismatch: ' + appliedOnly.version);
+    }
+    if (!pair.replayable_file || pair.replayable_file.includes('/')) fail('Invalid replayable migration path in compatibility mapping: ' + appliedOnly.version);
+    const replayableVersion = pair.replayable_file.split('_')[0];
+    const replayablePath = join(migrationsDir, pair.replayable_file);
+    if (!existsSync(replayablePath)) fail('Missing canonical replayable migration for applied-only archive: ' + appliedOnly.version);
+    const replayableContents = readFileSync(replayablePath);
+    const replayableHash = sha256(replayableContents);
+    const replayableEntry = sourceMigrationByVersion.get(replayableVersion);
+    if (!replayableEntry || replayableEntry.file !== pair.replayable_file
+        || replayableEntry.sha256 !== pair.replayable_sha256 || replayableHash !== pair.replayable_sha256) {
+      fail('Canonical replayable migration checksum mismatch: ' + pair.replayable_file);
+    }
+
+    const ledgerEntry = ledger.migrations.find((entry) => entry.version === appliedOnly.version);
+    if (!ledgerEntry || ledgerEntry.name !== appliedOnly.name || !actualVersions.includes(replayableVersion)) {
+      fail('Applied-only migration is not represented in the production ledger and replay source: ' + appliedOnly.version);
+    }
+    if (actualVersions.includes(appliedOnly.version)) {
+      if (replayableVersion !== appliedOnly.version) fail('Applied-only version collides with a different replayable migration: ' + appliedOnly.version);
+    } else {
+      if (replayableVersion === appliedOnly.version || archiveHash !== replayableHash) {
+        fail('Unreplayed applied-only version is not an exact duplicate of its canonical migration: ' + appliedOnly.version);
+      }
+      excludedAppliedOnlyVersions.push(appliedOnly.version);
+    }
+  }
+
   const expectedVersions = ledger.migrations.map((entry) => entry.version).sort();
-  if (JSON.stringify(actualVersions) !== JSON.stringify(expectedVersions)) fail('Production and repository migration version sets differ.');
+  if (new Set(expectedVersions).size !== expectedVersions.length) fail('Production migration ledger contains duplicate versions.');
+  const replayExpectedVersions = expectedVersions.filter((version) => !excludedAppliedOnlyVersions.includes(version));
+  if (migrationFiles.length + excludedAppliedOnlyVersions.length !== ledger.production_migration_count) {
+    fail('Replayable migration count plus verified applied-only duplicates differs from the production ledger.');
+  }
+  if (JSON.stringify(actualVersions) !== JSON.stringify(replayExpectedVersions)) {
+    fail('Production and repository migration version sets differ after applied-only reconciliation.');
+  }
   if (actualVersions.includes(preconditionFixtureVersion)
       || actualVersions.includes(fixtureVersion)
       || actualVersions.includes(frtFixtureVersion)
@@ -215,6 +275,10 @@ function validateSource() {
     baselineBytes: baseline.length,
     baselineLines: baseline.toString('utf8').split('\n').length,
     migrationCount: migrationFiles.length,
+    productionMigrationCount: ledger.production_migration_count,
+    appliedOnlyArchiveCount: appliedOnlyEntries.length,
+    excludedAppliedOnlyVersions,
+    migrationSourceManifestHash: sha256(readFileSync(migrationSourceManifestPath)),
     migrationVersions: actualVersions,
     preconditionFixtureVersion,
     preconditionFixtureHash: sha256(readFileSync(preconditionFixturePath)),
@@ -408,13 +472,15 @@ function compareFingerprints(expected, actual) {
   };
 }
 
-const source = validateSource();
-const workdir = createWorkdir();
+let source;
+let workdir;
 const container = 'supabase_db_' + projectId;
 let stackStarted = false;
 let resultArtifact;
 
 try {
+  source = validateSource();
+  workdir = createWorkdir();
   run('npx', ['--yes', 'supabase@' + cliVersion, '--version'], 'Verify pinned Supabase CLI', { stdio: 'pipe' });
   run('docker', ['info', '--format', '{{.ServerVersion}}'], 'Verify disposable Docker runtime', { stdio: 'pipe' });
   // Mark the stack as potentially started before invoking the CLI. A migration
@@ -426,7 +492,7 @@ try {
   const localLedger = readPsql(container,
     "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version ~ '^[0-9]{14}$'",
     'Verify complete replay migration ledger');
-  const expectedVersions = [baselineVersion, defaultPrivilegesFixtureVersion, preconditionFixtureVersion, fixtureVersion, frtFixtureVersion, frtAclFixtureVersion, boardConfigFixtureVersion, ot01FixtureVersion, gps03FixtureVersion, live01FixtureVersion, boardFixtureVersion, historicalAuthFixtureVersion, boardTimestampFixtureVersion, mrhBoardFixtureVersion, dbCpu12FixtureVersion, nativeBoardFixtureVersion, tl03SharedHelperResetVersion, toolTraceabilityPersonnelPre03aVersion, ...source.migrationVersions].sort();
+  const expectedVersions = [baselineVersion, defaultPrivilegesFixtureVersion, preconditionFixtureVersion, fixtureVersion, frtFixtureVersion, frtAclFixtureVersion, boardConfigFixtureVersion, ot01FixtureVersion, gps03FixtureVersion, live01FixtureVersion, boardFixtureVersion, historicalAuthFixtureVersion, boardTimestampFixtureVersion, mrhBoardFixtureVersion, dbCpu12FixtureVersion, nativeBoardFixtureVersion, tl03SharedHelperResetVersion, toolTraceabilityPersonnelPre03aVersion, frtMembershipCatalogDeltaVersion, ...source.migrationVersions].sort();
   const expectedLedger = expectedVersions.join(',');
   if (localLedger !== expectedLedger) fail('Complete local migration ledger mismatch. Expected ' + expectedVersions.length + ' ordered versions, got ' + (localLedger ? localLedger.split(',').length : 0) + '.');
 
@@ -488,8 +554,14 @@ try {
       synthetic_tl03_shared_helper_reset_sha256: source.tl03SharedHelperResetHash,
       synthetic_tool_traceability_personnel_pre03a_version: source.toolTraceabilityPersonnelPre03aVersion,
       synthetic_tool_traceability_personnel_pre03a_sha256: source.toolTraceabilityPersonnelPre03aHash,
-      replayed_version_count: source.migrationCount + 18,
-      production_migration_count: source.migrationCount,
+      synthetic_frt_membership_catalog_delta_fixture_version: source.frtMembershipCatalogDeltaVersion,
+      synthetic_frt_membership_catalog_delta_fixture_sha256: source.frtMembershipCatalogDeltaHash,
+      replayed_version_count: source.migrationCount + 19,
+      production_migration_count: source.productionMigrationCount,
+      replayable_production_migration_count: source.migrationCount,
+      production_applied_only_archive_count: source.appliedOnlyArchiveCount,
+      production_applied_only_versions_not_replayed: source.excludedAppliedOnlyVersions,
+      migration_source_manifest_sha256: source.migrationSourceManifestHash,
       first_production_migration: source.firstVersion,
       latest_production_migration: source.latestVersion,
       migration_set_sha256: source.migrationSetSha256,
@@ -528,8 +600,9 @@ try {
       '- **Status:** ' + resultArtifact.status,
       '- **PostgreSQL:** ' + postgresVersion,
       '- **M45 baseline SHA-256:** ' + source.baselineHash,
-      '- **Production migrations replayed:** ' + source.migrationCount,
-      '- **Local migration ledger:** ' + expectedVersions.length + ' exact ordered versions verified (M45 + 17 disposable fixtures + production migrations)',
+      '- **Production migrations replayed:** ' + source.migrationCount + ' replayable SQL files (' + source.productionMigrationCount + ' production ledger versions)',
+      '- **Applied-only reconciliation:** ' + source.appliedOnlyArchiveCount + ' archives verified; unreplayed duplicate versions: ' + (source.excludedAppliedOnlyVersions.join(', ') || 'none'),
+      '- **Local migration ledger:** ' + expectedVersions.length + ' exact ordered versions verified (M45 + 18 disposable fixtures + replayable production migrations)',
       '- **Production schema fingerprint parity:** ' + (comparison.passed ? 'PASS' : 'FAIL'),
       '- **Production/replay object identity parity:** ' + (objectInventoryComparison.passed ? 'PASS' : 'FAIL'),
       '- **Object identities:** ' + objectInventoryComparison.actual_count + ' replayed / ' + objectInventoryComparison.expected_count + ' production; missing ' + objectInventoryComparison.missing.length + ', extra ' + objectInventoryComparison.extra.length + ', changed definitions ' + objectInventoryComparison.changed.length,
@@ -548,7 +621,7 @@ try {
 
   if (!comparison.passed || !objectInventoryComparison.passed) fail('Production/replay schema parity mismatch. Fingerprints: ' + JSON.stringify(comparison.differences) + '; object identities: ' + JSON.stringify({ missing: objectInventoryComparison.missing, extra: objectInventoryComparison.extra, changed: objectInventoryComparison.changed }));
   console.log('\nCP_TT_CRM_02A_8_REPLAY_PASS');
-  console.log('M45 baseline, 17 disposable fixtures, and ' + source.migrationCount + ' production migrations replayed.');
+  console.log('M45 baseline, 18 disposable fixtures, and ' + source.migrationCount + ' replayable production migrations (' + source.productionMigrationCount + ' production ledger versions) replayed.');
   console.log('Production and replay application-schema fingerprints and object identities match.');
 } catch (error) {
   if (!resultArtifact) {
@@ -557,7 +630,13 @@ try {
       status: 'FAILED',
       generated_at: new Date().toISOString(),
       error: String(error && (error.stack || error)),
-      source: { m45_baseline_sha256: source.baselineHash, production_migration_count: source.migrationCount },
+      source: source ? {
+        m45_baseline_sha256: source.baselineHash,
+        production_migration_count: source.productionMigrationCount,
+        replayable_production_migration_count: source.migrationCount,
+        production_applied_only_archive_count: source.appliedOnlyArchiveCount,
+        production_applied_only_versions_not_replayed: source.excludedAppliedOnlyVersions,
+      } : { validation: 'Source preflight did not complete.' },
       safety: {
         production_database_modified: false,
         production_rows_exported: false,
@@ -570,14 +649,24 @@ try {
     mkdirSync(join(root, 'artifacts'), { recursive: true });
     writeFileSync(artifactPath, JSON.stringify(resultArtifact, null, 2) + '\n', 'utf8');
   }
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, [
+      '## CP-TT-CRM-02A.8 replay result',
+      '',
+      '- **Status:** FAILED',
+      '- **Failure:** ' + String(error && error.message || error),
+      '- **Production database modified:** No',
+      '',
+    ].join('\n') + '\n');
+  }
   throw error;
 } finally {
-  if (stackStarted && !keepStack) {
+  if (workdir && stackStarted && !keepStack) {
     try {
       cli(workdir, ['stop', '--project-id', projectId, '--no-backup'], 'Remove disposable Supabase stack');
     } catch (cleanupError) {
       console.error('Disposable stack cleanup warning:', cleanupError);
     }
   }
-  if (!keepStack) rmSync(workdir, { recursive: true, force: true });
+  if (workdir && !keepStack) rmSync(workdir, { recursive: true, force: true });
 }

@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   replay:
-    name: M45 baseline plus all 385 production migrations and schema parity
+    name: M45 baseline plus all registered production migrations and schema parity
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:

@@ -2766,6 +2766,15 @@
       "applied_only_file": "20261126044952_retire_apsyntra_timetracker_qa_account.sql",
       "applied_only_sha256": "26f2050fdbb2c74147545ec9c35c525b20647d6cd7ea69b7a73f0b9c2160939c",
       "reason": "The archive preserves the production-applied SQL unchanged. The replayable source skips only when the complete production QA fixture is absent and aborts on partial or mismatched fixture data."
+    },
+    {
+      "version": "20261203031632",
+      "name": "cp_tt_ot_bootstrap_self_review_recovery",
+      "replayable_file": "20261203091000_cp_tt_ot_bootstrap_self_review_recovery.sql",
+      "replayable_sha256": "33a277d31bf0488d14e93b54065bebd506b50a6c5147aeefb8dfa2c72f482cf5",
+      "applied_only_file": "20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql",
+      "applied_only_sha256": "33a277d31bf0488d14e93b54065bebd506b50a6c5147aeefb8dfa2c72f482cf5",
+      "reason": "The production ledger records an additional timestamped application of the exact same SQL as canonical migration 20261203091000. Preserve this applied-only archive and replay the canonical SQL once; do not replay the duplicate version."
     }
   ]
 }
