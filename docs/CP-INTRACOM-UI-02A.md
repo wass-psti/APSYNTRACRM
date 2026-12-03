@@ -60,6 +60,6 @@ This explains why the previous checks passed while the signed-in INTRACOM route 
 
 ## Delivery evidence
 
-Candidate branch: `cp-intracom-ui-02a-runtime-recovery`
+Candidate branch: `cp-intracom-ui-02a-runtime-recovery-mainline`
 
 Production delivery remains pending until the candidate workflow passes, the pull request is merged into `main`, and the existing Cloudflare production workflow confirms hosted asset parity.
