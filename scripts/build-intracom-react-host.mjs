@@ -43,7 +43,7 @@ const stylesheet = readFileSync(stylesheetPath, "utf8");
 assert.match(bundle, /mountIntracomReactHost/);
 assert.doesNotMatch(
   bundle,
-  /\\bprocess\\s*\\.\\s*env\\b/,
+  /\bprocess\s*\.\s*env\b/,
   "The browser bundle must not retain Node.js process.env references.",
 );
 assert.doesNotMatch(
