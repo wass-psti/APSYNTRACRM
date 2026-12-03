@@ -12,6 +12,25 @@ const intracomHostSource = readFileSync(
   "utf8",
 );
 
+const browserFixtureSource = readFileSync(
+  new URL("./fixtures/intracom-react-foundation.js", import.meta.url),
+  "utf8",
+);
+const browserFixtureHtml = readFileSync(
+  new URL("./fixtures/intracom-react-foundation.html", import.meta.url),
+  "utf8",
+);
+
+test("browser acceptance exercises the generated production React bundle", () => {
+  assert.match(browserFixtureSource, /ui\/generated\/intracom-react-host\.js/);
+  assert.doesNotMatch(
+    browserFixtureSource,
+    /ui\/mount\.js/,
+    "Browser acceptance must not bypass the production React bundle.",
+  );
+  assert.match(browserFixtureHtml, /ui\/generated\/intracom-react-host\.css/);
+});
+
 test("production host loads the self-contained React bundle and its stylesheet", () => {
   assert.match(intracomHostSource, /generated\/intracom-react-host\.js/);
   assert.match(intracomHostSource, /generated\/intracom-react-host\.css/);
