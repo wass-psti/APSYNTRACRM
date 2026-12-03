@@ -1,0 +1,41 @@
+name: CP-INTRACOM-UI-01 temporary formatter export
+
+on:
+  push:
+    branches: [cp-intracom-ui-01-react-foundation]
+    paths:
+      - '.github/workflows/cp-intracom-ui-01-format-export.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - name: Format and export exact source files
+        shell: bash
+        run: |
+          set -euo pipefail
+          files=(
+            frontend/apps/Intracom/ui/components.js
+            frontend/apps/Intracom/ui/IntracomApp.js
+            frontend/apps/Intracom/ui/mount.js
+            frontend/apps/Intracom/ui/styles/components.css
+            frontend/apps/Intracom/ui/styles/tokens.css
+            frontend/tests/intracom-react-foundation.test.mjs
+            frontend/tests/fixtures/intracom-react-foundation.html
+            frontend/tests/fixtures/intracom-react-foundation.js
+            scripts/cp-intracom-ui-01-browser.mjs
+          )
+          npx prettier --write "${files[@]}"
+          for file in "${files[@]}"; do
+            echo "CP_INTRACOM_FORMAT_FILE:$file"
+            base64 -w0 "$file"
+            echo
+          done
