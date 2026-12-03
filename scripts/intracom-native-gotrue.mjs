@@ -1,0 +1,118 @@
+// Real disposable GoTrue sessions and PostgREST RPCs; no production services.
+import assert from 'node:assert/strict';
+import {randomUUID,randomBytes} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {createServer} from 'node:http';
+import {readFileSync} from 'node:fs';
+import {chromium} from 'playwright';
+import {createIntracomRepository} from '../frontend/apps/Intracom/native-repository.js';
+import {WORK_MANAGEMENT_WORKSPACE_ID as w} from '../frontend/workspace-identity.js';
+const [authPort,restPort,dbName]=process.argv.slice(2);
+assert.match(authPort,/^\d{2,5}$/);assert.match(restPort,/^\d{2,5}$/);assert.match(dbName,/^cpic03a1-\d+-pg$/);
+const authBase='http://127.0.0.1:'+authPort,restBase='http://127.0.0.1:'+restPort;
+const password=randomBytes(24).toString('base64url')+'Aa1!';
+async function call(base,path,{method='GET',body,token}={}){
+ const res=await fetch(base+path,{method,headers:{Accept:'application/json',...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(12000)});
+ const raw=await res.text();let data;try{data=JSON.parse(raw);}catch{data=raw;}
+ return {status:res.status,data};
+}
+async function ready(base,path){for(let i=0;i<42;i++){try{if((await call(base,path)).status<500)return;}catch{}await new Promise(r=>setTimeout(r,350));}throw Error('Disposable service unavailable');}
+function sql(query){return execFileSync('docker',['exec',dbName,'psql','-X','-qAt','-v','ON_ERROR_STOP=1','-U','postgres','-c',query],{encoding:'utf8',timeout:12000}).trim();}
+async function login(label,department,company){
+ const email='fixture-'+randomBytes(7).toString('hex')+'@example.test';
+ assert.equal((await call(authBase,'/signup',{method:'POST',body:{email,password}})).status,200);
+ const response=await call(authBase,'/token?grant_type=password',{method:'POST',body:{email,password}});assert.equal(response.status,200);
+ const {user,access_token:token,refresh_token}=response.data;
+ assert.match(user.id,/^[a-f0-9-]{36}$/);assert.ok(token&&refresh_token);
+ const fresh=await call(authBase,'/token?grant_type=refresh_token',{method:'POST',body:{refresh_token}});assert.equal(fresh.status,200);assert.equal(fresh.data.user.id,user.id);
+ const actor={label,department,company,id:user.id,token:fresh.data.access_token};
+ assert.equal((await call(authBase,'/user',{token:actor.token})).data.id,actor.id);
+ return actor;
+}
+function repository(actor){
+ const auth={isSignedIn:true,userId:actor.id};
+ return createIntracomRepository({auth,workspaceId:w,api:{async rpc(name,args){
+   const result=await call(restBase,'/rpc/'+name,{method:'POST',body:args,token:actor.token});
+   if(result.status!==200){const err=new Error(result.data?.message||'RPC failed');err.code=result.data?.code;err.status=result.status;throw err;}
+   return result.data;
+ }}});
+}
+await ready(authBase,'/health');await ready(restBase,'/');
+const sales=await login('Sales','SALES','WASS'),eng=await login('Engineering','ENG','PSTI');
+assert.notEqual(sales.id,eng.id);assert.notEqual(sales.token,eng.token);
+sql("insert into public.workspaces values ('"+w+"'); insert into dda.department(workspace_id,id,name) values ('"+w+"','SALES','Sales and Marketing'),('"+w+"','ENG','Engineering'),('"+w+"','HR','HR and Administration'),('"+w+"','OJT_PENDING','OJT placement pending')");
+for(const a of [sales,eng]){
+ sql("insert into public.profiles values ('"+a.id+"','Fixture "+a.label+"','active'); insert into public.workspace_members values ('"+w+"','"+a.id+"',true); insert into dda.person values ('"+w+"','"+a.id+"','Fixture "+a.label+"','"+a.department+"','"+a.company+"'); insert into intracom.department_grant values ('"+w+"','"+a.id+"','"+a.department+"',true,"+(a===eng)+")");
+}
+sql("insert into intracom.group_grant values ('"+w+"','"+eng.id+"',true,true)");
+const s=repository(sales),e=repository(eng);
+const directory=await s.loadDirectory();assert.equal(directory.actor.id,sales.id);assert.deepEqual(directory.departments.map(x=>x.id).sort(),['ENG','SALES']);assert.equal((await s.listThreads()).items.length,0);
+await assert.rejects(s.loadParticipation({start:'2026-01-01',end:'2027-01-01'}),err=>err.code==='42501');
+const command={requestId:randomUUID(),action:'create',record:{departmentId:'SALES',type:'Issue',title:'Two-session issue',body:'**Persistent** fixture'}};
+const created=await s.submit(command);assert.equal(created.version,1);assert.equal((await s.submit(command)).replayed,true);
+const id=created.threadId;
+assert.equal((await e.loadThread(id)).thread.title,'Two-session issue');
+const reply={requestId:randomUUID(),threadId:id,expectedVersion:1,action:'reply',record:{body:'Cross-company engineering response'}};
+assert.equal((await e.submit(reply)).version,2);
+assert.equal((await s.loadThread(id)).replies.length,1);
+assert.equal((await e.listThreads({query:'Cross-company engineering response'})).items[0].id,id);
+const transfer={requestId:randomUUID(),threadId:id,expectedVersion:2,action:'transfer',record:{departmentId:'ENG',ownerId:eng.id}};
+assert.equal((await e.submit(transfer)).version,3);
+const close=()=>e.submit({requestId:randomUUID(),threadId:id,expectedVersion:3,action:'close',record:{outcome:'Resolved',summary:'One authoritative closure'}});
+const outcomes=await Promise.allSettled([close(),close()]);
+assert.equal(outcomes.filter(x=>x.status==='fulfilled').length,1);assert.equal(outcomes.find(x=>x.status==='rejected').reason.code,'PT409');
+assert.equal((await s.loadThread(id)).resolutions.length,1);
+assert.equal((await e.submit({requestId:randomUUID(),threadId:id,expectedVersion:4,action:'reopen',record:{reason:'Follow-up'}})).status,'Open');
+assert.equal((await e.loadToolbox()).counts.Open,1);
+const report=await e.loadParticipation({start:'2020-01-01',end:'2100-01-01'});assert.equal(report.contributors,2);
+console.log('INTRACOM_REAL_GOTRUE_TWO_SESSION_RPC_PASS');
+// Exercise the actual operational renderer with real signed RPC responses, in
+// separate browser contexts. Tokens remain server-side in this test-only proxy.
+const actors={sales,eng},originServer=createServer(async(req,res)=>{
+ try{
+   const url=new URL(req.url,'http://127.0.0.1');
+   if(url.pathname==='/'){
+     const label=url.searchParams.get('actor'),actor=actors[label];if(!actor){res.writeHead(400);res.end();return;}
+     const html='<!doctype html><html lang="en" data-aps-monday-theme="light"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><main id="host"></main><script type="module">import {createIntracomHostSync} from "/frontend/intracom-host.js"; const auth={isSignedIn:true,userId:'+JSON.stringify(actor.id)+'};const api={async rpc(name,args){const response=await fetch("/fixture-rpc/'+label+'/"+name,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(args)});const data=await response.json();if(!response.ok){const error=new Error(data.message);error.code=data.code;error.status=response.status;throw error;}return data;}};const sync=createIntracomHostSync({native:true});await sync({container:document.querySelector("#host"),auth,api,userId:auth.userId,workspaceId:'+JSON.stringify(w)+'});</script></body></html>';
+     res.writeHead(200,{'Content-Type':'text/html'});res.end(html);return;
+   }
+   const match=url.pathname.match(/^\/fixture-rpc\/(sales|eng)\/(intracom_(?:directory|list|detail|submit|toolbox|participation)_v1)$/);
+   if(match&&req.method==='POST'){let body='';for await(const chunk of req)body+=chunk;const result=await call(restBase,'/rpc/'+match[2],{method:'POST',body:JSON.parse(body),token:actors[match[1]].token});res.writeHead(result.status,{'Content-Type':'application/json'});res.end(JSON.stringify(result.data));return;}
+   if(/^\/frontend\/[a-zA-Z0-9_./-]+\.(js|css)$/.test(url.pathname)&&!url.pathname.includes('..')){res.writeHead(200,{'Content-Type':url.pathname.endsWith('.css')?'text/css':'text/javascript'});res.end(readFileSync('.'+url.pathname));return;}
+   res.writeHead(404);res.end();
+ }catch{if(!res.headersSent)res.writeHead(500);res.end('Fixture request failed');}
+});
+let browser;
+try{
+ await new Promise(r=>originServer.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+originServer.address().port;
+ browser=await chromium.launch({headless:true,...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{}),args:['--no-sandbox','--disable-dev-shm-usage']});
+ const p=await browser.newPage({viewport:{width:1440,height:900}}),q=await browser.newPage({viewport:{width:390,height:844}});const errors=[];
+ for(const page of [p,q])page.on('pageerror',err=>errors.push(err.message));
+ await p.goto(origin+'/?actor=sales');await p.getByText('Signed in as Fixture Sales').waitFor();
+ assert.equal(await p.getByText(/Demo participant|synthetic data only/).count(),0);
+ await p.getByRole('button',{name:'New Thread',exact:true}).click();
+ await p.getByLabel('Title',{exact:true}).fill('Native browser issue');
+ await p.getByLabel('Description',{exact:true}).fill('**Native** persistent browser discussion');
+ await p.getByRole('button',{name:'Publish thread'}).click();
+ await p.getByRole('heading',{name:'Native browser issue'}).waitFor();
+ assert.equal(await p.locator('.ic-formatted strong').textContent(),'Native');
+ await q.goto(origin+'/?actor=eng');await q.getByText('Signed in as Fixture Engineering').waitFor();
+ await q.getByRole('button',{name:/IC-.*Native browser issue/}).click();
+ await q.getByLabel('Reply',{exact:true}).fill('Independent mobile reply');await q.getByRole('button',{name:'Post reply'}).click();
+ await q.getByText('Independent mobile reply',{exact:true}).first().waitFor();
+ await q.getByRole('button',{name:'Refresh',exact:true}).click();
+ await q.getByRole('heading',{name:'Native browser issue'}).waitFor();
+ await p.reload();await p.getByRole('button',{name:/IC-.*Native browser issue/}).click();assert.ok(await p.getByText('Independent mobile reply',{exact:true}).first().isVisible());
+ assert.equal(await p.getByRole('button',{name:'Close thread',exact:true}).count(),0);
+ await q.getByLabel('Destination workspace').selectOption('ENG');await q.getByLabel('Destination owner').selectOption(eng.id);
+ await q.getByRole('button',{name:'Transfer thread'}).click();
+ await q.getByText(/Engineering · Topic · Normal · Open/).waitFor();
+ await q.getByLabel('Closing outcome').selectOption('Resolved');await q.getByLabel('Resolution summary').fill('Native browser resolution');
+ await q.getByRole('button',{name:'Close thread',exact:true}).click();await q.getByText('This thread is closed and read-only.').waitFor();
+ await q.getByLabel('Reopening reason').fill('Native follow-up');await q.getByRole('button',{name:'Reopen thread'}).click();await q.getByRole('button',{name:'Post reply'}).waitFor();
+ await q.getByRole('button',{name:'Daily Toolbox'}).click();await q.getByRole('button',{name:'Open · 2'}).waitFor();
+ await q.getByRole('button',{name:'Management Reports'}).click();await q.getByRole('heading',{name:'Weekly activity'}).waitFor();await q.getByText(/2 distinct contributors/).waitFor();
+ const colors=[];for(const theme of ['light','dark']){await q.evaluate(t=>document.documentElement.dataset.apsMondayTheme=t,theme);colors.push(await q.locator('.intracom h1').evaluate(el=>getComputedStyle(el).color));assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
+ assert.notEqual(colors[0],colors[1]);assert.deepEqual(errors,[]);
+ console.log('INTRACOM_REAL_GOTRUE_NATIVE_BROWSER_PASS');
+}finally{await browser?.close();await new Promise(r=>originServer.close(r));}
