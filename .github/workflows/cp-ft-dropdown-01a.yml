@@ -1,0 +1,71 @@
+name: CP-FT-DROPDOWN-01A Canonical Configuration and Request Form
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "frontend/frt-dropdown-config.js"
+      - "frontend/frt-request-wizard.js"
+      - "frontend/tests/frt-dropdown-config.test.mjs"
+      - "scripts/frt-request-wizard-dropdown-browser.mjs"
+      - "scripts/fixtures/frt-request-wizard.html"
+      - ".github/workflows/cp-ft-dropdown-01a.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "frontend/frt-dropdown-config.js"
+      - "frontend/frt-request-wizard.js"
+      - "frontend/tests/frt-dropdown-config.test.mjs"
+      - "scripts/frt-request-wizard-dropdown-browser.mjs"
+      - "scripts/fixtures/frt-request-wizard.html"
+      - ".github/workflows/cp-ft-dropdown-01a.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cp-ft-dropdown-01a-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  canonical-request-form:
+    name: Dropdown contract, full regression, Chromium and production build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Check changed JavaScript syntax
+        run: |
+          node --check frontend/frt-dropdown-config.js
+          node --check frontend/frt-request-wizard.js
+          node --check frontend/tests/frt-dropdown-config.test.mjs
+          node --check scripts/frt-request-wizard-dropdown-browser.mjs
+      - name: Run complete frontend regression suite
+        run: npm test
+      - name: Install Chromium for request-form acceptance
+        run: npx playwright install --with-deps chromium
+      - name: Run real Chromium request-form acceptance
+        env:
+          FRT_BROWSER_BASE_URL: http://127.0.0.1:5173
+        run: |
+          set -euo pipefail
+          npm run dev -- --host 127.0.0.1 > /tmp/cp-ft-dropdown-01a-vite.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true; cat /tmp/cp-ft-dropdown-01a-vite.log' EXIT
+          for attempt in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:5173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:5173/scripts/fixtures/frt-request-wizard.html >/dev/null
+          node scripts/frt-request-wizard-dropdown-browser.mjs
+      - name: Build production frontend
+        run: npm run build
