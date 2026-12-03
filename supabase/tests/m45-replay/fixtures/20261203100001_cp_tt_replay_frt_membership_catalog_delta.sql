@@ -1,4 +1,4 @@
--- CP-TT-CRM-02A.8: reconstruct the verified production FRT membership helper.
+-- CP-TT-CRM-02A.8: reconstruct the verified production FRT membership helper after all registered migrations.
 -- The production catalog uses this resolver-backed definition, which is not
 -- represented by the registered migration history. This fixture changes only
 -- the disposable replay function body and search_path; it does not alter grants,
