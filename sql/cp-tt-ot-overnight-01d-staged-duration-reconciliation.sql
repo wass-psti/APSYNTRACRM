@@ -160,7 +160,7 @@ BEGIN
  d:=pg_catalog.pg_get_functiondef('public.timetracker_ot_edit_decision(uuid,uuid,text,timestamptz,text)'::regprocedure);
  old:=$old$ IF p_decision='Approved' AND private.tt_ot_interval_conflicts(
   v_ws,v_owner,v_req.ot_date,$old$;
- replacement:=$new$ IF p_decision='Approved' AND CASE
+ replacement:=$new$ IF p_decision='Approved' AND (CASE
   WHEN v_req.ot_policy='duration-v1' AND v_req.interval_start_at IS NULL THEN
    EXISTS(SELECT 1 FROM public.timetracker_ot_requests r
     WHERE r.workspace_id=v_ws AND r.owner_id=v_owner AND r.ot_date=v_req.ot_date
@@ -175,7 +175,7 @@ BEGIN
   RAISE EXCEPTION 'Decision correction source drift'; END IF;
  d:=pg_catalog.replace(d,old,replacement);
  old:='  v_req.id) THEN';
- replacement:='  v_req.id) END THEN';
+ replacement:='  v_req.id) END) THEN';
  IF pg_catalog.cardinality(pg_catalog.string_to_array(d,old))<>2 THEN
   RAISE EXCEPTION 'Decision correction end source drift'; END IF;
  EXECUTE pg_catalog.replace(d,old,replacement);
