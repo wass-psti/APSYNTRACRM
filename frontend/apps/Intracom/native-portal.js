@@ -13,6 +13,7 @@ const fields=body=>'<div class="ic-fields">'+body+'</div>';
 const range=()=>{const end=dateInManila(),start=new Date(end+'T00:00:00Z');start.setUTCDate(start.getUTCDate()-29);return {start:start.toISOString().slice(0,10),end};};
 
 export function mountNativeIntracom(container,{auth,api,workspaceId,repository=createIntracomRepository({auth,api,workspaceId}),newId=()=>globalThis.crypto.randomUUID()}={}){
+ const signedUser=auth.userId;
  const doc=container.ownerDocument,root=doc.createElement('section'),style=doc.createElement('link');
  root.className='intracom';root.setAttribute('aria-label','INTRACOM Portal');style.rel='stylesheet';style.href=new URL('./styles.css',import.meta.url).href;container.replaceChildren(style,root);
  let disposed=false,busy=false,directory=null,page='feed',items=[],cursor=null,detail=null,toolbox=null,reports=null;
@@ -25,7 +26,7 @@ export function mountNativeIntracom(container,{auth,api,workspaceId,repository=c
  const owners=d=>people().filter(p=>p.eligibleDepartments?.includes(d));
  const mentionPeople=d=>people().filter(p=>d!=='HR'||p.hrReadable);
  const posting=()=>departments().filter(d=>d.canPost);
- const active=()=>!disposed&&auth.isSignedIn;
+ const active=()=>!disposed&&auth.isSignedIn&&auth.userId===signedUser;
  function rows(list){
    return list.length?'<div class="ic-threads">'+list.map(t=>'<article class="ic-thread"><div>'+button(t.reference+' · '+t.title,'thread',t.id)+'<p>'+esc(departmentName(t.departmentId))+' · '+esc(t.type)+' · '+esc(t.priority)+'</p>'+(t.pinned?'<span class="ic-tag">Pinned</span>':'')+(t.match?'<p class="ic-excerpt">'+esc(t.match.label)+': '+esc(t.match.excerpt)+(t.match.target?' '+button('Open matching '+t.match.label.toLowerCase(),'match',JSON.stringify([t.id,t.match.target])):'')+'</p>':'')+'</div><div><span class="ic-tag">'+esc(t.status)+'</span><p>'+esc(personName(t.ownerId))+' · '+esc(date(t.lastActivity))+'</p><p>Due: '+esc(t.targetDate||'—')+'</p><p>Next action: '+esc(t.nextAction||'—')+'</p>'+(t.waitingOn?'<p>Waiting on '+esc(t.waitingOn)+' · '+esc(t.waitingFor)+' · '+esc(date(t.waitingSince))+'</p>':'')+'</div></article>').join('')+'</div>':'<p class="ic-empty">No matching threads.</p>';
  }
@@ -36,7 +37,7 @@ export function mountNativeIntracom(container,{auth,api,workspaceId,repository=c
  function createView(){
    const available=posting(),d=available.find(x=>x.id===department)?.id||available.find(x=>x.id===actor()?.departmentId)?.id||available[0]?.id;
    if(!d)return '<h2>New Thread</h2><p>No approved posting workspace is assigned to this account.</p>';
-   return '<h2>New Thread</h2><p>Published discussions are saved to CRM.</p>'+form('create',fields(select('Type','type',TYPES,'Topic')+select('Owning workspace','departmentId',available,d)+select('Priority','priority',PRIORITIES,'Normal')+select('Owner (optional)','ownerId',owners(d),'','Unassigned')+input('Target date','targetDate','','date'))+input('Title','title','','text',true)+area('Description','body')+input('Tags (comma separated)','tags')+input('Next action','nextAction')+select('Mention participant','mentions',mentionPeople(d),'','No mention')+select('Related thread','relatedThreadId',[],'','No related thread')+input('Related thread ID (optional)','relatedId')+'<p data-native-audience>'+esc(d==='HR'?'Restricted HR workspace':'Visible to APSGroup members')+'</p>','Publish thread');
+   return '<h2>New Thread</h2><p>Published discussions are saved to CRM.</p>'+form('create',fields(select('Type','type',TYPES,'Topic')+select('Owning workspace','departmentId',available,d)+select('Priority','priority',PRIORITIES,'Normal')+select('Owner (optional)','ownerId',owners(d),'','Unassigned')+input('Target date','targetDate','','date'))+input('Title','title','','text',true)+area('Description','body')+input('Tags (comma separated)','tags')+input('Next action','nextAction')+select('Mention participant','mentions',mentionPeople(d),'','No mention')+input('Related thread ID (optional)','relatedThreadId')+'<p data-native-audience>'+esc(d==='HR'?'Restricted HR workspace':'Visible to APSGroup members')+'</p>','Publish thread');
  }
  function detailView(){
    if(!detail)return '<h2>Thread unavailable</h2>';
@@ -87,7 +88,7 @@ export function mountNativeIntracom(container,{auth,api,workspaceId,repository=c
    else if(page==='toolbox'){toolbox=await repository.loadToolbox(scope);filter={...scope,status:queue,groupOnly:true};await loadList();}
    else if(page==='reports'&&directory.canReport)reports=await repository.loadParticipation(reportFilter);
  }
- function recordFrom(fields){const r={...fields};if('mentions'in r)r.mentions=r.mentions?[r.mentions]:[];if('tags'in r)r.tags=r.tags.split(',').map(x=>x.trim()).filter(Boolean);if('relatedId'in r){r.relatedThreadId=r.relatedId;delete r.relatedId;}return r;}
+ function recordFrom(fields){const r={...fields};if('mentions'in r)r.mentions=r.mentions?[r.mentions]:[];if('tags'in r)r.tags=r.tags.split(',').map(x=>x.trim()).filter(Boolean);return r;}
  async function mutate(action,record){
    const t=action==='create'?null:detail?.thread;
    const key=JSON.stringify([action,t?.id??null,t?.version??null,record]);
@@ -108,7 +109,7 @@ export function mountNativeIntracom(container,{auth,api,workspaceId,repository=c
    if(busy||!active())return;busy=true;
    const controls=[...root.querySelectorAll('button,input,select,textarea')];controls.forEach(x=>x.disabled=true);
    try{notice='';await task();if(active()){render();if(target)[...root.querySelectorAll('[data-native-target]')].find(x=>x.dataset.nativeTarget===target)?.focus();}}
-   catch(e){if(active()){const message=e?.message||'INTRACOM request failed.';if(formElement?.isConnected)formElement.querySelector('[role=alert]').textContent=message;else{notice=message;render();}}}
+   catch(e){if(active()){const message=e?.message||'INTRACOM request failed.';if(formElement?.isConnected&&!['42501','28000','P0002'].includes(String(e?.code||'')))formElement.querySelector('[role=alert]').textContent=message;else{if(['42501','28000','P0002'].includes(String(e?.code||''))){directory=null;detail=null;items=[];cursor=null;reports=null;toolbox=null;page='feed';filter={groupOnly:true};pending=null;}notice=message;render();}}}
    finally{busy=false;controls.forEach(x=>{if(x.isConnected)x.disabled=false;});}
  }
  function click(event){
@@ -131,7 +132,7 @@ export function mountNativeIntracom(container,{auth,api,workspaceId,repository=c
  function submit(event){
    const f=event.target.closest('[data-native-form]');if(!f)return;event.preventDefault();const kind=f.dataset.nativeForm,record=recordFrom(Object.fromEntries(new FormData(f)));
    void perform(async()=>{
-     if(kind==='filter'){filter={...record,groupOnly:!record.departmentId&&feed==='All Departments'};await loadList();}
+     if(kind==='filter'){filter={...record,groupOnly:!record.departmentId&&feed==='All Departments'};if(feed==='My Department'){if(!actor()?.departmentId){items=[];cursor=null;return;}filter.departmentId=actor().departmentId;}if(feed==='Assigned to Me')filter.ownerId=actor().id;if(feed==='Closed')filter.status='Closed';await loadList();}
      else if(kind==='toolbox'){scope={departmentId:record.departmentId||null,ownerId:record.ownerId||null};await loadPage();}
      else if(kind==='report'){reportFilter={start:record.start,end:record.end,departmentId:record.departmentId||null,company:record.company||null};await loadPage();}
      else await mutate(kind,record);
