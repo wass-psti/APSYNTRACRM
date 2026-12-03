@@ -43,7 +43,7 @@ BEGIN
  IF v_status<>'Rejected' THEN RAISE EXCEPTION 'Historical overnight rejection failed'; END IF;
 
  PERFORM set_config('test.actor',v_admin::text,true);
- v_receipt:=public.timetracker_ot_submit_manual_interval(v_board,v_employee,v_day,'22:00','02:00',
+ v_receipt:=public.timetracker_ot_submit_manual_interval(v_board,v_employee2,v_day,'22:00','02:00',
   'Administrative overnight entry for completed maintenance');
  IF (v_receipt->>'durationMinutes')::integer<>240 OR v_receipt->>'otPolicy'<>'manual-duration-v1' THEN
   RAISE EXCEPTION 'Manual overnight submission receipt mismatch'; END IF;
