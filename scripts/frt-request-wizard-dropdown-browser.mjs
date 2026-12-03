@@ -67,7 +67,7 @@ try {
   );
   assert.match(
     await page.locator("[data-frt-fund-source-preview]").textContent(),
-    /Watchdog Automation Sales & Services lends to PLC Systems Technik, Inc\./,
+    /Lender: WASS .*Borrower: PSTI \(PLC Systems Technik, Inc\.\)/,
   );
 
   await page.locator('[name="companyCode"]').selectOption("WASS");
