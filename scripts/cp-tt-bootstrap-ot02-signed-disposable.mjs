@@ -104,12 +104,14 @@ function assertDatabase(id,status,decider,submitter=null){
 await ready();
 const bootstrap=await actor('bootstrap');
 const worker=await actor('worker');
+const worker2=await actor('worker2');
 const admin=await actor('system-admin');
 const hr=await actor('hr');
 const ojt=await actor('ojt');
-assert.equal(new Set([bootstrap.id,worker.id,admin.id,hr.id,ojt.id]).size,5);
+assert.equal(new Set([bootstrap.id,worker.id,worker2.id,admin.id,hr.id,ojt.id]).size,6);
 link(bootstrap,'Bootstrap',true);
 link(worker,'Worker');
+link(worker2,'Worker Two');
 link(admin,'System Admin',false,true);
 assert.equal(sql(`SELECT role FROM public.module_role_assignments WHERE user_id='${admin.id}' AND module_id='time-tracker'`),'System Admin','manual OT actor must hold the actual module role');
 link(hr,'HR',false,false,'HR');
@@ -139,6 +141,32 @@ const durationRequest=receipt(await rpc(worker,'timetracker_ot_submit_duration',
 }),'employee duration OT submission');
 assert.equal(durationRequest.otPolicy,'duration-v1');
 assert.equal(durationRequest.durationMinutes,180);
+
+const overnightDate=shiftDay(date,-1);
+const overnightStart=new Date(Date.parse(overnightDate+'T22:00:00Z')-28800000).toISOString();
+const overnightEnd=new Date(Date.parse(date+'T02:00:00Z')-28800000).toISOString();
+const overnightEmployeeRequest=receipt(await rpc(worker,'timetracker_ot_submit_interval',{
+ p_board_id:board,p_date:overnightDate,p_start_time:'22:00',p_end_time:'02:00',
+ p_reason:'Overnight maintenance and service completion across midnight'
+}),'signed employee overnight interval submission');
+assert.equal(overnightEmployeeRequest.otPolicy,'duration-v1');
+assert.equal(overnightEmployeeRequest.durationMinutes,240);
+assert.equal(Date.parse(overnightEmployeeRequest.intervalStartAt),Date.parse(overnightStart));
+assert.equal(Date.parse(overnightEmployeeRequest.intervalEndAt),Date.parse(overnightEnd));
+const overnightManualRequest=receipt(await rpc(admin,'timetracker_ot_submit_manual_interval',{
+ p_board_id:board,p_owner_id:worker2.id,p_date:overnightDate,p_start_time:'22:00',p_end_time:'02:00',
+ p_reason:'Administrative overnight maintenance entry for employee'
+}),'signed administrative overnight interval submission');
+assert.equal(overnightManualRequest.otPolicy,'manual-duration-v1');
+assert.equal(overnightManualRequest.durationMinutes,240);
+assert.equal(Date.parse(overnightManualRequest.intervalStartAt),Date.parse(overnightStart));
+assert.equal(Date.parse(overnightManualRequest.intervalEndAt),Date.parse(overnightEnd));
+const overnightApproval=receipt(await rpc(hr,'timetracker_ot_decide_duration',{
+ p_board_id:board,p_request_id:overnightEmployeeRequest.id,p_decision:'Approved'
+}),'HR approves signed overnight employee request');
+assert.equal(overnightApproval.status,'Approved');
+console.log('SIGNED_GOTRUE_EMPLOYEE_AND_ADMIN_OVERNIGHT_INTERVAL_SUBMISSION_PASS');
+
 const bootstrapDurationRequest=receipt(await rpc(bootstrap,'timetracker_ot_submit_duration',{
  p_board_id:board,p_date:date,p_duration_minutes:90,
  p_reason:'Additional engineering work for Bootstrap Administrator self-review'
@@ -282,7 +310,7 @@ const manualRemoved=receipt(await withdraw(admin,manual.id),'manual creator with
 assert.equal(manualRemoved.withdrawnBy,admin.id);
 assert.equal(sql(`SELECT event||'|'||actor_id::text FROM public.timetracker_ot_audit WHERE request_id='${manual.id}' ORDER BY event_id`),
  `submitted|${admin.id}\nwithdrawn|${admin.id}`);
-const manualDate=shiftDay(date,-1);
+const manualDate=shiftDay(date,-2);
 const bootstrapManualDurationRequest=receipt(await rpc(admin,'timetracker_ot_submit_manual_duration',{
  p_board_id:board,p_owner_id:bootstrap.id,p_date:shiftDay(date,-3),p_duration_minutes:90,
  p_reason:'Historical work entered for Bootstrap Administrator self-review'
@@ -336,7 +364,7 @@ assert.ok(!ojtManualSnapshot.rows.some(row=>row.id===manualDuration.id),
 assert.equal(sql(`SELECT (start_time IS NULL)::text||'|'||(end_time IS NULL)::text||'|'||duration_minutes::text||'|'||ot_policy FROM public.timetracker_ot_requests WHERE id='${manualDuration.id}'`),
  'true|true|150|manual-duration-v1');
 const platformManualDuration=receipt(await rpc(bootstrap,'timetracker_ot_submit_manual_duration',{
- p_board_id:board,p_owner_id:worker.id,p_date:shiftDay(date,-2),p_duration_minutes:90,
+ p_board_id:board,p_owner_id:worker.id,p_date:shiftDay(date,-3),p_duration_minutes:90,
  p_reason:'Historical maintenance work entered by a platform Admin'
 }),'platform Admin manual duration OT entry');
 assert.equal(platformManualDuration.otPolicy,'manual-duration-v1');
@@ -384,10 +412,11 @@ if(process.env.CP_TT_OT03_BROWSER==='1'){
   p_reason:'Historical employee work for Bootstrap Administrator browser review'
  }),'Bootstrap browser other-employee manual-duration fixture');
  const {runSignedOtBrowserAcceptance}=await import('./cp-tt-bootstrap-ot03-browser.mjs');
- await runSignedOtBrowserAcceptance({restUrl:rest,bootstrap,worker,hr,board,selfPending,workerPending,
+ await runSignedOtBrowserAcceptance({restUrl:rest,bootstrap,worker,admin,hr,board,selfPending,workerPending,
   durationRequest,hrOwnRequest,bootstrapDurationRequest:bootstrapBrowserDurationRequest,
   bootstrapManualDurationRequest:bootstrapBrowserManualDurationRequest,
-  bootstrapOtherManualDurationRequest:bootstrapBrowserOtherManualRequest});
+  bootstrapOtherManualDurationRequest:bootstrapBrowserOtherManualRequest,
+  overnightEmployeeRequest,overnightManualRequest,overnightDate,overnightStart,overnightEnd,worker2});
  assertDatabase(bootstrapBrowserDurationRequest.id,'Approved',bootstrap.id);
  assertDatabase(bootstrapBrowserManualDurationRequest.id,'Rejected',bootstrap.id,admin.id);
  assertDatabase(bootstrapBrowserOtherManualRequest.id,'Approved',bootstrap.id,admin.id);

@@ -10,6 +10,7 @@ DECLARE
  v_workspace uuid:='10000000-0000-4000-8000-000000000020';
  v_day date:=(clock_timestamp() AT TIME ZONE 'Asia/Manila')::date-1;
  v_receipt jsonb; v_snapshot jsonb; v_id uuid; v_start timestamptz; v_end timestamptz; v_status text;
+ v_today date; v_now timestamptz; v_start_time time; v_end_time time;
 BEGIN
  INSERT INTO public.profiles(id,status) VALUES(v_employee,'active'),(v_employee2,'active');
  INSERT INTO public.workspace_members(user_id,workspace_id,active)
@@ -56,7 +57,40 @@ BEGIN
   RAISE EXCEPTION 'Manual overnight submission receipt mismatch'; END IF;
  IF (v_receipt->>'intervalEndAt')::timestamptz<=(v_receipt->>'intervalStartAt')::timestamptz THEN
   RAISE EXCEPTION 'Manual overnight interval did not cross midnight'; END IF;
- RAISE NOTICE 'PASS: employee overnight submit/approve/reject and manual overnight submit';
+ -- Current Philippine date is accepted only for a completed interval.
+ v_now:=pg_catalog.clock_timestamp();
+ v_today:=(v_now AT TIME ZONE 'Asia/Manila')::date;
+ IF (v_now AT TIME ZONE 'Asia/Manila')::time>=time '01:00' THEN
+  v_end_time:=date_trunc('hour',(v_now AT TIME ZONE 'Asia/Manila')-interval '30 minutes')::time
+   + (floor(extract(minute FROM (v_now AT TIME ZONE 'Asia/Manila')-interval '30 minutes')/30)*interval '30 minutes');
+  v_start_time:=v_end_time-interval '30 minutes';
+  IF v_start_time>=time '00:00' AND v_end_time>v_start_time THEN
+   v_receipt:=public.timetracker_ot_submit_manual_interval(v_board,v_employee,v_today,v_start_time,v_end_time,
+    'Completed current-day administrative overtime acceptance');
+   IF (v_receipt->>'durationMinutes')::integer<>30 OR v_receipt->>'otPolicy'<>'manual-duration-v1' THEN
+    RAISE EXCEPTION 'Completed current-day administrative interval was not accepted as 30 minutes'; END IF;
+   SELECT ot_date,interval_start_at,interval_end_at INTO v_day,v_start,v_end
+    FROM public.timetracker_ot_requests WHERE id=(v_receipt->>'id')::uuid;
+   IF v_day<>v_today OR (v_start AT TIME ZONE 'Asia/Manila')::date<>v_today OR
+      (v_end AT TIME ZONE 'Asia/Manila')::date<>v_today OR v_end>v_now OR
+      extract(epoch FROM v_end-v_start)/60<>30 THEN
+    RAISE EXCEPTION 'Current-day administrative entry did not retain the elapsed Philippine work date'; END IF;
+  END IF;
+ ELSE
+  RAISE NOTICE 'SKIP current-day completed-interval success case: disposable PostgreSQL clock is within the first hour of Philippine day';
+ END IF;
+
+ -- The same current-day RPC must reject an interval whose ending instant is still in the future.
+ v_start_time:=((v_now AT TIME ZONE 'Asia/Manila')::time+interval '30 minutes')::time;
+ v_end_time:=((v_now AT TIME ZONE 'Asia/Manila')::time+interval '90 minutes')::time;
+ BEGIN
+  PERFORM public.timetracker_ot_submit_manual_interval(v_board,v_employee2,v_today,v_start_time,v_end_time,
+   'Future current-day administrative interval must be rejected');
+  RAISE EXCEPTION 'Future current-day administrative interval was unexpectedly accepted';
+ EXCEPTION WHEN SQLSTATE '22023' THEN
+  IF SQLERRM NOT LIKE 'Manual overtime interval must have elapsed%' THEN RAISE; END IF;
+ END;
+ RAISE NOTICE 'PASS: employee overnight submit/approve/reject, manual overnight submit and current-day completion';
 END
 $test$;
 ROLLBACK;

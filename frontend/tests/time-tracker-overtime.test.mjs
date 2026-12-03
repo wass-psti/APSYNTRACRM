@@ -47,7 +47,20 @@ test('manual OT accepts historical dates using duration only',()=>{
   reason:'Emergency preparation overtime entered by an administrator'};
  assert.equal(validateManualDurationOvertimeDraft(past,directory,now).valid,true);
  assert.equal(validateManualDurationOvertimeDraft({...past,date:'2026-11-02'},directory,now).valid,false);
+ const currentDay=validateManualDurationOvertimeDraft({...past,date:'2026-11-02',start:'00:00',end:'02:00'},directory,now);
+ assert.equal(currentDay.valid,true,'completed current-day interval is accepted');
+ assert.equal(currentDay.durationMinutes,120);
+ assert.equal(currentDay.date,'2026-11-02','original current-day work date is retained');
+ assert.equal(validateManualDurationOvertimeDraft({...past,date:'2026-11-02',start:'15:00',end:'17:00'},directory,now).valid,false,
+  'current-day interval ending in the future is rejected');
+ assert.equal(validateManualDurationOvertimeDraft({...past,date:'2026-11-02',durationMinutes:120},directory,now).valid,false,
+  'current-day filing must include interval times to verify elapsed completion');
  assert.equal(validateManualDurationOvertimeDraft({...past,date:'2026-11-03'},directory,now).valid,false);
+ const manualHtml=renderTimeTrackerOvertime({requests:[],access:{manualOtManager:true,
+  otContractActive:true,durationOtContractActive:true,overviewDirectory:[{id:worker,status:'active'}]},
+  now,modalOpen:'manual'});
+ assert.match(manualHtml,/id="tt-ot-manual-date" type="date" required max="2026-11-02"/,
+  'administrative date picker includes the current Philippine date');
  assert.equal(validateManualDurationOvertimeDraft({...past,durationMinutes:29},directory,now).valid,false);
  assert.equal(validateManualDurationOvertimeDraft({...past,durationMinutes:45},directory,now).valid,false);
  assert.equal(validateManualDurationOvertimeDraft({...past,durationMinutes:361},directory,now).valid,false);

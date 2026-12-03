@@ -1,8 +1,8 @@
 -- CP-TT-CRM-02A.8 disposable FRT grant-state reconciliation.
--- The live production catalog has zero direct anon/authenticated privileges
--- on public.frt_* tables. A fresh local Supabase instance applies broader
--- default ACLs when those historical tables are created. Reproduce the
--- verified production table ACL state before the CP-FRT-SEC10 CI07 preflight.
+-- The live production catalog has no direct CRUD privileges for anon/authenticated
+-- on public.frt_* tables. It retains the default non-CRUD Dxtm ACL entries
+-- (TRUNCATE, REFERENCES, TRIGGER). Preserve those entries while removing only
+-- direct SELECT/INSERT/UPDATE/DELETE grants in the disposable replay.
 DO $fixture$
 DECLARE
   v_table record;
@@ -32,7 +32,7 @@ BEGIN
       AND c.relkind IN ('r', 'p')
   LOOP
     EXECUTE format(
-      'REVOKE ALL PRIVILEGES ON TABLE %s FROM anon, authenticated',
+      'REVOKE SELECT, INSERT, UPDATE, DELETE ON TABLE %s FROM anon, authenticated',
       v_table.table_name
     );
   END LOOP;
@@ -56,7 +56,7 @@ BEGIN
 
   IF v_granted_tables <> 0 THEN
     RAISE EXCEPTION
-      'FRT disposable ACL reconciliation left % tables with direct API-role grants',
+      'FRT disposable ACL reconciliation left % tables with direct API-role CRUD grants',
       v_granted_tables;
   END IF;
 END;

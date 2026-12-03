@@ -75,6 +75,10 @@ BEGIN
     RAISE EXCEPTION 'CP-DB-CPU-12 replay fixture found an unexpected missing pre-existing policy';
   END IF;
 
+  IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname='watchdog_board') THEN
+    RAISE EXCEPTION 'CP-DB-CPU-12 replay fixture requires watchdog_board schema to be absent before reconstruction';
+  END IF;
+
   IF NOT v_role_exists THEN
     EXECUTE 'CREATE ROLE watchdog_board_runtime NOLOGIN NOINHERIT';
   END IF;
@@ -85,7 +89,7 @@ $policy_fixture_preflight$;
 -- live production catalog. Only DDL/ACL metadata is reproduced; no row data is
 -- copied. This is required because watchdog_board is outside registered M45
 -- migrations but remains part of the certified nine-schema object inventory.
-CREATE SEQUENCE watchdog_board."audit_events_id_seq" AS bigint INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1 NO CYCLE;
+CREATE SCHEMA watchdog_board AUTHORIZATION postgres;
 CREATE TABLE watchdog_board."attachments" (
   "id" uuid NOT NULL,
   "workspace_id" uuid NOT NULL,
@@ -209,14 +213,12 @@ ALTER TABLE watchdog_board."attachments" ADD CONSTRAINT "attachments_board_id_ch
 ALTER TABLE watchdog_board."attachments" ADD CONSTRAINT "attachments_object_key_key" UNIQUE (object_key);
 ALTER TABLE watchdog_board."attachments" ADD CONSTRAINT "attachments_pkey" PRIMARY KEY (id);
 ALTER TABLE watchdog_board."attachments" ADD CONSTRAINT "attachments_size_bytes_check" CHECK (size_bytes > 0 AND size_bytes <= 10485760);
-ALTER TABLE watchdog_board."attachments" ADD CONSTRAINT "attachments_workspace_id_board_id_item_id_fkey" FOREIGN KEY (workspace_id, board_id, item_id) REFERENCES watchdog_board.items(workspace_id, board_id, id);
 ALTER TABLE watchdog_board."audit_events" ADD CONSTRAINT "audit_events_pkey" PRIMARY KEY (id);
 ALTER TABLE watchdog_board."inventory_loans" ADD CONSTRAINT "inventory_loans_check" CHECK (returned_quantity >= 0 AND returned_quantity <= quantity);
 ALTER TABLE watchdog_board."inventory_loans" ADD CONSTRAINT "inventory_loans_pkey" PRIMARY KEY (id);
 ALTER TABLE watchdog_board."inventory_loans" ADD CONSTRAINT "inventory_loans_quantity_check" CHECK (quantity > 0);
 ALTER TABLE watchdog_board."inventory_loans" ADD CONSTRAINT "inventory_loans_workspace_id_id_key" UNIQUE (workspace_id, id);
 ALTER TABLE watchdog_board."inventory_loans" ADD CONSTRAINT "inventory_loans_workspace_id_source_system_source_record_id_key" UNIQUE (workspace_id, source_system, source_record_id);
-ALTER TABLE watchdog_board."inventory_loans" ADD CONSTRAINT "inventory_loans_workspace_id_tool_id_fkey" FOREIGN KEY (workspace_id, tool_id) REFERENCES watchdog_board.inventory_tools(workspace_id, id);
 ALTER TABLE watchdog_board."inventory_tools" ADD CONSTRAINT "inventory_tools_borrowed_quantity_check" CHECK (borrowed_quantity >= 0);
 ALTER TABLE watchdog_board."inventory_tools" ADD CONSTRAINT "inventory_tools_check" CHECK (borrowed_quantity IS NULL OR stock_quantity IS NULL OR borrowed_quantity <= stock_quantity);
 ALTER TABLE watchdog_board."inventory_tools" ADD CONSTRAINT "inventory_tools_pkey" PRIMARY KEY (id);
@@ -249,7 +251,6 @@ ALTER TABLE watchdog_board."toolbox_legacy_relations" ADD CONSTRAINT "toolbox_le
 ALTER TABLE watchdog_board."toolbox_legacy_relations" ADD CONSTRAINT "toolbox_legacy_relations_source_payload_sha256_check" CHECK (source_payload_sha256 ~ '^[a-f0-9]{64}$'::text);
 ALTER TABLE watchdog_board."toolbox_legacy_relations" ADD CONSTRAINT "toolbox_legacy_relations_source_record_id_check" CHECK (length(source_record_id) >= 1 AND length(source_record_id) <= 128);
 ALTER TABLE watchdog_board."toolbox_legacy_relations" ADD CONSTRAINT "toolbox_legacy_relations_source_system_check" CHECK (source_system = 'toolbox-issues'::text);
-ALTER TABLE watchdog_board."toolbox_legacy_relations" ADD CONSTRAINT "toolbox_legacy_relations_workspace_id_board_id_issue_id_fkey" FOREIGN KEY (workspace_id, board_id, issue_id) REFERENCES watchdog_board.items(workspace_id, board_id, id);
 ALTER TABLE watchdog_board."toolbox_subitems" ADD CONSTRAINT "toolbox_subitems_check" CHECK (source_system IS NULL AND source_record_id IS NULL AND source_payload_sha256 IS NULL OR source_system = 'toolbox-issues'::text AND source_record_id IS NOT NULL AND source_payload_sha256 IS NOT NULL);
 ALTER TABLE watchdog_board."toolbox_subitems" ADD CONSTRAINT "toolbox_subitems_fields_check" CHECK (jsonb_typeof(fields) = 'object'::text);
 ALTER TABLE watchdog_board."toolbox_subitems" ADD CONSTRAINT "toolbox_subitems_pkey" PRIMARY KEY (id);
@@ -258,20 +259,24 @@ ALTER TABLE watchdog_board."toolbox_subitems" ADD CONSTRAINT "toolbox_subitems_s
 ALTER TABLE watchdog_board."toolbox_subitems" ADD CONSTRAINT "toolbox_subitems_title_check" CHECK (length(title) >= 1 AND length(title) <= 250);
 ALTER TABLE watchdog_board."toolbox_subitems" ADD CONSTRAINT "toolbox_subitems_version_check" CHECK (version > 0);
 ALTER TABLE watchdog_board."toolbox_subitems" ADD CONSTRAINT "toolbox_subitems_workspace_id_id_key" UNIQUE (workspace_id, id);
-ALTER TABLE watchdog_board."toolbox_subitems" ADD CONSTRAINT "toolbox_subitems_workspace_id_issue_id_fkey" FOREIGN KEY (workspace_id, issue_id) REFERENCES watchdog_board.items(workspace_id, id);
 ALTER TABLE watchdog_board."toolbox_subitems" ADD CONSTRAINT "toolbox_subitems_workspace_id_issue_id_source_system_source_key" UNIQUE (workspace_id, issue_id, source_system, source_record_id);
 ALTER TABLE watchdog_board."toolbox_updates" ADD CONSTRAINT "toolbox_updates_check" CHECK (source_system IS NULL AND source_record_id IS NULL AND source_payload_sha256 IS NULL OR source_system = 'toolbox-issues'::text AND source_record_id IS NOT NULL AND source_payload_sha256 IS NOT NULL);
 ALTER TABLE watchdog_board."toolbox_updates" ADD CONSTRAINT "toolbox_updates_message_check" CHECK (length(message) >= 1 AND length(message) <= 5000);
 ALTER TABLE watchdog_board."toolbox_updates" ADD CONSTRAINT "toolbox_updates_pkey" PRIMARY KEY (id);
 ALTER TABLE watchdog_board."toolbox_updates" ADD CONSTRAINT "toolbox_updates_source_payload_sha256_check" CHECK (source_payload_sha256 IS NULL OR source_payload_sha256 ~ '^[a-f0-9]{64}$'::text);
-ALTER TABLE watchdog_board."toolbox_updates" ADD CONSTRAINT "toolbox_updates_workspace_id_issue_id_fkey" FOREIGN KEY (workspace_id, issue_id) REFERENCES watchdog_board.items(workspace_id, id);
 ALTER TABLE watchdog_board."toolbox_updates" ADD CONSTRAINT "toolbox_updates_workspace_id_issue_id_source_system_source__key" UNIQUE (workspace_id, issue_id, source_system, source_record_id);
+
+-- Add foreign keys only after every referenced composite unique key exists.
+ALTER TABLE watchdog_board."attachments" ADD CONSTRAINT "attachments_workspace_id_board_id_item_id_fkey" FOREIGN KEY (workspace_id, board_id, item_id) REFERENCES watchdog_board.items(workspace_id, board_id, id);
+ALTER TABLE watchdog_board."inventory_loans" ADD CONSTRAINT "inventory_loans_workspace_id_tool_id_fkey" FOREIGN KEY (workspace_id, tool_id) REFERENCES watchdog_board.inventory_tools(workspace_id, id);
+ALTER TABLE watchdog_board."toolbox_legacy_relations" ADD CONSTRAINT "toolbox_legacy_relations_workspace_id_board_id_issue_id_fkey" FOREIGN KEY (workspace_id, board_id, issue_id) REFERENCES watchdog_board.items(workspace_id, board_id, id);
+ALTER TABLE watchdog_board."toolbox_subitems" ADD CONSTRAINT "toolbox_subitems_workspace_id_issue_id_fkey" FOREIGN KEY (workspace_id, issue_id) REFERENCES watchdog_board.items(workspace_id, id);
+ALTER TABLE watchdog_board."toolbox_updates" ADD CONSTRAINT "toolbox_updates_workspace_id_issue_id_fkey" FOREIGN KEY (workspace_id, issue_id) REFERENCES watchdog_board.items(workspace_id, id);
 CREATE INDEX cp161_audit_item ON watchdog_board.audit_events USING btree (workspace_id, board_id, item_id, id DESC);
 CREATE INDEX cp161_items_list ON watchdog_board.items USING btree (workspace_id, board_id, id) WHERE (archived_at IS NULL);
 CREATE INDEX cp1612e_relations_issue ON watchdog_board.toolbox_legacy_relations USING btree (workspace_id, board_id, issue_id, kind);
 CREATE INDEX cp1612f_subitems_issue ON watchdog_board.toolbox_subitems USING btree (workspace_id, issue_id, created_at, id) WHERE (archived_at IS NULL);
 CREATE INDEX cp1612f_updates_issue ON watchdog_board.toolbox_updates USING btree (workspace_id, issue_id, created_at DESC, id DESC);
-ALTER SEQUENCE watchdog_board."audit_events_id_seq" OWNED BY watchdog_board."audit_events"."id";
 REVOKE ALL ON SEQUENCE watchdog_board."audit_events_id_seq" FROM PUBLIC, anon, authenticated, service_role, watchdog_board_runtime, postgres;
 GRANT USAGE ON SEQUENCE watchdog_board."audit_events_id_seq" TO postgres;
 ALTER TABLE watchdog_board."attachments" ENABLE ROW LEVEL SECURITY;
