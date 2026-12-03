@@ -99,10 +99,11 @@ BEGIN
  -- A duration-only request has no verifiable interval and continues to block
  -- additional requests on its own work date.
  INSERT INTO public.timetracker_ot_requests
-  (workspace_id,owner_id,ot_date,duration_minutes,reason,status,submitted_by,
-   submission_source,ot_policy)
- VALUES(v_workspace,v_employee2,v_day,120,'Duration-only legacy request retained for compatibility',
-  'Submitted',v_admin,'manual_admin','manual-duration-v1')
+  (workspace_id,owner_id,ot_date,start_time,end_time,duration_minutes,reason,status,
+   submitted_by,submission_source,ot_policy,attendance_record_id,attendance_clock_in_at,
+   interval_start_at,interval_end_at)
+ VALUES(v_workspace,v_employee2,v_day,NULL,NULL,120,'Duration-only request retained for compatibility',
+  'Submitted',v_employee2,'employee','duration-v1',NULL,NULL,NULL,NULL)
  RETURNING id INTO v_duration;
  IF NOT private.tt_ot_interval_conflicts(v_workspace,v_employee2,v_day,
    (v_day+time '18:00') AT TIME ZONE 'Asia/Manila',
