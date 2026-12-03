@@ -13,6 +13,7 @@ const intracomHostSource = readFileSync(
 );
 
 const appSource = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+const portalSource = readFileSync(new URL("../apps/Intracom/portal.js", import.meta.url), "utf8");
 const indexHtml = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
 
 const browserFixtureSource = readFileSync(
@@ -70,6 +71,8 @@ test("INTRACOM production assets use a new cache version", () => {
     intracomHostSource,
     /REACT_STYLESHEET_VERSION = "cp-intracom-ui-02a-20261203"/,
   );
+  assert.ok(intracomHostSource.includes('DEMO_RENDERER_VERSION = "cp-intracom-ui-02a-20261203"'));
+  assert.ok(portalSource.includes("./storage.js?v=cp-intracom-ui-02a-20261203"));
 });
 
 function makeContainer() {
