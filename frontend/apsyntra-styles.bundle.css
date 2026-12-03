@@ -15610,6 +15610,13 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-refer
  #app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-date small{min-height:26px;padding:5px 8px;font-size:11px}
 }
 
+/* CP-TT-OT-EXACT-01: exact Hours + Minutes overtime entry. */
+.tt-ot-duration-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tt-ot-duration-fields label{display:grid;gap:6px;min-width:0}
+.tt-ot-duration-fields input{width:100%;min-width:0}
+.tt-ot-duration-field{display:grid;gap:6px}
+.tt-ot-duration-field>span{font-weight:600}
+
 /* frontend/time-tracker-my-hours-command.css */
 /* CP-TT-HOURS-VIS01: Personal My Hours presentation only.
  * Signed self-only data and original 45h credit policy are unchanged.

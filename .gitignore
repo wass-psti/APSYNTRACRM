@@ -7,3 +7,5 @@ frontend/vendor/*
 !frontend/vendor/supabase-auth.js
 /.cloudflare-build/
 /.github-pages-build/
+
+frontend/apps/Intracom/ui/generated/

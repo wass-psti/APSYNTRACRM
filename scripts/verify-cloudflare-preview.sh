@@ -45,6 +45,17 @@ same_asset /APSYNTRACRM/frontend/fueltrans/storage-client.js frontend/fueltrans/
 same_asset /APSYNTRACRM/frontend/fueltrans-lazy.js frontend/fueltrans-lazy.js 200
 same_asset /APSYNTRACRM/frontend/startup-guard.js frontend/startup-guard.js 200
 same_asset /APSYNTRACRM/frontend/apsyntra-styles.bundle.css frontend/apsyntra-styles.bundle.css 200
+same_asset /APSYNTRACRM/frontend/apps/Intracom/ui/generated/intracom-react-host.js frontend/apps/Intracom/ui/generated/intracom-react-host.js 200
+same_asset /APSYNTRACRM/frontend/apps/Intracom/ui/generated/intracom-react-host.css frontend/apps/Intracom/ui/generated/intracom-react-host.css 200
+same_asset /APSYNTRACRM/frontend/intracom-host.js frontend/intracom-host.js 200
+same_asset /APSYNTRACRM/frontend/workspace-identity.js frontend/workspace-identity.js 200
+same_asset /APSYNTRACRM/frontend/apps/Intracom/portal.js frontend/apps/Intracom/portal.js 200
+same_asset /APSYNTRACRM/frontend/apps/Intracom/domain.js frontend/apps/Intracom/domain.js 200
+same_asset /APSYNTRACRM/frontend/apps/Intracom/fixtures.js frontend/apps/Intracom/fixtures.js 200
+same_asset /APSYNTRACRM/frontend/apps/Intracom/notifications.js frontend/apps/Intracom/notifications.js 200
+same_asset /APSYNTRACRM/frontend/apps/Intracom/storage.js frontend/apps/Intracom/storage.js 200
+same_asset /APSYNTRACRM/frontend/apps/Intracom/presentation.js frontend/apps/Intracom/presentation.js 200
+same_asset /APSYNTRACRM/frontend/apps/Intracom/styles.css frontend/apps/Intracom/styles.css 200
 same_asset /APSYNTRACRM/frontend/vendor/supabase-auth.js frontend/vendor/supabase-auth.js 200
 same_asset /APSYNTRACRM/frontend/vendor/frt-pdf-engine.js frontend/vendor/frt-pdf-engine.js 200
 same_asset /APSYNTRACRM/paseo/ paseo/index.html 200

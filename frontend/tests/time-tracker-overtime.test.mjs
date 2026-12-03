@@ -41,22 +41,27 @@ test('duration and reason enforce same-day maximum six-hour contract',()=>{
  assert.equal(validateOvertimeDraft({date:'2026-11-02',start:'18:00',
   end:'20:00',reason:'too short'},now).valid,false);
 });
-test('manual OT accepts historical dates using requested duration only',()=>{
+test('manual OT has no cutoff: past dates, today and the next 7 days, duration only',()=>{
  const directory=[{id:worker,status:'active',display_name:'Worker One'}];
  const past={employeeId:worker,date:'2026-11-01',durationMinutes:120,
   reason:'Emergency preparation overtime entered by an administrator'};
  assert.equal(validateManualDurationOvertimeDraft(past,directory,now).valid,true);
- assert.equal(validateManualDurationOvertimeDraft({...past,date:'2026-11-02'},directory,now).valid,false,
-  'manual duration entries must be historical');
- assert.equal(validateManualDurationOvertimeDraft({...past,date:'2026-11-03'},directory,now).valid,false);
- for(const durationMinutes of [29,45,361,30.5,'180'])
+ assert.equal(validateManualDurationOvertimeDraft({...past,date:'2026-11-02'},directory,now).valid,true,
+  'an administrator can file overtime for today');
+ assert.equal(validateManualDurationOvertimeDraft({...past,date:'2026-11-09'},directory,now).valid,true);
+ assert.equal(validateManualDurationOvertimeDraft({...past,date:'2026-11-10'},directory,now).valid,false);
+ for(const durationMinutes of [0,481,30.5,'180'])
   assert.equal(validateManualDurationOvertimeDraft({...past,durationMinutes},directory,now).valid,false);
+ for(const durationMinutes of [1,45,390,480])
+  assert.equal(validateManualDurationOvertimeDraft({...past,durationMinutes},directory,now).valid,true);
  assert.equal(validateManualDurationOvertimeDraft({...past,employeeId:'not-in-directory'},directory,now).valid,false);
  const manualHtml=renderTimeTrackerOvertime({requests:[],access:{manualOtManager:true,
   otContractActive:true,durationOtContractActive:true,overviewDirectory:directory},
   now,modalOpen:'manual'});
- assert.match(manualHtml,/id="tt-ot-manual-date" type="date" required max="2026-11-01"/);
- assert.match(manualHtml,/id="tt-ot-manual-duration-hours" type="number" min="0\.5" max="6" step="0\.5" required/);
+ assert.match(manualHtml,/id="tt-ot-manual-date" type="date" required max="2026-11-09"/);
+ assert.match(manualHtml,/Any past Philippine work date, today, or up to 7 days ahead/);
+ assert.match(manualHtml,/id="tt-ot-manual-duration-hours" name="durationHours" type="number" inputmode="numeric" min="0" max="8" step="1" required/);
+ assert.match(manualHtml,/id="tt-ot-manual-duration-minutes" name="durationMinutes" type="number" inputmode="numeric" min="0" max="59" step="1"/);
  assert.match(manualHtml,/Worker One/);
  assert.doesNotMatch(manualHtml,/tt-ot-manual-start|tt-ot-manual-end|Overtime starts|Overtime ends/);
 });
@@ -382,9 +387,11 @@ test('employee OT filing collects date, requested hours and reason only',()=>{
  });
  assert.match(html,/id="tt-ot-date"/);
  assert.match(html,/id="tt-ot-duration-hours"/);
- assert.match(html,/min="0\.5" max="6" step="0\.5"/);
- assert.match(html,/min="2026-11-02"/);
+ assert.match(html,/id="tt-ot-duration-hours"[^>]*min="0" max="8" step="1"/);
+ assert.match(html,/id="tt-ot-duration-minutes"[^>]*min="0" max="59" step="1"/);
+ assert.match(html,/min="2026-10-03"/);
  assert.match(html,/max="2026-11-09"/);
+ assert.match(html,/You can file before, during or after your shift/);
  assert.doesNotMatch(html,/tt-ot-start|tt-ot-end|Overtime starts|Overtime ends/);
  assert.match(html,/data-tt-ot-duration-progress/);
  assert.match(html,/authorized OT approval queue for System Admin, Admin, or HR review/);
@@ -411,24 +418,26 @@ test('OT duration preview updates hours, progress, reason count and inline valid
  assert.equal(nodes['[data-tt-ot-duration-value]'].textContent,'2 hr 00 min');
  assert.equal(nodes['[data-tt-ot-duration-progress]'].value,120);
  assert.equal(nodes['[data-tt-ot-duration-message]'].textContent,
-  '4 hr 00 min remaining within the 6-hour maximum.');
+  '6 hr 00 min remaining within the 8-hour maximum.');
  assert.equal(nodes['[data-tt-ot-reason-count]'].textContent,'26 / 500');
  assert.equal(nodes['#tt-ot-duration-hours'].validationMessage,'');
  assert.equal(nodes['#tt-ot-reason'].validationMessage,'');
  nodes['#tt-ot-duration-hours'].value='1.25';
+ nodes['#tt-ot-duration-minutes']=control('');
  nodes['#tt-ot-reason'].value='Short';
  updateTimeTrackerOvertimePreview(form);
  assert.equal(nodes['[data-tt-ot-duration-value]'].textContent,'—');
  assert.equal(nodes['[data-tt-ot-duration-progress]'].value,0);
- assert.match(nodes['#tt-ot-duration-hours'].validationMessage,/0.5 to 6 hours/);
+ assert.match(nodes['#tt-ot-duration-hours'].validationMessage,/1 minute to 8 hours/);
  assert.match(nodes['#tt-ot-reason'].validationMessage,/at least 10 characters/);
  assert.equal(nodes['[data-tt-ot-reason-count]'].textContent,'5 / 500');
 });
-test('OT duration labels remain readable and bounded by the existing six-hour rule',()=>{
+test('OT duration labels remain readable and bounded by the eight-hour rule',()=>{
  assert.equal(timeTrackerOtDurationLabel(30),'30 min');
  assert.equal(timeTrackerOtDurationLabel(120),'2 hr 00 min');
- assert.equal(timeTrackerOtDurationLabel(360),'6 hr 00 min');
- assert.equal(timeTrackerOtDurationLabel(361),'—');
+ assert.equal(timeTrackerOtDurationLabel(390),'6 hr 30 min');
+ assert.equal(timeTrackerOtDurationLabel(480),'8 hr 00 min');
+ assert.equal(timeTrackerOtDurationLabel(481),'—');
  assert.equal(updateTimeTrackerOvertimePreview({id:'other-form'}),false);
 });
 
@@ -437,7 +446,7 @@ test('employee OT modal wiring captures edits, preserves retry drafts and manage
  assert.match(app,/const overtimeForm=event\.target\.closest\?\.\('#tt-ot-form'\)/);
  assert.match(app,/state\.ttOtDraft=\{\s*date:overtimeForm\.querySelector\('#tt-ot-date'\)/);
  assert.doesNotMatch(app,/start:overtimeForm\.querySelector\('#tt-ot-start'\)|end:overtimeForm\.querySelector\('#tt-ot-end'\)/);
- assert.match(app,/overtimeForm\.querySelector\('#tt-ot-duration-hours'\)/);
+ assert.match(app,/timeTrackerOtFormMinutes\(overtimeForm,'tt-ot-duration'\)/);
  assert.match(app,/updateTimeTrackerOvertimePreview\(overtimeForm\)/);
  assert.match(app,/state\.ttOtDraft=\{\.\.\.draft\};\s*state\.ttBusy=true;render\(\)/);
  assert.match(app,/\.catch\(notice\)\.finally\(\(\)=>\{\s*state\.ttBusy=false;render\(\)/);
@@ -446,13 +455,16 @@ test('employee OT modal wiring captures edits, preserves retry drafts and manage
  assert.match(app,/const overtimeDialog=root\.querySelector\('\.tt-ot-modal'\)/);
 });
 
-test('duration OT validates current/future work date and half-hour duration increments',()=>{
+test('duration OT has no shift-end cutoff: past 30 days through next 7 days, exact minutes up to 8 hours',()=>{
  const valid={date:'2026-11-02',durationMinutes:180,reason:'Additional planned inspection work'};
  assert.equal(validateDurationOvertimeDraft(valid,now).durationMinutes,180);
  assert.equal(validateDurationOvertimeDraft({...valid,durationMinutes:30},now).valid,true);
- assert.equal(validateDurationOvertimeDraft({...valid,date:'2026-11-01'},now).valid,false);
-  for(const change of [{date:'2026-11-10'},{durationMinutes:29},
-  {durationMinutes:45},{durationMinutes:361},{durationMinutes:30.5},{durationMinutes:'180'}]){
+ assert.equal(validateDurationOvertimeDraft({...valid,date:'2026-11-01'},now).valid,true);
+ assert.equal(validateDurationOvertimeDraft({...valid,date:'2026-10-03'},now).valid,true);
+ for(const durationMinutes of [1,29,390,480])
+  assert.equal(validateDurationOvertimeDraft({...valid,durationMinutes},now).valid,true);
+  for(const change of [{date:'2026-11-10'},{date:'2026-10-02'},
+  {durationMinutes:0},{durationMinutes:481},{durationMinutes:30.5},{durationMinutes:'180'}]){
   assert.equal(validateDurationOvertimeDraft({...valid,...change},now).valid,false);
  }
 });
@@ -466,7 +478,7 @@ test('duration-only overtime preserves the selected Philippine work date across 
  assert.equal(employee.durationMinutes,240);
  assert.equal(employee.startAt,undefined);
  assert.equal(employee.endAt,undefined);
- assert.equal(validateDurationOvertimeDraft({date:yesterday,durationMinutes:240,reason},now).valid,false);
+ assert.equal(validateDurationOvertimeDraft({date:yesterday,durationMinutes:240,reason},now).valid,true);
  const directory=[{id:worker,status:'active'}];
  const manual=validateManualDurationOvertimeDraft({
   employeeId:worker,date:yesterday,durationMinutes:240,reason
@@ -518,7 +530,7 @@ test('signed duration contract renders hours-only filing and HR/System Admin rev
   durationOtApprover:true,durationOtHrApprover:true,otContractActive:true};
  const html=renderTimeTrackerOvertime({requests:[durationRow],access,modalOpen:true,now});
  assert.match(html,/id="tt-ot-duration-hours"/);
- assert.match(html,/min="0\.5" max="6" step="0\.5"/);
+ assert.match(html,/id="tt-ot-duration-hours"[^>]*min="0" max="8" step="1"/);
  assert.match(html,/id="tt-ot-duration-hours"[^>]*value=""/);
  assert.doesNotMatch(html,/tt-ot-start|tt-ot-end|Overtime starts|Overtime ends/);
  assert.match(html,/data-action="tt-ot-approve"/);
@@ -547,12 +559,16 @@ test('duration form converts hour selections to exact payroll minutes',()=>{
  assert.equal(nodes['[data-tt-ot-duration-value]'].textContent,'3 hr 00 min');
  assert.equal(nodes['[data-tt-ot-duration-progress]'].value,180);
  assert.equal(nodes['[data-tt-ot-duration-message]'].textContent,
-  '3 hr 00 min remaining within the 6-hour maximum.');
+  '5 hr 00 min remaining within the 8-hour maximum.');
+ nodes['#tt-ot-duration-minutes']=control('45');
+ updateTimeTrackerOvertimePreview(form);
+ assert.equal(nodes['[data-tt-ot-duration-value]'].textContent,'3 hr 45 min');
+ assert.equal(nodes['[data-tt-ot-duration-progress]'].value,225);
  nodes['#tt-ot-duration-hours'].value='0.25';
  updateTimeTrackerOvertimePreview(form);
  assert.equal(nodes['[data-tt-ot-duration-value]'].textContent,'—');
  assert.equal(nodes['[data-tt-ot-duration-progress]'].value,0);
- assert.match(nodes['[data-tt-ot-duration-message]'].textContent,/0\.5 to 6 hours/);
+ assert.match(nodes['[data-tt-ot-duration-message]'].textContent,/1 minute to 8 hours/);
 });
 test('duration OT uses signed employee identity and never transmits start/end',async()=>{
  const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
@@ -614,7 +630,8 @@ test('OT table displays requested hours and never exposes legacy clock ranges',(
 test('manual duration preview updates hours without clock-time controls',()=>{
  const control=value=>({value,textContent:'',setCustomValidity(message){this.validationMessage=message;}});
  const nodes={
-  '#tt-ot-manual-duration-hours':control('1.5'),
+  '#tt-ot-manual-duration-hours':control('1'),
+  '#tt-ot-manual-duration-minutes':control('30'),
   '[data-tt-ot-manual-duration]':control('')
  };
  const form={id:'tt-ot-manual-form',querySelector:selector=>nodes[selector]||null};
@@ -774,37 +791,44 @@ test('same-day non-overlapping OT intervals remain separate in totals and the re
 });
 
 
-test('explicit AM/PM placement derives an exact next-day interval without changing requested hours',()=>{
+test('explicit AM/PM placement preserves the existing exact-minute duration contract',()=>{
  const reason='Overnight service maintenance',draft={date:'2026-11-01',durationMinutes:240,placementTime:'10:00 PM',reason};
  assert.deepEqual(timeTrackerOtPlacement('12:00 AM',120),{startTime:'00:00',endTime:'02:00',nextDay:false});
  assert.deepEqual(timeTrackerOtPlacement('12:00 PM',120),{startTime:'12:00',endTime:'14:00',nextDay:false});
  assert.deepEqual(timeTrackerOtPlacement('10:00 PM',240),{startTime:'22:00',endTime:'02:00',nextDay:true});
- for(const placementTime of ['22:00','13:00 PM','7:60 PM','7:30'])assert.equal(validatePlacedEmployeeOvertimeDraft({...draft,placementTime},now).valid,false);
+ for(const placementTime of ['22:00','13:00 PM','7:60 PM','7:30'])
+  assert.equal(validatePlacedEmployeeOvertimeDraft({...draft,placementTime},now).valid,false);
+ const directory=[{id:worker,status:'active'}];
+ for(const durationMinutes of [1,45,360,480]){
+  assert.equal(validatePlacedEmployeeOvertimeDraft({...draft,placementTime:'',durationMinutes},now).valid,true);
+  assert.equal(validatePlacedManualOvertimeDraft({...draft,employeeId:worker,date:'2026-11-09',placementTime:'',durationMinutes},directory,now).valid,true);
+ }
+ for(const durationMinutes of [1,45,480])assert.equal(validatePlacedEmployeeOvertimeDraft({...draft,durationMinutes},now).valid,false);
+ assert.equal(validatePlacedEmployeeOvertimeDraft({...draft,date:'2026-10-03',placementTime:''},now).valid,true);
+ assert.equal(validatePlacedEmployeeOvertimeDraft({...draft,date:'2026-10-03'},now).valid,false);
  const placed=validatePlacedEmployeeOvertimeDraft(draft,now);
  assert.equal(placed.valid,true);assert.equal(placed.endAt-placed.startAt,14400000);
- assert.equal(validatePlacedManualOvertimeDraft({...draft,employeeId:worker},[{id:worker,status:'active'}],now).valid,true);
- assert.equal(validatePlacedManualOvertimeDraft({...draft,employeeId:worker,date:'2026-11-02'},[{id:worker,status:'active'}],now).valid,false);
- assert.equal(validatePlacedManualOvertimeDraft({...draft,employeeId:worker,date:'2026-11-02',placementTime:'12:00 AM'},[{id:worker,status:'active'}],now).valid,true);
+ assert.equal(validatePlacedManualOvertimeDraft({...draft,employeeId:worker},directory,now).valid,true);
+ assert.equal(validatePlacedManualOvertimeDraft({...draft,employeeId:worker,date:'2026-11-03'},directory,now).valid,false);
  const markup=renderTimeTrackerOvertime({modalOpen:true,form:draft,now});
  assert.match(markup,/id="tt-ot-placement"/);
  assert.match(markup,/10:00 PM – 02:00 AM \(\+1 day\)/);
- const intern=renderTimeTrackerOvertime({modalOpen:true,form:draft,now,access:{internSessions:[]}});
- assert.doesNotMatch(intern,/id="tt-ot-placement"/);
+ assert.match(markup,/max="8"/);
+ assert.doesNotMatch(renderTimeTrackerOvertime({modalOpen:true,form:draft,now,access:{internSessions:[]}}),/id="tt-ot-placement"/);
 });
-test('explicit employee and manual placement use signed interval RPCs and verify exact receipt times',async()=>{
+test('explicit placement uses existing signed interval RPCs and validates returned instants',async()=>{
  const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
- const yesterday=new Date(Date.parse(today+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+ const manualDate=new Date(Date.parse(today+'T00:00:00Z')-2*86400000).toISOString().slice(0,10);
  const base={mode:'ACTIVE',actorId:admin,workspaceId:workspace,scope:'OWN_OT_ONLY',bootstrapApprover:false,durationOtContract:'tt-duration-ot-1',rows:[]};
  const reason='Overnight service maintenance',durationMinutes=120,placementTime='10:00 PM';
- const date=today,manualDate=new Date(Date.parse(yesterday+'T00:00:00Z')-86400000).toISOString().slice(0,10);
  const makeReceipt=(d,manual)=>({id:'50000000-0000-4000-8000-000000000051',workspaceId:workspace,ownerId:'cloud:'+(manual?worker:admin),status:'Submitted',otPolicy:manual?'manual-duration-v1':'duration-v1',durationMinutes,intervalStartAt:new Date(d+'T22:00:00+08:00').toISOString(),intervalEndAt:new Date(Date.parse(d+'T22:00:00+08:00')+7200000).toISOString(),...(manual?{submittedBy:admin,submissionSource:'manual_admin'}:{})});
  let args;
- const employeeClient=setup({role:'Employee',snapshot:base,rpcHandlers:{timetracker_ot_submit_interval:p=>(args=p,makeReceipt(date,false))}});
- await employeeClient.submitOvertime(board,{date,durationMinutes,placementTime,reason});
- assert.deepEqual(args,{p_board_id:board,p_date:date,p_reason:reason,p_start_time:'22:00',p_end_time:'00:00'});
+ const employeeClient=setup({role:'Employee',snapshot:base,rpcHandlers:{timetracker_ot_submit_interval:p=>(args=p,makeReceipt(today,false))}});
+ await employeeClient.submitOvertime(board,{date:today,durationMinutes,placementTime,reason});
+ assert.deepEqual(args,{p_board_id:board,p_date:today,p_reason:reason,p_start_time:'22:00',p_end_time:'00:00'});
  const manualClient=setup({role:'System Admin',snapshot:{...base,manualOtManager:true,durationOtApprover:true},rpcHandlers:{timetracker_ot_submit_manual_interval:p=>(args=p,makeReceipt(manualDate,true))}});
  await manualClient.submitManualOvertime(board,{date:manualDate,employeeId:worker,durationMinutes,placementTime,reason});
  assert.deepEqual(args,{p_board_id:board,p_owner_id:worker,p_date:manualDate,p_reason:reason,p_start_time:'22:00',p_end_time:'00:00'});
- const badClient=setup({role:'Employee',snapshot:base,rpcHandlers:{timetracker_ot_submit_interval:()=>({...makeReceipt(date,false),intervalEndAt:'2020-01-01T00:00:00Z'})}});
- await assert.rejects(()=>badClient.submitOvertime(board,{date,durationMinutes,placementTime,reason}),/receipt is not verified/);
+ const badClient=setup({role:'Employee',snapshot:base,rpcHandlers:{timetracker_ot_submit_interval:()=>({...makeReceipt(today,false),intervalEndAt:'2020-01-01T00:00:00Z'})}});
+ await assert.rejects(()=>badClient.submitOvertime(board,{date:today,durationMinutes,placementTime,reason}),/receipt is not verified/);
 });

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>FRT Request Wizard Acceptance</title>
+  <link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css">
+</head>
+<body>
+  <div id="app"></div>
+  <div class="modal-backdrop frt-wizard-backdrop">
+    <section class="modal frt-wizard-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <h2 id="modal-title">New Fund Request</h2>
+        <button type="button" class="modal-close" aria-label="Close">×</button>
+      </div>
+      <form id="modal-form">
+        <div id="fields"></div>
+        <div class="modal-actions">
+          <button type="button" class="secondary">Cancel</button>
+          <button type="submit" class="primary">Submit Fund Request</button>
+        </div>
+      </form>
+    </section>
+  </div>
+  <script type="module">
+    import {
+      renderFRTRequestWizard,
+      enhanceFRTRequestWizard,
+      collectFRTWizardRequest,
+      restoreFRTWizardDraft,
+    } from "/frontend/frt-request-wizard.js";
+
+    const companies = [
+      { code: "WASS", name: "Watchdog Automation Sales & Services" },
+      { code: "PSTI", name: "PLC Systems Technik, Inc." },
+      { code: "WAO", name: "Watchdog Automation OPC" },
+    ];
+    document.querySelector("#fields").innerHTML = renderFRTRequestWizard({
+      companies,
+      selectedCompany: "WASS",
+      requestDate: "2026-12-03",
+    });
+
+    const view = document.querySelector(".frt-wizard-backdrop");
+    enhanceFRTRequestWizard(view);
+    document.querySelector("#modal-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      window.__submitted = collectFRTWizardRequest(new FormData(event.currentTarget));
+    });
+    window.__restoreDraft = (draft) =>
+      restoreFRTWizardDraft(view, draft, { companies });
+    window.__wizardReady = true;
+  </script>
+</body>
+</html>

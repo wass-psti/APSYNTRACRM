@@ -1,18 +1,132 @@
 // Native activation remains deliberately disabled until its separate release gate.
-import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
+import { WORK_MANAGEMENT_WORKSPACE_ID } from "./workspace-identity.js";
 
 export const INTRACOM_NATIVE_ENABLED = false;
 
-async function mountReactHost({container, module, mode, props}) {
-  const {mountIntracomReactHost} = await import('./apps/Intracom/ui/mount.js');
-  return mountIntracomReactHost(container, {module, mode, props});
+const REACT_STYLESHEET_VERSION = "cp-intracom-ui-02a-20261203";
+const REACT_BUNDLE_VERSION = "cp-intracom-ui-02a-20261203";
+const DEMO_RENDERER_VERSION = "cp-intracom-ui-02a-20261203";
+
+async function loadReactStylesheet(container) {
+  const doc = container.ownerDocument;
+  if (!doc?.head || typeof doc.createElement !== "function") {
+    throw new Error("The INTRACOM document head is unavailable.");
+  }
+
+  const href = new URL(
+    "./apps/Intracom/ui/generated/intracom-react-host.css?v=" +
+      REACT_STYLESHEET_VERSION,
+    import.meta.url,
+  ).href;
+
+  let link = doc.querySelector("link[data-ic-react-styles]");
+  if (link?.sheet && link.dataset.icReactStyles === "ready") return;
+  if (link?.dataset.icReactStyles === "loading" && link.__icReady) {
+    await link.__icReady;
+    return;
+  }
+  if (link) link.remove();
+
+  link = doc.createElement("link");
+  link.rel = "stylesheet";
+  link.href = href;
+  link.dataset.icReactStyles = "loading";
+
+  const ready = new Promise((resolve, reject) => {
+    link.addEventListener(
+      "load",
+      () => {
+        link.dataset.icReactStyles = "ready";
+        resolve();
+      },
+      { once: true },
+    );
+    link.addEventListener(
+      "error",
+      () => {
+        link.dataset.icReactStyles = "failed";
+        link.remove();
+        reject(
+          new Error("INTRACOM design system stylesheet could not be loaded."),
+        );
+      },
+      { once: true },
+    );
+  });
+
+  link.__icReady = ready;
+  doc.head.append(link);
+  await ready;
+}
+
+async function mountReactHost({ container, module, mode, props, onStage }) {
+  onStage?.("react-stylesheet");
+  await loadReactStylesheet(container);
+
+  onStage?.("react-runtime");
+  const { mountIntracomReactHost } = await import(
+    "./apps/Intracom/ui/generated/intracom-react-host.js?v=" +
+      REACT_BUNDLE_VERSION
+  );
+
+  onStage?.("react-root");
+  return mountIntracomReactHost(container, { module, mode, props });
+}
+
+function stageDescription(stage) {
+  const descriptions = {
+    "renderer-module": "the INTRACOM renderer module",
+    "react-stylesheet": "the INTRACOM design system stylesheet",
+    "react-runtime": "the React runtime bundle",
+    "react-root": "the React application mount",
+    "renderer-ready": "the INTRACOM renderer",
+  };
+  return descriptions[stage] || "application initialization";
+}
+
+function renderFailure(container, stage, error, onRetry) {
+  if (container.dataset) {
+    container.dataset.icErrorStage = stage;
+    container.dataset.icErrorName = error?.name || "Error";
+  }
+
+  const doc = container.ownerDocument;
+  const message =
+    "INTRACOM could not load during " + stageDescription(stage) + ".";
+
+  if (
+    !doc ||
+    typeof doc.createElement !== "function" ||
+    typeof container.replaceChildren !== "function"
+  ) {
+    container.textContent = message + " Select Retry INTRACOM to try again.";
+    return;
+  }
+
+  const panel = doc.createElement("section");
+  panel.className = "ic-host-error";
+  panel.setAttribute("role", "alert");
+  panel.setAttribute("aria-live", "assertive");
+
+  const description = doc.createElement("p");
+  description.textContent = message;
+
+  const retry = doc.createElement("button");
+  retry.type = "button";
+  retry.textContent = "Retry INTRACOM";
+  retry.setAttribute("data-ic-retry", "");
+  retry.addEventListener("click", onRetry, { once: true });
+
+  panel.append(description, retry);
+  container.replaceChildren(panel);
 }
 
 export function createIntracomHostSync({
   native = INTRACOM_NATIVE_ENABLED,
-  load = () => native
-    ? import('./apps/Intracom/native-portal.js')
-    : import('./apps/Intracom/portal.js'),
+  load = () =>
+    native
+      ? import("./apps/Intracom/native-portal.js")
+      : import("./apps/Intracom/portal.js?v=" + DEMO_RENDERER_VERSION),
   mount = mountReactHost,
 } = {}) {
   let active = null;
@@ -20,56 +134,109 @@ export function createIntracomHostSync({
   function dispose() {
     const previous = active;
     active = null;
-    previous?.mounted?.dispose();
+    try {
+      previous?.mounted?.dispose();
+    } catch (error) {
+      console.error("[INTRACOM] Renderer disposal failed", error);
+    }
   }
 
-  return function sync({container = null, auth, api, userId, workspaceId} = {}) {
-    if (!container || !auth?.isSignedIn || auth.userId !== userId ||
-        workspaceId !== WORK_MANAGEMENT_WORKSPACE_ID) {
+  return function sync({
+    container = null,
+    auth,
+    api,
+    userId,
+    workspaceId,
+  } = {}) {
+    if (
+      !container ||
+      !auth?.isSignedIn ||
+      auth.userId !== userId ||
+      workspaceId !== WORK_MANAGEMENT_WORKSPACE_ID
+    ) {
       dispose();
       return Promise.resolve(false);
     }
 
-    if (active?.container === container && active.userId === userId &&
-        active.workspaceId === workspaceId && active.auth === auth && active.api === api) {
+    if (
+      active?.container === container &&
+      active.userId === userId &&
+      active.workspaceId === workspaceId &&
+      active.auth === auth &&
+      active.api === api
+    ) {
       return active.ready;
     }
 
     dispose();
 
-    const current = {container, auth, api, userId, workspaceId, mounted: null, ready: null};
+    const request = { container, auth, api, userId, workspaceId };
+    const current = {
+      ...request,
+      mounted: null,
+      ready: null,
+      stage: "renderer-module",
+    };
     active = current;
-    container.textContent = 'Loading INTRACOM…';
+    container.textContent = "Loading INTRACOM…";
 
-    const valid = () => active === current && container.isConnected &&
-      auth.isSignedIn && auth.userId === userId;
+    const valid = () =>
+      active === current &&
+      container.isConnected &&
+      auth.isSignedIn &&
+      auth.userId === userId;
 
-    current.ready = Promise.resolve().then(async () => {
-      const module = await load();
-      if (!valid()) return false;
+    const onStage = (stage) => {
+      if (valid()) current.stage = stage;
+    };
 
-      const mounted = await mount({
-        container,
-        module,
-        mode: native ? 'native' : 'demo',
-        props: native ? {auth, api, workspaceId} : {accountId: userId},
-      });
+    current.ready = Promise.resolve()
+      .then(async () => {
+        current.stage = "renderer-module";
+        const module = await load();
+        if (!valid()) return false;
 
-      if (!valid()) {
-        mounted?.dispose();
-        return false;
-      }
+        current.stage = "react-host";
+        const mounted = await mount({
+          container,
+          module,
+          mode: native ? "native" : "demo",
+          props: native ? { auth, api, workspaceId } : { accountId: userId },
+          onStage,
+        });
 
-      current.mounted = mounted;
-      if (mounted?.ready) await mounted.ready;
-      return valid();
-    }).catch(() => {
-      if (valid()) {
+        if (!valid()) {
+          mounted?.dispose();
+          return false;
+        }
+
+        current.mounted = mounted;
+        current.stage = "renderer-ready";
+        if (mounted?.ready) await mounted.ready;
+
+        if (!valid()) return false;
+        if (container.dataset) {
+          delete container.dataset.icErrorStage;
+          delete container.dataset.icErrorName;
+        }
+        return true;
+      })
+      .catch((error) => {
+        if (!valid()) return false;
+
+        const failedStage = current.stage;
+        console.error("[INTRACOM] Initialization failed", {
+          stage: failedStage,
+          error,
+        });
         dispose();
-        container.textContent = 'INTRACOM could not load. Reopen the application to retry.';
-      }
-      return false;
-    });
+
+        renderFailure(container, failedStage, error, () => {
+          if (!container.isConnected || active) return;
+          void sync(request);
+        });
+        return false;
+      });
 
     return current.ready;
   };

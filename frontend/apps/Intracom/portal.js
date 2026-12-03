@@ -1,7 +1,7 @@
 import {DEPARTMENTS,HR,TYPES,PRIORITIES,STATUSES,OUTCOMES,PEOPLE,makeThread,addReply,changeThread,findThreads,captureToolbox,toolboxQueues,participation,recognition,dateInManila} from './domain.js';
 import {createFixtures,DEMO_ACTOR} from './fixtures.js';
 import {eventRecipients} from './notifications.js';
-import {createDemoStorage} from './storage.js';
+import {createDemoStorage} from './storage.js?v=cp-intracom-ui-02a-20261203';
 
 import {escape,formattedText,searchMatches,daysWaiting,dueLabel,weeklyActivity,departmentGroups} from './presentation.js';
 const name=id=>PEOPLE.find(p=>p.id===id)?.name || 'Unassigned';

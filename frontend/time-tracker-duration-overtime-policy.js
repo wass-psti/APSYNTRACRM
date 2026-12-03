@@ -57,45 +57,23 @@ export function resolveDurationOvertime({workspaceId,employeeId,recordId,clockIn
  const current=matches.filter(r=>r.recordId===recordId);
  if(current.length!==1||instant(current[0].clockInAt)!==start)return fallback('record-mismatch');
  if(current[0].clockOutAt!==null)return fallback('record-not-active');
- const nextDate=new Date(Date.parse(date+'T00:00:00Z')+86400000).toISOString().slice(0,10);
- const hasPlacement=r=>r.intervalStartAt!=null||r.intervalEndAt!=null;
- const eligible=requests.filter(r=>scope(r)&&(r.workDate===date||(hasPlacement(r)&&r.workDate===nextDate))&&
-  r.status==='Approved'&&r.policy==='duration-v1'&&r.source==='employee');
+ const eligible=requests.filter(r=>scope(r)&&r.workDate===date&&r.status==='Approved'&&
+  r.policy==='duration-v1'&&r.source==='employee');
  if(eligible.length===0)return fallback('no-approved-duration-ot');
- if(eligible.filter(r=>!hasPlacement(r)).length>1)return fallback('ambiguous-requests');
- const intervals=[];
- let deniedReason='invalid-request';
- for(const request of eligible){
-  if(!isId(request.requestId)||!validDate(request.workDate)||!validDurationOvertimeMinutes(request.durationMinutes))continue;
-  if(request.attendanceRecordId!=null&&request.attendanceRecordId!==recordId){deniedReason='bound-to-other-record';continue;}
-  if(request.attendanceClockInAt!=null&&instant(request.attendanceClockInAt)!==start){deniedReason='bound-to-other-record';continue;}
-  if(request.attendanceRecordId==null&&(matches.length!==1||(request.workDate!==date&&
-    records.some(r=>scope(r)&&workDate(r.clockInAt)===request.workDate)))){deniedReason='ambiguous-attendance';continue;}
-  const approvedAt=instant(request.approvedAt),submittedAt=instant(request.submittedAt);
-  if(approvedAt===null||submittedAt===null||submittedAt>approvedAt||approvedAt>=base){deniedReason='approval-not-before-cutoff';continue;}
-  const placed=hasPlacement(request);
-  const from=placed?instant(request.intervalStartAt):base;
-  const to=placed?instant(request.intervalEndAt):extendedCutoff(base,request.durationMinutes);
-  if(from===null||to===null||to<=from||(placed&&(workDate(request.intervalStartAt)!==request.workDate||
-   to-from!==request.durationMinutes*minuteMs||request.durationMinutes%30!==0)))continue;
-  intervals.push({id:request.requestId,from,to});
- }
- if(intervals.length===0)return fallback(deniedReason);
- const limit=extendedCutoff(base,TT_OT_MAX_MINUTES),used=[];
- let cursor=base;
- intervals.sort((a,b)=>a.from-b.from||a.id.localeCompare(b.id));
- for(const interval of intervals){
-  const end=Math.min(interval.to,limit);
-  if(end<=cursor||interval.from>=limit)continue;
-  if(interval.from>cursor&&creditedAttendanceMs(cursor,interval.from)>0)continue;
-  cursor=end;used.push(interval.id);
-  if(cursor>=limit)break;
- }
- if(used.length===0)return fallback('no-continuous-approved-duration-ot');
- const approvedMinutes=Math.floor(creditedAttendanceMs(base,cursor)/minuteMs);
+ if(eligible.length!==1)return fallback('ambiguous-requests');
+ const request=eligible[0];
+ if(!isId(request.requestId)||!validDate(request.workDate)||
+  !validDurationOvertimeMinutes(request.durationMinutes))return fallback('invalid-request');
+ if(request.attendanceRecordId!=null&&request.attendanceRecordId!==recordId)
+  return fallback('bound-to-other-record');
+ if(request.attendanceRecordId==null&&matches.length!==1)return fallback('ambiguous-attendance');
+ const approvedAt=instant(request.approvedAt),submittedAt=instant(request.submittedAt);
+ if(approvedAt===null||submittedAt===null||submittedAt>approvedAt||approvedAt>=base)
+  return fallback('approval-not-before-cutoff');
  return {reason:'approved-duration-ot',attendanceRecordId:recordId,workDate:date,
-  requestId:used.length===1?used[0]:null,requestIds:used,approvedMinutes,
-  targetMinutes:TT_REGULAR_WORK_MINUTES+approvedMinutes,cutoffAt:new Date(cursor).toISOString()};
+  requestId:request.requestId,approvedMinutes:request.durationMinutes,
+  targetMinutes:TT_REGULAR_WORK_MINUTES+request.durationMinutes,
+  cutoffAt:new Date(extendedCutoff(base,request.durationMinutes)).toISOString()};
 }
 /** Credited minutes must already exclude unpaid breaks. Approval is a cap,
  * not proof of worked hours. Only use an independently verified association.

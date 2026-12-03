@@ -291,10 +291,8 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   assert.equal(await durationCard.locator('summary').count(),0,'OT actions and status are directly accessible without View');
   assert.equal(await durationCard.locator('.tt-ot-reference-hours').isVisible(),true);
   await durationCard.locator('[data-action="tt-ot-approve"]').click();
-  await hrPage.waitForFunction(()=>window.__otDurationDecision!==undefined);
-  const durationDecision=await hrPage.evaluate(()=>window.__otDurationDecision);
-  assert.equal(durationDecision.status,200,'Signed duration decision: '+JSON.stringify(durationDecision.result));
-  assert.equal(durationDecision.result.status,'Approved');
+  await hrPage.waitForFunction(()=>window.__otDurationDecision?.status===200);
+  assert.equal((await hrPage.evaluate(()=>window.__otDurationDecision.result)).status,'Approved');
   const hrApproved=await load(hrPage,hr,'Approved','HR');
   assert.equal(hrApproved.rows.find(row=>row.id===durationRequest.id).status,'Approved');
   assert.equal(hrApproved.rows.find(row=>row.id===durationRequest.id).attendanceCredit,null);

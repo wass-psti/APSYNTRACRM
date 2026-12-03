@@ -51,6 +51,26 @@ try {
       window.__galleryReady === true,
   );
 
+  const productionStylesheet = page.locator(
+    'link[href*="intracom-react-host.css"]',
+  );
+  assert.equal(await productionStylesheet.count(), 1);
+  await page.waitForFunction(() => {
+    const link = document.querySelector(
+      'link[href*="intracom-react-host.css"]',
+    );
+    return Boolean(link?.sheet && link.sheet.cssRules.length > 0);
+  });
+
+  const productionRoot = page.locator(
+    '#intracom-root [data-ic-react-root][data-mode="demo"]',
+  );
+  const productionLight = await productionRoot.evaluate((element) => ({
+    color: getComputedStyle(element).color,
+    scheme: getComputedStyle(element).colorScheme,
+  }));
+  assert.equal(productionLight.scheme, "light");
+
   assert.equal(
     await page
       .locator('#intracom-root [data-ic-react-root][data-mode="demo"]')
@@ -122,6 +142,12 @@ try {
   await page.evaluate(() => {
     document.documentElement.dataset.apsMondayTheme = "dark";
   });
+  const productionDark = await productionRoot.evaluate((element) => ({
+    color: getComputedStyle(element).color,
+    scheme: getComputedStyle(element).colorScheme,
+  }));
+  assert.equal(productionDark.scheme, "dark");
+  assert.notEqual(productionDark.color, productionLight.color);
   const dark = await gallery.evaluate((element) => ({
     color: getComputedStyle(element).color,
     scheme: getComputedStyle(element).colorScheme,
@@ -183,6 +209,8 @@ try {
         mobileViewport: "390x844",
         reducedMotion: "pass",
         lifecycleDisposal: "pass",
+        productionBundle: "pass",
+        productionStylesheet: "pass",
       }),
   );
 } finally {

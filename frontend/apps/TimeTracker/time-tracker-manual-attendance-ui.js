@@ -28,7 +28,12 @@ export function syncManualAttendanceForm(form,now=new Date()){
  date.setCustomValidity(policy.allowed?'':'Select today or a past date.');
  status.querySelector('option[value="active"]').disabled=!policy.activeAllowed;
  status.querySelector('option[value="completed"]').disabled=!policy.historicalAllowed;
- if(policy.allowed)status.value=policy.defaultStatus;
+ const statusAllowed=value=>value==='active'?policy.activeAllowed:value==='completed'?policy.historicalAllowed:false;
+ // A new date starts from that date's default (today: active; past: completed).
+ // On the same date, keep the administrator's allowed choice.
+ const dateChanged=date.dataset.previousDate!==undefined&&date.dataset.previousDate!==date.value;
+ if(policy.allowed&&(dateChanged||!statusAllowed(status.value)))status.value=policy.defaultStatus;
+ if(policy.allowed)date.dataset.previousDate=date.value;
  const completed=policy.historicalAllowed&&status.value==='completed';
  const outDate=form.elements.clockOutDate,outTime=form.elements.clockOutTime;
  const modeField=form.querySelector('[data-tt-manual-clockout-mode]');
@@ -61,7 +66,8 @@ export function syncManualAttendanceForm(form,now=new Date()){
  if(noteField){noteField.hidden=!offsite;noteField.style.display=offsite?'':'none';}
  if(requiredBadge)requiredBadge.hidden=!offsite;
  const policyText=policy.activeAllowed?
-  'Times are in Philippine Time. Ongoing sessions can only be added for today.':
+  (completed?'Times are in Philippine Time. A completed log for today records a shift that has already ended; the employee cannot clock in again today.':
+   'Times are in Philippine Time. An active clock-in appears on the employee’s Clock and closes automatically after 9 credited hours (plus any approved overtime).'):
   policy.historicalAllowed?
    'Times are in Philippine Time. Past dates create completed historical records. Historical records never enter today’s auto-clockout queue.':
    'Select today or a past Philippine date. Future dates are not permitted.';
@@ -72,7 +78,8 @@ export function renderManualAttendanceEditor({editor,busy=false,error='',now=new
  if(editor?.mode!=='manual')return '';
  const today=manualAttendanceToday(now),d=editor.draft||{};
  const date=d.date||today,policy=manualAttendanceDatePolicy(date,now);
- const status=policy.allowed?policy.defaultStatus:'active';
+ const status=!policy.allowed?'active':
+  (d.status==='completed'&&policy.historicalAllowed)||(d.status==='active'&&policy.activeAllowed)?d.status:policy.defaultStatus;
  const completed=status==='completed';
  const clockOutMode=completed?(d.clockOutMode||'standard'):'standard';
  const location=d.location||TT_MANUAL_LOCATIONS[0];
@@ -91,7 +98,8 @@ export function renderManualAttendanceEditor({editor,busy=false,error='',now=new
  const input=(label,name,type,value,attrs='')=>'<label class="tt-admin-field"><span>'+esc(label)+'</span><input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+attrs+'></label>';
  const employee=d.employeeType&&d.employeeId?d.employeeType+':'+d.employeeId:'';
  const policyText=policy.activeAllowed?
-  'Times are in Philippine Time. Ongoing sessions can only be added for today.':
+  (completed?'Times are in Philippine Time. A completed log for today records a shift that has already ended; the employee cannot clock in again today.':
+   'Times are in Philippine Time. An active clock-in appears on the employee’s Clock and closes automatically after 9 credited hours (plus any approved overtime).'):
   policy.historicalAllowed?
    'Times are in Philippine Time. Past dates create completed historical records. Historical records never enter today’s auto-clockout queue.':
    'Select today or a past Philippine date. Future dates are not permitted.';
@@ -99,7 +107,7 @@ export function renderManualAttendanceEditor({editor,busy=false,error='',now=new
  '<form id="tt-attendance-admin-form" class="tt-admin-editor" role="dialog" aria-modal="true" aria-labelledby="tt-admin-editor-title" aria-describedby="tt-manual-policy" data-tt-admin-dialog data-mode="manual" data-tt-manual-attendance>'+
  '<header class="tt-admin-editor-head"><div class="tt-manual-attendance-heading">'+
  '<span class="tt-manual-add-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>'+
- '<div class="tt-admin-editor-title-group"><h3 id="tt-admin-editor-title">Add Attendance Log</h3><p>Record a missed clock-in for an employee.</p></div></div>'+
+ '<div class="tt-admin-editor-title-group"><h3 id="tt-admin-editor-title">Add Attendance Log</h3><p>Log attendance on behalf of an employee who could not clock in from their device.</p></div></div>'+
  '<button type="button" class="tt-admin-close" data-action="tt-log-admin-cancel" aria-label="Close editor"'+(busy?' disabled':'')+'>×</button></header>'+
  (error?'<p class="tt-admin-error" role="alert">'+esc(error)+'</p>':'')+
  (warning?'<p class="tt-admin-error" role="status" data-tt-manual-readiness-warning>'+esc(warning)+'</p>':'')+
@@ -125,8 +133,8 @@ export function renderManualAttendanceEditor({editor,busy=false,error='',now=new
  '<label class="tt-admin-field tt-manual-reason-field"><span>Reason for manual entry</span><textarea name="reason" maxlength="500" rows="2" required>'+esc(d.reason)+'</textarea></label>'+
  '<p class="tt-manual-policy" id="tt-manual-policy" data-tt-manual-policy>'+policyText+'</p>'+
  '</div></fieldset><footer class="tt-admin-editor-actions"><span class="tt-admin-editor-footnote">'+
- (completed?'Historical corrections create completed HR records and never change the employee’s current Clock.':
-  'The employee can clock out from their own Clock screen.')+
+ (completed?'Completed logs are kept as HR records. A log for today stops the employee from clocking in again today.':
+  'The log appears on the employee’s Clock; they can clock out from their own screen.')+
  '</span><div><button type="button" class="secondary" data-action="tt-log-admin-cancel"'+(busy?' disabled':'')+'>Cancel</button><button type="submit" class="primary"'+(!ready||busy?' disabled':'')+'>'+(busy?'Saving Attendance Log…':'Save Attendance Log')+'</button></div></footer></form></div>';
 }
 export function validateManualAttendanceForm(form,editor,now=new Date()){

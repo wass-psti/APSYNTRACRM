@@ -1,0 +1,53 @@
+# CP-TT-OT-NO-CUTOFF-01 and CP-TT-HR-ATTENDANCE-01
+
+TimeTracker overtime that always reaches the attendance log, and System Admin / HR
+attendance logging and correction.
+
+## 1. Filing for OT
+
+| Situation | Result |
+| --- | --- |
+| Filing time | No shift-end cutoff. Employees may file before, during or after the shift, for the past 30 days through the next 7 days. |
+| Approved, log **active** | The request is bound to the log. The server auto clock-out moves from 9 credited hours to 9 hours + approved OT (07:00 clock-in + 3h OT → 20:00 instead of 17:00). |
+| Approved, log **completed** | The OT is added to the log. A log closed by the 9-hour auto clock-out whose extended end is still ahead is reopened and closed by the scheduler at the extended end; otherwise the clock-out moves to the extended end. |
+| Two logs on the same date | The active log is used; otherwise the latest one. |
+| Rejected | Nothing is added; the 9-hour auto clock-out stays. |
+| Rejected after approval, log completed | The OT is deducted (the exact pre-approval clock-out is restored when untouched since). |
+| Rejected after approval, log active | The auto clock-out returns to the 9-hour mark. |
+
+Adjustments are recorded on the attendance record (`overtimeAdjustments`), in the
+private attendance audit and in the OT audit, and the Board projection is updated.
+The Log labels such sessions “… + approved overtime”.
+
+Migration: `supabase/migrations/20261203130000_cp_tt_ot_no_cutoff_attendance_sync.sql`.
+
+## 2. System Admin / HR attendance logs
+
+- HR joins System Admin on **Log › Add Log**.
+- Today: *Active* clocks the employee in now (it appears on their Clock and is closed by the auto clock-out), or *Completed* records a shift that has already ended.
+- Past dates: completed logs (standard 9 credited hours or an actual clock-out).
+- The employee’s Clock is synchronized: while a log recorded for them by HR/System Admin exists for today, their own Clock In is disabled and refused by the server (`TT_ADMIN_ATTENDANCE_EXISTS`).
+
+## 3. Time correction / log editing
+
+- HR: **Correct log** edits the location, time-in and time-out of one log; **Manual clock-out** closes an active session. Delete, bulk edits, reassignment, GPS and duration overrides remain System Admin only.
+- Correcting the time of a completed log no longer requires a new GPS fix; the original clock-out evidence is kept and the edit is stamped `timeCorrectedAt` / `timeCorrectedBy`.
+
+Migration: `supabase/migrations/20261203140000_cp_tt_hr_attendance_admin_and_corrections.sql`.
+
+Both migrations patch existing functions with exact-anchor drift checks and roll back entirely if production source differs.
+
+## Follow-up: CP-TT-OT-NO-CUTOFF-02 (administrative OT)
+
+OT filed by a System Admin for an employee (**Overtime › + File Overtime**, “Administrative entry”) follows the same no-cutoff rule: any past date, today, or up to 7 days ahead. Once approved, the hours are added to the employee’s log for that date; an active log is clocked out automatically at 9 hours + approved OT, and rejection after approval caps it at 9 hours again.
+
+Migration: `supabase/migrations/20261203150000_cp_tt_admin_ot_no_cutoff.sql` (requires `20261203130000`).
+
+## Follow-up: CP-TT-OT-EXACT-01 (exact minutes, edit and delete)
+
+- **Exact duration:** OT is entered as Hours (0–8) + Minutes (0–59): any whole number of minutes from 1 minute to 8 h 00 m, for employee and administrative requests.
+- **Edit (reason + duration):** the filer while the request is pending; System Admin / HR at any stage. Changing the duration of an approved request removes the previous overtime from the attendance log and applies the new one (active sessions re-evaluate the auto clock-out).
+- **Delete:** System Admin / HR at any stage. Deleting an approved request removes its overtime from the log. The request is kept as *Withdrawn* with a `deleted` audit event.
+- The decision button is now labelled **Change decision**; **Edit** opens the request editor.
+
+Migration: `supabase/migrations/20261203160000_cp_tt_ot_edit_delete_exact_minutes.sql` (requires `20261203130000` and `20261203150000`).

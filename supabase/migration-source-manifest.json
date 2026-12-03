@@ -2744,6 +2744,41 @@
       "file": "20261203120000_cp_tt_ot_overnight_01b_multiple_intervals.sql",
       "bytes": 10090,
       "sha256": "83af4527631533d835bc2ba242f9ea4319da98c388cb7f44b40da74d7711bd48"
+    },
+    {
+      "version": "20261203130000",
+      "name": "cp_tt_ot_no_cutoff_attendance_sync",
+      "file": "20261203130000_cp_tt_ot_no_cutoff_attendance_sync.sql",
+      "bytes": 39795,
+      "sha256": "7b0624ac1ab5e2ee86d3b71718938bba37027349cbfc2561f808749ad0c9d8f5"
+    },
+    {
+      "version": "20261203140000",
+      "name": "cp_tt_hr_attendance_admin_and_corrections",
+      "file": "20261203140000_cp_tt_hr_attendance_admin_and_corrections.sql",
+      "bytes": 21176,
+      "sha256": "5fff6f37ba95e0ff6aead8c2797c919020cfec8c3d669f0c0d506b8c2926c97c"
+    },
+    {
+      "version": "20261203150000",
+      "name": "cp_tt_admin_ot_no_cutoff",
+      "file": "20261203150000_cp_tt_admin_ot_no_cutoff.sql",
+      "bytes": 6996,
+      "sha256": "8650da1bedf73595bf26dcf206b75220c5f08648d4edb89748ce746435fe9f5e"
+    },
+    {
+      "version": "20261203150800",
+      "name": "cp_ft_dropdown_01b_shared_saved_account_catalog",
+      "file": "20261203150800_cp_ft_dropdown_01b_shared_saved_account_catalog.sql",
+      "bytes": 4997,
+      "sha256": "beb73a2c1053db141bb6268e102546df9f9d51fcc805d20708ebb807a69d029a"
+    },
+    {
+      "version": "20261203160000",
+      "name": "cp_tt_ot_edit_delete_exact_minutes",
+      "file": "20261203160000_cp_tt_ot_edit_delete_exact_minutes.sql",
+      "bytes": 23940,
+      "sha256": "41c94613a3279142c11673479152ae1b00d227aaffaf9d70b591604475c647fc"
     }
   ],
   "applied_only": [

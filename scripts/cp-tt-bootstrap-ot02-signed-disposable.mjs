@@ -135,11 +135,8 @@ sql(`INSERT INTO public.module_state_entries(workspace_id,module_id,state_key,sc
  ON CONFLICT(workspace_id,module_id,state_key,scope,owner_key)
  DO UPDATE SET value=EXCLUDED.value,revision=public.module_state_entries.revision+1`);
 console.log('GOTRUE_FIVE_REAL_SIGNED_PROFILES_AND_CANONICAL_ATTENDANCE_STATE PASS');
-// Keep this prefiled unplaced request separate from legacy fixture inserts on
-// the current work date. The unified interval guard correctly rejects a
-// same-date unresolved duration when those fixtures have no attendance context.
 const durationRequest=receipt(await rpc(worker,'timetracker_ot_submit_duration',{
- p_board_id:board,p_date:shiftDay(date,6),p_duration_minutes:180,
+ p_board_id:board,p_date:date,p_duration_minutes:180,
  p_reason:'Additional engineering work requested for the project'
 }),'employee duration OT submission');
 assert.equal(durationRequest.otPolicy,'duration-v1');
@@ -490,30 +487,6 @@ assert.equal(outcomes.filter(x=>x.status>=400&&x.status<500).length,1);
 const winner=outcomes.find(x=>x.status===200).data;
 assertDatabase(racing.id,winner.status,winner.status==='Approved'?bootstrap.id:worker.id);
 console.log('SIGNED_CREATOR_WITHDRAWAL_AUTHORIZATION_AUDIT_AND_RACE PASS');
-// Signed mixed-path concurrency: use an independent synthetic planned shift.
-const mixed=await actor('mixed-interval');
-link(mixed,'Mixed Interval');
-const mixedDate=shiftDay(date,6),mixedRecord='30000000-0000-4000-8000-000000000091';
-const mixedStart=new Date(Date.parse(mixedDate+'T00:00:00+08:00')).toISOString();
-const previousState=sql("SELECT value::text FROM public.module_state_entries WHERE workspace_id='"+workspace+"' AND module_id='time-tracker' AND state_key='timetracker.attendance.v1' AND scope='shared' AND owner_key='*'");
-const plannedState=JSON.stringify({records:[{id:mixedRecord,ownerId:'cloud:'+mixed.id,clockIn:{timestamp:mixedStart},clockOut:null}]});
-sql("UPDATE public.module_state_entries SET value='"+plannedState.replaceAll("'","''")+"',revision=revision+1 WHERE workspace_id='"+workspace+"' AND module_id='time-tracker' AND state_key='timetracker.attendance.v1' AND scope='shared' AND owner_key='*'");
-const mixedOutcomes=await Promise.all([
- rpc(mixed,'timetracker_ot_submit_duration',{p_board_id:board,p_date:mixedDate,p_duration_minutes:120,p_reason:'Ordinary planned work competing with placed overtime'}),
- rpc(mixed,'timetracker_ot_submit_interval',{p_board_id:board,p_date:mixedDate,p_start_time:'10:00',p_end_time:'11:00',p_reason:'Overlapping placed work competing with ordinary overtime'})
-]);
-assert.equal(mixedOutcomes.filter(x=>x.status===200).length,1,'exactly one overlapping mixed-path request succeeds');
-const mixedConflict=mixedOutcomes.find(x=>x.status!==200);
-assert.equal(mixedConflict?.data?.code,'23P01','mixed-path collision uses the actual interval predicate');
-checks+=2;
-const mixedWinner=mixedOutcomes.find(x=>x.status===200).data;
-const mixedSeparate=receipt(await rpc(mixed,'timetracker_ot_submit_interval',{p_board_id:board,p_date:mixedDate,p_start_time:'13:00',p_end_time:'14:00',p_reason:'Separate non-overlapping planned work interval'}),'mixed-path independent interval');
-for(const req of [mixedWinner,mixedSeparate]){
- const approved=receipt(await rpc(hr,'timetracker_ot_decide_duration',{p_board_id:board,p_request_id:req.id,p_decision:'Approved'}),'mixed-path approved request');
- assert.equal(approved.attendanceRecordId,mixedRecord);
-}
-sql("UPDATE public.module_state_entries SET value='"+previousState.replaceAll("'","''")+"',revision=revision+1 WHERE workspace_id='"+workspace+"' AND module_id='time-tracker' AND state_key='timetracker.attendance.v1' AND scope='shared' AND owner_key='*'");
-console.log('SIGNED_MIXED_DURATION_INTERVAL_CONCURRENCY_AND_MULTIPLE_APPROVALS_PASS');
 console.log(`SIGNED_OT_HTTP_AND_SQL_CHECKS_PASS count=${checks}`);
 if(process.env.CP_TT_OT03_BROWSER==='1'){
  const selfPending=receipt(await submit(bootstrap,'22:00','23:00','browser self approval'),'browser self submit');

@@ -3,7 +3,7 @@ name: INTRACOM disposable persistence contract
 # The shared frontend workflow also validates this workflow definition on the same candidate revision.
 on:
   push:
-    branches: [main, cp-crm-release-coordination-01b-regression-plan, cp-ic-crm-03a-backend-foundation, cp-ic-crm-03a1-native-rpc, cp-intracom-ui-01-react-foundation]
+    branches: [main, cp-crm-release-coordination-01b-regression-plan, cp-ic-crm-03a-backend-foundation, cp-ic-crm-03a1-native-rpc, cp-intracom-ui-01-react-foundation, cp-intracom-ui-01b-production-react-bundle]
     paths:
       - 'supabase/migration-candidates/intracom-core-persistence.sql'
       - 'scripts/sql/intracom-core-persistence-test.sql'
@@ -16,10 +16,16 @@ on:
       - 'scripts/intracom-native-gotrue.sh'
       - 'scripts/intracom-native-gotrue.mjs'
       - 'scripts/cp-intracom-ui-01-browser.mjs'
+      - 'scripts/build-intracom-react-host.mjs'
+      - 'scripts/package-cloudflare-assets.mjs'
       - 'frontend/apps/Intracom/**'
       - 'frontend/intracom-route.js'
       - 'frontend/tests/intracom-*.test.mjs'
+      - 'frontend/tests/fixtures/intracom-react-foundation.html'
+      - 'frontend/tests/fixtures/intracom-react-foundation.js'
       - 'frontend/intracom-host.js'
+      - 'frontend/app.js'
+      - 'index.html'
       - 'scripts/intracom-core-concurrency.sh'
       - '.github/workflows/cp-ic-crm-03a-persistence.yml'
   workflow_dispatch:
@@ -68,6 +74,8 @@ jobs:
         with:
           node-version: "22"
       - run: npm ci --no-audit --no-fund
+      - name: Build self-contained production React host
+        run: npm run build:intracom-react
       - name: Verify React host, shared components and responsive themes
         run: |
           BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"

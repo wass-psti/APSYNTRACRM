@@ -14,14 +14,14 @@ test('Manila midnight, not UTC or browser timezone, decides today',()=>{
  assert.equal(manualAttendanceToday(new Date('2026-11-23T15:59:59Z')),'2026-11-23');
  assert.equal(manualAttendanceToday(new Date('2026-11-23T16:00:00Z')),'2026-11-24');
  assert.deepEqual(manualAttendanceDatePolicy('2026-11-24',now),
-  {allowed:true,activeAllowed:true,historicalAllowed:false,defaultStatus:'active'});
+  {allowed:true,activeAllowed:true,historicalAllowed:true,defaultStatus:'active'});
  assert.deepEqual(manualAttendanceDatePolicy('2026-11-23',now),
   {allowed:true,activeAllowed:false,historicalAllowed:true,defaultStatus:'completed'});
  assert.equal(manualAttendanceDatePolicy('2026-11-25',now).allowed,false);
  assert.equal(manualAttendanceDatePolicy('2026-02-30',now).allowed,false);
 });
 
-test('today creates only an active session with no clock-out',()=>{
+test('today defaults to an active session with no clock-out',()=>{
  const result=build();
  assert.equal(result.date,'2026-11-24');
  assert.equal(result.clockInAt,'2026-11-24T00:00:00.000Z');
@@ -29,7 +29,19 @@ test('today creates only an active session with no clock-out',()=>{
  assert.equal(result.clockOutMode,null);
  assert.equal(result.status,'active');
  assert.equal(result.employeeId,regular);
- assert.throws(()=>build({status:'completed',clockOutTime:'11:00'}),/must remain an active session/);
+ assert.throws(()=>build({status:'completed',clockOutTime:'11:00'}),/choose the actual-time method/);
+});
+
+test('today can also record a completed log once the shift has already ended',()=>{
+ // 12:14 PHT: an 08:00–11:00 shift has elapsed; the standard 9-hour end has not.
+ const actual=build({status:'completed',clockOutMode:'actual',clockOutDate:'2026-11-24',clockOutTime:'11:00'});
+ assert.equal(actual.status,'completed');
+ assert.equal(actual.clockOutAt,'2026-11-24T03:00:00.000Z');
+ assert.throws(()=>build({status:'completed',clockOutMode:'standard'}),/standard 9-hour clock-out has not been reached/);
+ assert.throws(()=>build({status:'completed',clockOutMode:'actual',clockOutDate:'2026-11-24',clockOutTime:'13:00'}),/cannot be in the future/);
+ const later=buildManualAttendanceEntry({...base,status:'completed',clockOutMode:'standard'},
+  {now:new Date('2026-11-24T10:00:00Z'),roster});
+ assert.equal(later.clockOutMode,'standard');
 });
 
 test('historical default uses the server-calculated standard nine-credited-hour method',()=>{

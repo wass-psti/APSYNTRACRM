@@ -216,6 +216,8 @@ export function LoadingState({ label = "Loading…" }) {
 export function ErrorState({
   title = "Something went wrong",
   description = "The requested information could not be loaded.",
+  onRetry,
+  retryLabel = "Retry",
 }) {
   return h(
     "section",
@@ -225,6 +227,17 @@ export function ErrorState({
     },
     h("h2", { className: "ic-ui-error__title" }, title),
     h("p", { className: "ic-ui-error__description" }, description),
+    onRetry
+      ? h(
+          "div",
+          { className: "ic-ui-error__action" },
+          h(
+            Button,
+            { variant: "secondary", onClick: onRetry },
+            retryLabel,
+          ),
+        )
+      : null,
   );
 }
 

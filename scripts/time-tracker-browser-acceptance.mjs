@@ -139,7 +139,9 @@ try {
     const otIntervalFields = host.querySelectorAll(
       '#tt-ot-start, #tt-ot-end, #tt-ot-form input[type="time"]',
     ).length;
-    otHours.value = "2.5";
+    const otMinutes = host.querySelector("#tt-ot-duration-minutes");
+    otHours.value = "2";
+    otMinutes.value = "30";
     otReason.value = "Emergency maintenance work";
     updateTimeTrackerOvertimePreview(otForm);
     const otDuration = host.querySelector(
@@ -158,7 +160,7 @@ try {
     otHours.value = "0.25";
     updateTimeTrackerOvertimePreview(otForm);
     const otInvalid = !otHours.validity.valid;
-    otHours.value = "2.5";
+    otHours.value = "2";
     updateTimeTrackerOvertimePreview(otForm);
     const otRecovered =
       otHours.checkValidity() && !otHours.hasAttribute("aria-invalid");
@@ -224,8 +226,8 @@ try {
   assert.equal(twelveHour.date, "Nov 20, 2026, 06:05 PM");
   assert.equal(twelveHour.otIntervalFields, 0);
   assert.equal(twelveHour.otHoursType, "number");
-  assert.equal(twelveHour.otHoursValue, "2.5");
-  assert.deepEqual(twelveHour.otHoursLimits, ["0.5", "6", "0.5"]);
+  assert.equal(twelveHour.otHoursValue, "2");
+  assert.deepEqual(twelveHour.otHoursLimits, ["0", "8", "1"]);
   assert.equal(twelveHour.otValid, true);
   assert.equal(twelveHour.otInvalid, true);
   assert.equal(twelveHour.otRecovered, true);
@@ -724,7 +726,7 @@ try {
   const manualHours = page.locator("#tt-ot-manual-duration-hours");
   assert.deepEqual(
     await manualHours.evaluate((el) => [el.type, el.min, el.max, el.step]),
-    ["number", "0.5", "6", "0.5"],
+    ["number", "0", "8", "1"],
   );
   assert.equal(await page.locator("#tt-ot-manual-employee option").count(), 3);
   assert.equal(
