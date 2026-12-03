@@ -100,7 +100,7 @@ BEGIN
   RAISE EXCEPTION 'An active OT request already exists for this date' USING ERRCODE='23505'; END IF;$old$;
  replacement:=$new$ IF private.tt_ot_interval_conflicts(v_ws,v_actor,p_date,v_start_at,v_end_at,NULL) THEN
   RAISE EXCEPTION 'Overtime interval overlaps an existing active request for this employee' USING ERRCODE='23P01'; END IF;$new$;
- IF pg_catalog.position(old IN d)=0 THEN RAISE EXCEPTION 'Employee interval duplicate guard source changed' USING ERRCODE='55000'; END IF;
+ IF pg_catalog.strpos(d,old)=0 THEN RAISE EXCEPTION 'Employee interval duplicate guard source changed' USING ERRCODE='55000'; END IF;
  EXECUTE pg_catalog.replace(d,old,replacement);
 
  -- Administrative interval submission, including current-day 01A behavior.
@@ -109,7 +109,7 @@ BEGIN
   RAISE EXCEPTION 'An active OT request already exists for this employee and date' USING ERRCODE='23505';END IF;$old$;
  replacement:=$new$ IF private.tt_ot_interval_conflicts(v_ws,p_owner_id,p_date,v_start_at,v_end_at,NULL) THEN
   RAISE EXCEPTION 'Overtime interval overlaps an existing active request for this employee' USING ERRCODE='23P01';END IF;$new$;
- IF pg_catalog.position(old IN d)=0 THEN RAISE EXCEPTION 'Administrative interval duplicate guard source changed' USING ERRCODE='55000'; END IF;
+ IF pg_catalog.strpos(d,old)=0 THEN RAISE EXCEPTION 'Administrative interval duplicate guard source changed' USING ERRCODE='55000'; END IF;
  EXECUTE pg_catalog.replace(d,old,replacement);
 
  -- Retired legacy interval entry points remain overlap-safe if invoked.
@@ -125,7 +125,7 @@ BEGIN
  INSERT INTO public.timetracker_ot_requests
   (workspace_id,owner_id,ot_date,start_time,end_time,duration_minutes,reason,
    submitted_by,submission_source)$new$;
- IF pg_catalog.position(old IN d)=0 THEN RAISE EXCEPTION 'Legacy employee interval insert source changed' USING ERRCODE='55000'; END IF;
+ IF pg_catalog.strpos(d,old)=0 THEN RAISE EXCEPTION 'Legacy employee interval insert source changed' USING ERRCODE='55000'; END IF;
  EXECUTE pg_catalog.replace(d,old,replacement);
 
  d:=pg_catalog.pg_get_functiondef('public.timetracker_ot_submit_manual(uuid,uuid,date,time,time,text)'::regprocedure);
@@ -140,7 +140,7 @@ BEGIN
  INSERT INTO public.timetracker_ot_requests
   (workspace_id,owner_id,ot_date,start_time,end_time,duration_minutes,reason,
    submitted_by,submission_source)$new$;
- IF pg_catalog.position(old IN d)=0 THEN RAISE EXCEPTION 'Legacy administrative interval insert source changed' USING ERRCODE='55000'; END IF;
+ IF pg_catalog.strpos(d,old)=0 THEN RAISE EXCEPTION 'Legacy administrative interval insert source changed' USING ERRCODE='55000'; END IF;
  EXECUTE pg_catalog.replace(d,old,replacement);
 
  -- Re-approving a previously rejected request must not bypass the new rule.
@@ -160,7 +160,7 @@ BEGIN
  END IF;
 
  -- Reuse the existing decision RPCs inside this transaction. The temporary$new$;
- IF pg_catalog.position(old IN d)=0 THEN RAISE EXCEPTION 'OT decision edit insertion point changed' USING ERRCODE='55000'; END IF;
+ IF pg_catalog.strpos(d,old)=0 THEN RAISE EXCEPTION 'OT decision edit insertion point changed' USING ERRCODE='55000'; END IF;
  EXECUTE pg_catalog.replace(d,old,replacement);
 END;
 $patch$;
