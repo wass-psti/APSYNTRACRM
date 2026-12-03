@@ -1,6 +1,6 @@
 import { createElement as h } from "react";
 import { createRoot } from "react-dom/client";
-import { mountIntracomReactHost } from "../../apps/Intracom/ui/mount.js";
+import { mountIntracomReactHost } from "../../apps/Intracom/ui/generated/intracom-react-host.js";
 import {
   Badge,
   Button,
