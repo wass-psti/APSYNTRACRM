@@ -686,6 +686,27 @@ END $function$;
 REVOKE ALL ON FUNCTION toolbox_attachment_scan_finish(text,uuid,integer,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_attachment_scan_finish(text,uuid,integer,text,text) TO service_role;
 
+CREATE OR REPLACE FUNCTION toolbox_private.can_access(p_workspace uuid, p_write boolean DEFAULT false)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  SELECT EXISTS (
+    SELECT 1 FROM public.toolbox_issues_memberships AS m
+    JOIN public.profiles AS p ON p.id = m.user_id
+    WHERE m.workspace_id = p_workspace
+      AND m.user_id = (SELECT auth.uid())
+      AND m.enabled IS TRUE
+      AND p.status = 'active'
+      AND m.role IN ('admin','supervisor','employee','viewer')
+      AND (NOT p_write OR m.role IN ('admin','supervisor'))
+  );
+$function$;
+
+REVOKE ALL ON FUNCTION toolbox_private.can_access(uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION toolbox_private.can_access(uuid,boolean) TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.toolbox_attachment_scan_status(p_workspace uuid, p_issue_id bigint)
  RETURNS TABLE(attachment_id bigint, scan_state text)
  LANGUAGE plpgsql
@@ -852,6 +873,26 @@ END $function$;
 
 REVOKE ALL ON FUNCTION toolbox_issue_labels(uuid,bigint) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_issue_labels(uuid,bigint) TO authenticated;
+
+CREATE OR REPLACE FUNCTION toolbox_private.is_employee(p_workspace uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  SELECT EXISTS (
+    SELECT 1 FROM public.toolbox_issues_memberships AS m
+    JOIN public.profiles AS p ON p.id = m.user_id
+    WHERE m.workspace_id = p_workspace
+      AND m.user_id = (SELECT auth.uid())
+      AND m.enabled IS TRUE
+      AND p.status = 'active'
+      AND m.role = 'employee'
+  );
+$function$;
+
+REVOKE ALL ON FUNCTION toolbox_private.is_employee(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION toolbox_private.is_employee(uuid) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.toolbox_issue_log_time(p_workspace_id uuid, p_issue_id bigint, p_seconds integer)
  RETURNS jsonb
@@ -1357,27 +1398,6 @@ $function$;
 REVOKE ALL ON FUNCTION toolbox_private.audit_issue_row() FROM PUBLIC, anon, authenticated, service_role;
 
 
-CREATE OR REPLACE FUNCTION toolbox_private.can_access(p_workspace uuid, p_write boolean DEFAULT false)
- RETURNS boolean
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-  SELECT EXISTS (
-    SELECT 1 FROM public.toolbox_issues_memberships AS m
-    JOIN public.profiles AS p ON p.id = m.user_id
-    WHERE m.workspace_id = p_workspace
-      AND m.user_id = (SELECT auth.uid())
-      AND m.enabled IS TRUE
-      AND p.status = 'active'
-      AND m.role IN ('admin','supervisor','employee','viewer')
-      AND (NOT p_write OR m.role IN ('admin','supervisor'))
-  );
-$function$;
-
-REVOKE ALL ON FUNCTION toolbox_private.can_access(uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION toolbox_private.can_access(uuid,boolean) TO authenticated;
-
 CREATE OR REPLACE FUNCTION toolbox_private.can_read_issue_file(p_name text)
  RETURNS boolean
  LANGUAGE sql
@@ -1595,26 +1615,6 @@ $function$;
 
 REVOKE ALL ON FUNCTION toolbox_private.is_admin(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_private.is_admin(uuid) TO authenticated;
-
-CREATE OR REPLACE FUNCTION toolbox_private.is_employee(p_workspace uuid)
- RETURNS boolean
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-  SELECT EXISTS (
-    SELECT 1 FROM public.toolbox_issues_memberships AS m
-    JOIN public.profiles AS p ON p.id = m.user_id
-    WHERE m.workspace_id = p_workspace
-      AND m.user_id = (SELECT auth.uid())
-      AND m.enabled IS TRUE
-      AND p.status = 'active'
-      AND m.role = 'employee'
-  );
-$function$;
-
-REVOKE ALL ON FUNCTION toolbox_private.is_employee(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION toolbox_private.is_employee(uuid) TO authenticated;
 
 CREATE OR REPLACE FUNCTION toolbox_private.prevent_activity_mutation()
  RETURNS trigger
