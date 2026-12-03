@@ -7,7 +7,7 @@
     "region": "ap-southeast-2"
   },
   "source": {
-    "method": "Read-only pg_catalog reconstruction across all nine application-owned schemas after migration 20261203090000; full object identities and definition hashes; includes non-internal auth triggers; tracks installed extensions separately; excludes only hypopg and index_advisor after confirming zero dependencies from application schemas.",
+    "method": "Read-only pg_catalog reconstruction across all nine application-owned schemas after migration 20261203091000; full object identities and definition hashes; includes non-internal auth triggers; tracks installed extensions separately; excludes only hypopg and index_advisor after confirming zero dependencies from application schemas. ACL item arrays are sorted before hashing so equivalent GRANT orderings produce identical fingerprints.",
     "schemas": [
       "agt",
       "dda",
@@ -55,9 +55,9 @@
     ]
   },
   "migration_ledger": {
-    "count": 387,
+    "count": 389,
     "first": "20260917142647",
-    "latest": "20261203090000",
+    "latest": "20261203091000",
     "version_set_parity": "verified_exact"
   },
   "fingerprint": {
@@ -183,7 +183,7 @@
         "category": "constraint"
       },
       {
-        "md5": "560ba166b7e64cc0326cb894ea839597",
+        "md5": "cdf4c3563d98fe1d5ca3fb7a03b6974f",
         "count": 6,
         "schema": "public",
         "category": "default_privilege"
@@ -291,7 +291,7 @@
         "category": "relation"
       },
       {
-        "md5": "0d1b7c7b1622e1b0cf6d9413037bf9a6",
+        "md5": "e1777f97382b965f413a34b7fff3f8fd",
         "count": 3,
         "schema": "huly_rewrite",
         "category": "relation"
@@ -309,7 +309,7 @@
         "category": "relation"
       },
       {
-        "md5": "9874edfb3a8765be99e8fa48dcae2f6c",
+        "md5": "dd7df28c1e9b54f163acdc71c3c102f0",
         "count": 148,
         "schema": "public",
         "category": "relation"
@@ -333,7 +333,7 @@
         "category": "routine"
       },
       {
-        "md5": "2a4e3eee4fb38f922828b6476523d49e",
+        "md5": "7baf008b38525a9c30f487f9ad64225d",
         "count": 9,
         "schema": "dda",
         "category": "routine"
@@ -351,25 +351,25 @@
         "category": "routine"
       },
       {
-        "md5": "f9c4ad4068c0389ae595e521bcf58558",
+        "md5": "7ed9b40f504b9fb9f2e237ba83ac5ad7",
         "count": 262,
         "schema": "private",
         "category": "routine"
       },
       {
-        "md5": "2b6c2b4620d348bfacca1884abf6608b",
+        "md5": "85e5311849c65d35a1dcfa5eef4bc61c",
         "count": 568,
         "schema": "public",
         "category": "routine"
       },
       {
-        "md5": "730272ab813af4ad5b93c9f2e20ae9cc",
+        "md5": "33c27b1434fcb6d67a66deee94175d44",
         "count": 15,
         "schema": "toolbox_private",
         "category": "routine"
       },
       {
-        "md5": "b1efbc9f49f13e3df79ccc4d24750dde",
+        "md5": "1c2fef34979ac606378b3f74a59802ad",
         "count": 1,
         "schema": "wm_internal",
         "category": "routine"
@@ -381,13 +381,13 @@
         "category": "schema"
       },
       {
-        "md5": "c4da07fda44d442f6cad42be91ca6578",
+        "md5": "a33e8eee059a6cedb2c3e32cbd994c73",
         "count": 1,
         "schema": "dda",
         "category": "schema"
       },
       {
-        "md5": "d5464f5e89ba263a4df9f94b08b6223f",
+        "md5": "5ea51e82891855dec90bb5ed4daf6f3d",
         "count": 1,
         "schema": "huly_rewrite",
         "category": "schema"
@@ -399,19 +399,19 @@
         "category": "schema"
       },
       {
-        "md5": "20ac92c444ddbdea65330de3ed54f4bb",
+        "md5": "c3e78811f2dc71dc7b2dc24928e20787",
         "count": 1,
         "schema": "private",
         "category": "schema"
       },
       {
-        "md5": "47f4aab431ad15057e4c858e3b3aa3f9",
+        "md5": "0484fe29a1278ddfca567ad47540155b",
         "count": 1,
         "schema": "public",
         "category": "schema"
       },
       {
-        "md5": "3e23e67a65941dbdeb20d5cb27316091",
+        "md5": "c83ae359a8453b83e636abfff83b9732",
         "count": 1,
         "schema": "toolbox_private",
         "category": "schema"
@@ -423,7 +423,7 @@
         "category": "schema"
       },
       {
-        "md5": "1a58fa692387a475401bd34f0db93972",
+        "md5": "b6d82e8278be3c87031846ee65b4201c",
         "count": 1,
         "schema": "wm_internal",
         "category": "schema"
