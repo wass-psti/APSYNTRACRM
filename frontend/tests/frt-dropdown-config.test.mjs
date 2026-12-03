@@ -153,7 +153,7 @@ test("grouped selectors include canonical options and legacy values", () => {
   assert.match(renderFRTExpenseCategoryOptions("Historical category"), /Previously saved value/);
 });
 
-test("request wizard uses database company labels and preserves active-company selection", () => {
+test("request wizard uses database company labels and starts with an empty company selection", () => {
   const html = renderFRTRequestWizard({
     companies,
     selectedCompany: "PSTI",
