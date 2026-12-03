@@ -47,7 +47,7 @@ CREATE FUNCTION public.timetracker_ot_snapshot(uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE AS $$
 DECLARE r record;
 BEGIN
- SELECT duration_minutes,ot_policy INTO r FROM public.timetracker_ot_requests LIMIT 1;
+ SELECT * INTO r FROM public.timetracker_ot_requests LIMIT 1;
  RETURN jsonb_build_object('durationMinutes',r.duration_minutes,'otPolicy',r.ot_policy,'fixture',true);
 END
 $$;
