@@ -218,7 +218,7 @@ function filingSubmitHarness(formId,{fail=false,accessOverride=access,busy=false
  const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
  const yesterday=new Date(Date.parse(today+'T00:00:00Z')-86400000).toISOString().slice(0,10);
  const values={
-  '#tt-ot-date':yesterday,'#tt-ot-duration-hours':'2.5',
+  '#tt-ot-date':today,'#tt-ot-duration-hours':'2.5',
    '#tt-ot-reason':'Emergency maintenance',
    '#tt-ot-manual-employee':'worker-1','#tt-ot-manual-date':yesterday,
    '#tt-ot-manual-duration-hours':'2.5','#tt-ot-manual-reason':'Historical maintenance'
@@ -240,7 +240,7 @@ function filingSubmitHarness(formId,{fail=false,accessOverride=access,busy=false
  const toast=(...args)=>calls.push(['toast',...args]);
  const notice=error=>calls.push(['notice',error.message]);
  const loadTimeTracker=async()=>calls.push(['reload']);
- return {calls,state,event,root,timeTracker,render,toast,notice,loadTimeTracker};
+ return {calls,state,event,root,timeTracker,render,toast,notice,loadTimeTracker,today,yesterday};
 }
 async function dispatchAndFlush(h){
  await dispatchFilingSubmit(h.event,h.state,timeTrackerOtFilingAvailability,
@@ -253,7 +253,7 @@ test('actual employee and manual form-submit handlers send duration payloads and
   await dispatchAndFlush(h);
   const sent=h.calls.find(call=>call[0]===kind);
   assert.ok(sent,kind+' RPC');
-  assert.equal(sent[2].date,new Date(Date.parse(new Date(Date.now()+8*3600000).toISOString().slice(0,10)+'T00:00:00Z')-86400000).toISOString().slice(0,10));
+  assert.equal(sent[2].date,kind==='employee'?h.today:h.yesterday);
   assert.equal(sent[2].durationMinutes,150);
   assert.equal(Object.hasOwn(sent[2],'start'),false);
   assert.equal(Object.hasOwn(sent[2],'end'),false);
