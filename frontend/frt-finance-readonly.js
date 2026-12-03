@@ -18,8 +18,10 @@ export function projectFRTAging(raw,companyCode){
   return null;
  return Object.fromEntries(keys.map(k=>[k,raw[k]]));
 }
-const denied=(reason)=>({status:'BLOCKED',reason,companies:[],requests:[],
- summary:null,analytics:null,analyticsStatus:'UNAVAILABLE',aging:null,agingStatus:'UNAVAILABLE',icSnapshot:null,icStatus:'UNAVAILABLE',role:'UNVERIFIED',companyCode:null,writesAttempted:0});
+const denied=(reason)=>({status:'BLOCKED',reason,companies:[],requests:[],allCompanyRequests:[],
+ allCompanyTruncated:false,allCompanyRequestCount:0,summary:null,analytics:null,
+ analyticsStatus:'UNAVAILABLE',aging:null,agingStatus:'UNAVAILABLE',icSnapshot:null,
+ icStatus:'UNAVAILABLE',role:'UNVERIFIED',companyCode:null,writesAttempted:0});
 const short=(value,length)=>typeof value==='string'&&value.length<=length?value:null;
 const validDate=v=>v===null||(typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v));
 const validMoney=v=>typeof v==='string'&&/^\d{1,30}(?:\.\d{1,2})?$/.test(v);
@@ -130,16 +132,18 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
    companies.push({code:c.code,name:c.name});
   }
   if(!companies.length)return {...result,status:'PASS',reason:null,
-   role:membership.role,companies,summary:null,companyCode:null};
+   role:membership.role,companies,summary:null,companyCode:null,requests:[],
+   allCompanyRequests:[],allCompanyTruncated:false,allCompanyRequestCount:0};
   const selected=companyCode===null?companies[0].code:companyCode;
   if(!companyPattern.test(selected||'')||!seen.has(selected))
    return denied('UNAUTHORIZED_COMPANY_SELECTION');
 
-  const [dashboard,items,icRead,agingRead]=await Promise.all([
+  const [dashboard,listPages,icRead,agingRead]=await Promise.all([
    api.rpc('frt_board_dashboard_safe',
     {p_workspace_id:context.workspace_id,p_company:selected}),
-   api.rpc('frt_board_list_safe',
-    {p_workspace_id:context.workspace_id,p_company:selected,p_search:search}),
+   Promise.all(companies.map(company=>api.rpc('frt_board_list_safe',{
+    p_workspace_id:context.workspace_id,p_company:company.code,p_search:search
+   }))),
    includeIntercompany?
     api.rpc('frt_ic_snapshot',{p_workspace_id:context.workspace_id})
      .then(raw=>({raw,available:true,skipped:false})).catch(()=>({raw:null,available:false,skipped:false})):
@@ -150,8 +154,10 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
   ]);
   const keys=['total_requests','pending','in_progress','completed','pending_liquidation_count'];
   if(!dashboard||keys.some(k=>!validCount(dashboard[k]))||
-     !Array.isArray(items)||items.length>500)
+     !Array.isArray(listPages)||listPages.length!==companies.length||
+     listPages.some(page=>!Array.isArray(page)||page.length>100))
    return denied('FRT_FINANCE_READ_CONTRACT_INVALID');
+  const items=listPages[companies.findIndex(company=>company.code===selected)];
   // Aggregate fields are additive to the existing safe dashboard RPC.
   // Older deployed projections remain usable while aggregate fields are absent.
   const analytics=projectFinancialAnalytics(dashboard,selected);
@@ -164,28 +170,38 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
    (dashboard.company_code!==undefined||dashboard.requested_total!==undefined||
     dashboard.spent_total!==undefined||dashboard.top_categories!==undefined||
     dashboard.monthly_trend!==undefined)?'INVALID_CONTRACT':'UNAVAILABLE';
-  const requests=[];
-  for(const item of items){
-   if(!uuid.test(item?.id||'')||
-      !short(item?.voucher_no,100)&&item?.voucher_no!==null||
-      !short(item?.title,250)||!short(item?.status,70)||
-      !validDate(item?.date_needed)||!['NOT_FILED','FILED'].includes(item?.filing_status)||
-      item?.company_code!==selected)
-    return denied('FRT_REQUEST_ROW_CONTRACT_INVALID');
-   if(requests.length<100)requests.push({
-    requestId:item.id,voucher:item.voucher_no||'—',title:item.title,status:item.status,
-    dateNeeded:item.date_needed||'—',filingStatus:item.filing_status
-   });
+  const allCompanyRequests=[],requestIds=new Set();
+  for(let i=0;i<listPages.length;i++){
+   const company=companies[i];
+   for(const item of listPages[i]){
+    if(!uuid.test(item?.id||'')||requestIds.has(item.id)||
+       !short(item?.voucher_no,100)&&item?.voucher_no!==null||
+       !short(item?.title,250)||!short(item?.status,70)||
+       !validDate(item?.date_needed)||!['NOT_FILED','FILED'].includes(item?.filing_status)||
+       item?.company_code!==company.code)
+     return denied('FRT_REQUEST_ROW_CONTRACT_INVALID');
+    requestIds.add(item.id);
+    allCompanyRequests.push({requestId:item.id,companyCode:company.code,companyName:company.name,
+     voucher:item.voucher_no||'—',title:item.title,status:item.status,
+     dateNeeded:item.date_needed||'—',filingStatus:item.filing_status});
+   }
   }
+  const requests=allCompanyRequests.filter(row=>row.companyCode===selected).map(row=>({
+   requestId:row.requestId,voucher:row.voucher,title:row.title,status:row.status,
+   dateNeeded:row.dateNeeded,filingStatus:row.filingStatus
+  }));
+  const allCompanyTruncated=listPages.some(page=>page.length===100);
   const second=await auth.getVerifiedUser();
   const after=await api.context();
   if(second?.id!==user.id||auth.userId!==user.id||
      after?.user_id!==user.id||after?.workspace_id!==context.workspace_id||
      after?.profile?.status!=='active')return denied('SIGNED_CONTEXT_CHANGED');
   return {status:'PASS',reason:null,role:membership.role,companies,companyCode:selected,
-   summary:Object.fromEntries(keys.map(k=>[k,dashboard[k]])),requests,
+   summary:Object.fromEntries(keys.map(k=>[k,dashboard[k]])),requests,allCompanyRequests,
+   allCompanyRequestCount:allCompanyRequests.length,allCompanyTruncated,
    analytics,analyticsStatus,aging,agingStatus,icSnapshot,icStatus,
-   totalVisible:items.length,visibleLimit:100,writesAttempted:0};
+   totalVisible:items.length,visibleLimit:100,allCompanyVisibleLimit:companies.length*100,
+   writesAttempted:0};
  }catch(err){
   return denied(err?.status===401?'SIGNED_SESSION_EXPIRED':
    err?.status===403?'FRT_ACCESS_DENIED':
