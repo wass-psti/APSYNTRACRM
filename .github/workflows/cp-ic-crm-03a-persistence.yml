@@ -1,12 +1,14 @@
 name: INTRACOM disposable persistence contract
 on:
   push:
-    branches: [main, cp-ic-crm-03a-backend-foundation]
+    branches: [main, cp-ic-crm-03a-backend-foundation, cp-ic-crm-03a1-native-rpc]
     paths:
       - 'supabase/migration-candidates/intracom-core-persistence.sql'
       - 'scripts/sql/intracom-core-persistence-test.sql'
       - 'supabase/migration-candidates/intracom-core-read.sql'
       - 'scripts/sql/intracom-core-read-test.sql'
+      - 'supabase/migration-candidates/intracom-signed-rpc.sql'
+      - 'scripts/sql/intracom-signed-rpc-test.sql'
       - 'scripts/intracom-core-concurrency.sh'
       - '.github/workflows/cp-ic-crm-03a-persistence.yml'
   workflow_dispatch:
@@ -40,5 +42,7 @@ jobs:
         run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-core-persistence-test.sql
       - name: Verify scoped discussion reads and reporting
         run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-core-read-test.sql
+      - name: Verify signed RPC session fixtures
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-signed-rpc-test.sql
       - name: Verify independent concurrent transactions
         run: bash scripts/intracom-core-concurrency.sh
