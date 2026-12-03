@@ -17,8 +17,8 @@ BEGIN
   (v_admin,'ot-01b-admin@example.invalid','OT 01B Admin','active')
  ON CONFLICT(id) DO UPDATE SET status='active';
 
- v_start:=(v_day+time '22:00') AT TIME ZONE 'Asia/Manila';
- v_end:=(v_day+1+time '02:00') AT TIME ZONE 'Asia/Manila';
+ v_start:=(v_day+time '16:00') AT TIME ZONE 'Asia/Manila';
+ v_end:=(v_day+time '18:00') AT TIME ZONE 'Asia/Manila';
  INSERT INTO public.timetracker_ot_requests
   (workspace_id,owner_id,ot_date,duration_minutes,reason,status,submitted_by,
    submission_source,ot_policy,interval_start_at,interval_end_at)
@@ -28,7 +28,7 @@ BEGIN
 
  -- Exact endpoint contact is permitted.
  IF private.tt_ot_interval_conflicts(v_workspace,v_employee,v_day,
-   v_end,(v_day+1+time '04:00') AT TIME ZONE 'Asia/Manila',NULL) THEN
+   v_end,(v_day+time '20:00') AT TIME ZONE 'Asia/Manila',NULL) THEN
   RAISE EXCEPTION 'Adjacent interval touching the existing end was incorrectly blocked';
  END IF;
 
@@ -37,7 +37,7 @@ BEGIN
    submission_source,ot_policy,interval_start_at,interval_end_at)
  VALUES(v_workspace,v_employee,v_day,120,'Second adjacent administrative interval',
   'Submitted',v_admin,'manual_admin','manual-duration-v1',v_end,
-  (v_day+1+time '04:00') AT TIME ZONE 'Asia/Manila')
+  (v_day+time '20:00') AT TIME ZONE 'Asia/Manila')
  RETURNING id INTO v_second;
 
  INSERT INTO public.timetracker_ot_requests
@@ -45,8 +45,8 @@ BEGIN
    submission_source,ot_policy,interval_start_at,interval_end_at)
  VALUES(v_workspace,v_employee,v_day,120,'Third adjacent employee interval',
   'Submitted',v_employee,'employee','duration-v1',
-  (v_day+1+time '04:00') AT TIME ZONE 'Asia/Manila',
-  (v_day+1+time '06:00') AT TIME ZONE 'Asia/Manila')
+  (v_day+time '20:00') AT TIME ZONE 'Asia/Manila',
+  (v_day+1+time '02:00') AT TIME ZONE 'Asia/Manila')
  RETURNING id INTO v_third;
 
  SELECT count(*) INTO v_count FROM public.timetracker_ot_requests
@@ -56,8 +56,8 @@ BEGIN
 
  -- A genuine overlap on the same work date must be detected.
  IF NOT private.tt_ot_interval_conflicts(v_workspace,v_employee,v_day,
-   (v_day+time '01:30') AT TIME ZONE 'Asia/Manila',
-   (v_day+time '03:30') AT TIME ZONE 'Asia/Manila',NULL) THEN
+   (v_day+time '17:30') AT TIME ZONE 'Asia/Manila',
+   (v_day+time '19:30') AT TIME ZONE 'Asia/Manila',NULL) THEN
   RAISE EXCEPTION 'Same-date overlapping interval was not detected';
  END IF;
 
@@ -83,16 +83,16 @@ BEGIN
   decided_by=v_admin,decided_at=pg_catalog.clock_timestamp()
  WHERE id=v_first;
  IF private.tt_ot_interval_conflicts(v_workspace,v_employee,v_day,
-   (v_day+time '22:00') AT TIME ZONE 'Asia/Manila',
-   (v_day+time '23:00') AT TIME ZONE 'Asia/Manila',NULL) THEN
+   (v_day+time '16:00') AT TIME ZONE 'Asia/Manila',
+   (v_day+time '17:00') AT TIME ZONE 'Asia/Manila',NULL) THEN
   RAISE EXCEPTION 'Rejected interval incorrectly blocked a new request';
  END IF;
  UPDATE public.timetracker_ot_requests SET status='Withdrawn',
   decided_by=v_admin,decided_at=pg_catalog.clock_timestamp()
  WHERE id=v_second;
  IF private.tt_ot_interval_conflicts(v_workspace,v_employee,v_day,
-   (v_day+time '02:00') AT TIME ZONE 'Asia/Manila',
-   (v_day+time '03:00') AT TIME ZONE 'Asia/Manila',NULL) THEN
+   (v_day+time '18:00') AT TIME ZONE 'Asia/Manila',
+   (v_day+time '19:00') AT TIME ZONE 'Asia/Manila',NULL) THEN
   RAISE EXCEPTION 'Withdrawn interval incorrectly blocked a new request';
  END IF;
 
