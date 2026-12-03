@@ -39,7 +39,7 @@ function renderCompanyOptions(companies,selectedCompany) {
   const name=company.name||company.code;
   return '<option value="'+esc(company.code)+'"'+
    (company.code===selectedCompany?' selected':'')+' data-company-name="'+esc(name)+'">'+
-   esc(company.code+' — '+name)+'</option>';
+   esc(company.code)+'</option>';
  }).join('');
 }
 function renderFRTFundSourceField() {

@@ -26,6 +26,9 @@ try {
 
   assert.equal(await page.locator('[name="companyCode"]').inputValue(), "");
   assert.equal(await page.locator('[name="companyCode"] option').count(), 4);
+  assert.equal(await page.locator('[name="companyCode"] option[value="WASS"]').textContent(), "WASS");
+  assert.equal(await page.locator('[name="companyCode"] option[value="PSTI"]').textContent(), "PSTI");
+  assert.equal(await page.locator('[name="companyCode"] option[value="WAO"]').textContent(), "WAO");
   assert.equal(
     await page.locator('[name="fundSource"] option').count(),
     14,
@@ -67,7 +70,7 @@ try {
   );
   assert.match(
     await page.locator("[data-frt-fund-source-preview]").textContent(),
-    /Lender: WASS .*Borrower: PSTI \(PLC Systems Technik, Inc\.\)/,
+    /Lender: WASS; Borrower: PSTI/,
   );
 
   await page.locator('[name="companyCode"]').selectOption("WASS");
