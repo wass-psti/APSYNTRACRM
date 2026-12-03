@@ -359,7 +359,7 @@ test('employee OT filing collects date, requested hours and reason only',()=>{
  assert.match(html,/id="tt-ot-date"/);
  assert.match(html,/id="tt-ot-duration-hours"/);
  assert.match(html,/min="0\.5" max="6" step="0\.5"/);
- assert.match(html,/min="2026-11-02"/);
+ assert.match(html,/min="2026-11-01"/);
  assert.match(html,/max="2026-11-09"/);
  assert.match(html,/id="tt-ot-start"/);assert.match(html,/id="tt-ot-end"/);
  assert.match(html,/data-tt-ot-duration-progress/);
