@@ -21,7 +21,7 @@ on:
       - "scripts/cp-tt-bootstrap-ot03-browser.mjs"
       - "supabase/migration-source-manifest.json"
       - "supabase/pending-migrations/20261203120000_cp_tt_ot_overnight_01b_multiple_intervals.sql"
-      - "sql/tests/cp-tt-ot-overnight-01-disposable-acceptance.sql"
+      - "sql/tests/cp-tt-ot-overnight-01b-interval-conflict.sql"
       - "scripts/time-tracker-browser-acceptance.mjs"
       - "supabase/migrations/20261123180000_cp_tt_bootstrap_ot_self_review_01.sql"
       - "supabase/migrations/20261124170000_cp_tt_ot_creator_withdrawal.sql"
@@ -46,7 +46,6 @@ on:
       - "scripts/cp-tt-bootstrap-ot02-signed-disposable.*"
       - "scripts/cp-tt-bootstrap-ot03-browser.mjs"
       - "supabase/pending-migrations/20261203120000_cp_tt_ot_overnight_01b_multiple_intervals.sql"
-      - "sql/tests/cp-tt-ot-overnight-01-disposable-acceptance.sql"
   # Keep disposable SQL fixtures and the registered OT self-review migration in both trigger path lists.
   # The worker fixture replays the actual current-main migration source.
   workflow_dispatch:
@@ -249,4 +248,4 @@ jobs:
             -f ../supabase/migrations/20261203100000_cp_tt_ot_overnight_01a_admin_current_day.sql \
             -f ../supabase/pending-migrations/20261203120000_cp_tt_ot_overnight_01b_multiple_intervals.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
-            -f ../sql/tests/cp-tt-ot-overnight-01-disposable-acceptance.sql
+            -f ../sql/tests/cp-tt-ot-overnight-01b-interval-conflict.sql
