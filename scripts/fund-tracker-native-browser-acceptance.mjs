@@ -8,7 +8,11 @@ const report = {
   status: "PASS",
   role: "GENERAL_MANAGER",
   companyCode: "WASS",
-  companies: [{ code: "WASS", name: "Watchdog Automation Sales & Services" }],
+  companies: [
+    { code: "WASS", name: "Watchdog Automation Sales & Services" },
+    { code: "PSTI", name: "Process Solutions Technology Inc." },
+    { code: "WAO", name: "Watchdog Automation OPC" },
+  ],
   summary: {
     total_requests: 40,
     pending: 9,
@@ -40,6 +44,15 @@ const report = {
     dateNeeded: "2026-11-13",
     filingStatus: "NOT_FILED",
   }],
+};
+report.register = {
+  status: "PASS", visibleLimitPerCompany: 100, limitedCompanies: [],
+  requests: report.companies.map((company, index) => ({
+    ...report.requests[0],
+    requestId: index === 0 ? requestId : "33333333-3333-4333-8333-" + String(index).padStart(12, "0"),
+    title: index === 0 ? report.requests[0].title : "Synthetic " + company.code + " request",
+    companyCode: company.code, companyName: company.name,
+  })),
 };
 const styles = readFileSync("frontend/apsyntra-styles.bundle.css", "utf8");
 const html = renderFundTrackerNative({ result: report, view: "tracker" });
@@ -73,6 +86,14 @@ try {
   assert.equal(await page.locator('[data-action="frt-finance-page"]').count(), 2);
   assert.ok(await page.locator('[data-action="frt-finance-filter-status"]').count() >= 6);
   assert.ok(await page.locator('[data-action="frt-finance-detail"]').count() >= 1);
+
+  const register = page.locator(".frt-ref-table");
+  assert.equal(await register.locator("tbody tr").count(), 3);
+  assert.equal((await register.locator("thead th").nth(1).innerText()).toUpperCase(), "COMPANY");
+  assert.deepEqual(await register.locator("tbody tr td:nth-child(2)").allTextContents(), ["WASS","PSTI","WAO"]);
+  assert.equal(await register.locator("tbody tr").nth(1).getByRole("button", {name:"Open in PSTI"}).count(), 1);
+  assert.equal(await register.locator("tbody tr").nth(1).locator('[data-action="frt-filing-toggle"]').count(), 0);
+  assert.equal(await register.locator("tbody tr").first().locator('[data-action="frt-filing-toggle"]').count(), 1);
 
   const agingPanel = page.locator(".frt-exec-aging");
   const agingGrid = page.locator(".frt-exec-aging-grid");
@@ -175,6 +196,11 @@ try {
     darkThemeColors.muted,
     "Metric labels use the existing dark muted-text token",
   );
+
+  assert.deepEqual(await register.locator("tbody tr td:nth-child(2)").allTextContents(), ["WASS","PSTI","WAO"]);
+  assert.ok(await page.locator(".frt-ref-table-scroll").evaluate(element=>element.scrollWidth > element.clientWidth),
+    "Narrow mobile retains horizontal access to all register columns");
+  assert.equal(await register.locator("tbody tr").nth(2).getByRole("button",{name:"Open in WAO"}).count(),1);
 
   const mobileDetail = await page.evaluate(() => {
     const panel = document.createElement("section");
