@@ -499,7 +499,12 @@ export function timeTrackerLogApprovedOtRecords(records=[],otRequests=[],otContr
  for(const request of otRequests){
   if(request?.status!=='Approved'||!Number.isInteger(request.durationMinutes)||request.durationMinutes<=0)continue;
   if(request.ownerId?.startsWith('ojt:')&&!request.attendanceRecordId?.startsWith('ojt:'))continue;
-  const group=byDay.get(key(request.ownerId,request.date))||[];
+  const boundDay=validTime(request.attendanceClockInAt)?manilaDay(request.attendanceClockInAt):null;
+  const placed=validTime(request.intervalStartAt)&&validTime(request.intervalEndAt);
+  const nextDayBinding=request.otPolicy==='duration-v1'&&request.attendanceRecordId&&boundDay&&placed&&
+   manilaDay(request.intervalStartAt)===request.date&&
+   Date.parse(request.date+'T00:00:00Z')-Date.parse(boundDay+'T00:00:00Z')===86400000;
+  const group=byDay.get(key(request.ownerId,nextDayBinding?boundDay:request.date))||[];
   const candidates=request.attendanceRecordId!=null?
    group.filter(row=>row.id===request.attendanceRecordId):group;
   if(candidates.length!==1)continue;
@@ -510,6 +515,11 @@ export function timeTrackerLogApprovedOtRecords(records=[],otRequests=[],otContr
   const regularMs=TT_REGULAR_WORK_MINUTES*60000;
   if(creditedAttendanceMs(row.clockIn,row.clockOut)<=regularMs||
      (Number.isSafeInteger(row.workDurationMs)&&row.workDurationMs<=regularMs))continue;
+  if(placed){
+   const from=Math.max(Date.parse(row.clockIn),Date.parse(request.intervalStartAt));
+   const to=Math.min(Date.parse(row.clockOut),Date.parse(request.intervalEndAt));
+   if(to<=from||creditedAttendanceMs(row.clockIn,to)<=regularMs||creditedAttendanceMs(from,to)<=0)continue;
+  }
   matched.add(row);
  }
  return matched;

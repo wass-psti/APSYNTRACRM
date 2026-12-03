@@ -453,6 +453,7 @@ DECLARE
  now_at timestamptz; d date; expected timestamptz; req_id uuid; state jsonb; actual jsonb;
  out_at timestamptz; result jsonb; session_status text; current_cutoff timestamptz; req_status text;
  rev bigint; audit_count integer; source text; expected_reason text; approved_at timestamptz;
+ first_minutes integer;first_end timestamptz;second_start timestamptz;second_end timestamptz;
 BEGIN
  -- Use relative timestamps on a fresh, rollback-only fixture. Never wait nine hours.
  IF current_setting('apsyntra.test_disposable',true) IS DISTINCT FROM 'on' THEN
@@ -462,13 +463,22 @@ BEGIN
   WHERE config_key='default';
  -- Each scenario gets its own employee work date/record via subtransaction rollback.
  FOREACH case_name IN ARRAY ARRAY['regular','pending','rejected','withdrawn','approved-active',
-  'approved-due','prefiled-manual','late','stale-epoch','historical','corrected'] LOOP
+  'approved-due','prefiled-manual','late','stale-epoch','historical','corrected',
+  'cumulative-due','cumulative-gap','cumulative-cap'] LOOP
   BEGIN
    started:=now_at-CASE WHEN case_name='approved-active' THEN INTERVAL '10 hours 30 minutes'
       WHEN case_name='prefiled-manual' THEN INTERVAL '2 hours'
+      WHEN case_name='cumulative-cap' THEN INTERVAL '20 hours'
       ELSE INTERVAL '17 hours' END;
    base:=private.tt_auto_clockout_threshold(started);
-   extended:=private.tt_duration_ot_cutoff(started,base,180);
+   first_minutes:=CASE WHEN case_name='cumulative-cap' THEN 360 WHEN case_name IN ('cumulative-due','cumulative-gap') THEN 60 ELSE 180 END;
+   first_end:=private.tt_duration_ot_cutoff(started,base,first_minutes);
+   extended:=first_end;
+   IF case_name IN ('cumulative-due','cumulative-gap','cumulative-cap') THEN
+    second_start:=first_end+CASE WHEN case_name='cumulative-gap' THEN interval '2 hours' ELSE interval '0 hours' END;
+    second_end:=second_start+interval '1 hour';
+    IF case_name='cumulative-due' THEN extended:=second_end; END IF;
+   END IF;
    d:=(started AT TIME ZONE 'Asia/Manila')::date;
    source:=CASE WHEN case_name IN ('prefiled-manual','historical','corrected')
      THEN 'admin-manual-clockin' ELSE 'browser' END;
@@ -493,11 +503,17 @@ BEGIN
     INSERT INTO public.timetracker_ot_requests(workspace_id,owner_id,ot_date,duration_minutes,
      reason,status,submitted_at,submitted_by,submission_source,ot_policy,decided_by,decided_at,
      attendance_record_id,attendance_clock_in_at)
-    VALUES(ws,emp,d,180,'Disposable scheduler test only',req_status,started-INTERVAL '2 minutes',
+    VALUES(ws,emp,d,first_minutes,'Disposable scheduler test only',req_status,started-INTERVAL '2 minutes',
      emp,'employee','duration-v1',CASE WHEN req_status='Submitted' THEN NULL ELSE hr END,
      CASE WHEN req_status='Submitted' THEN NULL ELSE approved_at END,
      NULL,NULL)
     RETURNING id INTO req_id;
+    IF case_name IN ('cumulative-due','cumulative-gap','cumulative-cap') THEN
+     INSERT INTO public.timetracker_ot_requests(workspace_id,owner_id,ot_date,duration_minutes,
+      reason,status,submitted_at,submitted_by,submission_source,ot_policy,decided_by,decided_at,interval_start_at,interval_end_at)
+     VALUES(ws,emp,(second_start AT TIME ZONE 'Asia/Manila')::date,60,'Disposable second interval scheduler test',
+      'Approved',started-interval '2 minutes',emp,'employee','duration-v1',hr,approved_at,second_start,second_end);
+    END IF;
    END IF;
    result:=private.tt_process_auto_clockouts();
    SELECT value::jsonb,revision INTO actual,rev FROM public.module_state_entries
@@ -520,8 +536,8 @@ BEGIN
     IF actual IS DISTINCT FROM state OR rev<>1 OR audit_count<>0
     THEN RAISE EXCEPTION 'Historical/stale-epoch record was modified (%)',case_name; END IF;
    ELSE
-    expected:=CASE WHEN case_name='approved-due' THEN extended ELSE base END;
-    expected_reason:=CASE WHEN case_name='approved-due' THEN 'approved_overtime_ended'
+    expected:=CASE WHEN case_name IN ('approved-due','cumulative-due','cumulative-gap','cumulative-cap') THEN extended ELSE base END;
+    expected_reason:=CASE WHEN case_name IN ('approved-due','cumulative-due','cumulative-gap','cumulative-cap') THEN 'approved_overtime_ended'
      ELSE 'nine_hour_threshold_grace_expired' END;
     IF out_at IS DISTINCT FROM expected OR rev<>2 OR audit_count<>1 OR session_status<>'COMPLETED'
      OR actual#>>'{records,0,clockOut,reason}' IS DISTINCT FROM expected_reason

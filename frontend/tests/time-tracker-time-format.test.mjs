@@ -9,7 +9,7 @@ import {renderTimeTrackerOvertime} from '../time-tracker-overtime.js';
 import {renderTimeTrackerAdminEditor,parseTimeTrackerAdminDateTime,buildTimeTrackerAdminPatch} from '../time-tracker-record-management.js';
 import {ownAttendanceCsv} from '../time-tracker-ui.js';
 import {timeTrackerOverviewCsv} from '../time-tracker-overview.js';
-import {timeTrackerLogCsv} from '../time-tracker-log.js';
+import {timeTrackerLogCsv,timeTrackerLogApprovedOtRecords} from '../time-tracker-log.js';
 
 test('Philippine times display hh:mm AM/PM at midnight, noon and evening',()=>{
  assert.equal(formatTimeTrackerClock('2026-11-20T16:00:00Z'),'12:00 AM');
@@ -77,4 +77,14 @@ test('overtime intervals display Philippine AM/PM and retain next-day indicator'
  assert.match(html,/12:00 PM–02:00 PM/);
  assert.match(html,/10:00 PM–02:00 AM \(\+1 day\)/);
  assert.doesNotMatch(html,/22:00–02:00/);
+});
+
+test('attendance Log recognizes exact prior-day overnight OT binding without labeling unrelated intervals',()=>{
+ const row={id:'attendance-1',ownerId:'cloud:employee',clockIn:'2026-11-26T13:00:00Z',clockOut:'2026-11-27T00:00:00Z',status:'Completed',classification:'On time'};
+ const request={ownerId:row.ownerId,date:'2026-11-27',status:'Approved',durationMinutes:60,
+  otPolicy:'duration-v1',attendanceRecordId:row.id,attendanceClockInAt:row.clockIn,
+  intervalStartAt:'2026-11-26T23:00:00Z',intervalEndAt:'2026-11-27T00:00:00Z'};
+ assert.equal(timeTrackerLogApprovedOtRecords([row],[request],true).has(row),true);
+ assert.equal(timeTrackerLogApprovedOtRecords([row],[{...request,attendanceRecordId:'wrong'}],true).size,0);
+ assert.equal(timeTrackerLogApprovedOtRecords([row],[{...request,intervalStartAt:'2026-11-27T03:00:00Z',intervalEndAt:'2026-11-27T04:00:00Z'}],true).size,0);
 });

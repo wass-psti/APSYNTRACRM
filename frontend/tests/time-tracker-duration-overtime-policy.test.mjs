@@ -103,3 +103,32 @@ test('OT crossing an additional unpaid lunch preserves the full credited duratio
  assert.equal(result.targetMinutes,720);
  assert.equal(result.cutoffAt,'2026-11-26T07:00:00.000Z');
 });
+
+test('multiple explicit adjacent approvals extend continuously without bridging a working-time gap',()=>{
+ const adjacent={...request,requestId:otherId,durationMinutes:60,
+  intervalStartAt:'2026-11-26T13:00:00Z',intervalEndAt:'2026-11-26T14:00:00Z'};
+ const separate={...adjacent,requestId:'00000000-0000-4000-8000-000000000006',
+  intervalStartAt:'2026-11-26T15:00:00Z',intervalEndAt:'2026-11-26T16:00:00Z'};
+ const result=resolve({requests:[separate,adjacent,request]});
+ assert.equal(result.approvedMinutes,240);
+ assert.deepEqual(result.requestIds,[requestId,otherId]);
+ assert.equal(result.cutoffAt,'2026-11-26T14:00:00.000Z');
+});
+test('cumulative explicit coverage retains the six credited hour automatic ceiling',()=>{
+ const full={...request,durationMinutes:360};
+ const adjacent={...request,requestId:otherId,durationMinutes:60,
+  workDate:'2026-11-27',intervalStartAt:'2026-11-26T16:00:00Z',intervalEndAt:'2026-11-26T17:00:00Z'};
+ const result=resolve({requests:[full,adjacent]});
+ assert.equal(result.approvedMinutes,360);assert.equal(result.cutoffAt,'2026-11-26T16:00:00.000Z');
+});
+test('explicit next-day continuation binds only when prior attendance is unambiguous',()=>{
+ const start='2026-11-26T13:00:00Z',base='2026-11-26T22:00:00Z';
+ const ordinary={...request,durationMinutes:60};
+ const next={...request,requestId:otherId,workDate:'2026-11-27',durationMinutes:60,
+  intervalStartAt:'2026-11-26T23:00:00Z',intervalEndAt:'2026-11-27T00:00:00Z'};
+ const prior={...record,clockInAt:start};
+ const result=resolve({clockInAt:start,regularCutoffAt:base,records:[prior],requests:[ordinary,next]});
+ assert.equal(result.approvedMinutes,120);
+ const competing={...record,recordId:otherId,clockInAt:'2026-11-26T22:30:00Z'};
+ assert.equal(resolve({clockInAt:start,regularCutoffAt:base,records:[prior,competing],requests:[ordinary,next]}).approvedMinutes,60);
+});
