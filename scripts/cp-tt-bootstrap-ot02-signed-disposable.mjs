@@ -104,12 +104,14 @@ function assertDatabase(id,status,decider,submitter=null){
 await ready();
 const bootstrap=await actor('bootstrap');
 const worker=await actor('worker');
+const worker2=await actor('worker2');
 const admin=await actor('system-admin');
 const hr=await actor('hr');
 const ojt=await actor('ojt');
-assert.equal(new Set([bootstrap.id,worker.id,admin.id,hr.id,ojt.id]).size,5);
+assert.equal(new Set([bootstrap.id,worker.id,worker2.id,admin.id,hr.id,ojt.id]).size,6);
 link(bootstrap,'Bootstrap',true);
 link(worker,'Worker');
+link(worker2,'Worker Two');
 link(admin,'System Admin',false,true);
 assert.equal(sql(`SELECT role FROM public.module_role_assignments WHERE user_id='${admin.id}' AND module_id='time-tracker'`),'System Admin','manual OT actor must hold the actual module role');
 link(hr,'HR',false,false,'HR');
@@ -152,7 +154,7 @@ assert.equal(overnightEmployeeRequest.durationMinutes,240);
 assert.equal(Date.parse(overnightEmployeeRequest.intervalStartAt),Date.parse(overnightStart));
 assert.equal(Date.parse(overnightEmployeeRequest.intervalEndAt),Date.parse(overnightEnd));
 const overnightManualRequest=receipt(await rpc(admin,'timetracker_ot_submit_manual_interval',{
- p_board_id:board,p_owner_id:worker.id,p_date:overnightDate,p_start_time:'22:00',p_end_time:'02:00',
+ p_board_id:board,p_owner_id:worker2.id,p_date:overnightDate,p_start_time:'22:00',p_end_time:'02:00',
  p_reason:'Administrative overnight maintenance entry for employee'
 }),'signed administrative overnight interval submission');
 assert.equal(overnightManualRequest.otPolicy,'manual-duration-v1');
