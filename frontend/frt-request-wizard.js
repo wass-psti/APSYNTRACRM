@@ -3,9 +3,6 @@ import {
   FRT_DEPARTMENT_OPTIONS,
   FRT_EXPENSE_CATEGORY_GROUPS,
   FRT_FUND_SOURCE_GROUPS,
-  FRT_LEGACY_DEPARTMENT_OPTIONS,
-  FRT_LEGACY_EXPENSE_CATEGORIES,
-  FRT_LEGACY_FUND_SOURCE_OPTIONS,
   resolveFRTFundSourceClassification,
 } from './frt-dropdown-config.js';
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
