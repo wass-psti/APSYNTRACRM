@@ -16,7 +16,7 @@ window.__otBrowserReady=true;
 </script></body></html>`;
 const allowedModules=new Set(['time-tracker-overtime.js','time-tracker-duration-format.js','time-tracker-time-format.js']);
 
-export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,board,selfPending,workerPending,durationRequest,hrOwnRequest,bootstrapDurationRequest,bootstrapManualDurationRequest,bootstrapOtherManualDurationRequest,overnightEmployeeRequest,overnightManualRequest,overnightDate,overnightStart,overnightEnd}){
+export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,board,selfPending,workerPending,durationRequest,hrOwnRequest,bootstrapDurationRequest,bootstrapManualDurationRequest,bootstrapOtherManualDurationRequest,overnightEmployeeRequest,overnightManualRequest,overnightDate,overnightStart,overnightEnd,worker2}){
  let browser;
  const server=createServer(async(req,res)=>{
   try{
@@ -101,7 +101,7 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,
    userId:adminId,otContractActive:true,durationOtContractActive:true,
    manualOtManager:true,moduleRole:'System Admin',
    overviewDirectory:[{id:workerId,status:'active',name:'Worker'}]
-  }),{adminId:admin.id,workerId:worker.id});
+  }),{adminId:admin.id,workerId:worker2.id});
   await adminPage.locator('#tt-ot-manual-date').fill(overnightDate);
   await adminPage.locator('#tt-ot-manual-start').fill('22:00');
   await adminPage.locator('#tt-ot-manual-end').fill('02:00');
