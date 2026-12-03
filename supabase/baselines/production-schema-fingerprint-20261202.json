@@ -7,7 +7,7 @@
     "region": "ap-southeast-2"
   },
   "source": {
-    "method": "Read-only pg_catalog reconstruction across all nine application-owned schemas after migration 20261203100000; full object identities and definition hashes; includes non-internal auth triggers; tracks installed extensions separately; excludes only hypopg and index_advisor after confirming zero dependencies from application schemas. ACL item arrays are sorted before hashing so equivalent GRANT orderings produce identical fingerprints.",
+    "method": "Read-only pg_catalog reconstruction across all nine application-owned schemas after migration 20261203120000; full object identities and definition hashes; includes non-internal auth triggers; tracks installed extensions separately; excludes only hypopg and index_advisor after confirming zero dependencies from application schemas. ACL item arrays are sorted before hashing so equivalent GRANT orderings produce identical fingerprints.",
     "schemas": [
       "agt",
       "dda",
@@ -55,18 +55,18 @@
     ]
   },
   "migration_ledger": {
-    "count": 390,
+    "count": 391,
     "first": "20260917142647",
-    "latest": "20261203100000",
+    "latest": "20261203120000",
     "version_set_parity": "verified_exact"
   },
   "fingerprint": {
     "totals": {
-      "index": 612,
+      "index": 611,
       "column": 2515,
       "policy": 123,
       "schema": 9,
-      "routine": 926,
+      "routine": 927,
       "trigger": 119,
       "relation": 319,
       "sequence": 35,
@@ -243,8 +243,8 @@
         "category": "index"
       },
       {
-        "md5": "96f9effcd1a9613296f722071c4f6dec",
-        "count": 308,
+        "md5": "69ca8b73317615ed74dbcaa669751a4e",
+        "count": 307,
         "schema": "public",
         "category": "index"
       },
@@ -351,13 +351,13 @@
         "category": "routine"
       },
       {
-        "md5": "7ed9b40f504b9fb9f2e237ba83ac5ad7",
-        "count": 262,
+        "md5": "4e519e785e469374f673edc3ef04727b",
+        "count": 263,
         "schema": "private",
         "category": "routine"
       },
       {
-        "md5": "85e5311849c65d35a1dcfa5eef4bc61c",
+        "md5": "00c480da06429db316241cfde322d712",
         "count": 568,
         "schema": "public",
         "category": "routine"

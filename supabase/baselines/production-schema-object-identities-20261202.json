@@ -27357,20 +27357,14 @@
     {
       "schema": "public",
       "category": "index",
-      "object_name": "tt_ot_duration_live_day",
-      "definition_md5": "2ae38666115644301297c891c2a2f2be"
+      "object_name": "tt_ot_active_employee_interval_lookup",
+      "definition_md5": "29879acbd8464d59d2a7a53db68110a6"
     },
     {
       "schema": "public",
       "category": "index",
       "object_name": "tt_ot_duration_record",
       "definition_md5": "913625198151545c1f9e980aba18f19f"
-    },
-    {
-      "schema": "public",
-      "category": "index",
-      "object_name": "tt_ot_manual_duration_live_day",
-      "definition_md5": "dc5f414522374dda2572dcc286125c1f"
     },
     {
       "schema": "public",
@@ -32379,6 +32373,12 @@
     {
       "schema": "private",
       "category": "routine",
+      "object_name": "tt_ot_interval_conflicts(p_workspace_id uuid, p_owner_id uuid, p_work_date date, p_start_at timestamp with time zone, p_end_at timestamp with time zone, p_exclude_request_id uuid)",
+      "definition_md5": "150d1b5d0021a9cc7a04d89e1f1a4995"
+    },
+    {
+      "schema": "private",
+      "category": "routine",
       "object_name": "tt_process_auto_clockouts()",
       "definition_md5": "9d0ceef8a4b20f7bb25699e0b6cf3ef4"
     },
@@ -34426,7 +34426,7 @@
       "schema": "public",
       "category": "routine",
       "object_name": "timetracker_ot_edit_decision(p_board_id uuid, p_request_id uuid, p_expected_status text, p_expected_decided_at timestamp with time zone, p_decision text)",
-      "definition_md5": "52660f7e04ab82aedbb5ac3879d0d3f3"
+      "definition_md5": "29ab1cb65b3606615318b7a9c946b7f7"
     },
     {
       "schema": "public",
@@ -34450,7 +34450,7 @@
       "schema": "public",
       "category": "routine",
       "object_name": "timetracker_ot_submit(p_board_id uuid, p_date date, p_start time without time zone, p_end time without time zone, p_reason text)",
-      "definition_md5": "c62c73d91c1531250d21c6107210f3f7"
+      "definition_md5": "2544b947a8db1592037448e7ed5427ae"
     },
     {
       "schema": "public",
@@ -34462,13 +34462,13 @@
       "schema": "public",
       "category": "routine",
       "object_name": "timetracker_ot_submit_interval(p_board_id uuid, p_date date, p_start_time time without time zone, p_end_time time without time zone, p_reason text)",
-      "definition_md5": "4649b15527a1a1480b5f86e69f93a403"
+      "definition_md5": "c895edc5b98851b7388111528e5a4cc7"
     },
     {
       "schema": "public",
       "category": "routine",
       "object_name": "timetracker_ot_submit_manual(p_board_id uuid, p_owner_id uuid, p_date date, p_start time without time zone, p_end time without time zone, p_reason text)",
-      "definition_md5": "376c2901536370c13b722e16ad4fb7dd"
+      "definition_md5": "8953496d4766698089cc1c8bc277f1ce"
     },
     {
       "schema": "public",
@@ -34480,7 +34480,7 @@
       "schema": "public",
       "category": "routine",
       "object_name": "timetracker_ot_submit_manual_interval(p_board_id uuid, p_owner_id uuid, p_date date, p_start_time time without time zone, p_end_time time without time zone, p_reason text)",
-      "definition_md5": "8e9c88aade835ee757a29d8d72f512a1"
+      "definition_md5": "14dee56884736add21efd2b33396da06"
     },
     {
       "schema": "public",
