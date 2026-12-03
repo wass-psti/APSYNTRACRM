@@ -61,13 +61,13 @@ test('signed manual capability works without an extra module-role restriction',(
 });
 test('inactive OT contract gives both forms recoverable feedback and preserves drafts',()=>{
  for(const modalOpen of [true,'manual']){
-  const form={date:'2026-11-26',start:'18:00',end:'20:30',durationMinutes:150,reason:'Preserve this request'};
+  const form={date:'2026-11-26',start:'22:00',end:'00:30',durationMinutes:150,reason:'Preserve this request'};
   const html=renderTimeTrackerOvertime({access:{...access,durationOtContractActive:false},modalOpen,form,now});
   assert.match(html,/type="submit" disabled/);
   assert.match(html,/Refresh overtime to check the workflow again/);
   assert.match(html,/Preserve this request/);
   assert.match(html,/value="2.5"/);
-  assert.match(html,/value="18:00"/);assert.match(html,/value="20:30"/);
+  assert.match(html,/value="22:00"/);assert.match(html,/value="00:30"/);
  }
 });
 test('application uses shared readiness and stale read guards',()=>{
@@ -215,11 +215,14 @@ test('actual click dispatcher explains busy, unverified and unavailable manual s
 });
 function filingSubmitHarness(formId,{fail=false,accessOverride=access,busy=false,submitDelay}={}){
  const calls=[];
+ const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+ const yesterday=new Date(Date.parse(today+'T00:00:00Z')-86400000).toISOString().slice(0,10);
  const values={
-  '#tt-ot-date':'2026-11-27','#tt-ot-duration-hours':'2.5','#tt-ot-start':'18:00','#tt-ot-end':'20:30',
+  '#tt-ot-date':yesterday,'#tt-ot-start':'22:00','#tt-ot-end':'00:30','#tt-ot-duration-hours':'2.5',
   '#tt-ot-reason':'Emergency maintenance',
-  '#tt-ot-manual-employee':'worker-1','#tt-ot-manual-date':'2026-11-27',
-  '#tt-ot-manual-duration-hours':'2.5','#tt-ot-manual-start':'18:00','#tt-ot-manual-end':'20:30','#tt-ot-manual-reason':'Historical maintenance'
+  '#tt-ot-manual-employee':'worker-1','#tt-ot-manual-date':yesterday,
+  '#tt-ot-manual-start':'22:00','#tt-ot-manual-end':'00:30',
+  '#tt-ot-manual-duration-hours':'2.5','#tt-ot-manual-reason':'Historical maintenance'
  };
  const state=filingState(accessOverride);
  state.ttBusy=busy;state.ttOtModalOpen=formId==='tt-ot-form'?true:'manual';
@@ -251,11 +254,10 @@ test('actual employee and manual form-submit handlers send interval payloads and
   await dispatchAndFlush(h);
   const sent=h.calls.find(call=>call[0]===kind);
   assert.ok(sent,kind+' RPC');
-  assert.equal(sent[2].date,'2026-11-27');
+  assert.equal(sent[2].date,new Date(Date.parse(new Date(Date.now()+8*3600000).toISOString().slice(0,10)+'T00:00:00Z')-86400000).toISOString().slice(0,10));
+  assert.equal(sent[2].start,'22:00');assert.equal(sent[2].end,'00:30');
   assert.equal(sent[2].durationMinutes,150);
   assert.ok(sent[2].reason.length>0);
-  assert.equal(sent[2].start,'18:00');
-  assert.equal(sent[2].end,'20:30');
   assert.equal(h.state.ttBusy,false);
   assert.equal(h.state.ttOtModalOpen,false);
   assert.equal(h.calls.filter(call=>call[0]==='reload').length,1);

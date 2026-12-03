@@ -361,7 +361,7 @@ test('employee OT filing collects date, requested hours and reason only',()=>{
  assert.match(html,/min="0\.5" max="6" step="0\.5"/);
  assert.match(html,/min="2026-11-01"/);
  assert.match(html,/max="2026-11-09"/);
- assert.match(html,/id="tt-ot-start"/);assert.match(html,/id="tt-ot-end"/);
+ assert.match(html,/id="tt-ot-start" type="time" required/);assert.match(html,/id="tt-ot-end" type="time" required/);
  assert.match(html,/data-tt-ot-duration-progress/);
  assert.match(html,/authorized OT approval queue for System Admin, Admin, or HR review/);
  assert.match(html,/maxlength="500"/);
@@ -472,10 +472,10 @@ test('employee submission sends a previous-day overnight interval to the signed 
  const client=setup({role:'Employee',snapshot,rpcHandlers:{
   timetracker_ot_submit_interval:args=>(Object.assign(argsSeen,args),receipt)
  }});
- await client.submitOvertime(board,{date:yesterday,start:'22:00',end:'02:00',
+ await client.submitOvertime(board,{date:yesterday,start:'20:00',end:'00:00',
   reason:'Overnight maintenance and service completion'});
- assert.deepEqual(argsSeen,{p_board_id:board,p_date:yesterday,p_start_time:'22:00',
-  p_end_time:'02:00',p_reason:'Overnight maintenance and service completion'});
+ assert.deepEqual(argsSeen,{p_board_id:board,p_date:yesterday,p_start_time:'20:00',
+  p_end_time:'00:00',p_reason:'Overnight maintenance and service completion'});
 });
 
 test('administrative filing sends a previous-day overnight interval to the manual interval RPC',async()=>{
@@ -485,7 +485,7 @@ test('administrative filing sends a previous-day overnight interval to the manua
  const endAt=new Date(Date.parse(today+'T02:00:00Z')-28800000).toISOString();
  const snapshot={mode:'ACTIVE',actorId:admin,workspaceId:workspace,
   scope:'AUTHORIZED_WORKSPACE_TEAM',bootstrapApprover:false,manualOtManager:true,
-  durationOtContract:'tt-duration-ot-1',durationOtHrApprover:false,rows:[]};
+  durationOtContract:'tt-duration-ot-1',durationOtApprover:true,durationOtHrApprover:false,rows:[]};
  const argsSeen={};
  const receipt={id:'50000000-0000-4000-8000-000000000052',workspaceId:workspace,
   ownerId:'cloud:'+worker,submittedBy:admin,submissionSource:'manual_admin',
@@ -494,10 +494,10 @@ test('administrative filing sends a previous-day overnight interval to the manua
  const client=setup({role:'System Admin',snapshot,rpcHandlers:{
   timetracker_ot_submit_manual_interval:args=>(Object.assign(argsSeen,args),receipt)
  }});
- await client.submitManualOvertime(board,{employeeId:worker,date:yesterday,start:'22:00',end:'02:00',
+ await client.submitManualOvertime(board,{employeeId:worker,date:yesterday,start:'20:00',end:'00:00',
   reason:'Overnight maintenance and service completion'});
  assert.deepEqual(argsSeen,{p_board_id:board,p_owner_id:worker,p_date:yesterday,
-  p_start_time:'22:00',p_end_time:'02:00',
+  p_start_time:'20:00',p_end_time:'00:00',
   p_reason:'Overnight maintenance and service completion'});
 });
 test('signed duration contract renders hours-only filing and HR/System Admin review controls',()=>{
@@ -666,12 +666,13 @@ test('signed OT fixtures on adjacent Philippine weeks select their real date win
  }
 });
 
-test('OT reference has four duration cards and interval self-filing layout',()=>{
+test('OT reference has four duration cards and interval-based self-filing layout',()=>{
  const html=renderTimeTrackerOvertime({requests:rows,access:{otContractActive:true,durationOtContractActive:true},modalOpen:true,now});
  assert.equal((html.match(/class="tt-ot-reference-metric /g)||[]).length,4);
  assert.equal((html.match(/<h3>Overtime<\/h3>/g)||[]).length,1);
  assert.match(html,/value="Myself" readonly/);assert.match(html,/<span>Filed by<\/span><span>Approved \/ Rejected by<\/span>/);
- assert.match(html,/id="tt-ot-start" type="time" required/);assert.match(html,/id="tt-ot-end" type="time" required/);
+ assert.match(html,/id="tt-ot-start"/);assert.match(html,/id="tt-ot-end"/);
+ assert.match(html,/id="tt-ot-duration-hours"[^>]*readonly/);
  assert.doesNotMatch(html,/<summary>View<\/summary>/);
 });
 

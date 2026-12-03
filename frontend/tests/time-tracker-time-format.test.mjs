@@ -19,7 +19,7 @@ test('Philippine times display hh:mm AM/PM at midnight, noon and evening',()=>{
  assert.equal(formatTimeTrackerShortDateTime('2026-11-20T10:05:00Z'),'Nov 20, 06:05 PM');
  assert.equal(formatTimeTrackerClock('invalid'),'—');
 });
-test('wall clock format remains reversible while OT filing captures intervals and records show requested hours',()=>{
+test('wall clock format remains reversible while OT filing derives requested hours from interval times',()=>{
  for(const [raw,shown] of [['00:00','12:00 AM'],['12:00','12:00 PM'],['18:05','06:05 PM']]){
   assert.equal(formatTimeTrackerWallClock(raw),shown);
   assert.equal(parseTimeTrackerClockInput(shown),raw);

@@ -26,8 +26,8 @@ BEGIN
  SELECT row_value INTO v_snapshot
  FROM jsonb_array_elements(v_snapshot->'rows') row_value
  WHERE row_value->>'id'=v_id::text;
- IF v_snapshot IS NULL OR v_snapshot->>'intervalStartAt' IS NULL
-  OR v_snapshot->>'intervalEndAt' IS NULL THEN
+ IF v_snapshot IS NULL OR (v_snapshot->>'intervalStartAt')::timestamptz IS DISTINCT FROM v_start
+  OR (v_snapshot->>'intervalEndAt')::timestamptz IS DISTINCT FROM v_end THEN
   RAISE EXCEPTION 'Signed OT snapshot did not expose the stored interval'; END IF;
  IF (v_start AT TIME ZONE 'Asia/Manila')::date<>v_day OR
     (v_end AT TIME ZONE 'Asia/Manila')::date<>v_day+1 OR
