@@ -18,6 +18,7 @@ const fixtureUrl = base + "/APSYNTRACRM/__cp_intracom_worker_acceptance.html";
 const fixtureHtml =
   '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
   '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+  '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'; script-src \'self\'; style-src \'self\' \'unsafe-inline\'; style-src-attr \'none\'; img-src \'self\' data: blob:; font-src \'self\'; connect-src \'self\'; worker-src \'self\'; object-src \'none\'; base-uri \'self\'">' +
   '<link rel="icon" href="data:,"><title>INTRACOM Worker acceptance</title>' +
   "</head><body><main id=\"fixture\"></main></body></html>";
 
