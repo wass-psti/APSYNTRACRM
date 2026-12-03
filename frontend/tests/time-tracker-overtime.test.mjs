@@ -456,6 +456,50 @@ test('employee and administrative overtime preserve yesterday as the work date a
   date:yesterday,start:'23:00',end:'01:00',reason
  },now).durationMinutes,120);
 });
+
+test('employee submission sends a previous-day overnight interval to the signed interval RPC',async()=>{
+ const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+ const yesterday=new Date(Date.parse(today+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+ const startAt=new Date(Date.parse(yesterday+'T22:00:00Z')-28800000).toISOString();
+ const endAt=new Date(Date.parse(today+'T02:00:00Z')-28800000).toISOString();
+ const snapshot={mode:'ACTIVE',actorId:admin,workspaceId:workspace,
+  scope:'OWN_OT_ONLY',bootstrapApprover:false,durationOtContract:'tt-duration-ot-1',
+  durationOtHrApprover:false,rows:[]};
+ const argsSeen={};
+ const receipt={id:'50000000-0000-4000-8000-000000000051',workspaceId:workspace,
+  ownerId:'cloud:'+admin,status:'Submitted',otPolicy:'duration-v1',durationMinutes:240,
+  intervalStartAt:startAt,intervalEndAt:endAt};
+ const client=setup({role:'Employee',snapshot,rpcHandlers:{
+  timetracker_ot_submit_interval:args=>(Object.assign(argsSeen,args),receipt)
+ }});
+ await client.submitOvertime(board,{date:yesterday,start:'22:00',end:'02:00',
+  reason:'Overnight maintenance and service completion'});
+ assert.deepEqual(argsSeen,{p_board_id:board,p_date:yesterday,p_start_time:'22:00',
+  p_end_time:'02:00',p_reason:'Overnight maintenance and service completion'});
+});
+
+test('administrative filing sends a previous-day overnight interval to the manual interval RPC',async()=>{
+ const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+ const yesterday=new Date(Date.parse(today+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+ const startAt=new Date(Date.parse(yesterday+'T22:00:00Z')-28800000).toISOString();
+ const endAt=new Date(Date.parse(today+'T02:00:00Z')-28800000).toISOString();
+ const snapshot={mode:'ACTIVE',actorId:admin,workspaceId:workspace,
+  scope:'AUTHORIZED_WORKSPACE_TEAM',bootstrapApprover:false,manualOtManager:true,
+  durationOtContract:'tt-duration-ot-1',durationOtHrApprover:false,rows:[]};
+ const argsSeen={};
+ const receipt={id:'50000000-0000-4000-8000-000000000052',workspaceId:workspace,
+  ownerId:'cloud:'+worker,submittedBy:admin,submissionSource:'manual_admin',
+  status:'Submitted',otPolicy:'manual-duration-v1',durationMinutes:240,
+  intervalStartAt:startAt,intervalEndAt:endAt};
+ const client=setup({role:'System Admin',snapshot,rpcHandlers:{
+  timetracker_ot_submit_manual_interval:args=>(Object.assign(argsSeen,args),receipt)
+ }});
+ await client.submitManualOvertime(board,{employeeId:worker,date:yesterday,start:'22:00',end:'02:00',
+  reason:'Overnight maintenance and service completion'});
+ assert.deepEqual(argsSeen,{p_board_id:board,p_owner_id:worker,p_date:yesterday,
+  p_start_time:'22:00',p_end_time:'02:00',
+  p_reason:'Overnight maintenance and service completion'});
+});
 test('signed duration contract renders hours-only filing and HR/System Admin review controls',()=>{
  const durationRow={...rows[0],otPolicy:'duration-v1',canReviewOt:true,canReviewDuration:true};
  const access={moduleRole:'HR',userId:admin,durationOtContractActive:true,
