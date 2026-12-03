@@ -2716,6 +2716,13 @@
       "file": "20261202183000_cp_tt_ojt_attendance_parity.sql",
       "bytes": 20720,
       "sha256": "b27c8d13985558344085b85bd555b83d0dba790476885169f9fb49546b9afd3b"
+    },
+    {
+      "version": "20261203090000",
+      "name": "cp_tt_ot_overnight_01",
+      "file": "20261203090000_cp_tt_ot_overnight_01.sql",
+      "bytes": 16450,
+      "sha256": "525fbd8d6c135e4612414d6e6cc231c2a8f510c185ad11fe77fe0b16ed2d5a1d"
     }
   ],
   "applied_only": [
