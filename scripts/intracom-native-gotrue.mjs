@@ -102,7 +102,7 @@ try{
  await q.getByText('Independent mobile reply',{exact:true}).first().waitFor();
  await q.getByRole('button',{name:'Refresh',exact:true}).click();
  await q.getByRole('heading',{name:'Native browser issue'}).waitFor();
- await p.reload();await p.getByRole('button',{name:/IC-.*Native browser issue/}).click();assert.ok(await p.getByText('Independent mobile reply',{exact:true}).first().isVisible());
+ await p.reload();await p.getByRole('button',{name:/IC-.*Native browser issue/}).click();await p.getByRole('heading',{name:'Native browser issue'}).waitFor();await p.locator('[data-native-target]').getByText('Independent mobile reply',{exact:true}).waitFor();
  assert.equal(await p.getByRole('button',{name:'Close thread',exact:true}).count(),0);
  await q.getByLabel('Destination workspace').selectOption('ENG');await q.getByLabel('Destination owner').selectOption(eng.id);
  await q.getByRole('button',{name:'Transfer thread'}).click();
