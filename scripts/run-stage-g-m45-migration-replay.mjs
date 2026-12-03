@@ -25,6 +25,7 @@ const nativeBoardFixtureVersion = '20261119024302';
 const tl03SharedHelperResetVersion = '20261126092959';
 const toolTraceabilityPersonnelPre03aVersion = '20261130040757';
 const frtMembershipCatalogDeltaVersion = '20261203100001';
+const productionRoutineCatalogFixtureVersion = '20261203100002';
 const projectId = 'cp-tt-crm-02a8-replay';
 const root = process.cwd();
 const migrationsDir = join(root, 'supabase', 'migrations');
@@ -55,6 +56,7 @@ const nativeBoardFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fi
 const tl03SharedHelperResetPath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', tl03SharedHelperResetVersion + '_cp_tt_replay_tl03_shared_helper_reset.sql');
 const toolTraceabilityPersonnelPre03aPath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', toolTraceabilityPersonnelPre03aVersion + '_cp_tt_replay_tool_traceability_personnel_pre03a.sql');
 const frtMembershipCatalogDeltaPath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', frtMembershipCatalogDeltaVersion + '_cp_tt_replay_frt_membership_catalog_delta.sql');
+const productionRoutineCatalogFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', productionRoutineCatalogFixtureVersion + '_cp_tt_replay_production_routine_catalog_delta.sql');
 const artifactPath = join(root, 'artifacts', 'cp-tt-crm-02a8-replay-result.json');
 const keepStack = process.env.CP_TT_CRM_02A8_KEEP_STACK === '1';
 
@@ -104,7 +106,7 @@ function readJson(path) {
 }
 
 function validateSource() {
-  const required = [baselinePath, baselineManifestPath, ledgerPath, migrationSourceManifestPath, fingerprintPath, objectIdentityPath, fingerprintSqlPath, objectIdentitySqlPath, defaultPrivilegesFixturePath, preconditionFixturePath, fixturePath, frtFixturePath, frtAclFixturePath, boardConfigFixturePath, ot01FixturePath, gps03FixturePath, live01FixturePath, boardFixturePath, historicalAuthFixturePath, boardTimestampFixturePath, mrhBoardFixturePath, dbCpu12FixturePath, nativeBoardFixturePath, tl03SharedHelperResetPath, toolTraceabilityPersonnelPre03aPath, frtMembershipCatalogDeltaPath];
+  const required = [baselinePath, baselineManifestPath, ledgerPath, migrationSourceManifestPath, fingerprintPath, objectIdentityPath, fingerprintSqlPath, objectIdentitySqlPath, defaultPrivilegesFixturePath, preconditionFixturePath, fixturePath, frtFixturePath, frtAclFixturePath, boardConfigFixturePath, ot01FixturePath, gps03FixturePath, live01FixturePath, boardFixturePath, historicalAuthFixturePath, boardTimestampFixturePath, mrhBoardFixturePath, dbCpu12FixturePath, nativeBoardFixturePath, tl03SharedHelperResetPath, toolTraceabilityPersonnelPre03aPath, frtMembershipCatalogDeltaPath, productionRoutineCatalogFixturePath];
   for (const path of required) if (!existsSync(path)) fail('Missing replay input: ' + path);
 
   const baseline = readFileSync(baselinePath);
@@ -218,7 +220,8 @@ function validateSource() {
       || actualVersions.includes(nativeBoardFixtureVersion)
       || actualVersions.includes(tl03SharedHelperResetVersion)
       || actualVersions.includes(toolTraceabilityPersonnelPre03aVersion)
-      || actualVersions.includes(frtMembershipCatalogDeltaVersion)) {
+      || actualVersions.includes(frtMembershipCatalogDeltaVersion)
+      || actualVersions.includes(productionRoutineCatalogFixtureVersion)) {
     fail('Replay fixture version collides with a registered production migration.');
   }
   if (actualVersions[0] <= baselineVersion
@@ -257,7 +260,9 @@ function validateSource() {
       || tl03SharedHelperResetVersion >= '20261126093000'
       || toolTraceabilityPersonnelPre03aVersion <= tl03SharedHelperResetVersion
       || toolTraceabilityPersonnelPre03aVersion >= '20261130040758'
-      || frtMembershipCatalogDeltaVersion <= actualVersions[actualVersions.length - 1]) {
+      || frtMembershipCatalogDeltaVersion <= actualVersions[actualVersions.length - 1]
+      || productionRoutineCatalogFixtureVersion <= frtMembershipCatalogDeltaVersion
+      || productionRoutineCatalogFixtureVersion <= actualVersions[actualVersions.length - 1]) {
     fail('Synthetic baseline/fixture versions are not correctly ordered around the dependent production migrations.');
   }
   if (production.migration_ledger.count !== ledger.production_migration_count
@@ -269,6 +274,10 @@ function validateSource() {
   }
   const expectedIdentityKeys = productionObjectInventory.objects.map((item) => item.category + '/' + item.schema + '/' + item.object_name);
   if (new Set(expectedIdentityKeys).size !== expectedIdentityKeys.length) fail('Production object-identity baseline contains duplicate identities.');
+
+  const productionRoutineCatalogFixtureBytes = readFileSync(productionRoutineCatalogFixturePath);
+  const productionRoutineCatalogFixtureRoutineCount = (productionRoutineCatalogFixtureBytes.toString('utf8').match(/CREATE OR REPLACE FUNCTION /g) || []).length;
+  if (productionRoutineCatalogFixtureRoutineCount !== 27) fail('Production routine catalog fixture must contain exactly 27 routines.');
 
   return {
     baselineHash,
@@ -323,6 +332,9 @@ function validateSource() {
     toolTraceabilityPersonnelPre03aHash: sha256(readFileSync(toolTraceabilityPersonnelPre03aPath)),
     frtMembershipCatalogDeltaVersion,
     frtMembershipCatalogDeltaHash: sha256(readFileSync(frtMembershipCatalogDeltaPath)),
+    productionRoutineCatalogFixtureVersion,
+    productionRoutineCatalogFixtureHash: sha256(productionRoutineCatalogFixtureBytes),
+    productionRoutineCatalogFixtureRoutineCount,
     firstVersion: actualVersions[0],
     latestVersion: actualVersions[actualVersions.length - 1],
     migrationSetSha256: sourceHash.digest('hex'),
@@ -376,6 +388,7 @@ function createWorkdir() {
   copyFileSync(tl03SharedHelperResetPath, join(migrationDir, tl03SharedHelperResetVersion + '_cp_tt_replay_tl03_shared_helper_reset.sql'));
   copyFileSync(toolTraceabilityPersonnelPre03aPath, join(migrationDir, toolTraceabilityPersonnelPre03aVersion + '_cp_tt_replay_tool_traceability_personnel_pre03a.sql'));
   copyFileSync(frtMembershipCatalogDeltaPath, join(migrationDir, frtMembershipCatalogDeltaVersion + '_cp_tt_replay_frt_membership_catalog_delta.sql'));
+  copyFileSync(productionRoutineCatalogFixturePath, join(migrationDir, productionRoutineCatalogFixtureVersion + '_cp_tt_replay_production_routine_catalog_delta.sql'));
   for (const fileName of readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort()) {
     copyFileSync(join(migrationsDir, fileName), join(migrationDir, fileName));
   }
@@ -492,7 +505,7 @@ try {
   const localLedger = readPsql(container,
     "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version ~ '^[0-9]{14}$'",
     'Verify complete replay migration ledger');
-  const expectedVersions = [baselineVersion, defaultPrivilegesFixtureVersion, preconditionFixtureVersion, fixtureVersion, frtFixtureVersion, frtAclFixtureVersion, boardConfigFixtureVersion, ot01FixtureVersion, gps03FixtureVersion, live01FixtureVersion, boardFixtureVersion, historicalAuthFixtureVersion, boardTimestampFixtureVersion, mrhBoardFixtureVersion, dbCpu12FixtureVersion, nativeBoardFixtureVersion, tl03SharedHelperResetVersion, toolTraceabilityPersonnelPre03aVersion, frtMembershipCatalogDeltaVersion, ...source.migrationVersions].sort();
+  const expectedVersions = [baselineVersion, defaultPrivilegesFixtureVersion, preconditionFixtureVersion, fixtureVersion, frtFixtureVersion, frtAclFixtureVersion, boardConfigFixtureVersion, ot01FixtureVersion, gps03FixtureVersion, live01FixtureVersion, boardFixtureVersion, historicalAuthFixtureVersion, boardTimestampFixtureVersion, mrhBoardFixtureVersion, dbCpu12FixtureVersion, nativeBoardFixtureVersion, tl03SharedHelperResetVersion, toolTraceabilityPersonnelPre03aVersion, frtMembershipCatalogDeltaVersion, productionRoutineCatalogFixtureVersion, ...source.migrationVersions].sort();
   const expectedLedger = expectedVersions.join(',');
   if (localLedger !== expectedLedger) fail('Complete local migration ledger mismatch. Expected ' + expectedVersions.length + ' ordered versions, got ' + (localLedger ? localLedger.split(',').length : 0) + '.');
 
@@ -556,7 +569,10 @@ try {
       synthetic_tool_traceability_personnel_pre03a_sha256: source.toolTraceabilityPersonnelPre03aHash,
       synthetic_frt_membership_catalog_delta_fixture_version: source.frtMembershipCatalogDeltaVersion,
       synthetic_frt_membership_catalog_delta_fixture_sha256: source.frtMembershipCatalogDeltaHash,
-      replayed_version_count: source.migrationCount + 19,
+      synthetic_production_routine_catalog_fixture_version: source.productionRoutineCatalogFixtureVersion,
+      synthetic_production_routine_catalog_fixture_sha256: source.productionRoutineCatalogFixtureHash,
+      synthetic_production_routine_catalog_fixture_routine_count: source.productionRoutineCatalogFixtureRoutineCount,
+      replayed_version_count: source.migrationCount + 20,
       production_migration_count: source.productionMigrationCount,
       replayable_production_migration_count: source.migrationCount,
       production_applied_only_archive_count: source.appliedOnlyArchiveCount,
@@ -602,7 +618,7 @@ try {
       '- **M45 baseline SHA-256:** ' + source.baselineHash,
       '- **Production migrations replayed:** ' + source.migrationCount + ' replayable SQL files (' + source.productionMigrationCount + ' production ledger versions)',
       '- **Applied-only reconciliation:** ' + source.appliedOnlyArchiveCount + ' archives verified; unreplayed duplicate versions: ' + (source.excludedAppliedOnlyVersions.join(', ') || 'none'),
-      '- **Local migration ledger:** ' + expectedVersions.length + ' exact ordered versions verified (M45 + 18 disposable fixtures + replayable production migrations)',
+      '- **Local migration ledger:** ' + expectedVersions.length + ' exact ordered versions verified (M45 + 19 disposable fixtures + replayable production migrations)',
       '- **Production schema fingerprint parity:** ' + (comparison.passed ? 'PASS' : 'FAIL'),
       '- **Production/replay object identity parity:** ' + (objectInventoryComparison.passed ? 'PASS' : 'FAIL'),
       '- **Object identities:** ' + objectInventoryComparison.actual_count + ' replayed / ' + objectInventoryComparison.expected_count + ' production; missing ' + objectInventoryComparison.missing.length + ', extra ' + objectInventoryComparison.extra.length + ', changed definitions ' + objectInventoryComparison.changed.length,
@@ -621,7 +637,7 @@ try {
 
   if (!comparison.passed || !objectInventoryComparison.passed) fail('Production/replay schema parity mismatch. Fingerprints: ' + JSON.stringify(comparison.differences) + '; object identities: ' + JSON.stringify({ missing: objectInventoryComparison.missing, extra: objectInventoryComparison.extra, changed: objectInventoryComparison.changed }));
   console.log('\nCP_TT_CRM_02A_8_REPLAY_PASS');
-  console.log('M45 baseline, 18 disposable fixtures, and ' + source.migrationCount + ' replayable production migrations (' + source.productionMigrationCount + ' production ledger versions) replayed.');
+  console.log('M45 baseline, 19 disposable fixtures, and ' + source.migrationCount + ' replayable production migrations (' + source.productionMigrationCount + ' production ledger versions) replayed.');
   console.log('Production and replay application-schema fingerprints and object identities match.');
 } catch (error) {
   if (!resultArtifact) {

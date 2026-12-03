@@ -183,6 +183,75 @@ const overlappingSameDate=await rpc(worker2,'timetracker_ot_submit_interval',{
 assert.equal(overlappingSameDate.status,400,'same-date overlap must be rejected');
 assert.equal(overlappingSameDate.data?.code,'23P01');
 assert.match(overlappingSameDate.data?.message||'',/Overtime interval overlaps/);
+
+const overlappingCrossDate=await rpc(worker2,'timetracker_ot_submit_interval',{
+ p_board_id:board,p_date:date,p_start_time:'01:00',p_end_time:'03:00',
+ p_reason:'Next work date interval overlaps the previous overnight request'
+});
+assert.equal(overlappingCrossDate.status,400,'cross-work-date overlap must be rejected');
+assert.equal(overlappingCrossDate.data?.code,'23P01');
+assert.match(overlappingCrossDate.data?.message||'',/Overtime interval overlaps/);
+checks++;
+console.log('SIGNED_GOTRUE_CROSS_DATE_OVERLAP_REJECTION_PASS');
+
+// A rejected request may be corrected, but the edit path must not bypass the
+// same interval conflict rule used by new employee/admin submissions.
+const rejectedCorrectionFixture=sql(`WITH request AS (
+ INSERT INTO public.timetracker_ot_requests
+  (workspace_id,owner_id,ot_date,duration_minutes,reason,status,submitted_by,
+   submission_source,ot_policy,interval_start_at,interval_end_at,decided_by,decided_at)
+ VALUES ('${workspace}','${worker2.id}','${overnightDate}',120,
+  'Rejected overlapping decision-correction fixture','Rejected','${admin.id}',
+  'manual_admin','manual-duration-v1',
+  ('${overnightDate}'::date+time '19:00') AT TIME ZONE 'Asia/Manila',
+  ('${overnightDate}'::date+time '21:00') AT TIME ZONE 'Asia/Manila',
+  '${admin.id}',pg_catalog.clock_timestamp())
+ RETURNING id,decided_at
+), audit AS (
+ INSERT INTO public.timetracker_ot_audit(workspace_id,request_id,actor_id,event,details)
+ SELECT '${workspace}',id,'${admin.id}','submitted',
+  pg_catalog.jsonb_build_object('fixture','rejected-overlap-correction')
+ FROM request
+ RETURNING request_id
+)
+SELECT request.id::text||'|'||request.decided_at::text
+FROM request JOIN audit ON audit.request_id=request.id`);
+const [rejectedCorrectionId,rejectedCorrectionAt]=rejectedCorrectionFixture.split('|');
+assert.match(rejectedCorrectionId,uuid);
+const rejectedCorrection=await rpc(admin,'timetracker_ot_edit_decision',{
+ p_board_id:board,p_request_id:rejectedCorrectionId,p_expected_status:'Rejected',
+ p_expected_decided_at:rejectedCorrectionAt,p_decision:'Approved'
+});
+assert.equal(rejectedCorrection.status,409,'overlapping rejected request cannot be re-approved');
+assert.equal(rejectedCorrection.data?.code,'PT409');
+assert.match(rejectedCorrection.data?.message||'',/overlaps another active overtime request/i);
+assert.equal(sql(`SELECT status FROM public.timetracker_ot_requests WHERE id='${rejectedCorrectionId}'`),'Rejected');
+checks++;
+console.log('SIGNED_GOTRUE_REAPPROVAL_OVERLAP_PROTECTION_PASS');
+
+// Two overlapping submissions for the same employee are deliberately issued
+// at the same time. The existing employee advisory lock must allow exactly one.
+const concurrencyDate=shiftDay(date,5);
+const concurrentSubmissions=await Promise.all([
+ rpc(worker,'timetracker_ot_submit_interval',{
+  p_board_id:board,p_date:concurrencyDate,p_start_time:'18:00',p_end_time:'20:00',
+  p_reason:'Concurrent interval submission A'
+ }),
+ rpc(worker,'timetracker_ot_submit_interval',{
+  p_board_id:board,p_date:concurrencyDate,p_start_time:'19:00',p_end_time:'21:00',
+  p_reason:'Concurrent interval submission B'
+ })
+]);
+const concurrentSuccesses=concurrentSubmissions.filter(result=>result.status===200);
+const concurrentConflicts=concurrentSubmissions.filter(result=>result.status===400&&result.data?.code==='23P01');
+assert.equal(concurrentSuccesses.length,1,'exactly one overlapping concurrent submission must succeed');
+assert.equal(concurrentConflicts.length,1,'the competing overlapping submission must be rejected');
+assert.equal(sql(`SELECT count(*)::text FROM public.timetracker_ot_requests
+ WHERE workspace_id='${workspace}' AND owner_id='${worker.id}' AND ot_date='${concurrencyDate}'
+  AND status IN ('Submitted','Approved')`),'1');
+checks++;
+console.log('SIGNED_GOTRUE_CONCURRENT_OVERLAP_SERIALIZATION_PASS');
+
 console.log('SIGNED_GOTRUE_MULTIPLE_ADJACENT_INTERVALS_AND_OVERLAP_REJECTION_PASS');
 const overnightApproval=receipt(await rpc(hr,'timetracker_ot_decide_duration',{
  p_board_id:board,p_request_id:overnightEmployeeRequest.id,p_decision:'Approved'
