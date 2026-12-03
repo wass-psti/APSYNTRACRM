@@ -6,6 +6,7 @@ export default [
     ignores: [
       "dist/**",
       "node_modules/**",
+      "frontend/apps/Intracom/ui/generated/**",
       "frontend/apsyntra-styles.bundle.css",
     ],
   },

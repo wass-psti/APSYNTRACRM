@@ -1,10 +1,59 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   createIntracomHostSync,
   INTRACOM_NATIVE_ENABLED,
 } from "../intracom-host.js";
 import { WORK_MANAGEMENT_WORKSPACE_ID } from "../workspace-identity.js";
+
+const intracomHostSource = readFileSync(
+  new URL("../intracom-host.js", import.meta.url),
+  "utf8",
+);
+
+const appSource = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+
+const browserFixtureSource = readFileSync(
+  new URL("./fixtures/intracom-react-foundation.js", import.meta.url),
+  "utf8",
+);
+const browserFixtureHtml = readFileSync(
+  new URL("./fixtures/intracom-react-foundation.html", import.meta.url),
+  "utf8",
+);
+
+test("browser acceptance exercises the generated production React bundle", () => {
+  assert.match(browserFixtureSource, /ui\/generated\/intracom-react-host\.js/);
+  assert.doesNotMatch(
+    browserFixtureSource,
+    /ui\/mount\.js/,
+    "Browser acceptance must not bypass the production React bundle.",
+  );
+  assert.match(browserFixtureHtml, /ui\/generated\/intracom-react-host\.css/);
+});
+
+test("production host loads the self-contained React bundle and its stylesheet", () => {
+  assert.match(intracomHostSource, /generated\/intracom-react-host\.js/);
+  assert.match(intracomHostSource, /generated\/intracom-react-host\.css/);
+  assert.doesNotMatch(
+    intracomHostSource,
+    /ui\/mount\.js/,
+    "The production host must not import source modules with bare React dependencies.",
+  );
+});
+
+test("INTRACOM production assets use a new cache version", () => {
+  assert.match(appSource, /intracom-host\.js\?v=cp-intracom-ui-01b-20261203/);
+  assert.match(
+    intracomHostSource,
+    /intracom-react-host\.js\?v=cp-intracom-ui-01b-20261203/,
+  );
+  assert.match(
+    intracomHostSource,
+    /intracom-react-host\.css\?v=cp-intracom-ui-01b-20261203/,
+  );
+});
 
 function makeContainer() {
   return { isConnected: true, textContent: "" };

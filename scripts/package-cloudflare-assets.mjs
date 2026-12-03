@@ -1,4 +1,4 @@
-/** Package the committed public runtime without rebundling or changing its URL layout. */
+/** Package the committed public runtime and its self-contained React host bundle. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -11,6 +11,10 @@ const output = resolve(root, '.cloudflare-build');
 const prefix = 'APSYNTRACRM';
 const maxFiles = 20_000;
 const maxBytes = 25 * 1024 * 1024;
+const generatedPaths = [
+  "frontend/apps/Intracom/ui/generated/intracom-react-host.js",
+  "frontend/apps/Intracom/ui/generated/intracom-react-host.css",
+];
 const rootFiles = new Set(['index.html', '404.html']);
 const extensions = /\.(js|mjs|css|html|webp|png|jpe?g|svg|woff2?|ttf|ico|json|txt)$/i;
 
@@ -27,6 +31,12 @@ function sha256(bytes) {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
+execFileSync(
+  process.execPath,
+  [join(root, "scripts/build-intracom-react-host.mjs")],
+  { cwd: root, stdio: "inherit" },
+);
+
 const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
   .split('\0').filter(Boolean);
 const paths = [...new Set(tracked.filter(isRuntime))].sort();
@@ -38,7 +48,7 @@ const required = [
 ];
 for (const path of required) assert.ok(paths.includes(path), 'Missing runtime asset: ' + path);
 assert.ok(!paths.includes('service-worker.js'), 'Legacy service worker must not ship to Cloudflare');
-assert.ok(paths.length + 1 <= maxFiles, 'Cloudflare free-plan asset count exceeded');
+assert.ok(paths.length + generatedPaths.length + 1 <= maxFiles, 'Cloudflare free-plan asset count exceeded');
 
 // Verify the two shipped HTML entry points reference assets in the package.
 for (const entry of ['index.html', 'paseo/index.html', '404.html', 'paseo/404.html']) {
@@ -70,5 +80,18 @@ for (const path of paths) {
   total += stat.size;
   largest = Math.max(largest, stat.size);
 }
+
+for (const path of generatedPaths) {
+  const source = join(root, path);
+  const destination = join(output, prefix, path);
+  const stat = lstatSync(source);
+  assert.ok(stat.isFile() && !stat.isSymbolicLink(), 'Expected generated regular file: ' + path);
+  assert.ok(stat.size <= maxBytes, 'Cloudflare generated file limit exceeded: ' + path);
+  mkdirSync(dirname(destination), { recursive: true });
+  copyFileSync(source, destination);
+  assert.equal(sha256(readFileSync(destination)), sha256(readFileSync(source)), 'Generated copy mismatch: ' + path);
+  total += stat.size;
+  largest = Math.max(largest, stat.size);
+}
 writeFileSync(join(output, '_redirects'), '/ /APSYNTRACRM/ 302\n');
-console.log(JSON.stringify({ files: paths.length, bytes: total, largest, output: '.cloudflare-build' }));
+console.log(JSON.stringify({ files: paths.length + generatedPaths.length, generated: generatedPaths, bytes: total, largest, output: '.cloudflare-build' }));
