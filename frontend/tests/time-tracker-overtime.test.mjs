@@ -437,8 +437,8 @@ test('employee OT modal wiring captures edits, preserves retry drafts and manage
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.match(app,/const overtimeForm=event\.target\.closest\?\.\('#tt-ot-form'\)/);
  assert.match(app,/state\.ttOtDraft=\{\s*date:overtimeForm\.querySelector\('#tt-ot-date'\)/);
- assert.match(app,/start:overtimeForm\.querySelector\('#tt-ot-start'\)/);
- assert.match(app,/end:overtimeForm\.querySelector\('#tt-ot-end'\)/);
+ assert.doesNotMatch(app,/start:overtimeForm\.querySelector\('#tt-ot-start'\)|end:overtimeForm\.querySelector\('#tt-ot-end'\)/);
+ assert.match(app,/overtimeForm\.querySelector\('#tt-ot-duration-hours'\)/);
  assert.match(app,/updateTimeTrackerOvertimePreview\(overtimeForm\)/);
  assert.match(app,/state\.ttOtDraft=\{\.\.\.draft\};\s*state\.ttBusy=true;render\(\)/);
  assert.match(app,/\.catch\(notice\)\.finally\(\(\)=>\{\s*state\.ttBusy=false;render\(\)/);

@@ -61,13 +61,13 @@ test('signed manual capability works without an extra module-role restriction',(
 });
 test('inactive OT contract gives both forms recoverable feedback and preserves drafts',()=>{
  for(const modalOpen of [true,'manual']){
-  const form={date:'2026-11-26',start:'22:00',end:'00:30',durationMinutes:150,reason:'Preserve this request'};
+  const form={date:'2026-11-26',durationMinutes:150,reason:'Preserve this request'};
   const html=renderTimeTrackerOvertime({access:{...access,durationOtContractActive:false},modalOpen,form,now});
   assert.match(html,/type="submit" disabled/);
   assert.match(html,/Refresh overtime to check the workflow again/);
   assert.match(html,/Preserve this request/);
   assert.match(html,/value="2.5"/);
-  assert.match(html,/value="22:00"/);assert.match(html,/value="00:30"/);
+  assert.doesNotMatch(html,/tt-ot-start|tt-ot-end|Overtime starts|Overtime ends/);
  }
 });
 test('application uses shared readiness and stale read guards',()=>{
