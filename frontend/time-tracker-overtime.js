@@ -120,7 +120,7 @@ export function validateManualDurationOvertimeDraft({
 export function timeTrackerOtPlacement(placementTime,durationMinutes){
  const value=String(placementTime??'').trim();
  if(!value)return null;
- if(!/^(0?[1-9]|1[0-2]):[0-5]\\d\\s*(AM|PM)$/i.test(value))throw Error('Enter a time such as 07:30 PM.');
+ if(!/^(0?[1-9]|1[0-2]):[0-5]\d\s*(AM|PM)$/i.test(value))throw Error('Enter a time such as 07:30 PM.');
  if(!Number.isInteger(durationMinutes)||durationMinutes<30||durationMinutes>360||durationMinutes%30!==0)
   throw Error('Choose 0.5 to 6 hours in 0.5-hour increments.');
  const startTime=parseTimeTrackerClockInput(value);
@@ -171,7 +171,7 @@ function updatePlacementPreview(form,minutes,manual){
  const date=form.querySelector(manual?'#tt-ot-manual-date':'#tt-ot-date');
  const today=phtDay();
  if(date){if(manual)date.max=value.trim()?today:shiftPhtDay(today,-1);else date.min=value.trim()?shiftPhtDay(today,-1):today;}
- input.setCustomValidity(value.trim()&&!/^(0?[1-9]|1[0-2]):[0-5]\\d\\s*(AM|PM)$/i.test(value.trim())?'Enter a valid 12-hour time, such as 07:30 PM.':'');
+ input.setCustomValidity(value.trim()&&!/^(0?[1-9]|1[0-2]):[0-5]\d\s*(AM|PM)$/i.test(value.trim())?'Enter a valid 12-hour time, such as 07:30 PM.':'');
  if(preview)preview.textContent=label;
 }
 

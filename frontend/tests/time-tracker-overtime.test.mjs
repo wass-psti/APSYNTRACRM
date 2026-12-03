@@ -787,7 +787,7 @@ test('explicit AM/PM placement derives an exact next-day interval without changi
  assert.equal(validatePlacedManualOvertimeDraft({...draft,employeeId:worker,date:'2026-11-02',placementTime:'12:00 AM'},[{id:worker,status:'active'}],now).valid,true);
  const markup=renderTimeTrackerOvertime({modalOpen:true,form:draft,now});
  assert.match(markup,/id="tt-ot-placement"/);
- assert.match(markup,/10:00 PM – 02:00 AM \\(\\+1 day\\)/);
+ assert.match(markup,/10:00 PM – 02:00 AM \(\+1 day\)/);
  const intern=renderTimeTrackerOvertime({modalOpen:true,form:draft,now,access:{internSessions:[]}});
  assert.doesNotMatch(intern,/id="tt-ot-placement"/);
 });
