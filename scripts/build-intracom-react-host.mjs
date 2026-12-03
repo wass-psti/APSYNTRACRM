@@ -40,11 +40,11 @@ const stylesheet = readFileSync(stylesheetPath, "utf8");
 assert.match(bundle, /mountIntracomReactHost/);
 assert.doesNotMatch(
   bundle,
-  /\\b(?:from|import)\\s*["'](?:react|react-dom|scheduler)(?:\\/[^"']*)?["']/,
+  /\b(?:from|import)\s*["'](?:react|react-dom|scheduler)(?:\/[^"']*)?["']/,
   "The production bundle must not contain unresolved React imports.",
 );
-assert.match(stylesheet, /\\.ic-react-root/);
-assert.match(stylesheet, /\\.ic-ui-button/);
+assert.match(stylesheet, /\.ic-react-root/);
+assert.match(stylesheet, /\.ic-ui-button/);
 
 console.log(
   JSON.stringify({
