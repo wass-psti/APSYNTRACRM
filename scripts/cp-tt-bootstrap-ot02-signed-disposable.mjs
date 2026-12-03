@@ -139,6 +139,19 @@ const durationRequest=receipt(await rpc(worker,'timetracker_ot_submit_duration',
 }),'employee duration OT submission');
 assert.equal(durationRequest.otPolicy,'duration-v1');
 assert.equal(durationRequest.durationMinutes,180);
+
+const overnightDate=shiftDay(date,-1);
+const overnightStart=new Date(Date.parse(overnightDate+'T22:00:00Z')-28800000).toISOString();
+const overnightEnd=new Date(Date.parse(date+'T02:00:00Z')-28800000).toISOString();
+const overnightEmployeeRequest=receipt(await rpc(worker,'timetracker_ot_submit_interval',{
+ p_board_id:board,p_date:overnightDate,p_start_time:'22:00',p_end_time:'02:00',
+ p_reason:'Overnight maintenance and service completion across midnight'
+}),'signed employee overnight interval submission');
+assert.equal(overnightEmployeeRequest.otPolicy,'duration-v1');
+assert.equal(overnightEmployeeRequest.durationMinutes,240);
+assert.equal(overnightEmployeeRequest.intervalStartAt,overnightStart);
+assert.equal(overnightEmployeeRequest.intervalEndAt,overnightEnd);
+
 const bootstrapDurationRequest=receipt(await rpc(bootstrap,'timetracker_ot_submit_duration',{
  p_board_id:board,p_date:date,p_duration_minutes:90,
  p_reason:'Additional engineering work for Bootstrap Administrator self-review'
