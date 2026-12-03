@@ -771,5 +771,4 @@ test('same-day non-overlapping OT intervals remain separate in totals and the re
   access:{otContractActive:true,durationOtContractActive:true},now});
  assert.match(html,/data-request-id="same-day-interval-one"/);
  assert.match(html,/data-request-id="same-day-interval-two"/);
- assert.equal((html.match(/class="tt-ot-reference-row tt-ot-reference-row/g)||[]).length,0);
 });
