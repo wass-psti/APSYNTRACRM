@@ -57,13 +57,10 @@ BEGIN
   RAISE EXCEPTION 'Manual overnight submission receipt mismatch'; END IF;
  IF (v_receipt->>'intervalEndAt')::timestamptz<=(v_receipt->>'intervalStartAt')::timestamptz THEN
   RAISE EXCEPTION 'Manual overnight interval did not cross midnight'; END IF;
+ v_id:=(v_receipt->>'id')::uuid;
 
  -- Multiple non-overlapping intervals are allowed for the same employee/work date.
- -- First administrative interval crosses midnight; the next begins exactly at its end.
- v_receipt:=public.timetracker_ot_submit_manual_interval(
-  v_board,v_employee2,v_day,'22:00','02:00',
-  'First administrative interval for overnight acceptance');
- v_id:=(v_receipt->>'id')::uuid;
+ -- The next administrative interval begins exactly when the existing interval ends.
  v_receipt:=public.timetracker_ot_submit_manual_interval(
   v_board,v_employee2,v_day,'02:00','04:00',
   'Second adjacent administrative interval for overnight acceptance');
