@@ -26,6 +26,7 @@ The overlap predicate:
 - compares timestamp ranges using half-open interval semantics (`new_start < existing_end AND new_end > existing_start`);
 - permits adjacent intervals;
 - compares timestamped intervals on adjacent Philippine work dates;
+- preserves the existing contract that an interval's start date is its `ot_date`; an interval may end after midnight, and a subsequent interval starting after midnight belongs to the next work date and is still checked against the prior overnight interval;
 - converts legacy same-day ranges to Philippine timestamps;
 - treats duration-only requests without timestamps as conflicting on their own work date;
 - leaves Rejected and Withdrawn requests out of the active conflict set.
