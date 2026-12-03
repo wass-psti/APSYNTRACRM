@@ -2721,8 +2721,8 @@
       "version": "20261203090000",
       "name": "cp_tt_ot_overnight_01",
       "file": "20261203090000_cp_tt_ot_overnight_01.sql",
-      "bytes": 16450,
-      "sha256": "49c125afbc79a204933be3ba7748ef678877ada3be8e334da8bd603e0444a197"
+      "bytes": 16428,
+      "sha256": "7c1f11b46472ce7baa7bdc79585be29ccc00301dd8f289077af8c90371250ae6"
     }
   ],
   "applied_only": [
