@@ -20,6 +20,7 @@ on:
       - "scripts/cp-tt-bootstrap-ot02-signed-disposable.*"
       - "scripts/cp-tt-bootstrap-ot03-browser.mjs"
       - "supabase/migration-source-manifest.json"
+      - "scripts/verify-migration-source-manifest.mjs"
       - "supabase/pending-migrations/20261203120000_cp_tt_ot_overnight_01b_multiple_intervals.sql"
       - "sql/tests/cp-tt-ot-overnight-01b-interval-conflict.sql"
       - "scripts/time-tracker-browser-acceptance.mjs"
