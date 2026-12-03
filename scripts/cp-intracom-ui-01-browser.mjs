@@ -95,6 +95,13 @@ try {
   const darkPrimaryText = await gallery.getByRole('button', {name: 'Create discussion'}).evaluate(element =>
     getComputedStyle(element).color
   );
+  const darkPrimaryDetails = await gallery.getByRole('button', {name: 'Create discussion'}).evaluate(element => ({
+    className: element.className,
+    color: getComputedStyle(element).color,
+    token: getComputedStyle(element.closest('.ic-react-root')).getPropertyValue('--ic-accent-foreground').trim(),
+    theme: document.documentElement.getAttribute('data-aps-monday-theme'),
+  }));
+  console.log('CP_INTRACOM_DARK_BUTTON_DIAGNOSTIC ' + JSON.stringify(darkPrimaryDetails));
   assert.equal(darkPrimaryText, 'rgb(23, 34, 53)');
 
   await page.emulateMedia({reducedMotion: 'reduce'});
