@@ -27,6 +27,11 @@ export function renderFundTrackerNative({
   selectedRequestId = null,
   statusFilter = "all",
   view = "tracker",
+  searchQuery = "",
+  filingStatus = "all",
+  dateFrom = "",
+  dateTo = "",
+  page = 0,
 } = {}) {
   const role =
     typeof result?.role === "string" && result.role !== "UNVERIFIED"
@@ -66,6 +71,11 @@ export function renderFundTrackerNative({
       selectedRequestId,
       statusFilter,
       view,
+      searchQuery,
+      filingStatus,
+      dateFrom,
+      dateTo,
+      page,
     }) +
     "</main>" +
     '<footer class="frt-app-footer"><span>APSYNTRA CRM · Fund Tracker</span>' +

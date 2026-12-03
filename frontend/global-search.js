@@ -135,16 +135,22 @@ export function globalSearchResultKind(item){
  return 'Page';
 }
 
-function collectNavigation(doc){
+function collectNavigation(doc,additionalNavigation=[]){
  const applicationHrefs=new Set([...doc.querySelectorAll('#app .aps-sidebar a[data-global-search-application="true"]')]
   .map(anchor=>anchor.getAttribute('href')));
- return [...doc.querySelectorAll('#app .aps-sidebar nav a[href^="#/"],#app .main-content a[href^="#/"]')]
+ const links=[...doc.querySelectorAll('#app .aps-sidebar nav a[href^="#/"],#app .main-content a[href^="#/"]')]
   .filter(anchor=>!anchor.closest('[hidden],[aria-hidden="true"]'))
   .map(anchor=>({title:String(anchor.getAttribute('aria-label')||anchor.textContent||'')
    .replace(/\s+/g,' ').trim().slice(0,100),
    subtitle:'Navigation',href:anchor.getAttribute('href'),
-   isApplication:applicationHrefs.has(anchor.getAttribute('href'))}))
-  .filter(item=>item.title&&item.href&&item.href.startsWith('#/'));
+   isApplication:applicationHrefs.has(anchor.getAttribute('href'))}));
+ const commands=(Array.isArray(additionalNavigation)?additionalNavigation:[])
+  .filter(item=>item&&typeof item.title==='string'&&typeof item.href==='string'&&
+   item.href.startsWith('#/'))
+  .map(item=>({id:String(item.id||item.href),title:item.title.slice(0,100),
+   subtitle:String(item.subtitle||'Fund Tracker shortcut').slice(0,120),
+   href:item.href,isApplication:item.isApplication===true}));
+ return [...links,...commands];
 }
 
 function platformName(win){
@@ -154,7 +160,7 @@ function platformName(win){
 
 export function startGlobalSearch({root=globalThis.document?.body,
  getScope=()=>null,getBoards=async()=>[],searchRecords=async()=>[],
- navigate=()=>{},modules=BOARD_MODULES,onError=()=>{}}={}){
+ getNavigation=()=>[],navigate=()=>{},modules=BOARD_MODULES,onError=()=>{}}={}){
  const doc=root?.ownerDocument||globalThis.document;
  if(!doc?.createElement||!doc.body)return {open:()=>false,close:()=>{},syncScope:()=>{},destroy:()=>{}};
  const win=doc.defaultView||globalThis.window;
@@ -314,14 +320,14 @@ export function startGlobalSearch({root=globalThis.document?.body,
   if(disposed||!currentScope())return false;
   if(opened){input.focus({preventScroll:true});return true;}
   opened=true;currentScopeKey=currentScope();previousFocus=doc.activeElement;
-  input.value='';records=[];boards=[];navigation=collectNavigation(doc);
+  input.value='';records=[];boards=[];navigation=collectNavigation(doc,getNavigation());
   backdrop.hidden=false;doc.body.classList.add('aps-global-search-open');syncTriggers(true);
   render();setStatus('Loading workspace content…');input.focus({preventScroll:true});
   const scopeAtStart=currentScopeKey;
   try{
    const found=await getBoards();
    if(!scopeStillCurrent()||scopeAtStart!==currentScopeKey)return true;
-   boards=Array.isArray(found)?found:[];navigation=collectNavigation(doc);render();
+   boards=Array.isArray(found)?found:[];navigation=collectNavigation(doc,getNavigation());render();
    setStatus('Search applications, boards and records.');
   }catch(error){
    if(scopeStillCurrent()){

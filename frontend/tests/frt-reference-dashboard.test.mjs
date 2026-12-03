@@ -49,7 +49,7 @@ test('no private unverified finance data, filing status, archive list or audit r
 test('all zero signed data renders a true zero chart and a clean empty request table',()=>{
  const html=renderFRTFinanceReadOnly({result:{...report,
  summary:{total_requests:0,pending:0,in_progress:0,completed:0,pending_liquidation_count:0},requests:[]}});
- assert.match(html,/No requests found for this company/);
+ assert.match(html,/No requests found for the current company and filters/);
  assert.match(html,/0 pending/);
  assert.doesNotMatch(html,/>NaN<|Infinity|undefined/);
 });
@@ -135,7 +135,9 @@ test('app connects the selected FRT view to local navigation state without chang
  assert.match(app,/frtFinanceView:'tracker'/);
  assert.match(app,/view:state\.frtFinanceView/);
  assert.match(app,/case 'frt-finance-view':/);
- assert.match(app,/state\.frtFinanceView=next/);
+ assert.match(app,/navigateFundTracker\(\{view:next,page:0\}\)/);
+ assert.match(app,/state\.frtFinanceView=selectedRecord\?'tracker':frtRoute\.view/);
+ assert.match(app,/fundTracker\.snapshot\(\{companyCode,includeIntercompany:state\.frtFinanceView==='opex',searchQuery\}\)/);
  assert.match(app,/\['tracker','executive','opex','manual'\]\.includes\(next\)/);
 });
 
