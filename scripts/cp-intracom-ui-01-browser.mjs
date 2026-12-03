@@ -101,7 +101,33 @@ try {
     token: getComputedStyle(element.closest('.ic-react-root')).getPropertyValue('--ic-accent-foreground').trim(),
     theme: document.documentElement.getAttribute('data-aps-monday-theme'),
   }));
-  console.log('CP_INTRACOM_DARK_BUTTON_DIAGNOSTIC ' + JSON.stringify(darkPrimaryDetails));
+  const matchedButtonRules = await gallery.getByRole('button', {name: 'Create discussion'}).evaluate(element => {
+    const matches = [];
+    function inspect(rules) {
+      for (const rule of rules) {
+        if (rule.cssRules) inspect(rule.cssRules);
+        else if (rule.selectorText && element.matches(rule.selectorText)) {
+          matches.push({
+            selector: rule.selectorText,
+            color: rule.style?.getPropertyValue('color') || '',
+            important: rule.style?.getPropertyPriority('color') || '',
+          });
+        }
+      }
+    }
+    for (const sheet of document.styleSheets) {
+      try {
+        inspect(sheet.cssRules);
+      } catch {
+        // Ignore inaccessible third-party stylesheets in this local fixture.
+      }
+    }
+    return matches;
+  });
+  console.log('CP_INTRACOM_DARK_BUTTON_DIAGNOSTIC ' + JSON.stringify({
+    ...darkPrimaryDetails,
+    matchedButtonRules,
+  }));
   assert.equal(darkPrimaryText, 'rgb(23, 34, 53)');
 
   await page.emulateMedia({reducedMotion: 'reduce'});
