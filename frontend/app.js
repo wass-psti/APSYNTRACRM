@@ -3479,7 +3479,10 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
   }
   if(['items','finance'].includes(tab)&&moduleByBoardName(detail.board.name)?.key==='frt'){
    const selected=state.frtFinance?.status==='PASS'?state.frtFinance.companyCode:null;
-   const signed=await fundTracker.snapshot({companyCode:selected});
+   const signed=await fundTracker.snapshot({companyCode:selected,
+    includeAllCompanies:tab==='finance'&&state.frtFinanceView==='tracker',
+    includeIntercompany:tab==='finance'&&state.frtFinanceView==='opex',
+    searchQuery:tab==='finance'?state.frtSearchQuery:''});
    if(isCurrent())state.frtFinance=signed;
   }
   // Module-owned records are not all part of the board snapshot. Refresh their
@@ -6580,10 +6583,17 @@ function navigateFundTracker(overrides={}){
  return true;
 }
 function navigateFundTrackerRecord(requestId){
- if(!state.frtFinance?.requests?.some(row=>row.requestId===requestId))return false;
+ const finance=state.frtFinance;
+ if(finance?.status!=='PASS')return false;
+ const listed=finance.register?.status==='PASS'?
+  finance.register.requests.find(row=>row.requestId===requestId):null;
+ const origin=listed?.companyCode||(finance.requests?.some(row=>row.requestId===requestId)?finance.companyCode:null);
+ if(!origin||!finance.companies.some(c=>c.code===origin))return false;
+ const previous=parseFundTrackerApplicationRoute(location.hash)?.returnCompanyCode;
+ const parent=finance.companies.some(c=>c.code===previous)?previous:finance.companyCode;
  state.frtReturnScrollTop=window.scrollY||0;
  const target=fundTrackerApplicationHref(currentFundTrackerNavigationOptions({
-  view:'tracker',recordId:requestId,page:state.frtPage
+  view:'tracker',companyCode:parent,recordCompanyCode:origin,recordId:requestId,page:state.frtPage
  }));
  if(location.hash===target)void onRoute().catch(notice);
  else location.hash=target;
@@ -6611,7 +6621,8 @@ async function loadFRTFinance(companyCode=null,seq=routeSerial,searchQuery=state
  const workspace=state.context?.workspace_id;
  state.frtFinanceBusy=true;state.frtFinance=null;state.frtFinanceScopeKey='';state.frtFinanceDetail=null;state.frtFinanceDetailId=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailRevision++;render();
  try{
-  const result=await fundTracker.snapshot({companyCode,includeIntercompany:state.frtFinanceView==='opex',searchQuery});
+  const result=await fundTracker.snapshot({companyCode,includeIntercompany:state.frtFinanceView==='opex',searchQuery,
+   includeAllCompanies:state.frtFinanceView==='tracker'});
   if(runId===state.frtFinanceRunId&&seq===routeSerial&&auth.isSignedIn&&
      state.context?.user_id===identity&&state.context?.workspace_id===workspace){
    state.frtFinance=result;
@@ -13739,7 +13750,10 @@ async function action(name,button){
  case 'frt-finance-detail-close':{
   state.frtFinanceDetailRevision++;state.frtFinanceDetailBusy=false;
   state.frtFinanceDetail=null;state.frtFinanceDetailId=null;
-  navigateFundTracker({view:'tracker'});
+  const parent=parseFundTrackerApplicationRoute(location.hash)?.returnCompanyCode;
+  navigateFundTracker({view:'tracker',
+   companyCode:state.frtFinance?.companies?.some(c=>c.code===parent)?parent:state.frtFinance?.companyCode});
+  
   break;
  }
  case 'frt-finance-view':{
