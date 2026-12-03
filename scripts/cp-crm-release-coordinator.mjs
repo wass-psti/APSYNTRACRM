@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { selectRegressionWorkflows } from './cp-crm-release-regression-plan.mjs';
 import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
@@ -49,6 +50,7 @@ export function inspect(repository, number, api) {
   return {
     repository, number, mainSha, headSha, finalMainSha, finalHeadSha: finalPr.head.sha,
     comparison: { ahead_by: comparison.ahead_by, behind_by: comparison.behind_by, status: comparison.status },
+    regressionPlan: selectRegressionWorkflows(comparison),
     ...assess({ mainSha, headSha, finalMainSha, finalHeadSha: finalPr.head.sha, open: pr.state === 'open', finalOpen: finalPr.state === 'open', baseRef: pr.base.ref, finalBaseRef: finalPr.base.ref, comparison, checks }),
     attentionChecks: checks.filter(check => check.head_sha !== headSha || check.status !== 'completed' || !['success', 'skipped', 'neutral'].includes(check.conclusion)).map(check => ({ name: check.name, status: check.status, conclusion: check.conclusion, url: check.html_url })),
     limitation: 'Observed GitHub check runs only; not a complete required-check, review, integration, or production certificate.'

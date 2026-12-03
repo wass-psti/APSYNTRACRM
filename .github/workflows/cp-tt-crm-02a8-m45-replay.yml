@@ -10,6 +10,8 @@ on:
       - 'supabase/baselines/production-migration-ledger-20261202.json'
       - 'supabase/baselines/production-schema-fingerprint-20261202.json'
       - 'supabase/migrations/**'
+      - 'supabase/applied-only/**'
+      - 'supabase/migration-source-manifest.json'
       - 'supabase/tests/m45-replay/**'
       - 'scripts/run-stage-g-m45-migration-replay.mjs'
   workflow_dispatch:
