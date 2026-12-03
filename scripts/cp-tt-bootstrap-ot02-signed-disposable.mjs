@@ -416,7 +416,7 @@ if(process.env.CP_TT_OT03_BROWSER==='1'){
   durationRequest,hrOwnRequest,bootstrapDurationRequest:bootstrapBrowserDurationRequest,
   bootstrapManualDurationRequest:bootstrapBrowserManualDurationRequest,
   bootstrapOtherManualDurationRequest:bootstrapBrowserOtherManualRequest,
-  overnightEmployeeRequest,overnightManualRequest,overnightDate,overnightStart,overnightEnd});
+  overnightEmployeeRequest,overnightManualRequest,overnightDate,overnightStart,overnightEnd,worker2});
  assertDatabase(bootstrapBrowserDurationRequest.id,'Approved',bootstrap.id);
  assertDatabase(bootstrapBrowserManualDurationRequest.id,'Rejected',bootstrap.id,admin.id);
  assertDatabase(bootstrapBrowserOtherManualRequest.id,'Approved',bootstrap.id,admin.id);
