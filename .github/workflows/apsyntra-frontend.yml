@@ -22,6 +22,7 @@ on:
       - "wrangler.jsonc"
       - "scripts/package-cloudflare-assets.mjs"
       - "scripts/build-intracom-react-host.mjs"
+      - "scripts/cp-intracom-ui-01-browser.mjs"
       - "scripts/deploy-cloudflare-preview.mjs"
       - "scripts/verify-cloudflare-preview.sh"
       - "scripts/verify-cloudflare-responsive-browser.mjs"
