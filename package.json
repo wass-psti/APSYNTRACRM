@@ -45,7 +45,7 @@
     "test:mobile-workspace-switch": "node scripts/cp-mobile-workspace-switch-01-browser.mjs",
     "test:tt-clock-a11y-02": "node scripts/cp-tt-clock-a11y-02-browser.mjs",
     "test:cloudflare:production": "bash scripts/cloudflare-build-check.sh",
-    "test:intracom-ui-01": "node --test frontend/tests/intracom-react-foundation.test.mjs && node scripts/cp-intracom-ui-01-browser.mjs",
+    "test:intracom-ui-01": "npm run build:intracom-react && node --test frontend/tests/intracom-react-foundation.test.mjs && node scripts/cp-intracom-ui-01-browser.mjs",
     "build:intracom-react": "node scripts/build-intracom-react-host.mjs"
   },
   "type": "module",
