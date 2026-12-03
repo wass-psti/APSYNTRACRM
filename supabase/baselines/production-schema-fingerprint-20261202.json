@@ -7,7 +7,7 @@
     "region": "ap-southeast-2"
   },
   "source": {
-    "method": "Read-only pg_catalog reconstruction across all nine application-owned schemas after migration 20261203091000; full object identities and definition hashes; includes non-internal auth triggers; tracks installed extensions separately; excludes only hypopg and index_advisor after confirming zero dependencies from application schemas. ACL item arrays are sorted before hashing so equivalent GRANT orderings produce identical fingerprints.",
+    "method": "Read-only pg_catalog reconstruction across all nine application-owned schemas after migration 20261203100000; full object identities and definition hashes; includes non-internal auth triggers; tracks installed extensions separately; excludes only hypopg and index_advisor after confirming zero dependencies from application schemas. ACL item arrays are sorted before hashing so equivalent GRANT orderings produce identical fingerprints.",
     "schemas": [
       "agt",
       "dda",
@@ -55,9 +55,9 @@
     ]
   },
   "migration_ledger": {
-    "count": 389,
+    "count": 390,
     "first": "20260917142647",
-    "latest": "20261203091000",
+    "latest": "20261203100000",
     "version_set_parity": "verified_exact"
   },
   "fingerprint": {

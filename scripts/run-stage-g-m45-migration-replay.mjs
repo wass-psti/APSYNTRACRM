@@ -24,6 +24,7 @@ const dbCpu12FixtureVersion = '20261114151933';
 const nativeBoardFixtureVersion = '20261119024302';
 const tl03SharedHelperResetVersion = '20261126092959';
 const toolTraceabilityPersonnelPre03aVersion = '20261130040757';
+const frtMembershipCatalogDeltaVersion = '20261203100001';
 const projectId = 'cp-tt-crm-02a8-replay';
 const root = process.cwd();
 const migrationsDir = join(root, 'supabase', 'migrations');
@@ -52,6 +53,7 @@ const dbCpu12FixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtur
 const nativeBoardFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', nativeBoardFixtureVersion + '_cp_tt_replay_native_application_board_shells.sql');
 const tl03SharedHelperResetPath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', tl03SharedHelperResetVersion + '_cp_tt_replay_tl03_shared_helper_reset.sql');
 const toolTraceabilityPersonnelPre03aPath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', toolTraceabilityPersonnelPre03aVersion + '_cp_tt_replay_tool_traceability_personnel_pre03a.sql');
+const frtMembershipCatalogDeltaPath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', frtMembershipCatalogDeltaVersion + '_cp_tt_replay_frt_membership_catalog_delta.sql');
 const artifactPath = join(root, 'artifacts', 'cp-tt-crm-02a8-replay-result.json');
 const keepStack = process.env.CP_TT_CRM_02A8_KEEP_STACK === '1';
 
@@ -101,7 +103,7 @@ function readJson(path) {
 }
 
 function validateSource() {
-  const required = [baselinePath, baselineManifestPath, ledgerPath, fingerprintPath, objectIdentityPath, fingerprintSqlPath, objectIdentitySqlPath, defaultPrivilegesFixturePath, preconditionFixturePath, fixturePath, frtFixturePath, frtAclFixturePath, boardConfigFixturePath, ot01FixturePath, gps03FixturePath, live01FixturePath, boardFixturePath, historicalAuthFixturePath, boardTimestampFixturePath, mrhBoardFixturePath, dbCpu12FixturePath, nativeBoardFixturePath, tl03SharedHelperResetPath, toolTraceabilityPersonnelPre03aPath];
+  const required = [baselinePath, baselineManifestPath, ledgerPath, fingerprintPath, objectIdentityPath, fingerprintSqlPath, objectIdentitySqlPath, defaultPrivilegesFixturePath, preconditionFixturePath, fixturePath, frtFixturePath, frtAclFixturePath, boardConfigFixturePath, ot01FixturePath, gps03FixturePath, live01FixturePath, boardFixturePath, historicalAuthFixturePath, boardTimestampFixturePath, mrhBoardFixturePath, dbCpu12FixturePath, nativeBoardFixturePath, tl03SharedHelperResetPath, toolTraceabilityPersonnelPre03aPath, frtMembershipCatalogDeltaPath];
   for (const path of required) if (!existsSync(path)) fail('Missing replay input: ' + path);
 
   const baseline = readFileSync(baselinePath);
@@ -155,7 +157,8 @@ function validateSource() {
       || actualVersions.includes(dbCpu12FixtureVersion)
       || actualVersions.includes(nativeBoardFixtureVersion)
       || actualVersions.includes(tl03SharedHelperResetVersion)
-      || actualVersions.includes(toolTraceabilityPersonnelPre03aVersion)) {
+      || actualVersions.includes(toolTraceabilityPersonnelPre03aVersion)
+      || actualVersions.includes(frtMembershipCatalogDeltaVersion)) {
     fail('Replay fixture version collides with a registered production migration.');
   }
   if (actualVersions[0] <= baselineVersion
@@ -193,7 +196,8 @@ function validateSource() {
       || tl03SharedHelperResetVersion <= '20261126082753'
       || tl03SharedHelperResetVersion >= '20261126093000'
       || toolTraceabilityPersonnelPre03aVersion <= tl03SharedHelperResetVersion
-      || toolTraceabilityPersonnelPre03aVersion >= '20261130040758') {
+      || toolTraceabilityPersonnelPre03aVersion >= '20261130040758'
+      || frtMembershipCatalogDeltaVersion <= actualVersions[actualVersions.length - 1]) {
     fail('Synthetic baseline/fixture versions are not correctly ordered around the dependent production migrations.');
   }
   if (production.migration_ledger.count !== ledger.production_migration_count
@@ -253,6 +257,8 @@ function validateSource() {
     tl03SharedHelperResetHash: sha256(readFileSync(tl03SharedHelperResetPath)),
     toolTraceabilityPersonnelPre03aVersion,
     toolTraceabilityPersonnelPre03aHash: sha256(readFileSync(toolTraceabilityPersonnelPre03aPath)),
+    frtMembershipCatalogDeltaVersion,
+    frtMembershipCatalogDeltaHash: sha256(readFileSync(frtMembershipCatalogDeltaPath)),
     firstVersion: actualVersions[0],
     latestVersion: actualVersions[actualVersions.length - 1],
     migrationSetSha256: sourceHash.digest('hex'),
@@ -305,6 +311,7 @@ function createWorkdir() {
   copyFileSync(nativeBoardFixturePath, join(migrationDir, nativeBoardFixtureVersion + '_cp_tt_replay_native_application_board_shells.sql'));
   copyFileSync(tl03SharedHelperResetPath, join(migrationDir, tl03SharedHelperResetVersion + '_cp_tt_replay_tl03_shared_helper_reset.sql'));
   copyFileSync(toolTraceabilityPersonnelPre03aPath, join(migrationDir, toolTraceabilityPersonnelPre03aVersion + '_cp_tt_replay_tool_traceability_personnel_pre03a.sql'));
+  copyFileSync(frtMembershipCatalogDeltaPath, join(migrationDir, frtMembershipCatalogDeltaVersion + '_cp_tt_replay_frt_membership_catalog_delta.sql'));
   for (const fileName of readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort()) {
     copyFileSync(join(migrationsDir, fileName), join(migrationDir, fileName));
   }
