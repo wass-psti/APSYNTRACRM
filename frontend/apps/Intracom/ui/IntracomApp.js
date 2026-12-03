@@ -6,6 +6,7 @@ export function IntracomApp({ module, mode, props, onReady }) {
   const mountRef = useRef(null);
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let disposed = false;
@@ -26,14 +27,19 @@ export function IntracomApp({ module, mode, props, onReady }) {
         if (mode === "native") await mounted?.ready;
 
         if (disposed) return;
+        setError("");
         setStatus("ready");
         onReady?.();
       } catch (cause) {
         if (disposed) return;
+        console.error("[INTRACOM] Renderer initialization failed", cause);
         const message = cause?.message || "INTRACOM could not be loaded.";
         setError(message);
         setStatus("error");
-        onReady?.(cause);
+
+        // Keep the React error interface mounted. The host owns only failures
+        // that happen before the React application can render.
+        onReady?.();
       }
     }
 
@@ -43,7 +49,13 @@ export function IntracomApp({ module, mode, props, onReady }) {
       disposed = true;
       mounted?.dispose?.();
     };
-  }, [module, mode, props, onReady]);
+  }, [module, mode, props, onReady, attempt]);
+
+  function retry() {
+    setError("");
+    setStatus("loading");
+    setAttempt((current) => current + 1);
+  }
 
   return h(
     "div",
@@ -60,6 +72,8 @@ export function IntracomApp({ module, mode, props, onReady }) {
       ? h(ErrorState, {
           title: "INTRACOM could not load",
           description: error,
+          onRetry: retry,
+          retryLabel: "Retry INTRACOM",
         })
       : null,
     h("div", {
