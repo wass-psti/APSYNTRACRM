@@ -112,4 +112,17 @@ Responsive production UI checks passed at 1,440px desktop and 420px, 390px and 3
 
 ## Remaining acceptance
 
-- Complete one live production employee-session filing and persistence check using an already authenticated employee session. The signed employee workflow has passed in the isolated GoTrue/PostgreSQL/Chromium acceptance environment; a production employee login was not available in the current browser session. No employee credentials were collected or substituted.
+- Complete one live production employee-session filing and persistence check using an already authenticated employee session. The signed employee workflow has passed in the isolated GoTrue/PostgreSQL/Chromium acceptance environment; the current production desktop environment does not expose an authenticated employee session. No employee credentials were collected or substituted.
+
+## CP-TT-OT-OVERNIGHT-01B.3 — Live employee-session acceptance attempt
+
+On December 3, 2026, the available desktop browser environments were inspected without changing authentication state:
+
+- Chromium: one APSYNTRA CRM tab, authenticated as the existing administrator.
+- Brave: one APSYNTRA CRM tab, authenticated as the same administrator.
+- No additional production CRM employee tab or already-authenticated employee browser session was present in either browser.
+- The administrator OT queue and the previously retained four QA requests were visible. No employee filing was attempted from the administrator session.
+- No account was signed out, no authentication token or password was read, no employee account was impersonated, and no new employee login was created.
+- No production OT request rows or application code were changed during this acceptance attempt.
+
+**Disposition:** CP-TT-OT-OVERNIGHT-01B.3 remains pending solely on access to an already-authenticated production employee browser session. Once that session is open, perform the employee filing, verify the original Manila OT date, refresh and confirm persistence, then cross-check the same request in the administrator queue and employee history. The repository remains public and no repository visibility settings were changed.
