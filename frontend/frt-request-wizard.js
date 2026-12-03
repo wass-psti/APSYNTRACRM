@@ -34,12 +34,21 @@ export function renderFRTDepartmentOptions(selectedValue='') {
  return renderGroupedOptions([{label:'Departments',options:FRT_DEPARTMENT_OPTIONS}],selectedValue);
 }
 function renderCompanyOptions(companies,selectedCompany) {
+ const preferredOrder=['WASS','WAO','PSTI'];
  const valid=companies.filter(company=>/^[A-Za-z0-9_-]{1,32}$/.test(company?.code||''));
+ valid.sort((left,right)=>{
+  const leftOrder=preferredOrder.indexOf(left.code);
+  const rightOrder=preferredOrder.indexOf(right.code);
+  if(leftOrder<0&&rightOrder<0)return 0;
+  if(leftOrder<0)return 1;
+  if(rightOrder<0)return -1;
+  return leftOrder-rightOrder;
+ });
  return '<option value="" selected>Select company</option>'+valid.map(company=>{
   const name=company.name||company.code;
   return '<option value="'+esc(company.code)+'"'+
    (company.code===selectedCompany?' selected':'')+' data-company-name="'+esc(name)+'">'+
-   esc(company.code+' — '+name)+'</option>';
+   esc(company.code)+'</option>';
  }).join('');
 }
 function renderFRTFundSourceField() {
