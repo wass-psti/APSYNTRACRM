@@ -19,7 +19,7 @@ test('Philippine times display hh:mm AM/PM at midnight, noon and evening',()=>{
  assert.equal(formatTimeTrackerShortDateTime('2026-11-20T10:05:00Z'),'Nov 20, 06:05 PM');
  assert.equal(formatTimeTrackerClock('invalid'),'—');
 });
-test('wall clock format remains reversible while OT filing displays only requested hours',()=>{
+test('wall clock format remains reversible while OT filing derives requested hours from interval times',()=>{
  for(const [raw,shown] of [['00:00','12:00 AM'],['12:00','12:00 PM'],['18:05','06:05 PM']]){
   assert.equal(formatTimeTrackerWallClock(raw),shown);
   assert.equal(parseTimeTrackerClockInput(shown),raw);
@@ -31,7 +31,8 @@ test('wall clock format remains reversible while OT filing displays only request
  assert.match(html,/id="tt-ot-duration-hours" name="durationHours" type="number"/);
  assert.match(html,/min="0\.5" max="6" step="0\.5"/);
  assert.match(html,/>2h<\/strong>/);
- assert.doesNotMatch(html,/id="tt-ot-(?:start|end)"|06:00 PM|08:00 PM|18:00|20:00/);
+ assert.match(html,/id="tt-ot-start"/);assert.match(html,/id="tt-ot-end"/);
+ assert.doesNotMatch(html,/06:00 PM|08:00 PM|18:00|20:00/);
 });
 test('admin date-time display is 12-hour and converts to same server instant',()=>{
  const value='2026-11-20T18:05';
