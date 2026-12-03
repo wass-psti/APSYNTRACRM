@@ -93,6 +93,8 @@ export function parseFundTrackerApplicationRoute(hash = FUND_TRACKER_APPLICATION
     section: sections.has(requestedSection) ? requestedSection : "",
     query: String(params.get("q") || "").trim().slice(0, 120),
     record,
+    ...(record && companyCodePattern.test(requestedCompany) && requestedCompany !== record.companyCode
+      ? { returnCompanyCode: requestedCompany } : {}),
   });
 }
 
@@ -125,12 +127,13 @@ export function fundTrackerApplicationHref({
   dateTo = "",
   page = 0,
   recordId = null,
+  recordCompanyCode = null,
   query = "",
   action = "",
   section = "",
 } = {}) {
   const route = recordId && companyCode
-    ? fundTrackerRecordHref(companyCode, recordId)
+    ? fundTrackerRecordHref(recordCompanyCode || companyCode, recordId)
     : FUND_TRACKER_APPLICATION_ROUTE;
   const params = new URLSearchParams();
 
