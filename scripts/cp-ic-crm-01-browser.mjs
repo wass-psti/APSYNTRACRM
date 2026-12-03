@@ -1,7 +1,7 @@
 /** Browser acceptance for the actual INTRACOM modules using a synthetic signed host. */
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
-import {readFileSync} from 'node:fs';
+import {createServer as createViteServer} from 'vite';
 import {chromium} from 'playwright';
 const html=`<!doctype html><html lang="en" data-aps-monday-theme="light"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -26,14 +26,11 @@ window.intracomEvidence={route:workspaceApplicationRouteAccess(location.hash,WOR
 window.disposeIntracom=()=>sync();
 await sync({container,auth,userId:auth.userId,workspaceId:WORK_MANAGEMENT_WORKSPACE_ID});
 </script></body></html>`;
+const viteServer=await createViteServer({server:{middlewareMode:true},appType:'custom',logLevel:'error'});
 const server=createServer((req,res)=>{
   const path=new URL(req.url,'http://127.0.0.1').pathname;
   if(path==='/'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(html);return;}
-  if(!/^\/frontend\/[a-zA-Z0-9_./-]+\.(js|css)$/.test(path)||path.includes('..')){
-    res.writeHead(404);res.end();return;
-  }
-  try{const data=readFileSync('.'+path);res.writeHead(200,{'content-type':path.endsWith('.css')?'text/css':'text/javascript'});res.end(data);}
-  catch{res.writeHead(404);res.end();}
+  viteServer.middlewares(req,res,()=>{if(!res.headersSent){res.writeHead(404);res.end();}});
 });
 let browser;
 const evidence=[];
@@ -153,4 +150,4 @@ try{
     await page.close();
   }
   console.log('CP_IC_CRM_01_BROWSER_PASS '+JSON.stringify(evidence));
-}finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
+}finally{await browser?.close();await new Promise(resolve=>server.close(resolve));await viteServer.close();}
