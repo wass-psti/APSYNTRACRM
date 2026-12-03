@@ -2737,6 +2737,13 @@
       "file": "20261203100000_cp_tt_ot_overnight_01a_admin_current_day.sql",
       "bytes": 3509,
       "sha256": "73b1795d9e778b1b6ed69855c55b4e6694c83c3557694d118c511eefc52f441d"
+    },
+    {
+      "version": "20261203120000",
+      "name": "cp_tt_ot_overnight_01b_multiple_intervals",
+      "file": "20261203120000_cp_tt_ot_overnight_01b_multiple_intervals.sql",
+      "bytes": 9201,
+      "sha256": "6c7e8bc555e953e10dfe4d66b226c4fc144d19728e0e7dbe43ef676e39890d63"
     }
   ],
   "applied_only": [
