@@ -316,32 +316,55 @@ AS $function$ select jsonb_build_object('id',a.id::text,'name',a.name,'size',a.s
 REVOKE ALL ON FUNCTION private.toolbox_issue_asset_json(toolbox_issue_attachments) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION private.toolbox_issue_asset_json(toolbox_issue_attachments) TO PUBLIC;
 
-CREATE OR REPLACE FUNCTION private.toolbox_issue_json(i toolbox_issues)
+CREATE OR REPLACE FUNCTION private.toolbox_issues_profile_json(p_user uuid)
  RETURNS jsonb
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO ''
-AS $function$
- select coalesce(i.payload,'{}'::jsonb)||jsonb_build_object(
-   'id',i.id::text,'name',i.name,'status',i.status,'person',i.person,
-   'date',i.target_date,'timeTracking',i.time_tracking,
-   'creator',private.toolbox_issues_profile_json(i.creator_user_id),
-   'createdAt',i.created_at,'updatedAt',i.updated_at,'version',i.version,
-   'subitems',coalesce((select jsonb_agg(private.toolbox_issue_subitem_json(s) order by s.id)
-     from public.toolbox_issue_subitems s where s.workspace_id=i.workspace_id and s.issue_id=i.id),'[]'::jsonb),
-   'updates',coalesce((select jsonb_agg(private.toolbox_issue_update_json(u) order by u.created_at desc)
-     from public.toolbox_issue_updates u where u.workspace_id=i.workspace_id and u.issue_id=i.id),'[]'::jsonb),
-   'assets',coalesce((select jsonb_agg(private.toolbox_issue_asset_json(a) order by a.created_at)
-     from public.toolbox_issue_attachments a where a.workspace_id=i.workspace_id
-       and a.issue_id=i.id and a.update_id is null and a.deleted_at is null),'[]'::jsonb),
-   'pendingAttachmentCleanup',coalesce((select jsonb_agg(private.toolbox_issue_asset_json(a) order by a.created_at)
-     from public.toolbox_issue_attachments a where a.workspace_id=i.workspace_id
-       and a.issue_id=i.id and a.deleted_at is not null
-       and a.storage_purged_at is null),'[]'::jsonb))
-$function$;
+AS $function$ select coalesce((select jsonb_build_object('id',p.id::text,'name',coalesce(p.display_name,p.email,'User'),'email',coalesce(p.email,''),'photo_thumb',null) from public.profiles p where p.id=p_user),jsonb_build_object('id',p_user::text,'name','User','email','','photo_thumb',null)) $function$;
 
-REVOKE ALL ON FUNCTION private.toolbox_issue_json(toolbox_issues) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION private.toolbox_issue_json(toolbox_issues) TO PUBLIC;
+REVOKE ALL ON FUNCTION private.toolbox_issues_profile_json(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.toolbox_issues_profile_json(uuid) TO PUBLIC;
+
+CREATE OR REPLACE FUNCTION private.toolbox_issues_role(p_workspace_id uuid)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$ select m.role from public.toolbox_issues_memberships m where m.workspace_id=p_workspace_id and m.user_id=(select auth.uid()) and m.enabled limit 1 $function$;
+
+REVOKE ALL ON FUNCTION private.toolbox_issues_role(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.toolbox_issues_role(uuid) TO PUBLIC;
+
+CREATE OR REPLACE FUNCTION private.toolbox_issues_host_member(p_workspace_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$ select exists(select 1 from public.workspace_members wm where wm.workspace_id=p_workspace_id and wm.user_id=(select auth.uid()) and wm.active is true) $function$;
+
+REVOKE ALL ON FUNCTION private.toolbox_issues_host_member(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.toolbox_issues_host_member(uuid) TO PUBLIC;
+
+CREATE OR REPLACE FUNCTION private.toolbox_issues_has_access(p_workspace_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$ select private.toolbox_issues_host_member(p_workspace_id) and exists(select 1 from public.toolbox_issues_memberships m where m.workspace_id=p_workspace_id and m.user_id=(select auth.uid()) and m.enabled) $function$;
+
+REVOKE ALL ON FUNCTION private.toolbox_issues_has_access(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.toolbox_issues_has_access(uuid) TO PUBLIC;
+
+CREATE OR REPLACE FUNCTION private.toolbox_issues_can_configure_roles(p_workspace_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$ select private.toolbox_issues_role(p_workspace_id)='team_leader' $function$;
+
+REVOKE ALL ON FUNCTION private.toolbox_issues_can_configure_roles(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.toolbox_issues_can_configure_roles(uuid) TO PUBLIC;
 
 CREATE OR REPLACE FUNCTION private.toolbox_issue_subitem_json(s toolbox_issue_subitems)
  RETURNS jsonb
@@ -373,55 +396,32 @@ $function$;
 REVOKE ALL ON FUNCTION private.toolbox_issue_update_json(toolbox_issue_updates) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION private.toolbox_issue_update_json(toolbox_issue_updates) TO PUBLIC;
 
-CREATE OR REPLACE FUNCTION private.toolbox_issues_can_configure_roles(p_workspace_id uuid)
- RETURNS boolean
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$ select private.toolbox_issues_role(p_workspace_id)='team_leader' $function$;
-
-REVOKE ALL ON FUNCTION private.toolbox_issues_can_configure_roles(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION private.toolbox_issues_can_configure_roles(uuid) TO PUBLIC;
-
-CREATE OR REPLACE FUNCTION private.toolbox_issues_has_access(p_workspace_id uuid)
- RETURNS boolean
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$ select private.toolbox_issues_host_member(p_workspace_id) and exists(select 1 from public.toolbox_issues_memberships m where m.workspace_id=p_workspace_id and m.user_id=(select auth.uid()) and m.enabled) $function$;
-
-REVOKE ALL ON FUNCTION private.toolbox_issues_has_access(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION private.toolbox_issues_has_access(uuid) TO PUBLIC;
-
-CREATE OR REPLACE FUNCTION private.toolbox_issues_host_member(p_workspace_id uuid)
- RETURNS boolean
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$ select exists(select 1 from public.workspace_members wm where wm.workspace_id=p_workspace_id and wm.user_id=(select auth.uid()) and wm.active is true) $function$;
-
-REVOKE ALL ON FUNCTION private.toolbox_issues_host_member(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION private.toolbox_issues_host_member(uuid) TO PUBLIC;
-
-CREATE OR REPLACE FUNCTION private.toolbox_issues_profile_json(p_user uuid)
+CREATE OR REPLACE FUNCTION private.toolbox_issue_json(i toolbox_issues)
  RETURNS jsonb
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO ''
-AS $function$ select coalesce((select jsonb_build_object('id',p.id::text,'name',coalesce(p.display_name,p.email,'User'),'email',coalesce(p.email,''),'photo_thumb',null) from public.profiles p where p.id=p_user),jsonb_build_object('id',p_user::text,'name','User','email','','photo_thumb',null)) $function$;
+AS $function$
+ select coalesce(i.payload,'{}'::jsonb)||jsonb_build_object(
+   'id',i.id::text,'name',i.name,'status',i.status,'person',i.person,
+   'date',i.target_date,'timeTracking',i.time_tracking,
+   'creator',private.toolbox_issues_profile_json(i.creator_user_id),
+   'createdAt',i.created_at,'updatedAt',i.updated_at,'version',i.version,
+   'subitems',coalesce((select jsonb_agg(private.toolbox_issue_subitem_json(s) order by s.id)
+     from public.toolbox_issue_subitems s where s.workspace_id=i.workspace_id and s.issue_id=i.id),'[]'::jsonb),
+   'updates',coalesce((select jsonb_agg(private.toolbox_issue_update_json(u) order by u.created_at desc)
+     from public.toolbox_issue_updates u where u.workspace_id=i.workspace_id and u.issue_id=i.id),'[]'::jsonb),
+   'assets',coalesce((select jsonb_agg(private.toolbox_issue_asset_json(a) order by a.created_at)
+     from public.toolbox_issue_attachments a where a.workspace_id=i.workspace_id
+       and a.issue_id=i.id and a.update_id is null and a.deleted_at is null),'[]'::jsonb),
+   'pendingAttachmentCleanup',coalesce((select jsonb_agg(private.toolbox_issue_asset_json(a) order by a.created_at)
+     from public.toolbox_issue_attachments a where a.workspace_id=i.workspace_id
+       and a.issue_id=i.id and a.deleted_at is not null
+       and a.storage_purged_at is null),'[]'::jsonb))
+$function$;
 
-REVOKE ALL ON FUNCTION private.toolbox_issues_profile_json(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION private.toolbox_issues_profile_json(uuid) TO PUBLIC;
-
-CREATE OR REPLACE FUNCTION private.toolbox_issues_role(p_workspace_id uuid)
- RETURNS text
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$ select m.role from public.toolbox_issues_memberships m where m.workspace_id=p_workspace_id and m.user_id=(select auth.uid()) and m.enabled limit 1 $function$;
-
-REVOKE ALL ON FUNCTION private.toolbox_issues_role(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION private.toolbox_issues_role(uuid) TO PUBLIC;
+REVOKE ALL ON FUNCTION private.toolbox_issue_json(toolbox_issues) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.toolbox_issue_json(toolbox_issues) TO PUBLIC;
 
 CREATE OR REPLACE FUNCTION public.timetracker_monitor_snapshot(p_board_id uuid)
  RETURNS jsonb
