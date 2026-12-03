@@ -640,6 +640,57 @@ try {
   console.log('\nCP_TT_CRM_02A_8_REPLAY_PASS');
   console.log('M45 baseline, 19 disposable fixtures, and ' + source.migrationCount + ' replayable production migrations (' + source.productionMigrationCount + ' production ledger versions) replayed.');
   console.log('Production and replay application-schema fingerprints and object identities match.');
+  // CP-CRM-RELEASE-COORDINATION-01B.3 disposable activation preflight.
+  const activationPath = join(root, 'artifacts', 'cp-ic-native-activation-preflight.json');
+  const activation = { status: 'FAILED', checkpoint: 'CP-CRM-RELEASE-COORDINATION-01B.3', baseline_objects: actualObjects.length, applied: [], production_database_modified: false };
+  try {
+    const plan = readJson(join(root, 'supabase', 'migration-candidates', 'intracom-activation-01b1', 'manifest.json'));
+    if (readPsql(container, "select to_regnamespace('intracom') is null", 'Verify absent INTRACOM schema') !== 't') fail('INTRACOM schema already exists');
+    for (const entry of plan.migrations) {
+      const sql = readFileSync(join(root, entry.source));
+      if (sql.length !== entry.bytes || sha256(sql) !== entry.sha256) fail('Staged SQL checksum mismatch: ' + entry.source);
+      run('docker', ['exec', '-i', container, 'psql', '-X', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1'], 'Apply disposable ' + entry.proposed_version, { stdio: 'pipe', input: sql.toString('utf8') });
+      activation.applied.push({version:entry.proposed_version,sha256:entry.sha256});
+    }
+    const tableNames = readPsql(container, "select string_agg(c.relname, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='intracom' and c.relkind='r'", 'Verify eight private tables');
+    const expectedTables = ['command_receipt','department_grant','group_grant','reply','resolution','thread','thread_event','thread_revision'];
+    if (tableNames !== expectedTables.join(',')) fail('Unexpected INTRACOM tables: '+tableNames);
+    const rpcNames = ['intracom_detail_v1','intracom_directory_v1','intracom_list_v1','intracom_participation_v1','intracom_submit_v1','intracom_toolbox_v1'];
+    const rpcs = JSON.parse(readPsql(container, "select coalesce(jsonb_agg(jsonb_build_object('name',p.proname,'args',pg_get_function_identity_arguments(p.oid),'authenticated',has_function_privilege('authenticated',p.oid,'EXECUTE'),'anon',has_function_privilege('anon',p.oid,'EXECUTE'),'definer',p.prosecdef) order by p.proname),'[]') from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'intracom_%_v1'", 'Verify six RPC signatures and existing signed boundaries'));
+    if (rpcs.map(r=>r.name).join(',') !== rpcNames.join(',') || rpcs.some(r=>!r.authenticated||r.anon||r.definer)) fail('Unexpected public RPC boundary');
+    const counts = JSON.parse(readPsql(container, "select jsonb_build_object('department_grants',(select count(*) from intracom.department_grant),'group_grants',(select count(*) from intracom.group_grant),'threads',(select count(*) from intracom.thread))", 'Verify no roster or discussion seeds'));
+    if (Object.values(counts).some(n=>n!==0)) fail('Unexpected roster or discussion seed');
+    // Exercise the actual corrected inventory queries, not a rewritten copy.
+    const after=readObjectInventory(container);
+    const postFingerprint=readFingerprint(container);
+    const fullInventoryResult=run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-At'],'Verify expanded full definition inventory',{stdio:'pipe',input:readFileSync(objectInventorySqlPath,'utf8')});
+    const fullInventory=JSON.parse(fullInventoryResult.stdout.trim());
+    const identityKeys=after.map(x=>x.category+'/'+x.schema+'/'+x.object_name).sort();
+    const fullKeys=fullInventory.map(x=>x.category+'/'+x.schema+'/'+x.object_name).sort();
+    if(JSON.stringify(identityKeys)!==JSON.stringify(fullKeys)) fail('Expanded inventory query scope differs from identity query');
+    if(!postFingerprint.schemas.includes('intracom')) fail('Fingerprint scope omitted native schema');
+    if(!postFingerprint.fingerprints.some(x=>x.schema==='intracom')) fail('Fingerprint omitted native objects');
+    activation.schema_scope=postFingerprint.schemas;
+    activation.inventory_query_count=fullInventory.length;
+    activation.identity_query_count=after.length;
+    activation.inventory_scope_match=true;
+    const prior=compareObjectInventories({objects:actualObjects,object_count:actualObjects.length},after);
+    const allowedExtra=after.filter(x=>x.schema==='intracom'||(x.schema==='public'&&x.category==='routine'&&rpcNames.some(n=>x.object_name.startsWith(n+'('))));
+    if(prior.missing.length||prior.changed.length||prior.duplicate_replay.length||prior.extra.length!==allowedExtra.length) fail('Unexpected schema delta: '+JSON.stringify(prior));
+    activation.tables=expectedTables;activation.rpcs=rpcs;activation.empty_seed_counts=counts;
+    activation.post_activation_objects=after.length;activation.new_intracom_objects=allowedExtra.length;
+    activation.missing=prior.missing;activation.changed=prior.changed;activation.extra=prior.extra;
+    activation.status='PASS';
+    writeFileSync(activationPath,JSON.stringify(activation,null,2)+'\n','utf8');
+    console.log('CP_IC_NATIVE_ACTIVATION_PREFLIGHT_PASS',JSON.stringify({tables:expectedTables.length,rpcs:rpcs.length,existing_objects:actualObjects.length,new_objects:allowedExtra.length}));
+  } catch (error) {
+    activation.error=String(error && (error.stack||error));
+    writeFileSync(activationPath,JSON.stringify(activation,null,2)+'\n','utf8');
+    throw error;
+  }
+
+
+
 } catch (error) {
   if (!resultArtifact) {
     resultArtifact = {
