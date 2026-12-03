@@ -301,7 +301,7 @@ BEGIN
  RETURN jsonb_build_object('status',CASE WHEN dashboard_result='PASS' AND list_result='PASS' THEN 'PASS' ELSE 'FAIL' END,
   'reason',CASE WHEN dashboard_result='PASS' AND list_result='PASS' THEN 'FOREIGN_WORKSPACE_DENIAL_VERIFIED' ELSE 'FOREIGN_WORKSPACE_ACCESS_NOT_DENIED' END,
   'foreignWorkspaceExistence','VERIFIED','dashboard',dashboard_result,'list',list_result);
-END $function$
+END $function$;
 
 REVOKE ALL ON FUNCTION frt_sec14_auto_foreign_denials(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION frt_sec14_auto_foreign_denials(uuid) TO authenticated;
@@ -311,10 +311,90 @@ CREATE OR REPLACE FUNCTION private.toolbox_issue_asset_json(a toolbox_issue_atta
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO ''
-AS $function$ select jsonb_build_object('id',a.id::text,'name',a.name,'size',a.size_bytes,'contentType',a.mime_type,'storagePath',a.storage_path,'url',null,'downloadUrl',null) $function$
+AS $function$ select jsonb_build_object('id',a.id::text,'name',a.name,'size',a.size_bytes,'contentType',a.mime_type,'storagePath',a.storage_path,'url',null,'downloadUrl',null) $function$;
 
 REVOKE ALL ON FUNCTION private.toolbox_issue_asset_json(toolbox_issue_attachments) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION private.toolbox_issue_asset_json(toolbox_issue_attachments) TO PUBLIC;
+
+CREATE OR REPLACE FUNCTION private.toolbox_issues_profile_json(p_user uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$ select coalesce((select jsonb_build_object('id',p.id::text,'name',coalesce(p.display_name,p.email,'User'),'email',coalesce(p.email,''),'photo_thumb',null) from public.profiles p where p.id=p_user),jsonb_build_object('id',p_user::text,'name','User','email','','photo_thumb',null)) $function$;
+
+REVOKE ALL ON FUNCTION private.toolbox_issues_profile_json(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.toolbox_issues_profile_json(uuid) TO PUBLIC;
+
+CREATE OR REPLACE FUNCTION private.toolbox_issues_role(p_workspace_id uuid)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$ select m.role from public.toolbox_issues_memberships m where m.workspace_id=p_workspace_id and m.user_id=(select auth.uid()) and m.enabled limit 1 $function$;
+
+REVOKE ALL ON FUNCTION private.toolbox_issues_role(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.toolbox_issues_role(uuid) TO PUBLIC;
+
+CREATE OR REPLACE FUNCTION private.toolbox_issues_host_member(p_workspace_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$ select exists(select 1 from public.workspace_members wm where wm.workspace_id=p_workspace_id and wm.user_id=(select auth.uid()) and wm.active is true) $function$;
+
+REVOKE ALL ON FUNCTION private.toolbox_issues_host_member(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.toolbox_issues_host_member(uuid) TO PUBLIC;
+
+CREATE OR REPLACE FUNCTION private.toolbox_issues_has_access(p_workspace_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$ select private.toolbox_issues_host_member(p_workspace_id) and exists(select 1 from public.toolbox_issues_memberships m where m.workspace_id=p_workspace_id and m.user_id=(select auth.uid()) and m.enabled) $function$;
+
+REVOKE ALL ON FUNCTION private.toolbox_issues_has_access(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.toolbox_issues_has_access(uuid) TO PUBLIC;
+
+CREATE OR REPLACE FUNCTION private.toolbox_issues_can_configure_roles(p_workspace_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$ select private.toolbox_issues_role(p_workspace_id)='team_leader' $function$;
+
+REVOKE ALL ON FUNCTION private.toolbox_issues_can_configure_roles(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.toolbox_issues_can_configure_roles(uuid) TO PUBLIC;
+
+CREATE OR REPLACE FUNCTION private.toolbox_issue_subitem_json(s toolbox_issue_subitems)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$ select coalesce(s.payload,'{}'::jsonb)||jsonb_build_object('id',s.id::text,'name',s.name,'status',s.status,'person',s.person,'boardId','18370784141','version',s.version,'createdAt',s.created_at,'updatedAt',s.updated_at) $function$;
+
+REVOKE ALL ON FUNCTION private.toolbox_issue_subitem_json(toolbox_issue_subitems) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.toolbox_issue_subitem_json(toolbox_issue_subitems) TO PUBLIC;
+
+CREATE OR REPLACE FUNCTION private.toolbox_issue_update_json(u toolbox_issue_updates)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select jsonb_build_object(
+    'id',u.id::text,
+    'text_body',u.text_body,
+    'created_at',u.created_at,
+    'replyTo',u.reply_to_update_id::text,
+    'creator',private.toolbox_issues_profile_json(u.creator_user_id),
+    'assets',coalesce((select jsonb_agg(private.toolbox_issue_asset_json(a) order by a.created_at)
+      from public.toolbox_issue_attachments a
+      where a.workspace_id=u.workspace_id and a.update_id=u.id and a.deleted_at is null),'[]'::jsonb))
+$function$;
+
+REVOKE ALL ON FUNCTION private.toolbox_issue_update_json(toolbox_issue_updates) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.toolbox_issue_update_json(toolbox_issue_updates) TO PUBLIC;
 
 CREATE OR REPLACE FUNCTION private.toolbox_issue_json(i toolbox_issues)
  RETURNS jsonb
@@ -342,86 +422,6 @@ $function$;
 
 REVOKE ALL ON FUNCTION private.toolbox_issue_json(toolbox_issues) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION private.toolbox_issue_json(toolbox_issues) TO PUBLIC;
-
-CREATE OR REPLACE FUNCTION private.toolbox_issue_subitem_json(s toolbox_issue_subitems)
- RETURNS jsonb
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$ select coalesce(s.payload,'{}'::jsonb)||jsonb_build_object('id',s.id::text,'name',s.name,'status',s.status,'person',s.person,'boardId','18370784141','version',s.version,'createdAt',s.created_at,'updatedAt',s.updated_at) $function$
-
-REVOKE ALL ON FUNCTION private.toolbox_issue_subitem_json(toolbox_issue_subitems) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION private.toolbox_issue_subitem_json(toolbox_issue_subitems) TO PUBLIC;
-
-CREATE OR REPLACE FUNCTION private.toolbox_issue_update_json(u toolbox_issue_updates)
- RETURNS jsonb
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-  select jsonb_build_object(
-    'id',u.id::text,
-    'text_body',u.text_body,
-    'created_at',u.created_at,
-    'replyTo',u.reply_to_update_id::text,
-    'creator',private.toolbox_issues_profile_json(u.creator_user_id),
-    'assets',coalesce((select jsonb_agg(private.toolbox_issue_asset_json(a) order by a.created_at)
-      from public.toolbox_issue_attachments a
-      where a.workspace_id=u.workspace_id and a.update_id=u.id and a.deleted_at is null),'[]'::jsonb))
-$function$;
-
-REVOKE ALL ON FUNCTION private.toolbox_issue_update_json(toolbox_issue_updates) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION private.toolbox_issue_update_json(toolbox_issue_updates) TO PUBLIC;
-
-CREATE OR REPLACE FUNCTION private.toolbox_issues_can_configure_roles(p_workspace_id uuid)
- RETURNS boolean
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$ select private.toolbox_issues_role(p_workspace_id)='team_leader' $function$
-
-REVOKE ALL ON FUNCTION private.toolbox_issues_can_configure_roles(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION private.toolbox_issues_can_configure_roles(uuid) TO PUBLIC;
-
-CREATE OR REPLACE FUNCTION private.toolbox_issues_has_access(p_workspace_id uuid)
- RETURNS boolean
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$ select private.toolbox_issues_host_member(p_workspace_id) and exists(select 1 from public.toolbox_issues_memberships m where m.workspace_id=p_workspace_id and m.user_id=(select auth.uid()) and m.enabled) $function$
-
-REVOKE ALL ON FUNCTION private.toolbox_issues_has_access(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION private.toolbox_issues_has_access(uuid) TO PUBLIC;
-
-CREATE OR REPLACE FUNCTION private.toolbox_issues_host_member(p_workspace_id uuid)
- RETURNS boolean
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$ select exists(select 1 from public.workspace_members wm where wm.workspace_id=p_workspace_id and wm.user_id=(select auth.uid()) and wm.active is true) $function$
-
-REVOKE ALL ON FUNCTION private.toolbox_issues_host_member(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION private.toolbox_issues_host_member(uuid) TO PUBLIC;
-
-CREATE OR REPLACE FUNCTION private.toolbox_issues_profile_json(p_user uuid)
- RETURNS jsonb
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$ select coalesce((select jsonb_build_object('id',p.id::text,'name',coalesce(p.display_name,p.email,'User'),'email',coalesce(p.email,''),'photo_thumb',null) from public.profiles p where p.id=p_user),jsonb_build_object('id',p_user::text,'name','User','email','','photo_thumb',null)) $function$
-
-REVOKE ALL ON FUNCTION private.toolbox_issues_profile_json(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION private.toolbox_issues_profile_json(uuid) TO PUBLIC;
-
-CREATE OR REPLACE FUNCTION private.toolbox_issues_role(p_workspace_id uuid)
- RETURNS text
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$ select m.role from public.toolbox_issues_memberships m where m.workspace_id=p_workspace_id and m.user_id=(select auth.uid()) and m.enabled limit 1 $function$
-
-REVOKE ALL ON FUNCTION private.toolbox_issues_role(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION private.toolbox_issues_role(uuid) TO PUBLIC;
 
 CREATE OR REPLACE FUNCTION public.timetracker_monitor_snapshot(p_board_id uuid)
  RETURNS jsonb
@@ -545,7 +545,7 @@ BEGIN
     v_count := v_count + 1;
     EXIT WHEN v_count >= p_limit;
   END LOOP;
-END $function$
+END $function$;
 
 REVOKE ALL ON FUNCTION toolbox_attachment_reconcile_claim(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_attachment_reconcile_claim(integer) TO service_role;
@@ -575,7 +575,7 @@ BEGIN
   WHERE c.storage_path=p_path AND c.state='deleting' AND c.attempts=p_attempt;
   GET DIAGNOSTICS v_count = ROW_COUNT;
   RETURN v_count=1;
-END $function$
+END $function$;
 
 REVOKE ALL ON FUNCTION toolbox_attachment_reconcile_finish(text,integer,boolean,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_attachment_reconcile_finish(text,integer,boolean,text) TO service_role;
@@ -608,7 +608,7 @@ BEGIN
   SELECT name,workspace_id FROM scan ON CONFLICT(storage_path) DO NOTHING;
   GET DIAGNOSTICS v_inserted = ROW_COUNT;
   RETURN v_inserted;
-END $function$
+END $function$;
 
 REVOKE ALL ON FUNCTION toolbox_attachment_reconcile_scan(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_attachment_reconcile_scan(integer) TO service_role;
@@ -645,7 +645,7 @@ BEGIN
    attempt:=r.attempts+1;
    RETURN NEXT;
  END LOOP;
-END $function$
+END $function$;
 
 REVOKE ALL ON FUNCTION toolbox_attachment_scan_claim(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_attachment_scan_claim(integer) TO service_role;
@@ -681,10 +681,31 @@ BEGIN
   AND s.claim_token=p_token AND s.attempts=p_attempt;
  GET DIAGNOSTICS changed=ROW_COUNT;
  RETURN changed=1;
-END $function$
+END $function$;
 
 REVOKE ALL ON FUNCTION toolbox_attachment_scan_finish(text,uuid,integer,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_attachment_scan_finish(text,uuid,integer,text,text) TO service_role;
+
+CREATE OR REPLACE FUNCTION toolbox_private.can_access(p_workspace uuid, p_write boolean DEFAULT false)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  SELECT EXISTS (
+    SELECT 1 FROM public.toolbox_issues_memberships AS m
+    JOIN public.profiles AS p ON p.id = m.user_id
+    WHERE m.workspace_id = p_workspace
+      AND m.user_id = (SELECT auth.uid())
+      AND m.enabled IS TRUE
+      AND p.status = 'active'
+      AND m.role IN ('admin','supervisor','employee','viewer')
+      AND (NOT p_write OR m.role IN ('admin','supervisor'))
+  );
+$function$;
+
+REVOKE ALL ON FUNCTION toolbox_private.can_access(uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION toolbox_private.can_access(uuid,boolean) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.toolbox_attachment_scan_status(p_workspace uuid, p_issue_id bigint)
  RETURNS TABLE(attachment_id bigint, scan_state text)
@@ -704,7 +725,7 @@ BEGIN
  WHERE a.workspace_id=p_workspace AND a.issue_id=p_issue_id
    AND EXISTS (SELECT 1 FROM public.toolbox_issues i
       WHERE i.id=a.issue_id AND i.workspace_id=a.workspace_id);
-END $function$
+END $function$;
 
 REVOKE ALL ON FUNCTION toolbox_attachment_scan_status(uuid,bigint) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_attachment_scan_status(uuid,bigint) TO authenticated;
@@ -802,7 +823,7 @@ BEGIN
        WHERE d.workspace_id=p_workspace_id AND d.blocker_id=p_issue_id),'[]'::jsonb)
   ) INTO v_out;
   RETURN v_out;
-END;$function$
+END;$function$;
 
 REVOKE ALL ON FUNCTION toolbox_get_issue_dependencies(uuid,bigint) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_get_issue_dependencies(uuid,bigint) TO authenticated;
@@ -848,10 +869,30 @@ BEGIN
     FROM (SELECT label,occurrences,row_number() OVER(ORDER BY occurrences DESC,label) rn FROM ranked) s;
   RETURN jsonb_build_object('issue_id',p_issue_id,'workspace_id',p_workspace_id,
      'labels',v_labels,'suggestions',v_suggestions,'suggestions_truncated',COALESCE(v_truncated,false));
-END $function$
+END $function$;
 
 REVOKE ALL ON FUNCTION toolbox_issue_labels(uuid,bigint) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_issue_labels(uuid,bigint) TO authenticated;
+
+CREATE OR REPLACE FUNCTION toolbox_private.is_employee(p_workspace uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  SELECT EXISTS (
+    SELECT 1 FROM public.toolbox_issues_memberships AS m
+    JOIN public.profiles AS p ON p.id = m.user_id
+    WHERE m.workspace_id = p_workspace
+      AND m.user_id = (SELECT auth.uid())
+      AND m.enabled IS TRUE
+      AND p.status = 'active'
+      AND m.role = 'employee'
+  );
+$function$;
+
+REVOKE ALL ON FUNCTION toolbox_private.is_employee(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION toolbox_private.is_employee(uuid) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.toolbox_issue_log_time(p_workspace_id uuid, p_issue_id bigint, p_seconds integer)
  RETURNS jsonb
@@ -917,7 +958,7 @@ BEGIN
   -- Existing SQL 008 AFTER UPDATE trigger generates a real issue.updated audit row.
   RETURN jsonb_build_object('issue_id',v_row.id,'workspace_id',v_row.workspace_id,
                             'added_seconds',p_seconds,'total_seconds',v_total);
-END $function$
+END $function$;
 
 REVOKE ALL ON FUNCTION toolbox_issue_log_time(uuid,bigint,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_issue_log_time(uuid,bigint,integer) TO authenticated;
@@ -981,7 +1022,7 @@ BEGIN
  END IF;
  RETURN jsonb_build_object('issue_id',v_row.id,'workspace_id',v_row.workspace_id,
        'changed',v_changed,'labels',to_jsonb(v_next));
-END $function$
+END $function$;
 
 REVOKE ALL ON FUNCTION toolbox_issue_set_label(uuid,bigint,text,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_issue_set_label(uuid,bigint,text,boolean) TO authenticated;
@@ -1002,7 +1043,7 @@ BEGIN
  JOIN auth.users u ON u.id=p.id
  WHERE m.workspace_id=p_workspace AND m.enabled IS TRUE AND p.status='active'
  ORDER BY p.email LIMIT 500;
-END; $function$
+END; $function$;
 
 REVOKE ALL ON FUNCTION toolbox_list_assignable_people(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_list_assignable_people(uuid) TO authenticated;
@@ -1052,7 +1093,7 @@ BEGIN
      AND read_at IS NULL;
   GET DIAGNOSTICS v_changed=ROW_COUNT;
   RETURN v_changed=1;
-END;$function$
+END;$function$;
 
 REVOKE ALL ON FUNCTION toolbox_notification_mark_read(uuid,bigint) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_notification_mark_read(uuid,bigint) TO authenticated;
@@ -1080,7 +1121,7 @@ BEGIN
         AND email_state IN ('queued','retry');
   END IF;
   RETURN p_enabled;
-END;$function$
+END;$function$;
 
 REVOKE ALL ON FUNCTION toolbox_notification_set_email(uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_notification_set_email(uuid,boolean) TO authenticated;
@@ -1111,7 +1152,7 @@ BEGIN
       lease_until=now()+interval '3 minutes',last_error=NULL
   FROM candidates c WHERE d.id=c.id
   RETURNING d.id,d.workspace_id,d.user_id,d.message,d.attempts;
-END;$function$
+END;$function$;
 
 REVOKE ALL ON FUNCTION toolbox_notifications_claim(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_notifications_claim(integer) TO service_role;
@@ -1144,7 +1185,7 @@ BEGIN
     WHERE d.id=p_id AND d.attempts=p_attempt AND d.email_state='sending';
   GET DIAGNOSTICS v_changed=ROW_COUNT;
   RETURN v_changed=1;
-END;$function$
+END;$function$;
 
 REVOKE ALL ON FUNCTION toolbox_notifications_finish(bigint,smallint,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_notifications_finish(bigint,smallint,text,text) TO service_role;
@@ -1238,7 +1279,7 @@ BEGIN
     jsonb_build_object('blocker_id',v.blocker_id,'blocked_id',v.blocked_id));
   IF TG_OP='DELETE' THEN RETURN OLD; END IF;
   RETURN NEW;
-END;$function$
+END;$function$;
 
 REVOKE ALL ON FUNCTION toolbox_private.audit_issue_dependency() FROM PUBLIC, anon, authenticated, service_role;
 
@@ -1356,27 +1397,6 @@ $function$;
 
 REVOKE ALL ON FUNCTION toolbox_private.audit_issue_row() FROM PUBLIC, anon, authenticated, service_role;
 
-
-CREATE OR REPLACE FUNCTION toolbox_private.can_access(p_workspace uuid, p_write boolean DEFAULT false)
- RETURNS boolean
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-  SELECT EXISTS (
-    SELECT 1 FROM public.toolbox_issues_memberships AS m
-    JOIN public.profiles AS p ON p.id = m.user_id
-    WHERE m.workspace_id = p_workspace
-      AND m.user_id = (SELECT auth.uid())
-      AND m.enabled IS TRUE
-      AND p.status = 'active'
-      AND m.role IN ('admin','supervisor','employee','viewer')
-      AND (NOT p_write OR m.role IN ('admin','supervisor'))
-  );
-$function$;
-
-REVOKE ALL ON FUNCTION toolbox_private.can_access(uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION toolbox_private.can_access(uuid,boolean) TO authenticated;
 
 CREATE OR REPLACE FUNCTION toolbox_private.can_read_issue_file(p_name text)
  RETURNS boolean
@@ -1510,7 +1530,7 @@ BEGIN
  VALUES(NEW.storage_path,NEW.workspace_id,NEW.issue_id,'pending')
  ON CONFLICT(storage_path) DO NOTHING;
  RETURN NEW;
-END $function$
+END $function$;
 
 REVOKE ALL ON FUNCTION toolbox_private.enqueue_attachment_scan() FROM PUBLIC, anon, authenticated, service_role;
 
@@ -1551,7 +1571,7 @@ BEGIN
     AND (NEW.actor_user_id IS NULL OR m.user_id<>NEW.actor_user_id)
   ON CONFLICT(event_id,user_id) DO NOTHING;
   RETURN NEW;
-END;$function$
+END;$function$;
 
 REVOKE ALL ON FUNCTION toolbox_private.enqueue_issue_notifications() FROM PUBLIC, anon, authenticated, service_role;
 
@@ -1571,7 +1591,7 @@ BEGIN
     RAISE EXCEPTION 'Attachment path is reserved for reconciliation' USING ERRCODE='23514';
   END IF;
   RETURN NEW;
-END $function$
+END $function$;
 
 REVOKE ALL ON FUNCTION toolbox_private.guard_attachment_reconcile_link() FROM PUBLIC, anon, authenticated, service_role;
 
@@ -1595,26 +1615,6 @@ $function$;
 
 REVOKE ALL ON FUNCTION toolbox_private.is_admin(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_private.is_admin(uuid) TO authenticated;
-
-CREATE OR REPLACE FUNCTION toolbox_private.is_employee(p_workspace uuid)
- RETURNS boolean
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-  SELECT EXISTS (
-    SELECT 1 FROM public.toolbox_issues_memberships AS m
-    JOIN public.profiles AS p ON p.id = m.user_id
-    WHERE m.workspace_id = p_workspace
-      AND m.user_id = (SELECT auth.uid())
-      AND m.enabled IS TRUE
-      AND p.status = 'active'
-      AND m.role = 'employee'
-  );
-$function$;
-
-REVOKE ALL ON FUNCTION toolbox_private.is_employee(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION toolbox_private.is_employee(uuid) TO authenticated;
 
 CREATE OR REPLACE FUNCTION toolbox_private.prevent_activity_mutation()
  RETURNS trigger
@@ -1643,7 +1643,7 @@ BEGIN
     RAISE EXCEPTION 'Dependency endpoint does not belong to workspace' USING ERRCODE='23514';
   END IF;
   RETURN NEW;
-END;$function$
+END;$function$;
 
 REVOKE ALL ON FUNCTION toolbox_private.validate_issue_dependency() FROM PUBLIC, anon, authenticated, service_role;
 
@@ -1827,7 +1827,7 @@ BEGIN
   END IF;
   RETURN jsonb_build_object('workspace_id',p_workspace_id,'blocker_id',p_blocker_id,
       'blocked_id',p_blocked_id,'enabled',p_enabled,'changed',v_changed=1);
-END;$function$
+END;$function$;
 
 REVOKE ALL ON FUNCTION toolbox_set_issue_dependency(uuid,bigint,bigint,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_set_issue_dependency(uuid,bigint,bigint,boolean) TO authenticated;

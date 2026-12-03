@@ -33,6 +33,7 @@ test('Philippine Time week boundaries and offset navigation',()=>{
 test('duration and reason enforce same-day maximum six-hour contract',()=>{
  assert.equal(overtimeDurationMinutes('18:00','20:00'),120);
  assert.equal(overtimeDurationMinutes('18:00','01:00'),null);
+ assert.equal(overtimeDurationMinutes('22:00','02:00'),240);
  assert.equal(overtimeDurationMinutes('08:00','15:00'),null);
  assert.equal(overtimeDurationMinutes('25:00','26:00'),null);
  assert.equal(validateOvertimeDraft({date:'2026-11-02',start:'18:00',
@@ -69,7 +70,7 @@ test('staged duration-only modal remains read-only until the signed duration con
   requests:rows,access:{bootstrapApprover:false,otContractActive:true,durationOtContractActive:false},
   modalOpen:true,now});
  assert.match(employee,/id="tt-ot-duration-hours"/);
- assert.doesNotMatch(employee,/id="tt-ot-(start|end)"/);
+ assert.match(employee,/id="tt-ot-start"/);assert.match(employee,/id="tt-ot-end"/);
  assert.match(employee,/type="submit" disabled/);
  assert.doesNotMatch(employee,/tt-ot-review-actions/);
  const bootstrap=renderTimeTrackerOvertime({
@@ -173,7 +174,7 @@ test('System Admin sees hours-only manual OT controls and review actions only fo
  assert.match(html,/Manual Entry/);
  assert.match(html,/tt-ot-reference-filer"><small>Filed by<\/small><span>Administrator<\/span>/);
  assert.match(html,/id="tt-ot-manual-duration-hours"/);
- assert.doesNotMatch(html,/id="tt-ot-manual-(start|end)"/);
+ assert.match(html,/id="tt-ot-manual-start"/);assert.match(html,/id="tt-ot-manual-end"/);
  assert.equal((html.match(/data-action="tt-ot-approve"/g)||[]).length,1);
  const platformAdmin=renderTimeTrackerOvertime({requests:[],access:{
   ...access,moduleRole:'Employee',manualOtManager:true},now,modalOpen:'manual'});
@@ -358,9 +359,9 @@ test('employee OT filing collects date, requested hours and reason only',()=>{
  assert.match(html,/id="tt-ot-date"/);
  assert.match(html,/id="tt-ot-duration-hours"/);
  assert.match(html,/min="0\.5" max="6" step="0\.5"/);
- assert.match(html,/min="2026-11-02"/);
+ assert.match(html,/min="2026-11-01"/);
  assert.match(html,/max="2026-11-09"/);
- assert.doesNotMatch(html,/id="tt-ot-(start|end)"/);
+ assert.match(html,/id="tt-ot-start"/);assert.match(html,/id="tt-ot-end"/);
  assert.match(html,/data-tt-ot-duration-progress/);
  assert.match(html,/authorized OT approval queue for System Admin, Admin, or HR review/);
  assert.match(html,/maxlength="500"/);
@@ -411,6 +412,8 @@ test('employee OT modal wiring captures edits, preserves retry drafts and manage
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.match(app,/const overtimeForm=event\.target\.closest\?\.\('#tt-ot-form'\)/);
  assert.match(app,/state\.ttOtDraft=\{\s*date:overtimeForm\.querySelector\('#tt-ot-date'\)/);
+ assert.match(app,/start:overtimeForm\.querySelector\('#tt-ot-start'\)/);
+ assert.match(app,/end:overtimeForm\.querySelector\('#tt-ot-end'\)/);
  assert.match(app,/updateTimeTrackerOvertimePreview\(overtimeForm\)/);
  assert.match(app,/state\.ttOtDraft=\{\.\.\.draft\};\s*state\.ttBusy=true;render\(\)/);
  assert.match(app,/\.catch\(notice\)\.finally\(\(\)=>\{\s*state\.ttBusy=false;render\(\)/);
@@ -436,7 +439,7 @@ test('signed duration contract renders hours-only filing and HR/System Admin rev
  assert.match(html,/id="tt-ot-duration-hours"/);
  assert.match(html,/min="0\.5" max="6" step="0\.5"/);
  assert.match(html,/value="2"/);
- assert.doesNotMatch(html,/id="tt-ot-(start|end)"/);
+ assert.match(html,/id="tt-ot-start"/);assert.match(html,/id="tt-ot-end"/);
  assert.match(html,/data-action="tt-ot-approve"/);
  const systemAdmin=renderTimeTrackerOvertime({requests:[durationRow],access:{
   ...access,moduleRole:'System Admin',durationOtApprover:true,durationOtHrApprover:false},now});
