@@ -144,3 +144,11 @@ test('changing the Add Log date resets the session status to that date’s defau
  elements.status.value='completed';syncManualAttendanceForm(form,now);
  assert.equal(elements.status.value,'completed','today keeps an explicit Completed choice');
 });
+
+test('administrative OT filing has no cutoff and extends active logs once approved',()=>{
+ const sql=readFileSync('supabase/migrations/20261203150000_cp_tt_admin_ot_no_cutoff.sql','utf8');
+ assert.match(sql,/' IF p_date IS NULL OR p_date>v_today\+7'/);
+ assert.match(sql,/ot_policy IN \(''duration-v1'',''manual-duration-v1''\)/);
+ assert.match(sql,/r\.ot_policy='manual-duration-v1' AND r\.status='Approved'/);
+ assert.match(sql,/'grant'',true\);/);
+});

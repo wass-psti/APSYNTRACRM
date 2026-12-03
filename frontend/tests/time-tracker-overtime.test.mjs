@@ -41,21 +41,23 @@ test('duration and reason enforce same-day maximum six-hour contract',()=>{
  assert.equal(validateOvertimeDraft({date:'2026-11-02',start:'18:00',
   end:'20:00',reason:'too short'},now).valid,false);
 });
-test('manual OT accepts historical dates using requested duration only',()=>{
+test('manual OT has no cutoff: past dates, today and the next 7 days, duration only',()=>{
  const directory=[{id:worker,status:'active',display_name:'Worker One'}];
  const past={employeeId:worker,date:'2026-11-01',durationMinutes:120,
   reason:'Emergency preparation overtime entered by an administrator'};
  assert.equal(validateManualDurationOvertimeDraft(past,directory,now).valid,true);
- assert.equal(validateManualDurationOvertimeDraft({...past,date:'2026-11-02'},directory,now).valid,false,
-  'manual duration entries must be historical');
- assert.equal(validateManualDurationOvertimeDraft({...past,date:'2026-11-03'},directory,now).valid,false);
+ assert.equal(validateManualDurationOvertimeDraft({...past,date:'2026-11-02'},directory,now).valid,true,
+  'an administrator can file overtime for today');
+ assert.equal(validateManualDurationOvertimeDraft({...past,date:'2026-11-09'},directory,now).valid,true);
+ assert.equal(validateManualDurationOvertimeDraft({...past,date:'2026-11-10'},directory,now).valid,false);
  for(const durationMinutes of [29,45,361,30.5,'180'])
   assert.equal(validateManualDurationOvertimeDraft({...past,durationMinutes},directory,now).valid,false);
  assert.equal(validateManualDurationOvertimeDraft({...past,employeeId:'not-in-directory'},directory,now).valid,false);
  const manualHtml=renderTimeTrackerOvertime({requests:[],access:{manualOtManager:true,
   otContractActive:true,durationOtContractActive:true,overviewDirectory:directory},
   now,modalOpen:'manual'});
- assert.match(manualHtml,/id="tt-ot-manual-date" type="date" required max="2026-11-01"/);
+ assert.match(manualHtml,/id="tt-ot-manual-date" type="date" required max="2026-11-09"/);
+ assert.match(manualHtml,/Any past Philippine work date, today, or up to 7 days ahead/);
  assert.match(manualHtml,/id="tt-ot-manual-duration-hours" type="number" min="0\.5" max="6" step="0\.5" required/);
  assert.match(manualHtml,/Worker One/);
  assert.doesNotMatch(manualHtml,/tt-ot-manual-start|tt-ot-manual-end|Overtime starts|Overtime ends/);
