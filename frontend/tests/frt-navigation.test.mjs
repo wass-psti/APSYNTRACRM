@@ -34,7 +34,10 @@ const report = {
     monthlyTrend: [],
   },
   icStatus: "UNAVAILABLE",
-  requests: Array.from({ length: 30 }, (_, index) => ({
+  allCompanyRequests: Array.from({ length: 30 }, (_, index) => ({
+    companyCode: index % 3 === 0 ? 'WASS' : index % 3 === 1 ? 'PSTI' : 'WAO',
+    companyName: index % 3 === 0 ? 'Watchdog Automation Sales & Services' :
+      index % 3 === 1 ? 'PLC Systems Technik, Inc.' : 'Watchdog Automation OPC',
     requestId: index === 0 ? requestId :
       "33333333-3333-4333-8333-" + String(index).padStart(12, "0"),
     title: "Request " + String(index + 1).padStart(2, "0"),
@@ -43,6 +46,11 @@ const report = {
       index % 3 === 1 ? "IN_PROGRESS" : "COMPLETED",
     dateNeeded: "2026-12-" + String((index % 28) + 1).padStart(2, "0"),
     filingStatus: index % 2 === 0 ? "FILED" : "NOT_FILED",
+  })),
+  requests: Array.from({ length: 10 }, (_, index) => ({
+    requestId: '33333333-3333-4333-8333-' + String(index + 1).padStart(12, '0'),
+    title: 'Selected company request ' + index, voucher: 'DV-' + index,
+    status: 'PENDING_APPROVAL', dateNeeded: '2026-12-02', filingStatus: 'NOT_FILED',
   })),
 };
 
@@ -275,4 +283,27 @@ test("responsive navigation styles and generated stylesheet include the new cont
     assert.ok(dashboardCss.includes(selector), selector);
     assert.ok(styleBundle.includes(selector), selector);
   }
+});
+
+test("unified register displays each originating company and keeps foreign-company mutations out of the row",()=>{
+ const html=renderFRTFinanceReadOnly({result:report});
+ assert.match(html,/Fund Requests — All Companies/);
+ assert.match(html,/Originating Company/);
+ assert.match(html,/WASS/);
+ assert.match(html,/PSTI/);
+ assert.match(html,/WAO/);
+ assert.match(html,/data-company-code="PSTI"/);
+ assert.match(html,/30 requests across all companies/);
+});
+test("foreign-company request details are rendered read-only while selected-company details retain actions",()=>{
+ const detail={companyCode:"PSTI",title:"Foreign request",voucher:"PSTI-1",status:"PENDING_APPROVAL",
+  liquidationStatus:"NOT_SUBMITTED",financeApproved:false,transferConfirmed:false,closed:false,
+  workflow:[{code:"approve",label:"Approve",candidate:true}]};
+ const foreign=renderFRTFinanceReadOnly({result:report,selectedRequestId:requestId,
+  detailResult:{status:"PASS",detail},view:"tracker"});
+ assert.match(foreign,/Read-only cross-company request view/);
+ assert.doesNotMatch(foreign,/data-action="frt-finance-action"/);
+ const local=renderFRTFinanceReadOnly({result:report,selectedRequestId:requestId,
+  detailResult:{status:"PASS",detail:{...detail,companyCode:"WASS"}},view:"tracker"});
+ assert.match(local,/data-action="frt-finance-action"/);
 });
