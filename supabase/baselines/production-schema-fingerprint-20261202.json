@@ -7,7 +7,7 @@
     "region": "ap-southeast-2"
   },
   "source": {
-    "method": "Read-only pg_catalog reconstruction across all nine application-owned schemas after migration 20261202183000; full object identities and definition hashes; includes non-internal auth triggers; tracks installed extensions separately; excludes only hypopg and index_advisor after confirming zero dependencies from application schemas.",
+    "method": "Read-only pg_catalog reconstruction across all nine application-owned schemas after migration 20261203090000; full object identities and definition hashes; includes non-internal auth triggers; tracks installed extensions separately; excludes only hypopg and index_advisor after confirming zero dependencies from application schemas.",
     "schemas": [
       "agt",
       "dda",
@@ -55,18 +55,18 @@
     ]
   },
   "migration_ledger": {
-    "count": 386,
+    "count": 387,
     "first": "20260917142647",
-    "latest": "20261202183000",
+    "latest": "20261203090000",
     "version_set_parity": "verified_exact"
   },
   "fingerprint": {
     "totals": {
       "index": 612,
-      "column": 2513,
+      "column": 2515,
       "policy": 123,
       "schema": 9,
-      "routine": 924,
+      "routine": 926,
       "trigger": 119,
       "relation": 319,
       "sequence": 35,
@@ -117,8 +117,8 @@
         "category": "column"
       },
       {
-        "md5": "c7b974fd4d349e0b51d51e34c06dfa07",
-        "count": 1257,
+        "md5": "5eb73f4f078aac07ab5c77094557853f",
+        "count": 1259,
         "schema": "public",
         "category": "column"
       },
@@ -165,7 +165,7 @@
         "category": "constraint"
       },
       {
-        "md5": "f2846702e4cce681c6184a6dbc075864",
+        "md5": "1419fa779ec7d0c4f353126c38f36fce",
         "count": 688,
         "schema": "public",
         "category": "constraint"
@@ -357,8 +357,8 @@
         "category": "routine"
       },
       {
-        "md5": "6567efbf8eb3edc07b6671558aba27c4",
-        "count": 566,
+        "md5": "2b6c2b4620d348bfacca1884abf6608b",
+        "count": 568,
         "schema": "public",
         "category": "routine"
       },
