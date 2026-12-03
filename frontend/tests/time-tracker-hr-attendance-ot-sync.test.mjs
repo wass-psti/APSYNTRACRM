@@ -259,3 +259,27 @@ test('migration: interns without a log, HR filing, notification recipients',()=>
  assert.match(sql,/IN \(''System Admin'',''HR''\)/);
  for(const m of sql.matchAll(/old:='((?:[^']|'')*)'/g))assert.doesNotMatch(m[1],/\n/);
 });
+
+test('OT table actions are compact icon buttons with accessible labels',async()=>{
+ const {renderTimeTrackerOvertime}=await import('../time-tracker-overtime.js');
+ const html=renderTimeTrackerOvertime({
+  requests:[{id:'r1',ownerId:'cloud:u1',name:'Ana Cruz',date:'2026-11-02',task:'Month-end close',
+   status:'Submitted',durationMinutes:90,canReviewOt:true,canEditRequest:true,canDeleteRequest:true}],
+  access:{otContractActive:true,durationOtContractActive:true,manualOtManager:true},now:Date.parse('2026-11-03T02:00:00Z')});
+ for(const [action,label] of [['tt-ot-approve','Approve'],['tt-ot-reject','Reject'],['tt-ot-edit-request','Edit'],['tt-ot-delete','Delete']]){
+  const button=html.match(new RegExp('<button[^>]*data-action="'+action+'"[^>]*>(.*?)</button>'));
+  assert.ok(button,action+' rendered');
+  assert.match(button[0],new RegExp('aria-label="'+label+' · Ana Cruz"'));
+  assert.match(button[1],/<svg[^>]*aria-hidden="true"/);
+  assert.match(button[1],new RegExp('class="tt-ot-icon-label">'+label+'<'));
+ }
+});
+
+test('every signed page except Clock gets one centered Montserrat title',()=>{
+ const ui=readFileSync(new URL('../time-tracker-ui.js',import.meta.url),'utf8');
+ assert.match(ui,/const pageTitle=verified&&selected!=='clock'/);
+ for(const title of ['Overview','Employees','Attendance Log','Overtime','Leave Manager','Reports','Calendar','My Hours','Monitor'])
+  assert.match(ui,new RegExp("'"+title+"'"));
+ const css=readFileSync(new URL('../apps/TimeTracker/time-tracker-reference-shell.css',import.meta.url),'utf8');
+ assert.match(css,/\.tt-page-title \{[^}]*color: #2b2170;[^}]*text-align: center; font-family: Montserrat/);
+});

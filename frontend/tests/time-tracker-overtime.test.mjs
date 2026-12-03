@@ -88,7 +88,7 @@ test('staged duration-only modal remains read-only until the signed duration con
   requests:[{...rows[0],canReviewOt:true}],
   access:{bootstrapApprover:true,otContractActive:true,durationOtContractActive:true},modalOpen:true,now});
  assert.match(bootstrap,/tt-ot-review-actions/);
- assert.match(bootstrap,/Approve<\/button>/);
+ assert.match(bootstrap,/aria-label="Approve · [^"]+"[^>]*>.*?Approve<\/span><\/button>/);
  assert.doesNotMatch(bootstrap,/type="submit" disabled/);
  assert.equal(TT_OT_WRITES_ACCEPTED,true);
 });

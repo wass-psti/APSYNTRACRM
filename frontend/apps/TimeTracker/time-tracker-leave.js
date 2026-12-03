@@ -12,6 +12,15 @@ export function leaveDuration(start,end){
  return {calendarDays,workingDays};
 }
 const option=(value,label,selected=false)=>'<option value="'+esc(value)+'"'+(selected?' selected':'')+'>'+esc(label)+'</option>';
+const lrmIcon=path=>'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+path+'</svg>';
+const LRM_ICONS=Object.freeze({
+ Approve:lrmIcon('<path d="M20 6 9 17l-5-5"/>'),
+ Reject:lrmIcon('<path d="M18 6 6 18M6 6l12 12"/>'),
+ Cancel:lrmIcon('<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>'),
+ View:lrmIcon('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>')
+});
+/** Compact icon action for request rows; the label stays for tooltips and assistive tech. */
+const iconBtn=(action,label,extra='',tone='')=>'<button type="button" class="tt-lrm-button tt-lrm-icon-button'+(tone?' tt-lrm-icon-'+tone:'')+'" data-lrm-action="'+action+'" title="'+esc(label)+'" aria-label="'+esc(label)+'" '+extra+'>'+(LRM_ICONS[label]||'')+'<span class="tt-lrm-icon-label">'+esc(label)+'</span></button>';
 const btn=(action,label,extra='',primary=false)=>'<button type="button" class="tt-lrm-button'+(primary?' tt-lrm-primary':'')+'" data-lrm-action="'+action+'" '+extra+'>'+esc(label)+'</button>';
 const panel=(title,body)=>'<section class="tt-lrm-panel"><h3>'+esc(title)+'</h3>'+body+'</section>';
 const table=(headers,rows)=>'<div class="tt-lrm-table"><table><thead><tr>'+headers.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+(rows.join('')||'<tr><td colspan="'+headers.length+'">No matching records.</td></tr>')+'</tbody></table></div>';
@@ -52,7 +61,7 @@ export function renderLeaveManager(data,{filter='',status='',page=0,tab='dashboa
  const sorted=items=>items.slice().sort((a,b)=>(sortDesc?-1:1)*String(a.start_date).localeCompare(String(b.start_date)));
  const requestActions=r=>{
   const id='data-id="'+esc(r.id)+'"';
-  return r.status==='Pending'?(r.employee_id===data.actor_id?btn('view','View',id)+btn('decide','Cancel',id+' data-status="Cancelled"'):eligible?btn('approve','Approve',id,true)+btn('decide','Reject',id+' data-status="Rejected"')+btn('view','View',id):'')+ (r.employee_id!==data.actor_id&&!eligible?btn('view','View',id):''):btn('view','View',id);
+  return r.status==='Pending'?(r.employee_id===data.actor_id?iconBtn('view','View',id)+iconBtn('decide','Cancel',id+' data-status="Cancelled"','reject'):eligible?iconBtn('approve','Approve',id,'approve')+iconBtn('decide','Reject',id+' data-status="Rejected"','reject')+iconBtn('view','View',id):'')+ (r.employee_id!==data.actor_id&&!eligible?iconBtn('view','View',id):''):iconBtn('view','View',id);
  };
  const requestRow=(r,compact=false)=>row([avatar(r.employee_name),typeMark(r.type_id),esc(span(r)),'<strong>'+esc(days(r.working_days))+'</strong>',...(compact?[]:[esc(r.reason),badge(r.status)]),'<div class="tt-lrm-actions">'+requestActions(r)+'</div>']);
  const searchBox=placeholder=>'<input type="search" data-lrm-search aria-label="'+esc(placeholder)+'" placeholder="'+esc(placeholder)+'" value="'+esc(filter)+'">';

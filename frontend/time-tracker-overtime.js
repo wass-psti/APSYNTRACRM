@@ -226,9 +226,12 @@ const row=(r,access,query='',expandedRequestIds=[],otContractActive=false)=>{
  const decider=r.reviewerName||directory.find(u=>u.id===r.decidedBy)?.display_name;
  const filer=r.filedByName||(r.isManual?(access?.manualOtManager===true?r.submittedByName:''):r.submittedByName||(!r.submittedBy||r.ownerId==='cloud:'+r.submittedBy?r.name:''));
  const decisionLabel=r.status==='Approved'?'Approved by':r.status==='Rejected'?'Rejected by':'Decision';
- const button=(action,label,primary=false)=>'<button type="button" class="'+(primary?'tt-ot-reference-primary':'tt-ot-reference-secondary')+
-  '" data-action="'+action+'" data-id="'+esc(r.id)+'"'+
-  (!otContractActive?' disabled title="Signed OT contract unavailable"':'')+'>'+label+'</button>';
+ const button=(action,label,primary=false)=>{
+  const tip=!otContractActive?'Signed OT contract unavailable':label;
+  return '<button type="button" class="tt-ot-icon-button tt-ot-icon-'+action.replace(/^tt-ot-/,'')+' '+(primary?'tt-ot-reference-primary':'tt-ot-reference-secondary')+
+   '" data-action="'+action+'" data-id="'+esc(r.id)+'" aria-label="'+esc(label+' · '+r.name)+'" title="'+esc(tip)+'"'+
+   (!otContractActive?' disabled':'')+'>'+(TT_OT_ACTION_ICONS[action]||'')+'<span class="tt-ot-icon-label">'+esc(label)+'</span></button>';
+ };
  return '<article class="tt-ot-request tt-ot-reference-row" data-request-id="'+esc(r.id)+'" data-search-text="'+esc(r.searchText)+'"'+
   (query&&!r.searchText.includes(query)?' hidden':'')+'>'+
   '<div class="tt-ot-reference-person"><span class="tt-ot-reference-avatar" aria-hidden="true">'+esc(initials)+'</span><strong>'+esc(r.name)+'</strong></div>'+
@@ -250,6 +253,16 @@ const row=(r,access,query='',expandedRequestIds=[],otContractActive=false)=>{
   (expandedRequestIds.includes(r.id)?'<section class="tt-ot-detail" aria-label="Selected overtime request"><strong>Selected request</strong><p>'+esc(r.task||'Not supplied')+'</p></section>':'')+
   '</article>';
 };
+const ttOtIcon=path=>'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+path+'</svg>';
+/** Compact icon actions for the OT table: label stays available to assistive tech and tooltips. */
+const TT_OT_ACTION_ICONS=Object.freeze({
+ 'tt-ot-approve':ttOtIcon('<path d="M20 6 9 17l-5-5"/>'),
+ 'tt-ot-reject':ttOtIcon('<path d="M18 6 6 18M6 6l12 12"/>'),
+ 'tt-ot-edit-request':ttOtIcon('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>'),
+ 'tt-ot-edit':ttOtIcon('<path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/>'),
+ 'tt-ot-delete':ttOtIcon('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>'),
+ 'tt-ot-withdraw':ttOtIcon('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>')
+});
 const shiftPhtDay=(day,offset)=>new Date(Date.parse(day+'T00:00:00Z')+offset*msDay).toISOString().slice(0,10);
 export function timeTrackerOtDurationLabel(minutes){
  if(!Number.isInteger(minutes)||minutes<0||minutes>TT_OT_MAX_REQUEST_MINUTES)return '—';
