@@ -90,7 +90,6 @@ $policy_fixture_preflight$;
 -- copied. This is required because watchdog_board is outside registered M45
 -- migrations but remains part of the certified nine-schema object inventory.
 CREATE SCHEMA watchdog_board AUTHORIZATION postgres;
-CREATE SEQUENCE watchdog_board."audit_events_id_seq" AS bigint INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1 NO CYCLE;
 CREATE TABLE watchdog_board."attachments" (
   "id" uuid NOT NULL,
   "workspace_id" uuid NOT NULL,
@@ -278,7 +277,6 @@ CREATE INDEX cp161_items_list ON watchdog_board.items USING btree (workspace_id,
 CREATE INDEX cp1612e_relations_issue ON watchdog_board.toolbox_legacy_relations USING btree (workspace_id, board_id, issue_id, kind);
 CREATE INDEX cp1612f_subitems_issue ON watchdog_board.toolbox_subitems USING btree (workspace_id, issue_id, created_at, id) WHERE (archived_at IS NULL);
 CREATE INDEX cp1612f_updates_issue ON watchdog_board.toolbox_updates USING btree (workspace_id, issue_id, created_at DESC, id DESC);
-ALTER SEQUENCE watchdog_board."audit_events_id_seq" OWNED BY watchdog_board."audit_events"."id";
 REVOKE ALL ON SEQUENCE watchdog_board."audit_events_id_seq" FROM PUBLIC, anon, authenticated, service_role, watchdog_board_runtime, postgres;
 GRANT USAGE ON SEQUENCE watchdog_board."audit_events_id_seq" TO postgres;
 ALTER TABLE watchdog_board."attachments" ENABLE ROW LEVEL SECURITY;
