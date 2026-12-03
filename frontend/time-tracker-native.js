@@ -71,7 +71,9 @@ export function projectOwnAttendance(value,userId){
    status:label,classification:attendanceClassification(x),
    creditedMs:out?creditedAttendanceRecordMs(x,x.clockIn.timestamp,out.timestamp):null,
    workDurationMs:out?completedLogWorkDurationMs(x.clockIn.timestamp,out.timestamp,x.creditedMsOverride):null,
-   automatic:out?.automatic===true
+   automatic:out?.automatic===true,
+   // Logged on the employee's behalf by HR or a System Admin.
+   adminRecorded:x.clockIn.geo?.source==='admin-manual-clockin'
   });
  });
  rows.sort((a,b)=>Date.parse(b.clockIn)-Date.parse(a.clockIn));
@@ -100,6 +102,15 @@ export function projectOwnOvertime(value,userId){
    task:String(x.task||'').slice(0,160)
  }))
  .sort((a,b)=>b.date.localeCompare(a.date)).slice(0,200);
+}
+/** Attendance roles that may add a log on an employee's behalf and correct
+ * its location, time-in and time-out. The signed RPCs enforce the same rule. */
+export const TT_ATTENDANCE_MANAGER_ROLES=Object.freeze(['System Admin','HR']);
+/** A log recorded today by HR/System Admin replaces the employee's own clock-in. */
+export function timeTrackerAdminRecordedToday(records=[],at=new Date()){
+ const day=new Date(new Date(at).getTime()+TT_PHT_OFFSET_MS).toISOString().slice(0,10);
+ return (Array.isArray(records)?records:[]).find(r=>r?.adminRecorded===true&&safeTime(r.clockIn)&&
+  new Date(Date.parse(r.clockIn)+TT_PHT_OFFSET_MS).toISOString().slice(0,10)===day)||null;
 }
 export function filterMyAttendancePeriod(records,period='all',at=new Date()){
  if(!['all','today','week','month'].includes(period))deny('Unsupported report period');
@@ -675,7 +686,7 @@ export class TimeTrackerNativeClient{
  /** Read selected full attendance records for the System Admin editor only. */
  async attendanceAdminRecords(boardId,recordIds=[]){
   const access=await this.access(boardId);
-  if(!['System Admin','IT Administrator'].includes(access.moduleRole))deny('TimeTracker administrator attendance management required');
+  if(!['System Admin','IT Administrator','HR'].includes(access.moduleRole))deny('TimeTracker administrator attendance management required');
   if(!Array.isArray(recordIds)||recordIds.length<1||recordIds.length>100||
      recordIds.some(id=>!uuid.test(id))||new Set(recordIds).size!==recordIds.length)
    deny('Attendance record selection is invalid');
@@ -711,7 +722,7 @@ export class TimeTrackerNativeClient{
  /** Atomic compare-and-swap edit/delete. A lost response must be reconciled by a fresh read. */
  async manualClockInCapability(boardId){
   const access=await this.access(boardId);
-  if(access.moduleRole!=='System Admin')deny('System Admin attendance management required');
+  if(!TT_ATTENDANCE_MANAGER_ROLES.includes(access.moduleRole))deny('System Admin or HR attendance management required');
   const response=await this.api.rpc('timetracker_attendance_admin_create_capability',{p_board_id:boardId});
   if(!isRecord(response)||response.contract!=='tt-admin-attendance-capability-3'||
      response.actorId!==access.userId||response.workspaceId!==access.workspaceId||
@@ -726,13 +737,13 @@ export class TimeTrackerNativeClient{
  }
  async createManualClockIn(boardId,entry,expectedRevision){
   const access=await this.access(boardId);
-  if(access.moduleRole!=='System Admin'||entry?.employeeType!=='regular'||
+  if(!TT_ATTENDANCE_MANAGER_ROLES.includes(access.moduleRole)||entry?.employeeType!=='regular'||
      entry.status!=='active'||entry.clockOutAt!==null||entry.clockOutMode!==null||
      !uuid.test(entry.employeeId||'')||!safeTime(entry.clockInAt)||
      !TT_LOCATIONS.includes(entry.location)||typeof entry.reason!=='string'||
      !entry.reason.trim()||entry.reason.length>500||
      !Number.isSafeInteger(expectedRevision)||expectedRevision<1)
-   deny('Invalid System Admin manual clock-in request');
+   deny('Invalid System Admin or HR manual clock-in request');
   const capability=await this.manualClockInCapability(boardId);
   if(capability.activeReady!==true)
    deny('Regular employee auto clock-out is not active; today’s manual clock-in is unavailable');
@@ -753,7 +764,7 @@ export class TimeTrackerNativeClient{
  }
  async createHistoricalAttendance(boardId,entry,expectedRevision,requestId){
   const access=await this.access(boardId);
-  if(access.moduleRole!=='System Admin'||entry?.employeeType!=='regular'||
+  if(!TT_ATTENDANCE_MANAGER_ROLES.includes(access.moduleRole)||entry?.employeeType!=='regular'||
      entry.status!=='completed'||!uuid.test(entry.employeeId||'')||
      typeof entry.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(entry.date)||
      !safeTime(entry.clockInAt)||new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(entry.clockInAt))!==entry.date||!['standard','actual'].includes(entry.clockOutMode)||
@@ -763,7 +774,7 @@ export class TimeTrackerNativeClient{
      !TT_LOCATIONS.includes(entry.location)||typeof entry.reason!=='string'||
      !entry.reason.trim()||entry.reason.length>500||!uuid.test(requestId||'')||
      !Number.isSafeInteger(expectedRevision)||expectedRevision<1)
-   deny('Invalid System Admin historical attendance request');
+   deny('Invalid System Admin or HR attendance log request');
   const capability=await this.manualClockInCapability(boardId);
   if(capability.historicalReady!==true)
    deny('Historical attendance service is not ready');
@@ -792,8 +803,13 @@ export class TimeTrackerNativeClient{
  }
  async mutateAttendanceRecords(boardId,{action,recordIds,patch={},reason='',expectedRevision,manualClockout=false}={}){
   const access=await this.access(boardId);
-  if(!['System Admin','IT Administrator'].includes(access.moduleRole))
+  if(!['System Admin','IT Administrator','HR'].includes(access.moduleRole))
    deny('TimeTracker administrator attendance management required');
+  if(access.moduleRole==='HR'&&!manualClockout&&(
+     action!=='edit'||recordIds?.length!==1||
+     !isRecord(patch)||Object.keys(patch).some(k=>!['location','clockInAt','clockOutAt'].includes(k))||
+     !Object.keys(patch).length))
+   deny('HR may only correct one log’s location, time-in and time-out');
   if(access.moduleRole==='IT Administrator'&&(
      action!=='edit'||recordIds?.length!==1||
      !isRecord(patch)||Object.keys(patch).some(k=>!['clockInAt','clockOutAt'].includes(k))||
@@ -806,9 +822,9 @@ export class TimeTrackerNativeClient{
      !isRecord(patch)||typeof reason!=='string'||reason.length>500)
    deny('Attendance management request is invalid');
   await checkIdentity(this.auth,this.api,access,boardId);
-  if(manualClockout&&(access.moduleRole!=='System Admin'||action!=='edit'||recordIds.length!==1||
+  if(manualClockout&&(!TT_ATTENDANCE_MANAGER_ROLES.includes(access.moduleRole)||action!=='edit'||recordIds.length!==1||
      Object.keys(patch).length!==1||!safeTime(patch.clockOutAt)||!reason.trim()))
-   deny('System Admin manual clock-out requires a verified timestamp and reason');
+   deny('Manual clock-out requires a verified timestamp and reason');
   const result=manualClockout?await this.api.rpc('timetracker_attendance_admin_clock_out',{
    p_board_id:boardId,p_record_id:recordIds[0],p_clock_out_at:patch.clockOutAt,
    p_reason:reason,p_expected_revision:expectedRevision
@@ -989,6 +1005,8 @@ export class TimeTrackerNativeClient{
   if(before.access.attendanceWritesAccepted!==true)
    deny('Server-verified TimeTracker Clock activation required');
   if(action==='clock-in'&&before.active)deny('Already clocked in');
+  if(action==='clock-in'&&timeTrackerAdminRecordedToday(before.records))
+   deny('HR or a System Admin already recorded your attendance for today. Ask them to correct that log instead of clocking in again.');
   if(action==='clock-out'&&!before.active)deny('No active clock-in session');
   if(action==='clock-out'&&expectedRecordId!==null&&before.active.id!==expectedRecordId)
    deny('Active attendance changed; refresh before ending the new session');

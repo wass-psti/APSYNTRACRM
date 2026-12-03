@@ -14,6 +14,8 @@ test('employee overnight request keeps today as the selected Philippine work dat
  assert.equal(r.date,'2026-11-02');
  assert.equal(r.durationMinutes,240);
  assert.equal(validateDurationOvertimeDraft({date:'2026-11-01',durationMinutes:240,
+  reason:'Additional planned inspection work'},now).valid,true);
+ assert.equal(validateDurationOvertimeDraft({date:'2026-10-02',durationMinutes:240,
   reason:'Additional planned inspection work'},now).valid,false);
 });
 

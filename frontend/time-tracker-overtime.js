@@ -64,7 +64,8 @@ function validateReason(reason){
 export function validateDurationOvertimeDraft({date,durationMinutes,reason}={},at=new Date()){
  if(!validDay(date))return {valid:false,message:'Select a valid work date.'};
  const gap=(Date.parse(date+'T00:00:00Z')-Date.parse(phtDay(at)+'T00:00:00Z'))/msDay;
- if(gap<0||gap>7)return {valid:false,message:'Choose today or one of the next 7 days.'};
+ // No time-of-day cutoff: OT may be filed before, during or after the shift.
+ if(gap<-30||gap>7)return {valid:false,message:'Choose a date within the past 30 days or the next 7 days.'};
  if(!Number.isInteger(durationMinutes)||durationMinutes<30||durationMinutes>360||durationMinutes%30!==0)
   return {valid:false,message:'Choose 0.5 to 6 hours in 0.5-hour increments.'};
  const reasonResult=validateReason(reason);if(!reasonResult.valid)return reasonResult;
@@ -267,9 +268,9 @@ function requestForm({date='',reason='',durationMinutes=null,recordId=''}={},now
       internSessions.map(r=>'<option value="'+esc(r.id)+'"'+(r.id===recordId?' selected':'')+'>'+
        esc(new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'}).format(new Date(r.clockIn)))+' · '+esc(r.status)+'</option>').join('')+'</select></label>':
      '<label class="tt-ot-date-field" for="tt-ot-date"><span>Overtime date</span>'+
-      '<input id="tt-ot-date" name="date" type="date" required'+(busy?' disabled':'')+' min="'+esc(phtDay(now))+
+      '<input id="tt-ot-date" name="date" type="date" required'+(busy?' disabled':'')+' min="'+esc(shiftPhtDay(phtDay(now),-30))+
       '" max="'+esc(shiftPhtDay(phtDay(now),7))+'" value="'+esc(selectedDate)+'" aria-describedby="tt-ot-date-help">'+
-      '<small id="tt-ot-date-help">Select the Philippine work date for this shift. Approved overtime extends the cutoff even when work continues past midnight.</small></label>')+
+      '<small id="tt-ot-date-help">Select the Philippine work date of the shift. You can file before, during or after your shift. Once approved, the hours are added to that day’s log: an active session clocks out automatically at 9 hours plus the approved overtime.</small></label>')+
     '<section class="tt-ot-schedule" aria-labelledby="tt-ot-schedule-title">'+
      '<h4 id="tt-ot-schedule-title" class="tt-ot-duration-title">Overtime duration</h4>'+
      '<label for="tt-ot-duration-hours"><span>Requested overtime (hours)</span>'+

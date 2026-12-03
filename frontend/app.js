@@ -215,7 +215,7 @@ import {renderFRTArchive} from './frt-archive-ui.js';
 import {renderFRTVoucherDocument} from './frt-voucher-document.js';
 import {renderFRTCompanyProfileEditor,hydrateFRTCompanyProfileForm} from './frt-company-profile.js';
 import {FRT_BOARD_ID,isFRTBoardReference,frtReferenceColumns,FRT_REFERENCE_STATUS_LABELS,FRT_UNMAPPED_FIELDS} from './frt-board-reference.js';
-import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot} from './time-tracker-native.js';
+import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,TT_ATTENDANCE_MANAGER_ROLES} from './time-tracker-native.js';
 import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
  getTimeTrackerGpsDiagnostics,clearTimeTrackerGpsDiagnostics} from './time-tracker-gps-diagnostics.js';
 import {FundTrackerNativeClient} from './fund-tracker-native.js';
@@ -2329,8 +2329,9 @@ function renderTimeTrackerApplication(){
   logGpsData:state.ttLogGpsData,logGpsBusy:state.ttLogGpsBusy,
   logGpsError:state.ttLogGpsError,logGpsErrorRecordId:state.ttLogGpsErrorRecordId,
   logExpandedRecordIds:state.ttLogExpandedIds,
-  adminEligible:['System Admin','IT Administrator'].includes(state.ttAttendance?.access?.moduleRole),
+  adminEligible:['System Admin','IT Administrator','HR'].includes(state.ttAttendance?.access?.moduleRole),
   adminFullAccess:state.ttAttendance?.access?.moduleRole==='System Admin',
+  adminCanCreate:TT_ATTENDANCE_MANAGER_ROLES.includes(state.ttAttendance?.access?.moduleRole),
   adminDirectory:state.ttLogAdminEditor?.directory||state.ttAttendance?.access?.overviewDirectory||[],
   adminSelectedIds:state.ttLogSelectedIds,adminEditor:state.ttLogAdminEditor,adminDeleteConfirm:state.ttLogAdminDeleteConfirm,
   adminBusy:state.ttLogAdminBusy,adminError:state.ttLogAdminError,adminSuccess:state.ttLogAdminSuccess,
@@ -5772,11 +5773,11 @@ async function loadTimeTracker(seq=routeSerial,nativeContext=null){
   }
  }
 }
-/** The UI guard is presentation only; both RPCs independently enforce System Admin. */
+/** The UI guard is presentation only; the RPCs independently enforce System Admin, IT Administrator and HR scopes. */
 function timeTrackerAdminLogReady(){
  return auth.isSignedIn&&state.view==='board'&&state.tab==='attendance'&&
   state.ttView==='log'&&state.ttAttendance?.status==='VERIFIED_READ'&&
-  ['System Admin','IT Administrator'].includes(state.ttAttendance?.access?.moduleRole)&&
+  ['System Admin','IT Administrator','HR'].includes(state.ttAttendance?.access?.moduleRole)&&
   state.context?.user_id===auth.userId&&
   state.ttAttendance.access?.userId===auth.userId&&
   state.ttAttendance.access?.workspaceId===state.context?.workspace_id&&
@@ -5790,7 +5791,7 @@ function timeTrackerOjtLogAdminScope(){
  return {userId:a.userId,workspaceId:a.workspaceId,boardId:a.boardId};
 }
 async function openTimeTrackerAdminEditor(recordIds,mode='single',{timeOnly=false,manualClockout=false}={}){
- if(manualClockout&&state.ttAttendance?.access?.moduleRole!=='System Admin')return;
+ if(manualClockout&&!TT_ATTENDANCE_MANAGER_ROLES.includes(state.ttAttendance?.access?.moduleRole))return;
  if(!timeTrackerAdminLogReady()||state.ttLogAdminBusy)return;
  if(timeOnly&&mode!=='single')return;
  if(state.ttAttendance.access.moduleRole!=='System Admin'&&mode!=='single')return;
@@ -5845,7 +5846,10 @@ async function openTimeTrackerAdminEditor(recordIds,mode='single',{timeOnly=fals
   const snapshot=await timeTracker.attendanceAdminRecords(boardId,ids);
   if(seq!==routeSerial||!timeTrackerAdminLogReady()||state.context?.user_id!==identity||
      state.context?.workspace_id!==workspace||state.boardId!==boardId)return;
-  state.ttLogAdminEditor={mode,manualClockout,timeOnly:timeOnly||state.ttAttendance.access.moduleRole==='IT Administrator',
+  const role=state.ttAttendance.access.moduleRole;
+  state.ttLogAdminEditor={mode,manualClockout,timeOnly:timeOnly||['IT Administrator','HR'].includes(role),
+   // HR corrects location, time-in and time-out; IT Administrators correct times only.
+   correctionFields:role==='HR'?['location','clockInAt','clockOutAt']:['clockInAt','clockOutAt'],
    recordIds:ids,records:snapshot.records,
    directory:snapshot.directory,
    departments:state.ttAttendance.access.departmentCatalog?.departments||[],
@@ -5863,7 +5867,7 @@ async function saveTimeTrackerAdminEditor(form){
  if(!form.reportValidity())return;
  const editor=state.ttLogAdminEditor;
  if(editor.mode==='manual'){
-  if(!editor.signedCreateReady||editor.uncertain||state.ttAttendance.access.moduleRole!=='System Admin'||
+  if(!editor.signedCreateReady||editor.uncertain||!TT_ATTENDANCE_MANAGER_ROLES.includes(state.ttAttendance.access.moduleRole)||
      editor.actorId!==auth.userId||editor.workspaceId!==state.context?.workspace_id||
      editor.boardId!==state.boardId){
    state.ttLogAdminError='Signed manual attendance creation is unavailable. No record was saved.';render();return;
@@ -5905,8 +5909,8 @@ async function saveTimeTrackerAdminEditor(form){
    else
     state.ttLogAdminSuccess=visible?
      (receipt.clockOutMethod==='standard_nine_credited_hours'?
-      'Historical attendance recorded. Clock-out was system-calculated at nine credited hours. The employee’s current Clock is unchanged.':
-      'Historical attendance recorded with the admin-entered actual clock-out. The employee’s current Clock is unchanged.'):
+      'Attendance log recorded. Clock-out was system-calculated at nine credited hours.':
+      'Attendance log recorded with the entered actual clock-out.'):
      'Historical attendance committed. Refresh the signed Log before another change.';
   }catch(err){
    if(seq===routeSerial&&state.boardId===boardId&&state.ttLogAdminEditor===editor){
@@ -5923,7 +5927,7 @@ async function saveTimeTrackerAdminEditor(form){
   state.ttLogAdminError='Signed workspace changed. Reopen the attendance editor.';render();return;
  }
  if(editor.manualClockout){
-  if(state.ttAttendance.access.moduleRole!=='System Admin')return;
+  if(!TT_ATTENDANCE_MANAGER_ROLES.includes(state.ttAttendance.access.moduleRole))return;
   const draft=new FormData(form);
   editor.clockOutDraft=String(draft.get('clockOutAt')||'');
   editor.clockOutDateDraft=String(draft.get('clockOutDate')||'');
@@ -5978,9 +5982,11 @@ async function saveTimeTrackerAdminEditor(form){
    mode:editor.mode,record:editor.records[0]||null,records:editor.records,
    departments:editor.departments||[]
   });
-  if(editor.timeOnly&&(
-     editor.mode!=='single'||Object.keys(plan.patch).some(k=>!['clockInAt','clockOutAt'].includes(k))))
-   throw Error('IT Administrators can only correct recorded times.');
+  const correctionFields=Array.isArray(editor.correctionFields)?editor.correctionFields:['clockInAt','clockOutAt'];
+  if(editor.timeOnly&&!editor.manualClockout&&(
+     editor.mode!=='single'||Object.keys(plan.patch).some(k=>!correctionFields.includes(k))))
+   throw Error(correctionFields.includes('location')?
+    'Only the location, time-in and time-out can be corrected.':'IT Administrators can only correct recorded times.');
  }catch(err){state.ttLogAdminError=errorMessage(err);render();return;}
  const seq=routeSerial,boardId=state.boardId;
  state.ttLogAdminBusy=true;state.ttLogAdminError='';render();
@@ -12158,7 +12164,7 @@ async function action(name,button){
   await loadTimeTrackerLogGps(routeSerial,record,{force:button.textContent?.includes('Refresh')===true});break;
  }
  case 'tt-log-admin-add':{
-  if(!timeTrackerAdminLogReady()||state.ttAttendance.access.moduleRole!=='System Admin'||
+  if(!timeTrackerAdminLogReady()||!TT_ATTENDANCE_MANAGER_ROLES.includes(state.ttAttendance.access.moduleRole)||
      state.ttLogAdminBusy||state.ttLogAdminEditor||state.ttLogAdminDeleteConfirm)return;
   const access=state.ttAttendance.access;
   state.ttLogAdminError='';state.ttLogAdminSuccess='';
@@ -12188,7 +12194,7 @@ async function action(name,button){
   break;
  }
  case 'tt-log-admin-manual-clock-out':{
-  if(!timeTrackerAdminLogReady()||state.ttAttendance.access.moduleRole!=='System Admin'||
+  if(!timeTrackerAdminLogReady()||!TT_ATTENDANCE_MANAGER_ROLES.includes(state.ttAttendance.access.moduleRole)||
      !timeTrackerLogRowsForSnapshot(timeTrackerDisplaySnapshot()).some(row=>row.id===button.dataset.recordId&&row.status==='Active'&&!row.clockOut))return;
   await openTimeTrackerAdminEditor([button.dataset.recordId],'single',{manualClockout:true});break;
  }

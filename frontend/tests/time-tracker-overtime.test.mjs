@@ -383,8 +383,9 @@ test('employee OT filing collects date, requested hours and reason only',()=>{
  assert.match(html,/id="tt-ot-date"/);
  assert.match(html,/id="tt-ot-duration-hours"/);
  assert.match(html,/min="0\.5" max="6" step="0\.5"/);
- assert.match(html,/min="2026-11-02"/);
+ assert.match(html,/min="2026-10-03"/);
  assert.match(html,/max="2026-11-09"/);
+ assert.match(html,/You can file before, during or after your shift/);
  assert.doesNotMatch(html,/tt-ot-start|tt-ot-end|Overtime starts|Overtime ends/);
  assert.match(html,/data-tt-ot-duration-progress/);
  assert.match(html,/authorized OT approval queue for System Admin, Admin, or HR review/);
@@ -446,12 +447,13 @@ test('employee OT modal wiring captures edits, preserves retry drafts and manage
  assert.match(app,/const overtimeDialog=root\.querySelector\('\.tt-ot-modal'\)/);
 });
 
-test('duration OT validates current/future work date and half-hour duration increments',()=>{
+test('duration OT has no shift-end cutoff: past 30 days through next 7 days, half-hour increments',()=>{
  const valid={date:'2026-11-02',durationMinutes:180,reason:'Additional planned inspection work'};
  assert.equal(validateDurationOvertimeDraft(valid,now).durationMinutes,180);
  assert.equal(validateDurationOvertimeDraft({...valid,durationMinutes:30},now).valid,true);
- assert.equal(validateDurationOvertimeDraft({...valid,date:'2026-11-01'},now).valid,false);
-  for(const change of [{date:'2026-11-10'},{durationMinutes:29},
+ assert.equal(validateDurationOvertimeDraft({...valid,date:'2026-11-01'},now).valid,true);
+ assert.equal(validateDurationOvertimeDraft({...valid,date:'2026-10-03'},now).valid,true);
+  for(const change of [{date:'2026-11-10'},{date:'2026-10-02'},{durationMinutes:29},
   {durationMinutes:45},{durationMinutes:361},{durationMinutes:30.5},{durationMinutes:'180'}]){
   assert.equal(validateDurationOvertimeDraft({...valid,...change},now).valid,false);
  }
@@ -466,7 +468,7 @@ test('duration-only overtime preserves the selected Philippine work date across 
  assert.equal(employee.durationMinutes,240);
  assert.equal(employee.startAt,undefined);
  assert.equal(employee.endAt,undefined);
- assert.equal(validateDurationOvertimeDraft({date:yesterday,durationMinutes:240,reason},now).valid,false);
+ assert.equal(validateDurationOvertimeDraft({date:yesterday,durationMinutes:240,reason},now).valid,true);
  const directory=[{id:worker,status:'active'}];
  const manual=validateManualDurationOvertimeDraft({
   employeeId:worker,date:yesterday,durationMinutes:240,reason
