@@ -248,7 +248,7 @@ AS $function$
     AND EXISTS (SELECT 1 FROM public.frt_companies fc WHERE fc.workspace_id=w.id)
     AND private.frt_current_role(w.id) IS NOT NULL
  ) x;
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION frt_host_workspaces() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION frt_host_workspaces() TO authenticated;
@@ -338,7 +338,7 @@ AS $function$
      from public.toolbox_issue_attachments a where a.workspace_id=i.workspace_id
        and a.issue_id=i.id and a.deleted_at is not null
        and a.storage_purged_at is null),'[]'::jsonb))
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION private.toolbox_issue_json(toolbox_issues) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION private.toolbox_issue_json(toolbox_issues) TO PUBLIC;
@@ -368,7 +368,7 @@ AS $function$
     'assets',coalesce((select jsonb_agg(private.toolbox_issue_asset_json(a) order by a.created_at)
       from public.toolbox_issue_attachments a
       where a.workspace_id=u.workspace_id and a.update_id=u.id and a.deleted_at is null),'[]'::jsonb))
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION private.toolbox_issue_update_json(toolbox_issue_updates) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION private.toolbox_issue_update_json(toolbox_issue_updates) TO PUBLIC;
@@ -476,7 +476,7 @@ BEGIN
   )
  );
 END;
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION timetracker_monitor_snapshot(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION timetracker_monitor_snapshot(uuid) TO authenticated;
@@ -767,7 +767,7 @@ BEGIN
   ) INTO v_out FROM counts c;
   RETURN v_out;
 END;
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION toolbox_daily_brief(uuid,date) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_daily_brief(uuid,date) TO authenticated;
@@ -1030,7 +1030,7 @@ begin
           or coalesce(p.display_name,'') ilike '%' || replace(replace(trim(p_search),'%', '\%'),'_', '\_') || '%' escape '\')
     order by p.email limit 100;
 end;
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION toolbox_list_role_members(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_list_role_members(uuid,text) TO authenticated;
@@ -1217,7 +1217,7 @@ BEGIN
  ) INTO v_result;
  RETURN v_result;
 END;
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION toolbox_performance_analytics(uuid,date,date,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_performance_analytics(uuid,date,date,boolean) TO authenticated;
@@ -1352,7 +1352,7 @@ BEGIN
   IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
   RETURN NEW;
 END;
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION toolbox_private.audit_issue_row() FROM PUBLIC, anon, authenticated, service_role;
 
@@ -1373,7 +1373,7 @@ AS $function$
       AND m.role IN ('admin','supervisor','employee','viewer')
       AND (NOT p_write OR m.role IN ('admin','supervisor'))
   );
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION toolbox_private.can_access(uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_private.can_access(uuid,boolean) TO authenticated;
@@ -1394,7 +1394,7 @@ AS $function$
    AND EXISTS(SELECT 1 FROM public.toolbox_issues i
       WHERE i.id=a.issue_id AND i.workspace_id=a.workspace_id)
  );
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION toolbox_private.can_read_issue_file(text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_private.can_read_issue_file(text) TO PUBLIC;
@@ -1420,7 +1420,7 @@ AS $function$
     AND (toolbox_private.can_access(i.workspace_id,true)
          OR (toolbox_private.is_employee(i.workspace_id) AND i.creator_user_id=(SELECT auth.uid())))
  ) ELSE false END;
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION toolbox_private.can_upload_issue_file(text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_private.can_upload_issue_file(text) TO PUBLIC;
@@ -1439,7 +1439,7 @@ BEGIN
  END IF;
  RETURN NEW;
 END;
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION toolbox_private.enforce_child_identity() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_private.enforce_child_identity() TO PUBLIC;
@@ -1458,7 +1458,7 @@ BEGIN
  END IF;
  RETURN NEW;
 END;
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION toolbox_private.enforce_issue_identity() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_private.enforce_issue_identity() TO PUBLIC;
@@ -1494,7 +1494,7 @@ BEGIN
  END IF;
  RETURN NEW;
 END;
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION toolbox_private.enforce_update_parent() FROM PUBLIC, anon, authenticated, service_role;
 
@@ -1591,7 +1591,7 @@ AS $function$
       AND m.enabled IS TRUE
       AND p.status = 'active'
   );
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION toolbox_private.is_admin(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_private.is_admin(uuid) TO authenticated;
@@ -1611,7 +1611,7 @@ AS $function$
       AND p.status = 'active'
       AND m.role = 'employee'
   );
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION toolbox_private.is_employee(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_private.is_employee(uuid) TO authenticated;
@@ -1624,7 +1624,7 @@ AS $function$
 BEGIN
   RAISE EXCEPTION 'Toolbox Issues activity history is append-only' USING ERRCODE='42501';
 END;
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION toolbox_private.prevent_activity_mutation() FROM PUBLIC, anon, authenticated, service_role;
 
@@ -1727,7 +1727,7 @@ BEGIN
   ) INTO v_report;
   RETURN v_report;
 END;
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION toolbox_report_summary(uuid,date,date,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_report_summary(uuid,date,date,boolean) TO authenticated;
@@ -1769,7 +1769,7 @@ BEGIN
     ORDER BY i.created_at DESC, i.id DESC
     LIMIT p_limit;
 END;
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION toolbox_search_issues(uuid,text,text,boolean,timestamp with time zone,bigint,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_search_issues(uuid,text,text,boolean,timestamp with time zone,bigint,integer) TO authenticated;
@@ -1859,7 +1859,7 @@ begin
   on conflict (workspace_id,user_id) do update
   set role=excluded.role,enabled=excluded.enabled,assigned_by=excluded.assigned_by,updated_at=now();
 end;
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION toolbox_set_role_member(uuid,uuid,text,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION toolbox_set_role_member(uuid,uuid,text,boolean) TO authenticated;
@@ -1887,7 +1887,7 @@ BEGIN
       AND target_profile.status='active'
   );
 END;
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION wm_board_member_active(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION wm_board_member_active(uuid,uuid) TO authenticated;
@@ -1919,7 +1919,7 @@ BEGIN
   -- Existing centralized administrator authority, not a new app-local admin.
   RETURN coalesce(v_admin,false);
 END;
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION wm_board_permission_allowed(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION wm_board_permission_allowed(uuid,text,text) TO authenticated;
@@ -1975,7 +1975,7 @@ BEGIN
 
   RETURN out_json;
 END;
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION wm_get_board_shell(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION wm_get_board_shell(uuid) TO authenticated;
