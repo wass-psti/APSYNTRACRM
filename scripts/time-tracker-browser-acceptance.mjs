@@ -138,10 +138,11 @@ try {
     )?.textContent;
     const otLegacyDisclosureCount = otRow?.querySelectorAll("summary").length;
     const otSelfEmployee = host.querySelector("#tt-ot-self-employee");
-    const otLegacyFields = host.querySelectorAll(
+    const otIntervalFields = host.querySelectorAll(
       '#tt-ot-start, #tt-ot-end, #tt-ot-form input[type="time"]',
     ).length;
-    otHours.value = "2.5";
+    host.querySelector("#tt-ot-start").value = "22:00";
+    host.querySelector("#tt-ot-end").value = "00:30";
     otReason.value = "Emergency maintenance work";
     updateTimeTrackerOvertimePreview(otForm);
     const otDuration = host.querySelector(
@@ -157,12 +158,10 @@ try {
     const otHoursValue = otHours.value;
     const otHoursLimits = [otHours.min, otHours.max, otHours.step];
     const otValid = otHours.checkValidity();
-    otHours.value = "2.25";
+    host.querySelector("#tt-ot-end").value = "00:15";
     updateTimeTrackerOvertimePreview(otForm);
-    const otInvalid =
-      !otHours.checkValidity() &&
-      otHours.getAttribute("aria-invalid") === "true";
-    otHours.value = "2.5";
+    const otInvalid = !otHours.checkValidity() && otHours.value === "";
+    host.querySelector("#tt-ot-end").value = "00:30";
     updateTimeTrackerOvertimePreview(otForm);
     const otRecovered =
       otHours.checkValidity() && !otHours.hasAttribute("aria-invalid");
@@ -199,7 +198,7 @@ try {
       midnight: formatTimeTrackerClock("2026-11-20T16:00:00Z"),
       noon: formatTimeTrackerClock("2026-11-20T04:00:00Z"),
       date: formatTimeTrackerDateTime("2026-11-20T10:05:00Z"),
-      otLegacyFields,
+      otIntervalFields,
       otHoursType,
       otHoursValue,
       otHoursLimits,
@@ -226,7 +225,7 @@ try {
   assert.equal(twelveHour.midnight, "12:00 AM");
   assert.equal(twelveHour.noon, "12:00 PM");
   assert.equal(twelveHour.date, "Nov 20, 2026, 06:05 PM");
-  assert.equal(twelveHour.otLegacyFields, 0);
+  assert.equal(twelveHour.otIntervalFields, 2);
   assert.equal(twelveHour.otHoursType, "number");
   assert.equal(twelveHour.otHoursValue, "2.5");
   assert.deepEqual(twelveHour.otHoursLimits, ["0.5", "6", "0.5"]);
@@ -723,13 +722,21 @@ try {
   assert.equal(await page.locator("#tt-ot-manual-form").count(), 1);
   assert.equal(
     await page.locator('#tt-ot-manual-form input[type="time"]').count(),
-    0,
+    2,
   );
   const manualHours = page.locator("#tt-ot-manual-duration-hours");
   assert.deepEqual(
     await manualHours.evaluate((el) => [el.type, el.min, el.max, el.step]),
     ["number", "0.5", "6", "0.5"],
   );
+  await page.locator("#tt-ot-manual-start").fill("22:00");
+  await page.locator("#tt-ot-manual-end").fill("02:00");
+  await page.evaluate(async () => {
+    const {updateTimeTrackerManualOtPreview} =
+      await import("/frontend/time-tracker-overtime.js");
+    updateTimeTrackerManualOtPreview(document.querySelector("#tt-ot-manual-form"));
+  });
+  assert.equal(await manualHours.inputValue(), "4");
   assert.equal(await page.locator("#tt-ot-manual-employee option").count(), 3);
   assert.equal(
     await page.locator("#tt-ot-manual-form button[type=submit]").isDisabled(),
