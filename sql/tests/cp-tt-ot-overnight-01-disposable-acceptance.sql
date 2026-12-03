@@ -12,7 +12,12 @@ DECLARE
  v_receipt jsonb; v_snapshot jsonb; v_id uuid; v_start timestamptz; v_end timestamptz; v_status text;
  v_today date; v_now timestamptz; v_start_time time; v_end_time time;
 BEGIN
- INSERT INTO public.profiles(id,status) VALUES(v_employee,'active'),(v_employee2,'active');
+ INSERT INTO public.profiles(id,email,status) VALUES
+  (v_employee,'tt-ot-employee-1@example.invalid','active'),
+  (v_employee2,'tt-ot-employee-2@example.invalid','active'),
+  (v_hr,'tt-ot-hr@example.invalid','active'),
+  (v_admin,'tt-ot-admin@example.invalid','active')
+ ON CONFLICT(id) DO UPDATE SET status='active';
  INSERT INTO public.workspace_members(user_id,workspace_id,active)
  VALUES(v_employee,v_workspace,true),(v_employee2,v_workspace,true);
  PERFORM set_config('test.hr',v_hr::text,true);
