@@ -220,7 +220,7 @@ import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
  getTimeTrackerGpsDiagnostics,clearTimeTrackerGpsDiagnostics} from './time-tracker-gps-diagnostics.js';
 import {FundTrackerNativeClient} from './fund-tracker-native.js';
 import {renderFundTrackerNative} from './fund-tracker-ui.js';
-import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,fundTrackerRecordHref} from './fund-tracker-application.js';
+import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref} from './fund-tracker-application.js';
 import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js';
 import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js';
 import {isTimeTrackerHomeNoteRequired,createTimeTrackerWorkNoteDraft} from './time-tracker-offsite-note.js';
@@ -468,7 +468,7 @@ async function getSystemAdminClient(){
 let performanceProfileAbort=null;
 const startupCriticalPath=createStartupCriticalPath();
 const state={workspaceTransitionPending:false,workspaceTransitionTargetId:null,workspaceTransitionTargetName:'',performanceBusy:false,performanceReport:null,context:null,boardCatalogError:'',crmRoleSnapshot:null,workspaceRelationSnapshot:null,avatarMutationBusy:false,user:null,boards:[],archived:[],trashed:[],showArchived:false,showTrash:false,boardSearch:'',boardItemSearch:'',mrhTrackerFilters:{...MATERIAL_TRACKER_DEFAULT_FILTERS},mrhTrackerScope:'',mrhAddView:false,mrhAddBusy:false,groupEditId:null,groupEditBusy:false,inlineCell:null,inlineCellBusy:false,inlineAddBusy:false,row01Busy:false,row01Result:null,bulk02Busy:false,bulk02Result:null,bulk02Access:null,boardLifecycleBusy:false,columnOrderBusy:false,board:null,boardUi:null,boardPageBusy:false,boardPageError:'',issues:[],edit:false,boardManage:false,
-  view:'overview',boardId:null,tab:'items',fuelTrackSection:'dashboard',fuelTrackAnalyticsView:'fuel-price',fuelTrackAnalyticsRange:'all',fuelTrackAnalyticsMetric:'both',fuelTrackRequestFilters:{...FUELTRACK_REQUEST_FILTER_DEFAULTS},fuelTrackRequestScope:'',fuelTrackBackend:null,fuelTrackBackendBusy:false,fuelTrackBackendError:'',fuelTrackPreflight:null,fuelTrackPreflightBusy:false,fuelTrackPendingSubmission:null,fuelTrackReceiptLink:null,fuelTrackRefuelingDialog:null,fuelTrackActivity:null,fuelTrackActivityBusy:false,fuelTrackActivityError:'',fuelTrackActivityFilters:{...FUELTRACK_ACTIVITY_FILTER_DEFAULTS},loading:false,loadingIssues:false,frtFinance:null,frtFinanceBusy:false,frtFinanceView:'tracker',frtStatusFilter:'all',ttStandalone:false,frtStandalone:false,tlStandalone:false,fuelTrackStandalone:false,fuelTransStandalone:false,ttBoardGpsEligible:false,ttBoardAttendance:null,ttAttendance:null,ttOjtSelected:null,ttOjtSnapshot:null,ttOjtBusy:false,ttOjtError:'',ttOjtSuccess:'',ttOjtPending:false,ttClockPending:null,ttAutoClockoutBusy:false,ttAutoClockoutRunId:0,ttBusy:false,ttError:'',ttSuccess:'',ttClockCorrectionNotice:'',ttClockStage:'idle',ttGeoPromptVisible:false,ttGeoPermission:'unknown',ttGeoMessage:'',ttRunId:0,ttReportPeriod:'all',ttReportFilters:{...TT_REPORT_DEFAULT_FILTERS},ttCalendarMonth:'',ttCalendarSelectedDay:'',ttOtFilters:{...TT_OT_DEFAULT_FILTERS},ttOtManualVisibleCount:50,ttOtExpandedRequestIds:[],ttOtModalOpen:false,ttOtDraft:{},ttHoursWeekOffset:0,ttHoursMonth:'',ttHoursSelectedDay:'',ttTeam:null,ttTeamBusy:false,ttTeamError:'',ttTeamRunId:0,ttTeamFilters:{search:'',role:'All',layout:'list'},ttMonitor:null,ttMonitorHistory:[],ttMonitorBusy:false,ttMonitorError:'',ttMonitorRunId:0,ttLogGpsData:null,ttLogGpsBusy:false,ttLogGpsError:'',ttLogGpsErrorRecordId:'',ttLogGpsRunId:0,ttLogGpsCacheAt:0,ttLogExpandedIds:[],ttLogSelectedIds:[],ttLogAdminEditor:null,ttLogAdminDeleteConfirm:null,ttLogAdminBusy:false,ttLogAdminError:'',ttLogAdminSuccess:'',ttGpsData:null,ttGpsBusy:false,ttGpsError:'',ttGpsRunId:0,ttGpsCacheAt:0,ttGpsView:'map',ttGpsFilters:{},ttMapConsent:true,ttMapConsentIdentity:'',ttView:'clock',ttEmployeesSearch:'',ttEmployeesTab:'directory',ttEmployeesDepartment:'',ttOverviewFilters:{search:'',location:'all',department:'all',status:'all',sort:'newest'},ttLogFilters:{...TT_LOG_DEFAULT_FILTERS},frtFinanceDetail:null,frtFinanceDetailBusy:false,frtFinanceDetailId:null,frtFinanceDetailRevision:0,filter:'',error:null,authBusy:false,acceptance:null,acceptanceBusy:false,boardTtSignedResult:null,boardTtSignedBusy:false,pagesAcceptance:null,pagesBusy:false,nativeAcceptance:null,nativeBusy:false,foundationRows:[],foundationBusy:false,provisionBusy:false,foundationLog:[],foundationError:'',foundationTesting:false,foundationTestResult:null,securityBusy:false,securityResult:null,securityProgress:[],securityWriteBusy:false,securityWriteResult:null,frtSecurityBusy:false,frtSecurityResult:null,ci07Busy:false,ci07Result:null,ci07RunId:0,sec14Busy:false,sec14Result:null,sec14RunId:0,sec14DenialBusy:false,sec14DenialResult:null,sec14DenialRunId:0,sec07Busy:false,sec07Result:null,sec09Busy:false,sec09Result:null,sec09RunId:0,sec10Busy:false,sec10Result:null,sec10RunId:0,effectiveAccessBusy:false,effectiveAccessResult:null,effectiveAccessRunId:0,securityBoardsError:'',tradeLinkSetupBusy:false,tl03ReadBusy:false,tl03ReadResult:null,tl03ReadRunId:0,tl03RevokeArmed:false,tl03RevokedReport:null,ws01B2Busy:false,ws01B2Result:null,ws01B2RunId:0,ws02dB3Busy:false,ws02dB3Report:null,ws02dB3RunId:0,ws02dB3HttpsBusy:false,ws02dB3HttpsReport:null,ws02dB3HttpsRunId:0,ws02dB3RlsBusy:false,ws02dB3RlsReport:null,ws02dB3RlsRunId:0,ws02dB3HandoffPending:false,ws02dB3RevokeArmed:false,ws02dB3RevokedReport:null,b2QaBusy:false,b2QaReport:null,b2QaRunId:0,b4QaBusy:false,b4QaReport:null,b4QaRunId:0,phaseBDenialBusy:false,phaseBDenialReport:null,phaseBDenialRunId:0,tradeLinkSection:'overview',tradeLinkModuleRole:'',tradeLinkActivity:null,tradeLinkActivityBusy:false,tradeLinkActivityError:'',tradeLinkAnalytics:null,tradeLinkAnalyticsBusy:false,tradeLinkAnalyticsRunId:0,tradeLinkAnalyticsError:'',tradeLinkDraft:initialTradeLinkDraftView(),roleVerified:false,adminVerified:false,roleData:null,roleTab:'roles',applicationRoleTabModule:null,applicationRoleTab:'application',toolTraceabilityRoleAvailable:false,roleBusy:false,roleError:'',userRoleData:null,userRoleSelected:null,userRoleSection:'applications',userRoleBoardSearch:'',userRoleBatchMode:false,userRoleBatchSelected:[],userRoleBatchMemberSearch:'',userRoleBatchIdentity:'',userRoleBatchScope:'module',userRoleBatchResource:'',userRoleBatchRole:'',userRoleBatchAction:'assign',userRoleBatchModulesSelected:[],userRoleBatchModuleRoles:{},userRoleNativeBatchResults:[],userRoleBusy:false,userRoleError:'',systemAdminData:null,systemAdminBusy:false,systemAdminError:''};
+  view:'overview',boardId:null,tab:'items',fuelTrackSection:'dashboard',fuelTrackAnalyticsView:'fuel-price',fuelTrackAnalyticsRange:'all',fuelTrackAnalyticsMetric:'both',fuelTrackRequestFilters:{...FUELTRACK_REQUEST_FILTER_DEFAULTS},fuelTrackRequestScope:'',fuelTrackBackend:null,fuelTrackBackendBusy:false,fuelTrackBackendError:'',fuelTrackPreflight:null,fuelTrackPreflightBusy:false,fuelTrackPendingSubmission:null,fuelTrackReceiptLink:null,fuelTrackRefuelingDialog:null,fuelTrackActivity:null,fuelTrackActivityBusy:false,fuelTrackActivityError:'',fuelTrackActivityFilters:{...FUELTRACK_ACTIVITY_FILTER_DEFAULTS},loading:false,loadingIssues:false,frtFinance:null,frtFinanceBusy:false,frtFinanceView:'tracker',frtStatusFilter:'all',frtSearchQuery:'',frtFilingFilter:'all',frtDateFrom:'',frtDateTo:'',frtPage:0,frtRouteCompanyCode:null,frtRouteAction:'',frtRouteSection:'',frtReturnScrollTop:0,ttStandalone:false,frtStandalone:false,tlStandalone:false,fuelTrackStandalone:false,fuelTransStandalone:false,ttBoardGpsEligible:false,ttBoardAttendance:null,ttAttendance:null,ttOjtSelected:null,ttOjtSnapshot:null,ttOjtBusy:false,ttOjtError:'',ttOjtSuccess:'',ttOjtPending:false,ttClockPending:null,ttAutoClockoutBusy:false,ttAutoClockoutRunId:0,ttBusy:false,ttError:'',ttSuccess:'',ttClockCorrectionNotice:'',ttClockStage:'idle',ttGeoPromptVisible:false,ttGeoPermission:'unknown',ttGeoMessage:'',ttRunId:0,ttReportPeriod:'all',ttReportFilters:{...TT_REPORT_DEFAULT_FILTERS},ttCalendarMonth:'',ttCalendarSelectedDay:'',ttOtFilters:{...TT_OT_DEFAULT_FILTERS},ttOtManualVisibleCount:50,ttOtExpandedRequestIds:[],ttOtModalOpen:false,ttOtDraft:{},ttHoursWeekOffset:0,ttHoursMonth:'',ttHoursSelectedDay:'',ttTeam:null,ttTeamBusy:false,ttTeamError:'',ttTeamRunId:0,ttTeamFilters:{search:'',role:'All',layout:'list'},ttMonitor:null,ttMonitorHistory:[],ttMonitorBusy:false,ttMonitorError:'',ttMonitorRunId:0,ttLogGpsData:null,ttLogGpsBusy:false,ttLogGpsError:'',ttLogGpsErrorRecordId:'',ttLogGpsRunId:0,ttLogGpsCacheAt:0,ttLogExpandedIds:[],ttLogSelectedIds:[],ttLogAdminEditor:null,ttLogAdminDeleteConfirm:null,ttLogAdminBusy:false,ttLogAdminError:'',ttLogAdminSuccess:'',ttGpsData:null,ttGpsBusy:false,ttGpsError:'',ttGpsRunId:0,ttGpsCacheAt:0,ttGpsView:'map',ttGpsFilters:{},ttMapConsent:true,ttMapConsentIdentity:'',ttView:'clock',ttEmployeesSearch:'',ttEmployeesTab:'directory',ttEmployeesDepartment:'',ttOverviewFilters:{search:'',location:'all',department:'all',status:'all',sort:'newest'},ttLogFilters:{...TT_LOG_DEFAULT_FILTERS},frtFinanceDetail:null,frtFinanceDetailBusy:false,frtFinanceDetailId:null,frtFinanceDetailRevision:0,filter:'',error:null,authBusy:false,acceptance:null,acceptanceBusy:false,boardTtSignedResult:null,boardTtSignedBusy:false,pagesAcceptance:null,pagesBusy:false,nativeAcceptance:null,nativeBusy:false,foundationRows:[],foundationBusy:false,provisionBusy:false,foundationLog:[],foundationError:'',foundationTesting:false,foundationTestResult:null,securityBusy:false,securityResult:null,securityProgress:[],securityWriteBusy:false,securityWriteResult:null,frtSecurityBusy:false,frtSecurityResult:null,ci07Busy:false,ci07Result:null,ci07RunId:0,sec14Busy:false,sec14Result:null,sec14RunId:0,sec14DenialBusy:false,sec14DenialResult:null,sec14DenialRunId:0,sec07Busy:false,sec07Result:null,sec09Busy:false,sec09Result:null,sec09RunId:0,sec10Busy:false,sec10Result:null,sec10RunId:0,effectiveAccessBusy:false,effectiveAccessResult:null,effectiveAccessRunId:0,securityBoardsError:'',tradeLinkSetupBusy:false,tl03ReadBusy:false,tl03ReadResult:null,tl03ReadRunId:0,tl03RevokeArmed:false,tl03RevokedReport:null,ws01B2Busy:false,ws01B2Result:null,ws01B2RunId:0,ws02dB3Busy:false,ws02dB3Report:null,ws02dB3RunId:0,ws02dB3HttpsBusy:false,ws02dB3HttpsReport:null,ws02dB3HttpsRunId:0,ws02dB3RlsBusy:false,ws02dB3RlsReport:null,ws02dB3RlsRunId:0,ws02dB3HandoffPending:false,ws02dB3RevokeArmed:false,ws02dB3RevokedReport:null,b2QaBusy:false,b2QaReport:null,b2QaRunId:0,b4QaBusy:false,b4QaReport:null,b4QaRunId:0,phaseBDenialBusy:false,phaseBDenialReport:null,phaseBDenialRunId:0,tradeLinkSection:'overview',tradeLinkModuleRole:'',tradeLinkActivity:null,tradeLinkActivityBusy:false,tradeLinkActivityError:'',tradeLinkAnalytics:null,tradeLinkAnalyticsBusy:false,tradeLinkAnalyticsRunId:0,tradeLinkAnalyticsError:'',tradeLinkDraft:initialTradeLinkDraftView(),roleVerified:false,adminVerified:false,roleData:null,roleTab:'roles',applicationRoleTabModule:null,applicationRoleTab:'application',toolTraceabilityRoleAvailable:false,roleBusy:false,roleError:'',userRoleData:null,userRoleSelected:null,userRoleSection:'applications',userRoleBoardSearch:'',userRoleBatchMode:false,userRoleBatchSelected:[],userRoleBatchMemberSearch:'',userRoleBatchIdentity:'',userRoleBatchScope:'module',userRoleBatchResource:'',userRoleBatchRole:'',userRoleBatchAction:'assign',userRoleBatchModulesSelected:[],userRoleBatchModuleRoles:{},userRoleNativeBatchResults:[],userRoleBusy:false,userRoleError:'',systemAdminData:null,systemAdminBusy:false,systemAdminError:''};
 // A work plan is an unsaved, signed-scope draft until Clock In succeeds.
 const ttWorkNoteDraft=createTimeTrackerWorkNoteDraft();
 function timeTrackerWorkNoteScope(internId=''){
@@ -2350,7 +2350,9 @@ function renderFundTrackerApplication(){
    result:state.frtFinance,busy:state.frtFinanceBusy,
    detailResult:state.frtFinanceDetail,detailBusy:state.frtFinanceDetailBusy,
    selectedRequestId:state.frtFinanceDetailId,statusFilter:state.frtStatusFilter,
-   view:state.frtFinanceView
+   view:state.frtFinanceView,searchQuery:state.frtSearchQuery,
+   filingStatus:state.frtFilingFilter,dateFrom:state.frtDateFrom,
+   dateTo:state.frtDateTo,page:state.frtPage
   });
  }
  function renderFuelTrackApplication(){
@@ -4121,6 +4123,7 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
  const enteringTimeTracker=state.boardId!==boardId||state.tab!=='attendance';
  const nativeModuleId=nativeApplicationModuleForBoardRoute(boardId,tab);
  const materialRoute=boardId===MATERIAL_SOURCING_BOARD_ID&&tab==='sourcing';
+ const preserveFRTNavigation=tab==='finance'&&state.frtStandalone===true;
  if(nativeModuleId&&(!nativeContext||nativeContext.moduleId!==nativeModuleId||
     nativeContext.userId!==state.context?.user_id||
     nativeContext.workspaceId!==state.context?.workspace_id||
@@ -4161,11 +4164,35 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
   state.boardId===boardId&&state.board?.board?.id===boardId&&
   state.board.board.workspace_id===state.context?.workspace_id&&
   state.context?.user_id===auth.userId&&auth.isSignedIn;
+ const reuseFundTrackerBoard=tab==='finance'&&state.frtStandalone===true&&
+  state.view==='board'&&!state.loading&&!state.error&&state.boardId===boardId&&
+  state.tab==='finance'&&state.board?.board?.id===boardId&&
+  moduleByBoardName(state.board.board.name)?.key==='frt'&&
+  state.board.board.workspace_id===state.context?.workspace_id&&
+  state.context?.user_id===auth.userId&&auth.isSignedIn;
  if(state.bulk02Access?.boardId!==boardId)clearBulkActivation();
  const mrhScope=[auth.userId,state.context?.workspace_id,boardId].join('|');
  if(state.mrhTrackerScope!==mrhScope){state.mrhTrackerScope=mrhScope;
   state.mrhTrackerFilters={...MATERIAL_TRACKER_DEFAULT_FILTERS};state.mrhAddView=false;state.mrhAddBusy=false;}
  const seq=++routeSerial;
+ if(reuseFundTrackerBoard){
+  state.error=null;
+  const pending=pendingNativeSearchSelection?.applicationId==='frt'&&
+   pendingNativeSearchSelection.userId===auth.userId&&
+   pendingNativeSearchSelection.workspaceId===state.context?.workspace_id&&
+   pendingNativeSearchSelection.boardId===boardId?pendingNativeSearchSelection:null;
+  render();
+  await loadFRTFinance(pending?.navigationScope||state.frtRouteCompanyCode||
+   state.frtFinance?.companyCode||null,seq,pending?.query||state.frtSearchQuery);
+  if(pending&&state.frtFinance?.requests?.some(row=>row.requestId===pending.recordId))
+   await loadFRTFinanceDetail(pending.recordId,seq);
+  if(pending)pendingNativeSearchSelection=null;
+  if(!pending&&state.frtReturnScrollTop>0){
+   window.scrollTo({top:state.frtReturnScrollTop,behavior:'auto'});
+   state.frtReturnScrollTop=0;
+  }
+  return;
+ }
  state.groupEditId=null;state.groupEditBusy=false;state.inlineCell=null;state.inlineCellBusy=false;state.ttBoardGpsEligible=false;state.ttBoardAttendance=tab==='items'?{status:'LOADING'}:null;state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';
  if(state.boardId!==boardId||state.tab!=='attendance'){
   state.ttAutoClockoutRunId++;state.ttAutoClockoutBusy=false;
@@ -4204,7 +4231,7 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
   return;
  }
  state.nativeInitialRead=['attendance','finance','fueltrack','talkbox'].includes(tab)?tab:null;state.ttReadLoading=false;
- if(tab==='talkbox')state.view='talkbox';else state.view='board';state.boardId=boardId;state.tab=tab;state.loading=true;state.board=null;state.boardUi=null;state.boardPageBusy=false;state.boardPageError='';state.boardManage=false;state.error=null;state.issues=[];state.tradeLinkActivity=null;state.tradeLinkActivityError='';state.tradeLinkActivityBusy=false;state.tradeLinkAnalytics=null;state.tradeLinkAnalyticsError='';state.tradeLinkAnalyticsRunId++;state.tradeLinkAnalyticsBusy=false;state.frtFinanceView='tracker';state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;
+ if(tab==='talkbox')state.view='talkbox';else state.view='board';state.boardId=boardId;state.tab=tab;state.loading=true;state.board=null;state.boardUi=null;state.boardPageBusy=false;state.boardPageError='';state.boardManage=false;state.error=null;state.issues=[];state.tradeLinkActivity=null;state.tradeLinkActivityError='';state.tradeLinkActivityBusy=false;state.tradeLinkAnalytics=null;state.tradeLinkAnalyticsError='';state.tradeLinkAnalyticsRunId++;state.tradeLinkAnalyticsBusy=false;state.frtFinanceView=preserveFRTNavigation?state.frtFinanceView:'tracker';state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;
  render();
  // Material Sourcing has its own complete ordinary/full read contract.
  // Keep the established native and generic board fan-out unchanged.
@@ -4348,7 +4375,8 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
    pendingNativeSearchSelection.workspaceId===state.context?.workspace_id&&
    pendingNativeSearchSelection.boardId===boardId?pendingNativeSearchSelection:null;
   if(pending)state.frtFinanceView='tracker';
-  await loadFRTFinance(pending?.navigationScope||null,seq,pending?.query||'');
+  await loadFRTFinance(pending?.navigationScope||state.frtRouteCompanyCode||null,
+   seq,pending?.query||state.frtSearchQuery);
   if(pending&&state.frtFinance?.requests?.some(row=>row.requestId===pending.recordId))
    await loadFRTFinanceDetail(pending.recordId,seq);
   if(pending)pendingNativeSearchSelection=null;
@@ -6528,7 +6556,50 @@ async function loadIssues(seq=routeSerial){
  }catch(err){if(seq===routeSerial)notice(err);}
  finally{if(seq===routeSerial){state.loadingIssues=false;render();}}
 }
-async function loadFRTFinance(companyCode=null,seq=routeSerial,searchQuery=''){
+function currentFundTrackerNavigationOptions(overrides={}){
+ return {
+  view:state.frtFinanceView,
+  companyCode:state.frtFinance?.companyCode||state.frtRouteCompanyCode||null,
+  statusFilter:state.frtStatusFilter,
+  filingStatus:state.frtFilingFilter,
+  searchQuery:state.frtSearchQuery,
+  dateFrom:state.frtDateFrom,
+  dateTo:state.frtDateTo,
+  page:state.frtPage,
+  ...overrides
+ };
+}
+function navigateFundTracker(overrides={}){
+ const target=fundTrackerApplicationHref(currentFundTrackerNavigationOptions(overrides));
+ if(location.hash===target)return false;
+ location.hash=target;
+ return true;
+}
+function navigateFundTrackerRecord(requestId){
+ if(!state.frtFinance?.requests?.some(row=>row.requestId===requestId))return false;
+ state.frtReturnScrollTop=window.scrollY||0;
+ const target=fundTrackerApplicationHref(currentFundTrackerNavigationOptions({
+  view:'tracker',recordId:requestId,page:state.frtPage
+ }));
+ if(location.hash===target)void onRoute().catch(notice);
+ else location.hash=target;
+ return true;
+}
+function finishFundTrackerRouteActions(){
+ const action=state.frtRouteAction,section=state.frtRouteSection;
+ if(action&&action!=='refresh'){
+  const target=root.querySelector('[data-frt-section="'+action+'"]');
+  target?.click();
+ }
+ if(section==='intercompany')
+  root.querySelector('#frt-intercompany-ledger')?.scrollIntoView({block:'start'});
+ state.frtRouteAction='';state.frtRouteSection='';
+ if(action||section){
+  const clean=fundTrackerApplicationHref(currentFundTrackerNavigationOptions());
+  history.replaceState(null,'',location.pathname+location.search+clean);
+ }
+}
+async function loadFRTFinance(companyCode=null,seq=routeSerial,searchQuery=state.frtSearchQuery||''){
  if(state.view!=='board'||state.tab!=='finance'||
     moduleByBoardName(state.board?.board?.name)?.key!=='frt'||state.frtFinanceBusy)return;
  const identity=state.context?.user_id;
@@ -6537,7 +6608,10 @@ async function loadFRTFinance(companyCode=null,seq=routeSerial,searchQuery=''){
  try{
   const result=await fundTracker.snapshot({companyCode,includeIntercompany:state.frtFinanceView==='opex',searchQuery});
   if(seq===routeSerial&&auth.isSignedIn&&state.context?.user_id===identity&&
-     state.context?.workspace_id===workspace)state.frtFinance=result;
+     state.context?.workspace_id===workspace){
+   state.frtFinance=result;
+   if(result?.status==='PASS')state.frtRouteCompanyCode=result.companyCode;
+  }
  }finally{if(seq===routeSerial){state.frtFinanceBusy=false;render();}}
 }
 async function loadFRTFinanceDetail(requestId,seq=routeSerial){
@@ -7010,11 +7084,25 @@ async function onRoute(){
   }
   if(!finishApplicationRouteRead(routeRead))return;
   const fundTrackerBoard=fundTrackerContext.board;
-  const selectedRecord=parseFundTrackerRecordRoute(parts);
+  const frtRoute=parseFundTrackerApplicationRoute(hash)||{
+   view:'tracker',companyCode:null,statusFilter:'all',filingStatus:'all',
+   searchQuery:'',dateFrom:'',dateTo:'',page:0,action:'',section:'',query:routeQuery,record:null
+  };
+  const selectedRecord=frtRoute.record||parseFundTrackerRecordRoute(parts);
+  state.frtFinanceView=selectedRecord?'tracker':frtRoute.view;
+  state.frtStatusFilter=frtRoute.statusFilter;
+  state.frtSearchQuery=frtRoute.searchQuery||(selectedRecord?frtRoute.query:'');
+  state.frtFilingFilter=frtRoute.filingStatus;
+  state.frtDateFrom=frtRoute.dateFrom;
+  state.frtDateTo=frtRoute.dateTo;
+  state.frtPage=frtRoute.page;
+  state.frtRouteCompanyCode=selectedRecord?.companyCode||frtRoute.companyCode;
+  state.frtRouteAction=frtRoute.action;
+  state.frtRouteSection=frtRoute.section;
   if(fundTrackerBoard&&selectedRecord){
    pendingNativeSearchSelection={applicationId:'frt',recordId:selectedRecord.requestId,
-    navigationScope:selectedRecord.companyCode,query:routeQuery,boardId:fundTrackerBoard.id,
-    userId:auth.userId,workspaceId:state.context?.workspace_id};
+    navigationScope:selectedRecord.companyCode,query:frtRoute.query||routeQuery,
+    boardId:fundTrackerBoard.id,userId:auth.userId,workspaceId:state.context?.workspace_id};
   }else if(pendingNativeSearchSelection?.applicationId==='frt'){
    pendingNativeSearchSelection=null;
   }
@@ -7027,6 +7115,8 @@ async function onRoute(){
    state.view='board';render();return;
   }
   await loadBoard(fundTrackerBoard.id,'finance',null,null,fundTrackerContext);
+  if(state.view==='board'&&state.boardId===fundTrackerBoard.id)
+   finishFundTrackerRouteActions();
   return;
  }
  if(parts[0]==='time-tracker'){
@@ -7759,7 +7849,7 @@ async function openFRTNotificationsDialog(){
   if(!button||!current())return;
   const requestId=String(button.dataset.frtNotificationRequest||'');
   if(!state.frtFinance.requests.some(request=>request.requestId===requestId))return;
-  hideModal();await loadFRTFinanceDetail(requestId,seq);
+  hideModal();navigateFundTrackerRecord(requestId);
  });
  await load();
 }
@@ -13622,28 +13712,52 @@ async function action(name,button){
    break;
  }
  case 'frt-finance-detail':{
-   if(state.frtFinanceBusy||state.frtFinanceDetailBusy||
-      state.tab!=='finance'||!auth.isSignedIn)return;
-   const requestId=String(button?.dataset?.requestId||'');
-   if(!state.frtFinance?.requests?.some(r=>r.requestId===requestId))return;
-   await loadFRTFinanceDetail(requestId);
-   break;
+  if(state.frtFinanceBusy||state.frtFinanceDetailBusy||
+     state.tab!=='finance'||!auth.isSignedIn)return;
+  const requestId=String(button?.dataset?.requestId||'');
+  navigateFundTrackerRecord(requestId);
+  break;
  }
  case 'frt-finance-detail-close':{
-   state.frtFinanceDetailRevision++;state.frtFinanceDetailBusy=false;
-   state.frtFinanceDetail=null;state.frtFinanceDetailId=null;render();break;
+  state.frtFinanceDetailRevision++;state.frtFinanceDetailBusy=false;
+  state.frtFinanceDetail=null;state.frtFinanceDetailId=null;
+  navigateFundTracker({view:'tracker'});
+  break;
  }
  case 'frt-finance-view':{
-   if(state.tab!=='finance'||!auth.isSignedIn||state.frtFinanceBusy)return;
-   const next=String(button?.dataset?.view||'');
-   if(!['tracker','executive','opex','manual'].includes(next))return;
-   state.frtFinanceView=next;
-   state.frtFinanceDetailRevision++;state.frtFinanceDetail=null;
-   state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;
-   if(next==='opex'&&state.frtFinance?.icStatus!=='PASS')
-    await loadFRTFinance(state.frtFinance?.companyCode||null);
-   else render();
-   break;
+  if(state.tab!=='finance'||!auth.isSignedIn||state.frtFinanceBusy)return;
+  const next=String(button?.dataset?.view||'');
+  if(!['tracker','executive','opex','manual'].includes(next))return;
+  state.frtFinanceDetailRevision++;state.frtFinanceDetail=null;
+  state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;
+  navigateFundTracker({view:next,page:0});
+  break;
+ }
+ case 'frt-finance-filter-status':{
+  if(state.tab!=='finance'||!auth.isSignedIn||state.frtFinanceBusy)return;
+  const status=String(button?.dataset?.status||'all');
+  if(!['all','pending','in_progress','completed'].includes(status)&&
+     !/^[A-Z][A-Z0-9_]{0,69}$/.test(status))return;
+  navigateFundTracker({view:'tracker',statusFilter:status,page:0});
+  break;
+ }
+ case 'frt-finance-filter-reset':{
+  if(state.tab!=='finance'||!auth.isSignedIn||state.frtFinanceBusy)return;
+  navigateFundTracker({view:'tracker',statusFilter:'all',filingStatus:'all',
+   searchQuery:'',dateFrom:'',dateTo:'',page:0});
+  break;
+ }
+ case 'frt-finance-page':{
+  if(state.tab!=='finance'||!auth.isSignedIn||state.frtFinanceBusy)return;
+  const page=Number(button?.dataset?.page);
+  if(!Number.isSafeInteger(page)||page<0||page>1000)return;
+  navigateFundTracker({view:'tracker',page});
+  break;
+ }
+ case 'frt-finance-ledger':{
+  if(state.tab!=='finance'||state.frtFinanceView!=='opex')return;
+  root.querySelector('#frt-intercompany-ledger')?.scrollIntoView({behavior:'smooth',block:'start'});
+  break;
  }
  case 'frt-finance-refresh':{
    if(state.frtFinanceBusy||state.tab!=='finance'||!auth.isSignedIn)return;
@@ -13651,11 +13765,11 @@ async function action(name,button){
    break;
  }
  case 'frt-finance-company':{
-   if(state.frtFinanceBusy||state.tab!=='finance'||!auth.isSignedIn)return;
-   const code=String(button?.dataset?.code||'');
-   if(!state.frtFinance?.companies?.some(c=>c.code===code))return;
-   await loadFRTFinance(code);
-   break;
+  if(state.frtFinanceBusy||state.tab!=='finance'||!auth.isSignedIn)return;
+  const code=String(button?.dataset?.code||'');
+  if(!state.frtFinance?.companies?.some(c=>c.code===code))return;
+  navigateFundTracker({companyCode:code,page:0});
+  break;
  }
 
  case 'frt-ic-retry-read':{
@@ -14980,7 +15094,22 @@ root.addEventListener('keydown',event=>{
   event.preventDefault();trigger.click();
  }
 });
-root.addEventListener('submit',event=>{if(teamsController?.handleSubmit(event))return;},true);
+root.addEventListener('submit',event=>{
+ if(teamsController?.handleSubmit(event))return;
+ const form=event.target?.closest?.('[data-frt-search-form]');
+ if(!form||state.tab!=='finance'||!auth.isSignedIn)return;
+ event.preventDefault();
+ const values=new FormData(form);
+ navigateFundTracker({
+  view:'tracker',
+  searchQuery:String(values.get('search')||'').trim().slice(0,120),
+  statusFilter:String(values.get('status')||'all'),
+  filingStatus:String(values.get('filing')||'all'),
+  dateFrom:String(values.get('from')||''),
+  dateTo:String(values.get('to')||''),
+  page:0
+ });
+},true);
 resetOrderIntakeDrag=bindWorkflowDrag(root,{
  enabled:()=>state.view==='order-intake'&&orderIntakeRoute?.section==='workflow'&&!orderIntakeLifecycleBusy,
  findRow:id=>orderIntakeRead.read(orderIntakeScope())?.rows.find(row=>row.id===id),
@@ -16554,6 +16683,32 @@ globalSearchController=startGlobalSearch({
  getScope:()=>auth.isSignedIn&&state.context?{
   userId:state.context.user_id,workspaceId:state.context.workspace_id
  }:null,
+ getNavigation:()=>{
+  const applications=workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards);
+  if(!applications.some(application=>application.id==='frt'))return [];
+  const companyCode=state.frtStandalone&&state.frtFinance?.status==='PASS'?
+   state.frtFinance.companyCode:null;
+  const route=options=>fundTrackerApplicationHref({companyCode,...options});
+  const commands=[
+   {id:'frt-open-tracker',title:'Open Fund Tracker',subtitle:'Fund Tracker · Main register',href:route({view:'tracker'})},
+   {id:'frt-open-executive',title:'Open Executive Dashboard',subtitle:'Fund Tracker · Executive view',href:route({view:'executive'})},
+   {id:'frt-open-opex',title:'Open OPEX Analytics',subtitle:'Fund Tracker · Analytics',href:route({view:'opex'})},
+   {id:'frt-open-manual',title:'Open User Manual',subtitle:'Fund Tracker · Help',href:route({view:'manual'})},
+   {id:'frt-create-request',title:'Create New Fund Request',subtitle:'Fund Tracker · New request',href:route({view:'tracker',action:'new'})},
+   {id:'frt-open-archive',title:'Open Archive',subtitle:'Fund Tracker · Archived requests',href:route({view:'tracker',action:'archive'})},
+   {id:'frt-open-activity',title:'Open Activity Log',subtitle:'Fund Tracker · Audit activity',href:route({view:'tracker',action:'activity'})},
+   {id:'frt-open-notifications',title:'Open Notification Center',subtitle:'Fund Tracker · Notifications',href:route({view:'tracker',action:'notifications'})},
+   {id:'frt-open-ledger',title:'Open Intercompany Ledger',subtitle:'Fund Tracker · OPEX ledger',href:route({view:'opex',section:'intercompany'})},
+   {id:'frt-refresh',title:'Refresh Fund Tracker',subtitle:'Fund Tracker · Refresh signed data',href:route({view:state.frtFinanceView||'tracker',action:'refresh'})},
+   {id:'frt-filter-pending',title:'Filter Pending Approval',subtitle:'Fund Tracker · Pending requests',href:route({view:'tracker',statusFilter:'pending'})}
+  ];
+  if(state.frtStandalone&&state.frtFinance?.status==='PASS'){
+   for(const company of state.frtFinance.companies||[])
+    commands.push({id:'frt-company-'+company.code,title:'Switch company: '+company.code,
+     subtitle:company.name,href:route({view:state.frtFinanceView||'tracker',companyCode:company.code})});
+  }
+  return commands;
+ },
  getBoards:async()=>{
   const archived=await db.boards('archived').catch(()=>[]);
   return [...state.boards,...archived].filter(board=>!isStandaloneApplicationBoard(board));
