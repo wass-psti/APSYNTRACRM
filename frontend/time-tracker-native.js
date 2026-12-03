@@ -861,7 +861,7 @@ export class TimeTrackerNativeClient{
   if(!isRecord(receipt)||!uuid.test(receipt.id||'')||receipt.workspaceId!==before.access.workspaceId||
    receipt.ownerId!=='cloud:'+form.employeeId||receipt.submittedBy!==before.access.userId||receipt.submissionSource!=='manual_admin'||
    receipt.status!=='Submitted'||receipt.otPolicy!=='manual-duration-v1'||receipt.durationMinutes!==form.durationMinutes||
-   (form.start&&(receipt.intervalStartAt!==form.startAt||receipt.intervalEndAt!==form.endAt)))
+   (form.start&&(Date.parse(receipt.intervalStartAt)!==Date.parse(form.startAt)||Date.parse(receipt.intervalEndAt)!==Date.parse(form.endAt))))
    deny('Manual duration OT submission receipt is not verified');
   await checkIdentity(this.auth,this.api,before.access,boardId);
   return Object.freeze({id:receipt.id,status:receipt.status,ownerId:receipt.ownerId});

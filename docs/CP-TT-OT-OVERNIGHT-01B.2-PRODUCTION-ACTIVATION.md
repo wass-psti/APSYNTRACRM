@@ -53,3 +53,8 @@ No employee records, overtime request rows, roles, role assignments, workspace m
 - Coordinated main-branch deployment and hosted asset verification.
 - Actual System Admin and employee-session filing, approval, rejected-correction, withdrawal and persistence acceptance.
 - Desktop/mobile production acceptance.
+
+
+## Actual-account client receipt correction
+
+Production administrator filing exposed a timestamp-format compatibility defect after the database successfully persisted the request. PostgreSQL/PostgREST returned equivalent UTC timestamp strings without the JavaScript ISO millisecond suffix. The manual filing client previously compared these strings directly, incorrectly rejecting a valid receipt after the write. The client now compares parsed instants, matching the existing employee filing path. A regression test covers equivalent `+00:00` and `.000Z` encodings. No RPC contract, database schema, role or approval policy changed.

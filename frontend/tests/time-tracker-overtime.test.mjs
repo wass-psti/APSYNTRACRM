@@ -227,6 +227,33 @@ test('signed manual duration OT RPC verifies employee owner and administrator su
    reason:'Emergency preparation overtime entered by an administrator'
   }),/manual duration OT submission is unavailable/);
 });
+test('signed manual interval OT receipt accepts equivalent UTC timestamp encodings',async()=>{
+ const draft={employeeId:worker,date:'2026-11-02',start:'22:00',end:'02:00',
+  reason:'Completed overnight maintenance and service completion'};
+ const directory=[{id:worker,status:'active',display_name:'Worker One'}];
+ const validated=validateManualDurationOvertimeDraft(draft,directory,new Date('2026-11-03T04:00:00Z'));
+ assert.equal(validated.valid,true);
+ const receipt={id:'50000000-0000-4000-8000-000000000005',workspaceId:workspace,
+  ownerId:'cloud:'+worker,submittedBy:admin,submissionSource:'manual_admin',
+  status:'Submitted',otPolicy:'manual-duration-v1',durationMinutes:validated.durationMinutes,
+  intervalStartAt:validated.startAt.replace('.000Z','+00:00'),
+  intervalEndAt:validated.endAt.replace('.000Z','+00:00')};
+ let rpcArgs=null;
+ const snapshot={mode:'ACTIVE',actorId:admin,workspaceId:workspace,
+  scope:'OWN_OT_ONLY',bootstrapApprover:false,manualOtManager:true,
+  durationOtContract:'tt-duration-ot-1',durationOtApprover:true,rows:[]};
+ const client=setup({role:'System Admin',snapshot,rpcHandlers:{
+  timetracker_ot_submit_manual_interval:args=>(rpcArgs=args,receipt)
+ }});
+ const result=await client.submitManualOvertime(board,draft);
+ assert.equal(result.id,receipt.id);
+ assert.equal(rpcArgs.p_owner_id,worker);
+ assert.equal(rpcArgs.p_date,'2026-11-02');
+ assert.equal(rpcArgs.p_start_time,'22:00');
+ assert.equal(rpcArgs.p_end_time,'02:00');
+ assert.equal(rpcArgs.p_reason,draft.reason);
+});
+
 test('System Admin may decide employee duration and manual duration OT without self-review',async()=>{
  const manual={...rows[0],id:'50000000-0000-4000-8000-000000000002',
   date:'2025-11-02',submissionSource:'manual_admin',otPolicy:'manual-duration-v1',
