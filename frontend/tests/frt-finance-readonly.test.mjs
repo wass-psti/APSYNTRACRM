@@ -156,7 +156,7 @@ test('blocked board UI never renders request content or permission-changing cont
 test('SEC12 is attached only to the existing named FRT board and keeps no finance data after logout',()=>{
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.match(app,/moduleByBoardName\(b\.name\)\?\.key==='frt'/);
- assert.ok(app.includes("fundTracker.snapshot({companyCode,includeIntercompany:state.frtFinanceView==='opex',searchQuery}"));
+ assert.ok(app.includes("fundTracker.snapshot({companyCode,includeIntercompany:state.frtFinanceView==='opex',searchQuery,\n   includeAllCompanies:state.frtFinanceView==='tracker'}"));
  const adapter=readFileSync(new URL('../fund-tracker-native.js',import.meta.url),'utf8');
  assert.ok(adapter.includes('return loadFRTFinanceReadOnly({'));
  assert.match(app,/state\.frtFinance=null;state\.frtFinanceBusy=false/);
@@ -204,7 +204,7 @@ test('SEC14 unavailable safe endpoint fails closed without a legacy fallback',as
 
 test('SEC14 production board entry always requests server-restricted reads',()=>{
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
- assert.ok(app.includes("fundTracker.snapshot({companyCode,includeIntercompany:state.frtFinanceView==='opex',searchQuery}"));
+ assert.ok(app.includes("fundTracker.snapshot({companyCode,includeIntercompany:state.frtFinanceView==='opex',searchQuery,\n   includeAllCompanies:state.frtFinanceView==='tracker'}"));
  const adapter=readFileSync(new URL('../fund-tracker-native.js',import.meta.url),'utf8');
  assert.ok(adapter.includes('return loadFRTFinanceReadOnly({'));
  assert.doesNotMatch(readFileSync(new URL('../frt-finance-readonly.js',import.meta.url),'utf8'),
@@ -273,4 +273,89 @@ test('financial analytics company mismatch and malformed money are rejected',asy
  assert.equal(r.status,'PASS');
  assert.equal(r.analytics,null);
  assert.equal(r.analyticsStatus,'INVALID_CONTRACT');
+});
+
+
+// CP-FT-COMPANY-VISIBILITY-01A: use synthetic requests only.
+const registerCompanies=[
+ {code:'WASS',name:'Watchdog Automation Sales & Services'},
+ {code:'PSTI',name:'Process Solutions Technology Inc.'},
+ {code:'WAO',name:'Watchdog Automation OPC'}
+];
+function registerRow(company,index,extra={}){
+ return {id:'33333333-3333-4333-8333-'+String(index).padStart(12,'0'),
+  workspace_id:ws,company_code:company,voucher_no:'DV-'+company+'-'+index,
+  title:'Request '+company+' '+index,status:'PENDING_APPROVAL',
+  date_needed:'2026-12-03',filing_status:'NOT_FILED',...extra};
+}
+function registerFixture(pages,options={}){
+ const f=fixture({companies:registerCompanies,...options}),original=f.api.rpc.bind(f.api);
+ f.api.rpc=async(name,args)=>{
+  if(name==='frt_board_list_safe'){
+   f.calls.push({name,args});
+   const page=pages[args.p_company];
+   if(page instanceof Error)throw page;
+   return page||[];
+  }
+  return original(name,args);
+ };
+ return f;
+}
+test('unified register is identical under every company selection with selected financial projection preserved',async()=>{
+ const pages={WASS:[registerRow('WASS',1),registerRow('WASS',2)],
+  PSTI:[registerRow('PSTI',3)],WAO:[registerRow('WAO',4)]};
+ let previous;
+ for(const {code} of registerCompanies){
+  const f=registerFixture(pages);
+  const result=await loadFRTFinanceReadOnly({...f,companyCode:code,includeAllCompanies:true,searchQuery:' Request '});
+  assert.equal(result.status,'PASS');
+  assert.equal(result.register.status,'PASS');
+  assert.equal(result.register.requests.length,4);
+  assert.deepEqual(result.register.requests.map(r=>r.companyCode),['WASS','WASS','PSTI','WAO']);
+  assert.equal(result.register.requests[2].companyName,registerCompanies[1].name);
+  assert.equal(result.requests.length,pages[code].length);
+  assert.equal(result.analytics.companyCode,code);
+  assert.equal(result.requests[0].companyCode,undefined);
+  const lists=f.calls.filter(x=>x.name==='frt_board_list_safe').map(x=>x.args);
+  assert.deepEqual(lists.map(x=>x.p_company).sort(),['PSTI','WAO','WASS']);
+  assert.ok(lists.every(x=>x.p_search==='Request'&&x.p_workspace_id===ws));
+  assert.equal(f.calls.filter(x=>x.name==='frt_board_dashboard_safe').length,1);
+  if(previous)assert.deepEqual(result.register,previous);
+  previous=result.register;
+ }
+});
+test('unified register remains complete for empty companies and excludes non-projected values',async()=>{
+ const f=registerFixture({WASS:[registerRow('WASS',1,{total_amount:9999,requestor_email:'secret@example.org'})]});
+ const r=await loadFRTFinanceReadOnly({...f,companyCode:'WAO',includeAllCompanies:true});
+ assert.equal(r.register.status,'PASS');
+ assert.equal(r.requests.length,0);
+ assert.equal(r.register.requests.length,1);
+ assert.doesNotMatch(JSON.stringify(r.register),/total_amount|requestor_email|secret@example/);
+ assert.equal(r.writesAttempted,0);
+});
+test('failed or malformed foreign company pages never appear as a complete register',async()=>{
+ for(const bad of [Error('unavailable'),[registerRow('WAO',2)],[registerRow('PSTI',2,{workspace_id:user})],
+  [registerRow('PSTI',1)],null]){
+  const pages={WASS:[registerRow('WASS',1)],PSTI:bad===null?{}:bad,WAO:[]};
+  const r=await loadFRTFinanceReadOnly({...registerFixture(pages),companyCode:'WASS',includeAllCompanies:true});
+  assert.equal(r.status,'PASS');
+  assert.equal(r.register.status,'UNAVAILABLE');
+  assert.deepEqual(r.register.requests,[]);
+  assert.equal(r.requests.length,1);
+ }
+});
+test('unified register explicitly identifies any company reaching the existing cap',async()=>{
+ const pages={WASS:Array.from({length:100},(_,i)=>registerRow('WASS',i+1)),PSTI:[],WAO:[]};
+ const r=await loadFRTFinanceReadOnly({...registerFixture(pages),companyCode:'PSTI',includeAllCompanies:true});
+ assert.equal(r.register.status,'PASS');
+ assert.equal(r.register.requests.length,100);
+ assert.equal(r.register.visibleLimitPerCompany,100);
+ assert.deepEqual(r.register.limitedCompanies,['WASS']);
+});
+test('signed context changes discard the entire unified register',async()=>{
+ const f=registerFixture({WASS:[registerRow('WASS',1)]},{stale:true});
+ const r=await loadFRTFinanceReadOnly({...f,companyCode:'WASS',includeAllCompanies:true});
+ assert.equal(r.status,'BLOCKED');
+ assert.equal(r.reason,'SIGNED_CONTEXT_CHANGED');
+ assert.equal(r.register,undefined);
 });

@@ -137,7 +137,7 @@ test('app connects the selected FRT view to local navigation state without chang
  assert.match(app,/case 'frt-finance-view':/);
  assert.match(app,/navigateFundTracker\(\{view:next,page:0\}\)/);
  assert.match(app,/state\.frtFinanceView=selectedRecord\?'tracker':frtRoute\.view/);
- assert.match(app,/fundTracker\.snapshot\(\{companyCode,includeIntercompany:state\.frtFinanceView==='opex',searchQuery\}\)/);
+ assert.match(app,/fundTracker\.snapshot\(\{companyCode,includeIntercompany:state\.frtFinanceView==='opex',searchQuery,\s*includeAllCompanies:state\.frtFinanceView==='tracker'\}\)/);
  assert.match(app,/\['tracker','executive','opex','manual'\]\.includes\(next\)/);
 });
 

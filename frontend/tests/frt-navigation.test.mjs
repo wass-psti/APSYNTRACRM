@@ -16,7 +16,7 @@ const report = {
   companyCode,
   companies: [
     { code: "WASS", name: "Watchdog Automation Sales & Services" },
-    { code: "PSTI", name: "PLC Systems Technik, Inc." },
+    { code: "PSTI", name: "Process Solutions Technology Inc." },
     { code: "WAO", name: "Watchdog Automation OPC" },
   ],
   summary: {
@@ -275,4 +275,84 @@ test("responsive navigation styles and generated stylesheet include the new cont
     assert.ok(dashboardCss.includes(selector), selector);
     assert.ok(styleBundle.includes(selector), selector);
   }
+});
+
+
+test("cross-company details retain originating company and parent register context",()=>{
+ const href=fundTrackerApplicationHref({companyCode:"WAO",recordCompanyCode:"WASS",recordId:requestId,
+  statusFilter:"pending",filingStatus:"FILED",searchQuery:"printer",dateFrom:"2026-12-01",page:1});
+ const parsed=parseFundTrackerApplicationRoute(href);
+ assert.match(href,/^#\/fund-tracker\/record\/WASS\//);
+ assert.equal(parsed.companyCode,"WASS");
+ assert.equal(parsed.returnCompanyCode,"WAO");
+ assert.deepEqual(parsed.record,{companyCode:"WASS",requestId});
+ assert.equal(parsed.page,1);
+ assert.equal(parsed.searchQuery,"printer");
+ assert.equal(parsed.statusFilter,"pending");
+ assert.equal(parsed.filingStatus,"FILED");
+ assert.equal(parsed.dateFrom,"2026-12-01");
+ assert.equal(parseFundTrackerApplicationRoute(href.replace("company=WAO","company=..%2Fprivate")).returnCompanyCode,undefined);
+ const returnHref=fundTrackerApplicationHref({...parsed,companyCode:parsed.returnCompanyCode});
+ assert.equal(parseFundTrackerApplicationRoute(returnHref).companyCode,"WAO");
+ assert.equal(parseFundTrackerApplicationRoute(returnHref).record,null);
+ assert.match(app,/recordCompanyCode:origin,recordId:requestId/);
+ assert.match(app,/parseFundTrackerApplicationRoute\(location.hash\)\?\.returnCompanyCode/);
+ assert.match(app,/finance\.companies\.some\(c=>c\.code===previous\)/);
+});
+
+function unifiedReport(){
+ const globalRequests=report.requests.map((r,i)=>({...r,
+  companyCode:report.companies[i%3].code,companyName:report.companies[i%3].name}));
+ return {...report,requests:report.requests.filter((_,i)=>i%3===0),
+  register:{status:"PASS",requests:globalRequests,limitedCompanies:[],visibleLimitPerCompany:100}};
+}
+test("unified table includes all companies on stable pages, with appropriate row action contexts",()=>{
+ const r=unifiedReport();
+ for(const c of r.companies){
+  const result={...r,companyCode:c.code,requests:r.register.requests.filter(row=>row.companyCode===c.code)};
+  const first=renderFRTFinanceReadOnly({result,page:0});
+  const second=renderFRTFinanceReadOnly({result,page:1});
+  assert.match(first,/<th>Company<\/th>/);
+  assert.match(first,/30 requests loaded/);
+  assert.match(first,/Request 01/);
+  assert.match(first,/Request 25/);
+  assert.doesNotMatch(first,/Request 26/);
+  assert.match(second,/Request 30/);
+  assert.doesNotMatch(second,/Request 01/);
+  for(const company of r.companies)
+   assert.ok(first.includes(">"+company.code+"</td>"));
+  const foreign=r.register.requests.find(row=>row.companyCode!==c.code);
+  const foreignRow=first.split("<tr>").find(row=>row.includes('data-request-id="'+foreign.requestId+'"'));
+  assert.ok(foreignRow);
+  assert.ok(foreignRow.includes("Open in "+foreign.companyCode));
+  assert.doesNotMatch(foreignRow,/frt-filing-toggle|frt-date-edit|frt-payee-correct|frt-person-edit/);
+  const own=r.register.requests.find(row=>row.companyCode===c.code);
+  const ownRow=first.split("<tr>").find(row=>row.includes('data-request-id="'+own.requestId+'"'));
+  assert.match(ownRow,/frt-filing-toggle/);
+  assert.match(ownRow,/frt-date-edit/);
+  assert.ok(first.includes("Company-specific metrics: "+c.code));
+ }
+});
+test("unified date, status and filing filters retain exact criteria and exclude undated rows",()=>{
+ const r=unifiedReport();
+ r.register.requests[0].dateNeeded="—";
+ const html=renderFRTFinanceReadOnly({result:r,statusFilter:"PENDING_APPROVAL",filingStatus:"FILED",dateFrom:"2026-12-05",dateTo:"2026-12-10"});
+ assert.match(html,/value="2026-12-05"/);
+ assert.match(html,/Request 07/);
+ assert.doesNotMatch(html,/Request 01|Request 02|Request 13/);
+ const empty=renderFRTFinanceReadOnly({result:r,statusFilter:"REJECTED"});
+ assert.match(empty,/No requests found across sister companies/);
+ assert.match(empty,/value="REJECTED" selected/);
+});
+test("unified register warns when capped or unavailable and escapes company metadata",()=>{
+ const r=unifiedReport();
+ r.register.limitedCompanies=["WASS"];
+ r.register.requests[1].companyName='<img src=x onerror=alert(1)>';
+ const capped=renderFRTFinanceReadOnly({result:r});
+ assert.match(capped,/100-request retrieval limit for WASS/);
+ assert.match(capped,/&lt;img src=x/);
+ assert.doesNotMatch(capped,/<img src=x/);
+ const incomplete=renderFRTFinanceReadOnly({result:{...r,register:{status:"UNAVAILABLE",requests:[],limitedCompanies:[],visibleLimitPerCompany:100}}});
+ assert.match(incomplete,/All-company register unavailable/);
+ assert.doesNotMatch(incomplete,/Request 01|No requests found across sister companies/);
 });

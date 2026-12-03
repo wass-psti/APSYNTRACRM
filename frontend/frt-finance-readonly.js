@@ -100,7 +100,7 @@ export async function searchFRTRequestsReadOnly({auth,api,query,limit=20}={}){
  return rows.slice(0,limit);
 }
 
-export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeIntercompany=false,searchQuery=''}={}){
+export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeIntercompany=false,searchQuery='',includeAllCompanies=false}={}){
  const result=denied('UNVERIFIED_SIGNED_CONTEXT');
  const search=typeof searchQuery==='string'?searchQuery.trim().slice(0,120):'';
  if(!auth||!api)return denied('SIGNED_AUTH_AND_API_REQUIRED');
@@ -177,6 +177,38 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
     dateNeeded:item.date_needed||'—',filingStatus:item.filing_status
    });
   }
+  // The native register is additive: selected-company requests and analytics
+  // remain the source for existing financial actions and dashboard consumers.
+  let register=null;
+  if(includeAllCompanies){
+   try{
+    const pages=await Promise.all(companies.map(c=>c.code===selected?items:
+     api.rpc('frt_board_list_safe',{
+      p_workspace_id:context.workspace_id,p_company:c.code,p_search:search
+     })));
+    const globalRequests=[],requestIds=new Set(),limitedCompanies=[];
+    for(let i=0;i<companies.length;i++){
+     const company=companies[i],page=pages[i];
+     if(!Array.isArray(page)||page.length>100)throw new Error('Invalid register page');
+     if(page.length===100)limitedCompanies.push(company.code);
+     for(const item of page){
+      if(!uuid.test(item?.id||'')||item.workspace_id!==context.workspace_id||
+         item.company_code!==company.code||requestIds.has(item.id.toLowerCase())||
+         (!short(item.voucher_no,100)&&item.voucher_no!==null)||
+         !short(item.title,250)||!short(item.status,70)||!validDate(item.date_needed)||
+         !['NOT_FILED','FILED'].includes(item.filing_status))
+       throw new Error('Invalid register row');
+      requestIds.add(item.id.toLowerCase());
+      globalRequests.push({requestId:item.id,companyCode:company.code,
+       companyName:company.name,voucher:item.voucher_no||'—',title:item.title,
+       status:item.status,dateNeeded:item.date_needed||'—',filingStatus:item.filing_status});
+     }
+    }
+    register={status:'PASS',requests:globalRequests,limitedCompanies,visibleLimitPerCompany:100};
+   }catch{
+    register={status:'UNAVAILABLE',requests:[],limitedCompanies:[],visibleLimitPerCompany:100};
+   }
+  }
   const second=await auth.getVerifiedUser();
   const after=await api.context();
   if(second?.id!==user.id||auth.userId!==user.id||
@@ -185,7 +217,8 @@ export async function loadFRTFinanceReadOnly({auth,api,companyCode=null,includeI
   return {status:'PASS',reason:null,role:membership.role,companies,companyCode:selected,
    summary:Object.fromEntries(keys.map(k=>[k,dashboard[k]])),requests,
    analytics,analyticsStatus,aging,agingStatus,icSnapshot,icStatus,
-   totalVisible:items.length,visibleLimit:100,writesAttempted:0};
+   totalVisible:items.length,visibleLimit:100,writesAttempted:0,
+   ...(includeAllCompanies?{register}:{})};
  }catch(err){
   return denied(err?.status===401?'SIGNED_SESSION_EXPIRED':
    err?.status===403?'FRT_ACCESS_DENIED':

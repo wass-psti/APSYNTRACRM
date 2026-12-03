@@ -61,13 +61,14 @@ export class FundTrackerNativeClient {
     this.recipients = new FRTRecipientClient({ auth, api });
   }
 
-  snapshot({ companyCode = null, includeIntercompany = false, searchQuery = "" } = {}) {
+  snapshot({ companyCode = null, includeIntercompany = false, searchQuery = "", includeAllCompanies = false } = {}) {
     return loadFRTFinanceReadOnly({
       auth: this.auth,
       api: this.api,
       companyCode,
       includeIntercompany,
       searchQuery,
+      includeAllCompanies,
     });
   }
 
