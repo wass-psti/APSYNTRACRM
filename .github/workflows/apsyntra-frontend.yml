@@ -113,6 +113,7 @@ jobs:
       - disposable-toolbox-postgres
       - disposable-collaboration-postgres
       - disposable-ot-postgres
+      - disposable-ot-overnight-postgres
       - disposable-board-import-sync-postgres
       - global-search-postgres
     runs-on: ubuntu-latest
