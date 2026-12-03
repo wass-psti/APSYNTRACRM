@@ -364,7 +364,7 @@ assert.ok(!ojtManualSnapshot.rows.some(row=>row.id===manualDuration.id),
 assert.equal(sql(`SELECT (start_time IS NULL)::text||'|'||(end_time IS NULL)::text||'|'||duration_minutes::text||'|'||ot_policy FROM public.timetracker_ot_requests WHERE id='${manualDuration.id}'`),
  'true|true|150|manual-duration-v1');
 const platformManualDuration=receipt(await rpc(bootstrap,'timetracker_ot_submit_manual_duration',{
- p_board_id:board,p_owner_id:worker.id,p_date:shiftDay(date,-2),p_duration_minutes:90,
+ p_board_id:board,p_owner_id:worker.id,p_date:shiftDay(date,-3),p_duration_minutes:90,
  p_reason:'Historical maintenance work entered by a platform Admin'
 }),'platform Admin manual duration OT entry');
 assert.equal(platformManualDuration.otPolicy,'manual-duration-v1');
