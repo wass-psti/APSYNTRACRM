@@ -81,3 +81,18 @@ Migration `20261203180000_cp_tt_ojt_ot_edit_delete.sql` (requires 20261203170000
   routes `ojt:` ids to these RPCs.
 - Disposable PostgreSQL acceptance: `sql/tests/ojt-ot-edit-delete.sql`, run by
   `scripts/test-ojt-attendance-parity.mjs`.
+
+## Follow-up: UI polish (CP-TT-UI-POLISH-01)
+
+- Every signed TimeTracker page except Clock renders one centered page title
+  (`.tt-page-title`) in Montserrat, in the Clock greeting colour (#2b2170;
+  #d7d0ff in dark theme): Overview, Employees, Attendance Log, Overtime,
+  Leave Manager, Reports, Calendar, My Hours, Monitor (and Team / GPS).
+  Each view's own title text is hidden under `[data-tt-page-titled]`;
+  descriptions and actions stay. Clock is unchanged.
+- OT table actions are 30px icon buttons: check = approve, X = reject,
+  pencil = edit, circular arrows = change decision, trash = delete/remove.
+  Each keeps its `data-action`, a tooltip and an `aria-label` naming the
+  employee; the text label stays in a visually hidden span.
+- Leave Manager request rows use the same compact icons (approve, reject,
+  cancel, view).

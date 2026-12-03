@@ -792,3 +792,17 @@ html:has(#app .tt-log[data-tt-log-reference]) {scrollbar-gutter:stable;}
   margin:0;
  }
 }
+
+/* CP-TT-UI-POLISH-01: centered page titles matching the Clock greeting (Clock itself is unchanged). */
+#app .tt-application[data-tt-page-titled] > .tt-page-title {
+  display: block; width: 100%; margin: 8px 0 18px; padding: 0 24px; box-sizing: border-box;
+  color: #2b2170; text-align: center; font-family: Montserrat, Inter, system-ui, sans-serif;
+  font-size: clamp(24px, 3vw, 34px); font-weight: 600; line-height: 1.22;
+  letter-spacing: -.02em; overflow-wrap: anywhere;
+}
+html[data-aps-monday-theme="dark"] #app .tt-application[data-tt-page-titled] > .tt-page-title { color: #d7d0ff; }
+/* The page title replaces each view's own title text; descriptions and actions stay. */
+#app .tt-application[data-tt-page-titled] :is(
+  .tt-application-heading > div > h2, .ttr-head > div > h2, .tt-log-reference-header > h2,
+  .tt-lrm-header > div > h2, .tt-ot-reference-header > div > h3, .tt-employees-heading > div > h3
+) { display: none; }

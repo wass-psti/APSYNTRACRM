@@ -48,6 +48,10 @@ const sectionMeta=Object.freeze({
  monitor:['Monitor','Inspect TimeTracker service and synchronization status.'],
  gps:['GPS','Review permitted attendance location activity.']
 });
+const TT_PAGE_TITLES=Object.freeze({
+ overview:'Overview',employees:'Employees',log:'Attendance Log',ot:'Overtime',leave:'Leave Manager',
+ reports:'Reports',calendar:'Calendar',hours:'My Hours',monitor:'Monitor',team:'Team',gps:'GPS'
+});
 const select=(id,values,placeholder,selected='')=>
  '<select id="'+id+'" name="'+id+'" required>'+
  '<option value="">'+esc(placeholder)+'</option>'+
@@ -791,10 +795,13 @@ export function renderTimeTrackerNative({
   (view==='gps'&&gpsEligible!==true)||(view==='leave'&&(!verified||sharedOjt)))?'clock':
  ['overview','clock','employees','log','reports','calendar','ot','leave','hours','team','monitor','gps'].includes(view)?view:'clock';
  const reference=referenceShell&&verified;
+ // Every signed page except Clock carries one centered title (Clock keeps its greeting).
+ const pageTitle=verified&&selected!=='clock'?(TT_PAGE_TITLES[selected]||''):'';
  const referencePage=reference&&['overview','reports','calendar','hours','monitor'].includes(selected);
- let html='<section class="tt-native" aria-label="TimeTracker attendance application"><div class="fm1-app tt-application" data-tt-view="'+selected+'" data-tt-application-root'+(reference?' data-tt-reference-shell':'')+'>'+
+ let html='<section class="tt-native" aria-label="TimeTracker attendance application"><div class="fm1-app tt-application" data-tt-view="'+selected+'" data-tt-application-root'+(reference?' data-tt-reference-shell':'')+(pageTitle?' data-tt-page-titled':'')+'>'+
   (reference?'':head(verified?result.access:null,busy,selected))+
   navigation(selected,busy,verified&&teamEligible===true,verified&&gpsEligible===true,employeesEligible,verified&&!sharedOjt)+
+  (pageTitle?'<h2 class="tt-page-title" data-tt-page-title>'+esc(pageTitle)+'</h2>':'')+
   (referencePage||selected==='employees'||selected==='leave'||(verified&&['log','ot'].includes(selected))?'':applicationHeading(selected,busy,verified&&adminEligible,verified&&adminFullAccess)+((verified&&(selected==='log'||(selected==='clock'&&(ojtMode||(TT_LIVE_ATTENDANCE_WRITES_ACCEPTED&&result.access?.attendanceWritesAccepted===true)))))?'':notifications(verified,verified&&result.access?.attendanceWritesAccepted===true,busy)));
  if(busy&&verified&&selected==='clock')html+='<div class="tt-clock-sync-status" role="status" aria-live="polite">'+
   '<span class="tt-inline-spinner" aria-hidden="true"></span>Synchronizing signed attendance…</div>';
