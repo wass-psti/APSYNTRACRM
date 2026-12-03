@@ -14,6 +14,7 @@ on:
       - 'supabase/migration-source-manifest.json'
       - 'supabase/tests/m45-replay/**'
       - 'scripts/run-stage-g-m45-migration-replay.mjs'
+      - 'scripts/m45-replay-catalog-order*.mjs'
   workflow_dispatch:
 
 permissions:
@@ -44,6 +45,9 @@ jobs:
 
       - name: Verify pinned Supabase CLI
         run: npx --yes supabase@2.121.0 --version
+
+      - name: Verify historical fixture ordering regression
+        run: node --test scripts/m45-replay-catalog-order.test.mjs
 
       - name: Replay historical M45 and all registered production migrations
         run: node scripts/run-stage-g-m45-migration-replay.mjs
