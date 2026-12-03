@@ -1,6 +1,7 @@
 name: APSYNTRA CRM Frontend Validation
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'workflow_dispatch' && format('-manual-{0}', github.run_id) || '' }}
+  # One lane for automatic and manual main releases, including rollback.
+  group: ${{ github.ref == 'refs/heads/main' && 'apsyntracrm-production-delivery' || format('{0}-{1}', github.workflow, github.ref) }}${{ github.ref != 'refs/heads/main' && github.event_name == 'workflow_dispatch' && format('-manual-{0}', github.run_id) || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 on:
@@ -30,6 +31,8 @@ on:
       - "scripts/cp-board-col01-*.mjs"
       - "docs/CP-FRT-SEC10-ISOLATED-LIVE-ACCEPTANCE.md"
       - "scripts/cp-crm-load-01d-navigation-browser.mjs"
+      - "scripts/cp-crm-release-coordinator.mjs"
+      - "scripts/cp-crm-release-intent.sh"
       - "scripts/cp-crm-cf-04h-rollback-failure-simulation.mjs"
       - "scripts/sec14-legacy-read-consumer-guard.mjs"
       - "docs/CP-FRT-SEC14-LEGACY-RPC-CONSUMER-COMPATIBILITY.md"
@@ -253,8 +256,8 @@ jobs:
           test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
           CHROME_BIN="$BROWSER" npm run test:ws-auth:browser
 
-      # Keep production deployment in this existing validation job. This avoids
-      # starting a second GitHub-hosted runner for a duplicate checkout/install.
+      # Keep validation and release on this runner to avoid duplicate checkout/install.
+      # Record separate validation evidence before any live release operations.
       - name: Verify role-management and Tool Traceability release regressions
         if: github.ref == 'refs/heads/main'
         run: |
@@ -270,13 +273,39 @@ jobs:
             frontend/tests/tool-traceability-native-route.test.mjs
 
       - name: Validate the exact production Worker deployment without uploading
-        if: github.ref == 'refs/heads/main'
         run: npm run deploy:cloudflare:production -- --dry-run
         env:
           WRANGLER_SEND_METRICS: 'false'
 
-      - name: Confirm the scoped Cloudflare deployment credential is configured
+      - name: Exercise isolated Cloudflare rollback failure path
+        run: node scripts/cp-crm-cf-04h-rollback-failure-simulation.mjs
+
+      - name: Record exact revision validation evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          checked_out_sha="$(git rev-parse HEAD)"
+          test "$checked_out_sha" = "$GITHUB_SHA" || exit 1
+          {
+            echo "### Validation evidence"
+            echo "Revision: $checked_out_sha"
+            echo "Ref: $GITHUB_REF"
+            echo "Run: $GITHUB_RUN_ID (attempt $GITHUB_RUN_ATTEMPT)"
+            if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+              echo "Main validation passed; production delivery disposition is recorded separately."
+            else
+              echo "Candidate validation passed; no production release attempted."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Reconcile exact release intent before production preflight
+        id: release_intent
         if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: bash scripts/cp-crm-release-intent.sh
+
+      - name: Confirm the scoped Cloudflare deployment credential is configured
+        if: github.ref == 'refs/heads/main' && steps.release_intent.outputs.deploy == 'true'
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -291,7 +320,7 @@ jobs:
       # Wrangler's versions deploy --dry-run validates the rollback target without shifting traffic.
       - name: Capture and dry-run the current Worker rollback target
         id: cloudflare_rollback_preflight
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.release_intent.outputs.deploy == 'true'
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -338,13 +367,9 @@ jobs:
           echo "root_sha256=$root_sha" >> "$GITHUB_OUTPUT"
           echo "app_sha256=$app_sha" >> "$GITHUB_OUTPUT"
 
-      - name: Exercise isolated Cloudflare rollback failure path
-        if: github.ref == 'refs/heads/main'
-        run: node scripts/cp-crm-cf-04h-rollback-failure-simulation.mjs
-
       - name: Deploy the validated package to the existing Cloudflare Worker
         id: cloudflare_deploy
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.release_intent.outputs.deploy == 'true'
         run: npm run deploy:cloudflare:production
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -352,7 +377,8 @@ jobs:
           WRANGLER_SEND_METRICS: 'false'
 
       - name: Verify hosted production assets against this exact main commit
-        if: github.ref == 'refs/heads/main'
+        id: cloudflare_hosted_acceptance
+        if: github.ref == 'refs/heads/main' && steps.release_intent.outputs.deploy == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -390,6 +416,24 @@ jobs:
           test "$root_sha" = "$EXPECTED_ROOT_SHA256" || { echo "::error::Rollback root asset did not match the pre-deployment production asset."; exit 1; }
           test "$app_sha" = "$EXPECTED_APP_SHA256" || { echo "::error::Rollback app.js did not match the pre-deployment production asset."; exit 1; }
           echo "The previous Worker version was restored and both primary assets match their pre-deployment SHA-256 fingerprints."
+
+      - name: Record production delivery disposition
+        if: always() && github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          RELEASE_INTENT: ${{ steps.release_intent.outputs.deploy }}
+          DEPLOY_OUTCOME: ${{ steps.cloudflare_deploy.outcome }}
+          HOSTED_OUTCOME: ${{ steps.cloudflare_hosted_acceptance.outcome }}
+          ROLLBACK_OUTCOME: ${{ steps.cloudflare_rollback.outcome }}
+        run: |
+          {
+            echo "### Production delivery disposition"
+            echo "Revision: $GITHUB_SHA"
+            echo "Release intent: ${RELEASE_INTENT:-not evaluated}"
+            echo "Deployment: ${DEPLOY_OUTCOME:-not executed}"
+            echo "Hosted verification: ${HOSTED_OUTCOME:-not executed}"
+            echo "Rollback: ${ROLLBACK_OUTCOME:-not executed}"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   disposable-postgres:
     runs-on: ubuntu-latest
