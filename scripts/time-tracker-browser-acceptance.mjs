@@ -734,8 +734,9 @@ try {
   await page.locator("#tt-ot-manual-start").fill("22:00");
   await page.locator("#tt-ot-manual-end").fill("02:00");
   await page.evaluate(async () => {
-    const {updateTimeTrackerManualOtPreview} =
-      await import("/frontend/time-tracker-overtime.js");
+    const { updateTimeTrackerManualOtPreview } = await import(
+      "/frontend/time-tracker-overtime.js"
+    );
     updateTimeTrackerManualOtPreview(
       document.querySelector("#tt-ot-manual-form"),
     );
