@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { selectRegressionWorkflows } from '../../scripts/cp-crm-release-regression-plan.mjs';
 const plan = (...paths) => selectRegressionWorkflows({ behind_by: 0, files: paths.map(filename => ({ filename })) });
 const ids = value => value.selected.map(s => s.id);
@@ -38,5 +39,28 @@ test('truncated, missing or unreconciled comparisons never narrow coverage', () 
     assert.equal(result.completeComparison,false);
     assert.equal(result.scope,'broad-review');
     assert.equal(result.selected.length,9);
+  }
+});
+
+
+test('each mapped workflow observes its representative source paths and candidate trigger', () => {
+  const coverage = [
+    { id: 'intracom', source: 'frontend/apps/Intracom/native-repository.js', workflow: 'cp-ic-crm-03a-persistence.yml', path: "'frontend/apps/Intracom/**'", event: 'workflow_dispatch' },
+    { id: 'time-tracker', source: 'frontend/apps/TimeTracker/time-tracker-application.js', workflow: 'cp-tt-fm1-app-02.yml', path: '"frontend/apps/TimeTracker/**"', event: 'pull_request' },
+    { id: 'material-sourcing-roles', source: 'frontend/apps/MaterialSourcing/native-entry.js', workflow: 'cp-ms-crm-11a2.yml', path: "'frontend/apps/MaterialSourcing/**'", event: 'pull_request' },
+    { id: 'material-sourcing-lifecycle', source: 'frontend/apps/MaterialSourcing/native-entry.js', workflow: 'cp-ms-crm-11a3.yml', path: "'frontend/apps/MaterialSourcing/**'", event: 'pull_request' },
+    { id: 'tool-traceability', source: 'frontend/apps/ToolTraceability/repository.js', workflow: 'cp-tt-crm-03a.yml', path: "'frontend/apps/ToolTraceability/**'", event: 'pull_request' },
+    { id: 'talkbox', source: 'frontend/talkbox-native.js', workflow: 'cp-tb-independent-native-02c.yml', path: '"frontend/talkbox-native.js"', event: 'pull_request' },
+    { id: 'dda', source: 'frontend/apps/DailyDepartmentActivity/activity-controller.js', workflow: 'cp-dda-fe-03a-persistence.yml', path: "'frontend/apps/DailyDepartmentActivity/**'", event: 'pull_request' },
+    { id: 'employee-evaluation', source: 'frontend/apps/EmployeeEvaluation/domain/scoring.js', workflow: 'cp-ee-crm-01.yml', path: "'frontend/apps/EmployeeEvaluation/**'", event: 'pull_request' },
+    { id: 'database-replay', source: 'supabase/migration-source-manifest.json', workflow: 'cp-tt-crm-02a8-m45-replay.yml', path: "'supabase/migration-source-manifest.json'", event: 'workflow_dispatch' }
+  ];
+
+  for (const item of coverage) {
+    const result = plan(item.source);
+    assert.ok(ids(result).includes(item.id), item.id + ' must be selected');
+    const workflow = readFileSync(new URL('../../.github/workflows/' + item.workflow, import.meta.url), 'utf8');
+    assert.ok(workflow.includes(item.path), item.workflow + ' must watch ' + item.source);
+    assert.match(workflow, new RegExp('^\\s+' + item.event + ':\\s*$', 'm'), item.workflow + ' must support ' + item.event);
   }
 });
