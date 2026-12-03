@@ -15860,11 +15860,9 @@ root.addEventListener('submit',event=>{
   const draft={
    employeeId:root.querySelector('#tt-ot-manual-employee')?.value||'',
    date:root.querySelector('#tt-ot-manual-date')?.value||'',
-   durationMinutes:(()=>{
-    const value=Number(root.querySelector('#tt-ot-manual-duration-hours')?.value);
-    const minutes=value*60;
-    return Number.isInteger(minutes)?minutes:null;
-   })(),
+   start:root.querySelector('#tt-ot-manual-start')?.value||'',
+   end:root.querySelector('#tt-ot-manual-end')?.value||'',
+   durationMinutes:(()=>{const value=Number(root.querySelector('#tt-ot-manual-duration-hours')?.value);const minutes=value*60;return Number.isInteger(minutes)?minutes:null;})(),
    reason:root.querySelector('#tt-ot-manual-reason')?.value||''
   };
   let weekOffset;
@@ -15898,11 +15896,9 @@ root.addEventListener('submit',event=>{
   }
   const draft={
    date:root.querySelector('#tt-ot-date')?.value||'',
-   durationMinutes:(()=>{
-    const value=Number(root.querySelector('#tt-ot-duration-hours')?.value);
-    const minutes=value*60;
-    return Number.isInteger(minutes)?minutes:null;
-   })(),
+   start:root.querySelector('#tt-ot-start')?.value||'',
+   end:root.querySelector('#tt-ot-end')?.value||'',
+   durationMinutes:(()=>{const value=Number(root.querySelector('#tt-ot-duration-hours')?.value);const minutes=value*60;return Number.isInteger(minutes)?minutes:null;})(),
    reason:root.querySelector('#tt-ot-reason')?.value||''
   };
   if(intern)draft.recordId=recordId;
