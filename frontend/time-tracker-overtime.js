@@ -272,7 +272,7 @@ export function updateTimeTrackerOvertimePreview(form){
 function requestForm({date='',start='',end='',reason='',durationMinutes=120,recordId=''}={},now=new Date(),otContractActive=false,busy=false,durationMode=false,internSessions=null){
  const selectedDate=date||phtDay(now);const interval=intervalValues(selectedDate,start,end);
  const intervalMode=!Array.isArray(internSessions);
- const amount=intervalMode?(interval?.durationMinutes??(Number.isInteger(durationMinutes)&&durationMinutes>=30&&durationMinutes<=360&&durationMinutes%30===0?durationMinutes:null)):(Number.isInteger(durationMinutes)&&durationMinutes>=30&&durationMinutes<=360&&durationMinutes%30===0?durationMinutes:null);
+ const amount=intervalMode?(interval?.durationMinutes??null):(Number.isInteger(durationMinutes)&&durationMinutes>=30&&durationMinutes<=360&&durationMinutes%30===0?durationMinutes:null);
  const durationHours=amount===null?'':amount/60;
  const filing=timeTrackerOtFilingAvailability({otContractActive,durationOtContractActive:durationMode},busy);
  const disabled=!filing.canSubmit;
@@ -325,7 +325,7 @@ function manualRequestForm({employeeId='',date='',start='',end='',durationMinute
  const options=directory.filter(user=>user&&user.status==='active'&&typeof user.id==='string')
   .map(user=>'<option value="'+esc(user.id)+'"'+(employeeId===user.id?' selected':'')+'>'+esc(user.display_name||'Workforce member')+'</option>').join('');
  const interval=intervalValues(date,start,end);
- const amount=interval?.durationMinutes??(Number.isInteger(durationMinutes)&&durationMinutes>=30&&durationMinutes<=360&&durationMinutes%30===0?durationMinutes:null);
+ const amount=interval?.durationMinutes??null;
  const hours=amount===null?'':amount/60;
  const maxDate=shiftPhtDay(phtDay(now),-1);
  return '<div class="tt-ot-backdrop" data-tt-ot-backdrop><section class="tt-ot-modal tt-ot-manual-section" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="tt-ot-modal-title">'+

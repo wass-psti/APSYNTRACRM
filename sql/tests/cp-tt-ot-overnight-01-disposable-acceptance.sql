@@ -9,7 +9,7 @@ DECLARE
  v_admin uuid:='10000000-0000-4000-8000-000000000014';
  v_workspace uuid:='10000000-0000-4000-8000-000000000020';
  v_day date:=(clock_timestamp() AT TIME ZONE 'Asia/Manila')::date-1;
- v_receipt jsonb; v_id uuid; v_start timestamptz; v_end timestamptz; v_status text;
+ v_receipt jsonb; v_snapshot jsonb; v_id uuid; v_start timestamptz; v_end timestamptz; v_status text;
 BEGIN
  INSERT INTO public.profiles(id,status) VALUES(v_employee,'active'),(v_employee2,'active');
  INSERT INTO public.workspace_members(user_id,workspace_id,active)
@@ -22,6 +22,9 @@ BEGIN
  IF (v_receipt->>'durationMinutes')::integer<>240 THEN RAISE EXCEPTION 'Expected 240 minutes for 22:00–02:00'; END IF;
  SELECT interval_start_at,interval_end_at,ot_date INTO v_start,v_end,v_day
  FROM public.timetracker_ot_requests WHERE id=v_id;
+ v_snapshot:=public.timetracker_ot_snapshot(v_board);
+ IF v_snapshot->>'intervalStartAt' IS NULL OR v_snapshot->>'intervalEndAt' IS NULL THEN
+  RAISE EXCEPTION 'Signed OT snapshot did not expose the stored interval'; END IF;
  IF (v_start AT TIME ZONE 'Asia/Manila')::date<>v_day OR
     (v_end AT TIME ZONE 'Asia/Manila')::date<>v_day+1 OR
     extract(epoch FROM v_end-v_start)/60<>240 THEN

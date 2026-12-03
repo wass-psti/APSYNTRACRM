@@ -101,7 +101,7 @@ function readJson(path) {
 }
 
 function validateSource() {
-  const required = [baselinePath, baselineManifestPath, ledgerPath, fingerprintPath, objectIdentityPath, fingerprintSqlPath, objectIdentitySqlPath, objectInventorySqlPath, defaultPrivilegesFixturePath, preconditionFixturePath, fixturePath, frtFixturePath, frtAclFixturePath, boardConfigFixturePath, ot01FixturePath, gps03FixturePath, live01FixturePath, boardFixturePath, historicalAuthFixturePath, boardTimestampFixturePath, mrhBoardFixturePath, dbCpu12FixturePath, nativeBoardFixturePath, tl03SharedHelperResetPath, toolTraceabilityPersonnelPre03aPath];
+  const required = [baselinePath, baselineManifestPath, ledgerPath, fingerprintPath, objectIdentityPath, fingerprintSqlPath, objectIdentitySqlPath, defaultPrivilegesFixturePath, preconditionFixturePath, fixturePath, frtFixturePath, frtAclFixturePath, boardConfigFixturePath, ot01FixturePath, gps03FixturePath, live01FixturePath, boardFixturePath, historicalAuthFixturePath, boardTimestampFixturePath, mrhBoardFixturePath, dbCpu12FixturePath, nativeBoardFixturePath, tl03SharedHelperResetPath, toolTraceabilityPersonnelPre03aPath];
   for (const path of required) if (!existsSync(path)) fail('Missing replay input: ' + path);
 
   const baseline = readFileSync(baselinePath);
@@ -320,12 +320,13 @@ function readPsql(container, query, label) {
 }
 
 function readObjectInventory(container) {
-  const sql = readFileSync(objectInventorySqlPath, 'utf8');
+  // Hash definitions in PostgreSQL and transfer stable object identities only.
+  const sql = readFileSync(objectIdentitySqlPath, 'utf8');
   const result = run('docker', [
     'exec', '-i', container, 'psql', '-X', '-U', 'postgres', '-d', 'postgres',
     '-v', 'ON_ERROR_STOP=1', '-At',
   ], 'Capture replay schema object inventory', { stdio: 'pipe', input: sql });
-  return JSON.parse(result.stdout.trim());
+  return JSON.parse(result.stdout.trim()).objects;
 }
 
 function readFingerprint(container) {
@@ -351,7 +352,7 @@ function compareObjectInventories(expected, actual) {
   for (const item of actual) {
     const key = item.category + '/' + item.schema + '/' + item.object_name;
     if (actualMap.has(key)) actualDuplicates.push(key);
-    actualMap.set(key, createHash('md5').update(item.definition).digest('hex'));
+    actualMap.set(key, item.definition_md5 || createHash('md5').update(item.definition).digest('hex'));
   }
 
   const missing = [...expectedMap.keys()].filter((key) => !actualMap.has(key)).sort();

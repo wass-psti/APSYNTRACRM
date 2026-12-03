@@ -842,7 +842,7 @@ export class TimeTrackerNativeClient{
    await this.api.rpc('timetracker_ot_submit_duration',{p_board_id:boardId,p_date:form.date,p_duration_minutes:form.durationMinutes,p_reason:form.reason});
   if(!isRecord(receipt)||!uuid.test(receipt.id||'')||receipt.workspaceId!==before.access.workspaceId||
    receipt.ownerId!=='cloud:'+before.access.userId||receipt.status!=='Submitted'||receipt.otPolicy!=='duration-v1'||
-   receipt.durationMinutes!==form.durationMinutes||(form.start&&(receipt.intervalStartAt!==form.startAt||receipt.intervalEndAt!==form.endAt)))
+   receipt.durationMinutes!==form.durationMinutes||(form.start&&(Date.parse(receipt.intervalStartAt)!==Date.parse(form.startAt)||Date.parse(receipt.intervalEndAt)!==Date.parse(form.endAt))))
    deny('OT submission receipt is not verified');
   await checkIdentity(this.auth,this.api,before.access,boardId);
   return Object.freeze({id:receipt.id,status:receipt.status});
