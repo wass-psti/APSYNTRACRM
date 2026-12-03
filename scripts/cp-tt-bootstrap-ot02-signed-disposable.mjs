@@ -310,7 +310,7 @@ const manualRemoved=receipt(await withdraw(admin,manual.id),'manual creator with
 assert.equal(manualRemoved.withdrawnBy,admin.id);
 assert.equal(sql(`SELECT event||'|'||actor_id::text FROM public.timetracker_ot_audit WHERE request_id='${manual.id}' ORDER BY event_id`),
  `submitted|${admin.id}\nwithdrawn|${admin.id}`);
-const manualDate=shiftDay(date,-1);
+const manualDate=shiftDay(date,-2);
 const bootstrapManualDurationRequest=receipt(await rpc(admin,'timetracker_ot_submit_manual_duration',{
  p_board_id:board,p_owner_id:bootstrap.id,p_date:shiftDay(date,-3),p_duration_minutes:90,
  p_reason:'Historical work entered for Bootstrap Administrator self-review'
