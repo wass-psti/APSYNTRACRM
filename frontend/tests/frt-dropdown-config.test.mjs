@@ -141,7 +141,7 @@ test("new request selectors expose only canonical options and retain legacy valu
   assert.equal((fundSources.match(/<optgroup /g) || []).length, 7);
   assert.match(fundSources, /Executive — WASS/);
   assert.match(fundSources, /Standard — WAO/);
-  assert.doesNotMatch(fundSources, /PSTI PNB|CASH IN BANK/);
+  assert.doesNotMatch(fundSources, /<option value="(?:CASH IN BANK|PSTI PNB|WASS)">/);
 
   assert.equal((departments.match(/<option /g) || []).length, 6);
   assert.equal((departments.match(/<optgroup /g) || []).length, 1);
