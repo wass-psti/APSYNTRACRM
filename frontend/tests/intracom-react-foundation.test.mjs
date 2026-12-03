@@ -17,6 +17,11 @@ const appSource = readFileSync(
   "utf8",
 );
 
+const appSource = readFileSync(
+  new URL("../app.js", import.meta.url),
+  "utf8",
+);
+
 const browserFixtureSource = readFileSync(
   new URL("./fixtures/intracom-react-foundation.js", import.meta.url),
   "utf8",
@@ -45,6 +50,13 @@ test("production host loads the self-contained React bundle and its stylesheet",
     "The production host must not import source modules with bare React dependencies.",
   );
 });
+
+test("INTRACOM production assets use a new cache version", () => {
+  assert.match(appSource, /intracom-host\.js\?v=cp-intracom-ui-01b-20261203/);
+  assert.match(intracomHostSource, /intracom-react-host\.js\?v=cp-intracom-ui-01b-20261203/);
+  assert.match(intracomHostSource, /intracom-react-host\.css\?v=cp-intracom-ui-01b-20261203/);
+});
+
 
 test("INTRACOM production assets use a new cache version", () => {
   assert.match(appSource, /intracom-host\.js\?v=cp-intracom-ui-01b-20261203/);
