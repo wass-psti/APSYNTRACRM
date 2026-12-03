@@ -14,10 +14,13 @@ BEGIN
  d:=pg_catalog.pg_get_functiondef('public.timetracker_ot_decide_duration(uuid,uuid,text)'::regprocedure);
  old:=$old$IF NOT FOUND OR v_owner=v_actor THEN RAISE EXCEPTION 'Request unavailable or self-approval prohibited' USING ERRCODE='42501';END IF;$old$;
  replacement:=$new$IF NOT FOUND OR (v_owner=v_actor AND NOT v_bootstrap) THEN RAISE EXCEPTION 'Request unavailable or self-approval prohibited' USING ERRCODE='42501';END IF;$new$;
- IF pg_catalog.cardinality(pg_catalog.string_to_array(d,old))<>2 THEN
+ IF pg_catalog.position(replacement IN d)>0 THEN
+  NULL;
+ ELSIF pg_catalog.cardinality(pg_catalog.string_to_array(d,old))=2 THEN
+  EXECUTE pg_catalog.replace(d,old,replacement);
+ ELSE
   RAISE EXCEPTION 'Overnight duration self-review source drift' USING ERRCODE='55000';
  END IF;
- EXECUTE pg_catalog.replace(d,old,replacement);
 END;
 $patch$;
 
