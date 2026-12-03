@@ -120,3 +120,27 @@ test('signed migrations remove the OT cutoff and synchronize attendance',()=>{
  assert.match(hr,/IF p_attendance_day > \(v_now AT TIME ZONE 'Asia\/Manila'\)::date/);
  assert.match(hr,/jsonb_typeof\(p_record->'clockOut'\) IS DISTINCT FROM 'object'/);
 });
+
+test('changing the Add Log date resets the session status to that date’s default',async()=>{
+ const {syncManualAttendanceForm}=await import('../apps/TimeTracker/time-tracker-manual-attendance-ui.js');
+ const node=()=>({hidden:false,style:{},textContent:''});
+ const option=()=>({disabled:false});
+ const options={active:option(),completed:option()};
+ const field=value=>({value,disabled:false,required:false,min:'',max:'',dataset:{},setCustomValidity(){}});
+ const elements={date:field('2026-11-26'),status:{value:'active',querySelector:s=>options[/"(\w+)"/.exec(s)[1]]},
+  clockOutMode:field('standard'),clockOutDate:field(''),clockOutTime:field(''),
+  location:field('Office-Base Duty'),workNote:field('')};
+ elements.date.dataset.previousDate='2026-11-26';
+ const parts={};
+ const form={elements,querySelector:s=>parts[s]||(parts[s]=node())};
+ globalThis.FormData=class{constructor(){}get(k){return elements[k]?.value??(k==='employee'?'':null);}};
+ const now=new Date('2026-11-26T04:00:00Z');
+ elements.date.value='2026-11-25';syncManualAttendanceForm(form,now);
+ assert.equal(elements.status.value,'completed');
+ elements.clockOutMode.value='actual';syncManualAttendanceForm(form,now);
+ assert.equal(elements.status.value,'completed');
+ elements.date.value='2026-11-26';syncManualAttendanceForm(form,now);
+ assert.equal(elements.status.value,'active');
+ elements.status.value='completed';syncManualAttendanceForm(form,now);
+ assert.equal(elements.status.value,'completed','today keeps an explicit Completed choice');
+});

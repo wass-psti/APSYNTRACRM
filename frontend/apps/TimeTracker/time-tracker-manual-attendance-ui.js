@@ -29,7 +29,11 @@ export function syncManualAttendanceForm(form,now=new Date()){
  status.querySelector('option[value="active"]').disabled=!policy.activeAllowed;
  status.querySelector('option[value="completed"]').disabled=!policy.historicalAllowed;
  const statusAllowed=value=>value==='active'?policy.activeAllowed:value==='completed'?policy.historicalAllowed:false;
- if(policy.allowed&&!statusAllowed(status.value))status.value=policy.defaultStatus;
+ // A new date starts from that date's default (today: active; past: completed).
+ // On the same date, keep the administrator's allowed choice.
+ const dateChanged=date.dataset.previousDate!==undefined&&date.dataset.previousDate!==date.value;
+ if(policy.allowed&&(dateChanged||!statusAllowed(status.value)))status.value=policy.defaultStatus;
+ if(policy.allowed)date.dataset.previousDate=date.value;
  const completed=policy.historicalAllowed&&status.value==='completed';
  const outDate=form.elements.clockOutDate,outTime=form.elements.clockOutTime;
  const modeField=form.querySelector('[data-tt-manual-clockout-mode]');
