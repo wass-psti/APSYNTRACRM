@@ -1,5 +1,6 @@
 name: INTRACOM disposable persistence contract
 # Candidate branch runs are disposable validation only; production deployment is not part of this workflow.
+# The shared frontend workflow also validates this workflow definition on the same candidate revision.
 on:
   push:
     branches: [main, cp-crm-release-coordination-01b-regression-plan, cp-ic-crm-03a-backend-foundation, cp-ic-crm-03a1-native-rpc]
