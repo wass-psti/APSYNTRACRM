@@ -24,7 +24,7 @@ This explains why the previous checks passed while the signed-in INTRACOM route 
 8. Extend hosted static verification to compare the complete INTRACOM runtime module graph byte-for-byte.
 9. Add a Playwright acceptance test that imports the actual Worker-served host, generated React bundle, stylesheet and demo renderer from a same-origin fixture under the production content-security policy.
 10. Exercise clean, malformed and legacy persisted states; host-level retry; React renderer retry; desktop and mobile viewports; and browser/network error conditions.
-11. Run the new acceptance in the existing frontend workflow before the existing responsive Worker check and before any production delivery.
+11. Update the HTML entry-point cache key for the new app.js host import so browsers do not reuse the previous application bundle.\n12. Run the new acceptance in the existing frontend workflow before the existing responsive Worker check and before any production delivery.
 
 ## Preserved boundaries
 
@@ -56,7 +56,7 @@ This explains why the previous checks passed while the signed-in INTRACOM route 
 | AC12 | No unexpected browser exceptions, failed first-party requests or horizontal overflow |
 | AC13 | Existing INTRACOM and CRM regression suites pass |
 | AC14 | Candidate checks pass before merge; main delivery and hosted verification succeed before release is declared complete |
-| AC15 | Repository visibility remains public |
+| AC15 | The HTML entry point references the new app.js cache key |\n| AC16 | Repository visibility remains public |
 
 ## Delivery evidence
 
