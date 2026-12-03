@@ -2730,6 +2730,13 @@
       "file": "20261203091000_cp_tt_ot_bootstrap_self_review_recovery.sql",
       "bytes": 1463,
       "sha256": "33a277d31bf0488d14e93b54065bebd506b50a6c5147aeefb8dfa2c72f482cf5"
+    },
+    {
+      "version": "20261203100000",
+      "name": "cp_tt_ot_overnight_01a_admin_current_day",
+      "file": "20261203100000_cp_tt_ot_overnight_01a_admin_current_day.sql",
+      "bytes": 3509,
+      "sha256": "73b1795d9e778b1b6ed69855c55b4e6694c83c3557694d118c511eefc52f441d"
     }
   ],
   "applied_only": [
