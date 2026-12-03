@@ -412,7 +412,7 @@ if(process.env.CP_TT_OT03_BROWSER==='1'){
   p_reason:'Historical employee work for Bootstrap Administrator browser review'
  }),'Bootstrap browser other-employee manual-duration fixture');
  const {runSignedOtBrowserAcceptance}=await import('./cp-tt-bootstrap-ot03-browser.mjs');
- await runSignedOtBrowserAcceptance({restUrl:rest,bootstrap,worker,hr,board,selfPending,workerPending,
+ await runSignedOtBrowserAcceptance({restUrl:rest,bootstrap,worker,admin,hr,board,selfPending,workerPending,
   durationRequest,hrOwnRequest,bootstrapDurationRequest:bootstrapBrowserDurationRequest,
   bootstrapManualDurationRequest:bootstrapBrowserManualDurationRequest,
   bootstrapOtherManualDurationRequest:bootstrapBrowserOtherManualRequest,
