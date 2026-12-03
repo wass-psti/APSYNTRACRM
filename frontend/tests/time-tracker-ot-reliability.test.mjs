@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {canApplyTimeTrackerBackgroundSnapshot} from '../time-tracker-native.js';
-import {renderTimeTrackerOvertime,timeTrackerOtFilingAvailability} from '../time-tracker-overtime.js';
+import {renderTimeTrackerOvertime,timeTrackerOtFilingAvailability,timeTrackerOtFormMinutes} from '../time-tracker-overtime.js';
 
 const now=new Date('2026-11-27T04:00:00Z');
 const access={otContractActive:true,durationOtContractActive:true,
@@ -66,7 +66,8 @@ test('inactive OT contract gives both forms recoverable feedback and preserves d
   assert.match(html,/type="submit" disabled/);
   assert.match(html,/Refresh overtime to check the workflow again/);
   assert.match(html,/Preserve this request/);
-  assert.match(html,/value="2.5"/);
+  assert.match(html,/-hours"[^>]*value="2"/);
+  assert.match(html,/-minutes"[^>]*value="30"/);
   assert.doesNotMatch(html,/tt-ot-start|tt-ot-end|Overtime starts|Overtime ends/);
  }
 });
@@ -161,7 +162,7 @@ const dispatchFilingAction=new FilingAsyncFunction('name','button','state','rend
  'timeTrackerOtFilingAvailability','switch(name){'+filingApp.slice(filingOpenStart,filingOpenEnd)+'}');
 const dispatchFilingSubmit=new FilingAsyncFunction('event','state','timeTrackerOtFilingAvailability',
  'timeTracker','root','render','toast','notice','loadTimeTracker','timeTrackerOtWeekOffsetForDate',
- filingApp.slice(filingSubmitStart,filingSubmitEnd));
+ 'timeTrackerOtFormMinutes',filingApp.slice(filingSubmitStart,filingSubmitEnd));
 function filingState(accessOverride=access){
  return {view:'board',tab:'attendance',ttView:'ot',ttBusy:false,boardId:'board',
   ttAttendance:{status:'VERIFIED_READ',access:accessOverride,active:{id:'active-session'}},
@@ -218,10 +219,10 @@ function filingSubmitHarness(formId,{fail=false,accessOverride=access,busy=false
  const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
  const yesterday=new Date(Date.parse(today+'T00:00:00Z')-86400000).toISOString().slice(0,10);
  const values={
-  '#tt-ot-date':today,'#tt-ot-duration-hours':'2.5',
+  '#tt-ot-date':today,'#tt-ot-duration-hours':'2','#tt-ot-duration-minutes':'30',
    '#tt-ot-reason':'Emergency maintenance',
    '#tt-ot-manual-employee':'worker-1','#tt-ot-manual-date':yesterday,
-   '#tt-ot-manual-duration-hours':'2.5','#tt-ot-manual-reason':'Historical maintenance'
+   '#tt-ot-manual-duration-hours':'2','#tt-ot-manual-duration-minutes':'30','#tt-ot-manual-reason':'Historical maintenance'
  };
  const state=filingState(accessOverride);
  state.ttBusy=busy;state.ttOtModalOpen=formId==='tt-ot-form'?true:'manual';
@@ -244,7 +245,7 @@ function filingSubmitHarness(formId,{fail=false,accessOverride=access,busy=false
 }
 async function dispatchAndFlush(h){
  await dispatchFilingSubmit(h.event,h.state,timeTrackerOtFilingAvailability,
-  h.timeTracker,h.root,h.render,h.toast,h.notice,h.loadTimeTracker,()=>0);
+  h.timeTracker,h.root,h.render,h.toast,h.notice,h.loadTimeTracker,()=>0,timeTrackerOtFormMinutes);
  for(let i=0;i<12;i++)await Promise.resolve();
 }
 test('actual employee and manual form-submit handlers send duration payloads and verify completion',async()=>{
@@ -281,10 +282,10 @@ test('duplicate submit during an in-flight request sends only one overtime RPC',
  const submitDelay=new Promise(resolve=>{release=resolve;});
  const h=filingSubmitHarness('tt-ot-form',{submitDelay});
  await dispatchFilingSubmit(h.event,h.state,timeTrackerOtFilingAvailability,
-  h.timeTracker,h.root,h.render,h.toast,h.notice,h.loadTimeTracker,()=>0);
+  h.timeTracker,h.root,h.render,h.toast,h.notice,h.loadTimeTracker,()=>0,timeTrackerOtFormMinutes);
  assert.equal(h.state.ttBusy,true);
  await dispatchFilingSubmit(h.event,h.state,timeTrackerOtFilingAvailability,
-  h.timeTracker,h.root,h.render,h.toast,h.notice,h.loadTimeTracker,()=>0);
+  h.timeTracker,h.root,h.render,h.toast,h.notice,h.loadTimeTracker,()=>0,timeTrackerOtFormMinutes);
  assert.equal(h.calls.filter(call=>call[0]==='employee').length,1);
  assert.ok(h.calls.some(call=>call[0]==='toast'&&String(call[1]).includes('finishing another operation')));
  release();

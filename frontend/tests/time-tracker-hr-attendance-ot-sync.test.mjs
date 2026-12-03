@@ -165,3 +165,39 @@ test('TimeTracker OT/attendance migrations never match multi-line source text (C
  assert.doesNotMatch(interval,/File OT before the regular shift ends|Ambiguous attendance/);
  assert.match(interval,/tt_ot_interval_conflicts/);
 });
+
+test('OT requests: exact minutes, edit by filer/admin and delete by System Admin/HR',async()=>{
+ const ot=await import('../time-tracker-overtime.js');
+ const form=vals=>({querySelector:s=>({value:vals[s]??''})});
+ assert.equal(ot.timeTrackerOtFormMinutes(form({'#p-hours':'6','#p-minutes':'30'}),'p'),390);
+ assert.equal(ot.timeTrackerOtFormMinutes(form({'#p-hours':'8','#p-minutes':'0'}),'p'),480);
+ assert.equal(ot.timeTrackerOtFormMinutes(form({'#p-hours':'8','#p-minutes':'1'}),'p'),null);
+ assert.equal(ot.timeTrackerOtFormMinutes(form({'#p-hours':'0','#p-minutes':'1'}),'p'),1);
+ assert.equal(ot.timeTrackerOtFormMinutes(form({'#p-hours':'1','#p-minutes':'60'}),'p'),null);
+ assert.equal(ot.validateOvertimeRequestEdit({durationMinutes:390,reason:'Corrected overtime reason'}).valid,true);
+ assert.equal(ot.validateOvertimeRequestEdit({durationMinutes:390,reason:'short'}).valid,false);
+ const base={id:'r1',name:'Darril',date:'2026-12-02',status:'Approved',durationMinutes:240,task:'Original reason text',
+  decidedAt:'2026-12-02T10:00:00Z',canEditDecision:true};
+ const access={otContractActive:true,durationOtContractActive:true};
+ const html=ot.renderTimeTrackerOvertime({requests:[{...base,canEditRequest:true,canDeleteRequest:true}],access,
+  now:new Date('2026-12-03T04:00:00Z')});
+ assert.match(html,/data-action="tt-ot-edit-request"/);
+ assert.match(html,/data-action="tt-ot-delete"/);
+ assert.match(html,/>Change decision</);
+ const none=ot.renderTimeTrackerOvertime({requests:[base],access,now:new Date('2026-12-03T04:00:00Z')});
+ assert.doesNotMatch(none,/tt-ot-edit-request|tt-ot-delete/);
+ const modal=ot.renderTimeTrackerOvertime({requests:[{...base,canEditRequest:true}],access,modalOpen:'edit',
+  form:{requestId:'r1',durationMinutes:390,reason:'Corrected overtime reason'},now:new Date('2026-12-03T04:00:00Z')});
+ assert.match(modal,/id="tt-ot-edit-form" data-request-id="r1"/);
+ assert.match(modal,/id="tt-ot-edit-duration-hours"[^>]*value="6"/);
+ assert.match(modal,/id="tt-ot-edit-duration-minutes"[^>]*value="30"/);
+ assert.match(modal,/Corrected overtime reason/);
+ assert.match(modal,/previous overtime is removed and the new overtime is applied/);
+ const sql=readFileSync('supabase/migrations/20261203160000_cp_tt_ot_edit_delete_exact_minutes.sql','utf8');
+ assert.match(sql,/CHECK \(duration_minutes BETWEEN 1 AND 480\)/);
+ assert.match(sql,/v_req\.status='Submitted' AND v_req\.submitted_by=v_actor/);
+ assert.match(sql,/'revoke',false\);[\s\S]*UPDATE public\.timetracker_ot_requests SET duration_minutes=p_duration_minutes[\s\S]*'grant',true\);/);
+ assert.match(sql,/SET status='Withdrawn',decided_by=v_actor/);
+ assert.match(sql,/'edited','deleted'/);
+ for(const m of sql.matchAll(/old:='((?:[^']|'')*)'/g))assert.doesNotMatch(m[1],/\n/);
+});

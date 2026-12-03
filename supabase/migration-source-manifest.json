@@ -2765,6 +2765,13 @@
       "file": "20261203150000_cp_tt_admin_ot_no_cutoff.sql",
       "bytes": 6996,
       "sha256": "8650da1bedf73595bf26dcf206b75220c5f08648d4edb89748ce746435fe9f5e"
+    },
+    {
+      "version": "20261203160000",
+      "name": "cp_tt_ot_edit_delete_exact_minutes",
+      "file": "20261203160000_cp_tt_ot_edit_delete_exact_minutes.sql",
+      "bytes": 23940,
+      "sha256": "41c94613a3279142c11673479152ae1b00d227aaffaf9d70b591604475c647fc"
     }
   ],
   "applied_only": [

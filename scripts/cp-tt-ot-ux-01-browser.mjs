@@ -69,7 +69,7 @@ try{
  await page.locator('#tt-ot-reason').fill('Emergency maintenance work');
  assert.equal(await page.locator('[data-tt-ot-reason-count]').textContent(),'26 / 500');
  await hours.fill('0.25');
- assert.match(await hours.evaluate(node=>node.validationMessage),/0.5 to 6 hours/);
+ assert.match(await hours.evaluate(node=>node.validationMessage),/1 minute to 8 hours/);
  await hours.fill('2');
  await page.locator('#tt-ot-reason').fill('Short');
  assert.match(await page.locator('#tt-ot-reason').evaluate(node=>node.validationMessage),/at least 10 characters/);
