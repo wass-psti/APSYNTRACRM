@@ -237,7 +237,7 @@ import {applyTimeTrackerOverviewFilters,filterTimeTrackerOverviewRows,syncTimeTr
 import {applyTimeTrackerLogSearch,filterTimeTrackerLogRows,timeTrackerLogCsv,timeTrackerLogRowsForSnapshot,retainTimeTrackerLogDetailIds,TT_LOG_DEFAULT_FILTERS,startTimeTrackerLogColumnResize} from './time-tracker-log.js';
 import {filterTimeTrackerReportRows,applyTimeTrackerReportSearch,TT_REPORT_DEFAULT_FILTERS} from './time-tracker-reports.js';
 import {timeTrackerCalendarMonth,shiftTimeTrackerCalendarMonth} from './time-tracker-calendar.js';
-import {TT_OT_DEFAULT_FILTERS,TT_OT_WRITES_ACCEPTED,TT_OT_MAX_WEEK_OFFSET,timeTrackerOtWeek,timeTrackerOtWeekOffsetForDate,updateTimeTrackerOvertimePreview,updateTimeTrackerManualOtPreview,timeTrackerOtFilingAvailability} from './time-tracker-overtime.js';
+import {TT_OT_DEFAULT_FILTERS,TT_OT_WRITES_ACCEPTED,TT_OT_MAX_WEEK_OFFSET,timeTrackerOtWeek,timeTrackerOtWeekOffsetForDate,updateTimeTrackerOvertimePreview,updateTimeTrackerManualOtPreview,timeTrackerOtFilingAvailability,timeTrackerOtFormMinutes,validateOvertimeRequestEdit} from './time-tracker-overtime.js';
 import {timeTrackerMyHoursWeek} from './time-tracker-my-hours.js';
 import {timeTrackerTeamCsv,TT_TEAM_ROLES} from './time-tracker-team.js';
 import {probeTimeTrackerMonitor} from './time-tracker-monitor.js';
@@ -12562,6 +12562,37 @@ async function action(name,button){
   }finally{state.ttBusy=false;render();}
   break;
  }
+ case 'tt-ot-edit-request':{
+  if(!TT_OT_WRITES_ACCEPTED||state.ttBusy||state.view!=='board'||state.tab!=='attendance'||
+     state.ttView!=='ot'||state.ttAttendance?.status!=='VERIFIED_READ')return;
+  const request=state.ttAttendance.otRequests?.find(row=>row.id===button.dataset.id);
+  if(state.ttAttendance.access?.otContractActive!==true||request?.canEditRequest!==true){
+   toast('This overtime request can no longer be edited. Refresh overtime and try again.',true);return;
+  }
+  state.ttOtDraft={requestId:request.id,durationMinutes:request.durationMinutes,reason:request.task};
+  state.ttOtModalOpen='edit';render();
+  root.querySelector('#tt-ot-edit-duration-hours')?.focus();
+  break;
+ }
+ case 'tt-ot-delete':{
+  if(!TT_OT_WRITES_ACCEPTED||state.ttBusy||state.view!=='board'||state.tab!=='attendance'||
+     state.ttView!=='ot'||state.ttAttendance?.status!=='VERIFIED_READ')return;
+  const request=state.ttAttendance.otRequests?.find(row=>row.id===button.dataset.id);
+  if(state.ttAttendance.access?.otContractActive!==true||request?.canDeleteRequest!==true){
+   toast('This overtime request can no longer be deleted. Refresh overtime and try again.',true);return;
+  }
+  const note=request.status==='Approved'?
+   ' It is approved: the overtime will be removed from the employee’s attendance log (an active session returns to the 9-hour clock-out).':'';
+  if(!confirm('Delete this '+(request.status==='Submitted'?'pending':request.status.toLowerCase())+' overtime request for '+request.name+'?'+note+' The deletion is audited.'))return;
+  state.ttBusy=true;render();
+  try{
+   await timeTracker.deleteOvertimeRequest(state.boardId,request.id);
+   await loadTimeTracker();
+   toast('Overtime request deleted.');
+  }catch(error){notice(error);}
+  finally{state.ttBusy=false;render();}
+  break;
+ }
  case 'tt-ot-edit':{
   if(!TT_OT_WRITES_ACCEPTED||state.ttBusy||state.view!=='board'||
      state.tab!=='attendance'||state.ttView!=='ot'||
@@ -12575,8 +12606,8 @@ async function action(name,button){
   }
   const decision=request.status==='Approved'?'Rejected':'Approved';
   const note=decision==='Rejected'?
-   ' This removes the approval entitlement. Completed attendance timestamps are not changed.':
-   ' Existing approval deadlines and attendance eligibility still apply.';
+   ' The approved overtime is removed: a completed log is deducted and an active session returns to the 9-hour clock-out.':
+   ' The overtime is added to the employee’s attendance log for that date.';
   if(!confirm('Change overtime status: '+request.status+' to '+decision+'?'+note+' This correction will be audited.'))return;
   state.ttBusy=true;render();
   try{
@@ -16015,6 +16046,24 @@ root.addEventListener('submit',event=>{
   }catch(error){toast(error.message,true);}
   return;
  }
+ if(event.target.id==='tt-ot-edit-form'){
+  event.preventDefault();
+  if(state.view!=='board'||state.tab!=='attendance'||state.ttView!=='ot'||state.ttBusy||
+     state.ttOtModalOpen!=='edit'||state.ttAttendance?.status!=='VERIFIED_READ')return;
+  const requestId=event.target.dataset.requestId;
+  const draft={durationMinutes:timeTrackerOtFormMinutes(event.target,'tt-ot-edit-duration'),
+   reason:root.querySelector('#tt-ot-edit-reason')?.value||''};
+  const check=validateOvertimeRequestEdit(draft);
+  if(!check.valid){toast(check.message,true);return;}
+  state.ttOtDraft={requestId,...draft};state.ttBusy=true;render();
+  Promise.resolve(timeTracker.editOvertimeRequest(state.boardId,requestId,draft))
+   .then(async()=>{
+    state.ttOtModalOpen=false;state.ttOtDraft={};
+    await loadTimeTracker();
+    toast('Overtime request updated.');
+   }).catch(notice).finally(()=>{state.ttBusy=false;render();});
+  return;
+ }
  if(event.target.id==='tt-ot-manual-form'){
   event.preventDefault();
   const access=state.ttAttendance?.access;
@@ -16027,7 +16076,7 @@ root.addEventListener('submit',event=>{
   const draft={
    employeeId:root.querySelector('#tt-ot-manual-employee')?.value||'',
    date:root.querySelector('#tt-ot-manual-date')?.value||'',
-   durationMinutes:(()=>{const value=Number(root.querySelector('#tt-ot-manual-duration-hours')?.value);const minutes=value*60;return Number.isInteger(minutes)?minutes:null;})(),
+   durationMinutes:timeTrackerOtFormMinutes(root,'tt-ot-manual-duration'),
    reason:root.querySelector('#tt-ot-manual-reason')?.value||''
   };
   let weekOffset;
@@ -16061,7 +16110,7 @@ root.addEventListener('submit',event=>{
   }
   const draft={
    date:root.querySelector('#tt-ot-date')?.value||'',
-   durationMinutes:(()=>{const value=Number(root.querySelector('#tt-ot-duration-hours')?.value);const minutes=value*60;return Number.isInteger(minutes)?minutes:null;})(),
+   durationMinutes:timeTrackerOtFormMinutes(root,'tt-ot-duration'),
    reason:root.querySelector('#tt-ot-reason')?.value||''
   };
   if(intern)draft.recordId=recordId;
@@ -16233,14 +16282,17 @@ root.addEventListener('input',event=>{
   state.ttOtDraft={
    employeeId:manualOvertimeForm.querySelector('#tt-ot-manual-employee')?.value||'',
    date:manualOvertimeForm.querySelector('#tt-ot-manual-date')?.value||'',
-   durationMinutes:(()=>{
-    const value=Number(manualOvertimeForm.querySelector('#tt-ot-manual-duration-hours')?.value);
-    const minutes=value*60;
-    return Number.isInteger(minutes)?minutes:null;
-   })(),
+   durationMinutes:timeTrackerOtFormMinutes(manualOvertimeForm,'tt-ot-manual-duration'),
    reason:manualOvertimeForm.querySelector('#tt-ot-manual-reason')?.value||''
   };
   updateTimeTrackerManualOtPreview(manualOvertimeForm);return;
+ }
+ const editOvertimeForm=event.target.closest?.('#tt-ot-edit-form');
+ if(editOvertimeForm&&state.ttOtModalOpen==='edit'&&!state.ttBusy){
+  state.ttOtDraft={requestId:state.ttOtDraft?.requestId,
+   durationMinutes:timeTrackerOtFormMinutes(editOvertimeForm,'tt-ot-edit-duration'),
+   reason:editOvertimeForm.querySelector('#tt-ot-edit-reason')?.value??''};
+  updateTimeTrackerManualOtPreview(editOvertimeForm);return;
  }
  const overtimeForm=event.target.closest?.('#tt-ot-form');
  if(overtimeForm&&state.view==='board'&&state.tab==='attendance'&&
@@ -16248,11 +16300,7 @@ root.addEventListener('input',event=>{
   state.ttOtDraft={
    date:overtimeForm.querySelector('#tt-ot-date')?.value||'',
    recordId:overtimeForm.elements.recordId?.value||'',
-   durationMinutes:(()=>{
-    const value=Number(overtimeForm.querySelector('#tt-ot-duration-hours')?.value);
-    const minutes=value*60;
-    return Number.isInteger(minutes)?minutes:null;
-   })(),
+   durationMinutes:timeTrackerOtFormMinutes(overtimeForm,'tt-ot-duration'),
    reason:overtimeForm.querySelector('#tt-ot-reason')?.value||''
   };
   updateTimeTrackerOvertimePreview(overtimeForm);
