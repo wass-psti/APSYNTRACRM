@@ -50,6 +50,10 @@ const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
 const globalSearch = readFileSync(new URL("../global-search.js", import.meta.url), "utf8");
 const dashboardCss = readFileSync(new URL("../frt-reference-dashboard.css", import.meta.url), "utf8");
 const styleBundle = readFileSync(new URL("../apsyntra-styles.bundle.css", import.meta.url), "utf8");
+const scopeDocument = readFileSync(
+  new URL("../../docs/CP-FT-NAV-01A-ROUTE-AWARE-NAVIGATION.md", import.meta.url),
+  "utf8",
+);
 
 test("Fund Tracker route round-trips view, company, filters, date range and pagination", () => {
   const href = fundTrackerApplicationHref({
@@ -235,6 +239,25 @@ test("global command palette accepts additional workspace navigation commands wi
     "Filter Pending Approval",
     "Switch company:",
   ]) assert.ok(app.includes(command), command);
+});
+
+test("unsupported reference-only navigation features are explicitly deferred without new operations", () => {
+  for (const item of [
+    "role-perspective and requestor filters",
+    "sortable columns",
+    "row checkboxes and bulk-action bar",
+    "progressive server-side “Load More 50”",
+    "general request attachment upload, preview and download-all",
+    "permanent archive deletion",
+    "bulk mark-all-read and clear-all notification actions",
+    "mobile card-based request-list conversion",
+    "date presets and OPEX-specific date-range queries",
+    "auto-refresh",
+    "anomaly and budget-variance alerts",
+    "bulk liquidation reminders",
+  ]) assert.ok(scopeDocument.includes(item), item);
+  assert.match(scopeDocument, /This release adds no placeholder controls or backend operations/);
+  assert.match(scopeDocument, /client-side in 25-row pages/);
 });
 
 test("responsive navigation styles and generated stylesheet include the new controls", () => {

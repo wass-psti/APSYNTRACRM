@@ -47,9 +47,15 @@ The parser validates route values, and the company remains subject to the existi
 
 ## Explicitly deferred
 
-No nonfunctional placeholder or new backend operation was added for Bulk Import, general request attachments or attachment preview, Repeat Request, full request editing, request deletion, batch approval/archive/liquidation, sortable register columns, multi-select rows and bulk-action bars, role-perspective or requestor filters, general financial export, saved OPEX views, category transaction drilldown, department OPEX allocation, or company-wide expenditure distribution.
+The following reference-only features remain deferred because the current signed FRT contracts do not expose the required data or operations. This release adds no placeholder controls or backend operations for them:
 
-The current safe list contract returns a bounded projection. Pagination is client-side over that returned projection; this change does not claim to add server-side pagination or retrieve records outside the existing response.
+- **Register and workflow:** Bulk Import; role-perspective and requestor filters; sortable columns; row checkboxes and bulk-action bar; progressive server-side “Load More 50”; general request attachment upload, preview and download-all; Repeat Request; full request editing; request deletion; permanent archive deletion; batch approval, archive or liquidation; and overdue-liquidation KPI drilldown.
+- **Shell and notifications:** system-health/payee-storage status indicator; bulk mark-all-read and clear-all notification actions; mobile card-based request-list conversion; and secondary-toolbar collapse into a More menu.
+- **OPEX analytics:** date presets and OPEX-specific date-range queries; auto-refresh; saved views; general financial and OPEX CSV/Excel/PDF exports; anomaly and budget-variance alerts; category transaction drilldown; department allocation; company-wide expenditure distribution; and bulk liquidation reminders.
+
+The existing signed Activity Log, notification read view, archive listing/restore, company profile editor, comments/discussion, voucher and liquidation interfaces remain existing application operations. Their behavior is not replaced or expanded by this navigation change.
+
+The current safe list contract returns a bounded projection. Pagination is client-side in 25-row pages over that returned projection; this change does not claim to add server-side pagination or retrieve records outside the existing response.
 
 Aggregate-only OPEX values remain informational when the current data contract cannot identify the underlying records. They are not given fabricated drilldown destinations.
 
