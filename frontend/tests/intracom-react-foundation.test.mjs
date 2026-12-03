@@ -246,3 +246,84 @@ test("mount failures release the host and preserve the existing retry message", 
   assert.equal(container.dataset.icErrorStage, "react-host");
   assert.match(container.textContent, /Retry INTRACOM/);
 });
+
+function makeDomContainer() {
+  function makeNode(tagName) {
+    return {
+      tagName,
+      children: [],
+      attributes: {},
+      dataset: {},
+      handlers: {},
+      _textContent: "",
+      setAttribute(name, value) {
+        this.attributes[name] = value;
+      },
+      addEventListener(name, handler) {
+        this.handlers[name] = handler;
+      },
+      append(...nodes) {
+        this.children.push(...nodes);
+      },
+      get textContent() {
+        if (this._textContent) return this._textContent;
+        return this.children.map((child) => child.textContent).join(" ");
+      },
+      set textContent(value) {
+        this._textContent = String(value);
+        this.children = [];
+      },
+    };
+  }
+
+  const container = makeNode("div");
+  container.isConnected = true;
+  container.ownerDocument = { createElement: makeNode };
+  container.replaceChildren = (...nodes) => {
+    container._textContent = "";
+    container.children = nodes;
+  };
+  return container;
+}
+
+test("a failed host mount exposes retry and a later attempt recovers", async () => {
+  const container = makeDomContainer();
+  const auth = makeAuth("retry-user");
+  let attempts = 0;
+  const sync = createIntracomHostSync({
+    native: false,
+    load: async () => ({ mountIntracom() {} }),
+    mount: async ({ container: target }) => {
+      attempts += 1;
+      if (attempts === 1) throw new Error("temporary mount failure");
+      target.textContent = "Recovered after retry";
+      return { ready: Promise.resolve(true), dispose() {} };
+    },
+  });
+
+  const originalConsoleError = console.error;
+  console.error = () => {};
+  try {
+    assert.equal(
+      await sync({
+        container,
+        auth,
+        userId: "retry-user",
+        workspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
+      }),
+      false,
+    );
+    assert.equal(container.dataset.icErrorStage, "react-host");
+
+    const retryButton = container.children[0].children[1];
+    assert.equal(retryButton.attributes["data-ic-retry"], "");
+    retryButton.handlers.click();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.equal(attempts, 2);
+    assert.equal(container.textContent, "Recovered after retry");
+    assert.equal(container.dataset.icErrorStage, undefined);
+  } finally {
+    console.error = originalConsoleError;
+  }
+});
