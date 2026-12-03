@@ -21,12 +21,12 @@ await build({
     outDir: output,
     emptyOutDir: true,
     cssCodeSplit: false,
-    minify: "esbuild",
+    minify: "oxc",
     sourcemap: false,
     target: "es2022",
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        inlineDynamicImports: true,
+        codeSplitting: false,
       },
     },
   },
@@ -40,11 +40,11 @@ const stylesheet = readFileSync(stylesheetPath, "utf8");
 assert.match(bundle, /mountIntracomReactHost/);
 assert.doesNotMatch(
   bundle,
-  /\b(?:from|import)\s*["'](?:react|react-dom|scheduler)(?:\/[^"']*)?["']/,
+  /\\b(?:from|import)\\s*["'](?:react|react-dom|scheduler)(?:\\/[^"']*)?["']/,
   "The production bundle must not contain unresolved React imports.",
 );
-assert.match(stylesheet, /\.ic-react-root/);
-assert.match(stylesheet, /\.ic-ui-button/);
+assert.match(stylesheet, /\\.ic-react-root/);
+assert.match(stylesheet, /\\.ic-ui-button/);
 
 console.log(
   JSON.stringify({
@@ -53,5 +53,7 @@ console.log(
     bundleBytes: Buffer.byteLength(bundle),
     stylesheetBytes: Buffer.byteLength(stylesheet),
     externalReactImports: false,
+    minifier: "oxc",
+    codeSplitting: false,
   }),
 );
