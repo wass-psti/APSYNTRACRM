@@ -19,7 +19,7 @@ test('Philippine times display hh:mm AM/PM at midnight, noon and evening',()=>{
  assert.equal(formatTimeTrackerShortDateTime('2026-11-20T10:05:00Z'),'Nov 20, 06:05 PM');
  assert.equal(formatTimeTrackerClock('invalid'),'—');
 });
-test('wall clock format remains reversible while OT filing derives requested hours from interval times',()=>{
+test('wall clock format remains reversible while OT filing uses requested hours directly',()=>{
  for(const [raw,shown] of [['00:00','12:00 AM'],['12:00','12:00 PM'],['18:05','06:05 PM']]){
   assert.equal(formatTimeTrackerWallClock(raw),shown);
   assert.equal(parseTimeTrackerClockInput(shown),raw);
@@ -27,11 +27,11 @@ test('wall clock format remains reversible while OT filing derives requested hou
  assert.throws(()=>parseTimeTrackerClockInput('25:12'));
  assert.throws(()=>parseTimeTrackerClockInput('13:00 PM'));
  const html=renderTimeTrackerOvertime({modalOpen:true,now:new Date('2026-11-20T04:00:00Z'),
-  requests:[{id:'ot',name:'Employee',date:'2026-11-20',status:'Submitted',start:'18:00',end:'20:00',durationMinutes:120,task:'Job'}]});
+  requests:[{id:'ot',name:'Employee',date:'2026-11-20',status:'Submitted',durationMinutes:120,task:'Job'}]});
  assert.match(html,/id="tt-ot-duration-hours" name="durationHours" type="number"/);
  assert.match(html,/min="0\.5" max="6" step="0\.5"/);
  assert.match(html,/>2h<\/strong>/);
- assert.match(html,/id="tt-ot-start" type="time" required/);assert.match(html,/id="tt-ot-end" type="time" required/);
+ assert.doesNotMatch(html,/tt-ot-start|tt-ot-end|Overtime starts|Overtime ends/);
  assert.doesNotMatch(html,/06:00 PM|08:00 PM|18:00|20:00/);
 });
 test('admin date-time display is 12-hour and converts to same server instant',()=>{

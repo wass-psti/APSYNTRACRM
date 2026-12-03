@@ -57,19 +57,19 @@ try{
  await dialog.waitFor({state:'visible'});
  const desktop=await dialog.boundingBox();
  assert.ok(desktop&&desktop.width<=680.5,'desktop dialog must stay within the 680px design width');
- assert.equal(await page.locator('#tt-ot-start').getAttribute('type'),'time');
- assert.equal(await page.locator('#tt-ot-end').getAttribute('type'),'time');
+ assert.equal(await page.locator('#tt-ot-start,#tt-ot-end').count(),0,
+  'duration-only filing must not render overtime start/end controls');
  assert.equal(await page.locator('#tt-ot-date').getAttribute('min'),'2026-10-03');
  assert.equal(await page.locator('#tt-ot-date').getAttribute('max'),'2026-11-09');
- await page.locator('#tt-ot-start').fill('18:00');
- await page.locator('#tt-ot-end').fill('20:00');
+ const hours=page.locator('#tt-ot-duration-hours');
+ await hours.fill('2');
  assert.equal(await page.locator('[data-tt-ot-duration-value]').textContent(),'2 hr 00 min');
  assert.equal(await page.locator('[data-tt-ot-duration-progress]').getAttribute('value'),'120');
  await page.locator('#tt-ot-reason').fill('Emergency maintenance work');
  assert.equal(await page.locator('[data-tt-ot-reason-count]').textContent(),'26 / 500');
- await page.locator('#tt-ot-end').fill('18:15');
- assert.match(await page.locator('#tt-ot-end').evaluate(node=>node.validationMessage),/30 minutes and 6 hours/);
- await page.locator('#tt-ot-end').fill('20:00');
+ await hours.fill('0.25');
+ assert.match(await hours.evaluate(node=>node.validationMessage),/0.5 to 6 hours/);
+ await hours.fill('2');
  await page.locator('#tt-ot-reason').fill('Short');
  assert.match(await page.locator('#tt-ot-reason').evaluate(node=>node.validationMessage),/at least 10 characters/);
  await page.locator('#tt-ot-reason').fill('Emergency maintenance work');
