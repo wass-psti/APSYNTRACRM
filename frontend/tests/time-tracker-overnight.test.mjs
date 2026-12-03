@@ -7,15 +7,21 @@ test('cross-midnight duration is computed over the next calendar day',()=>{
  assert.equal(overtimeDurationMinutes('18:00','01:00'),null);
  assert.equal(overtimeDurationMinutes('22:00','22:00'),null);
 });
-test('employee overnight request keeps the original work date and requires elapsed end for yesterday',()=>{
- const r=validateDurationOvertimeDraft({date:'2026-11-01',start:'22:00',end:'02:00',reason:'Additional planned inspection work'},now);
- assert.equal(r.valid,true);assert.equal(r.date,'2026-11-01');assert.equal(r.durationMinutes,240);
- assert.equal(r.startAt,'2026-11-01T14:00:00.000Z');
- assert.equal(validateDurationOvertimeDraft({date:'2026-11-01',durationMinutes:240,reason:'Additional planned inspection work'},now).valid,false);assert.equal(r.endAt,'2026-11-01T18:00:00.000Z');
- assert.equal(validateDurationOvertimeDraft({date:'2026-11-01',start:'22:00',end:'02:00',reason:'Additional planned inspection work'},new Date('2026-11-01T17:00:00Z')).valid,false);
+test('employee overnight request keeps today as the selected Philippine work date using duration only',()=>{
+ const r=validateDurationOvertimeDraft({date:'2026-11-02',durationMinutes:240,
+  reason:'Additional planned inspection work'},now);
+ assert.equal(r.valid,true);
+ assert.equal(r.date,'2026-11-02');
+ assert.equal(r.durationMinutes,240);
+ assert.equal(validateDurationOvertimeDraft({date:'2026-11-01',durationMinutes:240,
+  reason:'Additional planned inspection work'},now).valid,false);
 });
-test('administrative overnight entry accepts completed historical intervals',()=>{
+
+test('administrative overnight entry keeps the selected date using duration only',()=>{
  const directory=[{id:worker,status:'active'}];
- const r=validateManualDurationOvertimeDraft({employeeId:worker,date:'2026-11-01',start:'22:00',end:'02:00',reason:'Emergency preparation overtime entered by an administrator'},directory,now);
- assert.equal(r.valid,true);assert.equal(r.durationMinutes,240);assert.equal(r.date,'2026-11-01');
+ const r=validateManualDurationOvertimeDraft({employeeId:worker,date:'2026-11-01',
+  durationMinutes:240,reason:'Emergency preparation overtime entered by an administrator'},directory,now);
+ assert.equal(r.valid,true);
+ assert.equal(r.durationMinutes,240);
+ assert.equal(r.date,'2026-11-01');
 });

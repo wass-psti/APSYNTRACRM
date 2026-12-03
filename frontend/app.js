@@ -16007,8 +16007,6 @@ root.addEventListener('submit',event=>{
   const draft={
    employeeId:root.querySelector('#tt-ot-manual-employee')?.value||'',
    date:root.querySelector('#tt-ot-manual-date')?.value||'',
-   start:root.querySelector('#tt-ot-manual-start')?.value||'',
-   end:root.querySelector('#tt-ot-manual-end')?.value||'',
    durationMinutes:(()=>{const value=Number(root.querySelector('#tt-ot-manual-duration-hours')?.value);const minutes=value*60;return Number.isInteger(minutes)?minutes:null;})(),
    reason:root.querySelector('#tt-ot-manual-reason')?.value||''
   };
@@ -16043,8 +16041,6 @@ root.addEventListener('submit',event=>{
   }
   const draft={
    date:root.querySelector('#tt-ot-date')?.value||'',
-   start:root.querySelector('#tt-ot-start')?.value||'',
-   end:root.querySelector('#tt-ot-end')?.value||'',
    durationMinutes:(()=>{const value=Number(root.querySelector('#tt-ot-duration-hours')?.value);const minutes=value*60;return Number.isInteger(minutes)?minutes:null;})(),
    reason:root.querySelector('#tt-ot-reason')?.value||''
   };
@@ -16217,8 +16213,6 @@ root.addEventListener('input',event=>{
   state.ttOtDraft={
    employeeId:manualOvertimeForm.querySelector('#tt-ot-manual-employee')?.value||'',
    date:manualOvertimeForm.querySelector('#tt-ot-manual-date')?.value||'',
-   start:manualOvertimeForm.querySelector('#tt-ot-manual-start')?.value||'',
-   end:manualOvertimeForm.querySelector('#tt-ot-manual-end')?.value||'',
    durationMinutes:(()=>{
     const value=Number(manualOvertimeForm.querySelector('#tt-ot-manual-duration-hours')?.value);
     const minutes=value*60;
@@ -16233,8 +16227,6 @@ root.addEventListener('input',event=>{
     state.ttView==='ot'&&state.ttOtModalOpen&&!state.ttBusy){
   state.ttOtDraft={
    date:overtimeForm.querySelector('#tt-ot-date')?.value||'',
-   start:overtimeForm.querySelector('#tt-ot-start')?.value||'',
-   end:overtimeForm.querySelector('#tt-ot-end')?.value||'',
    recordId:overtimeForm.elements.recordId?.value||'',
    durationMinutes:(()=>{
     const value=Number(overtimeForm.querySelector('#tt-ot-duration-hours')?.value);

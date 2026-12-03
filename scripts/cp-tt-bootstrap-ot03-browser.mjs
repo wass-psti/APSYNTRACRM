@@ -90,9 +90,9 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   await workerPage.evaluate(userId=>window.renderDurationForm({
    userId,otContractActive:true,durationOtContractActive:true,moduleRole:'Employee'
   }),worker.id);
-  await workerPage.locator('#tt-ot-date').fill(overnightDate);
-  await workerPage.locator('#tt-ot-start').fill('22:00');
-  await workerPage.locator('#tt-ot-end').fill('02:00');
+  const employeeWorkDate=await workerPage.locator('#tt-ot-date').getAttribute('min');
+  await workerPage.locator('#tt-ot-date').fill(employeeWorkDate);
+  await workerPage.locator('#tt-ot-duration-hours').fill('4');
   await workerPage.evaluate(()=>window.updateDurationPreview(document.querySelector('#tt-ot-form')));
   assert.equal(await workerPage.locator('#tt-ot-duration-hours').inputValue(),'4',
    'Employee Requested overtime (hours) displays four hours across midnight');
@@ -100,11 +100,11 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   await adminPage.evaluate(({adminId,workerId})=>window.renderManualDurationForm({
    userId:adminId,otContractActive:true,durationOtContractActive:true,
    manualOtManager:true,moduleRole:'System Admin',
-   overviewDirectory:[{id:workerId,status:'active',name:'Worker'}]
+   overviewDirectory:[{id:workerId,status:'active',display_name:'Worker'}]
   }),{adminId:admin.id,workerId:worker2.id});
-  await adminPage.locator('#tt-ot-manual-date').fill(overnightDate);
-  await adminPage.locator('#tt-ot-manual-start').fill('22:00');
-  await adminPage.locator('#tt-ot-manual-end').fill('02:00');
+  const manualWorkDate=await adminPage.locator('#tt-ot-manual-date').getAttribute('max');
+  await adminPage.locator('#tt-ot-manual-date').fill(manualWorkDate);
+  await adminPage.locator('#tt-ot-manual-duration-hours').fill('4');
   await adminPage.evaluate(()=>window.updateManualDurationPreview(document.querySelector('#tt-ot-manual-form')));
   assert.equal(await adminPage.locator('#tt-ot-manual-duration-hours').inputValue(),'4',
    'Administrative Requested overtime (hours) displays four hours across midnight');
@@ -226,9 +226,8 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   }),{userId:worker.id});
   const hours=workerPage.locator('#tt-ot-duration-hours');
   assert.equal(await hours.count(),1);
-  assert.equal(await workerPage.locator('#tt-ot-start,#tt-ot-end').count(),2);
-  await workerPage.locator('#tt-ot-start').fill('22:00');
-  await workerPage.locator('#tt-ot-end').fill('02:00');
+  assert.equal(await workerPage.locator('#tt-ot-start,#tt-ot-end').count(),0);
+  await hours.fill('4');
   await workerPage.locator('#tt-ot-reason').fill('Additional engineering inspection work');
   await adminPage.evaluate(({workerId})=>window.renderManualDurationForm({
    userId:'platform-admin',moduleRole:'System Admin',manualOtManager:true,
@@ -236,9 +235,8 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
    overviewDirectory:[{id:workerId,status:'active',display_name:'Worker One'}]
   }),{workerId:worker.id});
   assert.equal(await adminPage.locator('#tt-ot-manual-duration-hours').count(),1);
-  assert.equal(await adminPage.locator('#tt-ot-manual-start,#tt-ot-manual-end').count(),2);
-  await adminPage.locator('#tt-ot-manual-start').fill('22:00');
-  await adminPage.locator('#tt-ot-manual-end').fill('02:00');
+  assert.equal(await adminPage.locator('#tt-ot-manual-start,#tt-ot-manual-end').count(),0);
+  await adminPage.locator('#tt-ot-manual-duration-hours').fill('4');
   await workerPage.evaluate(()=>window.updateDurationPreview(document.querySelector('#tt-ot-form')));
   await adminPage.evaluate(()=>window.updateManualDurationPreview(document.querySelector('#tt-ot-manual-form')));
   assert.equal(await hours.inputValue(),'4');
