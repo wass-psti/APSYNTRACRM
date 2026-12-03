@@ -2,7 +2,7 @@ import {renderRecoveryChoices} from './tradelink/draft-recovery-ui.js';
 import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller.js';
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js';
 import {syncFuelTrans} from './fueltrans-lazy.js';
-import {syncIntracom} from './intracom-host.js?v=cp-intracom-ui-01b-20261203';
+import {syncIntracom} from './intracom-host.js?v=cp-intracom-ui-02a-20261203';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP} from './intracom-route.js';
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01';
 import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-02a2';
