@@ -36,6 +36,26 @@ BEGIN
   RAISE EXCEPTION 'Existing active OT intervals overlap; reconcile records before enabling multiple intervals'
    USING ERRCODE='55000';
  END IF;
+
+ -- Duration-only requests have no timestamps. If one is already active beside
+ -- another active request for the same employee/work date, do not guess whether
+ -- their actual work periods overlap.
+ IF EXISTS (
+  SELECT 1
+  FROM public.timetracker_ot_requests a
+  JOIN public.timetracker_ot_requests b
+   ON b.workspace_id=a.workspace_id AND b.owner_id=a.owner_id
+   AND b.ot_date=a.ot_date AND b.id>a.id
+  WHERE a.status IN ('Submitted','Approved')
+   AND b.status IN ('Submitted','Approved')
+   AND (
+    (a.ot_policy IN ('duration-v1','manual-duration-v1') AND a.interval_start_at IS NULL)
+    OR (b.ot_policy IN ('duration-v1','manual-duration-v1') AND b.interval_start_at IS NULL)
+   )
+ ) THEN
+  RAISE EXCEPTION 'Existing duration-only and interval requests share an active employee work date; reconcile records before enabling multiple intervals'
+   USING ERRCODE='55000';
+ END IF;
 END;
 $preflight$;
 
