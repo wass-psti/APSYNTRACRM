@@ -45,9 +45,14 @@ CREATE FUNCTION public.timetracker_ot_decide_duration(uuid,uuid,text) RETURNS js
 LANGUAGE sql AS $$ SELECT '{}'::jsonb $$;
 CREATE FUNCTION public.timetracker_ot_snapshot(uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE AS $$
-DECLARE r record;
+DECLARE r record; rows jsonb:='[]'::jsonb;
 BEGIN
- SELECT * INTO r FROM public.timetracker_ot_requests LIMIT 1;
- RETURN jsonb_build_object('durationMinutes',r.duration_minutes,'otPolicy',r.ot_policy,'fixture',true);
+ -- Mirror the production response envelope and owner-scoped row projection.
+ FOR r IN SELECT * FROM public.timetracker_ot_requests q
+  WHERE q.workspace_id=$1 AND q.owner_id=auth.uid() ORDER BY q.id
+ LOOP
+  rows:=rows||jsonb_build_array(jsonb_build_object('id',r.id::text,'durationMinutes',r.duration_minutes,'otPolicy',r.ot_policy,'fixture',true));
+ END LOOP;
+ RETURN jsonb_build_object('rows',rows);
 END
 $$;

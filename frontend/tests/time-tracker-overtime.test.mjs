@@ -374,7 +374,7 @@ test('employee OT filing collects date, requested hours and reason only',()=>{
  assert.match(html,/min="0\.5" max="6" step="0\.5"/);
  assert.match(html,/min="2026-11-01"/);
  assert.match(html,/max="2026-11-09"/);
- assert.match(html,/id="tt-ot-start"/);assert.match(html,/id="tt-ot-end"/);
+ assert.match(html,/id="tt-ot-start" type="time" required/);assert.match(html,/id="tt-ot-end" type="time" required/);
  assert.match(html,/data-tt-ot-duration-progress/);
  assert.match(html,/authorized OT approval queue for System Admin, Admin, or HR review/);
  assert.match(html,/maxlength="500"/);
@@ -473,8 +473,8 @@ test('employee and administrative overtime preserve yesterday as the work date a
 test('employee submission sends a previous-day overnight interval to the signed interval RPC',async()=>{
  const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
  const yesterday=new Date(Date.parse(today+'T00:00:00Z')-86400000).toISOString().slice(0,10);
- const startAt=new Date(Date.parse(yesterday+'T22:00:00Z')-28800000).toISOString();
- const endAt=new Date(Date.parse(today+'T02:00:00Z')-28800000).toISOString();
+ const startAt=new Date(Date.parse(yesterday+'T20:00:00Z')-28800000).toISOString();
+ const endAt=new Date(Date.parse(today+'T00:00:00Z')-28800000).toISOString();
  const snapshot={mode:'ACTIVE',actorId:admin,workspaceId:workspace,
   scope:'OWN_OT_ONLY',bootstrapApprover:false,durationOtContract:'tt-duration-ot-1',
   durationOtHrApprover:false,rows:[]};
@@ -485,17 +485,17 @@ test('employee submission sends a previous-day overnight interval to the signed 
  const client=setup({role:'Employee',snapshot,rpcHandlers:{
   timetracker_ot_submit_interval:args=>(Object.assign(argsSeen,args),receipt)
  }});
- await client.submitOvertime(board,{date:yesterday,start:'22:00',end:'02:00',
+ await client.submitOvertime(board,{date:yesterday,start:'20:00',end:'00:00',
   reason:'Overnight maintenance and service completion'});
- assert.deepEqual(argsSeen,{p_board_id:board,p_date:yesterday,p_start_time:'22:00',
-  p_end_time:'02:00',p_reason:'Overnight maintenance and service completion'});
+ assert.deepEqual(argsSeen,{p_board_id:board,p_date:yesterday,p_start_time:'20:00',
+  p_end_time:'00:00',p_reason:'Overnight maintenance and service completion'});
 });
 
 test('administrative filing sends a previous-day overnight interval to the manual interval RPC',async()=>{
  const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
  const yesterday=new Date(Date.parse(today+'T00:00:00Z')-86400000).toISOString().slice(0,10);
- const startAt=new Date(Date.parse(yesterday+'T22:00:00Z')-28800000).toISOString();
- const endAt=new Date(Date.parse(today+'T02:00:00Z')-28800000).toISOString();
+ const startAt=new Date(Date.parse(yesterday+'T20:00:00Z')-28800000).toISOString();
+ const endAt=new Date(Date.parse(today+'T00:00:00Z')-28800000).toISOString();
  const snapshot={mode:'ACTIVE',actorId:admin,workspaceId:workspace,
   scope:'AUTHORIZED_WORKSPACE_TEAM',bootstrapApprover:false,manualOtManager:true,
   durationOtContract:'tt-duration-ot-1',durationOtApprover:true,durationOtHrApprover:false,rows:[]};
@@ -507,10 +507,10 @@ test('administrative filing sends a previous-day overnight interval to the manua
  const client=setup({role:'System Admin',snapshot,rpcHandlers:{
   timetracker_ot_submit_manual_interval:args=>(Object.assign(argsSeen,args),receipt)
  }});
- await client.submitManualOvertime(board,{employeeId:worker,date:yesterday,start:'22:00',end:'02:00',
+ await client.submitManualOvertime(board,{employeeId:worker,date:yesterday,start:'20:00',end:'00:00',
   reason:'Overnight maintenance and service completion'});
  assert.deepEqual(argsSeen,{p_board_id:board,p_owner_id:worker,p_date:yesterday,
-  p_start_time:'22:00',p_end_time:'02:00',
+  p_start_time:'20:00',p_end_time:'00:00',
   p_reason:'Overnight maintenance and service completion'});
 });
 test('signed duration contract renders hours-only filing and HR/System Admin review controls',()=>{
@@ -632,7 +632,7 @@ test('OT Edit is available only for signed finalized decisions, with no redundan
   const row={...rows[1],status,decidedAt,canEditDecision:true};
   const html=renderTimeTrackerOvertime({requests:[row],access,now});
   assert.match(html,/data-action="tt-ot-edit"/);
-
+  assert.match(html,/<span>Filed by<\/span><span>Approved \/ Rejected by<\/span>/);assert.doesNotMatch(html,/<summary>View<\/summary>/);
   assert.doesNotMatch(html,/data-action="tt-ot-approve"/);
   assert.doesNotMatch(renderTimeTrackerOvertime({requests:[{...row,canEditDecision:false}],access,now}),/data-action="tt-ot-edit"/);
   assert.doesNotMatch(renderTimeTrackerOvertime({requests:[row],access:{otContractActive:false},now}),/data-action="tt-ot-edit"/);
@@ -686,6 +686,7 @@ test('OT reference has four duration cards and interval-based self-filing layout
  assert.match(html,/value="Myself" readonly/);assert.match(html,/<span>Filed by<\/span><span>Approved \/ Rejected by<\/span>/);
  assert.match(html,/id="tt-ot-start"/);assert.match(html,/id="tt-ot-end"/);
  assert.match(html,/id="tt-ot-duration-hours"[^>]*readonly/);
+ assert.doesNotMatch(html,/<summary>View<\/summary>/);
 });
 
 test('global search can reveal the exact authorized OT request without restoring View',()=>{
@@ -694,6 +695,7 @@ test('global search can reveal the exact authorized OT request without restoring
  const html=renderTimeTrackerOvertime({requests:[first,second],expandedRequestIds:['target'],now});
  assert.equal((html.match(/aria-label="Selected overtime request"/g)||[]).length,1);
  assert.match(html,/&lt;b&gt;Selected signed reason&lt;\/b&gt;/);
+ assert.doesNotMatch(html,/<b>Selected signed reason<\/b>|<summary>View<\/summary>/);
  assert.match(html,/class="tt-ot-reference-reason"><small>Reason<\/small><span>Unselected signed reason<\/span><\/div>/);
  assert.doesNotMatch(renderTimeTrackerOvertime({requests:[second],expandedRequestIds:['target'],now}),/aria-label="Selected overtime request"/);
 });

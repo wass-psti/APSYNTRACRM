@@ -2,7 +2,7 @@ import {renderRecoveryChoices} from './tradelink/draft-recovery-ui.js';
 import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller.js';
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js';
 import {syncFuelTrans} from './fueltrans-lazy.js';
-import {syncIntracom} from './intracom-host.js?v=cp-ic-crm-01';
+import {syncIntracom} from './intracom-host.js?v=cp-ic-crm-03a1';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP} from './intracom-route.js';
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01';
 import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-02a2';
@@ -2863,7 +2863,7 @@ function render(){
   if(state.workspaceTransitionPending||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId||!auth.isSignedIn){syncIntracom();shell(sharedApplicationLoading());}
   else{
    shell(INTRACOM_HOST_MARKUP);
-   void syncIntracom({container:root.querySelector('#intracom-native-host'),auth,userId:state.context.user_id,workspaceId:state.context.workspace_id});
+   void syncIntracom({container:root.querySelector('#intracom-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id});
   }
  }
  else if(state.view===EMPLOYEE_EVALUATION_SECTION){

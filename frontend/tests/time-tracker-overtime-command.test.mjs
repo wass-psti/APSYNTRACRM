@@ -70,7 +70,7 @@ test('existing OT navigation, role checks, search and staged write restrictions 
   'tt-ot-sort','tt-ot-search','tt-ot-open','tt-ot-reference-metrics','tt-ot-reference-table',
   'tt-ot-form','tt-ot-date','tt-ot-duration-hours'])
   assert.ok(employee.includes(token),token);
- assert.match(employee,/id="tt-ot-start"/);assert.match(employee,/id="tt-ot-end"/);
+ assert.match(employee,/id="tt-ot-start" type="time" required/);assert.match(employee,/id="tt-ot-end" type="time" required/);
  assert.match(employee,/type="submit" disabled/);
  assert.doesNotMatch(employee,/tt-ot-review-actions/);
  const bootstrap=render({requests:[{...rows[0],canReviewOt:true},...rows.slice(1)],access:{bootstrapApprover:true},filters:{status:'Submitted'}});
