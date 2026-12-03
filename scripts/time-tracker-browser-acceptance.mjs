@@ -160,7 +160,9 @@ try {
     const otValid = otHours.checkValidity();
     host.querySelector("#tt-ot-end").value = "00:15";
     updateTimeTrackerOvertimePreview(otForm);
-    const otInvalid = !otHours.checkValidity() && otHours.getAttribute("aria-invalid") === "true";
+    const otInvalid =
+      !otHours.checkValidity() &&
+      otHours.getAttribute("aria-invalid") === "true";
     host.querySelector("#tt-ot-end").value = "00:30";
     updateTimeTrackerOvertimePreview(otForm);
     const otRecovered =
@@ -737,7 +739,10 @@ try {
     updateTimeTrackerManualOtPreview(document.querySelector("#tt-ot-manual-form"));
   });
   assert.equal(await manualHours.inputValue(), "4");
-  assert.equal(await page.locator("#tt-ot-manual-employee option").count(), 3);
+  assert.equal(
+    await page.locator("#tt-ot-manual-employee option").count(),
+    3,
+  );
   assert.equal(
     await page.locator("#tt-ot-manual-form button[type=submit]").isDisabled(),
     false,
