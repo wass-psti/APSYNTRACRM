@@ -162,7 +162,7 @@ test("request wizard uses database company labels and preserves active-company s
 
   assert.match(
     html,
-    /value="PSTI" data-company-name="PLC Systems Technik, Inc\." selected/,
+    /value="PSTI" selected data-company-name="PLC Systems Technik, Inc\."/,
   );
   assert.match(html, /WASS — Watchdog Automation Sales &amp; Services/);
   assert.match(html, /name="fundSource" required/);

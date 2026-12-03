@@ -46,8 +46,9 @@ function renderCompanyOptions(companies,selectedCompany) {
  const valid=companies.filter(company=>/^[A-Za-z0-9_-]{1,32}$/.test(company?.code||''));
  return '<option value="">Select company</option>'+valid.map(company=>{
   const name=company.name||company.code;
-  return '<option value="'+esc(company.code)+'" data-company-name="'+esc(name)+'"'+
-   (company.code===selectedCompany?' selected':'')+'>'+esc(company.code+' — '+name)+'</option>';
+  return '<option value="'+esc(company.code)+'"'+
+   (company.code===selectedCompany?' selected':'')+' data-company-name="'+esc(name)+'">'+
+   esc(company.code+' — '+name)+'</option>';
  }).join('');
 }
 function renderFRTFundSourceField() {
@@ -228,7 +229,10 @@ export function restoreFRTWizardDraft(view,draft,{companies=[]}={}){
   const row=host.children[index];
   const categoryField=row?.querySelector('[name="expenseCategory"]');
   const amountField=row?.querySelector('[name="expenseAmount"]');
-  if(categoryField){ensureFRTSelectValue(categoryField,String(item?.category||''));categoryField.value=String(item?.category||'');}
+  if(categoryField){
+   if(categoryField.tagName==='SELECT')ensureFRTSelectValue(categoryField,String(item?.category||''));
+   categoryField.value=String(item?.category||'');
+  }
   if(amountField)amountField.value=String(item?.amount||'');
  }
  updateFRTFundSourcePreview(view);
