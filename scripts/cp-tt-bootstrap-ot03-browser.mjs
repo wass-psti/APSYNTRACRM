@@ -16,7 +16,7 @@ window.__otBrowserReady=true;
 </script></body></html>`;
 const allowedModules=new Set(['time-tracker-overtime.js','time-tracker-duration-format.js','time-tracker-time-format.js']);
 
-export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,board,selfPending,workerPending,durationRequest,hrOwnRequest,bootstrapDurationRequest,bootstrapManualDurationRequest,bootstrapOtherManualDurationRequest}){
+export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,board,selfPending,workerPending,durationRequest,hrOwnRequest,bootstrapDurationRequest,bootstrapManualDurationRequest,bootstrapOtherManualDurationRequest,overnightEmployeeRequest,overnightManualRequest,overnightDate,overnightStart,overnightEnd}){
  let browser;
  const server=createServer(async(req,res)=>{
   try{
