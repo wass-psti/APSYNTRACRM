@@ -23,11 +23,7 @@ BEGIN
  SELECT interval_start_at,interval_end_at,ot_date INTO v_start,v_end,v_day
  FROM public.timetracker_ot_requests WHERE id=v_id;
  v_snapshot:=public.timetracker_ot_snapshot(v_board);
- SELECT row_value INTO v_snapshot
- FROM jsonb_array_elements(v_snapshot->'rows') row_value
- WHERE row_value->>'id'=v_id::text;
- IF v_snapshot IS NULL OR v_snapshot->>'intervalStartAt' IS NULL
-  OR v_snapshot->>'intervalEndAt' IS NULL THEN
+ IF v_snapshot->>'intervalStartAt' IS NULL OR v_snapshot->>'intervalEndAt' IS NULL THEN
   RAISE EXCEPTION 'Signed OT snapshot did not expose the stored interval'; END IF;
  IF (v_start AT TIME ZONE 'Asia/Manila')::date<>v_day OR
     (v_end AT TIME ZONE 'Asia/Manila')::date<>v_day+1 OR
