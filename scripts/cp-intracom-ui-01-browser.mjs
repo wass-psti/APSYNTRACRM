@@ -92,6 +92,10 @@ try {
   }));
   assert.equal(dark.scheme, 'dark');
   assert.notEqual(dark.color, light.color);
+  const darkPrimaryText = await gallery.getByRole('button', {name: 'Create discussion'}).evaluate(element =>
+    getComputedStyle(element).color
+  );
+  assert.equal(darkPrimaryText, 'rgb(23, 34, 53)');
 
   await page.emulateMedia({reducedMotion: 'reduce'});
   const animation = await gallery.locator('.ic-ui-loading__spinner').evaluate(element =>

@@ -37,7 +37,7 @@
 .ic-react-root .ic-ui-button--primary {
   border-color: var(--ic-accent);
   background: var(--ic-accent);
-  color: #ffffff;
+  color: var(--ic-accent-foreground);
 }
 
 .ic-react-root .ic-ui-button--primary:hover:not(:disabled) {
@@ -53,7 +53,7 @@
 .ic-react-root .ic-ui-button--danger {
   border-color: var(--ic-danger);
   background: var(--ic-danger);
-  color: #ffffff;
+  color: var(--ic-danger-foreground);
 }
 
 .ic-react-root .ic-ui-button--small {
