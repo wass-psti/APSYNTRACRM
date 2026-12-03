@@ -31,7 +31,7 @@ test('wall clock format remains reversible while OT filing derives requested hou
  assert.match(html,/id="tt-ot-duration-hours" name="durationHours" type="number"/);
  assert.match(html,/min="0\.5" max="6" step="0\.5"/);
  assert.match(html,/>2h<\/strong>/);
- assert.match(html,/id="tt-ot-start"/);assert.match(html,/id="tt-ot-end"/);
+ assert.match(html,/id="tt-ot-start" type="time" required/);assert.match(html,/id="tt-ot-end" type="time" required/);
  assert.doesNotMatch(html,/06:00 PM|08:00 PM|18:00|20:00/);
 });
 test('admin date-time display is 12-hour and converts to same server instant',()=>{

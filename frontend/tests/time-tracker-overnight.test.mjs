@@ -10,7 +10,8 @@ test('cross-midnight duration is computed over the next calendar day',()=>{
 test('employee overnight request keeps the original work date and requires elapsed end for yesterday',()=>{
  const r=validateDurationOvertimeDraft({date:'2026-11-01',start:'22:00',end:'02:00',reason:'Additional planned inspection work'},now);
  assert.equal(r.valid,true);assert.equal(r.date,'2026-11-01');assert.equal(r.durationMinutes,240);
- assert.equal(r.startAt,'2026-11-01T14:00:00.000Z');assert.equal(r.endAt,'2026-11-01T18:00:00.000Z');
+ assert.equal(r.startAt,'2026-11-01T14:00:00.000Z');
+ assert.equal(validateDurationOvertimeDraft({date:'2026-11-01',durationMinutes:240,reason:'Additional planned inspection work'},now).valid,false);assert.equal(r.endAt,'2026-11-01T18:00:00.000Z');
  assert.equal(validateDurationOvertimeDraft({date:'2026-11-01',start:'22:00',end:'02:00',reason:'Additional planned inspection work'},new Date('2026-11-01T17:00:00Z')).valid,false);
 });
 test('administrative overnight entry accepts completed historical intervals',()=>{

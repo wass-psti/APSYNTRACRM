@@ -67,6 +67,7 @@ test('inactive OT contract gives both forms recoverable feedback and preserves d
   assert.match(html,/Refresh overtime to check the workflow again/);
   assert.match(html,/Preserve this request/);
   assert.match(html,/value="2.5"/);
+  assert.match(html,/value="22:00"/);assert.match(html,/value="00:30"/);
  }
 });
 test('application uses shared readiness and stale read guards',()=>{
@@ -247,7 +248,7 @@ async function dispatchAndFlush(h){
   h.timeTracker,h.root,h.render,h.toast,h.notice,h.loadTimeTracker,()=>0);
  for(let i=0;i<12;i++)await Promise.resolve();
 }
-test('actual employee and manual form-submit handlers send duration payloads and verify completion',async()=>{
+test('actual employee and manual form-submit handlers send interval payloads and verify completion',async()=>{
  for(const [formId,kind] of [['tt-ot-form','employee'],['tt-ot-manual-form','manual']]){
   const h=filingSubmitHarness(formId);
   await dispatchAndFlush(h);

@@ -1,12 +1,18 @@
 name: INTRACOM disposable persistence contract
 on:
   push:
-    branches: [main, cp-ic-crm-03a-backend-foundation]
+    branches: [main, cp-ic-crm-03a-backend-foundation, cp-ic-crm-03a1-native-rpc]
     paths:
       - 'supabase/migration-candidates/intracom-core-persistence.sql'
       - 'scripts/sql/intracom-core-persistence-test.sql'
       - 'supabase/migration-candidates/intracom-core-read.sql'
       - 'scripts/sql/intracom-core-read-test.sql'
+      - 'supabase/migration-candidates/intracom-signed-rpc.sql'
+      - 'scripts/sql/intracom-signed-rpc-test.sql'
+      - 'scripts/intracom-native-gotrue.sh'
+      - 'scripts/intracom-native-gotrue.mjs'
+      - 'frontend/apps/Intracom/native-portal.js'
+      - 'frontend/intracom-host.js'
       - 'scripts/intracom-core-concurrency.sh'
       - '.github/workflows/cp-ic-crm-03a-persistence.yml'
   workflow_dispatch:
@@ -40,5 +46,22 @@ jobs:
         run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-core-persistence-test.sql
       - name: Verify scoped discussion reads and reporting
         run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-core-read-test.sql
+      - name: Verify signed RPC session fixtures
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-signed-rpc-test.sql
       - name: Verify independent concurrent transactions
         run: bash scripts/intracom-core-concurrency.sh
+  gotrue-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci --no-audit --no-fund
+      - name: Verify native RPC with two real disposable GoTrue sessions and Chromium
+        run: |
+          set -euo pipefail
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
+          CHROME_BIN="$BROWSER" bash scripts/intracom-native-gotrue.sh
