@@ -38,6 +38,7 @@ on:
       - "frontend/tests/time-tracker-duration-overtime-policy.test.mjs"
       - "frontend/time-tracker-duration-overtime-policy.js"
       - "supabase/migrations/20261126120000_cp_tt_duration_overtime.sql"
+      - "scripts/verify-migration-source-manifest.mjs"
       - "supabase/migrations/20261127100000_cp_tt_ot_duration_approver_scope_and_manual_duration.sql"
       - "supabase/migrations/20261127110000_cp_tt_ot_self_review_parity_02.sql"
       - "supabase/migrations/20261127180000_cp_tt_ot_edit_decision.sql"
