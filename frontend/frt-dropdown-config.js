@@ -395,10 +395,14 @@ export function resolveFRTFundSourceClassification({
     lenderCompanyName: sourceCompanyName,
     borrowerCompanyName: requestingCompanyName,
     message:
-      "Intercompany loan preview — " +
+      "Intercompany loan preview — Lender: " +
+      option.sourceCompanyCode +
+      " (" +
       sourceCompanyName +
-      " lends to " +
+      "); Borrower: " +
+      companyCode +
+      " (" +
       requestingCompanyName +
-      ". This preview does not create a ledger entry.",
+      "). This preview does not create a ledger entry.",
   };
 }

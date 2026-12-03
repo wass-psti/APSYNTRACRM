@@ -88,7 +88,8 @@ test("fund-source classification derives lender and borrower without writing acc
   assert.equal(intercompany.borrowerCompanyCode, "PSTI");
   assert.equal(intercompany.lenderCompanyName, "Watchdog Automation Sales & Services");
   assert.equal(intercompany.borrowerCompanyName, "PLC Systems Technik, Inc.");
-  assert.match(intercompany.message, /lends to PLC Systems Technik, Inc\./);
+  assert.match(intercompany.message, /Lender: WASS \(Watchdog Automation Sales & Services\)/);
+  assert.match(intercompany.message, /Borrower: PSTI \(PLC Systems Technik, Inc\.\)/);
   assert.match(intercompany.message, /does not create a ledger entry/);
 
   const legacySource = resolveFRTFundSourceClassification({
