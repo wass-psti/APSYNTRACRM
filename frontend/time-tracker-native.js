@@ -3,7 +3,7 @@ import {TT_LOCATIONS,creditedAttendanceMs,creditedAttendanceRecordMs,completedLo
 export {TT_LOCATIONS,creditedAttendanceMs} from './time-tracker-policy.js';
 import {projectTimeTrackerOverview,TT_TEAM_OVERVIEW_ROLES} from './time-tracker-overview.js';
 import {projectTimeTrackerLog} from './time-tracker-history.js';
-import {projectTimeTrackerOtRows,validateDurationOvertimeDraft,validateManualDurationOvertimeDraft,TT_OT_WRITES_ACCEPTED} from './time-tracker-overtime.js';
+import {projectTimeTrackerOtRows,validatePlacedEmployeeOvertimeDraft,validatePlacedManualOvertimeDraft,TT_OT_WRITES_ACCEPTED} from './time-tracker-overtime.js';
 import {projectTimeTrackerTeamDirectory,projectTimeTrackerTeamDepartments,TT_TEAM_DEPARTMENTS,validTimeTrackerDepartmentName} from './time-tracker-team.js';
 import {projectTimeTrackerEmployees,projectTimeTrackerEmployeeDepartments,projectTimeTrackerDepartmentCatalog,canViewTimeTrackerEmployees} from './time-tracker-application.js';
 import {validateTimeTrackerGps} from './time-tracker-gps.js';
@@ -835,14 +835,16 @@ export class TimeTrackerNativeClient{
   const before=await this.snapshot(boardId);
   if(before.access.otContractActive!==true||before.access.durationOtContractActive!==true)
    deny('Duration-only OT filing is unavailable until the signed duration workflow is active');
-  const form=validateDurationOvertimeDraft(draft);
+  const form=validatePlacedEmployeeOvertimeDraft(draft);
   if(!form.valid)deny(form.message);await checkIdentity(this.auth,this.api,before.access,boardId);
-  const receipt=await this.api.rpc('timetracker_ot_submit_duration',{
-   p_board_id:boardId,p_date:form.date,p_duration_minutes:form.durationMinutes,p_reason:form.reason
+  const receipt=await this.api.rpc(form.startTime?'timetracker_ot_submit_interval':'timetracker_ot_submit_duration',{
+   p_board_id:boardId,p_date:form.date,p_reason:form.reason,
+   ...(form.startTime?{p_start_time:form.startTime,p_end_time:form.endTime}:{p_duration_minutes:form.durationMinutes})
   });
   if(!isRecord(receipt)||!uuid.test(receipt.id||'')||receipt.workspaceId!==before.access.workspaceId||
    receipt.ownerId!=='cloud:'+before.access.userId||receipt.status!=='Submitted'||receipt.otPolicy!=='duration-v1'||
-   receipt.durationMinutes!==form.durationMinutes)
+   receipt.durationMinutes!==form.durationMinutes||
+   (form.startTime&&(Date.parse(receipt.intervalStartAt)!==form.startAt||Date.parse(receipt.intervalEndAt)!==form.endAt)))
    deny('OT submission receipt is not verified');
   await checkIdentity(this.auth,this.api,before.access,boardId);
   return Object.freeze({id:receipt.id,status:receipt.status});
@@ -853,15 +855,16 @@ export class TimeTrackerNativeClient{
   if(before.access.otContractActive!==true||before.access.durationOtContractActive!==true||
      before.access.manualOtManager!==true)
    deny('System Admin manual duration OT submission is unavailable');
-  const form=validateManualDurationOvertimeDraft(draft,before.access.overviewDirectory);
+  const form=validatePlacedManualOvertimeDraft(draft,before.access.overviewDirectory);
   if(!form.valid)deny(form.message);await checkIdentity(this.auth,this.api,before.access,boardId);
-  const receipt=await this.api.rpc('timetracker_ot_submit_manual_duration',{
-   p_board_id:boardId,p_owner_id:form.employeeId,p_date:form.date,
-   p_duration_minutes:form.durationMinutes,p_reason:form.reason
+  const receipt=await this.api.rpc(form.startTime?'timetracker_ot_submit_manual_interval':'timetracker_ot_submit_manual_duration',{
+   p_board_id:boardId,p_owner_id:form.employeeId,p_date:form.date,p_reason:form.reason,
+   ...(form.startTime?{p_start_time:form.startTime,p_end_time:form.endTime}:{p_duration_minutes:form.durationMinutes})
   });
   if(!isRecord(receipt)||!uuid.test(receipt.id||'')||receipt.workspaceId!==before.access.workspaceId||
    receipt.ownerId!=='cloud:'+form.employeeId||receipt.submittedBy!==before.access.userId||receipt.submissionSource!=='manual_admin'||
-   receipt.status!=='Submitted'||receipt.otPolicy!=='manual-duration-v1'||receipt.durationMinutes!==form.durationMinutes)
+   receipt.status!=='Submitted'||receipt.otPolicy!=='manual-duration-v1'||receipt.durationMinutes!==form.durationMinutes||
+   (form.startTime&&(Date.parse(receipt.intervalStartAt)!==form.startAt||Date.parse(receipt.intervalEndAt)!==form.endAt)))
    deny('Manual duration OT submission receipt is not verified');
   await checkIdentity(this.auth,this.api,before.access,boardId);
   return Object.freeze({id:receipt.id,status:receipt.status,ownerId:receipt.ownerId});

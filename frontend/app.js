@@ -16022,7 +16022,8 @@ root.addEventListener('submit',event=>{
    employeeId:root.querySelector('#tt-ot-manual-employee')?.value||'',
    date:root.querySelector('#tt-ot-manual-date')?.value||'',
    durationMinutes:(()=>{const value=Number(root.querySelector('#tt-ot-manual-duration-hours')?.value);const minutes=value*60;return Number.isInteger(minutes)?minutes:null;})(),
-   reason:root.querySelector('#tt-ot-manual-reason')?.value||''
+   reason:root.querySelector('#tt-ot-manual-reason')?.value||'',
+   ...(root.querySelector('#tt-ot-manual-placement')?.value?.trim()?{placementTime:root.querySelector('#tt-ot-manual-placement').value}:{})
   };
   let weekOffset;
   try{weekOffset=timeTrackerOtWeekOffsetForDate(draft.date);}
@@ -16056,7 +16057,8 @@ root.addEventListener('submit',event=>{
   const draft={
    date:root.querySelector('#tt-ot-date')?.value||'',
    durationMinutes:(()=>{const value=Number(root.querySelector('#tt-ot-duration-hours')?.value);const minutes=value*60;return Number.isInteger(minutes)?minutes:null;})(),
-   reason:root.querySelector('#tt-ot-reason')?.value||''
+   reason:root.querySelector('#tt-ot-reason')?.value||'',
+   ...(root.querySelector('#tt-ot-placement')?.value?.trim()?{placementTime:root.querySelector('#tt-ot-placement').value}:{})
   };
   if(intern)draft.recordId=recordId;
   state.ttOtDraft={...draft};
@@ -16232,7 +16234,8 @@ root.addEventListener('input',event=>{
     const minutes=value*60;
     return Number.isInteger(minutes)?minutes:null;
    })(),
-   reason:manualOvertimeForm.querySelector('#tt-ot-manual-reason')?.value||''
+   reason:manualOvertimeForm.querySelector('#tt-ot-manual-reason')?.value||'',
+   ...(manualOvertimeForm.querySelector('#tt-ot-manual-placement')?.value?.trim()?{placementTime:manualOvertimeForm.querySelector('#tt-ot-manual-placement').value}:{})
   };
   updateTimeTrackerManualOtPreview(manualOvertimeForm);return;
  }
@@ -16247,7 +16250,8 @@ root.addEventListener('input',event=>{
     const minutes=value*60;
     return Number.isInteger(minutes)?minutes:null;
    })(),
-   reason:overtimeForm.querySelector('#tt-ot-reason')?.value||''
+   reason:overtimeForm.querySelector('#tt-ot-reason')?.value||'',
+   ...(overtimeForm.querySelector('#tt-ot-placement')?.value?.trim()?{placementTime:overtimeForm.querySelector('#tt-ot-placement').value}:{})
   };
   updateTimeTrackerOvertimePreview(overtimeForm);
   return;

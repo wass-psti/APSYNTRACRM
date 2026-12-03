@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {timeTrackerOtWeek,timeTrackerOtWeekOffsetForDate,overtimeDurationMinutes,
  validateOvertimeDraft,validateDurationOvertimeDraft,validateManualOvertimeDraft,
- validateManualDurationOvertimeDraft,timeTrackerOtMetrics,
+ validateManualDurationOvertimeDraft,validatePlacedEmployeeOvertimeDraft,validatePlacedManualOvertimeDraft,timeTrackerOtPlacement,timeTrackerOtMetrics,
  renderTimeTrackerOvertime,timeTrackerOtDurationLabel,updateTimeTrackerOvertimePreview,
  updateTimeTrackerManualOtPreview,TT_OT_WRITES_ACCEPTED}
  from '../time-tracker-overtime.js';
@@ -771,4 +771,40 @@ test('same-day non-overlapping OT intervals remain separate in totals and the re
   access:{otContractActive:true,durationOtContractActive:true},now});
  assert.match(html,/data-request-id="same-day-interval-one"/);
  assert.match(html,/data-request-id="same-day-interval-two"/);
+});
+
+
+test('explicit AM/PM placement derives an exact next-day interval without changing requested hours',()=>{
+ const reason='Overnight service maintenance',draft={date:'2026-11-01',durationMinutes:240,placementTime:'10:00 PM',reason};
+ assert.deepEqual(timeTrackerOtPlacement('12:00 AM',120),{startTime:'00:00',endTime:'02:00',nextDay:false});
+ assert.deepEqual(timeTrackerOtPlacement('12:00 PM',120),{startTime:'12:00',endTime:'14:00',nextDay:false});
+ assert.deepEqual(timeTrackerOtPlacement('10:00 PM',240),{startTime:'22:00',endTime:'02:00',nextDay:true});
+ for(const placementTime of ['22:00','13:00 PM','7:60 PM','7:30'])assert.equal(validatePlacedEmployeeOvertimeDraft({...draft,placementTime},now).valid,false);
+ const placed=validatePlacedEmployeeOvertimeDraft(draft,now);
+ assert.equal(placed.valid,true);assert.equal(placed.endAt-placed.startAt,14400000);
+ assert.equal(validatePlacedManualOvertimeDraft({...draft,employeeId:worker},[{id:worker,status:'active'}],now).valid,true);
+ assert.equal(validatePlacedManualOvertimeDraft({...draft,employeeId:worker,date:'2026-11-02'},[{id:worker,status:'active'}],now).valid,false);
+ assert.equal(validatePlacedManualOvertimeDraft({...draft,employeeId:worker,date:'2026-11-02',placementTime:'12:00 AM'},[{id:worker,status:'active'}],now).valid,true);
+ const markup=renderTimeTrackerOvertime({modalOpen:true,form:draft,now});
+ assert.match(markup,/id="tt-ot-placement"/);
+ assert.match(markup,/10:00 PM – 02:00 AM \\(\\+1 day\\)/);
+ const intern=renderTimeTrackerOvertime({modalOpen:true,form:draft,now,access:{internSessions:[]}});
+ assert.doesNotMatch(intern,/id="tt-ot-placement"/);
+});
+test('explicit employee and manual placement use signed interval RPCs and verify exact receipt times',async()=>{
+ const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+ const yesterday=new Date(Date.parse(today+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+ const base={mode:'ACTIVE',actorId:admin,workspaceId:workspace,scope:'OWN_OT_ONLY',bootstrapApprover:false,durationOtContract:'tt-duration-ot-1',rows:[]};
+ const reason='Overnight service maintenance',durationMinutes=120,placementTime='10:00 PM';
+ const date=today,manualDate=new Date(Date.parse(yesterday+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+ const makeReceipt=(d,manual)=>({id:'50000000-0000-4000-8000-000000000051',workspaceId:workspace,ownerId:'cloud:'+(manual?worker:admin),status:'Submitted',otPolicy:manual?'manual-duration-v1':'duration-v1',durationMinutes,intervalStartAt:new Date(d+'T22:00:00+08:00').toISOString(),intervalEndAt:new Date(Date.parse(d+'T22:00:00+08:00')+7200000).toISOString(),...(manual?{submittedBy:admin,submissionSource:'manual_admin'}:{})});
+ let args;
+ const employeeClient=setup({role:'Employee',snapshot:base,rpcHandlers:{timetracker_ot_submit_interval:p=>(args=p,makeReceipt(date,false))}});
+ await employeeClient.submitOvertime(board,{date,durationMinutes,placementTime,reason});
+ assert.deepEqual(args,{p_board_id:board,p_date:date,p_reason:reason,p_start_time:'22:00',p_end_time:'00:00'});
+ const manualClient=setup({role:'System Admin',snapshot:{...base,manualOtManager:true,durationOtApprover:true},rpcHandlers:{timetracker_ot_submit_manual_interval:p=>(args=p,makeReceipt(manualDate,true))}});
+ await manualClient.submitManualOvertime(board,{date:manualDate,employeeId:worker,durationMinutes,placementTime,reason});
+ assert.deepEqual(args,{p_board_id:board,p_owner_id:worker,p_date:manualDate,p_reason:reason,p_start_time:'22:00',p_end_time:'00:00'});
+ const badClient=setup({role:'Employee',snapshot:base,rpcHandlers:{timetracker_ot_submit_interval:()=>({...makeReceipt(date,false),intervalEndAt:'2020-01-01T00:00:00Z'})}});
+ await assert.rejects(()=>badClient.submitOvertime(board,{date,durationMinutes,placementTime,reason}),/receipt is not verified/);
 });

@@ -1,4 +1,4 @@
-import {formatTimeTrackerClock,formatTimeTrackerDateTime} from './time-tracker-time-format.js';
+import {formatTimeTrackerClock,formatTimeTrackerDateTime,formatTimeTrackerWallClock,parseTimeTrackerClockInput} from './time-tracker-time-format.js';
 /** OT records use the signed PostgreSQL workflow and existing request table. */
 export const TT_OT_WRITES_ACCEPTED=true;
 export const TT_OT_MAX_WEEK_OFFSET=5200;
@@ -114,6 +114,65 @@ export function validateManualDurationOvertimeDraft({
   return {valid:false,message:'Choose 0.5 to 6 hours in 0.5-hour increments.'};
  const reasonResult=validateReason(reason);if(!reasonResult.valid)return reasonResult;
  return {valid:true,employeeId,date,durationMinutes,reason:reasonResult.reason};
+}
+
+/** Explicit placement uses Philippine wall time; hours remain the editable duration. */
+export function timeTrackerOtPlacement(placementTime,durationMinutes){
+ const value=String(placementTime??'').trim();
+ if(!value)return null;
+ if(!/^(0?[1-9]|1[0-2]):[0-5]\\d\\s*(AM|PM)$/i.test(value))throw Error('Enter a time such as 07:30 PM.');
+ if(!Number.isInteger(durationMinutes)||durationMinutes<30||durationMinutes>360||durationMinutes%30!==0)
+  throw Error('Choose 0.5 to 6 hours in 0.5-hour increments.');
+ const startTime=parseTimeTrackerClockInput(value);
+ const [h,m]=startTime.split(':').map(Number),end=h*60+m+durationMinutes;
+ const endTime=String(Math.floor(end%1440/60)).padStart(2,'0')+':'+String(end%60).padStart(2,'0');
+ return {startTime,endTime,nextDay:end>=1440};
+}
+function placedDraft(draft,at,manual){
+ let interval;
+ try{interval=timeTrackerOtPlacement(draft.placementTime,draft.durationMinutes);}
+ catch(error){return {valid:false,message:error.message};}
+ if(!interval)return null;
+ if(!validDay(draft.date))return {valid:false,message:'Select a valid work date.'};
+ const gap=(Date.parse(draft.date+'T00:00:00Z')-Date.parse(phtDay(at)+'T00:00:00Z'))/msDay;
+ if(manual?gap>0:gap< -1||gap>7)return {valid:false,message:manual?'Choose today or a past date.':'Choose yesterday or a date within the next 7 days.'};
+ const startAt=Date.parse(draft.date+'T'+interval.startTime+':00+08:00');
+ const endAt=startAt+draft.durationMinutes*60000;
+ if((manual||gap<0)&&endAt>new Date(at).getTime())return {valid:false,message:'The overtime period must already have ended.'};
+ const reason=validateReason(draft.reason);
+ if(!reason.valid)return reason;
+ return {valid:true,date:draft.date,durationMinutes:draft.durationMinutes,reason:reason.reason,...interval,startAt,endAt};
+}
+export function validatePlacedEmployeeOvertimeDraft(draft={},at=new Date()){
+ return placedDraft(draft,at,false)||validateDurationOvertimeDraft(draft,at);
+}
+export function validatePlacedManualOvertimeDraft(draft={},directory=[],at=new Date()){
+ if(typeof draft.employeeId!=='string'||!directory.some(user=>user&&user.id===draft.employeeId&&user.status==='active'))
+  return {valid:false,message:'Select an active TimeTracker employee.'};
+ const placed=placedDraft(draft,at,true);
+ return placed?{...placed,employeeId:draft.employeeId}:validateManualDurationOvertimeDraft(draft,directory,at);
+}
+function placementLabel(value,minutes){
+ try{
+  const interval=timeTrackerOtPlacement(value,minutes);
+  return interval?formatTimeTrackerWallClock(interval.startTime)+' – '+formatTimeTrackerWallClock(interval.endTime)+(interval.nextDay?' (+1 day)':''):'';
+ }catch{return '';}
+}
+function placementControl(id,value,minutes,busy,manual){
+ return '<label for="'+id+'"><span>Overtime placement (optional)</span><input id="'+id+'" name="placementTime" type="text" maxlength="12" placeholder="07:30 PM" value="'+esc(value)+'"'+(busy?' disabled':'')+' aria-describedby="'+id+'-help">'+
+ '<small id="'+id+'-help">'+(manual?'Enter AM/PM to specify a completed period. Leave blank for a historical hours-only entry.':'Leave blank for ordinary shift overtime, or enter the start time in AM/PM for a specific period.')+'</small>'+
+ '<small data-tt-ot-placement-preview aria-live="polite">'+esc(placementLabel(value,minutes))+'</small></label>';
+}
+function updatePlacementPreview(form,minutes,manual){
+ const input=form.querySelector(manual?'#tt-ot-manual-placement':'#tt-ot-placement');
+ if(!input)return;
+ const value=input.value||'',preview=form.querySelector('[data-tt-ot-placement-preview]');
+ const label=placementLabel(value,minutes);
+ const date=form.querySelector(manual?'#tt-ot-manual-date':'#tt-ot-date');
+ const today=phtDay();
+ if(date){if(manual)date.max=value.trim()?today:shiftPhtDay(today,-1);else date.min=value.trim()?shiftPhtDay(today,-1):today;}
+ input.setCustomValidity(value.trim()&&!/^(0?[1-9]|1[0-2]):[0-5]\\d\\s*(AM|PM)$/i.test(value.trim())?'Enter a valid 12-hour time, such as 07:30 PM.':'');
+ if(preview)preview.textContent=label;
 }
 
 /** Records must already have been scoped by the signed server. */
@@ -248,9 +307,10 @@ export function updateTimeTrackerOvertimePreview(form){
  }
  const count=form.querySelector('[data-tt-ot-reason-count]');
  if(count)count.textContent=reason.length+' / 500';
+ updatePlacementPreview(form,minutes,false);
  return true;
 }
-function requestForm({date='',reason='',durationMinutes=null,recordId=''}={},now=new Date(),otContractActive=false,busy=false,durationMode=false,internSessions=null){
+function requestForm({date='',reason='',durationMinutes=null,recordId='',placementTime=''}={},now=new Date(),otContractActive=false,busy=false,durationMode=false,internSessions=null){
  const selectedDate=date||phtDay(now);
  const amount=Number.isInteger(durationMinutes)&&durationMinutes>=30&&durationMinutes<=360&&durationMinutes%30===0?durationMinutes:null;
  const durationHours=amount===null?'':amount/60;
@@ -268,7 +328,7 @@ function requestForm({date='',reason='',durationMinutes=null,recordId=''}={},now
       internSessions.map(r=>'<option value="'+esc(r.id)+'"'+(r.id===recordId?' selected':'')+'>'+
        esc(formatTimeTrackerDateTime(r.clockIn))+' · '+esc(r.status)+'</option>').join('')+'</select></label>':
      '<label class="tt-ot-date-field" for="tt-ot-date"><span>Overtime date</span>'+
-      '<input id="tt-ot-date" name="date" type="date" required'+(busy?' disabled':'')+' min="'+esc(phtDay(now))+
+      '<input id="tt-ot-date" name="date" type="date" required'+(busy?' disabled':'')+' min="'+esc(placementTime.trim()?shiftPhtDay(phtDay(now),-1):phtDay(now))+
       '" max="'+esc(shiftPhtDay(phtDay(now),7))+'" value="'+esc(selectedDate)+'" aria-describedby="tt-ot-date-help">'+
       '<small id="tt-ot-date-help">Select the Philippine work date for this shift. Approved overtime extends the cutoff even when work continues past midnight.</small></label>')+
     '<section class="tt-ot-schedule" aria-labelledby="tt-ot-schedule-title">'+
@@ -284,6 +344,7 @@ function requestForm({date='',reason='',durationMinutes=null,recordId=''}={},now
       '<div class="tt-ot-duration-foot"><small>30-minute minimum · 6-hour maximum</small><small data-tt-ot-duration-message aria-live="polite">'+
        esc(amount===null?'Choose 0.5 to 6 hours in 0.5-hour increments.':timeTrackerOtDurationLabel(360-amount)+' remaining within the 6-hour maximum.')+
        '</small></div></div></section>'+
+    (Array.isArray(internSessions)?'':placementControl('tt-ot-placement',placementTime,amount,busy,false))+
     '<label class="tt-ot-reason" for="tt-ot-reason"><span>Reason for overtime</span>'+
      '<textarea id="tt-ot-reason" name="reason" maxlength="500" rows="3" required'+(busy?' disabled':'')+' placeholder="Briefly explain the work that needs to be completed…" aria-describedby="tt-ot-reason-help tt-ot-reason-count">'+esc(reason)+'</textarea>'+
      '<span class="tt-ot-reason-meta"><small id="tt-ot-reason-help">Provide at least 10 characters, up to 500.</small>'+
@@ -295,7 +356,7 @@ function requestForm({date='',reason='',durationMinutes=null,recordId=''}={},now
     '<button type="submit"'+(disabled?' disabled':'')+'>'+(busy?'Submitting…':'File Overtime')+'</button></footer></form>'+
   '</section></div>';
 }
-function manualRequestForm({employeeId='',date='',durationMinutes=null,reason=''}={},access={},now=new Date(),busy=false){
+function manualRequestForm({employeeId='',date='',durationMinutes=null,reason='',placementTime=''}={},access={},now=new Date(),busy=false){
  const directory=Array.isArray(access.overviewDirectory)?access.overviewDirectory:[];
  const canManage=access.manualOtManager===true;
  if(!canManage)return '';
@@ -305,15 +366,16 @@ function manualRequestForm({employeeId='',date='',durationMinutes=null,reason=''
   .map(user=>'<option value="'+esc(user.id)+'"'+(employeeId===user.id?' selected':'')+'>'+esc(user.display_name||'Workforce member')+'</option>').join('');
  const amount=Number.isInteger(durationMinutes)&&durationMinutes>=30&&durationMinutes<=360&&durationMinutes%30===0?durationMinutes:null;
  const hours=amount===null?'':amount/60;
- const maxDate=shiftPhtDay(phtDay(now),-1);
+ const maxDate=placementTime.trim()?phtDay(now):shiftPhtDay(phtDay(now),-1);
  return '<div class="tt-ot-backdrop" data-tt-ot-backdrop><section class="tt-ot-modal tt-ot-manual-section" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="tt-ot-modal-title">'+
-  '<header class="tt-ot-modal-header"><div><span class="tt-ot-modal-eyebrow">ADMINISTRATIVE ENTRY · System Admin / Admin</span><h3 id="tt-ot-modal-title">File Overtime</h3><p>Enter overtime for an employee using requested hours only.</p></div>'+
+  '<header class="tt-ot-modal-header"><div><span class="tt-ot-modal-eyebrow">ADMINISTRATIVE ENTRY · System Admin / Admin</span><h3 id="tt-ot-modal-title">File Overtime</h3><p>Enter requested overtime hours and an optional completed period.</p></div>'+
   '<button type="button" data-action="tt-ot-close" aria-label="Close overtime request"'+(busy?' disabled':'')+'>×</button></header>'+
   '<form id="tt-ot-manual-form"><div class="tt-ot-form-grid">'+
   '<label>Employee<select id="tt-ot-manual-employee" required'+(busy?' disabled':'')+'><option value="">Select employee</option>'+options+'</select></label>'+
-  '<label>Overtime date<input id="tt-ot-manual-date" type="date" required max="'+esc(maxDate)+'" value="'+esc(date)+'"'+(busy?' disabled':'')+'><small>Past Philippine work dates only. The original date is retained for the historical audit entry.</small></label>'+
+  '<label>Overtime date<input id="tt-ot-manual-date" type="date" required max="'+esc(maxDate)+'" value="'+esc(date)+'"'+(busy?' disabled':'')+'><small>Past dates for hours-only entries; today is also available with a completed period.</small></label>'+
   '<label for="tt-ot-manual-duration-hours"><span>Requested overtime (hours)</span><input id="tt-ot-manual-duration-hours" type="number" min="0.5" max="6" step="0.5" required value="'+esc(hours)+'"'+(busy?' disabled':'')+'></label>'+
   '<div class="tt-ot-reference-duration"><span>Total overtime</span><strong data-tt-ot-manual-duration aria-live="polite">'+esc(amount===null?'—':minutesLabel(amount).trim())+'</strong></div>'+
+  placementControl('tt-ot-manual-placement',placementTime,amount,busy,true)+
   '<label>Reason<textarea id="tt-ot-manual-reason" maxlength="500" rows="3" required'+(busy?' disabled':'')+'>'+esc(reason)+'</textarea></label>'+
   '<div class="tt-ot-reason-chips">'+['Client support','Month-end reporting','Maintenance work'].map(v=>'<button type="button" data-action="tt-ot-reason" data-reason="'+esc(v)+'"'+(busy?' disabled':'')+'>'+esc(v)+'</button>').join('')+'</div>'+
   '<p class="tt-ot-gate" role="status">'+esc(filing.reason||
@@ -331,6 +393,7 @@ export function updateTimeTrackerManualOtPreview(form){
  if(label)label.textContent=minutes===null?'—':minutesLabel(minutes).trim();
  const input=form.querySelector('#tt-ot-manual-duration-hours');
  if(input)input.setCustomValidity(raw!==''&&minutes===null?'Choose 0.5 to 6 hours in 0.5-hour increments.':'');
+ updatePlacementPreview(form,minutes,true);
  return true;
 }
 export function renderTimeTrackerOvertime({
