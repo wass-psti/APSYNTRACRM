@@ -431,6 +431,31 @@ test('duration OT validates current/future work date and half-hour duration incr
   assert.equal(validateDurationOvertimeDraft({...valid,...change},now).valid,false);
  }
 });
+
+test('employee and administrative overtime preserve yesterday as the work date across midnight',()=>{
+ const yesterday='2026-11-01';
+ const reason='Overnight maintenance and service completion';
+ const employee=validateDurationOvertimeDraft({
+  date:yesterday,start:'22:00',end:'02:00',reason
+ },now);
+ assert.equal(employee.valid,true);
+ assert.equal(employee.date,yesterday);
+ assert.equal(employee.durationMinutes,240);
+ assert.equal(employee.startAt,'2026-11-01T14:00:00.000Z');
+ assert.equal(employee.endAt,'2026-11-01T18:00:00.000Z');
+ const directory=[{id:worker,status:'active'}];
+ const manual=validateManualDurationOvertimeDraft({
+  employeeId:worker,date:yesterday,start:'22:00',end:'02:00',reason
+ },directory,now);
+ assert.equal(manual.valid,true);
+ assert.equal(manual.date,yesterday);
+ assert.equal(manual.durationMinutes,240);
+ assert.equal(manual.startAt,employee.startAt);
+ assert.equal(manual.endAt,employee.endAt);
+ assert.equal(validateDurationOvertimeDraft({
+  date:yesterday,start:'23:00',end:'01:00',reason
+ },now).durationMinutes,120);
+});
 test('signed duration contract renders hours-only filing and HR/System Admin review controls',()=>{
  const durationRow={...rows[0],otPolicy:'duration-v1',canReviewOt:true,canReviewDuration:true};
  const access={moduleRole:'HR',userId:admin,durationOtContractActive:true,
