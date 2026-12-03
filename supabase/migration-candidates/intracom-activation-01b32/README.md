@@ -1,0 +1,5 @@
+# INTRACOM four-source native activation package
+
+Status: STAGED, NOT APPLIED. All four SQL sources were applied in the certified disposable M45 replay, run 47056597147, artifact 15695690945. Baseline 391 production migration versions and 6,159 recorded objects; prospective 395 versions and 6,340 objects. Eight tables, two directory views, six public signed RPCs. No existing object changes or seed grants. Exact first three sources retain the original approved package bytes. Fourth source is the merged directory reconciliation in PR #1076. Its prospective version follows the three previously reserved versions; original CLI-generated name is recorded in the manifest.
+
+This package is pinned to the validated integration revision rather than a moving main branch. It does not register production migrations or alter any source directory. Verify checksums and live baseline before ordered production application. No employee names, identities or grants are stored here. Keep native mode disabled until approved roster and signed production acceptance prerequisites are met. Do not use a disposable catalog as a production baseline.

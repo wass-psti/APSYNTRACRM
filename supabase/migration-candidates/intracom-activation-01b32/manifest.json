@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "checkpoint": "CP-CRM-RELEASE-COORDINATION-01B.3.2",
+  "status": "STAGED_NOT_APPLIED",
+  "source_revision": "33d1df3793ed0cf746270f639b77361f7c70bf24",
+  "staging_base_revision": "33d1df3793ed0cf746270f639b77361f7c70bf24",
+  "original_three_source_package": "65df665b95023fb3318226eba1cfe190053df3f2",
+  "production_baseline_ledger_count": 391,
+  "production_baseline_latest_version": "20261203120000",
+  "expected_post_activation_ledger_count": 395,
+  "expected_baseline_objects": 6159,
+  "expected_post_activation_objects": 6340,
+  "preflight_run_id": 47056597147,
+  "preflight_artifact_id": 15695690945,
+  "preflight_revision": "21ab7957f3cdf9e2d28b1a43b3a4daab73522eb8",
+  "migrations": [
+    {
+      "source": "supabase/migration-candidates/intracom-core-persistence.sql",
+      "proposed_version": "20261203120001",
+      "proposed_production_path": "supabase/migrations/20261203120001_intracom_core_persistence.sql",
+      "bytes": 19685,
+      "sha256": "2b612356376d39643c49c5e3db6924195f829d70a929ad74a9137a9a1bd6a9b9",
+      "source_revision": "33d1df3793ed0cf746270f639b77361f7c70bf24",
+      "staged_path": "supabase/migration-candidates/intracom-activation-01b32/20261203120001_intracom_core_persistence.sql",
+      "cli_generated_filename": "20261203043357_intracom_core_persistence.sql"
+    },
+    {
+      "source": "supabase/migration-candidates/intracom-core-read.sql",
+      "proposed_version": "20261203120002",
+      "proposed_production_path": "supabase/migrations/20261203120002_intracom_core_read.sql",
+      "bytes": 14229,
+      "sha256": "783cb6f0e042c17827caadc93b368978d226e2d7e6d0971953e3d429ab786688",
+      "source_revision": "33d1df3793ed0cf746270f639b77361f7c70bf24",
+      "staged_path": "supabase/migration-candidates/intracom-activation-01b32/20261203120002_intracom_core_read.sql",
+      "cli_generated_filename": "20261203043358_intracom_core_read.sql"
+    },
+    {
+      "source": "supabase/migration-candidates/intracom-signed-rpc.sql",
+      "proposed_version": "20261203120003",
+      "proposed_production_path": "supabase/migrations/20261203120003_intracom_signed_rpc.sql",
+      "bytes": 14707,
+      "sha256": "f819269bbc690387ea149a392710b5b025b5869734d65496a74f5151628d8bfe",
+      "source_revision": "33d1df3793ed0cf746270f639b77361f7c70bf24",
+      "staged_path": "supabase/migration-candidates/intracom-activation-01b32/20261203120003_intracom_signed_rpc.sql",
+      "cli_generated_filename": "20261203043359_intracom_signed_rpc.sql"
+    },
+    {
+      "source": "supabase/migration-candidates/intracom-directory-reconciliation.sql",
+      "proposed_version": "20261203120004",
+      "proposed_production_path": "supabase/migrations/20261203120004_intracom_directory_reconciliation.sql",
+      "bytes": 6163,
+      "sha256": "5eb16470b1ccaacb1c70f7e676e4b12ee5a903ff4865d4d37b6e0fff024a3bae",
+      "source_revision": "33d1df3793ed0cf746270f639b77361f7c70bf24",
+      "staged_path": "supabase/migration-candidates/intracom-activation-01b32/20261203120004_intracom_directory_reconciliation.sql",
+      "cli_generated_filename": "20261203072108_intracom_directory_reconciliation.sql"
+    }
+  ],
+  "activation_gate": "Use existing exact-production-activation and named-roster approval requirements. No seeds or personnel data. Recheck live baseline, ledger, versions and current main before apply."
+}
