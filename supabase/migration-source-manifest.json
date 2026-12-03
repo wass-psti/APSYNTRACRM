@@ -2728,8 +2728,8 @@
       "version": "20261203091000",
       "name": "cp_tt_ot_bootstrap_self_review_recovery",
       "file": "20261203091000_cp_tt_ot_bootstrap_self_review_recovery.sql",
-      "bytes": 1468,
-      "sha256": "9758d04d98df0eaa30b6acb64de7c2ce9a3e99b836fa3a2888986e91bc8d4af2"
+      "bytes": 1463,
+      "sha256": "33a277d31bf0488d14e93b54065bebd506b50a6c5147aeefb8dfa2c72f482cf5"
     }
   ],
   "applied_only": [
