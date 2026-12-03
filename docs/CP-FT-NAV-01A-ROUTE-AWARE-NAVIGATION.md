@@ -47,7 +47,7 @@ The parser validates route values, and the company remains subject to the existi
 
 ## Explicitly deferred
 
-No nonfunctional placeholder or new backend operation was added for Bulk Import, general request attachments, Repeat Request, full request editing, batch liquidation, general financial export, saved OPEX views, category transaction drilldown, department OPEX allocation, company-wide expenditure distribution, or a requestor filter.
+No nonfunctional placeholder or new backend operation was added for Bulk Import, general request attachments or attachment preview, Repeat Request, full request editing, request deletion, batch approval/archive/liquidation, sortable register columns, multi-select rows and bulk-action bars, role-perspective or requestor filters, general financial export, saved OPEX views, category transaction drilldown, department OPEX allocation, or company-wide expenditure distribution.
 
 The current safe list contract returns a bounded projection. Pagination is client-side over that returned projection; this change does not claim to add server-side pagination or retrieve records outside the existing response.
 

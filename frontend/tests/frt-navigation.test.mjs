@@ -116,7 +116,10 @@ test("invalid Fund Tracker route values fall back to safe defaults without break
   assert.equal(parsed.action, "");
   assert.equal(parsed.record, null);
   assert.equal(parseFundTrackerApplicationRoute("#/settings"), null);
-  assert.equal(fundTrackerApplicationHref({ recordId: "bad", companyCode }), FUND_TRACKER_APPLICATION_ROUTE);
+  const invalidRecordHref = fundTrackerApplicationHref({ recordId: "bad", companyCode });
+  assert.equal(invalidRecordHref, "#/fund-tracker?company=WASS");
+  assert.equal(parseFundTrackerApplicationRoute(invalidRecordHref)?.record, null);
+  assert.equal(parseFundTrackerApplicationRoute(invalidRecordHref)?.companyCode, companyCode);
 });
 
 test("command actions are bookmarkable and only reference existing Fund Tracker operations", () => {
