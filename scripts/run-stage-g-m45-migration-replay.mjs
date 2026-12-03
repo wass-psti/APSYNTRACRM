@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { isCatalogFixtureOrderValid } from './m45-replay-catalog-order.mjs';
 
 const cliVersion = '2.121.0';
 const baselineVersion = '20260916100000';
@@ -260,9 +261,7 @@ function validateSource() {
       || tl03SharedHelperResetVersion >= '20261126093000'
       || toolTraceabilityPersonnelPre03aVersion <= tl03SharedHelperResetVersion
       || toolTraceabilityPersonnelPre03aVersion >= '20261130040758'
-      || frtMembershipCatalogDeltaVersion <= actualVersions[actualVersions.length - 1]
-      || productionRoutineCatalogFixtureVersion <= frtMembershipCatalogDeltaVersion
-      || productionRoutineCatalogFixtureVersion <= actualVersions[actualVersions.length - 1]) {
+      || !isCatalogFixtureOrderValid(actualVersions, frtMembershipCatalogDeltaVersion, productionRoutineCatalogFixtureVersion)) {
     fail('Synthetic baseline/fixture versions are not correctly ordered around the dependent production migrations.');
   }
   if (production.migration_ledger.count !== ledger.production_migration_count
@@ -472,12 +471,14 @@ function compareFingerprints(expected, actual) {
       differences.push({ key, production: left || null, replay: right || null });
     }
   }
+  const schemaScopeMatch = JSON.stringify(expected.schemas) === JSON.stringify(actual.schemas);
   const totalsMatch = JSON.stringify(stableJson(expected.totals)) === JSON.stringify(stableJson(actual.totals));
   const excludedExtensionsMatch = JSON.stringify(expected.environment_extensions_excluded || []) === JSON.stringify(actual.environment_extensions_excluded || []);
   const noApplicationDependencies = expected.environment_extension_application_dependency_count === 0
     && actual.environment_extension_application_dependency_count === 0;
   return {
-    passed: differences.length === 0 && totalsMatch && excludedExtensionsMatch && noApplicationDependencies,
+    passed: schemaScopeMatch && differences.length === 0 && totalsMatch && excludedExtensionsMatch && noApplicationDependencies,
+    schemaScopeMatch,
     totalsMatch,
     excludedExtensionsMatch,
     noApplicationDependencies,
