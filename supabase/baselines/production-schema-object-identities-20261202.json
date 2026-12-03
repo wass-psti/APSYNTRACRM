@@ -1,6 +1,6 @@
 {
   "artifact": "APSYNTRACRM production schema object identities",
-  "captured_at": "2026-12-02",
+  "captured_at": "2026-12-03",
   "project": {
     "ref": "jtlusodorfnyzgyuewkz",
     "postgres": "17.6.1.165",
@@ -47,7 +47,7 @@
     "watchdog_board",
     "wm_internal"
   ],
-  "object_count": 6121,
+  "object_count": 6155,
   "objects": [
     {
       "schema": "agt",
@@ -5926,6 +5926,12 @@
     {
       "schema": "private",
       "category": "column",
+      "object_name": "tt_ojt_attendance.0016.closure_method",
+      "definition_md5": "8b4fe3c41093f46ea6bb099e18d8816b"
+    },
+    {
+      "schema": "private",
+      "category": "column",
       "object_name": "tt_ojt_audit.0001.id",
       "definition_md5": "1d0dc974e701c771789c16940e591201"
     },
@@ -5988,6 +5994,78 @@
       "category": "column",
       "object_name": "tt_ojt_audit.0011.reason",
       "definition_md5": "5030e3097f2d5783a43477f5288e4f2f"
+    },
+    {
+      "schema": "private",
+      "category": "column",
+      "object_name": "tt_ojt_duration_requests.0001.id",
+      "definition_md5": "f305a05234c79482252447e9ab8e679f"
+    },
+    {
+      "schema": "private",
+      "category": "column",
+      "object_name": "tt_ojt_duration_requests.0002.workspace_id",
+      "definition_md5": "391b807b11983e16532f96e3e8736c02"
+    },
+    {
+      "schema": "private",
+      "category": "column",
+      "object_name": "tt_ojt_duration_requests.0003.board_id",
+      "definition_md5": "71615b726774a85b5b92969ea62df541"
+    },
+    {
+      "schema": "private",
+      "category": "column",
+      "object_name": "tt_ojt_duration_requests.0004.intern_id",
+      "definition_md5": "3bfdc7e731fec861c678c93b88365911"
+    },
+    {
+      "schema": "private",
+      "category": "column",
+      "object_name": "tt_ojt_duration_requests.0005.record_id",
+      "definition_md5": "0ca2f4aaf7f0c54afd9ea0c8114813bb"
+    },
+    {
+      "schema": "private",
+      "category": "column",
+      "object_name": "tt_ojt_duration_requests.0006.minutes",
+      "definition_md5": "cb0d27cb21e3ef1eeeb4398bbb0706b9"
+    },
+    {
+      "schema": "private",
+      "category": "column",
+      "object_name": "tt_ojt_duration_requests.0007.reason",
+      "definition_md5": "d42934d2a961b91df5e144bca55a12d6"
+    },
+    {
+      "schema": "private",
+      "category": "column",
+      "object_name": "tt_ojt_duration_requests.0008.filed_by",
+      "definition_md5": "cefccc84c61fdba6c9dd5bd6da72806e"
+    },
+    {
+      "schema": "private",
+      "category": "column",
+      "object_name": "tt_ojt_duration_requests.0009.filed_at",
+      "definition_md5": "5cfa911da82bb1ba3d4df56fbf16f89c"
+    },
+    {
+      "schema": "private",
+      "category": "column",
+      "object_name": "tt_ojt_duration_requests.0010.status",
+      "definition_md5": "ee05ebe85fda55bfa317f34b8cfe0b58"
+    },
+    {
+      "schema": "private",
+      "category": "column",
+      "object_name": "tt_ojt_duration_requests.0011.reviewer",
+      "definition_md5": "8dd922969907366256cd73a960c4a065"
+    },
+    {
+      "schema": "private",
+      "category": "column",
+      "object_name": "tt_ojt_duration_requests.0012.decided_at",
+      "definition_md5": "491a54ea83cfdc358483d28e1a1b3f00"
     },
     {
       "schema": "private",
@@ -18736,6 +18814,18 @@
     {
       "schema": "private",
       "category": "constraint",
+      "object_name": "tt_ojt_attendance.tt_ojt_attendance_closure_method_check",
+      "definition_md5": "b7fd4a8958e821204cfe7951e1f0a523"
+    },
+    {
+      "schema": "private",
+      "category": "constraint",
+      "object_name": "tt_ojt_attendance.tt_ojt_attendance_identity",
+      "definition_md5": "56bcb19641d62d1828a7b62a5016553d"
+    },
+    {
+      "schema": "private",
+      "category": "constraint",
       "object_name": "tt_ojt_attendance.tt_ojt_attendance_intern_id_fkey",
       "definition_md5": "9381fd84dd7780873d4657b69c4393ac"
     },
@@ -18762,6 +18852,54 @@
       "category": "constraint",
       "object_name": "tt_ojt_audit.tt_ojt_audit_pkey",
       "definition_md5": "f034788e482b89fad479effd9fc9213d"
+    },
+    {
+      "schema": "private",
+      "category": "constraint",
+      "object_name": "tt_ojt_duration_requests.tt_ojt_duration_requests_filed_by_fkey",
+      "definition_md5": "46bec33401c6aa8aaf083df09febc71d"
+    },
+    {
+      "schema": "private",
+      "category": "constraint",
+      "object_name": "tt_ojt_duration_requests.tt_ojt_duration_requests_minutes_check",
+      "definition_md5": "c9fb1ea352aba67af94241c0f794925d"
+    },
+    {
+      "schema": "private",
+      "category": "constraint",
+      "object_name": "tt_ojt_duration_requests.tt_ojt_duration_requests_pkey",
+      "definition_md5": "f034788e482b89fad479effd9fc9213d"
+    },
+    {
+      "schema": "private",
+      "category": "constraint",
+      "object_name": "tt_ojt_duration_requests.tt_ojt_duration_requests_reason_check",
+      "definition_md5": "249bc043667660e5dd1c15cc1901a09c"
+    },
+    {
+      "schema": "private",
+      "category": "constraint",
+      "object_name": "tt_ojt_duration_requests.tt_ojt_duration_requests_record_id_key",
+      "definition_md5": "9a0d1ae9ce660b048f243eb8ebbf8b23"
+    },
+    {
+      "schema": "private",
+      "category": "constraint",
+      "object_name": "tt_ojt_duration_requests.tt_ojt_duration_requests_reviewer_fkey",
+      "definition_md5": "11384a716c4d520bc6c70f67fdb573d3"
+    },
+    {
+      "schema": "private",
+      "category": "constraint",
+      "object_name": "tt_ojt_duration_requests.tt_ojt_duration_requests_status_check",
+      "definition_md5": "9a0e3141e58698ff8e08fc73166fddf7"
+    },
+    {
+      "schema": "private",
+      "category": "constraint",
+      "object_name": "tt_ojt_duration_requests.tt_ojt_duration_requests_workspace_id_board_id_intern_id_r_fkey",
+      "definition_md5": "163727b81d83afbcf117bc6838014d15"
     },
     {
       "schema": "private",
@@ -25360,6 +25498,12 @@
     {
       "schema": "private",
       "category": "index",
+      "object_name": "tt_ojt_attendance_identity",
+      "definition_md5": "060d17b55649786dd27a7cde1b5afc5c"
+    },
+    {
+      "schema": "private",
+      "category": "index",
       "object_name": "tt_ojt_attendance_pkey",
       "definition_md5": "f3cb0dc9228edd637a97cfef555a619c"
     },
@@ -25378,6 +25522,18 @@
     {
       "schema": "private",
       "category": "index",
+      "object_name": "tt_ojt_duration_requests_pkey",
+      "definition_md5": "80f3bf91cc32c75d2b325d57d51eeb93"
+    },
+    {
+      "schema": "private",
+      "category": "index",
+      "object_name": "tt_ojt_duration_requests_record_id_key",
+      "definition_md5": "71ef44bf43243eff7039d5c5f918794d"
+    },
+    {
+      "schema": "private",
+      "category": "index",
       "object_name": "tt_ojt_intern_name_unique",
       "definition_md5": "015d177ef06db3efd68500f45468b191"
     },
@@ -25392,6 +25548,12 @@
       "category": "index",
       "object_name": "tt_ojt_one_active_per_intern",
       "definition_md5": "b8eb7cbf320b46f6e173811c42e38328"
+    },
+    {
+      "schema": "private",
+      "category": "index",
+      "object_name": "tt_ojt_requests_by_board",
+      "definition_md5": "8942ff173a1f2253bbed9e498515a2fa"
     },
     {
       "schema": "private",
@@ -29158,6 +29320,12 @@
     {
       "schema": "private",
       "category": "relation",
+      "object_name": "tt_ojt_duration_requests",
+      "definition_md5": "4f60392ea54693c289c7682c821ee8b5"
+    },
+    {
+      "schema": "private",
+      "category": "relation",
       "object_name": "tt_ojt_interns",
       "definition_md5": "4f60392ea54693c289c7682c821ee8b5"
     },
@@ -32170,8 +32338,20 @@
     {
       "schema": "private",
       "category": "routine",
+      "object_name": "tt_ojt_cutoff(a private.tt_ojt_attendance)",
+      "definition_md5": "3392aac6f8ebd726184fd659c56e26ea"
+    },
+    {
+      "schema": "private",
+      "category": "routine",
       "object_name": "tt_ojt_eligible_shared(p_workspace_id uuid, p_user_id uuid)",
       "definition_md5": "b2247995a4e6e3870b6cb5eed3d20748"
+    },
+    {
+      "schema": "private",
+      "category": "routine",
+      "object_name": "tt_ojt_ot_rows(ws uuid, board uuid, review boolean)",
+      "definition_md5": "0cd5b6b8e3fc291a1da33b35a0ba4b23"
     },
     {
       "schema": "private",
@@ -32195,7 +32375,7 @@
       "schema": "private",
       "category": "routine",
       "object_name": "tt_process_ojt_auto_clockouts()",
-      "definition_md5": "78ce5c61806a623b51a2878fbeff4e1f"
+      "definition_md5": "73081dc291a66a43a7d2d297c1a1e9e6"
     },
     {
       "schema": "private",
@@ -34139,13 +34319,13 @@
       "schema": "public",
       "category": "routine",
       "object_name": "timetracker_ojt_admin_attendance(p_board_id uuid)",
-      "definition_md5": "4c9c2def0e9041b889f17de72863033d"
+      "definition_md5": "03c1189cb6453c8a00ac63f75ff11791"
     },
     {
       "schema": "public",
       "category": "routine",
       "object_name": "timetracker_ojt_admin_mutate(p_board_id uuid, p_record_id uuid, p_action text, p_patch jsonb, p_reason text, p_expected_revision bigint)",
-      "definition_md5": "f68630a5618ecbf49a4b73acde9d6c7a"
+      "definition_md5": "96759e1946737874d2301a93b6a3f3d5"
     },
     {
       "schema": "public",
@@ -34157,7 +34337,19 @@
       "schema": "public",
       "category": "routine",
       "object_name": "timetracker_ojt_commit(p_board_id uuid, p_intern_id uuid, p_action text, p_record_id uuid, p_location text, p_geo jsonb, p_work_note text)",
-      "definition_md5": "61c5fad335be4069f9a731e583c9694c"
+      "definition_md5": "6ddc1014a0900b792c96abf49c35c342"
+    },
+    {
+      "schema": "public",
+      "category": "routine",
+      "object_name": "timetracker_ojt_decide_ot(p_board_id uuid, p_request_id uuid, p_expected_status text, p_expected_at timestamp with time zone, p_decision text)",
+      "definition_md5": "75ace350a857f6b3b96656e07dcb28c0"
+    },
+    {
+      "schema": "public",
+      "category": "routine",
+      "object_name": "timetracker_ojt_file_ot(p_board_id uuid, p_intern_id uuid, p_record_id uuid, p_minutes integer, p_reason text)",
+      "definition_md5": "8e085afdd725f70f51f23364e1c30103"
     },
     {
       "schema": "public",
@@ -34174,6 +34366,12 @@
     {
       "schema": "public",
       "category": "routine",
+      "object_name": "timetracker_ojt_manual_attendance(p_board_id uuid, p_intern_id uuid, p_record_id uuid, p_clock_in timestamp with time zone, p_clock_out timestamp with time zone, p_location text, p_note text, p_reason text)",
+      "definition_md5": "3c98285e62622e1d3bc33a251e4d2d6e"
+    },
+    {
+      "schema": "public",
+      "category": "routine",
       "object_name": "timetracker_ojt_roster(p_board_id uuid)",
       "definition_md5": "88f9faf153fc2986c3a207298bfacb40"
     },
@@ -34181,7 +34379,13 @@
       "schema": "public",
       "category": "routine",
       "object_name": "timetracker_ojt_snapshot(p_board_id uuid, p_intern_id uuid)",
-      "definition_md5": "0bc76019a67a8ebbd1cca210b2907bde"
+      "definition_md5": "667c4374a4d5e5f324fdf7444127dfbf"
+    },
+    {
+      "schema": "public",
+      "category": "routine",
+      "object_name": "timetracker_ojt_withdraw_ot(p_board_id uuid, p_intern_id uuid, p_request_id uuid)",
+      "definition_md5": "bc05200f874a96b72fa5674100d55ee9"
     },
     {
       "schema": "public",
@@ -34229,7 +34433,7 @@
       "schema": "public",
       "category": "routine",
       "object_name": "timetracker_ot_snapshot(p_board_id uuid)",
-      "definition_md5": "c117279b497b305ccdfcbc13429165b7"
+      "definition_md5": "83fc0f228e69b19dc82a931ea231c991"
     },
     {
       "schema": "public",
@@ -34271,7 +34475,7 @@
       "schema": "public",
       "category": "routine",
       "object_name": "timetracker_shared_read_snapshot(p_board_id uuid, p_intern_id uuid)",
-      "definition_md5": "ba6519b11872fd3bed49550c333f58b6"
+      "definition_md5": "b10c46a19c29ebc2897646cfd76291db"
     },
     {
       "schema": "public",

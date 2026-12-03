@@ -1,13 +1,13 @@
 {
   "artifact": "APSYNTRACRM production application-schema fingerprint",
-  "captured_at": "2026-12-02",
+  "captured_at": "2026-12-03",
   "project": {
     "ref": "jtlusodorfnyzgyuewkz",
     "postgres": "17.6.1.165",
     "region": "ap-southeast-2"
   },
   "source": {
-    "method": "Read-only pg_catalog reconstruction across all nine application-owned schemas (public, private, agt, dda, toolbox_private, pdl_booking, watchdog_board, huly_rewrite, wm_internal); full object identities and definition hashes; includes non-internal auth triggers; tracks installed extensions separately; excludes only hypopg and index_advisor after confirming zero dependencies from application schemas.",
+    "method": "Read-only pg_catalog reconstruction across all nine application-owned schemas after migration 20261202183000; full object identities and definition hashes; includes non-internal auth triggers; tracks installed extensions separately; excludes only hypopg and index_advisor after confirming zero dependencies from application schemas.",
     "schemas": [
       "agt",
       "dda",
@@ -55,23 +55,23 @@
     ]
   },
   "migration_ledger": {
-    "count": 385,
+    "count": 386,
     "first": "20260917142647",
-    "latest": "20261202110000",
+    "latest": "20261202183000",
     "version_set_parity": "verified_exact"
   },
   "fingerprint": {
     "totals": {
-      "index": 608,
-      "column": 2500,
+      "index": 612,
+      "column": 2513,
       "policy": 123,
       "schema": 9,
-      "routine": 918,
+      "routine": 924,
       "trigger": 119,
-      "relation": 318,
+      "relation": 319,
       "sequence": 35,
       "extension": 8,
-      "constraint": 1477,
+      "constraint": 1487,
       "default_privilege": 6
     },
     "schemas": [
@@ -111,8 +111,8 @@
         "category": "column"
       },
       {
-        "md5": "5dcef178fed817d9f8a7f867bda0f079",
-        "count": 672,
+        "md5": "f6dc4a9dce5c7b85ab043123d4979187",
+        "count": 685,
         "schema": "private",
         "category": "column"
       },
@@ -159,8 +159,8 @@
         "category": "constraint"
       },
       {
-        "md5": "a1b3105609c8b8cef24ae26033cc1730",
-        "count": 446,
+        "md5": "e787773a8a129b1d4c8c610ad0cc5f24",
+        "count": 456,
         "schema": "private",
         "category": "constraint"
       },
@@ -237,8 +237,8 @@
         "category": "index"
       },
       {
-        "md5": "f552a98c26b62078b82b7d5a67741fd3",
-        "count": 153,
+        "md5": "98f0e82d87877b8c28eaf06434062ba2",
+        "count": 157,
         "schema": "private",
         "category": "index"
       },
@@ -303,8 +303,8 @@
         "category": "relation"
       },
       {
-        "md5": "9aa015530c04ac2e728034ed7940239e",
-        "count": 87,
+        "md5": "13167ff2cecce6b80c71168403c9f720",
+        "count": 88,
         "schema": "private",
         "category": "relation"
       },
@@ -351,14 +351,14 @@
         "category": "routine"
       },
       {
-        "md5": "fa393ff4129531b1677feecedb351412",
-        "count": 260,
+        "md5": "f9c4ad4068c0389ae595e521bcf58558",
+        "count": 262,
         "schema": "private",
         "category": "routine"
       },
       {
-        "md5": "dae7efbe1c45557af43bf2af9694a60b",
-        "count": 562,
+        "md5": "6567efbf8eb3edc07b6671558aba27c4",
+        "count": 566,
         "schema": "public",
         "category": "routine"
       },
