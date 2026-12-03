@@ -24,7 +24,7 @@ try {
   const step = () =>
     page.locator("[data-frt-step]:not([hidden])").getAttribute("data-frt-step");
 
-  assert.equal(await page.locator('[name="companyCode"]').inputValue(), "WASS");
+  assert.equal(await page.locator('[name="companyCode"]').inputValue(), "");
   assert.equal(await page.locator('[name="companyCode"] option').count(), 4);
   assert.equal(
     await page.locator('[name="fundSource"] option').count(),
@@ -51,6 +51,7 @@ try {
   assert.equal(await step(), "1", "required fields prevent an empty first step");
 
   await page.locator('[name="dateNeeded"]').fill("2026-12-15");
+  await page.locator('[name="companyCode"]').selectOption("WASS");
   await page
     .locator('[name="fundSource"]')
     .selectOption("CASH IN BANK – WASS – BPI");

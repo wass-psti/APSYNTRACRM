@@ -15,7 +15,8 @@ test('reference wizard exposes 3 semantic stages and only authorized escaped com
   'Payee / Supplier','Select Saved Account','Account Name','Bank','Account Number',
   'QR Code','Expense Description','Order / Project No.','On Behalf Of','Not Filed'])
   if(text!=='New Fund Request')assert.ok(html.includes(text),text);
- assert.match(html,/value="WASS" selected/);
+ assert.match(html,/<option value="" selected>Select company<\/option>/);
+ assert.doesNotMatch(html,/<option value="WASS" selected/);
  assert.match(html,/data-frt-step="2"[^>]*hidden/);
  assert.match(html,/data-frt-step="3"[^>]*hidden/);
  assert.match(html,/name="requestDate" type="date" required value="2026-11-17"/);

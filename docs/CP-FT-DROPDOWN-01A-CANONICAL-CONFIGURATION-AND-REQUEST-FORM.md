@@ -10,7 +10,7 @@ This phase does not implement recipient-account changes, tracker row actions, Ac
 
 ### Expense categories
 
-The shared configuration contains 70 unique canonical values across four groups:
+The source lists 70 enumerated category values across four groups. Its group-header counts are inconsistent; reconciliation against the enumerated entries yields 3 + 35 + 15 + 17 = 70 unique canonical values:
 
 | Group | Canonical options |
 | --- | ---: |
@@ -24,7 +24,7 @@ The production legacy value Trainings & Seminars remains selectable in an additi
 
 ### Fund sources
 
-The shared configuration contains 13 canonical options across both presentation modes:
+The reference enumerates 10 granular Executive options and three Standard options (13 in total). Its prose elsewhere describes 13 Executive options, but the supplied list contains only 10; no unsupported options are invented:
 
 | Mode | Options |
 | --- | ---: |
@@ -58,7 +58,7 @@ Company codes and names continue to come from the existing signed company bootst
 
 ## Request form behavior
 
-- The current active company is selected when the wizard opens.
+- A new request opens with an empty company selection and a clear placeholder; the user explicitly selects the requesting company before proceeding.
 - All companies supplied by the existing company bootstrap remain explicitly selectable.
 - Company labels show the database-backed code and name.
 - Fund source, expense category and department are required grouped selectors.

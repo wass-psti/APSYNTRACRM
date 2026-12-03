@@ -2,7 +2,6 @@
 import {
   FRT_DEPARTMENT_OPTIONS,
   FRT_EXPENSE_CATEGORY_GROUPS,
-  FRT_FUND_SOURCE_GROUPS,
   FRT_LEGACY_DEPARTMENT_OPTIONS,
   FRT_LEGACY_EXPENSE_CATEGORIES,
   FRT_LEGACY_FUND_SOURCE_OPTIONS,
@@ -44,7 +43,7 @@ export function renderFRTDepartmentOptions(selectedValue='') {
 }
 function renderCompanyOptions(companies,selectedCompany) {
  const valid=companies.filter(company=>/^[A-Za-z0-9_-]{1,32}$/.test(company?.code||''));
- return '<option value="">Select company</option>'+valid.map(company=>{
+ return '<option value="" selected>Select company</option>'+valid.map(company=>{
   const name=company.name||company.code;
   return '<option value="'+esc(company.code)+'"'+
    (company.code===selectedCompany?' selected':'')+' data-company-name="'+esc(name)+'">'+
@@ -89,8 +88,8 @@ const category=(number,selectedValue='')=>'<div class="frt-wizard-expense" data-
  ' <option value="">Select category</option>'+renderFRTExpenseCategoryOptions(selectedValue)+'</select></div>'+
  ' <div class="frt-wizard-field"><label for="frt-expense-amount-'+number+'">Amount (PHP) <b aria-hidden="true">*</b></label>'+
  ' <input id="frt-expense-amount-'+number+'" name="expenseAmount" required inputmode="decimal" placeholder="0.00" pattern="[0-9]+(\\.[0-9]{1,2})?" autocomplete="off"/></div></div></div>';
-export function renderFRTRequestWizard({companies=[],selectedCompany='',requestDate=''}={}){
- const options=renderCompanyOptions(companies,selectedCompany);
+export function renderFRTRequestWizard({companies=[],requestDate=''}={}){
+ const options=renderCompanyOptions(companies,'');
  return `<div class="frt-wizard-intro"><p>Set up basic request information</p><span class="frt-wizard-status">Filing status: Not Filed</span></div>
  <div class="frt-wizard-steps" aria-label="New Fund Request steps">
  <div data-frt-step-indicator="1" class="is-active"><span>1</span><strong>Basic Info</strong></div>

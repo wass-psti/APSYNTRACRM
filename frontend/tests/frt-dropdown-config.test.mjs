@@ -160,10 +160,8 @@ test("request wizard uses database company labels and preserves active-company s
     requestDate: "2026-12-03",
   });
 
-  assert.match(
-    html,
-    /value="PSTI" selected data-company-name="PLC Systems Technik, Inc\."/,
-  );
+  assert.match(html, /<option value="" selected>Select company<\/option>/);
+  assert.doesNotMatch(html, /<option value="PSTI" selected/);
   assert.match(html, /WASS — Watchdog Automation Sales &amp; Services/);
   assert.match(html, /name="fundSource" required/);
   assert.match(html, /name="expenseCategory" required/);
