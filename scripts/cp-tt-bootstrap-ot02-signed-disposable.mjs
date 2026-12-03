@@ -142,11 +142,13 @@ const durationRequest=receipt(await rpc(worker,'timetracker_ot_submit_duration',
 assert.equal(durationRequest.otPolicy,'duration-v1');
 assert.equal(durationRequest.durationMinutes,180);
 
+// Yesterday is within the employee filing window. Midnight has already passed
+// even when the runner starts during the first two hours of the Manila day.
 const overnightDate=shiftDay(date,-1);
-const overnightStart=new Date(Date.parse(overnightDate+'T22:00:00Z')-28800000).toISOString();
-const overnightEnd=new Date(Date.parse(date+'T02:00:00Z')-28800000).toISOString();
+const overnightStart=new Date(overnightDate+'T20:00:00+08:00').toISOString();
+const overnightEnd=new Date(date+'T00:00:00+08:00').toISOString();
 const overnightEmployeeRequest=receipt(await rpc(worker,'timetracker_ot_submit_interval',{
- p_board_id:board,p_date:overnightDate,p_start_time:'22:00',p_end_time:'02:00',
+ p_board_id:board,p_date:overnightDate,p_start_time:'20:00',p_end_time:'00:00',
  p_reason:'Overnight maintenance and service completion across midnight'
 }),'signed employee overnight interval submission');
 assert.equal(overnightEmployeeRequest.otPolicy,'duration-v1');
@@ -154,7 +156,7 @@ assert.equal(overnightEmployeeRequest.durationMinutes,240);
 assert.equal(Date.parse(overnightEmployeeRequest.intervalStartAt),Date.parse(overnightStart));
 assert.equal(Date.parse(overnightEmployeeRequest.intervalEndAt),Date.parse(overnightEnd));
 const overnightManualRequest=receipt(await rpc(admin,'timetracker_ot_submit_manual_interval',{
- p_board_id:board,p_owner_id:worker2.id,p_date:overnightDate,p_start_time:'22:00',p_end_time:'02:00',
+ p_board_id:board,p_owner_id:worker2.id,p_date:overnightDate,p_start_time:'20:00',p_end_time:'00:00',
  p_reason:'Administrative overnight maintenance entry for employee'
 }),'signed administrative overnight interval submission');
 assert.equal(overnightManualRequest.otPolicy,'manual-duration-v1');
@@ -163,12 +165,12 @@ assert.equal(Date.parse(overnightManualRequest.intervalStartAt),Date.parse(overn
 assert.equal(Date.parse(overnightManualRequest.intervalEndAt),Date.parse(overnightEnd));
 
 const overnightManualAdjacent=receipt(await rpc(admin,'timetracker_ot_submit_manual_interval',{
- p_board_id:board,p_owner_id:worker2.id,p_date:overnightDate,p_start_time:'20:00',p_end_time:'22:00',
+ p_board_id:board,p_owner_id:worker2.id,p_date:overnightDate,p_start_time:'18:00',p_end_time:'20:00',
  p_reason:'Second adjacent administrative overtime interval'
 }),'second adjacent administrative interval');
 assert.equal(overnightManualAdjacent.durationMinutes,120);
 const overnightEmployeeAdjacent=receipt(await rpc(worker2,'timetracker_ot_submit_interval',{
- p_board_id:board,p_date:overnightDate,p_start_time:'18:00',p_end_time:'20:00',
+ p_board_id:board,p_date:overnightDate,p_start_time:'16:00',p_end_time:'18:00',
  p_reason:'Third adjacent employee overtime interval'
 }),'third adjacent employee interval');
 assert.equal(overnightEmployeeAdjacent.durationMinutes,120);
@@ -184,8 +186,14 @@ assert.equal(overlappingSameDate.status,400,'same-date overlap must be rejected'
 assert.equal(overlappingSameDate.data?.code,'23P01');
 assert.match(overlappingSameDate.data?.message||'',/Overtime interval overlaps/);
 
+// Use a fully elapsed 22:00–02:00 interval for the cross-date conflict.
+receipt(await rpc(admin,'timetracker_ot_submit_manual_interval',{
+ p_board_id:board,p_owner_id:worker2.id,p_date:shiftDay(overnightDate,-1),
+ p_start_time:'22:00',p_end_time:'02:00',
+ p_reason:'Historical overnight maintenance spanning two work dates'
+}),'historical overnight interval for cross-date overlap');
 const overlappingCrossDate=await rpc(worker2,'timetracker_ot_submit_interval',{
- p_board_id:board,p_date:date,p_start_time:'01:00',p_end_time:'03:00',
+ p_board_id:board,p_date:overnightDate,p_start_time:'01:00',p_end_time:'03:00',
  p_reason:'Next work date interval overlaps the previous overnight request'
 });
 assert.equal(overlappingCrossDate.status,400,'cross-work-date overlap must be rejected');

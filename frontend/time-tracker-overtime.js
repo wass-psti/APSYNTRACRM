@@ -117,6 +117,17 @@ export function validateManualOvertimeDraft({
  return {valid:true,employeeId,date,start,end,reason:reasonResult.reason,durationMinutes};
 }
 
+/** Employees from the live TimeTracker directory plus active interns (OJT),
+ * both supplied by signed server reads. Intern ids are prefixed 'ojt:'. */
+export function timeTrackerOtManualRoster(access={}){
+ const people=(Array.isArray(access.overviewDirectory)?access.overviewDirectory:[])
+  .filter(u=>u&&u.status==='active'&&typeof u.id==='string')
+  .map(u=>({id:u.id,status:'active',label:String(u.display_name||'Workforce member'),intern:false}));
+ const interns=(Array.isArray(access.ojtInterns)?access.ojtInterns:[])
+  .filter(i=>i&&typeof i.id==='string'&&typeof i.name==='string')
+  .map(i=>({id:'ojt:'+i.id,status:'active',label:i.name+' (OJT)',intern:true}));
+ return [...people,...interns].sort((a,b)=>a.label.localeCompare(b.label));
+}
 /** Administrative OT is duration-only; the requested duration is the source of truth. */
 export function validateManualDurationOvertimeDraft({
  employeeId,date,durationMinutes,reason
@@ -159,6 +170,8 @@ export function projectTimeTrackerOtRows(rows=[]){
    name:String(r.name||'Signed employee').slice(0,100),date:r.date,status:r.status,
    canWithdraw:r.status==='Submitted'&&r.canWithdraw===true,
    canEditRequest:['Submitted','Approved','Rejected'].includes(r.status)&&r.canEditRequest===true,
+   // Signed server flag: does the employee/intern have any log on this date?
+   attendanceFound:typeof r.attendanceFound==='boolean'?r.attendanceFound:null,
    canDeleteRequest:['Submitted','Approved','Rejected'].includes(r.status)&&r.canDeleteRequest===true,
    decidedAt:typeof r.decidedAt==='string'&&Number.isFinite(Date.parse(r.decidedAt))?r.decidedAt:null,
    decidedBy:typeof r.decidedBy==='string'?r.decidedBy:null,
@@ -221,7 +234,8 @@ const row=(r,access,query='',expandedRequestIds=[],otContractActive=false)=>{
   '<div class="tt-ot-reference-person"><span class="tt-ot-reference-avatar" aria-hidden="true">'+esc(initials)+'</span><strong>'+esc(r.name)+'</strong></div>'+
   '<span class="tt-ot-reference-date">'+esc(fmt(r.date))+
    (r.intervalStartAt&&r.intervalEndAt?'<small>'+esc(new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(r.intervalStartAt)))+'–'+esc(new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(r.intervalEndAt)))+(new Date(r.intervalEndAt).toLocaleDateString('en-CA',{timeZone:'Asia/Manila'})!==r.date?' (+1 day)':'')+'</small>':'')+'</span>'+
-  '<div class="tt-ot-reference-reason"><small>Reason</small><span>'+esc(r.task||'—')+'</span></div>'+
+  '<div class="tt-ot-reference-reason"><small>Reason</small><span>'+esc(r.task||'—')+'</span>'+
+   (r.attendanceFound===false?'<em class="tt-ot-no-log" title="No attendance log exists for this employee on this date. The request can still be approved or rejected.">No log found</em>':'')+'</div>'+
   '<strong class="tt-ot-reference-hours">'+esc(minutesLabel(r.durationMinutes).trim())+'</strong>'+
   '<div class="tt-ot-reference-attribution tt-ot-reference-filer"><small>Filed by</small><span>'+esc(filer||'Name unavailable')+'</span>'+(r.isManual?' <em class="tt-ot-manual-badge">Manual Entry</em>':'')+'</div>'+
   '<div class="tt-ot-reference-attribution tt-ot-reference-reviewer"><small>'+esc(decisionLabel)+'</small><span>'+esc(r.status==='Submitted'?'Awaiting review':decider||'Name unavailable')+'</span></div>'+
@@ -338,12 +352,12 @@ function manualRequestForm({employeeId='',date='',durationMinutes=null,reason=''
  if(!canManage)return '';
  const filing=timeTrackerOtFilingAvailability(access,busy,true);
  const enabled=filing.canSubmit;
- const options=directory.filter(user=>user&&user.status==='active'&&typeof user.id==='string')
-  .map(user=>'<option value="'+esc(user.id)+'"'+(employeeId===user.id?' selected':'')+'>'+esc(user.display_name||'Workforce member')+'</option>').join('');
+ const options=timeTrackerOtManualRoster(access)
+  .map(user=>'<option value="'+esc(user.id)+'"'+(employeeId===user.id?' selected':'')+'>'+esc(user.label)+'</option>').join('');
  const amount=validTimeTrackerOtMinutes(durationMinutes)?durationMinutes:null;
  const maxDate=shiftPhtDay(phtDay(now),7);
  return '<div class="tt-ot-backdrop" data-tt-ot-backdrop><section class="tt-ot-modal tt-ot-manual-section" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="tt-ot-modal-title">'+
-  '<header class="tt-ot-modal-header"><div><span class="tt-ot-modal-eyebrow">ADMINISTRATIVE ENTRY · System Admin / Admin</span><h3 id="tt-ot-modal-title">File Overtime</h3><p>Enter overtime for an employee using requested hours only.</p></div>'+
+  '<header class="tt-ot-modal-header"><div><span class="tt-ot-modal-eyebrow">ADMINISTRATIVE ENTRY · System Admin / HR</span><h3 id="tt-ot-modal-title">File Overtime</h3><p>Enter overtime for an employee using requested hours only.</p></div>'+
   '<button type="button" data-action="tt-ot-close" aria-label="Close overtime request"'+(busy?' disabled':'')+'>×</button></header>'+
   '<form id="tt-ot-manual-form"><div class="tt-ot-form-grid">'+
   '<label>Employee<select id="tt-ot-manual-employee" required'+(busy?' disabled':'')+'><option value="">Select employee</option>'+options+'</select></label>'+

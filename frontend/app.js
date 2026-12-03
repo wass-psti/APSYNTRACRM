@@ -248,6 +248,7 @@ import {timeTrackerGpsWindow,summarizeGps} from './time-tracker-gps.js';
 import {TT_BOARD_GPS_PROJECTION_ENABLED,loadTimeTrackerBoardGps,renderTimeTrackerBoardGps} from './time-tracker-board-projection.js';
 import {renderTimeTrackerMainGroup} from './time-tracker-main-group.js';
 import {findTimeTrackerAttendanceBoard,TIMETRACKER_APPLICATION_ROUTE} from './time-tracker-application.js';
+import {projectTimeTrackerNotifications,renderTimeTrackerNotifications,timeTrackerNotificationBadge} from './time-tracker-notifications.js';
 import {canViewTimeTrackerEmployees} from './time-tracker-application.js';
 import {FUELTRANS_APPLICATION_ROUTE,FUELTRANS_BOARD_ID,fuelTransApplicationHref,parseFuelTransApplicationRoute} from './fueltrans-application-route.js';
 import {openTimeTrackerAddDepartmentModal} from './apps/TimeTracker/time-tracker-add-department-modal.js';
@@ -2784,7 +2785,81 @@ function preserveTimeTrackerLogExpansion(){
  // validating both standard employee and signed OJT session IDs.
  state.ttLogExpandedIds=retainTimeTrackerLogDetailIds(state.ttAttendance,state.ttLogExpandedIds);
 }
+// CP-TT-OT-INTERNS-NOTIFY-01: header bell. Pending OT (HR / System Admin) and
+// pending leave (HR) from the signed timetracker_notifications RPC.
+let ttNotifyScope='',ttNotifyBoardId=null,ttNotifyModel=null,ttNotifyBusy=false,
+ ttNotifyDisabled=false,ttNotifyApplyQueued=false,pendingTimeTrackerView=null;
+function applyTimeTrackerNotifications(){
+ ttNotifyApplyQueued=false;
+ const signed=auth.isSignedIn&&ttNotifyScope===auth.userId+'|'+(state.context?.workspace_id||'');
+ const model=signed?ttNotifyModel:null;
+ const badge=timeTrackerNotificationBadge(model);
+ for(const button of document.querySelectorAll('[data-aps-monday-notifications]')){
+  let el=button.querySelector('.tt-notify-badge');
+  if(!badge)el?.remove();
+  else{
+   if(!el){el=document.createElement('span');el.className='tt-notify-badge';el.setAttribute('aria-hidden','true');button.append(el);}
+   if(el.textContent!==badge)el.textContent=badge;
+  }
+  const label=badge?'Notifications, '+model.total+' pending':'Notifications';
+  if(button.getAttribute('aria-label')!==label){button.setAttribute('aria-label',label);button.title=label;}
+ }
+ const body=document.querySelector('#aps-monday-notifications .aps-monday-notification-body');
+ if(body&&model){
+  const html=renderTimeTrackerNotifications(model);
+  if(body.dataset.ttNotifyHtml!==html){body.innerHTML=html;body.dataset.ttNotifyHtml=html;}
+  document.querySelector('#aps-monday-notifications .aps-monday-notification-tabs')?.setAttribute('hidden','');
+ }
+}
+function queueTimeTrackerNotificationsApply(){
+ if(ttNotifyApplyQueued)return;
+ ttNotifyApplyQueued=true;setTimeout(applyTimeTrackerNotifications,0);
+}
+async function refreshTimeTrackerNotifications(){
+ if(ttNotifyBusy||!auth.isSignedIn||!state.context?.workspace_id||state.context.user_id!==auth.userId)return;
+ const identity=auth.userId,ws=state.context.workspace_id,scope=identity+'|'+ws;
+ if(ttNotifyScope!==scope){ttNotifyScope=scope;ttNotifyBoardId=null;ttNotifyModel=null;ttNotifyDisabled=false;}
+ if(ttNotifyDisabled)return;
+ ttNotifyBusy=true;
+ try{
+  if(!ttNotifyBoardId){
+   const ctx=await db.nativeApplicationBoardContext('time-tracker');
+   if(!ctx?.board?.id||ctx.workspaceId!==ws){ttNotifyDisabled=true;return;}
+   ttNotifyBoardId=ctx.board.id;
+  }
+  const response=await db.rpc('timetracker_notifications',{p_board_id:ttNotifyBoardId});
+  if(auth.userId!==identity||state.context?.workspace_id!==ws)return;
+  ttNotifyModel=projectTimeTrackerNotifications(response,{userId:identity,workspaceId:ws,boardId:ttNotifyBoardId});
+ }catch(error){
+  // Not deployed yet, or no TimeTracker access: keep the bell quiet.
+  if(/PGRST202|Could not find the function|42501|permission|access/i.test(String(error?.message||error)))ttNotifyDisabled=true;
+ }finally{ttNotifyBusy=false;queueTimeTrackerNotificationsApply();}
+}
+/** Open the OT or Leave Manager page from a notification. */
+function openTimeTrackerView(view){
+ if(!['ot','leave'].includes(view))return;
+ if(state.view==='board'&&state.tab==='attendance'&&state.ttAttendance?.status==='VERIFIED_READ'){
+  const tab=root.querySelector('[data-action="tt-tab"][data-target="'+view+'"]');
+  if(tab){tab.click();return;}
+ }
+ pendingTimeTrackerView=view;
+ location.hash='#/time-tracker/'+view;
+}
+setInterval(()=>{if(document.visibilityState!=='hidden')void refreshTimeTrackerNotifications();},60000);
+document.addEventListener('click',event=>{
+ const item=event.target.closest?.('[data-tt-notification-view]');
+ if(item){
+  event.preventDefault();
+  document.querySelector('#aps-monday-notifications [data-aps-monday-close]')?.click();
+  openTimeTrackerView(item.dataset.ttNotificationView);
+  return;
+ }
+ if(event.target.closest?.('[data-aps-monday-notifications]'))void refreshTimeTrackerNotifications();
+},true);
 function render(){
+ queueTimeTrackerNotificationsApply();
+ if(auth.isSignedIn&&state.context?.workspace_id&&ttNotifyScope!==auth.userId+'|'+state.context.workspace_id)
+  void refreshTimeTrackerNotifications();
  if(!auth.isSignedIn&&ojtIdentityGate.key)ojtIdentityGate.reset({forget:true});
  if(isSharedOjtActor()&&!initialAccountRoleReadPending&&!currentAppOjtIdentity()){
   renderAppOjtGate();return;
@@ -4370,7 +4445,10 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
   else await loadTradeLinkDrafts(seq);
  }
  if(tab==='attendance'&&moduleByBoardName(state.board.board?.name)?.key==='timetracker'){
-  if(enteringTimeTracker)state.ttView=readTimeTrackerViewPreference(timeTrackerViewStorage(),timeTrackerWorkNoteScope()||{});
+  if(enteringTimeTracker){
+   state.ttView=pendingTimeTrackerView||readTimeTrackerViewPreference(timeTrackerViewStorage(),timeTrackerWorkNoteScope()||{});
+   pendingTimeTrackerView=null;
+  }
   await loadTimeTracker(seq,nativeModuleId==='time-tracker'?nativeContext:null);
   if(seq===routeSerial&&state.ttView==='log'&&state.ttAttendance?.status==='VERIFIED_READ')
    await loadTimeTrackerLogGps();
@@ -5664,6 +5742,8 @@ function timeTrackerClockOnlyForRoute(identity,workspaceId,boardId){
 async function loadTimeTracker(seq=routeSerial,nativeContext=null){
  if(state.view!=='board'||state.tab!=='attendance'||
     moduleByBoardName(state.board?.board?.name)?.key!=='timetracker')return;
+ // OT / leave decisions and filings change the bell's pending counts.
+ void refreshTimeTrackerNotifications();
  const run=++state.ttRunId,identity=state.context?.user_id,ws=state.context?.workspace_id;
  const clockOnly=timeTrackerClockOnlyForRoute(identity,ws,state.boardId);
  restoreTimeTrackerClockPending();
@@ -11947,7 +12027,8 @@ async function action(name,button){
    (!state.ttOjtSelected||state.ttOjtSnapshot?.internId!==state.ttOjtSelected.id||['employees','team','gps','leave'].includes(next)))return;
   if(!['overview','clock','employees','log','reports','calendar','ot','leave','hours','team','monitor','gps'].includes(next))return;
   if(next==='leave'&&isSharedOjtActor())return;
-  if(next==='gps'&&state.roleVerified!==true&&state.ttAttendance.access?.moduleRole!=='Supervisor')return;
+  // Same rule as the GPS tab's visibility: HR, System Admin, Supervisor or bootstrap admin.
+  if(next==='gps'&&!timeTrackerGpsEvidenceEligible())return;
   if(next==='team'&&state.roleVerified!==true)return;
   if(next==='employees'&&!canViewTimeTrackerEmployees(state.ttAttendance.access))return;
   if(next!=='ot')state.ttOtModalOpen=false;

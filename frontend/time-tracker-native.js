@@ -3,7 +3,7 @@ import {TT_LOCATIONS,creditedAttendanceMs,creditedAttendanceRecordMs,completedLo
 export {TT_LOCATIONS,creditedAttendanceMs} from './time-tracker-policy.js';
 import {projectTimeTrackerOverview,TT_TEAM_OVERVIEW_ROLES} from './time-tracker-overview.js';
 import {projectTimeTrackerLog} from './time-tracker-history.js';
-import {projectTimeTrackerOtRows,validateDurationOvertimeDraft,validateManualDurationOvertimeDraft,validateOvertimeRequestEdit,TT_OT_WRITES_ACCEPTED} from './time-tracker-overtime.js';
+import {projectTimeTrackerOtRows,validateDurationOvertimeDraft,validateManualDurationOvertimeDraft,validateOvertimeRequestEdit,timeTrackerOtManualRoster,TT_OT_WRITES_ACCEPTED} from './time-tracker-overtime.js';
 import {projectTimeTrackerTeamDirectory,projectTimeTrackerTeamDepartments,TT_TEAM_DEPARTMENTS,validTimeTrackerDepartmentName} from './time-tracker-team.js';
 import {projectTimeTrackerEmployees,projectTimeTrackerEmployeeDepartments,projectTimeTrackerDepartmentCatalog,canViewTimeTrackerEmployees} from './time-tracker-application.js';
 import {validateTimeTrackerGps} from './time-tracker-gps.js';
@@ -354,7 +354,7 @@ export class TimeTrackerNativeClient{
   let otRequests=clockOnly?[]:projectOwnOvertime(otRow?.value||{version:1,requests:[]},access.userId)
    .map(row=>Object.freeze({...row,ownerId:'cloud:'+access.userId,name:access.name}));
   let otAccess=Object.freeze({scope:'OWN_OT_ONLY',
-   bootstrapApprover:false,manualOtManager:false,otContractActive:false,durationOtContractActive:false,durationOtApprover:false,durationOtHrApprover:false});
+   bootstrapApprover:false,manualOtManager:false,otContractActive:false,durationOtContractActive:false,durationOtApprover:false,durationOtHrApprover:false,ojtInterns:Object.freeze([])});
   // The signed snapshot is the source of OT scope and manual-management capability.
   try{
    if(!clockOnly){
@@ -384,10 +384,15 @@ export class TimeTrackerNativeClient{
       (durationOtApprover&&(allowed.has(row.ownerId)||row.isManual)))));
    otRequests=durationOtApprover&&Array.isArray(response.ojtOvertime)?
     [...projected,...projectTimeTrackerOtRows(response.ojtOvertime)]:projected;
+   // Active interns for the System Admin / HR OT employee picker.
+   const ojtInterns=durationOtApprover&&Array.isArray(response.ojtInterns)?
+    Object.freeze(response.ojtInterns.filter(i=>isRecord(i)&&uuid.test(i.id||'')&&
+     typeof i.name==='string'&&i.name.trim().length>=2&&i.name.length<=100)
+     .slice(0,2000).map(i=>Object.freeze({id:i.id,name:i.name.trim()}))):Object.freeze([]);
    otAccess=Object.freeze({scope:response.scope,
     bootstrapApprover:response.bootstrapApprover,
     manualOtManager,otContractActive:true,durationOtContractActive,
-    durationOtApprover,durationOtHrApprover});
+    durationOtApprover,durationOtHrApprover,ojtInterns});
    }
   }catch(error){
    // Only missing RPC is an expected predeployment state. All other errors
@@ -868,9 +873,26 @@ export class TimeTrackerNativeClient{
   const before=await this.snapshot(boardId);
   if(before.access.otContractActive!==true||before.access.durationOtContractActive!==true||
      before.access.manualOtManager!==true)
-   deny('System Admin manual duration OT submission is unavailable');
-  const form=validateManualDurationOvertimeDraft(draft,before.access.overviewDirectory);
+   deny('System Admin / HR manual duration OT submission is unavailable');
+  const roster=timeTrackerOtManualRoster(before.access);
+  const form=validateManualDurationOvertimeDraft(draft,roster);
   if(!form.valid)deny(form.message);await checkIdentity(this.auth,this.api,before.access,boardId);
+  if(form.employeeId.startsWith('ojt:')){
+   // Interns are filed by date; the server links their log when one exists.
+   const internId=form.employeeId.slice(4);
+   if(!uuid.test(internId))deny('Select an active intern');
+   const receipt=await this.api.rpc('timetracker_ojt_file_ot_admin',{
+    p_board_id:boardId,p_intern_id:internId,p_date:form.date,
+    p_minutes:form.durationMinutes,p_reason:form.reason
+   });
+   if(!isRecord(receipt)||receipt.internId!==internId||receipt.status!=='Submitted'||
+      receipt.durationMinutes!==form.durationMinutes||receipt.submittedBy!==before.access.userId||
+      typeof receipt.id!=='string'||!receipt.id.startsWith('ojt:'))
+    deny('Intern OT submission receipt is not verified');
+   await checkIdentity(this.auth,this.api,before.access,boardId);
+   return Object.freeze({id:receipt.id,status:receipt.status,ownerId:'ojt:'+internId,
+    attendanceFound:receipt.attendanceFound===true});
+  }
   const receipt=await this.api.rpc('timetracker_ot_submit_manual_duration',{
    p_board_id:boardId,p_owner_id:form.employeeId,p_date:form.date,
    p_duration_minutes:form.durationMinutes,p_reason:form.reason
@@ -928,6 +950,8 @@ export class TimeTrackerNativeClient{
  }
  /** Filer (while pending) or System Admin/HR (any time) edits reason and exact duration. */
  async editOvertimeRequest(boardId,requestId,{durationMinutes,reason}={}){
+  if(typeof requestId==='string'&&requestId.startsWith('ojt:'))
+   return this.editInternOvertimeRequest(boardId,requestId,{durationMinutes,reason});
   if(!TT_OT_WRITES_ACCEPTED||!uuid.test(requestId||''))deny('Invalid overtime edit');
   const form=validateOvertimeRequestEdit({durationMinutes,reason});
   if(!form.valid)deny(form.message);
@@ -949,6 +973,8 @@ export class TimeTrackerNativeClient{
  }
  /** System Admin/HR removes a request at any stage; approved hours are taken off the log. */
  async deleteOvertimeRequest(boardId,requestId){
+  if(typeof requestId==='string'&&requestId.startsWith('ojt:'))
+   return this.deleteInternOvertimeRequest(boardId,requestId);
   if(!TT_OT_WRITES_ACCEPTED||!uuid.test(requestId||''))deny('Invalid overtime deletion');
   const before=await this.snapshot(boardId);
   const request=before.otRequests.find(r=>r.id===requestId);
@@ -961,6 +987,45 @@ export class TimeTrackerNativeClient{
   if(!isRecord(receipt)||receipt.id!==requestId||receipt.workspaceId!==before.access.workspaceId||
      receipt.status!=='Withdrawn'||receipt.previousStatus!==request.status||receipt.deletedBy!==before.access.userId)
    deny('Overtime deletion receipt is not verified');
+  await checkIdentity(this.auth,this.api,before.access,boardId);
+  return Object.freeze({id:requestId,previousStatus:receipt.previousStatus});
+ }
+ /** System Admin/HR edits an intern (OJT) request's reason and exact duration at any stage. */
+ async editInternOvertimeRequest(boardId,requestId,{durationMinutes,reason}={}){
+  const internRequestId=String(requestId||'').slice(4);
+  if(!TT_OT_WRITES_ACCEPTED||!uuid.test(internRequestId))deny('Invalid intern overtime edit');
+  const form=validateOvertimeRequestEdit({durationMinutes,reason});
+  if(!form.valid)deny(form.message);
+  const before=await this.snapshot(boardId);
+  const request=before.otRequests.find(r=>r.id===requestId);
+  if(before.access.otContractActive!==true||request?.canEditRequest!==true)
+   deny('This overtime request can no longer be edited. Refresh overtime and try again.');
+  await checkIdentity(this.auth,this.api,before.access,boardId);
+  const receipt=await this.api.rpc('timetracker_ojt_edit_ot',{
+   p_board_id:boardId,p_request_id:internRequestId,p_expected_status:request.status,
+   p_minutes:form.durationMinutes,p_reason:form.reason
+  });
+  if(!isRecord(receipt)||receipt.id!==requestId||receipt.status!==request.status||
+     receipt.durationMinutes!==form.durationMinutes||receipt.editedBy!==before.access.userId)
+   deny('Intern overtime edit receipt is not verified');
+  await checkIdentity(this.auth,this.api,before.access,boardId);
+  return Object.freeze({id:requestId,status:receipt.status,durationMinutes:receipt.durationMinutes});
+ }
+ /** System Admin/HR deletes an intern (OJT) request at any stage; approved hours leave the session. */
+ async deleteInternOvertimeRequest(boardId,requestId){
+  const internRequestId=String(requestId||'').slice(4);
+  if(!TT_OT_WRITES_ACCEPTED||!uuid.test(internRequestId))deny('Invalid intern overtime deletion');
+  const before=await this.snapshot(boardId);
+  const request=before.otRequests.find(r=>r.id===requestId);
+  if(before.access.otContractActive!==true||request?.canDeleteRequest!==true)
+   deny('This overtime request can no longer be deleted. Refresh overtime and try again.');
+  await checkIdentity(this.auth,this.api,before.access,boardId);
+  const receipt=await this.api.rpc('timetracker_ojt_delete_ot',{
+   p_board_id:boardId,p_request_id:internRequestId,p_expected_status:request.status
+  });
+  if(!isRecord(receipt)||receipt.id!==requestId||receipt.status!=='Withdrawn'||
+     receipt.previousStatus!==request.status||receipt.deletedBy!==before.access.userId)
+   deny('Intern overtime deletion receipt is not verified');
   await checkIdentity(this.auth,this.api,before.access,boardId);
   return Object.freeze({id:requestId,previousStatus:receipt.previousStatus});
  }

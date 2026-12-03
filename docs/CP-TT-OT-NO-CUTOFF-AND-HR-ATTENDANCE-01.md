@@ -51,3 +51,33 @@ Migration: `supabase/migrations/20261203150000_cp_tt_admin_ot_no_cutoff.sql` (re
 - The decision button is now labelled **Change decision**; **Edit** opens the request editor.
 
 Migration: `supabase/migrations/20261203160000_cp_tt_ot_edit_delete_exact_minutes.sql` (requires `20261203130000` and `20261203150000`).
+
+## Follow-up: CP-TT-OT-INTERNS-NOTIFY-01 (interns, HR filing, no-log flag, bell)
+
+- **OT employee picker** (System Admin **and HR**): the live TimeTracker directory plus active interns from the OJT roster, labelled “(OJT)”.
+- **Intern OT by date:** `timetracker_ojt_file_ot_admin` links the intern’s log for that date when one exists (active first). Without a log, the request is still filed.
+- **No log found:** OT rows for employees and interns without an attendance log on that date show a “No log found” badge and can still be approved or rejected. If a log appears later for that date, approved OT applies to its automatic clock-out.
+- Intern OT uses the exact-minute rule (1 minute to 8 hours).
+- **Employees page:** the “Recent intern attendance” list is removed (use Log).
+- **Bell:** `timetracker_notifications` shows pending OT (employees and interns) to HR and System Admin, and pending leave requests to HR only. Badge count, list, and clicking an item opens OT or Leave Manager. Refreshes on load, on opening the bell, after TimeTracker reloads and every minute.
+- **GPS tab:** clicking now works for HR / System Admin / Supervisor (it was ignored for anyone but Supervisors and bootstrap admins). It is a read-only evidence map; clock-in GPS capture is separate and unchanged.
+
+Migration: `supabase/migrations/20261203170000_cp_tt_ot_interns_hr_notifications.sql` (requires `20261203160000`).
+
+## Follow-up: intern OT edit / delete (CP-TT-OJT-OT-EDIT-DELETE-01)
+
+Migration `20261203180000_cp_tt_ojt_ot_edit_delete.sql` (requires 20261203170000):
+
+- `timetracker_ojt_edit_ot(board, request, expected_status, minutes, reason)`:
+  System Admin / HR (and platform admin / bootstrap) edit an intern request's
+  reason and exact duration (1 min–8 h) at any stage. Editing an approved
+  request recalculates the linked session's automatic clock-out.
+- `timetracker_ojt_delete_ot(board, request, expected_status)`: the same roles
+  delete an intern request at any stage. Deleting an approved request returns
+  an automatically closed or still-open session to the 9-hour clock-out.
+  Manual clock-outs are never moved. Both actions are audited.
+- Intern OT rows now carry `canEditRequest` / `canDeleteRequest` for
+  reviewers, so the OT table shows the pencil and trash actions. The client
+  routes `ojt:` ids to these RPCs.
+- Disposable PostgreSQL acceptance: `sql/tests/ojt-ot-edit-delete.sql`, run by
+  `scripts/test-ojt-attendance-parity.mjs`.

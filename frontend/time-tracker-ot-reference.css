@@ -189,3 +189,7 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-refer
 .tt-ot-duration-fields input{width:100%;min-width:0}
 .tt-ot-duration-field{display:grid;gap:6px}
 .tt-ot-duration-field>span{font-weight:600}
+
+/* CP-TT-OT-INTERNS-NOTIFY-01: request without an attendance log. */
+.tt-ot-no-log{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;background:#fff4e5;color:#9a5b00;font-size:11px;font-style:normal;font-weight:600}
+html[data-aps-monday-theme="dark"] .tt-ot-no-log{background:#4a3a1c;color:#ffd28a}

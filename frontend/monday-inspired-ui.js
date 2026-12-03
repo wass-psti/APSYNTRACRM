@@ -100,7 +100,7 @@ function mountShell() {
     tools.className = 'aps-monday-top-tools';
     tools.innerHTML = '<button type="button" class="aps-monday-top-icon" data-aps-monday-activity title="Board activity history" aria-label="Board activity history">' +
       icons.history + '</button>' +
-      '<button type="button" class="aps-monday-top-icon" data-aps-monday-notifications aria-haspopup="dialog" aria-controls="aps-monday-notifications" aria-expanded="false" title="Notifications (UI preview)">' +
+      '<button type="button" class="aps-monday-top-icon" data-aps-monday-notifications aria-haspopup="dialog" aria-controls="aps-monday-notifications" aria-expanded="false" title="Notifications">' +
       icons.bell + '</button>' +
       '<button type="button" class="aps-monday-top-icon" data-aps-monday-theme-toggle title="Change appearance" aria-pressed="true"></button>';
     const avatar = actions.querySelector('.top-avatar');
