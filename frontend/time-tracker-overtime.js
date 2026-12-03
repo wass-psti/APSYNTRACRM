@@ -77,6 +77,8 @@ export function validateDurationOvertimeDraft({date,start,end,durationMinutes,re
  if(start||end){interval=intervalValues(date,start,end);
   if(!interval||interval.durationMinutes%30!==0)return {valid:false,message:'Choose start and end times for 0.5 to 6 hours in 0.5-hour increments.'};
   if(gap<0&&!intervalElapsed(interval,at))return {valid:false,message:'The ending time for a previous-day request must already have elapsed.'};
+ }else if(gap<0){
+  return {valid:false,message:'Choose an elapsed start and end interval for a previous-day request.'};
  }else if(!Number.isInteger(durationMinutes)||durationMinutes<30||durationMinutes>360||durationMinutes%30!==0)
   return {valid:false,message:'Choose start and end times for 0.5 to 6 hours in 0.5-hour increments.'};
  const reasonResult=validateReason(reason);if(!reasonResult.valid)return reasonResult;
