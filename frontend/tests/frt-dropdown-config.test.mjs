@@ -169,6 +169,8 @@ test("request wizard uses database company codes and starts with an empty compan
   assert.doesNotMatch(html, /<option value="PSTI" selected/);
   assert.match(html, /<option value="WASS" data-company-name="Watchdog Automation Sales &amp; Services">WASS<\/option>/);
   assert.match(html, /<option value="PSTI" data-company-name="PLC Systems Technik, Inc\.">PSTI<\/option>/);
+  const companyCodes = [...html.matchAll(/<option value="(WASS|WAO|PSTI)"/g)].map((match) => match[1]);
+  assert.deepEqual(companyCodes, ["WASS", "WAO", "PSTI"]);
   assert.match(html, /name="fundSource" required/);
   assert.match(html, /name="expenseCategory" required/);
   assert.match(html, /name="department" required/);

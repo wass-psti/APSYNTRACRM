@@ -55,7 +55,7 @@ Company codes and names continue to come from the existing signed company bootst
 
 - A new request opens with an empty company selection and a clear placeholder; the user explicitly selects the requesting company before proceeding.
 - All companies supplied by the existing company bootstrap remain explicitly selectable.
-- Company selector labels use the database-backed company codes (WASS, WAO and PSTI); company names remain sourced from the existing bootstrap rather than hardcoded in this feature.
+- Company selector labels use the database-backed company codes in the canonical order WASS, WAO, PSTI; company names remain sourced from the existing bootstrap rather than hardcoded in this feature. Any additional company codes remain available after the three canonical entries.
 - Fund source, expense category and department are required grouped selectors.
 - The lender/borrower preview recalculates when either the requesting company or fund source changes and identifies the source and requesting company by code.
 - A different source company produces an intercompany preview with source company as lender and requesting company as borrower.

@@ -29,6 +29,12 @@ try {
   assert.equal(await page.locator('[name="companyCode"] option[value="WASS"]').textContent(), "WASS");
   assert.equal(await page.locator('[name="companyCode"] option[value="PSTI"]').textContent(), "PSTI");
   assert.equal(await page.locator('[name="companyCode"] option[value="WAO"]').textContent(), "WAO");
+  assert.deepEqual(
+    await page.locator('[name="companyCode"] option').evaluateAll((options) =>
+      options.filter((option) => option.value).map((option) => option.value),
+    ),
+    ["WASS", "WAO", "PSTI"],
+  );
   assert.equal(
     await page.locator('[name="fundSource"] option').count(),
     14,
