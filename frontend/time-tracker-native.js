@@ -950,6 +950,8 @@ export class TimeTrackerNativeClient{
  }
  /** Filer (while pending) or System Admin/HR (any time) edits reason and exact duration. */
  async editOvertimeRequest(boardId,requestId,{durationMinutes,reason}={}){
+  if(typeof requestId==='string'&&requestId.startsWith('ojt:'))
+   return this.editInternOvertimeRequest(boardId,requestId,{durationMinutes,reason});
   if(!TT_OT_WRITES_ACCEPTED||!uuid.test(requestId||''))deny('Invalid overtime edit');
   const form=validateOvertimeRequestEdit({durationMinutes,reason});
   if(!form.valid)deny(form.message);
@@ -971,6 +973,8 @@ export class TimeTrackerNativeClient{
  }
  /** System Admin/HR removes a request at any stage; approved hours are taken off the log. */
  async deleteOvertimeRequest(boardId,requestId){
+  if(typeof requestId==='string'&&requestId.startsWith('ojt:'))
+   return this.deleteInternOvertimeRequest(boardId,requestId);
   if(!TT_OT_WRITES_ACCEPTED||!uuid.test(requestId||''))deny('Invalid overtime deletion');
   const before=await this.snapshot(boardId);
   const request=before.otRequests.find(r=>r.id===requestId);
@@ -983,6 +987,45 @@ export class TimeTrackerNativeClient{
   if(!isRecord(receipt)||receipt.id!==requestId||receipt.workspaceId!==before.access.workspaceId||
      receipt.status!=='Withdrawn'||receipt.previousStatus!==request.status||receipt.deletedBy!==before.access.userId)
    deny('Overtime deletion receipt is not verified');
+  await checkIdentity(this.auth,this.api,before.access,boardId);
+  return Object.freeze({id:requestId,previousStatus:receipt.previousStatus});
+ }
+ /** System Admin/HR edits an intern (OJT) request's reason and exact duration at any stage. */
+ async editInternOvertimeRequest(boardId,requestId,{durationMinutes,reason}={}){
+  const internRequestId=String(requestId||'').slice(4);
+  if(!TT_OT_WRITES_ACCEPTED||!uuid.test(internRequestId))deny('Invalid intern overtime edit');
+  const form=validateOvertimeRequestEdit({durationMinutes,reason});
+  if(!form.valid)deny(form.message);
+  const before=await this.snapshot(boardId);
+  const request=before.otRequests.find(r=>r.id===requestId);
+  if(before.access.otContractActive!==true||request?.canEditRequest!==true)
+   deny('This overtime request can no longer be edited. Refresh overtime and try again.');
+  await checkIdentity(this.auth,this.api,before.access,boardId);
+  const receipt=await this.api.rpc('timetracker_ojt_edit_ot',{
+   p_board_id:boardId,p_request_id:internRequestId,p_expected_status:request.status,
+   p_minutes:form.durationMinutes,p_reason:form.reason
+  });
+  if(!isRecord(receipt)||receipt.id!==requestId||receipt.status!==request.status||
+     receipt.durationMinutes!==form.durationMinutes||receipt.editedBy!==before.access.userId)
+   deny('Intern overtime edit receipt is not verified');
+  await checkIdentity(this.auth,this.api,before.access,boardId);
+  return Object.freeze({id:requestId,status:receipt.status,durationMinutes:receipt.durationMinutes});
+ }
+ /** System Admin/HR deletes an intern (OJT) request at any stage; approved hours leave the session. */
+ async deleteInternOvertimeRequest(boardId,requestId){
+  const internRequestId=String(requestId||'').slice(4);
+  if(!TT_OT_WRITES_ACCEPTED||!uuid.test(internRequestId))deny('Invalid intern overtime deletion');
+  const before=await this.snapshot(boardId);
+  const request=before.otRequests.find(r=>r.id===requestId);
+  if(before.access.otContractActive!==true||request?.canDeleteRequest!==true)
+   deny('This overtime request can no longer be deleted. Refresh overtime and try again.');
+  await checkIdentity(this.auth,this.api,before.access,boardId);
+  const receipt=await this.api.rpc('timetracker_ojt_delete_ot',{
+   p_board_id:boardId,p_request_id:internRequestId,p_expected_status:request.status
+  });
+  if(!isRecord(receipt)||receipt.id!==requestId||receipt.status!=='Withdrawn'||
+     receipt.previousStatus!==request.status||receipt.deletedBy!==before.access.userId)
+   deny('Intern overtime deletion receipt is not verified');
   await checkIdentity(this.auth,this.api,before.access,boardId);
   return Object.freeze({id:requestId,previousStatus:receipt.previousStatus});
  }

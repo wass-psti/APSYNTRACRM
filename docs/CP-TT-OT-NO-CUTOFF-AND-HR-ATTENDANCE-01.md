@@ -63,3 +63,21 @@ Migration: `supabase/migrations/20261203160000_cp_tt_ot_edit_delete_exact_minute
 - **GPS tab:** clicking now works for HR / System Admin / Supervisor (it was ignored for anyone but Supervisors and bootstrap admins). It is a read-only evidence map; clock-in GPS capture is separate and unchanged.
 
 Migration: `supabase/migrations/20261203170000_cp_tt_ot_interns_hr_notifications.sql` (requires `20261203160000`).
+
+## Follow-up: intern OT edit / delete (CP-TT-OJT-OT-EDIT-DELETE-01)
+
+Migration `20261203180000_cp_tt_ojt_ot_edit_delete.sql` (requires 20261203170000):
+
+- `timetracker_ojt_edit_ot(board, request, expected_status, minutes, reason)`:
+  System Admin / HR (and platform admin / bootstrap) edit an intern request's
+  reason and exact duration (1 min–8 h) at any stage. Editing an approved
+  request recalculates the linked session's automatic clock-out.
+- `timetracker_ojt_delete_ot(board, request, expected_status)`: the same roles
+  delete an intern request at any stage. Deleting an approved request returns
+  an automatically closed or still-open session to the 9-hour clock-out.
+  Manual clock-outs are never moved. Both actions are audited.
+- Intern OT rows now carry `canEditRequest` / `canDeleteRequest` for
+  reviewers, so the OT table shows the pencil and trash actions. The client
+  routes `ojt:` ids to these RPCs.
+- Disposable PostgreSQL acceptance: `sql/tests/ojt-ot-edit-delete.sql`, run by
+  `scripts/test-ojt-attendance-parity.mjs`.

@@ -259,3 +259,40 @@ test('migration: interns without a log, HR filing, notification recipients',()=>
  assert.match(sql,/IN \(''System Admin'',''HR''\)/);
  for(const m of sql.matchAll(/old:='((?:[^']|'')*)'/g))assert.doesNotMatch(m[1],/\n/);
 });
+
+test('intern OT edit and delete use the intern RPCs and verify receipts',async()=>{
+ const admin='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',workspace='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+ const board='cccccccc-cccc-4ccc-8ccc-cccccccccccc',internReq='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+ const calls=[];
+ const auth={userId:admin,isSignedIn:true,getVerifiedUser:async()=>({id:admin})};
+ const api={
+  context:async()=>({user_id:admin,workspace_id:workspace,profile:{status:'active',platform_role:'admin_general_manager'}}),
+  rpc:async(name,args)=>{
+   calls.push([name,args]);
+   if(name==='timetracker_ojt_edit_ot')return {id:'ojt:'+internReq,status:'Approved',durationMinutes:args.p_minutes,editedBy:admin};
+   if(name==='timetracker_ojt_delete_ot')return {id:'ojt:'+internReq,previousStatus:'Approved',status:'Withdrawn',deletedBy:admin};
+   throw Error('Unexpected RPC '+name);
+  }
+ };
+ const client=new TimeTrackerNativeClient({auth,api});
+ client.snapshot=async()=>({access:{otContractActive:true,userId:admin,workspaceId:workspace,boardId:board},
+  otRequests:[{id:'ojt:'+internReq,status:'Approved',canEditRequest:true,canDeleteRequest:true}]});
+ const edited=await client.editOvertimeRequest(board,'ojt:'+internReq,{durationMinutes:75,reason:'Updated intern overtime reason'});
+ assert.equal(edited.durationMinutes,75);
+ assert.deepEqual(calls.at(-1),['timetracker_ojt_edit_ot',{p_board_id:board,p_request_id:internReq,
+  p_expected_status:'Approved',p_minutes:75,p_reason:'Updated intern overtime reason'}]);
+ const removed=await client.deleteOvertimeRequest(board,'ojt:'+internReq);
+ assert.equal(removed.previousStatus,'Approved');
+ assert.deepEqual(calls.at(-1),['timetracker_ojt_delete_ot',{p_board_id:board,p_request_id:internReq,p_expected_status:'Approved'}]);
+ client.snapshot=async()=>({access:{otContractActive:true,userId:admin,workspaceId:workspace,boardId:board},
+  otRequests:[{id:'ojt:'+internReq,status:'Approved',canEditRequest:false,canDeleteRequest:false}]});
+ await assert.rejects(client.deleteOvertimeRequest(board,'ojt:'+internReq),/can no longer be deleted/);
+});
+
+test('intern OT rows expose edit/delete to reviewers in the migration',()=>{
+ const sql=readFileSync(new URL('../../supabase/migrations/20261203180000_cp_tt_ojt_ot_edit_delete.sql',import.meta.url),'utf8');
+ assert.match(sql,/'canEditRequest'',review, ''canDeleteRequest'',review/);
+ assert.match(sql,/CREATE FUNCTION public\.timetracker_ojt_edit_ot\(/);
+ assert.match(sql,/CREATE FUNCTION public\.timetracker_ojt_delete_ot\(/);
+ assert.match(sql,/IF NOT private\.tt_ojt_ot_manager\(ws\)/);
+});

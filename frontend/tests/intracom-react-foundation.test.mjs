@@ -13,7 +13,10 @@ const intracomHostSource = readFileSync(
 );
 
 const appSource = readFileSync(new URL("../app.js", import.meta.url), "utf8");
-const indexHtml = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+const indexHtml = readFileSync(
+  new URL("../../index.html", import.meta.url),
+  "utf8",
+);
 
 const browserFixtureSource = readFileSync(
   new URL("./fixtures/intracom-react-foundation.js", import.meta.url),
