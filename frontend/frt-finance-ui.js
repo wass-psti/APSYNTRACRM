@@ -399,7 +399,8 @@ export function renderFRTFinanceReadOnly({
  }
  if(!result.companies?.length)return html+'<div class="frt-ref-loading">No FRT companies configured for this workspace.</div></section>';
  const summary=result.summary||{};
- const rows=Array.isArray(result.requests)?result.requests:[];
+ const rows=Array.isArray(result.allCompanyRequests)?result.allCompanyRequests:
+  Array.isArray(result.requests)?result.requests:[];
  const statuses=[...new Set(rows.map(r=>r.status))].sort();
  const allowedGroups=['pending','in_progress','completed'];
  const filter=statusFilter==='all'||allowedGroups.includes(statusFilter)||
@@ -458,9 +459,9 @@ export function renderFRTFinanceReadOnly({
   '<button type="button" data-action="frt-finance-filter-status" data-status="in_progress"><i class="frt-ref-dot is-progress"></i>In progress</button>'+
   '<button type="button" data-action="frt-finance-filter-status" data-status="pending"><i class="frt-ref-dot is-pending"></i>Pending approval</button></div></section>'+
   '<section class="frt-ref-chart"><header><strong>Request Overview</strong><small>Status comparison</small></header>'+chartBars(summary)+'</section></div>';
- html+='<section class="frt-ref-table-card"><header class="frt-ref-table-heading"><div><h3>Fund Requests</h3><small>'+
-  count(summary.total_requests)+' requests in '+escape(result.companyCode)+' · '+filteredRows.length+
-  ' match the current filters · '+rows.length+' recent requests loaded</small></div><span class="frt-ref-role">'+
+ html+='<section class="frt-ref-table-card"><header class="frt-ref-table-heading"><div><h3>Fund Requests — All Companies</h3><small>'+
+  rows.length+' requests across all companies · '+filteredRows.length+
+  ' match the current filters · '+rows.length+' requests loaded</small></div><span class="frt-ref-role">'+
   escape(result.role)+'</span></header>'+
   '<form class="frt-ref-filters" data-frt-search-form>'+
   '<label for="frt-request-search">Search</label><input id="frt-request-search" name="search" type="search" maxlength="120" '+
@@ -477,30 +478,44 @@ export function renderFRTFinanceReadOnly({
   '<button class="frt-ref-action is-primary" type="submit">Apply filters</button>'+
   '<button class="frt-ref-action" type="button" data-action="frt-finance-filter-reset">Clear</button>'+
   '<span>Only the existing signed request projection is searchable. Amounts and requester identities remain outside this projection.</span></form>'+
-  '<div class="frt-ref-table-scroll"><table class="frt-ref-table"><thead><tr><th>Request Name</th><th>Amount</th><th>Voucher</th><th>Status</th>'+
+  '<div class="frt-ref-table-scroll"><table class="frt-ref-table"><thead><tr><th>Request Name</th><th>Originating Company</th><th>Amount</th><th>Voucher</th><th>Status</th>'+
   '<th>Liquidation</th><th>BPI BizLink</th><th>Date</th><th>Requestor</th><th>Actions</th></tr></thead><tbody>';
  html+=shown.map(r=>{
-  const canEdit=editRoles.has(result.role)&&typeof r.requestId==='string';
+  const companyCode=r.companyCode||result.companyCode;
+  const companyName=r.companyName||result.companies.find(company=>company.code===companyCode)?.name||companyCode;
+  const isSelectedCompany=companyCode===result.companyCode;
+  const canEdit=isSelectedCompany&&editRoles.has(result.role)&&typeof r.requestId==='string';
   const requestId=escape(r.requestId||'');
-  return '<tr><td class="frt-ref-request-name"><button type="button" class="frt-ref-request-open" data-action="frt-finance-detail" data-request-id="'+
-   requestId+'" '+(detailBusy?'disabled':'')+'>'+escape(r.title)+'</button></td><td class="frt-ref-private">—</td>'+
-   '<td class="frt-ref-voucher">'+escape(r.voucher)+'</td><td><span class="frt-ref-status is-'+statusTone(r.status)+'">'+
-   escape(friendlyStatus(r.status))+'</span></td><td>—</td><td><button type="button" class="frt-ref-filing '+(r.filingStatus==='FILED'?'is-filed':'is-unfiled')+'" data-action="frt-filing-toggle" data-request-id="'+requestId+'" title="Click to update filing status">'+(r.filingStatus==='FILED'?'✓ Filed':'Not Filed')+'</button></td>'+
-   '<td>'+escape(r.dateNeeded)+'</td><td class="frt-ref-private">—</td><td><div class="frt-ref-row-actions">'+
-   (typeof r.requestId==='string'?'<button type="button" title="Discussion" aria-label="Discussion for '+escape(r.title)+'" data-action="frt-ui-dialog" data-frt-section="discussion" data-request-id="'+requestId+'">▣</button>':'')+
-   (typeof r.requestId==='string'?'<button type="button" title="View request details" aria-label="View '+escape(r.title)+
-    ' details" data-action="frt-finance-detail" data-request-id="'+requestId+'" '+(detailBusy?'disabled':'')+'>▤</button>':'')+
+  const filingControl=isSelectedCompany?
+   '<button type="button" class="frt-ref-filing '+(r.filingStatus==='FILED'?'is-filed':'is-unfiled')+
+   '" data-action="frt-filing-toggle" data-request-id="'+requestId+'" title="Click to update filing status">'+
+   (r.filingStatus==='FILED'?'✓ Filed':'Not Filed')+'</button>':escape(friendlyStatus(r.filingStatus));
+  const detailAction=typeof r.requestId==='string'?
+   '<button type="button" title="View request details" aria-label="View '+escape(r.title)+
+   ' details" data-action="frt-finance-detail" data-company-code="'+escape(companyCode)+
+   '" data-request-id="'+requestId+'" '+(detailBusy?'disabled':'')+'>▤</button>':'';
+  return '<tr><td class="frt-ref-request-name"><button type="button" class="frt-ref-request-open" data-action="frt-finance-detail" data-company-code="'+
+   escape(companyCode)+'" data-request-id="'+requestId+'" '+(detailBusy?'disabled':'')+'>'+escape(r.title)+'</button></td>'+
+   '<td class="frt-ref-company-origin"><strong>'+escape(companyCode)+'</strong><small>'+escape(companyName)+'</small></td>'+
+   '<td class="frt-ref-private">—</td><td class="frt-ref-voucher">'+escape(r.voucher)+'</td>'+
+   '<td><span class="frt-ref-status is-'+statusTone(r.status)+'">'+escape(friendlyStatus(r.status))+'</span></td>'+
+   '<td>—</td><td>'+filingControl+'</td><td>'+escape(r.dateNeeded)+'</td>'+
+   '<td class="frt-ref-private">—</td><td><div class="frt-ref-row-actions">'+
+   (isSelectedCompany&&typeof r.requestId==='string'?'<button type="button" title="Discussion" aria-label="Discussion for '+
+    escape(r.title)+'" data-action="frt-ui-dialog" data-frt-section="discussion" data-request-id="'+requestId+'">▣</button>':'')+
+   detailAction+
    (canEdit?'<button type="button" title="Edit date" data-action="frt-date-edit" data-request-id="'+requestId+'">◷</button>'+
     '<button type="button" title="Correct payee before approval" data-action="frt-payee-correct" data-request-id="'+requestId+'" '+
      (r.status==='PENDING_APPROVAL'?'':'disabled')+'>✎</button>'+
     '<button type="button" title="Assign person" data-action="frt-person-edit" data-request-id="'+requestId+'">♙</button>':'')+
    '<details class="frt-ref-more"><summary aria-label="Request actions">⋮</summary><div class="frt-ref-more-menu">'+
-   (typeof r.requestId==='string'?'<button type="button" data-action="frt-finance-detail" data-request-id="'+requestId+'">View Details</button>':'')+
+   (isSelectedCompany?'<button type="button" data-action="frt-finance-detail" data-company-code="'+escape(companyCode)+
+    '" data-request-id="'+requestId+'">View Details</button>':detailAction)+
    '<button type="button" disabled title="Requires a verified repeat-request contract">Repeat This Request</button>'+
    '<button type="button" disabled title="Requires a verified edit-request contract">Edit Request</button>'+
    '<button type="button" disabled title="Financial records cannot be deleted using an unverified contract">Delete Request</button></div></details></div></td></tr>';
- }).join('')||'<tr><td colspan="9" class="frt-ref-empty">No requests found for the current company and filters.</td></tr>';
- html+='</tbody></table></div><footer class="frt-ref-table-footer">'+
+ }).join('')||'<tr><td colspan="10" class="frt-ref-empty">No requests found across the three companies for the current filters.</td></tr>';
+ html+='</tbody></table></div>'+(result.allCompanyTruncated?'<p class="frt-ref-truncation" role="status">At least one company reached the existing 100-request safe-list limit. This register may not include older requests for that company.</p>':'')+'<footer class="frt-ref-table-footer">'+
   '<div>Showing '+(filteredRows.length?currentPage*pageSize+1:0)+'–'+Math.min((currentPage+1)*pageSize,filteredRows.length)+
   ' of '+filteredRows.length+' matching requests. Request actions, comments and audit history use existing signed backend contracts. General request-file attachment upload remains a separate workflow.</div>'+
   '<nav class="frt-ref-pagination" aria-label="Fund request pages">'+
@@ -521,19 +536,21 @@ export function renderFRTFinanceReadOnly({
    ' · Recorded evidence, not independently bank-verified.</p>':
    '<p class="frt-lifecycle-note">'+escape(detailResult.bankReleaseError||
     'No recorded bank execution; liquidation due date unavailable.')+'</p>';
-  const bankAction=bank&&!bank.recorded&&bank.eligible&&
+  const detailCompanyCode=d.companyCode||result.companyCode;
+  const detailIsSelectedCompany=detailCompanyCode===result.companyCode;
+  const bankAction=detailIsSelectedCompany&&bank&&!bank.recorded&&bank.eligible&&
    editRoles.has(result.role)?
    '<button type="button" class="secondary" data-action="frt-bank-record" data-request-id="'+
     escape(selectedRequestId)+'">Record actual bank execution</button>':'';
   html+='<section class="panel frt-request-details" data-frt-detail-root aria-label="FRT request details"><div class="panel-header"><h3>Request details</h3>'+
    '<div class="frt-request-detail-actions">'+
-   '<button type="button" class="secondary" data-action="frt-ui-dialog" data-frt-section="discussion" data-request-id="'+escape(selectedRequestId)+'">Comments &amp; Updates</button>'+
+   (detailIsSelectedCompany?'<button type="button" class="secondary" data-action="frt-ui-dialog" data-frt-section="discussion" data-request-id="'+escape(selectedRequestId)+'">Comments &amp; Updates</button>':'')+
    '<button type="button" class="secondary" data-action="frt-ui-dialog" data-frt-section="activity">Activity Log</button>'+
-   '<button type="button" class="secondary" data-action="frt-voucher-open" data-request-id="'+escape(selectedRequestId)+'">Disbursement Voucher</button>'+
-   (d.financeApproved&&!d.closed&&d.liquidationStatus!=='APPROVED'&&d.status!=='REJECTED'?
+   (detailIsSelectedCompany?'<button type="button" class="secondary" data-action="frt-voucher-open" data-request-id="'+escape(selectedRequestId)+'">Disbursement Voucher</button>':'')+
+   (detailIsSelectedCompany&&d.financeApproved&&!d.closed&&d.liquidationStatus!=='APPROVED'&&d.status!=='REJECTED'?
     '<button type="button" class="secondary" data-action="frt-liquidation-open" data-request-id="'+escape(selectedRequestId)+'">Liquidation</button>':'')+
    '<button type="button" class="secondary" data-action="frt-finance-detail-close">Close details</button></div></div>'+
-   '<div class="panel-body">'+renderFRTWorkflowTimeline(d)+'<h3>Bank execution information</h3>'+bankInfo+bankAction+
+   '<div class="panel-body">'+(detailIsSelectedCompany?'':'<p class="frt-lifecycle-note">Read-only cross-company request view. Existing financial actions remain in the selected operating company.</p>')+renderFRTWorkflowTimeline(d)+'<h3>Bank execution information</h3>'+bankInfo+bankAction+
    '<div class="settings-grid">'+
    [['Voucher',d.voucher],['Request',d.title],['Date needed',d.dateNeeded],
     ['Request status',d.status],['Liquidation status',d.liquidationStatus],
@@ -550,7 +567,7 @@ export function renderFRTFinanceReadOnly({
     '<tr><th>Existing backend action</th><th>Role and request state</th><th>Execution authority</th></tr>'+
     '</thead><tbody>'+d.workflow.map(w=>'<tr><td>'+escape(w.label)+'</td><td>'+
       (w.candidate?'Candidate — requires server authorization':'Not eligible by role/state')+
-      '</td><td>'+(w.candidate&&frtActionSpec(w.code)&&selectedRequestId?
+      '</td><td>'+(detailIsSelectedCompany&&w.candidate&&frtActionSpec(w.code)&&selectedRequestId?
        '<button type="button" class="secondary" data-action="frt-finance-action" data-request-id="'+
         escape(selectedRequestId)+'" data-frt-action="'+escape(w.code)+'">Review '+escape(w.label)+'</button>':
        'Unavailable for this request')+'</td></tr>').join('')+
