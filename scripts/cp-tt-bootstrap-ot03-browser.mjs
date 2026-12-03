@@ -72,6 +72,44 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,hr,
     return snapshot;
    },{token:actor.token,board,userId:actor.id,status,moduleRole,targetId});
   }
+  const employeeOvernightSnapshot=await load(workerPage,worker,'Approved','Employee',overnightEmployeeRequest.id);
+  const employeeOvernightRow=employeeOvernightSnapshot.rows.find(row=>row.id===overnightEmployeeRequest.id);
+  assert.ok(employeeOvernightRow,'Signed employee snapshot includes the overnight request');
+  assert.equal(employeeOvernightRow.date,overnightDate,'Original employee overtime date is retained');
+  assert.equal(employeeOvernightRow.durationMinutes,240,'Signed employee snapshot reports four hours');
+  assert.equal(employeeOvernightRow.intervalStartAt,overnightStart);
+  assert.equal(employeeOvernightRow.intervalEndAt,overnightEnd);
+  const manualOvernightSnapshot=await load(adminPage,admin,'Submitted','System Admin',overnightManualRequest.id);
+  const manualOvernightRow=manualOvernightSnapshot.rows.find(row=>row.id===overnightManualRequest.id);
+  assert.ok(manualOvernightRow,'Signed administrator snapshot includes the manual overnight request');
+  assert.equal(manualOvernightRow.date,overnightDate);
+  assert.equal(manualOvernightRow.durationMinutes,240);
+  assert.equal(manualOvernightRow.intervalStartAt,overnightStart);
+  assert.equal(manualOvernightRow.intervalEndAt,overnightEnd);
+
+  await workerPage.evaluate(userId=>window.renderDurationForm({
+   userId,otContractActive:true,durationOtContractActive:true,moduleRole:'Employee'
+  }),worker.id);
+  await workerPage.locator('#tt-ot-date').fill(overnightDate);
+  await workerPage.locator('#tt-ot-start').fill('22:00');
+  await workerPage.locator('#tt-ot-end').fill('02:00');
+  await workerPage.evaluate(()=>window.updateDurationPreview(document.querySelector('#tt-ot-form')));
+  assert.equal(await workerPage.locator('#tt-ot-duration-hours').inputValue(),'4',
+   'Employee Requested overtime (hours) displays four hours across midnight');
+
+  await adminPage.evaluate(({adminId,workerId})=>window.renderManualDurationForm({
+   userId:adminId,otContractActive:true,durationOtContractActive:true,
+   manualOtManager:true,moduleRole:'System Admin',
+   overviewDirectory:[{id:workerId,status:'active',name:'Worker'}]
+  }),{adminId:admin.id,workerId:worker.id});
+  await adminPage.locator('#tt-ot-manual-date').fill(overnightDate);
+  await adminPage.locator('#tt-ot-manual-start').fill('22:00');
+  await adminPage.locator('#tt-ot-manual-end').fill('02:00');
+  await adminPage.evaluate(()=>window.updateManualDurationPreview(document.querySelector('#tt-ot-manual-form')));
+  assert.equal(await adminPage.locator('#tt-ot-manual-duration-hours').inputValue(),'4',
+   'Administrative Requested overtime (hours) displays four hours across midnight');
+  console.log('REAL_CHROMIUM_SIGNED_OVERNIGHT_EMPLOYEE_AND_MANUAL_FORM_ACCEPTANCE_PASS');
+
   const original=await load(adminPage,bootstrap,'Submitted','System Admin',selfPending.id);
   assert.ok(original.rows.some(r=>r.id===selfPending.id));
   const selfCard=adminPage.locator(`[data-request-id="${selfPending.id}"]`);
