@@ -59,6 +59,7 @@ test('each mapped workflow observes its representative source paths and candidat
   for (const item of coverage) {
     const result = plan(item.source);
     assert.ok(ids(result).includes(item.id), item.id + ' must be selected');
+    assert.equal(result.fullSharedValidation, true, item.id + ' must retain shared validation');
     const workflow = readFileSync(new URL('../../.github/workflows/' + item.workflow, import.meta.url), 'utf8');
     assert.ok(workflow.includes(item.path), item.workflow + ' must watch ' + item.source);
     assert.match(workflow, new RegExp('^\\s+' + item.event + ':\\s*$', 'm'), item.workflow + ' must support ' + item.event);
