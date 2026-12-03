@@ -3,7 +3,7 @@ name: INTRACOM disposable persistence contract
 # The shared frontend workflow also validates this workflow definition on the same candidate revision.
 on:
   push:
-    branches: [main, cp-crm-release-coordination-01b-regression-plan, cp-ic-crm-03a-backend-foundation, cp-ic-crm-03a1-native-rpc]
+    branches: [main, cp-crm-release-coordination-01b-regression-plan, cp-ic-crm-03a-backend-foundation, cp-ic-crm-03a1-native-rpc, cp-intracom-ui-01-react-foundation]
     paths:
       - 'supabase/migration-candidates/intracom-core-persistence.sql'
       - 'scripts/sql/intracom-core-persistence-test.sql'
@@ -15,6 +15,7 @@ on:
       - 'scripts/sql/intracom-signed-rpc-test.sql'
       - 'scripts/intracom-native-gotrue.sh'
       - 'scripts/intracom-native-gotrue.mjs'
+      - 'scripts/cp-intracom-ui-01-browser.mjs'
       - 'frontend/apps/Intracom/**'
       - 'frontend/intracom-route.js'
       - 'frontend/tests/intracom-*.test.mjs'
@@ -67,6 +68,11 @@ jobs:
         with:
           node-version: "22"
       - run: npm ci --no-audit --no-fund
+      - name: Verify React host, shared components and responsive themes
+        run: |
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
+          CHROME_BIN="$BROWSER" node scripts/cp-intracom-ui-01-browser.mjs
       - name: Verify native RPC with two real disposable GoTrue sessions and Chromium
         run: |
           set -euo pipefail

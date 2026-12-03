@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID,randomBytes} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {createServer} from 'node:http';
-import {readFileSync} from 'node:fs';
+import {createServer as createViteServer} from 'vite';
 import {chromium} from 'playwright';
 import {createIntracomRepository} from '../frontend/apps/Intracom/native-repository.js';
 import {WORK_MANAGEMENT_WORKSPACE_ID as w} from '../frontend/workspace-identity.js';
@@ -69,6 +69,9 @@ console.log('INTRACOM_REAL_GOTRUE_TWO_SESSION_RPC_PASS');
 // Exercise the actual operational renderer with real signed RPC responses, in
 // separate browser contexts. Tokens remain server-side in this test-only proxy.
 const actors={sales,eng};let interruptedRequest=null,replayedRequest=false;
+// Use Vite's module pipeline so browser imports of React and ReactDOM resolve
+// exactly as they do in the application instead of serving raw ES modules.
+const viteServer=await createViteServer({server:{middlewareMode:true},appType:'custom',logLevel:'error'});
 const originServer=createServer(async(req,res)=>{
  try{
    const url=new URL(req.url,'http://127.0.0.1');
@@ -87,8 +90,7 @@ const originServer=createServer(async(req,res)=>{
      }
      res.writeHead(result.status,{'Content-Type':'application/json'});res.end(JSON.stringify(result.data));return;
    }
-   if(/^\/frontend\/[a-zA-Z0-9_./-]+\.(js|css)$/.test(url.pathname)&&!url.pathname.includes('..')){res.writeHead(200,{'Content-Type':url.pathname.endsWith('.css')?'text/css':'text/javascript'});res.end(readFileSync('.'+url.pathname));return;}
-   res.writeHead(404);res.end();
+   viteServer.middlewares(req,res,()=>{if(!res.headersSent){res.writeHead(404);res.end();}});
  }catch{if(!res.headersSent)res.writeHead(500);res.end('Fixture request failed');}
 });
 let browser;
@@ -130,4 +132,4 @@ try{
  const colors=[];for(const theme of ['light','dark']){await q.evaluate(t=>document.documentElement.dataset.apsMondayTheme=t,theme);colors.push(await q.locator('.intracom h1').evaluate(el=>getComputedStyle(el).color));assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
  assert.notEqual(colors[0],colors[1]);assert.deepEqual(errors,[]);
  console.log('INTRACOM_REAL_GOTRUE_NATIVE_BROWSER_PASS');
-}finally{await browser?.close();await new Promise(r=>originServer.close(r));}
+}finally{await browser?.close();await new Promise(r=>originServer.close(r));await viteServer.close();}
