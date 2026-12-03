@@ -25,7 +25,7 @@ This explains why the previous checks passed while the signed-in INTRACOM route 
 9. Add a Playwright acceptance test that imports the actual Worker-served host, generated React bundle, stylesheet and demo renderer from a same-origin fixture under the production content-security policy.
 10. Exercise clean, malformed and legacy persisted states; host-level retry; React renderer retry; desktop and mobile viewports; and browser/network error conditions.
 11. Update the HTML entry-point cache key for the new app.js host import so browsers do not reuse the previous application bundle.
-12. Run the new acceptance in the existing frontend workflow before the existing responsive Worker check and before any production delivery.
+12. Run the same browser acceptance against the deployed production Worker after hosted asset parity succeeds; a failure invokes the existing automatic rollback.
 
 ## Preserved boundaries
 
