@@ -97,7 +97,7 @@ BEGIN
  -- Employee interval submission.
  d:=pg_catalog.pg_get_functiondef('public.timetracker_ot_submit_interval(uuid,date,time,time,text)'::regprocedure);
  old:=$old$ IF EXISTS(SELECT 1 FROM public.timetracker_ot_requests r WHERE r.workspace_id=v_ws AND r.owner_id=v_actor AND r.ot_date=p_date AND r.status IN ('Submitted','Approved')) THEN
-  RAISE EXCEPTION 'An active OT request already exists for this date' USING ERRCODE='23505'; END IF;$old$;
+  RAISE EXCEPTION 'An active OT request already exists for this date' USING ERRCODE='23505';END IF;$old$;
  replacement:=$new$ IF private.tt_ot_interval_conflicts(v_ws,v_actor,p_date,v_start_at,v_end_at,NULL) THEN
   RAISE EXCEPTION 'Overtime interval overlaps an existing active request for this employee' USING ERRCODE='23P01'; END IF;$new$;
  IF pg_catalog.strpos(d,old)=0 THEN RAISE EXCEPTION 'Employee interval duplicate guard source changed' USING ERRCODE='55000'; END IF;
