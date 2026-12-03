@@ -460,8 +460,8 @@ test('employee and administrative overtime preserve yesterday as the work date a
 test('employee submission sends a previous-day overnight interval to the signed interval RPC',async()=>{
  const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
  const yesterday=new Date(Date.parse(today+'T00:00:00Z')-86400000).toISOString().slice(0,10);
- const startAt=new Date(Date.parse(yesterday+'T22:00:00Z')-28800000).toISOString();
- const endAt=new Date(Date.parse(today+'T02:00:00Z')-28800000).toISOString();
+ const startAt=new Date(Date.parse(yesterday+'T20:00:00Z')-28800000).toISOString();
+ const endAt=new Date(Date.parse(today+'T00:00:00Z')-28800000).toISOString();
  const snapshot={mode:'ACTIVE',actorId:admin,workspaceId:workspace,
   scope:'OWN_OT_ONLY',bootstrapApprover:false,durationOtContract:'tt-duration-ot-1',
   durationOtHrApprover:false,rows:[]};
@@ -481,8 +481,8 @@ test('employee submission sends a previous-day overnight interval to the signed 
 test('administrative filing sends a previous-day overnight interval to the manual interval RPC',async()=>{
  const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
  const yesterday=new Date(Date.parse(today+'T00:00:00Z')-86400000).toISOString().slice(0,10);
- const startAt=new Date(Date.parse(yesterday+'T22:00:00Z')-28800000).toISOString();
- const endAt=new Date(Date.parse(today+'T02:00:00Z')-28800000).toISOString();
+ const startAt=new Date(Date.parse(yesterday+'T20:00:00Z')-28800000).toISOString();
+ const endAt=new Date(Date.parse(today+'T00:00:00Z')-28800000).toISOString();
  const snapshot={mode:'ACTIVE',actorId:admin,workspaceId:workspace,
   scope:'AUTHORIZED_WORKSPACE_TEAM',bootstrapApprover:false,manualOtManager:true,
   durationOtContract:'tt-duration-ot-1',durationOtApprover:true,durationOtHrApprover:false,rows:[]};
