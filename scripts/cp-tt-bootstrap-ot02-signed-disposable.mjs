@@ -413,7 +413,8 @@ if(process.env.CP_TT_OT03_BROWSER==='1'){
  await runSignedOtBrowserAcceptance({restUrl:rest,bootstrap,worker,hr,board,selfPending,workerPending,
   durationRequest,hrOwnRequest,bootstrapDurationRequest:bootstrapBrowserDurationRequest,
   bootstrapManualDurationRequest:bootstrapBrowserManualDurationRequest,
-  bootstrapOtherManualDurationRequest:bootstrapBrowserOtherManualRequest});
+  bootstrapOtherManualDurationRequest:bootstrapBrowserOtherManualRequest,
+  overnightEmployeeRequest,overnightManualRequest,overnightDate,overnightStart,overnightEnd});
  assertDatabase(bootstrapBrowserDurationRequest.id,'Approved',bootstrap.id);
  assertDatabase(bootstrapBrowserManualDurationRequest.id,'Rejected',bootstrap.id,admin.id);
  assertDatabase(bootstrapBrowserOtherManualRequest.id,'Approved',bootstrap.id,admin.id);
