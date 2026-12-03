@@ -59,8 +59,7 @@ BEGIN
 END;
 $test$;
 
--- CP-TT-OT-OVERNIGHT-01D: desired-behavior regression. Current date-only
--- submission rejects this case. Run only in the disposable signed fixture.
+-- CP-TT-OT-OVERNIGHT-01D: disposable signed incident and conflict regression.
 DO $same_day_reconciliation$
 DECLARE
  ws constant uuid:='10000000-0000-4000-8000-000000000001';
@@ -68,6 +67,7 @@ DECLARE
  emp constant uuid:=current_setting('apsyntra.test_emp')::uuid;
  hr constant uuid:=current_setting('apsyntra.test_hr')::uuid;
  emp_session constant uuid:=current_setting('apsyntra.test_emp_session')::uuid;
+ hr_session constant uuid:=current_setting('apsyntra.test_hr_session')::uuid;
  rec constant uuid:='30000000-0000-4000-8000-000000000081';
  d date;
  started timestamptz;
@@ -75,6 +75,9 @@ DECLARE
  old_id uuid;
  new_id uuid;
  receipt jsonb;
+ v_state jsonb;
+ overlap_id uuid;
+ proposed_end timestamptz;
 BEGIN
  IF current_setting('apsyntra.test_disposable',true) IS DISTINCT FROM 'on' THEN
   RAISE EXCEPTION 'Disposable database required';
@@ -103,6 +106,19 @@ BEGIN
     (d+time '02:00') AT TIME ZONE 'Asia/Manila',hr,clock_timestamp())
    RETURNING id INTO old_id;
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',emp::text,'session_id',emp_session::text)::text,true);
+  proposed_end:=private.tt_duration_ot_cutoff(started,base,120);
+  BEGIN
+   INSERT INTO public.timetracker_ot_requests(workspace_id,owner_id,ot_date,duration_minutes,reason,status,
+    submitted_by,submission_source,ot_policy,interval_start_at,interval_end_at)
+   VALUES(ws,emp,(base AT TIME ZONE 'Asia/Manila')::date,30,'Synthetic overlapping interval',
+    'Submitted',hr,'manual_admin','manual-duration-v1',base,base+interval '30 minutes')
+   RETURNING id INTO overlap_id;
+   BEGIN
+    PERFORM public.timetracker_ot_submit_duration(board,d,120,'Reject actual overlapping overtime interval');
+    RAISE EXCEPTION 'Actual overlapping duration submission unexpectedly accepted';
+   EXCEPTION WHEN exclusion_violation THEN NULL; END;
+   RAISE EXCEPTION USING ERRCODE='PT998',MESSAGE='rollback overlap fixture';
+  EXCEPTION WHEN SQLSTATE 'PT998' THEN NULL; END;
   receipt:=public.timetracker_ot_submit_duration(board,d,120,'Additional non-overlapping regular shift overtime');
   new_id:=(receipt->>'id')::uuid;
   IF receipt->>'status'<>'Submitted' OR new_id IS NULL OR new_id=old_id THEN
@@ -112,6 +128,25 @@ BEGIN
    OR NOT EXISTS(SELECT 1 FROM public.timetracker_ot_requests WHERE id=new_id AND status='Submitted' AND duration_minutes=120) THEN
    RAISE EXCEPTION 'Existing administrative approval or new request was lost';
   END IF;
+  IF private.tt_ot_manual_interval_conflicts(ws,emp,d,(d+time '02:00') AT TIME ZONE 'Asia/Manila',
+    (d+time '02:30') AT TIME ZONE 'Asia/Manila',NULL)
+   OR NOT private.tt_ot_manual_interval_conflicts(ws,emp,(base AT TIME ZONE 'Asia/Manila')::date,
+    base,base+interval '30 minutes',NULL) THEN
+   RAISE EXCEPTION 'Reverse filing order conflict resolution incorrect'; END IF;
+  BEGIN
+   PERFORM public.timetracker_ot_submit_duration(board,d,30,'Reject second regular automatic extension');
+   RAISE EXCEPTION 'Second ordinary extension unexpectedly accepted';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',hr::text,'session_id',hr_session::text)::text,true);
+  receipt:=public.timetracker_ot_decide_duration(board,new_id,'Approved');
+  IF receipt->>'status'<>'Approved' OR receipt->>'attendanceRecordId'<>rec::text THEN
+   RAISE EXCEPTION 'Non-overlapping duration approval failed: %',receipt; END IF;
+  SELECT e.value::jsonb INTO v_state FROM public.module_state_entries e
+   WHERE e.workspace_id=ws AND e.module_id='time-tracker' AND e.state_key='timetracker.attendance.v1'
+    AND e.scope='shared' AND e.owner_key='*';
+  IF private.tt_duration_ot_worker_minutes(ws,emp,rec,started,base,v_state)<>120 THEN
+   RAISE EXCEPTION 'Administrative duration incorrectly changed automatic extension'; END IF;
+  IF proposed_end<=base THEN RAISE EXCEPTION 'Invalid credited overtime cutoff'; END IF;
   RAISE EXCEPTION USING ERRCODE='PT999',MESSAGE='rollback incident regression';
  EXCEPTION WHEN SQLSTATE 'PT999' THEN NULL;
  END;
