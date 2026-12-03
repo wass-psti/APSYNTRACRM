@@ -37,7 +37,7 @@ function fixture({denied=false,wrongMember=false,stale=false,badCount=false,
      completed:0,pending_liquidation_count:0,total_amount:100000,
      released:999999,...analyticsData,company_code:args.p_company};
    }
-   if(name==='frt_board_list_safe')return rows;
+   if(name==='frt_board_list_safe')return rows.filter(row=>row.company_code===args.p_company);
    if(name==='frt_liquidation_aging_company')return {company_code:args.p_company,
     pending_total:0,awaiting_bank_execution:0,on_track:0,due_soon:0,overdue:0,completed:0,
     source:'STAFF_RECORDED_BANK_EVIDENCE',deadline_hours:72};
@@ -55,7 +55,7 @@ test('authorized FRT board integration reads only signed domain RPCs and removes
  assert.equal(report.summary.total_requests,1);
  assert.equal(report.requests.length,1);
  assert.deepEqual(f.calls.filter(x=>typeof x==='object').map(x=>x.name),
-   ['frt_bootstrap','frt_board_dashboard_safe','frt_board_list_safe','frt_liquidation_aging_company']);
+   ['frt_bootstrap','frt_board_dashboard_safe','frt_board_list_safe','frt_board_list_safe','frt_liquidation_aging_company']);
  assert.ok(!f.calls.some(x=>typeof x==='object'&&/create|update|delete|admin_set|request_action/i.test(x.name)));
  assert.equal(report.writesAttempted,0);
  const out=JSON.stringify(report);
@@ -100,8 +100,10 @@ test('valid company switching sends exact workspace/company filters to existing 
  assert.equal(r.companyCode,'WASS');
  assert.deepEqual(f.calls.filter(x=>typeof x==='object'&&x.name==='frt_board_dashboard_safe')[0].args,
   {p_workspace_id:ws,p_company:'WASS'});
- assert.deepEqual(f.calls.filter(x=>typeof x==='object'&&x.name==='frt_board_list_safe')[0].args,
-  {p_workspace_id:ws,p_company:'WASS',p_search:''});
+ assert.deepEqual(f.calls.filter(x=>typeof x==='object'&&x.name==='frt_board_list_safe').map(x=>x.args),[
+  {p_workspace_id:ws,p_company:'PSTI',p_search:''},
+  {p_workspace_id:ws,p_company:'WASS',p_search:''}
+ ]);
 });
 test('signed denial and mismatched membership fail closed',async()=>{
  const denied=await loadFRTFinanceReadOnly(fixture({denied:true}));
@@ -118,9 +120,12 @@ test('stale identity, invalid counts, mismatched company and unexpected rows can
  assert.equal(stale.reason,'SIGNED_CONTEXT_CHANGED');
  const bad=await loadFRTFinanceReadOnly(fixture({badCount:true}));
  assert.equal(bad.reason,'FRT_FINANCE_READ_CONTRACT_INVALID');
- const crossed=await loadFRTFinanceReadOnly(fixture({rows:[{
-  id:record,voucher_no:'X',title:'Private',status:'DONE',
-  date_needed:null,company_code:'WASS'}]}));
+ const crossedFixture=fixture({rows:[]});
+ const crossedRpc=crossedFixture.api.rpc.bind(crossedFixture.api);
+ crossedFixture.api.rpc=async(name,args)=>name==='frt_board_list_safe'?
+  [{id:record,voucher_no:'X',title:'Private',status:'DONE',date_needed:null,
+    filing_status:'FILED',company_code:'OTHER'}]:crossedRpc(name,args);
+ const crossed=await loadFRTFinanceReadOnly(crossedFixture);
  assert.equal(crossed.reason,'FRT_REQUEST_ROW_CONTRACT_INVALID');
 });
 test('empty company list is a safe empty state, never a fabricated finance amount',async()=>{
@@ -174,7 +179,8 @@ test('SEC14 safe dashboard/list never downgrade to financial-data-bearing legacy
    total_requests:1,pending:1,in_progress:0,completed:0,pending_liquidation_count:0
   };
   if(name==='frt_board_list_safe')return [{
-   id:record,company_code:'PSTI',voucher_no:'SAFE-1',
+   id:args.p_company==='PSTI'?record:'44444444-4444-4444-8444-444444444444',
+   company_code:args.p_company,voucher_no:'SAFE-1',
    title:'Approved visibility',status:'PENDING_APPROVAL',date_needed:'2026-11-02',filing_status:'NOT_FILED'
   }];
   if(name==='frt_bootstrap'||name==='frt_liquidation_aging_company')return original(name,args);
@@ -183,7 +189,7 @@ test('SEC14 safe dashboard/list never downgrade to financial-data-bearing legacy
  const response=await loadFRTFinanceReadOnly(f);
  assert.equal(response.status,'PASS');
  assert.equal(response.requests.length,1);
- assert.deepEqual(requested,['frt_bootstrap','frt_board_dashboard_safe','frt_board_list_safe','frt_liquidation_aging_company']);
+ assert.deepEqual(requested,['frt_bootstrap','frt_board_dashboard_safe','frt_board_list_safe','frt_board_list_safe','frt_liquidation_aging_company']);
  assert.equal(response.writesAttempted,0);
 });
 
@@ -273,4 +279,56 @@ test('financial analytics company mismatch and malformed money are rejected',asy
  assert.equal(r.status,'PASS');
  assert.equal(r.analytics,null);
  assert.equal(r.analyticsStatus,'INVALID_CONTRACT');
+});
+
+test('unified register aggregates safe rows from every signed company and retains origin labels',async()=>{
+ const psti={id:record,voucher_no:'PSTI-01',title:'PSTI request',status:'PENDING_APPROVAL',
+  date_needed:'2026-11-02',filing_status:'NOT_FILED',company_code:'PSTI'};
+ const wassId='44444444-4444-4444-8444-444444444444';
+ const wass={...psti,id:wassId,voucher_no:'WASS-01',title:'WASS request',company_code:'WASS'};
+ const f=fixture({rows:[psti,wass]});
+ const report=await loadFRTFinanceReadOnly(f);
+ assert.equal(report.status,'PASS');
+ assert.equal(report.requests.length,1);
+ assert.equal(report.requests[0].title,'PSTI request');
+ assert.deepEqual(report.allCompanyRequests.map(row=>[row.companyCode,row.companyName,row.title]),[
+  ['PSTI','Process Solutions Technology Inc.','PSTI request'],
+  ['WASS','Watchdog','WASS request']
+ ]);
+ assert.equal(report.allCompanyRequestCount,2);
+ assert.equal(report.allCompanyTruncated,false);
+ assert.deepEqual(f.calls.filter(call=>typeof call==='object'&&call.name==='frt_board_list_safe')
+  .map(call=>call.args.p_company),['PSTI','WASS']);
+});
+test('unified register rejects partial company reads and duplicate cross-company request IDs',async()=>{
+ const partial=fixture();
+ const original=partial.api.rpc.bind(partial.api);
+ partial.api.rpc=async(name,args)=>{
+  if(name==='frt_board_list_safe'&&args.p_company==='WASS')
+   throw Object.assign(Error('read unavailable'),{status:503});
+  return original(name,args);
+ };
+ const failed=await loadFRTFinanceReadOnly(partial);
+ assert.equal(failed.status,'BLOCKED');
+ assert.equal(failed.allCompanyRequests.length,0);
+ const duplicate=fixture({rows:[
+  {id:record,voucher_no:'A',title:'PSTI',status:'DONE',date_needed:null,filing_status:'FILED',company_code:'PSTI'},
+  {id:record,voucher_no:'B',title:'WASS',status:'DONE',date_needed:null,filing_status:'FILED',company_code:'WASS'}
+ ]});
+ const rejected=await loadFRTFinanceReadOnly(duplicate);
+ assert.equal(rejected.status,'BLOCKED');
+ assert.equal(rejected.reason,'FRT_REQUEST_ROW_CONTRACT_INVALID');
+});
+test('unified register discloses the existing 100-row per-company limit',async()=>{
+ const rows=Array.from({length:100},(_,index)=>({
+  id:'55555555-5555-4555-8555-'+String(index+1).padStart(12,'0'),
+  voucher_no:'W-'+index,title:'WASS '+index,status:'DONE',date_needed:null,
+  filing_status:'FILED',company_code:'WASS'
+ }));
+ const f=fixture({companies:[{code:'WASS',name:'Watchdog'}],rows});
+ const report=await loadFRTFinanceReadOnly(f);
+ assert.equal(report.status,'PASS');
+ assert.equal(report.allCompanyRequests.length,100);
+ assert.equal(report.allCompanyTruncated,true);
+ assert.equal(report.allCompanyVisibleLimit,100);
 });
