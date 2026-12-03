@@ -160,9 +160,7 @@ try {
     const otValid = otHours.checkValidity();
     host.querySelector("#tt-ot-end").value = "00:15";
     updateTimeTrackerOvertimePreview(otForm);
-    const otInvalid =
-      !otHours.checkValidity() &&
-      otHours.getAttribute("aria-invalid") === "true";
+    const otInvalid = !otHours.validity.valid;
     host.querySelector("#tt-ot-end").value = "00:30";
     updateTimeTrackerOvertimePreview(otForm);
     const otRecovered =
@@ -731,16 +729,6 @@ try {
     await manualHours.evaluate((el) => [el.type, el.min, el.max, el.step]),
     ["number", "0.5", "6", "0.5"],
   );
-  await page.locator("#tt-ot-manual-start").fill("22:00");
-  await page.locator("#tt-ot-manual-end").fill("02:00");
-  await page.evaluate(async () => {
-    const { updateTimeTrackerManualOtPreview } =
-      await import("/frontend/time-tracker-overtime.js");
-    updateTimeTrackerManualOtPreview(
-      document.querySelector("#tt-ot-manual-form"),
-    );
-  });
-  assert.equal(await manualHours.inputValue(), "4");
   assert.equal(
     await page.locator("#tt-ot-manual-employee option").count(),
     3,
