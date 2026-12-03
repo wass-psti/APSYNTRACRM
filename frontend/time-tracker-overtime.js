@@ -272,7 +272,7 @@ export function updateTimeTrackerOvertimePreview(form){
 function requestForm({date='',start='',end='',reason='',durationMinutes=120,recordId=''}={},now=new Date(),otContractActive=false,busy=false,durationMode=false,internSessions=null){
  const selectedDate=date||phtDay(now);const interval=intervalValues(selectedDate,start,end);
  const intervalMode=!Array.isArray(internSessions);
- const amount=intervalMode?(interval?.durationMinutes??(Number.isInteger(durationMinutes)&&durationMinutes>=30&&durationMinutes<=360&&durationMinutes%30===0?durationMinutes:null)):(Number.isInteger(durationMinutes)&&durationMinutes>=30&&durationMinutes<=360&&durationMinutes%30===0?durationMinutes:null);
+ const amount=intervalMode?(interval?.durationMinutes??null):(Number.isInteger(durationMinutes)&&durationMinutes>=30&&durationMinutes<=360&&durationMinutes%30===0?durationMinutes:null);
  const durationHours=amount===null?'':amount/60;
  const filing=timeTrackerOtFilingAvailability({otContractActive,durationOtContractActive:durationMode},busy);
  const disabled=!filing.canSubmit;
