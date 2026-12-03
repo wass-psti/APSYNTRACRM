@@ -71,27 +71,41 @@ for (const record of records) {
 let pairedVersions = 0;
 for (const [version, group] of versionGroups) {
   const pair = pairByVersion.get(version);
-  if (group.length === 1) {
-    assert.equal(pair, undefined, 'Compatibility metadata must not exist without a duplicate source pair: ' + version);
+  if (group.length === 2) {
+    assert.equal(pair?.version, version, 'Duplicate migration version requires explicit compatibility metadata: ' + version);
+    assert.ok(group.some(record => record.kind === 'forward'), 'Paired version must include a replayable forward source: ' + version);
+    assert.ok(group.some(record => record.kind === 'applied-only'), 'Paired version must include its applied-only archive: ' + version);
     continue;
   }
-
-  assert.equal(group.length, 2, 'Only one replayable source plus one applied-only archive may share a version: ' + version);
-  const replayableEntry = group.find(record => record.kind === 'forward')?.entry;
-  const appliedOnlyEntry = group.find(record => record.kind === 'applied-only')?.entry;
-  assert.ok(replayableEntry, 'Paired version must have one replayable forward source: ' + version);
-  assert.ok(appliedOnlyEntry, 'Paired version must have one applied-only archive: ' + version);
-  assert.ok(pair, 'Duplicate version requires explicit compatibility metadata: ' + version);
-  assert.equal(pair.name, replayableEntry.name);
-  assert.equal(pair.name, appliedOnlyEntry.name);
-  assert.equal(pair.replayable_file, replayableEntry.file);
-  assert.equal(pair.applied_only_file, appliedOnlyEntry.file);
-  assert.equal(pair.replayable_sha256, replayableEntry.sha256);
-  assert.equal(pair.applied_only_sha256, appliedOnlyEntry.sha256);
-  pairedVersions++;
+  assert.equal(group.length, 1, 'Unexpected migration version collision: ' + version);
+  if (group[0].kind === 'applied-only') {
+    assert.ok(pair, 'Applied-only archive requires explicit compatibility metadata: ' + version);
+  } else {
+    assert.equal(pair, undefined, 'Compatibility metadata must not point to a replayable source version without an applied-only archive: ' + version);
+  }
 }
 
-assert.equal(pairByVersion.size, pairedVersions, 'Every compatibility pair must correspond to exactly one intentional duplicate version');
+for (const [version, pair] of pairByVersion) {
+  const appliedOnlyEntry = appliedOnly.find(entry => entry.version === version);
+  const replayableEntry = replayable.find(record => record.entry.file === pair.replayable_file)?.entry;
+  assert.ok(appliedOnlyEntry, 'Compatibility pair must reference a registered applied-only archive: ' + version);
+  assert.ok(replayableEntry, 'Compatibility pair must reference a registered replayable source: ' + version);
+  assert.equal(pair.name, appliedOnlyEntry.name);
+  assert.equal(pair.name, replayableEntry.name);
+  assert.equal(pair.applied_only_file, appliedOnlyEntry.file);
+  assert.equal(pair.applied_only_sha256, appliedOnlyEntry.sha256);
+  assert.equal(pair.replayable_sha256, replayableEntry.sha256);
+  if (replayableEntry.version === version) {
+    const group = versionGroups.get(version) || [];
+    assert.equal(group.length, 2, 'Same-version compatibility pair must preserve both sources: ' + version);
+  } else {
+    assert.notEqual(replayableEntry.version, version, 'Cross-version archive mapping must use a distinct canonical replay version.');
+    assert.equal(appliedOnlyEntry.sha256, replayableEntry.sha256, 'Cross-version applied-only SQL must exactly match its canonical replay source: ' + version);
+    assert.equal((versionGroups.get(version) || []).length, 1, 'Cross-version applied-only archive must not be replayed: ' + version);
+  }
+  pairedVersions++;
+}
+assert.equal(pairByVersion.size, appliedOnly.length, 'Every applied-only archive must have exactly one explicit compatibility mapping');
 const replayVersions = replayable.map(record => record.entry.version);
 assert.equal(new Set(replayVersions).size, replayVersions.length, 'Replayable migration versions must remain unique');
 assert.equal(manifest.files[0].version, '20260917142647');
