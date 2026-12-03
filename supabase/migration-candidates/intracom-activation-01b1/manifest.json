@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "status": "staged_not_approved_not_applied",
+  "repository": "wass-psti/APSYNTRACRM",
+  "source_revision": "d5135078161eb585862e7f5ad3ea461c4bb20a67",
+  "observed_production_ledger_count": 390,
+  "observed_production_latest_version": "20261203100000",
+  "observed_repository_sql_version_high_water_mark": "20261203100002",
+  "version_rule": "Use CLI generated names, advance proposed versions monotonically beyond the observed ledger and all versioned repository SQL filenames. Recheck collision and order immediately before approved registration.",
+  "migrations": [
+    {
+      "order": 1,
+      "source": "supabase/migration-candidates/intracom-core-persistence.sql",
+      "source_revision": "d5135078161eb585862e7f5ad3ea461c4bb20a67",
+      "cli_generated_filename": "20261203043357_intracom_core_persistence.sql",
+      "proposed_version": "20261203100003",
+      "proposed_production_path": "supabase/migrations/20261203100003_intracom_core_persistence.sql",
+      "staged_path": "supabase/migration-candidates/intracom-activation-01b1/20261203100003_intracom_core_persistence.sql",
+      "bytes": 19685,
+      "sha256": "2b612356376d39643c49c5e3db6924195f829d70a929ad74a9137a9a1bd6a9b9"
+    },
+    {
+      "order": 2,
+      "source": "supabase/migration-candidates/intracom-core-read.sql",
+      "source_revision": "d5135078161eb585862e7f5ad3ea461c4bb20a67",
+      "cli_generated_filename": "20261203043358_intracom_core_read.sql",
+      "proposed_version": "20261203100004",
+      "proposed_production_path": "supabase/migrations/20261203100004_intracom_core_read.sql",
+      "staged_path": "supabase/migration-candidates/intracom-activation-01b1/20261203100004_intracom_core_read.sql",
+      "bytes": 14229,
+      "sha256": "783cb6f0e042c17827caadc93b368978d226e2d7e6d0971953e3d429ab786688"
+    },
+    {
+      "order": 3,
+      "source": "supabase/migration-candidates/intracom-signed-rpc.sql",
+      "source_revision": "d5135078161eb585862e7f5ad3ea461c4bb20a67",
+      "cli_generated_filename": "20261203043359_intracom_signed_rpc.sql",
+      "proposed_version": "20261203100005",
+      "proposed_production_path": "supabase/migrations/20261203100005_intracom_signed_rpc.sql",
+      "staged_path": "supabase/migration-candidates/intracom-activation-01b1/20261203100005_intracom_signed_rpc.sql",
+      "bytes": 14707,
+      "sha256": "f819269bbc690387ea149a392710b5b025b5869734d65496a74f5151628d8bfe"
+    }
+  ],
+  "activation_gate": "Explicit production migration and operational roster approval; exact integrated candidate CI; recheck catalog/ledger; do not activate native mode before signed production RPC acceptance."
+}
