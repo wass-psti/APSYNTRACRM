@@ -10,6 +10,8 @@ on:
       - 'supabase/migration-candidates/intracom-core-read.sql'
       - 'scripts/sql/intracom-core-read-test.sql'
       - 'supabase/migration-candidates/intracom-signed-rpc.sql'
+      - 'supabase/migration-candidates/intracom-directory-reconciliation.sql'
+      - 'scripts/sql/intracom-directory-*.sql'
       - 'scripts/sql/intracom-signed-rpc-test.sql'
       - 'scripts/intracom-native-gotrue.sh'
       - 'scripts/intracom-native-gotrue.mjs'
@@ -54,6 +56,8 @@ jobs:
         run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-signed-rpc-test.sql
       - name: Verify independent concurrent transactions
         run: bash scripts/intracom-core-concurrency.sh
+      - name: Verify reconciled department identities and unchanged grant boundaries
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-directory-reconciliation-test.sql
   gotrue-browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
