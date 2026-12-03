@@ -154,6 +154,110 @@ BEGIN
 END;
 $same_day_reconciliation$;
 
+
+-- The planned next-day shift is a synthetic future fixture. All mutations
+-- occur in a rollback-only disposable transaction using signed actor claims.
+DO $cumulative_intervals$
+DECLARE
+ ws constant uuid:='10000000-0000-4000-8000-000000000001';
+ board constant uuid:='10000000-0000-4000-8000-000000000021';
+ emp constant uuid:=current_setting('apsyntra.test_emp')::uuid;
+ hr constant uuid:=current_setting('apsyntra.test_hr')::uuid;
+ emp_session constant uuid:=current_setting('apsyntra.test_emp_session')::uuid;
+ hr_session constant uuid:=current_setting('apsyntra.test_hr_session')::uuid;
+ rec constant uuid:='30000000-0000-4000-8000-000000000082';
+ d date:=(clock_timestamp() AT TIME ZONE 'Asia/Manila')::date+1;
+ started timestamptz;base timestamptz;state jsonb;completed jsonb;
+ first_id uuid;second_id uuid;separate_id uuid;pending_id uuid;receipt jsonb;
+ r1 public.timetracker_ot_requests%ROWTYPE;r2 public.timetracker_ot_requests%ROWTYPE;r3 public.timetracker_ot_requests%ROWTYPE;
+ credit1 jsonb;credit2 jsonb;credit3 jsonb;
+BEGIN
+ IF current_setting('apsyntra.test_disposable',true) IS DISTINCT FROM 'on' THEN RAISE EXCEPTION 'Disposable database required'; END IF;
+ BEGIN
+  started:=(d+time '00:00') AT TIME ZONE 'Asia/Manila';
+  base:=private.tt_auto_clockout_threshold(started);
+  IF base IS DISTINCT FROM (d+time '09:00') AT TIME ZONE 'Asia/Manila' THEN RAISE EXCEPTION 'Unexpected fixture base'; END IF;
+  state:=jsonb_build_object('records',jsonb_build_array(jsonb_build_object(
+   'id',rec::text,'ownerId','cloud:'||emp::text,'clockIn',jsonb_build_object('timestamp',started),'clockOut',NULL)));
+  INSERT INTO public.module_state_entries(workspace_id,module_id,state_key,scope,owner_key,value,revision,updated_by)
+   VALUES(ws,'time-tracker','timetracker.attendance.v1','shared','*',state::text,1,emp)
+   ON CONFLICT(workspace_id,module_id,state_key,scope,owner_key) DO UPDATE SET value=EXCLUDED.value,revision=public.module_state_entries.revision+1;
+  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',emp::text,'session_id',emp_session::text)::text,true);
+  receipt:=public.timetracker_ot_submit_duration(board,d,60,'Planned ordinary one hour extension'); first_id:=(receipt->>'id')::uuid;
+  receipt:=public.timetracker_ot_submit_interval(board,d,'10:00','11:00','Adjacent explicit one hour extension'); second_id:=(receipt->>'id')::uuid;
+  receipt:=public.timetracker_ot_submit_interval(board,d,'13:00','14:00','Separate approved work after a gap'); separate_id:=(receipt->>'id')::uuid;
+  BEGIN
+   PERFORM public.timetracker_ot_submit_interval(board,d,'09:30','10:30','Overlapping ordinary and explicit request');
+   RAISE EXCEPTION 'Ordinary overlap incorrectly accepted';
+  EXCEPTION WHEN exclusion_violation THEN NULL; END;
+  receipt:=public.timetracker_ot_submit_interval(board,d,'11:00','12:00','Withdrawn pending bridge request'); pending_id:=(receipt->>'id')::uuid;
+  PERFORM public.timetracker_ot_withdraw(board,pending_id);
+  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',hr::text,'session_id',hr_session::text)::text,true);
+  PERFORM public.timetracker_ot_decide_duration(board,first_id,'Approved');
+  PERFORM public.timetracker_ot_decide_duration(board,second_id,'Approved');
+  PERFORM public.timetracker_ot_decide_duration(board,separate_id,'Approved');
+  IF (SELECT count(*) FROM public.timetracker_ot_requests WHERE id IN (first_id,second_id,separate_id)
+    AND attendance_record_id=rec AND status='Approved')<>3 THEN RAISE EXCEPTION 'Multiple exact bindings failed'; END IF;
+  IF private.tt_duration_ot_worker_cutoff(ws,emp,rec,started,base,state) IS DISTINCT FROM (d+time '11:00') AT TIME ZONE 'Asia/Manila'
+   OR private.tt_duration_ot_worker_minutes(ws,emp,rec,started,base,state)<>120 THEN RAISE EXCEPTION 'Adjacent extension or gap handling failed'; END IF;
+  completed:=jsonb_set(state,'{records,0,clockOut}',jsonb_build_object('timestamp',(d+time '11:00') AT TIME ZONE 'Asia/Manila'),true);
+  SELECT * INTO r1 FROM public.timetracker_ot_requests WHERE id=first_id;
+  SELECT * INTO r2 FROM public.timetracker_ot_requests WHERE id=second_id;
+  SELECT * INTO r3 FROM public.timetracker_ot_requests WHERE id=separate_id;
+  credit1:=private.tt_ot_request_completed_credit(completed,r1);credit2:=private.tt_ot_request_completed_credit(completed,r2);credit3:=private.tt_ot_request_completed_credit(completed,r3);
+  IF credit1->>'payableMinutes' IS DISTINCT FROM '60' OR credit2->>'payableMinutes' IS DISTINCT FROM '60'
+   OR credit3->>'payableMinutes' IS DISTINCT FROM '0' THEN RAISE EXCEPTION 'Per-request payable allocation incorrect: %, %, %',credit1,credit2,credit3; END IF;
+  PERFORM public.timetracker_ot_edit_decision(board,second_id,'Approved',r2.decided_at,'Rejected');
+  IF private.tt_duration_ot_worker_cutoff(ws,emp,rec,started,base,state) IS DISTINCT FROM (d+time '10:00') AT TIME ZONE 'Asia/Manila' THEN RAISE EXCEPTION 'Rejection did not recompute cutoff'; END IF;
+  SELECT * INTO r2 FROM public.timetracker_ot_requests WHERE id=second_id;
+  PERFORM public.timetracker_ot_edit_decision(board,second_id,'Rejected',r2.decided_at,'Approved');
+  IF private.tt_duration_ot_worker_cutoff(ws,emp,rec,started,base,state) IS DISTINCT FROM (d+time '11:00') AT TIME ZONE 'Asia/Manila' THEN RAISE EXCEPTION 'Reapproval did not restore cutoff'; END IF;
+  RAISE EXCEPTION USING ERRCODE='PT999',MESSAGE='rollback cumulative fixture';
+ EXCEPTION WHEN SQLSTATE 'PT999' THEN NULL; END;
+ RAISE NOTICE 'PASS: multiple employee approvals, exact shared binding, continuous cutoff, disjoint gap, withdrawal, rejection, reapproval and per-request credit';
+END;
+$cumulative_intervals$;
+
+DO $adjacent_work_dates$
+DECLARE
+ ws constant uuid:='10000000-0000-4000-8000-000000000001';
+ board constant uuid:='10000000-0000-4000-8000-000000000021';
+ emp constant uuid:=current_setting('apsyntra.test_emp')::uuid;
+ hr constant uuid:=current_setting('apsyntra.test_hr')::uuid;
+ emp_session constant uuid:=current_setting('apsyntra.test_emp_session')::uuid;
+ hr_session constant uuid:=current_setting('apsyntra.test_hr_session')::uuid;
+ rec constant uuid:='30000000-0000-4000-8000-000000000083';
+ d date:=(clock_timestamp() AT TIME ZONE 'Asia/Manila')::date+1;
+ started timestamptz;base timestamptz;state jsonb;first_id uuid;second_id uuid;receipt jsonb;
+BEGIN
+ IF current_setting('apsyntra.test_disposable',true) IS DISTINCT FROM 'on' THEN RAISE EXCEPTION 'Disposable database required'; END IF;
+ BEGIN
+  started:=(d+time '21:00') AT TIME ZONE 'Asia/Manila';
+  base:=private.tt_auto_clockout_threshold(started);
+  IF base IS DISTINCT FROM (d+1+time '06:00') AT TIME ZONE 'Asia/Manila' THEN RAISE EXCEPTION 'Unexpected overnight fixture base'; END IF;
+  state:=jsonb_build_object('records',jsonb_build_array(jsonb_build_object(
+   'id',rec::text,'ownerId','cloud:'||emp::text,'clockIn',jsonb_build_object('timestamp',started),'clockOut',NULL)));
+  INSERT INTO public.module_state_entries(workspace_id,module_id,state_key,scope,owner_key,value,revision,updated_by)
+   VALUES(ws,'time-tracker','timetracker.attendance.v1','shared','*',state::text,1,emp)
+   ON CONFLICT(workspace_id,module_id,state_key,scope,owner_key) DO UPDATE SET value=EXCLUDED.value,revision=public.module_state_entries.revision+1;
+  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',emp::text,'session_id',emp_session::text)::text,true);
+  receipt:=public.timetracker_ot_submit_duration(board,d,60,'Overnight ordinary one hour extension');first_id:=(receipt->>'id')::uuid;
+  BEGIN
+   PERFORM public.timetracker_ot_submit_interval(board,d+1,'06:30','07:30','Overlapping next-day explicit interval');
+   RAISE EXCEPTION 'Adjacent-date ordinary overlap incorrectly accepted';
+  EXCEPTION WHEN exclusion_violation THEN NULL; END;
+  receipt:=public.timetracker_ot_submit_interval(board,d+1,'07:00','08:00','Next-day adjacent explicit extension');second_id:=(receipt->>'id')::uuid;
+  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',hr::text,'session_id',hr_session::text)::text,true);
+  PERFORM public.timetracker_ot_decide_duration(board,first_id,'Approved');
+  receipt:=public.timetracker_ot_decide_duration(board,second_id,'Approved');
+  IF receipt->>'attendanceRecordId' IS DISTINCT FROM rec::text THEN RAISE EXCEPTION 'Next-day exact attendance binding failed: %',receipt; END IF;
+  IF private.tt_duration_ot_worker_cutoff(ws,emp,rec,started,base,state) IS DISTINCT FROM (d+1+time '08:00') AT TIME ZONE 'Asia/Manila' THEN RAISE EXCEPTION 'Next-day cumulative cutoff incorrect'; END IF;
+  RAISE EXCEPTION USING ERRCODE='PT999',MESSAGE='rollback overnight fixture';
+ EXCEPTION WHEN SQLSTATE 'PT999' THEN NULL; END;
+ RAISE NOTICE 'PASS: next-day conflict and exact previous-shift cumulative binding';
+END;
+$adjacent_work_dates$;
+
 DO $rpc$
 DECLARE
  ws constant uuid:='10000000-0000-4000-8000-000000000001';
@@ -210,7 +314,7 @@ BEGIN
  -- in the same workspace queue and the snapshot no longer returns its clock times.
  INSERT INTO public.timetracker_ot_requests(workspace_id,owner_id,ot_date,start_time,end_time,
   duration_minutes,reason,submitted_by,submission_source,ot_policy)
- VALUES(ws,emp,d,'08:00','10:00',120,'Legacy pending OT for approver visibility',
+ VALUES(ws,emp,d,'00:00','02:00',120,'Legacy pending OT for approver visibility',
   emp,'employee','legacy-range') RETURNING id INTO legacy_id;
 
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',hr::text,'session_id',hr_session::text)::text,true);

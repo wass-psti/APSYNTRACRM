@@ -96,6 +96,7 @@ SET apsyntra.test_disposable='on';
 \i /repo/supabase/migrations/20261203100000_cp_tt_ot_overnight_01a_admin_current_day.sql
 \i /repo/supabase/pending-migrations/20261203120000_cp_tt_ot_overnight_01b_multiple_intervals.sql
 \i /repo/sql/cp-tt-ot-overnight-01d-staged-duration-reconciliation.sql
+\i /repo/sql/cp-tt-ot-overnight-01d1-staged-cumulative-intervals.sql
 SQL
 docker cp "/tmp/$ID-duration-ot-apply.sql" "$DB:/tmp/duration-ot-apply.sql"
 rm -f "/tmp/$ID-duration-ot-apply.sql"
