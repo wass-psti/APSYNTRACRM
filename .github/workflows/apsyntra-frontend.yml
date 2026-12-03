@@ -144,6 +144,22 @@ jobs:
           node-version: "22"
       - name: Install locked frontend dependencies (FM1 validation)
         run: npm ci --no-audit --no-fund
+      - name: Capture canonical INTRACOM host formatting
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from "node:fs";
+          import prettier from "prettier";
+          const path = "frontend/intracom-host.js";
+          const config = await prettier.resolveConfig(path);
+          process.stdout.write("CONFIG " + JSON.stringify(config) + "\\n");
+          const formatted = await prettier.format(readFileSync(path, "utf8"), {
+            ...config,
+            filepath: path,
+          });
+          process.stdout.write("=== HOST PRETTIER START ===\\n");
+          process.stdout.write(formatted);
+          process.stdout.write("=== HOST PRETTIER END ===\\n");
+          NODE
       - name: Verify public-source boundary and client configuration
         run: node scripts/verify-pages-source.mjs
       - name: Rebuild the pinned Supabase Auth browser module
