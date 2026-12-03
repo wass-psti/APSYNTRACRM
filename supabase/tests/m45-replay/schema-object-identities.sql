@@ -1,3 +1,4 @@
+-- Canonicalize ACL item order: ACL arrays are sets, so GRANT statement order is not a schema difference.
 -- CP-TT-CRM-02A.8 deterministic application-schema fingerprint.
 -- Read-only. Compares application-owned schema objects; excludes row data and
 -- PostgreSQL-internal triggers. Also includes non-internal auth-schema triggers only.
@@ -7,7 +8,7 @@ WITH target_schemas AS (
 ),
 object_rows AS (
   SELECT 'schema'::text AS category,n.nspname::text AS schema_name,n.nspname::text AS object_name,
-         coalesce(n.nspacl,acldefault('n'::"char",n.nspowner))::text AS definition
+         coalesce((SELECT '{' || string_agg(acl_item::text, ',' ORDER BY acl_item::text) || '}' FROM unnest(coalesce(n.nspacl,acldefault('n'::"char",n.nspowner))) AS acl_item),'{}') AS definition
   FROM pg_namespace n JOIN target_schemas s ON s.name=n.nspname
 
   UNION ALL
@@ -15,7 +16,7 @@ object_rows AS (
          concat_ws('|',c.relkind::text,c.relpersistence::text,c.relrowsecurity::text,
            c.relforcerowsecurity::text,c.relispartition::text,coalesce(pg_get_expr(c.relpartbound,c.oid),''),
            coalesce(array_to_string(c.reloptions,','),''),
-           coalesce(c.relacl,acldefault(CASE WHEN c.relkind='S' THEN 'S'::"char" ELSE 'r'::"char" END,c.relowner))::text,
+           coalesce((SELECT '{' || string_agg(acl_item::text, ',' ORDER BY acl_item::text) || '}' FROM unnest(coalesce(c.relacl,acldefault(CASE WHEN c.relkind='S' THEN 'S'::"char" ELSE 'r'::"char" END,c.relowner))) AS acl_item),'{}'),
            CASE WHEN c.relkind IN ('v','m') THEN coalesce(pg_get_viewdef(c.oid,true),'') ELSE '' END)
   FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
   JOIN target_schemas s ON s.name=n.nspname
@@ -52,7 +53,7 @@ object_rows AS (
   SELECT 'routine',n.nspname::text,p.proname::text||'('||pg_get_function_identity_arguments(p.oid)||')',
          concat_ws('|',p.prokind::text,pg_get_functiondef(p.oid),p.provolatile::text,p.proisstrict::text,
            p.prosecdef::text,p.proleakproof::text,p.proparallel::text,coalesce(p.proconfig::text,''),
-           coalesce(p.proacl,acldefault('f'::"char",p.proowner))::text)
+           coalesce((SELECT '{' || string_agg(acl_item::text, ',' ORDER BY acl_item::text) || '}' FROM unnest(coalesce(p.proacl,acldefault('f'::"char",p.proowner))) AS acl_item),'{}'))
   FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace JOIN target_schemas s ON s.name=n.nspname
   WHERE p.prokind IN ('f','p','w')
 
@@ -97,7 +98,7 @@ object_rows AS (
 
   UNION ALL
   SELECT 'default_privilege',coalesce(n.nspname,'*')::text,r.rolname::text||'.'||d.defaclobjtype::text,
-         coalesce(d.defaclacl,acldefault(d.defaclobjtype,r.oid))::text
+         coalesce((SELECT '{' || string_agg(acl_item::text, ',' ORDER BY acl_item::text) || '}' FROM unnest(coalesce(d.defaclacl,acldefault(d.defaclobjtype,r.oid))) AS acl_item),'{}')
   FROM pg_default_acl d JOIN pg_roles r ON r.oid=d.defaclrole LEFT JOIN pg_namespace n ON n.oid=d.defaclnamespace
   WHERE d.defaclnamespace=0 OR n.nspname IN (SELECT name FROM target_schemas)
 
