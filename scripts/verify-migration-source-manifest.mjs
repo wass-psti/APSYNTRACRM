@@ -72,7 +72,22 @@ let pairedVersions = 0;
 for (const [version, group] of versionGroups) {
   const pair = pairByVersion.get(version);
   if (group.length === 1) {
-    assert.equal(pair, undefined, 'Compatibility metadata must not exist without a duplicate source pair: ' + version);
+    if (!pair) continue;
+    // A separately timestamped applied-only duplicate must have an identical
+    // registered canonical forward source. Both file hashes were checked above.
+    const archive = group[0];
+    assert.equal(archive.kind, 'applied-only', 'Cross-version mapping must originate from an applied-only archive: ' + version);
+    const canonical = replayable.find(record => record.kind === 'forward' && record.entry.file === pair.replayable_file)?.entry;
+    assert.ok(canonical, 'Cross-version mapping requires a registered forward source: ' + version);
+    assert.notEqual(canonical.version, version);
+    assert.equal(pair.name, archive.entry.name);
+    assert.equal(pair.name, canonical.name);
+    assert.equal(pair.applied_only_file, archive.entry.file);
+    assert.equal(pair.applied_only_sha256, archive.entry.sha256);
+    assert.equal(pair.replayable_sha256, canonical.sha256);
+    assert.equal(archive.entry.sha256, canonical.sha256, 'Cross-version source must be byte-identical: ' + version);
+    assert.equal(archive.entry.bytes, canonical.bytes);
+    pairedVersions++;
     continue;
   }
 
@@ -91,7 +106,7 @@ for (const [version, group] of versionGroups) {
   pairedVersions++;
 }
 
-assert.equal(pairByVersion.size, pairedVersions, 'Every compatibility pair must correspond to exactly one intentional duplicate version');
+assert.equal(pairByVersion.size, pairedVersions, 'Every compatibility pair must correspond to one verified source mapping');
 const replayVersions = replayable.map(record => record.entry.version);
 assert.equal(new Set(replayVersions).size, replayVersions.length, 'Replayable migration versions must remain unique');
 assert.equal(manifest.files[0].version, '20260917142647');
