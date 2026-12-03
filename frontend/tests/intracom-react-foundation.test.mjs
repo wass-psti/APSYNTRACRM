@@ -56,14 +56,14 @@ test("production host loads the self-contained React bundle and its stylesheet",
 });
 
 test("INTRACOM production assets use a new cache version", () => {
-  assert.match(appSource, /intracom-host\.js\?v=cp-intracom-ui-02a-20261203/);
+  assert.match(appSource, /intracom-host\\.js\\?v=cp-intracom-ui-02a-20261203/);
   assert.match(
     intracomHostSource,
-    /intracom-react-host\.js\?v=cp-intracom-ui-02a-20261203/,
+    /REACT_BUNDLE_VERSION = "cp-intracom-ui-02a-20261203"/,
   );
   assert.match(
     intracomHostSource,
-    /intracom-react-host\.css\?v=cp-intracom-ui-02a-20261203/,
+    /REACT_STYLESHEET_VERSION = "cp-intracom-ui-02a-20261203"/,
   );
 });
 
