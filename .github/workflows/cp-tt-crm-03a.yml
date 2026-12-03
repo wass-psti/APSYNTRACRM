@@ -5,11 +5,17 @@ on:
     paths:
       - 'supabase/migration-candidates/cp-tt-crm-03a-role-policy.sql'
       - 'sql/tests/cp-tt-crm-03a-*'
+      - 'frontend/apps/ToolTraceability/**'
+      - 'frontend/tool-traceability-*.js'
+      - 'frontend/tests/tool-traceability-*.test.mjs'
       - '.github/workflows/cp-tt-crm-03a.yml'
   pull_request:
     paths:
       - 'supabase/migration-candidates/cp-tt-crm-03a-role-policy.sql'
       - 'sql/tests/cp-tt-crm-03a-*'
+      - 'frontend/apps/ToolTraceability/**'
+      - 'frontend/tool-traceability-*.js'
+      - 'frontend/tests/tool-traceability-*.test.mjs'
       - '.github/workflows/cp-tt-crm-03a.yml'
 permissions:
   contents: read
