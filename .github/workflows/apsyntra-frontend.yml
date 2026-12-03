@@ -42,6 +42,8 @@ on:
       - "supabase/migration-candidates/**"
       - "supabase/migration-source-manifest.json"
       - "supabase/migration-recovery-map.json"
+      - ".github/workflows/apsyntra-frontend.yml"
+      - "sql/tests/cp-tt-ot-overnight-01-*.sql"
       - "supabase/MIGRATION-HISTORY-RECOVERY.md"
       - "scripts/verify-migration-source-manifest.mjs"
       - "frontend/tests/main-workspace-owner-admin.test.mjs"
