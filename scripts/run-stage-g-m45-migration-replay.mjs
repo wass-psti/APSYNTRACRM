@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 
 const cliVersion = '2.121.0';
 const baselineVersion = '20260916100000';
-const defaultPrivilegesFixtureVersion = '20260916100001';
+const defaultPrivilegesFixtureVersion = '20260916095959';
 const preconditionFixtureVersion = '20261010020914';
 const fixtureVersion = '20261010020915';
 const frtFixtureVersion = '20261030085702';
@@ -159,7 +159,7 @@ function validateSource() {
     fail('Replay fixture version collides with a registered production migration.');
   }
   if (actualVersions[0] <= baselineVersion
-      || defaultPrivilegesFixtureVersion <= baselineVersion
+      || defaultPrivilegesFixtureVersion >= baselineVersion
       || defaultPrivilegesFixtureVersion >= actualVersions[0]
       || preconditionFixtureVersion <= defaultPrivilegesFixtureVersion
       || preconditionFixtureVersion <= baselineVersion
