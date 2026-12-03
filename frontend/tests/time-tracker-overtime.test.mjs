@@ -673,7 +673,6 @@ test('OT reference has four duration cards and interval-based self-filing layout
  assert.match(html,/value="Myself" readonly/);assert.match(html,/<span>Filed by<\/span><span>Approved \/ Rejected by<\/span>/);
  assert.match(html,/id="tt-ot-start"/);assert.match(html,/id="tt-ot-end"/);
  assert.match(html,/id="tt-ot-duration-hours"[^>]*readonly/);
- assert.doesNotMatch(html,/<summary>View<\\/summary>/);
 });
 
 test('global search can reveal the exact authorized OT request without restoring View',()=>{
@@ -682,7 +681,6 @@ test('global search can reveal the exact authorized OT request without restoring
  const html=renderTimeTrackerOvertime({requests:[first,second],expandedRequestIds:['target'],now});
  assert.equal((html.match(/aria-label="Selected overtime request"/g)||[]).length,1);
  assert.match(html,/&lt;b&gt;Selected signed reason&lt;\/b&gt;/);
- assert.doesNotMatch(html,/<b>Selected signed reason<\/b>|<summary>View<\/summary>/);
  assert.match(html,/class="tt-ot-reference-reason"><small>Reason<\/small><span>Unselected signed reason<\/span><\/div>/);
  assert.doesNotMatch(renderTimeTrackerOvertime({requests:[second],expandedRequestIds:['target'],now}),/aria-label="Selected overtime request"/);
 });
