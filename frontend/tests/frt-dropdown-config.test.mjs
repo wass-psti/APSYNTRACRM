@@ -88,8 +88,7 @@ test("fund-source classification derives lender and borrower without writing acc
   assert.equal(intercompany.borrowerCompanyCode, "PSTI");
   assert.equal(intercompany.lenderCompanyName, "Watchdog Automation Sales & Services");
   assert.equal(intercompany.borrowerCompanyName, "PLC Systems Technik, Inc.");
-  assert.match(intercompany.message, /Lender: WASS \(Watchdog Automation Sales & Services\)/);
-  assert.match(intercompany.message, /Borrower: PSTI \(PLC Systems Technik, Inc\.\)/);
+  assert.match(intercompany.message, /Lender: WASS; Borrower: PSTI/);
   assert.match(intercompany.message, /does not create a ledger entry/);
 
   const legacySource = resolveFRTFundSourceClassification({
@@ -159,7 +158,7 @@ test("new request selectors expose only canonical options and retain legacy valu
   assert.match(renderFRTExpenseCategoryOptions("Historical category"), /Previously saved value/);
 });
 
-test("request wizard uses database company labels and starts with an empty company selection", () => {
+test("request wizard uses database company codes and starts with an empty company selection", () => {
   const html = renderFRTRequestWizard({
     companies,
     selectedCompany: "PSTI",
@@ -168,7 +167,10 @@ test("request wizard uses database company labels and starts with an empty compa
 
   assert.match(html, /<option value="" selected>Select company<\/option>/);
   assert.doesNotMatch(html, /<option value="PSTI" selected/);
-  assert.match(html, /WASS — Watchdog Automation Sales &amp; Services/);
+  assert.match(html, /<option value="WASS" data-company-name="Watchdog Automation Sales &amp; Services">WASS<\/option>/);
+  assert.match(html, /<option value="PSTI" data-company-name="PLC Systems Technik, Inc\.">PSTI<\/option>/);
+  const companyCodes = [...html.matchAll(/<option value="(WASS|WAO|PSTI)"/g)].map((match) => match[1]);
+  assert.deepEqual(companyCodes, ["WASS", "WAO", "PSTI"]);
   assert.match(html, /name="fundSource" required/);
   assert.match(html, /name="expenseCategory" required/);
   assert.match(html, /name="department" required/);
