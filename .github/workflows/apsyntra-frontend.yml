@@ -32,6 +32,7 @@ on:
       - "docs/CP-FRT-SEC10-ISOLATED-LIVE-ACCEPTANCE.md"
       - "scripts/cp-crm-load-01d-navigation-browser.mjs"
       - "scripts/cp-crm-release-coordinator.mjs"
+      - "scripts/cp-crm-release-regression-plan.mjs"
       - "scripts/cp-crm-release-intent.sh"
       - "scripts/cp-crm-cf-04h-rollback-failure-simulation.mjs"
       - "scripts/sec14-legacy-read-consumer-guard.mjs"
