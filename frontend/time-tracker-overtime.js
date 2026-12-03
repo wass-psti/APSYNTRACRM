@@ -109,7 +109,9 @@ export function validateManualDurationOvertimeDraft({
  if(typeof employeeId!=='string'||!directory.some(user=>user&&user.id===employeeId&&user.status==='active'))
   return {valid:false,message:'Select an active TimeTracker employee.'};
  if(!validDay(date))return {valid:false,message:'Select a valid overtime date.'};
- if(date>=phtDay(at))return {valid:false,message:'Administrative overtime can only be entered for a past date.'};
+ // No cutoff: past dates, today, or up to 7 days ahead (same as employee filing).
+ if((Date.parse(date+'T00:00:00Z')-Date.parse(phtDay(at)+'T00:00:00Z'))/msDay>7)
+  return {valid:false,message:'Administrative overtime can be entered up to 7 days ahead.'};
  if(!Number.isInteger(durationMinutes)||durationMinutes<30||durationMinutes>360||durationMinutes%30!==0)
   return {valid:false,message:'Choose 0.5 to 6 hours in 0.5-hour increments.'};
  const reasonResult=validateReason(reason);if(!reasonResult.valid)return reasonResult;
@@ -305,19 +307,19 @@ function manualRequestForm({employeeId='',date='',durationMinutes=null,reason=''
   .map(user=>'<option value="'+esc(user.id)+'"'+(employeeId===user.id?' selected':'')+'>'+esc(user.display_name||'Workforce member')+'</option>').join('');
  const amount=Number.isInteger(durationMinutes)&&durationMinutes>=30&&durationMinutes<=360&&durationMinutes%30===0?durationMinutes:null;
  const hours=amount===null?'':amount/60;
- const maxDate=shiftPhtDay(phtDay(now),-1);
+ const maxDate=shiftPhtDay(phtDay(now),7);
  return '<div class="tt-ot-backdrop" data-tt-ot-backdrop><section class="tt-ot-modal tt-ot-manual-section" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="tt-ot-modal-title">'+
   '<header class="tt-ot-modal-header"><div><span class="tt-ot-modal-eyebrow">ADMINISTRATIVE ENTRY · System Admin / Admin</span><h3 id="tt-ot-modal-title">File Overtime</h3><p>Enter overtime for an employee using requested hours only.</p></div>'+
   '<button type="button" data-action="tt-ot-close" aria-label="Close overtime request"'+(busy?' disabled':'')+'>×</button></header>'+
   '<form id="tt-ot-manual-form"><div class="tt-ot-form-grid">'+
   '<label>Employee<select id="tt-ot-manual-employee" required'+(busy?' disabled':'')+'><option value="">Select employee</option>'+options+'</select></label>'+
-  '<label>Overtime date<input id="tt-ot-manual-date" type="date" required max="'+esc(maxDate)+'" value="'+esc(date)+'"'+(busy?' disabled':'')+'><small>Past Philippine work dates only. The original date is retained for the historical audit entry.</small></label>'+
+  '<label>Overtime date<input id="tt-ot-manual-date" type="date" required max="'+esc(maxDate)+'" value="'+esc(date)+'"'+(busy?' disabled':'')+'><small>Any past Philippine work date, today, or up to 7 days ahead.</small></label>'+
   '<label for="tt-ot-manual-duration-hours"><span>Requested overtime (hours)</span><input id="tt-ot-manual-duration-hours" type="number" min="0.5" max="6" step="0.5" required value="'+esc(hours)+'"'+(busy?' disabled':'')+'></label>'+
   '<div class="tt-ot-reference-duration"><span>Total overtime</span><strong data-tt-ot-manual-duration aria-live="polite">'+esc(amount===null?'—':minutesLabel(amount).trim())+'</strong></div>'+
   '<label>Reason<textarea id="tt-ot-manual-reason" maxlength="500" rows="3" required'+(busy?' disabled':'')+'>'+esc(reason)+'</textarea></label>'+
   '<div class="tt-ot-reason-chips">'+['Client support','Month-end reporting','Maintenance work'].map(v=>'<button type="button" data-action="tt-ot-reason" data-reason="'+esc(v)+'"'+(busy?' disabled':'')+'>'+esc(v)+'</button>').join('')+'</div>'+
   '<p class="tt-ot-gate" role="status">'+esc(filing.reason||
-    'Historical manual entries follow the normal approval workflow and do not create or change attendance clock-out cutoffs.')+'</p>'+
+    'Manual entries follow the normal approval workflow. Once approved, the hours are added to the employee’s log for that date; an active session clocks out automatically at 9 hours plus the approved overtime.')+'</p>'+
    (!busy&&!enabled?'<button type="button" data-action="tt-refresh">Refresh overtime</button>':'')+'</div>'+
   '<footer class="tt-ot-modal-footer"><button type="button" data-action="tt-ot-close"'+(busy?' disabled':'')+'>Cancel</button><button type="submit"'+(enabled?'':' disabled')+'>File Overtime</button></footer></form></section></div>';
 }

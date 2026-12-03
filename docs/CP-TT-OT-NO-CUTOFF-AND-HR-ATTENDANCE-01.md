@@ -36,3 +36,9 @@ Migration: `supabase/migrations/20261203130000_cp_tt_ot_no_cutoff_attendance_syn
 Migration: `supabase/migrations/20261203140000_cp_tt_hr_attendance_admin_and_corrections.sql`.
 
 Both migrations patch existing functions with exact-anchor drift checks and roll back entirely if production source differs.
+
+## Follow-up: CP-TT-OT-NO-CUTOFF-02 (administrative OT)
+
+OT filed by a System Admin for an employee (**Overtime › + File Overtime**, “Administrative entry”) follows the same no-cutoff rule: any past date, today, or up to 7 days ahead. Once approved, the hours are added to the employee’s log for that date; an active log is clocked out automatically at 9 hours + approved OT, and rejection after approval caps it at 9 hours again.
+
+Migration: `supabase/migrations/20261203150000_cp_tt_admin_ot_no_cutoff.sql` (requires `20261203130000`).
