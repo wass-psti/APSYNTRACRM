@@ -736,7 +736,9 @@ try {
   await page.evaluate(async () => {
     const {updateTimeTrackerManualOtPreview} =
       await import("/frontend/time-tracker-overtime.js");
-    updateTimeTrackerManualOtPreview(document.querySelector("#tt-ot-manual-form"));
+    updateTimeTrackerManualOtPreview(
+      document.querySelector("#tt-ot-manual-form"),
+    );
   });
   assert.equal(await manualHours.inputValue(), "4");
   assert.equal(
