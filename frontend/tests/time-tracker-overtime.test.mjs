@@ -438,7 +438,7 @@ test('signed duration contract renders hours-only filing and HR/System Admin rev
  const html=renderTimeTrackerOvertime({requests:[durationRow],access,modalOpen:true,now});
  assert.match(html,/id="tt-ot-duration-hours"/);
  assert.match(html,/min="0\.5" max="6" step="0\.5"/);
- assert.match(html,/value="2"/);
+ assert.match(html,/id="tt-ot-duration-hours"[^>]*value=""/);
  assert.match(html,/id="tt-ot-start"/);assert.match(html,/id="tt-ot-end"/);
  assert.match(html,/data-action="tt-ot-approve"/);
  const systemAdmin=renderTimeTrackerOvertime({requests:[durationRow],access:{
