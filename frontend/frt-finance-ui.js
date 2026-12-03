@@ -406,15 +406,15 @@ export function renderFRTFinanceReadOnly({
  const statuses=[...new Set(rows.map(r=>r.status))].sort();
  const allowedGroups=['pending','in_progress','completed'];
  const filter=statusFilter==='all'||allowedGroups.includes(statusFilter)||
-  statuses.includes(statusFilter)?statusFilter:'all';
+  (typeof statusFilter==='string'&&/^[A-Z][A-Z0-9_]{0,69}$/.test(statusFilter))?statusFilter:'all';
  const filingFilter=['all','FILED','NOT_FILED'].includes(filingStatus)?filingStatus:'all';
  const from=validDateFilter(dateFrom)?dateFrom:'';
  const to=validDateFilter(dateTo)?dateTo:'';
  const filteredRows=rows.filter(row=>
   matchesStatusFilter(row,filter)&&
   (filingFilter==='all'||row.filingStatus===filingFilter)&&
-  (!from||(row.dateNeeded&&row.dateNeeded>=from))&&
-  (!to||(row.dateNeeded&&row.dateNeeded<=to)));
+  (!from||(validDateFilter(row.dateNeeded)&&row.dateNeeded>=from))&&
+  (!to||(validDateFilter(row.dateNeeded)&&row.dateNeeded<=to)));
  const pageSize=25;
  const pageCount=Math.max(1,Math.ceil(filteredRows.length/pageSize));
  const currentPage=Number.isSafeInteger(page)&&page>=0?Math.min(page,pageCount-1):0;
@@ -425,7 +425,8 @@ export function renderFRTFinanceReadOnly({
  if(selectedView==='manual')return html+renderFRTManual(result)+'</section>';
  const statusOptions=[
   ['all','All statuses'],['pending','Pending approval'],['in_progress','In progress'],['completed','Completed'],
-  ...statuses.map(status=>[status,status])
+  ...statuses.map(status=>[status,status]),
+  ...(filter!=='all'&&!allowedGroups.includes(filter)&&!statuses.includes(filter)?[[filter,filter]]:[])
  ];
  const uniqueStatusOptions=[...new Map(statusOptions.map(option=>[option[0],option])).values()];
  html+='<div class="frt-ref-hero"><div class="frt-ref-hero-title"><span class="frt-ref-icon" aria-hidden="true">▣</span>'+
@@ -471,7 +472,7 @@ export function renderFRTFinanceReadOnly({
   (registerAvailable&&result.register.limitedCompanies.length?'<p class="frt-lifecycle-note" role="status">Reached the '+count(result.register.visibleLimitPerCompany)+'-request retrieval limit for '+escape(result.register.limitedCompanies.join(', '))+'. Additional requests may exist; refine the search.</p>':'')+
   '<form class="frt-ref-filters" data-frt-search-form>'+
   '<label for="frt-request-search">Search</label><input id="frt-request-search" name="search" type="search" maxlength="120" '+
-   'value="'+escape(searchQuery)+'" placeholder="Request, voucher or status">'+
+   'value="'+escape(searchQuery)+'" placeholder="Request or voucher">'+
   '<label for="frt-status-filter">Status</label><select id="frt-status-filter" name="status" aria-label="Filter FRT requests by status">'+
    uniqueStatusOptions.map(([value,label])=>'<option value="'+escape(value)+'"'+(filter===value?' selected':'')+'>'+
     escape(label==='all'||allowedGroups.includes(value)?label:friendlyStatus(label))+'</option>').join('')+
@@ -520,7 +521,8 @@ export function renderFRTFinanceReadOnly({
    (unified?(registerAvailable?'No requests found across sister companies for the current filters.':'All-company request retrieval is unavailable. Refresh to retry.'):'No requests found for the current company and filters.')+'</td></tr>';
  html+='</tbody></table></div><footer class="frt-ref-table-footer">'+
   '<div>Showing '+(filteredRows.length?currentPage*pageSize+1:0)+'–'+Math.min((currentPage+1)*pageSize,filteredRows.length)+
-  ' of '+filteredRows.length+' matching requests. Request actions, comments and audit history use existing signed backend contracts. General request-file attachment upload remains a separate workflow.</div>'+
+  ' of '+filteredRows.length+' matching requests. '+(unified?'Open a request in its originating company to use existing row actions. ':'')+
+  'Request actions, comments and audit history use existing signed backend contracts. General request-file attachment upload remains a separate workflow.</div>'+
   '<nav class="frt-ref-pagination" aria-label="Fund request pages">'+
   '<button type="button" class="frt-ref-action" data-action="frt-finance-page" data-page="'+Math.max(0,currentPage-1)+'" '+
    (currentPage===0?'disabled':'')+'>Previous</button><span>Page '+(currentPage+1)+' of '+pageCount+'</span>'+
