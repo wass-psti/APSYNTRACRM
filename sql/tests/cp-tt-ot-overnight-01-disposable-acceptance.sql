@@ -1,0 +1,55 @@
+-- Disposable acceptance: cross-midnight submission, original date, duration, approve/reject and manual filing.
+BEGIN;
+DO $test$
+DECLARE
+ v_board uuid:='10000000-0000-4000-8000-000000000020';
+ v_employee uuid:='10000000-0000-4000-8000-000000000011';
+ v_employee2 uuid:='10000000-0000-4000-8000-000000000012';
+ v_hr uuid:='10000000-0000-4000-8000-000000000013';
+ v_admin uuid:='10000000-0000-4000-8000-000000000014';
+ v_workspace uuid:='10000000-0000-4000-8000-000000000020';
+ v_day date:=(clock_timestamp() AT TIME ZONE 'Asia/Manila')::date-1;
+ v_receipt jsonb; v_id uuid; v_start timestamptz; v_end timestamptz; v_status text;
+BEGIN
+ INSERT INTO public.profiles(id,status) VALUES(v_employee,'active'),(v_employee2,'active');
+ INSERT INTO public.workspace_members(user_id,workspace_id,active)
+ VALUES(v_employee,v_workspace,true),(v_employee2,v_workspace,true);
+ PERFORM set_config('test.hr',v_hr::text,true);
+ PERFORM set_config('test.admin',v_admin::text,true);
+ PERFORM set_config('test.actor',v_employee::text,true);
+ v_receipt:=public.timetracker_ot_submit_interval(v_board,v_day,'22:00','02:00','Overnight maintenance and service completion');
+ v_id:=(v_receipt->>'id')::uuid;
+ IF (v_receipt->>'durationMinutes')::integer<>240 THEN RAISE EXCEPTION 'Expected 240 minutes for 22:00–02:00'; END IF;
+ SELECT interval_start_at,interval_end_at,ot_date INTO v_start,v_end,v_day
+ FROM public.timetracker_ot_requests WHERE id=v_id;
+ IF (v_start AT TIME ZONE 'Asia/Manila')::date<>v_day OR
+    (v_end AT TIME ZONE 'Asia/Manila')::date<>v_day+1 OR
+    extract(epoch FROM v_end-v_start)/60<>240 THEN
+  RAISE EXCEPTION 'Original work date or next-day interval was not retained'; END IF;
+ PERFORM set_config('test.actor',v_hr::text,true);
+ PERFORM public.timetracker_ot_decide_duration(v_board,v_id,'Approved');
+ SELECT status INTO v_status FROM public.timetracker_ot_requests WHERE id=v_id;
+ IF v_status<>'Approved' THEN RAISE EXCEPTION 'Historical overnight approval failed'; END IF;
+ IF EXISTS(SELECT 1 FROM public.timetracker_ot_requests WHERE id=v_id AND attendance_record_id IS NOT NULL) THEN
+  RAISE EXCEPTION 'Completed overnight request must not bind to a closed attendance session'; END IF;
+
+ PERFORM set_config('test.actor',v_employee2::text,true);
+ v_receipt:=public.timetracker_ot_submit_interval(v_board,v_day,'23:00','01:00','Overnight inventory count and reconciliation');
+ v_id:=(v_receipt->>'id')::uuid;
+ IF (v_receipt->>'durationMinutes')::integer<>120 THEN RAISE EXCEPTION 'Expected 120 minutes for 23:00–01:00'; END IF;
+ PERFORM set_config('test.actor',v_hr::text,true);
+ PERFORM public.timetracker_ot_decide_duration(v_board,v_id,'Rejected');
+ SELECT status INTO v_status FROM public.timetracker_ot_requests WHERE id=v_id;
+ IF v_status<>'Rejected' THEN RAISE EXCEPTION 'Historical overnight rejection failed'; END IF;
+
+ PERFORM set_config('test.actor',v_admin::text,true);
+ v_receipt:=public.timetracker_ot_submit_manual_interval(v_board,v_employee,v_day,'22:00','02:00',
+  'Administrative overnight entry for completed maintenance');
+ IF (v_receipt->>'durationMinutes')::integer<>240 OR v_receipt->>'otPolicy'<>'manual-duration-v1' THEN
+  RAISE EXCEPTION 'Manual overnight submission receipt mismatch'; END IF;
+ IF (v_receipt->>'intervalEndAt')::timestamptz<=(v_receipt->>'intervalStartAt')::timestamptz THEN
+  RAISE EXCEPTION 'Manual overnight interval did not cross midnight'; END IF;
+ RAISE NOTICE 'PASS: employee overnight submit/approve/reject and manual overnight submit';
+END
+$test$;
+ROLLBACK;

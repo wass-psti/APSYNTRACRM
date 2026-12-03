@@ -42,6 +42,8 @@ on:
       - "supabase/migration-candidates/**"
       - "supabase/migration-source-manifest.json"
       - "supabase/migration-recovery-map.json"
+      - ".github/workflows/apsyntra-frontend.yml"
+      - "sql/tests/cp-tt-ot-overnight-01-*.sql"
       - "supabase/MIGRATION-HISTORY-RECOVERY.md"
       - "scripts/verify-migration-source-manifest.mjs"
       - "frontend/tests/main-workspace-owner-admin.test.mjs"
@@ -809,3 +811,38 @@ jobs:
 
 # Production delivery is performed at the end of the frontend job above.
 # That job waits for all existing disposable PostgreSQL acceptance jobs.
+
+  disposable-ot-overnight-postgres:
+    name: Cross-midnight overtime PostgreSQL 17 replay
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: overnight_disposable_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Replay overnight OT migration and exercise employee/admin approval lifecycle
+        env:
+          PGPASSWORD: overnight_disposable_only
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+          PGDATABASE: postgres
+        run: |
+          psql -X -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-tt-ot-overnight-01-disposable-setup.sql \
+            -f supabase/migrations/20261203090000_cp_tt_ot_overnight_01.sql \
+            -f sql/tests/cp-tt-ot-overnight-01-disposable-acceptance.sql
