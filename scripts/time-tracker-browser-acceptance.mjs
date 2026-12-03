@@ -729,10 +729,7 @@ try {
     await manualHours.evaluate((el) => [el.type, el.min, el.max, el.step]),
     ["number", "0.5", "6", "0.5"],
   );
-  assert.equal(
-    await page.locator("#tt-ot-manual-employee option").count(),
-    3,
-  );
+  assert.equal(await page.locator("#tt-ot-manual-employee option").count(), 3);
   assert.equal(
     await page.locator("#tt-ot-manual-form button[type=submit]").isDisabled(),
     false,
