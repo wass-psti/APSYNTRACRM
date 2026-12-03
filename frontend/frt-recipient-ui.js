@@ -20,15 +20,18 @@ export async function mountFRTRecipientUI(view,{client,scope}={}){
   bankName:view.querySelector('[name=recipientBank]'),
   accountNumber:view.querySelector('[name=recipientAccount]')};
  let items=[],activeId=null,generation=0,ready=false,busy=false;
+ const selected=()=>items.find(r=>r.id===activeId)||null;
+ const canAttachQr=()=>{const record=selected();return uuid.test(activeId||'')&&!!record&&record.isPreconfigured!==true;};
+ const canPreviewQr=()=>{const record=selected();return uuid.test(activeId||'')&&!!record&&record.isPreconfigured!==true&&!!record.qrPath;};
  const active=()=>view.isConnected&&company.value===scope().companyCode;
  const update=message=>{if(view.isConnected)status.textContent=message;};
  const enable=()=>{
   if(!view.isConnected)return;
   save.disabled=!ready||busy;
   select.disabled=!ready||busy;
-  qrInput.disabled=!ready||busy||!uuid.test(activeId||'');
-  upload.disabled=!ready||busy||!uuid.test(activeId||'')||!qrInput.files?.length;
-  preview.disabled=!ready||busy||!items.some(r=>r.id===activeId&&r.qrPath);
+  qrInput.disabled=!ready||busy||!canAttachQr();
+  upload.disabled=!ready||busy||!canAttachQr()||!qrInput.files?.length;
+  preview.disabled=!ready||busy||!canPreviewQr();
  };
  const clear=()=>{
   items=[];activeId=null;ready=false;
@@ -48,10 +51,16 @@ export async function mountFRTRecipientUI(view,{client,scope}={}){
    items=result;ready=true;
    select.replaceChildren(new Option('Choose a saved account',''));
    for(const item of items){
-    const option=new Option(item.recipientName+' — '+item.bankName,item.id);
+    const option=new Option(item.recipientName+' — '+item.bankName+' ('+item.accountNumber+')',item.id);
     select.add(option);
    }
-   update(items.length?items.length+' saved accounts ready.':'No saved accounts yet.');enable();
+   const preconfiguredCount=items.filter(item=>item.isPreconfigured===true).length;
+   const personalCount=items.length-preconfiguredCount;
+   const preconfiguredLabel=preconfiguredCount===1?'preconfigured account':'preconfigured accounts';
+   const personalLabel=personalCount===1?'personal saved account':'personal saved accounts';
+   update(preconfiguredCount
+    ?preconfiguredCount+' '+preconfiguredLabel+' and '+personalCount+' '+personalLabel+' ready.'
+    :items.length?items.length+' '+personalLabel+' ready.':'No saved accounts yet.');enable();
   }catch(error){
    if(serial!==generation||!view.isConnected)return;
    update(friendlyError(error));
@@ -60,7 +69,12 @@ export async function mountFRTRecipientUI(view,{client,scope}={}){
   }
  };
  company.addEventListener('change',()=>{generation++;clear();fill(null);void load();});
- select.addEventListener('change',()=>fill(items.find(r=>r.id===select.value)||null));
+ select.addEventListener('change',()=>{
+  const item=items.find(r=>r.id===select.value)||null;
+  fill(item);
+  if(item?.isPreconfigured===true)
+   update('Preconfigured account selected. Save a personal copy before attaching a QR code.');
+ });
  save.addEventListener('click',async()=>{
   if(!ready||busy||!active())return;
   busy=true;enable();
@@ -83,9 +97,9 @@ export async function mountFRTRecipientUI(view,{client,scope}={}){
  });
  qrInput.addEventListener('change',enable);
  upload.addEventListener('click',async()=>{
-  if(!ready||busy||!active()||!uuid.test(activeId||'')||!qrInput.files?.length)return;
+  if(!ready||busy||!active()||!canAttachQr()||!qrInput.files?.length)return;
   const snapshot=scope(),recipientId=activeId,file=qrInput.files[0],
-   record=items.find(r=>r.id===recipientId),serial=generation;
+   record=selected(),serial=generation;
   busy=true;enable();update('Uploading private QR…');
   try{
    await client.uploadQR({...snapshot,recipientId,file,expectedPath:record?.qrPath||null});
@@ -98,8 +112,8 @@ export async function mountFRTRecipientUI(view,{client,scope}={}){
   finally{busy=false;enable();}
  });
  preview.addEventListener('click',async()=>{
-  if(!ready||busy||!active()||!uuid.test(activeId||''))return;
-  const recipient=items.find(r=>r.id===activeId);
+  if(!ready||busy||!active()||!canPreviewQr())return;
+  const recipient=selected();
   if(!recipient?.qrPath)return;
   const serial=generation;busy=true;enable();
   try{

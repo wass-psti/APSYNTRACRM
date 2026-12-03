@@ -41,6 +41,7 @@ try {
     const consoleErrors = [];
     const failedRequests = [];
     const failedResponses = [];
+    const runtimeModuleRequests = [];
 
     page.on("pageerror", (error) => pageErrors.push(error.message));
     page.on("console", (message) => {
@@ -49,6 +50,15 @@ try {
         !message.text().startsWith("[INTRACOM]")
       ) {
         consoleErrors.push(message.text());
+      }
+    });
+    page.on("request", (request) => {
+      const url = request.url();
+      if (
+        url.includes("/frontend/apps/Intracom/portal.js") ||
+        url.includes("/frontend/apps/Intracom/storage.js")
+      ) {
+        runtimeModuleRequests.push(url);
       }
     });
     page.on("requestfailed", (request) => {
@@ -349,9 +359,11 @@ try {
     assert.equal(result.reactRetryAttempts, 2);
     assert.equal(result.stylesheetLoaded, true);
     assert.equal(result.entryCacheKeyVerified, true);
+    assert.ok(runtimeModuleRequests.some((url) => url.includes("/portal.js?v=cp-intracom-ui-02a-20261203")));
+    assert.ok(runtimeModuleRequests.some((url) => url.includes("/storage.js?v=cp-intracom-ui-02a-20261203")));
     assert.equal(result.pageOverflow, false);
 
-    evidence.push(result);
+    evidence.push({ ...result, versionedRuntimeModules: runtimeModuleRequests });
     await page.close();
   }
 
