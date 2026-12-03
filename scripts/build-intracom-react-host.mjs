@@ -12,6 +12,9 @@ await build({
   root,
   base: "./",
   logLevel: "warn",
+  define: {
+    "process.env.NODE_ENV": JSON.stringify("production"),
+  },
   build: {
     lib: {
       entry: resolve(root, "frontend/apps/Intracom/ui/mount.js"),
@@ -38,6 +41,11 @@ const bundle = readFileSync(bundlePath, "utf8");
 const stylesheet = readFileSync(stylesheetPath, "utf8");
 
 assert.match(bundle, /mountIntracomReactHost/);
+assert.doesNotMatch(
+  bundle,
+  /\\bprocess\\s*\\.\\s*env\\b/,
+  "The browser bundle must not retain Node.js process.env references.",
+);
 assert.doesNotMatch(
   bundle,
   /\b(?:from|import)\s*["'](?:react|react-dom|scheduler)(?:\/[^"']*)?["']/,
