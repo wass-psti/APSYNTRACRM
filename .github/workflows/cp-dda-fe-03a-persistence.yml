@@ -8,6 +8,9 @@ on:
       - 'supabase/migration-candidates/dda-activity-rpc.sql'
       - 'scripts/sql/dda-activity-rpc-test.sql'
       - 'scripts/dda-activity-concurrency.sh'
+      - 'frontend/apps/DailyDepartmentActivity/**'
+      - 'frontend/dda-*.js'
+      - 'frontend/tests/dda-*.test.mjs'
       - '.github/workflows/cp-dda-fe-03a-persistence.yml'
   pull_request:
     paths:
@@ -16,6 +19,9 @@ on:
       - 'supabase/migration-candidates/dda-activity-rpc.sql'
       - 'scripts/sql/dda-activity-rpc-test.sql'
       - 'scripts/dda-activity-concurrency.sh'
+      - 'frontend/apps/DailyDepartmentActivity/**'
+      - 'frontend/dda-*.js'
+      - 'frontend/tests/dda-*.test.mjs'
       - '.github/workflows/cp-dda-fe-03a-persistence.yml'
 permissions:
   contents: read
