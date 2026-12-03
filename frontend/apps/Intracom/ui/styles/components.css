@@ -270,3 +270,8 @@
   border-radius: var(--ic-radius-card);
   background: var(--ic-surface);
 }
+
+html[data-aps-monday-theme="dark"] .ic-react-root .ic-ui-button--primary,
+html[data-aps-monday-theme="dark"] .ic-react-root .ic-ui-button--danger {
+  color: #172235;
+}
