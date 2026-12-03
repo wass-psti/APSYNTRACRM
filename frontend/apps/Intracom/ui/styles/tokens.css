@@ -21,7 +21,11 @@
   --ic-input: var(--crm-surface-soft, #f7f8fb);
   --ic-radius-control: var(--crm-radius-control, 9px);
   --ic-radius-card: var(--crm-radius-card, 14px);
-  --ic-shadow-card: var(--crm-shadow-card, 0 1px 2px #17223508, 0 8px 24px #1722350a);
+  --ic-shadow-card: var(
+    --crm-shadow-card,
+    0 1px 2px #17223508,
+    0 8px 24px #1722350a
+  );
   --ic-space-1: 0.25rem;
   --ic-space-2: 0.5rem;
   --ic-space-3: 0.75rem;

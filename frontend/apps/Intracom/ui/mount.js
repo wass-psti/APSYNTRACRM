@@ -1,8 +1,11 @@
-import {createElement as h} from 'react';
-import {createRoot} from 'react-dom/client';
-import {IntracomApp} from './IntracomApp.js';
+import { createElement as h } from "react";
+import { createRoot } from "react-dom/client";
+import { IntracomApp } from "./IntracomApp.js";
 
-export function mountIntracomReactHost(container, {module, mode = 'demo', props = {}} = {}) {
+export function mountIntracomReactHost(
+  container,
+  { module, mode = "demo", props = {} } = {},
+) {
   const root = createRoot(container);
   let settled = false;
   let resolveReady;
@@ -21,7 +24,7 @@ export function mountIntracomReactHost(container, {module, mode = 'demo', props 
   }
 
   try {
-    root.render(h(IntracomApp, {module, mode, props, onReady}));
+    root.render(h(IntracomApp, { module, mode, props, onReady }));
   } catch (error) {
     onReady(error);
     root.unmount();
