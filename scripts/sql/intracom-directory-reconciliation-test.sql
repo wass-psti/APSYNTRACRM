@@ -77,7 +77,7 @@ begin
  assert not exists(select 1 from jsonb_array_elements(d->'departments') x where x->>'id' in ('HR','OJT_PENDING'));
  assert not (d->>'canReport')::boolean;
  r:=public.intracom_submit_v1(w,gen_random_uuid(),null,null,'create',jsonb_build_object('departmentId','GA','type','Issue','title','General Administration fixture','body','Fixture only','ownerId',u));
- assert public.intracom_detail_v1(w,(r->>'threadId')::uuid)->'thread'->>'departmentId'='GA';
+ assert public.intracom_detail_v1(w,(r->>'threadId')::uuid)->'thread'->>'department_id'='GA';
 end $$;
 reset role;
 \echo INTRACOM_DIRECTORY_RECONCILIATION_PASS
