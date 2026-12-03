@@ -151,6 +151,19 @@ assert.equal(overnightEmployeeRequest.otPolicy,'duration-v1');
 assert.equal(overnightEmployeeRequest.durationMinutes,240);
 assert.equal(overnightEmployeeRequest.intervalStartAt,overnightStart);
 assert.equal(overnightEmployeeRequest.intervalEndAt,overnightEnd);
+const overnightManualRequest=receipt(await rpc(admin,'timetracker_ot_submit_manual_interval',{
+ p_board_id:board,p_owner_id:worker.id,p_date:overnightDate,p_start_time:'22:00',p_end_time:'02:00',
+ p_reason:'Administrative overnight maintenance entry for employee'
+}),'signed administrative overnight interval submission');
+assert.equal(overnightManualRequest.otPolicy,'manual-duration-v1');
+assert.equal(overnightManualRequest.durationMinutes,240);
+assert.equal(overnightManualRequest.intervalStartAt,overnightStart);
+assert.equal(overnightManualRequest.intervalEndAt,overnightEnd);
+const overnightApproval=receipt(await rpc(hr,'timetracker_ot_decide_duration',{
+ p_board_id:board,p_request_id:overnightEmployeeRequest.id,p_decision:'Approved'
+}),'HR approves signed overnight employee request');
+assert.equal(overnightApproval.status,'Approved');
+console.log('SIGNED_GOTRUE_EMPLOYEE_AND_ADMIN_OVERNIGHT_INTERVAL_SUBMISSION_PASS');
 
 const bootstrapDurationRequest=receipt(await rpc(bootstrap,'timetracker_ot_submit_duration',{
  p_board_id:board,p_date:date,p_duration_minutes:90,
