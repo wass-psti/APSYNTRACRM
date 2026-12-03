@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { isCatalogFixtureOrderValid } from './m45-replay-catalog-order.mjs';
 
 const cliVersion = '2.121.0';
 const baselineVersion = '20260916100000';
@@ -260,9 +261,7 @@ function validateSource() {
       || tl03SharedHelperResetVersion >= '20261126093000'
       || toolTraceabilityPersonnelPre03aVersion <= tl03SharedHelperResetVersion
       || toolTraceabilityPersonnelPre03aVersion >= '20261130040758'
-      || frtMembershipCatalogDeltaVersion <= actualVersions[actualVersions.length - 1]
-      || productionRoutineCatalogFixtureVersion <= frtMembershipCatalogDeltaVersion
-      || productionRoutineCatalogFixtureVersion <= actualVersions[actualVersions.length - 1]) {
+      || !isCatalogFixtureOrderValid(actualVersions, frtMembershipCatalogDeltaVersion, productionRoutineCatalogFixtureVersion)) {
     fail('Synthetic baseline/fixture versions are not correctly ordered around the dependent production migrations.');
   }
   if (production.migration_ledger.count !== ledger.production_migration_count
@@ -472,12 +471,14 @@ function compareFingerprints(expected, actual) {
       differences.push({ key, production: left || null, replay: right || null });
     }
   }
+  const schemaScopeMatch = JSON.stringify(expected.schemas) === JSON.stringify(actual.schemas);
   const totalsMatch = JSON.stringify(stableJson(expected.totals)) === JSON.stringify(stableJson(actual.totals));
   const excludedExtensionsMatch = JSON.stringify(expected.environment_extensions_excluded || []) === JSON.stringify(actual.environment_extensions_excluded || []);
   const noApplicationDependencies = expected.environment_extension_application_dependency_count === 0
     && actual.environment_extension_application_dependency_count === 0;
   return {
-    passed: differences.length === 0 && totalsMatch && excludedExtensionsMatch && noApplicationDependencies,
+    passed: schemaScopeMatch && differences.length === 0 && totalsMatch && excludedExtensionsMatch && noApplicationDependencies,
+    schemaScopeMatch,
     totalsMatch,
     excludedExtensionsMatch,
     noApplicationDependencies,
@@ -639,7 +640,6 @@ try {
   console.log('\nCP_TT_CRM_02A_8_REPLAY_PASS');
   console.log('M45 baseline, 19 disposable fixtures, and ' + source.migrationCount + ' replayable production migrations (' + source.productionMigrationCount + ' production ledger versions) replayed.');
   console.log('Production and replay application-schema fingerprints and object identities match.');
-
   // CP-CRM-RELEASE-COORDINATION-01B.3 disposable activation preflight.
   const activationPath = join(root, 'artifacts', 'cp-ic-native-activation-preflight.json');
   const activation = { status: 'FAILED', checkpoint: 'CP-CRM-RELEASE-COORDINATION-01B.3', baseline_objects: actualObjects.length, applied: [], production_database_modified: false };
@@ -660,11 +660,20 @@ try {
     if (rpcs.map(r=>r.name).join(',') !== rpcNames.join(',') || rpcs.some(r=>!r.authenticated||r.anon||r.definer)) fail('Unexpected public RPC boundary');
     const counts = JSON.parse(readPsql(container, "select jsonb_build_object('department_grants',(select count(*) from intracom.department_grant),'group_grants',(select count(*) from intracom.group_grant),'threads',(select count(*) from intracom.thread))", 'Verify no roster or discussion seeds'));
     if (Object.values(counts).some(n=>n!==0)) fail('Unexpected roster or discussion seed');
-    const identitySql=readFileSync(objectIdentitySqlPath,'utf8');
-    const expanded=identitySql.replace("'huly_rewrite','wm_internal'","'huly_rewrite','wm_internal','intracom'");
-    if(expanded===identitySql) fail('Unable to extend schema identity inventory');
-    const result=run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-At'],'Capture complete post-activation identity inventory',{stdio:'pipe',input:expanded});
-    const after=JSON.parse(result.stdout.trim()).objects;
+    // Exercise the actual corrected inventory queries, not a rewritten copy.
+    const after=readObjectInventory(container);
+    const postFingerprint=readFingerprint(container);
+    const fullInventoryResult=run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-At'],'Verify expanded full definition inventory',{stdio:'pipe',input:readFileSync(objectInventorySqlPath,'utf8')});
+    const fullInventory=JSON.parse(fullInventoryResult.stdout.trim());
+    const identityKeys=after.map(x=>x.category+'/'+x.schema+'/'+x.object_name).sort();
+    const fullKeys=fullInventory.map(x=>x.category+'/'+x.schema+'/'+x.object_name).sort();
+    if(JSON.stringify(identityKeys)!==JSON.stringify(fullKeys)) fail('Expanded inventory query scope differs from identity query');
+    if(!postFingerprint.schemas.includes('intracom')) fail('Fingerprint scope omitted native schema');
+    if(!postFingerprint.fingerprints.some(x=>x.schema==='intracom')) fail('Fingerprint omitted native objects');
+    activation.schema_scope=postFingerprint.schemas;
+    activation.inventory_query_count=fullInventory.length;
+    activation.identity_query_count=after.length;
+    activation.inventory_scope_match=true;
     const prior=compareObjectInventories({objects:actualObjects,object_count:actualObjects.length},after);
     const allowedExtra=after.filter(x=>x.schema==='intracom'||(x.schema==='public'&&x.category==='routine'&&rpcNames.some(n=>x.object_name.startsWith(n+'('))));
     if(prior.missing.length||prior.changed.length||prior.duplicate_replay.length||prior.extra.length!==allowedExtra.length) fail('Unexpected schema delta: '+JSON.stringify(prior));
@@ -679,6 +688,7 @@ try {
     writeFileSync(activationPath,JSON.stringify(activation,null,2)+'\n','utf8');
     throw error;
   }
+
 
 } catch (error) {
   if (!resultArtifact) {

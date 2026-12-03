@@ -30,3 +30,7 @@ The implementation guide v1.4 dated 2 December 2026 is proposed for implementati
 5. Release the flag change through the existing exact-SHA coordinator. Verify actual approved test accounts and lifecycle (read, create, reply, assign, close, reopen, stale/duplicate command, reload persistence), desktop/mobile, light/dark, existing shared application regression, and hosted fingerprints. Use controlled non-sensitive test content. Keep HR records out of testing unless specifically approved. On frontend activation failure, revert the flag through the existing coordinated release; preserve committed data and investigate without destructive rollback.
 
 Still deferred by the native backend contract: notifications, read/follow state, membership management UI, scheduled toolbox snapshot, recognition and file storage. Native runtime certification must be explicitly scoped to implemented behavior, not full guide launch certification.
+
+## 01B.3 replay readiness
+
+Before native activation, the three M45 inventory queries must include the INTRACOM schema when present. The existing historical catalog fixtures remain pinned after the 20261203100000 production anchor; newly registered migrations replay after them. Source manifests, the production ledger, and the production fingerprint/object identity snapshots still require exact reconciliation after authorized SQL application. Do not refresh those snapshots from disposable fixtures or treat a preflight delta as production parity.

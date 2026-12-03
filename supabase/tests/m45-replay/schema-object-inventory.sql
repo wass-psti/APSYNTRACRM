@@ -4,6 +4,8 @@
 -- Run identically against production and replay.
 WITH target_schemas AS (
   SELECT unnest(ARRAY['public','private','agt','dda','toolbox_private','pdl_booking','watchdog_board','huly_rewrite','wm_internal']::text[]) AS name
+  -- Include the native schema once installed; preserve pre-activation baseline scope.
+  UNION SELECT nspname::text FROM pg_namespace WHERE nspname='intracom'
 ),
 object_rows AS (
   SELECT 'schema'::text AS category,n.nspname::text AS schema_name,n.nspname::text AS object_name,
