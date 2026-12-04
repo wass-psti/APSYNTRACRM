@@ -1,6 +1,7 @@
 import { useReducedMotion } from 'motion/react';
 import * as m from 'motion/react-m';
 import { ButtonLink } from '../components/ui/ButtonLink';
+import { LucideIcon } from '../components/ui/LucideIcon';
 import { motionPresets, motionSprings } from '../motion/presets';
 
 const bookingSteps = [
@@ -11,30 +12,10 @@ const bookingSteps = [
   { title: 'Receive confirmation', detail: 'View your receipt using your private access code. The venue reviews payment before confirming a booking.', milestone: 'CONFIRMATION REQUIRED', phase: 'RECEIPT', state: 'planned' },
 ] as const;
 
-function StepIcon({ index }: { index: number }) {
-  const common = {
-    'aria-hidden': true as const,
-    viewBox: '0 0 32 32',
-    fill: 'none',
-    stroke: 'currentColor',
-    strokeWidth: 1.7,
-    strokeLinecap: 'round' as const,
-    strokeLinejoin: 'round' as const,
-  };
+const stepIcons = ['columns-3', 'calendar-days', 'user', 'wallet', 'circle-check'] as const;
 
-  if (index === 0) {
-    return <svg {...common}><rect x="4" y="5" width="24" height="22" rx="2" /><path d="M16 5v22M4 16h24M10 5v5M22 22v5" /><circle cx="16" cy="16" r="2.2" /></svg>;
-  }
-  if (index === 1) {
-    return <svg {...common}><rect x="4.5" y="6.5" width="23" height="21" rx="3" /><path d="M10 4v5M22 4v5M5 12h22M10 17h.01M16 17h.01M22 17h.01M10 22h.01M16 22h.01" /></svg>;
-  }
-  if (index === 2) {
-    return <svg {...common}><rect x="5" y="5" width="22" height="22" rx="3" /><circle cx="13" cy="13" r="3" /><path d="M8.5 22c.8-3 2.3-4.5 4.5-4.5s3.7 1.5 4.5 4.5M21 12h2M21 17h2M21 22h2" /></svg>;
-  }
-  if (index === 3) {
-    return <svg {...common}><rect x="3.5" y="7" width="25" height="18" rx="3" /><path d="M4 13h24M9 19h5M21 19h2" /><path d="M8 7V5h16v2" /></svg>;
-  }
-  return <svg {...common}><circle cx="16" cy="16" r="11.5" /><path d="m10.5 16.2 3.6 3.5 7.5-8" /></svg>;
+function StepIcon({ index }: { index: number }) {
+  return <LucideIcon name={stepIcons[index] ?? 'circle-check'} size={24} />;
 }
 
 function CourtJourneyIllustration() {
@@ -67,8 +48,8 @@ export function HowItWorksPage() {
           <h1 className="page-title">How booking works.</h1>
           <p className="page-lede">Follow five steps to plan a game. Court availability, prices and booking confirmation require venue approval.</p>
           <div className="how-hero-actions">
-            <ButtonLink to="/courts">Explore the three courts <span aria-hidden="true">↗</span></ButtonLink>
-            <a className="how-inline-link" href="#how-booking-steps">See all five steps <span aria-hidden="true">↓</span></a>
+            <ButtonLink to="/courts">Explore the three courts <LucideIcon name="arrow-up-right" size={14} /></ButtonLink>
+            <a className="how-inline-link" href="#how-booking-steps">See all five steps <LucideIcon name="arrow-down" size={14} /></a>
           </div>
         </div>
 
@@ -133,7 +114,7 @@ export function HowItWorksPage() {
       </section>
 
       <aside className="how-preview-note" aria-label="Reservation readiness">
-        <span className="how-note-mark" aria-hidden="true">i</span>
+        <span className="how-note-mark" aria-hidden="true"><LucideIcon name="info" size={14} /></span>
         <div>
           <strong>What is available right now?</strong>
           <p>Some courts and prices may be unavailable until approved by the venue. Choosing a court does not reserve it or verify a payment.</p>
@@ -147,7 +128,7 @@ export function HowItWorksPage() {
           <h2 id="how-next-step-title">Start by finding your court.</h2>
           <p>Explore the three court options and review their details before continuing to the booking journey.</p>
         </div>
-        <ButtonLink to="/courts">Explore the three courts <span aria-hidden="true">↗</span></ButtonLink>
+        <ButtonLink to="/courts">Explore the three courts <LucideIcon name="arrow-up-right" size={14} /></ButtonLink>
         <span className="how-next-decoration" aria-hidden="true">01</span>
       </section>
     </section>

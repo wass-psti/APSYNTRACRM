@@ -2,6 +2,7 @@ import { useScroll, useTransform, type MotionValue } from 'motion/react';
 import * as m from 'motion/react-m';
 import { useRef } from 'react';
 import { useAdaptiveMotion } from '../../motion/useAdaptiveMotion';
+import { LucideIcon } from '../ui/LucideIcon';
 
 function CourtArtwork({ depth, animated }: { depth?: MotionValue<number>; animated: boolean }) {
   return (
@@ -23,7 +24,7 @@ function CourtArtwork({ depth, animated }: { depth?: MotionValue<number>; animat
           <div className="court-kitchen right" />
         </div>
       </div>
-      <div className="art-caption"><span>PLAY MORE.</span><span>SCROLL LESS. ↗</span></div>
+      <div className="art-caption"><span>PLAY MORE.</span><span>SCROLL LESS. <LucideIcon name="arrow-up-right" size={14} /></span></div>
       <span className="ball" aria-hidden="true" />
     </m.div>
   );

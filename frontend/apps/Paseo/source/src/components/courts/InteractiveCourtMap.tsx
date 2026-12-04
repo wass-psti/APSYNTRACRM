@@ -4,6 +4,7 @@ import * as m from 'motion/react-m';
 import { Link } from 'react-router-dom';
 import { courts } from '../../mocks/courts';
 import { motionSprings } from '../../motion/presets';
+import { LucideIcon } from '../ui/LucideIcon';
 
 const courtColors = ['#2b7969', '#3c8271', '#357d76'] as const;
 
@@ -62,7 +63,7 @@ export function InteractiveCourtMap() {
       <div className="interactive-court-surface-wrap">
         <div className="interactive-court-topline">
           <span>THREE COURTS / ONE PLACE TO PLAY</span>
-          <span aria-hidden="true">◉ INTERACTIVE VIEW</span>
+          <span aria-hidden="true"><LucideIcon name="circle-dot" size={14} /> INTERACTIVE VIEW</span>
         </div>
         <div className="interactive-court-canvas">
           <svg
@@ -121,7 +122,7 @@ export function InteractiveCourtMap() {
             <div className="interactive-court-actions">
               <Link className="button button-secondary" to={`/courts/${selectedCourt.id}`}>View court details</Link>
               <Link className="button button-primary" to={`/book?court=${encodeURIComponent(selectedCourt.id)}`}>
-                Continue with {selectedCourt.name} <span aria-hidden="true">↗</span>
+                Continue with {selectedCourt.name} <LucideIcon name="arrow-up-right" size={14} />
               </Link>
             </div>
           </m.div>

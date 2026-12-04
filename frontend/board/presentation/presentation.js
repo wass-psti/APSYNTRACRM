@@ -1,4 +1,5 @@
 import {registerBoardWindow} from './window.js';
+import {lucideSvgMarkup} from '../../lucide-icons.js?v=cp-crm-icon-01b';
 /**
  * APSYNTRA board presentation state. Never grants access or changes record schemas.
  * Each harmless layout value is scoped to a verified actor/workspace/board identity.
@@ -93,10 +94,10 @@ export function boardTable({columns=[],rows=[],empty='No persisted records',layo
    (c.key==='record'&&primaryEditable?'<button type="button" class="board-primary-label-button" data-action="board-primary-label-edit" aria-label="Rename primary column '+esc(c.title)+'" title="Click to rename primary column">'+esc(c.title)+'</button>':esc(c.title))+'</span>'+
    '<button type="button" class="board-column-more" data-action="board-column-context" '+
     'data-column-key="'+esc(c.key)+'" aria-label="Column options for '+esc(c.title)+'" '+
-    'aria-haspopup="menu" aria-expanded="false" title="Column options">⋮</button>'+
+    'aria-haspopup="menu" aria-expanded="false" title="Column options">'+lucideSvgMarkup('ellipsis-vertical',{size:18})+'</button>'+
    '<button type="button" class="board-column-resize" data-column-key="'+esc(c.key)+'" '+
-    'aria-label="Resize '+esc(c.title)+' column" title="Drag to resize">↔</button>'+
-   '</th>').join('')+(addColumn?'<th scope="col" class="board-add-column-header"><button type="button" data-action="board-add-column" aria-label="Add a new board column" title="Add column">＋</button></th>':'')+'</tr></thead>'+
+    'aria-label="Resize '+esc(c.title)+' column" title="Drag to resize">'+lucideSvgMarkup('arrow-left-right',{size:14})+'</button>'+
+   '</th>').join('')+(addColumn?'<th scope="col" class="board-add-column-header"><button type="button" data-action="board-add-column" aria-label="Add a new board column" title="Add column">'+lucideSvgMarkup('plus',{size:14})+'</button></th>':'')+'</tr></thead>'+
   '<tbody>'+(rows.length?(windowed??renderRows(rows)):
    '<tr><td colspan="'+(visible.length+(addColumn?1:0))+'" class="board-empty-row">'+esc(empty)+'</td></tr>')+
   '</tbody>'+
@@ -110,7 +111,7 @@ export function boardTable({columns=[],rows=[],empty='No persisted records',layo
 /** Toolbar Hide is visibility-only; column management stays in the header context menu. */
 export function boardColumnMenu(columns,layout){
  const pref=normalizeLayout(layout||{},[],columns.map(c=>c.key));
- return '<details class="board-column-menu board-hide-columns"><summary aria-label="Hide or show columns">◉ Hide</summary>'+
+ return '<details class="board-column-menu board-hide-columns"><summary aria-label="Hide or show columns">'+lucideSvgMarkup('eye-off',{size:14})+' Hide</summary>'+
   '<div class="board-column-menu-content" role="group" aria-label="Column visibility">'+
   '<div class="board-hide-columns-title"><strong>Hide columns</strong><span>Personal board view</span></div>'+
   '<label class="sr-only" for="board-hide-search">Find a column</label>'+

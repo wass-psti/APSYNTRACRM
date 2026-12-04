@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { formatBookingDuration } from '../utils/scheduleUtils';
 import { AdminShell } from '../components/admin/AdminShell';
+import { LucideIcon } from '../components/ui/LucideIcon';
 import { configuredGuestApiBase, formatPeso, resolveManagedQrImageUrl } from '../guest/guestReservation';
 import {
   backendAdminFetch, clearAdminToken, sharedSupabaseAdminEnabled,
@@ -324,7 +325,7 @@ export function StagingAdminReservationsPage({ view = 'all' }: { view?: Workspac
       <p role="status" className="booking-help pdl-live-status" aria-live="polite">{status}</p>
       <div className="staging-reservations-list">
         {reservationLoaded && records.length === 0 && <div className="pdl-live-empty">
-          <span aria-hidden="true">◎</span>
+          <span aria-hidden="true"><LucideIcon name="search" size={28} /></span>
           <h3>No matching reservations</h3>
           <p>New submissions will appear here. Adjust your search or refresh to check for updates.</p>
         </div>}
@@ -497,7 +498,7 @@ export function StagingAdminReservationsPage({ view = 'all' }: { view?: Workspac
             <div><p className="pdl-live-kicker">PAYMENT EVIDENCE</p>
               <h2 id="pdl-proof-title">Payment proof — {proof.id}</h2></div>
             <button className="pdl-proof-dismiss" type="button" aria-label="Close payment proof"
-              onClick={closeProof}>×</button>
+              onClick={closeProof}><LucideIcon name="close" size={16} /></button>
           </div>
           {proof.type.startsWith('image/') ?
             <img src={proof.url} alt="Submitted payment proof for administrator review" /> :

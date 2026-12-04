@@ -4,6 +4,7 @@
  */
 import {renderFuelTrackNewRequest} from './fueltrack-v3-new-request.js?v=cp-ft-new-request-redesign-01-20261126';
 import {WORK_MANAGEMENT_BOARD_IDS} from './workspace-application-ownership.js';
+import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
 import {FUELTRACK_V3_APPLICATION_ROUTE,fuelTrackApplicationHref} from './fueltrack-v3-application-route.js';
 export {FUELTRACK_V3_APPLICATION_ROUTE} from './fueltrack-v3-application-route.js';
 import {renderFuelTrackApprovals} from './fueltrack-v3-approvals.js?v=cp-ft-approvals-context-02-20261127';
@@ -17,13 +18,13 @@ const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt
 const fmt=new Intl.NumberFormat('en-PH',{maximumFractionDigits:2});
 const escapeName=v=>h(String(v||'').trim().slice(0,240));
 export const FUELTRACK_TABS=Object.freeze([
- {key:'dashboard',label:'Dashboard',icon:'▦'},
- {key:'analytics',label:'Analytics',icon:'▥'},
- {key:'requests',label:'All Requests',icon:'▤'},
- {key:'new-request',label:'New Fuel Request',icon:'⊕'},
- {key:'approvals',label:'Approvals',icon:'♢'},
- {key:'lightfuels',label:'LightFuels',icon:'◇'},
- {key:'activity',label:'Activity',icon:'◷'}
+ {key:'dashboard',label:'Dashboard',icon:'layout-dashboard'},
+ {key:'analytics',label:'Analytics',icon:'chart-no-axes-column-increasing'},
+ {key:'requests',label:'All Requests',icon:'clipboard-list'},
+ {key:'new-request',label:'New Fuel Request',icon:'plus'},
+ {key:'approvals',label:'Approvals',icon:'circle-check'},
+ {key:'lightfuels',label:'LightFuels',icon:'fuel'},
+ {key:'activity',label:'Activity',icon:'activity'}
 ]);
 export function isFuelTrackV3ApplicationBoard(board){
  return board?.id===FUELTRACK_V3_ID&&board?.name==='FuelTrack+ v3'&&
@@ -163,15 +164,15 @@ function dashboard(model){
   '<span class="ft3-eyebrow">FUEL OPERATIONS / OVERVIEW</span>'+
   '<h2>Dashboard</h2><p>'+h(model.source)+'</p></div>'+
   '<div class="ft3-dashboard-actions"><a href="'+fuelTrackHref('requests')+
-  '" class="ft3-soft-action">View requests</a><button type="button" class="ft3-soft-action" data-action="refresh-board">↻ Refresh</button></div></header>'+
+  '" class="ft3-soft-action">View requests</a><button type="button" class="ft3-soft-action" data-action="refresh-board">'+lucideSvgMarkup('refresh-cw',{size:14})+' Refresh</button></div></header>'+
   '<p class="ft3-info" role="note">Reference screenshots show another system with historical fuel data. '+
   'Only live authorized APSYNTRA CRM board records are counted here. Cost and vehicle rankings require separate verified domain data.</p>'+
   '<div class="ft3-metric-grid">'+
    statCard('Total spent','—','Financial ledger not connected','teal','₱')+
    statCard('Fuel volume',model.volume===null?'—':fmt.format(model.volume)+' L',
-    model.volume===null?'Incomplete or unavailable quantity data':'Quantity Liters from board items','coral','◈')+
-   statCard('Requests',fmt.format(model.count),'Current board records','blue','↗')+
-   statCard('Avg / vehicle','—','Vehicle and cost data not connected','gold','▤')+
+    model.volume===null?'Incomplete or unavailable quantity data':'Quantity Liters from board items','coral',lucideSvgMarkup('fuel',{size:16}))+
+   statCard('Requests',fmt.format(model.count),'Current board records','blue',lucideSvgMarkup('arrow-up-right',{size:16}))+
+   statCard('Avg / vehicle','—','Vehicle and cost data not connected','gold',lucideSvgMarkup('truck',{size:16}))+
   '</div><div class="ft3-dashboard-grid">'+
    panel('Top Vehicles','Cost, volume and trips rankings',
     '<div class="ft3-empty"><strong>Vehicle rankings unavailable</strong>'+
@@ -206,7 +207,7 @@ export function renderFuelTrackV3Application({detail,section='dashboard',actorNa
   'Board-only fallback · FuelTrack transaction access unverified';
  const navigation=FUELTRACK_TABS.map(t=>'<a class="ft3-app-tab'+
   (view===t.key?' is-active':'')+'" href="'+fuelTrackHref(t.key)+'"'+
-  (view===t.key?' aria-current="page"':'')+'><span aria-hidden="true">'+t.icon+'</span>'+
+  (view===t.key?' aria-current="page"':'')+'><span aria-hidden="true">'+lucideSvgMarkup(t.icon,{size:16})+'</span>'+
   h(t.label)+'</a>').join('');
  return '<section class="ft3-app" aria-label="FuelTrack+ v3 application">'+
   '<header class="ft3-app-header"><div class="ft3-app-brand">'+

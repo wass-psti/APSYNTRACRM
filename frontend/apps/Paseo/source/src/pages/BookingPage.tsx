@@ -9,6 +9,7 @@ import { isValidScheduleChoice } from '../booking/bookingDraft';
 import { DateSelector } from '../components/booking/DateSelector';
 import { TimeSlotSelector } from '../components/booking/TimeSlotSelector';
 import { courts } from '../mocks/courts';
+import { LucideIcon } from '../components/ui/LucideIcon';
 import { configuredGuestApiBase, guestSubmissionConfigured } from '../guest/guestReservation';
 import {
   durationChoices, formatBookingDuration, formatDurationHours, formatDemoDate, formatTime, getDemoDates,
@@ -150,7 +151,7 @@ export function BookingPage() {
   return (
     <section className="container section booking-section courts-page booking-page">
       <Link className="court-back-link" to="/courts">
-        <span aria-hidden="true">←</span> All courts
+        <LucideIcon name="arrow-left" size={14} /> All courts
       </Link>
       <header className="courts-page-intro booking-page-intro">
         <div className="courts-page-copy">
@@ -253,7 +254,7 @@ export function BookingPage() {
         <div className="booking-continue-section"><p className="booking-help">Add your contact details to review the booking. Your time is not reserved until the booking is accepted.</p>
         <button className="button button-primary" type="button"
           disabled={!validSelection} onClick={proceedToDetails}>
-          Continue to customer details <span aria-hidden="true">↗</span>
+          Continue to customer details <LucideIcon name="arrow-up-right" size={14} />
         </button></div>
       </div>
     </section>

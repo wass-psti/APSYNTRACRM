@@ -1,4 +1,5 @@
 import { renderBoardLoading } from "../board/presentation/loading.js";
+import { lucideSvgMarkup } from "../lucide-icons.js?v=cp-crm-icon-01b";
 import { FM1_CONTRACT, FM1_NAVIGATION, FM1_SLA_TARGETS } from "./constants.js";
 import { fm1Store } from "./state.js";
 import { listFm1Drafts, saveFm1Draft, deleteFm1Draft } from "./draft-store.js";
@@ -90,12 +91,12 @@ const targetLabel = (target) => {
   return target.seconds / 3600 + " support hr";
 };
 
-const metricCard = ({ label, value, detail, symbol = "•" }) =>
+const metricCard = ({ label, value, detail, icon = "activity" }) =>
   '<article class="fm1-metric-card">' +
   '<div class="fm1-metric-top"><span>' +
   escapeHtml(label) +
   '</span><span class="fm1-metric-symbol" aria-hidden="true">' +
-  escapeHtml(symbol) +
+  lucideSvgMarkup(icon,{size:16,strokeWidth:1.8}) +
   "</span></div><strong>" +
   escapeHtml(value) +
   "</strong><p>" +
@@ -967,10 +968,10 @@ class Fm1Application {
       ).length;
     return `<section class="fm1-overview" aria-label="FM1 service overview">
       <div class="fm1-metric-grid">
-        ${metricCard({ label: "Live tickets", value: state.serverLoading ? "…" : (metrics.total_tickets ?? state.serverTotal), detail: "Authoritative server ticket count", symbol: "▤" })}
-        ${metricCard({ label: "P1 / P2 incidents", value: p1p2, detail: "High-priority open incidents", symbol: "!" })}
-        ${metricCard({ label: "SLA-active tickets", value: slaActive, detail: state.serviceStatus?.contract_active ? "Server-authoritative SLA service active" : "Contract/readiness activation pending", symbol: "◷" })}
-        ${metricCard({ label: "Unread notifications", value: state.notificationUnreadTotal, detail: "Signed-user FM1 inbox", symbol: "♧" })}
+        ${metricCard({ label: "Live tickets", value: state.serverLoading ? "…" : (metrics.total_tickets ?? state.serverTotal), detail: "Authoritative server ticket count", icon: "list-checks" })}
+        ${metricCard({ label: "P1 / P2 incidents", value: p1p2, detail: "High-priority open incidents", icon: "triangle-alert" })}
+        ${metricCard({ label: "SLA-active tickets", value: slaActive, detail: state.serviceStatus?.contract_active ? "Server-authoritative SLA service active" : "Contract/readiness activation pending", icon: "clock" })}
+        ${metricCard({ label: "Unread notifications", value: state.notificationUnreadTotal, detail: "Signed-user FM1 inbox", icon: "bell" })}
       </div>
 
       <section class="fm1-contract-panel">
@@ -1016,7 +1017,7 @@ class Fm1Application {
         <section class="fm1-panel fm1-quick-panel">
           <span class="fm1-eyebrow">INTAKE</span><h2>Record a service request</h2>
           <p>Submit a service incident to the server-backed FM1 ticket queue.</p>
-          <button type="button" class="fm1-primary-button" data-fm1-action="new-ticket">＋ New ticket</button>
+          <button type="button" class="fm1-primary-button" data-fm1-action="new-ticket">${lucideSvgMarkup('plus',{size:14})} New ticket</button>
           <p class="fm1-muted">The server assigns the ticket number and authoritative receipt timestamp.</p>
         </section>
       </div>
@@ -1035,9 +1036,9 @@ class Fm1Application {
 
   renderDrafts(drafts) {
     if (!drafts.length)
-      return `<div class="fm1-empty-state"><span aria-hidden="true">▤</span>
+      return `<div class="fm1-empty-state">${lucideSvgMarkup('file-text',{size:18})}
       <h3>No intake drafts yet</h3><p>Use New ticket intake to prepare a browser-local draft.</p>
-      <button type="button" class="fm1-primary-button" data-fm1-action="new-ticket">＋ New ticket intake</button></div>`;
+      <button type="button" class="fm1-primary-button" data-fm1-action="new-ticket">${lucideSvgMarkup('plus',{size:14})} New ticket intake</button></div>`;
     return `<div class="fm1-draft-list">${drafts
       .map(
         (draft) => `<article class="fm1-draft-row">
@@ -1105,8 +1106,8 @@ class Fm1Application {
     return `<section class="fm1-page-section">
       <div class="fm1-section-heading"><div><span class="fm1-eyebrow">SERVICE DESK</span><h2>Authoritative ticket queue</h2>
         <p>${state.serverTotal} server ticket(s) · 50 per page</p></div>
-        <div class="fm1-inline-actions"><button type="button" class="fm1-quiet-button" data-fm1-action="refresh-server" ${state.serverLoading ? "disabled" : ""}>↻ Refresh</button>
-        <button type="button" class="fm1-primary-button" data-fm1-action="new-ticket">＋ New ticket</button></div></div>
+        <div class="fm1-inline-actions"><button type="button" class="fm1-quiet-button" data-fm1-action="refresh-server" ${state.serverLoading ? "disabled" : ""}>${lucideSvgMarkup('refresh-cw',{size:14})} Refresh</button>
+        <button type="button" class="fm1-primary-button" data-fm1-action="new-ticket">${lucideSvgMarkup('plus',{size:14})} New ticket</button></div></div>
       <form class="fm1-form fm1-ticket-filter-form" data-fm1-ticket-filter-form>
         <div class="fm1-form-grid">
           <label class="fm1-field-wide">Search ticket number, subject or requester
@@ -1127,11 +1128,11 @@ class Fm1Application {
       ${state.serverLoading && !state.serverTickets.length ? '<div class="fm1-empty-state">Loading authoritative FM1 tickets…</div>' : ""}
       ${
         !state.serverLoading && !state.serverTickets.length
-          ? `<div class="fm1-empty-state"><span aria-hidden="true">▤</span>
+          ? `<div class="fm1-empty-state">${lucideSvgMarkup('file-text',{size:18})}
         <h3>${state.serverTotal === 0 ? "No matching server tickets" : "No tickets on this page"}</h3>
         <p>${state.ticketSearch || state.ticketStatus || state.ticketPriority ? "Adjust or clear the filters to see other incidents." : "New incidents submitted from this workspace will receive an FM1 ticket number and immutable receipt event."}</p>
         <button type="button" class="fm1-quiet-button" data-fm1-action="clear-ticket-filters">Clear filters</button>
-        <button type="button" class="fm1-primary-button" data-fm1-action="new-ticket">＋ Create ticket</button></div>`
+        <button type="button" class="fm1-primary-button" data-fm1-action="new-ticket">${lucideSvgMarkup('plus',{size:14})} Create ticket</button></div>`
           : ""
       }
       ${
@@ -1471,7 +1472,7 @@ class Fm1Application {
     return `<section class="fm1-page-section">
       <div class="fm1-section-heading"><div><span class="fm1-eyebrow">IN-APP DELIVERY</span><h2>Notification inbox</h2>
         <p>${state.notificationUnreadTotal} unread notification(s) · latest 50 loaded</p></div>
-        <button type="button" class="fm1-quiet-button" data-fm1-action="refresh-server" ${state.notificationLoading ? "disabled" : ""}>↻ Refresh</button></div>
+        <button type="button" class="fm1-quiet-button" data-fm1-action="refresh-server" ${state.notificationLoading ? "disabled" : ""}>${lucideSvgMarkup('refresh-cw',{size:14})} Refresh</button></div>
       ${state.notificationLoading && !state.notifications?.length ? '<div class="fm1-empty-state">Loading notifications…</div>' : ""}
       ${rows || '<div class="fm1-empty-state"><h3>No notifications yet</h3><p>Incident assignments, updates and SLA breach escalations will appear here after outbox delivery.</p></div>'}
       <p class="fm1-muted">This inbox records internal APSYNTRA CRM delivery. Email, SMS and external customer delivery remain unconfigured.</p>
@@ -1512,12 +1513,12 @@ class Fm1Application {
     return `<section class="fm1-page-section">
       <div class="fm1-section-heading"><div><span class="fm1-eyebrow">SERVER-AGGREGATED REPORTING</span><h2>Incident and service operations</h2>
         <p>All totals and distributions are calculated by PostgreSQL across this workspace.</p></div>
-        <button type="button" class="fm1-quiet-button" data-fm1-action="refresh-server" ${state.reportLoading ? "disabled" : ""}>↻ Refresh report</button></div>
+        <button type="button" class="fm1-quiet-button" data-fm1-action="refresh-server" ${state.reportLoading ? "disabled" : ""}>${lucideSvgMarkup('refresh-cw',{size:14})} Refresh report</button></div>
       <div class="fm1-metric-grid">
-        ${metricCard({ label: "Total incidents", value: metrics.total_tickets ?? 0, detail: "All recorded workspace incidents", symbol: "▤" })}
-        ${metricCard({ label: "Open incidents", value: metrics.open_tickets ?? 0, detail: "Non-terminal lifecycle states", symbol: "◷" })}
-        ${metricCard({ label: "Closed incidents", value: metrics.closed_tickets ?? 0, detail: "Closed incident records", symbol: "✓" })}
-        ${metricCard({ label: "Unassigned P1 / P2", value: metrics.unassigned_p1p2 ?? 0, detail: "Open high-priority incidents", symbol: "!" })}
+        ${metricCard({ label: "Total incidents", value: metrics.total_tickets ?? 0, detail: "All recorded workspace incidents", icon: "list-checks" })}
+        ${metricCard({ label: "Open incidents", value: metrics.open_tickets ?? 0, detail: "Non-terminal lifecycle states", icon: "clock" })}
+        ${metricCard({ label: "Closed incidents", value: metrics.closed_tickets ?? 0, detail: "Closed incident records", icon: "circle-check" })}
+        ${metricCard({ label: "Unassigned P1 / P2", value: metrics.unassigned_p1p2 ?? 0, detail: "Open high-priority incidents", icon: "triangle-alert" })}
       </div>
       <div class="fm1-metric-grid">
         <section class="fm1-panel"><span class="fm1-eyebrow">LIFECYCLE</span><h3>Incident status distribution</h3>${breakdown(metrics.status_breakdown)}</section>
@@ -1528,10 +1529,10 @@ class Fm1Application {
         <section class="fm1-panel"><span class="fm1-eyebrow">MILESTONES</span><h3>Recorded operational milestones</h3>${breakdown(metrics.milestone_breakdown)}</section>
       </div>
       <div class="fm1-metric-grid">
-        ${metricCard({ label: "SLA breaches", value: metrics.breached_obligations ?? 0, detail: "Persisted breached obligations", symbol: "!" })}
-        ${metricCard({ label: "Approaching deadlines", value: metrics.approaching_deadlines ?? 0, detail: "Warnings generated by the configured policy", symbol: "◷" })}
-        ${metricCard({ label: "Notifications delivered", value: delivery.delivered ?? 0, detail: "Internal in-app delivery", symbol: "✓" })}
-        ${metricCard({ label: "Failed notifications", value: delivery.failed ?? 0, detail: "Internal outbox delivery failures", symbol: "↻" })}
+        ${metricCard({ label: "SLA breaches", value: metrics.breached_obligations ?? 0, detail: "Persisted breached obligations", icon: "triangle-alert" })}
+        ${metricCard({ label: "Approaching deadlines", value: metrics.approaching_deadlines ?? 0, detail: "Warnings generated by the configured policy", icon: "clock" })}
+        ${metricCard({ label: "Notifications delivered", value: delivery.delivered ?? 0, detail: "Internal in-app delivery", icon: "circle-check" })}
+        ${metricCard({ label: "Failed notifications", value: delivery.failed ?? 0, detail: "Internal outbox delivery failures", icon: "refresh-cw" })}
       </div>
       <section class="fm1-panel"><span class="fm1-eyebrow">INCIDENT HISTORY</span><h2>Recent lifecycle events</h2>
         <div class="fm1-table-wrap"><table class="fm1-table"><thead><tr><th>Recorded</th><th>Ticket</th><th>Event</th><th>Event detail</th></tr></thead>
@@ -1572,13 +1573,13 @@ class Fm1Application {
     return `<section class="fm1-page-section">
       <div class="fm1-section-heading"><div><span class="fm1-eyebrow">LIVE SERVICE OPERATIONS</span><h2>Duty dashboard</h2>
         <p>Current assignments, active obligations, persisted warnings and internal notification delivery.</p></div>
-        <button type="button" class="fm1-quiet-button" data-fm1-action="refresh-server" ${state.reportLoading ? "disabled" : ""}>↻ Refresh duty view</button></div>
+        <button type="button" class="fm1-quiet-button" data-fm1-action="refresh-server" ${state.reportLoading ? "disabled" : ""}>${lucideSvgMarkup('refresh-cw',{size:14})} Refresh duty view</button></div>
       ${state.reportLoading && !report ? '<div class="fm1-empty-state">Loading operational duty data…</div>' : ""}
       <div class="fm1-metric-grid">
-        ${metricCard({ label: "Unassigned P1 / P2", value: metrics.unassigned_p1p2 ?? 0, detail: "Open high-priority incidents", symbol: "!" })}
-        ${metricCard({ label: "Assigned open incidents", value: metrics.assigned_open_tickets ?? 0, detail: "Current operational ownership", symbol: "♙" })}
-        ${metricCard({ label: "SLA-active incidents", value: metrics.sla_active_tickets ?? 0, detail: "Server-confirmed active clocks", symbol: "◷" })}
-        ${metricCard({ label: "Breached obligations", value: metrics.breached_obligations ?? 0, detail: "Persisted SLA breach records", symbol: "!" })}
+        ${metricCard({ label: "Unassigned P1 / P2", value: metrics.unassigned_p1p2 ?? 0, detail: "Open high-priority incidents", icon: "triangle-alert" })}
+        ${metricCard({ label: "Assigned open incidents", value: metrics.assigned_open_tickets ?? 0, detail: "Current operational ownership", icon: "user" })}
+        ${metricCard({ label: "SLA-active incidents", value: metrics.sla_active_tickets ?? 0, detail: "Server-confirmed active clocks", icon: "clock" })}
+        ${metricCard({ label: "Breached obligations", value: metrics.breached_obligations ?? 0, detail: "Persisted SLA breach records", icon: "triangle-alert" })}
       </div>
       <section class="fm1-panel"><span class="fm1-eyebrow">UNASSIGNED PRIORITY QUEUE</span><h2>Unassigned P1 / P2 incidents</h2>
         ${unassignedUrgent.map((item) => incidentRow(item, "Unassigned · assignment required")).join("") || '<p class="fm1-muted">No unassigned high-priority incidents.</p>'}
@@ -1706,7 +1707,7 @@ class Fm1Application {
         ${this.renderTabs(view)}
       </nav>
       <div class="fm1-page-heading"><div><span class="fm1-eyebrow">FM1 SERVICE OPERATIONS</span><h2>${escapeHtml(title)}</h2></div>
-        ${view !== "new-ticket" ? '<button type="button" class="fm1-primary-button" data-fm1-action="new-ticket">＋ New ticket</button>' : ""}
+        ${view !== "new-ticket" ? '<button type="button" class="fm1-primary-button" data-fm1-action="new-ticket">${lucideSvgMarkup('plus',{size:14})} New ticket</button>' : ""}
       </div>
       ${state.notice && view !== "tickets" ? `<p class="fm1-notice" role="status">${escapeHtml(state.notice)}</p>` : ""}
       ${state.error && view !== "new-ticket" ? `<p class="fm1-error" role="alert">${escapeHtml(state.error)}</p>` : ""}
