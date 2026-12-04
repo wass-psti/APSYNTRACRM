@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildConfirmation,calculateConfirmationItems,CONFIRMATION_ENTITIES,CONFIRMATION_CURRENCIES,confirmationEntity} from '../order-intake-confirmation.js';
+import {buildConfirmation,calculateConfirmationItems,previewConfirmationAmounts,CONFIRMATION_ENTITIES,CONFIRMATION_CURRENCIES,confirmationEntity} from '../order-intake-confirmation.js';
 import {confirmationFields} from '../order-intake-confirmation-ui.js';
 import {confirmationDefinition,createConfirmationPdf,confirmationDigest,confirmationFilename} from '../order-intake-confirmation-pdf.js';
 import {readFileSync} from 'node:fs';
@@ -42,4 +42,12 @@ test('real PDFMake bytes and digest; all three logos embedded',async()=>{
   assert.equal(bytes.subarray(0,5).toString(),'%PDF-');assert.ok(bytes.length>10000);
   assert.match(await confirmationDigest(blob),/^[0-9a-f]{64}$/);
  }
+});
+
+test('numeric preview is available before description and preserves exact document calculation',()=>{
+ const blank={description:'',unit:'pc',quantity:'1',unitPrice:'0'};
+ assert.deepEqual(previewConfirmationAmounts([blank]),{lines:['0.00'],total:'0.00'});
+ assert.deepEqual(previewConfirmationAmounts([{...blank,quantity:'0.125',unitPrice:'10.04'},{...blank,quantity:'2',unitPrice:'3.25'}]),{lines:['1.26','6.50'],total:'7.76'});
+ assert.throws(()=>calculateConfirmationItems([blank]));
+ assert.throws(()=>previewConfirmationAmounts([{...blank,quantity:'-1'}]));
 });

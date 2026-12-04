@@ -78,7 +78,7 @@ test('all views render actual records and honest partial scope; HTML is escaped'
 });
 test('redesigned overview, workflow, orders table and details drawer use the live row collection',()=>{
  const overview=renderOrderIntake({route:route('dashboard'),snapshot:{rows:[row,another],hasMore:false}});
- assert.match(overview,/oi-pipeline/);assert.match(overview,/Total orders/);assert.match(overview,/Completed/);
+ assert.match(overview,/oi-pipeline/);assert.match(overview,/Total orders/);assert.match(overview,/Active pipeline/);assert.match(overview,/Account Distribution/);assert.match(overview,/Recent Orders Activity/);
  const board=renderOrderIntake({route:route('workflow'),snapshot:{rows:[row,another],hasMore:false}});
  assert.match(board,/oi-workflow-board/);assert.match(board,/data-oi-stage="Working on it"/);
  const orders=renderOrderIntake({route:route('all-orders'),snapshot:{rows:[row,another],hasMore:false},tableState:{page:0,selected:new Set(),results:[],busy:false}});
@@ -94,4 +94,36 @@ test('host wiring retains scope cleanup and workspace-derived editor suggestions
   assert.match(src,/suggestionRows/);
   assert.match(src,/orderEditorMarkup\(save.pendingDraft\(\)\|\|orderEditorDraft\(row\),suggestions\)/);
   assert.match(src,/data-oi-action/);
+});
+
+test('reference navigation and registry retain archive, selection and separate columns',()=>{
+ const html=renderOrderIntake({route:route('search'),snapshot:{rows:[row],hasMore:false},tableState:{page:0,selected:new Set(),results:[],busy:false}});
+ for(const label of ['Dashboard','Workflow','Search','All Orders','Archived','PO number','Delivery date'])assert.ok(html.includes(label),label);
+ const registry=renderOrderIntake({route:route('all-orders'),snapshot:{rows:[row],hasMore:false},tableState:{page:0,selected:new Set(),results:[],busy:false}});
+ for(const label of ['Client name','Currency','Gross profit','Delivery date','Create Confirmation'])assert.ok(registry.includes(label),label);
+ assert.match(html,/oi-search-layout/);assert.match(html,/data-oi-select=/);assert.match(html,/Apply Filters/);assert.match(html,/Date Range/);assert.match(html,/aria-current="page"><span aria-hidden="true">⌕<\/span>Search/);
+});
+
+test('row actions, source routes and 50-order registry pages',()=>{
+ for(const section of ['dashboard','workflow','search','all-orders','archived']){
+  const parsed=parseOrderIntakeRoute(orderIntakeHref(section,{year:'2026'},row.id));
+  assert.equal(parsed.recordId,row.id);assert.equal(parsed.section,section);assert.equal(parsed.filters.year,'2026');
+ }
+ const native=renderOrderIntake({route:route('all-orders'),snapshot:{rows:[row],hasMore:false}});
+ assert.match(native,/data-oi-action="row-edit"/);assert.match(native,/data-oi-action="row-confirmation"/);
+ const historical=renderOrderIntake({route:route('all-orders'),snapshot:{rows:[{...row,record_kind:'legacy'}],hasMore:false}});
+ assert.doesNotMatch(historical,/data-oi-action="row-edit"/);
+ const registry=renderOrderIntake({route:route('all-orders'),snapshot:{rows:Array.from({length:55},(_,i)=>({...row,id:'id-'+i,po_number:'PO-'+i})),hasMore:false},tableState:{page:0,selected:new Set(),results:[],busy:false}});
+ assert.match(registry,/Showing 1–50 of 55 orders/);
+ assert.equal((registry.match(/data-oi-select=/g)||[]).length,50);
+});
+
+test('search supports several status values without altering individual workflow statuses',()=>{
+ const filters={status:'Working on it,Collected'};
+ assert.deepEqual(filterOrderIntakeRows([row,another],filters),[row,another]);
+ assert.deepEqual(filterOrderIntakeRows([row,another],{status:'Collected'}),[another]);
+ const parsed=parseOrderIntakeRoute(orderIntakeHref('search',filters));
+ assert.equal(parsed.filters.status,filters.status);
+ const html=renderOrderIntake({route:parsed,snapshot:{rows:[row,another],hasMore:false}});
+ assert.match(html,/name="status" value="Working on it" checked/);assert.match(html,/name="status" value="Collected" checked/);
 });
