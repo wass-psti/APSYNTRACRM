@@ -1,7 +1,7 @@
 /** CP-SETTINGS-VIS01 — settings-only SVG decoration and interruptible entrance motion.
-import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
  * No changes to identity, token access, verification requests or backend state.
  */
+import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
 const iconNames=Object.freeze({
  shield:'shield',
  user:'user',
