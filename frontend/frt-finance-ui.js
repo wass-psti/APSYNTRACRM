@@ -497,7 +497,7 @@ export function renderFRTFinanceReadOnly({
     requestId+'" '+(detailBusy?'disabled':'')+'>'+escape(r.title)+'</button></td>'+companyCell+
     '<td class="frt-ref-private">—</td><td class="frt-ref-voucher">'+escape(r.voucher)+
     '</td><td><span class="frt-ref-status is-'+statusTone(r.status)+'">'+escape(friendlyStatus(r.status))+
-    '</span></td><td>—</td><td>'+(r.filingStatus==='FILED'?'✓ Filed':'Not Filed')+'</td><td>'+escape(r.dateNeeded)+
+    '</span></td><td>—</td><td>'+(r.filingStatus==='FILED'?lucideSvgMarkup('check',{size:12})+' Filed':'Not Filed')+'</td><td>'+escape(r.dateNeeded)+
     '</td><td class="frt-ref-private">—</td><td><button type="button" class="frt-ref-action" data-action="frt-finance-detail" data-request-id="'+
     requestId+'" '+(detailBusy?'disabled':'')+'>Open in '+escape(r.companyCode)+'</button></td></tr>';
   }
