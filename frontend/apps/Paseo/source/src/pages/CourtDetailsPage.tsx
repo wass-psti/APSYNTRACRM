@@ -4,6 +4,7 @@ import { ButtonLink } from '../components/ui/ButtonLink';
 import { courts } from '../mocks/courts';
 import { getCourtById } from '../utils/courtUtils';
 import { durationChoices, formatBookingDuration } from '../utils/scheduleUtils';
+import { LucideIcon } from '../components/ui/LucideIcon';
 
 export function CourtDetailsPage() {
   const { courtId } = useParams();
@@ -17,7 +18,7 @@ export function CourtDetailsPage() {
   return (
     <section className="container section courts-page court-details-page">
       <Link className="court-back-link" to="/courts">
-        <span aria-hidden="true">←</span> All courts
+        <LucideIcon name="arrow-left" size={14} /> All courts
       </Link>
 
       <header className="courts-page-intro court-details-intro">
@@ -59,7 +60,7 @@ export function CourtDetailsPage() {
             <div><span>BOOKING DURATIONS</span><strong>{durationChoices.map(formatBookingDuration).join(' · ')}</strong></div>
           </div>
           <ButtonLink to={`/book?court=${encodeURIComponent(court.id)}`}>
-            Select {court.name} <span aria-hidden="true">↗</span>
+            Select {court.name} <LucideIcon name="arrow-up-right" size={14} />
           </ButtonLink>
           <p className="mock-note">Your court choice will carry into the next step. No reservation has been made yet.</p>
         </div>
