@@ -6,10 +6,12 @@ import {
   WORK_MANAGEMENT_BOARD_APPLICATIONS,
 } from "../workspace-application-ownership.js";
 import {
+  APPLICATION_ICONS,
   applicationForWorkspaceRoute,
   workspaceApplicationRouteAccess,
   workspaceApplicationsForNavigation,
 } from "../workspace-application-routing.js";
+import {LUCIDE_ICON_NAMES} from "../lucide-icons.js";
 import { WORK_MANAGEMENT_WORKSPACE_ID } from "../workspace-identity.js";
 
 const otherWorkspaceId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -313,13 +315,14 @@ test("FuelTrans and Order Intake have distinct presentation icons and stable rou
   assert.equal(fuel.name, "FuelTrans Standalone");
   assert.equal(fuel.href, "#/fueltrans");
   assert.equal(orders.href, "#/order-intake");
-  assert.equal(fuel.icon, "fueltrans");
-  assert.equal(orders.icon, "orders");
+  assert.equal(fuel.icon, "headset");
+  assert.equal(orders.icon, "clipboard-list");
   for (const app of [fuel, orders]) {
     const svg = sidebarIcon(app.icon);
     assert.match(svg, /width="19" height="19"/);
-    assert.match(svg, /class="icon-outline"/);
-    assert.match(svg, /class="icon-solid"/);
+    assert.match(svg, new RegExp('data-lucide-icon="'+app.icon+'"'));
+    assert.match(svg, /class="sidebar-svg-icon lucide lucide-/);
+    assert.doesNotMatch(svg, /icon-outline|icon-solid/);
     assert.notEqual(svg, sidebarIcon("boards"));
     assert.notEqual(svg, sidebarIcon("ticket"));
   }
@@ -327,19 +330,31 @@ test("FuelTrans and Order Intake have distinct presentation icons and stable rou
 });
 
 
-test("Material Sourcing uses distinct outline and solid package-search icon variants", () => {
+test("Material Sourcing uses the canonical Lucide package-search icon", () => {
   const applications = workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID, allCanonicalBoards);
   const material = applications.find((application) => application.id === "materials");
-  assert.equal(material.icon, "materials");
+  assert.equal(material.icon, "package-search");
   assert.equal(material.href, "#/material-sourcing");
   const svg = sidebarIcon(material.icon);
-  const fallback = sidebarIcon("boards");
   assert.match(svg, /viewBox="0 0 24 24" width="19" height="19"/);
   assert.match(svg, /aria-hidden="true" focusable="false"/);
-  for (const variant of ["icon-outline", "icon-solid"]) {
-    const group = (markup) => markup.split('class="' + variant + '"')[1].split("</g>")[0];
-    assert.notEqual(group(svg), group(fallback));
-  }
+  assert.match(svg, /data-lucide-icon="package-search"/);
+  assert.doesNotMatch(svg, /icon-outline|icon-solid/);
   assert.equal(applications.filter((application) => application.id === "talkbox").length, 1);
   assert.equal(applications.some((application) => application.label === "Toolbox Issues"), false);
+});
+
+
+test("every registered workspace application has an explicit pinned Lucide icon", () => {
+  for (const application of WORK_MANAGEMENT_APPLICATIONS) {
+    const icon = APPLICATION_ICONS[application.id];
+    assert.ok(icon, "missing icon mapping for " + application.id);
+    assert.ok(LUCIDE_ICON_NAMES.includes(icon), "unregistered Lucide icon " + icon);
+  }
+  const visible = workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID, allCanonicalBoards);
+  assert.equal(visible.length, 16);
+  for (const application of visible) {
+    assert.equal(application.icon, APPLICATION_ICONS[application.id]);
+    assert.ok(LUCIDE_ICON_NAMES.includes(application.icon));
+  }
 });
