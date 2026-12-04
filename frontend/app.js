@@ -1701,7 +1701,6 @@ function shell(body){
   if(anchor)anchor.before(switchButton);else ojtTopActions.append(switchButton);
  }
  if(shellElement)syncTimeTrackerSidebar(shellElement,{enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',fresh:!preserveLeave});
- syncSidebarLayout();
  const accountTrigger=shellElement?.querySelector('[data-account-menu-trigger]');
  if(accountTrigger){
   const organization=currentOrganizationalDepartment(state.context);
@@ -1715,6 +1714,7 @@ function shell(body){
    row.hidden=!department;row.classList.toggle('aps-account-workspace',!!department);
   }
  }
+ syncSidebarLayout();
  const previousRoute=shellRoute;
  shellIdentity=identity;
  shellSidebarSignature=sidebarSignature;
