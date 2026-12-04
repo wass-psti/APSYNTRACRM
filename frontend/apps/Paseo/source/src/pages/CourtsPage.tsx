@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CourtCatalog } from '../components/courts/CourtCatalog';
 import { courts } from '../mocks/courts';
+import { LucideIcon } from '../components/ui/LucideIcon';
 import { matchesCourtSearch } from '../utils/courtUtils';
 
 export function CourtsPage() {
@@ -37,10 +38,7 @@ export function CourtsPage() {
         <div className="catalog-controls" role="search" aria-label="Search the court directory">
           <label htmlFor="court-search">Find a court</label>
           <div className="catalog-search-field">
-            <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
-              <circle cx="10.8" cy="10.8" r="6.8" />
-              <path d="m16 16 5 5" />
-            </svg>
+            <LucideIcon name="search" size={18} />
             <input
               id="court-search"
               type="search"
