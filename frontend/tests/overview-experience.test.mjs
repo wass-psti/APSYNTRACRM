@@ -190,26 +190,27 @@ test('Workspace essentials is rendered only after verified bootstrap authority',
  assert.doesNotMatch(app,/if\(roleChanged\|\|sensitive\)/);
 });
 
-test('dashboard leads with search and the permitted applications, and indexes every board for search',()=>{
+test('overview keeps one board search and indexes every board without a duplicate application selector',()=>{
  const render=new Function('state','name','e','overviewIcon','boardCard','empty',
   'signedCrmRoleLabel','signedCrmIdentityLabel','workspaceRelationLabel','TRADELINK_BOARD_ID','isStandaloneApplicationBoard',
-  'dashboardApplications','sidebarIcon','oiIcon',view+'\nreturn overview();');
+  view+'\nreturn overview();');
  const esc=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
  const boards=Array.from({length:12},(_,i)=>({id:'b'+i,name:i===3?'<Fuel> requests':'Board '+i,item_count:i}));
- const apps=[{href:'#/time-tracker',label:'TimeTracker',icon:'clock'},{href:'#/order-intake',label:'Order Intake',icon:'x'}];
- const html=render({boards,roleVerified:false,context:{profile:{platform_role:'employee'}}},()=> 'Lucky Example',esc,()=>'',
-  b=>'<article data-id="'+b.id+'"></article>',()=>'<div>Empty</div>',signedCrmRoleLabel,signedCrmIdentityLabel,workspaceRelationLabel,
-  '264ca40d-6e4a-4e4f-97e6-3bd77c97cd88',()=>false,()=>apps,()=>'<svg data-i></svg>',()=>'<svg data-oi></svg>');
- const search=html.indexOf('data-dashboard-search'),appsAt=html.indexOf('class="dash-apps'),stats=html.indexOf('overview-stat-grid'),preview=html.indexOf('overview-board-grid');
- assert.ok(search>0&&search<appsAt&&appsAt<stats&&stats<preview,'search, then apps, then stats, then board preview');
- assert.match(html,/<input type="search" id="dashboard-search" data-dashboard-search/);
- assert.match(html,/Applications <span class="dash-count">2<\/span>/);
- assert.match(html,/<a class="dash-app dash-tone-0" href="#\/time-tracker" data-dashboard-item data-dashboard-text="TimeTracker">/);
- assert.match(html,/href="#\/order-intake"[^>]*>\s*<span class="dash-app-icon" aria-hidden="true"><svg data-oi>/);
- assert.equal((html.match(/class="dash-board-row"/g)||[]).length,12,'every board is searchable, not only the preview');
+ const html=render({boards,roleVerified:false,context:{profile:{platform_role:'employee'}}},()=> 'Lucky Example',esc,()=> '',
+  b=>'<article data-id="'+b.id+'"></article>',()=>'<div>Empty</div>',
+  signedCrmRoleLabel,signedCrmIdentityLabel,workspaceRelationLabel,'tl',()=>false);
+ const search=html.indexOf('data-dashboard-search');
+ const stats=html.indexOf('overview-stat-grid');
+ const preview=html.indexOf('overview-board-grid');
+ assert.ok(search>0&&search<stats&&stats<preview,'board search precedes workspace statistics and board preview');
+ assert.match(html,/<input type="search" id="dashboard-search" data-dashboard-search data-aps-search-native placeholder="Search boards…"/);
+ assert.match(html,/<span class="sr-only">Search boards<\/span>/);
+ assert.match(html,/Open an application from the sidebar, or search your boards\./);
+ assert.doesNotMatch(html,/dash-apps|dash-app-grid|dash-app dash-tone|Applications <span class="dash-count"/);
+ assert.equal((html.match(/class="dash-board-row"/g)||[]).length,12,'every board remains searchable, not only the preview');
  assert.match(html,/data-dashboard-text="&lt;Fuel&gt; requests" hidden>/);
  assert.match(html,/class="dash-board-results" data-dashboard-section="boards"[^>]*hidden>/);
- const none=render({boards:[],roleVerified:false,context:{profile:{}}},()=> 'A',esc,()=>'',()=>'',()=>'<div>Empty</div>',
-  signedCrmRoleLabel,signedCrmIdentityLabel,workspaceRelationLabel,'x',()=>false,()=>[],()=>'',()=>'');
- assert.doesNotMatch(none,/class="dash-apps|dash-board-results/);
+ const none=render({boards:[],roleVerified:false,context:{profile:{}}},()=> 'A',esc,()=> '',
+  ()=>'',()=>'<div>Empty</div>',signedCrmRoleLabel,signedCrmIdentityLabel,workspaceRelationLabel,'x',()=>false);
+ assert.doesNotMatch(none,/dash-apps|dash-app-grid|dash-board-results/);
 });

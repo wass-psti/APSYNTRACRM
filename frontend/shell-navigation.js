@@ -433,66 +433,88 @@ export function mountAccountMenu(host, {getTheme, setTheme}) {
 }
 
 // ---------------------------------------------------------------- dashboard search
-/** Live search over the dashboard's applications and every board (CP-SHELL-02). */
+/** Live search over every dashboard board (CP-SHELL-02). */
 export function mountDashboardSearch(host, {boardLimit = 40} = {}) {
   if (!host) return () => {};
   let query = '';
   let lastInput = null;
+
   function apply(root) {
     const input = root.querySelector('[data-dashboard-search]');
     if (!input) return;
+
     const term = query.trim();
-    const dash = input.closest('.aps-overview') || root;
-    dash.classList.toggle('dash-searching', Boolean(term));
-    let apps = 0, boards = 0, shownBoards = 0;
-    for (const section of dash.querySelectorAll('[data-dashboard-section]')) {
-      const kind = section.dataset.dashboardSection;
-      let count = 0;
+    const dashboard = input.closest('.aps-overview') || root;
+    dashboard.classList.toggle('dash-searching', Boolean(term));
+
+    const section = dashboard.querySelector('[data-dashboard-section="boards"]');
+    let boards = 0;
+    let shownBoards = 0;
+
+    if (section) {
       for (const item of section.querySelectorAll('[data-dashboard-item]')) {
-        let show = matchesQuery(item.dataset.dashboardText, term);
-        if (kind === 'boards') {
-          // Board rows only appear while searching, capped to keep the page light.
-          show = Boolean(term) && show;
-          if (show) {boards++; if (shownBoards >= boardLimit) show = false; else shownBoards++;}
-        } else if (show) apps++;
-        if (item.hidden === show) item.hidden = !show;
-        if (show) count++;
+        const matches = Boolean(term) && matchesQuery(item.dataset.dashboardText, term);
+        if (matches) boards++;
+
+        const show = matches && shownBoards < boardLimit;
+        if (show) shownBoards++;
+        if (item.hidden !== !show) item.hidden = !show;
       }
-      if (kind === 'boards') {
-        const visible = Boolean(term);
-        if (section.hidden === visible) section.hidden = !visible;
-      }
+
+      section.hidden = !Boolean(term);
       const none = section.querySelector('[data-dashboard-none]');
-      const empty = !count && Boolean(term);
-      if (none && none.hidden === empty) none.hidden = !empty;
+      if (none) none.hidden = !(Boolean(term) && boards === 0);
     }
-    const status = dash.querySelector('[data-dashboard-status]');
-    const text = term ? apps + (apps === 1 ? ' app' : ' apps') + ' and ' + boards + (boards === 1 ? ' board' : ' boards') + ' match “' + term + '”' + (boards > shownBoards ? ' · showing the first ' + shownBoards + ' boards' : '') + '.' : '';
-    if (status && status.textContent !== text) status.textContent = text;
+
+    const status = dashboard.querySelector('[data-dashboard-status]');
+    const count = boards === 1 ? '1 board matches' : boards + ' boards match';
+    const message = term
+      ? count + ' “' + term + '”' +
+        (boards > shownBoards ? ' · showing the first ' + shownBoards + ' boards' : '') + '.'
+      : '';
+    if (status && status.textContent !== message) status.textContent = message;
   }
+
   host.addEventListener('input', (event) => {
     if (!event.target.matches?.('[data-dashboard-search]')) return;
     query = event.target.value;
     apply(host);
   });
+
   host.addEventListener('keydown', (event) => {
     const input = event.target.closest?.('[data-dashboard-search]');
-    if (input) {
-      if (event.key === 'Escape' && input.value) {event.preventDefault();input.value = '';query = '';apply(host);}
-      if (event.key === 'Enter' && query.trim()) {
-        const first = host.querySelector('.aps-overview [data-dashboard-item]:not([hidden])');
-        if (first) {event.preventDefault();first.click();}
+    if (!input) return;
+
+    if (event.key === 'Escape' && input.value) {
+      event.preventDefault();
+      input.value = '';
+      query = '';
+      apply(host);
+    }
+
+    if (event.key === 'Enter' && query.trim()) {
+      const first = host.querySelector(
+        '.aps-overview [data-dashboard-section="boards"] [data-dashboard-item]:not([hidden])'
+      );
+      if (first) {
+        event.preventDefault();
+        first.click();
       }
     }
   });
-  // "/" focuses the dashboard search unless the user is typing somewhere. Listen on
-  // the document: with nothing focused, keys are dispatched to <body>, outside host.
+
+  // "/" focuses the dashboard board search unless the user is typing somewhere.
   document.addEventListener('keydown', (event) => {
     if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
     if (event.target.closest?.('input, textarea, select, [contenteditable="true"], dialog[open], [role="dialog"]')) return;
+
     const search = host.querySelector('[data-dashboard-search]');
-    if (search && search.offsetParent !== null) {event.preventDefault();search.focus();}
+    if (search && search.offsetParent !== null) {
+      event.preventDefault();
+      search.focus();
+    }
   });
+
   // Keep the query across dashboard re-renders (refresh, catalog updates).
   const observer = new MutationObserver(() => {
     const input = host.querySelector('[data-dashboard-search]');

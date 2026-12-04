@@ -1,8 +1,8 @@
 /**
  * CP-SHELL-02 browser acceptance:
  *  - Dashboard: the real overview()/boardCard() renderers from frontend/app.js with
- *    the real CSS bundle and shell-navigation.js; search order, app tiles, live
- *    search across apps and every board, Enter/Escape and "/" shortcut.
+ *    the real CSS bundle and shell-navigation.js; one sidebar-owned application
+ *    selector, board-only search, Enter/Escape and "/" shortcut.
  *  - Splash: the real #apsyntra-init markup from index.html and
  *    initialization-core.css; logo animates, reduced motion is still.
  */
@@ -22,20 +22,15 @@ const slice=(from,to)=>app.slice(app.indexOf(from),app.indexOf(to,app.indexOf(fr
 const view=slice('function overviewBoardPreview(','function boardsPage(){');
 const card=slice('function boardCard(board,index){','function empty(');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-const glyph=d=>'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
-const apps=['TimeTracker','Fund Tracker','FuelTrack+','TradeLink','Paseo de Lomboy','TalkBox','Tool Traceability','Order Intake','Employee Evaluation','Task Traceability']
- .map((label,i)=>({label,href:'#/'+label.toLowerCase().replace(/[^a-z]+/g,'-'),icon:['clock','fund','fuel','trade','map','chat','tool','order','eval','task'][i]}));
 const boards=['Foreign Exchange Rate (FOREX)','Employee Directory','Biometrics Time Log','Inventory Material Requests','System Validated Time Logs','TimeTracker',
  ...Array.from({length:60},(_,i)=>'Fuel request batch '+(i+1)),'Vendor onboarding','Señagan site visits']
  .map((name,i)=>({id:'b'+i,name,item_count:(i*37)%3000,updated_at:'2026-11-2'+(i%9)+'T08:00:00Z'}));
 const render=new Function('state','name','e','overviewIcon','boardCard','empty','signedCrmRoleLabel','signedCrmIdentityLabel','workspaceRelationLabel',
- 'TRADELINK_BOARD_ID','isStandaloneApplicationBoard','dashboardApplications','sidebarIcon','oiIcon',
+ 'TRADELINK_BOARD_ID','isStandaloneApplicationBoard',
  'boardCardActionState','BOARD_CARD_LIFECYCLE_ENABLED','trashBoardSelection','iconColor','publicBoardDescription','displayDate',
  card+view+'\nreturn overview();');
 const dashboard=render({boards,roleVerified:false,context:{profile:{platform_role:'employee'}}},()=> 'Lucky Ampalayohan',esc,overviewIcon,undefined,
- ()=>'<div>Empty</div>',()=> 'Workspace member',()=> 'member',()=> 'Workspace member','tl',()=>false,()=>apps,
- ()=>glyph('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12h8"/>'),()=>glyph('<path d="M8 4h8v4H8zM6 6H4v14h16V6h-2"/>'),
- ()=> 'VIEW',false,new Set(),i=>['','green','orange','pink','blue','violet'][i%6],()=> 'Track your team’s work and updates.',()=> 'Nov 29, 2026');
+ ()=>'<div>Empty</div>',()=> 'Workspace member',()=> 'member',()=> 'Workspace member','tl',()=>false,()=> 'VIEW',false,new Set(),i=>['','green','orange','pink','blue','violet'][i%6],()=> 'Track your team’s work and updates.',()=> 'Nov 29, 2026');
 const index=readFileSync(join(repo,'index.html'),'utf8');
 const splash=index.slice(index.indexOf('<div id="apsyntra-init"'),index.indexOf('<div id="app"></div>'));
 const pages={
@@ -51,12 +46,11 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+server.address().port;
 let browser;
 try{
- browser=await chromium.launch({headless:true,chromiumSandbox:true,executablePath:chromium.executablePath()});
+ browser=await chromium.launch({headless:true,chromiumSandbox:true,executablePath:process.env.CHROME_BIN||chromium.executablePath()});
  const page=await browser.newPage({viewport:{width:1440,height:1000}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(origin+'/');
  const search=page.locator('#dashboard-search');
- const visibleApps=()=>page.$$eval('.dash-app',els=>els.filter(el=>el.offsetParent).map(el=>el.textContent.trim()));
  const visibleBoards=()=>page.$$eval('.dash-board-row',els=>els.filter(el=>el.offsetParent).map(el=>el.querySelector('.dash-board-name').textContent));
  // CP-SHELL-04: centred Montserrat welcome with the first name and no wave.
  const welcome=page.locator('#overview-title');
@@ -72,43 +66,45 @@ try{
  assert.equal(await page.locator('#dashboard-search[data-aps-search-native]').count(),1);
  assert.equal(await page.locator('.dash-search :is(.aps-search-field,.aps-search-mark)').count(),0,'no second search icon');
  assert.equal(await page.locator('main .aps-search-field').count(),0,'search decorator is active but skips the dashboard field');
- // Layout: search first, then apps, then stats, then the board preview.
- const tops=await page.$$eval('.dash-search,.dash-apps,.overview-stat-grid,.overview-board-section',els=>els.map(el=>Math.round(el.getBoundingClientRect().top)));
+ // Layout: one board search, then workspace stats, then the board preview.
+ const tops=await page.$$eval('.dash-search,.overview-stat-grid,.overview-board-section',els=>els.map(el=>Math.round(el.getBoundingClientRect().top)));
  assert.deepEqual(tops,[...tops].sort((a,b)=>a-b));
- assert.equal((await visibleApps()).length,10);
+ assert.equal(await page.locator('.dash-apps,.dash-app-grid,.dash-app').count(),0,'overview has no duplicate application selector');
  assert.deepEqual(await visibleBoards(),[],'board rows only appear while searching');
- assert.equal(await page.getByLabel('Search apps and boards').count(),1);
+ assert.equal(await page.getByLabel('Search boards').count(),1);
  if(shots)await page.screenshot({path:shots+'/dashboard.png',fullPage:true});
- // "/" focuses search; typing filters apps and searches every board (not only the preview).
+ // "/" focuses the single dashboard board search.
  await page.keyboard.press('/');
  assert.equal(await page.evaluate(()=>document.activeElement?.id),'dashboard-search');
  await page.keyboard.type('time');
- assert.deepEqual(await visibleApps(),['TimeTracker']);
  assert.deepEqual(await visibleBoards(),['Biometrics Time Log','System Validated Time Logs','TimeTracker']);
  assert.equal(await page.locator('.overview-stat-grid').isVisible(),false);
  assert.equal(await page.locator('.overview-board-section').isVisible(),false);
- assert.match(await page.locator('[data-dashboard-status]').innerText(),/1 app and 3 boards match “time”/);
+ assert.match(await page.locator('[data-dashboard-status]').innerText(),/3 boards match “time”/);
  if(shots)await page.screenshot({path:shots+'/dashboard-search.png'});
  await search.fill('senagan');
  assert.deepEqual(await visibleBoards(),['Señagan site visits'],'accent-insensitive');
- assert.equal(await page.locator('.dash-apps [data-dashboard-none]').isVisible(),true);
+ assert.equal(await page.locator('[data-dashboard-section="boards"] [data-dashboard-none]').isVisible(),false);
  await search.fill('fuel');
- assert.deepEqual(await visibleApps(),['FuelTrack+']);
  assert.equal((await visibleBoards()).length,40,'board results are capped');
  assert.match(await page.locator('[data-dashboard-status]').innerText(),/60 boards match .* showing the first 40 boards/);
  await search.press('Escape');
  assert.equal(await search.inputValue(),'');
  assert.equal(await page.locator('.overview-board-section').isVisible(),true);
- await search.fill('trade');await search.press('Enter');
- assert.equal(await page.evaluate(()=>location.hash),'#/tradelink');
- // A re-render keeps the query.
+ await search.fill('vendor');await search.press('Enter');
+ assert.equal(await page.evaluate(()=>location.hash),'#/boards/b66');
+ // A re-render keeps the board query and its matching board result.
  await page.evaluate(()=>{const host=document.querySelector('.main-content');host.innerHTML=host.innerHTML;});
- await page.waitForFunction(()=>document.querySelector('#dashboard-search')?.value==='trade');
- assert.deepEqual(await visibleApps(),['TradeLink']);
+ await page.waitForFunction(()=>document.querySelector('#dashboard-search')?.value==='vendor');
+ assert.deepEqual(await visibleBoards(),['Vendor onboarding']);
  await page.setViewportSize({width:390,height:844});
  await search.fill('');
- assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'no horizontal overflow on phones');
- if(shots)await page.screenshot({path:shots+'/dashboard-mobile.png',fullPage:true});
+ for(const theme of ['light','dark']){
+  await page.evaluate(value=>{document.documentElement.dataset.apsMondayTheme=value;},theme);
+  assert.equal(await page.locator('#dashboard-search').isVisible(),true,theme+' theme keeps board search visible');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,theme+' theme has no horizontal overflow');
+ }
+ await page.evaluate(()=>{document.documentElement.dataset.apsMondayTheme='light';});
  // Splash: logo, wordmark and phase text; the logo animates; reduced motion is still.
  await page.setViewportSize({width:1440,height:900});
  await page.goto(origin+'/splash');
@@ -124,7 +120,7 @@ try{
  assert.deepEqual(await reduced.evaluate(()=>document.getAnimations().map(a=>a.animationName)),[]);
  await reduced.close();
  assert.deepEqual(errors,[]);
- console.log('PASS: centred Montserrat welcome (no wave), single-icon dashboard search, search-first layout, app tiles, live app+board search (accent-insensitive, capped, Enter, Escape, "/", survives re-render), mobile fit; logo splash animation and reduced motion');
+ console.log('PASS: centred Montserrat welcome (no wave), single-icon board search, sidebar-owned application selector, board-only search (accent-insensitive, capped, Enter, Escape, "/", survives re-render), mobile light/dark fit; logo splash animation and reduced motion');
 }finally{
  try{await browser?.close();}finally{await new Promise(r=>server.close(r));}
 }
