@@ -262,6 +262,18 @@ try {
       "The existing progress update workflow remains functional.",
     );
 
+    await page.locator("#ic-request-close-outcome").selectOption("Resolved");
+    await page
+      .locator("#ic-request-close-summary")
+      .fill("Request closure after the acceptance workflow is complete.");
+    await page.getByRole("button", { name: "Request closure" }).click();
+    assert.ok(
+      (await container.locator(".ic-activity-timeline").innerText()).includes(
+        "Closure requested",
+      ),
+      "The existing request-closure action appears in the activity timeline.",
+    );
+
     await page.locator("#ic-close-outcome").selectOption("Resolved");
     await page
       .locator("#ic-close-summary")
@@ -307,6 +319,24 @@ try {
     assert.ok(
       await page.locator("#ic-reply-body").isVisible(),
       "The reply composer returns after reopening.",
+    );
+
+    await page
+      .locator("#ic-transfer-department")
+      .selectOption("Engineering & Technical Services");
+    await page.locator("#ic-transfer-owner").selectOption("demo-2");
+    await page.getByRole("button", { name: "Transfer thread" }).click();
+    assert.ok(
+      (await container.locator(".ic-thread-detail-summary").innerText()).includes(
+        "Engineering & Technical Services",
+      ),
+      "The existing department-transfer action updates the owning workspace.",
+    );
+    assert.ok(
+      (await container.locator(".ic-activity-timeline").innerText()).includes(
+        "Transferred",
+      ),
+      "The transfer event is retained in the activity timeline.",
     );
 
     const layout = await container.evaluate((root) => {
