@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { LucideIcon } from '../components/ui/LucideIcon';
 import {
   backendAdminEnabled, sharedSupabaseAdminEnabled,
   backendAdminFetch, storeAdminToken,
@@ -71,7 +72,7 @@ export function StagingAdminLoginPage() {
           </div>
 
           <div className="demo-banner pdl-admin-signin-notice" role="note">
-            <span className="pdl-admin-signin-notice-icon" aria-hidden="true">i</span>
+            <span className="pdl-admin-signin-notice-icon" aria-hidden="true"><LucideIcon name="info" size={14} /></span>
             <div>{sharedSupabaseAdminEnabled
               ? 'Only authorized Paseo administrators can manage reservations.'
               : 'This account is for testing only, not live venue management.'}</div>
@@ -80,13 +81,7 @@ export function StagingAdminLoginPage() {
 
         <div className="pdl-admin-signin-card">
           <header className="pdl-admin-signin-card-heading">
-            <div className="pdl-admin-signin-card-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none">
-                <rect x="4" y="10" width="16" height="11" rx="3" stroke="currentColor" strokeWidth="1.8" />
-                <path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-                <circle cx="12" cy="15.5" r="1.5" fill="currentColor" />
-              </svg>
-            </div>
+            <div className="pdl-admin-signin-card-icon" aria-hidden="true"><LucideIcon name="lock" size={22} /></div>
             <span className="pdl-admin-signin-card-kicker">ADMINISTRATOR PORTAL</span>
             <h2>Welcome back.</h2>
             <p>Enter your existing administrator credentials to continue.</p>
@@ -99,10 +94,7 @@ export function StagingAdminLoginPage() {
             <div className="pdl-admin-signin-field">
               <label htmlFor="staging-admin-user">{sharedSupabaseAdminEnabled ? 'Administrator email' : 'Administrator username'}</label>
               <div className="pdl-admin-signin-input">
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <circle cx="12" cy="8" r="3.5" stroke="currentColor" strokeWidth="1.8" />
-                  <path d="M5.5 20c.2-4.1 2.5-6.5 6.5-6.5s6.3 2.4 6.5 6.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-                </svg>
+                <LucideIcon name="user" size={18} />
                 <input id="staging-admin-user" type={sharedSupabaseAdminEnabled ? 'email' : 'text'}
                   autoComplete="username" value={username} required
                   onChange={(event) => setUsername(event.target.value)} />
@@ -111,10 +103,7 @@ export function StagingAdminLoginPage() {
             <div className="pdl-admin-signin-field">
               <label htmlFor="staging-admin-password">Administrator password</label>
               <div className="pdl-admin-signin-input pdl-admin-signin-password">
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <circle cx="8" cy="15" r="4" stroke="currentColor" strokeWidth="1.8" />
-                  <path d="m11.1 12 7-7 2 2-2 2 1.6 1.6-2.1 2.1-1.6-1.6-2 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
+                <LucideIcon name="key" size={18} />
                 <input id="staging-admin-password" type={passwordVisible ? 'text' : 'password'}
                   autoComplete="current-password" value={password} required
                   onChange={(event) => setPassword(event.target.value)} />
@@ -131,13 +120,13 @@ export function StagingAdminLoginPage() {
               disabled={busy || !username || !password} type="submit">
               {busy && <span className="pdl-admin-signin-spinner" aria-hidden="true" />}
               <span>{busy ? 'Signing in…' : sharedSupabaseAdminEnabled ? 'Sign in to administrator dashboard' : 'Sign in to test workspace'}</span>
-              {!busy && <span aria-hidden="true">↗</span>}
+              {!busy && <LucideIcon name="arrow-up-right" size={14} />}
             </button>
           </form>
           <div className="pdl-admin-signin-card-footer">
             <span>PUBLIC ACCESS</span>
             <Link className="text-link pdl-admin-signin-return" to="/book">
-              <span aria-hidden="true">←</span> Return to public booking
+              <LucideIcon name="arrow-left" size={14} /> Return to public booking
             </Link>
           </div>
         </div>
