@@ -1,5 +1,5 @@
 .ee-app{--ee-bg:#fff;--ee-card:#f8fafc;--ee-line:#dce2e9;--ee-text:#18212b;--ee-muted:#526171;background:var(--ee-bg);color:var(--ee-text);padding:16px;min-width:0;font:inherit}
-[data-theme="dark"] .ee-app,.dark .ee-app,.ee-app[data-theme="dark"]{--ee-bg:#080b0d;--ee-card:#101518;--ee-line:#30383d;--ee-text:#e3e7eb;--ee-muted:#a2abb5;color-scheme:dark}
+html[data-aps-monday-theme="dark"] .ee-app,[data-theme="dark"] .ee-app,.dark .ee-app,.ee-app[data-theme="dark"]{--ee-bg:#080b0d;--ee-card:#101518;--ee-line:#30383d;--ee-text:#e3e7eb;--ee-muted:#a2abb5;color-scheme:dark}
 .ee-app *{box-sizing:border-box}.ee-app [hidden]{display:none!important}.ee-app h1,.ee-app h2,.ee-app p{margin:0;overflow-wrap:anywhere}.ee-app h1{font-size:1.45rem}.ee-app h2{font-size:1rem}.ee-app p{color:var(--ee-muted);line-height:1.5;font-size:.88rem}.ee-header,.ee-pages{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.ee-header{margin-bottom:12px}.ee-app [data-ee-status]{margin-bottom:12px}
 .ee-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}.ee-panel,.ee-metric,.ee-card{background:var(--ee-card);border:1px solid var(--ee-line);border-radius:12px;padding:14px;min-width:0}.ee-metric{display:grid;gap:6px}.ee-metric span{font-size:.76rem;color:var(--ee-muted)}.ee-metric strong{font-size:1.5rem;font-variant-numeric:tabular-nums}.ee-panel{margin:12px 0;display:grid;gap:8px}.ee-chips{display:flex;flex-wrap:wrap;gap:8px}.ee-chips span{border:1px solid var(--ee-line);border-radius:20px;padding:5px 10px;font-size:.8rem}
 .ee-filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;margin:12px 0}.ee-app label{display:grid;gap:6px;color:var(--ee-muted);font-size:.85rem;min-width:0}.ee-app button,.ee-app input,.ee-app select{font:inherit;color:var(--ee-text);background:var(--ee-bg);border:1px solid var(--ee-line);border-radius:8px;padding:10px;min-width:0;max-width:100%}.ee-app button{cursor:pointer;min-height:40px}.ee-app button:disabled{opacity:.5;cursor:default}.ee-app :is(button,input,select,summary):focus-visible{outline:2px solid #2563eb;outline-offset:2px}.ee-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:10px 0}.ee-card{display:grid;gap:8px;align-content:start;overflow-wrap:anywhere}.ee-person{display:flex;align-items:center;gap:10px}.ee-person-name{min-width:0}.ee-avatar{display:grid;place-items:center;width:42px;height:42px;flex-shrink:0;border-radius:50%;background:#dbeafe;color:#1e40af;font-weight:600}.ee-history{border-top:1px solid var(--ee-line);padding:8px 0}.ee-app summary{cursor:pointer;color:var(--ee-text)}
@@ -19,7 +19,7 @@
 
 /* CP-EE-UI-01: reference dashboard, scoped to Employee Evaluation. */
 .ee-app{--ee-surface:#fff;--ee-accent:#2563eb;--ee-soft:#eff6ff;background:#f8f9fb;padding:24px}
-[data-theme="dark"] .ee-app,.dark .ee-app,.ee-app[data-theme="dark"]{--ee-surface:#101518;--ee-accent:#4778e8;--ee-soft:#17263d;background:var(--ee-bg)}
+html[data-aps-monday-theme="dark"] .ee-app,[data-theme="dark"] .ee-app,.dark .ee-app,.ee-app[data-theme="dark"]{--ee-surface:#101518;--ee-accent:#4778e8;--ee-soft:#17263d;background:var(--ee-bg)}
 .ee-app .ee-card,.ee-app .ee-panel,.ee-app .ee-metric{background:var(--ee-surface);padding:18px}
 .ee-app .ee-metrics{grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:12px}
 .ee-app .ee-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px}
@@ -41,10 +41,28 @@
 .ee-app .ee-reference-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
 .ee-app .ee-supervisor-card{text-align:center;justify-items:center}
 .ee-app .ee-supervisor-card .ee-primary{width:100%}
-[data-theme="dark"] .ee-app .ee-department-chip,.dark .ee-app .ee-department-chip,.ee-app[data-theme="dark"] .ee-department-chip{background:#243244;color:#dbeafe}
+html[data-aps-monday-theme="dark"] .ee-app .ee-department-chip,[data-theme="dark"] .ee-app .ee-department-chip,.dark .ee-app .ee-department-chip,.ee-app[data-theme="dark"] .ee-department-chip{background:#243244;color:#dbeafe}
 @media(max-width:650px){.ee-app{padding:12px}.ee-app .ee-reference-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.ee-app .ee-card,.ee-app .ee-panel,.ee-app .ee-metric{padding:12px}}
 
 /* CP-EE-UI-01A: let the CRM topbar fit the mounted evaluation route.
    The existing mobile shell still hides its desktop topbar. */
 .main:has(#employee-evaluation-native-host .ee-app) .topbar{height:auto;flex-wrap:wrap}
 .main:has(#employee-evaluation-native-host .ee-app) .topbar .top-actions{flex-wrap:wrap;flex:1 1 auto}
+
+/* CP-EE-UI-01A.1 — reference toolbar and current-period filter states. */
+.ee-app .ee-reference-toolbar,.ee-app .ee-filters{display:flex;flex-wrap:wrap;align-items:end;gap:10px;padding:12px;background:var(--ee-surface);border:1px solid var(--ee-line);border-radius:12px;margin:12px 0}
+.ee-app .ee-reference-toolbar input,.ee-app .ee-filters label:first-child{flex:1 1 220px;min-width:0}
+.ee-app .ee-filters label{flex:0 1 200px}
+.ee-app .ee-status-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.ee-app .ee-status-tabs button[aria-pressed="true"]{background:#2563eb;color:#fff;border-color:#2563eb}
+.ee-app [data-ee-reference] .ee-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr))}
+.ee-app .ee-score-strip[data-rated="true"]{border-left:3px solid var(--ee-accent)}
+.ee-app [data-ee-period][data-window="Open"]{background:#ecfdf5;border-color:#bbf7d0;color:#166534}
+.ee-app [data-ee-period][data-window="Closed"]{background:#fff7ed;border-color:#fed7aa}
+html[data-aps-monday-theme="dark"] .ee-app [data-ee-period][data-window="Open"]{background:#102a21;border-color:#235c43;color:#bbf7d0}
+html[data-aps-monday-theme="dark"] .ee-app [data-ee-period][data-window="Closed"]{background:#302317;border-color:#694421}
+.ee-app [data-ee-period] .ee-period-configure{grid-row:1;grid-column:2;justify-self:end}
+.ee-app [data-ee-period] p{grid-column:1/-1}
+.ee-app .ee-card .ee-primary{width:100%;justify-self:stretch}
+.ee-app [data-ee-tabs]{gap:8px;flex-wrap:wrap}
+@media(max-width:480px){.ee-app .ee-filters label{flex:1 1 100%}.ee-app [data-ee-period] .ee-period-configure{grid-row:auto;grid-column:1;justify-self:start}}

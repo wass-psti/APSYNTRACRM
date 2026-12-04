@@ -224,3 +224,20 @@ test('reference supervisor views use only authorized active employees and actual
  assert.equal(latestCompleted([record,v3],'leadership-v3').score.score,4.5);
  assert.equal(latestCompleted([{...v3,status:'Draft'}],'leadership-v3'),null);
 });
+
+
+test('team status is current-period, framework-specific, recognized and completion-only',async()=>{
+ const {currentPeriodCompleted,matchesEvaluationStatus}=await import('../apps/EmployeeEvaluation/domain/reference-views.js');
+ const current={...record,employee_id:second.id,period:'current',framework_key:'staff-v3',criteria_version:'v3-source-catalog-2',scoring_model:'unweighted-v3'};
+ const snapshot={settings:{active_period:'current'},evaluations:[current]};
+ assert.equal(currentPeriodCompleted(snapshot,second.id,'staff-v3').score.score,4.5);
+ assert.equal(matchesEvaluationStatus(snapshot,second.id,'staff-v3','all'),true);
+ assert.equal(matchesEvaluationStatus(snapshot,second.id,'staff-v3','evaluated'),true);
+ assert.equal(matchesEvaluationStatus(snapshot,second.id,'staff-v3','pending'),false);
+ for(const changed of [{status:'Draft'},{status:'Returned'},{period:'prior'},{framework_key:'leadership-v3'},{scoring_model:'unknown'},{overall_score:null},{employee_id:'other'}]){
+  const candidate={...snapshot,evaluations:[{...current,...changed}]};
+  assert.equal(matchesEvaluationStatus(candidate,second.id,'staff-v3','pending'),true);
+  assert.equal(matchesEvaluationStatus(candidate,second.id,'staff-v3','evaluated'),false);
+ }
+ assert.equal(currentPeriodCompleted({...snapshot,settings:null},second.id,'staff-v3'),null);
+});

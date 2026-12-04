@@ -1,4 +1,4 @@
-import {visibleSupervisors,visibleTeam,latestCompleted} from '../domain/reference-views.js';
+import {visibleSupervisors,visibleTeam,latestCompleted,currentPeriodCompleted,matchesEvaluationStatus} from '../domain/reference-views.js';
 import {oiIcon} from '../../../order-intake-icons.js';
 import {departmentFilterValue,departmentFilterId,departmentKey,departmentLabel,directoryMetrics,employeeHistory,filterEmployees,initials} from '../domain/directory.js';
 import {showPersonnelEditor} from './personnel-editor.js';
@@ -16,13 +16,13 @@ export function mountEmployeeEvaluation(container,repository){
   const root=doc.createElement('section');
   root.className='ee-app';
   // Static markup only. All employee values are inserted with textContent.
-  root.innerHTML='<header class="ee-header"><div><h1>Employee Evaluations</h1><p>Employee directory and evaluation history</p></div><div class="ee-editor-actions"><button type="button" data-ee-personnel hidden>Personnel &amp; departments</button><button type="button" data-ee-add hidden>Add employee</button><button type="button" data-ee-refresh>Refresh</button></div></header><p role="status" data-ee-status></p><p aria-live="polite" data-ee-write-status></p><nav class="ee-editor-actions" data-ee-tabs hidden aria-label="Employee Evaluation views"><button type="button" data-ee-tab-directory aria-pressed="true">Employee Directory</button><button type="button" data-ee-tab-configuration aria-pressed="false">Configuration</button><button type="button" data-ee-gm hidden>GM</button><button type="button" data-ee-supervisor hidden>Supervisor</button></nav><div data-ee-body hidden><section class="ee-panel" data-ee-editor hidden></section><section data-ee-reference hidden></section><div data-ee-directory><div class="ee-metrics" data-ee-metrics></div><section class="ee-panel" data-ee-period></section><section class="ee-panel" data-ee-departments></section><section class="ee-panel" data-ee-own hidden></section><div class="ee-filters"><label>Search employees<input type="search" data-ee-search placeholder="Name, directory identifier or position"></label><label>Department<select data-ee-department><option value="">All departments</option></select></label><label data-ee-status-filter hidden>Directory status<select data-ee-filter-status><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All records</option></select></label></div><p data-ee-count></p><div class="ee-grid" data-ee-grid></div><nav class="ee-pages" aria-label="Employee directory pages"><button type="button" data-ee-prev>Previous</button><span data-ee-page></span><button type="button" data-ee-next>Next</button></nav></div><section data-ee-configuration hidden></section></div>';
+  root.innerHTML='<header class="ee-header"><div><h1>Employee Evaluations</h1><p>Employee directory and evaluation history</p></div><div class="ee-editor-actions"><button type="button" data-ee-personnel hidden>Personnel &amp; departments</button><button type="button" data-ee-add hidden>Add employee</button><button type="button" data-ee-refresh>Refresh</button></div></header><p role="status" data-ee-status></p><p aria-live="polite" data-ee-write-status></p><nav class="ee-editor-actions" data-ee-tabs hidden aria-label="Employee Evaluation views"><button type="button" data-ee-tab-directory aria-pressed="true">Employee Directory</button><button type="button" data-ee-tab-configuration aria-pressed="false">Configuration</button><button type="button" data-ee-gm hidden>GM</button><button type="button" data-ee-supervisor hidden>Supervisor</button></nav><div data-ee-body hidden><section class="ee-panel" data-ee-editor hidden></section><section data-ee-reference hidden></section><div data-ee-directory><div class="ee-metrics" data-ee-metrics></div><section class="ee-panel" data-ee-period></section><section class="ee-panel" data-ee-departments></section><section class="ee-panel" data-ee-own hidden></section><div class="ee-filters"><label>Search employees<input type="search" data-ee-search placeholder="Name, directory identifier or position"></label><label>Department<select data-ee-department><option value="">All departments</option></select></label><label data-ee-status-filter hidden>Directory status<select data-ee-filter-status><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All records</option></select></label></div><div class="ee-status-tabs" data-ee-team-status hidden aria-label="Team evaluation status"></div><p data-ee-count></p><div class="ee-grid" data-ee-grid></div><nav class="ee-pages" aria-label="Employee directory pages"><button type="button" data-ee-prev>Previous</button><span data-ee-page></span><button type="button" data-ee-next>Next</button></nav></div><section data-ee-configuration hidden></section></div>';
   container.replaceChildren(root);
   const find=key=>root.querySelector('[data-ee-'+key+']');
   const add=(parent,tag,value,className='')=>{
     const node=doc.createElement(tag);node.textContent=String(value??'');node.className=className;parent.append(node);return node;
   };
-  let snapshot=null,disposed=false,serial=0,page=0,saving=false,editorSerial=0,selectedView='directory',teamId=null;
+  let snapshot=null,disposed=false,serial=0,page=0,saving=false,editorSerial=0,selectedView='directory',teamId=null,teamStatus='all';
   function closeEditor(){editorSerial++;find('editor').replaceChildren();find('editor').hidden=true;}
   function openEditor(employee=null){
     if(saving||snapshot?.scope!=='management')return;
@@ -88,6 +88,18 @@ export function mountEmployeeEvaluation(container,repository){
     find('tab-configuration').setAttribute('aria-pressed', String(config));
     if (config) showEvaluationConfiguration(find('configuration'), snapshot, savePeriod);
   }
+  function addStatusFilters(parent,selected,onChange){
+    const controls=add(parent,'div','','ee-status-tabs');
+    controls.setAttribute('role','group');controls.setAttribute('aria-label','Evaluation status');
+    for(const [value,label] of [['all','All'],['pending','Pending'],['evaluated','Evaluated']]){
+      const button=add(controls,'button',label);button.type='button';
+      button.setAttribute('aria-pressed',String(value===selected));
+      button.addEventListener('click',()=>{
+        for(const item of controls.children)item.setAttribute('aria-pressed',String(item===button));
+        onChange(value);
+      });
+    }
+  }
   function renderReferenceView(){
     const area=find('reference');area.replaceChildren();
     if(snapshot?.scope!=='management')return;
@@ -104,7 +116,7 @@ export function mountEmployeeEvaluation(container,repository){
     if(gm||selected){
       const metrics=add(area,'div','','ee-metrics ee-reference-metrics');
       const framework=gm?'leadership-v3':'staff-v3';
-      const results=rows.map(row=>latestCompleted(employeeHistory(snapshot,row.id).filter(record=>record.period===snapshot.settings?.active_period),framework)).filter(Boolean);
+      const results=rows.map(row=>currentPeriodCompleted(snapshot,row.id,framework)).filter(Boolean);
       const versions=new Set(results.map(result=>result.score.criteriaVersion));
       const average=results.length&&versions.size===1?(results.reduce((sum,result)=>sum+result.score.score,0)/results.length).toFixed(2):'—';
       for(const [label,value] of [[gm?'Supervisors':'Team',rows.length],['Evaluated',results.length],['Pending',rows.length-results.length],['Avg score',average]]){
@@ -112,15 +124,18 @@ export function mountEmployeeEvaluation(container,repository){
       }
       add(area,'p','Current period · '+(snapshot.settings?.active_period??'Not configured')+' · '+(gm?'Leadership V3':'Staff V3'));
     }
-    const search=add(area,'input','');search.type='search';search.placeholder=gm?'Search supervisors…':'Search team…';search.setAttribute('aria-label',search.placeholder);
+    const tools=add(area,'div','','ee-reference-toolbar');
+    const search=add(tools,'input','');search.type='search';search.placeholder=gm||!selected?'Search supervisors…':'Search team…';search.setAttribute('aria-label',search.placeholder);
+    let status='all';
+    if(selected&&!gm)addStatusFilters(tools,status,value=>{status=value;draw();});
     const grid=add(area,'div','','ee-grid');
     function draw(){
       grid.replaceChildren();
-      const matching=rows.filter(row=>[row.name,departmentLabel(row.department)].some(value=>value.toLowerCase().includes(search.value.trim().toLowerCase())));
+      const matching=rows.filter(row=>[row.name,departmentLabel(row.department)].some(value=>value.toLowerCase().includes(search.value.trim().toLowerCase()))&&(!selected||gm||matchesEvaluationStatus(snapshot,row.id,'staff-v3',status)));
       if(!matching.length)add(grid,'p','No matching '+(selected?'team members.':'supervisors.'));
       for(const employee of matching){
         if(gm||selected){renderEmployeeCard(grid,employee,gm?'leadership-v3':'staff-v3');continue;}
-        const card=add(grid,'article','','ee-card ee-supervisor-card');
+        const card=add(grid,'article','','ee-card ee-supervisor-card');card.dataset.department=departmentKey(employee.department)??'unassigned';
         add(card,'span',initials(employee.name),'ee-avatar');
         add(card,'h2',employee.name);add(card,'span',departmentLabel(employee.department),'ee-department-chip');
         add(card,'p',visibleTeam(snapshot,employee.id).length+' team members');
@@ -224,10 +239,11 @@ export function mountEmployeeEvaluation(container,repository){
     add(card,'p','Supervisor: '+(supervisor?.name||(employee.supervisor_id?'Not in current view':'Unassigned')));
     if(snapshot.scope==='management'){const edit=add(card,'button','Edit employee');edit.type='button';edit.addEventListener('click',()=>openEditor(employee));}
     const rows=employeeHistory(snapshot,employee.id);
-    const latest=latestCompleted(rows,frameworkKey);
+    const latest=frameworkKey?currentPeriodCompleted(snapshot,employee.id,frameworkKey):latestCompleted(rows);
     const score=add(card,'div','','ee-score-strip');
     add(score,'strong',latest?latest.score.score.toFixed(2):'Not rated');
-    add(score,'span',latest?latest.score.label+' · '+latest.row.period:'No completed evaluation');
+    add(score,'span',latest?latest.score.label+' · '+latest.row.period:frameworkKey?'No completed current-period evaluation':'No completed evaluation');
+    if(latest)score.dataset.rated='true';
     if(frameworkKey==='leadership-v3')add(card,'p',visibleTeam(snapshot,employee.id).length+' team members');
     const eligible=eligibleEvaluationTarget(snapshot,employee);
     const current=rows.find(row=>row.period===snapshot.settings?.active_period);
@@ -277,13 +293,13 @@ export function mountEmployeeEvaluation(container,repository){
   }
   function renderDirectory(){
     if(!snapshot)return;
-    const rows=filterEmployees(snapshot,find('search').value,departmentFilterId(find('department').value),find('filter-status').value);
+    const rows=filterEmployees(snapshot,find('search').value,departmentFilterId(find('department').value),find('filter-status').value).filter(row=>snapshot.scope!=='team'||matchesEvaluationStatus(snapshot,row.id,'staff-v3',teamStatus));
     const pages=Math.max(1,Math.ceil(rows.length/PAGE_SIZE));
     page=Math.min(page,pages-1);
     const grid=find('grid');grid.replaceChildren();
     find('count').textContent=rows.length+' matching employee'+(rows.length===1?'':'s');
     if(!rows.length)add(grid,'p','No matching employees.');
-    for(const employee of rows.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE))renderEmployeeCard(grid,employee);
+    for(const employee of rows.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE))renderEmployeeCard(grid,employee,snapshot.scope==='team'?'staff-v3':null);
     find('page').textContent='Page '+(page+1)+' of '+pages;
     find('prev').disabled=page===0;find('next').disabled=page>=pages-1;
   }
@@ -298,18 +314,19 @@ export function mountEmployeeEvaluation(container,repository){
     }
     const period=find('period');period.replaceChildren();
     period.dataset.window=snapshot.settings?.evaluation_window??'unknown';
-    add(period,'h2','Evaluation period');
+    const periodState=snapshot.settings?.evaluation_window;
+    add(period,'h2',periodState==='Open'?'Evaluations Open':periodState==='Grace Period'?'Evaluations in Grace Period':periodState==='Closed'?'Evaluations Closed':'Evaluation period');
     if(management){const configure=add(period,'button','Configure','ee-period-configure');configure.type='button';configure.addEventListener('click',()=>{if(!saving){selectedView='configuration';closeEditor();showView();}});}
     add(period,'p',snapshot.scope==='personal'?'Configuration is not included in the personal snapshot.':snapshot.settings?'Current period: '+snapshot.settings.active_period+' · '+snapshot.settings.evaluation_window:'No evaluation period configured.');
     add(period,'p','V3.0 evaluations use the configured period and server-authoritative scoring.');
     add(period,'p','Directory identifiers may be company employee codes or internal CRM UUIDs. Internal UUIDs are not company-issued employee codes.');
     const departments=find('departments');departments.replaceChildren();add(departments,'h2','Department distribution');
-    const summary=add(departments,'div','','ee-history');
-    add(summary,'h3','Historical departmental performance');
+    const summary=add(departments,'details','','ee-history');
+    add(summary,'summary','Historical departmental performance');
     const groups=performanceGroups(snapshot.evaluations);
     if(!groups.length)add(summary,'p','No completed evaluation scores available.');
     for(const group of groups)add(summary,'p',group.department+' · '+group.framework+' · '+group.version+' · '+group.average.toFixed(2)+' ('+group.count+' evaluations)');
-    const chips=add(departments,'div','','ee-chips');
+    const chips=add(departments,'div','','ee-chips');departments.insertBefore(chips,summary);
     const selector=find('department'),selection=selector.value;
     selector.replaceChildren();
     const all=add(selector,'option','All departments');all.value='';
@@ -323,6 +340,8 @@ export function mountEmployeeEvaluation(container,repository){
     if([...selector.options].some(option=>option.value===selection))selector.value=selection;
     const own=find('own');own.replaceChildren();own.hidden=snapshot.scope!=='team';
     if(snapshot.scope==='team'){add(own,'h2','Your personal evaluation history');renderEmployeeCard(own,snapshot.actor);}
+    const teamFilters=find('team-status');teamFilters.replaceChildren();teamFilters.hidden=snapshot.scope!=='team';
+    if(snapshot.scope==='team')addStatusFilters(teamFilters,teamStatus,value=>{teamStatus=value;page=0;renderDirectory();});
     renderDirectory();showView();find('body').hidden=false;
   }
   async function refresh(){

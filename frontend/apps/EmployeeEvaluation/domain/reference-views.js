@@ -15,3 +15,15 @@ export function latestCompleted(rows, framework=null) {
     .filter(({score})=>score.score!==null&&(!framework||score.framework===framework))
     .sort((a,b)=>Date.parse(b.row.created_at)-Date.parse(a.row.created_at)||String(a.row.id).localeCompare(String(b.row.id)))[0]??null;
 }
+
+// Completion is scoped to the configured period and assessment framework.
+export function currentPeriodCompleted(snapshot,employeeId,framework) {
+  const period=snapshot.settings?.active_period;
+  if(!period)return null;
+  return latestCompleted(snapshot.evaluations.filter(row=>row.employee_id===employeeId&&row.period===period),framework);
+}
+export function matchesEvaluationStatus(snapshot,employeeId,framework,status='all') {
+  if(status==='all')return true;
+  const completed=Boolean(currentPeriodCompleted(snapshot,employeeId,framework));
+  return status==='evaluated'?completed:status==='pending'?!completed:false;
+}
