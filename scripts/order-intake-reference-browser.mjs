@@ -19,6 +19,7 @@ const integrationFixture=fixture+
  "\nimport {nativeEditable,createOrderEditorSave} from '/frontend/order-intake-editor.js';"+
  "\nimport {historicalEditable} from '/frontend/order-intake-historical-editor.js';"+
  "\nimport {buildConfirmation} from '/frontend/order-intake-confirmation.js';"+
+ "\nimport {oiIcon,oiSubmitIcon} from '/frontend/order-intake-icons.js';"+
  `\nconst root=document.querySelector('#app');
  const auth={},db={},state={context:{workspace_id:row.workspace_id}};
  let modal=null,orderIntakeRoute=null,orderIntakeRecord=null,orderIntakeActionRun=0;
@@ -138,13 +139,17 @@ async function run(){
    await until(()=>page.evaluate('window.fixtureReady===true'),120);
    for(const theme of ['light','dark']){
     await page.evaluate('document.documentElement.setAttribute("data-aps-monday-theme",'+JSON.stringify(theme)+')');
-    for(const section of ['dashboard','workflow','search','all-orders']){
+    for(const section of ['dashboard','workflow','search','archived','all-orders']){
      await page.evaluate('showView('+JSON.stringify(section)+')');
      const report=await page.evaluate(`(()=>{
       const app=document.querySelector('.oi-app'),box=app.getBoundingClientRect();
       const scroll=document.querySelector('.oi-table-scroll')||document.querySelector('.oi-workflow-board');
       return {width:box.width,right:box.right,viewport:document.documentElement.clientWidth,
        active:document.querySelector('.oi-tabs [aria-current=page]')?.textContent,
+       navIcons:app.querySelectorAll('.oi-tabs a>svg.oi-icon').length, iconCount:app.querySelectorAll('svg.oi-icon').length,
+       invalidIcons:[...app.querySelectorAll('svg.oi-icon')].filter(i=>i.getAttribute('aria-hidden')!=='true'||i.getAttribute('focusable')!=='false'||i.getAttribute('viewBox')!=='0 0 24 24').length,
+       headerIcons:app.querySelectorAll('.oi-header-actions button>svg.oi-icon').length,
+       duplicateMenus:[...app.querySelectorAll('.oi-row-menu-list button,.oi-row-menu-list a,.oi-row-menu summary')].filter(e=>e.querySelectorAll('svg').length!==1).length,
        chart:!!document.querySelector('.oi-donut'),metrics:document.querySelectorAll('.oi-metric-card').length,
        lanes:document.querySelectorAll('[data-oi-stage]').length,drag:!!document.querySelector('[draggable=true]'),
        groups:document.querySelectorAll('.oi-search-filter-group').length,rows:document.querySelectorAll('.oi-orders-table tbody tr').length,
@@ -155,6 +160,9 @@ async function run(){
      assert.ok(report.width>0&&report.right<=report.viewport+1,label+' app fits viewport '+JSON.stringify(report));
      assert.equal(report.error,false,label);
      assert.ok(report.active,label+' active route');
+     assert.equal(report.navIcons,5,label+' nav icons');assert.equal(report.headerIcons,3,label+' header icons');
+     assert.equal(report.invalidIcons,0,label+' icon accessibility');assert.equal(report.duplicateMenus,0,label+' row menu icon duplication');
+     assert.ok(report.iconCount>=8,label+' rendered Lucide icons');
      if(section==='dashboard'){assert.equal(report.chart,true,label);assert.equal(report.metrics,4,label);assert.equal(report.rows,4,label);assert.equal(report.historyAmount,true,label);assert.equal(report.unknownCurrency,true,label);}
      if(section==='workflow'){assert.equal(report.metrics,4,label);assert.ok(report.lanes>=14,label);assert.equal(report.drag,true,label);assert.equal(report.historyAmount,true,label);assert.equal(report.unknownCurrency,true,label);}
      if(section==='search'){assert.equal(report.groups,5,label);assert.equal(report.rows,4,label);}
@@ -190,6 +198,8 @@ async function run(){
      const overlay=await page.evaluate(`(()=>{const m=document.querySelector('.modal-backdrop[data-oi-editor]'),r=m.querySelector('.modal').getBoundingClientRect();
       return {title:m.querySelector('h2').textContent,drawer:!!document.querySelector('.oi-drawer'),hash:location.hash,focus:m.contains(document.activeElement),hit:!!document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('.modal')};})()`);
      assert.deepEqual(overlay,{title:'Generate Confirmation',drawer:false,hash:origin,focus:true,hit:true});
+     assert.equal(await page.evaluate('document.querySelector(".modal-actions [type=submit] svg")?.dataset.oiIcon'),'download');
+     assert.equal(await page.evaluate('document.querySelector(".modal-close svg")?.dataset.oiIcon'),'x');
      await clickVisible(page,'.modal-actions [data-dismiss]');
      assert.equal(await page.evaluate('location.hash'),origin);
      assert.equal(await page.evaluate("document.activeElement.matches('.oi-row-menu summary,[data-oi-action=row-confirmation]')"),true);
@@ -285,7 +295,7 @@ async function run(){
     }
    }
   }
-  console.log('ORDER_INTAKE_BROWSER_PASS: 24 view and 18 dialog combinations; action lifecycle in six viewport/theme combinations');
+  console.log('ORDER_INTAKE_BROWSER_PASS: 30 view and 18 dialog combinations; action lifecycle in six viewport/theme combinations');
  }finally{
   page?.close();if(browser){const exited=new Promise(done=>browser.once('exit',done));
    browser.kill('SIGTERM');await Promise.race([exited,sleep(1500)]);}
