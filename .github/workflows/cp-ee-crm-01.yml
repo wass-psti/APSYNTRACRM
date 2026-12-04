@@ -13,6 +13,9 @@ on:
       - 'sql/tests/cp-ee-crm-02a1-personnel-acceptance.sql'
       - 'sql/cp-ee-crm-03-*-CANDIDATE-NOT-APPLIED.sql'
       - 'sql/tests/cp-ee-crm-03-*.sql'
+      - 'sql/cp-ee-crm-04-organization-*.sql'
+      - 'sql/tests/cp-ee-crm-04-organization-*.sql'
+      - 'frontend/organization/department-directory.js'
       - 'scripts/cp-ee-crm-03-concurrency.sh'
       - 'scripts/cp-ee-crm-02a2-concurrency.sh'
       - 'sql/tests/cp-ee-crm-01b3-role-compatibility.sql'
@@ -33,6 +36,9 @@ on:
       - 'sql/tests/cp-ee-crm-02a1-personnel-acceptance.sql'
       - 'sql/cp-ee-crm-03-*-CANDIDATE-NOT-APPLIED.sql'
       - 'sql/tests/cp-ee-crm-03-*.sql'
+      - 'sql/cp-ee-crm-04-organization-*.sql'
+      - 'sql/tests/cp-ee-crm-04-organization-*.sql'
+      - 'frontend/organization/department-directory.js'
       - 'scripts/cp-ee-crm-03-concurrency.sh'
       - 'scripts/cp-ee-crm-02a2-concurrency.sh'
       - 'sql/tests/cp-ee-crm-01b3-role-compatibility.sql'
@@ -253,3 +259,34 @@ jobs:
           } | docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d employee_evaluation_v3_disposable -v ON_ERROR_STOP=1
           bash scripts/cp-ee-crm-03-concurrency.sh "${{ job.services.postgres.id }}"
 
+
+  organizational-context:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: employee_evaluation_org_disposable
+        options: >-
+          --health-cmd "pg_isready -U postgres -d employee_evaluation_org_disposable"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact scoped organization snapshot candidate and rollback
+        run: |
+          set -euo pipefail
+          {
+            cat sql/tests/cp-ee-crm-04-organization-setup.sql
+            cat sql/cp-ee-crm-04-organization-baseline.sql
+            cat sql/tests/cp-ee-crm-04-organization-before.sql
+            cat sql/cp-ee-crm-04-organization-CANDIDATE-NOT-APPLIED.sql
+            cat sql/tests/cp-ee-crm-04-organization-acceptance.sql
+            cat sql/cp-ee-crm-04-organization-baseline.sql
+            cat sql/tests/cp-ee-crm-04-organization-rollback.sql
+          } | docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d employee_evaluation_org_disposable -v ON_ERROR_STOP=1
