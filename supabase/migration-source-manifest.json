@@ -2800,6 +2800,13 @@
       "file": "20261204042120_cp_oi_ui_01b2_historical_details.sql",
       "bytes": 8014,
       "sha256": "59eaf2bea9b7322d72bf0594435deb0c4479f6528efcb0c5d57ef2c8f58862de"
+    },
+    {
+      "version": "20261204105716",
+      "name": "cp_crm_teams_03a1_organizational_persistence",
+      "file": "20261204105716_cp_crm_teams_03a1_organizational_persistence.sql",
+      "bytes": 10130,
+      "sha256": "c5e04721d5464a5af7a6945643b2babed07405a091f32af452772749bcf41d56"
     }
   ],
   "applied_only": [
