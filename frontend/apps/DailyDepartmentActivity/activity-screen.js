@@ -275,7 +275,7 @@ function unreported(snapshot,records,filters,disabled) {
   return '<details class="dda-unreported"'+(records.length?'':' open')+'><summary><span>No tasks recorded yet</span><span class="dda-count">'+missing.length+' '+(missing.length===1?'employee':'employees')+'</span></summary><div class="dda-unreported-list">'+
     missing.map(person=>'<button type="button" class="dda-chip" data-dda-action="new-task" data-person="'+esc(person.id)+'"'+disabled+'><span class="dda-avatar" aria-hidden="true">'+esc(initialsOf(person.name))+'</span>'+esc(person.name)+'<span class="dda-chip-add">'+glyph('plus')+'</span></button>').join('')+'</div></details>';
 }
-function composer(snapshot,filters,editor,fields,disabled) {
+function composer(snapshot,filters,editor,fields,disabled,{error='',requiresReload=false,busy=false}={}) {
   const {directory:{people},categories}=snapshot;
   const isNew=!editor.activityId;
   let who;
@@ -286,10 +286,12 @@ function composer(snapshot,filters,editor,fields,disabled) {
   } else {
     who='<div class="dda-locked-scope"><span>Assigned to</span><strong>'+esc(nameOf(people,editor.personId))+'</strong><small>Owner and date stay fixed after a task is created.</small></div><div class="dda-locked-scope"><span>Task date</span><strong>'+esc(editor.date)+'</strong></div>';
   }
-  return '<section class="dda-panel dda-editor dda-editor-open"><div class="dda-compose-head"><span class="dda-compose-icon">'+glyph(isNew?'plus':'activities')+'</span>'+heading(isNew?'New task':'Edit task',isNew?'Assign a task to an employee in this department.':esc(nameOf(people,editor.personId))+' · '+esc(editor.date))+'</div>'+
+  const alert=error?'<div class="dda-modal-alert" role="alert"><p>'+esc(error)+'</p>'+(requiresReload?'<button type="button" class="secondary" data-dda-action="refresh"'+(busy?' disabled':'')+'>Reload latest data</button>':'')+'</div>':'';
+  // Rendered as a native modal dialog: it opens in the top layer above the task list.
+  return '<dialog class="dda-modal" data-dda-modal aria-labelledby="dda-modal-title"><section class="dda-panel dda-editor dda-editor-open"><div class="dda-compose-head"><span class="dda-compose-icon">'+glyph(isNew?'plus':'activities')+'</span><div class="dda-section-heading"><h2 id="dda-modal-title">'+(isNew?'New task':'Edit task')+'</h2><p>'+(isNew?'Assign a task to an employee in this department.':esc(nameOf(people,editor.personId))+' · '+esc(editor.date))+'</p></div><button type="button" class="dda-modal-close" data-dda-action="close-editor" aria-label="Close dialog">&times;</button></div>'+alert+
     '<form data-dda-form="activity"><fieldset'+disabled+'>'+who+'<label>Task title<input name="title" required maxlength="160" value="'+esc(fields.title)+'" placeholder="What needs to be done?"></label><label>Details<textarea name="details" maxlength="2000" rows="3" placeholder="Notes, references, outcome">'+esc(fields.details)+'</textarea></label>'+
     select('status','Status',statusRows,fields.status)+select('categoryId','Category',any('Uncategorized',categories),fields.categoryId)+
-    '<div class="dda-actions"><button class="primary" type="submit">Save task</button><button type="button" class="secondary" data-dda-action="close-editor">Close (keep draft)</button><button type="button" class="secondary dda-link-button" data-dda-action="discard">Discard draft</button></div></fieldset></form></section>';
+    '<div class="dda-actions"><button class="primary" type="submit">Save task</button><button type="button" class="secondary" data-dda-action="close-editor">Close (keep draft)</button><button type="button" class="secondary dda-link-button" data-dda-action="discard">Discard draft</button></div></fieldset></form></section></dialog>';
 }
 
 export function renderActivityScreen({snapshot,records,filters,editor,fields,busy,notice,error,requiresReload,directoryFilters={query:'',departmentId:''},view='activities',organizationView='personnel',groupBy='person',today=manilaDate()}) {
@@ -324,7 +326,7 @@ export function renderActivityScreen({snapshot,records,filters,editor,fields,bus
   const emptyCopy=noPeople?'<h3>No personnel available.</h3><p>Assign employees to departments in Employee Setup before creating tasks.</p><button type="button" class="secondary" data-dda-action="goto-view" data-target="organization">Open Employee Setup</button>':
     '<h3>No matching tasks.</h3><p>Create a task with <strong>New task</strong>, or clear filters to broaden your results.</p>';
   const list = '<section class="dda-panel dda-records"><div class="dda-list-heading"><div class="dda-section-heading"><h2>Tasks</h2><p>'+(filters.date?'Tasks dated '+esc(filters.date):'Tasks across all dates')+' for '+esc(scopeName)+'.</p></div><div class="dda-list-tools"><span class="dda-count">'+records.length+' '+(records.length===1?'task':'tasks')+'</span>'+groupToggle+quickRecord+'</div></div>'+
-    (editor?composer(snapshot,filters,editor,fields,disabled):'')+
+    (editor?composer(snapshot,filters,editor,fields,disabled,{error,requiresReload,busy}):'')+
     (records.length?groupedTasks(snapshot,records,filters,editor,disabled,groupBy):'<div class="dda-empty dda-activity-empty"><span class="dda-empty-icon">'+glyph('activities')+'</span>'+emptyCopy+'</div>')+
     unreported(snapshot,records,filters,disabled)+'</section>';
   const categoryMarkup = '<section class="dda-panel dda-categories">'+heading('Categories','Create and maintain labels used to classify tasks.')+'<form data-dda-form="category"><fieldset'+disabled+'>'+select('id','Category to edit',any('New category',categories),'')+'<label>Category name<input name="name" required maxlength="120"></label><button type="submit" class="primary">Save category</button></fieldset></form></section>';
@@ -362,7 +364,22 @@ export function mountDailyDepartmentActivity(host,controller,{today=manilaDate()
     }
   }
   function paint() {
-    if (!disposed) host.innerHTML=renderActivityScreen({snapshot,records:snapshot?controller.getRecords(filters):[],filters,editor,fields,busy,notice,error,directoryFilters,view,organizationView,groupBy,today,requiresReload:controller.requiresReload});
+    if (disposed) return;
+    host.innerHTML=renderActivityScreen({snapshot,records:snapshot?controller.getRecords(filters):[],filters,editor,fields,busy,notice,error,directoryFilters,view,organizationView,groupBy,today,requiresReload:controller.requiresReload});
+    const dialog=host.querySelector('dialog[data-dda-modal]');
+    if(dialog){
+      dialog.addEventListener('cancel',onDialogCancel);
+      dialog.addEventListener('click',onDialogBackdrop);
+      try{dialog.showModal();}catch{dialog.setAttribute('open','');}
+    }
+  }
+  function closeEditor() {editor=null;fields=emptyFields();paint();}
+  // Esc or a click on the dimmed backdrop closes the pop-up and keeps the draft.
+  function onDialogCancel(event) {event.preventDefault();if(!busy)closeEditor();}
+  function onDialogBackdrop(event) {
+    if(event.target!==event.currentTarget||busy)return;
+    const box=event.currentTarget.getBoundingClientRect();
+    if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)closeEditor();
   }
   function messages() {
     if(disposed)return;
@@ -526,7 +543,7 @@ export function mountDailyDepartmentActivity(host,controller,{today=manilaDate()
     else if(action==='team'&&snapshot?.directory.departments.some(row=>row.id===button.dataset.id)){filters={...filters,departmentId:button.dataset.id,personId:''};paint();}
     else if(action==='open-tasks'&&snapshot?.directory.departments.some(row=>row.id===button.dataset.id)){filters={...filters,departmentId:button.dataset.id,personId:''};view='activities';paint();}
     else if(action==='edit'&&record)openEditor({personId:record.personId,date:record.date,activityId:record.id},{title:record.title,details:record.details,status:record.status,categoryId:record.categoryId||''});
-    else if(action==='close-editor'){editor=null;fields=emptyFields();paint();}
+    else if(action==='close-editor')closeEditor();
     else if(action==='discard'&&editor){try{controller.discardDraft(editor);editor=null;fields=emptyFields();notice='Draft discarded.';}catch{error='Draft could not be discarded.';}paint();}
     else if(action==='delete'&&record&&confirmDelete(record))void run(async()=>{const result=await controller.remove(record.id);snapshot=result.snapshot;if(editor?.activityId===record.id){editor=null;fields=emptyFields();}notice='Task deleted.';});
   }

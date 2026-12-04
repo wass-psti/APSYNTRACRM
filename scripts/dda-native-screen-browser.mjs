@@ -140,9 +140,9 @@ try {
   await form('activity').getByLabel('Details').fill('Draft notes');
   await form('activity').getByLabel('Category').selectOption({label:'Reporting'});
   await form('activity').getByLabel('Status').selectOption('Completed');
-  await view('insights');
-  await view('organization');
-  await view('activities');
+  // The composer is a modal pop-up: the page behind it is inert until it closes.
+  assert.equal(await page.locator('dialog[data-dda-modal]').evaluate(el=>el.open&&el.matches(':modal')),true);
+  assert.equal(await page.locator('[data-dda-action="view"][data-view="insights"]').evaluate(el=>{const r=el.getBoundingClientRect();return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)!==el;}),true);
   assert.equal(await form('activity').getByLabel('Task title').inputValue(),'Daily <img src=x> report');
   assert.equal(await form('activity').getByLabel('Details').inputValue(),'Draft notes');
   const initialReads=await page.evaluate(()=>window.ddaSnapshotReads);
@@ -158,13 +158,16 @@ try {
   await page.evaluate(()=>{window.interruptNextSave=true;});
   await form('activity').getByRole('button',{name:'Save task'}).click();
   await page.waitForFunction(()=>document.querySelector('[data-dda-error]')?.textContent==='Connection interrupted');
-  await page.getByRole('button',{name:'Refresh',exact:true}).click();
+  assert.match(await page.locator('.dda-modal-alert').innerText(),/Connection interrupted/);
+  await page.getByRole('button',{name:'Reload latest data'}).click();
   await notice('Previous request confirmed without a duplicate save.');
+  assert.equal(await page.locator('dialog[data-dda-modal]').count(),0);
   assert.equal(await page.locator('.dda-entry').count(),1);
   assert.equal(await form('activity').count(),0);
   await form('new').getByRole('button',{name:'New task'}).click();
   assert.equal(await form('activity').getByLabel('Task title').inputValue(),'');
-  await form('activity').getByRole('button',{name:'Close (keep draft)'}).click();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('dialog[data-dda-modal]').count(),0);
   assert.equal(await page.locator('.dda-entry img').count(),0);
   assert.equal(await page.locator('.dda-register-list .dda-entry').count(),1);
   await page.locator('.dda-entry').getByRole('button',{name:'Edit'}).click();
