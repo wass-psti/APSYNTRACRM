@@ -32,7 +32,7 @@ const integrationFixture=fixture+
  let detailDelay=null,latestRevision=null;
  class OrderIntakeRegistryClient{
   async detail(id){if(detailDelay)await detailDelay;const value=rows.find(item=>item.id===id);return latestRevision===null?value:{...value,revision:latestRevision};}
-  async recordConfirmation(doc,id,sha256){window.integrationAudit={orderId:doc.orderId,total:doc.total,revision:doc.revision,id,sha256};}
+  async recordConfirmation(doc,id,sha256){window.integrationAudit={orderId:doc.orderId,total:doc.total,revision:doc.revision,currency:doc.currency,vatExclusiveAmount:doc.vatExclusiveAmount,vatAmount:doc.vatAmount,recordedCurrency:doc.recordedCurrency,currencyCorrectionVerified:doc.currencyCorrectionVerified,id,sha256};}
  }
  document.addEventListener('click',event=>{const link=event.target.closest('a[download]');if(link&&link.href.startsWith('blob:')){event.preventDefault();window.integrationDownload=link.download;}});
  const e=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
@@ -107,7 +107,7 @@ async function clickVisible(page,selector){
  const expression=JSON.stringify(selector);
  await page.evaluate(`(()=>{const el=document.querySelector(${expression});if(!el)throw Error('Missing click target');el.scrollIntoView({block:'center',inline:'nearest'});})()`);
  let point;
- await until(async()=>{point=await page.evaluate(`(()=>{const el=document.querySelector(${expression}),r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return {x,y,hit:el.contains(document.elementFromPoint(x,y))};})()`);return point.hit;},100);
+ try{await until(async()=>{point=await page.evaluate(`(()=>{const el=document.querySelector(${expression}),r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,top=document.elementFromPoint(x,y);return {x,y,hit:el.contains(top),top:top?.className,tag:top?.tagName};})()`);return point.hit;},100);}catch(error){throw Error('Pointer target '+selector+' not reachable: '+JSON.stringify(point),{cause:error});}
  await page.call('Input.dispatchMouseEvent',{type:'mousePressed',x:point.x,y:point.y,button:'left',clickCount:1});
  await page.call('Input.dispatchMouseEvent',{type:'mouseReleased',x:point.x,y:point.y,button:'left',clickCount:1});
 }
@@ -222,7 +222,7 @@ async function run(){
      await page.evaluate("integrationView('search')");
      await clickVisible(page,'[data-oi-action=row-confirmation]');
      await until(()=>page.evaluate('!!document.querySelector(".modal-backdrop[data-oi-editor]")'),120);
-     await page.evaluate(`(()=>{const form=document.querySelector('#modal-form');form.elements.description.value='Fixture service';form.elements.unitPrice.value='112';form.elements.payment.value='Fixture payment';form.elements.warranty.value='Fixture warranty';form.elements.signatory.selectedIndex=1;})()`);
+     await page.evaluate(`(()=>{const form=document.querySelector('#modal-form');form.elements.description.value='Fixture service';form.elements.unitPrice.value='112';form.elements.payment.value='Fixture payment';form.elements.warranty.value='Fixture warranty';form.elements.signatory.selectedIndex=1;form.elements.currency.value='USD';form.elements.currency.dispatchEvent(new Event('change',{bubbles:true}));form.elements.confirmCurrency.checked=true;form.elements.confirmCurrency.dispatchEvent(new Event('change',{bubbles:true}));})()`);
      await page.evaluate('integrationRevision(2);document.querySelector("#modal-form").requestSubmit()');
      await until(()=>page.evaluate('window.integrationError?.includes("Order changed")'),120);
      assert.equal(await page.evaluate('window.integrationAudit'),null);
@@ -231,6 +231,7 @@ async function run(){
      const result=await page.evaluate('({audit:window.integrationAudit,filename:window.integrationDownload,hash:location.hash,open:!!document.querySelector(".modal-backdrop[data-oi-editor]")})');
      assert.equal(result.audit.orderId,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
      assert.equal(result.audit.total,'112.00');assert.equal(result.audit.revision,1);
+     assert.equal(result.audit.currency,'USD');assert.equal(result.audit.recordedCurrency,'PHP');assert.equal(result.audit.currencyCorrectionVerified,true);assert.equal(result.audit.vatExclusiveAmount,'100.00');assert.equal(result.audit.vatAmount,'12.00');
      assert.match(result.audit.sha256,/^[0-9a-f]{64}$/);assert.equal(result.filename,'PO-Confirmation-FIXTURE-001.pdf');
      assert.equal(result.hash,'#/order-intake/search');assert.equal(result.open,false);
      console.log('ORDER_INTAKE_CONFIRMATION_SUBMIT_PASS: stale revision rejected, real PDF bytes generated, fixture audit acknowledged, originating route preserved');
@@ -243,6 +244,9 @@ async function run(){
     assert.deepEqual(parity,{currencyEnabled:true,options:8,entityReadonly:true,entityDropdown:false,drawer:false});
     await page.evaluate(`(()=>{const f=document.querySelector('#modal-form');f.elements.currency.value='PHP';f.elements.currency.dispatchEvent(new Event('change',{bubbles:true}));})()`);
     assert.equal(await page.evaluate('document.querySelector("[data-oi-vat-exclusive]").textContent'),'₱8,927.68');
+    assert.equal(await page.evaluate('document.querySelector("#modal-form").elements.vatRate.value'),'12');
+    const zero=await page.evaluate(`(()=>{const f=document.querySelector('#modal-form');f.elements.vatRate.value='0';f.elements.vatRate.dispatchEvent(new Event('input',{bubbles:true}));return {rate:f.elements.vatRate.value,classification:f.elements.vatClassification.value,exclusive:document.querySelector('[data-oi-vat-exclusive]').textContent};})()`);
+    assert.deepEqual(zero,{rate:'0',classification:'',exclusive:'₱9,999.00'});
     await page.evaluate('document.querySelector(".modal-close").click()');
     await page.evaluate("integrationView('search')");
     await clickVisible(page,'[data-oi-action=row-confirmation]');

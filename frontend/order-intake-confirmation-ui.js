@@ -46,7 +46,7 @@ export function bindConfirmationForm(form,row){
  const summary=form.querySelector('[data-oi-confirmation-summary]');
  const currencyCheck=form.querySelector('[data-oi-currency-check]'),confirmCurrency=form.elements.confirmCurrency;
  const currencyField=form.elements.currency;
- let lastCurrency=currencyField.value;
+ let lastCurrency=currencyField.value,lastRate=String(form.elements.vatRate.value);
  function update(){
   if(currencyField.value!==lastCurrency){confirmCurrency.checked=false;lastCurrency=currencyField.value;}
   const differs=confirmationCurrencyDiffers(row,currencyField.value);
@@ -61,8 +61,14 @@ export function bindConfirmationForm(form,row){
    (differs?'Recorded currency: '+row.currency+'. Document currency correction only; no FX conversion. ' :'')+
    (preview.vatAmount!==null?'Calculated document VAT: '+displayAmount(preview.vatAmount,preview.currency):'');
   const vatClass=form.elements.vatClassification;
-  if(Number(preview.vatRate)>0&&vatClass.value!=='VATable')vatClass.value='VATable';
-  else if(Number(preview.vatRate)===0&&vatClass.value==='VATable')vatClass.value='';
+  if(preview.vatRate!==lastRate){
+   lastRate=preview.vatRate;
+   const classification=Number(preview.vatRate)>0?'VATable':vatClass.value==='VATable'?'':vatClass.value;
+   if(vatClass.value!==classification){
+    vatClass.value=classification;
+    vatClass.dispatchEvent(new Event('change',{bubbles:true}));
+   }
+  }
   const subtotal=form.querySelector('[data-oi-subtotal]');
   [...container.children].forEach((item,index)=>{
    const output=item.querySelector('[data-oi-line-total]');
