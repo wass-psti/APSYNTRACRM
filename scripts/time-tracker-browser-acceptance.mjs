@@ -1034,7 +1034,10 @@ try {
   });
   const search = page.locator("#tt-log-search");
   await page.locator(".tt-log-search > svg").waitFor();
-  assert.equal(await page.locator(".tt-log-search .aps-search-mark").count(), 0);
+  assert.equal(
+    await page.locator(".tt-log-search .aps-search-mark").count(),
+    0,
+  );
   await page.setViewportSize({ width: 390, height: 844 });
   await search.fill("mobile layout check");
   await search.press("Escape");
@@ -1043,16 +1046,23 @@ try {
   const stats = page.locator(".tt-log-flat-stats");
   const filter = stats.locator(".tt-log-filter-trigger");
   const allSessionsTab = stats.locator('[data-target="all"]');
-  const headerBox = await page.locator(".tt-log-reference-header").boundingBox();
+  const headerBox = await page
+    .locator(".tt-log-reference-header")
+    .boundingBox();
   const statsBox = await stats.boundingBox();
   assert.ok(headerBox.y + headerBox.height <= statsBox.y + 1);
-  assert.equal(await stats.locator(":scope > :last-child .tt-log-filter-trigger").count(), 1);
+  assert.equal(
+    await stats.locator(":scope > :last-child .tt-log-filter-trigger").count(),
+    1,
+  );
   await filter.click();
   const panel = stats.locator(".tt-log-filter-panel");
   await panel.waitFor({ state: "visible" });
   const panelBox = await panel.boundingBox();
-  assert.ok(panelBox.x >= 0 && panelBox.x + panelBox.width <= 391,
-    "Mobile Log filter must fit the viewport");
+  assert.ok(
+    panelBox.x >= 0 && panelBox.x + panelBox.width <= 391,
+    "Mobile Log filter must fit the viewport",
+  );
   await filter.click();
   assert.equal(await panel.isVisible(), false);
   await allSessionsTab.click();
