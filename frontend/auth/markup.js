@@ -145,7 +145,7 @@ export function renderAuthMarkup({message='',notice='',year=new Date().getFullYe
       <div class="auth-preview-body">
        <div class="auth-preview-header">
         <div><span class="auth-preview-overline">WORK MANAGEMENT</span><h3>Projects in motion</h3></div>
-        <span class="auth-preview-symbol">◈</span>
+        <span class="auth-preview-symbol">${lucideSvgMarkup('shield-check',{size:16})}</span>
        </div>
        <div class="auth-preview-metrics">
         <div><strong>12</strong><small>Connected boards</small></div>
@@ -153,9 +153,9 @@ export function renderAuthMarkup({message='',notice='',year=new Date().getFullYe
         <div><strong>94<span>%</span></strong><small>Team visibility</small></div>
        </div>
        <div class="auth-preview-section">TEAM PRIORITIES <span>THIS WEEK</span></div>
-       <div class="auth-preview-task"><span class="auth-task-icon auth-task-indigo">▦</span><span class="auth-preview-task-name">Plan upcoming activities</span><span class="auth-task-chip auth-task-complete">Done</span></div>
+       <div class="auth-preview-task"><span class="auth-task-icon auth-task-indigo">${lucideSvgMarkup('layout-grid',{size:16})}</span><span class="auth-preview-task-name">Plan upcoming activities</span><span class="auth-task-chip auth-task-complete">Done</span></div>
        <div class="auth-preview-task"><span class="auth-task-icon auth-task-amber">◇</span><span class="auth-preview-task-name">Review team assignments</span><span class="auth-task-chip auth-task-working">In progress</span></div>
-       <div class="auth-preview-task"><span class="auth-task-icon auth-task-cyan">◉</span><span class="auth-preview-task-name">Monitor active requests</span><span class="auth-task-chip auth-task-planned">Planned</span></div>
+       <div class="auth-preview-task"><span class="auth-task-icon auth-task-cyan">${lucideSvgMarkup('circle-dot',{size:16})}</span><span class="auth-preview-task-name">Monitor active requests</span><span class="auth-task-chip auth-task-planned">Planned</span></div>
        <div class="auth-preview-bottom"><span class="auth-preview-bottom-dot"></span> Unified team view <span class="auth-preview-bottom-label">ILLUSTRATIVE PREVIEW</span></div>
       </div>
      </div>
