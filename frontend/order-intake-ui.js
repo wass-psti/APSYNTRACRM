@@ -14,9 +14,9 @@ const show = value => esc(value === null || value === undefined || value === '' 
 const history = row => row.record_kind === 'legacy';
 const currencySymbols={PHP:'₱',USD:'$',EUR:'€'};
 function money(value,currency){
- if(!currency||value==null||value==='')return '—';
+ if(value==null||value==='')return '—';
  const formatted=String(value).replace(/^(-?)(\d+)(\.\d+)?$/,(all,sign,whole,fraction)=>sign+whole.replace(/\B(?=(\d{3})+(?!\d))/g,',')+(fraction||''));
- return esc(currencySymbols[currency]||currency)+' '+esc(formatted);
+ return currency?esc(currencySymbols[currency]||currency)+' '+esc(formatted):esc(formatted)+' (currency unknown)';
 }
 const statusSlug = value => String(value||'unknown').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const statusPill = value => '<span class="oi-status-pill oi-status-'+statusSlug(value)+'"><i aria-hidden="true"></i>'+show(value)+'</span>';
