@@ -85,15 +85,15 @@ try{
  await page.screenshot({path:path.join(output,'teams-mobile.png'),fullPage:true});
  console.log('TEAMS_BROWSER_MOBILE_PASS');
  const employee={id:actor,name:'Fixture employee',department:'Engineering',role:'Employee'};
- const roster={members:[employee],teams:[{id:'department:Engineering',name:'Engineering',members:[employee]}]};
- for(const width of [390,813,1728]){
+ const roster={members:[employee],teams:[{id:'department:Engineering',name:'Engineering',members:[employee]},...['Finance and Accounting','General Administration','Materials and Logistics','Information Technology'].map(name=>({id:'department:'+name,name,members:[]}))]};
+ for(const width of [375,390,768,813,860,861,1024,1280,1728]){
   await page.setViewportSize({width,height:844});
   for(const theme of ['light','dark']){
    await page.setContent('<!doctype html><html><body style="margin:0"><div id="app">'+renderDepartmentTeams({roster,theme})+'</div></body></html>');
    await page.addStyleTag({path:'frontend/teams/teams.css'});
    assert.equal(await page.locator('.teams-table tbody tr').count(),1);
    assert.equal(await page.locator('[data-action="teams-admin-grant"]').count(),0);
-   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   assert.ok(await page.evaluate(()=>{const dialog=document.querySelector('.teams-department-directory');const side=dialog.querySelector('.teams-sidebar');const rect=dialog.getBoundingClientRect();return document.documentElement.scrollWidth<=innerWidth&&side.scrollWidth<=side.clientWidth+1&&rect.top>=-1&&rect.bottom<=innerHeight+1;}),'Department directory and sidebar must fit viewport');
   }
  }
  console.log('DEPARTMENT_TEAMS_RESPONSIVE_PASS');
