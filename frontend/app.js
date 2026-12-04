@@ -1376,7 +1376,7 @@ function sidebar(){
  const applicationSection=applications.length?
   '<div class="side-section sidebar-nav-section">WorkTracer Portal</div>'+applicationNav:'';
  const nav=sidebarNav('#/overview','Overview','overview',active('overview'))+
-  sidebarNav('#/boards','My boards','boards',active('boards'),{count:state.boards.filter(board=>!isStandaloneApplicationBoard(board)).length})+
+  sidebarNav('#/boards','Boards','boards',active('boards'),{count:state.boards.filter(board=>!isStandaloneApplicationBoard(board)).length})+
   applicationSection+
   (engineeringUi?sidebarNav('#/foundation','12-board foundation','foundation',active('foundation')):'')+
   (engineeringUi?sidebarNav('#/security','Access acceptance','security',active('security')):'')+
@@ -1402,10 +1402,10 @@ function sidebar(){
   <div class="sidebar-nav-scroll" id="sidebar-navigation-content">
    <div class="side-section sidebar-nav-section">Workspace</div>
    <nav class="nav-list" aria-label="Primary">`+nav+`</nav>
-   <div class="side-section sidebar-recent-heading">Boards
+   <div class="side-section sidebar-recent-heading">Recent boards
     <span class="sidebar-recent-count" aria-hidden="true">`+recent.length+`</span>
    </div>
-   <nav class="nav-list sidebar-recent-list" aria-label="Boards">`+
+   <nav class="nav-list sidebar-recent-list" aria-label="Recent boards">`+
     (recent.map((b,i)=>{
      const title=String(b.name||'Untitled board');
      const active=selectedNav==='recent:'+b.id;
@@ -1622,7 +1622,7 @@ function syncApplicationRoleTabs(shellElement){
 }
 function shell(body){
  stopAuthVisuals();
- const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===INTRACOM_SECTION?'INTRACOM Portal':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':state.view===EMPLOYEE_EVALUATION_SECTION?'Employee Evaluation':currentSidebarNavigation()==='talkbox'?'TalkBox':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'My boards':state.view==='fm1'?'FM1 Ticketing':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='role-configuration'?'Role Configuration':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
+ const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===INTRACOM_SECTION?'INTRACOM Portal':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':state.view===EMPLOYEE_EVALUATION_SECTION?'Employee Evaluation':currentSidebarNavigation()==='talkbox'?'TalkBox':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'Boards':state.view==='fm1'?'FM1 Ticketing':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='role-configuration'?'Role Configuration':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
  const identity=[state.context?.user_id,state.context?.workspace_id].join('|');
  const sidebarSignature=JSON.stringify([state.workspaceTransitionPending,state.roleVerified,state.adminVerified,state.boardCatalogError,name(),
   state.context?.profile?.platform_role,state.crmRoleSnapshot?.effectiveRole,state.crmRoleSnapshot?.materialAccess,
@@ -1737,6 +1737,13 @@ function shell(body){
  root.querySelector('.main')?.classList.toggle('aps-overview-shell',state.view==='overview');
  root.querySelector('.main')?.classList.toggle('aps-fm1-shell',state.view==='fm1');
  root.querySelector('.main')?.classList.toggle('aps-talkbox-shell',state.view==='talkbox');
+ // CP-SHELL-05: the eight workspace applications share TimeTracker's reference look
+ // (tokens, full-width canvas, cards, controls). Each keeps its own markup and logic.
+ root.querySelector('.main')?.classList.toggle('aps-app-reference',state.view==='talkbox'||state.view==='order-intake'||
+  state.tlStandalone===true||state.fuelTrackStandalone===true||state.frtStandalone===true||
+  (state.view==='board'&&state.boardId===FRT_BOARD_ID&&state.tab==='finance')||
+  state.view===EMPLOYEE_EVALUATION_SECTION||state.view===INTRACOM_SECTION||
+  (state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'));
  root.querySelector('.main')?.classList.toggle('aps-boards-shell',state.view==='boards');
  root.querySelector('.main')?.classList.toggle('aps-foundation-shell',state.view==='foundation');
  root.querySelector('.main')?.classList.toggle('aps-security-shell',state.view==='security');
@@ -1918,43 +1925,36 @@ function boardsPage(){
  const items=cards().filter(b=>matchBoardSearch(b,state.boardSearch));
  const active=!state.showArchived&&!state.showTrash;
  const selectedStatus=state.showTrash?'Trash':state.showArchived?'Archived':'Active';
+ // CP-SHELL-05: "Boards" follows the dashboard layout: centred Montserrat title,
+ // centred search, then status filters and the board cards. Hooks are unchanged.
  return `<div class="aps-boards">
-  <section class="page-head boards-hero boards-entrance" aria-labelledby="boards-page-title">
+  <section class="page-head boards-hero boards-dash-hero boards-entrance" aria-labelledby="boards-page-title">
    <div class="boards-hero-copy">
-    <span class="label-top"><span class="boards-hero-dot" aria-hidden="true"></span>Workspace / Boards</span>
-    <h1 id="boards-page-title">My boards<span class="boards-heading-stop">.</span></h1>
+    <h1 id="boards-page-title" class="boards-dash-title">Boards</h1>
     <p>Everything your team is working on, organized in one place.</p>
    </div>
-   <button type="button" class="primary boards-create-button" data-action="new-board">`+overviewIcon('plus')+`<span>New board</span></button>
+   <div class="boards-hero-actions">
+    <button type="button" class="primary boards-create-button" data-action="new-board">`+overviewIcon('plus')+`<span>New board</span></button>
+   </div>
    <svg class="boards-hero-decor" viewBox="0 0 500 220" aria-hidden="true" focusable="false" fill="none">
     <circle cx="397" cy="30" r="130" stroke="currentColor" stroke-opacity=".13"/>
     <circle cx="397" cy="30" r="190" stroke="currentColor" stroke-opacity=".06"/>
-    <path d="M176 250C268 48 352 137 506 81" stroke="currentColor" stroke-opacity=".14"/>
-    <circle cx="251" cy="102" r="3" fill="#97e7ef" fill-opacity=".86"/>
-    <circle cx="475" cy="182" r="4" fill="#b9b8ff" fill-opacity=".85"/>
    </svg>
+  </section>
+  <section class="boards-search-centre boards-entrance" role="search" aria-label="Find a board">
+   <div class="search-wrap boards-search-field">
+    <svg class="boards-search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+    <input type="search" class="search-input" id="board-search" placeholder="Search boards…" aria-label="Search boards" aria-controls="boards-catalog-grid" aria-describedby="board-search-result" value="`+e(state.boardSearch)+`" autocomplete="off" data-aps-search-native />
+   </div>
   </section>
   <section class="boards-filter-panel boards-entrance" aria-label="Browse workspace boards">
    <div class="toolbar boards-toolbar">
-    <div class="boards-status-picker">
-     <span class="boards-control-label">BOARD STATUS</span>
-     <div class="segmented boards-status-segments" aria-label="Board status" role="group">
-      <button type="button" class="segment `+(active?'active':'')+`" data-action="active-boards" aria-pressed="`+active+`">Active</button>
-      <button type="button" class="segment `+(state.showArchived?'active':'')+`" data-action="archived-boards" aria-pressed="`+state.showArchived+`">Archived</button>
-      `+(BOARD_CARD_LIFECYCLE_ENABLED?'<button type="button" class="segment '+(state.showTrash?'active':'')+'" data-action="trashed-boards" aria-pressed="'+state.showTrash+'">Trash</button>':'')+`
-     </div>
+    <div class="segmented boards-status-segments" aria-label="Board status" role="group">
+     <button type="button" class="segment `+(active?'active':'')+`" data-action="active-boards" aria-pressed="`+active+`">Active</button>
+     <button type="button" class="segment `+(state.showArchived?'active':'')+`" data-action="archived-boards" aria-pressed="`+state.showArchived+`">Archived</button>
+     `+(BOARD_CARD_LIFECYCLE_ENABLED?'<button type="button" class="segment '+(state.showTrash?'active':'')+'" data-action="trashed-boards" aria-pressed="'+state.showTrash+'">Trash</button>':'')+`
     </div>
-    <div class="boards-search-wrap">
-     <label class="boards-control-label" for="board-search">FIND A BOARD</label>
-     <div class="search-wrap">
-      <svg class="boards-search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-      <input type="search" class="search-input" id="board-search" placeholder="Search boards…" aria-label="Search boards" aria-controls="boards-catalog-grid" aria-describedby="board-search-result" value="`+e(state.boardSearch)+`" autocomplete="off" />
-     </div>
-    </div>
-   </div>
-   <div class="boards-filter-footer">
     <p class="board-search-result" id="board-search-result" role="status" aria-live="polite" aria-atomic="true">`+boardCatalogResultLabel(items.length,{query:state.boardSearch,status:selectedStatus})+`</p>
-    <span class="boards-selected-filter" aria-hidden="true">`+e(selectedStatus)+` boards</span>
    </div>
    `+(state.showTrash?'<div class="boards-trash-bulk" role="region" aria-label="Trash bulk actions">'+
     '<span id="boards-trash-selected" role="status" aria-live="polite">'+trashBoardSelection.size+' selected</span>'+
@@ -2855,7 +2855,7 @@ function settingsPage(){
  const photo=avatarPreviewMarkup(initials(name()),{accountReference:true});
  return `<div class="aps-settings"><div class="account-reference">
  <header class="account-mobile-header">
-  <details class="account-mobile-menu"><summary aria-label="Open navigation"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg></summary><div class="account-mobile-menu-content"><nav aria-label="Workspace navigation"><a href="#/overview">Dashboard</a><a href="#/boards">My boards</a><button type="button" data-action="ws01-open">Workspaces</button></nav><div class="settings-mobile-menu"></div></div></details>
+  <details class="account-mobile-menu"><summary aria-label="Open navigation"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg></summary><div class="account-mobile-menu-content"><nav aria-label="Workspace navigation"><a href="#/overview">Dashboard</a><a href="#/boards">Boards</a><button type="button" data-action="ws01-open">Workspaces</button></nav><div class="settings-mobile-menu"></div></div></details>
   <strong>Settings</strong>${accountAvatar}
  </header>
  <section class="account-heading" aria-labelledby="settings-title"><h1 id="settings-title">Account</h1><p>Manage your profile and sign-in details.</p></section>

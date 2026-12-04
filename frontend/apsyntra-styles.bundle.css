@@ -2607,6 +2607,86 @@ html body :is(code,kbd,pre,samp),html body :is(code,pre) *{font-family:var(--aps
  width:100%;height:1px;pointer-events:none
 }
 
+/* CP-SHELL-05 — Material Sourcing in the TimeTracker reference style (tokens from
+   application-ui-refinement.css): one flat full-width page, centred Montserrat
+   title, view tabs, white 14px cards; Local/Import/Overdue colours stay as indicators. */
+#app#app .aps-app-reference .mrh-tracker {
+  max-width: none; width: 100%; margin: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; color: var(--ref-ink);
+}
+#app#app .aps-app-reference .mrh-tracker .mrh-tracker-head {
+  display: grid; justify-items: center; gap: 12px; padding: 14px 0 4px; border: 0; background: none; text-align: center;
+}
+#app#app .aps-app-reference .mrh-tracker .mrh-tracker-identity { display: grid; justify-items: center; gap: 0; }
+#app#app .aps-app-reference .mrh-tracker .mrh-tracker-logo { display: none; }
+#app#app .aps-app-reference .mrh-tracker .mrh-tracker-identity :is(small, .mrh-eyebrow, [class*="eyebrow"]) { display: none; }
+#app#app .aps-app-reference .mrh-tracker .mrh-tracker-identity h2 {
+  margin: 0; color: var(--ref-title); font-family: var(--aps-font-heading) !important; font-size: clamp(26px, 3.2vw, 38px);
+  font-weight: 600; letter-spacing: -.02em; line-height: 1.2;
+}
+#app#app .aps-app-reference .mrh-tracker .mrh-tracker-identity p { margin: 6px 0 0; color: var(--ref-muted); font-size: 15px; }
+#app#app .aps-app-reference .mrh-tracker .mrh-head-tools { justify-content: center; }
+#app#app .aps-app-reference .mrh-tracker .mrh-tracker-body { display: grid; gap: 16px; padding: 0; border: 0; background: transparent; }
+#app#app .aps-app-reference .mrh-tracker .mrh-tracker-body > :is(h3, .mrh-section-label, [class*="section-title"]) { color: var(--ref-ink); }
+/* KPI cards with indicator stripes. */
+#app#app .aps-app-reference .mrh-tracker .mrh-tracker-stats { gap: 14px; }
+#app#app .aps-app-reference .mrh-tracker .mrh-kpi-card {
+  position: relative; overflow: hidden; padding: 18px 20px 18px 22px; border: 1px solid var(--ref-line);
+  border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: var(--ref-shadow); color: var(--ref-ink);
+}
+#app#app .aps-app-reference .mrh-tracker .mrh-kpi-card::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--ref-accent); }
+#app#app .aps-app-reference .mrh-tracker .mrh-kpi-local::before { background: var(--ref-good); }
+#app#app .aps-app-reference .mrh-tracker .mrh-kpi-import::before { background: var(--ref-info); }
+#app#app .aps-app-reference .mrh-tracker .mrh-kpi-overdue::before { background: var(--ref-bad); }
+#app#app .aps-app-reference .mrh-tracker .mrh-kpi-protected::before { background: var(--ref-soft); }
+#app#app .aps-app-reference .mrh-tracker .mrh-breakdown::before { content: none; }
+#app#app .aps-app-reference .mrh-tracker .mrh-kpi-top { color: var(--ref-muted); font-size: 13px; font-weight: 500; }
+#app#app .aps-app-reference .mrh-tracker .mrh-kpi-card strong { color: var(--ref-ink); }
+#app#app .aps-app-reference .mrh-tracker .mrh-kpi-card small { color: var(--ref-soft); }
+#app#app .aps-app-reference .mrh-tracker .mrh-tracker-ratebar {
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); color: var(--ref-muted);
+}
+/* View tabs. */
+#app#app .aps-app-reference .mrh-tracker .mrh-tracker-viewtabs {
+  display: flex; gap: 4px; padding: 6px; margin: 0; border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface);
+}
+#app#app .aps-app-reference .mrh-tracker .mrh-tracker-viewtabs > :is(span, button) {
+  display: inline-flex; align-items: center; min-height: 38px; padding: 0 16px; border: 0; border-radius: var(--ref-control);
+  background: transparent; color: var(--ref-muted); font-size: 13.5px; font-weight: 600; box-shadow: none;
+}
+#app#app .aps-app-reference .mrh-tracker .mrh-tracker-viewtabs > button:hover { background: var(--ref-hover); color: var(--ref-ink); }
+#app#app .aps-app-reference .mrh-tracker .mrh-tracker-viewtabs > .mrh-active-view { background: var(--ref-selected); color: var(--ref-accent); }
+/* Table panel and controls. */
+#app#app .aps-app-reference .mrh-tracker .mrh-table-panel {
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: var(--ref-shadow); overflow: hidden;
+}
+#app#app .aps-app-reference .mrh-tracker .mrh-table-panel::before { content: none; }
+#app#app .aps-app-reference .mrh-tracker .mrh-tracker-controls { padding: 14px 16px; background: var(--ref-sunken); border-color: var(--ref-line); }
+#app#app .aps-app-reference .mrh-tracker :is(.mrh-search-field, .mrh-source-filter, .mrh-tracker-overdue) {
+  border-color: var(--ref-line); border-radius: var(--ref-control); background: var(--ref-surface); color: var(--ref-ink);
+}
+#app#app .aps-app-reference .mrh-tracker :is(input:not([type="checkbox"]), select) { color: var(--ref-ink); }
+#app#app .aps-app-reference .mrh-tracker :is(button.secondary, .mrh-export-csv) {
+  min-height: 38px; border: 1px solid var(--ref-line); border-radius: var(--ref-control); background: var(--ref-surface); color: var(--ref-ink); font-weight: 600;
+}
+#app#app .aps-app-reference .mrh-tracker :is(button.primary, button[type="submit"]) {
+  border-color: var(--ref-accent); border-radius: var(--ref-control); background: var(--ref-accent); color: var(--ref-accent-ink);
+}
+#app#app .aps-app-reference .mrh-tracker .mrh-tracker-table th {
+  background: var(--ref-sunken); color: var(--ref-muted); border-color: var(--ref-line);
+  font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none;
+}
+#app#app .aps-app-reference .mrh-tracker .mrh-tracker-table td { border-color: var(--ref-line); color: var(--ref-ink); }
+#app#app .aps-app-reference .mrh-tracker .mrh-tracker-table tbody tr:hover td { background: var(--ref-hover); }
+#app#app .aps-app-reference .mrh-tracker :is(button, a, input, select):focus-visible { outline: 2px solid var(--ref-accent); outline-offset: 2px; }
+#app#app .aps-app-reference .mrh-tracker .mrh-tracker-head { grid-template-columns: minmax(0, 1fr); justify-content: center; }
+#app#app .aps-app-reference .mrh-tracker .mrh-tracker-head > * { justify-self: center; }
+#app#app .aps-app-reference .mrh-tracker .mrh-tracker-identity > div { display: grid; justify-items: center; text-align: center; }
+#app#app .aps-app-reference .mrh-tracker .mrh-tracker-identity .label-top { display: none; }
+#app#app .aps-app-reference .mrh-tracker :is(.mrh-search-field input, .mrh-source-filter select) { background: var(--ref-surface); color: var(--ref-ink); }
+#app#app .aps-app-reference .mrh-tracker .mrh-part-link { color: var(--ref-ink); font-weight: 600; }
+#app#app .aps-app-reference .mrh-tracker .mrh-part-link:hover { color: var(--ref-accent); }
+#app#app .aps-app-reference .mrh-tracker .mrh-breakdown-labels :is(strong, b) { color: var(--ref-ink); }
+
 /* frontend/mobile-home.css */
 /*
  * APSYNTRA CRM mobile home / immersive application routes.
@@ -18273,6 +18353,133 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-gps.tt-g
  #app .aps-board-shell .frt-native .frt-app-brand h1{font-size:23px}
 }
 
+/* CP-SHELL-05 — Fund Tracker in the TimeTracker reference style (tokens from
+   application-ui-refinement.css): one flat full-width page, centred Montserrat
+   title, tab strip, white 14px cards, purple actions, colour as indicators.
+   Markup, delegated actions and signed data are unchanged. */
+#app#app .aps-app-reference .frt-native,
+#app#app .aps-app-reference .frt-application-shell,
+#app#app .aps-app-reference .frt-app-content,
+#app#app .aps-app-reference .frt-ref {
+  max-width: none; width: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+}
+#app#app .aps-app-reference .frt-application-shell { display: grid; gap: 14px; color: var(--ref-ink); }
+#app#app .aps-app-reference .frt-ref { display: grid; gap: 16px; }
+/* Page header: centred title, role and data badges beneath. */
+#app#app .aps-app-reference .frt-app-header {
+  display: grid; justify-items: center; gap: 10px; padding: 14px 0 4px; margin: 0;
+  border: 0; border-radius: 0; background: none; box-shadow: none; text-align: center;
+}
+#app#app .aps-app-reference .frt-app-brand { display: grid; justify-items: center; gap: 0; }
+#app#app .aps-app-reference .frt-app-mark { display: none; }
+#app#app .aps-app-reference .frt-app-header :is(.frt-app-eyebrow, [class*="eyebrow"]) { display: none; }
+#app#app .aps-app-reference .frt-app-header h1 {
+  display: grid; justify-items: center; gap: 6px; margin: 0; color: var(--ref-title);
+  font-family: var(--aps-font-heading) !important; font-size: clamp(26px, 3.2vw, 38px); font-weight: 600; letter-spacing: -.02em; line-height: 1.2;
+}
+#app#app .aps-app-reference .frt-app-header h1 :is(span, small) { color: var(--ref-muted); font-family: var(--aps-font-body) !important; font-size: 15px; font-weight: 400; letter-spacing: 0; }
+#app#app .aps-app-reference .frt-app-header p { margin: 4px 0 0; color: var(--ref-muted); font-size: 14px; }
+#app#app .aps-app-reference .frt-app-session { display: flex; flex-direction: row; justify-content: center; gap: 8px; }
+#app#app .aps-app-reference .frt-app-session > span {
+  border: 1px solid var(--ref-line); border-radius: 999px; background: var(--ref-surface); color: var(--ref-muted);
+  font-size: 11.5px; font-weight: 600; letter-spacing: 0;
+}
+#app#app .aps-app-reference .frt-app-session .frt-app-sync { border-color: var(--ref-good-bg); background: var(--ref-good-bg); color: var(--ref-good); }
+#app#app .aps-app-reference .frt-app-context {
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); color: var(--ref-muted);
+}
+/* Cards. */
+#app#app .aps-app-reference .frt-ref :is(.frt-ref-company, .frt-ref-hero, .frt-exec-panel, .frt-ref-chart-card, .frt-ref-analytics > *, .frt-ref-table-card) {
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: var(--ref-shadow);
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-icon { background: var(--ref-selected); color: var(--ref-accent); border: 0; }
+#app#app .aps-app-reference .frt-ref .frt-ref-company-choice {
+  min-height: 34px; border: 1px solid var(--ref-line); border-radius: var(--ref-control); background: var(--ref-surface); color: var(--ref-muted); font-weight: 600;
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-company-choice.is-active { border-color: var(--ref-accent); background: var(--ref-selected); color: var(--ref-accent); }
+/* Tabs. */
+#app#app .aps-app-reference .frt-ref .frt-ref-nav {
+  display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; margin: 0;
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: none;
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-nav-button {
+  min-height: 38px; padding: 0 16px; border: 0; border-radius: var(--ref-control); background: transparent;
+  color: var(--ref-muted); font-size: 13.5px; font-weight: 600; box-shadow: none;
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-nav-button:hover { background: var(--ref-hover); color: var(--ref-ink); }
+#app#app .aps-app-reference .frt-ref .frt-ref-nav-button.frt-ref-nav-active { background: var(--ref-selected); color: var(--ref-accent); }
+/* Section header and toolbar. */
+#app#app .aps-app-reference .frt-ref .frt-ref-hero { padding: 18px 20px; gap: 14px; }
+#app#app .aps-app-reference .frt-ref .frt-ref-hero h2 {
+  margin: 0; color: var(--ref-ink); font-size: 20px; font-weight: 600; letter-spacing: -.01em;
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-hero p { color: var(--ref-muted); font-size: 13px; }
+#app#app .aps-app-reference .frt-ref .frt-ref-toolbar { gap: 8px; }
+#app#app .aps-app-reference .frt-ref :is(.frt-ref-action, .frt-ref-company-profile) {
+  min-height: 38px; padding: 0 14px; border: 1px solid var(--ref-line); border-radius: var(--ref-control);
+  background: var(--ref-surface); color: var(--ref-ink); font-size: 13px; font-weight: 600; box-shadow: none;
+}
+#app#app .aps-app-reference .frt-ref :is(.frt-ref-action, .frt-ref-company-profile):hover:not(:disabled) { background: var(--ref-hover); }
+#app#app .aps-app-reference .frt-ref .frt-ref-action.is-primary { border-color: var(--ref-accent); background: var(--ref-accent); color: var(--ref-accent-ink); }
+#app#app .aps-app-reference .frt-ref .frt-ref-action.is-primary:hover:not(:disabled) { background: var(--ref-accent-hover); }
+#app#app .aps-app-reference .frt-ref .frt-ref-action:disabled { opacity: .5; }
+#app#app .aps-app-reference .frt-ref .frt-ref-pill { border: 1px solid var(--ref-line); border-radius: 999px; background: var(--ref-sunken); color: var(--ref-ink); }
+/* KPI cards: indicator stripe on the left, tone kept from the existing classes. */
+#app#app .aps-app-reference .frt-ref .frt-ref-metrics { gap: 14px; }
+#app#app .aps-app-reference .frt-ref .frt-ref-metric {
+  position: relative; overflow: hidden; padding: 18px 20px 18px 22px; border: 1px solid var(--ref-line);
+  border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: var(--ref-shadow); color: var(--ref-ink);
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-metric::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--ref-accent); }
+#app#app .aps-app-reference .frt-ref .frt-ref-metric.frt-ref-teal::before { background: var(--ref-good); }
+#app#app .aps-app-reference .frt-ref .frt-ref-metric.frt-ref-orange::before { background: var(--ref-warn); }
+#app#app .aps-app-reference .frt-ref .frt-ref-metric.frt-ref-rose::before { background: var(--ref-bad); }
+#app#app .aps-app-reference .frt-ref .frt-ref-metric:hover { border-color: var(--ref-line-strong); background: var(--ref-hover); }
+#app#app .aps-app-reference .frt-ref .frt-ref-metric-copy { color: var(--ref-muted); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+#app#app .aps-app-reference .frt-ref .frt-ref-metric-copy strong { color: var(--ref-ink); font-size: clamp(22px, 2.2vw, 28px); }
+/* Request register. */
+#app#app .aps-app-reference .frt-ref .frt-ref-table-card { overflow: hidden; padding: 0; }
+#app#app .aps-app-reference .frt-ref .frt-ref-table-heading {
+  padding: 18px 20px; border-bottom: 1px solid var(--ref-line); background: var(--ref-surface); color: var(--ref-ink);
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-table-heading h3 { margin: 0; color: var(--ref-ink); font-size: 18px; font-weight: 600; }
+#app#app .aps-app-reference .frt-ref .frt-ref-table-heading p { color: var(--ref-muted); }
+#app#app .aps-app-reference .frt-ref .frt-ref-role { border: 1px solid var(--ref-line); background: var(--ref-sunken); color: var(--ref-muted); }
+/* Filters: labels sit above their fields (explicit grid placement). */
+#app#app .aps-app-reference .frt-ref .frt-ref-filters {
+  display: grid; grid-auto-flow: column; grid-template-rows: auto auto auto;
+  grid-template-columns: minmax(160px, 1.4fr) repeat(4, minmax(120px, 1fr)) auto auto;
+  align-items: end; column-gap: 12px; row-gap: 6px; padding: 14px 20px;
+  background: var(--ref-sunken); border-bottom: 1px solid var(--ref-line); color: var(--ref-muted);
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-filters label { grid-row: 1; color: var(--ref-muted); font-size: 12px; font-weight: 600; letter-spacing: 0; }
+#app#app .aps-app-reference .frt-ref .frt-ref-filters :is(input, select) {
+  grid-row: 2; width: 100%; min-width: 0; min-height: var(--ref-control-h); border: 1px solid var(--ref-line);
+  border-radius: var(--ref-control); background: var(--ref-surface); color: var(--ref-ink); font-size: 13px;
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-filters > button { grid-row: 2; min-height: var(--ref-control-h); width: auto; }
+#app#app .aps-app-reference .frt-ref .frt-ref-filters > span { grid-row: 3; grid-column: 1 / -1; margin: 4px 0 0; color: var(--ref-soft); font-size: 11.5px; }
+@media (max-width: 1100px) {
+  #app#app .aps-app-reference .frt-ref .frt-ref-filters { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+  #app#app .aps-app-reference .frt-ref .frt-ref-filters :is(label, input, select, > button, > span) { grid-row: auto; grid-column: auto; }
+  #app#app .aps-app-reference .frt-ref .frt-ref-filters > span { grid-column: 1 / -1; }
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-table th {
+  background: var(--ref-sunken); color: var(--ref-muted); border-color: var(--ref-line);
+  font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none;
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-table td { border-color: var(--ref-line); color: var(--ref-ink); font-size: 13px; }
+#app#app .aps-app-reference .frt-ref .frt-ref-table tbody tr:hover td { background: var(--ref-hover); }
+#app#app .aps-app-reference .frt-ref .frt-ref-table-footer { background: var(--ref-surface); border-top: 1px solid var(--ref-line); color: var(--ref-muted); }
+#app#app .aps-app-reference :is(.frt-native) :is(button, a, input, select):focus-visible { outline: 2px solid var(--ref-accent); outline-offset: 2px; }
+#app#app .aps-app-reference .frt-application-shell > .frt-app-header { grid-template-columns: minmax(0, 1fr); justify-content: center; align-items: center; }
+#app#app .aps-app-reference .frt-app-header .frt-app-brand,
+#app#app .aps-app-reference .frt-app-header .frt-app-brand > div { width: 100%; justify-items: center; text-align: center; }
+#app#app .aps-app-reference .frt-ref .frt-ref-metric-copy > :not(strong) { color: var(--ref-muted); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+#app#app .aps-app-reference .frt-ref .frt-ref-company-identity strong,
+#app#app .aps-app-reference .frt-app-context :is(strong, b, span:last-child) { color: var(--ref-ink); }
+#app#app .aps-app-reference .frt-ref .frt-ref-company-identity :is(small, p, span:not(.frt-ref-icon)) { color: var(--ref-muted); }
+
 /* frontend/fueltrack-v3-application.css */
 /* CP-FT3-01 — FuelTrack+ v3 native dashboard, scoped to authorized board app. */
 #app .ft3-app{color:#27394a;background:#f6fafb;border:1px solid #d7e4e8;border-radius:17px;overflow:hidden;box-shadow:0 12px 28px #163b4811;margin:16px 0 28px;font-size:13px}
@@ -20407,6 +20614,97 @@ svg.oi-icon {
 /* Keep explicitly hidden Order Intake controls hidden despite button alignment styles. */
 .oi-app :is(button,a,summary)[hidden],
 .modal-backdrop[data-oi-editor] button[hidden] { display:none !important; }
+
+/* CP-SHELL-05 — Order Intake in the TimeTracker reference style (tokens from
+   application-ui-refinement.css). Markup, hooks, data and status colours unchanged. */
+#app#app .aps-app-reference .oi-app { max-width: none; width: 100%; gap: 16px; color: var(--ref-ink); }
+/* View tabs: same pill strip as TimeTracker. */
+#app#app .aps-app-reference .oi-app .oi-tabs {
+  display: flex; flex-wrap: wrap; gap: 4px; width: 100%; padding: 6px; margin: 0;
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: none;
+}
+#app#app .aps-app-reference .oi-app .oi-tabs a {
+  min-height: 38px; padding: 0 16px; gap: 8px; border: 0; border-radius: var(--ref-control);
+  background: transparent; color: var(--ref-muted); font-size: 13.5px; font-weight: 600; box-shadow: none;
+}
+#app#app .aps-app-reference .oi-app .oi-tabs a:hover { background: var(--ref-hover); color: var(--ref-ink); }
+#app#app .aps-app-reference .oi-app .oi-tabs a[aria-current="page"] { background: var(--ref-selected); color: var(--ref-accent); }
+/* Header: centred Montserrat title; actions centred beneath. */
+#app#app .aps-app-reference .oi-app .oi-header {
+  display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 14px 0 4px;
+  border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ref-ink); text-align: center;
+}
+#app#app .aps-app-reference .oi-app .oi-header::before,
+#app#app .aps-app-reference .oi-app .oi-header::after { content: none; }
+#app#app .aps-app-reference .oi-app .oi-brand { flex-direction: column; align-items: center; gap: 6px; }
+#app#app .aps-app-reference .oi-app .oi-brand-icon { display: none; }
+#app#app .aps-app-reference .oi-app .oi-header h1 {
+  margin: 0; color: var(--ref-title); font-family: var(--aps-font-heading) !important;
+  font-size: clamp(26px, 3.2vw, 38px); font-weight: 600; letter-spacing: -.02em; line-height: 1.2;
+}
+#app#app .aps-app-reference .oi-app .oi-header p { margin: 4px 0 0; color: var(--ref-muted); font-size: 15px; }
+#app#app .aps-app-reference .oi-app .oi-header-actions { justify-content: center; gap: 10px; flex-wrap: wrap; }
+/* Buttons and fields. */
+#app#app .aps-app-reference .oi-app button.primary,
+#app#app .aps-app-reference .oi-drawer button.primary {
+  min-height: var(--ref-control-h); padding: 0 18px; border: 1px solid var(--ref-accent); border-radius: var(--ref-control);
+  background: var(--ref-accent); color: var(--ref-accent-ink); font-weight: 600; box-shadow: none;
+}
+#app#app .aps-app-reference .oi-app button.primary:hover:not(:disabled) { background: var(--ref-accent-hover); border-color: var(--ref-accent-hover); }
+#app#app .aps-app-reference .oi-app button.secondary,
+#app#app .aps-app-reference .oi-drawer button.secondary {
+  min-height: var(--ref-control-h); padding: 0 14px; border: 1px solid var(--ref-line); border-radius: var(--ref-control);
+  background: var(--ref-surface); color: var(--ref-ink); font-weight: 600; box-shadow: none;
+}
+#app#app .aps-app-reference .oi-app button.secondary:hover:not(:disabled) { background: var(--ref-hover); }
+#app#app .aps-app-reference .oi-app :is(.oi-filter-form, .oi-view-filters > form) {
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: none;
+}
+#app#app .aps-app-reference .oi-app :is(.oi-filter-field label, .oi-filter-form label) {
+  color: var(--ref-muted); font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none;
+}
+#app#app .aps-app-reference .oi-app :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  min-height: var(--ref-control-h); border: 1px solid var(--ref-line); border-radius: var(--ref-control);
+  background: var(--ref-surface); color: var(--ref-ink); box-shadow: none;
+}
+#app#app .aps-app-reference .oi-app .oi-reset-filters { color: var(--ref-accent); }
+#app#app .aps-app-reference .oi-app .oi-count { color: var(--ref-muted); }
+/* KPI cards: white, indicator stripe on the left. */
+#app#app .aps-app-reference .oi-app .oi-metrics { gap: 14px; }
+#app#app .aps-app-reference .oi-app .oi-metric-card {
+  position: relative; overflow: hidden; padding: 18px 20px 18px 22px; border: 1px solid var(--ref-line);
+  border-top: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: var(--ref-shadow);
+}
+#app#app .aps-app-reference .oi-app .oi-metric-card::before {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; height: auto; background: var(--ref-accent);
+}
+#app#app .aps-app-reference .oi-app .oi-metric-card:nth-child(2)::before { background: var(--ref-good); }
+#app#app .aps-app-reference .oi-app .oi-metric-card:nth-child(3)::before { background: var(--ref-warn); }
+#app#app .aps-app-reference .oi-app .oi-metric-card:nth-child(4)::before { background: var(--ref-info); }
+#app#app .aps-app-reference .oi-app .oi-metric-card span:first-child {
+  color: var(--ref-muted); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none;
+}
+#app#app .aps-app-reference .oi-app .oi-metric-card strong { color: var(--ref-ink); }
+#app#app .aps-app-reference .oi-app .oi-metric-icon { background: var(--ref-selected); color: var(--ref-accent); border-radius: 10px; }
+/* Panels, tables and workflow lanes. */
+#app#app .aps-app-reference .oi-app :is(.oi-panel, .oi-orders-card, .oi-workflow-lane) {
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: var(--ref-shadow);
+}
+#app#app .aps-app-reference .oi-app :is(.oi-panel h2, .oi-panel h3, .oi-orders-card h2, .oi-section-heading h2, .oi-section-heading h3) {
+  color: var(--ref-ink); font-size: 17px; font-weight: 600; letter-spacing: -.01em;
+}
+#app#app .aps-app-reference .oi-app .oi-eyebrow { display: none; }
+#app#app .aps-app-reference .oi-app :is(.oi-orders-table, .oi-finance-table) th {
+  background: var(--ref-sunken); color: var(--ref-muted); font-size: 12.5px; font-weight: 600;
+  letter-spacing: 0; text-transform: none; border-color: var(--ref-line);
+}
+#app#app .aps-app-reference .oi-app :is(.oi-orders-table, .oi-finance-table) td { border-color: var(--ref-line); color: var(--ref-ink); }
+#app#app .aps-app-reference .oi-app .oi-orders-table tbody tr:hover td { background: var(--ref-hover); }
+#app#app .aps-app-reference .oi-app :is(a.oi-view-all, .oi-section-heading a, .oi-orders-card-heading a) { color: var(--ref-accent); }
+#app#app .aps-app-reference .oi-app .oi-workflow-card { border: 1px solid var(--ref-line); border-radius: 12px; background: var(--ref-surface); box-shadow: none; }
+#app#app .aps-app-reference .oi-app .oi-workflow-card:hover { border-color: var(--ref-line-strong); }
+#app#app .aps-app-reference :is(.oi-app, .oi-drawer) :is(button, a, input, select, textarea):focus-visible { outline: 2px solid var(--ref-accent); outline-offset: 2px; }
+#app#app .aps-app-reference .oi-drawer { background: var(--ref-surface); color: var(--ref-ink); border-color: var(--ref-line); }
 
 /* frontend/tradelink-reference-ui.css */
 /* CP-TL-03D — Reference-led TradeLink surface, scoped to its portal only.
@@ -24241,6 +24539,117 @@ svg.oi-icon {
  #tradelink-saved-print .tl-quote-paper .tl-official-items tr{break-inside:auto;page-break-inside:auto}
  #tradelink-saved-print .tl-quote-approval-summary .tl-official-approval-stamp{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* CP-SHELL-05 — TradeLink in the TimeTracker reference style (tokens from
+   application-ui-refinement.css): full width, tab strip first, centred
+   Montserrat title, purple accents. Markup, routes and contracts unchanged. */
+#app#app .aps-app-reference .aps-tradelink-app.tl-reference-portal {
+  --tl-shell-max: none; --tl-shell-space: 0px;
+  --tl-ref-blue: var(--ref-accent); --tl-ref-blue-dark: var(--ref-accent-hover); --tl-accent: var(--ref-accent);
+  --tl-ref-ink: var(--ref-ink); --tl-ref-muted: var(--ref-muted); --tl-ref-line: var(--ref-line);
+  --tl-ref-back: transparent; --tl-ref-radius: var(--ref-radius); --tl-ref-shadow: var(--ref-shadow);
+  --tl-editor-surface: var(--ref-surface); --tl-editor-soft: var(--ref-sunken); --tl-editor-border: var(--ref-line);
+  --tl-editor-ink: var(--ref-ink); --tl-editor-muted: var(--ref-muted);
+  --tl-editor-accent: var(--ref-accent); --tl-editor-accent-soft: var(--ref-selected);
+  max-width: none; width: 100%; margin: 0; background: transparent; color: var(--ref-ink); font-size: 13.5px;
+}
+#app#app .aps-app-reference .tl-reference-portal :is(.tl-reference-overview, .tl-app-layout) {
+  width: auto; max-width: none; margin-inline: 0;
+}
+/* Tabs first, then the centred title (CSS order only). */
+#app#app .aps-app-reference .tl-reference-portal .tl-reference-topbar {
+  display: flex; flex-direction: column; align-items: stretch; gap: 14px; min-height: 0; padding: 0;
+  border: 0; background: none; box-shadow: none; position: static;
+}
+#app#app .aps-app-reference .tl-reference-portal .tl-reference-portal-links {
+  order: 1; justify-content: flex-start; gap: 4px; padding: 6px; margin: 0;
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: none;
+}
+#app#app .aps-app-reference .tl-reference-portal .tl-reference-portal-links > :is(a, span[data-tl-tab]),
+#app#app .aps-app-reference .tl-reference-portal .tl-reference-manual > summary {
+  min-height: 38px; padding: 0 16px; display: inline-flex; align-items: center; gap: 8px;
+  border: 0; border-radius: var(--ref-control); background: transparent; box-shadow: none;
+  color: var(--ref-muted); font-size: 13.5px; font-weight: 600;
+}
+#app#app .aps-app-reference .tl-reference-portal .tl-reference-portal-links > a:hover,
+#app#app .aps-app-reference .tl-reference-portal .tl-reference-manual > summary:hover { background: var(--ref-hover); color: var(--ref-ink); }
+#app#app .aps-app-reference .tl-reference-portal .tl-reference-portal-links > :is(a.active, a[aria-current="page"]) {
+  background: var(--ref-selected); color: var(--ref-accent); box-shadow: none;
+}
+#app#app .aps-app-reference .tl-reference-portal .tl-reference-brand {
+  order: 2; display: flex; justify-content: center; align-self: center; margin: 4px auto 0; color: var(--ref-title); text-decoration: none;
+}
+#app#app .aps-app-reference .tl-reference-portal .tl-reference-logo { display: none; }
+#app#app .aps-app-reference .tl-reference-portal .tl-reference-brand > span:not(.tl-reference-logo) { display: grid; justify-items: center; gap: 4px; }
+#app#app .aps-app-reference .tl-reference-portal .tl-reference-brand strong {
+  color: var(--ref-title); font-family: var(--aps-font-heading) !important; font-size: clamp(26px, 3.2vw, 38px);
+  font-weight: 600; letter-spacing: -.02em; line-height: 1.2;
+}
+/* "PORTAL" is decorative; show a plain description in its place. */
+#app#app .aps-app-reference .tl-reference-portal .tl-reference-brand small { font-size: 0; letter-spacing: 0; }
+#app#app .aps-app-reference .tl-reference-portal .tl-reference-brand small::before {
+  content: "Commercial document portal"; color: var(--ref-muted); font-size: 15px; font-weight: 400; text-transform: none;
+}
+#app#app .aps-app-reference .tl-reference-portal .tl-reference-workspace { order: 3; align-self: center; margin: 0; }
+#app#app .aps-app-reference .tl-reference-portal .tl-reference-access-note { margin: 0; text-align: center; }
+/* Cards, controls and buttons. */
+#app#app .aps-app-reference .tl-reference-portal :is(.tl-reference-document-topcard, .tl-app-nav, .tl-app-main > section,
+  .tl-document-section, .tl-card, .tl-panel, .tl-activity-card, .tl-stat, .tl-reference-overview > section) {
+  border-color: var(--ref-line); border-radius: var(--ref-radius);
+}
+#app#app .aps-app-reference .tl-reference-portal .tl-reference-document-topcard {
+  top: 62px; border: 1px solid var(--ref-line); background: var(--ref-surface); box-shadow: 0 6px 18px #1d1b4b14;
+}
+#app#app .aps-app-reference .tl-reference-portal :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
+  border-color: var(--ref-line); border-radius: var(--ref-control); background: var(--ref-surface); color: var(--ref-ink);
+}
+#app#app .aps-app-reference .tl-reference-portal :is(input, select, textarea):focus {
+  border-color: var(--ref-accent); box-shadow: 0 0 0 3px var(--ref-selected); outline: none;
+}
+#app#app .aps-app-reference .tl-reference-portal :is(button.primary, .tl-reference-save:not(:disabled)) {
+  border-color: var(--ref-accent); border-radius: var(--ref-control); background: var(--ref-accent); color: var(--ref-accent-ink);
+}
+#app#app .aps-app-reference .tl-reference-portal :is(button.primary, .tl-reference-save):hover:not(:disabled) { background: var(--ref-accent-hover); }
+#app#app .aps-app-reference .tl-reference-portal :is(button.secondary, .tl-reference-document-toolbar button:not(.tl-reference-save)) {
+  border-color: var(--ref-line); border-radius: var(--ref-control); background: var(--ref-surface); color: var(--ref-ink);
+}
+#app#app .aps-app-reference .tl-reference-portal :is(a, button, summary, input, select, textarea):focus-visible {
+  outline: 2px solid var(--ref-accent); outline-offset: 2px;
+}
+#app#app .aps-app-reference .tl-reference-portal :is(th) {
+  background: var(--ref-sunken); color: var(--ref-muted); font-weight: 600; letter-spacing: 0; text-transform: none; border-color: var(--ref-line);
+}
+/* Document type picker. */
+#app#app .aps-app-reference .tl-reference-portal .tl-app-nav {
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: var(--ref-shadow);
+}
+#app#app .aps-app-reference .tl-reference-portal .tl-app-nav-heading > span { display: none; }
+#app#app .aps-app-reference .tl-reference-portal .tl-app-nav-heading strong { color: var(--ref-ink); font-size: 17px; font-weight: 600; }
+#app#app .aps-app-reference .tl-reference-portal .tl-app-nav-heading small { color: var(--ref-muted); }
+#app#app .aps-app-reference .tl-reference-portal .tl-module-link {
+  border: 1px solid var(--ref-line); border-radius: 12px; background: var(--ref-surface); color: var(--ref-ink); box-shadow: none;
+}
+#app#app .aps-app-reference .tl-reference-portal .tl-module-link:hover { background: var(--ref-hover); border-color: var(--ref-line-strong); }
+#app#app .aps-app-reference .tl-reference-portal .tl-module-link:is(.active, [aria-current="page"]) {
+  background: var(--ref-selected); border-color: var(--ref-accent); color: var(--ref-accent); box-shadow: inset 3px 0 0 var(--ref-accent);
+}
+#app#app .aps-app-reference .tl-reference-portal .tl-module-short { background: var(--ref-sunken); color: var(--ref-muted); }
+#app#app .aps-app-reference .tl-reference-portal .tl-module-link:is(.active, [aria-current="page"]) .tl-module-short { background: var(--ref-surface); color: var(--ref-accent); }
+/* Editor surfaces follow the reference tokens in both themes. */
+#app#app .aps-app-reference .tl-reference-portal :is(.tl-reference-editor, .tl-reference-editor-content) {
+  background: var(--ref-surface); border-color: var(--ref-line); color: var(--ref-ink);
+}
+#app#app .aps-app-reference .tl-reference-portal .tl-reference-form-section { background: var(--ref-surface); border-color: var(--ref-line); }
+#app#app .aps-app-reference .tl-reference-portal .tl-reference-module-guidance {
+  border-color: var(--ref-line); border-left-color: var(--ref-info); background: var(--ref-info-bg); color: var(--ref-ink);
+}
+#app#app .aps-app-reference .tl-reference-portal .tl-reference-module-guidance :is(strong, p) { color: var(--ref-ink); }
+#app#app .aps-app-reference .tl-reference-portal .tl-reference-module-guidance small { color: var(--ref-muted); }
+#app#app .aps-app-reference .tl-reference-portal :is(.tl-reference-totals, .tl-reference-totals > div, .tl-ref-total-discount) {
+  background: var(--ref-sunken); border-color: var(--ref-line); color: var(--ref-ink);
+}
+#app#app .aps-app-reference .tl-reference-portal .tl-reference-assigned-account { background: var(--ref-selected); color: var(--ref-ink); border-color: var(--ref-line); }
+#app#app .aps-app-reference .tl-reference-portal output { background: var(--ref-sunken); color: var(--ref-ink); border-color: var(--ref-line); }
 
 /* frontend/select-experience.css */
 /* APSYNTRA CRM GLOBAL SELECT EXPERIENCE — Vanilla ESM, CSS3, CSS custom properties.
@@ -37045,6 +37454,180 @@ html body #app .shell .aps-account-menu[popover] { position: fixed; inset: auto;
 html body #app .shell .aps-account-menu[popover]::backdrop { background: transparent; }
 @media (max-width: 810px) { html body #app .shell .aps-account-menu[popover] { right: 10px; } }
 
+/* ======================================================================
+   CP-SHELL-05 — compact sidebar (Monday-style workspace selector).
+   One 38px row replaces the large workspace card, and navigation rows are
+   36px on desktop so more applications and boards fit before scrolling.
+   Touch layouts keep their larger targets (rules below are desktop-only).
+   ====================================================================== */
+html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .aps-sidebar-search.aps-board-search-v3 { margin: 8px 12px 6px; }
+html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .aps-sidebar-search .aps-board-search-field { height: 36px; }
+html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .workspace-switcher {
+  margin: 0 12px 6px; padding: 0; border: 0; border-radius: var(--shell-r);
+  background: transparent; box-shadow: none; min-height: 0; display: block;
+}
+html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .workspace-switcher::after { content: none; }
+html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .workspace-switcher .ws01-switcher-button {
+  box-sizing: border-box; display: flex; align-items: center; gap: 9px; width: 100%;
+  height: 38px; min-height: 38px; margin: 0; padding: 0 10px 0 7px;
+  border: 1px solid var(--shell-line); border-radius: var(--shell-r);
+  background: var(--shell-surface); color: var(--shell-ink); box-shadow: none;
+  text-align: left; cursor: pointer;
+}
+html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .workspace-switcher .ws01-switcher-button:hover {
+  border-color: color-mix(in srgb, var(--shell-accent) 35%, var(--shell-line)); background: var(--shell-hover);
+}
+html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .workspace-switcher .ws01-switcher-button:focus-visible {
+  outline: 2px solid var(--shell-accent); outline-offset: 2px;
+}
+html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .workspace-switcher .workspace-icon {
+  width: 24px; height: 24px; flex: none; border-radius: 6px; box-shadow: none;
+  background: var(--shell-accent); color: #fff; font-size: 12px; font-weight: 700; line-height: 1;
+}
+html[data-aps-monday-theme="dark"] body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .workspace-switcher .workspace-icon { color: #1f1b3d; }
+html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .workspace-switcher .sidebar-workspace-copy { flex: 1 1 auto; min-width: 0; }
+html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .workspace-switcher .workspace-name {
+  display: block; max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--shell-ink); font-size: 13.5px; font-weight: 600; line-height: 1.2;
+}
+/* "Connected workspace" stays available to screen readers only. */
+html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .workspace-switcher .workspace-sub {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .workspace-switcher .ws01-chevron {
+  display: grid; place-items: center; flex: none; width: 16px; height: 16px; margin: -4px 0 0;
+  color: var(--shell-muted); font-size: 15px; line-height: 1;
+}
+html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .ws01-context-relation { display: none; }
+@media (min-width: 811px) and (pointer: fine) {
+  html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .nav-link { min-height: 34px; padding: 4px 12px; }
+  html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .side-section { margin: 8px 12px 2px; }
+  html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .sidebar-nav-section:not(:first-child) { padding-top: 10px; }
+  html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .sidebar-nav-section:first-child { margin-top: 4px; }
+  html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .sidebar-recent-heading { margin-top: 12px; }
+  html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .sidebar-nav-scroll { padding-top: 2px; }
+}
+/* Collapsed rail: only the workspace initial remains. */
+html body #app#app .shell.sidebar-user-collapsed .aps-sidebar .workspace-switcher .ws01-switcher-button {
+  justify-content: center; padding: 0; width: 38px; margin-inline: auto;
+}
+html body #app#app .shell.sidebar-user-collapsed .aps-sidebar .workspace-switcher :is(.sidebar-workspace-copy, .ws01-chevron) { display: none; }
+
+/* ======================================================================
+   CP-SHELL-05 — notifications drawer in the current APSYNTRA style:
+   Montserrat title, shell-shaped close/search controls, purple tabs and an
+   inbox list grouped by day. Colour indicates the request type
+   (amber = overtime, teal = leave) and a purple dot marks "needs review".
+   ====================================================================== */
+html body .aps-monday-notifications {
+  --nt-ink: #191e3b; --nt-muted: #606a7e; --nt-line: #e2e5ee; --nt-surface: #fff; --nt-page: #f7f7fb;
+  --nt-hover: #f3f1fb; --nt-accent: #4c37c8; --nt-selected: #eae5fa; --nt-title: #2b2170;
+  --nt-ot: #a86a12; --nt-ot-bg: #fdf1db; --nt-leave: #0e7f62; --nt-leave-bg: #dff4ec;
+  width: min(560px, 100vw); background: var(--nt-page); color: var(--nt-ink);
+  border-left: 1px solid var(--nt-line); box-shadow: -18px 0 48px #1d1b4b2e; font-size: 13.5px;
+}
+html[data-aps-monday-theme="dark"] body .aps-monday-notifications {
+  --nt-ink: #eeeefc; --nt-muted: #a8afcd; --nt-line: #2d3154; --nt-surface: #171a31; --nt-page: #12142a;
+  --nt-hover: #22264a; --nt-accent: #a99bff; --nt-selected: #2d2950; --nt-title: #d7d0ff;
+  --nt-ot: #f1bd5c; --nt-ot-bg: #3d2f14; --nt-leave: #4fd1a1; --nt-leave-bg: #173a2f;
+  background: var(--nt-page); color: var(--nt-ink); border-color: var(--nt-line);
+}
+html body .aps-monday-drawer-backdrop { background: #14123a59; backdrop-filter: blur(2px); }
+html body .aps-monday-notifications .aps-monday-drawer-head {
+  align-items: flex-start; padding: 24px 24px 14px; background: var(--nt-surface); border-bottom: 1px solid var(--nt-line);
+}
+html body .aps-monday-notifications .aps-notify-head-copy { display: grid; gap: 4px; min-width: 0; }
+html body .aps-monday-notifications .aps-monday-drawer-head h2 {
+  margin: 0; color: var(--nt-title); font-family: var(--aps-font-heading) !important;
+  font-size: 24px; font-weight: 600; letter-spacing: -.01em;
+}
+html body .aps-monday-notifications .aps-notify-head-copy p { margin: 0; color: var(--nt-muted); font-size: 13px; }
+html body .aps-monday-notifications .aps-monday-close {
+  display: grid; place-items: center; flex: none; width: 36px; height: 36px;
+  border: 1px solid var(--nt-line); border-radius: 10px; background: var(--nt-surface);
+  color: var(--nt-muted); font-size: 22px;
+}
+html body .aps-monday-notifications .aps-monday-close:hover { background: var(--nt-hover); color: var(--nt-ink); }
+html body .aps-monday-notifications .aps-notify-search {
+  position: relative; display: flex; align-items: center; margin: 0; padding: 12px 24px;
+  background: var(--nt-surface); color: var(--nt-muted);
+}
+html body .aps-monday-notifications .aps-notify-search svg { position: absolute; left: 38px; pointer-events: none; }
+html body .aps-monday-notifications .aps-notify-search input {
+  box-sizing: border-box; width: 100%; height: 40px; margin: 0; padding: 0 14px 0 40px;
+  border: 1px solid var(--nt-line); border-radius: 10px; background: var(--nt-surface);
+  color: var(--nt-ink); font: inherit; font-size: 13.5px; box-shadow: none; outline: none;
+}
+html body .aps-monday-notifications .aps-notify-search input::placeholder { color: var(--nt-muted); opacity: 1; }
+html body .aps-monday-notifications .aps-notify-search input:focus { border-color: var(--nt-accent); box-shadow: 0 0 0 3px var(--nt-selected); }
+html body .aps-monday-notifications .aps-notify-search-empty { margin: 18px 24px 0; color: var(--nt-muted); text-align: center; }
+html body .aps-monday-notifications .aps-notify-search-empty[hidden] { display: none; }
+html body .aps-monday-notifications .aps-monday-notification-tabs {
+  gap: 4px; margin: 0; padding: 0 20px; background: var(--nt-surface); border-bottom: 1px solid var(--nt-line);
+}
+html body .aps-monday-notifications .aps-monday-notification-tabs[hidden] { display: none; }
+html body .aps-monday-notifications .aps-monday-notification-tabs button {
+  padding: 10px 12px 11px; color: var(--nt-muted); font-size: 13.5px; font-weight: 600;
+  border-bottom: 2px solid transparent; border-radius: 8px 8px 0 0;
+}
+html body .aps-monday-notifications .aps-monday-notification-tabs button:hover { color: var(--nt-ink); background: var(--nt-hover); }
+html body .aps-monday-notifications .aps-monday-notification-tabs button[aria-selected="true"] {
+  color: var(--nt-accent); border-bottom-color: var(--nt-accent); background: var(--nt-selected);
+}
+html body .aps-monday-notifications :is(.aps-monday-notification-tabs button, .aps-monday-close, .tt-notify-item, .tt-notify-chip):focus-visible {
+  outline: 2px solid var(--nt-accent); outline-offset: 2px;
+}
+html body .aps-monday-notifications .aps-monday-notification-body { padding: 8px 16px 24px; }
+html body .aps-monday-notifications .aps-monday-notification-empty > span { background: var(--nt-selected); color: var(--nt-accent); }
+html body .aps-monday-notifications .aps-monday-notification-empty h3 { color: var(--nt-ink); font-family: var(--aps-font-heading) !important; font-weight: 600; }
+html body .aps-monday-notifications .aps-monday-notification-empty p { color: var(--nt-muted); }
+html body .aps-monday-notifications .tt-notify-summary { padding: 10px 8px 2px; }
+html body .aps-monday-notifications .tt-notify-chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px;
+  border: 1px solid var(--nt-line); border-radius: 999px; background: var(--nt-surface);
+  color: var(--nt-ink); font: inherit; font-size: 13px; font-weight: 500;
+}
+html body .aps-monday-notifications .tt-notify-chip strong { color: var(--nt-accent); }
+html body .aps-monday-notifications .tt-notify-chip:hover { background: var(--nt-hover); }
+html body .aps-monday-notifications .tt-notify-group-title {
+  margin: 18px 8px 8px; color: var(--nt-ink); font-family: var(--aps-font-heading) !important;
+  font-size: 14px; font-weight: 600;
+}
+html body .aps-monday-notifications .tt-notify-group[hidden] { display: none; }
+html body .aps-monday-notifications .tt-notify-list { padding: 0; gap: 6px; }
+html body .aps-monday-notifications .tt-notify-list li[hidden] { display: none; }
+html body .aps-monday-notifications .tt-notify-item {
+  grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 12px 14px;
+  border: 1px solid var(--nt-line); border-radius: 12px; background: var(--nt-surface); color: var(--nt-ink);
+}
+html body .aps-monday-notifications .tt-notify-item:hover { background: var(--nt-hover); border-color: color-mix(in srgb, var(--nt-accent) 30%, var(--nt-line)); }
+html body .aps-monday-notifications .tt-notify-avatar {
+  position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  background: var(--nt-ot-bg); color: var(--nt-ot); font-size: 13.5px; font-weight: 700; letter-spacing: .02em;
+}
+html body .aps-monday-notifications .tt-notify-leave .tt-notify-avatar { background: var(--nt-leave-bg); color: var(--nt-leave); }
+html body .aps-monday-notifications .tt-notify-avatar .tt-notify-icon {
+  position: absolute; right: -3px; bottom: -3px; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--nt-ot); color: #fff; font-size: 10px; box-shadow: 0 0 0 2px var(--nt-surface);
+}
+html body .aps-monday-notifications .tt-notify-leave .tt-notify-avatar .tt-notify-icon { background: var(--nt-leave); }
+html[data-aps-monday-theme="dark"] body .aps-monday-notifications .tt-notify-avatar .tt-notify-icon { color: #12142a; }
+html body .aps-monday-notifications .tt-notify-text { gap: 3px; }
+html body .aps-monday-notifications .tt-notify-text strong { color: var(--nt-ink); font-size: 14px; font-weight: 600; }
+html body .aps-monday-notifications .tt-notify-text > span { color: var(--nt-muted); font-size: 13px; }
+html body .aps-monday-notifications .tt-notify-text .tt-notify-source { margin-top: 2px; color: var(--nt-accent); font-size: 12px; font-weight: 600; }
+html body .aps-monday-notifications .tt-notify-meta { display: grid; justify-items: end; gap: 8px; }
+html body .aps-monday-notifications .tt-notify-meta time { color: var(--nt-muted); font-size: 12px; white-space: nowrap; }
+html body .aps-monday-notifications .tt-notify-pending { width: 9px; height: 9px; border-radius: 50%; background: var(--nt-accent); }
+@media (max-width: 560px) {
+  html body .aps-monday-notifications .aps-monday-drawer-head { padding: 18px 16px 12px; }
+  html body .aps-monday-notifications .aps-notify-search { padding: 10px 16px; }
+  html body .aps-monday-notifications .aps-notify-search svg { left: 30px; }
+  html body .aps-monday-notifications .aps-monday-notification-tabs { padding: 0 12px; }
+  html body .aps-monday-notifications .aps-monday-notification-body { padding-inline: 10px; }
+}
+
 /* frontend/login-minimal.css */
 /* APSYNTRA CRM — Monday-inspired minimal login composition.
  * Visual-only. Existing email/password, reset, request-access and validation
@@ -37415,6 +37998,106 @@ html body #app .shell .aps-account-menu[popover]::backdrop { background: transpa
 .tb-app .tb-report-download{display:inline-flex;align-items:center;justify-content:center;min-height:36px;box-sizing:border-box;padding:7px 13px;text-decoration:none;border:1px solid var(--tb-edge);border-radius:10px;background:var(--tb-panel);color:var(--tb-ink);font-size:.81rem;font-weight:650}
 .tb-app .tb-report-download:hover{border-color:#9db7d9;background:var(--surface-2,#f4f7fc)}
 .tb-app .tb-report-download:focus-visible{outline:3px solid #f0b969;outline-offset:3px}
+
+/* CP-SHELL-05 — TalkBox in the TimeTracker reference style (tokens from
+   application-ui-refinement.css). Markup, hooks and status colours unchanged. */
+#app#app .aps-app-reference .tb-app {
+  --tb-ink: var(--ref-ink); --tb-muted: var(--ref-muted); --tb-edge: var(--ref-line); --tb-panel: var(--ref-surface);
+  gap: 16px; padding: 0; max-width: none; color: var(--ref-ink); background: transparent;
+}
+/* Header: centred Montserrat title, description and meeting entry on one row. */
+#app#app .aps-app-reference .tb-app .tb-hero {
+  border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; color: var(--ref-ink);
+}
+#app#app .aps-app-reference .tb-app .tb-hero::before,
+#app#app .aps-app-reference .tb-app .tb-hero::after { content: none; }
+#app#app .aps-app-reference .tb-app .tb-hero-top {
+  display: grid; justify-items: center; min-height: 0; padding: 14px 0 4px; border: 0; text-align: center;
+}
+#app#app .aps-app-reference .tb-app :is(.tb-brand-mark, .tb-hero-name .tb-eyebrow, .tb-live-indicator, .tb-kicker) { display: none; }
+#app#app .aps-app-reference .tb-app .tb-hero-name { justify-items: center; gap: 6px; }
+#app#app .aps-app-reference .tb-app .tb-hero-name strong {
+  color: var(--ref-title); font-family: var(--aps-font-heading) !important; font-size: clamp(26px, 3.2vw, 38px);
+  font-weight: 600; letter-spacing: -.02em; line-height: 1.2;
+}
+#app#app .aps-app-reference .tb-app .tb-hero-name > span:last-child { color: var(--ref-muted); font-size: 15px; }
+#app#app .aps-app-reference .tb-app .tb-hero-content {
+  align-items: center; gap: 16px; padding: 14px 0 0; background: none;
+}
+#app#app .aps-app-reference .tb-app .tb-hero-content h2 {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+#app#app .aps-app-reference .tb-app .tb-hero-content p { max-width: 720px; color: var(--ref-muted); font-size: 14px; line-height: 1.5; }
+#app#app .aps-app-reference .tb-app .tb-hero-actions {
+  flex-direction: row; align-items: center; gap: 10px; min-width: 0; max-width: none; padding: 0;
+  border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none;
+}
+#app#app .aps-app-reference .tb-app .tb-hero-actions label { color: var(--ref-muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
+#app#app .aps-app-reference .tb-app .tb-hero-actions input {
+  width: auto; min-height: var(--ref-control-h); border: 1px solid var(--ref-line); border-radius: var(--ref-control);
+  background: var(--ref-surface); color: var(--ref-ink); color-scheme: light dark;
+}
+#app#app .aps-app-reference .tb-app .tb-enter,
+#app#app .aps-app-reference .tb-app button.primary {
+  min-height: var(--ref-control-h); padding: 0 18px; border: 1px solid var(--ref-accent); border-radius: var(--ref-control);
+  background: var(--ref-accent); color: var(--ref-accent-ink); font-weight: 600; box-shadow: none; transform: none; white-space: nowrap;
+}
+#app#app .aps-app-reference .tb-app :is(.tb-enter, button.primary):hover:not(:disabled) { background: var(--ref-accent-hover); border-color: var(--ref-accent-hover); }
+#app#app .aps-app-reference .tb-app button.secondary {
+  min-height: 38px; border: 1px solid var(--ref-line); border-radius: var(--ref-control);
+  background: var(--ref-surface); color: var(--ref-ink); font-weight: 600; box-shadow: none;
+}
+#app#app .aps-app-reference .tb-app button.secondary:hover:not(:disabled) { background: var(--ref-hover); }
+#app#app .aps-app-reference .tb-app .tb-workspace-bar { padding: 0; color: var(--ref-muted); }
+/* KPI cards: white, a 4px left stripe carries the indicator colour. */
+#app#app .aps-app-reference .tb-app .tb-metrics { gap: 14px; }
+#app#app .aps-app-reference .tb-app .tb-metric {
+  min-height: 0; padding: 18px 20px 18px 22px; border: 1px solid var(--ref-line); border-radius: var(--ref-radius);
+  background: var(--ref-surface); box-shadow: var(--ref-shadow); overflow: hidden;
+}
+#app#app .aps-app-reference .tb-app .tb-metric::before { inset: 0 auto 0 0; width: 4px; height: auto; background: var(--ref-accent); }
+#app#app .aps-app-reference .tb-app .tb-metric-open::before { background: var(--ref-info); }
+#app#app .aps-app-reference .tb-app .tb-metric-stuck::before { background: var(--ref-warn); }
+#app#app .aps-app-reference .tb-app .tb-metric-done::before { background: var(--ref-good); }
+#app#app .aps-app-reference .tb-app .tb-metric > span { color: var(--ref-muted); font-size: 13px; font-weight: 500; }
+#app#app .aps-app-reference .tb-app .tb-metric strong { color: var(--ref-ink); font-size: clamp(22px, 2.2vw, 28px); font-weight: 700; }
+#app#app .aps-app-reference .tb-app .tb-metric small { color: var(--ref-soft); }
+/* Panels, filters and the issue table. */
+#app#app .aps-app-reference .tb-app :is(.tb-panel, .tb-meeting-record, .tb-meeting-history) {
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: var(--ref-shadow);
+}
+#app#app .aps-app-reference .tb-app .tb-panel-heading { padding: 18px 22px; border-color: var(--ref-line); }
+#app#app .aps-app-reference .tb-app .tb-section-overline { display: none; }
+#app#app .aps-app-reference .tb-app :is(.tb-panel-heading h3, .tb-meeting-record-head h3, .tb-meeting-history h3) {
+  margin: 0 0 4px; color: var(--ref-ink); font-size: 18px; font-weight: 600; letter-spacing: -.01em;
+}
+#app#app .aps-app-reference .tb-app :is(.tb-panel-heading p, .tb-meeting-record-head p, .tb-meeting-history p) { color: var(--ref-muted); }
+#app#app .aps-app-reference .tb-app .tb-filter { align-items: center; padding: 14px 22px; gap: 10px; background: var(--ref-sunken); border-color: var(--ref-line); }
+#app#app .aps-app-reference .tb-app .tb-filter label { color: var(--ref-muted); font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+#app#app .aps-app-reference .tb-app :is(.tb-filter input, .tb-filter select, .tb-inline-status, .tb-meeting-record textarea) {
+  min-height: var(--ref-control-h); border: 1px solid var(--ref-line); border-radius: var(--ref-control);
+  background: var(--ref-surface); color: var(--ref-ink); box-shadow: none;
+}
+#app#app .aps-app-reference .tb-app .tb-panel th {
+  padding-block: 11px; background: var(--ref-sunken); color: var(--ref-muted);
+  font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; border-color: var(--ref-line);
+}
+#app#app .aps-app-reference .tb-app .tb-panel td { border-color: var(--ref-line); color: var(--ref-ink); font-size: 13.5px; }
+#app#app .aps-app-reference .tb-app .tb-panel tbody tr:hover td { background: var(--ref-hover); }
+#app#app .aps-app-reference .tb-app .tb-issue-glyph { background: var(--ref-selected); color: var(--ref-accent); }
+#app#app .aps-app-reference .tb-app :is(.tb-row-action, .tb-issue-link) { color: var(--ref-accent); }
+#app#app .aps-app-reference .tb-app .tb-issue-link { color: var(--ref-ink); }
+#app#app .aps-app-reference .tb-app .tb-status-working { background: var(--ref-info-bg); color: var(--ref-info); }
+#app#app .aps-app-reference .tb-app .tb-status-stuck { background: var(--ref-warn-bg); color: var(--ref-warn); }
+#app#app .aps-app-reference .tb-app .tb-status-done { background: var(--ref-good-bg); color: var(--ref-good); }
+#app#app .aps-app-reference .tb-app .tb-status > span { background: currentColor; }
+#app#app .aps-app-reference .tb-app .tb-date-chip { border: 1px solid var(--ref-line); background: var(--ref-surface); color: var(--ref-ink); }
+#app#app .aps-app-reference .tb-app :is(button, input, select, textarea, a):focus-visible { outline: 2px solid var(--ref-accent); outline-offset: 2px; }
+@media (max-width: 950px) {
+  #app#app .aps-app-reference .tb-app .tb-hero-content { flex-direction: column; align-items: stretch; }
+  #app#app .aps-app-reference .tb-app .tb-hero-actions { flex-wrap: wrap; }
+}
+#app#app .aps-app-reference .tb-app :is(.tb-panel-footer, .tb-panel thead) { background: var(--ref-sunken); color: var(--ref-muted); border-color: var(--ref-line); }
 
 /* frontend/board-invite.css */
 /* Scoped board-header Invite / N and signed access dialog. Separate from the
@@ -37960,6 +38643,110 @@ html[data-aps-monday-theme="dark"]
     ) {
     transition: none;
   }
+}
+
+/* ======================================================================
+   CP-SHELL-05 — shared reference layer for workspace applications.
+   Fund Tracker, Order Intake, FuelTrack+, Employee Evaluation, Material
+   Sourcing, TradeLink, TalkBox and INTRACOM use TimeTracker's reference
+   look: full-width canvas (like FuelTrans Support), white 14px cards on
+   #e2e5ee lines, purple actions and colour used only as an indicator.
+   The .aps-app-reference class is set on .main by the shell; each app's
+   own stylesheet maps its components onto these tokens.
+   ====================================================================== */
+#app#app .main.aps-app-reference {
+  --ref-ink: #191e3b; --ref-muted: #606a7e; --ref-soft: #6e7488;
+  --ref-line: #e2e5ee; --ref-line-strong: #cdd2df; --ref-surface: #fff; --ref-sunken: #f7f7fb; --ref-page: #f6f7fb;
+  --ref-accent: #4c37c8; --ref-accent-hover: #3f2db0; --ref-accent-ink: #fff; --ref-selected: #eae5fa; --ref-hover: #f3f1fb;
+  --ref-title: #2b2170; --ref-radius: 14px; --ref-control: 10px; --ref-control-h: 40px;
+  --ref-good: #16976b; --ref-good-bg: #e4f5ee; --ref-info: #3b6fd8; --ref-info-bg: #e8effc;
+  --ref-warn: #a86a12; --ref-warn-bg: #fdf1db; --ref-bad: #c0392b; --ref-bad-bg: #fde7e4;
+  --ref-shadow: 0 1px 2px #1d1b4b0d;
+}
+html[data-aps-monday-theme="dark"] #app#app .main.aps-app-reference {
+  --ref-ink: #eeeefc; --ref-muted: #a8afcd; --ref-soft: #959cbc;
+  --ref-line: #2d3154; --ref-line-strong: #3d4270; --ref-surface: #171a31; --ref-sunken: #1e2140; --ref-page: #11132a;
+  --ref-accent: #a99bff; --ref-accent-hover: #bdb2ff; --ref-accent-ink: #17142c; --ref-selected: #2d2950; --ref-hover: #22264a;
+  --ref-title: #d7d0ff;
+  --ref-good: #4fd1a1; --ref-good-bg: #173a2f; --ref-info: #86a9ff; --ref-info-bg: #1d2a4a;
+  --ref-warn: #f1bd5c; --ref-warn-bg: #3d2f14; --ref-bad: #ff8a7c; --ref-bad-bg: #45201c;
+  --ref-shadow: none;
+}
+/* Full-width canvas: no width cap, slim even gutters. */
+#app#app .main.aps-app-reference > .main-content {
+  width: 100%; max-width: none; min-width: 0; margin: 0;
+  padding: 18px clamp(14px, 1.8vw, 28px) 56px; background: var(--ref-page);
+}
+@media (max-width: 640px) {
+  #app#app .main.aps-app-reference > .main-content { padding: 12px 10px 40px; }
+}
+
+/* CP-SHELL-05 — INTRACOM in the reference style. Its own generated stylesheet
+   loads later, so these rules use the doubled #app selector. The portal's inner
+   sidebar becomes a top tab strip (more room beside the CRM sidebar), the page
+   title is centred, and cards/controls use the shared tokens. */
+#app#app .aps-app-reference .ic-react-root .ic-portal {
+  display: flex; flex-direction: column; gap: 14px; min-height: 0; max-width: none; width: 100%;
+  border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; color: var(--ref-ink);
+}
+#app#app .aps-app-reference .ic-react-root .ic-portal__sidebar {
+  position: static; display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px;
+  width: auto; height: auto; min-height: 0; padding: 6px; margin: 0;
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: none;
+}
+#app#app .aps-app-reference .ic-react-root .ic-portal__brand { display: none; }
+#app#app .aps-app-reference .ic-react-root .ic-portal__nav { display: flex; flex-direction: row; flex-wrap: wrap; gap: 4px; width: auto; margin: 0; padding: 0; }
+#app#app .aps-app-reference .ic-react-root .ic-portal__nav-item {
+  width: auto; min-height: 38px; padding: 0 14px; gap: 8px; border: 0; border-radius: var(--ref-control);
+  background: transparent; color: var(--ref-muted); font-size: 13.5px; font-weight: 600; box-shadow: none; justify-content: flex-start;
+}
+#app#app .aps-app-reference .ic-react-root .ic-portal__nav-item:hover { background: var(--ref-hover); color: var(--ref-ink); }
+#app#app .aps-app-reference .ic-react-root .ic-portal__nav-item:is(.is-active, [aria-current="page"]) { background: var(--ref-selected); color: var(--ref-accent); }
+#app#app .aps-app-reference .ic-react-root .ic-portal__nav-label { white-space: nowrap; }
+#app#app .aps-app-reference .ic-react-root .ic-portal__sidebar-footer {
+  display: flex; flex-direction: row; align-items: center; gap: 8px; width: auto; margin: 0 0 0 auto; padding: 0; border: 0;
+}
+#app#app .aps-app-reference .ic-react-root .ic-portal__sidebar-footer select { width: auto; min-height: 36px; }
+#app#app .aps-app-reference .ic-react-root .ic-portal__main { min-width: 0; border: 0; background: transparent; }
+#app#app .aps-app-reference .ic-react-root .ic-portal__topbar { min-height: 0; padding: 0 0 4px; border: 0; background: transparent; }
+#app#app .aps-app-reference .ic-react-root .ic-portal__breadcrumb { visibility: hidden; }
+#app#app .aps-app-reference .ic-react-root .ic-portal__notice {
+  border: 1px solid var(--ref-line); border-radius: var(--ref-control); background: var(--ref-info-bg); color: var(--ref-ink);
+}
+#app#app .aps-app-reference .ic-react-root .ic-portal__content { padding: 14px 0 0; background: transparent; }
+#app#app .aps-app-reference .ic-react-root .ic-page-stack { max-width: none; width: 100%; }
+#app#app .aps-app-reference .ic-react-root .ic-portal__footer { border: 0; background: transparent; color: var(--ref-soft); }
+/* Page header: centred title, description and actions. */
+#app#app .aps-app-reference .ic-react-root .ic-ui-page-header { text-align: center; }
+#app#app .aps-app-reference .ic-react-root .ic-ui-page-header__eyebrow { display: none; }
+#app#app .aps-app-reference .ic-react-root .ic-ui-page-header__row { flex-direction: column; align-items: center; gap: 12px; }
+#app#app .aps-app-reference .ic-react-root .ic-ui-page-header__copy { display: grid; justify-items: center; }
+#app#app .aps-app-reference .ic-react-root .ic-ui-page-header__title {
+  color: var(--ref-title); font-size: clamp(26px, 3.2vw, 38px);
+  font-weight: 600; letter-spacing: -.02em; line-height: 1.2;
+}
+#app#app .aps-app-reference .ic-react-root .ic-ui-page-header__description { color: var(--ref-muted); font-size: 15px; }
+#app#app .aps-app-reference .ic-react-root .ic-ui-page-header__actions { justify-content: center; }
+/* Section filter strip, buttons, fields and cards. */
+#app#app .aps-app-reference .ic-react-root .ic-ui-section-nav__list {
+  gap: 4px; padding: 6px; border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface);
+}
+#app#app .aps-app-reference .ic-react-root .ic-ui-section-nav__item { min-height: 36px; border: 0; border-radius: var(--ref-control); color: var(--ref-muted); font-weight: 600; }
+#app#app .aps-app-reference .ic-react-root .ic-ui-section-nav__item[aria-current="page"] { background: var(--ref-selected); color: var(--ref-accent); box-shadow: none; }
+#app#app .aps-app-reference .ic-react-root .ic-ui-button--primary { border-color: var(--ref-accent); border-radius: var(--ref-control); background: var(--ref-accent); color: var(--ref-accent-ink); }
+#app#app .aps-app-reference .ic-react-root .ic-ui-button--primary:hover:not(:disabled) { background: var(--ref-accent-hover); }
+#app#app .aps-app-reference .ic-react-root .ic-ui-button--secondary:not(.ic-portal__nav-item) { border-color: var(--ref-line); border-radius: var(--ref-control); background: var(--ref-surface); color: var(--ref-ink); }
+#app#app .aps-app-reference .ic-react-root :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  border-color: var(--ref-line); border-radius: var(--ref-control); background: var(--ref-surface); color: var(--ref-ink);
+}
+#app#app .aps-app-reference .ic-react-root :is(.ic-ui-card, .ic-metric-row > *, .ic-thread-list > *) {
+  border-color: var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: var(--ref-shadow);
+}
+#app#app .aps-app-reference .ic-react-root :is(button, a, input, select, textarea):focus-visible { outline: 2px solid var(--ref-accent); outline-offset: 2px; }
+#app#app .aps-app-reference .ic-react-root .ic-portal__nav { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+#app#app .aps-app-reference .ic-react-root .ic-portal__nav-item { flex: none; padding: 0 12px; gap: 6px; }
+#app#app .aps-app-reference .ic-react-root .ic-portal__sidebar-footer {
+  flex: 1 1 100%; justify-content: flex-end; padding: 6px 4px 0; border-top: 1px solid var(--ref-line);
 }
 
 /* frontend/application-role-tabs.css */
@@ -43766,6 +44553,88 @@ html[data-aps-monday-theme="dark"]
   overscroll-behavior: contain;
 }
 
+/* ======================================================================
+   CP-SHELL-05 — "Boards" in the dashboard layout: centred Montserrat title,
+   centred search, centred status filter, then the board cards. Selectors are
+   doubled on #app so they outrank the earlier catalogue layers.
+   ====================================================================== */
+#app#app .aps-boards-shell > .main-content { padding: 8px clamp(18px, 3vw, 48px) 72px; }
+#app#app .aps-boards-shell .aps-boards { max-width: 1570px; margin: 0 auto; }
+#app#app .aps-boards-shell .boards-hero.boards-dash-hero {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; min-height: 0; margin: 0; padding: 30px 0 22px; text-align: center;
+  border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible;
+}
+#app#app .aps-boards-shell .boards-dash-hero::before,
+#app#app .aps-boards-shell .boards-dash-hero::after { content: none; }
+#app#app .aps-boards-shell .boards-dash-hero .boards-hero-copy {
+  display: grid; justify-items: center; gap: 8px; max-width: 760px; margin: 0; padding: 0;
+}
+#app#app .aps-boards-shell .boards-dash-hero .boards-dash-title {
+  margin: 0; font-family: var(--aps-font-heading) !important; font-weight: 600;
+  font-size: clamp(26px, 3.2vw, 38px); line-height: 1.2; letter-spacing: -.02em; color: #2b2170;
+}
+html[data-aps-monday-theme="dark"] #app#app .aps-boards-shell .boards-dash-hero .boards-dash-title { color: #d7d0ff; }
+#app#app .aps-boards-shell .boards-dash-hero .boards-hero-copy p { margin: 0; color: var(--bo-muted); font-size: 15px; }
+#app#app .aps-boards-shell .boards-dash-hero .boards-hero-actions { display: flex; justify-content: center; gap: 10px; }
+#app#app .aps-boards-shell .boards-dash-hero .boards-create-button {
+  position: static; height: 40px; padding: 0 18px; border-radius: 10px; transform: none;
+}
+#app#app .aps-boards-shell .boards-dash-hero .boards-hero-decor { display: none; }
+
+/* Centred search, same shape as the dashboard search. */
+#app#app .aps-boards-shell .boards-search-centre { display: flex; justify-content: center; margin: 0 0 18px; }
+#app#app .aps-boards-shell .boards-search-centre .boards-search-field {
+  position: relative; display: flex; align-items: center; width: min(720px, 100%); height: 52px;
+  margin: 0; padding: 0 16px 0 48px; border: 1px solid var(--bo-line); border-radius: 14px;
+  background: var(--bo-surface); box-shadow: 0 1px 2px #1d1b4b0d;
+}
+#app#app .aps-boards-shell .boards-search-centre .search-wrap.boards-search-field { flex: 0 1 720px; width: 720px; max-width: 100%; min-width: 0; }
+#app#app .aps-boards-shell .boards-search-centre .boards-search-field::before,
+#app#app .aps-boards-shell .boards-search-centre .boards-search-field::after { content: none; display: none; }
+#app#app .aps-boards-shell .boards-search-centre .boards-search-field:focus-within {
+  border-color: var(--bo-accent); box-shadow: 0 0 0 4px var(--bo-accent-soft);
+}
+#app#app .aps-boards-shell .boards-search-centre .boards-search-icon {
+  position: absolute; left: 17px; top: 50%; transform: translateY(-50%); color: var(--bo-muted); pointer-events: none;
+}
+#app#app .aps-boards-shell .boards-search-centre .search-input {
+  all: unset; box-sizing: border-box; flex: 1 1 auto; min-width: 0; height: 100%;
+  color: var(--bo-ink); font-size: 15px; font-weight: 500;
+}
+#app#app .aps-boards-shell .boards-search-centre .search-input::placeholder { color: var(--bo-muted); opacity: 1; }
+#app#app .aps-boards-shell .boards-search-centre .search-input:is(:focus, :focus-visible) { outline: none; box-shadow: none; }
+
+/* Status filter and result count, centred under the search. */
+#app#app .aps-boards-shell .boards-filter-panel {
+  margin: 0 0 22px; padding: 0; border: 0; background: none; box-shadow: none;
+}
+#app#app .aps-boards-shell .boards-filter-panel .boards-toolbar {
+  display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 0; padding: 0; border: 0;
+}
+#app#app .aps-boards-shell .boards-status-segments {
+  display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--bo-line); border-radius: 12px;
+  background: var(--bo-surface); box-shadow: none;
+}
+#app#app .aps-boards-shell .boards-status-segments .segment {
+  min-height: 34px; padding: 0 18px; border: 0; border-radius: 9px; background: transparent;
+  color: var(--bo-muted); font-size: 13.5px; font-weight: 600; box-shadow: none;
+}
+#app#app .aps-boards-shell .boards-status-segments .segment:hover { color: var(--bo-ink); background: var(--bo-surface-hover); }
+#app#app .aps-boards-shell .boards-status-segments .segment.active { color: var(--bo-accent-strong); background: var(--bo-accent-soft); }
+#app#app .aps-boards-shell .boards-filter-panel .board-search-result {
+  margin: 0; color: var(--bo-muted); font-size: 13px; text-align: center;
+}
+#app#app .aps-boards-shell .boards-trash-bulk { justify-content: center; margin-top: 12px; }
+#app#app .aps-boards-shell .board-search-no-results { text-align: center; }
+@media (max-width: 640px) {
+  #app#app .aps-boards-shell .boards-hero.boards-dash-hero { padding: 18px 0 14px; }
+  #app#app .aps-boards-shell .boards-search-centre .boards-search-field { height: 48px; }
+  #app#app .aps-boards-shell .boards-status-segments { width: 100%; }
+  #app#app .aps-boards-shell .boards-status-segments .segment { flex: 1 1 0; padding: 0 8px; }
+}
+html body #app#app .aps-boards-shell .boards-search-centre .search-input { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+
 /* frontend/fueltrack-v3-all-requests-redesign.css */
 /* CP-FT-ALL-REQUESTS-REDESIGN-01 — premium, responsive signed request register. */
 #app .ft3-requests.ft3-signed-rich{display:grid;gap:17px;min-width:0}
@@ -44037,3 +44906,162 @@ html[data-aps-monday-theme="dark"] #app .ft3-new-boundary{border-color:#4b7168;b
 html[data-aps-monday-theme="dark"] #app .ft3-receipt-action,html[data-aps-monday-theme="dark"] #app .ft3-new-retry{border-color:#42665f;background:#24443e;color:#c8eee3}
 html[data-aps-monday-theme="dark"] #app .ft3-new-submit:disabled{border-color:#49635f;background:#49635f;color:#d4e3df}
 @media(prefers-reduced-motion:reduce){#app .ft3-new-request *{scroll-behavior:auto;transition:none!important}#app .ft3-new-submit:not(:disabled):hover{transform:none}}
+
+/* CP-SHELL-05 — FuelTrack+ in the TimeTracker reference style (tokens from
+   application-ui-refinement.css): full width, tab strip first, centred
+   Montserrat title, light hero with white KPI cards, purple accents.
+   Pipeline and request-status colours stay as indicators. Markup unchanged. */
+#app#app .aps-app-reference .ft3-app {
+  display: flex; flex-direction: column; gap: 14px; max-width: none; width: 100%; margin: 0;
+  border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; color: var(--ref-ink); font-size: 13.5px;
+}
+#app#app .aps-app-reference .ft3-app > .ft3-app-tabs { order: 1; }
+#app#app .aps-app-reference .ft3-app > .ft3-app-header { order: 2; }
+#app#app .aps-app-reference .ft3-app > .ft3-preflight { order: 3; }
+#app#app .aps-app-reference .ft3-app > .ft3-app-body { order: 4; }
+#app#app .aps-app-reference .ft3-app .ft3-app-tabs {
+  display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; margin: 0;
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: none;
+}
+#app#app .aps-app-reference .ft3-app .ft3-app-tab {
+  min-height: 38px; padding: 0 16px; gap: 8px; border: 0; border-radius: var(--ref-control);
+  background: transparent; color: var(--ref-muted); font-size: 13.5px; font-weight: 600;
+}
+#app#app .aps-app-reference .ft3-app .ft3-app-tab:hover { background: var(--ref-hover); color: var(--ref-ink); }
+#app#app .aps-app-reference .ft3-app .ft3-app-tab.is-active { background: var(--ref-selected); color: var(--ref-accent); border: 0; }
+#app#app .aps-app-reference .ft3-app .ft3-app-header {
+  display: grid; justify-items: center; gap: 10px; padding: 10px 0 0; border: 0; background: none; text-align: center;
+}
+#app#app .aps-app-reference .ft3-app .ft3-app-logo { display: none; }
+#app#app .aps-app-reference .ft3-app .ft3-app-brand > div { display: grid; justify-items: center; gap: 6px; }
+#app#app .aps-app-reference .ft3-app .ft3-app-brand strong {
+  color: var(--ref-title); font-family: var(--aps-font-heading) !important; font-size: clamp(26px, 3.2vw, 38px);
+  font-weight: 600; letter-spacing: -.02em; line-height: 1.2;
+}
+#app#app .aps-app-reference .ft3-app .ft3-app-brand small { color: var(--ref-muted); font-size: 15px; letter-spacing: 0; text-transform: none; }
+#app#app .aps-app-reference .ft3-app .ft3-app-identity { justify-content: center; color: var(--ref-muted); }
+#app#app .aps-app-reference .ft3-app .ft3-app-mode { border: 1px solid var(--ref-good-bg); background: var(--ref-good-bg); color: var(--ref-good); }
+#app#app .aps-app-reference .ft3-app .ft3-preflight { justify-content: center; padding: 0; border: 0; background: none; }
+#app#app .aps-app-reference .ft3-app .ft3-app-body { padding: 0; background: transparent; }
+/* Buttons and fields across FuelTrack views. */
+#app#app .aps-app-reference .ft3-app :is(button, .ft3-soft-action) {
+  border-radius: var(--ref-control);
+}
+#app#app .aps-app-reference .ft3-app :is(button.primary, .ft3-refuel-primary, .ft3-primary) {
+  border-color: var(--ref-accent); background: var(--ref-accent); color: var(--ref-accent-ink);
+}
+#app#app .aps-app-reference .ft3-app :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+  border-color: var(--ref-line); border-radius: var(--ref-control); background: var(--ref-surface); color: var(--ref-ink);
+}
+#app#app .aps-app-reference .ft3-app :is(input, select, textarea):focus { border-color: var(--ref-accent); box-shadow: 0 0 0 3px var(--ref-selected); outline: none; }
+#app#app .aps-app-reference .ft3-app :is(a, button, input, select, textarea):focus-visible { outline: 2px solid var(--ref-accent); outline-offset: 2px; }
+/* Dashboard hero: light, with KPI cards. */
+#app#app .aps-app-reference .ft3-app .ft3-dashboard { gap: 16px; }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-hero {
+  padding: 20px; border: 1px solid var(--ref-line); border-radius: var(--ref-radius);
+  background: var(--ref-surface); color: var(--ref-ink); box-shadow: var(--ref-shadow);
+}
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-hero::before,
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-hero::after { content: none; }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-kicker { display: none; }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-hero h2 { margin: 0 0 4px; color: var(--ref-ink); font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-hero p { color: var(--ref-muted); }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-live { border: 1px solid var(--ref-good-bg); background: var(--ref-good-bg); color: var(--ref-good); }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-financial-card {
+  position: relative; overflow: hidden; padding: 18px 20px 18px 22px; border: 1px solid var(--ref-line);
+  border-radius: var(--ref-radius); background: var(--ref-surface); color: var(--ref-ink); box-shadow: none; backdrop-filter: none;
+}
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-financial-card::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--ref-accent); }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-financial-card + .ft3-dashboard-financial-card::before { background: var(--ref-info); }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-financial-label { color: var(--ref-muted); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-financial-value { color: var(--ref-ink); }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-financial-note { color: var(--ref-soft); }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-completion :is(p, .ft3-dashboard-progress-copy) { color: var(--ref-muted); }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-progress-copy strong { color: var(--ref-ink); }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-hero-footer { border-color: var(--ref-line); color: var(--ref-muted); }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-hero-footer :is(span) { color: var(--ref-muted); letter-spacing: 0; text-transform: none; }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-hero-footer strong { color: var(--ref-ink); }
+/* Panels and tables. */
+#app#app .aps-app-reference .ft3-app .ft3-panel {
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: var(--ref-shadow);
+}
+#app#app .aps-app-reference .ft3-app .ft3-panel-head { border-color: var(--ref-line); background: transparent; }
+#app#app .aps-app-reference .ft3-app .ft3-panel-head :is(h2, h3) { color: var(--ref-ink); font-size: 17px; font-weight: 600; }
+#app#app .aps-app-reference .ft3-app .ft3-panel-head p { color: var(--ref-muted); }
+#app#app .aps-app-reference .ft3-app .ft3-panel-head a { color: var(--ref-accent); }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-stage-grid > * { border-color: var(--ref-line); border-radius: 12px; background: var(--ref-surface); }
+#app#app .aps-app-reference .ft3-app table th {
+  background: var(--ref-sunken); color: var(--ref-muted); border-color: var(--ref-line);
+  font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none;
+}
+#app#app .aps-app-reference .ft3-app table td { border-color: var(--ref-line); color: var(--ref-ink); }
+#app#app .aps-app-reference .ft3-app table tbody tr:hover td { background: var(--ref-hover); }
+#app#app .aps-app-reference .ft3-app .ft3-app-header { grid-template-columns: minmax(0, 1fr); justify-content: center; }
+#app#app .aps-app-reference .ft3-app .ft3-app-header > * { justify-self: center; }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-progress-track { stroke: var(--ref-line); }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-progress-value { stroke: var(--ref-good); }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-progress-copy span { color: var(--ref-muted); letter-spacing: .04em; }
+#app#app .aps-app-reference .ft3-app :is(h2, h3, h4, strong) { text-shadow: none; }
+#app#app .aps-app-reference .ft3-app .ft3-preflight button {
+  min-height: 36px; padding: 0 14px; border: 1px solid var(--ref-line); background: var(--ref-surface); color: var(--ref-ink); font-weight: 600;
+}
+#app#app .aps-app-reference .ft3-app .ft3-preflight button:hover:not(:disabled) { background: var(--ref-hover); }
+/* Section heroes (analytics, requests, activity, new request, approvals, light fuels): light cards. */
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-hero, .ft3-requests-hero, .ft3-activity-hero) {
+  padding: 18px 20px; border: 1px solid var(--ref-line); border-radius: var(--ref-radius);
+  background: var(--ref-surface); color: var(--ref-ink); box-shadow: var(--ref-shadow);
+}
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-hero, .ft3-requests-hero, .ft3-activity-hero)::before,
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-hero, .ft3-requests-hero, .ft3-activity-hero)::after { content: none; }
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-kicker, .ft3-requests-kicker, .ft3-activity-eyebrow, .ft3-approval-eyebrow,
+  .ft3-new-eyebrow, .ft3-eyebrow, .ft3-light-history-eyebrow, .ft3-light-card-overline, .ft3-new-aside-kicker, .ft3-refuel-kicker) { display: none; }
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-hero, .ft3-requests-hero, .ft3-activity-hero) :is(h1, h2, h3) {
+  margin: 0 0 4px; color: var(--ref-ink); font-size: 20px; font-weight: 600; letter-spacing: -.01em;
+}
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-hero, .ft3-requests-hero, .ft3-activity-hero) p { color: var(--ref-muted); }
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-hero-actions, .ft3-requests-hero-actions, .ft3-activity-hero-meta) :is(button, a, span) {
+  border-color: var(--ref-line); background: var(--ref-surface); color: var(--ref-ink); box-shadow: none;
+}
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-hero-actions, .ft3-requests-hero-actions) [class*="verified"],
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-hero-actions, .ft3-requests-hero-actions) [class*="live"] {
+  border-color: var(--ref-good-bg); background: var(--ref-good-bg); color: var(--ref-good);
+}
+/* Filter chips and segmented controls. */
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-chip, .ft3-request-filter, .ft3-activity-filters button, .ft3-light-filters button) {
+  min-height: 34px; border: 1px solid var(--ref-line); border-radius: var(--ref-control);
+  background: var(--ref-surface); color: var(--ref-muted); font-weight: 600; box-shadow: none;
+}
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-chip, .ft3-request-filter, .ft3-activity-filters button, .ft3-light-filters button):hover { background: var(--ref-hover); color: var(--ref-ink); }
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-chip.is-active, .ft3-request-filter.is-active, .ft3-activity-filters button.is-active, .ft3-light-filters button.is-active) {
+  border-color: var(--ref-accent); background: var(--ref-selected); color: var(--ref-accent);
+}
+#app#app .aps-app-reference .ft3-app .ft3-request-filter-count { background: var(--ref-sunken); color: var(--ref-ink); }
+/* KPI cards across sections. */
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-kpi, .ft3-request-stat, .ft3-approval-metric, .ft3-light-metric, .ft3-metric) {
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: var(--ref-shadow); color: var(--ref-ink);
+}
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-range, .ft3-analytics-metric-filter, .ft3-request-filters, .ft3-light-filters, .ft3-activity-filters) {
+  border-color: var(--ref-line); background: var(--ref-surface);
+}
+#app#app .aps-app-reference .ft3-app :is(.ft3-new-title, .ft3-approvals-heading) {
+  padding: 18px 20px; border: 1px solid var(--ref-line); border-radius: var(--ref-radius);
+  background: var(--ref-surface); color: var(--ref-ink); box-shadow: var(--ref-shadow);
+}
+#app#app .aps-app-reference .ft3-app :is(.ft3-new-title, .ft3-approvals-heading, .ft3-light-head) :is(h1, h2) {
+  margin: 0 0 4px; color: var(--ref-ink); font-size: 20px; font-weight: 600; letter-spacing: -.01em;
+}
+#app#app .aps-app-reference .ft3-app :is(.ft3-light, .ft3-activity, .ft3-new-request, .ft3-approvals) { background: transparent; border-color: var(--ref-line); }
+#app#app .aps-app-reference .ft3-app :is(.ft3-new-submit, .ft3-activity-export):not(:disabled) {
+  border-color: var(--ref-accent); background: var(--ref-accent); color: var(--ref-accent-ink); box-shadow: none;
+}
+#app#app .aps-app-reference .ft3-app :is(.ft3-new-submit, .ft3-activity-export):hover:not(:disabled) { background: var(--ref-accent-hover); }
+#app#app .aps-app-reference .ft3-app .ft3-new-option-body { border-color: var(--ref-line); border-radius: 12px; background: var(--ref-surface); color: var(--ref-ink); }
+#app#app .aps-app-reference .ft3-app .ft3-new-option input:checked + .ft3-new-option-body {
+  border-color: var(--ref-accent); background: var(--ref-selected); color: var(--ref-accent); box-shadow: 0 0 0 1px var(--ref-accent);
+}
+#app#app .aps-app-reference .ft3-app .ft3-new-option input { accent-color: var(--ref-accent); }
+#app#app .aps-app-reference .ft3-app .ft3-request-workspace {
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); color: var(--ref-ink); box-shadow: var(--ref-shadow);
+}
+#app#app .aps-app-reference .ft3-app .ft3-request-workspace-head :is(span:first-child:not(:only-child), small:first-child) { display: none; }
+#app#app .aps-app-reference .ft3-app .ft3-request-workspace-head h3 { color: var(--ref-ink); font-size: 17px; font-weight: 600; }

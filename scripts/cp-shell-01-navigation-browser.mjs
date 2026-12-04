@@ -22,10 +22,10 @@ const link=(href,label,app)=>'<a class="nav-link" href="'+href+'" title="'+label
 // data-app-order-editable; a drag dispatches aps:app-order-change for the host to save.
 const sidebar=({editable=true,order=[]}={})=>`<aside class="sidebar aps-sidebar" aria-label="Workspace sidebar" data-app-order-scope="user-1:ws-1" data-app-order='${JSON.stringify(order)}' data-app-order-editable="${editable}">
  <div class="sidebar-brand-wrap"><a href="#/overview" class="brand"><span class="brand-text">APSYNTRA <span>CRM</span></span></a></div>
- <div class="workspace-switcher ws01-trigger-wrap"><button type="button" class="ws01-switcher-button" data-action="ws01-open"><span class="workspace-icon">W</span><span class="sidebar-workspace-copy"><span class="workspace-name">Work Management</span><span class="workspace-sub">Connected workspace</span></span></button></div>
+ <div class="workspace-switcher ws01-trigger-wrap"><button type="button" class="ws01-switcher-button" data-action="ws01-open" aria-label="Browse workspace: Work Management" aria-haspopup="dialog"><span class="workspace-icon" aria-hidden="true">W</span><span class="sidebar-workspace-copy"><span class="workspace-name">Work Management</span><span class="workspace-sub"><span class="sidebar-workspace-dot" aria-hidden="true"></span>Connected workspace</span></span><span class="ws01-chevron" aria-hidden="true">⌄</span></button></div><div class="ws01-context-relation" role="status">Member</div>
  <div class="sidebar-nav-scroll" id="sidebar-navigation-content">
   <div class="side-section sidebar-nav-section">Workspace</div>
-  <nav class="nav-list" aria-label="Primary">${link('#/overview','Overview')}${link('#/boards','My boards')}
+  <nav class="nav-list" aria-label="Primary">${link('#/overview','Overview')}${link('#/boards','Boards')}
    <div class="side-section sidebar-nav-section">WorkTracer Portal</div>${apps.map(([h,l])=>link(h,l,true)).join('')}
    <div class="side-section sidebar-nav-section">Account</div>${link('#/settings','Settings')}</nav>
   <div class="side-section sidebar-recent-heading">Boards <span class="sidebar-recent-count">2</span></div>

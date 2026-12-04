@@ -26,7 +26,7 @@ const archivedBoard={id:'10000000-0000-4000-8000-000000000002',name:'Archived Pr
 const trashedBoard={id:'10000000-0000-4000-8000-000000000003',name:'Trashed Board',
  description:'Unavailable',status:'trashed'};
 const modules=[{key:'tools',name:'Tool Traceability',description:'Tool custody and stock movement',recordType:'Tool'}];
-const navigation=[{title:'My boards',subtitle:'Navigation',href:'#/boards'},
+const navigation=[{title:'Boards',subtitle:'Navigation',href:'#/boards'},
  {title:'Settings',subtitle:'Navigation',href:'#/settings'}];
 const record={board_id:activeBoard.id,board_name:activeBoard.name,board_status:'active',
  item_id:'20000000-0000-4000-8000-000000000001',item_title:'Wrench 204',
