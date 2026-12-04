@@ -1,8 +1,8 @@
+import {lucideIconMarkup} from './lucide-icon-system.js?v=cp-crm-icon-01';
 /** FuelTrack+ v3 request composition surface.
  * Submission is gated by a verified signed FuelTrack snapshot and Board view access.
  * Private receipt attachments are restricted to the later refueling lifecycle.
  */
-import {lucideIconMarkup} from './lucide-icon-system.js?v=cp-crm-icon-01';
 import {FUELTRACK_PLATE_OPTIONS,FUELTRACK_PERSON_OPTIONS,FUELTRACK_CONTAINER_OPTIONS} from './fueltrack-v3-reference-options.js';
 const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
 const input=(id,label,{type='text',placeholder='',required=false,min=null,step=null,maxlength=null}={})=>
@@ -24,7 +24,7 @@ const section=(number,title,body)=>'<section class="ft3-new-panel"><h3><span cla
 const mode=(id,title,subtitle,icon)=>
  '<label class="ft3-new-option" for="ft3-mode-'+id+'">'+
  '<input type="radio" name="ft3-fuel-mode" id="ft3-mode-'+id+'" value="'+id+'"'+(id==='vehicle'?' checked':'')+'>'+
- '<span class="ft3-new-option-body"><span class="ft3-new-option-icon" aria-hidden="true">'+lucideIconMarkup(icon,{className:'ft3-new-option-svg',size:24})+'</span><strong>'+title+'</strong><small>'+subtitle+'</small></span></label>';
+ '<span class="ft3-new-option-body"><span class="ft3-new-option-icon" aria-hidden="true"'+lucideIconMarkup(icon,{size:22})+'</span><strong>'+title+'</strong><small>'+subtitle+'</small></span></label>';
 export function renderFuelTrackNewRequest({enabled=false,busy=false,message='',receiptHref=null}={}){
  // A receipt is a post-refueling artifact. Never imply a file chosen here was
  // uploaded, retained or registered before the server permits registration.

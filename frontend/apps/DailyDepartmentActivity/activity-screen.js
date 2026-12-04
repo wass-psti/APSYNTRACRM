@@ -1,5 +1,6 @@
 import {statuses,supervisorFor,searchPersonnel,teamMembers,departmentScope,filterActivities} from './activity-model.js';
 import {matchesActivityDraft} from './activity-repository.js';
+import {lucideIconMarkup} from '../../lucide-icon-system.js?v=cp-crm-icon-01';
 
 // Task Traceability (formerly Daily Department Activity). Presentation only:
 // the domain model, controller, repository and dda.* RPC contract are unchanged.
@@ -16,20 +17,7 @@ const any = (name,rows) => [{id:'',name},...rows];
 const initialsOf = name => String(name||'').trim().split(/\s+/).slice(0,2).map(word=>word[0]||'').join('').toUpperCase() || '?';
 const plural = (count,word) => count+' '+word+(count===1?'':'s');
 const shortOf = department => department.short||department.name.slice(0,2).toUpperCase();
-const glyphs = {
-  activities:'<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 13h6M9 17h4"/>',
-  pending:'<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
-  progress:'<path d="M12 4a8 8 0 1 1-8 8M4 8v4h4"/>',
-  completed:'<circle cx="12" cy="12" r="8"/><path d="m8 12 3 3 5-6"/>',
-  refresh:'<path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5M4 13a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/>',
-  settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
-  insights:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
-  tasks:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/>',
-  plus:'<path d="M12 5v14M5 12h14"/>',
-  left:'<path d="m15 6-6 6 6 6"/>',
-  right:'<path d="m9 6 6 6-6 6"/>'
-};
-const glyph = name => '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+glyphs[name]+'</svg>';
+const glyph = name => lucideIconMarkup(name,{size:18,strokeWidth:1.7,fallback:'activity'});
 const heading = (title,description) => '<div class="dda-section-heading"><h2>'+title+'</h2><p>'+description+'</p></div>';
 const views = [
   {id:'activities',label:'Tasks',icon:'tasks'},
@@ -168,7 +156,7 @@ function reportingOverview(snapshot,records,filters,busy) {
       '<div class="dda-insight-dept-head"><span class="dda-org-initial">'+esc(department.short||department.name.slice(0,2).toUpperCase())+'</span><div><h3>'+esc(department.name)+'</h3><p>'+count+' assigned personnel</p></div>'+(active?'<span class="dda-org-tag">Selected</span>':'')+'</div>'+
       '<div class="dda-insight-dept-metrics"><div><strong>'+totals.total+'</strong><span>Tasks</span></div><div><strong>'+reporting+'</strong><span>Reporting</span></div><div><strong>'+totals.completed+'</strong><span>Completed</span></div></div>'+
       '<div class="dda-insight-progress"><div><span>Completion</span><strong>'+(percent===null?'&mdash;':percent+'%')+'</strong></div><progress value="'+totals.completed+'" max="'+(totals.total||1)+'" aria-label="'+esc(department.name)+' activity completion"></progress><p>'+(selected&&!active?'Outside selected department':percent===null?'No matching tasks':totals.completed+' of '+totals.total+' completed')+'</p></div>'+
-      '<div class="dda-insight-actions"><button type="button" class="secondary dda-insight-team" data-dda-action="team" data-id="'+esc(department.id)+'"'+(busy?' disabled':'')+'>View team</button><button type="button" class="secondary" data-dda-action="open-tasks" data-id="'+esc(department.id)+'"'+(busy?' disabled':'')+'>Open tasks <span aria-hidden="true">→</span></button></div></article>';
+      '<div class="dda-insight-actions"><button type="button" class="secondary dda-insight-team" data-dda-action="team" data-id="'+esc(department.id)+'"'+(busy?' disabled':'')+'>View team</button><button type="button" class="secondary" data-dda-action="open-tasks" data-id="'+esc(department.id)+'"'+(busy?' disabled':'')+'>Open tasks '+lucideIconMarkup('arrow-right',{size:15})+'</button></div></article>';
   }).join('');
   const roster=members.map(person=>{
     const totals=insightCounts(records.filter(row=>row.personId===person.id));

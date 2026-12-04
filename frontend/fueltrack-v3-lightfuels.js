@@ -1,4 +1,5 @@
 import {lucideIconMarkup} from './lucide-icon-system.js?v=cp-crm-icon-01';
+
 /** LightFuels reference surface.
  * Board Fuel Events are NOT assumed to be refueling requests.
  * A dedicated signed server projection is required before showing queue data.
@@ -49,7 +50,7 @@ const card=(r,actionEnabled=false)=>{
  const awaiting=r.status==='Awaiting Refueling';
  return '<article class="ft3-light-card" aria-label="Refueling request">'+
  '<div class="ft3-light-card-top"><div class="ft3-light-card-person">'+
- '<span class="ft3-light-card-icon" aria-hidden="true">'+lucideIconMarkup(r.type==='vehicle'?'fuel':'package',{size:18})+'</span>'+
+ '<span class="ft3-light-card-icon" aria-hidden="true">'+lucideIconMarkup(r.type==='vehicle'?'fuel':'package',{size:20})+'</span>'+
  '<div><span class="ft3-light-card-overline">FUEL REQUEST</span><h3>'+esc(r.requestor)+'</h3></div></div>'+
  '<span class="ft3-light-card-type">'+esc(r.type==='vehicle'?'Vehicle':'Container')+'</span></div>'+
  '<div class="ft3-light-card-info"><div><span>Reference</span><strong>'+esc(r.reference)+'</strong></div>'+
@@ -68,7 +69,7 @@ const completedRow=(r,actionEnabled,receiptLink)=>{
  const ready=receiptLink?.requestId===r.id&&receiptLink.expiresAt>Date.now()&&
   typeof receiptLink.href==='string'&&/^https:\/\//.test(receiptLink.href);
  return '<tr class="ft3-light-history-row"><td data-label="Requestor"><div class="ft3-light-history-person">'+
- '<span class="ft3-light-history-avatar" aria-hidden="true">'+lucideIconMarkup('check',{size:14})+'</span>'+
+ '<span class="ft3-light-history-avatar" aria-hidden="true">'+lucideIconMarkup('check',{size:16})+'</span>'+
  '<div><strong>'+esc(r.requestor)+'</strong><small>Fuel transaction</small></div></div></td>'+
  '<td data-label="Vehicle / Container"><span class="ft3-light-history-reference">'+esc(r.reference)+'</span></td>'+
  '<td data-label="Completed"><time datetime="'+esc(r.completedAt)+'">'+esc(displayDate(r.completedAt))+'</time></td>'+
@@ -124,7 +125,7 @@ export function renderFuelTrackLightFuels({snapshot=null,boardId=null,workspaceI
  '<th scope="col">Completed</th><th scope="col">Receipt</th></tr></thead><tbody>'+
  model.recent.map(r=>completedRow(r,actionEnabled,receiptLink)).join('')+
  '</tbody></table></div>':
- '<div class="ft3-light-completed-empty"><span aria-hidden="true">'+lucideIconMarkup('check',{size:22})+'</span><p>'+
+ '<div class="ft3-light-completed-empty"><span aria-hidden="true">'+lucideIconMarkup('check',{size:20})+'</span><p>'+
  (model?'No completed transactions in the verified response.':
  'Completed records unavailable without a signed service.')+'</p></div>')+'</section>'+
  workflowGuide()+'</section>';
@@ -148,7 +149,7 @@ export function renderFuelTrackRefuelingDialog({snapshot=null,boardId=null,works
  '<header class="ft3-refuel-dialog-header"><div><span class="ft3-refuel-kicker">FUELTRACK+ · LIGHTFUELS</span>'+
  '<h2 id="ft3-refuel-title">'+(receipt?'Enter Refueling & Receipt Details':'Mark as Refueling Done')+'</h2>'+
  '<p id="ft3-refuel-subtitle">Step '+step+' of 2 — '+(receipt?'record final transaction details':'confirm the physical refueling')+'</p></div>'+
- '<button type="button" class="ft3-refuel-close" data-action="ft3-refuel-cancel" aria-label="Close refueling dialog"'+(busy?' disabled':'')+'>'+lucideIconMarkup('x',{size:16})+'</button></header>'+
+ '<button type="button" class="ft3-refuel-close" data-action="ft3-refuel-cancel" aria-label="Close refueling dialog"'+(busy?' disabled':'')+'>'+lucideIconMarkup('x',{size:18})+'</button></header>'+
  '<div class="ft3-refuel-dialog-body">'+
  '<div class="ft3-refuel-person"><span class="ft3-refuel-person-icon" aria-hidden="true">'+lucideIconMarkup(r.type==='vehicle'?'fuel':'package',{size:20})+'</span>'+
  '<div><strong>'+esc(r.requestor)+'</strong><small>'+esc(r.reference)+' · '+esc(r.type==='vehicle'?'Vehicle':'Container')+'</small></div></div>'+
@@ -173,7 +174,7 @@ export function renderFuelTrackRefuelingDialog({snapshot=null,boardId=null,works
  '<div class="ft3-refuel-quick" aria-label="Suggested quantities">'+[5,10,15,20,25,50].map(n=>
  '<button type="button" data-action="ft3-refuel-liters" data-value="'+n+'">'+n+'L</button>').join('')+'</div>'+
  '<div class="ft3-refuel-field ft3-refuel-upload"><label for="ft3-refuel-photo">Receipt / Photo <span class="ft3-refuel-optional">Optional · Private</span></label>'+
- '<div class="ft3-refuel-upload-surface"><span class="ft3-refuel-upload-icon" aria-hidden="true">'+lucideIconMarkup('upload',{size:20})+'</span>'+
+ '<div class="ft3-refuel-upload-surface"><span class="ft3-refuel-upload-icon" aria-hidden="true">'+lucideIconMarkup('image',{size:20})+'</span>'+
  '<div class="ft3-refuel-upload-copy"><strong>Attach receipt image</strong><small>JPG, PNG or WebP · up to 5 MB</small></div>'+
  '<input id="ft3-refuel-photo" name="receiptPhoto" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose a private receipt image"></div></div>'+
  '<footer class="ft3-refuel-dialog-footer"><button type="button" data-action="ft3-refuel-cancel"'+(busy?' disabled':'')+'>Cancel</button>'+

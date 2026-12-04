@@ -1,3 +1,4 @@
+import {lucideIconMarkup} from '../lucide-icon-system.js?v=cp-crm-icon-01';
 import {renderCreateTicketForm} from './create-ticket-view.js';
 import {renderBoardLoading} from '../board/presentation/loading.js';
 import {registeredRoleName} from '../registered-role-name.js';
@@ -124,7 +125,7 @@ function bindPendingTicketReconciliation(){
  };
 }
 function pageHeader(title,subtitle=''){
- return `<div class="page-heading"><div><p class="eyebrow">SUPPORT OPERATIONS</p><h1>${h(title)}</h1>${subtitle?`<p class="muted">${h(subtitle)}</p>`:''}</div><button id="refresh" class="secondary" type="button" aria-label="Refresh current FuelTrans view">↻ Refresh</button></div>`;
+ return `<div class="page-heading"><div><p class="eyebrow">SUPPORT OPERATIONS</p><h1>${h(title)}</h1>${subtitle?`<p class="muted">${h(subtitle)}</p>`:''}</div><button id="refresh" class="secondary" type="button" aria-label="Refresh current FuelTrans view">${lucideIconMarkup("refresh-cw",{size:16})} Refresh</button></div>`;
 }
 function activeShift(){
  const hour=Number(new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Manila',hour:'2-digit',hourCycle:'h23'}).format(new Date()));
@@ -136,16 +137,16 @@ function greeting(){
 }
 function statusBadge(s){return `<span class="status status-${String(s).toLowerCase().replace(/[^a-z0-9]/g,'-')}">${h(s)}</span>`;}
 const navigation=[
- {label:'OVERVIEW',links:[['dashboard','Dashboard','▦']]},
+ {label:'OVERVIEW',links:[['dashboard','Dashboard','layout-grid']]},
  {label:'SUPPORT OPERATIONS',links:[
-  ['create-ticket','Create Ticket','＋'],['tickets','Ticket Queue','▤'],
-  ['my-claimed','My Claimed Tickets','◉'],
-  ['handover','Shift Handover','⇄'],['station-history','Recorded Stations','▣']]},
- {label:'INSIGHTS',links:[['reports','Analytics & Reports','▥'],['notifications','Notifications','♧'],['report-bug','Report Issue','⚑']]},
- {label:'SYSTEM',links:[['admin','Administration','⚙'],['users','Role Configuration','♙'],
-  ['sessions','Sessions','◷'],['audit','Audit Events','☰'],
-  ['it-issues','IT Issue Queue','⚑'],['logo-files','Logo Files','▣'],
-  ['disaster-recovery','Disaster Recovery','♙']]}
+  ['create-ticket','Create Ticket','plus'],['tickets','Ticket Queue','clipboard-list'],
+  ['my-claimed','My Claimed Tickets','user-check'],
+  ['handover','Shift Handover','arrow-left-right'],['station-history','Recorded Stations','database']]},
+ {label:'INSIGHTS',links:[['reports','Analytics & Reports','chart-no-axes-column-increasing'],['notifications','Notifications','bell'],['report-bug','Report Issue','flag']]},
+ {label:'SYSTEM',links:[['admin','Administration','settings-2'],['users','Role Configuration','users'],
+  ['sessions','Sessions','clock'],['audit','Audit Events','clipboard-list'],
+  ['it-issues','IT Issue Queue','flag'],['logo-files','Logo Files','image'],
+  ['disaster-recovery','Disaster Recovery','shield-check']]}
 ];
 function allowRoute(r){if(['admin','users','sessions','audit','logo-files','it-issues'].includes(r))return mayReadAdministration(state.active);if(r==='disaster-recovery')return mayReadAdministration(state.active)&&['asenagan@watchdogautomation.com.ph','lmsenagan@watchdogautomation.com.ph'].includes(String(state.user?.email||'').toLowerCase());if(r==='create-ticket')return canCreate(state.active);if(r==='my-claimed')return canViewClaimed(state.active);if(r==='handover')return ['admin','global_l1_support','local_l2_support'].includes(role());if(r==='reports')return ['admin','fueltrans','watchdog_employee','global_l1_support','local_l2_support','call_center_specialist','viewer'].includes(role());return true;}
 function currentHash(){let raw;try{raw=decodeURIComponent(location.hash.replace(/^#\/?/,'').trim());}catch{return 'dashboard';}if(raw.startsWith('ticket/')||raw.startsWith('report-bug/'))return raw;return knownRoutes.has(raw)?raw:'dashboard';}
@@ -160,7 +161,7 @@ function layout(content){
  const nav=navigation.map(group=>`<div class="ft-nav-group"><span class="ft-nav-label">${h(group.label)}</span>${group.links.filter(x=>allowRoute(x[0])).map(([r,label,icon])=>{
   const active=state.route===r||(state.route.startsWith('ticket/')&&r===(allowRoute(state.detailReturn)?state.detailReturn:'tickets'))||(r==='report-bug'&&state.route.startsWith('report-bug/'));
   const badge=r==='tickets'?queueBadgeMarkup():'';
-  return `<a href="${host.base}/${r}" class="${active?'active':''}" ${active?'aria-current="page"':''}><span class="ft-nav-icon" aria-hidden="true">${h(icon)}</span><span class="ft-nav-text">${h(label)}</span>${badge}</a>`;
+  return `<a href="${host.base}/${r}" class="${active?'active':''}" ${active?'aria-current="page"':''}><span class="ft-nav-icon" aria-hidden="true">${lucideIconMarkup(icon,{size:18})}</span><span class="ft-nav-text">${h(label)}</span>${badge}</a>`;
  }).join('')}</div>`).join('');
  root.innerHTML=`<section class="ft-application">
   <a class="skip-to-content" href="#main-content">Skip to FuelTrans content</a>
@@ -185,33 +186,15 @@ function layout(content){
 }
 function skeleton(){root.innerHTML=renderBoardLoading();}
 async function go(route,{preserveNotice=false}={}){if(disposed||!state.active)return;if(autoRefreshHandle25!==null)clearTimeout(autoRefreshHandle25);autoRefreshHandle25=null;visibleTimerTickets.clear();if(route!=='reports'){reportRowsCache=null;reportScopeMeta=null;}const previousRoute=state.route;const revision=++viewRevision;if(!preserveNotice)state.notice='';if(route.startsWith('ticket/')&&previousRoute&&!previousRoute.startsWith('ticket/')&&knownRoutes.has(previousRoute))state.detailReturn=previousRoute;state.route=route;if(!allowRoute(route)){state.route='dashboard';route='dashboard';}const retainCurrentView=previousRoute===route&&root.childElementCount>0;const showLoading=()=>{if(!retainCurrentView)skeleton();};try{if(route==='dashboard'){showLoading();await dashboard(revision);}else if(route==='tickets'){showLoading();await ticketList('queue',revision);}else if(route==='my-claimed'){showLoading();await ticketList('claimed',revision);}else if(route.startsWith('ticket/')){showLoading();await details(route.slice(7),revision);}else if(route==='create-ticket')createForm();else if(route==='station-history'){showLoading();await recordedStations(revision);}else if(route==='report-bug'){showLoading();await bugReports(revision);}else if(route.startsWith('report-bug/')){showLoading();await bugReportDetail(route.slice('report-bug/'.length),revision);}else if(route==='it-issues'){showLoading();await sharedIssueQueue(revision);}else if(route==='logo-files')logoFiles();else if(route==='disaster-recovery')disasterRecovery();else if(route==='reports'){showLoading();await reports(revision);}else if(route==='handover'){showLoading();await workflow(route,revision);}else if(['admin','users','sessions','audit','notifications'].includes(route)){showLoading();await auxiliary(route,revision);}else{state.route='dashboard';await dashboard(revision);}}catch(e){if(revision!==viewRevision)return;layout(`<section class="error-panel"><h2>Unable to load this view</h2><p role="alert">${h(e.message)}</p><button id="try-again">Retry</button></section>`);document.getElementById('try-again').onclick=()=>go(route);}finally{if(revision===viewRevision){scheduleAutoRefresh25();void refreshQueueBadge();}}}
-const ICONS={
- search:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
- clock:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
- timer:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg>',
- check:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>',
- hourglass:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12M6 22h12M7 2c0 6 10 6 10 10S7 16 7 22M17 2c0 6-10 6-10 10s10 4 10 10"/></svg>',
- calendar:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
- filter:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>',
- headset:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg>',
- inbox:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h5l1 3h6l1-3h5"/><path d="M5 5h14l2 8v6H3v-6z"/></svg>',
- back:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg>',
- print:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2"/><rect x="6" y="14" width="12" height="7"/></svg>',
- refresh:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.7-4.4L4 8m0-5v5h5M4 13a8 8 0 0 0 14.7 4.4L20 16m0 5v-5h-5"/></svg>',
- flag:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h11l-2 4 2 4H5"/></svg>',
- user:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="4"/><path d="M3 21a7 7 0 0 1 14 0M17 11l2 2 4-4"/></svg>',
- transfer:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg>',
- send:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg>',
- trash:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg>',
- monitor:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
- server:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/></svg>',
- key:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m11 12 9-9M17 6l3 3"/></svg>',
- copy:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>',
- image:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>',
- tag:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V3h9l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>',
- doc:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>'
-};
-const icon=name=>`<span class="ft-icon ft-icon-${name}">${ICONS[name]}</span>`;
+const ICONS=Object.freeze({
+ search:'search',clock:'clock',timer:'timer',check:'check',hourglass:'hourglass',
+ calendar:'calendar-days',filter:'filter',headset:'headset',inbox:'inbox',back:'arrow-left',
+ print:'printer',refresh:'refresh-cw',flag:'flag',user:'user-round',
+ transfer:'arrow-left-right',send:'send',trash:'trash-2',monitor:'monitor',
+ server:'server',key:'key-round',copy:'copy',image:'image',tag:'tag',doc:'file-text'
+});
+const icon=name=>'<span class="ft-icon ft-icon-'+name+'">'+
+ lucideIconMarkup(ICONS[name]||'file-text',{size:16,strokeWidth:1.8})+'</span>';
 function queueBadgeMarkup(){
  const count=state.queueBadge;
  const shown=Number.isSafeInteger(count)&&count>=0;
