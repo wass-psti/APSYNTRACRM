@@ -1,7 +1,7 @@
 import {renderRecoveryChoices} from './tradelink/draft-recovery-ui.js';
 import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller.js';
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js';
-import {syncFuelTrans} from './fueltrans-lazy.js';
+import {syncFuelTrans} from './fueltrans-lazy.js?v=cp-crm-icon-01b';
 import {syncIntracom} from './intracom-host.js?v=cp-intracom-ui-04a-20261204-cp-crm-icon-01b';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP} from './intracom-route.js';
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01';
@@ -9,7 +9,7 @@ import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-
 import {EMPLOYEE_EVALUATION_SECTION,EMPLOYEE_EVALUATION_ROUTE,EMPLOYEE_EVALUATION_HOST_MARKUP} from './employee-evaluation-route.js';
 import {WORK_MANAGEMENT_BOARD_IDS} from './workspace-application-ownership.js?v=cp-ic-crm-01';
 import {TOOL_TRACEABILITY_SECTION,TOOL_TRACEABILITY_ROUTE,TOOL_TRACEABILITY_HOST_MARKUP} from './tool-traceability-route.js';
-import {syncDda} from './dda-native-host.js?v=cp-dda-ui-08-20261204';
+import {syncDda} from './dda-native-host.js?v=cp-dda-ui-08-20261204-cp-crm-icon-01b';
 import {DDA_APPLICATION,DDA_RELEASE_ENABLED,DDA_ROUTE_SECTION,DDA_HOST_MARKUP} from './dda-release.js';
 import {OrderIntakeOperationalClient as OrderIntakeRegistryClient} from './order-intake-operational-client.js';
 import {buildConfirmation} from './order-intake-confirmation.js';
@@ -98,7 +98,7 @@ import {FUELTRACK_V3_APPLICATION_ROUTE,parseFuelTrackApplicationRoute} from './f
 import {verifyFuelTrackBackendSnapshot} from './fueltrack-v3-backend-projections.js';
 import {renderFuelTrackAnalytics,normalizeFuelTrackAnalyticsView,normalizeFuelTrackAnalyticsRange,normalizeFuelTrackAnalyticsMetric} from './fueltrack-v3-analytics.js';
 import {renderFuelTrackRequests,fuelTrackRequestsModel,fuelTrackRequestsSummary,fuelTrackRequestsCsv,fuelTrackRequestQuickDates,FUELTRACK_REQUEST_FILTER_DEFAULTS} from './fueltrack-v3-requests.js?v=cp-crm-icon-01b';
-import {FUELTRACK_ACTIVITY_FILTER_DEFAULTS,fuelTrackActivityModel,fuelTrackActivityCsv} from './fueltrack-v3-activity.js?v=cp-ft-activity-ui-01-20261127';
+import {FUELTRACK_ACTIVITY_FILTER_DEFAULTS,fuelTrackActivityModel,fuelTrackActivityCsv} from './fueltrack-v3-activity.js?v=cp-ft-activity-ui-01-20261127-cp-crm-icon-01b';
 import {FuelTrackV3DomainClient,verifyFuelTrackSubmission} from './fueltrack-v3-native.js';
 import {runFuelTrackSignedPreflight} from './fueltrack-v3-signed-preflight.js';
 import {fuelTrackNewRequestPayload} from './fueltrack-v3-new-request.js?v=cp-ft-new-request-redesign-01-20261126';
@@ -148,7 +148,7 @@ import {mountMaterialRequestLifecycle} from './apps/MaterialSourcing/request-lif
 import {projectMaterialSourcingFeatures} from './apps/MaterialSourcing/feature-capabilities.js';
 import {findLifecycleMaterial,setMaterialArchived} from './apps/MaterialSourcing/lifecycle.js?v=cp-ms-crm-05b-20261128';
 import {loadBoardPricing,loadOperationalBoardPricing} from './apps/MaterialSourcing/pricing-projection.js?v=cp-ms-crm-10c';
-import {parseMaterialAddForm,materialAddPublicColumns} from './material-sourcing-add-material.js?v=cp-ms-crm-11a2';
+import {parseMaterialAddForm,materialAddPublicColumns} from './material-sourcing-add-material.js?v=cp-ms-crm-11a2-cp-crm-icon-01b';
 import {createMaterialSourcingAtomic,retainMaterialCreatePlan,createMaterialWithRecovery,recoverMaterialCreation,MATERIAL_SOURCING_DURABLE_CREATE_ENABLED} from './material-sourcing-atomic-create.js';
 import {showEngineeringDiagnostics} from './engineering-diagnostics-visibility.js';
 import {renderMaterialSourcingDetailTabs,renderMaterialSourcingPublicOverview,renderMaterialSourcingUnavailableDetails,classifyMaterialSourcingDetailError,selectMaterialSourcingDetailTab,materialSourcingItemAuditRows,renderMaterialSourcingItemActivity} from './material-sourcing-detail-tabs.js?v=cp-ms-crm-04b4';
@@ -219,7 +219,7 @@ import {renderFRTArchive} from './frt-archive-ui.js';
 import {renderFRTVoucherDocument} from './frt-voucher-document.js';
 import {renderFRTCompanyProfileEditor,hydrateFRTCompanyProfileForm} from './frt-company-profile.js';
 import {FRT_BOARD_ID,isFRTBoardReference,frtReferenceColumns,FRT_REFERENCE_STATUS_LABELS,FRT_UNMAPPED_FIELDS} from './frt-board-reference.js';
-import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,TT_ATTENDANCE_MANAGER_ROLES} from './time-tracker-native.js';
+import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,TT_ATTENDANCE_MANAGER_ROLES} from './time-tracker-native.js?v=cp-crm-icon-01b';
 import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
  getTimeTrackerGpsDiagnostics,clearTimeTrackerGpsDiagnostics} from './time-tracker-gps-diagnostics.js';
 import {FundTrackerNativeClient} from './fund-tracker-native.js';
@@ -251,9 +251,9 @@ import {manualAttendanceToday} from './apps/TimeTracker/time-tracker-manual-atte
 import {timeTrackerGpsWindow,summarizeGps} from './time-tracker-gps.js';
 import {TT_BOARD_GPS_PROJECTION_ENABLED,loadTimeTrackerBoardGps,renderTimeTrackerBoardGps} from './time-tracker-board-projection.js';
 import {renderTimeTrackerMainGroup} from './time-tracker-main-group.js';
-import {findTimeTrackerAttendanceBoard,TIMETRACKER_APPLICATION_ROUTE} from './time-tracker-application.js';
+import {findTimeTrackerAttendanceBoard,TIMETRACKER_APPLICATION_ROUTE} from './time-tracker-application.js?v=cp-crm-icon-01b';
 import {projectTimeTrackerNotifications,renderTimeTrackerNotifications,timeTrackerNotificationBadge} from './time-tracker-notifications.js';
-import {canViewTimeTrackerEmployees} from './time-tracker-application.js';
+import {canViewTimeTrackerEmployees} from './time-tracker-application.js?v=cp-crm-icon-01b';
 import {FUELTRANS_APPLICATION_ROUTE,FUELTRANS_BOARD_ID,fuelTransApplicationHref,parseFuelTransApplicationRoute} from './fueltrans-application-route.js';
 import {openTimeTrackerAddDepartmentModal} from './apps/TimeTracker/time-tracker-add-department-modal.js?v=cp-crm-icon-01b';
 import {TimeTrackerOjtClient,isEligibleTimeTrackerSharedOjtAccount,TIMETRACKER_SHARED_OJT_USER_ID,
