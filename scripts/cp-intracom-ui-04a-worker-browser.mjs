@@ -232,6 +232,20 @@ try {
       "Quoted reply content remains available in the thread history.",
     );
 
+    await page
+      .locator("#ic-edit-body")
+      .fill("Updated CP-INTRACOM UI 04A description snapshot.");
+    await page.getByRole("button", { name: "Save revision" }).click();
+    const timelineText = await container.locator(".ic-activity-timeline").innerText();
+    assert.ok(
+      timelineText.includes("Sample request for site photos."),
+      "The published timeline entry retains the original description after an edit.",
+    );
+    assert.ok(
+      timelineText.includes("Updated CP-INTRACOM UI 04A description snapshot."),
+      "The edit event displays the description that resulted from that revision.",
+    );
+
     // Existing follow, mute, pin and workflow update actions remain usable.
     await page.getByRole("button", { name: "Follow" }).click();
     await page.getByRole("button", { name: "Unfollow" }).waitFor();
