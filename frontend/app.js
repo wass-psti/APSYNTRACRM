@@ -670,7 +670,7 @@ function applicationReadPending(){
   tradeLinkInitialRead;
 }
 let orderIntakeRoute=null,orderIntakeRecord=null,orderIntakeRecordRun=0;
-let orderIntakePendingRecordAction=null;
+let orderIntakeActionRun=0;
 let orderIntakeCreateSave=null,orderIntakeCreateScope=null,orderIntakeEditorGeneration=0;
 const orderIntakeScope=()=>[state.context?.user_id,state.context?.workspace_id].join('|');
 const orderIntakeCurrent=scope=>!state.workspaceTransitionPending&&auth.isSignedIn&&state.context?.user_id===auth.userId&&
@@ -692,7 +692,7 @@ function orderIntakeMatching(){const snapshot=currentOrderIntakeRead().read(orde
 function orderIntakeTableReady(){const scope=orderIntakeScope(),snapshot=currentOrderIntakeRead().read(scope);return orderIntakeCurrent(scope)&&snapshot&&!snapshot.busy&&!snapshot.hasMore&&!snapshot.error&&!orderIntakeTable.busy&&!orderIntakeLifecycleBusy;}
 let resetOrderIntakeDrag=()=>{};
 function clearOrderIntake(){
- orderIntakePendingRecordAction=null;
+ orderIntakeActionRun++;
  if(modal?.dataset.oiEditor)hideModal();
  orderIntakeEditorGeneration++;orderIntakeCreateSave=null;orderIntakeCreateScope=null;
  orderIntakeRead.clear();orderIntakeArchived.clear();resetOrderIntakeTable();orderIntakeLifecycleBusy=false;resetOrderIntakeDrag();orderIntakeRecordRun++;orderIntakeRecord=null;orderIntakeRoute=null;
@@ -714,35 +714,47 @@ async function loadOrderIntakeRecord(route,scope){
  }
  if(run===orderIntakeRecordRun&&orderIntakeCurrent(scope))render();
 }
-function queueOrderIntakeRecordAction(action,id){
+// A record action is not a navigation request. Load fresh details without
+// changing the registry route, opening a drawer or resetting table state.
+function orderIntakeReturnFocus(action,id,trigger){
+ const original=trigger?.closest('.oi-row-menu')?.querySelector('summary')||trigger;
+ return ()=>{
+  if(original?.isConnected)return original;
+  const button=[...root.querySelectorAll('[data-oi-action]')].find(el=>
+   el.dataset.oiAction===action&&(!id||el.dataset.oiId===id));
+  return button?.closest('.oi-row-menu')?.querySelector('summary')||button||root.querySelector('.oi-tabs [aria-current="page"]');
+ };
+}
+async function queueOrderIntakeRecordAction(action,id,trigger){
  const scope=orderIntakeScope(),route=orderIntakeRoute;
- if(!route||!orderIntakeCurrent(scope)||orderIntakeTable.busy)return;
- const row=currentOrderIntakeRead().read(scope)?.rows.find(item=>item.id===id);
- if(!row||(action==='row-edit'&&!nativeEditable(row)&&!historicalEditable(row)))return;
- const hash=orderIntakeHref(route.section,route.filters,id);
- orderIntakePendingRecordAction={action,id,hash,scope};
- if(location.hash===hash){
-  if(orderIntakeRecord?.row?.id===id)consumeOrderIntakeRecordAction(route,scope);
-  else void loadOrderIntakeRecord(route,scope).then(()=>consumeOrderIntakeRecordAction(route,scope));
- }else location.hash=hash;
+ if(!route||!orderIntakeCurrent(scope)||orderIntakeTable.busy||modal)return;
+ const listed=currentOrderIntakeRead().read(scope)?.rows.find(item=>item.id===id);
+ if(!listed||(action==='row-edit'&&!nativeEditable(listed)&&!historicalEditable(listed)))return;
+ const run=++orderIntakeActionRun,originHash=location.hash,generation=orderIntakeEditorGeneration;
+ const current=()=>run===orderIntakeActionRun&&generation===orderIntakeEditorGeneration&&
+  orderIntakeCurrent(scope)&&location.hash===originHash&&!orderIntakeTable.busy&&!modal;
+ const returnFocus=orderIntakeReturnFocus(action,id,trigger);
+ try{
+  const client=new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]});
+  const row=await client.detail(id,{includeArchived:route.section==='archived'});
+  if(!current())return;
+  if(row.id!==id||row.workspace_id!==state.context?.workspace_id||
+     (route.section==='archived'&&row.archived!==true))throw Error('Order record unavailable. Refresh the registry.');
+  if(action==='row-edit'){
+   if(!nativeEditable(row)&&!historicalEditable(row))throw Error('This order is no longer editable. Refresh the registry.');
+   openOrderIntakeEditor(true,row,returnFocus);
+  }else if(action==='row-confirmation')openOrderIntakeConfirmation(row,returnFocus);
+ }catch(error){if(current())notice(error);}
 }
-function consumeOrderIntakeRecordAction(route,scope){
- const pending=orderIntakePendingRecordAction;
- if(!pending||pending.hash!==route?.canonicalHash||pending.hash!==location.hash||pending.scope!==scope)return;
- orderIntakePendingRecordAction=null;
- if(!orderIntakeCurrent(scope)||orderIntakeRecord?.row?.id!==pending.id)return;
- if(pending.action==='row-edit')openOrderIntakeEditor(true);
- else openOrderIntakeConfirmation();
-}
-function openOrderIntakeEditor(edit=false){
+function openOrderIntakeEditor(edit=false,selectedRow=orderIntakeRecord?.row,returnFocus=null){
  const scope=orderIntakeScope();
  if(!orderIntakeCurrent(scope)||orderIntakeTable.busy)return;
- const row=edit?orderIntakeRecord?.row:null;
+ const row=edit?selectedRow:null;
  if(edit&&!nativeEditable(row)&&!historicalEditable(row))return;
  const historical=edit&&historicalEditable(row);
  const client=new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]});
- const generation=orderIntakeEditorGeneration;
- const current=()=>generation===orderIntakeEditorGeneration&&orderIntakeCurrent(scope);
+ const generation=orderIntakeEditorGeneration,originHash=location.hash;
+ const current=()=>generation===orderIntakeEditorGeneration&&orderIntakeCurrent(scope)&&location.hash===originHash;
  if(!edit&&orderIntakeCreateScope!==scope){orderIntakeCreateScope=scope;orderIntakeCreateSave=null;}
  const save=historical?createHistoricalEditorSave({client,row,isCurrent:current}):edit?createOrderEditorSave({client,row,isCurrent:current}):
   (orderIntakeCreateSave??=createOrderEditorSave({client,isCurrent:current}));
@@ -762,14 +774,14 @@ function openOrderIntakeEditor(edit=false){
    toast('Purchase order saved and verified.');
    if(orderIntakeRoute?.recordId===saved.id){
     await loadOrderIntakeRecord(orderIntakeRoute,scope);
-   }else location.hash=orderIntakeHref('all-orders',{},saved.id);
+   }else if(!edit)location.hash=orderIntakeHref('all-orders',{},saved.id);
    await orderIntakeRead.refresh(scope,true);
   }catch(error){
    const message=errorMessage(error);
    feedback.textContent=message.includes('ORDER_INTAKE_REVISION_CONFLICT')?'This order changed elsewhere. Close, refresh and reopen it before editing again.':message;
    throw error;
   }
- },{submitLabel:historical?'Save historical correction':edit?'Update Purchase Order':'Create order',successMessage:''});
+ },{submitLabel:historical?'Save historical correction':edit?'Update Purchase Order':'Create order',successMessage:'',orderIntake:true,returnFocus});
  view=modal;view.dataset.oiEditor='true';
  view.querySelector('.modal')?.classList.add('oi-editor-modal');
  const form=view.querySelector('form');
@@ -905,12 +917,12 @@ function handleOrderIntakeTableAction(action){
  }
  if(action.startsWith('bulk-'))openOrderIntakeBulk(action.slice(5));
 }
-function openOrderIntakeConfirmation(){
- const scope=orderIntakeScope(),row=orderIntakeRecord?.row,generation=orderIntakeEditorGeneration;
+function openOrderIntakeConfirmation(row=orderIntakeRecord?.row,returnFocus=null){
+ const scope=orderIntakeScope(),generation=orderIntakeEditorGeneration,originHash=location.hash;
  if(!row||!orderIntakeCurrent(scope)||orderIntakeTable.busy)return;
  const client=new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]});
  let view,prepared;
- const current=()=>generation===orderIntakeEditorGeneration&&orderIntakeCurrent(scope)&&orderIntakeRoute?.recordId===row.id&&modal===view;
+ const current=()=>generation===orderIntakeEditorGeneration&&orderIntakeCurrent(scope)&&location.hash===originHash&&modal===view;
  openModal('Generate Confirmation',confirmationFields(row),async()=>{
   if(!current())throw Error('Order context changed. Reopen the confirmation.');
   const form=view.querySelector('form'),doc=buildConfirmation(row,readConfirmationForm(form,row));
@@ -931,7 +943,7 @@ function openOrderIntakeConfirmation(){
   const url=URL.createObjectURL(prepared.blob);
   const link=document.createElement('a');link.href=url;link.download=engine.confirmationFilename(doc);document.body.append(link);link.click();link.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
- },{submitLabel:'Generate PDF',successMessage:'Confirmation PDF generated; audit receipt verified.'});
+ },{submitLabel:'Generate PDF',successMessage:'Confirmation PDF generated; audit receipt verified.',orderIntake:true,returnFocus});
  view=modal;view.dataset.oiEditor='true';view.querySelector('.modal')?.classList.add('oi-editor-modal');
  bindConfirmationForm(view.querySelector('form'),row);
 }
@@ -7099,7 +7111,7 @@ async function onRoute(){
   state.boardManage=false;state.edit=false;state.error='';
   if(orderIntakeRoute?.section!==nextRoute.section||JSON.stringify(orderIntakeRoute?.filters)!==JSON.stringify(nextRoute.filters)){orderIntakeTable.page=0;orderIntakeTable.selected.clear();}
   orderIntakeRoute=nextRoute;
-  if(orderIntakePendingRecordAction?.hash!==nextRoute.canonicalHash)orderIntakePendingRecordAction=null;
+  orderIntakeActionRun++;
   const scope=orderIntakeScope();
   resetOrderIntakeDrag();
   if(orderIntakeCurrent(scope))saveOrderIntakePreference(scope,nextRoute);
@@ -7107,7 +7119,6 @@ async function onRoute(){
   const record=loadOrderIntakeRecord(nextRoute,scope);
   render();
   await Promise.all([read,record]);
-  consumeOrderIntakeRecordAction(nextRoute,scope);
   return;
  }
  if(parts[0]==='fueltrans'){
@@ -7540,10 +7551,11 @@ function hideModal(){if(modal){modal.remove();modal=null;}flushVisibleBoardConte
 function openModal(title,fields,submit,{submitLabel='Save changes',submitDisabled=false,
  successMessage='Changes saved.',destructive=false,disableOnConflict=false,
  recoveryLabel='Close and refresh board',partialRecoveryLabel='Close and refresh Trash',
- recoveryAction=null}={}){
+ recoveryAction=null,orderIntake=false,returnFocus=null}={}){
  const previousFocus=document.activeElement;
  hideModal();
  modal=document.createElement('div');modal.className='modal-backdrop';modal.setAttribute('role','presentation');
+ if(orderIntake)modal.dataset.oiEditor='true';
  const view=modal;
  modal.innerHTML=`<section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
   <div class="modal-head"><h2 id="modal-title">${e(title)}</h2><button type="button" class="modal-close" data-dismiss aria-label="Close dialog">×</button></div>
@@ -7553,7 +7565,7 @@ function openModal(title,fields,submit,{submitLabel='Save changes',submitDisable
  const closeAndRestore=()=>{
   if(modal!==view)return;
   hideModal();
-  const target=previousFocus?.isConnected?previousFocus:
+  const target=returnFocus?.()||(previousFocus?.isConnected?previousFocus:null)||
    root.querySelector('[data-action="board-column-context"]')||
    root.querySelector('.board-customize-toolbar button')||
    root.querySelector('.head-actions button');
@@ -7568,7 +7580,7 @@ function openModal(title,fields,submit,{submitLabel='Save changes',submitDisable
   }
   if(event.key!=='Tab')return;
   const focusable=[...view.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled])')]
-   .filter(el=>!el.hidden&&!el.closest('[hidden]'));
+   .filter(el=>!el.hidden&&!el.closest('[hidden]')&&(!orderIntake||el.getClientRects().length));
   if(!focusable.length)return;
   if(event.shiftKey&&document.activeElement===focusable[0]){
    event.preventDefault();focusable.at(-1).focus();
@@ -7619,7 +7631,7 @@ function openModal(title,fields,submit,{submitLabel='Save changes',submitDisable
   }
  });
  // Destructive confirmation defaults to Cancel, never the destructive submit.
- (destructive?view.querySelector('.modal-actions [data-dismiss]'):
+ (orderIntake?view.querySelector('.modal-close'):destructive?view.querySelector('.modal-actions [data-dismiss]'):
   view.querySelector('input,select,textarea')||view.querySelector('.modal-actions [data-dismiss]'))?.focus();
 }
 function openFRTCollabPanel(title,body){
@@ -15298,10 +15310,10 @@ root.addEventListener('click',event=>{
   const scope=orderIntakeScope();
   if(['select-page','select-all','clear-selection','prev-page','next-page','export','bulk-status','bulk-details','bulk-archive','bulk-restore'].includes(orderAction.dataset.oiAction)){handleOrderIntakeTableAction(orderAction.dataset.oiAction);return;}
   if(orderIntakeTable.busy)return;
-  if(['row-edit','row-confirmation'].includes(orderAction.dataset.oiAction))queueOrderIntakeRecordAction(orderAction.dataset.oiAction,orderAction.dataset.oiId);
+  if(['row-edit','row-confirmation'].includes(orderAction.dataset.oiAction))void queueOrderIntakeRecordAction(orderAction.dataset.oiAction,orderAction.dataset.oiId,orderAction);
   else if(orderAction.dataset.oiAction==='create')openOrderIntakeEditor();
-  else if(orderAction.dataset.oiAction==='edit')openOrderIntakeEditor(true);
-  else if(orderAction.dataset.oiAction==='confirmation')openOrderIntakeConfirmation();
+  else if(orderAction.dataset.oiAction==='edit')openOrderIntakeEditor(true,orderIntakeRecord?.row,orderIntakeReturnFocus('edit',null,orderAction));
+  else if(orderAction.dataset.oiAction==='confirmation')openOrderIntakeConfirmation(orderIntakeRecord?.row,orderIntakeReturnFocus('confirmation',null,orderAction));
   else if(orderAction.dataset.oiAction==='recipient')void openOrderIntakeRecipient(orderAction.dataset.oiId);
   else if(orderAction.dataset.oiAction==='inbox')void openOrderIntakeInbox();
   else if(['status','archive','restore'].includes(orderAction.dataset.oiAction))openOrderIntakeLifecycle(orderAction.dataset.oiAction,orderAction.dataset.oiId);
