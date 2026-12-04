@@ -1,6 +1,7 @@
 import { useReducedMotion } from 'motion/react';
 import * as m from 'motion/react-m';
 import { ButtonLink } from '../ui/ButtonLink';
+import { LucideIcon } from '../ui/LucideIcon';
 
 const enter = {
   hidden: { opacity: 0, y: 22 },
@@ -28,7 +29,7 @@ export function HeroTypography() {
         and make every match count at Paseo de Lomboy.
       </m.p>
       <m.div variants={enter} transition={{ duration: 0.5 }} className="hero-actions">
-        <ButtonLink to="/courts">Explore courts <span aria-hidden="true">↗</span></ButtonLink>
+        <ButtonLink to="/courts">Explore courts <LucideIcon name="arrow-up-right" size={14} /></ButtonLink>
         <ButtonLink to="/how-it-works" secondary>How booking works</ButtonLink>
       </m.div>
       <m.div variants={enter} transition={{ duration: 0.5 }} className="hero-stat">
