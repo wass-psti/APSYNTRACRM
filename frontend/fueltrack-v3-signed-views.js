@@ -14,7 +14,7 @@ const ref=r=>r.kind==='vehicle'?String(r.details.plate||'Not recorded').slice(0,
 const fmtDate=v=>Number.isFinite(Date.parse(v))?when.format(new Date(v)):'—';
 const card=(title,value,note,tone)=>'<article class="ft3-metric ft3-tone-'+tone+'"><div class="ft3-metric-label"><span>'+esc(title)+'</span></div><strong>'+esc(value)+'</strong><p>'+esc(note)+'</p></article>';
 const section=(title,note,body,extra='')=>'<section class="ft3-panel"><header class="ft3-panel-head"><div><h3>'+esc(title)+'</h3><p>'+esc(note)+'</p></div>'+extra+'</header>'+body+'</section>';
-const header=(title,subtitle)=>'<header class="ft3-dashboard-head"><div><span class="ft3-eyebrow">FUEL CONTROL / VERIFIED OPERATIONS</span><h2>'+esc(title)+'</h2><p>'+esc(subtitle)+'</p></div><div class="ft3-dashboard-actions"><button type="button" class="ft3-soft-action" data-action="refresh-board">'+lucideIconMarkup('refresh-cw',{size:16})+' Refresh</button></div></header>';
+const header=(title,subtitle)=>'<header class="ft3-dashboard-head"><div><span class="ft3-eyebrow">FUEL CONTROL / VERIFIED OPERATIONS</span><h2>'+esc(title)+'</h2><p>'+esc(subtitle)+'</p></div><div class="ft3-dashboard-actions"><button type="button" class="ft3-soft-action" data-action="refresh-board">↻ Refresh</button></div></header>';
 function dashboardHero(s){
  const total=Number(s.total||0),completed=Number(s.completed||0);
  const active=Number(s.submitted||0)+Number(s.approved||0)+Number(s.refuelingDone||0);
@@ -137,7 +137,7 @@ export function renderFuelTrackSignedRequestsRich(snapshot,filters={}){
   ['Pending approval',counts.submitted,'Awaiting review','pending','clock'],
   ['Approved',counts.approved,'Awaiting refueling','approved','check'],
   ['Refueling done',counts.refueling_done,'Awaiting final receipt','refueling','fuel'],
-  ['Completed',counts.completed,'Finalized transactions','completed','circle-check'],
+  ['Completed',counts.completed,'Finalized transactions','completed','badge-check'],
   ['Rejected',counts.rejected,'Declined requests','rejected','x']
  ];
  const metricMarkup=metrics.map(([label,value,note,tone,icon])=>
@@ -192,7 +192,7 @@ export function renderFuelTrackSignedRequestsRich(snapshot,filters={}){
      (purpose?'<small class="ft3-request-purpose">'+esc(purpose)+'</small>':'')+
     '</span></div></td>'+
    '<td data-label="Type"><span class="ft3-request-type-badge">'+
-    '<span aria-hidden="true">'+lucideIconMarkup(r.kind==='vehicle'?'fuel':'package',{size:16})+'</span>'+type+'</span></td>'+
+    '<span aria-hidden="true">'+lucideIconMarkup(r.kind==='vehicle'?'fuel':'package',{size:17})+'</span>'+type+'</span></td>'+
    '<td data-label="Status"><span class="ft3-status-pill ft3-signed-status-'+
     esc(r.state)+'">'+esc(labels[r.state])+'</span></td>'+
    '<td data-label="Submitted"><time datetime="'+esc(r.created_at)+'">'+
@@ -202,7 +202,7 @@ export function renderFuelTrackSignedRequestsRich(snapshot,filters={}){
     '" aria-expanded="'+(expanded?'true':'false')+'" aria-label="'+
     (expanded?'Collapse':'View')+' details for '+esc(name)+'">'+
     '<span>'+(expanded?'Hide details':'View details')+'</span>'+
-    '<span class="ft3-request-view-icon" aria-hidden="true">'+(expanded?lucideIconMarkup('chevron-up',{size:14}):lucideIconMarkup('chevron-down',{size:14}))+'</span>'+
+    '<span class="ft3-request-view-icon" aria-hidden="true">'+lucideIconMarkup(expanded?'chevron-up':'chevron-down',{size:14})+'</span>'+
     '</button></td></tr>'+
    (expanded?'<tr class="ft3-request-detail-row"><td colspan="5">'+
     '<section class="ft3-request-detail"><header class="ft3-request-detail-heading">'+
@@ -249,7 +249,7 @@ export function renderFuelTrackSignedRequestsRich(snapshot,filters={}){
    '</label><div class="ft3-request-toolbar-actions">'+
     '<button type="button" class="ft3-soft-action" data-action="ft3-signed-request-sort" '+
      'aria-label="Sort requests '+(m.filters.sort==='newest'?'oldest first':'newest first')+'">'+
-     (m.filters.sort==='newest'?lucideIconMarkup('arrow-down',{size:14})+' Newest first':lucideIconMarkup('arrow-up',{size:14})+' Oldest first')+'</button>'+
+     (lucideIconMarkup(m.filters.sort==='newest'?'arrow-down':'arrow-up',{size:14})+(m.filters.sort==='newest'?' Newest first':' Oldest first'))+'</button>'+
     '<button type="button" class="ft3-soft-action" data-action="ft3-signed-request-clear">Clear filters</button>'+
    '</div></div>'+
   '</section>'+
@@ -415,15 +415,15 @@ export function renderFuelTrackSignedAnalyticsRich(snapshot,analytics,{view='fue
    '<h2>Fuel Analytics</h2><p>Completed refueling performance · Manila-local calendar</p>'+
   '</div><div class="ft3-analytics-hero-actions"><span class="ft3-analytics-live"><span aria-hidden="true"></span>Verified signed data</span>'+
    '<button type="button" class="ft3-soft-action ft3-analytics-export" data-action="ft3-analytics-export" aria-label="Export verified analytics as CSV"'+(!daily.length?' disabled':'')+'>'+lucideIconMarkup('download',{size:16})+' Export CSV</button>'+
-   '<button type="button" class="ft3-soft-action" data-action="refresh-board">'+lucideIconMarkup('refresh-cw',{size:16})+' Refresh</button></div></header>'+
+   '<button type="button" class="ft3-soft-action" data-action="refresh-board">↻ Refresh</button></div></header>'+
   '<div class="ft3-analytics-toolbar"><div class="ft3-analytics-control-group">'+
    '<span class="ft3-analytics-control-label">Reporting window</span><div class="ft3-analytics-range" aria-label="Date filters">'+filters+'</div></div>'+
    '<div class="ft3-analytics-control-group ft3-analytics-metric-group">'+
    '<span class="ft3-analytics-control-label">Trend metric</span><div class="ft3-analytics-metric-filter" aria-label="Trend metric">'+metrics+'</div></div></div>'+
   '<div class="ft3-metric-grid ft3-analytics-summary">'+
    '<article class="ft3-analytics-kpi ft3-analytics-kpi-spend"><div class="ft3-analytics-kpi-top"><span>Total spent</span><span aria-hidden="true">₱</span></div><strong>'+esc(money(totals.amount))+'</strong><small>Completed transactions in period</small></article>'+
-   '<article class="ft3-analytics-kpi ft3-analytics-kpi-volume"><div class="ft3-analytics-kpi-top"><span>Fuel volume</span><span aria-hidden="true">'+lucideIconMarkup('fuel',{size:16})+'</span></div><strong>'+esc(num.format(totals.liters))+' L</strong><small>Verified dispensed liters</small></article>'+
-   '<article class="ft3-analytics-kpi ft3-analytics-kpi-count"><div class="ft3-analytics-kpi-top"><span>Transactions</span><span aria-hidden="true">'+lucideIconMarkup('arrow-up-right',{size:16})+'</span></div><strong>'+esc(num.format(totals.count))+'</strong><small>Completed refueling events</small></article>'+
+   '<article class="ft3-analytics-kpi ft3-analytics-kpi-volume"><div class="ft3-analytics-kpi-top"><span>Fuel volume</span><span aria-hidden="true">'+lucideIconMarkup('fuel',{size:18})+'</span></div><strong>'+esc(num.format(totals.liters))+' L</strong><small>Verified dispensed liters</small></article>'+
+   '<article class="ft3-analytics-kpi ft3-analytics-kpi-count"><div class="ft3-analytics-kpi-top"><span>Transactions</span><span aria-hidden="true">'+lucideIconMarkup('arrow-up-right',{size:18})+'</span></div><strong>'+esc(num.format(totals.count))+'</strong><small>Completed refueling events</small></article>'+
    '<article class="ft3-analytics-kpi ft3-analytics-kpi-rate"><div class="ft3-analytics-kpi-top"><span>Effective cost / L</span><span aria-hidden="true">≈</span></div><strong>'+esc(effectiveCost)+'</strong><small>Weighted amount ÷ liters · avg / transaction '+esc(avgTransaction)+'</small></article>'+
   '</div>'+
   '<p class="ft3-analytics-data-note"><strong>Verified data only.</strong> Figures include completed refueling transactions returned by the signed FuelTrack analytics service. Showing last '+esc(days)+' days ('+esc(dateFloor)+' to '+esc(dateCeiling)+') · dates use Asia/Manila.</p>'+
