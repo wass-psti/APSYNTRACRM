@@ -6,6 +6,7 @@ import {MATERIAL_SOURCING_BOARD_ID,MATERIAL_SOURCING_GROUP,
  isApprovedPublicMaterialSourcingColumn} from './material-sourcing-schema-plan.js';
 import {parseProtectedSourcingValue} from './material-sourcing-application.js';
 import {ApiError} from './session.js';
+import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
 import {MATERIAL_SOURCING_DURABLE_CREATE_ENABLED} from './material-sourcing-atomic-create.js';
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
@@ -97,7 +98,7 @@ export function renderMaterialSourcingAddMaterial(detail,{canCreate=false,showSe
    (missing.length&&showSetup?'<div class="mrh-add-activation-note" role="note">'+
     '<span>'+missing.length+' public sourcing fields need activation. This uses the existing signed board schema workflow.</span>'+
     '<button type="button" class="secondary" data-action="mrh-activate-public">Enable missing fields</button></div>':missing.length?'<p role="status">Some material fields are unavailable. Ask your board administrator to review the configured fields.</p>':'')+
-   '<footer class="mrh-add-actions"><button type="submit" class="primary" data-mrh-add-submit>＋ Add Material</button>'+
+   '<footer class="mrh-add-actions"><button type="submit" class="primary" data-mrh-add-submit>'+lucideSvgMarkup('plus',{size:14})+' Add Material</button>'+
     (MATERIAL_SOURCING_DURABLE_CREATE_ENABLED?'<button type="button" class="secondary" data-action="mrh-recover-create">Recover previous save</button>':'')+
     '<button type="button" class="secondary" data-action="mrh-show-items">Cancel</button>'+
     '<p role="status" aria-live="polite" data-mrh-add-status></p></footer>'+
