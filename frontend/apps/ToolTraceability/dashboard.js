@@ -1,4 +1,5 @@
 import { createManagement } from './management.js?v=cp-crm-role-ui-01a4-theme-01';
+import { lucideSvgElement } from '../../lucide-icons.js?v=cp-crm-icon-01b';
 import { CATEGORIES, dashboardMetrics, displayStatus, filterCatalog, newDraft, requestFields, selectPerson, selectTool, validateDraft } from './model.js';
 
 function element(doc, tag, text = '', className = '') {
@@ -193,7 +194,9 @@ export function mountToolTraceability(container, repository, { today } = {}) {
     if (!ids.length) target.append(element(doc, 'span', empty));
     for (const id of ids) {
       const item = items.find(row => row.id === id);
-      const node = button((item?.name ?? 'Unavailable selection') + ' ×', () => { remove(id); renderDraft(); }, 'ttr-chip');
+      const label = item?.name ?? 'Unavailable selection';
+      const node = button(label, () => { remove(id); renderDraft(); }, 'ttr-chip');
+      node.append(lucideSvgElement('close', { document: doc, size: 12, className: 'ttr-chip-remove-icon' }));
       node.setAttribute('aria-label', 'Remove ' + (item?.name ?? id));
       target.append(node);
     }
