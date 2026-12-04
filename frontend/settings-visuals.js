@@ -3,7 +3,7 @@
  */
 import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
 const iconNames=Object.freeze({
- shield:'shield',
+ shield:'shield-check',
  user:'user',
  lock:'lock',
  email:'email',
