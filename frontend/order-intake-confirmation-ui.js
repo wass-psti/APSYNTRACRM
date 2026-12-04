@@ -1,9 +1,9 @@
-import {CONFIRMATION_CURRENCIES,CONFIRMATION_ENTITIES,CONFIRMATION_SIGNATORIES,confirmationEntity,buildConfirmation,previewConfirmationAmounts} from './order-intake-confirmation.js';
+import {CONFIRMATION_CURRENCIES,CONFIRMATION_ENTITIES,CONFIRMATION_SIGNATORIES,CONFIRMATION_VAT_CLASSIFICATIONS,confirmationEntity,buildConfirmation,previewConfirmationAmounts} from './order-intake-confirmation.js';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const input=(label,name,value='',type='text',readonly=false)=>'<label>'+esc(label)+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'"'+(readonly?' readonly':'')+' required></label>';
 const select=(label,name,options,selected='',disabled=false)=>'<label>'+esc(label)+'<select name="'+name+'"'+(disabled?' disabled':'')+' required><option value="">Select '+esc(label.toLowerCase())+'</option>'+options.map(([value,title])=>'<option value="'+esc(value)+'"'+(selected===value?' selected':'')+'>'+esc(title)+'</option>').join('')+'</select></label>';
 function itemRow(index){
- return '<fieldset class="oi-confirmation-item" data-oi-confirmation-item><legend>Item '+index+'</legend>'+input('Description','description')+input('Quantity','quantity','1')+input('Unit','unit','pc')+input('VAT-inclusive unit price','unitPrice','0')+'<div class="oi-line-total"><span>Total</span><output data-oi-line-total>—</output></div><button type="button" class="secondary" data-oi-remove-item>Remove item</button></fieldset>';
+ return '<fieldset class="oi-confirmation-item" data-oi-confirmation-item><legend>Item '+index+'</legend>'+input('Description','description')+input('Quantity','quantity','1')+input('Unit','unit','pc') +input('VAT-inclusive unit price','unitPrice','0')+'<label>Item delivery date (defaults to order delivery date)<input name="itemDeliveryDate" type="date"></label>'+'<div class="oi-line-total"><span>Total</span><output data-oi-line-total>—</output></div><button type="button" class="secondary" data-oi-remove-item>Remove item</button></fieldset>';
 }
 export function confirmationFields(row){
  const entity=confirmationEntity(row);
@@ -16,16 +16,21 @@ export function confirmationFields(row){
  input('Delivery date','deliveryDate',row.delivery_date||'','date',Boolean(row.delivery_date))+
  '<h3 class="oi-confirmation-heading">Currency &amp; VAT</h3>'+select('Currency','currency',CONFIRMATION_CURRENCIES.map(c=>[c,c+' - '+({PHP:'Philippine Peso',USD:'US Dollar',EUR:'Euro',GBP:'British Pound',JPY:'Japanese Yen',SGD:'Singapore Dollar',AUD:'Australian Dollar',CAD:'Canadian Dollar'}[c]||c)]),row.currency||'',Boolean(row.currency))+
  input('VAT rate (%)','vatRate',row.vat_rate??'','text',row.vat_rate!=null)+
+ select('VAT classification','vatClassification',CONFIRMATION_VAT_CLASSIFICATIONS.map(value=>[value,value]),Number(row.vat_rate)>0?'VATable':'')+
  (row.record_kind==='legacy'?'<label><input name="confirmHistorical" type="checkbox"> I verified any missing historical details against the original purchase order.</label>':'')+
  '<h3 class="oi-confirmation-heading">Items &amp; Services</h3><div data-oi-confirmation-items>'+itemRow(1)+'</div><div class="oi-confirmation-subtotal"><span>Subtotal</span><output data-oi-subtotal>—</output></div><button type="button" class="secondary" data-oi-add-item>＋ Add item</button><h3 class="oi-confirmation-heading">Terms &amp; References</h3><label>Quotation reference<input name="quotation"></label>'+
  '<label>Payment terms<textarea name="payment" required maxlength="1000" rows="2"></textarea></label><label>Warranty terms<textarea name="warranty" required maxlength="2000" rows="3"></textarea></label>'+
  '<h3 class="oi-confirmation-heading">Authorization</h3><p class="oi-signatory-notice">The selected signatory is printed as a name, not an applied signature.</p>'+select('Authorized Signatory','signatory',CONFIRMATION_SIGNATORIES.map(s=>[s,s]))+
+ '<label>Signatory title / position (document only)<input name="signatoryTitle" maxlength="160"></label>'+
  '<p data-oi-confirmation-summary role="status"></p></div>';
 }
 export function readConfirmationForm(form,row){
  const values=Object.fromEntries(new FormData(form));
  return {...values,entity:confirmationEntity(row)||values.entity,currency:row.currency||values.currency,
- items:[...form.querySelectorAll('[data-oi-confirmation-item]')].map(el=>Object.fromEntries([...el.querySelectorAll('input')].map(input=>[input.name,input.value])))};
+ items:[...form.querySelectorAll('[data-oi-confirmation-item]')].map(el=>{
+  const {itemDeliveryDate,...item}=Object.fromEntries([...el.querySelectorAll('input')].map(input=>[input.name,input.value]));
+  return {...item,deliveryDate:itemDeliveryDate};
+ })};
 }
 export function bindConfirmationForm(form,row){
  const container=form.querySelector('[data-oi-confirmation-items]');

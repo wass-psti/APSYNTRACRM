@@ -77,3 +77,19 @@ test('preferences restore structured filters per user/workspace; no search terms
  assert.equal(saveOrderIntakePreference(a,{...route,recordId:'id'},storage),false);
  assert.equal(readOrderIntakePreference(a,{getItem(){throw Error('blocked');}}),null);
 });
+
+
+test('historical and native monetary summaries preserve basis, currency, exact amounts and coverage',()=>{
+ const rows=[native,{...historical,currency:'PHP',po_amount:'1.009'},
+  {...historical,id:'h2',currency:'PHP',po_amount:'0.001'},
+  {...historical,id:'h3',currency:'USD',po_amount:'0.00'},
+  {...historical,id:'h4',currency:'USD',po_amount:null},
+  {...historical,id:'h5',currency:null,po_amount:'9999'}];
+ const html=renderSalesDashboard(rows,{complete:true});
+ assert.match(html,/Native PHP 112\.00 \(1\/1 with value\)/);
+ assert.match(html,/Historical reported PHP 1\.010 \(2\/2 with value\)/);
+ assert.match(html,/Historical reported USD 0\.00 \(1\/2 with value\)/);
+ assert.match(html,/1 unknown currency \(excluded\)/);
+ assert.doesNotMatch(html,/PHP 113\.010|9999/);
+ assert.match(html,/<h2>Historical source figures<\/h2>/);
+});

@@ -2793,6 +2793,13 @@
       "file": "20261203180000_cp_tt_ojt_ot_edit_delete.sql",
       "bytes": 9733,
       "sha256": "e026a4eae37ff09a2f364b65097797e2ab3c0ae0b5f0111574066a4e2cf03ca2"
+    },
+    {
+      "version": "20261204042120",
+      "name": "cp_oi_ui_01b2_historical_details",
+      "file": "20261204042120_cp_oi_ui_01b2_historical_details.sql",
+      "bytes": 8014,
+      "sha256": "59eaf2bea9b7322d72bf0594435deb0c4479f6528efcb0c5d57ef2c8f58862de"
     }
   ],
   "applied_only": [

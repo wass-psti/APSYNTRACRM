@@ -6,17 +6,18 @@ import { filterOrderIntakeRows } from './order-intake-read-state.js';
 import { renderSalesDashboard } from './order-intake-dashboard.js';
 import { lifecycleActions,lifecycleControls,renderOrderActivity } from './order-intake-lifecycle.js';
 import { nativeEditable } from './order-intake-editor.js';
+import {historicalEditable} from './order-intake-historical-editor.js';
 import { projectUnifiedOrders } from './order-intake-unified-read.js';
-import {projectSalesIntelligence} from './order-intake-analytics.js';
+import {projectSalesIntelligence,financeSummary} from './order-intake-analytics.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
 const show = value => esc(value === null || value === undefined || value === '' ? '—' : value);
 const history = row => row.record_kind === 'legacy';
 const currencySymbols={PHP:'₱',USD:'$',EUR:'€'};
 function money(value,currency){
- if(!currency||value==null||value==='')return '—';
+ if(value==null||value==='')return '—';
  const formatted=String(value).replace(/^(-?)(\d+)(\.\d+)?$/,(all,sign,whole,fraction)=>sign+whole.replace(/\B(?=(\d{3})+(?!\d))/g,',')+(fraction||''));
- return esc(currencySymbols[currency]||currency)+' '+esc(formatted);
+ return currency?esc(currencySymbols[currency]||currency)+' '+esc(formatted):esc(formatted)+' (currency unknown)';
 }
 const statusSlug = value => String(value||'unknown').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const statusPill = value => '<span class="oi-status-pill oi-status-'+statusSlug(value)+'"><i aria-hidden="true"></i>'+show(value)+'</span>';
@@ -102,7 +103,7 @@ function filterForm(rows,route){
 }
 function rowActions(row,href,compact,disabled){
  const button=(action,label,icon)=>'<button type="button" data-action="oi-'+action+'" data-oi-action="'+action+'" data-oi-id="'+esc(row.id)+'" aria-label="'+esc(label+' '+row.po_number)+'" title="'+esc(label)+'"'+(disabled?' disabled':'')+'><span aria-hidden="true">'+icon+'</span>'+(compact?'':esc(label))+'</button>';
- const actions=(nativeEditable(row)?button('row-edit','Edit','✎'):'')+button('row-confirmation','Create Confirmation','▤');
+ const actions=((nativeEditable(row)||historicalEditable(row))?button('row-edit','Edit','✎'):'')+button('row-confirmation','Create Confirmation','▤');
  const details='<a href="'+esc(href)+'" aria-label="View '+esc(row.po_number)+' details">'+(compact?'›':'View details')+'</a>';
  return compact?'<div class="oi-inline-actions">'+actions+details+'</div>':'<details class="board-card-actions oi-row-menu"><summary aria-label="Actions for '+esc(row.po_number)+'">⋮</summary><div class="board-card-actions-list oi-row-menu-list">'+actions+details+'</div></details>';
 }
@@ -133,8 +134,8 @@ const workflowPhases=[
  {label:'Cancelled',statuses:['Cancelled']}
 ];
 function workflowValue(rows){
- const groups=projectSalesIntelligence(rows).finance.filter(group=>group.basis==='native'&&group.amount!==null);
- return groups.map(group=>money(group.amount,group.currency)).join(' · ')||'—';
+ const projection=projectSalesIntelligence(rows);
+ return financeSummary(projection.finance,'amount',projection.unknownCurrency).map(value=>'<small>'+esc(value)+'</small>').join(' ');
 }
 function workflow(rows,route){
  const projected=projectUnifiedOrders(rows);
@@ -144,13 +145,13 @@ function workflow(rows,route){
  const phases=ORDER_INTAKE_STATUSES.map(status=>({label:status,statuses:[status]})).concat(extra);
  const active=rows.filter(row=>row.archived!==true&&known.has(row.status)&&!['Collected','Closed','Cancelled'].includes(row.status));
  const metric=(label,value,note)=>'<article class="oi-metric-card"><div>'+label+'</div><strong>'+value+'</strong><small>'+note+'</small></article>';
- const metrics='<div class="oi-metrics oi-workflow-metrics">'+metric('Total orders',rows.length,'Matching loaded orders')+metric('Pipeline value',workflowValue(active),'Known native PO values')+metric('In transit',(byStatus.get('In Transit')||[]).length,'Current status')+metric('Delayed',(byStatus.get('Delayed')||[]).length,'Current status')+'</div>';
+ const metrics='<div class="oi-metrics oi-workflow-metrics">'+metric('Total orders',rows.length,'Matching loaded orders')+metric('Pipeline value',workflowValue(active),'Native and reported historical values; currencies separate')+metric('In transit',(byStatus.get('In Transit')||[]).length,'Current status')+metric('Delayed',(byStatus.get('Delayed')||[]).length,'Current status')+'</div>';
  return '<section class="oi-panel oi-workflow-panel"><header class="oi-section-heading"><div><h2>Order Workflow Pipeline</h2><p>Drag and drop orders between columns to update status</p></div><button type="button" class="secondary" data-oi-action="refresh">↻ Refresh</button></header>'+metrics+'<div class="oi-workflow-board" aria-label="Purchase order workflow">'+phases.map(phase=>{
   const orders=phase.statuses.flatMap(status=>byStatus.get(status)||[]);
   return '<section class="oi-workflow-stage"><header><h2>'+esc(phase.label)+'</h2><strong>'+orders.length+'</strong></header>'+
    (phase.statuses.map(status=>{
     const stageRows=byStatus.get(status)||[];
-    return '<section class="oi-workflow-lane" data-oi-stage="'+esc(status)+'"><div class="oi-stage-finance"><span>Native PO value</span><strong>'+workflowValue(stageRows)+'</strong></div>'+
+    return '<section class="oi-workflow-lane" data-oi-stage="'+esc(status)+'"><div class="oi-stage-finance"><span>PO value by basis and currency</span><strong>'+workflowValue(stageRows)+'</strong></div>'+
      (stageRows.map(row=>{
       const href=orderIntakeHref(route.section==='archived'?'archived':'all-orders',route.filters,row.id);
       return '<article class="oi-workflow-card"'+(lifecycleActions(row).status?' draggable="true" data-oi-drag="'+esc(row.id)+'"':'')+'>'+
@@ -191,9 +192,9 @@ function detail(record,route){
  ];
  return '<div class="oi-drawer-backdrop" aria-hidden="true"></div><aside class="oi-drawer" role="dialog" aria-modal="true" aria-label="Purchase order '+esc(row.po_number)+' details">'+
   '<header class="oi-drawer-header"><div><span class="oi-eyebrow">Purchase order</span><div class="oi-drawer-title"><h2>'+show(row.po_number)+'</h2>'+statusPill(row.status)+'</div><p>'+show(row.client_name||row.historical_client_name)+'</p></div><a class="oi-drawer-close" href="'+esc(closeHref)+'" aria-label="Close details">×</a></header>'+
-  '<div class="oi-drawer-actions">'+(nativeEditable(row)?'<button type="button" class="secondary" data-oi-action="edit">Edit</button>':'')+
+  '<div class="oi-drawer-actions">'+((nativeEditable(row)||historicalEditable(row))?'<button type="button" class="secondary" data-oi-action="edit">Edit</button>':'')+
    '<button type="button" class="secondary" data-oi-action="confirmation">↓ PO confirmation PDF</button>'+lifecycleControls(row)+'</div>'+
-  (history(row)?'<p class="oi-history-notice">Historical record. Original source values and status are retained; VAT, archive state or current client details may be unknown.</p>':'')+
+  (history(row)?'<p class="oi-history-notice">Historical record. Original source values are retained separately from operational corrections; reported VAT, profit and currency may be unknown.</p>':'')+
   '<section class="oi-drawer-section"><header><h3>Progress</h3><span>Current status: '+show(row.status)+'</span></header>'+detailProgress(row)+'</section>'+
   '<section class="oi-drawer-section"><h3>Financials</h3><div class="oi-detail-financials">'+financials.map(([label,value,kind])=>'<article class="'+kind+'"><small>'+esc(label)+'</small><strong>'+value+'</strong></article>').join('')+'</div></section>'+
   '<section class="oi-drawer-section"><h3>Details</h3><dl class="oi-detail-grid">'+details.map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+show(value)+'</dd></div>').join('')+'</dl>'+

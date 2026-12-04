@@ -127,3 +127,15 @@ test('search supports several status values without altering individual workflow
  const html=renderOrderIntake({route:parsed,snapshot:{rows:[row,another],hasMore:false}});
  assert.match(html,/name="status" value="Working on it" checked/);assert.match(html,/name="status" value="Collected" checked/);
 });
+
+
+test('workflow pipeline and lane values retain historical financial basis and original currencies',()=>{
+ const legacy={...row,id:'historical',record_kind:'legacy',archived:null,po_amount:'1.001',currency:'USD',gross_profit:null,procurement_expenses:null};
+ const unknown={...legacy,id:'unknown',currency:null,po_amount:'9999'};
+ const html=renderOrderIntake({route:route('workflow'),snapshot:{rows:[row,legacy,unknown],hasMore:false}});
+ assert.equal((html.match(/Historical reported USD 1\.001 \(1\/1 with value\)/g)||[]).length,2);
+ assert.equal((html.match(/Native PHP 100\.00 \(1\/1 with value\)/g)||[]).length,2);
+ assert.equal((html.match(/1 unknown currency \(excluded\)/g)||[]).length,2);
+ assert.doesNotMatch(html,/PHP 101\.001|USD 9999|PHP 9999/);
+ assert.equal((html.match(/9,999 \(currency unknown\)/g)||[]).length,1);
+});

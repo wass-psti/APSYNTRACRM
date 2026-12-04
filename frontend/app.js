@@ -16,6 +16,7 @@ import {buildConfirmation} from './order-intake-confirmation.js';
 import {confirmationFields,bindConfirmationForm,readConfirmationForm} from './order-intake-confirmation-ui.js';
 import {recipientFields,notificationInbox} from './order-intake-notifications.js';
 import {nativeEditable,orderEditorDraft,orderEditorMarkup,updateOrderEditorPreview,createOrderEditorSave} from './order-intake-editor.js';
+import {historicalEditable,historicalEditorMarkup,createHistoricalEditorSave} from './order-intake-historical-editor.js';
 import {orderTablePage,orderPageSize,orderExportCsv,compareOrderDecimals,decimalParts} from './order-intake-search.js';
 import {runOrderBulk,validateBulkRequest} from './order-intake-bulk.js';
 import {bulkFields} from './order-intake-bulk-ui.js';
@@ -717,7 +718,7 @@ function queueOrderIntakeRecordAction(action,id){
  const scope=orderIntakeScope(),route=orderIntakeRoute;
  if(!route||!orderIntakeCurrent(scope)||orderIntakeTable.busy)return;
  const row=currentOrderIntakeRead().read(scope)?.rows.find(item=>item.id===id);
- if(!row||(action==='row-edit'&&!nativeEditable(row)))return;
+ if(!row||(action==='row-edit'&&!nativeEditable(row)&&!historicalEditable(row)))return;
  const hash=orderIntakeHref(route.section,route.filters,id);
  orderIntakePendingRecordAction={action,id,hash,scope};
  if(location.hash===hash){
@@ -737,19 +738,20 @@ function openOrderIntakeEditor(edit=false){
  const scope=orderIntakeScope();
  if(!orderIntakeCurrent(scope)||orderIntakeTable.busy)return;
  const row=edit?orderIntakeRecord?.row:null;
- if(edit&&!nativeEditable(row))return;
+ if(edit&&!nativeEditable(row)&&!historicalEditable(row))return;
+ const historical=edit&&historicalEditable(row);
  const client=new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]});
  const generation=orderIntakeEditorGeneration;
  const current=()=>generation===orderIntakeEditorGeneration&&orderIntakeCurrent(scope);
  if(!edit&&orderIntakeCreateScope!==scope){orderIntakeCreateScope=scope;orderIntakeCreateSave=null;}
- const save=edit?createOrderEditorSave({client,row,isCurrent:current}):
+ const save=historical?createHistoricalEditorSave({client,row,isCurrent:current}):edit?createOrderEditorSave({client,row,isCurrent:current}):
   (orderIntakeCreateSave??=createOrderEditorSave({client,isCurrent:current}));
  // Suggest values only from workspace-scoped active and archived registry rows; all fields remain editable.
  const suggestionRows=[...(orderIntakeRead.read(scope)?.rows||[]),...(orderIntakeArchived.read(scope)?.rows||[])];
  const suggestionColumns={clientName:'client_name',company:'company',industry:'industry',accountManager:'account_manager',buyerInCharge:'buyer_in_charge',endUserInCharge:'end_user_in_charge'};
  const suggestions=Object.fromEntries(Object.entries(suggestionColumns).map(([key,column])=>[key,suggestionRows.map(item=>key==='clientName'?(item.client_name||item.historical_client_name):item[column])]));
  let view;
- openModal(edit?'Edit '+row.po_number:'New purchase order',orderEditorMarkup(save.pendingDraft()||orderEditorDraft(row),suggestions),async fd=>{
+ openModal(edit?'Edit '+row.po_number:'New purchase order',historical?historicalEditorMarkup(row):orderEditorMarkup(save.pendingDraft()||orderEditorDraft(row),suggestions),async fd=>{
   const feedback=view.querySelector('[data-oi-editor-error]');
   feedback.textContent='';
   try{
@@ -767,7 +769,7 @@ function openOrderIntakeEditor(edit=false){
    feedback.textContent=message.includes('ORDER_INTAKE_REVISION_CONFLICT')?'This order changed elsewhere. Close, refresh and reopen it before editing again.':message;
    throw error;
   }
- },{submitLabel:edit?'Update Purchase Order':'Create order',successMessage:''});
+ },{submitLabel:historical?'Save historical correction':edit?'Update Purchase Order':'Create order',successMessage:''});
  view=modal;view.dataset.oiEditor='true';
  view.querySelector('.modal')?.classList.add('oi-editor-modal');
  const form=view.querySelector('form');

@@ -4,7 +4,7 @@ export function confirmationDefinition(doc,logo){
  const money=value=>doc.currency+' '+value;
  const cell=(text,alignment='left')=>({text:String(text),alignment,margin:[2,3,2,3]});
  const e=doc.entity;
- const headings=['#','Description','Qty','Unit','Unit price','Amount'];
+ const headings=['#','Description','Qty','Unit','Unit price','Amount','Delivery date'];
  return {pageSize:'A4',pageMargins:[40,42,40,48],defaultStyle:{fontSize:10,lineHeight:1.15},
   info:{title:'Purchase Order Confirmation '+doc.poNumber,author:e.name,subject:'PO '+doc.poNumber},
   footer:(page,pages)=>({margin:[40,10,40,0],columns:[{text:'PO '+doc.poNumber+' · Revision '+doc.revision,fontSize:8,color:'#475569'},{text:page+' / '+pages,alignment:'right',fontSize:8,color:'#475569'}]}),
@@ -17,18 +17,18 @@ export function confirmationDefinition(doc,logo){
     ['Quotation reference',doc.quotation||'—','Currency',doc.currency]
    ]},layout:'lightHorizontalLines',margin:[0,0,0,14]},
    {text:'We confirm receipt of the purchase order listed above, subject to the item details and commercial terms below.',margin:[0,0,0,10]},
-   {table:{headerRows:1,keepWithHeaderRows:1,widths:[18,'*',44,44,88,88],body:[
+   {table:{headerRows:1,keepWithHeaderRows:1,widths:[18,'*',32,32,65,65,62],body:[
     headings.map(h=>({text:h,bold:true,fillColor:e.accent,color:'#ffffff',fontSize:9,margin:[2,4,2,4]})),
-    ...doc.items.map((item,i)=>[cell(i+1),cell(item.description),cell(item.quantity,'right'),cell(item.unit),cell(item.unitPrice,'right'),cell(item.amount,'right')])
+    ...doc.items.map((item,i)=>[cell(i+1),cell(item.description),cell(item.quantity,'right'),cell(item.unit),cell(item.unitPrice,'right'),cell(item.amount,'right'),cell(item.deliveryDate||doc.deliveryDate)])
    ]},layout:'lightHorizontalLines',margin:[0,0,0,10]},
    {table:{widths:['*',150],body:[
     [{text:'VAT-exclusive amount',alignment:'right'},{text:money(doc.vatExclusiveAmount),alignment:'right'}],
-    [{text:'VAT ('+doc.vatRate+'%)',alignment:'right'},{text:money(doc.vatAmount),alignment:'right'}],
+    [{text:'VAT ('+doc.vatRate+'%)'+(doc.vatClassification?' · '+doc.vatClassification:''),alignment:'right'},{text:money(doc.vatAmount),alignment:'right'}],
     [{text:'TOTAL (VAT-inclusive)',bold:true,alignment:'right'},{text:money(doc.total),bold:true,alignment:'right',color:e.accent}]
    ]},layout:'lightHorizontalLines',margin:[0,0,0,15]},
    {text:'Payment terms',bold:true,color:e.accent},{text:doc.payment,margin:[0,3,0,10]},
    {text:'Warranty terms',bold:true,color:e.accent},{text:doc.warranty,margin:[0,3,0,14]},
-   {stack:[{text:'For and on behalf of '+e.name,fontSize:9},{text:' ',margin:[0,0,0,12]},{text:doc.signatory,bold:true},{text:'Designated signatory — signature not applied',fontSize:8,color:'#475569'}],unbreakable:true}
+   {stack:[{text:'For and on behalf of '+e.name,fontSize:9},{text:' ',margin:[0,0,0,12]},{text:doc.signatory,bold:true},...(doc.signatoryTitle?[{text:doc.signatoryTitle,fontSize:9}]:[]),{text:'Designated signatory — signature not applied',fontSize:8,color:'#475569'}],unbreakable:true}
   ]};
 }
 export async function createConfirmationPdf(doc,logo){

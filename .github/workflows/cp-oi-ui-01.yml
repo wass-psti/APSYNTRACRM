@@ -3,6 +3,11 @@ on:
   pull_request:
     paths:
       - 'frontend/order-intake-*.js'
+      - 'frontend/app.js'
+      - 'frontend/data.js'
+      - 'sql/candidates/cp-oi-ui-01b1-historical-details.sql'
+      - 'sql/tests/cp-oi-ui-01b1-historical-details.sql'
+      - 'scripts/cp-oi-ui-01b1-disposable.sh'
       - 'frontend/order-intake-application.css'
       - 'frontend/tests/order-intake-*.test.mjs'
       - 'scripts/order-intake-reference-browser.mjs'
@@ -23,6 +28,11 @@ jobs:
       - name: Check Order Intake JavaScript syntax
         run: |
           for source in frontend/order-intake-*.js; do node --check "$source" || exit 1; done
+      - name: Check CRM host and disposable script syntax
+        run: |
+          node --check frontend/app.js
+          node --check frontend/data.js
+          bash -n scripts/cp-oi-ui-01b1-disposable.sh
       - name: Install locked dependencies and build PDF engine
         run: |
           npm ci --no-audit --no-fund
@@ -33,3 +43,12 @@ jobs:
         run: node scripts/build-priority5-styles.mjs --check
       - name: Verify actual Order Intake renderers in Chromium
         run: node scripts/order-intake-reference-browser.mjs
+  historical-database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Rehearse historical corrections in disposable PostgreSQL
+        run: bash scripts/cp-oi-ui-01b1-disposable.sh
