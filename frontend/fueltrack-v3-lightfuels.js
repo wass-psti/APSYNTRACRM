@@ -99,7 +99,7 @@ export function renderFuelTrackLightFuels({snapshot=null,boardId=null,workspaceI
  '<header class="ft3-light-head"><div><h2 id="ft3-light-heading">LightFuels</h2>'+
  '<p>'+(model?esc(model.activeCount)+' in queue · '+esc(model.processedCount)+
  ' processed':'Queue and processing data unavailable')+'</p></div>'+
- '<button type="button" data-action="refresh-board">↻ Refresh</button></header>'+
+ '<button type="button" data-action="refresh-board">'+lucideSvgMarkup('refresh-cw',{size:14})+' Refresh</button></header>'+
  '<aside class="ft3-light-reminder"><strong>Fuel attendant reminder</strong>'+
  '<p>Mark a request as Refueling Done only after physical refueling. Then record required receipt and refueling details.</p></aside>'+
  (model&&model.overdueCount>0?'<p class="ft3-light-warning">'+
