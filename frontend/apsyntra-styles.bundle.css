@@ -31422,6 +31422,21 @@ body{background:var(--sm-bg);color:var(--sm-ink)}
  body:has(#fueltrans-native-host) .workspace{display:block!important}
  body:has(#fueltrans-native-host) .main{margin:0!important;padding:0!important}
 }
+/* CP-FT-UI-26: the portal "hugs" all space left by the CRM sidebar (expanded or
+   compact). The CRM grid already resizes .main; remove the page gutters and
+   width cap so the FuelTrans application fills it edge to edge. */
+#app#app .main:has(> .main-content > #fueltrans-native-host){
+ display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;min-width:0;
+}
+#app#app .main:has(> .main-content > #fueltrans-native-host) > .main-content{
+ flex:1 1 auto;display:flex;flex-direction:column;
+ width:100%;max-width:none!important;min-width:0;margin:0!important;padding:0!important;
+}
+#app#app .main:has(> .main-content > #fueltrans-native-host) > .application-role-configuration-panel:not([hidden]){
+ margin:20px clamp(16px,2.4vw,36px);
+}
+#app #fueltrans-native-host{flex:1 1 auto;display:flex;flex-direction:column;min-width:0}
+#app #fueltrans-native-host > section{flex:1 1 auto;display:flex;flex-direction:column;min-width:0}
 
 /* frontend/board-people.css */
 /* BS06 — compact signed board membership avatar tray. */
@@ -37827,43 +37842,66 @@ html[data-aps-monday-theme="dark"]
 }
 
 /* frontend/application-role-tabs.css */
-/* CP-CRM-ROLE-UI-01 — application-local role configuration navigation. */
-#app .main > .application-role-tabs {
+/* CP-CRM-ROLE-UI-01 — application-local role configuration navigation.
+   CP-FT-UI-26: on desktop the Application / Role Configuration switch is a compact
+   segmented control inside the topbar breadcrumb, so it takes no page height.
+   Narrow layouts (topbar hidden by the mobile shell) keep it above the content. */
+#app .application-role-tabs {
   display: flex;
   align-items: center;
-  gap: 6px;
-  width: 100%;
+  gap: 2px;
   min-width: 0;
-  margin: 0 0 18px;
-  padding: 5px;
-  overflow-x: auto;
   overscroll-behavior-x: contain;
-  border: 1px solid var(--crm-app-stroke, color-mix(in srgb, currentColor 16%, transparent));
-  border-radius: 12px;
-  background: color-mix(in srgb, currentColor 3%, transparent);
   scrollbar-width: thin;
+}
+#app .topbar .application-role-tabs {
+  flex: 0 0 auto;
+  margin-left: 10px;
+  padding: 3px;
+  border: 1px solid var(--crm-app-stroke, color-mix(in srgb, currentColor 14%, transparent));
+  border-radius: 9px;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+}
+#app .main > .application-role-tabs {
+  width: 100%;
+  margin: 0 0 14px;
+  padding: 4px;
+  overflow-x: auto;
+  border: 1px solid var(--crm-app-stroke, color-mix(in srgb, currentColor 16%, transparent));
+  border-radius: 10px;
+  background: color-mix(in srgb, currentColor 3%, transparent);
 }
 #app .application-role-tabs .application-role-tab {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
-  padding: 10px 16px;
+  min-height: 28px;
+  padding: 4px 11px;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: 6px;
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 650;
+  line-height: 1.2;
   white-space: nowrap;
+  opacity: .78;
   cursor: pointer;
 }
+#app .application-role-tabs .application-role-tab:hover {
+  opacity: 1;
+}
 #app .application-role-tabs .application-role-tab[aria-selected="true"] {
-  border-color: var(--crm-app-stroke-strong, color-mix(in srgb, currentColor 24%, transparent));
-  background: color-mix(in srgb, currentColor 8%, transparent);
+  border-color: var(--crm-app-stroke-strong, color-mix(in srgb, currentColor 22%, transparent));
+  background: var(--crm-app-surface, #fff);
+  box-shadow: 0 1px 2px rgb(16 24 40 / 8%);
   font-weight: 760;
+  opacity: 1;
+}
+html[data-aps-monday-theme="dark"] #app .application-role-tabs .application-role-tab[aria-selected="true"] {
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }
 #app .application-role-tabs .application-role-tab:focus-visible {
   outline: 2px solid var(--crm-app-focus, currentColor);
@@ -37899,15 +37937,22 @@ html[data-aps-monday-theme="dark"]
   min-height: 44px;
   padding: 10px 17px;
 }
+@media (max-width: 1100px) {
+  /* Keep the switch visible beside long application names. */
+  #app .topbar .breadcrumb:has(.application-role-tabs) > span {
+    display: none;
+  }
+}
 @media (max-width: 650px) {
   #app .main > .application-role-tabs {
     flex-wrap: nowrap;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
     scrollbar-width: thin;
   }
-  #app .application-role-tabs .application-role-tab {
+  #app .main > .application-role-tabs .application-role-tab {
     min-height: 44px;
     padding-inline: 14px;
+    font-size: 12px;
   }
   #app .main > .application-role-configuration-panel:not([hidden]) {
     padding: 18px 15px;

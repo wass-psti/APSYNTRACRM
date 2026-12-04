@@ -59,7 +59,7 @@ test('embedded FuelTrans refresh preserves active editing and disposes its refre
  assert.match(app,/const previousRoute=state\.route/);
  assert.match(app,/const retainCurrentView=previousRoute===route&&root\.childElementCount>0/);
  assert.match(app,/const showLoading=\(\)=>\{if\(!retainCurrentView\)skeleton\(\);\}/);
- assert.match(app,/showLoading\(\);await tickets\(revision\)/);
+ assert.match(app,/showLoading\(\);await ticketList\('queue',revision\)/);
  assert.match(app,/focused\?\.matches\?\.\('input,textarea,select,\[contenteditable="true"\]'\)/);
  assert.match(app,/dirtyControlTracker\.hasDirtyControls\(\)/);
  assert.doesNotMatch(app,/control\.value!==control\.defaultValue/);
