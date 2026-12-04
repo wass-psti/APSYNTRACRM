@@ -66,6 +66,7 @@
 | AC21 | Status metrics, search/filter controls and thread cards remain within the portal content bounds at all four viewport sizes |
 | AC22 | The 980px responsive transition uses the intended single-column horizontal-navigation and two-column sidebar layouts |
 | AC23 | Light/dark theme tokens render distinctly at all four viewport sizes without page-level horizontal overflow or unexpected browser/network errors |
+| AC24 | The isolated browser fixture loads the production CRM global stylesheet so layout measurements use the deployed box model |
 
 ## CP-INTRACOM-UI-03A closeout
 
@@ -116,6 +117,7 @@ The React-native portal shell and Discussion Feed replacement satisfied the orig
 ### Implementation boundary
 
 - Extend the existing Playwright worker acceptance script; do not add another browser framework.
+- Load the exact CRM global stylesheet in the isolated browser fixture so the measured box model and theme baseline match the production shell.
 - Extend the existing INTRACOM source/contract tests.
 - Change responsive CSS only when a browser assertion identifies a reproducible defect.
 - Reuse the existing frontend validation workflow and current Cloudflare Worker packaging path.

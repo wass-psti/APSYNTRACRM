@@ -19,6 +19,7 @@ const fixtureHtml =
   '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
   '<meta name="viewport" content="width=device-width,initial-scale=1">' +
   '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'; script-src \'self\'; style-src \'self\' \'unsafe-inline\'; style-src-attr \'none\'; img-src \'self\' data: blob:; font-src \'self\'; connect-src \'self\'; worker-src \'self\'; object-src \'none\'; base-uri \'self\'">' +
+  '<link rel="stylesheet" href="/APSYNTRACRM/frontend/apsyntra-styles.bundle.css">' +
   '<link rel="icon" href="data:,"><title>INTRACOM Worker acceptance</title>' +
   "</head><body><main id=\"fixture\"></main></body></html>";
 
@@ -529,6 +530,10 @@ try {
         stylesheetLoaded: Boolean(
           document.querySelector("link[data-ic-react-styles]")?.sheet,
         ),
+        globalStylesheetLoaded: Boolean(
+          document.querySelector('link[href*="apsyntra-styles.bundle.css"]')
+            ?.sheet,
+        ),
         entryCacheKeyVerified: true,
         pageOverflow: document.documentElement.scrollWidth > innerWidth + 1,
       };
@@ -557,6 +562,7 @@ try {
     assert.equal(result.hostRetryAttempts, 2);
     assert.equal(result.reactRetryAttempts, 2);
     assert.equal(result.stylesheetLoaded, true);
+    assert.equal(result.globalStylesheetLoaded, true);
     assert.equal(result.reactRendererMounted, true);
     assert.equal(result.internalNavigationItems, 7);
     assert.equal(result.internalNavigationItemsReachable, true);
