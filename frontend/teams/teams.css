@@ -186,3 +186,20 @@
 
 #app .teams-cover-image{overflow:hidden}
 #app .teams-cover-image img{width:100%;height:100%;object-fit:cover;display:block}
+
+/* CP-CRM-TEAMS-02 — organizational directory without permission controls. */
+#app .teams-department-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:24px 27px;border-bottom:1px solid var(--tc-line)}
+#app .teams-department-heading h2{margin:0;font-size:23px;overflow-wrap:anywhere}
+#app .teams-department-heading p,#app .teams-directory-note{color:var(--tc-muted);margin:5px 0;font-size:13px}
+#app .teams-department-directory .teams-detail-content{padding-top:18px}
+#app .teams-department-directory .teams-toolbar{margin-top:16px}
+#app .teams-department-directory .teams-table{min-width:0;table-layout:fixed}
+#app .teams-department-directory .teams-table th,#app .teams-department-directory .teams-table td{padding:10px;overflow-wrap:anywhere}
+#app .teams-department-directory .teams-name-cell{min-width:0;overflow-wrap:anywhere}
+#app .teams-department-directory .teams-table-wrap{max-height:none}
+@media(max-width:600px){
+ #app .teams-department-directory .teams-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(100px,32%) minmax(0,1fr)}
+ #app .teams-department-directory .teams-sidebar{border-right:0;border-bottom:1px solid var(--tc-line)}
+ #app .teams-department-directory .teams-department-heading,#app .teams-department-directory .teams-detail-content{padding:14px}
+ #app .teams-department-directory .teams-name-cell .teams-avatar{display:none}
+}

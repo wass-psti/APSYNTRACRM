@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {chromium} from 'playwright';
-import {renderTeamsConsole} from '../frontend/teams/teams-ui.js';
+import {renderTeamsConsole,renderDepartmentTeams} from '../frontend/teams/teams-ui.js';
 
 // Synthetic visual fixture only: no real employee data or live permissions.
 const ws='00000000-0000-4000-8000-000000000001';
@@ -84,4 +84,17 @@ try{
  assert.equal(await page.locator('.teams-nav-row').count(),8);
  await page.screenshot({path:path.join(output,'teams-mobile.png'),fullPage:true});
  console.log('TEAMS_BROWSER_MOBILE_PASS');
+ const employee={id:actor,name:'Fixture employee',department:'Engineering',role:'Employee'};
+ const roster={members:[employee],teams:[{id:'department:Engineering',name:'Engineering',members:[employee]}]};
+ for(const width of [390,813,1728]){
+  await page.setViewportSize({width,height:844});
+  for(const theme of ['light','dark']){
+   await page.setContent('<!doctype html><html><body style="margin:0"><div id="app">'+renderDepartmentTeams({roster,theme})+'</div></body></html>');
+   await page.addStyleTag({path:'frontend/teams/teams.css'});
+   assert.equal(await page.locator('.teams-table tbody tr').count(),1);
+   assert.equal(await page.locator('[data-action="teams-admin-grant"]').count(),0);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
+ }
+ console.log('DEPARTMENT_TEAMS_RESPONSIVE_PASS');
 }finally{await browser.close();}

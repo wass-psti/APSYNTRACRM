@@ -124,3 +124,22 @@ export function renderTeamsConsole({snapshot=null,loading=false,error='',selecte
  return '<div class="teams-backdrop" data-teams-backdrop><section class="teams-dialog" role="dialog" aria-modal="true" aria-labelledby="teams-title" data-teams-dialog data-teams-theme="'+esc(theme)+'">'+header+
   '<div class="teams-body">'+aside+body+'</div></section></div>';
 }
+
+/** Department view is separate from signed permission-team records. */
+export function renderDepartmentTeams({roster,selectedDepartmentId=null,teamSearch='',userSearch='',theme='dark'}){
+ const selected=roster.teams.find(t=>t.id===selectedDepartmentId);
+ const members=selected?selected.members:roster.members;
+ const matching=members.filter(m=>sig(m.name+' '+(m.department??'Unassigned')+' '+m.role).includes(sig(userSearch)));
+ const teams=roster.teams.filter(t=>sig(t.name).includes(sig(teamSearch)));
+ const row=(id,name,count,active)=>'<button type="button" data-action="teams-department-select" data-team-id="'+esc(id)+'" class="teams-nav-row'+(active?' selected':'')+'" aria-current="'+active+'">'+avatar(name,id,'nav')+'<span class="teams-side-name">'+esc(name)+'</span><span class="teams-side-count">'+count+'</span></button>';
+ return '<div class="teams-backdrop" data-teams-backdrop><section class="teams-dialog teams-department-directory" role="dialog" aria-modal="true" aria-labelledby="teams-title" data-teams-dialog data-teams-theme="'+esc(theme)+'">'+
+ '<div class="teams-modal-head"><div><h1 id="teams-title">Teams</h1><p>Organizational directory · TimeTracker › Employees</p></div><div class="teams-header-actions"><button type="button" class="teams-theme" data-action="teams-theme" aria-label="Switch to '+(theme==='dark'?'light':'dark')+' theme">'+(theme==='dark'?'☀':'☾')+'</button><button type="button" class="teams-close" data-action="teams-close" aria-label="Close Teams">'+icon('close')+'</button></div></div>'+
+ '<div class="teams-body"><aside class="teams-sidebar" aria-label="Department teams"><button type="button" class="teams-new" data-action="teams-retry">Refresh directory</button>'+
+ '<div class="teams-side-search">'+icon('search')+'<input id="teams-search" type="text" aria-label="Search departments" placeholder="Search departments" maxlength="120" value="'+esc(teamSearch)+'"></div>'+
+ '<nav class="teams-nav" aria-label="Choose department">'+row('','All teams',roster.members.length,!selected)+teams.map(t=>row(t.id,t.name,t.members.length,selected?.id===t.id)).join('')+'</nav></aside>'+
+ '<div class="teams-detail"><div class="teams-department-heading"><div><h2>'+esc(selected?.name??'All teams')+'</h2><p>'+members.length+' '+plural(members.length,'employee')+' · '+roster.teams.filter(t=>t.id!=='unassigned').length+' departments in directory</p></div>'+icon('people')+'</div>'+
+ '<div class="teams-detail-content"><p class="teams-directory-note">Department memberships follow TimeTracker Employees. Unassigned employees are shown separately. Department membership does not grant application or board access.</p>'+
+ '<div class="teams-toolbar"><label class="teams-search">'+icon('search')+'<input id="teams-user-search" type="text" placeholder="Search employees" aria-label="Search employees" maxlength="120" value="'+esc(userSearch)+'"></label><span role="status" aria-live="polite">'+matching.length+' of '+members.length+' employees</span></div>'+
+ '<div class="teams-table-wrap"><table class="teams-table"><thead><tr><th scope="col">Employee</th><th scope="col">Department</th><th scope="col">TimeTracker role</th></tr></thead><tbody>'+matching.map(m=>'<tr><td><div class="teams-name-cell">'+avatar(m.name,m.id)+'<strong>'+esc(m.name)+'</strong></div></td><td>'+esc(m.department??'Unassigned')+'</td><td>'+esc(m.role)+'</td></tr>').join('')+'</tbody></table>'+
+ (matching.length?'':'<div class="teams-empty"><h3>No matching employees</h3><p>Choose another department or clear the search.</p></div>')+'</div></div></div></div></section></div>';
+}

@@ -101,3 +101,42 @@ test('review SQL carries ID-backed protected team, last-admin, audit and revisio
  assert.doesNotMatch(readFileSync('frontend/teams/teams-controller.js','utf8'),
   /localStorage|sessionStorage|\.from\(['"]apsyntra_team/);
 });
+
+import {projectDepartmentTeams} from '../teams/department-teams.js';
+import {renderDepartmentTeams} from '../teams/teams-ui.js';
+import {TeamsController} from '../teams/teams-controller.js';
+const directorySource=()=>({userId:actor,workspaceId:ws,boardId:board,
+ employees:{scope:'SIGNED_TIMETRACKER_EMPLOYEES',userId:actor,workspaceId:ws,boardId:board,departmentsReady:true,members:[
+  {id:actor,name:'Fixture A',role:'System Admin',department:'General Administration'},
+  {id:user,name:'Fixture B',role:'Employee',department:'Engineering'},
+  {id:finance,name:'Fixture C',role:'Employee',department:null}]},
+ departmentCatalog:{scope:'SIGNED_TIMETRACKER_DEPARTMENT_CATALOG',userId:actor,workspaceId:ws,boardId:board,departments:[
+  {name:'General Administration'},{name:'Engineering'},{name:'Finance'}]}});
+test('department teams exactly reflect the verified employee roster, including empty and unassigned groups',()=>{
+ const roster=projectDepartmentTeams(directorySource(),{workspaceId:ws,actorId:actor,boardId:board});
+ assert.equal(roster.members.length,3);
+ assert.deepEqual(roster.teams.map(t=>[t.name,t.members.length]),[['Engineering',1],['Finance',0],['General Administration',1],['Unassigned',1]]);
+ assert.equal(roster.teams.reduce((n,t)=>n+t.members.length,0),3);
+ assert.throws(()=>projectDepartmentTeams(directorySource(),{workspaceId:user,actorId:actor,boardId:board}),/Verified/);
+ const missing=directorySource();missing.employees.departmentsReady=false;
+ assert.throws(()=>projectDepartmentTeams(missing,{workspaceId:ws,actorId:actor,boardId:board}),/Verified/);
+ const duplicate=directorySource();duplicate.employees.members.push(duplicate.employees.members[0]);
+ assert.throws(()=>projectDepartmentTeams(duplicate,{workspaceId:ws,actorId:actor,boardId:board}),/duplicate/);
+ const html=renderDepartmentTeams({roster,selectedDepartmentId:'department:Engineering'});
+ assert.match(html,/Fixture B/);assert.doesNotMatch(html,/Fixture A|Fixture C|teams-admin-grant|teams-assign-content|teams-create/);
+ assert.match(html,/TimeTracker role/);assert.match(html,/does not grant application or board access/);
+ assert.doesNotMatch(renderDepartmentTeams({roster,userSearch:'no match'}),/Fixture A|Fixture B|Fixture C/);
+});
+test('Teams controller uses department directory only for missing permission endpoint, never on denial',async()=>{
+ const ctx={user_id:actor,workspace_id:ws};
+ let reads=0;const calls=[];
+ const api={context:async()=>ctx,rpc:async name=>{calls.push(name);throw Object.assign(Error('Missing'),{status:404,code:'PGRST202'})}};
+ const controller=new TeamsController({api,auth:{isSignedIn:true,userId:actor,getVerifiedUser:async()=>({id:actor})},getContext:()=>ctx,employeeBoardId:board,loadEmployeeDirectory:async()=>{reads++;return directorySource()}});
+ await controller.load();assert.equal(reads,1);assert.equal(controller.departmentRoster.members.length,3);
+ await controller.act('teams-department-select',{dataset:{teamId:'department:Engineering'}});
+ assert.equal(controller.selectedDepartmentId,'department:Engineering');
+ await controller.act('teams-admin-grant',{dataset:{userId:user}});
+ assert.deepEqual(calls,['apsyntra_teams_snapshot']);
+ api.rpc=async()=>{throw Error('Denied')};
+ await controller.load();assert.equal(reads,1);assert.equal(controller.departmentRoster,null);
+});
