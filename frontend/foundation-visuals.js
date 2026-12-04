@@ -11,7 +11,7 @@ const iconNames=Object.freeze({
  missing:'missing',
  warning:'triangle-alert',
  layers:'layers',
- shield:'shield',
+ shield:'shield-check',
  check:'check',
  database:'database',
  play:'play'
