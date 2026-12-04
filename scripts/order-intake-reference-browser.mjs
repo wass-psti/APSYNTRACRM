@@ -103,7 +103,18 @@ async function run(){
      if(section==='all-orders'){assert.equal(report.rows,2,label);if(width===390)assert.ok(report.scroll.content>report.scroll.width,label+' scrollable registry');}
      console.log('ORDER_INTAKE_VIEW_PASS '+label+' '+JSON.stringify(report));
     }
-    await page.evaluate(`(()=>{const el=document.querySelector('.oi-table-scroll');el.scrollLeft=el.scrollWidth;document.querySelector('.oi-row-menu').open=true;})()`);
+    // The row action must be in the viewport before a real user can open it.
+    // Mobile filter panels can put the first row below the initial fold.
+    const trigger=await page.evaluate(`(async()=>{
+     const el=document.querySelector('.oi-table-scroll');el.scrollLeft=el.scrollWidth;
+     const summary=document.querySelector('.oi-row-menu summary');
+     summary.scrollIntoView({block:'center',inline:'nearest'});
+     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+     const r=summary.getBoundingClientRect();
+     return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,viewport:innerWidth,height:innerHeight};
+    })()`);
+    assert.ok(trigger.left>=-1&&trigger.right<=trigger.viewport+1&&trigger.top>=-1&&trigger.bottom<=trigger.height+1,'visible row-action trigger '+JSON.stringify(trigger));
+    await page.evaluate('document.querySelector(".oi-row-menu summary").click()');
     await until(()=>page.evaluate(`(()=>{const menu=document.querySelector('.oi-row-menu-list');return menu?.matches(':popover-open')&&!menu.classList.contains('aps-foreground-pending');})()`),120);
     const menu=await page.evaluate(`(()=>{const r=document.querySelector('.oi-row-menu-list').getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,viewport:innerWidth,height:innerHeight};})()`);
     assert.ok(menu.left>=-1&&menu.right<=menu.viewport+1&&menu.top>=-1&&menu.bottom<=menu.height+1,'row menu bounds '+JSON.stringify(menu));
