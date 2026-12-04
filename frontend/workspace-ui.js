@@ -202,7 +202,7 @@ export function renderWorkspaceInviteLaunch(current,{placement='sidebar'}={}){
  const surface=placement==='topbar'?'topbar':'sidebar';
  return '<button type="button" class="ws02-invite-launch ws02-invite-'+surface+
   '" data-action="ws02-open-invites" aria-haspopup="dialog" title="Invite to '+escape(row.name)+'">'+
-  '<span aria-hidden="true" class="ws02-invite-glyph"'> +'+
+  '<span aria-hidden="true" class="ws02-invite-glyph">'+lucideSvgMarkup('add',{size:14})+'</span>'+
   '<span>Invite members</span></button>';
 }
 export function renderWorkspaceSwitcher(current){
