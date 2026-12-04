@@ -7,7 +7,7 @@ import { renderSalesDashboard } from './order-intake-dashboard.js';
 import { lifecycleActions,lifecycleControls,renderOrderActivity } from './order-intake-lifecycle.js';
 import { nativeEditable } from './order-intake-editor.js';
 import { projectUnifiedOrders } from './order-intake-unified-read.js';
-import {projectSalesIntelligence} from './order-intake-analytics.js';
+import {projectSalesIntelligence,financeSummary} from './order-intake-analytics.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
 const show = value => esc(value === null || value === undefined || value === '' ? '—' : value);
@@ -133,8 +133,8 @@ const workflowPhases=[
  {label:'Cancelled',statuses:['Cancelled']}
 ];
 function workflowValue(rows){
- const groups=projectSalesIntelligence(rows).finance.filter(group=>group.basis==='native'&&group.amount!==null);
- return groups.map(group=>money(group.amount,group.currency)).join(' · ')||'—';
+ const projection=projectSalesIntelligence(rows);
+ return financeSummary(projection.finance,'amount',projection.unknownCurrency).map(value=>'<small>'+esc(value)+'</small>').join(' ');
 }
 function workflow(rows,route){
  const projected=projectUnifiedOrders(rows);
@@ -144,13 +144,13 @@ function workflow(rows,route){
  const phases=ORDER_INTAKE_STATUSES.map(status=>({label:status,statuses:[status]})).concat(extra);
  const active=rows.filter(row=>row.archived!==true&&known.has(row.status)&&!['Collected','Closed','Cancelled'].includes(row.status));
  const metric=(label,value,note)=>'<article class="oi-metric-card"><div>'+label+'</div><strong>'+value+'</strong><small>'+note+'</small></article>';
- const metrics='<div class="oi-metrics oi-workflow-metrics">'+metric('Total orders',rows.length,'Matching loaded orders')+metric('Pipeline value',workflowValue(active),'Known native PO values')+metric('In transit',(byStatus.get('In Transit')||[]).length,'Current status')+metric('Delayed',(byStatus.get('Delayed')||[]).length,'Current status')+'</div>';
+ const metrics='<div class="oi-metrics oi-workflow-metrics">'+metric('Total orders',rows.length,'Matching loaded orders')+metric('Pipeline value',workflowValue(active),'Native and reported historical values; currencies separate')+metric('In transit',(byStatus.get('In Transit')||[]).length,'Current status')+metric('Delayed',(byStatus.get('Delayed')||[]).length,'Current status')+'</div>';
  return '<section class="oi-panel oi-workflow-panel"><header class="oi-section-heading"><div><h2>Order Workflow Pipeline</h2><p>Drag and drop orders between columns to update status</p></div><button type="button" class="secondary" data-oi-action="refresh">↻ Refresh</button></header>'+metrics+'<div class="oi-workflow-board" aria-label="Purchase order workflow">'+phases.map(phase=>{
   const orders=phase.statuses.flatMap(status=>byStatus.get(status)||[]);
   return '<section class="oi-workflow-stage"><header><h2>'+esc(phase.label)+'</h2><strong>'+orders.length+'</strong></header>'+
    (phase.statuses.map(status=>{
     const stageRows=byStatus.get(status)||[];
-    return '<section class="oi-workflow-lane" data-oi-stage="'+esc(status)+'"><div class="oi-stage-finance"><span>Native PO value</span><strong>'+workflowValue(stageRows)+'</strong></div>'+
+    return '<section class="oi-workflow-lane" data-oi-stage="'+esc(status)+'"><div class="oi-stage-finance"><span>PO value by basis and currency</span><strong>'+workflowValue(stageRows)+'</strong></div>'+
      (stageRows.map(row=>{
       const href=orderIntakeHref(route.section==='archived'?'archived':'all-orders',route.filters,row.id);
       return '<article class="oi-workflow-card"'+(lifecycleActions(row).status?' draggable="true" data-oi-drag="'+esc(row.id)+'"':'')+'>'+
