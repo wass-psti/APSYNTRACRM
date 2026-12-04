@@ -105,7 +105,9 @@ BEGIN
  THEN RAISE EXCEPTION 'unexpected feature table or anonymous RPC access'; END IF;
  IF (SELECT count(*) FROM public.workspace_members)<>3 THEN RAISE EXCEPTION 'workspace membership modified'; END IF;
  IF (SELECT count(*) FROM private.apsyntra_org_teams)<>1
- OR (SELECT revision FROM private.apsyntra_org_teams_revision)<>8 THEN RAISE EXCEPTION 'persisted state mismatch'; END IF;
+ OR (SELECT revision FROM private.apsyntra_org_teams_revision)<>8
+ OR (SELECT count(*) FROM private.apsyntra_org_teams_audit)<>8
+ THEN RAISE EXCEPTION 'persisted state or audit mismatch'; END IF;
 END;
 $$;
 SELECT 'CP_CRM_TEAMS_03A_DISPOSABLE_PASS' AS acceptance;

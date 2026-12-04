@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {chromium} from 'playwright';
 import {renderTeamsConsole} from '../frontend/teams/teams-ui.js';
+import {validateOrganizationalTeamsSnapshot} from '../frontend/teams/teams-client.js';
 
 // Synthetic visual fixture only: no real employee data or live permissions.
 const ws='00000000-0000-4000-8000-000000000001';
@@ -38,6 +39,12 @@ const snapshot={status:'VERIFIED_TEAMS',workspaceId:ws,actorId:actor,revision:1,
  canManageSystemAdmins:true,teams,members,directory,
  content:[{teamId:teams[4].id,contentType:'board',contentId:id(98),
   name:'Daily Activities',accessLevel:'viewer'}]};
+const organizational=validateOrganizationalTeamsSnapshot({
+ contract:'apsyntra-organizational-teams-v1',workspaceId:ws,actorId:actor,revision:1,
+ teams:[{id:id(120),name:'Cross-functional project',memberCount:2}],
+ members:directory.slice(0,2).map(person=>({...person,teamId:id(120)})),
+ directory
+},{workspaceId:ws,actorId:actor});
 const browser=await chromium.launch({
  headless:true,executablePath:process.env.CHROME_BIN||undefined,
  args:['--no-sandbox','--disable-gpu']
@@ -87,13 +94,17 @@ try{
  for(const width of [375,390,768,813,860,861,1024,1280,1728]){
   await page.setViewportSize({width,height:844});
   for(const theme of ['light','dark']){
-   for(const available of [true,false]){
-    const markup=renderTeamsConsole({snapshot:available?snapshot:null,selectedTeamId:teams[4].id,theme});
+   for(const fixture of [snapshot,organizational,null]){
+    const markup=renderTeamsConsole({snapshot:fixture,selectedTeamId:fixture===organizational?id(120):teams[4].id,theme});
     await page.setContent('<!doctype html><html><body style="margin:0"><div id="app">'+markup+'</div></body></html>');
     await page.addStyleTag({path:'frontend/teams/teams.css'});
     assert.equal(await page.locator('.teams-department-directory').count(),0);
-    assert.equal(await page.locator('.teams-table tbody tr').count(),available?2:0);
-    assert.equal(await page.locator('[data-action="teams-retry"]').count(),available?0:1);
+    assert.equal(await page.locator('.teams-table tbody tr').count(),fixture?2:0);
+    assert.equal(await page.locator('[data-action="teams-retry"]').count(),fixture?0:1);
+    if(fixture===organizational){
+     assert.equal(await page.locator('[data-action="teams-create"]').isEnabled(),true);
+     assert.equal(await page.locator('[data-tab="content"],[data-action="teams-admin-grant"],[data-action="teams-owner-add"]').count(),0);
+    }
     assert.ok(await page.evaluate(()=>{const dialog=document.querySelector('.teams-dialog');const side=dialog.querySelector('.teams-sidebar');const detail=dialog.querySelector('.teams-detail');const rect=dialog.getBoundingClientRect();const close=dialog.querySelector('.teams-close').getBoundingClientRect();return document.documentElement.scrollWidth<=innerWidth+1&&side.scrollWidth<=side.clientWidth+1&&detail.scrollWidth<=detail.clientWidth+1&&rect.top>=-1&&rect.bottom<=innerHeight+1&&close.right<=innerWidth+1;}),'Native Teams shell and sidebar must fit viewport; table scroll remains contained');
    }
   }

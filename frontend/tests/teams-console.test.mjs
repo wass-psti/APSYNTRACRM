@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {TeamsClient,validateTeamsSnapshot} from '../teams/teams-client.js';
+import {TeamsClient,validateTeamsSnapshot,validateOrganizationalTeamsSnapshot,withDepartmentReferences} from '../teams/teams-client.js';
 import {renderTeamsConsole} from '../teams/teams-ui.js';
 const ws='00000000-0000-4000-8000-000000000001';
 const actor='11111111-1111-4111-8111-111111111111';
@@ -115,7 +115,7 @@ test('native Teams unavailable never substitutes TimeTracker Employees',async()=
  await controller.load();
  assert.equal(controller.snapshot.status,'UNAVAILABLE');
  assert.match(controller.error,/native Teams service is not activated/);
- assert.deepEqual(calls,['apsyntra_teams_snapshot']);
+ assert.deepEqual(calls,['apsyntra_teams_snapshot','apsyntra_org_teams_snapshot']);
  assert.equal(employeeReads,0);
  const html=renderTeamsConsole({snapshot:controller.snapshot,error:controller.error});
  assert.match(html,/Team management is not available yet/);
@@ -151,4 +151,80 @@ test('Teams route and controller do not wire a TimeTracker employee fallback',()
  assert.doesNotMatch(route,/employeeDirectory|employeeBoardId|loadEmployeeDirectory/);
  const controller=readFileSync('frontend/teams/teams-controller.js','utf8');
  assert.doesNotMatch(controller,/departmentRoster|renderDepartmentTeams|projectDepartmentTeams|loadEmployeeDirectory/);
+});
+
+const orgRaw=()=>({contract:'apsyntra-organizational-teams-v1',workspaceId:ws,actorId:actor,revision:7,
+ teams:[{id:finance,name:'Cross-functional project',memberCount:1}],
+ members:[{teamId:finance,userId:user,name:'Taylor',email:'taylor@example.com'}],
+ directory:[{userId:user,name:'Taylor',email:'taylor@example.com'},{userId:actor,name:'Manager',email:'manager@example.com'}]});
+const reference=()=>({boardId:board,data:{contract:'tt-department-directory-1',boardId:board,
+ actorId:actor,workspaceId:ws,assignments:[{userId:user,department:'Engineering'},{userId:actor,department:'Finance'}]}});
+const absent=()=>Object.assign(Error('Missing'),{status:404,code:'PGRST202'});
+test('organizational snapshot validates independent membership and does not infer authority',()=>{
+ const raw=orgRaw(),data=validateOrganizationalTeamsSnapshot(raw,{workspaceId:ws,actorId:actor});
+ assert.equal(data.mode,'organizational');assert.equal(data.canCreateTeams,true);
+ assert.equal(data.canManageSystemAdmins,false);assert.equal(data.teams[0].isSystem,false);
+ assert.equal(data.members[0].isOwner,false);
+ assert.equal(validateOrganizationalTeamsSnapshot({...raw,actorId:user},{workspaceId:ws,actorId:actor}).status,'UNAVAILABLE');
+ assert.equal(validateOrganizationalTeamsSnapshot({...raw,members:[...raw.members,...raw.members]},{workspaceId:ws,actorId:actor}).status,'UNAVAILABLE');
+ assert.equal(validateOrganizationalTeamsSnapshot({...raw,teams:[{...raw.teams[0],memberCount:2}]},{workspaceId:ws,actorId:actor}).status,'UNAVAILABLE');
+ const enriched=withDepartmentReferences(data,reference());
+ assert.equal(enriched.teams.length,1);assert.equal(enriched.members.length,1);
+ assert.equal(enriched.members[0].department,'Engineering');
+ assert.equal(enriched.directory.length,2);
+ assert.equal(withDepartmentReferences(data,{...reference(),data:{...reference().data,actorId:user}}),data);
+ const html=renderTeamsConsole({snapshot:enriched,selectedTeamId:finance,tab:'content'});
+ assert.match(html,/Cross-functional project/);assert.match(html,/Engineering/);
+ assert.doesNotMatch(html,/data-action="teams-create" disabled|teams-owner-add|teams-admin-grant|teams-assign-content|data-tab="content"|teams-admins-only/);
+ assert.match(html,/Membership does not grant application or board access/);
+});
+test('organizational client uses its distinct RPC only when the legacy service is absent',async()=>{
+ const calls=[];
+ const client=new TeamsClient({rpc:async(name,args)=>{
+  calls.push({name,args});
+  if(name==='apsyntra_teams_snapshot')throw absent();
+  if(name==='apsyntra_org_teams_snapshot')return orgRaw();
+  return {contract:'apsyntra-organizational-teams-change-v1',state:'committed',workspaceId:ws,
+   actorId:actor,action:'add_member',teamId:finance,revision:8};
+ }});
+ const data=await client.snapshot({workspaceId:ws,actorId:actor});
+ await client.change({workspaceId:ws,actorId:actor,mode:data.mode,action:'add_member',teamId:finance,userId:actor,expectedRevision:7});
+ assert.deepEqual(calls.map(c=>c.name),['apsyntra_teams_snapshot','apsyntra_org_teams_snapshot','apsyntra_org_teams_change']);
+ assert.deepEqual(calls[2].args,{p_workspace_id:ws,p_action:'add_member',p_team_id:finance,p_user_id:actor,
+  p_destination_team_id:null,p_name:null,p_expected_revision:7});
+ await assert.rejects(()=>client.change({workspaceId:ws,actorId:actor,mode:data.mode,action:'grant_admin',teamId:finance,userId:actor,expectedRevision:7}),/Invalid/);
+ assert.equal(calls.length,3);
+ const deniedCalls=[];
+ const denied=new TeamsClient({rpc:async name=>{deniedCalls.push(name);throw Error('Denied');}});
+ await assert.rejects(()=>denied.snapshot({workspaceId:ws,actorId:actor}),/Denied/);
+ assert.deepEqual(deniedCalls,['apsyntra_teams_snapshot']);
+});
+test('organizational controller creates teams independently of administrator-grant capability',async()=>{
+ let referenceReads=0,revision=7;const calls=[];
+ const controller=controllerFor(async(name,args)=>{
+  calls.push(name);
+  if(name==='apsyntra_teams_snapshot')throw absent();
+  if(name==='apsyntra_org_teams_snapshot')return {...orgRaw(),revision,
+   teams:revision===7?orgRaw().teams:[...orgRaw().teams,{id:general,name:'New project',memberCount:0}]};
+  revision++;return {contract:'apsyntra-organizational-teams-change-v1',state:'committed',
+   workspaceId:ws,actorId:actor,action:args.p_action,teamId:general,revision};
+ },{loadDepartmentReferences:async()=>{referenceReads++;return reference();}});
+ await controller.load();assert.equal(controller.snapshot.members[0].department,'Engineering');
+ const prompts=[];controller.ask=(...args)=>prompts.push(args);
+ await controller.act('teams-create',{dataset:{}});assert.equal(prompts[0][2],'create');
+ controller.selectedTeamId=finance;
+ await controller.act('teams-assign-content',{dataset:{}});
+ await controller.act('teams-owner-add',{dataset:{userId:user}});
+ assert.equal(prompts.length,1);
+ await controller.mutate('create',{name:'New project'});
+ assert.equal(controller.snapshot.revision,8);assert.equal(controller.selectedTeamId,general);
+ assert.equal(controller.snapshot.teams.length,2);assert.equal(controller.snapshot.members.length,1);
+ assert.equal(referenceReads,2);assert.equal(calls.filter(n=>n==='apsyntra_org_teams_change').length,1);
+});
+test('unavailable department reference leaves signed organizational teams usable',async()=>{
+ const controller=controllerFor(async name=>{if(name==='apsyntra_teams_snapshot')throw absent();return orgRaw();},
+  {loadDepartmentReferences:async()=>{throw Error('Department reference denied');}});
+ await controller.load();
+ assert.equal(controller.snapshot.mode,'organizational');
+ assert.equal(controller.snapshot.members.length,1);assert.equal(controller.error,'');
 });

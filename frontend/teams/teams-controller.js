@@ -1,4 +1,4 @@
-import {TeamsClient} from './teams-client.js';
+import {TeamsClient,withDepartmentReferences} from './teams-client.js';
 import {renderTeamsConsole} from './teams-ui.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -7,9 +7,10 @@ const field=(label,name,value='',type='text')=>'<label class="teams-dialog-field
 const choice=(label,name,options)=>'<label class="teams-dialog-field">'+esc(label)+'<select name="'+esc(name)+'">'+
  options.map(([v,k])=>'<option value="'+esc(v)+'">'+esc(k)+'</option>').join('')+'</select></label>';
 export class TeamsController {
- constructor({api,auth,getContext,getBoards,onClose,onToast}){
+ constructor({api,auth,getContext,getBoards,loadDepartmentReferences,onClose,onToast}){
   this.api=api;this.auth=auth;this.getContext=getContext;this.getBoards=getBoards;
   this.onClose=onClose;this.onToast=onToast;this.client=new TeamsClient(api);
+  this.loadDepartmentReferences=loadDepartmentReferences;
   this.host=null;this.seq=0;this.busy=false;this.loading=false;this.error='';
   this.snapshot=null;this.selectedTeamId=null;this.teamSearch='';this.teamFilter='all';this.filterOpen=false;
   this.tab='users';this.userSearch='';this.contentSearch='';this.systemAdminsOnly=false;
@@ -51,6 +52,13 @@ export class TeamsController {
   const ctx=this.getContext();return !!ctx&&this.auth.isSignedIn&&
    ctx.user_id===this.auth.userId&&uuid.test(ctx.user_id)&&uuid.test(ctx.workspace_id);
  }
+ async readSnapshot(ctx){
+  const snapshot=await this.client.snapshot({workspaceId:ctx.workspace_id,actorId:ctx.user_id});
+  if(snapshot.mode!=='organizational'||!this.loadDepartmentReferences)return snapshot;
+  // A missing or denied reference cannot hide native teams or invent department assignments.
+  try{return withDepartmentReferences(snapshot,await this.loadDepartmentReferences());}
+  catch{return snapshot;}
+ }
  async load(){
   const seq=++this.seq,ctx=this.getContext();
   this.loading=true;this.error='';this.snapshot=null;this.render();
@@ -60,7 +68,7 @@ export class TeamsController {
    const current=await this.api.context();
    if(verified?.id!==ctx.user_id||current.user_id!==ctx.user_id||
     current.workspace_id!==ctx.workspace_id)throw Error('Teams signed context changed.');
-   const snapshot=await this.client.snapshot({workspaceId:ctx.workspace_id,actorId:ctx.user_id});
+   const snapshot=await this.readSnapshot(ctx);
    const sameContext=()=>seq===this.seq&&this.current()&&this.getContext()?.workspace_id===ctx.workspace_id&&this.getContext()?.user_id===ctx.user_id;
    if(!sameContext())return;
    this.snapshot=snapshot;
@@ -100,13 +108,14 @@ export class TeamsController {
    if(identity?.id!==ctx.user_id||current.user_id!==ctx.user_id||
       current.workspace_id!==ctx.workspace_id)throw Error('Signed Teams identity changed.');
    const latest=await this.client.snapshot({workspaceId:ctx.workspace_id,actorId:ctx.user_id});
-   if(latest.status!=='VERIFIED_TEAMS'||latest.revision!==s.revision)
+   if(latest.status!=='VERIFIED_TEAMS'||latest.mode!==s.mode||latest.revision!==s.revision)
     throw Error('Team membership changed in another session. Refresh before retrying.');
    this.snapshot=null;this.render();
    const receipt=await this.client.change({workspaceId:ctx.workspace_id,actorId:ctx.user_id,
-    action,expectedRevision:s.revision,...args});
-   const after=await this.client.snapshot({workspaceId:ctx.workspace_id,actorId:ctx.user_id});
-   if(!this.current()||after.status!=='VERIFIED_TEAMS'||after.revision!==receipt.revision)
+    action,expectedRevision:s.revision,mode:s.mode,...args});
+   const after=await this.readSnapshot(ctx);
+   if(!this.current()||this.getContext()?.workspace_id!==ctx.workspace_id||
+    after.status!=='VERIFIED_TEAMS'||after.mode!==s.mode||after.revision!==receipt.revision)
     throw Error('Team write acknowledgement was not confirmed by a new signed readback.');
    this.snapshot=after;
    if(action==='create'&&receipt.teamId)this.selectedTeamId=receipt.teamId;
@@ -213,31 +222,31 @@ export class TeamsController {
   if(action==='teams-theme'){this.theme=this.theme==='dark'?'light':'dark';this.render();return;}
   if(action==='teams-select'){this.selectedTeamId=button.dataset.teamId||null;
    this.addUsersOpen=false;this.tab='users';this.render();return;}
-  if(action==='teams-tab'){this.tab=button.dataset.tab==='content'?'content':'users';
+  if(action==='teams-tab'){this.tab=button.dataset.tab==='content'&&this.snapshot?.mode!=='organizational'?'content':'users';
    this.addUsersOpen=false;this.render();return;}
-  if(action==='teams-filter'){this.filterOpen=!this.filterOpen;this.render();if(this.filterOpen)this.host.querySelector('#teams-filter-select')?.focus();return;}
+  if(action==='teams-filter'){if(this.snapshot?.mode==='organizational')return;this.filterOpen=!this.filterOpen;this.render();if(this.filterOpen)this.host.querySelector('#teams-filter-select')?.focus();return;}
   const {s,team}=this.scope();
   const userId=button.dataset.userId;
   const member=s.members.find(m=>m.userId===userId&&m.teamId===team?.id);
-  const sys=s.canManageSystemAdmins===true,manage=team?.canManage===true;
+  const org=s.mode==='organizational',sys=s.canManageSystemAdmins===true,manage=team?.canManage===true;
   if(action==='teams-view-profile'){
    const person=s.directory.find(u=>u.userId===userId);
    if(!person)return;
    this.ask('User profile',person.name+' · '+person.email,'none');
    return;
   }
-  if(action==='teams-create'&&sys)
+  if(action==='teams-create'&&(org?s.canCreateTeams===true:sys))
    return this.ask('New team','Create a team in this workspace.','create',{},field('Team name','name'),'Create');
   if(action==='teams-rename'&&manage)
    return this.ask('Rename team','Rename '+team.name+'.','rename',{teamId:team.id},
     field('Team name','name',team.name),'Save');
-  if(action==='teams-duplicate'&&manage)
+  if(action==='teams-duplicate'&&manage&&!org)
    return this.ask('Duplicate team','Create an empty duplicate without copying users or privileges?',
     'duplicate',{teamId:team.id},'','Duplicate');
   if(action==='teams-delete'&&manage&&!team.isSystem)
-   return this.ask('Delete team','Deleting '+team.name+' removes all assigned memberships and content access.',
+   return this.ask('Delete team','Deleting '+team.name+(org?' removes its organizational memberships only.':' removes all assigned memberships and content access.'),
     'delete',{teamId:team.id},'','Delete team',true);
-  if((action==='teams-change-avatar'||action==='teams-change-cover')&&manage){
+  if((action==='teams-change-avatar'||action==='teams-change-cover')&&manage&&!org){
    const avatar=action==='teams-change-avatar';
    return this.ask('Change '+(avatar?'avatar':'cover'),'Use a verified HTTPS image URL from an approved host.',
     avatar?'set_avatar':'set_cover',{teamId:team.id},
@@ -249,7 +258,7 @@ export class TeamsController {
   }
   if(action==='teams-member-add'&&manage&&s.directory.some(p=>p.userId===userId))
    return this.mutate('add_member',{teamId:team.id,userId});
-  if(action==='teams-assign-content'&&manage){
+  if(action==='teams-assign-content'&&manage&&!org){
    const boards=(this.getBoards()||[]).filter(b=>uuid.test(b.id||'')&&
     !s.content.some(c=>c.teamId===team.id&&c.contentType==='board'&&c.contentId===b.id));
    if(!boards.length)throw Error('No additional accessible boards are available.');
@@ -258,18 +267,18 @@ export class TeamsController {
     choice('Board','contentId',boards.map(b=>[b.id,b.name]))+
     choice('Access level','accessLevel',[['viewer','Viewer'],['editor','Editor']]),'Assign');
   }
-  if(action==='teams-content-remove'&&manage)
+  if(action==='teams-content-remove'&&manage&&!org)
    return this.ask('Remove content','Remove this team permission?',
     'remove_content',{teamId:team.id,contentType:button.dataset.contentType,
      contentId:button.dataset.contentId},'','Remove',true);
   if(!member)return;
-  if(action==='teams-owner-add'&&manage&&!member.isOwner)
+  if(action==='teams-owner-add'&&manage&&!org&&!member.isOwner)
    return this.mutate('make_owner',{teamId:team.id,userId});
-  if(action==='teams-owner-remove'&&manage&&member.isOwner&&team.ownerCount>1)
+  if(action==='teams-owner-remove'&&manage&&!org&&member.isOwner&&team.ownerCount>1)
    return this.ask('Remove team owner','Remove the team-owner crown from '+member.name+'?',
     'remove_owner',{teamId:team.id,userId},'','Remove owner',true);
   if(action==='teams-member-remove'&&manage)
-   return this.ask('Remove team member',member.name+' may lose inherited content access.',
+   return this.ask('Remove team member',member.name+(org?' will be removed from this organizational team.':' may lose inherited content access.'),
     'remove_member',{teamId:team.id,userId},'','Remove member',true);
   if((action==='teams-member-copy'||action==='teams-member-move')&&manage){
    const targets=s.teams.filter(t=>t.id!==team.id&&t.canManage);

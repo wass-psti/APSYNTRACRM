@@ -489,6 +489,12 @@ async function ensureTeamsController(){
  const {TeamsController}=await import('./teams/teams-controller.js');
  if(!teamsController)teamsController=new TeamsController({api:db,auth,
    getContext:()=>state.context,getBoards:()=>state.boards,
+   loadDepartmentReferences:async()=>{
+    const boardId=WORK_MANAGEMENT_BOARD_IDS.timetracker;
+    if(!state.boards.some(board=>board.id===boardId))return null;
+    const data=await db.rpc('timetracker_employee_department_directory_snapshot',{p_board_id:boardId});
+    return {boardId,data};
+   },
    onClose:()=>{location.hash='#/overview';},
    onToast:(message,failed=false)=>toast(message,failed)});
  return teamsController;

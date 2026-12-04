@@ -32,14 +32,14 @@ const shield=user=>{
 };
 function rowMenu(member,team,snapshot){
  const manage=team&&team.canManage===true;
- const sys=snapshot.canManageSystemAdmins===true;
+ const org=snapshot.mode==='organizational',sys=snapshot.canManageSystemAdmins===true;
  const inherited=member.systemAdminSource==='inherited';
  const explicit=member.systemAdminExplicit===true;
  const items=[];
  items.push('<button type="button" data-action="teams-view-profile" data-user-id="'+esc(member.userId)+'">View profile</button>');
  if(manage){
-  if(!member.isOwner)items.push('<button type="button" data-action="teams-owner-add" data-user-id="'+esc(member.userId)+'">Make team owner</button>');
-  else items.push('<button type="button" data-action="teams-owner-remove" data-user-id="'+esc(member.userId)+'"'+(team.ownerCount<=1?' disabled title="A team with members must have an owner"':'')+'>Remove team owner</button>');
+  if(!org&&!member.isOwner)items.push('<button type="button" data-action="teams-owner-add" data-user-id="'+esc(member.userId)+'">Make team owner</button>');
+  else if(!org)items.push('<button type="button" data-action="teams-owner-remove" data-user-id="'+esc(member.userId)+'"'+(team.ownerCount<=1?' disabled title="A team with members must have an owner"':'')+'>Remove team owner</button>');
   items.push('<button type="button" data-action="teams-member-move" data-user-id="'+esc(member.userId)+'">Move to another team</button>');
   items.push('<button type="button" data-action="teams-member-copy" data-user-id="'+esc(member.userId)+'">Add to another team</button>');
   items.push('<button type="button" data-action="teams-member-remove" data-user-id="'+esc(member.userId)+'">Remove from this team</button>');
@@ -54,6 +54,8 @@ function rowMenu(member,team,snapshot){
 const uniqueMembers=members=>[...new Map(members.map(m=>[m.userId,m])).values()];
 export function renderTeamsConsole({snapshot=null,loading=false,error='',selectedTeamId=null,teamSearch='',teamFilter='all',tab='users',userSearch='',contentSearch='',systemAdminsOnly=false,addUsersOpen=false,addUsersSearch='',theme='dark',filterOpen=false}={}){
  const ready=snapshot?.status==='VERIFIED_TEAMS';
+ const org=ready&&snapshot.mode==='organizational';
+ if(org){tab='users';teamFilter='all';systemAdminsOnly=false;}
  const teams=ready?snapshot.teams:[];
  const total=teams.length;
  const selected=teams.find(t=>t.id===selectedTeamId)||null;
@@ -70,14 +72,14 @@ export function renderTeamsConsole({snapshot=null,loading=false,error='',selecte
  const title=selected?.name||'All teams';
  const memberCount=currentMembers.length;
  const contentCount=currentContent.length;
- const header='<div class="teams-modal-head"><div><h1 id="teams-title">Teams</h1><p>Organize your account users into teams and assign them to content. <a href="https://github.com/wass-psti/APSYNTRACRM/blob/main/docs/CP-SYSADMIN-01-IMPLEMENTATION-AND-ACTIVATION.md" target="_blank" rel="noopener noreferrer">Learn more</a></p></div>'+
+ const header='<div class="teams-modal-head"><div><h1 id="teams-title">Teams</h1><p>'+(org?'Organize workspace people into independent teams. Membership does not grant application or board access.':'Organize your account users into teams and assign them to content.')+' <a href="https://github.com/wass-psti/APSYNTRACRM/blob/main/docs/'+(org?'cp-crm-teams-03a-organizational-contract.md':'CP-SYSADMIN-01-IMPLEMENTATION-AND-ACTIVATION.md')+'" target="_blank" rel="noopener noreferrer">Learn more</a></p></div>'+
   '<div class="teams-header-actions"><button type="button" class="teams-theme" data-action="teams-theme" aria-label="Switch to '+(theme==='dark'?'light':'dark')+' theme" title="Switch to '+(theme==='dark'?'light':'dark')+' theme">'+(theme==='dark'?'☀':'☾')+'</button><button type="button" class="teams-close" data-action="teams-close" aria-label="Close Teams">'+icon('close')+'</button></div></div>';
  const aside='<aside class="teams-sidebar" aria-label="Teams list">'+
-  '<button type="button" class="teams-new" data-action="teams-create"'+(!ready||!snapshot.canManageSystemAdmins?' disabled':'')+'>'+icon('plus')+' New team</button>'+
+  '<button type="button" class="teams-new" data-action="teams-create"'+(!ready||!(org?snapshot.canCreateTeams===true:snapshot.canManageSystemAdmins)?' disabled':'')+'>'+icon('plus')+' New team</button>'+
   '<div class="teams-side-search"><label class="teams-sr" for="teams-search">Search teams</label>'+icon('search')+
   '<input id="teams-search" type="text" placeholder="Search teams" autocomplete="off" maxlength="120" value="'+esc(teamSearch)+'">'+
-  '<button type="button" data-action="teams-filter" aria-label="Filter teams" aria-expanded="false" title="Filter teams">'+icon('filter')+'</button></div>'+
-  '<div class="teams-filter-controls"'+(filterOpen?'':' hidden')+'><label class="teams-sr" for="teams-filter-select">Filter by System Admin</label><select id="teams-filter-select" aria-label="Team filter"><option value="all"'+(teamFilter==='all'?' selected':'')+'>All teams</option><option value="has-admins"'+(teamFilter==='has-admins'?' selected':'')+'>Has System Admins</option><option value="without-admins"'+(teamFilter==='without-admins'?' selected':'')+'>Without System Admins</option></select></div>'+
+  (org?'':'<button type="button" data-action="teams-filter" aria-label="Filter teams" aria-expanded="false" title="Filter teams">'+icon('filter')+'</button>')+'</div>'+
+  (org?'':'<div class="teams-filter-controls"'+(filterOpen?'':' hidden')+'><label class="teams-sr" for="teams-filter-select">Filter by System Admin</label><select id="teams-filter-select" aria-label="Team filter"><option value="all"'+(teamFilter==='all'?' selected':'')+'>All teams</option><option value="has-admins"'+(teamFilter==='has-admins'?' selected':'')+'>Has System Admins</option><option value="without-admins"'+(teamFilter==='without-admins'?' selected':'')+'>Without System Admins</option></select></div>')+
   '<nav class="teams-nav" aria-label="Choose team">'+
   '<button type="button" data-action="teams-select" data-team-id="" class="teams-nav-row'+(all?' selected':'')+'" aria-current="'+(all?'true':'false')+'"><span class="teams-nav-symbol">'+icon('people')+'</span><span>All teams</span><span class="teams-side-count">'+(ready?total:'—')+'</span></button>'+
   (loading?Array.from({length:7},()=>'<div class="teams-skeleton teams-skeleton-side"></div>').join(''):
@@ -85,27 +87,27 @@ export function renderTeamsConsole({snapshot=null,loading=false,error='',selecte
     '<span class="teams-side-name">'+esc(team.name)+(team.isSystem?' '+icon('shield','teams-system-team-icon'):'')+'</span><span class="teams-side-count">'+team.memberCount+'</span></button>').join(''))+'</nav></aside>';
  const avatarBig=avatar(title,selected?.id||'all','large',selected?.avatarUrl||null);
  const media=selected?.coverUrl?'<div class="teams-cover teams-cover-image"><img src="'+esc(selected.coverUrl)+'" alt="" loading="lazy"></div>':'<div class="teams-cover"></div>';
- const headerDetail=media+(selected&&canManage?'<button class="teams-change-cover" data-action="teams-change-cover">'+icon('camera')+' Change cover</button>':'')+'<div class="teams-detail-head">'+
-  '<div class="teams-head-avatar">'+avatarBig+(canManage?'<button data-action="teams-change-avatar" aria-label="Change team avatar" title="Change avatar">'+icon('camera')+'</button>':'')+'</div>'+
+ const headerDetail=media+(selected&&canManage&&!org?'<button class="teams-change-cover" data-action="teams-change-cover">'+icon('camera')+' Change cover</button>':'')+'<div class="teams-detail-head">'+
+  '<div class="teams-head-avatar">'+avatarBig+(canManage&&!org?'<button data-action="teams-change-avatar" aria-label="Change team avatar" title="Change avatar">'+icon('camera')+'</button>':'')+'</div>'+
   '<div class="teams-heading"><h2>'+esc(title)+'</h2><small>'+memberCount+' '+plural(memberCount,'member')+'</small></div>'+
   (selected&&canManage?'<details class="teams-menu teams-header-menu"><summary aria-label="Team options">'+icon('more')+'</summary><div class="teams-popover" role="group">'+
-   '<button data-action="teams-rename">Rename team</button><button data-action="teams-change-cover">Change avatar and cover</button>'+
-   '<button data-action="teams-duplicate">Duplicate team</button><button data-action="teams-delete"'+(selected.isSystem?' disabled title="General administration cannot be deleted"':'')+'>Delete team</button></div></details>':'')+'</div>';
+   '<button data-action="teams-rename">Rename team</button>'+
+   (org?'':'<button data-action="teams-change-cover">Change avatar and cover</button><button data-action="teams-duplicate">Duplicate team</button>')+'<button data-action="teams-delete"'+(selected.isSystem?' disabled title="General administration cannot be deleted"':'')+'>Delete team</button></div></details>':'')+'</div>';
  const tabs='<div class="teams-tabs" role="tablist" aria-label="Team details"><button role="tab" aria-selected="'+(tab==='users')+'" data-action="teams-tab" data-tab="users" class="'+(tab==='users'?'active':'')+'">Users: '+memberCount+'</button>'+
- '<button role="tab" aria-selected="'+(tab==='content')+'" data-action="teams-tab" data-tab="content" class="'+(tab==='content'?'active':'')+'">Content: '+contentCount+'</button></div>';
+ (org?'':'<button role="tab" aria-selected="'+(tab==='content')+'" data-action="teams-tab" data-tab="content" class="'+(tab==='content'?'active':'')+'">Content: '+contentCount+'</button>')+'</div>';
  const toolbar=tab==='users'?
   '<div class="teams-toolbar"><label class="teams-search">'+icon('search')+'<input id="teams-user-search" type="text" placeholder="Search by name or email" autocomplete="off" value="'+esc(userSearch)+'" aria-label="Search by name or email"></label>'+
-  '<div class="teams-toolbar-end"><label class="teams-admin-filter"><input type="checkbox" id="teams-admins-only"'+(systemAdminsOnly?' checked':'')+'> System Admins only</label>'+
+  '<div class="teams-toolbar-end">'+(org?'':'<label class="teams-admin-filter"><input type="checkbox" id="teams-admins-only"'+(systemAdminsOnly?' checked':'')+'> System Admins only</label>')+
   (selected&&canManage?'<button class="teams-primary" data-action="teams-add-users">'+icon('plus')+' Add users</button>':'')+'</div></div>':
   '<div class="teams-toolbar"><label class="teams-search">'+icon('search')+'<input id="teams-content-search" type="text" placeholder="Search content" value="'+esc(contentSearch)+'" aria-label="Search team content"></label>'+
   (selected&&canManage?'<button class="teams-primary" data-action="teams-assign-content">'+icon('plus')+' Assign content</button>':'')+'</div>';
  const rows=tab==='users'?
-  '<div class="teams-table-wrap"><table class="teams-table"><thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Title</th><th scope="col"><span class="teams-sr">Actions</span></th></tr></thead><tbody>'+
+  '<div class="teams-table-wrap"><table class="teams-table"><thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">'+(org?'Department':'Title')+'</th><th scope="col"><span class="teams-sr">Actions</span></th></tr></thead><tbody>'+
   filteredMembers.map(m=>'<tr><td><div class="teams-name-cell">'+avatar(m.name,m.userId)+'<span class="teams-name-copy"><strong>'+esc(m.name)+'</strong>'+shield(m)+'</span></div></td>'+
-   '<td class="teams-email" title="'+esc(m.email)+'">'+esc(m.email)+'</td><td>'+esc(m.title||'—')+'</td>'+
+   '<td class="teams-email" title="'+esc(m.email)+'">'+esc(m.email)+'</td><td>'+esc((org?m.department:m.title)||'—')+'</td>'+
    '<td class="teams-actions">'+(m.isOwner?'<span class="teams-owner" title="Team owner" aria-label="Team owner">'+icon('crown')+'</span>':'')+
     (selected?rowMenu(m,selected,snapshot):'<button data-action="teams-view-profile" data-user-id="'+esc(m.userId)+'" aria-label="View profile">'+icon('more')+'</button>')+'</td></tr>').join('')+
-  '</tbody></table>'+(filteredMembers.length?'':'<div class="teams-empty">'+icon('people')+'<h3>'+(currentMembers.length?'No matching users':'No users in this team yet')+'</h3><p>'+(currentMembers.length?'Try another search or filter.':'Add teammates to manage access together.')+'</p>'+
+  '</tbody></table>'+(filteredMembers.length?'':'<div class="teams-empty">'+icon('people')+'<h3>'+(currentMembers.length?'No matching users':'No users in this team yet')+'</h3><p>'+(currentMembers.length?'Try another search or filter.':(org?'Add workspace people to this organizational team.':'Add teammates to manage access together.'))+'</p>'+
   (!currentMembers.length&&selected&&canManage?'<button class="teams-primary" data-action="teams-add-users">'+icon('plus')+' Add users</button>':'')+'</div>')+'</div>':
   '<div class="teams-table-wrap"><table class="teams-table"><thead><tr><th>Name</th><th>Type</th><th>Access</th><th><span class="teams-sr">Actions</span></th></tr></thead><tbody>'+
   filteredContent.map(c=>'<tr><td><span class="teams-content-name">'+icon('board')+esc(c.name)+'</span></td><td>'+esc(c.contentType)+'</td><td><span class="teams-access-pill">'+esc(c.accessLevel)+'</span></td><td class="teams-actions">'+(selected&&canManage?'<button data-action="teams-content-remove" data-content-type="'+esc(c.contentType)+'" data-content-id="'+esc(c.contentId)+'" aria-label="Remove team content access">'+icon('close')+'</button>':'')+'</td></tr>').join('')+

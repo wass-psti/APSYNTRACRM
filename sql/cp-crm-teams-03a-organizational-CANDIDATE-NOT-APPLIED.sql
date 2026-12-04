@@ -32,12 +32,26 @@ CREATE TABLE private.apsyntra_org_teams_revision (
  revision bigint NOT NULL DEFAULT 0 CHECK (revision >= 0)
 );
 
+-- Successful organizational mutations are recorded independently of team lifecycle.
+CREATE TABLE private.apsyntra_org_teams_audit (
+ workspace_id uuid NOT NULL REFERENCES public.workspaces(id) ON DELETE CASCADE,
+ revision bigint NOT NULL CHECK (revision > 0),
+ actor_id uuid NOT NULL,
+ action text NOT NULL,
+ team_id uuid NOT NULL,
+ user_id uuid,
+ destination_team_id uuid,
+ created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY (workspace_id,revision)
+);
+
 -- These are new private feature tables only; existing policies and grants are untouched.
 ALTER TABLE private.apsyntra_org_teams ENABLE ROW LEVEL SECURITY;
 ALTER TABLE private.apsyntra_org_team_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE private.apsyntra_org_teams_revision ENABLE ROW LEVEL SECURITY;
+ALTER TABLE private.apsyntra_org_teams_audit ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON private.apsyntra_org_teams, private.apsyntra_org_team_members,
- private.apsyntra_org_teams_revision FROM PUBLIC,anon,authenticated;
+ private.apsyntra_org_teams_revision, private.apsyntra_org_teams_audit FROM PUBLIC,anon,authenticated;
 
 -- Reuse the already established signed CRM administrator scope. No team
 -- membership is consulted when determining the actor's authority.
@@ -161,6 +175,8 @@ BEGIN
 
  UPDATE private.apsyntra_org_teams_revision SET revision=revision+1
  WHERE workspace_id=p_workspace_id RETURNING revision INTO current_revision;
+ INSERT INTO private.apsyntra_org_teams_audit(workspace_id,revision,actor_id,action,team_id,user_id,destination_team_id)
+ VALUES(p_workspace_id,current_revision,actor,p_action,result_team,p_user_id,p_destination_team_id);
  RETURN jsonb_build_object('contract','apsyntra-organizational-teams-change-v1',
   'workspaceId',p_workspace_id,'actorId',actor,'state','committed','action',p_action,
   'teamId',result_team,'revision',current_revision);

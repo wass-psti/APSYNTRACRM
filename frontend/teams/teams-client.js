@@ -3,6 +3,7 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 const actions=new Set(['create','rename','duplicate','delete','add_member','remove_member',
  'move_member','add_other_team','make_owner','remove_owner','grant_admin','revoke_admin',
  'assign_content','remove_content','set_avatar','set_cover']);
+const orgActions=new Set(['create','rename','delete','add_member','remove_member','move_member','add_other_team']);
 const levels=new Set(['viewer','editor','manager']);
 const kinds=new Set(['board','folder','app']);
 const validUrl=value=>value===null||(typeof value==='string'&&value.length<=500&&
@@ -76,6 +77,57 @@ export function validateTeamsSnapshot(raw,{workspaceId,actorId}={}){
   teams:Object.freeze(teams),members:Object.freeze(members),
   directory:Object.freeze(directory),content:Object.freeze(content)});
 }
+/** Adapt the independent organizational contract without inferring authority from membership. */
+export function validateOrganizationalTeamsSnapshot(raw,{workspaceId,actorId}={}){
+ if(!uuid.test(workspaceId||'')||!uuid.test(actorId||'')||
+  raw?.contract!=='apsyntra-organizational-teams-v1'||raw.workspaceId!==workspaceId||
+  raw.actorId!==actorId||!Number.isSafeInteger(raw.revision)||raw.revision<0||
+  !['teams','members','directory'].every(k=>Array.isArray(raw[k]))||
+  raw.teams.length>300||raw.members.length>10000||raw.directory.length>10000)return failure;
+ const people=new Map(),teamsById=new Map(),pairs=new Set(),counts=new Map();
+ for(const p of raw.directory){
+  if(!uuid.test(p?.userId||'')||people.has(p.userId)||typeof p.name!=='string'||
+   typeof p.email!=='string'||p.name.length>250||p.email.length>320)return failure;
+  people.set(p.userId,Object.freeze({userId:p.userId,name:p.name,email:p.email}));
+ }
+ for(const t of raw.teams){
+  if(!uuid.test(t?.id||'')||teamsById.has(t.id)||typeof t.name!=='string'||
+   !t.name.trim()||t.name.length>100||!Number.isSafeInteger(t.memberCount)||t.memberCount<0)return failure;
+  teamsById.set(t.id,Object.freeze({id:t.id,name:t.name,memberCount:t.memberCount,
+   canManage:true,isSystem:false,ownerCount:0,contentCount:0,systemAdminCount:0}));
+ }
+ const members=[];
+ for(const m of raw.members){
+  const p=people.get(m?.userId),key=m?.teamId+':'+m?.userId;
+  if(!teamsById.has(m?.teamId)||!p||pairs.has(key)||m.name!==p.name||m.email!==p.email)return failure;
+  pairs.add(key);counts.set(m.teamId,(counts.get(m.teamId)||0)+1);
+  members.push(Object.freeze({...p,teamId:m.teamId,title:'',isOwner:false,
+   systemAdminSource:'none',systemAdminExplicit:false}));
+ }
+ for(const t of teamsById.values())if((counts.get(t.id)||0)!==t.memberCount)return failure;
+ return Object.freeze({status:'VERIFIED_TEAMS',mode:'organizational',workspaceId,actorId,
+  revision:raw.revision,canCreateTeams:true,canManageSystemAdmins:false,
+  teams:Object.freeze([...teamsById.values()]),members:Object.freeze(members),
+  directory:Object.freeze([...people.values()]),content:Object.freeze([])});
+}
+/** Optional read-only department metadata; never creates a team or member. */
+export function withDepartmentReferences(snapshot,reference){
+ const {boardId,data}=reference||{};
+ if(snapshot?.mode!=='organizational'||!uuid.test(boardId||'')||
+  data?.contract!=='tt-department-directory-1'||data.boardId!==boardId||
+  data.actorId!==snapshot.actorId||data.workspaceId!==snapshot.workspaceId||
+  !Array.isArray(data.assignments)||data.assignments.length>10000)return snapshot;
+ const departments=new Map();
+ for(const p of data.assignments){
+  if(!uuid.test(p?.userId||'')||departments.has(p.userId)||typeof p.department!=='string'||
+   !p.department.trim()||p.department.length>250)return snapshot;
+  departments.set(p.userId,p.department);
+ }
+ const decorate=p=>Object.freeze({...p,department:departments.get(p.userId)||null});
+ return Object.freeze({...snapshot,members:Object.freeze(snapshot.members.map(decorate)),
+  directory:Object.freeze(snapshot.directory.map(decorate))});
+}
+const missingRpc=error=>error?.status===404&&error?.code==='PGRST202';
 export class TeamsClient {
  constructor(api){this.api=api;}
  async snapshot({workspaceId,actorId}={}){
@@ -85,8 +137,18 @@ export class TeamsClient {
   try{
    raw=await this.api.rpc('apsyntra_teams_snapshot',{p_workspace_id:workspaceId});
   }catch(error){
-   if(error?.status===404&&error?.code==='PGRST202')return failure;
-   throw error;
+   if(!missingRpc(error))throw error;
+   // Only a missing legacy RPC selects the separate native organizational service.
+   // Denied or malformed legacy responses never fall through to another contract.
+   try{
+    raw=await this.api.rpc('apsyntra_org_teams_snapshot',{p_workspace_id:workspaceId});
+   }catch(orgError){
+    if(missingRpc(orgError))return failure;
+    throw orgError;
+   }
+   const org=validateOrganizationalTeamsSnapshot(raw,{workspaceId,actorId});
+   if(org.status!=='VERIFIED_TEAMS')throw Error('Organizational Teams snapshot did not pass signed scope and consistency checks');
+   return org;
   }
   const result=validateTeamsSnapshot(raw,{workspaceId,actorId});
   if(result.status!=='VERIFIED_TEAMS')
@@ -95,9 +157,11 @@ export class TeamsClient {
  }
  async change({workspaceId,actorId,action,teamId=null,userId=null,
    destinationTeamId=null,name=null,contentType=null,contentId=null,
-   accessLevel=null,assetUrl=null,expectedRevision}={}){
+   accessLevel=null,assetUrl=null,expectedRevision,mode='native'}={}){
   if(!uuid.test(workspaceId||'')||!uuid.test(actorId||'')||
-    !actions.has(action)||!Number.isSafeInteger(expectedRevision)||
+    !['native','organizational'].includes(mode)||!actions.has(action)||
+    (mode==='organizational'&&(!orgActions.has(action)||contentType!==null||contentId!==null||accessLevel!==null||assetUrl!==null))||
+    !Number.isSafeInteger(expectedRevision)||
     expectedRevision<0||
     (teamId!==null&&!uuid.test(teamId))||
     (userId!==null&&!uuid.test(userId))||
@@ -108,14 +172,19 @@ export class TeamsClient {
     (accessLevel!==null&&!levels.has(accessLevel))||
     (assetUrl!==null&&!validUrl(assetUrl)))
     throw Error('Invalid Teams mutation input');
-  const result=await this.api.rpc('apsyntra_teams_change',{
+  const org=mode==='organizational';
+  const result=org?await this.api.rpc('apsyntra_org_teams_change',{
+   p_workspace_id:workspaceId,p_action:action,p_team_id:teamId,p_user_id:userId,
+   p_destination_team_id:destinationTeamId,p_name:name,p_expected_revision:expectedRevision
+  }):await this.api.rpc('apsyntra_teams_change',{
    p_workspace_id:workspaceId,p_action:action,p_team_id:teamId,
    p_target_user_id:userId,p_destination_team_id:destinationTeamId,
    p_name:name,p_content_type:contentType,p_content_id:contentId,
    p_access_level:accessLevel,p_asset_url:assetUrl,
    p_expected_revision:expectedRevision
   });
-  if(result?.contract!=='apsyntra-teams-change-v1'||
+  if(result?.contract!==(org?'apsyntra-organizational-teams-change-v1':'apsyntra-teams-change-v1')||
+    (org&&(!uuid.test(result?.teamId||'')||(action!=='create'&&result.teamId!==teamId)))||
     result.state!=='committed'||result.workspaceId!==workspaceId||
     result.actorId!==actorId||result.action!==action||
     result.revision!==expectedRevision+1)

@@ -5,6 +5,9 @@ on:
     paths:
       - 'sql/cp-crm-teams-03a-organizational-*.sql'
       - '.github/workflows/cp-crm-teams-03a.yml'
+      - 'frontend/teams/**'
+      - 'frontend/tests/teams-console.test.mjs'
+      - 'scripts/teams-browser-acceptance.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,3 +37,56 @@ jobs:
           set -euo pipefail
           psql -h 127.0.0.1 -U postgres -d teams_disposable -v ON_ERROR_STOP=1 -Atc "select current_database()" | grep -Fx teams_disposable
           psql -h 127.0.0.1 -U postgres -d teams_disposable -v ON_ERROR_STOP=1 -f sql/cp-crm-teams-03a-organizational-test.sql
+      - name: Verify competing revisions in two database sessions
+        env:
+          PGPASSWORD: fixture-only
+        run: |
+          set -euo pipefail
+          compete() {
+            psql -h 127.0.0.1 -U postgres -d teams_disposable -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -c "
+              SET ROLE authenticated;
+              SET fixture.actor='20000000-0000-4000-8000-000000000001';
+              SET fixture.workspace='10000000-0000-4000-8000-000000000001';
+              SET fixture.signed='yes'; SET fixture.admin='yes';
+              SELECT public.apsyntra_org_teams_change('10000000-0000-4000-8000-000000000001','create',null,null,null,'$1',8);
+            " > "$2" 2>&1
+          }
+          set +e
+          compete 'Concurrent A' "$RUNNER_TEMP/teams-a.log" & p1=$!
+          compete 'Concurrent B' "$RUNNER_TEMP/teams-b.log" & p2=$!
+          wait "$p1"; a=$?
+          wait "$p2"; b=$?
+          set -e
+          if [ "$a" -eq 0 ] && [ "$b" -ne 0 ]; then
+            grep -F PT409 "$RUNNER_TEMP/teams-b.log"
+          elif [ "$b" -eq 0 ] && [ "$a" -ne 0 ]; then
+            grep -F PT409 "$RUNNER_TEMP/teams-a.log"
+          else
+            cat "$RUNNER_TEMP/teams-a.log" "$RUNNER_TEMP/teams-b.log"
+            exit 1
+          fi
+          psql -h 127.0.0.1 -U postgres -d teams_disposable -Atc "select (select count(*) from private.apsyntra_org_teams)=2 and (select revision from private.apsyntra_org_teams_revision)=9 and (select count(*) from private.apsyntra_org_teams_audit)=9" | grep -Fx t
+          echo CP_CRM_TEAMS_03A_CONCURRENCY_PASS
+  frontend-fixtures:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Validate Teams controller and contract fixtures
+        run: |
+          node --check frontend/app.js
+          node --test frontend/tests/teams-console.test.mjs
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Verify native and organizational responsive fixtures
+        run: |
+          set -euo pipefail
+          if command -v google-chrome >/dev/null; then
+            CHROME_BIN="$(command -v google-chrome)" node scripts/teams-browser-acceptance.mjs
+          else
+            npx playwright install chromium
+            node scripts/teams-browser-acceptance.mjs
+          fi
