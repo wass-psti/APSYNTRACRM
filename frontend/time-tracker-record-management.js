@@ -3,6 +3,7 @@ import {formatTimeTrackerAdminWallDateTime,parseTimeTrackerAdminWallDateTime,for
 /** System Admin attendance record editor. All mutations are delegated to the signed PostgreSQL RPC. */
 import {TT_LOCATIONS,creditedAttendanceMs} from './time-tracker-policy.js';
 import {validTimeTrackerDepartmentName} from './time-tracker-team.js';
+import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
 
 export const TT_ADMIN_RECORD_LIMIT=100;
 
@@ -208,7 +209,7 @@ export function renderTimeTrackerAdminEditor({editor,directory=[],departments=[]
       '<span class="tt-admin-eyebrow">'+(allowLocation?'SYSTEM ADMIN / HR · LOG CORRECTION':'AUTHORIZED ADMIN · TIME CORRECTION ONLY')+'</span>'+
       '<h3 id="tt-admin-editor-title">'+(allowLocation?'Correct attendance log':active?'Correct clock-in time':'Correct attendance times')+'</h3>'+
       '<p>Changes are recorded in the private append-only audit history.</p></div>'+
-      '<button type="button" class="tt-admin-close" data-action="tt-log-admin-cancel"'+(busy?' disabled':'')+' aria-label="Close editor">×</button></header>'+
+      '<button type="button" class="tt-admin-close" data-action="tt-log-admin-cancel"'+(busy?' disabled':'')+' aria-label="Close editor">'+lucideSvgMarkup('close',{size:16})+'</button></header>'+
      (error?'<p class="tt-admin-error" role="alert">'+esc(error)+'</p>':'')+
      '<fieldset class="tt-admin-editor-fields"'+(busy?' disabled':'')+'><div class="tt-admin-editor-body">'+
       '<div class="tt-admin-record-context">'+referenceAvatar(record.ownerName||record.name)+'<div><strong>'+esc(record.ownerName||record.name||'Employee')+'</strong>'+
@@ -270,9 +271,9 @@ export function renderTimeTrackerAdminEditor({editor,directory=[],departments=[]
     return '<div class="tt-admin-editor-backdrop tt-edit-record-backdrop" data-tt-admin-backdrop>'+
       '<form id="tt-attendance-admin-form" class="tt-admin-editor" role="dialog" aria-modal="true" aria-labelledby="tt-admin-editor-title" aria-describedby="tt-edit-record-subtitle" data-mode="single" data-tt-admin-dialog data-tt-edit-record>'+
       '<header class="tt-admin-editor-head"><div class="tt-edit-record-heading">'+
-      '<span class="tt-edit-record-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 5 5-12 12-6 1 1-6L16 3Z"/><path d="m13 6 5 5"/></svg></span>'+
+      '<span class="tt-edit-record-icon" aria-hidden="true">'+lucideSvgMarkup('pencil',{size:22,strokeWidth:2})+'</span>'+
       '<div class="tt-admin-editor-title-group"><h3 id="tt-admin-editor-title">Edit attendance record</h3><p id="tt-edit-record-subtitle">'+esc(subtitle)+'</p></div></div>'+
-      '<button type="button" class="tt-admin-close" data-action="tt-log-admin-cancel"'+(busy?' disabled':'')+' aria-label="Close editor">×</button></header>'+
+      '<button type="button" class="tt-admin-close" data-action="tt-log-admin-cancel"'+(busy?' disabled':'')+' aria-label="Close editor">'+lucideSvgMarkup('close',{size:16})+'</button></header>'+
       (error?'<p class="tt-admin-error" role="alert">'+esc(error)+'</p>':'')+
       '<fieldset class="tt-admin-editor-fields"'+(busy?' disabled':'')+'><div class="tt-admin-editor-body">'+
       '<div class="tt-admin-grid tt-admin-grid-two tt-edit-record-identity">'+
@@ -303,7 +304,7 @@ export function renderTimeTrackerAdminEditor({editor,directory=[],departments=[]
     '<span class="tt-admin-mode-pill">'+(bulk?'BULK CORRECTION':'INDIVIDUAL CORRECTION')+'</span>'+
     '<h3 id="tt-admin-editor-title">'+(bulk?'Bulk edit attendance':'Edit attendance record')+'</h3>'+
     '<p>'+(bulk?(editor.recordIds?.length||0)+' selected records · Blank fields remain unchanged':'Review and correct the selected employee attendance record')+'</p></div>'+
-    '<button type="button" class="tt-admin-close" data-action="tt-log-admin-cancel"'+(busy?' disabled':'')+' aria-label="Close editor">×</button></header>'+
+    '<button type="button" class="tt-admin-close" data-action="tt-log-admin-cancel"'+(busy?' disabled':'')+' aria-label="Close editor">'+lucideSvgMarkup('close',{size:16})+'</button></header>'+
     (error?'<p class="tt-admin-error" role="alert">'+esc(error)+'</p>':'')+
     '<fieldset class="tt-admin-editor-fields"'+(busy?' disabled':'')+'><div class="tt-admin-editor-body">'+
     (bulk?'<aside class="tt-admin-bulk-guidance"><span aria-hidden="true">✦</span><div><strong>'+(editor.recordIds?.length||0)+' records selected</strong><p>Only fields you change will be applied. Leave every other field set to “No change” or blank.</p></div></aside>':
@@ -354,7 +355,7 @@ export function renderTimeTrackerAdminDeleteDialog({confirmation=null,busy=false
   const extra=Math.max(0,ids.length-names.length);
   return '<div class="tt-admin-delete-backdrop" data-tt-admin-delete-backdrop>'+
     '<section class="tt-admin-delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="tt-admin-delete-title" aria-describedby="tt-admin-delete-description" tabindex="-1" data-tt-admin-dialog>'+
-    '<button type="button" class="tt-admin-close tt-admin-reference-delete-close" data-action="tt-log-admin-delete-cancel" aria-label="Close confirmation"'+(busy?' disabled':'')+'>×</button>'+
+    '<button type="button" class="tt-admin-close tt-admin-reference-delete-close" data-action="tt-log-admin-delete-cancel" aria-label="Close confirmation"'+(busy?' disabled':'')+'>'+lucideSvgMarkup('close',{size:16})+'</button>'+
     '<div class="tt-admin-delete-icon" aria-hidden="true">!</div>'+
     '<span class="tt-admin-eyebrow">SYSTEM ADMIN · RECORD REMOVAL</span>'+
     '<h3 id="tt-admin-delete-title">'+title+'</h3>'+
@@ -454,7 +455,7 @@ export function renderTimeTrackerManualClockOut({editor,busy=false,error='',now=
   '<form id="tt-attendance-admin-form" class="tt-admin-editor" role="dialog" aria-modal="true" aria-labelledby="tt-admin-editor-title" data-mode="single" data-tt-admin-dialog data-tt-manual-clockout>'+
   '<header class="tt-admin-editor-head"><div class="tt-admin-editor-title-group"><span class="tt-admin-eyebrow">SYSTEM ADMIN · MANUAL CLOCK-OUT</span>'+
   '<h3 id="tt-admin-editor-title">Clock out employee</h3><p>Close the selected active attendance session. This is an administrative action, not employee GPS evidence.</p></div>'+
-  '<button type="button" class="tt-admin-close" data-action="tt-log-admin-cancel"'+(busy?' disabled':'')+' aria-label="Close editor">×</button></header>'+
+  '<button type="button" class="tt-admin-close" data-action="tt-log-admin-cancel"'+(busy?' disabled':'')+' aria-label="Close editor">'+lucideSvgMarkup('close',{size:16})+'</button></header>'+
   (error?'<p class="tt-admin-error" role="alert">'+esc(error)+'</p>':'')+
   '<fieldset class="tt-admin-editor-fields"'+(busy||alreadyClosed?' disabled':'')+'><div class="tt-admin-editor-body">'+
   '<div class="tt-admin-record-context">'+referenceAvatar(record.ownerName||record.name)+'<div><strong>'+esc(record.ownerName||record.name||'Selected employee')+'</strong><small>Active attendance · Philippine Time (UTC+08:00)</small></div><span class="tt-admin-record-status" data-completed="'+alreadyClosed+'">'+(alreadyClosed?'Completed':'Active')+'</span></div>'+
