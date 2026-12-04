@@ -15,6 +15,7 @@ function fixture({result=true,error=null,hash='#/order-intake',stale=false}={}){
  const events=[];
  const state={view:'overview',context:{user_id:'employee',workspace_id:'work'},boardId:'old',board:{},boardUi:{},edit:true};
  const ctx={parts:['order-intake'],hash,state,orderIntakeRoute:null,modal:null,
+  orderIntakePendingRecordAction:null,consumeOrderIntakeRecordAction:()=>events.push('consume-action'),
   routeSerial:0,orderIntakeTable:{page:0,selected:new Set()},
   location:{hash,pathname:'/',search:''},history:{replaceState(){}},
   parseOrderIntakeRoute:()=>({section:'dashboard',filters:{},canonicalHash:hash}),
@@ -35,6 +36,7 @@ test('signed allowed root and deep routes check access before any registry or re
   assert.deepEqual(events.slice(0,2),['check','rpc']);
   assert.ok(events.indexOf('registry')>events.indexOf('rpc'));
   assert.ok(events.indexOf('record')>events.indexOf('rpc'));
+  assert.ok(events.indexOf('consume-action')>events.indexOf('record'));
  }
 });
 test('false and malformed authority responses clear the old view without data reads',async()=>{
@@ -42,7 +44,7 @@ test('false and malformed authority responses clear the old view without data re
   const {ctx,events,state}=fixture({result});if(result===undefined)ctx.db.rpc=async()=>undefined;
   await run(ctx);assert.equal(state.view,'order-intake-unavailable');
   assert.match(state.error,/Access denied/);assert.equal(state.board,null);
-  assert.ok(events.includes('clear'));assert.ok(!events.includes('registry'));assert.ok(!events.includes('record'));
+  assert.ok(events.includes('clear'));assert.ok(!events.includes('registry'));assert.ok(!events.includes('record'));assert.ok(!events.includes('consume-action'));
  }
 });
 test('transport error does not masquerade as an empty authorized registry',async()=>{
