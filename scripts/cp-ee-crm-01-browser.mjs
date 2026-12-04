@@ -258,6 +258,12 @@ try{
  const individualPdf=await individualDownload;
  assert.equal(individualPdf.suggestedFilename(),'Employee-Evaluation-Report.pdf');
  assert.equal((await readFile(await individualPdf.path())).subarray(0,5).toString(),'%PDF-');
+ await page.getByText('Recent activity and notices',{exact:true}).click();
+ assert.match(await page.locator('[data-ee-notice-list]').textContent(),/PDF report generated/);
+ assert.match(await page.locator('[data-ee-notice-list]').textContent(),/Confirmed/);
+ assert.match(await page.locator('[data-ee-notice-list]').textContent(),/UTC\+8/);
+ await page.getByText('Recent activity and notices',{exact:true}).click();
+ console.log('PASS: timestamped operation notices and actual PDF downloads');
  console.log('PASS: native roster and individual PDF downloads');
  console.log('PASS: Staff and Leadership assessment interactions, lifecycle, application refresh and mobile form');
  assert.deepEqual(errors,[]);

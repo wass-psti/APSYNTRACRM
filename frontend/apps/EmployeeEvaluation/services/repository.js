@@ -1,3 +1,4 @@
+import {readEvaluationActivity} from '../domain/notices.js';
 import {parseEvaluationOrganization,organizationalFields} from '../domain/organization.js';
 import {decorateOrganizationalPeople,decorateOrganizationalTeams} from '../../../organization/department-directory.js';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from '../../../workspace-identity.js';
@@ -76,7 +77,8 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
       current();
       const meta=parseEvaluationOrganization(management.organization,{workspaceId,actorId:userId,employees});
       const base={scope:actor.role==='admin'?'management':'team',actor,employees,
-        evaluations:[...all.values()],settings:Object.keys(settings).length?settings:null};
+        evaluations:[...all.values()],settings:Object.keys(settings).length?settings:null,
+        activity:actor.role==='admin'?readEvaluationActivity(management.activity,workspaceId):[]};
       latest=base;
       // The optional, scoped server metadata is preferred. Until that contract
       // is activated, use the existing admin-only Teams + personnel reads.
