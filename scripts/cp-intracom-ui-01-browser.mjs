@@ -78,12 +78,14 @@ try {
     1,
   );
   assert.equal(
-    await page.locator('#intracom-root [data-test-legacy="true"]').count(),
+    await productionRoot.locator('[data-ic-renderer="react"]').count(),
     1,
   );
-  assert.deepEqual(await page.evaluate(() => window.__legacyMountProps), {
-    accountId: "fixture-user",
-  });
+  assert.equal(
+    await productionRoot.locator(".ic-portal__nav-item").count(),
+    7,
+  );
+  assert.equal(await productionRoot.getByRole("heading", { name: "Discussion Feed" }).count(), 1);
 
   assert.equal(
     await page
@@ -196,7 +198,7 @@ try {
     await page.locator("#native-intracom-root [data-ic-react-root]").count(),
     0,
   );
-  assert.equal(await page.evaluate(() => window.__legacyDisposed), true);
+  assert.equal(await page.evaluate(() => window.__legacyDisposed), undefined);
   assert.equal(await page.evaluate(() => window.__nativeDisposed), true);
   assert.deepEqual(errors, []);
 
