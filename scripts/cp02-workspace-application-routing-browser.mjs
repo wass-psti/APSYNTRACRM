@@ -14,7 +14,10 @@ try {
   const address = server.httpServer.address();
   assert.ok(address && typeof address === "object");
   const origin = `http://127.0.0.1:${address.port}`;
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({
+    headless: true,
+    executablePath: process.env.CHROME_BIN || chromium.executablePath(),
+  });
 
   const page = await browser.newPage({
     viewport: { width: 1440, height: 900 },
