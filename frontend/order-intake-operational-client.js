@@ -52,7 +52,10 @@ export class OrderIntakeOperationalClient extends OrderIntakeRegistryClient {
  async recordConfirmation(doc,id,sha256){
   const metadata={entityId:doc.entity.id,poNumber:doc.poNumber,currency:doc.currency,total:doc.total,
    vatRate:doc.vatRate,vatExclusiveAmount:doc.vatExclusiveAmount,vatAmount:doc.vatAmount,
-   quotation:doc.quotation,signatory:doc.signatory,itemCount:doc.items.length};
+   quotation:doc.quotation,signatory:doc.signatory,itemCount:doc.items.length,
+   ...(doc.vatClassification?{vatClassification:doc.vatClassification}:{}),
+   ...(doc.signatoryTitle?{signatoryTitle:doc.signatoryTitle}:{}),
+   itemDeliveryDates:doc.items.map(item=>item.deliveryDate||doc.deliveryDate)};
   const receipt=await this.request(()=>this.api.rpc('order_intake_record_confirmation',{
    p_id:id,p_order_id:doc.orderId,p_kind:doc.recordKind,p_revision:doc.revision,p_sha256:sha256,p_metadata:metadata}));
   if(receipt?.id!==id||receipt.sha256!==sha256||!receipt.generatedAt)throw Error('PDF audit receipt could not be confirmed.');
