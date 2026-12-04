@@ -1,3 +1,29 @@
+/* ==========================================================================
+   CP-SHELL-04 typography (owner decision 2026-12-04): Montserrat for headers and
+   titles, Roboto for body text, across every page and application.
+   Self-hosted (CSP font-src 'self'), Latin subset, variable weights. OFL 1.1:
+   frontend/assets/fonts/Montserrat-OFL.txt, Roboto-OFL.txt.
+   !important is deliberate: app stylesheets hard-code ~340 font stacks
+   (Inter, Segoe UI, Arial) in `font:` shorthands; this keeps one system.
+   ========================================================================== */
+/* Font files are registered by frontend/brand-fonts.js (FontFace API): the
+   concatenated bundle may not reference external files. These rules only name families. */
+:root{
+ --aps-font-heading:"Montserrat",system-ui,-apple-system,"Segoe UI",sans-serif;
+ --aps-font-body:"Roboto",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+ --aps-font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+/* Body text: every element except SVG artwork and code. */
+html body,html body *:not(svg):not(svg *):not(code):not(kbd):not(pre):not(samp):not(code *):not(pre *){font-family:var(--aps-font-body)!important}
+/* Headers and titles (class selector weight beats the body rule above). */
+html body :is(h1,h2,h3,h4,h5,h6,[role="heading"],[class*="title"]:not([class*="subtitle"]):not(input):not(textarea):not(select),.brand-text,.aps-init-name),
+html body :is(h1,h2,h3,h4,h5,h6,[role="heading"],.brand-text,.aps-init-name) *:not(svg):not(svg *){font-family:var(--aps-font-heading)!important}
+/* Code keeps a monospace face. */
+html body :is(code,kbd,pre,samp),html body :is(code,pre) *{font-family:var(--aps-font-mono)!important}
+/* CP-SHELL-04: the top-bar search entry is kept only as a hidden hook for Ctrl K and mobile;
+ * component display rules must not reveal it. */
+#app .topbar .aps-global-search-trigger[hidden]{display:none!important}
+
 :root{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#22283b;background:#f7f8fc;font-synthesis:none;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
 *{box-sizing:border-box}body{margin:0;min-width:320px}a{color:inherit;text-decoration:none}button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.52}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #a6abff;outline-offset:2px}
 :root{--purple:#5d61e8;--purple-soft:#eeefff;--ink:#20263b;--sub:#7b8397;--line:#e8ebf2;--canvas:#f8f9fd;--card:#fff;--green:#24a17d;--red:#d95067;--shadow:0 8px 28px rgba(31,43,76,.055)}

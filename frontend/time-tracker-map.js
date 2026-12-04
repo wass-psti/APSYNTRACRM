@@ -164,7 +164,7 @@ function initMap(host,config,L){
    const latlng=[p.latitude,p.longitude];
    const circle=L.circleMarker(latlng,{
     radius:8,color:'#fff',weight:2,fillOpacity:0.95,
-    fillColor:p.kind==='in'?'#16976b':'#ed5b2a'
+    fillColor:p.kind==='in'?'#16976b':'#3b6fd8'
    }).addTo(map);
    // DOM nodes, not HTML strings assembled from employee data.
    const label=document.createElement('div');
@@ -179,7 +179,7 @@ function initMap(host,config,L){
    if(pair.in&&pair.out){
     L.polyline([[pair.in.latitude,pair.in.longitude],
      [pair.out.latitude,pair.out.longitude]],{
-     color:'#596c9f',weight:2,dashArray:'5,7',interactive:false
+     color:'#7a6fd0',weight:2,dashArray:'5,7',interactive:false
     }).addTo(map);
    }
   }

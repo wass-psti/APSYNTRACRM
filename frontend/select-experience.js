@@ -99,6 +99,11 @@ export function startSelectExperience(root=globalThis.document?.body,{
   return ()=>{};
  let running=true,active=null,libPromise=null;
  const controls=new Map(),pending=new WeakSet(),failed=new WeakSet();
+ // CP-SHELL-04: a background re-render (window-focus refresh, polling) can replace
+ // a select element while its list is open; the list then vanished on the first
+ // click. Remember that, and re-open the replacement select that has the same id.
+ let reopen=null;
+ const REOPEN_WINDOW_MS=1500;
  function library(){
   if(!libPromise){
    libPromise=Promise.resolve().then(loadFloating).then(lib=>{
@@ -145,6 +150,7 @@ export function startSelectExperience(root=globalThis.document?.body,{
   }
   function destroy(){
    if(disposed)return;
+   if(popup&&!select.isConnected&&select.id)reopen={id:select.id,at:Date.now()};
    close(false);disposed=true;abort.abort();
    trigger.remove();
    if(select.isConnected&&anchor.isConnected)anchor.insertAdjacentElement('afterend',select);
@@ -338,6 +344,10 @@ export function startSelectExperience(root=globalThis.document?.body,{
   anchor.append(select,trigger);
   controls.set(select,controller);sync();
   if(wasFocused)trigger.focus();
+  if(reopen&&select.id===reopen.id){
+   const recent=Date.now()-reopen.at<=REOPEN_WINDOW_MS;reopen=null;
+   if(recent&&!select.disabled){trigger.focus();open();}
+  }
  }
  function offer(select){
   if(!running)return;

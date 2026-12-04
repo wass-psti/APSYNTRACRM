@@ -376,7 +376,7 @@
   .fm1-app
   .tt-gps-command
   .tt-gps-note {
-  color: #566477;
+  color: var(--gps-muted, #566477);
 }
 
 /* Team Directory filter labels, summary captions and empty states meet AA contrast. */

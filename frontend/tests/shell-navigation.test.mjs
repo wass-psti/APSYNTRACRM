@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {matchesQuery,orderApplications,readAppOrder,writeAppOrder,accountMenuMarkup,APP_ORDER_PREFIX} from '../shell-navigation.js';
+import {matchesQuery,orderApplications,parseAppOrder,accountMenuMarkup} from '../shell-navigation.js';
 
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
 const memoryStorage=()=>{const map=new Map();return {getItem:k=>map.has(k)?map.get(k):null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k),map};};
@@ -21,23 +21,38 @@ test('saved app order wins, unknown keys are dropped and new apps keep default o
  assert.deepEqual(orderApplications(defaults,['#/gone','#/d','#/d']),['#/d','#/a','#/b','#/c']);
 });
 
-test('app order is stored per user and workspace scope and tolerates bad data',()=>{
- const storage=memoryStorage();
- assert.equal(readAppOrder(storage,'u:w'),null);
- assert.equal(writeAppOrder(storage,'u:w',['#/b','#/a']),true);
- assert.deepEqual(readAppOrder(storage,'u:w'),['#/b','#/a']);
- assert.equal(readAppOrder(storage,'u:other'),null);
- storage.setItem(APP_ORDER_PREFIX+'u:bad','{not json');
- assert.equal(readAppOrder(storage,'u:bad'),null);
- storage.setItem(APP_ORDER_PREFIX+'u:obj','{"a":1}');
- assert.equal(readAppOrder(storage,'u:obj'),null);
- writeAppOrder(storage,'u:w',null);
- assert.equal(readAppOrder(storage,'u:w'),null);
- const broken={getItem(){throw new Error('denied');},setItem(){throw new Error('denied');},removeItem(){}};
- assert.equal(readAppOrder(broken,'x'),null);
- assert.equal(writeAppOrder(broken,'x',['#/a']),false);
+test('workspace app order comes only from a valid signed server response',()=>{
+ const ws='11111111-1111-4111-8111-111111111111';
+ const ok={contract:'apsyntra-app-order-v1',workspaceId:ws,order:['#/time-tracker','#/fund-tracker','#/time-tracker'],canEdit:true};
+ assert.deepEqual(parseAppOrder(ok,ws),{workspaceId:ws,order:['#/time-tracker','#/fund-tracker'],canEdit:true});
+ assert.equal(parseAppOrder({...ok,workspaceId:'other'},ws),null,'another workspace is ignored');
+ assert.equal(parseAppOrder({...ok,contract:'x'},ws),null);
+ assert.equal(parseAppOrder(null,ws),null);
+ assert.deepEqual(parseAppOrder({...ok,order:['javascript:alert(1)','#/ok',7,'#/UPPER']},ws).order,['#/ok']);
+ assert.equal(parseAppOrder({...ok,canEdit:'true'},ws).canEdit,false,'only a literal true grants editing');
 });
-
+test('only administrators can drag; order is shared, never stored per browser',()=>{
+ const nav=read('../shell-navigation.js'),app=read('../app.js');
+ assert.doesNotMatch(nav,/localStorage|aps\.sidebar\.appOrder/);
+ assert.match(nav,/const editable = \(sidebar\) => sidebar\?\.dataset\.appOrderEditable === 'true'/);
+ assert.match(nav,/!editable\(link\.closest\('\.aps-sidebar'\)\)\) return;/);
+ assert.match(nav,/new CustomEvent\('aps:app-order-change'/);
+ assert.doesNotMatch(nav,/reset\.textContent = 'Reset'/);
+ assert.match(app,/db\.rpc\('apsyntra_app_order_read',\{p_workspace_id:workspace\}\)/);
+ assert.match(app,/db\.rpc\('apsyntra_app_order_set',\{p_workspace_id:workspace,p_routes:routes\}\)/);
+ assert.match(app,/previous\.canEdit!==true/);
+ assert.match(app,/data-app-order-editable="\$\{state\.appOrder\?\.workspaceId===state\.context\?\.workspace_id&&state\.appOrder\.canEdit===true\?'true':'false'\}"/);
+ const sql=readFileSync(new URL('../../supabase/migrations/20261204140000_cp_shell_04_workspace_app_order.sql',import.meta.url),'utf8');
+ assert.match(sql,/public\.apsyntra_role_is_admin\(\) IS DISTINCT FROM TRUE/);
+ assert.match(sql,/REVOKE ALL ON private\.apsyntra_workspace_app_order FROM PUBLIC, anon, authenticated/);
+ assert.match(sql,/GRANT EXECUTE ON FUNCTION public\.apsyntra_app_order_set\(uuid, text\[\]\) TO authenticated/);
+});
+test('top bar has no Workspaces, Search or theme buttons; search stays reachable for mobile and Ctrl+K',()=>{
+ const app=read('../app.js'),monday=read('../monday-inspired-ui.js');
+ assert.doesNotMatch(app,/ws01-topbar-launch/);
+ assert.match(app,/<button type="button" class="aps-global-search-trigger" data-global-search-open[^>]*hidden><\/button>/);
+ assert.doesNotMatch(monday,/<button[^>]*data-aps-monday-theme-toggle/);
+});
 test('account menu offers profile, workspace, theme and Log Out with escaped identity',()=>{
  const html=accountMenuMarkup({name:'<Ana>',email:'ana@example.com',workspace:'Work & Ops',teams:false,avatarSrc:'',initials:'AN',theme:'dark'});
  assert.match(html,/role="menu" aria-label="Account"/);

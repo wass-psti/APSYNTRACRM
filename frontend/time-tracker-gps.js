@@ -58,16 +58,18 @@ export function summarizeGps(data,options={}){
 import {mapFrame} from './time-tracker-map.js';
 const human=p=>formatTimeTrackerShortDateTime(p.timestamp);
 const metric=(name,value)=>'<div class="tt-gps-kpi"><span>'+esc(name)+'</span><strong>'+esc(value)+'</strong></div>';
+// CP-SHELL-04 indicator colours: green good, amber fair, red poor GPS accuracy.
+const accuracyLevel=metres=>!Number.isFinite(metres)?'none':metres<=50?'good':metres<=150?'fair':'poor';
 const list=points=>{
  if(!points.length)return '<p class="tt-gps-empty-list">No signed attendance locations match these filters.</p>';
  return '<ul class="tt-gps-records">'+points.map(p=>
-  '<li><span class="tt-gps-record-pin" aria-hidden="true">'+(p.kind==='in'?'●':'○')+'</span>'+
+  '<li data-kind="'+(p.kind==='in'?'in':'out')+'"><span class="tt-gps-record-pin is-'+(p.kind==='in'?'in':'out')+'" aria-hidden="true"></span>'+
   '<div class="tt-gps-record-person"><strong>'+esc(p.name)+'</strong>'+
   '<small>'+esc(p.department)+' · '+esc(p.location)+'</small></div>'+
   '<div class="tt-gps-record-fix"><span>'+esc(p.kind==='in'?'Clock in':'Clock out')+
   ' · '+esc(human(p))+'</span><small>'+
   p.latitude.toFixed(6)+', '+p.longitude.toFixed(6)+
-  ' · ±'+Math.round(p.accuracyM)+' m</small></div>'+
+  ' · <span class="tt-gps-accuracy is-'+accuracyLevel(p.accuracyM)+'">±'+Math.round(p.accuracyM)+' m</span></small></div>'+
   '<a class="tt-gps-record-link" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" '+
   'title="Opens OpenStreetMap and shares only this selected point with that service" '+
   'href="https://www.openstreetmap.org/?mlat='+p.latitude+'&mlon='+p.longitude+
@@ -91,7 +93,7 @@ export function plotGps(points,{zoom=1,theme='map'}={}){
  const dots=points.map(p=>{
   const xy=position(p),label=p.name+' · '+human(p)+' · '+p.kind;
   return '<g><circle cx="'+xy.x.toFixed(2)+'" cy="'+xy.y.toFixed(2)+
-   '" r="'+(p.kind==='in'?11:9)+'" fill="'+(p.kind==='in'?'#f15c2a':'#2879be')+
+   '" r="'+(p.kind==='in'?11:9)+'" fill="'+(p.kind==='in'?'#16976b':'#3b6fd8')+
    '" stroke="#ffffff" stroke-width="3"/><circle cx="'+xy.x.toFixed(2)+
    '" cy="'+xy.y.toFixed(2)+'" r="2.8" fill="#fff"/>'+
    '<title>'+esc(label)+'</title></g>';
@@ -170,6 +172,8 @@ export function renderTimeTrackerGps({
   (loading?' disabled':'')+'>↻ &nbsp; Load signed evidence</button></div>';
  const legend='<div class="tt-gps-legend"><span><i class="tt-gps-legend-in"></i>Clock in</span>'+
   '<span><i class="tt-gps-legend-out"></i>Clock out</span>'+
+  '<span class="tt-gps-legend-accuracy"><b class="tt-gps-accuracy is-good">±50 m or better</b>'+
+  '<b class="tt-gps-accuracy is-fair">51–150 m</b><b class="tt-gps-accuracy is-poor">over 150 m</b></span>'+
   '<span>Positions shown only at recorded attendance events</span></div>';
  let content='';
  if(tab==='map')content=mapView(s.points,s,data,filters,loading,mapEnabled)+legend+
@@ -210,36 +214,23 @@ export function renderTimeTrackerGps({
  const members=signed?new Set(s.points.map(p=>p.userId)).size:null;
  const accuracy=signed&&s.average!==null?'±'+s.average+' m':'—';
  const total=signed?s.points.length:'—';
- const asMetric=(value,label)=>'<div><strong>'+esc(value===null?'—':value)+
-  '</strong><span>'+esc(label)+'</span></div>';
+ // CP-SHELL-04: same structure as the other TimeTracker pages: the shell's centred
+ // Montserrat page title, a short description, white KPI cards and purple accents.
+ const card=(label,value,caption,tone='')=>'<div class="tt-gps-stat'+(tone?' is-'+tone:'')+'">'+
+  '<span class="tt-gps-stat-label">'+esc(label)+'</span><strong>'+esc(value===null?'—':value)+
+  '</strong><small>'+esc(caption)+'</small></div>';
+ const level=signed&&s.average!==null?accuracyLevel(s.average):'none';
  return '<section class="tt-gps tt-gps-command" aria-label="Restricted GPS and Location Hub">'+
-  '<header class="tt-gps-heading tt-gps-command-hero" aria-label="Authorized GPS evidence overview">'+
-   '<div class="tt-gps-graphics" aria-hidden="true">'+
-    '<div class="tt-pixi-backdrop" data-pixi="fallback"></div>'+
-    '<span class="tt-gps-orbit tt-gps-orbit-outer"></span>'+
-    '<span class="tt-gps-orbit tt-gps-orbit-inner"></span></div>'+
-   '<div class="tt-gps-hero-content">'+
-    '<span class="tt-gps-eyebrow"><span class="tt-gps-signal" aria-hidden="true"></span>'+
-     'APSYNTRA / LOCATION INTELLIGENCE</span>'+
-    '<h3>GPS &amp; Location Hub</h3>'+
-    '<p>Signed attendance event locations and spatial insights</p>'+
-    '<span class="tt-gps-hero-scope">Restricted · Recorded event evidence only</span>'+
-    '<span class="tt-gps-hero-date">'+esc(new Intl.DateTimeFormat('en-US',{
-     timeZone:'Asia/Manila',weekday:'long',month:'long',day:'numeric'
-    }).format(new Date(now)))+'</span></div>'+
-   '<div class="tt-gps-hero-telemetry" aria-label="Authorized GPS evidence snapshot">'+
-    '<span class="tt-gps-telemetry-caption">SIGNED LOCATION SNAPSHOT</span>'+
-    '<div class="tt-gps-status" role="status">'+
-     '<span class="tt-gps-status-dot" aria-hidden="true"></span>'+
-     '<span>'+esc(dataStatus)+'</span></div>'+
-    '<div class="tt-gps-telemetry-primary"><strong>'+esc(total)+
-     '</strong><span>Recorded attendance<br>GPS fixes</span></div>'+
-    '<div class="tt-gps-telemetry-grid">'+
-     asMetric(clockIns,'Clock-ins')+
-     asMetric(members,'Members')+
-     asMetric(accuracy,'Avg. uncertainty')+'</div>'+
-    '<p class="tt-gps-telemetry-source">Signed coordinates stay in authorized map and evidence views.</p>'+
-   '</div></header>'+
+  '<header class="tt-gps-heading tt-gps-intro" aria-label="Authorized GPS evidence overview">'+
+   '<p>GPS &amp; Location Hub · locations come only from recorded clock-in and clock-out events.</p>'+
+   '<div class="tt-gps-status is-'+(loading?'loading':signed?'ready':'waiting')+'" role="status">'+
+    '<span class="tt-gps-status-dot" aria-hidden="true"></span><span>'+esc(dataStatus)+'</span></div></header>'+
+  '<div class="tt-gps-stats" aria-label="Authorized GPS evidence snapshot">'+
+   card('Recorded fixes',total,'Clock-in and clock-out GPS events')+
+   card('Clock-ins',clockIns,'Sessions started with a location','in')+
+   card('Members',members,'People with recorded locations')+
+   card('Avg. uncertainty',accuracy,{good:'Good accuracy',fair:'Fair accuracy',poor:'Poor accuracy'}[level]||'No fixes yet',level==='none'?'':level)+
+  '</div>'+
   '<div class="tt-gps-tabs" role="tablist" aria-label="GPS detail views">'+
   [['map','⌖','Live Map'],['geofence','⬡','Geofence'],['trail','⇢','Trail'],
    ['accuracy','⌁','Accuracy'],['trends','↗','Trends']].map(([key,glyph,title])=>

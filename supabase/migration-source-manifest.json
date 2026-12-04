@@ -2807,6 +2807,13 @@
       "file": "20261204105716_cp_crm_teams_03a1_organizational_persistence.sql",
       "bytes": 10130,
       "sha256": "c5e04721d5464a5af7a6945643b2babed07405a091f32af452772749bcf41d56"
+    },
+    {
+      "version": "20261204140000",
+      "name": "cp_shell_04_workspace_app_order",
+      "file": "20261204140000_cp_shell_04_workspace_app_order.sql",
+      "bytes": 4214,
+      "sha256": "d58a87b4e00b1cf7c3c77e87793d9c5c39b7bf75ca48cc2c3fe4d017e86e9b56"
     }
   ],
   "applied_only": [

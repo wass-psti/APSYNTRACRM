@@ -1,12 +1,11 @@
 /**
  * APSYNTRA CRM shell navigation tools (CP-SHELL-01).
  * - Sidebar search across applications and boards.
- * - Per-user, per-workspace application order (drag or arrow buttons).
+ * - Workspace-wide application order, shared by every member and changed only by
+ *   workspace administrators (server: apsyntra_app_order_read / _set).
  * - Account menu on the top-right avatar (profile, theme, log out).
  * Presentation only: routes, permissions and the signed host are unchanged.
- * The order preference lives in this browser's localStorage.
  */
-export const APP_ORDER_PREFIX = 'aps.sidebar.appOrder.v1:';
 const svg = (path, size = 16) => '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
 const ICONS = {
   user: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'),
@@ -37,18 +36,13 @@ export function orderApplications(defaultKeys, savedKeys) {
   for (const key of defaultKeys) if (!seen.has(key)) {out.push(key);seen.add(key);}
   return out;
 }
-export function readAppOrder(storage, scope) {
-  try {
-    const value = JSON.parse(storage?.getItem(APP_ORDER_PREFIX + scope) || 'null');
-    return Array.isArray(value) && value.every((key) => typeof key === 'string') ? value.slice(0, 200) : null;
-  } catch {return null;}
-}
-export function writeAppOrder(storage, scope, keys) {
-  try {
-    if (keys) storage?.setItem(APP_ORDER_PREFIX + scope, JSON.stringify(keys));
-    else storage?.removeItem(APP_ORDER_PREFIX + scope);
-    return true;
-  } catch {return false;}
+const APP_ROUTE = /^#\/[a-z0-9][a-z0-9/_-]{0,79}$/;
+/** Validates the signed server response of apsyntra_app_order_read/_set. */
+export function parseAppOrder(result, workspaceId) {
+  if (!result || typeof result !== 'object' || result.contract !== 'apsyntra-app-order-v1' ||
+      result.workspaceId !== workspaceId || !Array.isArray(result.order)) return null;
+  const order = [...new Set(result.order.filter((route) => typeof route === 'string' && APP_ROUTE.test(route)))].slice(0, 200);
+  return {workspaceId, order, canEdit: result.canEdit === true};
 }
 
 // ---------------------------------------------------------------- sidebar
@@ -60,14 +54,19 @@ const attached = (link) => {
   return next && next.matches('.tt-navigation') ? next : null;
 };
 
-export function mountSidebarTools(host, {storage = globalThis.localStorage} = {}) {
+export function mountSidebarTools(host) {
   if (!host) return () => {};
   let keyword = '';
   let lastSidebar = null;
   let defaultKeys = [];
   let applying = false;
 
-  const scopeOf = (sidebar) => sidebar.dataset.appOrderScope || 'default';
+  // The workspace order arrives from the signed host on the sidebar element.
+  const sharedOrder = (sidebar) => {
+    try {const value = JSON.parse(sidebar.dataset.appOrder || '[]');return Array.isArray(value) ? value : [];}
+    catch {return [];}
+  };
+  const editable = (sidebar) => sidebar?.dataset.appOrderEditable === 'true';
   const heading = (sidebar) => {
     const first = appLinks(sidebar)[0];
     let node = first?.previousElementSibling;
@@ -78,7 +77,7 @@ export function mountSidebarTools(host, {storage = globalThis.localStorage} = {}
   function applyOrder(sidebar, override) {
     const links = appLinks(sidebar);
     if (links.length < 2) return;
-    const wanted = orderApplications(links.map(keyOf), override || readAppOrder(storage, scopeOf(sidebar)));
+    const wanted = orderApplications(links.map(keyOf), override || sharedOrder(sidebar));
     if (wanted.join('\n') === links.map(keyOf).join('\n')) return;
     const byKey = new Map(links.map((link) => [keyOf(link), link]));
     // Re-insert in place after the section heading, keeping each app's sub-menu attached.
@@ -199,33 +198,22 @@ export function mountSidebarTools(host, {storage = globalThis.localStorage} = {}
     if (live.textContent !== text) live.textContent = text;
   }
   function save(sidebar) {
-    writeAppOrder(storage, scopeOf(sidebar), appLinks(sidebar).map(keyOf));
-    updateReset(sidebar);
+    const routes = appLinks(sidebar).map(keyOf);
+    sidebar.dataset.appOrder = JSON.stringify(routes); // optimistic; the host persists it
+    host.dispatchEvent(new CustomEvent('aps:app-order-change', {bubbles: true, detail: {routes}}));
   }
   function prepareDraggable(sidebar) {
+    const canDrag = editable(sidebar);
     for (const link of appLinks(sidebar)) {
+      if (!canDrag) {
+        if (link.dataset.appDraggable === '') {delete link.dataset.appDraggable;link.removeAttribute('aria-description');link.removeAttribute('draggable');}
+        continue;
+      }
       if (link.dataset.appDraggable === '') continue;
       link.dataset.appDraggable = '';
       link.draggable = false; // use pointer dragging, not the browser's link drag
       link.setAttribute('aria-description', DRAG_HINT);
     }
-  }
-  function updateReset(sidebar) {
-    const section = heading(sidebar);
-    if (!section || appLinks(sidebar).length < 2) return;
-    let reset = section.querySelector('[data-app-order-reset]');
-    if (!reset) {
-      section.classList.add('aps-app-section-head');
-      reset = document.createElement('button');
-      reset.type = 'button';
-      reset.className = 'aps-app-order-reset';
-      reset.dataset.appOrderReset = '';
-      reset.textContent = 'Reset';
-      reset.title = 'Restore the default app order';
-      section.append(reset);
-    }
-    const custom = Boolean(readAppOrder(storage, scopeOf(sidebar)));
-    if (reset.hidden === custom) reset.hidden = !custom;
   }
   function startDrag() {
     if (!pending) return;
@@ -233,7 +221,7 @@ export function mountSidebarTools(host, {storage = globalThis.localStorage} = {}
     clearTimeout(pending.timer);
     pending = null;
     const sidebar = link.closest('.aps-sidebar');
-    if (!sidebar || keyword.trim()) return;
+    if (!sidebar || keyword.trim() || !editable(sidebar)) return;
     drag = {link, sidebar, pointerId};
     link.classList.add('aps-app-dragging');
     sidebar.classList.add('aps-app-drag-active');
@@ -264,7 +252,7 @@ export function mountSidebarTools(host, {storage = globalThis.localStorage} = {}
   }
   host.addEventListener('pointerdown', (event) => {
     const link = event.target.closest?.('.aps-sidebar nav[aria-label="Primary"] a.nav-link[data-global-search-application="true"]');
-    if (!link || event.button !== 0 || keyword.trim() || drag) return;
+    if (!link || event.button !== 0 || keyword.trim() || drag || !editable(link.closest('.aps-sidebar'))) return;
     const touch = event.pointerType === 'touch' || event.pointerType === 'pen';
     pending = {link, x: event.clientX, y: event.clientY, pointerId: event.pointerId, touch, timer: null};
     // Touch: press and hold, so a normal swipe still scrolls the sidebar.
@@ -291,21 +279,11 @@ export function mountSidebarTools(host, {storage = globalThis.localStorage} = {}
   });
   host.addEventListener('click', (event) => {
     if (suppressClick && event.target.closest?.('a.nav-link[data-app-draggable]')) {event.preventDefault();event.stopImmediatePropagation();}
-    const reset = event.target.closest?.('[data-app-order-reset]');
-    if (reset) {
-      event.preventDefault();
-      const sidebar = reset.closest('.aps-sidebar');
-      writeAppOrder(storage, scopeOf(sidebar), null);
-      applyOrder(sidebar, defaultKeys);
-      updateReset(sidebar);
-      const live = liveRegion(sidebar);
-      live.textContent = 'App order reset to default.';
-    }
   }, true);
   host.addEventListener('keydown', (event) => {
     if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
     const link = event.target.closest?.('a.nav-link[data-app-draggable]');
-    if (!link || keyword.trim()) return;
+    if (!link || keyword.trim() || !editable(link.closest('.aps-sidebar'))) return;
     const sidebar = link.closest('.aps-sidebar');
     const links = appLinks(sidebar);
     const index = links.indexOf(link);
@@ -331,12 +309,12 @@ export function mountSidebarTools(host, {storage = globalThis.localStorage} = {}
     // Capture the host's default order whenever it re-renders the app list.
     const current = appLinks(sidebar).map(keyOf);
     if (current.length) {
-      const saved = orderApplications(current, readAppOrder(storage, scopeOf(sidebar)));
+      const saved = orderApplications(current, sharedOrder(sidebar));
       if (current.join('\n') !== saved.join('\n') || !defaultKeys.length) defaultKeys = current;
       applyOrder(sidebar);
     }
     prepareDraggable(sidebar);
-    updateReset(sidebar);
+    sidebar.querySelector('[data-app-order-reset]')?.remove();
     filter(sidebar);
   }
 

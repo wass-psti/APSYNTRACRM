@@ -3,7 +3,7 @@
  * No extra API, role, workspace membership, or data persistence authority.
  * Never renders fabricated notifications or activity records.
  */
-import {mountSidebarTools,mountAccountMenu,mountDashboardSearch} from './shell-navigation.js?v=cp-shell-03-20261204';
+import {mountSidebarTools,mountAccountMenu,mountDashboardSearch} from './shell-navigation.js?v=cp-shell-04-20261204';
 const app = document.getElementById('app');
 const THEME_KEY = 'apsyntra.monday-ui-theme';
 const allowedThemes = new Set(['dark', 'light']);
@@ -102,8 +102,8 @@ function mountShell() {
     tools.innerHTML = '<button type="button" class="aps-monday-top-icon" data-aps-monday-activity title="Board activity history" aria-label="Board activity history">' +
       icons.history + '</button>' +
       '<button type="button" class="aps-monday-top-icon" data-aps-monday-notifications aria-haspopup="dialog" aria-controls="aps-monday-notifications" aria-expanded="false" title="Notifications">' +
-      icons.bell + '</button>' +
-      '<button type="button" class="aps-monday-top-icon" data-aps-monday-theme-toggle title="Change appearance" aria-pressed="true"></button>';
+      icons.bell + '</button>';
+    // Theme is changed from the account menu (avatar); no separate top-bar toggle.
     const avatar = actions.querySelector('.top-avatar');
     if (avatar) actions.insertBefore(tools, avatar);
     else actions.append(tools);

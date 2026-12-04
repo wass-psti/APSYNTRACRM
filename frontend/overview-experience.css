@@ -474,3 +474,12 @@ html[data-aps-monday-theme="dark"] #app .aps-overview .dash-tone-4 { --tone: #8c
 }
 /* The rounded field shows focus; drop the global per-input ring inside it. */
 html body #app .aps-overview .dash-search-field input:is(:focus, :focus-visible) { outline: none !important; box-shadow: none !important; border: 0 !important; background: transparent !important; }
+
+/* CP-SHELL-04: centred welcome hero in Montserrat (TimeTracker-style title). */
+html body #app .aps-overview .dash-hero { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding-block: 30px 26px; }
+html body #app .aps-overview .dash-hero .overview-hero-copy { display: grid; justify-items: center; gap: 8px; max-width: 760px; }
+html body #app .aps-overview .dash-hero .dash-welcome { margin: 0; font-family: var(--aps-font-heading) !important; font-weight: 600; font-size: clamp(26px, 3.2vw, 38px); line-height: 1.2; letter-spacing: -.02em; color: #2b2170; }
+html[data-aps-monday-theme="dark"] body #app .aps-overview .dash-hero .dash-welcome { color: #d7d0ff; }
+html body #app .aps-overview .dash-hero .overview-hero-copy p { margin: 0; color: var(--dash-muted); font-size: 15px; }
+html body #app .aps-overview .dash-hero .head-actions { position: static; display: flex; justify-content: center; gap: 10px; margin: 4px 0 0; }
+html body #app .aps-overview .dash-hero .overview-hero-art { display: none; }

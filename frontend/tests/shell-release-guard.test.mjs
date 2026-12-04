@@ -31,7 +31,7 @@ test('dashboard styles and account-menu layering ship together with the dashboar
 test('sidebar apps are reordered by dragging, without arrow buttons or a panel',()=>{
  const nav=read('frontend/shell-navigation.js'),css=read('frontend/monday-inspired-ui.css');
  assert.match(nav,/host\.addEventListener\('pointerdown'/,'drag-to-reorder missing'+hint);
- assert.match(nav,/data-app-order-reset|appOrderReset/);
+ assert.match(nav,/aps:app-order-change/,'workspace-wide order event missing'+hint);
  assert.doesNotMatch(nav,/data-app-order-move|data-app-order-panel|data-app-order-edit/,'arrow reorder panel restored'+hint);
  assert.ok(css.includes('.aps-app-dragging'),'drag styles missing'+hint);
 });

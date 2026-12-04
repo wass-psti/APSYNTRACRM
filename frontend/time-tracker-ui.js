@@ -804,7 +804,8 @@ export function renderTimeTrackerNative({
   (reference?'':head(verified?result.access:null,busy,selected))+
   navigation(selected,busy,verified&&teamEligible===true,verified&&gpsEligible===true,employeesEligible,verified&&!sharedOjt)+
   (pageTitle?'<h2 class="tt-page-title" data-tt-page-title>'+esc(pageTitle)+'</h2>':'')+
-  (referencePage||selected==='employees'||selected==='leave'||(verified&&['log','ot'].includes(selected))?'':applicationHeading(selected,busy,verified&&adminEligible,verified&&adminFullAccess)+((verified&&(selected==='log'||(selected==='clock'&&(ojtMode||(TT_LIVE_ATTENDANCE_WRITES_ACCEPTED&&result.access?.attendanceWritesAccepted===true)))))?'':notifications(verified,verified&&result.access?.attendanceWritesAccepted===true,busy)));
+  // CP-SHELL-04: GPS carries its own intro, status and refresh like the reference pages.
+  (referencePage||(reference&&selected==='gps')||selected==='employees'||selected==='leave'||(verified&&['log','ot'].includes(selected))?'':applicationHeading(selected,busy,verified&&adminEligible,verified&&adminFullAccess)+((verified&&(selected==='log'||(selected==='clock'&&(ojtMode||(TT_LIVE_ATTENDANCE_WRITES_ACCEPTED&&result.access?.attendanceWritesAccepted===true)))))?'':notifications(verified,verified&&result.access?.attendanceWritesAccepted===true,busy)));
  if(busy&&verified&&selected==='clock')html+='<div class="tt-clock-sync-status" role="status" aria-live="polite">'+
   '<span class="tt-inline-spinner" aria-hidden="true"></span>Synchronizing signed attendance…</div>';
  if(error)html+='<div class="tt-feedback tt-feedback-error" role="alert">'+esc(error)+'</div>';
