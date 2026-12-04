@@ -10,10 +10,10 @@ const numberFormat=new Intl.NumberFormat('en-PH',{maximumFractionDigits:2});
 const validRanges=['all','six-months','month','week'];
 export const FUELTRACK_ANALYTICS_VIEWS=Object.freeze([
  {key:'fuel-price',label:'Fuel Price',icon:'fuel'},
- {key:'efficiency',label:'Efficiency',icon:'gauge'},
+ {key:'efficiency',label:'Efficiency',icon:'activity'},
  {key:'frequency',label:'Frequency',icon:'calendar-days'},
  {key:'requestors',label:'Requestors',icon:'users'},
- {key:'odometer',label:'Odometer',icon:'gauge'}
+ {key:'odometer',label:'Odometer',icon:'activity'}
 ]);
 export function normalizeFuelTrackAnalyticsView(value){
  return FUELTRACK_ANALYTICS_VIEWS.some(v=>v.key===value)?value:'fuel-price';
