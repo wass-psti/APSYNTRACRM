@@ -13,6 +13,12 @@ export class OrderIntakeOperationalClient extends OrderIntakeRegistryClient {
   if(!Array.isArray(rows))throw Error('Invalid operational registry response');
   rows.forEach(row=>this.validateReadRow(row));return rows;
  }
+ async updateHistoricalDetails(row,patch){
+  const result=await this.request(()=>this.api.rpc('order_intake_legacy_update_details',{p_id:row.id,p_expected_revision:row.revision,p_patch:patch}));
+  this.validateReadRow(result);
+  if(result.id!==row.id||result.record_kind!=='legacy')throw Error('Unexpected historical update receipt');
+  return result;
+ }
  async changeLegacy(row,action,status=null){
   const result=await this.request(()=>this.api.rpc('order_intake_legacy_change',{p_id:row.id,p_expected_revision:row.revision,p_action:action,p_status:status}));
   this.validateReadRow(result);
