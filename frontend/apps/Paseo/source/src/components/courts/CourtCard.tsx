@@ -6,6 +6,7 @@ import { ButtonLink } from '../ui/ButtonLink';
 import { CourtIllustration } from './CourtIllustration';
 import { getCourtNumber } from '../../utils/courtUtils';
 import { durationChoices, formatBookingDuration } from '../../utils/scheduleUtils';
+import { LucideIcon } from '../ui/LucideIcon';
 
 interface CourtCardProps {
   court: Court;
@@ -40,7 +41,7 @@ export function CourtCard({ court }: CourtCardProps) {
         </dl>
         <div className="court-card-actions">
           <ButtonLink to={`/courts/${court.id}`} secondary>View details</ButtonLink>
-          <ButtonLink to={`/book?court=${encodeURIComponent(court.id)}`}>Select court <span aria-hidden="true">↗</span></ButtonLink>
+          <ButtonLink to={`/book?court=${encodeURIComponent(court.id)}`}>Select court <LucideIcon name="arrow-up-right" size={14} /></ButtonLink>
         </div>
       </div>
     </m.article>
