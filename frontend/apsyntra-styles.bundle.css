@@ -20397,6 +20397,9 @@ html[data-aps-monday-theme="dark"] .oi-stage-finance strong,html[data-aps-monday
 .oi-financial-preview-line strong { font-variant-numeric:tabular-nums; overflow-wrap:anywhere; color:#08794e; }
 .oi-financial-preview-line:last-child { margin-top:5px; padding-top:10px; border-top:1px solid var(--oi-border); }
 .oi-editor-modal .oi-confirmation-form label { display:grid; gap:5px; min-width:0; font-size:12px; color:var(--oi-ink); }
+.oi-editor-modal .oi-confirmation-form .oi-confirmation-currency-check { grid-column:1/-1; display:flex; align-items:flex-start; gap:8px; }
+.oi-editor-modal .oi-confirmation-form .oi-confirmation-currency-check[hidden] { display:none; }
+.oi-confirmation-metrics strong { overflow-wrap:anywhere; }
 .oi-editor-modal .oi-confirmation-form input:not([type=checkbox]),.oi-editor-modal .oi-confirmation-form select,.oi-editor-modal .oi-confirmation-form textarea { width:100%; min-width:0; box-sizing:border-box; color:var(--oi-ink); background:var(--oi-card); border:1px solid var(--oi-border); border-radius:8px; padding:8px; }
 .oi-editor-modal .oi-confirmation-item { min-width:0; }
 .oi-signatory-notice { padding:12px; border:1px solid #aee5d1; border-radius:8px; background:var(--oi-soft); color:var(--oi-ink); }
