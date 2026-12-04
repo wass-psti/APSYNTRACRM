@@ -64,6 +64,14 @@
 
 ## Delivery evidence
 
-Candidate branch: `cp-intracom-ui-03a-react-native-shell-feed`
+- Pull request: [#1096](https://github.com/wass-psti/APSYNTRACRM/pull/1096) — merged 2026-12-04.
+- Merge commit: `cfb520ea585db000b3573ac5291cd1423625fefc`.
+- Main-branch workflow: [run 47266629836](https://github.com/wass-psti/APSYNTRACRM/actions/runs/47266629836) — successful.
+- Production release intent: `true`; Cloudflare deployment: `success`; hosted asset verification: `success`; rollback: `skipped`.
+- Production Worker: [https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/](https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/).
+- Production browser acceptance: `CP_INTRACOM_UI_03A_WORKER_BROWSER_PASS` at 1440 × 900 and 390 × 844. React renderer mounted, all seven navigation items present, legacy/malformed persistence recovery passed, no legacy renderer module requests and no horizontal overflow.
+- Actual signed-in Chromium acceptance: React renderer confirmed on the deployed INTRACOM route; all seven internal sections rendered; all five feed views returned their expected counts; search, latest/relevance sorting, combined filters and clear behavior passed; light/dark computed foreground colors differed and the original theme was restored.
+- Full mainline frontend regression: 4,509 tests passed, zero failed. The dedicated INTRACOM persistence workflow also passed, including the two-session GoTrue/Chromium acceptance.
+- Repository visibility remained public.
 
-Production delivery remains pending until the candidate workflow passes, the pull request is merged into `main`, and the main-branch Cloudflare release workflow confirms hosted asset parity and production browser acceptance.
+**Disposition:** CP-INTRACOM-UI-03A is merged, deployed and production-verified. No database migrations, role changes, permission changes, authentication-policy changes or model-training paths were introduced.
