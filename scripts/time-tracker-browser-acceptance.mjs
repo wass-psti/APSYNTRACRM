@@ -1712,7 +1712,8 @@ try {
       }),
     verifiedResult,
   );
-  await page.getByRole("heading", { name: "GPS & Location Hub" }).waitFor();
+  await page.getByRole("heading", { name: "GPS", exact: true }).waitFor();
+  await page.getByRole("tablist", { name: "GPS detail views" }).waitFor();
   await checkAccessibility("TimeTracker GPS evidence view");
 
   await page.setViewportSize({ width: 768, height: 900 });

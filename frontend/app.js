@@ -1,3 +1,4 @@
+import './brand-fonts.js?v=cp-shell-04-20261204';
 import {currentOrganizationalDepartment} from './organization/department-directory.js';
 import {renderRecoveryChoices} from './tradelink/draft-recovery-ui.js';
 import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller.js';
@@ -42,7 +43,7 @@ import {mountAvatarImages} from './profile-avatar.js';
 import {renderWorkspaceSwitcher,renderWorkspaceInviteLaunch,openWorkspaceSelector,openWorkspaceInvitationDialog,closeWorkspacePanels,WS01_SWITCHING_ENABLED} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
 import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-ic-crm-01';
-import {readAppOrder,orderApplications} from './shell-navigation.js?v=cp-shell-03-20261204';
+import {orderApplications,parseAppOrder} from './shell-navigation.js?v=cp-shell-04-20261204';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js';
 import {readWorkspacePreference,writeWorkspacePreference,watchWorkspacePreference,restoreWorkspacePreference} from './workspace-preference.js';
 import {WorkspaceInvitationClient,WS02D_INVITE_CLIENT_ENABLED} from './workspace-invitation-client.js';
@@ -1384,7 +1385,7 @@ function sidebar(){
   '<div class="side-section sidebar-nav-section">Account</div>'+
   sidebarNav('#/settings','Settings','settings',active('settings'))+
   (engineeringUi?sidebarNav('#/acceptance','Pages acceptance','acceptance',active('acceptance')):'');
- return `<aside class="sidebar aps-sidebar" aria-label="Workspace sidebar" data-app-order-scope="${e(appOrderScope())}">
+ return `<aside class="sidebar aps-sidebar" aria-label="Workspace sidebar" data-app-order-scope="${e(appOrderScope())}" data-app-order="${e(JSON.stringify(state.appOrder?.workspaceId===state.context?.workspace_id?state.appOrder.order:[]))}" data-app-order-editable="${state.appOrder?.workspaceId===state.context?.workspace_id&&state.appOrder.canEdit===true?'true':'false'}">
   <div class="sidebar-brand-wrap">
    <a href="#/overview" class="brand" aria-label="APSYNTRA CRM — Go to overview" title="Go to overview">
     <img class="brand-mark" src="./frontend/apsyntra-logo.webp" alt="" width="37" height="37" decoding="async"/>
@@ -1682,8 +1683,8 @@ function shell(body){
   if(scrollPositions)restoreBoardGroupScroll(existing.querySelector('.main-content'),scrollPositions);
  }else{
   root.innerHTML=`<div class="shell">${sidebar()}<main class="main">
- <header class="topbar"><div class="breadcrumb"><span>Workspace</span><span>›</span><strong>${e(crumb)}</strong></div><button type="button" class="ws01-topbar-launch" data-action="ws01-open" aria-label="Browse authorized workspaces">Workspaces ▾</button>
- <div class="top-actions"><button type="button" class="aps-global-search-trigger" data-global-search-open aria-haspopup="dialog" aria-expanded="false" aria-label="Search APSYNTRA CRM"><span class="aps-global-search-trigger-icon" aria-hidden="true">⌕</span><span class="aps-global-search-trigger-label">Search</span><kbd data-global-search-key>⌘ K</kbd></button><span class="top-pill"><span class="online-dot"></span> Secure session</span><button type="button" class="aps-sync" data-action="platform-sync-verify" data-sync-state="connecting" aria-label="Checking synchronization status" title="Checking signed workspace updates"><span class="aps-sync-orbit" aria-hidden="true"></span><span class="aps-sync-caption">Connecting</span></button><a href="#/settings" class="avatar top-avatar" title="Account" aria-haspopup="menu" aria-expanded="false" data-account-menu-trigger data-account-name="${e(name())}" data-account-email="${e(state.context?.profile?.email||'')}" data-account-workspace="${e(workspaceName())}" data-account-teams="${state.adminVerified===true?'true':'false'}"><span data-avatar-initials aria-hidden="true">${e(initials(name()))}</span><img data-avatar-current alt="" hidden /></a></div></header>
+ <header class="topbar"><div class="breadcrumb"><span>Workspace</span><span>›</span><strong>${e(crumb)}</strong></div>
+ <div class="top-actions"><button type="button" class="aps-global-search-trigger" data-global-search-open aria-haspopup="dialog" aria-expanded="false" aria-label="Search APSYNTRA CRM" hidden></button><span class="top-pill"><span class="online-dot"></span> Secure session</span><button type="button" class="aps-sync" data-action="platform-sync-verify" data-sync-state="connecting" aria-label="Checking synchronization status" title="Checking signed workspace updates"><span class="aps-sync-orbit" aria-hidden="true"></span><span class="aps-sync-caption">Connecting</span></button><a href="#/settings" class="avatar top-avatar" title="Account" aria-haspopup="menu" aria-expanded="false" data-account-menu-trigger data-account-name="${e(name())}" data-account-email="${e(state.context?.profile?.email||'')}" data-account-workspace="${e(workspaceName())}" data-account-teams="${state.adminVerified===true?'true':'false'}"><span data-avatar-initials aria-hidden="true">${e(initials(name()))}</span><img data-avatar-current alt="" hidden /></a></div></header>
  <div class="main-content">${body}</div></main></div>`;
  }
  // Discard previously mounted tabs before relocating the freshly rendered, signed tab set.
@@ -1802,9 +1803,9 @@ function empty(title,description,action=''){
 // Dashboard apps follow the order the user saved in the sidebar (CP-SHELL-01).
 function dashboardApplications(){
  const applications=navigationApplications();
- let saved=null;
- try{saved=readAppOrder(localStorage,appOrderScope());}catch{saved=null;}
- const order=orderApplications(applications.map(app=>app.href),saved);
+ // Workspace-wide order set by administrators (CP-SHELL-04); default order otherwise.
+ const shared=state.appOrder?.workspaceId===state.context?.workspace_id?state.appOrder.order:null;
+ const order=orderApplications(applications.map(app=>app.href),shared);
  return order.map(href=>applications.find(app=>app.href===href)).filter(Boolean);
 }
 function overviewBoardPreview(boards,limit=6){
@@ -1819,10 +1820,9 @@ function overview(){
  const recent=overviewBoardPreview(visibleBoards);
  const countLabel=value=>Number(value).toLocaleString('en-US');
  return `<div class="aps-overview">
- <section class="page-head overview-hero overview-entrance" aria-labelledby="overview-title">
+ <section class="page-head overview-hero dash-hero overview-entrance" aria-labelledby="overview-title">
   <div class="overview-hero-copy">
-   <span class="label-top"><span class="overview-hero-dot" aria-hidden="true"></span> Workspace / Overview</span>
-   <h1 id="overview-title">Good to see you, `+e(name().split(' ')[0])+` <span class="overview-wave" aria-hidden="true">👋</span></h1>
+   <h1 id="overview-title" class="dash-welcome">Welcome to APSYNTRA CRM, `+e(name().split(' ')[0])+`!</h1>
    <p>Open an app or a board, or search everything you can access.</p>
   </div>
   <div class="head-actions">
@@ -1903,7 +1903,7 @@ function dashboardSearch(){
  return `<section class="dash-search overview-entrance" role="search" aria-label="Dashboard search">
   <label class="dash-search-field" for="dashboard-search"><span class="dash-search-icon" aria-hidden="true">`+overviewIcon('search')+`</span>
    <span class="sr-only">Search apps and boards</span>
-   <input type="search" id="dashboard-search" data-dashboard-search placeholder="Search apps and boards…" autocomplete="off" enterkeyhint="go"/>
+   <input type="search" id="dashboard-search" data-dashboard-search data-aps-search-native placeholder="Search apps and boards…" autocomplete="off" enterkeyhint="go"/>
    <kbd class="dash-search-key" aria-hidden="true">/</kbd></label>
   <p class="dash-search-status" data-dashboard-status role="status" aria-live="polite"></p>
  </section>`;
@@ -1914,7 +1914,7 @@ function dashboardApps(){
  return `<section class="dash-apps overview-entrance" aria-labelledby="dash-apps-title" data-dashboard-section="apps">
   <div class="section-header overview-section-heading"><div class="overview-heading-copy"><span class="overview-section-eyebrow">WORKTRACER PORTAL</span>
    <h2 id="dash-apps-title" class="section-title">Applications <span class="dash-count">`+apps.length+`</span></h2>
-   <p class="overview-board-count">Arrange this list with ⇅ next to WorkTracer Portal in the sidebar.</p></div></div>
+   <p class="overview-board-count">`+(state.appOrder?.canEdit===true?'Drag apps in the sidebar to set this order for everyone in the workspace.':'Your workspace administrators set this order.')+`</p></div></div>
   <div class="dash-app-grid">`+apps.map((app,index)=>'<a class="dash-app dash-tone-'+(index%6)+'" href="'+e(app.href)+'" data-dashboard-item data-dashboard-text="'+e(app.label)+'">'+
    '<span class="dash-app-icon" aria-hidden="true">'+(app.href==='#/order-intake'?oiIcon('clipboard-list',22):sidebarIcon(app.icon))+'</span>'+
    '<span class="dash-app-name">'+e(app.label)+'</span><span class="dash-app-open" aria-hidden="true">'+overviewIcon('arrow')+'</span></a>').join('')+`</div>
@@ -3504,7 +3504,7 @@ function invalidateSignedSyncView({preserveAuth=false,error=null}={}){
  state.performanceReport=null;state.performanceBusy=false;
  boardPreferences.clearMemory();
  boardCacheChannel.stop();db.invalidateBoardCache();
- crmRoleReadGeneration++;crmRoleLastReadAt=0;state.crmRoleSnapshot=null;
+ crmRoleReadGeneration++;crmRoleLastReadAt=0;state.crmRoleSnapshot=null;state.appOrder=null;
  workspaceRelationReadGeneration++;state.workspaceRelationSnapshot=null;
  state.board=null;state.boardUi=null;state.boards=[];state.tradeLinkDraft=initialTradeLinkDraftView();
  state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBoardAttendance=null;state.ttBoardGpsEligible=false;state.ttLogSelectedIds=[];state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogAdminBusy=false;state.ttLogAdminError='';state.ttLogAdminSuccess='';
@@ -3859,6 +3859,35 @@ async function refreshSignedWorkspaceRelation(){
 let crmRoleReadGeneration=0;
 let crmRoleLastReadAt=0;
 let initialAccountRoleReadPending=false;
+// CP-SHELL-04: one application order per workspace, shared by every member and
+// changed only by workspace administrators. Unavailable server -> default order.
+async function refreshWorkspaceAppOrder(workspace=state.context?.workspace_id){
+ if(!auth.isSignedIn||!workspace)return;
+ let next;
+ try{next=parseAppOrder(await db.rpc('apsyntra_app_order_read',{p_workspace_id:workspace}),workspace);}
+ catch{next=null;}
+ if(state.context?.workspace_id!==workspace)return;
+ state.appOrder=next||{workspaceId:workspace,order:[],canEdit:false};
+}
+async function saveWorkspaceAppOrder(routes){
+ const workspace=state.context?.workspace_id,previous=state.appOrder;
+ if(!workspace||previous?.workspaceId!==workspace||previous.canEdit!==true||!Array.isArray(routes))return;
+ state.appOrder={...previous,order:routes};
+ try{
+  const saved=parseAppOrder(await db.rpc('apsyntra_app_order_set',{p_workspace_id:workspace,p_routes:routes}),workspace);
+  if(state.context?.workspace_id!==workspace)return;
+  if(!saved)throw Error('Unexpected app order response');
+  state.appOrder=saved;
+  toast('App order saved for everyone in this workspace.');
+  if(state.view==='overview')render();
+ }catch(error){
+  if(state.context?.workspace_id!==workspace)return;
+  state.appOrder=previous;
+  toast('The app order could not be saved. '+(error?.message||'Please try again.'),true);
+  render();
+ }
+}
+root.addEventListener('aps:app-order-change',event=>{void saveWorkspaceAppOrder(event.detail?.routes);});
 async function refreshSignedCrmRole({force=false}={}){
  const ctx=state.context,actor=ctx?.user_id,workspace=ctx?.workspace_id;
  if(!auth.isSignedIn||!actor||!workspace||auth.userId!==actor)return;
@@ -3876,6 +3905,7 @@ async function refreshSignedCrmRole({force=false}={}){
      state.context?.user_id!==actor||state.context?.workspace_id!==workspace)return;
   const material=Array.isArray(raw.modules)?raw.modules.find(module=>module.moduleId==='material-request-hub'):null;
   state.crmRoleSnapshot={...role,materialAccess:typeof material?.allowed==='boolean'?material.allowed:null};
+  await refreshWorkspaceAppOrder(workspace);
   // A workspace CRM Admin assignment does not alter profiles.platform_role.
   // Re-check the existing signed admin RPC when the authoritative CRM tier
   // changes; keep route and sidebar eligibility synchronized after reassignment.
@@ -3920,7 +3950,7 @@ async function refreshWorkspace(){
   syncEmployeeEvaluation();
   clearOrderIntake();
   trashBoardSelection.clear();
-  crmRoleReadGeneration++;crmRoleLastReadAt=0;state.crmRoleSnapshot=null;
+  crmRoleReadGeneration++;crmRoleLastReadAt=0;state.crmRoleSnapshot=null;state.appOrder=null;
   workspaceRelationReadGeneration++;state.workspaceRelationSnapshot=null;
   // Do not render the previous workspace's board catalog while the new
   // workspace catalog is loading. A scope transition starts from Overview.

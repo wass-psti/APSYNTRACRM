@@ -40,7 +40,7 @@ const index=readFileSync(join(repo,'index.html'),'utf8');
 const splash=index.slice(index.indexOf('<div id="apsyntra-init"'),index.indexOf('<div id="app"></div>'));
 const pages={
  '/':`<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><div id="app"><div class="shell"><aside class="sidebar aps-sidebar" aria-label="Workspace sidebar"></aside><main class="main"><div class="main-content">${dashboard}</div></main></div></div>
-<script type="module">import {mountDashboardSearch} from '/frontend/shell-navigation.js';mountDashboardSearch(document.getElementById('app'));</script></body></html>`,
+<script type="module">import '/frontend/brand-fonts.js';import {mountDashboardSearch} from '/frontend/shell-navigation.js';import {startSearchExperience} from '/frontend/search-experience.js';mountDashboardSearch(document.getElementById('app'));startSearchExperience(document.body);</script></body></html>`,
  '/splash':`<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="/frontend/initialization-core.css"></head><body>${splash}<div id="app"></div></body></html>`
 };
 const types={'.js':'text/javascript','.css':'text/css','.webp':'image/webp'};
@@ -58,6 +58,20 @@ try{
  const search=page.locator('#dashboard-search');
  const visibleApps=()=>page.$$eval('.dash-app',els=>els.filter(el=>el.offsetParent).map(el=>el.textContent.trim()));
  const visibleBoards=()=>page.$$eval('.dash-board-row',els=>els.filter(el=>el.offsetParent).map(el=>el.querySelector('.dash-board-name').textContent));
+ // CP-SHELL-04: centred Montserrat welcome with the first name and no wave.
+ const welcome=page.locator('#overview-title');
+ assert.equal(await welcome.innerText(),'Welcome to APSYNTRA CRM, Lucky!');
+ assert.equal(await page.locator('.overview-wave').count(),0);
+ assert.equal(await welcome.evaluate(el=>getComputedStyle(el).textAlign),'center');
+ assert.match(await welcome.evaluate(el=>getComputedStyle(el).fontFamily),/^Montserrat/);
+ const wb=await welcome.boundingBox(),hb=await page.locator('.dash-hero').boundingBox();
+ assert.ok(Math.abs((wb.x+wb.width/2)-(hb.x+hb.width/2))<=2,'welcome is horizontally centred');
+ assert.match(await page.locator('.dash-search input').evaluate(el=>getComputedStyle(el).fontFamily),/^Roboto/);
+ // The dashboard search keeps its own single magnifier; the generic decorator stays out.
+ await page.waitForTimeout(300);
+ assert.equal(await page.locator('#dashboard-search[data-aps-search-native]').count(),1);
+ assert.equal(await page.locator('.dash-search :is(.aps-search-field,.aps-search-mark)').count(),0,'no second search icon');
+ assert.equal(await page.locator('main .aps-search-field').count(),0,'search decorator is active but skips the dashboard field');
  // Layout: search first, then apps, then stats, then the board preview.
  const tops=await page.$$eval('.dash-search,.dash-apps,.overview-stat-grid,.overview-board-section',els=>els.map(el=>Math.round(el.getBoundingClientRect().top)));
  assert.deepEqual(tops,[...tops].sort((a,b)=>a-b));
@@ -110,7 +124,7 @@ try{
  assert.deepEqual(await reduced.evaluate(()=>document.getAnimations().map(a=>a.animationName)),[]);
  await reduced.close();
  assert.deepEqual(errors,[]);
- console.log('PASS: dashboard search-first layout, app tiles, live app+board search (accent-insensitive, capped, Enter, Escape, "/", survives re-render), mobile fit; logo splash animation and reduced motion');
+ console.log('PASS: centred Montserrat welcome (no wave), single-icon dashboard search, search-first layout, app tiles, live app+board search (accent-insensitive, capped, Enter, Escape, "/", survives re-render), mobile fit; logo splash animation and reduced motion');
 }finally{
  try{await browser?.close();}finally{await new Promise(r=>server.close(r));}
 }

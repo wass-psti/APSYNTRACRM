@@ -1,5 +1,31 @@
 /* APSYNTRA CRM CSS delivery bundle. Generated; run node scripts/build-priority5-styles.mjs */
 /* frontend/styles.css */
+/* ==========================================================================
+   CP-SHELL-04 typography (owner decision 2026-12-04): Montserrat for headers and
+   titles, Roboto for body text, across every page and application.
+   Self-hosted (CSP font-src 'self'), Latin subset, variable weights. OFL 1.1:
+   frontend/assets/fonts/Montserrat-OFL.txt, Roboto-OFL.txt.
+   !important is deliberate: app stylesheets hard-code ~340 font stacks
+   (Inter, Segoe UI, Arial) in `font:` shorthands; this keeps one system.
+   ========================================================================== */
+/* Font files are registered by frontend/brand-fonts.js (FontFace API): the
+   concatenated bundle may not reference external files. These rules only name families. */
+:root{
+ --aps-font-heading:"Montserrat",system-ui,-apple-system,"Segoe UI",sans-serif;
+ --aps-font-body:"Roboto",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+ --aps-font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+/* Body text: every element except SVG artwork and code. */
+html body,html body *:not(svg):not(svg *):not(code):not(kbd):not(pre):not(samp):not(code *):not(pre *){font-family:var(--aps-font-body)!important}
+/* Headers and titles (class selector weight beats the body rule above). */
+html body :is(h1,h2,h3,h4,h5,h6,[role="heading"],[class*="title"]:not([class*="subtitle"]):not(input):not(textarea):not(select),.brand-text,.aps-init-name),
+html body :is(h1,h2,h3,h4,h5,h6,[role="heading"],.brand-text,.aps-init-name) *:not(svg):not(svg *){font-family:var(--aps-font-heading)!important}
+/* Code keeps a monospace face. */
+html body :is(code,kbd,pre,samp),html body :is(code,pre) *{font-family:var(--aps-font-mono)!important}
+/* CP-SHELL-04: the top-bar search entry is kept only as a hidden hook for Ctrl K and mobile;
+ * component display rules must not reveal it. */
+#app .topbar .aps-global-search-trigger[hidden]{display:none!important}
+
 :root{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#22283b;background:#f7f8fc;font-synthesis:none;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
 *{box-sizing:border-box}body{margin:0;min-width:320px}a{color:inherit;text-decoration:none}button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.52}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #a6abff;outline-offset:2px}
 :root{--purple:#5d61e8;--purple-soft:#eeefff;--ink:#20263b;--sub:#7b8397;--line:#e8ebf2;--canvas:#f8f9fd;--card:#fff;--green:#24a17d;--red:#d95067;--shadow:0 8px 28px rgba(31,43,76,.055)}
@@ -5194,6 +5220,15 @@ html[data-aps-monday-theme="dark"] #app .aps-overview .dash-tone-4 { --tone: #8c
 }
 /* The rounded field shows focus; drop the global per-input ring inside it. */
 html body #app .aps-overview .dash-search-field input:is(:focus, :focus-visible) { outline: none !important; box-shadow: none !important; border: 0 !important; background: transparent !important; }
+
+/* CP-SHELL-04: centred welcome hero in Montserrat (TimeTracker-style title). */
+html body #app .aps-overview .dash-hero { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding-block: 30px 26px; }
+html body #app .aps-overview .dash-hero .overview-hero-copy { display: grid; justify-items: center; gap: 8px; max-width: 760px; }
+html body #app .aps-overview .dash-hero .dash-welcome { margin: 0; font-family: var(--aps-font-heading) !important; font-weight: 600; font-size: clamp(26px, 3.2vw, 38px); line-height: 1.2; letter-spacing: -.02em; color: #2b2170; }
+html[data-aps-monday-theme="dark"] body #app .aps-overview .dash-hero .dash-welcome { color: #d7d0ff; }
+html body #app .aps-overview .dash-hero .overview-hero-copy p { margin: 0; color: var(--dash-muted); font-size: 15px; }
+html body #app .aps-overview .dash-hero .head-actions { position: static; display: flex; justify-content: center; gap: 10px; margin: 4px 0 0; }
+html body #app .aps-overview .dash-hero .overview-hero-art { display: none; }
 
 /* frontend/board-catalog-experience.css */
 /* CP-BOARDS-VIS01 — authenticated #/boards directory only.
@@ -10453,7 +10488,7 @@ html[data-aps-monday-theme="dark"] #app .tt-native .tt-reference-pages{
 .tt-gps-legend{display:flex;align-items:center;flex-wrap:wrap;gap:16px;max-width:1500px;margin:11px auto 18px;color:#7b7773;font-size:11px}
 .tt-gps-legend span{display:inline-flex;align-items:center;gap:6px}
 .tt-gps-legend i{display:inline-block;width:8px;height:8px;border-radius:50%}
-.tt-gps-legend-in{background:#f15c2a}.tt-gps-legend-out{background:#2879be}
+.tt-gps-legend-in{background:#16976b}.tt-gps-legend-out{background:#3b6fd8}
 .tt-gps-legend span:last-child{margin-left:auto;color:#92908c}
 .tt-gps-panel{max-width:1500px;margin:0 auto 15px;background:#fff;border:1px solid #e5e1dc;border-radius:9px;padding:19px;min-width:0}
 .tt-gps-panel-head{display:flex;align-items:start;justify-content:space-between;gap:14px;border-bottom:1px solid #f0eeec;padding-bottom:14px;margin-bottom:10px}
@@ -10462,7 +10497,7 @@ html[data-aps-monday-theme="dark"] #app .tt-native .tt-reference-pages{
 .tt-gps-records{list-style:none;margin:0;padding:0;display:grid}
 .tt-gps-records li{display:flex;align-items:center;gap:13px;flex-wrap:wrap;padding:13px 4px;border-bottom:1px solid #f1eeeb;min-width:0;font-size:12px}
 .tt-gps-records li:last-child{border-bottom:0}
-.tt-gps-record-pin{font-size:17px;color:#e75b2c}
+.tt-gps-record-pin{font-size:17px;color:#16976b}
 .tt-gps-record-person{flex:1 1 155px;min-width:0}
 .tt-gps-record-person strong,.tt-gps-record-person small,.tt-gps-record-fix span,.tt-gps-record-fix small{display:block;overflow-wrap:anywhere}
 .tt-gps-record-person strong{color:#34312f}.tt-gps-record-person small,.tt-gps-record-fix small{color:#8b8580;margin-top:4px;font-size:11px}
@@ -16665,334 +16700,254 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-refer
 }
 
 /* frontend/time-tracker-gps-command.css */
-/* CP-TT-GPS-VIS01 — restricted signed GPS presentation only.
- * Map/tile requests, authorization and employee coordinates remain in existing
- * Leaflet + signed GPS modules. Shared PixiJS scene is strictly decorative. */
+/* CP-SHELL-04 — TimeTracker GPS page in the shared TimeTracker reference style.
+ * Same structure as Calendar, Reports and My Hours: the shell's centred Montserrat
+ * page title, white 14px cards on #e7e4ef lines and purple (#4f3fb8) accents.
+ * Colour is used only as an indicator: green = clock in / good accuracy,
+ * blue = clock out, amber = fair accuracy, red = poor accuracy.
+ * Map/tile requests, authorization and employee coordinates remain in the existing
+ * Leaflet + signed GPS modules; this file is presentation only. */
 #app .aps-board-shell .tt-native .tt-gps.tt-gps-command{
- max-width:none;min-width:0;margin:0;
- padding:clamp(13px,2vw,27px);
- background:linear-gradient(155deg,#f0f4fd 0%,#f9fbff 56%,#f2f6ff 100%);
- color:#26395e;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-heading.tt-gps-command-hero{
- display:grid;position:relative;isolation:isolate;overflow:hidden;
- grid-template-columns:minmax(0,1.18fr) minmax(270px,.82fr);
- gap:clamp(18px,3vw,41px);align-items:center;
- max-width:none;min-height:338px;margin:0 0 21px;
- padding:clamp(21px,3.1vw,40px);
- border:1px solid #587abb8a;border-radius:22px;
- background:radial-gradient(ellipse at 82% 37%,#5086d44d,transparent 52%),
-  linear-gradient(120deg,#0a1938 0%,#192f60 56%,#3b4189 100%);
- color:#f5f9ff;box-shadow:0 18px 43px #203b7429,inset 0 1px #ffffff28;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-command-hero::before{
- content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
- background-image:linear-gradient(#b8d7ff0b 1px,transparent 1px),
-  linear-gradient(90deg,#b8d7ff0b 1px,transparent 1px);
- background-size:36px 36px;
- mask-image:linear-gradient(107deg,#0002,transparent 85%);
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-graphics{
- position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-graphics .tt-pixi-backdrop{
- position:absolute;inset:0;pointer-events:none;
- background:radial-gradient(circle at 78% 47%,#55c4ff2a,transparent 33%);
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-graphics .tt-pixi-backdrop canvas{
- display:block;position:absolute;inset:0;width:100%;height:100%;
- opacity:.86;pointer-events:none;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-orbit{
- position:absolute;width:340px;height:340px;left:76%;top:51%;
- transform:translate(-50%,-50%) rotate(26deg) scaleY(.74);
- border:1px solid #89d5ff28;border-radius:50%;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-orbit-outer{
- width:540px;height:540px;border-color:#a5a9ff1a;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-orbit-inner{
- width:192px;height:192px;border-color:#7eecff2d;
-}
-#app .aps-board-shell .tt-native .tt-gps-command :is(.tt-gps-hero-content,.tt-gps-hero-telemetry){
- position:relative;z-index:1;min-width:0;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-hero-content{
- min-height:235px;display:flex;flex-direction:column;
- align-items:flex-start;justify-content:center;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-eyebrow{
- display:inline-flex;align-items:center;gap:9px;margin-bottom:24px;
- color:#b4d2f4;font-size:10px;font-weight:840;
- letter-spacing:.18em;line-height:1.5;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-signal{
- width:7px;height:7px;flex:none;border-radius:50%;
- background:#77e7d1;box-shadow:0 0 0 4px #74edcf22;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-command-hero h3{
- color:#fff;font:820 clamp(28px,3.2vw,43px)/1.11 Inter,system-ui,sans-serif;
- letter-spacing:-.05em;margin:0 0 15px;max-width:540px;
- text-shadow:0 6px 24px #07112b64;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-hero-content>p{
- color:#c3d6f2;font-size:12px;line-height:1.65;margin:0;max-width:420px;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-hero-scope{
- display:inline-flex;margin-top:24px;padding:8px 12px;
- border:1px solid #86d5ca5b;border-radius:999px;
- background:#38b5a821;color:#d2f9f0;font-size:11px;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-hero-date{
- margin-top:16px;color:#a8c0e4;font-size:11px;
- font-weight:710;letter-spacing:.06em;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-hero-telemetry{
- display:grid;align-content:center;gap:15px;min-height:270px;
- padding:clamp(17px,2.2vw,25px);
- border:1px solid #c1d9ff37;border-radius:17px;
- background:linear-gradient(140deg,#dce9ff19,#abc5ff0c);
- box-shadow:0 10px 29px #06132e33,inset 0 1px #fff2;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-telemetry-caption{
- color:#b3cdf2;font-size:9px;font-weight:830;letter-spacing:.16em;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-command-hero .tt-gps-status{
- display:inline-flex;justify-self:start;gap:8px;align-items:center;
- padding:9px 13px;border:1px solid #c1d9ff54;border-radius:999px;
- background:#b8d6ff17;color:#e5f3ff;
- font-size:11px;line-height:1.45;font-weight:730;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-command-hero .tt-gps-status-dot{
- background:#81dabf;box-shadow:0 0 0 4px #85e5c522;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-telemetry-primary{
- display:flex;align-items:baseline;gap:15px;flex-wrap:wrap;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-telemetry-primary strong{
- color:#fff;font-size:clamp(35px,4.2vw,57px);
- font-weight:840;line-height:1;letter-spacing:-.035em;
- font-variant-numeric:tabular-nums;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-telemetry-primary span{
- color:#bdd4f0;font-size:11px;line-height:1.45;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-telemetry-grid{
- display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
- background:#cce3ff0d;border:1px solid #c1dbff29;
- border-radius:10px;overflow:hidden;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-telemetry-grid>div{
- min-width:0;padding:12px 5px;display:grid;gap:7px;text-align:center;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-telemetry-grid>div+div{
- border-left:1px solid #c1dbff24;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-telemetry-grid strong{
- color:#f7fcff;font-size:clamp(14px,1.55vw,20px);
- font-weight:810;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-telemetry-grid span{
- color:#b4cae9;font-size:9px;line-height:1.4;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-telemetry-source{
- margin:0;color:#a7bcdd;font-size:10px;line-height:1.55;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-tabs{
- display:flex;gap:7px;max-width:none;margin:0 0 15px;
- padding:8px;overflow-x:auto;scrollbar-width:thin;
- border:1px solid #dfe7f6;border-radius:14px;background:#fff;
- box-shadow:0 9px 23px #1e37680d;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-tab{
- min-height:43px;padding:11px 16px;
- border:1px solid #e1e7f6;border-radius:9px;
- background:#f7faff;color:#697c9b;font-size:12px;
- transition:background-color .15s ease,border-color .15s ease;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-tab:hover{
- background:#eef2ff;color:#465ac6;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-tab.is-current{
- color:#4558c4;border-color:#a3aaf2;background:#eef1ff;
- box-shadow:inset 0 -2px #6467d9;
-}
-#app .aps-board-shell .tt-native .tt-gps-command :is(.tt-gps-controls,.tt-gps-compare-controls){
- max-width:none;gap:12px;margin:0 0 17px;
- padding:17px 20px;border:1px solid #dfe7f6;
- border-radius:14px;background:#fff;
- box-shadow:0 9px 23px #1e37680d;
-}
-#app .aps-board-shell .tt-native .tt-gps-command :is(.tt-gps-controls label,.tt-gps-compare-controls label){
- color:#637e9d;font-size:11px;font-weight:730;
-}
-#app .aps-board-shell .tt-native .tt-gps-command :is(.tt-gps-controls input,.tt-gps-controls select,.tt-gps-compare-controls input,.tt-gps-compare-controls select){
- min-height:41px;border:1px solid #dce5f5;border-radius:9px;
- background:#fbfcff;padding:10px 13px;
- color:#304a70;font-size:12px;
- transition:background-color .15s ease,border-color .15s ease;
-}
-#app .aps-board-shell .tt-native .tt-gps-command :is(.tt-gps-controls button,.tt-gps-compare-controls button){
- min-height:41px;padding:9px 15px;
- border:1px solid #596bd5;border-radius:9px;
- background:#596bd5;color:#fff;font-size:12px;
- transition:background-color .15s ease,border-color .15s ease;
-}
-#app .aps-board-shell .tt-native .tt-gps-command :is(.tt-gps-controls button,.tt-gps-compare-controls button):hover:not(:disabled){
- background:#4a60c5;border-color:#4a60c5;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-map-shell{
- max-width:none;margin:0 0 13px;
- border:1px solid #cfddf3;border-radius:16px;
- background:#eaf0f8;box-shadow:0 14px 35px #19336620;
- overflow:hidden;isolation:isolate;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-map-stats{
- border:1px solid #e3e9f5;background:#fffd;
- border-radius:11px;box-shadow:0 8px 24px #14294b30;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-map-stats .tt-gps-kpi strong{
- color:#3e5c9a;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-map-modes{
- border:1px solid #e3e9f5;border-radius:10px;
- box-shadow:0 8px 24px #14294b30;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-map-modes button.is-active{
- color:#3e5bb4;background:#e8efff;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-map-footer span{
- color:#3e577b;background:#fffffff0;border-radius:9px;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-legend{
- max-width:none;color:#627995;margin:12px 0 19px;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-legend span:last-child{
- color:#798aa6;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-panel{
- max-width:none;margin:0 0 17px;padding:clamp(17px,2vw,24px);
- border:1px solid #dfe7f5;border-radius:14px;background:#fff;
- box-shadow:0 9px 25px #1b376a10;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-panel-head{
- border-bottom-color:#e4eaf6;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-panel-head h4{
- color:#2e4973;font:800 16px/1.3 Inter,system-ui,sans-serif;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-panel-head p{
- color:#7389a8;line-height:1.6;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-records li{
- border-bottom-color:#e6eef9;padding:14px 5px;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-record-person strong{
- color:#344e77;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-record-person small,
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-record-fix small{
- color:#7589a7;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-record-link{
- border:1px solid #d4e0f5;border-radius:9px;
- color:#4d61b4;background:#f1f5ff;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-record-link:hover{
- background:#e8efff;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-kpis{
- max-width:none;gap:12px;margin:0 0 17px;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-kpis .tt-gps-kpi{
- min-width:130px;padding:17px 19px;
- border:1px solid #dfe7f5;border-radius:13px;
- background:#fff;box-shadow:0 8px 22px #1e37680e;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-kpis .tt-gps-kpi span{
- color:#748bab;font-weight:750;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-kpis .tt-gps-kpi strong{
- color:#344f98;font-size:clamp(17px,2vw,25px);
- font-variant-numeric:tabular-nums;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-bars progress{
- accent-color:#6378db;
-}
-#app .aps-board-shell .tt-native .tt-gps-command :is(.tt-gps-note,.tt-gps-loading){
- max-width:none;color:#7588a5;
-}
-#app .aps-board-shell .tt-native .tt-gps-command .tt-gps-privacy{
- padding:14px 17px;border:1px solid #dae4f5;
- border-radius:12px;background:#f4f7fd;color:#526783;
- line-height:1.65;
-}
-#app .aps-board-shell .tt-native .tt-gps-command :is(button,a,input,select):focus-visible{
- outline:3px solid #586de4;outline-offset:3px;
-}
-#app .aps-board-shell .tt-native .tt-gps-command button:disabled{
+ --gps-ink:#191e3b;--gps-muted:#606a7e;--gps-soft:#636b7d;
+ --gps-line:#e2e5ee;--gps-surface:#fff;--gps-sunken:#f7f7fb;
+ --gps-accent:#4c37c8;--gps-accent-ink:#fff;--gps-selected:#eae5fa;--gps-hover:#f3f1fb;
+ --gps-title:#2b2170;
+ --gps-in:#10754f;--gps-in-bg:#e4f5ee;--gps-out:#3b6fd8;--gps-out-bg:#e8effc;
+ --gps-fair:#8c570d;--gps-fair-bg:#fdf1db;--gps-poor:#c0392b;--gps-poor-bg:#fde7e4;
+ max-width:none;min-width:0;margin:0;padding:0;
+ background:transparent;color:var(--gps-ink);
+}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-gps.tt-gps-command{
+ --gps-ink:#eeeefc;--gps-muted:#a8afcd;--gps-soft:#959cbc;
+ --gps-line:#2d3154;--gps-surface:#171a31;--gps-sunken:#1e2140;
+ --gps-accent:#a99bff;--gps-accent-ink:#17142c;--gps-selected:#2d2950;--gps-hover:#22264a;
+ --gps-title:#d7d0ff;
+ --gps-in:#4fd1a1;--gps-in-bg:#173a2f;--gps-out:#86a9ff;--gps-out-bg:#1d2a4a;
+ --gps-fair:#f1bd5c;--gps-fair-bg:#3d2f14;--gps-poor:#ff8a7c;--gps-poor-bg:#45201c;
+ background:transparent;color:var(--gps-ink);
+}
+
+/* Intro line under the centred page title */
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-heading.tt-gps-intro{
+ display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px;
+ max-width:none;margin:0 0 16px;padding:0;border:0;background:none;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-intro>p{
+ margin:0;color:var(--gps-muted);font-size:14px;line-height:1.5;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-status{
+ display:inline-flex;align-items:center;gap:8px;padding:6px 12px;
+ border:1px solid var(--gps-line);border-radius:999px;background:var(--gps-surface);
+ color:var(--gps-muted);font-size:12px;font-weight:600;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-status-dot{
+ width:8px;height:8px;border-radius:50%;background:var(--gps-soft);box-shadow:none;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-status.is-ready{color:var(--gps-in);border-color:var(--gps-in-bg);background:var(--gps-in-bg)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-status.is-ready .tt-gps-status-dot{background:var(--gps-in)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-status.is-loading .tt-gps-status-dot{background:var(--gps-accent)}
+
+/* KPI cards — same card as Calendar's "Day coverage" row */
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-stats{
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 18px;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-stat{
+ display:flex;flex-direction:column;gap:6px;min-width:0;padding:18px 20px;
+ border:1px solid var(--gps-line);border-radius:14px;background:var(--gps-surface);
+ box-shadow:none;position:relative;overflow:hidden;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-stat::before{
+ content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--gps-accent);opacity:.85;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-stat.is-in::before,
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-stat.is-good::before{background:var(--gps-in)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-stat.is-fair::before{background:var(--gps-fair)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-stat.is-poor::before{background:var(--gps-poor)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-stat-label{
+ color:var(--gps-muted);font-size:13px;font-weight:500;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-stat strong{
+ color:var(--gps-ink);font-size:clamp(22px,2.2vw,28px);font-weight:700;line-height:1.1;
+ font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-stat small{
+ color:var(--gps-soft);font-size:12px;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-stat.is-good small{color:var(--gps-in);font-weight:600}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-stat.is-fair small{color:var(--gps-fair);font-weight:600}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-stat.is-poor small{color:var(--gps-poor);font-weight:600}
+
+/* View tabs — segmented control in brand purple */
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-tabs{
+ display:flex;flex-wrap:wrap;gap:6px;max-width:none;margin:0 0 14px;padding:6px;
+ border:1px solid var(--gps-line);border-radius:14px;background:var(--gps-surface);box-shadow:none;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-tab{
+ min-height:38px;padding:8px 16px;gap:8px;margin:0;
+ border:0;border-radius:10px;background:transparent;box-shadow:none;
+ color:var(--gps-muted);font-size:13.5px;font-weight:600;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-tab span{font-size:14px}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-tab:hover{background:var(--gps-hover);color:var(--gps-ink)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-tab.is-current{
+ background:var(--gps-selected);color:var(--gps-accent);border:0;
+}
+
+/* Filters */
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command :is(.tt-gps-controls,.tt-gps-compare-controls){
+ max-width:none;margin:0 0 14px;padding:16px 18px;gap:12px;
+ border:1px solid var(--gps-line);border-radius:14px;background:var(--gps-surface);box-shadow:none;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command :is(.tt-gps-controls label,.tt-gps-compare-controls label){
+ color:var(--gps-muted);font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command :is(.tt-gps-controls input,.tt-gps-controls select,.tt-gps-compare-controls input,.tt-gps-compare-controls select){
+ min-height:40px;border:1px solid var(--gps-line);border-radius:10px;
+ background:var(--gps-surface);color:var(--gps-ink);font-size:13.5px;font-weight:500;box-shadow:none;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command :is(.tt-gps-controls button,.tt-gps-compare-controls button){
+ min-height:40px;padding:0 18px;border:1px solid var(--gps-accent);border-radius:10px;
+ background:var(--gps-accent);color:var(--gps-accent-ink);font-size:13.5px;font-weight:600;box-shadow:none;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command :is(.tt-gps-controls button,.tt-gps-compare-controls button):hover:not(:disabled){
+ filter:brightness(1.08);
+}
+
+/* Map — the CP-CRM-DARK-07 grey surfaces are replaced by the reference tokens. */
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-map-shell{
+ max-width:none;border:1px solid var(--gps-line);border-radius:14px;box-shadow:none;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command :is(.tt-gps-map-stats,.tt-gps-map-modes,.tt-gps-map-zoom){
+ border:1px solid var(--gps-line);border-radius:12px;background:var(--gps-surface);
+ box-shadow:0 6px 18px #2b217014;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-map-stats .tt-gps-kpi{border-color:var(--gps-line)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-map-stats .tt-gps-kpi span{color:var(--gps-soft);letter-spacing:.04em}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-map-stats .tt-gps-kpi strong{color:var(--gps-ink)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-map-stats .tt-gps-kpi:nth-child(2) strong{color:var(--gps-in)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-map-stats .tt-gps-kpi:nth-child(3) strong{color:var(--gps-out)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command :is(.tt-gps-map-modes button,.tt-gps-map-zoom button,.tt-gps-refresh){
+ border-radius:8px;background:transparent;color:var(--gps-muted);
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-map-modes button.is-active{
+ background:var(--gps-selected);color:var(--gps-accent);
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-map-footer span{
+ border:1px solid var(--gps-line);border-radius:999px;background:var(--gps-surface);color:var(--gps-muted);
+}
+
+/* Legend and accuracy indicators */
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-legend{
+ display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;max-width:none;margin:12px 0 18px;
+ color:var(--gps-muted);font-size:12.5px;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-legend>span{display:inline-flex;align-items:center;gap:7px}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-legend i{width:10px;height:10px;border-radius:50%}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-legend .tt-gps-legend-in{background:var(--gps-in)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-legend .tt-gps-legend-out{background:var(--gps-out)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-legend .tt-gps-legend-accuracy{gap:6px}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-legend span:last-child{margin-left:auto;color:var(--gps-soft)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-record-fix .tt-gps-accuracy,
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-accuracy{
+ display:inline-flex;align-items:center;padding:1px 8px;border-radius:999px;
+ font-size:11px;font-weight:600;line-height:1.6;
+ background:var(--gps-sunken);color:var(--gps-muted);
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-accuracy.is-good{background:var(--gps-in-bg);color:var(--gps-in)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-accuracy.is-fair{background:var(--gps-fair-bg);color:var(--gps-fair)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-accuracy.is-poor{background:var(--gps-poor-bg);color:var(--gps-poor)}
+
+/* Panels and records */
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-panel{
+ max-width:none;margin:0 0 16px;padding:20px;
+ border:1px solid var(--gps-line);border-radius:14px;background:var(--gps-surface);box-shadow:none;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-panel-head{border-bottom-color:var(--gps-line)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-panel-head h4{
+ margin:0 0 4px;color:var(--gps-ink);font-size:17px;font-weight:700;letter-spacing:-.01em;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-panel-head p{margin:0;color:var(--gps-muted);font-size:13px}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-records li{
+ padding:12px 8px;border-bottom-color:var(--gps-line);border-radius:10px;font-size:13px;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-records li:hover{background:var(--gps-hover)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-record-pin{
+ flex:none;width:12px;height:12px;border-radius:50%;font-size:0;
+ background:var(--gps-in);box-shadow:0 0 0 4px var(--gps-in-bg);
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-record-pin.is-out{
+ background:var(--gps-out);box-shadow:0 0 0 4px var(--gps-out-bg);
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-record-person strong,
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-record-fix>span{color:var(--gps-ink);font-weight:600}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command li[data-kind="in"] .tt-gps-record-fix>span{color:var(--gps-in)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command li[data-kind="out"] .tt-gps-record-fix>span{color:var(--gps-out)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-record-person small,
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-record-fix small{color:var(--gps-soft)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-record-link{
+ padding:6px 12px;border:1px solid var(--gps-line);border-radius:10px;
+ background:var(--gps-surface);color:var(--gps-accent);font-weight:600;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-record-link:hover{background:var(--gps-selected)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-kpis{
+ max-width:none;gap:14px;margin:0 0 16px;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-kpis .tt-gps-kpi{
+ min-width:130px;padding:16px 18px;
+ border:1px solid var(--gps-line);border-radius:14px;background:var(--gps-surface);box-shadow:none;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-kpis .tt-gps-kpi span{
+ color:var(--gps-muted);font-weight:600;letter-spacing:.03em;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-kpis .tt-gps-kpi strong{
+ color:var(--gps-ink);font-size:clamp(18px,2vw,26px);font-variant-numeric:tabular-nums;
+}
+/* Geofence comparison: inside radius green, outside radius amber. */
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-compare-controls~.tt-gps-kpis .tt-gps-kpi:nth-child(1) strong{color:var(--gps-in)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-compare-controls~.tt-gps-kpis .tt-gps-kpi:nth-child(2) strong{color:var(--gps-fair)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-bar :is(span,strong){color:var(--gps-ink)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-bars progress{accent-color:var(--gps-accent)}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command :is(.tt-gps-note,.tt-gps-loading,.tt-gps-empty-list){
+ max-width:none;color:var(--gps-soft);
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-privacy{
+ margin:0;padding:14px 18px;border:1px solid var(--gps-line);border-radius:14px;
+ background:var(--gps-sunken);color:var(--gps-muted);font-size:12.5px;line-height:1.6;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-error{
+ border-radius:12px;background:var(--gps-poor-bg);color:var(--gps-poor);
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command :is(button,a,input,select):focus-visible{
+ outline:3px solid var(--gps-accent);outline-offset:2px;
+}
+#app .aps-board-shell .tt-native .tt-gps.tt-gps-command button:disabled{
  opacity:.55;cursor:not-allowed;
 }
 @media(max-width:1100px){
- #app .aps-board-shell .tt-native .tt-gps-command .tt-gps-heading.tt-gps-command-hero{
-  grid-template-columns:1fr;min-height:0;
- }
- #app .aps-board-shell .tt-native .tt-gps-command .tt-gps-hero-content{
-  min-height:175px;
- }
- #app .aps-board-shell .tt-native .tt-gps-command .tt-gps-hero-telemetry{
-  min-height:0;
- }
+ #app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:720px){
- #app .aps-board-shell .tt-native .tt-gps.tt-gps-command{
-  padding:12px;
- }
- #app .aps-board-shell .tt-native .tt-gps-command .tt-gps-heading.tt-gps-command-hero{
-  border-radius:16px;padding:22px 18px;gap:20px;
- }
- #app .aps-board-shell .tt-native .tt-gps-command .tt-gps-command-hero h3{
-  font-size:clamp(27px,6.5vw,37px);
- }
- #app .aps-board-shell .tt-native .tt-gps-command .tt-gps-controls{
-  padding:14px;
- }
- #app .aps-board-shell .tt-native .tt-gps-command .tt-gps-tabs{
-  padding:7px;
- }
- #app .aps-board-shell .tt-native .tt-gps-command .tt-gps-tab{
-  padding:10px 13px;
- }
- #app .aps-board-shell .tt-native .tt-gps-command .tt-gps-panel{
-  padding:17px;
- }
+ #app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-stats{gap:10px}
+ #app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-stat{padding:14px 16px}
+ #app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-controls{padding:14px}
+ #app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-tabs{flex-wrap:nowrap;overflow-x:auto}
+ #app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-tab{padding:8px 12px;flex:none}
+ #app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-panel{padding:16px}
+ #app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-legend span:last-child{margin-left:0}
 }
 @media(max-width:400px){
- #app .aps-board-shell .tt-native .tt-gps-command .tt-gps-telemetry-grid strong{
-  font-size:14px;
- }
- #app .aps-board-shell .tt-native .tt-gps-command .tt-gps-telemetry-grid span{
-  font-size:8px;
- }
- #app .aps-board-shell .tt-native .tt-gps-command .tt-gps-telemetry-grid>div{
-  padding:10px 4px;
- }
- #app .aps-board-shell .tt-native .tt-gps-command .tt-gps-panel{
-  padding:13px;
- }
+ #app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-stats{grid-template-columns:1fr}
+ #app .aps-board-shell .tt-native .tt-gps.tt-gps-command .tt-gps-panel{padding:13px}
 }
 @media(prefers-reduced-motion:reduce){
  #app .aps-board-shell .tt-native .tt-gps-command,
- #app .aps-board-shell .tt-native .tt-gps-command *{
+ #app .aps-board-shell .tt-native .tt-gps.tt-gps-command *{
   animation:none!important;transition:none!important;
  }
 }
 @media(prefers-contrast:more){
- #app .aps-board-shell .tt-native .tt-gps-command .tt-gps-command-hero{
-  border-color:#dcefff;
- }
- #app .aps-board-shell .tt-native .tt-gps-command :is(.tt-gps-panel,.tt-gps-map-shell,.tt-gps-kpis .tt-gps-kpi){
-  border-color:#7588af;
+ #app .aps-board-shell .tt-native .tt-gps.tt-gps-command :is(.tt-gps-panel,.tt-gps-map-shell,.tt-gps-stat,.tt-gps-tabs,.tt-gps-controls,.tt-gps-kpis .tt-gps-kpi){
+  border-color:#6e6a85;
  }
 }
 
@@ -32027,7 +31982,7 @@ body{background:var(--sm-bg);color:var(--sm-ink)}
   .fm1-app
   .tt-gps-command
   .tt-gps-note {
-  color: #566477;
+  color: var(--gps-muted, #566477);
 }
 
 /* Team Directory filter labels, summary captions and empty states meet AA contrast. */

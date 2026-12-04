@@ -17,7 +17,8 @@ const renderer = app.slice(start, end);
 // CP-SHELL-02 (2026-12-04): baseline re-approved by the product owner for the
 // dashboard redesign (search, applications grid, all-board search results).
 const approvedBaselineRendererHash =
-  "828bb8b1b68bd9a5a5f11955b1080e12a88365905872f8629cbddf0502674038";
+  // CP-SHELL-04 (2026-12-04): owner-approved centred "Welcome to APSYNTRA CRM" hero.
+  "1118a368d84f347c41677e993ee52c048371204a4306d0198c7a4a06995c3bcd";
 
 test("Overview renderer exactly matches the approved original UI baseline", () => {
   assert.ok(start >= 0 && end > start);
@@ -25,7 +26,11 @@ test("Overview renderer exactly matches the approved original UI baseline", () =
   assert.equal(hash, approvedBaselineRendererHash);
   assert.ok(renderer.includes('return `\<div class="aps-overview">'));
   assert.match(renderer, /class="overview-hero-art"/);
-  assert.match(renderer, /class="overview-wave"/);
+  assert.doesNotMatch(renderer, /overview-wave|👋/);
+  assert.match(
+    renderer,
+    /Welcome to APSYNTRA CRM, `\+e\(name\(\)\.split\(' '\)\[0\]\)\+`!/,
+  );
   assert.doesNotMatch(
     renderer,
     /overview-dashboard|overview-metrics-section|overview-board-list/,

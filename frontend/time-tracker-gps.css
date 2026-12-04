@@ -53,7 +53,7 @@
 .tt-gps-legend{display:flex;align-items:center;flex-wrap:wrap;gap:16px;max-width:1500px;margin:11px auto 18px;color:#7b7773;font-size:11px}
 .tt-gps-legend span{display:inline-flex;align-items:center;gap:6px}
 .tt-gps-legend i{display:inline-block;width:8px;height:8px;border-radius:50%}
-.tt-gps-legend-in{background:#f15c2a}.tt-gps-legend-out{background:#2879be}
+.tt-gps-legend-in{background:#16976b}.tt-gps-legend-out{background:#3b6fd8}
 .tt-gps-legend span:last-child{margin-left:auto;color:#92908c}
 .tt-gps-panel{max-width:1500px;margin:0 auto 15px;background:#fff;border:1px solid #e5e1dc;border-radius:9px;padding:19px;min-width:0}
 .tt-gps-panel-head{display:flex;align-items:start;justify-content:space-between;gap:14px;border-bottom:1px solid #f0eeec;padding-bottom:14px;margin-bottom:10px}
@@ -62,7 +62,7 @@
 .tt-gps-records{list-style:none;margin:0;padding:0;display:grid}
 .tt-gps-records li{display:flex;align-items:center;gap:13px;flex-wrap:wrap;padding:13px 4px;border-bottom:1px solid #f1eeeb;min-width:0;font-size:12px}
 .tt-gps-records li:last-child{border-bottom:0}
-.tt-gps-record-pin{font-size:17px;color:#e75b2c}
+.tt-gps-record-pin{font-size:17px;color:#16976b}
 .tt-gps-record-person{flex:1 1 155px;min-width:0}
 .tt-gps-record-person strong,.tt-gps-record-person small,.tt-gps-record-fix span,.tt-gps-record-fix small{display:block;overflow-wrap:anywhere}
 .tt-gps-record-person strong{color:#34312f}.tt-gps-record-person small,.tt-gps-record-fix small{color:#8b8580;margin-top:4px;font-size:11px}
