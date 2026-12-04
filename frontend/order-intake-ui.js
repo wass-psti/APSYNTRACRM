@@ -1,3 +1,4 @@
+import {oiIcon} from './order-intake-icons.js';
 import {orderTablePage,orderPageSize} from './order-intake-search.js';
 import {bulkToolbar,bulkResults} from './order-intake-bulk-ui.js';
 import { orderIntakeHref } from './order-intake-route.js';
@@ -46,7 +47,7 @@ const filterKeys=['year','q','status','from','to','company','industry','currency
 const filterLabels={year:'Fiscal year',q:'Search',status:'Status',from:'Received from',to:'Received to',company:'Company',industry:'Industry',currency:'Currency',manager:'Account manager',kind:'Record type',minAmount:'Minimum amount',maxAmount:'Maximum amount',sort:'Sort'};
 function activeFilterChips(route){
  const f=route.filters;
- const chips=filterKeys.filter(key=>f[key]).map(key=>'<span class="oi-filter-chip">'+esc(filterLabels[key])+': '+show(f[key])+'<a href="'+esc(orderIntakeHref(route.section,{...f,[key]:''}))+'" aria-label="Remove '+esc(filterLabels[key])+' filter">×</a></span>').join('');
+ const chips=filterKeys.filter(key=>f[key]).map(key=>'<span class="oi-filter-chip">'+esc(filterLabels[key])+': '+show(f[key])+'<a href="'+esc(orderIntakeHref(route.section,{...f,[key]:''}))+'" aria-label="Remove '+esc(filterLabels[key])+' filter">'+oiIcon('x',14)+'</a></span>').join('');
  return chips?'<div class="oi-active-filters"><span>Active filters</span>'+chips+'<a class="oi-clear-filters" href="'+esc(orderIntakeHref(route.section))+'">Clear all</a></div>':'';
 }
 function filterForm(rows,route){
@@ -62,17 +63,17 @@ function filterForm(rows,route){
  const currencies=values('currency').concat(rows.some(row=>history(row)&&!row.currency)?['Unknown currency']:[]);
  const dashboard=route.section==='dashboard';
  if(route.section==='search'){
-  const group=(label,content,open=false)=>'<details class="oi-search-filter-group"'+(open?' open':'')+'><summary>'+label+'</summary><div>'+content+'</div></details>';
+  const group=(label,content,open=false)=>'<details class="oi-search-filter-group"'+(open?' open':'')+'><summary>'+oiIcon(({Search:'search',Status:'activity','Date Range':'clipboard-list',Amount:'wallet',Advanced:'sliders-horizontal'})[label],16)+label+'</summary><div>'+content+'</div></details>';
   const selected=String(f.status||'').split(',');
   const statuses=[...new Set([...ORDER_INTAKE_STATUSES,...values('status'),...selected].filter(Boolean))];
   const statusOptions='<div class="oi-status-options">'+statuses.map(status=>'<label><input type="checkbox" name="status" value="'+esc(status)+'"'+(selected.includes(status)?' checked':'')+'> '+esc(status)+'</label>').join('')+'</div>';
   const sort=field('Sort','sort','<select name="sort">'+[['received-desc','Newest received'],['received-asc','Oldest received'],['po-asc','PO number'],['amount-desc','Amount (high to low)']].map(([value,label])=>'<option value="'+value+'"'+(f.sort===value?' selected':'')+'>'+label+'</option>').join('')+'</select>');
-  return '<form id="oi-filter-form" class="oi-filter-form oi-search-filters"><header><strong>Filters</strong><a class="oi-reset-filters" href="'+esc(orderIntakeHref(route.section))+'">Clear</a></header>'+
+  return '<form id="oi-filter-form" class="oi-filter-form oi-search-filters"><header><strong>'+oiIcon('filter',16)+'Filters</strong><a class="oi-reset-filters" href="'+esc(orderIntakeHref(route.section))+'">Clear</a></header>'+
    group('Search',input('PO number or client','q','search','Search by PO number…'),true)+group('Status',statusOptions,true)+
    group('Date Range',dateInput('From','from')+dateInput('To','to'),true)+
    group('Amount',input('Minimum PO amount','minAmount','text','0.00')+input('Maximum PO amount','maxAmount','text','0.00')+'<p class="oi-filter-help">Amounts use their original currency.</p>',Boolean(f.minAmount||f.maxAmount))+
    group('Advanced',select('Fiscal year','year',years)+select('Company','company',companies)+select('Industry','industry',industries)+select('Currency','currency',currencies)+select('Account manager','manager',managers)+select('Record type','kind',['native','legacy'])+sort,Boolean(f.year||f.company||f.industry||f.currency||f.manager||f.kind||f.sort))+
-   '<button type="submit" class="primary oi-apply-filters">Apply Filters</button></form>'+activeFilterChips(route);
+   '<button type="submit" class="primary oi-apply-filters">'+oiIcon('filter')+'Apply Filters</button></form>'+activeFilterChips(route);
  }
  const workflow=route.section==='workflow';
  const quick=dashboard
@@ -82,7 +83,7 @@ function filterForm(rows,route){
     (workflow?select('Company','company',companies)+select('Account manager','manager',managers):
      select('Status','status',ORDER_INTAKE_STATUSES)+select('Company','company',companies));
  const advanced=dashboard?'':(
-  '<details class="oi-more-filters"><summary>More filters</summary><div class="oi-advanced-filter-grid">'+
+  '<details class="oi-more-filters"><summary>'+oiIcon('sliders-horizontal',16)+'More filters</summary><div class="oi-advanced-filter-grid">'+
   dateInput('Received from','from')+dateInput('Received to','to')+
   (workflow?select('Status','status',ORDER_INTAKE_STATUSES):'')+
   select('Industry','industry',industries)+select('Currency','currency',currencies)+
@@ -98,17 +99,17 @@ function filterForm(rows,route){
  const advancedKeys=dashboard?[]:['from','to','industry','currency','kind','minAmount','maxAmount','sort'].concat(workflow?['status']:['manager']);
  const hidden=filterKeys.filter(key=>!quickKeys.includes(key)&&!advancedKeys.includes(key)).map(key=>'<input type="hidden" name="'+key+'" value="'+esc(f[key])+'">').join('');
  return '<form id="oi-filter-form" class="oi-filter-form '+(dashboard?'oi-dashboard-filters':'')+'"><div class="oi-filter-main">'+quick+
-  '<button type="submit" class="primary oi-apply-filters">Apply</button><a class="oi-reset-filters" href="'+esc(orderIntakeHref(route.section))+'">Reset</a></div>'+
+  '<button type="submit" class="primary oi-apply-filters">'+oiIcon('filter')+'Apply</button><a class="oi-reset-filters" href="'+esc(orderIntakeHref(route.section))+'">Reset</a></div>'+
   advanced+hidden+'</form>'+activeFilterChips(route);
 }
 function rowActions(row,href,compact,disabled){
- const button=(action,label,icon)=>'<button type="button" data-action="oi-'+action+'" data-oi-action="'+action+'" data-oi-id="'+esc(row.id)+'" aria-label="'+esc(label+' '+row.po_number)+'" title="'+esc(label)+'"'+(disabled?' disabled':'')+'><span aria-hidden="true">'+icon+'</span>'+(compact?'':esc(label))+'</button>';
- const actions=((nativeEditable(row)||historicalEditable(row))?button('row-edit','Edit','✎'):'')+button('row-confirmation','Create Confirmation','▤');
- const details='<a href="'+esc(href)+'" aria-label="View '+esc(row.po_number)+' details">'+(compact?'›':'View details')+'</a>';
- return compact?'<div class="oi-inline-actions">'+actions+details+'</div>':'<details class="board-card-actions oi-row-menu"><summary aria-label="Actions for '+esc(row.po_number)+'">⋮</summary><div class="board-card-actions-list oi-row-menu-list">'+actions+details+'</div></details>';
+ const button=(action,label,icon)=>'<button type="button" data-action="oi-'+action+'" data-oi-action="'+action+'" data-oi-id="'+esc(row.id)+'" aria-label="'+esc(label+' '+row.po_number)+'" title="'+esc(label)+'"'+(disabled?' disabled':'')+'>'+oiIcon(icon,18,!compact)+(compact?'':esc(label))+'</button>';
+ const actions=((nativeEditable(row)||historicalEditable(row))?button('row-edit','Edit','pencil'):'')+button('row-confirmation','Create Confirmation','file-text');
+ const details='<a href="'+esc(href)+'" aria-label="View '+esc(row.po_number)+' details">'+(oiIcon('chevron-right',18,!compact)+(compact?'':'View details'))+'</a>';
+ return compact?'<div class="oi-inline-actions">'+actions+details+'</div>':'<details class="board-card-actions oi-row-menu"><summary aria-label="Actions for '+esc(row.po_number)+'">'+oiIcon('ellipsis-vertical',18,true)+'</summary><div class="board-card-actions-list oi-row-menu-list">'+actions+details+'</div></details>';
 }
 function orderTable(rows,route,selection=null,disabled=false){
- if(!rows.length)return '<div class="oi-empty-state"><strong>No matching orders</strong><p>Try adjusting the search or filters.</p></div>';
+ if(!rows.length)return '<div class="oi-empty-state">'+oiIcon('search',26)+'<strong>No matching orders</strong><p>Try adjusting the search or filters.</p></div>';
  const compact=route.section==='search';
  const labels=compact?['PO number','Status','Amount','Company','Date received','Delivery date','Actions']:['PO number','Client name','Currency','Status','PO amount','Gross profit','Industry','Company','Account manager','Date received','Delivery date','Actions'];
  return '<div class="oi-table-scroll" tabindex="0" aria-label="Purchase orders"><table class="oi-orders-table'+(compact?' oi-search-table':'')+'"><thead><tr>'+
@@ -144,9 +145,9 @@ function workflow(rows,route){
  const extra=projected.workflow.filter(stage=>!known.has(stage.status)).map(stage=>({label:stage.status,statuses:[stage.status]}));
  const phases=ORDER_INTAKE_STATUSES.map(status=>({label:status,statuses:[status]})).concat(extra);
  const active=rows.filter(row=>row.archived!==true&&known.has(row.status)&&!['Collected','Closed','Cancelled'].includes(row.status));
- const metric=(label,value,note)=>'<article class="oi-metric-card"><div>'+label+'</div><strong>'+value+'</strong><small>'+note+'</small></article>';
- const metrics='<div class="oi-metrics oi-workflow-metrics">'+metric('Total orders',rows.length,'Matching loaded orders')+metric('Pipeline value',workflowValue(active),'Native and reported historical values; currencies separate')+metric('In transit',(byStatus.get('In Transit')||[]).length,'Current status')+metric('Delayed',(byStatus.get('Delayed')||[]).length,'Current status')+'</div>';
- return '<section class="oi-panel oi-workflow-panel"><header class="oi-section-heading"><div><h2>Order Workflow Pipeline</h2><p>Drag and drop orders between columns to update status</p></div><button type="button" class="secondary" data-oi-action="refresh">↻ Refresh</button></header>'+metrics+'<div class="oi-workflow-board" aria-label="Purchase order workflow">'+phases.map(phase=>{
+ const metric=(label,value,note,icon)=>'<article class="oi-metric-card"><div><span>'+label+'</span><span class="oi-metric-icon" aria-hidden="true">'+oiIcon(icon,20)+'</span></div><strong>'+value+'</strong><small>'+note+'</small></article>';
+ const metrics='<div class="oi-metrics oi-workflow-metrics">'+metric('Total orders',rows.length,'Matching loaded orders','clipboard-list')+metric('Pipeline value',workflowValue(active),'Native and reported historical values; currencies separate','wallet')+metric('In transit',(byStatus.get('In Transit')||[]).length,'Current status','truck')+metric('Delayed',(byStatus.get('Delayed')||[]).length,'Current status','triangle-alert')+'</div>';
+ return '<section class="oi-panel oi-workflow-panel"><header class="oi-section-heading"><div><h2>Order Workflow Pipeline</h2><p>Drag and drop orders between columns to update status</p></div><button type="button" class="secondary" data-oi-action="refresh">'+oiIcon('refresh-cw')+'Refresh</button></header>'+metrics+'<div class="oi-workflow-board" aria-label="Purchase order workflow">'+phases.map(phase=>{
   const orders=phase.statuses.flatMap(status=>byStatus.get(status)||[]);
   return '<section class="oi-workflow-stage"><header><h2>'+esc(phase.label)+'</h2><strong>'+orders.length+'</strong></header>'+
    (phase.statuses.map(status=>{
@@ -158,7 +159,7 @@ function workflow(rows,route){
        '<div class="oi-card-heading"><a href="'+esc(href)+'">'+show(row.po_number)+'</a><span class="oi-industry-chip">'+show(row.industry)+'</span></div>'+
        '<p>'+show(row.company)+'</p><div class="oi-card-finance"><span>Amount</span><strong>'+money(row.po_amount,row.currency)+'</strong><span>Profit</span><strong class="oi-profit-cell">'+money(row.gross_profit,row.currency)+'</strong></div><div class="oi-card-meta"><span>Due '+formatDate(row.delivery_date)+'</span><span>'+person(row.account_manager)+'</span></div>'+
        lifecycleControls(row,{card:true})+'</article>';
-     }).join('')||'<div class="oi-empty-state oi-empty-lane"><span aria-hidden="true">＋</span><strong>No orders</strong><p>Drag orders here</p></div>')+'</section>';
+     }).join('')||'<div class="oi-empty-state oi-empty-lane"><span aria-hidden="true">'+oiIcon('plus',22)+'</span><strong>No orders</strong><p>Drag orders here</p></div>')+'</section>';
    }).join(''))+'</section>';
  }).join('')+'</div></section>';
 }
@@ -168,15 +169,15 @@ function detailProgress(row){
  if(row.status==='Cancelled')return '<p class="oi-cancelled-note">This purchase order is cancelled.</p>';
  if(phaseIndex<0)return '<p class="oi-cancelled-note">Workflow progress is unavailable for this status.</p>';
  const current=phaseIndex>=4?4:phaseIndex;
- return '<ol class="oi-progress">'+steps.map((step,index)=>'<li class="'+(index<current?'is-complete':index===current?'is-current':'')+'"><span>'+(index<current?'✓':index+1)+'</span><small>'+step+'</small></li>').join('')+'</ol>';
+ return '<ol class="oi-progress">'+steps.map((step,index)=>'<li class="'+(index<current?'is-complete':index===current?'is-current':'')+'"><span>'+(index<current?oiIcon('check',14):index+1)+'</span><small>'+step+'</small></li>').join('')+'</ol>';
 }
 function detail(record,route){
  if(!route.recordId)return '';
  const closeHref=orderIntakeHref(route.section,route.filters);
- if(record?.busy)return '<div class="oi-drawer-backdrop" aria-hidden="true"></div><aside class="oi-drawer" role="dialog" aria-modal="true" aria-label="Purchase order details"><p role="status">Loading order…</p></aside>';
- if(record?.error)return '<div class="oi-drawer-backdrop" aria-hidden="true"></div><aside class="oi-drawer" role="dialog" aria-modal="true" aria-label="Purchase order details"><a class="oi-drawer-close" href="'+esc(closeHref)+'" aria-label="Close details">×</a><p role="alert">'+esc(record.error)+'</p></aside>';
+ if(record?.busy)return '<div class="oi-drawer-backdrop" aria-hidden="true"></div><aside class="oi-drawer" role="dialog" aria-modal="true" aria-label="Purchase order details"><p role="status">'+oiIcon('refresh-cw')+'Loading order…</p></aside>';
+ if(record?.error)return '<div class="oi-drawer-backdrop" aria-hidden="true"></div><aside class="oi-drawer" role="dialog" aria-modal="true" aria-label="Purchase order details"><a class="oi-drawer-close" href="'+esc(closeHref)+'" aria-label="Close details">'+oiIcon('x')+'</a><p role="alert">'+esc(record.error)+'</p></aside>';
  const row=record?.row;
- if(!row)return '<div class="oi-drawer-backdrop" aria-hidden="true"></div><aside class="oi-drawer" role="dialog" aria-modal="true" aria-label="Purchase order details"><a class="oi-drawer-close" href="'+esc(closeHref)+'" aria-label="Close details">×</a><p>Order unavailable.</p></aside>';
+ if(!row)return '<div class="oi-drawer-backdrop" aria-hidden="true"></div><aside class="oi-drawer" role="dialog" aria-modal="true" aria-label="Purchase order details"><a class="oi-drawer-close" href="'+esc(closeHref)+'" aria-label="Close details">'+oiIcon('x')+'</a><p>'+oiIcon('triangle-alert')+'Order unavailable.</p></aside>';
  const financials=[
   ['PO amount · VAT-inclusive',money(row.po_amount,row.currency),'primary'],
   ['VAT-exclusive',money(row.vat_exclusive_amount,row.currency),''],
@@ -191,19 +192,19 @@ function detail(record,route){
   ['Received',formatDate(row.date_received)],['Delivery',formatDate(row.delivery_date)]
  ];
  return '<div class="oi-drawer-backdrop" aria-hidden="true"></div><aside class="oi-drawer" role="dialog" aria-modal="true" aria-label="Purchase order '+esc(row.po_number)+' details">'+
-  '<header class="oi-drawer-header"><div><span class="oi-eyebrow">Purchase order</span><div class="oi-drawer-title"><h2>'+show(row.po_number)+'</h2>'+statusPill(row.status)+'</div><p>'+show(row.client_name||row.historical_client_name)+'</p></div><a class="oi-drawer-close" href="'+esc(closeHref)+'" aria-label="Close details">×</a></header>'+
-  '<div class="oi-drawer-actions">'+((nativeEditable(row)||historicalEditable(row))?'<button type="button" class="secondary" data-oi-action="edit">Edit</button>':'')+
-   '<button type="button" class="secondary" data-oi-action="confirmation">↓ PO confirmation PDF</button>'+lifecycleControls(row)+'</div>'+
+  '<header class="oi-drawer-header"><div><span class="oi-eyebrow">Purchase order</span><div class="oi-drawer-title"><h2>'+show(row.po_number)+'</h2>'+statusPill(row.status)+'</div><p>'+show(row.client_name||row.historical_client_name)+'</p></div><a class="oi-drawer-close" href="'+esc(closeHref)+'" aria-label="Close details">'+oiIcon('x')+'</a></header>'+
+  '<div class="oi-drawer-actions">'+((nativeEditable(row)||historicalEditable(row))?'<button type="button" class="secondary" data-oi-action="edit">'+oiIcon('pencil')+'Edit</button>':'')+
+   '<button type="button" class="secondary" data-oi-action="confirmation">'+oiIcon('download')+'PO confirmation PDF</button>'+lifecycleControls(row)+'</div>'+
   (history(row)?'<p class="oi-history-notice">Historical record. Original source values are retained separately from operational corrections; reported VAT, profit and currency may be unknown.</p>':'')+
-  '<section class="oi-drawer-section"><header><h3>Progress</h3><span>Current status: '+show(row.status)+'</span></header>'+detailProgress(row)+'</section>'+
-  '<section class="oi-drawer-section"><h3>Financials</h3><div class="oi-detail-financials">'+financials.map(([label,value,kind])=>'<article class="'+kind+'"><small>'+esc(label)+'</small><strong>'+value+'</strong></article>').join('')+'</div></section>'+
-  '<section class="oi-drawer-section"><h3>Details</h3><dl class="oi-detail-grid">'+details.map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+show(value)+'</dd></div>').join('')+'</dl>'+
+  '<section class="oi-drawer-section"><header><h3>'+oiIcon('activity')+'Progress</h3><span>Current status: '+show(row.status)+'</span></header>'+detailProgress(row)+'</section>'+
+  '<section class="oi-drawer-section"><h3>'+oiIcon('wallet')+'Financials</h3><div class="oi-detail-financials">'+financials.map(([label,value,kind])=>'<article class="'+kind+'"><small>'+esc(label)+'</small><strong>'+value+'</strong></article>').join('')+'</div></section>'+
+  '<section class="oi-drawer-section"><h3>'+oiIcon('clipboard-list')+'Details</h3><dl class="oi-detail-grid">'+details.map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+show(value)+'</dd></div>').join('')+'</dl>'+
    (row.notes?'<div class="oi-detail-notes"><small>Notes</small><p>'+show(row.notes)+'</p></div>':'')+
   '</section>'+
-  (Number.isSafeInteger(row.revision)?'<section class="oi-drawer-section"><header><h3>Notifications</h3></header><button type="button" class="secondary" data-oi-action="recipient" data-oi-id="'+esc(row.id)+'">Notification recipient</button></section>':'')+
+  (Number.isSafeInteger(row.revision)?'<section class="oi-drawer-section"><header><h3>'+oiIcon('bell')+'Notifications</h3></header><button type="button" class="secondary" data-oi-action="recipient" data-oi-id="'+esc(row.id)+'">'+oiIcon('users')+'Notification recipient</button></section>':'')+
   renderOrderActivity(record.activity)+'</aside>';
 }
-const navItems=[['dashboard','Dashboard','▥'],['workflow','Workflow','▦'],['search','Search','⌕'],['all-orders','All Orders','☷'],['archived','Archived','▤']];
+const navItems=[['dashboard','Dashboard','layout-dashboard'],['workflow','Workflow','columns-3'],['search','Search','search'],['all-orders','All Orders','clipboard-list'],['archived','Archived','archive']];
 export function renderOrderIntake({route,snapshot,record=null,tableState=null}){
  const rows=snapshot?.rows||[];
  const filtered=filterOrderIntakeRows(rows,route.filters);
@@ -218,18 +219,18 @@ export function renderOrderIntake({route,snapshot,record=null,tableState=null}){
   else{
    const selected=tableState?.selected||null;
    const toolbar=tableState?bulkToolbar({selected:selected.size,total:filtered.length,page:page?.page??0,pages:page?.pages??1,ready,busy:tableState.busy,archived:route.section==='archived'}):'';
-   content='<section class="oi-orders-card"><div class="oi-orders-card-heading"><div><h2>'+(route.section==='archived'?'Archived orders':route.section==='search'?'Search Results':'All Orders')+'</h2><p>'+ (page&&route.section==='all-orders'?'Showing '+(page.total?page.page*orderPageSize(route.section)+1:0)+'–'+Math.min((page.page+1)*orderPageSize(route.section),page.total)+' of '+page.total+' orders':filtered.length+' matching records')+'</p></div><div class="oi-record-tabs"><a href="'+esc(orderIntakeHref('all-orders',route.filters))+'"'+(route.section!=='archived'?' aria-current="page"':'')+'>Active</a><a href="'+esc(orderIntakeHref('archived',route.filters))+'"'+(route.section==='archived'?' aria-current="page"':'')+'>Archived</a></div></div>'+toolbar+
+   content='<section class="oi-orders-card"><div class="oi-orders-card-heading"><div><h2>'+(route.section==='archived'?'Archived orders':route.section==='search'?'Search Results':'All Orders')+'</h2><p>'+ (page&&route.section==='all-orders'?'Showing '+(page.total?page.page*orderPageSize(route.section)+1:0)+'–'+Math.min((page.page+1)*orderPageSize(route.section),page.total)+' of '+page.total+' orders':filtered.length+' matching records')+'</p></div><div class="oi-record-tabs"><a href="'+esc(orderIntakeHref('all-orders',route.filters))+'"'+(route.section!=='archived'?' aria-current="page"':'')+'>'+oiIcon('clipboard-list',16)+'Active</a><a href="'+esc(orderIntakeHref('archived',route.filters))+'"'+(route.section==='archived'?' aria-current="page"':'')+'>'+oiIcon('archive',16)+'Archived</a></div></div>'+toolbar+
     orderTable(page?page.rows:filtered,route,selected,!ready)+
     '</section>';
   }
  }catch(error){content='<p role="alert">'+esc(error.message)+'</p>';}
  const sectionTitle=navItems.find(([section])=>section===route.section)?.[1]||'Dashboard';
- const nav=navItems.map(([section,label,icon])=>'<a href="'+esc(orderIntakeHref(section,route.filters))+'"'+((section===route.section)?' aria-current="page"':'')+'><span aria-hidden="true">'+icon+'</span>'+label+'</a>').join('');
+ const nav=navItems.map(([section,label,icon])=>'<a href="'+esc(orderIntakeHref(section,route.filters))+'"'+((section===route.section)?' aria-current="page"':'')+'>'+oiIcon(icon)+label+'</a>').join('');
  const countMessage=(snapshot?.busy?'Refreshing orders… ':'')+filtered.length+' matching of '+rows.length+' loaded orders. '+(partial?'Partial or unconfirmed results; totals cover loaded records only.':'All available pages loaded; refresh for current records.');
- return '<section class="oi-app" aria-label="Order Intake"><nav class="oi-tabs" aria-label="Order Intake views">'+nav+'</nav><header class="oi-header"><div class="oi-brand"><span class="oi-brand-icon" aria-hidden="true">ϟ</span><div><h1>Order Intake</h1><p>Sales Operations Intelligence · '+esc(sectionTitle)+'</p></div></div><div class="oi-header-actions"><button class="secondary" type="button" data-oi-action="inbox">Notifications</button><button class="secondary oi-refresh-button" type="button" data-oi-action="refresh"'+(snapshot?.busy?' disabled':'')+'>↻ <span>Refresh</span></button><button class="primary" type="button" data-oi-action="create" aria-label="New purchase order">＋ New PO</button></div></header>'+
+ return '<section class="oi-app" aria-label="Order Intake"><nav class="oi-tabs" aria-label="Order Intake views">'+nav+'</nav><header class="oi-header"><div class="oi-brand"><span class="oi-brand-icon" aria-hidden="true">'+oiIcon('zap',26)+'</span><div><h1>Order Intake</h1><p>Sales Operations Intelligence · '+esc(sectionTitle)+'</p></div></div><div class="oi-header-actions"><button class="secondary" type="button" data-oi-action="inbox">'+oiIcon('bell')+'Notifications</button><button class="secondary oi-refresh-button" type="button" data-oi-action="refresh"'+(snapshot?.busy?' disabled':'')+'>'+oiIcon('refresh-cw')+'<span>Refresh</span></button><button class="primary" type="button" data-oi-action="create" aria-label="New purchase order">'+oiIcon('plus')+'New PO</button></div></header>'+
   '<div class="oi-view-layout'+(route.section==='search'?' oi-search-layout':'')+'"><div class="oi-view-filters">'+filterForm(rows,route)+'</div><div class="oi-view-content">'+
   '<p class="oi-count" role="status">'+esc(countMessage)+'</p>'+
-  (snapshot?.error?'<p role="alert" class="oi-error">'+esc(snapshot.error)+'</p>':'')+
+  (snapshot?.error?'<p role="alert" class="oi-error">'+oiIcon('triangle-alert')+esc(snapshot.error)+'</p>':'')+
   (isTable&&tableState?bulkResults(tableState.results):'')+content+'</div></div>'+detail(record,route)+
-  (snapshot?.hasMore&&!snapshot.busy&&!snapshot.error?'<button type="button" class="secondary oi-load-more" data-oi-action="more">Load more orders</button>':'')+'</section>';
+  (snapshot?.hasMore&&!snapshot.busy&&!snapshot.error?'<button type="button" class="secondary oi-load-more" data-oi-action="more">'+oiIcon('chevrons-down')+'Load more orders</button>':'')+'</section>';
 }

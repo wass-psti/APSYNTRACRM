@@ -1,3 +1,4 @@
+import {oiActionIcon,oiIcon} from './order-intake-icons.js';
 import {ORDER_INTAKE_STATUSES} from './order-intake-native.js';
 
 const terminal=new Set(['Closed','Cancelled']);
@@ -9,7 +10,7 @@ export function lifecycleActions(row){
 }
 export function lifecycleControls(row,{card=false}={}){
  const actions=lifecycleActions(row);
- const button=(action,label)=>'<button type="button" class="secondary" data-oi-action="'+action+'" data-oi-id="'+esc(row.id)+'">'+label+'</button>';
+ const button=(action,label)=>'<button type="button" class="secondary" data-oi-action="'+action+'" data-oi-id="'+esc(row.id)+'">'+oiActionIcon(action)+label+'</button>';
  return '<div class="oi-lifecycle-controls">'+(actions.status?button('status','Change status'):'')+
   (!card&&actions.archive?button('archive','Archive order'):'')+
   (actions.restore?button('restore','Restore order'):'')+'</div>';
@@ -51,7 +52,7 @@ export function renderOrderActivity(activity){
  if(!activity)return '';
  if(activity.error)return '<p role="alert">Activity unavailable: '+esc(activity.error)+'</p>';
  const rows=activity.rows||[];
- return '<section class="oi-panel"><h3>Order activity</h3>'+
+ return '<section class="oi-panel"><h3>'+oiIcon('activity')+'Order activity</h3>'+
   (activity.hasMore?'<p>Showing latest 50 activity entries.</p>':'')+
   (rows.length?'<ol class="oi-activity">'+rows.map(row=>'<li><strong>'+esc(row.type)+'</strong><p>'+esc(row.message)+'</p>'+(row.delivery_state==='UNRESOLVED'?'<p>Notification not routed — confirm recipient for future transitions.</p>':row.delivery_state==='INBOX_AVAILABLE'?'<p>Notification available in recipient inbox.</p>':'')+'<time>'+esc(row.created_at)+'</time></li>').join('')+'</ol>':'<p>No recorded activity.</p>')+'</section>';
 }

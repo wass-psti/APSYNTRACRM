@@ -1,9 +1,10 @@
+import {oiIcon} from './order-intake-icons.js';
 import {CONFIRMATION_CURRENCIES,CONFIRMATION_ENTITIES,CONFIRMATION_SIGNATORIES,CONFIRMATION_VAT_CLASSIFICATIONS,confirmationEntity,buildConfirmation,previewConfirmationAmounts,confirmationVatRate,confirmationCurrencyDiffers,confirmationFinancialPreview} from './order-intake-confirmation.js';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const input=(label,name,value='',type='text',readonly=false)=>'<label>'+esc(label)+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'"'+(readonly?' readonly':'')+' required></label>';
 const select=(label,name,options,selected='',disabled=false)=>'<label>'+esc(label)+'<select name="'+name+'"'+(disabled?' disabled':'')+' required><option value="">Select '+esc(label.toLowerCase())+'</option>'+options.map(([value,title])=>'<option value="'+esc(value)+'"'+(selected===value?' selected':'')+'>'+esc(title)+'</option>').join('')+'</select></label>';
 function itemRow(index){
- return '<fieldset class="oi-confirmation-item" data-oi-confirmation-item><legend>Item '+index+'</legend>'+input('Description','description')+input('Quantity','quantity','1')+input('Unit','unit','pc') +input('VAT-inclusive unit price','unitPrice','0')+'<label>Item delivery date (defaults to order delivery date)<input name="itemDeliveryDate" type="date"></label>'+'<div class="oi-line-total"><span>Total</span><output data-oi-line-total>—</output></div><button type="button" class="secondary" data-oi-remove-item>Remove item</button></fieldset>';
+ return '<fieldset class="oi-confirmation-item" data-oi-confirmation-item><legend>Item '+index+'</legend>'+input('Description','description')+input('Quantity','quantity','1')+input('Unit','unit','pc') +input('VAT-inclusive unit price','unitPrice','0')+'<label>Item delivery date (defaults to order delivery date)<input name="itemDeliveryDate" type="date"></label>'+'<div class="oi-line-total"><span>Total</span><output data-oi-line-total>—</output></div><button type="button" class="secondary" data-oi-remove-item>'+oiIcon('x')+'Remove item</button></fieldset>';
 }
 const currencySymbols={PHP:'₱',USD:'US$',EUR:'€',GBP:'£',JPY:'¥',SGD:'S$',AUD:'A$',CAD:'C$'};
 function displayAmount(value,currency){
@@ -16,20 +17,20 @@ export function confirmationFields(row){
  const entity=confirmationEntity(row),rate=confirmationVatRate(row);
  const preview=confirmationFinancialPreview(row);
  return '<div class="oi-confirmation-form"><section class="oi-confirmation-summary"><h3>'+esc(row.po_number)+' · Purchase Order Confirmation</h3><div class="oi-confirmation-metrics"><div><small>Recorded PO Amount</small><strong>'+esc(displayAmount(row.po_amount,row.currency))+'</strong></div><div><small>Currency</small><strong data-oi-document-currency>'+esc(preview.currency||'Select currency')+'</strong></div><div><small>VAT Exclusive</small><strong data-oi-vat-exclusive>'+esc(displayAmount(preview.vatExclusiveAmount,preview.currency))+'</strong></div><div><small>VAT Rate</small><strong data-oi-vat-rate>'+esc(rate)+'%</strong></div></div><p>Revision '+row.revision+' · '+esc(row.status)+'</p><p data-oi-financial-note></p></section>'+
- '<h3 class="oi-confirmation-heading">Order Details</h3><p>Document-only details do not change the order. Item prices are VAT-inclusive.</p>'+
+ '<h3 class="oi-confirmation-heading">'+oiIcon('clipboard-list')+'Order Details</h3><p>Document-only details do not change the order. Item prices are VAT-inclusive.</p>'+
  (entity?input('Issuing entity','issuingEntity',CONFIRMATION_ENTITIES.find(e=>e.id===entity).name,'text',true):select('Issuing entity','entity',CONFIRMATION_ENTITIES.map(e=>[e.id,e.name])))+
  (!entity?'<label><input type="checkbox" name="confirmEntity"> I verified the issuing legal entity against the original PO.</label>':'')+
  input('Client name','client',row.client_name||'','text',Boolean(row.client_name))+
  input('PO date','poDate',row.po_date||'','date',Boolean(row.po_date))+
  input('Delivery date','deliveryDate',row.delivery_date||'','date',Boolean(row.delivery_date))+
- '<h3 class="oi-confirmation-heading">Currency &amp; VAT</h3>'+select('Currency','currency',CONFIRMATION_CURRENCIES.map(c=>[c,c+' - '+({PHP:'Philippine Peso',USD:'US Dollar',EUR:'Euro',GBP:'British Pound',JPY:'Japanese Yen',SGD:'Singapore Dollar',AUD:'Australian Dollar',CAD:'Canadian Dollar'}[c]||c)]),row.currency||'')+
+ '<h3 class="oi-confirmation-heading">'+oiIcon('wallet')+'Currency &amp; VAT</h3>'+select('Currency','currency',CONFIRMATION_CURRENCIES.map(c=>[c,c+' - '+({PHP:'Philippine Peso',USD:'US Dollar',EUR:'Euro',GBP:'British Pound',JPY:'Japanese Yen',SGD:'Singapore Dollar',AUD:'Australian Dollar',CAD:'Canadian Dollar'}[c]||c)]),row.currency||'')+
  input('VAT rate (%)','vatRate',rate,'text',row.vat_rate!=null)+
  select('VAT classification','vatClassification',CONFIRMATION_VAT_CLASSIFICATIONS.map(value=>[value,value]),Number(rate)>0?'VATable':'')+
  '<label class="oi-confirmation-currency-check" data-oi-currency-check hidden><input type="checkbox" name="confirmCurrency" disabled> I verified the selected currency and unchanged numeric PO total against the original purchase order. No currency conversion is applied.</label>'+
  (row.record_kind==='legacy'?'<label><input name="confirmHistorical" type="checkbox"> I verified any missing historical details against the original purchase order.</label>':'')+
- '<h3 class="oi-confirmation-heading">Items &amp; Services</h3><div data-oi-confirmation-items>'+itemRow(1)+'</div><div class="oi-confirmation-subtotal"><span>Subtotal</span><output data-oi-subtotal>—</output></div><button type="button" class="secondary" data-oi-add-item>＋ Add item</button><h3 class="oi-confirmation-heading">Terms &amp; References</h3><label>Quotation reference<input name="quotation"></label>'+
+ '<h3 class="oi-confirmation-heading">'+oiIcon('list-checks')+'Items &amp; Services</h3><div data-oi-confirmation-items>'+itemRow(1)+'</div><div class="oi-confirmation-subtotal"><span>Subtotal</span><output data-oi-subtotal>—</output></div><button type="button" class="secondary" data-oi-add-item>'+oiIcon('plus')+'Add item</button><h3 class="oi-confirmation-heading">'+oiIcon('file-text')+'Terms &amp; References</h3><label>Quotation reference<input name="quotation"></label>'+
  '<label>Payment terms<textarea name="payment" required maxlength="1000" rows="2"></textarea></label><label>Warranty terms<textarea name="warranty" required maxlength="10000" rows="3"></textarea></label>'+
- '<h3 class="oi-confirmation-heading">Authorization</h3><p class="oi-signatory-notice">The selected signatory is printed as a name, not an applied signature.</p>'+select('Authorized Signatory','signatory',CONFIRMATION_SIGNATORIES.map(s=>[s,s]))+
+ '<h3 class="oi-confirmation-heading">'+oiIcon('users')+'Authorization</h3><p class="oi-signatory-notice">The selected signatory is printed as a name, not an applied signature.</p>'+select('Authorized Signatory','signatory',CONFIRMATION_SIGNATORIES.map(s=>[s,s]))+
  '<label>Signatory title / position (document only)<input name="signatoryTitle" maxlength="160"></label>'+
  '<p data-oi-confirmation-summary role="status"></p></div>';
 }

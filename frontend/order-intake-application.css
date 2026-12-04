@@ -437,3 +437,38 @@ html[data-aps-monday-theme="dark"] .oi-stage-finance strong,html[data-aps-monday
 .oi-signatory-notice { padding:12px; border:1px solid #aee5d1; border-radius:8px; background:var(--oi-soft); color:var(--oi-ink); }
 html[data-aps-monday-theme="dark"] .oi-financial-preview-line strong { color:#73dfb7; }
 @media(max-width:600px){ .oi-editor-modal { width:96vw; max-width:96vw; } .oi-confirmation-form { grid-template-columns:minmax(0,1fr); } }
+
+/* CP-OI-UI-04 — local Lucide geometry; chart SVGs and shared CRM controls are untouched. */
+svg.oi-icon {
+ display:inline-block; flex-shrink:0; vertical-align:middle; pointer-events:none;
+}
+.oi-app :is(button,a,h2,h3,strong,summary):has(>svg.oi-icon),
+.modal-backdrop[data-oi-editor] :is(button,h2,h3):has(>svg.oi-icon),
+.oi-editor-modal :is(button,h3):has(>svg.oi-icon) {
+ display:inline-flex; align-items:center; gap:7px;
+}
+.oi-app :is(h2,h3,strong):has(>svg.oi-icon),
+.oi-editor-modal h3:has(>svg.oi-icon) { max-width:100%; }
+.oi-app .oi-inline-actions :is(button,a):has(>svg.oi-icon),
+.oi-app .oi-drawer-close:has(>svg.oi-icon),
+.oi-app .oi-row-menu>summary:has(>svg.oi-icon),
+.modal-backdrop[data-oi-editor] .modal-close:has(>svg.oi-icon) {
+ display:inline-flex; align-items:center; justify-content:center; gap:0;
+}
+.oi-app .oi-tabs a:has(>svg.oi-icon) { gap:8px; }
+.oi-app .oi-filter-chip a:has(>svg.oi-icon) { gap:0; }
+.oi-app .oi-metric-icon { flex:none; }
+.oi-app .oi-empty-state>svg.oi-icon { color:var(--oi-muted); }
+.oi-app .oi-row-menu-list :is(button,a):has(>svg.oi-icon) {
+ display:flex; align-items:center; gap:8px;
+}
+.oi-app .oi-search-filter-group summary:has(>svg.oi-icon),
+.oi-app .oi-more-filters summary:has(>svg.oi-icon) {
+ display:list-item;
+}
+.oi-app :is(.oi-search-filter-group,.oi-more-filters) summary>svg.oi-icon { margin-inline:3px 6px; }
+.oi-app .oi-filter-form header>strong:has(>svg.oi-icon) { display:inline-flex; gap:6px; }
+.oi-app .oi-progress svg.oi-icon { width:14px; height:14px; }
+.oi-app .oi-header-actions button:has(>svg.oi-icon),
+.oi-app .oi-bulk-toolbar button:has(>svg.oi-icon),
+.modal-backdrop[data-oi-editor] .modal-actions button:has(>svg.oi-icon) { justify-content:center; }
