@@ -32,6 +32,7 @@ import {
   Button,
   EmptyState,
   FormField,
+  Icon,
   PageHeader,
   SectionNav,
   StatusBadge,
@@ -40,13 +41,17 @@ import {
 import "./portal.css";
 
 const PAGE_ITEMS = [
-  { id: "feed", label: "Discussion Feed", icon: "▤" },
-  { id: "toolbox", label: "Daily Toolbox", icon: "◷" },
-  { id: "departments", label: "Department Workspaces", icon: "▦" },
-  { id: "new", label: "New Thread", icon: "+" },
-  { id: "notifications", label: "Notifications", icon: "◉" },
-  { id: "reports", label: "Management Reports", icon: "▥" },
-  { id: "admin", label: "Administration", icon: "⚙" },
+  { id: "feed", label: "Discussion Feed", icon: "messages-square" },
+  { id: "toolbox", label: "Daily Toolbox", icon: "calendar-days" },
+  { id: "departments", label: "Department Workspaces", icon: "building" },
+  { id: "new", label: "New Thread", icon: "file-plus" },
+  { id: "notifications", label: "Notifications", icon: "bell" },
+  {
+    id: "reports",
+    label: "Management Reports",
+    icon: "chart-no-axes-column-increasing",
+  },
+  { id: "admin", label: "Administration", icon: "settings" },
 ];
 
 const PAGE_DESCRIPTIONS = {
@@ -73,6 +78,42 @@ function personName(id) {
 
 function formatDate(value) {
   return value ? dateInManila(value) : "—";
+}
+
+function formatDateTime(value) {
+  if (!value) return "—";
+  return new Intl.DateTimeFormat("en-PH", {
+    timeZone: "Asia/Manila",
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
+}
+
+function cardHeading(icon, label) {
+  return h(
+    "span",
+    { className: "ic-card-heading" },
+    h(Icon, { name: icon, size: 17 }),
+    h("span", null, label),
+  );
+}
+
+function timelineIcon(kind) {
+  const icons = {
+    Published: "file-plus",
+    Reply: "message-square",
+    Updated: "activity",
+    Transferred: "arrow-left-right",
+    "Closure requested": "flag",
+    Closed: "circle-check",
+    Reopened: "rotate-ccw",
+    "Reopening requested": "rotate-ccw",
+    Edited: "pencil",
+    "Reply hidden": "eye-off",
+    Pinned: "pin",
+    Unpinned: "pin-off",
+  };
+  return icons[kind] || "activity";
 }
 
 function safeLink(value) {
@@ -134,10 +175,11 @@ function Field({
       id,
       name,
       type,
-      defaultValue: value ?? "",
+      ...(onChange
+        ? { value: value ?? "", onChange }
+        : { defaultValue: value ?? "" }),
       required,
       placeholder,
-      onChange,
     }),
   );
 }
@@ -150,6 +192,8 @@ function TextAreaField({
   required = false,
   hint = "",
   rows = 4,
+  placeholder = "",
+  onChange,
 }) {
   return h(
     FormField,
@@ -157,9 +201,12 @@ function TextAreaField({
     h("textarea", {
       id,
       name,
-      defaultValue: value ?? "",
+      ...(onChange
+        ? { value: value ?? "", onChange }
+        : { defaultValue: value ?? "" }),
       required,
       rows,
+      placeholder,
     }),
   );
 }
@@ -213,6 +260,7 @@ function FormPanel({
   title,
   description,
   submitLabel,
+  submitIcon = "",
   onSubmit,
   error,
   children,
@@ -239,7 +287,12 @@ function FormPanel({
         ? h(
             "div",
             { className: "ic-form__actions" },
-            h(Button, { type: "submit", variant: "primary" }, submitLabel),
+            h(
+              Button,
+              { type: "submit", variant: "primary" },
+              submitIcon ? h(Icon, { name: submitIcon, size: 16 }) : null,
+              submitLabel,
+            ),
           )
         : null,
     ),
@@ -509,6 +562,8 @@ export function DemoPortal({ accountId = "" }) {
   const [month, setMonth] = useState(dateInManila().slice(0, 7));
   const [showAllReports, setShowAllReports] = useState(false);
   const [formErrors, setFormErrors] = useState({});
+  const [replyDrafts, setReplyDrafts] = useState({});
+  const [replyNote, setReplyNote] = useState("");
 
   useEffect(() => {
     initial.storage.save({
@@ -575,6 +630,7 @@ export function DemoPortal({ accountId = "" }) {
       ),
     );
     setTargetFocus(target);
+    setReplyNote("");
     setPage("detail");
     setMeeting(false);
   }
@@ -744,6 +800,15 @@ export function DemoPortal({ accountId = "" }) {
     setDrafts((current) => ({ ...current, [actor]: values }));
   }
 
+  function updateReplyDraftField(threadId, actorId, field, value) {
+    const key = actorId + ":" + threadId;
+    setReplyDrafts((current) => ({
+      ...current,
+      [key]: { ...(current[key] || {}), [field]: value },
+    }));
+    setReplyNote("");
+  }
+
   function handleParticipantChange(event) {
     const nextActor = event.target.value;
     setActor(nextActor);
@@ -814,7 +879,16 @@ export function DemoPortal({ accountId = "" }) {
         setSelectedId(thread.id);
         setPage("detail");
       } else if (kind === "reply") {
+        if (!selectedThread) {
+          throw new Error("Open a discussion before posting a reply.");
+        }
         replaceThread(addReply(selectedThread, values, actor), "Reply");
+        setReplyDrafts((current) => {
+          const next = { ...current };
+          delete next[actor + ":" + selectedThread.id];
+          return next;
+        });
+        setReplyNote("Reply posted in this synthetic demo session.");
       } else {
         if (!selectedThread)
           throw new Error("Open a discussion before updating it.");
@@ -869,6 +943,7 @@ export function DemoPortal({ accountId = "" }) {
         actions: h(
           Button,
           { variant: "primary", onClick: () => handleNavigation("new") },
+          h(Icon, { name: "plus", size: 16 }),
           "New thread",
         ),
       }),
@@ -1183,6 +1258,11 @@ export function DemoPortal({ accountId = "" }) {
     const thread = selectedThread;
     const closed = thread.status === "Closed";
     const resolution = thread.resolutions.at(-1);
+    const replyDraftKey = actor + ":" + thread.id;
+    const replyDraft = replyDrafts[replyDraftKey] || {};
+    const timelineEvents = [...thread.history].sort((left, right) =>
+      left.at.localeCompare(right.at),
+    );
     const duplicateOptions = threads
       .filter(
         (item) =>
@@ -1201,6 +1281,7 @@ export function DemoPortal({ accountId = "" }) {
           variant: "secondary",
           onClick: () => handleAction("follow"),
         },
+        h(Icon, { name: "bookmark", size: 15 }),
         thread.followers.includes(actor) ? "Unfollow" : "Follow",
       ),
       h(
@@ -1210,6 +1291,7 @@ export function DemoPortal({ accountId = "" }) {
           variant: "secondary",
           onClick: () => handleAction("mute"),
         },
+        h(Icon, { name: "volume-x", size: 15 }),
         thread.muted.includes(actor) ? "Unmute" : "Mute",
       ),
       h(
@@ -1219,6 +1301,7 @@ export function DemoPortal({ accountId = "" }) {
           variant: "secondary",
           onClick: () => handleAction("pin"),
         },
+        h(Icon, { name: thread.pinned ? "pin-off" : "pin", size: 15 }),
         thread.pinned ? "Unpin thread" : "Pin thread",
       ),
     ];
@@ -1231,7 +1314,8 @@ export function DemoPortal({ accountId = "" }) {
         h(
           Button,
           { variant: "ghost", onClick: () => handleNavigation("feed") },
-          "← Back to discussion feed",
+          h(Icon, { name: "arrow-left", size: 16 }),
+          "Back to discussion feed",
         ),
       ),
       h(PageHeader, {
@@ -1252,13 +1336,19 @@ export function DemoPortal({ accountId = "" }) {
         h(Badge, { tone: "neutral" }, thread.type),
         h(
           "span",
-          null,
+          { className: "ic-detail-meta__item" },
+          h(Icon, { name: "users", size: 14 }),
           "Author: " +
             personName(thread.author) +
             " · Owner: " +
             personName(thread.owner),
         ),
-        h("span", null, "Due: " + (thread.targetDate || "—")),
+        h(
+          "span",
+          { className: "ic-detail-meta__item" },
+          h(Icon, { name: "calendar-days", size: 14 }),
+          "Due: " + (thread.targetDate || "—"),
+        ),
       ),
       h(
         "p",
@@ -1284,49 +1374,43 @@ export function DemoPortal({ accountId = "" }) {
           { className: "ic-detail-main" },
           h(
             SurfaceCard,
-            { title: "Description" },
+            { title: cardHeading("file-plus", "Thread overview") },
             h(
               "div",
-              { className: "ic-detail-description" },
-              h(FormattedText, { value: thread.body }),
+              { className: "ic-thread-overview-grid" },
+              h(
+                "div",
+                { className: "ic-thread-overview-item" },
+                h("span", null, "Created"),
+                h("strong", null, formatDateTime(thread.createdAt)),
+              ),
+              h(
+                "div",
+                { className: "ic-thread-overview-item" },
+                h("span", null, "Last activity"),
+                h("strong", null, formatDateTime(thread.lastActivity)),
+              ),
+              h(
+                "div",
+                { className: "ic-thread-overview-item" },
+                h("span", null, "Assigned owner"),
+                h("strong", null, personName(thread.owner)),
+              ),
+              h(
+                "div",
+                { className: "ic-thread-overview-item" },
+                h("span", null, "Target date"),
+                h("strong", null, thread.targetDate || "Not set"),
+              ),
             ),
-            thread.revisions.length
+            thread.nextAction
               ? h(
                   "p",
-                  { className: "ic-muted-copy" },
-                  "Edited · " + thread.revisions.length + " prior revision(s)",
+                  { className: "ic-next-action ic-inline-icon" },
+                  h(Icon, { name: "flag", size: 15 }),
+                  "Next action: " + thread.nextAction,
                 )
               : null,
-            thread.attachment
-              ? h(
-                  "p",
-                  { className: "ic-muted-copy" },
-                  "Mock attachment: " + thread.attachment,
-                )
-              : null,
-            thread.related
-              ? h(
-                  Button,
-                  {
-                    variant: "ghost",
-                    onClick: () => openThread(thread.related),
-                  },
-                  "Open related discussion",
-                )
-              : null,
-            thread.mentions.length
-              ? h(
-                  "p",
-                  { className: "ic-muted-copy" },
-                  "Mentions: " + thread.mentions.map(personName).join(", "),
-                )
-              : null,
-            h(TagList, { tags: thread.tags }),
-            h(
-              "p",
-              { className: "ic-next-action" },
-              "Next action: " + (thread.nextAction || "Not set"),
-            ),
             thread.status === "Waiting for Input"
               ? h(
                   "p",
@@ -1339,6 +1423,34 @@ export function DemoPortal({ accountId = "" }) {
                     formatDate(thread.waitingSince),
                 )
               : null,
+            thread.attachment
+              ? h(
+                  "p",
+                  { className: "ic-muted-copy ic-inline-icon" },
+                  h(Icon, { name: "paperclip", size: 14 }),
+                  "Demo attachment reference: " + thread.attachment,
+                )
+              : null,
+            thread.mentions.length
+              ? h(
+                  "p",
+                  { className: "ic-muted-copy ic-inline-icon" },
+                  h(Icon, { name: "at-sign", size: 14 }),
+                  "Mentions: " + thread.mentions.map(personName).join(", "),
+                )
+              : null,
+            thread.related
+              ? h(
+                  Button,
+                  {
+                    variant: "ghost",
+                    onClick: () => openThread(thread.related),
+                  },
+                  h(Icon, { name: "arrow-up-right", size: 15 }),
+                  "Open related discussion",
+                )
+              : null,
+            h(TagList, { tags: thread.tags }),
           ),
           closed && resolution
             ? h(
@@ -1494,7 +1606,7 @@ export function DemoPortal({ accountId = "" }) {
           h(
             "details",
             { className: "ic-disclosure" },
-            h("summary", null, "Description revisions and activity history"),
+            h("summary", null, "Description revisions and resolution history"),
             h(
               SurfaceCard,
               { title: "Description revisions" },
@@ -1511,27 +1623,6 @@ export function DemoPortal({ accountId = "" }) {
                     { className: "ic-muted-copy" },
                     "No description revisions.",
                   ),
-            ),
-            h(
-              SurfaceCard,
-              { title: "Activity history" },
-              h(
-                "ol",
-                { className: "ic-history-list" },
-                thread.history.map((event) =>
-                  h(
-                    "li",
-                    { key: event.id, tabIndex: -1, "data-ic-target": event.id },
-                    h("strong", null, event.kind),
-                    h(
-                      "span",
-                      null,
-                      personName(event.actor) + " · " + formatDate(event.at),
-                    ),
-                    event.detail ? h("p", null, event.detail) : null,
-                  ),
-                ),
-              ),
             ),
             h(
               SurfaceCard,
