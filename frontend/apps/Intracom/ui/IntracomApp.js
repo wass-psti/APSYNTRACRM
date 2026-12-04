@@ -1,6 +1,52 @@
-import { createElement as h, useEffect, useRef, useState } from "react";
+import {
+  Component,
+  createElement as h,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { ErrorState, LoadingState } from "./components.js";
+import { DemoPortal } from "./DemoPortal.js";
 import "./styles/foundation.css";
+
+class PortalErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+
+  componentDidCatch(error) {
+    console.error("[INTRACOM] React portal rendering failed", error);
+  }
+
+  componentDidUpdate(previousProps) {
+    if (
+      previousProps.resetKey !== this.props.resetKey &&
+      this.state.error
+    ) {
+      this.setState({ error: null });
+    }
+  }
+
+  render() {
+    if (this.state.error) {
+      return h(ErrorState, {
+        title: "INTRACOM could not render",
+        description:
+          this.state.error.message ||
+          "The portal interface encountered an unexpected error.",
+        onRetry: this.props.onRetry,
+        retryLabel: "Retry INTRACOM",
+      });
+    }
+
+    return this.props.children;
+  }
+}
 
 export function IntracomApp({ module, mode, props, onReady }) {
   const mountRef = useRef(null);
@@ -13,18 +59,19 @@ export function IntracomApp({ module, mode, props, onReady }) {
     let mounted = null;
 
     async function start() {
-      try {
-        const mount =
-          mode === "native"
-            ? module?.mountNativeIntracom
-            : module?.mountIntracom;
+      if (mode === "demo") {
+        setStatus("ready");
+        return;
+      }
 
+      try {
+        const mount = module?.mountNativeIntracom;
         if (typeof mount !== "function") {
-          throw new Error("The INTRACOM renderer is unavailable.");
+          throw new Error("The native INTRACOM renderer is unavailable.");
         }
 
         mounted = mount(mountRef.current, props);
-        if (mode === "native") await mounted?.ready;
+        await mounted?.ready;
 
         if (disposed) return;
         setError("");
@@ -32,13 +79,9 @@ export function IntracomApp({ module, mode, props, onReady }) {
         onReady?.();
       } catch (cause) {
         if (disposed) return;
-        console.error("[INTRACOM] Renderer initialization failed", cause);
-        const message = cause?.message || "INTRACOM could not be loaded.";
-        setError(message);
+        console.error("[INTRACOM] Native renderer initialization failed", cause);
+        setError(cause?.message || "INTRACOM could not be loaded.");
         setStatus("error");
-
-        // Keep the React error interface mounted. The host owns only failures
-        // that happen before the React application can render.
         onReady?.();
       }
     }
@@ -50,6 +93,12 @@ export function IntracomApp({ module, mode, props, onReady }) {
       mounted?.dispose?.();
     };
   }, [module, mode, props, onReady, attempt]);
+
+  useEffect(() => {
+    if (mode === "demo" && status === "ready") {
+      onReady?.();
+    }
+  }, [mode, status, onReady]);
 
   function retry() {
     setError("");
@@ -76,10 +125,19 @@ export function IntracomApp({ module, mode, props, onReady }) {
           retryLabel: "Retry INTRACOM",
         })
       : null,
-    h("div", {
-      ref: mountRef,
-      className: "ic-legacy-mount",
-      "data-ic-legacy-mount": "",
-    }),
+    mode === "demo" && status === "ready"
+      ? h(
+          PortalErrorBoundary,
+          { resetKey: attempt, onRetry: retry },
+          h(DemoPortal, { accountId: props?.accountId || "" }),
+        )
+      : null,
+    mode === "native"
+      ? h("div", {
+          ref: mountRef,
+          className: "ic-native-mount",
+          "data-ic-native-mount": "",
+        })
+      : null,
   );
 }
