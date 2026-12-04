@@ -1,4 +1,5 @@
 import {projectFRTWorkflowProgress} from './frt-workflow-progress.js';
+import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
 /** FRT signed safe reads; only existing server-authorized date corrections mutate. */
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
@@ -181,11 +182,11 @@ function renderFRTExecutiveDashboard(result){
  const summary=result.summary||{},analytics=result.analytics;
  const metrics=[
   ['Requested',analytics?formatAmount(analytics.requestedTotal):'—',
-   analytics?'Total requested across active company records':'Signed aggregate data unavailable','violet','▤'],
+   analytics?'Total requested across active company records':'Signed aggregate data unavailable','violet',lucideSvgMarkup('list-checks',{size:16})],
   ['Spent',analytics?formatAmount(analytics.spentTotal):'—',
-   analytics?'Submitted liquidation totals for this company':'Signed aggregate data unavailable','teal','✓'],
-  ['Budget Utilization','—','No authoritative company budget source is present in the current FRT schema','blue','◷'],
-  ['Pending Liquidation',count(summary.pending_liquidation_count),'Verified company-scoped request count','rose','!']
+   analytics?'Submitted liquidation totals for this company':'Signed aggregate data unavailable','teal',lucideSvgMarkup('check',{size:16})],
+  ['Budget Utilization','—','No authoritative company budget source is present in the current FRT schema','blue',lucideSvgMarkup('clock',{size:16})],
+  ['Pending Liquidation',count(summary.pending_liquidation_count),'Verified company-scoped request count','rose',lucideSvgMarkup('triangle-alert',{size:16})]
  ];
  return '<section class="frt-exec-dashboard" aria-label="Executive Dashboard for '+escape(result.companyCode)+'">'+
   '<header class="frt-exec-heading"><div><span class="frt-exec-eyebrow">'+escape(result.companyCode)+' / FINANCIAL OVERVIEW</span>'+
@@ -260,13 +261,13 @@ function renderFRTIntercompanyMatrix(result){
    '<td><span class="frt-ic-risk is-'+escape(row.riskStatus.toLowerCase())+'">'+
    escape(row.riskStatus.replaceAll('_',' '))+'</span></td><td>'+settle+'</td></tr>';
  }).join(''):'<tr><td colspan="9" class="frt-ic-empty-cell">No intercompany obligations recorded. Add opening balances from verified source documents.</td></tr>';
- const writeButton=canWrite?'<button type="button" class="frt-ic-primary-action" data-action="frt-ic-new-obligation">＋ New Intercompany Entry</button>':
+ const writeButton=canWrite?'<button type="button" class="frt-ic-primary-action" data-action="frt-ic-new-obligation">'+lucideSvgMarkup('plus',{size:14})+' New Intercompany Entry</button>':
   '<span class="frt-ic-readonly-note">Read-only FRT access</span>';
  return '<section id="frt-intercompany-ledger" class="frt-opex-ic frt-ic-dashboard" aria-label="Risk-Aware Intercompany Matrix">'+
   '<header class="frt-ic-heading"><div><h3>Risk-Aware IC Matrix</h3>'+
    '<p>Bilateral exposure monitor · '+snapshot.companies.map(c=>escape(c.code)).join(' · ')+
    ' · As of '+escape(snapshot.asOfDate)+'</p></div><div class="frt-ic-heading-actions">'+
-   '<span class="frt-ic-balanced">✓ Internally balanced</span>'+writeButton+'</div></header>'+
+   '<span class="frt-ic-balanced">'+lucideSvgMarkup('check',{size:14})+' Internally balanced</span>'+writeButton+'</div></header>'+
   '<div class="frt-ic-metrics">'+
    metric('Total Receivables','₱'+formatAmount(summary.totalReceivables),'Outstanding creditor exposure')+
    metric('Total Payables','₱'+formatAmount(summary.totalPayables),'Outstanding debtor obligations')+
@@ -370,22 +371,22 @@ export function renderFRTFinanceReadOnly({
 }={}){
  const selectedView=['tracker','executive','opex','manual'].includes(view)?view:'tracker';
  let html='<section class="frt-ref" aria-label="Fund Released Tracker application">'+
-  '<header class="frt-ref-company"><div class="frt-ref-company-identity"><span class="frt-ref-icon" aria-hidden="true">▣</span>'+
+  '<header class="frt-ref-company"><div class="frt-ref-company-identity"><span class="frt-ref-icon" aria-hidden="true">'+lucideSvgMarkup('building',{size:18})+'</span>'+
   '<div><strong>Select Your Company</strong><small>Operating company for new requests, metrics and documents</small></div></div>';
  if(result?.status==='PASS'&&result.companies?.length){
   html+='<div class="frt-ref-company-switch" role="group" aria-label="Select authorized FRT company">'+
    result.companies.map(c=>'<button type="button" class="frt-ref-company-choice '+
     (c.code===result.companyCode?'is-active':'')+'" data-action="frt-finance-company" data-code="'+
     escape(c.code)+'" title="'+escape(c.name)+'" '+(busy?'disabled':'')+'>'+escape(c.code)+
-    (c.code===result.companyCode?' <span aria-hidden="true">✓</span>':'')+'</button>').join('')+'</div>';
+    (c.code===result.companyCode?' <span aria-hidden="true">'+lucideSvgMarkup('check',{size:12})+'</span>':'')+'</button>').join('')+'</div>';
  }
  if(result?.status==='PASS'&&result.companyCode){
   html+='<button type="button" class="frt-ref-company-profile" data-action="frt-company-profile-open" data-code="'+
    escape(result.companyCode)+'">Company Profile</button>';
  }
  html+='</header><nav class="frt-ref-nav" aria-label="Fund Tracker sections">'+
-  [['tracker','▤ &nbsp; Fund Tracker'],['executive','▦ &nbsp; Executive Dashboard'],
-   ['opex','◫ &nbsp; OPEX Analytics'],['manual','▤ &nbsp; User Manual']].map(([key,label])=>
+  [['tracker',lucideSvgMarkup('list-checks',{size:14})+' &nbsp; Fund Tracker'],['executive',lucideSvgMarkup('layout-dashboard',{size:14})+' &nbsp; Executive Dashboard'],
+   ['opex',lucideSvgMarkup('chart-no-axes-column-increasing',{size:14})+' &nbsp; OPEX Analytics'],['manual',lucideSvgMarkup('file-text',{size:14})+' &nbsp; User Manual']].map(([key,label])=>
     '<button type="button" class="frt-ref-nav-button '+
     (selectedView===key?'frt-ref-nav-active':'')+'" data-action="frt-finance-view" data-view="'+key+'"'+
     (selectedView===key?' aria-current="page"':'')+'>'+label+'</button>').join('')+
@@ -429,26 +430,26 @@ export function renderFRTFinanceReadOnly({
   ...(filter!=='all'&&!allowedGroups.includes(filter)&&!statuses.includes(filter)?[[filter,filter]]:[])
  ];
  const uniqueStatusOptions=[...new Map(statusOptions.map(option=>[option[0],option])).values()];
- html+='<div class="frt-ref-hero"><div class="frt-ref-hero-title"><span class="frt-ref-icon" aria-hidden="true">▣</span>'+
+ html+='<div class="frt-ref-hero"><div class="frt-ref-hero-title"><span class="frt-ref-icon" aria-hidden="true">'+lucideSvgMarkup('building',{size:18})+'</span>'+
   '<div><h2>Fund Release Tracker</h2><p>Complete workflow from request to liquidation</p></div></div>'+
-  '<div class="frt-ref-toolbar" role="group" aria-label="Fund Tracker actions"><span class="frt-ref-pill" title="Signed FRT company">▣ '+
+  '<div class="frt-ref-toolbar" role="group" aria-label="Fund Tracker actions"><span class="frt-ref-pill" title="Signed FRT company">'+lucideSvgMarkup('building',{size:14})+' '+
   escape(result.companyCode)+'</span><span class="frt-ref-company-name">'+escape(selectedCompany?.name||'')+'</span>'+
-  '<button class="frt-ref-action is-primary" type="button" data-action="frt-ui-dialog" data-frt-section="new" title="Create an authorized fund request">＋ New Fund Request</button>'+
-  '<button class="frt-ref-action" type="button" disabled title="Bulk fund-request import is not connected">⇧ Bulk Import</button>'+
-  '<button class="frt-ref-action" type="button" data-action="frt-ui-dialog" data-frt-section="activity" title="View the activity-log panel">⌁ Activity Log</button>'+
-  '<button class="frt-ref-action" type="button" data-action="frt-ui-dialog" data-frt-section="notifications" title="View request notifications and liquidation reminders">♢ Notifications</button>'+
-  '<button class="frt-ref-action" type="button" data-action="frt-ui-dialog" data-frt-section="archive" title="View the archive-storage panel">▤ Archive Storage</button>'+
-  '<button class="frt-ref-action" type="button" disabled title="Domain export is not connected in this phase">⇩ Export</button>'+
+  '<button class="frt-ref-action is-primary" type="button" data-action="frt-ui-dialog" data-frt-section="new" title="Create an authorized fund request">'+lucideSvgMarkup('plus',{size:14})+' New Fund Request</button>'+
+  '<button class="frt-ref-action" type="button" disabled title="Bulk fund-request import is not connected">'+lucideSvgMarkup('arrow-up',{size:14})+' Bulk Import</button>'+
+  '<button class="frt-ref-action" type="button" data-action="frt-ui-dialog" data-frt-section="activity" title="View the activity-log panel">'+lucideSvgMarkup('activity',{size:14})+' Activity Log</button>'+
+  '<button class="frt-ref-action" type="button" data-action="frt-ui-dialog" data-frt-section="notifications" title="View request notifications and liquidation reminders">'+lucideSvgMarkup('bell',{size:14})+' Notifications</button>'+
+  '<button class="frt-ref-action" type="button" data-action="frt-ui-dialog" data-frt-section="archive" title="View the archive-storage panel">'+lucideSvgMarkup('archive',{size:14})+' Archive Storage</button>'+
+  '<button class="frt-ref-action" type="button" disabled title="Domain export is not connected in this phase">'+lucideSvgMarkup('download',{size:14})+' Export</button>'+
   '<button class="frt-ref-action frt-ref-refresh" type="button" data-action="frt-finance-refresh" '+
-   (busy?'disabled':'')+' aria-label="Refresh Fund Released Tracker">↻ Refresh</button></div></div>';
- html+='<div class="frt-ref-deadlines" role="status"><span class="frt-ref-warning" aria-hidden="true">△</span>'+
+   (busy?'disabled':'')+' aria-label="Refresh Fund Released Tracker">'+lucideSvgMarkup('refresh-cw',{size:14})+' Refresh</button></div></div>';
+ html+='<div class="frt-ref-deadlines" role="status"><span class="frt-ref-warning" aria-hidden="true">'+lucideSvgMarkup('triangle-alert',{size:16})+'</span>'+
   '<div><strong>Pending Liquidation</strong><small>'+escape(result.companyCode)+' · Bank-linked aging is shown only when signed company aggregates are available</small></div>'+
   '<b>'+count(summary.pending_liquidation_count)+' pending</b></div>'+renderFRTLiquidationAging(result);
  const metrics=[
-  ['Total Requests','total_requests','violet','▥','all'],
-  ['Completed','completed','teal','✓','completed'],
-  ['In Progress','in_progress','orange','◷','in_progress'],
-  ['Pending Approval','pending','rose','!','pending']
+  ['Total Requests','total_requests','violet',lucideSvgMarkup('list-checks',{size:16}),'all'],
+  ['Completed','completed','teal',lucideSvgMarkup('circle-check',{size:16}),'completed'],
+  ['In Progress','in_progress','orange',lucideSvgMarkup('clock',{size:16}),'in_progress'],
+  ['Pending Approval','pending','rose',lucideSvgMarkup('triangle-alert',{size:16}),'pending']
  ];
  html+='<p class="frt-lifecycle-note">Company-specific metrics: '+escape(result.companyCode)+' · Status shortcuts filter the request register below.</p><div class="frt-ref-metrics">'+metrics.map(([label,key,tone,icon,status])=>
   '<button type="button" class="frt-ref-metric frt-ref-metric-button frt-ref-'+tone+
@@ -503,16 +504,16 @@ export function renderFRTFinanceReadOnly({
   return '<tr><td class="frt-ref-request-name"><button type="button" class="frt-ref-request-open" data-action="frt-finance-detail" data-request-id="'+
    requestId+'" '+(detailBusy?'disabled':'')+'>'+escape(r.title)+'</button></td>'+companyCell+'<td class="frt-ref-private">—</td>'+
    '<td class="frt-ref-voucher">'+escape(r.voucher)+'</td><td><span class="frt-ref-status is-'+statusTone(r.status)+'">'+
-   escape(friendlyStatus(r.status))+'</span></td><td>—</td><td><button type="button" class="frt-ref-filing '+(r.filingStatus==='FILED'?'is-filed':'is-unfiled')+'" data-action="frt-filing-toggle" data-request-id="'+requestId+'" title="Click to update filing status">'+(r.filingStatus==='FILED'?'✓ Filed':'Not Filed')+'</button></td>'+
+   escape(friendlyStatus(r.status))+'</span></td><td>—</td><td><button type="button" class="frt-ref-filing '+(r.filingStatus==='FILED'?'is-filed':'is-unfiled')+'" data-action="frt-filing-toggle" data-request-id="'+requestId+'" title="Click to update filing status">'+(r.filingStatus==='FILED'?lucideSvgMarkup('check',{size:12})+' Filed':'Not Filed')+'</button></td>'+
    '<td>'+escape(r.dateNeeded)+'</td><td class="frt-ref-private">—</td><td><div class="frt-ref-row-actions">'+
-   (typeof r.requestId==='string'?'<button type="button" title="Discussion" aria-label="Discussion for '+escape(r.title)+'" data-action="frt-ui-dialog" data-frt-section="discussion" data-request-id="'+requestId+'">▣</button>':'')+
+   (typeof r.requestId==='string'?'<button type="button" title="Discussion" aria-label="Discussion for '+escape(r.title)+'" data-action="frt-ui-dialog" data-frt-section="discussion" data-request-id="'+requestId+'">'+lucideSvgMarkup('messages-square',{size:14})+'</button>':'')+
    (typeof r.requestId==='string'?'<button type="button" title="View request details" aria-label="View '+escape(r.title)+
-    ' details" data-action="frt-finance-detail" data-request-id="'+requestId+'" '+(detailBusy?'disabled':'')+'>▤</button>':'')+
-   (canEdit?'<button type="button" title="Edit date" data-action="frt-date-edit" data-request-id="'+requestId+'">◷</button>'+
+    ' details" data-action="frt-finance-detail" data-request-id="'+requestId+'" '+(detailBusy?'disabled':'')+'>'+lucideSvgMarkup('file-text',{size:14})+'</button>':'')+
+   (canEdit?'<button type="button" title="Edit date" data-action="frt-date-edit" data-request-id="'+requestId+'">'+lucideSvgMarkup('calendar-days',{size:14})+'</button>'+
     '<button type="button" title="Correct payee before approval" data-action="frt-payee-correct" data-request-id="'+requestId+'" '+
-     (r.status==='PENDING_APPROVAL'?'':'disabled')+'>✎</button>'+
-    '<button type="button" title="Assign person" data-action="frt-person-edit" data-request-id="'+requestId+'">♙</button>':'')+
-   '<details class="frt-ref-more"><summary aria-label="Request actions">⋮</summary><div class="frt-ref-more-menu">'+
+     (r.status==='PENDING_APPROVAL'?'':'disabled')+'>'+lucideSvgMarkup('pencil',{size:14})+'</button>'+
+    '<button type="button" title="Assign person" data-action="frt-person-edit" data-request-id="'+requestId+'">'+lucideSvgMarkup('user',{size:14})+'</button>':'')+
+   '<details class="frt-ref-more"><summary aria-label="Request actions">'+lucideSvgMarkup('ellipsis-vertical',{size:16})+'</summary><div class="frt-ref-more-menu">'+
    (typeof r.requestId==='string'?'<button type="button" data-action="frt-finance-detail" data-request-id="'+requestId+'">View Details</button>':'')+
    '<button type="button" disabled title="Requires a verified repeat-request contract">Repeat This Request</button>'+
    '<button type="button" disabled title="Requires a verified edit-request contract">Edit Request</button>'+
