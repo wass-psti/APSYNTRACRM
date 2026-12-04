@@ -76,7 +76,10 @@ test("thread detail renders the original post, replies and lifecycle in one chro
 test("reply composer keeps per-actor, per-thread drafts until a successful reply", () => {
   assert.match(demoPortal, /const \[replyDrafts, setReplyDrafts\] = useState\(\{\}\)/);
   assert.match(demoPortal, /actorId \+ ":" \+ threadId/);
-  assert.match(demoPortal, /updateReplyDraftField\(thread\.id, actor, "body"/);
+  assert.match(
+    demoPortal,
+    /updateReplyDraftField\(\s*thread\.id,\s*actor,\s*"body"/,
+  );
   assert.match(demoPortal, /submitIcon: "send"/);
   assert.match(demoPortal, /Reply posted in this synthetic demo session/);
   assert.match(demoPortal, /delete next\[actor \+ ":" \+ selectedThread\.id\]/);
