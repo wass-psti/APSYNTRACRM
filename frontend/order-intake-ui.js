@@ -6,6 +6,7 @@ import { filterOrderIntakeRows } from './order-intake-read-state.js';
 import { renderSalesDashboard } from './order-intake-dashboard.js';
 import { lifecycleActions,lifecycleControls,renderOrderActivity } from './order-intake-lifecycle.js';
 import { nativeEditable } from './order-intake-editor.js';
+import {historicalEditable} from './order-intake-historical-editor.js';
 import { projectUnifiedOrders } from './order-intake-unified-read.js';
 import {projectSalesIntelligence,financeSummary} from './order-intake-analytics.js';
 
@@ -102,7 +103,7 @@ function filterForm(rows,route){
 }
 function rowActions(row,href,compact,disabled){
  const button=(action,label,icon)=>'<button type="button" data-action="oi-'+action+'" data-oi-action="'+action+'" data-oi-id="'+esc(row.id)+'" aria-label="'+esc(label+' '+row.po_number)+'" title="'+esc(label)+'"'+(disabled?' disabled':'')+'><span aria-hidden="true">'+icon+'</span>'+(compact?'':esc(label))+'</button>';
- const actions=(nativeEditable(row)?button('row-edit','Edit','✎'):'')+button('row-confirmation','Create Confirmation','▤');
+ const actions=((nativeEditable(row)||historicalEditable(row))?button('row-edit','Edit','✎'):'')+button('row-confirmation','Create Confirmation','▤');
  const details='<a href="'+esc(href)+'" aria-label="View '+esc(row.po_number)+' details">'+(compact?'›':'View details')+'</a>';
  return compact?'<div class="oi-inline-actions">'+actions+details+'</div>':'<details class="board-card-actions oi-row-menu"><summary aria-label="Actions for '+esc(row.po_number)+'">⋮</summary><div class="board-card-actions-list oi-row-menu-list">'+actions+details+'</div></details>';
 }
@@ -191,9 +192,9 @@ function detail(record,route){
  ];
  return '<div class="oi-drawer-backdrop" aria-hidden="true"></div><aside class="oi-drawer" role="dialog" aria-modal="true" aria-label="Purchase order '+esc(row.po_number)+' details">'+
   '<header class="oi-drawer-header"><div><span class="oi-eyebrow">Purchase order</span><div class="oi-drawer-title"><h2>'+show(row.po_number)+'</h2>'+statusPill(row.status)+'</div><p>'+show(row.client_name||row.historical_client_name)+'</p></div><a class="oi-drawer-close" href="'+esc(closeHref)+'" aria-label="Close details">×</a></header>'+
-  '<div class="oi-drawer-actions">'+(nativeEditable(row)?'<button type="button" class="secondary" data-oi-action="edit">Edit</button>':'')+
+  '<div class="oi-drawer-actions">'+((nativeEditable(row)||historicalEditable(row))?'<button type="button" class="secondary" data-oi-action="edit">Edit</button>':'')+
    '<button type="button" class="secondary" data-oi-action="confirmation">↓ PO confirmation PDF</button>'+lifecycleControls(row)+'</div>'+
-  (history(row)?'<p class="oi-history-notice">Historical record. Original source values and status are retained; VAT, archive state or current client details may be unknown.</p>':'')+
+  (history(row)?'<p class="oi-history-notice">Historical record. Original source values are retained separately from operational corrections; reported VAT, profit and currency may be unknown.</p>':'')+
   '<section class="oi-drawer-section"><header><h3>Progress</h3><span>Current status: '+show(row.status)+'</span></header>'+detailProgress(row)+'</section>'+
   '<section class="oi-drawer-section"><h3>Financials</h3><div class="oi-detail-financials">'+financials.map(([label,value,kind])=>'<article class="'+kind+'"><small>'+esc(label)+'</small><strong>'+value+'</strong></article>').join('')+'</div></section>'+
   '<section class="oi-drawer-section"><h3>Details</h3><dl class="oi-detail-grid">'+details.map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+show(value)+'</dd></div>').join('')+'</dl>'+
