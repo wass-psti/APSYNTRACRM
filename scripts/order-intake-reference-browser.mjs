@@ -103,12 +103,12 @@ class Page{
  close(){this.ws.close();}
 }
 async function until(fn,n=250){for(let i=0;i<n;i++){
- try{if(await fn())return true}catch{}await sleep(100)}throw Error('Browser startup/paint timeout');}
+ try{if(await fn())return true}catch{}await sleep(100)}throw Error('Browser startup/paint timeout waiting for '+fn.toString());}
 async function clickVisible(page,selector){
  const expression=JSON.stringify(selector);
  await page.evaluate(`(()=>{const el=document.querySelector(${expression});if(!el)throw Error('Missing click target');el.scrollIntoView({block:'center',inline:'nearest'});})()`);
- let point;
- try{await until(async()=>{point=await page.evaluate(`(()=>{const el=document.querySelector(${expression}),r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,top=document.elementFromPoint(x,y);return {x,y,hit:el.contains(top),top:top?.className,tag:top?.tagName};})()`);return point.hit;},100);}catch(error){throw Error('Pointer target '+selector+' not reachable: '+JSON.stringify(point),{cause:error});}
+ let point,previous;
+ try{await until(async()=>{point=await page.evaluate(`(()=>{const el=document.querySelector(${expression}),r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,top=document.elementFromPoint(x,y);return {x,y,hit:el.contains(top),top:top?.className,tag:top?.tagName};})()`);const settled=point.hit&&previous?.hit&&point.x===previous.x&&point.y===previous.y;previous=point;return settled;},100);}catch(error){throw Error('Pointer target '+selector+' not reachable: '+JSON.stringify(point),{cause:error});}
  await page.call('Input.dispatchMouseEvent',{type:'mousePressed',x:point.x,y:point.y,button:'left',clickCount:1});
  await page.call('Input.dispatchMouseEvent',{type:'mouseReleased',x:point.x,y:point.y,button:'left',clickCount:1});
 }
@@ -131,6 +131,8 @@ async function run(){
    {method:'PUT',signal:AbortSignal.timeout(8000)})).json();
   page=new Page(target.webSocketDebuggerUrl);await page.ready;
   await page.call('Runtime.enable');await page.call('Page.enable');
+  // Keep action targets stationary while exercising real pointer input.
+  await page.call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   await page.call('Network.enable');await page.call('Network.setCacheDisabled',{cacheDisabled:true});
 
   for(const width of [1440,768,390]){
@@ -303,5 +305,5 @@ async function run(){
   try{rmSync(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100})}catch{}
  }
 }
-run().catch(error=>{console.error('ORDER_INTAKE_BROWSER_FAILED:',error.message);
+run().catch(error=>{console.error('ORDER_INTAKE_BROWSER_FAILED:',error.stack);
  process.exitCode=error.code==='CHROME_STARTUP_TIMEOUT'?75:1;});

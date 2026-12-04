@@ -100,11 +100,11 @@ try {
         throw new Error("The deployed CRM HTML entry point could not be loaded.");
       }
       const entryHtml = await entryResponse.text();
-      if (!entryHtml.includes("cp-intracom-ui-03a-20261204")) {
+      if (!entryHtml.includes("cp-intracom-ui-04a-20261204")) {
         throw new Error("The CRM HTML entry point does not reference the INTRACOM recovery cache key.");
       }
       const hostUrl = new URL(
-        "/APSYNTRACRM/frontend/intracom-host.js?v=cp-intracom-ui-03a-20261204",
+        "/APSYNTRACRM/frontend/intracom-host.js?v=cp-intracom-ui-04a-20261204",
         location.origin,
       ).href;
       const identityUrl = new URL(

@@ -278,3 +278,21 @@ html[data-aps-monday-theme="dark"] .ic-react-root .ic-ui-button--primary,
 html[data-aps-monday-theme="dark"] .ic-react-root .ic-ui-button--danger {
   color: #172235;
 }
+
+
+.ic-react-root .ic-lucide-icon {
+  display: inline-block;
+  flex: 0 0 auto;
+  vertical-align: middle;
+  overflow: visible;
+}
+
+.ic-react-root .ic-ui-button .ic-lucide-icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.ic-react-root .ic-portal__nav-icon .ic-lucide-icon {
+  width: 1.1rem;
+  height: 1.1rem;
+}
