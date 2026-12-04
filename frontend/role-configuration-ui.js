@@ -3,6 +3,7 @@
  */
 import {BOARD_MODULES} from './board/services/manifest.js';
 import {roleConfigurationIcon} from './role-configuration-visuals.js';
+import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
 const actions=['view','create','edit','delete','approve','export','administer'];
 const x=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const PERMISSION_ACTIONS=Object.freeze(actions);
@@ -42,7 +43,7 @@ function roles(d){
  ['Viewer','View-only where the domain defines a read role; blocks edit/manage','Not delegated']
  ].map(([role,ceiling,admin])=>'<tr><td><strong>'+x(role)+'</strong></td><td>'+
  x(ceiling)+'</td><td>'+x(admin)+'</td></tr>').join(''),'CRM platform role reference');
- return crmCatalog+'<div class="section-header role-section-header role-catalog-heading"><strong>Central role catalog</strong><button class="primary role-proposal-button" data-action="role-propose-create">＋ New role proposal</button></div>'+
+ return crmCatalog+'<div class="section-header role-section-header role-catalog-heading"><strong>Central role catalog</strong><button class="primary role-proposal-button" data-action="role-propose-create">'+lucideSvgMarkup('plus',{size:14})+' New role proposal</button></div>'+
  '<div class="note role-info-note role-hierarchy-note">Default role hierarchy: <strong>Admin → Supervisor → Employee → Viewer</strong>. These are immutable reference definitions. New roles and revisions are staged only; live backend permissions are unchanged.</div>'+
  '<div class="role-search-wrap"><input id="search-system-roles" class="search-input csp-u057 role-search" type="search" placeholder="Search roles" aria-label="Search roles" ></div>'+
  sectionTable(['Role','Kind','State','Revision','Actions'],rows||'<tr><td colspan="5">No role definitions</td></tr>','Central role catalog')+
