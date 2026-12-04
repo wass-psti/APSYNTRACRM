@@ -886,7 +886,7 @@ export function DemoPortal({ accountId = "" }) {
       h("p", { className: "ic-thread-detail-summary" }, thread.reference + " · " + thread.department + " · " + thread.type + " · " + thread.priority + " · " + thread.status),
       h(
         "div",
-        { className: "ic-detail-layout" },
+        { key: thread.id + ":" + thread.lastActivity, className: "ic-detail-layout" },
         h(
           "div",
           { className: "ic-detail-main" },

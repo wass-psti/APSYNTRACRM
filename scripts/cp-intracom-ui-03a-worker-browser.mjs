@@ -183,9 +183,12 @@ try {
           throw new Error(scenario.name + " scenario did not mount successfully.");
         }
 
-        const heading = container.querySelector(".intracom h1");
-        if (!heading || heading.textContent !== "INTRACOM Portal") {
-          throw new Error(scenario.name + " scenario did not render the portal.");
+        const heading = container.querySelector(".ic-portal__content h1");
+        if (!heading || heading.textContent !== "Discussion Feed") {
+          throw new Error(scenario.name + " scenario did not render the React Discussion Feed.");
+        }
+        if (!container.querySelector('[data-ic-renderer="react"]')) {
+          throw new Error(scenario.name + " scenario did not mount the React renderer.");
         }
 
         if (

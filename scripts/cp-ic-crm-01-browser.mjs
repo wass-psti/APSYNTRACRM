@@ -206,6 +206,7 @@ try{
     await transfer.getByLabel('Destination owner').selectOption('demo-3');
     await transfer.getByRole('button',{name:'Transfer thread'}).click();
     await page.getByText('Author: Demo Engineer · Owner: Demo IT',{exact:false}).waitFor();
+    assert.equal(await update.getByLabel('Owner',{exact:true}).inputValue(),'demo-3');
     await update.getByLabel('Priority',{exact:true}).selectOption('High');
     await update.getByRole('button',{name:'Save progress'}).click();
     await page.getByText('IC-0007 · IT · Issue · High · Open',{exact:true}).waitFor();
