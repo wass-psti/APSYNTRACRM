@@ -1,6 +1,8 @@
 /** Isolated UI for TimeTracker > Employees > Add department.
  * Signed catalog mutations remain owned by the caller, not this dialog.
  */
+import {lucideSvgMarkup} from '../../lucide-icons.js?v=cp-crm-icon-01b';
+
 export function validateTimeTrackerNewDepartmentName(raw, existingDepartments=[]) {
  const name=String(raw??'').trim();
  if(!name)return 'Department name is required.';
@@ -31,13 +33,13 @@ export function openTimeTrackerAddDepartmentModal({
     '<h2 id="tt-add-department-title">Add department</h2>',
     '<button type="button" class="tt-add-department-close" data-tt-department-dismiss ',
      'aria-label="Close dialog">',
-     '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" ',
-      'stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">',
-      '<path d="M18 6 6 18M6 6l12 12"/></svg>',
+     lucideSvgMarkup('close',{size:16,strokeWidth:2}),
     '</button>',
    '</header>',
    '<p class="tt-add-department-info" id="tt-add-department-info">',
-    '<span class="tt-add-department-info-icon" aria-hidden="true">i</span>',
+    '<span class="tt-add-department-info-icon" aria-hidden="true">',
+    lucideSvgMarkup('info',{size:14}),
+    '</span>',
     '<span>New departments become available immediately for assigning employees in this workspace.</span>',
    '</p>',
    '<form class="tt-add-department-form" novalidate>',

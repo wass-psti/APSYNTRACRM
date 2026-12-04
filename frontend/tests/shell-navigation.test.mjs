@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {matchesQuery,orderApplications,readAppOrder,writeAppOrder,accountMenuMarkup,APP_ORDER_PREFIX} from '../shell-navigation.js';
+import {matchesQuery,orderApplications,readAppOrder,writeAppOrder,accountMenuMarkup,APP_ORDER_PREFIX,SHELL_ICON_NAMES} from '../shell-navigation.js';
+import {lucideNodes} from '../lucide-icons.js';
 
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
 const memoryStorage=()=>{const map=new Map();return {getItem:k=>map.has(k)?map.get(k):null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k),map};};
@@ -60,4 +61,14 @@ test('shell: no workspace creation, no top-bar invite or sign-out, avatar opens 
  assert.match(app,/data-app-order-scope=/);
  assert.match(monday,/mountSidebarTools\(app\)/);
  assert.match(monday,/mountAccountMenu\(app, \{getTheme: \(\) => theme, setTheme\}\)/);
+});
+
+
+test('shell navigation controls use canonical shared Lucide geometry',()=>{
+ const source=read('../shell-navigation.js');
+ assert.doesNotMatch(source,/const svg\s*=\s*\(path/);
+ assert.match(source,/lucideSvgMarkup/);
+ for(const [name,icon] of Object.entries(SHELL_ICON_NAMES)) assert.ok(lucideNodes(icon).length>0,name);
+ assert.equal(SHELL_ICON_NAMES.grip,'grip-vertical');
+ assert.equal(SHELL_ICON_NAMES.reorder,'arrow-up-down');
 });

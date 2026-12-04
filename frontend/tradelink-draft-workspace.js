@@ -5,6 +5,7 @@ import {ApiError} from './session.js';
 import {TRADELINK_MAX_ITEMS} from './tradelink/limits.js';
 import {GM_SALES_EXEMPT_POLICY,GM_CREATOR_APPROVAL_FREE_POLICY,DSENAGAN_MANAGEMENT_SINGLE_POLICY,tradeLinkGmApprovalPreview} from './tradelink/approval-policy.js?v=cp-tl-account-approval-01-20261202-01';
 import {validUuid} from './data.js';
+import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
 import {calculateTradeLinkAmounts,formatTradeLinkAmount,TRADELINK_CURRENCIES,TRADELINK_VAT_CODES} from './tradelink-finance.js';
 import {TRADELINK_BOARD_ID,isTradeLinkBoard} from './tradelink-board-items.js';
 import {tradeLinkApplicationHref} from './tradelink-application-route.js';
@@ -1298,9 +1299,7 @@ function referenceDocumentHeader(type,editing,canSave=false,status='for-approval
  return '<div class="tl-reference-document-topcard"><header class="tl-reference-document-heading">'+
    '<div class="tl-reference-document-title">'+
     '<span class="tl-reference-document-icon" aria-hidden="true">'+
-     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">'+
-     '<path d="M8 3h7l5 5v12a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/>'+
-     '<path d="M15 3v6h5M8 13h8M8 17h8"/></svg></span>'+
+     lucideSvgMarkup('file-text',{size:20,strokeWidth:1.8})+'</span>'+
     '<div><h3 id="tl-draft-editor-title">'+escape(title)+'</h3>'+
      '<p class="tl-reference-draft-status">'+
       (editing?'Editing saved document':'New document · not saved')+
@@ -1372,10 +1371,10 @@ export function renderTradeLinkDraftLineItem(item={},type='quotation',currency='
   (priced&&!note?'<output class="tl-ref-item-total" data-tradelink-line-total aria-label="Line amount">'+
    (tradeLinkLineAmount(item)===null?'—':escape(formatTradeLinkAmount(tradeLinkLineAmount(item)))+' '+escape(currency))+'</output>':'')+
   '<div class="tl-ref-item-actions">'+
-   '<button type="button" data-action="tradelink-draft-move-line" data-direction="up" aria-label="Move '+escape(label)+' up" title="Move up">↑</button>'+
-   '<button type="button" data-action="tradelink-draft-move-line" data-direction="down" aria-label="Move '+escape(label)+' down" title="Move down">↓</button>'+
-   '<button type="button" data-action="tradelink-draft-add-line" aria-label="Add item after '+escape(label)+'" title="Add item">＋</button>'+
-   '<button type="button" data-action="tradelink-draft-remove-line" aria-label="Remove item '+escape(index+1)+'" title="Remove item" class="tl-ref-item-delete">♲</button>'+
+   '<button type="button" data-action="tradelink-draft-move-line" data-direction="up" aria-label="Move '+escape(label)+' up" title="Move up">'+lucideSvgMarkup('arrow-up',{size:14})+'</button>'+
+   '<button type="button" data-action="tradelink-draft-move-line" data-direction="down" aria-label="Move '+escape(label)+' down" title="Move down">'+lucideSvgMarkup('arrow-down',{size:14})+'</button>'+
+   '<button type="button" data-action="tradelink-draft-add-line" aria-label="Add item after '+escape(label)+'" title="Add item">'+lucideSvgMarkup('plus',{size:14})+'</button>'+
+   '<button type="button" data-action="tradelink-draft-remove-line" aria-label="Remove item '+escape(index+1)+'" title="Remove item" class="tl-ref-item-delete">'+lucideSvgMarkup('trash-2',{size:14})+'</button>'+
   '</div>'+
   '<input type="hidden" name="lineKind" value="'+(note?'note':'item')+'">'+
   '<input type="hidden" name="lineId" value="'+escape(item.id||globalThis.crypto.randomUUID())+'">'+

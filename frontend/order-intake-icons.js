@@ -16,16 +16,20 @@
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  * Static, decorative SVG only. No remote runtime requests or dynamic SVG input.
  */
-import {LUCIDE_ICON_NAMES,lucideMarkup} from './lucide-icons.js';
+import {LUCIDE_ICON_NAMES,lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
 
 export const ORDER_INTAKE_ICON_NAMES=LUCIDE_ICON_NAMES;
 export function oiIcon(name,size=18,menu=false){
- const markup=lucideMarkup(name);
- if(!markup)return '';
  const dimension=[14,16,18,20,22,24,26,28].includes(size)?size:18;
  const ellipsis=name==='ellipsis-vertical';
- // Existing global action-menu enhancement recognizes these classes, preventing duplicate icons.
- return '<svg class="oi-icon'+(menu?' aps-action-icon':'')+(ellipsis?' aps-ellipsis-icon':'')+'" data-oi-icon="'+name+'" width="'+dimension+'" height="'+dimension+'" viewBox="0 0 24 24" fill="'+(ellipsis?'currentColor':'none')+'" stroke="'+(ellipsis?'none':'currentColor')+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +markup+'</svg>';
+ return lucideSvgMarkup(name,{
+  className:'oi-icon'+(menu?' aps-action-icon':'')+(ellipsis?' aps-ellipsis-icon':''),
+  size:dimension,
+  fill:ellipsis?'currentColor':'none',
+  stroke:ellipsis?'none':'currentColor',
+  strokeWidth:ellipsis?0:2,
+  attributes:{'data-oi-icon':name}
+ });
 }
 const actionIcons=Object.freeze({'select-page':'square-check','select-all':'list-checks','clear-selection':'x','bulk-status':'activity','bulk-details':'pencil','bulk-archive':'archive','bulk-restore':'rotate-ccw','export':'download','prev-page':'chevron-left','next-page':'chevron-right','status':'activity','archive':'archive','restore':'rotate-ccw'});
 export const oiActionIcon=action=>oiIcon(Object.hasOwn(actionIcons,action)?actionIcons[action]:'file-text');

@@ -5,6 +5,7 @@
  */
 import {formSubmitAction,FORM_SUBMIT_RECIPIENT_ALIAS,REQUEST_RECEIVED_URL} from '../request-access.js';
 import {PASSWORD_MIN_LENGTH,PASSWORD_MAX_LENGTH} from './password-policy.js';
+import {lucideSvgMarkup} from '../lucide-icons.js?v=cp-crm-icon-01b';
 const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,
  char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 /** @param {AuthMarkupOptions} options */
@@ -25,7 +26,7 @@ export function renderAuthMarkup({message='',notice='',year=new Date().getFullYe
       </div>
       <button class="primary wide auth-submit" type="submit" id="login-submit">
        <span>Sign in to workspace</span>
-       <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>
+       ${lucideSvgMarkup('arrow-right',{size:17,strokeWidth:1.9})}
       </button>
      </form>`;
  const accessAction=formSubmitAction(requestAlias);
@@ -92,14 +93,14 @@ export function renderAuthMarkup({message='',notice='',year=new Date().getFullYe
      <div class="auth-form-card-header">
       <span class="auth-form-card-label">${escapeHtml(copy.label)}</span>
       <span class="auth-lock-visual" aria-hidden="true">
-       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v3"/></svg>
+       ${lucideSvgMarkup('lock',{size:16,strokeWidth:1.75})}
       </span>
      </div>
      `+error+confirmation+`
      ${form}
      <nav class="auth-access-links" aria-label="Account access options">${links}</nav>
      <div class="auth-access-note">
-      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9h.01"/></svg>
+      ${lucideSvgMarkup('info',{size:16,strokeWidth:1.8})}
       <p>${escapeHtml(copy.note)}</p>
      </div>
     </div>
@@ -131,7 +132,7 @@ export function renderAuthMarkup({message='',notice='',year=new Date().getFullYe
     <div class="auth-preview-wrap auth-reveal">
      <div class="auth-preview-badge" aria-hidden="true">
       <span class="auth-preview-badge-icon">
-       <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg>
+       ${lucideSvgMarkup('check',{size:15,strokeWidth:2})}
       </span>
       <span>Everything in sync</span>
      </div>
@@ -144,7 +145,7 @@ export function renderAuthMarkup({message='',notice='',year=new Date().getFullYe
       <div class="auth-preview-body">
        <div class="auth-preview-header">
         <div><span class="auth-preview-overline">WORK MANAGEMENT</span><h3>Projects in motion</h3></div>
-        <span class="auth-preview-symbol">◈</span>
+        <span class="auth-preview-symbol">${lucideSvgMarkup('shield-check',{size:16})}</span>
        </div>
        <div class="auth-preview-metrics">
         <div><strong>12</strong><small>Connected boards</small></div>
@@ -152,9 +153,9 @@ export function renderAuthMarkup({message='',notice='',year=new Date().getFullYe
         <div><strong>94<span>%</span></strong><small>Team visibility</small></div>
        </div>
        <div class="auth-preview-section">TEAM PRIORITIES <span>THIS WEEK</span></div>
-       <div class="auth-preview-task"><span class="auth-task-icon auth-task-indigo">▦</span><span class="auth-preview-task-name">Plan upcoming activities</span><span class="auth-task-chip auth-task-complete">Done</span></div>
+       <div class="auth-preview-task"><span class="auth-task-icon auth-task-indigo">${lucideSvgMarkup('layout-grid',{size:16})}</span><span class="auth-preview-task-name">Plan upcoming activities</span><span class="auth-task-chip auth-task-complete">Done</span></div>
        <div class="auth-preview-task"><span class="auth-task-icon auth-task-amber">◇</span><span class="auth-preview-task-name">Review team assignments</span><span class="auth-task-chip auth-task-working">In progress</span></div>
-       <div class="auth-preview-task"><span class="auth-task-icon auth-task-cyan">◉</span><span class="auth-preview-task-name">Monitor active requests</span><span class="auth-task-chip auth-task-planned">Planned</span></div>
+       <div class="auth-preview-task"><span class="auth-task-icon auth-task-cyan">${lucideSvgMarkup('circle-dot',{size:16})}</span><span class="auth-preview-task-name">Monitor active requests</span><span class="auth-task-chip auth-task-planned">Planned</span></div>
        <div class="auth-preview-bottom"><span class="auth-preview-bottom-dot"></span> Unified team view <span class="auth-preview-bottom-label">ILLUSTRATIVE PREVIEW</span></div>
       </div>
      </div>
