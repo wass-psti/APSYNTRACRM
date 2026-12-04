@@ -426,6 +426,24 @@ try {
         Boolean(filterBounds) &&
         filterControls.length >= 9 &&
         filterControls.every((control) => fitsWithin(control, filterBounds));
+      const filterControlGeometry = {
+        form: filterBounds
+          ? {
+              left: Math.round(filterBounds.left * 100) / 100,
+              right: Math.round(filterBounds.right * 100) / 100,
+              width: Math.round(filterBounds.width * 100) / 100,
+            }
+          : null,
+        controls: filterControls.map((control) => {
+          const rect = control.getBoundingClientRect();
+          return {
+            id: control.id || control.name,
+            left: Math.round(rect.left * 100) / 100,
+            right: Math.round(rect.right * 100) / 100,
+            width: Math.round(rect.width * 100) / 100,
+          };
+        }),
+      };
       const threadCardsFit =
         Boolean(contentBounds) &&
         threadCards.length > 0 &&
@@ -490,6 +508,7 @@ try {
         metricCardsFit,
         filterControls: filterControls.length,
         filterControlsFit,
+        filterControlGeometry,
         threadCards: threadCards.length,
         threadCardsFit,
         layoutColumnCount,
@@ -526,6 +545,9 @@ try {
       return result;
     }, { viewportName: viewport.name });
 
+    console.log(
+      "CP_INTRACOM_UI_03A_VIEWPORT_DIAGNOSTIC " + JSON.stringify(result),
+    );
     assert.deepEqual(pageErrors, []);
     assert.deepEqual(consoleErrors, []);
     assert.deepEqual(failedRequests, []);
