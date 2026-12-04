@@ -116,6 +116,13 @@ function timelineIcon(kind) {
   return icons[kind] || "activity";
 }
 
+function descriptionAfterRevision(thread, event) {
+  const revisionIndex = thread.revisions.findIndex(
+    (revision) => revision.actor === event.actor && revision.at === event.at,
+  );
+  return thread.revisions[revisionIndex + 1]?.body || thread.body;
+}
+
 function safeLink(value) {
   try {
     const url = new URL(value);
@@ -1585,8 +1592,26 @@ export function DemoPortal({ accountId = "" }) {
                                 : null,
                               h(TagList, { tags: thread.tags }),
                             )
-                          : event.kind === "Reply"
-                            ? reply
+                          : event.kind === "Edited"
+                            ? h(
+                                "div",
+                                { className: "ic-timeline-item__body" },
+                                h(
+                                  "p",
+                                  null,
+                                  event.detail || "Description revised.",
+                                ),
+                                h(
+                                  "strong",
+                                  { className: "ic-timeline-item__revision-label" },
+                                  "Updated description",
+                                ),
+                                h(FormattedText, {
+                                  value: descriptionAfterRevision(thread, event),
+                                }),
+                              )
+                            : event.kind === "Reply"
+                              ? reply
                               ? h(
                                   "div",
                                   {
