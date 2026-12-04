@@ -1,3 +1,4 @@
+import {evaluationReadiness} from '../domain/readiness.js';
 import {CATALOG_VERSION, getStaffCriteria, getLeadershipCriteria} from '../domain/criteria.js';
 import {readPeriodSettings} from '../domain/period-settings.js';
 
@@ -82,6 +83,19 @@ export function showEvaluationConfiguration(container, snapshot, onSave) {
         if (form.isConnected) status.textContent = error?.message || 'Unable to save. Refresh and retry.';
       } finally {if (form.isConnected) submit.disabled=false;}
     });
+  }
+
+  const readiness=add(container,'section','','ee-panel');readiness.dataset.eeReadiness='';
+  add(readiness,'h2','Evaluation readiness');
+  const state=evaluationReadiness(snapshot);
+  add(readiness,'p','Period: '+state.period+' · '+state.window);
+  add(readiness,'p','Source-verified staff catalog: '+state.ready+' of '+state.active+' active employees');
+  add(readiness,'p','Missing recorded department: '+state.missing+' · Unsupported department catalog: '+state.unsupported);
+  add(readiness,'p','Active supervisor role records: '+state.supervisors+' · Existing supervisor links: '+state.assigned+' · Links to active supervisor role: '+state.assignedToSupervisor);
+  add(readiness,'p','These are read-only diagnostics, not new permissions or automatic changes. Use Personnel & departments and Edit employee for confirmed organizational assignments. Current Teams assignments do not replace recorded evaluation criteria.');
+  for(const row of state.people.filter(row=>row.key!=='ready')){
+   const detail=add(readiness,'p',row.name+' · '+(row.department||'Unassigned')+' · '+row.label);
+   detail.dataset.eeReadinessStatus=row.key;
   }
 
   const staff = add(container,'section','','ee-panel');

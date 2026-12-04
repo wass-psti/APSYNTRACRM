@@ -1,3 +1,4 @@
+import {staffCatalogStatus} from '../domain/readiness.js';
 import {organizationLabel} from '../domain/organization.js';
 import {getStaffCriteria,getLeadershipCriteria} from '../domain/criteria.js';
 import {calculateScore,classifyScore} from '../domain/scoring.js';
@@ -13,6 +14,11 @@ export function showEvaluationEditor(panel,employee,settings,existing,onSave,onC
   add(panel,'p',organizationLabel(employee));
   add(panel,'p','Current organizational context only. Assessment criteria and saved historical department remain based on the evaluation record.');
  }
+ if(!existing&&preferredFramework==='staff-v3'&&!getStaffCriteria(employee.dda_department_id)){
+  add(panel,'p','Staff Evaluation is unavailable: '+staffCatalogStatus(employee).label+'. No alternate assessment is selected automatically.');
+  const close=add(panel,'button','Close');close.type='button';close.addEventListener('click',onClose);return;
+ }
+ if(!existing&&!getStaffCriteria(employee.dda_department_id))add(panel,'p','Staff Evaluation is unavailable: '+staffCatalogStatus(employee).label+'.');
  const form=add(panel,'form');const frameworkLabel=add(form,'label','Assessment framework');
  const framework=add(frameworkLabel,'select');
  for(const [value,label] of [['staff-v3','Staff Evaluation'],['leadership-v3','Leadership Evaluation']]){
