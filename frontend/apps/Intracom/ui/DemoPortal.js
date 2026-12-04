@@ -1312,12 +1312,6 @@ export function DemoPortal({ accountId = "" }) {
       index < 3 ||
       (cutoff && row.points === cutoff.points && row.closures === cutoff.closures && row.total === cutoff.total),
     );
-    const rankingColumns = [
-      { key: "name", label: "Employee" },
-      { key: "threads", label: "Threads" },
-      { key: "replies", label: "Replies" },
-      { key: "total", label: "Total" },
-    ];
     const renderRanking = (rows, metric) =>
       h(DataTable, {
         columns: [
