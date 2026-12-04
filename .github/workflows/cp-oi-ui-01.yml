@@ -5,6 +5,7 @@ on:
       - 'frontend/order-intake-*.js'
       - 'frontend/order-intake-application.css'
       - 'frontend/tests/order-intake-*.test.mjs'
+      - 'scripts/order-intake-reference-browser.mjs'
       - '.github/workflows/cp-oi-ui-01.yml'
 permissions:
   contents: read
@@ -30,3 +31,5 @@ jobs:
         run: node --test frontend/tests/order-intake-*.test.mjs
       - name: Verify CSS delivery bundle
         run: node scripts/build-priority5-styles.mjs --check
+      - name: Verify actual Order Intake renderers in Chromium
+        run: node scripts/order-intake-reference-browser.mjs

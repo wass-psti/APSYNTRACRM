@@ -1,0 +1,140 @@
+/** Real Chromium, synthetic data, actual Order Intake renderers and bundled CSS. No server writes or credentials. */
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFileSync,existsSync,mkdtempSync,rmSync} from 'node:fs';
+import {resolve,extname,join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {spawn} from 'node:child_process';
+import {setTimeout as sleep} from 'node:timers/promises';
+const root=resolve(import.meta.dirname,'..');
+const fixture="import {renderOrderIntake} from '/frontend/order-intake-ui.js';\nimport {parseOrderIntakeRoute,orderIntakeHref} from '/frontend/order-intake-route.js';\nimport {orderEditorDraft,orderEditorMarkup,updateOrderEditorPreview} from '/frontend/order-intake-editor.js';\nimport {confirmationFields,bindConfirmationForm} from '/frontend/order-intake-confirmation-ui.js';\nimport {startActionMenuExperience} from '/frontend/action-menu-experience.js';\nconst row={id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',workspace_id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',po_number:'FIXTURE-001',client_name:'Synthetic client',company:'WASS',industry:'Water',account_manager:'Fixture manager',buyer_in_charge:'',end_user_in_charge:'',notes:'',status:'Working on it',currency:'PHP',po_amount:'112.00',vat_rate:'12',vat_exclusive_amount:'100.00',vat_amount:'12.00',procurement_expenses:'5.00',gross_profit:'95.00',po_date:'2026-11-24',date_received:'2026-11-24',delivery_date:'2026-12-01',fiscal_year:2026,record_kind:'native',archived:false,revision:1};\nconst rows=[row,{...row,id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',po_number:'FIXTURE-002',status:'Collected'}];\nstartActionMenuExperience(document.body);\nwindow.showView=section=>{\n document.querySelector('.modal-backdrop')?.remove();\n document.querySelector('#app').innerHTML=renderOrderIntake({route:parseOrderIntakeRoute(orderIntakeHref(section)),snapshot:{rows,hasMore:false},tableState:{page:0,selected:new Set(),results:[],busy:false}});\n};\nwindow.showDialog=kind=>{\n document.querySelector('.modal-backdrop')?.remove();\n const backdrop=document.createElement('div');backdrop.className='modal-backdrop';\n backdrop.innerHTML='<section class=\"modal oi-editor-modal\" role=\"dialog\"><div class=\"modal-head\"><h2>'+kind+'</h2></div><form>'+(kind==='editor'?orderEditorMarkup(orderEditorDraft(row),{company:['WASS'],industry:['Water']}):confirmationFields(row))+'<div class=\"modal-actions\"><button type=\"button\" class=\"secondary\">Cancel</button><button type=\"submit\" class=\"primary\">Save</button></div></form></section>';\n document.body.append(backdrop);\n const form=backdrop.querySelector('form');form.addEventListener('submit',event=>event.preventDefault());\n if(kind==='editor'){form.addEventListener('input',()=>updateOrderEditorPreview(form));updateOrderEditorPreview(form);}else bindConfirmationForm(form,row);\n};\nwindow.showView('dashboard');window.fixtureReady=true;";
+const server=createServer((req,res)=>{
+ const path=new URL(req.url,'http://127.0.0.1').pathname;
+ if(path==='/'){
+  res.setHeader('Content-Type','text/html');res.end('<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><div id="app"></div><script type="module" src="/fixture.js"></script></body></html>');return;
+ }
+ if(path==='/fixture.js'){res.setHeader('Content-Type','text/javascript');res.end(fixture);return;}
+ if(!path.startsWith('/frontend/')||!/^\/frontend\/[a-zA-Z0-9_./-]+\.(js|css)$/.test(path)||path.includes('..')){res.statusCode=404;res.end();return;}
+ const asset=resolve(root,'.'+path);
+ if(!existsSync(asset)){res.statusCode=404;res.end();return;}
+ res.setHeader('Content-Type',extname(asset)==='.css'?'text/css':'text/javascript');res.end(readFileSync(asset));
+});
+function chromePath(){
+ return [process.env.CHROME_BIN,'/Applications/Chromium.app/Contents/MacOS/Chromium',
+ '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+ '/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser']
+ .find(path=>path&&existsSync(path));
+}
+class Page{
+ constructor(ws){this.ws=new WebSocket(ws);this.id=0;this.pending=new Map();
+  this.ready=new Promise((resolveReady,reject)=>{
+   this.ws.addEventListener('open',resolveReady);this.ws.addEventListener('error',reject)});
+  this.ws.addEventListener('message',event=>{
+   const data=JSON.parse(String(event.data));if(!data.id)return;
+   const action=this.pending.get(data.id);if(!action)return;
+   this.pending.delete(data.id);
+   if(data.error)action.reject(Error(data.error.message));else action.resolve(data.result);
+  });
+ }
+ async call(method,params={}){await this.ready;const id=++this.id;
+  return new Promise((resolveCall,reject)=>{
+   const timeout=setTimeout(()=>{this.pending.delete(id);reject(Error('CDP timeout '+method))},10000);
+   this.pending.set(id,{resolve:v=>{clearTimeout(timeout);resolveCall(v)},
+    reject:e=>{clearTimeout(timeout);reject(e)}});
+   this.ws.send(JSON.stringify({id,method,params}));
+  });
+ }
+ async evaluate(expression){const value=await this.call('Runtime.evaluate',
+  {expression,awaitPromise:true,returnByValue:true});
+  if(value.exceptionDetails)throw Error(value.exceptionDetails.text);
+  return value.result?.value;
+ }
+ close(){this.ws.close();}
+}
+async function until(fn,n=250){for(let i=0;i<n;i++){
+ try{if(await fn())return true}catch{}await sleep(100)}throw Error('Browser startup/paint timeout');}
+async function run(){
+ const bin=chromePath();if(!bin)throw Error('Chromium unavailable');
+ const profile=mkdtempSync(join(tmpdir(),'apsyntra-order-intake-'));
+ let browser,page;
+ try{
+  await new Promise(resolveListen=>server.listen(0,'127.0.0.1',resolveListen));
+  const port=server.address().port;
+  browser=spawn(bin,['--headless=new','--no-first-run','--disable-background-networking',
+    '--disable-extensions','--disable-sync','--no-sandbox','--disable-dev-shm-usage',
+    '--user-data-dir='+profile,'--remote-debugging-port=0','about:blank'],{stdio:'ignore'});
+  const active=join(profile,'DevToolsActivePort');
+  try{await until(()=>existsSync(active));}catch{
+   throw Object.assign(new Error('Chromium launch failed'),{code:'CHROME_STARTUP_TIMEOUT'})}
+  const debugPort=Number(readFileSync(active,'utf8').split('\n')[0]);
+  const debug='http://127.0.0.1:'+debugPort;
+  const target=await(await fetch(debug+'/json/new?'+encodeURIComponent('about:blank'),
+   {method:'PUT',signal:AbortSignal.timeout(8000)})).json();
+  page=new Page(target.webSocketDebuggerUrl);await page.ready;
+  await page.call('Runtime.enable');await page.call('Page.enable');
+  await page.call('Network.enable');await page.call('Network.setCacheDisabled',{cacheDisabled:true});
+
+  for(const width of [1440,390]){
+   await page.call('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
+   await page.call('Page.navigate',{url:'http://127.0.0.1:'+port+'/'});
+   await until(()=>page.evaluate('window.fixtureReady===true'),120);
+   for(const theme of ['light','dark']){
+    await page.evaluate('document.documentElement.setAttribute("data-aps-monday-theme",'+JSON.stringify(theme)+')');
+    for(const section of ['dashboard','workflow','search','all-orders']){
+     await page.evaluate('showView('+JSON.stringify(section)+')');
+     const report=await page.evaluate(`(()=>{
+      const app=document.querySelector('.oi-app'),box=app.getBoundingClientRect();
+      const scroll=document.querySelector('.oi-table-scroll')||document.querySelector('.oi-workflow-board');
+      return {width:box.width,right:box.right,viewport:document.documentElement.clientWidth,
+       active:document.querySelector('.oi-tabs [aria-current=page]')?.textContent,
+       chart:!!document.querySelector('.oi-donut'),metrics:document.querySelectorAll('.oi-metric-card').length,
+       lanes:document.querySelectorAll('[data-oi-stage]').length,drag:!!document.querySelector('[draggable=true]'),
+       groups:document.querySelectorAll('.oi-search-filter-group').length,rows:document.querySelectorAll('.oi-orders-table tbody tr').length,
+       scroll:scroll?{width:scroll.clientWidth,content:scroll.scrollWidth}:null,
+       error:!!app.querySelector('.oi-error')};
+     })()`);
+     const label=width+' '+theme+' '+section;
+     assert.ok(report.width>0&&report.right<=report.viewport+1,label+' app fits viewport '+JSON.stringify(report));
+     assert.equal(report.error,false,label);
+     assert.ok(report.active,label+' active route');
+     if(section==='dashboard'){assert.equal(report.chart,true,label);assert.equal(report.metrics,4,label);assert.equal(report.rows,2,label);}
+     if(section==='workflow'){assert.equal(report.metrics,4,label);assert.ok(report.lanes>=14,label);assert.equal(report.drag,true,label);}
+     if(section==='search'){assert.equal(report.groups,5,label);assert.equal(report.rows,2,label);}
+     if(section==='all-orders'){assert.equal(report.rows,2,label);if(width===390)assert.ok(report.scroll.content>report.scroll.width,label+' scrollable registry');}
+     console.log('ORDER_INTAKE_VIEW_PASS '+label+' '+JSON.stringify(report));
+    }
+    await page.evaluate(`(()=>{const el=document.querySelector('.oi-table-scroll');el.scrollLeft=el.scrollWidth;document.querySelector('.oi-row-menu').open=true;})()`);
+    await until(()=>page.evaluate(`(()=>{const menu=document.querySelector('.oi-row-menu-list');return menu?.matches(':popover-open')&&!menu.classList.contains('aps-foreground-pending');})()`),120);
+    const menu=await page.evaluate(`(()=>{const r=document.querySelector('.oi-row-menu-list').getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,viewport:innerWidth,height:innerHeight};})()`);
+    assert.ok(menu.left>=-1&&menu.right<=menu.viewport+1&&menu.top>=-1&&menu.bottom<=menu.height+1,'row menu bounds '+JSON.stringify(menu));
+    await page.evaluate('document.querySelector(".oi-row-menu").open=false');
+    for(const kind of ['editor','confirmation']){
+     await page.evaluate('showDialog('+JSON.stringify(kind)+')');
+     const report=await page.evaluate(`(()=>{
+      const modal=document.querySelector('.oi-editor-modal'),rect=modal.getBoundingClientRect(),form=modal.querySelector('form');
+      if(document.querySelector('[data-oi-preview]')){
+       form.elements.procurementExpenses.value='10';form.elements.procurementExpenses.dispatchEvent(new Event('input',{bubbles:true}));
+      }else{
+       form.elements.unitPrice.value='56';form.elements.quantity.value='2';form.elements.unitPrice.dispatchEvent(new Event('input',{bubbles:true}));
+      }
+      return {left:rect.left,right:rect.right,viewport:innerWidth,
+       preview:document.querySelector('[data-oi-preview]')?.textContent,
+       subtotal:document.querySelector('[data-oi-subtotal]')?.textContent};
+     })()`);
+     assert.ok(report.left>=-1&&report.right<=report.viewport+1,kind+' modal bounds '+JSON.stringify(report));
+     if(kind==='editor')assert.match(report.preview,/Gross ProfitPHP 90.00/);
+     else assert.equal(report.subtotal,'PHP 112.00');
+     console.log('ORDER_INTAKE_DIALOG_PASS '+width+' '+theme+' '+kind+' '+JSON.stringify(report));
+    }
+   }
+  }
+  console.log('ORDER_INTAKE_BROWSER_PASS: 16 view and 8 dialog combinations; row menus in all four viewport/theme combinations');
+ }finally{
+  page?.close();if(browser){const exited=new Promise(done=>browser.once('exit',done));
+   browser.kill('SIGTERM');await Promise.race([exited,sleep(1500)]);}
+  await new Promise(done=>server.close(done));
+  try{rmSync(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100})}catch{}
+ }
+}
+run().catch(error=>{console.error('ORDER_INTAKE_BROWSER_FAILED:',error.message);
+ process.exitCode=error.code==='CHROME_STARTUP_TIMEOUT'?75:1;});
