@@ -9,7 +9,7 @@ import {
   TIMETRACKER_ATTENDANCE_BOARD_ID,
 } from "../time-tracker-application.js";
 import { renderTimeTrackerNative } from "../time-tracker-ui.js";
-import {sidebarIcon} from "../sidebar-visuals.js";
+import { sidebarIcon } from "../sidebar-visuals.js";
 import {
   renderBoardLoading,
   renderBoardLoadingError,
