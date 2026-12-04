@@ -43,3 +43,8 @@
 .ee-app .ee-supervisor-card .ee-primary{width:100%}
 [data-theme="dark"] .ee-app .ee-department-chip,.dark .ee-app .ee-department-chip,.ee-app[data-theme="dark"] .ee-department-chip{background:#243244;color:#dbeafe}
 @media(max-width:650px){.ee-app{padding:12px}.ee-app .ee-reference-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.ee-app .ee-card,.ee-app .ee-panel,.ee-app .ee-metric{padding:12px}}
+
+/* CP-EE-UI-01A: let the CRM topbar fit the mounted evaluation route.
+   The existing mobile shell still hides its desktop topbar. */
+.main:has(#employee-evaluation-native-host .ee-app) .topbar{height:auto;flex-wrap:wrap}
+.main:has(#employee-evaluation-native-host .ee-app) .topbar .top-actions{flex-wrap:wrap;flex:1 1 auto}
