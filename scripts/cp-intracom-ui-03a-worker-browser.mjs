@@ -19,11 +19,18 @@ const fixtureHtml =
   '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
   '<meta name="viewport" content="width=device-width,initial-scale=1">' +
   '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'; script-src \'self\'; style-src \'self\' \'unsafe-inline\'; style-src-attr \'none\'; img-src \'self\' data: blob:; font-src \'self\'; connect-src \'self\'; worker-src \'self\'; object-src \'none\'; base-uri \'self\'">' +
+  '<link rel="stylesheet" href="/APSYNTRACRM/frontend/apsyntra-styles.bundle.css">' +
   '<link rel="icon" href="data:,"><title>INTRACOM Worker acceptance</title>' +
   "</head><body><main id=\"fixture\"></main></body></html>";
 
 let browser;
 const evidence = [];
+const viewportMatrix = [
+  { name: "desktop", width: 1440, height: 900 },
+  { name: "tablet-portrait", width: 834, height: 1112 },
+  { name: "tablet-landscape", width: 1024, height: 768 },
+  { name: "mobile", width: 390, height: 844 },
+];
 
 try {
   browser = await chromium.launch({
@@ -32,11 +39,10 @@ try {
     args: ["--no-sandbox", "--disable-dev-shm-usage"],
   });
 
-  for (const viewport of [
-    { width: 1440, height: 900 },
-    { width: 390, height: 844 },
-  ]) {
-    const page = await browser.newPage({ viewport });
+  for (const viewport of viewportMatrix) {
+    const page = await browser.newPage({
+      viewport: { width: viewport.width, height: viewport.height },
+    });
     const pageErrors = [];
     const consoleErrors = [];
     const failedRequests = [];
@@ -88,7 +94,7 @@ try {
     );
     await page.goto(fixtureUrl, { waitUntil: "domcontentloaded" });
 
-    const result = await page.evaluate(async () => {
+    const result = await page.evaluate(async ({ viewportName }) => {
       const entryResponse = await fetch("/APSYNTRACRM/");
       if (!entryResponse.ok) {
         throw new Error("The deployed CRM HTML entry point could not be loaded.");
@@ -323,10 +329,195 @@ try {
         throw new Error("React renderer retry did not perform exactly one retry.");
       }
 
+      const cleanContainer = mounted.find(
+        (item) => item.scenario === "clean",
+      ).container;
+      const portalRoot = cleanContainer.querySelector(".ic-react-root");
+      const portal = cleanContainer.querySelector(".ic-portal");
+      const internalNav = cleanContainer.querySelector(".ic-portal__nav");
+      const internalNavItems = Array.from(
+        internalNav?.querySelectorAll(".ic-portal__nav-item") || [],
+      );
+      let internalNavigationItemsReachable =
+        Boolean(internalNav) && internalNavItems.length === 7;
+
+      for (const item of internalNavItems) {
+        item.scrollIntoView({ block: "nearest", inline: "nearest" });
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+
+        const navBounds = internalNav.getBoundingClientRect();
+        const itemBounds = item.getBoundingClientRect();
+        if (
+          itemBounds.left < navBounds.left - 1 ||
+          itemBounds.right > navBounds.right + 1 ||
+          itemBounds.top < navBounds.top - 1 ||
+          itemBounds.bottom > navBounds.bottom + 1
+        ) {
+          internalNavigationItemsReachable = false;
+        }
+      }
+
+      const expectedFeedViews = [
+        "All Departments",
+        "My Department",
+        "Assigned to Me",
+        "Following",
+        "Closed",
+      ];
+      const feedViewItems = Array.from(
+        cleanContainer.querySelectorAll(".ic-ui-section-nav__item"),
+      );
+      const discussionFeedViews = feedViewItems.map((item) =>
+        item.textContent.trim(),
+      );
+      let discussionFeedViewsFunctional =
+        discussionFeedViews.length === expectedFeedViews.length &&
+        expectedFeedViews.every((label) => discussionFeedViews.includes(label));
+
+      for (const label of expectedFeedViews) {
+        const item = Array.from(
+          cleanContainer.querySelectorAll(".ic-ui-section-nav__item"),
+        ).find((button) => button.textContent.trim() === label);
+
+        if (!item) {
+          discussionFeedViewsFunctional = false;
+          continue;
+        }
+
+        item.click();
+        await new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        );
+        const activeItem = cleanContainer.querySelector(
+          '.ic-ui-section-nav__item[aria-current="page"]',
+        );
+        if (activeItem?.textContent.trim() !== label) {
+          discussionFeedViewsFunctional = false;
+        }
+      }
+
+      const metricCards = Array.from(
+        cleanContainer.querySelectorAll(".ic-metric-card"),
+      );
+      const filterForm = cleanContainer.querySelector(
+        '[data-ic-form="filter"]',
+      );
+      const filterControls = Array.from(
+        filterForm?.querySelectorAll("input, select") || [],
+      );
+      const threadCards = Array.from(
+        cleanContainer.querySelectorAll(".ic-thread-card"),
+      );
+      const content = cleanContainer.querySelector(".ic-portal__content");
+      const contentBounds = content?.getBoundingClientRect();
+      const filterBounds = filterForm?.getBoundingClientRect();
+      const fitsWithin = (element, bounds) => {
+        const rect = element.getBoundingClientRect();
+        return (
+          rect.width > 0 &&
+          rect.left >= bounds.left - 1 &&
+          rect.right <= bounds.right + 1
+        );
+      };
+      const metricCardsFit =
+        Boolean(contentBounds) &&
+        metricCards.length === 4 &&
+        metricCards.every((card) => fitsWithin(card, contentBounds));
+      const filterControlsFit =
+        Boolean(filterBounds) &&
+        filterControls.length >= 9 &&
+        filterControls.every((control) => fitsWithin(control, filterBounds));
+      const filterControlGeometry = {
+        form: filterBounds
+          ? {
+              left: Math.round(filterBounds.left * 100) / 100,
+              right: Math.round(filterBounds.right * 100) / 100,
+              width: Math.round(filterBounds.width * 100) / 100,
+            }
+          : null,
+        controls: filterControls.map((control) => {
+          const rect = control.getBoundingClientRect();
+          return {
+            id: control.id || control.name,
+            left: Math.round(rect.left * 100) / 100,
+            right: Math.round(rect.right * 100) / 100,
+            width: Math.round(rect.width * 100) / 100,
+          };
+        }),
+      };
+      const threadCardsFit =
+        Boolean(contentBounds) &&
+        threadCards.length > 0 &&
+        threadCards.every((card) => fitsWithin(card, contentBounds));
+
+      const layoutColumnCount = portal
+        ? getComputedStyle(portal).gridTemplateColumns.trim().split(/\s+/).length
+        : 0;
+      const expectedLayoutColumnCount = innerWidth <= 980 ? 1 : 2;
+      const layoutMatchesViewport =
+        layoutColumnCount === expectedLayoutColumnCount;
+      const navOverflowX = internalNav
+        ? getComputedStyle(internalNav).overflowX
+        : "";
+      const responsiveNavigationModeVerified =
+        innerWidth <= 980
+          ? navOverflowX === "auto"
+          : navOverflowX === "visible";
+
+      const previousTheme = document.documentElement.getAttribute(
+        "data-aps-monday-theme",
+      );
+      document.documentElement.setAttribute("data-aps-monday-theme", "light");
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const lightTheme = {
+        colorScheme: getComputedStyle(portalRoot).colorScheme,
+        background: getComputedStyle(portal).backgroundColor,
+        foreground: getComputedStyle(portal).color,
+      };
+      document.documentElement.setAttribute("data-aps-monday-theme", "dark");
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const darkTheme = {
+        colorScheme: getComputedStyle(portalRoot).colorScheme,
+        background: getComputedStyle(portal).backgroundColor,
+        foreground: getComputedStyle(portal).color,
+      };
+      if (previousTheme === null) {
+        document.documentElement.removeAttribute("data-aps-monday-theme");
+      } else {
+        document.documentElement.setAttribute(
+          "data-aps-monday-theme",
+          previousTheme,
+        );
+      }
+      const themeRenderingVerified =
+        lightTheme.colorScheme === "light" &&
+        darkTheme.colorScheme === "dark" &&
+        lightTheme.background !== darkTheme.background &&
+        lightTheme.foreground !== darkTheme.foreground;
+
       const result = {
+        viewportName,
         viewport: { width: innerWidth, height: innerHeight },
-        reactRendererMounted: Boolean(document.querySelector('[data-ic-renderer="react"]')),
-        internalNavigationItems: document.querySelector('[data-acceptance-scenario="clean"] .ic-portal__nav')?.querySelectorAll(".ic-portal__nav-item").length || 0,
+        reactRendererMounted: Boolean(
+          cleanContainer.querySelector('[data-ic-renderer="react"]'),
+        ),
+        internalNavigationItems: internalNavItems.length,
+        internalNavigationItemsReachable,
+        discussionFeedViews,
+        discussionFeedViewsFunctional,
+        metricCards: metricCards.length,
+        metricCardsFit,
+        filterControls: filterControls.length,
+        filterControlsFit,
+        filterControlGeometry,
+        threadCards: threadCards.length,
+        threadCardsFit,
+        layoutColumnCount,
+        layoutMatchesViewport,
+        responsiveNavigationModeVerified,
+        lightTheme,
+        darkTheme,
+        themeRenderingVerified,
         scenarios: mounted.map((item) => item.scenario),
         legacyDataPreserved: mounted
           .find((item) => item.scenario === "legacy")
@@ -338,6 +529,10 @@ try {
         reactRetryAttempts: rendererAttempts,
         stylesheetLoaded: Boolean(
           document.querySelector("link[data-ic-react-styles]")?.sheet,
+        ),
+        globalStylesheetLoaded: Boolean(
+          document.querySelector('link[href*="apsyntra-styles.bundle.css"]')
+            ?.sheet,
         ),
         entryCacheKeyVerified: true,
         pageOverflow: document.documentElement.scrollWidth > innerWidth + 1,
@@ -353,8 +548,11 @@ try {
       reactRetryContainer.remove();
 
       return result;
-    });
+    }, { viewportName: viewport.name });
 
+    console.log(
+      "CP_INTRACOM_UI_03A_VIEWPORT_DIAGNOSTIC " + JSON.stringify(result),
+    );
     assert.deepEqual(pageErrors, []);
     assert.deepEqual(consoleErrors, []);
     assert.deepEqual(failedRequests, []);
@@ -364,8 +562,27 @@ try {
     assert.equal(result.hostRetryAttempts, 2);
     assert.equal(result.reactRetryAttempts, 2);
     assert.equal(result.stylesheetLoaded, true);
+    assert.equal(result.globalStylesheetLoaded, true);
     assert.equal(result.reactRendererMounted, true);
     assert.equal(result.internalNavigationItems, 7);
+    assert.equal(result.internalNavigationItemsReachable, true);
+    assert.deepEqual(result.discussionFeedViews, [
+      "All Departments",
+      "My Department",
+      "Assigned to Me",
+      "Following",
+      "Closed",
+    ]);
+    assert.equal(result.discussionFeedViewsFunctional, true);
+    assert.equal(result.metricCards, 4);
+    assert.equal(result.metricCardsFit, true);
+    assert.ok(result.filterControls >= 9);
+    assert.equal(result.filterControlsFit, true);
+    assert.ok(result.threadCards > 0);
+    assert.equal(result.threadCardsFit, true);
+    assert.equal(result.layoutMatchesViewport, true);
+    assert.equal(result.responsiveNavigationModeVerified, true);
+    assert.equal(result.themeRenderingVerified, true);
     assert.deepEqual(legacyModuleRequests, []);
     assert.equal(result.entryCacheKeyVerified, true);
     assert.equal(result.pageOverflow, false);
