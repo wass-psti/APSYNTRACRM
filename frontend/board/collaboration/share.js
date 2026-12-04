@@ -3,6 +3,7 @@
  * records, policy flags, authentication, board memberships or permissions.
  */
 import {validUuid} from '../../data.js';
+import {lucideSvgMarkup} from '../../lucide-icons.js?v=cp-crm-icon-01b';
 import {renderBoardAccessChoices} from '../../workspace-board-groups.js';
 
 export const BOARD_SHARE_LINKS_ENABLED=false;
@@ -84,11 +85,11 @@ export function renderBoardSharePreview({board,moduleKey=null,workspaceId,manage
     '<header class="board-share-stage-heading">'+
       '<div class="board-share-stage-title"><h2 id="board-share-stage-heading">Share &amp; access</h2>'+
         '<p class="board-share-stage-board">'+title+'</p></div>'+
-      '<button type="button" class="board-share-stage-close" data-board-share-close aria-label="Close sharing panel">×</button>'+
+      '<button type="button" class="board-share-stage-close" data-board-share-close aria-label="Close sharing panel">'+lucideSvgMarkup('close',{size:16})+'</button>'+
     '</header>'+
     '<div class="board-share-stage-section">'+
       '<div class="board-share-stage-row">'+
-        '<div class="board-share-stage-icon" aria-hidden="true">♧</div>'+
+        '<div class="board-share-stage-icon" aria-hidden="true">'+lucideSvgMarkup('shield-check',{size:20})+'</div>'+
         '<div class="board-share-stage-copy"><strong>Board privacy</strong>'+
           '<p>'+escapeHtml(description)+'</p></div>'+
         '<span class="board-share-stage-pill" aria-label="Sharing policy status">'+escapeHtml(status)+'</span>'+
@@ -97,7 +98,7 @@ export function renderBoardSharePreview({board,moduleKey=null,workspaceId,manage
     '</div>'+
     '<div class="board-share-stage-section">'+
       '<div class="board-share-stage-row">'+
-        '<div class="board-share-stage-icon" aria-hidden="true">♙</div>'+
+        '<div class="board-share-stage-icon" aria-hidden="true">'+lucideSvgMarkup('users',{size:20})+'</div>'+
         '<div class="board-share-stage-copy"><strong>People with access</strong>'+
           '<p>'+escapeHtml(memberCaption)+'</p></div>'+
         '<button type="button" class="board-share-stage-secondary" data-board-share-people>View people</button>'+
@@ -112,7 +113,7 @@ export function renderBoardSharePreview({board,moduleKey=null,workspaceId,manage
     '</div>'+
     '<div class="board-share-stage-section">'+
       '<div class="board-share-stage-row">'+
-        '<div class="board-share-stage-icon" aria-hidden="true">✉</div>'+
+        '<div class="board-share-stage-icon" aria-hidden="true">'+lucideSvgMarkup('mail',{size:20})+'</div>'+
         '<div class="board-share-stage-copy"><strong>Invite someone new</strong>'+
           '<p>A workspace owner can invite an email. After verification and acceptance, the person can be added to a board.</p></div>'+
       '</div>'+
@@ -122,7 +123,7 @@ export function renderBoardSharePreview({board,moduleKey=null,workspaceId,manage
     (moduleKey&&manage?
       '<div class="board-share-stage-section">'+
         '<div class="board-share-stage-row">'+
-          '<div class="board-share-stage-icon" aria-hidden="true">♛</div>'+
+          '<div class="board-share-stage-icon" aria-hidden="true">'+lucideSvgMarkup('crown',{size:20})+'</div>'+
           '<div class="board-share-stage-copy"><strong>Application ownership</strong>'+
             '<p>Transfer requires the current authorized owner or an approved IT Admin, with a signed module-specific role check.</p></div>'+
         '</div>'+
