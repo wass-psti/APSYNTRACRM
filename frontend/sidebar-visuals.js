@@ -26,7 +26,7 @@ const icons=Object.freeze({
  acceptance:'acceptance',
  recent:'recent',
  logout:'logout',
- chevron:'forward'
+ chevron:'chevron-right'
 });
 /* Stable, dependency-free filled variants for the dark navigation. */
 const solidIcons = Object.freeze({
