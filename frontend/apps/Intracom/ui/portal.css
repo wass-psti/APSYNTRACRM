@@ -956,3 +956,258 @@
     animation-iteration-count: 1 !important;
   }
 }
+
+
+/* CP-INTRACOM-UI-04A — thread detail, activity timeline and reply composer */
+.ic-react-root .ic-card-heading,
+.ic-react-root .ic-inline-icon,
+.ic-react-root .ic-detail-meta__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.ic-react-root .ic-card-heading {
+  color: inherit;
+}
+
+.ic-react-root .ic-thread-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.ic-react-root .ic-thread-overview-item {
+  display: grid;
+  min-width: 0;
+  gap: 0.3rem;
+  padding: 0.75rem;
+  border: 1px solid var(--ic-border);
+  border-radius: 0.7rem;
+  background: var(--ic-surface-soft);
+}
+
+.ic-react-root .ic-thread-overview-item span {
+  color: var(--ic-muted);
+  font-size: 0.7rem;
+  font-weight: 650;
+}
+
+.ic-react-root .ic-thread-overview-item strong {
+  color: var(--ic-text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.ic-react-root .ic-activity-timeline {
+  position: relative;
+  display: grid;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ic-react-root .ic-activity-timeline::before {
+  position: absolute;
+  top: 1.15rem;
+  bottom: 1.15rem;
+  left: 1rem;
+  width: 1px;
+  background: var(--ic-border);
+  content: "";
+}
+
+.ic-react-root .ic-timeline-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0.75rem;
+  min-width: 0;
+  scroll-margin-block: 1rem;
+}
+
+.ic-react-root .ic-timeline-item__marker {
+  z-index: 1;
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border: 1px solid var(--ic-border-strong);
+  border-radius: 50%;
+  background: var(--ic-surface);
+  color: var(--ic-accent);
+}
+
+.ic-react-root .ic-timeline-item[data-kind="Published"] .ic-timeline-item__marker {
+  border-color: color-mix(in srgb, var(--ic-accent) 35%, var(--ic-border));
+  background: var(--ic-accent-soft);
+}
+
+.ic-react-root .ic-timeline-item[data-kind="Closed"] .ic-timeline-item__marker {
+  border-color: color-mix(in srgb, var(--ic-success) 35%, var(--ic-border));
+  background: color-mix(in srgb, var(--ic-success) 10%, var(--ic-surface));
+  color: var(--ic-success);
+}
+
+.ic-react-root .ic-timeline-item__panel {
+  min-width: 0;
+  padding: 0.85rem 0.95rem;
+  border: 1px solid var(--ic-border);
+  border-radius: 0.85rem;
+  background: var(--ic-surface);
+  box-shadow: 0 1px 2px #17223508;
+}
+
+.ic-react-root .ic-timeline-item__header {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.65rem;
+}
+
+.ic-react-root .ic-timeline-item__heading {
+  display: grid;
+  min-width: 0;
+  gap: 0.2rem;
+}
+
+.ic-react-root .ic-timeline-item__heading strong {
+  color: var(--ic-text);
+  font-size: 0.84rem;
+  font-weight: 750;
+}
+
+.ic-react-root .ic-timeline-item__heading span,
+.ic-react-root .ic-timeline-item__header time {
+  color: var(--ic-muted);
+  font-size: 0.7rem;
+}
+
+.ic-react-root .ic-timeline-item__header time {
+  flex: 0 0 auto;
+  text-align: right;
+}
+
+.ic-react-root .ic-timeline-item__body {
+  min-width: 0;
+  color: var(--ic-text-secondary);
+  font-size: 0.84rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.ic-react-root .ic-timeline-item__body > p {
+  margin: 0;
+}
+
+.ic-react-root .ic-timeline-item__body > p + p {
+  margin-top: 0.5rem;
+}
+
+.ic-react-root .ic-timeline-item__body .ic-tag-list {
+  margin-top: 0.65rem;
+}
+
+.ic-react-root .ic-timeline-item__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.55rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--ic-border);
+}
+
+.ic-react-root .ic-timeline-item__body blockquote {
+  margin: 0 0 0.6rem;
+  padding: 0.6rem 0.75rem;
+  border-left: 3px solid var(--ic-accent);
+  border-radius: 0 0.55rem 0.55rem 0;
+  background: var(--ic-surface-soft);
+  color: var(--ic-muted);
+  font-size: 0.78rem;
+}
+
+.ic-react-root .ic-reply-composer {
+  min-width: 0;
+  scroll-margin-block: 1rem;
+}
+
+.ic-react-root .ic-reply-composer .ic-ui-card {
+  border-color: color-mix(in srgb, var(--ic-accent) 28%, var(--ic-border));
+  box-shadow: var(--ic-shadow-card);
+}
+
+.ic-react-root .ic-reply-composer .ic-form textarea {
+  min-height: 8rem;
+  resize: vertical;
+}
+
+.ic-react-root .ic-reply-composer__toolbar {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: -0.2rem;
+}
+
+.ic-react-root .ic-reply-composer__hint,
+.ic-react-root .ic-reply-composer__count {
+  color: var(--ic-muted);
+  font-size: 0.7rem;
+  line-height: 1.4;
+}
+
+.ic-react-root .ic-reply-composer__count {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ic-react-root .ic-next-action.ic-inline-icon {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+}
+
+@media (max-width: 640px) {
+  .ic-react-root .ic-thread-overview-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ic-react-root .ic-timeline-item {
+    grid-template-columns: 1.8rem minmax(0, 1fr);
+    gap: 0.55rem;
+  }
+
+  .ic-react-root .ic-timeline-item__marker {
+    width: 1.8rem;
+    height: 1.8rem;
+  }
+
+  .ic-react-root .ic-activity-timeline::before {
+    left: 0.9rem;
+  }
+
+  .ic-react-root .ic-timeline-item__panel {
+    padding: 0.75rem;
+  }
+
+  .ic-react-root .ic-timeline-item__header {
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .ic-react-root .ic-timeline-item__header time {
+    text-align: left;
+  }
+
+  .ic-react-root .ic-detail-meta__item {
+    align-items: flex-start;
+  }
+}
