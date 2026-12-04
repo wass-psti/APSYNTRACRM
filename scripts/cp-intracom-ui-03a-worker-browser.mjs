@@ -432,7 +432,7 @@ try {
         threadCards.every((card) => fitsWithin(card, contentBounds));
 
       const layoutColumnCount = portal
-        ? getComputedStyle(portal).gridTemplateColumns.trim().split(/\\s+/).length
+        ? getComputedStyle(portal).gridTemplateColumns.trim().split(/\s+/).length
         : 0;
       const expectedLayoutColumnCount = innerWidth <= 980 ? 1 : 2;
       const layoutMatchesViewport =
