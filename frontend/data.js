@@ -238,7 +238,7 @@ const NON_BOARD_DOMAIN_RPC=new Set([
  'fm1_record_priority_v1','fm1_request_hold_v1','fm1_validate_hold_v1',
  'fm1_end_hold_v1','fm1_assign_ticket_v1','fm1_add_conversation_v1',
  'fm1_notification_inbox_v1','fm1_notification_mark_read_v1',
- 'order_intake_legacy_change','order_intake_recipient_options',
+ 'order_intake_legacy_change','order_intake_legacy_update_details','order_intake_recipient_options',
  'order_intake_bind_recipient','order_intake_notification_read','order_intake_record_confirmation',
  'dda_snapshot_v1','dda_submit_v1',
  'employee_evaluation_link_personnel_v1','employee_evaluation_assign_department_v1','employee_evaluation_linked_lifecycle_v1',
