@@ -19,8 +19,11 @@ The supplied screenshots show unavailable and populated organizational states, n
 1. Preserve the mounted Teams host only in the same signed actor/workspace/route. Clear on navigation, invalidation, login or workspace transition.
 2. Keep last verified data while saving or refreshing; show a polite in-place status; only replace changed header/sidebar/detail regions. No identical-snapshot DOM replacement. Preserve focus/caret and scroll across changed regions; separate modal mounting prevents loss of unsaved forms.
 3. Single-flight refresh, operation-generation checks before/after awaits, suppress stale results and defer background reads during edits. Confirmed transport errors may retain same-scope last verified data; denial/invalid signed response clears it. Never replay writes.
-4. Exact known-read classification and domain-only mutation classification for organizational Teams; retain distinct pre/post snapshot requests. Preserve existing authorization and department reference logic.
+4. Exact known-read classification and domain-only mutation classification for organizational Teams; retain distinct pre/post snapshot requests. Production catalog inspection verified STABLE organizational and employee-department snapshots, and confirmed legacy snapshot source is STABLE (not deployed). The canonical department catalog snapshot is VOLATILE and lazily invokes its existing initialization helper: classify it as a domain operation, not a retryable/coalesced read. Preserve existing authorization and department reference logic.
 5. Add clear empty picker feedback and indexed membership lookup.
 6. Verify focused tests and real Chromium fixture, mainline release and hosted fingerprints, then read-only actual-account sync probe. No existing team/member/department writes for this investigation unless separately authorized.
 
 No new role, permission, schema, package, polling loop, or model training is introduced.
+
+## Review refinement
+A read finishing after an editor opens must not advance the form's revision. Valid background results are deferred in that case; authoritative denial discards stale modal state. Reject older same-scope revisions, skip even markup generation and scroll capture for identical view state, and test both create and add-member delayed readbacks in Chromium. Restore modal-origin focus where available.

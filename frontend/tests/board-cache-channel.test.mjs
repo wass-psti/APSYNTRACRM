@@ -365,7 +365,7 @@ test('Teams snapshot and department references do not invalidate unrelated conte
  for(const name of ['apsyntra_org_teams_snapshot','apsyntra_teams_snapshot','timetracker_employee_department_directory_snapshot','timetracker_department_catalog_snapshot'])
   await api.rpc(name,{p_workspace_id:workspace});
  await api.rpc('apsyntra_org_teams_change',{p_workspace_id:workspace});
- assert.deepEqual(calls.map(c=>c.kind),['read','read','read','read','mutation']);
+ assert.deepEqual(calls.map(c=>c.kind),['read','read','read','mutation','mutation']);
  assert.equal(api.boardReadGeneration,generation);assert.equal(api.contextReadGeneration,contextGeneration);assert.deepEqual(hints,[]);
 });
 test('Teams snapshots do not share an in-flight pre-commit read',async()=>{

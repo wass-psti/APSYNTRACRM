@@ -408,3 +408,29 @@ test('shared shell retains same-scope Teams host and background refresh uses qui
  assert.match(app,/teamsController\?\.hasPendingEdit\(\)/);
  assert.match(app,/function invalidateSignedSyncView[^\n]+\n teamsController\?\.unmount\(\)/);
 });
+
+test('refresh started before a dialog opens defers valid revision adoption, but denial clears the dialog',async()=>{
+ let next=deferred(),reads=0,started=false;
+ const c=controllerFor(async name=>{
+  if(name==='apsyntra_teams_snapshot')throw absent();
+  if(++reads===1)return orgRaw();
+  started=true;return next.promise;
+ });
+ await c.load();const original=c.snapshot;
+ const refresh=c.load({background:true});while(!started)await Promise.resolve();
+ c.modal='unsaved form';c.pending={action:'rename'};
+ next.resolve({...orgRaw(),revision:8});
+ assert.equal(await refresh,false);assert.equal(c.snapshot,original);assert.equal(c.modal,'unsaved form');
+ c.modal=null;c.pending=null;started=false;next=deferred();
+ const denied=c.load({background:true});while(!started)await Promise.resolve();
+ c.modal='another unsaved form';c.pending={action:'rename'};
+ next.reject(Object.assign(Error('Denied'),{status:403}));
+ assert.equal(await denied,false);assert.equal(c.snapshot,null);assert.equal(c.modal,null);assert.equal(c.pending,null);
+});
+test('older revision cannot replace the newer same-scope verified state',async()=>{
+ let revision=8;
+ const c=controllerFor(async name=>{if(name==='apsyntra_teams_snapshot')throw absent();return {...orgRaw(),revision};});
+ await c.load();const original=c.snapshot;revision=7;
+ assert.equal(await c.load({background:true}),false);assert.equal(c.snapshot,original);assert.match(c.refreshError,/older data/);
+ revision=8;assert.equal(await c.load({background:true}),true);assert.equal(c.refreshError,'');
+});

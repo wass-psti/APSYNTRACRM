@@ -132,8 +132,9 @@ try{
  const result=await page.evaluate(async ({ws,actor,directory,teamId})=>{
   const {TeamsController}=await import('/frontend/teams/teams-controller.js');
   const raw=()=>({contract:'apsyntra-organizational-teams-v1',workspaceId:ws,actorId:actor,
-   revision,teams:created?[{id:teamId,name:'Fixture team',memberCount:0}]:[],members:[],directory});
-  let revision=1,created=false,releaseRead=null,hold=false;
+   revision,teams:created?[{id:teamId,name:'Fixture team',memberCount:added?1:0}]:[],
+   members:added?[{...directory[0],teamId}]:[],directory});
+  let revision=1,created=false,added=false,releaseRead=null,hold=false;
   const api={context:async()=>({user_id:actor,workspace_id:ws}),rpc:async(name,args)=>{
    if(name==='apsyntra_teams_snapshot')throw Object.assign(Error('Missing'),{status:404,code:'PGRST202'});
    if(name==='apsyntra_org_teams_snapshot'){
@@ -141,7 +142,10 @@ try{
     return raw();
    }
    if(name==='apsyntra_org_teams_change'){
-    created=true;revision++;hold=true;
+    if(args.p_action==='create')created=true;
+    else if(args.p_action==='add_member')added=true;
+    else throw Error('Unexpected mutation');
+    revision++;hold=true;releaseRead=null;
     return {contract:'apsyntra-organizational-teams-change-v1',workspaceId:ws,actorId:actor,
      state:'committed',action:args.p_action,teamId,revision};
    }
@@ -171,9 +175,19 @@ try{
   const committed=host.querySelector('.teams-dialog')===dialog&&host.querySelector('.teams-heading h2').textContent==='Fixture team'&&dialog.getAttribute('aria-busy')==='false';
   const before=changes;await c.load({background:true});await Promise.resolve();
   const noSecondRender=changes===before&&host.querySelector('.teams-dialog')===dialog;
+  c.addUsersOpen=true;c.render();
+  const memberWrite=c.mutate('add_member',{teamId,userId:directory[0].userId});
+  while(!releaseRead)await new Promise(resolve=>setTimeout(resolve,0));
+  const memberRetained=host.querySelector('.teams-dialog')===dialog&&host.querySelector('.teams-heading h2').textContent==='Fixture team'&&
+   dialog.getAttribute('aria-busy')==='true'&&!host.querySelector('[data-action="teams-retry"]');
+  hold=false;releaseRead();await memberWrite;
+  const memberCommitted=host.querySelector('.teams-dialog')===dialog&&host.querySelectorAll('.teams-table tbody tr').length===1&&dialog.getAttribute('aria-busy')==='false';
+  const memberBefore=changes;await c.load({background:true});await Promise.resolve();
+  const memberNoSecondRender=changes===memberBefore&&host.querySelector('.teams-dialog')===dialog;
   observer.disconnect();c.unmount();
-  return {quiet,deferred,retained,committed,noSecondRender};
+  return {quiet,deferred,retained,committed,noSecondRender,memberRetained,memberCommitted,memberNoSecondRender};
  },{ws,actor,directory,teamId:id(120)});
- assert.deepEqual(result,{quiet:true,deferred:true,retained:true,committed:true,noSecondRender:true});
+ assert.deepEqual(result,{quiet:true,deferred:true,retained:true,committed:true,noSecondRender:true,
+  memberRetained:true,memberCommitted:true,memberNoSecondRender:true});
  console.log('TEAMS_RENDER_STABILITY_PASS: '+JSON.stringify(result));
 }finally{await browser.close();}

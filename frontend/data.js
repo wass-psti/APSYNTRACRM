@@ -166,7 +166,7 @@ const BOARD_READ_RPC=new Set([
  'timetracker_board_private_snapshot','timetracker_team_directory_snapshot',
  // Organizational snapshot and canonical department projections are signed reads.
  'apsyntra_org_teams_snapshot','apsyntra_teams_snapshot',
- 'timetracker_employee_department_directory_snapshot','timetracker_department_catalog_snapshot',
+ 'timetracker_employee_department_directory_snapshot',
  'timetracker_gps_snapshot','timetracker_monitor_snapshot',
  // Existing read-only native application search and detail contracts.
  'tool_traceability_list_tools','tool_traceability_list_requests','tool_traceability_list_items',
@@ -228,6 +228,9 @@ const BOARD_MUTATION_RPC=new Set([
 // snapshots or publish board mutation broadcasts.
 const DOMAIN_MUTATION_RPC=new Set([
  'apsyntra_org_teams_change',
+ // This catalog RPC lazily initializes the existing department catalog.
+ // It is VOLATILE in production and must not receive read retries/coalescing.
+ 'timetracker_department_catalog_snapshot',
  'material_request_hub_create_request','material_request_hub_update_request',
  'material_request_hub_approve_request','material_request_hub_reject_request',
  'material_request_hub_release_request','material_request_hub_add_update',
