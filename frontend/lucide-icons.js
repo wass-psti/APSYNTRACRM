@@ -118,7 +118,9 @@ const shapes=Object.freeze({
   "arrow-up": [["path", {d:"M12 19V5"}], ["path", {d:"m5 12 7-7 7 7"}]],
   "arrow-down": [["path", {d:"M12 5v14"}], ["path", {d:"m19 12-7 7-7-7"}]],
   "chevron-up": [["path", {d:"m18 15-6-6-6 6"}]],
-  "chevron-down": [["path", {d:"m6 9 6 6 6-6"}]]
+  "chevron-down": [["path", {d:"m6 9 6 6 6-6"}]],
+  "menu": [["line", {x1:4,y1:6,x2:20,y2:6}], ["line", {x1:4,y1:12,x2:20,y2:12}], ["line", {x1:4,y1:18,x2:20,y2:18}]],
+  "arrow-up-down": [["path", {d:"m7 15 5 5 5-5"}], ["path", {d:"m7 9 5-5 5 5"}], ["path", {d:"M12 4v16"}]]
 });
 
 
