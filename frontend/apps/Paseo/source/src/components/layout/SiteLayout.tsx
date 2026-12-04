@@ -4,6 +4,7 @@ import { NavigationProgress } from './NavigationProgress';
 import { BrandLogo } from './BrandLogo';
 import { AnimatedNavigation } from './AnimatedNavigation';
 import { BookingDraftProvider } from '../../booking/BookingDraftContext';
+import { LucideIcon } from '../ui/LucideIcon';
 
 export function SiteLayout() {
   const { pathname } = useLocation();
@@ -12,7 +13,7 @@ export function SiteLayout() {
     <header className="site-header"><div className="container header-inner">
       <NavLink className="brand" to="/" aria-label="Paseo de Lomboy home"><BrandLogo /></NavLink>
       <AnimatedNavigation />
-      <NavLink className="button button-primary header-cta" to="/book">Book a court <span aria-hidden="true">↗</span></NavLink>
+      <NavLink className="button button-primary header-cta" to="/book">Book a court <LucideIcon name="arrow-up-right" size={14} /></NavLink>
     </div></header>
     <NavigationProgress />
     <main id="main" tabIndex={-1}><Outlet /></main><RouteAnnouncer />
