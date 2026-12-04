@@ -278,7 +278,8 @@ function applicationHeading(view,busy,adminEligible=false,adminFullAccess=false)
   '<span class="fm1-eyebrow">TIMEKEEPING WORKSPACE</span><h2>'+esc(title)+'</h2>'+
   '<p>'+esc(description)+'</p></div>'+
   '<button type="button" class="fm1-quiet-button tt-refresh-button" data-action="tt-refresh"'+
-  (busy?' disabled':'')+(view==='log'?' aria-label="Refresh attendance" title="Refresh attendance">'+lucideSvgMarkup('refresh-cw',{size:16,strokeWidth:1.8})+'':'>↻ Refresh')+'</button></div>';
+  (busy?' disabled':'')+(view==='log'?' aria-label="Refresh attendance" title="Refresh attendance"':'')+'>'+
+  lucideSvgMarkup('refresh-cw',{size:16,strokeWidth:1.8})+' Refresh</button></div>';
 }
 function applicationFooter(){
  return '<footer class="fm1-app-footer tt-application-footer"><span>APSYNTRA CRM · TimeTracker Attendance</span>'+
