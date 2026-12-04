@@ -5,6 +5,8 @@ import { parseOrderIntakeRoute, orderIntakeHref, ORDER_INTAKE_BOARD_ID } from '.
 import { createOrderIntakeReadState, filterOrderIntakeRows } from '../order-intake-read-state.js';
 import { renderOrderIntake } from '../order-intake-ui.js';
 import {oiIcon,oiSubmitIcon,ORDER_INTAKE_ICON_NAMES} from '../order-intake-icons.js';
+import {LUCIDE_ICON_NAMES,lucideMarkup} from '../lucide-icons.js';
+import {sidebarIcon} from '../sidebar-visuals.js';
 import {orderEditorMarkup,orderEditorDraft} from '../order-intake-editor.js';
 import {historicalEditorMarkup} from '../order-intake-historical-editor.js';
 import {confirmationFields} from '../order-intake-confirmation-ui.js';
@@ -148,6 +150,7 @@ test('workflow pipeline and lane values retain historical financial basis and or
 
 test('pinned local Lucide geometry is decorative, non-focusable and allowlisted',()=>{
  assert.equal(ORDER_INTAKE_ICON_NAMES.length,30);
+ assert.deepEqual(LUCIDE_ICON_NAMES.slice(0,ORDER_INTAKE_ICON_NAMES.length),ORDER_INTAKE_ICON_NAMES);
  for(const name of ORDER_INTAKE_ICON_NAMES){
   const svg=oiIcon(name);
   assert.match(svg,/viewBox="0 0 24 24"/);assert.match(svg,/aria-hidden="true"/);assert.match(svg,/focusable="false"/);
@@ -185,13 +188,14 @@ test('editor, historical correction, confirmation and inbox render semantic icon
  assert.match(notificationInbox({rows:[],hasMore:true}),/data-oi-inbox-more><svg[^>]*data-oi-icon="chevrons-down"/);
 });
 
-test('classic mobile launcher keeps the same Lucide geometry as Order Intake sidebar',()=>{
+test('mobile launcher reuses the same canonical Lucide geometry as Order Intake sidebar',()=>{
  const source=readFileSync(new URL('../mobile-home.js',import.meta.url),'utf8');
- const prefix="  'order-intake': ";
- const line=source.split('\n').find(line=>line.startsWith(prefix));
- assert.ok(line);
- const geometry=JSON.parse(line.slice(prefix.length,-1));
- assert.ok(oiIcon('clipboard-list').includes(geometry));
- assert.ok(source.includes("item.href==='#/order-intake'?'order-intake':iconFor(item)"));
- assert.doesNotMatch(source,/^import /m);
+ const sidebar=sidebarIcon('orders');
+ assert.match(source,/lucideMarkup/);
+ assert.match(source,/data-lucide-icon/);
+ assert.match(source,/link\.querySelector\('\.nav-ico \[data-lucide-icon\]'\)/);
+ assert.match(source,/const itemIcon=\(item,size\)=>svg\(item\.icon \|\| 'board',size\)/);
+ assert.ok(sidebar.endsWith(lucideMarkup('clipboard-list')+'</svg>'));
+ assert.match(sidebar,/data-lucide-icon="clipboard-list"/);
+ assert.doesNotMatch(source,/const glyphs\s*=\s*Object\.freeze/);
 });
