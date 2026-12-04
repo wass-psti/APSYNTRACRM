@@ -165,7 +165,7 @@ function dashboard(model){
   '<span class="ft3-eyebrow">FUEL OPERATIONS / OVERVIEW</span>'+
   '<h2>Dashboard</h2><p>'+h(model.source)+'</p></div>'+
   '<div class="ft3-dashboard-actions"><a href="'+fuelTrackHref('requests')+
-  '" class="ft3-soft-action">View requests</a><button type="button" class="ft3-soft-action" data-action="refresh-board">↻ Refresh</button></div></header>'+
+  '" class="ft3-soft-action">View requests</a><button type="button" class="ft3-soft-action" data-action="refresh-board">'+lucideIconMarkup('refresh-cw',{size:16})+' Refresh</button></div></header>'+
   '<p class="ft3-info" role="note">Reference screenshots show another system with historical fuel data. '+
   'Only live authorized APSYNTRA CRM board records are counted here. Cost and vehicle rankings require separate verified domain data.</p>'+
   '<div class="ft3-metric-grid">'+

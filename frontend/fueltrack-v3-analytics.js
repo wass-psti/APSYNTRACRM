@@ -223,7 +223,7 @@ export function renderFuelTrackAnalytics({detail,view='fuel-price',range='all',m
   '<header class="ft3-dashboard-head"><div><span class="ft3-eyebrow">FUEL CONTROL / ANALYTICS</span>'+
   '<h2>Analytics</h2><p>'+numberFormat.format(model.requestCount)+
   ' authorized board requests in selected period</p></div>'+
-  '<div class="ft3-dashboard-actions"><button type="button" class="ft3-soft-action" data-action="refresh-board">↻ Refresh</button></div></header>'+
+  '<div class="ft3-dashboard-actions"><button type="button" class="ft3-soft-action" data-action="refresh-board">'+lucideIconMarkup('refresh-cw',{size:16})+' Refresh</button></div></header>'+
   '<div class="ft3-analytics-range" aria-label="Date filters">'+filters+'</div>'+
   (model.undatedExcluded?'<p class="ft3-analytics-footnote">'+model.undatedExcluded+
    ' requests without a valid Event Date were excluded from the selected period.</p>':'')+
