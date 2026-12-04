@@ -165,7 +165,7 @@ test("Fund Tracker route reuses the existing board host, adapter, renderer and d
   ]) assert.ok(app.includes(fragment), fragment);
   const fundTracker = workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID, []).find((application) => application.id === 'frt');
   assert.equal(fundTracker?.href, '#/fund-tracker');
-  assert.equal(fundTracker?.icon, 'finance');
+  assert.equal(fundTracker?.icon, 'wallet');
   assert.equal(app.includes("loadFRTFinanceReadOnly("), false);
   assert.equal(app.includes("searchFRTRequestsReadOnly("), false);
   for (const call of [
