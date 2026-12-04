@@ -37,10 +37,10 @@ test('DDA reporting overview and directory filtering include historical contribu
 
 test('DDA dashboard separates activity work from organization settings and shows semantic totals',()=>{
  const html=renderActivityScreen(base);
- assert.match(html,/class="dda-stats" aria-label="Activity totals"/);
+ assert.match(html,/class="dda-stats" role="group" aria-label="Activity totals"/);
  for(const key of ['activities','pending','progress','completed'])assert.match(html,new RegExp('dda-metric-'+key));
  assert.match(html,/class="dda-empty dda-activity-empty"/);
- assert.ok(html.indexOf('dda-stats')<html.indexOf('dda-filters'));
+ assert.ok(html.indexOf('dda-stats')<html.indexOf('dda-records'));
  assert.ok(html.indexOf('dda-records')<html.indexOf('dda-management'));
  assert.match(html,/Employee Setup/);
 });
@@ -91,8 +91,9 @@ test('team insights reports real filtered counts and completion without inventin
 test('activity workspace shows reporting scope, quick recording and escaped register cards',()=>{
  const row={id:'a',title:'<Work>',details:'<Notes>',date:filters.date,personId:'p',departmentId:'d',categoryId:'c',status:'Completed'};
  const html=renderActivityScreen({...base,records:[row],filters:{...filters,departmentId:'d'}});
- assert.match(html,/dda-activity-summary-head/);
- assert.match(html,/class="dda-scope-chip"><span>2026-11-26<\/span><strong>Operations/);
+ assert.match(html,/class="dda-scope"/);
+ assert.match(html,/<h2>Operations<\/h2>/);
+ assert.match(html,/name="date" value="2026-11-26"/);
  assert.match(html,/data-dda-action="clear-filters"/);
  assert.match(html,/dda-quick-record/);
  assert.match(html,/dda-register-list/);
@@ -149,4 +150,19 @@ test('task pop-up shows save errors inside the dialog with a recovery action',()
  assert.match(html,/class="dda-modal-alert" role="alert"><p>&lt;Connection lost&gt;<\/p>/);
  assert.match(html,/data-dda-action="refresh">Reload latest data/);
  assert.ok(html.indexOf('<dialog')>html.indexOf('dda-records'));
+});
+
+test('layout reads left to right: search first, each filter once, no apply step',()=>{
+ const html=renderActivityScreen({...base,filters:{...filters,departmentId:'d'}});
+ const body=html.slice(html.indexOf('class="dda-body"'));
+ const first=body.search(/<(input|select|button)\b/);
+ assert.match(body.slice(first,first+120),/^<input type="search" name="query"/);
+ assert.ok(body.indexOf('data-dda-form="search"')<body.indexOf('class="dda-rail"'));
+ assert.ok(body.indexOf('class="dda-rail"')<body.indexOf('class="dda-main"'));
+ for(const name of ['query','date','personId','categoryId'])assert.equal((html.match(new RegExp('name="'+name+'"','g'))||[]).length,1,name);
+ assert.doesNotMatch(html,/name="departmentId"|name="status"|Apply filters/);
+ assert.match(html,/<h1 class="dda-title">Task Traceability<\/h1>/);
+ assert.doesNotMatch(html,/class="(primary|secondary)[ "]/);
+ assert.match(html,/data-dda-action="clear-filters"/);
+ assert.doesNotMatch(renderActivityScreen(base),/data-dda-action="clear-filters"/);
 });

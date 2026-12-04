@@ -7,7 +7,7 @@ const root = new URL('../frontend/apps/DailyDepartmentActivity/',import.meta.url
 const files = new Set(['activity-screen.js','activity-screen.css','activity-model.js','activity-drafts.js','activity-controller.js','activity-repository.js','activity-runtime.js','dda-native-host.js']);
 const server = createServer(async (req,res)=>{
   try {
-    if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DDA test fixture</title><link rel="stylesheet" href="/activity-screen.css?v=cp-dda-ui-06b-20261204"><div id="host"></div></html>');return;}
+    if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DDA test fixture</title><link rel="stylesheet" href="/activity-screen.css?v=cp-dda-ui-07-20261204"><div id="host"></div></html>');return;}
     const file=new URL(req.url,'http://127.0.0.1').pathname.slice(1);
     if(!files.has(file)){res.writeHead(404).end();return;}
     res.setHeader('Content-Type',file.endsWith('.css')?'text/css':'text/javascript');
@@ -70,15 +70,30 @@ try {
   assert.equal(await page.locator('.dda-metric').count(),4);
   assert.equal(await page.locator('.dda-records .dda-empty').isVisible(),true);
   assert.equal(await page.locator('.dda-quick-record').isVisible(),true);
-  const startDate=await form('filters').getByLabel('Task date').inputValue();
-  await form('filters').getByLabel('Search').fill('no matches');
-  await form('filters').getByLabel('Department').selectOption('d');
-  await form('filters').getByRole('button',{name:'Apply filters'}).click();
-  assert.match(await page.locator('.dda-scope-chip').innerText(),/Operations/);
-  await form('filters').getByRole('button',{name:'Clear filters'}).click();
-  assert.equal(await form('filters').getByLabel('Search').inputValue(),'');
-  assert.equal(await form('filters').getByLabel('Department').inputValue(),'');
-  assert.equal(await form('filters').getByLabel('Task date').inputValue(),startDate);
+  // Search is the first control on the page and filters while typing (no apply step).
+  const searchBox=page.getByLabel('Search tasks');
+  const dateBox=page.locator('.dda-date-nav [name="date"]');
+  const department=id=>page.locator('[data-dda-action="department"][data-id="'+id+'"]');
+  const search=async text=>{await searchBox.fill(text);await searchBox.press('Enter');};
+  assert.equal(await page.locator('.dda-body input,.dda-body select').first().getAttribute('name'),'query');
+  const startDate=await dateBox.inputValue();
+  await searchBox.pressSequentially('no matches');
+  await page.waitForSelector('[data-dda-action="clear-filters"]');
+  assert.equal(await page.evaluate(()=>document.activeElement?.name),'query');
+  await department('d').click();
+  assert.match(await page.locator('.dda-scope h2').innerText(),/Operations/);
+  assert.equal(await department('d').getAttribute('aria-pressed'),'true');
+  await page.getByRole('button',{name:'Clear filters'}).click();
+  assert.equal(await searchBox.inputValue(),'');
+  assert.equal(await department('').getAttribute('aria-pressed'),'true');
+  assert.equal(await dateBox.inputValue(),startDate);
+  await dateBox.fill('2026-01-15');
+  assert.match(await page.locator('.dda-scope .dda-eyebrow').innerText(),/JAN 15, 2026/i);
+  await page.getByRole('button',{name:'Next day'}).click();
+  assert.equal(await dateBox.inputValue(),'2026-01-16');
+  await page.getByRole('button',{name:'Today',exact:true}).click();
+  assert.equal(await dateBox.inputValue(),startDate);
+  assert.equal(await page.getByRole('button',{name:'Apply filters'}).count(),0);
   const surfaces=await page.locator('.dda-panel').first().evaluate(el=>{
     const light=getComputedStyle(el).backgroundColor;
     document.documentElement.dataset.apsMondayTheme='dark';
@@ -95,7 +110,8 @@ try {
   const navReads=await page.evaluate(()=>window.ddaSnapshotReads);
   await view('organization');
   assert.equal(await page.locator('.dda-layout').isVisible(),false);
-  assert.equal(await page.locator('.dda-filters').isVisible(),false);
+  assert.equal(await page.locator('.dda-toolbar').isVisible(),false);
+  assert.equal(await page.locator('.dda-side').isVisible(),false);
   assert.equal(await page.locator('.dda-management').isVisible(),true);
   assert.equal(await page.locator('.dda-org-metric').count(),4);
   assert.equal(await page.locator('[data-dda-org-panel="personnel"]').isVisible(),true);
@@ -104,17 +120,16 @@ try {
   await view('insights');
   assert.equal(await page.locator('.dda-management').isVisible(),false);
   assert.equal(await page.locator('.dda-reporting').isVisible(),true);
-  assert.equal(await page.locator('.dda-filters').isVisible(),true);
+  assert.equal(await page.locator('.dda-toolbar').isVisible(),true);
   assert.equal(await page.locator('.dda-insight-metric').count(),4);
   assert.equal(await page.locator('.dda-insight-department').count(),1);
   assert.equal(await page.locator('.dda-insight-person').count(),1);
   assert.match(await page.locator('.dda-insight-summary').innerText(),/No matching tasks/);
   await page.getByRole('button',{name:'View team'}).click();
-  assert.equal(await form('filters').getByLabel('Department').inputValue(),'d');
+  assert.equal(await department('d').getAttribute('aria-pressed'),'true');
   assert.equal(await page.locator('.dda-insight-department.is-selected').count(),1);
   assert.equal(await page.locator('.dda-reporting').isVisible(),true);
-  await form('filters').getByLabel('Department').selectOption('');
-  await form('filters').getByRole('button',{name:'Apply filters'}).click();
+  await department('').click();
   await view('organization');
   // Repaints from applying filters retain the existing application behavior;
   // a plain navigation switch itself must preserve unsubmitted inputs.
@@ -174,11 +189,9 @@ try {
   await form('activity').getByLabel('Task title').fill('Revised report');
   await form('activity').getByRole('button',{name:'Save task'}).click();
   await notice('Task saved.');
-  await form('filters').getByLabel('Search').fill('missing');
-  await form('filters').getByRole('button',{name:'Apply filters'}).click();
+  await search('missing');
   assert.equal(await page.locator('.dda-entry').count(),0);
-  await form('filters').getByLabel('Search').fill('Revised');
-  await form('filters').getByRole('button',{name:'Apply filters'}).click();
+  await search('Revised');
   assert.equal(await page.locator('.dda-entry').count(),1);
   await view('insights');
   assert.match(await page.locator('.dda-insight-summary').innerText(),/100%/);
@@ -216,7 +229,7 @@ try {
   await form('person').getByLabel('Personnel to assign').selectOption('p2');
   assert.equal(await form('person').getByLabel('Designate department or unit supervisor').isChecked(),false);
   await view('activities');
-  assert.equal(await form('filters').getByLabel('Search').inputValue(),'Revised');
+  assert.equal(await searchBox.inputValue(),'Revised');
   assert.match(await page.locator('.dda-entry').innerText(),/Operations/);
   await page.setViewportSize({width:390,height:844});
   await view('organization');
