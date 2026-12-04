@@ -1,3 +1,4 @@
+import {lucideIconMarkup} from '../../lucide-icon-system.js?v=cp-crm-icon-01';
 import {manualAttendanceToday,manualAttendanceDatePolicy,TT_MANUAL_LOCATIONS,buildManualAttendanceEntry} from './time-tracker-manual-attendance.js';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const opt=(value,label,selected,disabled=false)=>'<option value="'+esc(value)+'"'+
@@ -106,9 +107,9 @@ export function renderManualAttendanceEditor({editor,busy=false,error='',now=new
  return '<div class="tt-admin-editor-backdrop tt-manual-attendance-backdrop" data-tt-admin-backdrop>'+
  '<form id="tt-attendance-admin-form" class="tt-admin-editor" role="dialog" aria-modal="true" aria-labelledby="tt-admin-editor-title" aria-describedby="tt-manual-policy" data-tt-admin-dialog data-mode="manual" data-tt-manual-attendance>'+
  '<header class="tt-admin-editor-head"><div class="tt-manual-attendance-heading">'+
- '<span class="tt-manual-add-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>'+
+ '<span class="tt-manual-add-icon" aria-hidden="true">'+lucideIconMarkup('plus',{size:22,strokeWidth:2.5})+'</span>'+
  '<div class="tt-admin-editor-title-group"><h3 id="tt-admin-editor-title">Add Attendance Log</h3><p>Log attendance on behalf of an employee who could not clock in from their device.</p></div></div>'+
- '<button type="button" class="tt-admin-close" data-action="tt-log-admin-cancel" aria-label="Close editor"'+(busy?' disabled':'')+'>×</button></header>'+
+ '<button type="button" class="tt-admin-close" data-action="tt-log-admin-cancel" aria-label="Close editor"'+(busy?' disabled':'')+'>'+lucideIconMarkup('x',{size:16})+'</button></header>'+
  (error?'<p class="tt-admin-error" role="alert">'+esc(error)+'</p>':'')+
  (warning?'<p class="tt-admin-error" role="status" data-tt-manual-readiness-warning>'+esc(warning)+'</p>':'')+
  '<fieldset class="tt-admin-editor-fields"'+(busy?' disabled':'')+'><div class="tt-admin-editor-body">'+

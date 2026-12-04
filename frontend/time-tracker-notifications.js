@@ -1,3 +1,4 @@
+import {lucideIconMarkup} from './lucide-icon-system.js?v=cp-crm-icon-01';
 /** TimeTracker bell notifications (CP-TT-OT-INTERNS-NOTIFY-01).
  * Pending OT requests for HR / System Admin and pending leave requests for HR,
  * read from the signed timetracker_notifications RPC. Presentation only.
@@ -63,7 +64,7 @@ export function renderTimeTrackerNotifications(model,now=new Date()){
    const when=item.kind==='leave'&&item.endDate&&item.endDate!==item.date?
     fmtDay(item.date)+' – '+fmtDay(item.endDate):fmtDay(item.date);
    return '<li><button type="button" class="tt-notify-item tt-notify-'+item.kind+'" data-tt-notification-view="'+item.view+'" data-tt-notification-id="'+esc(item.id)+'">'+
-    '<span class="tt-notify-icon" aria-hidden="true">'+(item.kind==='ot'?'◷':'✈')+'</span>'+
+    '<span class="tt-notify-icon" aria-hidden="true">'+lucideIconMarkup(item.kind==='ot'?'clock':'route',{size:16})+'</span>'+
     '<span class="tt-notify-text"><strong>'+esc(item.name)+'</strong><span>'+esc(title)+(when?' · '+esc(when):'')+'</span></span>'+
     '<time datetime="'+esc(item.at)+'">'+esc(ago(item.at,now))+'</time></button></li>';
   }).join('')+'</ul>';
