@@ -1403,6 +1403,14 @@ export function DemoPortal({ accountId = "" }) {
                 h("strong", null, thread.targetDate || "Not set"),
               ),
             ),
+            thread.revisions.length
+              ? h(
+                  "div",
+                  { className: "ic-thread-current-description" },
+                  h("strong", null, "Current description"),
+                  h(FormattedText, { value: thread.body }),
+                )
+              : null,
             thread.nextAction
               ? h(
                   "p",
@@ -1554,7 +1562,9 @@ export function DemoPortal({ accountId = "" }) {
                           ? h(
                               "div",
                               { className: "ic-timeline-item__body" },
-                              h(FormattedText, { value: thread.body }),
+                              h(FormattedText, {
+                                value: thread.revisions[0]?.body || thread.body,
+                              }),
                               thread.attachment
                                 ? h(
                                     "p",
