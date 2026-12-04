@@ -147,7 +147,7 @@ function SelectField({ id, name, label, options = [], value = "", emptyLabel = "
     { id, label, hint },
     h(
       "select",
-      { id, name, defaultValue: value ?? "", onChange },
+      { id, name, ...(onChange ? { value: value ?? "", onChange } : { defaultValue: value ?? "" }) },
       emptyLabel ? h("option", { value: "" }, emptyLabel) : null,
       options.map((option) => {
         const optionValue = typeof option === "string" ? option : option.id;
@@ -399,6 +399,7 @@ export function DemoPortal({ accountId = "" }) {
   const [page, setPage] = useState("feed");
   const [feed, setFeed] = useState("All Departments");
   const [selectedId, setSelectedId] = useState("");
+  const [transferDepartment, setTransferDepartment] = useState("");
   const [targetFocus, setTargetFocus] = useState("");
   const [filters, setFilters] = useState({ sort: "latest" });
   const [draft, setDraft] = useState(initial.saved?.drafts?.[DEMO_ACTOR] || {});
@@ -461,6 +462,7 @@ export function DemoPortal({ accountId = "" }) {
     const thread = threads.find((item) => item.id === id);
     if (!thread) return;
     setSelectedId(id);
+    setTransferDepartment(thread.department);
     setThreads((current) =>
       current.map((item) =>
         item.id === id
@@ -1317,7 +1319,7 @@ export function DemoPortal({ accountId = "" }) {
     const renderRanking = (rows, metric) =>
       h(DataTable, {
         columns: [
-          ...rankingColumns.slice(0, 3),
+          { key: "name", label: "Employee" },
           { key: metric, label: metric === "total" ? "Participation" : metric === "threads" ? "Threads" : "Replies" },
         ],
         rows: rows,
