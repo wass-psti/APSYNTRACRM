@@ -1048,8 +1048,8 @@ export function DemoPortal({ accountId = "" }) {
                     error: formErrors.transfer,
                   },
                   h(FieldGrid, null,
-                    h(SelectField, { id: "ic-transfer-department", name: "department", label: "Destination workspace", options: DEPARTMENTS.filter((item) => (item === HR) === (thread.department === HR)), value: thread.department }),
-                    h(SelectField, { id: "ic-transfer-owner", name: "owner", label: "Destination owner", options: PEOPLE.filter((person) => person.department === thread.department), value: "", emptyLabel: "Destination triage queue" }),
+                    h(SelectField, { id: "ic-transfer-department", name: "department", label: "Destination workspace", options: DEPARTMENTS.filter((item) => (item === HR) === (thread.department === HR)), value: transferDepartment || thread.department, onChange: (event) => setTransferDepartment(event.target.value) }),
+                    h(SelectField, { id: "ic-transfer-owner", name: "owner", label: "Destination owner", options: PEOPLE.filter((person) => person.department === (transferDepartment || thread.department)), value: "", emptyLabel: "Destination triage queue" }),
                   ),
                 ),
                 h(
@@ -1105,7 +1105,6 @@ export function DemoPortal({ accountId = "" }) {
                     )
                   : null,
               ),
-            ),
           closed
             ? h(
                 FormPanel,
