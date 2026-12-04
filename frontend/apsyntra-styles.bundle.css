@@ -20132,6 +20132,10 @@ html[data-aps-monday-theme="dark"] #app .ft3-approval-unavailable-icon{border-co
 .oi-activity time { display:block; margin-top:4px; color:var(--oi-muted); font-size:10px; }
 .oi-load-more { justify-self:center; }
 .oi-drawer-backdrop { position:fixed; inset:0; z-index:199; background:rgba(24,20,52,.34); }
+/* A document/editor dialog owns the foreground; an explicit details route is restored on close. */
+body:has(> .modal-backdrop[data-oi-editor]) .oi-drawer,
+body:has(> .modal-backdrop[data-oi-editor]) .oi-drawer-backdrop { display:none; }
+body > .modal-backdrop[data-oi-editor] { z-index:210; }
 .oi-drawer { position:fixed; z-index:200; top:0; right:0; bottom:0; display:grid; align-content:start; gap:0; width:min(620px,100vw); height:100dvh; overflow:auto; background:var(--oi-card); color:var(--oi-ink); box-shadow:-18px 0 50px #17122d25; }
 .oi-drawer-header { position:sticky; top:0; z-index:2; display:flex; align-items:start; justify-content:space-between; gap:12px; padding:18px 20px; border-bottom:1px solid var(--oi-border); background:var(--oi-card); }
 .oi-drawer-title { display:flex; align-items:center; flex-wrap:wrap; gap:9px; }
