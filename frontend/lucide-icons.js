@@ -105,7 +105,14 @@ const shapes=Object.freeze({
   "tag": [["path", {d:"M3 12V3h9l9 9-9 9z"}], ["circle", {cx:7.5,cy:7.5,r:1.5}]],
   "wrench": [["path", {d:"M14.7 6.3a5 5 0 0 0-6.4 6.4L3 18l3 3 5.3-5.3a5 5 0 0 0 6.4-6.4l-3 3-3-3z"}]],
   "arrow-up-right": [["path", {d:"M7 7h10v10"}], ["path", {d:"M7 17 17 7"}]],
-  "circle-dot": [["circle", {cx:12,cy:12,r:10}], ["circle", {cx:12,cy:12,r:1}]]
+  "circle-dot": [["circle", {cx:12,cy:12,r:10}], ["circle", {cx:12,cy:12,r:1}]],
+  "mail": [["rect", {x:3,y:5,width:18,height:14,rx:2}], ["path", {d:"m3 7 9 6 9-6"}]],
+  "fingerprint": [["path", {d:"M12 11a2 2 0 0 0-2 2v2"}], ["path", {d:"M14 13v2a2 2 0 0 1-2 2"}], ["path", {d:"M12 5a7 7 0 0 0-7 7v1"}], ["path", {d:"M19 13v-1a7 7 0 0 0-14 0v2"}], ["path", {d:"M16 15v2a4 4 0 0 1-8 0v-4a4 4 0 0 1 8 0v2"}], ["path", {d:"M12 9a3 3 0 0 0-3 3v3"}]],
+  "database": [["ellipse", {cx:12,cy:5,rx:9,ry:3}], ["path", {d:"M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"}], ["path", {d:"M3 12c0 1.7 4 3 9 3s9-1.3 9-3"}]],
+  "play": [["path", {d:"m8 5 12 7-12 7V5Z"}]],
+  "external-link": [["path", {d:"M15 3h6v6"}], ["path", {d:"M10 14 21 3"}], ["path", {d:"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"}]],
+  "minus-circle": [["circle", {cx:12,cy:12,r:10}], ["path", {d:"M8 12h8"}]],
+  "plus-circle": [["circle", {cx:12,cy:12,r:10}], ["path", {d:"M12 8v8M8 12h8"}]]
 });
 
 
@@ -151,6 +158,15 @@ export const LUCIDE_SEMANTIC_ICONS = Object.freeze({
   archive: "archive",
   filter: "filter",
   "check-square": "square-check",
+  email: "mail",
+  external: "external-link",
+  arrows: "arrow-left-right",
+  proposals: "plus-circle",
+  missing: "minus-circle",
+  checks: "list-checks",
+  database: "database",
+  play: "play",
+  fingerprint: "fingerprint",
   trash: "trash-2",
   print: "printer",
   doc: "file-text",
