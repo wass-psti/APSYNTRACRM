@@ -102,41 +102,53 @@ test('review SQL carries ID-backed protected team, last-admin, audit and revisio
   /localStorage|sessionStorage|\.from\(['"]apsyntra_team/);
 });
 
-import {projectDepartmentTeams} from '../teams/department-teams.js';
-import {renderDepartmentTeams} from '../teams/teams-ui.js';
 import {TeamsController} from '../teams/teams-controller.js';
-const directorySource=()=>({userId:actor,workspaceId:ws,boardId:board,
- employees:{scope:'SIGNED_TIMETRACKER_EMPLOYEES',userId:actor,workspaceId:ws,boardId:board,departmentsReady:true,members:[
-  {id:actor,name:'Fixture A',role:'System Admin',department:'General Administration'},
-  {id:user,name:'Fixture B',role:'Employee',department:'Engineering'},
-  {id:finance,name:'Fixture C',role:'Employee',department:null}]},
- departmentCatalog:{scope:'SIGNED_TIMETRACKER_DEPARTMENT_CATALOG',userId:actor,workspaceId:ws,boardId:board,departments:[
-  {name:'General Administration'},{name:'Engineering'},{name:'Finance'}]}});
-test('department teams exactly reflect the verified employee roster, including empty and unassigned groups',()=>{
- const roster=projectDepartmentTeams(directorySource(),{workspaceId:ws,actorId:actor,boardId:board});
- assert.equal(roster.members.length,3);
- assert.deepEqual(roster.teams.map(t=>[t.name,t.members.length]),[['Engineering',1],['Finance',0],['General Administration',1],['Unassigned',1]]);
- assert.equal(roster.teams.reduce((n,t)=>n+t.members.length,0),3);
- assert.throws(()=>projectDepartmentTeams(directorySource(),{workspaceId:user,actorId:actor,boardId:board}),/Verified/);
- const missing=directorySource();missing.employees.departmentsReady=false;
- assert.throws(()=>projectDepartmentTeams(missing,{workspaceId:ws,actorId:actor,boardId:board}),/Verified/);
- const duplicate=directorySource();duplicate.employees.members.push(duplicate.employees.members[0]);
- assert.throws(()=>projectDepartmentTeams(duplicate,{workspaceId:ws,actorId:actor,boardId:board}),/duplicate/);
- const html=renderDepartmentTeams({roster,selectedDepartmentId:'department:Engineering'});
- assert.match(html,/Fixture B/);assert.doesNotMatch(html,/Fixture A|Fixture C|teams-admin-grant|teams-assign-content|teams-create/);
- assert.match(html,/TimeTracker role/);assert.match(html,/does not grant application or board access/);
- assert.doesNotMatch(renderDepartmentTeams({roster,userSearch:'no match'}),/Fixture A|Fixture B|Fixture C/);
+const context={user_id:actor,workspace_id:ws};
+const controllerFor=(rpc,extra={})=>new TeamsController({
+ api:{context:async()=>context,rpc},auth:{isSignedIn:true,userId:actor,getVerifiedUser:async()=>({id:actor})},
+ getContext:()=>context,getBoards:()=>[{id:general,name:'Other board'}],...extra
 });
-test('Teams controller uses department directory only for missing permission endpoint, never on denial',async()=>{
- const ctx={user_id:actor,workspace_id:ws};
- let reads=0;const calls=[];
- const api={context:async()=>ctx,rpc:async name=>{calls.push(name);throw Object.assign(Error('Missing'),{status:404,code:'PGRST202'})}};
- const controller=new TeamsController({api,auth:{isSignedIn:true,userId:actor,getVerifiedUser:async()=>({id:actor})},getContext:()=>ctx,employeeBoardId:board,loadEmployeeDirectory:async()=>{reads++;return directorySource()}});
- await controller.load();assert.equal(reads,1);assert.equal(controller.departmentRoster.members.length,3);
- await controller.act('teams-department-select',{dataset:{teamId:'department:Engineering'}});
- assert.equal(controller.selectedDepartmentId,'department:Engineering');
- await controller.act('teams-admin-grant',{dataset:{userId:user}});
+test('native Teams unavailable never substitutes TimeTracker Employees',async()=>{
+ const calls=[];let employeeReads=0;
+ const controller=controllerFor(async name=>{calls.push(name);throw Object.assign(Error('Missing'),{status:404,code:'PGRST202'})},
+  {loadEmployeeDirectory:async()=>{employeeReads++;throw Error('Wrong data source')}});
+ await controller.load();
+ assert.equal(controller.snapshot.status,'UNAVAILABLE');
+ assert.match(controller.error,/native Teams service is not activated/);
  assert.deepEqual(calls,['apsyntra_teams_snapshot']);
- api.rpc=async()=>{throw Error('Denied')};
- await controller.load();assert.equal(reads,1);assert.equal(controller.departmentRoster,null);
+ assert.equal(employeeReads,0);
+ const html=renderTeamsConsole({snapshot:controller.snapshot,error:controller.error});
+ assert.match(html,/Team management is not available yet/);
+ assert.doesNotMatch(html,/TimeTracker role|Organizational directory|Search employees/);
+ assert.match(html,/data-action="teams-create" disabled/);
+});
+test('native Teams uses signed records, not employee-derived teams, and handles denied reads',async()=>{
+ let denied=false;const calls=[];
+ const controller=controllerFor(async name=>{calls.push(name);if(denied)throw Error('Denied');return snap();});
+ await controller.load();assert.equal(controller.snapshot.status,'VERIFIED_TEAMS');
+ await controller.act('teams-select',{dataset:{teamId:finance}});
+ assert.equal(controller.selectedTeamId,finance);
+ await controller.act('teams-tab',{dataset:{tab:'content'}});
+ assert.equal(controller.tab,'content');
+ assert.match(renderTeamsConsole({snapshot:controller.snapshot,selectedTeamId:finance,tab:'content'}),/Budget board/);
+ denied=true;await controller.load();assert.equal(controller.snapshot,null);assert.match(controller.error,/Denied/);
+ assert.deepEqual(calls,['apsyntra_teams_snapshot','apsyntra_teams_snapshot']);
+});
+test('native content actions do not require a user row',async()=>{
+ const controller=controllerFor(async()=>snap());await controller.load();
+ controller.selectedTeamId=finance;
+ const prompts=[];controller.ask=(...args)=>prompts.push(args);
+ await controller.act('teams-assign-content',{dataset:{}});
+ await controller.act('teams-content-remove',{dataset:{contentType:'board',contentId:board}});
+ assert.equal(prompts.length,2);
+ assert.equal(prompts[0][2],'assign_content');assert.match(prompts[0][4],/Other board/);
+ assert.equal(prompts[1][2],'remove_content');assert.equal(prompts[1][3].contentId,board);
+});
+test('Teams route and controller do not wire a TimeTracker employee fallback',()=>{
+ const app=readFileSync('frontend/app.js','utf8');
+ const route=app.slice(app.indexOf('async function ensureTeamsController()'),app.indexOf('const e=value=>',app.indexOf('async function ensureTeamsController()')));
+ assert.match(route,/new TeamsController/);
+ assert.doesNotMatch(route,/employeeDirectory|employeeBoardId|loadEmployeeDirectory/);
+ const controller=readFileSync('frontend/teams/teams-controller.js','utf8');
+ assert.doesNotMatch(controller,/departmentRoster|renderDepartmentTeams|projectDepartmentTeams|loadEmployeeDirectory/);
 });

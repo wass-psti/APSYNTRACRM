@@ -489,8 +489,6 @@ async function ensureTeamsController(){
  const {TeamsController}=await import('./teams/teams-controller.js');
  if(!teamsController)teamsController=new TeamsController({api:db,auth,
    getContext:()=>state.context,getBoards:()=>state.boards,
-   employeeBoardId:WORK_MANAGEMENT_BOARD_IDS.timetracker,
-   loadEmployeeDirectory:()=>timeTracker.employeeDirectory(WORK_MANAGEMENT_BOARD_IDS.timetracker),
    onClose:()=>{location.hash='#/overview';},
    onToast:(message,failed=false)=>toast(message,failed)});
  return teamsController;

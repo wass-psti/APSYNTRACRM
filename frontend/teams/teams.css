@@ -187,31 +187,19 @@
 #app .teams-cover-image{overflow:hidden}
 #app .teams-cover-image img{width:100%;height:100%;object-fit:cover;display:block}
 
-/* CP-CRM-TEAMS-02 — organizational directory without permission controls. */
-#app .teams-department-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:24px 27px;border-bottom:1px solid var(--tc-line)}
-#app .teams-department-heading h2{margin:0;font-size:23px;overflow-wrap:anywhere}
-#app .teams-department-heading p,#app .teams-directory-note{color:var(--tc-muted);margin:5px 0;font-size:13px}
-#app .teams-department-directory .teams-detail-content{padding-top:18px}
-#app .teams-department-directory .teams-toolbar{margin-top:16px}
-#app .teams-department-directory .teams-table{min-width:0;table-layout:fixed}
-#app .teams-department-directory .teams-table th,#app .teams-department-directory .teams-table td{padding:10px;overflow-wrap:anywhere}
-#app .teams-department-directory .teams-name-cell{min-width:0;overflow-wrap:anywhere}
-#app .teams-department-directory .teams-table-wrap{max-height:none}
-@media(max-width:600px){
- #app .teams-department-directory .teams-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(100px,32%) minmax(0,1fr)}
- #app .teams-department-directory .teams-sidebar{border-right:0;border-bottom:1px solid var(--tc-line)}
- #app .teams-department-directory .teams-department-heading,#app .teams-department-directory .teams-detail-content{padding:14px}
- #app .teams-department-directory .teams-name-cell .teams-avatar{display:none}
-}
-
-/* CP-CRM-TEAMS-02A: fit the organizational directory and its underlying shell. */
-#app .aps-user-roles-shell:has(.teams-department-directory) .topbar{height:auto;flex-wrap:wrap}
-#app .aps-user-roles-shell:has(.teams-department-directory) .topbar .top-actions{flex-wrap:wrap;flex:1 1 auto}
-#app .teams-department-directory .teams-nav{grid-template-columns:minmax(0,1fr)}
-#app .teams-department-directory .teams-nav-row{min-width:0}
+/* CP-CRM-TEAMS-03: retain responsive Teams shell without the employee-directory view. */
+#app .aps-user-roles-shell:has(.teams-dialog) .topbar{height:auto;flex-wrap:wrap}
+#app .aps-user-roles-shell:has(.teams-dialog) .topbar .top-actions{flex-wrap:wrap;flex:1 1 auto}
+#app .teams-dialog{min-width:0}
+#app .teams-dialog .teams-sidebar,#app .teams-dialog .teams-detail,#app .teams-dialog .teams-nav-row{min-width:0}
+#app .teams-dialog .teams-nav{grid-template-columns:minmax(0,1fr)}
+#app .teams-dialog .teams-table-wrap{max-width:100%}
 @media(max-width:860px){
- #app .teams-department-directory{height:100%;max-height:100%;min-height:0}
+ #app .teams-dialog{height:100%;max-height:100%;min-height:0}
 }
 @media(max-width:600px){
- #app .teams-department-directory .teams-nav{grid-template-columns:repeat(auto-fill,minmax(min(100%,155px),1fr))}
+ #app .teams-dialog .teams-body{grid-template-rows:minmax(100px,32%) minmax(0,1fr)}
+ #app .teams-dialog .teams-sidebar{height:auto;min-height:0}
+ #app .teams-dialog .teams-nav{grid-template-columns:repeat(auto-fill,minmax(min(100%,155px),1fr))}
+ #app .teams-dialog .teams-pending-body{padding:18px}
 }

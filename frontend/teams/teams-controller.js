@@ -1,6 +1,5 @@
 import {TeamsClient} from './teams-client.js';
-import {renderTeamsConsole,renderDepartmentTeams} from './teams-ui.js';
-import {projectDepartmentTeams} from './department-teams.js';
+import {renderTeamsConsole} from './teams-ui.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const field=(label,name,value='',type='text')=>'<label class="teams-dialog-field">'+esc(label)+
@@ -8,11 +7,9 @@ const field=(label,name,value='',type='text')=>'<label class="teams-dialog-field
 const choice=(label,name,options)=>'<label class="teams-dialog-field">'+esc(label)+'<select name="'+esc(name)+'">'+
  options.map(([v,k])=>'<option value="'+esc(v)+'">'+esc(k)+'</option>').join('')+'</select></label>';
 export class TeamsController {
- constructor({api,auth,getContext,getBoards,onClose,onToast,employeeBoardId,loadEmployeeDirectory}){
+ constructor({api,auth,getContext,getBoards,onClose,onToast}){
   this.api=api;this.auth=auth;this.getContext=getContext;this.getBoards=getBoards;
   this.onClose=onClose;this.onToast=onToast;this.client=new TeamsClient(api);
-  this.employeeBoardId=employeeBoardId;this.loadEmployeeDirectory=loadEmployeeDirectory;
-  this.departmentRoster=null;this.selectedDepartmentId=null;
   this.host=null;this.seq=0;this.busy=false;this.loading=false;this.error='';
   this.snapshot=null;this.selectedTeamId=null;this.teamSearch='';this.teamFilter='all';this.filterOpen=false;
   this.tab='users';this.userSearch='';this.contentSearch='';this.systemAdminsOnly=false;
@@ -27,7 +24,7 @@ export class TeamsController {
   if(host&&!document.head.querySelector('link[data-apsyntra-teams-css]')){
    const sheet=document.createElement('link');
    sheet.rel='stylesheet';
-   sheet.href='./frontend/teams/teams.css?v=cp-crm-teams-02a';
+   sheet.href='./frontend/teams/teams.css?v=cp-crm-teams-03';
    sheet.dataset.apsyntraTeamsCss='true';
    document.head.append(sheet);
   }
@@ -48,7 +45,7 @@ export class TeamsController {
   this.host?.removeEventListener('change',this.onChange,true);
   document.removeEventListener('keydown',this.onKey,true);
   document.removeEventListener('pointerdown',this.onOutside,true);
-  this.globalBound=false;this.host=null;this.modal=null;this.snapshot=null;this.departmentRoster=null;this.selectedDepartmentId=null;this.busy=false;this.loading=false;
+  this.globalBound=false;this.host=null;this.modal=null;this.snapshot=null;this.busy=false;this.loading=false;
  }
  current(){
   const ctx=this.getContext();return !!ctx&&this.auth.isSignedIn&&
@@ -56,7 +53,7 @@ export class TeamsController {
  }
  async load(){
   const seq=++this.seq,ctx=this.getContext();
-  this.loading=true;this.error='';this.departmentRoster=null;this.snapshot=null;this.render();
+  this.loading=true;this.error='';this.snapshot=null;this.render();
   try{
    if(!this.current())throw Error('Teams requires an active verified session.');
    const verified=await this.auth.getVerifiedUser();
@@ -67,22 +64,13 @@ export class TeamsController {
    const sameContext=()=>seq===this.seq&&this.current()&&this.getContext()?.workspace_id===ctx.workspace_id&&this.getContext()?.user_id===ctx.user_id;
    if(!sameContext())return;
    this.snapshot=snapshot;
-   if(snapshot.status==='UNAVAILABLE'){
-    if(typeof this.loadEmployeeDirectory!=='function'){
-     this.error='The Teams backend has not been activated. No roles or team assignments have been changed.';
-    }else{
-     const source=await this.loadEmployeeDirectory();
-     if(!sameContext())return;
-     const roster=projectDepartmentTeams(source,{workspaceId:ctx.workspace_id,actorId:ctx.user_id,boardId:this.employeeBoardId});
-     this.departmentRoster=roster;
-     if(!roster.teams.some(t=>t.id===this.selectedDepartmentId))this.selectedDepartmentId=null;
-    }
-   }
+   if(snapshot.status==='UNAVAILABLE')this.error=
+    'The native Teams service is not activated. Team records are unavailable; no team or role changes were made.';
    if(snapshot.status==='VERIFIED_TEAMS'&&this.selectedTeamId&&
       !snapshot.teams.some(t=>t.id===this.selectedTeamId))this.selectedTeamId=null;
   }catch(error){
    if(seq!==this.seq)return;
-   this.snapshot=null;this.departmentRoster=null;this.error='Unable to load the verified Teams directory. '+String(error?.message||'Please retry.');
+   this.snapshot=null;this.error='Unable to load the verified Teams console. '+String(error?.message||'Please retry.');
   }finally{
    if(seq===this.seq){this.loading=false;this.render();
      this.host?.querySelector('#teams-search')?.focus({preventScroll:true});}
@@ -90,11 +78,6 @@ export class TeamsController {
  }
  render(){
   if(!this.host)return;
-  const roster=this.departmentRoster,ctx=this.getContext();
-  if(roster&&this.current()&&roster.workspaceId===ctx.workspace_id&&roster.actorId===ctx.user_id){
-   this.host.innerHTML=renderDepartmentTeams({roster,selectedDepartmentId:this.selectedDepartmentId,teamSearch:this.teamSearch,userSearch:this.userSearch,theme:this.theme});
-   return;
-  }
   this.host.innerHTML=renderTeamsConsole({
    snapshot:this.snapshot,loading:this.loading,error:this.error,selectedTeamId:this.selectedTeamId,
    teamSearch:this.teamSearch,teamFilter:this.teamFilter,filterOpen:this.filterOpen,tab:this.tab,userSearch:this.userSearch,
@@ -228,16 +211,6 @@ export class TeamsController {
   if(action==='teams-close')return this.onClose?.();
   if(action==='teams-retry')return this.load();
   if(action==='teams-theme'){this.theme=this.theme==='dark'?'light':'dark';this.render();return;}
-  if(this.departmentRoster){
-   const ctx=this.getContext();
-   if(!this.current()||this.departmentRoster.workspaceId!==ctx.workspace_id||this.departmentRoster.actorId!==ctx.user_id)return this.load();
-   if(action==='teams-department-select'){
-    const id=button.dataset.teamId;
-    this.selectedDepartmentId=this.departmentRoster.teams.some(t=>t.id===id)?id:null;
-    this.userSearch='';this.render();
-   }
-   return;
-  }
   if(action==='teams-select'){this.selectedTeamId=button.dataset.teamId||null;
    this.addUsersOpen=false;this.tab='users';this.render();return;}
   if(action==='teams-tab'){this.tab=button.dataset.tab==='content'?'content':'users';
@@ -276,6 +249,19 @@ export class TeamsController {
   }
   if(action==='teams-member-add'&&manage&&s.directory.some(p=>p.userId===userId))
    return this.mutate('add_member',{teamId:team.id,userId});
+  if(action==='teams-assign-content'&&manage){
+   const boards=(this.getBoards()||[]).filter(b=>uuid.test(b.id||'')&&
+    !s.content.some(c=>c.teamId===team.id&&c.contentType==='board'&&c.contentId===b.id));
+   if(!boards.length)throw Error('No additional accessible boards are available.');
+   return this.ask('Assign content','Give this team Viewer or Editor access to a board.',
+    'assign_content',{teamId:team.id,contentType:'board'},
+    choice('Board','contentId',boards.map(b=>[b.id,b.name]))+
+    choice('Access level','accessLevel',[['viewer','Viewer'],['editor','Editor']]),'Assign');
+  }
+  if(action==='teams-content-remove'&&manage)
+   return this.ask('Remove content','Remove this team permission?',
+    'remove_content',{teamId:team.id,contentType:button.dataset.contentType,
+     contentId:button.dataset.contentId},'','Remove',true);
   if(!member)return;
   if(action==='teams-owner-add'&&manage&&!member.isOwner)
    return this.mutate('make_owner',{teamId:team.id,userId});
@@ -300,19 +286,7 @@ export class TeamsController {
   if(action==='teams-admin-revoke'&&sys&&member.systemAdminExplicit)
    return this.ask('Revoke System Admin','Revoke '+member.name+' explicit System Admin assignment?',
     'revoke_admin',{teamId:team.id,userId},'','Revoke',true);
-  if(action==='teams-assign-content'&&manage){
-   const boards=(this.getBoards()||[]).filter(b=>uuid.test(b.id||'')&&
-    !s.content.some(c=>c.teamId===team.id&&c.contentType==='board'&&c.contentId===b.id));
-   if(!boards.length)throw Error('No additional accessible boards are available.');
-   return this.ask('Assign content','Give this team Viewer or Editor access to a board.',
-    'assign_content',{teamId:team.id,contentType:'board'},
-    choice('Board','contentId',boards.map(b=>[b.id,b.name]))+
-    choice('Access level','accessLevel',[['viewer','Viewer'],['editor','Editor']]),'Assign');
-  }
-  if(action==='teams-content-remove'&&manage)
-   return this.ask('Remove content','Remove this team permission?',
-    'remove_content',{teamId:team.id,contentType:button.dataset.contentType,
-     contentId:button.dataset.contentId},'','Remove',true);
+
  }
  bindGlobal(){
   if(this.globalBound)return;

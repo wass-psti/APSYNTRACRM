@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {chromium} from 'playwright';
-import {renderTeamsConsole,renderDepartmentTeams} from '../frontend/teams/teams-ui.js';
+import {renderTeamsConsole} from '../frontend/teams/teams-ui.js';
 
 // Synthetic visual fixture only: no real employee data or live permissions.
 const ws='00000000-0000-4000-8000-000000000001';
@@ -84,17 +84,19 @@ try{
  assert.equal(await page.locator('.teams-nav-row').count(),8);
  await page.screenshot({path:path.join(output,'teams-mobile.png'),fullPage:true});
  console.log('TEAMS_BROWSER_MOBILE_PASS');
- const employee={id:actor,name:'Fixture employee',department:'Engineering',role:'Employee'};
- const roster={members:[employee],teams:[{id:'department:Engineering',name:'Engineering',members:[employee]},...['Finance and Accounting','General Administration','Materials and Logistics','Information Technology'].map(name=>({id:'department:'+name,name,members:[]}))]};
  for(const width of [375,390,768,813,860,861,1024,1280,1728]){
   await page.setViewportSize({width,height:844});
   for(const theme of ['light','dark']){
-   await page.setContent('<!doctype html><html><body style="margin:0"><div id="app">'+renderDepartmentTeams({roster,theme})+'</div></body></html>');
-   await page.addStyleTag({path:'frontend/teams/teams.css'});
-   assert.equal(await page.locator('.teams-table tbody tr').count(),1);
-   assert.equal(await page.locator('[data-action="teams-admin-grant"]').count(),0);
-   assert.ok(await page.evaluate(()=>{const dialog=document.querySelector('.teams-department-directory');const side=dialog.querySelector('.teams-sidebar');const rect=dialog.getBoundingClientRect();return document.documentElement.scrollWidth<=innerWidth&&side.scrollWidth<=side.clientWidth+1&&rect.top>=-1&&rect.bottom<=innerHeight+1;}),'Department directory and sidebar must fit viewport');
+   for(const available of [true,false]){
+    const markup=renderTeamsConsole({snapshot:available?snapshot:null,selectedTeamId:teams[4].id,theme});
+    await page.setContent('<!doctype html><html><body style="margin:0"><div id="app">'+markup+'</div></body></html>');
+    await page.addStyleTag({path:'frontend/teams/teams.css'});
+    assert.equal(await page.locator('.teams-department-directory').count(),0);
+    assert.equal(await page.locator('.teams-table tbody tr').count(),available?2:0);
+    assert.equal(await page.locator('[data-action="teams-retry"]').count(),available?0:1);
+    assert.ok(await page.evaluate(()=>{const dialog=document.querySelector('.teams-dialog');const side=dialog.querySelector('.teams-sidebar');const detail=dialog.querySelector('.teams-detail');const rect=dialog.getBoundingClientRect();const close=dialog.querySelector('.teams-close').getBoundingClientRect();return document.documentElement.scrollWidth<=innerWidth+1&&side.scrollWidth<=side.clientWidth+1&&detail.scrollWidth<=detail.clientWidth+1&&rect.top>=-1&&rect.bottom<=innerHeight+1&&close.right<=innerWidth+1;}),'Native Teams shell and sidebar must fit viewport; table scroll remains contained');
+   }
   }
  }
- console.log('DEPARTMENT_TEAMS_RESPONSIVE_PASS');
+ console.log('NATIVE_TEAMS_RESPONSIVE_PASS');
 }finally{await browser.close();}

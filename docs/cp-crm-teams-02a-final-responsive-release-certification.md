@@ -1,5 +1,7 @@
 # CP-CRM-TEAMS-02A — Final responsive release certification
 
+**Superseded for functional acceptance by CP-CRM-TEAMS-03.** The original measurements remain historical evidence of the rejected employee-directory substitution; they do not establish acceptance of the independent Teams feature. The user clarified that TimeTracker Employees is a reference, not the Teams view or replacement data source.
+
 Date: 2026-12-04 (Philippine time)
 
 ## Release evidence
