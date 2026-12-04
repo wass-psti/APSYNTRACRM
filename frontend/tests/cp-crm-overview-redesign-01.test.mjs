@@ -14,13 +14,13 @@ const index = readFileSync("index.html", "utf8");
 const start = app.indexOf("function overview(){");
 const end = app.indexOf("function boardsPage(){", start);
 const renderer = app.slice(start, end);
-// CP-SHELL-02 (2026-12-04): baseline re-approved by the product owner for the
-// dashboard redesign (search, applications grid, all-board search results).
+// CP-CRM-ICON-01C (2026-12-04): baseline re-approved for one sidebar-owned app
+// selector, board-only Overview search, and the existing board/statistics layout.
 const approvedBaselineRendererHash =
   // CP-SHELL-04 (2026-12-04): owner-approved centred "Welcome to APSYNTRA CRM" hero.
-  "1118a368d84f347c41677e993ee52c048371204a4306d0198c7a4a06995c3bcd";
+  "e44d70cc4d8051ef0a7d7e12be3c8813701c85e77cf3bbe6ad0a4d42bb26e93b";
 
-test("Overview renderer exactly matches the approved original UI baseline", () => {
+test("Overview renderer exactly matches the approved single-selector UI baseline", () => {
   assert.ok(start >= 0 && end > start);
   const hash = createHash("sha256").update(renderer).digest("hex");
   assert.equal(hash, approvedBaselineRendererHash);
