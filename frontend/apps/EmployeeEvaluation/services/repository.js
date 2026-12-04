@@ -1,4 +1,5 @@
-import {decorateOrganizationalPeople} from '../../../organization/department-directory.js';
+import {parseEvaluationOrganization,organizationalFields} from '../domain/organization.js';
+import {decorateOrganizationalPeople,decorateOrganizationalTeams} from '../../../organization/department-directory.js';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from '../../../workspace-identity.js';
 import {createActivityRepository} from '../../DailyDepartmentActivity/activity-repository.js';
 import {saveDepartment as buildDepartment} from '../../DailyDepartmentActivity/activity-model.js';
@@ -40,15 +41,21 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
     if(result?.schemaVersion!==2)throw Error('Unsupported evaluation snapshot.');
     return result;
   }
-  let latest=null,writing=false;
+  let latest=null,writing=false,loadSerial=0;
   async function load(){
+      const request=++loadSerial;
       latest=null;
+      const current=()=>{checkSession();if(request!==loadSerial||writing)throw Error('Directory changed; refresh.');};
       const personal=await call('employee_evaluation_my_snapshot');
       const employee=requireEmployee(personal.employee,workspaceId);
       if(!employee.active)throw Error('Employee directory mapping is inactive.');
       const own=requireRows(personal.evaluations,workspaceId,new Set([employee.id]),employee.id);
-      if(employee.role==='employee')
-        return latest={scope:'personal',actor:employee,employees:[employee],evaluations:own,settings:null};
+      if(employee.role==='employee'){
+        current();
+        const meta=parseEvaluationOrganization(personal.organization,{workspaceId,actorId:userId,employees:[employee]});
+        const row={...employee,...meta?.get(employee.id)};
+        return latest={scope:'personal',actor:row,employees:[row],evaluations:own,settings:null};
+      }
       const management=await call('employee_evaluation_management_snapshot');
       const actor=requireEmployee(management.actor,workspaceId);
       if(actor.id!==employee.id||actor.role!==employee.role||!actor.active||
@@ -66,8 +73,26 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
       // Supervisor management snapshot excludes their own evaluations.
       const all=new Map(own.map(row=>[row.id,row]));
       for(const row of evaluations)all.set(row.id,row);
-      return latest={scope:actor.role==='admin'?'management':'team',actor,employees,
+      current();
+      const meta=parseEvaluationOrganization(management.organization,{workspaceId,actorId:userId,employees});
+      const base={scope:actor.role==='admin'?'management':'team',actor,employees,
         evaluations:[...all.values()],settings:Object.keys(settings).length?settings:null};
+      latest=base;
+      // The optional, scoped server metadata is preferred. Until that contract
+      // is activated, use the existing admin-only Teams + personnel reads.
+      if(meta){
+        base.employees=employees.map(row=>({...row,...meta.get(row.id)}));
+      }else if(!Object.hasOwn(management,'organization')&&actor.role==='admin'&&loadOrganization){
+        try{
+          const directory=await loadPersonnel();
+          const byEmployee=new Map(directory.employees.map(row=>[row.id,row]));
+          base.employees=employees.map(row=>({...row,...organizationalFields(byEmployee.get(row.id))}));
+        }catch{/* optional reference cannot disable evaluations */}
+      }
+      current();
+      if(latest!==base)throw Error('Directory changed; refresh.');
+      base.actor=base.employees.find(row=>row.id===actor.id);
+      return base;
     }
   async function savePeriodSettings(fields) {
     checkSession();
@@ -199,12 +224,18 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
     if(loadOrganization){try{reference=await loadOrganization();}catch{/* optional signed reference */}}
     checkSession();
     if(latest!==base||writing)throw Error('Directory changed; refresh.');
-    const personnel=decorateOrganizationalPeople(result.personnel,reference,{actorId:userId,workspaceId,idKey:'personId'});
-    const peopleByEmployee=new Map(personnel.filter(row=>row.linkedEmployeeId&&Object.hasOwn(row,'organizationalDepartment'))
-      .map(row=>[row.linkedEmployeeId,row.organizationalDepartment]));
-    const employees=result.employees.map(row=>peopleByEmployee.has(row.id)?
-      {...row,organizationalDepartment:peopleByEmployee.get(row.id)}:row);
-    base.personnelDirectory={...result,personnel,employees,organizationalReferenceReady:!!reference};
+    const scope={actorId:userId,workspaceId,idKey:'personId'};
+    const personnel=decorateOrganizationalTeams(decorateOrganizationalPeople(result.personnel,reference,scope),reference,scope);
+    const peopleByEmployee=new Map();
+    for(const row of personnel){
+      if(!row.linkedEmployeeId)continue;
+      if(peopleByEmployee.has(row.linkedEmployeeId))throw Error('Conflicting registered personnel links; refresh.');
+      peopleByEmployee.set(row.linkedEmployeeId,row);
+    }
+    const employees=result.employees.map(row=>({...row,...organizationalFields(peopleByEmployee.get(row.id))}));
+    base.personnelDirectory={...result,personnel,employees,
+      organizationalReferenceReady:personnel.some(row=>Object.hasOwn(row,'organizationalDepartment')),
+      teamReferenceReady:personnel.some(row=>Array.isArray(row.organizationalTeams))};
     return base.personnelDirectory;
   }
   async function personnelWrite(operation,args,verify){

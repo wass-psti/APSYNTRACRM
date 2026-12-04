@@ -40,7 +40,12 @@ export function buildOrganizationalReference(teams,raw,scope){
  // is incomplete rather than falsely presenting an unknown user as assigned.
  for(const id of assignments.keys())if(!people.has(id))
   throw Error('Organizational roster changed; refresh');
- return Object.freeze({actorId:scope.actorId,workspaceId:scope.workspaceId,people});
+ // Team membership is a separate projection, never an inferred department.
+ const teamsById=new Map(teams.teams.map(t=>[t.id,Object.freeze({id:t.id,name:t.name})]));
+ const teamsByUser=new Map([...people.keys()].map(id=>[id,[]]));
+ for(const member of teams.members)teamsByUser.get(member.userId).push(teamsById.get(member.teamId));
+ for(const [id,items] of teamsByUser)teamsByUser.set(id,Object.freeze(items.sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id))));
+ return Object.freeze({actorId:scope.actorId,workspaceId:scope.workspaceId,people,teamsByUser});
 }
 /** Only decorate records already returned by the application's signed read.
  * Do not import extra people, match display names/email, change local fields,
@@ -69,4 +74,14 @@ export function currentOrganizationalDepartment(context){
   return Object.freeze({id:null,name:null});
  if(!uuid.test(org.departmentId||'')||!validOrganizationalDepartmentName(org.departmentName))return null;
  return Object.freeze({id:org.departmentId,name:org.departmentName});
+}
+
+/** Reuse the verified Teams reference for already-authorized application rows.
+ * An empty array means verified no membership; absent metadata means unknown.
+ */
+export function decorateOrganizationalTeams(rows,reference,{actorId,workspaceId,idKey}={}){
+ if(!reference||reference.actorId!==actorId||reference.workspaceId!==workspaceId||
+    !(reference.teamsByUser instanceof Map))return rows;
+ return rows.map(row=>reference.teamsByUser.has(row?.[idKey])?
+  {...row,organizationalTeams:reference.teamsByUser.get(row[idKey])}:row);
 }

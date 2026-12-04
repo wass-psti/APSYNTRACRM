@@ -16,12 +16,16 @@ const people=[{personId:'p-admin',name:actor.name,email:actor.email,employeeCode
 let ddaRevision=0;const receipts=new Map();
 const ddaSnapshot=()=>({workspaceId:workspace_id,revision:ddaRevision,directory:{departments,people:[],unassigned:[]},categories:[],records:[]});
 const auth={isSignedIn:true,userId:'fixture-auth'};
+const teamA={id:'10000000-0000-4000-8000-000000000001',name:'Fixture Project A'};
+const teamB={id:'10000000-0000-4000-8000-000000000002',name:'Fixture Project B'};
+const organization=employees=>window.fixtureOrganization?{organization:{contract:'cp-ee-organization-v1',workspaceId:workspace_id,actorId:auth.userId,
+ rows:employees.filter(row=>row.id==='a'||row.id==='b').map(row=>({employeeId:row.id,departmentName:row.id==='a'?'Engineering':'Finance and Accounting',teams:row.id==='a'?[teamA]:window.fixtureMoved?[teamB]:[teamA,teamB]}))}}:{};
 const api={async rpc(name,args){
  if(window.fixtureFailure)throw Error('Fixture failure');
  const current=window.fixtureSupervisor?{...actor,role:'supervisor'}:actor;
  const report=window.fixtureNonstandard?{...staff,department:'QA ONLY'}:staff;
- if(name==='employee_evaluation_my_snapshot')return structuredClone({schemaVersion:2,employee:current,evaluations:[]});
- if(name==='employee_evaluation_management_snapshot')return structuredClone({schemaVersion:2,actor:current,employees:window.fixtureSupervisor?[current,report]:rows,evaluations:window.fixtureSupervisor?evaluations.filter(row=>row.employee_id===report.id):evaluations,settings:window.fixtureSettingsEnabled?periodSettings:{}});
+ if(name==='employee_evaluation_my_snapshot')return structuredClone({schemaVersion:2,employee:current,evaluations:[],...organization([current])});
+ if(name==='employee_evaluation_management_snapshot')return structuredClone({schemaVersion:2,actor:current,employees:window.fixtureSupervisor?[current,report]:rows,evaluations:window.fixtureSupervisor?evaluations.filter(row=>row.employee_id===report.id):evaluations,settings:window.fixtureSettingsEnabled?periodSettings:{},...organization(window.fixtureSupervisor?[current,report]:rows)});
  if(name==='employee_evaluation_save_v3'){
   const input=args.p_input,target=rows.find(row=>row.id===input.employeeId);
   let row=evaluations.find(row=>row.id===input.id);

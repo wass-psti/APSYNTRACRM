@@ -70,12 +70,12 @@ test('Employee Evaluation personnel uses exact registered account links and pres
   throw Error('Unexpected RPC');
  }};
  const repository=createEmployeeEvaluationRepository({auth,api,workspaceId:scope.workspaceId,loadOrganization:async()=>{reads++;return reference;}});
- await repository.load();const decorated=await repository.loadPersonnel();
+ const loaded=await repository.load();assert.equal(loaded.employees[1].organizationalDepartment,'Finance');const decorated=await repository.loadPersonnel();
  assert.equal(decorated.personnel[0].department,'Local finance unit');assert.equal(decorated.personnel[0].organizationalDepartment,'Finance');
  assert.equal(decorated.employees[1].organizationalDepartment,'Finance');assert.equal(decorated.employees[0].organizationalDepartment,undefined);
  assert.equal(original.personnel[0].organizationalDepartment,undefined);
  reference=null;const unavailable=await repository.loadPersonnel();
- assert.equal(unavailable.organizationalReferenceReady,false);assert.equal(unavailable.personnel[0].organizationalDepartment,undefined);assert.equal(reads,2);
+ assert.equal(unavailable.organizationalReferenceReady,false);assert.equal(unavailable.personnel[0].organizationalDepartment,undefined);assert.equal(reads,3);
 });
 test('DDA management recognition never changes reporting groups, historical records or ordinary roster',async()=>{
  const {createActivityRepository}=await import('../apps/DailyDepartmentActivity/activity-repository.js');
