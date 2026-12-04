@@ -17,16 +17,11 @@ import {buildClientSummaryPdfDefinition} from './report-pdf.js';
 import {SYSTEM_TYPES,normalizeQueueFilters,buildQueueFiltersQuery} from './queue-filters15.js';
 import {validateSourceTicketDraft,buildSourceTicketRecord} from './ticket-create16.js';
 import {validateCreateEvidence,uploadCreatedTicketEvidence,creationEvidenceMessage} from './create-evidence18.js';
-import {buildRecordedStationsQuery,projectRecordedStations,STATION_HISTORY_PAGE_SIZE} from './station-history03.js';
-import {parseStationSourceCsv,reconcileStationSource,stationReconciliationCsv,STATION_SOURCE_MAX_BYTES} from './station-source04.js';
-import {stationCandidateEvidence} from './station-evidence07.js';
-import {buildStationOwnerReviewPacket} from './station-owner-review08.js';
-import {stageStationRegistryLocally} from './station-staging08.js';
-import {buildUnsignedStationApprovalRequest} from './station-import-plan09.js';
 import {validateBatchStations,stationTicketTitle,runSequentialTicketBatch,batchOutcomeMessage} from './batch-create19.js';
 import {reconcileUncertainTicket,validateUncertainReceipt} from './ticket-reconcile21.js';
 import {TICKET_DELETION_ROLES,executeSoftDelete,executeRestore} from './ticket-delete23.js';
-import {callTicketDeletionRpc} from './supabase-client.js';
+import {callTicketDeletionRpc,callStationRpc} from './supabase-client.js';
+import {parseStationRegistry,renderStationManager,renderStationList,validateStationHeader,validateAnyDesk,validateDocumentLink,validateDocumentFile,readVariablesForm,validateVariables,STATION_DOCUMENT_MAX_BYTES} from './station-manager01.js';
 import {bulkDelete,recoveryPage} from './ticket-bulk24.js';
 import {projectRecovery25,permanentDelete25} from './recovery25.js';
 import {REFRESH_OPTIONS25,DEFAULT_REFRESH25,normalizeRefresh25,canAutoRefresh25,refreshLabel25,AUTO_ROUTES25} from './refresh-policy25.js';
@@ -140,14 +135,14 @@ const navigation=[
  {label:'SUPPORT OPERATIONS',links:[
   ['create-ticket','Create Ticket','＋'],['tickets','Ticket Queue','▤'],
   ['my-claimed','My Claimed Tickets','◉'],
-  ['handover','Shift Handover','⇄'],['station-history','Recorded Stations','▣']]},
+  ['handover','Shift Handover','⇄'],['station-history','Station Manager','▣']]},
  {label:'INSIGHTS',links:[['reports','Analytics & Reports','▥'],['notifications','Notifications','♧'],['report-bug','Report Issue','⚑']]},
  {label:'SYSTEM',links:[['admin','Administration','⚙'],['users','Role Configuration','♙'],
   ['sessions','Sessions','◷'],['audit','Audit Events','☰'],
   ['it-issues','IT Issue Queue','⚑'],['logo-files','Logo Files','▣'],
   ['disaster-recovery','Disaster Recovery','♙']]}
 ];
-function allowRoute(r){if(['admin','users','sessions','audit','logo-files','it-issues'].includes(r))return mayReadAdministration(state.active);if(r==='disaster-recovery')return mayReadAdministration(state.active)&&['asenagan@watchdogautomation.com.ph','lmsenagan@watchdogautomation.com.ph'].includes(String(state.user?.email||'').toLowerCase());if(r==='create-ticket')return canCreate(state.active);if(r==='my-claimed')return canViewClaimed(state.active);if(r==='handover')return ['admin','global_l1_support','local_l2_support'].includes(role());if(r==='reports')return ['admin','fueltrans','watchdog_employee','global_l1_support','local_l2_support','call_center_specialist','viewer'].includes(role());return true;}
+function allowRoute(r){if(['admin','users','sessions','audit','logo-files','it-issues'].includes(r))return mayReadAdministration(state.active);if(r==='disaster-recovery')return mayReadAdministration(state.active)&&['asenagan@watchdogautomation.com.ph','lmsenagan@watchdogautomation.com.ph'].includes(String(state.user?.email||'').toLowerCase());if(r==='station-history')return STATION_ROLES01.includes(role());if(r==='create-ticket')return canCreate(state.active);if(r==='my-claimed')return canViewClaimed(state.active);if(r==='handover')return ['admin','global_l1_support','local_l2_support'].includes(role());if(r==='reports')return ['admin','fueltrans','watchdog_employee','global_l1_support','local_l2_support','call_center_specialist','viewer'].includes(role());return true;}
 function currentHash(){let raw;try{raw=decodeURIComponent(location.hash.replace(/^#\/?/,'').trim());}catch{return 'dashboard';}if(raw.startsWith('ticket/')||raw.startsWith('report-bug/'))return raw;return knownRoutes.has(raw)?raw:'dashboard';}
 function loginView(){root.innerHTML='<main class="auth"><div class="auth-card"><h1>APSYNTRA CRM session required</h1><p>Access FuelTrans through the authenticated APSYNTRA CRM host.</p></div></main>';}
 
@@ -162,16 +157,18 @@ function layout(content){
   const badge=r==='tickets'?queueBadgeMarkup():'';
   return `<a href="${host.base}/${r}" class="${active?'active':''}" ${active?'aria-current="page"':''}><span class="ft-nav-icon" aria-hidden="true">${h(icon)}</span><span class="ft-nav-text">${h(label)}</span>${badge}</a>`;
  }).join('')}</div>`).join('');
+ if(state.active?.workspace_id&&state.route&&!state.route.startsWith('ticket/'))viewCache01.set(state.active.workspace_id+'|'+state.route,content);
+ if(viewCache01.size>24)viewCache01.delete(viewCache01.keys().next().value);
  root.innerHTML=`<section class="ft-application">
   <a class="skip-to-content" href="#main-content">Skip to FuelTrans content</a>
   <aside class="ft-sidebar" aria-label="FuelTrans application sidebar">
-   <div class="ft-brand"><span class="ft-brand-mark" aria-hidden="true">F</span><span><strong>FuelTrans Support</strong><small>OPERATIONS PORTAL</small></span></div>
+   <div class="ft-brand"><img class="ft-brand-logo" src="${FT_LOGO01}" alt="" width="34" height="34" decoding="async"><span><strong>Fueltrans Support</strong><small>OPERATIONS PORTAL</small></span></div>
    <nav class="ft-navigation" aria-label="FuelTrans views">${nav}</nav>
    <div class="ft-sidebar-footer"><span class="ft-avatar" aria-hidden="true">${h(initials)}</span><span><strong>${h(memberName)}</strong><small>${h(role().replaceAll('_',' '))}</small></span></div>
   </aside>
   <div class="ft-main">
    <header class="ft-toolbar">
-    <div class="ft-toolbar-identity"><span class="ft-toolbar-mark" aria-hidden="true">F</span><span><small>Watchdog Automation</small><strong>FuelTrans Support Portal</strong></span></div>
+    <div class="ft-toolbar-identity"><img class="ft-toolbar-logo" src="${WASS_LOGO01}" alt="Watchdog Automation" width="30" height="30" decoding="async"><span><small>Watchdog Automation</small><strong class="ft-toolbar-title">${h(pageLabel01(state.route))}</strong></span></div>
     <div class="ft-toolbar-actions"><span class="ft-shift-indicator"><span class="ft-live-dot" aria-hidden="true"></span>${h(activeShift())}</span>
      <label class="refresh-setting25">Auto refresh<select id="auto-refresh25" aria-label="Automatic data refresh interval">${REFRESH_OPTIONS25.map(ms=>`<option value="${ms}" ${refreshMs25===ms?'selected':''}>${refreshLabel25(ms)}</option>`).join('')}</select></label>
      <span class="ft-toolbar-avatar" aria-label="${h(memberName)}">${h(initials)}</span>
@@ -183,8 +180,224 @@ function layout(content){
  document.getElementById('auto-refresh25').onchange=e=>{refreshMs25=normalizeRefresh25(e.target.value);try{localStorage.setItem('fueltrans-auto-refresh-ms-v1',String(refreshMs25));}catch{}scheduleAutoRefresh25();};
  const button=document.getElementById('refresh');if(button)button.onclick=()=>go(state.route);
 }
-function skeleton(){root.innerHTML=renderBoardLoading();}
-async function go(route,{preserveNotice=false}={}){if(disposed||!state.active)return;if(autoRefreshHandle25!==null)clearTimeout(autoRefreshHandle25);autoRefreshHandle25=null;visibleTimerTickets.clear();if(route!=='reports'){reportRowsCache=null;reportScopeMeta=null;}const previousRoute=state.route;const revision=++viewRevision;if(!preserveNotice)state.notice='';if(route.startsWith('ticket/')&&previousRoute&&!previousRoute.startsWith('ticket/')&&knownRoutes.has(previousRoute))state.detailReturn=previousRoute;state.route=route;if(!allowRoute(route)){state.route='dashboard';route='dashboard';}const retainCurrentView=previousRoute===route&&root.childElementCount>0;const showLoading=()=>{if(!retainCurrentView)skeleton();};try{if(route==='dashboard'){showLoading();await dashboard(revision);}else if(route==='tickets'){showLoading();await ticketList('queue',revision);}else if(route==='my-claimed'){showLoading();await ticketList('claimed',revision);}else if(route.startsWith('ticket/')){showLoading();await details(route.slice(7),revision);}else if(route==='create-ticket')createForm();else if(route==='station-history'){showLoading();await recordedStations(revision);}else if(route==='report-bug'){showLoading();await bugReports(revision);}else if(route.startsWith('report-bug/')){showLoading();await bugReportDetail(route.slice('report-bug/'.length),revision);}else if(route==='it-issues'){showLoading();await sharedIssueQueue(revision);}else if(route==='logo-files')logoFiles();else if(route==='disaster-recovery')disasterRecovery();else if(route==='reports'){showLoading();await reports(revision);}else if(route==='handover'){showLoading();await workflow(route,revision);}else if(['admin','users','sessions','audit','notifications'].includes(route)){showLoading();await auxiliary(route,revision);}else{state.route='dashboard';await dashboard(revision);}}catch(e){if(revision!==viewRevision)return;layout(`<section class="error-panel"><h2>Unable to load this view</h2><p role="alert">${h(e.message)}</p><button id="try-again">Retry</button></section>`);document.getElementById('try-again').onclick=()=>go(route);}finally{if(revision===viewRevision){scheduleAutoRefresh25();void refreshQueueBadge();}}}
+// CP-FT-NAV-01: navigation keeps the portal shell (sidebar, header) on screen.
+// The destination is highlighted at once; a previously seen page is shown
+// inert and dimmed until its fresh data arrives, otherwise a slim progress bar.
+// The full splash is used only before the first page has rendered.
+const viewCache01=new Map();
+// CP-FT-STATIONS-01: Station Manager controller. The registry is read once per
+// visit (and on Sync or after a change); tabs, categories, search and edit
+// modes redraw from memory without another request.
+const FT_LOGO01=new URL('./assets/brand/fueltrans-logo.webp',import.meta.url).href;
+const WASS_LOGO01=new URL('./assets/brand/watchdog-automation-logo.webp',import.meta.url).href;
+const STATION_ROLES01=['admin','fueltrans','watchdog_employee','global_l1_support','local_l2_support','call_center_specialist'];
+function pageLabel01(route){
+ if(String(route).startsWith('ticket/'))return 'Ticket Details';
+ if(String(route).startsWith('report-bug/'))return 'Report Issue';
+ for(const group of navigation)for(const [r,label] of group.links)if(r===route)return label;
+ return 'FuelTrans Support Portal';
+}
+let stationRegistry01=null,stationBusy01=false,revealTimer01=null;
+const stationUi01={view:'list',id:null,tab:'anydesk',category:null,editing:null,network:'all',search:'',draft:null,deploymentDraft:null,variablesDraft:null,revealed:null,error:''};
+function resetStationUi01(){Object.assign(stationUi01,{view:'list',id:null,tab:'anydesk',category:null,editing:null,draft:null,deploymentDraft:null,variablesDraft:null,revealed:null,error:''});}
+async function loadStations01(){
+ const ws=state.active.workspace_id;
+ const result=await callStationRpc('fueltrans_station_list_v1',{p_workspace_id:ws});
+ if(state.active?.workspace_id!==ws)return false;
+ stationRegistry01=parseStationRegistry(result,ws);return true;
+}
+async function stationManager01(revision){
+ const ws=state.active.workspace_id;
+ const result=await callStationRpc('fueltrans_station_list_v1',{p_workspace_id:ws});
+ if(revision!==viewRevision||state.active?.workspace_id!==ws)return;
+ stationRegistry01=parseStationRegistry(result,ws);stationUi01.revealed=null;
+ drawStations01();
+}
+function stationOf01(id){return stationRegistry01?.stations.find(s=>s.id===id)||null;}
+function drawStations01(){
+ if(!stationRegistry01||state.route!=='station-history'||disposed)return;
+ const focused=root.getRootNode().activeElement?.id||'';
+ layout(renderStationManager(stationRegistry01,stationUi01,{h}));
+ bindStations01();
+ const again=focused&&root.querySelector('#'+CSS.escape(focused));
+ if(again){again.focus({preventScroll:true});if(again.id==='sm-search'){const n=again.value.length;again.setSelectionRange(n,n);}}
+}
+function stationFail01(error){stationUi01.error=error?.message||String(error);drawStations01();}
+async function stationMutate01(work,{after}={}){
+ if(stationBusy01)return;stationBusy01=true;
+ for(const b of root.querySelectorAll('.sm-page button[type="submit"],.sm-page [data-sm]'))if(b.tagName==='BUTTON')b.disabled=true;
+ try{const result=await work();await loadStations01();after?.(result);stationUi01.error='';}
+ catch(error){stationUi01.error=error?.message||String(error);if(!stationUi01.editing)say(stationUi01.error);}
+ finally{stationBusy01=false;drawStations01();}
+}
+function saveStation01(patch,revision){
+ return callStationRpc('fueltrans_station_save_v1',{p_workspace_id:state.active.workspace_id,p_station:patch,p_expected_revision:revision});
+}
+function formValues01(form){return Object.fromEntries([...new FormData(form).entries()].map(([k,v])=>[k,typeof v==='string'?v:'']));}
+function captureDeployment01(){
+ const form=root.querySelector('[data-sm-form="deployment"]');if(!form||!stationUi01.deploymentDraft)return;
+ for(const el of form.querySelectorAll('.sm-fields input[name],.sm-fields textarea[name]'))stationUi01.deploymentDraft[el.name]=el.value;
+}
+function captureVariables01(){
+ const form=root.querySelector('[data-sm-form="variables"]');
+ if(form&&stationUi01.variablesDraft)stationUi01.variablesDraft=readVariablesForm(form,stationUi01.variablesDraft);
+}
+async function copyText01(text){try{await navigator.clipboard.writeText(text);say('Copied to clipboard.');}catch{say('Clipboard unavailable in this browser.');}}
+async function readSecret01(id){
+ const result=await callStationRpc('fueltrans_station_secret_v1',{p_workspace_id:state.active.workspace_id,p_station_id:id});
+ if(result.stationId!==id)throw Error('The registry returned a different station.');
+ return typeof result.password==='string'?result.password:'';
+}
+function fileAsBase6401(file){
+ return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(Error('Could not read the file.'));reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.readAsDataURL(file);});
+}
+async function shrinkImage01(file){
+ if(!file.type.startsWith('image/')||file.size<=STATION_DOCUMENT_MAX_BYTES)return file;
+ const bitmap=await createImageBitmap(file);
+ const scale=Math.min(1,2000/Math.max(bitmap.width,bitmap.height));
+ const canvas=document.createElement('canvas');canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
+ canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
+ const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',0.82));
+ if(!blob)return file;
+ return new File([blob],file.name.replace(/\.[a-z0-9]+$/i,'')+'.webp',{type:'image/webp'});
+}
+async function addDocument01(kind,documentPayload){
+ const s=stationOf01(stationUi01.id);if(!s)return;
+ await stationMutate01(()=>callStationRpc('fueltrans_station_document_add_v1',{p_workspace_id:state.active.workspace_id,p_station_id:s.id,p_document:{kind,...documentPayload}}));
+}
+async function openDocument01(id){
+ const doc=await callStationRpc('fueltrans_station_document_get_v1',{p_workspace_id:state.active.workspace_id,p_document_id:id});
+ if(doc.id!==id)throw Error('The registry returned a different document.');
+ if(doc.link){if(validateDocumentLink(doc.link))throw Error('This document link is not a safe https:// link.');window.open(doc.link,'_blank','noopener,noreferrer');return;}
+ if(!['application/pdf','image/png','image/jpeg','image/webp'].includes(doc.mime)||typeof doc.contentBase64!=='string')throw Error('This document cannot be opened.');
+ const bytes=Uint8Array.from(atob(doc.contentBase64),c=>c.charCodeAt(0));
+ const url=URL.createObjectURL(new Blob([bytes],{type:doc.mime}));
+ const opened=window.open(url,'_blank','noopener');
+ if(!opened)browserDownload(doc.name,bytes,doc.mime);
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+function bindStations01(){
+ const page=root.querySelector('.sm-page');if(!page)return;
+ const search=root.querySelector('#sm-search');
+ if(search)search.oninput=()=>{
+  stationUi01.search=search.value;
+  const fresh=document.createElement('template');fresh.innerHTML=renderStationList(stationRegistry01,stationUi01,{h});
+  const next=fresh.content.querySelector('.sm-table-wrap'),current=root.querySelector('.sm-table-wrap');
+  if(next&&current)current.replaceWith(next);
+ };
+ page.oninput=e=>{if(e.target.closest?.('[data-sm-form]')&&stationUi01.error){stationUi01.error='';root.querySelector('.sm-page .sm-error')?.remove();}};
+ page.onkeydown=e=>{
+  const row=e.target.closest?.('tr[data-sm="open"]');
+  if(row&&e.target===row&&(e.key==='Enter'||e.key===' ')){e.preventDefault();row.click();}
+ };
+ page.onchange=async e=>{
+  const input=e.target.closest?.('[data-sm-upload]');if(!input)return;
+  const kind=input.dataset.smUpload;let file=input.files?.[0];input.value='';if(!file)return;
+  try{
+   file=await shrinkImage01(file);
+   const problem=validateDocumentFile(file);if(problem)throw Error(problem);
+   await addDocument01(kind,{name:file.name.slice(0,160),mime:file.type,contentBase64:await fileAsBase6401(file),sizeBytes:file.size});
+  }catch(error){stationFail01(error);}
+ };
+ page.onsubmit=async e=>{
+  const form=e.target.closest('[data-sm-form]');if(!form)return;e.preventDefault();
+  const kind=form.dataset.smForm,values=formValues01(form),s=stationOf01(stationUi01.id);
+  if(kind==='new'){
+   stationUi01.draft={...values,anydeskPassword:''};
+   const errors=[...validateStationHeader(values),...validateAnyDesk(values)];
+   if(errors.length)return stationFail01(errors[0]);
+   const patch={siteId:values.siteId.trim(),network:values.network,name:values.name.trim(),anydeskPos:values.anydeskPos,anydeskBos:values.anydeskBos};
+   if(values.anydeskPassword)patch.anydeskPassword=values.anydeskPassword;
+   return stationMutate01(()=>saveStation01(patch,0),{after:saved=>Object.assign(stationUi01,{view:'detail',id:saved.id,tab:'anydesk',category:null,editing:null,draft:null})});
+  }
+  if(kind==='variables'){
+   captureVariables01();const vars=stationUi01.variablesDraft,problem=validateVariables(vars);
+   if(problem)return stationFail01(problem);
+   return stationMutate01(()=>callStationRpc('fueltrans_station_variables_save_v1',{p_workspace_id:state.active.workspace_id,p_variables:vars,p_expected_revision:stationRegistry01.variablesRevision}),
+    {after:()=>Object.assign(stationUi01,{editing:null,variablesDraft:null})});
+  }
+  if(!s)return;
+  const done=()=>Object.assign(stationUi01,{editing:null,deploymentDraft:null});
+  if(kind==='header'){
+   const errors=validateStationHeader(values);if(errors.length)return stationFail01(errors[0]);
+   return stationMutate01(()=>saveStation01({id:s.id,siteId:values.siteId.trim(),network:values.network,name:values.name.trim()},s.revision),{after:done});
+  }
+  if(kind==='anydesk'){
+   const errors=validateAnyDesk(values);if(errors.length)return stationFail01(errors[0]);
+   const patch={id:s.id,anydeskPos:values.anydeskPos,anydeskBos:values.anydeskBos};
+   if(values.anydeskPassword)patch.anydeskPassword=values.anydeskPassword;else if(values.clearPassword)patch.anydeskPassword=null;
+   return stationMutate01(()=>saveStation01(patch,s.revision),{after:()=>{done();stationUi01.revealed=null;}});
+  }
+  if(kind==='deployment'){
+   captureDeployment01();
+   const deployment=Object.fromEntries(Object.entries(stationUi01.deploymentDraft||{}).map(([k,v])=>[k,String(v)]).filter(([,v])=>v.trim()));
+   return stationMutate01(()=>saveStation01({id:s.id,deployment},s.revision),{after:done});
+  }
+  if(kind==='permit')return stationMutate01(()=>saveStation01({id:s.id,hasPtu:values.hasPtu==='on'},s.revision),{after:done});
+ };
+ page.onclick=async e=>{
+  if(e.target.closest('a[href]'))return;
+  const el=e.target.closest('[data-sm]');if(!el||el.disabled||stationBusy01)return;
+  const action=el.dataset.sm,s=stationOf01(stationUi01.id);
+  try{
+   if(action==='network'){stationUi01.network=el.dataset.network;return drawStations01();}
+   if(action==='open'){Object.assign(stationUi01,{view:'detail',id:el.dataset.id,tab:'anydesk',category:null,editing:null,error:'',revealed:null});drawStations01();root.querySelector('.sm-back')?.focus({preventScroll:true});return;}
+   if(action==='list'){Object.assign(stationUi01,{view:'list',editing:null,error:'',deploymentDraft:null,revealed:null});return drawStations01();}
+   if(action==='new'){Object.assign(stationUi01,{editing:'new',draft:{},error:''});drawStations01();root.querySelector('#sm-new-site')?.focus();return;}
+   if(action==='variables'){Object.assign(stationUi01,{editing:'variables',error:'',variablesDraft:stationRegistry01.variables.map(c=>({key:c.key,label:c.label,fields:c.fields.map(f=>({...f}))}))});return drawStations01();}
+   if(action==='cancel'){Object.assign(stationUi01,{editing:null,draft:null,deploymentDraft:null,variablesDraft:null,error:''});return drawStations01();}
+   if(action==='tab'){stationUi01.tab=el.dataset.tab;stationUi01.error='';return drawStations01();}
+   if(action==='category'){captureDeployment01();stationUi01.category=el.dataset.key;return drawStations01();}
+   if(action==='edit'&&s){Object.assign(stationUi01,{editing:el.dataset.part,error:'',deploymentDraft:el.dataset.part==='deployment'?{...s.deployment}:null});return drawStations01();}
+   if(action==='var-add'){captureVariables01();stationUi01.variablesDraft[Number(el.dataset.cat)].fields.push({key:'',label:'New detail',wide:false});return drawStations01();}
+   if(action==='var-remove'){captureVariables01();stationUi01.variablesDraft[Number(el.dataset.cat)].fields.splice(Number(el.dataset.field),1);return drawStations01();}
+   if(action==='copy')return copyText01(el.dataset.value);
+   if(action==='reveal'){
+    const id=el.dataset.id;clearTimeout(revealTimer01);
+    if(stationUi01.revealed?.id===id){stationUi01.revealed=null;return drawStations01();}
+    stationUi01.revealed={id,password:await readSecret01(id)};drawStations01();
+    revealTimer01=setTimeout(()=>{if(stationUi01.revealed?.id===id){stationUi01.revealed=null;drawStations01();}},30000);
+    return;
+   }
+   if(action==='copy-secret'){const id=el.dataset.id;return copyText01(stationUi01.revealed?.id===id?stationUi01.revealed.password:await readSecret01(id));}
+   if(action==='doc-open')return await openDocument01(el.dataset.id);
+   if(action==='doc-link'){
+    const input=el.closest('.sm-uploader')?.querySelector('input[type="url"]');const link=String(input?.value||'').trim();
+    const problem=validateDocumentLink(link);if(problem)return stationFail01(Error(problem));
+    const name=decodeURIComponent(new URL(link).pathname.split('/').filter(Boolean).pop()||new URL(link).hostname).slice(0,160);
+    return addDocument01(el.dataset.kind,{name,link});
+   }
+   if(action==='doc-remove'){
+    if(!confirm('Remove this document from the station? This cannot be undone.'))return;
+    return stationMutate01(()=>callStationRpc('fueltrans_station_document_delete_v1',{p_workspace_id:state.active.workspace_id,p_document_id:el.dataset.id}));
+   }
+   if(action==='remove-station'&&s){
+    if(!confirm(`Remove ${s.network} ${s.name} (site ${s.siteId}) and all of its documents? This cannot be undone.`))return;
+    return stationMutate01(()=>callStationRpc('fueltrans_station_delete_v1',{p_workspace_id:state.active.workspace_id,p_station_id:s.id,p_expected_revision:s.revision}),
+     {after:()=>Object.assign(stationUi01,{view:'list',id:null,editing:null,revealed:null})});
+   }
+  }catch(error){say(error?.message||String(error));}
+ };
+}
+function markActiveNav01(route){
+ const title=root.querySelector('.ft-toolbar-title');if(title)title.textContent=pageLabel01(route);
+ for(const link of root.querySelectorAll('.ft-navigation a[href]')){
+  const target=link.getAttribute('href').slice(host.base.length+1);
+  const active=target===route||(route.startsWith('ticket/')&&target===(allowRoute(state.detailReturn)?state.detailReturn:'tickets'));
+  link.classList.toggle('active',active);
+  if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
+ }
+}
+function skeleton(){
+ const main=root.querySelector('.ft-application #main-content');
+ if(!main){root.innerHTML=renderBoardLoading();return;}
+ markActiveNav01(state.route);
+ const cached=viewCache01.get(state.active?.workspace_id+'|'+state.route);
+ main.setAttribute('aria-busy','true');
+ main.innerHTML='<div class="ft-inline-loading01" role="status"><span class="ft-inline-loading01-bar" aria-hidden="true"></span><span class="ft-sr-only01">Loading…</span></div>'+
+  (cached?'<div class="ft-stale-view01" inert>'+cached+'</div>':'');
+}
+async function go(route,{preserveNotice=false}={}){if(disposed||!state.active)return;if(autoRefreshHandle25!==null)clearTimeout(autoRefreshHandle25);autoRefreshHandle25=null;visibleTimerTickets.clear();if(route!=='reports'){reportRowsCache=null;reportScopeMeta=null;}const previousRoute=state.route;const revision=++viewRevision;if(!preserveNotice)state.notice='';if(route.startsWith('ticket/')&&previousRoute&&!previousRoute.startsWith('ticket/')&&knownRoutes.has(previousRoute))state.detailReturn=previousRoute;state.route=route;if(!allowRoute(route)){state.route='dashboard';route='dashboard';}const retainCurrentView=previousRoute===route&&root.childElementCount>0;const showLoading=()=>{if(!retainCurrentView)skeleton();};try{if(route==='dashboard'){showLoading();await dashboard(revision);}else if(route==='tickets'){showLoading();await ticketList('queue',revision);}else if(route==='my-claimed'){showLoading();await ticketList('claimed',revision);}else if(route.startsWith('ticket/')){showLoading();await details(route.slice(7),revision);}else if(route==='create-ticket')createForm();else if(route==='station-history'){if(previousRoute!==route)resetStationUi01();showLoading();await stationManager01(revision);}else if(route==='report-bug'){showLoading();await bugReports(revision);}else if(route.startsWith('report-bug/')){showLoading();await bugReportDetail(route.slice('report-bug/'.length),revision);}else if(route==='it-issues'){showLoading();await sharedIssueQueue(revision);}else if(route==='logo-files')logoFiles();else if(route==='disaster-recovery')disasterRecovery();else if(route==='reports'){showLoading();await reports(revision);}else if(route==='handover'){showLoading();await workflow(route,revision);}else if(['admin','users','sessions','audit','notifications'].includes(route)){showLoading();await auxiliary(route,revision);}else{state.route='dashboard';await dashboard(revision);}}catch(e){if(revision!==viewRevision)return;layout(`<section class="error-panel"><h2>Unable to load this view</h2><p role="alert">${h(e.message)}</p><button id="try-again">Retry</button></section>`);document.getElementById('try-again').onclick=()=>go(route);}finally{if(revision===viewRevision){scheduleAutoRefresh25();void refreshQueueBadge();}}}
 const ICONS={
  search:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
  clock:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
@@ -558,191 +771,6 @@ function createForm(){
   }else{say(message);if(result.failure?.stage==='insert_uncertain'){submitted=true;btn.disabled=true;const wrapper=form.parentElement;wrapper.insertAdjacentHTML('beforeend',pendingTicketReconciliationPanel());bindPendingTicketReconciliation();}}
 
  }catch(err){say(err.message);}finally{state.busy=false;if(btn.isConnected)syncSubmission();}};
-}
-async function recordedStations(revision){
- const member=state.active,workspaceId=member.workspace_id;
- const assignedClient=clientForMembership(member);
- const query=buildRecordedStationsQuery({
-  workspaceId,member,client:state.stationClient,stationId:state.stationIdSearch,page:state.stationPage
- });
- const result=await select('fueltrans_tickets',query);
- if(revision!==viewRevision||state.active?.workspace_id!==workspaceId)return;
- if(!Array.isArray(result)||result.length>STATION_HISTORY_PAGE_SIZE+1)throw Error('Invalid station-history page.');
- const hasMore=result.length>STATION_HISTORY_PAGE_SIZE;
- const rows=result.slice(0,STATION_HISTORY_PAGE_SIZE);
- const stations=projectRecordedStations(rows,{workspaceId,member});
- const firstIndex=state.stationPage*STATION_HISTORY_PAGE_SIZE;
- const clientOptions=assignedClient
-  ?`<option value="${h(assignedClient)}">${h(assignedClient)} (membership)</option>`
-  :`<option value="all">All clients</option>${CLIENTS.map(c=>`<option value="${h(c)}" ${state.stationClient===c?'selected':''}>${h(c)}</option>`).join('')}`;
- const cards=stations.length?stations.map(s=>`<article class="ft-station-card">
-  <div class="ft-station-card-head"><span class="ft-station-network">${h(s.client)}</span><span class="ft-station-id">${h(s.stationId)}</span></div>
-  <h2>${h(s.stationName)}</h2>
-  <dl class="ft-station-facts">
-   <div><dt>Last recorded ticket</dt><dd><a href="${host.base}/ticket/${encodeURIComponent(s.latestTicketId)}">${h(s.latestTicketNumber)}</a></dd></div>
-   <div><dt>Ticket status</dt><dd>${h(s.latestTicketStatus)}</dd></div>
-   <div><dt>Last ticket update</dt><dd>${h(friendlyTime(s.lastTicketUpdated))}</dd></div>
-   <div><dt>Tickets on this page</dt><dd>${s.pageTickets}</dd></div>
-  </dl>
- </article>`).join(''):'<div class="ft-ticket-empty" role="status">No station names and IDs are recorded in this ticket page. Try another page or adjust the search.</div>';
- layout(`${pageHeader('Recorded Stations','Read-only station information observed in existing FuelTrans tickets.')}
-  <section class="panel ft-station-history">
-   <div class="ft-station-contract" role="note"><strong>Ticket history, not a verified station directory.</strong>
-    <p>These entries come only from accessible, non-archived FuelTrans tickets. Names may be outdated, results are deduplicated on this page only, and no deployed station inventory, AnyDesk credentials or operational status is inferred.</p>
-   </div>
-   <form id="station-history-filter" class="ft-station-filters">
-    <label>Station ID search <input name="stationId" maxlength="60" autocomplete="off" value="${h(state.stationIdSearch)}" placeholder="e.g. 1013C" aria-describedby="station-history-search-help"></label>
-    <label>Client <select name="client" ${assignedClient?'disabled':''}>${clientOptions}</select></label>
-    <button type="submit">Search recorded stations</button><button type="button" class="secondary" id="station-clear">Clear</button>
-   </form>
-   <p class="muted" id="station-history-search-help">Station ID searches use server-side ticket filtering. Enter letters, numbers, spaces, hyphens or underscores; no full directory is available.</p>
-   <p class="ft-page-summary">Ticket page ${state.stationPage+1} · ${rows.length} ticket records loaded · ${stations.length} unique station IDs on this page. Counts are page-scoped, not a complete station inventory.</p>
-   <div class="ft-station-cards">${cards}</div>
-   <details class="ft-source-review" id="station-source-review">
-    <summary>Compare an existing station CSV with this ticket page</summary>
-    <p class="muted">Local preview only. CSV columns: Client, Station ID, Station Name (or Site ID / Site Name). Extra columns are ignored. No data is uploaded, saved, or designated authoritative. Comparisons cover the currently visible ticket page only.</p>
-    <form id="station-source-form" class="ft-source-form">
-     <label>Choose a local station CSV (not uploaded)
-      <input type="file" id="station-source-file" accept=".csv,text/csv" required aria-describedby="station-source-help">
-     </label>
-     <button type="submit">Validate and compare</button>
-     <button type="button" class="secondary" id="station-source-template">Download blank CSV template</button>
-    </form>
-    <p class="muted" id="station-source-help">Maximum 1 MB, 5,000 rows; exported reports contain only station metadata and page-scoped comparison outcomes.</p>
-    <section id="station-source-results" aria-live="polite" role="status"></section>
-   </details>
-   <div class="pager"><button id="station-prev" type="button" class="secondary" ${state.stationPage===0?'disabled':''}>← Previous page</button>
-    <span>${rows.length?firstIndex+1:0}–${firstIndex+rows.length} visible ticket records</span>
-    <button id="station-next" type="button" class="secondary" ${hasMore?'':'disabled'}>Next page →</button></div>
-  </section>`);
- const sourceForm=document.getElementById('station-source-form');
- document.getElementById('station-source-template').onclick=()=>{
-  browserDownload('fueltrans-station-template.csv','Client,Station ID,Station Name\r\n','text/csv;charset=utf-8');
- };
- sourceForm.onsubmit=async event=>{
-  event.preventDefault();
-  const output=document.getElementById('station-source-results');
-  const button=sourceForm.querySelector('button[type="submit"]');
-  const file=document.getElementById('station-source-file').files?.[0];
-  if(!file){output.textContent='Choose a CSV file to review.';return;}
-  if(file.size>STATION_SOURCE_MAX_BYTES){output.textContent='Station CSV must be smaller than 1 MB.';return;}
-  button.disabled=true;
-  output.textContent='Validating local station metadata…';
-  try{
-   const parsed=parseStationSourceCsv(await file.text(),{assignedClient});
-   if(revision!==viewRevision||state.active?.workspace_id!==workspaceId||!output.isConnected)return;
-   const compared=reconcileStationSource(parsed.rows,stations);
-   const evidence=parsed.issues.length?null:await stationCandidateEvidence({
-    parsed,compared,ticketPage:state.stationPage+1,ticketCount:rows.length,reviewedAt:new Date().toISOString()
-   });
-   if(revision!==viewRevision||state.active?.workspace_id!==workspaceId||!output.isConnected)return;
-   const labels={
-    matched_on_visible_page:'Matches ticket on this page',
-    name_difference_on_visible_page:'Name differs on this page',
-    not_on_visible_page:'Not observed on this page'
-   };
-   const counts={matched_on_visible_page:0,name_difference_on_visible_page:0,not_on_visible_page:0};
-   for(const row of compared)counts[row.status]++;
-   const issueList=parsed.issues.slice(0,10).map(issue=>`<li>CSV row ${issue.line}: ${h(issue.reason)}</li>`).join('');
-   const comparison=compared.slice(0,40).map(row=>`<tr>
-     <td>${h(row.client)}</td><td>${h(row.stationId)}</td>
-     <td>${h(row.stationName)}</td>
-     <td>${h(labels[row.status])}</td>
-     <td>${h(row.recordedStationName||'—')}</td>
-    </tr>`).join('');
-   output.innerHTML=`<div class="ft-source-results-head">
-     <strong>Local source review — no changes saved</strong>
-     <p>Validated: ${parsed.rows.length} unique station candidates · ${parsed.duplicates} identical duplicates · ${parsed.issues.length} validation issues · ${parsed.ignoredColumnCount} extra columns ignored.</p>
-     <p>Current ticket page only: ${counts.matched_on_visible_page} matching names · ${counts.name_difference_on_visible_page} differing names · ${counts.not_on_visible_page} not observed. A station not observed on this page may exist elsewhere.</p>
-     ${evidence?`<p class="ft-source-fingerprint">Allowed station metadata SHA-256: <code>${h(evidence.fingerprint.value)}</code></p>`:''}
-    </div>
-    ${parsed.issues.length?`<div class="ft-source-issues" role="note"><strong>Resolve validation issues before exporting.</strong><ul>${issueList}</ul>${parsed.issues.length>10?`<p>Plus ${parsed.issues.length-10} additional issues.</p>`:''}</div>`:''}
-    ${compared.length?`<div class="table-wrap ft-source-table"><table>
-     <thead><tr><th>Client</th><th>Station ID</th><th>Candidate station name</th><th>Comparison</th><th>Name on ticket page</th></tr></thead>
-     <tbody>${comparison}</tbody></table></div>
-     ${compared.length>40?`<p class="muted">Showing the first 40 of ${compared.length} candidates.</p>`:''}
-     ${parsed.issues.length?'':`<button class="secondary" id="station-export-review" type="button">Export comparison CSV</button><button class="secondary" id="station-export-evidence" type="button">Download candidate evidence manifest</button>`}`:
-     '<p class="muted">No valid station candidates to compare.</p>'}
-    <div class="ft-owner-onboarding" id="station-owner-onboarding" aria-label="Owner verification handoff">
-     <strong>Prepare owner verification handoff</strong>
-     <p class="muted">The fields below are owner/source claims supplied for independent review, not proof of approval. No registry is activated.</p>
-     <form id="station-owner-packet-form">
-      <label>Proposed data owner *<input name="owner" required minlength="3" maxlength="140" autocomplete="off" placeholder="Owner or responsible team"></label>
-      <label>Source reference *<input name="sourceReference" required minlength="3" maxlength="220" autocomplete="off" placeholder="Approved repository, document or API reference"></label>
-      <label>Source revision/date *<input name="revision" required minlength="3" maxlength="80" placeholder="Version or export date"></label>
-      <label>Approval reference (optional)<input name="approvalReference" maxlength="160" autocomplete="off" placeholder="Ticket or signed approval reference"></label>
-      <button type="submit" class="secondary">Download owner-review packet</button>
-      <button type="button" class="secondary" id="station-stage-json">Download sanitized staging JSON (not imported)</button>
-      <button type="button" class="secondary" id="station-approval-request">Download unsigned owner approval request</button>
-      <p id="station-owner-packet-status" role="status" aria-live="polite"></p>
-     </form>
-    </div>
-    <p class="muted">A CSV preview cannot establish station ownership or registry authority. Records remain local to this view until navigation.</p>`;
-   const ownerForm=document.getElementById('station-owner-packet-form');
-   if(ownerForm&&!evidence)ownerForm.closest('.ft-owner-onboarding')?.remove();
-   if(ownerForm&&evidence)ownerForm.onsubmit=event=>{
-    event.preventDefault();
-    const status=ownerForm.querySelector('#station-owner-packet-status');
-    try{
-     const packet=buildStationOwnerReviewPacket(evidence,Object.fromEntries(new FormData(ownerForm)),new Date().toISOString());
-     browserDownload(`fueltrans-station-owner-review-page-${state.stationPage+1}.json`,JSON.stringify(packet,null,2));
-     status.textContent='Owner-review packet prepared locally. Independent source verification is still required.';
-    }catch(error){status.textContent='Owner-review packet unavailable: '+error.message;}
-   };
-   const requestButton=document.getElementById('station-approval-request');
-   if(requestButton&&evidence)requestButton.onclick=()=>{
-    if(revision!==viewRevision||state.active?.workspace_id!==workspaceId||!requestButton.isConnected)return;
-    const status=document.getElementById('station-owner-packet-status');
-    try{
-     const ownerPacket=buildStationOwnerReviewPacket(evidence,Object.fromEntries(new FormData(ownerForm)),new Date().toISOString());
-     const request=buildUnsignedStationApprovalRequest(ownerPacket,workspaceId);
-     browserDownload(`fueltrans-station-approval-unsigned-${state.stationPage+1}.json`,JSON.stringify(request,null,2));
-     status.textContent='Unsigned approval request saved locally. An independent owner signature and trusted public key are still required.';
-    }catch(error){status.textContent='Approval request unavailable: '+error.message;}
-   };
-   const stageButton=document.getElementById('station-stage-json');
-   if(stageButton&&evidence)stageButton.onclick=async()=>{
-    const status=document.getElementById('station-owner-packet-status');
-    stageButton.disabled=true;
-    try{
-     const ownerPacket=buildStationOwnerReviewPacket(evidence,Object.fromEntries(new FormData(ownerForm)),new Date().toISOString());
-     const staged=await stageStationRegistryLocally(await file.text(),ownerPacket);
-     if(revision!==viewRevision||state.active?.workspace_id!==workspaceId||!stageButton.isConnected)return;
-     browserDownload(`fueltrans-station-staging-not-imported-${state.stationPage+1}.json`,JSON.stringify(staged,null,2));
-     status.textContent='Sanitized staging file downloaded. No source authority was verified and no database import occurred.';
-    }catch(error){if(status?.isConnected)status.textContent='Staging unavailable: '+error.message;}
-    finally{if(stageButton.isConnected)stageButton.disabled=false;}
-   };
-   const manifestButton=document.getElementById('station-export-evidence');
-   if(manifestButton&&evidence)manifestButton.onclick=()=>{
-    browserDownload(`fueltrans-station-candidate-evidence-page-${state.stationPage+1}.json`,JSON.stringify(evidence,null,2));
-   };
-   const exportButton=document.getElementById('station-export-review');
-   if(exportButton)exportButton.onclick=()=>{
-    browserDownload(`fueltrans-station-comparison-page-${state.stationPage+1}.csv`,
-     stationReconciliationCsv(compared,{ticketPage:state.stationPage+1}),'text/csv;charset=utf-8');
-   };
-  }catch(error){
-   if(revision===viewRevision&&output.isConnected)output.textContent='Could not review CSV: '+error.message;
-  }finally{if(button.isConnected)button.disabled=false;}
- };
- document.getElementById('station-history-filter').onsubmit=e=>{
-  e.preventDefault();
-  const values=new FormData(e.currentTarget);
-  const stationId=String(values.get('stationId')||'').trim();
-  const client=assignedClient||String(values.get('client')||'all');
-  try{
-   buildRecordedStationsQuery({workspaceId,member,client,stationId,page:0});
-   state.stationClient=client;state.stationIdSearch=stationId;state.stationPage=0;
-   void go('station-history');
-  }catch(error){say(error.message);}
- };
- document.getElementById('station-clear').onclick=()=>{
-  state.stationIdSearch='';state.stationClient=assignedClient||'all';state.stationPage=0;
-  void go('station-history');
- };
- document.getElementById('station-prev').onclick=()=>{state.stationPage=Math.max(0,state.stationPage-1);void go('station-history');};
- document.getElementById('station-next').onclick=()=>{if(hasMore){state.stationPage++;void go('station-history');}};
 }
 
 async function workflow(r,revision){
@@ -1233,6 +1261,6 @@ async function sharedIssueQueue(revision){
 }
 function routeChanged(){if(state.active){let route=currentHash();if(!allowRoute(route)){location.hash='dashboard';return;}const notice=postCreateNotice;postCreateNotice=null;if(notice&&route===`ticket/${notice.ticketId}`){state.notice=notice.message;go(route,{preserveNotice:true});}else go(route);}}
 bootstrap();
-return ()=>{disposed=true;root.removeEventListener('apsyntra:refresh',refreshFromHost);dirtyControlTracker.dispose();++viewRevision;state.active=null;clearInterval(heartbeat);clearTimeout(autoRefreshHandle25);root.replaceChildren();};
+return ()=>{disposed=true;viewCache01.clear();root.removeEventListener('apsyntra:refresh',refreshFromHost);dirtyControlTracker.dispose();++viewRevision;state.active=null;clearInterval(heartbeat);clearTimeout(autoRefreshHandle25);root.replaceChildren();};
 }
 

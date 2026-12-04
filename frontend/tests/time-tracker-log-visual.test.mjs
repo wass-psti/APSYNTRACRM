@@ -139,7 +139,8 @@ test('authorized Log maps are automatically visible, dark theme switches and ord
  assert.doesNotMatch(employee,/123\.987654|data-map-scope="log"|data-action="tt-map-style"/);
 });
 
-test('record click opens an accessible popup and highlights rows using the shared board selection convention',()=>{
+// CP-TT-LOG-02: viewing a log never selects it; selection is the row checkbox only.
+test('record click opens an accessible popup; the open row is highlighted but not selected',()=>{
  const html=renderTimeTrackerLog({records,now,expandedRecordIds:['today'],adminEligible:true,
   adminFullAccess:true,selectedIds:['today']});
  assert.match(html,/data-action="tt-log-open-detail" data-record-id="today"/);
@@ -153,23 +154,25 @@ test('record click opens an accessible popup and highlights rows using the share
  assert.match(app,/case 'tt-log-open-detail'/);
  assert.match(app,/case 'tt-log-detail-close'/);
  assert.match(app,/case 'tt-log-admin-select-visible'/);
- assert.match(app,/event\.ctrlKey\|\|event\.metaKey\|\|event\.shiftKey/);
  const viewOnly=renderTimeTrackerLog({records,now,expandedRecordIds:['today'],
   adminEligible:false,adminFullAccess:false});
- assert.match(viewOnly,/tt-log-filterable aps-record-selectable is-selected board-row-selected/);
+ assert.match(viewOnly,/tt-log-filterable aps-record-selectable is-viewing"/);
+ assert.doesNotMatch(viewOnly,/is-selected board-row-selected/);
+ const viewed=renderTimeTrackerLog({records,now,expandedRecordIds:['today'],adminEligible:true,adminFullAccess:true});
+ assert.match(viewed,/data-action="tt-log-row-select" data-record-id="today"/);
+ assert.doesNotMatch(viewed,/aria-checked="true" aria-label="Select Employee One"/);
  assert.doesNotMatch(viewOnly,/data-action="tt-log-admin-edit"/);
 });
 
-test('modified clicks allow contiguous or toggled Log selection without opening details',()=>{
+test('clicking a log only opens its details; it never changes the selection',()=>{
  const app=readFileSync('frontend/app.js','utf8');
  const start=app.indexOf("case 'tt-log-open-detail':{");
  const end=app.indexOf("case 'tt-log-detail-close':{",start);
  assert.ok(start>=0&&end>start,'attendance detail handler exists');
  const handler=app.slice(start,end);
- assert.match(handler,/state\.ttLogSelectedIds=\[\.\.\.selected\];/);
- assert.match(handler,/if\(button\.dataset\.multiSelect==='true'\)\{\s*render\(\);/);
- assert.match(handler,/\.find\(row=>row\.dataset\.recordId===id\)\?\.focus\(\);\s*break;/);
+ assert.doesNotMatch(handler,/ttLogSelectedIds/);
  assert.match(handler,/state\.ttLogExpandedIds=\[id\];render\(\);/);
+ assert.doesNotMatch(app,/case 'tt-log-detail-toggle-select'/);
 });
 
 test('admin edit or delete dialog temporarily replaces attendance details modal',()=>{
@@ -207,7 +210,11 @@ test('selected record uses responsive shift-first cards and live signed values',
  assert.match(dialog,/&lt;script&gt;work plan&lt;\/script&gt;/);
  assert.doesNotMatch(dialog,/<script>|style="/);
  assert.match(dialog,/Not independently verified/);
- assert.match(dialog,/Remove selection/);
+ assert.doesNotMatch(dialog,/Remove selection|Select record|tt-log-detail-toggle-select/);
+ assert.match(dialog,/tt-record-card tt-record-note-card"><h4>Offsite work note<\/h4>/);
+ assert.ok(dialog.indexOf('tt-record-note-card')>dialog.indexOf('tt-record-shift')&&dialog.indexOf('tt-record-note-card')<dialog.indexOf('tt-record-details'),'note sits between Shift and Details');
+ assert.match(dialog,/>Edit log<\/button>/);
+ assert.match(dialog,/>Delete log<\/button>/);
  assert.match(dialog,/data-action="tt-log-admin-correct-time"/);
  const css=readFileSync('frontend/time-tracker-log-admin.css','utf8');
  assert.match(css,/\.tt-record-body\{[^}]*overflow-x:hidden/);

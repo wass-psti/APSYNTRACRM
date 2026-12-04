@@ -4,6 +4,7 @@ import {formatTimeTrackerClock,formatTimeTrackerDateTime} from './time-tracker-t
  * No GPS, email, company-wide user registry, or standalone backend is used.
  */
 import {TT_LOCATIONS,creditedAttendanceMs,creditedAttendanceRecordMs} from './time-tracker-policy.js';
+import {memberAvatarContent} from './member-avatars.js';
 const timeTrackerClockParts=value=>{
  const t=new Date(value);
  const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Manila',hour:'2-digit',hourCycle:'h23'}).format(t));
@@ -344,7 +345,7 @@ export function renderTimeTrackerOverview({
      '" data-tt-department="'+escapeHtml(r.department)+
      '" data-tt-status="'+escapeHtml(r.status)+
      '" data-tt-late="'+(r.lateMinutes>0?'true':'false')+'">'+
-      '<div class="tt-employee-identity"><span>'+escapeHtml(initials(r.name))+'</span>'+
+      '<div class="tt-employee-identity"><span>'+memberAvatarContent(initials(r.name),r.ownerId??r.userId??r.user_id??r.id)+'</span>'+
        '<strong>'+escapeHtml(r.name)+'</strong></div>'+
       '<p>'+escapeHtml(r.department)+'</p><p>In: <b>'+escapeHtml(clockTime(r.clockIn))+
       '</b></p><small>Active · '+escapeHtml(hours(r.creditedMs))+'</small>'+
