@@ -7,19 +7,19 @@ function itemRow(index){
 }
 export function confirmationFields(row){
  const entity=confirmationEntity(row);
- return '<div class="oi-confirmation-form"><p>PO '+esc(row.po_number)+' · Revision '+row.revision+' · Recorded amount: '+esc(row.currency||'Unknown currency')+' '+esc(row.po_amount??'Unavailable')+'</p>'+
+ return '<div class="oi-confirmation-form"><section class="oi-confirmation-summary"><h3>'+esc(row.po_number)+' · Purchase Order Confirmation</h3><div class="oi-confirmation-metrics"><div><small>PO Amount</small><strong>'+esc(row.po_amount??'Unavailable')+'</strong></div><div><small>Currency</small><strong>'+esc(row.currency||'Unknown')+'</strong></div><div><small>VAT Exclusive</small><strong>'+esc(row.vat_exclusive_amount??'Unavailable')+'</strong></div><div><small>VAT Rate</small><strong>'+esc(row.vat_rate??'Unknown')+'</strong></div></div><p>Revision '+row.revision+' · '+esc(row.status)+'</p></section>'+
  '<p>Document-only details do not change the order. Item prices are VAT-inclusive. The selected signatory is printed as a name, not an applied signature.</p>'+
  select('Issuing entity','entity',CONFIRMATION_ENTITIES.map(e=>[e.id,e.name]),entity,Boolean(entity))+
  (!entity?'<label><input type="checkbox" name="confirmEntity"> I verified the issuing legal entity against the original PO.</label>':'')+
  input('Client name','client',row.client_name||'','text',Boolean(row.client_name))+
  input('PO date','poDate',row.po_date||'','date',Boolean(row.po_date))+
  input('Delivery date','deliveryDate',row.delivery_date||'','date',Boolean(row.delivery_date))+
- select('Currency','currency',CONFIRMATION_CURRENCIES.map(c=>[c,c]),row.currency||'',Boolean(row.currency))+
+ '<h3 class="oi-confirmation-heading">Currency &amp; VAT</h3>'+select('Currency','currency',CONFIRMATION_CURRENCIES.map(c=>[c,c]),row.currency||'',Boolean(row.currency))+
  input('VAT rate (%)','vatRate',row.vat_rate??'','text',row.vat_rate!=null)+
  (row.record_kind==='legacy'?'<label><input name="confirmHistorical" type="checkbox"> I verified any missing historical details against the original purchase order.</label>':'')+
- '<label>Quotation reference<input name="quotation"></label><div data-oi-confirmation-items>'+itemRow(1)+'</div><button type="button" class="secondary" data-oi-add-item>Add item</button>'+
+ '<h3 class="oi-confirmation-heading">Items &amp; Services</h3><div data-oi-confirmation-items>'+itemRow(1)+'</div><button type="button" class="secondary" data-oi-add-item>＋ Add item</button><h3 class="oi-confirmation-heading">Terms &amp; References</h3><label>Quotation reference<input name="quotation"></label>'+
  '<label>Payment terms<textarea name="payment" required maxlength="1000" rows="2"></textarea></label><label>Warranty terms<textarea name="warranty" required maxlength="2000" rows="3"></textarea></label>'+
- select('Signatory','signatory',CONFIRMATION_SIGNATORIES.map(s=>[s,s]))+
+ '<h3 class="oi-confirmation-heading">Authorization</h3>'+select('Signatory','signatory',CONFIRMATION_SIGNATORIES.map(s=>[s,s]))+
  '<p data-oi-confirmation-summary role="status"></p></div>';
 }
 export function readConfirmationForm(form,row){

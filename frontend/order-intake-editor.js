@@ -17,11 +17,10 @@ const dates = new Set(['poDate','dateReceived','deliveryDate']);
 const money = new Set(['poAmount','procurementExpenses']);
 const suggestionFields = new Set(['clientName','company','industry','accountManager','buyerInCharge','endUserInCharge']);
 const groups = [
- ['Order',['poNumber','clientName','company','industry']],
- ['Dates',['poDate','dateReceived','deliveryDate']],
- ['Amounts',['currency','poAmount','vatRate','procurementExpenses']],
- ['People',['accountManager','buyerInCharge','endUserInCharge']],
- ['Status & notes',['status','notes']]
+ ['Basic Information',['poNumber','clientName','poDate','dateReceived','deliveryDate','industry']],
+ ['Financial Details',['currency','poAmount','vatRate','procurementExpenses']],
+ ['Assignment & Vendor',['buyerInCharge','endUserInCharge','company','accountManager']],
+ ['Status & Notes',['status','notes']]
 ];
 const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 export function nativeEditable(row) {

@@ -78,7 +78,7 @@ test('all views render actual records and honest partial scope; HTML is escaped'
 });
 test('redesigned overview, workflow, orders table and details drawer use the live row collection',()=>{
  const overview=renderOrderIntake({route:route('dashboard'),snapshot:{rows:[row,another],hasMore:false}});
- assert.match(overview,/oi-pipeline/);assert.match(overview,/Total orders/);assert.match(overview,/Completed/);
+ assert.match(overview,/oi-pipeline/);assert.match(overview,/Total orders/);assert.match(overview,/Active pipeline/);assert.match(overview,/Account Distribution/);assert.match(overview,/Recent Orders Activity/);
  const board=renderOrderIntake({route:route('workflow'),snapshot:{rows:[row,another],hasMore:false}});
  assert.match(board,/oi-workflow-board/);assert.match(board,/data-oi-stage="Working on it"/);
  const orders=renderOrderIntake({route:route('all-orders'),snapshot:{rows:[row,another],hasMore:false},tableState:{page:0,selected:new Set(),results:[],busy:false}});
@@ -94,4 +94,10 @@ test('host wiring retains scope cleanup and workspace-derived editor suggestions
   assert.match(src,/suggestionRows/);
   assert.match(src,/orderEditorMarkup\(save.pendingDraft\(\)\|\|orderEditorDraft\(row\),suggestions\)/);
   assert.match(src,/data-oi-action/);
+});
+
+test('reference navigation and registry retain archive, selection and separate columns',()=>{
+ const html=renderOrderIntake({route:route('search'),snapshot:{rows:[row],hasMore:false},tableState:{page:0,selected:new Set(),results:[],busy:false}});
+ for(const label of ['Dashboard','Workflow','Search','All Orders','Archived','PO number','Client name','Currency','Gross profit','Delivery date'])assert.ok(html.includes(label),label);
+ assert.match(html,/oi-search-layout/);assert.match(html,/data-oi-select=/);assert.match(html,/aria-current="page"><span aria-hidden="true">⌕<\/span>Search/);
 });
