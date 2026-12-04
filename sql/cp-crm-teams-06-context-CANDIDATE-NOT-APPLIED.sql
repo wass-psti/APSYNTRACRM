@@ -105,16 +105,24 @@ begin
 
   -- Optional self-only organizational metadata. Existing context authority,
   -- assignments, role claims and response revision are not changed.
-  if v_workspace is not null and private.ws01_signed_actor_session() is not null
-     and exists(select 1 from private.tt_department_catalog c where c.workspace_id=v_workspace) then
-    select case when d.department is not null and c.id is null then null
-      else jsonb_build_object('contract','apsyntra-self-organization-v1',
-        'actorId',v_actor,'workspaceId',v_workspace,
-        'departmentId',c.id,'departmentName',d.department) end
-    into v_organization
-    from (select 1) as anchor
-    left join private.tt_employee_departments d on d.workspace_id=v_workspace and d.user_id=v_actor
-    left join private.tt_department_catalog c on c.workspace_id=v_workspace and c.name=d.department;
+  if v_workspace is not null then
+    begin
+      if private.ws01_signed_actor_session() is not null
+         and exists(select 1 from private.tt_department_catalog c where c.workspace_id=v_workspace) then
+        select case when d.department is not null and c.id is null then null
+          else jsonb_build_object('contract','apsyntra-self-organization-v1',
+            'actorId',v_actor,'workspaceId',v_workspace,
+            'departmentId',c.id,'departmentName',d.department) end
+        into v_organization
+        from (select 1) as anchor
+        left join private.tt_employee_departments d on d.workspace_id=v_workspace and d.user_id=v_actor
+        left join private.tt_department_catalog c on c.workspace_id=v_workspace and c.name=d.department;
+      end if;
+    exception when insufficient_privilege then
+      -- Do not weaken the signed metadata guard or change the old context
+      -- contract if the optional guard denies this session.
+      v_organization := null;
+    end;
   end if;
 
   return jsonb_build_object(

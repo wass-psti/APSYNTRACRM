@@ -96,3 +96,14 @@ test('DDA management recognition never changes reporting groups, historical reco
  const restricted=await repo.load(scope.workspaceId);
  assert.equal(reads,1);assert.equal(restricted.directory.people[0].organizationalDepartment,undefined);
 });
+
+test('global account menu shows only confirmed self metadata and escapes department labels',async()=>{
+ const {accountMenuMarkup}=await import('../shell-navigation.js');
+ const base={name:'Fixture',email:'test@example.invalid',workspace:'Work Management',theme:'light'};
+ const absent=accountMenuMarkup(base);
+ assert.match(absent,/data-account-department-row hidden/);
+ assert.doesNotMatch(absent,/data-account-department-row class=/);
+ const shown=accountMenuMarkup({...base,department:'Engineering & Logistics'});
+ assert.match(shown,/data-account-department-row class="aps-account-workspace"/);
+ assert.match(shown,/Engineering &amp; Logistics/);
+});

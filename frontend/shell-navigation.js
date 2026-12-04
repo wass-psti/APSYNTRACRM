@@ -326,7 +326,7 @@ export function accountMenuMarkup({name, email, workspace, teams, department='',
       (avatarSrc ? '<img alt="" src="' + esc(avatarSrc) + '">' : esc(initials || '?')) + '</span>' +
       '<span class="aps-account-identity"><strong>' + esc(name || 'Member') + '</strong>' + (email ? '<span>' + esc(email) + '</span>' : '') + '</span></div>' +
     (workspace ? '<div class="aps-account-workspace">' + ICONS.workspace + '<span><small>Current workspace</small>' + esc(workspace) + '</span></div>' : '') +
-    '<div class="aps-account-workspace" data-account-department-row'+(department?'':' hidden')+'>' +
+    '<div data-account-department-row'+(department?' class="aps-account-workspace"':' hidden')+'>' +
       ICONS.team + '<span><small>Organizational department</small><span data-account-department-label>'+esc(department)+'</span></span></div>' +
     '<div class="aps-account-section"><p class="aps-account-label">Account</p>' +
       ('<a role="menuitem" href="#/settings" data-account-item>' + ICONS.user + '<span>My profile and settings</span></a>') +

@@ -56,8 +56,8 @@ export function decorateOrganizationalPeople(rows,reference,{actorId,workspaceId
  });
 }
 
-/** Additive global self-context contract. Undefined means not activated or
- * unavailable, null department means verified unassigned. Never infer from
+/** Additive global self-context contract. A null result means not activated or
+ * unavailable; a valid result with null name means verified unassigned. Never infer from
  * local profile or role labels and never expose other people.
  */
 export function currentOrganizationalDepartment(context){

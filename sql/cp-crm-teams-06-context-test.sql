@@ -1,10 +1,18 @@
 \set ON_ERROR_STOP on
 CREATE SCHEMA auth;
 CREATE SCHEMA private;
-CREATE ROLE authenticated NOLOGIN;
-CREATE ROLE anon NOLOGIN;
+-- Roles are cluster-wide and may already exist from the Teams fixture.
+DO $$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon NOLOGIN; END IF;
+END $$;
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('fixture.actor',true),'')::uuid $$;
-CREATE FUNCTION private.ws01_signed_actor_session() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('fixture.session',true),'')::uuid $$;
+CREATE FUNCTION private.ws01_signed_actor_session() RETURNS uuid LANGUAGE plpgsql STABLE AS $$
+DECLARE sid uuid:=nullif(current_setting('fixture.session',true),'')::uuid;
+BEGIN
+ IF sid IS NULL THEN RAISE EXCEPTION 'Signed workspace lifecycle denied' USING ERRCODE='42501'; END IF;
+ RETURN sid;
+END $$;
 CREATE FUNCTION public.current_workspace_id(uuid) RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('fixture.workspace',true),'')::uuid $$;
 CREATE TABLE public.profiles(id uuid primary key,email text,display_name text,avatar_path text,platform_role text,status text,created_at timestamptz,updated_at timestamptz);
 CREATE TABLE public.workspace_members(workspace_id uuid,user_id uuid,active boolean);

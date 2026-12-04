@@ -1709,7 +1709,11 @@ function shell(body){
   if(accountTrigger.dataset.accountDepartment!==department)accountTrigger.dataset.accountDepartment=department;
   // Patch the open menu in place after existing signed context reconciliation.
   const label=shellElement.querySelector('[data-account-department-label]');
-  if(label){label.textContent=department;label.closest('[data-account-department-row]').hidden=!department;}
+  if(label){
+   label.textContent=department;
+   const row=label.closest('[data-account-department-row]');
+   row.hidden=!department;row.classList.toggle('aps-account-workspace',!!department);
+  }
  }
  const previousRoute=shellRoute;
  shellIdentity=identity;
