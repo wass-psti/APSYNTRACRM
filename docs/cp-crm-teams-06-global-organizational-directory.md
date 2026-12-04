@@ -37,3 +37,8 @@ Existing Teams management receives an independently verified roster; existing si
 7. Validate future department reassignment across relevant modules, refresh, reload, cross-window, history preservation, and ordinary-account behavior; certify whole suite only after coverage complete.
 
 No training loops, new dependencies or authority restrictions. Repository must remain public.
+
+## Additive global self-context candidate
+The current production context function exposes identity, workspace, profile, module assignments and revision but no organizational department. Its exact inspected PostgreSQL 17.6 definition MD5 is 7b3cdce3596b480a03279a6622e8117f. A review-only candidate outside migrations adds one optional self-only organizational object to the existing signed context, using the active workspace and actor, with stable catalog ID plus department name (explicit nulls for unassigned). Existing context fields and grants are unchanged; no new role/permission is conferred. The account menu consumes the object only when the existing signed contract includes it; before activation, the extra row remains hidden. SQL fixture validates unchanged prior context, ordinary self-only use, other workspace selection, missing membership, unsigned and unassigned states, grant continuity and rollback. Production activation requires reviewed approval because the change extends current self data visibility beyond TimeTracker and modifies the shared production context function.
+
+Production catalog inspection also found no public intracom_directory_v1 RPC; do not claim native INTRACOM department synchronization until its actual backend contract is activated and accepted.

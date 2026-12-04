@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {parseOrganizationalDepartments,buildOrganizationalReference,decorateOrganizationalPeople} from '../organization/department-directory.js';
+import {parseOrganizationalDepartments,buildOrganizationalReference,decorateOrganizationalPeople,currentOrganizationalDepartment} from '../organization/department-directory.js';
 import {withDepartmentReferences,validateOrganizationalTeamsSnapshot} from '../teams/teams-client.js';
 import {projectTimeTrackerEmployeeDepartments} from '../apps/TimeTracker/time-tracker-application.js';
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
@@ -45,4 +45,54 @@ test('Teams uses complete reference and app consumers share existing signed read
  const ee=readFileSync('frontend/apps/EmployeeEvaluation/services/repository.js','utf8');
  const dda=readFileSync('frontend/apps/DailyDepartmentActivity/activity-repository.js','utf8');
  assert.ok(ee.includes("idKey:'personId'"));assert.ok(dda.includes("idKey:'id'"));
+});
+
+test('self-context recognition is additive, scoped and distinguishes unassigned from unavailable',()=>{
+ const context={user_id:scope.actorId,workspace_id:scope.workspaceId,profile:{status:'active'}};
+ assert.equal(currentOrganizationalDepartment(context),null);
+ const organization={contract:'apsyntra-self-organization-v1',actorId:scope.actorId,workspaceId:scope.workspaceId,departmentId:id(20),departmentName:'Engineering'};
+ assert.deepEqual(currentOrganizationalDepartment({...context,organization}),{id:id(20),name:'Engineering'});
+ assert.deepEqual(currentOrganizationalDepartment({...context,organization:{...organization,departmentId:null,departmentName:null}}),{id:null,name:null});
+ for(const invalid of [{...organization,actorId:id(9)},{...organization,workspaceId:id(9)},{...organization,departmentId:null}])
+  assert.equal(currentOrganizationalDepartment({...context,organization:invalid}),null);
+});
+test('Employee Evaluation personnel uses exact registered account links and preserves recorded department',async()=>{
+ const {createEmployeeEvaluationRepository}=await import('../apps/EmployeeEvaluation/services/repository.js');
+ const actor={id:'ee-admin',workspace_id:scope.workspaceId,name:'Fixture admin',role:'admin',active:true,revision:1,department:'Legacy A'};
+ const staff={id:'ee-staff',workspace_id:scope.workspaceId,name:'Fixture staff',role:'employee',active:true,revision:1,department:'Local finance unit'};
+ let reference=buildOrganizationalReference(teams,raw,scope),reads=0;
+ const original={contract:'cp-ee-personnel-v1',workspaceId:scope.workspaceId,employees:[{id:actor.id,linked:true,revision:1,departmentId:'local'},{id:staff.id,linked:true,revision:1,departmentId:'local'}],departments:[{id:'local',name:'Local finance unit'}],personnel:[{personId:id(4),name:'Fixture staff',email:'b@example.invalid',department:'Local finance unit',departmentId:'local',linkedEmployeeId:staff.id}]};
+ const auth={isSignedIn:true,userId:scope.actorId};
+ const api={rpc:async name=>{
+  if(name==='employee_evaluation_my_snapshot')return {schemaVersion:2,employee:actor,evaluations:[]};
+  if(name==='employee_evaluation_management_snapshot')return {schemaVersion:2,actor,employees:[actor,staff],evaluations:[],settings:{}};
+  if(name==='employee_evaluation_personnel_snapshot_v1')return structuredClone(original);
+  throw Error('Unexpected RPC');
+ }};
+ const repository=createEmployeeEvaluationRepository({auth,api,workspaceId:scope.workspaceId,loadOrganization:async()=>{reads++;return reference;}});
+ await repository.load();const decorated=await repository.loadPersonnel();
+ assert.equal(decorated.personnel[0].department,'Local finance unit');assert.equal(decorated.personnel[0].organizationalDepartment,'Finance');
+ assert.equal(decorated.employees[1].organizationalDepartment,'Finance');assert.equal(decorated.employees[0].organizationalDepartment,undefined);
+ assert.equal(original.personnel[0].organizationalDepartment,undefined);
+ reference=null;const unavailable=await repository.loadPersonnel();
+ assert.equal(unavailable.organizationalReferenceReady,false);assert.equal(unavailable.personnel[0].organizationalDepartment,undefined);assert.equal(reads,2);
+});
+test('DDA management recognition never changes reporting groups, historical records or ordinary roster',async()=>{
+ const {createActivityRepository}=await import('../apps/DailyDepartmentActivity/activity-repository.js');
+ const {renderActivityScreen}=await import('../apps/DailyDepartmentActivity/activity-screen.js');
+ const directory={departments:[{id:'local',name:'Reporting unit'}],people:[{id:id(4),name:'Fixture staff',departmentId:'local'}],unassigned:[{id:id(5),name:'Unassigned person'}]};
+ const record={id:'task1',personId:id(4),departmentId:'local',date:'2026-12-01',status:'Completed',title:'History',details:'',categoryId:null};
+ let snapshot={workspaceId:scope.workspaceId,revision:1,directory,categories:[],records:[record]},reads=0;
+ const storage={length:0,key:()=>null,getItem:()=>null};
+ const repo=createActivityRepository({auth:{isSignedIn:true,userId:scope.actorId},api:{rpc:async()=>structuredClone(snapshot)},workspaceId:scope.workspaceId,storage,loadOrganization:async()=>{reads++;return buildOrganizationalReference(teams,raw,scope);}});
+ const loaded=await repo.load(scope.workspaceId);
+ assert.equal(loaded.directory.people[0].departmentId,'local');
+ assert.equal(loaded.directory.people[0].organizationalDepartment,'Finance');
+ assert.equal(loaded.directory.unassigned[0].organizationalDepartment,null);
+ assert.deepEqual(loaded.records,[record]);assert.equal(loaded.directory.people.length,1);
+ const html=renderActivityScreen({snapshot:loaded,records:loaded.records,filters:{date:'2026-12-01',departmentId:'',personId:'',status:'',categoryId:'',query:''},fields:{},view:'organization'});
+ assert.match(html,/Teams department: Finance/);assert.match(html,/Teams department: Unassigned/);
+ const {unassigned,...ordinary}=directory;snapshot={...snapshot,directory:ordinary};
+ const restricted=await repo.load(scope.workspaceId);
+ assert.equal(reads,1);assert.equal(restricted.directory.people[0].organizationalDepartment,undefined);
 });

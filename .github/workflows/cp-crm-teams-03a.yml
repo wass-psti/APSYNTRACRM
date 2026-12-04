@@ -6,6 +6,9 @@ on:
       - 'sql/cp-crm-teams-03a-organizational-*.sql'
       - '.github/workflows/cp-crm-teams-03a.yml'
       - 'frontend/teams/**'
+      - 'frontend/organization/**'
+      - 'frontend/tests/organizational-directory.test.mjs'
+      - 'sql/cp-crm-teams-06-context-*.sql'
       - 'frontend/tests/teams-console.test.mjs'
       - 'scripts/teams-browser-acceptance.mjs'
   workflow_dispatch:
@@ -75,6 +78,13 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d teams_disposable -v ON_ERROR_STOP=1 -c "CREATE DATABASE teams_signed_disposable"
           psql -h 127.0.0.1 -U postgres -d teams_signed_disposable -Atc "select current_database()" | grep -Fx teams_signed_disposable
           psql -h 127.0.0.1 -U postgres -d teams_signed_disposable -v ON_ERROR_STOP=1 -f sql/cp-crm-teams-03a-organizational-signed-test.sql
+      - name: Verify additive self-organization context candidate and rollback
+        env:
+          PGPASSWORD: fixture-only
+        run: |
+          set -euo pipefail
+          psql -h 127.0.0.1 -U postgres -d teams_disposable -v ON_ERROR_STOP=1 -c "CREATE DATABASE teams_context_disposable"
+          psql -h 127.0.0.1 -U postgres -d teams_context_disposable -v ON_ERROR_STOP=1 -f sql/cp-crm-teams-06-context-test.sql
   frontend-fixtures:
     runs-on: ubuntu-latest
     steps:
@@ -86,7 +96,7 @@ jobs:
       - name: Validate Teams controller and contract fixtures
         run: |
           node --check frontend/app.js
-          node --test frontend/tests/teams-console.test.mjs
+          node --test frontend/tests/teams-console.test.mjs frontend/tests/organizational-directory.test.mjs
       - name: Install locked dependencies
         run: npm ci
       - name: Verify native and organizational responsive fixtures

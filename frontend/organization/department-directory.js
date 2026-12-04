@@ -55,3 +55,18 @@ export function decorateOrganizationalPeople(rows,reference,{actorId,workspaceId
    {...row,organizationalDepartment:reference.people.get(id)}:row;
  });
 }
+
+/** Additive global self-context contract. Undefined means not activated or
+ * unavailable, null department means verified unassigned. Never infer from
+ * local profile or role labels and never expose other people.
+ */
+export function currentOrganizationalDepartment(context){
+ const org=context?.organization;
+ if(org?.contract!=='apsyntra-self-organization-v1'||context.profile?.status!=='active'||
+    !uuid.test(context.user_id||'')||!uuid.test(context.workspace_id||'')||
+    org.actorId!==context.user_id||org.workspaceId!==context.workspace_id)return null;
+ if(org.departmentId===null&&org.departmentName===null)
+  return Object.freeze({id:null,name:null});
+ if(!uuid.test(org.departmentId||'')||!validOrganizationalDepartmentName(org.departmentName))return null;
+ return Object.freeze({id:org.departmentId,name:org.departmentName});
+}

@@ -1,3 +1,4 @@
+import {currentOrganizationalDepartment} from './organization/department-directory.js';
 import {renderRecoveryChoices} from './tradelink/draft-recovery-ui.js';
 import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller.js';
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js';
@@ -1701,6 +1702,15 @@ function shell(body){
  }
  if(shellElement)syncTimeTrackerSidebar(shellElement,{enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',fresh:!preserveLeave});
  syncSidebarLayout();
+ const accountTrigger=shellElement?.querySelector('[data-account-menu-trigger]');
+ if(accountTrigger){
+  const organization=currentOrganizationalDepartment(state.context);
+  const department=organization?(organization.name??'Unassigned'):'';
+  if(accountTrigger.dataset.accountDepartment!==department)accountTrigger.dataset.accountDepartment=department;
+  // Patch the open menu in place after existing signed context reconciliation.
+  const label=shellElement.querySelector('[data-account-department-label]');
+  if(label){label.textContent=department;label.closest('[data-account-department-row]').hidden=!department;}
+ }
  const previousRoute=shellRoute;
  shellIdentity=identity;
  shellSidebarSignature=sidebarSignature;
