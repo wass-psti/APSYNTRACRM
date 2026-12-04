@@ -3,6 +3,8 @@
  * A dedicated signed server projection is required before showing queue data.
  * This module performs no writes, storage operations, or role inference.
  */
+import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
+
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uint=v=>Number.isSafeInteger(v)&&v>=0;
 const validDate=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
@@ -48,7 +50,7 @@ const card=(r,actionEnabled=false)=>{
  const awaiting=r.status==='Awaiting Refueling';
  return '<article class="ft3-light-card" aria-label="Refueling request">'+
  '<div class="ft3-light-card-top"><div class="ft3-light-card-person">'+
- '<span class="ft3-light-card-icon" aria-hidden="true">'+(r.type==='vehicle'?'⛽':'▣')+'</span>'+
+ '<span class="ft3-light-card-icon" aria-hidden="true">'+(r.type==='vehicle'?lucideSvgMarkup('fuel',{size:18}):lucideSvgMarkup('package',{size:18}))+'</span>'+
  '<div><span class="ft3-light-card-overline">FUEL REQUEST</span><h3>'+esc(r.requestor)+'</h3></div></div>'+
  '<span class="ft3-light-card-type">'+esc(r.type==='vehicle'?'Vehicle':'Container')+'</span></div>'+
  '<div class="ft3-light-card-info"><div><span>Reference</span><strong>'+esc(r.reference)+'</strong></div>'+
@@ -57,7 +59,7 @@ const card=(r,actionEnabled=false)=>{
  '<span aria-hidden="true">●</span> '+esc(r.status)+'</span></div>'+
  (canAct?(awaiting?
   '<button class="ft3-light-mark" type="button" data-action="ft3-mark-refueled" data-id="'+esc(r.id)+'">'+
-  '<span aria-hidden="true">✓</span> Mark as Refueling Done</button>':
+  '<span aria-hidden="true">'+lucideSvgMarkup('check',{size:14})+'</span> Mark as Refueling Done</button>':
   '<button class="ft3-light-mark" type="button" data-action="ft3-open-receipt" data-id="'+esc(r.id)+'">'+
   'Enter Refueling & Receipt Details</button>'):
   '<p class="ft3-light-action-note" role="status">Signed Admin access and a current request revision are required to process this request.</p>')+
@@ -67,7 +69,7 @@ const completedRow=(r,actionEnabled,receiptLink)=>{
  const ready=receiptLink?.requestId===r.id&&receiptLink.expiresAt>Date.now()&&
   typeof receiptLink.href==='string'&&/^https:\/\//.test(receiptLink.href);
  return '<tr class="ft3-light-history-row"><td data-label="Requestor"><div class="ft3-light-history-person">'+
- '<span class="ft3-light-history-avatar" aria-hidden="true">✓</span>'+
+ '<span class="ft3-light-history-avatar" aria-hidden="true">'+lucideSvgMarkup('circle-check',{size:16})+'</span>'+
  '<div><strong>'+esc(r.requestor)+'</strong><small>Fuel transaction</small></div></div></td>'+
  '<td data-label="Vehicle / Container"><span class="ft3-light-history-reference">'+esc(r.reference)+'</span></td>'+
  '<td data-label="Completed"><time datetime="'+esc(r.completedAt)+'">'+esc(displayDate(r.completedAt))+'</time></td>'+
@@ -123,7 +125,7 @@ export function renderFuelTrackLightFuels({snapshot=null,boardId=null,workspaceI
  '<th scope="col">Completed</th><th scope="col">Receipt</th></tr></thead><tbody>'+
  model.recent.map(r=>completedRow(r,actionEnabled,receiptLink)).join('')+
  '</tbody></table></div>':
- '<div class="ft3-light-completed-empty"><span aria-hidden="true">✓</span><p>'+
+ '<div class="ft3-light-completed-empty"><span aria-hidden="true">'+lucideSvgMarkup('circle-check',{size:18})+'</span><p>'+
  (model?'No completed transactions in the verified response.':
  'Completed records unavailable without a signed service.')+'</p></div>')+'</section>'+
  workflowGuide()+'</section>';
@@ -147,15 +149,15 @@ export function renderFuelTrackRefuelingDialog({snapshot=null,boardId=null,works
  '<header class="ft3-refuel-dialog-header"><div><span class="ft3-refuel-kicker">FUELTRACK+ · LIGHTFUELS</span>'+
  '<h2 id="ft3-refuel-title">'+(receipt?'Enter Refueling & Receipt Details':'Mark as Refueling Done')+'</h2>'+
  '<p id="ft3-refuel-subtitle">Step '+step+' of 2 — '+(receipt?'record final transaction details':'confirm the physical refueling')+'</p></div>'+
- '<button type="button" class="ft3-refuel-close" data-action="ft3-refuel-cancel" aria-label="Close refueling dialog"'+(busy?' disabled':'')+'>×</button></header>'+
+ '<button type="button" class="ft3-refuel-close" data-action="ft3-refuel-cancel" aria-label="Close refueling dialog"'+(busy?' disabled':'')+'>'+lucideSvgMarkup('close',{size:16})+'</button></header>'+
  '<div class="ft3-refuel-dialog-body">'+
- '<div class="ft3-refuel-person"><span class="ft3-refuel-person-icon" aria-hidden="true">'+(r.type==='vehicle'?'⛽':'▣')+'</span>'+
+ '<div class="ft3-refuel-person"><span class="ft3-refuel-person-icon" aria-hidden="true">'+(r.type==='vehicle'?lucideSvgMarkup('fuel',{size:18}):lucideSvgMarkup('package',{size:18}))+'</span>'+
  '<div><strong>'+esc(r.requestor)+'</strong><small>'+esc(r.reference)+' · '+esc(r.type==='vehicle'?'Vehicle':'Container')+'</small></div></div>'+
  '<div class="ft3-refuel-progress" aria-label="Refueling workflow progress">'+
  '<span class="is-complete">Pending</span><span class="is-complete">Awaiting Refueling</span>'+
  '<span class="'+(receipt?'is-complete':'is-current')+'">Refueling Done</span>'+
  '<span class="'+(receipt?'is-current':'')+'">Processed</span></div>'+
- (receipt?'<div class="ft3-refuel-confirmation is-done" role="status">✓ Refueling completed — enter the final transaction details.</div>'+
+ (receipt?'<div class="ft3-refuel-confirmation is-done" role="status">'+lucideSvgMarkup('circle-check',{size:16})+' Refueling completed — enter the final transaction details.</div>'+
  '<form id="ft3-refuel-details-form" class="ft3-light-receipt-form" data-ft3-receipt="'+esc(r.id)+'">'+
  '<div class="ft3-refuel-field"><label for="ft3-refuel-amount">Actual Amount <span class="ft3-refuel-required" aria-label="required">*</span></label>'+
  '<div class="ft3-refuel-input-wrap"><span class="ft3-refuel-unit" aria-hidden="true">₱</span>'+
@@ -172,13 +174,13 @@ export function renderFuelTrackRefuelingDialog({snapshot=null,boardId=null,works
  '<div class="ft3-refuel-quick" aria-label="Suggested quantities">'+[5,10,15,20,25,50].map(n=>
  '<button type="button" data-action="ft3-refuel-liters" data-value="'+n+'">'+n+'L</button>').join('')+'</div>'+
  '<div class="ft3-refuel-field ft3-refuel-upload"><label for="ft3-refuel-photo">Receipt / Photo <span class="ft3-refuel-optional">Optional · Private</span></label>'+
- '<div class="ft3-refuel-upload-surface"><span class="ft3-refuel-upload-icon" aria-hidden="true">▧</span>'+
+ '<div class="ft3-refuel-upload-surface"><span class="ft3-refuel-upload-icon" aria-hidden="true">'+lucideSvgMarkup('image',{size:20})+'</span>'+
  '<div class="ft3-refuel-upload-copy"><strong>Attach receipt image</strong><small>JPG, PNG or WebP · up to 5 MB</small></div>'+
  '<input id="ft3-refuel-photo" name="receiptPhoto" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose a private receipt image"></div></div>'+
  '<footer class="ft3-refuel-dialog-footer"><button type="button" data-action="ft3-refuel-cancel"'+(busy?' disabled':'')+'>Cancel</button>'+
- '<button type="submit" class="ft3-refuel-primary"'+(busy?' disabled':'')+'>'+(busy?'Saving…':'✓ Save & Complete')+'</button></footer></form>':
+ '<button type="submit" class="ft3-refuel-primary"'+(busy?' disabled':'')+'>'+(busy?'Saving…':lucideSvgMarkup('check',{size:14})+' Save & Complete')+'</button></footer></form>':
  '<div class="ft3-refuel-confirmation">Confirm that this vehicle or container has actually been refueled. The final receipt fields will open once the signed transaction is saved.</div>'+
  '<div class="ft3-refuel-dialog-footer"><button type="button" data-action="ft3-refuel-cancel"'+(busy?' disabled':'')+'>Cancel</button>'+
- '<button type="button" class="ft3-refuel-primary" data-action="ft3-refuel-confirm"'+(busy?' disabled':'')+'>'+(busy?'Saving…':'✓ Mark as Refueling Done')+'</button></div>')+
+ '<button type="button" class="ft3-refuel-primary" data-action="ft3-refuel-confirm"'+(busy?' disabled':'')+'>'+(busy?'Saving…':lucideSvgMarkup('check',{size:14})+' Mark as Refueling Done')+'</button></div>')+
  '</div></section></div>';
 }
