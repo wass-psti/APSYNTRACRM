@@ -59,7 +59,8 @@
 | AC14 | Existing INTRACOM domain, presentation, storage and React-host tests pass |
 | AC15 | Existing CRM route, workspace, authentication and other application regressions pass |
 | AC16 | Candidate checks pass before merge; the main branch deploys and production Worker asset parity and Chromium acceptance pass |
-| AC17 | Repository visibility remains public |
+| AC17 | Repository Prettier formatting, full frontend regression and desktop/mobile Chromium acceptance pass |
+| AC18 | Repository visibility remains public |
 
 ## Delivery evidence
 
