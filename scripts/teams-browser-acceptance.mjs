@@ -168,7 +168,8 @@ try{
   const deferred=await c.load({background:true})===false&&host.querySelector('input[name="name"]')===input&&input.value==='Unsaved draft';
   c.closeDialog();
   const write=c.mutate('create',{name:'Fixture team'});
-  while(!releaseRead)await new Promise(resolve=>setTimeout(resolve,0));
+  for(let attempt=0;attempt<300&&!releaseRead;attempt++)await new Promise(resolve=>setTimeout(resolve,10));
+  if(!releaseRead)throw Error('Fixture readback did not reach the controlled gate');
   const retained=host.querySelector('.teams-dialog')===dialog&&host.querySelectorAll('.teams-table tbody tr').length===directory.length&&
    dialog.getAttribute('aria-busy')==='true'&&!host.querySelector('[data-action="teams-retry"]');
   hold=false;releaseRead();await write;
@@ -176,8 +177,10 @@ try{
   const before=changes;await c.load({background:true});await Promise.resolve();
   const noSecondRender=changes===before&&host.querySelector('.teams-dialog')===dialog;
   c.addUsersOpen=true;c.render();
+  releaseRead=null;
   const memberWrite=c.mutate('add_member',{teamId,userId:directory[0].userId});
-  while(!releaseRead)await new Promise(resolve=>setTimeout(resolve,0));
+  for(let attempt=0;attempt<300&&!releaseRead;attempt++)await new Promise(resolve=>setTimeout(resolve,10));
+  if(!releaseRead)throw Error('Fixture readback did not reach the controlled gate');
   const memberRetained=host.querySelector('.teams-dialog')===dialog&&host.querySelector('.teams-heading h2').textContent==='Fixture team'&&
    dialog.getAttribute('aria-busy')==='true'&&!host.querySelector('[data-action="teams-retry"]');
   hold=false;releaseRead();await memberWrite;
