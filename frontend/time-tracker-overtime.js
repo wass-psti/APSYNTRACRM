@@ -326,7 +326,7 @@ function requestForm({date='',reason='',durationMinutes=null,recordId=''}={},now
    '<header class="tt-ot-modal-header"><div>'+
     '<h3 id="tt-ot-modal-title">File Overtime</h3>'+
     '<p id="tt-ot-modal-description">Request approval for hours beyond the regular shift.</p></div>'+
-    '<button type="button" data-action="tt-ot-close" aria-label="Close overtime request"'+(busy?' disabled':'')+'>×</button></header>'+
+    '<button type="button" data-action="tt-ot-close" aria-label="Close overtime request"'+(busy?' disabled':'')+'>'+lucideSvgMarkup('close',{size:16})+'</button></header>'+
    '<form id="tt-ot-form"><div class="tt-ot-form-grid"><label class="tt-ot-self-employee" for="tt-ot-self-employee"><span>Employee</span><input id="tt-ot-self-employee" type="text" value="Myself" readonly aria-label="Employee: Myself"></label>'+
     (Array.isArray(internSessions)?
      '<label>Attendance session<select name="recordId" required><option value="">Select a session</option>'+
@@ -371,7 +371,7 @@ function manualRequestForm({employeeId='',date='',durationMinutes=null,reason=''
  const maxDate=shiftPhtDay(phtDay(now),7);
  return '<div class="tt-ot-backdrop" data-tt-ot-backdrop><section class="tt-ot-modal tt-ot-manual-section" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="tt-ot-modal-title">'+
   '<header class="tt-ot-modal-header"><div><span class="tt-ot-modal-eyebrow">ADMINISTRATIVE ENTRY · System Admin / HR</span><h3 id="tt-ot-modal-title">File Overtime</h3><p>Enter overtime for an employee using requested hours only.</p></div>'+
-  '<button type="button" data-action="tt-ot-close" aria-label="Close overtime request"'+(busy?' disabled':'')+'>×</button></header>'+
+  '<button type="button" data-action="tt-ot-close" aria-label="Close overtime request"'+(busy?' disabled':'')+'>'+lucideSvgMarkup('close',{size:16})+'</button></header>'+
   '<form id="tt-ot-manual-form"><div class="tt-ot-form-grid">'+
   '<label>Employee<select id="tt-ot-manual-employee" required'+(busy?' disabled':'')+'><option value="">Select employee</option>'+options+'</select></label>'+
   '<label>Overtime date<input id="tt-ot-manual-date" type="date" required max="'+esc(maxDate)+'" value="'+esc(date)+'"'+(busy?' disabled':'')+'><small>Any past Philippine work date, today, or up to 7 days ahead.</small></label>'+
@@ -404,7 +404,7 @@ function editRequestForm(request,{durationMinutes=null,reason=null}={},busy=fals
   'Changes are recorded in the overtime audit history.';
  return '<div class="tt-ot-backdrop" data-tt-ot-backdrop><section class="tt-ot-modal" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="tt-ot-modal-title">'+
   '<header class="tt-ot-modal-header"><div><h3 id="tt-ot-modal-title">Edit overtime request</h3><p>'+esc(request.name)+' · '+esc(fmt(request.date))+' · '+esc(request.status==='Submitted'?'Pending':request.status)+'</p></div>'+
-  '<button type="button" data-action="tt-ot-close" aria-label="Close overtime editor"'+dis+'>×</button></header>'+
+  '<button type="button" data-action="tt-ot-close" aria-label="Close overtime editor"'+dis+'>'+lucideSvgMarkup('close',{size:16})+'</button></header>'+
   '<form id="tt-ot-edit-form" data-request-id="'+esc(request.id)+'"><div class="tt-ot-form-grid">'+
   '<div class="tt-ot-duration-field"><span>Requested overtime</span>'+durationInputs('tt-ot-edit-duration',amount,busy)+'</div>'+
   '<div class="tt-ot-reference-duration"><span>Total overtime</span><strong data-tt-ot-manual-duration aria-live="polite">'+esc(validTimeTrackerOtMinutes(amount)?minutesLabel(amount).trim():'—')+'</strong></div>'+
@@ -424,17 +424,17 @@ export function renderTimeTrackerOvertime({
  const metric=(label,value,detail,cls='')=>'<article class="tt-ot-reference-metric '+cls+'"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(detail)+'</small></article>';
  return '<section class="tt-overtime tt-overtime-command tt-ot-reference" aria-label="TimeTracker overtime requests">'+
  '<header class="tt-ot-reference-header"><div><h3>Overtime</h3><p>Review and file overtime requests.</p></div><div class="tt-ot-reference-header-actions">'+
- '<button type="button" class="tt-ot-reference-secondary" data-action="tt-refresh" aria-label="Refresh overtime"'+(busy?' disabled':'')+'>↻</button>'+
- '<button type="button" class="'+(canManage?'tt-ot-reference-secondary':'tt-ot-reference-primary')+'" data-action="tt-ot-open"'+disabled(filing)+'>'+(canManage?'File my overtime':'+ File Overtime')+'</button>'+
- (canManage?'<button type="button" class="tt-ot-reference-primary" data-action="tt-ot-manual-open"'+disabled(manualFiling)+'>+ File Overtime</button>':'')+'</div></header>'+
+ '<button type="button" class="tt-ot-reference-secondary" data-action="tt-refresh" aria-label="Refresh overtime"'+(busy?' disabled':'')+'>'+lucideSvgMarkup('refresh-cw',{size:14})+'</button>'+
+ '<button type="button" class="'+(canManage?'tt-ot-reference-secondary':'tt-ot-reference-primary')+'" data-action="tt-ot-open"'+disabled(filing)+'>'+(canManage?'File my overtime':lucideSvgMarkup('plus',{size:14})+' File Overtime')+'</button>'+
+ (canManage?'<button type="button" class="tt-ot-reference-primary" data-action="tt-ot-manual-open"'+disabled(manualFiling)+'>'+lucideSvgMarkup('plus',{size:14})+' File Overtime</button>':'')+'</div></header>'+
  (busy||access.ojtReadOnly===true?'<p class="tt-ot-gate" role="status">'+esc(filing.reason)+'</p>':'')+
  '<div class="tt-ot-reference-metrics">'+metric('Requested',minutesLabel(m.approvedMinutes+m.pendingMinutes+m.rejectedMinutes).trim(),(m.submitted+m.approved+m.rejected)+' requests')+
  metric('Approved',minutesLabel(m.approvedMinutes).trim(),m.approved+' requests')+
  metric('Awaiting approval',minutesLabel(m.pendingMinutes).trim(),m.submitted+' requests','tt-ot-reference-pending')+
  metric('Rejected',minutesLabel(m.rejectedMinutes).trim(),m.rejected+' requests')+'</div>'+
  '<section class="tt-ot-reference-table" aria-label="Weekly overtime records"><div class="tt-ot-reference-week">'+
- '<div class="tt-ot-reference-week-nav"><button type="button" data-action="tt-ot-prev" aria-label="Previous week"'+(opts.weekOffset<=-TT_OT_MAX_WEEK_OFFSET?' disabled':'')+'>‹</button>'+
- '<strong>'+esc(m.week.label)+'</strong><button type="button" data-action="tt-ot-next" aria-label="Next week"'+(opts.weekOffset>=TT_OT_MAX_WEEK_OFFSET?' disabled':'')+'>›</button>'+
+ '<div class="tt-ot-reference-week-nav"><button type="button" data-action="tt-ot-prev" aria-label="Previous week"'+(opts.weekOffset<=-TT_OT_MAX_WEEK_OFFSET?' disabled':'')+'>'+lucideSvgMarkup('chevron-left',{size:14})+'</button>'+
+ '<strong>'+esc(m.week.label)+'</strong><button type="button" data-action="tt-ot-next" aria-label="Next week"'+(opts.weekOffset>=TT_OT_MAX_WEEK_OFFSET?' disabled':'')+'>'+lucideSvgMarkup('chevron-right',{size:14})+'</button>'+
  '<button type="button" data-action="tt-ot-current">This Week</button></div>'+
  '<form id="tt-ot-week-jump-form"><label for="tt-ot-week-jump">Jump to date</label><input id="tt-ot-week-jump" type="date" required value="'+esc(m.week.start)+'"><button type="submit">View week</button></form></div>'+
  '<div class="tt-ot-reference-filters"><div class="tt-ot-tabs">'+statuses.map(([status,label,count])=>
@@ -443,7 +443,7 @@ export function renderTimeTrackerOvertime({
  '<div class="tt-ot-reference-row tt-ot-reference-labels"><span>Employee</span><button type="button" data-action="tt-ot-sort" aria-label="Sort by date">Date '+(opts.sort==='oldest'?'↑':'↓')+'</button><span>Reason</span><span>Requested Hours</span><span>Filed by</span><span>Approved / Rejected by</span><span>Status</span><span>Actions</span></div>'+
  m.statusRows.map(r=>row(r,access,m.search,expandedRequestIds,access.otContractActive===true)).join('')+
  '<div class="tt-ot-empty" data-tt-ot-empty'+(m.visible.length?' hidden':'')+'><span class="tt-ot-reference-empty-icon" aria-hidden="true">◷</span>'+
- (m.submitted+m.approved+m.rejected===0?'<strong>No overtime this week</strong><p>Overtime requests for this week will appear here.</p><button type="button" class="tt-ot-reference-primary" data-action="'+(canManage?'tt-ot-manual-open':'tt-ot-open')+'"'+disabled(canManage?manualFiling:filing)+'>+ File Overtime</button>':'<strong>No matching requests</strong><p>Try a different week, search or status.</p>')+'</div>'+
+ (m.submitted+m.approved+m.rejected===0?'<strong>No overtime this week</strong><p>Overtime requests for this week will appear here.</p><button type="button" class="tt-ot-reference-primary" data-action="'+(canManage?'tt-ot-manual-open':'tt-ot-open')+'"'+disabled(canManage?manualFiling:filing)+'>'+lucideSvgMarkup('plus',{size:14})+' File Overtime</button>':'<strong>No matching requests</strong><p>Try a different week, search or status.</p>')+'</div>'+
  '<footer class="tt-ot-reference-footer"><span class="tt-ot-reference-workflow">'+(access.otContractActive===true?'Workflow verified':'Read-only workflow')+'</span><strong>'+m.visible.length+' of '+m.statusRows.length+' total</strong></footer></section>'+
  (modalOpen==='edit'?editRequestForm(projectTimeTrackerOtRows(requests).find(r=>r.id===form.requestId&&r.canEditRequest),form,busy):
   modalOpen==='manual'?manualRequestForm(form,access,now,busy):modalOpen?requestForm(form,now,access.otContractActive===true,busy,access.durationOtContractActive===true,access.internSessions):'')+'</section>';
