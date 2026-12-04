@@ -15,7 +15,7 @@ function displayMoney(value,currency){
  const [whole,fraction='']=String(value).split('.');
  return (symbols[currency]||currency+' ')+whole.replace(/\B(?=(\d{3})+(?!\d))/g,',')+'.'+fraction.padEnd(2,'0');
 }
-const section=text=>({text,bold:true,fontSize:14,color:ink,margin:[0,30,0,12]});
+const section=text=>({text,bold:true,fontSize:14,color:ink,margin:[0,34,0,12]});
 const rule=color=>({canvas:[{type:'line',x1:0,y1:0,x2:495.28,y2:0,lineWidth:color===blue?1.5:0.65,lineColor:color}]});
 const cell=(value,alignment='left',extra={})=>({text:String(value),alignment,fontSize:9,...extra});
 const moneyCell=(value,currency,bold=false)=>{const text=displayMoney(value,currency);return cell(text,'right',{bold,fontSize:text.length>16?7:9});};
@@ -25,13 +25,29 @@ function panel(label,value,color=ink,fontSize=14){
 function detail(label,value,highlight=false){
  return [{text:label,bold:true},{text:String(value),alignment:'right',...(highlight?{color:blue,bold:true}:{})}];
 }
-// Preserve clause text, with indentation for explicit numbered and nested lines.
+// Retain every nonblank clause, using paragraph spacing rather than empty text rows.
 function termParagraphs(value){
- return String(value).split(/\r?\n/).map(line=>{
+ const lines=String(value).split(/\r?\n/).filter(line=>line.trim());
+ function paragraph(line){
+  const numbered=/^\s*(\d+\.)\s+(.*)$/.exec(line);
   const nested=/^\s*\([a-z]\)\s+/.test(line);
-  const lead=/^((?:\d+\.\s+)?[^:]{1,70}:)(.*)$/.exec(line);
-  return {text:lead?[{text:lead[1],bold:true},lead[2]]:line||' ',fontSize:9,lineHeight:1.35,margin:[nested?26:15,0,0,5]};
- });
+  const body=numbered?numbered[2]:line;
+  const lead=/^([^:]{1,70}:)(.*)$/.exec(body);
+  const text={text:lead?[{text:lead[1],bold:true},lead[2]]:body,fontSize:9,lineHeight:1.35};
+  if(numbered)return {columns:[{text:numbered[1],width:13,fontSize:10}, {...text,width:'*'}],columnGap:0,margin:[15,0,0,6]};
+  return {...text,margin:[nested?28:15,0,0,5]};
+ }
+ const paragraphs=[];
+ for(let i=0;i<lines.length;i++){
+  const line=lines[i],next=lines[i+1];
+  // Keep short standalone headings with their first subordinate clause.
+  // Longer clauses remain splittable so user-supplied text cannot overfill a page.
+  if(/^\s*\d+\.\s+[^:]{1,70}:\s*$/.test(line)&&next&&/^\s*\([a-z]\)\s+/.test(next)&&next.length<=600){
+   paragraphs.push({unbreakable:true,stack:[paragraph(line),paragraph(next)]});
+   i++;
+  }else paragraphs.push(paragraph(line));
+ }
+ return paragraphs;
 }
 
 export function confirmationDefinition(doc,logo,generatedAt=new Date()){
@@ -78,12 +94,15 @@ export function confirmationDefinition(doc,logo,generatedAt=new Date()){
     detail('VAT Classification',vatLabel,true),
     detail('Total Amount (VAT '+doc.vatRate+'% Inclusive)',money(doc.total),true),
     detail('Amount (VAT Exclusive)',money(doc.vatExclusiveAmount)),
-    detail('VAT Amount ('+doc.vatRate+'%)',money(doc.vatAmount)),
+    detail('VAT Amount ('+doc.vatRate+'%)',money(doc.vatAmount))
+   ]},layout:{...detailsLayout,hLineWidth:i=>i===0?0:0.7}},
+   // The dates and retained client/PO metadata must not split across pages.
+   {unbreakable:true,stack:[{table:{widths:['*','*'],dontBreakRows:true,body:[
     detail('Date Received',received),
     detail('Expected Delivery Date',delivery),
     detail('Client',doc.client),
     detail('PO Date',displayDate(doc.poDate))
-   ]},layout:detailsLayout},
+   ]},layout:detailsLayout}],margin:[0,8,0,0]},
    section('TERMS & CONDITIONS'),
    {text:['This order is subject to the payment terms and warranty terms as specified in quotation reference ',quotation,', including:'],fontSize:11,lineHeight:1.5,margin:[0,0,0,16]},
    {text:'Payment Terms:',bold:true,fontSize:11,margin:[0,0,0,5]},
