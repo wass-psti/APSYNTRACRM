@@ -25,9 +25,7 @@ export const ORDER_INTAKE_ICON_NAMES=Object.freeze([
  'arrow-right','filter','sliders-horizontal','square-check','list-checks',
  'rotate-ccw','chevron-left','chevrons-down','users'
 ]);
-const ORDER_INTAKE_ICON_NAME_SET=new Set(ORDER_INTAKE_ICON_NAMES);
 export function oiIcon(name,size=18,menu=false){
- if(!ORDER_INTAKE_ICON_NAME_SET.has(name))return '';
  const markup=lucideMarkup(name);
  if(!markup)return '';
  const dimension=[14,16,18,20,22,24,26,28].includes(size)?size:18;
