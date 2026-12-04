@@ -50,7 +50,7 @@ BEGIN
    ELSIF k IN ('po_amount','vat_rate','vat_exclusive_amount','vat_amount','procurement_expenses','gross_profit') THEN
     IF s !~ '^-?[0-9]{1,32}(\.[0-9]{1,30})?$' OR (k='vat_rate' AND s::numeric<0)
     THEN RAISE EXCEPTION 'ORDER_INTAKE_INVALID_AMOUNT' USING ERRCODE='22023'; END IF;
-   ELSIF length(s)>CASE WHEN k='notes' THEN 12000 WHEN k IN ('buyer_in_charge','end_user_in_charge') THEN 1000 ELSE 240 END THEN
+   ELSIF length(s)>(CASE WHEN k='notes' THEN 12000 WHEN k IN ('buyer_in_charge','end_user_in_charge') THEN 1000 ELSE 240 END) THEN
     RAISE EXCEPTION 'ORDER_INTAKE_INVALID_FIELD' USING ERRCODE='22023';
    END IF;
   END IF;
