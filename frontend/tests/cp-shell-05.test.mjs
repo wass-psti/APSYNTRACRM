@@ -28,7 +28,7 @@ test('Boards page follows the dashboard layout and keeps every catalogue hook',(
  for(const hook of ['data-action="new-board"','data-action="active-boards"','data-action="archived-boards"',
   'data-action="trashed-boards"','id="board-search-result"','class="boards-hero-decor"'])assert.ok(page.includes(hook),hook);
  const css=read('board-overhaul-experience.css');
- assert.match(css,/\.boards-search-centre \{ display: flex; justify-content: center;/);
+ assert.match(css,/\.boards-search-centre\s*\{\s*display:\s*flex;\s*justify-content:\s*center;/);
 });
 
 test('notifications drawer searches real items and groups approvals by day',async()=>{
