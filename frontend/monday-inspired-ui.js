@@ -4,6 +4,7 @@
  * Never renders fabricated notifications or activity records.
  */
 import {mountSidebarTools,mountAccountMenu} from './shell-navigation.js?v=cp-shell-01-20261204';
+import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
 const app = document.getElementById('app');
 const THEME_KEY = 'apsyntra.monday-ui-theme';
 const allowedThemes = new Set(['dark', 'light']);
