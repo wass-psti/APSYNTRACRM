@@ -36970,6 +36970,118 @@ html[data-aps-monday-theme="dark"] .aps-monday-notifications .tt-notify-item:hov
 html[data-aps-monday-theme="dark"] .aps-monday-notifications .tt-notify-text span,
 html[data-aps-monday-theme="dark"] .aps-monday-notifications .tt-notify-item time { color: #c3c6d4; }
 
+/* ======================================================================
+   CP-SHELL-01 — one shape for the top bar, sidebar app search + ordering,
+   and the account menu. Strong selectors outrank later theme layers.
+   ====================================================================== */
+html body #app .shell {
+  --shell-h: 36px; --shell-r: 10px; --shell-line: #e1e4ec; --shell-surface: #fff; --shell-ink: #2c2b3d;
+  --shell-muted: #676879; --shell-hover: #f3f2fb; --shell-accent: #5145c8; --shell-selected: #ecebfb; --shell-danger: #c0364c;
+}
+html[data-aps-monday-theme="dark"] body #app .shell {
+  --shell-line: #45464d; --shell-surface: #2b2c31; --shell-ink: #eceef2; --shell-muted: #b9bbc2;
+  --shell-hover: #36373d; --shell-accent: #a69cf5; --shell-selected: rgba(166,156,245,.18); --shell-danger: #f19aa8;
+}
+/* Every top-bar control: same height, radius, border and type. */
+html body #app .shell .topbar :is(.top-actions > .aps-global-search-trigger, .top-actions > .top-pill, .top-actions > .aps-sync, .top-actions > button, .ws01-topbar-launch, .aps-monday-top-tools > .aps-monday-top-icon) {
+  box-sizing: border-box; height: var(--shell-h); min-height: var(--shell-h); margin: 0; padding: 0 12px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  border: 1px solid var(--shell-line); border-radius: var(--shell-r); background: var(--shell-surface);
+  color: var(--shell-ink); font: inherit; font-size: 13px; font-weight: 600; line-height: 1; box-shadow: none; white-space: nowrap;
+}
+html body #app .shell .topbar :is(.top-actions > .aps-global-search-trigger, .top-actions > .aps-sync, .top-actions > button, .ws01-topbar-launch, .aps-monday-top-icon):hover {
+  background: var(--shell-hover); border-color: var(--shell-line); color: var(--shell-ink);
+}
+html body #app .shell .topbar .aps-monday-top-tools > .aps-monday-top-icon { width: var(--shell-h); min-width: var(--shell-h); padding: 0; }
+html body #app .shell .topbar .aps-monday-top-tools > .aps-monday-top-icon[hidden] { display: none; }
+html body #app .shell .topbar .aps-monday-top-tools { display: inline-flex; align-items: center; gap: 8px; }
+html body #app .shell .topbar .top-actions { gap: 8px; align-items: center; }
+html body #app .shell .topbar .aps-global-search-trigger { min-width: 132px; justify-content: flex-start; color: var(--shell-muted); }
+html body #app .shell .topbar .aps-global-search-trigger kbd { margin-left: auto; height: 20px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--shell-line); background: transparent; font-size: 11px; line-height: 18px; color: var(--shell-muted); }
+html body #app .shell .topbar .top-pill { color: var(--shell-muted); font-weight: 600; }
+html body #app .shell .topbar .aps-sync .aps-sync-caption { font-size: 13px; }
+/* Avatar: one circle, same height as the controls. */
+html body #app .shell .topbar .top-avatar { width: var(--shell-h); height: var(--shell-h); min-width: var(--shell-h); border-radius: 50%; cursor: pointer; position: relative; box-shadow: 0 0 0 1px var(--shell-line); }
+html body #app .shell .topbar .top-avatar[aria-expanded="true"] { box-shadow: 0 0 0 2px var(--shell-accent); }
+html body #app .shell .topbar .top-actions { position: relative; }
+
+/* Account menu */
+html body #app .shell .aps-account-menu {
+  position: absolute; top: calc(100% + 10px); right: 0; z-index: 1200; width: 300px; max-width: calc(100vw - 24px);
+  padding: 8px; border: 1px solid var(--shell-line); border-radius: 14px; background: var(--shell-surface); color: var(--shell-ink);
+  box-shadow: 0 18px 48px rgba(20,18,58,.18); font-size: 13px; text-align: left;
+}
+html body #app .shell .aps-account-head { display: flex; align-items: center; gap: 12px; padding: 10px 10px 12px; }
+html body #app .shell .aps-account-avatar { display: grid; place-items: center; width: 42px; height: 42px; flex: none; border-radius: 50%; overflow: hidden; background: var(--shell-selected); color: var(--shell-accent); font-weight: 700; font-size: 14px; }
+html body #app .shell .aps-account-avatar img { width: 100%; height: 100%; object-fit: cover; }
+html body #app .shell .aps-account-identity { display: grid; gap: 2px; min-width: 0; }
+html body #app .shell .aps-account-identity strong { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html body #app .shell .aps-account-identity span { color: var(--shell-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html body #app .shell .aps-account-workspace { display: flex; align-items: center; gap: 10px; margin: 0 2px 6px; padding: 9px 10px; border-radius: var(--shell-r); background: var(--shell-hover); color: var(--shell-muted); }
+html body #app .shell .aps-account-workspace span { display: grid; font-weight: 600; color: var(--shell-ink); }
+html body #app .shell .aps-account-workspace small { font-size: 11px; font-weight: 500; color: var(--shell-muted); }
+html body #app .shell .aps-account-section { padding: 6px 0; border-top: 1px solid var(--shell-line); }
+html body #app .shell .aps-account-label { margin: 4px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--shell-muted); }
+html body #app .shell .aps-account-menu :is(a, button)[data-account-item] {
+  box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; height: var(--shell-h); min-height: var(--shell-h); margin: 0;
+  padding: 0 10px; border: 1px solid transparent; border-radius: var(--shell-r); background: transparent; color: var(--shell-ink);
+  font: inherit; font-size: 13px; font-weight: 500; text-decoration: none; text-align: left; box-shadow: none; cursor: pointer;
+}
+html body #app .shell .aps-account-menu :is(a, button)[data-account-item]:is(:hover, :focus-visible) { background: var(--shell-hover); outline: none; }
+html body #app .shell .aps-account-menu :is(a, button)[data-account-item]:focus-visible { box-shadow: inset 0 0 0 2px var(--shell-accent); }
+html body #app .shell .aps-account-menu svg { flex: none; color: var(--shell-muted); }
+html body #app .shell .aps-account-theme { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; margin: 0 2px; border: 1px solid var(--shell-line); border-radius: var(--shell-r); }
+html body #app .shell .aps-account-theme button[data-account-item] { height: 30px; min-height: 30px; justify-content: center; border-radius: 7px; font-weight: 600; color: var(--shell-muted); }
+html body #app .shell .aps-account-theme button[aria-checked="true"] { background: var(--shell-selected); color: var(--shell-accent); }
+html body #app .shell .aps-account-theme button[aria-checked="true"] svg { color: var(--shell-accent); }
+html body #app .shell .aps-account-footer { padding-top: 6px; border-top: 1px solid var(--shell-line); }
+html body #app .shell .aps-account-menu .aps-account-logout[data-account-item] { color: var(--shell-danger); font-weight: 600; }
+html body #app .shell .aps-account-menu .aps-account-logout svg { color: var(--shell-danger); }
+
+/* Sidebar search (apps + boards) */
+html body #app .aps-sidebar .aps-sidebar-search.aps-board-search-v3 { margin: 11px 13px 8px; }
+/* The box is the label (earlier design: no magnifier); match the shell shape. */
+html body #app .aps-sidebar .aps-sidebar-search .aps-board-search-field { height: 38px; padding: 0 12px; border: 1px solid var(--shell-line); border-radius: var(--shell-r); background: var(--shell-surface); }
+html body #app .aps-sidebar .aps-sidebar-search .aps-board-search-field:focus-within { border-color: var(--shell-accent); box-shadow: 0 0 0 3px var(--shell-selected); }
+html body #app .aps-sidebar .aps-sidebar-search .aps-board-search-field input { font-size: 13px; }
+html body #app .aps-sidebar .aps-search-hidden { display: none !important; }
+html body #app .aps-sidebar .aps-sidebar-search-empty { margin: 6px 14px 10px; padding: 10px 12px; border: 1px dashed var(--shell-line); border-radius: var(--shell-r); color: var(--shell-muted); font-size: 12.5px; }
+html body #app .aps-sidebar .aps-sidebar-search-empty[hidden] { display: none; }
+html body #app .aps-sidebar .aps-workspace-add-board { display: none !important; }
+
+/* App ordering */
+html body #app .aps-sidebar .aps-app-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+html body #app .aps-sidebar .aps-app-order-edit { display: inline-grid; place-items: center; width: 26px; height: 26px; min-height: 26px; padding: 0; margin: 0; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--shell-muted); box-shadow: none; cursor: pointer; }
+html body #app .aps-sidebar .aps-app-order-edit:is(:hover, :focus-visible) { background: var(--shell-hover); border-color: var(--shell-line); color: var(--shell-ink); }
+html body #app .aps-sidebar.aps-sidebar-searching .aps-app-order-edit { visibility: hidden; }
+html body #app .aps-sidebar.aps-app-reordering nav[aria-label="Primary"] a.nav-link[data-global-search-application="true"],
+html body #app .aps-sidebar.aps-app-reordering nav[aria-label="Primary"] .tt-navigation { display: none !important; }
+html body #app .aps-sidebar .aps-app-order-panel { margin: 4px 8px 10px; padding: 10px; border: 1px solid var(--shell-line); border-radius: 12px; background: var(--shell-surface); }
+html body #app .aps-sidebar .aps-app-order-hint { margin: 0 2px 8px; color: var(--shell-muted); font-size: 12px; line-height: 1.45; white-space: normal; }
+html body #app .aps-sidebar .aps-app-order-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+html body #app .aps-sidebar .aps-app-order-item { display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 4px 0 6px; border: 1px solid var(--shell-line); border-radius: var(--shell-r); background: var(--shell-surface); color: var(--shell-ink); cursor: grab; user-select: none; }
+html body #app .aps-sidebar .aps-app-order-item.is-dragging { opacity: .55; border-style: dashed; border-color: var(--shell-accent); }
+html body #app .aps-sidebar .aps-app-order-grip { display: inline-grid; color: var(--shell-muted); }
+html body #app .aps-sidebar .aps-app-order-icon { display: inline-grid; place-items: center; width: 20px; color: var(--shell-muted); }
+html body #app .aps-sidebar .aps-app-order-icon svg { width: 17px; height: 17px; }
+html body #app .aps-sidebar .aps-app-order-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+html body #app .aps-sidebar .aps-app-order-item button { display: inline-grid; place-items: center; width: 28px; height: 28px; min-height: 28px; padding: 0; margin: 0; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--shell-muted); box-shadow: none; cursor: pointer; }
+html body #app .aps-sidebar .aps-app-order-item button:not(:disabled):is(:hover, :focus-visible) { background: var(--shell-hover); border-color: var(--shell-line); color: var(--shell-ink); }
+html body #app .aps-sidebar .aps-app-order-item button:disabled { opacity: .3; cursor: default; }
+html body #app .aps-sidebar .aps-app-order-actions { display: flex; gap: 6px; margin-top: 10px; }
+html body #app .aps-sidebar .aps-app-order-actions button { flex: 1 1 0; height: 34px; min-height: 34px; margin: 0; padding: 0 8px; border: 1px solid var(--shell-line); border-radius: var(--shell-r); background: var(--shell-surface); color: var(--shell-ink); font: inherit; font-size: 12.5px; font-weight: 600; box-shadow: none; cursor: pointer; }
+html body #app .aps-sidebar .aps-app-order-actions button:hover { background: var(--shell-hover); }
+html body #app .aps-sidebar .aps-app-order-actions .aps-app-order-done { background: var(--shell-accent); border-color: var(--shell-accent); color: #fff; }
+html[data-aps-monday-theme="dark"] body #app .aps-sidebar .aps-app-order-actions .aps-app-order-done { color: #1d1b33; }
+html body #app .aps-sidebar { --shell-line: #e1e4ec; --shell-surface: #fff; --shell-ink: #2c2b3d; --shell-muted: #676879; --shell-hover: #f3f2fb; --shell-accent: #5145c8; --shell-selected: #ecebfb; }
+html[data-aps-monday-theme="dark"] body #app .aps-sidebar { --shell-line: #45464d; --shell-surface: #2b2c31; --shell-ink: #eceef2; --shell-muted: #b9bbc2; --shell-hover: #36373d; --shell-accent: #a69cf5; --shell-selected: rgba(166,156,245,.18); }
+/* Collapsed (icon-only) sidebar: no search box or reorder control. */
+html body #app .shell.sidebar-user-collapsed .aps-sidebar :is(.aps-sidebar-search, .aps-app-order-edit, .aps-app-order-panel) { display: none; }
+@media (max-width: 810px) {
+  html body #app .shell .topbar .aps-global-search-trigger { min-width: var(--shell-h); width: var(--shell-h); padding: 0; justify-content: center; }
+  html body #app .shell .aps-account-menu { position: fixed; top: 60px; right: 12px; }
+}
+
 /* frontend/login-minimal.css */
 /* APSYNTRA CRM — Monday-inspired minimal login composition.
  * Visual-only. Existing email/password, reset, request-access and validation
