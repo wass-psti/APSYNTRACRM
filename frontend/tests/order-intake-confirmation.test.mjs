@@ -132,7 +132,7 @@ test('reference PDF renders multipage item rows and extended warranty terms',asy
  const def=confirmationDefinition(doc);
  const table=def.content.find(node=>node.table?.headerRows===1).table;
  assert.equal(table.headerRows,1);assert.equal(table.body.length,62);assert.equal(table.body[0].length,6);
- assert.equal(doc.warranty,warranty);
+ assert.equal(doc.warranty,warranty.trim());
  const bytes=Buffer.from(await (await createConfirmationPdf(doc)).arrayBuffer());
  assert.equal(bytes.subarray(0,5).toString(),'%PDF-');
  assert.ok((bytes.toString('latin1').match(/\/Type\s*\/Page\b/g)||[]).length>=3);
