@@ -164,3 +164,17 @@ test('hosted PDF text extraction confirms currency glyphs, terms, pagination and
  assert.ok(pages.filter(p=>p.includes('Description')&&p.includes('Unit Price')).length>=2);
  console.log('PDF extraction verified:',pages.length,'pages; repeated letterhead/footer and item headings; last item, exact peso amount, final warranty marker and unsigned designation');
 });
+
+
+test('reference layout groups dates and avoids blank warranty rows or orphan subclause headings',()=>{
+ const warranty='1. Coverage: Fixture coverage.\n\n2. Procedure:\n(a) First fixture step.\n(b) Second fixture step.\n\n3. Completion: Final fixture clause.';
+ const def=confirmationDefinition(buildConfirmation({...row,date_received:'2026-11-25'},{...input,warranty}));
+ const dateBlock=def.content.find(node=>node.unbreakable&&node.stack?.[0]?.table);
+ assert.ok(dateBlock);
+ assert.deepEqual(dateBlock.stack[0].table.body.map(r=>r[0].text),['Date Received','Expected Delivery Date','Client','PO Date']);
+ const heading=def.content.find(node=>node.unbreakable&&node.stack?.[0]?.columns?.[0]?.text==='2.');
+ assert.ok(heading);
+ assert.equal(heading.stack[1].text,'(a) First fixture step.');
+ assert.equal(def.content.filter(node=>node.text===' ').length,0);
+ assert.match(JSON.stringify(def.content),/Final fixture clause/);
+});
