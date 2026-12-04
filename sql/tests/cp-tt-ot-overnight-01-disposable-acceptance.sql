@@ -11,14 +11,21 @@ DECLARE
  v_day date:=(clock_timestamp() AT TIME ZONE 'Asia/Manila')::date-1;
  v_receipt jsonb; v_snapshot jsonb; v_id uuid; v_start timestamptz; v_end timestamptz; v_status text;
  v_today date; v_now timestamptz; v_start_time time; v_end_time time;
+ v_long_start time:=time '22:00'; v_long_end time:=time '02:00';
+ v_short_start time:=time '23:00'; v_short_end time:=time '01:00';
 BEGIN
+ -- Yesterday's overnight test must already have elapsed even during the first two hours of today.
+ IF (clock_timestamp() AT TIME ZONE 'Asia/Manila')::time < time '02:00' THEN
+  v_long_start:=time '20:00'; v_long_end:=time '00:00';
+  v_short_start:=time '22:00'; v_short_end:=time '00:00';
+ END IF;
  INSERT INTO public.profiles(id,status) VALUES(v_employee,'active'),(v_employee2,'active');
  INSERT INTO public.workspace_members(user_id,workspace_id,active)
  VALUES(v_employee,v_workspace,true),(v_employee2,v_workspace,true);
  PERFORM set_config('test.hr',v_hr::text,true);
  PERFORM set_config('test.admin',v_admin::text,true);
  PERFORM set_config('test.actor',v_employee::text,true);
- v_receipt:=public.timetracker_ot_submit_interval(v_board,v_day,'22:00','02:00','Overnight maintenance and service completion');
+ v_receipt:=public.timetracker_ot_submit_interval(v_board,v_day,v_long_start,v_long_end,'Overnight maintenance and service completion');
  v_id:=(v_receipt->>'id')::uuid;
  IF (v_receipt->>'durationMinutes')::integer<>240 THEN RAISE EXCEPTION 'Expected 240 minutes for 22:00–02:00'; END IF;
  SELECT interval_start_at,interval_end_at,ot_date INTO v_start,v_end,v_day
@@ -42,7 +49,7 @@ BEGIN
   RAISE EXCEPTION 'Completed overnight request must not bind to a closed attendance session'; END IF;
 
  PERFORM set_config('test.actor',v_employee2::text,true);
- v_receipt:=public.timetracker_ot_submit_interval(v_board,v_day,'23:00','01:00','Overnight inventory count and reconciliation');
+ v_receipt:=public.timetracker_ot_submit_interval(v_board,v_day,v_short_start,v_short_end,'Overnight inventory count and reconciliation');
  v_id:=(v_receipt->>'id')::uuid;
  IF (v_receipt->>'durationMinutes')::integer<>120 THEN RAISE EXCEPTION 'Expected 120 minutes for 23:00–01:00'; END IF;
  PERFORM set_config('test.actor',v_hr::text,true);
@@ -51,7 +58,7 @@ BEGIN
  IF v_status<>'Rejected' THEN RAISE EXCEPTION 'Historical overnight rejection failed'; END IF;
 
  PERFORM set_config('test.actor',v_admin::text,true);
- v_receipt:=public.timetracker_ot_submit_manual_interval(v_board,v_employee2,v_day,'22:00','02:00',
+ v_receipt:=public.timetracker_ot_submit_manual_interval(v_board,v_employee2,v_day,v_long_start,v_long_end,
   'Administrative overnight entry for completed maintenance');
  IF (v_receipt->>'durationMinutes')::integer<>240 OR v_receipt->>'otPolicy'<>'manual-duration-v1' THEN
   RAISE EXCEPTION 'Manual overnight submission receipt mismatch'; END IF;
@@ -80,9 +87,15 @@ BEGIN
   RAISE NOTICE 'SKIP current-day completed-interval success case: disposable PostgreSQL clock is within the first hour of Philippine day';
  END IF;
 
- -- The same current-day RPC must reject an interval whose ending instant is still in the future.
- v_start_time:=((v_now AT TIME ZONE 'Asia/Manila')::time+interval '30 minutes')::time;
- v_end_time:=((v_now AT TIME ZONE 'Asia/Manila')::time+interval '90 minutes')::time;
+ -- Keep the start on today's date and use a two-hour interval. Near midnight
+ -- the RPC interprets the earlier ending wall time as tomorrow, not today.
+ v_now:=pg_catalog.clock_timestamp();
+ v_today:=(v_now AT TIME ZONE 'Asia/Manila')::date;
+ v_start_time:=date_trunc('hour',v_now AT TIME ZONE 'Asia/Manila')::time;
+ v_end_time:=(v_start_time+interval '2 hours')::time;
+ IF ((v_today+(CASE WHEN v_end_time<=v_start_time THEN 1 ELSE 0 END)+v_end_time) AT TIME ZONE 'Asia/Manila')<=v_now THEN
+  RAISE EXCEPTION 'Future interval fixture is not actually in the future';
+ END IF;
  BEGIN
   PERFORM public.timetracker_ot_submit_manual_interval(v_board,v_employee2,v_today,v_start_time,v_end_time,
    'Future current-day administrative interval must be rejected');
