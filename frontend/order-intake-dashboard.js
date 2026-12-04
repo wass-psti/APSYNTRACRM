@@ -1,3 +1,4 @@
+import {oiIcon} from './order-intake-icons.js';
 import {projectSalesIntelligence,financeSummary} from './order-intake-analytics.js';
 
 const esc=value=>String(value??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -11,7 +12,7 @@ const phaseDefinitions=[
 ];
 function metric(label,value,detail,icon){
  const amountMarkup=Array.isArray(value)?value.map(item=>'<small>'+esc(item)+'</small>').join(''):'<strong>'+esc(value)+'</strong>';
- return '<article class="oi-metric-card"><div><span>'+esc(label)+'</span><span class="oi-metric-icon" aria-hidden="true">'+icon+'</span></div>'+amountMarkup+(detail?'<small>'+esc(detail)+'</small>':'')+'</article>';
+ return '<article class="oi-metric-card"><div><span>'+esc(label)+'</span><span class="oi-metric-icon" aria-hidden="true">'+oiIcon(icon,20)+'</span></div>'+amountMarkup+(detail?'<small>'+esc(detail)+'</small>':'')+'</article>';
 }
 function countStatus(statuses,status){
  return statuses.find(item=>item.label===status)?.count||0;
@@ -27,7 +28,7 @@ function pipeline(rows,statuses){
  if(unknown.length)phases.push({label:'Other / unknown',className:'other',count:unknown.reduce((sum,item)=>sum+item.count,0),detail:unknown.map(item=>item.label+' '+item.count).join(' · ')});
  const total=rows.filter(row=>row.archived!==true).length;
  const track=phases.map(phase=>'<div class="oi-pipeline-segment oi-phase-'+phase.className+'"><meter min="0" max="'+Math.max(1,total)+'" value="'+phase.count+'" aria-label="'+esc(phase.label+' '+phase.count)+'">'+phase.count+'</meter></div>').join('');
- return '<section class="oi-panel oi-pipeline"><header class="oi-section-heading"><div><h2>Pipeline</h2><p>'+total+' orders by workflow phase</p></div><a href="#/order-intake/workflow">Open workflow board →</a></header>'+
+ return '<section class="oi-panel oi-pipeline"><header class="oi-section-heading"><div><h2>'+oiIcon('activity')+'Pipeline</h2><p>'+total+' orders by workflow phase</p></div><a href="#/order-intake/workflow">Open workflow board'+oiIcon('arrow-right',16)+'</a></header>'+
   '<div class="oi-pipeline-track" role="img" aria-label="'+esc(phases.map(phase=>phase.label+' '+phase.count).join(', '))+'">'+track+'</div>'+
   '<div class="oi-pipeline-grid">'+phases.map(phase=>'<article class="oi-pipeline-phase"><span class="oi-phase-dot oi-phase-'+phase.className+'"></span><span>'+esc(phase.label)+'</span><strong>'+phase.count+'</strong><small>'+esc(phase.detail||'No orders in this phase')+'</small></article>').join('')+'</div></section>';
 }
@@ -56,24 +57,24 @@ function accountDistribution(items){
   const arc='<circle cx="60" cy="60" r="45" pathLength="100" fill="none" stroke="'+colors[i%colors.length]+'" stroke-width="17" stroke-dasharray="'+length+' '+(100-length)+'" stroke-dashoffset="'+(-offset)+'" transform="rotate(-90 60 60)"/>';
   offset+=length;return arc;
  }).join('');
- return '<section class="oi-panel oi-account-panel"><h2>Account Distribution</h2><svg class="oi-donut" viewBox="0 0 120 120" role="img" aria-label="Account distribution by manager"><circle cx="60" cy="60" r="45" fill="none" stroke="#e4e7eb" stroke-width="17"/>'+arcs+'</svg><ul class="oi-chart-legend">'+items.map(({label,count},i)=>'<li><svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="'+colors[i%colors.length]+'"/></svg>'+esc(label)+' <strong>'+count+'</strong></li>').join('')+'</ul></section>';
+ return '<section class="oi-panel oi-account-panel"><h2>'+oiIcon('users')+'Account Distribution</h2><svg class="oi-donut" viewBox="0 0 120 120" role="img" aria-label="Account distribution by manager"><circle cx="60" cy="60" r="45" fill="none" stroke="#e4e7eb" stroke-width="17"/>'+arcs+'</svg><ul class="oi-chart-legend">'+items.map(({label,count},i)=>'<li><svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="'+colors[i%colors.length]+'"/></svg>'+esc(label)+' <strong>'+count+'</strong></li>').join('')+'</ul></section>';
 }
 function recentActivity(rows){
- return '<section class="oi-panel oi-recent-activity"><h2>Recent Orders Activity</h2><ul>'+rows.filter(row=>row.archived!==true).slice(0,10).map(row=>'<li><div><strong>'+esc(row.po_number)+'</strong><small>'+esc(row.date_received)+'</small></div><span>'+esc(row.status)+'</span></li>').join('')+'</ul></section>';
+ return '<section class="oi-panel oi-recent-activity"><h2>'+oiIcon('clipboard-list')+'Recent Orders Activity</h2><ul>'+rows.filter(row=>row.archived!==true).slice(0,10).map(row=>'<li><div><strong>'+esc(row.po_number)+'</strong><small>'+esc(row.date_received)+'</small></div><span>'+esc(row.status)+'</span></li>').join('')+'</ul></section>';
 }
 export function renderSalesDashboard(rows,{recentOrders='',complete=false}={}){
  const p=projectSalesIntelligence(rows);
  return '<section class="oi-sales-dashboard" aria-label="Order Intake overview">'+
  (!complete?'<p class="oi-dashboard-coverage" role="status">Overview figures are provisional until every page is retrieved. Current totals cover the loaded records only.</p>':'<p class="oi-dashboard-coverage">All available registry pages retrieved. Refresh to check for newer records.</p>')+
- '<div class="oi-metrics">'+metric('Total orders',p.total,p.native+' CRM · '+p.legacy+' historical','▱')+
- metric('Order value',financeSummary(p.finance,'amount',p.unknownCurrency),'Separate native and reported historical values','$')+
- metric('Expenses',financeSummary(p.finance,'expenses',p.unknownCurrency),'Separate native and reported historical expenses','▣')+
- metric('Active pipeline',p.open,'In progress','⌁')+'</div>'+
+ '<div class="oi-metrics">'+metric('Total orders',p.total,p.native+' CRM · '+p.legacy+' historical','clipboard-list')+
+ metric('Order value',financeSummary(p.finance,'amount',p.unknownCurrency),'Separate native and reported historical values','wallet')+
+ metric('Expenses',financeSummary(p.finance,'expenses',p.unknownCurrency),'Separate native and reported historical expenses','receipt')+
+ metric('Active pipeline',p.open,'In progress','activity')+'</div>'+
  '<div class="oi-reference-dashboard-grid">'+accountDistribution(p.managers)+recentActivity(rows)+'</div>'+
- '<section class="oi-panel oi-recent-orders"><header class="oi-section-heading"><div><h2>Recent Orders</h2><p>Latest received orders in the current filter</p></div><a href="#/order-intake/all-orders">View all orders →</a></header>'+recentOrders+'</section>'+
+ '<section class="oi-panel oi-recent-orders"><header class="oi-section-heading"><div><h2>'+oiIcon('file-text')+'Recent Orders</h2><p>Latest received orders in the current filter</p></div><a href="#/order-intake/all-orders">View all orders'+oiIcon('arrow-right',16)+'</a></header>'+recentOrders+'</section>'+
  pipeline(rows,p.statuses)+
  '<div class="oi-overview-grid">'+financeTable(p.finance,'native')+
- '<section class="oi-panel oi-breakdown"><header><div><h2>Breakdown</h2><p>Orders by current record attributes</p></div></header>'+
+ '<section class="oi-panel oi-breakdown"><header><div><h2>'+oiIcon('layout-dashboard')+'Breakdown</h2><p>Orders by current record attributes</p></div></header>'+
  distribution('Account distribution by manager',p.managers)+distribution('Company',p.companies)+distribution('Industry',p.industries)+distribution('Monthly orders',p.months)+'</section></div>'+
  (p.finance.some(group=>group.basis==='historical')?financeTable(p.finance,'historical'):'')+
  '<div class="oi-dashboard-footnote">Gross profit is the VAT-exclusive PO amount less procurement expenses. Amounts are grouped by their original currency; no currency conversion is applied. Unknown values are not treated as zero. '+p.unknownCurrency+' unknown currency · '+p.unknownReceived+' unknown received date · '+p.unknownStatus+' unknown status.</div></section>';

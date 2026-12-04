@@ -1,3 +1,4 @@
+import {oiIcon} from './order-intake-icons.js';
 import { ORDER_INTAKE_STATUSES } from './order-intake-native.js';
 import { previewOrderFinancials } from './order-intake-projections.js';
 
@@ -83,8 +84,8 @@ function editorField(key,draft,suggestions) {
 }
 export function orderEditorMarkup(draft,suggestions={}) {
  return '<div class="oi-editor-layout">'+groups.map(([heading,keys])=>
-  '<section class="oi-editor-section"><h3>'+esc(heading)+'</h3><div class="oi-editor">'+keys.map(key=>editorField(key,draft,suggestions)).join('')+'</div>'+
-  (heading==='Financial Details'?'<section class="oi-editor-preview" aria-live="polite"><h3>Live financial preview</h3><div data-oi-preview></div></section>':'')+'</section>'
+  '<section class="oi-editor-section"><h3>'+oiIcon(({ 'Basic Information':'clipboard-list','Financial Details':'wallet','Assignment & Vendor':'users','Status & Notes':'file-text'})[heading])+esc(heading)+'</h3><div class="oi-editor">'+keys.map(key=>editorField(key,draft,suggestions)).join('')+'</div>'+
+  (heading==='Financial Details'?'<section class="oi-editor-preview" aria-live="polite"><h3>'+oiIcon('receipt')+'Live financial preview</h3><div data-oi-preview></div></section>':'')+'</section>'
  ).join('')+'<p role="alert" data-oi-editor-error></p></div>';
 }
 export function updateOrderEditorPreview(form) {

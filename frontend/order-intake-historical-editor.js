@@ -1,3 +1,4 @@
+import {oiIcon} from './order-intake-icons.js';
 /** Historical corrections are operational overrides, not native order creation. */
 const groups=[
  ['Basic Information',[
@@ -28,7 +29,7 @@ export function historicalEditorMarkup(row){
  };
  return '<div class="oi-editor-layout"><p class="oi-history-notice">Original import retained. PO number: <strong>'+esc(row.po_number)+'</strong> · Revision '+row.revision+'. Status is managed through the workflow. Blank values remain unknown; changing currency does not convert amounts. Verify financial corrections against the source PO. Reported financial values are not recalculated.</p>'+
  '<datalist id="oi-history-currencies"><option value="PHP"><option value="USD"><option value="EUR"><option value="GBP"><option value="JPY"><option value="SGD"><option value="AUD"><option value="CAD"></datalist>'+
- groups.map(([heading,items])=>'<section class="oi-editor-section"><h3>'+heading+'</h3><div class="oi-editor">'+items.map(field).join('')+'</div></section>').join('')+
+ groups.map(([heading,items])=>'<section class="oi-editor-section"><h3>'+oiIcon(({'Basic Information':'clipboard-list','Reported Financial Details':'wallet','Assignment & Vendor':'users','Notes':'file-text'})[heading])+heading+'</h3><div class="oi-editor">'+items.map(field).join('')+'</div></section>').join('')+
  '<label><input type="checkbox" name="confirmFinancialCorrection"> I verified any changed financial values and currency against the source PO; no conversion or recalculation is implied.</label><p data-oi-editor-error role="alert"></p></div>';
 }
 export function historicalPatch(row,draft){
