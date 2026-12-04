@@ -144,7 +144,7 @@ test('reference PDF renders multipage item rows and extended warranty terms',asy
 test('hosted PDF text extraction confirms currency glyphs, terms, pagination and closing block',async t=>{
  const available=spawnSync('pdftotext',['-v'],{encoding:'utf8'});
  if(available.error?.code==='ENOENT'){
-  if(process.env.GITHUB_ACTIONS==='true')assert.fail('Hosted runner requires pdftotext for PDF content verification');
+  if(process.env.OI_REQUIRE_PDF_TEXT==='1')assert.fail('Hosted runner requires pdftotext for PDF content verification');
   t.skip('pdftotext unavailable outside hosted validation');return;
  }
  assert.equal(available.status,0);

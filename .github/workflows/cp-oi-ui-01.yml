@@ -37,7 +37,11 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run build:frt-pdf-engine
+      - name: Install PDF inspection tool (CI only)
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends poppler-utils
       - name: Run Order Intake regression suite
+        env:
+          OI_REQUIRE_PDF_TEXT: '1'
         run: node --test frontend/tests/order-intake-*.test.mjs
       - name: Verify CSS delivery bundle
         run: node scripts/build-priority5-styles.mjs --check
