@@ -41,6 +41,7 @@ import {mountAvatarImages} from './profile-avatar.js';
 import {renderWorkspaceSwitcher,renderWorkspaceInviteLaunch,openWorkspaceSelector,openWorkspaceInvitationDialog,closeWorkspacePanels,WS01_SWITCHING_ENABLED} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
 import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-ic-crm-01';
+import {readAppOrder,orderApplications} from './shell-navigation.js?v=cp-shell-02-20261204';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js';
 import {readWorkspacePreference,writeWorkspacePreference,watchWorkspacePreference,restoreWorkspacePreference} from './workspace-preference.js';
 import {WorkspaceInvitationClient,WS02D_INVITE_CLIENT_ENABLED} from './workspace-invitation-client.js';
@@ -1347,13 +1348,7 @@ function sidebar(){
  const recent=state.boards.filter(board=>!isStandaloneApplicationBoard(board));
  const selectedNav=currentSidebarNavigation();
  const active=key=>selectedNav===key;
- const applications=state.workspaceTransitionPending?[]:state.crmRoleSnapshot?
-  workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards,{
-   materialAccess:state.crmRoleSnapshot?.userId===state.context?.user_id&&
-    state.crmRoleSnapshot?.workspaceId===state.context?.workspace_id&&
-    state.crmRoleSnapshot?.identityRole===state.context?.profile?.platform_role?
-    state.crmRoleSnapshot?.materialAccess??null:null
-  }):workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards);
+ const applications=navigationApplications();
  const applicationNav=applications.map(application=>sidebarNav(
   application.href,application.label,application.icon,
   active(application.navigationKey),{application:true}
@@ -1370,7 +1365,7 @@ function sidebar(){
   '<div class="side-section sidebar-nav-section">Account</div>'+
   sidebarNav('#/settings','Settings','settings',active('settings'))+
   (engineeringUi?sidebarNav('#/acceptance','Pages acceptance','acceptance',active('acceptance')):'');
- return `<aside class="sidebar aps-sidebar" aria-label="Workspace sidebar" data-app-order-scope="${e([state.context?.user_id||'anon',state.context?.workspace_id||'none'].join(':'))}">
+ return `<aside class="sidebar aps-sidebar" aria-label="Workspace sidebar" data-app-order-scope="${e(appOrderScope())}">
   <div class="sidebar-brand-wrap">
    <a href="#/overview" class="brand" aria-label="APSYNTRA CRM — Go to overview" title="Go to overview">
     <img class="brand-mark" src="./frontend/apsyntra-logo.webp" alt="" width="37" height="37" decoding="async"/>
@@ -1405,6 +1400,17 @@ function sidebar(){
   </div>
  </aside>`;
 }
+// One permission-checked application list for the sidebar and the dashboard.
+function navigationApplications(){
+ return state.workspaceTransitionPending?[]:state.crmRoleSnapshot?
+  workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards,{
+   materialAccess:state.crmRoleSnapshot?.userId===state.context?.user_id&&
+    state.crmRoleSnapshot?.workspaceId===state.context?.workspace_id&&
+    state.crmRoleSnapshot?.identityRole===state.context?.profile?.platform_role?
+    state.crmRoleSnapshot?.materialAccess??null:null
+  }):workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards);
+}
+const appOrderScope=()=>[state.context?.user_id||'anon',state.context?.workspace_id||'none'].join(':');
 /** Signed session-local basemap opt-in. No persisted third-party access consent. */
 function timeTrackerGpsEvidenceEligible(){
  return state.roleVerified===true||
@@ -1758,6 +1764,14 @@ function boardCard(board,index){
 function empty(title,description,action=''){
  return `<div class="empty"><span class="empty-icon">▦</span><h3>${e(title)}</h3><p>${e(description)}</p>${action}</div>`;
 }
+// Dashboard apps follow the order the user saved in the sidebar (CP-SHELL-01).
+function dashboardApplications(){
+ const applications=navigationApplications();
+ let saved=null;
+ try{saved=readAppOrder(localStorage,appOrderScope());}catch{saved=null;}
+ const order=orderApplications(applications.map(app=>app.href),saved);
+ return order.map(href=>applications.find(app=>app.href===href)).filter(Boolean);
+}
 function overviewBoardPreview(boards,limit=6){
  const source=(Array.isArray(boards)?boards:[])
   .filter(board=>!isStandaloneApplicationBoard(board));
@@ -1774,7 +1788,7 @@ function overview(){
   <div class="overview-hero-copy">
    <span class="label-top"><span class="overview-hero-dot" aria-hidden="true"></span> Workspace / Overview</span>
    <h1 id="overview-title">Good to see you, `+e(name().split(' ')[0])+` <span class="overview-wave" aria-hidden="true">👋</span></h1>
-   <p>Here's what your workspace looks like today.</p>
+   <p>Open an app or a board, or search everything you can access.</p>
   </div>
   <div class="head-actions">
    <button type="button" class="secondary overview-refresh" data-action="refresh">`+overviewIcon('refresh')+`<span>Refresh</span></button>
@@ -1788,7 +1802,7 @@ function overview(){
    <circle cx="145" cy="185" r="3" fill="#dce0ff" fill-opacity=".7"/>
   </svg>
  </section>
- ` +(state.boardCatalogError?'<div class="panel boards-empty-state" role="alert"><strong>Board catalog temporarily unavailable</strong><p>'+e(state.boardCatalogError)+'</p><p>Native applications remain available. Retry workspace refresh to restore generic board discovery.</p><button type="button" class="secondary" data-action="refresh">Retry workspace refresh</button></div>':'')+ `
+ `+dashboardSearch()+dashboardApps()+(state.boardCatalogError?'<div class="panel boards-empty-state" role="alert"><strong>Board catalog temporarily unavailable</strong><p>'+e(state.boardCatalogError)+'</p><p>Native applications remain available. Retry workspace refresh to restore generic board discovery.</p><button type="button" class="secondary" data-action="refresh">Retry workspace refresh</button></div>':'')+ `
  <section class="stat-grid overview-stat-grid overview-entrance" aria-label="Workspace statistics">
   <div class="stat-card" role="group" aria-label="Active boards: `+countLabel(visibleBoards.length)+`">
    <span class="stat-icon">`+overviewIcon('grid')+`</span>
@@ -1824,7 +1838,7 @@ function overview(){
   '<div class="card-grid overview-board-grid overview-entrance">'+recent.map(boardCard).join('')+'</div>':
   '<div class="panel overview-empty">'+empty('Start with your first board',
    'Create a board to organize tasks and updates.',
-   '<button class="primary" data-action="new-board">＋ Create board</button>')+'</div>')+'</section>'+(state.roleVerified===true?`
+   '<button class="primary" data-action="new-board">＋ Create board</button>')+'</div>')+'</section>'+dashboardBoardResults(visibleBoards)+(state.roleVerified===true?`
  <div class="section-header overview-section-heading overview-essentials-heading overview-entrance">
   <div class="overview-heading-copy"><span class="overview-section-eyebrow">FOUNDATION</span><h2 class="section-title">Workspace essentials</h2></div>
  </div>
@@ -1848,6 +1862,43 @@ function overview(){
   </div>
  </section>`:'')+`
  </div>`;
+}
+// ---- Dashboard (CP-SHELL-02): search, applications grid, all-board search results.
+function dashboardSearch(){
+ return `<section class="dash-search overview-entrance" role="search" aria-label="Dashboard search">
+  <label class="dash-search-field" for="dashboard-search"><span class="dash-search-icon" aria-hidden="true">`+overviewIcon('search')+`</span>
+   <span class="sr-only">Search apps and boards</span>
+   <input type="search" id="dashboard-search" data-dashboard-search placeholder="Search apps and boards…" autocomplete="off" enterkeyhint="go"/>
+   <kbd class="dash-search-key" aria-hidden="true">/</kbd></label>
+  <p class="dash-search-status" data-dashboard-status role="status" aria-live="polite"></p>
+ </section>`;
+}
+function dashboardApps(){
+ const apps=dashboardApplications();
+ if(!apps.length)return '';
+ return `<section class="dash-apps overview-entrance" aria-labelledby="dash-apps-title" data-dashboard-section="apps">
+  <div class="section-header overview-section-heading"><div class="overview-heading-copy"><span class="overview-section-eyebrow">WORKTRACER PORTAL</span>
+   <h2 id="dash-apps-title" class="section-title">Applications <span class="dash-count">`+apps.length+`</span></h2>
+   <p class="overview-board-count">Arrange this list with ⇅ next to WorkTracer Portal in the sidebar.</p></div></div>
+  <div class="dash-app-grid">`+apps.map((app,index)=>'<a class="dash-app dash-tone-'+(index%6)+'" href="'+e(app.href)+'" data-dashboard-item data-dashboard-text="'+e(app.label)+'">'+
+   '<span class="dash-app-icon" aria-hidden="true">'+(app.href==='#/order-intake'?oiIcon('clipboard-list',22):sidebarIcon(app.icon))+'</span>'+
+   '<span class="dash-app-name">'+e(app.label)+'</span><span class="dash-app-open" aria-hidden="true">'+overviewIcon('arrow')+'</span></a>').join('')+`</div>
+  <p class="dash-none" data-dashboard-none hidden>No applications match.</p>
+ </section>`;
+}
+function dashboardBoardResults(boards){
+ if(!boards.length)return '';
+ return `<section class="dash-board-results" data-dashboard-section="boards" aria-labelledby="dash-board-results-title" hidden>
+  <div class="section-header overview-section-heading"><div class="overview-heading-copy"><span class="overview-section-eyebrow">YOUR WORKSPACE</span>
+   <h2 id="dash-board-results-title" class="section-title">Boards</h2></div><a class="inline-link" href="#/boards"><span>View all boards</span>`+overviewIcon('arrow')+`</a></div>
+  <div class="dash-board-list">`+boards.map(board=>{
+   const title=String(board.name||'Untitled board');
+   return '<a class="dash-board-row" href="#/boards/'+e(board.id)+'" data-dashboard-item data-dashboard-text="'+e(title)+'" hidden>'+
+    '<span class="dash-board-initial" aria-hidden="true">'+e(title.slice(0,1).toUpperCase())+'</span>'+
+    '<span class="dash-board-name">'+e(title)+'</span><span class="dash-board-meta">'+e(Number(board.item_count)||0)+' items</span></a>';
+  }).join('')+`</div>
+  <p class="dash-none" data-dashboard-none hidden>No boards match.</p>
+ </section>`;
 }
 function boardsPage(){
  const items=cards().filter(b=>matchBoardSearch(b,state.boardSearch));
