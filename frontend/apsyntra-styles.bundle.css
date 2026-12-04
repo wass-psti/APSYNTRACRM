@@ -20278,6 +20278,81 @@ html[data-aps-monday-theme="dark"] .oi-progress li>span { background:var(--oi-ca
 html[data-aps-monday-theme="dark"] .oi-progress li.is-complete>span { background:var(--oi-purple); color:#171522; }
 html[data-aps-monday-theme="dark"] .oi-progress li.is-current>span { background:var(--oi-card); color:var(--oi-purple); }
 
+/* CP-OI-UI-01: screenshot-aligned presentation, scoped to Order Intake. */
+.oi-app { --oi-purple:#1452a3; --oi-purple-dark:#103b7b; --oi-ink:#111827; --oi-muted:#667085; --oi-border:#e0e4e8; --oi-soft:#eaf8f4; --oi-page:#f7f8fa; gap:18px; }
+.oi-tabs { width:fit-content; max-width:100%; padding:5px; gap:4px; border:1px solid var(--oi-border); border-radius:12px; background:var(--oi-card); box-shadow:0 1px 2px #10182812; }
+.oi-tabs a { gap:8px; border:0; border-radius:9px; padding:10px 13px; }
+.oi-tabs a[aria-current="page"] { box-shadow:0 0 0 1px var(--oi-border),0 1px 3px #10182814; color:var(--oi-purple); background:var(--oi-card); }
+.oi-header { background:#243244; color:#fff; border-radius:12px; padding:19px 20px; box-shadow:0 3px 8px #10182818; }
+.oi-brand { display:flex; align-items:center; gap:14px; }
+.oi-brand-icon { display:grid; place-items:center; color:#5ee5bf; background:#ffffff12; border:1px solid #ffffff15; border-radius:9px; width:43px; height:43px; font-size:28px; }
+.oi-header h1 { font-size:17px; color:#fff; }
+.oi-header p { color:#c1cad7; font-size:12px; }
+.oi-header-actions .primary,.oi-app .oi-apply-filters { background:#0caa78; border-color:#0caa78; color:#fff; }
+.oi-header-actions .secondary { color:#e5edf6; border-color:#ffffff30; background:transparent; }
+.oi-view-layout,.oi-view-content,.oi-view-filters { display:grid; gap:12px; min-width:0; align-content:start; }
+.oi-search-layout { grid-template-columns:minmax(220px,260px) minmax(0,1fr); align-items:start; }
+.oi-search-layout .oi-filter-main,.oi-search-layout .oi-advanced-filter-grid { display:grid; grid-template-columns:minmax(0,1fr); }
+.oi-search-layout .oi-filter-field { min-width:0; }
+.oi-metric-card { border-top:3px solid #3679ea; box-shadow:0 1px 2px #10182812; }
+.oi-metric-card:nth-child(2) { border-top-color:#10b981; }
+.oi-metric-card:nth-child(3) { border-top-color:#f59e0b; }
+.oi-metric-card:nth-child(4) { border-top-color:#8955e8; }
+.oi-metric-card>div { text-transform:uppercase; letter-spacing:.035em; font-size:10px; font-weight:700; }
+.oi-metric-card>strong { font-size:clamp(18px,2vw,25px); overflow-wrap:anywhere; }
+.oi-reference-dashboard-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.oi-account-panel,.oi-recent-activity { align-content:start; }
+.oi-donut { display:block; width:min(220px,100%); margin:5px auto; }
+.oi-chart-legend { display:flex; flex-wrap:wrap; justify-content:center; gap:8px 14px; padding:0; margin:0; list-style:none; font-size:12px; }
+.oi-chart-legend li { display:flex; align-items:center; gap:5px; }
+.oi-chart-legend svg { width:12px; height:12px; flex-shrink:0; }
+.oi-recent-activity ul { margin:0; padding:0; max-height:300px; overflow:auto; list-style:none; }
+.oi-recent-activity li { display:flex; justify-content:space-between; gap:10px; align-items:center; padding:12px 8px; border-bottom:1px solid var(--oi-border); font-size:12px; }
+.oi-recent-activity li small { display:block; color:var(--oi-muted); margin-top:3px; }
+.oi-recent-activity li>span { color:var(--oi-muted); }
+.oi-orders-table { min-width:1200px; }
+.oi-orders-table thead th { text-transform:uppercase; letter-spacing:.03em; border-bottom:1px solid #a6dfcf; }
+.oi-orders-table td { font-size:12px; padding:12px 8px; }
+.oi-client-cell { min-width:130px; }
+.oi-currency-pill { border:1px solid var(--oi-border); border-radius:12px; padding:2px 5px; color:var(--oi-purple); white-space:nowrap; }
+.oi-profit-cell { color:#08794e; font-weight:650; }
+.oi-status-pill { padding:3px 7px; font-weight:600; }
+.oi-status-pill i { display:none; }
+.oi-status-working-on-it { color:#34383d; background:#f0f1f2; }
+.oi-status-processed { color:#116a7c; background:#d5f7fa; }
+.oi-status-delivered { color:#137344; background:#d9f8e5; }
+.oi-status-collected { color:#2352a1; background:#e1edff; }
+.oi-workflow-board { grid-auto-columns:minmax(255px,285px); }
+.oi-workflow-stage { min-height:340px; }
+.oi-workflow-stage>header { padding:10px; background:var(--oi-page); border-left:3px solid #0db9c9; border-bottom:0; border-radius:8px; }
+.oi-workflow-lane { padding:0; background:transparent; min-height:150px; }
+.oi-workflow-lane>header { padding:0 4px; color:var(--oi-muted); }
+.oi-workflow-card { border-radius:13px; box-shadow:0 1px 2px #10182812; padding:12px; }
+.oi-card-finance { display:grid; grid-template-columns:1fr auto; gap:8px; font-size:12px; align-items:center; border-top:1px solid var(--oi-border); border-bottom:1px solid var(--oi-border); padding:9px 0; }
+.oi-card-finance span { color:var(--oi-muted); }
+.oi-card-meta { flex-direction:column; align-items:flex-start; }
+.oi-empty-lane { border:1px dashed #65d7ba; border-radius:8px; background:var(--oi-soft); min-height:145px; align-content:center; }
+.oi-empty-lane>span { display:grid; place-items:center; border:1px dashed #61c9ad; border-radius:50%; width:36px; height:36px; color:#0a966c; font-size:21px; }
+.oi-editor-modal { width:min(980px,96vw); max-width:96vw; --oi-border:#dce3e8; --oi-card:#fff; --oi-ink:#111827; --oi-soft:#ebfaf4; --oi-purple:#0d9d75; }
+.oi-editor-section { gap:14px; padding-bottom:16px; border-bottom:1px solid var(--oi-border); }
+.oi-editor-section>h3,.oi-confirmation-heading { border-bottom:0; border-left:4px solid #10b981; padding:3px 10px; margin:0; }
+.oi-editor-preview { background:var(--oi-soft); border:1px solid #aee5d1; }
+.oi-confirmation-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.oi-confirmation-form>p,.oi-confirmation-summary,.oi-confirmation-heading,.oi-confirmation-form>[data-oi-confirmation-items],.oi-confirmation-form>label:has(textarea) { grid-column:1/-1; }
+.oi-confirmation-summary { border-radius:12px; padding:20px; background:#243244; color:white; }
+.oi-confirmation-summary h3 { color:white; margin:0 0 12px; }
+.oi-confirmation-summary p { color:#cbd5e1; margin-top:12px; }
+.oi-confirmation-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.oi-confirmation-metrics>div { display:grid; gap:6px; padding:12px; border-radius:8px; background:#ffffff0d; border:1px solid #ffffff18; }
+.oi-confirmation-metrics small { color:#cbd5e1; text-transform:uppercase; font-size:10px; }
+.oi-confirmation-item { display:grid; grid-template-columns:minmax(140px,2fr) repeat(3,minmax(70px,1fr)) auto; align-items:end; gap:8px; border:1px solid var(--oi-border); border-radius:10px; padding:12px; margin:0 0 10px; min-width:0; }
+.oi-confirmation-item label,.oi-confirmation-item input { min-width:0; }
+html[data-aps-monday-theme="dark"] .oi-app { --oi-purple:#a9c9ff; --oi-soft:#203d36; }
+html[data-aps-monday-theme="dark"] .oi-profit-cell { color:#73dfb7; }
+html[data-aps-monday-theme="dark"] .oi-editor-modal { --oi-card:var(--crm-dark-surface,#242832); --oi-ink:var(--crm-dark-text,#edf0f7); --oi-border:var(--crm-dark-border,#495365); --oi-soft:#203d36; }
+@media(max-width:900px) { .oi-search-layout,.oi-reference-dashboard-grid { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:600px) { .oi-confirmation-form,.oi-confirmation-item { grid-template-columns:minmax(0,1fr); } .oi-tabs { width:100%; } }
+
 /* frontend/tradelink-reference-ui.css */
 /* CP-TL-03D — Reference-led TradeLink surface, scoped to its portal only.
    Visual authority: user's 2026-11-06 source screenshots (six document modules).

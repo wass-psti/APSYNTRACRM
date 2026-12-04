@@ -69,27 +69,15 @@ export function renderSalesDashboard(rows,{recentOrders='',complete=false}={}){
  return '<section class="oi-sales-dashboard" aria-label="Order Intake overview">'+
  (!complete?'<p class="oi-dashboard-coverage" role="status">Overview figures are provisional until every page is retrieved. Current totals cover the loaded records only.</p>':'<p class="oi-dashboard-coverage">All available registry pages retrieved. Refresh to check for newer records.</p>')+
  '<div class="oi-metrics">'+metric('Total orders',p.total,p.native+' CRM · '+p.legacy+' historical','▱')+
- metric('Order value',metricFinance(p.finance,'amount'),'Native PO value by currency','
- '<div class="oi-overview-grid">'+
- financeTable(p.finance,'native')+
- '<section class="oi-panel oi-breakdown"><header><div><h2>Breakdown</h2><p>Orders by current record attributes</p></div></header>'+
- distribution('Account distribution by manager',p.managers)+distribution('Company',p.companies)+distribution('Industry',p.industries)+distribution('Monthly orders',p.months)+'</section>'+
- '</div>'+
- (p.finance.some(group=>group.basis==='historical')?'<details class="oi-history-finance"><summary>Historical source financial figures</summary>'+financeTable(p.finance,'historical')+'</details>':'')+
- '<div class="oi-dashboard-footnote">Gross profit is the VAT-exclusive PO amount less procurement expenses. Amounts are grouped by their original currency; no currency conversion is applied. Unknown values are not treated as zero. '+p.unknownCurrency+' unknown currency · '+p.unknownReceived+' unknown received date · '+p.unknownStatus+' unknown status.</div></section>';
-}
-)+
+ metric('Order value',metricFinance(p.finance,'amount'),'Native PO value by currency','$')+
  metric('Expenses',metricFinance(p.finance,'expenses'),'Known native procurement costs','▣')+
  metric('Active pipeline',p.open,'In progress','⌁')+'</div>'+
  '<div class="oi-reference-dashboard-grid">'+accountDistribution(p.managers)+recentActivity(rows)+'</div>'+
  '<section class="oi-panel oi-recent-orders"><header class="oi-section-heading"><div><h2>Recent Orders</h2><p>Latest received orders in the current filter</p></div><a href="#/order-intake/all-orders">View all orders →</a></header>'+recentOrders+'</section>'+
  pipeline(rows,p.statuses)+
- '<div class="oi-overview-grid">'+
- financeTable(p.finance,'native')+
+ '<div class="oi-overview-grid">'+financeTable(p.finance,'native')+
  '<section class="oi-panel oi-breakdown"><header><div><h2>Breakdown</h2><p>Orders by current record attributes</p></div></header>'+
- distribution('Account distribution by manager',p.managers)+distribution('Company',p.companies)+distribution('Industry',p.industries)+distribution('Monthly orders',p.months)+'</section>'+
- '</div>'+
- '<section class="oi-panel oi-recent-orders"><header class="oi-section-heading"><div><h2>Recent orders</h2><p>Latest received orders in the current filter</p></div><a href="#/order-intake/all-orders">View all orders →</a></header>'+recentOrders+'</section>'+
+ distribution('Account distribution by manager',p.managers)+distribution('Company',p.companies)+distribution('Industry',p.industries)+distribution('Monthly orders',p.months)+'</section></div>'+
  (p.finance.some(group=>group.basis==='historical')?'<details class="oi-history-finance"><summary>Historical source financial figures</summary>'+financeTable(p.finance,'historical')+'</details>':'')+
  '<div class="oi-dashboard-footnote">Gross profit is the VAT-exclusive PO amount less procurement expenses. Amounts are grouped by their original currency; no currency conversion is applied. Unknown values are not treated as zero. '+p.unknownCurrency+' unknown currency · '+p.unknownReceived+' unknown received date · '+p.unknownStatus+' unknown status.</div></section>';
 }

@@ -1,0 +1,32 @@
+name: Order Intake reference frontend regression
+on:
+  pull_request:
+    paths:
+      - 'frontend/order-intake-*.js'
+      - 'frontend/order-intake-application.css'
+      - 'frontend/tests/order-intake-*.test.mjs'
+      - '.github/workflows/cp-oi-ui-01.yml'
+permissions:
+  contents: read
+jobs:
+  order-intake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Check Order Intake JavaScript syntax
+        run: |
+          for source in frontend/order-intake-*.js; do node --check "$source" || exit 1; done
+      - name: Install locked dependencies and build PDF engine
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build:frt-pdf-engine
+      - name: Run Order Intake regression suite
+        run: node --test frontend/tests/order-intake-*.test.mjs
+      - name: Verify CSS delivery bundle
+        run: node scripts/build-priority5-styles.mjs --check
