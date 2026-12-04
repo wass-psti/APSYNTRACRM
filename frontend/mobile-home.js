@@ -4,10 +4,12 @@
  * workspace-scoped boards, permissions, session state, and application content.
  * No sample users, synthetic activity, API calls, or navigation remapping.
  */
-import {oiIcon} from './order-intake-icons.js';
 const root = document.getElementById('app');
 const HOME = '#/overview';
+// Order Intake uses the same pinned Lucide 0.456.0 clipboard-list geometry as its sidebar.
+// License notice and source attribution: order-intake-icons.js (ISC).
 const glyphs = Object.freeze({
+  'order-intake': "<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\" /> <path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\" /> <path d=\"M12 11h4\" /> <path d=\"M12 16h4\" /> <path d=\"M8 11h.01\" /> <path d=\"M8 16h.01\" />",
   home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V10Z"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   search: '<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>',
@@ -87,7 +89,7 @@ function iconFor(item) {
   if (/fund|finance|ticket|trade/i.test(item.label)) return 'briefcase';
   return 'grid';
 }
-const itemIcon=(item,size)=>item.href==='#/order-intake'?oiIcon('clipboard-list',size):svg(iconFor(item),size);
+const itemIcon=(item,size)=>svg(item.href==='#/order-intake'?'order-intake':iconFor(item),size);
 function itemCard(item, index) {
   const fav = favorites.has(item.href);
   return '<article class="apsm-card apsm-tone-' + index % 6 + '" data-apsm-filter-name="' +
