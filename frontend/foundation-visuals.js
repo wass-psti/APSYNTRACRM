@@ -1,10 +1,10 @@
 /**
-import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
  * CP-FOUNDATION-VIS01 — presentation-only foundation icon and motion helpers.
  * No permissions, backend calls, timers, CSSOM injection, telemetry or GPU loop.
  *
  * @typedef {'refresh'|'grid'|'missing'|'warning'|'layers'|'shield'|'check'|'database'|'play'} FoundationIcon
  */
+import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
 const iconNames=Object.freeze({
  refresh:'refresh',
  grid:'grid',
