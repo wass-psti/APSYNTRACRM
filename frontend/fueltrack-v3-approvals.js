@@ -1,10 +1,11 @@
+import {lucideIconMarkup} from './lucide-icon-system.js?v=cp-crm-icon-01';
+
 /** FuelTrack+ Approvals — verified queue presentation.
  * The signed snapshot and decision handlers remain the only source of approval state and writes.
  */
-import {lucideIconMarkup} from './lucide-icon-system.js?v=cp-crm-icon-01';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const metric=(value,label,icon,tone)=>'<article class="ft3-approval-metric ft3-approval-metric-'+tone+'">'+
- '<span class="ft3-approval-metric-icon" aria-hidden="true">'+lucideIconMarkup(icon,{className:'ft3-approval-metric-svg',size:18})+'</span>'+
+ '<span class="ft3-approval-metric-icon" aria-hidden="true"'+lucideIconMarkup(icon,{size:18})+'</span>'+
  '<div><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong></div></article>';
 const approvalDate=value=>new Intl.DateTimeFormat('en-PH',{
  month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',
@@ -47,14 +48,14 @@ const approvalCard=(r,index,actionEnabled)=>{
    '<small id="'+esc(reasonId)+'-hint">Up to 1,000 characters. Required before rejecting.</small></label>'+
    '<div class="ft3-approval-buttons">'+
    '<button class="ft3-approval-accept" type="button" data-action="ft3-approve" data-id="'+esc(r.id)+'">'+
-   '<span aria-hidden="true">'+lucideIconMarkup('check',{size:16})+'</span> Approve request</button>'+
+   ' +lucideIconMarkup('check',{size:16})+' Approve request</button>'+
    '<button class="ft3-approval-reject" type="button" data-action="ft3-reject" data-id="'+esc(r.id)+'">'+
-   '<span aria-hidden="true">'+lucideIconMarkup('x',{size:16})+'</span> Reject request</button></div></div></div>':
+   ' +lucideIconMarkup('x',{size:16})+' Reject request</button></div></div></div>':
    '<p class="ft3-approval-readonly" role="note">Decision actions are unavailable for this request.</p>')+
   '</article></li>';
 };
 const blocked='<div class="ft3-approval-unavailable" role="status">'+
- '<span class="ft3-approval-unavailable-icon" aria-hidden="true">'+lucideIconMarkup('clock',{size:22})+'</span>'+
+ '<span class="ft3-approval-unavailable-icon" aria-hidden="true">'+lucideIconMarkup('clock',{size:20})+'</span>'+
  '<div><span class="ft3-approval-eyebrow">SIGNED DATA NOT VERIFIED</span>'+
  '<h3>Approval queue unavailable</h3>'+
  '<p>Approval statistics and pending requests are unavailable until the signed FuelTrack approval service is connected. No decision or delegation was attempted.</p></div></div>';
@@ -109,15 +110,15 @@ export function renderFuelTrackApprovals({snapshot=null,boardId=null,workspaceId
  '<p>Review submitted fuel requests and record decisions through the existing approval workflow.</p>'+
  '<span class="ft3-approvals-pending-summary">'+(model?esc(model.pendingCount)+' pending review':'Pending review unavailable')+'</span>'+
  '</div><div class="ft3-approvals-actions">'+
- '<button type="button" data-action="refresh-board"><span aria-hidden="true">'+lucideIconMarkup('refresh-cw',{size:16})+'</span> Refresh queue</button></div></header>'+
+ '<button type="button" data-action="refresh-board">'+lucideIconMarkup('refresh-cw',{size:16})+' Refresh queue</button></div></header>'+
  '<div class="ft3-approvals-metrics" aria-label="Verified approval statistics">'+
- metric(model?model.approvedToday:'—' ,'Approved today','check','approved')+
- metric(model?model.rejectedToday:'—' ,'Rejected today','x','rejected')+
- metric(model?model.decisionsToday:'—' ,'Decisions today','arrow-up-right','decisions')+
- metric(rate ,'Approval rate','clock','rate')+'</div>'+
+ metric(model?model.approvedToday:'—','Approved today','check','approved')+
+ metric(model?model.rejectedToday:'—','Rejected today','x','rejected')+
+ metric(model?model.decisionsToday:'—','Decisions today','arrow-up-right','decisions')+
+ metric(rate,'Approval rate','clock','rate')+'</div>'+
  '<div class="ft3-approvals-sort" aria-label="Queue ordering"><span>Queue order</span><span>Newest submissions first</span></div>'+
  (model?(model.pendingCount===0?
-  '<div class="ft3-approvals-empty"><span class="ft3-approvals-empty-icon" aria-hidden="true">'+lucideIconMarkup('check',{size:24})+'</span>'+
+  '<div class="ft3-approvals-empty"><span class="ft3-approvals-empty-icon" aria-hidden="true">'+lucideIconMarkup('check',{size:22})+'</span>'+
   '<span class="ft3-approval-eyebrow">QUEUE STATUS</span><h3>All clear!</h3>'+
   '<p>No pending requests to review. New submissions will appear here.</p></div>':
   '<div class="ft3-approvals-queue" role="region" aria-label="Pending approval requests">'+

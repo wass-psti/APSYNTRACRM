@@ -1,4 +1,5 @@
 import {lucideIconMarkup} from './lucide-icon-system.js?v=cp-crm-icon-01';
+
 /** CP-FT3-03 — FuelTrack+ v3 All Requests, signed-board read model.
  * Reference layout only: no requestor, vehicle, refueling approvals, or trip
  * data may be inferred from a row title or a pump reference.
@@ -162,7 +163,7 @@ export function fuelTrackRequestsModel(detail,filters={},now=new Date()){
  };
 }
 function stat(label,value,detail,icon){
- return '<article class="ft3-request-stat"><span class="ft3-request-stat-icon" aria-hidden="true">'+lucideIconMarkup(icon,{className:'ft3-request-stat-svg',size:18})+
+ return '<article class="ft3-request-stat"><span class="ft3-request-stat-icon" aria-hidden="true"'+lucideIconMarkup(icon,{size:18})+
   '</span><div><strong>'+esc(value)+'</strong><small>'+esc(label)+'</small>'+
   '<span class="ft3-request-stat-detail">'+esc(detail)+'</span></div></article>';
 }
@@ -188,14 +189,14 @@ function rowMarkup(row,expanded){
  const open=expanded===row.id;
  return '<tr class="ft3-request-row" data-action="ft3-request-expand" data-id="'+esc(row.id)+'"><td><button type="button" class="ft3-request-expand" data-action="ft3-request-expand" data-id="'+esc(row.id)+
   '" aria-label="'+(open?'Collapse':'Expand')+' request '+esc(row.title)+'" aria-expanded="'+open+'">'+
-  '<span class="ft3-request-person">'+lucideIconMarkup('user-round',{size:16})+'</span><span class="ft3-request-heading">'+esc(row.title)+
+  '<span class="ft3-request-person">'+lucideIconMarkup('user-round',{size:18})+'</span><span class="ft3-request-heading">'+esc(row.title)+
   '<small>'+esc(row.reference||'Fuel event reference unavailable')+'</small></span></button></td>'+
   '<td>'+esc(row.pump||'—')+'</td><td><span class="ft3-request-type">Fuel event</span></td>'+
   '<td><span class="ft3-status-pill ft3-status-'+row.category+'">'+esc(row.status)+'</span></td>'+
   '<td>—</td><td>'+esc(row.date?dateFmt.format(new Date(row.date+'T00:00:00Z')):'—')+'</td>'+
   '<td><button type="button" class="ft3-request-chevron" data-action="ft3-request-expand" data-id="'+esc(row.id)+
   '" aria-label="'+(open?'Collapse':'Expand')+' request details" aria-expanded="'+open+'">'+
-  (open?lucideIconMarkup('chevron-up',{size:14}):lucideIconMarkup('chevron-down',{size:14}))+'</button></td></tr>'+(open?expandedRow(row):'');
+  lucideIconMarkup(open?'chevron-up':'chevron-down',{size:14})+'</button></td></tr>'+(open?expandedRow(row):'');
 }
 export function fuelTrackRequestsSummary(model){
  if(!model)return '';
@@ -224,7 +225,7 @@ export function renderFuelTrackRequests({detail,filters={}}={}){
   '<div class="ft3-request-stats">'+
   stat('Today',model.today,'Submitted today','clipboard-list')+
   stat('This Week',model.week,'Submitted this week','arrow-up-right')+
-  stat('Completion',model.completion+'%','Done / all requests','circle-check')+
+  stat('Completion',model.completion+'%','Done / all requests','badge-check')+
   stat('Processed',model.processedPercent+'%','Done + approved + rejected','clock')+'</div>'+
   '<div class="ft3-request-filters" aria-label="Status filters">'+STATUS_LABELS.map(chip).join('')+'</div>'+
   '<div class="ft3-request-controls">'+
@@ -233,7 +234,7 @@ export function renderFuelTrackRequests({detail,filters={}}={}){
   '<label for="ft3-request-from">Event date from</label><input id="ft3-request-from" type="date" value="'+esc(f.from)+'"/>'+
   '<label for="ft3-request-to">Event date to</label><input id="ft3-request-to" type="date" value="'+esc(f.to)+'"/>'+
   '<button type="button" class="ft3-soft-action" data-action="ft3-request-sort" aria-label="Sort requests '+(f.sort==='newest'?'oldest first':'newest first')+'">'+
-  (f.sort==='newest'?lucideIconMarkup('arrow-down',{size:14})+' Newest first':lucideIconMarkup('arrow-up',{size:14})+' Oldest first')+'</button>'+
+  (lucideIconMarkup(f.sort==='newest'?'arrow-down':'arrow-up',{size:14})+(f.sort==='newest'?' Newest first':' Oldest first'))+'</button>'+
   '<button type="button" class="ft3-soft-action" data-action="ft3-request-clear">Clear filters</button></div>'+
   '<div class="ft3-request-quick-dates" aria-label="Quick event date ranges">'+
   [['today','Today'],['week','This Week'],['month','This Month'],['last-month','Last Month']].map(([key,label])=>
