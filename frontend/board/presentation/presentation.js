@@ -111,7 +111,7 @@ export function boardTable({columns=[],rows=[],empty='No persisted records',layo
 /** Toolbar Hide is visibility-only; column management stays in the header context menu. */
 export function boardColumnMenu(columns,layout){
  const pref=normalizeLayout(layout||{},[],columns.map(c=>c.key));
- return '<details class="board-column-menu board-hide-columns"><summary aria-label="Hide or show columns">◉ Hide</summary>'+
+ return '<details class="board-column-menu board-hide-columns"><summary aria-label="Hide or show columns">'+lucideSvgMarkup('eye-off',{size:14})+' Hide</summary>'+
   '<div class="board-column-menu-content" role="group" aria-label="Column visibility">'+
   '<div class="board-hide-columns-title"><strong>Hide columns</strong><span>Personal board view</span></div>'+
   '<label class="sr-only" for="board-hide-search">Find a column</label>'+
