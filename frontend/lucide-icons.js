@@ -112,7 +112,9 @@ const shapes=Object.freeze({
   "play": [["path", {d:"m8 5 12 7-12 7V5Z"}]],
   "external-link": [["path", {d:"M15 3h6v6"}], ["path", {d:"M10 14 21 3"}], ["path", {d:"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"}]],
   "minus-circle": [["circle", {cx:12,cy:12,r:10}], ["path", {d:"M8 12h8"}]],
-  "plus-circle": [["circle", {cx:12,cy:12,r:10}], ["path", {d:"M12 8v8M8 12h8"}]]
+  "plus-circle": [["circle", {cx:12,cy:12,r:10}], ["path", {d:"M12 8v8M8 12h8"}]],
+  "sun": [["circle", {cx:12,cy:12,r:4}], ["path", {d:"M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"}]],
+  "moon": [["path", {d:"M20.5 14.4A8.5 8.5 0 0 1 9.6 3.5 8.5 8.5 0 1 0 20.5 14.4Z"}]]
 });
 
 
