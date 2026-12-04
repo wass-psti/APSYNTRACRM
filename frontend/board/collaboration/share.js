@@ -89,7 +89,7 @@ export function renderBoardSharePreview({board,moduleKey=null,workspaceId,manage
     '</header>'+
     '<div class="board-share-stage-section">'+
       '<div class="board-share-stage-row">'+
-        '<div class="board-share-stage-icon" aria-hidden="true">♧</div>'+
+        '<div class="board-share-stage-icon" aria-hidden="true">'+lucideSvgMarkup('shield-check',{size:20})+'</div>'+
         '<div class="board-share-stage-copy"><strong>Board privacy</strong>'+
           '<p>'+escapeHtml(description)+'</p></div>'+
         '<span class="board-share-stage-pill" aria-label="Sharing policy status">'+escapeHtml(status)+'</span>'+
@@ -113,7 +113,7 @@ export function renderBoardSharePreview({board,moduleKey=null,workspaceId,manage
     '</div>'+
     '<div class="board-share-stage-section">'+
       '<div class="board-share-stage-row">'+
-        '<div class="board-share-stage-icon" aria-hidden="true">✉</div>'+
+        '<div class="board-share-stage-icon" aria-hidden="true">'+lucideSvgMarkup('mail',{size:20})+'</div>'+
         '<div class="board-share-stage-copy"><strong>Invite someone new</strong>'+
           '<p>A workspace owner can invite an email. After verification and acceptance, the person can be added to a board.</p></div>'+
       '</div>'+
@@ -123,7 +123,7 @@ export function renderBoardSharePreview({board,moduleKey=null,workspaceId,manage
     (moduleKey&&manage?
       '<div class="board-share-stage-section">'+
         '<div class="board-share-stage-row">'+
-          '<div class="board-share-stage-icon" aria-hidden="true">♛</div>'+
+          '<div class="board-share-stage-icon" aria-hidden="true">'+lucideSvgMarkup('crown',{size:20})+'</div>'+
           '<div class="board-share-stage-copy"><strong>Application ownership</strong>'+
             '<p>Transfer requires the current authorized owner or an approved IT Admin, with a signed module-specific role check.</p></div>'+
         '</div>'+
