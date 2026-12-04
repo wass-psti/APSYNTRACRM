@@ -21,7 +21,9 @@ test('sidebar exposes accessible reversible icon rail and no navigation routes r
  assert.match(nav,/state\.roleVerified===true/);
  assert.match(nav,/Account<\/div>/);
  assert.match(nav,/renderWorkspaceSwitcher\(/);
- assert.match(app,/renderWorkspaceInviteLaunch\(\{id:state\.context\?\.workspace_id,name:workspaceName\(\)\},\{placement:'topbar'\}\)/);
+ // CP-SHELL-01: the top-bar Invite members launch is removed for now (owner decision).
+ assert.doesNotMatch(app,/renderWorkspaceInviteLaunch\([\s\S]{0,160}?placement:'topbar'/);
+ assert.doesNotMatch(app,/class="secondary topbar-signout"/);
  assert.match(app,/case 'logout':/);
 });
 test('presentation controls change only session-local layout, not authorization or persisted access',()=>{

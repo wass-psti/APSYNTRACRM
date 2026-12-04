@@ -1,0 +1,146 @@
+/**
+ * CP-SHELL-01 browser acceptance: sidebar app+board search, app reordering
+ * (buttons, drag, persistence across re-render, reset), uniform top-bar
+ * controls, and the account menu (theme, Log Out, keyboard).
+ * Loads the real CSS bundle and monday-inspired-ui.js against shell markup
+ * that mirrors frontend/app.js sidebar()/topbar output.
+ */
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {extname,join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+
+const repo=fileURLToPath(new URL('..',import.meta.url));
+const shots=process.env.CP_SHELL_SHOTS||'';
+const types={'.js':'text/javascript','.css':'text/css','.webp':'image/webp','.html':'text/html'};
+const apps=[['#/time-tracker','TimeTracker'],['#/fund-tracker','Fund Tracker'],['#/fueltrack','FuelTrack+'],['#/tradelink','TradeLink'],['#/task-traceability','Task Traceability']];
+const link=(href,label,app)=>'<a class="nav-link" href="'+href+'" title="'+label+'" aria-label="'+label+'"'+(app?' data-global-search-application="true"':'')+'><span class="nav-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="8"/></svg></span><span class="nav-label">'+label+'</span></a>';
+const sidebar=()=>`<aside class="sidebar aps-sidebar" aria-label="Workspace sidebar" data-app-order-scope="user-1:ws-1">
+ <div class="sidebar-brand-wrap"><a href="#/overview" class="brand"><span class="brand-text">APSYNTRA <span>CRM</span></span></a></div>
+ <div class="workspace-switcher ws01-trigger-wrap"><button type="button" class="ws01-switcher-button" data-action="ws01-open"><span class="workspace-icon">W</span><span class="sidebar-workspace-copy"><span class="workspace-name">Work Management</span><span class="workspace-sub">Connected workspace</span></span></button></div>
+ <div class="sidebar-nav-scroll" id="sidebar-navigation-content">
+  <div class="side-section sidebar-nav-section">Workspace</div>
+  <nav class="nav-list" aria-label="Primary">${link('#/overview','Overview')}${link('#/boards','My boards')}
+   <div class="side-section sidebar-nav-section">WorkTracer Portal</div>${apps.map(([h,l])=>link(h,l,true)).join('')}
+   <div class="side-section sidebar-nav-section">Account</div>${link('#/settings','Settings')}</nav>
+  <div class="side-section sidebar-recent-heading">Boards <span class="sidebar-recent-count">2</span></div>
+  <nav class="nav-list sidebar-recent-list" aria-label="Boards"><a class="nav-link sidebar-recent-link" href="#/boards/1"><span class="nav-label">Fuel requests 2026</span></a><a class="nav-link sidebar-recent-link" href="#/boards/2"><span class="nav-label">Vendor onboarding</span></a></nav>
+ </div></aside>`;
+const page0=`<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><div id="app"><div class="shell">${sidebar()}<main class="main">
+<header class="topbar"><div class="breadcrumb"><span>Workspace</span><span>›</span><strong>TimeTracker</strong></div>
+<div class="top-actions"><button type="button" class="aps-global-search-trigger" data-global-search-open aria-label="Search APSYNTRA CRM"><span class="aps-global-search-trigger-icon" aria-hidden="true">⌕</span><span class="aps-global-search-trigger-label">Search</span><kbd data-global-search-key>Ctrl K</kbd></button><span class="top-pill"><span class="online-dot"></span> Secure session</span><button type="button" class="aps-sync" data-sync-state="synchronized"><span class="aps-sync-orbit" aria-hidden="true"></span><span class="aps-sync-caption">Live synced</span></button><a href="#/settings" class="avatar top-avatar" title="Account" aria-haspopup="menu" aria-expanded="false" data-account-menu-trigger data-account-name="Alex P. Señagan" data-account-email="alex@example.com" data-account-workspace="Work Management" data-account-teams="true"><span data-avatar-initials aria-hidden="true">AS</span><img data-avatar-current alt="" hidden /></a></div></header>
+<div class="main-content"><p>Content</p></div></main></div></div>
+<script>window.logouts=0;document.getElementById('app').addEventListener('click',e=>{if(e.target.closest('[data-action="logout"]'))window.logouts++;});</script>
+<script type="module" src="/frontend/monday-inspired-ui.js"></script></body></html>`;
+const server=createServer(async(req,res)=>{const path=decodeURIComponent(req.url.split('?')[0]);
+ if(path==='/'){res.setHeader('Content-Type','text/html');return res.end(page0);}
+ try{res.setHeader('Content-Type',types[extname(path)]||'application/octet-stream');res.end(await readFile(join(repo,path)));}catch{res.statusCode=404;res.end();}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+let browser;
+try{
+ browser=await chromium.launch({headless:true,chromiumSandbox:true,executablePath:chromium.executablePath()});
+ const page=await browser.newPage({viewport:{width:1440,height:900}});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('http://127.0.0.1:'+server.address().port+'/');
+ await page.waitForSelector('#aps-sidebar-board-search');
+ const order=()=>page.$$eval('.aps-sidebar nav[aria-label="Primary"] a[data-global-search-application]',links=>links.map(a=>a.getAttribute('href')));
+ const visible=()=>page.$$eval('.aps-sidebar a.nav-link',links=>links.filter(a=>a.offsetParent!==null).map(a=>a.querySelector('.nav-label').textContent));
+
+ // Top bar: one shape for every control; no Invite members / Sign out.
+ const shapes=await page.$$eval('.topbar :is(.top-actions > .aps-global-search-trigger,.top-actions > .top-pill,.top-actions > .aps-sync,.aps-monday-top-icon:not([hidden]))',els=>els.map(el=>{const cs=getComputedStyle(el);return Math.round(el.getBoundingClientRect().height)+'/'+cs.borderTopLeftRadius;}));
+ assert.ok(shapes.length>=4,'top-bar controls present');
+ assert.deepEqual([...new Set(shapes)],['36/10px'],'uniform top-bar controls: '+shapes.join(','));
+ assert.equal(await page.locator('.topbar :text("Invite members"), .topbar .topbar-signout').count(),0);
+ assert.equal(await page.locator('.aps-workspace-add-board').count(),0,'no + create button in the sidebar');
+ if(shots)await page.screenshot({path:shots+'/shell-light.png'});
+
+ // Sidebar search covers apps and boards.
+ const search=page.getByLabel('Search apps and boards');
+ await search.fill('time');
+ assert.deepEqual(await visible(),['TimeTracker']);
+ assert.equal(await page.locator('.aps-sidebar .side-section:has-text("Account")').isVisible(),false);
+ await search.fill('fuel');
+ assert.deepEqual(await visible(),['FuelTrack+','Fuel requests 2026']);
+ await search.fill('zzz');
+ assert.deepEqual(await visible(),[]);
+ assert.match(await page.locator('[data-sidebar-search-empty]').innerText(),/No apps or boards match/);
+ await search.fill('trade');await search.press('Enter');
+ assert.equal(await page.evaluate(()=>location.hash),'#/tradelink');
+ await search.press('Escape');
+ assert.equal(await search.inputValue(),'');
+ assert.equal((await visible()).length,10);
+
+ // Reorder with buttons, persist, survive a re-render, reset.
+ const defaults=await order();
+ await page.getByRole('button',{name:'Reorder apps'}).click();
+ assert.equal(await page.locator('[data-app-order-panel]').isVisible(),true);
+ await page.getByRole('button',{name:'Move Fund Tracker up'}).click();
+ assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-label')),'Move Fund Tracker up'.replace('up','down'),'focus stays on the moved item');
+ await page.getByRole('button',{name:'Move Task Traceability up'}).click();
+ if(shots)await page.screenshot({path:shots+'/shell-reorder.png'});
+ await page.getByRole('button',{name:'Done'}).click();
+ const saved=['#/fund-tracker','#/time-tracker','#/fueltrack','#/task-traceability','#/tradelink'];
+ assert.deepEqual(await order(),saved);
+ assert.deepEqual(JSON.parse(await page.evaluate(()=>localStorage.getItem('aps.sidebar.appOrder.v1:user-1:ws-1'))),saved);
+ // The host re-renders the sidebar in its default order; the preference is re-applied.
+ await page.evaluate(html=>{document.querySelector('.aps-sidebar').outerHTML=html;},sidebar());
+ await page.waitForFunction(()=>document.querySelector('.aps-sidebar nav[aria-label="Primary"] a[data-global-search-application]')?.getAttribute('href')==='#/fund-tracker');
+ assert.deepEqual(await order(),saved);
+ // Drag and drop inside the panel.
+ await page.getByRole('button',{name:'Reorder apps'}).click();
+ await page.locator('.aps-app-order-item[data-key="#/tradelink"]').dragTo(page.locator('.aps-app-order-item[data-key="#/fund-tracker"]'),{targetPosition:{x:20,y:4}});
+ await page.getByRole('button',{name:'Done'}).click();
+ assert.equal((await order())[0],'#/tradelink','drag moved TradeLink to the top');
+ // Cancel keeps the saved order; Reset restores the default.
+ await page.getByRole('button',{name:'Reorder apps'}).click();
+ await page.getByRole('button',{name:'Move TradeLink down'}).click();
+ await page.keyboard.press('Escape');
+ assert.equal((await order())[0],'#/tradelink');
+ await page.getByRole('button',{name:'Reorder apps'}).click();
+ await page.getByRole('button',{name:'Reset'}).click();
+ assert.deepEqual(await order(),defaults);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('aps.sidebar.appOrder.v1:user-1:ws-1')),null);
+
+ // Account menu.
+ const avatar=page.locator('[data-account-menu-trigger]');
+ await avatar.click();
+ const menu=page.locator('[data-account-menu]');
+ assert.equal(await menu.isVisible(),true);
+ assert.equal(await avatar.getAttribute('aria-expanded'),'true');
+ assert.match(await menu.innerText(),/Alex P\. Señagan[\s\S]*alex@example\.com[\s\S]*Work Management[\s\S]*My profile and settings[\s\S]*Teams[\s\S]*Light[\s\S]*Dark[\s\S]*Log Out/);
+ assert.equal(await page.evaluate(()=>document.activeElement?.textContent.trim()),'My profile and settings');
+ await page.keyboard.press('ArrowDown');
+ assert.equal(await page.evaluate(()=>document.activeElement?.textContent.trim()),'Teams');
+ if(shots)await page.screenshot({path:shots+'/shell-menu-light.png'});
+ await page.getByRole('menuitemradio',{name:'Dark'}).click();
+ assert.equal(await page.evaluate(()=>document.documentElement.dataset.apsMondayTheme),'dark');
+ assert.equal(await page.getByRole('menuitemradio',{name:'Dark'}).getAttribute('aria-checked'),'true');
+ await page.waitForTimeout(800); // theme colours animate
+ if(shots)await page.screenshot({path:shots+'/shell-menu-dark.png'});
+ await page.keyboard.press('Escape');
+ assert.equal(await menu.count(),0);
+ assert.equal(await page.evaluate(()=>document.activeElement?.hasAttribute('data-account-menu-trigger')),true);
+ assert.deepEqual([...new Set(await page.$$eval('.topbar :is(.top-actions > .aps-global-search-trigger,.top-actions > .top-pill,.top-actions > .aps-sync,.aps-monday-top-icon:not([hidden]))',els=>els.map(el=>Math.round(el.getBoundingClientRect().height)+'/'+getComputedStyle(el).borderTopLeftRadius)))],['36/10px'],'dark top bar keeps one shape');
+ await page.waitForTimeout(800); // theme colours animate
+ if(shots)await page.screenshot({path:shots+'/shell-dark.png'});
+ await avatar.click();
+ await page.mouse.click(700,500);
+ assert.equal(await menu.count(),0,'outside click closes');
+ await avatar.click();
+ await page.getByRole('menuitem',{name:'Log Out'}).click();
+ assert.equal(await page.evaluate(()=>window.logouts),1,'Log Out reuses the existing logout action');
+ await page.waitForFunction(()=>!document.querySelector('[data-account-menu]'));
+ await page.evaluate(()=>{localStorage.removeItem('apsyntra.monday-ui-theme');document.documentElement.dataset.apsMondayTheme='light';});
+
+ // Mobile: menu stays on screen, no horizontal overflow.
+ await page.setViewportSize({width:390,height:844});
+ await avatar.click();
+ const box=await menu.boundingBox();
+ assert.ok(box&&box.x>=0&&box.x+box.width<=390,'menu fits on a phone');
+ assert.deepEqual(errors,[]);
+ console.log('PASS: uniform top bar, no invite/sign-out/+ create, app+board search (Enter, Escape, empty state), reorder by buttons and drag with persistence, re-render and reset, account menu with theme, keyboard and Log Out, mobile fit');
+}finally{
+ try{await browser?.close();}finally{await new Promise(r=>server.close(r));}
+}
