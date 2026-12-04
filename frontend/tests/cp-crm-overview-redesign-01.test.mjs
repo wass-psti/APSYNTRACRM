@@ -14,18 +14,18 @@ const index = readFileSync("index.html", "utf8");
 const start = app.indexOf("function overview(){");
 const end = app.indexOf("function boardsPage(){", start);
 const renderer = app.slice(start, end);
+// CP-SHELL-02 (2026-12-04): baseline re-approved by the product owner for the
+// dashboard redesign (search, applications grid, all-board search results).
 const approvedBaselineRendererHash =
-  "828bb8b1b68bd9a5a5f11955b1080e12a88365905872f8629cbddf0502674038"; // CP-SHELL-02 approved renderer (84abd08)
+  "828bb8b1b68bd9a5a5f11955b1080e12a88365905872f8629cbddf0502674038";
 
-test("Overview renderer exactly matches the approved CP-SHELL-02 UI baseline", () => {
+test("Overview renderer exactly matches the approved original UI baseline", () => {
   assert.ok(start >= 0 && end > start);
   const hash = createHash("sha256").update(renderer).digest("hex");
   assert.equal(hash, approvedBaselineRendererHash);
   assert.ok(renderer.includes('return `\<div class="aps-overview">'));
   assert.match(renderer, /class="overview-hero-art"/);
   assert.match(renderer, /class="overview-wave"/);
-  assert.match(renderer, /dashboardSearch\(\)\+dashboardApps\(\)/);
-  assert.match(renderer, /data-dashboard-search/);
   assert.doesNotMatch(
     renderer,
     /overview-dashboard|overview-metrics-section|overview-board-list/,

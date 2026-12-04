@@ -60,7 +60,13 @@ test('route, logout, Escape and shell re-render maintain layout lifecycle',()=>{
  assert.match(app,/sidebarMobileOpen=false;sidebarManualCollapsed=false/);
  assert.match(app,/window\.addEventListener\('resize',syncSidebarLayout\)/);
  assert.match(app,/event\.key==='Escape'&&sidebarMobileOpen/);
- assert.match(app,/syncSidebarLayout\(\);\s*const previousRoute=shellRoute/);
+ const shellRender=app.match(/^function shell\(body\)\{[\s\S]*?^\}/m)?.[0];
+ assert.ok(shellRender,'shell render function exists');
+ const renderComplete=shellRender.indexOf("const shellElement=root.querySelector(':scope > .shell')");
+ const sync=shellRender.indexOf('syncSidebarLayout();',renderComplete);
+ const routeUpdate=shellRender.indexOf('shellRoute=route;');
+ assert.ok(renderComplete>=0&&renderComplete<sync&&sync<routeUpdate,
+  'each shell render syncs sidebar layout before recording the route');
  const shellDom=readFileSync('frontend/application-shell-dom.js','utf8');
  assert.match(app,/updateExistingApplicationShell\(\{/);
  assert.match(shellDom,/renderedSidebarSignature !== sidebarSignature/);
