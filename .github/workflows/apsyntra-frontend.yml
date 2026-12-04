@@ -195,6 +195,7 @@ jobs:
           CHROME_BIN="$BROWSER" node scripts/cp-intracom-ui-03a-worker-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp-intracom-ui-04a-worker-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/verify-cloudflare-responsive-browser.mjs "$base"
+          CHROME_BIN="$BROWSER" node scripts/cp02-workspace-application-routing-browser.mjs
       # Production delivery runs below in this same validated main-branch job.
       # See docs/CP-CRM-MANUAL-WRANGLER-DEPLOYMENT.md.
       - name: Check shipped JavaScript syntax
@@ -219,6 +220,7 @@ jobs:
           node --check frontend/fueltrans/station-import-plan09.js
           node --check scripts/cp-ft-ui09-station-import-dry-run.mjs
           node --check scripts/cp-ft-ui09-browser.mjs
+          node --check scripts/cp02-workspace-application-routing-browser.mjs
       - name: Check main HTML entry point
         run: |
           test -f index.html
