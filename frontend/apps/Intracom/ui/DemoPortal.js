@@ -108,7 +108,7 @@ function FormattedText({ value }) {
     }
     return part;
   });
-  return h("span", { className: "ic-rich-text" }, ...parts);
+  return h("span", { className: "ic-rich-text ic-formatted" }, ...parts);
 }
 
 function Field({ id, name, label, value = "", type = "text", required = false, hint = "", placeholder = "", onChange }) {
@@ -213,7 +213,7 @@ function ThreadCard({ thread, actor, query = "", onOpen, asOf = new Date() }) {
   const owner = personName(thread.owner);
   return h(
     "article",
-    { className: "ic-thread-card" },
+    { className: "ic-thread ic-thread-card" },
     h(
       "div",
       { className: "ic-thread-card__main" },
@@ -230,6 +230,7 @@ function ThreadCard({ thread, actor, query = "", onOpen, asOf = new Date() }) {
         {
           variant: "ghost",
           className: "ic-thread-card__title",
+          "aria-label": thread.reference + " · " + thread.title,
           onClick: () => onOpen(thread.id),
         },
         thread.title,
@@ -253,6 +254,7 @@ function ThreadCard({ thread, actor, query = "", onOpen, asOf = new Date() }) {
                   key: match.label + index,
                   type: "button",
                   className: "ic-search-excerpt",
+                  "aria-label": "Open matching " + match.label.toLowerCase(),
                   onClick: () => onOpen(thread.id, match.target || ""),
                 },
                 h("strong", null, match.label + ": "),
@@ -327,6 +329,7 @@ function MetricCard({ label, value, tone = "neutral", onClick }) {
     {
       type: "button",
       className: "ic-metric-card",
+      "aria-label": label + " · " + String(value),
       onClick,
     },
     h("span", { className: "ic-metric-card__label" }, label),
@@ -813,13 +816,12 @@ export function DemoPortal({ accountId = "" }) {
           onSubmit: (event) => handleSubmit("create", event),
           onChange: handleDraftChange,
           error: formErrors.create,
-          actions: h(Button, { variant: "secondary", onClick: () => handleAction("draft") }, "Save draft"),
         },
         h(FieldGrid, null,
           h(SelectField, { id: "ic-create-type", name: "type", label: "Type", options: TYPES, value: draft.type || "Topic" }),
           h(SelectField, { id: "ic-create-department", name: "department", label: "Owning workspace", options: DEPARTMENTS, value: draft.department || user.department }),
           h(SelectField, { id: "ic-create-priority", name: "priority", label: "Priority", options: PRIORITIES, value: draft.priority || "Normal" }),
-          h(SelectField, { id: "ic-create-owner", name: "owner", label: "Owner", options: PEOPLE, value: draft.owner, emptyLabel: "Unassigned" }),
+          h(SelectField, { id: "ic-create-owner", name: "owner", label: "Owner (optional)", options: PEOPLE, value: draft.owner, emptyLabel: "Unassigned" }),
           h(Field, { id: "ic-create-date", name: "targetDate", label: "Target date", type: "date", value: draft.targetDate }),
         ),
         h(Field, { id: "ic-create-title", name: "title", label: "Title", value: draft.title, required: true }),
@@ -831,6 +833,7 @@ export function DemoPortal({ accountId = "" }) {
           h(SelectField, { id: "ic-create-related", name: "related", label: "Related thread", options: relatedOptions, value: draft.related, emptyLabel: "No related thread" }),
           h(Field, { id: "ic-create-attachment", name: "attachment", label: "Attachment name", value: draft.attachment, hint: "Prototype only; this field does not upload a file." }),
         ),
+        h("div", { className: "ic-form__actions" }, h(Button, { onClick: () => handleAction("draft") }, "Save draft")),
         h("p", { className: "ic-audience-note", role: "status" }, audience),
         h("p", { className: "ic-muted-copy" }, "Formatting supported in the prototype: **bold**, *italic* and [label](https://example.com)."),
         draftNote ? h("p", { className: "ic-success-note", role: "status" }, draftNote) : null,
@@ -855,7 +858,7 @@ export function DemoPortal({ accountId = "" }) {
     const detailActions = [
       h(Button, { key: "follow", variant: "secondary", onClick: () => handleAction("follow") }, thread.followers.includes(actor) ? "Unfollow" : "Follow"),
       h(Button, { key: "mute", variant: "secondary", onClick: () => handleAction("mute") }, thread.muted.includes(actor) ? "Unmute" : "Mute"),
-      h(Button, { key: "pin", variant: "secondary", onClick: () => handleAction("pin") }, thread.pinned ? "Unpin" : "Pin"),
+      h(Button, { key: "pin", variant: "secondary", onClick: () => handleAction("pin") }, thread.pinned ? "Unpin thread" : "Pin thread"),
     ];
     return h(
       "div",
@@ -877,10 +880,10 @@ export function DemoPortal({ accountId = "" }) {
         h(StatusBadge, { status: thread.status }),
         h(Badge, { tone: thread.priority === "High" ? "warning" : "neutral" }, thread.priority + " priority"),
         h(Badge, { tone: "neutral" }, thread.type),
-        h("span", null, "Author: " + personName(thread.author)),
-        h("span", null, "Owner: " + personName(thread.owner)),
+        h("span", null, "Author: " + personName(thread.author) + " · Owner: " + personName(thread.owner)),
         h("span", null, "Due: " + (thread.targetDate || "—")),
       ),
+      h("p", { className: "ic-thread-detail-summary" }, thread.reference + " · " + thread.department + " · " + thread.type + " · " + thread.priority + " · " + thread.status),
       h(
         "div",
         { className: "ic-detail-layout" },
@@ -906,7 +909,7 @@ export function DemoPortal({ accountId = "" }) {
             h(TagList, { tags: thread.tags }),
             h("p", { className: "ic-next-action" }, "Next action: " + (thread.nextAction || "Not set")),
             thread.status === "Waiting for Input"
-              ? h("p", { className: "ic-audience-note" }, "Waiting on " + thread.waitingOn + " · " + thread.waitingFor + " · Since " + formatDate(thread.waitingSince))
+              ? h("p", { className: "ic-audience-note" }, "Waiting on " + thread.waitingOn + " for " + thread.waitingFor + " · Since " + formatDate(thread.waitingSince))
               : null,
           ),
           closed && resolution
@@ -973,7 +976,7 @@ export function DemoPortal({ accountId = "" }) {
                   h(Field, { id: "ic-reply-attachment", name: "attachment", label: "Attachment name", hint: "Prototype only; no file is uploaded." }),
                 ),
               )
-            : h("p", { className: "ic-audience-note" }, "This discussion is closed and read-only."),
+            : h("p", { className: "ic-audience-note" }, "This thread is closed and read-only."),
           h(
             "details",
             { className: "ic-disclosure" },
@@ -1088,7 +1091,7 @@ export function DemoPortal({ accountId = "" }) {
                     onSubmit: (event) => handleSubmit("edit", event),
                     error: formErrors.edit,
                   },
-                  h(TextAreaField, { id: "ic-edit-body", name: "body", label: "Description", value: thread.body, required: true }),
+                  h(TextAreaField, { id: "ic-edit-body", name: "body", label: "Edit description", value: thread.body, required: true }),
                 ),
                 thread.replies.some((reply) => !reply.hidden)
                   ? h(
@@ -1217,6 +1220,7 @@ export function DemoPortal({ accountId = "" }) {
               key: department,
               variant: departmentSelection === department ? "primary" : "secondary",
               className: "ic-department-tile",
+              "aria-label": department + " · " + count,
               onClick: () => setDepartmentSelection(departmentSelection === department ? "" : department),
             },
             h("span", null, department),
@@ -1235,7 +1239,7 @@ export function DemoPortal({ accountId = "" }) {
             sections.map(([label, items]) =>
               h(
                 SurfaceCard,
-                { key: label, title: label, description: items.length + " discussion(s)" },
+                { key: label, title: label + " · " + items.length, description: items.length + " discussion(s)" },
                 renderThreadList(items, ""),
               ),
             ),
@@ -1268,10 +1272,9 @@ export function DemoPortal({ accountId = "" }) {
                 h(
                   "div",
                   null,
-                  h("p", { className: "ic-notification__title" }, notification.text),
+                  h(Button, { variant: "ghost", className: "ic-notification__title", onClick: () => handleAction("notice", String(notification.id)) }, notification.text),
                   h("p", { className: "ic-muted-copy" }, notification.read ? "Read" : "Unread"),
                 ),
-                h(Button, { variant: "ghost", onClick: () => handleAction("notice", String(notification.id)) }, "Open discussion"),
               ),
             ),
           )
