@@ -2814,6 +2814,13 @@
       "file": "20261204140000_cp_shell_04_workspace_app_order.sql",
       "bytes": 4214,
       "sha256": "d58a87b4e00b1cf7c3c77e87793d9c5c39b7bf75ca48cc2c3fe4d017e86e9b56"
+    },
+    {
+      "version": "20261204143830",
+      "name": "cp_ee_crm_04a_scoped_organization",
+      "file": "20261204143830_cp_ee_crm_04a_scoped_organization.sql",
+      "bytes": 6899,
+      "sha256": "15f14a0fbabb7f80f676a98970839a1ffafbe499243a0d6ad33c33feb9300ff8"
     }
   ],
   "applied_only": [
