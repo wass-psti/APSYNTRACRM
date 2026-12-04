@@ -88,16 +88,16 @@ test("production host loads the self-contained React bundle and its stylesheet",
 test("INTRACOM production assets use the React rework cache version", () => {
   assert.match(
     indexHtml,
-    /frontend\/app\.js\?v=[^"]*cp-intracom-ui-03a-20261204/,
+    /frontend\/app\.js\?v=[^"]*cp-intracom-ui-04a-20261204/,
   );
-  assert.match(appSource, /intracom-host\.js\?v=cp-intracom-ui-03a-20261204/);
+  assert.match(appSource, /intracom-host\.js\?v=cp-intracom-ui-04a-20261204/);
   assert.match(
     intracomHostSource,
-    /REACT_BUNDLE_VERSION = "cp-intracom-ui-03a-20261204"/,
+    /REACT_BUNDLE_VERSION = "cp-intracom-ui-04a-20261204"/,
   );
   assert.match(
     intracomHostSource,
-    /REACT_STYLESHEET_VERSION = "cp-intracom-ui-03a-20261204"/,
+    /REACT_STYLESHEET_VERSION = "cp-intracom-ui-04a-20261204"/,
   );
   assert.doesNotMatch(
     intracomHostSource,
