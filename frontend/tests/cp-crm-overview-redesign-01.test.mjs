@@ -26,7 +26,7 @@ test("Overview renderer exactly matches the approved original UI baseline", () =
   assert.equal(hash, approvedBaselineRendererHash);
   assert.ok(renderer.includes('return `\<div class="aps-overview">'));
   assert.match(renderer, /class="overview-hero-art"/);
-  assert.doesNotMatch(renderer, /overview-wave|??/);
+  assert.doesNotMatch(renderer, /overview-wave|👋/);
   assert.match(
     renderer,
     /Welcome to APSYNTRA CRM, `\+e\(name\(\)\.split\(' '\)\[0\]\)\+`!/,
