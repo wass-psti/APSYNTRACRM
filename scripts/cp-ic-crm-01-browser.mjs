@@ -42,9 +42,73 @@ try{
     const page=await browser.newPage({viewport});const errors=[],outside=[];
     page.on('pageerror',e=>errors.push(e.message));
     page.on('request',request=>{if(!request.url().startsWith(origin+'/'))outside.push(request.url());});
-    await page.goto(origin+'/#/intracom');await page.getByRole('heading',{name:'INTRACOM Portal'}).waitFor();
+    await page.goto(origin+'/#/intracom');await page.getByRole('heading',{name:'Discussion Feed'}).waitFor();
     assert.deepEqual(await page.evaluate(()=>window.intracomEvidence),{route:true,active:'intracom',foreign:false,noForeignNav:true});
     assert.equal(await page.getByRole('link',{name:'INTRACOM',exact:true}).count(),1);
+
+    const feedViews = [
+      ['All Departments', 5],
+      ['My Department', 3],
+      ['Assigned to Me', 3],
+      ['Following', 3],
+      ['Closed', 2],
+    ];
+    for (const [label, count] of feedViews) {
+      await page.getByRole('button', { name: label, exact: true }).click();
+      assert.equal(await page.locator('.ic-thread').count(), count, label + ' feed count');
+    }
+    await page.getByRole('button', { name: 'All Departments', exact: true }).click();
+
+    const feedFilter = page.locator('[data-ic-form="filter"]');
+    await feedFilter.getByLabel('Search').fill('demo');
+    await feedFilter.getByLabel('Sort').selectOption('latest');
+    await feedFilter.getByRole('button', { name: 'Apply filters' }).click();
+    assert.match(
+      await page.locator('.ic-thread-card__title').first().getAttribute('aria-label'),
+      /^IC-0001/,
+      'Latest sorting keeps the earliest reference first when activity timestamps tie.',
+    );
+    await feedFilter.getByLabel('Sort').selectOption('relevance');
+    await feedFilter.getByRole('button', { name: 'Apply filters' }).click();
+    assert.match(
+      await page.locator('.ic-thread-card__title').first().getAttribute('aria-label'),
+      /^IC-0003/,
+      'Relevance sorting promotes the title match above tag and body matches.',
+    );
+
+    await feedFilter.getByLabel('Search').fill('Demo progress update');
+    await feedFilter.getByRole('button', { name: 'Apply filters' }).click();
+    assert.equal(await page.locator('.ic-thread').count(), 2, 'Search includes visible replies.');
+    await feedFilter.getByLabel('Search').fill('Sample outcome recorded');
+    await feedFilter.getByRole('button', { name: 'Apply filters' }).click();
+    assert.equal(await page.locator('.ic-thread').count(), 2, 'Search includes resolution summaries.');
+
+    await feedFilter.getByLabel('Search').fill('');
+    await feedFilter.getByLabel('Department').selectOption('Sales & Marketing');
+    await feedFilter.getByLabel('Priority').selectOption('High');
+    await feedFilter.getByLabel('Status').selectOption('Open');
+    const today = await page.evaluate(() =>
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date()),
+    );
+    await feedFilter.getByLabel('From').fill(today);
+    await feedFilter.getByLabel('To').fill(today);
+    await feedFilter.getByLabel('Sort').selectOption('latest');
+    await feedFilter.getByRole('button', { name: 'Apply filters' }).click();
+    assert.equal(await page.locator('.ic-thread').count(), 1, 'Department, priority, status and date filters combine.');
+    assert.match(
+      await page.locator('.ic-thread-card__title').first().getAttribute('aria-label'),
+      /^IC-0001/,
+    );
+
+    await feedFilter.getByRole('button', { name: 'Clear' }).click();
+    assert.equal(await page.locator('.ic-thread').count(), 5, 'Clear resets the applied filters and visible controls.');
+    await page.getByRole('button', { name: 'Open · 1', exact: true }).click();
+    assert.equal(await page.locator('.ic-thread').count(), 1, 'Status metrics filter the feed.');
+    assert.equal(await feedFilter.getByLabel('Status').inputValue(), 'Open');
+    await page.getByRole('button', { name: 'Open · 1', exact: true }).click();
+    assert.equal(await page.locator('.ic-thread').count(), 5, 'Selecting the active status metric clears that status filter.');
+    assert.equal(await feedFilter.getByLabel('Status').inputValue(), '');
+
     for(const theme of ['light','dark']){
       await page.evaluate(theme=>document.documentElement.dataset.apsMondayTheme=theme,theme);
       await page.getByRole('button',{name:'Daily Toolbox',exact:true}).click();
@@ -54,9 +118,9 @@ try{
         assert.equal(await page.locator('.ic-thread').count(),count);
       }
       await page.getByRole('button',{name:'Waiting for Input · 1',exact:true}).click();
-      assert.ok(await page.getByText(/0 day\(s\) waiting/).isVisible());
+      assert.ok(await page.getByText(/Waiting on .*0 day\(s\)/).isVisible());
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'No horizontal page overflow');
-      const heading=page.getByRole('heading',{name:'INTRACOM Portal'});assert.ok(await heading.isVisible());
+      const heading=page.getByRole('heading',{name:'Daily Toolbox'});assert.ok(await heading.isVisible());
       evidence.push({viewport,theme,toolboxCounts:[1,1,1,2],color:await heading.evaluate(el=>getComputedStyle(el).color)});
     }
     assert.notEqual(evidence.at(-1).color,evidence.at(-2).color,'Dark mode must change actual foreground');
@@ -124,7 +188,7 @@ try{
     await page.getByRole('button',{name:/^Notifications/}).click();
     assert.ok(await page.getByRole('button',{name:'Published · Browser demo issue'}).isVisible());
     await page.getByRole('button',{name:'Published · Browser demo issue'}).click();
-    assert.match(await page.evaluate(()=>document.activeElement.textContent),/Published/);
+    await page.getByRole('heading',{name:'Browser demo issue'}).waitFor();
     await page.getByRole('button',{name:'Management Reports',exact:true}).click();
     await page.getByRole('heading',{name:'Weekly activity',exact:true}).waitFor();
     await page.getByRole('button',{name:'Monthly Top 3',exact:true}).click();
@@ -133,7 +197,7 @@ try{
     await keyboardTarget.focus();await page.keyboard.press('Enter');
     await page.getByRole('heading',{name:'Discussion Feed'}).waitFor();
     await page.reload();
-    await page.getByRole('heading',{name:'INTRACOM Portal'}).waitFor();
+    await page.getByRole('heading',{name:'Discussion Feed'}).waitFor();
     await page.getByRole('button',{name:/IC-0007 · Browser demo issue/}).click();
     assert.equal(await page.locator('article[data-ic-target] .ic-formatted').filter({hasText:'Quoted response'}).count(),1);
     const transfer=page.locator('[data-ic-form="transfer"]');
@@ -142,6 +206,7 @@ try{
     await transfer.getByLabel('Destination owner').selectOption('demo-3');
     await transfer.getByRole('button',{name:'Transfer thread'}).click();
     await page.getByText('Author: Demo Engineer · Owner: Demo IT',{exact:false}).waitFor();
+    assert.equal(await update.getByLabel('Owner',{exact:true}).inputValue(),'demo-3');
     await update.getByLabel('Priority',{exact:true}).selectOption('High');
     await update.getByRole('button',{name:'Save progress'}).click();
     await page.getByText('IC-0007 · IT · Issue · High · Open',{exact:true}).waitFor();
