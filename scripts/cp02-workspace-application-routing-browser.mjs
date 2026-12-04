@@ -172,8 +172,13 @@ try {
   const mobileBottomIconNames = await page
     .locator('.apsm-bottom-nav svg[data-lucide-icon]')
     .evaluateAll((icons) => icons.map((icon) => icon.dataset.lucideIcon));
-  assert.ok(mobileBottomIconNames.length >= 4);
-  assert.ok(mobileBottomIconNames.every((name) => name));
+  assert.deepEqual(mobileBottomIconNames, [
+    "house",
+    "columns-3",
+    "search",
+    "star",
+    "settings",
+  ]);
   assert.deepEqual(pageErrors, []);
 
   console.log(
