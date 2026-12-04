@@ -47,6 +47,7 @@ try{
  await page.getByRole('button',{name:'HR Analytics'}).click();
  assert.match(await page.locator('[data-ee-analytics-results]').textContent(),/Active employees2/);
  assert.match(await page.locator('[data-ee-analytics-results]').textContent(),/Pending2/);
+ assert.equal(await page.locator('.ee-analytics-donut').count(),2);
  await page.getByRole('button',{name:'Employee Directory'}).click();
  await page.getByRole('button',{name:'Manual',exact:true}).click();
  await page.getByRole('heading',{name:'Employee Evaluation user manual'}).waitFor();
@@ -266,6 +267,18 @@ try{
  console.log('PASS: timestamped operation notices and actual PDF downloads');
  console.log('PASS: native roster and individual PDF downloads');
  console.log('PASS: Staff and Leadership assessment interactions, lifecycle, application refresh and mobile form');
+ await openPersonnel();
+ await page.getByRole('button',{name:'Import registered personnel'}).click();
+ await page.getByLabel('Personnel CSV file').setInputFiles({name:'personnel.csv',mimeType:'text/csv',buffer:Buffer.from('person_id\np-bulk\np-bulk\nunknown')});
+ await page.getByRole('button',{name:'Enroll 1 eligible personnel'}).waitFor();
+ assert.match(await page.locator('[data-ee-import-preview]').textContent(),/Duplicate file row/);
+ assert.match(await page.locator('[data-ee-import-preview]').textContent(),/Unknown personnel ID/);
+ await page.getByRole('button',{name:'Enroll 1 eligible personnel'}).click();
+ await page.getByRole('heading',{name:'Personnel import results'}).waitFor();
+ assert.match(await page.locator('[data-ee-editor]').textContent(),/1 of 1 eligible personnel enrollments confirmed/);
+ assert.equal(await page.locator('.ee-card').filter({hasText:'Verified Bulk Personnel'}).count(),1);
+ await page.getByRole('button',{name:'Close',exact:true}).click();
+ console.log('PASS: exact canonical personnel CSV preview, exclusion and persisted enrollment');
  assert.deepEqual(errors,[]);
  console.log('PASS: isolated signed-adapter simulation, search, filter, missing settings, mobile, dark theme, retry and stale-data removal');
 }finally{await browser.close();}

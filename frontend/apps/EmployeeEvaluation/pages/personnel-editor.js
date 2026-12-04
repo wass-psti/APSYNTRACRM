@@ -1,6 +1,7 @@
+import {planPersonnelImport,executePersonnelImport} from '../domain/personnel-import.js';
 import {duplicateCandidates} from '../domain/duplicates.js';
 // Shared directory controls. No automatic enrollment or writes on load.
-export function showPersonnelEditor(container,directory,employees,repository,{onClose,onEmployeeChange,onDepartmentChange,isCurrent,onBusy=()=>{}}){
+export function showPersonnelEditor(container,directory,employees,repository,{onClose,onEmployeeChange,onDepartmentChange,onBatchChange,isCurrent,onBusy=()=>{}}){
  const doc=container.ownerDocument;
  const add=(parent,tag,text)=>{const el=doc.createElement(tag);if(text!==undefined)el.textContent=text;parent.append(el);return el;};
  const button=(parent,text,action)=>{const el=add(parent,'button',text);el.type='button';el.addEventListener('click',action);return el;};
@@ -21,6 +22,7 @@ export function showPersonnelEditor(container,directory,employees,repository,{on
  const personnelTab=button(actions,'Personnel',()=>renderPersonnel());
  const departmentTab=button(actions,'Departments',()=>void renderDepartments());
  const duplicateTab=button(actions,'Duplicate review',()=>renderDuplicates());
+ const importTab=button(actions,'Import registered personnel',()=>renderImport());
  button(actions,'Close',onClose);
  const content=add(container,'div');content.className='ee-personnel-content';const status=add(container,'p');status.setAttribute('role','status');
  let renderSerial=0,busy=false;
@@ -29,7 +31,7 @@ export function showPersonnelEditor(container,directory,employees,repository,{on
  function renderPersonnel(){
   if(busy||!active())return;
   renderSerial++;content.replaceChildren();status.textContent='';
-  personnelTab.setAttribute('aria-pressed','true');departmentTab.setAttribute('aria-pressed','false');duplicateTab.setAttribute('aria-pressed','false');
+  personnelTab.setAttribute('aria-pressed','true');departmentTab.setAttribute('aria-pressed','false');duplicateTab.setAttribute('aria-pressed','false');importTab.setAttribute('aria-pressed','false');
   add(content,'h3','Verified personnel selection');
   const search=add(add(content,'label','Search verified personnel'),'input');search.type='search';
   const person=select(content,'Verified personnel');const details=add(content,'p');
@@ -40,7 +42,7 @@ export function showPersonnelEditor(container,directory,employees,repository,{on
    link.disabled=!row||Boolean(row.linkedEmployeeId||row.conflictingEmailEmployeeId||
      (row.conflictingEmployeeId&&row.conflictingEmployeeId!==row.matchingUnlinkedEmployeeId));
    link.textContent=row?.matchingUnlinkedEmployeeId?'Link existing employee':'Enroll selected personnel';
-   details.textContent=row?row.name+' · '+row.email+' · '+row.department+orgDepartment(row)+orgTeams(row)+
+   details.textContent=row?row.name+' · '+row.email+' · '+row.department+orgDepartment(row)+orgTeams(row)+' · Personnel ID: '+row.personId+
      (row.linkedEmployeeId?' · Already enrolled':row.matchingUnlinkedEmployeeId?' · Existing unlinked employee':
        row.conflictingEmployeeId||row.conflictingEmailEmployeeId?' · Identity conflict; reconcile first':' · Available for enrollment'):'Select a verified person.';
   }
@@ -83,7 +85,7 @@ export function showPersonnelEditor(container,directory,employees,repository,{on
  function renderDuplicates(){
   if(busy||!active())return;
   renderSerial++;content.replaceChildren();status.textContent='';
-  personnelTab.setAttribute('aria-pressed','false');departmentTab.setAttribute('aria-pressed','false');duplicateTab.setAttribute('aria-pressed','true');
+  personnelTab.setAttribute('aria-pressed','false');departmentTab.setAttribute('aria-pressed','false');duplicateTab.setAttribute('aria-pressed','true');importTab.setAttribute('aria-pressed','false');
   add(content,'h3','Potential duplicate employee records');
   add(content,'p','Matching identifiers, emails or normalized names are review candidates only. Review the records and existing identity links before any correction. No records are merged or removed here.');
   const groups=duplicateCandidates(employees);
@@ -96,10 +98,38 @@ export function showPersonnelEditor(container,directory,employees,repository,{on
    }
   }
  }
+ function renderImport(){
+  if(busy||!active())return;
+  const serial=++renderSerial;content.replaceChildren();status.textContent='';
+  personnelTab.setAttribute('aria-pressed','false');departmentTab.setAttribute('aria-pressed','false');duplicateTab.setAttribute('aria-pressed','false');importTab.setAttribute('aria-pressed','true');
+  add(content,'h3','Import existing registered personnel');
+  add(content,'p','Select a UTF-8 CSV file with one column headed person_id (1–50 rows). Use exact registered personnel IDs shown in Personnel. No names or emails are used for matching. This operation only enrolls existing verified accounts and does not grant application access.');
+  const file=add(add(content,'label','Personnel CSV file'),'input');file.type='file';file.accept='.csv,text/csv';
+  const results=add(content,'div');results.dataset.eeImportPreview='';
+  let plan=[];
+  const confirm=button(content,'Enroll eligible personnel',()=>{if(plan.some(row=>row.status==='Eligible'))void mutate(()=>executePersonnelImport(repository,plan,{isCurrent:active}),onBatchChange);});
+  confirm.disabled=true;
+  file.addEventListener('change',async()=>{
+   const request=++renderSerial;plan=[];confirm.disabled=true;results.replaceChildren();
+   try{
+    const selected=file.files?.[0];
+    if(!selected)return;
+    if(selected.size>65536)throw Error('Choose a CSV file no larger than 64 KiB.');
+    const text=await selected.text();
+    if(!active()||request!==renderSerial)return;
+    plan=planPersonnelImport(text,directory,employees);
+    for(const row of plan)add(results,'p',(row.name?row.name+' · ':'')+row.personId+' · '+row.status);
+    const eligible=plan.filter(row=>row.status==='Eligible').length;
+    add(results,'p',eligible+' eligible · '+(plan.length-eligible)+' excluded. Confirm to enroll only eligible rows. Each enrollment is verified before the next; a failure stops the batch.');
+    confirm.textContent='Enroll '+eligible+' eligible personnel';
+    confirm.disabled=!eligible;
+   }catch(error){if(active()&&request===renderSerial)add(results,'p',error.message||'Unable to read CSV.');}
+  });
+ }
  async function renderDepartments(){
   if(busy||!active())return;
   const serial=++renderSerial;content.replaceChildren();status.textContent='Loading shared department catalog…';
-  personnelTab.setAttribute('aria-pressed','false');departmentTab.setAttribute('aria-pressed','true');duplicateTab.setAttribute('aria-pressed','false');
+  personnelTab.setAttribute('aria-pressed','false');departmentTab.setAttribute('aria-pressed','true');duplicateTab.setAttribute('aria-pressed','false');importTab.setAttribute('aria-pressed','false');
   let snapshot;
   try{snapshot=await repository.loadSharedDepartments();}catch(error){if(active()&&serial===renderSerial)status.textContent='Shared department catalog unavailable. Refresh before retrying.';return;}
   if(!active()||serial!==renderSerial)return;

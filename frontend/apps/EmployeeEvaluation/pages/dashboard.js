@@ -248,6 +248,20 @@ export function mountEmployeeEvaluation(container,repository){
           publishNotice(error?employeeWriteMessage(error)+(loaded?' Directory refreshed.':' Refresh required.'):
             confirmed?'Employee change saved and confirmed.':'Employee change returned; refresh and verify before retrying.',confirmed,saved?.id);
         },
+        onBatchChange:async(result,error)=>{
+          const loaded=await refresh();if(disposed)return;
+          const message=error?'Personnel import could not be confirmed. Refresh and reconcile.':
+            result.confirmed+' of '+result.eligible+' eligible personnel enrollments confirmed. '+result.skipped+' file rows excluded.'+
+            (result.confirmed!==result.eligible?' Review the stopped batch before retrying.':'');
+          publishNotice(message,!!(loaded&&!error&&result.confirmed===result.eligible));
+          if(loaded&&result&&snapshot.scope==='management'){
+            const receipt=find('editor');receipt.hidden=false;
+            add(receipt,'h2','Personnel import results');
+            add(receipt,'p',message);
+            for(const row of result.receipts)add(receipt,'p',(row.name?row.name+' · ':'')+row.personId+' · '+row.status+(row.employeeId?' · Employee '+row.employeeId:''));
+            const close=add(receipt,'button','Close');close.type='button';close.addEventListener('click',closeEditor);
+          }
+        },
         onDepartmentChange:async(saved,error)=>{
           const loaded=await refresh();if(disposed)return;
           let confirmed=false;

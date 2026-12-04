@@ -12,7 +12,8 @@ const linked=new Map([['p-admin','a'],['p-staff','b']]);
 const departments=[{id:'ENG',name:'Engineering',parentId:null,short:'ENG'},{id:'FIN',name:'Finance',parentId:null,short:'FIN'}];
 const people=[{personId:'p-admin',name:actor.name,email:actor.email,employeeCode:actor.employee_code,departmentId:'ENG',department:'Engineering'},
  {personId:'p-staff',name:staff.name,email:staff.email,employeeCode:staff.employee_code,departmentId:'FIN',department:'Finance'},
- {personId:'p-new',name:'Verified New Personnel',email:'verified@example.invalid',employeeCode:'VERIFIED-001',departmentId:'ENG',department:'Engineering'}];
+ {personId:'p-new',name:'Verified New Personnel',email:'verified@example.invalid',employeeCode:'VERIFIED-001',departmentId:'ENG',department:'Engineering'},
+ {personId:'p-bulk',name:'Verified Bulk Personnel',email:'bulk@example.invalid',employeeCode:'VERIFIED-BULK',departmentId:'FIN',department:'Finance'}];
 let ddaRevision=0;const receipts=new Map();
 const ddaSnapshot=()=>({workspaceId:workspace_id,revision:ddaRevision,directory:{departments,people:[],unassigned:[]},categories:[],records:[]});
 const auth={isSignedIn:true,userId:'fixture-auth'};
