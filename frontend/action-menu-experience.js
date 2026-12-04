@@ -6,7 +6,7 @@
  */
 import {loadPinnedFloatingUI} from './select-experience.js';
 import {showForegroundPopover} from './foreground-overlay.js';
-import {lucideNodes} from './lucide-icons.js';
+import {lucideNodes,lucideSvgElement} from './lucide-icons.js?v=cp-crm-icon-01b';
 
 export const ACTION_MENU_SELECTORS=[
  '.board-card-actions','.board-group-actions','.board-actions-menu'
@@ -14,23 +14,6 @@ export const ACTION_MENU_SELECTORS=[
 export const ACTION_MENU_MAX_ITEMS=32;
 let serial=0;
 
-const LUCIDE_NODES=Object.freeze({
- 'circle-alert':[['circle',{cx:12,cy:12,r:10}],['path',{d:'M12 8v4'}],['path',{d:'M12 16h.01'}]],
- 'circle-check':[['circle',{cx:12,cy:12,r:10}],['path',{d:'m8 12 2.5 2.5L16 9'}]],
- 'search':[['circle',{cx:11,cy:11,r:8}],['path',{d:'m21 21-4.35-4.35'}]],
- 'ellipsis-vertical':[['circle',{cx:12,cy:5,r:1.5}],['circle',{cx:12,cy:12,r:1.5}],['circle',{cx:12,cy:19,r:1.5}]],
- 'ellipsis-horizontal':[['circle',{cx:5,cy:12,r:1.5}],['circle',{cx:12,cy:12,r:1.5}],['circle',{cx:19,cy:12,r:1.5}]],
- 'pencil':[['path',{d:'M15 5l4 4'}],['path',{d:'M4 20l4.5-1 11-11a2.12 2.12 0 0 0-3-3l-11 11L4 20Z'}]],
- 'trash-2':[['path',{d:'M3 6h18'}],['path',{d:'M8 6V4h8v2'}],['path',{d:'m19 6-1 14H6L5 6'}],['path',{d:'M10 11v6'}],['path',{d:'M14 11v6'}]],
- 'rotate-ccw':[['path',{d:'M3 11a9 9 0 1 1 2.65 6.35'}],['path',{d:'M3 3v8h8'}]],
- 'settings-2':[['path',{d:'M4 21v-7'}],['path',{d:'M4 10V3'}],['path',{d:'M12 21v-9'}],['path',{d:'M12 8V3'}],['path',{d:'M20 21v-5'}],['path',{d:'M20 12V3'}],['path',{d:'M1 14h6'}],['path',{d:'M9 8h6'}],['path',{d:'M17 16h6'}]],
- 'ruler':[['path',{d:'M21.3 8.7 15.3 2.7a1 1 0 0 0-1.4 0L2.7 13.9a1 1 0 0 0 0 1.4l6 6a1 1 0 0 0 1.4 0L21.3 10.1a1 1 0 0 0 0-1.4Z'}],['path',{d:'m7.5 10.5 2 2'}],['path',{d:'m10.5 7.5 2 2'}],['path',{d:'m13.5 4.5 2 2'}]],
- 'layout-grid':[['rect',{x:3,y:3,width:7,height:7,rx:1}],['rect',{x:14,y:3,width:7,height:7,rx:1}],['rect',{x:3,y:14,width:7,height:7,rx:1}],['rect',{x:14,y:14,width:7,height:7,rx:1}]],
- 'shield-alert':[['path',{d:'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z'}],['path',{d:'M12 8v4'}],['path',{d:'M12 16h.01'}]],
- 'archive':[['rect',{x:2,y:4,width:20,height:4,rx:1}],['path',{d:'M4 8v12h16V8'}],['path',{d:'M10 12h4'}]],
- 'info':[['circle',{cx:12,cy:12,r:10}],['path',{d:'M12 16v-4'}],['path',{d:'M12 8h.01'}]],
- 'arrow-left-right':[['path',{d:'M8 3 4 7l4 4'}],['path',{d:'M4 7h16'}],['path',{d:'m16 21 4-4-4-4'}],['path',{d:'M20 17H4'}]]
-});
 const ACTION_ICONS=Object.freeze({
  'board-card-edit':'pencil','board-card-restore':'rotate-ccw',
  'board-card-trash':'trash-2','board-members':'users',
@@ -51,34 +34,22 @@ export function actionIconName(action){
  if(/column|layout|view/.test(value))return 'columns-3';
  return 'settings-2';
 }
-// These existing action icons have identical Lucide geometry. Keep accepted
-// menu-specific ellipsis, pencil and other variants until their visual migration.
-const SHARED_ICON_NAMES=Object.freeze({x:'x',users:'users','columns-3':'columns-3','check-square':'square-check'});
+const ACTION_ICON_ALIASES=Object.freeze({'check-square':'square-check'});
 export function lucideIconNodes(name){
- if(Object.hasOwn(SHARED_ICON_NAMES,name))return lucideNodes(SHARED_ICON_NAMES[name]);
- return LUCIDE_NODES[name]||LUCIDE_NODES['settings-2'];
+ const canonical=ACTION_ICON_ALIASES[name]||name;
+ const nodes=lucideNodes(canonical);
+ return nodes.length?nodes:lucideNodes('settings-2');
 }
 export function createLucideActionIcon(name,doc=globalThis.document){
- if(!doc?.createElementNS)return null;
- const svg=doc.createElementNS('http://www.w3.org/2000/svg','svg');
  const ellipsis=name==='ellipsis-vertical'||name==='ellipsis-horizontal';
- svg.setAttribute('class',ellipsis?
-  'aps-action-icon aps-ellipsis-icon':'aps-action-icon');
- svg.setAttribute('width',ellipsis?'18':'17');
- svg.setAttribute('height',ellipsis?'18':'17');
- svg.setAttribute('viewBox','0 0 24 24');
- svg.setAttribute('fill',ellipsis?'currentColor':'none');
- svg.setAttribute('stroke',ellipsis?'none':'currentColor');
- svg.setAttribute('stroke-width',ellipsis?'0':'1.8');
- svg.setAttribute('stroke-linecap','round');
- svg.setAttribute('stroke-linejoin','round');
- svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
- for(const [tag,attributes] of lucideIconNodes(name)){
-  const node=doc.createElementNS('http://www.w3.org/2000/svg',tag);
-  for(const [key,value] of Object.entries(attributes))node.setAttribute(key,String(value));
-  svg.append(node);
- }
- return svg;
+ return lucideSvgElement(name,{
+  document:doc,
+  className:ellipsis?'aps-action-icon aps-ellipsis-icon':'aps-action-icon',
+  size:ellipsis?18:17,
+  fill:ellipsis?'currentColor':'none',
+  stroke:ellipsis?'none':'currentColor',
+  strokeWidth:ellipsis?0:1.8
+ });
 }
 export function nextActionIndex(items,current,step=1){
  if(!items?.length)return -1;
