@@ -112,6 +112,9 @@ const iconDefinitions = {
   check: [
     ["path", { d: "m20 6-11 11-5-5" }],
   ],
+  plus: [
+    ["path", { d: "M5 12h14M12 5v14" }],
+  ],
   "circle-dot": [
     ["circle", { cx: 12, cy: 12, r: 10 }],
     ["circle", { cx: 12, cy: 12, r: 1 }],
