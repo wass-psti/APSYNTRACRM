@@ -214,7 +214,7 @@ try {
       const hostRetryContainer = document.createElement("div");
       document.querySelector("#fixture").append(hostRetryContainer);
       let hostAttempts = 0;
-      const hostRetryUser = "cp-intracom-ui-02a-host-retry-" + innerWidth;
+      const hostRetryUser = "cp-intracom-ui-03a-host-retry-" + innerWidth;
       const hostRetryAuth = { isSignedIn: true, userId: hostRetryUser };
       const hostRetry = createIntracomHostSync({
         native: false,
@@ -264,7 +264,7 @@ try {
       const reactRetryContainer = document.createElement("div");
       document.querySelector("#fixture").append(reactRetryContainer);
       let rendererAttempts = 0;
-      const rendererUser = "cp-intracom-ui-02a-react-retry-" + innerWidth;
+      const rendererUser = "cp-intracom-ui-03a-react-retry-" + innerWidth;
       const rendererAuth = { isSignedIn: true, userId: rendererUser };
       const rendererModule = {
         mountNativeIntracom(target) {
@@ -323,7 +323,7 @@ try {
       const result = {
         viewport: { width: innerWidth, height: innerHeight },
         reactRendererMounted: Boolean(document.querySelector('[data-ic-renderer="react"]')),
-        internalNavigationItems: document.querySelectorAll(".ic-portal__nav-item").length,
+        internalNavigationItems: document.querySelector('[data-acceptance-scenario="clean"] .ic-portal__nav')?.querySelectorAll(".ic-portal__nav-item").length || 0,
         scenarios: mounted.map((item) => item.scenario),
         legacyDataPreserved: mounted
           .find((item) => item.scenario === "legacy")
@@ -365,15 +365,13 @@ try {
     assert.equal(result.internalNavigationItems, 7);
     assert.deepEqual(legacyModuleRequests, []);
     assert.equal(result.entryCacheKeyVerified, true);
-    assert.ok(legacyModuleRequests.some((url) => url.includes("/portal.js")));
-    assert.ok(legacyModuleRequests.some((url) => url.includes("/storage.js")));
     assert.equal(result.pageOverflow, false);
 
     evidence.push({ ...result, legacyModuleRequests });
     await page.close();
   }
 
-  console.log("CP_INTRACOM_UI_02A_WORKER_BROWSER_PASS " + JSON.stringify(evidence));
+  console.log("CP_INTRACOM_UI_03A_WORKER_BROWSER_PASS " + JSON.stringify(evidence));
 } finally {
   await browser?.close();
 }
