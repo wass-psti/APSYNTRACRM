@@ -1015,8 +1015,8 @@ export function DemoPortal({ accountId = "" }) {
                 h(TextAreaField, { id: "ic-request-reopen-reason", name: "reason", label: "Reason", required: true }),
               )
             : h(
-                h.Fragment,
-                null,
+                "div",
+                { className: "ic-workflow-forms" },
                 h(
                   FormPanel,
                   {
