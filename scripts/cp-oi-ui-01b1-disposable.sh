@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Hosted disposable PostgreSQL only. Never links to any external database.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+DB="oi-history-$$"
+TMP=$(mktemp -d)
+trap 'docker rm -fv "$DB" >/dev/null 2>&1 || true; rm -rf "$TMP"' EXIT
+docker run -d --rm --name "$DB" -e POSTGRES_PASSWORD="$(openssl rand -hex 24)" postgres:17-alpine >/dev/null
+run(){ docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres; }
+for i in $(seq 1 40); do
+ if docker exec "$DB" pg_isready -U postgres >/dev/null 2>&1; then break; fi
+ sleep 1
+done
+run < sql/tests/cp-oi-native-02f-prerequisites.sql
+run < supabase/migrations/20261019112718_m195_order_intake_readonly_foundation.sql
+run < supabase/migrations/20261124075640_cp_oi_native_02f_legacy_read.sql
+run <<'SQL'
+CREATE TABLE public.workspace_members(workspace_id uuid,user_id uuid,active boolean);
+CREATE TABLE public.profiles(id uuid PRIMARY KEY,display_name text,email text,status text);
+CREATE FUNCTION public.is_platform_admin(actor uuid) RETURNS boolean LANGUAGE sql STABLE AS $$
+ SELECT coalesce((SELECT allowed FROM public.fixture_access WHERE user_id=actor),false)
+$$;
+SQL
+run < supabase/migrations/20261124110118_cp_oi_native_05a_operational_lifecycle.sql
+run < supabase/migrations/20261124121228_cp_oi_native_07_confirmation_audit.sql
+run < sql/candidates/cp-oi-ui-01b1-historical-details.sql
+run < sql/tests/cp-oi-ui-01b1-historical-details.sql
+header="SET ROLE authenticated; SELECT set_config('request.jwt.claims','{\"sub\":\"10000000-0000-4000-8000-000000000001\"}',false);"
+oid="20000000-0000-4000-8000-000000000001"
+before=$(echo "SELECT md5(string_agg(id::text||':'||md5(payload::text),',' ORDER BY id)) FROM public.order_intake_legacy_orders;" | docker exec -i "$DB" psql -XAtq -U postgres)
+set +e
+(echo "$header SELECT (public.order_intake_legacy_update_details('$oid',5,'{\"notes\":\"concurrent edit\"}')).revision;" | run >"$TMP/edit" 2>&1) &
+edit_pid=$!
+(echo "$header SELECT (public.order_intake_legacy_change('$oid',5,'status','Delivered')).revision;" | run >"$TMP/status" 2>&1) &
+status_pid=$!
+wait "$edit_pid"; edit_code=$?
+wait "$status_pid"; status_code=$?
+set -e
+if [[ $edit_code -eq 0 && $status_code -ne 0 ]]; then grep -q ORDER_INTAKE_REVISION_CONFLICT "$TMP/status"
+elif [[ $status_code -eq 0 && $edit_code -ne 0 ]]; then grep -q ORDER_INTAKE_REVISION_CONFLICT "$TMP/edit"
+else cat "$TMP/edit" "$TMP/status"; exit 1; fi
+after=$(echo "SELECT md5(string_agg(id::text||':'||md5(payload::text),',' ORDER BY id)) FROM public.order_intake_legacy_orders;" | docker exec -i "$DB" psql -XAtq -U postgres)
+[[ "$before" == "$after" ]]
+run <<SQL
+DO \$\$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.order_intake_operational_registry WHERE id='$oid' AND revision=6 AND currency='USD' AND po_amount='2.00100000000000000003') THEN RAISE EXCEPTION 'Concurrent revision/readback mismatch'; END IF;
+ IF (SELECT count(*) FROM public.order_intake_lifecycle_events WHERE order_id='$oid')<>5 THEN RAISE EXCEPTION 'Concurrent audit mismatch'; END IF;
+END \$\$;
+SQL
+echo 'CP_OI_UI_01B1_DISPOSABLE_PASS: 909 source payloads preserved, currency precision, revision conflict, workspace isolation, audit, native preservation, concurrent edit/status'
