@@ -2175,39 +2175,7 @@ export function DemoPortal({ accountId = "" }) {
                     )
                   : null,
               ),
-          closed
-            ? h(
-                FormPanel,
-                {
-                  formKey: "reopen",
-                  title: "Reopen discussion",
-                  submitLabel: "Reopen thread",
-                  onSubmit: (event) => handleSubmit("reopen", event),
-                  error: formErrors.reopen,
-                },
-                h(TextAreaField, {
-                  id: "ic-reopen-reason",
-                  name: "reason",
-                  label: "Reopening reason",
-                  required: true,
-                }),
-                h(SelectField, {
-                  id: "ic-reopen-owner",
-                  name: "owner",
-                  label: "Owner",
-                  options: PEOPLE,
-                  value: thread.owner,
-                  emptyLabel: "Unassigned",
-                }),
-                h(Field, {
-                  id: "ic-reopen-date",
-                  name: "targetDate",
-                  label: "Target date",
-                  type: "date",
-                  value: thread.targetDate,
-                }),
-              )
-            : null,
+
         ),
       ),
     );
