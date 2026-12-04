@@ -8,15 +8,16 @@ const identity=row=>[line(row.name+' · '+row.code),line('Recorded evaluation de
 export function buildEvaluationReportDefinition(report,{generatedAt=new Date().toISOString()}={}){
  const content=[{text:report.title,fontSize:19,bold:true,margin:[0,0,0,8]},line('Generated: '+reportDate(generatedAt)+' (Asia/Manila, UTC+8)'),line('Current organizational context is not historical evaluation attribution.')];
  if(report.kind==='individual'){
-  content.push(...identity(report.employee),line('Excluded records (draft, returned, other framework or unsupported scoring): '+report.excluded));
+  content.push(...identity(report.employee),line('Selection: '+(report.filtered?'Filtered evaluation history':'All matching completed evaluations')),line('Excluded records (filters, draft, returned, other framework or unsupported scoring): '+report.excluded));
   for(const group of report.groups){
    content.push(title(group.framework+' · '+group.version),line('Historical average: '+number(group.average)+' · Completed records: '+group.records.length),
     table(['Period / status','Date','Historical department','Evaluator','Score'],group.records.map(row=>[row.period+' / '+row.status,row.date,row.department,row.evaluator,number(row.score)+' · '+row.classification]),['auto','auto','*','*','auto']));
-   const latest=group.records[0];
-   content.push(title('Latest completed evaluation'),line(latest.employee+' · '+latest.period),line('Historical department: '+latest.department),line('Evaluator: '+latest.evaluator),line('Date: '+latest.date));
-   if(latest.criteria.length)content.push(table(['Criterion','Rating'],latest.criteria.map(c=>[c.title,c.rating]),['*','auto']));
-   else content.push(line('Historical criterion snapshot unavailable.'));
-   for(const [key,value] of latest.remarks)content.push(line(key+': '+value));
+   for(const row of group.records){
+    content.push(title('Evaluation detail · '+row.period+' · '+row.status),line('Record: '+row.id),line(row.employee+' · '+row.employeeCode),line('Historical position: '+row.position),line('Historical department: '+row.department),line('Historical supervisor: '+row.supervisor),line('Evaluator: '+row.evaluator),line('Created: '+row.date),line('Submitted: '+row.submitted+' · Reviewed: '+row.reviewed+' · Finalized: '+row.finalized),line('Stored score: '+number(row.score)+' · '+row.classification));
+    if(row.criteria.length)content.push(table(['Criterion','Rating'],row.criteria.map(c=>[c.title,c.rating]),['*','auto']));
+    else content.push(line('Historical criterion snapshot unavailable.'));
+    for(const [key,value] of row.remarks)content.push(line(key.replaceAll('_',' ')+': '+value));
+   }
   }
  }else if(report.kind==='roster'){
   content.push(line('Period: '+report.period+' · '+report.framework),line('Scope: currently selected employees; direct reports where applicable.'));

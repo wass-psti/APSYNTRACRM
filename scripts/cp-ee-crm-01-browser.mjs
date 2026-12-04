@@ -244,6 +244,11 @@ try{
  await finance.getByLabel('History through date').fill('2000-01-01');
  assert.match(await finance.locator('[data-ee-history-records]').textContent(),/No matching evaluation history/);
  await finance.getByLabel('History through date').fill('');
+ const filteredDownload=page.waitForEvent('download');
+ await finance.getByRole('button',{name:'Export filtered history PDF'}).click();
+ const filteredPdf=await filteredDownload;
+ assert.equal((await readFile(await filteredPdf.path())).subarray(0,5).toString(),'%PDF-');
+ console.log('PASS: filtered historical PDF download');
  await page.setViewportSize({width:375,height:800});
  await leadership.getByRole('button',{name:'New evaluation'}).click();
  await editor.getByLabel('Assessment framework').selectOption('leadership-v3');

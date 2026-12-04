@@ -3,6 +3,7 @@ import {organizationLabel} from './organization.js';
 import {describeStoredEvaluation,historicalAverage} from './historical-scoring.js';
 import {currentPeriodCompleted,visibleTeam} from './reference-views.js';
 import {classifyScore} from './scoring.js';
+import {filterHistory} from './history.js';
 
 export function reportDate(value){
  const date=new Date(value);
@@ -12,19 +13,19 @@ function identity(row){
  return {id:row.id,name:row.name,code:row.employee_code||'Not recorded',department:departmentLabel(row.department),
  position:row.job_title||'Not recorded',organization:organizationLabel(row)||'Current organizational context unavailable'};
 }
-function records(snapshot,id,framework){
- return employeeHistory(snapshot,id).filter(row=>{
+function records(snapshot,id,framework,filters={}){
+ return filterHistory(employeeHistory(snapshot,id),filters).filter(row=>{
   const score=describeStoredEvaluation(row);
   return ['Submitted','Reviewed','Finalized'].includes(row.status)&&score.score!==null&&typeof score.criteriaVersion==='string'&&(!framework||score.framework===framework);
  });
 }
-export function hasIndividualReport(snapshot,id,framework=null){
- return snapshot.employees.some(row=>row.id===id)&&records(snapshot,id,framework).length>0;
+export function hasIndividualReport(snapshot,id,framework=null,filters={}){
+ return snapshot.employees.some(row=>row.id===id)&&records(snapshot,id,framework,filters).length>0;
 }
-export function individualReport(snapshot,id,framework=null){
+export function individualReport(snapshot,id,framework=null,filters={}){
  const employee=snapshot.employees.find(row=>row.id===id);
  if(!employee)throw Error('Employee is outside the loaded directory.');
- const rows=records(snapshot,id,framework);
+ const rows=records(snapshot,id,framework,filters);
  if(!rows.length)throw Error('No completed stored evaluations to export.');
  const groups=new Map();
  for(const row of rows){
@@ -32,14 +33,14 @@ export function individualReport(snapshot,id,framework=null){
   if(!groups.has(key))groups.set(key,{framework:score.framework,version:score.criteriaVersion,records:[]});
   groups.get(key).records.push(row);
  }
- return {kind:'individual',title:framework==='leadership-v3'?'Leadership evaluation report':'Employee evaluation report',employee:identity(employee),excluded:employeeHistory(snapshot,id).length-rows.length,
+ return {kind:'individual',title:framework==='leadership-v3'?'Leadership evaluation report':'Employee evaluation report',employee:identity(employee),excluded:employeeHistory(snapshot,id).length-rows.length,filtered:Boolean(filters.type||filters.department||filters.evaluator||filters.from||filters.to),
  groups:[...groups.values()].map(group=>({...group,average:historicalAverage(group.records,group.framework,group.version),records:group.records.map(row=>{
   const score=describeStoredEvaluation(row);
-  return {period:row.period,status:row.status,date:reportDate(row.created_at),score:score.score,classification:score.framework==='legacy-weighted-v2'?'Legacy weighted':classifyScore(score.score),
-   employee:row.employee_snapshot?.name||'Historical employee name unavailable',department:row.department_snapshot?.name||'Historical department unavailable',
+  return {id:row.id,period:row.period,status:row.status,date:reportDate(row.created_at),submitted:reportDate(row.submitted_at),reviewed:reportDate(row.reviewed_at),finalized:reportDate(row.finalized_at),score:score.score,classification:score.framework==='legacy-weighted-v2'?'Legacy weighted':classifyScore(score.score),
+   employee:row.employee_snapshot?.name||'Historical employee name unavailable',employeeCode:row.employee_snapshot?.employeeCode||'Historical identifier unavailable',position:row.employee_snapshot?.jobTitle||'Historical position unavailable',supervisor:row.supervisor_snapshot?.name||'Historical supervisor unavailable',department:row.department_snapshot?.name||'Historical department unavailable',
    evaluator:row.evaluator_snapshot?.name||row.evaluator_id||'Historical evaluator unavailable',
    criteria:Array.isArray(row.criteria_snapshot)?row.criteria_snapshot.map(c=>({title:c.title||c.id,rating:row.ratings?.[c.id]??'Not recorded'})):[],
-   remarks:['comments','strengths','improvements','recommendation'].filter(key=>typeof row[key]==='string'&&row[key].trim()).map(key=>[key,row[key]])};
+   remarks:['comments','strengths','improvements','recommendation','review_comment'].filter(key=>typeof row[key]==='string'&&row[key].trim()).map(key=>[key,row[key]])};
  })}))};
 }
 export function rosterReport(snapshot,ids,framework='staff-v3',{title='Evaluation roster report',supervisorId=null}={}){

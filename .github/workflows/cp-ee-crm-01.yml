@@ -15,6 +15,8 @@ on:
       - 'sql/tests/cp-ee-crm-03-*.sql'
       - 'sql/cp-ee-crm-04-organization-*.sql'
       - 'sql/tests/cp-ee-crm-04-organization-*.sql'
+      - 'sql/cp-ee-crm-04b-framework-*.sql'
+      - 'sql/tests/cp-ee-crm-04b-framework-*.sql'
       - 'frontend/organization/department-directory.js'
       - 'scripts/cp-ee-crm-03-concurrency.sh'
       - 'scripts/cp-ee-crm-02a2-concurrency.sh'
@@ -38,6 +40,8 @@ on:
       - 'sql/tests/cp-ee-crm-03-*.sql'
       - 'sql/cp-ee-crm-04-organization-*.sql'
       - 'sql/tests/cp-ee-crm-04-organization-*.sql'
+      - 'sql/cp-ee-crm-04b-framework-*.sql'
+      - 'sql/tests/cp-ee-crm-04b-framework-*.sql'
       - 'frontend/organization/department-directory.js'
       - 'scripts/cp-ee-crm-03-concurrency.sh'
       - 'scripts/cp-ee-crm-02a2-concurrency.sh'
@@ -245,6 +249,11 @@ jobs:
                 sql/cp-ee-crm-03-versioned-persistence-CANDIDATE-NOT-APPLIED.sql \
                 supabase/migrations/20261021062620_employee_eval_review_transition_default_deny_20261021.sql
             cat sql/tests/cp-ee-crm-03-versioned-persistence-acceptance.sql
+            cat sql/tests/cp-ee-crm-04b-framework-before.sql
+            sed 's/public\.employee_evaluation_evaluations/pg_temp.employee_evaluation_evaluations/g' sql/cp-ee-crm-04b-framework-uniqueness-CANDIDATE-NOT-APPLIED.sql
+            cat sql/tests/cp-ee-crm-04b-framework-acceptance.sql
+            sed 's/public\.employee_evaluation_evaluations/pg_temp.employee_evaluation_evaluations/g' sql/cp-ee-crm-04b-framework-uniqueness-rollback.sql
+            cat sql/tests/cp-ee-crm-04b-framework-after.sql
             printf '%s\n' "SELECT 'V3 persistence acceptance passed' AS result;" 'ROLLBACK;'
           } | docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d employee_evaluation_v3_disposable -v ON_ERROR_STOP=1
       - name: Real simultaneous V3 evaluation revision and uniqueness races

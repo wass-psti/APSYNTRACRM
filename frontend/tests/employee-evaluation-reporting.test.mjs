@@ -30,3 +30,18 @@ test('pending records are not scored as zero and incompatible versions do not ag
  const mixed=rosterReport({...snapshot,employees:[...snapshot.employees,second],evaluations:[...snapshot.evaluations,{...row,id:'4',employee_id:'e2',criteria_version:'v3-b'}]},['e','e2']);
  assert.equal(mixed.mixedVersions,true);assert.equal(mixed.average,null);
 });
+
+test('filtered individual PDF includes full details for every selected completed record, not merely the latest',()=>{
+ const second={...row,id:'older',period:'2025',created_at:'2025-11-01T00:00:00Z',ratings:{q:2},comments:'Older stored comment',overall_score:2,review_comment:'Original review'};
+ const source={...snapshot,evaluations:[...snapshot.evaluations,second]};
+ const report=individualReport(source,'e',null,{type:'staff-v3',sort:'oldest'});
+ assert.equal(report.groups.length,1);assert.equal(report.groups[0].records.length,2);
+ assert.equal(report.groups[0].records[0].id,'older');assert.equal(report.groups[0].average,3);
+ const pdf=JSON.stringify(buildEvaluationReportDefinition(report));
+ assert.match(pdf,/Older stored comment/);assert.match(pdf,/Original review/);
+ assert.match(pdf,/Evaluation detail · 2025/);assert.match(pdf,/Evaluation detail · 2026/);
+ const narrow=individualReport(source,'e',null,{from:'2026-01-01',type:'staff-v3'});
+ assert.equal(narrow.groups[0].records.length,1);assert.equal(narrow.excluded,3);
+ assert.equal(hasIndividualReport(source,'e',null,{to:'2000-01-01'}),false);
+ assert.throws(()=>individualReport(source,'e',null,{to:'2000-01-01'}));
+});

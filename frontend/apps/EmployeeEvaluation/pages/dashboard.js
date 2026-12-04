@@ -375,10 +375,15 @@ export function mountEmployeeEvaluation(container,repository){
         const input=add(add(filters,'label',label),'input');input.type='date';input.setAttribute('aria-label',label);
         fields[key]=input;input.addEventListener('change',drawHistory);
       }
+      const filteredExport=add(history,'button','Export filtered history PDF');filteredExport.type='button';
+      const readFilters=()=>Object.fromEntries(Object.entries(fields).map(([key,el])=>[key,el.value]));
+      filteredExport.onclick=()=>void exportReport(filteredExport,source=>individualReport(source,employee.id,null,readFilters()));
       const records=add(history,'div');records.dataset.eeHistoryRecords='';
       function drawHistory(){
        records.replaceChildren();
-       const matching=filterHistory(rows,Object.fromEntries(Object.entries(fields).map(([key,el])=>[key,el.value])));
+       const filters=readFilters();
+       const matching=filterHistory(rows,filters);
+       filteredExport.disabled=!hasIndividualReport(snapshot,employee.id,null,filters);
        if(!matching.length)add(records,'p','No matching evaluation history.');
        for(const row of matching){
         const detail=add(records,'div','','ee-history');

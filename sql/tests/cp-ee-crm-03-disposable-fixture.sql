@@ -15,7 +15,7 @@ CREATE TEMP TABLE employee_evaluation_evaluations(
  review_comment text,reviewed_at timestamptz,finalized_at timestamptz,returned_at timestamptz,
  reviewed_by uuid,finalized_by uuid,returned_by uuid,
  created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now(),
- UNIQUE(workspace_id,employee_id,period));
+ CONSTRAINT employee_evaluation_evaluatio_workspace_id_employee_id_peri_key UNIQUE(workspace_id,employee_id,period));
 CREATE TEMP TABLE employee_evaluation_settings(
  workspace_id uuid PRIMARY KEY,active_period text,evaluation_window text,
  revision bigint DEFAULT 1);
