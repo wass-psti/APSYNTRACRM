@@ -52,7 +52,6 @@ test('shared SVG renderers preserve consistent geometry and accessible defaults'
  assert.match(markup,/stroke="currentColor"/);
  assert.match(markup,/aria-hidden="true" focusable="false"/);
  assert.match(markup,/class="test-icon"/);
- const nodes=[];
  const document={
   createElementNS(_namespace,tag){
    return {
