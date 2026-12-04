@@ -1,4 +1,4 @@
-import {orderTablePage} from './order-intake-search.js';
+import {orderTablePage,orderPageSize} from './order-intake-search.js';
 import {bulkToolbar,bulkResults} from './order-intake-bulk-ui.js';
 import { orderIntakeHref } from './order-intake-route.js';
 import { ORDER_INTAKE_STATUSES } from './order-intake-native.js';
@@ -7,12 +7,17 @@ import { renderSalesDashboard } from './order-intake-dashboard.js';
 import { lifecycleActions,lifecycleControls,renderOrderActivity } from './order-intake-lifecycle.js';
 import { nativeEditable } from './order-intake-editor.js';
 import { projectUnifiedOrders } from './order-intake-unified-read.js';
+import {projectSalesIntelligence} from './order-intake-analytics.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
 const show = value => esc(value === null || value === undefined || value === '' ? '—' : value);
 const history = row => row.record_kind === 'legacy';
 const currencySymbols={PHP:'₱',USD:'$',EUR:'€'};
-const money = (value,currency) => currency ? esc(currencySymbols[currency]||currency)+' '+show(value) : '—';
+function money(value,currency){
+ if(!currency||value==null||value==='')return '—';
+ const formatted=String(value).replace(/^(-?)(\d+)(\.\d+)?$/,(all,sign,whole,fraction)=>sign+whole.replace(/\B(?=(\d{3})+(?!\d))/g,',')+(fraction||''));
+ return esc(currencySymbols[currency]||currency)+' '+esc(formatted);
+}
 const statusSlug = value => String(value||'unknown').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const statusPill = value => '<span class="oi-status-pill oi-status-'+statusSlug(value)+'"><i aria-hidden="true"></i>'+show(value)+'</span>';
 const initials = value => {
@@ -82,23 +87,28 @@ function filterForm(rows,route){
   '<button type="submit" class="primary oi-apply-filters">Apply</button><a class="oi-reset-filters" href="'+esc(orderIntakeHref(route.section))+'">Reset</a></div>'+
   advanced+hidden+'</form>'+activeFilterChips(route);
 }
+function rowActions(row,href,compact,disabled){
+ const button=(action,label,icon)=>'<button type="button" data-action="oi-'+action+'" data-oi-action="'+action+'" data-oi-id="'+esc(row.id)+'" aria-label="'+esc(label+' '+row.po_number)+'" title="'+esc(label)+'"'+(disabled?' disabled':'')+'><span aria-hidden="true">'+icon+'</span>'+(compact?'':esc(label))+'</button>';
+ const actions=(nativeEditable(row)?button('row-edit','Edit','✎'):'')+button('row-confirmation','Create Confirmation','▤');
+ const details='<a href="'+esc(href)+'" aria-label="View '+esc(row.po_number)+' details">'+(compact?'›':'View details')+'</a>';
+ return compact?'<div class="oi-inline-actions">'+actions+details+'</div>':'<details class="board-card-actions oi-row-menu"><summary aria-label="Actions for '+esc(row.po_number)+'">⋮</summary><div class="board-card-actions-list oi-row-menu-list">'+actions+details+'</div></details>';
+}
 function orderTable(rows,route,selection=null,disabled=false){
  if(!rows.length)return '<div class="oi-empty-state"><strong>No matching orders</strong><p>Try adjusting the search or filters.</p></div>';
- const detailSection=route.section==='archived'?'archived':'all-orders';
- return '<div class="oi-table-scroll" tabindex="0" aria-label="Purchase orders"><table class="oi-orders-table"><thead><tr>'+
-  (selection?'<th scope="col" class="oi-select-column">Select</th>':'')+
-  ['PO number','Client name','Currency','Status','PO amount','Gross profit','Industry','Company','Account manager','Date received','Delivery date','Actions'].map(value=>'<th scope="col">'+value+'</th>').join('')+
+ const compact=route.section==='search';
+ const labels=compact?['PO number','Status','Amount','Company','Date received','Delivery date','Actions']:['PO number','Client name','Currency','Status','PO amount','Gross profit','Industry','Company','Account manager','Date received','Delivery date','Actions'];
+ return '<div class="oi-table-scroll" tabindex="0" aria-label="Purchase orders"><table class="oi-orders-table'+(compact?' oi-search-table':'')+'"><thead><tr>'+
+  (selection?'<th scope="col" class="oi-select-column">Select</th>':'')+labels.map(value=>'<th scope="col">'+value+'</th>').join('')+
   '</tr></thead><tbody>'+rows.map(row=>{
-   const href=orderIntakeHref(detailSection,route.filters,row.id);
+   const href=orderIntakeHref(route.section,route.filters,row.id);
+   const identity='<td class="oi-order-identity"><a href="'+esc(href)+'"><strong>'+show(row.po_number)+'</strong></a>'+(history(row)?'<span class="oi-history-tag">Historical</span>':'')+'</td>';
+   const status='<td>'+statusPill(row.status)+'</td>',amount='<td class="oi-amount-cell"><strong>'+money(row.po_amount,row.currency)+'</strong></td>';
+   const company='<td class="oi-company-cell">'+show(row.company)+'</td>',received='<td class="oi-date-cell">'+formatDate(row.date_received)+'</td>',delivery='<td class="oi-date-cell">'+formatDate(row.delivery_date)+'</td>';
+   const columns=compact?identity+status+amount+company+received+delivery:identity+'<td class="oi-client-cell">'+show(row.client_name||row.historical_client_name)+'</td><td><span class="oi-currency-pill">'+show(row.currency)+'</span></td>'+status+amount+
+    '<td class="oi-amount-cell oi-profit-cell">'+money(row.gross_profit,row.currency)+'</td><td>'+show(row.industry)+'</td>'+company+'<td>'+show(row.account_manager)+'</td>'+received+delivery;
    return '<tr class="'+(history(row)?'oi-historical-row':'')+'">'+
     (selection?'<td class="oi-select-column"><input type="checkbox" name="order-selection" data-oi-select="'+esc(row.id)+'" aria-label="Select '+esc(row.po_number)+'"'+(selection.has(row.id)?' checked':'')+(disabled?' disabled':'')+'></td>':'')+
-    '<td class="oi-order-identity"><a href="'+esc(href)+'"><strong>'+show(row.po_number)+'</strong></a>'+(history(row)?'<span class="oi-history-tag">Historical</span>':'')+ '</td><td class="oi-client-cell">'+show(row.client_name||row.historical_client_name)+'</td><td><span class="oi-currency-pill">'+show(row.currency)+'</span></td>'+
-    '<td>'+statusPill(row.status)+'</td>'+
-    '<td class="oi-amount-cell"><strong>'+money(row.po_amount,row.currency)+'</strong></td><td class="oi-amount-cell oi-profit-cell">'+money(row.gross_profit,row.currency)+'</td>'+
-    '<td>'+show(row.industry)+'</td><td class="oi-company-cell">'+show(row.company)+'</td>'+
-    '<td>'+show(row.account_manager)+'</td>'+
-    '<td class="oi-date-cell">'+formatDate(row.date_received)+'</td><td class="oi-date-cell">'+formatDate(row.delivery_date)+'</td>'+
-    '<td><a class="oi-row-open" href="'+esc(href)+'" aria-label="Open '+esc(row.po_number)+' details">⋮</a></td></tr>';
+    columns+'<td>'+rowActions(row,href,compact,disabled)+'</td></tr>';
   }).join('')+'</tbody></table></div>';
 }
 const workflowPhases=[
@@ -109,18 +119,25 @@ const workflowPhases=[
  {label:'Completed',statuses:['Collected','Closed']},
  {label:'Cancelled',statuses:['Cancelled']}
 ];
+function workflowValue(rows){
+ const groups=projectSalesIntelligence(rows).finance.filter(group=>group.basis==='native'&&group.amount!==null);
+ return groups.map(group=>money(group.amount,group.currency)).join(' · ')||'—';
+}
 function workflow(rows,route){
  const projected=projectUnifiedOrders(rows);
  const byStatus=new Map(projected.workflow.map(stage=>[stage.status,stage.orders]));
  const known=new Set(workflowPhases.flatMap(phase=>phase.statuses));
  const extra=projected.workflow.filter(stage=>!known.has(stage.status)).map(stage=>({label:stage.status,statuses:[stage.status]}));
  const phases=ORDER_INTAKE_STATUSES.map(status=>({label:status,statuses:[status]})).concat(extra);
- return '<section class="oi-panel oi-workflow-panel"><header class="oi-section-heading"><div><h2>Order Workflow Pipeline</h2><p>Drag and drop orders between columns to update status</p></div><button type="button" class="secondary" data-oi-action="refresh">↻ Refresh</button></header><div class="oi-workflow-board" aria-label="Purchase order workflow">'+phases.map(phase=>{
+ const active=rows.filter(row=>row.archived!==true&&known.has(row.status)&&!['Collected','Closed','Cancelled'].includes(row.status));
+ const metric=(label,value,note)=>'<article class="oi-metric-card"><div>'+label+'</div><strong>'+value+'</strong><small>'+note+'</small></article>';
+ const metrics='<div class="oi-metrics oi-workflow-metrics">'+metric('Total orders',rows.length,'Matching loaded orders')+metric('Pipeline value',workflowValue(active),'Known native PO values')+metric('In transit',(byStatus.get('In Transit')||[]).length,'Current status')+metric('Delayed',(byStatus.get('Delayed')||[]).length,'Current status')+'</div>';
+ return '<section class="oi-panel oi-workflow-panel"><header class="oi-section-heading"><div><h2>Order Workflow Pipeline</h2><p>Drag and drop orders between columns to update status</p></div><button type="button" class="secondary" data-oi-action="refresh">↻ Refresh</button></header>'+metrics+'<div class="oi-workflow-board" aria-label="Purchase order workflow">'+phases.map(phase=>{
   const orders=phase.statuses.flatMap(status=>byStatus.get(status)||[]);
   return '<section class="oi-workflow-stage"><header><h2>'+esc(phase.label)+'</h2><strong>'+orders.length+'</strong></header>'+
    (phase.statuses.map(status=>{
     const stageRows=byStatus.get(status)||[];
-    return '<section class="oi-workflow-lane" data-oi-stage="'+esc(status)+'"><header><h3>'+esc(status)+'</h3><span>'+stageRows.length+'</span></header>'+
+    return '<section class="oi-workflow-lane" data-oi-stage="'+esc(status)+'"><div class="oi-stage-finance"><span>Native PO value</span><strong>'+workflowValue(stageRows)+'</strong></div>'+
      (stageRows.map(row=>{
       const href=orderIntakeHref(route.section==='archived'?'archived':'all-orders',route.filters,row.id);
       return '<article class="oi-workflow-card"'+(lifecycleActions(row).status?' draggable="true" data-oi-drag="'+esc(row.id)+'"':'')+'>'+
@@ -141,7 +158,7 @@ function detailProgress(row){
 }
 function detail(record,route){
  if(!route.recordId)return '';
- const closeHref=orderIntakeHref(route.section==='archived'?'archived':'all-orders',route.filters);
+ const closeHref=orderIntakeHref(route.section,route.filters);
  if(record?.busy)return '<div class="oi-drawer-backdrop" aria-hidden="true"></div><aside class="oi-drawer" role="dialog" aria-modal="true" aria-label="Purchase order details"><p role="status">Loading order…</p></aside>';
  if(record?.error)return '<div class="oi-drawer-backdrop" aria-hidden="true"></div><aside class="oi-drawer" role="dialog" aria-modal="true" aria-label="Purchase order details"><a class="oi-drawer-close" href="'+esc(closeHref)+'" aria-label="Close details">×</a><p role="alert">'+esc(record.error)+'</p></aside>';
  const row=record?.row;
@@ -178,7 +195,7 @@ export function renderOrderIntake({route,snapshot,record=null,tableState=null}){
  const filtered=filterOrderIntakeRows(rows,route.filters);
  const partial=!snapshot||snapshot.hasMore||snapshot.busy||Boolean(snapshot.error);
  const isTable=['search','all-orders','archived'].includes(route.section);
- const page=isTable&&tableState?orderTablePage(filtered,tableState.page):null;
+ const page=isTable&&tableState?orderTablePage(filtered,tableState.page,orderPageSize(route.section)):null;
  const ready=!partial&&!tableState?.busy;
  let content='';
  try{
@@ -187,7 +204,7 @@ export function renderOrderIntake({route,snapshot,record=null,tableState=null}){
   else{
    const selected=tableState?.selected||null;
    const toolbar=tableState?bulkToolbar({selected:selected.size,total:filtered.length,page:page?.page??0,pages:page?.pages??1,ready,busy:tableState.busy,archived:route.section==='archived'}):'';
-   content='<section class="oi-orders-card"><div class="oi-orders-card-heading"><div><h2>'+(route.section==='archived'?'Archived orders':route.section==='search'?'Search Results':'All Orders')+'</h2><p>'+filtered.length+' matching records</p></div><div class="oi-record-tabs"><a href="'+esc(orderIntakeHref('all-orders',route.filters))+'"'+(route.section!=='archived'?' aria-current="page"':'')+'>Active</a><a href="'+esc(orderIntakeHref('archived',route.filters))+'"'+(route.section==='archived'?' aria-current="page"':'')+'>Archived</a></div></div>'+toolbar+
+   content='<section class="oi-orders-card"><div class="oi-orders-card-heading"><div><h2>'+(route.section==='archived'?'Archived orders':route.section==='search'?'Search Results':'All Orders')+'</h2><p>'+ (page&&route.section==='all-orders'?'Showing '+(page.total?page.page*orderPageSize(route.section)+1:0)+'–'+Math.min((page.page+1)*orderPageSize(route.section),page.total)+' of '+page.total+' orders':filtered.length+' matching records')+'</p></div><div class="oi-record-tabs"><a href="'+esc(orderIntakeHref('all-orders',route.filters))+'"'+(route.section!=='archived'?' aria-current="page"':'')+'>Active</a><a href="'+esc(orderIntakeHref('archived',route.filters))+'"'+(route.section==='archived'?' aria-current="page"':'')+'>Archived</a></div></div>'+toolbar+
     orderTable(page?page.rows:filtered,route,selected,!ready)+
     '</section>';
   }

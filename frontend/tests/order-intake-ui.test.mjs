@@ -98,6 +98,22 @@ test('host wiring retains scope cleanup and workspace-derived editor suggestions
 
 test('reference navigation and registry retain archive, selection and separate columns',()=>{
  const html=renderOrderIntake({route:route('search'),snapshot:{rows:[row],hasMore:false},tableState:{page:0,selected:new Set(),results:[],busy:false}});
- for(const label of ['Dashboard','Workflow','Search','All Orders','Archived','PO number','Client name','Currency','Gross profit','Delivery date'])assert.ok(html.includes(label),label);
+ for(const label of ['Dashboard','Workflow','Search','All Orders','Archived','PO number','Delivery date'])assert.ok(html.includes(label),label);
+ const registry=renderOrderIntake({route:route('all-orders'),snapshot:{rows:[row],hasMore:false},tableState:{page:0,selected:new Set(),results:[],busy:false}});
+ for(const label of ['Client name','Currency','Gross profit','Delivery date','Create Confirmation'])assert.ok(registry.includes(label),label);
  assert.match(html,/oi-search-layout/);assert.match(html,/data-oi-select=/);assert.match(html,/aria-current="page"><span aria-hidden="true">⌕<\/span>Search/);
+});
+
+test('row actions, source routes and 50-order registry pages',()=>{
+ for(const section of ['dashboard','workflow','search','all-orders','archived']){
+  const parsed=parseOrderIntakeRoute(orderIntakeHref(section,{year:'2026'},row.id));
+  assert.equal(parsed.recordId,row.id);assert.equal(parsed.section,section);assert.equal(parsed.filters.year,'2026');
+ }
+ const native=renderOrderIntake({route:route('all-orders'),snapshot:{rows:[row],hasMore:false}});
+ assert.match(native,/data-oi-action="row-edit"/);assert.match(native,/data-oi-action="row-confirmation"/);
+ const historical=renderOrderIntake({route:route('all-orders'),snapshot:{rows:[{...row,record_kind:'legacy'}],hasMore:false}});
+ assert.doesNotMatch(historical,/data-oi-action="row-edit"/);
+ const registry=renderOrderIntake({route:route('all-orders'),snapshot:{rows:Array.from({length:55},(_,i)=>({...row,id:'id-'+i,po_number:'PO-'+i})),hasMore:false},tableState:{page:0,selected:new Set(),results:[],busy:false}});
+ assert.match(registry,/Showing 1–50 of 55 orders/);
+ assert.equal((registry.match(/data-oi-select=/g)||[]).length,50);
 });

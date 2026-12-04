@@ -20353,6 +20353,27 @@ html[data-aps-monday-theme="dark"] .oi-editor-modal { --oi-card:var(--crm-dark-s
 @media(max-width:900px) { .oi-search-layout,.oi-reference-dashboard-grid { grid-template-columns:minmax(0,1fr); } }
 @media(max-width:600px) { .oi-confirmation-form,.oi-confirmation-item { grid-template-columns:minmax(0,1fr); } .oi-tabs { width:100%; } }
 
+/* Order Intake reference actions, compact results and financial previews. */
+.oi-search-table { min-width:820px; }
+.oi-inline-actions { display:flex; align-items:center; gap:4px; }
+.oi-inline-actions button,.oi-inline-actions a { min-height:30px; min-width:30px; display:grid; place-items:center; border:0; border-radius:6px; background:transparent; color:var(--oi-purple); font-size:16px; padding:3px; }
+.oi-inline-actions button:hover,.oi-inline-actions a:hover { background:var(--oi-soft); }
+.oi-row-menu { display:inline-block; }
+.oi-row-menu summary { cursor:pointer; color:var(--oi-purple); }
+.oi-row-menu-list button>span { display:none; }
+.oi-row-menu-list button,.oi-row-menu-list a { white-space:nowrap; }
+.oi-row-menu-list a { display:block; padding:8px 12px; font-size:12px; }
+.oi-stage-finance { display:flex; justify-content:space-between; gap:7px; color:var(--oi-muted); font-size:11px; padding:6px; }
+.oi-stage-finance strong { color:#08794e; overflow-wrap:anywhere; }
+.oi-workflow-metrics .oi-metric-card:nth-child(4) { border-top-color:#e24d57; }
+.oi-confirmation-item { grid-template-columns:minmax(120px,2fr) repeat(4,minmax(65px,1fr)) auto; }
+.oi-line-total { display:grid; gap:6px; align-content:end; color:var(--oi-muted); font-size:12px; min-width:0; }
+.oi-line-total output,.oi-confirmation-subtotal output { color:#08794e; font-weight:700; overflow-wrap:anywhere; }
+.oi-confirmation-subtotal { grid-column:1/-1; display:flex; justify-content:flex-end; gap:14px; padding:12px; background:var(--oi-soft); border-radius:8px; }
+html[data-aps-monday-theme="dark"] .oi-stage-finance strong,html[data-aps-monday-theme="dark"] .oi-line-total output,html[data-aps-monday-theme="dark"] .oi-confirmation-subtotal output { color:#73dfb7; }
+@media(max-width:760px){ .oi-confirmation-item { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:480px){ .oi-confirmation-item { grid-template-columns:minmax(0,1fr); } }
+
 /* frontend/tradelink-reference-ui.css */
 /* CP-TL-03D — Reference-led TradeLink surface, scoped to its portal only.
    Visual authority: user's 2026-11-06 source screenshots (six document modules).

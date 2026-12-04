@@ -21,7 +21,8 @@ export function parseOrderIntakeRoute(hash) {
   const parts = path.replace(/^#\/?/, '').split('/');
   if (parts[0] !== 'order-intake') return null;
   const section = ORDER_INTAKE_SECTIONS.includes(parts[1]) ? parts[1] : 'dashboard';
-  const recordId = parts[2] === 'record' && uuid.test(parts[3] || '') ? parts[3] : null;
+  const recordIndex = parts[1] === 'record' ? 1 : 2;
+  const recordId = parts[recordIndex] === 'record' && uuid.test(parts[recordIndex+1] || '') ? parts[recordIndex+1] : null;
   const params = new URLSearchParams(query);
   const filters = {};
   for (const key of ['year', 'q', 'status', 'from', 'to', 'company', 'industry', 'currency', 'manager', 'kind', 'minAmount', 'maxAmount', 'sort']) {
