@@ -254,6 +254,15 @@ jobs:
             cat sql/tests/cp-ee-crm-04b-framework-acceptance.sql
             sed 's/public\.employee_evaluation_evaluations/pg_temp.employee_evaluation_evaluations/g' sql/cp-ee-crm-04b-framework-uniqueness-rollback.sql
             cat sql/tests/cp-ee-crm-04b-framework-after.sql
+            cat sql/tests/cp-ee-crm-04b-framework-catalog-before.sql
+            sed 's/public\.employee_evaluation_evaluations/pg_temp.employee_evaluation_evaluations/g' sql/cp-ee-crm-04b-framework-uniqueness-CANDIDATE-NOT-APPLIED.sql
+            sed -e 's/public\.employee_evaluation_/pg_temp.employee_evaluation_/g' \
+                -e 's/public\.workspace_members/pg_temp.workspace_members/g' \
+                -e 's/public\.current_workspace_id/pg_temp.current_workspace_id/g' \
+                -e 's/public\.has_module_access/pg_temp.has_module_access/g' \
+                -e 's/auth\.uid()/pg_temp.ee_test_uid()/g' \
+                sql/cp-ee-crm-04b-framework-catalog-CANDIDATE-NOT-APPLIED.sql
+            cat sql/tests/cp-ee-crm-04b-framework-catalog-acceptance.sql
             printf '%s\n' "SELECT 'V3 persistence acceptance passed' AS result;" 'ROLLBACK;'
           } | docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d employee_evaluation_v3_disposable -v ON_ERROR_STOP=1
       - name: Real simultaneous V3 evaluation revision and uniqueness races

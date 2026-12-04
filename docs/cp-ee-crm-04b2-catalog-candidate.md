@@ -1,0 +1,7 @@
+# CP-EE-CRM-04B.2 — Catalog and persistence candidate
+
+The requested continuation after the OJT exclusion is interpreted as approval of the replacement Quick, IT and Leadership definitions in the prior recommendation. They are new definitions, not recovered original source. OJT remains out of scope; TimeTracker OJT is untouched. The new catalog version is v3-approved-catalog-3. Existing v3-source-catalog-2 definitions are retained for historical drafts.
+
+This increment stages a client catalog module, matching server catalog and save RPC candidate, source parity tests and disposable lifecycle tests. It does not change the live frontend editor or apply any SQL to production. Deployment requires inspection of the actual deployed RPC baseline, framework uniqueness activation and a synchronized creation/editor/repository/reporting cutover; no stale-client compatibility is assumed. Actual department reconciliation, supervisor assignments and evaluation period remain unconfirmed. No personnel data, roles, permissions, dependencies or training changes.
+
+Acceptance: original catalog remains unchanged; new IT Staff (10), Quick (7), Leadership (15) are exact frontend/server matches; old drafts retain original version and snapshot; distinct frameworks coexist and duplicates reject; lifecycle preserves history and scores. Tests are included in existing Employee Evaluation CI. Results must be read from actual CI, not inferred from this document.
