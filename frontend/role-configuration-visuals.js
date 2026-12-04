@@ -8,7 +8,7 @@ const iconNames=Object.freeze({
  boards:'grid',
  proposals:'proposals',
  refresh:'refresh',
- shield:'shield',
+ shield:'shield-check',
  lock:'lock'
 });
 export function roleConfigurationIcon(kind){
