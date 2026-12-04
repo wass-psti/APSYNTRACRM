@@ -3,6 +3,7 @@
  * Private receipt attachments are restricted to the later refueling lifecycle.
  */
 import {FUELTRACK_PLATE_OPTIONS,FUELTRACK_PERSON_OPTIONS,FUELTRACK_CONTAINER_OPTIONS} from './fueltrack-v3-reference-options.js';
+import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
 const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
 const input=(id,label,{type='text',placeholder='',required=false,min=null,step=null,maxlength=null}={})=>
  '<label class="ft3-new-field" for="'+id+'"><span>'+h(label)+(required?' <b aria-label="required">*</b>':'')+'</span>'+
@@ -23,7 +24,7 @@ const section=(number,title,body)=>'<section class="ft3-new-panel"><h3><span cla
 const mode=(id,title,subtitle,icon)=>
  '<label class="ft3-new-option" for="ft3-mode-'+id+'">'+
  '<input type="radio" name="ft3-fuel-mode" id="ft3-mode-'+id+'" value="'+id+'"'+(id==='vehicle'?' checked':'')+'>'+
- '<span class="ft3-new-option-body"><span class="ft3-new-option-icon" aria-hidden="true">'+icon+'</span><strong>'+title+'</strong><small>'+subtitle+'</small></span></label>';
+ '<span class="ft3-new-option-body"><span class="ft3-new-option-icon" aria-hidden="true">'+lucideSvgMarkup(icon,{size:18})+'</span><strong>'+title+'</strong><small>'+subtitle+'</small></span></label>';
 export function renderFuelTrackNewRequest({enabled=false,busy=false,message='',receiptHref=null}={}){
  // A receipt is a post-refueling artifact. Never imply a file chosen here was
  // uploaded, retained or registered before the server permits registration.
@@ -39,8 +40,8 @@ export function renderFuelTrackNewRequest({enabled=false,busy=false,message='',r
  '<ol class="ft3-new-progress" aria-label="Request steps"><li>Request type</li><li>Asset and trip details</li><li>Justification</li></ol>'+
  (enabled?'<form id="ft3-new-request-form" class="ft3-new-composer">':'<div class="ft3-new-composer">')+
  '<div class="ft3-new-panel ft3-new-type" role="group" aria-label="Select Refuel Type"><h3>Select Refuel Type</h3>'+
- '<div class="ft3-new-options">'+mode('vehicle','Vehicle Fuel','Cars, trucks, motorcycles','⛽')+
- mode('container','Container Refill','Drums, canisters, tanks','⬡')+'</div></div>'+
+ '<div class="ft3-new-options">'+mode('vehicle','Vehicle Fuel','Cars, trucks, motorcycles','truck')+
+ mode('container','Container Refill','Drums, canisters, tanks','package')+'</div></div>'+
  '<p class="ft3-new-boundary" id="ft3-new-catalog-note" role="status">'+(enabled?'Signed submission available. Vehicle and person choices are reference labels, not verified catalog identities.':'Signed FuelTrack access could not be verified. Requests cannot be saved until the connection succeeds.')+'</p>'+ (message?'<p class="ft3-new-boundary" role="status">'+h(message)+'</p>':'')+
  '<div class="ft3-new-vehicle">'+
  section(1,'Vehicle Details',select('ft3-plate','Plate Number','Select plate number',FUELTRACK_PLATE_OPTIONS)+
