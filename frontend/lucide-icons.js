@@ -103,7 +103,9 @@ const shapes=Object.freeze({
   "copy": [["rect", {x:8,y:8,width:13,height:13,rx:2}], ["path", {d:"M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"}]],
   "image": [["rect", {x:3,y:3,width:18,height:18,rx:2}], ["circle", {cx:9,cy:9,r:2}], ["path", {d:"m21 15-5-5L5 21"}]],
   "tag": [["path", {d:"M3 12V3h9l9 9-9 9z"}], ["circle", {cx:7.5,cy:7.5,r:1.5}]],
-  "wrench": [["path", {d:"M14.7 6.3a5 5 0 0 0-6.4 6.4L3 18l3 3 5.3-5.3a5 5 0 0 0 6.4-6.4l-3 3-3-3z"}]]
+  "wrench": [["path", {d:"M14.7 6.3a5 5 0 0 0-6.4 6.4L3 18l3 3 5.3-5.3a5 5 0 0 0 6.4-6.4l-3 3-3-3z"}]],
+  "arrow-up-right": [["path", {d:"M7 7h10v10"}], ["path", {d:"M7 17 17 7"}]],
+  "circle-dot": [["circle", {cx:12,cy:12,r:10}], ["circle", {cx:12,cy:12,r:1}]]
 });
 
 
