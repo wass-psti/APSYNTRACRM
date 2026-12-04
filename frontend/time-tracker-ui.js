@@ -1,7 +1,7 @@
 import {isTimeTrackerHomeNoteRequired} from './time-tracker-offsite-note.js';
 import {formatTimeTrackerDurationMs} from './time-tracker-duration-format.js';
 import {formatTimeTrackerDateTime} from './time-tracker-time-format.js';
-import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
+import {lucideSvgMarkup,lucideSvgElement} from './lucide-icons.js?v=cp-crm-icon-01b';
 /** Native TimeTracker UI. Screen language adapted from the supplied Clock-tab reference.
  * Existing CRM shell, central identity, module access, and PostgreSQL data remain authoritative.
  */
@@ -237,7 +237,7 @@ export function syncTimeTrackerSidebar(shell,{enabled=false,expanded=false,fresh
  if(label&&breadcrumb){
   const item=old||breadcrumb.ownerDocument.createElement('span');
   item.className='tt-section-crumb';
-  item.textContent='› '+label;
+  item.replaceChildren(lucideSvgElement('chevron-right',{document:breadcrumb.ownerDocument,size:12}),breadcrumb.ownerDocument.createTextNode(' '+label));
   // Keep the compact Application / Role Configuration switch last in the crumb.
   const roleTabs=old?null:breadcrumb.querySelector('.application-role-tabs');
   if(roleTabs)roleTabs.before(item);else if(!old)breadcrumb.append(item);
@@ -420,7 +420,7 @@ function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-
    '</section>'+
    '<section class="tt-clock-card tt-attendance-console'+(active?' tt-compact-active':'')+'" aria-label="Attendance clock form">'+
     (success?'<div class="tt-clock-confirmed" role="status" aria-live="polite">'+
-     '<span class="tt-clock-confirmed-icon" aria-hidden="true">✓</span>'+
+     '<span class="tt-clock-confirmed-icon" aria-hidden="true">'+lucideSvgMarkup('check',{size:14})+'</span>'+
      '<div><strong>'+((/^clock out/i.test(success)||success.startsWith('Attendance closed on the server.'))?'Successfully clocked out':'Successfully clocked in')+
      '</strong><p>'+esc(success)+'</p></div></div>':'')+
     (clockCorrectionNotice?'<p class="tt-clock-sync-status" role="status" aria-live="polite">'+esc(clockCorrectionNotice)+'</p>':'')+
@@ -433,7 +433,7 @@ function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-
      (active?
       '<div class="tt-active-session-context" aria-label="Active attendance details">'+
        '<div><span><span aria-hidden="true">⌖</span> Location</span><strong>'+esc(active.location==='Offsite (Home)'?'Offsite · Home':active.location)+'</strong></div>'+
-       '<div><span><span aria-hidden="true">▦</span> Department</span><strong>'+esc(active.department)+'</strong></div>'+
+       '<div><span><span aria-hidden="true">'+lucideSvgMarkup('building',{size:14})+'</span> Department</span><strong>'+esc(active.department)+'</strong></div>'+
       '</div>':
       '<label for="tt-location">Work Location'+select('tt-location',TT_LOCATIONS,'Select location…',location)+'</label>'+
       '<div class="tt-quick-location"><span>Quick select</span>'+
@@ -454,7 +454,7 @@ function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-
       (active?esc(active.workNote||''):esc(workPlanDraft))+'</textarea><span id="tt-work-plan-validation" class="tt-work-plan-validation" role="alert" hidden>Work Plan is required for Offsite (Home).</span></label>'+
      (geoPromptVisible?'<div class="tt-location-readiness '+(locationEnabled?'is-ready':geoWarning?'needs-action':'needs-permission')+
       '" role="status" aria-live="polite">'+
-      '<span class="tt-location-indicator" aria-hidden="true">'+(locationEnabled?'✓':'⌖')+'</span>'+
+      '<span class="tt-location-indicator" aria-hidden="true">'+lucideSvgMarkup(locationEnabled?'check':'map-pin',{size:14})+'</span>'+
       '<div class="tt-location-content"><strong>'+esc(geoTitle)+'</strong>'+
       '<p>'+esc(geoDescription)+'</p></div></div>':'')+
      (clockPending?
