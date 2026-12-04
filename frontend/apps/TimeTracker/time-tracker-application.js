@@ -1,3 +1,4 @@
+import {lucideIconMarkup} from '../../lucide-icon-system.js?v=cp-crm-icon-01';
 /** CRM-native TimeTracker application route and existing-board discovery. */
 import {renderTimeTrackerOjtAdmin} from './time-tracker-ojt.js';
 import {validTimeTrackerDepartmentName} from '../../time-tracker-team.js';
@@ -98,13 +99,9 @@ export function projectTimeTrackerDepartmentCatalog(snapshot,{userId,workspaceId
   userId,workspaceId,boardId,revision:Number(snapshot.revision),
   departments:Object.freeze(departments)});
 }
-const employeeIcons={
- refresh:'<path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 8a7 7 0 0 1 12-2l2 6M4 12l2 6a7 7 0 0 0 12-2"/>',
- edit:'<path d="M12 5H5v14h14v-7M13 11l6-6 2 2-6 6-4 1z"/>',
- delete:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/>',
- attendance:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-9 3v4l3 1"/>'
-};
-const employeeIcon=name=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+employeeIcons[name]+'</svg>';
+const employeeIcon=name=>lucideIconMarkup(({
+ refresh:'refresh-cw',edit:'pencil',delete:'trash-2',attendance:'calendar-days'
+})[name]||'activity',{size:17,strokeWidth:1.7});
 /** Only signed TimeTracker administrators may view the employee roster. */
 export function canViewTimeTrackerEmployees(access){
  return ['System Admin','IT Administrator'].includes(access?.moduleRole);

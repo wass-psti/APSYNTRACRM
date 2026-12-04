@@ -1,3 +1,4 @@
+import {lucideIconMarkup} from './lucide-icon-system.js?v=cp-crm-icon-01';
 import {renderManualAttendanceEditor} from './apps/TimeTracker/time-tracker-manual-attendance-ui.js';
 import {formatTimeTrackerDurationMs} from './time-tracker-duration-format.js';
 import {formatTimeTrackerClock,formatTimeTrackerShortDateTime,formatTimeTrackerDateTime} from './time-tracker-time-format.js';
@@ -165,12 +166,12 @@ function dailyOperations(rows,now){
  const stagnant=todays.filter(r=>r.status==='Active'&&openDuration(r,now)>=14*3600000).length;
  const total=todays.length;
  const items=[
-  ['✓','Before 8 AM',before,ratio(before,total),'green'],
-  ['◷','Late Today',late,ratio(late,total),'orange'],
-  ['⌁','Still Working',active,ratio(active,total),'green'],
-  ['△','No Time-Out','—',null,'orange'],
-  ['✎','Manual Edits','—',null,'neutral'],
-  ['⚡','Stagnant (14h+)',stagnant,ratio(stagnant,total),'red']
+  ['circle-check','Before 8 AM',before,ratio(before,total),'green'],
+  ['clock','Late Today',late,ratio(late,total),'orange'],
+  ['activity','Still Working',active,ratio(active,total),'green'],
+  ['triangle-alert','No Time-Out','—',null,'orange'],
+  ['pencil','Manual Edits','—',null,'neutral'],
+  ['zap','Stagnant (14h+)',stagnant,ratio(stagnant,total),'red']
  ];
  return '<section class="tt-log-operations" aria-label="Today daily operations">'+
   '<div class="tt-log-section-heading"><h4>DAILY OPERATIONS</h4>'+
@@ -178,7 +179,7 @@ function dailyOperations(rows,now){
    ' today · Philippine Time</span></div>'+
   '<div class="tt-log-operation-grid">'+items.map(([symbol,label,value,rate,color])=>
    '<article class="tt-log-operation tt-log-operation-'+color+'">'+
-   '<div><span aria-hidden="true">'+symbol+'</span>'+
+   '<div><span aria-hidden="true">'+lucideIconMarkup(symbol,{size:16})+'</span>'+
    '<small>'+(rate===null?'Not verified':rate+'%')+'</small></div>'+
    '<strong>'+value+'</strong><span>'+esc(label)+'</span>'+
    '<div class="tt-log-operation-meter"><i class="'+
@@ -261,10 +262,10 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
     (available?'<p class="tt-map-note">Green: Clock In · Orange: Clock Out. Connecting lines show straight-line distance, not a tracked route.</p>':'');
  const adminActions=(adminEligible?'<div class="tt-log-admin-row-actions"><span>'+
     (adminFullAccess?'System Admin record management':adminCanCreate?'HR attendance correction':'Authorized time correction')+'</span>'+
-   '<button type="button" data-action="tt-log-admin-correct-time" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'><span aria-hidden="true">✎</span> '+(adminCanCreate&&!adminFullAccess?'Correct log':'Correct time')+'</button>'+
+   '<button type="button" data-action="tt-log-admin-correct-time" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'><span aria-hidden="true">'+lucideIconMarkup('pencil',{size:14})+'</span> '+(adminCanCreate&&!adminFullAccess?'Correct log':'Correct time')+'</button>'+
    ((adminFullAccess||adminCanCreate)&&active?'<button type="button" data-action="tt-log-admin-manual-clock-out" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'>Manual clock-out</button>':'')+
    (adminFullAccess?'<button type="button" data-action="tt-log-admin-edit" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'>Edit record</button>':'')+
-   (adminFullAccess?'<button type="button" class="tt-log-admin-delete" data-action="tt-log-admin-delete" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'><span aria-hidden="true">⌫</span> Delete record</button>':'')+'</div>':'');
+   (adminFullAccess?'<button type="button" class="tt-log-admin-delete" data-action="tt-log-admin-delete" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'><span aria-hidden="true">'+lucideIconMarkup('trash-2',{size:14})+'</span> Delete record</button>':'')+'</div>':'');
  if(modal){
   const field=(label,value,tone='')=>'<div class="tt-record-field"><small>'+esc(label)+'</small><span class="'+tone+'">'+esc(value)+'</span></div>';
   const evidence=(label,value,tone='neutral')=>'<div class="tt-record-evidence-row"><span>'+esc(label)+'</span><strong class="tt-record-tone-'+tone+'">'+esc(value)+'</strong></div>';
@@ -373,18 +374,18 @@ const logInitials=name=>String(name||'Signed member').trim().split(/\s+/).filter
 const logRowTime=value=>validTime(value)?formatTimeTrackerClock(value,{seconds:true}):'—';
 const logRowDate=value=>new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Manila',month:'short',day:'numeric',year:'numeric'}).format(new Date(value));
 const locationLabel=value=>value==='Office-Base Duty'?'Office':value==='Offsite (Home)'?'Offsite · Home':value;
-const logIcon=body=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+body+'</svg>';
-const icons={
- filter:logIcon('<path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
- chevron:logIcon('<path d="m6 9 6 6 6-6"/>'),
- edit:logIcon('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
- delete:logIcon('<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>'),
- clear:logIcon('<path d="m6 6 12 12M18 6 6 18"/>'),
- add:logIcon('<path d="M12 5v14M5 12h14"/>'),
- export:logIcon('<path d="M12 4v11m-5-4 5 5 5-5M5 20h14"/>'),
- refresh:logIcon('<path d="M20 4v5h-5M20 9a8 8 0 1 0 0 6"/>'),
- info:logIcon('<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>')
-};
+const logIcon=name=>lucideIconMarkup(name,{size:16,strokeWidth:1.8});
+const icons=Object.freeze({
+ filter:logIcon('sliders-horizontal'),
+ chevron:logIcon('chevron-down'),
+ edit:logIcon('pencil'),
+ delete:logIcon('trash-2'),
+ clear:logIcon('x'),
+ add:logIcon('plus'),
+ export:logIcon('download'),
+ refresh:logIcon('refresh-cw'),
+ info:logIcon('info')
+});
 const iconButton=(action,label,icon,disabled=false,cls='')=>'<button type="button" class="tt-log-icon '+cls+'" aria-label="'+esc(label)+'" title="'+esc(label)+'" data-action="'+action+'"'+(disabled?' disabled':'')+'>'+icons[icon]+'</button>';
 const field=(label,id,values,selected)=>'<label class="tt-log-filter-field"><span>'+label+'</span>'+choices(id,values,selected)+'</label>';
 
@@ -571,7 +572,7 @@ export function renderTimeTrackerLog({
   '<header class="tt-log-reference-header"><h2>Attendance Log</h2>'+
    '<section class="tt-log-controls" aria-label="Attendance Log filters">'+
     '<label class="tt-log-search"><span class="tt-log-filter-label">Search employee or department</span>'+
-     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>'+
+     logIcon('search')+
      '<input type="search" id="tt-log-search" maxlength="120" value="'+esc(options.search)+
       '" placeholder="Search employee or department" autocomplete="off"></label>'+
     '<details class="tt-log-filter-popover"><summary class="tt-log-filter-trigger">'+icons.filter+'Filter'+icons.chevron+'</summary>'+
