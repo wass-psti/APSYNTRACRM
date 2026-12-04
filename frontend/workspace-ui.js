@@ -546,7 +546,7 @@ function menuContent(catalog,options={}){
   '<button class="ws01-close" type="button" data-ws01-close aria-label="Close workspace selector">'+lucideSvgMarkup('close',{size:16})+'</button></header>'+
   '<label class="ws01-search-label" for="ws01-menu-search">Find a workspace</label>'+
   '<div class="ws01-menu-search-field" data-aps-search-native>'+
-  '+lucideSvgMarkup('search',{className:'ws01-menu-search-icon',size:19,strokeWidth:1.8})+'+
+  lucideSvgMarkup('search',{className:'ws01-menu-search-icon',size:19,strokeWidth:1.8})+
   '<input id="ws01-menu-search" type="search" placeholder="Search by workspace name" autocomplete="off" maxlength="120"/>'+
   '</div>'+
   '<p class="ws01-eyebrow">Authorized workspaces · '+visibleWorkspaces(catalog).length+'</p>'+
@@ -596,7 +596,7 @@ function browseContent(catalog,options={}){
   '<h2 id="ws01-browser-title">Browse all workspaces</h2>'+
   '<label class="ws01-search-label" for="ws01-browser-search">Search authorized workspaces</label>'+
   '<div class="ws01-browser-search-field" data-aps-search-native>'+
-  '+lucideSvgMarkup('search',{className:'ws01-browser-search-icon',size:19,strokeWidth:1.8})+'+
+  lucideSvgMarkup('search',{className:'ws01-browser-search-icon',size:19,strokeWidth:1.8})+
   '<input id="ws01-browser-search" type="search" placeholder="Search by workspace name" maxlength="120" autocomplete="off"/>'+
   '</div>'+
   '<button type="button" class="ws01-close" data-ws01-close aria-label="Close browse workspaces">'+lucideSvgMarkup('close',{size:16})+'</button></header>'+
