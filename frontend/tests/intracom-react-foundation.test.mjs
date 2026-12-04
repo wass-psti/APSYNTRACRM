@@ -13,8 +13,16 @@ const intracomHostSource = readFileSync(
 );
 
 const appSource = readFileSync(new URL("../app.js", import.meta.url), "utf8");
-const portalSource = readFileSync(
-  new URL("../apps/Intracom/portal.js", import.meta.url),
+const demoPortalSource = readFileSync(
+  new URL("../apps/Intracom/ui/DemoPortal.js", import.meta.url),
+  "utf8",
+);
+const intracomAppSource = readFileSync(
+  new URL("../apps/Intracom/ui/IntracomApp.js", import.meta.url),
+  "utf8",
+);
+const portalCssSource = readFileSync(
+  new URL("../apps/Intracom/ui/portal.css", import.meta.url),
   "utf8",
 );
 const indexHtml = readFileSync(
@@ -73,28 +81,37 @@ test("production host loads the self-contained React bundle and its stylesheet",
   );
 });
 
-test("INTRACOM production assets use a new cache version", () => {
+test("INTRACOM production assets use the React rework cache version", () => {
   assert.match(
     indexHtml,
-    /frontend\/app\.js\?v=[^"]*cp-intracom-ui-02a-20261203/,
+    /frontend\/app\.js\?v=[^"]*cp-intracom-ui-03a-20261204/,
   );
-  assert.match(appSource, /intracom-host\.js\?v=cp-intracom-ui-02a-20261203/);
+  assert.match(appSource, /intracom-host\.js\?v=cp-intracom-ui-03a-20261204/);
   assert.match(
     intracomHostSource,
-    /REACT_BUNDLE_VERSION = "cp-intracom-ui-02a-20261203"/,
+    /REACT_BUNDLE_VERSION = "cp-intracom-ui-03a-20261204"/,
   );
   assert.match(
     intracomHostSource,
-    /REACT_STYLESHEET_VERSION = "cp-intracom-ui-02a-20261203"/,
+    /REACT_STYLESHEET_VERSION = "cp-intracom-ui-03a-20261204"/,
   );
-  assert.ok(
-    intracomHostSource.includes(
-      'DEMO_RENDERER_VERSION = "cp-intracom-ui-02a-20261203"',
-    ),
+  assert.doesNotMatch(
+    intracomHostSource,
+    /apps\/Intracom\/portal\.js/,
+    "The demo route must no longer load the legacy DOM renderer.",
   );
-  assert.ok(
-    portalSource.includes("./storage.js?v=cp-intracom-ui-02a-20261203"),
-  );
+});
+
+test("the production demo portal renders with React instead of HTML string templates", () => {
+  assert.match(intracomAppSource, /DemoPortal/);
+  assert.match(demoPortalSource, /data-ic-renderer/);
+  assert.match(demoPortalSource, /createDemoStorage/);
+  assert.match(demoPortalSource, /makeThread/);
+  assert.match(demoPortalSource, /changeThread/);
+  assert.doesNotMatch(demoPortalSource, /\.innerHTML|dangerouslySetInnerHTML/);
+  assert.match(portalCssSource, /\.ic-portal__sidebar/);
+  assert.match(portalCssSource, /@media \(max-width: 640px\)/);
+  assert.match(portalCssSource, /prefers-reduced-motion/);
 });
 
 function makeContainer() {
