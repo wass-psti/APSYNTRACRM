@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { backendAdminFetch, sharedSupabaseAdminEnabled } from './StagingAdminGate';
+import { LucideIcon } from '../../components/ui/LucideIcon';
 
 export type ManagedPaymentMethod = 'gcash' | 'maya' | 'bpi';
 export interface ManagedMethod {
@@ -157,13 +158,13 @@ export function ManagedQrMethodCard({
           )}
           {activeUrl && imageState === 'loading' && (
             <div className="managed-qr-placeholder" role="status">
-              <span className="managed-qr-placeholder-icon" aria-hidden="true">▦</span>
+              <span className="managed-qr-placeholder-icon" aria-hidden="true"><LucideIcon name="layout-grid" size={20} /></span>
               <span>Loading QR image…</span>
             </div>
           )}
           {(!activeUrl || imageState === 'error') && (
             <div className="managed-qr-placeholder" role="status">
-              <span className="managed-qr-placeholder-icon" aria-hidden="true">▦</span>
+              <span className="managed-qr-placeholder-icon" aria-hidden="true"><LucideIcon name="layout-grid" size={20} /></span>
               <strong>{imageState === 'error' && activeUrl ? 'QR image unavailable' : 'No QR image uploaded'}</strong>
               <span>{imageState === 'error' && activeUrl
                 ? 'The saved image could not be displayed. Select a replacement image below.'
