@@ -78,7 +78,7 @@ export function showPersonnelEditor(container,directory,employees,repository,{on
   if(!active()||serial!==renderSerial)return;
   status.textContent=snapshot.recoveries.length?'Previous department request reconciled. Review the current catalog.':'';
   add(content,'h3','Shared DDA department catalog');
-  add(content,'p','Changes are shared with Daily Department Activity. Existing evaluation department labels are preserved.');
+  add(content,'p','Changes are shared with Task Traceability. Existing evaluation department labels are preserved.');
   const record=select(content,'Department to edit');option(record,'','Create department');
   for(const row of snapshot.departments)option(record,row.id,row.name);
   const name=add(add(content,'label','Department name'),'input');name.maxLength=120;
