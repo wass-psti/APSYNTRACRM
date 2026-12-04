@@ -61,3 +61,14 @@ export function projectSalesIntelligence(rows){
   statuses:countBy(visible,'status','Unknown status'),
   months:[...months].sort(([a],[b])=>a.localeCompare(b)).map(([label,count])=>({label,count}))};
 }
+
+/** Keep unlike financial bases and currencies separate, including coverage. */
+export function financeSummary(groups, measure, unknownCurrency=0) {
+ const entries=groups.map(group=>{
+  const basis=group.basis==='historical'?'Historical reported':'Native';
+  const amount=group[measure]===null?'—':group[measure];
+  return basis+' '+group.currency+' '+amount+' ('+group[measure+'Count']+'/'+group.count+' with value)';
+ });
+ if(unknownCurrency)entries.push(unknownCurrency+' unknown currency (excluded)');
+ return entries.length?entries:['—'];
+}
