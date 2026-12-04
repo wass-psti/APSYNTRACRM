@@ -1616,6 +1616,7 @@ export function DemoPortal({ accountId = "" }) {
                                   "div",
                                   {
                                     className: "ic-timeline-item__body",
+                                    tabIndex: -1,
                                     "data-ic-target": reply.id,
                                   },
                                   reply.hidden
