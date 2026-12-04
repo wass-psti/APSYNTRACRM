@@ -1855,7 +1855,6 @@ export function DemoPortal({ accountId = "" }) {
                 replyNote,
               )
             : null,
-          ),
           h(
             "details",
             { className: "ic-disclosure" },
