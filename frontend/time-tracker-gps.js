@@ -1,3 +1,4 @@
+import {lucideIconMarkup} from './lucide-icon-system.js?v=cp-crm-icon-01';
 import {formatTimeTrackerShortDateTime} from './time-tracker-time-format.js';
 /** Restricted attendance GPS fixes; never read raw shared state. */
 import {manilaDay} from './time-tracker-overview.js';
@@ -124,14 +125,14 @@ const mapView=(points,s,data,filters,loading,mapEnabled=false)=>{
   '<div class="tt-gps-map-stats" aria-label="Recorded attendance GPS statistics">'+
   metric('RECORDED',records.length)+metric('CLOCK IN',inCount)+metric('CLOCK OUT',outCount)+
   '<button type="button" class="tt-gps-refresh" data-action="tt-gps-load" '+
-  (loading?'disabled ':'')+'title="Refresh signed attendance fixes" aria-label="Refresh signed GPS evidence">↻</button></div>'+
+  (loading?'disabled ':'')+'title="Refresh signed attendance fixes" aria-label="Refresh signed GPS evidence">'+lucideIconMarkup('refresh-cw',{size:16})+'</button></div>'+
   '<div class="tt-gps-map-modes" role="group" aria-label="Map appearance">'+
   '<button type="button" data-action="tt-gps-theme" data-theme="map" aria-pressed="'+(theme==='map')+
-  '" class="'+(theme==='map'?'is-active':'')+'">▧ <span>Map</span></button>'+
+  '" class="'+(theme==='map'?'is-active':'')+'">'+lucideIconMarkup('map',{size:16})+' <span>Map</span></button>'+
   '<button type="button" data-action="tt-gps-theme" data-theme="dark" aria-pressed="'+(theme==='dark')+
-  '" class="'+(theme==='dark'?'is-active':'')+'">◐ <span>Dark</span></button>'+
+  '" class="'+(theme==='dark'?'is-active':'')+'">'+lucideIconMarkup('moon',{size:16})+' <span>Dark</span></button>'+
   '<button type="button" disabled aria-disabled="true" '+
-  'title="Satellite imagery requires an approved provider; no employee locations are sent to external tiles">◎ <span>Satellite</span></button></div>'+
+  'title="Satellite imagery requires an approved provider; no employee locations are sent to external tiles">'+lucideIconMarkup('satellite',{size:16})+' <span>Satellite</span></button></div>'+
   (mapEnabled?'':(
    '<div class="tt-gps-map-zoom" role="group" aria-label="Schematic zoom controls">'+
    '<button type="button" data-action="tt-gps-zoom" data-direction="in" aria-label="Zoom in"'+
@@ -241,11 +242,11 @@ export function renderTimeTrackerGps({
     '<p class="tt-gps-telemetry-source">Signed coordinates stay in authorized map and evidence views.</p>'+
    '</div></header>'+
   '<div class="tt-gps-tabs" role="tablist" aria-label="GPS detail views">'+
-  [['map','⌖','Live Map'],['geofence','⬡','Geofence'],['trail','⇢','Trail'],
-   ['accuracy','⌁','Accuracy'],['trends','↗','Trends']].map(([key,glyph,title])=>
+  [['map','map-pin','Live Map'],['geofence','shield-check','Geofence'],['trail','route','Trail'],
+   ['accuracy','gauge','Accuracy'],['trends','chart-no-axes-column-increasing','Trends']].map(([key,glyph,title])=>
    '<button type="button" role="tab" data-action="tt-gps-view" data-view="'+key+
    '" aria-selected="'+(tab===key)+'" class="tt-gps-tab'+(tab===key?' is-current':'')+'">'+
-   '<span aria-hidden="true">'+glyph+'</span>'+title+'</button>').join('')+'</div>'+
+   '+lucideIconMarkup(glyph,{size:16})+title+'</button>').join('')+'</div>'+
   (error?'<p class="tt-gps-error" role="alert">'+esc(error)+'</p>':'')+
   controls+(loading?'<p class="tt-gps-loading" role="status">Checking signed GPS records…</p>':'')+
   content+

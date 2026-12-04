@@ -1,3 +1,4 @@
+import {lucideIconMarkup} from '../lucide-icon-system.js?v=cp-crm-icon-01';
 /**
  * Login, registration-admission and password-recovery presentation. The IDs, field names, and data-action hooks are the
  * existing signed-auth contract; no credentials are processed in this module.
@@ -25,7 +26,7 @@ export function renderAuthMarkup({message='',notice='',year=new Date().getFullYe
       </div>
       <button class="primary wide auth-submit" type="submit" id="login-submit">
        <span>Sign in to workspace</span>
-       <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>
+       ${lucideIconMarkup('arrow-right',{size:17,strokeWidth:1.9})}
       </button>
      </form>`;
  const accessAction=formSubmitAction(requestAlias);
@@ -92,14 +93,14 @@ export function renderAuthMarkup({message='',notice='',year=new Date().getFullYe
      <div class="auth-form-card-header">
       <span class="auth-form-card-label">${escapeHtml(copy.label)}</span>
       <span class="auth-lock-visual" aria-hidden="true">
-       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v3"/></svg>
+       ${lucideIconMarkup('lock',{size:16,strokeWidth:1.75})}
       </span>
      </div>
      `+error+confirmation+`
      ${form}
      <nav class="auth-access-links" aria-label="Account access options">${links}</nav>
      <div class="auth-access-note">
-      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9h.01"/></svg>
+      ${lucideIconMarkup('info',{size:16,strokeWidth:1.8})}
       <p>${escapeHtml(copy.note)}</p>
      </div>
     </div>
@@ -131,7 +132,7 @@ export function renderAuthMarkup({message='',notice='',year=new Date().getFullYe
     <div class="auth-preview-wrap auth-reveal">
      <div class="auth-preview-badge" aria-hidden="true">
       <span class="auth-preview-badge-icon">
-       <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg>
+       ${lucideIconMarkup('check',{size:15,strokeWidth:2})}
       </span>
       <span>Everything in sync</span>
      </div>
