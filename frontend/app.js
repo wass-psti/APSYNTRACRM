@@ -249,7 +249,7 @@ import {manualAttendanceToday} from './apps/TimeTracker/time-tracker-manual-atte
 import {timeTrackerGpsWindow,summarizeGps} from './time-tracker-gps.js';
 import {TT_BOARD_GPS_PROJECTION_ENABLED,loadTimeTrackerBoardGps,renderTimeTrackerBoardGps} from './time-tracker-board-projection.js';
 import {renderTimeTrackerMainGroup} from './time-tracker-main-group.js';
-import {findTimeTrackerAttendanceBoard,TIMETRACKER_APPLICATION_ROUTE,TIMETRACKER_ATTENDANCE_BOARD_ID} from './time-tracker-application.js';
+import {findTimeTrackerAttendanceBoard,TIMETRACKER_APPLICATION_ROUTE} from './time-tracker-application.js';
 import {projectTimeTrackerNotifications,renderTimeTrackerNotifications,timeTrackerNotificationBadge} from './time-tracker-notifications.js';
 import {canViewTimeTrackerEmployees} from './time-tracker-application.js';
 import {FUELTRANS_APPLICATION_ROUTE,FUELTRANS_BOARD_ID,fuelTransApplicationHref,parseFuelTransApplicationRoute} from './fueltrans-application-route.js';
@@ -489,8 +489,8 @@ async function ensureTeamsController(){
  const {TeamsController}=await import('./teams/teams-controller.js');
  if(!teamsController)teamsController=new TeamsController({api:db,auth,
    getContext:()=>state.context,getBoards:()=>state.boards,
-   employeeBoardId:TIMETRACKER_ATTENDANCE_BOARD_ID,
-   loadEmployeeDirectory:()=>timeTracker.employeeDirectory(TIMETRACKER_ATTENDANCE_BOARD_ID),
+   employeeBoardId:WORK_MANAGEMENT_BOARD_IDS.timetracker,
+   loadEmployeeDirectory:()=>timeTracker.employeeDirectory(WORK_MANAGEMENT_BOARD_IDS.timetracker),
    onClose:()=>{location.hash='#/overview';},
    onToast:(message,failed=false)=>toast(message,failed)});
  return teamsController;
