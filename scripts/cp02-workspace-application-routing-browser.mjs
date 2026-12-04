@@ -143,6 +143,37 @@ try {
   assert.equal(await page.locator('[data-application-id="toolbox"]').count(), 0);
   assert.equal(await page.locator('[data-application-id="talkbox"]').count(), 1);
   assert.equal(await page.locator('[data-application-id="materials"] svg').count(), 1);
+
+  // Mount the real mobile home module against the rendered application catalog.
+  await page.evaluate(async (applications) => {
+    const links = applications.map((application) =>
+      '<a class="nav-link" href="#/' + application.id +
+      '" data-global-search-application="true">' +
+      '<span class="nav-ico"><svg data-lucide-icon="' + application.icon +
+      '" viewBox="0 0 24 24"><path d="M1 1"/></svg></span>' +
+      '<span class="nav-label">' + application.id + '</span></a>',
+    ).join('');
+    document.body.innerHTML =
+      '<div id="app"><div class="shell">' +
+      '<aside class="aps-sidebar"><span class="workspace-name">Work Management</span>' +
+      '<nav aria-label="Primary">' + links + '</nav>' +
+      '<div class="sidebar-recent-list"></div></aside>' +
+      '<main class="main"></main></div></div>';
+    location.hash = '#/overview';
+    await import('/frontend/mobile-home.js?v=cp-crm-icon-01d-20261204');
+  }, result.iconNames);
+  await page.waitForFunction(() =>
+    document.querySelectorAll('.apsm-applications .apsm-list-row svg[data-lucide-icon]').length === 16,
+  );
+  const mobileLauncherIconNames = await page
+    .locator('.apsm-applications .apsm-list-row svg')
+    .evaluateAll((icons) => icons.map((icon) => icon.dataset.lucideIcon));
+  assert.deepEqual(mobileLauncherIconNames, result.iconNames.map((application) => application.icon));
+  const mobileBottomIconNames = await page
+    .locator('.apsm-bottom-nav svg[data-lucide-icon]')
+    .evaluateAll((icons) => icons.map((icon) => icon.dataset.lucideIcon));
+  assert.ok(mobileBottomIconNames.length >= 4);
+  assert.ok(mobileBottomIconNames.every((name) => name));
   assert.deepEqual(pageErrors, []);
 
   console.log(
@@ -155,6 +186,8 @@ try {
         ...result,
         mobileLinkCount,
         mobileIconNames,
+        mobileLauncherIconNames,
+        mobileBottomIconNames,
         pageErrors,
       },
       null,
