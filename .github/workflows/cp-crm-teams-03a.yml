@@ -67,6 +67,14 @@ jobs:
           fi
           psql -h 127.0.0.1 -U postgres -d teams_disposable -Atc "select (select count(*) from private.apsyntra_org_teams)=2 and (select revision from private.apsyntra_org_teams_revision)=9 and (select count(*) from private.apsyntra_org_teams_audit)=9" | grep -Fx t
           echo CP_CRM_TEAMS_03A_CONCURRENCY_PASS
+      - name: Verify production signed-session function bodies and non-destructive rollback
+        env:
+          PGPASSWORD: fixture-only
+        run: |
+          set -euo pipefail
+          psql -h 127.0.0.1 -U postgres -d teams_disposable -v ON_ERROR_STOP=1 -c "CREATE DATABASE teams_signed_disposable"
+          psql -h 127.0.0.1 -U postgres -d teams_signed_disposable -Atc "select current_database()" | grep -Fx teams_signed_disposable
+          psql -h 127.0.0.1 -U postgres -d teams_signed_disposable -v ON_ERROR_STOP=1 -f sql/cp-crm-teams-03a-organizational-signed-test.sql
   frontend-fixtures:
     runs-on: ubuntu-latest
     steps:
