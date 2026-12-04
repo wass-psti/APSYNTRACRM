@@ -125,7 +125,7 @@ function bindPendingTicketReconciliation(){
  };
 }
 function pageHeader(title,subtitle=''){
- return `<div class="page-heading"><div><p class="eyebrow">SUPPORT OPERATIONS</p><h1>${h(title)}</h1>${subtitle?`<p class="muted">${h(subtitle)}</p>`:''}</div><button id="refresh" class="secondary" type="button" aria-label="Refresh current FuelTrans view">↻ Refresh</button></div>`;
+ return `<div class="page-heading"><div><p class="eyebrow">SUPPORT OPERATIONS</p><h1>${h(title)}</h1>${subtitle?`<p class="muted">${h(subtitle)}</p>`:''}</div><button id="refresh" class="secondary" type="button" aria-label="Refresh current FuelTrans view">${lucideSvgMarkup("refresh-cw",{size:14})} Refresh</button></div>`;
 }
 function activeShift(){
  const hour=Number(new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Manila',hour:'2-digit',hourCycle:'h23'}).format(new Date()));
@@ -137,16 +137,16 @@ function greeting(){
 }
 function statusBadge(s){return `<span class="status status-${String(s).toLowerCase().replace(/[^a-z0-9]/g,'-')}">${h(s)}</span>`;}
 const navigation=[
- {label:'OVERVIEW',links:[['dashboard','Dashboard','▦']]},
+ {label:'OVERVIEW',links:[['dashboard','Dashboard','layout-dashboard']]},
  {label:'SUPPORT OPERATIONS',links:[
-  ['create-ticket','Create Ticket','＋'],['tickets','Ticket Queue','▤'],
-  ['my-claimed','My Claimed Tickets','◉'],
-  ['handover','Shift Handover','⇄'],['station-history','Recorded Stations','▣']]},
- {label:'INSIGHTS',links:[['reports','Analytics & Reports','▥'],['notifications','Notifications','♧'],['report-bug','Report Issue','⚑']]},
- {label:'SYSTEM',links:[['admin','Administration','⚙'],['users','Role Configuration','♙'],
-  ['sessions','Sessions','◷'],['audit','Audit Events','☰'],
-  ['it-issues','IT Issue Queue','⚑'],['logo-files','Logo Files','▣'],
-  ['disaster-recovery','Disaster Recovery','♙']]}
+  ['create-ticket','Create Ticket','plus'],['tickets','Ticket Queue','clipboard-list'],
+  ['my-claimed','My Claimed Tickets','user'],
+  ['handover','Shift Handover','users'],['station-history','Recorded Stations','building']]},
+ {label:'INSIGHTS',links:[['reports','Analytics & Reports','chart-no-axes-column-increasing'],['notifications','Notifications','bell'],['report-bug','Report Issue','flag']]},
+ {label:'SYSTEM',links:[['admin','Administration','settings'],['users','Role Configuration','users'],
+  ['sessions','Sessions','clock'],['audit','Audit Events','list-checks'],
+  ['it-issues','IT Issue Queue','triangle-alert'],['logo-files','Logo Files','image'],
+  ['disaster-recovery','Disaster Recovery','refresh-cw']]}
 ];
 function allowRoute(r){if(['admin','users','sessions','audit','logo-files','it-issues'].includes(r))return mayReadAdministration(state.active);if(r==='disaster-recovery')return mayReadAdministration(state.active)&&['asenagan@watchdogautomation.com.ph','lmsenagan@watchdogautomation.com.ph'].includes(String(state.user?.email||'').toLowerCase());if(r==='create-ticket')return canCreate(state.active);if(r==='my-claimed')return canViewClaimed(state.active);if(r==='handover')return ['admin','global_l1_support','local_l2_support'].includes(role());if(r==='reports')return ['admin','fueltrans','watchdog_employee','global_l1_support','local_l2_support','call_center_specialist','viewer'].includes(role());return true;}
 function currentHash(){let raw;try{raw=decodeURIComponent(location.hash.replace(/^#\/?/,'').trim());}catch{return 'dashboard';}if(raw.startsWith('ticket/')||raw.startsWith('report-bug/'))return raw;return knownRoutes.has(raw)?raw:'dashboard';}
@@ -161,7 +161,7 @@ function layout(content){
  const nav=navigation.map(group=>`<div class="ft-nav-group"><span class="ft-nav-label">${h(group.label)}</span>${group.links.filter(x=>allowRoute(x[0])).map(([r,label,icon])=>{
   const active=state.route===r||(state.route.startsWith('ticket/')&&r===(allowRoute(state.detailReturn)?state.detailReturn:'tickets'))||(r==='report-bug'&&state.route.startsWith('report-bug/'));
   const badge=r==='tickets'?queueBadgeMarkup():'';
-  return `<a href="${host.base}/${r}" class="${active?'active':''}" ${active?'aria-current="page"':''}><span class="ft-nav-icon" aria-hidden="true">${h(icon)}</span><span class="ft-nav-text">${h(label)}</span>${badge}</a>`;
+  return `<a href="${host.base}/${r}" class="${active?'active':''}" ${active?'aria-current="page"':''}><span class="ft-nav-icon" aria-hidden="true">${lucideSvgMarkup(icon,{size:16})}</span><span class="ft-nav-text">${h(label)}</span>${badge}</a>`;
  }).join('')}</div>`).join('');
  root.innerHTML=`<section class="ft-application">
   <a class="skip-to-content" href="#main-content">Skip to FuelTrans content</a>
@@ -314,7 +314,7 @@ async function ticketList(kind,revision){
  if(f.page>0&&f.page>=pageCount){f.page=pageCount-1;return go(state.route,{preserveNotice:true});}
  const search=`<form class="ft-list-search" id="list-search" role="search">${icon('search')}<label class="ft-visually-hidden" for="list-search-input">Search tickets</label><input id="list-search-input" type="search" name="search" maxlength="80" autocomplete="off" placeholder="Search by ticket ID, station name, or issue keywords..." value="${h(f.search)}"></form>`;
  const filters=`<form class="ft-list-filters" id="list-filters">${listFilterControls(kind,f)}</form>`;
- const pager=total>pageSize?`<div class="pager ft-list-pager"><button id="prev" type="button" class="secondary" ${f.page===0?'disabled':''}>← Previous</button><span>${Math.min(f.page*pageSize+1,total)}–${Math.min((f.page+1)*pageSize,total)} of ${total}</span><button id="next" type="button" class="secondary" ${(f.page+1)*pageSize>=total?'disabled':''}>Next →</button></div>`:'';
+ const pager=total>pageSize?`<div class="pager ft-list-pager"><button id="prev" type="button" class="secondary" ${f.page===0?'disabled':''}>${lucideSvgMarkup("chevron-left",{size:14})} Previous</button><span>${Math.min(f.page*pageSize+1,total)}–${Math.min((f.page+1)*pageSize,total)} of ${total}</span><button id="next" type="button" class="secondary" ${(f.page+1)*pageSize>=total?'disabled':''}>${lucideSvgMarkup("chevron-right",{size:14})} Next</button></div>`:'';
  const cards=ticketCardList(page.rows,f.page*pageSize,kind==='claimed'?(f.tab==='active'?'You have no active claimed tickets. Claim a ticket from the Ticket Queue to see it here.':'No resolved tickets claimed by you yet.'):(f.tab==='active'?'No active tickets match this view.':'No resolved tickets match this view.'));
  let body;
  if(kind==='queue'){
@@ -322,7 +322,7 @@ async function ticketList(kind,revision){
   body=`<div class="ft-list-page ft-queue-page">
    <h1 class="ft-list-title">Ticket Queue</h1>
    ${search}
-   <div class="ft-list-bar">${listTabs(kind,f,counts)}${canCreate(member)?`<a class="ft-create-button" href="${host.base}/create-ticket"><span aria-hidden="true">＋</span> Create ticket</a>`:''}</div>
+   <div class="ft-list-bar">${listTabs(kind,f,counts)}${canCreate(member)?`<a class="ft-create-button" href="${host.base}/create-ticket">${lucideSvgMarkup("plus",{size:14})} Create ticket</a>`:''}</div>
    ${filters}
    ${cards}${pager}${bulk}
   </div>`;
@@ -613,9 +613,9 @@ async function recordedStations(revision){
     <p class="muted" id="station-source-help">Maximum 1 MB, 5,000 rows; exported reports contain only station metadata and page-scoped comparison outcomes.</p>
     <section id="station-source-results" aria-live="polite" role="status"></section>
    </details>
-   <div class="pager"><button id="station-prev" type="button" class="secondary" ${state.stationPage===0?'disabled':''}>← Previous page</button>
+   <div class="pager"><button id="station-prev" type="button" class="secondary" ${state.stationPage===0?'disabled':''}>${lucideSvgMarkup("chevron-left",{size:14})} Previous page</button>
     <span>${rows.length?firstIndex+1:0}–${firstIndex+rows.length} visible ticket records</span>
-    <button id="station-next" type="button" class="secondary" ${hasMore?'':'disabled'}>Next page →</button></div>
+    <button id="station-next" type="button" class="secondary" ${hasMore?'':'disabled'}>${lucideSvgMarkup("chevron-right",{size:14})} Next page</button></div>
   </section>`);
  const sourceForm=document.getElementById('station-source-form');
  document.getElementById('station-source-template').onclick=()=>{
@@ -752,7 +752,7 @@ async function workflow(r,revision){
  const q=buildWorkflowQuery({workspaceId:ws,route:r,page:state.workflowPage,limit:25});
  const {rows,totalRange}=await listTickets(q);if(revision!==viewRevision)return;
  const total=parseTotal(totalRange,rows.length),visible=pageTicketSummary(rows);
- layout(`${pageHeader('Shift Handover','Tickets flagged for the incoming shift team.')}<div class="ft-workflow-banner"><span class="ft-live-dot" aria-hidden="true"></span><strong>${h(activeShift())}</strong><span>Tickets flagged for incoming shift attention.</span></div><div class="ft-list-page ft-workflow-panel"><p class="muted">${total} flagged ticket${total===1?'':'s'} · Page ${state.workflowPage+1} · ${visible.unassigned} unassigned on this page. Age and response durations are live, read-only projections.</p>${ticketCardList(rows,state.workflowPage*25,'No tickets are flagged for handover.')}<div class="pager"><button id="workflow-prev" class="secondary" ${state.workflowPage===0?'disabled':''}>← Previous</button><span>${total?state.workflowPage*25+1:0}–${Math.min((state.workflowPage+1)*25,total)} / ${total}</span><button id="workflow-next" class="secondary" ${(state.workflowPage+1)*25>=total?'disabled':''}>Next →</button></div></div>`);
+ layout(`${pageHeader('Shift Handover','Tickets flagged for the incoming shift team.')}<div class="ft-workflow-banner"><span class="ft-live-dot" aria-hidden="true"></span><strong>${h(activeShift())}</strong><span>Tickets flagged for incoming shift attention.</span></div><div class="ft-list-page ft-workflow-panel"><p class="muted">${total} flagged ticket${total===1?'':'s'} · Page ${state.workflowPage+1} · ${visible.unassigned} unassigned on this page. Age and response durations are live, read-only projections.</p>${ticketCardList(rows,state.workflowPage*25,'No tickets are flagged for handover.')}<div class="pager"><button id="workflow-prev" class="secondary" ${state.workflowPage===0?'disabled':''}>${lucideSvgMarkup("chevron-left",{size:14})} Previous</button><span>${total?state.workflowPage*25+1:0}–${Math.min((state.workflowPage+1)*25,total)} / ${total}</span><button id="workflow-next" class="secondary" ${(state.workflowPage+1)*25>=total?'disabled':''}>${lucideSvgMarkup("chevron-right",{size:14})} Next</button></div></div>`);
  bindTicketCards();
  document.getElementById('workflow-prev').onclick=()=>{state.workflowPage=Math.max(0,state.workflowPage-1);go(r);};
  document.getElementById('workflow-next').onclick=()=>{state.workflowPage++;go(r);};
@@ -987,7 +987,7 @@ async function auxiliary(route,revision){
   return `<tr><td>${h(x.message)}</td><td>${h(x.ticket_id||'—')}</td><td>${h(friendlyTime(x.created_at))}</td><td>${x.read_at?'Read':x.recipient_user_id===state.user.id?`<button type="button" class="secondary" data-notification="${h(x.id)}">Mark read</button>`:'Unread'}</td></tr>`;
  }).join('');
  const head={users:['Name','Email','FuelTrans Role','Client','Status'],sessions:['User ID','Created','Last Activity','State'],audit:['Actor','Type','Action','Time'],notifications:['Notification','Ticket','Created','Status']}[route];
- layout(`${pageHeader(title,'Server-scoped records; access is controlled by Supabase RLS.')}<div class="panel"><div class="table-wrap"><table><thead><tr>${head.map(x=>`<th>${h(x)}</th>`).join('')}</tr></thead><tbody>${rendered||`<tr><td colspan="${head.length}" class="empty">No accessible records.</td></tr>`}</tbody></table></div><div class="pager"><button class="secondary" id="aux-prev" ${pg===0?'disabled':''}>← Previous</button><span>Page ${pg+1}</span><button class="secondary" id="aux-next" ${rows.length<limit?'disabled':''}>Next →</button></div></div>`);
+ layout(`${pageHeader(title,'Server-scoped records; access is controlled by Supabase RLS.')}<div class="panel"><div class="table-wrap"><table><thead><tr>${head.map(x=>`<th>${h(x)}</th>`).join('')}</tr></thead><tbody>${rendered||`<tr><td colspan="${head.length}" class="empty">No accessible records.</td></tr>`}</tbody></table></div><div class="pager"><button class="secondary" id="aux-prev" ${pg===0?'disabled':''}>${lucideSvgMarkup("chevron-left",{size:14})} Previous</button><span>Page ${pg+1}</span><button class="secondary" id="aux-next" ${rows.length<limit?'disabled':''}>${lucideSvgMarkup("chevron-right",{size:14})} Next</button></div></div>`);
  document.getElementById('aux-prev').onclick=()=>{state.viewPage=Math.max(0,state.viewPage-1);go(route);};
  document.getElementById('aux-next').onclick=()=>{state.viewPage++;go(route);};
  if(route==='users')for(const form of document.querySelectorAll('.member-edit')){
@@ -1149,8 +1149,8 @@ async function bugReportDetail(id,revision){
  if(!/^[a-f0-9-]{36}$/i.test(id))throw Error('Invalid bug report reference.');
  const data=await loadMyBugDrafts();if(revision!==viewRevision)return;
  const item=findBug(data.items,id);
- if(!item){layout(`<a href="${host.base}/report-bug">← Bug reports</a><section class="error-panel"><h2>Draft not found</h2><p>No accessible personal draft matches this ID.</p></section>`);return;}
- layout(`<a class="back-link" href="${host.base}/report-bug">← My bug drafts</a>${pageHeader(item.title,'Private issue draft')}<section class="panel"><p role="status" class="notice">This draft copy remains private until you explicitly submit it to IT. Submitted reports are listed on the Report Bug page.</p><div class="info-row"><span>Severity</span><strong>${h(item.severity)}</strong></div><div class="info-row"><span>Created</span><strong>${h(friendlyTime(item.createdAt))}</strong></div><div class="info-row"><span>Updated</span><strong>${h(friendlyTime(item.updatedAt))}</strong></div><h2>Description</h2><p class="description">${h(item.description)}</p><h2>Steps to reproduce</h2><p class="description">${h(item.steps||'Not provided')}</p><button id="bug-submit-it">Submit to shared IT queue</button> <button class="secondary" id="bug-delete">Delete my private draft</button></section>`);
+ if(!item){layout(`<a href="${host.base}/report-bug">${lucideSvgMarkup("arrow-left",{size:14})} Bug reports</a><section class="error-panel"><h2>Draft not found</h2><p>No accessible personal draft matches this ID.</p></section>`);return;}
+ layout(`<a class="back-link" href="${host.base}/report-bug">${lucideSvgMarkup("arrow-left",{size:14})} My bug drafts</a>${pageHeader(item.title,'Private issue draft')}<section class="panel"><p role="status" class="notice">This draft copy remains private until you explicitly submit it to IT. Submitted reports are listed on the Report Bug page.</p><div class="info-row"><span>Severity</span><strong>${h(item.severity)}</strong></div><div class="info-row"><span>Created</span><strong>${h(friendlyTime(item.createdAt))}</strong></div><div class="info-row"><span>Updated</span><strong>${h(friendlyTime(item.updatedAt))}</strong></div><h2>Description</h2><p class="description">${h(item.description)}</p><h2>Steps to reproduce</h2><p class="description">${h(item.steps||'Not provided')}</p><button id="bug-submit-it">Submit to shared IT queue</button> <button class="secondary" id="bug-delete">Delete my private draft</button></section>`);
  document.getElementById('bug-submit-it').onclick=async()=>{
   const button=document.getElementById('bug-submit-it');button.disabled=true;
   try{
@@ -1169,7 +1169,7 @@ async function bugReportDetail(id,revision){
 }
 function logoFiles(){
  if(!mayReadAdministration(state.active))throw Error('Administrator access required.');
- layout(`${pageHeader('Logo Files','Source v0.5.0 asset catalog (read-only).')}<section class="panel"><p class="muted">External source CDN assets. Availability depends on the original provider; there is no new logo storage or administration API.</p><div class="logo-grid">${LOGO_CATALOG.map(a=>`<article class="logo-card"><strong>${h(a.name)}</strong><span>${h(a.category)} · ${h(a.file)}</span><a href="${h(a.url)}" target="_blank" rel="noopener noreferrer">Open source asset ↗</a></article>`).join('')}</div></section>`);
+ layout(`${pageHeader('Logo Files','Source v0.5.0 asset catalog (read-only).')}<section class="panel"><p class="muted">External source CDN assets. Availability depends on the original provider; there is no new logo storage or administration API.</p><div class="logo-grid">${LOGO_CATALOG.map(a=>`<article class="logo-card"><strong>${h(a.name)}</strong><span>${h(a.category)} · ${h(a.file)}</span><a href="${h(a.url)}" target="_blank" rel="noopener noreferrer">Open source asset ${lucideSvgMarkup("arrow-up-right",{size:12})}</a></article>`).join('')}</div></section>`);
 }
 function browserDownload(filename,data,type='application/json'){
  const blob=new Blob([data],{type});const link=document.createElement('a'),url=URL.createObjectURL(blob);
@@ -1203,7 +1203,7 @@ async function loadTrustedHistory(ticket,revision,page=0){
    const changes=auditFieldChanges(x);
    return `<li><strong>${h(x.event_type||'ticket.updated')}</strong><span>${h(friendlyTime(x.recorded_at))}</span><p>Actor: ${h(auditActorLabel(x))}</p>${changes.length?`<dl class="audit-diff">${changes.map(c=>`<div><dt>${h(c.field)}</dt><dd>${h(c.before)} → ${h(c.after)}</dd></div>`).join('')}</dl>`:''}</li>`;
   }).join('')||'<li>No server-recorded events on this page.</li>';
-  box.innerHTML=`<h2>Server-recorded ticket history</h2><p class="muted">PostgreSQL-triggered, read-only history. Events recorded since Checkpoint 10 deployment; older ticket actions are not retrospectively reconstructed.</p><ol class="activity-list">${body}</ol><div class="pager"><button type="button" class="secondary" id="audit-prev" ${page===0?'disabled':''}>← Newer events</button><span>Page ${page+1}</span><button type="button" class="secondary" id="audit-next" ${items.length<40?'disabled':''}>Older events →</button></div>`;
+  box.innerHTML=`<h2>Server-recorded ticket history</h2><p class="muted">PostgreSQL-triggered, read-only history. Events recorded since Checkpoint 10 deployment; older ticket actions are not retrospectively reconstructed.</p><ol class="activity-list">${body}</ol><div class="pager"><button type="button" class="secondary" id="audit-prev" ${page===0?'disabled':''}>${lucideSvgMarkup("chevron-left",{size:14})} Newer events</button><span>Page ${page+1}</span><button type="button" class="secondary" id="audit-next" ${items.length<40?'disabled':''}>${lucideSvgMarkup("chevron-right",{size:14})} Older events</button></div>`;
   document.getElementById('audit-prev').onclick=()=>loadTrustedHistory(ticket,revision,page-1);
   document.getElementById('audit-next').onclick=()=>loadTrustedHistory(ticket,revision,page+1);
  }catch(err){if(revision===viewRevision&&box.isConnected)box.innerHTML=`<h2>Server-recorded ticket history</h2><p role="alert">Unable to read server history: ${h(err.message)}</p><button id="audit-retry" type="button" class="secondary">Retry</button>`;
@@ -1223,7 +1223,7 @@ async function sharedIssueQueue(revision){
   return;
  }
  if(revision!==viewRevision)return;
- layout(`${pageHeader('IT Issue Queue','Shared submitted reports (administrator triage).')}<section class="panel"><p class="muted">Server-stored IT submissions, separate from private drafts. Page ${state.issuePage+1} (50 records per page). No attachments or messages have been migrated yet.</p><div class="table-wrap"><table><thead><tr><th>Title / Description</th><th>Severity</th><th>Submitted</th><th>Status</th><th>Triage</th></tr></thead><tbody>${issues.map(x=>`<tr><td><strong>${h(x.title)}</strong><small>${h(x.description.slice(0,240))}</small></td><td>${h(x.severity)}</td><td>${h(friendlyTime(x.created_at))}</td><td>${h(x.status)}</td><td><form class="issue-triage" data-issue="${h(x.id)}"><select name="status" aria-label="Change IT issue status">${BUG_STATUSES.map(s=>`<option ${s===x.status?'selected':''}>${h(s)}</option>`).join('')}</select><label class="triage-note-label">Internal triage note<textarea name="triage_note" maxlength="4000" rows="3">${h(x.triage_note||'')}</textarea></label><button type="submit">Save</button></form></td></tr>`).join('')||'<tr><td colspan="5">No submitted IT issues.</td></tr>'}</tbody></table></div><div class="pager"><button type="button" class="secondary" id="issues-prev" ${state.issuePage===0?'disabled':''}>← Previous</button><span>Page ${state.issuePage+1}</span><button type="button" class="secondary" id="issues-next" ${issues.length<50?'disabled':''}>Next →</button></div></section>`);
+ layout(`${pageHeader('IT Issue Queue','Shared submitted reports (administrator triage).')}<section class="panel"><p class="muted">Server-stored IT submissions, separate from private drafts. Page ${state.issuePage+1} (50 records per page). No attachments or messages have been migrated yet.</p><div class="table-wrap"><table><thead><tr><th>Title / Description</th><th>Severity</th><th>Submitted</th><th>Status</th><th>Triage</th></tr></thead><tbody>${issues.map(x=>`<tr><td><strong>${h(x.title)}</strong><small>${h(x.description.slice(0,240))}</small></td><td>${h(x.severity)}</td><td>${h(friendlyTime(x.created_at))}</td><td>${h(x.status)}</td><td><form class="issue-triage" data-issue="${h(x.id)}"><select name="status" aria-label="Change IT issue status">${BUG_STATUSES.map(s=>`<option ${s===x.status?'selected':''}>${h(s)}</option>`).join('')}</select><label class="triage-note-label">Internal triage note<textarea name="triage_note" maxlength="4000" rows="3">${h(x.triage_note||'')}</textarea></label><button type="submit">Save</button></form></td></tr>`).join('')||'<tr><td colspan="5">No submitted IT issues.</td></tr>'}</tbody></table></div><div class="pager"><button type="button" class="secondary" id="issues-prev" ${state.issuePage===0?'disabled':''}>${lucideSvgMarkup("chevron-left",{size:14})} Previous</button><span>Page ${state.issuePage+1}</span><button type="button" class="secondary" id="issues-next" ${issues.length<50?'disabled':''}>${lucideSvgMarkup("chevron-right",{size:14})} Next</button></div></section>`);
  document.getElementById('issues-prev').onclick=()=>{state.issuePage=Math.max(0,state.issuePage-1);go('it-issues');};
  document.getElementById('issues-next').onclick=()=>{state.issuePage++;go('it-issues');};
  for(const form of document.querySelectorAll('.issue-triage'))form.onsubmit=async e=>{
