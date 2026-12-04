@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildConfirmation,calculateConfirmationItems,previewConfirmationAmounts,CONFIRMATION_ENTITIES,CONFIRMATION_CURRENCIES,confirmationEntity} from '../order-intake-confirmation.js';
+import {buildConfirmation,calculateConfirmationItems,previewConfirmationAmounts,CONFIRMATION_ENTITIES,CONFIRMATION_CURRENCIES,confirmationEntity,confirmationVatRate,confirmationFinancialPreview} from '../order-intake-confirmation.js';
 import {confirmationFields} from '../order-intake-confirmation-ui.js';
 import {confirmationDefinition,createConfirmationPdf,confirmationDigest,confirmationFilename} from '../order-intake-confirmation-pdf.js';
 import {readFileSync} from 'node:fs';
@@ -12,7 +12,7 @@ test('exact line rounding and native financial reconciliation',()=>{
  assert.equal(calculateConfirmationItems([{description:'Part',unit:'pc',quantity:'0.125',unitPrice:'10.04'}]).total,'1.26');
  assert.throws(()=>buildConfirmation(row,{...input,items:[{...input.items[0],unitPrice:'55.99'}]}),/recorded VAT-inclusive/);
  assert.throws(()=>buildConfirmation(row,{...input,entity:'plc-systems'}),/differs/);
- assert.throws(()=>buildConfirmation(row,{...input,currency:'USD'}),/match/);
+ assert.throws(()=>buildConfirmation(row,{...input,currency:'USD'}),/Verify the document currency/);
  assert.throws(()=>buildConfirmation(row,{...input,signatory:'Unknown'}),/signatory/);
 });
 test('historical missing fields require explicit verification; no guessed client or currency',()=>{
@@ -70,4 +70,43 @@ test('confirmation VAT classification, item delivery dates and unsigned title re
  assert.match(definition,/General Manager/);assert.match(definition,/signature not applied/);
  assert.match(confirmationFields(row),/name="vatClassification"/);
  assert.match(confirmationFields(row),/name="signatoryTitle"/);
+});
+
+test('document defaults and exact reactive preview preserve historical source and explicit zero',()=>{
+ const legacy={...row,record_kind:'legacy',po_amount:'521603',vat_rate:null,vat_exclusive_amount:null};
+ const original=JSON.stringify(legacy);
+ assert.equal(confirmationVatRate(legacy),'12');
+ assert.equal(confirmationFinancialPreview(legacy).vatExclusiveAmount,'465716.96');
+ assert.equal(confirmationFinancialPreview(legacy).vatAmount,'55886.04');
+ assert.equal(confirmationFinancialPreview(legacy,{vatRate:'0'}).vatExclusiveAmount,'521603.00');
+ assert.equal(confirmationFinancialPreview({...legacy,vat_rate:'0'},{vatRate:'12'}).vatAmount,'0.00');
+ assert.equal(confirmationFinancialPreview({...legacy,po_amount:'521603.0000'}).vatExclusiveAmount,'465716.96');
+ assert.equal(confirmationFinancialPreview({...legacy,po_amount:'521603.001'}).vatExclusiveAmount,null);
+ assert.equal(confirmationFinancialPreview({...legacy,po_amount:null}).vatExclusiveAmount,null);
+ const doc=buildConfirmation(legacy,{...input,confirmHistorical:true,items:[{...input.items[0],quantity:'1',unitPrice:'521603'}]});
+ assert.equal(doc.vatRate,'12');assert.equal(doc.vatExclusiveAmount,'465716.96');assert.equal(doc.vatAmount,'55886.04');
+ assert.equal(JSON.stringify(legacy),original);
+ const markup=confirmationFields(legacy);
+ assert.match(markup,/₱465,716.96/);assert.match(markup,/name="vatRate" type="text" value="12"/);
+ assert.match(markup,/name="issuingEntity"[^>]*readonly/);assert.doesNotMatch(markup,/select name="entity"/);
+ assert.match(markup,/select name="currency" required/);
+ assert.match(confirmationFields({...legacy,company:null}),/select name="entity"/);
+});
+test('all eight document currencies are selectable with explicit verified correction and exact total',()=>{
+ for(const currency of CONFIRMATION_CURRENCIES){
+  const changed=currency!==row.currency;
+  const draft={...input,currency,confirmCurrency:true};
+  const doc=buildConfirmation(row,draft);
+  assert.equal(doc.currency,currency);assert.equal(doc.total,'112.00');assert.equal(doc.vatExclusiveAmount,'100.00');
+  assert.equal(Boolean(doc.currencyCorrectionVerified),changed);
+  assert.equal(doc.recordedCurrency,changed?'PHP':undefined);
+  if(changed){
+   assert.equal(confirmationFinancialPreview(row,{currency}).vatExclusiveAmount,null);
+   assert.throws(()=>buildConfirmation(row,{...draft,confirmCurrency:false}),/Verify the document currency/);
+  }
+  assert.equal(confirmationFinancialPreview(row,draft).vatExclusiveAmount,'100.00');
+  assert.throws(()=>buildConfirmation(row,{...draft,items:[{...input.items[0],unitPrice:'50'}]}),/exactly/);
+  assert.match(JSON.stringify(confirmationDefinition(doc)),new RegExp(currency+' 112.00'));
+ }
+ assert.equal(row.currency,'PHP');
 });

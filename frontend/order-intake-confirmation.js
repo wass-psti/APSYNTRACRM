@@ -2,6 +2,8 @@ import {tradeLinkCompanyProfileSnapshot,tradeLinkCompanyTemplateSnapshot} from '
 import {previewOrderFinancials} from './order-intake-projections.js';
 import {compareOrderDecimals} from './order-intake-search.js';
 
+export const DEFAULT_CONFIRMATION_VAT_RATE='12';
+export const confirmationVatRate=row=>String(row.vat_rate??DEFAULT_CONFIRMATION_VAT_RATE);
 export const CONFIRMATION_CURRENCIES=Object.freeze(['PHP','USD','EUR','GBP','JPY','SGD','AUD','CAD']);
 export const CONFIRMATION_VAT_CLASSIFICATIONS=Object.freeze(['VATable','Zero-rated','VAT-exempt']);
 export const CONFIRMATION_SIGNATORIES=Object.freeze(['Alex P. Señagan','Melchor R. Vasquez','Dionny P. Señagan']);
@@ -55,6 +57,20 @@ export function calculateConfirmationItems(items){
  if(total<=0n||total>999999999999999999n)throw Error('Total must be positive and within supported precision.');
  return {items:lines,total:formatConfirmationAmount(total)};
 }
+// A differing document currency is an explicitly verified source correction,
+// not a conversion. Keep the original numeric total reconciliation intact.
+export const confirmationCurrencyDiffers=(row,currency)=>Boolean(row.currency&&currency&&row.currency!==currency);
+export function confirmationFinancialPreview(row,input={}){
+ const currency=input.currency??row.currency??'';
+ const vatRate=String(row.vat_rate??input.vatRate??DEFAULT_CONFIRMATION_VAT_RATE);
+ const differs=confirmationCurrencyDiffers(row,currency);
+ const result={currency,vatRate,vatExclusiveAmount:null,vatAmount:null};
+ if(row.po_amount==null||!CONFIRMATION_CURRENCIES.includes(currency)||(differs&&!input.confirmCurrency))return result;
+ // Strip only redundant trailing fractional zeros, never round source precision.
+ const amount=String(row.po_amount).replace(/(\.\d*?[1-9])0+$|\.0+$/,'$1');
+ try{return {...result,...previewOrderFinancials({amount,vatRate,expenses:'0.00'})};}
+ catch{return result;}
+}
 export function buildConfirmation(row,input){
  if(!row?.id||!row.workspace_id||!Number.isSafeInteger(row.revision)||row.revision<1)throw Error('Load the saved order first.');
  const entity=CONFIRMATION_ENTITIES.find(e=>e.id===input.entity);
@@ -63,11 +79,13 @@ export function buildConfirmation(row,input){
  if(inferred&&inferred!==entity.id)throw Error('Selected entity differs from the recorded company.');
  if(!inferred&&!input.confirmEntity)throw Error('Confirm the issuing entity against the source PO.');
  const currency=field(input.currency,'currency',3);
- if(!CONFIRMATION_CURRENCIES.includes(currency)||row.currency&&row.currency!==currency)throw Error('Currency must match the recorded PO currency, if known.');
+ if(!CONFIRMATION_CURRENCIES.includes(currency))throw Error('Choose a supported document currency.');
+ const differs=confirmationCurrencyDiffers(row,currency);
+ if(differs&&!input.confirmCurrency)throw Error('Verify the document currency and unchanged numeric PO total against the original PO; no conversion is applied.');
  const client=field(row.client_name||input.client,'verified client name',240);
  const poDate=date(row.po_date||input.poDate,'PO date'),deliveryDate=date(row.delivery_date||input.deliveryDate,'delivery date');
  if(deliveryDate<poDate)throw Error('Delivery date cannot precede PO date.');
- const rate=String(row.vat_rate??input.vatRate??'').trim();decimal(rate,4,'VAT rate');
+ const rate=String(row.vat_rate??input.vatRate??DEFAULT_CONFIRMATION_VAT_RATE).trim();decimal(rate,4,'VAT rate');
  const {items,total}=calculateConfirmationItems(input.items);
  const sourceAmount=row.po_amount;
  if(sourceAmount!=null&&compareOrderDecimals(sourceAmount,total)!==0)throw Error('Item total must equal the recorded VAT-inclusive PO amount exactly.');
@@ -84,6 +102,7 @@ export function buildConfirmation(row,input){
  if(!CONFIRMATION_SIGNATORIES.includes(input.signatory))throw Error('Choose a configured signatory.');
  return {orderId:row.id,workspaceId:row.workspace_id,revision:row.revision,recordKind:row.record_kind,
   poNumber:field(row.po_number,'PO number',240),client,poDate,deliveryDate,currency,entity,
+  ...(differs?{recordedCurrency:row.currency,currencyCorrectionVerified:true}:{}),
   quotation:field(input.quotation,'quotation reference',240,false),payment:field(input.payment,'payment terms',1000),
   warranty:field(input.warranty,'warranty terms',2000),signatory:input.signatory,
   signatoryTitle:field(input.signatoryTitle,'signatory title or position',160,false),vatClassification:vatClass,

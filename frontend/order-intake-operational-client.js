@@ -60,6 +60,7 @@ export class OrderIntakeOperationalClient extends OrderIntakeRegistryClient {
    vatRate:doc.vatRate,vatExclusiveAmount:doc.vatExclusiveAmount,vatAmount:doc.vatAmount,
    quotation:doc.quotation,signatory:doc.signatory,itemCount:doc.items.length,
    ...(doc.vatClassification?{vatClassification:doc.vatClassification}:{}),
+   ...(doc.currencyCorrectionVerified?{recordedCurrency:doc.recordedCurrency,currencyCorrectionVerified:true}:{}),
    ...(doc.signatoryTitle?{signatoryTitle:doc.signatoryTitle}:{}),
    itemDeliveryDates:doc.items.map(item=>item.deliveryDate||doc.deliveryDate)};
   const receipt=await this.request(()=>this.api.rpc('order_intake_record_confirmation',{
