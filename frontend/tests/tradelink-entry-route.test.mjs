@@ -18,7 +18,7 @@ test('TradeLink root and legacy overview canonicalize to Create New, preserving 
  assert.match(source,/workspaceApplicationsForNavigation\(state\.context\?\.workspace_id,state\.boards\)/);
  const tradeLink=workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID,[]).find(application=>application.id==='tradelink');
  assert.equal(tradeLink?.href,'#/tradelink');
- assert.equal(tradeLink?.icon,'tradelink');
+ assert.equal(tradeLink?.icon,'link');
 });
 test('obsolete landing widgets are removed but signed form, documents, and activity remain available',()=>{
  for(const section of [undefined,'overview','unexpected']){

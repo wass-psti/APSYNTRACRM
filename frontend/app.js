@@ -42,7 +42,7 @@ import {mountAvatarImages} from './profile-avatar.js';
 
 import {renderWorkspaceSwitcher,renderWorkspaceInviteLaunch,openWorkspaceSelector,openWorkspaceInvitationDialog,closeWorkspacePanels,WS01_SWITCHING_ENABLED} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
-import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-ic-crm-01';
+import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-crm-icon-01d-20261204';
 import {parseAppOrder} from './shell-navigation.js?v=cp-crm-icon-01c-20261204';
 import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar} from './member-avatars.js';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js';
@@ -58,7 +58,7 @@ import {validateAccessRequest} from './request-access.js';
 import {captureAuthReturn,
  inspectRecoveryToken,requestPasswordRecovery,applyRecoveredPassword} from './auth/account-flows.js';
 import {mountAuthExperience} from './auth/experience.js';
-import {sidebarIcon,animateSidebarSelection,stopSidebarSelection} from './sidebar-visuals.js';
+import {sidebarIcon,animateSidebarSelection,stopSidebarSelection} from './sidebar-visuals.js?v=cp-crm-icon-01d-20261204';
 import {sidebarActiveRoute} from './sidebar-active-route.js?v=cp-ic-crm-01';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
@@ -1233,7 +1233,7 @@ function sidebarNav(href,label,icon,active,{count=null,application=false}={}){
  return '<a class="nav-link '+(active?'active':'')+'" href="'+e(href)+'" '+
   'title="'+e(label)+'" aria-label="'+e(label)+'"'+selected+
   (application?' data-global-search-application="true"':'')+'>'+
-  '<span class="nav-ico">'+(href==='#/order-intake'?oiIcon('clipboard-list',20):sidebarIcon(icon))+'</span>'+
+  '<span class="nav-ico">'+sidebarIcon(icon)+'</span>'+
   '<span class="nav-label">'+e(label)+'</span>'+badge+'</a>';
 }
 // Session-local navigation presentation. No permissions or routes are changed.
