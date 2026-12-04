@@ -1865,20 +1865,65 @@ export function DemoPortal({ accountId = "" }) {
           { className: "ic-detail-aside", "aria-label": "Discussion workflow" },
           closed
             ? h(
-                FormPanel,
-                {
-                  formKey: "request-reopen",
-                  title: "Request reopening",
-                  submitLabel: "Request reopening",
-                  onSubmit: (event) => handleSubmit("request-reopen", event),
-                  error: formErrors["request-reopen"],
-                },
-                h(TextAreaField, {
-                  id: "ic-request-reopen-reason",
-                  name: "reason",
-                  label: "Reason",
-                  required: true,
-                }),
+                "div",
+                { className: "ic-workflow-forms" },
+                h(
+                  FormPanel,
+                  {
+                    formKey: "request-reopen",
+                    title: cardHeading("rotate-ccw", "Request reopening"),
+                    submitLabel: "Request reopening",
+                    onSubmit: (event) =>
+                      handleSubmit("request-reopen", event),
+                    error: formErrors["request-reopen"],
+                  },
+                  h(TextAreaField, {
+                    id: "ic-request-reopen-reason",
+                    name: "reason",
+                    label: "Reason",
+                    required: true,
+                  }),
+                ),
+                h(
+                  FormPanel,
+                  {
+                    formKey: "reopen",
+                    title: cardHeading("rotate-ccw", "Reopen discussion"),
+                    submitLabel: "Reopen thread",
+                    onSubmit: (event) => handleSubmit("reopen", event),
+                    error: formErrors.reopen,
+                  },
+                  h(TextAreaField, {
+                    id: "ic-reopen-reason",
+                    name: "reason",
+                    label: "Reopening reason",
+                    required: true,
+                  }),
+                  h(
+                    FieldGrid,
+                    null,
+                    h(SelectField, {
+                      id: "ic-reopen-owner",
+                      name: "owner",
+                      label: "Owner",
+                      options: PEOPLE,
+                      value: thread.owner,
+                      emptyLabel: "Keep current owner",
+                    }),
+                    h(Field, {
+                      id: "ic-reopen-date",
+                      name: "targetDate",
+                      label: "Target date",
+                      type: "date",
+                      value: thread.targetDate,
+                    }),
+                  ),
+                  h(
+                    "p",
+                    { className: "ic-muted-copy" },
+                    "Reopening restores the active discussion and preserves previous resolution history.",
+                  ),
+                ),
               )
             : h(
                 "div",
