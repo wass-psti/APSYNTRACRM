@@ -10,11 +10,12 @@ const TRADELINK_BOARD_ID='264ca40d-6e4a-4e4f-97e6-3bd77c97cd88';
 
 test('TradeLink has a dedicated sidebar icon rather than the generic board fallback',()=>{
  const icon=sidebarIcon('tradelink');
- assert.match(icon,/class="sidebar-svg-icon"/);
- assert.match(icon,/<path d="m10 13 4-4"/);
+ assert.match(icon,/class="sidebar-svg-icon lucide lucide-link"/);
+ assert.match(icon,/data-lucide-icon="link"/);
+ assert.match(icon,/<path d="M10 13a5 5 0 0 0 7\.54\.54/);
  assert.notEqual(icon,sidebarIcon('boards'));
  const navigation=workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID,[]);
- assert.equal(navigation.find(application=>application.id==='tradelink')?.icon,'tradelink');
+ assert.equal(navigation.find(application=>application.id==='tradelink')?.icon,'link');
 });
 
 test('TradeLink launcher opens the canonical standalone application route',()=>{
