@@ -121,6 +121,12 @@ BEGIN
   ('create','rename','delete','add_member','remove_member','move_member','add_other_team')
   OR p_expected_revision IS NULL OR p_expected_revision < 0
  THEN RAISE EXCEPTION 'Invalid organizational Teams action or revision' USING ERRCODE='22023'; END IF;
+ -- Reject irrelevant identifiers before writing any state or audit metadata.
+ IF (p_action='create') <> (p_team_id IS NULL)
+  OR (p_action IN ('create','rename')) <> (p_name IS NOT NULL)
+  OR (p_action IN ('add_member','remove_member','move_member','add_other_team')) <> (p_user_id IS NOT NULL)
+  OR (p_action IN ('move_member','add_other_team')) <> (p_destination_team_id IS NOT NULL)
+ THEN RAISE EXCEPTION 'Invalid organizational Teams action arguments' USING ERRCODE='22023'; END IF;
 
  INSERT INTO private.apsyntra_org_teams_revision(workspace_id) VALUES(p_workspace_id)
  ON CONFLICT DO NOTHING;

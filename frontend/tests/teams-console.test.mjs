@@ -193,6 +193,8 @@ test('organizational client uses its distinct RPC only when the legacy service i
  assert.deepEqual(calls[2].args,{p_workspace_id:ws,p_action:'add_member',p_team_id:finance,p_user_id:actor,
   p_destination_team_id:null,p_name:null,p_expected_revision:7});
  await assert.rejects(()=>client.change({workspaceId:ws,actorId:actor,mode:data.mode,action:'grant_admin',teamId:finance,userId:actor,expectedRevision:7}),/Invalid/);
+ await assert.rejects(()=>client.change({workspaceId:ws,actorId:actor,mode:data.mode,action:'create',
+  name:'Invalid',userId:user,expectedRevision:7}),/Invalid/);
  assert.equal(calls.length,3);
  const deniedCalls=[];
  const denied=new TeamsClient({rpc:async name=>{deniedCalls.push(name);throw Error('Denied');}});
@@ -227,4 +229,18 @@ test('unavailable department reference leaves signed organizational teams usable
  await controller.load();
  assert.equal(controller.snapshot.mode,'organizational');
  assert.equal(controller.snapshot.members.length,1);assert.equal(controller.error,'');
+});
+
+test('organizational receipt without matching persisted records cannot report success',async()=>{
+ let revision=7;const toasts=[];
+ const controller=controllerFor(async(name,args)=>{
+  if(name==='apsyntra_teams_snapshot')throw absent();
+  if(name==='apsyntra_org_teams_snapshot')return {...orgRaw(),revision};
+  revision++;return {contract:'apsyntra-organizational-teams-change-v1',state:'committed',
+   workspaceId:ws,actorId:actor,action:args.p_action,teamId:general,revision};
+ },{onToast:message=>toasts.push(message)});
+ await controller.load();
+ await assert.rejects(()=>controller.mutate('create',{name:'Not persisted'}),/not confirmed by persisted records/);
+ assert.equal(toasts.length,0);
+ assert.equal(controller.snapshot.teams.length,1);
 });

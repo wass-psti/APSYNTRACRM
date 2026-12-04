@@ -173,6 +173,11 @@ export class TeamsClient {
     (assetUrl!==null&&!validUrl(assetUrl)))
     throw Error('Invalid Teams mutation input');
   const org=mode==='organizational';
+  if(org&&((action==='create')!==(teamId===null)||
+    ['create','rename'].includes(action)!==(name!==null)||
+    ['add_member','remove_member','move_member','add_other_team'].includes(action)!==(userId!==null)||
+    ['move_member','add_other_team'].includes(action)!==(destinationTeamId!==null)))
+   throw Error('Invalid organizational Teams action arguments');
   const result=org?await this.api.rpc('apsyntra_org_teams_change',{
    p_workspace_id:workspaceId,p_action:action,p_team_id:teamId,p_user_id:userId,
    p_destination_team_id:destinationTeamId,p_name:name,p_expected_revision:expectedRevision

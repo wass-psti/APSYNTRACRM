@@ -6,6 +6,20 @@ const field=(label,name,value='',type='text')=>'<label class="teams-dialog-field
  '<input name="'+esc(name)+'" type="'+esc(type)+'" value="'+esc(value)+'" autocomplete="off" required></label>';
 const choice=(label,name,options)=>'<label class="teams-dialog-field">'+esc(label)+'<select name="'+esc(name)+'">'+
  options.map(([v,k])=>'<option value="'+esc(v)+'">'+esc(k)+'</option>').join('')+'</select></label>';
+function verifiesOrganizationalChange(snapshot,action,args,receipt){
+ const team=snapshot.teams.find(t=>t.id===receipt.teamId);
+ const memberOf=id=>snapshot.members.some(m=>m.teamId===id&&m.userId===args.userId);
+ switch(action){
+ case 'create':
+ case 'rename':return team?.name===args.name?.trim();
+ case 'delete':return !team;
+ case 'add_member':return !!team&&memberOf(args.teamId);
+ case 'remove_member':return !!team&&!memberOf(args.teamId);
+ case 'move_member':return !!team&&!memberOf(args.teamId)&&memberOf(args.destinationTeamId);
+ case 'add_other_team':return !!team&&memberOf(args.teamId)&&memberOf(args.destinationTeamId);
+ default:return false;
+ }
+}
 export class TeamsController {
  constructor({api,auth,getContext,getBoards,loadDepartmentReferences,onClose,onToast}){
   this.api=api;this.auth=auth;this.getContext=getContext;this.getBoards=getBoards;
@@ -117,6 +131,8 @@ export class TeamsController {
    if(!this.current()||this.getContext()?.workspace_id!==ctx.workspace_id||
     after.status!=='VERIFIED_TEAMS'||after.mode!==s.mode||after.revision!==receipt.revision)
     throw Error('Team write acknowledgement was not confirmed by a new signed readback.');
+   if(s.mode==='organizational'&&!verifiesOrganizationalChange(after,action,args,receipt))
+    throw Error('Organizational Teams change was not confirmed by persisted records.');
    this.snapshot=after;
    if(action==='create'&&receipt.teamId)this.selectedTeamId=receipt.teamId;
    this.onToast?.('Team change verified and audited.');

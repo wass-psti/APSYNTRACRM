@@ -46,6 +46,10 @@ BEGIN
  s:=public.apsyntra_org_teams_snapshot(w);
  IF s->>'revision'<>'0' OR jsonb_array_length(s->'teams')<>0
   OR jsonb_array_length(s->'directory')<>2 THEN RAISE EXCEPTION 'initial snapshot mismatch'; END IF;
+ BEGIN
+  PERFORM public.apsyntra_org_teams_change(w,'create',null,outsider,null,'Invalid audit target',0);
+  RAISE EXCEPTION 'irrelevant audit target accepted';
+ EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
  a:=(public.apsyntra_org_teams_change(w,'create',null,null,null,' Alpha ',0)->>'teamId')::uuid;
  b:=(public.apsyntra_org_teams_change(w,'create',null,null,null,'Beta',1)->>'teamId')::uuid;
  PERFORM public.apsyntra_org_teams_change(w,'rename',a,null,null,'Alpha renamed',2);
