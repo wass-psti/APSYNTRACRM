@@ -136,10 +136,17 @@ test('employees in scope without a task on the selected date are listed for foll
 });
 test('new task composer lets the owner and date be chosen within the department scope',()=>{
  const html=renderActivityScreen({...base,editor:{activityId:'',personId:'p',date:filters.date},fields:{title:'',details:'',status:'Pending',categoryId:''}});
- assert.match(html,/<h2>New task<\/h2>/);
+ assert.match(html,/<dialog class="dda-modal" data-dda-modal aria-labelledby="dda-modal-title">/);
+ assert.match(html,/id="dda-modal-title">New task<\/h2>/);
  assert.match(html,/Assigned to<select name="personId"><option value="p" selected>Person<\/option>/);
  assert.match(html,/name="date" required value="2026-11-26"/);
  const edit=renderActivityScreen({...base,editor:{activityId:'a',personId:'p',date:filters.date},fields:{title:'x',details:'',status:'Pending',categoryId:''}});
  assert.doesNotMatch(edit,/Assigned to<select/);
  assert.match(edit,/Owner and date stay fixed/);
+});
+test('task pop-up shows save errors inside the dialog with a recovery action',()=>{
+ const html=renderActivityScreen({...base,editor:{activityId:'',personId:'p',date:filters.date},fields:{title:'x',details:'',status:'Pending',categoryId:''},error:'<Connection lost>',requiresReload:true});
+ assert.match(html,/class="dda-modal-alert" role="alert"><p>&lt;Connection lost&gt;<\/p>/);
+ assert.match(html,/data-dda-action="refresh">Reload latest data/);
+ assert.ok(html.indexOf('<dialog')>html.indexOf('dda-records'));
 });

@@ -449,3 +449,20 @@ html[data-aps-monday-theme="dark"] .dda-app .dda-avatar {background:var(--dda-su
 .dda-app .dda-sr {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .dda-app .dda-quick-status-label {display:inline-flex;gap:0}
 .dda-app .dda-board .dda-entry>div:first-child {flex:0 0 auto}
+
+/* CP-DDA-UI-06b: task composer as a modal pop-up so the register keeps its space. */
+.dda-app .dda-modal {width:min(720px,calc(100vw - 32px));max-height:calc(100vh - 48px);padding:0;border:0;border-radius:16px;background:transparent;color:var(--dda-ink);overflow:visible}
+.dda-app .dda-modal::backdrop {background:rgba(20,24,40,.45);backdrop-filter:blur(2px)}
+.dda-app .dda-modal .dda-editor-open {margin:0;max-height:calc(100vh - 48px);overflow:auto;background:var(--dda-surface);border:1px solid var(--dda-border);border-style:solid;border-radius:16px;box-shadow:0 24px 60px rgba(20,24,40,.25);padding:22px}
+.dda-app .dda-modal .dda-compose-head {align-items:center}
+.dda-app .dda-modal .dda-compose-head .dda-section-heading {flex:1 1 auto}
+.dda-app .dda-modal .dda-editor-open :is(input:not([type=checkbox]),select,textarea) {background:var(--dda-soft)}
+.dda-app .dda-modal-close {display:grid;place-items:center;width:36px;min-height:36px !important;height:36px;padding:0;border-radius:9px;border:1px solid transparent;background:transparent;box-shadow:none;color:var(--dda-muted);font-size:22px;line-height:1;cursor:pointer}
+.dda-app .dda-modal-close:hover {background:var(--dda-soft);color:var(--dda-ink)}
+.dda-app .dda-modal .dda-actions {justify-content:flex-end;border-top:1px solid var(--dda-border);padding-top:14px;margin-top:4px}
+.dda-app .dda-modal-alert {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 14px;padding:10px 12px;border-radius:10px;background:#fdecee;border:1px solid #f3c4cb}
+.dda-app .dda-modal-alert p {color:#a63e50;font-size:13px;font-weight:600}
+html[data-aps-monday-theme="dark"] .dda-app .dda-modal-alert {background:rgba(240,163,174,.12);border-color:rgba(240,163,174,.35)}
+html[data-aps-monday-theme="dark"] .dda-app .dda-modal-alert p {color:#f0a3ae}
+@container (max-width:640px) {.dda-app .dda-modal .dda-editor-open fieldset {grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px) {.dda-app .dda-modal .dda-editor-open fieldset {grid-template-columns:minmax(0,1fr)}}
