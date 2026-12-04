@@ -49,12 +49,12 @@ const shapes=Object.freeze({
   "users": "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\" /> <circle cx=\"9\" cy=\"7\" r=\"4\" /> <path d=\"M22 21v-2a4 4 0 0 0-3-3.87\" /> <path d=\"M16 3.13a4 4 0 0 1 0 7.75\" />"
 });
 export const ORDER_INTAKE_ICON_NAMES=Object.freeze(Object.keys(shapes));
-export function oiIcon(name,size=18){
+export function oiIcon(name,size=18,menu=false){
  if(!Object.hasOwn(shapes,name))return '';
  const dimension=[14,16,18,20,22,24,26,28].includes(size)?size:18;
  const ellipsis=name==='ellipsis-vertical';
  // Existing global action-menu enhancement recognizes these classes, preventing duplicate icons.
- return '<svg class="oi-icon aps-action-icon'+(ellipsis?' aps-ellipsis-icon':'')+'" data-oi-icon="'+name+'" width="'+dimension+'" height="'+dimension+'" viewBox="0 0 24 24" fill="'+(ellipsis?'currentColor':'none')+'" stroke="'+(ellipsis?'none':'currentColor')+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+shapes[name]+'</svg>';
+ return '<svg class="oi-icon'+(menu?' aps-action-icon':'')+(ellipsis?' aps-ellipsis-icon':'')+'" data-oi-icon="'+name+'" width="'+dimension+'" height="'+dimension+'" viewBox="0 0 24 24" fill="'+(ellipsis?'currentColor':'none')+'" stroke="'+(ellipsis?'none':'currentColor')+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+shapes[name]+'</svg>';
 }
 const actionIcons=Object.freeze({'select-page':'square-check','select-all':'list-checks','clear-selection':'x','bulk-status':'activity','bulk-details':'pencil','bulk-archive':'archive','bulk-restore':'rotate-ccw','export':'download','prev-page':'chevron-left','next-page':'chevron-right','status':'activity','archive':'archive','restore':'rotate-ccw'});
 export const oiActionIcon=action=>oiIcon(Object.hasOwn(actionIcons,action)?actionIcons[action]:'file-text');

@@ -4,6 +4,7 @@
  * workspace-scoped boards, permissions, session state, and application content.
  * No sample users, synthetic activity, API calls, or navigation remapping.
  */
+import {oiIcon} from './order-intake-icons.js';
 const root = document.getElementById('app');
 const HOME = '#/overview';
 const glyphs = Object.freeze({
@@ -86,13 +87,14 @@ function iconFor(item) {
   if (/fund|finance|ticket|trade/i.test(item.label)) return 'briefcase';
   return 'grid';
 }
+const itemIcon=(item,size)=>item.href==='#/order-intake'?oiIcon('clipboard-list',size):svg(iconFor(item),size);
 function itemCard(item, index) {
   const fav = favorites.has(item.href);
   return '<article class="apsm-card apsm-tone-' + index % 6 + '" data-apsm-filter-name="' +
     escapeHtml(item.label.toLowerCase()) + '">' +
     '<a class="apsm-card-open" href="' + escapeHtml(item.href) + '" aria-label="Open ' +
     escapeHtml(item.label) + '">' +
-    '<span class="apsm-card-icon">' + svg(iconFor(item), 26) + '</span>' +
+    '<span class="apsm-card-icon">' + itemIcon(item,26) + '</span>' +
     '<span class="apsm-card-meta">' + escapeHtml(item.type) + '</span>' +
     '<strong>' + escapeHtml(item.label) + '</strong>' +
     '</a>' +
@@ -107,7 +109,7 @@ function itemRow(item, index) {
   return '<div class="apsm-list-row" data-apsm-filter-name="' +
     escapeHtml(item.label.toLowerCase()) + '">' +
     '<span class="apsm-list-icon apsm-tone-' + index % 6 + '">' +
-    svg(iconFor(item), 22) + '</span>' +
+    itemIcon(item,22) + '</span>' +
     '<a class="apsm-list-link" href="' + escapeHtml(item.href) + '">' +
     '<strong>' + escapeHtml(item.label) + '</strong><small>' +
     escapeHtml(item.type) + '</small></a>' +
@@ -118,7 +120,7 @@ function itemRow(item, index) {
 }
 function recentRow(item) {
   return '<a class="apsm-recent-row" href="' + escapeHtml(item.href) + '">' +
-    '<span class="apsm-recent-icon">' + svg(iconFor(item), 22) + '</span>' +
+    '<span class="apsm-recent-icon">' + itemIcon(item,22) + '</span>' +
     '<span><strong>' + escapeHtml(item.label) + '</strong></span>' +
     '<span class="apsm-recent-arrow">' + svg('open', 19) + '</span></a>';
 }

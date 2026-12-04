@@ -103,10 +103,10 @@ function filterForm(rows,route){
   advanced+hidden+'</form>'+activeFilterChips(route);
 }
 function rowActions(row,href,compact,disabled){
- const button=(action,label,icon)=>'<button type="button" data-action="oi-'+action+'" data-oi-action="'+action+'" data-oi-id="'+esc(row.id)+'" aria-label="'+esc(label+' '+row.po_number)+'" title="'+esc(label)+'"'+(disabled?' disabled':'')+'>'+oiIcon(icon)+(compact?'':esc(label))+'</button>';
+ const button=(action,label,icon)=>'<button type="button" data-action="oi-'+action+'" data-oi-action="'+action+'" data-oi-id="'+esc(row.id)+'" aria-label="'+esc(label+' '+row.po_number)+'" title="'+esc(label)+'"'+(disabled?' disabled':'')+'>'+oiIcon(icon,18,!compact)+(compact?'':esc(label))+'</button>';
  const actions=((nativeEditable(row)||historicalEditable(row))?button('row-edit','Edit','pencil'):'')+button('row-confirmation','Create Confirmation','file-text');
- const details='<a href="'+esc(href)+'" aria-label="View '+esc(row.po_number)+' details">'+(oiIcon('chevron-right')+(compact?'':'View details'))+'</a>';
- return compact?'<div class="oi-inline-actions">'+actions+details+'</div>':'<details class="board-card-actions oi-row-menu"><summary aria-label="Actions for '+esc(row.po_number)+'">'+oiIcon('ellipsis-vertical')+'</summary><div class="board-card-actions-list oi-row-menu-list">'+actions+details+'</div></details>';
+ const details='<a href="'+esc(href)+'" aria-label="View '+esc(row.po_number)+' details">'+(oiIcon('chevron-right',18,!compact)+(compact?'':'View details'))+'</a>';
+ return compact?'<div class="oi-inline-actions">'+actions+details+'</div>':'<details class="board-card-actions oi-row-menu"><summary aria-label="Actions for '+esc(row.po_number)+'">'+oiIcon('ellipsis-vertical',18,true)+'</summary><div class="board-card-actions-list oi-row-menu-list">'+actions+details+'</div></details>';
 }
 function orderTable(rows,route,selection=null,disabled=false){
  if(!rows.length)return '<div class="oi-empty-state">'+oiIcon('search',26)+'<strong>No matching orders</strong><p>Try adjusting the search or filters.</p></div>';

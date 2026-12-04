@@ -25,6 +25,7 @@ import {readOrderIntakePreference,saveOrderIntakePreference} from './order-intak
 import {parseOrderIntakeRoute,orderIntakeHref} from './order-intake-route.js';
 import {createOrderIntakeReadState,filterOrderIntakeRows} from './order-intake-read-state.js';
 import {renderOrderIntake} from './order-intake-ui.js';
+import {oiIcon,oiSubmitIcon} from './order-intake-icons.js';
 import {applySearchVisibility} from './interaction-search.js';
 import {createFrameCoalescer} from './frame-coalescer.js';
 import {mountBoardHorizontalRail} from './board/presentation/horizontal-rail.js';
@@ -835,7 +836,7 @@ function openOrderIntakeLifecycle(action,id,target=null){
    }
    throw error;
   }finally{if(generation===orderIntakeEditorGeneration)orderIntakeLifecycleBusy=false;}
- },{submitLabel:action==='status'?'Save status':action==='archive'?'Archive order':'Restore order',successMessage:''});
+ },{submitLabel:action==='status'?'Save status':action==='archive'?'Archive order':'Restore order',successMessage:'',orderIntakeIcons:true});
  view=modal;view.dataset.oiEditor='true';
 }
 async function openOrderIntakeRecipient(id){
@@ -850,7 +851,7 @@ async function openOrderIntakeRecipient(id){
    if(!current())throw new Error('Order context changed.');
    await client.bindRecipient(row,fd.get('recipient'));
    if(current())toast('Notification recipient confirmed.');
-  },{submitLabel:'Confirm recipient',successMessage:''});
+  },{submitLabel:'Confirm recipient',successMessage:'',orderIntakeIcons:true});
   modal.dataset.oiEditor='true';
  }catch(error){if(current())notice(error);}
 }
@@ -859,7 +860,7 @@ async function openOrderIntakeInbox(){
  const client=new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]});
  const current=()=>generation===orderIntakeEditorGeneration&&orderIntakeCurrent(scope);
  if(!current())return;
- openModal('Order Intake notifications','<div data-oi-inbox-host role="status">Loading notifications…</div>',async()=>{}, {submitDisabled:true,submitLabel:'Close',successMessage:''});
+ openModal('Order Intake notifications','<div data-oi-inbox-host role="status">Loading notifications…</div>',async()=>{}, {submitDisabled:true,submitLabel:'Close',successMessage:'',orderIntakeIcons:true});
  const view=modal;view.dataset.oiEditor='true';
  view.querySelector('[type=submit]').hidden=true;
  const host=view.querySelector('[data-oi-inbox-host]');
@@ -913,7 +914,7 @@ function openOrderIntakeBulk(action){
    if(orderIntakeRoute.recordId)await loadOrderIntakeRecord(orderIntakeRoute,scope);
    if(current())toast(results.filter(r=>r.state==='verified').length+' orders verified. Review bulk operation results.');
   }finally{if(current()){orderIntakeTable.busy=false;render();}}
- },{submitLabel:'Confirm batch',successMessage:''});
+ },{submitLabel:'Confirm batch',successMessage:'',orderIntakeIcons:true});
  view=modal;view.dataset.oiEditor='true';
 }
 function handleOrderIntakeTableAction(action){
@@ -1189,7 +1190,7 @@ function sidebarNav(href,label,icon,active,{count=null,application=false}={}){
  return '<a class="nav-link '+(active?'active':'')+'" href="'+e(href)+'" '+
   'title="'+e(label)+'" aria-label="'+e(label)+'"'+selected+
   (application?' data-global-search-application="true"':'')+'>'+
-  '<span class="nav-ico">'+sidebarIcon(icon)+'</span>'+
+  '<span class="nav-ico">'+(href==='#/order-intake'?oiIcon('clipboard-list',20):sidebarIcon(icon))+'</span>'+
   '<span class="nav-label">'+e(label)+'</span>'+badge+'</a>';
 }
 // Session-local navigation presentation. No permissions or routes are changed.
@@ -7577,16 +7578,17 @@ function hideModal(){if(modal){modal.remove();modal=null;}flushVisibleBoardConte
 function openModal(title,fields,submit,{submitLabel='Save changes',submitDisabled=false,
  successMessage='Changes saved.',destructive=false,disableOnConflict=false,
  recoveryLabel='Close and refresh board',partialRecoveryLabel='Close and refresh Trash',
- recoveryAction=null,orderIntake=false,returnFocus=null}={}){
+ recoveryAction=null,orderIntake=false,returnFocus=null,orderIntakeIcons=false}={}){
  const previousFocus=document.activeElement;
  hideModal();
  modal=document.createElement('div');modal.className='modal-backdrop';modal.setAttribute('role','presentation');
  if(orderIntake)modal.dataset.oiEditor='true';
+ const withOiIcons=orderIntake||orderIntakeIcons;
  const view=modal;
  modal.innerHTML=`<section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-  <div class="modal-head"><h2 id="modal-title">${e(title)}</h2><button type="button" class="modal-close" data-dismiss aria-label="Close dialog">×</button></div>
-  <form id="modal-form">${fields}<div class="modal-actions"><button class="secondary" type="button" data-dismiss>Cancel</button>
-  <button class="${destructive?'board-modal-danger':'primary'}" type="submit"${submitDisabled?' disabled':''}>${e(submitLabel)}</button></div></form></section>`;
+  <div class="modal-head"><h2 id="modal-title">${e(title)}</h2><button type="button" class="modal-close" data-dismiss aria-label="Close dialog">${withOiIcons?oiIcon('x'):'×'}</button></div>
+  <form id="modal-form">${fields}<div class="modal-actions"><button class="secondary" type="button" data-dismiss>${withOiIcons?oiIcon('x'):''}Cancel</button>
+  <button class="${destructive?'board-modal-danger':'primary'}" type="submit"${submitDisabled?' disabled':''}>${withOiIcons?oiSubmitIcon(submitLabel):''}${e(submitLabel)}</button></div></form></section>`;
  document.body.append(modal);
  const closeAndRestore=()=>{
   if(modal!==view)return;
@@ -7651,6 +7653,7 @@ function openModal(title,fields,submit,{submitLabel='Save changes',submitDisable
       });
      }else{
       button.type='submit';button.disabled=false;button.textContent=submitLabel;
+      if(withOiIcons)button.insertAdjacentHTML('afterbegin',oiSubmitIcon(submitLabel));
      }
     }
    }
