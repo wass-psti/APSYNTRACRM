@@ -27,3 +27,6 @@ No new role, permission, schema, package, polling loop, or model training is int
 
 ## Review refinement
 A read finishing after an editor opens must not advance the form's revision. Valid background results are deferred in that case; authoritative denial discards stale modal state. Reject older same-scope revisions, skip even markup generation and scroll capture for identical view state, and test both create and add-member delayed readbacks in Chromium. Restore modal-origin focus where available.
+
+## Principal release integration
+Initial principal workflow 47331935996 failed five tests: two source-structure assertions for Teams route and login cleanup, plus three pre-existing CP-SHELL-02 dashboard fixtures. The approved branch revision 84abd08, merge 74470b4, and Teams revision a411a26 all have exactly the same renderer SHA-256 828bb8b1b68bd9a5a5f11955b1080e12a88365905872f8629cbddf0502674038. The test baseline was stale; align it with that already merged renderer and provide an inert empty authorized application list to the two pure-renderer tests. No dashboard runtime or access behavior changed; preserve all test assertions and add dashboard search assertions. Teams source assertions now check the actual navigation-generation guard and retained TimeTracker cleanup.

@@ -46,7 +46,8 @@ test('direct routes use the authoritative bootstrap verification RPC before rend
  assert.match(route,/\['role-configuration','foundation','acceptance'\]\.includes\(state\.view\)/);
  assert.match(route,/await roleConfig\.bootstrapVerified\(\)/);
  assert.match(route,/if\(state\.view==='user-role-management'\)/);
- assert.match(route,/ensureTeamsController\(\);controller\.bindGlobal\(\);render\(\);await controller\.load\(\)/);
+ assert.match(route,/const controller=await ensureTeamsController\(\);[\s\S]*?if\(serial!==routeSerial\|\|state\.view!=='user-role-management'\|\|!auth\.isSignedIn\|\|[\s\S]*?state\.context\?\.workspace_id!==workspace\)return;/);
+ assert.match(route,/controller\.bindGlobal\(\);render\(\);await controller\.load\(\)/);
  assert.match(route,/location\.hash=routeHome;return onRoute\(\)/);
  const renderSource=app.slice(app.indexOf('function render(){'),app.indexOf('function findBoardCard('));
  assert.match(renderSource,/state\.view==='foundation'&&state\.roleVerified===true/);
