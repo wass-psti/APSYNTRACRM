@@ -1,5 +1,6 @@
 /** BIMP-03: reusable, signed board-import wizard for ordinary APSYNTRA boards. */
 import {ApiError} from '../../session.js';
+import {lucideSvgMarkup} from '../../lucide-icons.js?v=cp-crm-icon-01b';
 import {canManuallyEditBoard} from '../inline/inline-items.js';
 import {parseImportFile} from './import-parse.js';
 import {normalizeImportFailure} from './import-errors.js';
@@ -88,8 +89,8 @@ export async function openBoardImportWizard({api,auth,boardId,onComplete=async()
   return '<header class="aps-import-head"><strong>Import file</strong>'+
    '<nav class="aps-import-steps" aria-label="Import progress">'+stepLabels.map((s,i)=>
     '<span class="'+(i+1===state.step?'active':i+1<state.step?'done':'')+'">'+
-    '<b>'+(i+1<state.step?'✓':i+1)+'</b>'+esc(s)+'</span>').join('')+'</nav>'+
-   '<button type="button" data-imp="close" aria-label="Close import" class="aps-import-close">×</button></header>';
+    '<b>'+(i+1<state.step?lucideSvgMarkup('check',{size:14}):i+1)+'</b>'+esc(s)+'</span>').join('')+'</nav>'+
+   '<button type="button" data-imp="close" aria-label="Close import" class="aps-import-close">'+lucideSvgMarkup('close',{size:16})+'</button></header>';
  }
  function upload(){
   return '<div class="aps-import-center"><div class="aps-import-drop" data-imp-drop>'+

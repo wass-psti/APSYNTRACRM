@@ -6,20 +6,26 @@
  * Presentation only: routes, permissions and the signed host are unchanged.
  * The order preference lives in this browser's localStorage.
  */
+import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
+
 export const APP_ORDER_PREFIX = 'aps.sidebar.appOrder.v1:';
-const svg = (path, size = 16) => '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
-const ICONS = {
-  reorder: svg('<path d="M7 4v16M4 7l3-3 3 3M17 20V4M14 17l3 3 3-3"/>', 15),
-  grip: svg('<circle cx="9" cy="6" r="1.2"/><circle cx="15" cy="6" r="1.2"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="12" r="1.2"/><circle cx="9" cy="18" r="1.2"/><circle cx="15" cy="18" r="1.2"/>'),
-  up: svg('<path d="m6 15 6-6 6 6"/>'),
-  down: svg('<path d="m6 9 6 6 6-6"/>'),
-  user: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'),
-  team: svg('<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c2.6.1 4.3 1.7 4.9 4.8"/>'),
-  workspace: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>'),
-  sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>'),
-  moon: svg('<path d="M20.5 14.4A8.5 8.5 0 0 1 9.6 3.5 8.5 8.5 0 1 0 20.5 14.4z"/>'),
-  logout: svg('<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4"/>')
-};
+export const SHELL_ICON_NAMES = Object.freeze({
+  reorder: 'arrow-up-down', grip: 'grip-vertical', up: 'chevron-up',
+  down: 'chevron-down', user: 'user', team: 'users', workspace: 'workspace',
+  sun: 'sun', moon: 'moon', logout: 'logout'
+});
+const ICONS = Object.freeze({
+  reorder: lucideSvgMarkup(SHELL_ICON_NAMES.reorder,{size:15}),
+  grip: lucideSvgMarkup(SHELL_ICON_NAMES.grip,{size:16}),
+  up: lucideSvgMarkup(SHELL_ICON_NAMES.up,{size:16}),
+  down: lucideSvgMarkup(SHELL_ICON_NAMES.down,{size:16}),
+  user: lucideSvgMarkup(SHELL_ICON_NAMES.user,{size:16}),
+  team: lucideSvgMarkup(SHELL_ICON_NAMES.team,{size:16}),
+  workspace: lucideSvgMarkup(SHELL_ICON_NAMES.workspace,{size:16}),
+  sun: lucideSvgMarkup(SHELL_ICON_NAMES.sun,{size:16}),
+  moon: lucideSvgMarkup(SHELL_ICON_NAMES.moon,{size:16}),
+  logout: lucideSvgMarkup(SHELL_ICON_NAMES.logout,{size:16})
+});
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const fold = (value) => String(value ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase().trim();
 

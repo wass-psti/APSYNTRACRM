@@ -4,6 +4,7 @@
  * No standalone auth, browser persistence, synthetic documents or writes.
  */
 import {isTradeLinkBoard,tradeLinkSetupStatus} from './tradelink-board-items.js';
+import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
 import {renderTradeLinkActivity} from './tradelink-activity.js';
 import {renderTradeLinkFinancePreview} from './tradelink-finance.js';
 import {renderTradeLinkWorkflowReference} from './tradelink-workflow-reference.js';
@@ -62,9 +63,9 @@ export function renderTradeLinkUserManual(){
    '<p class="tl-eyebrow">TRADELINK · HELP CENTER</p><h2 id="tl-manual-title">User Manual</h2>'+
    '<p>A practical guide to preparing documents, completing reviews, printing approved revisions and reading analytics.</p>'+
    '<div class="tl-manual-meta"><span>7 topics</span><span>Document workflow reference</span></div>'+
-   '<div class="tl-manual-hero-actions"><a class="tl-manual-primary-link" href="#/tradelink/manual" data-tl-manual-target="lifecycle">Start with the basics <span aria-hidden="true">→</span></a>'+
+   '<div class="tl-manual-hero-actions"><a class="tl-manual-primary-link" href="#/tradelink/manual" data-tl-manual-target="lifecycle">Start with the basics <span aria-hidden="true">'+lucideSvgMarkup('arrow-right',{size:14})+'</span></a>'+
     '<a class="tl-manual-secondary-link" href="#/tradelink/documents">Open All Documents</a></div></div>'+
-   '<div class="tl-manual-hero-art" aria-hidden="true"><span class="tl-manual-art-sheet">▤</span><span class="tl-manual-art-check">✓</span></div></header>'+
+   '<div class="tl-manual-hero-art" aria-hidden="true"><span class="tl-manual-art-sheet">'+lucideSvgMarkup('file-text',{size:30})+'</span><span class="tl-manual-art-check">'+lucideSvgMarkup('circle-check',{size:20})+'</span></div></header>'+
   '<section class="tl-manual-quickstart" aria-labelledby="tl-manual-quickstart-title">'+
    '<div class="tl-manual-quickstart-heading"><p class="tl-eyebrow">QUICK START</p><h3 id="tl-manual-quickstart-title">From document to approval</h3><p>Three steps to begin a TradeLink document workflow.</p></div>'+
    '<ol class="tl-manual-steps">'+
@@ -73,7 +74,7 @@ export function renderTradeLinkUserManual(){
     '<li><span>03</span><div><strong>Save and review</strong><p>Save as Draft or For Approval, then follow the applicable review route.</p></div></li>'+
    '</ol></section>'+
   '<div class="tl-manual-browse-heading"><div><p class="tl-eyebrow">REFERENCE LIBRARY</p><h3>Browse the guide</h3><p>Jump to a topic or search the guidance by keyword.</p></div>'+
-   '<div class="tl-manual-search"><label for="tl-manual-search-input">Search topics</label><div class="tl-manual-search-control"><span aria-hidden="true">⌕</span><input id="tl-manual-search-input" data-tl-manual-search type="search" placeholder="Search approvals, numbering, PDF..." autocomplete="off"/><button type="button" data-tl-manual-clear aria-label="Clear manual search">Clear</button></div>'+
+   '<div class="tl-manual-search"><label for="tl-manual-search-input">Search topics</label><div class="tl-manual-search-control">'+lucideSvgMarkup('search',{size:16})+'<input id="tl-manual-search-input" data-tl-manual-search type="search" placeholder="Search approvals, numbering, PDF..." autocomplete="off"/><button type="button" data-tl-manual-clear aria-label="Clear manual search">Clear</button></div>'+
     '<p data-tl-manual-results aria-live="polite">7 topics</p></div></div>'+
   '<div class="tl-manual-layout"><nav class="tl-manual-index" aria-label="Manual topics"><strong>IN THIS GUIDE</strong>'+
    TRADELINK_MANUAL_SECTIONS.map(section=>'<a href="#/tradelink/manual" data-tl-manual-target="'+section.id+'"><span>'+section.number+'</span>'+section.title+'</a>').join('')+
@@ -138,7 +139,7 @@ function moduleLink(m,activeType){
  return '<a data-tl-module-nav="'+esc(m.key)+'" class="tl-module-link'+(active?' active':'')+'" href="'+href+'"'+
   (active?' aria-current="page"':'')+'><span class="tl-module-short" aria-hidden="true">'+esc(m.short)+'</span>'+
   '<span class="tl-module-link-copy"><strong>'+esc(m.label)+'</strong><small>Document module</small></span>'+
-  '<span class="tl-module-chevron" aria-hidden="true">›</span></a>';
+  '<span class="tl-module-chevron" aria-hidden="true">'+lucideSvgMarkup('chevron-right',{size:14})+'</span></a>';
 }
 function renderDocuments(detail,workspaceId,draftView,canManage,canReview=false,actorEmail='',canCreate=false,actorId=''){
  // One authoritative document surface; linked Board items remain accessible
@@ -184,21 +185,21 @@ export function renderTradeLinkApplication({detail,section='drafts',workspaceId=
  return '<div class="aps-tradelink-app tl-reference-portal" data-tl-section="'+esc(current)+'" data-tl-can-manage="'+(canManage?'true':'false')+'" data-tl-can-create="'+(canCreate?'true':'false')+'">'+
   '<header class="tl-reference-topbar" aria-label="TradeLink portal">'+
    '<a class="tl-reference-brand" href="'+base+(canCreate?'/drafts/quotation':'/documents')+'" aria-label="'+(canCreate?'TradeLink Create New':'TradeLink All Documents')+'">'+
-    '<span class="tl-reference-logo" aria-hidden="true">▦</span>'+
+    '<span class="tl-reference-logo" aria-hidden="true">'+lucideSvgMarkup('link',{size:22})+'</span>'+
     '<span><strong>TradeLink</strong><small>PORTAL</small></span></a>'+
    '<nav class="tl-reference-portal-links" aria-label="TradeLink actions">'+
     '<span class="tl-reference-active-indicator" aria-hidden="true" hidden></span>'+
     (canCreate?'<a data-tl-tab="create" class="tl-reference-create'+(current==='drafts'?' active':'')+'"'+currentAttr('drafts')+' href="'+base+'/drafts/quotation">'+
-     '<span aria-hidden="true">＋</span> Create New</a>':
+     '+lucideSvgMarkup('plus',{size:14})+' Create New</a>':
      '<span data-tl-tab="create" class="tl-reference-create" aria-disabled="true" title="Create New is available to the existing TradeLink User module role. Board management and approval controls remain separate.">'+
-     '<span aria-hidden="true">＋</span> Create New</span>')+
+     '+lucideSvgMarkup('plus',{size:14})+' Create New</span>')+
     '<a data-tl-tab="documents" href="'+base+'/documents"'+currentAttr('documents')+'>'+
-     '<span aria-hidden="true">☷</span> All Documents</a>'+
+     '+lucideSvgMarkup('file-text',{size:14})+' All Documents</a>'+
     '<a data-tl-tab="activity" href="'+base+'/activity"'+currentAttr('activity')+'>'+
-     '<span aria-hidden="true">◷</span> Activity</a>'+
+     '+lucideSvgMarkup('activity',{size:14})+' Activity</a>'+
     '<a data-tl-tab="analytics" href="'+base+'/analytics"'+currentAttr('analytics')+'>'+
-     '<span aria-hidden="true">▥</span> Analytics</a>'+
-    '<a data-tl-tab="manual" href="'+base+'/manual"'+currentAttr('manual')+'><span aria-hidden="true">▤</span> User Manual</a>'+
+     '+lucideSvgMarkup('chart-no-axes-column-increasing',{size:14})+' Analytics</a>'+
+    '<a data-tl-tab="manual" href="'+base+'/manual"'+currentAttr('manual')+'><span aria-hidden="true">'+lucideSvgMarkup('file-text',{size:14})+'</span> User Manual</a>'+
    '</nav>'+
   '</header>'+
   '<div class="tl-app-layout">'+

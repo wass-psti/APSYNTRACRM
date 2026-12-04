@@ -1,15 +1,15 @@
 import {renderRecoveryChoices} from './tradelink/draft-recovery-ui.js';
 import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller.js';
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js';
-import {syncFuelTrans} from './fueltrans-lazy.js';
-import {syncIntracom} from './intracom-host.js?v=cp-intracom-ui-04a-20261204';
+import {syncFuelTrans} from './fueltrans-lazy.js?v=cp-crm-icon-01b';
+import {syncIntracom} from './intracom-host.js?v=cp-intracom-ui-04a-20261204-cp-crm-icon-01b';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP} from './intracom-route.js';
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01';
 import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-02a2';
 import {EMPLOYEE_EVALUATION_SECTION,EMPLOYEE_EVALUATION_ROUTE,EMPLOYEE_EVALUATION_HOST_MARKUP} from './employee-evaluation-route.js';
 import {WORK_MANAGEMENT_BOARD_IDS} from './workspace-application-ownership.js?v=cp-ic-crm-01';
 import {TOOL_TRACEABILITY_SECTION,TOOL_TRACEABILITY_ROUTE,TOOL_TRACEABILITY_HOST_MARKUP} from './tool-traceability-route.js';
-import {syncDda} from './dda-native-host.js?v=cp-dda-ui-08-20261204';
+import {syncDda} from './dda-native-host.js?v=cp-dda-ui-08-20261204-cp-crm-icon-01b';
 import {DDA_APPLICATION,DDA_RELEASE_ENABLED,DDA_ROUTE_SECTION,DDA_HOST_MARKUP} from './dda-release.js';
 import {OrderIntakeOperationalClient as OrderIntakeRegistryClient} from './order-intake-operational-client.js';
 import {buildConfirmation} from './order-intake-confirmation.js';
@@ -25,7 +25,8 @@ import {readOrderIntakePreference,saveOrderIntakePreference} from './order-intak
 import {parseOrderIntakeRoute,orderIntakeHref} from './order-intake-route.js';
 import {createOrderIntakeReadState,filterOrderIntakeRows} from './order-intake-read-state.js';
 import {renderOrderIntake} from './order-intake-ui.js';
-import {oiIcon,oiSubmitIcon} from './order-intake-icons.js';
+import {oiIcon,oiSubmitIcon} from './order-intake-icons.js?v=cp-crm-icon-01b';
+import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
 import {applySearchVisibility} from './interaction-search.js';
 import {createFrameCoalescer} from './frame-coalescer.js';
 import {mountBoardHorizontalRail} from './board/presentation/horizontal-rail.js';
@@ -38,10 +39,10 @@ import {avatarPreviewMarkup,mountAvatarPreview,stopAvatarPreview,mergeProfileAva
 import {ProfileAvatarClient} from './profile-avatar-client.js';
 import {mountAvatarImages} from './profile-avatar.js';
 
-import {renderWorkspaceSwitcher,renderWorkspaceInviteLaunch,openWorkspaceSelector,openWorkspaceInvitationDialog,closeWorkspacePanels,WS01_SWITCHING_ENABLED} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01';
+import {renderWorkspaceSwitcher,renderWorkspaceInviteLaunch,openWorkspaceSelector,openWorkspaceInvitationDialog,closeWorkspacePanels,WS01_SWITCHING_ENABLED} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01-cp-crm-icon-01b';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
 import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-ic-crm-01';
-import {readAppOrder,orderApplications} from './shell-navigation.js?v=cp-shell-02-20261204';
+import {readAppOrder,orderApplications} from './shell-navigation.js?v=cp-shell-02-20261204-cp-crm-icon-01b';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js';
 import {readWorkspacePreference,writeWorkspacePreference,watchWorkspacePreference,restoreWorkspacePreference} from './workspace-preference.js';
 import {WorkspaceInvitationClient,WS02D_INVITE_CLIENT_ENABLED} from './workspace-invitation-client.js';
@@ -50,14 +51,14 @@ import {WorkspaceInvitationAcceptanceClient,captureInvitationLink,renderInvitati
 import {startInitialization,setInitializationPhase,finishInitialization} from './initialization-core.js';
 import {resolveApplicationLoadingState,isCurrentApplicationRouteRead} from './application-loading.js';
 import {updateExistingApplicationShell} from './application-shell-dom.js';
-import {renderAuthMarkup} from './auth/markup.js';
+import {renderAuthMarkup} from './auth/markup.js?v=cp-crm-icon-01b';
 import {validateAccessRequest} from './request-access.js';
 import {captureAuthReturn,
  inspectRecoveryToken,requestPasswordRecovery,applyRecoveredPassword} from './auth/account-flows.js';
 import {mountAuthExperience} from './auth/experience.js';
-import {sidebarIcon,animateSidebarSelection,stopSidebarSelection} from './sidebar-visuals.js';
+import {sidebarIcon,animateSidebarSelection,stopSidebarSelection} from './sidebar-visuals.js?v=cp-crm-icon-01b';
 import {sidebarActiveRoute} from './sidebar-active-route.js?v=cp-ic-crm-01';
-import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
+import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js?v=cp-crm-icon-01b';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
 import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-ms-crm-05c1-readback-20261128';
 import {nativeApplicationModuleForBoardId,nativeApplicationModuleForBoardRoute,workspaceRouteAllowsBoardCatalogFallback} from './native-application-access.js';
@@ -65,7 +66,7 @@ import {applicationRoleModuleForState} from './application-role-tabs.js?v=cp-crm
 import {BoardCacheChannel} from './board/cache-channel.js';
 import {BoardTrashPermanentDeleteClient,eligibleTrashBoard} from './board/crud/trash-permanent-delete.js';
 import {modalRecoveryKind,installModalRecoveryAction} from './modal-recovery.js';
-import {openBoardSharePreview,closeBoardSharePreview} from './board/collaboration/share.js';
+import {openBoardSharePreview,closeBoardSharePreview} from './board/collaboration/share.js?v=cp-crm-icon-01b';
 // Invite modal is loaded only after an authorized board invitation gesture.
 let closeBoardInviteDialog=()=>{};
 import {normalizeSignedBoardCandidates,normalizeAdminBoardCandidates,adminBoardChangeTarget,BoardGroupAccessClient,
@@ -77,7 +78,7 @@ import {APP_NAME} from './config.js';
 import {runReadOnlyAcceptance,summarizeAcceptance} from './acceptance.js';
 import {runPagesPersistenceAcceptance,QA_BOARD_NAME} from './pages-persistence.js';
 import {renderPagesAcceptance} from './pages-acceptance-ui.js';
-import {mountPagesAcceptanceMotion,stopPagesAcceptanceMotion} from './pages-acceptance-visuals.js';
+import {mountPagesAcceptanceMotion,stopPagesAcceptanceMotion} from './pages-acceptance-visuals.js?v=cp-crm-icon-01b';
 import {runNativeQa} from './native-qa.js';
 import {NativeIssueClient} from './native-client.js';
 import {TalkBoxNativeClient} from './talkbox-native.js';
@@ -86,18 +87,18 @@ import {findTalkBoxBoard,TALKBOX_APPLICATION_ROUTE,talkBoxIssueHref} from './tal
 import {BOARD_MODULES,moduleByBoardName} from './board/services/manifest.js';
 import {inspectFoundation,provisionMissingBoards} from './board/foundation/foundation.js';
 import {renderFoundation} from './board/presentation/foundation-ui.js';
-import {mountFoundationMotion,stopFoundationMotion} from './foundation-visuals.js';
+import {mountFoundationMotion,stopFoundationMotion} from './foundation-visuals.js?v=cp-crm-icon-01b';
 import {boardGrid,boardGridColumns,prepareBoardGrid} from './board/presentation/grid.js';
 import {boardGroupArchiveSuffix} from './board/presentation/group-counts.js';
 import {renderBoardCollapsedRollup} from './board/presentation/group-rollups.js';
 import {BoardGroupStateClient} from './board/preferences/group-state-client.js';
 import {FUELTRACK_V3_ID,findFuelTrackV3Board,isFuelTrackV3ApplicationBoard,normalizeFuelTrackSection,fuelTrackHref,renderFuelTrackV3Application} from './fueltrack-v3-ui.js?v=cp-ft-all-requests-redesign-02-20261126-cp-ft-new-request-redesign-01-20261126-cp-ft-approvals-redesign-01-20261126-cp-ft-approvals-context-02-20261127-cp-ft-activity-ui-01-20261127';
-import {fuelTrackAnalyticsCsv} from './fueltrack-v3-signed-views.js';
+import {fuelTrackAnalyticsCsv} from './fueltrack-v3-signed-views.js?v=cp-crm-icon-01b';
 import {FUELTRACK_V3_APPLICATION_ROUTE,parseFuelTrackApplicationRoute} from './fueltrack-v3-application-route.js';
 import {verifyFuelTrackBackendSnapshot} from './fueltrack-v3-backend-projections.js';
 import {renderFuelTrackAnalytics,normalizeFuelTrackAnalyticsView,normalizeFuelTrackAnalyticsRange,normalizeFuelTrackAnalyticsMetric} from './fueltrack-v3-analytics.js';
-import {renderFuelTrackRequests,fuelTrackRequestsModel,fuelTrackRequestsSummary,fuelTrackRequestsCsv,fuelTrackRequestQuickDates,FUELTRACK_REQUEST_FILTER_DEFAULTS} from './fueltrack-v3-requests.js';
-import {FUELTRACK_ACTIVITY_FILTER_DEFAULTS,fuelTrackActivityModel,fuelTrackActivityCsv} from './fueltrack-v3-activity.js?v=cp-ft-activity-ui-01-20261127';
+import {renderFuelTrackRequests,fuelTrackRequestsModel,fuelTrackRequestsSummary,fuelTrackRequestsCsv,fuelTrackRequestQuickDates,FUELTRACK_REQUEST_FILTER_DEFAULTS} from './fueltrack-v3-requests.js?v=cp-crm-icon-01b';
+import {FUELTRACK_ACTIVITY_FILTER_DEFAULTS,fuelTrackActivityModel,fuelTrackActivityCsv} from './fueltrack-v3-activity.js?v=cp-ft-activity-ui-01-20261127-cp-crm-icon-01b';
 import {FuelTrackV3DomainClient,verifyFuelTrackSubmission} from './fueltrack-v3-native.js';
 import {runFuelTrackSignedPreflight} from './fueltrack-v3-signed-preflight.js';
 import {fuelTrackNewRequestPayload} from './fueltrack-v3-new-request.js?v=cp-ft-new-request-redesign-01-20261126';
@@ -140,14 +141,14 @@ import {captureBoardGroupScroll,restoreBoardGroupScroll} from './board/scroll-st
 import {canRetainVisibleBoard,replaceVisibleBoardContent} from './board/services/background-update.js';
 import {renderBoardLoading,renderBoardLoadingError,setBoardLoadingVisibility} from './board/presentation/loading.js';
 import {MATERIAL_SOURCING_BOARD_ID,MATERIAL_SOURCING_GROUP,planMaterialSourcingSchema} from './material-sourcing-schema-plan.js';
-import {MATERIAL_TRACKER_DEFAULT_FILTERS,isMaterialTrackerBoard,materialTrackerRows,filterMaterialTrackerRows,materialTrackerPublicCsv} from './material-sourcing-tracker.js';
+import {MATERIAL_TRACKER_DEFAULT_FILTERS,isMaterialTrackerBoard,materialTrackerRows,filterMaterialTrackerRows,materialTrackerPublicCsv} from './material-sourcing-tracker.js?v=cp-crm-icon-01b';
 import {renderNativeMaterialSourcing,sortNativeMaterials,loadNativeCommercialRow,loadOperationalCommercial,ensureNativeMaterialSourcingStyles} from './apps/MaterialSourcing/native-screen.js?v=cp-ms-crm-11a2';
 import {readMaterialSourcingEntry,ordinaryMaterialEntry} from './apps/MaterialSourcing/native-entry.js?v=cp-ms-crm-11a2';
 import {mountMaterialRequestLifecycle} from './apps/MaterialSourcing/request-lifecycle-ui.js?v=cp-ms-crm-11a3';
 import {projectMaterialSourcingFeatures} from './apps/MaterialSourcing/feature-capabilities.js';
 import {findLifecycleMaterial,setMaterialArchived} from './apps/MaterialSourcing/lifecycle.js?v=cp-ms-crm-05b-20261128';
 import {loadBoardPricing,loadOperationalBoardPricing} from './apps/MaterialSourcing/pricing-projection.js?v=cp-ms-crm-10c';
-import {parseMaterialAddForm,materialAddPublicColumns} from './material-sourcing-add-material.js?v=cp-ms-crm-11a2';
+import {parseMaterialAddForm,materialAddPublicColumns} from './material-sourcing-add-material.js?v=cp-ms-crm-11a2-cp-crm-icon-01b';
 import {createMaterialSourcingAtomic,retainMaterialCreatePlan,createMaterialWithRecovery,recoverMaterialCreation,MATERIAL_SOURCING_DURABLE_CREATE_ENABLED} from './material-sourcing-atomic-create.js';
 import {showEngineeringDiagnostics} from './engineering-diagnostics-visibility.js';
 import {renderMaterialSourcingDetailTabs,renderMaterialSourcingPublicOverview,renderMaterialSourcingUnavailableDetails,classifyMaterialSourcingDetailError,selectMaterialSourcingDetailTab,materialSourcingItemAuditRows,renderMaterialSourcingItemActivity} from './material-sourcing-detail-tabs.js?v=cp-ms-crm-04b4';
@@ -171,7 +172,7 @@ import {planBoardColumnRemoval} from './board/columns/column-removal-plan.js';
 import {cmp02CreationConfig} from './board/inline/typed-cmp02.js';
 import {resetBoardWindows,mountBoardWindows,filterBoardWindows,visibleBoardWindowIds} from './board/presentation/window.js';
 import {mountBoardPagination,renderBoardPagination} from './board/presentation/pagination-ui.js?v=cp-board-import-sync-01-20261115';
-import {canManuallyEditBoard,genericBoardColumns,cellColumn,expectedCellValue,visibleValue,editableCellButton,renderInlineCellEditor,renderGroupAddRow,groupColumnSummaries,parseCellForm,configuredStatus,statusColorClass} from './board/inline/inline-items.js';
+import {canManuallyEditBoard,genericBoardColumns,cellColumn,expectedCellValue,visibleValue,editableCellButton,renderInlineCellEditor,renderGroupAddRow,groupColumnSummaries,parseCellForm,configuredStatus,statusColorClass} from './board/inline/inline-items.js?v=cp-crm-icon-01b';
 import {canBulkEditBoard,BoardBulkClient} from './board/bulk/bulk02-client.js';
 import {probeBulk02SignedSession} from './board/acceptance/bulk02-signed-acceptance.js';
 import {createItemOnlyBoard,enableItemOnlyBoard,isItemOnlyBoard,itemOnlyColumnKeys} from './board/foundation/minimal-default.js';
@@ -188,14 +189,14 @@ import {BOARD_COL01_AUDIT_CURSOR_ENABLED,BOARD_COL01_AUDIT_MAX_PAGES,
  loadBoardInvitableDirectory,renderBoardInvitableDirectory,
  loadBoardAuditCursorPage,renderBoardAuditCursorPage} from './board/columns/col01-readers.js';
 import {loadBoardCollaboration,renderBoardCollaboration} from './board/collaboration/collaboration.js';
-import {normalizeBoardPeople,renderBoardPeople,boardInviteControl,renderMentionDraft,mentionCandidates,insertMention,renderMentionOptions} from './board/collaboration/people.js';
+import {normalizeBoardPeople,renderBoardPeople,boardInviteControl,renderMentionDraft,mentionCandidates,insertMention,renderMentionOptions} from './board/collaboration/people.js?v=cp-crm-icon-01b';
 import {BoardPreferenceStore} from './board/services/preferences-idb.js';
 import {createStartupCriticalPath} from './performance-critical-path.js';
 import {summarizeEntryWaterfall} from './performance-entry-waterfall.js';
 import {readWorkspaceStartup} from './workspace-startup-read.js?v=cp-crm-account-recognition-01';
 import {startupVerifiedRead,startupFailureDescription} from './startup-recovery-policy.js';
 import {boardTable,boardColumnMenu,loadBoardLayout,saveBoardLayout,resetBoardLayout,reorderVisible,
- normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,columnWidth} from './board/presentation/presentation.js';
+ normalizeLayout,BOARD_REQUIRED_COLUMNS,BOARD_COLUMN_MIN,BOARD_COLUMN_MAX,columnWidth} from './board/presentation/presentation.js?v=cp-crm-icon-01b';
 import {runSignedNegativeBoardAcceptance,sanitizeNegativeReport} from './board/acceptance/negative-acceptance.js';
 import {renderSecurityAcceptance} from './board/acceptance/security-ui.js';
 import {mountSecurityMotion,stopSecurityMotion} from './security-experience.js';
@@ -218,18 +219,18 @@ import {renderFRTArchive} from './frt-archive-ui.js';
 import {renderFRTVoucherDocument} from './frt-voucher-document.js';
 import {renderFRTCompanyProfileEditor,hydrateFRTCompanyProfileForm} from './frt-company-profile.js';
 import {FRT_BOARD_ID,isFRTBoardReference,frtReferenceColumns,FRT_REFERENCE_STATUS_LABELS,FRT_UNMAPPED_FIELDS} from './frt-board-reference.js';
-import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,TT_ATTENDANCE_MANAGER_ROLES} from './time-tracker-native.js';
+import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,TT_ATTENDANCE_MANAGER_ROLES} from './time-tracker-native.js?v=cp-crm-icon-01b';
 import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
  getTimeTrackerGpsDiagnostics,clearTimeTrackerGpsDiagnostics} from './time-tracker-gps-diagnostics.js';
 import {FundTrackerNativeClient} from './fund-tracker-native.js';
 import {renderFundTrackerNative} from './fund-tracker-ui.js';
 import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref} from './fund-tracker-application.js';
 import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js';
-import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js';
+import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js?v=cp-crm-icon-01b';
 import {isTimeTrackerHomeNoteRequired,createTimeTrackerWorkNoteDraft} from './time-tracker-offsite-note.js';
 import {mountTimeTrackerPixi,stopTimeTrackerPixi} from './time-tracker-pixi-scene.js';
 import {startSelectExperience} from './select-experience.js';
-import {startActionMenuExperience,enhanceActionContextMenu} from './action-menu-experience.js';
+import {startActionMenuExperience,enhanceActionContextMenu} from './action-menu-experience.js?v=cp-crm-icon-01b';
 import {startSearchExperience} from './search-experience.js';
 import {startGlobalSearch} from './global-search.js';
 import {createNativeSearchAdapter,createNativeSearchRegistry,createSnapshotReader} from './global-search-adapters.js';
@@ -237,37 +238,37 @@ import {createRemainingNativeSearchAdapters,readNativeSearchRecordDetail,renderN
 import {startInputExperience} from './input-experience.js';
 import {startMetricsExperience} from './metrics-experience.js';
 import {applyTimeTrackerOverviewFilters,filterTimeTrackerOverviewRows,syncTimeTrackerOverviewClock,timeTrackerOverviewCsv} from './time-tracker-overview.js';
-import {applyTimeTrackerLogSearch,filterTimeTrackerLogRows,timeTrackerLogCsv,timeTrackerLogRowsForSnapshot,retainTimeTrackerLogDetailIds,TT_LOG_DEFAULT_FILTERS,startTimeTrackerLogColumnResize} from './time-tracker-log.js';
+import {applyTimeTrackerLogSearch,filterTimeTrackerLogRows,timeTrackerLogCsv,timeTrackerLogRowsForSnapshot,retainTimeTrackerLogDetailIds,TT_LOG_DEFAULT_FILTERS,startTimeTrackerLogColumnResize} from './time-tracker-log.js?v=cp-crm-icon-01b';
 import {filterTimeTrackerReportRows,applyTimeTrackerReportSearch,TT_REPORT_DEFAULT_FILTERS} from './time-tracker-reports.js';
 import {timeTrackerCalendarMonth,shiftTimeTrackerCalendarMonth} from './time-tracker-calendar.js';
-import {TT_OT_DEFAULT_FILTERS,TT_OT_WRITES_ACCEPTED,TT_OT_MAX_WEEK_OFFSET,timeTrackerOtWeek,timeTrackerOtWeekOffsetForDate,updateTimeTrackerOvertimePreview,updateTimeTrackerManualOtPreview,timeTrackerOtFilingAvailability,timeTrackerOtFormMinutes,validateOvertimeRequestEdit} from './time-tracker-overtime.js';
+import {TT_OT_DEFAULT_FILTERS,TT_OT_WRITES_ACCEPTED,TT_OT_MAX_WEEK_OFFSET,timeTrackerOtWeek,timeTrackerOtWeekOffsetForDate,updateTimeTrackerOvertimePreview,updateTimeTrackerManualOtPreview,timeTrackerOtFilingAvailability,timeTrackerOtFormMinutes,validateOvertimeRequestEdit} from './time-tracker-overtime.js?v=cp-crm-icon-01b';
 import {timeTrackerMyHoursWeek} from './time-tracker-my-hours.js';
 import {timeTrackerTeamCsv,TT_TEAM_ROLES} from './time-tracker-team.js';
 import {probeTimeTrackerMonitor} from './time-tracker-monitor.js';
-import {buildTimeTrackerAdminPatch,buildTimeTrackerManualClockOut,syncManualClockOutPreview,TT_ADMIN_RECORD_LIMIT} from './time-tracker-record-management.js';
-import {manualAttendancePreviewRoster,syncManualAttendanceForm,validateManualAttendanceForm} from './apps/TimeTracker/time-tracker-manual-attendance-ui.js';
+import {buildTimeTrackerAdminPatch,buildTimeTrackerManualClockOut,syncManualClockOutPreview,TT_ADMIN_RECORD_LIMIT} from './time-tracker-record-management.js?v=cp-crm-icon-01b';
+import {manualAttendancePreviewRoster,syncManualAttendanceForm,validateManualAttendanceForm} from './apps/TimeTracker/time-tracker-manual-attendance-ui.js?v=cp-crm-icon-01b';
 import {manualAttendanceToday} from './apps/TimeTracker/time-tracker-manual-attendance.js';
 import {timeTrackerGpsWindow,summarizeGps} from './time-tracker-gps.js';
 import {TT_BOARD_GPS_PROJECTION_ENABLED,loadTimeTrackerBoardGps,renderTimeTrackerBoardGps} from './time-tracker-board-projection.js';
 import {renderTimeTrackerMainGroup} from './time-tracker-main-group.js';
-import {findTimeTrackerAttendanceBoard,TIMETRACKER_APPLICATION_ROUTE} from './time-tracker-application.js';
+import {findTimeTrackerAttendanceBoard,TIMETRACKER_APPLICATION_ROUTE} from './time-tracker-application.js?v=cp-crm-icon-01b';
 import {projectTimeTrackerNotifications,renderTimeTrackerNotifications,timeTrackerNotificationBadge} from './time-tracker-notifications.js';
-import {canViewTimeTrackerEmployees} from './time-tracker-application.js';
+import {canViewTimeTrackerEmployees} from './time-tracker-application.js?v=cp-crm-icon-01b';
 import {FUELTRANS_APPLICATION_ROUTE,FUELTRANS_BOARD_ID,fuelTransApplicationHref,parseFuelTransApplicationRoute} from './fueltrans-application-route.js';
-import {openTimeTrackerAddDepartmentModal} from './apps/TimeTracker/time-tracker-add-department-modal.js';
+import {openTimeTrackerAddDepartmentModal} from './apps/TimeTracker/time-tracker-add-department-modal.js?v=cp-crm-icon-01b';
 import {TimeTrackerOjtClient,isEligibleTimeTrackerSharedOjtAccount,TIMETRACKER_SHARED_OJT_USER_ID,
- reconcileOjtAttendanceSnapshot,isCurrentOjtClockRead} from './apps/TimeTracker/time-tracker-ojt.js';
-import {buildTimeTrackerOjtAdminPatch} from './apps/TimeTracker/time-tracker-ojt-admin-editor.js';
+ reconcileOjtAttendanceSnapshot,isCurrentOjtClockRead} from './apps/TimeTracker/time-tracker-ojt.js?v=cp-crm-icon-01b';
+import {buildTimeTrackerOjtAdminPatch} from './apps/TimeTracker/time-tracker-ojt-admin-editor.js?v=cp-crm-icon-01b';
 import {OjtIdentityGate,ojtSessionId,ojtIdentityKey,renderOjtIdentityGate} from './apps/TimeTracker/ojt-identity-gate.js';
 import {attendanceSnapshotOutcome,attendanceAuthFailure,attendanceClockError} from './time-tracker-clock-recovery.js';
 import {signedMapPoints,mountTimeTrackerMaps,disposeTimeTrackerMaps,setTimeTrackerMapTheme,retryTimeTrackerMaps,toggleTimeTrackerMapFullscreen} from './time-tracker-map.js';
 import {inspectMySignedEffectiveAccess,sanitizeEffectiveAccessReport} from './signed-effective-access.js';
 import {RoleConfigurationClient} from './role-configuration-client.js';
 import {stagedProposalReadbackVerified} from './role-configuration-client.js';
-import {renderRoleConfiguration,ROLE_MODULE_OPTIONS} from './role-configuration-ui.js';
-import {mountRoleConfigurationMotion,stopRoleConfigurationMotion} from './role-configuration-visuals.js';
+import {renderRoleConfiguration,ROLE_MODULE_OPTIONS} from './role-configuration-ui.js?v=cp-crm-icon-01b';
+import {mountRoleConfigurationMotion,stopRoleConfigurationMotion} from './role-configuration-visuals.js?v=cp-crm-icon-01b';
 import {mountUserRoleMotion,stopUserRoleMotion} from './user-role-visuals.js';
-import {settingsIcon,mountSettingsMotion,stopSettingsMotion} from './settings-visuals.js';
+import {settingsIcon,mountSettingsMotion,stopSettingsMotion} from './settings-visuals.js?v=cp-crm-icon-01b';
 import {crmPlatformRoleChangeNeeded,FUELTRANS_WORKSPACE_ROLES,SCOPED_SIX_MODULE_IDS,UserRoleManagementClient,renderUserRoleManagement,selectDefaultUserRoleTarget,defaultModuleRoleForAssignment,MODULE_ROLE_OPTIONS,APSYNTRA_CRM_PLATFORM_ROLES,moduleRoleDisplayLabel,nativeBatchRole} from './user-role-management.js?v=cp-native-access-split-02d';
 import {hasSeparatedNativeAccess,nativeAccessRole,nativeAccessEnabled,nativeRoleModuleForApplication,isIneffectiveCharterLegacy,fueltransClientAccessAllowed} from './native-access-policy.js?v=cp-native-access-split-02d';
 import {parseSignedCrmRole,signedCrmRoleLabel,signedCrmIdentityLabel,currentSignedCrmRole} from './crm-role-context.js';
@@ -1682,7 +1683,7 @@ function shell(body){
  }else{
   root.innerHTML=`<div class="shell">${sidebar()}<main class="main">
  <header class="topbar"><div class="breadcrumb"><span>Workspace</span><span>›</span><strong>${e(crumb)}</strong></div><button type="button" class="ws01-topbar-launch" data-action="ws01-open" aria-label="Browse authorized workspaces">Workspaces ▾</button>
- <div class="top-actions"><button type="button" class="aps-global-search-trigger" data-global-search-open aria-haspopup="dialog" aria-expanded="false" aria-label="Search APSYNTRA CRM"><span class="aps-global-search-trigger-icon" aria-hidden="true">⌕</span><span class="aps-global-search-trigger-label">Search</span><kbd data-global-search-key>⌘ K</kbd></button><span class="top-pill"><span class="online-dot"></span> Secure session</span><button type="button" class="aps-sync" data-action="platform-sync-verify" data-sync-state="connecting" aria-label="Checking synchronization status" title="Checking signed workspace updates"><span class="aps-sync-orbit" aria-hidden="true"></span><span class="aps-sync-caption">Connecting</span></button><a href="#/settings" class="avatar top-avatar" title="Account" aria-haspopup="menu" aria-expanded="false" data-account-menu-trigger data-account-name="${e(name())}" data-account-email="${e(state.context?.profile?.email||'')}" data-account-workspace="${e(workspaceName())}" data-account-teams="${state.adminVerified===true?'true':'false'}"><span data-avatar-initials aria-hidden="true">${e(initials(name()))}</span><img data-avatar-current alt="" hidden /></a></div></header>
+ <div class="top-actions"><button type="button" class="aps-global-search-trigger" data-global-search-open aria-haspopup="dialog" aria-expanded="false" aria-label="Search APSYNTRA CRM"><span class="aps-global-search-trigger-icon" aria-hidden="true">${lucideSvgMarkup('search',{size:18})}</span><span class="aps-global-search-trigger-label">Search</span><kbd data-global-search-key>⌘ K</kbd></button><span class="top-pill"><span class="online-dot"></span> Secure session</span><button type="button" class="aps-sync" data-action="platform-sync-verify" data-sync-state="connecting" aria-label="Checking synchronization status" title="Checking signed workspace updates"><span class="aps-sync-orbit" aria-hidden="true"></span><span class="aps-sync-caption">Connecting</span></button><a href="#/settings" class="avatar top-avatar" title="Account" aria-haspopup="menu" aria-expanded="false" data-account-menu-trigger data-account-name="${e(name())}" data-account-email="${e(state.context?.profile?.email||'')}" data-account-workspace="${e(workspaceName())}" data-account-teams="${state.adminVerified===true?'true':'false'}"><span data-avatar-initials aria-hidden="true">${e(initials(name()))}</span><img data-avatar-current alt="" hidden /></a></div></header>
  <div class="main-content">${body}</div></main></div>`;
  }
  // Discard previously mounted tabs before relocating the freshly rendered, signed tab set.
@@ -1779,11 +1780,11 @@ function boardCard(board,index){
    e((board.name||'B').slice(0,1).toUpperCase())+'</span>'+options+'</div>'+
   '<a class="board-card-main" href="'+href+'" aria-label="Open '+e(board.name||'Untitled board')+'"><h3>'+e(board.name||'Untitled board')+'</h3>'+
   '<p>'+e(publicBoardDescription(board))+'</p>'+
-  '<div class="board-card-footer"><span>▤ '+(Number(board.item_count)||0)+' items</span>'+
+  '<div class="board-card-footer"><span>'+lucideSvgMarkup('list-checks',{size:14})+' '+(Number(board.item_count)||0)+' items</span>'+
   '<span>'+e(displayDate(board.updated_at))+'</span></div></a></article>';
 }
 function empty(title,description,action=''){
- return `<div class="empty"><span class="empty-icon">▦</span><h3>${e(title)}</h3><p>${e(description)}</p>${action}</div>`;
+ return `<div class="empty"><span class="empty-icon">${lucideSvgMarkup('layout-grid',{size:20})}</span><h3>${e(title)}</h3><p>${e(description)}</p>${action}</div>`;
 }
 // Dashboard apps follow the order the user saved in the sidebar (CP-SHELL-01).
 function dashboardApplications(){
@@ -1859,7 +1860,7 @@ function overview(){
   '<div class="card-grid overview-board-grid overview-entrance">'+recent.map(boardCard).join('')+'</div>':
   '<div class="panel overview-empty">'+empty('Start with your first board',
    'Create a board to organize tasks and updates.',
-   '<button class="primary" data-action="new-board">＋ Create board</button>')+'</div>')+'</section>'+dashboardBoardResults(visibleBoards)+(state.roleVerified===true?`
+   '<button class="primary" data-action="new-board">'+lucideSvgMarkup('plus',{size:16})+' Create board</button>')+'</div>')+'</section>'+dashboardBoardResults(visibleBoards)+(state.roleVerified===true?`
  <div class="section-header overview-section-heading overview-essentials-heading overview-entrance">
   <div class="overview-heading-copy"><span class="overview-section-eyebrow">FOUNDATION</span><h2 class="section-title">Workspace essentials</h2></div>
  </div>
@@ -1954,7 +1955,7 @@ function boardsPage(){
     <div class="boards-search-wrap">
      <label class="boards-control-label" for="board-search">FIND A BOARD</label>
      <div class="search-wrap">
-      <svg class="boards-search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      ${lucideSvgMarkup('search',{className:'boards-search-icon',size:18,strokeWidth:1.85})}
       <input type="search" class="search-input" id="board-search" placeholder="Search boards…" aria-label="Search boards" aria-controls="boards-catalog-grid" aria-describedby="board-search-result" value="`+e(state.boardSearch)+`" autocomplete="off" />
      </div>
     </div>
@@ -2010,7 +2011,7 @@ function boardReadableCell(value,definition,detail){
   return '<span class="board-number-cell">'+e(value.toLocaleString('en-US',{maximumFractionDigits:12}))+'</span>';
  if(type==='checkbox')
   return '<span class="board-checkbox-cell'+(value===true?' is-checked':'')+'" role="img" aria-label="'+
-   (value===true?'Checked':'Unchecked')+'">'+(value===true?'✓':'')+'</span>';
+   (value===true?'Checked':'Unchecked')+'">'+(value===true?lucideSvgMarkup('check',{size:14}):'')+'</span>';
  if(type==='dropdown')return '<span class="board-dropdown-tag">'+e(plain)+'</span>';
  if(type==='rating'&&Number.isInteger(Number(value))&&Number(value)>=0&&Number(value)<=10)
   return '<span class="board-rating-cell" aria-label="'+e(value)+' stars">'+
@@ -2058,7 +2059,7 @@ function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle=
    cell[column.key]=display(column.key,formatted);
   }
   cell.actions=editable?'<button class="icon-button" data-action="edit-item" data-id="'+
-   e(item.id)+'" title="Edit item name inline">✎ Edit</button>':'';
+   e(item.id)+'" title="Edit item name inline">'+lucideSvgMarkup('pencil',{size:14})+' Edit</button>':'';
   const statusKeys=editable?columns.filter(c=>{
    const def=cellColumn(detail,c.key);
    return def?.data_type==='status'&&(!def.virtual||canBulkEditBoard(detail?.board));
@@ -2293,7 +2294,7 @@ function groupHeading(group,count){
   return '<section class="board-collapsed-group board-group-tone-'+tone+'" data-group-id="'+id+'" data-group-collapsed="true">'+
    renderBoardCollapsedRollup({detail:state.board,items,columns,layout,complete,
     groupId:group.id,groupTitle:group.title||'Group',itemCount:totalCount})+
-   (state.edit?'<details class="board-group-actions board-collapsed-group-menu"><summary aria-label="Actions for '+displayTitle+'">⋯</summary>'+
+   (state.edit?'<details class="board-group-actions board-collapsed-group-menu"><summary aria-label="Actions for '+displayTitle+'">'+lucideSvgMarkup('ellipsis-vertical',{size:18})+'</summary>'+
     '<div class="board-group-actions-list"><button type="button" data-action="group-inline-edit" data-id="'+id+'">Edit name inline</button>'+
     '<button type="button" data-action="board-group-toggle" data-id="'+id+'">Expand group</button>'+
     '<button type="button" data-action="group-select-visible" data-id="'+id+'">Select visible records</button>'+
@@ -2303,11 +2304,11 @@ function groupHeading(group,count){
     '</div></details>':'')+'</section>';
  }
  return '<div class="group-heading'+(collapsed?' is-collapsed':'')+'" data-group-id="'+id+'" data-group-collapsed="'+collapsed+'">'+
-  '<button type="button" class="board-group-toggle" data-action="board-group-toggle" data-id="'+id+'" aria-expanded="'+(!collapsed)+'" aria-label="'+(collapsed?'Expand ':'Collapse ')+displayTitle+' group">'+(collapsed?'▸':'▾')+'</button><h3>'+displayTitle+'</h3>'+
-  (fuelTrackEditable?'<button type="button" class="board-group-rename-trigger" data-action="group-inline-edit" data-id="'+id+'" aria-label="Edit name inline for '+displayTitle+'" title="Edit name inline">✎ <span>Edit name</span></button>':'')+
+  '<button type="button" class="board-group-toggle" data-action="board-group-toggle" data-id="'+id+'" aria-expanded="'+(!collapsed)+'" aria-label="'+(collapsed?'Expand ':'Collapse ')+displayTitle+' group">'+(collapsed?lucideSvgMarkup('chevron-right',{size:14}):lucideSvgMarkup('chevron-down',{size:14}))+'</button><h3>'+displayTitle+'</h3>'+
+  (fuelTrackEditable?'<button type="button" class="board-group-rename-trigger" data-action="group-inline-edit" data-id="'+id+'" aria-label="Edit name inline for '+displayTitle+'" title="Edit name inline">'+lucideSvgMarkup('pencil',{size:14})+' <span>Edit name</span></button>':'')+
   (state.board?.pagination?.loaded===true?'<small>'+groupCountLabel+'</small>':'')+
   (state.edit?'<details class="board-group-actions"><summary aria-label="Actions for '+displayTitle+
-   '" title="Group actions">⋮</summary><div class="board-group-actions-list">'+
+   '" title="Group actions">'+lucideSvgMarkup('ellipsis-vertical',{size:18})+'</summary><div class="board-group-actions-list">'+
    '<button type="button" data-action="group-inline-edit" data-id="'+id+'">Edit name inline</button>'+
    '<button type="button" data-action="group-select-visible" data-id="'+id+'">Select visible records</button>'+
    (ordinaryDelete?'<button type="button" data-action="group-delete-empty" data-id="'+id+'">Delete group</button>':
@@ -2343,17 +2344,17 @@ function issuesPage(){
  const rows=state.issues;
  const canEdit=state.edit;
  return `<div class="toolbar"><div class="search-wrap"><input id="search-issues" class="search-input" aria-label="Search issues" placeholder="Search issues…" /></div>
- ${canEdit?'<button class="primary" data-action="new-issue">＋ New issue</button> <button class="secondary" data-action="native-new-issue">＋ Native issue</button>':''}</div>
+ ${canEdit?'<button class="primary" data-action="new-issue">'+lucideSvgMarkup('plus',{size:14})+' New issue</button> <button class="secondary" data-action="native-new-issue">'+lucideSvgMarkup('plus',{size:14})+' Native issue</button>':''}</div>
  ${rows.length?`<div class="issue-cards">${rows.map(row=>{const s=row.payload?.snapshot||{};
  const priority=Number(s.priority??0);return `<article class="issue-row" data-searchable="${e((s.title||'').toLowerCase())}">
  <div><h3>${e(s.title||'Untitled issue')}</h3><small>Revision ${e(row.revision)} · ${e(displayDate(row.updated_at))}</small></div>
  <span class="status ${statusClass(String(s.status||'').split(':').pop())}">${e(String(s.status||'Todo').split(':').pop())}</span>
  <span class="priority ${priority>=4?'urgent':priority>=3?'high':''}">◆ ${['None','Low','Medium','High','Urgent'][Math.max(0,Math.min(4,priority))]}</span>
- ${canEdit?`<div class="issues-actions"><button class="icon-button" data-action="edit-issue" data-id="${e(row.document_id)}">✎ Edit</button>
+ ${canEdit?`<div class="issues-actions"><button class="icon-button" data-action="edit-issue" data-id="${e(row.document_id)}">${lucideSvgMarkup('pencil',{size:14})} Edit</button>
  <button class="icon-button danger" data-action="remove-issue" data-id="${e(row.document_id)}">Remove</button>
  <button class="icon-button" data-action="native-edit-issue" data-id="${e(row.document_id)}">Native edit</button>
  <button class="icon-button danger" data-action="native-remove-issue" data-id="${e(row.document_id)}">Native remove</button></div>`:''}</article>`}).join('')}</div>`:
- `<div class="panel">${empty('No issues yet','No active APSYNTRA Issues were found for this board.',canEdit?'<button class="primary" data-action="new-issue">＋ Create first issue</button>':'')}</div>`}`;
+ `<div class="panel">${empty('No issues yet','No active APSYNTRA Issues were found for this board.',canEdit?'<button class="primary" data-action="new-issue">'+lucideSvgMarkup('plus',{size:14})+' Create first issue</button>':'')}</div>`}`;
 }
 
 function isSharedOjtActor(){
@@ -2699,11 +2700,11 @@ function boardPage(){
  const columnLabels=state.boardUi?.status==='VERIFIED_READ'?state.boardUi.columnLabels:{};
  const allowCustom=BOARD_STRUCTURE_ADMIN_ENABLED&&state.boardUi?.status==='VERIFIED_READ';
  const tabSpecs=moduleKey==='toolbox'?[]:[
-  ...(isMaterialTrackerBoard(state.board)?[{key:'sourcing',href:'#/boards/'+b.id+'/sourcing',label:'◇ Material Tracker'}]:[]),
+  ...(isMaterialTrackerBoard(state.board)?[{key:'sourcing',href:'#/boards/'+b.id+'/sourcing',label:lucideSvgMarkup('package',{size:16})+' Material Tracker'}]:[]),
   {key:'items',href:'#/boards/'+b.id+(moduleKey==='fueltrans'?'/items':moduleKey==='timetracker'?'/items':''),
-    label:'▤ Main table'},
+    label:lucideSvgMarkup('list-checks',{size:16})+' Main table'},
   {key:'issues',href:'#/boards/'+b.id+'/issues',
-    label:'◇ APSYNTRA Issues <span class="csp-u060">('+state.issues.length+')</span>'},
+    label:lucideSvgMarkup('ticket',{size:16})+' APSYNTRA Issues <span class="csp-u060">('+state.issues.length+')</span>'},
   ...(moduleKey==='fueltrans'?[{key:'fueltrans',href:'#/boards/'+b.id+'/fueltrans',label:'FuelTrans application'}]:[]),
  ];
  const columns=moduleKey?boardGridColumns(state.board,{primaryTitle,columnLabels,allowCustom}):
@@ -2720,11 +2721,11 @@ function boardPage(){
  const preparedGrid=moduleKey&&state.tab==='items'?
   prepareBoardGrid(state.board,{primaryTitle,columnLabels,allowCustom}):null;
 
- const boardToolbarMore = `<details class="board-actions-menu"><summary aria-label="More board actions" title="More board actions">⋯</summary><div class="board-actions-popover"><button type="button" data-action="board-activity">Activity history</button><button type="button" data-action="board-members">People &amp; members</button><button type="button" data-action="board-structure">Advanced board settings &amp; views</button>${engineeringUi?'<button type="button" data-action="profile-rendering">Profile board rendering (5 seconds)</button>':''}<button type="button" data-action="board-layout-reset">Reset board layout</button><button type="button" data-action="refresh-board">Refresh board</button>${state.tab==='items'?'<button type="button" data-action="board-groups-collapse-all">Collapse all groups</button><button type="button" data-action="board-groups-expand-all">Expand all groups</button>':''}${state.edit&&canManuallyEditBoard(b,true)?'<button type="button" data-action="board-import">Import CSV/XLSX</button>':''}</div></details>`;
+ const boardToolbarMore = `<details class="board-actions-menu"><summary aria-label="More board actions" title="More board actions">${lucideSvgMarkup('ellipsis-vertical',{size:18})}</summary><div class="board-actions-popover"><button type="button" data-action="board-activity">Activity history</button><button type="button" data-action="board-members">People &amp; members</button><button type="button" data-action="board-structure">Advanced board settings &amp; views</button>${engineeringUi?'<button type="button" data-action="profile-rendering">Profile board rendering (5 seconds)</button>':''}<button type="button" data-action="board-layout-reset">Reset board layout</button><button type="button" data-action="refresh-board">Refresh board</button>${state.tab==='items'?'<button type="button" data-action="board-groups-collapse-all">Collapse all groups</button><button type="button" data-action="board-groups-expand-all">Expand all groups</button>':''}${state.edit&&canManuallyEditBoard(b,true)?'<button type="button" data-action="board-import">Import CSV/XLSX</button>':''}</div></details>`;
  return `<div class="page-head"><div><span class="label-top">Workspace / ${e(workspaceName())} / Board</span>
  <h1>${e(b.name)}</h1><p>${e(publicBoardDescription(b))}</p></div>
  <div class="head-actions">
- ${isMaterialSourcingBoard(b)&&state.edit&&['items','sourcing'].includes(state.tab)?'<button class="primary" data-action="mrh-new-part">＋ New part number</button>':''}
+ ${isMaterialSourcingBoard(b)&&state.edit&&['items','sourcing'].includes(state.tab)?'<button class="primary" data-action="mrh-new-part">'+lucideSvgMarkup('plus',{size:14})+' New part number</button>':''}
  ${boardInviteControl(normalizeBoardPeople(state.board,{boardId:b.id,workspaceId:b.workspace_id}))}
  ${boardToolbarMore}
  </div></div>
@@ -2740,18 +2741,18 @@ function boardPage(){
 ${state.tab==='sourcing'&&isMaterialTrackerBoard(state.board)?renderMaterialSourcingTracker(state.board,state.mrhTrackerFilters,new Date(),{canCreate:state.edit===true,view:state.mrhAddView?'add':'list'}):state.tab==='fueltrack'&&isFuelTrackV3ApplicationBoard(b)?renderFuelTrackV3Application({detail:state.board,section:state.fuelTrackSection,actorName:name(),analyticsRenderer:renderFuelTrackAnalytics,analyticsView:state.fuelTrackAnalyticsView,analyticsRange:state.fuelTrackAnalyticsRange,analyticsMetric:state.fuelTrackAnalyticsMetric,requestsRenderer:renderFuelTrackRequests,requestsFilters:state.fuelTrackRequestFilters,activity:{snapshot:state.fuelTrackActivity,boardId:state.boardId,workspaceId:state.context?.workspace_id,filters:state.fuelTrackActivityFilters,busy:state.fuelTrackActivityBusy,error:state.fuelTrackActivityError},backend:{snapshot:state.fuelTrackBackend?.snapshot||null,analytics:state.fuelTrackBackend?.analytics||null,busy:state.fuelTrackBackendBusy,message:state.fuelTrackBackendError,error:state.fuelTrackBackendError,receiptLink:state.fuelTrackReceiptLink,refuelingDialog:state.fuelTrackRefuelingDialog,preflight:state.fuelTrackPreflight,preflightBusy:state.fuelTrackPreflightBusy}}):state.tab==='fueltrans'&&moduleKey==='fueltrans'?'<div id="fueltrans-native-host"></div>':state.tab==='finance'&&moduleByBoardName(b.name)?.key==='frt'?renderFundTrackerApplication():state.tab==='attendance'&&moduleByBoardName(b.name)?.key==='timetracker'?renderTimeTrackerNative({result:state.ttAttendance,busy:state.ttBusy,clockPending:!!state.ttClockPending,otExpandedRequestIds:state.ttOtExpandedRequestIds,clockPendingAction:state.ttClockPending?.action||'clock-out',error:state.ttError,success:state.ttSuccess,period:state.ttReportPeriod,view:state.ttView,employeesSearch:state.ttEmployeesSearch,employeesTab:state.ttEmployeesTab,employeesDepartment:state.ttEmployeesDepartment,overviewFilters:state.ttOverviewFilters,logFilters:state.ttLogFilters,reportFilters:state.ttReportFilters,calendarMonth:state.ttCalendarMonth,calendarSelectedDay:state.ttCalendarSelectedDay,otFilters:state.ttOtFilters,otManualVisibleCount:state.ttOtManualVisibleCount,otModalOpen:state.ttOtModalOpen,otDraft:state.ttOtDraft,hoursWeekOffset:state.ttHoursWeekOffset,hoursMonth:state.ttHoursMonth,hoursSelectedDay:state.ttHoursSelectedDay,teamEligible:state.roleVerified===true,teamDirectory:state.ttTeam,teamFilters:state.ttTeamFilters,teamBusy:state.ttTeamBusy,teamError:state.ttTeamError,monitorResult:state.ttMonitor,monitorHistory:state.ttMonitorHistory,monitorBusy:state.ttMonitorBusy,monitorError:state.ttMonitorError,logGpsEligible:timeTrackerGpsEvidenceEligible(),logGpsData:state.ttLogGpsData,logGpsBusy:state.ttLogGpsBusy,logGpsError:state.ttLogGpsError,logGpsErrorRecordId:state.ttLogGpsErrorRecordId,logExpandedRecordIds:state.ttLogExpandedIds,adminEligible:state.ttAttendance?.access?.moduleRole==='System Admin',adminDirectory:state.ttLogAdminEditor?.directory||state.ttAttendance?.access?.overviewDirectory||[],adminSelectedIds:state.ttLogSelectedIds,adminEditor:state.ttLogAdminEditor,adminBusy:state.ttLogAdminBusy,adminError:state.ttLogAdminError,adminSuccess:state.ttLogAdminSuccess,mapEnabled:auth.isSignedIn&&state.ttAttendance?.status==='VERIFIED_READ'&&timeTrackerGpsEvidenceEligible(),mapTheme:state.ttGpsFilters.theme==='dark'?'dark':'map',
  gpsEligible:timeTrackerGpsEvidenceEligible(),gpsData:state.ttGpsData,gpsView:state.ttGpsView,gpsFilters:state.ttGpsFilters,gpsBusy:state.ttGpsBusy,gpsError:state.ttGpsError}):state.tab==='tradelink'&&moduleKey==='tradelink'?renderTradeLinkApplication({detail:state.board,section:state.tradeLinkSection,workspaceId:state.context?.workspace_id,activity:{events:state.tradeLinkActivity,busy:state.tradeLinkActivityBusy,error:state.tradeLinkActivityError},analytics:state.tradeLinkAnalytics,analyticsBusy:state.tradeLinkAnalyticsBusy,analyticsError:state.tradeLinkAnalyticsError,analyticsEnabled:TL03_ANALYTICS_ENABLED,draftView:state.tradeLinkDraft,canManage:state.boardManage,canReview:!state.boardManage,canCreate:state.boardManage||state.tradeLinkModuleRole==='User',actorId:state.context?.user_id||'',actorName:name(),actorEmail:state.context?.profile?.email||'',actorModuleRole:state.tradeLinkModuleRole}):state.tab==='issues'?issuesPage():`
  <div class="toolbar board-customize-toolbar">
- ${state.edit&&state.tab==='items'&&canManuallyEditBoard(b,true)?'<button class="primary" data-action="new-item">＋ New item</button>':''}
- <div class="search-wrap board-toolbar-search"><svg class="board-toolbar-search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 5 5"></path></svg><input id="search-board-items" class="search-input" aria-label="Search board items" placeholder="Search" value="${e(state.boardItemSearch)}" /></div>
- <details class="board-tool-menu"><summary>♙ Person</summary><div class="board-tool-menu-panel"><label for="board-person-filter">Assigned person</label><select id="board-person-filter" name="board-person-filter"><option value="">All people</option>${(state.board.members||[]).filter(m=>m.user_id).map(m=>'<option value="'+e(m.user_id)+'"'+(boardViewFilter.person===m.user_id?' selected':'')+'>'+e(m.display_name||m.email||'Member')+'</option>').join('')}</select></div></details>
- <details class="board-tool-menu"><summary>▽ Filter</summary><div class="board-tool-menu-panel"><label for="board-status-filter">Status</label><select id="board-status-filter" name="board-status-filter"><option value="">All statuses</option>${boardStatusOptions.map(s=>'<option value="'+e(s)+'"'+(boardViewFilter.status===s?' selected':'')+'>'+e(s)+'</option>').join('')}</select></div></details>
- <details class="board-tool-menu"><summary>⇅ Sort</summary><div class="board-tool-menu-panel"><label for="board-sort-mode">Sort displayed rows</label><select id="board-sort-mode" name="board-sort-mode">${[['board','Board order'],['title_asc','Item A–Z'],['title_desc','Item Z–A'],['due_asc','Due date ↑'],['due_desc','Due date ↓']].map(([value,label])=>'<option value="'+value+'"'+(boardViewFilter.sort===value?' selected':'')+'>'+label+'</option>').join('')}</select></div></details>
+ ${state.edit&&state.tab==='items'&&canManuallyEditBoard(b,true)?'<button class="primary" data-action="new-item">'+lucideSvgMarkup('plus',{size:14})+' New item</button>':''}
+ <div class="search-wrap board-toolbar-search">${lucideSvgMarkup('search',{className:'board-toolbar-search-icon',size:16,strokeWidth:1.8})}<input id="search-board-items" class="search-input" aria-label="Search board items" placeholder="Search" value="${e(state.boardItemSearch)}" /></div>
+ <details class="board-tool-menu"><summary>${lucideSvgMarkup('user',{size:14})} Person</summary><div class="board-tool-menu-panel"><label for="board-person-filter">Assigned person</label><select id="board-person-filter" name="board-person-filter"><option value="">All people</option>${(state.board.members||[]).filter(m=>m.user_id).map(m=>'<option value="'+e(m.user_id)+'"'+(boardViewFilter.person===m.user_id?' selected':'')+'>'+e(m.display_name||m.email||'Member')+'</option>').join('')}</select></div></details>
+ <details class="board-tool-menu"><summary>${lucideSvgMarkup('filter',{size:14})} Filter</summary><div class="board-tool-menu-panel"><label for="board-status-filter">Status</label><select id="board-status-filter" name="board-status-filter"><option value="">All statuses</option>${boardStatusOptions.map(s=>'<option value="'+e(s)+'"'+(boardViewFilter.status===s?' selected':'')+'>'+e(s)+'</option>').join('')}</select></div></details>
+ <details class="board-tool-menu"><summary>${lucideSvgMarkup('arrow-up-down',{size:14})} Sort</summary><div class="board-tool-menu-panel"><label for="board-sort-mode">Sort displayed rows</label><select id="board-sort-mode" name="board-sort-mode">${[['board','Board order'],['title_asc','Item A–Z'],['title_desc','Item Z–A'],['due_asc','Due date ↑'],['due_desc','Due date ↓']].map(([value,label])=>'<option value="'+value+'"'+(boardViewFilter.sort===value?' selected':'')+'>'+label+'</option>').join('')}</select></div></details>
  ${boardColumnMenu(columns,layout)}
- <details class="board-tool-menu"><summary>▣ Group by</summary><div class="board-tool-menu-panel" role="note"><strong>Saved board groups</strong><p>Items remain in their authorized group. Re-grouping will be enabled after a verified projection is available.</p></div></details>
+ <details class="board-tool-menu"><summary>${lucideSvgMarkup('columns-3',{size:14})} Group by</summary><div class="board-tool-menu-panel" role="note"><strong>Saved board groups</strong><p>Items remain in their authorized group. Re-grouping will be enabled after a verified projection is available.</p></div></details>
 
  ${moduleKey==='tradelink'&&state.boardManage&&!tradeLinkSetupStatus(state.board).ready?'<button type="button" class="secondary" data-action="tradelink-configure" '+(state.tradeLinkSetupBusy?'disabled':'')+'>'+(state.tradeLinkSetupBusy?'Configuring TradeLink…':'Configure TradeLink columns')+'</button>':''}
   ${moduleKey==='timetracker'&&TT_BOARD_GPS_PROJECTION_ENABLED&&(state.roleVerified===true||state.ttBoardGpsEligible===true)?'<button type="button" class="secondary" data-action="tt-board-gps">Restricted attendance GPS</button>':''}
   ${engineeringUi&&state.edit&&canBulkEditBoard(b)?'<button type="button" class="secondary" data-action="bulk02-verify" '+(state.bulk02Busy?'disabled':'')+'>'+(
-   state.bulk02Busy?'Checking signed permissions…':bulkReadyFor(b)?'✓ Bulk access verified':'Verify signed bulk access')+'</button>':''}
+   state.bulk02Busy?'Checking signed permissions…':bulkReadyFor(b)?lucideSvgMarkup('check',{size:14})+' Bulk access verified':'Verify signed bulk access')+'</button>':''}
   ${hiddenGroups.length?'<button type="button" class="secondary" data-action="group-show-hidden">Show '+hiddenGroups.length+' hidden empty group'+(hiddenGroups.length===1?'':'s')+' (this browser)</button>':''}</div>
   ${isFRTBoardReference(b)?renderFRTBoardSignedSnapshot(state.frtFinance,{busy:state.frtFinanceBusy,boardId:b.id}):''}
   ${isFRTBoardReference(b)?'<div class="note" role="note" aria-label="Fund Released Tracker board mapping">'+
@@ -2787,8 +2788,8 @@ ${state.tab==='sourcing'&&isMaterialTrackerBoard(state.board)?renderMaterialSour
     (groupedItems.get(g.id).length+' loaded / '+g.total_item_count+' total'+
      (g.archived_item_count>0?' · '+g.active_item_count+' active · '+g.archived_item_count+' archived':'')):
     groupedItems.get(g.id).length+(state.board.pagination?.has_more?' loaded':' records')}}):groupRows(groupedItems.get(g.id)||[],state.edit,layout,g.id,primaryTitle,state.board,columnLabels,primaryEditable))}`).join(''):
- `<div class="panel">${empty('Your board is ready','Create a group to start adding and organizing items.',state.edit?'<button class="primary" data-action="new-group">＋ Add your first group</button>':'')}</div>`}
- ${ungroupedItems.length?`<div class="group-heading"><h3>Ungrouped</h3></div>${moduleByBoardName(b.name)?boardGrid({...state.board,items:ungroupedItems},{layout,primaryTitle,columnLabels,allowCustom,prepared:preparedGrid,selection:{enabled:true,selected:itemSelection.ids},primaryEditable}):groupRows(ungroupedItems,state.edit,layout,'ungrouped',primaryTitle,state.board,columnLabels,primaryEditable)}`:''}`}${state.tab==='items'&&state.edit?'<button type="button" class="secondary board-add-group-bottom" data-action="new-group">＋ Add new group</button>':''}
+ `<div class="panel">${empty('Your board is ready','Create a group to start adding and organizing items.',state.edit?'<button class="primary" data-action="new-group">'+lucideSvgMarkup('plus',{size:14})+' Add your first group</button>':'')}</div>`}
+ ${ungroupedItems.length?`<div class="group-heading"><h3>Ungrouped</h3></div>${moduleByBoardName(b.name)?boardGrid({...state.board,items:ungroupedItems},{layout,primaryTitle,columnLabels,allowCustom,prepared:preparedGrid,selection:{enabled:true,selected:itemSelection.ids},primaryEditable}):groupRows(ungroupedItems,state.edit,layout,'ungrouped',primaryTitle,state.board,columnLabels,primaryEditable)}`:''}`}${state.tab==='items'&&state.edit?'<button type="button" class="secondary board-add-group-bottom" data-action="new-group">'+lucideSvgMarkup('plus',{size:14})+' Add new group</button>':''}
  ${state.tab==='items'?renderBoardPagination(state.board.pagination,{busy:state.boardPageBusy,error:state.boardPageError}):''}
  ${state.tab==='items'?'<div class="board-horizontal-rail-slot" data-board-horizontal-rail-slot><div class="board-horizontal-rail" data-board-horizontal-rail role="region" tabindex="0" aria-label="Board horizontal scrollbar"><div class="board-horizontal-rail-spacer" data-board-horizontal-rail-spacer aria-hidden="true"></div></div></div>':''}</div>`;
 }
@@ -2809,11 +2810,11 @@ function mobileAccountMarkup(){
  return '<section class="apsm-account" aria-label="Account"><h1>Account</h1><h2>Currently in</h2>'+
   '<div class="apsm-account-current"><span class="apsm-account-avatar">'+e(initials(identity.name))+'</span><div><strong>'+e(identity.name)+'</strong><small>'+e(identity.role)+' · '+e(identity.email)+'</small></div></div>'+
   '<h2>Switch account</h2><div class="apsm-account-list">'+(choices.length?choices.map(x=>
-   '<button type="button" data-action="mobile-account-switch" data-email="'+e(x.email)+'"><span class="apsm-account-avatar">'+e(initials(x.name))+'</span><span><strong>'+e(x.name)+'</strong><small>'+e(x.role)+'</small></span><span aria-hidden="true">›</span></button>').join(''):
+   '<button type="button" data-action="mobile-account-switch" data-email="'+e(x.email)+'"><span class="apsm-account-avatar">'+e(initials(x.name))+'</span><span><strong>'+e(x.name)+'</strong><small>'+e(x.role)+'</small></span><span aria-hidden="true">'+lucideSvgMarkup('chevron-right',{size:14})+'</span></button>').join(''):
    '<p>No other accounts remembered in this tab.</p>')+'</div>'+
   '<button type="button" class="apsm-account-add" data-action="mobile-account-switch">+ Add existing account</button>'+
-  '<div class="apsm-account-list"><button type="button" data-action="mobile-account-profile" aria-expanded="false">'+settingsIcon('user')+'<span>Profile settings</span><span aria-hidden="true">›</span></button><button type="button" data-action="mobile-account-security" aria-expanded="false">'+settingsIcon('shield')+'<span>Account &amp; security</span><span aria-hidden="true">›</span></button></div>'+
-  (currentAppOjtIdentity()?'<h2>Intern identity</h2><div class="apsm-account-list"><button type="button" data-action="ojt-app-switch"><span>'+e(currentAppOjtIdentity().name)+' · Switch intern</span><span aria-hidden="true">›</span></button></div>':'')+
+  '<div class="apsm-account-list"><button type="button" data-action="mobile-account-profile" aria-expanded="false">'+settingsIcon('user')+'<span>Profile settings</span><span aria-hidden="true">'+lucideSvgMarkup('chevron-right',{size:14})+'</span></button><button type="button" data-action="mobile-account-security" aria-expanded="false">'+settingsIcon('shield')+'<span>Account &amp; security</span><span aria-hidden="true">'+lucideSvgMarkup('chevron-right',{size:14})+'</span></button></div>'+
+  (currentAppOjtIdentity()?'<h2>Intern identity</h2><div class="apsm-account-list"><button type="button" data-action="ojt-app-switch"><span>'+e(currentAppOjtIdentity().name)+' · Switch intern</span><span aria-hidden="true">'+lucideSvgMarkup('chevron-right',{size:14})+'</span></button></div>':'')+
   '<h2>This account</h2><button type="button" class="apsm-account-signout" data-action="logout">'+settingsIcon('logout')+'<span>Sign out of '+e(identity.name)+'</span></button></section>';
 }
 // Home reads are isolated from the full TimeTracker editor and never issue attendance writes.
@@ -2862,13 +2863,13 @@ function settingsPage(){
  const photo=avatarPreviewMarkup(initials(name()),{accountReference:true});
  return `<div class="aps-settings"><div class="account-reference">
  <header class="account-mobile-header">
-  <details class="account-mobile-menu"><summary aria-label="Open navigation"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg></summary><div class="account-mobile-menu-content"><nav aria-label="Workspace navigation"><a href="#/overview">Dashboard</a><a href="#/boards">My boards</a><button type="button" data-action="ws01-open">Workspaces</button></nav><div class="settings-mobile-menu"></div></div></details>
+  <details class="account-mobile-menu"><summary aria-label="Open navigation">${lucideSvgMarkup('menu',{size:24,strokeWidth:2.5})}</summary><div class="account-mobile-menu-content"><nav aria-label="Workspace navigation"><a href="#/overview">Dashboard</a><a href="#/boards">My boards</a><button type="button" data-action="ws01-open">Workspaces</button></nav><div class="settings-mobile-menu"></div></div></details>
   <strong>Settings</strong>${accountAvatar}
  </header>
  <section class="account-heading" aria-labelledby="settings-title"><h1 id="settings-title">Account</h1><p>Manage your profile and sign-in details.</p></section>
  <div class="account-layout account-layout-simple"><div class="account-cards">
  <section class="account-card account-profile" id="account-profile" aria-label="Profile">
-  <div class="account-identity"><button type="button" class="account-avatar-edit" data-action="account-photo-open" aria-label="Change photo">${accountAvatar}<span class="account-avatar-pencil" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m4 16-1 5 5-1L20 8l-4-4L4 16zM14 6l4 4"/></svg></span><span class="account-avatar-tooltip" role="tooltip">Change photo</span></button><div class="account-identity-copy"><h2>${e(name())}</h2><p>${e(role)}</p><div class="account-badges"><span class="account-status${active?' is-active':''}"><span aria-hidden="true">●</span> ${e(status)}</span>${verified?'<span class="account-verified">✓ Verified account</span>':''}</div></div></div>
+  <div class="account-identity"><button type="button" class="account-avatar-edit" data-action="account-photo-open" aria-label="Change photo">${accountAvatar}<span class="account-avatar-pencil" aria-hidden="true">${lucideSvgMarkup('pencil',{size:22,strokeWidth:1.8})}</span><span class="account-avatar-tooltip" role="tooltip">Change photo</span></button><div class="account-identity-copy"><h2>${e(name())}</h2><p>${e(role)}</p><div class="account-badges"><span class="account-status${active?' is-active':''}"><span aria-hidden="true">●</span> ${e(status)}</span>${verified?'<span class="account-verified">'+lucideSvgMarkup('circle-check',{size:14})+' Verified account</span>':''}</div></div></div>
   <section class="settings-profile-editor account-name-editor" aria-labelledby="settings-display-name-title">
    <div class="account-row"><div class="account-row-copy"><span id="settings-display-name-title">Display name</span><div data-profile-name-view><strong>${e(name())}</strong><small>How your name appears across APSYNTRA CRM</small></div></div><button type="button" class="secondary settings-name-edit account-button" data-action="profile-name-edit">Edit</button></div>
   <form id="settings-display-name-form" data-profile-name-form hidden>
@@ -2886,7 +2887,7 @@ function settingsPage(){
   <div class="account-row"><div class="account-row-copy"><span>CRM role</span><strong>${e(role)}</strong></div></div>
   <div class="account-row"><div class="account-row-copy"><span>Workspace</span><strong>${e(workspaceName())}</strong></div></div>
  </section>
- <dialog id="account-photo" class="account-photo account-photo-dialog" aria-labelledby="account-photo-heading"><div class="account-photo-modal-heading"><div><h2 id="account-photo-heading">Change profile photo</h2><p>Choose a photo to use across APSYNTRA CRM.</p></div><button type="button" class="account-button" data-action="account-photo-close" aria-label="Close">×</button></div>${photo}<div class="account-photo-modal-footer"><button type="button" class="secondary account-button" data-action="account-photo-close">Cancel</button><button type="button" class="primary" data-account-photo-submit disabled>Save photo</button></div></dialog>
+ <dialog id="account-photo" class="account-photo account-photo-dialog" aria-labelledby="account-photo-heading"><div class="account-photo-modal-heading"><div><h2 id="account-photo-heading">Change profile photo</h2><p>Choose a photo to use across APSYNTRA CRM.</p></div><button type="button" class="account-button" data-action="account-photo-close" aria-label="Close">${lucideSvgMarkup('close',{size:16})}</button></div>${photo}<div class="account-photo-modal-footer"><button type="button" class="secondary account-button" data-action="account-photo-close">Cancel</button><button type="button" class="primary" data-account-photo-submit disabled>Save photo</button></div></dialog>
  <section class="account-card account-security" id="account-security" aria-labelledby="account-security-heading">
  <h2 id="account-security-heading">Security</h2>
  <details class="account-password"><summary class="account-row"><div class="account-row-copy"><span>Password</span><strong class="account-password-closed">Change your sign-in password</strong><strong class="account-password-open">Choose a new password, then confirm it</strong></div><span class="account-button account-password-change">Change password</span></summary>
@@ -2915,7 +2916,7 @@ function settingsPage(){
   ${state.boardTtSignedResult?`<div class="csp-u048">
    <div class="csp-u028">Signed integration: ${e(state.boardTtSignedResult.status)} — ${state.boardTtSignedResult.checks.filter(c=>c.status==='PASS').length} / ${state.boardTtSignedResult.checks.length} checks passed</div>
    ${state.boardTtSignedResult.checks.map(c=>`<div class="csp-u008">
-    <div class="csp-u017"><span class="${c.status==='PASS'?'csp-check-pass':c.status==='FAIL'?'csp-check-fail':'csp-check-pending'}" aria-hidden="true">${c.status==='PASS'?'✓':c.status==='FAIL'?'✕':'○'}</span><strong>${e(c.id)}</strong></div>
+    <div class="csp-u017"><span class="${c.status==='PASS'?'csp-check-pass':c.status==='FAIL'?'csp-check-fail':'csp-check-pending'}" aria-hidden="true">${c.status==='PASS'?lucideSvgMarkup('check',{size:14}):c.status==='FAIL'?lucideSvgMarkup('x',{size:14}):lucideSvgMarkup('circle-dot',{size:14})}</span><strong>${e(c.id)}</strong></div>
     <div class="csp-u058">${e(c.detail)}</div></div>`).join('')}
    <p class="muted csp-u026">Read-only session checks do not certify Clock-In/Out persistence, role transitions or historical GPS reconciliation.</p></div>`:''}
  </div>
@@ -2926,7 +2927,7 @@ function settingsPage(){
   ${state.acceptance ? `<div class="csp-u048" ><div class="csp-u028" >
   ${summarizeAcceptance(state.acceptance).passed} of ${summarizeAcceptance(state.acceptance).total} read-only checks passed</div>
   ${state.acceptance.map(check=>`<div class="csp-u008" >
-  <div class="csp-u017" ><span aria-hidden="true" class="${check.status==='pass'?'csp-check-pass':check.status==='fail'?'csp-check-fail':'csp-check-pending'}">${check.status==='pass'?'✓':check.status==='fail'?'✕':'○'}</span><strong>${e(check.title)}</strong></div>
+  <div class="csp-u017" ><span aria-hidden="true" class="${check.status==='pass'?'csp-check-pass':check.status==='fail'?'csp-check-fail':'csp-check-pending'}">${check.status==='pass'?lucideSvgMarkup('check',{size:14}):check.status==='fail'?lucideSvgMarkup('x',{size:14}):lucideSvgMarkup('circle-dot',{size:14})}</span><strong>${e(check.title)}</strong></div>
   <div class="csp-u058" >${e(check.detail)}</div></div>`).join('')}
   <p class="muted csp-u026" >These checks do not certify the local 5173 host or native transaction writes.</p></div>` : ''}
  </div>
@@ -7069,7 +7070,7 @@ async function openPendingNativeSearchRecord(boardId){
   modal.innerHTML='<aside class="native-search-detail-drawer" role="dialog" aria-modal="true" aria-labelledby="native-search-detail-title">'+
    '<header class="native-search-detail-header"><div><span class="label-top">'+e(module?.name||'Application')+' / Native record</span>'+
    '<h2 id="native-search-detail-title">'+e(title)+'</h2>'+(subtitle?'<p>'+e(subtitle)+'</p>':'')+'</div>'+
-   '<button type="button" class="modal-close" data-dismiss aria-label="Close record details">×</button></header>'+
+   '<button type="button" class="modal-close" data-dismiss aria-label="Close record details">'+lucideSvgMarkup('close',{size:16})+'</button></header>'+
    '<div class="native-search-detail-scroll">'+renderNativeSearchRecordDetail(record,{escape:e})+'</div>'+
    '<footer class="native-search-detail-footer"><span class="muted">Read-only native application record</span><button type="button" class="secondary" data-dismiss>Close</button></footer></aside>';
   document.body.append(modal);
@@ -7694,7 +7695,7 @@ function openModal(title,fields,submit,{submitLabel='Save changes',submitDisable
  const withOiIcons=orderIntake||orderIntakeIcons;
  const view=modal;
  modal.innerHTML=`<section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-  <div class="modal-head"><h2 id="modal-title">${e(title)}</h2><button type="button" class="modal-close" data-dismiss aria-label="Close dialog">${withOiIcons?oiIcon('x'):'×'}</button></div>
+  <div class="modal-head"><h2 id="modal-title">${e(title)}</h2><button type="button" class="modal-close" data-dismiss aria-label="Close dialog">${lucideSvgMarkup('close',{size:16})}</button></div>
   <form id="modal-form">${fields}<div class="modal-actions"><button class="secondary" type="button" data-dismiss>${withOiIcons?oiIcon('x'):''}Cancel</button>
   <button class="${destructive?'board-modal-danger':'primary'}" type="submit"${submitDisabled?' disabled':''}>${withOiIcons?oiSubmitIcon(submitLabel):''}${e(submitLabel)}</button></div></form></section>`;
  document.body.append(modal);
@@ -7778,7 +7779,7 @@ function openFRTCollabPanel(title,body){
  view.className='modal-backdrop';view.setAttribute('role','presentation');
  view.innerHTML='<section class="modal frt-collab-panel" role="dialog" aria-modal="true" aria-labelledby="frt-collab-title">'+
   '<div class="modal-head"><h2 id="frt-collab-title">'+e(title)+'</h2>'+
-  '<button type="button" class="modal-close" data-frt-collab-close aria-label="Close dialog">×</button></div>'+
+  '<button type="button" class="modal-close" data-frt-collab-close aria-label="Close dialog">'+lucideSvgMarkup('close',{size:16})+'</button></div>'+
   '<div class="frt-collab-panel-body" data-frt-panel-body>'+body+'</div></section>';
  modal=view;document.body.append(view);
  const close=()=>{
@@ -8259,7 +8260,7 @@ async function openBoardActivity(){
  modal.className='modal-backdrop board-history-backdrop';
  modal.innerHTML='<section class="modal board-history-modal" role="dialog" aria-modal="true" aria-labelledby="board-activity-title">'+
   '<div class="modal-head"><h2 id="board-activity-title">Board activity history</h2>'+
-  '<button type="button" data-dismiss class="modal-close" aria-label="Close activity history">×</button></div>'+
+  '<button type="button" data-dismiss class="modal-close" aria-label="Close activity history">'+lucideSvgMarkup('close',{size:16})+'</button></div>'+
   '<p class="muted">'+(cursorMode?'Signed server-paginated board events. Older pages use a protected audit cursor.':'Read-only signed board events. Filters apply to records retrieved from the authoritative server.')+'</p>'+
   '<div data-board-activity-results></div></section>';
  document.body.append(modal);
@@ -8356,7 +8357,7 @@ async function openBoardItemDetails(itemId){
    if(!row)return;
    hideModal();modal=document.createElement('div');modal.className='modal-backdrop board-detail-backdrop';
    modal.innerHTML='<aside class="board-item-drawer mrh-detail-drawer" role="dialog" aria-modal="true" aria-labelledby="board-detail-title">'+
-    '<div class="board-item-drawer-header"><span class="label-top">Material Sourcing</span><button type="button" class="modal-close" data-dismiss aria-label="Close item details">×</button></div>'+
+    '<div class="board-item-drawer-header"><span class="label-top">Material Sourcing</span><button type="button" class="modal-close" data-dismiss aria-label="Close item details">'+lucideSvgMarkup('close',{size:16})+'</button></div>'+
     '<h2 id="board-detail-title">'+e(row.partNumber)+'</h2><div class="mrh-detail-scroll">'+
     renderMaterialSourcingPublicOverview(row,{groupTitle:'Main group'})+'</div></aside>';
    document.body.append(modal);
@@ -8382,7 +8383,7 @@ async function openBoardItemDetails(itemId){
   '" role="dialog" aria-modal="true" aria-labelledby="board-detail-title">'+
   '<div class="board-item-drawer-header"><span class="label-top">'+
   (sourcing?'MATERIAL REQUEST HUB / MATERIAL SOURCING':'APSYNTRA CRM / Board item')+'</span>'+
-  '<button type="button" class="modal-close" data-dismiss aria-label="Close item details">×</button></div>'+
+  '<button type="button" class="modal-close" data-dismiss aria-label="Close item details">'+lucideSvgMarkup('close',{size:16})+'</button></div>'+
   '<div class="mrh-detail-identity"><h2 id="board-detail-title">'+e(item.title||'Untitled')+'</h2>'+
    (sourcing?'<span class="mrh-detail-group-pill">'+e(group?.title||'Main group')+'</span>':'')+'</div>'+
   (sourcing?'<div class="mrh-detail-scroll">'+
@@ -8778,7 +8779,7 @@ async function openBoardMembers(){
  modal.className='modal-backdrop board-history-backdrop';
  modal.innerHTML='<section class="modal board-history-modal" role="dialog" aria-modal="true" aria-labelledby="board-members-title">'+
   '<div class="modal-head"><h2 id="board-members-title">Who can access this board?</h2>'+
-  '<button type="button" data-dismiss class="modal-close" aria-label="Close board members">×</button></div>'+
+  '<button type="button" data-dismiss class="modal-close" aria-label="Close board members">'+lucideSvgMarkup('close',{size:16})+'</button></div>'+
   '<p class="bs02-people-compact-note">Hover or focus an avatar to see the member’s full name and role. Select an avatar to copy @name.</p>'+
   renderBoardPeople(people)+
   '<details class="bs02-tools"><summary>More board tools</summary><div class="bs02-tools-body">'+
@@ -8868,7 +8869,7 @@ async function openTimeTrackerBoardProjectedGps(){
  current.innerHTML='<section class="modal board-history-modal board-structure-modal" '+
   'role="dialog" aria-modal="true" aria-labelledby="tt-board-gps-title">'+
   '<div class="modal-head"><h2 id="tt-board-gps-title">TimeTracker attendance — restricted GPS</h2>'+
-  '<button type="button" class="modal-close" data-dismiss aria-label="Close GPS table">×</button></div>'+
+  '<button type="button" class="modal-close" data-dismiss aria-label="Close GPS table">'+lucideSvgMarkup('close',{size:16})+'</button></div>'+
   '<div class="board-structure-scroll" role="region" aria-label="Authorized attendance table" tabindex="0">'+
   renderTimeTrackerBoardGps(details)+'</div></section>';
  document.body.append(current);
@@ -9107,8 +9108,8 @@ async function contextualColumnDelete(key){
 let boardQuickPicker=null,boardQuickPickerTrigger=null;
 const boardRecentColumnTypes=[];
 const boardPlannedColumnTypes=[
- ['Files','▣'],['Doc','▤'],['Connect boards','⇄'],['Formula','ƒx'],
- ['Accounts','▣'],['Contacts','♧'],['Time tracking','◷']
+ ['Files','file-text'],['Doc','file-text'],['Connect boards','link'],['Formula','chart-no-axes-column-increasing'],
+ ['Accounts','wallet'],['Contacts','users'],['Time tracking','clock']
 ];
 function closeBoardQuickColumnPicker({restoreFocus=false}={}){
  const previous=boardQuickPickerTrigger;
@@ -9117,13 +9118,24 @@ function closeBoardQuickColumnPicker({restoreFocus=false}={}){
  previous?.classList.remove('board-add-column-anchor');
  if(restoreFocus&&previous?.isConnected)previous.focus();
 }
+const BOARD_QUICK_TYPE_ICONS=Object.freeze({
+ text:'file-text',long_text:'file-text',number:'chart-no-axes-column-increasing',status:'circle-dot',
+ dropdown:'chevrons-down',date:'calendar-days',people:'users',checkbox:'square-check',
+ timeline:'calendar-days',email:'mail',url:'external-link',priority_preset:'flag',
+ files:'file-text',doc:'file-text','connect boards':'link',formula:'chart-no-axes-column-increasing',
+ accounts:'wallet',contacts:'users','time tracking':'clock'
+});
+function boardQuickTypeIcon(entry){
+ const key=entry.type||String(entry.label||'').trim().toLowerCase();
+ return lucideSvgMarkup(BOARD_QUICK_TYPE_ICONS[key]||'file-text',{size:18,strokeWidth:1.8});
+}
 function boardQuickTypeTile(entry,{disabled=false}={}){
  const type=entry.type||'',label=entry.label||'';
  return '<button class="board-quick-type-choice" type="button"'+
   (disabled?' disabled title="Requires a separately activated storage and UI contract"':' data-board-quick-type="'+e(type)+'"')+
   ' data-board-type-search="'+e((label+' '+(entry.keywords||'')+' '+(entry.description||'')).toLowerCase())+'"'+
   ' data-type="'+e(type||label.toLowerCase().replaceAll(' ','-'))+'">'+
-  '<span class="board-quick-type-icon" aria-hidden="true">'+e(entry.icon||'▤')+'</span>'+
+  '<span class="board-quick-type-icon" aria-hidden="true">'+boardQuickTypeIcon(entry)+'</span>'+
   '<span class="board-quick-type-info"><strong>'+e(label)+'</strong>'+
   (disabled?'<small>Not enabled</small>':'')+'</span></button>';
 }
@@ -9148,7 +9160,7 @@ function openBoardQuickColumnPicker(trigger){
  picker.setAttribute('aria-label','Add a board column');
  picker.innerHTML='<div class="board-quick-picker-heading"><div><strong>Add a column</strong>'+
   '<p>Choose a supported field type</p></div>'+
-  '<button type="button" data-board-picker-close aria-label="Close column picker">×</button></div>'+
+  '<button type="button" data-board-picker-close aria-label="Close column picker">'+lucideSvgMarkup('close',{size:16})+'</button></div>'+
   '<input type="search" id="board-quick-column-search" data-board-picker-search aria-label="Search column types" placeholder="Search or describe your column" autocomplete="off">'+
   '<div class="board-quick-picker-list">'+
    tileGroup('Recently used',recent)+
@@ -9310,7 +9322,7 @@ async function openBoardStructure(){
  pending.innerHTML='<section class="modal board-history-modal board-structure-modal" role="dialog" '+
   'aria-modal="true" aria-labelledby="board-structure-title">'+
   '<div class="modal-head"><h2 id="board-structure-title">Board structure &amp; views</h2>'+
-  '<button type="button" data-dismiss class="modal-close" aria-label="Close settings">×</button></div>'+
+  '<button type="button" data-dismiss class="modal-close" aria-label="Close settings">'+lucideSvgMarkup('close',{size:16})+'</button></div>'+
   '<div class="board-structure-scroll" role="region" aria-label="Board settings loading state" tabindex="0">'+
   '<p role="status" aria-live="polite" data-board-structure-loading>Checking signed board settings and permissions…</p>'+
   '</div></section>';
@@ -9358,7 +9370,7 @@ async function openBoardStructure(){
  view.innerHTML='<section class="modal board-history-modal board-structure-modal" role="dialog" '+
   'aria-modal="true" aria-labelledby="board-structure-title">'+
   '<div class="modal-head"><h2 id="board-structure-title">Board structure &amp; views</h2>'+
-  '<button type="button" data-dismiss class="modal-close" aria-label="Close settings">×</button></div>'+
+  '<button type="button" data-dismiss class="modal-close" aria-label="Close settings">'+lucideSvgMarkup('close',{size:16})+'</button></div>'+
   '<div class="board-structure-scroll" role="region" aria-label="Board structure form" tabindex="0">'+
   renderBoardStructureAdmin(detail,settings,{canManage,availableTabs})+
   (offerPublicSourcing?'<section class="panel panel-body" aria-label="Material Sourcing public schema activation">'+
@@ -10932,7 +10944,7 @@ async function action(name,button){
    button.disabled=true;button.textContent='Saving…';
    const completed=await mutateFuelTrackBackend('mark',dialog.id);
    if(completed)root.querySelector('#ft3-refuel-details-form input[name="amount"]')?.focus();
-   else if(button.isConnected){button.disabled=false;button.textContent='✓ Mark as Refueling Done';}
+   else if(button.isConnected){button.disabled=false;button.innerHTML=lucideSvgMarkup('check',{size:14})+' Mark as Refueling Done';}
   }
   break;
  }
@@ -11064,7 +11076,7 @@ async function action(name,button){
   if(!currentBoard())break;
   const people=normalizeBoardPeople(state.board,{boardId,workspaceId});
   const {openBoardInviteDialog,closeBoardInviteDialog:closeInvite}=
-    await import('./board/collaboration/invite.js');
+    await import('./board/collaboration/invite.js?v=cp-crm-icon-01b');
   if(!currentBoard())break;
   closeBoardInviteDialog=closeInvite;
   const assertManager=async()=>{
@@ -16144,7 +16156,7 @@ root.addEventListener('submit',event=>{
   }).finally(()=>{
    state.mrhAddBusy=false;
    if(authorized()&&!uncertain&&form.isConnected){
-    button.disabled=false;button.textContent='＋ Add Material';
+    button.disabled=false;button.innerHTML=lucideSvgMarkup('plus',{size:14})+' Add Material';
    }
   });
   return;
@@ -16168,7 +16180,7 @@ root.addEventListener('submit',event=>{
   Promise.resolve(mutateFuelTrackBackend('complete',requestId,{
    amount,liters,receiptNumber:receiptNumber||null,receiptFile
   })).catch(notice).finally(()=>{
-   if(button?.isConnected){button.disabled=false;button.textContent='✓ Save & Complete';}
+   if(button?.isConnected){button.disabled=false;button.innerHTML=lucideSvgMarkup('check',{size:14})+' Save & Complete';}
   });
   return;
  }

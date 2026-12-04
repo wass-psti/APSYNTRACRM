@@ -6,6 +6,7 @@ import {ApiError} from '../../session.js';
 import {isProtectedBoard} from '../services/card-lifecycle.js';
 import {moduleByBoardName} from '../services/manifest.js';
 import {validUuid} from '../../data.js';
+import {lucideSvgMarkup} from '../../lucide-icons.js?v=cp-crm-icon-01b';
 import {cmp02Validate,cmp02VisibleValue,cmp02RatingMax,
  cmp02PercentageDecimals} from './typed-cmp02.js';
 
@@ -112,7 +113,7 @@ export function editableCellButton({key,item,detail,writable,editing=false,cellC
   (col.data_type==='status'?' board-full-status-trigger':'')+'" data-action="inline-cell-start" '+
   'data-item-id="'+esc(item.id)+'" data-column-key="'+esc(key)+'" '+
   'aria-label="Edit '+esc(col.name||key)+' for '+esc(item.title)+'">'+cellContent+
-  '<span class="board-inline-pencil" aria-hidden="true"> ✎</span></button>';
+  '<span class="board-inline-pencil" aria-hidden="true">'+lucideSvgMarkup('pencil',{size:14})+'</span></button>';
 }
 function optionsOf(col,members=[]){
  if(col.data_type==='people')return members
@@ -222,7 +223,7 @@ export function renderGroupAddRow({groupId,enabled=false,busy=false,domain=false
  if(!enabled)return ''; // Do not surface implementation details on protected boards.
  return '<form class="board-inline-add-form" data-inline-add-row="'+esc(groupId)+'">'+
   '<label class="sr-only" for="board-add-'+esc(groupId)+'">New item name</label>'+
-  '<span aria-hidden="true" class="board-inline-add-icon">＋</span>'+
+  '<span aria-hidden="true" class="board-inline-add-icon">'+lucideSvgMarkup('plus',{size:14})+'</span>'+
   '<input id="board-add-'+esc(groupId)+'" name="title" maxlength="240" required '+
    'placeholder="+ Add item" aria-label="Add item to this group" autocomplete="off"'+(busy?' disabled':'')+' />'+
   '<button class="board-inline-add-submit" type="submit"'+(busy?' disabled':'')+'>Add item</button></form>';

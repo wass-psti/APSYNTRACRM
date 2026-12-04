@@ -1,5 +1,6 @@
 import {statuses,supervisorFor,searchPersonnel,teamMembers,departmentScope,filterActivities} from './activity-model.js';
 import {matchesActivityDraft} from './activity-repository.js';
+import {lucideSvgMarkup} from '../../lucide-icons.js?v=cp-crm-icon-01b';
 
 // Task Traceability (formerly Daily Department Activity). Presentation only:
 // the domain model, controller, repository and dda.* RPC contract are unchanged.
@@ -16,24 +17,25 @@ const any = (name,rows) => [{id:'',name},...rows];
 const initialsOf = name => String(name||'').trim().split(/\s+/).slice(0,2).map(word=>word[0]||'').join('').toUpperCase() || '?';
 const plural = (count,word) => count+' '+word+(count===1?'':'s');
 const shortOf = department => department.short||department.name.slice(0,2).toUpperCase();
-const glyphs = {
-  activities:'<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 13h6M9 17h4"/>',
-  pending:'<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
-  progress:'<path d="M12 4a8 8 0 1 1-8 8M4 8v4h4"/>',
-  completed:'<circle cx="12" cy="12" r="8"/><path d="m8 12 3 3 5-6"/>',
-  refresh:'<path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5M4 13a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/>',
-  settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
-  insights:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
-  tasks:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/>',
-  plus:'<path d="M12 5v14M5 12h14"/>',
-  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
-  people:'<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c2.6.1 4.3 1.7 4.9 4.8"/>',
-  building:'<rect x="5" y="3.5" width="14" height="17" rx="1.5"/><path d="M9 8h2M13 8h2M9 12h2M13 12h2M10.5 20.5v-4h3v4"/>',
-  tag:'<path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1 1 0 0 1 0 1.4l-6.8 6.8a1 1 0 0 1-1.4 0z"/><circle cx="8" cy="8" r="1.4"/>',
-  left:'<path d="m15 6-6 6 6 6"/>',
-  right:'<path d="m9 6 6 6-6 6"/>'
-};
-const glyph = name => '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+glyphs[name]+'</svg>';
+const glyphNames = Object.freeze({
+  activities:'clipboard-list',
+  pending:'clock',
+  progress:'refresh-cw',
+  completed:'circle-check',
+  refresh:'refresh-cw',
+  settings:'settings',
+  insights:'chart-no-axes-column-increasing',
+  tasks:'list-checks',
+  plus:'plus',
+  search:'search',
+  people:'users',
+  building:'building',
+  tag:'tag',
+  left:'chevron-left',
+  right:'chevron-right'
+});
+const glyph = name => lucideSvgMarkup(glyphNames[name]||'activity',{size:18,strokeWidth:1.7});
+
 const heading = (title,description) => '<div class="dda-section-heading"><h2>'+title+'</h2><p>'+description+'</p></div>';
 const views = [
   {id:'activities',label:'Tasks',icon:'tasks'},

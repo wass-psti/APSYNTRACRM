@@ -10,6 +10,7 @@ import {mapFrame} from './time-tracker-map.js';
 import {renderTimeTrackerAdminEditor,renderTimeTrackerAdminDeleteDialog,renderTimeTrackerManualClockOut,TT_ADMIN_RECORD_LIMIT} from './time-tracker-record-management.js';
 import {ojtClosureLabel} from './apps/TimeTracker/time-tracker-ojt.js';
 import {renderTimeTrackerOjtAdminEditor} from './apps/TimeTracker/time-tracker-ojt-admin-editor.js';
+import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
@@ -165,12 +166,12 @@ function dailyOperations(rows,now){
  const stagnant=todays.filter(r=>r.status==='Active'&&openDuration(r,now)>=14*3600000).length;
  const total=todays.length;
  const items=[
-  ['✓','Before 8 AM',before,ratio(before,total),'green'],
-  ['◷','Late Today',late,ratio(late,total),'orange'],
-  ['⌁','Still Working',active,ratio(active,total),'green'],
-  ['△','No Time-Out','—',null,'orange'],
-  ['✎','Manual Edits','—',null,'neutral'],
-  ['⚡','Stagnant (14h+)',stagnant,ratio(stagnant,total),'red']
+  [lucideSvgMarkup('check',{size:16}),'Before 8 AM',before,ratio(before,total),'green'],
+  [lucideSvgMarkup('clock',{size:16}),'Late Today',late,ratio(late,total),'orange'],
+  [lucideSvgMarkup('activity',{size:16}),'Still Working',active,ratio(active,total),'green'],
+  [lucideSvgMarkup('triangle-alert',{size:16}),'No Time-Out','—',null,'orange'],
+  [lucideSvgMarkup('pencil',{size:16}),'Manual Edits','—',null,'neutral'],
+  [lucideSvgMarkup('zap',{size:16}),'Stagnant (14h+)',stagnant,ratio(stagnant,total),'red']
  ];
  return '<section class="tt-log-operations" aria-label="Today daily operations">'+
   '<div class="tt-log-section-heading"><h4>DAILY OPERATIONS</h4>'+
@@ -261,10 +262,10 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
     (available?'<p class="tt-map-note">Green: Clock In · Orange: Clock Out. Connecting lines show straight-line distance, not a tracked route.</p>':'');
  const adminActions=(adminEligible?'<div class="tt-log-admin-row-actions"><span>'+
     (adminFullAccess?'System Admin record management':adminCanCreate?'HR attendance correction':'Authorized time correction')+'</span>'+
-   '<button type="button" data-action="tt-log-admin-correct-time" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'><span aria-hidden="true">✎</span> '+(adminCanCreate&&!adminFullAccess?'Correct log':'Correct time')+'</button>'+
+   '<button type="button" data-action="tt-log-admin-correct-time" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'><span aria-hidden="true">'+lucideSvgMarkup('pencil',{size:14})+'</span> '+(adminCanCreate&&!adminFullAccess?'Correct log':'Correct time')+'</button>'+
    ((adminFullAccess||adminCanCreate)&&active?'<button type="button" data-action="tt-log-admin-manual-clock-out" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'>Manual clock-out</button>':'')+
    (adminFullAccess?'<button type="button" data-action="tt-log-admin-edit" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'>Edit record</button>':'')+
-   (adminFullAccess?'<button type="button" class="tt-log-admin-delete" data-action="tt-log-admin-delete" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'><span aria-hidden="true">⌫</span> Delete record</button>':'')+'</div>':'');
+   (adminFullAccess?'<button type="button" class="tt-log-admin-delete" data-action="tt-log-admin-delete" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'><span aria-hidden="true">'+lucideSvgMarkup('trash-2',{size:14})+'</span> Delete record</button>':'')+'</div>':'');
  if(modal){
   const field=(label,value,tone='')=>'<div class="tt-record-field"><small>'+esc(label)+'</small><span class="'+tone+'">'+esc(value)+'</span></div>';
   const evidence=(label,value,tone='neutral')=>'<div class="tt-record-evidence-row"><span>'+esc(label)+'</span><strong class="tt-record-tone-'+tone+'">'+esc(value)+'</strong></div>';
@@ -289,7 +290,7 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
     '<p class="tt-record-disclaimer">Read-only view. Edit history and independent audit are not available.</p></section>'+
    '<section class="tt-record-card tt-record-location'+(gpsEligible?' tt-record-location-privileged':'')+'"><h4>Location</h4>'+
     (gpsEligible&&available?'<div class="tt-record-map">'+mapMarkup+'</div>':
-     '<div class="tt-record-map-placeholder" role="img" aria-label="Map unavailable">'+logIcon('<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>')+'Map unavailable</div>')+
+     '<div class="tt-record-map-placeholder" role="img" aria-label="Map unavailable">'+lucideSvgMarkup('map-pin',{size:20,strokeWidth:1.8})+'Map unavailable</div>')+
     '<div class="tt-record-location-summary"><span>'+esc(location)+'</span><small>'+esc('GPS '+gpsStatus.toLowerCase())+'</small></div>'+
     '<div class="tt-record-location-access">'+locationEvidence+'</div></section>'+
    (adminActions?'<div class="tt-record-admin">'+adminActions+'</div>':'')+
@@ -359,7 +360,7 @@ function renderTimeTrackerLogDetailDialog({row,now,gpsEligible=false,gpsData=nul
     '<span class="tt-record-avatar" aria-hidden="true">'+esc(logInitials(row.name))+'</span>'+
     '<div class="tt-record-heading"><span class="tt-record-eyebrow">'+(row.isOjt?'SIGNED OJT ATTENDANCE':'SIGNED ATTENDANCE RECORD')+'</span>'+
     '<h3 id="tt-log-modal-title">'+esc(row.name||'Attendance details')+'</h3></div>'+
-    '<button type="button" class="tt-record-close" data-action="tt-log-detail-close" aria-label="Close attendance details">'+logIcon('<path d="M6 6l12 12M18 6L6 18"/>')+'</button>'+
+    '<button type="button" class="tt-record-close" data-action="tt-log-detail-close" aria-label="Close attendance details">'+lucideSvgMarkup('close',{size:16,strokeWidth:1.8})+'</button>'+
     '<div class="tt-record-chips">'+chip(status,status==='Completed'?'green':status==='Active'?'accent':'neutral')+
     chip(arrival==='Late'?'Late arrival':arrival,arrival==='Late'?'amber':arrival==='On time'?'green':'neutral')+
     chip(row.location||'Unspecified','neutral')+'</div></header>'+
@@ -373,18 +374,18 @@ const logInitials=name=>String(name||'Signed member').trim().split(/\s+/).filter
 const logRowTime=value=>validTime(value)?formatTimeTrackerClock(value,{seconds:true}):'—';
 const logRowDate=value=>new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Manila',month:'short',day:'numeric',year:'numeric'}).format(new Date(value));
 const locationLabel=value=>value==='Office-Base Duty'?'Office':value==='Offsite (Home)'?'Offsite · Home':value;
-const logIcon=body=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+body+'</svg>';
-const icons={
- filter:logIcon('<path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
- chevron:logIcon('<path d="m6 9 6 6 6-6"/>'),
- edit:logIcon('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
- delete:logIcon('<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>'),
- clear:logIcon('<path d="m6 6 12 12M18 6 6 18"/>'),
- add:logIcon('<path d="M12 5v14M5 12h14"/>'),
- export:logIcon('<path d="M12 4v11m-5-4 5 5 5-5M5 20h14"/>'),
- refresh:logIcon('<path d="M20 4v5h-5M20 9a8 8 0 1 0 0 6"/>'),
- info:logIcon('<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>')
-};
+const iconMarkup=name=>lucideSvgMarkup(name,{size:16,strokeWidth:1.8});
+const icons=Object.freeze({
+ filter:iconMarkup('sliders-horizontal'),
+ chevron:iconMarkup('chevron-down'),
+ edit:iconMarkup('pencil'),
+ delete:iconMarkup('trash-2'),
+ clear:iconMarkup('x'),
+ add:iconMarkup('plus'),
+ export:iconMarkup('download'),
+ refresh:iconMarkup('refresh-cw'),
+ info:iconMarkup('info')
+});
 const iconButton=(action,label,icon,disabled=false,cls='')=>'<button type="button" class="tt-log-icon '+cls+'" aria-label="'+esc(label)+'" title="'+esc(label)+'" data-action="'+action+'"'+(disabled?' disabled':'')+'>'+icons[icon]+'</button>';
 const field=(label,id,values,selected)=>'<label class="tt-log-filter-field"><span>'+label+'</span>'+choices(id,values,selected)+'</label>';
 
@@ -527,7 +528,7 @@ const sessionRow=(r,query='',now=new Date(),gpsOptions={})=>{
  return '<tr class="tt-log-filterable aps-record-selectable'+(selected?' is-selected board-row-selected':'')+
   '" aria-selected="'+selected+'" data-record-id="'+esc(r.id)+'" data-log-search="'+esc(searchText(r))+'"'+
   (hidden?' hidden':'')+'>'+
-  '<td class="tt-log-check-cell">'+(gpsOptions.adminFullAccess?'<button type="button" class="tt-log-checkbox" role="checkbox" aria-checked="'+selected+'" aria-label="Select '+esc(r.name||'employee')+'" data-action="tt-log-row-select" data-record-id="'+esc(r.id)+'"'+(gpsOptions.adminBusy?' disabled':'')+'>'+(selected?'✓':'')+'</button>':'')+'</td>'+
+  '<td class="tt-log-check-cell">'+(gpsOptions.adminFullAccess?'<button type="button" class="tt-log-checkbox" role="checkbox" aria-checked="'+selected+'" aria-label="Select '+esc(r.name||'employee')+'" data-action="tt-log-row-select" data-record-id="'+esc(r.id)+'"'+(gpsOptions.adminBusy?' disabled':'')+'>'+(selected?lucideSvgMarkup('check',{size:12}):'')+'</button>':'')+'</td>'+
   '<td colspan="7"><details class="tt-log-detail" data-record-id="'+esc(r.id)+'">'+
    '<summary class="tt-log-row-summary" data-action="tt-log-open-detail" data-record-id="'+esc(r.id)+
     '" aria-haspopup="dialog" aria-label="Open attendance details for '+esc(r.name||'employee')+'">'+
@@ -571,7 +572,7 @@ export function renderTimeTrackerLog({
   '<header class="tt-log-reference-header"><h2>Attendance Log</h2>'+
    '<section class="tt-log-controls" aria-label="Attendance Log filters">'+
     '<label class="tt-log-search"><span class="tt-log-filter-label">Search employee or department</span>'+
-     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>'+
+     lucideSvgMarkup('search',{size:16,strokeWidth:1.8})+
      '<input type="search" id="tt-log-search" maxlength="120" value="'+esc(options.search)+
       '" placeholder="Search employee or department" autocomplete="off"></label>'+
     '<details class="tt-log-filter-popover"><summary class="tt-log-filter-trigger">'+icons.filter+'Filter'+icons.chevron+'</summary>'+
@@ -594,7 +595,7 @@ export function renderTimeTrackerLog({
   '<section class="tt-log-panel tt-log-records" aria-label="Attendance Records">'+
    '<div class="tt-log-reference-toolbar">'+
     (adminFullAccess?'<div class="tt-log-admin-toolbar" role="region" aria-label="System Admin attendance record management">'+
-     '<div class="tt-log-admin-toolbar-copy"><button type="button" class="tt-log-checkbox" role="checkbox" aria-label="Select visible standard employee records" aria-checked="'+selectionLabel+'" data-action="tt-log-admin-select-visible"'+(!editableVisible||adminBusy?' disabled':'')+'>'+(allSelected?'✓':someSelected?'−':'')+'</button>'+
+     '<div class="tt-log-admin-toolbar-copy"><button type="button" class="tt-log-checkbox" role="checkbox" aria-label="Select visible standard employee records" aria-checked="'+selectionLabel+'" data-action="tt-log-admin-select-visible"'+(!editableVisible||adminBusy?' disabled':'')+'>'+(allSelected?lucideSvgMarkup('check',{size:12}):someSelected?lucideSvgMarkup('minus-circle',{size:12}):'')+'</button>'+
       '<span class="tt-log-admin-selection-status"><strong class="tt-log-admin-selected">'+selectedIds.length+'</strong> selected</span></div>'+
      '<div class="tt-log-admin-toolbar-actions">'+
       iconButton('tt-log-admin-bulk-edit','Edit selected','edit',!standardSelected.length||adminBusy)+

@@ -2,6 +2,8 @@
  * Selecting a name attributes attendance; it does not create another Auth account.
  * The signed PostgreSQL RPCs independently validate the shared account and intern roster.
  */
+import {lucideSvgMarkup} from '../../lucide-icons.js?v=cp-crm-icon-01b';
+
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 /** Existing verified company login: ojt@watchdogautomation.com.ph.
  * TimeTracker application role remains Employee; department is OJT.
@@ -294,7 +296,7 @@ export function renderTimeTrackerOjtAdmin({admin=null,attendance=null,employees=
  const q=String(search||'').trim().toLocaleLowerCase();
  const disabled=busy?' disabled':'';
  const matchAttrs=name=>' data-tt-employee-search-row data-search-text="'+esc(name.toLocaleLowerCase())+'"'+(!name.toLocaleLowerCase().includes(q)?' hidden':'');
- const edit='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5H5v14h14v-7M13 11l6-6 2 2-6 6-4 1z"/></svg>';
+ const edit=lucideSvgMarkup('pencil',{size:16,strokeWidth:1.7});
  return '<section class="tt-ojt-admin" aria-label="OJT intern roster management">'+
   '<div class="tt-ojt-admin-head"><h4>OJT Interns</h4>'+
    '<p>Interns pick their name from a shared login before clocking in.</p></div>'+
