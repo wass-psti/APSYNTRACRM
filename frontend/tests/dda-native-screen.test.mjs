@@ -41,7 +41,7 @@ test('DDA dashboard separates activity work from organization settings and shows
  for(const key of ['activities','pending','progress','completed'])assert.match(html,new RegExp('dda-metric-'+key));
  assert.match(html,/class="dda-empty dda-activity-empty"/);
  assert.ok(html.indexOf('dda-stats')<html.indexOf('dda-records'));
- assert.ok(html.indexOf('dda-records')<html.indexOf('dda-management'));
+ assert.ok(html.indexOf('dda-records')<html.indexOf('class="dda-management"'));
  assert.match(html,/Employee Setup/);
 });
 
@@ -69,7 +69,8 @@ test('organization workspace separates personnel, departments and category tasks
    assert.match(html,new RegExp('data-org-view="'+active+'" aria-pressed="true"'));
    assert.doesNotMatch(html,new RegExp('data-dda-org-panel="'+active+'" hidden'));
    for(const inactive of ['personnel','departments','categories'].filter(x=>x!==active))assert.match(html,new RegExp('data-dda-org-panel="'+inactive+'" hidden'));
-   assert.match(html,/Organization totals/);
+   assert.match(html,/aria-label="Employee Setup sections"/);
+   assert.match(html,/data-dda-action="setup-edit" data-kind="person" data-id="x"[^>]*><svg[\s\S]*?<span>Assign<\/span>/);
    assert.match(html,/&lt;Unassigned&gt;/);
    assert.doesNotMatch(html,/<Unassigned>/);
  }
@@ -153,7 +154,9 @@ test('task pop-up shows save errors inside the dialog with a recovery action',()
 });
 
 test('layout reads left to right: search first, each filter once, no apply step',()=>{
- const html=renderActivityScreen({...base,filters:{...filters,departmentId:'d'}});
+ const full=renderActivityScreen({...base,filters:{...filters,departmentId:'d'}});
+ // Employee Setup has its own search and scope; check the Tasks surfaces only.
+ const html=full.replace(/<aside class="dda-side dda-setup-side"[\s\S]*?<\/aside>/,'').replace(/<div class="dda-management"[\s\S]*$/,'');
  const body=html.slice(html.indexOf('class="dda-body"'));
  const first=body.search(/<(input|select|button)\b/);
  assert.match(body.slice(first,first+120),/^<input type="search" name="query"/);
@@ -161,8 +164,35 @@ test('layout reads left to right: search first, each filter once, no apply step'
  assert.ok(body.indexOf('class="dda-rail"')<body.indexOf('class="dda-main"'));
  for(const name of ['query','date','personId','categoryId'])assert.equal((html.match(new RegExp('name="'+name+'"','g'))||[]).length,1,name);
  assert.doesNotMatch(html,/name="departmentId"|name="status"|Apply filters/);
- assert.match(html,/<h1 class="dda-title">Task Traceability<\/h1>/);
- assert.doesNotMatch(html,/class="(primary|secondary)[ "]/);
+ assert.match(full,/<header class="dda-heading dda-appbar"><h1 class="dda-title"[^>]*>Task Traceability<\/h1><div class="dda-header-actions">/);
+ assert.doesNotMatch(full,/class="(primary|secondary)[ "]/);
  assert.match(html,/data-dda-action="clear-filters"/);
  assert.doesNotMatch(renderActivityScreen(base),/data-dda-action="clear-filters"/);
+});
+
+test('employee setup lists people by department and edits everything in one pop-up',()=>{
+ const directory={departments:[{id:'d',name:'Operations',short:'OPS'},{id:'u',name:'Dispatch',parentId:'d'}],people:[{id:'p',name:'Ana',departmentId:'d',isHead:true,employeeId:'E-1'},{id:'q',name:'Ben',departmentId:'u'}],unassigned:[{id:'x',name:'<New>'}]};
+ const data={...snapshot,directory,records:[{id:'a',personId:'p',departmentId:'d',date:filters.date,title:'t',details:'',status:'Pending',categoryId:'c'}]};
+ const html=renderActivityScreen({...base,snapshot:data,view:'organization'});
+ assert.match(html,/class="dda-side dda-setup-side" data-dda-views="organization">/);
+ assert.match(html,/Waiting for assignment/);
+ assert.ok(html.indexOf('Waiting for assignment')<html.lastIndexOf('<h3>Operations</h3>'));
+ assert.match(html,/<h3>Operations \/ Dispatch<\/h3>/);
+ assert.match(html,/Supervisor: Ana/);
+ assert.match(html,/<strong>1<\/strong><span>person is waiting to be assigned/);
+ assert.doesNotMatch(html,/data-dda-modal/);
+ const person=renderActivityScreen({...base,snapshot:data,view:'organization',setupEditor:{kind:'person',id:'x'}});
+ assert.match(person,/<h2 id="dda-setup-title">Assign employee<\/h2>/);
+ assert.match(person,/name="name" required maxlength="160" value="&lt;New&gt;" readonly/);
+ const head=renderActivityScreen({...base,snapshot:data,view:'organization',setupEditor:{kind:'department',id:'d'}});
+ assert.match(head,/It has units, so it stays top level/);
+ assert.doesNotMatch(head,/name="parentId"/);
+ const unit=renderActivityScreen({...base,snapshot:data,view:'organization',setupEditor:{kind:'department',id:'u'}});
+ assert.match(unit,/<select name="parentId"><option value="">None \(top level\)<\/option><option value="d" selected>Operations/);
+ const category=renderActivityScreen({...base,snapshot:data,view:'organization',organizationView:'categories',setupEditor:{kind:'category',id:''}});
+ assert.match(category,/<h2 id="dda-setup-title">New category<\/h2>/);
+ assert.match(category,/Used by 1 task/);
+ const filtered=renderActivityScreen({...base,snapshot:data,view:'organization',directoryFilters:{query:'ben',departmentId:''}});
+ assert.match(filtered,/1 matching personnel of 3/);
+ assert.doesNotMatch(filtered.slice(filtered.indexOf('dda-setup-panel')),/<strong>Ana<\/strong>/);
 });

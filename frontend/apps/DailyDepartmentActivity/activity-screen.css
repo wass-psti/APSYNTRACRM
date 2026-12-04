@@ -676,3 +676,87 @@ html[data-aps-monday-theme="dark"] .dda-app.dda-app {
   .dda-app.dda-app .dda-view-button:has(.dda-label-short) .dda-label-full {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .dda-app.dda-app .dda-label-short {display:inline}
 }
+
+/* ======================================================================
+   CP-DDA-UI-08: slim app bar + Employee Setup in the same system.
+   ====================================================================== */
+/* App bar: title left, views + refresh right (one panel, like a site header). */
+.dda-app.dda-app .dda-appbar {display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;text-align:left;padding:10px 12px 10px 20px;min-height:62px;background:var(--tt-surface);border:1px solid var(--tt-line);border-radius:var(--card-r);box-shadow:var(--dda-shadow)}
+.dda-app.dda-app .dda-appbar .dda-title {font-size:20px;line-height:1.2;letter-spacing:-.01em;white-space:nowrap}
+.dda-app.dda-app .dda-appbar .dda-header-actions {margin:0;justify-content:flex-end}
+.dda-app.dda-app {gap:16px}
+/* Two side columns exist (Tasks, Setup); only the visible one takes a column. */
+.dda-app.dda-app .dda-body {grid-template-columns:280px minmax(0,1fr)}
+.dda-app.dda-app .dda-body:has(> .dda-side[hidden]) {grid-template-columns:280px minmax(0,1fr)}
+.dda-app.dda-app .dda-body:not(:has(> .dda-side:not([hidden]))) {grid-template-columns:minmax(0,1fr)}
+
+/* Setup side */
+.dda-app.dda-app .dda-setup-nav .dda-rail-badge svg {width:16px;height:16px}
+.dda-app.dda-app .dda-setup-nav .dda-rail-item {grid-template-rows:auto;padding:9px 8px}
+.dda-app.dda-app .dda-setup-callout {display:flex;align-items:center;justify-content:flex-start;gap:10px;height:auto;min-height:0;padding:10px 12px;text-align:left;white-space:normal;line-height:1.4;border-color:color-mix(in srgb,var(--dda-pending) 45%,var(--tt-line));background:var(--dda-pending-soft);color:var(--dda-pending-ink);font-weight:500}
+.dda-app.dda-app .dda-setup-callout strong {display:grid;place-items:center;min-width:28px;height:28px;border-radius:8px;background:var(--dda-pending);color:#fff;font-size:13px}
+.dda-app.dda-app .dda-setup-callout:hover:not(:disabled) {background:var(--dda-pending-soft);border-color:var(--dda-pending)}
+.dda-app.dda-app .dda-setup-side .dda-management-note {margin:0;padding:10px 12px;border-radius:var(--c-r);background:transparent;border:1px dashed var(--tt-line);font-size:12px;line-height:1.5;color:var(--tt-muted)}
+
+/* Setup main */
+.dda-app.dda-app .dda-management {display:block}
+.dda-app.dda-app .dda-setup-panel {padding:16px}
+.dda-app.dda-app .dda-setup-head {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.dda-app.dda-app .dda-setup-head h2 {font-size:17px;font-weight:700;color:var(--tt-ink)}
+.dda-app.dda-app .dda-setup-head p {font-size:var(--c-font);color:var(--tt-muted);margin-top:2px}
+.dda-app.dda-app form.dda-setup-filter {display:block}
+.dda-app.dda-app .dda-setup-filter .dda-inline-field {width:240px}
+.dda-app.dda-app .dda-org-result-count {margin:-4px 0 12px;font-size:12px;color:var(--tt-muted)}
+.dda-app.dda-app .dda-setup-list {display:grid;gap:12px}
+.dda-app.dda-app .dda-setup-group {border:1px solid var(--tt-line);border-radius:var(--card-r);overflow:hidden;background:var(--tt-surface)}
+.dda-app.dda-app .dda-setup-group>header {display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;background:var(--dda-soft);border-bottom:1px solid var(--tt-line)}
+.dda-app.dda-app .dda-setup-group>header h3 {font-size:14px;font-weight:650;color:var(--tt-ink)}
+.dda-app.dda-app .dda-setup-group>header p {margin-left:auto;font-size:12px;color:var(--tt-muted)}
+.dda-app.dda-app .dda-setup-group.is-waiting {border-color:color-mix(in srgb,var(--dda-pending) 45%,var(--tt-line))}
+.dda-app.dda-app .dda-setup-group.is-waiting>header {background:var(--dda-pending-soft)}
+.dda-app.dda-app .dda-setup-group.is-waiting>header h3 {color:var(--dda-pending-ink)}
+.dda-app.dda-app .dda-setup-row {display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--tt-line)}
+.dda-app.dda-app .dda-setup-group>header + .dda-setup-row,.dda-app.dda-app .dda-setup-group>.dda-setup-row:first-child {border-top:0}
+.dda-app.dda-app .dda-setup-row.is-unit {padding-left:40px}
+.dda-app.dda-app .dda-setup-row .dda-rail-badge {min-width:32px;height:32px;border-radius:8px;display:grid;place-items:center;background:var(--tt-selected);color:var(--tt-accent);font-size:10px;font-weight:750}
+.dda-app.dda-app .dda-setup-row .dda-rail-badge svg {width:16px;height:16px}
+.dda-app.dda-app .dda-setup-row-main {flex:1 1 auto;min-width:0;display:grid;gap:2px}
+.dda-app.dda-app .dda-setup-row-main strong {font-size:14px;font-weight:600;color:var(--tt-ink);overflow-wrap:anywhere}
+.dda-app.dda-app .dda-setup-row-main p {font-size:12px;color:var(--tt-muted);overflow-wrap:anywhere}
+.dda-app.dda-app .dda-setup-row>button {height:32px;min-height:32px;padding:0 12px;border-radius:8px;font-size:12.5px;flex:none}
+.dda-app.dda-app .dda-tag {display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:7px;background:var(--tt-selected);color:var(--tt-accent);font-size:11.5px;font-weight:650;flex:none}
+.dda-app.dda-app .dda-org-blank {padding:14px;font-size:var(--c-font);color:var(--tt-muted)}
+
+/* Setup pop-up form */
+.dda-app.dda-app .dda-modal form,.dda-app.dda-app .dda-modal fieldset {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
+.dda-app.dda-app .dda-modal .dda-span-2,.dda-app.dda-app .dda-modal .dda-actions {grid-column:1/-1}
+.dda-app.dda-app .dda-checkbox {display:flex;align-items:center;gap:9px;font-size:var(--c-font);font-weight:500;color:var(--tt-ink)}
+.dda-app.dda-app .dda-checkbox input {width:18px;height:18px;accent-color:var(--tt-accent)}
+.dda-app.dda-app .dda-form-hint {font-size:12px;line-height:1.5;color:var(--tt-muted)}
+.dda-app.dda-app input[readonly] {background:var(--dda-soft);color:var(--tt-muted)}
+
+@container (max-width:980px) {
+  .dda-app.dda-app .dda-body,.dda-app.dda-app .dda-body:has(> .dda-side[hidden]) {grid-template-columns:minmax(0,1fr)}
+}
+@container (max-width:720px) {
+  .dda-app.dda-app .dda-appbar {padding:10px 12px}
+  .dda-app.dda-app .dda-appbar .dda-title {font-size:18px}
+  .dda-app.dda-app .dda-appbar .dda-header-actions {width:100%}
+}
+@container (max-width:640px) {
+  .dda-app.dda-app .dda-setup-filter,.dda-app.dda-app .dda-setup-filter .dda-inline-field {width:100%}
+  .dda-app.dda-app .dda-setup-row {gap:10px;padding:10px 12px}
+  .dda-app.dda-app .dda-setup-row.is-unit {padding-left:24px}
+  .dda-app.dda-app .dda-setup-row .dda-tag {display:none}
+  .dda-app.dda-app .dda-modal form,.dda-app.dda-app .dda-modal fieldset {grid-template-columns:minmax(0,1fr)}
+}
+@container (max-width:980px) {
+  .dda-app.dda-app .dda-setup-nav .dda-rail-list {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}
+  .dda-app.dda-app .dda-setup-nav .dda-rail-item {flex:none;min-width:0}
+  .dda-app.dda-app .dda-setup-nav .dda-rail-name small {display:none}
+}
+@container (max-width:640px) {
+  .dda-app.dda-app .dda-setup-nav .dda-rail-item {grid-template-columns:minmax(0,1fr) auto;padding:8px 10px}
+  .dda-app.dda-app .dda-setup-nav .dda-rail-badge {display:none}
+  .dda-app.dda-app .dda-setup-nav .dda-rail-name strong {font-size:12.5px}
+}
