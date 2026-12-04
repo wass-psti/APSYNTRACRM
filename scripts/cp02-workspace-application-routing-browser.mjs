@@ -163,14 +163,31 @@ try {
     '<script type="module">import "/frontend/mobile-home.js?v=cp-crm-icon-01d-20261204";</script>' +
     '</body></html>';
   const mobilePage = await browser.newPage({viewport:{width:390,height:844}});
+  const mobileFailedRequests = [];
   mobilePage.on('pageerror',(error)=>pageErrors.push(error.message));
+  mobilePage.on('requestfailed',(request)=>mobileFailedRequests.push({
+    url:request.url(),error:request.failure()?.errorText || 'unknown'
+  }));
   await mobilePage.route('**/mobile-home-icon-test.html',(route)=>
     route.fulfill({status:200,contentType:'text/html',body:mobileHtml}),
   );
   await mobilePage.goto(origin+'/mobile-home-icon-test.html');
-  await mobilePage.waitForFunction(() =>
-    document.querySelectorAll('.apsm-applications .apsm-list-row svg[data-lucide-icon]').length === 16,
-  );
+  await mobilePage.waitForTimeout(500);
+  const mobileState = await mobilePage.evaluate(() => ({
+    root: Boolean(document.querySelector('#app')),
+    shell: Boolean(document.querySelector('#app > .shell')),
+    home: Boolean(document.querySelector('.apsm-home')),
+    appsSection: Boolean(document.querySelector('.apsm-applications')),
+    navLinks: document.querySelectorAll('.aps-sidebar nav[aria-label="Primary"] a.nav-link').length,
+    appRows: document.querySelectorAll('.apsm-applications .apsm-list-row').length,
+    svgIcons: document.querySelectorAll('.apsm-applications .apsm-list-row svg[data-lucide-icon]').length,
+    scripts: [...document.scripts].map((script)=>script.src),
+    text: document.body.innerText.slice(0,400),
+  }));
+  console.log('CP_CRM_ICON_01D_MOBILE_HOME_DIAGNOSTIC',JSON.stringify({
+    ...mobileState,pageErrors,mobileFailedRequests
+  }));
+  assert.equal(mobileState.svgIcons,16,'mobile home must render 16 Lucide application icons');
   const mobileLauncherIconNames = await mobilePage
     .locator('.apsm-applications .apsm-list-row svg')
     .evaluateAll((icons)=>icons.map((icon)=>icon.dataset.lucideIcon));
@@ -196,6 +213,8 @@ try {
         mobileIconNames,
         mobileLauncherIconNames,
         mobileBottomIconNames,
+        mobileState,
+        mobileFailedRequests,
         pageErrors,
       },
       null,
