@@ -1,4 +1,4 @@
-import {projectSalesIntelligence} from './order-intake-analytics.js';
+import {projectSalesIntelligence,financeSummary} from './order-intake-analytics.js';
 
 const esc=value=>String(value??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const phaseDefinitions=[
@@ -10,7 +10,8 @@ const phaseDefinitions=[
  {label:'Cancelled',className:'cancelled',statuses:['Cancelled']}
 ];
 function metric(label,value,detail,icon){
- return '<article class="oi-metric-card"><div><span>'+esc(label)+'</span><span class="oi-metric-icon" aria-hidden="true">'+icon+'</span></div><strong>'+esc(value)+'</strong>'+(detail?'<small>'+esc(detail)+'</small>':'')+'</article>';
+ const amountMarkup=Array.isArray(value)?value.map(item=>'<small>'+esc(item)+'</small>').join(''):'<strong>'+esc(value)+'</strong>';
+ return '<article class="oi-metric-card"><div><span>'+esc(label)+'</span><span class="oi-metric-icon" aria-hidden="true">'+icon+'</span></div>'+amountMarkup+(detail?'<small>'+esc(detail)+'</small>':'')+'</article>';
 }
 function countStatus(statuses,status){
  return statuses.find(item=>item.label===status)?.count||0;
@@ -60,17 +61,13 @@ function accountDistribution(items){
 function recentActivity(rows){
  return '<section class="oi-panel oi-recent-activity"><h2>Recent Orders Activity</h2><ul>'+rows.filter(row=>row.archived!==true).slice(0,10).map(row=>'<li><div><strong>'+esc(row.po_number)+'</strong><small>'+esc(row.date_received)+'</small></div><span>'+esc(row.status)+'</span></li>').join('')+'</ul></section>';
 }
-function metricFinance(groups,key){
- const native=groups.filter(group=>group.basis==='native');
- return native.length===1&&native[0][key]!==null?native[0].currency+' '+native[0][key]:native.length?'See totals':'—';
-}
 export function renderSalesDashboard(rows,{recentOrders='',complete=false}={}){
  const p=projectSalesIntelligence(rows);
  return '<section class="oi-sales-dashboard" aria-label="Order Intake overview">'+
  (!complete?'<p class="oi-dashboard-coverage" role="status">Overview figures are provisional until every page is retrieved. Current totals cover the loaded records only.</p>':'<p class="oi-dashboard-coverage">All available registry pages retrieved. Refresh to check for newer records.</p>')+
  '<div class="oi-metrics">'+metric('Total orders',p.total,p.native+' CRM · '+p.legacy+' historical','▱')+
- metric('Order value',metricFinance(p.finance,'amount'),'Native PO value by currency','$')+
- metric('Expenses',metricFinance(p.finance,'expenses'),'Known native procurement costs','▣')+
+ metric('Order value',financeSummary(p.finance,'amount',p.unknownCurrency),'Separate native and reported historical values','$')+
+ metric('Expenses',financeSummary(p.finance,'expenses',p.unknownCurrency),'Separate native and reported historical expenses','▣')+
  metric('Active pipeline',p.open,'In progress','⌁')+'</div>'+
  '<div class="oi-reference-dashboard-grid">'+accountDistribution(p.managers)+recentActivity(rows)+'</div>'+
  '<section class="oi-panel oi-recent-orders"><header class="oi-section-heading"><div><h2>Recent Orders</h2><p>Latest received orders in the current filter</p></div><a href="#/order-intake/all-orders">View all orders →</a></header>'+recentOrders+'</section>'+
@@ -78,6 +75,6 @@ export function renderSalesDashboard(rows,{recentOrders='',complete=false}={}){
  '<div class="oi-overview-grid">'+financeTable(p.finance,'native')+
  '<section class="oi-panel oi-breakdown"><header><div><h2>Breakdown</h2><p>Orders by current record attributes</p></div></header>'+
  distribution('Account distribution by manager',p.managers)+distribution('Company',p.companies)+distribution('Industry',p.industries)+distribution('Monthly orders',p.months)+'</section></div>'+
- (p.finance.some(group=>group.basis==='historical')?'<details class="oi-history-finance"><summary>Historical source financial figures</summary>'+financeTable(p.finance,'historical')+'</details>':'')+
+ (p.finance.some(group=>group.basis==='historical')?financeTable(p.finance,'historical'):'')+
  '<div class="oi-dashboard-footnote">Gross profit is the VAT-exclusive PO amount less procurement expenses. Amounts are grouped by their original currency; no currency conversion is applied. Unknown values are not treated as zero. '+p.unknownCurrency+' unknown currency · '+p.unknownReceived+' unknown received date · '+p.unknownStatus+' unknown status.</div></section>';
 }
