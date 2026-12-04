@@ -9,6 +9,7 @@ import {
   TIMETRACKER_ATTENDANCE_BOARD_ID,
 } from "../time-tracker-application.js";
 import { renderTimeTrackerNative } from "../time-tracker-ui.js";
+import { sidebarIcon } from "../sidebar-visuals.js";
 import {
   renderBoardLoading,
   renderBoardLoadingError,
@@ -186,7 +187,10 @@ test("FM1 design tokens, responsive layout, focus visibility and reduced motion 
   assert.match(shellCss, /focus-visible/);
   assert.match(manifest, /frontend\/time-tracker-application\.css/);
   assert.match(htmlEntry, /frontend\/time-tracker-application\.css/);
-  assert.match(sidebar, /clock:'<circle cx="12" cy="12" r="9"/);
+  const clock = sidebarIcon("clock");
+  assert.match(clock, /data-lucide-icon="clock"/);
+  assert.match(clock, /<circle cx="12" cy="12" r="10"/);
+  assert.doesNotMatch(clock, /icon-outline|icon-solid/);
 });
 
 test("live Pages smoke verification includes the dedicated TimeTracker route and renderer assets", () => {
