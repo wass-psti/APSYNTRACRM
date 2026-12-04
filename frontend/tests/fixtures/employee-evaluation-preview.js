@@ -21,7 +21,9 @@ const teamA={id:'10000000-0000-4000-8000-000000000001',name:'Fixture Project A'}
 const teamB={id:'10000000-0000-4000-8000-000000000002',name:'Fixture Project B'};
 const organization=employees=>window.fixtureOrganization?{organization:{contract:'cp-ee-organization-v1',workspaceId:workspace_id,actorId:auth.userId,
  rows:employees.filter(row=>row.id==='a'||row.id==='b').map(row=>({employeeId:row.id,departmentName:row.id==='a'?'Engineering':'Finance and Accounting',teams:row.id==='a'?[teamA]:window.fixtureMoved?[teamB]:[teamA,teamB]}))}}:{};
+window.fixtureSnapshotReads=0;
 const api={async rpc(name,args){
+ if(name==='employee_evaluation_my_snapshot'||name==='employee_evaluation_management_snapshot')window.fixtureSnapshotReads++;
  if(window.fixtureFailure)throw Error('Fixture failure');
  const current=window.fixtureSupervisor?{...actor,role:'supervisor'}:actor;
  const report=window.fixtureNonstandard?{...staff,department:'QA ONLY'}:staff;

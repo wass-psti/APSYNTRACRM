@@ -107,7 +107,7 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
       return finish(base);
     }
   function load(){return readSnapshot();}
-  function probeSnapshot(source){return readSnapshot(source);}
+  async function probeSnapshot(source){if(!isSnapshotCurrent(source))throw Error('Directory changed; refresh.');return readSnapshot(source);}
   async function savePeriodSettings(fields) {
     checkSession();
     if (writing || latest?.scope !== 'management' || !latest.settings) {

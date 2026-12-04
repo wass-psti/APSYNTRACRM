@@ -15,6 +15,7 @@ try{
   try{await route.fulfill({body:await readFile(path),contentType:({'.html':'text/html','.js':'text/javascript','.css':'text/css'})[extname(path)]||'text/plain'});}
   catch{await route.fulfill({status:404,body:'Not found'});}
  });
+ await page.clock.install();
  await page.goto(origin+'/frontend/tests/fixtures/employee-evaluation-preview.html');
  await page.locator('.ee-card').first().waitFor();
  assert.equal(await page.locator('.ee-card').count(),2);
@@ -22,6 +23,20 @@ try{
  await page.getByRole('button',{name:'Refresh'}).click();
  await page.locator('[data-ee-organization]').waitFor();
  assert.match(await page.locator('[data-ee-grid]').textContent(),/Teams: Fixture Project A, Fixture Project B/);
+ const idleReads=await page.evaluate(()=>{document.activeElement?.blur();window.fixtureGridNode=document.querySelector('[data-ee-grid] .ee-card');return window.fixtureSnapshotReads;});
+ await page.clock.fastForward(61000);
+ await page.waitForFunction(prior=>window.fixtureSnapshotReads>=prior+2,idleReads);
+ assert.equal(await page.evaluate(()=>window.fixtureGridNode===document.querySelector('[data-ee-grid] .ee-card')),true);
+ assert.equal(await page.locator('[data-ee-body]').isVisible(),true);
+ await page.evaluate(()=>window.fixtureMoved=true);
+ await page.clock.fastForward(61000);
+ await page.locator('[data-ee-sync-status]').filter({hasText:'1 employee record changed'}).waitFor();
+ assert.equal(await page.evaluate(()=>window.fixtureGridNode===document.querySelector('[data-ee-grid] .ee-card')),false);
+ assert.equal(await page.locator('[data-ee-grid]').textContent().then(value=>value.includes('Teams: Fixture Project A, Fixture Project B')),false);
+ await page.evaluate(()=>window.fixtureMoved=false);
+ await page.getByRole('button',{name:'Refresh'}).click();
+ await page.locator('[data-ee-organization]').waitFor();
+ console.log('PASS: unchanged idle snapshot preserves DOM; changed scoped organization adopts once with notice');
  await page.locator('[data-ee-org-team]').selectOption('team:10000000-0000-4000-8000-000000000002');
  assert.equal(await page.locator('[data-ee-grid] .ee-card').count(),1);
  const download=page.waitForEvent('download');

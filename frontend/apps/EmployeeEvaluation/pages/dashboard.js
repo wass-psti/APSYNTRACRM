@@ -487,7 +487,7 @@ export function mountEmployeeEvaluation(container,repository){
   function clearDirectory(){
     closeEditor();find('add').hidden=true;find('personnel').hidden=true;
     snapshot=null;find('body').hidden=true;find('reference').replaceChildren();find('analytics').replaceChildren();find('grid').replaceChildren();find('metrics').replaceChildren();
-    find('period').replaceChildren();find('departments').replaceChildren();find('organization').replaceChildren();find('organization').hidden=true;find('own').replaceChildren();find('notice-list').replaceChildren();
+    find('period').replaceChildren();find('departments').replaceChildren();find('organization').replaceChildren();find('organization').hidden=true;find('own').replaceChildren();find('notice-list').replaceChildren();find('sync-status').textContent='';
   }
   function showSnapshotStatus(){
     find('status').textContent=({personal:'Personal view',team:'Supervisor view',management:'Management view'})[snapshot.scope]+' · Legacy records are separate from V3.0 evaluations.'+
@@ -560,8 +560,9 @@ export function mountEmployeeEvaluation(container,repository){
       snapshot=probe.adopt();render();showSnapshotStatus();noteSynchronization(change);
     }catch{
       if(!disposed&&serial===request&&snapshot===source&&!saving){
+        repository.invalidateSnapshot(source);
         if(activityAtStart===lastActivity&&shouldRefreshEvaluation(idleState())){
-          repository.invalidateSnapshot(source);clearDirectory();
+          clearDirectory();
           find('status').textContent='Employee Evaluation synchronization failed. Refresh to verify current access.';
         }else find('sync-status').textContent='Could not check the latest records. Refresh before continuing.';
       }
