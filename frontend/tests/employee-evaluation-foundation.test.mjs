@@ -241,3 +241,28 @@ test('team status is current-period, framework-specific, recognized and completi
  }
  assert.equal(currentPeriodCompleted({...snapshot,settings:null},second.id,'staff-v3'),null);
 });
+
+test('background probe leaves current snapshot in place until adoption and cannot adopt a stale response',async()=>{
+ const context=fixture(),repo=createEmployeeEvaluationRepository(context);
+ const source=await repo.load();
+ const first=await repo.probeSnapshot(source);
+ assert.equal(repo.isSnapshotCurrent(source),true);
+ assert.notEqual(first.snapshot,source);
+ const second=await repo.probeSnapshot(source);
+ assert.throws(()=>first.adopt(),/Directory changed/);
+ const adopted=second.adopt();
+ assert.equal(repo.isSnapshotCurrent(adopted),true);
+ assert.equal(repo.isSnapshotCurrent(source),false);
+ assert.throws(()=>second.adopt(),/Directory changed/);
+ const third=await repo.probeSnapshot(adopted);
+ await repo.load();
+ assert.throws(()=>third.adopt(),/Directory changed/);
+});
+test('a denied background probe never replaces the loaded snapshot or silently switches roles',async()=>{
+ const context=fixture(),repo=createEmployeeEvaluationRepository(context),source=await repo.load();
+ context.api.rpc=async()=>{throw Error('Denied');};
+ await assert.rejects(repo.probeSnapshot(source),/Denied/);
+ assert.equal(repo.isSnapshotCurrent(source),true);
+ repo.invalidateSnapshot(source);
+ assert.equal(repo.isSnapshotCurrent(source),false);
+});

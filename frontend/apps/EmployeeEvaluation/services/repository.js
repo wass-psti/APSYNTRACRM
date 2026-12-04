@@ -43,10 +43,23 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
     return result;
   }
   let latest=null,writing=false,loadSerial=0;
-  async function load(){
+  function isSnapshotCurrent(source){
+    return Boolean(source&&latest===source&&!writing&&auth.isSignedIn&&auth.userId===userId);
+  }
+  function invalidateSnapshot(source){
+    if(latest===source){latest=null;loadSerial++;}
+  }
+  async function readSnapshot(probeSource=null){
+      const probe=probeSource!==null;
+      if(probe&&!isSnapshotCurrent(probeSource))throw Error('Directory changed; refresh.');
       const request=++loadSerial;
-      latest=null;
-      const current=()=>{checkSession();if(request!==loadSerial||writing)throw Error('Directory changed; refresh.');};
+      if(!probe)latest=null;
+      const current=()=>{checkSession();if(request!==loadSerial||writing||(probe&&latest!==probeSource))throw Error('Directory changed; refresh.');};
+      const finish=candidate=>{
+        current();
+        if(!probe){latest=candidate;return candidate;}
+        return {snapshot:candidate,adopt(){current();latest=candidate;return candidate;}};
+      };
       const personal=await call('employee_evaluation_my_snapshot');
       const employee=requireEmployee(personal.employee,workspaceId);
       if(!employee.active)throw Error('Employee directory mapping is inactive.');
@@ -55,7 +68,7 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
         current();
         const meta=parseEvaluationOrganization(personal.organization,{workspaceId,actorId:userId,employees:[employee]});
         const row={...employee,...meta?.get(employee.id)};
-        return latest={scope:'personal',actor:row,employees:[row],evaluations:own,settings:null};
+        return finish({scope:'personal',actor:row,employees:[row],evaluations:own,settings:null});
       }
       const management=await call('employee_evaluation_management_snapshot');
       const actor=requireEmployee(management.actor,workspaceId);
@@ -79,23 +92,22 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
       const base={scope:actor.role==='admin'?'management':'team',actor,employees,
         evaluations:[...all.values()],settings:Object.keys(settings).length?settings:null,
         activity:actor.role==='admin'?readEvaluationActivity(management.activity,workspaceId):[]};
-      latest=base;
       // The optional, scoped server metadata is preferred. Until that contract
       // is activated, use the existing admin-only Teams + personnel reads.
       if(meta){
         base.employees=employees.map(row=>({...row,...meta.get(row.id)}));
       }else if(!Object.hasOwn(management,'organization')&&actor.role==='admin'&&loadOrganization){
         try{
-          const directory=await loadPersonnel();
+          const directory=await loadPersonnelFor(base,current);
           const byEmployee=new Map(directory.employees.map(row=>[row.id,row]));
           base.employees=employees.map(row=>({...row,...organizationalFields(byEmployee.get(row.id))}));
         }catch{/* optional reference cannot disable evaluations */}
       }
-      current();
-      if(latest!==base)throw Error('Directory changed; refresh.');
       base.actor=base.employees.find(row=>row.id===actor.id);
-      return base;
+      return finish(base);
     }
+  function load(){return readSnapshot();}
+  function probeSnapshot(source){return readSnapshot(source);}
   async function savePeriodSettings(fields) {
     checkSession();
     if (writing || latest?.scope !== 'management' || !latest.settings) {
@@ -204,9 +216,12 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
     checkSession();
     if(writing||latest?.scope!=='management')throw Error('Refresh the management directory first.');
     const base=latest;
+    return loadPersonnelFor(base,()=>{checkSession();if(latest!==base||writing)throw Error('Directory changed; refresh.');});
+  }
+  async function loadPersonnelFor(base,current){
+    current();
     const result=await api.rpc('employee_evaluation_personnel_snapshot_v1',{p_workspace_id:workspaceId},{requestKind:'read'});
-    checkSession();
-    if(latest!==base||writing)throw Error('Directory changed; refresh.');
+    current();
     if(result?.contract!=='cp-ee-personnel-v1'||result.workspaceId!==workspaceId||
        !Array.isArray(result.employees)||!Array.isArray(result.personnel)||!Array.isArray(result.departments))
       throw Error('Invalid personnel snapshot.');
@@ -224,8 +239,7 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
     // Teams department only for already-returned canonical registered IDs.
     let reference=null;
     if(loadOrganization){try{reference=await loadOrganization();}catch{/* optional signed reference */}}
-    checkSession();
-    if(latest!==base||writing)throw Error('Directory changed; refresh.');
+    current();
     const scope={actorId:userId,workspaceId,idKey:'personId'};
     const personnel=decorateOrganizationalTeams(decorateOrganizationalPeople(result.personnel,reference,scope),reference,scope);
     const peopleByEmployee=new Map();
@@ -315,5 +329,5 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
       return record;
     }finally{writing=false;}
   }
-  return {isSnapshotCurrent:source=>latest===source&&!writing&&auth.isSignedIn&&auth.userId===userId,load,save,saveEvaluationV3,reviewEvaluation,savePeriodSettings,loadPersonnel,linkPersonnel,assignDepartment,changeLinkedLifecycle,loadSharedDepartments,saveSharedDepartment};
+  return {isSnapshotCurrent,invalidateSnapshot,probeSnapshot,load,save,saveEvaluationV3,reviewEvaluation,savePeriodSettings,loadPersonnel,linkPersonnel,assignDepartment,changeLinkedLifecycle,loadSharedDepartments,saveSharedDepartment};
 }

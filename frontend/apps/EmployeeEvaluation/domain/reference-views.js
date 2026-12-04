@@ -1,4 +1,5 @@
-import {describeStoredEvaluation} from './historical-scoring.js';
+import {describeStoredEvaluation,eligibleEvaluationTarget} from './historical-scoring.js';
+import {CATALOG_VERSION} from './criteria.js';
 
 // Read-only projections of the existing authorized snapshot.
 export function visibleSupervisors(snapshot) {
@@ -26,4 +27,17 @@ export function matchesEvaluationStatus(snapshot,employeeId,framework,status='al
   if(status==='all')return true;
   const completed=Boolean(currentPeriodCompleted(snapshot,employeeId,framework));
   return status==='evaluated'?completed:status==='pending'?!completed:false;
+}
+
+// Creation retains the deployed one-record-per-period constraint. Read-side
+// draft selection is framework-aware even when independent histories coexist.
+export function evaluationPeriodActions(snapshot,employee,framework=null){
+ const rows=snapshot.evaluations.filter(row=>row.employee_id===employee.id&&row.period===snapshot.settings?.active_period);
+ const window=snapshot.settings?.evaluation_window;
+ const eligible=eligibleEvaluationTarget(snapshot,employee);
+ const resumable=eligible&&['Open','Grace Period'].includes(window)?rows.filter(row=>
+  (!framework||row.framework_key===framework)&&row.evaluator_id===snapshot.actor.id&&row.criteria_version===CATALOG_VERSION&&
+  ['staff-v3','leadership-v3'].includes(row.framework_key)&&row.scoring_model==='unweighted-v3'&&Array.isArray(row.criteria_snapshot)&&
+  ['Draft','Returned'].includes(row.status)).sort((a,b)=>String(a.framework_key).localeCompare(String(b.framework_key))||a.id.localeCompare(b.id)):[];
+ return {canCreate:eligible&&window==='Open'&&!rows.length,resumable};
 }

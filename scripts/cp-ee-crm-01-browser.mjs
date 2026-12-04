@@ -38,6 +38,7 @@ try{
  await page.getByRole('button',{name:'Refresh'}).click();
  await page.locator('[data-ee-organization]').waitFor();
  assert.equal(await page.locator('[data-ee-grid] .ee-card').count(),1);
+ assert.match(await page.locator('[data-ee-sync-status]').textContent(),/1 employee record changed/);
  await page.evaluate(()=>{window.fixtureOrganization=false;window.fixtureMoved=false;});
  await page.getByRole('button',{name:'Refresh'}).click();
  await page.locator('[data-ee-grid] .ee-card').first().waitFor();
