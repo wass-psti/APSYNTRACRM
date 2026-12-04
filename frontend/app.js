@@ -26,6 +26,7 @@ import {parseOrderIntakeRoute,orderIntakeHref} from './order-intake-route.js';
 import {createOrderIntakeReadState,filterOrderIntakeRows} from './order-intake-read-state.js';
 import {renderOrderIntake} from './order-intake-ui.js';
 import {oiIcon,oiSubmitIcon} from './order-intake-icons.js';
+import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
 import {applySearchVisibility} from './interaction-search.js';
 import {createFrameCoalescer} from './frame-coalescer.js';
 import {mountBoardHorizontalRail} from './board/presentation/horizontal-rail.js';
@@ -1639,8 +1640,8 @@ function shell(body){
   if(scrollPositions)restoreBoardGroupScroll(existing.querySelector('.main-content'),scrollPositions);
  }else{
   root.innerHTML=`<div class="shell">${sidebar()}<main class="main">
- <header class="topbar"><div class="breadcrumb"><span>Workspace</span><span>›</span><strong>${e(crumb)}</strong></div><button type="button" class="ws01-topbar-launch" data-action="ws01-open" aria-label="Browse authorized workspaces">Workspaces ▾</button>
- <div class="top-actions"><button type="button" class="aps-global-search-trigger" data-global-search-open aria-haspopup="dialog" aria-expanded="false" aria-label="Search APSYNTRA CRM"><span class="aps-global-search-trigger-icon" aria-hidden="true">⌕</span><span class="aps-global-search-trigger-label">Search</span><kbd data-global-search-key>⌘ K</kbd></button>${renderWorkspaceInviteLaunch({id:state.context?.workspace_id,name:workspaceName()},{placement:'topbar'})}<span class="top-pill"><span class="online-dot"></span> Secure session</span><button type="button" class="aps-sync" data-action="platform-sync-verify" data-sync-state="connecting" aria-label="Checking synchronization status" title="Checking signed workspace updates"><span class="aps-sync-orbit" aria-hidden="true"></span><span class="aps-sync-caption">Connecting</span></button><button type="button" class="secondary topbar-signout" data-action="logout" aria-label="Sign out of APSYNTRA CRM" title="Sign out of APSYNTRA CRM">Sign out</button><a href="#/settings" class="avatar top-avatar" title="Account settings"><span data-avatar-initials aria-hidden="true">${e(initials(name()))}</span><img data-avatar-current alt="" hidden /></a></div></header>
+ <header class="topbar"><div class="breadcrumb"><span>Workspace</span>${lucideSvgMarkup('chevron-right',{size:14})}<strong>${e(crumb)}</strong></div><button type="button" class="ws01-topbar-launch" data-action="ws01-open" aria-label="Browse authorized workspaces">Workspaces ${lucideSvgMarkup('chevrons-down',{size:14})}</button>
+ <div class="top-actions"><button type="button" class="aps-global-search-trigger" data-global-search-open aria-haspopup="dialog" aria-expanded="false" aria-label="Search APSYNTRA CRM"><span class="aps-global-search-trigger-icon" aria-hidden="true">${lucideSvgMarkup('search',{size:18})}</span><span class="aps-global-search-trigger-label">Search</span><kbd data-global-search-key>⌘ K</kbd></button>${renderWorkspaceInviteLaunch({id:state.context?.workspace_id,name:workspaceName()},{placement:'topbar'})}<span class="top-pill"><span class="online-dot"></span> Secure session</span><button type="button" class="aps-sync" data-action="platform-sync-verify" data-sync-state="connecting" aria-label="Checking synchronization status" title="Checking signed workspace updates"><span class="aps-sync-orbit" aria-hidden="true"></span><span class="aps-sync-caption">Connecting</span></button><button type="button" class="secondary topbar-signout" data-action="logout" aria-label="Sign out of APSYNTRA CRM" title="Sign out of APSYNTRA CRM">Sign out</button><a href="#/settings" class="avatar top-avatar" title="Account settings"><span data-avatar-initials aria-hidden="true">${e(initials(name()))}</span><img data-avatar-current alt="" hidden /></a></div></header>
  <div class="main-content">${body}</div></main></div>`;
  }
  // Discard previously mounted tabs before relocating the freshly rendered, signed tab set.
@@ -1736,11 +1737,11 @@ function boardCard(board,index){
    e((board.name||'B').slice(0,1).toUpperCase())+'</span>'+options+'</div>'+
   '<a class="board-card-main" href="'+href+'" aria-label="Open '+e(board.name||'Untitled board')+'"><h3>'+e(board.name||'Untitled board')+'</h3>'+
   '<p>'+e(publicBoardDescription(board))+'</p>'+
-  '<div class="board-card-footer"><span>▤ '+(Number(board.item_count)||0)+' items</span>'+
+  '<div class="board-card-footer"><span>'+lucideSvgMarkup('list-checks',{size:14})+' '+(Number(board.item_count)||0)+' items</span>'+
   '<span>'+e(displayDate(board.updated_at))+'</span></div></a></article>';
 }
 function empty(title,description,action=''){
- return `<div class="empty"><span class="empty-icon">▦</span><h3>${e(title)}</h3><p>${e(description)}</p>${action}</div>`;
+ return `<div class="empty"><span class="empty-icon">${lucideSvgMarkup('layout-grid',{size:20})}</span><h3>${e(title)}</h3><p>${e(description)}</p>${action}</div>`;
 }
 function overviewBoardPreview(boards,limit=6){
  const source=(Array.isArray(boards)?boards:[])
@@ -1808,7 +1809,7 @@ function overview(){
   '<div class="card-grid overview-board-grid overview-entrance">'+recent.map(boardCard).join('')+'</div>':
   '<div class="panel overview-empty">'+empty('Start with your first board',
    'Create a board to organize tasks and updates.',
-   '<button class="primary" data-action="new-board">＋ Create board</button>')+'</div>')+'</section>'+(state.roleVerified===true?`
+   '<button class="primary" data-action="new-board">'+lucideSvgMarkup('plus',{size:16})+' Create board</button>')+'</div>')+'</section>'+(state.roleVerified===true?`
  <div class="section-header overview-section-heading overview-essentials-heading overview-entrance">
   <div class="overview-heading-copy"><span class="overview-section-eyebrow">FOUNDATION</span><h2 class="section-title">Workspace essentials</h2></div>
  </div>
@@ -1922,7 +1923,7 @@ function boardReadableCell(value,definition,detail){
   return '<span class="board-number-cell">'+e(value.toLocaleString('en-US',{maximumFractionDigits:12}))+'</span>';
  if(type==='checkbox')
   return '<span class="board-checkbox-cell'+(value===true?' is-checked':'')+'" role="img" aria-label="'+
-   (value===true?'Checked':'Unchecked')+'">'+(value===true?'✓':'')+'</span>';
+   (value===true?'Checked':'Unchecked')+'">'+(value===true?lucideSvgMarkup('check',{size:14}):'')+'</span>';
  if(type==='dropdown')return '<span class="board-dropdown-tag">'+e(plain)+'</span>';
  if(type==='rating'&&Number.isInteger(Number(value))&&Number(value)>=0&&Number(value)<=10)
   return '<span class="board-rating-cell" aria-label="'+e(value)+' stars">'+
@@ -1970,7 +1971,7 @@ function groupRows(items,allowEdit,layout=null,groupId='ungrouped',primaryTitle=
    cell[column.key]=display(column.key,formatted);
   }
   cell.actions=editable?'<button class="icon-button" data-action="edit-item" data-id="'+
-   e(item.id)+'" title="Edit item name inline">✎ Edit</button>':'';
+   e(item.id)+'" title="Edit item name inline">'+lucideSvgMarkup('pencil',{size:14})+' Edit</button>':'';
   const statusKeys=editable?columns.filter(c=>{
    const def=cellColumn(detail,c.key);
    return def?.data_type==='status'&&(!def.virtual||canBulkEditBoard(detail?.board));
@@ -2215,8 +2216,8 @@ function groupHeading(group,count){
     '</div></details>':'')+'</section>';
  }
  return '<div class="group-heading'+(collapsed?' is-collapsed':'')+'" data-group-id="'+id+'" data-group-collapsed="'+collapsed+'">'+
-  '<button type="button" class="board-group-toggle" data-action="board-group-toggle" data-id="'+id+'" aria-expanded="'+(!collapsed)+'" aria-label="'+(collapsed?'Expand ':'Collapse ')+displayTitle+' group">'+(collapsed?'▸':'▾')+'</button><h3>'+displayTitle+'</h3>'+
-  (fuelTrackEditable?'<button type="button" class="board-group-rename-trigger" data-action="group-inline-edit" data-id="'+id+'" aria-label="Edit name inline for '+displayTitle+'" title="Edit name inline">✎ <span>Edit name</span></button>':'')+
+  '<button type="button" class="board-group-toggle" data-action="board-group-toggle" data-id="'+id+'" aria-expanded="'+(!collapsed)+'" aria-label="'+(collapsed?'Expand ':'Collapse ')+displayTitle+' group">'+(collapsed?lucideSvgMarkup('chevron-right',{size:14}):lucideSvgMarkup('chevron-down',{size:14}))+'</button><h3>'+displayTitle+'</h3>'+
+  (fuelTrackEditable?'<button type="button" class="board-group-rename-trigger" data-action="group-inline-edit" data-id="'+id+'" aria-label="Edit name inline for '+displayTitle+'" title="Edit name inline">'+lucideSvgMarkup('pencil',{size:14})+' <span>Edit name</span></button>':'')+
   (state.board?.pagination?.loaded===true?'<small>'+groupCountLabel+'</small>':'')+
   (state.edit?'<details class="board-group-actions"><summary aria-label="Actions for '+displayTitle+
    '" title="Group actions">⋮</summary><div class="board-group-actions-list">'+
@@ -2255,17 +2256,17 @@ function issuesPage(){
  const rows=state.issues;
  const canEdit=state.edit;
  return `<div class="toolbar"><div class="search-wrap"><input id="search-issues" class="search-input" aria-label="Search issues" placeholder="Search issues…" /></div>
- ${canEdit?'<button class="primary" data-action="new-issue">＋ New issue</button> <button class="secondary" data-action="native-new-issue">＋ Native issue</button>':''}</div>
+ ${canEdit?'<button class="primary" data-action="new-issue">'+lucideSvgMarkup('plus',{size:14})+' New issue</button> <button class="secondary" data-action="native-new-issue">'+lucideSvgMarkup('plus',{size:14})+' Native issue</button>':''}</div>
  ${rows.length?`<div class="issue-cards">${rows.map(row=>{const s=row.payload?.snapshot||{};
  const priority=Number(s.priority??0);return `<article class="issue-row" data-searchable="${e((s.title||'').toLowerCase())}">
  <div><h3>${e(s.title||'Untitled issue')}</h3><small>Revision ${e(row.revision)} · ${e(displayDate(row.updated_at))}</small></div>
  <span class="status ${statusClass(String(s.status||'').split(':').pop())}">${e(String(s.status||'Todo').split(':').pop())}</span>
  <span class="priority ${priority>=4?'urgent':priority>=3?'high':''}">◆ ${['None','Low','Medium','High','Urgent'][Math.max(0,Math.min(4,priority))]}</span>
- ${canEdit?`<div class="issues-actions"><button class="icon-button" data-action="edit-issue" data-id="${e(row.document_id)}">✎ Edit</button>
+ ${canEdit?`<div class="issues-actions"><button class="icon-button" data-action="edit-issue" data-id="${e(row.document_id)}">${lucideSvgMarkup('pencil',{size:14})} Edit</button>
  <button class="icon-button danger" data-action="remove-issue" data-id="${e(row.document_id)}">Remove</button>
  <button class="icon-button" data-action="native-edit-issue" data-id="${e(row.document_id)}">Native edit</button>
  <button class="icon-button danger" data-action="native-remove-issue" data-id="${e(row.document_id)}">Native remove</button></div>`:''}</article>`}).join('')}</div>`:
- `<div class="panel">${empty('No issues yet','No active APSYNTRA Issues were found for this board.',canEdit?'<button class="primary" data-action="new-issue">＋ Create first issue</button>':'')}</div>`}`;
+ `<div class="panel">${empty('No issues yet','No active APSYNTRA Issues were found for this board.',canEdit?'<button class="primary" data-action="new-issue">'+lucideSvgMarkup('plus',{size:14})+' Create first issue</button>':'')}</div>`}`;
 }
 
 function isSharedOjtActor(){
@@ -2611,11 +2612,11 @@ function boardPage(){
  const columnLabels=state.boardUi?.status==='VERIFIED_READ'?state.boardUi.columnLabels:{};
  const allowCustom=BOARD_STRUCTURE_ADMIN_ENABLED&&state.boardUi?.status==='VERIFIED_READ';
  const tabSpecs=moduleKey==='toolbox'?[]:[
-  ...(isMaterialTrackerBoard(state.board)?[{key:'sourcing',href:'#/boards/'+b.id+'/sourcing',label:'◇ Material Tracker'}]:[]),
+  ...(isMaterialTrackerBoard(state.board)?[{key:'sourcing',href:'#/boards/'+b.id+'/sourcing',label:lucideSvgMarkup('package',{size:16})+' Material Tracker'}]:[]),
   {key:'items',href:'#/boards/'+b.id+(moduleKey==='fueltrans'?'/items':moduleKey==='timetracker'?'/items':''),
-    label:'▤ Main table'},
+    label:lucideSvgMarkup('list-checks',{size:16})+' Main table'},
   {key:'issues',href:'#/boards/'+b.id+'/issues',
-    label:'◇ APSYNTRA Issues <span class="csp-u060">('+state.issues.length+')</span>'},
+    label:lucideSvgMarkup('ticket',{size:16})+' APSYNTRA Issues <span class="csp-u060">('+state.issues.length+')</span>'},
   ...(moduleKey==='fueltrans'?[{key:'fueltrans',href:'#/boards/'+b.id+'/fueltrans',label:'FuelTrans application'}]:[]),
  ];
  const columns=moduleKey?boardGridColumns(state.board,{primaryTitle,columnLabels,allowCustom}):
@@ -2632,11 +2633,11 @@ function boardPage(){
  const preparedGrid=moduleKey&&state.tab==='items'?
   prepareBoardGrid(state.board,{primaryTitle,columnLabels,allowCustom}):null;
 
- const boardToolbarMore = `<details class="board-actions-menu"><summary aria-label="More board actions" title="More board actions">⋯</summary><div class="board-actions-popover"><button type="button" data-action="board-activity">Activity history</button><button type="button" data-action="board-members">People &amp; members</button><button type="button" data-action="board-structure">Advanced board settings &amp; views</button>${engineeringUi?'<button type="button" data-action="profile-rendering">Profile board rendering (5 seconds)</button>':''}<button type="button" data-action="board-layout-reset">Reset board layout</button><button type="button" data-action="refresh-board">Refresh board</button>${state.tab==='items'?'<button type="button" data-action="board-groups-collapse-all">Collapse all groups</button><button type="button" data-action="board-groups-expand-all">Expand all groups</button>':''}${state.edit&&canManuallyEditBoard(b,true)?'<button type="button" data-action="board-import">Import CSV/XLSX</button>':''}</div></details>`;
+ const boardToolbarMore = `<details class="board-actions-menu"><summary aria-label="More board actions" title="More board actions">${lucideSvgMarkup('ellipsis-vertical',{size:18})}</summary><div class="board-actions-popover"><button type="button" data-action="board-activity">Activity history</button><button type="button" data-action="board-members">People &amp; members</button><button type="button" data-action="board-structure">Advanced board settings &amp; views</button>${engineeringUi?'<button type="button" data-action="profile-rendering">Profile board rendering (5 seconds)</button>':''}<button type="button" data-action="board-layout-reset">Reset board layout</button><button type="button" data-action="refresh-board">Refresh board</button>${state.tab==='items'?'<button type="button" data-action="board-groups-collapse-all">Collapse all groups</button><button type="button" data-action="board-groups-expand-all">Expand all groups</button>':''}${state.edit&&canManuallyEditBoard(b,true)?'<button type="button" data-action="board-import">Import CSV/XLSX</button>':''}</div></details>`;
  return `<div class="page-head"><div><span class="label-top">Workspace / ${e(workspaceName())} / Board</span>
  <h1>${e(b.name)}</h1><p>${e(publicBoardDescription(b))}</p></div>
  <div class="head-actions">
- ${isMaterialSourcingBoard(b)&&state.edit&&['items','sourcing'].includes(state.tab)?'<button class="primary" data-action="mrh-new-part">＋ New part number</button>':''}
+ ${isMaterialSourcingBoard(b)&&state.edit&&['items','sourcing'].includes(state.tab)?'<button class="primary" data-action="mrh-new-part">'+lucideSvgMarkup('plus',{size:14})+' New part number</button>':''}
  ${boardInviteControl(normalizeBoardPeople(state.board,{boardId:b.id,workspaceId:b.workspace_id}))}
  ${boardToolbarMore}
  </div></div>
@@ -2652,18 +2653,18 @@ function boardPage(){
 ${state.tab==='sourcing'&&isMaterialTrackerBoard(state.board)?renderMaterialSourcingTracker(state.board,state.mrhTrackerFilters,new Date(),{canCreate:state.edit===true,view:state.mrhAddView?'add':'list'}):state.tab==='fueltrack'&&isFuelTrackV3ApplicationBoard(b)?renderFuelTrackV3Application({detail:state.board,section:state.fuelTrackSection,actorName:name(),analyticsRenderer:renderFuelTrackAnalytics,analyticsView:state.fuelTrackAnalyticsView,analyticsRange:state.fuelTrackAnalyticsRange,analyticsMetric:state.fuelTrackAnalyticsMetric,requestsRenderer:renderFuelTrackRequests,requestsFilters:state.fuelTrackRequestFilters,activity:{snapshot:state.fuelTrackActivity,boardId:state.boardId,workspaceId:state.context?.workspace_id,filters:state.fuelTrackActivityFilters,busy:state.fuelTrackActivityBusy,error:state.fuelTrackActivityError},backend:{snapshot:state.fuelTrackBackend?.snapshot||null,analytics:state.fuelTrackBackend?.analytics||null,busy:state.fuelTrackBackendBusy,message:state.fuelTrackBackendError,error:state.fuelTrackBackendError,receiptLink:state.fuelTrackReceiptLink,refuelingDialog:state.fuelTrackRefuelingDialog,preflight:state.fuelTrackPreflight,preflightBusy:state.fuelTrackPreflightBusy}}):state.tab==='fueltrans'&&moduleKey==='fueltrans'?'<div id="fueltrans-native-host"></div>':state.tab==='finance'&&moduleByBoardName(b.name)?.key==='frt'?renderFundTrackerApplication():state.tab==='attendance'&&moduleByBoardName(b.name)?.key==='timetracker'?renderTimeTrackerNative({result:state.ttAttendance,busy:state.ttBusy,clockPending:!!state.ttClockPending,otExpandedRequestIds:state.ttOtExpandedRequestIds,clockPendingAction:state.ttClockPending?.action||'clock-out',error:state.ttError,success:state.ttSuccess,period:state.ttReportPeriod,view:state.ttView,employeesSearch:state.ttEmployeesSearch,employeesTab:state.ttEmployeesTab,employeesDepartment:state.ttEmployeesDepartment,overviewFilters:state.ttOverviewFilters,logFilters:state.ttLogFilters,reportFilters:state.ttReportFilters,calendarMonth:state.ttCalendarMonth,calendarSelectedDay:state.ttCalendarSelectedDay,otFilters:state.ttOtFilters,otManualVisibleCount:state.ttOtManualVisibleCount,otModalOpen:state.ttOtModalOpen,otDraft:state.ttOtDraft,hoursWeekOffset:state.ttHoursWeekOffset,hoursMonth:state.ttHoursMonth,hoursSelectedDay:state.ttHoursSelectedDay,teamEligible:state.roleVerified===true,teamDirectory:state.ttTeam,teamFilters:state.ttTeamFilters,teamBusy:state.ttTeamBusy,teamError:state.ttTeamError,monitorResult:state.ttMonitor,monitorHistory:state.ttMonitorHistory,monitorBusy:state.ttMonitorBusy,monitorError:state.ttMonitorError,logGpsEligible:timeTrackerGpsEvidenceEligible(),logGpsData:state.ttLogGpsData,logGpsBusy:state.ttLogGpsBusy,logGpsError:state.ttLogGpsError,logGpsErrorRecordId:state.ttLogGpsErrorRecordId,logExpandedRecordIds:state.ttLogExpandedIds,adminEligible:state.ttAttendance?.access?.moduleRole==='System Admin',adminDirectory:state.ttLogAdminEditor?.directory||state.ttAttendance?.access?.overviewDirectory||[],adminSelectedIds:state.ttLogSelectedIds,adminEditor:state.ttLogAdminEditor,adminBusy:state.ttLogAdminBusy,adminError:state.ttLogAdminError,adminSuccess:state.ttLogAdminSuccess,mapEnabled:auth.isSignedIn&&state.ttAttendance?.status==='VERIFIED_READ'&&timeTrackerGpsEvidenceEligible(),mapTheme:state.ttGpsFilters.theme==='dark'?'dark':'map',
  gpsEligible:timeTrackerGpsEvidenceEligible(),gpsData:state.ttGpsData,gpsView:state.ttGpsView,gpsFilters:state.ttGpsFilters,gpsBusy:state.ttGpsBusy,gpsError:state.ttGpsError}):state.tab==='tradelink'&&moduleKey==='tradelink'?renderTradeLinkApplication({detail:state.board,section:state.tradeLinkSection,workspaceId:state.context?.workspace_id,activity:{events:state.tradeLinkActivity,busy:state.tradeLinkActivityBusy,error:state.tradeLinkActivityError},analytics:state.tradeLinkAnalytics,analyticsBusy:state.tradeLinkAnalyticsBusy,analyticsError:state.tradeLinkAnalyticsError,analyticsEnabled:TL03_ANALYTICS_ENABLED,draftView:state.tradeLinkDraft,canManage:state.boardManage,canReview:!state.boardManage,canCreate:state.boardManage||state.tradeLinkModuleRole==='User',actorId:state.context?.user_id||'',actorName:name(),actorEmail:state.context?.profile?.email||'',actorModuleRole:state.tradeLinkModuleRole}):state.tab==='issues'?issuesPage():`
  <div class="toolbar board-customize-toolbar">
- ${state.edit&&state.tab==='items'&&canManuallyEditBoard(b,true)?'<button class="primary" data-action="new-item">＋ New item</button>':''}
- <div class="search-wrap board-toolbar-search"><svg class="board-toolbar-search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 5 5"></path></svg><input id="search-board-items" class="search-input" aria-label="Search board items" placeholder="Search" value="${e(state.boardItemSearch)}" /></div>
- <details class="board-tool-menu"><summary>♙ Person</summary><div class="board-tool-menu-panel"><label for="board-person-filter">Assigned person</label><select id="board-person-filter" name="board-person-filter"><option value="">All people</option>${(state.board.members||[]).filter(m=>m.user_id).map(m=>'<option value="'+e(m.user_id)+'"'+(boardViewFilter.person===m.user_id?' selected':'')+'>'+e(m.display_name||m.email||'Member')+'</option>').join('')}</select></div></details>
- <details class="board-tool-menu"><summary>▽ Filter</summary><div class="board-tool-menu-panel"><label for="board-status-filter">Status</label><select id="board-status-filter" name="board-status-filter"><option value="">All statuses</option>${boardStatusOptions.map(s=>'<option value="'+e(s)+'"'+(boardViewFilter.status===s?' selected':'')+'>'+e(s)+'</option>').join('')}</select></div></details>
- <details class="board-tool-menu"><summary>⇅ Sort</summary><div class="board-tool-menu-panel"><label for="board-sort-mode">Sort displayed rows</label><select id="board-sort-mode" name="board-sort-mode">${[['board','Board order'],['title_asc','Item A–Z'],['title_desc','Item Z–A'],['due_asc','Due date ↑'],['due_desc','Due date ↓']].map(([value,label])=>'<option value="'+value+'"'+(boardViewFilter.sort===value?' selected':'')+'>'+label+'</option>').join('')}</select></div></details>
+ ${state.edit&&state.tab==='items'&&canManuallyEditBoard(b,true)?'<button class="primary" data-action="new-item">'+lucideSvgMarkup('plus',{size:14})+' New item</button>':''}
+ <div class="search-wrap board-toolbar-search">${lucideSvgMarkup('search',{className:'board-toolbar-search-icon',size:16,strokeWidth:1.8})}<input id="search-board-items" class="search-input" aria-label="Search board items" placeholder="Search" value="${e(state.boardItemSearch)}" /></div>
+ <details class="board-tool-menu"><summary>${lucideSvgMarkup('user',{size:14})} Person</summary><div class="board-tool-menu-panel"><label for="board-person-filter">Assigned person</label><select id="board-person-filter" name="board-person-filter"><option value="">All people</option>${(state.board.members||[]).filter(m=>m.user_id).map(m=>'<option value="'+e(m.user_id)+'"'+(boardViewFilter.person===m.user_id?' selected':'')+'>'+e(m.display_name||m.email||'Member')+'</option>').join('')}</select></div></details>
+ <details class="board-tool-menu"><summary>${lucideSvgMarkup('filter',{size:14})} Filter</summary><div class="board-tool-menu-panel"><label for="board-status-filter">Status</label><select id="board-status-filter" name="board-status-filter"><option value="">All statuses</option>${boardStatusOptions.map(s=>'<option value="'+e(s)+'"'+(boardViewFilter.status===s?' selected':'')+'>'+e(s)+'</option>').join('')}</select></div></details>
+ <details class="board-tool-menu"><summary>${lucideSvgMarkup('arrow-up-down',{size:14})} Sort</summary><div class="board-tool-menu-panel"><label for="board-sort-mode">Sort displayed rows</label><select id="board-sort-mode" name="board-sort-mode">${[['board','Board order'],['title_asc','Item A–Z'],['title_desc','Item Z–A'],['due_asc','Due date ↑'],['due_desc','Due date ↓']].map(([value,label])=>'<option value="'+value+'"'+(boardViewFilter.sort===value?' selected':'')+'>'+label+'</option>').join('')}</select></div></details>
  ${boardColumnMenu(columns,layout)}
- <details class="board-tool-menu"><summary>▣ Group by</summary><div class="board-tool-menu-panel" role="note"><strong>Saved board groups</strong><p>Items remain in their authorized group. Re-grouping will be enabled after a verified projection is available.</p></div></details>
+ <details class="board-tool-menu"><summary>${lucideSvgMarkup('columns-3',{size:14})} Group by</summary><div class="board-tool-menu-panel" role="note"><strong>Saved board groups</strong><p>Items remain in their authorized group. Re-grouping will be enabled after a verified projection is available.</p></div></details>
 
  ${moduleKey==='tradelink'&&state.boardManage&&!tradeLinkSetupStatus(state.board).ready?'<button type="button" class="secondary" data-action="tradelink-configure" '+(state.tradeLinkSetupBusy?'disabled':'')+'>'+(state.tradeLinkSetupBusy?'Configuring TradeLink…':'Configure TradeLink columns')+'</button>':''}
   ${moduleKey==='timetracker'&&TT_BOARD_GPS_PROJECTION_ENABLED&&(state.roleVerified===true||state.ttBoardGpsEligible===true)?'<button type="button" class="secondary" data-action="tt-board-gps">Restricted attendance GPS</button>':''}
   ${engineeringUi&&state.edit&&canBulkEditBoard(b)?'<button type="button" class="secondary" data-action="bulk02-verify" '+(state.bulk02Busy?'disabled':'')+'>'+(
-   state.bulk02Busy?'Checking signed permissions…':bulkReadyFor(b)?'✓ Bulk access verified':'Verify signed bulk access')+'</button>':''}
+   state.bulk02Busy?'Checking signed permissions…':bulkReadyFor(b)?lucideSvgMarkup('check',{size:14})+' Bulk access verified':'Verify signed bulk access')+'</button>':''}
   ${hiddenGroups.length?'<button type="button" class="secondary" data-action="group-show-hidden">Show '+hiddenGroups.length+' hidden empty group'+(hiddenGroups.length===1?'':'s')+' (this browser)</button>':''}</div>
   ${isFRTBoardReference(b)?renderFRTBoardSignedSnapshot(state.frtFinance,{busy:state.frtFinanceBusy,boardId:b.id}):''}
   ${isFRTBoardReference(b)?'<div class="note" role="note" aria-label="Fund Released Tracker board mapping">'+
@@ -2721,10 +2722,10 @@ function mobileAccountMarkup(){
  return '<section class="apsm-account" aria-label="Account"><h1>Account</h1><h2>Currently in</h2>'+
   '<div class="apsm-account-current"><span class="apsm-account-avatar">'+e(initials(identity.name))+'</span><div><strong>'+e(identity.name)+'</strong><small>'+e(identity.role)+' · '+e(identity.email)+'</small></div></div>'+
   '<h2>Switch account</h2><div class="apsm-account-list">'+(choices.length?choices.map(x=>
-   '<button type="button" data-action="mobile-account-switch" data-email="'+e(x.email)+'"><span class="apsm-account-avatar">'+e(initials(x.name))+'</span><span><strong>'+e(x.name)+'</strong><small>'+e(x.role)+'</small></span><span aria-hidden="true">›</span></button>').join(''):
+   '<button type="button" data-action="mobile-account-switch" data-email="'+e(x.email)+'"><span class="apsm-account-avatar">'+e(initials(x.name))+'</span><span><strong>'+e(x.name)+'</strong><small>'+e(x.role)+'</small></span><span aria-hidden="true">'+lucideSvgMarkup('chevron-right',{size:14})+'</span></button>').join(''):
    '<p>No other accounts remembered in this tab.</p>')+'</div>'+
   '<button type="button" class="apsm-account-add" data-action="mobile-account-switch">+ Add existing account</button>'+
-  '<div class="apsm-account-list"><button type="button" data-action="mobile-account-profile" aria-expanded="false">'+settingsIcon('user')+'<span>Profile settings</span><span aria-hidden="true">›</span></button><button type="button" data-action="mobile-account-security" aria-expanded="false">'+settingsIcon('shield')+'<span>Account &amp; security</span><span aria-hidden="true">›</span></button></div>'+
+  '<div class="apsm-account-list"><button type="button" data-action="mobile-account-profile" aria-expanded="false">'+settingsIcon('user')+'<span>Profile settings</span><span aria-hidden="true">'+lucideSvgMarkup('chevron-right',{size:14})+'</span></button><button type="button" data-action="mobile-account-security" aria-expanded="false">'+settingsIcon('shield')+'<span>Account &amp; security</span><span aria-hidden="true">'+lucideSvgMarkup('chevron-right',{size:14})+'</span></button></div>'+
   (currentAppOjtIdentity()?'<h2>Intern identity</h2><div class="apsm-account-list"><button type="button" data-action="ojt-app-switch"><span>'+e(currentAppOjtIdentity().name)+' · Switch intern</span><span aria-hidden="true">›</span></button></div>':'')+
   '<h2>This account</h2><button type="button" class="apsm-account-signout" data-action="logout">'+settingsIcon('logout')+'<span>Sign out of '+e(identity.name)+'</span></button></section>';
 }
@@ -2774,13 +2775,13 @@ function settingsPage(){
  const photo=avatarPreviewMarkup(initials(name()),{accountReference:true});
  return `<div class="aps-settings"><div class="account-reference">
  <header class="account-mobile-header">
-  <details class="account-mobile-menu"><summary aria-label="Open navigation"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg></summary><div class="account-mobile-menu-content"><nav aria-label="Workspace navigation"><a href="#/overview">Dashboard</a><a href="#/boards">My boards</a><button type="button" data-action="ws01-open">Workspaces</button></nav><div class="settings-mobile-menu"></div></div></details>
+  <details class="account-mobile-menu"><summary aria-label="Open navigation">${lucideSvgMarkup('menu',{size:24,strokeWidth:2.5})}</summary><div class="account-mobile-menu-content"><nav aria-label="Workspace navigation"><a href="#/overview">Dashboard</a><a href="#/boards">My boards</a><button type="button" data-action="ws01-open">Workspaces</button></nav><div class="settings-mobile-menu"></div></div></details>
   <strong>Settings</strong>${accountAvatar}
  </header>
  <section class="account-heading" aria-labelledby="settings-title"><h1 id="settings-title">Account</h1><p>Manage your profile and sign-in details.</p></section>
  <div class="account-layout account-layout-simple"><div class="account-cards">
  <section class="account-card account-profile" id="account-profile" aria-label="Profile">
-  <div class="account-identity"><button type="button" class="account-avatar-edit" data-action="account-photo-open" aria-label="Change photo">${accountAvatar}<span class="account-avatar-pencil" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m4 16-1 5 5-1L20 8l-4-4L4 16zM14 6l4 4"/></svg></span><span class="account-avatar-tooltip" role="tooltip">Change photo</span></button><div class="account-identity-copy"><h2>${e(name())}</h2><p>${e(role)}</p><div class="account-badges"><span class="account-status${active?' is-active':''}"><span aria-hidden="true">●</span> ${e(status)}</span>${verified?'<span class="account-verified">✓ Verified account</span>':''}</div></div></div>
+  <div class="account-identity"><button type="button" class="account-avatar-edit" data-action="account-photo-open" aria-label="Change photo">${accountAvatar}<span class="account-avatar-pencil" aria-hidden="true">${lucideSvgMarkup('pencil',{size:22,strokeWidth:1.8})}</span><span class="account-avatar-tooltip" role="tooltip">Change photo</span></button><div class="account-identity-copy"><h2>${e(name())}</h2><p>${e(role)}</p><div class="account-badges"><span class="account-status${active?' is-active':''}"><span aria-hidden="true">●</span> ${e(status)}</span>${verified?'<span class="account-verified">'+lucideSvgMarkup('circle-check',{size:14})+' Verified account</span>':''}</div></div></div>
   <section class="settings-profile-editor account-name-editor" aria-labelledby="settings-display-name-title">
    <div class="account-row"><div class="account-row-copy"><span id="settings-display-name-title">Display name</span><div data-profile-name-view><strong>${e(name())}</strong><small>How your name appears across APSYNTRA CRM</small></div></div><button type="button" class="secondary settings-name-edit account-button" data-action="profile-name-edit">Edit</button></div>
   <form id="settings-display-name-form" data-profile-name-form hidden>
