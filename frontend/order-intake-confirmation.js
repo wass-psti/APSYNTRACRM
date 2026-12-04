@@ -3,6 +3,7 @@ import {previewOrderFinancials} from './order-intake-projections.js';
 import {compareOrderDecimals} from './order-intake-search.js';
 
 export const CONFIRMATION_CURRENCIES=Object.freeze(['PHP','USD','EUR','GBP','JPY','SGD','AUD','CAD']);
+export const CONFIRMATION_VAT_CLASSIFICATIONS=Object.freeze(['VATable','Zero-rated','VAT-exempt']);
 export const CONFIRMATION_SIGNATORIES=Object.freeze(['Alex P. Señagan','Melchor R. Vasquez','Dionny P. Señagan']);
 const entities=[['watchdog-sales','+639171183176','info@watchdogautomation.com.ph'],['watchdog-opc','+639178883003','info@watchdogautomation.com.ph'],['plc-systems','+639171183176','dsenagan@plcsystems.com.ph']];
 export const CONFIRMATION_ENTITIES=Object.freeze(entities.map(([id,phone,email])=>Object.freeze({...tradeLinkCompanyProfileSnapshot(id),phone,email,accent:tradeLinkCompanyTemplateSnapshot(id).tableText})));
@@ -71,11 +72,20 @@ export function buildConfirmation(row,input){
  const sourceAmount=row.po_amount;
  if(sourceAmount!=null&&compareOrderDecimals(sourceAmount,total)!==0)throw Error('Item total must equal the recorded VAT-inclusive PO amount exactly.');
  if(legacy&&(!row.client_name||!row.po_date||!row.delivery_date||!row.currency||row.vat_rate==null||sourceAmount==null)&&!input.confirmHistorical)throw Error('Verify missing historical document details against the original PO.');
+ const vatClass=String(input.vatClassification??(Number(rate)>0?'VATable':'')).trim();
+ if(!CONFIRMATION_VAT_CLASSIFICATIONS.includes(vatClass))throw Error('Select the VAT classification; a zero rate does not establish zero-rated or exempt status.');
+ if((vatClass==='VATable')!==(Number(rate)>0))throw Error('VAT classification must match the recorded or verified VAT rate.');
+ const datedItems=items.map((item,index)=>{
+  const itemDate=date(input.items[index].deliveryDate||deliveryDate,'item delivery date');
+  if(itemDate<poDate)throw Error('Item delivery date cannot precede PO date.');
+  return {...item,deliveryDate:itemDate};
+ });
  const financials=previewOrderFinancials({amount:total,vatRate:rate,expenses:'0.00'});
  if(!CONFIRMATION_SIGNATORIES.includes(input.signatory))throw Error('Choose a configured signatory.');
  return {orderId:row.id,workspaceId:row.workspace_id,revision:row.revision,recordKind:row.record_kind,
   poNumber:field(row.po_number,'PO number',240),client,poDate,deliveryDate,currency,entity,
   quotation:field(input.quotation,'quotation reference',240,false),payment:field(input.payment,'payment terms',1000),
   warranty:field(input.warranty,'warranty terms',2000),signatory:input.signatory,
-  items,total,vatRate:rate,vatExclusiveAmount:financials.vatExclusiveAmount,vatAmount:financials.vatAmount};
+  signatoryTitle:field(input.signatoryTitle,'signatory title or position',160,false),vatClassification:vatClass,
+  items:datedItems,total,vatRate:rate,vatExclusiveAmount:financials.vatExclusiveAmount,vatAmount:financials.vatAmount};
 }
