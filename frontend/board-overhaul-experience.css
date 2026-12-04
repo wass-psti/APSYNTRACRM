@@ -3072,79 +3072,225 @@ html[data-aps-monday-theme="dark"]
    centred search, centred status filter, then the board cards. Selectors are
    doubled on #app so they outrank the earlier catalogue layers.
    ====================================================================== */
-#app#app .aps-boards-shell > .main-content { padding: 8px clamp(18px, 3vw, 48px) 72px; }
-#app#app .aps-boards-shell .aps-boards { max-width: 1570px; margin: 0 auto; }
+#app#app .aps-boards-shell > .main-content {
+  padding: 8px clamp(18px, 3vw, 48px) 72px;
+}
+#app#app .aps-boards-shell .aps-boards {
+  max-width: 1570px;
+  margin: 0 auto;
+}
 #app#app .aps-boards-shell .boards-hero.boards-dash-hero {
-  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 12px; min-height: 0; margin: 0; padding: 30px 0 22px; text-align: center;
-  border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 0;
+  margin: 0;
+  padding: 30px 0 22px;
+  text-align: center;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
 }
 #app#app .aps-boards-shell .boards-dash-hero::before,
-#app#app .aps-boards-shell .boards-dash-hero::after { content: none; }
+#app#app .aps-boards-shell .boards-dash-hero::after {
+  content: none;
+}
 #app#app .aps-boards-shell .boards-dash-hero .boards-hero-copy {
-  display: grid; justify-items: center; gap: 8px; max-width: 760px; margin: 0; padding: 0;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: 760px;
+  margin: 0;
+  padding: 0;
 }
 #app#app .aps-boards-shell .boards-dash-hero .boards-dash-title {
-  margin: 0; font-family: var(--aps-font-heading) !important; font-weight: 600;
-  font-size: clamp(26px, 3.2vw, 38px); line-height: 1.2; letter-spacing: -.02em; color: #2b2170;
+  margin: 0;
+  font-family: var(--aps-font-heading) !important;
+  font-weight: 600;
+  font-size: clamp(26px, 3.2vw, 38px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: #2b2170;
 }
-html[data-aps-monday-theme="dark"] #app#app .aps-boards-shell .boards-dash-hero .boards-dash-title { color: #d7d0ff; }
-#app#app .aps-boards-shell .boards-dash-hero .boards-hero-copy p { margin: 0; color: var(--bo-muted); font-size: 15px; }
-#app#app .aps-boards-shell .boards-dash-hero .boards-hero-actions { display: flex; justify-content: center; gap: 10px; }
+html[data-aps-monday-theme="dark"]
+  #app#app
+  .aps-boards-shell
+  .boards-dash-hero
+  .boards-dash-title {
+  color: #d7d0ff;
+}
+#app#app .aps-boards-shell .boards-dash-hero .boards-hero-copy p {
+  margin: 0;
+  color: var(--bo-muted);
+  font-size: 15px;
+}
+#app#app .aps-boards-shell .boards-dash-hero .boards-hero-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
 #app#app .aps-boards-shell .boards-dash-hero .boards-create-button {
-  position: static; height: 40px; padding: 0 18px; border-radius: 10px; transform: none;
+  position: static;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 10px;
+  transform: none;
 }
-#app#app .aps-boards-shell .boards-dash-hero .boards-hero-decor { display: none; }
+#app#app .aps-boards-shell .boards-dash-hero .boards-hero-decor {
+  display: none;
+}
 
 /* Centred search, same shape as the dashboard search. */
-#app#app .aps-boards-shell .boards-search-centre { display: flex; justify-content: center; margin: 0 0 18px; }
-#app#app .aps-boards-shell .boards-search-centre .boards-search-field {
-  position: relative; display: flex; align-items: center; width: min(720px, 100%); height: 52px;
-  margin: 0; padding: 0 16px 0 48px; border: 1px solid var(--bo-line); border-radius: 14px;
-  background: var(--bo-surface); box-shadow: 0 1px 2px #1d1b4b0d;
+#app#app .aps-boards-shell .boards-search-centre {
+  display: flex;
+  justify-content: center;
+  margin: 0 0 18px;
 }
-#app#app .aps-boards-shell .boards-search-centre .search-wrap.boards-search-field { flex: 0 1 720px; width: 720px; max-width: 100%; min-width: 0; }
+#app#app .aps-boards-shell .boards-search-centre .boards-search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: min(720px, 100%);
+  height: 52px;
+  margin: 0;
+  padding: 0 16px 0 48px;
+  border: 1px solid var(--bo-line);
+  border-radius: 14px;
+  background: var(--bo-surface);
+  box-shadow: 0 1px 2px #1d1b4b0d;
+}
+#app#app
+  .aps-boards-shell
+  .boards-search-centre
+  .search-wrap.boards-search-field {
+  flex: 0 1 720px;
+  width: 720px;
+  max-width: 100%;
+  min-width: 0;
+}
 #app#app .aps-boards-shell .boards-search-centre .boards-search-field::before,
-#app#app .aps-boards-shell .boards-search-centre .boards-search-field::after { content: none; display: none; }
-#app#app .aps-boards-shell .boards-search-centre .boards-search-field:focus-within {
-  border-color: var(--bo-accent); box-shadow: 0 0 0 4px var(--bo-accent-soft);
+#app#app .aps-boards-shell .boards-search-centre .boards-search-field::after {
+  content: none;
+  display: none;
+}
+#app#app
+  .aps-boards-shell
+  .boards-search-centre
+  .boards-search-field:focus-within {
+  border-color: var(--bo-accent);
+  box-shadow: 0 0 0 4px var(--bo-accent-soft);
 }
 #app#app .aps-boards-shell .boards-search-centre .boards-search-icon {
-  position: absolute; left: 17px; top: 50%; transform: translateY(-50%); color: var(--bo-muted); pointer-events: none;
+  position: absolute;
+  left: 17px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--bo-muted);
+  pointer-events: none;
 }
 #app#app .aps-boards-shell .boards-search-centre .search-input {
-  all: unset; box-sizing: border-box; flex: 1 1 auto; min-width: 0; height: 100%;
-  color: var(--bo-ink); font-size: 15px; font-weight: 500;
+  all: unset;
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  color: var(--bo-ink);
+  font-size: 15px;
+  font-weight: 500;
 }
-#app#app .aps-boards-shell .boards-search-centre .search-input::placeholder { color: var(--bo-muted); opacity: 1; }
-#app#app .aps-boards-shell .boards-search-centre .search-input:is(:focus, :focus-visible) { outline: none; box-shadow: none; }
+#app#app .aps-boards-shell .boards-search-centre .search-input::placeholder {
+  color: var(--bo-muted);
+  opacity: 1;
+}
+#app#app
+  .aps-boards-shell
+  .boards-search-centre
+  .search-input:is(:focus, :focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
 
 /* Status filter and result count, centred under the search. */
 #app#app .aps-boards-shell .boards-filter-panel {
-  margin: 0 0 22px; padding: 0; border: 0; background: none; box-shadow: none;
+  margin: 0 0 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
 }
 #app#app .aps-boards-shell .boards-filter-panel .boards-toolbar {
-  display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 0; padding: 0; border: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 #app#app .aps-boards-shell .boards-status-segments {
-  display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--bo-line); border-radius: 12px;
-  background: var(--bo-surface); box-shadow: none;
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--bo-line);
+  border-radius: 12px;
+  background: var(--bo-surface);
+  box-shadow: none;
 }
 #app#app .aps-boards-shell .boards-status-segments .segment {
-  min-height: 34px; padding: 0 18px; border: 0; border-radius: 9px; background: transparent;
-  color: var(--bo-muted); font-size: 13.5px; font-weight: 600; box-shadow: none;
+  min-height: 34px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--bo-muted);
+  font-size: 13.5px;
+  font-weight: 600;
+  box-shadow: none;
 }
-#app#app .aps-boards-shell .boards-status-segments .segment:hover { color: var(--bo-ink); background: var(--bo-surface-hover); }
-#app#app .aps-boards-shell .boards-status-segments .segment.active { color: var(--bo-accent-strong); background: var(--bo-accent-soft); }
+#app#app .aps-boards-shell .boards-status-segments .segment:hover {
+  color: var(--bo-ink);
+  background: var(--bo-surface-hover);
+}
+#app#app .aps-boards-shell .boards-status-segments .segment.active {
+  color: var(--bo-accent-strong);
+  background: var(--bo-accent-soft);
+}
 #app#app .aps-boards-shell .boards-filter-panel .board-search-result {
-  margin: 0; color: var(--bo-muted); font-size: 13px; text-align: center;
+  margin: 0;
+  color: var(--bo-muted);
+  font-size: 13px;
+  text-align: center;
 }
-#app#app .aps-boards-shell .boards-trash-bulk { justify-content: center; margin-top: 12px; }
-#app#app .aps-boards-shell .board-search-no-results { text-align: center; }
+#app#app .aps-boards-shell .boards-trash-bulk {
+  justify-content: center;
+  margin-top: 12px;
+}
+#app#app .aps-boards-shell .board-search-no-results {
+  text-align: center;
+}
 @media (max-width: 640px) {
-  #app#app .aps-boards-shell .boards-hero.boards-dash-hero { padding: 18px 0 14px; }
-  #app#app .aps-boards-shell .boards-search-centre .boards-search-field { height: 48px; }
-  #app#app .aps-boards-shell .boards-status-segments { width: 100%; }
-  #app#app .aps-boards-shell .boards-status-segments .segment { flex: 1 1 0; padding: 0 8px; }
+  #app#app .aps-boards-shell .boards-hero.boards-dash-hero {
+    padding: 18px 0 14px;
+  }
+  #app#app .aps-boards-shell .boards-search-centre .boards-search-field {
+    height: 48px;
+  }
+  #app#app .aps-boards-shell .boards-status-segments {
+    width: 100%;
+  }
+  #app#app .aps-boards-shell .boards-status-segments .segment {
+    flex: 1 1 0;
+    padding: 0 8px;
+  }
 }
-html body #app#app .aps-boards-shell .boards-search-centre .search-input { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+html body #app#app .aps-boards-shell .boards-search-centre .search-input {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
