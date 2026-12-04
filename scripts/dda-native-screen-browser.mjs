@@ -7,7 +7,7 @@ const root = new URL('../frontend/apps/DailyDepartmentActivity/',import.meta.url
 const files = new Set(['activity-screen.js','activity-screen.css','activity-model.js','activity-drafts.js','activity-controller.js','activity-repository.js','activity-runtime.js','dda-native-host.js']);
 const server = createServer(async (req,res)=>{
   try {
-    if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DDA test fixture</title><link rel="stylesheet" href="/activity-screen.css?v=cp-dda-ui-07-20261204"><div id="host"></div></html>');return;}
+    if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DDA test fixture</title><link rel="stylesheet" href="/activity-screen.css?v=cp-dda-ui-08-20261204"><div id="host"></div></html>');return;}
     const file=new URL(req.url,'http://127.0.0.1').pathname.slice(1);
     if(!files.has(file)){res.writeHead(404).end();return;}
     res.setHeader('Content-Type',file.endsWith('.css')?'text/css':'text/javascript');
@@ -111,12 +111,12 @@ try {
   await view('organization');
   assert.equal(await page.locator('.dda-layout').isVisible(),false);
   assert.equal(await page.locator('.dda-toolbar').isVisible(),false);
-  assert.equal(await page.locator('.dda-side').isVisible(),false);
+  assert.equal(await page.locator('.dda-side:not(.dda-setup-side)').isVisible(),false);
+  assert.equal(await page.locator('.dda-setup-side').isVisible(),true);
   assert.equal(await page.locator('.dda-management').isVisible(),true);
-  assert.equal(await page.locator('.dda-org-metric').count(),4);
+  assert.equal(await page.locator('.dda-org-tab').count(),3);
   assert.equal(await page.locator('[data-dda-org-panel="personnel"]').isVisible(),true);
   await org('categories');
-  await form('category').getByLabel('Category name').fill('Reporting');
   await view('insights');
   assert.equal(await page.locator('.dda-management').isVisible(),false);
   assert.equal(await page.locator('.dda-reporting').isVisible(),true);
@@ -131,22 +131,22 @@ try {
   assert.equal(await page.locator('.dda-reporting').isVisible(),true);
   await department('').click();
   await view('organization');
-  // Repaints from applying filters retain the existing application behavior;
-  // a plain navigation switch itself must preserve unsubmitted inputs.
+  await org('categories');
+  // Every Employee Setup create/edit uses the shared pop-up; Esc closes it.
+  const dialog=page.locator('dialog[data-dda-modal]');
+  await page.getByRole('button',{name:'New category'}).click();
+  assert.equal(await dialog.evaluate(el=>el.open&&el.matches(':modal')),true);
+  await form('category').getByLabel('Category name').fill('Discarded');
+  await page.keyboard.press('Escape');
+  assert.equal(await dialog.count(),0);
+  await page.getByRole('button',{name:'New category'}).click();
+  assert.equal(await form('category').getByLabel('Category name').inputValue(),'');
   await form('category').getByLabel('Category name').fill('Reporting');
-  await org('departments');
-  await form('department').getByLabel('Department name').fill('Unsubmitted department');
-  await org('categories');
-  assert.equal(await form('category').getByLabel('Category name').inputValue(),'Reporting');
-  await org('departments');
-  assert.equal(await form('department').getByLabel('Department name').inputValue(),'Unsubmitted department');
-  await org('categories');
-  await view('activities');
-  await view('organization');
-  assert.equal(await form('category').getByLabel('Category name').inputValue(),'Reporting');
   assert.equal(await page.evaluate(()=>window.ddaSnapshotReads),navReads);
   await form('category').getByRole('button',{name:'Save category'}).click();
   await notice('Category saved.');
+  assert.equal(await dialog.count(),0);
+  assert.match(await page.locator('[data-dda-org-panel="categories"]').innerText(),/Reporting/);
   assert.equal(await page.locator('.dda-management').isVisible(),true);
   await view('activities');
   await form('new').getByRole('button',{name:'New task'}).click();
@@ -198,36 +198,47 @@ try {
   assert.equal(await page.locator('.dda-insight-person td').first().innerText(),'1');
   await view('organization');
   await org('departments');
+  await page.getByRole('button',{name:'New department'}).click();
   await form('department').getByLabel('Department name').fill('Field operations');
   await form('department').getByLabel('Abbreviation').fill('FO');
   await form('department').getByRole('button',{name:'Save department'}).click();
   await notice('Department saved.');
   assert.equal(await page.locator('[data-dda-org-panel="departments"]').isVisible(),true);
   await org('personnel');
-  await form('person').getByLabel('Personnel to assign').selectOption('p2');
-  assert.equal(await form('person').getByLabel('Personnel display name').inputValue(),'Unassigned fixture');
-  await form('person').getByLabel('Assign department').selectOption({label:'Field operations'});
+  assert.match(await page.locator('.dda-setup-callout').innerText(),/1\s*person is waiting/);
+  const editPerson=id=>page.locator('[data-dda-action="setup-edit"][data-kind="person"][data-id="'+id+'"]').click();
+  const supervisor=()=>form('person').getByLabel('Supervisor of this department or unit');
+  await editPerson('p2');
+  assert.equal(await form('person').getByLabel('Display name').inputValue(),'Unassigned fixture');
+  assert.equal(await form('person').getByLabel('Display name').getAttribute('readonly'),'');
+  await form('person').locator('select[name="departmentId"]').selectOption({label:'Field operations'});
   await form('person').getByLabel('Employee ID').fill('E-101');
   await form('person').getByLabel('Position').fill('Engineer');
   await form('person').getByLabel('Company').selectOption('PSTI');
-  await form('person').getByLabel('Designate department or unit supervisor').check();
-  await form('person').getByRole('button',{name:'Save personnel'}).click();
+  await supervisor().check();
+  await form('person').getByRole('button',{name:'Save employee'}).click();
   await notice('Personnel saved.');
-  await form('directory').getByLabel('Directory search').fill('E-101');
-  await form('directory').getByRole('button',{name:'Apply personnel filters'}).click();
-  assert.equal(await form('person').locator('select[name=id] option').count(),2);
-  await form('person').getByLabel('Personnel to assign').selectOption('p2');
+  assert.equal(await page.locator('.dda-setup-callout').count(),0);
+  // Setup search filters while typing and keeps focus.
+  const setupSearch=page.getByLabel('Search setup');
+  await setupSearch.pressSequentially('E-101');
+  await page.waitForFunction(()=>/1 matching personnel/.test(document.querySelector('.dda-org-result-count')?.textContent||''));
+  assert.equal(await page.evaluate(()=>document.activeElement?.name),'query');
+  assert.equal(await page.locator('[data-dda-org-panel="personnel"] .dda-setup-row').count(),1);
+  await editPerson('p2');
   assert.equal(await form('person').getByLabel('Position').inputValue(),'Engineer');
-  assert.equal(await form('person').getByLabel('Designate department or unit supervisor').isChecked(),true);
-  await form('directory').getByLabel('Directory search').fill('');
-  await form('directory').getByRole('button',{name:'Apply personnel filters'}).click();
-  await form('person').getByLabel('Personnel to assign').selectOption('p');
-  await form('person').getByLabel('Assign department').selectOption({label:'Field operations'});
-  await form('person').getByLabel('Designate department or unit supervisor').check();
-  await form('person').getByRole('button',{name:'Save personnel'}).click();
+  assert.equal(await supervisor().isChecked(),true);
+  await page.keyboard.press('Escape');
+  await setupSearch.fill('');await setupSearch.press('Enter');
+  await editPerson('p');
+  await form('person').locator('select[name="departmentId"]').selectOption({label:'Field operations'});
+  await supervisor().check();
+  await form('person').getByRole('button',{name:'Save employee'}).click();
   await notice('Personnel saved.');
-  await form('person').getByLabel('Personnel to assign').selectOption('p2');
-  assert.equal(await form('person').getByLabel('Designate department or unit supervisor').isChecked(),false);
+  await editPerson('p2');
+  assert.equal(await supervisor().isChecked(),false);
+  await page.getByRole('button',{name:'Cancel'}).click();
+  assert.equal(await dialog.count(),0);
   await view('activities');
   assert.equal(await searchBox.inputValue(),'Revised');
   assert.match(await page.locator('.dda-entry').innerText(),/Operations/);

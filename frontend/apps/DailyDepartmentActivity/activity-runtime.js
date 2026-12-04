@@ -1,6 +1,6 @@
 import {createActivityController} from './activity-controller.js';
 import {createActivityRepository} from './activity-repository.js';
-import {mountDailyDepartmentActivity} from './activity-screen.js?v=cp-dda-ui-07-20261204';
+import {mountDailyDepartmentActivity} from './activity-screen.js?v=cp-dda-ui-08-20261204';
 
 // Same self-hosted Montserrat SemiBold file TimeTracker uses for its centred title (CSP font-src 'self').
 function loadTitleFont(doc) {
@@ -21,7 +21,7 @@ export function mountActivityRuntime(container,{auth,api,workspaceId,userId,stor
   // Load scoped styles only on the native route; no new startup request.
   const doc=container.ownerDocument;
   loadTitleFont(doc);
-  const href=new URL('./activity-screen.css?v=cp-dda-ui-07-20261204',import.meta.url).href;
+  const href=new URL('./activity-screen.css?v=cp-dda-ui-08-20261204',import.meta.url).href;
   if(!Array.from(doc.querySelectorAll('link[rel="stylesheet"]')).some(link=>link.href===href)){
     const link=doc.createElement('link');
     link.rel='stylesheet';link.href=href;doc.head.append(link);
