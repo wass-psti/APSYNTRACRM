@@ -1,34 +1,106 @@
 import pdfMake from './vendor/frt-pdf-engine.js';
 
-export function confirmationDefinition(doc,logo){
- const money=value=>doc.currency+' '+value;
- const cell=(text,alignment='left')=>({text:String(text),alignment,margin:[2,3,2,3]});
- const e=doc.entity;
- const headings=['#','Description','Qty','Unit','Unit price','Amount','Delivery date'];
- return {pageSize:'A4',pageMargins:[40,42,40,48],defaultStyle:{fontSize:10,lineHeight:1.15},
-  info:{title:'Purchase Order Confirmation '+doc.poNumber,author:e.name,subject:'PO '+doc.poNumber},
-  footer:(page,pages)=>({margin:[40,10,40,0],columns:[{text:'PO '+doc.poNumber+' · Revision '+doc.revision,fontSize:8,color:'#475569'},{text:page+' / '+pages,alignment:'right',fontSize:8,color:'#475569'}]}),
+const ink='#1e293b',blue='#2563eb',muted='#64748b',pale='#f7f8fa';
+const symbols={PHP:'₱',USD:'US$',EUR:'€',GBP:'£',JPY:'¥',SGD:'S$',AUD:'A$',CAD:'C$'};
+const dateFormat=new Intl.DateTimeFormat('en-US',{year:'numeric',month:'long',day:'numeric',timeZone:'UTC'});
+function displayDate(value){
+ if(!value)return 'Not recorded';
+ const iso=String(value).slice(0,10);
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(iso))return 'Not recorded';
+ const date=new Date(iso+'T00:00:00Z');
+ return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===iso?dateFormat.format(date):'Not recorded';
+}
+// Preserve decimal precision: formatting does not convert to floating-point.
+function displayMoney(value,currency){
+ const [whole,fraction='']=String(value).split('.');
+ return (symbols[currency]||currency+' ')+whole.replace(/\B(?=(\d{3})+(?!\d))/g,',')+'.'+fraction.padEnd(2,'0');
+}
+const section=text=>({text,bold:true,fontSize:14,color:ink,margin:[0,30,0,12]});
+const rule=color=>({canvas:[{type:'line',x1:0,y1:0,x2:495.28,y2:0,lineWidth:color===blue?1.5:0.65,lineColor:color}]});
+const cell=(value,alignment='left',extra={})=>({text:String(value),alignment,fontSize:9,...extra});
+const moneyCell=(value,currency,bold=false)=>{const text=displayMoney(value,currency);return cell(text,'right',{bold,fontSize:text.length>16?7:9});};
+function panel(label,value,color=ink,fontSize=14){
+ return {stack:[{text:label,color:muted,fontSize:10,margin:[0,0,0,3]},{text:value,color,bold:true,fontSize}],margin:[10,8,10,10]};
+}
+function detail(label,value,highlight=false){
+ return [{text:label,bold:true},{text:String(value),alignment:'right',...(highlight?{color:blue,bold:true}:{})}];
+}
+// Preserve clause text, with indentation for explicit numbered and nested lines.
+function termParagraphs(value){
+ return String(value).split(/\r?\n/).map(line=>{
+  const nested=/^\s*\([a-z]\)\s+/.test(line);
+  const lead=/^((?:\d+\.\s+)?[^:]{1,70}:)(.*)$/.exec(line);
+  return {text:lead?[{text:lead[1],bold:true},lead[2]]:line||' ',fontSize:9,lineHeight:1.35,margin:[nested?26:15,0,0,5]};
+ });
+}
+
+export function confirmationDefinition(doc,logo,generatedAt=new Date()){
+ const e=doc.entity,money=value=>displayMoney(value,doc.currency);
+ const received=displayDate(doc.dateReceived),delivery=displayDate(doc.deliveryDate);
+ const generatedDate=new Intl.DateTimeFormat('en-US',{year:'numeric',month:'long',day:'numeric',timeZone:'Asia/Manila'}).format(generatedAt);
+ const vatLabel=doc.vatClassification==='VATable'?doc.vatRate+'% (VAT)':doc.vatRate+'% ('+doc.vatClassification+')';
+ const quotation=doc.quotation?{text:doc.quotation,bold:true,color:blue}:{text:'Not specified',color:muted};
+ const headings=['Description','Qty','Unit','Unit Price','Total','Delivery Date'];
+ // The supplied WASS reference has a text-only letterhead. Retain existing logos for the other configured issuers.
+ const showLogo=Boolean(logo&&e.id!=='watchdog-sales');
+ const grid={hLineWidth:()=>0.5,vLineWidth:()=>0.5,hLineColor:()=>'#dce2ea',vLineColor:()=>'#dce2ea',paddingLeft:()=>5,paddingRight:()=>5,paddingTop:()=>6,paddingBottom:()=>6};
+ const detailsLayout={hLineWidth:()=>0.7,vLineWidth:()=>0,hLineColor:()=>'#222222',paddingLeft:()=>5,paddingRight:()=>5,paddingTop:()=>6,paddingBottom:()=>6};
+ return {pageSize:'A4',pageMargins:[50,80,50,45],defaultStyle:{fontSize:10,lineHeight:1.2},
+  info:{title:'Purchase Order Confirmation '+doc.poNumber,author:e.name,subject:'PO '+doc.poNumber+' · Revision '+doc.revision},
+  header:()=>({margin:[50,30,50,0],stack:[rule(blue),{columns:[
+   ...(showLogo?[{image:logo,fit:[34,24],width:38}]:[]),
+   {text:e.name,bold:true,fontSize:showLogo?14:18,color:ink,width:'*'},
+   {text:'TIN: '+e.tin,color:blue,bold:true,fontSize:10,width:120,alignment:'right'}
+  ],columnGap:5,margin:[0,8,0,0]}]}),
+  footer:(page,pages)=>({margin:[50,8,50,0],stack:[rule('#dce2ea'),{columns:[
+   {text:[e.phone,' | ',e.email,' | ',e.website],fontSize:8,color:muted,width:'*'},
+   {text:'Page '+page+' of '+pages,alignment:'right',fontSize:8,color:'#94a3af',width:65}
+  ],margin:[0,8,0,0]}]}),
   content:[
-   {columns:[...(logo?[{image:logo,fit:[74,60],width:84}]:[]),{stack:[{text:e.name,bold:true,fontSize:15,color:e.accent},{text:e.address,fontSize:9},{text:'TIN: '+e.tin+'  |  '+e.phone,fontSize:9},{text:e.email+'  |  '+e.website,fontSize:9}]}],columnGap:8,margin:[0,0,0,20]},
-   {text:'PURCHASE ORDER CONFIRMATION',fontSize:18,bold:true,color:e.accent,margin:[0,0,0,12]},
-   {table:{widths:[100,'*',92,'*'],body:[
-    ['PO number',doc.poNumber,'PO date',doc.poDate],
-    ['Client',doc.client,'Delivery date',doc.deliveryDate],
-    ['Quotation reference',doc.quotation||'—','Currency',doc.currency]
-   ]},layout:'lightHorizontalLines',margin:[0,0,0,14]},
-   {text:'We confirm receipt of the purchase order listed above, subject to the item details and commercial terms below.',margin:[0,0,0,10]},
-   {table:{headerRows:1,keepWithHeaderRows:1,widths:[18,'*',32,32,65,65,62],body:[
-    headings.map(h=>({text:h,bold:true,fillColor:e.accent,color:'#ffffff',fontSize:9,margin:[2,4,2,4]})),
-    ...doc.items.map((item,i)=>[cell(i+1),cell(item.description),cell(item.quantity,'right'),cell(item.unit),cell(item.unitPrice,'right'),cell(item.amount,'right'),cell(item.deliveryDate||doc.deliveryDate)])
-   ]},layout:'lightHorizontalLines',margin:[0,0,0,10]},
-   {table:{widths:['*',150],body:[
-    [{text:'VAT-exclusive amount',alignment:'right'},{text:money(doc.vatExclusiveAmount),alignment:'right'}],
-    [{text:'VAT ('+doc.vatRate+'%)'+(doc.vatClassification?' · '+doc.vatClassification:''),alignment:'right'},{text:money(doc.vatAmount),alignment:'right'}],
-    [{text:'TOTAL (VAT-inclusive)',bold:true,alignment:'right'},{text:money(doc.total),bold:true,alignment:'right',color:e.accent}]
-   ]},layout:'lightHorizontalLines',margin:[0,0,0,15]},
-   {text:'Payment terms',bold:true,color:e.accent},{text:doc.payment,margin:[0,3,0,10]},
-   {text:'Warranty terms',bold:true,color:e.accent},{text:doc.warranty,margin:[0,3,0,14]},
-   {stack:[{text:'For and on behalf of '+e.name,fontSize:9},{text:' ',margin:[0,0,0,12]},{text:doc.signatory,bold:true},...(doc.signatoryTitle?[{text:doc.signatoryTitle,fontSize:9}]:[]),{text:'Designated signatory — signature not applied',fontSize:8,color:'#475569'}],unbreakable:true}
+   {text:'PURCHASE ORDER CONFIRMATION',fontSize:24,bold:true,color:ink,alignment:'center',margin:[0,0,0,26]},
+   {table:{widths:['*','*'],body:[
+    [panel('PO Number',doc.poNumber,blue,16),panel('Date Received',received)],
+    [panel('Status',doc.status||'Not recorded','#059669'),panel('Delivery Date',delivery,'#dc2626')]
+   ]},layout:{hLineWidth:()=>0,vLineWidth:i=>i===1?0.8:0,fillColor:()=>pale,paddingLeft:()=>5,paddingRight:()=>5},margin:[0,0,0,24]},
+   {text:'Dear Valued Customer,',fontSize:12,bold:true,margin:[0,0,0,10]},
+   {text:['We are pleased to confirm your purchase order ',doc.poNumber,'. This confirmation letter acknowledges your order and confirms our agreement to supply the items as per the terms outlined in our quotation reference: ',quotation,'.'],fontSize:11,lineHeight:1.5},
+   section('ITEMS / SERVICES'),
+   {table:{headerRows:1,keepWithHeaderRows:1,dontBreakRows:true,widths:['*',26,30,58,66,72],body:[
+    headings.map((h,i)=>cell(h,i===0?'left':i===3||i===4?'right':'center',{bold:true,fontSize:10,fillColor:'#eef2f7'})),
+    ...doc.items.map(item=>[cell(item.description),cell(item.quantity,'center'),cell(item.unit,'center'),moneyCell(item.unitPrice,doc.currency),moneyCell(item.amount,doc.currency,true),cell(displayDate(item.deliveryDate||doc.deliveryDate),'center')]),
+    [{text:'',colSpan:3,border:[false,false,false,false]},{},{},cell('Subtotal:','right',{bold:true,fillColor:pale,border:[false,false,false,false]}),{...moneyCell(doc.total,doc.currency,true),color:blue,fillColor:pale,border:[false,false,false,false]},{text:'',border:[false,false,false,false]}]
+   ]},layout:grid},
+   section('ORDER DETAILS'),
+   {table:{widths:['*','*'],dontBreakRows:true,body:[
+    detail('Vendor Company',e.name),
+    detail('Industry Type',doc.industry||'Not recorded'),
+    detail('Currency',doc.currency+' ('+(symbols[doc.currency]||doc.currency)+')'),
+    detail('VAT Classification',vatLabel,true),
+    detail('Total Amount (VAT '+doc.vatRate+'% Inclusive)',money(doc.total),true),
+    detail('Amount (VAT Exclusive)',money(doc.vatExclusiveAmount)),
+    detail('VAT Amount ('+doc.vatRate+'%)',money(doc.vatAmount)),
+    detail('Date Received',received),
+    detail('Expected Delivery Date',delivery),
+    detail('Client',doc.client),
+    detail('PO Date',displayDate(doc.poDate))
+   ]},layout:detailsLayout},
+   section('TERMS & CONDITIONS'),
+   {text:['This order is subject to the payment terms and warranty terms as specified in quotation reference ',quotation,', including:'],fontSize:11,lineHeight:1.5,margin:[0,0,0,16]},
+   {text:'Payment Terms:',bold:true,fontSize:11,margin:[0,0,0,5]},
+   {text:doc.payment,fontSize:10,lineHeight:1.35,margin:[15,0,0,16]},
+   {text:'Warranty Terms:',bold:true,fontSize:11,margin:[0,0,0,5]},
+   ...termParagraphs(doc.warranty),
+   {text:'We appreciate your business and look forward to serving you. Should you have any questions or require further clarification, please do not hesitate to contact us.',fontSize:11,lineHeight:1.5,margin:[0,22,0,12]},
+   {unbreakable:true,stack:[
+    {text:'Best Regards,',fontSize:11,margin:[0,0,0,24]},
+    {columns:[
+     {stack:[{text:'Designated signatory',color:blue,italics:true,fontSize:9},{text:doc.signatory,bold:true,fontSize:12},...(doc.signatoryTitle?[{text:doc.signatoryTitle,fontSize:10}]:[]),{text:e.name,color:muted,fontSize:9}]},
+     {stack:[{text:'Date generated',bold:true,fontSize:10},{text:generatedDate,fontSize:10}]}
+    ],columnGap:20},
+    {text:'Designated signatory — signature not applied. PDF generation does not constitute signature or approval.',color:muted,fontSize:8,italics:true,alignment:'center',margin:[0,14,0,14]},
+    rule('#dce2ea'),
+    {text:'CONFIDENTIAL: This document contains proprietary information and is intended solely for the use of the individual or entity to whom it is addressed.',color:'#94a3b8',fontSize:8,italics:true,alignment:'center',margin:[0,8,0,0]}
+   ]}
   ]};
 }
 export async function createConfirmationPdf(doc,logo){
