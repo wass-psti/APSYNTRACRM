@@ -237,7 +237,9 @@ export function syncTimeTrackerSidebar(shell,{enabled=false,expanded=false,fresh
   const item=old||breadcrumb.ownerDocument.createElement('span');
   item.className='tt-section-crumb';
   item.textContent='› '+label;
-  if(!old)breadcrumb.append(item);
+  // Keep the compact Application / Role Configuration switch last in the crumb.
+  const roleTabs=old?null:breadcrumb.querySelector('.application-role-tabs');
+  if(roleTabs)roleTabs.before(item);else if(!old)breadcrumb.append(item);
  }else old?.remove();
  return mounted;
 }

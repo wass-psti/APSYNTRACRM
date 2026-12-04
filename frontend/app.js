@@ -1458,12 +1458,23 @@ function nativeRoleApplicationLabel(moduleId){
  return ROLE_MODULE_OPTIONS.find(([id])=>id===moduleId)?.[1]||
   (moduleId==='tool-traceability'?'Tool Traceability':'Application');
 }
+// CP-FT-UI-26: on desktop the Application / Role Configuration switch sits in the
+// topbar breadcrumb (no page height). The mobile shell hides the topbar at
+// <=810px, so there the switch stays directly above the application content.
+const APPLICATION_ROLE_TABS_TOPBAR_QUERY='(min-width: 811px)';
+function placeApplicationRoleTabs(main,nav,content){
+ const trail=main.querySelector(':scope > .topbar .breadcrumb');
+ const inTopbar=!!trail&&window.matchMedia?.(APPLICATION_ROLE_TABS_TOPBAR_QUERY)?.matches!==false;
+ if(inTopbar){if(nav.parentElement!==trail)trail.append(nav);}
+ else if(nav.parentElement!==main||nav.nextElementSibling!==content)content.before(nav);
+ nav.dataset.placement=inTopbar?'topbar':'content';
+}
 function syncApplicationRoleTabs(shellElement){
  const main=shellElement?.querySelector('.main');
  const content=main?.querySelector(':scope > .main-content');
  if(!main||!content)return;
  const moduleId=currentNativeRoleTabModule();
- let nav=main.querySelector(':scope > [data-application-role-tabs]');
+ let nav=main.querySelector('[data-application-role-tabs]');
  let rolePanel=main.querySelector(':scope > [data-application-role-panel="roles"]');
  if(!moduleId){
   nav?.remove();
@@ -1525,9 +1536,9 @@ function syncApplicationRoleTabs(shellElement){
    launch.dataset.moduleId=moduleId;
   }
   rolePanel.append(heading,description,launch);
-  content.before(nav);
   content.after(rolePanel);
  }
+ placeApplicationRoleTabs(main,nav,content);
  const label=nativeRoleApplicationLabel(moduleId);
  if(!content.id||content.id.startsWith('application-role-application-'))
   content.id='application-role-application-'+moduleId;
@@ -15244,6 +15255,8 @@ root.addEventListener('keydown',event=>{
   (current+(event.key==='ArrowRight'?1:tabs.length-1))%tabs.length;
  tabs[next].click();
 });
+window.matchMedia?.(APPLICATION_ROLE_TABS_TOPBAR_QUERY)?.addEventListener?.('change',()=>
+ syncApplicationRoleTabs(root.querySelector(':scope > .shell')));
 root.addEventListener('ttr-role-configuration-availability',event=>{
  const available=event.detail?.available===true;
  if(state.toolTraceabilityRoleAvailable===available)return;

@@ -23,9 +23,11 @@ export function syncFuelTrans({container,auth,api,boardId,workspaceId,userId,rou
  stationStyles.href=new URL('./fueltrans/station-design03.css',import.meta.url).href;
  const reconcileStyles=document.createElement('link');reconcileStyles.rel='stylesheet';
  reconcileStyles.href=new URL('./fueltrans/station-reconcile04.css',import.meta.url).href;
+ const queueStyles=document.createElement('link');queueStyles.rel='stylesheet';
+ queueStyles.href=new URL('./fueltrans/queue-reference26.css',import.meta.url).href;
  const loaderStyles=document.createElement('link');loaderStyles.rel='stylesheet';
  loaderStyles.href=new URL('./board-loading.css',import.meta.url).href;
- const root=document.createElement('div');shadow.append(stylesheet,referenceStyles,operationalStyles,stationStyles,reconcileStyles,loaderStyles,root);container.replaceChildren(element);
+ const root=document.createElement('div');root.className='ft-root';shadow.append(stylesheet,referenceStyles,operationalStyles,stationStyles,reconcileStyles,queueStyles,loaderStyles,root);container.replaceChildren(element);
  const appBase=base||('#/boards/'+boardId+'/fueltrans');
  const context={auth,api,boardId,workspaceId,userId,onMutation,
   isCurrent:()=>element.isConnected&&auth.userId===userId&&
