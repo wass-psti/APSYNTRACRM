@@ -16,10 +16,18 @@
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  * Static, decorative SVG only. No remote runtime requests or dynamic SVG input.
  */
-import {LUCIDE_ICON_NAMES,lucideMarkup} from './lucide-icons.js';
+import {lucideMarkup} from './lucide-icons.js';
 
-export const ORDER_INTAKE_ICON_NAMES=LUCIDE_ICON_NAMES;
+export const ORDER_INTAKE_ICON_NAMES=Object.freeze([
+ 'layout-dashboard','clipboard-list','zap','bell','refresh-cw','plus','file-text',
+ 'chevron-right','check','download','wallet','receipt','activity','truck',
+ 'triangle-alert','columns-3','search','archive','pencil','ellipsis-vertical','x',
+ 'arrow-right','filter','sliders-horizontal','square-check','list-checks',
+ 'rotate-ccw','chevron-left','chevrons-down','users'
+]);
+const ORDER_INTAKE_ICON_NAME_SET=new Set(ORDER_INTAKE_ICON_NAMES);
 export function oiIcon(name,size=18,menu=false){
+ if(!ORDER_INTAKE_ICON_NAME_SET.has(name))return '';
  const markup=lucideMarkup(name);
  if(!markup)return '';
  const dimension=[14,16,18,20,22,24,26,28].includes(size)?size:18;
