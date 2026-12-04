@@ -4,6 +4,7 @@
  * This module never writes a database table or enables a permission flag.
  */
 import {avatarImageMarkup} from '../../profile-avatar.js';
+import {lucideSvgMarkup} from '../../lucide-icons.js?v=cp-crm-icon-01b';
 import {boardInviteCount} from './people.js';
 export {boardInviteCount,boardInviteControl} from './people.js';
 
@@ -45,11 +46,11 @@ function personLine(person,{canRemove=false,highlight=false,currentUserId=null}=
   '<span class="aps-invite-role" title="Role changes require a separately authorized server operation">'+cap(role)+'</span>'+
   '<span class="aps-invite-crown'+(role==='owner'?' is-owner':'')+'" aria-label="'+
   (role==='owner'?'Board owner':'Member')+'" title="'+
-  (role==='owner'?'Board owner':'Owner promotion is not available')+'">♛</span>'+
+  (role==='owner'?'Board owner':'Owner promotion is not available')+'">'+lucideSvgMarkup('crown',{size:14})+'</span>'+
   (canRemove&&person.id!==currentUserId&&(role==='viewer'||role==='editor')?
    '<button type="button" class="aps-invite-remove" data-aps-invite-revoke="'+esc(person.id)+
    '" aria-label="Remove '+esc(person.name)+' from this board" title="'+
-   (person.id===currentUserId?'Remove your own access':'Remove viewer access')+'">×</button>':
+   (person.id===currentUserId?'Remove your own access':'Remove viewer access')+'">'+lucideSvgMarkup('close',{size:14})+'</button>':
    '<span class="aps-invite-remove-placeholder" aria-hidden="true"></span>')+'</div>';
 }
 function highlight(value,q){
@@ -80,8 +81,8 @@ export function renderBoardInviteDialog({people,directory,teamDirectory=null,wor
  const searchEnabled=manage;
  return '<section class="aps-invite-dialog" role="dialog" aria-modal="true" aria-labelledby="aps-invite-title">'+
   '<header class="aps-invite-heading"><h2 id="aps-invite-title">Invite to this board</h2>'+
-   '<div class="aps-invite-heading-actions"><button class="aps-invite-feedback" type="button" disabled title="Feedback is not configured" aria-label="Feedback unavailable">◉</button>'+
-   '<button type="button" class="aps-invite-close" data-aps-invite-close aria-label="Close invitation dialog">×</button></div></header>'+
+   '<div class="aps-invite-heading-actions"><button class="aps-invite-feedback" type="button" disabled title="Feedback is not configured" aria-label="Feedback unavailable">'+lucideSvgMarkup('info',{size:14})+'</button>'+
+   '<button type="button" class="aps-invite-close" data-aps-invite-close aria-label="Close invitation dialog">'+lucideSvgMarkup('close',{size:16})+'</button></div></header>'+
   '<div class="aps-invite-search-region"><label class="aps-invite-sr" for="aps-invite-search">Search workspace members</label>'+
    '<input type="text" inputmode="search" id="aps-invite-search" role="combobox" aria-expanded="'+Boolean(query.trim()&&searchEnabled)+
    '" aria-controls="aps-invite-matches" aria-autocomplete="list" placeholder="Search workspace people or teams"'+
@@ -90,7 +91,7 @@ export function renderBoardInviteDialog({people,directory,teamDirectory=null,wor
     (query.trim()?suggestions(directory,query,{enabled:canWrite})+teamSuggestions(teamDirectory,query,{enabled:manage&&teamInviteEnabled}):'')+
    '</div></div>'+
 
-  '<p class="aps-invite-policy"><span aria-hidden="true">▤</span> Board access is limited by '+esc(workspaceName||'workspace')+
+  '<p class="aps-invite-policy"><span aria-hidden="true">'+lucideSvgMarkup('shield-check',{size:16})+'</span> Board access is limited by '+esc(workspaceName||'workspace')+
    ' membership and the board’s own permissions.</p>'+
   '<div class="aps-invite-members-title"><strong>People invited to this board</strong>'+
    '<small>'+(verified?list.length+' assigned':'Unavailable')+'</small></div>'+
