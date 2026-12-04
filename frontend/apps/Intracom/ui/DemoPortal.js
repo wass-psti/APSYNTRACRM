@@ -438,12 +438,11 @@ export function DemoPortal({ accountId = "" }) {
 
   const feedThreads = useMemo(() => {
     const scoped = threads.filter((thread) => {
-      if (thread.department === HR) return false;
       if (feed === "My Department") return thread.department === user.department;
       if (feed === "Assigned to Me") return thread.owner === actor;
       if (feed === "Following") return thread.followers.includes(actor);
       if (feed === "Closed") return thread.status === "Closed";
-      return true;
+      return thread.department !== HR;
     });
     return findThreads(scoped, filters);
   }, [threads, feed, user.department, actor, filters]);
@@ -789,10 +788,11 @@ export function DemoPortal({ accountId = "" }) {
   }
 
   function renderCreate() {
+    const selectedDepartment = draft.department || user.department;
     const relatedOptions = threads
-      .filter((thread) => (thread.department === HR) === (draft.department === HR))
+      .filter((thread) => (thread.department === HR) === (selectedDepartment === HR))
       .map((thread) => ({ id: thread.id, name: thread.reference + " · " + thread.title }));
-    const audience = draft.department === HR
+    const audience = selectedDepartment === HR
       ? "Restricted to authorized HR and IT staff (simulated audience only)."
       : "Visible to all APSGroup users (simulated audience only).";
     return h(
