@@ -63,7 +63,7 @@ test('eight applications share the full-width reference layer without changing t
  assert.match(shared,/html\[data-aps-monday-theme="dark"\] #app#app \.main\.aps-app-reference \{/);
  assert.match(shared,/#app#app \.main\.aps-app-reference > \.main-content \{[^}]*max-width: none/);
  for(const [file,root] of [['talkbox-application.css','.tb-app'],['order-intake-application.css','.oi-app'],
-  ['tradelink-quotation-redesign.css','.tl-reference-portal'],['fund-tracker-application.css','.frt-ref'],
+  ['tradelink-shell-reference.css','.tl-reference-portal'],['fund-tracker-application.css','.frt-ref'],
   ['fueltrack-v3-new-request-redesign.css','.ft3-app'],['apps/EmployeeEvaluation/styles/dashboard.css','.ee-app'],
   ['styles.css','.mrh-tracker'],['application-ui-refinement.css','.ic-react-root']]){
   const css=read(file);

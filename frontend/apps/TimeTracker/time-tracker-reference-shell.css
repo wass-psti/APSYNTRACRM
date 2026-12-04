@@ -837,7 +837,9 @@ html[data-aps-monday-theme="dark"] #app .tt-application[data-tt-page-titled] > .
 #app#app .tt-log-filter-slot .tt-log-filter-footer button {height:32px;min-height:32px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:inherit;font-size:13px;font-weight:600}
 #app#app .tt-log-filter-slot [data-action="tt-log-filter-apply"] {background:#4f3fb8;color:#fff}
 @media (max-width:640px){
- #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-filter-slot {margin-left:0}
- #app#app .tt-log-filter-slot .tt-log-filter-panel {right:auto;left:0}
+ #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-flat-stats {position:relative}
+ #app#app .tt-native .tt-log[data-tt-log-reference] .tt-log-filter-slot,
+ #app#app .tt-log-filter-slot .tt-log-filter-popover {position:static}
+ #app#app .tt-log-filter-slot .tt-log-filter-panel {left:auto;right:0;max-width:100%;box-sizing:border-box}
  #app#app .tt-log-filter-slot .tt-log-filter-grid {grid-template-columns:1fr}
 }
