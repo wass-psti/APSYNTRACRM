@@ -3,7 +3,7 @@ const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;
 const input=(label,name,value='',type='text',readonly=false)=>'<label>'+esc(label)+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'"'+(readonly?' readonly':'')+' required></label>';
 const select=(label,name,options,selected='',disabled=false)=>'<label>'+esc(label)+'<select name="'+name+'"'+(disabled?' disabled':'')+' required><option value="">Select '+esc(label.toLowerCase())+'</option>'+options.map(([value,title])=>'<option value="'+esc(value)+'"'+(selected===value?' selected':'')+'>'+esc(title)+'</option>').join('')+'</select></label>';
 function itemRow(index){
- return '<fieldset class="oi-confirmation-item" data-oi-confirmation-item><legend>Item '+index+'</legend>'+input('Description','description')+input('Quantity','quantity','1')+input('Unit','unit','pc') +input('VAT-inclusive unit price','unitPrice','0')+'<label>Item delivery date (defaults to order date)<input name="deliveryDate" type="date"></label>'+'<div class="oi-line-total"><span>Total</span><output data-oi-line-total>—</output></div><button type="button" class="secondary" data-oi-remove-item>Remove item</button></fieldset>';
+ return '<fieldset class="oi-confirmation-item" data-oi-confirmation-item><legend>Item '+index+'</legend>'+input('Description','description')+input('Quantity','quantity','1')+input('Unit','unit','pc') +input('VAT-inclusive unit price','unitPrice','0')+'<label>Item delivery date (defaults to order delivery date)<input name="itemDeliveryDate" type="date"></label>'+'<div class="oi-line-total"><span>Total</span><output data-oi-line-total>—</output></div><button type="button" class="secondary" data-oi-remove-item>Remove item</button></fieldset>';
 }
 export function confirmationFields(row){
  const entity=confirmationEntity(row);
@@ -27,7 +27,10 @@ export function confirmationFields(row){
 export function readConfirmationForm(form,row){
  const values=Object.fromEntries(new FormData(form));
  return {...values,entity:confirmationEntity(row)||values.entity,currency:row.currency||values.currency,
- items:[...form.querySelectorAll('[data-oi-confirmation-item]')].map(el=>Object.fromEntries([...el.querySelectorAll('input')].map(input=>[input.name,input.value])))};
+ items:[...form.querySelectorAll('[data-oi-confirmation-item]')].map(el=>{
+  const {itemDeliveryDate,...item}=Object.fromEntries([...el.querySelectorAll('input')].map(input=>[input.name,input.value]));
+  return {...item,deliveryDate:itemDeliveryDate};
+ })};
 }
 export function bindConfirmationForm(form,row){
  const container=form.querySelector('[data-oi-confirmation-items]');
