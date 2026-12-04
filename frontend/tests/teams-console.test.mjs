@@ -114,7 +114,7 @@ test('native Teams unavailable never substitutes TimeTracker Employees',async()=
   {loadEmployeeDirectory:async()=>{employeeReads++;throw Error('Wrong data source')}});
  await controller.load();
  assert.equal(controller.snapshot.status,'UNAVAILABLE');
- assert.match(controller.error,/native Teams service is not activated/);
+ assert.match(controller.error,/signed Teams endpoints are unavailable/);
  assert.deepEqual(calls,['apsyntra_teams_snapshot','apsyntra_org_teams_snapshot']);
  assert.equal(employeeReads,0);
  const html=renderTeamsConsole({snapshot:controller.snapshot,error:controller.error});
@@ -312,4 +312,99 @@ test('unconfirmed department readback never reports success',async()=>{
  await controller.load();
  await assert.rejects(()=>controller.changeDepartment({userId:user,department:'Finance'}),/could not be confirmed/);
  assert.equal(toasts.length,0);assert.equal(controller.snapshot.directory[0].department,'Engineering');
+});
+
+const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
+test('background reconciliation coalesces and retains verified rows on unchanged refresh',async()=>{
+ let pause=null,reads=0;const states=[];
+ const c=controllerFor(async name=>{
+  if(name==='apsyntra_teams_snapshot')throw absent();
+  reads++;return pause?pause.promise:orgRaw();
+ });
+ c.render=()=>states.push({snapshot:c.snapshot,loading:c.loading,busy:c.busy});
+ await c.load();const initial=c.snapshot;states.length=0;pause=deferred();
+ const first=c.load({background:true}),second=c.load({background:true});
+ assert.equal(c.snapshot,initial);assert.equal(c.loading,false);
+ pause.resolve(orgRaw());assert.equal(await first,true);assert.equal(await second,true);
+ assert.equal(reads,2);assert.equal(c.snapshot,initial);
+ assert.ok(states.every(s=>s.snapshot===initial&&!s.loading));
+});
+test('mutation retains verified data through preflight and readback and defers background refresh',async()=>{
+ let revision=7,created=false,readback=deferred(),writes=0;const states=[];
+ const c=controllerFor(async(name,args)=>{
+  if(name==='apsyntra_teams_snapshot')throw absent();
+  if(name==='apsyntra_org_teams_snapshot'){
+   if(created)return readback.promise;
+   return orgRaw();
+  }
+  writes++;created=true;revision++;return {contract:'apsyntra-organizational-teams-change-v1',state:'committed',
+   workspaceId:ws,actorId:actor,action:args.p_action,teamId:general,revision};
+ });
+ c.render=()=>states.push({snapshot:c.snapshot,busy:c.busy,loading:c.loading});
+ await c.load();const initial=c.snapshot;states.length=0;
+ const mutation=c.mutate('create',{name:'New team'});
+ assert.equal(c.snapshot,initial);assert.equal(c.busy,true);
+ assert.equal(await c.load({background:true}),false);
+ readback.resolve({...orgRaw(),revision:8,teams:[...orgRaw().teams,{id:general,name:'New team',memberCount:0}]});
+ await mutation;
+ assert.equal(writes,1);assert.equal(c.snapshot.revision,8);assert.equal(c.selectedTeamId,general);
+ assert.ok(states.every(s=>s.snapshot&&!s.loading));assert.equal(c.busy,false);
+});
+test('late background read cannot overwrite a newer verified mutation',async()=>{
+ const stale=deferred();let reads=0,revision=7,created=false,started=false;
+ const c=controllerFor(async(name,args)=>{
+  if(name==='apsyntra_teams_snapshot')throw absent();
+  if(name==='apsyntra_org_teams_snapshot'){
+   reads++;
+   if(reads===2){started=true;return stale.promise;}
+   return {...orgRaw(),revision,teams:created?[...orgRaw().teams,{id:general,name:'New team',memberCount:0}]:orgRaw().teams};
+  }
+  revision++;created=true;return {contract:'apsyntra-organizational-teams-change-v1',state:'committed',
+   workspaceId:ws,actorId:actor,action:args.p_action,teamId:general,revision};
+ });
+ await c.load();const refresh=c.load({background:true});
+ while(!started)await Promise.resolve();
+ await c.mutate('create',{name:'New team'});stale.resolve(orgRaw());
+ assert.equal(await refresh,false);assert.equal(c.snapshot.revision,8);assert.equal(c.snapshot.teams.length,2);
+});
+test('late mutation continuation cannot write after navigation unmount',async()=>{
+ const preflight=deferred();let calls=0,writes=0,started=false;
+ const c=controllerFor(async name=>{
+  if(name==='apsyntra_teams_snapshot')throw absent();
+  if(name==='apsyntra_org_teams_snapshot'){
+   if(++calls===2){started=true;return preflight.promise;}return orgRaw();
+  }
+  writes++;throw Error('unexpected write');
+ });
+ await c.load();const work=c.mutate('create',{name:'New team'});
+ while(!started)await Promise.resolve();
+ globalThis.document={removeEventListener(){}};
+ try{c.unmount();preflight.resolve(orgRaw());await work;assert.equal(writes,0);assert.equal(c.snapshot,null);}
+ finally{delete globalThis.document;}
+});
+test('transient refresh retains verified view but authoritative denial clears it',async()=>{
+ let failure=null;
+ const c=controllerFor(async name=>{
+  if(name==='apsyntra_teams_snapshot')throw absent();
+  if(failure)throw failure;
+  return orgRaw();
+ });
+ await c.load();const snapshot=c.snapshot;
+ failure=Object.assign(Error('Offline'),{status:503});
+ assert.equal(await c.load({background:true}),false);assert.equal(c.snapshot,snapshot);assert.match(c.refreshError,/last verified/);
+ failure=Object.assign(Error('Denied'),{status:403});
+ assert.equal(await c.load({background:true}),false);assert.equal(c.snapshot,null);assert.match(c.error,/Denied/);
+});
+test('empty add-user search explains why a registered member is excluded',()=>{
+ const data=validateOrganizationalTeamsSnapshot(orgRaw(),{workspaceId:ws,actorId:actor});
+ const html=renderTeamsConsole({snapshot:data,selectedTeamId:finance,addUsersOpen:true,addUsersSearch:'Taylor'});
+ assert.match(html,/No matching users available/);assert.doesNotMatch(html,/data-action="teams-member-add"/);
+});
+test('shared shell retains same-scope Teams host and background refresh uses quiet controller path',()=>{
+ const app=readFileSync('frontend/app.js','utf8');
+ assert.match(app,/const preserveTeams=body===/);
+ assert.match(app,/preserveContent:preserveDda[^\n]+\|\|preserveTeams/);
+ assert.match(app,/teamsController\.load\(\{background:true\}\)/);
+ assert.match(app,/teamsController\?\.hasPendingEdit\(\)/);
+ assert.match(app,/function invalidateSignedSyncView[^\n]+\n teamsController\?\.unmount\(\)/);
 });

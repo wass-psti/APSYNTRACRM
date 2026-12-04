@@ -354,3 +354,25 @@ test('Material Request Hub lifecycle writes use mutation transport without inval
  for(const name of reads)await api.rpc(name,{p_workspace_id:workspace,p_request_id:'mrh-12345678-1234-4234-8234-123456789012'});
  assert.equal(invalidations,0,'request lifecycle reads must not invalidate unrelated board snapshots');
 });
+
+test('Teams snapshot and department references do not invalidate unrelated context or board cache',async()=>{
+ const calls=[],hints=[];
+ const api=new DomainApi({userId:user,accessToken:'signed-token',authorized:async(path,options)=>{
+  calls.push({name:path.split('/').at(-1),kind:options.requestKind});return {};
+ }});
+ api.onBoardMutation=hint=>hints.push(hint);
+ const generation=api.boardReadGeneration,contextGeneration=api.contextReadGeneration;
+ for(const name of ['apsyntra_org_teams_snapshot','apsyntra_teams_snapshot','timetracker_employee_department_directory_snapshot','timetracker_department_catalog_snapshot'])
+  await api.rpc(name,{p_workspace_id:workspace});
+ await api.rpc('apsyntra_org_teams_change',{p_workspace_id:workspace});
+ assert.deepEqual(calls.map(c=>c.kind),['read','read','read','read','mutation']);
+ assert.equal(api.boardReadGeneration,generation);assert.equal(api.contextReadGeneration,contextGeneration);assert.deepEqual(hints,[]);
+});
+test('Teams snapshots do not share an in-flight pre-commit read',async()=>{
+ let count=0,resolve;
+ const pending=new Promise(r=>{resolve=r;});
+ const api=new DomainApi({userId:user,accessToken:'signed-token',authorized:async()=>{count++;return pending;}});
+ const first=api.rpc('apsyntra_org_teams_snapshot',{p_workspace_id:workspace});
+ const second=api.rpc('apsyntra_org_teams_snapshot',{p_workspace_id:workspace});
+ assert.equal(count,2);resolve({});await Promise.all([first,second]);
+});

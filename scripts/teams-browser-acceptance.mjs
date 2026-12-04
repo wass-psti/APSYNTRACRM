@@ -119,4 +119,61 @@ try{
   }
  }
  console.log('NATIVE_TEAMS_RESPONSIVE_PASS');
+ // Serve only repository modules to the isolated browser, no network or account data.
+ const origin='https://teams-fixture.invalid';
+ await page.route(origin+'/**',async route=>{
+  const name=new URL(route.request().url()).pathname;
+  if(name==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><html><body style="margin:0"><div id="app"><div id="teams-route-host"></div></div></body></html>'});
+  const allowed=['/frontend/teams/teams-controller.js','/frontend/teams/teams-client.js','/frontend/teams/teams-ui.js','/frontend/teams/teams.css'];
+  if(!allowed.includes(name))return route.abort();
+  return route.fulfill({contentType:name.endsWith('.css')?'text/css':'text/javascript',body:fs.readFileSync('.'+name,'utf8')});
+ });
+ await page.setViewportSize({width:1440,height:900});await page.goto(origin+'/');
+ const result=await page.evaluate(async ({ws,actor,directory,teamId})=>{
+  const {TeamsController}=await import('/frontend/teams/teams-controller.js');
+  const raw=()=>({contract:'apsyntra-organizational-teams-v1',workspaceId:ws,actorId:actor,
+   revision,teams:created?[{id:teamId,name:'Fixture team',memberCount:0}]:[],members:[],directory});
+  let revision=1,created=false,releaseRead=null,hold=false;
+  const api={context:async()=>({user_id:actor,workspace_id:ws}),rpc:async(name,args)=>{
+   if(name==='apsyntra_teams_snapshot')throw Object.assign(Error('Missing'),{status:404,code:'PGRST202'});
+   if(name==='apsyntra_org_teams_snapshot'){
+    if(hold)await new Promise(resolve=>{releaseRead=resolve;});
+    return raw();
+   }
+   if(name==='apsyntra_org_teams_change'){
+    created=true;revision++;hold=true;
+    return {contract:'apsyntra-organizational-teams-change-v1',workspaceId:ws,actorId:actor,
+     state:'committed',action:args.p_action,teamId,revision};
+   }
+   throw Error('Unexpected operation');
+  }};
+  const c=new TeamsController({api,auth:{isSignedIn:true,userId:actor,getVerifiedUser:async()=>({id:actor})},
+   getContext:()=>({user_id:actor,workspace_id:ws}),getBoards:()=>[]});
+  const host=document.querySelector('#teams-route-host');
+  c.mount(host);await c.load();
+  const dialog=host.querySelector('.teams-dialog'),field=host.querySelector('#teams-user-search');
+  field.focus();field.value='member';field.setSelectionRange(2,2);
+  const table=host.querySelector('.teams-table-wrap');table.scrollTop=100;
+  const scroll=table.scrollTop;
+  let changes=0;const observer=new MutationObserver(records=>{changes+=records.length;});
+  observer.observe(host,{childList:true,subtree:true});
+  await c.load({background:true});c.mount(host);await Promise.resolve();
+  const quiet=changes===0&&host.querySelector('.teams-dialog')===dialog&&document.activeElement===field&&field.selectionStart===2&&table.scrollTop===scroll;
+  c.ask('New team','Enter team name','create',{},'<input name="name" value="Fixture team">');
+  const input=host.querySelector('input[name="name"]');input.value='Unsaved draft';
+  const deferred=await c.load({background:true})===false&&host.querySelector('input[name="name"]')===input&&input.value==='Unsaved draft';
+  c.closeDialog();
+  const write=c.mutate('create',{name:'Fixture team'});
+  while(!releaseRead)await new Promise(resolve=>setTimeout(resolve,0));
+  const retained=host.querySelector('.teams-dialog')===dialog&&host.querySelectorAll('.teams-table tbody tr').length===directory.length&&
+   dialog.getAttribute('aria-busy')==='true'&&!host.querySelector('[data-action="teams-retry"]');
+  hold=false;releaseRead();await write;
+  const committed=host.querySelector('.teams-dialog')===dialog&&host.querySelector('.teams-heading h2').textContent==='Fixture team'&&dialog.getAttribute('aria-busy')==='false';
+  const before=changes;await c.load({background:true});await Promise.resolve();
+  const noSecondRender=changes===before&&host.querySelector('.teams-dialog')===dialog;
+  observer.disconnect();c.unmount();
+  return {quiet,deferred,retained,committed,noSecondRender};
+ },{ws,actor,directory,teamId:id(120)});
+ assert.deepEqual(result,{quiet:true,deferred:true,retained:true,committed:true,noSecondRender:true});
+ console.log('TEAMS_RENDER_STABILITY_PASS: '+JSON.stringify(result));
 }finally{await browser.close();}

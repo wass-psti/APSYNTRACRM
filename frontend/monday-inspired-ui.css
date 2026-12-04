@@ -1922,8 +1922,3 @@ html body #app .shell.sidebar-user-collapsed .aps-sidebar :is(.aps-sidebar-searc
   html body #app .shell .topbar .aps-global-search-trigger { min-width: var(--shell-h); width: var(--shell-h); padding: 0; justify-content: center; }
   html body #app .shell .aps-account-menu { position: fixed; top: 60px; right: 12px; }
 }
-/* CP-SHELL-02: the account menu renders in the top layer (popover) so page
-   content can never paint over it; position comes from the avatar's box. */
-html body #app .shell .aps-account-menu[popover] { position: fixed; inset: auto; top: 62px; right: 14px; left: auto; bottom: auto; margin: 0; overflow: visible; z-index: auto; }
-html body #app .shell .aps-account-menu[popover]::backdrop { background: transparent; }
-@media (max-width: 810px) { html body #app .shell .aps-account-menu[popover] { right: 10px; } }

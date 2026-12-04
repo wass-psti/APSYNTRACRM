@@ -1,7 +1,7 @@
 /** CP-INIT-01: initialization is presentation-only and does not gate auth. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync,existsSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 import {initializationPhaseLabel,startInitialization,setInitializationPhase,finishInitialization} from '../initialization-core.js';
 
 test('startup phases describe real work without invented progress or access success',()=>{
@@ -24,36 +24,31 @@ test('startup phases describe real work without invented progress or access succ
  assert.ok(app.lastIndexOf('finishInitialization()')>app.lastIndexOf('await onRoute()'));
  assert.doesNotMatch(app,/await startInitialization\(/);
 });
-test('splash is the uploaded logo with CSS-only motion; no WebGL scene or CDN libraries',()=>{
+test('WebGL starts optionally and is not required for startup completion',()=>{
  const html=readFileSync('index.html','utf8');
  const source=readFileSync('frontend/initialization-core.js','utf8');
+ const renderer=readFileSync('frontend/initialization-neural-scene.js','utf8');
  const css=readFileSync('frontend/initialization-core.css','utf8');
- const splash=html.slice(html.indexOf('id="apsyntra-init"'),html.indexOf('id="app"'));
  assert.match(html,/id="apsyntra-init"/);
  assert.match(html,/id="apsyntra-init-phase"/);
  assert.match(html,/id="app"><\/div>/);
- assert.match(splash,/<img class="aps-init-logo" src="\.\/frontend\/apsyntra-logo\.webp" alt=""/);
- assert.match(splash,/class="aps-init-name"/);
- assert.match(splash,/class="aps-init-content"/);
- assert.doesNotMatch(splash,/aps-init-scene|aps-init-orb|Neural|NEURAL/);
- assert.equal(existsSync('frontend/initialization-neural-scene.js'),false);
- assert.doesNotMatch(source,/import\(|three@|gsap@|webgl/i);
+ assert.match(source,/import\('\.\/initialization-neural-scene\.js'\)/);
  assert.match(source,/prefers-reduced-motion: reduce/);
+ assert.match(source,/if\(finished\|\|!overlay\.isConnected\)/);
+ assert.match(renderer,/getContext\('webgl2'/);
+ assert.match(renderer,/ShaderMaterial/);
+ assert.match(renderer,/new THREE\.BufferGeometry/);
+ assert.match(renderer,/gsap@3\.12\.5/);
+ assert.match(renderer,/three@0\.170\.0/);
+ assert.match(renderer,/renderer\.setSize\(w,h,false\)/);
+ assert.match(renderer,/renderer\.forceContextLoss\(\)/);
+ assert.match(renderer,/geometry\.dispose\(\)/);
+ assert.match(renderer,/document\.addEventListener\('visibilitychange'/);
+ assert.match(renderer,/document\.removeEventListener\('visibilitychange'/);
  assert.match(css,/prefers-reduced-motion:reduce/);
- assert.match(css,/@keyframes aps-logo-in/);
- assert.doesNotMatch(css,/https?:\/\//);
  assert.doesNotMatch(source,/fetch\(|XMLHttpRequest|access_token|role|permission/);
+ assert.doesNotMatch(renderer,/fetch\(|XMLHttpRequest|access_token|role|permission/);
  assert.doesNotMatch(html,/data-progress="\d+"/);
-});
-test('motion-capable browsers get the animated logo without deferring readiness',()=>{
- const node={dataset:{},isConnected:true,querySelector(){return {textContent:''};}};
- globalThis.document={getElementById:id=>id==='apsyntra-init'?node:null};
- globalThis.window={matchMedia(){return {matches:false}}};
- startInitialization();
- assert.equal(node.dataset.graphics,'logo');
- assert.equal(node.dataset.phase,'startup');
- delete globalThis.document;
- delete globalThis.window;
 });
 test('reduced-motion fallback remains accessible and is removed immediately on readiness',()=>{
  let removed=false;

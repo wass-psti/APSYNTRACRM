@@ -63,16 +63,21 @@ export function renderTeamsConsole({snapshot=null,loading=false,error='',selecte
  const directory=org&&!selected&&directoryView;
  const all=ready&&!selected&&!directory;
  const currentMembers=ready?(directory?snapshot.directory:all?uniqueMembers(snapshot.members):snapshot.members.filter(m=>m.teamId===selected.id)):[];
- const membershipNames=new Map();
+ const membershipNames=new Map(),membershipIds=new Map();
  if(org){
   const names=new Map(teams.map(t=>[t.id,t.name]));
   for(const m of snapshot.members){
    const list=membershipNames.get(m.userId)||[];
    if(names.has(m.teamId))list.push(names.get(m.teamId));
    membershipNames.set(m.userId,list);
+   if(!membershipIds.has(m.userId))membershipIds.set(m.userId,new Set());
+   membershipIds.get(m.userId).add(m.teamId);
   }
  }
  const teamNames=m=>(membershipNames.get(m.userId)||[]).join(', ')||'Not in a team';
+ const manageableCount=teams.filter(t=>t.canManage).length;
+ const manageableIds=new Set(teams.filter(t=>t.canManage).map(t=>t.id));
+ const canAddToTeam=m=>manageableCount>[...(membershipIds.get(m.userId)||[])].filter(id=>manageableIds.has(id)).length;
  const departmentLabel=m=>m.department||(snapshot.departmentReferenceReady?'Unassigned':'Unavailable');
  const currentContent=ready?(selected?snapshot.content.filter(c=>c.teamId===selected.id):snapshot.content):[];
  const needle=sig(teamSearch),memberNeedle=sig(userSearch),contentNeedle=sig(contentSearch);
@@ -85,7 +90,7 @@ export function renderTeamsConsole({snapshot=null,loading=false,error='',selecte
  const title=selected?.name||(directory?'All users':'All teams');
  const memberCount=currentMembers.length;
  const contentCount=currentContent.length;
- const header='<div class="teams-modal-head"><div><h1 id="teams-title">Teams</h1><p>'+(org?'Organize workspace people into independent teams. Membership does not grant application or board access.':'Organize your account users into teams and assign them to content.')+' <a href="https://github.com/wass-psti/APSYNTRACRM/blob/main/docs/'+(org?'cp-crm-teams-03a-organizational-contract.md':'CP-SYSADMIN-01-IMPLEMENTATION-AND-ACTIVATION.md')+'" target="_blank" rel="noopener noreferrer">Learn more</a></p></div>'+
+ const header='<div class="teams-modal-head"><div><h1 id="teams-title">Teams</h1><p>'+(org?'Organize workspace people into independent teams. Membership does not grant application or board access.':'Organize your account users into teams and assign them to content.')+' <a href="https://github.com/wass-psti/APSYNTRACRM/blob/main/docs/'+(org?'cp-crm-teams-03a-organizational-contract.md':'CP-SYSADMIN-01-IMPLEMENTATION-AND-ACTIVATION.md')+'" target="_blank" rel="noopener noreferrer">Learn more</a></p><p class="teams-operation-status" role="status" aria-live="polite" aria-atomic="true"></p></div>'+
   '<div class="teams-header-actions"><button type="button" class="teams-theme" data-action="teams-theme" aria-label="Switch to '+(theme==='dark'?'light':'dark')+' theme" title="Switch to '+(theme==='dark'?'light':'dark')+' theme">'+(theme==='dark'?'☀':'☾')+'</button><button type="button" class="teams-close" data-action="teams-close" aria-label="Close Teams">'+icon('close')+'</button></div></div>';
  const aside='<aside class="teams-sidebar" aria-label="Teams list">'+
   '<button type="button" class="teams-new" data-action="teams-create"'+(!ready||!(org?snapshot.canCreateTeams===true:snapshot.canManageSystemAdmins)?' disabled':'')+'>'+icon('plus')+' New team</button>'+
@@ -121,7 +126,7 @@ export function renderTeamsConsole({snapshot=null,loading=false,error='',selecte
    '<td class="teams-email" title="'+esc(m.email)+'">'+esc(m.email)+'</td><td>'+esc(org?departmentLabel(m):m.title||'—')+'</td>'+
    (directory?'<td title="'+esc(teamNames(m))+'">'+esc(teamNames(m))+'</td>':'')+
    '<td class="teams-actions">'+(m.isOwner?'<span class="teams-owner" title="Team owner" aria-label="Team owner">'+icon('crown')+'</span>':'')+
-    (directory?'<button type="button" data-action="teams-directory-add" data-user-id="'+esc(m.userId)+'"'+(teams.some(t=>t.canManage&&!snapshot.members.some(x=>x.teamId===t.id&&x.userId===m.userId))?'':' disabled title="Create a team or choose another team first"')+'>Add to team</button> '+
+    (directory?'<button type="button" data-action="teams-directory-add" data-user-id="'+esc(m.userId)+'"'+(canAddToTeam(m)?'':' disabled title="Create a team or choose another team first"')+'>Add to team</button> '+
      (m.canAssignDepartment?'<button type="button" data-action="teams-department-edit" data-user-id="'+esc(m.userId)+'">Assign department</button> ':'')+rowMenu(m,null,{...snapshot,mode:'organizational',canManageSystemAdmins:false}):
      selected?rowMenu(m,selected,snapshot):'<button data-action="teams-view-profile" data-user-id="'+esc(m.userId)+'" aria-label="View profile">'+icon('more')+'</button>')+'</td></tr>').join('')+
   '</tbody></table>'+(filteredMembers.length?'':'<div class="teams-empty">'+icon('people')+'<h3>'+(currentMembers.length?'No matching users':directory?'No registered workspace users':org&&!selected?'No team members yet':'No users in this team yet')+'</h3><p>'+(currentMembers.length?'Try another search or filter.':(directory?'No active registered people were returned for this workspace.':org&&!selected?'Open All users to find registered people and assign them to teams.':org?'Add workspace people to this organizational team.':'Add teammates to manage access together.'))+'</p>'+
@@ -130,17 +135,21 @@ export function renderTeamsConsole({snapshot=null,loading=false,error='',selecte
   '<div class="teams-table-wrap"><table class="teams-table"><thead><tr><th>Name</th><th>Type</th><th>Access</th><th><span class="teams-sr">Actions</span></th></tr></thead><tbody>'+
   filteredContent.map(c=>'<tr><td><span class="teams-content-name">'+icon('board')+esc(c.name)+'</span></td><td>'+esc(c.contentType)+'</td><td><span class="teams-access-pill">'+esc(c.accessLevel)+'</span></td><td class="teams-actions">'+(selected&&canManage?'<button data-action="teams-content-remove" data-content-type="'+esc(c.contentType)+'" data-content-id="'+esc(c.contentId)+'" aria-label="Remove team content access">'+icon('close')+'</button>':'')+'</td></tr>').join('')+
   '</tbody></table>'+(filteredContent.length?'':'<div class="teams-empty">'+icon('board')+'<h3>No content assigned</h3><p>Assigned boards, folders and apps appear here.</p></div>')+'</div>';
+ const selectedMemberIds=new Set(selected?currentMembers.map(m=>m.userId):[]);
+ const availableUsers=addUsersOpen&&selected&&canManage?snapshot.directory.filter(u=>
+  !selectedMemberIds.has(u.userId)&&sig(u.name+' '+u.email+(org?' '+departmentLabel(u):'')).includes(sig(addUsersSearch))):[];
  const addUsers=addUsersOpen&&selected&&canManage?'<div class="teams-add-users" role="group" aria-label="Add team members">'+
   '<label class="teams-search">'+icon('search')+'<input id="teams-add-user-search" placeholder="Search workspace people" value="'+esc(addUsersSearch)+'" autocomplete="off" aria-label="Search workspace members"></label>'+
-  '<div class="teams-add-results">'+snapshot.directory.filter(u=>!snapshot.members.some(m=>m.teamId===selected.id&&m.userId===u.userId)&&sig(u.name+' '+u.email+(org?' '+departmentLabel(u):'')).includes(sig(addUsersSearch))).slice(0,org?snapshot.directory.length:24).map(u=>
+  '<div class="teams-add-results">'+availableUsers.slice(0,org?snapshot.directory.length:24).map(u=>
    '<button data-action="teams-member-add" data-user-id="'+esc(u.userId)+'">'+avatar(u.name,u.userId)+'<span><strong>'+esc(u.name)+'</strong><small>'+esc(u.email)+'</small></span>'+icon('plus')+'</button>').join('')+
+   (availableUsers.length?'':'<p class="teams-add-empty">'+(addUsersSearch?'No matching users available. Matching people may already belong to this team.':'All registered users are already members of this team.')+'</p>')+
    '</div></div>':'';
  const banner=selected?.isSystem?'<div class="teams-system-banner">'+icon('shield')+'Members of this team are System Admins automatically.</div>':'';
  const directoryNote=directory?'<p class="teams-directory-note">'+(!teams.length?'No teams yet. Create a team, then assign users. ':'')+(!snapshot.departmentReferenceReady?'Department reference is unavailable in this workspace. ':'')+'Department assignments and team memberships are independent.</p>':'';
  const body=ready?'<div class="teams-detail">'+headerDetail+tabs+banner+'<div class="teams-detail-content">'+directoryNote+toolbar+addUsers+rows+'</div></div>':
   '<div class="teams-detail teams-pending"><div class="teams-cover"></div><div class="teams-pending-body">'+
   (loading?'<div class="teams-skeleton teams-skeleton-heading"></div>'+Array.from({length:5},()=>'<div class="teams-skeleton teams-skeleton-row"></div>').join(''):
-   '<h2>Team management is not available yet</h2><p>'+esc(error||'The signed Teams backend has not been activated. No team or role changes were made.')+'</p><button class="teams-primary" data-action="teams-retry">Retry</button>')+
+   '<h2>Team management is not available yet</h2><p>'+esc(error||'The signed Teams service could not be verified. Retry to refresh the current workspace.')+'</p><button class="teams-primary" data-action="teams-retry">Retry</button>')+
   '</div></div>';
  return '<div class="teams-backdrop" data-teams-backdrop><section class="teams-dialog" role="dialog" aria-modal="true" aria-labelledby="teams-title" data-teams-dialog data-teams-theme="'+esc(theme)+'">'+header+
   '<div class="teams-body">'+aside+body+'</div></section></div>';

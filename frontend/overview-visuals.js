@@ -13,8 +13,7 @@ const paths=Object.freeze({
  shield:'<path d="M12 22s8-4.2 8-10V5l-8-3-8 3v7c0 5.8 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/>',
  arrow:'<path d="M5 12h14m-6-6 6 6-6 6"/>',
  check:'<path d="m5 12 4.5 4.5L19 7"/>',
- lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
- search:'<circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4.5 4.5"/>'
+ lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>'
 });
 /* Filled dark-theme counterparts; leave existing outline artwork for light mode. */
 const solidPaths = Object.freeze({
@@ -33,7 +32,6 @@ const solidPaths = Object.freeze({
     '<path d="M20.5 4v7h-7l2.6-2.6A6 6 0 0 0 5.9 10l-2.3-1A8.5 8.5 0 0 1 18 6.5L20.5 4ZM3.5 20v-7h7l-2.6 2.6A6 6 0 0 0 18.1 14l2.3 1A8.5 8.5 0 0 1 6 17.5L3.5 20Z"/>',
   arrow:
     '<path d="M4 11h11.9l-4.1-4.1 1.7-1.7L20.5 12l-7 6.8-1.7-1.7 4.1-4.1H4v-2Z"/>',
-  search: '<path d="M11 3a8 8 0 0 1 6.3 12.9l4.4 4.4-1.4 1.4-4.4-4.4A8 8 0 1 1 11 3Zm0 2.2a5.8 5.8 0 1 0 0 11.6 5.8 5.8 0 0 0 0-11.6Z" fill-rule="evenodd"/>',
 });
 
 /** @param {OverviewIcon} icon */

@@ -59,7 +59,7 @@ const paths=['index.html','frontend/apsyntra-styles.bundle.css','frontend/app.js
  'frontend/apsyntra-logo.webp','frontend/time-tracker-map.js',
  'frontend/time-tracker-log.js','frontend/time-tracker-gps.js',
  'frontend/time-tracker-gps.css','frontend/initialization-core.js',
- 'frontend/initialization-core.css',
+ 'frontend/initialization-neural-scene.js','frontend/initialization-core.css',
  'paseo/index.html','paseo/pages-redirect.js','paseo/pages-restore.js',
  'paseo/assets/index-B7JvIaHa.js','paseo/assets/index-BnBeAX06.css'];
 const digest=x=>createHash('sha256').update(x).digest('hex');

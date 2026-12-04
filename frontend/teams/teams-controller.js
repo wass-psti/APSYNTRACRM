@@ -2,6 +2,39 @@ import {TeamsClient,withDepartmentReferences} from './teams-client.js';
 import {renderTeamsConsole} from './teams-ui.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const scopeKey=ctx=>ctx?.user_id&&ctx?.workspace_id?ctx.user_id+'|'+ctx.workspace_id:'';
+const sameSnapshot=(a,b)=>a===b||JSON.stringify(a)===JSON.stringify(b);
+const transientRead=error=>[0,408,429].includes(Number(error?.status))||Number(error?.status)>=500||
+ ['NETWORK_UNAVAILABLE','REQUEST_TIMEOUT','REQUEST_ABORTED'].includes(error?.code);
+const scrollRegions=['.teams-sidebar','.teams-detail','.teams-detail-content','.teams-table-wrap','.teams-add-results'];
+function focusKey(el){
+ if(!el)return '';
+ if(el.id)return '#'+CSS.escape(el.id);
+ if(el.dataset?.action){
+  let selector='[data-action="'+CSS.escape(el.dataset.action)+'"]';
+  for(const key of ['userId','teamId','tab','contentId']){
+   if(el.dataset[key]!==undefined)selector+='[data-'+key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+'="'+CSS.escape(el.dataset[key])+'"]';
+  }
+  return selector;
+ }
+ return '';
+}
+function captureView(host){
+ const focused=host.contains(document.activeElement)?document.activeElement:null;
+ return {focused,key:focusKey(focused),start:focused?.selectionStart,end:focused?.selectionEnd,
+  scroll:scrollRegions.map(selector=>{const node=host.querySelector(selector);return [selector,node?.scrollTop||0,node?.scrollLeft||0];})};
+}
+function restoreView(host,view){
+ for(const [selector,top,left] of view.scroll){
+  const node=host.querySelector(selector);if(node){node.scrollTop=top;node.scrollLeft=left;}
+ }
+ if(!view.focused||view.focused.isConnected||!view.key)return;
+ const target=host.querySelector(view.key);
+ if(target&&!target.disabled){target.focus({preventScroll:true});
+  if(typeof target.setSelectionRange==='function'&&Number.isInteger(view.start)&&Number.isInteger(view.end))
+   target.setSelectionRange(view.start,view.end);
+ }
+}
 const field=(label,name,value='',type='text')=>'<label class="teams-dialog-field">'+esc(label)+
  '<input name="'+esc(name)+'" type="'+esc(type)+'" value="'+esc(value)+'" autocomplete="off" required></label>';
 const choice=(label,name,options,selected='')=>'<label class="teams-dialog-field">'+esc(label)+'<select name="'+esc(name)+'">'+
@@ -25,7 +58,9 @@ export class TeamsController {
   this.api=api;this.auth=auth;this.getContext=getContext;this.getBoards=getBoards;
   this.onClose=onClose;this.onToast=onToast;this.client=new TeamsClient(api);
   this.loadDepartmentReferences=loadDepartmentReferences;this.assignDepartment=assignDepartment;
-  this.host=null;this.seq=0;this.busy=false;this.loading=false;this.error='';
+  this.host=null;this.seq=0;this.busy=false;this.loading=true;this.error='';
+  this.readPending=null;this.refreshError='';this.operationStatus='';this.mountedScope='';
+  this.lastMarkup=null;this.lastModal=null;this.modalOrigin='';
   this.snapshot=null;this.selectedTeamId=null;this.directoryView=true;this.teamSearch='';this.teamFilter='all';this.filterOpen=false;
   this.tab='users';this.userSearch='';this.contentSearch='';this.systemAdminsOnly=false;
   this.addUsersOpen=false;this.addUsersSearch='';this.theme='dark';this.modal=null;
@@ -39,11 +74,15 @@ export class TeamsController {
   if(host&&!document.head.querySelector('link[data-apsyntra-teams-css]')){
    const sheet=document.createElement('link');
    sheet.rel='stylesheet';
-   sheet.href='./frontend/teams/teams.css?v=cp-crm-teams-03';
+   sheet.href='./frontend/teams/teams.css?v=cp-crm-teams-05';
    sheet.dataset.apsyntraTeamsCss='true';
    document.head.append(sheet);
   }
+  const identity=scopeKey(this.getContext());
+  if(this.mountedScope&&this.mountedScope!==identity)this.unmount();
+  this.mountedScope=identity;
   if(this.host!==host){
+   this.lastMarkup=null;this.lastModal=null;
    this.host?.removeEventListener('click',this.onClick,true);
    this.host?.removeEventListener('input',this.onInput,true);
    this.host?.removeEventListener('change',this.onChange,true);
@@ -52,6 +91,7 @@ export class TeamsController {
    host?.addEventListener('input',this.onInput,true);
    host?.addEventListener('change',this.onChange,true);
   }
+  if(host)this.bindGlobal();
   this.render();
  }
  unmount(){
@@ -60,7 +100,11 @@ export class TeamsController {
   this.host?.removeEventListener('change',this.onChange,true);
   document.removeEventListener('keydown',this.onKey,true);
   document.removeEventListener('pointerdown',this.onOutside,true);
-  this.globalBound=false;this.host=null;this.modal=null;this.snapshot=null;this.busy=false;this.loading=false;
+  this.globalBound=false;this.host=null;this.modal=null;this.pending=null;this.snapshot=null;
+  this.busy=false;this.loading=true;this.readPending=null;this.mountedScope='';
+  this.lastMarkup=null;this.lastModal=null;this.modalOrigin='';this.error='';this.refreshError='';this.operationStatus='';
+  this.selectedTeamId=null;this.directoryView=true;this.addUsersOpen=false;this.addUsersSearch='';
+  this.teamSearch='';this.userSearch='';this.contentSearch='';this.tab='users';
  }
  current(){
   const ctx=this.getContext();return !!ctx&&this.auth.isSignedIn&&
@@ -73,39 +117,121 @@ export class TeamsController {
   try{return withDepartmentReferences(snapshot,await this.loadDepartmentReferences());}
   catch{return snapshot;}
  }
- async load(){
-  const seq=++this.seq,ctx=this.getContext();
-  this.loading=true;this.error='';this.snapshot=null;this.render();
+ hasPendingEdit(){return this.busy||!!this.modal;}
+ operationCurrent(seq,ctx){
+  return seq===this.seq&&this.current()&&scopeKey(this.getContext())===scopeKey(ctx);
+ }
+ adoptSnapshot(snapshot){
+  if(!sameSnapshot(this.snapshot,snapshot))this.snapshot=snapshot;
+  if(this.selectedTeamId&&snapshot.status==='VERIFIED_TEAMS'&&!snapshot.teams.some(t=>t.id===this.selectedTeamId)){
+   this.selectedTeamId=null;this.directoryView=true;this.addUsersOpen=false;this.addUsersSearch='';
+  }
+ }
+ load({background=false}={}){
+  if(this.busy||(background&&this.modal))return Promise.resolve(false);
+  const ctx=this.getContext(),identity=scopeKey(ctx);
+  if(this.readPending?.identity===identity)return this.readPending.promise;
+  const seq=++this.seq;
+  const retained=this.snapshot?.status==='VERIFIED_TEAMS'&&this.current()&&
+   this.snapshot.actorId===ctx?.user_id&&this.snapshot.workspaceId===ctx?.workspace_id;
+  if(!retained){this.snapshot=null;this.loading=true;this.error='';this.render();}
+  const pending={identity,promise:null};
+  this.readPending=pending;
+  pending.promise=this.refreshSnapshot({seq,ctx,retained}).finally(()=>{
+   if(this.readPending===pending)this.readPending=null;
+  });
+  return pending.promise;
+ }
+ async refreshSnapshot({seq,ctx,retained}){
   try{
    if(!this.current())throw Error('Teams requires an active verified session.');
    const verified=await this.auth.getVerifiedUser();
+   if(!this.operationCurrent(seq,ctx))return false;
    const current=await this.api.context();
+   if(!this.operationCurrent(seq,ctx))return false;
    if(verified?.id!==ctx.user_id||current.user_id!==ctx.user_id||
     current.workspace_id!==ctx.workspace_id)throw Error('Teams signed context changed.');
    const snapshot=await this.readSnapshot(ctx);
-   const sameContext=()=>seq===this.seq&&this.current()&&this.getContext()?.workspace_id===ctx.workspace_id&&this.getContext()?.user_id===ctx.user_id;
-   if(!sameContext())return;
-   this.snapshot=snapshot;
+   if(!this.operationCurrent(seq,ctx))return false;
+   this.refreshError='';this.error='';
    if(snapshot.status==='UNAVAILABLE')this.error=
-    'The native Teams service is not activated. Team records are unavailable; no team or role changes were made.';
-   if(snapshot.status==='VERIFIED_TEAMS'&&this.selectedTeamId&&
-      !snapshot.teams.some(t=>t.id===this.selectedTeamId))this.selectedTeamId=null;
+    'The signed Teams endpoints are unavailable. Retry to verify the service.';
+   this.adoptSnapshot(snapshot);
+   return snapshot.status==='VERIFIED_TEAMS';
   }catch(error){
-   if(seq!==this.seq)return;
-   this.snapshot=null;this.error='Unable to load the verified Teams console. '+String(error?.message||'Please retry.');
+   if(!this.operationCurrent(seq,ctx))return false;
+   // Only a confirmed transient transport failure may retain same-scope data.
+   // Denial, invalid scope or invalid signed response still clears the view.
+   if(retained&&transientRead(error)){
+    this.refreshError='Refresh delayed — showing last verified data.';
+   }else{
+    this.snapshot=null;this.refreshError='';
+    this.error='Unable to load the verified Teams console. '+String(error?.message||'Please retry.');
+   }
+   return false;
   }finally{
-   if(seq===this.seq){this.loading=false;this.render();
-     this.host?.querySelector('#teams-search')?.focus({preventScroll:true});}
+   if(seq===this.seq){this.loading=false;this.render();}
   }
  }
  render(){
-  if(!this.host)return;
-  this.host.innerHTML=renderTeamsConsole({
-   snapshot:this.snapshot,loading:this.loading,error:this.error,selectedTeamId:this.selectedTeamId,directoryView:this.directoryView,
+  const host=this.host;if(!host)return;
+  const ctx=this.getContext();
+  const signed=this.snapshot?.status==='VERIFIED_TEAMS'&&this.current()&&
+   this.snapshot.actorId===ctx?.user_id&&this.snapshot.workspaceId===ctx?.workspace_id;
+  // Never render a retained snapshot belonging to a previous signed workspace.
+  const snapshot=signed?this.snapshot:null;
+  const markup=renderTeamsConsole({
+   snapshot,loading:this.loading,error:this.error,selectedTeamId:this.selectedTeamId,directoryView:this.directoryView,
    teamSearch:this.teamSearch,teamFilter:this.teamFilter,filterOpen:this.filterOpen,tab:this.tab,userSearch:this.userSearch,
    contentSearch:this.contentSearch,systemAdminsOnly:this.systemAdminsOnly,
    addUsersOpen:this.addUsersOpen,addUsersSearch:this.addUsersSearch,theme:this.theme
-  })+(this.modal||'');
+  });
+  const modal=signed?this.modal||'':'';
+  const view=captureView(host);
+  if(markup!==this.lastMarkup||!host.querySelector('.teams-dialog')){
+   const live=host.querySelector('.teams-dialog');
+   if(!live||!this.lastMarkup){
+    host.innerHTML=markup;
+    this.lastModal=null;
+   }else{
+    // Compare generated regions, not enhanced/live DOM. Unchanged sections
+    // retain their exact nodes, focus, scroll, and open menus.
+    const previous=document.createElement('template'),next=document.createElement('template');
+    previous.innerHTML=this.lastMarkup;next.innerHTML=markup;
+    for(const selector of ['.teams-modal-head','.teams-sidebar','.teams-detail']){
+     const before=previous.content.querySelector(selector),after=next.content.querySelector(selector);
+     if(before?.outerHTML!==after?.outerHTML&&after)live.querySelector(selector)?.replaceWith(after);
+    }
+    live.dataset.teamsTheme=this.theme;
+   }
+   this.lastMarkup=markup;
+  }
+  if(modal!==this.lastModal){
+   host.querySelector('[data-teams-subdialog]')?.remove();
+   if(modal)host.insertAdjacentHTML('beforeend',modal);
+   this.lastModal=modal;
+  }
+  const dialog=host.querySelector('.teams-dialog');
+  const busy=this.busy?'true':'false';
+  if(dialog?.getAttribute('aria-busy')!==busy)dialog?.setAttribute('aria-busy',busy);
+  const status=dialog?.querySelector('.teams-operation-status'),message=this.operationStatus||this.refreshError;
+  if(status&&status.textContent!==message)status.textContent=message;
+  restoreView(host,view);
+ }
+ beginMutation(){
+  const seq=++this.seq;this.readPending=null;
+  this.busy=true;this.loading=false;this.modal=null;this.pending=null;
+  this.refreshError='';this.operationStatus='Saving change…';this.render();
+  return seq;
+ }
+ async recoverMutation(seq,ctx){
+  if(!this.operationCurrent(seq,ctx))return;
+  this.busy=false;this.operationStatus='';
+  await this.load();
+ }
+ finishMutation(seq,ctx){
+  if(!this.operationCurrent(seq,ctx))return;
+  this.busy=false;this.operationStatus='';this.render();
  }
  scope(){
   const s=this.snapshot,ctx=this.getContext();
@@ -116,56 +242,69 @@ export class TeamsController {
  async mutate(action,args={}){
   if(this.busy)throw Error('Another Teams change is in progress.');
   const {s,ctx}=this.scope();
-  this.busy=true;this.modal=null;this.render();
+  const seq=this.beginMutation();
   try{
-   const identity=await this.auth.getVerifiedUser(),current=await this.api.context();
+   const identity=await this.auth.getVerifiedUser();
+   if(!this.operationCurrent(seq,ctx))return;
+   const current=await this.api.context();
+   if(!this.operationCurrent(seq,ctx))return;
    if(identity?.id!==ctx.user_id||current.user_id!==ctx.user_id||
       current.workspace_id!==ctx.workspace_id)throw Error('Signed Teams identity changed.');
    const latest=await this.client.snapshot({workspaceId:ctx.workspace_id,actorId:ctx.user_id});
+   if(!this.operationCurrent(seq,ctx))return;
    if(latest.status!=='VERIFIED_TEAMS'||latest.mode!==s.mode||latest.revision!==s.revision)
     throw Error('Team membership changed in another session. Refresh before retrying.');
-   this.snapshot=null;this.render();
    const receipt=await this.client.change({workspaceId:ctx.workspace_id,actorId:ctx.user_id,
     action,expectedRevision:s.revision,mode:s.mode,...args});
+   if(!this.operationCurrent(seq,ctx))return;
    const after=await this.readSnapshot(ctx);
-   if(!this.current()||this.getContext()?.workspace_id!==ctx.workspace_id||
-    after.status!=='VERIFIED_TEAMS'||after.mode!==s.mode||after.revision!==receipt.revision)
+   if(!this.operationCurrent(seq,ctx))return;
+   if(after.status!=='VERIFIED_TEAMS'||after.mode!==s.mode||after.revision!==receipt.revision)
     throw Error('Team write acknowledgement was not confirmed by a new signed readback.');
    if(s.mode==='organizational'&&!verifiesOrganizationalChange(after,action,args,receipt))
     throw Error('Organizational Teams change was not confirmed by persisted records.');
-   this.snapshot=after;
+   this.adoptSnapshot(after);
    if(action==='create'&&receipt.teamId){this.selectedTeamId=receipt.teamId;this.directoryView=false;}
    if(action==='delete'&&this.selectedTeamId===args.teamId){this.selectedTeamId=null;this.directoryView=true;}
    this.onToast?.('Team change verified and audited.');
   }catch(error){
-   this.error=String(error?.message||'Team update failed.');
-   try{await this.load();}catch{/* preserve fail-closed */}
+   if(!this.operationCurrent(seq,ctx))return;
+   await this.recoverMutation(seq,ctx);
    throw error;
-  }finally{this.busy=false;this.render();}
+  }finally{this.finishMutation(seq,ctx);}
  }
  async changeDepartment({userId,department}={}){
   if(this.busy)throw Error('Another Teams change is in progress.');
   const {s,ctx}=this.scope();
   if(s.mode!=='organizational'||!this.assignDepartment)throw Error('Department editor unavailable.');
-  this.busy=true;this.closeDialog();
+  const seq=this.beginMutation();
   try{
-   const identity=await this.auth.getVerifiedUser(),current=await this.api.context();
+   const identity=await this.auth.getVerifiedUser();
+   if(!this.operationCurrent(seq,ctx))return;
+   const current=await this.api.context();
+   if(!this.operationCurrent(seq,ctx))return;
    if(identity?.id!==ctx.user_id||current.user_id!==ctx.user_id||current.workspace_id!==ctx.workspace_id)
     throw Error('Signed Teams identity changed.');
    const before=await this.readSnapshot(ctx);
-   if(!this.current()||this.getContext()?.workspace_id!==ctx.workspace_id||before.mode!=='organizational'||
+   if(!this.operationCurrent(seq,ctx))return;
+   if(before.mode!=='organizational'||
     !before.directory.some(p=>p.userId===userId&&p.canAssignDepartment)||!before.departmentNames?.includes(department))
     throw Error('Select an eligible workspace employee and current department.');
    await this.assignDepartment({boardId:before.departmentBoardId,userId,department});
+   if(!this.operationCurrent(seq,ctx))return;
    const after=await this.readSnapshot(ctx);
-   if(!this.current()||this.getContext()?.workspace_id!==ctx.workspace_id||after.mode!=='organizational'||
+   if(!this.operationCurrent(seq,ctx))return;
+   if(after.mode!=='organizational'||
     after.directory.find(p=>p.userId===userId)?.department!==department)
     throw Error('Department assignment could not be confirmed by signed readback.');
-   this.snapshot=after;this.onToast?.('Department assignment verified.');
-  }catch(error){await this.load();throw error;}
-  finally{this.busy=false;this.render();}
+   this.adoptSnapshot(after);this.onToast?.('Department assignment verified.');
+  }catch(error){
+   if(!this.operationCurrent(seq,ctx))return;
+   await this.recoverMutation(seq,ctx);throw error;
+  }finally{this.finishMutation(seq,ctx);}
  }
  ask(title,message,action,args={},fields='',submit='Confirm',danger=false){
+  this.modalOrigin=focusKey(this.host?.contains(document.activeElement)?document.activeElement:null);
   this.modal='<div class="teams-subdialog-backdrop" data-teams-subdialog>'+
    '<form class="teams-subdialog" data-teams-confirm><h3>'+esc(title)+'</h3><p>'+esc(message)+'</p>'+
    fields+'<div class="teams-dialog-buttons"><button type="button" data-teams-cancel>Cancel</button>'+
@@ -173,7 +312,11 @@ export class TeamsController {
   this.pending={action,args};this.render();
   this.host.querySelector('.teams-subdialog input,.teams-subdialog select,.teams-subdialog button')?.focus();
  }
- closeDialog(){this.modal=null;this.pending=null;this.render();}
+ closeDialog(){
+  this.modal=null;this.pending=null;this.render();
+  if(this.modalOrigin)this.host?.querySelector(this.modalOrigin)?.focus({preventScroll:true});
+  this.modalOrigin='';
+ }
  onKey(event){
   if(!this.host)return;
   if(event.key==='Escape'){
@@ -266,6 +409,7 @@ export class TeamsController {
   if(action==='teams-tab'){this.tab=button.dataset.tab==='content'&&this.snapshot?.mode!=='organizational'?'content':'users';
    this.addUsersOpen=false;this.render();return;}
   if(action==='teams-filter'){if(this.snapshot?.mode==='organizational')return;this.filterOpen=!this.filterOpen;this.render();if(this.filterOpen)this.host.querySelector('#teams-filter-select')?.focus();return;}
+  if(this.busy)throw Error('A Teams change is being verified. Please wait.');
   const {s,team}=this.scope();
   const userId=button.dataset.userId;
   const member=s.members.find(m=>m.userId===userId&&m.teamId===team?.id);

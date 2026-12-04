@@ -1,0 +1,26 @@
+# CP-CRM-TEAMS-05 — Render and synchronization investigation
+
+Status: implementation committed after source investigation and live read-only reproduction; release and final acceptance pending.
+
+## Evidence and root causes
+
+The supplied screenshots show unavailable and populated organizational states, not a network timeline. The accessible signed Chromium tab initially showed 43 directory rows, zero teams (different observed state from the supplied seven-team screenshot); no user-created team was modified. A read-only visibility/manual synchronization probe observed 43 rows at start, one host replacement, three dialog replacements, zero rows at 2759 ms and restored 43 rows at 5432 ms. The visible directory was interrupted for about 2.67 s without a mutation. Resource Timing did not expose RPC names; no specific network timing is inferred from it.
+
+- Controller load clears snapshot and renders a skeleton even for ordinary reconciliation. Mutation clears snapshot a second time before the write and readback. Each render replaced host.innerHTML, discarding focus, menu nodes and scroll.
+- Shared reconcilePlatformSync calls load then global render; refreshSignedCrmRole can independently render on completion. Unlike other native hosts, Teams was not preserved by the application shell.
+- PlatformSync uses focus/visibility/manual/reconnect, board invalidation hints and periodic polling (30 s fallback, 90 s realtime reconciliation; 3 s focus cooldown). These are existing signed checks, not proof of a Teams-specific broadcast. Heartbeats patch the indicator in place. No new scheduler is needed.
+- Teams and department reference RPCs were unknown to DomainApi and invalidated unrelated board/context caches before execution; organizational mutation also lacked explicit domain classification. This can invalidate overlapping signed reads; exact causal correlation to the user's particular mutation is not established.
+- Load and mutation generations were separate; background responses could overwrite later mutation state or cause temporary unavailability. Unmount did not protect every continuation. Focused search also deferred ordinary synchronization under the global edit guard.
+- Department enrichment invokes existing native directory and catalog reads; this can add latency but remains canonical and authorized. Signed preflight, CAS revision, receipt and actual readback remain required. No optimistic success or artificial delay.
+- Add-users search excluded existing members without explaining an empty result. Per-person membership scans repeatedly traversed the roster.
+
+## Correction and acceptance criteria
+
+1. Preserve the mounted Teams host only in the same signed actor/workspace/route. Clear on navigation, invalidation, login or workspace transition.
+2. Keep last verified data while saving or refreshing; show a polite in-place status; only replace changed header/sidebar/detail regions. No identical-snapshot DOM replacement. Preserve focus/caret and scroll across changed regions; separate modal mounting prevents loss of unsaved forms.
+3. Single-flight refresh, operation-generation checks before/after awaits, suppress stale results and defer background reads during edits. Confirmed transport errors may retain same-scope last verified data; denial/invalid signed response clears it. Never replay writes.
+4. Exact known-read classification and domain-only mutation classification for organizational Teams; retain distinct pre/post snapshot requests. Preserve existing authorization and department reference logic.
+5. Add clear empty picker feedback and indexed membership lookup.
+6. Verify focused tests and real Chromium fixture, mainline release and hosted fingerprints, then read-only actual-account sync probe. No existing team/member/department writes for this investigation unless separately authorized.
+
+No new role, permission, schema, package, polling loop, or model training is introduced.

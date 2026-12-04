@@ -102,8 +102,7 @@ test('overview uses escaped identity and board descriptions, no mock operational
 test('overview board summary clarifies limited preview, formats signed counts and keeps paths',()=>{
  const render=new Function('state','name','e','overviewIcon','boardCard','empty',
   'signedCrmRoleLabel','signedCrmIdentityLabel','workspaceRelationLabel','TRADELINK_BOARD_ID','isStandaloneApplicationBoard',
-  // CP-SHELL-02: the dashboard also renders permission-filtered applications.
-  'const dashboardApplications=()=>[];const sidebarIcon=()=>"";const oiIcon=()=>"";'+view+'\nreturn overview();');
+  view+'\nreturn overview();');
  const boards=Array.from({length:175},(_,i)=>({id:String(i),name:'Board '+i,item_count:i===0?6212:0}));
  const state={boards,roleVerified:false,context:{profile:{platform_role:'employee'}}};
  const html=render(state,()=> 'Example User',String,()=>'',b=>'<article data-id="'+b.id+'"></article>',
@@ -165,8 +164,7 @@ test('Workspace essentials is rendered only after verified bootstrap authority',
  // Profile roles must never substitute for the verified bootstrap RPC gate.
  const render=new Function('state','name','e','overviewIcon','boardCard','empty',
   'signedCrmRoleLabel','signedCrmIdentityLabel','workspaceRelationLabel','TRADELINK_BOARD_ID','isStandaloneApplicationBoard',
-  // CP-SHELL-02: the dashboard also renders permission-filtered applications.
-  'const dashboardApplications=()=>[];const sidebarIcon=()=>"";const oiIcon=()=>"";'+view+'\nreturn overview();');
+  view+'\nreturn overview();');
  const makeState=roleVerified=>({
   roleVerified,boards:[],context:{profile:{platform_role:'admin_general_manager'}}
  });
@@ -188,28 +186,4 @@ test('Workspace essentials is rendered only after verified bootstrap authority',
  assert.match(app,/roleConfig\.bootstrapVerified\(\)/);
  assert.match(app,/if\(roleRecheck\)\{/);
  assert.doesNotMatch(app,/if\(roleChanged\|\|sensitive\)/);
-});
-
-test('dashboard leads with search and the permitted applications, and indexes every board for search',()=>{
- const render=new Function('state','name','e','overviewIcon','boardCard','empty',
-  'signedCrmRoleLabel','signedCrmIdentityLabel','workspaceRelationLabel','TRADELINK_BOARD_ID','isStandaloneApplicationBoard',
-  'dashboardApplications','sidebarIcon','oiIcon',view+'\nreturn overview();');
- const esc=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
- const boards=Array.from({length:12},(_,i)=>({id:'b'+i,name:i===3?'<Fuel> requests':'Board '+i,item_count:i}));
- const apps=[{href:'#/time-tracker',label:'TimeTracker',icon:'clock'},{href:'#/order-intake',label:'Order Intake',icon:'x'}];
- const html=render({boards,roleVerified:false,context:{profile:{platform_role:'employee'}}},()=> 'Lucky Example',esc,()=>'',
-  b=>'<article data-id="'+b.id+'"></article>',()=>'<div>Empty</div>',signedCrmRoleLabel,signedCrmIdentityLabel,workspaceRelationLabel,
-  '264ca40d-6e4a-4e4f-97e6-3bd77c97cd88',()=>false,()=>apps,()=>'<svg data-i></svg>',()=>'<svg data-oi></svg>');
- const search=html.indexOf('data-dashboard-search'),appsAt=html.indexOf('class="dash-apps'),stats=html.indexOf('overview-stat-grid'),preview=html.indexOf('overview-board-grid');
- assert.ok(search>0&&search<appsAt&&appsAt<stats&&stats<preview,'search, then apps, then stats, then board preview');
- assert.match(html,/<input type="search" id="dashboard-search" data-dashboard-search/);
- assert.match(html,/Applications <span class="dash-count">2<\/span>/);
- assert.match(html,/<a class="dash-app dash-tone-0" href="#\/time-tracker" data-dashboard-item data-dashboard-text="TimeTracker">/);
- assert.match(html,/href="#\/order-intake"[^>]*>\s*<span class="dash-app-icon" aria-hidden="true"><svg data-oi>/);
- assert.equal((html.match(/class="dash-board-row"/g)||[]).length,12,'every board is searchable, not only the preview');
- assert.match(html,/data-dashboard-text="&lt;Fuel&gt; requests" hidden>/);
- assert.match(html,/class="dash-board-results" data-dashboard-section="boards"[^>]*hidden>/);
- const none=render({boards:[],roleVerified:false,context:{profile:{}}},()=> 'A',esc,()=>'',()=>'',()=>'<div>Empty</div>',
-  signedCrmRoleLabel,signedCrmIdentityLabel,workspaceRelationLabel,'x',()=>false,()=>[],()=>'',()=>'');
- assert.doesNotMatch(none,/class="dash-apps|dash-board-results/);
 });

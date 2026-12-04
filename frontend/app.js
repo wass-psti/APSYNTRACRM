@@ -489,7 +489,7 @@ async function ensureTeamsController(){
  // is opened, preserving the existing signed anonymous startup module budget.
  const {TeamsController}=await import('./teams/teams-controller.js');
  if(!teamsController)teamsController=new TeamsController({api:db,auth,
-   getContext:()=>state.context,getBoards:()=>state.boards,
+   getContext:()=>state.workspaceTransitionPending?null:state.context,getBoards:()=>state.boards,
    loadDepartmentReferences:async()=>{
     const boardId=WORK_MANAGEMENT_BOARD_IDS.timetracker;
     if(!state.boards.some(board=>board.id===boardId))return null;
@@ -1174,6 +1174,7 @@ function stopAuthVisuals(){
  authVisualController=null;
 }
 function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''}={}){
+ teamsController?.unmount();
  stopTimeTrackerClock();
  stopTimeTrackerPixi();
  // Clear detached protected item values on every signed-out transition.
@@ -1628,6 +1629,9 @@ function shell(body){
   const application=existing.querySelector('.main-content .tt-application');
   if(nav&&application)application.prepend(nav);
  }
+ const preserveTeams=body==='<div id="teams-route-host"></div>'&&reusable&&shellRoute===route&&
+  auth.isSignedIn&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
+  !!existing.querySelector('#teams-route-host');
  const preserveDda=body===DDA_HOST_MARKUP&&reusable&&shellRoute===route&&
   auth.isSignedIn&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
   !!existing.querySelector('#dda-native-host');
@@ -1655,7 +1659,7 @@ function shell(body){
    breadcrumb:crumb,
    avatarMarkup:'<span data-avatar-initials aria-hidden="true">'+e(initials(name()))+'</span><img data-avatar-current alt="" hidden />',
    body,
-   preserveContent:preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveLeave
+   preserveContent:preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveLeave||preserveTeams
   });
   if(scrollPositions)restoreBoardGroupScroll(existing.querySelector('.main-content'),scrollPositions);
  }else{
@@ -3443,7 +3447,8 @@ function updatePlatformSyncIndicator(status){
  */
 function platformSyncEditInProgress(){
  const focused=document.activeElement;
- return !!(modal?.isConnected||state.avatarMutationBusy||state.ttBusy||state.ttClockPending||
+ return !!(modal?.isConnected||(state.view==='user-role-management'&&teamsController?.hasPendingEdit())||
+  state.avatarMutationBusy||state.ttBusy||state.ttClockPending||
   state.inlineCell||state.inlineCellBusy||state.inlineAddBusy||
   state.groupEditId||state.groupEditBusy||state.userRoleBusy||state.roleBusy||
   state.ttOtModalOpen||state.ttLogAdminDeleteConfirm||state.loading||state.loadingIssues||
@@ -3452,7 +3457,8 @@ function platformSyncEditInProgress(){
   state.tradeLinkDraft?.busy||
   (tradeLinkDraftRoute()&&tradeLinkDraftHasUnsavedChanges(state.tradeLinkDraft))||
   (state.mrhAddView&&state.tab==='sourcing')||
-  focused?.closest?.('input,textarea,select,[contenteditable="true"]'));
+  (focused?.closest?.('input,textarea,select,[contenteditable="true"]')&&
+   !focused.closest('#teams-route-host .teams-search,#teams-route-host .teams-side-search')));
 }
 /**
  * Drop stale workspace data without discarding a still-valid Auth identity.
@@ -3460,6 +3466,7 @@ function platformSyncEditInProgress(){
  * only an independently failed Auth identity check returns to sign-in.
  */
 function invalidateSignedSyncView({preserveAuth=false,error=null}={}){
+ teamsController?.unmount();
  clearOrderIntake();
  startupCriticalPath.clear();
  performanceProfileAbort?.abort();performanceProfileAbort=null;
@@ -3780,7 +3787,13 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
   }
   return true;
  }
- if(view==='user-role-management'&&teamsController)await teamsController.load();
+ if(view==='user-role-management'&&teamsController){
+  const refreshed=await teamsController.load({background:true});
+  if(!isCurrent())return false;
+  // Shell metadata may change independently; the same-scope Teams host is retained.
+  if(changedBoards||roleChanged)render();
+  return refreshed===true;
+ }
  if(view==='role-configuration'&&state.adminVerified===true)
   await loadRoleConfiguration();
  if(view==='foundation'&&sensitive)await refreshFoundation();
@@ -7508,7 +7521,11 @@ async function onRoute(){
    }
  }
  if(state.view==='user-role-management'){
-  {const controller=await ensureTeamsController();controller.bindGlobal();render();await controller.load();}
+  const serial=routeSerial,actor=state.context?.user_id,workspace=state.context?.workspace_id;
+  const controller=await ensureTeamsController();
+  if(serial!==routeSerial||state.view!=='user-role-management'||!auth.isSignedIn||
+     state.context?.user_id!==actor||state.context?.workspace_id!==workspace)return;
+  controller.bindGlobal();render();await controller.load();
  }
  if(state.view==='role-configuration'){
    state.roleBusy=true;render();
@@ -7594,6 +7611,7 @@ let startupRecoveryActive=false;
 let startupBusy=false;
 let startupRecoveryStage='authentication';
 function renderBootstrapFailure(error){
+ teamsController?.unmount();
  syncDda();
  syncToolTraceability();
  syncEmployeeEvaluation();
