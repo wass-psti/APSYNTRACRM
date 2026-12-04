@@ -1,4 +1,5 @@
 /** OT records use the signed PostgreSQL workflow and existing request table. */
+import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
 export const TT_OT_WRITES_ACCEPTED=true;
 export const TT_OT_MAX_WEEK_OFFSET=5200;
 export const TT_OT_DEFAULT_FILTERS=Object.freeze({weekOffset:0,status:'All',search:'',sort:'newest'});
@@ -253,15 +254,14 @@ const row=(r,access,query='',expandedRequestIds=[],otContractActive=false)=>{
   (expandedRequestIds.includes(r.id)?'<section class="tt-ot-detail" aria-label="Selected overtime request"><strong>Selected request</strong><p>'+esc(r.task||'Not supplied')+'</p></section>':'')+
   '</article>';
 };
-const ttOtIcon=path=>'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+path+'</svg>';
-/** Compact icon actions for the OT table: label stays available to assistive tech and tooltips. */
+/** Compact action icons share the canonical Lucide renderer. */
 const TT_OT_ACTION_ICONS=Object.freeze({
- 'tt-ot-approve':ttOtIcon('<path d="M20 6 9 17l-5-5"/>'),
- 'tt-ot-reject':ttOtIcon('<path d="M18 6 6 18M6 6l12 12"/>'),
- 'tt-ot-edit-request':ttOtIcon('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>'),
- 'tt-ot-edit':ttOtIcon('<path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/>'),
- 'tt-ot-delete':ttOtIcon('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>'),
- 'tt-ot-withdraw':ttOtIcon('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>')
+ 'tt-ot-approve':lucideSvgMarkup('check',{size:16,strokeWidth:2}),
+ 'tt-ot-reject':lucideSvgMarkup('x',{size:16,strokeWidth:2}),
+ 'tt-ot-edit-request':lucideSvgMarkup('pencil',{size:16,strokeWidth:2}),
+ 'tt-ot-edit':lucideSvgMarkup('refresh-cw',{size:16,strokeWidth:2}),
+ 'tt-ot-delete':lucideSvgMarkup('trash-2',{size:16,strokeWidth:2}),
+ 'tt-ot-withdraw':lucideSvgMarkup('trash-2',{size:16,strokeWidth:2})
 });
 const shiftPhtDay=(day,offset)=>new Date(Date.parse(day+'T00:00:00Z')+offset*msDay).toISOString().slice(0,10);
 export function timeTrackerOtDurationLabel(minutes){
