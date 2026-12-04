@@ -4,6 +4,7 @@ import {MATERIAL_SOURCING_BOARD_ID,MATERIAL_SOURCING_GROUP,
  isApprovedPublicMaterialSourcingColumn} from './material-sourcing-schema-plan.js';
 import {boardItemsComplete} from './board/presentation/grid.js';
 import {renderMaterialSourcingAddMaterial} from './material-sourcing-add-material.js';
+import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fields=['Source Type','Material description','Brand','RFQ Ref No','Date required','Leadtime in Weeks'];
@@ -97,7 +98,7 @@ export function renderMaterialSourcingTracker(detail,filters=MATERIAL_TRACKER_DE
  if(options.view==='add'){
   return '<section class="mrh-tracker mrh-add-app" aria-label="Material Sourcing application">'+
    '<header class="mrh-tracker-head"><div class="mrh-tracker-identity">'+
-    '<span class="mrh-tracker-logo" aria-hidden="true">◈</span><div>'+
+    '<span class="mrh-tracker-logo" aria-hidden="true">'+lucideSvgMarkup('package',{size:22})+'</span><div>'+
     '<span class="label-top">Material Request Hub / Procurement workspace</span>'+
     '<h2>Material Sourcing</h2><p>Procurement tracking &amp; material management</p></div></div></header>'+
    '<div class="mrh-add-canvas"><nav class="mrh-tracker-viewtabs" aria-label="Material Tracker views">'+
@@ -120,44 +121,44 @@ export function renderMaterialSourcingTracker(detail,filters=MATERIAL_TRACKER_DE
  };
  return '<section class="mrh-tracker" aria-label="Material Sourcing application">'+
   '<header class="mrh-tracker-head"><div class="mrh-tracker-identity">'+
-   '<span class="mrh-tracker-logo" aria-hidden="true">◈</span><div>'+
+   '<span class="mrh-tracker-logo" aria-hidden="true">'+lucideSvgMarkup('package',{size:22})+'</span><div>'+
    '<span class="label-top">Material Request Hub / Procurement workspace</span>'+
    '<h2>Material Sourcing</h2><p>Procurement tracking &amp; material management</p></div></div>'+
    '<div class="mrh-head-tools"><span class="mrh-head-live"><span aria-hidden="true">●</span> Signed board data</span>'+
-   '<button type="button" class="secondary" data-action="refresh-board" aria-label="Refresh Material Sourcing">↻ Refresh</button></div></header>'+
+   '<button type="button" class="secondary" data-action="refresh-board" aria-label="Refresh Material Sourcing">'+lucideSvgMarkup('refresh-cw',{size:16})+' Refresh</button></div></header>'+
   '<div class="mrh-tracker-body">'+
    '<div class="mrh-section-heading"><span>Key metrics</span><small>Based on loaded authorized records</small></div>'+
    '<div class="mrh-tracker-stats" aria-label="Loaded materials summary">'+
-    countCard('Total materials',nfmt(all.length),{icon:'▣',tone:'mrh-kpi-total',note:'Tracked part numbers'})+
-    countCard('Local',nfmt(locals),{icon:'↗',tone:'mrh-kpi-local',note:'Locally sourced'})+
-    countCard('Import',nfmt(imports),{icon:'◎',tone:'mrh-kpi-import',note:'Imported materials'})+
-    countCard('Overdue',nfmt(overdue),{icon:'◷',tone:'mrh-kpi-overdue',note:'Past required date'})+
+    countCard('Total materials',nfmt(all.length),{icon:lucideSvgMarkup('package',{size:18}),tone:'mrh-kpi-total',note:'Tracked part numbers'})+
+    countCard('Local',nfmt(locals),{icon:lucideSvgMarkup('arrow-up-right',{size:18}),tone:'mrh-kpi-local',note:'Locally sourced'})+
+    countCard('Import',nfmt(imports),{icon:lucideSvgMarkup('truck',{size:18}),tone:'mrh-kpi-import',note:'Imported materials'})+
+    countCard('Overdue',nfmt(overdue),{icon:lucideSvgMarkup('clock',{size:18}),tone:'mrh-kpi-overdue',note:'Past required date'})+
     countCard('Total buying', 'Restricted',{icon:'₱',tone:'mrh-kpi-protected',note:'Protected financial data'})+
     sourceBreakdown(locals,imports,unknown)+
    '</div>'+
    (!boardItemsComplete(detail)?'<p class="mrh-data-warning" role="status">Partial board page: displayed counts exclude records not yet loaded.</p>':'')+
-   '<div class="mrh-tracker-ratebar"><span class="mrh-rate-icon" aria-hidden="true">⇄</span>'+
+   '<div class="mrh-tracker-ratebar"><span class="mrh-rate-icon" aria-hidden="true">'+lucideSvgMarkup('arrow-left-right',{size:16})+'</span>'+
     '<span>Exchange rates &amp; landed costs</span><span class="mrh-rate-note">Available in authorized protected item details when configured</span></div>'+
    '<nav class="mrh-tracker-viewtabs" aria-label="Material Tracker views">'+
     '<span class="mrh-active-view" aria-current="page">All items</span>'+
-    '<button type="button" data-action="mrh-add-view">＋ Add Material</button>'+
+    '<button type="button" data-action="mrh-add-view">'+lucideSvgMarkup('plus',{size:14})+' Add Material</button>'+
    '</nav>'+
    '<div class="mrh-table-panel">'+
     '<div class="mrh-tracker-controls"><label class="mrh-search-field">'+
-     '<span aria-hidden="true" class="mrh-search-icon">⌕</span><span class="sr-only">Search materials</span>'+
+     '<span aria-hidden="true" class="mrh-search-icon">'+lucideSvgMarkup('search',{size:16})+'</span><span class="sr-only">Search materials</span>'+
      '<input type="search" id="mrh-tracker-search" placeholder="Search materials, part numbers, brands or RFQs…" maxlength="120" value="'+esc(filters.search||'')+'"></label>'+
     '<label class="mrh-source-filter"><span class="sr-only">Source Type</span><select id="mrh-tracker-source">'+
      [['all','All sources'],['Local','Local'],['Import','Import']].map(([value,label])=>
       '<option value="'+value+'"'+(filters.source===value?' selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
     '<label class="mrh-tracker-overdue"><input type="checkbox" id="mrh-tracker-overdue"'+(filters.overdue?' checked':'')+'>'+
      ' Overdue <span class="mrh-overdue-count">'+overdue+'</span></label>'+
-    '<button type="button" class="mrh-export-csv" data-action="mrh-export-csv" title="Export only visible public material fields">⇩ Export CSV</button>'+
+    '<button type="button" class="mrh-export-csv" data-action="mrh-export-csv" title="Export only visible public material fields">'+lucideSvgMarkup('download',{size:16})+' Export CSV</button>'+
     '<span class="mrh-loaded-count" role="status" aria-live="polite">'+rows.length+' of '+all.length+' loaded</span></div>'+
     '<div class="mrh-tracker-table-scroll" role="region" aria-label="Horizontally scrollable materials table" tabindex="0">'+
      '<table class="mrh-tracker-table"><thead><tr>'+
        ['Part number','Created','Source Type','RFQ Ref No','Material description','Brand','Quantity','Date required','Lead (weeks)']
         .map(c=>'<th scope="col">'+c+'</th>').join('')+'</tr></thead>'+
-      '<tbody><tr class="mrh-group-row"><th scope="rowgroup" colspan="9"><span class="mrh-group-glyph" aria-hidden="true">◇</span>'+
+      '<tbody><tr class="mrh-group-row"><th scope="rowgroup" colspan="9"><span class="mrh-group-glyph" aria-hidden="true">'+lucideSvgMarkup('layers',{size:16})+'</span>'+
        '<span>Main group</span><span class="mrh-group-count">'+nfmt(all.length)+'</span></th></tr>'+
        (rows.length?rows.map(displayed).join(''):'<tr><td colspan="9" class="mrh-tracker-empty">No matching materials in the authorized board. No sample records are generated.</td></tr>')+
      '</tbody></table></div></div>'+
