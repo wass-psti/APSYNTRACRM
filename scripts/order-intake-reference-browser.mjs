@@ -32,7 +32,9 @@ const integrationFixture=fixture+
  let detailDelay=null,latestRevision=null;
  class OrderIntakeRegistryClient{
   async detail(id){if(detailDelay)await detailDelay;const value=rows.find(item=>item.id===id);return latestRevision===null?value:{...value,revision:latestRevision};}
+  async recordConfirmation(doc,id,sha256){window.integrationAudit={orderId:doc.orderId,total:doc.total,revision:doc.revision,id,sha256};}
  }
+ document.addEventListener('click',event=>{const link=event.target.closest('a[download]');if(link&&link.href.startsWith('blob:')){event.preventDefault();window.integrationDownload=link.download;}});
  const e=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
  const flushVisibleBoardContent=()=>{},toast=()=>{},errorMessage=error=>error.message;
  const notice=error=>{window.integrationError=error.message;};
@@ -45,30 +47,27 @@ const integrationFixture=fixture+
   hideModal();orderIntakeActionRun++;orderIntakeRoute=parseOrderIntakeRoute(orderIntakeHref(section,{},id));
   history.replaceState(null,'',orderIntakeRoute.canonicalHash);
   orderIntakeRecord=id?{row:rows.find(item=>item.id===id),activity:{rows:[]}}:null;
-  window.integrationError=null;renderIntegration();
+  window.integrationError=null;window.integrationAudit=null;window.integrationDownload=null;renderIntegration();
  };
  window.integrationDelay=()=>{detailDelay=new Promise(resolve=>window.releaseDetail=()=>{detailDelay=null;resolve();});};
  window.integrationRevision=value=>latestRevision=value;
  root.addEventListener('click',event=>{
   const button=event.target.closest('[data-oi-action]');if(!button||!orderIntakeRoute)return;
-  const action=button.dataset.oiAction;
-  if(['row-edit','row-confirmation'].includes(action)){event.preventDefault();void queueOrderIntakeRecordAction(action,button.dataset.oiId,button);}
-  else if(action==='confirmation')openOrderIntakeConfirmation(orderIntakeRecord?.row,orderIntakeReturnFocus(action,null,button));
-  else if(action==='edit')openOrderIntakeEditor(true,orderIntakeRecord?.row,orderIntakeReturnFocus(action,null,button));
+  event.preventDefault();dispatchOrderIntakeRecordAction(button);
  });
- `+hostBlock('function orderIntakeReturnFocus(','function openOrderIntakeLifecycle(')+
+ `+hostBlock('function dispatchOrderIntakeRecordAction(','function openOrderIntakeLifecycle(')+
  hostBlock('function openOrderIntakeConfirmation(','let avatarHydrationPromise=')+
  hostBlock('function hideModal()','function openFRTCollabPanel(');
 const server=createServer((req,res)=>{
  const path=new URL(req.url,'http://127.0.0.1').pathname;
  if(path==='/'){
-  res.setHeader('Content-Type','text/html');res.end('<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><div id="app"></div><script type="module" src="/fixture.js"></script></body></html>');return;
+  res.setHeader('Content-Type','text/html');res.end('<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><div id="app"></div><script type="module" src="/frontend/fixture.js"></script></body></html>');return;
  }
- if(path==='/fixture.js'){res.setHeader('Content-Type','text/javascript');res.end(integrationFixture);return;}
- if(!path.startsWith('/frontend/')||!/^\/frontend\/[a-zA-Z0-9_./-]+\.(js|css)$/.test(path)||path.includes('..')){res.statusCode=404;res.end();return;}
+ if(path==='/frontend/fixture.js'){res.setHeader('Content-Type','text/javascript');res.end(integrationFixture);return;}
+ if(!path.startsWith('/frontend/')||!/^\/frontend\/[a-zA-Z0-9_./-]+\.(js|css|png|webp|jpg|jpeg)$/.test(path)||path.includes('..')){res.statusCode=404;res.end();return;}
  const asset=resolve(root,'.'+path);
  if(!existsSync(asset)){res.statusCode=404;res.end();return;}
- res.setHeader('Content-Type',extname(asset)==='.css'?'text/css':'text/javascript');res.end(readFileSync(asset));
+ res.setHeader('Content-Type',({'.css':'text/css','.js':'text/javascript','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg'})[extname(asset)]);res.end(readFileSync(asset));
 });
 function chromePath(){
  return [process.env.CHROME_BIN,'/Applications/Chromium.app/Contents/MacOS/Chromium',
@@ -104,6 +103,14 @@ class Page{
 }
 async function until(fn,n=250){for(let i=0;i<n;i++){
  try{if(await fn())return true}catch{}await sleep(100)}throw Error('Browser startup/paint timeout');}
+async function clickVisible(page,selector){
+ const expression=JSON.stringify(selector);
+ await page.evaluate(`(()=>{const el=document.querySelector(${expression});if(!el)throw Error('Missing click target');el.scrollIntoView({block:'center',inline:'nearest'});})()`);
+ let point;
+ await until(async()=>{point=await page.evaluate(`(()=>{const el=document.querySelector(${expression}),r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return {x,y,hit:el.contains(document.elementFromPoint(x,y))};})()`);return point.hit;},100);
+ await page.call('Input.dispatchMouseEvent',{type:'mousePressed',x:point.x,y:point.y,button:'left',clickCount:1});
+ await page.call('Input.dispatchMouseEvent',{type:'mouseReleased',x:point.x,y:point.y,button:'left',clickCount:1});
+}
 async function run(){
  const bin=chromePath();if(!bin)throw Error('Chromium unavailable');
  const profile=mkdtempSync(join(tmpdir(),'apsyntra-order-intake-'));
@@ -174,24 +181,30 @@ async function run(){
     for(const section of ['all-orders','search','dashboard']){
      await page.evaluate('integrationView('+JSON.stringify(section)+')');
      const origin=await page.evaluate('location.hash');
-     await page.evaluate(`(()=>{const button=document.querySelector('[data-oi-action=row-confirmation]');button.closest('.oi-row-menu')?.querySelector('summary')?.click();button.click();})()`);
+     if(section!=='search'){
+      await page.evaluate("document.querySelector('.oi-table-scroll').scrollLeft=document.querySelector('.oi-table-scroll').scrollWidth");
+      await clickVisible(page,'.oi-row-menu summary');
+     }
+     await clickVisible(page,'[data-oi-action=row-confirmation]');
      await until(()=>page.evaluate('!!document.querySelector(".modal-backdrop[data-oi-editor]")'),120);
      const overlay=await page.evaluate(`(()=>{const m=document.querySelector('.modal-backdrop[data-oi-editor]'),r=m.querySelector('.modal').getBoundingClientRect();
       return {title:m.querySelector('h2').textContent,drawer:!!document.querySelector('.oi-drawer'),hash:location.hash,focus:m.contains(document.activeElement),hit:!!document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('.modal')};})()`);
      assert.deepEqual(overlay,{title:'Generate Confirmation',drawer:false,hash:origin,focus:true,hit:true});
-     await page.evaluate('document.querySelector(".modal-actions [data-dismiss]").click()');
+     await clickVisible(page,'.modal-actions [data-dismiss]');
      assert.equal(await page.evaluate('location.hash'),origin);
+     assert.equal(await page.evaluate("document.activeElement.matches('.oi-row-menu summary,[data-oi-action=row-confirmation]')"),true);
      assert.equal(await page.evaluate('!!document.querySelector(".modal-backdrop[data-oi-editor]")'),false);
     }
     // Explicit details routes remain valid and the drawer is suspended only during a dialog.
     for(const action of ['confirmation','edit']){
      await page.evaluate("integrationView('all-orders','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')");
-     await page.evaluate('document.querySelector(".oi-drawer [data-oi-action='+action+']").click()');
+     await clickVisible(page,'.oi-drawer [data-oi-action='+action+']');
      const overlay=await page.evaluate(`(()=>{const m=document.querySelector('.modal-backdrop[data-oi-editor]'),d=document.querySelector('.oi-drawer'),b=document.querySelector('.oi-drawer-backdrop'),r=m.querySelector('.modal').getBoundingClientRect();
       return {drawer:getComputedStyle(d).display,backdrop:getComputedStyle(b).display,focus:m.contains(document.activeElement),hit:!!document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('.modal')};})()`);
      assert.deepEqual(overlay,{drawer:'none',backdrop:'none',focus:true,hit:true});
      await page.evaluate('document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');
      assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".oi-drawer")).display'), 'grid');
+     assert.equal(await page.evaluate('document.activeElement.dataset.oiAction'),action);
     }
     // Historical Edit from the registry also opens without a drawer.
     await page.evaluate("integrationView('all-orders')");
@@ -204,6 +217,24 @@ async function run(){
     await page.evaluate(`(()=>{integrationDelay();document.querySelector('[data-oi-action=row-confirmation]').click();integrationView('search');releaseDetail();})()`);
     await page.evaluate('new Promise(resolve=>setTimeout(resolve,20))');
     assert.equal(await page.evaluate('!!document.querySelector(".modal-backdrop[data-oi-editor]")'),false);
+    if(width===1440&&theme==='light'){
+     // Actual confirmation submit uses the captured row even without a details route.
+     await page.evaluate("integrationView('search')");
+     await clickVisible(page,'[data-oi-action=row-confirmation]');
+     await until(()=>page.evaluate('!!document.querySelector(".modal-backdrop[data-oi-editor]")'),120);
+     await page.evaluate(`(()=>{const form=document.querySelector('#modal-form');form.elements.description.value='Fixture service';form.elements.unitPrice.value='112';form.elements.payment.value='Fixture payment';form.elements.warranty.value='Fixture warranty';form.elements.signatory.selectedIndex=1;})()`);
+     await page.evaluate('integrationRevision(2);document.querySelector("#modal-form").requestSubmit()');
+     await until(()=>page.evaluate('window.integrationError?.includes("Order changed")'),120);
+     assert.equal(await page.evaluate('window.integrationAudit'),null);
+     await page.evaluate('integrationRevision(null);document.querySelector("#modal-form").requestSubmit()');
+     await until(()=>page.evaluate('!!window.integrationDownload'),250);
+     const result=await page.evaluate('({audit:window.integrationAudit,filename:window.integrationDownload,hash:location.hash,open:!!document.querySelector(".modal-backdrop[data-oi-editor]")})');
+     assert.equal(result.audit.orderId,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+     assert.equal(result.audit.total,'112.00');assert.equal(result.audit.revision,1);
+     assert.match(result.audit.sha256,/^[0-9a-f]{64}$/);assert.equal(result.filename,'PO-Confirmation-FIXTURE-001.pdf');
+     assert.equal(result.hash,'#/order-intake/search');assert.equal(result.open,false);
+     console.log('ORDER_INTAKE_CONFIRMATION_SUBMIT_PASS: stale revision rejected, real PDF bytes generated, fixture audit acknowledged, originating route preserved');
+    }
     console.log('ORDER_INTAKE_ACTION_LIFECYCLE_PASS '+width+' '+theme);
     await page.evaluate("integrationView('all-orders')");
     for(const kind of ['editor','confirmation','historical']){

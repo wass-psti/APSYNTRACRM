@@ -716,6 +716,21 @@ async function loadOrderIntakeRecord(route,scope){
 }
 // A record action is not a navigation request. Load fresh details without
 // changing the registry route, opening a drawer or resetting table state.
+function dispatchOrderIntakeRecordAction(button){
+ const action=button.dataset.oiAction;
+ if(['row-edit','row-confirmation'].includes(action)){
+  void queueOrderIntakeRecordAction(action,button.dataset.oiId,button);return true;
+ }
+ // A newer direct action supersedes any outstanding registry detail request.
+ if(action==='create'||action==='edit'||action==='confirmation'){
+  orderIntakeActionRun++;
+  if(action==='create')openOrderIntakeEditor();
+  else if(action==='edit')openOrderIntakeEditor(true,orderIntakeRecord?.row,orderIntakeReturnFocus(action,null,button));
+  else openOrderIntakeConfirmation(orderIntakeRecord?.row,orderIntakeReturnFocus(action,null,button));
+  return true;
+ }
+ return false;
+}
 function orderIntakeReturnFocus(action,id,trigger){
  const original=trigger?.closest('.oi-row-menu')?.querySelector('summary')||trigger;
  return ()=>{
@@ -15310,11 +15325,9 @@ root.addEventListener('click',event=>{
   const scope=orderIntakeScope();
   if(['select-page','select-all','clear-selection','prev-page','next-page','export','bulk-status','bulk-details','bulk-archive','bulk-restore'].includes(orderAction.dataset.oiAction)){handleOrderIntakeTableAction(orderAction.dataset.oiAction);return;}
   if(orderIntakeTable.busy)return;
-  if(['row-edit','row-confirmation'].includes(orderAction.dataset.oiAction))void queueOrderIntakeRecordAction(orderAction.dataset.oiAction,orderAction.dataset.oiId,orderAction);
-  else if(orderAction.dataset.oiAction==='create')openOrderIntakeEditor();
-  else if(orderAction.dataset.oiAction==='edit')openOrderIntakeEditor(true,orderIntakeRecord?.row,orderIntakeReturnFocus('edit',null,orderAction));
-  else if(orderAction.dataset.oiAction==='confirmation')openOrderIntakeConfirmation(orderIntakeRecord?.row,orderIntakeReturnFocus('confirmation',null,orderAction));
-  else if(orderAction.dataset.oiAction==='recipient')void openOrderIntakeRecipient(orderAction.dataset.oiId);
+  if(dispatchOrderIntakeRecordAction(orderAction))return;
+  orderIntakeActionRun++;
+  if(orderAction.dataset.oiAction==='recipient')void openOrderIntakeRecipient(orderAction.dataset.oiId);
   else if(orderAction.dataset.oiAction==='inbox')void openOrderIntakeInbox();
   else if(['status','archive','restore'].includes(orderAction.dataset.oiAction))openOrderIntakeLifecycle(orderAction.dataset.oiAction,orderAction.dataset.oiId);
   else if(orderAction.dataset.oiAction==='refresh'){
