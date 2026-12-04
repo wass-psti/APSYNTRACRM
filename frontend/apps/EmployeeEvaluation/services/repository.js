@@ -7,6 +7,7 @@ import {saveDepartment as buildDepartment} from '../../DailyDepartmentActivity/a
 import {employeeProfileInput,employeeProfilePatch} from '../domain/employee-profile.js';
 import {buildPeriodPatch,readPeriodSettings} from '../domain/period-settings.js';
 import {buildEvaluationV3Input} from '../domain/evaluation-write.js';
+import {FRAMEWORKS} from '../domain/scoring.js';
 const ROLES=['admin','supervisor','employee'];
 function requireEmployee(row, workspaceId) {
   if(!row||typeof row.id!=='string'||!row.id||row.workspace_id!==workspaceId||
@@ -165,7 +166,7 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
         (existing ? result.id!==existing.id || result.revision!==existing.revision+1 :
           result.revision!==1 || source.evaluations.some(row=>row.id===result.id)) ||
         !Array.isArray(result.criteria_snapshot) ||
-        result.criteria_snapshot.length!==(input.frameworkKey==='staff-v3'?10:15) ||
+        result.criteria_snapshot.length!==FRAMEWORKS[input.frameworkKey] ||
         result.employee_snapshot?.id!==employee.id ||
         result.evaluator_snapshot?.id!==source.actor.id ||
         !Number.isFinite(Number(result.overall_score)) ||

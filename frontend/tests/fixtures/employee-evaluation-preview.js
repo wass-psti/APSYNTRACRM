@@ -1,6 +1,6 @@
 import {mountEmployeeEvaluationApplication} from '../../employee-evaluation-application.js';
 import {WORK_MANAGEMENT_WORKSPACE_ID as workspace_id} from '../../workspace-identity.js';
-import {getStaffCriteria,getLeadershipCriteria} from '../../apps/EmployeeEvaluation/domain/criteria.js';
+import {getVersionedCriteria,NEXT_CATALOG_VERSION} from '../../apps/EmployeeEvaluation/domain/versioned-criteria-candidate.js';
 const evaluations=[];
 // Read-only test observation; never used by the application.
 window.fixtureEvaluationReadback=()=>structuredClone(evaluations);
@@ -28,14 +28,14 @@ const api={async rpc(name,args){
  const current=window.fixtureSupervisor?{...actor,role:'supervisor'}:actor;
  const report=window.fixtureNonstandard?{...staff,department:'QA ONLY'}:staff;
  if(name==='employee_evaluation_my_snapshot')return structuredClone({schemaVersion:2,employee:current,evaluations:[],...organization([current])});
- if(name==='employee_evaluation_management_snapshot')return structuredClone({schemaVersion:2,actor:current,employees:window.fixtureSupervisor?[current,report]:rows,evaluations:window.fixtureSupervisor?evaluations.filter(row=>row.employee_id===report.id):evaluations,settings:window.fixtureSettingsEnabled?periodSettings:{},...organization(window.fixtureSupervisor?[current,report]:rows)});
+ if(name==='employee_evaluation_management_snapshot')return structuredClone({schemaVersion:2,actor:current,employees:window.fixtureSupervisor?[current,report]:rows,evaluations:window.fixtureSupervisor?evaluations.filter(row=>row.employee_id===report.id):evaluations,settings:window.fixtureSettingsEnabled?{...periodSettings,...(window.fixtureNewCatalog?{assessment_catalog_version:NEXT_CATALOG_VERSION}:{})}:{},...organization(window.fixtureSupervisor?[current,report]:rows)});
  if(name==='employee_evaluation_save_v3'){
   const input=args.p_input,target=rows.find(row=>row.id===input.employeeId);
   let row=evaluations.find(row=>row.id===input.id);
   if(input.id&&(!row||row.revision!==input.revision))throw Error('EMPLOYEE_EVAL_REVISION_CONFLICT');
   if(!row){
-   if(evaluations.some(row=>row.employee_id===target.id&&row.period===input.period&&row.evaluator_id===current.id))throw Error('Duplicate evaluation');
-   row={id:'evaluation-'+(++next),workspace_id,employee_id:target.id,evaluator_id:current.id,period:input.period,framework_key:input.frameworkKey,criteria_version:input.criteriaVersion,scoring_model:'unweighted-v3',revision:0,created_at:new Date().toISOString(),criteria_snapshot:input.frameworkKey==='staff-v3'?getStaffCriteria(target.dda_department_id):getLeadershipCriteria(),employee_snapshot:{id:target.id,name:target.name,jobTitle:target.job_title},evaluator_snapshot:{id:current.id,name:current.name},department_snapshot:{id:target.dda_department_id,name:target.department}};
+   if(evaluations.some(row=>row.employee_id===target.id&&row.period===input.period&&(!window.fixtureNewCatalog||row.framework_key===input.frameworkKey)))throw Error('Duplicate evaluation');
+   row={id:'evaluation-'+(++next),workspace_id,employee_id:target.id,evaluator_id:current.id,period:input.period,framework_key:input.frameworkKey,criteria_version:input.criteriaVersion,scoring_model:'unweighted-v3',revision:0,created_at:new Date().toISOString(),criteria_snapshot:getVersionedCriteria(input.criteriaVersion,input.frameworkKey,target.dda_department_id),employee_snapshot:{id:target.id,name:target.name,jobTitle:target.job_title},evaluator_snapshot:{id:current.id,name:current.name},department_snapshot:{id:target.dda_department_id,name:target.department}};
    evaluations.push(row);
   }
   const values=Object.values(input.ratings);

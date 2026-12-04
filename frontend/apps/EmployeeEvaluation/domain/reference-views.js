@@ -1,5 +1,5 @@
 import {describeStoredEvaluation,eligibleEvaluationTarget} from './historical-scoring.js';
-import {CATALOG_VERSION} from './criteria.js';
+import {activeCatalogVersion,NEXT_CATALOG_VERSION,frameworksForVersion,getVersionedCriteria,supportsCatalogVersion} from './versioned-criteria-candidate.js';
 
 // Read-only projections of the existing authorized snapshot.
 export function visibleSupervisors(snapshot) {
@@ -29,15 +29,18 @@ export function matchesEvaluationStatus(snapshot,employeeId,framework,status='al
   return status==='evaluated'?completed:status==='pending'?!completed:false;
 }
 
-// Creation retains the deployed one-record-per-period constraint. Read-side
-// draft selection is framework-aware even when independent histories coexist.
+// Preserve the original creation contract until the signed server advertises the new version.
 export function evaluationPeriodActions(snapshot,employee,framework=null){
  const rows=snapshot.evaluations.filter(row=>row.employee_id===employee.id&&row.period===snapshot.settings?.active_period);
  const window=snapshot.settings?.evaluation_window;
  const eligible=eligibleEvaluationTarget(snapshot,employee);
  const resumable=eligible&&['Open','Grace Period'].includes(window)?rows.filter(row=>
-  (!framework||row.framework_key===framework)&&row.evaluator_id===snapshot.actor.id&&row.criteria_version===CATALOG_VERSION&&
-  ['staff-v3','leadership-v3'].includes(row.framework_key)&&row.scoring_model==='unweighted-v3'&&Array.isArray(row.criteria_snapshot)&&
+  (!framework||row.framework_key===framework)&&row.evaluator_id===snapshot.actor.id&&supportsCatalogVersion(snapshot.settings,row.criteria_version)&&
+  frameworksForVersion(row.criteria_version).includes(row.framework_key)&&row.scoring_model==='unweighted-v3'&&Array.isArray(row.criteria_snapshot)&&
   ['Draft','Returned'].includes(row.status)).sort((a,b)=>String(a.framework_key).localeCompare(String(b.framework_key))||a.id.localeCompare(b.id)):[];
- return {canCreate:eligible&&window==='Open'&&!rows.length,resumable};
+ const version=activeCatalogVersion(snapshot.settings);
+ const candidates=frameworksForVersion(version).filter(key=>!framework||key===framework);
+ const creatableFrameworks=eligible&&window==='Open'?candidates.filter(key=>version===NEXT_CATALOG_VERSION?
+  !rows.some(row=>row.framework_key===key)&&Boolean(getVersionedCriteria(version,key,employee.dda_department_id)):!rows.length):[];
+ return {canCreate:creatableFrameworks.length>0,resumable,creatableFrameworks};
 }

@@ -302,6 +302,29 @@ try{
  assert.equal(await page.locator('.ee-card').filter({hasText:'Verified Bulk Personnel'}).count(),1);
  await page.getByRole('button',{name:'Close',exact:true}).click();
  console.log('PASS: exact canonical personnel CSV preview, exclusion and persisted enrollment');
+ // Enable only the synthetic signed capability. The finalized Staff record
+ // must not block Quick or Leadership creation in the same period.
+ await page.evaluate(()=>window.fixtureNewCatalog=true);
+ await page.getByRole('button',{name:'Refresh'}).click();
+ await page.getByLabel('Assessment framework',{exact:true}).selectOption('quick-v3');
+ await finance.getByRole('button',{name:'New Quick evaluation',exact:true}).click();
+ assert.equal(await editor.getByLabel('Assessment framework').inputValue(),'quick-v3');
+ assert.equal(await editor.getByLabel('Assessment framework').isDisabled(),true);
+ await rate(7,'4');await remarks();
+ await editor.getByRole('button',{name:'Submit evaluation'}).click();await confirmed();
+ const quick=await page.evaluate(()=>window.fixtureEvaluationReadback().find(row=>row.framework_key==='quick-v3'));
+ assert.equal(quick.criteria_version,'v3-approved-catalog-3');assert.equal(quick.criteria_snapshot.length,7);assert.equal(quick.overall_score,4);
+ assert.equal(await finance.getByRole('button',{name:'New Quick evaluation',exact:true}).count(),0);
+ await page.getByLabel('Assessment framework',{exact:true}).selectOption('leadership-v3');
+ await finance.getByRole('button',{name:'New Leadership evaluation',exact:true}).click();
+ assert.equal(await editor.getByLabel('Rating (1–5)').count(),15);
+ await editor.getByRole('button',{name:'Cancel'}).click();
+ await page.getByLabel('Assessment framework',{exact:true}).selectOption('quick-v3');
+ const quickRoster=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Export selected roster PDF'}).click();
+ const quickPdf=await quickRoster;
+ assert.equal((await readFile(await quickPdf.path())).subarray(0,5).toString(),'%PDF-');
+ console.log('PASS: versioned Quick editor, separate-framework creation, duplicate exclusion and roster PDF');
  assert.deepEqual(errors,[]);
  console.log('PASS: isolated signed-adapter simulation, search, filter, missing settings, mobile, dark theme, retry and stale-data removal');
 }finally{await browser.close();}
