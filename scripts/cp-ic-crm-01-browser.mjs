@@ -145,10 +145,11 @@ try{
     const edit=page.locator('[data-ic-form="edit"]');
     await edit.getByLabel('Edit description').fill('**Bold** *italic* [Plan](https://example.com/plan) <img src=x onerror=alert(1)>');
     await edit.getByRole('button',{name:'Save revision'}).click();
-    assert.equal(await page.locator('.ic-formatted strong').textContent(),'Bold');
-    assert.equal(await page.locator('.ic-formatted em').textContent(),'italic');
-    assert.equal(await page.locator('.ic-formatted a').getAttribute('href'),'https://example.com/plan');
-    assert.equal(await page.locator('.ic-formatted img').count(),0);
+    const currentDescription=page.locator('.ic-thread-current-description .ic-formatted');
+    assert.equal(await currentDescription.locator('strong').textContent(),'Bold');
+    assert.equal(await currentDescription.locator('em').textContent(),'italic');
+    assert.equal(await currentDescription.locator('a').getAttribute('href'),'https://example.com/plan');
+    assert.equal(await currentDescription.locator('img').count(),0);
     await page.getByRole('button',{name:'Unpin thread',exact:true}).click();
     const update=page.locator('[data-ic-form="update"]');
     await update.getByLabel('Status',{exact:true}).selectOption('Waiting for Input');
