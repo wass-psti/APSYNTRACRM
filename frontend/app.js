@@ -492,8 +492,23 @@ async function ensureTeamsController(){
    loadDepartmentReferences:async()=>{
     const boardId=WORK_MANAGEMENT_BOARD_IDS.timetracker;
     if(!state.boards.some(board=>board.id===boardId))return null;
-    const data=await db.rpc('timetracker_employee_department_directory_snapshot',{p_board_id:boardId});
-    return {boardId,data};
+    // Only enrich independently signed Teams users with existing department data.
+    // The existing native adapter verifies the canonical board, module role and identity.
+    try{
+     const management=await timeTracker.employeeDirectory(boardId);
+     const data={contract:'tt-department-directory-1',boardId:management.boardId,
+      actorId:management.userId,workspaceId:management.workspaceId,
+      assignments:management.employees.members.filter(p=>p.department).map(p=>({userId:p.id,department:p.department}))};
+     return {boardId,data,management};
+    }catch{
+     const data=await db.rpc('timetracker_employee_department_directory_snapshot',{p_board_id:boardId});
+     return {boardId,data};
+    }
+   },
+   assignDepartment:({boardId,userId,department})=>{
+    if(boardId!==WORK_MANAGEMENT_BOARD_IDS.timetracker||!state.boards.some(board=>board.id===boardId))
+     throw Error('Canonical department editor unavailable in this workspace.');
+    return timeTracker.assignEmployeeDepartment(boardId,userId,department);
    },
    onClose:()=>{location.hash='#/overview';},
    onToast:(message,failed=false)=>toast(message,failed)});

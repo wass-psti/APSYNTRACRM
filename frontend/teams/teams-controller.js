@@ -4,8 +4,8 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const field=(label,name,value='',type='text')=>'<label class="teams-dialog-field">'+esc(label)+
  '<input name="'+esc(name)+'" type="'+esc(type)+'" value="'+esc(value)+'" autocomplete="off" required></label>';
-const choice=(label,name,options)=>'<label class="teams-dialog-field">'+esc(label)+'<select name="'+esc(name)+'">'+
- options.map(([v,k])=>'<option value="'+esc(v)+'">'+esc(k)+'</option>').join('')+'</select></label>';
+const choice=(label,name,options,selected='')=>'<label class="teams-dialog-field">'+esc(label)+'<select name="'+esc(name)+'">'+
+ options.map(([v,k])=>'<option value="'+esc(v)+'"'+(v===selected?' selected':'')+'>'+esc(k)+'</option>').join('')+'</select></label>';
 function verifiesOrganizationalChange(snapshot,action,args,receipt){
  const team=snapshot.teams.find(t=>t.id===receipt.teamId);
  const memberOf=id=>snapshot.members.some(m=>m.teamId===id&&m.userId===args.userId);
@@ -21,12 +21,12 @@ function verifiesOrganizationalChange(snapshot,action,args,receipt){
  }
 }
 export class TeamsController {
- constructor({api,auth,getContext,getBoards,loadDepartmentReferences,onClose,onToast}){
+ constructor({api,auth,getContext,getBoards,loadDepartmentReferences,assignDepartment,onClose,onToast}){
   this.api=api;this.auth=auth;this.getContext=getContext;this.getBoards=getBoards;
   this.onClose=onClose;this.onToast=onToast;this.client=new TeamsClient(api);
-  this.loadDepartmentReferences=loadDepartmentReferences;
+  this.loadDepartmentReferences=loadDepartmentReferences;this.assignDepartment=assignDepartment;
   this.host=null;this.seq=0;this.busy=false;this.loading=false;this.error='';
-  this.snapshot=null;this.selectedTeamId=null;this.teamSearch='';this.teamFilter='all';this.filterOpen=false;
+  this.snapshot=null;this.selectedTeamId=null;this.directoryView=true;this.teamSearch='';this.teamFilter='all';this.filterOpen=false;
   this.tab='users';this.userSearch='';this.contentSearch='';this.systemAdminsOnly=false;
   this.addUsersOpen=false;this.addUsersSearch='';this.theme='dark';this.modal=null;
   this.onClick=this.onClick.bind(this);this.onInput=this.onInput.bind(this);
@@ -101,7 +101,7 @@ export class TeamsController {
  render(){
   if(!this.host)return;
   this.host.innerHTML=renderTeamsConsole({
-   snapshot:this.snapshot,loading:this.loading,error:this.error,selectedTeamId:this.selectedTeamId,
+   snapshot:this.snapshot,loading:this.loading,error:this.error,selectedTeamId:this.selectedTeamId,directoryView:this.directoryView,
    teamSearch:this.teamSearch,teamFilter:this.teamFilter,filterOpen:this.filterOpen,tab:this.tab,userSearch:this.userSearch,
    contentSearch:this.contentSearch,systemAdminsOnly:this.systemAdminsOnly,
    addUsersOpen:this.addUsersOpen,addUsersSearch:this.addUsersSearch,theme:this.theme
@@ -134,13 +134,36 @@ export class TeamsController {
    if(s.mode==='organizational'&&!verifiesOrganizationalChange(after,action,args,receipt))
     throw Error('Organizational Teams change was not confirmed by persisted records.');
    this.snapshot=after;
-   if(action==='create'&&receipt.teamId)this.selectedTeamId=receipt.teamId;
+   if(action==='create'&&receipt.teamId){this.selectedTeamId=receipt.teamId;this.directoryView=false;}
+   if(action==='delete'&&this.selectedTeamId===args.teamId){this.selectedTeamId=null;this.directoryView=true;}
    this.onToast?.('Team change verified and audited.');
   }catch(error){
    this.error=String(error?.message||'Team update failed.');
    try{await this.load();}catch{/* preserve fail-closed */}
    throw error;
   }finally{this.busy=false;this.render();}
+ }
+ async changeDepartment({userId,department}={}){
+  if(this.busy)throw Error('Another Teams change is in progress.');
+  const {s,ctx}=this.scope();
+  if(s.mode!=='organizational'||!this.assignDepartment)throw Error('Department editor unavailable.');
+  this.busy=true;this.closeDialog();
+  try{
+   const identity=await this.auth.getVerifiedUser(),current=await this.api.context();
+   if(identity?.id!==ctx.user_id||current.user_id!==ctx.user_id||current.workspace_id!==ctx.workspace_id)
+    throw Error('Signed Teams identity changed.');
+   const before=await this.readSnapshot(ctx);
+   if(!this.current()||this.getContext()?.workspace_id!==ctx.workspace_id||before.mode!=='organizational'||
+    !before.directory.some(p=>p.userId===userId&&p.canAssignDepartment)||!before.departmentNames?.includes(department))
+    throw Error('Select an eligible workspace employee and current department.');
+   await this.assignDepartment({boardId:before.departmentBoardId,userId,department});
+   const after=await this.readSnapshot(ctx);
+   if(!this.current()||this.getContext()?.workspace_id!==ctx.workspace_id||after.mode!=='organizational'||
+    after.directory.find(p=>p.userId===userId)?.department!==department)
+    throw Error('Department assignment could not be confirmed by signed readback.');
+   this.snapshot=after;this.onToast?.('Department assignment verified.');
+  }catch(error){await this.load();throw error;}
+  finally{this.busy=false;this.render();}
  }
  ask(title,message,action,args={},fields='',submit='Confirm',danger=false){
   this.modal='<div class="teams-subdialog-backdrop" data-teams-subdialog>'+
@@ -236,8 +259,10 @@ export class TeamsController {
   if(action==='teams-close')return this.onClose?.();
   if(action==='teams-retry')return this.load();
   if(action==='teams-theme'){this.theme=this.theme==='dark'?'light':'dark';this.render();return;}
-  if(action==='teams-select'){this.selectedTeamId=button.dataset.teamId||null;
-   this.addUsersOpen=false;this.tab='users';this.render();return;}
+  if(action==='teams-directory'){this.selectedTeamId=null;this.directoryView=true;
+   this.addUsersOpen=false;this.tab='users';this.userSearch='';this.render();return;}
+  if(action==='teams-select'){this.selectedTeamId=button.dataset.teamId||null;this.directoryView=false;
+   this.addUsersOpen=false;this.tab='users';this.userSearch='';this.render();return;}
   if(action==='teams-tab'){this.tab=button.dataset.tab==='content'&&this.snapshot?.mode!=='organizational'?'content':'users';
    this.addUsersOpen=false;this.render();return;}
   if(action==='teams-filter'){if(this.snapshot?.mode==='organizational')return;this.filterOpen=!this.filterOpen;this.render();if(this.filterOpen)this.host.querySelector('#teams-filter-select')?.focus();return;}
@@ -245,6 +270,20 @@ export class TeamsController {
   const userId=button.dataset.userId;
   const member=s.members.find(m=>m.userId===userId&&m.teamId===team?.id);
   const org=s.mode==='organizational',sys=s.canManageSystemAdmins===true,manage=team?.canManage===true;
+  if(action==='teams-directory-add'&&org){
+   const person=s.directory.find(p=>p.userId===userId);
+   if(!person)return;
+   const targets=s.teams.filter(t=>t.canManage&&!s.members.some(m=>m.userId===userId&&m.teamId===t.id));
+   if(!targets.length)throw Error('Create a team or choose another team first.');
+   return this.ask('Add to team',person.name+' will be assigned to the selected organizational team.','add_member',
+    {userId},choice('Team','teamId',targets.map(t=>[t.id,t.name])),'Add to team');
+  }
+  if(action==='teams-department-edit'&&org){
+   const person=s.directory.find(p=>p.userId===userId);
+   if(!person?.canAssignDepartment||!this.assignDepartment)throw Error('Existing department editor is unavailable for this user.');
+   return this.ask('Assign department',person.name+' — Department changes affect new clock-ins; historical records and team memberships are unchanged.',
+    'assign_department',{userId},choice('Department','department',[['','Select a department'],...s.departmentNames.map(n=>[n,n])],person.department||''),'Save department');
+  }
   if(action==='teams-view-profile'){
    const person=s.directory.find(u=>u.userId===userId);
    if(!person)return;
@@ -327,9 +366,10 @@ export class TeamsController {
   if(action==='none'){this.closeDialog();return true;}
   const form=new FormData(event.target);
   const payload={...args};
-  for(const key of ['name','destinationTeamId','contentId','accessLevel','assetUrl'])
+  for(const key of ['name','teamId','department','destinationTeamId','contentId','accessLevel','assetUrl'])
    if(form.has(key))payload[key]=String(form.get(key)||'').trim()||null;
-  void this.mutate(action,payload).catch(error=>this.onToast?.(String(error?.message||error),true));
+  const save=action==='assign_department'?this.changeDepartment(payload):this.mutate(action,payload);
+  void save.catch(error=>this.onToast?.(String(error?.message||error),true));
   return true;
  }
 }

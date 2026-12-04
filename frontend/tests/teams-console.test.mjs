@@ -148,7 +148,9 @@ test('Teams route and controller do not wire a TimeTracker employee fallback',()
  const app=readFileSync('frontend/app.js','utf8');
  const route=app.slice(app.indexOf('async function ensureTeamsController()'),app.indexOf('const e=value=>',app.indexOf('async function ensureTeamsController()')));
  assert.match(route,/new TeamsController/);
- assert.doesNotMatch(route,/employeeDirectory|employeeBoardId|loadEmployeeDirectory/);
+ assert.doesNotMatch(route,/employeeBoardId|loadEmployeeDirectory|projectDepartmentTeams/);
+ assert.match(route,/timeTracker\.employeeDirectory\(boardId\)/);
+ assert.match(route,/timeTracker\.assignEmployeeDepartment\(boardId,userId,department\)/);
  const controller=readFileSync('frontend/teams/teams-controller.js','utf8');
  assert.doesNotMatch(controller,/departmentRoster|renderDepartmentTeams|projectDepartmentTeams|loadEmployeeDirectory/);
 });
@@ -243,4 +245,71 @@ test('organizational receipt without matching persisted records cannot report su
  await assert.rejects(()=>controller.mutate('create',{name:'Not persisted'}),/not confirmed by persisted records/);
  assert.equal(toasts.length,0);
  assert.equal(controller.snapshot.teams.length,1);
+});
+
+const managementReference=()=>({...reference(),management:{
+ userId:actor,workspaceId:ws,boardId:board,moduleRole:'System Admin',
+ employees:{scope:'SIGNED_TIMETRACKER_EMPLOYEES',userId:actor,workspaceId:ws,boardId:board,
+  departmentsReady:true,members:[{id:user,department:'Engineering'}]},
+ departmentCatalog:{scope:'SIGNED_TIMETRACKER_DEPARTMENT_CATALOG',userId:actor,workspaceId:ws,boardId:board,
+  departments:[{id:general,name:'Engineering'},{id:finance,name:'Finance'}]}
+}});
+test('registered users remain visible when zero teams exist, with distinct All teams empty state',()=>{
+ const data=validateOrganizationalTeamsSnapshot({...orgRaw(),teams:[],members:[]},{workspaceId:ws,actorId:actor});
+ const enriched=withDepartmentReferences(data,managementReference());
+ const html=renderTeamsConsole({snapshot:enriched});
+ assert.match(html,/All users/);assert.match(html,/2 registered users/);
+ assert.match(html,/Taylor/);assert.match(html,/Manager/);assert.match(html,/Not in a team/);
+ assert.match(html,/No teams yet/);assert.match(html,/teams-directory-add[^>]*disabled/);
+ assert.match(html,/teams-department-edit/);
+ assert.equal((html.match(/data-action="teams-department-edit"/g)||[]).length,2); // direct and menu, one eligible user
+ const teams=renderTeamsConsole({snapshot:enriched,directoryView:false});
+ assert.match(teams,/No team members yet/);assert.doesNotMatch(teams,/taylor@example.com/);
+ assert.equal(enriched.teams.length,0);assert.equal(enriched.members.length,0);
+});
+test('directory membership display and search do not infer departments or team memberships',()=>{
+ const data=withDepartmentReferences(validateOrganizationalTeamsSnapshot(orgRaw(),{workspaceId:ws,actorId:actor}),managementReference());
+ const html=renderTeamsConsole({snapshot:data,userSearch:'finance'});
+ assert.match(html,/Manager/);assert.doesNotMatch(html,/taylor@example.com/);
+ assert.match(renderTeamsConsole({snapshot:data,userSearch:'cross-functional'}),/Taylor/);
+ assert.match(renderTeamsConsole({snapshot:data,selectedTeamId:finance}),/Taylor/);
+ assert.doesNotMatch(renderTeamsConsole({snapshot:data,selectedTeamId:finance}),/manager@example.com/);
+ assert.equal(data.directory.find(p=>p.userId===actor).canAssignDepartment,false);
+ const invalid=managementReference();invalid.management.workspaceId=general;
+ assert.equal(withDepartmentReferences(data,invalid).directory.some(p=>p.canAssignDepartment),false);
+});
+test('directory can select target team without existing membership and uses the existing mutation',async()=>{
+ const controller=controllerFor(async name=>{if(name==='apsyntra_teams_snapshot')throw absent();return orgRaw();});
+ await controller.load();const prompts=[];controller.ask=(...args)=>prompts.push(args);
+ await controller.act('teams-directory-add',{dataset:{userId:actor}});
+ assert.equal(prompts[0][2],'add_member');assert.equal(prompts[0][3].userId,actor);
+ assert.match(prompts[0][4],/name="teamId"/);assert.match(prompts[0][4],/Cross-functional project/);
+ await assert.rejects(()=>controller.act('teams-directory-add',{dataset:{userId:user}}),/Create a team/);
+ await controller.act('teams-select',{dataset:{teamId:''}});assert.equal(controller.directoryView,false);
+ await controller.act('teams-directory',{dataset:{}});assert.equal(controller.directoryView,true);
+});
+test('department changes reuse existing authorized adapter, verify readback and preserve Teams',async()=>{
+ let department='Engineering';const writes=[];
+ const controller=controllerFor(async name=>{if(name==='apsyntra_teams_snapshot')throw absent();return orgRaw();},{
+  loadDepartmentReferences:async()=>{const r=managementReference();r.data.assignments[0].department=department;r.management.employees.members[0].department=department;return r;},
+  assignDepartment:async args=>{writes.push(args);department=args.department;}
+ });
+ await controller.load();const prompts=[];controller.ask=(...args)=>prompts.push(args);
+ await controller.act('teams-department-edit',{dataset:{userId:user}});
+ assert.equal(prompts[0][2],'assign_department');assert.match(prompts[0][4],/value="Engineering" selected/);
+ await assert.rejects(()=>controller.changeDepartment({userId:actor,department:'Finance'}),/eligible/);
+ await assert.rejects(()=>controller.changeDepartment({userId:user,department:'Fake department'}),/current department/);
+ await controller.changeDepartment({userId:user,department:'Finance'});
+ assert.deepEqual(writes,[{boardId:board,userId:user,department:'Finance'}]);
+ assert.equal(controller.snapshot.directory.find(p=>p.userId===user).department,'Finance');
+ assert.equal(controller.snapshot.teams.length,1);assert.equal(controller.snapshot.members.length,1);
+ assert.equal(controller.snapshot.revision,7);
+});
+test('unconfirmed department readback never reports success',async()=>{
+ const toasts=[];const controller=controllerFor(async name=>{if(name==='apsyntra_teams_snapshot')throw absent();return orgRaw();},{
+  loadDepartmentReferences:async()=>managementReference(),assignDepartment:async()=>{},onToast:m=>toasts.push(m)
+ });
+ await controller.load();
+ await assert.rejects(()=>controller.changeDepartment({userId:user,department:'Finance'}),/could not be confirmed/);
+ assert.equal(toasts.length,0);assert.equal(controller.snapshot.directory[0].department,'Engineering');
 });

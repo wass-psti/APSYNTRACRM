@@ -112,7 +112,7 @@ export function validateOrganizationalTeamsSnapshot(raw,{workspaceId,actorId}={}
 }
 /** Optional read-only department metadata; never creates a team or member. */
 export function withDepartmentReferences(snapshot,reference){
- const {boardId,data}=reference||{};
+ const {boardId,data,management}=reference||{};
  if(snapshot?.mode!=='organizational'||!uuid.test(boardId||'')||
   data?.contract!=='tt-department-directory-1'||data.boardId!==boardId||
   data.actorId!==snapshot.actorId||data.workspaceId!==snapshot.workspaceId||
@@ -123,8 +123,22 @@ export function withDepartmentReferences(snapshot,reference){
    !p.department.trim()||p.department.length>250)return snapshot;
   departments.set(p.userId,p.department);
  }
- const decorate=p=>Object.freeze({...p,department:departments.get(p.userId)||null});
- return Object.freeze({...snapshot,members:Object.freeze(snapshot.members.map(decorate)),
+ // The canonical adapter already checks its existing TimeTracker management role.
+ // Retain only eligible IDs and department names, never replace the Teams directory.
+ const scoped=value=>value?.userId===snapshot.actorId&&value.workspaceId===snapshot.workspaceId&&value.boardId===boardId;
+ const catalog=management?.departmentCatalog,employees=management?.employees;
+ const authorized=scoped(management)&&['System Admin','IT Administrator'].includes(management.moduleRole)&&
+  scoped(catalog)&&catalog.scope==='SIGNED_TIMETRACKER_DEPARTMENT_CATALOG'&&
+  scoped(employees)&&employees.scope==='SIGNED_TIMETRACKER_EMPLOYEES'&&employees.departmentsReady===true&&
+  Array.isArray(catalog.departments)&&catalog.departments.length<=500&&Array.isArray(employees.members)&&
+  employees.members.length<=10000;
+ const names=authorized?catalog.departments.map(d=>d.name):[];
+ const validNames=names.every(n=>typeof n==='string'&&n.trim()&&n.length<=250)&&new Set(names).size===names.length;
+ const eligible=new Set(authorized&&validNames?employees.members.map(m=>m.id):[]);
+ const decorate=p=>Object.freeze({...p,department:departments.get(p.userId)||null,
+  canAssignDepartment:eligible.has(p.userId)&&names.length>0});
+ return Object.freeze({...snapshot,departmentReferenceReady:true,departmentBoardId:boardId,
+  departmentNames:Object.freeze(validNames?names:[]),members:Object.freeze(snapshot.members.map(decorate)),
   directory:Object.freeze(snapshot.directory.map(decorate))});
 }
 const missingRpc=error=>error?.status===404&&error?.code==='PGRST202';

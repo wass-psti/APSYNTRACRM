@@ -45,6 +45,10 @@ const organizational=validateOrganizationalTeamsSnapshot({
  members:directory.slice(0,2).map(person=>({...person,teamId:id(120)})),
  directory
 },{workspaceId:ws,actorId:actor});
+const emptyOrganizational=validateOrganizationalTeamsSnapshot({
+ contract:'apsyntra-organizational-teams-v1',workspaceId:ws,actorId:actor,revision:1,
+ teams:[],members:[],directory
+},{workspaceId:ws,actorId:actor});
 const browser=await chromium.launch({
  headless:true,executablePath:process.env.CHROME_BIN||undefined,
  args:['--no-sandbox','--disable-gpu']
@@ -94,13 +98,18 @@ try{
  for(const width of [375,390,768,813,860,861,1024,1280,1728]){
   await page.setViewportSize({width,height:844});
   for(const theme of ['light','dark']){
-   for(const fixture of [snapshot,organizational,null]){
-    const markup=renderTeamsConsole({snapshot:fixture,selectedTeamId:fixture===organizational?id(120):teams[4].id,theme});
+   for(const fixture of [snapshot,organizational,emptyOrganizational,null]){
+    const markup=renderTeamsConsole({snapshot:fixture,selectedTeamId:fixture===emptyOrganizational?null:fixture===organizational?id(120):teams[4].id,theme});
     await page.setContent('<!doctype html><html><body style="margin:0"><div id="app">'+markup+'</div></body></html>');
     await page.addStyleTag({path:'frontend/teams/teams.css'});
     assert.equal(await page.locator('.teams-department-directory').count(),0);
-    assert.equal(await page.locator('.teams-table tbody tr').count(),fixture?2:0);
+    assert.equal(await page.locator('.teams-table tbody tr').count(),fixture===emptyOrganizational?directory.length:fixture?2:0);
     assert.equal(await page.locator('[data-action="teams-retry"]').count(),fixture?0:1);
+    if(fixture===emptyOrganizational){
+     assert.equal(await page.locator('[data-action="teams-directory"][aria-current="true"]').count(),1);
+     assert.equal(await page.locator('[data-action="teams-directory-add"]').count(),directory.length);
+     assert.equal(await page.locator('[data-action="teams-directory-add"]:enabled').count(),0);
+    }
     if(fixture===organizational){
      assert.equal(await page.locator('[data-action="teams-create"]').isEnabled(),true);
      assert.equal(await page.locator('[data-tab="content"],[data-action="teams-admin-grant"],[data-action="teams-owner-add"]').count(),0);
