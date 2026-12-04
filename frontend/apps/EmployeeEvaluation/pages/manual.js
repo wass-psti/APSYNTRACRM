@@ -1,0 +1,18 @@
+// Only document functionality available in this application; do not describe pending features as implemented.
+export function showEvaluationManual(container,onClose){
+ const doc=container.ownerDocument;
+ const add=(parent,tag,text)=>{const node=doc.createElement(tag);node.textContent=text;parent.append(node);return node;};
+ container.replaceChildren();container.hidden=false;
+ add(container,'h2','Employee Evaluation user manual');
+ const sections=[
+ ['Directory and Teams','Use Employee Directory, search, recorded department, organizational team and organizational department filters. Team membership and the current organizational department are maintained in Teams. The recorded DDA/evaluation department determines supported assessment criteria. Refresh to recognize reassignment.'],
+ ['Personnel and departments','Authorized administrators can enroll verified registered personnel, edit employee information, assign recorded departments, assign supervisors, and deactivate or reactivate participation. Duplicate review identifies possible conflicts; names alone do not establish identity. No automatic merge, deletion or enrollment is performed.'],
+ ['Assessment workflow','Open a configured period, select an eligible employee, complete the 10 staff or 15 leadership ratings (integers 1–5), save a draft or submit. Review, return, resubmit and finalize using the existing role-scoped controls. Current Teams membership does not grant evaluation authority.'],
+ ['Scoring and history','V3.0 scores are arithmetic means. Legacy weighted records are kept separate. Filter history by framework, historical department, evaluator and Philippine calendar dates. Historical snapshots are not overwritten when a person moves teams or departments.'],
+ ['Analytics and reports','Management can open HR Analytics, choose a scoring generation and period, and filter by current organization. Employee averages are weighted equally. Export selected roster PDFs or completed individual evaluation PDFs. Reports use persisted records; a missing score is not zero.'],
+ ['Period and synchronization','Use Configuration to review and save the evaluation period. Refresh the application to retrieve changes in other sessions. Confirm the saved message and reloaded record before treating a change as persisted.'],
+ ['Troubleshooting and known limitations','If mapping or authorization is unavailable, confirm the Work Management workspace and existing application enrollment. Refresh after a revision conflict. The original Quick Evaluation criteria, unsupported departmental mappings and bulk import require further source recovery or implementation. Do not use another assessment as a substitute.']
+ ];
+ for(const [heading,body] of sections){add(container,'h3',heading);add(container,'p',body);}
+ const close=add(container,'button','Close');close.type='button';close.addEventListener('click',onClose);
+}

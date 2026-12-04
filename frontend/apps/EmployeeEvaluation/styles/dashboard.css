@@ -66,3 +66,5 @@ html[data-aps-monday-theme="dark"] .ee-app [data-ee-period][data-window="Closed"
 .ee-app .ee-card .ee-primary{width:100%;justify-self:stretch}
 .ee-app [data-ee-tabs]{gap:8px;flex-wrap:wrap}
 @media(max-width:480px){.ee-app .ee-filters label{flex:1 1 100%}.ee-app [data-ee-period] .ee-period-configure{grid-row:auto;grid-column:1;justify-self:start}}
+
+.ee-analytics-bar{display:grid;grid-template-columns:minmax(100px,1fr) minmax(90px,2fr) minmax(45px,auto);align-items:center;gap:10px;min-width:0;font-size:.86rem}.ee-analytics-bar meter{width:100%;min-width:0}.ee-analytics-bar span{overflow-wrap:anywhere}.ee-analytics-bar strong{text-align:right;font-variant-numeric:tabular-nums}.ee-app [data-ee-analytics-results]{display:grid;gap:10px;min-width:0}@media(max-width:480px){.ee-analytics-bar{grid-template-columns:minmax(0,1fr) minmax(60px,1fr)}.ee-analytics-bar strong{grid-column:1/-1;text-align:left}}

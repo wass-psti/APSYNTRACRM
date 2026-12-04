@@ -1,3 +1,4 @@
+import {duplicateCandidates} from '../domain/duplicates.js';
 // Shared directory controls. No automatic enrollment or writes on load.
 export function showPersonnelEditor(container,directory,employees,repository,{onClose,onEmployeeChange,onDepartmentChange,isCurrent,onBusy=()=>{}}){
  const doc=container.ownerDocument;
@@ -19,6 +20,7 @@ export function showPersonnelEditor(container,directory,employees,repository,{on
  const actions=add(container,'div');actions.className='ee-editor-actions';
  const personnelTab=button(actions,'Personnel',()=>renderPersonnel());
  const departmentTab=button(actions,'Departments',()=>void renderDepartments());
+ const duplicateTab=button(actions,'Duplicate review',()=>renderDuplicates());
  button(actions,'Close',onClose);
  const content=add(container,'div');content.className='ee-personnel-content';const status=add(container,'p');status.setAttribute('role','status');
  let renderSerial=0,busy=false;
@@ -27,7 +29,7 @@ export function showPersonnelEditor(container,directory,employees,repository,{on
  function renderPersonnel(){
   if(busy||!active())return;
   renderSerial++;content.replaceChildren();status.textContent='';
-  personnelTab.setAttribute('aria-pressed','true');departmentTab.setAttribute('aria-pressed','false');
+  personnelTab.setAttribute('aria-pressed','true');departmentTab.setAttribute('aria-pressed','false');duplicateTab.setAttribute('aria-pressed','false');
   add(content,'h3','Verified personnel selection');
   const search=add(add(content,'label','Search verified personnel'),'input');search.type='search';
   const person=select(content,'Verified personnel');const details=add(content,'p');
@@ -78,10 +80,26 @@ export function showPersonnelEditor(container,directory,employees,repository,{on
   try{if(active())await after(result,error);}
   finally{busy=false;onBusy(false);if(active())for(const [el,disabled] of prior)if(el.isConnected)el.disabled=disabled;}
  }
+ function renderDuplicates(){
+  if(busy||!active())return;
+  renderSerial++;content.replaceChildren();status.textContent='';
+  personnelTab.setAttribute('aria-pressed','false');departmentTab.setAttribute('aria-pressed','false');duplicateTab.setAttribute('aria-pressed','true');
+  add(content,'h3','Potential duplicate employee records');
+  add(content,'p','Matching identifiers, emails or normalized names are review candidates only. Review the records and existing identity links before any correction. No records are merged or removed here.');
+  const groups=duplicateCandidates(employees);
+  if(!groups.length)add(content,'p','No duplicate candidates found in the loaded directory.');
+  for(const group of groups){
+   const detail=add(content,'details');add(detail,'summary',group.label+' match · '+group.rows.length+' records');
+   for(const row of group.rows){
+    add(detail,'p',row.name+' · '+(row.employee_code||'No directory identifier')+' · '+(row.email||'No email')+' · '+(row.department||'Unassigned')+' · '+(row.active?'Active':'Inactive'));
+    add(detail,'p','Internal record ID: '+row.id);
+   }
+  }
+ }
  async function renderDepartments(){
   if(busy||!active())return;
   const serial=++renderSerial;content.replaceChildren();status.textContent='Loading shared department catalog…';
-  personnelTab.setAttribute('aria-pressed','false');departmentTab.setAttribute('aria-pressed','true');
+  personnelTab.setAttribute('aria-pressed','false');departmentTab.setAttribute('aria-pressed','true');duplicateTab.setAttribute('aria-pressed','false');
   let snapshot;
   try{snapshot=await repository.loadSharedDepartments();}catch(error){if(active()&&serial===renderSerial)status.textContent='Shared department catalog unavailable. Refresh before retrying.';return;}
   if(!active()||serial!==renderSerial)return;

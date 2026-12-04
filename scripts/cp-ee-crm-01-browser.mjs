@@ -44,6 +44,13 @@ try{
  assert.equal(await page.locator('[data-ee-org-team]').isVisible(),false);
  assert.equal(await page.locator('[data-ee-grid] .ee-card').count(),2);
  console.log('PASS: scoped Teams multi-membership, department intersection, reassignment refresh and unavailable fallback');
+ await page.getByRole('button',{name:'HR Analytics'}).click();
+ assert.match(await page.locator('[data-ee-analytics-results]').textContent(),/Active employees2/);
+ assert.match(await page.locator('[data-ee-analytics-results]').textContent(),/Pending2/);
+ await page.getByRole('button',{name:'Employee Directory'}).click();
+ await page.getByRole('button',{name:'Manual',exact:true}).click();
+ await page.getByRole('heading',{name:'Employee Evaluation user manual'}).waitFor();
+ await page.getByRole('button',{name:'Close',exact:true}).click();
  assert.match(await page.locator('[data-ee-grid]').textContent(),/Directory identifier: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/);
  assert.match(await page.locator('[data-ee-grid]').textContent(),/Directory identifier: SYN-001/);
  assert.match(await page.locator('[data-ee-period]').textContent(),/Internal UUIDs are not company-issued employee codes/);
@@ -89,6 +96,9 @@ try{
  await page.evaluate(()=>window.fixtureWriteFailure=false);
  const openPersonnel=async()=>{await page.getByRole('button',{name:'Personnel & departments'}).click();await page.getByRole('heading',{name:'Verified personnel selection'}).waitFor();};
  await openPersonnel();
+ await page.getByRole('button',{name:'Duplicate review'}).click();
+ await page.getByRole('heading',{name:'Potential duplicate employee records'}).waitFor();
+ await page.getByRole('button',{name:'Personnel',exact:true}).click();
  await page.getByLabel('Search verified personnel').fill('Verified New');
  await page.getByLabel('Verified personnel',{exact:true}).selectOption('p-new');
  await page.getByRole('button',{name:'Enroll selected personnel'}).click();
@@ -226,6 +236,11 @@ try{
  assert.match(await finance.textContent(),/FY2027 · Finalized/);
  assert.match(await finance.textContent(),/Original employee: Fixture Finance/);
  assert.match(await finance.textContent(),/score: 5/);
+ await finance.getByLabel('Evaluation type',{exact:true}).selectOption('staff-v3');
+ assert.equal(await finance.locator('[data-ee-history-records] .ee-history').count(),1);
+ await finance.getByLabel('History through date').fill('2000-01-01');
+ assert.match(await finance.locator('[data-ee-history-records]').textContent(),/No matching evaluation history/);
+ await finance.getByLabel('History through date').fill('');
  await page.setViewportSize({width:375,height:800});
  await leadership.getByRole('button',{name:'New evaluation'}).click();
  await editor.getByLabel('Assessment framework').selectOption('leadership-v3');

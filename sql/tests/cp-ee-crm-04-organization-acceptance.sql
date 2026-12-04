@@ -48,6 +48,7 @@ BEGIN
  THEN RAISE EXCEPTION 'historical or membership data changed'; END IF;
 END $acl$;
 DELETE FROM private.apsyntra_org_team_members WHERE team_id='40000000-0000-4000-8000-000000000001';
+UPDATE private.tt_employee_departments SET department='Engineering' WHERE workspace_id='10000000-0000-4000-8000-000000000001' AND user_id='20000000-0000-4000-8000-000000000003';
 SET ROLE authenticated;
 SET fixture.actor='20000000-0000-4000-8000-000000000003';
 DO $refresh$
@@ -56,6 +57,7 @@ BEGIN
  ctx:=public.employee_evaluation_my_snapshot();
  IF jsonb_array_length(ctx#>'{organization,rows,0,teams}')<>1 OR
  ctx#>>'{organization,rows,0,teams,0,name}' IS DISTINCT FROM 'Project B'
+ OR ctx#>>'{organization,rows,0,departmentName}' IS DISTINCT FROM 'Engineering'
  OR ctx#>>'{evaluations,0,department_snapshot,name}' IS DISTINCT FROM 'Historical department'
  THEN RAISE EXCEPTION 'refresh or history preservation failed'; END IF;
 END $refresh$;
