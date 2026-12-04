@@ -4,6 +4,7 @@
 import {TT_LOCATIONS} from '../../time-tracker-policy.js';
 import {timeTrackerAdminDateTimeLocal,parseTimeTrackerAdminDateTime} from '../../time-tracker-record-management.js';
 import {formatTimeTrackerAdminWallDateTime} from '../../time-tracker-time-format.js';
+import {lucideSvgMarkup} from '../../lucide-icons.js?v=cp-crm-icon-01b';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
@@ -101,7 +102,7 @@ export function renderTimeTrackerOjtAdminEditor({editor=null,busy=false,error=''
    'data-tt-admin-dialog data-ojt-admin-editor="true" aria-labelledby="tt-admin-editor-title">'+
    '<header class="tt-admin-editor-head"><div class="tt-admin-editor-title-group">'+intro+
    '</div><button type="button" class="tt-admin-close" data-action="tt-log-admin-cancel"'+
-   (busy?' disabled':'')+' aria-label="Close editor">×</button></header>'+
+   (busy?' disabled':'')+' aria-label="Close editor">'+lucideSvgMarkup('close',{size:16})+'</button></header>'+
    (error?'<p class="tt-admin-error" role="alert">'+esc(error)+'</p>':
     !ready?'<p class="tt-admin-error" role="status">'+
      (editor.verifying?'Verifying current signed OJT attendance before editing…':
