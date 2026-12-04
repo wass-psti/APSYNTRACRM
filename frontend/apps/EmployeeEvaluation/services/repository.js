@@ -1,3 +1,4 @@
+import {decorateOrganizationalPeople} from '../../../organization/department-directory.js';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from '../../../workspace-identity.js';
 import {createActivityRepository} from '../../DailyDepartmentActivity/activity-repository.js';
 import {saveDepartment as buildDepartment} from '../../DailyDepartmentActivity/activity-model.js';
@@ -25,7 +26,7 @@ function requireRows(rows, workspaceId, employeeIds, ownId=null) {
   return rows;
 }
 // Snapshot reads and employee writes use the existing deployed RPCs.
-export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=auth?.userId,storage}) {
+export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=auth?.userId,storage,loadOrganization}) {
   if(workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID||!userId||!auth?.isSignedIn||
      auth.userId!==userId||typeof api?.rpc!=='function')
     throw Error('An active Work Management session is required.');
@@ -192,8 +193,19 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
        result.personnel.some(row=>typeof row.name!=='string'||typeof row.email!=='string'||!departments.has(row.departmentId)||
          [row.linkedEmployeeId,row.matchingUnlinkedEmployeeId,row.conflictingEmployeeId,row.conflictingEmailEmployeeId].some(id=>id!=null&&!ids.has(id))))
       throw Error('Personnel and employee records changed; refresh.');
-    base.personnelDirectory=result;
-    return result;
+    // Keep evaluation and DDA department values intact. Recognize the current
+    // Teams department only for already-returned canonical registered IDs.
+    let reference=null;
+    if(loadOrganization){try{reference=await loadOrganization();}catch{/* optional signed reference */}}
+    checkSession();
+    if(latest!==base||writing)throw Error('Directory changed; refresh.');
+    const personnel=decorateOrganizationalPeople(result.personnel,reference,{actorId:userId,workspaceId,idKey:'personId'});
+    const peopleByEmployee=new Map(personnel.filter(row=>row.linkedEmployeeId&&Object.hasOwn(row,'organizationalDepartment'))
+      .map(row=>[row.linkedEmployeeId,row.organizationalDepartment]));
+    const employees=result.employees.map(row=>peopleByEmployee.has(row.id)?
+      {...row,organizationalDepartment:peopleByEmployee.get(row.id)}:row);
+    base.personnelDirectory={...result,personnel,employees,organizationalReferenceReady:!!reference};
+    return base.personnelDirectory;
   }
   async function personnelWrite(operation,args,verify){
     checkSession();

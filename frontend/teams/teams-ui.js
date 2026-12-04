@@ -145,7 +145,8 @@ export function renderTeamsConsole({snapshot=null,loading=false,error='',selecte
    (availableUsers.length?'':'<p class="teams-add-empty">'+(addUsersSearch?'No matching users available. Matching people may already belong to this team.':'All registered users are already members of this team.')+'</p>')+
    '</div></div>':'';
  const banner=selected?.isSystem?'<div class="teams-system-banner">'+icon('shield')+'Members of this team are System Admins automatically.</div>':'';
- const directoryNote=directory?'<p class="teams-directory-note">'+(!teams.length?'No teams yet. Create a team, then assign users. ':'')+(!snapshot.departmentReferenceReady?'Department reference is unavailable in this workspace. ':'')+'Department assignments and team memberships are independent.</p>':'';
+ const directoryNote=directory?'<p class="teams-directory-note">'+(!teams.length?'No teams yet. Create a team, then assign users. ':'')+(!snapshot.departmentReferenceReady?'Department reference is unavailable in this workspace. ':'')+'Teams is the organizational directory. Department assignments and team memberships are independent.'+
+  (snapshot.departmentReferenceReady?' · '+snapshot.directory.filter(p=>p.department).length+' assigned · '+snapshot.directory.filter(p=>!p.department).length+' unassigned':'')+'</p>':'';
  const body=ready?'<div class="teams-detail">'+headerDetail+tabs+banner+'<div class="teams-detail-content">'+directoryNote+toolbar+addUsers+rows+'</div></div>':
   '<div class="teams-detail teams-pending"><div class="teams-cover"></div><div class="teams-pending-body">'+
   (loading?'<div class="teams-skeleton teams-skeleton-heading"></div>'+Array.from({length:5},()=>'<div class="teams-skeleton teams-skeleton-row"></div>').join(''):

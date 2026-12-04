@@ -95,11 +95,12 @@ function setupSide(snapshot,directoryFilters,active,busy,hidden='') {
   const pending=(directory.unassigned||[]).length;
   return '<aside class="dda-side dda-setup-side" data-dda-views="organization"'+hidden+'>'+search+organizationNavigation(active,busy,counts)+
     (pending?'<button type="button" class="dda-setup-callout" data-dda-action="org-jump" data-org-view="personnel"'+(busy?' disabled':'')+'><strong>'+pending+'</strong><span>'+(pending===1?'person is':'people are')+' waiting to be assigned to a department</span></button>':'')+
-    '<p class="dda-management-note">Assignments here only affect Task Traceability. They do not change the shared CRM or AGT directory.</p></aside>';
+    '<p class="dda-management-note">Reporting assignments here only affect Task Traceability. Teams shows the current organizational department; AGT and historical activities remain separate.</p></aside>';
 }
 function personRow(person,directory,busy,{unassigned=false}={}) {
   const head=unassigned?null:supervisorFor(person,directory);
-  const meta=unassigned?['Not assigned to a department']:[person.employeeId,person.position,person.company,head?'Reports to '+head.name:null].filter(Boolean);
+  const meta=unassigned?['Not assigned to a reporting department']:[person.employeeId,person.position,person.company,head?'Reports to '+head.name:null].filter(Boolean);
+  if(Object.hasOwn(person,'organizationalDepartment'))meta.push('Teams department: '+(person.organizationalDepartment??'Unassigned'));
   return '<article class="dda-setup-row'+(unassigned?' is-unassigned':'')+'"><span class="dda-avatar" aria-hidden="true">'+esc(initialsOf(person.name))+'</span>'+
     '<div class="dda-setup-row-main"><strong>'+esc(person.name)+'</strong><p>'+(meta.length?meta.map(esc).join(' · '):'No details yet')+'</p></div>'+
     (person.isHead?'<span class="dda-tag">Supervisor</span>':'')+
@@ -132,6 +133,7 @@ function renderOrganization(snapshot,directoryFilters,active,busy) {
   }).join('');
   const resultLine='<p class="dda-org-result-count">'+matching.length+' matching personnel of '+(people.length+available.length)+'</p>';
   const personnel=setupHeader('Employees',people.length+' assigned'+(canManage?' · '+available.length+' waiting for assignment':''),canManage?scopeSelect:'')+
+    (canManage&&snapshot.organizationalReferenceReady===false?'<p class="dda-management-note">Teams department reference is unavailable. Reporting assignments are unchanged.</p>':'')+
     (filtering?resultLine:'')+'<div class="dda-setup-list">'+(waiting+groups||'<div class="dda-empty"><h3>No employees match your search.</h3><p>Try another name, employee ID or department.</p></div>')+'</div>';
   // Departments: top-level rows with their units underneath.
   const departmentRow=(department,unit)=>{

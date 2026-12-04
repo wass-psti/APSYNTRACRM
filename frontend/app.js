@@ -483,6 +483,26 @@ function timeTrackerWorkNoteScope(internId=''){
   boardId:state.boardId,internId};
 }
 let teamsController=null;
+// Demand-load a read-only organizational reference for eligible module views.
+// The two existing RPCs independently enforce CRM and TimeTracker authority.
+async function loadOrganizationalReference(){
+ const ctx=state.context,boardId=WORK_MANAGEMENT_BOARD_IDS.timetracker,serial=routeSerial;
+ if(!auth.isSignedIn||!ctx||auth.userId!==ctx.user_id||state.workspaceTransitionPending||
+    state.adminVerified!==true||!state.boards.some(board=>board.id===boardId))return null;
+ const scope={actorId:ctx.user_id,workspaceId:ctx.workspace_id,boardId};
+ try{
+  const [{validateOrganizationalTeamsSnapshot},{buildOrganizationalReference}]=await Promise.all([
+   import('./teams/teams-client.js'),import('./organization/department-directory.js')]);
+  const [raw,departments]=await Promise.all([
+   db.rpc('apsyntra_org_teams_snapshot',{p_workspace_id:scope.workspaceId}),
+   db.rpc('timetracker_employee_department_directory_snapshot',{p_board_id:boardId})
+  ]);
+  if(serial!==routeSerial||!auth.isSignedIn||auth.userId!==scope.actorId||
+     state.workspaceTransitionPending||state.context?.user_id!==scope.actorId||
+     state.context?.workspace_id!==scope.workspaceId)return null;
+  return buildOrganizationalReference(validateOrganizationalTeamsSnapshot(raw,scope),departments,scope);
+ }catch{return null;}
+}
 async function ensureTeamsController(){
  if(teamsController)return teamsController;
  // The Teams role-management editor is deliberately loaded only after the route
@@ -497,10 +517,7 @@ async function ensureTeamsController(){
     // The existing native adapter verifies the canonical board, module role and identity.
     try{
      const management=await timeTracker.employeeDirectory(boardId);
-     const data={contract:'tt-department-directory-1',boardId:management.boardId,
-      actorId:management.userId,workspaceId:management.workspaceId,
-      assignments:management.employees.members.filter(p=>p.department).map(p=>({userId:p.id,department:p.department}))};
-     return {boardId,data,management};
+     return {boardId,data:management.departmentReference,management};
     }catch{
      const data=await db.rpc('timetracker_employee_department_directory_snapshot',{p_board_id:boardId});
      return {boardId,data};
@@ -3088,7 +3105,7 @@ function render(){
   if(state.workspaceTransitionPending||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId||!auth.isSignedIn){syncEmployeeEvaluation();shell(sharedApplicationLoading());}
   else{
    shell(EMPLOYEE_EVALUATION_HOST_MARKUP);
-   void syncEmployeeEvaluation({container:root.querySelector('#employee-evaluation-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id});
+   void syncEmployeeEvaluation({container:root.querySelector('#employee-evaluation-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id,loadOrganization:loadOrganizationalReference});
   }
  }
  else if(state.view===TOOL_TRACEABILITY_SECTION){
@@ -3103,7 +3120,7 @@ function render(){
   else if(state.workspaceTransitionPending||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId||!auth.isSignedIn){syncDda();shell(sharedApplicationLoading());}
   else{
    shell(DDA_HOST_MARKUP);
-   void syncDda({container:root.querySelector('#dda-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id});
+   void syncDda({container:root.querySelector('#dda-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id,loadOrganization:loadOrganizationalReference});
   }
  }
  else if(state.view==='order-intake'&&orderIntakeRoute){

@@ -8,6 +8,11 @@ export function showPersonnelEditor(container,directory,employees,repository,{on
  container.replaceChildren();container.hidden=false;
  add(container,'h2','Personnel and departments');
  add(container,'p','Explicitly enroll existing personnel. This does not grant application access or change CRM account status.');
+ add(container,'p',directory.organizationalReferenceReady?
+  'Teams department is the current organizational assignment. DDA and recorded evaluation departments remain separate.':
+  'Teams department reference is unavailable; existing evaluation and DDA records remain unchanged.');
+ const orgDepartment=row=>row&&Object.hasOwn(row,'organizationalDepartment')?
+  ' · Teams department: '+(row.organizationalDepartment??'Unassigned'):'';
  const actions=add(container,'div');actions.className='ee-editor-actions';
  const personnelTab=button(actions,'Personnel',()=>renderPersonnel());
  const departmentTab=button(actions,'Departments',()=>void renderDepartments());
@@ -30,15 +35,15 @@ export function showPersonnelEditor(container,directory,employees,repository,{on
    link.disabled=!row||Boolean(row.linkedEmployeeId||row.conflictingEmailEmployeeId||
      (row.conflictingEmployeeId&&row.conflictingEmployeeId!==row.matchingUnlinkedEmployeeId));
    link.textContent=row?.matchingUnlinkedEmployeeId?'Link existing employee':'Enroll selected personnel';
-   details.textContent=row?row.name+' · '+row.email+' · '+row.department+
+   details.textContent=row?row.name+' · '+row.email+' · '+row.department+orgDepartment(row)+
      (row.linkedEmployeeId?' · Already enrolled':row.matchingUnlinkedEmployeeId?' · Existing unlinked employee':
        row.conflictingEmployeeId||row.conflictingEmailEmployeeId?' · Identity conflict; reconcile first':' · Available for enrollment'):'Select a verified person.';
   }
   function filter(){
    const query=search.value.trim().toLowerCase(),prior=person.value;
    person.replaceChildren();option(person,'','Select personnel');
-   for(const row of directory.personnel.filter(row=>[row.name,row.email,row.department,row.employeeCode].some(value=>String(value??'').toLowerCase().includes(query))))
-    option(person,row.personId,row.name+' · '+row.department+(row.linkedEmployeeId?' (enrolled)':''));
+   for(const row of directory.personnel.filter(row=>[row.name,row.email,row.department,row.employeeCode,row.organizationalDepartment].some(value=>String(value??'').toLowerCase().includes(query))))
+    option(person,row.personId,row.name+' · '+row.department+orgDepartment(row)+(row.linkedEmployeeId?' (enrolled)':''));
    if([...person.options].some(item=>item.value===prior))person.value=prior;
    describe();
   }
@@ -54,7 +59,7 @@ export function showPersonnelEditor(container,directory,employees,repository,{on
   function employeeChanged(){
    const row=employees.find(row=>row.id===employee.value),meta=directory.employees.find(row=>row.id===employee.value);
    department.value=meta?.departmentId??'';
-   history.textContent=row?'Recorded department: '+(row.department??'Unassigned')+' · '+(meta?.linked?'Linked account':'Unlinked employee'):'Select an employee.';
+   history.textContent=row?'Recorded department: '+(row.department??'Unassigned')+orgDepartment(meta)+' · '+(meta?.linked?'Linked account':'Unlinked employee'):'Select an employee.';
    lifecycle.textContent=row?.active?'Deactivate participation':'Reactivate participation';
    lifecycle.disabled=!meta?.linked;
    assign.disabled=!row||!department.value;

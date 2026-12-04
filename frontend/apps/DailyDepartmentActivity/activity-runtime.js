@@ -14,9 +14,9 @@ function loadTitleFont(doc) {
   } catch {/* the title falls back to the system font */}
 }
 
-export function mountActivityRuntime(container,{auth,api,workspaceId,userId,storage}){
+export function mountActivityRuntime(container,{auth,api,workspaceId,userId,storage,loadOrganization}){
   const draftStorage=storage??window.localStorage;
-  const repository=createActivityRepository({auth,api,workspaceId,storage:draftStorage});
+  const repository=createActivityRepository({auth,api,workspaceId,storage:draftStorage,loadOrganization});
   const controller=createActivityController({repository,workspaceId,userId,draftStorage});
   // Load scoped styles only on the native route; no new startup request.
   const doc=container.ownerDocument;

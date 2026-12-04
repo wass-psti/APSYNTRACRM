@@ -1,3 +1,4 @@
+import {parseOrganizationalDepartments} from '../organization/department-directory.js';
 /** Signed Teams RPC contract. Never mutate a team table from the browser. */
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const actions=new Set(['create','rename','duplicate','delete','add_member','remove_member',
@@ -117,12 +118,9 @@ export function withDepartmentReferences(snapshot,reference){
   data?.contract!=='tt-department-directory-1'||data.boardId!==boardId||
   data.actorId!==snapshot.actorId||data.workspaceId!==snapshot.workspaceId||
   !Array.isArray(data.assignments)||data.assignments.length>10000)return snapshot;
- const departments=new Map();
- for(const p of data.assignments){
-  if(!uuid.test(p?.userId||'')||departments.has(p.userId)||typeof p.department!=='string'||
-   !p.department.trim()||p.department.length>250)return snapshot;
-  departments.set(p.userId,p.department);
- }
+ let departments;
+ try{departments=parseOrganizationalDepartments(data,{boardId,actorId:snapshot.actorId,workspaceId:snapshot.workspaceId});}
+ catch{return snapshot;}
  // The canonical adapter already checks its existing TimeTracker management role.
  // Retain only eligible IDs and department names, never replace the Teams directory.
  const scoped=value=>value?.userId===snapshot.actorId&&value.workspaceId===snapshot.workspaceId&&value.boardId===boardId;

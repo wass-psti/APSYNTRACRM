@@ -6,7 +6,7 @@ export function createDdaHostSync({load=()=>import('./apps/DailyDepartmentActivi
     active=null;
     previous?.mounted?.dispose();
   }
-  function sync({container=null,auth,api,workspaceId,userId,storage}={}){
+  function sync({container=null,auth,api,workspaceId,userId,storage,loadOrganization}={}){
     if(!container||!auth?.isSignedIn||auth.userId!==userId||!workspaceId){
       dispose();
       return Promise.resolve(false);
@@ -28,7 +28,7 @@ export function createDdaHostSync({load=()=>import('./apps/DailyDepartmentActivi
     const stillCurrent=()=>active===current&&container.isConnected&&auth.isSignedIn&&auth.userId===userId;
     current.ready=(module?Promise.resolve(module):pending).then(async loaded=>{
       if(!stillCurrent())return false;
-      current.mounted=loaded.mountActivityRuntime(container,{auth,api,workspaceId,userId,storage});
+      current.mounted=loaded.mountActivityRuntime(container,{auth,api,workspaceId,userId,storage,loadOrganization});
       await current.mounted.ready;
       return stillCurrent();
     }).catch(()=>{

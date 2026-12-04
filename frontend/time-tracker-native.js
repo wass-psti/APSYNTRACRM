@@ -533,7 +533,9 @@ export class TimeTrackerNativeClient{
   const departmentCatalog=projectTimeTrackerDepartmentCatalog(catalog,access);
   await checkIdentity(this.auth,this.api,access,boardId);
   return Object.freeze({userId:access.userId,workspaceId:access.workspaceId,boardId,
-   moduleRole:access.moduleRole,employees,departmentCatalog,overviewDirectory:access.overviewDirectory});
+   moduleRole:access.moduleRole,employees,departmentCatalog,
+   // Preserve the complete signed assignment snapshot, not the module-filtered roster.
+   departmentReference:department,overviewDirectory:access.overviewDirectory});
  }
  /** A fresh independently guarded bootstrap read; no Team information for normal users. */
  async teamDirectory(boardId){

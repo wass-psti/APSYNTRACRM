@@ -124,7 +124,7 @@ try{
  await page.route(origin+'/**',async route=>{
   const name=new URL(route.request().url()).pathname;
   if(name==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><html><body style="margin:0"><div id="app"><div id="teams-route-host"></div></div></body></html>'});
-  const allowed=['/frontend/teams/teams-controller.js','/frontend/teams/teams-client.js','/frontend/teams/teams-ui.js','/frontend/teams/teams.css'];
+  const allowed=['/frontend/teams/teams-controller.js','/frontend/teams/teams-client.js','/frontend/teams/teams-ui.js','/frontend/teams/teams.css','/frontend/organization/department-directory.js'];
   if(!allowed.includes(name))return route.abort();
   return route.fulfill({contentType:name.endsWith('.css')?'text/css':'text/javascript',body:fs.readFileSync('.'+name,'utf8')});
  });

@@ -1,6 +1,7 @@
 /** CRM-native TimeTracker application route and existing-board discovery. */
 import {renderTimeTrackerOjtAdmin} from './time-tracker-ojt.js';
 import {validTimeTrackerDepartmentName} from '../../time-tracker-team.js';
+import {parseOrganizationalDepartments} from '../../organization/department-directory.js';
 import {WORK_MANAGEMENT_BOARD_IDS} from '../../workspace-application-ownership.js';
 export const TIMETRACKER_APPLICATION_ROUTE = "#/time-tracker";
 export const TIMETRACKER_ATTENDANCE_BOARD_ID = WORK_MANAGEMENT_BOARD_IDS.timetracker;
@@ -66,13 +67,9 @@ export function projectTimeTrackerEmployeeDepartments(directory,snapshot){
     snapshot.workspaceId!==directory.workspaceId||snapshot.boardId!==directory.boardId||
     !Array.isArray(snapshot.assignments)||snapshot.assignments.length>10000)
   throw Error('Employee department read scope is invalid');
- const known=new Set(directory.members.map(m=>m.id)),departments=new Map();
- for(const row of snapshot.assignments){
-  if(!uuid.test(row?.userId||'')||departments.has(row.userId)||
-     !validTimeTrackerDepartmentName(row.department))
-   throw Error('Employee department snapshot has an invalid assignment');
-  if(known.has(row.userId))departments.set(row.userId,row.department);
- }
+ let departments;
+ try{departments=parseOrganizationalDepartments(snapshot,{boardId:directory.boardId,actorId:directory.userId,workspaceId:directory.workspaceId});}
+ catch{throw Error('Employee department snapshot has an invalid assignment');}
  return Object.freeze({...directory,departmentsReady:true,
   members:Object.freeze(directory.members.map(m=>Object.freeze({
    ...m,department:departments.get(m.id)||null
