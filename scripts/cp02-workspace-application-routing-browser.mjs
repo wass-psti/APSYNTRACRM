@@ -14,7 +14,10 @@ try {
   const address = server.httpServer.address();
   assert.ok(address && typeof address === "object");
   const origin = `http://127.0.0.1:${address.port}`;
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({
+    headless: true,
+    executablePath: process.env.CHROME_BIN || chromium.executablePath(),
+  });
 
   const page = await browser.newPage({
     viewport: { width: 1440, height: 900 },
@@ -26,11 +29,12 @@ try {
   });
 
   const result = await page.evaluate(async () => {
-    const [routing, ownership, identity, visuals] = await Promise.all([
+    const [routing, ownership, identity, visuals, lucide] = await Promise.all([
       import("/frontend/workspace-application-routing.js"),
       import("/frontend/workspace-application-ownership.js"),
       import("/frontend/workspace-identity.js"),
-      import("/frontend/sidebar-visuals.js"),
+      import("/frontend/sidebar-visuals.js?v=cp-crm-icon-01d-20261204"),
+      import("/frontend/lucide-icons.js?v=cp-crm-icon-01d-20261204"),
     ]);
     const otherWorkspaceId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     const boards = ownership.WORK_MANAGEMENT_BOARD_APPLICATIONS.map(
@@ -93,8 +97,22 @@ try {
         otherWorkspaceId,
       ).allowed,
       duplicateToolboxAbsent: !navigation.querySelector('[data-application-id="toolbox"]'),
-      materialIconCorrect: workManagement.find(application => application.id === "materials")?.icon === "materials" &&
-        navigation.querySelector('[data-application-id="materials"] svg')?.outerHTML !== navigation.querySelector('[data-application-id="tools"] svg')?.outerHTML,
+      allIconsCanonical: workManagement.every((application) => {
+        const icon = navigation.querySelector('[data-application-id="' + application.id + '"] svg');
+        return lucide.LUCIDE_ICON_NAMES.includes(application.icon) &&
+          icon?.dataset.lucideIcon === application.icon &&
+          icon.classList.contains("lucide") &&
+          icon.children.length > 0 &&
+          !icon.classList.contains("icon-outline") &&
+          !icon.classList.contains("icon-solid");
+      }),
+      iconNames: workManagement.map((application) => ({
+        id: application.id,
+        icon: application.icon,
+      })),
+      materialIconCorrect: workManagement.find(application => application.id === "materials")?.icon === "package-search" &&
+        navigation.querySelector('[data-application-id="materials"] svg')?.dataset.lucideIcon === "package-search" &&
+        navigation.querySelector('[data-application-id="tools"] svg')?.dataset.lucideIcon === "wrench",
       talkboxDependencyRetained: workManagement.some(
         (application) =>
           application.id === "talkbox" && application.href === "#/talkbox",
@@ -112,12 +130,16 @@ try {
   assert.equal(result.talkboxDependencyRetained, true);
   assert.equal(result.duplicateToolboxAbsent, true);
   assert.equal(result.materialIconCorrect, true);
+  assert.equal(result.allIconsCanonical, true);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  const mobileLinkCount = await page
-    .locator('nav[aria-label="Workspace applications"] a')
-    .count();
+  const mobileLinks = page.locator('nav[aria-label="Workspace applications"] a');
+  const mobileLinkCount = await mobileLinks.count();
+  const mobileIconNames = await mobileLinks.locator("svg").evaluateAll((icons) =>
+    icons.map((icon) => icon.dataset.lucideIcon),
+  );
   assert.equal(mobileLinkCount, 16);
+  assert.deepEqual(mobileIconNames, result.iconNames.map((application) => application.icon));
   assert.equal(await page.locator('[data-application-id="toolbox"]').count(), 0);
   assert.equal(await page.locator('[data-application-id="talkbox"]').count(), 1);
   assert.equal(await page.locator('[data-application-id="materials"] svg').count(), 1);
@@ -132,6 +154,7 @@ try {
         mobileViewport: "390x844",
         ...result,
         mobileLinkCount,
+        mobileIconNames,
         pageErrors,
       },
       null,
