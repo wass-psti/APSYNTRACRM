@@ -20441,6 +20441,10 @@ svg.oi-icon {
 .oi-app .oi-bulk-toolbar button:has(>svg.oi-icon),
 .modal-backdrop[data-oi-editor] .modal-actions button:has(>svg.oi-icon) { justify-content:center; }
 
+/* Keep explicitly hidden Order Intake controls hidden despite button alignment styles. */
+.oi-app :is(button,a,summary)[hidden],
+.modal-backdrop[data-oi-editor] button[hidden] { display:none !important; }
+
 /* frontend/tradelink-reference-ui.css */
 /* CP-TL-03D — Reference-led TradeLink surface, scoped to its portal only.
    Visual authority: user's 2026-11-06 source screenshots (six document modules).
