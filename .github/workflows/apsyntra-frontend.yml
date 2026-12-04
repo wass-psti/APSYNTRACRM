@@ -156,6 +156,12 @@ jobs:
         run: node scripts/verify-pages-source.mjs
       - name: Rebuild the pinned Supabase Auth browser module
         run: npm run build:auth-vendor
+      - name: Validate and build the native Paseo React application
+        run: |
+          set -euo pipefail
+          npm ci --prefix frontend/apps/Paseo/source --no-audit --no-fund
+          npm run test --prefix frontend/apps/Paseo/source
+          npm run build:pdl
       - name: Build and verify the Cloudflare public runtime
         run: |
           set -euo pipefail
