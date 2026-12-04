@@ -116,7 +116,7 @@ test('OJT Log details show individual selection and admin actions, never GPS or 
  assert.match(html,/OJT intern · Shared login/);
  assert.match(html,/SIGNED OJT ATTENDANCE/);
  assert.match(html,/Shared-login OJT attendance · Admin corrections are audited/);
- assert.match(html,/data-action="tt-log-detail-toggle-select"/);
+ assert.doesNotMatch(html,/data-action="tt-log-detail-toggle-select"/);
  assert.match(html,/data-action="tt-log-admin-correct-time"/);
  assert.match(html,/data-action="tt-log-admin-edit"/);
  assert.match(html,/data-action="tt-log-admin-delete"/);

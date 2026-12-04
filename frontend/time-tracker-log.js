@@ -10,6 +10,7 @@ import {mapFrame} from './time-tracker-map.js';
 import {renderTimeTrackerAdminEditor,renderTimeTrackerAdminDeleteDialog,renderTimeTrackerManualClockOut,TT_ADMIN_RECORD_LIMIT} from './time-tracker-record-management.js';
 import {ojtClosureLabel} from './apps/TimeTracker/time-tracker-ojt.js';
 import {renderTimeTrackerOjtAdminEditor} from './apps/TimeTracker/time-tracker-ojt-admin-editor.js';
+import {memberAvatarContent} from './member-avatars.js';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
@@ -65,6 +66,9 @@ const choices=(id,values,selected)=>'<select id="'+id+'">'+
 export const TT_LOG_DEFAULT_FILTERS=Object.freeze({
  search:'',period:'all',status:'all',location:'all',department:'all',sort:'newest',employeeId:null,view:'all',start:'',end:'',date:''
 });
+// CP-TT-LOG-02: the application opens the Log on Today (fewer rows to fetch and
+// draw); the renderer default stays All sessions for other callers.
+export const TT_LOG_INITIAL_FILTERS=Object.freeze({...TT_LOG_DEFAULT_FILTERS,view:'today'});
 const periods=[['all','All dates'],['today','Today'],
  ['last7','Last 7 days'],['week','This week'],['month','This month'],['custom','Custom range']];
 const statuses=[['all','All statuses'],['Active','Active'],
@@ -261,37 +265,44 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
     (available?'<p class="tt-map-note">Green: Clock In · Orange: Clock Out. Connecting lines show straight-line distance, not a tracked route.</p>':'');
  const adminActions=(adminEligible?'<div class="tt-log-admin-row-actions"><span>'+
     (adminFullAccess?'System Admin record management':adminCanCreate?'HR attendance correction':'Authorized time correction')+'</span>'+
-   '<button type="button" data-action="tt-log-admin-correct-time" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'><span aria-hidden="true">✎</span> '+(adminCanCreate&&!adminFullAccess?'Correct log':'Correct time')+'</button>'+
+   '<button type="button" data-action="tt-log-admin-correct-time" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'>'+(adminCanCreate&&!adminFullAccess?'Correct log':'Correct time')+'</button>'+
    ((adminFullAccess||adminCanCreate)&&active?'<button type="button" data-action="tt-log-admin-manual-clock-out" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'>Manual clock-out</button>':'')+
-   (adminFullAccess?'<button type="button" data-action="tt-log-admin-edit" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'>Edit record</button>':'')+
-   (adminFullAccess?'<button type="button" class="tt-log-admin-delete" data-action="tt-log-admin-delete" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'><span aria-hidden="true">⌫</span> Delete record</button>':'')+'</div>':'');
+   (adminFullAccess?'<button type="button" data-action="tt-log-admin-edit" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'>Edit log</button>':'')+
+   (adminFullAccess?'<button type="button" class="tt-log-admin-delete" data-action="tt-log-admin-delete" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'>Delete log</button>':'')+'</div>':'');
  if(modal){
   const field=(label,value,tone='')=>'<div class="tt-record-field"><small>'+esc(label)+'</small><span class="'+tone+'">'+esc(value)+'</span></div>';
   const evidence=(label,value,tone='neutral')=>'<div class="tt-record-evidence-row"><span>'+esc(label)+'</span><strong class="tt-record-tone-'+tone+'">'+esc(value)+'</strong></div>';
   const location=row.location||'Unspecified';
   const arrival=row.classification||'Unknown';
   const status=row.status||'Unknown';
-  return '<div class="tt-record-grid">'+
+  // CP-TT-LOG-02: two independent columns so cards stack without gaps; the
+  // offsite work note sits directly under the shift summary.
+  const note=row.location==='Offsite (Home)'&&row.workNote?
+   '<section class="tt-record-card tt-record-note-card"><h4>Offsite work note</h4><p class="tt-record-note-text">'+esc(row.workNote)+'</p></section>':'';
+  return '<div class="tt-record-grid tt-record-columns">'+
+   '<div class="tt-record-column tt-record-column-main">'+
    '<section class="tt-record-card tt-record-shift"><div class="tt-record-card-head"><h4>Shift</h4><span>'+esc(validTime(row.clockIn)?logRowDate(row.clockIn):'—')+'</span></div>'+
     '<div class="tt-record-timeline"><div><small>Clock in</small><strong>'+esc(phtTime(row.clockIn))+'</strong></div>'+
     '<div class="tt-record-track" aria-hidden="true"></div><div><small>Clock out</small><strong>'+esc(active?'Active':phtTime(row.clockOut))+'</strong></div></div>'+
     '<div class="tt-record-metrics"><div><small>'+esc(duration)+'</small><strong>'+esc(durationLabel(elapsed))+'</strong></div>'+
     '<div class="tt-record-credit"><small>Credited hours</small><strong>'+esc(credit)+'</strong></div></div></section>'+
+   note+
    '<section class="tt-record-card tt-record-details"><h4>Details</h4><div class="tt-record-fields">'+
     field('Department',row.department||'Unassigned')+field('Location',location)+
     field('Arrival',arrival,arrival==='Late'?'tt-record-tone-amber':arrival==='On time'?'tt-record-tone-green':'')+
     field('Status',status,status==='Completed'?'tt-record-tone-green':active?'tt-record-tone-accent':'')+
-    field('Clock-out basis',row.clockOutBasis||'Not recorded')+'</div>'+
-    (row.location==='Offsite (Home)'&&row.workNote?'<div class="tt-record-note"><small>Offsite work note</small><p>'+esc(row.workNote)+'</p></div>':'')+'</section>'+
-   '<section class="tt-record-card tt-record-evidence"><div class="tt-record-card-head"><h4>Evidence</h4><span class="tt-record-chip tt-record-chip-amber">Not independently verified</span></div>'+
-    '<div class="tt-record-evidence-list">'+evidence('GPS',gpsStatus,available?'green':'neutral')+evidence('Timing','Recorded','green')+
-    evidence('Edits','Not verified','amber')+evidence('Device','Unavailable')+evidence('Audit score','N/A')+'</div>'+
-    '<p class="tt-record-disclaimer">Read-only view. Edit history and independent audit are not available.</p></section>'+
+    field('Clock-out basis',row.clockOutBasis||'Not recorded')+'</div></section>'+
+   '</div><div class="tt-record-column tt-record-column-side">'+
    '<section class="tt-record-card tt-record-location'+(gpsEligible?' tt-record-location-privileged':'')+'"><h4>Location</h4>'+
     (gpsEligible&&available?'<div class="tt-record-map">'+mapMarkup+'</div>':
      '<div class="tt-record-map-placeholder" role="img" aria-label="Map unavailable">'+logIcon('<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>')+'Map unavailable</div>')+
     '<div class="tt-record-location-summary"><span>'+esc(location)+'</span><small>'+esc('GPS '+gpsStatus.toLowerCase())+'</small></div>'+
     '<div class="tt-record-location-access">'+locationEvidence+'</div></section>'+
+   '<section class="tt-record-card tt-record-evidence"><div class="tt-record-card-head"><h4>Evidence</h4><span class="tt-record-chip tt-record-chip-amber">Not independently verified</span></div>'+
+    '<div class="tt-record-evidence-list">'+evidence('GPS',gpsStatus,available?'green':'neutral')+evidence('Timing','Recorded','green')+
+    evidence('Edits','Not verified','amber')+evidence('Device','Unavailable')+evidence('Audit score','N/A')+'</div>'+
+    '<p class="tt-record-disclaimer">Read-only view. Edit history and independent audit are not available.</p></section>'+
+   '</div>'+
    (adminActions?'<div class="tt-record-admin">'+adminActions+'</div>':'')+
    '</div>';
  }
@@ -345,7 +356,6 @@ function renderTimeTrackerLogDetailDialog({row,now,gpsEligible=false,gpsData=nul
  gpsBusy=false,gpsError='',gpsErrorRecordId='',mapEnabled=false,mapTheme='map',
  adminEligible=false,adminFullAccess=false,adminCanCreate=false,adminBusy=false,selectedIds=[]}={}){
  if(!row)return '';
- const selected=selectedIds.includes(row.id);
  const details=safeSessionDetails(row,now,{gpsEligible:!row.isOjt&&gpsEligible,
   gpsData:row.isOjt?null:gpsData,gpsBusy,gpsError,gpsErrorRecordId,
   mapEnabled:!row.isOjt&&mapEnabled,mapTheme,
@@ -356,7 +366,7 @@ function renderTimeTrackerLogDetailDialog({row,now,gpsEligible=false,gpsData=nul
  return '<div class="tt-log-details-backdrop" data-tt-log-detail-backdrop>'+
   '<section class="tt-log-details-dialog" data-tt-log-detail-dialog data-record-id="'+esc(row.id)+'" role="dialog" aria-modal="true" aria-labelledby="tt-log-modal-title" tabindex="-1">'+
    '<div class="tt-record-grip" aria-hidden="true"></div><header class="tt-record-header">'+
-    '<span class="tt-record-avatar" aria-hidden="true">'+esc(logInitials(row.name))+'</span>'+
+    '<span class="tt-record-avatar" aria-hidden="true">'+memberAvatarContent(logInitials(row.name),row.ownerId)+'</span>'+
     '<div class="tt-record-heading"><span class="tt-record-eyebrow">'+(row.isOjt?'SIGNED OJT ATTENDANCE':'SIGNED ATTENDANCE RECORD')+'</span>'+
     '<h3 id="tt-log-modal-title">'+esc(row.name||'Attendance details')+'</h3></div>'+
     '<button type="button" class="tt-record-close" data-action="tt-log-detail-close" aria-label="Close attendance details">'+logIcon('<path d="M6 6l12 12M18 6L6 18"/>')+'</button>'+
@@ -365,8 +375,8 @@ function renderTimeTrackerLogDetailDialog({row,now,gpsEligible=false,gpsData=nul
     chip(row.location||'Unspecified','neutral')+'</div></header>'+
    '<div class="tt-record-body">'+details+'</div>'+
    '<footer class="tt-record-footer"><span class="tt-record-footnote">'+(row.isOjt?'Shared-login OJT attendance · Admin corrections are audited':'Signed attendance details')+'</span>'+
-    '<div>'+(adminFullAccess?'<button type="button" class="secondary" data-action="tt-log-detail-toggle-select" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+' aria-pressed="'+selected+'">'+(selected?'Remove selection':'Select record')+'</button>':'')+
-    '<button type="button" class="primary" data-action="tt-log-detail-close">Close details</button></div></footer>'+
+    // Viewing never selects; selection is the row checkbox only (CP-TT-LOG-02).
+    '<div><button type="button" class="primary" data-action="tt-log-detail-close">Close details</button></div></footer>'+
   '</section></div>';
 }
 const logInitials=name=>String(name||'Signed member').trim().split(/\s+/).filter(Boolean).slice(0,2).map(word=>Array.from(word)[0].toUpperCase()).join('');
@@ -517,14 +527,14 @@ export function timeTrackerLogApprovedOtRecords(records=[],otRequests=[],otContr
 
 const sessionRow=(r,query='',now=new Date(),gpsOptions={})=>{
  const hidden=query&&!searchText(r).includes(query.toLocaleLowerCase().trim());
- const selected=gpsOptions.selectedIds?.includes(r.id)===true||
-  gpsOptions.expandedRecordIds?.includes(r.id)===true;
+ const selected=gpsOptions.selectedIds?.includes(r.id)===true;
+ const viewing=gpsOptions.expandedRecordIds?.includes(r.id)===true;
  const done=r.status==='Completed';
  const state=r.classification==='Administrative closure'?
   'Administrative closure':done?'Completed':r.status==='Active'?'Active':'Unknown';
  const approvedOt=gpsOptions.approvedOtRecords?.has(r)===true;
  const clockOutText=validTime(r.clockOut)?formatTimeTrackerClock(r.clockOut,{seconds:true})+(approvedOt?' - OT':''):'—';
- return '<tr class="tt-log-filterable aps-record-selectable'+(selected?' is-selected board-row-selected':'')+
+ return '<tr class="tt-log-filterable aps-record-selectable'+(selected?' is-selected board-row-selected':'')+(viewing?' is-viewing':'')+
   '" aria-selected="'+selected+'" data-record-id="'+esc(r.id)+'" data-log-search="'+esc(searchText(r))+'"'+
   (hidden?' hidden':'')+'>'+
   '<td class="tt-log-check-cell">'+(gpsOptions.adminFullAccess?'<button type="button" class="tt-log-checkbox" role="checkbox" aria-checked="'+selected+'" aria-label="Select '+esc(r.name||'employee')+'" data-action="tt-log-row-select" data-record-id="'+esc(r.id)+'"'+(gpsOptions.adminBusy?' disabled':'')+'>'+(selected?'✓':'')+'</button>':'')+'</td>'+
@@ -533,7 +543,7 @@ const sessionRow=(r,query='',now=new Date(),gpsOptions={})=>{
     '" aria-haspopup="dialog" aria-label="Open attendance details for '+esc(r.name||'employee')+'">'+
    '<span class="tt-log-row-clock" title="'+esc(phtDate(r.clockIn))+'"><strong>'+esc(logRowTime(r.clockIn))+'</strong>'+
     (r.location==='Offsite (Home)'&&r.workNote?' <span class="tt-log-work-plan" title="'+esc(r.workNote)+'">'+esc(r.workNote)+'</span>':'')+'</span>'+
-   '<span class="tt-log-row-person"><span class="tt-log-avatar" aria-hidden="true">'+esc(logInitials(r.name))+'</span><strong title="'+esc(r.name||'Signed member')+'">'+esc(r.name||'Signed member')+'</strong><small class="tt-log-row-date">'+esc(logRowDate(r.clockIn))+'</small></span>'+
+   '<span class="tt-log-row-person"><span class="tt-log-avatar" aria-hidden="true">'+memberAvatarContent(logInitials(r.name),r.ownerId)+'</span><strong title="'+esc(r.name||'Signed member')+'">'+esc(r.name||'Signed member')+'</strong><small class="tt-log-row-date">'+esc(logRowDate(r.clockIn))+'</small></span>'+
    '<span class="tt-log-row-location" title="'+esc(r.location||'Unspecified')+'">'+esc(locationLabel(r.location||'Unspecified'))+'</span>'+
    '<span class="tt-log-row-department" title="'+esc(r.isOjt?'OJT intern · Shared login':r.department||'Unassigned')+'">'+esc(r.department||'Unassigned')+'</span>'+
    '<span class="tt-log-row-out" title="'+esc(validTime(r.clockOut)?phtDate(r.clockOut)+(approvedOt?' · Approved OT · '+clockOutText:''):'')+'">'+esc(clockOutText)+'</span>'+
@@ -573,7 +583,16 @@ export function renderTimeTrackerLog({
     '<label class="tt-log-search"><span class="tt-log-filter-label">Search employee or department</span>'+
      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>'+
      '<input type="search" id="tt-log-search" maxlength="120" value="'+esc(options.search)+
-      '" placeholder="Search employee or department" autocomplete="off"></label>'+
+      '" placeholder="Search employee or department" autocomplete="off" data-aps-search-native></label>'+
+    '</section>'+
+   (options.employeeId?'<button class="tt-log-employee-clear" type="button" data-action="tt-log-employee-clear">Clear employee filter</button>':'')+'</header>'+
+  '<nav class="tt-log-flat-stats" aria-label="Signed attendance history snapshot">'+
+   [['all','All sessions',totals.sessions],['today','Today',totals.today],['Completed','Completed',totals.completed],['Active','Active',totals.active]].map(([key,label,count])=>
+    '<button type="button" class="tt-log-view-tab'+(options.view===key?' is-current':'')+'" aria-pressed="'+(options.view===key)+'" data-action="tt-log-view" data-target="'+key+'">'+label+'<span>'+count+'</span></button>').join('')+
+   '<label class="tt-log-date-picker"><span>Date</span><input type="date" id="tt-log-date" aria-label="Attendance date (Philippine time)" value="'+esc(options.date)+'"></label>'+
+   (options.date?'<button type="button" class="tt-log-date-clear" data-action="tt-log-date-clear">Clear date</button>':'')+
+   // CP-TT-LOG-02: Filter sits at the right end of the view tabs; search is centred above.
+   '<div class="tt-log-filter-slot">'+
     '<details class="tt-log-filter-popover"><summary class="tt-log-filter-trigger">'+icons.filter+'Filter'+icons.chevron+'</summary>'+
      '<div class="tt-log-filter-panel"><div class="tt-log-filter-grid">'+
       field('Date','tt-log-period',periods,options.period)+
@@ -583,13 +602,7 @@ export function renderTimeTrackerLog({
       field('Sort by','tt-log-sort',sortModes,options.sort)+
       '<div class="tt-log-custom-range"'+(options.period==='custom'?'':' hidden')+'><label class="tt-log-filter-field">From<input type="date" id="tt-log-start" value="'+esc(options.start)+'"></label><label class="tt-log-filter-field">To<input type="date" id="tt-log-end" value="'+esc(options.end)+'"></label></div>'+
      '</div><div class="tt-log-filter-footer"><button type="button" data-action="tt-log-filter-reset">Reset</button><button type="button" data-action="tt-log-filter-apply">Apply filters</button></div></div>'+
-    '</details></section>'+
-   (options.employeeId?'<button class="tt-log-employee-clear" type="button" data-action="tt-log-employee-clear">Clear employee filter</button>':'')+'</header>'+
-  '<nav class="tt-log-flat-stats" aria-label="Signed attendance history snapshot">'+
-   [['all','All sessions',totals.sessions],['today','Today',totals.today],['Completed','Completed',totals.completed],['Active','Active',totals.active]].map(([key,label,count])=>
-    '<button type="button" class="tt-log-view-tab'+(options.view===key?' is-current':'')+'" aria-pressed="'+(options.view===key)+'" data-action="tt-log-view" data-target="'+key+'">'+label+'<span>'+count+'</span></button>').join('')+
-   '<label class="tt-log-date-picker"><span>Date</span><input type="date" id="tt-log-date" aria-label="Attendance date (Philippine time)" value="'+esc(options.date)+'"></label>'+
-   (options.date?'<button type="button" class="tt-log-date-clear" data-action="tt-log-date-clear">Clear date</button>':'')+
+    '</details>'+'</div>'+
   '</nav>'+
   '<section class="tt-log-panel tt-log-records" aria-label="Attendance Records">'+
    '<div class="tt-log-reference-toolbar">'+

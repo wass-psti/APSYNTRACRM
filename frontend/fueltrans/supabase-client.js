@@ -60,7 +60,7 @@ async function request(url,{method='GET',token=null,body,extra={},timeout=15000,
  const isCurrent=()=>Boolean(context&&context.isCurrent()&&(!mountedContext||host===context));
  if(!isCurrent())throw Error('FuelTrans view is no longer active.');
  if(parsed.pathname.startsWith('/rest/')){
-  const workspace=body?.workspace_id||body?.p_workspace_id||parsed.searchParams.get('workspace_id')?.replace(/^eq\./,'');
+  const workspace=body?.workspace_id||body?.p_workspace_id||parsed.searchParams.get('workspace_id')?.replace(/^eq\./,'')||(parsed.pathname.startsWith('/rest/v1/rpc/fueltrans_station_')?parsed.searchParams.get('p_workspace_id'):undefined);
   if(workspace!==context.workspaceId)throw Error('FuelTrans workspace does not match the active board.');
   if(method!=='GET'&&!await fuelTransPermission(context,parsed.pathname.endsWith('/fueltrans_memberships')?'manage':'edit'))throw Error('Board editing permission is required.');
   if(!isCurrent())throw Error('FuelTrans access changed.');
@@ -290,4 +290,29 @@ export async function findActiveTicketDuplicates(scope){
  const q=buildTicketDuplicateQuery(scope);
  const rows=await select('fueltrans_tickets',q);
  return projectTicketDuplicates(rows,scope);
+}
+// CP-FT-STATIONS-01: Station Manager server functions. Each name has a fixed
+// parameter set; no generic RPC execution. Passwords come only from the
+// audited secret function, one station at a time.
+const STATION_RPC01=Object.freeze({
+ fueltrans_station_list_v1:new Set(['p_workspace_id']),
+ fueltrans_station_secret_v1:new Set(['p_workspace_id','p_station_id']),
+ fueltrans_station_save_v1:new Set(['p_workspace_id','p_station','p_expected_revision']),
+ fueltrans_station_delete_v1:new Set(['p_workspace_id','p_station_id','p_expected_revision']),
+ fueltrans_station_document_add_v1:new Set(['p_workspace_id','p_station_id','p_document']),
+ fueltrans_station_document_get_v1:new Set(['p_workspace_id','p_document_id']),
+ fueltrans_station_document_delete_v1:new Set(['p_workspace_id','p_document_id']),
+ fueltrans_station_variables_save_v1:new Set(['p_workspace_id','p_variables','p_expected_revision'])
+});
+const STATION_READS01=new Set(['fueltrans_station_list_v1','fueltrans_station_document_get_v1']);
+export async function callStationRpc(name,payload){
+ const allow=STATION_RPC01[name];
+ if(!allow||!payload||Object.keys(payload).length!==allow.size||Object.keys(payload).some(key=>!allow.has(key)))throw Error('Unexpected station request.');
+ if(!/^[a-f0-9-]{36}$/i.test(String(payload.p_workspace_id)))throw Error('Invalid workspace.');
+ const s=await currentSession();if(!s)throw Error('Authentication required.');
+ const read=STATION_READS01.has(name);
+ const url=`${CONFIG.url}/rest/v1/rpc/${name}`+(read?'?'+new URLSearchParams(payload):'');
+ const {data}=await request(url,read?{token:s.access_token}:{method:'POST',token:s.access_token,body:payload});
+ if(!data||typeof data!=='object'||Array.isArray(data))throw Error('The station registry did not acknowledge the request. Refresh before retrying.');
+ return data;
 }

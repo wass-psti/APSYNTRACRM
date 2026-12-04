@@ -101,7 +101,7 @@ test('OJT records in Log use same correct/edit/delete actions, no generic GPS or
   expandedRecordIds:['ojt:'+recordId],adminEligible:true,adminFullAccess:true});
  for(const action of ['tt-log-admin-correct-time','tt-log-admin-edit','tt-log-admin-delete'])
   assert.match(html,new RegExp('data-action="'+action+'"'));
- assert.match(html,/data-action="tt-log-detail-toggle-select"/);
+ assert.doesNotMatch(html,/data-action="tt-log-detail-toggle-select"/);
  assert.doesNotMatch(html,/data-action="tt-log-gps-load"/);
 });
 
@@ -180,16 +180,16 @@ test('OJT delete always has a warning, but an unverified revision cannot confirm
  assert.doesNotMatch(permitted,/data-action="tt-log-admin-delete-confirm" disabled/);
 });
 
-test('OJT individual Remove selection never enables ordinary employee bulk edits',()=>{
+test('OJT individual checkbox selection never enables ordinary employee bulk edits',()=>{
  const id='ojt:'+recordId,rows=timeTrackerLogRowsForSnapshot(log());
  const html=renderTimeTrackerLog({records:rows,expandedRecordIds:[id],
   selectedIds:[id],adminEligible:true,adminFullAccess:true});
- assert.match(html,/Remove selection/);
- assert.match(html,/aria-pressed="true"/);
+ assert.doesNotMatch(html,/Remove selection/);
+ assert.match(html,new RegExp('aria-checked="true" aria-label="Select Intern Alpha" data-action="tt-log-row-select" data-record-id="'+id+'"'));
  assert.match(html,/data-action="tt-log-admin-bulk-edit" disabled/);
  assert.match(html,/data-action="tt-log-admin-bulk-delete" disabled/);
  const app=readFileSync('frontend/app.js','utf8');
- assert.ok(app.includes('state.ttLogSelectedIds=[id]'));
+ assert.ok(app.includes("state.ttLogSelectedIds=state.ttLogSelectedIds.includes(id)?[]:[id]"));
  assert.ok(app.includes('if(record.isOjt)'));
  assert.ok(app.includes('state.ttLogExpandedIds=[]'));
  assert.ok(app.includes('timeTrackerOjt.adminAttendance(scope)'));

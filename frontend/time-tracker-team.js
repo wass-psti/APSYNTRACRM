@@ -1,4 +1,5 @@
 import {parseOrganizationalDepartments,validOrganizationalDepartmentName} from './organization/department-directory.js';
+import {memberAvatarContent} from './member-avatars.js';
 /** Bootstrap-only TimeTracker Team Directory.
  * The server-owned apsyntra_role_configuration_snapshot provides workspace users
  * and module assignments; it independently enforces bootstrap admission.
@@ -112,7 +113,7 @@ function memberCard(m,layout,query='',departmentsReady=false){
  const hidden=query&&!searchText.includes(query);
  const statusClass=m.status==='Active'?'active':m.status==='Deactivated'?'deactivated':'unknown';
  return '<article class="tt-team-member tt-team-'+layout+'" data-search-text="'+esc(searchText)+'"'+(hidden?' hidden':'')+'>'+
-  '<div class="tt-team-avatar" aria-hidden="true">'+esc(acronym(m.name))+'</div>'+
+  '<div class="tt-team-avatar" aria-hidden="true">'+memberAvatarContent(acronym(m.name),m.userId??m.user_id??m.id)+'</div>'+
   '<div class="tt-team-member-main"><strong>'+esc(m.name)+'</strong>'+
    '<span class="tt-team-role tt-team-role-'+
      esc(m.role.toLowerCase().replaceAll(/[^a-z]+/g,'-'))+'">'+

@@ -3,6 +3,7 @@ import {renderTimeTrackerOjtAdmin} from './time-tracker-ojt.js';
 import {validTimeTrackerDepartmentName} from '../../time-tracker-team.js';
 import {parseOrganizationalDepartments} from '../../organization/department-directory.js';
 import {WORK_MANAGEMENT_BOARD_IDS} from '../../workspace-application-ownership.js';
+import {memberAvatarContent} from '../../member-avatars.js';
 export const TIMETRACKER_APPLICATION_ROUTE = "#/time-tracker";
 export const TIMETRACKER_ATTENDANCE_BOARD_ID = WORK_MANAGEMENT_BOARD_IDS.timetracker;
 
@@ -156,7 +157,7 @@ export function renderTimeTrackerEmployees({directory=null,access={},search='',d
      const initials=(words[0]?.[0]||'')+(words.length>1?words.at(-1)?.[0]||'':'');
      return '<tr class="tt-employee-row" data-tt-employee-search-row data-department="'+esc(canEdit?member.department||'':'')+'" data-search-text="'+esc(searchText)+'"'+
       ((!searchText.includes(q)||(filterDepartment&&member.department!==filterDepartment))?' hidden':'')+'>'+
-      '<td><span class="tt-employee-avatar'+(privileged?' is-privileged':'')+'" aria-hidden="true">'+esc(initials.toUpperCase())+'</span><strong>'+esc(member.name)+'</strong></td>'+
+      '<td><span class="tt-employee-avatar'+(privileged?' is-privileged':'')+'" aria-hidden="true">'+memberAvatarContent(initials.toUpperCase(),member.userId??member.user_id??member.id)+'</span><strong>'+esc(member.name)+'</strong></td>'+
       '<td><span class="tt-employee-role'+(privileged?' is-privileged':'')+'">'+esc(role)+'</span>'+
       (manager?'<span class="tt-employee-department-text">'+esc(canEdit?(member.department||'Not assigned'):'Unavailable')+'</span>':'')+'</td>'+
       (manager?'<td class="tt-employee-actions">'+

@@ -126,3 +126,11 @@ html{scroll-behavior:smooth}:host{line-height:1.45}.shell{grid-template-columns:
 .ft-workflow-reason-dialog textarea{display:block;width:100%;min-height:130px;resize:vertical;}
 .ft-workflow-reason-dialog [role=alert]{min-height:1.2em;color:var(--ft-danger,#B42318);}
 .ft-workflow-reason-dialog .button-row{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;}
+
+/* CP-FT-NAV-01: in-place navigation feedback (no full-screen splash). */
+.ft-inline-loading01{position:sticky;top:0;z-index:5;height:3px;margin:-2px 0 12px;overflow:hidden;border-radius:3px;background:color-mix(in srgb,#2563eb 14%,transparent)}
+.ft-inline-loading01-bar{position:absolute;inset:0 auto 0 0;width:38%;border-radius:inherit;background:#2563eb;animation:ft-inline-slide01 1s ease-in-out infinite}
+@keyframes ft-inline-slide01{0%{transform:translateX(-100%)}100%{transform:translateX(270%)}}
+.ft-stale-view01{opacity:.55;pointer-events:none;transition:opacity .15s}
+.ft-sr-only01{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.ft-inline-loading01-bar{animation:none;width:100%;opacity:.6}}
