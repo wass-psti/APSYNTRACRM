@@ -8,7 +8,7 @@ trap 'docker rm -fv "$DB" >/dev/null 2>&1 || true; rm -rf "$TMP"' EXIT
 docker run -d --rm --name "$DB" -e POSTGRES_PASSWORD="$(openssl rand -hex 24)" postgres:17-alpine >/dev/null
 run(){ docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres; }
 for i in $(seq 1 40); do
- if docker exec "$DB" pg_isready -U postgres >/dev/null 2>&1; then break; fi
+ if docker exec "$DB" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; then break; fi
  sleep 1
 done
 run < sql/tests/cp-oi-native-02f-prerequisites.sql
