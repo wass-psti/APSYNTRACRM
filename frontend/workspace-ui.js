@@ -4,6 +4,7 @@
  * No fabricated memberships, independent auth or browser-persisted scope.
  */
 import {validUuid} from './data.js';
+import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
 import {workspaceCreatorUiAllowed} from './ws10-ownership.js';
 
 export const WS01_DISCOVERY_ENABLED=true;
@@ -201,7 +202,7 @@ export function renderWorkspaceInviteLaunch(current,{placement='sidebar'}={}){
  const surface=placement==='topbar'?'topbar':'sidebar';
  return '<button type="button" class="ws02-invite-launch ws02-invite-'+surface+
   '" data-action="ws02-open-invites" aria-haspopup="dialog" title="Invite to '+escape(row.name)+'">'+
-  '<span aria-hidden="true" class="ws02-invite-glyph">＋</span>'+
+  '<span aria-hidden="true" class="ws02-invite-glyph">'+lucideSvgMarkup('add',{size:14})+'</span>'+
   '<span>Invite members</span></button>';
 }
 export function renderWorkspaceSwitcher(current){
@@ -214,7 +215,7 @@ export function renderWorkspaceSwitcher(current){
    escape((row?.name||'W').slice(0,1).toUpperCase())+'</span>'+
   '<span class="sidebar-workspace-copy"><span class="workspace-name">'+title+'</span>'+
   '<span class="workspace-sub"><span class="sidebar-workspace-dot" aria-hidden="true"></span>Connected workspace</span></span>'+
-  '<span class="ws01-chevron" aria-hidden="true">⌄</span></button></div>';
+  '<span class="ws01-chevron" aria-hidden="true">'+lucideSvgMarkup('chevrons-down',{size:14})+'</span></button></div>';
 }
 let activeOverlay=null,returnFocus=null;
 export function closeWorkspacePanels(){
@@ -318,7 +319,7 @@ function detailsContent(row,{canSwitch=false}={}){
  return '<section class="ws01-details-card" role="dialog" aria-modal="true"'+
   ' aria-labelledby="ws01-details-title">'+
   '<header class="ws01-details-heading"><h2 id="ws01-details-title">'+name+'</h2>'+
-  '<button type="button" class="ws01-close" data-ws01-close aria-label="Close workspace details">×</button></header>'+
+  '<button type="button" class="ws01-close" data-ws01-close aria-label="Close workspace details">'+lucideSvgMarkup('close',{size:16})+'</button></header>'+
   '<p class="ws01-details-description">Workspace details verified for your signed membership.</p>'+
   '<dl class="ws01-details-fields"><div><dt>Membership</dt><dd>'+escape(row.relation)+'</dd></div>'+
   '<div><dt>Privacy</dt><dd>'+escape(row.privacy||'Not provided by current context')+'</dd></div>'+
@@ -347,7 +348,7 @@ function configurationContent(row,{live=false,settings=null,loading=false,error=
  const privacy=live&&settings?settings.privacy:row.privacy;
  return '<section class="ws01-details-card" role="dialog" aria-modal="true" aria-labelledby="ws01-config-title">'+
   '<header class="ws01-details-heading"><h2 id="ws01-config-title">Workspace configuration</h2>'+
-  '<button type="button" class="ws01-close" data-ws01-close aria-label="Close configuration">×</button></header>'+
+  '<button type="button" class="ws01-close" data-ws01-close aria-label="Close configuration">'+lucideSvgMarkup('close',{size:16})+'</button></header>'+
   '<p class="ws01-details-description">Review settings for '+escape(row.name)+'. '+
    (live?'Settings require fresh server-authorized owner access.':
     'No configuration writes are activated.')+'</p>'+
@@ -542,10 +543,10 @@ function currentFootnote(catalog,options={}){
 function menuContent(catalog,options={}){
  return '<section class="ws01-menu-card" role="dialog" aria-modal="true" aria-label="Browse workspaces">'+
   '<header class="ws01-menu-heading"><strong>Workspaces</strong>'+
-  '<button class="ws01-close" type="button" data-ws01-close aria-label="Close workspace selector">×</button></header>'+
+  '<button class="ws01-close" type="button" data-ws01-close aria-label="Close workspace selector">'+lucideSvgMarkup('close',{size:16})+'</button></header>'+
   '<label class="ws01-search-label" for="ws01-menu-search">Find a workspace</label>'+
   '<div class="ws01-menu-search-field" data-aps-search-native>'+
-  '<svg class="ws01-menu-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>'+
+  lucideSvgMarkup('search',{className:'ws01-menu-search-icon',size:19,strokeWidth:1.8})+
   '<input id="ws01-menu-search" type="search" placeholder="Search by workspace name" autocomplete="off" maxlength="120"/>'+
   '</div>'+
   '<p class="ws01-eyebrow">Authorized workspaces · '+visibleWorkspaces(catalog).length+'</p>'+
@@ -595,14 +596,14 @@ function browseContent(catalog,options={}){
   '<h2 id="ws01-browser-title">Browse all workspaces</h2>'+
   '<label class="ws01-search-label" for="ws01-browser-search">Search authorized workspaces</label>'+
   '<div class="ws01-browser-search-field" data-aps-search-native>'+
-  '<svg class="ws01-browser-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>'+
+  lucideSvgMarkup('search',{className:'ws01-browser-search-icon',size:19,strokeWidth:1.8})+
   '<input id="ws01-browser-search" type="search" placeholder="Search by workspace name" maxlength="120" autocomplete="off"/>'+
   '</div>'+
-  '<button type="button" class="ws01-close" data-ws01-close aria-label="Close browse workspaces">×</button></header>'+
+  '<button type="button" class="ws01-close" data-ws01-close aria-label="Close browse workspaces">'+lucideSvgMarkup('close',{size:16})+'</button></header>'+
   '<div class="ws01-browser-body"><nav class="ws01-browser-tabs" aria-label="Workspace categories">'+
   tabs.map(([id,label])=>'<button type="button" data-ws01-filter="'+id+
    '" aria-pressed="'+(id==='all')+'">'+escape(label)+'</button>').join('')+
-  '<button type="button" data-ws01-action="create" class="ws01-add-button">+ Add workspace</button></nav>'+
+  '<button type="button" data-ws01-action="create" class="ws01-add-button">'+lucideSvgMarkup('add',{size:14})+' Add workspace</button></nav>'+
   '<div class="ws01-browser-results"><div class="ws01-browser-results-head"><h3 data-ws01-title>All workspaces</h3>'+
   '<span class="ws01-browser-count" data-ws01-count>'+visibleWorkspaces(catalog).length+' authorized</span></div>'+
   '<div data-ws01-results class="ws01-browser-grid">'+resultsMarkup(catalog,'all','',options)+'</div>'+
@@ -648,7 +649,7 @@ function createContent({enabled=WS01_CREATION_ENABLED,restrictedReason=''}={}){
    (active?'Create a workspace with your existing verified account. New workspaces are not automatically selected.':
     'Workspace creation is restricted to approved IT Admins and workspace owners. Nothing will be saved until the signed server policy is active.')+
    '</p></div>'+
-  '<button type="button" class="ws01-close" data-ws01-close aria-label="Close create workspace">×</button></header>'+
+  '<button type="button" class="ws01-close" data-ws01-close aria-label="Close create workspace">'+lucideSvgMarkup('close',{size:16})+'</button></header>'+
   '<div class="ws01-create-intro"><div class="ws01-create-symbol" aria-hidden="true">W</div>'+
   '<p>Choose a name and privacy preference. Your existing account and server policy determine creation access.</p></div>'+
   '<form id="ws01-proposal" novalidate>'+
@@ -799,7 +800,7 @@ function inviteContent(current,{enabled=false}={}){
   ' aria-labelledby="ws02-invite-title" aria-describedby="ws02-invite-description">'+
   '<header class="ws02-invite-heading"><div><p class="ws02-eyebrow">WORKSPACE INVITATION</p>'+
   '<h2 id="ws02-invite-title">Invite people to '+title+'</h2></div>'+
-  '<button type="button" data-ws01-close aria-label="Close invitations">×</button></header>'+
+  '<button type="button" data-ws01-close aria-label="Close invitations">'+lucideSvgMarkup('close',{size:16})+'</button></header>'+
   '<p id="ws02-invite-description" class="ws02-invite-subtitle">'+
   'Send an email invitation. People with an APSYNTRA account can sign in and accept; new users can request account access first.</p>'+
   '<form id="ws02-invite-preview" novalidate>'+
@@ -810,7 +811,7 @@ function inviteContent(current,{enabled=false}={}){
   '<div class="ws02-invite-field"><label for="ws02-invite-message">Message <span>(optional)</span></label>'+
   '<textarea name="message" id="ws02-invite-message" rows="3" maxlength="500"'+
   ' placeholder="Add a short note to your invitation"></textarea></div>'+
-  '<div class="ws02-invite-access"><span class="ws02-invite-access-icon" aria-hidden="true">✓</span>'+
+  '<div class="ws02-invite-access"><span class="ws02-invite-access-icon" aria-hidden="true">'+lucideSvgMarkup('check',{size:14})+'</span>'+
   '<span><strong>Workspace access</strong><small>Member</small></span></div>'+
   '<p class="ws02-invite-feedback" role="status" aria-live="polite"></p>'+
   '<footer class="ws02-invite-footer">'+
