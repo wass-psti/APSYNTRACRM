@@ -166,12 +166,12 @@ function dailyOperations(rows,now){
  const stagnant=todays.filter(r=>r.status==='Active'&&openDuration(r,now)>=14*3600000).length;
  const total=todays.length;
  const items=[
-  ['✓','Before 8 AM',before,ratio(before,total),'green'],
-  ['◷','Late Today',late,ratio(late,total),'orange'],
-  ['⌁','Still Working',active,ratio(active,total),'green'],
-  ['△','No Time-Out','—',null,'orange'],
-  ['✎','Manual Edits','—',null,'neutral'],
-  ['⚡','Stagnant (14h+)',stagnant,ratio(stagnant,total),'red']
+  [lucideSvgMarkup('check',{size:16}),'Before 8 AM',before,ratio(before,total),'green'],
+  [lucideSvgMarkup('clock',{size:16}),'Late Today',late,ratio(late,total),'orange'],
+  [lucideSvgMarkup('activity',{size:16}),'Still Working',active,ratio(active,total),'green'],
+  [lucideSvgMarkup('triangle-alert',{size:16}),'No Time-Out','—',null,'orange'],
+  [lucideSvgMarkup('pencil',{size:16}),'Manual Edits','—',null,'neutral'],
+  [lucideSvgMarkup('zap',{size:16}),'Stagnant (14h+)',stagnant,ratio(stagnant,total),'red']
  ];
  return '<section class="tt-log-operations" aria-label="Today daily operations">'+
   '<div class="tt-log-section-heading"><h4>DAILY OPERATIONS</h4>'+
@@ -262,10 +262,10 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
     (available?'<p class="tt-map-note">Green: Clock In · Orange: Clock Out. Connecting lines show straight-line distance, not a tracked route.</p>':'');
  const adminActions=(adminEligible?'<div class="tt-log-admin-row-actions"><span>'+
     (adminFullAccess?'System Admin record management':adminCanCreate?'HR attendance correction':'Authorized time correction')+'</span>'+
-   '<button type="button" data-action="tt-log-admin-correct-time" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'><span aria-hidden="true">✎</span> '+(adminCanCreate&&!adminFullAccess?'Correct log':'Correct time')+'</button>'+
+   '<button type="button" data-action="tt-log-admin-correct-time" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'><span aria-hidden="true">'+lucideSvgMarkup('pencil',{size:14})+'</span> '+(adminCanCreate&&!adminFullAccess?'Correct log':'Correct time')+'</button>'+
    ((adminFullAccess||adminCanCreate)&&active?'<button type="button" data-action="tt-log-admin-manual-clock-out" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'>Manual clock-out</button>':'')+
    (adminFullAccess?'<button type="button" data-action="tt-log-admin-edit" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'>Edit record</button>':'')+
-   (adminFullAccess?'<button type="button" class="tt-log-admin-delete" data-action="tt-log-admin-delete" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'><span aria-hidden="true">⌫</span> Delete record</button>':'')+'</div>':'');
+   (adminFullAccess?'<button type="button" class="tt-log-admin-delete" data-action="tt-log-admin-delete" data-record-id="'+esc(row.id)+'"'+(adminBusy?' disabled':'')+'><span aria-hidden="true">'+lucideSvgMarkup('trash-2',{size:14})+'</span> Delete record</button>':'')+'</div>':'');
  if(modal){
   const field=(label,value,tone='')=>'<div class="tt-record-field"><small>'+esc(label)+'</small><span class="'+tone+'">'+esc(value)+'</span></div>';
   const evidence=(label,value,tone='neutral')=>'<div class="tt-record-evidence-row"><span>'+esc(label)+'</span><strong class="tt-record-tone-'+tone+'">'+esc(value)+'</strong></div>';
@@ -528,7 +528,7 @@ const sessionRow=(r,query='',now=new Date(),gpsOptions={})=>{
  return '<tr class="tt-log-filterable aps-record-selectable'+(selected?' is-selected board-row-selected':'')+
   '" aria-selected="'+selected+'" data-record-id="'+esc(r.id)+'" data-log-search="'+esc(searchText(r))+'"'+
   (hidden?' hidden':'')+'>'+
-  '<td class="tt-log-check-cell">'+(gpsOptions.adminFullAccess?'<button type="button" class="tt-log-checkbox" role="checkbox" aria-checked="'+selected+'" aria-label="Select '+esc(r.name||'employee')+'" data-action="tt-log-row-select" data-record-id="'+esc(r.id)+'"'+(gpsOptions.adminBusy?' disabled':'')+'>'+(selected?'✓':'')+'</button>':'')+'</td>'+
+  '<td class="tt-log-check-cell">'+(gpsOptions.adminFullAccess?'<button type="button" class="tt-log-checkbox" role="checkbox" aria-checked="'+selected+'" aria-label="Select '+esc(r.name||'employee')+'" data-action="tt-log-row-select" data-record-id="'+esc(r.id)+'"'+(gpsOptions.adminBusy?' disabled':'')+'>'+(selected?lucideSvgMarkup('check',{size:12}):'')+'</button>':'')+'</td>'+
   '<td colspan="7"><details class="tt-log-detail" data-record-id="'+esc(r.id)+'">'+
    '<summary class="tt-log-row-summary" data-action="tt-log-open-detail" data-record-id="'+esc(r.id)+
     '" aria-haspopup="dialog" aria-label="Open attendance details for '+esc(r.name||'employee')+'">'+
@@ -595,7 +595,7 @@ export function renderTimeTrackerLog({
   '<section class="tt-log-panel tt-log-records" aria-label="Attendance Records">'+
    '<div class="tt-log-reference-toolbar">'+
     (adminFullAccess?'<div class="tt-log-admin-toolbar" role="region" aria-label="System Admin attendance record management">'+
-     '<div class="tt-log-admin-toolbar-copy"><button type="button" class="tt-log-checkbox" role="checkbox" aria-label="Select visible standard employee records" aria-checked="'+selectionLabel+'" data-action="tt-log-admin-select-visible"'+(!editableVisible||adminBusy?' disabled':'')+'>'+(allSelected?'✓':someSelected?'−':'')+'</button>'+
+     '<div class="tt-log-admin-toolbar-copy"><button type="button" class="tt-log-checkbox" role="checkbox" aria-label="Select visible standard employee records" aria-checked="'+selectionLabel+'" data-action="tt-log-admin-select-visible"'+(!editableVisible||adminBusy?' disabled':'')+'>'+(allSelected?lucideSvgMarkup('check',{size:12}):someSelected?lucideSvgMarkup('minus-circle',{size:12}):'')+'</button>'+
       '<span class="tt-log-admin-selection-status"><strong class="tt-log-admin-selected">'+selectedIds.length+'</strong> selected</span></div>'+
      '<div class="tt-log-admin-toolbar-actions">'+
       iconButton('tt-log-admin-bulk-edit','Edit selected','edit',!standardSelected.length||adminBusy)+
