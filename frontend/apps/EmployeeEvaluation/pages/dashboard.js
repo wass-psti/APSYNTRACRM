@@ -11,19 +11,33 @@ import {readPeriodSettings} from '../domain/period-settings.js';
 import {showEvaluationEditor} from './evaluation-editor.js';
 import {CATALOG_VERSION} from '../domain/criteria.js';
 import {historicalAverage,performanceGroups,periodCompletion,eligibleEvaluationTarget,individualTrends} from '../domain/historical-scoring.js';
+import {hasIndividualReport,individualReport,rosterReport} from '../domain/reporting.js';
 const PAGE_SIZE=24;
 export function mountEmployeeEvaluation(container,repository){
   const doc=container.ownerDocument;
   const root=doc.createElement('section');
   root.className='ee-app';
   // Static markup only. All employee values are inserted with textContent.
-  root.innerHTML='<header class="ee-header"><div><h1>Employee Evaluations</h1><p>Employee directory and evaluation history</p></div><div class="ee-editor-actions"><button type="button" data-ee-personnel hidden>Personnel &amp; departments</button><button type="button" data-ee-add hidden>Add employee</button><button type="button" data-ee-refresh>Refresh</button></div></header><p role="status" data-ee-status></p><p aria-live="polite" data-ee-write-status></p><nav class="ee-editor-actions" data-ee-tabs hidden aria-label="Employee Evaluation views"><button type="button" data-ee-tab-directory aria-pressed="true">Employee Directory</button><button type="button" data-ee-tab-configuration aria-pressed="false">Configuration</button><button type="button" data-ee-gm hidden>GM</button><button type="button" data-ee-supervisor hidden>Supervisor</button></nav><div data-ee-body hidden><section class="ee-panel" data-ee-editor hidden></section><section data-ee-reference hidden></section><div data-ee-directory><div class="ee-metrics" data-ee-metrics></div><section class="ee-panel" data-ee-period></section><section class="ee-panel" data-ee-departments></section><section class="ee-panel" data-ee-organization hidden></section><section class="ee-panel" data-ee-own hidden></section><div class="ee-filters"><label>Search employees<input type="search" data-ee-search placeholder="Name, directory identifier or position"></label><label>Department<select data-ee-department><option value="">All departments</option></select></label><label data-ee-org-team-label hidden>Organizational team<select data-ee-org-team></select></label><label data-ee-org-department-label hidden>Organizational department<select data-ee-org-department></select></label><label data-ee-status-filter hidden>Directory status<select data-ee-filter-status><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All records</option></select></label></div><div class="ee-status-tabs" data-ee-team-status hidden aria-label="Team evaluation status"></div><p data-ee-count></p><div class="ee-grid" data-ee-grid></div><nav class="ee-pages" aria-label="Employee directory pages"><button type="button" data-ee-prev>Previous</button><span data-ee-page></span><button type="button" data-ee-next>Next</button></nav></div><section data-ee-configuration hidden></section></div>';
+  root.innerHTML='<header class="ee-header"><div><h1>Employee Evaluations</h1><p>Employee directory and evaluation history</p></div><div class="ee-editor-actions"><button type="button" data-ee-personnel hidden>Personnel &amp; departments</button><button type="button" data-ee-add hidden>Add employee</button><button type="button" data-ee-refresh>Refresh</button></div></header><p role="status" data-ee-status></p><p aria-live="polite" data-ee-write-status></p><nav class="ee-editor-actions" data-ee-tabs hidden aria-label="Employee Evaluation views"><button type="button" data-ee-tab-directory aria-pressed="true">Employee Directory</button><button type="button" data-ee-tab-configuration aria-pressed="false">Configuration</button><button type="button" data-ee-gm hidden>GM</button><button type="button" data-ee-supervisor hidden>Supervisor</button></nav><div data-ee-body hidden><section class="ee-panel" data-ee-editor hidden></section><section data-ee-reference hidden></section><div data-ee-directory><div class="ee-metrics" data-ee-metrics></div><section class="ee-panel" data-ee-period></section><section class="ee-panel" data-ee-departments></section><section class="ee-panel" data-ee-organization hidden></section><section class="ee-panel" data-ee-own hidden></section><div class="ee-filters"><label>Search employees<input type="search" data-ee-search placeholder="Name, directory identifier or position"></label><label>Department<select data-ee-department><option value="">All departments</option></select></label><label data-ee-org-team-label hidden>Organizational team<select data-ee-org-team></select></label><label data-ee-org-department-label hidden>Organizational department<select data-ee-org-department></select></label><label data-ee-status-filter hidden>Directory status<select data-ee-filter-status><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All records</option></select></label></div><div class="ee-status-tabs" data-ee-team-status hidden aria-label="Team evaluation status"></div><p data-ee-count></p><button type="button" data-ee-export-roster hidden>Export selected roster PDF</button><div class="ee-grid" data-ee-grid></div><nav class="ee-pages" aria-label="Employee directory pages"><button type="button" data-ee-prev>Previous</button><span data-ee-page></span><button type="button" data-ee-next>Next</button></nav></div><section data-ee-configuration hidden></section></div>';
   container.replaceChildren(root);
   const find=key=>root.querySelector('[data-ee-'+key+']');
   const add=(parent,tag,value,className='')=>{
     const node=doc.createElement(tag);node.textContent=String(value??'');node.className=className;parent.append(node);return node;
   };
   let snapshot=null,disposed=false,serial=0,page=0,saving=false,editorSerial=0,selectedView='directory',teamId=null,teamStatus='all';
+  async function exportReport(button,build){
+    const source=snapshot,request=serial;
+    const isCurrent=()=>!disposed&&!saving&&snapshot===source&&serial===request&&repository.isSnapshotCurrent(source);
+    if(!source||!isCurrent())return;
+    button.disabled=true;
+    try{
+      const report=build(source);
+      const {downloadEvaluationReport}=await import('../services/report-pdf.js');
+      await downloadEvaluationReport(report,isCurrent);
+      if(isCurrent())find('write-status').textContent='PDF report generated.';
+    }catch(error){if(!disposed)find('write-status').textContent=error.message||'PDF export failed.';}
+    finally{if(button.isConnected)button.disabled=false;}
+  }
   function closeEditor(){editorSerial++;find('editor').replaceChildren();find('editor').hidden=true;}
   function openEditor(employee=null){
     if(saving||snapshot?.scope!=='management')return;
@@ -145,12 +159,18 @@ export function mountEmployeeEvaluation(container,repository){
     const search=add(tools,'input','');search.type='search';search.placeholder=gm||!selected?'Search supervisors…':'Search team…';search.setAttribute('aria-label',search.placeholder);
     let status='all';
     if(selected&&!gm)addStatusFilters(tools,status,value=>{status=value;draw();});
+    const exportButton=gm||selected?add(tools,'button','Export selected roster PDF'):null;
+    if(exportButton)exportButton.type='button';
     const grid=add(area,'div','','ee-grid');
     const org=organizationSelectors(tools,rows,()=>draw());
     function draw(){
       grid.replaceChildren();
       const matching=rows.filter(row=>[row.name,departmentLabel(row.department),organizationLabel(row)].some(value=>value.toLowerCase().includes(search.value.trim().toLowerCase()))&&
         organizationMatches(row,org.team?.value,org.department?.value)&&(!selected||gm||matchesEvaluationStatus(snapshot,row.id,'staff-v3',status)));
+      if(exportButton){
+        exportButton.disabled=!matching.length;
+        exportButton.onclick=()=>void exportReport(exportButton,source=>rosterReport(source,matching.map(row=>row.id),gm?'leadership-v3':'staff-v3',{title:gm?'GM leadership roster report':'Supervisor team report',supervisorId:gm?null:selected.id}));
+      }
       if(!matching.length)add(grid,'p','No matching '+(selected?'team members.':'supervisors.'));
       for(const employee of matching){
         if(gm||selected){renderEmployeeCard(grid,employee,gm?'leadership-v3':'staff-v3');continue;}
@@ -260,6 +280,10 @@ export function mountEmployeeEvaluation(container,repository){
     add(card,'p','Supervisor: '+(supervisor?.name||(employee.supervisor_id?'Not in current view':'Unassigned')));
     if(snapshot.scope==='management'){const edit=add(card,'button','Edit employee');edit.type='button';edit.addEventListener('click',()=>openEditor(employee));}
     const rows=employeeHistory(snapshot,employee.id);
+    if(hasIndividualReport(snapshot,employee.id,frameworkKey)){
+      const pdf=add(card,'button','Export individual PDF');pdf.type='button';
+      pdf.addEventListener('click',()=>void exportReport(pdf,source=>individualReport(source,employee.id,frameworkKey)));
+    }
     const latest=frameworkKey?currentPeriodCompleted(snapshot,employee.id,frameworkKey):latestCompleted(rows);
     const score=add(card,'div','','ee-score-strip');
     add(score,'strong',latest?latest.score.score.toFixed(2):'Not rated');
@@ -317,6 +341,9 @@ export function mountEmployeeEvaluation(container,repository){
     const rows=filterEmployees(snapshot,find('search').value,departmentFilterId(find('department').value),find('filter-status').value).filter(row=>
       organizationMatches(row,find('org-team').value,find('org-department').value)&&
       (snapshot.scope!=='team'||matchesEvaluationStatus(snapshot,row.id,'staff-v3',teamStatus)));
+    const exportButton=find('export-roster');
+    exportButton.hidden=snapshot.scope==='personal';exportButton.disabled=!rows.length;
+    exportButton.onclick=()=>void exportReport(exportButton,source=>rosterReport(source,rows.map(row=>row.id),'staff-v3',{title:source.scope==='team'?'Supervisor team report':'Staff evaluation roster report'}));
     const pages=Math.max(1,Math.ceil(rows.length/PAGE_SIZE));
     page=Math.min(page,pages-1);
     const grid=find('grid');grid.replaceChildren();

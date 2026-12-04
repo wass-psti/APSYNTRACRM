@@ -313,5 +313,5 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
       return record;
     }finally{writing=false;}
   }
-  return {load,save,saveEvaluationV3,reviewEvaluation,savePeriodSettings,loadPersonnel,linkPersonnel,assignDepartment,changeLinkedLifecycle,loadSharedDepartments,saveSharedDepartment};
+  return {isSnapshotCurrent:source=>latest===source&&!writing&&auth.isSignedIn&&auth.userId===userId,load,save,saveEvaluationV3,reviewEvaluation,savePeriodSettings,loadPersonnel,linkPersonnel,assignDepartment,changeLinkedLifecycle,loadSharedDepartments,saveSharedDepartment};
 }

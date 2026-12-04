@@ -24,6 +24,11 @@ try{
  assert.match(await page.locator('[data-ee-grid]').textContent(),/Teams: Fixture Project A, Fixture Project B/);
  await page.locator('[data-ee-org-team]').selectOption('team:10000000-0000-4000-8000-000000000002');
  assert.equal(await page.locator('[data-ee-grid] .ee-card').count(),1);
+ const download=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Export selected roster PDF'}).click();
+ const rosterPdf=await download;
+ assert.equal(rosterPdf.suggestedFilename(),'Evaluation-Roster-Report.pdf');
+ assert.equal((await readFile(await rosterPdf.path())).subarray(0,5).toString(),'%PDF-');
  await page.locator('[data-ee-org-department]').selectOption('department:Engineering');
  assert.equal(await page.locator('[data-ee-grid] .ee-card').count(),0);
  await page.locator('[data-ee-org-department]').selectOption('');
@@ -233,6 +238,12 @@ try{
  assert.match(await leadership.textContent(),/score: 3/);
  const lead=await page.evaluate(()=>window.fixtureEvaluationReadback().find(row=>row.framework_key==='leadership-v3'));
  assert.equal(lead.revision,1);assert.equal(lead.criteria_snapshot.length,15);assert.equal(lead.overall_score,3);assert.deepEqual(Object.values(lead.ratings),Array(15).fill(3));
+ const individualDownload=page.waitForEvent('download');
+ await leadership.getByRole('button',{name:'Export individual PDF'}).click();
+ const individualPdf=await individualDownload;
+ assert.equal(individualPdf.suggestedFilename(),'Employee-Evaluation-Report.pdf');
+ assert.equal((await readFile(await individualPdf.path())).subarray(0,5).toString(),'%PDF-');
+ console.log('PASS: native roster and individual PDF downloads');
  console.log('PASS: Staff and Leadership assessment interactions, lifecycle, application refresh and mobile form');
  assert.deepEqual(errors,[]);
  console.log('PASS: isolated signed-adapter simulation, search, filter, missing settings, mobile, dark theme, retry and stale-data removal');
