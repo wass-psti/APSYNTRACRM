@@ -72,36 +72,69 @@ try{
  assert.equal(await search.inputValue(),'');
  assert.equal((await visible()).length,10);
 
- // Reorder with buttons, persist, survive a re-render, reset.
+ // Reorder by dragging the apps themselves (CP-SHELL-03): no arrow button or panel.
  const defaults=await order();
- await page.getByRole('button',{name:'Reorder apps'}).click();
- assert.equal(await page.locator('[data-app-order-panel]').isVisible(),true);
- await page.getByRole('button',{name:'Move Fund Tracker up'}).click();
- assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-label')),'Move Fund Tracker up'.replace('up','down'),'focus stays on the moved item');
- await page.getByRole('button',{name:'Move Task Traceability up'}).click();
- if(shots)await page.screenshot({path:shots+'/shell-reorder.png'});
- await page.getByRole('button',{name:'Done'}).click();
- const saved=['#/fund-tracker','#/time-tracker','#/fueltrack','#/task-traceability','#/tradelink'];
+ const appLink=href=>page.locator('.aps-sidebar a[data-global-search-application][href="'+href+'"]');
+ assert.equal(await page.locator('[data-app-order-edit],[data-app-order-panel],[data-app-order-move]').count(),0,'no reorder button or arrows');
+ assert.equal(await page.locator('[data-app-order-reset]').isVisible(),false,'Reset only shows for a custom order');
+ assert.equal(await appLink('#/time-tracker').getAttribute('aria-description'),'Drag to reorder, or press Alt+Up / Alt+Down.');
+ const dragMouse=async(fromHref,toHref,{below=false}={})=>{
+  const a=await appLink(fromHref).boundingBox(),b=await appLink(toHref).boundingBox();
+  await page.mouse.move(a.x+a.width/2,a.y+a.height/2);
+  await page.mouse.down();
+  await page.mouse.move(a.x+a.width/2,a.y+a.height/2+8,{steps:3});
+  const y=below?b.y+b.height*0.85:b.y+b.height*0.15;
+  await page.mouse.move(b.x+b.width/2,y,{steps:12});
+  if(shots&&fromHref==='#/task-traceability')await page.screenshot({path:shots+'/shell-dragging.png'});
+  await page.mouse.up();
+ };
+ const hashBefore=await page.evaluate(()=>location.hash);
+ await dragMouse('#/task-traceability','#/time-tracker');
+ assert.deepEqual(await order(),['#/task-traceability','#/time-tracker','#/fund-tracker','#/fueltrack','#/tradelink']);
+ assert.equal(await page.evaluate(()=>location.hash),hashBefore,'a drag never opens the app');
+ await dragMouse('#/time-tracker','#/tradelink',{below:true});
+ const saved=['#/task-traceability','#/fund-tracker','#/fueltrack','#/tradelink','#/time-tracker'];
  assert.deepEqual(await order(),saved);
  assert.deepEqual(JSON.parse(await page.evaluate(()=>localStorage.getItem('aps.sidebar.appOrder.v1:user-1:ws-1'))),saved);
+ assert.match(await page.locator('[data-app-order-live]').innerText(),/TimeTracker moved to position 5 of 5/);
+ assert.equal(await page.locator('[data-app-order-reset]').isVisible(),true);
+ // A click without movement still opens the app.
+ await appLink('#/fueltrack').click();
+ assert.equal(await page.evaluate(()=>location.hash),'#/fueltrack');
+ // Keyboard: Alt+Up / Alt+Down move the focused app and keep focus.
+ await appLink('#/tradelink').focus();
+ await page.keyboard.press('Alt+ArrowUp');
+ await page.keyboard.press('Alt+ArrowUp');
+ assert.deepEqual(await order(),['#/task-traceability','#/tradelink','#/fund-tracker','#/fueltrack','#/time-tracker']);
+ assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('href')),'#/tradelink');
  // The host re-renders the sidebar in its default order; the preference is re-applied.
+ const keyboardOrder=await order();
  await page.evaluate(html=>{document.querySelector('.aps-sidebar').outerHTML=html;},sidebar());
- await page.waitForFunction(()=>document.querySelector('.aps-sidebar nav[aria-label="Primary"] a[data-global-search-application]')?.getAttribute('href')==='#/fund-tracker');
- assert.deepEqual(await order(),saved);
- // Drag and drop inside the panel.
- await page.getByRole('button',{name:'Reorder apps'}).click();
- await page.locator('.aps-app-order-item[data-key="#/tradelink"]').dragTo(page.locator('.aps-app-order-item[data-key="#/fund-tracker"]'),{targetPosition:{x:20,y:4}});
- await page.getByRole('button',{name:'Done'}).click();
- assert.equal((await order())[0],'#/tradelink','drag moved TradeLink to the top');
- // Cancel keeps the saved order; Reset restores the default.
- await page.getByRole('button',{name:'Reorder apps'}).click();
- await page.getByRole('button',{name:'Move TradeLink down'}).click();
- await page.keyboard.press('Escape');
- assert.equal((await order())[0],'#/tradelink');
- await page.getByRole('button',{name:'Reorder apps'}).click();
- await page.getByRole('button',{name:'Reset'}).click();
+ await page.waitForFunction(()=>document.querySelector('.aps-sidebar nav[aria-label="Primary"] a[data-global-search-application]')?.getAttribute('href')==='#/task-traceability');
+ assert.deepEqual(await order(),keyboardOrder);
+ // Touch: press and hold, then drag (a plain swipe would scroll instead).
+ const touchPage=await browser.newPage({viewport:{width:1024,height:900},hasTouch:true});
+ await touchPage.goto('http://127.0.0.1:'+server.address().port+'/');
+ await touchPage.waitForSelector('a[data-app-draggable]');
+ const touchOrder=()=>touchPage.$$eval('.aps-sidebar nav[aria-label="Primary"] a[data-global-search-application]',links=>links.map(a=>a.getAttribute('href')));
+ const tStart=await touchPage.locator('a[data-app-draggable][href="#/fund-tracker"]').boundingBox();
+ const tEnd=await touchPage.locator('a[data-app-draggable][href="#/task-traceability"]').boundingBox();
+ const cdp=await touchPage.context().newCDPSession(touchPage);
+ const touch=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]});
+ await touch('touchStart',tStart.x+40,tStart.y+tStart.height/2);
+ await touchPage.waitForTimeout(450);
+ for(let k=1;k<=10;k++)await touch('touchMove',tStart.x+40,tStart.y+tStart.height/2+(tEnd.y-tStart.y)*k/10);
+ await touch('touchEnd');
+ assert.ok((await touchOrder()).indexOf('#/fund-tracker')>(await touchOrder()).indexOf('#/fueltrack'),'held touch drag moved Fund Tracker down: '+(await touchOrder()).join(','));
+ await touchPage.close();
+ // Searching disables dragging; Reset restores the default order.
+ await page.getByLabel('Search apps and boards').fill('trade');
+ assert.equal(await page.locator('.aps-sidebar').evaluate(el=>el.classList.contains('aps-sidebar-searching')),true);
+ await page.getByLabel('Search apps and boards').fill('');
+ await page.locator('[data-app-order-reset]').click();
  assert.deepEqual(await order(),defaults);
  assert.equal(await page.evaluate(()=>localStorage.getItem('aps.sidebar.appOrder.v1:user-1:ws-1')),null);
+ assert.equal(await page.locator('[data-app-order-reset]').isVisible(),false);
 
  // Account menu.
  const avatar=page.locator('[data-account-menu-trigger]');
@@ -146,7 +179,7 @@ try{
  const box=await menu.boundingBox();
  assert.ok(box&&box.x>=0&&box.x+box.width<=390,'menu fits on a phone');
  assert.deepEqual(errors,[]);
- console.log('PASS: uniform top bar, no invite/sign-out/+ create, app+board search (Enter, Escape, empty state), reorder by buttons and drag with persistence, re-render and reset, account menu with theme, keyboard and Log Out, mobile fit');
+ console.log('PASS: uniform top bar, no invite/sign-out/+ create, app+board search (Enter, Escape, empty state), drag-to-reorder (mouse, held touch, Alt+arrows; click still opens) with persistence, re-render and reset, account menu with theme, keyboard and Log Out, mobile fit');
 }finally{
  try{await browser?.close();}finally{await new Promise(r=>server.close(r));}
 }

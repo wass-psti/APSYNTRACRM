@@ -3,7 +3,7 @@
  * No extra API, role, workspace membership, or data persistence authority.
  * Never renders fabricated notifications or activity records.
  */
-import {mountSidebarTools,mountAccountMenu,mountDashboardSearch} from './shell-navigation.js?v=cp-shell-02-20261204';
+import {mountSidebarTools,mountAccountMenu,mountDashboardSearch} from './shell-navigation.js?v=cp-shell-03-20261204';
 const app = document.getElementById('app');
 const THEME_KEY = 'apsyntra.monday-ui-theme';
 const allowedThemes = new Set(['dark', 'light']);

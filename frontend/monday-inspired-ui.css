@@ -1890,34 +1890,29 @@ html body #app .aps-sidebar .aps-sidebar-search-empty { margin: 6px 14px 10px; p
 html body #app .aps-sidebar .aps-sidebar-search-empty[hidden] { display: none; }
 html body #app .aps-sidebar .aps-workspace-add-board { display: none !important; }
 
-/* App ordering */
+/* App ordering (CP-SHELL-03): drag the apps themselves; no button or panel. */
 html body #app .aps-sidebar .aps-app-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-html body #app .aps-sidebar .aps-app-order-edit { display: inline-grid; place-items: center; width: 26px; height: 26px; min-height: 26px; padding: 0; margin: 0; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--shell-muted); box-shadow: none; cursor: pointer; }
-html body #app .aps-sidebar .aps-app-order-edit:is(:hover, :focus-visible) { background: var(--shell-hover); border-color: var(--shell-line); color: var(--shell-ink); }
-html body #app .aps-sidebar.aps-sidebar-searching .aps-app-order-edit { visibility: hidden; }
-html body #app .aps-sidebar.aps-app-reordering nav[aria-label="Primary"] a.nav-link[data-global-search-application="true"],
-html body #app .aps-sidebar.aps-app-reordering nav[aria-label="Primary"] .tt-navigation { display: none !important; }
-html body #app .aps-sidebar .aps-app-order-panel { margin: 4px 8px 10px; padding: 10px; border: 1px solid var(--shell-line); border-radius: 12px; background: var(--shell-surface); }
-html body #app .aps-sidebar .aps-app-order-hint { margin: 0 2px 8px; color: var(--shell-muted); font-size: 12px; line-height: 1.45; white-space: normal; }
-html body #app .aps-sidebar .aps-app-order-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-html body #app .aps-sidebar .aps-app-order-item { display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 4px 0 6px; border: 1px solid var(--shell-line); border-radius: var(--shell-r); background: var(--shell-surface); color: var(--shell-ink); cursor: grab; user-select: none; }
-html body #app .aps-sidebar .aps-app-order-item.is-dragging { opacity: .55; border-style: dashed; border-color: var(--shell-accent); }
-html body #app .aps-sidebar .aps-app-order-grip { display: inline-grid; color: var(--shell-muted); }
-html body #app .aps-sidebar .aps-app-order-icon { display: inline-grid; place-items: center; width: 20px; color: var(--shell-muted); }
-html body #app .aps-sidebar .aps-app-order-icon svg { width: 17px; height: 17px; }
-html body #app .aps-sidebar .aps-app-order-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
-html body #app .aps-sidebar .aps-app-order-item button { display: inline-grid; place-items: center; width: 28px; height: 28px; min-height: 28px; padding: 0; margin: 0; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--shell-muted); box-shadow: none; cursor: pointer; }
-html body #app .aps-sidebar .aps-app-order-item button:not(:disabled):is(:hover, :focus-visible) { background: var(--shell-hover); border-color: var(--shell-line); color: var(--shell-ink); }
-html body #app .aps-sidebar .aps-app-order-item button:disabled { opacity: .3; cursor: default; }
-html body #app .aps-sidebar .aps-app-order-actions { display: flex; gap: 6px; margin-top: 10px; }
-html body #app .aps-sidebar .aps-app-order-actions button { flex: 1 1 0; height: 34px; min-height: 34px; margin: 0; padding: 0 8px; border: 1px solid var(--shell-line); border-radius: var(--shell-r); background: var(--shell-surface); color: var(--shell-ink); font: inherit; font-size: 12.5px; font-weight: 600; box-shadow: none; cursor: pointer; }
-html body #app .aps-sidebar .aps-app-order-actions button:hover { background: var(--shell-hover); }
-html body #app .aps-sidebar .aps-app-order-actions .aps-app-order-done { background: var(--shell-accent); border-color: var(--shell-accent); color: #fff; }
-html[data-aps-monday-theme="dark"] body #app .aps-sidebar .aps-app-order-actions .aps-app-order-done { color: #1d1b33; }
+html body #app .aps-sidebar .aps-app-order-reset { height: 22px; min-height: 22px; margin: 0; padding: 0 8px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--shell-accent); font: inherit; font-size: 11.5px; font-weight: 600; letter-spacing: 0; text-transform: none; box-shadow: none; cursor: pointer; }
+html body #app .aps-sidebar .aps-app-order-reset:is(:hover, :focus-visible) { background: var(--shell-hover); border-color: var(--shell-line); }
+html body #app .aps-sidebar .aps-app-order-reset[hidden] { display: none; }
+html body #app .aps-sidebar a.nav-link[data-app-draggable] { position: relative; -webkit-user-drag: none; user-select: none; }
+/* Grip hint on hover: two columns of dots at the right edge. */
+html body #app .aps-sidebar a.nav-link[data-app-draggable]::after {
+  content: ""; position: absolute; right: 8px; top: 50%; width: 8px; height: 14px; margin-top: -7px; opacity: 0; pointer-events: none;
+  background: radial-gradient(circle, var(--shell-muted) 1.2px, transparent 1.6px) 0 0 / 4px 4.67px; transition: opacity .15s;
+}
+html body #app .aps-sidebar a.nav-link[data-app-draggable]:hover::after { opacity: .7; }
+html body #app .aps-sidebar.aps-sidebar-searching a.nav-link[data-app-draggable]::after,
+html body #app .shell.sidebar-user-collapsed .aps-sidebar a.nav-link[data-app-draggable]::after { display: none; }
+html body #app .aps-sidebar.aps-app-drag-active, html body #app .aps-sidebar.aps-app-drag-active * { cursor: grabbing !important; }
+/* !important: existing sidebar link states force background/shadow with !important. */
+html body #app .aps-sidebar a.nav-link.aps-app-dragging { z-index: 2; background: var(--shell-surface) !important; box-shadow: 0 8px 24px rgba(20,18,58,.18), 0 0 0 1px var(--shell-accent) !important; border-radius: var(--shell-r); transform: scale(1.02); }
+html body #app .aps-sidebar a.nav-link.aps-app-dragging::after { opacity: .9; }
+html body #app .aps-sidebar .aps-app-order-live { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 html body #app .aps-sidebar { --shell-line: #e1e4ec; --shell-surface: #fff; --shell-ink: #2c2b3d; --shell-muted: #676879; --shell-hover: #f3f2fb; --shell-accent: #5145c8; --shell-selected: #ecebfb; }
 html[data-aps-monday-theme="dark"] body #app .aps-sidebar { --shell-line: #45464d; --shell-surface: #2b2c31; --shell-ink: #eceef2; --shell-muted: #b9bbc2; --shell-hover: #36373d; --shell-accent: #a69cf5; --shell-selected: rgba(166,156,245,.18); }
 /* Collapsed (icon-only) sidebar: no search box or reorder control. */
-html body #app .shell.sidebar-user-collapsed .aps-sidebar :is(.aps-sidebar-search, .aps-app-order-edit, .aps-app-order-panel) { display: none; }
+html body #app .shell.sidebar-user-collapsed .aps-sidebar :is(.aps-sidebar-search, .aps-app-order-reset) { display: none; }
 @media (max-width: 810px) {
   html body #app .shell .topbar .aps-global-search-trigger { min-width: var(--shell-h); width: var(--shell-h); padding: 0; justify-content: center; }
   html body #app .shell .aps-account-menu { position: fixed; top: 60px; right: 12px; }
