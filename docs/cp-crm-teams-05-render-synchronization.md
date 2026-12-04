@@ -1,6 +1,6 @@
 # CP-CRM-TEAMS-05 — Render and synchronization investigation
 
-Status: implementation committed after source investigation and live read-only reproduction; release and final acceptance pending.
+Status: VERIFIED — implementation deployed and read-only actual-account synchronization accepted on 2026-12-04. Create/add-member mutation stability verified in isolated Chromium; no actual organizational records modified.
 
 ## Evidence and root causes
 
@@ -30,3 +30,25 @@ A read finishing after an editor opens must not advance the form's revision. Val
 
 ## Principal release integration
 Initial principal workflow 47331935996 failed five tests: two source-structure assertions for Teams route and login cleanup, plus three pre-existing CP-SHELL-02 dashboard fixtures. The approved branch revision 84abd08, merge 74470b4, and Teams revision a411a26 all have exactly the same renderer SHA-256 828bb8b1b68bd9a5a5f11955b1080e12a88365905872f8629cbddf0502674038. The test baseline was stale; align it with that already merged renderer and provide an inert empty authorized application list to the two pure-renderer tests. No dashboard runtime or access behavior changed; preserve all test assertions and add dashboard search assertions. Teams source assertions now check the actual navigation-generation guard and retained TimeTracker cleanup.
+
+
+## Final release and acceptance — 2026-12-04
+
+- Runtime revision: `444b36236213e400b03862ad66ebe67dbd551ad2` (public main). Focused workflow [47333021268](https://github.com/wass-psti/APSYNTRACRM/actions/runs/47333021268): both jobs successful; 28 tests passed; eight browser render-stability assertions passed. The intermediate harness reused a resolved gate on its second mutation; reset the callback and bounded the waits, then reran successfully.
+- Principal workflow [47332915488](https://github.com/wass-psti/APSYNTRACRM/actions/runs/47332915488) passed but deployment was correctly superseded by the test-only commit. Exact-current-main dispatch [47333262939](https://github.com/wass-psti/APSYNTRACRM/actions/runs/47333262939) passed all eight jobs; frontend 4586 passed, zero failed, two skipped, plus separate 57/57 and 49/49 groups. Existing Worker deployment and hosted post-deployment acceptance succeeded. Cloudflare version `2bc238ca-cc60-455c-b4ce-c8997861a26f`.
+- Independent cache-bypassed SHA-256 matches to the exact deployed revision (all five changed runtime assets plus unchanged Teams client):
+
+| Runtime asset | SHA-256 |
+|---|---|
+| frontend/app.js | 3543217ae4c91ff18f7eff0e32e2937307600b2fa518eebc466cead222da0fae |
+| frontend/data.js | a46bfc3cf6e47a5e81fc714ff1a16f3c8f1bbf79ba814c010e4d003d99ff2462 |
+| frontend/teams/teams-controller.js | bba971215e96ad8e2eb967e8f27bd875d46fe966e8f89ff03389ed9a4a4c90ad |
+| frontend/teams/teams-ui.js | 2c6e240ed18b5b6d23a4860ac670e693915b1035fcbbb479043a37a8ca2dff9d |
+| frontend/teams/teams.css | 2bfbb7285bc9e07b691e83e2c6409d9009647e1db9d7d3ede040812f2db03d93 |
+| frontend/teams/teams-client.js | 65a1b639f3d29ba565bab5dc60e5771c985925a6d88f54bea379f542b888e31c |
+
+### Signed production browser comparison
+
+Reloaded the existing authorized Chromium Teams tab against the deployed Worker. It returned 43 directory rows and seven teams. A read-only manual authoritative refresh transitioned synchronized → synchronizing at 24 ms → synchronized at 3724 ms. The observer recorded no host replacements, no dialog replacements, minimum 43 rows, unchanged search focus/caret (0), and unchanged table scroll (100 px). The before-release probe had one host replacement, three dialog replacements and a 2.67-second empty directory interval. The probes are comparable for the visible reconciliation defect, not a controlled network-latency benchmark. Observer removed and original scroll/focus/front window restored.
+
+Production read-only database inspection returned seven teams, five memberships and 24 audit records. No team creation, membership change, department change, database migration, role or permission update was performed in this checkpoint. Actual production write replay and physical-device mutation testing were not performed; both mutation paths, delayed readbacks, and identical subsequent refresh behavior were verified in disposable Chromium fixtures. Resource Timing did not establish exact RPC latency or prove a Teams-specific broadcast. No further code change is justified by the passing scoped acceptance; reopen only upon reproducible contrary evidence.
