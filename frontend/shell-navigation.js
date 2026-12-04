@@ -350,6 +350,7 @@ export function mountAccountMenu(host, {getTheme, setTheme}) {
     if (!open) return;
     const {menu, trigger} = open;
     open = null;
+    try {if (menu.matches(':popover-open')) menu.hidePopover();} catch { /* not a popover */ }
     menu.remove();
     trigger.setAttribute('aria-expanded', 'false');
     if (restore && trigger.isConnected) trigger.focus();
@@ -368,6 +369,13 @@ export function mountAccountMenu(host, {getTheme, setTheme}) {
     });
     const menu = wrap.firstElementChild;
     trigger.after(menu);
+    // The top bar is its own stacking context, so page content could paint over an
+    // absolutely positioned menu. Promote it to the top layer; CSS pins it under the
+    // avatar (always top-right of the fixed-height top bar). No runtime styles (CSP).
+    if (typeof menu.showPopover === 'function') {
+      menu.setAttribute('popover', 'manual');
+      menu.showPopover();
+    }
     trigger.setAttribute('aria-expanded', 'true');
     open = {menu, trigger};
     items()[0]?.focus();
@@ -411,6 +419,79 @@ export function mountAccountMenu(host, {getTheme, setTheme}) {
   window.addEventListener('hashchange', () => close(false));
   // A re-rendered top bar drops the old trigger; drop the menu with it.
   const observer = new MutationObserver(() => {if (open && !open.trigger.isConnected) {open.menu.remove();open = null;}});
+  observer.observe(host, {childList: true, subtree: true});
+  return () => observer.disconnect();
+}
+
+// ---------------------------------------------------------------- dashboard search
+/** Live search over the dashboard's applications and every board (CP-SHELL-02). */
+export function mountDashboardSearch(host, {boardLimit = 40} = {}) {
+  if (!host) return () => {};
+  let query = '';
+  let lastInput = null;
+  function apply(root) {
+    const input = root.querySelector('[data-dashboard-search]');
+    if (!input) return;
+    const term = query.trim();
+    const dash = input.closest('.aps-overview') || root;
+    dash.classList.toggle('dash-searching', Boolean(term));
+    let apps = 0, boards = 0, shownBoards = 0;
+    for (const section of dash.querySelectorAll('[data-dashboard-section]')) {
+      const kind = section.dataset.dashboardSection;
+      let count = 0;
+      for (const item of section.querySelectorAll('[data-dashboard-item]')) {
+        let show = matchesQuery(item.dataset.dashboardText, term);
+        if (kind === 'boards') {
+          // Board rows only appear while searching, capped to keep the page light.
+          show = Boolean(term) && show;
+          if (show) {boards++; if (shownBoards >= boardLimit) show = false; else shownBoards++;}
+        } else if (show) apps++;
+        if (item.hidden === show) item.hidden = !show;
+        if (show) count++;
+      }
+      if (kind === 'boards') {
+        const visible = Boolean(term);
+        if (section.hidden === visible) section.hidden = !visible;
+      }
+      const none = section.querySelector('[data-dashboard-none]');
+      const empty = !count && Boolean(term);
+      if (none && none.hidden === empty) none.hidden = !empty;
+    }
+    const status = dash.querySelector('[data-dashboard-status]');
+    const text = term ? apps + (apps === 1 ? ' app' : ' apps') + ' and ' + boards + (boards === 1 ? ' board' : ' boards') + ' match “' + term + '”' + (boards > shownBoards ? ' · showing the first ' + shownBoards + ' boards' : '') + '.' : '';
+    if (status && status.textContent !== text) status.textContent = text;
+  }
+  host.addEventListener('input', (event) => {
+    if (!event.target.matches?.('[data-dashboard-search]')) return;
+    query = event.target.value;
+    apply(host);
+  });
+  host.addEventListener('keydown', (event) => {
+    const input = event.target.closest?.('[data-dashboard-search]');
+    if (input) {
+      if (event.key === 'Escape' && input.value) {event.preventDefault();input.value = '';query = '';apply(host);}
+      if (event.key === 'Enter' && query.trim()) {
+        const first = host.querySelector('.aps-overview [data-dashboard-item]:not([hidden])');
+        if (first) {event.preventDefault();first.click();}
+      }
+    }
+  });
+  // "/" focuses the dashboard search unless the user is typing somewhere. Listen on
+  // the document: with nothing focused, keys are dispatched to <body>, outside host.
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+    if (event.target.closest?.('input, textarea, select, [contenteditable="true"], dialog[open], [role="dialog"]')) return;
+    const search = host.querySelector('[data-dashboard-search]');
+    if (search && search.offsetParent !== null) {event.preventDefault();search.focus();}
+  });
+  // Keep the query across dashboard re-renders (refresh, catalog updates).
+  const observer = new MutationObserver(() => {
+    const input = host.querySelector('[data-dashboard-search]');
+    if (!input || input === lastInput) return;
+    lastInput = input;
+    if (query && input.value !== query) input.value = query;
+    apply(host);
+  });
   observer.observe(host, {childList: true, subtree: true});
   return () => observer.disconnect();
 }
