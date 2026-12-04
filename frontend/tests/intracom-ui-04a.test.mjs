@@ -64,6 +64,9 @@ test("thread detail renders the original post, replies and lifecycle in one chro
   assert.match(demoPortal, /timelineEvents = \[\.\.\.thread\.history\]/);
   assert.match(demoPortal, /event\.kind === "Published"/);
   assert.match(demoPortal, /event\.kind === "Reply"/);
+  assert.match(demoPortal, /event\.kind === "Edited"/);
+  assert.match(demoPortal, /descriptionAfterRevision\(thread, event\)/);
+  assert.match(demoPortal, /thread\.revisions\[0\]\?\.body \|\| thread\.body/);
   assert.match(demoPortal, /thread\.replies\.find/);
   assert.match(demoPortal, /formatDateTime\(event\.at\)/);
   assert.match(demoPortal, /data-ic-target": event\.id/);
