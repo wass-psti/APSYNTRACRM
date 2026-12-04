@@ -4,27 +4,23 @@
  * workspace-scoped boards, permissions, session state, and application content.
  * No sample users, synthetic activity, API calls, or navigation remapping.
  */
+import {LUCIDE_ICON_NAMES,lucideMarkup} from './lucide-icons.js?v=cp-crm-icon-01d-20261204';
+
 const root = document.getElementById('app');
 const HOME = '#/overview';
-// Order Intake uses the same pinned Lucide 0.456.0 clipboard-list geometry as its sidebar.
-// License notice and source attribution: order-intake-icons.js (ISC).
-const glyphs = Object.freeze({
-  'order-intake': "<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\" /> <path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\" /> <path d=\"M12 11h4\" /> <path d=\"M12 16h4\" /> <path d=\"M8 11h.01\" /> <path d=\"M8 16h.01\" />",
-  home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V10Z"/>',
-  grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
-  search: '<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>',
-  star: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z"/>',
-  settings: '<circle cx="12" cy="12" r="3"/><path d="m10 2-.5 2.1-2 1.2-2.1-.7-2.2 3.8 1.6 1.5v2.2l-1.6 1.5 2.2 3.8 2.1-.7 2 1.2L10 20h4l.5-2.1 2-1.2 2.1.7 2.2-3.8-1.6-1.5V9.9l1.6-1.5-2.2-3.8-2.1.7-2-1.2L14 2h-4Z"/>',
-  arrow: '<path d="m15 18-6-6 6-6"/>',
-  open: '<path d="m5 12 14 0m-6-6 6 6-6 6"/>',
-  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-  board: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/>',
-  briefcase: '<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 13h18"/>'
+const MOBILE_ICON_ALIASES = Object.freeze({
+  'order-intake':'clipboard-list', home:'house', grid:'layout-dashboard',
+  search:'search', star:'star', settings:'settings', arrow:'arrow-left',
+  open:'arrow-right', clock:'clock', board:'columns-3', briefcase:'briefcase'
 });
-const svg = (kind, size = 22) =>
-  '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size +
-  '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"' +
-  ' stroke-linejoin="round" aria-hidden="true">' + (glyphs[kind] || glyphs.grid) + '</svg>';
+function svg(kind,size=22){
+  const requested=Object.hasOwn(MOBILE_ICON_ALIASES,kind)?MOBILE_ICON_ALIASES[kind]:String(kind||'');
+  const name=LUCIDE_ICON_NAMES.includes(requested)?requested:'columns-3';
+  return '<svg class="apsm-lucide-icon lucide lucide-'+name+
+    '" data-lucide-icon="'+name+'" viewBox="0 0 24 24" width="'+size+'" height="'+size+
+    '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '+
+    'stroke-linejoin="round" aria-hidden="true" focusable="false">'+lucideMarkup(name)+'</svg>';
+}
 const escapeHtml = text => String(text ?? '').replace(/[&<>"']/g, char =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 function workspaceSwitchButton(workspace, placement) {
@@ -72,7 +68,9 @@ function catalog(shell) {
     if (!safeRoute(href) || !label || seen.has(href) ||
         [HOME, '#/boards', '#/settings'].includes(href)) return;
     seen.add(href);
-    destination.push({ href, label, type: destination === boards ? 'Board' : 'Application' });
+    const icon = destination === boards ? 'columns-3' :
+      link.querySelector('.nav-ico [data-lucide-icon]')?.getAttribute('data-lucide-icon') || '';
+    destination.push({ href, label, type: destination === boards ? 'Board' : 'Application', icon });
   }
   for (const link of shell.querySelectorAll('.aps-sidebar nav[aria-label="Primary"] a.nav-link')) {
     add(link, apps);
@@ -83,13 +81,7 @@ function catalog(shell) {
   return {apps, boards, all: [...apps, ...boards]};
 }
 
-function iconFor(item) {
-  if (item.type === 'Board') return 'board';
-  if (/time.?tracker/i.test(item.label)) return 'clock';
-  if (/fund|finance|ticket|trade/i.test(item.label)) return 'briefcase';
-  return 'grid';
-}
-const itemIcon=(item,size)=>svg(item.href==='#/order-intake'?'order-intake':iconFor(item),size);
+const itemIcon=(item,size)=>svg(item.icon || 'board',size);
 function itemCard(item, index) {
   const fav = favorites.has(item.href);
   return '<article class="apsm-card apsm-tone-' + index % 6 + '" data-apsm-filter-name="' +
