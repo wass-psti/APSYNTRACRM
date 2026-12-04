@@ -27,7 +27,6 @@ import {createOrderIntakeReadState,filterOrderIntakeRows} from './order-intake-r
 import {renderOrderIntake} from './order-intake-ui.js';
 import {oiIcon,oiSubmitIcon} from './order-intake-icons.js?v=cp-crm-icon-01b';
 import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
-import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
 import {applySearchVisibility} from './interaction-search.js';
 import {createFrameCoalescer} from './frame-coalescer.js';
 import {mountBoardHorizontalRail} from './board/presentation/horizontal-rail.js';
