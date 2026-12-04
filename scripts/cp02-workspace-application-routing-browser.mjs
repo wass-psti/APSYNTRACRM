@@ -144,41 +144,44 @@ try {
   assert.equal(await page.locator('[data-application-id="talkbox"]').count(), 1);
   assert.equal(await page.locator('[data-application-id="materials"] svg').count(), 1);
 
-  // Mount the real mobile home module against the rendered application catalog.
-  await page.evaluate(async (applications) => {
-    const links = applications.map((application) =>
-      '<a class="nav-link" href="#/' + application.id +
-      '" data-global-search-application="true">' +
-      '<span class="nav-ico"><svg data-lucide-icon="' + application.icon +
-      '" viewBox="0 0 24 24"><path d="M1 1"/></svg></span>' +
-      '<span class="nav-label">' + application.id + '</span></a>',
-    ).join('');
-    document.body.innerHTML =
-      '<div id="app"><div class="shell">' +
-      '<aside class="aps-sidebar"><span class="workspace-name">Work Management</span>' +
-      '<nav aria-label="Primary">' + links + '</nav>' +
-      '<div class="sidebar-recent-list"></div></aside>' +
-      '<main class="main"></main></div></div>';
-    location.hash = '#/overview';
-    await import('/frontend/mobile-home.js?v=cp-crm-icon-01d-20261204');
-  }, result.iconNames);
-  await page.waitForFunction(() =>
+  // Run the real mobile home module in a fresh document so its module root
+  // is bound to the test shell before initialization.
+  const mobileAppLinks = result.iconNames.map((application) =>
+    '<a class="nav-link" href="#/' + application.id +
+    '" data-global-search-application="true">' +
+    '<span class="nav-ico"><svg data-lucide-icon="' + application.icon +
+    '" viewBox="0 0 24 24"><path d="M1 1"/></svg></span>' +
+    '<span class="nav-label">' + application.id + '</span></a>',
+  ).join('');
+  const mobileHtml =
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body>' +
+    '<div id="app"><div class="shell">' +
+    '<aside class="aps-sidebar"><span class="workspace-name">Work Management</span>' +
+    '<nav aria-label="Primary">' + mobileAppLinks + '</nav>' +
+    '<div class="sidebar-recent-list"></div></aside>' +
+    '<main class="main"></main></div></div>' +
+    '<script type="module">import "/frontend/mobile-home.js?v=cp-crm-icon-01d-20261204";</script>' +
+    '</body></html>';
+  const mobilePage = await browser.newPage({viewport:{width:390,height:844}});
+  mobilePage.on('pageerror',(error)=>pageErrors.push(error.message));
+  await mobilePage.route('**/mobile-home-icon-test.html',(route)=>
+    route.fulfill({status:200,contentType:'text/html',body:mobileHtml}),
+  );
+  await mobilePage.goto(origin+'/mobile-home-icon-test.html');
+  await mobilePage.waitForFunction(() =>
     document.querySelectorAll('.apsm-applications .apsm-list-row svg[data-lucide-icon]').length === 16,
   );
-  const mobileLauncherIconNames = await page
+  const mobileLauncherIconNames = await mobilePage
     .locator('.apsm-applications .apsm-list-row svg')
-    .evaluateAll((icons) => icons.map((icon) => icon.dataset.lucideIcon));
-  assert.deepEqual(mobileLauncherIconNames, result.iconNames.map((application) => application.icon));
-  const mobileBottomIconNames = await page
+    .evaluateAll((icons)=>icons.map((icon)=>icon.dataset.lucideIcon));
+  assert.deepEqual(mobileLauncherIconNames,result.iconNames.map((application)=>application.icon));
+  const mobileBottomIconNames = await mobilePage
     .locator('.apsm-bottom-nav svg[data-lucide-icon]')
-    .evaluateAll((icons) => icons.map((icon) => icon.dataset.lucideIcon));
-  assert.deepEqual(mobileBottomIconNames, [
-    "house",
-    "columns-3",
-    "search",
-    "star",
-    "settings",
+    .evaluateAll((icons)=>icons.map((icon)=>icon.dataset.lucideIcon));
+  assert.deepEqual(mobileBottomIconNames,[
+    'house','columns-3','search','star','settings'
   ]);
+  await mobilePage.close();
   assert.deepEqual(pageErrors, []);
 
   console.log(
