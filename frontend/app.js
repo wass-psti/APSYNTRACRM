@@ -1867,7 +1867,7 @@ function boardsPage(){
     <div class="boards-search-wrap">
      <label class="boards-control-label" for="board-search">FIND A BOARD</label>
      <div class="search-wrap">
-      <svg class="boards-search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      ${lucideSvgMarkup('search',{className:'boards-search-icon',size:18,strokeWidth:1.85})}
       <input type="search" class="search-input" id="board-search" placeholder="Search boards…" aria-label="Search boards" aria-controls="boards-catalog-grid" aria-describedby="board-search-result" value="`+e(state.boardSearch)+`" autocomplete="off" />
      </div>
     </div>
@@ -2206,7 +2206,7 @@ function groupHeading(group,count){
   return '<section class="board-collapsed-group board-group-tone-'+tone+'" data-group-id="'+id+'" data-group-collapsed="true">'+
    renderBoardCollapsedRollup({detail:state.board,items,columns,layout,complete,
     groupId:group.id,groupTitle:group.title||'Group',itemCount:totalCount})+
-   (state.edit?'<details class="board-group-actions board-collapsed-group-menu"><summary aria-label="Actions for '+displayTitle+'">⋯</summary>'+
+   (state.edit?'<details class="board-group-actions board-collapsed-group-menu"><summary aria-label="Actions for '+displayTitle+'">'+lucideSvgMarkup('ellipsis-vertical',{size:18})+'</summary>'+
     '<div class="board-group-actions-list"><button type="button" data-action="group-inline-edit" data-id="'+id+'">Edit name inline</button>'+
     '<button type="button" data-action="board-group-toggle" data-id="'+id+'">Expand group</button>'+
     '<button type="button" data-action="group-select-visible" data-id="'+id+'">Select visible records</button>'+
@@ -2220,7 +2220,7 @@ function groupHeading(group,count){
   (fuelTrackEditable?'<button type="button" class="board-group-rename-trigger" data-action="group-inline-edit" data-id="'+id+'" aria-label="Edit name inline for '+displayTitle+'" title="Edit name inline">'+lucideSvgMarkup('pencil',{size:14})+' <span>Edit name</span></button>':'')+
   (state.board?.pagination?.loaded===true?'<small>'+groupCountLabel+'</small>':'')+
   (state.edit?'<details class="board-group-actions"><summary aria-label="Actions for '+displayTitle+
-   '" title="Group actions">⋮</summary><div class="board-group-actions-list">'+
+   '" title="Group actions">'+lucideSvgMarkup('ellipsis-vertical',{size:18})+'</summary><div class="board-group-actions-list">'+
    '<button type="button" data-action="group-inline-edit" data-id="'+id+'">Edit name inline</button>'+
    '<button type="button" data-action="group-select-visible" data-id="'+id+'">Select visible records</button>'+
    (ordinaryDelete?'<button type="button" data-action="group-delete-empty" data-id="'+id+'">Delete group</button>':
@@ -2700,8 +2700,8 @@ ${state.tab==='sourcing'&&isMaterialTrackerBoard(state.board)?renderMaterialSour
     (groupedItems.get(g.id).length+' loaded / '+g.total_item_count+' total'+
      (g.archived_item_count>0?' · '+g.active_item_count+' active · '+g.archived_item_count+' archived':'')):
     groupedItems.get(g.id).length+(state.board.pagination?.has_more?' loaded':' records')}}):groupRows(groupedItems.get(g.id)||[],state.edit,layout,g.id,primaryTitle,state.board,columnLabels,primaryEditable))}`).join(''):
- `<div class="panel">${empty('Your board is ready','Create a group to start adding and organizing items.',state.edit?'<button class="primary" data-action="new-group">＋ Add your first group</button>':'')}</div>`}
- ${ungroupedItems.length?`<div class="group-heading"><h3>Ungrouped</h3></div>${moduleByBoardName(b.name)?boardGrid({...state.board,items:ungroupedItems},{layout,primaryTitle,columnLabels,allowCustom,prepared:preparedGrid,selection:{enabled:true,selected:itemSelection.ids},primaryEditable}):groupRows(ungroupedItems,state.edit,layout,'ungrouped',primaryTitle,state.board,columnLabels,primaryEditable)}`:''}`}${state.tab==='items'&&state.edit?'<button type="button" class="secondary board-add-group-bottom" data-action="new-group">＋ Add new group</button>':''}
+ `<div class="panel">${empty('Your board is ready','Create a group to start adding and organizing items.',state.edit?'<button class="primary" data-action="new-group">'+lucideSvgMarkup('plus',{size:14})+' Add your first group</button>':'')}</div>`}
+ ${ungroupedItems.length?`<div class="group-heading"><h3>Ungrouped</h3></div>${moduleByBoardName(b.name)?boardGrid({...state.board,items:ungroupedItems},{layout,primaryTitle,columnLabels,allowCustom,prepared:preparedGrid,selection:{enabled:true,selected:itemSelection.ids},primaryEditable}):groupRows(ungroupedItems,state.edit,layout,'ungrouped',primaryTitle,state.board,columnLabels,primaryEditable)}`:''}`}${state.tab==='items'&&state.edit?'<button type="button" class="secondary board-add-group-bottom" data-action="new-group">'+lucideSvgMarkup('plus',{size:14})+' Add new group</button>':''}
  ${state.tab==='items'?renderBoardPagination(state.board.pagination,{busy:state.boardPageBusy,error:state.boardPageError}):''}
  ${state.tab==='items'?'<div class="board-horizontal-rail-slot" data-board-horizontal-rail-slot><div class="board-horizontal-rail" data-board-horizontal-rail role="region" tabindex="0" aria-label="Board horizontal scrollbar"><div class="board-horizontal-rail-spacer" data-board-horizontal-rail-spacer aria-hidden="true"></div></div></div>':''}</div>`;
 }
@@ -2726,7 +2726,7 @@ function mobileAccountMarkup(){
    '<p>No other accounts remembered in this tab.</p>')+'</div>'+
   '<button type="button" class="apsm-account-add" data-action="mobile-account-switch">+ Add existing account</button>'+
   '<div class="apsm-account-list"><button type="button" data-action="mobile-account-profile" aria-expanded="false">'+settingsIcon('user')+'<span>Profile settings</span><span aria-hidden="true">'+lucideSvgMarkup('chevron-right',{size:14})+'</span></button><button type="button" data-action="mobile-account-security" aria-expanded="false">'+settingsIcon('shield')+'<span>Account &amp; security</span><span aria-hidden="true">'+lucideSvgMarkup('chevron-right',{size:14})+'</span></button></div>'+
-  (currentAppOjtIdentity()?'<h2>Intern identity</h2><div class="apsm-account-list"><button type="button" data-action="ojt-app-switch"><span>'+e(currentAppOjtIdentity().name)+' · Switch intern</span><span aria-hidden="true">›</span></button></div>':'')+
+  (currentAppOjtIdentity()?'<h2>Intern identity</h2><div class="apsm-account-list"><button type="button" data-action="ojt-app-switch"><span>'+e(currentAppOjtIdentity().name)+' · Switch intern</span><span aria-hidden="true">'+lucideSvgMarkup('chevron-right',{size:14})+'</span></button></div>':'')+
   '<h2>This account</h2><button type="button" class="apsm-account-signout" data-action="logout">'+settingsIcon('logout')+'<span>Sign out of '+e(identity.name)+'</span></button></section>';
 }
 // Home reads are isolated from the full TimeTracker editor and never issue attendance writes.
@@ -2799,7 +2799,7 @@ function settingsPage(){
   <div class="account-row"><div class="account-row-copy"><span>CRM role</span><strong>${e(role)}</strong></div></div>
   <div class="account-row"><div class="account-row-copy"><span>Workspace</span><strong>${e(workspaceName())}</strong></div></div>
  </section>
- <dialog id="account-photo" class="account-photo account-photo-dialog" aria-labelledby="account-photo-heading"><div class="account-photo-modal-heading"><div><h2 id="account-photo-heading">Change profile photo</h2><p>Choose a photo to use across APSYNTRA CRM.</p></div><button type="button" class="account-button" data-action="account-photo-close" aria-label="Close">×</button></div>${photo}<div class="account-photo-modal-footer"><button type="button" class="secondary account-button" data-action="account-photo-close">Cancel</button><button type="button" class="primary" data-account-photo-submit disabled>Save photo</button></div></dialog>
+ <dialog id="account-photo" class="account-photo account-photo-dialog" aria-labelledby="account-photo-heading"><div class="account-photo-modal-heading"><div><h2 id="account-photo-heading">Change profile photo</h2><p>Choose a photo to use across APSYNTRA CRM.</p></div><button type="button" class="account-button" data-action="account-photo-close" aria-label="Close">${lucideSvgMarkup('close',{size:16})}</button></div>${photo}<div class="account-photo-modal-footer"><button type="button" class="secondary account-button" data-action="account-photo-close">Cancel</button><button type="button" class="primary" data-account-photo-submit disabled>Save photo</button></div></dialog>
  <section class="account-card account-security" id="account-security" aria-labelledby="account-security-heading">
  <h2 id="account-security-heading">Security</h2>
  <details class="account-password"><summary class="account-row"><div class="account-row-copy"><span>Password</span><strong class="account-password-closed">Change your sign-in password</strong><strong class="account-password-open">Choose a new password, then confirm it</strong></div><span class="account-button account-password-change">Change password</span></summary>
@@ -2828,7 +2828,7 @@ function settingsPage(){
   ${state.boardTtSignedResult?`<div class="csp-u048">
    <div class="csp-u028">Signed integration: ${e(state.boardTtSignedResult.status)} — ${state.boardTtSignedResult.checks.filter(c=>c.status==='PASS').length} / ${state.boardTtSignedResult.checks.length} checks passed</div>
    ${state.boardTtSignedResult.checks.map(c=>`<div class="csp-u008">
-    <div class="csp-u017"><span class="${c.status==='PASS'?'csp-check-pass':c.status==='FAIL'?'csp-check-fail':'csp-check-pending'}" aria-hidden="true">${c.status==='PASS'?'✓':c.status==='FAIL'?'✕':'○'}</span><strong>${e(c.id)}</strong></div>
+    <div class="csp-u017"><span class="${c.status==='PASS'?'csp-check-pass':c.status==='FAIL'?'csp-check-fail':'csp-check-pending'}" aria-hidden="true">${c.status==='PASS'?lucideSvgMarkup('check',{size:14}):c.status==='FAIL'?lucideSvgMarkup('x',{size:14}):lucideSvgMarkup('circle-dot',{size:14})}</span><strong>${e(c.id)}</strong></div>
     <div class="csp-u058">${e(c.detail)}</div></div>`).join('')}
    <p class="muted csp-u026">Read-only session checks do not certify Clock-In/Out persistence, role transitions or historical GPS reconciliation.</p></div>`:''}
  </div>
@@ -2839,7 +2839,7 @@ function settingsPage(){
   ${state.acceptance ? `<div class="csp-u048" ><div class="csp-u028" >
   ${summarizeAcceptance(state.acceptance).passed} of ${summarizeAcceptance(state.acceptance).total} read-only checks passed</div>
   ${state.acceptance.map(check=>`<div class="csp-u008" >
-  <div class="csp-u017" ><span aria-hidden="true" class="${check.status==='pass'?'csp-check-pass':check.status==='fail'?'csp-check-fail':'csp-check-pending'}">${check.status==='pass'?'✓':check.status==='fail'?'✕':'○'}</span><strong>${e(check.title)}</strong></div>
+  <div class="csp-u017" ><span aria-hidden="true" class="${check.status==='pass'?'csp-check-pass':check.status==='fail'?'csp-check-fail':'csp-check-pending'}">${check.status==='pass'?lucideSvgMarkup('check',{size:14}):check.status==='fail'?lucideSvgMarkup('x',{size:14}):lucideSvgMarkup('circle-dot',{size:14})}</span><strong>${e(check.title)}</strong></div>
   <div class="csp-u058" >${e(check.detail)}</div></div>`).join('')}
   <p class="muted csp-u026" >These checks do not certify the local 5173 host or native transaction writes.</p></div>` : ''}
  </div>
@@ -6973,7 +6973,7 @@ async function openPendingNativeSearchRecord(boardId){
   modal.innerHTML='<aside class="native-search-detail-drawer" role="dialog" aria-modal="true" aria-labelledby="native-search-detail-title">'+
    '<header class="native-search-detail-header"><div><span class="label-top">'+e(module?.name||'Application')+' / Native record</span>'+
    '<h2 id="native-search-detail-title">'+e(title)+'</h2>'+(subtitle?'<p>'+e(subtitle)+'</p>':'')+'</div>'+
-   '<button type="button" class="modal-close" data-dismiss aria-label="Close record details">×</button></header>'+
+   '<button type="button" class="modal-close" data-dismiss aria-label="Close record details">'+lucideSvgMarkup('close',{size:16})+'</button></header>'+
    '<div class="native-search-detail-scroll">'+renderNativeSearchRecordDetail(record,{escape:e})+'</div>'+
    '<footer class="native-search-detail-footer"><span class="muted">Read-only native application record</span><button type="button" class="secondary" data-dismiss>Close</button></footer></aside>';
   document.body.append(modal);
@@ -7593,7 +7593,7 @@ function openModal(title,fields,submit,{submitLabel='Save changes',submitDisable
  const withOiIcons=orderIntake||orderIntakeIcons;
  const view=modal;
  modal.innerHTML=`<section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-  <div class="modal-head"><h2 id="modal-title">${e(title)}</h2><button type="button" class="modal-close" data-dismiss aria-label="Close dialog">${withOiIcons?oiIcon('x'):'×'}</button></div>
+  <div class="modal-head"><h2 id="modal-title">${e(title)}</h2><button type="button" class="modal-close" data-dismiss aria-label="Close dialog">${lucideSvgMarkup('close',{size:16})}</button></div>
   <form id="modal-form">${fields}<div class="modal-actions"><button class="secondary" type="button" data-dismiss>${withOiIcons?oiIcon('x'):''}Cancel</button>
   <button class="${destructive?'board-modal-danger':'primary'}" type="submit"${submitDisabled?' disabled':''}>${withOiIcons?oiSubmitIcon(submitLabel):''}${e(submitLabel)}</button></div></form></section>`;
  document.body.append(modal);
@@ -7677,7 +7677,7 @@ function openFRTCollabPanel(title,body){
  view.className='modal-backdrop';view.setAttribute('role','presentation');
  view.innerHTML='<section class="modal frt-collab-panel" role="dialog" aria-modal="true" aria-labelledby="frt-collab-title">'+
   '<div class="modal-head"><h2 id="frt-collab-title">'+e(title)+'</h2>'+
-  '<button type="button" class="modal-close" data-frt-collab-close aria-label="Close dialog">×</button></div>'+
+  '<button type="button" class="modal-close" data-frt-collab-close aria-label="Close dialog">'+lucideSvgMarkup('close',{size:16})+'</button></div>'+
   '<div class="frt-collab-panel-body" data-frt-panel-body>'+body+'</div></section>';
  modal=view;document.body.append(view);
  const close=()=>{
@@ -8158,7 +8158,7 @@ async function openBoardActivity(){
  modal.className='modal-backdrop board-history-backdrop';
  modal.innerHTML='<section class="modal board-history-modal" role="dialog" aria-modal="true" aria-labelledby="board-activity-title">'+
   '<div class="modal-head"><h2 id="board-activity-title">Board activity history</h2>'+
-  '<button type="button" data-dismiss class="modal-close" aria-label="Close activity history">×</button></div>'+
+  '<button type="button" data-dismiss class="modal-close" aria-label="Close activity history">'+lucideSvgMarkup('close',{size:16})+'</button></div>'+
   '<p class="muted">'+(cursorMode?'Signed server-paginated board events. Older pages use a protected audit cursor.':'Read-only signed board events. Filters apply to records retrieved from the authoritative server.')+'</p>'+
   '<div data-board-activity-results></div></section>';
  document.body.append(modal);
@@ -8255,7 +8255,7 @@ async function openBoardItemDetails(itemId){
    if(!row)return;
    hideModal();modal=document.createElement('div');modal.className='modal-backdrop board-detail-backdrop';
    modal.innerHTML='<aside class="board-item-drawer mrh-detail-drawer" role="dialog" aria-modal="true" aria-labelledby="board-detail-title">'+
-    '<div class="board-item-drawer-header"><span class="label-top">Material Sourcing</span><button type="button" class="modal-close" data-dismiss aria-label="Close item details">×</button></div>'+
+    '<div class="board-item-drawer-header"><span class="label-top">Material Sourcing</span><button type="button" class="modal-close" data-dismiss aria-label="Close item details">'+lucideSvgMarkup('close',{size:16})+'</button></div>'+
     '<h2 id="board-detail-title">'+e(row.partNumber)+'</h2><div class="mrh-detail-scroll">'+
     renderMaterialSourcingPublicOverview(row,{groupTitle:'Main group'})+'</div></aside>';
    document.body.append(modal);
@@ -8281,7 +8281,7 @@ async function openBoardItemDetails(itemId){
   '" role="dialog" aria-modal="true" aria-labelledby="board-detail-title">'+
   '<div class="board-item-drawer-header"><span class="label-top">'+
   (sourcing?'MATERIAL REQUEST HUB / MATERIAL SOURCING':'APSYNTRA CRM / Board item')+'</span>'+
-  '<button type="button" class="modal-close" data-dismiss aria-label="Close item details">×</button></div>'+
+  '<button type="button" class="modal-close" data-dismiss aria-label="Close item details">'+lucideSvgMarkup('close',{size:16})+'</button></div>'+
   '<div class="mrh-detail-identity"><h2 id="board-detail-title">'+e(item.title||'Untitled')+'</h2>'+
    (sourcing?'<span class="mrh-detail-group-pill">'+e(group?.title||'Main group')+'</span>':'')+'</div>'+
   (sourcing?'<div class="mrh-detail-scroll">'+
@@ -8677,7 +8677,7 @@ async function openBoardMembers(){
  modal.className='modal-backdrop board-history-backdrop';
  modal.innerHTML='<section class="modal board-history-modal" role="dialog" aria-modal="true" aria-labelledby="board-members-title">'+
   '<div class="modal-head"><h2 id="board-members-title">Who can access this board?</h2>'+
-  '<button type="button" data-dismiss class="modal-close" aria-label="Close board members">×</button></div>'+
+  '<button type="button" data-dismiss class="modal-close" aria-label="Close board members">'+lucideSvgMarkup('close',{size:16})+'</button></div>'+
   '<p class="bs02-people-compact-note">Hover or focus an avatar to see the member’s full name and role. Select an avatar to copy @name.</p>'+
   renderBoardPeople(people)+
   '<details class="bs02-tools"><summary>More board tools</summary><div class="bs02-tools-body">'+
@@ -8767,7 +8767,7 @@ async function openTimeTrackerBoardProjectedGps(){
  current.innerHTML='<section class="modal board-history-modal board-structure-modal" '+
   'role="dialog" aria-modal="true" aria-labelledby="tt-board-gps-title">'+
   '<div class="modal-head"><h2 id="tt-board-gps-title">TimeTracker attendance — restricted GPS</h2>'+
-  '<button type="button" class="modal-close" data-dismiss aria-label="Close GPS table">×</button></div>'+
+  '<button type="button" class="modal-close" data-dismiss aria-label="Close GPS table">'+lucideSvgMarkup('close',{size:16})+'</button></div>'+
   '<div class="board-structure-scroll" role="region" aria-label="Authorized attendance table" tabindex="0">'+
   renderTimeTrackerBoardGps(details)+'</div></section>';
  document.body.append(current);
@@ -9006,8 +9006,8 @@ async function contextualColumnDelete(key){
 let boardQuickPicker=null,boardQuickPickerTrigger=null;
 const boardRecentColumnTypes=[];
 const boardPlannedColumnTypes=[
- ['Files','▣'],['Doc','▤'],['Connect boards','⇄'],['Formula','ƒx'],
- ['Accounts','▣'],['Contacts','♧'],['Time tracking','◷']
+ ['Files','file-text'],['Doc','file-text'],['Connect boards','link'],['Formula','chart-no-axes-column-increasing'],
+ ['Accounts','wallet'],['Contacts','users'],['Time tracking','clock']
 ];
 function closeBoardQuickColumnPicker({restoreFocus=false}={}){
  const previous=boardQuickPickerTrigger;
@@ -9016,13 +9016,24 @@ function closeBoardQuickColumnPicker({restoreFocus=false}={}){
  previous?.classList.remove('board-add-column-anchor');
  if(restoreFocus&&previous?.isConnected)previous.focus();
 }
+const BOARD_QUICK_TYPE_ICONS=Object.freeze({
+ text:'file-text',long_text:'file-text',number:'chart-no-axes-column-increasing',status:'circle-dot',
+ dropdown:'chevrons-down',date:'calendar-days',people:'users',checkbox:'square-check',
+ timeline:'calendar-days',email:'mail',url:'external-link',priority_preset:'flag',
+ files:'file-text',doc:'file-text','connect boards':'link',formula:'chart-no-axes-column-increasing',
+ accounts:'wallet',contacts:'users','time tracking':'clock'
+});
+function boardQuickTypeIcon(entry){
+ const key=entry.type||String(entry.label||'').trim().toLowerCase();
+ return lucideSvgMarkup(BOARD_QUICK_TYPE_ICONS[key]||'file-text',{size:18,strokeWidth:1.8});
+}
 function boardQuickTypeTile(entry,{disabled=false}={}){
  const type=entry.type||'',label=entry.label||'';
  return '<button class="board-quick-type-choice" type="button"'+
   (disabled?' disabled title="Requires a separately activated storage and UI contract"':' data-board-quick-type="'+e(type)+'"')+
   ' data-board-type-search="'+e((label+' '+(entry.keywords||'')+' '+(entry.description||'')).toLowerCase())+'"'+
   ' data-type="'+e(type||label.toLowerCase().replaceAll(' ','-'))+'">'+
-  '<span class="board-quick-type-icon" aria-hidden="true">'+e(entry.icon||'▤')+'</span>'+
+  '<span class="board-quick-type-icon" aria-hidden="true">'+boardQuickTypeIcon(entry)+'</span>'+
   '<span class="board-quick-type-info"><strong>'+e(label)+'</strong>'+
   (disabled?'<small>Not enabled</small>':'')+'</span></button>';
 }
@@ -9047,7 +9058,7 @@ function openBoardQuickColumnPicker(trigger){
  picker.setAttribute('aria-label','Add a board column');
  picker.innerHTML='<div class="board-quick-picker-heading"><div><strong>Add a column</strong>'+
   '<p>Choose a supported field type</p></div>'+
-  '<button type="button" data-board-picker-close aria-label="Close column picker">×</button></div>'+
+  '<button type="button" data-board-picker-close aria-label="Close column picker">'+lucideSvgMarkup('close',{size:16})+'</button></div>'+
   '<input type="search" id="board-quick-column-search" data-board-picker-search aria-label="Search column types" placeholder="Search or describe your column" autocomplete="off">'+
   '<div class="board-quick-picker-list">'+
    tileGroup('Recently used',recent)+
@@ -9209,7 +9220,7 @@ async function openBoardStructure(){
  pending.innerHTML='<section class="modal board-history-modal board-structure-modal" role="dialog" '+
   'aria-modal="true" aria-labelledby="board-structure-title">'+
   '<div class="modal-head"><h2 id="board-structure-title">Board structure &amp; views</h2>'+
-  '<button type="button" data-dismiss class="modal-close" aria-label="Close settings">×</button></div>'+
+  '<button type="button" data-dismiss class="modal-close" aria-label="Close settings">'+lucideSvgMarkup('close',{size:16})+'</button></div>'+
   '<div class="board-structure-scroll" role="region" aria-label="Board settings loading state" tabindex="0">'+
   '<p role="status" aria-live="polite" data-board-structure-loading>Checking signed board settings and permissions…</p>'+
   '</div></section>';
@@ -9257,7 +9268,7 @@ async function openBoardStructure(){
  view.innerHTML='<section class="modal board-history-modal board-structure-modal" role="dialog" '+
   'aria-modal="true" aria-labelledby="board-structure-title">'+
   '<div class="modal-head"><h2 id="board-structure-title">Board structure &amp; views</h2>'+
-  '<button type="button" data-dismiss class="modal-close" aria-label="Close settings">×</button></div>'+
+  '<button type="button" data-dismiss class="modal-close" aria-label="Close settings">'+lucideSvgMarkup('close',{size:16})+'</button></div>'+
   '<div class="board-structure-scroll" role="region" aria-label="Board structure form" tabindex="0">'+
   renderBoardStructureAdmin(detail,settings,{canManage,availableTabs})+
   (offerPublicSourcing?'<section class="panel panel-body" aria-label="Material Sourcing public schema activation">'+
@@ -10831,7 +10842,7 @@ async function action(name,button){
    button.disabled=true;button.textContent='Saving…';
    const completed=await mutateFuelTrackBackend('mark',dialog.id);
    if(completed)root.querySelector('#ft3-refuel-details-form input[name="amount"]')?.focus();
-   else if(button.isConnected){button.disabled=false;button.textContent='✓ Mark as Refueling Done';}
+   else if(button.isConnected){button.disabled=false;button.innerHTML=lucideSvgMarkup('check',{size:14})+' Mark as Refueling Done';}
   }
   break;
  }
@@ -16043,7 +16054,7 @@ root.addEventListener('submit',event=>{
   }).finally(()=>{
    state.mrhAddBusy=false;
    if(authorized()&&!uncertain&&form.isConnected){
-    button.disabled=false;button.textContent='＋ Add Material';
+    button.disabled=false;button.innerHTML=lucideSvgMarkup('plus',{size:14})+' Add Material';
    }
   });
   return;
@@ -16067,7 +16078,7 @@ root.addEventListener('submit',event=>{
   Promise.resolve(mutateFuelTrackBackend('complete',requestId,{
    amount,liters,receiptNumber:receiptNumber||null,receiptFile
   })).catch(notice).finally(()=>{
-   if(button?.isConnected){button.disabled=false;button.textContent='✓ Save & Complete';}
+   if(button?.isConnected){button.disabled=false;button.innerHTML=lucideSvgMarkup('check',{size:14})+' Save & Complete';}
   });
   return;
  }
