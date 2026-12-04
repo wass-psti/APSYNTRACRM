@@ -118,7 +118,7 @@ try{
         assert.equal(await page.locator('.ic-thread').count(),count);
       }
       await page.getByRole('button',{name:'Waiting for Input · 1',exact:true}).click();
-      assert.ok(await page.getByText(/0 day\(s\) waiting/).isVisible());
+      assert.ok(await page.getByText(/Waiting on .*0 day\(s\)/).isVisible());
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'No horizontal page overflow');
       const heading=page.getByRole('heading',{name:'Daily Toolbox'});assert.ok(await heading.isVisible());
       evidence.push({viewport,theme,toolboxCounts:[1,1,1,2],color:await heading.evaluate(el=>getComputedStyle(el).color)});
