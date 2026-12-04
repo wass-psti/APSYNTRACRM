@@ -136,5 +136,6 @@ test('workflow pipeline and lane values retain historical financial basis and or
  assert.equal((html.match(/Historical reported USD 1\.001 \(1\/1 with value\)/g)||[]).length,2);
  assert.equal((html.match(/Native PHP 100\.00 \(1\/1 with value\)/g)||[]).length,2);
  assert.equal((html.match(/1 unknown currency \(excluded\)/g)||[]).length,2);
- assert.doesNotMatch(html,/PHP 101\.001|9999/);
+ assert.doesNotMatch(html,/PHP 101\.001|USD 9999|PHP 9999/);
+ assert.equal((html.match(/9,999 \(currency unknown\)/g)||[]).length,1);
 });
