@@ -3,8 +3,7 @@
  * No extra API, role, workspace membership, or data persistence authority.
  * Never renders fabricated notifications or activity records.
  */
-import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
-
+import {mountSidebarTools,mountAccountMenu} from './shell-navigation.js?v=cp-shell-01-20261204';
 const app = document.getElementById('app');
 const THEME_KEY = 'apsyntra.monday-ui-theme';
 const allowedThemes = new Set(['dark', 'light']);
@@ -186,30 +185,6 @@ if (app) {
 (() => {
   const host = document.getElementById('app');
   let lastSidebar = null;
-  let keyword = '';
-
-  function filterBoards(sidebar) {
-    const list = sidebar.querySelector('.sidebar-recent-list');
-    if (!list) return;
-
-    let count = 0;
-    const term = keyword.trim().toLocaleLowerCase();
-
-    for (const link of list.querySelectorAll('.sidebar-recent-link')) {
-      const match = link.textContent.toLocaleLowerCase().includes(term);
-      link.hidden = !match;
-      if (match) count++;
-    }
-
-    let empty = list.querySelector('[data-board-filter-empty]');
-    if (!empty) {
-      empty = document.createElement('div');
-      empty.dataset.boardFilterEmpty = '';
-      empty.textContent = 'No matching boards';
-      list.append(empty);
-    }
-    empty.hidden = !term || count > 0;
-  }
 
   function mount() {
     const sidebar = host?.querySelector('.aps-sidebar');
@@ -221,37 +196,9 @@ if (app) {
       '.sidebar-search-slot, .aps-inline-board-search, [data-global-search-open]'
     ).forEach(el => el.remove());
 
-    // Native search field above Current workspace
-    const switcher = sidebar.querySelector('.workspace-switcher');
-    if (switcher) {
-      const slot = document.createElement('div');
-      slot.className = 'aps-board-search-v3';
-      slot.innerHTML =
-        '<label class="aps-board-search-field">' +
-        lucideSvgMarkup('search',{size:17,strokeWidth:2}) +
-        '<input type="search" id="aps-sidebar-board-search" placeholder="Search boards..." ' +
-        'aria-label="Search boards in sidebar" data-aps-search-native="true" autocomplete="off">' +
-        '</label>';
-
-      switcher.before(slot);
-
-      const input = slot.querySelector('input');
-      input.value = keyword;
-      input.addEventListener('input', () => {
-        keyword = input.value;
-        filterBoards(sidebar);
-      });
-
-      // Reuse APSYNTRA's existing new-board action
-      const add = document.createElement('button');
-      add.type = 'button';
-      add.className = 'aps-workspace-add-board';
-      add.dataset.action = 'new-board';
-      add.textContent = '+';
-      add.title = 'Create board in current workspace';
-      add.setAttribute('aria-label', add.title);
-      switcher.append(add);
-    }
+    // Sidebar search (apps + boards) and app ordering live in shell-navigation.js.
+    // Workspace/board creation from the sidebar is intentionally not offered.
+    sidebar.querySelector('.aps-workspace-add-board')?.remove();
 
     // The signed host owns navigation and capabilities. Rename only the
     // Overview label; never prune native applications or CRM Admin actions.
@@ -270,7 +217,6 @@ if (app) {
     const heading = sidebar.querySelector('.sidebar-recent-heading');
     if (heading?.firstChild) heading.firstChild.textContent = 'Boards';
 
-    filterBoards(sidebar);
   }
 
   // Global search owns Cmd/Ctrl+K. Sidebar filtering remains available by click.
@@ -284,3 +230,7 @@ if (app) {
   observer.observe(host, {childList: true, subtree: true});
   mount();
 })();
+
+/* CP-SHELL-01: sidebar app search + ordering, and the account menu. */
+mountSidebarTools(app);
+mountAccountMenu(app, {getTheme: () => theme, setTheme});
