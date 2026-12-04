@@ -242,8 +242,14 @@ try {
       "The published timeline entry retains the original description after an edit.",
     );
     assert.ok(
-      timelineText.includes("Updated CP-INTRACOM UI 04A description snapshot."),
-      "The edit event displays the description that resulted from that revision.",
+      (await container.locator(".ic-thread-current-description").innerText()).includes(
+        "Updated CP-INTRACOM UI 04A description snapshot.",
+      ),
+      "The current revised description is shown separately from the original post.",
+    );
+    assert.ok(
+      timelineText.includes("Edited"),
+      "The description revision remains represented in the activity timeline.",
     );
 
     // Existing follow, mute, pin and workflow update actions remain usable.
