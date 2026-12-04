@@ -1,7 +1,7 @@
 /** CP-ROLE-VIS01 — lightweight static SVGs and one-shot view motion.
-import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
  * No external dependencies, backend writes, rendering loops, or telemetry.
  */
+import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
 const iconNames=Object.freeze({
  roles:'users',
  users:'users',
