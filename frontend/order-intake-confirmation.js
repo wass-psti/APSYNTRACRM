@@ -102,9 +102,10 @@ export function buildConfirmation(row,input){
  if(!CONFIRMATION_SIGNATORIES.includes(input.signatory))throw Error('Choose a configured signatory.');
  return {orderId:row.id,workspaceId:row.workspace_id,revision:row.revision,recordKind:row.record_kind,
   poNumber:field(row.po_number,'PO number',240),client,poDate,deliveryDate,currency,entity,
+  dateReceived:row.date_received||'',status:String(row.status??'').trim(),industry:String(row.industry??'').trim(),
   ...(differs?{recordedCurrency:row.currency,currencyCorrectionVerified:true}:{}),
   quotation:field(input.quotation,'quotation reference',240,false),payment:field(input.payment,'payment terms',1000),
-  warranty:field(input.warranty,'warranty terms',2000),signatory:input.signatory,
+  warranty:field(input.warranty,'warranty terms',10000),signatory:input.signatory,
   signatoryTitle:field(input.signatoryTitle,'signatory title or position',160,false),vatClassification:vatClass,
   items:datedItems,total,vatRate:rate,vatExclusiveAmount:financials.vatExclusiveAmount,vatAmount:financials.vatAmount};
 }

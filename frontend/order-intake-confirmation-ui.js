@@ -28,7 +28,7 @@ export function confirmationFields(row){
  '<label class="oi-confirmation-currency-check" data-oi-currency-check hidden><input type="checkbox" name="confirmCurrency" disabled> I verified the selected currency and unchanged numeric PO total against the original purchase order. No currency conversion is applied.</label>'+
  (row.record_kind==='legacy'?'<label><input name="confirmHistorical" type="checkbox"> I verified any missing historical details against the original purchase order.</label>':'')+
  '<h3 class="oi-confirmation-heading">Items &amp; Services</h3><div data-oi-confirmation-items>'+itemRow(1)+'</div><div class="oi-confirmation-subtotal"><span>Subtotal</span><output data-oi-subtotal>—</output></div><button type="button" class="secondary" data-oi-add-item>＋ Add item</button><h3 class="oi-confirmation-heading">Terms &amp; References</h3><label>Quotation reference<input name="quotation"></label>'+
- '<label>Payment terms<textarea name="payment" required maxlength="1000" rows="2"></textarea></label><label>Warranty terms<textarea name="warranty" required maxlength="2000" rows="3"></textarea></label>'+
+ '<label>Payment terms<textarea name="payment" required maxlength="1000" rows="2"></textarea></label><label>Warranty terms<textarea name="warranty" required maxlength="10000" rows="3"></textarea></label>'+
  '<h3 class="oi-confirmation-heading">Authorization</h3><p class="oi-signatory-notice">The selected signatory is printed as a name, not an applied signature.</p>'+select('Authorized Signatory','signatory',CONFIRMATION_SIGNATORIES.map(s=>[s,s]))+
  '<label>Signatory title / position (document only)<input name="signatoryTitle" maxlength="160"></label>'+
  '<p data-oi-confirmation-summary role="status"></p></div>';
