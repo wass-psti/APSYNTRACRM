@@ -957,7 +957,6 @@
   }
 }
 
-
 /* CP-INTRACOM-UI-04A — thread detail, activity timeline and reply composer */
 .ic-react-root .ic-card-heading,
 .ic-react-root .ic-inline-icon,
@@ -1042,7 +1041,9 @@
   color: var(--ic-accent);
 }
 
-.ic-react-root .ic-timeline-item[data-kind="Published"] .ic-timeline-item__marker {
+.ic-react-root
+  .ic-timeline-item[data-kind="Published"]
+  .ic-timeline-item__marker {
   border-color: color-mix(in srgb, var(--ic-accent) 35%, var(--ic-border));
   background: var(--ic-accent-soft);
 }
@@ -1211,7 +1212,6 @@
     align-items: flex-start;
   }
 }
-
 
 .ic-react-root .ic-thread-current-description {
   display: grid;
