@@ -1,3 +1,5 @@
+import {lucideIconMarkup} from './lucide-icon-system.js?v=cp-crm-icon-01';
+
 /**
  * APSYNTRA CRM — Monday-inspired presentation layer.
  * No extra API, role, workspace membership, or data persistence authority.
@@ -13,17 +15,17 @@ try {
 } catch { /* Private-mode storage may be unavailable. */ }
 document.documentElement.dataset.apsMondayTheme = theme;
 
-const glyph = (path) => '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
-const icons = {
-  grid: glyph('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'),
-  boards: glyph('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/>'),
-  clock: glyph('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
-  settings: glyph('<circle cx="12" cy="12" r="3"/><path d="M4.4 9.4 3 12l1.4 2.6 2.5.5 1.4 2.2L11 19h2l2.7-1.7 1.4-2.2 2.5-.5L21 12l-1.4-2.6-2.5-.5-1.4-2.2L13 5h-2L8.3 6.7 6.9 8.9z"/>'),
-  bell: glyph('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>'),
-  sun: glyph('<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>'),
-  moon: glyph('<path d="M20.5 14.4A8.5 8.5 0 0 1 9.6 3.5 8.5 8.5 0 1 0 20.5 14.4z"/>'),
-  history: glyph('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>')
-};
+const icons = Object.freeze({
+  grid: lucideIconMarkup('grid', {className:'aps-monday-icon',size:19}),
+  boards: lucideIconMarkup('boards', {className:'aps-monday-icon',size:19}),
+  clock: lucideIconMarkup('clock', {className:'aps-monday-icon',size:19}),
+  settings: lucideIconMarkup('settings', {className:'aps-monday-icon',size:19}),
+  bell: lucideIconMarkup('bell', {className:'aps-monday-icon',size:19}),
+  sun: lucideIconMarkup('sun', {className:'aps-monday-icon',size:19}),
+  moon: lucideIconMarkup('moon', {className:'aps-monday-icon',size:19}),
+  history: lucideIconMarkup('history', {className:'aps-monday-icon',size:19}),
+  close: lucideIconMarkup('x', {className:'aps-monday-icon',size:18})
+});
 const links = [
   {href:'#/overview', label:'Workspace', icon:'grid'},
   {href:'#/boards', label:'My boards', icon:'boards'},
@@ -48,7 +50,7 @@ drawer.setAttribute('role', 'dialog');
 drawer.setAttribute('aria-modal', 'true');
 drawer.setAttribute('aria-labelledby', 'aps-monday-notifications-title');
 drawer.innerHTML = '<header class="aps-monday-drawer-head"><h2 id="aps-monday-notifications-title">Notifications</h2>' +
-  '<button type="button" class="aps-monday-close" data-aps-monday-close aria-label="Close notifications">×</button></header>' +
+  '<button type="button" class="aps-monday-close" data-aps-monday-close aria-label="Close notifications">' + icons.close + '</button></header>' +
   '<div class="aps-monday-notification-tabs" role="tablist" aria-label="Notification filters">' +
   '<button type="button" role="tab" data-aps-monday-filter="all" aria-selected="true">All</button>' +
   '<button type="button" role="tab" data-aps-monday-filter="mentioned" aria-selected="false">Mentioned</button>' +
