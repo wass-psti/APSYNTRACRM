@@ -1,5 +1,6 @@
 /** Native LRM first vertical slice. All mutations go through signed RPCs.
  * No attendance mutation, board storage, or localStorage persistence. */
+import { lucideSvgMarkup } from '../../lucide-icons.js?v=cp-crm-icon-01b';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function leaveDuration(start,end){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(start||'')||!/^\d{4}-\d{2}-\d{2}$/.test(end||''))return null;
@@ -12,12 +13,11 @@ export function leaveDuration(start,end){
  return {calendarDays,workingDays};
 }
 const option=(value,label,selected=false)=>'<option value="'+esc(value)+'"'+(selected?' selected':'')+'>'+esc(label)+'</option>';
-const lrmIcon=path=>'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+path+'</svg>';
 const LRM_ICONS=Object.freeze({
- Approve:lrmIcon('<path d="M20 6 9 17l-5-5"/>'),
- Reject:lrmIcon('<path d="M18 6 6 18M6 6l12 12"/>'),
- Cancel:lrmIcon('<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>'),
- View:lrmIcon('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>')
+ Approve:lucideSvgMarkup('check',{size:16}),
+ Reject:lucideSvgMarkup('x',{size:16}),
+ Cancel:lucideSvgMarkup('circle-dot',{size:16}),
+ View:lucideSvgMarkup('search',{size:16})
 });
 /** Compact icon action for request rows; the label stays for tooltips and assistive tech. */
 const iconBtn=(action,label,extra='',tone='')=>'<button type="button" class="tt-lrm-button tt-lrm-icon-button'+(tone?' tt-lrm-icon-'+tone:'')+'" data-lrm-action="'+action+'" title="'+esc(label)+'" aria-label="'+esc(label)+'" '+extra+'>'+(LRM_ICONS[label]||'')+'<span class="tt-lrm-icon-label">'+esc(label)+'</span></button>';
@@ -39,7 +39,7 @@ const dateAt=(d,offset=0)=>{const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getU
 const monthRange=(today,offset)=>{const d=new Date(today+'T00:00:00Z');const a=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+offset,1));const b=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+offset+1,0));return {start:a.toISOString().slice(0,10),end:b.toISOString().slice(0,10),label:a.toLocaleDateString('en-US',{month:'short',timeZone:'UTC'})};};
 const overlapDays=(r,start,end)=>leaveDuration(r.start_date>start?r.start_date:start,r.end_date<end?r.end_date:end)?.workingDays||0;
 const metric=(label,value,note,warning=false)=>'<div class="tt-lrm-metric'+(warning?' tt-lrm-warning':'')+'"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(note)+'</small></div>';
-const dialog=(title,description,body)=>'<dialog class="tt-lrm-dialog" aria-labelledby="tt-lrm-dialog-title"><header><div><h3 id="tt-lrm-dialog-title">'+esc(title)+'</h3><p>'+esc(description)+'</p></div>'+btn('close','×','aria-label="Close"')+'</header><p data-lrm-feedback role="status" aria-live="polite"></p>'+body+'</dialog>';
+const dialog=(title,description,body)=>'<dialog class="tt-lrm-dialog" aria-labelledby="tt-lrm-dialog-title"><header><div><h3 id="tt-lrm-dialog-title">'+esc(title)+'</h3><p>'+esc(description)+'</p></div><button type="button" class="tt-lrm-button" data-lrm-action="close" aria-label="Close">'+lucideSvgMarkup('close',{size:16})+'</button></header><p data-lrm-feedback role="status" aria-live="polite"></p>'+body+'</dialog>';
 const footer=label=>'<footer>'+btn('close','Cancel')+'<button type="submit" class="tt-lrm-button tt-lrm-primary">'+esc(label)+'</button></footer>';
 export function renderLeaveManager(data,{filter='',status='',page=0,tab='dashboard',modal=null,from='',to='',typeFilter='',sortDesc=true}={}){
  const requests=data.requests||[],types=data.types||[],balances=data.balances||[],history=data.history||[],employees=data.employees||[],ledger=data.ledger||[];
@@ -80,7 +80,7 @@ export function renderLeaveManager(data,{filter='',status='',page=0,tab='dashboa
   const breakdown=types.map(t=>({id:t.id,name:t.name,n:sum(accepted.filter(r=>r.type_id===t.id),r=>overlapDays(r,thisMonth.start,thisMonth.end))})).filter(t=>t.n>0);
   const donut='<div class="tt-lrm-donut"><svg viewBox="0 0 120 120" role="img" aria-label="'+esc(days(monthDays))+'"><circle cx="60" cy="60" r="45" fill="none" stroke="#e5e7ef" stroke-width="15"/>'+breakdown.map(t=>{const length=monthDays?100*t.n/monthDays:0;const s='<circle cx="60" cy="60" r="45" fill="none" stroke="'+color(t.id)+'" stroke-width="15" pathLength="100" stroke-dasharray="'+length+' '+(100-length)+'" stroke-dashoffset="'+(-offset)+'" transform="rotate(-90 60 60)"/>';offset+=length;return s;}).join('')+'<text x="60" y="59" text-anchor="middle" class="tt-lrm-donut-number">'+monthDays+'</text><text x="60" y="73" text-anchor="middle" class="tt-lrm-donut-caption">days</text></svg><div>'+ (breakdown.map(t=>'<div class="tt-lrm-legend">'+typeMark(t.id)+'<strong>'+t.n+'</strong></div>').join('')||'<p>No approved leave this month.</p>')+'</div></div>';
   body='<div class="tt-lrm-metrics">'+metric('On leave today',awayIds.size,[...new Set(current.map(r=>r.employee_name))].join(', ')||'No approved leave today')+metric('Awaiting approval',pending.length,days(sum(pending,r=>r.working_days))+' requested',pending.length>0)+metric('Approved this month',days(monthDays),(delta>0?'+':'')+delta+' days vs '+lastMonth.label)+metric('Team availability',availability,roster?(roster-employees.filter(e=>awayIds.has(e.id)).length)+' of '+roster+' available today':'Team roster unavailable')+'</div>'+
-   '<div class="tt-lrm-grid">'+panel('Leave days per month · Last 6 months',chart)+panel('Leave by type · '+thisMonth.label+' '+data.today.slice(0,4),donut)+'</div><div class="tt-lrm-grid">'+panel(eligible?'Needs your approval':'Your pending requests',btn('all','View all requests →')+table(['Employee','Type','Dates','Duration','Actions'],(eligible?reviewable:pending).slice(0,5).map(r=>requestRow(r,true))))+panel('Away this week · '+day(weekStart)+' – '+day(weekEnd),away.length?'<div class="tt-lrm-away">'+away.map(r=>'<div>'+avatar(r.employee_name)+'<span>'+esc(span(r))+'<br>'+esc(typeName(r.type_id))+(r.status==='Pending'?' · pending':'')+'</span></div>').join('')+'</div>':'<p>No leave scheduled this week.</p>')+'</div>';
+   '<div class="tt-lrm-grid">'+panel('Leave days per month · Last 6 months',chart)+panel('Leave by type · '+thisMonth.label+' '+data.today.slice(0,4),donut)+'</div><div class="tt-lrm-grid">'+panel(eligible?'Needs your approval':'Your pending requests','<button type="button" class="tt-lrm-button" data-lrm-action="all">View all requests '+lucideSvgMarkup('arrow-right',{size:14})+'</button>'+table(['Employee','Type','Dates','Duration','Actions'],(eligible?reviewable:pending).slice(0,5).map(r=>requestRow(r,true))))+panel('Away this week · '+day(weekStart)+' – '+day(weekEnd),away.length?'<div class="tt-lrm-away">'+away.map(r=>'<div>'+avatar(r.employee_name)+'<span>'+esc(span(r))+'<br>'+esc(typeName(r.type_id))+(r.status==='Pending'?' · pending':'')+'</span></div>').join('')+'</div>':'<p>No leave scheduled this week.</p>')+'</div>';
  }
  if(tab==='requests'){
   const filtered=sorted(requests.filter(r=>matchStatus(r)&&search(r))),visible=filtered.slice(page*25,page*25+25);
