@@ -109,7 +109,7 @@ export function renderManualAttendanceEditor({editor,busy=false,error='',now=new
  '<header class="tt-admin-editor-head"><div class="tt-manual-attendance-heading">'+
  '<span class="tt-manual-add-icon" aria-hidden="true">'+lucideSvgMarkup('plus',{size:22,strokeWidth:2.5})+'</span>'+
  '<div class="tt-admin-editor-title-group"><h3 id="tt-admin-editor-title">Add Attendance Log</h3><p>Log attendance on behalf of an employee who could not clock in from their device.</p></div></div>'+
- '<button type="button" class="tt-admin-close" data-action="tt-log-admin-cancel" aria-label="Close editor"'+(busy?' disabled':'')+'>×</button></header>'+
+ '<button type="button" class="tt-admin-close" data-action="tt-log-admin-cancel" aria-label="Close editor"'+(busy?' disabled':'')+'>'+lucideSvgMarkup('close',{size:16})+'</button></header>'+
  (error?'<p class="tt-admin-error" role="alert">'+esc(error)+'</p>':'')+
  (warning?'<p class="tt-admin-error" role="status" data-tt-manual-readiness-warning>'+esc(warning)+'</p>':'')+
  '<fieldset class="tt-admin-editor-fields"'+(busy?' disabled':'')+'><div class="tt-admin-editor-body">'+
