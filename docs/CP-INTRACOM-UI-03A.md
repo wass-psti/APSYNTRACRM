@@ -61,6 +61,17 @@
 | AC16 | Candidate checks pass before merge; the main branch deploys and production Worker asset parity and Chromium acceptance pass |
 | AC17 | Repository Prettier formatting, full frontend regression and desktop/mobile Chromium acceptance pass |
 | AC18 | Repository visibility remains public |
+| AC19 | Tablet portrait (834 × 1112) and landscape (1024 × 768) Chromium acceptance pass against the production React bundle |
+| AC20 | All seven internal navigation items remain reachable and all five Discussion Feed views switch correctly at desktop, tablet and mobile viewport sizes |
+| AC21 | Status metrics, search/filter controls and thread cards remain within the portal content bounds at all four viewport sizes |
+| AC22 | The 980px responsive transition uses the intended single-column horizontal-navigation and two-column sidebar layouts |
+| AC23 | Light/dark theme tokens render distinctly at all four viewport sizes without page-level horizontal overflow or unexpected browser/network errors |
+
+## CP-INTRACOM-UI-03A closeout
+
+**Disposition:** CLOSED — IMPLEMENTED, DEPLOYED AND PRODUCTION-VERIFIED.
+
+The React-native portal shell and Discussion Feed replacement satisfied the original desktop/mobile release criteria and was deployed to the existing Cloudflare Worker. The later tablet item was a missing viewport-verification dimension, not a confirmed production defect. It is tracked independently under CP-INTRACOM-UI-03A.1 and does not reopen the completed 03A implementation release.
 
 ## Delivery evidence
 
@@ -75,3 +86,40 @@
 - Repository visibility remained public.
 
 **Disposition:** CP-INTRACOM-UI-03A is merged, deployed and production-verified. No database migrations, role changes, permission changes, authentication-policy changes or model-training paths were introduced.
+
+
+## CP-INTRACOM-UI-03A.1 — Tablet Viewport Acceptance and Responsive Closure
+
+**Objective:** Certify the existing responsive React portal at tablet portrait and landscape dimensions. Preserve the completed 03A implementation unless Chromium demonstrates a reproducible layout defect.
+
+### Acceptance matrix
+
+| Viewport | Dimensions | Expected layout |
+|---|---:|---|
+| Desktop | 1440 × 900 | Two-column portal with sidebar navigation |
+| Tablet portrait | 834 × 1112 | Single-column portal with horizontally scrollable internal navigation |
+| Tablet landscape | 1024 × 768 | Two-column portal with sidebar navigation |
+| Mobile | 390 × 844 | Single-column portal with horizontally scrollable internal navigation |
+
+### Required verification
+
+1. All seven internal portal navigation items remain reachable within their navigation container.
+2. All five Discussion Feed views are present and switch to the selected view.
+3. Four status metric cards render within the portal content area.
+4. All nine existing search/filter controls remain visible and fit within the filter form.
+5. Discussion thread cards remain within the content bounds and do not create page-level horizontal overflow.
+6. The existing 980px breakpoint produces the expected one-column or two-column shell.
+7. Light and dark CRM theme tokens produce distinct, legible portal foreground and background colors.
+8. React persistence recovery, legacy-state recovery, retry behavior, no-legacy-module loading, and zero unexpected browser/network errors remain passing.
+9. The existing desktop and mobile acceptance remains passing alongside both tablet orientations.
+
+### Implementation boundary
+
+- Extend the existing Playwright worker acceptance script; do not add another browser framework.
+- Extend the existing INTRACOM source/contract tests.
+- Change responsive CSS only when a browser assertion identifies a reproducible defect.
+- Reuse the existing frontend validation workflow and current Cloudflare Worker packaging path.
+- No database, RPC, backend, role, permission, authentication or production data changes.
+- No gradient descent, backpropagation, training, retraining, fine-tuning or model-parameter update mechanisms.
+
+**Initial disposition:** PENDING — awaiting candidate Chromium and mainline validation evidence.
