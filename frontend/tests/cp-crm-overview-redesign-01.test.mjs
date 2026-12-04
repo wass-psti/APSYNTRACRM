@@ -14,8 +14,10 @@ const index = readFileSync("index.html", "utf8");
 const start = app.indexOf("function overview(){");
 const end = app.indexOf("function boardsPage(){", start);
 const renderer = app.slice(start, end);
+// CP-SHELL-02 (2026-12-04): baseline re-approved by the product owner for the
+// dashboard redesign (search, applications grid, all-board search results).
 const approvedBaselineRendererHash =
-  "a508fd41eba71a0d0344d52473b8e26a95f973385230fa9046c29c7c4b27c261";
+  "828bb8b1b68bd9a5a5f11955b1080e12a88365905872f8629cbddf0502674038";
 
 test("Overview renderer exactly matches the approved original UI baseline", () => {
   assert.ok(start >= 0 && end > start);
