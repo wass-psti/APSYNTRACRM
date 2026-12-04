@@ -16708,12 +16708,12 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-refer
  * Map/tile requests, authorization and employee coordinates remain in the existing
  * Leaflet + signed GPS modules; this file is presentation only. */
 #app .aps-board-shell .tt-native .tt-gps.tt-gps-command{
- --gps-ink:#191e3b;--gps-muted:#606a7e;--gps-soft:#6e7488;
+ --gps-ink:#191e3b;--gps-muted:#606a7e;--gps-soft:#636b7d;
  --gps-line:#e2e5ee;--gps-surface:#fff;--gps-sunken:#f7f7fb;
  --gps-accent:#4c37c8;--gps-accent-ink:#fff;--gps-selected:#eae5fa;--gps-hover:#f3f1fb;
  --gps-title:#2b2170;
- --gps-in:#16976b;--gps-in-bg:#e4f5ee;--gps-out:#3b6fd8;--gps-out-bg:#e8effc;
- --gps-fair:#a86a12;--gps-fair-bg:#fdf1db;--gps-poor:#c0392b;--gps-poor-bg:#fde7e4;
+ --gps-in:#10754f;--gps-in-bg:#e4f5ee;--gps-out:#3b6fd8;--gps-out-bg:#e8effc;
+ --gps-fair:#8c570d;--gps-fair-bg:#fdf1db;--gps-poor:#c0392b;--gps-poor-bg:#fde7e4;
  max-width:none;min-width:0;margin:0;padding:0;
  background:transparent;color:var(--gps-ink);
 }
