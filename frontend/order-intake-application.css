@@ -472,3 +472,7 @@ svg.oi-icon {
 .oi-app .oi-header-actions button:has(>svg.oi-icon),
 .oi-app .oi-bulk-toolbar button:has(>svg.oi-icon),
 .modal-backdrop[data-oi-editor] .modal-actions button:has(>svg.oi-icon) { justify-content:center; }
+
+/* Keep explicitly hidden Order Intake controls hidden despite button alignment styles. */
+.oi-app :is(button,a,summary)[hidden],
+.modal-backdrop[data-oi-editor] button[hidden] { display:none !important; }

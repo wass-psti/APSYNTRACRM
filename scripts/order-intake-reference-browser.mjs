@@ -202,6 +202,17 @@ async function run(){
      assert.deepEqual(overlay,{title:'Generate Confirmation',drawer:false,hash:origin,focus:true,hit:true});
      assert.equal(await page.evaluate('document.querySelector(".modal-actions [type=submit] svg")?.dataset.oiIcon'),'download');
      assert.equal(await page.evaluate('document.querySelector(".modal-close svg")?.dataset.oiIcon'),'x');
+     // Notification inbox uses the same host modal with an explicitly hidden submit.
+     // Exercise the actual icon-bearing control without changing application data.
+     const hiddenControl=await page.evaluate(`(()=>{
+      const button=document.querySelector('.modal-actions [type=submit]');
+      button.hidden=true;
+      const result={display:getComputedStyle(button).display,rects:button.getClientRects().length};
+      button.hidden=false;
+      return result;
+     })()`);
+     assert.deepEqual(hiddenControl,{display:'none',rects:0},'hidden modal submit must remain invisible');
+
      await clickVisible(page,'.modal-actions [data-dismiss]');
      assert.equal(await page.evaluate('location.hash'),origin);
      assert.equal(await page.evaluate("document.activeElement.matches('.oi-row-menu summary,[data-oi-action=row-confirmation]')"),true);
