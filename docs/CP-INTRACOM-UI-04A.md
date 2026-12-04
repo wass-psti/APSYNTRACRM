@@ -1,8 +1,10 @@
 # CP-INTRACOM-UI-04A — Thread Detail, Activity Timeline and Reply Composer
 
-**Status:** IMPLEMENTATION IN PROGRESS  
+**Status:** VERIFIED — MERGED AND PRODUCTION DEPLOYED  
 **Repository:** `wass-psti/APSYNTRACRM`  
-**Branch:** `cp-intracom-ui-04a-thread-detail-composer`
+**Branch:** `cp-intracom-ui-04a-thread-detail-composer`  
+**Pull request:** [#1104](https://github.com/wass-psti/APSYNTRACRM/pull/1104)  
+**Deployed application commit:** `5290f56f6e7cd5db6fdee996d877882086227ecc`
 
 ## Objective
 
@@ -67,5 +69,30 @@ The previous detail view separated the replies from a collapsed activity-history
 
 ## Validation evidence
 
-Pending candidate and production CI/Chromium acceptance.
+### Final validation evidence
+
+**Disposition: CP-INTRACOM-UI-04A is CLOSED — IMPLEMENTED, CANDIDATE-VERIFIED AND PRODUCTION-VERIFIED.**
+
+- Candidate validation: [GitHub Actions run 47285092355](https://github.com/wass-psti/APSYNTRACRM/actions/runs/47285092355) — successful; 4,540 tests passed, zero failed, two skipped; 57 additional repository frontend tests passed.
+- Production release: [GitHub Actions run 47285639230](https://github.com/wass-psti/APSYNTRACRM/actions/runs/47285639230) — successful; release intent true, Cloudflare deployment successful, hosted assets matched the deployed application commit, production INTRACOM browser acceptance passed and rollback was skipped.
+- Existing INTRACOM persistence contract: [GitHub Actions run 47285639281](https://github.com/wass-psti/APSYNTRACRM/actions/runs/47285639281) — successful.
+- Candidate and production browser marker: `CP_INTRACOM_UI_04A_WORKER_BROWSER_PASS`.
+- Production Worker version: `bc621991-24e4-4418-994b-f32ad0f766a1`.
+- Viewports passed: desktop 1440×900, tablet portrait 834×1112, tablet landscape 1024×768 and mobile 390×844.
+- Each viewport verified seven Lucide navigation icons, two timeline replies, draft retention, quote/mention behavior, progress and lifecycle workflows, no horizontal overflow, zero page errors, zero console errors and zero failed requests.
+- The existing CP03A production browser acceptance also passed all four viewports and verified light/dark theme rendering.
+- Repository visibility: public.
+
+### Final implementation result
+
+- The original published description is preserved in the timeline; the current revised description is displayed separately.
+- The activity timeline contains the original post, replies, status and lifecycle events with actor attribution and Asia/Manila timestamps.
+- The reply composer supports controlled body, quote, mention and demo-only attachment-reference fields, character count, in-session per-actor/per-thread draft retention, and success acknowledgement.
+- The existing update, assignment, transfer, close, request-reopen and reopen flows remain usable in the synthetic demo.
+- The Lucide SVG component is local; no runtime icon package or additional dependency was introduced.
+- No database migration, RPC, backend, API, production-data, authentication, role, permission or authorization change was introduced. Native persistence remains disabled and existing `intracom_detail_v1` / `intracom_submit_v1` contracts remain unchanged.
+- Reply, mention and attachment-reference activity remains synthetic demo data; no real CRM backend writes, notifications or file uploads are claimed.
+- No gradient descent, backpropagation, training, retraining, fine-tuning or model-parameter update mechanism was introduced or executed.
+- The production release was deployed from main commit `5290f56f6e7cd5db6fdee996d877882086227ecc`. This closeout changes documentation only and does not change the deployed runtime assets.
+
 
