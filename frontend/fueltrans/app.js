@@ -385,7 +385,7 @@ async function dashboard(revision){
  layout(`${pageHeader(greeting()+', '+firstName,'Current ticket activity in your FuelTrans workspace.')}
   <section class="stat-grid" aria-label="Ticket status summary">${metrics.map(([label,value])=>`<div class="stat-card"><small>${h(label)}</small><strong>${value}</strong></div>`).join('')}</section>
   <div class="ft-dashboard-grid">
-   <section class="panel"><div class="panel-header"><h2>Recent Tickets</h2><a href="${host.base}/tickets">View all →</a></div><ul class="ft-dashboard-list">${recent}</ul></section>
+   <section class="panel"><div class="panel-header"><h2>Recent Tickets</h2><a href="${host.base}/tickets">View all ${lucideSvgMarkup("arrow-right",{size:12})}</a></div><ul class="ft-dashboard-list">${recent}</ul></section>
    <section class="panel"><div class="panel-header"><h2>Status Distribution</h2></div><div class="ft-distribution-bar" aria-hidden="true">${segments}</div><ul class="ft-distribution">${statusRows.map(([label,value])=>`<li><span>${h(label)}</span><strong>${value}</strong></li>`).join('')}</ul></section>
   </div>`);
 }
