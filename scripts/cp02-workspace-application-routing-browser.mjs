@@ -133,10 +133,13 @@ try {
   assert.equal(result.allIconsCanonical, true);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  const mobileLinkCount = await page
-    .locator('nav[aria-label="Workspace applications"] a')
-    .count();
+  const mobileLinks = page.locator('nav[aria-label="Workspace applications"] a');
+  const mobileLinkCount = await mobileLinks.count();
+  const mobileIconNames = await mobileLinks.locator("svg").evaluateAll((icons) =>
+    icons.map((icon) => icon.dataset.lucideIcon),
+  );
   assert.equal(mobileLinkCount, 16);
+  assert.deepEqual(mobileIconNames, result.iconNames.map((application) => application.icon));
   assert.equal(await page.locator('[data-application-id="toolbox"]').count(), 0);
   assert.equal(await page.locator('[data-application-id="talkbox"]').count(), 1);
   assert.equal(await page.locator('[data-application-id="materials"] svg').count(), 1);
@@ -151,6 +154,7 @@ try {
         mobileViewport: "390x844",
         ...result,
         mobileLinkCount,
+        mobileIconNames,
         pageErrors,
       },
       null,
