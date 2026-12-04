@@ -1482,120 +1482,329 @@ export function DemoPortal({ accountId = "" }) {
           h(
             SurfaceCard,
             {
-              title: "Discussion",
-              description: thread.replies.length + " reply/replies",
+              title: cardHeading("activity", "Activity timeline"),
+              description:
+                thread.replies.filter((reply) => !reply.hidden).length +
+                " visible replies · " +
+                thread.history.length +
+                " recorded events",
             },
-            thread.replies.length
+            thread.history.length
               ? h(
-                  "div",
-                  { className: "ic-reply-list" },
-                  thread.replies.map((reply) =>
-                    h(
-                      "article",
+                  "ol",
+                  {
+                    className: "ic-activity-timeline",
+                    "aria-label": "Thread activity timeline",
+                  },
+                  timelineEvents.map((event) => {
+                    const reply =
+                      event.kind === "Reply"
+                        ? thread.replies.find(
+                            (item) => item.id === event.detail,
+                          )
+                        : null;
+                    const eventResolution =
+                      event.kind === "Closed"
+                        ? thread.resolutions.find(
+                            (item) => item.at === event.at,
+                          )
+                        : null;
+                    return h(
+                      "li",
                       {
-                        key: reply.id,
-                        className: "ic-reply",
+                        key: event.id,
+                        className: "ic-timeline-item",
+                        "data-kind": event.kind,
                         tabIndex: -1,
-                        "data-ic-target": reply.id,
+                        "data-ic-target": event.id,
                       },
                       h(
-                        "div",
-                        { className: "ic-reply__meta" },
-                        h("strong", null, personName(reply.author)),
-                        h("span", null, formatDate(reply.at)),
-                        reply.hidden
-                          ? h(Badge, { tone: "warning" }, "Hidden")
-                          : null,
+                        "span",
+                        { className: "ic-timeline-item__marker" },
+                        h(Icon, {
+                          name: timelineIcon(event.kind),
+                          size: 16,
+                        }),
                       ),
-                      reply.hidden
-                        ? h(
-                            "p",
-                            { className: "ic-muted-copy" },
-                            "Reply hidden by demo moderator.",
-                          )
-                        : h(
+                      h(
+                        "article",
+                        { className: "ic-timeline-item__panel" },
+                        h(
+                          "header",
+                          { className: "ic-timeline-item__header" },
+                          h(
                             "div",
-                            { className: "ic-reply__body" },
-                            reply.quote
-                              ? h(
-                                  "blockquote",
-                                  null,
-                                  thread.replies.find(
-                                    (item) =>
-                                      item.id === reply.quote && !item.hidden,
-                                  )?.body || "Quoted reply unavailable.",
-                                )
-                              : null,
-                            h(FormattedText, { value: reply.body }),
-                            reply.attachment
-                              ? h(
-                                  "p",
-                                  { className: "ic-muted-copy" },
-                                  "Mock attachment: " + reply.attachment,
-                                )
-                              : null,
-                            reply.mentions.length
-                              ? h(
-                                  "p",
-                                  { className: "ic-muted-copy" },
-                                  "Mentions: " +
-                                    reply.mentions.map(personName).join(", "),
-                                )
-                              : null,
+                            { className: "ic-timeline-item__heading" },
+                            h(
+                              "strong",
+                              null,
+                              event.kind === "Published"
+                                ? "Thread published"
+                                : event.kind,
+                            ),
+                            h("span", null, personName(event.actor)),
                           ),
-                    ),
-                  ),
+                          h(
+                            "time",
+                            { dateTime: event.at },
+                            formatDateTime(event.at),
+                          ),
+                        ),
+                        event.kind === "Published"
+                          ? h(
+                              "div",
+                              { className: "ic-timeline-item__body" },
+                              h(FormattedText, { value: thread.body }),
+                              thread.attachment
+                                ? h(
+                                    "p",
+                                    { className: "ic-muted-copy ic-inline-icon" },
+                                    h(Icon, { name: "paperclip", size: 14 }),
+                                    "Demo attachment reference: " +
+                                      thread.attachment,
+                                  )
+                                : null,
+                              thread.mentions.length
+                                ? h(
+                                    "p",
+                                    { className: "ic-muted-copy ic-inline-icon" },
+                                    h(Icon, { name: "at-sign", size: 14 }),
+                                    "Mentions: " +
+                                      thread.mentions.map(personName).join(", "),
+                                  )
+                                : null,
+                              h(TagList, { tags: thread.tags }),
+                            )
+                          : event.kind === "Reply"
+                            ? reply
+                              ? h(
+                                  "div",
+                                  {
+                                    className: "ic-timeline-item__body",
+                                    "data-ic-target": reply.id,
+                                  },
+                                  reply.hidden
+                                    ? h(
+                                        Badge,
+                                        { tone: "warning" },
+                                        "Reply hidden by demo moderator",
+                                      )
+                                    : h(
+                                        "div",
+                                        { className: "ic-reply__body" },
+                                        reply.quote
+                                          ? h(
+                                              "blockquote",
+                                              null,
+                                              h(FormattedText, {
+                                                value:
+                                                  thread.replies.find(
+                                                    (item) =>
+                                                      item.id === reply.quote &&
+                                                      !item.hidden,
+                                                  )?.body ||
+                                                  "Quoted reply unavailable.",
+                                              }),
+                                            )
+                                          : null,
+                                        h(FormattedText, { value: reply.body }),
+                                        reply.attachment
+                                          ? h(
+                                              "p",
+                                              {
+                                                className:
+                                                  "ic-muted-copy ic-inline-icon",
+                                              },
+                                              h(Icon, {
+                                                name: "paperclip",
+                                                size: 14,
+                                              }),
+                                              "Demo attachment reference: " +
+                                                reply.attachment,
+                                            )
+                                          : null,
+                                        reply.mentions.length
+                                          ? h(
+                                              "p",
+                                              {
+                                                className:
+                                                  "ic-muted-copy ic-inline-icon",
+                                              },
+                                              h(Icon, {
+                                                name: "at-sign",
+                                                size: 14,
+                                              }),
+                                              "Mentions: " +
+                                                reply.mentions
+                                                  .map(personName)
+                                                  .join(", "),
+                                            )
+                                          : null,
+                                      ),
+                                  reply.hidden
+                                    ? null
+                                    : h(
+                                        "div",
+                                        { className: "ic-timeline-item__actions" },
+                                        h(
+                                          Button,
+                                          {
+                                            size: "small",
+                                            variant: "ghost",
+                                            onClick: () => {
+                                              updateReplyDraftField(
+                                                thread.id,
+                                                actor,
+                                                "quote",
+                                                reply.id,
+                                              );
+                                              setTargetFocus(
+                                                "ic-reply-composer",
+                                              );
+                                            },
+                                          },
+                                          h(Icon, {
+                                            name: "reply",
+                                            size: 14,
+                                          }),
+                                          "Quote reply",
+                                        ),
+                                      ),
+                                )
+                              : h(
+                                  "p",
+                                  { className: "ic-muted-copy" },
+                                  "Reply details are unavailable in this demo record.",
+                                )
+                            : h(
+                                "div",
+                                { className: "ic-timeline-item__body" },
+                                eventResolution
+                                  ? h(
+                                      Badge,
+                                      { tone: "success" },
+                                      eventResolution.outcome,
+                                    )
+                                  : null,
+                                h(
+                                  "p",
+                                  null,
+                                  event.detail || "Discussion activity recorded.",
+                                ),
+                              ),
+                      ),
+                    );
+                  }),
                 )
               : h(EmptyState, {
-                  title: "No replies yet",
-                  description: "Start the discussion with the first reply.",
+                  title: "No activity yet",
+                  description: "The first post and replies will appear here.",
                 }),
           ),
           !closed
             ? h(
-                FormPanel,
+                "div",
                 {
-                  formKey: "reply",
-                  title: "Write a reply",
-                  submitLabel: "Post reply",
-                  onSubmit: (event) => handleSubmit("reply", event),
-                  error: formErrors.reply,
+                  className: "ic-reply-composer",
+                  tabIndex: -1,
+                  "data-ic-target": "ic-reply-composer",
                 },
-                h(TextAreaField, {
-                  id: "ic-reply-body",
-                  name: "body",
-                  label: "Reply",
-                  required: true,
-                  rows: 4,
-                }),
                 h(
-                  FieldGrid,
-                  null,
-                  h(SelectField, {
-                    id: "ic-reply-quote",
-                    name: "quote",
-                    label: "Quote reply",
-                    options: thread.replies
-                      .filter((reply) => !reply.hidden)
-                      .map((reply) => ({
-                        id: reply.id,
-                        name: reply.body.slice(0, 72),
-                      })),
-                    emptyLabel: "No quote",
+                  FormPanel,
+                  {
+                    formKey: "reply",
+                    title: cardHeading("message-square", "Write a reply"),
+                    submitLabel: "Post reply",
+                    submitIcon: "send",
+                    onSubmit: (event) => handleSubmit("reply", event),
+                    error: formErrors.reply,
+                  },
+                  h(TextAreaField, {
+                    id: "ic-reply-body",
+                    name: "body",
+                    label: "Reply",
+                    value: replyDraft.body || "",
+                    onChange: (event) =>
+                      updateReplyDraftField(
+                        thread.id,
+                        actor,
+                        "body",
+                        event.target.value,
+                      ),
+                    required: true,
+                    rows: 5,
+                    placeholder: "Share an update or ask a follow-up question…",
                   }),
-                  h(SelectField, {
-                    id: "ic-reply-mention",
-                    name: "mentions",
-                    label: "Mention demo participant",
-                    options: PEOPLE,
-                    emptyLabel: "No mention",
-                  }),
-                  h(Field, {
-                    id: "ic-reply-attachment",
-                    name: "attachment",
-                    label: "Attachment name",
-                    hint: "Prototype only; no file is uploaded.",
-                  }),
+                  h(
+                    "div",
+                    { className: "ic-reply-composer__toolbar" },
+                    h(
+                      "span",
+                      { className: "ic-reply-composer__hint" },
+                      "Formatting: **bold**, *italic* and [link](https://example.com).",
+                    ),
+                    h(
+                      "span",
+                      {
+                        className: "ic-reply-composer__count",
+                        "aria-live": "polite",
+                      },
+                      (replyDraft.body || "").length + " characters",
+                    ),
+                  ),
+                  h(
+                    FieldGrid,
+                    null,
+                    h(SelectField, {
+                      id: "ic-reply-quote",
+                      name: "quote",
+                      label: "Quote reply",
+                      options: thread.replies
+                        .filter((reply) => !reply.hidden)
+                        .map((reply) => ({
+                          id: reply.id,
+                          name: reply.body.slice(0, 72),
+                        })),
+                      value: replyDraft.quote || "",
+                      onChange: (event) =>
+                        updateReplyDraftField(
+                          thread.id,
+                          actor,
+                          "quote",
+                          event.target.value,
+                        ),
+                      emptyLabel: "No quote",
+                    }),
+                    h(SelectField, {
+                      id: "ic-reply-mention",
+                      name: "mentions",
+                      label: "Mention demo participant",
+                      options: PEOPLE,
+                      value: replyDraft.mentions || "",
+                      onChange: (event) =>
+                        updateReplyDraftField(
+                          thread.id,
+                          actor,
+                          "mentions",
+                          event.target.value,
+                        ),
+                      emptyLabel: "No mention",
+                    }),
+                    h(Field, {
+                      id: "ic-reply-attachment",
+                      name: "attachment",
+                      label: "Attachment reference",
+                      value: replyDraft.attachment || "",
+                      onChange: (event) =>
+                        updateReplyDraftField(
+                          thread.id,
+                          actor,
+                          "attachment",
+                          event.target.value,
+                        ),
+                      hint: "Demo reference only; no file is uploaded.",
+                    }),
+                  ),
                 ),
               )
             : h(
@@ -1603,6 +1812,14 @@ export function DemoPortal({ accountId = "" }) {
                 { className: "ic-audience-note" },
                 "This thread is closed and read-only.",
               ),
+          replyNote
+            ? h(
+                "p",
+                { className: "ic-success-note", role: "status" },
+                replyNote,
+              )
+            : null,
+          ),
           h(
             "details",
             { className: "ic-disclosure" },
@@ -2634,7 +2851,7 @@ export function DemoPortal({ accountId = "" }) {
             h(
               "span",
               { className: "ic-portal__nav-icon", "aria-hidden": "true" },
-              item.icon,
+              h(Icon, { name: item.icon, size: 18 }),
             ),
             h("span", { className: "ic-portal__nav-label" }, item.label),
             item.id === "notifications" && unreadCount
@@ -2675,7 +2892,7 @@ export function DemoPortal({ accountId = "" }) {
           "div",
           { className: "ic-portal__breadcrumb" },
           h("span", null, "Workspace"),
-          h("span", { "aria-hidden": "true" }, "›"),
+          h(Icon, { name: "chevron-right", size: 14 }),
           h("strong", null, currentPage.label),
         ),
         h(
@@ -2689,7 +2906,8 @@ export function DemoPortal({ accountId = "" }) {
               size: "small",
               onClick: () => handleNavigation("new"),
             },
-            "+ New thread",
+            h(Icon, { name: "plus", size: 15 }),
+            "New thread",
           ),
         ),
       ),
