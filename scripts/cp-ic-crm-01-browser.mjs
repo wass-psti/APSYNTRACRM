@@ -200,7 +200,7 @@ try{
     await page.reload();
     await page.getByRole('heading',{name:'Discussion Feed'}).waitFor();
     await page.getByRole('button',{name:/IC-0007 · Browser demo issue/}).click();
-    assert.equal(await page.locator('article[data-ic-target] .ic-formatted').filter({hasText:'Quoted response'}).count(),1);
+    assert.equal(await page.locator('.ic-timeline-item__body .ic-formatted').filter({hasText:'Quoted response'}).count(),1);
     const transfer=page.locator('[data-ic-form="transfer"]');
     await transfer.getByLabel('Destination workspace').selectOption('IT');
     assert.deepEqual(await transfer.getByLabel('Destination owner').locator('option').evaluateAll(els=>els.map(e=>e.value)),['','demo-3']);
