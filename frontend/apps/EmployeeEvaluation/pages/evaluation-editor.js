@@ -22,8 +22,8 @@ export function showEvaluationEditor(panel,employee,settings,existing,onSave,onC
   const close=add(panel,'button','Close');close.type='button';close.addEventListener('click',onClose);return;
  }
  if(!existing&&!staffCriteria)add(panel,'p','Staff Evaluation is unavailable: '+staffCatalogStatus(employee,settings).label+'.');
- const form=add(panel,'form');const frameworkLabel=add(form,'label','Assessment framework');
- const framework=add(frameworkLabel,'select');
+ const form=add(panel,'form');const frameworkField=add(form,'label','Assessment framework');
+ const framework=add(frameworkField,'select');
  for(const value of frameworksForVersion(version)){
   if(fixedFramework&&value!==(existing?.framework_key??preferredFramework))continue;
   if(value==='staff-v3'&&!existing&&!staffCriteria)continue;
