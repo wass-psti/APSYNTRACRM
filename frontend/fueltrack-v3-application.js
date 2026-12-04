@@ -22,7 +22,7 @@ export const FUELTRACK_TABS=Object.freeze([
  {key:'analytics',label:'Analytics',icon:'chart-no-axes-column-increasing'},
  {key:'requests',label:'All Requests',icon:'clipboard-list'},
  {key:'new-request',label:'New Fuel Request',icon:'plus'},
- {key:'approvals',label:'Approvals',icon:'clipboard-check'},
+ {key:'approvals',label:'Approvals',icon:'circle-check'},
  {key:'lightfuels',label:'LightFuels',icon:'fuel'},
  {key:'activity',label:'Activity',icon:'activity'}
 ]);
