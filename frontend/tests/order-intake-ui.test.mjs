@@ -101,7 +101,7 @@ test('reference navigation and registry retain archive, selection and separate c
  for(const label of ['Dashboard','Workflow','Search','All Orders','Archived','PO number','Delivery date'])assert.ok(html.includes(label),label);
  const registry=renderOrderIntake({route:route('all-orders'),snapshot:{rows:[row],hasMore:false},tableState:{page:0,selected:new Set(),results:[],busy:false}});
  for(const label of ['Client name','Currency','Gross profit','Delivery date','Create Confirmation'])assert.ok(registry.includes(label),label);
- assert.match(html,/oi-search-layout/);assert.match(html,/data-oi-select=/);assert.match(html,/aria-current="page"><span aria-hidden="true">⌕<\/span>Search/);
+ assert.match(html,/oi-search-layout/);assert.match(html,/data-oi-select=/);assert.match(html,/Apply Filters/);assert.match(html,/Date Range/);assert.match(html,/aria-current="page"><span aria-hidden="true">⌕<\/span>Search/);
 });
 
 test('row actions, source routes and 50-order registry pages',()=>{
@@ -116,4 +116,14 @@ test('row actions, source routes and 50-order registry pages',()=>{
  const registry=renderOrderIntake({route:route('all-orders'),snapshot:{rows:Array.from({length:55},(_,i)=>({...row,id:'id-'+i,po_number:'PO-'+i})),hasMore:false},tableState:{page:0,selected:new Set(),results:[],busy:false}});
  assert.match(registry,/Showing 1–50 of 55 orders/);
  assert.equal((registry.match(/data-oi-select=/g)||[]).length,50);
+});
+
+test('search supports several status values without altering individual workflow statuses',()=>{
+ const filters={status:'Working on it,Collected'};
+ assert.deepEqual(filterOrderIntakeRows([row,another],filters),[row,another]);
+ assert.deepEqual(filterOrderIntakeRows([row,another],{status:'Collected'}),[another]);
+ const parsed=parseOrderIntakeRoute(orderIntakeHref('search',filters));
+ assert.equal(parsed.filters.status,filters.status);
+ const html=renderOrderIntake({route:parsed,snapshot:{rows:[row,another],hasMore:false}});
+ assert.match(html,/name="status" value="Working on it" checked/);assert.match(html,/name="status" value="Collected" checked/);
 });

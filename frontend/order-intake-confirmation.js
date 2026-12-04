@@ -30,14 +30,25 @@ function decimal(value,scale,label){
  return BigInt(a)*10n**BigInt(scale)+BigInt(b.padEnd(scale,'0'));
 }
 export const formatConfirmationAmount=cents=>String(cents/100n)+'.'+String(cents%100n).padStart(2,'0');
+function lineAmount(item){
+ const quantity=decimal(item.quantity,4,'quantity'),price=decimal(item.unitPrice,2,'unit price');
+ if(quantity<=0n)throw Error('Quantity must be positive.');
+ return (quantity*price+5000n)/10000n;
+}
+// Preview numeric values independently of descriptive fields; final document validation remains strict.
+export function previewConfirmationAmounts(items){
+ if(!Array.isArray(items)||!items.length||items.length>100)throw Error('Enter 1–100 line items.');
+ const amounts=items.map(lineAmount);
+ const total=amounts.reduce((sum,amount)=>sum+amount,0n);
+ if(total>999999999999999999n)throw Error('Total exceeds supported precision.');
+ return {lines:amounts.map(formatConfirmationAmount),total:formatConfirmationAmount(total)};
+}
 export function calculateConfirmationItems(items){
  if(!Array.isArray(items)||!items.length||items.length>100)throw Error('Enter 1–100 line items.');
  let total=0n;
  const lines=items.map(item=>{
   const description=field(item.description,'item description',1000),unit=field(item.unit,'unit',40);
-  const quantity=decimal(item.quantity,4,'quantity'),price=decimal(item.unitPrice,2,'unit price');
-  if(quantity<=0n)throw Error('Quantity must be positive.');
-  const amount=(quantity*price+5000n)/10000n;total+=amount;
+  const amount=lineAmount(item),price=decimal(item.unitPrice,2,'unit price');total+=amount;
   return {description,unit,quantity:String(item.quantity).trim(),unitPrice:formatConfirmationAmount(price),amount:formatConfirmationAmount(amount)};
  });
  if(total<=0n||total>999999999999999999n)throw Error('Total must be positive and within supported precision.');

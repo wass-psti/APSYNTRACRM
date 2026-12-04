@@ -60,6 +60,19 @@ function filterForm(rows,route){
  const managers=values('account_manager');
  const currencies=values('currency').concat(rows.some(row=>history(row)&&!row.currency)?['Unknown currency']:[]);
  const dashboard=route.section==='dashboard';
+ if(route.section==='search'){
+  const group=(label,content,open=false)=>'<details class="oi-search-filter-group"'+(open?' open':'')+'><summary>'+label+'</summary><div>'+content+'</div></details>';
+  const selected=String(f.status||'').split(',');
+  const statuses=[...new Set([...ORDER_INTAKE_STATUSES,...values('status'),...selected].filter(Boolean))];
+  const statusOptions='<div class="oi-status-options">'+statuses.map(status=>'<label><input type="checkbox" name="status" value="'+esc(status)+'"'+(selected.includes(status)?' checked':'')+'> '+esc(status)+'</label>').join('')+'</div>';
+  const sort=field('Sort','sort','<select name="sort">'+[['received-desc','Newest received'],['received-asc','Oldest received'],['po-asc','PO number'],['amount-desc','Amount (high to low)']].map(([value,label])=>'<option value="'+value+'"'+(f.sort===value?' selected':'')+'>'+label+'</option>').join('')+'</select>');
+  return '<form id="oi-filter-form" class="oi-filter-form oi-search-filters"><header><strong>Filters</strong><a class="oi-reset-filters" href="'+esc(orderIntakeHref(route.section))+'">Clear</a></header>'+
+   group('Search',input('PO number or client','q','search','Search by PO number…'),true)+group('Status',statusOptions,true)+
+   group('Date Range',dateInput('From','from')+dateInput('To','to'),true)+
+   group('Amount',input('Minimum PO amount','minAmount','text','0.00')+input('Maximum PO amount','maxAmount','text','0.00')+'<p class="oi-filter-help">Amounts use their original currency.</p>',Boolean(f.minAmount||f.maxAmount))+
+   group('Advanced',select('Fiscal year','year',years)+select('Company','company',companies)+select('Industry','industry',industries)+select('Currency','currency',currencies)+select('Account manager','manager',managers)+select('Record type','kind',['native','legacy'])+sort,Boolean(f.year||f.company||f.industry||f.currency||f.manager||f.kind||f.sort))+
+   '<button type="submit" class="primary oi-apply-filters">Apply Filters</button></form>'+activeFilterChips(route);
+ }
  const workflow=route.section==='workflow';
  const quick=dashboard
   ? select('Fiscal year','year',years)+select('Company','company',companies)
@@ -141,8 +154,8 @@ function workflow(rows,route){
      (stageRows.map(row=>{
       const href=orderIntakeHref(route.section==='archived'?'archived':'all-orders',route.filters,row.id);
       return '<article class="oi-workflow-card"'+(lifecycleActions(row).status?' draggable="true" data-oi-drag="'+esc(row.id)+'"':'')+'>'+
-       '<div class="oi-card-heading"><a href="'+esc(href)+'">'+show(row.po_number)+'</a><strong>'+money(row.po_amount,row.currency)+'</strong></div>'+
-       '<p>'+show(row.company)+' · '+show(row.industry)+'</p><div class="oi-card-finance"><span>Profit</span><strong class="oi-profit-cell">'+money(row.gross_profit,row.currency)+'</strong></div><div class="oi-card-meta"><span>Due '+formatDate(row.delivery_date)+'</span><span>'+person(row.account_manager)+'</span></div>'+
+       '<div class="oi-card-heading"><a href="'+esc(href)+'">'+show(row.po_number)+'</a><span class="oi-industry-chip">'+show(row.industry)+'</span></div>'+
+       '<p>'+show(row.company)+'</p><div class="oi-card-finance"><span>Amount</span><strong>'+money(row.po_amount,row.currency)+'</strong><span>Profit</span><strong class="oi-profit-cell">'+money(row.gross_profit,row.currency)+'</strong></div><div class="oi-card-meta"><span>Due '+formatDate(row.delivery_date)+'</span><span>'+person(row.account_manager)+'</span></div>'+
        lifecycleControls(row,{card:true})+'</article>';
      }).join('')||'<div class="oi-empty-state oi-empty-lane"><span aria-hidden="true">＋</span><strong>No orders</strong><p>Drag orders here</p></div>')+'</section>';
    }).join(''))+'</section>';

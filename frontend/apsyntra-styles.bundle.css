@@ -20374,6 +20374,31 @@ html[data-aps-monday-theme="dark"] .oi-stage-finance strong,html[data-aps-monday
 @media(max-width:760px){ .oi-confirmation-item { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:480px){ .oi-confirmation-item { grid-template-columns:minmax(0,1fr); } }
 
+/* CP-OI-UI-01A: reference layout refinements, existing data contracts retained. */
+.oi-search-filters { padding:0; gap:0; }
+.oi-search-filters>header { display:flex; justify-content:space-between; align-items:center; padding:10px 14px; border-bottom:1px solid var(--oi-border); }
+.oi-search-filter-group { padding:13px 14px; border-bottom:1px solid var(--oi-border); min-width:0; }
+.oi-search-filter-group summary { cursor:pointer; font-size:13px; font-weight:650; }
+.oi-search-filter-group>div { display:grid; gap:9px; padding-top:10px; }
+.oi-search-filters>.oi-apply-filters { margin:14px; justify-self:start; }
+.oi-status-options { max-height:140px; overflow-y:auto; font-size:12px; }
+.oi-status-options label { display:flex; align-items:center; gap:7px; min-width:0; }
+.oi-status-options input { width:15px; height:15px; flex:none; accent-color:#0caa78; }
+.oi-industry-chip { font-size:10px; padding:3px 5px; border-radius:5px; background:var(--oi-soft); color:var(--oi-ink); overflow-wrap:anywhere; }
+.oi-editor-modal { max-height:calc(100dvh - 28px); overflow:auto; }
+.oi-editor-modal .modal-head { position:sticky; top:0; z-index:2; background:var(--oi-card); }
+.oi-editor-modal .modal-actions { position:sticky; bottom:0; z-index:2; background:var(--oi-card); padding-top:14px; padding-bottom:10px; border-top:1px solid var(--oi-border); }
+.oi-editor-modal .modal-actions .primary { background:#0caa78; border-color:#0caa78; color:white; }
+.oi-financial-preview-line { display:flex; justify-content:space-between; gap:12px; padding:6px 0; font-size:13px; }
+.oi-financial-preview-line strong { font-variant-numeric:tabular-nums; overflow-wrap:anywhere; color:#08794e; }
+.oi-financial-preview-line:last-child { margin-top:5px; padding-top:10px; border-top:1px solid var(--oi-border); }
+.oi-editor-modal .oi-confirmation-form label { display:grid; gap:5px; min-width:0; font-size:12px; color:var(--oi-ink); }
+.oi-editor-modal .oi-confirmation-form input:not([type=checkbox]),.oi-editor-modal .oi-confirmation-form select,.oi-editor-modal .oi-confirmation-form textarea { width:100%; min-width:0; box-sizing:border-box; color:var(--oi-ink); background:var(--oi-card); border:1px solid var(--oi-border); border-radius:8px; padding:8px; }
+.oi-editor-modal .oi-confirmation-item { min-width:0; }
+.oi-signatory-notice { padding:12px; border:1px solid #aee5d1; border-radius:8px; background:var(--oi-soft); color:var(--oi-ink); }
+html[data-aps-monday-theme="dark"] .oi-financial-preview-line strong { color:#73dfb7; }
+@media(max-width:600px){ .oi-editor-modal { width:96vw; max-width:96vw; } .oi-confirmation-form { grid-template-columns:minmax(0,1fr); } }
+
 /* frontend/tradelink-reference-ui.css */
 /* CP-TL-03D — Reference-led TradeLink surface, scoped to its portal only.
    Visual authority: user's 2026-11-06 source screenshots (six document modules).

@@ -749,7 +749,7 @@ function openOrderIntakeEditor(edit=false){
  const suggestionColumns={clientName:'client_name',company:'company',industry:'industry',accountManager:'account_manager',buyerInCharge:'buyer_in_charge',endUserInCharge:'end_user_in_charge'};
  const suggestions=Object.fromEntries(Object.entries(suggestionColumns).map(([key,column])=>[key,suggestionRows.map(item=>key==='clientName'?(item.client_name||item.historical_client_name):item[column])]));
  let view;
- openModal(edit?'Edit purchase order':'New purchase order',orderEditorMarkup(save.pendingDraft()||orderEditorDraft(row),suggestions),async fd=>{
+ openModal(edit?'Edit '+row.po_number:'New purchase order',orderEditorMarkup(save.pendingDraft()||orderEditorDraft(row),suggestions),async fd=>{
   const feedback=view.querySelector('[data-oi-editor-error]');
   feedback.textContent='';
   try{
@@ -767,7 +767,7 @@ function openOrderIntakeEditor(edit=false){
    feedback.textContent=message.includes('ORDER_INTAKE_REVISION_CONFLICT')?'This order changed elsewhere. Close, refresh and reopen it before editing again.':message;
    throw error;
   }
- },{submitLabel:edit?'Save changes':'Create order',successMessage:''});
+ },{submitLabel:edit?'Update Purchase Order':'Create order',successMessage:''});
  view=modal;view.dataset.oiEditor='true';
  view.querySelector('.modal')?.classList.add('oi-editor-modal');
  const form=view.querySelector('form');
@@ -929,7 +929,7 @@ function openOrderIntakeConfirmation(){
   const url=URL.createObjectURL(prepared.blob);
   const link=document.createElement('a');link.href=url;link.download=engine.confirmationFilename(doc);document.body.append(link);link.click();link.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
- },{submitLabel:'Generate and download PDF',successMessage:'Confirmation PDF generated; audit receipt verified.'});
+ },{submitLabel:'Generate PDF',successMessage:'Confirmation PDF generated; audit receipt verified.'});
  view=modal;view.dataset.oiEditor='true';view.querySelector('.modal')?.classList.add('oi-editor-modal');
  bindConfirmationForm(view.querySelector('form'),row);
 }
@@ -15918,7 +15918,9 @@ root.addEventListener('change',event=>{
 root.addEventListener('submit',event=>{
  if(event.target.id==='oi-filter-form'&&state.view==='order-intake'&&orderIntakeRoute){
   event.preventDefault();
-  const filters=Object.fromEntries(new FormData(event.target));
+  const formData=new FormData(event.target);
+  const filters=Object.fromEntries(formData);
+  filters.status=formData.getAll('status').filter(Boolean).join(',');
   for(const key of ['minAmount','maxAmount']){filters[key]=String(filters[key]||'').trim();if(filters[key]&&!decimalParts(filters[key])){toast('Enter a valid decimal amount.',true);return;}}
   if(filters.minAmount&&filters.maxAmount&&compareOrderDecimals(filters.minAmount,filters.maxAmount)>0){toast('Minimum amount cannot exceed maximum amount.',true);return;}
   if(filters.from&&filters.to&&filters.from>filters.to){toast('Select a valid received date range.',true);return;}
