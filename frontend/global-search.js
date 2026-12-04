@@ -3,6 +3,7 @@
  * continues through the existing hash router; no writes or persisted history.
  */
 import {BOARD_MODULES} from './board/services/manifest.js';
+import {createLucideIconElement} from './lucide-icon-system.js?v=cp-crm-icon-01';
 
 export const GLOBAL_SEARCH_MIN_QUERY=2;
 export const GLOBAL_SEARCH_MAX_QUERY=160;
@@ -180,12 +181,12 @@ export function startGlobalSearch({root=globalThis.document?.body,
  description.textContent='Find applications, boards, records and workspace content.';
  headingCopy.append(title,description);
  const closeButton=doc.createElement('button');closeButton.type='button';
- closeButton.className='aps-global-search-close';closeButton.textContent='×';
+ closeButton.className='aps-global-search-close';closeButton.append(createLucideIconElement('x',doc,{size:17}));
  closeButton.setAttribute('aria-label','Close search');closeButton.setAttribute('data-global-search-focusable','true');
  heading.append(headingCopy,closeButton);
  const inputWrap=doc.createElement('div');inputWrap.className='aps-global-search-input-wrap';
  const searchGlyph=doc.createElement('span');searchGlyph.className='aps-global-search-glyph';
- searchGlyph.setAttribute('aria-hidden','true');searchGlyph.textContent='⌕';
+ searchGlyph.setAttribute('aria-hidden','true');searchGlyph.append(createLucideIconElement('search',doc,{size:18}));
  const input=doc.createElement('input');input.type='text';input.className='aps-global-search-input';
  input.placeholder='Search applications, boards and records…';input.autocomplete='off';
  input.spellcheck=false;input.maxLength=GLOBAL_SEARCH_MAX_QUERY;
@@ -234,8 +235,9 @@ export function startGlobalSearch({root=globalThis.document?.body,
    option.setAttribute('role','option');option.setAttribute('aria-selected','false');
    option.dataset.resultIndex=String(index);
    const icon=doc.createElement('span');icon.className='aps-global-search-option-icon';
-   icon.setAttribute('aria-hidden','true');icon.textContent=
-    item.type==='record'||item.type==='native-record'?'▤':item.type==='board'?'▦':item.type==='module'?'◈':'↗';
+   icon.setAttribute('aria-hidden','true');icon.append(createLucideIconElement(
+    item.type==='record'||item.type==='native-record'?'file-text':item.type==='board'?'columns-3':item.type==='module'?'layout-grid':'arrow-up-right',
+    doc,{size:16}));
    const copy=doc.createElement('span');copy.className='aps-global-search-option-copy';
    const label=doc.createElement('strong');label.className='aps-global-search-option-title';label.textContent=item.title;
    const meta=doc.createElement('span');meta.className='aps-global-search-option-subtitle';meta.textContent=item.subtitle;

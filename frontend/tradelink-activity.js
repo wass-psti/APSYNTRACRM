@@ -3,6 +3,7 @@
  * they need a separate authorized domain API and must never be inferred from board events.
  */
 import {normalizeBoardActivity} from './board/presentation/activity-ui.js';
+import {lucideIconMarkup} from './lucide-icon-system.js?v=cp-crm-icon-01';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const TRADELINK_ACTIVITY_LIMIT=100;
 const tradeLinkActivityTimeFormatter=new Intl.DateTimeFormat('en-PH',{
@@ -49,7 +50,7 @@ export function renderTradeLinkActivity({events=null,busy=false,error=''}={}){
    '<div class="tl-activity-heading-tools">'+
     '<span class="tl-activity-source-badge"><span aria-hidden="true"></span>Signed audit feed</span>'+
     '<button type="button" class="secondary" data-action="tradelink-activity-refresh"'+
-     (busy?' disabled':'')+'><span aria-hidden="true">↻</span>Refresh activity</button>'+
+     (busy?' disabled':'')+'>'+lucideIconMarkup('refresh-cw',{size:16})+'Refresh activity</button>'+
    '</div></div>'+
   '<p class="tl-activity-intro muted">These are authoritative events for the current TradeLink application, not the source application’s document-comment or notification feed.</p>'+
   '<div class="tl-activity-feed-heading"><div><h3>Latest events</h3>'+
@@ -58,7 +59,7 @@ export function renderTradeLinkActivity({events=null,busy=false,error=''}={}){
   (busy?'<p class="tl-activity-state tl-activity-loading" role="status" aria-live="polite">Loading authorized application activity…</p>':'')+
   (error?'<p class="tl-activity-state tl-activity-error" role="alert">'+esc(error)+'</p>':'')+
   (!busy&&!error&&rows.length===0?
-   '<div class="tl-activity-state tl-activity-empty" role="status"><span class="tl-activity-empty-icon" aria-hidden="true">↗</span>'+
+   '<div class="tl-activity-state tl-activity-empty" role="status"><span class="tl-activity-empty-icon" aria-hidden="true">'+lucideIconMarkup('arrow-up-right',{size:20})+'</span>'+
     '<div><strong>No events to display</strong><p>No authorized application events were returned.</p></div></div>':'')+
   (!error&&rows.length?
    '<ol class="tl-activity-list tl-activity-timeline" aria-label="Latest TradeLink application events">'+timeline+'</ol>':'')+

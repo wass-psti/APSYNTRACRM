@@ -1,3 +1,5 @@
+import {lucideIconMarkup} from './lucide-icon-system.js?v=cp-crm-icon-01';
+
 /** Material Request Hub — signed board-item detail tabs.
  * Activities are sourced only from a bounded signed board audit response
  * and strictly filtered by the persisted item ID. Never project event payload,
@@ -31,16 +33,16 @@ export function renderMaterialSourcingPublicOverview(row,{groupTitle='Main group
    '</dd>'+control+'</div>';
  };
  const section=(title,icon,fields)=>
-  '<section class="mrh-detail-section"><h3><span aria-hidden="true">'+icon+'</span>'+title+'</h3>'+
+  '<section class="mrh-detail-section"><h3>'+lucideIconMarkup(icon,{size:18})+title+'</h3>'+
   '<dl class="mrh-detail-field-grid">'+fields+'</dl></section>';
  return '<div class="mrh-detail-public" aria-label="Public Material Sourcing fields">'+
-  section('Identification','◇',
+  section('Identification','package',
    field('Part number',safe.partNumber,{key:'partNumber'})+field('Source type',safe.source,{badge:true,key:'source'})+
    field('RFQ Ref No',safe.rfq,{wide:true,key:'rfq'})+
    field('Material description',safe.description,{wide:true,key:'description'})+
    field('Brand',safe.brand,{key:'brand'})+field('Quantity',safe.quantity,{key:'quantity',type:'number'})+
    field('Created',safe.created))+
-  section('Supplier & Schedule','▧',
+  section('Supplier & Schedule','calendar-days',
    field('Date required',safe.due,{key:'due',type:'date'})+field('Leadtime (weeks)',safe.lead,{key:'lead',type:'number'})+
    field('Board group',groupTitle,{wide:true}))+
   '</div>';
@@ -79,12 +81,12 @@ export function renderMaterialSourcingUnavailableDetails({reason='unavailable'}=
  const field=(label)=>'<div class="mrh-detail-field mrh-detail-restricted-field">'+
   '<dt>'+escape(label)+'</dt><dd><span class="mrh-detail-value-unavailable">'+placeholder+'</span></dd></div>';
  const section=(title,icon,labels)=>'<section class="mrh-detail-section mrh-detail-unavailable-section">'+
-  '<h3><span aria-hidden="true">'+icon+'</span>'+escape(title)+'</h3>'+
+  '<h3>'+lucideIconMarkup(icon,{size:18})+escape(title)+'</h3>'+
   '<dl class="mrh-detail-field-grid">'+labels.map(field).join('')+'</dl></section>';
  return '<div class="mrh-detail-unavailable" aria-label="Additional material information">'+
-  section('Pricing & Cost','₱',['Buying price','Currency','Shipping cost','Shipping currency'])+
-  section('Calculated Totals','▤',['Total buying','Landed cost'])+
-  section('Logistics','▧',['Vendor details'])+
+  section('Pricing & Cost','wallet',['Buying price','Currency','Shipping cost','Shipping currency'])+
+  section('Calculated Totals','chart-no-axes-column-increasing',['Total buying','Landed cost'])+
+  section('Logistics','truck',['Vendor details'])+
   '<p class="mrh-detail-availability-note" role="status">'+
   (state==='restricted'?'Additional commercial fields are restricted for this session. Public material details remain visible above.':
    state==='retry'?'Additional details could not be loaded. Refresh the item to retry; saved values have not been changed.':
