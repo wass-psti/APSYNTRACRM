@@ -1,5 +1,5 @@
 // Demand-load the DDA screen only after the host enters its native route.
-export function createDdaHostSync({load=()=>import('./apps/DailyDepartmentActivity/activity-runtime.js?v=cp-dda-ui-05-20261126')}={}){
+export function createDdaHostSync({load=()=>import('./apps/DailyDepartmentActivity/activity-runtime.js?v=cp-dda-ui-06-20261204')}={}){
   let active=null,module=null,pending=null;
   function dispose(){
     const previous=active;
@@ -17,7 +17,7 @@ export function createDdaHostSync({load=()=>import('./apps/DailyDepartmentActivi
     dispose();
     const current={container,userId,workspaceId,auth,api,mounted:null,ready:null};
     active=current;
-    container.textContent='Loading Daily Department Activity…';
+    container.textContent='Loading Task Traceability…';
     if(!module&&!pending){
       pending=Promise.resolve().then(load).then(value=>{
         if(typeof value?.mountActivityRuntime!=='function')throw Error('DDA feature unavailable');
@@ -35,7 +35,7 @@ export function createDdaHostSync({load=()=>import('./apps/DailyDepartmentActivi
       if(!stillCurrent())return false;
       current.mounted?.dispose();
       active=null;
-      container.textContent='Daily Department Activity could not load. Reopen the application to retry.';
+      container.textContent='Task Traceability could not load. Reopen the application to retry.';
       return false;
     });
     return current.ready;

@@ -93,7 +93,7 @@ try {
    {key:'tool-traceability',href:'#/tool-traceability',label:'Tool Traceability'},
    {key:'employee-evaluation',href:'#/employee-evaluation',label:'Employee Evaluation'},
    {key:'material-sourcing',href:'#/material-sourcing',label:'Material Sourcing'},
-   {key:'daily-department-activity',href:'#/daily-department-activity',label:'Daily Department Activity'},
+   {key:'daily-department-activity',href:'#/daily-department-activity',label:'Task Traceability'},
    {key:'user-role-management',href:'#/user-role-management',label:'Teams'},
    {key:'settings',href:'#/settings',label:'Settings'}
   ];
