@@ -4,9 +4,12 @@ import {LUCIDE_ICON_NAMES,lucideNodes,lucideMarkup} from '../lucide-icons.js';
 import {oiIcon,ORDER_INTAKE_ICON_NAMES} from '../order-intake-icons.js';
 import {lucideIconNodes} from '../action-menu-experience.js';
 
-test('shared pinned registry preserves all 30 Order Intake icons and renderer contracts',()=>{
- assert.equal(LUCIDE_ICON_NAMES.length,30);
- assert.deepEqual(ORDER_INTAKE_ICON_NAMES,LUCIDE_ICON_NAMES);
+test('shared pinned registry preserves the 30 Order Intake icons and adds canonical sidebar icons',()=>{
+ assert.equal(ORDER_INTAKE_ICON_NAMES.length,30);
+ assert.deepEqual(LUCIDE_ICON_NAMES.slice(0,ORDER_INTAKE_ICON_NAMES.length),ORDER_INTAKE_ICON_NAMES);
+ for(const name of ['ticket','clock','fuel','link','map-pin','message-square','headset','wrench','compass','building-2','package-search','messages-square','clipboard-check','briefcase','star','arrow-left','house','shield-check','circle-check','list','log-out','settings','chart-no-axes-column','book-open']){
+  assert.ok(LUCIDE_ICON_NAMES.includes(name),name);
+ }
  for(const name of LUCIDE_ICON_NAMES){
   assert.ok(lucideNodes(name).length>0,name);
   assert.ok(oiIcon(name).endsWith(lucideMarkup(name)+'</svg>'),name);

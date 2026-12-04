@@ -13,19 +13,24 @@ import {
   WORK_MANAGEMENT_WORKSPACE_ID,
 } from "./workspace-identity.js";
 
-const APPLICATION_ICONS = Object.freeze({
+export const APPLICATION_ICONS = Object.freeze({
   "fm1-ticketing": "ticket",
   timetracker: "clock",
-  fueltrans: "fueltrans",
-  orders: "orders",
-  frt: "finance",
-  fueltrack: "fueltrack",
-  tradelink: "tradelink",
-  "paseo-de-lomboy": "paseo",
-  talkbox: "talkbox",
-  intracom: "talkbox",
-  materials: "materials",
-  "daily-department-activity": "orders",
+  fueltrans: "headset",
+  orders: "clipboard-list",
+  frt: "wallet",
+  fueltrack: "fuel",
+  tradelink: "link",
+  "paseo-de-lomboy": "map-pin",
+  talkbox: "message-square",
+  intracom: "messages-square",
+  materials: "package-search",
+  "daily-department-activity": "list-checks",
+  tools: "wrench",
+  toolbox: "wrench",
+  evaluation: "clipboard-check",
+  charter: "compass",
+  aims: "building-2",
 });
 
 function routeParts(hash) {
@@ -140,11 +145,14 @@ export function workspaceApplicationsForNavigation(workspaceId, boards = [], {ma
         application.routeKind === "board"
           ? `recent:${application.boardId}`
           : String(application.route).replace(/^#\/?/, "").split("/")[0];
+      if (!APPLICATION_ICONS[application.id]) {
+        throw new Error(`Missing Lucide icon mapping for ${application.id}.`);
+      }
       return Object.freeze({
         ...application,
         href,
         navigationKey,
-        icon: APPLICATION_ICONS[application.id] || "boards",
+        icon: APPLICATION_ICONS[application.id],
       });
     }),
   );

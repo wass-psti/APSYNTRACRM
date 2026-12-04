@@ -39,7 +39,8 @@ test('six existing 24x24 UI icon families maintain square proportions after resp
   assert.ok(markup.includes('viewBox="0 0 24 24"'),label+' geometry');
   assert.ok(markup.includes('aria-hidden="true"'),label+' accessible decoration');
   assert.ok(markup.includes('focusable="false"'),label+' focus');
-  assert.match(markup,new RegExp('class="'+klass+'"'),label+' class');
+  if(label==='Sidebar')assert.match(markup,/class="sidebar-svg-icon lucide lucide-columns-3"/,label+' canonical Lucide class');
+  else assert.match(markup,new RegExp('class="'+klass+'"'),label+' class');
   assert.ok(index.includes('frontend/apsyntra-styles.bundle.css')&&
    manifest.includes('frontend/'+path.split('/').at(-1)),label+' stylesheet bundled');
   assert.ok(smoke.includes(path),label+' deployment integrity');

@@ -6,7 +6,7 @@
  */
 import {loadPinnedFloatingUI} from './select-experience.js';
 import {showForegroundPopover} from './foreground-overlay.js';
-import {lucideNodes} from './lucide-icons.js';
+import {lucideNodes} from './lucide-icons.js?v=cp-crm-icon-01d-20261204';
 
 export const ACTION_MENU_SELECTORS=[
  '.board-card-actions','.board-group-actions','.board-actions-menu'
