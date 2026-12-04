@@ -31,7 +31,7 @@ const html=(variant)=>'<!doctype html><html><head><meta charset="UTF-8"><meta na
  '<link rel="stylesheet" href="/'+STYLE_BUNDLE+'">')+'</head><body>'+sample+'</body></html>';
 const allow=new Set([...STYLE_SOURCES,STYLE_BUNDLE,
  'frontend/action-menu-experience.js','frontend/foreground-overlay.js',
- 'frontend/select-experience.js']);
+ 'frontend/select-experience.js','frontend/lucide-icons.js']);
 const menuHtml=`<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body>
