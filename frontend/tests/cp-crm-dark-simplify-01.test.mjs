@@ -55,8 +55,9 @@ test("solid icons exist for every existing nav/dashboard symbol without replacin
     "chevron",
   ]) {
     const svg = sidebarIcon(symbol);
-    assert.match(svg, /class="icon-outline"/);
-    assert.match(svg, /class="icon-solid" fill="currentColor" stroke="none"/);
+    assert.match(svg, /class="sidebar-svg-icon lucide lucide-/);
+    assert.match(svg, /data-lucide-icon=/);
+    assert.doesNotMatch(svg, /icon-outline|icon-solid/);
   }
 });
 test("dark-only flat design keeps focus, essentials grid, and state semantics", () => {
