@@ -3,9 +3,9 @@ import { WORK_MANAGEMENT_WORKSPACE_ID } from "./workspace-identity.js";
 
 export const INTRACOM_NATIVE_ENABLED = false;
 
-const REACT_STYLESHEET_VERSION = "cp-intracom-ui-02a-20261203";
-const REACT_BUNDLE_VERSION = "cp-intracom-ui-02a-20261203";
-const DEMO_RENDERER_VERSION = "cp-intracom-ui-02a-20261203";
+const REACT_STYLESHEET_VERSION = "cp-intracom-ui-03a-20261204";
+const REACT_BUNDLE_VERSION = "cp-intracom-ui-03a-20261204";
+
 
 async function loadReactStylesheet(container) {
   const doc = container.ownerDocument;
@@ -126,7 +126,7 @@ export function createIntracomHostSync({
   load = () =>
     native
       ? import("./apps/Intracom/native-portal.js")
-      : import("./apps/Intracom/portal.js?v=" + DEMO_RENDERER_VERSION),
+      : Promise.resolve(null),
   mount = mountReactHost,
 } = {}) {
   let active = null;
