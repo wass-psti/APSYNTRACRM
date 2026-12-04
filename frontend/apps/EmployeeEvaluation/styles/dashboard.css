@@ -70,3 +70,58 @@ html[data-aps-monday-theme="dark"] .ee-app [data-ee-period][data-window="Closed"
 .ee-analytics-bar{display:grid;grid-template-columns:minmax(100px,1fr) minmax(90px,2fr) minmax(45px,auto);align-items:center;gap:10px;min-width:0;font-size:.86rem}.ee-analytics-bar meter{width:100%;min-width:0}.ee-analytics-bar span{overflow-wrap:anywhere}.ee-analytics-bar strong{text-align:right;font-variant-numeric:tabular-nums}.ee-app [data-ee-analytics-results]{display:grid;gap:10px;min-width:0}@media(max-width:480px){.ee-analytics-bar{grid-template-columns:minmax(0,1fr) minmax(60px,1fr)}.ee-analytics-bar strong{grid-column:1/-1;text-align:left}}
 
 .ee-analytics-donut{width:132px;height:132px;max-width:100%;justify-self:center;margin:4px 0 8px}
+
+/* CP-SHELL-05 — Employee Evaluation in the TimeTracker reference style inside the
+   CRM shell (tokens from application-ui-refinement.css): full width, centred
+   Montserrat title, view tab strip, white 14px cards and purple accents. */
+#app#app .aps-app-reference .ee-app {
+  --ee-bg: var(--ref-surface); --ee-card: var(--ref-surface); --ee-line: var(--ref-line);
+  --ee-text: var(--ref-ink); --ee-muted: var(--ref-muted);
+  max-width: none; width: 100%; padding: 0; background: transparent; color: var(--ref-ink);
+}
+#app#app .aps-app-reference .ee-app .ee-header {
+  flex-direction: column; justify-content: center; text-align: center; gap: 12px; margin: 0 0 12px; padding: 14px 0 4px;
+}
+#app#app .aps-app-reference .ee-app .ee-header h1 {
+  color: var(--ref-title); font-family: var(--aps-font-heading) !important; font-size: clamp(26px, 3.2vw, 38px);
+  font-weight: 600; letter-spacing: -.02em; line-height: 1.2;
+}
+#app#app .aps-app-reference .ee-app .ee-header p { margin-top: 6px; font-size: 15px; }
+#app#app .aps-app-reference .ee-app .ee-header .ee-editor-actions { justify-content: center; }
+#app#app .aps-app-reference .ee-app > p { text-align: center; font-size: 13px; }
+/* View tabs. */
+#app#app .aps-app-reference .ee-app nav[data-ee-tabs] {
+  display: flex; flex-wrap: wrap; gap: 4px; margin: 12px 0; padding: 6px;
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface);
+}
+#app#app .aps-app-reference .ee-app nav[data-ee-tabs][hidden] { display: none !important; }
+#app#app .aps-app-reference .ee-app nav[data-ee-tabs] button {
+  min-height: 38px; padding: 0 16px; border: 0; border-radius: var(--ref-control); background: transparent;
+  color: var(--ref-muted); font-size: 13.5px; font-weight: 600;
+}
+#app#app .aps-app-reference .ee-app nav[data-ee-tabs] button:hover { background: var(--ref-hover); color: var(--ref-ink); }
+#app#app .aps-app-reference .ee-app nav[data-ee-tabs] button[aria-pressed="true"] { background: var(--ref-selected); color: var(--ref-accent); }
+/* Controls. */
+#app#app .aps-app-reference .ee-app :is(button, input, select) { border-color: var(--ref-line); border-radius: var(--ref-control); }
+#app#app .aps-app-reference .ee-app button { font-weight: 600; }
+#app#app .aps-app-reference .ee-app button:hover:not(:disabled) { background: var(--ref-hover); }
+#app#app .aps-app-reference .ee-app :is(button[type="submit"], button.ee-primary, button[data-ee-add]) {
+  border-color: var(--ref-accent); background: var(--ref-accent); color: var(--ref-accent-ink);
+}
+#app#app .aps-app-reference .ee-app :is(input, select):focus { border-color: var(--ref-accent); box-shadow: 0 0 0 3px var(--ref-selected); outline: none; }
+#app#app .aps-app-reference .ee-app :is(button, input, select, summary, a):focus-visible { outline: 2px solid var(--ref-accent); outline-offset: 2px; }
+/* Cards and KPI tiles. */
+#app#app .aps-app-reference .ee-app :is(.ee-panel, .ee-card, .ee-metric, .ee-filters) {
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: var(--ref-shadow);
+}
+#app#app .aps-app-reference .ee-app .ee-filters { padding: 14px 16px; }
+#app#app .aps-app-reference .ee-app .ee-metric { position: relative; overflow: hidden; padding: 16px 18px 16px 20px; }
+#app#app .aps-app-reference .ee-app .ee-metric::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--ref-accent); }
+#app#app .aps-app-reference .ee-app .ee-metric:nth-child(2)::before { background: var(--ref-good); }
+#app#app .aps-app-reference .ee-app .ee-metric:nth-child(3)::before { background: var(--ref-info); }
+#app#app .aps-app-reference .ee-app .ee-metric:nth-child(4)::before { background: var(--ref-warn); }
+#app#app .aps-app-reference .ee-app .ee-metric span { color: var(--ref-muted); font-size: 13px; }
+#app#app .aps-app-reference .ee-app .ee-metric strong { color: var(--ref-ink); font-size: clamp(22px, 2.2vw, 28px); }
+#app#app .aps-app-reference .ee-app .ee-panel h2 { color: var(--ref-ink); font-size: 17px; font-weight: 600; }
+#app#app .aps-app-reference .ee-app .ee-card:hover { border-color: var(--ref-line-strong); }
+#app#app .aps-app-reference .ee-app .ee-avatar { background: var(--ref-selected); color: var(--ref-accent); }

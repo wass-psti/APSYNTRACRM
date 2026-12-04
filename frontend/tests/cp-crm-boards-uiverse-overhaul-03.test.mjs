@@ -40,6 +40,6 @@ test("the original shell sources and current navigation renderers remain active"
   assert.match(app, /function shell\(body\)\{/);
   assert.match(app, /function sidebar\(\)\{/);
   assert.match(app, /class="shell">\$\{sidebar\(\)\}<main class="main"/);
-  assert.match(app, /sidebarNav\('#\/boards','My boards'/);
+  assert.match(app, /sidebarNav\('#\/boards','Boards'/);
   assert.match(app, /sidebarNav\('#\/settings','Settings'/);
 });

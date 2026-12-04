@@ -476,3 +476,94 @@ svg.oi-icon {
 /* Keep explicitly hidden Order Intake controls hidden despite button alignment styles. */
 .oi-app :is(button,a,summary)[hidden],
 .modal-backdrop[data-oi-editor] button[hidden] { display:none !important; }
+
+/* CP-SHELL-05 — Order Intake in the TimeTracker reference style (tokens from
+   application-ui-refinement.css). Markup, hooks, data and status colours unchanged. */
+#app#app .aps-app-reference .oi-app { max-width: none; width: 100%; gap: 16px; color: var(--ref-ink); }
+/* View tabs: same pill strip as TimeTracker. */
+#app#app .aps-app-reference .oi-app .oi-tabs {
+  display: flex; flex-wrap: wrap; gap: 4px; width: 100%; padding: 6px; margin: 0;
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: none;
+}
+#app#app .aps-app-reference .oi-app .oi-tabs a {
+  min-height: 38px; padding: 0 16px; gap: 8px; border: 0; border-radius: var(--ref-control);
+  background: transparent; color: var(--ref-muted); font-size: 13.5px; font-weight: 600; box-shadow: none;
+}
+#app#app .aps-app-reference .oi-app .oi-tabs a:hover { background: var(--ref-hover); color: var(--ref-ink); }
+#app#app .aps-app-reference .oi-app .oi-tabs a[aria-current="page"] { background: var(--ref-selected); color: var(--ref-accent); }
+/* Header: centred Montserrat title; actions centred beneath. */
+#app#app .aps-app-reference .oi-app .oi-header {
+  display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 14px 0 4px;
+  border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ref-ink); text-align: center;
+}
+#app#app .aps-app-reference .oi-app .oi-header::before,
+#app#app .aps-app-reference .oi-app .oi-header::after { content: none; }
+#app#app .aps-app-reference .oi-app .oi-brand { flex-direction: column; align-items: center; gap: 6px; }
+#app#app .aps-app-reference .oi-app .oi-brand-icon { display: none; }
+#app#app .aps-app-reference .oi-app .oi-header h1 {
+  margin: 0; color: var(--ref-title); font-family: var(--aps-font-heading) !important;
+  font-size: clamp(26px, 3.2vw, 38px); font-weight: 600; letter-spacing: -.02em; line-height: 1.2;
+}
+#app#app .aps-app-reference .oi-app .oi-header p { margin: 4px 0 0; color: var(--ref-muted); font-size: 15px; }
+#app#app .aps-app-reference .oi-app .oi-header-actions { justify-content: center; gap: 10px; flex-wrap: wrap; }
+/* Buttons and fields. */
+#app#app .aps-app-reference .oi-app button.primary,
+#app#app .aps-app-reference .oi-drawer button.primary {
+  min-height: var(--ref-control-h); padding: 0 18px; border: 1px solid var(--ref-accent); border-radius: var(--ref-control);
+  background: var(--ref-accent); color: var(--ref-accent-ink); font-weight: 600; box-shadow: none;
+}
+#app#app .aps-app-reference .oi-app button.primary:hover:not(:disabled) { background: var(--ref-accent-hover); border-color: var(--ref-accent-hover); }
+#app#app .aps-app-reference .oi-app button.secondary,
+#app#app .aps-app-reference .oi-drawer button.secondary {
+  min-height: var(--ref-control-h); padding: 0 14px; border: 1px solid var(--ref-line); border-radius: var(--ref-control);
+  background: var(--ref-surface); color: var(--ref-ink); font-weight: 600; box-shadow: none;
+}
+#app#app .aps-app-reference .oi-app button.secondary:hover:not(:disabled) { background: var(--ref-hover); }
+#app#app .aps-app-reference .oi-app :is(.oi-filter-form, .oi-view-filters > form) {
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: none;
+}
+#app#app .aps-app-reference .oi-app :is(.oi-filter-field label, .oi-filter-form label) {
+  color: var(--ref-muted); font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none;
+}
+#app#app .aps-app-reference .oi-app :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  min-height: var(--ref-control-h); border: 1px solid var(--ref-line); border-radius: var(--ref-control);
+  background: var(--ref-surface); color: var(--ref-ink); box-shadow: none;
+}
+#app#app .aps-app-reference .oi-app .oi-reset-filters { color: var(--ref-accent); }
+#app#app .aps-app-reference .oi-app .oi-count { color: var(--ref-muted); }
+/* KPI cards: white, indicator stripe on the left. */
+#app#app .aps-app-reference .oi-app .oi-metrics { gap: 14px; }
+#app#app .aps-app-reference .oi-app .oi-metric-card {
+  position: relative; overflow: hidden; padding: 18px 20px 18px 22px; border: 1px solid var(--ref-line);
+  border-top: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: var(--ref-shadow);
+}
+#app#app .aps-app-reference .oi-app .oi-metric-card::before {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; height: auto; background: var(--ref-accent);
+}
+#app#app .aps-app-reference .oi-app .oi-metric-card:nth-child(2)::before { background: var(--ref-good); }
+#app#app .aps-app-reference .oi-app .oi-metric-card:nth-child(3)::before { background: var(--ref-warn); }
+#app#app .aps-app-reference .oi-app .oi-metric-card:nth-child(4)::before { background: var(--ref-info); }
+#app#app .aps-app-reference .oi-app .oi-metric-card span:first-child {
+  color: var(--ref-muted); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none;
+}
+#app#app .aps-app-reference .oi-app .oi-metric-card strong { color: var(--ref-ink); }
+#app#app .aps-app-reference .oi-app .oi-metric-icon { background: var(--ref-selected); color: var(--ref-accent); border-radius: 10px; }
+/* Panels, tables and workflow lanes. */
+#app#app .aps-app-reference .oi-app :is(.oi-panel, .oi-orders-card, .oi-workflow-lane) {
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: var(--ref-shadow);
+}
+#app#app .aps-app-reference .oi-app :is(.oi-panel h2, .oi-panel h3, .oi-orders-card h2, .oi-section-heading h2, .oi-section-heading h3) {
+  color: var(--ref-ink); font-size: 17px; font-weight: 600; letter-spacing: -.01em;
+}
+#app#app .aps-app-reference .oi-app .oi-eyebrow { display: none; }
+#app#app .aps-app-reference .oi-app :is(.oi-orders-table, .oi-finance-table) th {
+  background: var(--ref-sunken); color: var(--ref-muted); font-size: 12.5px; font-weight: 600;
+  letter-spacing: 0; text-transform: none; border-color: var(--ref-line);
+}
+#app#app .aps-app-reference .oi-app :is(.oi-orders-table, .oi-finance-table) td { border-color: var(--ref-line); color: var(--ref-ink); }
+#app#app .aps-app-reference .oi-app .oi-orders-table tbody tr:hover td { background: var(--ref-hover); }
+#app#app .aps-app-reference .oi-app :is(a.oi-view-all, .oi-section-heading a, .oi-orders-card-heading a) { color: var(--ref-accent); }
+#app#app .aps-app-reference .oi-app .oi-workflow-card { border: 1px solid var(--ref-line); border-radius: 12px; background: var(--ref-surface); box-shadow: none; }
+#app#app .aps-app-reference .oi-app .oi-workflow-card:hover { border-color: var(--ref-line-strong); }
+#app#app .aps-app-reference :is(.oi-app, .oi-drawer) :is(button, a, input, select, textarea):focus-visible { outline: 2px solid var(--ref-accent); outline-offset: 2px; }
+#app#app .aps-app-reference .oi-drawer { background: var(--ref-surface); color: var(--ref-ink); border-color: var(--ref-line); }

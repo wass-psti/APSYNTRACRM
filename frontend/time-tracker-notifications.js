@@ -55,16 +55,34 @@ export function renderTimeTrackerNotifications(model,now=new Date()){
   return '<div class="tt-notify-summary">'+summary+'</div>'+
    '<div class="aps-monday-notification-empty tt-notify-empty"><h3>You’re all caught up</h3>'+
    '<p>No overtime'+(model.leaveEnabled?' or leave':'')+' requests are waiting for approval.</p></div>';
- return '<div class="tt-notify-summary">'+summary+'</div><ul class="tt-notify-list" role="list">'+
-  model.items.map(item=>{
+ // CP-SHELL-05: grouped like an inbox (Today / Last 7 days / Earlier) with an initials
+ // avatar, a colour per request type and a "Needs review" marker. Every item is a
+ // pending approval, so the marker is real state, not a simulated unread flag.
+ const groups=[['today','Today'],['week','Last 7 days'],['earlier','Earlier']];
+ const bucket=item=>{
+  const ms=now.getTime()-Date.parse(item.at);
+  const startOfToday=new Date(now);startOfToday.setHours(0,0,0,0);
+  return Date.parse(item.at)>=startOfToday.getTime()?'today':ms<7*86400000?'week':'earlier';
+ };
+ const initials=name=>String(name).replace(/\(.*?\)/g,'').trim().split(/\s+/).filter(Boolean)
+  .slice(0,2).map(part=>part[0]).join('').toUpperCase()||'?';
+ const row=item=>{
    const title=item.kind==='ot'?
     'Overtime request · '+(minutesLabel(item.minutes)||'—'):
     'Leave request'+(item.days?' · '+item.days+' day'+(item.days===1?'':'s'):'');
    const when=item.kind==='leave'&&item.endDate&&item.endDate!==item.date?
     fmtDay(item.date)+' – '+fmtDay(item.endDate):fmtDay(item.date);
-   return '<li><button type="button" class="tt-notify-item tt-notify-'+item.kind+'" data-tt-notification-view="'+item.view+'" data-tt-notification-id="'+esc(item.id)+'">'+
-    '<span class="tt-notify-icon" aria-hidden="true">'+(item.kind==='ot'?'◷':'✈')+'</span>'+
-    '<span class="tt-notify-text"><strong>'+esc(item.name)+'</strong><span>'+esc(title)+(when?' · '+esc(when):'')+'</span></span>'+
-    '<time datetime="'+esc(item.at)+'">'+esc(ago(item.at,now))+'</time></button></li>';
-  }).join('')+'</ul>';
+   const text=(item.name+' '+title+' '+when).toLowerCase();
+   return '<li data-notify-text="'+esc(text)+'"><button type="button" class="tt-notify-item tt-notify-'+item.kind+'" data-tt-notification-view="'+item.view+'" data-tt-notification-id="'+esc(item.id)+'">'+
+    '<span class="tt-notify-avatar" aria-hidden="true">'+esc(initials(item.name))+'<span class="tt-notify-icon">'+(item.kind==='ot'?'◷':'✈')+'</span></span>'+
+    '<span class="tt-notify-text"><strong>'+esc(item.name)+'</strong><span>'+esc(title)+(when?' · '+esc(when):'')+'</span>'+
+    '<span class="tt-notify-source">TimeTracker · '+(item.kind==='ot'?'Overtime':'Leave Manager')+'</span></span>'+
+    '<span class="tt-notify-meta"><time datetime="'+esc(item.at)+'">'+esc(ago(item.at,now))+'</time>'+
+    '<span class="tt-notify-pending"><span class="sr-only">Needs review</span></span></span></button></li>';
+ };
+ return '<div class="tt-notify-summary">'+summary+'</div>'+groups.map(([key,label])=>{
+  const items=model.items.filter(item=>bucket(item)===key);
+  return items.length?'<section class="tt-notify-group" aria-label="'+label+'"><h3 class="tt-notify-group-title">'+label+'</h3>'+
+   '<ul class="tt-notify-list" role="list">'+items.map(row).join('')+'</ul></section>':'';
+ }).join('');
 }

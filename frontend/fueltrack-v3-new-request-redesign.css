@@ -85,3 +85,162 @@ html[data-aps-monday-theme="dark"] #app .ft3-new-boundary{border-color:#4b7168;b
 html[data-aps-monday-theme="dark"] #app .ft3-receipt-action,html[data-aps-monday-theme="dark"] #app .ft3-new-retry{border-color:#42665f;background:#24443e;color:#c8eee3}
 html[data-aps-monday-theme="dark"] #app .ft3-new-submit:disabled{border-color:#49635f;background:#49635f;color:#d4e3df}
 @media(prefers-reduced-motion:reduce){#app .ft3-new-request *{scroll-behavior:auto;transition:none!important}#app .ft3-new-submit:not(:disabled):hover{transform:none}}
+
+/* CP-SHELL-05 — FuelTrack+ in the TimeTracker reference style (tokens from
+   application-ui-refinement.css): full width, tab strip first, centred
+   Montserrat title, light hero with white KPI cards, purple accents.
+   Pipeline and request-status colours stay as indicators. Markup unchanged. */
+#app#app .aps-app-reference .ft3-app {
+  display: flex; flex-direction: column; gap: 14px; max-width: none; width: 100%; margin: 0;
+  border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; color: var(--ref-ink); font-size: 13.5px;
+}
+#app#app .aps-app-reference .ft3-app > .ft3-app-tabs { order: 1; }
+#app#app .aps-app-reference .ft3-app > .ft3-app-header { order: 2; }
+#app#app .aps-app-reference .ft3-app > .ft3-preflight { order: 3; }
+#app#app .aps-app-reference .ft3-app > .ft3-app-body { order: 4; }
+#app#app .aps-app-reference .ft3-app .ft3-app-tabs {
+  display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; margin: 0;
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: none;
+}
+#app#app .aps-app-reference .ft3-app .ft3-app-tab {
+  min-height: 38px; padding: 0 16px; gap: 8px; border: 0; border-radius: var(--ref-control);
+  background: transparent; color: var(--ref-muted); font-size: 13.5px; font-weight: 600;
+}
+#app#app .aps-app-reference .ft3-app .ft3-app-tab:hover { background: var(--ref-hover); color: var(--ref-ink); }
+#app#app .aps-app-reference .ft3-app .ft3-app-tab.is-active { background: var(--ref-selected); color: var(--ref-accent); border: 0; }
+#app#app .aps-app-reference .ft3-app .ft3-app-header {
+  display: grid; justify-items: center; gap: 10px; padding: 10px 0 0; border: 0; background: none; text-align: center;
+}
+#app#app .aps-app-reference .ft3-app .ft3-app-logo { display: none; }
+#app#app .aps-app-reference .ft3-app .ft3-app-brand > div { display: grid; justify-items: center; gap: 6px; }
+#app#app .aps-app-reference .ft3-app .ft3-app-brand strong {
+  color: var(--ref-title); font-family: var(--aps-font-heading) !important; font-size: clamp(26px, 3.2vw, 38px);
+  font-weight: 600; letter-spacing: -.02em; line-height: 1.2;
+}
+#app#app .aps-app-reference .ft3-app .ft3-app-brand small { color: var(--ref-muted); font-size: 15px; letter-spacing: 0; text-transform: none; }
+#app#app .aps-app-reference .ft3-app .ft3-app-identity { justify-content: center; color: var(--ref-muted); }
+#app#app .aps-app-reference .ft3-app .ft3-app-mode { border: 1px solid var(--ref-good-bg); background: var(--ref-good-bg); color: var(--ref-good); }
+#app#app .aps-app-reference .ft3-app .ft3-preflight { justify-content: center; padding: 0; border: 0; background: none; }
+#app#app .aps-app-reference .ft3-app .ft3-app-body { padding: 0; background: transparent; }
+/* Buttons and fields across FuelTrack views. */
+#app#app .aps-app-reference .ft3-app :is(button, .ft3-soft-action) {
+  border-radius: var(--ref-control);
+}
+#app#app .aps-app-reference .ft3-app :is(button.primary, .ft3-refuel-primary, .ft3-primary) {
+  border-color: var(--ref-accent); background: var(--ref-accent); color: var(--ref-accent-ink);
+}
+#app#app .aps-app-reference .ft3-app :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+  border-color: var(--ref-line); border-radius: var(--ref-control); background: var(--ref-surface); color: var(--ref-ink);
+}
+#app#app .aps-app-reference .ft3-app :is(input, select, textarea):focus { border-color: var(--ref-accent); box-shadow: 0 0 0 3px var(--ref-selected); outline: none; }
+#app#app .aps-app-reference .ft3-app :is(a, button, input, select, textarea):focus-visible { outline: 2px solid var(--ref-accent); outline-offset: 2px; }
+/* Dashboard hero: light, with KPI cards. */
+#app#app .aps-app-reference .ft3-app .ft3-dashboard { gap: 16px; }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-hero {
+  padding: 20px; border: 1px solid var(--ref-line); border-radius: var(--ref-radius);
+  background: var(--ref-surface); color: var(--ref-ink); box-shadow: var(--ref-shadow);
+}
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-hero::before,
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-hero::after { content: none; }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-kicker { display: none; }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-hero h2 { margin: 0 0 4px; color: var(--ref-ink); font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-hero p { color: var(--ref-muted); }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-live { border: 1px solid var(--ref-good-bg); background: var(--ref-good-bg); color: var(--ref-good); }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-financial-card {
+  position: relative; overflow: hidden; padding: 18px 20px 18px 22px; border: 1px solid var(--ref-line);
+  border-radius: var(--ref-radius); background: var(--ref-surface); color: var(--ref-ink); box-shadow: none; backdrop-filter: none;
+}
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-financial-card::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--ref-accent); }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-financial-card + .ft3-dashboard-financial-card::before { background: var(--ref-info); }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-financial-label { color: var(--ref-muted); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-financial-value { color: var(--ref-ink); }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-financial-note { color: var(--ref-soft); }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-completion :is(p, .ft3-dashboard-progress-copy) { color: var(--ref-muted); }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-progress-copy strong { color: var(--ref-ink); }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-hero-footer { border-color: var(--ref-line); color: var(--ref-muted); }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-hero-footer :is(span) { color: var(--ref-muted); letter-spacing: 0; text-transform: none; }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-hero-footer strong { color: var(--ref-ink); }
+/* Panels and tables. */
+#app#app .aps-app-reference .ft3-app .ft3-panel {
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: var(--ref-shadow);
+}
+#app#app .aps-app-reference .ft3-app .ft3-panel-head { border-color: var(--ref-line); background: transparent; }
+#app#app .aps-app-reference .ft3-app .ft3-panel-head :is(h2, h3) { color: var(--ref-ink); font-size: 17px; font-weight: 600; }
+#app#app .aps-app-reference .ft3-app .ft3-panel-head p { color: var(--ref-muted); }
+#app#app .aps-app-reference .ft3-app .ft3-panel-head a { color: var(--ref-accent); }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-stage-grid > * { border-color: var(--ref-line); border-radius: 12px; background: var(--ref-surface); }
+#app#app .aps-app-reference .ft3-app table th {
+  background: var(--ref-sunken); color: var(--ref-muted); border-color: var(--ref-line);
+  font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none;
+}
+#app#app .aps-app-reference .ft3-app table td { border-color: var(--ref-line); color: var(--ref-ink); }
+#app#app .aps-app-reference .ft3-app table tbody tr:hover td { background: var(--ref-hover); }
+#app#app .aps-app-reference .ft3-app .ft3-app-header { grid-template-columns: minmax(0, 1fr); justify-content: center; }
+#app#app .aps-app-reference .ft3-app .ft3-app-header > * { justify-self: center; }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-progress-track { stroke: var(--ref-line); }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-progress-value { stroke: var(--ref-good); }
+#app#app .aps-app-reference .ft3-app .ft3-dashboard-progress-copy span { color: var(--ref-muted); letter-spacing: .04em; }
+#app#app .aps-app-reference .ft3-app :is(h2, h3, h4, strong) { text-shadow: none; }
+#app#app .aps-app-reference .ft3-app .ft3-preflight button {
+  min-height: 36px; padding: 0 14px; border: 1px solid var(--ref-line); background: var(--ref-surface); color: var(--ref-ink); font-weight: 600;
+}
+#app#app .aps-app-reference .ft3-app .ft3-preflight button:hover:not(:disabled) { background: var(--ref-hover); }
+/* Section heroes (analytics, requests, activity, new request, approvals, light fuels): light cards. */
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-hero, .ft3-requests-hero, .ft3-activity-hero) {
+  padding: 18px 20px; border: 1px solid var(--ref-line); border-radius: var(--ref-radius);
+  background: var(--ref-surface); color: var(--ref-ink); box-shadow: var(--ref-shadow);
+}
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-hero, .ft3-requests-hero, .ft3-activity-hero)::before,
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-hero, .ft3-requests-hero, .ft3-activity-hero)::after { content: none; }
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-kicker, .ft3-requests-kicker, .ft3-activity-eyebrow, .ft3-approval-eyebrow,
+  .ft3-new-eyebrow, .ft3-eyebrow, .ft3-light-history-eyebrow, .ft3-light-card-overline, .ft3-new-aside-kicker, .ft3-refuel-kicker) { display: none; }
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-hero, .ft3-requests-hero, .ft3-activity-hero) :is(h1, h2, h3) {
+  margin: 0 0 4px; color: var(--ref-ink); font-size: 20px; font-weight: 600; letter-spacing: -.01em;
+}
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-hero, .ft3-requests-hero, .ft3-activity-hero) p { color: var(--ref-muted); }
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-hero-actions, .ft3-requests-hero-actions, .ft3-activity-hero-meta) :is(button, a, span) {
+  border-color: var(--ref-line); background: var(--ref-surface); color: var(--ref-ink); box-shadow: none;
+}
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-hero-actions, .ft3-requests-hero-actions) [class*="verified"],
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-hero-actions, .ft3-requests-hero-actions) [class*="live"] {
+  border-color: var(--ref-good-bg); background: var(--ref-good-bg); color: var(--ref-good);
+}
+/* Filter chips and segmented controls. */
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-chip, .ft3-request-filter, .ft3-activity-filters button, .ft3-light-filters button) {
+  min-height: 34px; border: 1px solid var(--ref-line); border-radius: var(--ref-control);
+  background: var(--ref-surface); color: var(--ref-muted); font-weight: 600; box-shadow: none;
+}
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-chip, .ft3-request-filter, .ft3-activity-filters button, .ft3-light-filters button):hover { background: var(--ref-hover); color: var(--ref-ink); }
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-chip.is-active, .ft3-request-filter.is-active, .ft3-activity-filters button.is-active, .ft3-light-filters button.is-active) {
+  border-color: var(--ref-accent); background: var(--ref-selected); color: var(--ref-accent);
+}
+#app#app .aps-app-reference .ft3-app .ft3-request-filter-count { background: var(--ref-sunken); color: var(--ref-ink); }
+/* KPI cards across sections. */
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-kpi, .ft3-request-stat, .ft3-approval-metric, .ft3-light-metric, .ft3-metric) {
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: var(--ref-shadow); color: var(--ref-ink);
+}
+#app#app .aps-app-reference .ft3-app :is(.ft3-analytics-range, .ft3-analytics-metric-filter, .ft3-request-filters, .ft3-light-filters, .ft3-activity-filters) {
+  border-color: var(--ref-line); background: var(--ref-surface);
+}
+#app#app .aps-app-reference .ft3-app :is(.ft3-new-title, .ft3-approvals-heading) {
+  padding: 18px 20px; border: 1px solid var(--ref-line); border-radius: var(--ref-radius);
+  background: var(--ref-surface); color: var(--ref-ink); box-shadow: var(--ref-shadow);
+}
+#app#app .aps-app-reference .ft3-app :is(.ft3-new-title, .ft3-approvals-heading, .ft3-light-head) :is(h1, h2) {
+  margin: 0 0 4px; color: var(--ref-ink); font-size: 20px; font-weight: 600; letter-spacing: -.01em;
+}
+#app#app .aps-app-reference .ft3-app :is(.ft3-light, .ft3-activity, .ft3-new-request, .ft3-approvals) { background: transparent; border-color: var(--ref-line); }
+#app#app .aps-app-reference .ft3-app :is(.ft3-new-submit, .ft3-activity-export):not(:disabled) {
+  border-color: var(--ref-accent); background: var(--ref-accent); color: var(--ref-accent-ink); box-shadow: none;
+}
+#app#app .aps-app-reference .ft3-app :is(.ft3-new-submit, .ft3-activity-export):hover:not(:disabled) { background: var(--ref-accent-hover); }
+#app#app .aps-app-reference .ft3-app .ft3-new-option-body { border-color: var(--ref-line); border-radius: 12px; background: var(--ref-surface); color: var(--ref-ink); }
+#app#app .aps-app-reference .ft3-app .ft3-new-option input:checked + .ft3-new-option-body {
+  border-color: var(--ref-accent); background: var(--ref-selected); color: var(--ref-accent); box-shadow: 0 0 0 1px var(--ref-accent);
+}
+#app#app .aps-app-reference .ft3-app .ft3-new-option input { accent-color: var(--ref-accent); }
+#app#app .aps-app-reference .ft3-app .ft3-request-workspace {
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); color: var(--ref-ink); box-shadow: var(--ref-shadow);
+}
+#app#app .aps-app-reference .ft3-app .ft3-request-workspace-head :is(span:first-child:not(:only-child), small:first-child) { display: none; }
+#app#app .aps-app-reference .ft3-app .ft3-request-workspace-head h3 { color: var(--ref-ink); font-size: 17px; font-weight: 600; }

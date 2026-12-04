@@ -14,7 +14,7 @@ test('signed sidebar preserves the required route vocabulary and active semantic
  assert.match(sidebar,/class="sidebar aps-sidebar" aria-label="Workspace sidebar"/);
  assert.match(sidebar,/' aria-current="page"'/);
  assert.match(sidebar,/sidebarNav\('#\/overview','Overview','overview'/);
- assert.match(sidebar,/sidebarNav\('#\/boards','My boards','boards'/);
+ assert.match(sidebar,/sidebarNav\('#\/boards','Boards','boards'/);
  assert.match(sidebar,/sidebarNav\('#\/foundation','12-board foundation','foundation'/);
  assert.match(sidebar,/sidebarNav\('#\/security','Access acceptance','security'/);
  assert.match(sidebar,/sidebarNav\('#\/settings','Settings','settings'/);
@@ -24,7 +24,7 @@ test('signed sidebar preserves the required route vocabulary and active semantic
  assert.match(sidebar,/state\.roleVerified===true/);
  assert.match(sidebar,/\(state\.adminVerified===true\?'/);
  assert.match(sidebar,/aria-label="Primary"/);
- assert.match(sidebar,/aria-label="Boards"/);
+ assert.match(sidebar,/aria-label="Recent boards"/);
 });
 test('workspace and recent board lists use existing authorized state only',()=>{
  assert.match(sidebar,/renderWorkspaceSwitcher\(\{id:state\.context\?\.workspace_id,name:workspaceName\(\)\}\)/);
