@@ -343,7 +343,9 @@
   color: var(--ic-text);
   cursor: pointer;
   text-align: left;
-  transition: border-color 140ms ease, background-color 140ms ease;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
 }
 
 .ic-react-root .ic-metric-card:hover {
@@ -395,7 +397,9 @@
   border-radius: 0.85rem;
   background: var(--ic-surface);
   box-shadow: 0 1px 2px #17223508;
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
 }
 
 .ic-react-root .ic-thread-card:hover {

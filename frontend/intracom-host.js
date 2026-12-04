@@ -6,7 +6,6 @@ export const INTRACOM_NATIVE_ENABLED = false;
 const REACT_STYLESHEET_VERSION = "cp-intracom-ui-03a-20261204";
 const REACT_BUNDLE_VERSION = "cp-intracom-ui-03a-20261204";
 
-
 async function loadReactStylesheet(container) {
   const doc = container.ownerDocument;
   if (!doc?.head || typeof doc.createElement !== "function") {
@@ -124,9 +123,7 @@ function renderFailure(container, stage, error, onRetry) {
 export function createIntracomHostSync({
   native = INTRACOM_NATIVE_ENABLED,
   load = () =>
-    native
-      ? import("./apps/Intracom/native-portal.js")
-      : Promise.resolve(null),
+    native ? import("./apps/Intracom/native-portal.js") : Promise.resolve(null),
   mount = mountReactHost,
 } = {}) {
   let active = null;

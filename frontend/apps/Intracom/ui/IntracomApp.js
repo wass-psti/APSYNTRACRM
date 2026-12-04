@@ -24,10 +24,7 @@ class PortalErrorBoundary extends Component {
   }
 
   componentDidUpdate(previousProps) {
-    if (
-      previousProps.resetKey !== this.props.resetKey &&
-      this.state.error
-    ) {
+    if (previousProps.resetKey !== this.props.resetKey && this.state.error) {
       this.setState({ error: null });
     }
   }
@@ -79,7 +76,10 @@ export function IntracomApp({ module, mode, props, onReady }) {
         onReady?.();
       } catch (cause) {
         if (disposed) return;
-        console.error("[INTRACOM] Native renderer initialization failed", cause);
+        console.error(
+          "[INTRACOM] Native renderer initialization failed",
+          cause,
+        );
         setError(cause?.message || "INTRACOM could not be loaded.");
         setStatus("error");
         onReady?.();

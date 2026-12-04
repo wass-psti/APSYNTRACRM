@@ -81,11 +81,13 @@ try {
     await productionRoot.locator('[data-ic-renderer="react"]').count(),
     1,
   );
+  assert.equal(await productionRoot.locator(".ic-portal__nav-item").count(), 7);
   assert.equal(
-    await productionRoot.locator(".ic-portal__nav-item").count(),
-    7,
+    await productionRoot
+      .getByRole("heading", { name: "Discussion Feed" })
+      .count(),
+    1,
   );
-  assert.equal(await productionRoot.getByRole("heading", { name: "Discussion Feed" }).count(), 1);
 
   assert.equal(
     await page
