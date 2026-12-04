@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {spawn} from 'node:child_process';
 import {setTimeout as sleep} from 'node:timers/promises';
 const root=resolve(import.meta.dirname,'..');
-const fixture="import {renderOrderIntake} from '/frontend/order-intake-ui.js';\nimport {parseOrderIntakeRoute,orderIntakeHref} from '/frontend/order-intake-route.js';\nimport {orderEditorDraft,orderEditorMarkup,updateOrderEditorPreview} from '/frontend/order-intake-editor.js';\nimport {confirmationFields,bindConfirmationForm} from '/frontend/order-intake-confirmation-ui.js';\nimport {startActionMenuExperience} from '/frontend/action-menu-experience.js';\nconst row={id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',workspace_id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',po_number:'FIXTURE-001',client_name:'Synthetic client',company:'WASS',industry:'Water',account_manager:'Fixture manager',buyer_in_charge:'',end_user_in_charge:'',notes:'',status:'Working on it',currency:'PHP',po_amount:'112.00',vat_rate:'12',vat_exclusive_amount:'100.00',vat_amount:'12.00',procurement_expenses:'5.00',gross_profit:'95.00',po_date:'2026-11-24',date_received:'2026-11-24',delivery_date:'2026-12-01',fiscal_year:2026,record_kind:'native',archived:false,revision:1};\nconst rows=[row,{...row,id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',po_number:'FIXTURE-002',status:'Collected'}];\nstartActionMenuExperience(document.body);\nwindow.showView=section=>{\n document.querySelector('.modal-backdrop')?.remove();\n document.querySelector('#app').innerHTML=renderOrderIntake({route:parseOrderIntakeRoute(orderIntakeHref(section)),snapshot:{rows,hasMore:false},tableState:{page:0,selected:new Set(),results:[],busy:false}});\n};\nwindow.showDialog=kind=>{\n document.querySelector('.modal-backdrop')?.remove();\n const backdrop=document.createElement('div');backdrop.className='modal-backdrop';\n backdrop.innerHTML='<section class=\"modal oi-editor-modal\" role=\"dialog\"><div class=\"modal-head\"><h2>'+kind+'</h2></div><form>'+(kind==='editor'?orderEditorMarkup(orderEditorDraft(row),{company:['WASS'],industry:['Water']}):confirmationFields(row))+'<div class=\"modal-actions\"><button type=\"button\" class=\"secondary\">Cancel</button><button type=\"submit\" class=\"primary\">Save</button></div></form></section>';\n document.body.append(backdrop);\n const form=backdrop.querySelector('form');form.addEventListener('submit',event=>event.preventDefault());\n if(kind==='editor'){form.addEventListener('input',()=>updateOrderEditorPreview(form));updateOrderEditorPreview(form);}else bindConfirmationForm(form,row);\n};\nwindow.showView('dashboard');window.fixtureReady=true;";
+const fixture="import {renderOrderIntake} from '/frontend/order-intake-ui.js';\nimport {parseOrderIntakeRoute,orderIntakeHref} from '/frontend/order-intake-route.js';\nimport {orderEditorDraft,orderEditorMarkup,updateOrderEditorPreview} from '/frontend/order-intake-editor.js';\nimport {confirmationFields,bindConfirmationForm,readConfirmationForm} from '/frontend/order-intake-confirmation-ui.js';\nimport {startActionMenuExperience} from '/frontend/action-menu-experience.js';\nconst row={id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',workspace_id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',po_number:'FIXTURE-001',client_name:'Synthetic client',company:'WASS',industry:'Water',account_manager:'Fixture manager',buyer_in_charge:'',end_user_in_charge:'',notes:'',status:'Working on it',currency:'PHP',po_amount:'112.00',vat_rate:'12',vat_exclusive_amount:'100.00',vat_amount:'12.00',procurement_expenses:'5.00',gross_profit:'95.00',po_date:'2026-11-24',date_received:'2026-11-24',delivery_date:'2026-12-01',fiscal_year:2026,record_kind:'native',archived:false,revision:1};\nconst rows=[row,{...row,id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',po_number:'FIXTURE-002',status:'Collected'},{...row,id:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',po_number:'FIXTURE-HISTORICAL',record_kind:'legacy',source_key:'fixture-history',currency:'USD',po_amount:'1.009',gross_profit:null,procurement_expenses:null,archived:null},{...row,id:'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',po_number:'FIXTURE-UNKNOWN',record_kind:'legacy',source_key:'fixture-unknown',currency:null,po_amount:'9999',gross_profit:null,procurement_expenses:null,archived:null}];\nstartActionMenuExperience(document.body);\nwindow.showView=section=>{\n document.querySelector('.modal-backdrop')?.remove();\n document.querySelector('#app').innerHTML=renderOrderIntake({route:parseOrderIntakeRoute(orderIntakeHref(section)),snapshot:{rows,hasMore:false},tableState:{page:0,selected:new Set(),results:[],busy:false}});\n};\nwindow.showDialog=kind=>{\n document.querySelector('.modal-backdrop')?.remove();\n const backdrop=document.createElement('div');backdrop.className='modal-backdrop';\n backdrop.innerHTML='<section class=\"modal oi-editor-modal\" role=\"dialog\"><div class=\"modal-head\"><h2>'+kind+'</h2></div><form>'+(kind==='editor'?orderEditorMarkup(orderEditorDraft(row),{company:['WASS'],industry:['Water']}):confirmationFields(row))+'<div class=\"modal-actions\"><button type=\"button\" class=\"secondary\">Cancel</button><button type=\"submit\" class=\"primary\">Save</button></div></form></section>';\n document.body.append(backdrop);\n const form=backdrop.querySelector('form');form.addEventListener('submit',event=>event.preventDefault());\n if(kind==='editor'){form.addEventListener('input',()=>updateOrderEditorPreview(form));updateOrderEditorPreview(form);}else bindConfirmationForm(form,row);\n};\nwindow.readFixtureConfirmation=form=>readConfirmationForm(form,row);\nwindow.showView('dashboard');window.fixtureReady=true;";
 const server=createServer((req,res)=>{
  const path=new URL(req.url,'http://127.0.0.1').pathname;
  if(path==='/'){
@@ -91,16 +91,16 @@ async function run(){
        lanes:document.querySelectorAll('[data-oi-stage]').length,drag:!!document.querySelector('[draggable=true]'),
        groups:document.querySelectorAll('.oi-search-filter-group').length,rows:document.querySelectorAll('.oi-orders-table tbody tr').length,
        scroll:scroll?{width:scroll.clientWidth,content:scroll.scrollWidth}:null,
-       error:!!app.querySelector('.oi-error')};
+       historyAmount:app.textContent.includes('Historical reported USD 1.009 (1/1 with value)'),unknownCurrency:app.textContent.includes('1 unknown currency (excluded)'),error:!!app.querySelector('.oi-error')};
      })()`);
      const label=width+' '+theme+' '+section;
      assert.ok(report.width>0&&report.right<=report.viewport+1,label+' app fits viewport '+JSON.stringify(report));
      assert.equal(report.error,false,label);
      assert.ok(report.active,label+' active route');
-     if(section==='dashboard'){assert.equal(report.chart,true,label);assert.equal(report.metrics,4,label);assert.equal(report.rows,2,label);}
-     if(section==='workflow'){assert.equal(report.metrics,4,label);assert.ok(report.lanes>=14,label);assert.equal(report.drag,true,label);}
-     if(section==='search'){assert.equal(report.groups,5,label);assert.equal(report.rows,2,label);}
-     if(section==='all-orders'){assert.equal(report.rows,2,label);if(width===390)assert.ok(report.scroll.content>report.scroll.width,label+' scrollable registry');}
+     if(section==='dashboard'){assert.equal(report.chart,true,label);assert.equal(report.metrics,4,label);assert.equal(report.rows,4,label);assert.equal(report.historyAmount,true,label);assert.equal(report.unknownCurrency,true,label);}
+     if(section==='workflow'){assert.equal(report.metrics,4,label);assert.ok(report.lanes>=14,label);assert.equal(report.drag,true,label);assert.equal(report.historyAmount,true,label);assert.equal(report.unknownCurrency,true,label);}
+     if(section==='search'){assert.equal(report.groups,5,label);assert.equal(report.rows,4,label);}
+     if(section==='all-orders'){assert.equal(report.rows,4,label);if(width===390)assert.ok(report.scroll.content>report.scroll.width,label+' scrollable registry');}
      console.log('ORDER_INTAKE_VIEW_PASS '+label+' '+JSON.stringify(report));
     }
     // The row action must be in the viewport before a real user can open it.
@@ -126,15 +126,16 @@ async function run(){
       if(document.querySelector('[data-oi-preview]')){
        form.elements.procurementExpenses.value='10';form.elements.procurementExpenses.dispatchEvent(new Event('input',{bubbles:true}));
       }else{
-       form.elements.unitPrice.value='56';form.elements.quantity.value='2';form.elements.unitPrice.dispatchEvent(new Event('input',{bubbles:true}));
+       form.elements.unitPrice.value='56';form.elements.quantity.value='2';form.elements.itemDeliveryDate.value='2026-12-03';form.elements.signatoryTitle.value='Fixture title';form.elements.unitPrice.dispatchEvent(new Event('input',{bubbles:true}));
       }
       return {left:rect.left,right:rect.right,viewport:innerWidth,
        preview:document.querySelector('[data-oi-preview]')?.textContent,
-       subtotal:document.querySelector('[data-oi-subtotal]')?.textContent};
+       subtotal:document.querySelector('[data-oi-subtotal]')?.textContent,
+       confirmation:document.querySelector('[data-oi-subtotal]')?window.readFixtureConfirmation(form):null};
      })()`);
      assert.ok(report.left>=-1&&report.right<=report.viewport+1,kind+' modal bounds '+JSON.stringify(report));
      if(kind==='editor')assert.match(report.preview,/Gross ProfitPHP 90.00/);
-     else assert.equal(report.subtotal,'PHP 112.00');
+     else {assert.equal(report.subtotal,'PHP 112.00');assert.equal(report.confirmation.deliveryDate,'2026-12-01');assert.equal(report.confirmation.items[0].deliveryDate,'2026-12-03');assert.equal(report.confirmation.vatClassification,'VATable');assert.equal(report.confirmation.signatoryTitle,'Fixture title');}
      console.log('ORDER_INTAKE_DIALOG_PASS '+width+' '+theme+' '+kind+' '+JSON.stringify(report));
     }
    }
