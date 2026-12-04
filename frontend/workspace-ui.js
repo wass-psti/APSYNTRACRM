@@ -552,7 +552,6 @@ function menuContent(catalog,options={}){
   '<p class="ws01-eyebrow">Authorized workspaces · '+visibleWorkspaces(catalog).length+'</p>'+
   '<div data-ws01-results>'+resultsMarkup(catalog,'all','',options)+'</div>'+
   '<div class="ws01-menu-actions" role="group" aria-label="Workspace actions"><button type="button" data-ws01-action="browse">Browse all workspaces</button>'+
-  '<button type="button" data-ws01-action="create">Add workspace</button>'+
   '<button type="button" data-ws01-action="invite">Invite members</button></div>'+
   currentFootnote(catalog,options)+'</section>';
 }
@@ -577,7 +576,7 @@ function openMenu(catalog,options={}){
   }
   if(command==='retry')options.selectorSession?.load?.();
   if(command==='browse')openBrowse(read(),options);
-  if(command==='create')openCreate(read(),options);
+  // Workspace creation is disabled in the UI for now (owner decision, 2026-12-04).
   if(command==='invite')openInvites(read().rows.find(row=>row.active),{
    enabled:options.invitationEnabled,sendInvitation:options.sendInvitation,
    checkInvitationAvailability:options.checkInvitationAvailability,
@@ -603,7 +602,7 @@ function browseContent(catalog,options={}){
   '<div class="ws01-browser-body"><nav class="ws01-browser-tabs" aria-label="Workspace categories">'+
   tabs.map(([id,label])=>'<button type="button" data-ws01-filter="'+id+
    '" aria-pressed="'+(id==='all')+'">'+escape(label)+'</button>').join('')+
-  '<button type="button" data-ws01-action="create" class="ws01-add-button">'+lucideSvgMarkup('add',{size:14})+' Add workspace</button></nav>'+
+  '</nav>'+
   '<div class="ws01-browser-results"><div class="ws01-browser-results-head"><h3 data-ws01-title>All workspaces</h3>'+
   '<span class="ws01-browser-count" data-ws01-count>'+visibleWorkspaces(catalog).length+' authorized</span></div>'+
   '<div data-ws01-results class="ws01-browser-grid">'+resultsMarkup(catalog,'all','',options)+'</div>'+
@@ -636,7 +635,7 @@ function openBrowse(catalog,options={}){
   const detail=event.target.closest('[data-ws01-action="details"]');
   if(detail)openDetails(read(),detail.dataset.ws01Workspace,options);
   if(event.target.closest('[data-ws01-action="retry"]'))options.selectorSession?.load?.();
-  if(event.target.closest('[data-ws01-action="create"]'))openCreate(read(),options);
+  // Workspace creation is disabled in the UI for now (owner decision, 2026-12-04).
  });
  input.focus();
 }
