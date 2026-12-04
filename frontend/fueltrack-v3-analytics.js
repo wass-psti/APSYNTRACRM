@@ -3,16 +3,17 @@
  * pump references or reference screenshots. Read-only domain boundary.
  */
 import {FUELTRACK_V3_ID,isFuelTrackV3ApplicationBoard,fuelTrackHref} from './fueltrack-v3-application.js';
+import {lucideSvgMarkup} from './lucide-icons.js?v=cp-crm-icon-01b';
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const numberFormat=new Intl.NumberFormat('en-PH',{maximumFractionDigits:2});
 const validRanges=['all','six-months','month','week'];
 export const FUELTRACK_ANALYTICS_VIEWS=Object.freeze([
- {key:'fuel-price',label:'Fuel Price',icon:'⌁'},
- {key:'efficiency',label:'Efficiency',icon:'◉'},
- {key:'frequency',label:'Frequency',icon:'◷'},
- {key:'requestors',label:'Requestors',icon:'♧'},
- {key:'odometer',label:'Odometer',icon:'◴'}
+ {key:'fuel-price',label:'Fuel Price',icon:'fuel'},
+ {key:'efficiency',label:'Efficiency',icon:'gauge'},
+ {key:'frequency',label:'Frequency',icon:'calendar-days'},
+ {key:'requestors',label:'Requestors',icon:'users'},
+ {key:'odometer',label:'Odometer',icon:'gauge'}
 ]);
 export function normalizeFuelTrackAnalyticsView(value){
  return FUELTRACK_ANALYTICS_VIEWS.some(v=>v.key===value)?value:'fuel-price';
@@ -215,13 +216,13 @@ export function renderFuelTrackAnalytics({detail,view='fuel-price',range='all',m
  const views=FUELTRACK_ANALYTICS_VIEWS.map(v=>
   '<a class="ft3-analytics-section-tab'+(selected===v.key?' is-active':'')+
   '" href="'+fuelTrackAnalyticsHref(v.key,model.range,chosenMetric)+'"'+
-  (selected===v.key?' aria-current="page"':'')+'><span aria-hidden="true">'+v.icon+'</span>'+
+  (selected===v.key?' aria-current="page"':'')+'><span aria-hidden="true">'+lucideSvgMarkup(v.icon,{size:16})+'</span>'+
   esc(v.label)+'</a>').join('');
  return '<div class="ft3-analytics" aria-label="FuelTrack analytics">'+
   '<header class="ft3-dashboard-head"><div><span class="ft3-eyebrow">FUEL CONTROL / ANALYTICS</span>'+
   '<h2>Analytics</h2><p>'+numberFormat.format(model.requestCount)+
   ' authorized board requests in selected period</p></div>'+
-  '<div class="ft3-dashboard-actions"><button type="button" class="ft3-soft-action" data-action="refresh-board">↻ Refresh</button></div></header>'+
+  '<div class="ft3-dashboard-actions"><button type="button" class="ft3-soft-action" data-action="refresh-board">'+lucideSvgMarkup('refresh-cw',{size:14})+' Refresh</button></div></header>'+
   '<div class="ft3-analytics-range" aria-label="Date filters">'+filters+'</div>'+
   (model.undatedExcluded?'<p class="ft3-analytics-footnote">'+model.undatedExcluded+
    ' requests without a valid Event Date were excluded from the selected period.</p>':'')+
