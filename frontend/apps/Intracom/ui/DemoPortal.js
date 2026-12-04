@@ -758,7 +758,7 @@ export function DemoPortal({ accountId = "" }) {
         { title: "Find a discussion", description: "Search by reference, title, description, replies or resolution." },
         h(
           "form",
-          { key: feed + ":" + JSON.stringify(filters), className: "ic-form", onSubmit: (event) => handleSubmit("filter", event) },
+          { key: feed + ":" + JSON.stringify(filters), className: "ic-form", "data-ic-form": "filter", onSubmit: (event) => handleSubmit("filter", event) },
           h(
             FieldGrid,
             null,
