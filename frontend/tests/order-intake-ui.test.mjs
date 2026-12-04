@@ -187,9 +187,11 @@ test('editor, historical correction, confirmation and inbox render semantic icon
 
 test('classic mobile launcher keeps the same Lucide geometry as Order Intake sidebar',()=>{
  const source=readFileSync(new URL('../mobile-home.js',import.meta.url),'utf8');
- const match=source.match(/'order-intake': ("[^\\n]+"),/);
- assert.ok(match);const geometry=JSON.parse(match[1]);
+ const prefix="  'order-intake': ";
+ const line=source.split('\n').find(line=>line.startsWith(prefix));
+ assert.ok(line);
+ const geometry=JSON.parse(line.slice(prefix.length,-1));
  assert.ok(oiIcon('clipboard-list').includes(geometry));
- assert.match(source,/item.href==='#\\/order-intake'\\?'order-intake':iconFor\\(item\\)/);
+ assert.ok(source.includes("item.href==='#/order-intake'?'order-intake':iconFor(item)"));
  assert.doesNotMatch(source,/^import /m);
 });
