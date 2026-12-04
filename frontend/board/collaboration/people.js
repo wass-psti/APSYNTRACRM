@@ -1,3 +1,4 @@
+import {lucideIconMarkup} from '../../lucide-icon-system.js?v=cp-crm-icon-01';
 /** BS02 — board people / mention preparation.
  * Uses only the exact board's already-authorized signed paginated board detail.
  * Explicit membership is NOT an exhaustive effective-access list: global
@@ -140,7 +141,5 @@ export function boardInviteControl(people){
   'Invite <span aria-hidden="true">/</span> <span data-board-invite-count>'+ (count===null?'—':count)+'</span></button>'+
   '<button type="button" class="aps-board-invite-link" data-action="board-copy-link"'+
   ' aria-label="Copy current board link (does not grant access)" title="Copy board link — existing permissions still apply">'+
-  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">'+
-  '<path d="M10 13a5 5 0 0 0 7 .5l2.5-2.5a5 5 0 0 0-7-7L11 5.5"/>'+
-  '<path d="M14 11a5 5 0 0 0-7-.5L4.5 13a5 5 0 0 0 7 7L13 18.5"/></svg></button></div>';
+  '+lucideIconMarkup('link',{size:16,strokeWidth:1.8})+'</button></div>';
 }

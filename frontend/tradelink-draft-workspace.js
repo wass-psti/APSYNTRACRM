@@ -1,3 +1,4 @@
+import {lucideIconMarkup} from './lucide-icon-system.js?v=cp-crm-icon-01';
 /** Signed TradeLink Draft operations using the existing DomainClient.
  * No local persistence, fabricated records, second login, or write bypass.
  */
@@ -734,7 +735,7 @@ function referenceCreator(creatorName,documentSaved=false){
  const creator=typeof creatorName==='string'?creatorName.trim():'';
  const displayName=creator||(
   documentSaved?'Original creator unavailable':'Current authenticated user');
- return '<div class="tl-reference-approval-creator"><span aria-hidden="true">♙</span><div>'+
+ return '<div class="tl-reference-approval-creator"><span aria-hidden="true">'+lucideIconMarkup('user-round',{size:16})+'</span><div>'+
   '<strong>Created By</strong> <span class="tl-reference-approval-chip">'+
   (documentSaved?'Original creator':'Auto-captured on save')+'</span>'+
   '<p>'+escape(displayName)+'</p>'+
@@ -913,7 +914,7 @@ function renderQuotationVerification(fieldValue,data,creatorName='',reviewContex
   secondaryRecordedAt:reviewStages?.secondary?.recordedAt});
  return '<section id="tl-section-approval" class="tl-reference-approval" aria-labelledby="tl-quotation-approval-heading">'+
   '<h4 id="tl-quotation-approval-heading">Verification &amp; Approval Workflow</h4>'+
-  '<div class="tl-reference-approval-creator"><span aria-hidden="true">♙</span><div><strong>Created By</strong> '+
+  '<div class="tl-reference-approval-creator"><span aria-hidden="true">'+lucideIconMarkup('user-round',{size:16})+'</span><div><strong>Created By</strong> '+
    '<span class="tl-reference-approval-chip">'+
    (documentSaved?'Original creator':'Auto-captured on save')+'</span><p>'+
    escape(creatorName||(documentSaved?'Original creator unavailable':'Current authenticated user'))+
@@ -1298,9 +1299,7 @@ function referenceDocumentHeader(type,editing,canSave=false,status='for-approval
  return '<div class="tl-reference-document-topcard"><header class="tl-reference-document-heading">'+
    '<div class="tl-reference-document-title">'+
     '<span class="tl-reference-document-icon" aria-hidden="true">'+
-     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">'+
-     '<path d="M8 3h7l5 5v12a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/>'+
-     '<path d="M15 3v6h5M8 13h8M8 17h8"/></svg></span>'+
+     '+lucideIconMarkup('file-text',{size:20,strokeWidth:1.8})+'</span>'+
     '<div><h3 id="tl-draft-editor-title">'+escape(title)+'</h3>'+
      '<p class="tl-reference-draft-status">'+
       (editing?'Editing saved document':'New document · not saved')+

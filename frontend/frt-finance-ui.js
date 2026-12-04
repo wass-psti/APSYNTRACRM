@@ -1,3 +1,4 @@
+import {lucideIconMarkup} from './lucide-icon-system.js?v=cp-crm-icon-01';
 import {projectFRTWorkflowProgress} from './frt-workflow-progress.js';
 /** FRT signed safe reads; only existing server-authorized date corrections mutate. */
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({
@@ -181,11 +182,11 @@ function renderFRTExecutiveDashboard(result){
  const summary=result.summary||{},analytics=result.analytics;
  const metrics=[
   ['Requested',analytics?formatAmount(analytics.requestedTotal):'—',
-   analytics?'Total requested across active company records':'Signed aggregate data unavailable','violet','▤'],
+   analytics?'Total requested across active company records':'Signed aggregate data unavailable','violet','clipboard-list'],
   ['Spent',analytics?formatAmount(analytics.spentTotal):'—',
-   analytics?'Submitted liquidation totals for this company':'Signed aggregate data unavailable','teal','✓'],
-  ['Budget Utilization','—','No authoritative company budget source is present in the current FRT schema','blue','◷'],
-  ['Pending Liquidation',count(summary.pending_liquidation_count),'Verified company-scoped request count','rose','!']
+   analytics?'Submitted liquidation totals for this company':'Signed aggregate data unavailable','teal','check'],
+  ['Budget Utilization','—','No authoritative company budget source is present in the current FRT schema','blue','clock'],
+  ['Pending Liquidation',count(summary.pending_liquidation_count),'Verified company-scoped request count','rose','triangle-alert']
  ];
  return '<section class="frt-exec-dashboard" aria-label="Executive Dashboard for '+escape(result.companyCode)+'">'+
   '<header class="frt-exec-heading"><div><span class="frt-exec-eyebrow">'+escape(result.companyCode)+' / FINANCIAL OVERVIEW</span>'+
@@ -193,7 +194,7 @@ function renderFRTExecutiveDashboard(result){
   '<span class="frt-exec-source">Signed company aggregates</span></header>'+
   '<div class="frt-exec-kpis">'+metrics.map(([label,value,note,tone,icon])=>
    '<article class="frt-exec-kpi frt-exec-'+tone+'"><div><span>'+label+'</span><strong>'+value+'</strong><small>'+note+'</small></div>'+
-   '<i aria-hidden="true">'+icon+'</i></article>').join('')+'</div>'+
+   '<i aria-hidden="true">'+lucideIconMarkup(icon,{size:18})+'</i></article>').join('')+'</div>'+
   '<div class="frt-exec-grid">'+
    '<section class="frt-exec-panel"><header><div><h3>Request Status Pipeline</h3><p>Verified workflow counts for '+escape(result.companyCode)+'</p></div></header>'+
     chartDonut(summary)+'<div class="frt-ref-legend"><button type="button" data-action="frt-finance-filter-status" data-status="completed"><i class="frt-ref-dot is-complete"></i>Completed <b>'+count(summary.completed)+'</b></button>'+
@@ -431,31 +432,31 @@ export function renderFRTFinanceReadOnly({
  const uniqueStatusOptions=[...new Map(statusOptions.map(option=>[option[0],option])).values()];
  html+='<div class="frt-ref-hero"><div class="frt-ref-hero-title"><span class="frt-ref-icon" aria-hidden="true">▣</span>'+
   '<div><h2>Fund Release Tracker</h2><p>Complete workflow from request to liquidation</p></div></div>'+
-  '<div class="frt-ref-toolbar" role="group" aria-label="Fund Tracker actions"><span class="frt-ref-pill" title="Signed FRT company">▣ '+
+  '<div class="frt-ref-toolbar" role="group" aria-label="Fund Tracker actions"><span class="frt-ref-pill" title="Signed FRT company">'+lucideIconMarkup('wallet',{size:15})+' '+
   escape(result.companyCode)+'</span><span class="frt-ref-company-name">'+escape(selectedCompany?.name||'')+'</span>'+
-  '<button class="frt-ref-action is-primary" type="button" data-action="frt-ui-dialog" data-frt-section="new" title="Create an authorized fund request">＋ New Fund Request</button>'+
-  '<button class="frt-ref-action" type="button" disabled title="Bulk fund-request import is not connected">⇧ Bulk Import</button>'+
-  '<button class="frt-ref-action" type="button" data-action="frt-ui-dialog" data-frt-section="activity" title="View the activity-log panel">⌁ Activity Log</button>'+
-  '<button class="frt-ref-action" type="button" data-action="frt-ui-dialog" data-frt-section="notifications" title="View request notifications and liquidation reminders">♢ Notifications</button>'+
-  '<button class="frt-ref-action" type="button" data-action="frt-ui-dialog" data-frt-section="archive" title="View the archive-storage panel">▤ Archive Storage</button>'+
-  '<button class="frt-ref-action" type="button" disabled title="Domain export is not connected in this phase">⇩ Export</button>'+
+  '<button class="frt-ref-action is-primary" type="button" data-action="frt-ui-dialog" data-frt-section="new" title="Create an authorized fund request">'+lucideIconMarkup('plus',{size:15})+' New Fund Request</button>'+
+  '<button class="frt-ref-action" type="button" disabled title="Bulk fund-request import is not connected">'+lucideIconMarkup('upload',{size:15})+' Bulk Import</button>'+
+  '<button class="frt-ref-action" type="button" data-action="frt-ui-dialog" data-frt-section="activity" title="View the activity-log panel">'+lucideIconMarkup('activity',{size:15})+' Activity Log</button>'+
+  '<button class="frt-ref-action" type="button" data-action="frt-ui-dialog" data-frt-section="notifications" title="View request notifications and liquidation reminders">'+lucideIconMarkup('bell',{size:15})+' Notifications</button>'+
+  '<button class="frt-ref-action" type="button" data-action="frt-ui-dialog" data-frt-section="archive" title="View the archive-storage panel">'+lucideIconMarkup('archive',{size:15})+' Archive Storage</button>'+
+  '<button class="frt-ref-action" type="button" disabled title="Domain export is not connected in this phase">'+lucideIconMarkup('download',{size:15})+' Export</button>'+
   '<button class="frt-ref-action frt-ref-refresh" type="button" data-action="frt-finance-refresh" '+
-   (busy?'disabled':'')+' aria-label="Refresh Fund Released Tracker">↻ Refresh</button></div></div>';
- html+='<div class="frt-ref-deadlines" role="status"><span class="frt-ref-warning" aria-hidden="true">△</span>'+
+   (busy?'disabled':'')+' aria-label="Refresh Fund Released Tracker">'+lucideIconMarkup('refresh-cw',{size:15})+' Refresh</button></div></div>';
+ html+='<div class="frt-ref-deadlines" role="status"><span class="frt-ref-warning" aria-hidden="true">'+lucideIconMarkup('triangle-alert',{size:16})+'</span>'+
   '<div><strong>Pending Liquidation</strong><small>'+escape(result.companyCode)+' · Bank-linked aging is shown only when signed company aggregates are available</small></div>'+
   '<b>'+count(summary.pending_liquidation_count)+' pending</b></div>'+renderFRTLiquidationAging(result);
  const metrics=[
-  ['Total Requests','total_requests','violet','▥','all'],
-  ['Completed','completed','teal','✓','completed'],
-  ['In Progress','in_progress','orange','◷','in_progress'],
-  ['Pending Approval','pending','rose','!','pending']
+  ['Total Requests','total_requests','violet','chart-no-axes-column-increasing','all'],
+  ['Completed','completed','teal','check','completed'],
+  ['In Progress','in_progress','orange','clock','in_progress'],
+  ['Pending Approval','pending','rose','triangle-alert','pending']
  ];
  html+='<p class="frt-lifecycle-note">Company-specific metrics: '+escape(result.companyCode)+' · Status shortcuts filter the request register below.</p><div class="frt-ref-metrics">'+metrics.map(([label,key,tone,icon,status])=>
   '<button type="button" class="frt-ref-metric frt-ref-metric-button frt-ref-'+tone+
    (filter===status&&status!=='all'?' is-selected':'')+'" data-action="frt-finance-filter-status" data-status="'+status+
    '" aria-pressed="'+String(filter===status)+'"><span class="frt-ref-metric-copy"><span>'+label+
    '</span><strong>'+count(summary[key])+'</strong></span>'+
-   '<span class="frt-ref-metric-icon" aria-hidden="true">'+icon+'</span></button>').join('')+'</div>';
+   '<span class="frt-ref-metric-icon" aria-hidden="true">'+lucideIconMarkup(icon,{size:18})+'</span></button>').join('')+'</div>';
  html+='<div class="frt-ref-analytics"><section class="frt-ref-chart"><header><strong>Status Distribution</strong>'+
   '<small>Verified domain status counts · select a status to open its requests</small></header>'+chartDonut(summary)+
   '<div class="frt-ref-legend"><button type="button" data-action="frt-finance-filter-status" data-status="completed"><i class="frt-ref-dot is-complete"></i>Completed</button>'+
