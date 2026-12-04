@@ -180,7 +180,8 @@ try {
     appsSection: Boolean(document.querySelector('.apsm-applications')),
     navLinks: document.querySelectorAll('.aps-sidebar nav[aria-label="Primary"] a.nav-link').length,
     appRows: document.querySelectorAll('.apsm-applications .apsm-list-row').length,
-    svgIcons: document.querySelectorAll('.apsm-applications .apsm-list-row svg[data-lucide-icon]').length,
+    svgIcons: document.querySelectorAll('.apsm-applications .apsm-list-row .apsm-list-icon svg[data-lucide-icon]').length,
+    favoriteIcons: document.querySelectorAll('.apsm-applications .apsm-list-row .apsm-list-star svg[data-lucide-icon]').length,
     scripts: [...document.scripts].map((script)=>script.src),
     text: document.body.innerText.slice(0,400),
   }));
@@ -189,9 +190,14 @@ try {
   }));
   assert.equal(mobileState.svgIcons,16,'mobile home must render 16 Lucide application icons');
   const mobileLauncherIconNames = await mobilePage
-    .locator('.apsm-applications .apsm-list-row svg')
+    .locator('.apsm-applications .apsm-list-row .apsm-list-icon svg')
     .evaluateAll((icons)=>icons.map((icon)=>icon.dataset.lucideIcon));
   assert.deepEqual(mobileLauncherIconNames,result.iconNames.map((application)=>application.icon));
+  const mobileFavoriteIconNames = await mobilePage
+    .locator('.apsm-applications .apsm-list-row .apsm-list-star svg')
+    .evaluateAll((icons)=>icons.map((icon)=>icon.dataset.lucideIcon));
+  assert.equal(mobileFavoriteIconNames.length,16);
+  assert.ok(mobileFavoriteIconNames.every((name)=>name==='star'));
   const mobileBottomIconNames = await mobilePage
     .locator('.apsm-bottom-nav svg[data-lucide-icon]')
     .evaluateAll((icons)=>icons.map((icon)=>icon.dataset.lucideIcon));
@@ -212,6 +218,7 @@ try {
         mobileLinkCount,
         mobileIconNames,
         mobileLauncherIconNames,
+        mobileFavoriteIconNames,
         mobileBottomIconNames,
         mobileState,
         mobileFailedRequests,
