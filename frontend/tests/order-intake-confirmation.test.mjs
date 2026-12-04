@@ -4,6 +4,7 @@ import {buildConfirmation,calculateConfirmationItems,previewConfirmationAmounts,
 import {confirmationFields} from '../order-intake-confirmation-ui.js';
 import {confirmationDefinition,createConfirmationPdf,confirmationDigest,confirmationFilename} from '../order-intake-confirmation-pdf.js';
 import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
 const row={id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',workspace_id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',revision:1,record_kind:'native',po_number:'PO/001',client_name:'Fixture client',po_date:'2026-11-24',delivery_date:'2026-12-01',company:'WASS',currency:'PHP',po_amount:'112.00',vat_rate:'12'};
 const input={entity:'watchdog-sales',currency:'PHP',quotation:'Q-001',payment:'30 days from delivery',warranty:'12 months, as agreed',signatory:'Alex P. Señagan',items:[{description:'Test equipment',quantity:'2',unit:'pc',unitPrice:'56.00'}]};
 test('exact line rounding and native financial reconciliation',()=>{
@@ -137,4 +138,29 @@ test('reference PDF renders multipage item rows and extended warranty terms',asy
  assert.equal(bytes.subarray(0,5).toString(),'%PDF-');
  assert.ok((bytes.toString('latin1').match(/\/Type\s*\/Page\b/g)||[]).length>=3);
  assert.throws(()=>buildConfirmation(row,{...input,warranty:'x'.repeat(10001)}),/warranty terms/);
+});
+
+
+test('hosted PDF text extraction confirms currency glyphs, terms, pagination and closing block',async t=>{
+ const available=spawnSync('pdftotext',['-v'],{encoding:'utf8'});
+ if(available.error?.code==='ENOENT'){
+  if(process.env.GITHUB_ACTIONS==='true')assert.fail('Hosted runner requires pdftotext for PDF content verification');
+  t.skip('pdftotext unavailable outside hosted validation');return;
+ }
+ assert.equal(available.status,0);
+ const items=Array.from({length:60},(_,i)=>({description:'Synthetic part '+(i+1),quantity:'1',unit:'pc',unitPrice:'20.00'}));
+ const warranty=Array.from({length:32},(_,i)=>(i+1)+'. Fixture clause: '+('Synthetic warranty text for pagination testing. '.repeat(3))).join('\n')+'\nFinal warranty marker.';
+ const doc=buildConfirmation({...row,po_amount:'1200.00',date_received:'2026-11-25',status:'Delivered',industry:'Manufacturing'},{...input,items,warranty});
+ const bytes=Buffer.from(await (await createConfirmationPdf(doc)).arrayBuffer());
+ const extracted=spawnSync('pdftotext',['-layout','-','-'],{input:bytes,encoding:'utf8'});
+ assert.equal(extracted.status,0,extracted.stderr);
+ const pages=extracted.stdout.split('\f').filter(p=>p.trim());
+ assert.ok(pages.length>=3);
+ for(const [index,page] of pages.entries()){
+  assert.match(page,/TIN:/);
+  assert.match(page,new RegExp('Page '+(index+1)+' of '+pages.length));
+ }
+ for(const marker of ['PURCHASE ORDER CONFIRMATION','Synthetic part 1','Synthetic part 60','₱1,200.00','Final warranty marker.','signature not applied','CONFIDENTIAL:','Manufacturing','November 25, 2026'])assert.ok(extracted.stdout.includes(marker),marker);
+ assert.ok(pages.filter(p=>p.includes('Description')&&p.includes('Unit Price')).length>=2);
+ console.log('PDF extraction verified:',pages.length,'pages; repeated letterhead/footer and item headings; last item, exact peso amount, final warranty marker and unsigned designation');
 });
