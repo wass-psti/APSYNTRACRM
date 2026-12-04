@@ -21,7 +21,7 @@ test('mobile shell loads after existing frontend scripts and built styles', () =
 });
 
 test('mobile shell JavaScript parses and uses the signed rendered navigation catalog', () => {
-  const moduleBody = script.replace(/^import\s+\{[^}]+\}\s+from\s+['"][^'"]+['"];\s*/, '');
+  const moduleBody = script.replace(/^import\s+\{[^}]+\}\s+from\s+['"][^'"]+['"];[ \t]*\r?\n?/m, '');
   assert.doesNotThrow(() => new Script(moduleBody, {filename:'frontend/mobile-home.js'}));
   assert.match(script, /lucideMarkup/);
   assert.match(script, /MOBILE_ICON_ALIASES/);
