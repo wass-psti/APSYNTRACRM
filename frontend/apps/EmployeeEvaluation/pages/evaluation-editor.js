@@ -2,7 +2,7 @@ import {getStaffCriteria,getLeadershipCriteria} from '../domain/criteria.js';
 import {calculateScore,classifyScore} from '../domain/scoring.js';
 
 // Native form; server owns the persisted score and snapshots.
-export function showEvaluationEditor(panel,employee,settings,existing,onSave,onClose){
+export function showEvaluationEditor(panel,employee,settings,existing,onSave,onClose,preferredFramework=null){
  const doc=panel.ownerDocument;
  const add=(parent,tag,text='')=>{const el=doc.createElement(tag);el.textContent=text;parent.append(el);return el;};
  panel.replaceChildren();panel.hidden=false;
@@ -15,6 +15,7 @@ export function showEvaluationEditor(panel,employee,settings,existing,onSave,onC
   const option=add(framework,'option',label);option.value=value;
  }
  if(existing){framework.value=existing.framework_key;framework.disabled=true;}
+ else if(preferredFramework&&[...framework.options].some(option=>option.value===preferredFramework))framework.value=preferredFramework;
  const criteriaArea=add(form,'section');const preview=add(form,'p');preview.setAttribute('aria-live','polite');
  const controls=new Map();let catalog=[];
  function ratings(){return Object.fromEntries([...controls].filter(([,el])=>el.value!=='').map(([id,el])=>[id,Number(el.value)]));}

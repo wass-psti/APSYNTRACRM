@@ -16,3 +16,30 @@
 .ee-criteria-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 22px;padding-left:23px;margin:6px 0}
 .ee-criteria-list li{padding:2px 0;overflow-wrap:anywhere;font-size:.88rem;line-height:1.45}
 @media(max-width:650px){.ee-criteria-list{grid-template-columns:1fr}}
+
+/* CP-EE-UI-01: reference dashboard, scoped to Employee Evaluation. */
+.ee-app{--ee-surface:#fff;--ee-accent:#2563eb;--ee-soft:#eff6ff;background:#f8f9fb;padding:24px}
+[data-theme="dark"] .ee-app,.dark .ee-app,.ee-app[data-theme="dark"]{--ee-surface:#101518;--ee-accent:#4778e8;--ee-soft:#17263d;background:var(--ee-bg)}
+.ee-app .ee-card,.ee-app .ee-panel,.ee-app .ee-metric{background:var(--ee-surface);padding:18px}
+.ee-app .ee-metrics{grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:12px}
+.ee-app .ee-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px}
+.ee-app .ee-card{border-color:var(--ee-muted);border-radius:12px;gap:10px}
+.ee-app .ee-header button,.ee-app [data-ee-tabs] button{display:inline-flex;align-items:center;gap:7px}
+.ee-app .ee-card .ee-primary,.ee-app .ee-supervisor-card .ee-primary{background:var(--ee-accent);color:#fff;border-color:transparent;font-weight:600}
+.ee-app [data-department="finance"]{--ee-accent:#15803d;--ee-soft:#dcfce7}
+.ee-app [data-department="admin"]{--ee-accent:#7e22ce;--ee-soft:#f3e8ff}
+.ee-app [data-department="logistics"]{--ee-accent:#c2410c;--ee-soft:#ffedd5}
+.ee-app [data-department="sales"]{--ee-accent:#b91c1c;--ee-soft:#fee2e2}
+.ee-app .ee-department-chip{display:inline-block;align-self:start;width:fit-content;background:var(--ee-soft);color:var(--ee-accent);border-radius:999px;padding:4px 10px;font-size:.78rem;font-weight:600;max-width:100%;overflow-wrap:anywhere}
+.ee-app .ee-score-strip{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;background:var(--ee-card);border-radius:8px;padding:10px}
+.ee-app .ee-score-strip span{font-size:.75rem;color:var(--ee-muted)}
+.ee-app [data-ee-period]{position:relative;border-left:3px solid var(--ee-muted)}
+.ee-app [data-ee-period][data-window="Open"]{border-left-color:#16a34a}
+.ee-app [data-ee-period][data-window="Grace Period"]{border-left-color:#d97706}
+.ee-app .ee-period-configure{justify-self:start}
+.ee-app [data-ee-reference] > input{width:100%;margin:12px 0}
+.ee-app .ee-reference-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ee-app .ee-supervisor-card{text-align:center;justify-items:center}
+.ee-app .ee-supervisor-card .ee-primary{width:100%}
+[data-theme="dark"] .ee-app .ee-department-chip,.dark .ee-app .ee-department-chip,.ee-app[data-theme="dark"] .ee-department-chip{background:#243244;color:#dbeafe}
+@media(max-width:650px){.ee-app{padding:12px}.ee-app .ee-reference-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.ee-app .ee-card,.ee-app .ee-panel,.ee-app .ee-metric{padding:12px}}

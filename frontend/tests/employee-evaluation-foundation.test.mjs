@@ -207,3 +207,20 @@ test('legacy directory remains usable when the optional personnel RPC is not dep
  await assert.rejects(repo.loadPersonnel(),/RPC unavailable/);
  assert.equal((await repo.load()).employees.length,2);
 });
+
+
+test('reference supervisor views use only authorized active employees and actual direct reports',async()=>{
+ const {visibleSupervisors,visibleTeam,latestCompleted}=await import('../apps/EmployeeEvaluation/domain/reference-views.js');
+ const supervisor={...employee,id:'s1',role:'supervisor'};
+ const staff={...second,supervisor_id:supervisor.id};
+ const snapshot={scope:'management',actor:employee,employees:[employee,supervisor,staff,{...supervisor,id:'inactive',active:false}]};
+ assert.deepEqual(visibleSupervisors(snapshot).map(row=>row.id),['s1']);
+ assert.deepEqual(visibleTeam(snapshot,'s1').map(row=>row.id),[staff.id]);
+ assert.deepEqual(visibleTeam(snapshot,'inactive'),[]);
+ assert.deepEqual(visibleSupervisors({...snapshot,scope:'personal'}),[]);
+ assert.deepEqual(visibleTeam({...snapshot,scope:'team',actor:supervisor},'s1').map(row=>row.id),[staff.id]);
+ const v3={...record,framework_key:'leadership-v3',criteria_version:'v3-source-catalog-2',scoring_model:'unweighted-v3'};
+ assert.equal(latestCompleted([record],'leadership-v3'),null);
+ assert.equal(latestCompleted([record,v3],'leadership-v3').score.score,4.5);
+ assert.equal(latestCompleted([{...v3,status:'Draft'}],'leadership-v3'),null);
+});
