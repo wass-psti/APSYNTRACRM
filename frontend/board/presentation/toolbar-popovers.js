@@ -2,7 +2,7 @@
  * CP-CRM-DROPDOWN-02A — Board toolbar menus use the shared multi-instance
  * foreground lifecycle. No toolbar-specific exclusivity or outside listeners.
  */
-import {installForegroundDetailsMenus} from '../../dropdown-experience.js?v=cp-crm-dropdown-02a1-20261205';
+import {installForegroundDetailsMenus} from '../../dropdown-experience.js?v=cp-crm-dropdown-02a2-20261205';
 
 export const BOARD_TOOLBAR_POPOVER_SELECTOR=
  '.aps-board-shell .board-customize-toolbar > details:is(.board-tool-menu,.board-column-menu)';
