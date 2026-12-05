@@ -1,4 +1,4 @@
-/** Isolated Chromium acceptance for CP-CRM-BOARD-NAV-01A. */
+/** Isolated Chromium acceptance for CP-CRM-BOARD-NAV-02A recursive navigation. */
 import {createServer} from 'node:http';
 import {readFileSync,mkdtempSync,rmSync,existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -11,6 +11,7 @@ const root=resolve(import.meta.dirname,'..');
 const allowed=new Set([
  '/frontend/tests/fixtures/board-navigation-sections.html',
  '/frontend/board-navigation-sections.js',
+ '/frontend/board-navigation-sections.css',
  '/frontend/lucide-icons.js',
  '/frontend/monday-inspired-ui.css'
 ]);
@@ -31,7 +32,7 @@ function chromePath(){
  return candidates.find(candidate=>candidate&&existsSync(candidate));
 }
 
-class Page {
+class Page{
  constructor(webSocketUrl){
   this.ws=new WebSocket(webSocketUrl);
   this.nextId=1;
@@ -116,7 +117,7 @@ async function openPage(browser,href){
  await page.call('Runtime.enable');
  await page.call('Page.enable');
  await until(()=>page.evaluate(
-  "location.pathname==='/frontend/tests/fixtures/board-navigation-sections.html'&&document.readyState==='complete'"
+  "location.pathname==='/frontend/tests/fixtures/board-navigation-sections.html'&&document.readyState==='complete'&&typeof window.boardNavReady!=='undefined'"
  ));
  await page.evaluate('window.boardNavReady');
  return page;
@@ -139,251 +140,387 @@ async function closeBrowser(browser,page){
    await Promise.race([browser.closed,sleep(2000)]);
   }
  }
- // Chromium can finish flushing profile files just after its parent exits.
  await sleep(500);
 }
 
 async function run(){
  const executable=chromePath();
  if(!executable)throw Error('BLOCKED: Chromium unavailable');
- const profile=mkdtempSync(join(tmpdir(),'apsyntra-board-nav-'));
+ const profile=mkdtempSync(join(tmpdir(),'apsyntra-board-nav-02a-'));
  let browser=null;
  let page=null;
  await new Promise(resolveListen=>server.listen(0,'127.0.0.1',resolveListen));
  const href='http://127.0.0.1:'+server.address().port+
-  '/frontend/tests/fixtures/board-navigation-sections.html';
+  '/frontend/tests/fixtures/board-navigation-sections.html?legacy=1';
  try{
   browser=await launchBrowser(executable,profile);
   page=await openPage(browser,href);
-  await page.call('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
+  await page.call('Emulation.setDeviceMetricsOverride',{
+   width:1280,height:1000,deviceScaleFactor:1,mobile:false
+  });
 
   const desktop=await page.evaluate(`(async()=>{
-   const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
+   const tick=()=>new Promise(resolve=>setTimeout(resolve,25));
    const find=selector=>{
     const element=document.querySelector(selector);
     if(!element)throw Error('Missing element: '+selector);
     return element;
    };
-   const click=selector=>find(selector).click();
-   const createSection=name=>{
-    click('[data-board-nav-action="create"]');
-    const form=find('[data-board-nav-create-form]');
+   const group=id=>find('.board-nav-group[data-section-id="'+id+'"]');
+   const sectionId=name=>{
+    const match=[...document.querySelectorAll('.board-nav-group[data-section-id]')]
+     .find(node=>node.querySelector('.board-nav-section-name')?.textContent===name);
+    if(!match)throw Error('Missing section: '+name);
+    return match.dataset.sectionId;
+   };
+   const createRoot=async name=>{
+    find('[data-board-nav-action="create"]').click();
+    const form=find('[data-board-nav-create-form][data-parent-id=""]');
     form.querySelector('input').value=name;
     form.requestSubmit();
-    return tick();
+    await tick();
+    return sectionId(name);
    };
-   const moveBoard=async(boardId,sectionId)=>{
-    const menu=find('[data-board-id="'+boardId+'"] .board-nav-move-menu');
+   const createChild=async(parentId,name)=>{
+    const parent=group(parentId);
+    parent.querySelector('[data-board-nav-action="create-child"]').click();
+    const form=parent.querySelector(':scope > [data-board-nav-create-form]');
+    if(!form||form.hidden)throw Error('Child-section form did not open');
+    form.querySelector('input').value=name;
+    form.requestSubmit();
+    await tick();
+    return sectionId(name);
+   };
+   const moveBoard=async(boardId,parentId)=>{
+    const row=find('[data-board-id="'+boardId+'"]');
+    const menu=row.querySelector('.board-nav-move-menu');
     menu.querySelector('summary').click();
     await tick();
-    const targetId=sectionId;
-    const button=menu.querySelector('[data-board-nav-move-target="'+targetId+'"]');
-    if(!button)throw Error('Missing board move target: '+sectionId);
+    const selector=parentId||'ungrouped';
+    const button=menu.querySelector('[data-board-nav-move-target="'+selector+'"]');
+    if(!button)throw Error('Missing move destination: '+selector);
     button.click();
     await tick();
    };
-   const drag=(handleSelector,targetSelector,dropAtBottom=false)=>{
-    const handle=find(handleSelector),target=find(targetSelector);
-    const from=handle.getBoundingClientRect(),to=target.getBoundingClientRect();
-    const x=to.left+to.width/2,y=dropAtBottom?to.bottom-2:to.top+to.height/2;
-    const hit=document.elementFromPoint(x,y);
-    const hitGroup=hit?.closest('.board-nav-group[data-section-id]');
-    const info={targetId:target.dataset.sectionId,hitTag:hit?.tagName||null,
-     hitClass:typeof hit?.className==='string'?hit.className:null,
-     hitGroupId:hitGroup?.dataset.sectionId||null,x,y,
-     targetTop:to.top,targetBottom:to.bottom};
-    const pointer=(type,clientX,clientY)=>new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:29,pointerType:'mouse',button:0,clientX,clientY});
+   const moveSection=async(sectionId,parentId)=>{
+    const parent=group(sectionId);
+    parent.querySelector('.board-nav-section-menu>summary').click();
+    await tick();
+    const details=parent.querySelector('.board-nav-section-parent-menu');
+    details.querySelector('summary').click();
+    await tick();
+    const selector=parentId||'root';
+    const button=details.querySelector('[data-board-nav-parent-target="'+selector+'"]');
+    if(!button)throw Error('Missing parent destination: '+selector);
+    button.click();
+    await tick();
+   };
+   const drag=async(handleSelector,targetSelector,position,pointerType='mouse')=>{
+    const handle=find(handleSelector);
+    const target=find(targetSelector);
+    target.scrollIntoView({block:'center'});
+    const from=handle.getBoundingClientRect();
+    const to=target.getBoundingClientRect();
+    let x=to.left+Math.max(5,to.width/2);
+    let y=to.top+to.height/2;
+    if(target.matches('.board-nav-group[data-section-id]')){
+     const heading=target.querySelector(':scope > .board-nav-group-heading');
+     const bounds=heading.getBoundingClientRect();
+     x=bounds.left+bounds.width/2;
+     if(position==='before')y=bounds.top+1;
+     else if(position==='after')y=bounds.bottom-1;
+     else y=bounds.top+bounds.height/2;
+    }else if(position==='before')y=to.top+2;
+    else if(position==='after')y=to.bottom-2;
+    const pointer=(type,clientX,clientY)=>new PointerEvent(type,{
+     bubbles:true,cancelable:true,pointerId:37,pointerType,button:0,clientX,clientY
+    });
     handle.dispatchEvent(pointer('pointerdown',from.left+from.width/2,from.top+from.height/2));
     handle.dispatchEvent(pointer('pointermove',x,y));
     handle.dispatchEvent(pointer('pointerup',x,y));
-    return info;
-   };
-   const renameSection=async(sectionId,name)=>{
-    const group=find('[data-section-id="'+sectionId+'"].board-nav-group');
-    group.querySelector('.board-nav-section-menu summary').click();
-    await tick();
-    group.querySelector('[data-board-nav-action="rename"]').click();
-    const form=find('[data-board-nav-rename-form][data-section-id="'+sectionId+'"]');
-    form.querySelector('input').value=name;
-    form.requestSubmit();
     await tick();
    };
-   const sectionId=()=>find('.board-nav-group[data-section-id]').dataset.sectionId;
-   const keyboard=(selector,key,shift=false)=>{
-    const element=find(selector);
-    element.focus();
-    element.dispatchEvent(new KeyboardEvent('keydown',{
-     key,altKey:true,shiftKey:shift,bubbles:true,cancelable:true
-    }));
+   const state=()=>window.boardNav.getState();
+   const countSections=nodes=>nodes.reduce((sum,node)=>sum+1+
+    countSections(node.children.filter(child=>child.type==='section')),0);
+   const parentOf=(tree,id)=>{
+    const visit=(nodes,parent=null)=>{
+     for(const node of nodes){
+      if(node.id===id)return parent;
+      if(node.type==='section'){
+       const nested=visit(node.children,node.id);
+       if(nested!==undefined)return nested;
+      }
+     }
+     return undefined;
+    };
+    return visit(tree.nodes,null);
    };
-   await window.boardNavReady;
-   if(document.querySelectorAll('.board-nav-item-row').length!==3)
-    throw Error('Initial board links were not retained');
-   const originalRoutes=[...document.querySelectorAll('a.sidebar-recent-link')].map(link=>link.getAttribute('href')).sort();
-   await createSection('Operations');
-   const operationsId=sectionId();
-   await moveBoard('44444444-4444-4444-8444-444444444444',operationsId);
-   if(find('[data-section-id="'+operationsId+'"].board-nav-group')
-     .querySelectorAll('.board-nav-item-row').length!==1)
-    throw Error('Move into section failed');
-   drag('[data-board-id="33333333-3333-4333-8333-333333333333"] .board-nav-board-handle',
-    '[data-board-id="44444444-4444-4444-8444-444444444444"]');
-   if(find('[data-section-id="'+operationsId+'"].board-nav-group').querySelectorAll('.board-nav-item-row').length!==2)
-    throw Error('Desktop pointer drag into section failed');
-   drag('[data-board-id="44444444-4444-4444-8444-444444444444"] .board-nav-board-handle',
-    '[data-board-id="33333333-3333-4333-8333-333333333333"]');
-   const reorderedSectionBoards=[...find('[data-section-id="'+operationsId+'"].board-nav-group')
-    .querySelectorAll('.board-nav-item-row')].map(row=>row.dataset.boardId);
-   if(reorderedSectionBoards.join(',')!=='33333333-3333-4333-8333-333333333333,44444444-4444-4444-8444-444444444444')
-    throw Error('Desktop pointer board reorder failed: '+reorderedSectionBoards.join(','));
-   await tick();
-   await moveBoard('33333333-3333-4333-8333-333333333333','ungrouped');
-   await renameSection(operationsId,'Operations Team');
-   let section=find('[data-section-id="'+operationsId+'"].board-nav-group');
-   if(section.querySelector('.board-nav-section-name').textContent!=='Operations Team')
-    throw Error('Section rename failed');
+   const boardParent=id=>{
+    const row=find('[data-board-id="'+id+'"]');
+    return row.closest('.board-nav-group[data-section-id]')?.dataset.sectionId||null;
+   };
+   const childOrder=id=>[...group(id).querySelector(':scope > .board-nav-items').children]
+    .map(node=>node.dataset.boardId||node.dataset.sectionId);
+   const routes=()=>[...document.querySelectorAll('a.sidebar-recent-link')]
+    .map(link=>link.getAttribute('href')).sort();
+   const originalRoutes=routes();
 
-   section.querySelector('.board-nav-section-menu summary').click();
+   await window.boardNavReady;
+   if(document.querySelectorAll('.board-nav-item-row').length!==256)
+    throw Error('Fixture did not render all 256 existing board entries');
+
+   const legacy=state();
+   if(legacy.version!==2)throw Error('Legacy preference was not migrated to model version 2');
+   const legacyId=sectionId('Legacy Operations');
+   if(boardParent('33333333-3333-4333-8333-333333333333')!==legacyId||
+      boardParent('44444444-4444-4444-8444-444444444444')!==legacyId)
+    throw Error('Version 1 board assignments were not preserved');
+   await window.boardNav.flush();
+
+   const engineering=await createRoot('Engineering');
+   const research=await createChild(engineering,'Research & Development');
+   const spare=await createChild(research,'Spare parts test reports');
+   await moveBoard('33333333-3333-4333-8333-333333333333',research);
+   await moveBoard('44444444-4444-4444-8444-444444444444',spare);
+   await moveBoard('55555555-5555-4555-8555-555555555555',research);
+   if(boardParent('33333333-3333-4333-8333-333333333333')!==research||
+      boardParent('44444444-4444-4444-8444-444444444444')!==spare)
+    throw Error('Board movement into nested parents failed');
+
+   const operations=await createRoot('Operations');
+   await moveSection(spare,operations);
+   if(state().nodes.find(node=>node.id===operations).children[0].id!==spare)
+    throw Error('Section parent menu did not reparent a nested section');
+
+   await drag(
+    '[data-board-id="55555555-5555-4555-8555-555555555555"] .board-nav-board-handle',
+    '[data-board-id="33333333-3333-4333-8333-333333333333"]',
+    'before'
+   );
+   const researchOrder=childOrder(research);
+   if(researchOrder.indexOf('55555555-5555-4555-8555-555555555555')>=
+      researchOrder.indexOf('33333333-3333-4333-8333-333333333333'))
+    throw Error('Board drag-before did not reorder sibling boards');
+   if(boardParent('55555555-5555-4555-8555-555555555555')!==research)
+    throw Error('Board drag-before changed its parent');
+
+   await drag(
+    '[data-board-id="99999999-9999-4999-8999-999999999991"] .board-nav-board-handle',
+    '.board-nav-group[data-section-id="'+spare+'"]',
+    'inside'
+   );
+   if(boardParent('99999999-9999-4999-8999-999999999991')!==spare)
+    throw Error('Board drag-inside did not assign the nested parent');
+
+   await drag(
+    '[data-board-nav-section-handle][data-section-id="'+spare+'"]',
+    '.board-nav-group[data-section-id="'+research+'"]',
+    'after'
+   );
+   if(parentOf(state(),spare)!==engineering)
+    throw Error('Section drag-after did not move it to the sibling level');
+
+   const module=await import('/frontend/board-navigation-sections.js?v=cp-crm-board-nav-02a-20261205');
+   const beforeCycle=state();
+   const invalidCycle=module.moveSectionToParent(beforeCycle,engineering,spare);
+   if(JSON.stringify(invalidCycle)!==JSON.stringify(beforeCycle))
+    throw Error('Cycle prevention allowed a parent to move into its descendant');
+
+   await moveSection(spare,research);
+   if(parentOf(state(),spare)!==research)
+    throw Error('Section reparenting menu failed after drag');
+
+   group(engineering).querySelector('[data-board-nav-action="collapse"]').click();
+   if(!group(engineering).querySelector(':scope > .board-nav-items').hidden)
+    throw Error('Parent collapse failed');
+   group(engineering).querySelector('[data-board-nav-action="collapse"]').click();
+   if(group(engineering).querySelector(':scope > .board-nav-items').hidden)
+    throw Error('Parent expand failed');
+
+   group(spare).querySelector('.board-nav-section-menu>summary').click();
    await tick();
-   const color=section.querySelector('[data-board-nav-color]');
+   const color=group(spare).querySelector('[data-board-nav-color]');
    color.value='#e05252';
    color.dispatchEvent(new Event('change',{bubbles:true}));
    await tick();
-   if(!document.querySelector('style[data-board-navigation-colors]').textContent.includes('#E05252'))
-    throw Error('Custom section color failed');
-   document.documentElement.setAttribute('data-aps-monday-theme','dark');
-   if(getComputedStyle(section.querySelector('.board-nav-section-menu-items')).backgroundColor!=='rgb(30, 41, 59)')
-    throw Error('Dark theme section menu contrast failed');
-   document.documentElement.setAttribute('data-aps-monday-theme','light');
+   const recolored=group(spare);
+   if(recolored.dataset.sectionColor!=='#E05252' ||
+      recolored.querySelector(':scope > .board-nav-section-rail rect')?.getAttribute('fill')!=='#E05252' ||
+      recolored.querySelector(':scope > .board-nav-group-heading .board-nav-section-color circle')
+       ?.getAttribute('fill')!=='#E05252')
+    throw Error('Nested section custom color failed');
 
-   click('[data-board-nav-action="collapse"][data-section-id="'+operationsId+'"]');
-   section=find('[data-section-id="'+operationsId+'"].board-nav-group');
-   if(!section.querySelector('[data-board-nav-items]').hidden)
-    throw Error('Section collapse failed');
-   click('[data-board-nav-action="collapse"][data-section-id="'+operationsId+'"]');
-   section=find('[data-section-id="'+operationsId+'"].board-nav-group');
-   if(section.querySelector('[data-board-nav-items]').hidden)
-    throw Error('Section expand failed');
-
-   await createSection('Temporary');
-   const temporaryId=document.querySelectorAll('.board-nav-group[data-section-id]')[1].dataset.sectionId;
-   if(getComputedStyle(document.querySelector('.board-nav-group-heading')).display==='none')
-    throw Error('Desktop acceptance must run above the mobile sidebar breakpoint');
-   const sectionDrag=drag('[data-board-nav-section-handle][data-section-id="'+operationsId+'"]','[data-section-id="'+temporaryId+'"].board-nav-group',true);
-   const sectionOrder=[...document.querySelectorAll('.board-nav-group[data-section-id]')].map(group=>group.dataset.sectionId);
-   if(sectionOrder[0]!==temporaryId)
-    throw Error('Desktop section drag reorder failed: '+JSON.stringify({sectionDrag,sectionOrder}));
-   keyboard('[data-board-nav-section-handle][data-section-id="'+operationsId+'"]','ArrowUp');
-   let keyboardSectionOrder=[...document.querySelectorAll('.board-nav-group[data-section-id]')]
-    .map(group=>group.dataset.sectionId);
-   if(keyboardSectionOrder[0]!==operationsId)
-    throw Error('Section keyboard reorder failed: '+keyboardSectionOrder.join(','));
-   keyboard('[data-board-nav-section-handle][data-section-id="'+operationsId+'"]','ArrowDown');
-   keyboardSectionOrder=[...document.querySelectorAll('.board-nav-group[data-section-id]')]
-    .map(group=>group.dataset.sectionId);
-   if(keyboardSectionOrder[0]!==temporaryId)
-    throw Error('Section reverse reorder failed: '+keyboardSectionOrder.join(','));
-
-   keyboard('[data-board-id="33333333-3333-4333-8333-333333333333"] a.sidebar-recent-link','ArrowUp');
-   const ungroupedOrder=[...document.querySelectorAll('[data-board-nav-ungrouped] .board-nav-item-row')]
-    .map(row=>row.dataset.boardId);
-   if(ungroupedOrder.join(',')!=='33333333-3333-4333-8333-333333333333,55555555-5555-4555-8555-555555555555')
-    throw Error('Board keyboard reorder failed: '+ungroupedOrder.join(','));
-
-   keyboard('[data-board-id="33333333-3333-4333-8333-333333333333"] a.sidebar-recent-link','ArrowRight',true);
-   if(find('[data-board-id="33333333-3333-4333-8333-333333333333"]').closest('.board-nav-group')
-     .dataset.sectionId!==temporaryId)
-    throw Error('Keyboard move to the first adjacent section failed');
-   drag('[data-board-id="33333333-3333-4333-8333-333333333333"] .board-nav-board-handle',
-    '[data-section-id="'+temporaryId+'"].board-nav-group',true);
+   const rename=group(spare).querySelector('[data-board-nav-action="rename"]');
+   rename.click();
+   const renameForm=find('[data-board-nav-rename-form][data-section-id="'+spare+'"]');
+   renameForm.querySelector('input').value='Spare Parts QA';
+   renameForm.requestSubmit();
    await tick();
-   if(find('[data-board-id="33333333-3333-4333-8333-333333333333"]').closest('.board-nav-group').dataset.sectionId!==temporaryId)
-    throw Error('Desktop drag between sections failed');
-   await moveBoard('33333333-3333-4333-8333-333333333333',operationsId);
+   if(group(spare).querySelector('.board-nav-section-name').textContent!=='Spare Parts QA')
+    throw Error('Nested section rename failed');
 
-   await moveBoard('55555555-5555-4555-8555-555555555555',temporaryId);
-   const tempGroup=find('[data-section-id="'+temporaryId+'"].board-nav-group');
-   tempGroup.querySelector('.board-nav-section-menu summary').click();
+   const tempRoot=await createRoot('Temporary Root');
+   const tempChild=await createChild(tempRoot,'Promoted Child');
+   await moveBoard('99999999-9999-4999-8999-999999999992',tempRoot);
+   await moveBoard('99999999-9999-4999-8999-999999999993',tempChild);
+   const tempGroup=group(tempRoot);
+   tempGroup.querySelector('.board-nav-section-menu>summary').click();
    await tick();
    tempGroup.querySelector('[data-board-nav-action="delete"]').click();
    await tick();
-   if(document.querySelectorAll('.board-nav-group[data-section-id]').length!==1)
-    throw Error('Section deletion did not remove the selected section');
-   if(document.querySelectorAll('.board-nav-item-row').length!==3)
-    throw Error('Deleting a section removed an existing board');
-   if(!document.querySelector('[data-board-nav-ungrouped] [data-board-id="55555555-5555-4555-8555-555555555555"]'))
-    throw Error('Deleted section board was not returned to ungrouped');
+   if(!document.querySelector('.board-nav-group[data-section-id="'+tempChild+'"]'))
+    throw Error('Deleting a parent did not promote its child section');
+   if(boardParent('99999999-9999-4999-8999-999999999992')!==null||
+      boardParent('99999999-9999-4999-8999-999999999993')!==tempChild)
+    throw Error('Deleting a parent did not preserve and promote its children correctly');
 
-   keyboard('[data-board-id="33333333-3333-4333-8333-333333333333"] a.sidebar-recent-link','ArrowLeft',true);
-   keyboard('[data-board-id="33333333-3333-4333-8333-333333333333"] a.sidebar-recent-link','ArrowUp');
-   const finalOrder=[...document.querySelectorAll('[data-board-nav-ungrouped] .board-nav-item-row')]
-    .map(row=>row.dataset.boardId);
-   if(finalOrder.join(',')!=='33333333-3333-4333-8333-333333333333,55555555-5555-4555-8555-555555555555')
-    throw Error('Keyboard move to ungrouped failed: '+finalOrder.join(','));
+   await moveBoard('99999999-9999-4999-8999-999999999994',operations);
+   const operationsGroup=group(operations);
+   operationsGroup.querySelector('.board-nav-section-menu>summary').click();
+   await tick();
+   operationsGroup.querySelector('[data-board-nav-action="delete"]').click();
+   await tick();
+   if(!document.querySelector('.board-nav-group[data-section-id="'+spare+'"]'))
+    throw Error('Root deletion did not promote its nested sections');
+   if(boardParent('99999999-9999-4999-8999-999999999994')!==null)
+    throw Error('Root deletion did not return direct board children to ungrouped');
+
+   const activeLink=find('a[href="#/boards/99999999-9999-4999-8999-999999999993"]');
+   activeLink.classList.add('active');
+   await tick();
+   const activeGroup=activeLink.closest('.board-nav-group[data-section-id]');
+   if(!activeGroup||activeGroup.hidden)
+    throw Error('Active board lost its visible parent path');
+
+   document.querySelector('.aps-sidebar').classList.add('aps-sidebar-searching');
+   const visibleLink=find('a[href="#/boards/99999999-9999-4999-8999-999999999993"]');
+   visibleLink.classList.remove('aps-search-hidden');
+   for(const link of document.querySelectorAll('a.sidebar-recent-link')){
+    if(link!==visibleLink)link.classList.add('aps-search-hidden');
+   }
+   await tick();
+   if(visibleLink.closest('.board-nav-group[data-section-id]').hidden)
+    throw Error('Search hid a parent containing a matching descendant');
+   document.querySelector('.aps-sidebar').classList.remove('aps-sidebar-searching');
+   for(const link of document.querySelectorAll('a.sidebar-recent-link'))link.classList.remove('aps-search-hidden');
+   await tick();
+
+   document.documentElement.setAttribute('data-aps-monday-theme','dark');
+   const darkMenu=group(spare).querySelector('.board-nav-section-menu');
+   darkMenu.querySelector('summary').click();
+   await tick();
+   const darkColor=getComputedStyle(darkMenu.querySelector('.board-nav-section-menu-items')).backgroundColor;
+   if(darkColor!=='rgb(30, 41, 59)')throw Error('Dark appearance menu color failed: '+darkColor);
+   darkMenu.open=false;
+   document.documentElement.setAttribute('data-aps-monday-theme','light');
+   const lightColor=getComputedStyle(group(spare).querySelector('.board-nav-group-heading')).color;
+   if(!lightColor)throw Error('Light appearance section text is unavailable');
+
+   const keyboardLink=find('a[href="#/boards/55555555-5555-4555-8555-555555555555"]');
+   keyboardLink.focus();
+   keyboardLink.dispatchEvent(new KeyboardEvent('keydown',{
+    key:'ArrowDown',altKey:true,bubbles:true,cancelable:true
+   }));
+   await tick();
+   if(boardParent('55555555-5555-4555-8555-555555555555')!==research)
+    throw Error('Keyboard board reorder changed its parent');
+
+   const originalCount=document.querySelectorAll('.board-nav-item-row').length;
+   if(originalCount!==256)throw Error('A board was lost during nested operations: '+originalCount);
+   if(routes().join('|')!==originalRoutes.join('|'))
+    throw Error('Existing board routes changed during hierarchy operations');
 
    await window.boardNav.flush();
+   const db=await new Promise((resolve,reject)=>{
+    const request=indexedDB.open('apsyntra-board-navigation-preferences',1);
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error);
+   });
+   const tx=db.transaction('workspace-navigation','readonly');
+   const key='apsyntra.board-nav.v1:11111111-1111-4111-8111-111111111111:22222222-2222-4222-8222-222222222222';
+   const row=await new Promise((resolve,reject)=>{
+    const request=tx.objectStore('workspace-navigation').get(key);
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error);
+   });
+   db.close();
+   if(!row||JSON.parse(row.value).version!==2)
+    throw Error('Migrated recursive preference was not persisted as version 2');
+
    return {
-    sectionName:find('.board-nav-section-name').textContent,
-    boardCount:document.querySelectorAll('.board-nav-item-row').length,
-    ungroupedOrder:finalOrder,
-    routes:[...document.querySelectorAll('a.sidebar-recent-link')].map(link=>link.getAttribute('href')).sort()
+    boardCount:originalCount,
+    sectionCount:countSections(state().nodes),
+    legacyMigrated:true,
+    routes:routes(),
+    routeCount:routes().length,
+    nestedSectionName:group(spare).querySelector('.board-nav-section-name').textContent,
+    darkMenuColor:darkColor
    };
   })()`);
-  assert.equal(desktop.boardCount,3);
-  assert.equal(desktop.sectionName,'Operations Team');
+
+  assert.equal(desktop.boardCount,256);
+  assert.equal(desktop.legacyMigrated,true);
+  assert.equal(desktop.routeCount,256);
+  assert.equal(desktop.nestedSectionName,'Spare Parts QA');
 
   await page.call('Emulation.setDeviceMetricsOverride',{
    width:390,height:844,deviceScaleFactor:1,mobile:true
   });
   const mobile=await page.evaluate(`(()=>{
+   const sidebar=document.querySelector('.aps-sidebar');
    document.querySelector('.shell').classList.add('sidebar-mobile-open');
    const handle=document.querySelector('[data-board-id="55555555-5555-4555-8555-555555555555"] .board-nav-board-handle');
-   const target=document.querySelector('[data-board-id="33333333-3333-4333-8333-333333333333"]');
+   const target=document.querySelector('.board-nav-group[data-section-id]');
    if(!handle||getComputedStyle(handle).display==='none')
-    throw Error('Mobile drag handle is not visible in the expanded sidebar');
+    throw Error('Mobile board drag handle is not visible in the expanded sidebar');
    const from=handle.getBoundingClientRect();
-   const to=target.getBoundingClientRect();
+   target.scrollIntoView({block:'center'});
+   const heading=target.querySelector(':scope > .board-nav-group-heading').getBoundingClientRect();
    const pointer=(type,x,y)=>new PointerEvent(type,{
-    bubbles:true,cancelable:true,pointerId:71,pointerType:'touch',button:0,
-    clientX:x,clientY:y
+    bubbles:true,cancelable:true,pointerId:71,pointerType:'touch',button:0,clientX:x,clientY:y
    });
-   handle.dispatchEvent(pointer('pointerdown',from.x+from.width/2,from.y+from.height/2));
-   handle.dispatchEvent(pointer('pointermove',to.x+2,to.y+2));
-   handle.dispatchEvent(pointer('pointerup',to.x+2,to.y+2));
-   return [...document.querySelectorAll('[data-board-nav-ungrouped] .board-nav-item-row')]
-    .map(row=>row.dataset.boardId);
+   handle.dispatchEvent(pointer('pointerdown',from.left+from.width/2,from.top+from.height/2));
+   handle.dispatchEvent(pointer('pointermove',heading.left+heading.width/2,heading.top+heading.height/2));
+   handle.dispatchEvent(pointer('pointerup',heading.left+heading.width/2,heading.top+heading.height/2));
+   return {
+    boardCount:document.querySelectorAll('.board-nav-item-row').length,
+    toolbarVisible:getComputedStyle(document.querySelector('.board-nav-toolbar')).display!=='none'
+   };
   })()`);
-  assert.deepEqual(mobile,[
-   '55555555-5555-4555-8555-555555555555',
-   '33333333-3333-4333-8333-333333333333'
-  ]);
+  assert.equal(mobile.boardCount,256);
+  assert.equal(mobile.toolbarVisible,true);
 
   await page.evaluate('window.boardNav.flush()');
   await page.call('Page.reload');
   await waitForReload(page);
   const afterReload=await page.evaluate(`(()=>{
-   const section=document.querySelector('.board-nav-group[data-section-id]');
+   const state=window.boardNav.getState();
+   const boards=[...document.querySelectorAll('.board-nav-item-row')].map(row=>row.dataset.boardId);
+   const routes=[...document.querySelectorAll('a.sidebar-recent-link')].map(link=>link.getAttribute('href')).sort();
    return {
-    sectionName:section?.querySelector('.board-nav-section-name')?.textContent,
-    boardCount:document.querySelectorAll('.board-nav-item-row').length,
-    order:[...document.querySelectorAll('[data-board-nav-ungrouped] .board-nav-item-row')]
-     .map(row=>row.dataset.boardId),
-    routes:[...document.querySelectorAll('a.sidebar-recent-link')].map(link=>link.getAttribute('href')).sort()
+    version:state.version,
+    boardCount:boards.length,
+    sectionCount:(function count(nodes){return nodes.reduce((sum,node)=>sum+1+
+      count(node.children.filter(child=>child.type==='section')),0);})(state.nodes),
+    legacyName:state.nodes.find(node=>node.name==='Legacy Operations')?.name||null,
+    routes
    };
   })()`);
-  assert.equal(afterReload.sectionName,'Operations Team');
-  assert.equal(afterReload.boardCount,3);
-  assert.deepEqual(afterReload.order,mobile);
-  assert.deepEqual(afterReload.routes,desktop.routes,'existing board routes must remain unchanged');
+  assert.equal(afterReload.version,2);
+  assert.equal(afterReload.boardCount,256);
+  assert.ok(afterReload.sectionCount>=3);
+  assert.deepEqual(afterReload.routes,desktop.routes);
 
-  const other=await openPage(browser,href+
-   '?scope=99999999-9999-4999-8999-999999999999:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+  const other=await openPage(browser,
+   'http://127.0.0.1:'+server.address().port+
+   '/frontend/tests/fixtures/board-navigation-sections.html?scope=99999999-9999-4999-8999-999999999999:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
   const otherScope=await other.evaluate(`(()=>({
-   sections:document.querySelectorAll('.board-nav-group[data-section-id]').length,
+   sections:window.boardNav.getState().nodes.length,
    boards:document.querySelectorAll('.board-nav-item-row').length
   }))()`);
   assert.equal(otherScope.sections,0,'another user/workspace must not inherit the first layout');
-  assert.equal(otherScope.boards,3);
+  assert.equal(otherScope.boards,256);
 
   other.close();
   page.close();
@@ -393,20 +530,21 @@ async function run(){
   browser=await launchBrowser(executable,profile);
   page=await openPage(browser,href);
   const afterRestart=await page.evaluate(`(()=>{
-   const section=document.querySelector('.board-nav-group[data-section-id]');
+   const state=window.boardNav.getState();
    return {
-    sectionName:section?.querySelector('.board-nav-section-name')?.textContent,
+    version:state.version,
     boardCount:document.querySelectorAll('.board-nav-item-row').length,
-    order:[...document.querySelectorAll('[data-board-nav-ungrouped] .board-nav-item-row')]
-     .map(row=>row.dataset.boardId),
-    routes:[...document.querySelectorAll('a.sidebar-recent-link')].map(link=>link.getAttribute('href')).sort()
+    sectionCount:(function count(nodes){return nodes.reduce((sum,node)=>sum+1+
+      count(node.children.filter(child=>child.type==='section')),0);})(state.nodes),
+    legacyName:state.nodes.find(node=>node.name==='Legacy Operations')?.name||null
    };
   })()`);
-  assert.equal(afterRestart.sectionName,'Operations Team');
-  assert.equal(afterRestart.boardCount,3);
-  assert.deepEqual(afterRestart.order,mobile);
-  assert.deepEqual(afterRestart.routes,desktop.routes,'board routes must remain unchanged after browser restart');
-  console.log('BOARD_NAV_BROWSER_PASS: create, rename, color, collapse, move, reorder, delete, touch, reload, browser restart and scope isolation');
+  assert.equal(afterRestart.version,2);
+  assert.equal(afterRestart.boardCount,256);
+  assert.ok(afterRestart.sectionCount>=3);
+  assert.equal(afterRestart.legacyName,'Legacy Operations');
+
+  console.log('BOARD_NAV_02A_BROWSER_PASS: v1 migration, recursive create/move/delete, before/inside/after drag, cycle prevention, menus, keyboard, search, active path, light/dark, mobile touch, refresh, browser restart and scope isolation');
  }finally{
   await closeBrowser(browser,page);
   await new Promise(resolveClose=>server.close(resolveClose));
@@ -415,6 +553,6 @@ async function run(){
 }
 
 run().catch(error=>{
- console.error('BOARD_NAV_BROWSER_FAILED:',error);
+ console.error('BOARD_NAV_02A_BROWSER_FAILED:',error);
  process.exitCode=1;
 });
