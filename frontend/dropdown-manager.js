@@ -119,8 +119,8 @@ export function registerDropdownTrigger(trigger) {
   };
 }
 
-/** Register one open surface. Duplicate trigger/menu pairs reuse the original
- * registration. A nested trigger automatically inherits its open parent menu.
+/** Register one open surface. Conflicting trigger/menu registrations are rejected.
+ * A nested trigger automatically inherits its open parent menu.
  */
 export function registerOpenDropdown(trigger, menu, onDismiss = () => {}) {
   const doc = menu?.ownerDocument || trigger?.ownerDocument;
@@ -130,7 +130,9 @@ export function registerOpenDropdown(trigger, menu, onDismiss = () => {}) {
   const existing = [...state.open].find(entry =>
     entry.trigger === trigger || entry.menu === menu
   );
-  if (existing) return existing.unregister;
+  // Never give a second controller the first controller's cleanup handle.
+  // A rejected duplicate can use its component's existing fallback instead.
+  if (existing) return null;
 
   const parent = [...state.open].reverse().find(entry =>
     containsTarget(entry.menu, trigger)
@@ -172,7 +174,7 @@ export function registerOpenDropdown(trigger, menu, onDismiss = () => {}) {
   return entry.unregister;
 }
 
-/** Return the existing unregister function for an already-open menu. */
+/** Return the dismissal callback for an already-open menu, if one exists. */
 export function getOpenDropdownDismiss(doc, menu) {
   const state = documents.get(doc);
   const entry = state && [...state.open].find(item => item.menu === menu);
