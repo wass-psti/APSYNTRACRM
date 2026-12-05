@@ -14,7 +14,8 @@ const browserBin = [
   '/usr/bin/chromium',
   '/usr/bin/chromium-browser',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/Applications/Chromium.app/Contents/MacOS/Chromium'
+  '/Applications/Chromium.app/Contents/MacOS/Chromium',
+  chromium.executablePath()
 ].find(path => path && existsSync(path));
 
 assert.ok(browserBin, 'Chromium executable is required');
