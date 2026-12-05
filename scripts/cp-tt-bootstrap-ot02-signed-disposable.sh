@@ -52,7 +52,7 @@ python3 - "$ROOT/sql/tests/cp-tt-duration-ot-prerequisites.sql" > "/tmp/$ID-dura
 from pathlib import Path
 import re,sys
 source=Path(sys.argv[1]).read_text()
-stub="CREATE TABLE private.tt_attendance_board_projection(board_id uuid,record_id uuid);\\n"
+stub="CREATE TABLE private.tt_attendance_board_projection(board_id uuid,record_id uuid);"+chr(10)
 assert source.count(stub)==1,source.count(stub)
 source=source.replace(stub,"")
 print(source)
