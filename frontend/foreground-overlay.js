@@ -196,7 +196,7 @@ export function showForegroundPopover(menu, trigger, {
   kind = 'menu',
   onDismiss = null,
   onPlacementFailure = null,
-  placement = 'bottom-start',
+  placement = null,
   gap = 8,
   maxHeight = 370
 } = {}) {
@@ -212,7 +212,8 @@ export function showForegroundPopover(menu, trigger, {
   const previousPopover = menu.getAttribute('popover');
   const previousId = menu.getAttribute('id');
   if (!menu.id) menu.id = 'aps-foreground-' + (++surfaceSequence);
-  const align = placement.endsWith('-end') ? 'end' : 'start';
+  const resolvedPlacement = placement || (kind === 'action' ? 'bottom-end' : 'bottom-start');
+  const align = resolvedPlacement.endsWith('-end') ? 'end' : 'start';
   const placementRule = createPlacementRule(doc, menu, maxHeight);
   const needsMeasuredRule = kind !== 'search' ||
     !supportsCssAnchorPositioning(doc);
