@@ -17,3 +17,9 @@ test('FuelTrans performance browser selector matches the current ticket queue ma
  assert.match(app,/class="ft-list-page ft-queue-page"/);
  assert.doesNotMatch(browser,/\.ft-queue-panel/);
 });
+
+test('FuelTrans benchmark records the queue tab and sidebar badge count reads',()=>{
+ const browser=readFileSync('scripts/cp-crm-perf-01b-fueltrans.mjs','utf8');
+ assert.match(browser,/expectedCountRequests=destination==='dashboard'\?6:2/);
+ assert.match(browser,/inactive-tab total \+ sidebar badge total/);
+});
