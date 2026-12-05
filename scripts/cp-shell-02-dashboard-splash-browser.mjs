@@ -22,7 +22,9 @@ const app=readFileSync(join(repo,'frontend/app.js'),'utf8');
 const slice=(from,to)=>app.slice(app.indexOf(from),app.indexOf(to,app.indexOf(from)));
 const view=slice('function overviewBoardPreview(','function boardsPage(){');
 const card=slice('function boardCard(board,index){','function empty(');
-const boardResults=slice('function dashboardBoardResults(','function ');
+const boardResultsStart=app.indexOf('function dashboardBoardResults(');
+const boardResultsEnd=app.indexOf('\\nfunction ',boardResultsStart+1);
+const boardResults=app.slice(boardResultsStart,boardResultsEnd);
 const sidebarStart=app.indexOf('function sidebar(){');
 const sidebarEnd=app.indexOf('// One permission-checked application list',sidebarStart);
 const sidebarSource=app.slice(sidebarStart,sidebarEnd);
@@ -46,7 +48,7 @@ const sidebarMarkup=new Function('state','showEngineeringDiagnostics','location'
  ()=>false,{search:''},()=>false,()=>null,()=>[] ,()=>'',()=>'',()=>'',()=>'',()=>'',esc,()=>'',boardIcon);
 const render=new Function('state','name','e','overviewIcon','boardCard','empty','signedCrmRoleLabel','signedCrmIdentityLabel','workspaceRelationLabel',
  'TRADELINK_BOARD_ID','isStandaloneApplicationBoard',
- 'boardCardActionState','BOARD_CARD_LIFECYCLE_ENABLED','trashBoardSelection','iconColor','publicBoardDescription','displayDate',
+ 'boardCardActionState','BOARD_CARD_LIFECYCLE_ENABLED','trashBoardSelection','iconColor','publicBoardDescription','displayDate','boardIcon',
  card+view+'\nreturn overview();');
 const dashboard=render({boards,roleVerified:false,context:{profile:{platform_role:'employee'}}},()=> 'Lucky Ampalayohan',esc,overviewIcon,undefined,
  ()=>'<div>Empty</div>',()=> 'Workspace member',()=> 'member',()=> 'Workspace member','tl',()=>false,()=> 'VIEW',false,new Set(),i=>['','green','orange','pink','blue','violet'][i%6],()=> 'Track your team’s work and updates.',()=> 'Nov 29, 2026',boardIcon);
