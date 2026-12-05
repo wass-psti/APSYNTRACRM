@@ -411,7 +411,13 @@ export function mountAccountMenu(host, {getTheme, setTheme}) {
         else menu.setAttribute('popover', previousPopover);
       }
     }
-    trigger.setAttribute('aria-expanded', String(!!entry.stop));
+    if (!entry.stop) {
+      openMenus.delete(trigger);
+      menu.remove();
+      trigger.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    trigger.setAttribute('aria-expanded', 'true');
     items(menu)[0]?.focus();
   }
 
