@@ -52,8 +52,9 @@ python3 - "$ROOT/sql/tests/cp-tt-duration-ot-prerequisites.sql" > "/tmp/$ID-dura
 from pathlib import Path
 import re,sys
 source=Path(sys.argv[1]).read_text()
-source,n=re.subn(r"CREATE TABLE private\\.tt_attendance_board_projection\\(board_id uuid,record_id uuid\\);\\n","",source)
-assert n==1,n
+stub="CREATE TABLE private.tt_attendance_board_projection(board_id uuid,record_id uuid);\\n"
+assert source.count(stub)==1,source.count(stub)
+source=source.replace(stub,"")
 print(source)
 PY
 docker cp "/tmp/$ID-duration-ot-prerequisites.sql" "$DB:/tmp/duration-ot-prerequisites.sql"
