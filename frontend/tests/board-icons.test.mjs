@@ -20,6 +20,7 @@ test('semantic board categories resolve to canonical icons in the pinned Lucide 
   [{name:'Tool Traceability'},'package-search'],
   [{name:'Fund Released Tracker'},'wallet'],
   [{name:'FuelTrans'},'truck'],
+  [{name:'FuelTrack+'},'truck'],
   [{name:'Sales Pipeline'},'chart-no-axes-column'],
   [{name:'TalkBox'},'messages-square'],
   [{name:'Order Intake'},'file-text'],
