@@ -2835,6 +2835,13 @@
       "file": "20261205093000_cp_ft_stations_01_station_manager.sql",
       "bytes": 20571,
       "sha256": "dad0e4a54c061f9827ae3e5af5ef23e5a5c6f5255ce02bd00d7b22d073f3bd1f"
+    },
+    {
+      "version": "20261205110000",
+      "name": "cp_ft_analytics_01_analytics_audit",
+      "file": "20261205110000_cp_ft_analytics_01_analytics_audit.sql",
+      "bytes": 11335,
+      "sha256": "e36d4135a41a6b09a1d80f6008228a783f885642b459f6e05eff775430ef46cc"
     }
   ],
   "applied_only": [

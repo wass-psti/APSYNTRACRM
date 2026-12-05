@@ -10,8 +10,8 @@ import {collectReadOnlySnapshot,snapshotSha256} from './export-domain.js';
 import {projectTicketTimers,formatDuration} from './timer-domain.js';
 import {buildWorkflowQuery} from './queue-domain.js';
 import {auditFieldChanges,auditActorLabel} from './history-domain.js';
-import {REPORTS,collectReportRows,summarizeReports,reportCsv,canReadReports} from './analytics-domain.js';
-import {parseReportWindow,applyReportWindow,reportWindowLabel} from './report-window-domain.js';
+import {collectReportRows,summarizeReports,canReadReports} from './analytics-domain.js';
+import {liveTickets,executiveMetrics,analyticsMetrics,clientMetrics,downtimeMetrics,responseMetrics,parseTechnicianAnalytics,auditFeed,periodRange,inPeriod,renderAnalyticsPage,renderExecutive,renderAnalytics,renderLifecycle,renderClient,renderDowntime,renderTechnicians,renderAudit,renderExport} from './analytics-audit01.js';
 import {buildLifecycleExportWorkbook} from './lifecycle-export.js';
 import {buildClientSummaryPdfDefinition} from './report-pdf.js';
 import {SYSTEM_TYPES,normalizeQueueFilters,buildQueueFiltersQuery} from './queue-filters15.js';
@@ -20,7 +20,7 @@ import {validateCreateEvidence,uploadCreatedTicketEvidence,creationEvidenceMessa
 import {validateBatchStations,stationTicketTitle,runSequentialTicketBatch,batchOutcomeMessage} from './batch-create19.js';
 import {reconcileUncertainTicket,validateUncertainReceipt} from './ticket-reconcile21.js';
 import {TICKET_DELETION_ROLES,executeSoftDelete,executeRestore} from './ticket-delete23.js';
-import {callTicketDeletionRpc,callStationRpc} from './supabase-client.js';
+import {callTicketDeletionRpc,callStationRpc,callAnalyticsRpc,readRecentTicketEvents} from './supabase-client.js';
 import {parseStationRegistry,renderStationManager,renderStationList,validateStationHeader,validateAnyDesk,validateDocumentLink,validateDocumentFile,readVariablesForm,validateVariables,STATION_DOCUMENT_MAX_BYTES} from './station-manager01.js';
 import {bulkDelete,recoveryPage} from './ticket-bulk24.js';
 import {projectRecovery25,permanentDelete25} from './recovery25.js';
@@ -59,8 +59,6 @@ const HOST_EMBEDDED=true;
 let viewRevision=0; // Ignore out-of-order results after navigation or workspace changes.
 let pendingUncertainTicket=null; // Minimal identity-only receipt, never an automatic retry.
 let postCreateNotice=null; // Bound to one confirmed ticket; never re-submit on navigation.
-let reportRowsCache=null;
-let reportScopeMeta=null;
 let recoveryPage24=0;let recoverySearch24='';
 let autoRefreshHandle25=null;
 let refreshMs25=(()=>{try{return normalizeRefresh25(localStorage.getItem('fueltrans-auto-refresh-ms-v1')??DEFAULT_REFRESH25)}catch{return DEFAULT_REFRESH25}})();
@@ -136,9 +134,9 @@ const navigation=[
   ['create-ticket','Create Ticket','＋'],['tickets','Ticket Queue','▤'],
   ['my-claimed','My Claimed Tickets','◉'],
   ['handover','Shift Handover','⇄'],['station-history','Station Manager','▣']]},
- {label:'INSIGHTS',links:[['reports','Analytics & Reports','▥'],['notifications','Notifications','♧'],['report-bug','Report Issue','⚑']]},
- {label:'SYSTEM',links:[['admin','Administration','⚙'],['users','Role Configuration','♙'],
-  ['sessions','Sessions','◷'],['audit','Audit Events','☰'],
+ {label:'INSIGHTS',links:[['reports','Analytics & Audit','▥'],['notifications','Notifications','♧'],['report-bug','Report Issue','⚑']]},
+ {label:'SYSTEM',links:[['admin','Administration','⚙'],['users','Users & Roles','♙'],
+  ['sessions','Sessions','◷'],['audit','Audit Logs','☰'],
   ['it-issues','IT Issue Queue','⚑'],['logo-files','Logo Files','▣'],
   ['disaster-recovery','Disaster Recovery','♙']]}
 ];
@@ -397,7 +395,7 @@ function skeleton(){
  main.innerHTML='<div class="ft-inline-loading01" role="status"><span class="ft-inline-loading01-bar" aria-hidden="true"></span><span class="ft-sr-only01">Loading…</span></div>'+
   (cached?'<div class="ft-stale-view01" inert>'+cached+'</div>':'');
 }
-async function go(route,{preserveNotice=false}={}){if(disposed||!state.active)return;if(autoRefreshHandle25!==null)clearTimeout(autoRefreshHandle25);autoRefreshHandle25=null;visibleTimerTickets.clear();if(route!=='reports'){reportRowsCache=null;reportScopeMeta=null;}const previousRoute=state.route;const revision=++viewRevision;if(!preserveNotice)state.notice='';if(route.startsWith('ticket/')&&previousRoute&&!previousRoute.startsWith('ticket/')&&knownRoutes.has(previousRoute))state.detailReturn=previousRoute;state.route=route;if(!allowRoute(route)){state.route='dashboard';route='dashboard';}const retainCurrentView=previousRoute===route&&root.childElementCount>0;const showLoading=()=>{if(!retainCurrentView)skeleton();};try{if(route==='dashboard'){showLoading();await dashboard(revision);}else if(route==='tickets'){showLoading();await ticketList('queue',revision);}else if(route==='my-claimed'){showLoading();await ticketList('claimed',revision);}else if(route.startsWith('ticket/')){showLoading();await details(route.slice(7),revision);}else if(route==='create-ticket')createForm();else if(route==='station-history'){if(previousRoute!==route)resetStationUi01();showLoading();await stationManager01(revision);}else if(route==='report-bug'){showLoading();await bugReports(revision);}else if(route.startsWith('report-bug/')){showLoading();await bugReportDetail(route.slice('report-bug/'.length),revision);}else if(route==='it-issues'){showLoading();await sharedIssueQueue(revision);}else if(route==='logo-files')logoFiles();else if(route==='disaster-recovery')disasterRecovery();else if(route==='reports'){showLoading();await reports(revision);}else if(route==='handover'){showLoading();await workflow(route,revision);}else if(['admin','users','sessions','audit','notifications'].includes(route)){showLoading();await auxiliary(route,revision);}else{state.route='dashboard';await dashboard(revision);}}catch(e){if(revision!==viewRevision)return;layout(`<section class="error-panel"><h2>Unable to load this view</h2><p role="alert">${h(e.message)}</p><button id="try-again">Retry</button></section>`);document.getElementById('try-again').onclick=()=>go(route);}finally{if(revision===viewRevision){scheduleAutoRefresh25();void refreshQueueBadge();}}}
+async function go(route,{preserveNotice=false}={}){if(disposed||!state.active)return;if(autoRefreshHandle25!==null)clearTimeout(autoRefreshHandle25);autoRefreshHandle25=null;visibleTimerTickets.clear();if(route!=='reports')aaData01=null;const previousRoute=state.route;const revision=++viewRevision;if(!preserveNotice)state.notice='';if(route.startsWith('ticket/')&&previousRoute&&!previousRoute.startsWith('ticket/')&&knownRoutes.has(previousRoute))state.detailReturn=previousRoute;state.route=route;if(!allowRoute(route)){state.route='dashboard';route='dashboard';}const retainCurrentView=previousRoute===route&&root.childElementCount>0;const showLoading=()=>{if(!retainCurrentView)skeleton();};try{if(route==='dashboard'){showLoading();await dashboard(revision);}else if(route==='tickets'){showLoading();await ticketList('queue',revision);}else if(route==='my-claimed'){showLoading();await ticketList('claimed',revision);}else if(route.startsWith('ticket/')){showLoading();await details(route.slice(7),revision);}else if(route==='create-ticket')createForm();else if(route==='station-history'){if(previousRoute!==route)resetStationUi01();showLoading();await stationManager01(revision);}else if(route==='report-bug'){showLoading();await bugReports(revision);}else if(route.startsWith('report-bug/')){showLoading();await bugReportDetail(route.slice('report-bug/'.length),revision);}else if(route==='it-issues'){showLoading();await sharedIssueQueue(revision);}else if(route==='logo-files')logoFiles();else if(route==='disaster-recovery')disasterRecovery();else if(route==='reports'){showLoading();await reports(revision);}else if(route==='handover'){showLoading();await workflow(route,revision);}else if(['admin','users','sessions','audit','notifications'].includes(route)){showLoading();await auxiliary(route,revision);}else{state.route='dashboard';await dashboard(revision);}}catch(e){if(revision!==viewRevision)return;layout(`<section class="error-panel"><h2>Unable to load this view</h2><p role="alert">${h(e.message)}</p><button id="try-again">Retry</button></section>`);document.getElementById('try-again').onclick=()=>go(route);}finally{if(revision===viewRevision){scheduleAutoRefresh25();void refreshQueueBadge();}}}
 const ICONS={
  search:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
  clock:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
@@ -997,7 +995,7 @@ async function auxiliary(route,revision){
   loadDeleted().catch(e=>{if(list.isConnected)list.textContent=e.message;});
   return;
  }
- const mapping={users:['fueltrans_memberships','workspace_id,user_id,display_name,email,role,client_code,status,enabled,updated_at','Role Configuration'],sessions:['fueltrans_sessions','session_id,user_id,created_at,last_activity,terminated_at','Sessions'],audit:['fueltrans_audit_events','id,actor_user_id,event_type,action,occurred_at','Audit Events'],notifications:['fueltrans_notifications','id,recipient_user_id,recipient_scope,ticket_id,message,created_at,read_at','Notifications']};
+ const mapping={users:['fueltrans_memberships','workspace_id,user_id,display_name,email,role,client_code,status,enabled,updated_at','Users & Roles'],sessions:['fueltrans_sessions','session_id,user_id,created_at,last_activity,terminated_at','Sessions'],audit:['fueltrans_audit_events','id,actor_user_id,event_type,action,occurred_at','Audit Logs'],notifications:['fueltrans_notifications','id,recipient_user_id,recipient_scope,ticket_id,message,created_at,read_at','Notifications']};
  const [table,fields,title]=mapping[route];let extra={};
  if(route==='sessions')extra.order='last_activity.desc';
  if(route==='audit')extra.order='occurred_at.desc';
@@ -1013,7 +1011,7 @@ async function auxiliary(route,revision){
   return `<tr><td>${h(x.message)}</td><td>${h(x.ticket_id||'—')}</td><td>${h(friendlyTime(x.created_at))}</td><td>${x.read_at?'Read':x.recipient_user_id===state.user.id?`<button type="button" class="secondary" data-notification="${h(x.id)}">Mark read</button>`:'Unread'}</td></tr>`;
  }).join('');
  const head={users:['Name','Email','FuelTrans Role','Client','Status'],sessions:['User ID','Created','Last Activity','State'],audit:['Actor','Type','Action','Time'],notifications:['Notification','Ticket','Created','Status']}[route];
- layout(`${pageHeader(title,'Server-scoped records; access is controlled by Supabase RLS.')}<div class="panel"><div class="table-wrap"><table><thead><tr>${head.map(x=>`<th>${h(x)}</th>`).join('')}</tr></thead><tbody>${rendered||`<tr><td colspan="${head.length}" class="empty">No accessible records.</td></tr>`}</tbody></table></div><div class="pager"><button class="secondary" id="aux-prev" ${pg===0?'disabled':''}>← Previous</button><span>Page ${pg+1}</span><button class="secondary" id="aux-next" ${rows.length<limit?'disabled':''}>Next →</button></div></div>`);
+ layout(`${pageHeader(title,'Server-scoped records; access is controlled by Supabase RLS.')}${route==='users'?clientInvitePanel01(rows,memberName):''}<div class="panel"><div class="table-wrap"><table><thead><tr>${head.map(x=>`<th>${h(x)}</th>`).join('')}</tr></thead><tbody>${rendered||`<tr><td colspan="${head.length}" class="empty">No accessible records.</td></tr>`}</tbody></table></div><div class="pager"><button class="secondary" id="aux-prev" ${pg===0?'disabled':''}>← Previous</button><span>Page ${pg+1}</span><button class="secondary" id="aux-next" ${rows.length<limit?'disabled':''}>Next →</button></div></div>`);
  document.getElementById('aux-prev').onclick=()=>{state.viewPage=Math.max(0,state.viewPage-1);go(route);};
  document.getElementById('aux-next').onclick=()=>{state.viewPage++;go(route);};
  if(route==='users')for(const form of document.querySelectorAll('.member-edit')){
@@ -1047,104 +1045,142 @@ async function auxiliary(route,revision){
  }
  if(route==='notifications')for(const btn of document.querySelectorAll('[data-notification]'))btn.onclick=async()=>{btn.disabled=true;try{await markNotificationRead(ws,btn.dataset.notification,state.user.id);await go(route);}catch(e){btn.disabled=false;say(e.message);}};
 }
-function reportRowsTable(head,rows,empty='No matching records in the visible workspace.'){
- if(!rows.length)return `<p class="muted">${h(empty)}</p>`;
- return `<div class="table-wrap"><table><thead><tr>${head.map(x=>`<th scope="col">${h(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map(cell=>`<td>${h(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+// CP-FT-ANALYTICS-01: client-company access (frontend only). External users from a
+// client company will join through an invite link and stay members until a
+// System Admin removes them here. Link creation waits for the invitation backend.
+const CLIENT_ROLES01=new Set(['unioil','aramco','rephil','petron']);
+function clientInvitePanel01(rows,memberName){
+ const members=rows.filter(x=>CLIENT_ROLES01.has(String(x.role||'').toLowerCase()));
+ return `<section class="panel ft-invite01" aria-labelledby="ft-invite01-title">
+  <div class="ft-invite01-head"><div><h2 id="ft-invite01-title">Client company access</h2><p class="muted">Invite external users from a client company with a link. Invited users keep access permanently until a System Admin removes them from Users &amp; Roles.</p></div><span class="ft-invite01-badge">Coming soon</span></div>
+  <form id="ft-client-invite01" class="ft-invite01-form">
+   <label>Client company<select id="ft-invite01-client" name="client">${CLIENTS.map(c=>`<option value="${h(c)}">${h(c)}</option>`).join('')}</select></label>
+   <label>Access<select id="ft-invite01-access" name="access" disabled><option>Permanent until removed</option></select></label>
+   <button type="submit" disabled aria-describedby="ft-invite01-note">Create invite link</button>
+  </form>
+  <p id="ft-invite01-note" class="notice">Invite links are not active yet. The invitation backend (link issue, acceptance and revocation) will be added after review.</p>
+  <h3>Client company members${members.length?` (${members.length} on this page)`:''}</h3>
+  <div class="table-wrap"><table><thead><tr><th>Name</th><th>Company</th><th>Status</th></tr></thead><tbody>${members.map(x=>`<tr><td>${h(memberName(x))}</td><td>${h(String(x.client_code||x.role||'').toUpperCase())}</td><td>${h(x.enabled===false?'Removed':x.status||'—')}</td></tr>`).join('')||'<tr><td colspan="3" class="empty">No client-company members on this page.</td></tr>'}</tbody></table></div>
+  <p class="muted">To remove a client user's access, change their status in the list below.</p>
+ </section>`;
 }
-function reportBars(entries){const maximum=Math.max(1,...entries.map(x=>x[1]));return `<div class="report-bars">${entries.map(([label,count])=>`<div class="report-line"><span>${h(label)}</span><progress max="${maximum}" value="${Number(count)||0}" aria-label="${h(label)}"></progress><strong>${Number(count)||0}</strong></div>`).join('')}</div>`;}
-function renderReportTab(summary,tab,rows=[]){
- const cfg=REPORTS.find(x=>x.id===tab)||REPORTS[0];state.reportTab=cfg.id;
- const selectedClient=CLIENTS.includes(state.reportClient)?state.reportClient:'all';
- const exportAllowed=CLIENTS.includes(selectedClient);
- const tabs=REPORTS.map(x=>'<button type="button" role="tab" data-report-tab="'+h(x.id)+'" aria-selected="'+String(x.id===cfg.id)+'" class="'+(x.id===cfg.id?'':'secondary')+'">'+h(x.name)+'</button>').join('');
- let content='';
- if(cfg.id==='executive'){
-  content='<section class="report-kpis"><div class="stat-card"><small>Non-archived tickets</small><strong>'+summary.unarchived+'</strong></div><div class="stat-card"><small>Active workload</small><strong>'+summary.active+'</strong></div><div class="stat-card"><small>Resolved</small><strong>'+summary.resolved+'</strong></div><div class="stat-card"><small>Archived (excluded)</small><strong>'+summary.archived+'</strong></div></section><h2>Status breakdown</h2>'+reportBars(Object.entries(summary.statuses));
- }else if(cfg.id==='client-performance'){
-  content='<h2>Client Performance</h2>'+reportRowsTable(['Client','Visible tickets','Active','Resolved','Unknown status','Downtime minutes (recorded)'],summary.clients.map(v=>[v.name,v.tickets,v.active,v.resolved,v.unknownStatus,v.downtimeMinutes]));
- }else if(cfg.id==='technician-productivity'){
-  content='<h2>Technician Productivity</h2><p class="muted">Assignment counts are not time worked or quality scores. UUIDs are shown where profile names are unavailable.</p>'+reportRowsTable(['Assigned technician','Level','Assigned tickets','Resolved tickets'],summary.technicians.slice(0,50).map(v=>[v.name,v.level,v.tickets,v.resolved]))+(summary.technicians.length>50?'<p class="muted">Showing first 50 technicians; CSV includes all authorized summary rows.</p>':'');
- }else{
-  content='<section class="report-kpis"><div class="stat-card"><small>Recorded downtime (minutes)</small><strong>'+summary.downtimeMinutes+'</strong></div><div class="stat-card"><small>Tickets with recorded downtime</small><strong>'+summary.knownDowntimeTickets+'</strong></div><div class="stat-card"><small>Unknown downtime tickets</small><strong>'+summary.unknownDowntimeTickets+'</strong></div></section><h2>Downtime by system</h2><p class="muted">Only explicitly recorded numeric downtime contributes. No downtime cost is calculated from assumed hourly rates.</p>'+reportRowsTable(['System','Tickets with data','Minutes'],summary.systems.map(v=>[v.name,v.tickets,v.minutes]));
+// CP-FT-ANALYTICS-01: Analytics & Audit (original portal layout, eight tabs).
+// The ticket snapshot draws first; events, stations, technician analytics and
+// cost rates load in parallel and redraw only the tab they feed.
+const AA_INTERNAL01=['admin','fueltrans','watchdog_employee','global_l1_support','local_l2_support','call_center_specialist'];
+const aaUi01={tab:'executive',client:'all',auditFilter:'all',lifecycleLimit:50,period:'all',from:'',to:'',lifecycleClient:'',summaryClient:'',editingRates:false};
+let aaData01=null;
+function aaDownload01(filename,blob){
+ const url=URL.createObjectURL(blob),link=document.createElement('a');
+ link.href=url;link.download=filename;document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function aaBody01(){
+ const d=aaData01,t=d.tickets;
+ switch(aaUi01.tab){
+  case 'analytics':return renderAnalytics(analyticsMetrics(t),{h});
+  case 'lifecycle':return renderLifecycle(t,{h,limit:aaUi01.lifecycleLimit});
+  case 'client':return renderClient(clientMetrics(t,aaUi01.client,d.stations),{h,client:aaUi01.client,stationsNote:d.stations.length?'':d.stationsNote});
+  case 'downtime':return renderDowntime(downtimeMetrics(t,d.rates.rates),{h,rates:d.rates.rates,canEditRates:d.rates.canEdit,editing:aaUi01.editingRates,systemTypes:[...new Set(t.map(x=>x.systemType).filter(x=>x!=='Unspecified'))]});
+  case 'technicians':return renderTechnicians(d.tech,{h,response:responseMetrics(t),error:d.techError});
+  case 'audit':{
+   if(d.eventsError)return `<p class="aa-empty">Audit events unavailable: ${h(d.eventsError)}</p>`;
+   if(!d.events)return '<p class="aa-empty">Loading audit events…</p>';
+   const people=new Map((d.tech?.people||[]).map(p=>[p.userId,p.name]));
+   if(state.user?.id)people.set(state.user.id,'You');
+   const tickets=new Map(t.map(x=>[x.id,x]));
+   const all=auditFeed(d.events,{tickets,people});
+   return renderAudit(auditFeed(d.events,{tickets,people,filter:aaUi01.auditFilter}),{h,filter:aaUi01.auditFilter,total:all.length,friendlyTime});
+  }
+  case 'export':return renderExport(aaUi01,{h,canExport:true});
+  default:return renderExecutive(executiveMetrics(t,d.now),{h});
  }
- const reportWindow=reportScopeMeta||{excludedMissingOperationalDate:0,excludedOutOfWindow:0,range:{from:'',to:'',filtered:false}};
- const from=state.reportWindow.from,to=state.reportWindow.to;
- const windowDescription=reportWindowLabel(reportWindow.range);
- const clientDescription=exportAllowed?'Client export scope: '+selectedClient+'.':'All clients are shown for on-screen review. Select one client to enable exports.';
- const exclusion=reportWindow.range.filtered?' · '+reportWindow.excludedMissingOperationalDate+' ticket(s) excluded without valid operationalDate; '+reportWindow.excludedOutOfWindow+' outside range.':'';
- const clientOptions='<option value="all" '+(selectedClient==='all'?'selected':'')+'>All clients · view only</option>'+CLIENTS.map(client=>'<option value="'+h(client)+'" '+(selectedClient===client?'selected':'')+'>'+h(client)+'</option>').join('');
- const printHeader='<header class="print-only"><h1>FuelTrans · '+h(cfg.name)+'</h1><p>'+h(selectedClient==='all'?'All clients':selectedClient)+' · '+h(windowDescription)+' · '+h(summary.totalRows)+' records · '+h(reportScopeMeta?.snapshotAt||'')+'</p></header>';
- const page=pageHeader('Analytics & Reports','Operational reporting for the tickets you can access.')+
-  '<section class="panel"><form id="report-window" class="report-window-controls">'+
-  '<label>Client scope <select id="report-client" name="client">'+clientOptions+'</select></label>'+
-  '<label>Operational date from <input type="date" name="from" value="'+h(from)+'"></label>'+
-  '<label>Through <input type="date" name="to" value="'+h(to)+'"></label>'+
-  '<button type="submit">Apply filters</button><button id="clear-report-window" type="button" class="secondary">Clear dates</button></form>'+
-  '<p class="muted" id="report-scope-note">'+h(windowDescription)+' · '+h(clientDescription)+h(exclusion)+'</p>'+
-  '<p class="muted">Date filters use the operational date recorded on each ticket. Exports are restricted to one selected client.</p>'+
-  '<div role="tablist" aria-label="FuelTrans reports" class="report-tabs">'+tabs+'</div>'+
-  '<div id="report-print-area" class="report-print-area">'+printHeader+
-  '<div role="tabpanel" aria-label="'+h(cfg.name)+'"><p class="muted">'+h(cfg.description)+' · '+summary.totalRows+' selected accessible records · including '+summary.archived+' archived.</p>'+content+'</div></div>'+
-  '<div class="report-footer"><p class="muted">Select one client before generating a CSV, lifecycle Excel workbook, or client PDF. Exports use the current date window and this read-only workspace snapshot.</p>'+
-  '<div class="report-export-actions"><button id="print-report" type="button" class="secondary" '+(exportAllowed?'':'disabled')+'>Print / Save selected client PDF</button>'+
-  '<button id="export" type="button" class="secondary" '+(exportAllowed?'':'disabled')+'>Export current report CSV</button>'+
-  '<button id="export-lifecycle-xlsx" type="button" class="secondary" '+(exportAllowed?'':'disabled')+'>Export lifecycle XLSX</button>'+
-  '<button id="export-client-pdf" type="button" class="secondary" '+(exportAllowed?'':'disabled')+'>Generate client summary PDF</button></div></div></section>';
- layout(page);
- for(const btn of document.querySelectorAll('[data-report-tab]'))btn.onclick=()=>renderReportTab(summary,btn.dataset.reportTab,rows);
- document.getElementById('report-client').onchange=e=>{state.reportClient=e.target.value;recalculateReportView();};
- document.getElementById('report-window').onsubmit=e=>{
-  e.preventDefault();const fields=new FormData(e.currentTarget);
-  const choice={from:String(fields.get('from')||''),to:String(fields.get('to')||'')};
-  try{parseReportWindow(choice);state.reportWindow=choice;recalculateReportView();}catch(err){say(err.message);}
- };
- document.getElementById('clear-report-window').onclick=()=>{state.reportWindow={from:'',to:''};recalculateReportView();};
- const download=(filename,blob)=>{
-  const url=URL.createObjectURL(blob),link=document.createElement('a');
-  link.href=url;link.download=filename;document.body.append(link);link.click();link.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
- };
- const requireClient=()=>{if(!exportAllowed)throw Error('Select exactly one client before exporting.');return selectedClient;};
- document.getElementById('print-report').onclick=()=>{try{requireClient();window.print();}catch(error){say(error.message);}};
- document.getElementById('export').onclick=()=>{
-  try{const client=requireClient();download('fueltrans-'+client.toLowerCase()+'-'+cfg.id+'.csv',new Blob([reportCsv(summary,cfg.id)],{type:'text/csv;charset=utf-8'}));}
-  catch(error){say(error.message);}
- };
- document.getElementById('export-lifecycle-xlsx').onclick=()=>{
-  try{const client=requireClient();const workbook=buildLifecycleExportWorkbook(rows,{client,workspaceId:state.active.workspace_id,now:Date.now()});download('fueltrans-'+client.toLowerCase()+'-lifecycle.xlsx',workbook);say('Single-client lifecycle workbook generated.');}
-  catch(error){say(error.message);}
- };
- document.getElementById('export-client-pdf').onclick=async()=>{
-  try{
-   const client=requireClient();
-   const definition=buildClientSummaryPdfDefinition({client,summary,generatedAt:new Date().toISOString(),range:windowDescription});
-   const {default:pdfMake}=await import('../vendor/frt-pdf-engine.js');
-   pdfMake.createPdf(definition).download('fueltrans-'+client.toLowerCase()+'-summary.pdf');
-   say('Single-client PDF summary generated.');
-  }catch(error){say(error.message);}
- };
 }
-
-function recalculateReportView(){
- if(!reportRowsCache||!state.active||reportScopeMeta?.workspaceId!==state.active.workspace_id)throw Error('Report snapshot is stale; refresh reports.');
- const projection=applyReportWindow(reportRowsCache,state.reportWindow);
- const client=CLIENTS.includes(state.reportClient)?state.reportClient:'all';
- const rows=client==='all'?projection.rows:projection.rows.filter(row=>String(row.client_code||'').toUpperCase()===client);
- reportScopeMeta={...reportScopeMeta,range:projection.range,excludedMissingOperationalDate:projection.excludedMissingOperationalDate,excludedOutOfWindow:projection.excludedOutOfWindow,excludedOtherClients:projection.rows.length-rows.length};
- const summary=summarizeReports(rows,{workspaceId:state.active.workspace_id});
- renderReportTab(summary,state.reportTab,rows);
+function drawAnalytics01(){
+ if(!aaData01||state.route!=='reports'||disposed||state.active?.workspace_id!==aaData01.workspaceId)return;
+ layout(renderAnalyticsPage(aaUi01.tab,aaBody01(),{h}));
+ bindAnalytics01();
 }
-
 async function reports(revision){
- if(!canReadReports(state.active))throw Error('Reports require an active authorized FuelTrans membership.');
+ if(!canReadReports(state.active))throw Error('Analytics require an active authorized FuelTrans membership.');
  const workspaceId=state.active.workspace_id;
- const assignedClient=clientForMembership(state.active)||String(state.active.client_code||'').toUpperCase();
- if(CLIENTS.includes(assignedClient))state.reportClient=assignedClient;
  const records=await collectReportRows({workspaceId,member:state.active,readPage:readAllTicketsForSnapshot,readCount:countAllTicketsForSnapshot});
  if(revision!==viewRevision||state.active.workspace_id!==workspaceId)return;
- reportRowsCache=records;
- reportScopeMeta={workspaceId,snapshotAt:new Date().toISOString()};
- recalculateReportView();
+ const now=Date.now();
+ aaData01={workspaceId,rows:records,tickets:liveTickets(records,now),now,events:null,eventsError:'',stations:[],stationsNote:'',tech:null,techError:'',rates:{rates:{},revision:0,canEdit:false}};
+ drawAnalytics01();
+ const data=aaData01,internal=AA_INTERNAL01.includes(role());
+ const after=tabs=>()=>{if(aaData01===data&&revision===viewRevision&&tabs.includes(aaUi01.tab)&&!(aaUi01.tab==='downtime'&&aaUi01.editingRates))drawAnalytics01();};
+ readRecentTicketEvents(workspaceId,{limit:300}).then(v=>{data.events=Array.isArray(v)?v:[];},e=>{data.eventsError=e.message;}).then(after(['audit']));
+ if(!internal){
+  data.stationsNote='Station details are available to internal support roles.';
+  data.techError='Technician analytics are available to internal support roles.';
+  return;
+ }
+ callStationRpc('fueltrans_station_list_v1',{p_workspace_id:workspaceId}).then(r=>{data.stations=parseStationRegistry(r,workspaceId).stations;},e=>{data.stationsNote='Station registry unavailable: '+e.message;}).then(after(['client']));
+ callAnalyticsRpc('fueltrans_technician_analytics_v1',{p_workspace_id:workspaceId}).then(r=>{data.tech=parseTechnicianAnalytics(r,workspaceId);},e=>{data.techError=e.message;}).then(after(['technicians','audit']));
+ callAnalyticsRpc('fueltrans_downtime_rates_v1',{p_workspace_id:workspaceId}).then(r=>{
+  if(r.contract!=='fueltrans-downtime-rates-v1'||r.workspaceId!==workspaceId)throw Error('Unexpected rates response.');
+  data.rates={rates:r.rates&&typeof r.rates==='object'?r.rates:{},revision:Number(r.revision)||0,canEdit:r.canEdit===true};
+ }).catch(()=>{}).then(after(['downtime']));
+}
+function bindAnalytics01(){
+ const page=root.querySelector('.aa-page');if(!page)return;
+ page.onclick=async e=>{
+  const el=e.target.closest('button');if(!el||el.disabled)return;
+  try{
+   if(el.dataset.aaTab){aaUi01.tab=el.dataset.aaTab;aaUi01.editingRates=false;drawAnalytics01();root.querySelector(`[data-aa-tab="${aaUi01.tab}"]`)?.focus({preventScroll:true});return;}
+   if(el.hasAttribute('data-aa-more')){aaUi01.lifecycleLimit+=50;drawAnalytics01();return;}
+   if(el.dataset.aaPeriod){aaUi01.period=el.dataset.aaPeriod;drawAnalytics01();return;}
+   if(el.hasAttribute('data-aa-rates-edit')){aaUi01.editingRates=true;drawAnalytics01();root.querySelector('.aa-rates input')?.focus();return;}
+   if(el.hasAttribute('data-aa-rates-cancel')){aaUi01.editingRates=false;drawAnalytics01();return;}
+   if(el.dataset.aaExport){
+    const range=periodRange(aaUi01.period,{from:aaUi01.from,to:aaUi01.to});
+    const rows=inPeriod(aaData01.rows,range),stamp=new Date().toISOString().slice(0,10);
+    if(el.dataset.aaExport==='lifecycle'){
+     const client=aaUi01.lifecycleClient;
+     const workbook=buildLifecycleExportWorkbook(rows,{client,workspaceId:aaData01.workspaceId,now:Date.now()});
+     aaDownload01(`fueltrans-${client.toLowerCase()}-lifecycle-${aaUi01.period}-${stamp}.xlsx`,workbook);
+     say(`${client} lifecycle workbook exported (${range.label}).`);
+    }else{
+     const client=aaUi01.summaryClient;
+     const clientRows=rows.filter(row=>String(row.client_code||'').toUpperCase()===client);
+     const summary=summarizeReports(clientRows,{workspaceId:aaData01.workspaceId});
+     const definition=buildClientSummaryPdfDefinition({client,summary,generatedAt:new Date().toISOString(),range:range.label});
+     const {default:pdfMake}=await import('../vendor/frt-pdf-engine.js');
+     pdfMake.createPdf(definition).download(`fueltrans-${client.toLowerCase()}-summary-${aaUi01.period}-${stamp}.pdf`);
+     say(`${client} client summary exported (${range.label}).`);
+    }
+   }
+  }catch(error){say(error?.message||String(error));}
+ };
+ page.onchange=e=>{
+  const el=e.target;
+  if(el.name==='client'&&el.closest('[data-aa-form="client"]')){aaUi01.client=el.value;drawAnalytics01();return;}
+  if(el.name==='filter'&&el.closest('[data-aa-form="audit"]')){aaUi01.auditFilter=el.value;drawAnalytics01();return;}
+  if(el.dataset.aaExportClient){aaUi01[el.dataset.aaExportClient==='lifecycle'?'lifecycleClient':'summaryClient']=el.value;drawAnalytics01();return;}
+  if(el.name==='from'||el.name==='to'){
+   const next={...aaUi01,[el.name]:el.value};
+   try{periodRange('custom',{from:next.from,to:next.to});aaUi01[el.name]=el.value;drawAnalytics01();}catch(error){say(error.message);el.value=aaUi01[el.name];}
+  }
+ };
+ page.onsubmit=async e=>{
+  const form=e.target.closest('[data-aa-form]');if(!form)return;e.preventDefault();
+  if(form.dataset.aaForm!=='rates')return;
+  const rates={};
+  for(const input of form.querySelectorAll('input[data-system]')){
+   if(input.value==='')continue;
+   const value=Number(input.value);
+   if(!Number.isFinite(value)||value<0||value>10000000)return say(`Enter a rate between 0 and 10,000,000 for ${input.dataset.system}.`);
+   rates[input.dataset.system]=value;
+  }
+  const data=aaData01;
+  try{
+   const saved=await callAnalyticsRpc('fueltrans_downtime_rates_save_v1',{p_workspace_id:data.workspaceId,p_rates:rates,p_expected_revision:data.rates.revision});
+   data.rates={...data.rates,rates:saved.rates||{},revision:Number(saved.revision)||0};
+   aaUi01.editingRates=false;say('Downtime cost rates saved.');drawAnalytics01();
+  }catch(error){say(error?.message||String(error));}
+ };
 }
 
 // Private bug report drafts: persisted in existing per-user Supabase state, NOT delivered to IT.
