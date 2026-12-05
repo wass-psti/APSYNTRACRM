@@ -27,7 +27,7 @@ test('General Administration is explicitly excluded from Staff while Quick and L
  assert.equal(isStaffEvaluationExcluded(ga),true);
  assert.equal(staffCatalogStatus(ga,settings).key,'excluded');
  assert.deepEqual(evaluationPeriodActions(gaSnapshot,ga).creatableFrameworks,['quick-v3','leadership-v3']);
- const legacySnapshot={...gaSnapshot,settings:{...settings,assessment_catalog_version:CATALOG_VERSION}};
+ const legacySnapshot={...gaSnapshot,settings:{active_period:'2026',evaluation_window:'Open'}};
  assert.deepEqual(evaluationPeriodActions(legacySnapshot,ga).creatableFrameworks,['leadership-v3']);
  const historicalStaff={...oldDraft,employee_id:ga.id,criteria_version:NEXT_CATALOG_VERSION,
   criteria_snapshot:getVersionedCriteria(NEXT_CATALOG_VERSION,'staff-v3','ENG')};
