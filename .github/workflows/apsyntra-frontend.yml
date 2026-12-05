@@ -48,6 +48,7 @@ on:
       - "scripts/cp-crm-release-regression-plan.mjs"
       - "scripts/cp-crm-release-intent.sh"
       - "scripts/cp02-workspace-application-routing-browser.mjs"
+      - "scripts/cp-crm-ui-restore-01-mobile-browser.mjs"
       - "scripts/cp-crm-cf-04h-rollback-failure-simulation.mjs"
       - "scripts/sec14-legacy-read-consumer-guard.mjs"
       - "docs/CP-FRT-SEC14-LEGACY-RPC-CONSUMER-COMPATIBILITY.md"
