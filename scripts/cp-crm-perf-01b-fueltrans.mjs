@@ -61,7 +61,7 @@ export async function runFuelTransPerformance({openActor,actor}){
    for(let i=0;i<30;i++)for(const destination of ['tickets','dashboard']){
     const start=performance.now();
     await pick('.ft-navigation a[href$="/'+destination+'"]').click({timeout:10000});
-    await pick(destination==='dashboard'?'.ft-dashboard-grid':'.ft-queue-panel').waitFor({timeout:15000});
+    await pick(destination==='dashboard'?'.ft-dashboard-grid':'.ft-list-page.ft-queue-page').waitFor({timeout:15000});
     await twoFrames(page);
     const readyMs=performance.now()-start;
     const reads=await observe.drain();
