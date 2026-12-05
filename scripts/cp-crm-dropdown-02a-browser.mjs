@@ -20,13 +20,13 @@ const browserBin = [
 assert.ok(browserBin, 'Chromium executable is required');
 
 const version = 'cp-crm-dropdown-02a-20261205';
-const html = \`<!doctype html>
+const html = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; style-src-attr 'none'; img-src 'self' data:; connect-src 'self' ws://127.0.0.1:*; object-src 'none'; base-uri 'self'">
-<link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css?v=\${version}">
+<link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css?v=${version}">
 <style>
 html,body{margin:0;min-height:100%;font:14px system-ui}
 #app{position:relative;min-height:100vh;background:#f5f6f8}
@@ -64,9 +64,9 @@ html,body{margin:0;min-height:100%;font:14px system-ui}
 </div>
 <script type="module" src="/frontend/__cp-crm-dropdown-02a-browser.mjs"></script>
 </body>
-</html>\`;
+</html>`;
 
-const moduleSource = String.raw\`import {
+const moduleSource = String.raw`import {
   showForegroundPopover, isForegroundPositionValid
 } from './foreground-overlay.js?v=cp-crm-dropdown-02a-20261205';
 import {getOpenDropdownCount} from './dropdown-manager.js?v=cp-crm-dropdown-02a-20261205';
@@ -202,7 +202,7 @@ window.__dropdownRunMobile = async () => {
 };
 
 window.__dropdownReady=true;
-\`;
+`;
 
 const server=await createServer({
   configFile:'vite.config.js',
