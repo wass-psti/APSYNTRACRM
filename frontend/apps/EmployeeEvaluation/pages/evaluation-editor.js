@@ -1,4 +1,5 @@
 import {staffCatalogStatus} from '../domain/readiness.js';
+import {staffCatalogStatus} from '../domain/readiness.js';
 import {organizationLabel} from '../domain/organization.js';
 import {activeCatalogVersion,NEXT_CATALOG_VERSION,frameworksForVersion,getVersionedCriteria,frameworkLabel} from '../domain/versioned-criteria-candidate.js';
 import {calculateScore,classifyScore} from '../domain/scoring.js';
@@ -8,6 +9,7 @@ export function showEvaluationEditor(panel,employee,settings,existing,onSave,onC
  const doc=panel.ownerDocument;
  const version=existing?.criteria_version??activeCatalogVersion(settings);
  const staffCriteria=getVersionedCriteria(version,'staff-v3',employee.dda_department_id);
+ const staffStatus=staffCatalogStatus(employee,settings);
  const fixedFramework=Boolean(existing||(version===NEXT_CATALOG_VERSION&&preferredFramework));
  const add=(parent,tag,text='')=>{const el=doc.createElement(tag);el.textContent=text;parent.append(el);return el;};
  panel.replaceChildren();panel.hidden=false;
@@ -17,11 +19,15 @@ export function showEvaluationEditor(panel,employee,settings,existing,onSave,onC
   const details=add(panel,'details');add(details,'summary','Employee details');
   add(details,'p',organizationLabel(employee));
  }
- if(!existing&&preferredFramework==='staff-v3'&&!staffCriteria){
-  add(panel,'p','Staff Evaluation is unavailable: '+staffCatalogStatus(employee,settings).label+'. No alternate assessment is selected automatically.');
-  const close=add(panel,'button','Close');close.type='button';close.addEventListener('click',onClose);return;
+ if(!existing&&!staffCriteria){
+  const message=staffStatus.key==='excluded'
+   ?'Staff Evaluation is excluded for General Administration by approved policy. Quick and Leadership remain available under existing evaluation eligibility.'
+   :'Staff Evaluation is unavailable: '+staffStatus.label+'. No alternate assessment is selected automatically.';
+  add(panel,'p',message);
+  if(preferredFramework==='staff-v3'){
+   const close=add(panel,'button','Close');close.type='button';close.addEventListener('click',onClose);return;
+  }
  }
- if(!existing&&!staffCriteria)add(panel,'p','Staff Evaluation is unavailable: '+staffCatalogStatus(employee,settings).label+'.');
  const form=add(panel,'form');const frameworkField=add(form,'label','Assessment framework');
  const framework=add(frameworkField,'select');
  for(const value of frameworksForVersion(version)){
