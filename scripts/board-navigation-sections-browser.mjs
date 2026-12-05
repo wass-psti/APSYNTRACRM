@@ -369,7 +369,8 @@ async function run(){
     sectionName:section?.querySelector('.board-nav-section-name')?.textContent,
     boardCount:document.querySelectorAll('.board-nav-item-row').length,
     order:[...document.querySelectorAll('[data-board-nav-ungrouped] .board-nav-item-row')]
-     .map(row=>row.dataset.boardId)
+     .map(row=>row.dataset.boardId),
+    routes:[...document.querySelectorAll('a.sidebar-recent-link')].map(link=>link.getAttribute('href')).sort()
    };
   })()`);
   assert.equal(afterRestart.sectionName,'Operations Team');
