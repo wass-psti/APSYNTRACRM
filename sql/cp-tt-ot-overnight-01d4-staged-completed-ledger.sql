@@ -276,8 +276,8 @@ $new$;
 
  -- Store exact contribution evidence at both automatic closure paths.
  d:=pg_catalog.replace(pg_catalog.pg_get_functiondef('private.tt_process_auto_clockouts()'::regprocedure),E'\r\n',E'\n');
- old:=$old$         v_record:=v_record||pg_catalog.jsonb_build_object(
-           'clockOut',v_clock_out,'updatedAt',v_stamp);$old$;
+  old:=pg_catalog.substring(d from 'v_record:=v_record\|\|pg_catalog\.jsonb_build_object\([[:space:]]+''clockOut'',v_clock_out,''updatedAt'',v_stamp\);');
+ IF old IS NULL THEN RAISE EXCEPTION 'Clock-out record assembly anchor missing'; END IF;
  replacement:=old||$new$
          v_record:=private.tt_ot_auto_record_ledger(v_record,
           private.tt_ot_bound_entitlements(v_session.workspace_id,v_session.employee_id,v_session.record_id,v_clock_in,NULL),
@@ -286,8 +286,8 @@ $new$;
  EXECUTE pg_catalog.replace(d,old,replacement);
 
  d:=pg_catalog.replace(pg_catalog.pg_get_functiondef('public.timetracker_auto_clockout_complete(uuid,uuid,jsonb)'::regprocedure),E'\r\n',E'\n');
- old:=$old$   v_record:=v_record||pg_catalog.jsonb_build_object(
-     'clockOut',v_clock_out,'updatedAt',v_stamp);$old$;
+  old:=pg_catalog.substring(d from 'v_record:=v_record\|\|pg_catalog\.jsonb_build_object\([[:space:]]+''clockOut'',v_clock_out,''updatedAt'',v_stamp\);');
+ IF old IS NULL THEN RAISE EXCEPTION 'Clock-out record assembly anchor missing'; END IF;
  replacement:=old||$new$
    v_record:=private.tt_ot_auto_record_ledger(v_record,
     private.tt_ot_bound_entitlements(v_workspace,v_actor,p_record_id,
@@ -329,16 +329,13 @@ DO $snapshot$
 DECLARE d text; old text;
 BEGIN
  d:=pg_catalog.replace(pg_catalog.pg_get_functiondef('public.timetracker_ot_snapshot(uuid)'::regprocedure),E'\r\n',E'\n');
- old:=$old
-attendanceCredit',CASE WHEN r.ot_policy='duration-v1' AND r.status='Approved' THEN
+ old:=$old$'attendanceCredit',CASE WHEN r.ot_policy='duration-v1' AND r.status='Approved' THEN
    private.tt_duration_ot_completed_credit(v_attendance_state,r.owner_id,r.ot_date,r.attendance_record_id,
     r.attendance_clock_in_at,r.duration_minutes,r.decided_at) END$old$;
  IF pg_catalog.cardinality(pg_catalog.string_to_array(d,old))<>2 THEN RAISE EXCEPTION 'OT snapshot credit anchor drift'; END IF;
- d:=pg_catalog.replace(d,old,$new
-attendanceCredit',CASE WHEN r.ot_policy IN ('duration-v1','manual-duration-v1') AND r.status='Approved' THEN
+ d:=pg_catalog.replace(d,old,$new$'attendanceCredit',CASE WHEN r.ot_policy IN ('duration-v1','manual-duration-v1') AND r.status='Approved' THEN
    private.tt_ot_request_completed_credit(v_attendance_state,r) END$new$);
- old:=$old
-durationOtContract','tt-duration-ot-1'$old$;
+ old:=$old$'durationOtContract','tt-duration-ot-1'$old$;
  IF pg_catalog.cardinality(pg_catalog.string_to_array(d,old))<>2 THEN RAISE EXCEPTION 'OT snapshot contract anchor drift'; END IF;
  EXECUTE pg_catalog.replace(d,old,old||$new$,'exactPlacementOtContract','tt-ot-exact-placement-1'$new$);
 END;
