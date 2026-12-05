@@ -27,8 +27,12 @@ const api={async rpc(name,args){
  if(window.fixtureFailure)throw Error('Fixture failure');
  const current=window.fixtureSupervisor?{...actor,role:'supervisor'}:actor;
  const report=window.fixtureNonstandard?{...staff,department:'QA ONLY'}:staff;
+ const selectionRows=window.fixtureReferenceRoster?[actor,{...staff,supervisor_id:'fixture-supervisor'},
+ {id:'fixture-supervisor',name:'Fixture Supervisor',workspace_id,role:'supervisor',active:true,department:'finance',dda_department_id:'FIN',employee_code:'SYN-SUP',revision:1},
+ {id:'fixture-empty',name:'Fixture Empty Supervisor',workspace_id,role:'supervisor',active:true,department:'engineering',dda_department_id:'ENG',employee_code:'SYN-EMPTY',revision:1}]:rows;
+ const scopedRows=window.fixtureSupervisor?[current,report]:selectionRows;
  if(name==='employee_evaluation_my_snapshot')return structuredClone({schemaVersion:2,employee:current,evaluations:[],...organization([current])});
- if(name==='employee_evaluation_management_snapshot')return structuredClone({schemaVersion:2,actor:current,employees:window.fixtureSupervisor?[current,report]:rows,evaluations:window.fixtureSupervisor?evaluations.filter(row=>row.employee_id===report.id):evaluations,settings:window.fixtureSettingsEnabled?{...periodSettings,...(window.fixtureNewCatalog?{assessment_catalog_version:NEXT_CATALOG_VERSION}:{})}:{},...organization(window.fixtureSupervisor?[current,report]:rows)});
+ if(name==='employee_evaluation_management_snapshot')return structuredClone({schemaVersion:2,actor:current,employees:scopedRows,evaluations:window.fixtureSupervisor?evaluations.filter(row=>row.employee_id===report.id):evaluations,settings:window.fixtureSettingsEnabled?{...periodSettings,...(window.fixtureNewCatalog?{assessment_catalog_version:NEXT_CATALOG_VERSION}:{})}:{},...organization(scopedRows)});
  if(name==='employee_evaluation_save_v3'){
   const input=args.p_input,target=rows.find(row=>row.id===input.employeeId);
   let row=evaluations.find(row=>row.id===input.id);

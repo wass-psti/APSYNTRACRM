@@ -132,3 +132,25 @@ html[data-aps-monday-theme="dark"] .ee-app [data-ee-period][data-window="Closed"
 .ee-app .ee-card-details[open] p{margin-top:6px}
 .ee-app [data-ee-configuration] details.ee-panel > summary{font-weight:600}
 .ee-app [data-ee-configuration] details.ee-panel[open] > summary{margin-bottom:8px}
+
+/* Reference navigation: distinct supervisor selector, team and leadership screens. */
+.ee-app .ee-reference-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 18px;text-align:left}
+.ee-app .ee-reference-header h1{margin:0 0 6px}
+.ee-app .ee-reference-count{font-size:.82rem;color:var(--ee-muted)}
+.ee-app .ee-reference-header .ee-person,.ee-app .ee-team-identity{flex-wrap:wrap;justify-content:flex-start}
+.ee-app .ee-reference-filter{font-size:.85rem;min-width:0}
+.ee-app .ee-reference-filter[open]{display:grid;gap:8px;flex:1 1 220px}
+.ee-app .ee-reference-filter label{margin:6px 0}
+.ee-app [data-ee-reference] .ee-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ee-app .ee-supervisor-selector{padding:18px}
+.ee-app .ee-supervisor-card{gap:8px;align-content:start;justify-items:stretch;text-align:center}
+.ee-app .ee-supervisor-card .ee-supervisor-select{display:grid;justify-items:center;align-content:start;gap:8px;width:100%;border:0;background:transparent;padding:8px;min-width:0;white-space:normal}
+.ee-app .ee-supervisor-select strong{overflow-wrap:anywhere;max-width:100%}
+.ee-app .ee-supervisor-select .ee-department-chip{justify-self:center}
+.ee-app .ee-supervisor-pdf{justify-self:center;color:var(--ee-accent);font-size:.85rem}
+.ee-app[data-ee-view="own-team"] .ee-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ee-app[data-ee-view="own-team"] [data-ee-own]{margin-top:20px}
+#app#app .aps-app-reference .ee-app:is([data-ee-view="gm"],[data-ee-view="supervisor"])>.ee-header h1{display:none}
+#app#app .aps-app-reference .ee-app[data-ee-view="own-team"]>.ee-header{flex-direction:row;justify-content:space-between;text-align:left}
+@media(max-width:900px){.ee-app [data-ee-reference] .ee-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.ee-app [data-ee-reference] .ee-grid{grid-template-columns:1fr}.ee-app[data-ee-view="own-team"] .ee-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.ee-app .ee-reference-header .ee-editor-actions{width:100%}.ee-app .ee-reference-toolbar{align-items:stretch}}
