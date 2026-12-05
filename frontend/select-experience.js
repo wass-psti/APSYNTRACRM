@@ -1,5 +1,5 @@
-import {showForegroundPopover,supportsForegroundPopover} from './foreground-overlay.js?v=cp-crm-dropdown-02a-20261205';
-import {registerDropdownTrigger,registerOpenDropdown} from './dropdown-manager.js?v=cp-crm-dropdown-02a-20261205';
+import {showForegroundPopover,supportsForegroundPopover} from './foreground-overlay.js?v=cp-crm-dropdown-02a1-20261205';
+import {registerDropdownTrigger,registerOpenDropdown} from './dropdown-manager.js?v=cp-crm-dropdown-02a1-20261205';
 
 /** Shared APSYNTRA CRM select-only combobox enhancement.
  * Native selects remain authoritative for values, validity, and form events.
