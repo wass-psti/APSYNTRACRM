@@ -12,6 +12,21 @@ const POSITION_TOLERANCE = 34;
 const VIEWPORT_PADDING = 10;
 let surfaceSequence = 0;
 
+function supportsCssAnchorPositioning(doc) {
+  const css = doc?.defaultView?.CSS;
+  return !!css?.supports?.('position-anchor', 'auto') &&
+    !!css?.supports?.('top', 'anchor(bottom)');
+}
+
+function isMenuInsideViewport(menu, viewport) {
+  if (!menu || !viewport) return false;
+  const left = Number(viewport.left) || 0;
+  const top = Number(viewport.top) || 0;
+  return menu.left >= left - 1 && menu.top >= top - 1 &&
+    menu.right <= left + viewport.width + 1 &&
+    menu.bottom <= top + viewport.height + 1;
+}
+
 export function isForegroundPositionValid(anchor, menu, viewport = null) {
   if (!anchor || !menu) return false;
   const values = [anchor.left, anchor.right, anchor.top, anchor.bottom,
@@ -193,7 +208,8 @@ export function showForegroundPopover(menu, trigger, {
   placement = null,
   gap = null,
   padding = null,
-  maxHeight = 370
+  maxHeight = 370,
+  allowAnchorFallback = false
 } = {}) {
   const doc = menu?.ownerDocument;
   const win = doc?.defaultView || globalThis.window;
@@ -212,10 +228,12 @@ export function showForegroundPopover(menu, trigger, {
   const resolvedPlacement = placement || (kind === 'action' ? 'bottom-end' : 'bottom-start');
   const align = resolvedPlacement.endsWith('-end') ? 'end' : 'start';
   const placementRule = createPlacementRule(doc, menu, maxHeight);
-  // Every surface uses the same measured placement contract. If CSSOM is
-  // unavailable, the owning component selects its existing Floating UI or
-  // native disclosure fallback instead of opening an unmeasured top-layer menu.
-  if (!placementRule) {
+  const anchorFallback = !placementRule && allowAnchorFallback &&
+    supportsCssAnchorPositioning(doc);
+  // CSSOM measurement is the primary path. A legacy anchor surface may opt
+  // into a hidden-until-validated fallback; all other components use their
+  // existing Floating UI or native disclosure fallback.
+  if (!placementRule && !anchorFallback) {
     if (previousId === null) menu.removeAttribute('id');
     else menu.setAttribute('id', previousId);
     return null;
@@ -279,15 +297,18 @@ export function showForegroundPopover(menu, trigger, {
       const anchor = trigger.getBoundingClientRect();
       const before = menu.getBoundingClientRect();
       const viewport = currentViewport(win);
-      const position = calculateMenuPlacement(anchor, before, viewport, {
-        gap: resolvedGap, padding: resolvedPadding, maxHeight, align
-      });
-      if (!position || !placementRule?.place(position)) {
-        placementFailed();
-        return;
+      if (placementRule) {
+        const position = calculateMenuPlacement(anchor, before, viewport, {
+          gap: resolvedGap, padding: resolvedPadding, maxHeight, align
+        });
+        if (!position || !placementRule.place(position)) {
+          placementFailed();
+          return;
+        }
       }
       const after = menu.getBoundingClientRect();
-      if (isForegroundPositionValid(anchor, after, viewport)) {
+      if (isForegroundPositionValid(anchor, after, viewport) &&
+          isMenuInsideViewport(after, viewport)) {
         menu.classList.remove('aps-foreground-pending');
         return;
       }
