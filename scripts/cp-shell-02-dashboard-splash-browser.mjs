@@ -14,6 +14,7 @@ import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {overviewIcon} from '../frontend/overview-visuals.js';
+import {boardIcon} from '../frontend/board-icons.js';
 
 const repo=fileURLToPath(new URL('..',import.meta.url));
 const shots=process.env.CP_SHELL_SHOTS||'';
@@ -21,21 +22,40 @@ const app=readFileSync(join(repo,'frontend/app.js'),'utf8');
 const slice=(from,to)=>app.slice(app.indexOf(from),app.indexOf(to,app.indexOf(from)));
 const view=slice('function overviewBoardPreview(','function boardsPage(){');
 const card=slice('function boardCard(board,index){','function empty(');
+const boardResults=slice('function dashboardBoardResults(','function ');
+const sidebarStart=app.indexOf('function sidebar(){');
+const sidebarEnd=app.indexOf('// One permission-checked application list',sidebarStart);
+const sidebarSource=app.slice(sidebarStart,sidebarEnd);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const boards=['Foreign Exchange Rate (FOREX)','Employee Directory','Biometrics Time Log','Inventory Material Requests','System Validated Time Logs','TimeTracker',
  ...Array.from({length:60},(_,i)=>'Fuel request batch '+(i+1)),'Vendor onboarding','Señagan site visits']
  .map((name,i)=>({id:'b'+i,name,item_count:(i*37)%3000,updated_at:'2026-11-2'+(i%9)+'T08:00:00Z'}));
+const renderCard=new Function('boardCardActionState','BOARD_CARD_LIFECYCLE_ENABLED',
+ 'e','iconColor','publicBoardDescription','displayDate','state','trashBoardSelection','boardIcon',
+ card+';return boardCard;')(
+ ()=> 'VIEW',false,esc,i=>['','green','orange','pink','blue','violet'][i%6],
+ board=>board.description||'Track your team’s work and updates.',()=> 'Nov 29, 2026',
+ {showTrash:false,boardLifecycleBusy:false},new Set(),boardIcon);
+const catalogueCards=boards.slice(0,8).map(renderCard).join('');
+const boardResultsMarkup=new Function('boards','e','boardIcon',boardResults+';return dashboardBoardResults(boards);')(boards,esc,boardIcon);
+const sidebarMarkup=new Function('state','showEngineeringDiagnostics','location','isStandaloneApplicationBoard',
+ 'currentSidebarNavigation','navigationApplications','sidebarNav','renderWorkspaceSwitcher',
+ 'workspaceRelationLabel','workspaceName','appOrderScope','e','sidebarIcon','boardIcon',
+ sidebarSource+';return sidebar();')(
+ {boards:boards.slice(0,8),boardCatalogError:false,appOrder:null,context:{workspace_id:'fixture-workspace'}},
+ ()=>false,{search:''},()=>false,()=>null,()=>[] ,()=>'',()=>'',()=>'',()=>'',()=>'',esc,()=>'',boardIcon);
 const render=new Function('state','name','e','overviewIcon','boardCard','empty','signedCrmRoleLabel','signedCrmIdentityLabel','workspaceRelationLabel',
  'TRADELINK_BOARD_ID','isStandaloneApplicationBoard',
  'boardCardActionState','BOARD_CARD_LIFECYCLE_ENABLED','trashBoardSelection','iconColor','publicBoardDescription','displayDate',
  card+view+'\nreturn overview();');
 const dashboard=render({boards,roleVerified:false,context:{profile:{platform_role:'employee'}}},()=> 'Lucky Ampalayohan',esc,overviewIcon,undefined,
- ()=>'<div>Empty</div>',()=> 'Workspace member',()=> 'member',()=> 'Workspace member','tl',()=>false,()=> 'VIEW',false,new Set(),i=>['','green','orange','pink','blue','violet'][i%6],()=> 'Track your team’s work and updates.',()=> 'Nov 29, 2026');
+ ()=>'<div>Empty</div>',()=> 'Workspace member',()=> 'member',()=> 'Workspace member','tl',()=>false,()=> 'VIEW',false,new Set(),i=>['','green','orange','pink','blue','violet'][i%6],()=> 'Track your team’s work and updates.',()=> 'Nov 29, 2026',boardIcon);
 const index=readFileSync(join(repo,'index.html'),'utf8');
 const splash=index.slice(index.indexOf('<div id="apsyntra-init"'),index.indexOf('<div id="app"></div>'));
 const pages={
  '/':`<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><div id="app"><div class="shell"><aside class="sidebar aps-sidebar" aria-label="Workspace sidebar"></aside><main class="main"><div class="main-content">${dashboard}</div></main></div></div>
 <script type="module">import '/frontend/brand-fonts.js';import {mountDashboardSearch} from '/frontend/shell-navigation.js';import {startSearchExperience} from '/frontend/search-experience.js';mountDashboardSearch(document.getElementById('app'));startSearchExperience(document.body);</script></body></html>`,
+ '/board-icons':`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><div id="app"><div class="shell">${sidebarMarkup}<main class="main aps-overview-shell"><div class="main-content"><div class="aps-overview"><div class="card-grid overview-board-grid">${catalogueCards}</div>${boardResultsMarkup}</div></div></main></div><div class="main aps-boards-shell"><div class="main-content"><div class="aps-boards"><div class="card-grid boards-catalog-grid">${catalogueCards}</div></div></div></div></div><script>document.querySelectorAll('[data-dashboard-section="boards"],.dash-board-row').forEach(el=>el.removeAttribute('hidden'));</script></body></html>`,
  '/splash':`<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="/frontend/initialization-core.css"></head><body>${splash}<div id="app"></div></body></html>`
 };
 const types={'.js':'text/javascript','.css':'text/css','.webp':'image/webp'};
@@ -105,7 +125,44 @@ try{
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,theme+' theme has no horizontal overflow');
  }
  await page.evaluate(()=>{document.documentElement.dataset.apsMondayTheme='light';});
- // Splash: logo, wordmark and phase text; the logo animates; reduced motion is still.
+ // Board identity uses the same Lucide registry in sidebar, Overview, catalogue and search results.
+ await page.setViewportSize({width:1440,height:1000});
+ await page.goto(origin+'/board-icons');
+ const iconSelectors=[
+  '.sidebar-board-icon .board-lucide-icon',
+  '.overview-board-grid .board-symbol .board-lucide-icon',
+  '.boards-catalog-grid .board-symbol .board-lucide-icon',
+  '.dash-board-row .dash-board-icon .board-lucide-icon'
+ ];
+ for(const selector of iconSelectors){
+  const icons=page.locator(selector);
+  assert.ok(await icons.count()>0,selector+' renders board icons');
+  const results=await icons.evaluateAll(elements=>elements.map(el=>({
+   name:el.getAttribute('data-lucide-name'),
+   width:el.getBoundingClientRect().width,
+   height:el.getBoundingClientRect().height,
+   paths:el.querySelectorAll('path,rect,circle,line,polyline').length,
+   text:el.textContent
+  })));
+  assert.ok(results.every(icon=>icon.name&&icon.width>0&&icon.height>0&&icon.paths>0&&icon.text===''),selector+' has valid visible SVG icons');
+ }
+ assert.equal(await page.locator('.sidebar-board-icon .board-lucide-icon').count(),8,'sidebar recent boards use Lucide');
+ assert.equal(await page.locator('.overview-board-grid .board-lucide-icon').count(),8,'Overview board cards use Lucide');
+ assert.equal(await page.locator('.boards-catalog-grid .board-lucide-icon').count(),8,'Boards catalogue cards use Lucide');
+ assert.equal(await page.locator('.dash-board-row .board-lucide-icon').count(),boards.length,'dashboard search results use Lucide');
+ for(const width of [390,768,1440])for(const theme of ['light','dark']){
+  await page.setViewportSize({width,height:900});
+  await page.evaluate(value=>{document.documentElement.dataset.apsMondayTheme=value;},theme);
+  const report=await page.evaluate(()=>({
+   overflow:document.documentElement.scrollWidth-innerWidth,
+   iconCount:document.querySelectorAll('.board-lucide-icon').length,
+   missing:Array.from(document.querySelectorAll('.board-lucide-icon')).filter(el=>!el.getAttribute('data-lucide-name')||el.getBoundingClientRect().width===0).length
+  }));
+  assert.ok(report.overflow<=1,theme+' '+width+' board surfaces do not overflow');
+  assert.equal(report.missing,0,theme+' '+width+' all board icons remain visible');
+ }
+ await page.evaluate(()=>{document.documentElement.dataset.apsMondayTheme='light';});
+// Splash: logo, wordmark and phase text; the logo animates; reduced motion is still.
  await page.setViewportSize({width:1440,height:900});
  await page.goto(origin+'/splash');
  await page.waitForFunction(()=>document.querySelector('.aps-init-logo')?.complete);
@@ -120,7 +177,7 @@ try{
  assert.deepEqual(await reduced.evaluate(()=>document.getAnimations().map(a=>a.animationName)),[]);
  await reduced.close();
  assert.deepEqual(errors,[]);
- console.log('PASS: centred Montserrat welcome (no wave), single-icon board search, sidebar-owned application selector, board-only search (accent-insensitive, capped, Enter, Escape, "/", survives re-render), mobile light/dark fit; logo splash animation and reduced motion');
+ console.log('PASS: dashboard search, Lucide board icons in sidebar/Overview/catalogue/search results at desktop/tablet/mobile in light/dark themes, logo splash and reduced motion');
 }finally{
  try{await browser?.close();}finally{await new Promise(r=>server.close(r));}
 }
