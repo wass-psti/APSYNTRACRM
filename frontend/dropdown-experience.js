@@ -216,6 +216,10 @@ function installPopoverTarget(root, trigger) {
     done?.();
   }
 
+  const allowAnchorFallback = menu.matches?.(
+    '[data-tradelink-action-menu].tl-ref-actions-menu'
+  ) === true;
+
   function onClick(event) {
     event.preventDefault();
     if (stop) {
@@ -226,7 +230,7 @@ function installPopoverTarget(root, trigger) {
       kind: 'menu',
       placement: 'bottom-end',
       maxHeight: 560,
-      allowAnchorFallback: true,
+      allowAnchorFallback,
       onDismiss: () => {
         stop = null;
         trigger.setAttribute('aria-expanded', 'false');
