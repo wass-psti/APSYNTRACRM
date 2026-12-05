@@ -134,8 +134,13 @@ async function closeBrowser(browser,page){
  if(browser?.process?.exitCode===null){
   browser.process.kill('SIGTERM');
   await Promise.race([browser.closed,sleep(5000)]);
-  if(browser.process.exitCode===null)browser.process.kill('SIGKILL');
+  if(browser.process.exitCode===null){
+   browser.process.kill('SIGKILL');
+   await Promise.race([browser.closed,sleep(2000)]);
+  }
  }
+ // Chromium can finish flushing profile files just after its parent exits.
+ await sleep(500);
 }
 
 async function run(){
@@ -349,7 +354,7 @@ async function run(){
  }finally{
   await closeBrowser(browser,page);
   await new Promise(resolveClose=>server.close(resolveClose));
-  rmSync(profile,{recursive:true,force:true});
+  rmSync(profile,{recursive:true,force:true,maxRetries:20,retryDelay:150});
  }
 }
 
