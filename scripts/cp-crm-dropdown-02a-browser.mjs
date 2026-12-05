@@ -238,12 +238,7 @@ window.__dropdownRunMobile = async () => {
 window.__dropdownReady=true;
 `;
 
-const server=await createServer({
-  configFile:'vite.config.js',
-  logLevel:'error',
-  server:{host:'127.0.0.1',port:0,strictPort:false}
-});
-server.middlewares.use((request,response,next)=>{
+const fixtureMiddleware=(request,response,next)=>{
   if(request.url==='/frontend/__cp-crm-dropdown-02a-browser.html'){
     response.statusCode=200;
     response.setHeader('content-type','text/html; charset=utf-8');
@@ -257,6 +252,20 @@ server.middlewares.use((request,response,next)=>{
     return;
   }
   next();
+};
+const server=await createServer({
+  configFile:'vite.config.js',
+  logLevel:'error',
+  plugins:[{
+    name:'cp-crm-dropdown-browser-fixture',
+    enforce:'pre',
+    configureServer(viteServer){
+      // Install before Vite's SPA fallback so the isolated fixture is not
+      // rewritten to the production index.html.
+      viteServer.middlewares.use(fixtureMiddleware);
+    }
+  }],
+  server:{host:'127.0.0.1',port:0,strictPort:false}
 });
 
 let browser;
@@ -270,11 +279,28 @@ try{
   });
   const page=await browser.newPage({viewport:{width:1100,height:820}});
   const pageErrors=[];
+  const browserDiagnostics=[];
   page.on('pageerror',error=>pageErrors.push(error.message));
+  page.on('console',message=>{
+    if(message.type()==='error')browserDiagnostics.push('console: '+message.text());
+  });
+  page.on('requestfailed',request=>{
+    browserDiagnostics.push('request failed: '+request.url()+' '+request.failure()?.errorText);
+  });
+  page.on('response',response=>{
+    if(response.status()>=400)
+      browserDiagnostics.push('HTTP '+response.status()+': '+response.url());
+  });
   await page.goto('http://127.0.0.1:'+address.port+'/frontend/__cp-crm-dropdown-02a-browser.html',{
     waitUntil:'domcontentloaded'
   });
-  await page.waitForFunction(()=>window.__dropdownReady===true);
+  try{
+    await page.waitForFunction(()=>window.__dropdownReady===true,{timeout:10000});
+  }catch(error){
+    throw new Error('Dropdown browser fixture failed to initialize: '+error.message+
+      '; pageErrors='+JSON.stringify(pageErrors)+
+      '; diagnostics='+JSON.stringify(browserDiagnostics));
+  }
   const desktop=await page.evaluate(()=>window.__dropdownRunDesktop());
   assert.equal(desktop.opened.count,2,'two independent dropdowns must coexist');
   assert.equal(desktop.opened.first,true);
