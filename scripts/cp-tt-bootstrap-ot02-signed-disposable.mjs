@@ -511,12 +511,48 @@ if(process.env.CP_TT_OT03_BROWSER==='1'){
   p_board_id:board,p_owner_id:worker.id,p_date:shiftDay(date,-5),p_duration_minutes:60,
   p_reason:'Historical employee work for Bootstrap Administrator browser review'
  }),'Bootstrap browser other-employee manual-duration fixture');
+ const historicalPlacementDate=sql("SELECT ((clock_timestamp() AT TIME ZONE 'Asia/Manila')::date-10)::text");
+ const historicalPlacementRequest=receipt(await rpc(worker,'timetracker_ot_submit_duration',{
+  p_board_id:board,p_date:historicalPlacementDate,p_duration_minutes:47,
+  p_reason:'Historical employee overtime interval placement acceptance'
+ }),'Historical duration request for administrator placement browser acceptance');
+ assert.equal(historicalPlacementRequest.durationMinutes,47);
+ const exactEmployeeDate=sql("SELECT ((clock_timestamp() AT TIME ZONE 'Asia/Manila')::date-1)::text");
+ assert.equal(sql(`SELECT count(*)::text FROM public.timetracker_ot_requests
+  WHERE workspace_id='${workspace}' AND owner_id='${worker2.id}' AND ot_date='${exactEmployeeDate}'
+   AND status IN ('Submitted','Approved')`),'0','exact-minute employee browser date must be unused');
  const {runSignedOtBrowserAcceptance}=await import('./cp-tt-bootstrap-ot03-browser.mjs');
- await runSignedOtBrowserAcceptance({restUrl:rest,bootstrap,worker,admin,hr,board,selfPending,workerPending,
+ const browserAcceptance=await runSignedOtBrowserAcceptance({restUrl:rest,bootstrap,worker,admin,hr,board,selfPending,workerPending,
   durationRequest,hrOwnRequest,bootstrapDurationRequest:bootstrapBrowserDurationRequest,
   bootstrapManualDurationRequest:bootstrapBrowserManualDurationRequest,
   bootstrapOtherManualDurationRequest:bootstrapBrowserOtherManualRequest,
-  overnightEmployeeRequest,overnightManualRequest,overnightDate,overnightStart,overnightEnd,worker2});
+  overnightEmployeeRequest,overnightManualRequest,overnightDate,overnightStart,overnightEnd,worker2,
+  historicalPlacementRequest,exactEmployeeDate});
+ assertDatabase(browserAcceptance.exactMinuteEmployeeRequestId,'Approved',hr.id,worker2.id);
+ const adjacentState=sql(`SELECT status||'|'||duration_minutes::text||'|'||
+  round(extract(epoch FROM interval_start_at)*1000)::bigint::text||'|'||
+  round(extract(epoch FROM interval_end_at)*1000)::bigint::text
+  FROM public.timetracker_ot_requests WHERE id='${browserAcceptance.adjacentRequestId}'`);
+ const expectedAdjacentStart=Date.parse(exactEmployeeDate+'T10:00:00+08:00');
+ const expectedAdjacentEnd=expectedAdjacentStart+15*60000;
+ assert.equal(adjacentState,`Submitted|15|${expectedAdjacentStart}|${expectedAdjacentEnd}`);
+ assert.equal(sql(`SELECT count(*)::text FROM public.timetracker_ot_requests
+  WHERE workspace_id='${workspace}' AND owner_id='${worker2.id}' AND ot_date='${exactEmployeeDate}'
+   AND status IN ('Submitted','Approved')`),'2','only the exact and adjacent intervals exist; overlapping insert was rejected');
+ const historicalPlacementState=sql(`SELECT status||'|'||duration_minutes::text||'|'||
+  round(extract(epoch FROM interval_start_at)*1000)::bigint::text||'|'||
+  round(extract(epoch FROM interval_end_at)*1000)::bigint::text
+  FROM public.timetracker_ot_requests WHERE id='${historicalPlacementRequest.id}'`);
+ const expectedHistoricalStart=Date.parse(historicalPlacementDate+'T22:15:00+08:00');
+ const expectedHistoricalEnd=expectedHistoricalStart+47*60000;
+ assert.equal(historicalPlacementState,`Submitted|47|${expectedHistoricalStart}|${expectedHistoricalEnd}`);
+ const historicalAudit=sql(`SELECT string_agg(event||'|'||actor_id::text||'|'||coalesce(details->>'change','')||
+  '|'||coalesce(details->>'attendanceChanged',''),E'\\n' ORDER BY event_id)
+  FROM public.timetracker_ot_audit WHERE request_id='${historicalPlacementRequest.id}'`);
+ assert.equal(historicalAudit,`submitted|${worker.id}||\nedited|${admin.id}|historical_placement|false`);
+ checks++;
+ console.log('SIGNED_OT_01D4_4_HISTORICAL_PLACEMENT_AND_EXACT_MINUTE_AUDIT_PASS');
+
  assertDatabase(bootstrapBrowserDurationRequest.id,'Approved',bootstrap.id);
  assertDatabase(bootstrapBrowserManualDurationRequest.id,'Rejected',bootstrap.id,admin.id);
  assertDatabase(bootstrapBrowserOtherManualRequest.id,'Approved',bootstrap.id,admin.id);
