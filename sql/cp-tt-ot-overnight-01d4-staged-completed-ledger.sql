@@ -276,7 +276,7 @@ $new$;
 
  -- Store exact contribution evidence at both automatic closure paths.
  d:=pg_catalog.replace(pg_catalog.pg_get_functiondef('private.tt_process_auto_clockouts()'::regprocedure),E'\r\n',E'\n');
-  old:=pg_catalog.substring(d from 'v_record:=v_record\|\|pg_catalog\.jsonb_build_object\([[:space:]]+''clockOut'',v_clock_out,''updatedAt'',v_stamp\);');
+  old:=pg_catalog.substring(d,'v_record:=v_record\|\|pg_catalog\.jsonb_build_object\([[:space:]]+''clockOut'',v_clock_out,''updatedAt'',v_stamp\);');
  IF old IS NULL THEN RAISE EXCEPTION 'Clock-out record assembly anchor missing'; END IF;
  replacement:=old||$new$
          v_record:=private.tt_ot_auto_record_ledger(v_record,
@@ -286,7 +286,7 @@ $new$;
  EXECUTE pg_catalog.replace(d,old,replacement);
 
  d:=pg_catalog.replace(pg_catalog.pg_get_functiondef('public.timetracker_auto_clockout_complete(uuid,uuid,jsonb)'::regprocedure),E'\r\n',E'\n');
-  old:=pg_catalog.substring(d from 'v_record:=v_record\|\|pg_catalog\.jsonb_build_object\([[:space:]]+''clockOut'',v_clock_out,''updatedAt'',v_stamp\);');
+  old:=pg_catalog.substring(d,'v_record:=v_record\|\|pg_catalog\.jsonb_build_object\([[:space:]]+''clockOut'',v_clock_out,''updatedAt'',v_stamp\);');
  IF old IS NULL THEN RAISE EXCEPTION 'Clock-out record assembly anchor missing'; END IF;
  replacement:=old||$new$
    v_record:=private.tt_ot_auto_record_ledger(v_record,
