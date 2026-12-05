@@ -25,6 +25,7 @@ on:
       - "sql/tests/cp-tt-ot-overnight-01b-interval-conflict.sql"
       - "sql/cp-tt-ot-overnight-01d4-staged-*.sql"
       - "sql/tests/cp-tt-ot-overnight-01d4-cumulative.integration.sql"
+      - "scripts/cp-tt-ot-overnight-01d4-concurrency.sh"
       - "scripts/time-tracker-browser-acceptance.mjs"
       - "supabase/migrations/20261123180000_cp_tt_bootstrap_ot_self_review_01.sql"
       - "supabase/migrations/20261124170000_cp_tt_ot_creator_withdrawal.sql"
@@ -53,6 +54,7 @@ on:
       - "sql/tests/cp-tt-ot-overnight-01b-interval-conflict.sql"
       - "sql/cp-tt-ot-overnight-01d4-staged-*.sql"
       - "sql/tests/cp-tt-ot-overnight-01d4-cumulative.integration.sql"
+      - "scripts/cp-tt-ot-overnight-01d4-concurrency.sh"
   # Keep disposable SQL fixtures and the registered OT self-review migration in both trigger path lists.
   # The worker fixture replays the actual current-main migration source.
   workflow_dispatch:
@@ -270,3 +272,6 @@ jobs:
             -f ../sql/cp-tt-ot-overnight-01d4-staged-completed-ledger.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
             -f ../sql/tests/cp-tt-ot-overnight-01d4-cumulative.integration.sql
+
+      - name: Certify concurrent exact-minute filing and approval transactions
+        run: bash ../scripts/cp-tt-ot-overnight-01d4-concurrency.sh
