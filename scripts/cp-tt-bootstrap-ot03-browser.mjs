@@ -4,14 +4,61 @@ import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {chromium} from 'playwright';
+import {TimeTrackerNativeClient} from '../frontend/time-tracker-native.js';
 
 const repoRoot=resolve(import.meta.dirname,'..');
 const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Isolated signed OT acceptance</title></head><body><main id="ot-root"></main><script type="module">
 import {renderTimeTrackerOvertime,updateTimeTrackerOvertimePreview,updateTimeTrackerManualOtPreview,timeTrackerOtWeekOffsetForDate} from '/frontend/time-tracker-overtime.js';
-window.renderSignedOt=(rows,access,status='Submitted',targetId)=>{const now=new Date();const target=rows.find(row=>row.id===targetId);if(targetId&&!target)throw Error('Signed snapshot missing target OT fixture');const weekOffset=target?timeTrackerOtWeekOffsetForDate(target.date,now):0;document.getElementById('ot-root').innerHTML=renderTimeTrackerOvertime({requests:rows,access,filters:{status,weekOffset},now});};
-window.renderDurationForm=access=>{document.getElementById('ot-root').innerHTML=renderTimeTrackerOvertime({requests:[],access,modalOpen:true,now:new Date()});};
-window.renderManualDurationForm=access=>{document.getElementById('ot-root').innerHTML=renderTimeTrackerOvertime({requests:[],access,modalOpen:'manual',now:new Date()});};
-window.updateDurationPreview=form=>updateTimeTrackerOvertimePreview(form);\nwindow.updateManualDurationPreview=form=>updateTimeTrackerManualOtPreview(form);
+window.renderSignedOt=(rows,access,status='Submitted',targetId,modalOpen=false,form={})=>{
+ window.__otRows=rows;window.__otAccess=access;window.__otStatus=status;
+ const now=new Date();const target=rows.find(row=>row.id===targetId);
+ if(targetId&&!target)throw Error('Signed snapshot missing target OT fixture');
+ const weekOffset=target?timeTrackerOtWeekOffsetForDate(target.date,now):0;
+ document.getElementById('ot-root').innerHTML=renderTimeTrackerOvertime({requests:rows,access,filters:{status,weekOffset},modalOpen,form,now});
+};
+window.renderDurationForm=access=>{
+ window.__otAccess=access;window.__otRows=[];
+ document.getElementById('ot-root').innerHTML=renderTimeTrackerOvertime({requests:[],access,modalOpen:true,now:new Date()});
+};
+window.renderManualDurationForm=access=>{
+ window.__otAccess=access;window.__otRows=[];
+ document.getElementById('ot-root').innerHTML=renderTimeTrackerOvertime({requests:[],access,modalOpen:'manual',now:new Date()});
+};
+window.updateDurationPreview=form=>updateTimeTrackerOvertimePreview(form);
+window.updateManualDurationPreview=form=>updateTimeTrackerManualOtPreview(form);
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-action="tt-ot-place-request"]');
+ if(!button)return;
+ const requestId=button.dataset.id;
+ window.renderSignedOt(window.__otRows,window.__otAccess,window.__otStatus,requestId,'place',{requestId,placementTime:''});
+});
+document.addEventListener('submit',async event=>{
+ if(event.target.id==='tt-ot-place-form'){
+  event.preventDefault();
+  const requestId=event.target.dataset.requestId;
+  const placementTime=event.target.querySelector('#tt-ot-historical-start')?.value||'';
+  try{
+   const response=await fetch('/place',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId,placementTime})});
+   window.__otPlacementResult={status:response.status,result:await response.json()};
+  }catch(error){window.__otPlacementResult={status:0,error:String(error)};}
+  return;
+ }
+ if(event.target.id==='tt-ot-form'){
+  event.preventDefault();
+  const hours=Number(event.target.querySelector('#tt-ot-duration-hours')?.value||0);
+  const minutes=Number(event.target.querySelector('#tt-ot-duration-minutes')?.value||0);
+  const draft={
+   date:event.target.querySelector('#tt-ot-date')?.value||'',
+   durationMinutes:hours*60+minutes,
+   reason:event.target.querySelector('#tt-ot-reason')?.value||'',
+   placementTime:event.target.querySelector('#tt-ot-placement')?.value||''
+  };
+  try{
+   const response=await fetch('/submit-employee',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({draft})});
+   window.__otEmployeeSubmission={status:response.status,result:await response.json()};
+  }catch(error){window.__otEmployeeSubmission={status:0,error:String(error)};}
+ }
+});
 window.__otBrowserReady=true;
 </script></body></html>`;
 const allowedModules=new Set([
@@ -35,11 +82,69 @@ const allowedModules=new Set([
  '/frontend/board/services/manifest.js'
 ]);
 
-export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,admin,hr,board,selfPending,workerPending,durationRequest,hrOwnRequest,bootstrapDurationRequest,bootstrapManualDurationRequest,bootstrapOtherManualDurationRequest,overnightEmployeeRequest,overnightManualRequest,overnightDate,overnightStart,overnightEnd,worker2}){
+export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,admin,hr,board,selfPending,workerPending,durationRequest,hrOwnRequest,bootstrapDurationRequest,bootstrapManualDurationRequest,bootstrapOtherManualDurationRequest,overnightEmployeeRequest,overnightManualRequest,overnightDate,overnightStart,overnightEnd,worker2,historicalPlacementRequest,exactEmployeeDate}){
  let browser;
+ let placementClient=null,employeeClient=null;
+ async function readJson(req){
+  const chunks=[];
+  for await(const chunk of req){
+   chunks.push(chunk);
+   if(Buffer.concat(chunks).length>4096)throw Error('Request too large');
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+ }
+ function signedClient(actor,access,rows=[]){
+  const auth={userId:actor.id,getVerifiedUser:async()=>({id:actor.id})};
+  const api={
+   context:async()=>({user_id:actor.id,workspace_id:access.workspaceId,profile:{status:'active'}}),
+   rpc:async(name,args)=>{
+    if(!['timetracker_ot_place_request','timetracker_ot_submit_interval'].includes(name))
+     throw Error('Unexpected OT acceptance RPC '+name);
+    const response=await fetch(restUrl+'/rpc/'+name,{
+     method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+actor.token},
+     body:JSON.stringify(args),signal:AbortSignal.timeout(8000)
+    });
+    const raw=await response.text();let data;
+    try{data=JSON.parse(raw);}catch{data=raw;}
+    if(!response.ok){
+     const error=new Error(data?.message||('RPC '+name+' returned HTTP '+response.status));
+     error.code=data?.code;throw error;
+    }
+    return data;
+   }
+  };
+  const client=new TimeTrackerNativeClient({auth,api});
+  // Use the fresh signed fixture snapshot returned by the real snapshot RPC.
+  // The mutation method, its validation, identity checks and PostgREST call
+  // remain the production TimeTrackerNativeClient implementation.
+  client.snapshot=async()=>({access,otRequests:rows});
+  return client;
+ }
  const server=createServer(async(req,res)=>{
   try{
    const pathname=new URL(req.url,'http://127.0.0.1').pathname;
+   if(pathname==='/place'&&req.method==='POST'){
+    try{
+     if(!placementClient)throw Error('Signed historical placement client is not ready');
+     const body=await readJson(req);
+     const result=await placementClient.placeOvertimeRequest(board,body.requestId,body.placementTime);
+     res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(result));return;
+    }catch(error){
+     res.writeHead(400,{'Content-Type':'application/json'});
+     res.end(JSON.stringify({message:String(error.message||error)}));return;
+    }
+   }
+   if(pathname==='/submit-employee'&&req.method==='POST'){
+    try{
+     if(!employeeClient)throw Error('Signed employee submission client is not ready');
+     const body=await readJson(req);
+     const result=await employeeClient.submitOvertime(board,body.draft);
+     res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(result));return;
+    }catch(error){
+     res.writeHead(400,{'Content-Type':'application/json'});
+     res.end(JSON.stringify({message:String(error.message||error)}));return;
+    }
+   }
    if(pathname==='/'){
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(html);return;
    }
@@ -87,7 +192,8 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
      bootstrapApprover:snapshot.bootstrapApprover,manualOtManager:snapshot.manualOtManager,
      otContractActive:true,durationOtContractActive:snapshot.durationOtContract==='tt-duration-ot-1',
      durationOtHrApprover:snapshot.durationOtHrApprover===true,
-     durationOtApprover:snapshot.durationOtApprover===true,moduleRole},status,targetId);
+     durationOtApprover:snapshot.durationOtApprover===true,
+     exactPlacementOtContractActive:snapshot.exactPlacementOtContract==='tt-ot-exact-placement-1',moduleRole},status,targetId);
     return snapshot;
    },{token:actor.token,board,userId:actor.id,status,moduleRole,targetId});
   }
@@ -322,8 +428,116 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   assert.equal(await employeeApproved.locator('.tt-ot-reference-hours').isVisible(),true);
   assert.equal(await employeeApproved.locator('[data-action="tt-ot-approve"]').count(),0);
   assert.equal(await employeeApproved.locator('.tt-ot-pill').innerText(),'Approved');
+  // Actual employee form -> production TimeTrackerNativeClient -> signed RPC.
+  const employeeSnapshot=await load(workerPage,worker2,'Submitted','Employee');
+  const employeeAccess={
+   userId:worker2.id,workspaceId:employeeSnapshot.workspaceId,
+   otContractActive:true,durationOtContractActive:employeeSnapshot.durationOtContract==='tt-duration-ot-1',
+   exactPlacementOtContractActive:employeeSnapshot.exactPlacementOtContract==='tt-ot-exact-placement-1',
+   moduleRole:'Employee'
+  };
+  employeeClient=signedClient(worker2,employeeAccess,employeeSnapshot.rows);
+  await workerPage.evaluate(access=>window.renderDurationForm(access),employeeAccess);
+  await workerPage.locator('#tt-ot-date').fill(exactEmployeeDate);
+  await workerPage.locator('#tt-ot-duration-hours').fill('0');
+  await workerPage.locator('#tt-ot-duration-minutes').fill('47');
+  await workerPage.locator('#tt-ot-reason').fill('Employee exact-minute browser acceptance interval');
+  await workerPage.locator('#tt-ot-placement').fill('09:13 AM');
+  await workerPage.evaluate(()=>window.updateDurationPreview(document.querySelector('#tt-ot-form')));
+  assert.match(await workerPage.locator('[data-tt-ot-placement-preview]').innerText(),/09:13 AM – 10:00 AM/);
+  await workerPage.locator('#tt-ot-form button[type="submit"]').click();
+  await workerPage.waitForFunction(()=>window.__otEmployeeSubmission?.status===200);
+  const employeeSubmission=await workerPage.evaluate(()=>window.__otEmployeeSubmission.result);
+  assert.ok(employeeSubmission?.id,'Signed exact-minute employee submission returns a request id');
+  const employeeSubmitted=await load(workerPage,worker2,'Submitted','Employee',employeeSubmission.id);
+  const employeeExactRow=employeeSubmitted.rows.find(row=>row.id===employeeSubmission.id);
+  assert.equal(employeeExactRow?.durationMinutes,47);
+  assert.equal(Date.parse(employeeExactRow.intervalStartAt),Date.parse(exactEmployeeDate+'T09:13:00+08:00'));
+  assert.equal(Date.parse(employeeExactRow.intervalEndAt),Date.parse(exactEmployeeDate+'T10:00:00+08:00'));
+  console.log('REAL_CHROMIUM_SIGNED_EMPLOYEE_EXACT_MINUTE_SUBMISSION_PASS');
+
+  // Adjacent intervals are valid; any actual overlap with a submitted or
+  // approved interval is rejected by the same signed employee RPC.
+  async function signedRpc(actor,method,args){
+   const response=await fetch(restUrl+'/rpc/'+method,{
+    method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+actor.token},
+    body:JSON.stringify(args),signal:AbortSignal.timeout(8000)
+   });
+   const raw=await response.text();let data;
+   try{data=JSON.parse(raw);}catch{data=raw;}
+   return {status:response.status,data};
+  }
+  const adjacent=await signedRpc(worker2,'timetracker_ot_submit_interval',{
+   p_board_id:board,p_date:exactEmployeeDate,p_start_time:'10:00',p_end_time:'10:15',
+   p_reason:'Adjacent exact-minute employee interval acceptance'
+  });
+  assert.equal(adjacent.status,200,JSON.stringify(adjacent.data));
+  assert.equal(adjacent.data.durationMinutes,15);
+  const overlapping=await signedRpc(worker2,'timetracker_ot_submit_interval',{
+   p_board_id:board,p_date:exactEmployeeDate,p_start_time:'09:59',p_end_time:'10:15',
+   p_reason:'Overlapping employee interval must be rejected'
+  });
+  assert.equal(overlapping.status,409,JSON.stringify(overlapping.data));
+  assert.match(String(overlapping.data?.message||overlapping.data),/overlap|conflict/i);
+  console.log('SIGNED_EMPLOYEE_ADJACENT_ACCEPTED_OVERLAP_REJECTED_PASS');
+
+  // Administrator browser control records the real historical interval.
+  const historicalSnapshot=await load(adminPage,admin,'Submitted','System Admin',historicalPlacementRequest.id);
+  const historicalRow=historicalSnapshot.rows.find(row=>row.id===historicalPlacementRequest.id);
+  assert.ok(historicalRow,'Signed administrator snapshot includes the historical duration request');
+  assert.equal(historicalRow.intervalStartAt,null);
+  assert.equal(historicalRow.canEditRequest,true);
+  const placementAccess={
+   userId:admin.id,workspaceId:historicalSnapshot.workspaceId,
+   otContractActive:true,durationOtContractActive:historicalSnapshot.durationOtContract==='tt-duration-ot-1',
+   exactPlacementOtContractActive:historicalSnapshot.exactPlacementOtContract==='tt-ot-exact-placement-1',
+   moduleRole:'System Admin'
+  };
+  placementClient=signedClient(admin,placementAccess,historicalSnapshot.rows);
+  const historicalCard=adminPage.locator(`[data-request-id="${historicalPlacementRequest.id}"]`);
+  await historicalCard.waitFor({state:'visible'});
+  assert.equal(await historicalCard.locator('[data-action="tt-ot-place-request"]').count(),1,
+   'Administrator sees Record actual interval for an unplaced historical request');
+  await historicalCard.locator('[data-action="tt-ot-place-request"]').click();
+  await adminPage.locator('#tt-ot-place-form').waitFor({state:'visible'});
+  await adminPage.locator('#tt-ot-historical-start').fill('10:15 PM');
+  await adminPage.locator('#tt-ot-place-form button[type="submit"]').click();
+  await adminPage.waitForFunction(()=>window.__otPlacementResult?.status===200);
+  const placementReceipt=await adminPage.evaluate(()=>window.__otPlacementResult.result);
+  const expectedStart=Date.parse(historicalRow.date+'T22:15:00+08:00');
+  const expectedEnd=expectedStart+historicalRow.durationMinutes*60000;
+  assert.equal(placementReceipt.id,historicalPlacementRequest.id);
+  assert.equal(placementReceipt.status,'Submitted');
+  assert.equal(Date.parse(placementReceipt.intervalStartAt),expectedStart);
+  assert.equal(Date.parse(placementReceipt.intervalEndAt),expectedEnd);
+  const placedSnapshot=await load(adminPage,admin,'Submitted','System Admin',historicalPlacementRequest.id);
+  const placedRow=placedSnapshot.rows.find(row=>row.id===historicalPlacementRequest.id);
+  assert.equal(Date.parse(placedRow.intervalStartAt),expectedStart);
+  assert.equal(Date.parse(placedRow.intervalEndAt),expectedEnd);
+  const placedCard=adminPage.locator(`[data-request-id="${historicalPlacementRequest.id}"]`);
+  assert.equal(await placedCard.locator('[data-action="tt-ot-place-request"]').count(),0,
+   'A recorded historical interval cannot be placed a second time');
+  console.log('REAL_CHROMIUM_SIGNED_ADMIN_HISTORICAL_PLACEMENT_PASS');
+
+  // HR approves the browser-submitted exact-minute employee request.
+  const hrExactSnapshot=await load(hrPage,hr,'Submitted','HR',employeeSubmission.id);
+  assert.ok(hrExactSnapshot.rows.some(row=>row.id===employeeSubmission.id));
+  const hrExactCard=hrPage.locator(`[data-request-id="${employeeSubmission.id}"]`);
+  await hrExactCard.waitFor({state:'visible'});
+  assert.equal(await hrExactCard.locator('[data-action="tt-ot-approve"]').count(),1);
+  await hrExactCard.locator('[data-action="tt-ot-approve"]').click();
+  await hrPage.waitForFunction(id=>window.__otDurationDecision?.status===200&&
+   window.__otDurationDecision?.result?.id===id,employeeSubmission.id);
+  assert.equal((await hrPage.evaluate(()=>window.__otDurationDecision.result)).status,'Approved');
+  const hrExactApproved=await load(hrPage,hr,'Approved','HR',employeeSubmission.id);
+  const approvedExactRow=hrExactApproved.rows.find(row=>row.id===employeeSubmission.id);
+  assert.equal(approvedExactRow.status,'Approved');
+  assert.equal(Date.parse(approvedExactRow.intervalStartAt),Date.parse(exactEmployeeDate+'T09:13:00+08:00'));
+  assert.equal(Date.parse(approvedExactRow.intervalEndAt),Date.parse(exactEmployeeDate+'T10:00:00+08:00'));
+  console.log('REAL_CHROMIUM_SIGNED_EXACT_MINUTE_APPROVAL_AND_READBACK_PASS');
   assert.deepEqual(errors,[]);
   console.log('REAL_CHROMIUM_SIGNED_LEGACY_AND_DURATION_HR_OT_ACCEPTANCE_PASS');
+  return {exactMinuteEmployeeRequestId:employeeSubmission.id,adjacentRequestId:adjacent.data.id,historicalPlacementRequestId:historicalPlacementRequest.id};
  }finally{
   if(browser)await browser.close();
   await new Promise(done=>server.close(done));
