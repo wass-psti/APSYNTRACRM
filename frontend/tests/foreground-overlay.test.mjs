@@ -259,7 +259,8 @@ test('measured placement avoids implicit anchor dependence and unnamed top-left 
  assert.match(implementation,/position-anchor:none!important/);
  assert.match(implementation,/if \(!placementRule && !anchorFallback\) \{/);
  assert.match(implementation,/const anchorFallback = !placementRule && kind === 'menu' &&\s*allowAnchorFallback && supportsCssAnchorPositioning\(doc\)/);
- assert.match(implementation,/isForegroundPositionValid\(anchor, after, viewport\) &&\s*isMenuInsideViewport\(after, viewport\)/);
+ assert.match(implementation,/isMenuAdjacentToAnchor\(anchor, after\)/);
+ assert.match(implementation,/isForegroundPositionValid\(anchor, after, viewport\)/);
  assert.match(css,/\.aps-action-popover\.aps-foreground-action:popover-open/);
  assert.match(css,/\.aps-select-listbox\.aps-foreground-select:popover-open/);
  assert.match(css,/\.aps-search-suggestions\.aps-foreground-search:popover-open/);
@@ -498,6 +499,9 @@ test('only the opted-in legacy menu uses a hidden-until-validated anchor fallbac
  f.menu.getBoundingClientRect=()=>f.open?
   {left:700,top:356,right:910,bottom:476,width:210,height:120}:
   {left:0,top:0,right:210,bottom:120,width:210,height:120};
+ f.menu.getBoundingClientRect=()=>({
+  left:700,top:352,right:910,bottom:472,width:210,height:120
+ });
  const stop=showForegroundPopover(f.menu,f.trigger,{
   kind:'menu',allowAnchorFallback:true
  });
@@ -512,12 +516,15 @@ test('only the opted-in legacy menu uses a hidden-until-validated anchor fallbac
 
 test('legacy anchor fallback rejects an unpositioned top-left menu before revealing it',()=>{
  const f=fixture({cssom:false,anchorSupport:true});
+ f.trigger.getBoundingClientRect=()=>({
+  left:0,top:0,right:38,bottom:30,width:38,height:30
+ });
  const stop=showForegroundPopover(f.menu,f.trigger,{
   kind:'menu',allowAnchorFallback:true
  });
  assert.equal(typeof stop,'function');
  f.flush();
- assert.equal(f.open,false);
+ assert.equal(f.open,false,'an overlapping menu at the viewport origin is not valid placement');
  assert.equal(f.menu.classList.contains('aps-foreground-pending'),false);
  assert.equal(f.rules.length,0);
 });
