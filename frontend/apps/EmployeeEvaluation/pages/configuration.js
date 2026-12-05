@@ -102,7 +102,7 @@ export function showEvaluationConfiguration(container, snapshot, onSave,{onClose
   add(readiness,'summary','Evaluation readiness');
   const state=evaluationReadiness(snapshot);
   add(readiness,'p','Period: '+state.period+' · '+state.window);
-  add(readiness,'p','Source-verified staff catalog: '+state.ready+' of '+state.active+' active employees');
+  add(readiness,'p','Source-verified Staff catalogs: '+state.ready+' · Excluded from Staff Evaluation by approved policy: '+state.excluded);
   add(readiness,'p','Missing recorded department: '+state.missing+' · Unsupported department catalog: '+state.unsupported);
   add(readiness,'p','Active supervisor role records: '+state.supervisors+' · Existing supervisor links: '+state.assigned+' · Links to active supervisor role: '+state.assignedToSupervisor);
   add(readiness,'p','These are read-only diagnostics, not new permissions or automatic changes. Use Personnel & departments and Edit employee for confirmed organizational assignments. Current Teams assignments do not replace recorded evaluation criteria.');
@@ -116,6 +116,8 @@ export function showEvaluationConfiguration(container, snapshot, onSave,{onClose
   const staff = add(catalogs,'section','','ee-panel');
   add(staff,'h2','Comprehensive staff criteria');
   add(staff,'p','Five department-specific factors plus five universal factors. Expand a criterion to read its recovered original description. No unsupported department fallback.');
+  const staffPolicy=add(staff,'p','General Administration is excluded from Staff Evaluation by approved policy. Quick and Leadership remain available under existing evaluation eligibility.');
+  staffPolicy.dataset.eeStaffPolicy='general-administration-excluded';
   const label = add(staff,'label','Departmental framework');
   const selector = add(label,'select');
   for (const [id,name] of [...STAFF_DEPARTMENTS,...(activated?[['IT','Information Technology']]:[])]) {
@@ -149,5 +151,5 @@ export function showEvaluationConfiguration(container, snapshot, onSave,{onClose
   add(method,'h2','Scoring and compatibility');
   add(method,'p','Catalog version: '+(version||'Unsupported')+'. V3.0 staff evaluations average ten ratings; leadership evaluations average fifteen.'+(activated?' Quick evaluations average seven.':'')+' Ratings are whole numbers from 1 to 5 and results round to two decimal places.');
   add(method,'p','Legacy evaluations keep their original weighted scores. V3.0 evaluations use the active versioned server-side save contract, which preserves the original criteria and personnel snapshots and calculates scores on the server.');
-  add(method,'p',activated?'The approved Quick, IT Staff and Leadership descriptions are active. OJT is outside Employee Evaluation scope. No automatic assessment creation or access grants occur here.':'The replacement Quick, IT and Leadership definitions are staged, but the matching server contract is not active. Original Staff and Leadership criteria remain in use. No automatic assessment creation or access grants occur here.');
+  add(method,'p',activated?'The approved Quick, IT Staff and Leadership descriptions are active. General Administration is explicitly excluded from Staff Evaluation; Quick and Leadership remain available under existing evaluation eligibility. OJT is outside Employee Evaluation scope. No automatic assessment creation or access grants occur here.':'The replacement Quick, IT and Leadership definitions are staged, but the matching server contract is not active. General Administration remains excluded from Staff Evaluation by approved policy. Original Staff and Leadership criteria remain in use. No automatic assessment creation or access grants occur here.');
 }

@@ -6,7 +6,11 @@ const evaluations=[];
 window.fixtureEvaluationReadback=()=>structuredClone(evaluations);
 const actor={id:'a',name:'Fixture Admin',workspace_id,role:'admin',active:true,department:'engineering',employee_code:'SYN-001',email:'admin@example.invalid',revision:1};
 const staff={id:'b',name:'Fixture Finance',workspace_id,role:'employee',active:true,department:'finance',dda_department_id:'FIN',employee_code:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',email:'staff@example.invalid',revision:1,supervisor_id:actor.id};
-const rows=[actor,staff];let next=0;
+const rows=[actor,staff];
+const generalAdministration={id:'ga',name:'Fixture General Administration',workspace_id,role:'admin',active:true,
+ department:'General Administration',dda_department_id:'22697eee-835e-47be-ab93-85fcec6f5609',employee_code:'SYN-GA',
+ email:'ga@example.invalid',revision:1,supervisor_id:null};
+let next=0;
 const periodSettings={workspace_id,active_period:'FY2026',evaluation_window:'Closed',window_open_date:null,window_close_date:null,grace_period_days:3,revision:1};
 const linked=new Map([['p-admin','a'],['p-staff','b']]);
 const departments=[{id:'ENG',name:'Engineering',parentId:null,short:'ENG'},{id:'FIN',name:'Finance',parentId:null,short:'FIN'}];
@@ -30,7 +34,7 @@ const api={async rpc(name,args){
  const selectionRows=window.fixtureReferenceRoster?[actor,{...staff,supervisor_id:'fixture-supervisor'},
  {id:'fixture-supervisor',name:'Fixture Supervisor',workspace_id,role:'supervisor',active:true,department:'finance',dda_department_id:'FIN',employee_code:'SYN-SUP',revision:1},
  {id:'fixture-empty',name:'Fixture Empty Supervisor',workspace_id,role:'supervisor',active:true,department:'engineering',dda_department_id:'ENG',employee_code:'SYN-EMPTY',revision:1}]:rows;
- const scopedRows=window.fixtureSupervisor?[current,report]:selectionRows;
+ const scopedRows=window.fixtureSupervisor?[current,report]:[...selectionRows,...(window.fixtureGeneralAdministration?[generalAdministration]:[])];
  if(name==='employee_evaluation_my_snapshot')return structuredClone({schemaVersion:2,employee:current,evaluations:[],...organization([current])});
  if(name==='employee_evaluation_management_snapshot')return structuredClone({schemaVersion:2,actor:current,employees:scopedRows,evaluations:window.fixtureSupervisor?evaluations.filter(row=>row.employee_id===report.id):evaluations,settings:window.fixtureSettingsEnabled?{...periodSettings,...(window.fixtureNewCatalog?{assessment_catalog_version:NEXT_CATALOG_VERSION}:{})}:{},...organization(scopedRows)});
  if(name==='employee_evaluation_save_v3'){
