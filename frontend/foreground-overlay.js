@@ -228,8 +228,8 @@ export function showForegroundPopover(menu, trigger, {
   const resolvedPlacement = placement || (kind === 'action' ? 'bottom-end' : 'bottom-start');
   const align = resolvedPlacement.endsWith('-end') ? 'end' : 'start';
   const placementRule = createPlacementRule(doc, menu, maxHeight);
-  const anchorFallback = !placementRule && allowAnchorFallback &&
-    supportsCssAnchorPositioning(doc);
+  const anchorFallback = !placementRule && kind === 'menu' &&
+    allowAnchorFallback && supportsCssAnchorPositioning(doc);
   // CSSOM measurement is the primary path. A legacy anchor surface may opt
   // into a hidden-until-validated fallback; all other components use their
   // existing Floating UI or native disclosure fallback.
