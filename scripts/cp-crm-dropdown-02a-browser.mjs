@@ -40,6 +40,13 @@ html,body{margin:0;min-height:100%;font:14px system-ui}
 }
 #first-menu,#second-menu,#parent-menu,#child-menu{box-shadow:0 8px 24px #0002}
 #child-trigger{display:block;margin-top:20px}
+:root[data-theme="dark"] #app{background:#171717;color:#f5f5f5}
+:root[data-theme="dark"] #first-menu,
+:root[data-theme="dark"] #second-menu,
+:root[data-theme="dark"] #parent-menu,
+:root[data-theme="dark"] #child-menu{
+ background:#242424;color:#f5f5f5;border-color:#555;
+}
 </style>
 </head>
 <body>
@@ -199,11 +206,25 @@ window.__dropdownRunMobile = async () => {
     value.right<=window.innerWidth+1 &&
     value.bottom<=window.innerHeight+1
   );
+  const sheet=Array.from(document.styleSheets).find(item=>
+    item.href&&new URL(item.href).pathname.endsWith('/frontend/apsyntra-styles.bundle.css')
+  );
+  const countRules=()=>Array.from(sheet?.cssRules||[]).filter(rule=>
+    rule.cssText?.includes(':popover-open')&&
+    (rule.cssText.includes('first-menu')||rule.cssText.includes('second-menu'))
+  ).length;
   const result={
     width:window.innerWidth,height:window.innerHeight,
-    count:getOpenDropdownCount(document),valid,firstRect,secondRect
+    count:getOpenDropdownCount(document),valid,firstRect,secondRect,
+    dynamicRules:countRules(),
+    inlineStyleAttributes:document.querySelectorAll('[style]').length,
+    menuBackground:getComputedStyle(element('first-menu')).backgroundColor
   };
   firstStop();secondStop();
+  result.cleanup={
+    count:getOpenDropdownCount(document),
+    dynamicRules:countRules()
+  };
   return result;
 };
 
@@ -270,12 +291,37 @@ try{
   assert.equal(desktop.nested.child,false);
   assert.equal(desktop.nested.dynamicRulesAfterDismiss,0,'nested dismissal removes both positioning rules');
   assert.deepEqual(desktop.nested.dismissed,['child:parent','parent:escape']);
-  await page.setViewportSize({width:390,height:844});
-  const mobile=await page.evaluate(()=>window.__dropdownRunMobile());
-  assert.equal(mobile.count,2,'mobile viewport must also allow multiple open menus');
-  assert.equal(mobile.valid,true,'mobile menus must remain within the visible viewport');
+  const viewportCases=[
+    {name:'desktop-wide',width:1440,height:900},
+    {name:'desktop',width:1280,height:800},
+    {name:'desktop-short',width:1280,height:720},
+    {name:'tablet',width:768,height:1024},
+    {name:'tablet-short',width:768,height:840},
+    {name:'mobile',width:390,height:844},
+    {name:'mobile-short',width:390,height:667},
+    {name:'landscape',width:844,height:390},
+    {name:'small-mobile',width:320,height:568}
+  ];
+  const viewportResults=[];
+  for(const theme of ['light','dark']){
+    await page.evaluate(value=>{document.documentElement.dataset.theme=value;},theme);
+    for(const viewport of viewportCases){
+      await page.setViewportSize({width:viewport.width,height:viewport.height});
+      const result=await page.evaluate(()=>window.__dropdownRunMobile());
+      assert.equal(result.count,2,theme+' '+viewport.name+': two dropdowns must coexist');
+      assert.equal(result.valid,true,theme+' '+viewport.name+': menus must remain inside the visible viewport');
+      assert.ok(result.dynamicRules>=2,theme+' '+viewport.name+': each menu must own a temporary positioning rule');
+      assert.equal(result.inlineStyleAttributes,0,theme+' '+viewport.name+': no inline style attributes may be introduced');
+      assert.deepEqual(result.cleanup,{count:0,dynamicRules:0},theme+' '+viewport.name+': cleanup must release menus and CSSOM rules');
+      assert.equal(result.menuBackground,theme==='dark'?'rgb(36, 36, 36)':'rgb(255, 255, 255)',
+        theme+' '+viewport.name+': light/dark menu surface must remain legible');
+      viewportResults.push({theme,...viewport,valid:result.valid,count:result.count,
+        dynamicRules:result.dynamicRules,cleanup:result.cleanup});
+    }
+  }
+  await page.evaluate(()=>document.documentElement.removeAttribute('data-theme'));
   assert.deepEqual(pageErrors,[],'browser must not report uncaught module errors');
-  console.log('CP_CRM_DROPDOWN_02A_CHROMIUM_PASS '+JSON.stringify({desktop,mobile}));
+  console.log('CP_CRM_DROPDOWN_02A_CHROMIUM_PASS '+JSON.stringify({desktop,viewports:viewportResults}));
 }finally{
   await browser?.close();
   await server.close();
