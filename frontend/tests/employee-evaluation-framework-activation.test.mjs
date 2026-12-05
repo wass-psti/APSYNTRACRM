@@ -22,7 +22,7 @@ test('signed catalog version controls independent creation without rewriting old
  assert.equal(staffCatalogStatus(employee,{}).key,'unsupported');
 });
 test('General Administration is explicitly excluded from Staff while Quick and Leadership remain available',()=>{
- const ga={id:'ga',active:true,role:'employee',department:'General Administration',dda_department_id:GENERAL_ADMINISTRATION_DEPARTMENT_ID};
+ const ga={id:'ga',active:true,role:'admin',department:'General Administration',dda_department_id:GENERAL_ADMINISTRATION_DEPARTMENT_ID};
  const gaSnapshot={...snapshot,evaluations:[]};
  assert.equal(isStaffEvaluationExcluded(ga),true);
  assert.equal(staffCatalogStatus(ga,settings).key,'excluded');
