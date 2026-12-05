@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {BOARD_CARD_LIFECYCLE_ENABLED,boardCardActionState}
  from '../board/services/card-lifecycle.js';
+import {boardIcon} from '../board-icons.js';
 
 const app=readFileSync('frontend/app.js','utf8');
 const catalogCss=readFileSync('frontend/board-catalog-experience.css','utf8');
@@ -15,11 +16,11 @@ const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
 }[c]));
 const renderCard=new Function('boardCardActionState','BOARD_CARD_LIFECYCLE_ENABLED',
- 'e','iconColor','publicBoardDescription','displayDate','state','trashBoardSelection',
+ 'e','iconColor','publicBoardDescription','displayDate','state','trashBoardSelection','boardIcon',
  source+';return boardCard;')(
  boardCardActionState,BOARD_CARD_LIFECYCLE_ENABLED,esc,()=> 'blue',
  board=>board.description||'Description',()=> 'Nov 4, 2026',
- {showTrash:false,boardLifecycleBusy:false},new Set()
+ {showTrash:false,boardLifecycleBusy:false},new Set(),boardIcon
 );
 const id='30000000-0000-4000-8000-000000000001';
 const board={id,name:'Contacts',description:'Team contact list',
@@ -30,7 +31,7 @@ test('catalog card uses one semantic navigational link and decorative icon',()=>
  assert.equal((markup.match(/<a\b/g)||[]).length,1);
  assert.equal((markup.match(/<\/a>/g)||[]).length,1);
  assert.match(markup,new RegExp('class="board-card-main" href="#/boards/'+id+'" aria-label="Open Contacts"'));
- assert.match(markup,/<span class="board-symbol blue" aria-hidden="true">C<\/span>/);
+ assert.match(markup,/<span class="board-symbol blue" aria-hidden="true"><svg class="board-lucide-icon" data-lucide-name="users"/);
  assert.doesNotMatch(markup,/board-card-symbol-link|onclick=|role="button"|tabindex="0"/);
  assert.ok(markup.indexOf('</div><a class="board-card-main"')>markup.indexOf('</details>'));
  assert.match(app,/if\(parts\[0\]==='boards'&&validUuid\(parts\[1\]\)\)/);

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from '../overview-visuals.js';
+import {boardIcon} from '../board-icons.js';
 import {signedCrmRoleLabel,signedCrmIdentityLabel} from '../crm-role-context.js';
 import {workspaceRelationLabel} from '../workspace-relation-context.js';
 
@@ -102,13 +103,14 @@ test('overview uses escaped identity and board descriptions, no mock operational
 test('overview board summary clarifies limited preview, formats signed counts and keeps paths',()=>{
  const render=new Function('state','name','e','overviewIcon','boardCard','empty',
   'signedCrmRoleLabel','signedCrmIdentityLabel','workspaceRelationLabel','TRADELINK_BOARD_ID','isStandaloneApplicationBoard',
+  'boardIcon',
   // CP-SHELL-02: the dashboard also renders permission-filtered applications.
   'const dashboardApplications=()=>[];const sidebarIcon=()=>"";const oiIcon=()=>"";'+view+'\nreturn overview();');
  const boards=Array.from({length:175},(_,i)=>({id:String(i),name:'Board '+i,item_count:i===0?6212:0}));
  const state={boards,roleVerified:false,context:{profile:{platform_role:'employee'}}};
  const html=render(state,()=> 'Example User',String,()=>'',b=>'<article data-id="'+b.id+'"></article>',
   ()=>'<div>Empty board</div>',signedCrmRoleLabel,signedCrmIdentityLabel,workspaceRelationLabel,
-  '264ca40d-6e4a-4e4f-97e6-3bd77c97cd88',board=>board?.name==='TradeLink');
+  '264ca40d-6e4a-4e4f-97e6-3bd77c97cd88',board=>board?.name==='TradeLink',boardIcon);
  assert.match(html,/role="group" aria-label="Active boards: 175"/);
  assert.match(html,/role="group" aria-label="Board items: 6,212"/);
  assert.match(html,/Showing 6 of 175 available boards/);
@@ -165,6 +167,7 @@ test('Workspace essentials is rendered only after verified bootstrap authority',
  // Profile roles must never substitute for the verified bootstrap RPC gate.
  const render=new Function('state','name','e','overviewIcon','boardCard','empty',
   'signedCrmRoleLabel','signedCrmIdentityLabel','workspaceRelationLabel','TRADELINK_BOARD_ID','isStandaloneApplicationBoard',
+  'boardIcon',
   // CP-SHELL-02: the dashboard also renders permission-filtered applications.
   'const dashboardApplications=()=>[];const sidebarIcon=()=>"";const oiIcon=()=>"";'+view+'\nreturn overview();');
  const makeState=roleVerified=>({
@@ -173,14 +176,14 @@ test('Workspace essentials is rendered only after verified bootstrap authority',
  const deps=[()=> 'Example User',String,v=>`<i>${v}</i>`,()=>'',()=>'<div>Empty board</div>'];
  for(const flag of [false,undefined,null,0]){
   const markup=render(makeState(flag),...deps,signedCrmRoleLabel,signedCrmIdentityLabel,workspaceRelationLabel,
-   '264ca40d-6e4a-4e4f-97e6-3bd77c97cd88',board=>board?.name==='TradeLink');
+   '264ca40d-6e4a-4e4f-97e6-3bd77c97cd88',board=>board?.name==='TradeLink',boardIcon);
   assert.doesNotMatch(markup,/Workspace essentials|overview-essentials|Supabase Auth connected|Native issue transactions/);
   assert.match(markup,/Your boards/);
   assert.match(markup,/Active boards/);
   assert.match(markup,/New board/);
  }
  const verified=render(makeState(true),...deps,signedCrmRoleLabel,signedCrmIdentityLabel,workspaceRelationLabel,
-  '264ca40d-6e4a-4e4f-97e6-3bd77c97cd88',board=>board?.name==='TradeLink');
+  '264ca40d-6e4a-4e4f-97e6-3bd77c97cd88',board=>board?.name==='TradeLink',boardIcon);
  assert.match(verified,/Workspace essentials/);
  assert.match(verified,/Supabase Auth connected/);
  assert.match(verified,/Board permissions are centralized/);
@@ -193,12 +196,13 @@ test('Workspace essentials is rendered only after verified bootstrap authority',
 test('overview keeps one board search and indexes every board without a duplicate application selector',()=>{
  const render=new Function('state','name','e','overviewIcon','boardCard','empty',
   'signedCrmRoleLabel','signedCrmIdentityLabel','workspaceRelationLabel','TRADELINK_BOARD_ID','isStandaloneApplicationBoard',
+  'boardIcon',
   view+'\nreturn overview();');
  const esc=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
  const boards=Array.from({length:12},(_,i)=>({id:'b'+i,name:i===3?'<Fuel> requests':'Board '+i,item_count:i}));
  const html=render({boards,roleVerified:false,context:{profile:{platform_role:'employee'}}},()=> 'Lucky Example',esc,()=> '',
   b=>'<article data-id="'+b.id+'"></article>',()=>'<div>Empty</div>',
-  signedCrmRoleLabel,signedCrmIdentityLabel,workspaceRelationLabel,'tl',()=>false);
+  signedCrmRoleLabel,signedCrmIdentityLabel,workspaceRelationLabel,'tl',()=>false,boardIcon);
  const search=html.indexOf('data-dashboard-search');
  const stats=html.indexOf('overview-stat-grid');
  const preview=html.indexOf('overview-board-grid');
@@ -211,6 +215,6 @@ test('overview keeps one board search and indexes every board without a duplicat
  assert.match(html,/data-dashboard-text="&lt;Fuel&gt; requests" hidden>/);
  assert.match(html,/class="dash-board-results" data-dashboard-section="boards"[^>]*hidden>/);
  const none=render({boards:[],roleVerified:false,context:{profile:{}}},()=> 'A',esc,()=> '',
-  ()=>'',()=>'<div>Empty</div>',signedCrmRoleLabel,signedCrmIdentityLabel,workspaceRelationLabel,'x',()=>false);
+  ()=>'',()=>'<div>Empty</div>',signedCrmRoleLabel,signedCrmIdentityLabel,workspaceRelationLabel,'x',()=>false,boardIcon);
  assert.doesNotMatch(none,/dash-apps|dash-app-grid|dash-board-results/);
 });

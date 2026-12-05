@@ -7,6 +7,7 @@ import {workspaceRelationLabel} from '../workspace-relation-context.js';
 import {workspaceApplicationsForNavigation} from '../workspace-application-routing.js';
 import {WORK_MANAGEMENT_BOARD_APPLICATIONS} from '../workspace-application-ownership.js';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from '../workspace-identity.js';
+import {boardIcon} from '../board-icons.js';
 
 const app=readFileSync('frontend/app.js','utf8');
 const sidebarSource=app.slice(app.indexOf('function sidebar(){'),
@@ -14,12 +15,12 @@ const sidebarSource=app.slice(app.indexOf('function sidebar(){'),
 const renderSidebar=new Function('state','TRADELINK_BOARD_ID','TRADELINK_APPLICATION_ROUTE','FUELTRACK_V3_APPLICATION_ROUTE','location','showEngineeringDiagnostics','sidebarNav','renderWorkspaceSwitcher',
  'renderWorkspaceInviteLaunch','workspaceName','name','initials','e','sidebarIcon',
  'signedCrmRoleLabel','signedCrmIdentityLabel','workspaceRelationLabel','currentSidebarNavigation',
- 'BOARD_MODULES','STANDALONE_APPLICATION_MODULE_KEYS','moduleByBoardName','workspaceApplicationsForNavigation','isStandaloneApplicationBoard',sidebarSource+'\nreturn sidebar();');
+ 'BOARD_MODULES','STANDALONE_APPLICATION_MODULE_KEYS','moduleByBoardName','workspaceApplicationsForNavigation','isStandaloneApplicationBoard','boardIcon',sidebarSource+'\nreturn sidebar();');
 const nav=(href,label)=>`<a href="${href}">${label}</a>`;
 const render=({roleVerified,platform_role='employee',search='',workspaceId='test-workspace',boards=[],workspaceTransitionPending=false})=>renderSidebar(
  {roleVerified,boards,workspaceTransitionPending,view:'overview',boardId:null,
   context:{user_id:'test-user',workspace_id:workspaceId,profile:{platform_role}}},
- '264ca40d-6e4a-4e4f-97e6-3bd77c97cd88','#/tradelink','#/fueltrack',{search},showEngineeringDiagnostics,nav,()=>'',()=>'',()=> 'Test workspace',()=> 'Test user',()=> 'TU',String,()=>'',signedCrmRoleLabel,signedCrmIdentityLabel,workspaceRelationLabel,()=> 'overview',[],new Set(),()=>null,workspaceApplicationsForNavigation,()=>false
+ '264ca40d-6e4a-4e4f-97e6-3bd77c97cd88','#/tradelink','#/fueltrack',{search},showEngineeringDiagnostics,nav,()=>'',()=>'',()=> 'Test workspace',()=> 'Test user',()=> 'TU',String,()=>'',signedCrmRoleLabel,signedCrmIdentityLabel,workspaceRelationLabel,()=> 'overview',[],new Set(),()=>null,workspaceApplicationsForNavigation,()=>false,boardIcon
 );
 
 test('Foundation and Pages Acceptance links require server-verified bootstrap status',()=>{

@@ -64,7 +64,7 @@ html[data-aps-monday-theme="dark"] #app .shell .aps-sidebar .nav-link[aria-curre
   box-shadow: inset 3px 0 0 var(--crm-dark-accent);
 }
 html[data-aps-monday-theme="dark"] #app .shell .aps-sidebar
-  :is(.nav-ico, .sidebar-board-initial, .nav-count, .sidebar-recent-count) {
+  :is(.nav-ico, .sidebar-board-icon, .nav-count, .sidebar-recent-count) {
   background-color: var(--crm-dark-raised);
   color: var(--crm-dark-muted);
 }

@@ -22,8 +22,15 @@ const approvedBaselineRendererHash =
 
 test("Overview renderer exactly matches the approved single-selector UI baseline", () => {
   assert.ok(start >= 0 && end > start);
-  const hash = createHash("sha256").update(renderer).digest("hex");
+  // Normalize only the approved board-identity swap before checking the original layout baseline.
+  const baselineRenderer = renderer.replace(
+    "'<span class=\"dash-board-icon\" aria-hidden=\"true\">'+boardIcon(board)+'</span>'+",
+    "'<span class=\"dash-board-initial\" aria-hidden=\"true\">'+e(title.slice(0,1).toUpperCase())+'</span>'+",
+  );
+  const hash = createHash("sha256").update(baselineRenderer).digest("hex");
   assert.equal(hash, approvedBaselineRendererHash);
+  assert.match(renderer, /class=\"dash-board-icon\"/);
+  assert.match(renderer, /boardIcon\(board\)/);
   assert.ok(renderer.includes('return `\<div class="aps-overview">'));
   assert.match(renderer, /class="overview-hero-art"/);
   assert.doesNotMatch(renderer, /overview-wave|👋/);

@@ -73,7 +73,7 @@
     #app
     .shell
     .aps-sidebar
-    :is(.sidebar-board-initial, .nav-count) {
+    :is(.sidebar-board-icon, .nav-count) {
     border: 0;
     box-shadow: none;
     filter: none;
