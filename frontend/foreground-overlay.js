@@ -209,8 +209,7 @@ export function showForegroundPopover(menu, trigger, {
   if (!menu.id) menu.id = 'aps-foreground-' + (++surfaceSequence);
   const align = placement.endsWith('-end') ? 'end' : 'start';
   const placementRule = createPlacementRule(doc, menu, maxHeight);
-  if ((kind === 'action' || kind === 'select' || kind === 'menu') &&
-      !placementRule) {
+  if (!placementRule) {
     if (previousId === null) menu.removeAttribute('id');
     else menu.setAttribute('id', previousId);
     return null;
@@ -224,7 +223,7 @@ export function showForegroundPopover(menu, trigger, {
     typeof trigger.getBoundingClientRect === 'function' &&
     typeof menu.getBoundingClientRect === 'function';
 
-  if ((kind === 'action' || kind === 'select' || kind === 'menu') && !canValidate) {
+  if (!canValidate) {
     placementRule?.dispose();
     if (previousId === null) menu.removeAttribute('id');
     else menu.setAttribute('id', previousId);
@@ -274,14 +273,12 @@ export function showForegroundPopover(menu, trigger, {
       const anchor = trigger.getBoundingClientRect();
       const before = menu.getBoundingClientRect();
       const viewport = currentViewport(win);
-      if (placementRule) {
-        const position = calculateMenuPlacement(anchor, before, viewport, {
-          gap, maxHeight, align
-        });
-        if (!position || !placementRule.place(position)) {
-          placementFailed();
-          return;
-        }
+      const position = calculateMenuPlacement(anchor, before, viewport, {
+        gap, maxHeight, align
+      });
+      if (!position || !placementRule?.place(position)) {
+        placementFailed();
+        return;
       }
       const after = menu.getBoundingClientRect();
       if (isForegroundPositionValid(anchor, after, viewport)) {
