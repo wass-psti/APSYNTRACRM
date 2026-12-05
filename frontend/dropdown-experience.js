@@ -239,15 +239,16 @@ function installPopoverTarget(root, trigger) {
       else menu.setAttribute('popover', previousPopover);
       unregister();
     };
-    unregister = registerOpenDropdown(trigger, menu, () => {
+    const registered = registerOpenDropdown(trigger, menu, () => {
       stop = null;
       trigger.setAttribute('aria-expanded', 'false');
       cleanup();
     });
-    if (!unregister) {
+    if (!registered) {
       cleanup();
       return null;
     }
+    unregister = registered;
     return cleanup;
   }
 
