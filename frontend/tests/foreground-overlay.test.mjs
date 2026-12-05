@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {
- supportsForegroundPopover,showForegroundPopover,isForegroundPositionValid,calculateActionMenuPlacement,
- calculateSelectMenuPlacement
+ supportsForegroundPopover,showForegroundPopover,isForegroundPositionValid,calculateMenuPlacement,
+ calculateActionMenuPlacement,calculateSelectMenuPlacement
 } from '../foreground-overlay.js';
 
 const implementation=readFileSync('frontend/foreground-overlay.js','utf8');
@@ -54,7 +54,7 @@ function fixture({supported=true,cssom=true,
   defaultView:window,
   baseURI:'https://wass-psti.github.io/APSYNTRACRM/',
   styleSheets:cssom?[sheet]:[],
-  createElement:()=>({showPopover(){}}),
+  createElement:()=>supported?{showPopover(){}}:{},
   addEventListener:(name,fn)=>listeners.set('document:'+name,fn),
   removeEventListener:name=>listeners.delete('document:'+name)
  };
@@ -121,24 +121,28 @@ test('foreground overlay is top-layer, keeps native DOM ancestry and cleans up a
  assert.equal(f.menu.classList.contains('aps-foreground-surface'),false);
  assert.doesNotThrow(stop);
 });
-test('opening another surface dismisses earlier popover and invokes its state reset',()=>{
+test('opening another surface preserves both independent popovers and their state',()=>{
  const first=fixture(),second=fixture();
- // Both surfaces reside in the same logical document.
+ // Both surfaces share one document and stylesheet.
  second.menu.ownerDocument=first.document;
+ second.menu.id='aps-action-menu-second';
  const closed=[];
  const endFirst=showForegroundPopover(first.menu,first.trigger,{
-  kind:'select',onDismiss:()=>closed.push('old dropdown closed')
+  kind:'select',onDismiss:()=>closed.push('first closed')
  });
  assert.equal(first.open,true);
  const endSecond=showForegroundPopover(second.menu,second.trigger,{
-  kind:'action',onDismiss:()=>closed.push('new menu closed')
+  kind:'action',onDismiss:()=>closed.push('second closed')
  });
- assert.deepEqual(closed,['old dropdown closed']);
- assert.equal(first.open,false);
+ assert.deepEqual(closed,[]);
+ assert.equal(first.open,true);
  assert.equal(second.open,true);
- endFirst();
  endSecond();
+ assert.deepEqual(closed,[]);
  assert.equal(second.open,false);
+ assert.equal(first.open,true);
+ endFirst();
+ assert.equal(first.open,false);
 });
 test('modal and command menu existing popover state is restored on cleanup',()=>{
  const f=fixture();
@@ -217,8 +221,10 @@ test('production Pages manifest protects shared overlay code and overlay CSS',()
 
 test('explicit implicit anchor avoids unnamed top-left popovers in all three menu categories',()=>{
  assert.match(implementation,/menu\.showPopover\(\{source:trigger\}\)/);
- assert.match(implementation,/win\.CSS\.supports\('position-anchor','auto'\)/);
+ assert.match(implementation,/calculateMenuPlacement\(anchor,before,viewport/);
  assert.match(implementation,/getBoundingClientRect\(\)/);
+ assert.match(implementation,/position-anchor:none!important/);
+ assert.doesNotMatch(implementation,/CSS\.supports\('position-anchor'/);
  assert.match(css,/\.aps-action-popover\.aps-foreground-action:popover-open/);
  assert.match(css,/\.aps-select-listbox\.aps-foreground-select:popover-open/);
  assert.match(css,/\.aps-search-suggestions\.aps-foreground-search:popover-open/);
