@@ -20,7 +20,7 @@ const browserBin = [
 
 assert.ok(browserBin, 'Chromium executable is required');
 
-const version = 'cp-crm-dropdown-02a3-20261205';
+const version = 'cp-crm-dropdown-02a4-20261205';
 const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -76,8 +76,8 @@ html,body{margin:0;min-height:100%;font:14px system-ui}
 
 const moduleSource = String.raw`import {
   showForegroundPopover, isForegroundPositionValid
-} from './foreground-overlay.js?v=cp-crm-dropdown-02a3-20261205';
-import {getOpenDropdownCount} from './dropdown-manager.js?v=cp-crm-dropdown-02a3-20261205';
+} from './foreground-overlay.js?v=cp-crm-dropdown-02a4-20261205';
+import {getOpenDropdownCount} from './dropdown-manager.js?v=cp-crm-dropdown-02a4-20261205';
 
 const frame = () => new Promise(resolve =>
   requestAnimationFrame(() => requestAnimationFrame(resolve))
