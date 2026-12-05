@@ -99,7 +99,7 @@ test('previously corrected three-dot trigger geometry remains unchanged',()=>{
 test('menu anchoring, event dispatch, authorization and CSP are preserved',()=>{
  const app=readFileSync('frontend/app.js','utf8');
  assert.match(action,/showForegroundPopover\(menu,trigger,\{/);
- assert.match(overlay,/calculateActionMenuPlacement\(anchor,before,viewport\)/);
+ assert.match(overlay,/calculateMenuPlacement\(anchor,\s*before,\s*viewport/);
  assert.match(overlay,/getBoundingClientRect\(\)/);
  assert.match(app,/root\.addEventListener\('click',event=>/);
  assert.match(app,/await db\.allowed\(id,'manage'\)/);
