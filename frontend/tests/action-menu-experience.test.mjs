@@ -156,7 +156,7 @@ test('Floating UI is shared, pinned, no extra CSP origin or inline CSS required'
  assert.equal(FLOATING_SELECT_URL,
   'https://unpkg.com/@floating-ui/dom@1.8.0/dist/floating-ui.dom.umd.min.js');
  assert.equal(typeof loadPinnedFloatingUI,'function');
- assert.match(source,/import \{loadPinnedFloatingUI\} from '\.\/select-experience\.js'/);
+ assert.match(source,/import \{loadPinnedFloatingUI\} from '\.\/select-experience\.js(?:\?v=[^']+)?'/);
  for(const key of ['computePosition','autoUpdate','offset','flip','shift','size'])
   assert.ok(source.includes('lib.'+key),key);
  assert.match(source,/strategy:'absolute'/);
@@ -199,7 +199,7 @@ test('shared CSS is strict-CSP, keyboard focused, responsive and reduced-motion 
 });
 
 test('Pages registers global action menu assets after global selection assets',()=>{
- assert.match(app,/import \{startActionMenuExperience,enhanceActionContextMenu\} from '\.\/action-menu-experience\.js'/);
+ assert.match(app,/import \{startActionMenuExperience,enhanceActionContextMenu\} from '\.\/action-menu-experience\.js(?:\?v=[^']+)?'/);
  assert.ok(app.indexOf('startActionMenuExperience(document.body)')>
   app.indexOf('startSelectExperience(document.body)'));
  assert.ok(index.indexOf('frontend/action-menu-experience.css')>
