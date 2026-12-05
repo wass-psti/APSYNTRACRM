@@ -31,31 +31,75 @@ const html=(variant)=>'<!doctype html><html><head><meta charset="UTF-8"><meta na
  '<link rel="stylesheet" href="/'+STYLE_BUNDLE+'">')+'</head><body>'+sample+'</body></html>';
 const allow=new Set([...STYLE_SOURCES,STYLE_BUNDLE,
  'frontend/action-menu-experience.js','frontend/foreground-overlay.js',
+ 'frontend/dropdown-manager.js','frontend/dropdown-experience.js',
+ 'frontend/board/presentation/toolbar-popovers.js',
  'frontend/select-experience.js','frontend/lucide-icons.js']);
-const menuHtml=`<!doctype html><html><head><meta charset="utf-8">
+const menuHtml=\`<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body>
-<div id="app"><div class="shell"><main class="main aps-board-shell">
-<section class="main-content"><div class="page-head"><div><h1>Board</h1></div>
-<div class="head-actions"><details class="board-actions-menu"><summary>Board options</summary>
-<div class="board-actions-popover"><button type="button" data-action="board-members">Members &amp; access</button>
-<button type="button" data-action="board-structure">Advanced board settings &amp; views</button>
-<button type="button" data-action="profile-rendering">Profile board rendering (5 seconds)</button>
-<button type="button" data-action="board-layout-reset">Reset board layout</button></div></details></div></div>
-<div class="toolbar board-customize-toolbar"><button class="secondary">Verify signed bulk access</button>
-<button class="secondary">Add group</button></div>
+<div id="app"><div class="shell">
+<aside class="aps-sidebar" style="width:250px;position:relative">
+ <div class="sidebar-nav-scroll" style="height:100vh;overflow:auto">
+  <details class="board-nav-section-menu" style="position:fixed;right:8px;bottom:8px">
+   <summary>Section actions</summary>
+   <div class="board-nav-section-menu-items">
+    <button type="button" data-board-nav-action="rename">Rename</button>
+    <details class="board-nav-section-parent-menu">
+     <summary>Move parent</summary>
+     <div class="board-nav-move-options">
+      <button type="button">Parent destination</button>
+     </div>
+    </details>
+   </div>
+  </details>
+ </div>
+</aside>
+<main class="main aps-board-shell"><section class="main-content">
+<header class="page-head"><div><h1>Board</h1></div>
+ <div class="head-actions"><details class="board-actions-menu"><summary>Board options</summary>
+  <div class="board-actions-popover">
+   <button type="button" data-action="board-members">Members &amp; access</button>
+   <button type="button" data-action="board-structure">Advanced board settings &amp; views</button>
+   <button type="button" data-action="profile-rendering">Profile board rendering</button>
+   <button type="button" data-action="board-layout-reset">Reset board layout</button>
+  </div>
+ </details></div>
+</header>
+<div class="board-customize-toolbar">
+ <details class="board-tool-menu"><summary>Filter</summary>
+  <div class="board-tool-menu-panel"><button type="button">Apply filter</button></div>
+ </details>
+ <details class="board-column-menu"><summary>Hide columns</summary>
+  <div class="board-column-menu-content"><button type="button">Hide all</button></div>
+ </details>
+</div>
 <div class="group-heading"><h3>Group</h3><details class="board-group-actions">
-<summary>Group options</summary><div class="board-group-actions-list">
-<button type="button" data-action="group-inline-edit">Edit</button>
-<button type="button" data-action="group-select-visible">Select items</button></div></details></div>
+ <summary>Group options</summary><div class="board-group-actions-list">
+  <button type="button" data-action="group-inline-edit">Edit</button>
+  <button type="button" data-action="group-select-visible">Select items</button>
+ </div></details></div>
 <div class="panel board-group-panel"><table class="board-table"><tbody>
-<tr><td>Record 1</td></tr></tbody></table></div>
+ <tr><td>Record 1</td></tr></tbody></table></div>
 <div class="board-card"><details class="board-card-actions"><summary>Card options</summary>
-<div class="board-card-actions-list"><button type="button" data-action="board-card-edit">Edit card</button>
-<button type="button" data-action="board-card-trash">Trash card</button></div></details></div>
+ <div class="board-card-actions-list">
+  <button type="button" data-action="board-card-edit">Edit card</button>
+  <button type="button" data-action="board-card-trash">Trash card</button>
+ </div></details></div>
+<div class="board-customize-toolbar" style="position:fixed;bottom:10px;right:10px;z-index:3;display:flex;gap:8px">
+ <details class="board-tool-menu"><summary>Bottom filter</summary>
+  <div class="board-tool-menu-panel"><button type="button">Bottom action</button></div>
+ </details>
+</div>
 </section></main></div></div>
-<script type="module">import {startActionMenuExperience} from '/frontend/action-menu-experience.js';
-window.__menuReady=!!startActionMenuExperience(document.body);</script></body></html>`;
+<script type="module">
+ import {startForegroundDropdownExperience} from '/frontend/dropdown-experience.js?v=cp-crm-dropdown-02a-20261205';
+ import {startActionMenuExperience} from '/frontend/action-menu-experience.js?v=cp-crm-dropdown-02a-20261205';
+ import {installBoardToolbarPopoverBehavior} from '/frontend/board/presentation/toolbar-popovers.js?v=cp-crm-dropdown-02a-20261205';
+ startForegroundDropdownExperience(document.body);
+ startActionMenuExperience(document.body);
+ installBoardToolbarPopoverBehavior(document.body);
+ window.__menuReady=true;
+</script></body></html>\`;
 const accountHtml=`<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body>
