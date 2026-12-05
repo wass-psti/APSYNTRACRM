@@ -23,20 +23,20 @@ test('shared details integration covers recursive sidebar, Teams and TimeTracker
     '.teams-menu',
     '.tt-log-filter-popover'
   ]) assert.ok(experience.includes(selector),selector);
-  assert.match(experience,/\\.board-nav-section-menu-items/);
-  assert.match(experience,/\\.board-nav-move-options/);
-  assert.match(experience,/\\.teams-popover/);
-  assert.match(experience,/\\.tt-log-filter-panel/);
+  assert.match(experience,/\.board-nav-section-menu-items/);
+  assert.match(experience,/\.board-nav-move-options/);
+  assert.match(experience,/\.teams-popover/);
+  assert.match(experience,/\.tt-log-filter-panel/);
   assert.match(sidebar,/board-nav-section-menu/);
   assert.match(timeLog,/tt-log-filter-popover/);
 });
 
 test('native disclosure menus use one top-layer placement path with a usable fallback',()=>{
-  assert.match(experience,/showForegroundPopover\\(panel,trigger/);
-  assert.match(experience,/registerOpenDropdown\\(trigger,panel/);
-  assert.match(experience,/registerDropdownTrigger\\(trigger\\)/);
-  assert.match(experience,/details\\.addEventListener\\('toggle',onToggle\\)/);
-  assert.match(experience,/details\\.removeEventListener\\('toggle',onToggle\\)/);
+  assert.match(experience,/showForegroundPopover\(panel,trigger/);
+  assert.match(experience,/registerOpenDropdown\(trigger,panel/);
+  assert.match(experience,/registerDropdownTrigger\(trigger\)/);
+  assert.match(experience,/details\.addEventListener\('toggle',onToggle\)/);
+  assert.match(experience,/details\.removeEventListener\('toggle',onToggle\)/);
   assert.match(experience,/detailsMaxHeight/);
   assert.match(overlay,/calculateMenuPlacement/);
 });
@@ -45,24 +45,24 @@ test('TradeLink document menus use manual popovers and registered trigger delega
   assert.match(tradeLink,/data-aps-popover-target=/);
   assert.match(tradeLink,/popover="manual" data-tradelink-action-menu/);
   assert.doesNotMatch(tradeLink,/popover="auto"/);
-  assert.match(experience,/\\[data-aps-popover-target\\]/);
-  assert.match(experience,/event\\.preventDefault\\(\\)/);
-  assert.match(experience,/registerOpenDropdown\\(trigger,menu/);
+  assert.match(experience,/\[data-aps-popover-target\]/);
+  assert.match(experience,/event\.preventDefault\(\)/);
+  assert.match(experience,/registerOpenDropdown\(trigger,menu/);
 });
 
 test('account menus are independently registered and no longer close on unrelated host clicks',()=>{
-  assert.match(account,/const openMenus = new Map\\(\\)/);
-  assert.match(account,/registerDropdownTrigger\\(node\\)/);
-  assert.match(account,/showForegroundPopover\\(menu, trigger/);
-  assert.match(account,/doc\\.removeEventListener\\('keydown', onKey\\)/);
-  assert.doesNotMatch(account,/document\\.addEventListener\\('click'/);
-  assert.doesNotMatch(account,/close\\(false\\);\\s*const data = trigger\\.dataset/);
+  assert.match(account,/const openMenus = new Map\(\)/);
+  assert.match(account,/registerDropdownTrigger\(node\)/);
+  assert.match(account,/showForegroundPopover\(menu, trigger/);
+  assert.match(account,/doc\.removeEventListener\('keydown', onKey\)/);
+  assert.doesNotMatch(account,/document\.addEventListener\('click'/);
+  assert.doesNotMatch(account,/close\(false\);\s*const data = trigger\.dataset/);
 });
 
 test('Teams menus no longer inject viewport coordinates or maintain a competing outside listener',()=>{
-  assert.doesNotMatch(teams,/panel\\.style\\.(position|left|top)/);
-  assert.doesNotMatch(teams,/document\\.addEventListener\\('pointerdown',this\\.onOutside/);
-  assert.doesNotMatch(teams,/onOutside\\(event\\)/);
+  assert.doesNotMatch(teams,/panel\.style\.(position|left|top)/);
+  assert.doesNotMatch(teams,/document\.addEventListener\('pointerdown',this\.onOutside/);
+  assert.doesNotMatch(teams,/onOutside\(event\)/);
 });
 
 test('application starts the shared dropdown experience before select, action and search enhancement',()=>{
@@ -72,14 +72,14 @@ test('application starts the shared dropdown experience before select, action an
   assert.ok(start<app.indexOf('startActionMenuExperience(document.body)'));
   assert.ok(start<app.indexOf('startSearchExperience(document.body)'));
   assert.ok(app.includes("import {startForegroundDropdownExperience} from './dropdown-experience.js?v=cp-crm-dropdown-02a-20261205';"));
-  assert.match(experience,/new Observer\\(/);
-  assert.match(experience,/observer\\.disconnect\\(\\)/);
+  assert.match(experience,/new Observer\(/);
+  assert.match(experience,/observer\.disconnect\(\)/);
 });
 
 test('manager has no model-training path or external runtime dependency',()=>{
   for(const source of [manager,overlay,experience]){
     assert.doesNotMatch(source,/gradient descent|backpropagation|fine.?tun(?:e|ing)|training loop|weight update/i);
-    assert.doesNotMatch(source,/fetch\\(|XMLHttpRequest|sendBeacon|new Worker|WebAssembly/);
+    assert.doesNotMatch(source,/fetch\(|XMLHttpRequest|sendBeacon|new Worker|WebAssembly/);
   }
   assert.match(manager,/pointerdown/);
   assert.match(manager,/keydown/);
