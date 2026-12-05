@@ -446,8 +446,10 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   await workerPage.evaluate(()=>window.updateDurationPreview(document.querySelector('#tt-ot-form')));
   assert.match(await workerPage.locator('[data-tt-ot-placement-preview]').innerText(),/09:13 AM – 10:00 AM/);
   await workerPage.locator('#tt-ot-form button[type="submit"]').click();
-  await workerPage.waitForFunction(()=>window.__otEmployeeSubmission?.status===200);
-  const employeeSubmission=await workerPage.evaluate(()=>window.__otEmployeeSubmission.result);
+  await workerPage.waitForFunction(()=>window.__otEmployeeSubmission!==undefined,{timeout:10000});
+  const employeeAttempt=await workerPage.evaluate(()=>window.__otEmployeeSubmission);
+  assert.equal(employeeAttempt.status,200,JSON.stringify(employeeAttempt.result||employeeAttempt.error));
+  const employeeSubmission=employeeAttempt.result;
   assert.ok(employeeSubmission?.id,'Signed exact-minute employee submission returns a request id');
   const employeeSubmitted=await load(workerPage,worker3,'Submitted','Employee',employeeSubmission.id);
   const employeeExactRow=employeeSubmitted.rows.find(row=>row.id===employeeSubmission.id);
