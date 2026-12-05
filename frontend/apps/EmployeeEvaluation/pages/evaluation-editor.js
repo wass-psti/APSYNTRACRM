@@ -1,11 +1,14 @@
 import {staffCatalogStatus} from '../domain/readiness.js';
 import {organizationLabel} from '../domain/organization.js';
-import {getStaffCriteria,getLeadershipCriteria} from '../domain/criteria.js';
+import {activeCatalogVersion,NEXT_CATALOG_VERSION,frameworksForVersion,getVersionedCriteria,frameworkLabel} from '../domain/versioned-criteria-candidate.js';
 import {calculateScore,classifyScore} from '../domain/scoring.js';
 
 // Native form; server owns the persisted score and snapshots.
 export function showEvaluationEditor(panel,employee,settings,existing,onSave,onClose,preferredFramework=null){
  const doc=panel.ownerDocument;
+ const version=existing?.criteria_version??activeCatalogVersion(settings);
+ const staffCriteria=getVersionedCriteria(version,'staff-v3',employee.dda_department_id);
+ const fixedFramework=Boolean(existing||(version===NEXT_CATALOG_VERSION&&preferredFramework));
  const add=(parent,tag,text='')=>{const el=doc.createElement(tag);el.textContent=text;parent.append(el);return el;};
  panel.replaceChildren();panel.hidden=false;
  add(panel,'h2','Evaluate '+employee.name);
@@ -14,19 +17,21 @@ export function showEvaluationEditor(panel,employee,settings,existing,onSave,onC
   add(panel,'p',organizationLabel(employee));
   add(panel,'p','Current organizational context only. Assessment criteria and saved historical department remain based on the evaluation record.');
  }
- if(!existing&&preferredFramework==='staff-v3'&&!getStaffCriteria(employee.dda_department_id)){
-  add(panel,'p','Staff Evaluation is unavailable: '+staffCatalogStatus(employee).label+'. No alternate assessment is selected automatically.');
+ if(!existing&&preferredFramework==='staff-v3'&&!staffCriteria){
+  add(panel,'p','Staff Evaluation is unavailable: '+staffCatalogStatus(employee,settings).label+'. No alternate assessment is selected automatically.');
   const close=add(panel,'button','Close');close.type='button';close.addEventListener('click',onClose);return;
  }
- if(!existing&&!getStaffCriteria(employee.dda_department_id))add(panel,'p','Staff Evaluation is unavailable: '+staffCatalogStatus(employee).label+'.');
- const form=add(panel,'form');const frameworkLabel=add(form,'label','Assessment framework');
- const framework=add(frameworkLabel,'select');
- for(const [value,label] of [['staff-v3','Staff Evaluation'],['leadership-v3','Leadership Evaluation']]){
-  if(value==='staff-v3'&&!existing&&!getStaffCriteria(employee.dda_department_id))continue;
-  const option=add(framework,'option',label);option.value=value;
+ if(!existing&&!staffCriteria)add(panel,'p','Staff Evaluation is unavailable: '+staffCatalogStatus(employee,settings).label+'.');
+ const form=add(panel,'form');const frameworkField=add(form,'label','Assessment framework');
+ const framework=add(frameworkField,'select');
+ for(const value of frameworksForVersion(version)){
+  if(fixedFramework&&value!==(existing?.framework_key??preferredFramework))continue;
+  if(value==='staff-v3'&&!existing&&!staffCriteria)continue;
+  const option=add(framework,'option',frameworkLabel(value)+' Evaluation');option.value=value;
  }
  if(existing){framework.value=existing.framework_key;framework.disabled=true;}
  else if(preferredFramework&&[...framework.options].some(option=>option.value===preferredFramework))framework.value=preferredFramework;
+ framework.disabled=fixedFramework;
  const criteriaArea=add(form,'section');const preview=add(form,'p');preview.setAttribute('aria-live','polite');
  const controls=new Map();let catalog=[];
  function ratings(){return Object.fromEntries([...controls].filter(([,el])=>el.value!=='').map(([id,el])=>[id,Number(el.value)]));}
@@ -40,7 +45,7 @@ export function showEvaluationEditor(panel,employee,settings,existing,onSave,onC
  }
  function renderCriteria(){
   criteriaArea.replaceChildren();controls.clear();
-  catalog=existing?.criteria_snapshot??(framework.value==='staff-v3'?getStaffCriteria(employee.dda_department_id):getLeadershipCriteria())??[];
+  catalog=existing?.criteria_snapshot??getVersionedCriteria(version,framework.value,employee.dda_department_id)??[];
   for(const item of catalog){
    const group=add(criteriaArea,'fieldset');add(group,'legend',item.title);
    if(item.description)add(group,'p',item.description);
@@ -74,7 +79,7 @@ export function showEvaluationEditor(panel,employee,settings,existing,onSave,onC
    }
    busy=true;for(const el of form.elements)el.disabled=true;
    try{await onSave(fields);}catch(error){feedback.textContent=error?.message||'Evaluation save not confirmed.';}
-   finally{busy=false;for(const el of form.elements)el.disabled=false;framework.disabled=Boolean(existing);}
+   finally{busy=false;for(const el of form.elements)el.disabled=false;framework.disabled=fixedFramework;}
   });
  }
  const close=add(actions,'button','Cancel');close.type='button';close.addEventListener('click',()=>{if(!busy)onClose();});

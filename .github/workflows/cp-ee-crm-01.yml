@@ -19,6 +19,7 @@ on:
       - 'sql/tests/cp-ee-crm-04b-framework-*.sql'
       - 'frontend/organization/department-directory.js'
       - 'scripts/cp-ee-crm-03-concurrency.sh'
+      - 'scripts/cp-ee-crm-04b-framework-activation.sh'
       - 'scripts/cp-ee-crm-02a2-concurrency.sh'
       - 'sql/tests/cp-ee-crm-01b3-role-compatibility.sql'
       - 'sql/cp-ee-crm-01b3-scoped-role-sync-CANDIDATE-NOT-APPLIED.sql'
@@ -44,6 +45,7 @@ on:
       - 'sql/tests/cp-ee-crm-04b-framework-*.sql'
       - 'frontend/organization/department-directory.js'
       - 'scripts/cp-ee-crm-03-concurrency.sh'
+      - 'scripts/cp-ee-crm-04b-framework-activation.sh'
       - 'scripts/cp-ee-crm-02a2-concurrency.sh'
       - 'sql/tests/cp-ee-crm-01b3-role-compatibility.sql'
       - 'sql/cp-ee-crm-01b3-scoped-role-sync-CANDIDATE-NOT-APPLIED.sql'
@@ -276,6 +278,8 @@ jobs:
             cat sql/cp-ee-crm-03-versioned-persistence-CANDIDATE-NOT-APPLIED.sql
           } | docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d employee_evaluation_v3_disposable -v ON_ERROR_STOP=1
           bash scripts/cp-ee-crm-03-concurrency.sh "${{ job.services.postgres.id }}"
+      - name: Coordinated exact-baseline framework activation and rollback rehearsal
+        run: bash scripts/cp-ee-crm-04b-framework-activation.sh "${{ job.services.postgres.id }}"
 
 
   organizational-context:

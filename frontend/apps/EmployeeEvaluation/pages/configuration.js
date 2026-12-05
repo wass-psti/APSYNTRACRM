@@ -1,5 +1,5 @@
 import {evaluationReadiness} from '../domain/readiness.js';
-import {CATALOG_VERSION, getStaffCriteria, getLeadershipCriteria} from '../domain/criteria.js';
+import {activeCatalogVersion,NEXT_CATALOG_VERSION,getVersionedCriteria} from '../domain/versioned-criteria-candidate.js';
 import {readPeriodSettings} from '../domain/period-settings.js';
 
 const STAFF_DEPARTMENTS = [
@@ -9,6 +9,7 @@ const STAFF_DEPARTMENTS = [
 
 export function showEvaluationConfiguration(container, snapshot, onSave) {
   const doc = container.ownerDocument;
+  const version=activeCatalogVersion(snapshot.settings),activated=version===NEXT_CATALOG_VERSION;
   container.replaceChildren();
   const add = (parent,tag,text='',className='') => {
     const node = doc.createElement(tag);
@@ -18,7 +19,7 @@ export function showEvaluationConfiguration(container, snapshot, onSave) {
     return node;
   };
   add(container,'h2','Evaluation configuration');
-  add(container,'p','Review the active period and source-verified assessment catalogs. Period edits use the existing revision-aware backend contract; the fixed source-derived criteria are used by the active versioned V3.0 evaluation save contract.');
+  add(container,'p','Review the active period and versioned assessment catalogs. Period edits use the existing revision-aware backend contract; the fixed source-derived criteria are used by the active versioned V3.0 evaluation save contract.');
   const period = add(container,'section','','ee-panel');
   add(period,'h2','Evaluation period');
   if (!snapshot.settings) {
@@ -103,14 +104,14 @@ export function showEvaluationConfiguration(container, snapshot, onSave) {
   add(staff,'p','Five department-specific factors plus five universal factors. Expand a criterion to read its recovered original description. No unsupported department fallback.');
   const label = add(staff,'label','Departmental framework');
   const selector = add(label,'select');
-  for (const [id,name] of STAFF_DEPARTMENTS) {
+  for (const [id,name] of [...STAFF_DEPARTMENTS,...(activated?[['IT','Information Technology']]:[])]) {
     const option = add(selector,'option',name);
     option.value=id;
   }
   const staffList = add(staff,'ol','','ee-criteria-list');
   function drawStaff() {
     staffList.replaceChildren();
-    for (const criterion of getStaffCriteria(selector.value) || []) {
+    for (const criterion of getVersionedCriteria(version,'staff-v3',selector.value) || []) {
       const item = add(staffList,'li');
       const details = add(item,'details');
       add(details,'summary',criterion.title);
@@ -120,14 +121,19 @@ export function showEvaluationConfiguration(container, snapshot, onSave) {
   selector.addEventListener('change',drawStaff);
   drawStaff();
 
+  if(activated){
+    const quick=add(container,'section','','ee-panel');add(quick,'h2','Quick evaluation criteria');
+    const list=add(quick,'ol','','ee-criteria-list');
+    for(const criterion of getVersionedCriteria(version,'quick-v3',null)){const item=add(list,'li');const details=add(item,'details');add(details,'summary',criterion.title);add(details,'p',criterion.description);}
+  }
   const management = add(container,'section','','ee-panel');
   add(management,'h2','GM leadership criteria');
   const leadershipList = add(management,'ol','','ee-criteria-list');
-  for (const criterion of getLeadershipCriteria()) add(leadershipList,'li',criterion.title);
+  for (const criterion of getVersionedCriteria(version,'leadership-v3',null)||[]) {const item=add(leadershipList,'li');if(criterion.description){const details=add(item,'details');add(details,'summary',criterion.title);add(details,'p',criterion.description);}else item.textContent=criterion.title;}
 
   const method = add(container,'section','','ee-panel');
   add(method,'h2','Scoring and compatibility');
-  add(method,'p','Catalog version: '+CATALOG_VERSION+'. V3.0 staff evaluations average ten ratings; leadership evaluations average fifteen. Ratings are whole numbers from 1 to 5 and results round to two decimal places.');
+  add(method,'p','Catalog version: '+(version||'Unsupported')+'. V3.0 staff evaluations average ten ratings; leadership evaluations average fifteen.'+(activated?' Quick evaluations average seven.':'')+' Ratings are whole numbers from 1 to 5 and results round to two decimal places.');
   add(method,'p','Legacy evaluations keep their original weighted scores. V3.0 evaluations use the active versioned server-side save contract, which preserves the original criteria and personnel snapshots and calculates scores on the server.');
-  add(method,'p','Quick Evaluation criteria, leadership performance descriptions and unsupported departmental mappings still require source recovery. The 30 comprehensive staff criterion descriptions were recovered from V2.0. No automatic assessment creation or access grants occur here.');
+  add(method,'p',activated?'The approved Quick, IT Staff and Leadership descriptions are active. OJT is outside Employee Evaluation scope. No automatic assessment creation or access grants occur here.':'The replacement Quick, IT and Leadership definitions are staged, but the matching server contract is not active. Original Staff and Leadership criteria remain in use. No automatic assessment creation or access grants occur here.');
 }

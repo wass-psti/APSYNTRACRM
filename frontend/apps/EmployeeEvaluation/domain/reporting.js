@@ -33,7 +33,7 @@ export function individualReport(snapshot,id,framework=null,filters={}){
   if(!groups.has(key))groups.set(key,{framework:score.framework,version:score.criteriaVersion,records:[]});
   groups.get(key).records.push(row);
  }
- return {kind:'individual',title:framework==='leadership-v3'?'Leadership evaluation report':'Employee evaluation report',employee:identity(employee),excluded:employeeHistory(snapshot,id).length-rows.length,filtered:Boolean(filters.type||filters.department||filters.evaluator||filters.from||filters.to),
+ return {kind:'individual',title:framework==='leadership-v3'?'Leadership evaluation report':framework==='quick-v3'?'Quick evaluation report':'Employee evaluation report',employee:identity(employee),excluded:employeeHistory(snapshot,id).length-rows.length,filtered:Boolean(filters.type||filters.department||filters.evaluator||filters.from||filters.to),
  groups:[...groups.values()].map(group=>({...group,average:historicalAverage(group.records,group.framework,group.version),records:group.records.map(row=>{
   const score=describeStoredEvaluation(row);
   return {id:row.id,period:row.period,status:row.status,date:reportDate(row.created_at),submitted:reportDate(row.submitted_at),reviewed:reportDate(row.reviewed_at),finalized:reportDate(row.finalized_at),score:score.score,classification:score.framework==='legacy-weighted-v2'?'Legacy weighted':classifyScore(score.score),
@@ -44,7 +44,7 @@ export function individualReport(snapshot,id,framework=null,filters={}){
  })}))};
 }
 export function rosterReport(snapshot,ids,framework='staff-v3',{title='Evaluation roster report',supervisorId=null}={}){
- if(!['management','team'].includes(snapshot.scope)||!['staff-v3','leadership-v3'].includes(framework))throw Error('Roster report unavailable in this view.');
+ if(!['management','team'].includes(snapshot.scope)||!['staff-v3','leadership-v3','quick-v3'].includes(framework))throw Error('Roster report unavailable in this view.');
  const allowed=supervisorId?visibleTeam(snapshot,supervisorId):snapshot.employees.filter(row=>snapshot.scope==='management'||(row.id!==snapshot.actor.id&&row.supervisor_id===snapshot.actor.id));
  const map=new Map(allowed.map(row=>[row.id,row]));
  if(!ids.length||new Set(ids).size!==ids.length||ids.some(id=>!map.has(id)))throw Error('Select a valid roster from the current view.');

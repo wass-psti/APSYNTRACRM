@@ -1,4 +1,4 @@
-// Activation candidate: not imported by the live editor until the matching RPC is deployed.
+// Versioned criteria. The new catalog is selected only by the signed server contract.
 import {CATALOG_VERSION,getStaffCriteria,getLeadershipCriteria} from './criteria.js';
 export const NEXT_CATALOG_VERSION = 'v3-approved-catalog-3';
 const itCriteria = [
@@ -185,4 +185,22 @@ export function getVersionedCriteria(version,framework,department) {
   if (framework === 'quick-v3') return quickCriteria.map(row=>({...row}));
   if (framework === 'leadership-v3') return leadershipCriteria.map(row=>({...row}));
   return null;
+}
+
+export function activeCatalogVersion(settings) {
+  const version=settings?.assessment_catalog_version;
+  if(version===undefined) return CATALOG_VERSION;
+  return version===NEXT_CATALOG_VERSION?version:null;
+}
+export function frameworksForVersion(version) {
+  if(version===CATALOG_VERSION)return ['staff-v3','leadership-v3'];
+  if(version===NEXT_CATALOG_VERSION)return ['staff-v3','quick-v3','leadership-v3'];
+  return [];
+}
+export function supportsCatalogVersion(settings,version) {
+  const active=activeCatalogVersion(settings);
+  return Boolean(active&&(version===CATALOG_VERSION||version===active));
+}
+export function frameworkLabel(framework) {
+  return {'staff-v3':'Staff','quick-v3':'Quick','leadership-v3':'Leadership'}[framework]||'Unknown';
 }

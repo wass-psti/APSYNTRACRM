@@ -1,14 +1,14 @@
-import {getStaffCriteria} from './criteria.js';
-export function staffCatalogStatus(employee){
+import {activeCatalogVersion,getVersionedCriteria} from './versioned-criteria-candidate.js';
+export function staffCatalogStatus(employee,settings){
  if(!employee.dda_department_id)return {key:'missing',label:'Recorded DDA department not assigned'};
- if(!getStaffCriteria(employee.dda_department_id))return {key:'unsupported',label:'No source-verified staff catalog for '+employee.dda_department_id};
+ if(!getVersionedCriteria(activeCatalogVersion(settings),'staff-v3',employee.dda_department_id))return {key:'unsupported',label:'No source-verified staff catalog for '+employee.dda_department_id};
  return {key:'ready',label:'Source-verified staff catalog available'};
 }
 // Diagnostic only: the existing server remains the evaluation authority.
 export function evaluationReadiness(snapshot){
  const active=snapshot.employees.filter(row=>row.active);
  const people=active.map(row=>({id:row.id,name:row.name,department:row.department,
-  organizationalDepartment:row.organizationalDepartment,supervisorId:row.supervisor_id||null,...staffCatalogStatus(row)}));
+  organizationalDepartment:row.organizationalDepartment,supervisorId:row.supervisor_id||null,...staffCatalogStatus(row,snapshot.settings)}));
  const supervisors=active.filter(row=>row.role==='supervisor');
  const ids=new Set(supervisors.map(row=>row.id));
  return {active:active.length,ready:people.filter(row=>row.key==='ready').length,
