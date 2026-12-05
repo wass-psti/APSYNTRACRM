@@ -175,7 +175,7 @@ BEGIN
  END IF;
  RETURN pg_catalog.jsonb_build_object('id',v_req.id::text,'workspaceId',v_ws::text,'status',v_req.status,
   'durationMinutes',v_req.duration_minutes,'intervalStartAt',v_start,'intervalEndAt',v_end,
-  'otPolicy',v_req.ot_policy,'unchanged',v_req.interval_start_at IS NOT NULL);
+  'otPolicy',v_req.ot_policy,'placedBy',v_actor::text,'unchanged',v_req.interval_start_at IS NOT NULL);
 END;
 $f$;
 REVOKE ALL ON FUNCTION public.timetracker_ot_place_request(uuid,uuid,text,integer,time)

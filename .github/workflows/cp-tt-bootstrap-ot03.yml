@@ -23,6 +23,8 @@ on:
       - "scripts/verify-migration-source-manifest.mjs"
       - "supabase/pending-migrations/20261203120000_cp_tt_ot_overnight_01b_multiple_intervals.sql"
       - "sql/tests/cp-tt-ot-overnight-01b-interval-conflict.sql"
+      - "sql/cp-tt-ot-overnight-01d4-staged-*.sql"
+      - "sql/tests/cp-tt-ot-overnight-01d4-cumulative.integration.sql"
       - "scripts/time-tracker-browser-acceptance.mjs"
       - "supabase/migrations/20261123180000_cp_tt_bootstrap_ot_self_review_01.sql"
       - "supabase/migrations/20261124170000_cp_tt_ot_creator_withdrawal.sql"
@@ -49,6 +51,8 @@ on:
       - "scripts/cp-tt-bootstrap-ot03-browser.mjs"
       - "supabase/pending-migrations/20261203120000_cp_tt_ot_overnight_01b_multiple_intervals.sql"
       - "sql/tests/cp-tt-ot-overnight-01b-interval-conflict.sql"
+      - "sql/cp-tt-ot-overnight-01d4-staged-*.sql"
+      - "sql/tests/cp-tt-ot-overnight-01d4-cumulative.integration.sql"
   # Keep disposable SQL fixtures and the registered OT self-review migration in both trigger path lists.
   # The worker fixture replays the actual current-main migration source.
   workflow_dispatch:
@@ -252,3 +256,17 @@ jobs:
             -f ../supabase/pending-migrations/20261203120000_cp_tt_ot_overnight_01b_multiple_intervals.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
             -f ../sql/tests/cp-tt-ot-overnight-01b-interval-conflict.sql
+
+      - name: Certify current no-cutoff and exact-minute cumulative OT candidate
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+            -f ../supabase/migrations/20261203130000_cp_tt_ot_no_cutoff_attendance_sync.sql \
+            -f ../supabase/migrations/20261203140000_cp_tt_hr_attendance_admin_and_corrections.sql \
+            -f ../supabase/migrations/20261203150000_cp_tt_admin_ot_no_cutoff.sql \
+            -f ../supabase/migrations/20261203160000_cp_tt_ot_edit_delete_exact_minutes.sql \
+            -f ../sql/cp-tt-ot-overnight-01d4-staged-exact-placement.sql \
+            -f ../sql/cp-tt-ot-overnight-01d4-staged-cumulative-cutoff.sql \
+            -f ../sql/cp-tt-ot-overnight-01d4-staged-completed-ledger.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+            -f ../sql/tests/cp-tt-ot-overnight-01d4-cumulative.integration.sql

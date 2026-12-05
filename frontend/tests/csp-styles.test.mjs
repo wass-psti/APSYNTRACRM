@@ -1,5 +1,5 @@
 /** CSP regression for the existing style compatibility exception and blob-only PDF preview.
- * Inline script execution, style attributes, external frame origins and application CSSOM injection remain blocked.
+ * Inline script execution, style attributes and external frame origins remain blocked. The shared dropdown engine has one measured same-origin CSSOM rule path.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -37,7 +37,7 @@ test('frontend generated markup never uses blocked inline styles or CSSOM inject
    // rule in an existing same-origin stylesheet. Never a style attribute.
    assert.match(source,/getPlacementSheet\(doc\)/);
    assert.match(source,/foreground-overlay\|apsyntra-styles/);
-   assert.match(source,/calculateActionMenuPlacement\(anchor,before,viewport\)/);
+   assert.match(source,/calculateMenuPlacement\(anchor,\s*before,\s*viewport/);
    assert.match(source,/Number\.isFinite/);
    assert.match(source,/sheet\.insertRule\(/);
    assert.match(source,/sheet\.deleteRule\(/);

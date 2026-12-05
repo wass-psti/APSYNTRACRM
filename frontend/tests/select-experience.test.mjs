@@ -107,7 +107,7 @@ test('floating positioning and motion use documented API with lifecycle disposal
  assert.match(source,/data-aps-select-native/);
 });
 test('startup and Pages smoke register global dropdown across all dynamic routes and dialogs',()=>{
- assert.match(app,/import \{startSelectExperience\} from '\.\/select-experience\.js'/);
+ assert.match(app,/import \{startSelectExperience\} from '\.\/select-experience\.js(?:\?v=[^']+)?'/);
  assert.match(app,/startSelectExperience\(document\.body\)/);
  assert.match(app,/root\.addEventListener\('change'/);
  assert.match(index,/frontend\/select-experience\.css/);
@@ -294,4 +294,14 @@ test('mock DOM: TimeTracker Location choice closes without reopening via the for
    else Object.defineProperty(globalThis,name,{value,configurable:true});
   }
  }
+});
+
+
+test('enhanced selects register independent triggers and open surfaces without a global active-select lock',()=>{
+ assert.match(source,/registerDropdownTrigger\(trigger\)/);
+ assert.match(source,/registerOpenDropdown\(trigger,list/);
+ assert.match(source,/stopManager=registerOpenDropdown/);
+ assert.doesNotMatch(source,/let running=true,active=null/);
+ assert.doesNotMatch(source,/doc\.addEventListener\('pointerdown',outside/);
+ assert.doesNotMatch(source,/doc\.addEventListener\('focusin',outside/);
 });

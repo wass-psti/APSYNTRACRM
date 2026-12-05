@@ -171,7 +171,58 @@ BEGIN
  receipt:=public.timetracker_ot_edit_request(board,c,'Submitted',2,'Edited exact employee interval');
  IF NOT EXISTS(SELECT 1 FROM public.timetracker_ot_requests WHERE id=c AND duration_minutes=2
   AND interval_end_at-interval_start_at=interval '2 minutes') THEN RAISE EXCEPTION 'Edit removed placement'; END IF;
+ -- Use the real snapshot and verify that request credit is not double counted.
+ -- The prior requests have been withdrawn/rejected; the current pending
+ -- exact-minute requests will be applied to a real open attendance record.
  RAISE NOTICE 'PASS: signed-scope exact placement, historical reconciliation, overlap, cumulative approval, non-LIFO rejection, deletion, individual bounds, overnight and edit';
 END;
 $rpc$;
+
+DO $worker$
+DECLARE
+ ws constant uuid:='10000000-0000-4000-8000-000000000001';
+ board constant uuid:='46bf4ee7-368a-4c35-842c-8593ea1f6ac3';
+ admin constant uuid:='20000000-0000-4000-8000-000000000001';
+ emp constant uuid:='21000000-0000-4000-8000-000000000001';
+ admin_session constant uuid:='22000000-0000-4000-8000-000000000002';
+ today date:=(clock_timestamp() AT TIME ZONE 'Asia/Manila')::date;
+ started timestamptz; base timestamptz; cutoff timestamptz;
+ rec uuid; rev bigint; result jsonb; req record; queue jsonb; snapshot jsonb;
+BEGIN
+ PERFORM set_config('request.jwt.claim.sub',admin::text,true);
+ PERFORM set_config('request.jwt.claim.session_id',admin_session::text,true);
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',admin::text,'session_id',admin_session::text,'role','authenticated')::text,true);
+ PERFORM set_config('app.tt_admin_test_role','System Admin',true);
+ PERFORM private.tt_activate_isolated_auto_clockout(today,0);
+ started:=date_trunc('milliseconds',GREATEST(today::timestamp AT TIME ZONE 'Asia/Manila',clock_timestamp()-interval '20 minutes'));
+ base:=private.tt_auto_clockout_threshold(started);
+ cutoff:=private.tt_duration_ot_cutoff(started,base,482);
+ SELECT revision INTO rev FROM public.module_state_entries WHERE workspace_id=ws AND module_id='time-tracker'
+  AND state_key='timetracker.attendance.v1' AND scope='shared' AND owner_key='*';
+ result:=public.timetracker_attendance_admin_create(board,emp,started,'Office-Base Duty',NULL,'Cumulative OT active log acceptance',rev);
+ rec:=(result->>'recordId')::uuid;
+ IF rec IS NULL THEN RAISE EXCEPTION 'Active log creation failed: %',result; END IF;
+ FOR req IN SELECT id FROM public.timetracker_ot_requests
+  WHERE workspace_id=ws AND owner_id=emp AND ot_date=today AND status='Submitted'
+   AND ot_policy='duration-v1' ORDER BY interval_start_at
+ LOOP
+  result:=public.timetracker_ot_decide_duration(board,req.id,'Approved');
+  IF result->>'status'<>'Approved' THEN RAISE EXCEPTION 'Active OT approval failed'; END IF;
+ END LOOP;
+ IF (SELECT sum(duration_minutes) FROM public.timetracker_ot_requests
+  WHERE workspace_id=ws AND owner_id=emp AND attendance_record_id=rec AND status='Approved') IS DISTINCT FROM 482::bigint
+ THEN RAISE EXCEPTION 'Multiple active approvals did not bind'; END IF;
+ PERFORM private.tt_reconcile_auto_clockout_sessions();
+ result:=private.tt_process_auto_clockouts();
+ IF result->>'failed' IS DISTINCT FROM '0' THEN RAISE EXCEPTION 'Real scheduler failed: %',result; END IF;
+ SELECT to_jsonb(s) INTO queue FROM private.tt_auto_clockout_sessions s WHERE s.board_id=board AND s.record_id=rec;
+ IF (queue->>'overtime_cutoff_at')::timestamptz IS DISTINCT FROM cutoff
+  OR queue->>'status' IS DISTINCT FROM 'MONITORING'
+ THEN RAISE EXCEPTION 'Real cumulative worker did not schedule exact cutoff: %',queue; END IF;
+ snapshot:=public.timetracker_ot_snapshot(board);
+ IF snapshot->>'exactPlacementOtContract' IS DISTINCT FROM 'tt-ot-exact-placement-1'
+ THEN RAISE EXCEPTION 'Exact placement contract not advertised'; END IF;
+ RAISE NOTICE 'PASS: actual scheduler uses cumulative 482-minute approval on one active attendance record';
+END;
+$worker$;
 ROLLBACK;

@@ -1,4 +1,5 @@
-import {showForegroundPopover,supportsForegroundPopover} from './foreground-overlay.js';
+import {showForegroundPopover,supportsForegroundPopover} from './foreground-overlay.js?v=cp-crm-dropdown-02a2-20261205';
+import {registerDropdownTrigger,registerOpenDropdown} from './dropdown-manager.js?v=cp-crm-dropdown-02a2-20261205';
 
 /** Shared APSYNTRA CRM select-only combobox enhancement.
  * Native selects remain authoritative for values, validity, and form events.
@@ -97,7 +98,7 @@ export function startSelectExperience(root=globalThis.document?.body,{
  const doc=root?.ownerDocument||globalThis.document,win=globalThis.window;
  if(!root?.querySelectorAll||!doc||!win||typeof MutationObserver!=='function')
   return ()=>{};
- let running=true,active=null,libPromise=null;
+ let running=true,libPromise=null;
  const controls=new Map(),pending=new WeakSet(),failed=new WeakSet();
  // CP-SHELL-04: a background re-render (window-focus refresh, polling) can replace
  // a select element while its list is open; the list then vanished on the first
@@ -128,30 +129,31 @@ export function startSelectExperience(root=globalThis.document?.body,{
   trigger.setAttribute('role','combobox');
   trigger.setAttribute('aria-haspopup','listbox');
   trigger.setAttribute('aria-expanded','false');
+  const releaseTrigger=registerDropdownTrigger(trigger);
   text.className='aps-select-caption';
   chevron.className='aps-select-chevron';
   chevron.setAttribute('aria-hidden','true');
   trigger.append(text,chevron);
   const originalTab=select.getAttribute('tabindex');
   const originalHidden=select.getAttribute('aria-hidden');
-  let popup=null,stopPosition=null,stopForeground=null,items=[],nodes=[],cursor=-1;
+  let popup=null,stopPosition=null,stopForeground=null,stopManager=null,items=[],nodes=[],cursor=-1;
   let typed='',typedAt=0,disposed=false;
   function close(focus=false){
    if(!popup)return;
    stopPosition?.();stopPosition=null;
    stopForeground?.();stopForeground=null;
+   stopManager?.();stopManager=null;
    const old=popup;popup=null;items=[];nodes=[];cursor=-1;
    trigger.setAttribute('aria-expanded','false');
    trigger.removeAttribute('aria-controls');
    trigger.removeAttribute('aria-activedescendant');
    old.remove();
-   if(active===controller)active=null;
    if(focus&&trigger.isConnected)trigger.focus();
   }
   function destroy(){
    if(disposed)return;
    if(popup&&!select.isConnected&&select.id)reopen={id:select.id,at:Date.now()};
-   close(false);disposed=true;abort.abort();
+   close(false);disposed=true;abort.abort();releaseTrigger();
    trigger.remove();
    if(select.isConnected&&anchor.isConnected)anchor.insertAdjacentElement('afterend',select);
    anchor.remove();
@@ -225,7 +227,6 @@ export function startSelectExperience(root=globalThis.document?.body,{
   function open(){
    if(disposed||select.disabled||!select.isConnected)return;
    sync();if(disposed||popup)return;
-   if(active&&active!==controller)active.close(false);
    items=readSelectOptions(select);
    const list=doc.createElement('div');
    list.className='aps-select-listbox is-open';list.id=id+'-listbox';
@@ -268,11 +269,15 @@ export function startSelectExperience(root=globalThis.document?.body,{
    },{signal:abort.signal});
    popup=list;anchor.append(list);
    stopForeground=showForegroundPopover(list,trigger,{
-    kind:'select',onDismiss:()=>close(false)
+    kind:'select',maxHeight:360,onDismiss:()=>close(false)
    });
    trigger.setAttribute('aria-controls',list.id);
    trigger.setAttribute('aria-expanded','true');
-   active=controller;cursor=-1;
+   if(!stopForeground){
+    stopManager=registerOpenDropdown(trigger,list,()=>close(false));
+    if(!stopManager){close(false);return;}
+   }
+   cursor=-1;
    const selected=select.selectedIndex;
    activate(selected>=0&&!items[selected]?.disabled?
     selected:nextSelectableIndex(items,-1,1));
@@ -388,15 +393,9 @@ export function startSelectExperience(root=globalThis.document?.body,{
  const reset=event=>win.requestAnimationFrame?.(()=>{
   event.target.querySelectorAll?.('select').forEach(s=>controls.get(s)?.sync());
  });
- const outside=event=>{
-  if(active&&!active.trigger.contains(event.target)&&
-     !active.popup?.contains(event.target))active.close(false);
- };
  doc.addEventListener('input',change,true);
  doc.addEventListener('change',change,true);
  doc.addEventListener('reset',reset,true);
- doc.addEventListener('pointerdown',outside,true);
- doc.addEventListener('focusin',outside,true);
  scan(root);
  return ()=>{
   if(!running)return;
@@ -404,8 +403,6 @@ export function startSelectExperience(root=globalThis.document?.body,{
   doc.removeEventListener('input',change,true);
   doc.removeEventListener('change',change,true);
   doc.removeEventListener('reset',reset,true);
-  doc.removeEventListener('pointerdown',outside,true);
-  doc.removeEventListener('focusin',outside,true);
   for(const control of controls.values())control.destroy();
   controls.clear();
  };
