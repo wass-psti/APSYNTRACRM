@@ -109,7 +109,7 @@ jobs:
             frontend/tests/select-experience.test.mjs \
             frontend/tests/action-menu-experience.test.mjs \
             frontend/tests/search-experience.test.mjs \
-            frontend/tests/board-toolbar-popovers.test.mjs
+            frontend/tests/board-toolbar-popovers.test.mjs \
             frontend/tests/action-icon-consistency.test.mjs \
             frontend/tests/csp-styles.test.mjs \
             frontend/tests/tradelink-approval-free-release-assets.test.mjs \
