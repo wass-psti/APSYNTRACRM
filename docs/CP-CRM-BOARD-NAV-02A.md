@@ -9,7 +9,7 @@ Extend the existing user/workspace-scoped board navigation preferences from flat
 Navigation preference model version 2 stores:
 
 - `nodes`: ordered root-level section nodes.
-- Section nodes: `type`, stable `id`, `name`, `color`, `collapsed`, and ordered `children`.
+- Section nodes: `type`, stable `id`, `name`, `color`, `collapsed`, and ordered `children`. The selected custom color is rendered through validated SVG presentation attributes; no runtime CSSOM or inline style injection is used.
 - Board leaves: `type: "board"` and the existing `boardId`.
 - `ungroupedOrder`: ordered board IDs that are not assigned to a section.
 

@@ -344,7 +344,11 @@ async function run(){
    color.value='#e05252';
    color.dispatchEvent(new Event('change',{bubbles:true}));
    await tick();
-   if(!document.querySelector('style[data-board-navigation-colors]').textContent.includes('#E05252'))
+   const recolored=group(spare);
+   if(recolored.dataset.sectionColor!=='#E05252' ||
+      recolored.querySelector(':scope > .board-nav-section-rail rect')?.getAttribute('fill')!=='#E05252' ||
+      recolored.querySelector(':scope > .board-nav-group-heading .board-nav-section-color circle')
+       ?.getAttribute('fill')!=='#E05252')
     throw Error('Nested section custom color failed');
 
    const rename=group(spare).querySelector('[data-board-nav-action="rename"]');

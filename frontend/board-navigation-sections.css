@@ -30,9 +30,13 @@
  display:grid;gap:4px;min-width:0
 }
 #app .aps-sidebar .board-nav-group{
- min-width:0;margin-left:var(--board-nav-indent,0);
- border-left:2px solid var(--board-nav-section-color,transparent);
- border-radius:0 7px 7px 0;padding-left:2px
+ position:relative;min-width:0;margin-left:0;
+ border-left:0;border-radius:0 7px 7px 0;padding-left:4px
+}
+#app .aps-sidebar .board-nav-items>.board-nav-group{margin-left:10px}
+#app .aps-sidebar .board-nav-section-rail{
+ position:absolute;left:0;top:0;bottom:0;width:2px;height:auto;
+ pointer-events:none;overflow:visible
 }
 #app .aps-sidebar .board-nav-group[hidden]{display:none}
 #app .aps-sidebar .board-nav-group-heading{
@@ -41,8 +45,7 @@
 #app .aps-sidebar .board-nav-group-title,
 #app .aps-sidebar .board-nav-section-name{
  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
- color:var(--board-nav-section-color,#748198);
- font-size:12px;font-weight:620;letter-spacing:0;text-transform:none
+ color:#748198;font-size:12px;font-weight:620;letter-spacing:0;text-transform:none
 }
 #app .aps-sidebar .board-nav-group-title{
  color:#8994a8;font-size:11px;font-weight:650
@@ -64,9 +67,9 @@
 }
 #app .aps-sidebar .board-nav-collapse:hover{background:#f0f2ff;color:#4d58c3}
 #app .aps-sidebar .board-nav-section-color{
- width:7px;height:7px;flex:none;border-radius:50%;
- background:var(--board-nav-section-color,#7772E8)
+ display:grid;place-items:center;flex:none;width:10px;height:10px
 }
+#app .aps-sidebar .board-nav-section-color svg{display:block;width:10px;height:10px}
 #app .aps-sidebar .board-nav-count{
  display:grid;place-items:center;flex:none;min-width:18px;height:18px;
  padding:0 4px;border-radius:6px;background:#eef0f8;
@@ -222,7 +225,7 @@
  #app .aps-sidebar .board-nav-chevron{transition:none}
 }
 @media(prefers-contrast:more){
- #app .aps-sidebar .board-nav-group{border-left-width:3px}
+ #app .aps-sidebar .board-nav-section-rail{width:3px}
  #app .aps-sidebar .board-nav-section-name{color:#3d4a65}
 }
 html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-toolbar,
@@ -231,7 +234,7 @@ html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-status{
  color:#aab6cc
 }
 html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-section-name{
- color:var(--board-nav-section-color,#c1cbe0)
+ color:#c1cbe0
 }
 html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-toolbar>button,
 html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-create-form button,

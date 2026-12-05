@@ -1,5 +1,5 @@
 /**
- * CP-CRM-BOARD-NAV-01A — user-owned board navigation sections.
+ * CP-CRM-BOARD-NAV-02A — recursive user-owned board navigation sections.
  * Presentation preferences only: no board records, access, membership or RPCs
  * are created or changed. Only links already rendered by the signed CRM shell
  * can be organized. Preferences remain local to this browser profile.
@@ -805,8 +805,7 @@ function createSectionElement(section, depth, linkMap, used) {
   group.dataset.sectionId = section.id;
   group.dataset.navNodeType = 'section';
   group.dataset.depth = String(depth);
-  group.style.setProperty('--board-nav-indent',
-    (Math.min(depth, 3) - Math.min(depth - 1, 3)) * 10 + 'px');
+  group.dataset.sectionColor = section.color;
   group.dataset.collapsed = String(section.collapsed);
 
   const heading = createElement('div', 'board-nav-group-heading');
@@ -825,7 +824,33 @@ function createSectionElement(section, depth, linkMap, used) {
   collapse.setAttribute('aria-expanded', String(!section.collapsed));
   collapse.setAttribute('aria-controls', 'board-nav-items-' + section.id);
   collapse.title = section.name;
+  const svgNamespace = 'http://www.w3.org/2000/svg';
+  const rail = document.createElementNS(svgNamespace, 'svg');
+  rail.setAttribute('class', 'board-nav-section-rail');
+  rail.setAttribute('viewBox', '0 0 2 100');
+  rail.setAttribute('preserveAspectRatio', 'none');
+  rail.setAttribute('aria-hidden', 'true');
+  const railRect = document.createElementNS(svgNamespace, 'rect');
+  railRect.setAttribute('width', '2');
+  railRect.setAttribute('height', '100');
+  railRect.setAttribute('fill', section.color);
+  rail.append(railRect);
+
   const colorMark = createElement('span', 'board-nav-section-color');
+  const colorDot = document.createElementNS(svgNamespace, 'svg');
+  colorDot.setAttribute('viewBox', '0 0 10 10');
+  colorDot.setAttribute('width', '10');
+  colorDot.setAttribute('height', '10');
+  colorDot.setAttribute('aria-hidden', 'true');
+  const colorCircle = document.createElementNS(svgNamespace, 'circle');
+  colorCircle.setAttribute('cx', '5');
+  colorCircle.setAttribute('cy', '5');
+  colorCircle.setAttribute('r', '4');
+  colorCircle.setAttribute('fill', section.color);
+  colorCircle.setAttribute('stroke', 'currentColor');
+  colorCircle.setAttribute('stroke-width', '1');
+  colorDot.append(colorCircle);
+  colorMark.append(colorDot);
   const name = createElement('span', 'board-nav-section-name', section.name);
   const count = createElement('span', 'board-nav-count', String(sectionCountFor(section)));
   const chevron = createElement('span', 'board-nav-chevron');
@@ -882,7 +907,7 @@ function createSectionElement(section, depth, linkMap, used) {
   items.dataset.parentId = section.id;
   items.hidden = section.collapsed;
 
-  group.append(heading, renameForm, createForm, items);
+  group.append(rail, heading, renameForm, createForm, items);
   for (const child of section.children) {
     if (child.type === 'board') {
       const link = linkMap.get(child.boardId);
@@ -1038,20 +1063,6 @@ function syncGroupVisibility(nav, sidebar, state, autoExpandedIds, routeState) {
   }
 }
 
-function updateColorRules(styleNode, state) {
-  const rules = [];
-  function visit(nodes) {
-    for (const section of nodes || []) {
-      if (section.type !== 'section') continue;
-      rules.push('[data-section-id="' + section.id + '"]{--board-nav-section-color:' +
-        section.color + ';}');
-      visit(section.children);
-    }
-  }
-  visit(state.nodes);
-  styleNode.textContent = rules.join('\n');
-}
-
 export function mountBoardNavigationSections(host, {store = new BoardNavigationPreferenceStore()} = {}) {
   if (!host) return () => {};
   let activeNav = null;
@@ -1066,9 +1077,6 @@ export function mountBoardNavigationSections(host, {store = new BoardNavigationP
   let lastMount = Promise.resolve();
   const autoExpandedIds = new Set();
   const routeState = {activeBoardId: null};
-  const styleNode = document.createElement('style');
-  styleNode.dataset.boardNavigationColors = 'true';
-  document.head.append(styleNode);
   let visibilityObserver = null;
 
   function setStatus(message) {
@@ -1098,7 +1106,6 @@ export function mountBoardNavigationSections(host, {store = new BoardNavigationP
   function render(statusText = '') {
     if (!activeNav || !model) return;
     model = renderNavigation(activeNav, model, activeScope, statusText);
-    updateColorRules(styleNode, model);
     syncGroupVisibility(activeNav, activeSidebar, model, autoExpandedIds, routeState);
   }
 
@@ -1453,8 +1460,16 @@ export function mountBoardNavigationSections(host, {store = new BoardNavigationP
   function onChange(event) {
     const input = event.target.closest?.('input[data-board-nav-color]');
     if (!input || !activeNav?.contains(input)) return;
-    model = setBoardSectionColor(model, input.dataset.sectionId, input.value);
-    updateColorRules(styleNode, model);
+    const sectionId = input.dataset.sectionId;
+    model = setBoardSectionColor(model, sectionId, input.value);
+    const section = findSectionById(model, sectionId);
+    const group = activeNav.querySelector('.board-nav-group[data-section-id="' + sectionId + '"]');
+    if (section && group) {
+      group.dataset.sectionColor = section.color;
+      group.querySelector(':scope > .board-nav-section-rail rect')?.setAttribute('fill', section.color);
+      group.querySelector(':scope > .board-nav-group-heading .board-nav-section-color circle')
+        ?.setAttribute('fill', section.color);
+    }
     void persist('Section color saved.');
   }
 
@@ -1675,7 +1690,6 @@ export function mountBoardNavigationSections(host, {store = new BoardNavigationP
       host.removeEventListener('keydown', onKeyDown);
       host.removeEventListener('dragstart', onDragStart);
       document.removeEventListener('touchmove', onTouchMove);
-      styleNode.remove();
     }
   };
 }

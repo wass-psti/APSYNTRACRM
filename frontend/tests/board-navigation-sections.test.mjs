@@ -338,6 +338,7 @@ test('preference store retains browser-local fallback without claiming IndexedDB
 test('module remains local presentation state and introduces no model training or server calls', () => {
   const source = readFileSync('frontend/board-navigation-sections.js', 'utf8');
   assert.doesNotMatch(source, /fetch\(|XMLHttpRequest|\.rpc\(|supabase|service_role/);
+  assert.doesNotMatch(source, /\.style\s*\.|\.style\s*=|\.cssText\s*=|createElement\(['"]style['"]\)/);
   assert.doesNotMatch(source, /gradient descent|backpropagation|fine.?tun|retrain|training loop/i);
   assert.match(source, /BOARD_NAV_MODEL_VERSION = 2/);
   assert.match(source, /value.version === 1/);
