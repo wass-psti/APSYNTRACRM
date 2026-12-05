@@ -5,7 +5,7 @@ on:
     paths:
       - '.github/workflows/cp-tt-crm-02a8-m45-replay.yml'
       - 'supabase/baselines/cp-tt-ot-01d4-production-baseline-20261205.json'
-      - 'supabase/migrations/20261205150444_cp_tt_ot_cumulative_exact_minutes.sql'
+      - 'supabase/migrations/20261205153336_cp_tt_ot_cumulative_exact_minutes.sql'
       - 'scripts/run-stage-g-m45-migration-replay.mjs'
   push:
     branches: [main]
