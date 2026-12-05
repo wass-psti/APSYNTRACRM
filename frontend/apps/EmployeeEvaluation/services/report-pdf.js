@@ -40,3 +40,11 @@ export async function downloadEvaluationReport(report,isCurrent){
  document.body.append(anchor);
  try{anchor.click();}finally{anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 }
+
+export async function downloadEvaluationManual(sections,isCurrent){
+ if(!isCurrent())return;
+ const {default:pdfMake}=await import('../../../vendor/frt-pdf-engine.js');
+ const definition={pageSize:'A4',pageMargins:[35,35,35,40],defaultStyle:{font:'Roboto',fontSize:11},content:[{text:'Employee Evaluation System — User Manual',fontSize:19,bold:true},...sections.flatMap(([heading,body])=>[title(heading),line(body)])]};
+ const blob=await pdfMake.createPdf(definition).getBlob();if(!isCurrent())return;
+ const url=URL.createObjectURL(blob),anchor=document.createElement('a');anchor.href=url;anchor.download='Employee-Evaluation-Manual.pdf';document.body.append(anchor);try{anchor.click();}finally{anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+}

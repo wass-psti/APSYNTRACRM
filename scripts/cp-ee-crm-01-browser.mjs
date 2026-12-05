@@ -67,6 +67,11 @@ try{
  await page.getByRole('button',{name:'Employee Directory'}).click();
  await page.getByRole('button',{name:'Manual',exact:true}).click();
  await page.getByRole('heading',{name:'Employee Evaluation user manual'}).waitFor();
+ assert.equal(await page.locator('[data-ee-editor]').evaluate(el=>el.open),true);
+ await page.getByRole('button',{name:'User Roles',exact:true}).click();
+ assert.match(await page.locator('.ee-manual-content').textContent(),/Employees see personal history/);
+ const manualPdf=page.waitForEvent('download');await page.getByRole('button',{name:'Download PDF',exact:true}).click();
+ assert.equal((await readFile(await (await manualPdf).path())).subarray(0,5).toString(),'%PDF-');
  await page.getByRole('button',{name:'Close',exact:true}).click();
  assert.match(await page.locator('[data-ee-grid]').textContent(),/Directory identifier: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/);
  assert.match(await page.locator('[data-ee-grid]').textContent(),/Directory identifier: SYN-001/);
@@ -118,6 +123,23 @@ try{
  await page.locator('[data-ee-write-status]').filter({hasText:'record changed elsewhere'}).waitFor();
  assert.equal(await page.locator('.ee-card').filter({hasText:'Unconfirmed'}).count(),0);
  await page.evaluate(()=>window.fixtureWriteFailure=false);
+ await page.getByRole('button',{name:'Departments',exact:true}).click();
+ await page.getByRole('heading',{name:'Assign Employee Departments'}).waitFor();
+ assert.equal(await page.locator('[data-ee-editor]').evaluate(el=>el.open),true);
+ assert.equal(await page.getByRole('button',{name:'Save Departments',exact:true}).isDisabled(),true);
+ await page.locator('[data-ee-editor]').getByRole('button',{name:'Cancel',exact:true}).click();
+ await page.locator('[data-ee-departments-shortcut]').click();
+ await page.getByRole('heading',{name:'Assign Employee Departments'}).waitFor();
+ await page.getByLabel('Department for Fixture Finance',{exact:true}).selectOption('ENG');
+ await page.getByRole('button',{name:'Save Departments',exact:true}).click();
+ await page.locator('[data-ee-write-status]').filter({hasText:'1 of 1 department assignments confirmed.'}).waitFor();
+ assert.match(await page.locator('[data-ee-grid] .ee-card').filter({hasText:'Fixture Finance'}).textContent(),/Engineering/);
+ await page.locator('[data-ee-departments-shortcut]').click();
+ await page.getByRole('heading',{name:'Assign Employee Departments'}).waitFor();
+ await page.getByLabel('Department for Fixture Finance',{exact:true}).selectOption('FIN');
+ await page.getByRole('button',{name:'Save Departments',exact:true}).click();
+ await page.locator('[data-ee-write-status]').filter({hasText:'1 of 1 department assignments confirmed.'}).waitFor();
+ console.log('PASS: reference department dialog stages and confirms existing signed assignment contract');
  const openPersonnel=async()=>{await page.getByRole('button',{name:'Personnel & departments'}).click();await page.getByRole('heading',{name:'Verified personnel selection'}).waitFor();};
  await openPersonnel();
  await page.getByRole('button',{name:'Duplicate review'}).click();
@@ -144,14 +166,14 @@ try{
  await page.getByRole('button',{name:'Reactivate participation'}).click();
  await page.locator('[data-ee-write-status]').filter({hasText:'Employee change saved and confirmed'}).waitFor();
  await openPersonnel();
- await page.getByRole('button',{name:'Departments',exact:true}).click();
+ await page.locator('[data-ee-editor]').getByRole('button',{name:'Departments',exact:true}).click();
  await page.getByRole('heading',{name:'Shared DDA department catalog'}).waitFor();
  await page.getByLabel('Department name',{exact:true}).fill('Quality Assurance');
  await page.getByLabel('Abbreviation',{exact:true}).fill('QA');
  await page.getByRole('button',{name:'Save department',exact:true}).click();
  await page.locator('[data-ee-write-status]').filter({hasText:'Shared department saved and confirmed'}).waitFor();
  await openPersonnel();
- await page.getByRole('button',{name:'Departments',exact:true}).click();
+ await page.locator('[data-ee-editor]').getByRole('button',{name:'Departments',exact:true}).click();
  await page.getByRole('heading',{name:'Shared DDA department catalog'}).waitFor();
  await page.getByLabel('Department to edit').selectOption({label:'Quality Assurance'});
  assert.equal(await page.getByLabel('Abbreviation',{exact:true}).inputValue(),'QA');
@@ -226,6 +248,10 @@ try{
  // Configuration is management-only and never creates settings implicitly.
  await page.evaluate(()=>{window.fixtureSupervisor=false;window.fixtureNonstandard=false;});
  await page.getByRole('button',{name:'Refresh'}).click();
+ await page.getByRole('button',{name:'Eval Period',exact:true}).click();
+ assert.equal(await page.locator('[data-ee-editor]').evaluate(el=>el.open),true);
+ assert.match(await page.locator('[data-ee-editor]').textContent(),/No evaluation settings record exists/);
+ await page.locator('[data-ee-editor]').getByRole('button',{name:'Close',exact:true}).click();
  await page.getByRole('button',{name:'Configuration'}).click();
  assert.match(await page.locator('[data-ee-configuration]').textContent(),/No evaluation settings record exists/);
  assert.match(await page.locator('[data-ee-readiness]').textContent(),/Missing recorded department:/);
@@ -265,7 +291,11 @@ try{
  const rate=async(count,value)=>{
   const ratings=editor.getByLabel('Rating (1–5)');
   assert.equal(await ratings.count(),count);
-  for(let i=0;i<count;i++)await ratings.nth(i).selectOption(value);
+  for(let i=0;i<count;i++){
+   if(count===10&&i===0)await editor.getByRole('button',{name:'Core Competencies (1–5)'}).click();
+   if(count===10&&i===5)await editor.getByRole('button',{name:'Company-Wide Factors (6–10)'}).click();
+   await ratings.nth(i).selectOption(value);
+  }
  };
  const remarks=async()=>{
   await editor.getByLabel('Comments',{exact:true}).fill('Synthetic assessment comments for acceptance.');
@@ -278,6 +308,9 @@ try{
  await editor.getByLabel('Assessment framework').selectOption('staff-v3');
  await editor.getByRole('button',{name:'Submit evaluation'}).click();
  await editor.getByRole('status').filter({hasText:'Complete every rating'}).waitFor();
+ assert.equal(await editor.evaluate(el=>el.open),true);
+ await editor.locator('.ee-rating-stars').first().getByRole('button').nth(3).click();
+ assert.match(await editor.locator('.ee-rating-preview').textContent(),/4.00 \/ 5.0 · Progress: 1 \/ 10/);
  await rate(10,'4');await remarks();
  assert.match(await editor.textContent(),/Preview: 4.00/);
  await editor.getByRole('button',{name:'Save draft'}).click();await confirmed();
@@ -338,7 +371,14 @@ try{
  assert.match(await page.locator('[data-ee-notice-list]').textContent(),/UTC\+8/);
  await page.getByText('Recent activity and notices',{exact:true}).click();
  console.log('PASS: timestamped operation notices and actual PDF downloads');
- console.log('PASS: native roster and individual PDF downloads');
+ await leadership.getByRole('button',{name:'Report',exact:true}).click();
+ assert.equal(await editor.evaluate(el=>el.open),true);
+ assert.match(await editor.textContent(),/Performance Summary/);
+ assert.match(await editor.textContent(),/Performance Ratings/);
+ const reportPdf=page.waitForEvent('download');await editor.getByRole('button',{name:'Export PDF',exact:true}).click();
+ assert.equal((await readFile(await (await reportPdf).path())).subarray(0,5).toString(),'%PDF-');
+ await editor.getByRole('button',{name:'Close',exact:true}).click();
+ console.log('PASS: native roster and individual PDF downloads; modal report summary and criteria');
  console.log('PASS: Staff and Leadership assessment interactions, lifecycle, application refresh and mobile form');
  await openPersonnel();
  await page.getByRole('button',{name:'Import registered personnel'}).click();

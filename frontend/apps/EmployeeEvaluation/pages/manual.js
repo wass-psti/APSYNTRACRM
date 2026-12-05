@@ -7,6 +7,8 @@ export function showEvaluationManual(container,onClose,settings){
  container.replaceChildren();container.hidden=false;
  add(container,'h2','Employee Evaluation user manual');
  const sections=[
+ ['Overview','Employee Evaluation supports role-specific performance assessment using the current approved period and versioned criteria.'],
+ ['User Roles','Employees see personal history. Supervisors see their assigned team and personal history. Management has the existing directory, GM, configuration and reporting controls.'],
  ['Directory and Teams','Management uses Supervisor to select a supervisor first, then opens only that team. Switch or Back returns to the selector. GM shows only supervisors for Leadership evaluations. Signed-in supervisors open their own team dashboard and retain separate personal history. Use Employee Directory, search, recorded department, organizational team and organizational department filters. Team membership and the current organizational department are maintained in Teams. The recorded DDA/evaluation department determines supported assessment criteria. Refresh to recognize reassignment.'],
  ['Personnel and departments','Authorized administrators can enroll verified registered personnel, edit employee information, assign recorded departments, assign supervisors, and deactivate or reactivate participation. Duplicate review identifies possible conflicts; names alone do not establish identity. Import registered personnel accepts a one-column person_id CSV, previews eligible rows and explicitly enrolls only verified existing accounts. Each write is checked before the next; partial results are reported and a failed batch stops. No automatic merge, deletion or enrollment is performed.'],
  ['Assessment workflow','Open a configured period, select an eligible employee, complete the 10 staff or 15 leadership'+(activated?' or 7 Quick':'')+' ratings (integers 1–5), save a draft or submit. Review, return, resubmit and finalize using the existing role-scoped controls. Current Teams membership does not grant evaluation authority.'],
@@ -15,6 +17,13 @@ export function showEvaluationManual(container,onClose,settings){
  ['Period and synchronization','Use Configuration to review and save the evaluation period. Evaluation readiness identifies missing recorded departments, unsupported catalogs and supervisor relationships; it never changes them automatically. The visible idle directory checks periodically when it is safe to do so, keeps unchanged content in place, and shows confirmed changes to the current authorized snapshot. Open editors, history, downloads and other views are not interrupted. Use Refresh to retrieve changes immediately. Recent activity and notices shows current-session confirmations and, for management, the existing persisted activity records.'],
  ['Troubleshooting and known limitations','If mapping or authorization is unavailable, confirm the Work Management workspace and existing application enrollment. Refresh after a revision conflict. '+(activated?'Quick and IT Staff catalogs use approved replacement definitions. ':'The replacement Quick and IT catalogs await server activation. ')+'Full legacy roster import and profile-image management remain pending. Do not use another assessment as a substitute.']
  ];
- for(const [heading,body] of sections){add(container,'h3',heading);add(container,'p',body);}
- const close=add(container,'button','Close');close.type='button';close.addEventListener('click',onClose);
+ const toolbar=add(container,'div','');toolbar.className='ee-editor-actions';
+ const download=add(toolbar,'button','Download PDF');download.type='button';
+ download.addEventListener('click',async()=>{download.disabled=true;try{const {downloadEvaluationManual}=await import('../services/report-pdf.js');await downloadEvaluationManual(sections,()=>container.isConnected&&download.isConnected);}catch{if(download.isConnected)download.textContent='Retry PDF';}finally{download.disabled=false;}});
+ const tabs=add(container,'div','');tabs.className='ee-editor-actions ee-manual-tabs';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Manual sections');
+ const article=add(container,'section','');article.className='ee-manual-content';
+ function show(index){article.replaceChildren();add(article,'h3',sections[index][0]);add(article,'p',sections[index][1]);[...tabs.children].forEach((node,i)=>node.setAttribute('aria-pressed',String(i===index)));}
+ sections.forEach(([heading],index)=>{const button=add(tabs,'button',heading);button.type='button';button.addEventListener('click',()=>show(index));});
+ show(0);
+ const close=add(toolbar,'button','Close');close.type='button';close.addEventListener('click',onClose);
 }

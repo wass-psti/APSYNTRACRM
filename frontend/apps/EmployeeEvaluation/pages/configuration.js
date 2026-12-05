@@ -7,7 +7,7 @@ const STAFF_DEPARTMENTS = [
   ['ML','Materials and Logistics'],['SALES','Sales and Marketing']
 ];
 
-export function showEvaluationConfiguration(container, snapshot, onSave) {
+export function showEvaluationConfiguration(container, snapshot, onSave,{onClose=null,periodOnly=false}={}) {
   const doc = container.ownerDocument;
   const version=activeCatalogVersion(snapshot.settings),activated=version===NEXT_CATALOG_VERSION;
   container.replaceChildren();
@@ -18,9 +18,10 @@ export function showEvaluationConfiguration(container, snapshot, onSave) {
     parent.append(node);
     return node;
   };
-  add(container,'h2','Evaluation configuration');
+  add(container,'h2',periodOnly?'Evaluation Settings':'Evaluation configuration');
   const period = add(container,'section','','ee-panel');
   add(period,'h2','Evaluation period');
+  if(periodOnly){const state=add(period,'p',snapshot.settings?.evaluation_window==='Open'?'Evaluations enabled':snapshot.settings?.evaluation_window==='Grace Period'?'Grace period':'Evaluations closed','ee-settings-state');state.dataset.window=snapshot.settings?.evaluation_window||'unknown';}
   if (!snapshot.settings) {
     add(period,'p','No evaluation settings record exists. The existing update contract cannot create the initial record; period editing is unavailable until the backend is initialized through an approved operation.');
   } else {
@@ -63,11 +64,12 @@ export function showEvaluationConfiguration(container, snapshot, onSave) {
     const actions = add(form,'div','','ee-editor-actions');
     const submit = add(actions,'button','Save evaluation period');
     submit.type = 'submit';
+    if(onClose){const cancel=add(actions,'button','Cancel');cancel.type='button';cancel.addEventListener('click',onClose);}
     const status = add(form,'p','');
     status.setAttribute('role','status');
     form.addEventListener('submit', async event => {
       event.preventDefault();
-      submit.disabled = true;
+      submit.disabled = true;if(onClose)for(const button of actions.querySelectorAll('button'))button.disabled=true;
       status.textContent = 'Saving evaluation period…';
       try {
         const fields = {
@@ -82,10 +84,11 @@ export function showEvaluationConfiguration(container, snapshot, onSave) {
         if (form.isConnected) status.textContent = 'Save returned; verify the refreshed period.';
       } catch (error) {
         if (form.isConnected) status.textContent = error?.message || 'Unable to save. Refresh and retry.';
-      } finally {if (form.isConnected) submit.disabled=false;}
+      } finally {if (form.isConnected)for(const button of actions.querySelectorAll('button'))button.disabled=false;}
     });
   }
 
+  if(periodOnly){if(!snapshot.settings&&onClose){const close=add(container,'button','Close');close.type='button';close.addEventListener('click',onClose);}return;}
   const readiness=add(container,'details','','ee-panel');readiness.dataset.eeReadiness='';
   add(readiness,'summary','Evaluation readiness');
   const state=evaluationReadiness(snapshot);
