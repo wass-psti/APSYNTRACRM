@@ -5260,10 +5260,29 @@ html[data-aps-monday-theme="dark"] #app .aps-overview {
 #app .aps-overview .dash-search-status { min-height: 18px; margin: 8px 4px 0; color: var(--dash-muted); font-size: 12.5px; }
 #app .aps-overview .dash-search-status:empty { display: none; }
 
+#app .aps-overview .dash-apps { margin: 0 0 30px; }
+#app .aps-overview .dash-count { display: inline-grid; place-items: center; min-width: 24px; height: 22px; margin-left: 6px; padding: 0 7px; border-radius: 7px; background: var(--dash-selected); color: var(--dash-accent); font-size: 12px; font-weight: 700; vertical-align: middle; }
+#app .aps-overview .dash-app-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin-top: 14px; }
+#app .aps-overview .dash-app { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 14px; border: 1px solid var(--dash-line); border-radius: 14px; background: var(--dash-surface); color: var(--dash-ink); text-decoration: none; box-shadow: 0 1px 2px rgba(20,18,58,.04); transition: border-color .15s, box-shadow .15s, transform .15s; }
+#app .aps-overview .dash-app:hover { border-color: color-mix(in srgb, var(--tone) 55%, var(--dash-line)); box-shadow: 0 8px 22px rgba(20,18,58,.08); transform: translateY(-1px); }
+#app .aps-overview .dash-app:focus-visible { outline: 2px solid var(--dash-accent); outline-offset: 2px; }
+#app .aps-overview .dash-app[hidden] { display: none; }
+#app .aps-overview .dash-app-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 11px; background: color-mix(in srgb, var(--tone) 14%, var(--dash-surface)); color: var(--tone); }
+#app .aps-overview .dash-app-icon svg { width: 21px; height: 21px; }
+#app .aps-overview .dash-app-name { flex: 1 1 auto; min-width: 0; font-size: 14px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+#app .aps-overview .dash-app-open { display: inline-grid; color: var(--dash-muted); opacity: 0; transform: translateX(-4px); transition: opacity .15s, transform .15s; }
+#app .aps-overview .dash-app:is(:hover, :focus-visible) .dash-app-open { opacity: 1; transform: none; }
+#app .aps-overview .dash-app-open svg { width: 16px; height: 16px; }
+#app .aps-overview .dash-tone-0 { --tone: #5145c8; } #app .aps-overview .dash-tone-1 { --tone: #0f9b8e; }
+#app .aps-overview .dash-tone-2 { --tone: #d97706; } #app .aps-overview .dash-tone-3 { --tone: #d6336c; }
+#app .aps-overview .dash-tone-4 { --tone: #2f6fdb; } #app .aps-overview .dash-tone-5 { --tone: #7c3aed; }
+html[data-aps-monday-theme="dark"] #app .aps-overview .dash-tone-0 { --tone: #a69cf5; } html[data-aps-monday-theme="dark"] #app .aps-overview .dash-tone-1 { --tone: #5fd3c6; }
+html[data-aps-monday-theme="dark"] #app .aps-overview .dash-tone-2 { --tone: #f5b65a; } html[data-aps-monday-theme="dark"] #app .aps-overview .dash-tone-3 { --tone: #f28bb0; }
+html[data-aps-monday-theme="dark"] #app .aps-overview .dash-tone-4 { --tone: #8cb4ff; } html[data-aps-monday-theme="dark"] #app .aps-overview .dash-tone-5 { --tone: #c4a5ff; }
 #app .aps-overview .dash-none { margin: 12px 0 0; padding: 14px; border: 1px dashed var(--dash-line); border-radius: 12px; color: var(--dash-muted); font-size: 13px; }
 #app .aps-overview .dash-none[hidden] { display: none; }
 
-/* While searching: matching boards only. */
+/* While searching: matching apps and boards only. */
 #app .aps-overview.dash-searching :is(.overview-stat-grid, .overview-board-section, .overview-essentials, .overview-essentials-heading, .boards-empty-state) { display: none; }
 #app .aps-overview .dash-board-results[hidden] { display: none; }
 #app .aps-overview .dash-board-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; margin-top: 14px; }
@@ -5278,6 +5297,9 @@ html[data-aps-monday-theme="dark"] #app .aps-overview {
 @media (max-width: 640px) {
   #app .aps-overview .dash-search-field { height: 48px; }
   #app .aps-overview .dash-search-key { display: none; }
+  #app .aps-overview .dash-app-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  #app .aps-overview .dash-app { flex-direction: column; align-items: flex-start; gap: 10px; min-height: 104px; }
+  #app .aps-overview .dash-app-open { display: none; }
 }
 /* The rounded field shows focus; drop the global per-input ring inside it. */
 html body #app .aps-overview .dash-search-field input:is(:focus, :focus-visible) { outline: none !important; box-shadow: none !important; border: 0 !important; background: transparent !important; }
