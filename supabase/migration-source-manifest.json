@@ -2842,6 +2842,13 @@
       "file": "20261205110000_cp_ft_analytics_01_analytics_audit.sql",
       "bytes": 11335,
       "sha256": "e36d4135a41a6b09a1d80f6008228a783f885642b459f6e05eff775430ef46cc"
+    },
+    {
+      "version": "20261205150444",
+      "name": "cp_tt_ot_cumulative_exact_minutes",
+      "file": "20261205150444_cp_tt_ot_cumulative_exact_minutes.sql",
+      "bytes": 41079,
+      "sha256": "3a100d5b09526ca8101339e7306ce44ffe7ee21ba4b3c7db67dcfebaaad57d44"
     }
   ],
   "applied_only": [

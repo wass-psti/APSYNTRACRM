@@ -245,7 +245,7 @@ import {applyTimeTrackerOverviewFilters,filterTimeTrackerOverviewRows,syncTimeTr
 import {applyTimeTrackerLogSearch,filterTimeTrackerLogRows,timeTrackerLogCsv,timeTrackerLogRowsForSnapshot,retainTimeTrackerLogDetailIds,TT_LOG_DEFAULT_FILTERS,TT_LOG_INITIAL_FILTERS,startTimeTrackerLogColumnResize} from './time-tracker-log.js';
 import {filterTimeTrackerReportRows,applyTimeTrackerReportSearch,TT_REPORT_DEFAULT_FILTERS} from './time-tracker-reports.js';
 import {timeTrackerCalendarMonth,shiftTimeTrackerCalendarMonth} from './time-tracker-calendar.js';
-import {TT_OT_DEFAULT_FILTERS,TT_OT_WRITES_ACCEPTED,TT_OT_MAX_WEEK_OFFSET,timeTrackerOtWeek,timeTrackerOtWeekOffsetForDate,updateTimeTrackerOvertimePreview,updateTimeTrackerManualOtPreview,timeTrackerOtFilingAvailability,timeTrackerOtFormMinutes,validateOvertimeRequestEdit} from './time-tracker-overtime.js';
+import {TT_OT_DEFAULT_FILTERS,TT_OT_WRITES_ACCEPTED,TT_OT_MAX_WEEK_OFFSET,timeTrackerOtWeek,timeTrackerOtWeekOffsetForDate,updateTimeTrackerOvertimePreview,updateTimeTrackerManualOtPreview,timeTrackerOtFilingAvailability,timeTrackerOtFormMinutes,validateOvertimeRequestEdit,canPlaceHistoricalOvertime,validateHistoricalOvertimePlacement} from './time-tracker-overtime.js';
 import {timeTrackerMyHoursWeek} from './time-tracker-my-hours.js';
 import {timeTrackerTeamCsv,TT_TEAM_ROLES} from './time-tracker-team.js';
 import {probeTimeTrackerMonitor} from './time-tracker-monitor.js';
@@ -12826,6 +12826,18 @@ async function action(name,button){
   }finally{state.ttBusy=false;render();}
   break;
  }
+ case 'tt-ot-place-request':{
+  if(!TT_OT_WRITES_ACCEPTED||state.ttBusy||state.view!=='board'||state.tab!=='attendance'||
+     state.ttView!=='ot'||state.ttAttendance?.status!=='VERIFIED_READ')return;
+  const request=state.ttAttendance.otRequests?.find(row=>row.id===button.dataset.id);
+  if(!canPlaceHistoricalOvertime(request,state.ttAttendance.access)){
+   toast('This overtime request cannot currently be placed. Refresh overtime and try again.',true);return;
+  }
+  state.ttOtDraft={requestId:request.id,placementTime:''};
+  state.ttOtModalOpen='place';render();
+  root.querySelector('#tt-ot-historical-start')?.focus();
+  break;
+ }
  case 'tt-ot-edit-request':{
   if(!TT_OT_WRITES_ACCEPTED||state.ttBusy||state.view!=='board'||state.tab!=='attendance'||
      state.ttView!=='ot'||state.ttAttendance?.status!=='VERIFIED_READ')return;
@@ -16302,6 +16314,24 @@ root.addEventListener('submit',event=>{
   }catch(error){toast(error.message,true);}
   return;
  }
+ if(event.target.id==='tt-ot-place-form'){
+  event.preventDefault();
+  if(state.view!=='board'||state.tab!=='attendance'||state.ttView!=='ot'||state.ttBusy||
+     state.ttOtModalOpen!=='place'||state.ttAttendance?.status!=='VERIFIED_READ')return;
+  const requestId=event.target.dataset.requestId;
+  const request=state.ttAttendance.otRequests?.find(row=>row.id===requestId);
+  if(!canPlaceHistoricalOvertime(request,state.ttAttendance.access)){toast('Refresh overtime before recording placement.',true);return;}
+  const placementTime=event.target.querySelector('#tt-ot-historical-start')?.value||'';
+  const check=validateHistoricalOvertimePlacement(request,placementTime);
+  if(!check.valid){toast(check.message,true);return;}
+  state.ttOtDraft={requestId,placementTime};state.ttBusy=true;render();
+  Promise.resolve(timeTracker.placeOvertimeRequest(state.boardId,requestId,placementTime))
+   .then(async()=>{
+    state.ttOtModalOpen=false;state.ttOtDraft={};
+    await loadTimeTracker();toast('Actual overtime interval recorded.');
+   }).catch(notice).finally(()=>{state.ttBusy=false;render();});
+  return;
+ }
  if(event.target.id==='tt-ot-edit-form'){
   event.preventDefault();
   if(state.view!=='board'||state.tab!=='attendance'||state.ttView!=='ot'||state.ttBusy||
@@ -16333,7 +16363,8 @@ root.addEventListener('submit',event=>{
    employeeId:root.querySelector('#tt-ot-manual-employee')?.value||'',
    date:root.querySelector('#tt-ot-manual-date')?.value||'',
    durationMinutes:timeTrackerOtFormMinutes(root,'tt-ot-manual-duration'),
-   reason:root.querySelector('#tt-ot-manual-reason')?.value||''
+   reason:root.querySelector('#tt-ot-manual-reason')?.value||'',
+   ...(root.querySelector('#tt-ot-manual-placement')?.value?.trim()?{placementTime:root.querySelector('#tt-ot-manual-placement').value}:{})
   };
   let weekOffset;
   try{weekOffset=timeTrackerOtWeekOffsetForDate(draft.date);}
@@ -16367,7 +16398,8 @@ root.addEventListener('submit',event=>{
   const draft={
    date:root.querySelector('#tt-ot-date')?.value||'',
    durationMinutes:timeTrackerOtFormMinutes(root,'tt-ot-duration'),
-   reason:root.querySelector('#tt-ot-reason')?.value||''
+   reason:root.querySelector('#tt-ot-reason')?.value||'',
+   ...(root.querySelector('#tt-ot-placement')?.value?.trim()?{placementTime:root.querySelector('#tt-ot-placement').value}:{})
   };
   if(intern)draft.recordId=recordId;
   state.ttOtDraft={...draft};
@@ -16539,9 +16571,15 @@ root.addEventListener('input',event=>{
    employeeId:manualOvertimeForm.querySelector('#tt-ot-manual-employee')?.value||'',
    date:manualOvertimeForm.querySelector('#tt-ot-manual-date')?.value||'',
    durationMinutes:timeTrackerOtFormMinutes(manualOvertimeForm,'tt-ot-manual-duration'),
-   reason:manualOvertimeForm.querySelector('#tt-ot-manual-reason')?.value||''
+   reason:manualOvertimeForm.querySelector('#tt-ot-manual-reason')?.value||'',
+   ...(manualOvertimeForm.querySelector('#tt-ot-manual-placement')?.value?.trim()?{placementTime:manualOvertimeForm.querySelector('#tt-ot-manual-placement').value}:{})
   };
-  updateTimeTrackerManualOtPreview(manualOvertimeForm);return;
+  updateTimeTrackerManualOtPreview(manualOvertimeForm,state.ttAttendance?.otRequests);return;
+ }
+ const placementForm=event.target.closest?.('#tt-ot-place-form');
+ if(placementForm&&state.ttOtModalOpen==='place'&&!state.ttBusy){
+  state.ttOtDraft={requestId:state.ttOtDraft?.requestId,placementTime:placementForm.querySelector('#tt-ot-historical-start')?.value||''};
+  return;
  }
  const editOvertimeForm=event.target.closest?.('#tt-ot-edit-form');
  if(editOvertimeForm&&state.ttOtModalOpen==='edit'&&!state.ttBusy){
@@ -16557,9 +16595,11 @@ root.addEventListener('input',event=>{
    date:overtimeForm.querySelector('#tt-ot-date')?.value||'',
    recordId:overtimeForm.elements.recordId?.value||'',
    durationMinutes:timeTrackerOtFormMinutes(overtimeForm,'tt-ot-duration'),
-   reason:overtimeForm.querySelector('#tt-ot-reason')?.value||''
+   reason:overtimeForm.querySelector('#tt-ot-reason')?.value||'',
+   ...(overtimeForm.querySelector('#tt-ot-placement')?.value?.trim()?{placementTime:overtimeForm.querySelector('#tt-ot-placement').value}:{})
   };
-  updateTimeTrackerOvertimePreview(overtimeForm);
+  updateTimeTrackerOvertimePreview(overtimeForm,state.ttAttendance?.otRequests,
+    state.ttAttendance?.access?.userId?'cloud:'+state.ttAttendance.access.userId:'');
   return;
  }
  if(preserveManualClockOutDraft(event)||preserveManualAttendanceDraft(event))return;
