@@ -257,7 +257,7 @@ test('measured placement avoids implicit anchor dependence and unnamed top-left 
  assert.match(implementation,/calculateMenuPlacement\(anchor, before, viewport/);
  assert.match(implementation,/getBoundingClientRect\(\)/);
  assert.match(implementation,/position-anchor:none!important/);
- assert.match(implementation,/if \(!placementRule\) \{/);
+ assert.match(implementation,/if \(!placementRule && !anchorFallback\) \{/);
  assert.doesNotMatch(implementation,/CSS\.supports\('position-anchor'/);
  assert.match(css,/\.aps-action-popover\.aps-foreground-action:popover-open/);
  assert.match(css,/\.aps-select-listbox\.aps-foreground-select:popover-open/);
