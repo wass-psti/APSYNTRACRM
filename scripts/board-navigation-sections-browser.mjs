@@ -218,6 +218,7 @@ async function run(){
    const drag=async(handleSelector,targetSelector,position,pointerType='mouse')=>{
     const handle=find(handleSelector);
     const target=find(targetSelector);
+    target.scrollIntoView({block:'center'});
     const from=handle.getBoundingClientRect();
     const to=target.getBoundingClientRect();
     let x=to.left+Math.max(5,to.width/2);
@@ -266,7 +267,7 @@ async function run(){
    const originalRoutes=routes();
 
    await window.boardNavReady;
-   if(document.querySelectorAll('.board-nav-item-row').length!==8)
+   if(document.querySelectorAll('.board-nav-item-row').length!==256)
     throw Error('Fixture did not render all eight existing boards');
 
    const legacy=state();
@@ -454,9 +455,9 @@ async function run(){
    };
   })()`);
 
-  assert.equal(desktop.boardCount,8);
+  assert.equal(desktop.boardCount,256);
   assert.equal(desktop.legacyMigrated,true);
-  assert.equal(desktop.routeCount,8);
+  assert.equal(desktop.routeCount,256);
   assert.equal(desktop.nestedSectionName,'Spare Parts QA');
 
   await page.call('Emulation.setDeviceMetricsOverride',{
@@ -470,6 +471,7 @@ async function run(){
    if(!handle||getComputedStyle(handle).display==='none')
     throw Error('Mobile board drag handle is not visible in the expanded sidebar');
    const from=handle.getBoundingClientRect();
+   target.scrollIntoView({block:'center'});
    const heading=target.querySelector(':scope > .board-nav-group-heading').getBoundingClientRect();
    const pointer=(type,x,y)=>new PointerEvent(type,{
     bubbles:true,cancelable:true,pointerId:71,pointerType:'touch',button:0,clientX:x,clientY:y
@@ -482,7 +484,7 @@ async function run(){
     toolbarVisible:getComputedStyle(document.querySelector('.board-nav-toolbar')).display!=='none'
    };
   })()`);
-  assert.equal(mobile.boardCount,8);
+  assert.equal(mobile.boardCount,256);
   assert.equal(mobile.toolbarVisible,true);
 
   await page.evaluate('window.boardNav.flush()');
@@ -502,7 +504,7 @@ async function run(){
    };
   })()`);
   assert.equal(afterReload.version,2);
-  assert.equal(afterReload.boardCount,8);
+  assert.equal(afterReload.boardCount,256);
   assert.ok(afterReload.sectionCount>=3);
   assert.deepEqual(afterReload.routes,desktop.routes);
 
@@ -514,7 +516,7 @@ async function run(){
    boards:document.querySelectorAll('.board-nav-item-row').length
   }))()`);
   assert.equal(otherScope.sections,0,'another user/workspace must not inherit the first layout');
-  assert.equal(otherScope.boards,8);
+  assert.equal(otherScope.boards,256);
 
   other.close();
   page.close();
@@ -534,7 +536,7 @@ async function run(){
    };
   })()`);
   assert.equal(afterRestart.version,2);
-  assert.equal(afterRestart.boardCount,8);
+  assert.equal(afterRestart.boardCount,256);
   assert.ok(afterRestart.sectionCount>=3);
   assert.equal(afterRestart.legacyName,'Legacy Operations');
 

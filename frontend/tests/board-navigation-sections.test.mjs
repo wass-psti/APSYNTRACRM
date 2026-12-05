@@ -301,6 +301,31 @@ test('non-UUID board identifiers remain valid in nested and ungrouped preference
   assert.deepEqual(state.ungroupedOrder, ['board-beta-02', 'board-gamma-04']);
 });
 
+test('all 256 board entries remain unique and fit the recursive preference limit', () => {
+  const boardIds = Array.from({length: 256}, (_, index) =>
+    'a0000000-0000-4000-8000-' + String(index + 1).padStart(12, '0'));
+  let state = createBoardNavigation(boardIds);
+  state = createBoardSection(state, 'Operations', sectionA);
+  state = createBoardSection(state, 'Field work', sectionB, sectionA);
+  for (let index = 0; index < 128; index++) {
+    state = moveBoardToSection(state, boardIds[index], index % 2 ? sectionB : sectionA);
+  }
+  const normalized = normalizeBoardNavigation(state, boardIds);
+  const assigned = [];
+  const collect = nodes => {
+    for (const node of nodes) {
+      if (node.type === 'board') assigned.push(node.boardId);
+      else collect(node.children);
+    }
+  };
+  collect(normalized.nodes);
+  assigned.push(...normalized.ungroupedOrder);
+  assert.equal(assigned.length, 256);
+  assert.equal(new Set(assigned).size, 256);
+  assert.equal(isValidBoardNavigation(normalized), true);
+  assert.ok(new TextEncoder().encode(JSON.stringify(normalized)).byteLength <= BOARD_NAV_MAX_BYTES);
+});
+
 test('preference store retains browser-local fallback without claiming IndexedDB persistence', async () => {
   const store = new BoardNavigationPreferenceStore({idb: null});
   const state = makeNestedState();
