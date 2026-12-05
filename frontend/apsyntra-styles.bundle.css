@@ -45547,6 +45547,7 @@ html[data-aps-monday-theme="dark"] #app .ft3-new-submit:disabled{border-color:#4
 }
 #app#app .aps-app-reference .ft3-app .ft3-request-workspace-head :is(span:first-child:not(:only-child), small:first-child) { display: none; }
 #app#app .aps-app-reference .ft3-app .ft3-request-workspace-head h3 { color: var(--ref-ink); font-size: 17px; font-weight: 600; }
+
 /* frontend/board-navigation-sections.css */
 /* CP-CRM-BOARD-NAV-02A — recursive parent/child board navigation. */
 #app .aps-sidebar .board-nav-toolbar{
