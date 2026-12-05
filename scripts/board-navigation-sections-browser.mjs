@@ -185,10 +185,17 @@ async function run(){
     const handle=find(handleSelector),target=find(targetSelector);
     const from=handle.getBoundingClientRect(),to=target.getBoundingClientRect();
     const x=to.left+to.width/2,y=dropAtBottom?to.bottom-2:to.top+to.height/2;
+    const hit=document.elementFromPoint(x,y);
+    const hitGroup=hit?.closest('.board-nav-group[data-section-id]');
+    const info={targetId:target.dataset.sectionId,hitTag:hit?.tagName||null,
+     hitClass:typeof hit?.className==='string'?hit.className:null,
+     hitGroupId:hitGroup?.dataset.sectionId||null,x,y,
+     targetTop:to.top,targetBottom:to.bottom};
     const pointer=(type,clientX,clientY)=>new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:29,pointerType:'mouse',button:0,clientX,clientY});
     handle.dispatchEvent(pointer('pointerdown',from.left+from.width/2,from.top+from.height/2));
     handle.dispatchEvent(pointer('pointermove',x,y));
     handle.dispatchEvent(pointer('pointerup',x,y));
+    return info;
    };
    const renameSection=async(sectionId,name)=>{
     const group=find('[data-section-id="'+sectionId+'"].board-nav-group');
@@ -253,9 +260,10 @@ async function run(){
 
    await createSection('Temporary');
    const temporaryId=document.querySelectorAll('.board-nav-group[data-section-id]')[1].dataset.sectionId;
-   drag('[data-board-nav-section-handle][data-section-id="'+operationsId+'"]','[data-section-id="'+temporaryId+'"].board-nav-group',true);
-   if(document.querySelector('.board-nav-group[data-section-id]').dataset.sectionId!==temporaryId)
-    throw Error('Desktop section drag reorder failed');
+   const sectionDrag=drag('[data-board-nav-section-handle][data-section-id="'+operationsId+'"]','[data-section-id="'+temporaryId+'"].board-nav-group',true);
+   const sectionOrder=[...document.querySelectorAll('.board-nav-group[data-section-id]')].map(group=>group.dataset.sectionId);
+   if(sectionOrder[0]!==temporaryId)
+    throw Error('Desktop section drag reorder failed: '+JSON.stringify({sectionDrag,sectionOrder}));
    keyboard('[data-board-nav-section-handle][data-section-id="'+operationsId+'"]','ArrowUp');
    if(document.querySelector('.board-nav-group[data-section-id]').dataset.sectionId!==temporaryId)
     throw Error('Section keyboard reorder failed');
