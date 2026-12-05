@@ -14,8 +14,8 @@ export function showEvaluationEditor(panel,employee,settings,existing,onSave,onC
  add(panel,'h2','Evaluate '+employee.name);
  add(panel,'p',settings.active_period+' · '+settings.evaluation_window);
  if(organizationLabel(employee)){
-  add(panel,'p',organizationLabel(employee));
-  add(panel,'p','Current organizational context only. Assessment criteria and saved historical department remain based on the evaluation record.');
+  const details=add(panel,'details');add(details,'summary','Employee details');
+  add(details,'p',organizationLabel(employee));
  }
  if(!existing&&preferredFramework==='staff-v3'&&!staffCriteria){
   add(panel,'p','Staff Evaluation is unavailable: '+staffCatalogStatus(employee,settings).label+'. No alternate assessment is selected automatically.');

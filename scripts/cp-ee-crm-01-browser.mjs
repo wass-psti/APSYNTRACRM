@@ -70,7 +70,14 @@ try{
  await page.getByRole('button',{name:'Close',exact:true}).click();
  assert.match(await page.locator('[data-ee-grid]').textContent(),/Directory identifier: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/);
  assert.match(await page.locator('[data-ee-grid]').textContent(),/Directory identifier: SYN-001/);
- assert.match(await page.locator('[data-ee-period]').textContent(),/Internal UUIDs are not company-issued employee codes/);
+ const employeeDetails=page.locator('[data-ee-grid] .ee-card-details');
+ assert.equal(await employeeDetails.count(),2);
+ assert.equal(await page.locator('[data-ee-grid] .ee-card-details[open]').count(),0);
+ assert.equal(await employeeDetails.first().locator('p').first().isVisible(),false);
+ assert.equal(await page.locator('[data-ee-grid]').getByText('Not evaluated',{exact:true}).count(),2);
+ await employeeDetails.first().locator('summary').click();
+ assert.equal(await employeeDetails.first().locator('p').first().isVisible(),true);
+ await employeeDetails.first().locator('summary').click();
  await page.getByRole('searchbox').fill('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
  assert.equal(await page.locator('.ee-card').count(),1);
  await page.getByRole('searchbox').fill('');
@@ -195,6 +202,9 @@ try{
  await page.locator('[data-ee-write-status]').filter({hasText:'saved and confirmed'}).waitFor();
  assert.equal(await page.getByLabel('Active period').inputValue(),'FY2027');
  assert.equal(await page.getByLabel('Evaluation window').inputValue(),'Open');
+ assert.equal(await page.locator('[data-ee-readiness]').evaluate(el=>el.open),false);
+ assert.equal(await page.locator('[data-ee-catalog-details]').evaluate(el=>el.open),false);
+ await page.locator('[data-ee-catalog-details] > summary').click();
  await page.getByLabel('Departmental framework').selectOption('ML');
  assert.match(await page.locator('[data-ee-configuration] .ee-criteria-list').first().textContent(),/Procurement Efficiency/);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);

@@ -23,7 +23,7 @@ export function mountEmployeeEvaluation(container,repository){
   const root=doc.createElement('section');
   root.className='ee-app';
   // Static markup only. All employee values are inserted with textContent.
-  root.innerHTML='<header class="ee-header"><div><h1>Employee Evaluations</h1><p>Employee directory and evaluation history</p></div><div class="ee-editor-actions"><button type="button" data-ee-personnel hidden>Personnel &amp; departments</button><button type="button" data-ee-add hidden>Add employee</button><button type="button" data-ee-manual>Manual</button><button type="button" data-ee-refresh>Refresh</button></div></header><p role="status" data-ee-status></p><p aria-live="polite" data-ee-sync-status></p><p aria-live="polite" data-ee-write-status></p><nav class="ee-editor-actions" data-ee-tabs hidden aria-label="Employee Evaluation views"><button type="button" data-ee-tab-directory aria-pressed="true">Employee Directory</button><button type="button" data-ee-tab-configuration aria-pressed="false">Configuration</button><button type="button" data-ee-analytics-tab hidden>HR Analytics</button><button type="button" data-ee-gm hidden>GM</button><button type="button" data-ee-supervisor hidden>Supervisor</button></nav><div data-ee-body hidden><section class="ee-panel" data-ee-editor hidden></section><details class="ee-panel" data-ee-notices><summary>Recent activity and notices</summary><div data-ee-notice-list></div></details><section data-ee-reference hidden></section><div data-ee-directory><div class="ee-metrics" data-ee-metrics></div><section class="ee-panel" data-ee-period></section><section class="ee-panel" data-ee-departments></section><section class="ee-panel" data-ee-organization hidden></section><section class="ee-panel" data-ee-own hidden></section><div class="ee-filters"><label>Search employees<input type="search" data-ee-search placeholder="Name, directory identifier or position"></label><label>Department<select data-ee-department><option value="">All departments</option></select></label><label data-ee-org-team-label hidden>Organizational team<select data-ee-org-team></select></label><label data-ee-org-department-label hidden>Organizational department<select data-ee-org-department></select></label><label data-ee-assessment-label hidden>Assessment framework<select data-ee-assessment aria-label="Filter assessment framework"></select></label><label data-ee-status-filter hidden>Directory status<select data-ee-filter-status><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All records</option></select></label></div><div class="ee-status-tabs" data-ee-team-status hidden aria-label="Team evaluation status"></div><p data-ee-count></p><button type="button" data-ee-export-roster hidden>Export selected roster PDF</button><div class="ee-grid" data-ee-grid></div><nav class="ee-pages" aria-label="Employee directory pages"><button type="button" data-ee-prev>Previous</button><span data-ee-page></span><button type="button" data-ee-next>Next</button></nav></div><section data-ee-configuration hidden></section><section data-ee-analytics hidden></section></div>';
+  root.innerHTML='<header class="ee-header"><div><h1>Employee Evaluations</h1></div><div class="ee-editor-actions"><button type="button" data-ee-personnel hidden>Personnel &amp; departments</button><button type="button" data-ee-add hidden>Add employee</button><button type="button" data-ee-manual>Manual</button><button type="button" data-ee-refresh>Refresh</button></div></header><p role="status" data-ee-status></p><p aria-live="polite" data-ee-sync-status></p><p aria-live="polite" data-ee-write-status></p><nav class="ee-editor-actions" data-ee-tabs hidden aria-label="Employee Evaluation views"><button type="button" data-ee-tab-directory aria-pressed="true">Employee Directory</button><button type="button" data-ee-tab-configuration aria-pressed="false">Configuration</button><button type="button" data-ee-analytics-tab hidden>HR Analytics</button><button type="button" data-ee-gm hidden>GM</button><button type="button" data-ee-supervisor hidden>Supervisor</button></nav><div data-ee-body hidden><section class="ee-panel" data-ee-editor hidden></section><details class="ee-panel" data-ee-notices><summary>Recent activity and notices</summary><div data-ee-notice-list></div></details><section data-ee-reference hidden></section><div data-ee-directory><div class="ee-metrics" data-ee-metrics></div><section class="ee-panel" data-ee-period></section><section class="ee-panel" data-ee-departments></section><section class="ee-panel" data-ee-organization hidden></section><section class="ee-panel" data-ee-own hidden></section><div class="ee-filters"><label>Search employees<input type="search" data-ee-search placeholder="Name, directory identifier or position"></label><label>Department<select data-ee-department><option value="">All departments</option></select></label><label data-ee-org-team-label hidden>Organizational team<select data-ee-org-team></select></label><label data-ee-org-department-label hidden>Organizational department<select data-ee-org-department></select></label><label data-ee-assessment-label hidden>Assessment framework<select data-ee-assessment aria-label="Filter assessment framework"></select></label><label data-ee-status-filter hidden>Directory status<select data-ee-filter-status><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All records</option></select></label></div><div class="ee-status-tabs" data-ee-team-status hidden aria-label="Team evaluation status"></div><p data-ee-count></p><button type="button" data-ee-export-roster hidden>Export selected roster PDF</button><div class="ee-grid" data-ee-grid></div><nav class="ee-pages" aria-label="Employee directory pages"><button type="button" data-ee-prev>Previous</button><span data-ee-page></span><button type="button" data-ee-next>Next</button></nav></div><section data-ee-configuration hidden></section><section data-ee-analytics hidden></section></div>';
   container.replaceChildren(root);
   const find=key=>root.querySelector('[data-ee-'+key+']');
   const add=(parent,tag,value,className='')=>{
@@ -324,12 +324,13 @@ export function mountEmployeeEvaluation(container,repository){
     const header=add(card,'div','','ee-person');
     const avatar=add(header,'span',initials(employee.name),'ee-avatar');avatar.setAttribute('aria-hidden','true');
     const name=add(header,'div','','ee-person-name');add(name,'h2',employee.name);add(name,'span',departmentLabel(employee.department),'ee-department-chip');card.dataset.department=departmentKey(employee.department)??'unassigned';
-    if(organizationLabel(employee))add(card,'p',organizationLabel(employee),'ee-organizational-context');
-    if(employee.employee_code)add(card,'p','Directory identifier: '+employee.employee_code);
-    if(employee.job_title)add(card,'p',employee.job_title);
-    add(card,'p',employee.active?'Active':'Inactive');
+    if(!employee.active)add(card,'p','Inactive');
+    const details=add(card,'details','','ee-card-details');add(details,'summary','Employee details');
+    if(employee.job_title)add(details,'p',employee.job_title);
+    if(organizationLabel(employee))add(details,'p',organizationLabel(employee),'ee-organizational-context');
+    if(employee.employee_code)add(details,'p','Directory identifier: '+employee.employee_code);
     const supervisor=snapshot.employees.find(row=>row.id===employee.supervisor_id);
-    add(card,'p','Supervisor: '+(supervisor?.name||(employee.supervisor_id?'Not in current view':'Unassigned')));
+    add(details,'p','Supervisor: '+(supervisor?.name||(employee.supervisor_id?'Not in current view':'Unassigned')));
     if(snapshot.scope==='management'){const edit=add(card,'button','Edit employee');edit.type='button';edit.addEventListener('click',()=>openEditor(employee));}
     const rows=employeeHistory(snapshot,employee.id);
     if(hasIndividualReport(snapshot,employee.id,frameworkKey)){
@@ -338,8 +339,8 @@ export function mountEmployeeEvaluation(container,repository){
     }
     const latest=frameworkKey?currentPeriodCompleted(snapshot,employee.id,frameworkKey):latestCompleted(rows);
     const score=add(card,'div','','ee-score-strip');
-    add(score,'strong',latest?latest.score.score.toFixed(2):'Not rated');
-    add(score,'span',latest?latest.score.label+' · '+latest.row.period:frameworkKey?'No completed current-period evaluation':'No completed evaluation');
+    add(score,'strong',latest?latest.score.score.toFixed(2):'Not evaluated');
+    if(latest)add(score,'span',latest.score.label+' · '+latest.row.period);
     if(latest)score.dataset.rated='true';
     if(frameworkKey==='leadership-v3')add(card,'p',visibleTeam(snapshot,employee.id).length+' direct reports');
     const actions=evaluationPeriodActions(snapshot,employee,frameworkKey);
@@ -354,7 +355,8 @@ export function mountEmployeeEvaluation(container,repository){
       const label=actions.resumable.length===1?'Resume evaluation':'Resume '+frameworkLabel(current.framework_key)+' evaluation';
       const button=add(card,'button',label,'ee-primary');button.type='button';button.addEventListener('click',()=>openEvaluation(employee,current));
     }
-    add(card,'p',rows.length+' evaluation record'+(rows.length===1?'':'s'));
+    // Keep evaluation actions first and supporting employee metadata optional.
+    card.append(details);
     if(rows.length){
       const trends=individualTrends(rows);
       if(trends.length){
@@ -364,7 +366,7 @@ export function mountEmployeeEvaluation(container,repository){
           for(const point of group.points)add(trend,'p',point.period+' · '+point.score.toFixed(2));
         }
       }
-      const history=add(card,'details','');add(history,'summary','View evaluation history');
+      const history=add(card,'details','');add(history,'summary','View evaluation history');add(history,'p',rows.length+' evaluation record'+(rows.length===1?'':'s'));
       const filters=add(history,'div','','ee-editor-fields');
       const options=historyOptions(rows),fields={};
       for(const [key,label,items] of [['type','Evaluation type',options.types],['department','Historical department',options.departments],['evaluator','Historical evaluator',options.evaluators],['sort','History order',[{value:'newest',label:'Newest first'},{value:'oldest',label:'Oldest first'}]]]){
@@ -412,7 +414,7 @@ export function mountEmployeeEvaluation(container,repository){
        }
       }
       drawHistory();
-    }else add(card,'p','No evaluation recorded.');
+    }
   }
   function renderDirectory(){
     if(!snapshot)return;
@@ -455,9 +457,8 @@ export function mountEmployeeEvaluation(container,repository){
     const periodState=snapshot.settings?.evaluation_window;
     add(period,'h2',periodState==='Open'?'Evaluations Open':periodState==='Grace Period'?'Evaluations in Grace Period':periodState==='Closed'?'Evaluations Closed':'Evaluation period');
     if(management){const configure=add(period,'button','Configure','ee-period-configure');configure.type='button';configure.addEventListener('click',()=>{if(!saving){selectedView='configuration';closeEditor();showView();}});}
-    add(period,'p',snapshot.scope==='personal'?'Configuration is not included in the personal snapshot.':snapshot.settings?'Current period: '+snapshot.settings.active_period+' · '+snapshot.settings.evaluation_window:'No evaluation period configured.');
-    add(period,'p','V3.0 evaluations use the configured period and server-authoritative scoring.');
-    add(period,'p','Directory identifiers may be company employee codes or internal CRM UUIDs. Internal UUIDs are not company-issued employee codes.');
+    period.hidden=snapshot.scope==='personal';
+    if(snapshot.scope!=='personal')add(period,'p',snapshot.settings?'Current period: '+snapshot.settings.active_period:'No evaluation period configured.');
     const departments=find('departments');departments.replaceChildren();add(departments,'h2','Department distribution');
     const summary=add(departments,'details','','ee-history');
     add(summary,'summary','Historical departmental performance');
@@ -486,7 +487,7 @@ export function mountEmployeeEvaluation(container,repository){
     if(!orgPanel.hidden){
       add(orgPanel,'h2','Current organizational structure');
       const active=filterEmployees(snapshot),counts=organizationOptions(active);
-      add(orgPanel,'p','Current Teams membership is independent of recorded evaluation departments and supervisor assignments. People may belong to multiple teams.');
+      // The organizational filters remain available without explanatory text.
       const chips=add(orgPanel,'div','','ee-chips');
       for(const item of counts.teams){
         const chip=add(chips,'button',item.label+': '+item.count,'ee-department-chip');chip.type='button';
@@ -505,8 +506,8 @@ export function mountEmployeeEvaluation(container,repository){
     find('period').replaceChildren();find('departments').replaceChildren();find('organization').replaceChildren();find('organization').hidden=true;find('own').replaceChildren();find('notice-list').replaceChildren();find('sync-status').textContent='';
   }
   function showSnapshotStatus(){
-    find('status').textContent=({personal:'Personal view',team:'Supervisor view',management:'Management view'})[snapshot.scope]+' · Legacy records are separate from V3.0 evaluations.'+
-      (snapshot.employees.some(row=>Array.isArray(row.organizationalTeams))?'':' Current Teams membership is unavailable in this evaluation view.');
+    find('status').textContent=({personal:'Personal view',team:'Supervisor view',management:'Management view'})[snapshot.scope]+
+      (snapshot.employees.some(row=>Array.isArray(row.organizationalTeams))?'':' · Teams membership unavailable');
   }
   function noteSynchronization(change){
     if(!change.message)return;
