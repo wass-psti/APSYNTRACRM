@@ -306,7 +306,7 @@ try{
  // must not block Quick or Leadership creation in the same period.
  await page.evaluate(()=>window.fixtureNewCatalog=true);
  await page.getByRole('button',{name:'Refresh'}).click();
- await page.getByLabel('Assessment framework',{exact:true}).selectOption('quick-v3');
+ await page.getByLabel('Filter assessment framework',{exact:true}).selectOption('quick-v3');
  await finance.getByRole('button',{name:'New Quick evaluation',exact:true}).click();
  assert.equal(await editor.getByLabel('Assessment framework').inputValue(),'quick-v3');
  assert.equal(await editor.getByLabel('Assessment framework').isDisabled(),true);
@@ -315,11 +315,11 @@ try{
  const quick=await page.evaluate(()=>window.fixtureEvaluationReadback().find(row=>row.framework_key==='quick-v3'));
  assert.equal(quick.criteria_version,'v3-approved-catalog-3');assert.equal(quick.criteria_snapshot.length,7);assert.equal(quick.overall_score,4);
  assert.equal(await finance.getByRole('button',{name:'New Quick evaluation',exact:true}).count(),0);
- await page.getByLabel('Assessment framework',{exact:true}).selectOption('leadership-v3');
+ await page.getByLabel('Filter assessment framework',{exact:true}).selectOption('leadership-v3');
  await finance.getByRole('button',{name:'New Leadership evaluation',exact:true}).click();
  assert.equal(await editor.getByLabel('Rating (1–5)').count(),15);
  await editor.getByRole('button',{name:'Cancel'}).click();
- await page.getByLabel('Assessment framework',{exact:true}).selectOption('quick-v3');
+ await page.getByLabel('Filter assessment framework',{exact:true}).selectOption('quick-v3');
  const quickRoster=page.waitForEvent('download');
  await page.getByRole('button',{name:'Export selected roster PDF'}).click();
  const quickPdf=await quickRoster;

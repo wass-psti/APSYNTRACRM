@@ -92,11 +92,18 @@ const evaluate = () => {
   };
   const nav = document.querySelector(".nav-ico .sidebar-svg-icon"),
     metricIcon = document.querySelector(".stat-icon .overview-svg-icon");
-  const iconState = [nav, metricIcon].map((svg) => ({
-    outline: getComputedStyle(svg.querySelector(".icon-outline")).display,
-    solid: getComputedStyle(svg.querySelector(".icon-solid")).display,
-    fill: getComputedStyle(svg.querySelector(".icon-solid")).fill,
-  }));
+  const iconState = {
+    sidebar: {
+      name: nav?.dataset.lucideIcon,
+      canonical: nav?.classList.contains("lucide") === true,
+      paths: nav?.children.length || 0,
+    },
+    overview: {
+      outline: getComputedStyle(metricIcon.querySelector(".icon-outline")).display,
+      solid: getComputedStyle(metricIcon.querySelector(".icon-solid")).display,
+      fill: getComputedStyle(metricIcon.querySelector(".icon-solid")).fill,
+    },
+  };
   const metrics = Array.from(
     document.querySelectorAll(".overview-stat-grid .stat-card"),
   ).map((el) => {
@@ -244,17 +251,22 @@ try {
               data.panelBackground === "rgba(0, 0, 0, 0)",
               `${width} redundant essentials outer card remains: ${data.panelBackground}`,
             );
-            for (const icon of data.iconState) {
-              check(
-                icon.solid !== "none" && icon.outline === "none",
-                `${width} filled icon not displayed`,
-              );
-              check(
-                icon.fill === "rgb(255, 255, 255)" ||
-                  icon.fill.startsWith("rgb("),
-                `${width} filled SVG uses no solid paint`,
-              );
-            }
+            check(
+              data.iconState.sidebar.name === "layout-dashboard" &&
+                data.iconState.sidebar.canonical &&
+                data.iconState.sidebar.paths > 0,
+              `${width} sidebar does not use the canonical Lucide renderer`,
+            );
+            check(
+              data.iconState.overview.solid !== "none" &&
+                data.iconState.overview.outline === "none",
+              `${width} filled overview icon not displayed`,
+            );
+            check(
+              data.iconState.overview.fill === "rgb(255, 255, 255)" ||
+                data.iconState.overview.fill.startsWith("rgb("),
+              `${width} filled overview SVG uses no solid paint`,
+            );
             for (const s of data.samples) {
               check(
                 s.contrast >= 4.5,
@@ -274,11 +286,17 @@ try {
                   data.metrics[i].borderRadius === base.metrics[i].borderRadius,
                 `${width} light metric ${i + 1} changed`,
               );
-            for (const icon of data.iconState)
-              check(
-                icon.solid === "none" && icon.outline !== "none",
-                `${width} light mode icon changed`,
-              );
+            check(
+              data.iconState.sidebar.name === "layout-dashboard" &&
+                data.iconState.sidebar.canonical &&
+                data.iconState.sidebar.paths > 0,
+              `${width} light sidebar does not use the canonical Lucide renderer`,
+            );
+            check(
+              data.iconState.overview.solid === "none" &&
+                data.iconState.overview.outline !== "none",
+              `${width} light overview icon changed`,
+            );
             for (let i = 0; i < data.samples.length; i++)
               check(
                 data.samples[i].background === base.samples[i].background,

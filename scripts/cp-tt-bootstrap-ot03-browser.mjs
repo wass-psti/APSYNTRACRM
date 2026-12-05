@@ -14,7 +14,26 @@ window.renderManualDurationForm=access=>{document.getElementById('ot-root').inne
 window.updateDurationPreview=form=>updateTimeTrackerOvertimePreview(form);\nwindow.updateManualDurationPreview=form=>updateTimeTrackerManualOtPreview(form);
 window.__otBrowserReady=true;
 </script></body></html>`;
-const allowedModules=new Set(['time-tracker-overtime.js','time-tracker-duration-format.js','time-tracker-time-format.js']);
+const allowedModules=new Set([
+ '/frontend/time-tracker-overtime.js',
+ '/frontend/time-tracker-duration-format.js',
+ '/frontend/time-tracker-time-format.js',
+ '/frontend/member-avatars.js',
+ '/frontend/profile-avatar.js',
+ '/frontend/board/collaboration/people.js',
+ '/frontend/data.js',
+ '/frontend/session.js',
+ '/frontend/native-application-access.js',
+ '/frontend/config.js',
+ '/frontend/vendor/supabase-auth.js',
+ '/frontend/auth/failure-classification.js',
+ '/frontend/auth/password-policy.js',
+ '/frontend/workspace-identity.js',
+ '/frontend/workspace-application-ownership.js',
+ '/frontend/dda-release.js',
+ '/frontend/employee-evaluation-route.js',
+ '/frontend/board/services/manifest.js'
+]);
 
 export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,admin,hr,board,selfPending,workerPending,durationRequest,hrOwnRequest,bootstrapDurationRequest,bootstrapManualDurationRequest,bootstrapOtherManualDurationRequest,overnightEmployeeRequest,overnightManualRequest,overnightDate,overnightStart,overnightEnd,worker2}){
  let browser;
@@ -24,8 +43,8 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
    if(pathname==='/'){
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(html);return;
    }
-   if(pathname.startsWith('/frontend/')&&allowedModules.has(pathname.split('/').pop())){
-    const file=resolve(repoRoot,'frontend',pathname.split('/').pop());
+   if(allowedModules.has(pathname)){
+    const file=resolve(repoRoot,'.'+pathname);
     res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8'});
     res.end(readFileSync(file));return;
    }

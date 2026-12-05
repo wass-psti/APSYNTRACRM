@@ -16,9 +16,15 @@
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  * Static, decorative SVG only. No remote runtime requests or dynamic SVG input.
  */
-import {LUCIDE_ICON_NAMES,lucideMarkup} from './lucide-icons.js';
+import {lucideMarkup} from './lucide-icons.js?v=cp-crm-icon-01d-20261204';
 
-export const ORDER_INTAKE_ICON_NAMES=LUCIDE_ICON_NAMES;
+export const ORDER_INTAKE_ICON_NAMES=Object.freeze([
+ 'layout-dashboard','clipboard-list','zap','bell','refresh-cw','plus','file-text',
+ 'chevron-right','check','download','wallet','receipt','activity','truck',
+ 'triangle-alert','columns-3','search','archive','pencil','ellipsis-vertical','x',
+ 'arrow-right','filter','sliders-horizontal','square-check','list-checks',
+ 'rotate-ccw','chevron-left','chevrons-down','users'
+]);
 export function oiIcon(name,size=18,menu=false){
  const markup=lucideMarkup(name);
  if(!markup)return '';

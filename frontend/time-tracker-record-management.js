@@ -3,6 +3,7 @@ import {formatTimeTrackerAdminWallDateTime,parseTimeTrackerAdminWallDateTime,for
 /** System Admin attendance record editor. All mutations are delegated to the signed PostgreSQL RPC. */
 import {TT_LOCATIONS,creditedAttendanceMs} from './time-tracker-policy.js';
 import {validTimeTrackerDepartmentName} from './time-tracker-team.js';
+import {memberAvatarContent} from './member-avatars.js';
 
 export const TT_ADMIN_RECORD_LIMIT=100;
 
@@ -175,7 +176,7 @@ const inputField=(label,name,value,{type='text',step=null,min=null,max=null,plac
   (required?' required':'')+'></label>';
 
 // Presentation fields for time-only corrections; legacy combined input remains supported.
-const referenceAvatar=name=>'<span class="tt-admin-record-avatar" aria-hidden="true">'+esc(String(name||'Employee').trim().split(/\s+/).slice(0,2).map(part=>part[0]||'').join('').toUpperCase())+'</span>';
+const referenceAvatar=(name,userId)=>'<span class="tt-admin-record-avatar" aria-hidden="true">'+memberAvatarContent(String(name||'Employee').trim().split(/\s+/).slice(0,2).map(part=>part[0]||'').join('').toUpperCase(),userId)+'</span>';
 function referenceDateFields(label,prefix,timestamp){
  const local=timeTrackerAdminDateTimeLocal(timestamp);
  const formatted=formatTimeTrackerAdminWallDateTime(local);
@@ -211,7 +212,7 @@ export function renderTimeTrackerAdminEditor({editor,directory=[],departments=[]
       '<button type="button" class="tt-admin-close" data-action="tt-log-admin-cancel"'+(busy?' disabled':'')+' aria-label="Close editor">×</button></header>'+
      (error?'<p class="tt-admin-error" role="alert">'+esc(error)+'</p>':'')+
      '<fieldset class="tt-admin-editor-fields"'+(busy?' disabled':'')+'><div class="tt-admin-editor-body">'+
-      '<div class="tt-admin-record-context">'+referenceAvatar(record.ownerName||record.name)+'<div><strong>'+esc(record.ownerName||record.name||'Employee')+'</strong>'+
+      '<div class="tt-admin-record-context">'+referenceAvatar(record.ownerName||record.name,record.ownerId??record.userId)+'<div><strong>'+esc(record.ownerName||record.name||'Employee')+'</strong>'+
        '<small>'+esc((active?'Active clock-in session':'Completed attendance session')+' · '+timeTrackerAdminDateTimeLocal(record.clockIn?.timestamp).slice(0,10))+'</small></div><span class="tt-admin-record-status" data-completed="'+(!active)+'">'+(active?'Active':'Completed')+'</span></div>'+
       (allowLocation?'<section class="tt-admin-field-section"><h4>Work location</h4><div class="tt-admin-grid tt-admin-grid-two">'+
        selectField('Work location','location',TT_LOCATIONS.map(value=>({value,label:value})),record.clockIn?.location||'',{required:false,emptyLabel:TT_LOCATIONS.includes(record.clockIn?.location)?null:'Unspecified'})+
@@ -307,7 +308,7 @@ export function renderTimeTrackerAdminEditor({editor,directory=[],departments=[]
     (error?'<p class="tt-admin-error" role="alert">'+esc(error)+'</p>':'')+
     '<fieldset class="tt-admin-editor-fields"'+(busy?' disabled':'')+'><div class="tt-admin-editor-body">'+
     (bulk?'<aside class="tt-admin-bulk-guidance"><span aria-hidden="true">✦</span><div><strong>'+(editor.recordIds?.length||0)+' records selected</strong><p>Only fields you change will be applied. Leave every other field set to “No change” or blank.</p></div></aside>':
-      '<div class="tt-admin-record-context"><span class="tt-admin-record-avatar" aria-hidden="true">'+esc(recordName.trim().split(/\s+/).slice(0,2).map(part=>part[0]||'').join('').toUpperCase()||'U')+'</span><div><strong>'+esc(recordName)+'</strong><small>'+esc(recordMeta)+'</small></div><span class="tt-admin-record-status">'+(status==='Completed'?'Completed':'Active')+'</span></div>')+
+      '<div class="tt-admin-record-context"><span class="tt-admin-record-avatar" aria-hidden="true">'+memberAvatarContent(recordName.trim().split(/\s+/).slice(0,2).map(part=>part[0]||'').join('').toUpperCase()||'U',record?.ownerId??record?.userId)+'</span><div><strong>'+esc(recordName)+'</strong><small>'+esc(recordMeta)+'</small></div><span class="tt-admin-record-status">'+(status==='Completed'?'Completed':'Active')+'</span></div>')+
     '<section class="tt-admin-field-section"><h4>Employee and attendance</h4><div class="tt-admin-grid tt-admin-grid-two">'+
     `<label class="tt-admin-field"><span>Employee</span><select name="employeeId">${bulk?option('','No change','') :''}${employeeOptions}</select></label>`+
     selectField('Work location','location',locationItems,bulk?'':record?.clockIn?.location||'',{bulk})+
@@ -457,7 +458,7 @@ export function renderTimeTrackerManualClockOut({editor,busy=false,error='',now=
   '<button type="button" class="tt-admin-close" data-action="tt-log-admin-cancel"'+(busy?' disabled':'')+' aria-label="Close editor">×</button></header>'+
   (error?'<p class="tt-admin-error" role="alert">'+esc(error)+'</p>':'')+
   '<fieldset class="tt-admin-editor-fields"'+(busy||alreadyClosed?' disabled':'')+'><div class="tt-admin-editor-body">'+
-  '<div class="tt-admin-record-context">'+referenceAvatar(record.ownerName||record.name)+'<div><strong>'+esc(record.ownerName||record.name||'Selected employee')+'</strong><small>Active attendance · Philippine Time (UTC+08:00)</small></div><span class="tt-admin-record-status" data-completed="'+alreadyClosed+'">'+(alreadyClosed?'Completed':'Active')+'</span></div>'+
+  '<div class="tt-admin-record-context">'+referenceAvatar(record.ownerName||record.name,record.ownerId??record.userId)+'<div><strong>'+esc(record.ownerName||record.name||'Selected employee')+'</strong><small>Active attendance · Philippine Time (UTC+08:00)</small></div><span class="tt-admin-record-status" data-completed="'+alreadyClosed+'">'+(alreadyClosed?'Completed':'Active')+'</span></div>'+
   (alreadyClosed?'<p role="status">This session is already completed. Refresh the Log.</p>':'')+
   '<section class="tt-admin-field-section"><h4>Shift reference</h4><div class="tt-admin-grid tt-admin-grid-two">'+
   '<div><small>Clock-in (recorded)</small><br><strong>'+esc(formatTimeTrackerDateTime(start,{seconds:true}))+'</strong></div>'+

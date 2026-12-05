@@ -27,7 +27,7 @@ const icons = {
 };
 const links = [
   {href:'#/overview', label:'Workspace', icon:'grid'},
-  {href:'#/boards', label:'My boards', icon:'boards'},
+  {href:'#/boards', label:'Boards', icon:'boards'},
   {href:'#/time-tracker', label:'TimeTracker', icon:'clock'},
   {href:'#/settings', label:'Settings', icon:'settings'}
 ];
@@ -48,8 +48,14 @@ drawer.hidden = true;
 drawer.setAttribute('role', 'dialog');
 drawer.setAttribute('aria-modal', 'true');
 drawer.setAttribute('aria-labelledby', 'aps-monday-notifications-title');
-drawer.innerHTML = '<header class="aps-monday-drawer-head"><h2 id="aps-monday-notifications-title">Notifications</h2>' +
+// CP-SHELL-05: header, search and tabs in the current APSYNTRA style. The search
+// filters only items that are really in the drawer (TimeTracker approvals today).
+drawer.innerHTML = '<header class="aps-monday-drawer-head"><div class="aps-notify-head-copy"><h2 id="aps-monday-notifications-title">Notifications</h2>' +
+  '<p>Approvals and alerts that need your attention.</p></div>' +
   '<button type="button" class="aps-monday-close" data-aps-monday-close aria-label="Close notifications">×</button></header>' +
+  '<div class="aps-notify-search" role="search"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>' +
+  '<input type="search" id="aps-notify-search" name="aps-notify-search" data-aps-notify-search data-aps-search-native placeholder="Search notifications…" aria-label="Search notifications" autocomplete="off"/></div>' +
+  '<p class="aps-notify-search-empty" data-aps-notify-search-empty role="status" hidden>No notifications match this search.</p>' +
   '<div class="aps-monday-notification-tabs" role="tablist" aria-label="Notification filters">' +
   '<button type="button" role="tab" data-aps-monday-filter="all" aria-selected="true">All</button>' +
   '<button type="button" role="tab" data-aps-monday-filter="mentioned" aria-selected="false">Mentioned</button>' +
@@ -162,6 +168,27 @@ document.addEventListener('click', (event) => {
   }
 });
 overlay.addEventListener('click', () => closeNotifications());
+function filterNotifications() {
+  const input = drawer.querySelector('[data-aps-notify-search]');
+  const query = (input?.value || '').trim().toLowerCase();
+  let shown = 0, total = 0;
+  for (const item of drawer.querySelectorAll('.aps-monday-notification-body li[data-notify-text]')) {
+    total++;
+    const match = !query || item.dataset.notifyText.includes(query);
+    item.hidden = !match;
+    if (match) shown++;
+  }
+  for (const group of drawer.querySelectorAll('.aps-monday-notification-body .tt-notify-group')) {
+    group.hidden = !group.querySelector('li[data-notify-text]:not([hidden])');
+  }
+  const empty = drawer.querySelector('[data-aps-notify-search-empty]');
+  if (empty) empty.hidden = !(query && total && !shown);
+}
+drawer.addEventListener('input', (event) => {
+  if (event.target.matches?.('[data-aps-notify-search]')) filterNotifications();
+});
+// The approvals list is replaced when it refreshes; keep the active search applied.
+new MutationObserver(filterNotifications).observe(drawer.querySelector('.aps-monday-notification-body'), {childList: true});
 document.addEventListener('keydown', (event) => {
   if (drawer.hidden) return;
   if (event.key === 'Escape') {event.preventDefault();closeNotifications();return;}

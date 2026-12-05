@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {sidebarIcon,animateSidebarSelection,stopSidebarSelection} from '../sidebar-visuals.js';
+import {sidebarIcon,sidebarIconName,animateSidebarSelection,stopSidebarSelection} from '../sidebar-visuals.js';
+import {LUCIDE_ICON_NAMES,lucideMarkup} from '../lucide-icons.js';
 
 const app=readFileSync('frontend/app.js','utf8');
 const css=readFileSync('frontend/sidebar-experience.css','utf8');
@@ -14,7 +15,7 @@ test('signed sidebar preserves the required route vocabulary and active semantic
  assert.match(sidebar,/class="sidebar aps-sidebar" aria-label="Workspace sidebar"/);
  assert.match(sidebar,/' aria-current="page"'/);
  assert.match(sidebar,/sidebarNav\('#\/overview','Overview','overview'/);
- assert.match(sidebar,/sidebarNav\('#\/boards','My boards','boards'/);
+ assert.match(sidebar,/sidebarNav\('#\/boards','Boards','boards'/);
  assert.match(sidebar,/sidebarNav\('#\/foundation','12-board foundation','foundation'/);
  assert.match(sidebar,/sidebarNav\('#\/security','Access acceptance','security'/);
  assert.match(sidebar,/sidebarNav\('#\/settings','Settings','settings'/);
@@ -24,7 +25,7 @@ test('signed sidebar preserves the required route vocabulary and active semantic
  assert.match(sidebar,/state\.roleVerified===true/);
  assert.match(sidebar,/\(state\.adminVerified===true\?'/);
  assert.match(sidebar,/aria-label="Primary"/);
- assert.match(sidebar,/aria-label="Boards"/);
+ assert.match(sidebar,/aria-label="Recent boards"/);
 });
 test('workspace and recent board lists use existing authorized state only',()=>{
  assert.match(sidebar,/renderWorkspaceSwitcher\(\{id:state\.context\?\.workspace_id,name:workspaceName\(\)\}\)/);
@@ -47,14 +48,17 @@ test('brand uses approved image and retains the signed shell controls',()=>{
  assert.match(app,/stopSidebarSelection\(\)/);
  assert.match(app,/state\.context\?\.profile\?\.platform_role/);
 });
-test('constant SVG icon set excludes user-controlled markup and interactive handlers',()=>{
+test('constant Lucide icon set excludes user-controlled markup and interactive handlers',()=>{
  for(const name of ['overview','boards','tradelink','foundation','security','roles',
   'users','settings','acceptance','recent','logout']){
   const icon=sidebarIcon(name);
-  assert.match(icon,/^<svg class="sidebar-svg-icon"/);
-  assert.match(icon,/aria-hidden="true"/);
-  assert.match(icon,/<\/svg>$/);
-  assert.doesNotMatch(icon,/\son\w+=|\sstyle=|<script/);
+  const canonical=sidebarIconName(name);
+  assert.ok(LUCIDE_ICON_NAMES.includes(canonical),name);
+  assert.match(icon,/^<svg class="sidebar-svg-icon lucide lucide-/);
+  assert.match(icon,new RegExp('data-lucide-icon="'+canonical+'"'));
+  assert.match(icon,/aria-hidden="true" focusable="false"/);
+  assert.ok(icon.endsWith(lucideMarkup(canonical)+'</svg>'),name);
+  assert.doesNotMatch(icon,/class="icon-outline"|class="icon-solid"|\son\w+=|\sstyle=|<script/);
  }
  assert.equal(sidebarIcon('unknown'),sidebarIcon('boards'));
 });

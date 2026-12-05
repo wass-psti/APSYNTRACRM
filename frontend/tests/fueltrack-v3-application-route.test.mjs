@@ -66,7 +66,8 @@ test('FuelTrack host mounts its native renderer and adapter through the existing
 
 test('FuelTrack has a dedicated sidebar icon instead of a generic board fallback', () => {
   const icon = sidebarIcon('fueltrack');
-  assert.match(icon, /class=\"sidebar-svg-icon\"/);
-  assert.match(icon, /M5 21V5/);
+  assert.match(icon, /class=\"sidebar-svg-icon lucide lucide-fuel\"/);
+  assert.match(icon, /data-lucide-icon=\"fuel\"/);
+  assert.match(icon, /x1=\"3\" x2=\"15\" y1=\"22\" y2=\"22\"/);
   assert.notEqual(icon, sidebarIcon('boards'));
 });
