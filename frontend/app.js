@@ -1387,7 +1387,7 @@ function sidebar(){
   '<div class="side-section sidebar-nav-section">Account</div>'+
   sidebarNav('#/settings','Settings','settings',active('settings'))+
   (engineeringUi?sidebarNav('#/acceptance','Pages acceptance','acceptance',active('acceptance')):'');
- return `<aside class="sidebar aps-sidebar" aria-label="Workspace sidebar" data-app-order-scope="${e(appOrderScope())}" data-app-order="${e(JSON.stringify(state.appOrder?.workspaceId===state.context?.workspace_id?state.appOrder.order:[]))}" data-app-order-editable="${state.appOrder?.workspaceId===state.context?.workspace_id&&state.appOrder.canEdit===true?'true':'false'}">
+ return `<aside class="sidebar aps-sidebar" aria-label="Workspace sidebar" data-app-order-scope="${e(appOrderScope())}" data-board-nav-scope="${e(appOrderScope())}" data-app-order="${e(JSON.stringify(state.appOrder?.workspaceId===state.context?.workspace_id?state.appOrder.order:[]))}" data-app-order-editable="${state.appOrder?.workspaceId===state.context?.workspace_id&&state.appOrder.canEdit===true?'true':'false'}">
   <div class="sidebar-brand-wrap">
    <a href="#/overview" class="brand" aria-label="APSYNTRA CRM — Go to overview" title="Go to overview">
     <img class="brand-mark" src="./frontend/apsyntra-logo.webp" alt="" width="37" height="37" decoding="async"/>
