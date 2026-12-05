@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Board navigation sections isolated acceptance</title>
+  <link rel="stylesheet" href="/frontend/board-navigation-sections.css">
+  <style>
+    body{margin:0;font:14px system-ui;background:#f5f6fa}
+    #app{width:320px}
+    .shell{display:grid;grid-template-columns:260px 1fr}
+    .aps-sidebar{width:260px;background:#fff;min-height:100vh;padding:12px;box-sizing:border-box}
+    .sidebar-recent-list{display:grid;gap:3px}
+    .nav-link{display:flex;align-items:center;min-height:38px;padding:6px 8px;color:#27334c;text-decoration:none}
+    .sidebar-board-icon{width:24px;height:24px}
+    .nav-label{flex:1;min-width:0}
+    .sidebar-empty-recent{padding:10px}
+  </style>
+</head>
+<body>
+<div id="app">
+  <div class="shell">
+    <aside class="aps-sidebar" data-board-nav-scope="">
+      <nav class="nav-list sidebar-recent-list" aria-label="Boards">
+        <a class="nav-link sidebar-recent-link" href="#/boards/33333333-3333-4333-8333-333333333333" aria-label="Alpha board">
+          <span class="sidebar-board-icon">A</span><span class="nav-label">Alpha board</span>
+        </a>
+        <a class="nav-link sidebar-recent-link" href="#/boards/44444444-4444-4444-8444-444444444444" aria-label="Beta board">
+          <span class="sidebar-board-icon">B</span><span class="nav-label">Beta board</span>
+        </a>
+        <a class="nav-link sidebar-recent-link" href="#/boards/55555555-5555-4555-8555-555555555555" aria-label="Gamma board">
+          <span class="sidebar-board-icon">G</span><span class="nav-label">Gamma board</span>
+        </a>
+      </nav>
+    </aside>
+  </div>
+</div>
+<script type="module">
+  import {mountBoardNavigationSections} from '/frontend/board-navigation-sections.js';
+  const params = new URLSearchParams(location.search);
+  const scope = params.get('scope') || '11111111-1111-4111-8111-111111111111:22222222-2222-4222-8222-222222222222';
+  document.querySelector('.aps-sidebar').dataset.boardNavScope = scope;
+  window.boardNav = mountBoardNavigationSections(document.querySelector('#app'));
+  window.boardNavReady = window.boardNav.ready();
+</script>
+</body>
+</html>

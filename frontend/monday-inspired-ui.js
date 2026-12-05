@@ -4,6 +4,7 @@
  * Never renders fabricated notifications or activity records.
  */
 import {mountSidebarTools,mountAccountMenu,mountDashboardSearch} from './shell-navigation.js?v=cp-crm-icon-01c-20261204';
+import {mountBoardNavigationSections} from './board-navigation-sections.js?v=cp-crm-board-nav-01a-20261205';
 const app = document.getElementById('app');
 const THEME_KEY = 'apsyntra.monday-ui-theme';
 const allowedThemes = new Set(['dark', 'light']);
@@ -261,5 +262,6 @@ if (app) {
 
 /* CP-SHELL-01: sidebar app search + ordering, and the account menu. */
 mountSidebarTools(app);
+mountBoardNavigationSections(app);
 mountAccountMenu(app, {getTheme: () => theme, setTheme});
 mountDashboardSearch(app);

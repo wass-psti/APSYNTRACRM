@@ -1,0 +1,58 @@
+name: CP-CRM Board Navigation Sections Acceptance
+on:
+  pull_request:
+    paths:
+      - 'frontend/board-navigation-sections.js'
+      - 'frontend/board-navigation-sections.css'
+      - 'frontend/app.js'
+      - 'frontend/monday-inspired-ui.js'
+      - 'frontend/tests/board-navigation-sections.test.mjs'
+      - 'frontend/tests/fixtures/board-navigation-sections.html'
+      - 'scripts/board-navigation-sections-browser.mjs'
+      - 'scripts/priority5-style-manifest.mjs'
+      - 'frontend/apsyntra-styles.bundle.css'
+      - 'index.html'
+      - '.github/workflows/board-navigation-sections.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/board-navigation-sections.js'
+      - 'frontend/board-navigation-sections.css'
+      - 'frontend/app.js'
+      - 'frontend/monday-inspired-ui.js'
+      - 'frontend/tests/board-navigation-sections.test.mjs'
+      - 'frontend/tests/fixtures/board-navigation-sections.html'
+      - 'scripts/board-navigation-sections-browser.mjs'
+      - 'scripts/priority5-style-manifest.mjs'
+      - 'frontend/apsyntra-styles.bundle.css'
+      - 'index.html'
+      - '.github/workflows/board-navigation-sections.yml'
+permissions:
+  contents: read
+jobs:
+  board-navigation:
+    name: Board navigation model, IndexedDB and desktop/mobile Chromium acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install pinned Chromium runtime
+        run: npx playwright install --with-deps chromium
+      - name: Verify navigation model, persistence bounds and non-authority contract
+        run: node --test frontend/tests/board-navigation-sections.test.mjs
+      - name: Verify module and browser acceptance syntax
+        run: |
+          node --check frontend/board-navigation-sections.js
+          node --check scripts/board-navigation-sections-browser.mjs
+      - name: Verify generated CSS bundle is deterministic
+        run: node scripts/build-priority5-styles.mjs --check
+      - name: Verify actual desktop/mobile interactions and IndexedDB persistence
+        run: node scripts/board-navigation-sections-browser.mjs
