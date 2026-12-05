@@ -44,6 +44,40 @@ const fmt=x=>validDay(x)?new Intl.DateTimeFormat('en-US',{
 const minutesLabel=minutes=>Number.isInteger(minutes)&&minutes>=0?
  (Math.floor(minutes/60)?Math.floor(minutes/60)+'h':'')+
  (minutes%60?' '+minutes%60+'m':minutes===0?'0h':''):'—';
+/** Advisory only: use the signed snapshot, never infer actual time overlap or payable credit. */
+export function timeTrackerOtExistingSummary(requests,ownerId,date){
+ if(!Array.isArray(requests)||!ownerId||!validDay(date))return '';
+ const active=requests.filter(r=>r&&r.ownerId===ownerId&&r.date===date&&
+  (r.status==='Submitted'||r.status==='Approved'));
+ if(!active.length)return '';
+ const describe=(status,label)=>{
+  const matches=active.filter(r=>r.status===status);
+  const known=matches.filter(r=>validTimeTrackerOtMinutes(r.durationMinutes));
+  const total=known.reduce((sum,r)=>sum+r.durationMinutes,0);
+  return label+': '+matches.length+' request(s), '+minutesLabel(total).trim()+
+   (known.length!==matches.length?' plus unavailable durations':'');
+ };
+ return 'Existing overtime in loaded records. '+describe('Approved','Approved')+
+  '; '+describe('Submitted','Pending')+
+  '. Review existing entries before submitting additional overtime or correcting a request. '+
+  'These totals do not establish non-overlap or attendance credit.';
+}
+function existingOtNotice(requests,ownerId,date){
+ const summary=timeTrackerOtExistingSummary(requests,ownerId,date);
+ return '<p class="tt-ot-gate" data-tt-ot-existing-summary role="status"'+
+  (summary?'':' hidden')+'>'+esc(summary)+'</p>';
+}
+function syncExistingOtNotice(form,requests,ownerId,date){
+ const notice=form.querySelector('[data-tt-ot-existing-summary]');
+ if(!notice||!Array.isArray(requests))return;
+ const summary=timeTrackerOtExistingSummary(requests,ownerId,date);
+ notice.textContent=summary;
+ notice.hidden=!summary;
+}
+function manualOtOwnerId(employeeId){
+ return employeeId?(employeeId.startsWith('ojt:')?employeeId:'cloud:'+employeeId):'';
+}
+
 export function timeTrackerOtWeek(offset=0,at=new Date()){
  if(!Number.isInteger(offset)||Math.abs(offset)>TT_OT_MAX_WEEK_OFFSET)throw Error('Invalid OT week');
  const today=phtDay(at);
@@ -329,7 +363,7 @@ function syncDurationValidity(form,prefix){
  }
  return minutes;
 }
-export function updateTimeTrackerOvertimePreview(form){
+export function updateTimeTrackerOvertimePreview(form,requests,ownerId){
  if(!form||form.id!=='tt-ot-form')return false;
  const minutes=syncDurationValidity(form,'tt-ot-duration');
  const duration=form.querySelector('[data-tt-ot-duration-value]');
@@ -353,9 +387,10 @@ export function updateTimeTrackerOvertimePreview(form){
  const count=form.querySelector('[data-tt-ot-reason-count]');
  if(count)count.textContent=reason.length+' / 500';
  updatePlacementPreview(form,minutes,false);
+ syncExistingOtNotice(form,requests,ownerId,form.querySelector('#tt-ot-date')?.value);
  return true;
 }
-function requestForm({date='',reason='',durationMinutes=null,recordId='',placementTime=''}={},now=new Date(),otContractActive=false,busy=false,durationMode=false,internSessions=null){
+function requestForm({date='',reason='',durationMinutes=null,recordId='',placementTime=''}={},now=new Date(),otContractActive=false,busy=false,durationMode=false,internSessions=null,requests=[],ownerId=''){
  const selectedDate=date||phtDay(now);
  const amount=validTimeTrackerOtMinutes(durationMinutes)?durationMinutes:null;
  const filing=timeTrackerOtFilingAvailability({otContractActive,durationOtContractActive:durationMode},busy);
@@ -387,7 +422,7 @@ function requestForm({date='',reason='',durationMinutes=null,recordId='',placeme
       '<div class="tt-ot-duration-foot"><small>Exact minutes · 8-hour maximum</small><small data-tt-ot-duration-message aria-live="polite">'+
        esc(amount===null?TT_OT_DURATION_MESSAGE:timeTrackerOtDurationLabel(TT_OT_MAX_REQUEST_MINUTES-amount)+' remaining within the 8-hour maximum.')+
        '</small></div></div></section>'+
-    (Array.isArray(internSessions)?'':placementControl('tt-ot-placement',placementTime,amount,busy,false))+
+    (Array.isArray(internSessions)?'':existingOtNotice(requests,ownerId,selectedDate)+placementControl('tt-ot-placement',placementTime,amount,busy,false))+
     '<label class="tt-ot-reason" for="tt-ot-reason"><span>Reason for overtime</span>'+
      '<textarea id="tt-ot-reason" name="reason" maxlength="500" rows="3" required'+(busy?' disabled':'')+' placeholder="Briefly explain the work that needs to be completed…" aria-describedby="tt-ot-reason-help tt-ot-reason-count">'+esc(reason)+'</textarea>'+
      '<span class="tt-ot-reason-meta"><small id="tt-ot-reason-help">Provide at least 10 characters, up to 500.</small>'+
@@ -399,7 +434,7 @@ function requestForm({date='',reason='',durationMinutes=null,recordId='',placeme
     '<button type="submit"'+(disabled?' disabled':'')+'>'+(busy?'Submitting…':'File Overtime')+'</button></footer></form>'+
   '</section></div>';
 }
-function manualRequestForm({employeeId='',date='',durationMinutes=null,reason='',placementTime=''}={},access={},now=new Date(),busy=false){
+function manualRequestForm({employeeId='',date='',durationMinutes=null,reason='',placementTime=''}={},access={},now=new Date(),busy=false,requests=[]){
  const directory=Array.isArray(access.overviewDirectory)?access.overviewDirectory:[];
  const canManage=access.manualOtManager===true;
  if(!canManage)return '';
@@ -417,6 +452,7 @@ function manualRequestForm({employeeId='',date='',durationMinutes=null,reason=''
   '<label>Overtime date<input id="tt-ot-manual-date" type="date" required max="'+esc(maxDate)+'" value="'+esc(date)+'"'+(busy?' disabled':'')+'><small>Any past Philippine work date, today, or up to 7 days ahead.</small></label>'+
   '<div class="tt-ot-duration-field"><span>Requested overtime</span>'+durationInputs('tt-ot-manual-duration',amount,busy)+'</div>'+
   '<div class="tt-ot-reference-duration"><span>Total overtime</span><strong data-tt-ot-manual-duration aria-live="polite">'+esc(amount===null?'—':minutesLabel(amount).trim())+'</strong></div>'+
+  existingOtNotice(requests,manualOtOwnerId(employeeId),date)+
   placementControl('tt-ot-manual-placement',placementTime,amount,busy,true)+
   '<label>Reason<textarea id="tt-ot-manual-reason" maxlength="500" rows="3" required'+(busy?' disabled':'')+'>'+esc(reason)+'</textarea></label>'+
   '<div class="tt-ot-reason-chips">'+['Client support','Month-end reporting','Maintenance work'].map(v=>'<button type="button" data-action="tt-ot-reason" data-reason="'+esc(v)+'"'+(busy?' disabled':'')+'>'+esc(v)+'</button>').join('')+'</div>'+
@@ -425,13 +461,17 @@ function manualRequestForm({employeeId='',date='',durationMinutes=null,reason=''
    (!busy&&!enabled?'<button type="button" data-action="tt-refresh">Refresh overtime</button>':'')+'</div>'+
   '<footer class="tt-ot-modal-footer"><button type="button" data-action="tt-ot-close"'+(busy?' disabled':'')+'>Cancel</button><button type="submit"'+(enabled?'':' disabled')+'>File Overtime</button></footer></form></section></div>';
 }
-export function updateTimeTrackerManualOtPreview(form){
+export function updateTimeTrackerManualOtPreview(form,requests){
  if(!form||!['tt-ot-manual-form','tt-ot-edit-form'].includes(form.id))return false;
  const prefix=form.id==='tt-ot-edit-form'?'tt-ot-edit-duration':'tt-ot-manual-duration';
  const minutes=syncDurationValidity(form,prefix);
  const label=form.querySelector('[data-tt-ot-manual-duration]');
  if(label)label.textContent=minutes===null?'—':minutesLabel(minutes).trim();
- if(form.id==='tt-ot-manual-form')updatePlacementPreview(form,minutes,true);
+ if(form.id==='tt-ot-manual-form'){
+  updatePlacementPreview(form,minutes,true);
+  syncExistingOtNotice(form,requests,manualOtOwnerId(form.querySelector('#tt-ot-manual-employee')?.value),
+   form.querySelector('#tt-ot-manual-date')?.value);
+ }
  return true;
 }
 /** Edit reason and exact duration of an existing request. */
@@ -488,5 +528,5 @@ export function renderTimeTrackerOvertime({
  (m.submitted+m.approved+m.rejected===0?'<strong>No overtime this week</strong><p>Overtime requests for this week will appear here.</p><button type="button" class="tt-ot-reference-primary" data-action="'+(canManage?'tt-ot-manual-open':'tt-ot-open')+'"'+disabled(canManage?manualFiling:filing)+'>+ File Overtime</button>':'<strong>No matching requests</strong><p>Try a different week, search or status.</p>')+'</div>'+
  '<footer class="tt-ot-reference-footer"><span class="tt-ot-reference-workflow">'+(access.otContractActive===true?'Workflow verified':'Read-only workflow')+'</span><strong>'+m.visible.length+' of '+m.statusRows.length+' total</strong></footer></section>'+
  (modalOpen==='edit'?editRequestForm(projectTimeTrackerOtRows(requests).find(r=>r.id===form.requestId&&r.canEditRequest),form,busy):
-  modalOpen==='manual'?manualRequestForm(form,access,now,busy):modalOpen?requestForm(form,now,access.otContractActive===true,busy,access.durationOtContractActive===true,access.internSessions):'')+'</section>';
+  modalOpen==='manual'?manualRequestForm(form,access,now,busy,requests):modalOpen?requestForm(form,now,access.otContractActive===true,busy,access.durationOtContractActive===true,access.internSessions,requests,access.userId?'cloud:'+access.userId:''):'')+'</section>';
 }

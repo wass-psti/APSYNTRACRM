@@ -5,7 +5,7 @@ import {timeTrackerOtWeek,timeTrackerOtWeekOffsetForDate,overtimeDurationMinutes
  validateOvertimeDraft,validateDurationOvertimeDraft,validateManualOvertimeDraft,
  validateManualDurationOvertimeDraft,validatePlacedEmployeeOvertimeDraft,validatePlacedManualOvertimeDraft,timeTrackerOtPlacement,timeTrackerOtMetrics,
  renderTimeTrackerOvertime,timeTrackerOtDurationLabel,updateTimeTrackerOvertimePreview,
- updateTimeTrackerManualOtPreview,TT_OT_WRITES_ACCEPTED}
+ updateTimeTrackerManualOtPreview,timeTrackerOtExistingSummary,TT_OT_WRITES_ACCEPTED}
  from '../time-tracker-overtime.js';
 import {TimeTrackerNativeClient} from '../time-tracker-native.js';
 
@@ -447,7 +447,7 @@ test('employee OT modal wiring captures edits, preserves retry drafts and manage
  assert.match(app,/state\.ttOtDraft=\{\s*date:overtimeForm\.querySelector\('#tt-ot-date'\)/);
  assert.doesNotMatch(app,/start:overtimeForm\.querySelector\('#tt-ot-start'\)|end:overtimeForm\.querySelector\('#tt-ot-end'\)/);
  assert.match(app,/timeTrackerOtFormMinutes\(overtimeForm,'tt-ot-duration'\)/);
- assert.match(app,/updateTimeTrackerOvertimePreview\(overtimeForm\)/);
+ assert.match(app,/updateTimeTrackerOvertimePreview\(overtimeForm,state\.ttAttendance\?\.otRequests/);
  assert.match(app,/state\.ttOtDraft=\{\.\.\.draft\};\s*state\.ttBusy=true;render\(\)/);
  assert.match(app,/\.catch\(notice\)\.finally\(\(\)=>\{\s*state\.ttBusy=false;render\(\)/);
  assert.match(app,/if\(state\.ttOtModalOpen\)root\.querySelector\('#tt-ot-date'\)/);
@@ -831,4 +831,46 @@ test('explicit placement uses existing signed interval RPCs and validates return
  assert.deepEqual(args,{p_board_id:board,p_owner_id:worker,p_date:manualDate,p_reason:reason,p_start_time:'22:00',p_end_time:'00:00'});
  const badClient=setup({role:'Employee',snapshot:base,rpcHandlers:{timetracker_ot_submit_interval:()=>({...makeReceipt(today,false),intervalEndAt:'2020-01-01T00:00:00Z'})}});
  await assert.rejects(()=>badClient.submitOvertime(board,{date:today,durationMinutes,placementTime,reason}),/receipt is not verified/);
+});
+
+test('existing OT advisory counts only active rows for the selected owner and date',()=>{
+ const date='2026-11-02',ownerId='cloud:'+worker;
+ const authorized=[
+  {id:'a',ownerId,date,status:'Approved',durationMinutes:390},
+  {id:'b',ownerId,date,status:'Submitted',durationMinutes:425},
+  {id:'c',ownerId,date,status:'Rejected',durationMinutes:120},
+  {id:'d',ownerId:'cloud:'+admin,date,status:'Approved',durationMinutes:300},
+  {id:'e',ownerId,date:'2026-11-03',status:'Approved',durationMinutes:300}
+ ];
+ const text=timeTrackerOtExistingSummary(authorized,ownerId,date);
+ assert.match(text,/Approved: 1 request\(s\), 6h 30m/);
+ assert.match(text,/Pending: 1 request\(s\), 7h 5m/);
+ assert.match(text,/do not establish non-overlap or attendance credit/);
+ assert.equal(timeTrackerOtExistingSummary(authorized,ownerId,'2026-11-04'),'');
+ assert.equal(timeTrackerOtExistingSummary(authorized,'',date),'');
+ assert.equal(timeTrackerOtExistingSummary(undefined,ownerId,date),'');
+ assert.match(timeTrackerOtExistingSummary([...authorized,{id:'f',ownerId,date,status:'Approved',durationMinutes:null}],ownerId,date),/unavailable durations/);
+ const html=renderTimeTrackerOvertime({requests:authorized,access:{
+  userId:worker,manualOtManager:true,otContractActive:true,durationOtContractActive:true,
+  overviewDirectory:[{id:worker,status:'active',display_name:'Worker One'}]
+ },modalOpen:'manual',form:{employeeId:worker,date,durationMinutes:425},now});
+ assert.match(html,/data-tt-ot-existing-summary role="status">Existing overtime in loaded records/);
+ assert.match(html,/Pending: 1 request\(s\), 7h 5m/);
+});
+test('manual overtime advisory refreshes when employee or date changes',()=>{
+ const control=value=>({value,textContent:'',hidden:false,setCustomValidity(){},setAttribute(){},removeAttribute(){}});
+ const nodes={
+  '#tt-ot-manual-employee':control(worker),'#tt-ot-manual-date':control('2026-11-02'),
+  '#tt-ot-manual-duration-hours':control('7'),'#tt-ot-manual-duration-minutes':control('5'),
+  '[data-tt-ot-existing-summary]':control('')
+ };
+ const form={id:'tt-ot-manual-form',querySelector:selector=>nodes[selector]||null};
+ const authorized=[{ownerId:'cloud:'+worker,date:'2026-11-02',status:'Approved',durationMinutes:390}];
+ updateTimeTrackerManualOtPreview(form,authorized);
+ assert.match(nodes['[data-tt-ot-existing-summary]'].textContent,/6h 30m/);
+ assert.equal(nodes['[data-tt-ot-existing-summary]'].hidden,false);
+ nodes['#tt-ot-manual-date'].value='2026-11-03';
+ updateTimeTrackerManualOtPreview(form,authorized);
+ assert.equal(nodes['[data-tt-ot-existing-summary]'].textContent,'');
+ assert.equal(nodes['[data-tt-ot-existing-summary]'].hidden,true);
 });

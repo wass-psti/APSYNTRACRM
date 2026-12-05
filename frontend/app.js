@@ -16288,7 +16288,7 @@ root.addEventListener('input',event=>{
    reason:manualOvertimeForm.querySelector('#tt-ot-manual-reason')?.value||'',
    ...(manualOvertimeForm.querySelector('#tt-ot-manual-placement')?.value?.trim()?{placementTime:manualOvertimeForm.querySelector('#tt-ot-manual-placement').value}:{})
   };
-  updateTimeTrackerManualOtPreview(manualOvertimeForm);return;
+  updateTimeTrackerManualOtPreview(manualOvertimeForm,state.ttAttendance?.otRequests);return;
  }
  const editOvertimeForm=event.target.closest?.('#tt-ot-edit-form');
  if(editOvertimeForm&&state.ttOtModalOpen==='edit'&&!state.ttBusy){
@@ -16307,7 +16307,8 @@ root.addEventListener('input',event=>{
    reason:overtimeForm.querySelector('#tt-ot-reason')?.value||'',
    ...(overtimeForm.querySelector('#tt-ot-placement')?.value?.trim()?{placementTime:overtimeForm.querySelector('#tt-ot-placement').value}:{})
   };
-  updateTimeTrackerOvertimePreview(overtimeForm);
+  updateTimeTrackerOvertimePreview(overtimeForm,state.ttAttendance?.otRequests,
+    state.ttAttendance?.access?.userId?'cloud:'+state.ttAttendance.access.userId:'');
   return;
  }
  if(preserveManualClockOutDraft(event)||preserveManualAttendanceDraft(event))return;
