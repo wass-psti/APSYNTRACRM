@@ -4,6 +4,8 @@ CREATE TABLE public.profiles(id uuid PRIMARY KEY,status text);
 CREATE TABLE private.tt_employee_departments(workspace_id uuid,user_id uuid,department text,PRIMARY KEY(workspace_id,user_id));
 CREATE TABLE private.apsyntra_org_teams(workspace_id uuid,id uuid,name text,PRIMARY KEY(workspace_id,id));
 CREATE TABLE private.apsyntra_org_team_members(workspace_id uuid,team_id uuid,user_id uuid,PRIMARY KEY(workspace_id,team_id,user_id));
+REVOKE ALL ON FUNCTION public.employee_evaluation_management_snapshot() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.employee_evaluation_my_snapshot() FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.employee_evaluation_management_snapshot() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.employee_evaluation_my_snapshot() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.employee_evaluation_review_transition(uuid,text,text,bigint) TO authenticated;
