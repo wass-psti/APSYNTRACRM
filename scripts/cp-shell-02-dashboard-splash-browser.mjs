@@ -39,7 +39,7 @@ const renderCard=new Function('boardCardActionState','BOARD_CARD_LIFECYCLE_ENABL
  board=>board.description||'Track your team’s work and updates.',()=> 'Nov 29, 2026',
  {showTrash:false,boardLifecycleBusy:false},new Set(),boardIcon);
 const catalogueCards=boards.slice(0,8).map(renderCard).join('');
-const boardResultsMarkup=new Function('boards','e','boardIcon',boardResults+';return dashboardBoardResults(boards);')(boards,esc,boardIcon);
+const boardResultsMarkup=new Function('boards','e','boardIcon','overviewIcon',boardResults+';return dashboardBoardResults(boards);')(boards,esc,boardIcon,overviewIcon);
 const sidebarMarkup=new Function('state','showEngineeringDiagnostics','location','isStandaloneApplicationBoard',
  'currentSidebarNavigation','navigationApplications','sidebarNav','renderWorkspaceSwitcher',
  'workspaceRelationLabel','workspaceName','appOrderScope','e','sidebarIcon','boardIcon',
