@@ -120,6 +120,7 @@ function installOneDetails(details) {
 
   return {
     details,
+    panel,
     destroy() {
       if (disposed) return;
       disposed = true;
@@ -168,9 +169,10 @@ export function installForegroundDetailsMenus(root, {
       if (record.type === 'childList') record.addedNodes.forEach(scan);
     }
     for (const [details, controller] of controllers) {
-      if (!details.isConnected) {
+      if (!details.isConnected || !controller.panel.isConnected) {
         controller.destroy();
         controllers.delete(details);
+        if (details.isConnected) attach(details);
       }
     }
   });
