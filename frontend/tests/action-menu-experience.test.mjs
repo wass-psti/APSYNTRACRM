@@ -105,7 +105,9 @@ test('WAI-ARIA button/menu/menuitem semantics and keyboard support are implement
  assert.match(source,/event\.preventDefault\(\);/);
  assert.match(source,/close\(true\)/);
  assert.match(source,/queueMicrotask\(/);
- assert.match(source,/doc\.addEventListener\('focusin',outsideFocus,true\)/);
+ assert.match(source,/registerDropdownTrigger\(trigger\)/);
+ assert.match(source,/registerOpenDropdown\(trigger,menu/);
+ assert.doesNotMatch(source,/let running=true,opened=null/);
  assert.doesNotMatch(source,/details\.addEventListener\('focusout'/);
  assert.match(source,/details\.addEventListener\('toggle'/);
  assert.match(source,/details\.open=false/);
@@ -170,9 +172,11 @@ test('lifecycle uses one observer and no recurring timers or telemetry',()=>{
  assert.match(source,/new MutationObserver\(/);
  assert.match(source,/observer\.disconnect\(\)/);
  assert.match(source,/new AbortController\(/);
- assert.match(source,/doc\.addEventListener\('pointerdown',outside,true\)/);
- assert.match(source,/doc\.removeEventListener\('pointerdown',outside,true\)/);
- assert.match(source,/doc\.removeEventListener\('focusin',outsideFocus,true\)/);
+ assert.doesNotMatch(source,/doc\.addEventListener\('(pointerdown|focusin)'/);
+ assert.match(source,/registerOpenDropdown/);
+ assert.match(source,/columnButtons\.set\(button,registerDropdownTrigger\(button\)\)/);
+ assert.doesNotMatch(app,/closeBoardCardMenus\(active\)/);
+ assert.doesNotMatch(app,/if\(event\.target\.open\)closeBoardCardMenus/);
  assert.match(source,/controller\.destroy\(\)/);
  assert.match(source,/stopPosition\?\.\(\)/);
  assert.match(source,/prefers-reduced-motion: reduce/);
