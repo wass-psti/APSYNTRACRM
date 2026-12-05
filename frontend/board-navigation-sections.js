@@ -432,7 +432,7 @@ function sectionMarkup(section, count) {
           '<button type="button" data-board-nav-action="rename" data-section-id="' + id + '">' +
             icon('pencil') + '<span>Rename</span></button>' +
           '<label class="board-nav-color-label">Color' +
-            '<input type="color" data-board-nav-color data-section-id="' + id + '" value="' +
+            '<input id="board-nav-color-' + id + '" type="color" data-board-nav-color data-section-id="' + id + '" value="' +
               escapeHtml(section.color) + '" aria-label="Choose color for ' + name + '">' +
           '</label>' +
           '<button type="button" class="board-nav-delete" data-board-nav-action="delete" ' +
@@ -440,7 +440,7 @@ function sectionMarkup(section, count) {
         '</div></details>' +
     '</div>' +
     '<form class="board-nav-rename-form" data-board-nav-rename-form data-section-id="' + id + '" hidden>' +
-      '<input type="text" maxlength="60" required value="' + name + '" aria-label="New section name">' +
+      '<input id="board-nav-rename-name-' + id + '" type="text" maxlength="60" required value="' + name + '" aria-label="New section name">' +
       '<button type="submit" aria-label="Save section name">' + icon('check') + '</button>' +
       '<button type="button" data-board-nav-action="cancel-rename" data-section-id="' + id +
         '" aria-label="Cancel rename">' + icon('x') + '</button>' +
@@ -464,7 +464,7 @@ function renderMarkup(state, linkMap) {
     '<button type="button" data-board-nav-action="create">' + icon('plus') +
       '<span>New section</span></button></div>' +
     '<form class="board-nav-create-form" data-board-nav-create-form hidden>' +
-      '<input type="text" maxlength="60" required placeholder="Section name" ' +
+      '<input id="board-nav-create-name" type="text" maxlength="60" required placeholder="Section name" ' +
         'aria-label="New section name">' +
       '<button type="submit" aria-label="Create section">' + icon('check') + '</button>' +
       '<button type="button" data-board-nav-action="cancel-create" aria-label="Cancel">' +

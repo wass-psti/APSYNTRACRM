@@ -137,7 +137,7 @@ test('module is local presentation state and does not introduce model training o
 });
 
 test('responsive styles include touch handles, focus visibility and reduced motion', () => {
-  const css = readFileSync('frontend/board-navigation-sections.css', 'utf8');
+  const css = readFileSync('frontend/monday-inspired-ui.css', 'utf8');
   assert.match(css, /touch-action:none/);
   assert.match(css, /:focus-visible/);
   assert.match(css, /@media\(max-width:810px\)/);

@@ -12,7 +12,7 @@ const allowed=new Set([
  '/frontend/tests/fixtures/board-navigation-sections.html',
  '/frontend/board-navigation-sections.js',
  '/frontend/lucide-icons.js',
- '/frontend/board-navigation-sections.css'
+ '/frontend/monday-inspired-ui.css'
 ]);
 const server=createServer((request,response)=>{
  const pathname=new URL(request.url,'http://127.0.0.1').pathname;
@@ -180,6 +180,15 @@ async function run(){
     button.click();
     await tick();
    };
+   const drag=(handleSelector,targetSelector,dropAtBottom=false)=>{
+    const handle=find(handleSelector),target=find(targetSelector);
+    const from=handle.getBoundingClientRect(),to=target.getBoundingClientRect();
+    const x=to.left+to.width/2,y=dropAtBottom?to.bottom-2:to.top+to.height/2;
+    const pointer=(type,clientX,clientY)=>new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:29,pointerType:'mouse',button:0,clientX,clientY});
+    handle.dispatchEvent(pointer('pointerdown',from.left+from.width/2,from.top+from.height/2));
+    handle.dispatchEvent(pointer('pointermove',x,y));
+    handle.dispatchEvent(pointer('pointerup',x,y));
+   };
    const renameSection=async(sectionId,name)=>{
     const group=find('[data-section-id="'+sectionId+'"].board-nav-group');
     group.querySelector('.board-nav-section-menu summary').click();
@@ -201,12 +210,18 @@ async function run(){
    await window.boardNavReady;
    if(document.querySelectorAll('.board-nav-item-row').length!==3)
     throw Error('Initial board links were not retained');
+   const originalRoutes=[...document.querySelectorAll('a.sidebar-recent-link')].map(link=>link.getAttribute('href')).sort();
    await createSection('Operations');
    const operationsId=sectionId();
    await moveBoard('44444444-4444-4444-8444-444444444444',operationsId);
    if(find('[data-section-id="'+operationsId+'"].board-nav-group')
      .querySelectorAll('.board-nav-item-row').length!==1)
     throw Error('Move into section failed');
+   drag('[data-board-id="33333333-3333-4333-8333-333333333333"] .board-nav-board-handle',
+    '[data-board-id="44444444-4444-4444-8444-444444444444"]');
+   if(find('[data-section-id="'+operationsId+'"].board-nav-group').querySelectorAll('.board-nav-item-row').length!==2)
+    throw Error('Desktop pointer drag into section failed');
+   await moveBoard('33333333-3333-4333-8333-333333333333','');
    await renameSection(operationsId,'Operations Team');
    let section=find('[data-section-id="'+operationsId+'"].board-nav-group');
    if(section.querySelector('.board-nav-section-name').textContent!=='Operations Team')
@@ -220,6 +235,10 @@ async function run(){
    await tick();
    if(!document.querySelector('style[data-board-navigation-colors]').textContent.includes('#E05252'))
     throw Error('Custom section color failed');
+   document.documentElement.setAttribute('data-aps-monday-theme','dark');
+   if(getComputedStyle(section.querySelector('.board-nav-section-menu-items')).backgroundColor!=='rgb(30, 41, 59)')
+    throw Error('Dark theme section menu contrast failed');
+   document.documentElement.setAttribute('data-aps-monday-theme','light');
 
    click('[data-board-nav-action="collapse"][data-section-id="'+operationsId+'"]');
    section=find('[data-section-id="'+operationsId+'"].board-nav-group');
@@ -232,17 +251,20 @@ async function run(){
 
    await createSection('Temporary');
    const temporaryId=document.querySelectorAll('.board-nav-group[data-section-id]')[1].dataset.sectionId;
-   keyboard('[data-board-nav-section-handle][data-section-id="'+operationsId+'"]','ArrowDown');
+   drag('[data-board-nav-section-handle][data-section-id="'+operationsId+'"]','[data-section-id="'+temporaryId+'"].board-nav-group',true);
+   if(document.querySelector('.board-nav-group[data-section-id]').dataset.sectionId!==temporaryId)
+    throw Error('Desktop section drag reorder failed');
+   keyboard('[data-board-nav-section-handle][data-section-id="'+operationsId+'"]','ArrowUp');
    if(document.querySelector('.board-nav-group[data-section-id]').dataset.sectionId!==temporaryId)
     throw Error('Section keyboard reorder failed');
    keyboard('[data-board-nav-section-handle][data-section-id="'+operationsId+'"]','ArrowUp');
    if(document.querySelector('.board-nav-group[data-section-id]').dataset.sectionId!==operationsId)
     throw Error('Section reverse reorder failed');
 
-   keyboard('[data-board-id="33333333-3333-4333-8333-333333333333"] a.sidebar-recent-link','ArrowDown');
+   keyboard('[data-board-id="33333333-3333-4333-8333-333333333333"] a.sidebar-recent-link','ArrowUp');
    const ungroupedOrder=[...document.querySelectorAll('[data-board-nav-ungrouped] .board-nav-item-row')]
     .map(row=>row.dataset.boardId);
-   if(ungroupedOrder.join(',')!=='55555555-5555-4555-8555-555555555555,33333333-3333-4333-8333-333333333333')
+   if(ungroupedOrder.join(',')!=='33333333-3333-4333-8333-333333333333,55555555-5555-4555-8555-555555555555')
     throw Error('Board keyboard reorder failed: '+ungroupedOrder.join(','));
 
    keyboard('[data-board-id="33333333-3333-4333-8333-333333333333"] a.sidebar-recent-link','ArrowRight',true);
@@ -274,7 +296,8 @@ async function run(){
    return {
     sectionName:find('.board-nav-section-name').textContent,
     boardCount:document.querySelectorAll('.board-nav-item-row').length,
-    ungroupedOrder:finalOrder
+    ungroupedOrder:finalOrder,
+    routes:[...document.querySelectorAll('a.sidebar-recent-link')].map(link=>link.getAttribute('href')).sort()
    };
   })()`);
   assert.equal(desktop.boardCount,3);
@@ -315,12 +338,14 @@ async function run(){
     sectionName:section?.querySelector('.board-nav-section-name')?.textContent,
     boardCount:document.querySelectorAll('.board-nav-item-row').length,
     order:[...document.querySelectorAll('[data-board-nav-ungrouped] .board-nav-item-row')]
-     .map(row=>row.dataset.boardId)
+     .map(row=>row.dataset.boardId),
+    routes:[...document.querySelectorAll('a.sidebar-recent-link')].map(link=>link.getAttribute('href')).sort()
    };
   })()`);
   assert.equal(afterReload.sectionName,'Operations Team');
   assert.equal(afterReload.boardCount,3);
   assert.deepEqual(afterReload.order,mobile);
+  assert.deepEqual(afterReload.routes,desktop.routes,'existing board routes must remain unchanged');
 
   const other=await openPage(browser,href+
    '?scope=99999999-9999-4999-8999-999999999999:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
@@ -350,6 +375,7 @@ async function run(){
   assert.equal(afterRestart.sectionName,'Operations Team');
   assert.equal(afterRestart.boardCount,3);
   assert.deepEqual(afterRestart.order,mobile);
+  assert.deepEqual(afterRestart.routes,desktop.routes,'board routes must remain unchanged after browser restart');
   console.log('BOARD_NAV_BROWSER_PASS: create, rename, color, collapse, move, reorder, delete, touch, reload, browser restart and scope isolation');
  }finally{
   await closeBrowser(browser,page);
