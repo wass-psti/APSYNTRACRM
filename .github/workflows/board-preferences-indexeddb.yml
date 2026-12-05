@@ -69,8 +69,6 @@ jobs:
 
       - name: Verify board navigation browser harness syntax
         run: node --check scripts/board-navigation-sections-browser.mjs
-      - name: Install locked Playwright library without downloading a browser
-        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify board navigation desktop and mobile interactions in Chromium
         run: |
           set -euo pipefail
