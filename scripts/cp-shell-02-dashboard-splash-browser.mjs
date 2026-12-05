@@ -144,7 +144,7 @@ try{
    width:el.getBoundingClientRect().width,
    height:el.getBoundingClientRect().height,
    paths:el.querySelectorAll('path,rect,circle,line,polyline').length,
-   text:el.textContent
+   text:el.textContent.trim()
   })));
   const invalid=results.filter(icon=>!icon.name||icon.width<=0||icon.height<=0||icon.paths<=0||icon.text!=='');
   if(invalid.length)console.log('BOARD_ICON_BROWSER_DIAGNOSTIC',selector,JSON.stringify(invalid));
