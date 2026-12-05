@@ -202,11 +202,17 @@ window.__dropdownRunMobile = async () => {
   await frame();
   const firstRect=rect(element('first-menu'));
   const secondRect=rect(element('second-menu'));
+  const firstPositioned=isForegroundPositionValid(
+    rect(element('first-trigger')),firstRect,viewport()
+  );
+  const secondPositioned=isForegroundPositionValid(
+    rect(element('second-trigger')),secondRect,viewport()
+  );
   const valid = [firstRect,secondRect].every(value =>
     value.left>=0 && value.top>=0 &&
     value.right<=window.innerWidth+1 &&
     value.bottom<=window.innerHeight+1
-  );
+  ) && firstPositioned && secondPositioned;
   const sheet=Array.from(document.styleSheets).find(item=>
     item.href&&new URL(item.href).pathname.endsWith('/frontend/apsyntra-styles.bundle.css')
   );
@@ -216,8 +222,8 @@ window.__dropdownRunMobile = async () => {
   ).length;
   const result={
     width:window.innerWidth,height:window.innerHeight,
-    count:getOpenDropdownCount(document),valid,firstRect,secondRect,
-    dynamicRules:countRules(),
+    count:getOpenDropdownCount(document),valid,firstPositioned,secondPositioned,
+    firstRect,secondRect,dynamicRules:countRules(),
     inlineStyleAttributes:document.querySelectorAll('[style]').length,
     menuBackground:getComputedStyle(element('first-menu')).backgroundColor
   };
