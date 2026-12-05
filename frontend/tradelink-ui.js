@@ -7,4 +7,4 @@
  * used by the TimeTracker native integration. Host state and all domain
  * events remain in frontend/app.js.
  */
-export * from './tradelink-application.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a-20261205';
+export * from './tradelink-application.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a1-20261205';
