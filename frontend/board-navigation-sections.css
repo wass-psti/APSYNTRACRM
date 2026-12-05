@@ -1,0 +1,251 @@
+/* CP-CRM-BOARD-NAV-01A — customizable board sections. */
+#app .aps-sidebar .board-nav-toolbar{
+ display:flex;align-items:center;justify-content:space-between;gap:7px;
+ padding:4px 12px 8px;color:#8792aa;font-size:9px;font-weight:760;
+ letter-spacing:.35px
+}
+#app .aps-sidebar .board-nav-toolbar>button,
+#app .aps-sidebar .board-nav-create-form button,
+#app .aps-sidebar .board-nav-rename-form button{
+ display:inline-flex;align-items:center;justify-content:center;gap:5px;
+ min-height:29px;padding:5px 8px;border:1px solid #dfe4f2;
+ border-radius:8px;background:#fff;color:#555fc8;
+ font:inherit;font-size:10px;font-weight:760;cursor:pointer
+}
+#app .aps-sidebar .board-nav-toolbar>button:hover,
+#app .aps-sidebar .board-nav-create-form button:hover,
+#app .aps-sidebar .board-nav-rename-form button:hover{
+ background:#f0f2ff;border-color:#c8cef4
+}
+#app .aps-sidebar .board-nav-toolbar button:focus-visible,
+#app .aps-sidebar .board-nav-group button:focus-visible,
+#app .aps-sidebar .board-nav-group summary:focus-visible,
+#app .aps-sidebar .board-nav-create-form input:focus-visible,
+#app .aps-sidebar .board-nav-rename-form input:focus-visible{
+ outline:2px solid #5864df;outline-offset:2px
+}
+#app .aps-sidebar .board-nav-icon{display:block;flex:none}
+#app .aps-sidebar .board-nav-create-form,
+#app .aps-sidebar .board-nav-rename-form{
+ display:flex;align-items:center;gap:5px;padding:5px 12px 8px
+}
+#app .aps-sidebar .board-nav-create-form[hidden],
+#app .aps-sidebar .board-nav-rename-form[hidden]{display:none}
+#app .aps-sidebar .board-nav-create-form input,
+#app .aps-sidebar .board-nav-rename-form input{
+ box-sizing:border-box;min-width:0;flex:1;width:100%;
+ min-height:31px;padding:6px 8px;border:1px solid #d9dfef;
+ border-radius:8px;background:#fff;color:#27334c;font:inherit;font-size:11px
+}
+#app .aps-sidebar .board-nav-groups{display:grid;gap:5px;min-width:0}
+#app .aps-sidebar .board-nav-group{
+ min-width:0;border-left:2px solid var(--board-nav-section-color,transparent);
+ border-radius:0 8px 8px 0;padding-left:3px
+}
+#app .aps-sidebar .board-nav-group[hidden]{display:none}
+#app .aps-sidebar .board-nav-group-heading{
+ display:flex;align-items:center;gap:3px;min-width:0;padding:1px 7px 1px 2px
+}
+#app .aps-sidebar .board-nav-group-title,
+#app .aps-sidebar .board-nav-section-name{
+ min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+ color:#7a86a0;font-size:9px;font-weight:820;letter-spacing:.9px;
+ text-transform:uppercase
+}
+#app .aps-sidebar .board-nav-drag-handle{
+ display:grid;place-items:center;flex:none;width:23px;height:29px;
+ padding:0;border:0;border-radius:6px;background:transparent;
+ color:#9aa5bb;cursor:grab;touch-action:none
+}
+#app .aps-sidebar .board-nav-drag-handle:hover,
+#app .aps-sidebar .board-nav-drag-handle-active{
+ background:#eef0ff;color:#555ed0
+}
+#app .aps-sidebar .board-nav-drag-handle:active{cursor:grabbing}
+#app .aps-sidebar .board-nav-collapse{
+ display:flex;align-items:center;gap:6px;min-width:0;flex:1;
+ min-height:30px;padding:3px 5px;border:0;border-radius:7px;
+ background:transparent;color:#66738e;text-align:left;cursor:pointer
+}
+#app .aps-sidebar .board-nav-collapse:hover{background:#f0f2ff;color:#4d58c3}
+#app .aps-sidebar .board-nav-section-color{
+ width:8px;height:8px;flex:none;border-radius:3px;
+ background:var(--board-nav-section-color,#7772E8)
+}
+#app .aps-sidebar .board-nav-count{
+ display:grid;place-items:center;flex:none;min-width:18px;height:18px;
+ padding:0 4px;border-radius:6px;background:#eef0f8;
+ color:#8490a8;font-size:9px;font-weight:780
+}
+#app .aps-sidebar .board-nav-collapse>.board-nav-icon{transition:transform .15s}
+#app .aps-sidebar .board-nav-group[data-collapsed="false"] .board-nav-collapse>.board-nav-icon{
+ transform:rotate(90deg)
+}
+#app .aps-sidebar .board-nav-section-menu{position:relative;flex:none}
+#app .aps-sidebar .board-nav-section-menu>summary,
+#app .aps-sidebar .board-nav-move-menu>summary{
+ display:grid;place-items:center;list-style:none;
+ width:27px;height:29px;border-radius:7px;
+ color:#8995ac;cursor:pointer
+}
+#app .aps-sidebar .board-nav-section-menu>summary::-webkit-details-marker,
+#app .aps-sidebar .board-nav-move-menu>summary::-webkit-details-marker{display:none}
+#app .aps-sidebar .board-nav-section-menu>summary:hover,
+#app .aps-sidebar .board-nav-move-menu>summary:hover{
+ background:#eff1ff;color:#525dcc
+}
+#app .aps-sidebar .board-nav-section-menu-items{
+ position:absolute;right:0;top:calc(100% + 3px);z-index:12;
+ display:grid;gap:3px;min-width:145px;padding:6px;
+ border:1px solid #e1e5f1;border-radius:10px;background:#fff;
+ box-shadow:0 10px 28px #1e2a4a24
+}
+#app .aps-sidebar .board-nav-section-menu-items button,
+#app .aps-sidebar .board-nav-color-label{
+ display:flex;align-items:center;gap:8px;width:100%;
+ min-height:30px;padding:5px 7px;border:0;border-radius:7px;
+ background:transparent;color:#53617c;font:inherit;font-size:10px;
+ text-align:left;cursor:pointer
+}
+#app .aps-sidebar .board-nav-section-menu-items button:hover,
+#app .aps-sidebar .board-nav-color-label:hover{background:#f1f3fc}
+#app .aps-sidebar .board-nav-section-menu-items .board-nav-delete{color:#b64b62}
+#app .aps-sidebar .board-nav-color-label{justify-content:space-between}
+#app .aps-sidebar .board-nav-color-label input{
+ width:28px;height:22px;padding:0;border:0;background:transparent;cursor:pointer
+}
+#app .aps-sidebar .board-nav-items{display:grid;gap:2px;min-width:0}
+#app .aps-sidebar .board-nav-items[hidden]{display:none}
+#app .aps-sidebar .board-nav-item-row{
+ display:flex;align-items:center;gap:2px;min-width:0
+}
+#app .aps-sidebar .board-nav-item-row .sidebar-recent-link{
+ min-width:0;flex:1;min-height:38px
+}
+#app .aps-sidebar .board-nav-item-row .sidebar-recent-link:focus-visible{
+ outline-offset:1px
+}
+#app .aps-sidebar .board-nav-move-menu{position:relative;flex:none}
+#app .aps-sidebar .board-nav-move-options{
+ position:absolute;right:0;top:calc(100% + 3px);z-index:14;
+ display:grid;gap:2px;min-width:140px;max-height:220px;overflow:auto;
+ padding:6px;border:1px solid #e1e5f1;border-radius:10px;
+ background:#fff;box-shadow:0 10px 28px #1e2a4a24
+}
+#app .aps-sidebar .board-nav-move-options button{
+ min-height:30px;padding:5px 8px;border:0;border-radius:7px;
+ background:transparent;color:#53617c;font:inherit;font-size:10px;
+ text-align:left;cursor:pointer
+}
+#app .aps-sidebar .board-nav-move-options button:hover{background:#f0f2ff}
+#app .aps-sidebar .board-nav-move-options button:disabled{
+ color:#9ca5b7;cursor:default;background:#f6f7fb
+}
+#app .aps-sidebar .board-nav-status{
+ min-height:0;margin:4px 13px 0;color:#8a95aa;font-size:9px;line-height:1.4
+}
+#app .aps-sidebar .board-nav-status:empty{display:none}
+#app .aps-sidebar .board-nav-dragging{
+ opacity:.58;outline:1px dashed #6872dd;outline-offset:2px
+}
+#app .aps-sidebar .board-nav-item-row .aps-search-hidden{display:none}
+@media(min-width:811px){
+ #app .shell.sidebar-user-collapsed .aps-sidebar .board-nav-toolbar,
+ #app .shell.sidebar-user-collapsed .aps-sidebar .board-nav-group-heading,
+ #app .shell.sidebar-user-collapsed .aps-sidebar .board-nav-move-menu,
+ #app .shell.sidebar-user-collapsed .aps-sidebar .board-nav-status{display:none}
+ #app .shell.sidebar-user-collapsed .aps-sidebar .board-nav-item-row .sidebar-recent-link{
+  justify-content:center;padding:6px;gap:0
+ }
+ #app .shell.sidebar-user-collapsed .aps-sidebar .board-nav-item-row .nav-label{display:none}
+ #app .shell.sidebar-user-collapsed .aps-sidebar .board-nav-item-row .board-nav-board-handle{display:none}
+}
+@media(max-width:810px){
+ #app .aps-sidebar .board-nav-toolbar,
+ #app .aps-sidebar .board-nav-group-heading,
+ #app .aps-sidebar .board-nav-move-menu,
+ #app .aps-sidebar .board-nav-status{display:none}
+ #app .aps-sidebar .board-nav-item-row .sidebar-recent-link{
+  justify-content:center;padding:6px;gap:0;min-height:43px
+ }
+ #app .aps-sidebar .board-nav-item-row .nav-label{display:none}
+ #app .aps-sidebar .board-nav-item-row .board-nav-board-handle{display:none}
+ #app .shell.sidebar-mobile-open .aps-sidebar .board-nav-toolbar,
+ #app .shell.sidebar-mobile-open .aps-sidebar .board-nav-group-heading,
+ #app .shell.sidebar-mobile-open .aps-sidebar .board-nav-move-menu{display:flex}
+ #app .shell.sidebar-mobile-open .aps-sidebar .board-nav-toolbar{display:flex}
+ #app .shell.sidebar-mobile-open .aps-sidebar .board-nav-group-heading{display:flex}
+ #app .shell.sidebar-mobile-open .aps-sidebar .board-nav-status{display:block}
+ #app .shell.sidebar-mobile-open .aps-sidebar .board-nav-item-row .sidebar-recent-link{
+  justify-content:flex-start;padding:5px 10px;min-height:39px;gap:10px
+ }
+ #app .shell.sidebar-mobile-open .aps-sidebar .board-nav-item-row .nav-label{display:block}
+ #app .shell.sidebar-mobile-open .aps-sidebar .board-nav-item-row .board-nav-board-handle{display:grid}
+}
+@media(prefers-reduced-motion:reduce){
+ #app .aps-sidebar .board-nav-collapse>.board-nav-icon{transition:none}
+}
+@media(prefers-contrast:more){
+ #app .aps-sidebar .board-nav-group{border-left-width:3px}
+ #app .aps-sidebar .board-nav-group-title,
+ #app .aps-sidebar .board-nav-section-name{color:#3d4a65}
+}
+
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-toolbar,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-group-title,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-section-name,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-status{
+ color:#aab6cc
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-toolbar>button,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-create-form button,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-rename-form button{
+ background:#29354d;border-color:#46536e;color:#c7ceff
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-create-form input,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-rename-form input{
+ background:#1b263a;border-color:#46536e;color:#edf1fa
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-collapse{
+ color:#c1cbe0
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-collapse:hover,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-drag-handle:hover,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-drag-handle-active,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-section-menu>summary:hover,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-move-menu>summary:hover{
+ background:#34415d;color:#d2d8ff
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-count{
+ background:#303d56;color:#c4cee2
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-drag-handle{
+ color:#9eacc5
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-section-menu-items,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-move-options{
+ background:#1e293b;border-color:#46536e;box-shadow:0 10px 28px #0008
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-section-menu-items button,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-color-label,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-move-options button{
+ color:#d5deed
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-section-menu-items button:hover,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-color-label:hover,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-move-options button:hover{
+ background:#34415d
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-section-menu-items .board-nav-delete{
+ color:#ff9eae
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-move-options button:disabled{
+ background:#29354a;color:#8795ad
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-toolbar button:focus-visible,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-group button:focus-visible,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-group summary:focus-visible,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-create-form input:focus-visible,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-rename-form input:focus-visible{
+ outline-color:#aab2ff
+}
