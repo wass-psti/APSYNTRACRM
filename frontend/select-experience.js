@@ -273,7 +273,10 @@ export function startSelectExperience(root=globalThis.document?.body,{
    });
    trigger.setAttribute('aria-controls',list.id);
    trigger.setAttribute('aria-expanded','true');
-   if(!stopForeground)stopManager=registerOpenDropdown(trigger,list,()=>close(false));
+   if(!stopForeground){
+    stopManager=registerOpenDropdown(trigger,list,()=>close(false));
+    if(!stopManager){close(false);return;}
+   }
    cursor=-1;
    const selected=select.selectedIndex;
    activate(selected>=0&&!items[selected]?.disabled?
