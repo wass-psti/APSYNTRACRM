@@ -312,8 +312,17 @@ export function showForegroundPopover(menu, trigger, {
   try {
     menu.showPopover({source: trigger});
   } catch {
-    cleanup();
-    return null;
+    // Measured CSSOM placement does not require the optional source anchor.
+    // Search-only CSS-anchor fallback does, so it must fail back to Floating UI.
+    if (!placementRule) {
+      cleanup();
+      return null;
+    }
+    try { menu.showPopover(); }
+    catch {
+      cleanup();
+      return null;
+    }
   }
 
   if (canValidate) {
