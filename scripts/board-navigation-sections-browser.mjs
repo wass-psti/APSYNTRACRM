@@ -268,7 +268,7 @@ async function run(){
 
    await window.boardNavReady;
    if(document.querySelectorAll('.board-nav-item-row').length!==256)
-    throw Error('Fixture did not render all eight existing boards');
+    throw Error('Fixture did not render all 256 existing board entries');
 
    const legacy=state();
    if(legacy.version!==2)throw Error('Legacy preference was not migrated to model version 2');
@@ -423,7 +423,7 @@ async function run(){
     throw Error('Keyboard board reorder changed its parent');
 
    const originalCount=document.querySelectorAll('.board-nav-item-row').length;
-   if(originalCount!==8)throw Error('A board was lost during nested operations: '+originalCount);
+   if(originalCount!==256)throw Error('A board was lost during nested operations: '+originalCount);
    if(routes().join('|')!==originalRoutes.join('|'))
     throw Error('Existing board routes changed during hierarchy operations');
 
