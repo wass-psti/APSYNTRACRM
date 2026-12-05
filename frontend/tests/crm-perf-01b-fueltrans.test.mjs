@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {classifyFuelTransRead} from '../../scripts/cp-crm-perf-01b-fueltrans.mjs';
@@ -7,4 +8,12 @@ test('counts and lists are distinguished without retaining user-specific query v
  assert.equal(classifyFuelTransRead(base+'/fueltrans_tickets?select=*&limit=6'),'ticket-list');
  assert.equal(classifyFuelTransRead(base+'/rest/v1/fueltrans_memberships?select=id'),'membership');
  assert.equal(classifyFuelTransRead(base+'/frontend/config.js'),null);
+});
+
+test('FuelTrans performance browser selector matches the current ticket queue markup',()=>{
+ const browser=readFileSync('scripts/cp-crm-perf-01b-fueltrans.mjs','utf8');
+ const app=readFileSync('frontend/fueltrans/app.js','utf8');
+ assert.match(browser,/\.ft-list-page\.ft-queue-page/);
+ assert.match(app,/class="ft-list-page ft-queue-page"/);
+ assert.doesNotMatch(browser,/\.ft-queue-panel/);
 });
