@@ -136,7 +136,7 @@ test('closing a parent dropdown closes its nested child first', () => {
   assert.equal(getOpenDropdownCount(doc), 0);
 });
 
-test('duplicate menu registration does not create another open instance', () => {
+test('duplicate menu registration is rejected without sharing the owner cleanup handle', () => {
   const {doc, node} = setup();
   const trigger = node('trigger');
   const menu = node('menu');
@@ -144,10 +144,25 @@ test('duplicate menu registration does not create another open instance', () => 
   const first = registerOpenDropdown(trigger, menu, () => dismissals++);
   const second = registerOpenDropdown(trigger, menu, () => dismissals++);
   assert.equal(getOpenDropdownCount(doc), 1);
-  second();
-  assert.equal(getOpenDropdownCount(doc), 0);
+  assert.equal(second, null);
+  assert.equal(getOpenDropdownCount(doc), 1);
   first();
+  assert.equal(getOpenDropdownCount(doc), 0);
   assert.equal(dismissals, 0);
+});
+
+test('one trigger or one menu cannot be claimed by a second open controller', () => {
+  const {doc, node} = setup();
+  const trigger = node('trigger');
+  const otherTrigger = node('other trigger');
+  const menu = node('menu');
+  const otherMenu = node('other menu');
+  const first = registerOpenDropdown(trigger, menu);
+  assert.equal(registerOpenDropdown(trigger, otherMenu), null);
+  assert.equal(registerOpenDropdown(otherTrigger, menu), null);
+  assert.equal(getOpenDropdownCount(doc), 1);
+  first();
+  assert.equal(getOpenDropdownCount(doc), 0);
 });
 
 test('focus moving to a registered trigger preserves the other open menus', () => {
