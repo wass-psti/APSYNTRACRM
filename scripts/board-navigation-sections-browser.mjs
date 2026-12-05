@@ -222,6 +222,7 @@ async function run(){
     '[data-board-id="44444444-4444-4444-8444-444444444444"]');
    if(find('[data-section-id="'+operationsId+'"].board-nav-group').querySelectorAll('.board-nav-item-row').length!==2)
     throw Error('Desktop pointer drag into section failed');
+   await tick();
    await moveBoard('33333333-3333-4333-8333-333333333333','ungrouped');
    await renameSection(operationsId,'Operations Team');
    let section=find('[data-section-id="'+operationsId+'"].board-nav-group');
@@ -272,6 +273,12 @@ async function run(){
    if(find('[data-board-id="33333333-3333-4333-8333-333333333333"]').closest('.board-nav-group')
      .dataset.sectionId!==operationsId)
     throw Error('Keyboard move between sections failed');
+   drag('[data-board-id="33333333-3333-4333-8333-333333333333"] .board-nav-board-handle',
+    '[data-section-id="'+temporaryId+'"].board-nav-group',true);
+   await tick();
+   if(find('[data-board-id="33333333-3333-4333-8333-333333333333"]').closest('.board-nav-group').dataset.sectionId!==temporaryId)
+    throw Error('Desktop drag between sections failed');
+   await moveBoard('33333333-3333-4333-8333-333333333333',operationsId);
 
    await moveBoard('55555555-5555-4555-8555-555555555555',temporaryId);
    const tempGroup=find('[data-section-id="'+temporaryId+'"].board-nav-group');
