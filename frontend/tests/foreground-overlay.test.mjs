@@ -7,6 +7,7 @@ import {
 } from '../foreground-overlay.js';
 
 const implementation=readFileSync('frontend/foreground-overlay.js','utf8');
+const manager=readFileSync('frontend/dropdown-manager.js','utf8');
 const css=readFileSync('frontend/foreground-overlay.css','utf8');
 const select=readFileSync('frontend/select-experience.js','utf8');
 const action=readFileSync('frontend/action-menu-experience.js','utf8');
@@ -75,9 +76,9 @@ function fixture({supported=true,anchorSupport=true,cssom=true,
   getAttribute:name=>attributes.has(name)?attributes.get(name):null,
   setAttribute:(name,value)=>attributes.set(name,String(value)),
   removeAttribute:name=>attributes.delete(name),
-  showPopover({source}={}){
-   if(!source)throw Error('source is required by test fixture');
-   assert.equal(source,trigger);open=true;shown++;
+  showPopover(options){
+   if(options?.source)assert.equal(options.source,trigger);
+   open=true;shown++;
   },
   hidePopover(){open=false;hidden++;},
   matches:selector=>selector===':popover-open'&&open
@@ -190,13 +191,14 @@ test('only approved surface categories can use the shared top layer',()=>{
  assert.equal(f.shown,0);
  assert.equal(showForegroundPopover({...f.menu,isConnected:false},f.trigger),null);
  assert.equal(showForegroundPopover(f.menu,{...f.trigger,isConnected:false}),null);
- assert.match(implementation,/new WeakMap\(\)/);
+ assert.match(manager,/new WeakMap\(\)/);
  assert.match(implementation,/new Set\(\['select','action','search','menu'\]\)/);
 });
 test('select options retain their original native form and work outside clipped board cells',()=>{
  assert.match(select,/import \{showForegroundPopover,supportsForegroundPopover\} from '\.\/foreground-overlay\.js(?:\?v=[^']+)?'/);
  assert.match(select,/stopForeground=showForegroundPopover\(list,trigger,\{/);
- assert.match(select,/kind:'select',onDismiss:\(\)=>close\(false\)/);
+ assert.match(select,/kind:'select',maxHeight:360,onDismiss:\(\)=>close\(false\)/);
+ assert.match(select,/if\(!stopForeground\)\{\s*stopManager=registerOpenDropdown\(trigger,list,\(\)=>close\(false\)\);\s*if\(!stopManager\)\{close\(false\);return;\}/);
  assert.match(select,/stopForeground\?\.\(\);stopForeground=null/);
  assert.match(select,/if\(win\.CSS\?\.supports&&!supportsForegroundPopover\(doc\)\)return/);
  assert.match(select,/select\.dispatchEvent\(new Event\('change',\{bubbles:true\}\)\)/);
@@ -219,10 +221,11 @@ test('board, group and column action menus stay in the delegated click hierarchy
 });
 test('search suggestions retain input focus and original filtering with top-layer positioning',()=>{
  assert.match(search,/stopForeground=showForegroundPopover\(menu,input,\{/);
- assert.match(search,/kind:'search',onDismiss:\(\)=>close\(\)/);
+ assert.match(search,/kind:'search',maxHeight:315,onDismiss:\(\)=>close\(\)/);
+ assert.match(search,/if\(!stopForeground\)\{\s*stopManager=registerOpenDropdown\(input,menu,\(\)=>close\(\)\);\s*if\(!stopManager\)\{close\(\);return;\}/);
  assert.match(search,/stopForeground\?\.\(\);stopForeground=null/);
  assert.match(search,/input\.dispatchEvent\(new Event\('input',\{bubbles:true\}\)\)/);
- assert.match(implementation,/calculateMenuPlacement\(anchor,before,viewport/);
+ assert.match(implementation,/calculateMenuPlacement\(anchor,\s*before,\s*viewport/);
  assert.match(implementation,/const placementRule = createPlacementRule\(doc, menu, maxHeight\)/);
  assert.match(css,/\.aps-foreground-menu:popover-open/);
 });
@@ -234,7 +237,7 @@ test('overlay CSS uses the browser top layer and measured CSP-compatible placeme
  ])assert.ok(css.includes(token),token);
  assert.doesNotMatch(css,/z-index:\s*\d+|@import|url\(https?:|will-change|animation:.*infinite/);
  assert.match(implementation,/rule\.style\.setProperty\('top'/);
- assert.match(implementation,/calculateMenuPlacement\(anchor,before,viewport/);
+ assert.match(implementation,/calculateMenuPlacement\(anchor,\s*before,\s*viewport/);
  assert.match(implementation,/position-anchor:none!important/);
  assert.doesNotMatch(implementation,/menu\.style\.|trigger\.style\.|setAttribute\s*\(\s*['"]style['"]/);
  assert.match(html,/style-src-attr 'none'/);
@@ -250,17 +253,17 @@ test('production Pages manifest protects shared overlay code and overlay CSS',()
 });
 
 test('measured placement avoids implicit anchor dependence and unnamed top-left popovers',()=>{
- assert.match(implementation,/menu\.showPopover\(\{source:trigger\}\)/);
- assert.match(implementation,/calculateMenuPlacement\(anchor,before,viewport/);
+ assert.match(implementation,/menu\.showPopover\(\{source: trigger\}\)/);
+ assert.match(implementation,/calculateMenuPlacement\(anchor, before, viewport/);
  assert.match(implementation,/getBoundingClientRect\(\)/);
  assert.match(implementation,/position-anchor:none!important/);
+ assert.match(implementation,/if \(!placementRule\) \{/);
  assert.doesNotMatch(implementation,/CSS\.supports\('position-anchor'/);
  assert.match(css,/\.aps-action-popover\.aps-foreground-action:popover-open/);
  assert.match(css,/\.aps-select-listbox\.aps-foreground-select:popover-open/);
  assert.match(css,/\.aps-search-suggestions\.aps-foreground-search:popover-open/);
  assert.match(css,/\.aps-foreground-menu:popover-open/);
  assert.doesNotMatch(css,/position-anchor:--aps-foreground-/);
- assert.doesNotMatch(implementation,/menu\.showPopover\(\)/);
 });
 test('viewport-relative geometry accepts adjacent dropdowns at all edges and rejects 0,0 regressions',()=>{
  const trigger={left:1020,right:1060,top:590,bottom:628};
@@ -320,14 +323,36 @@ test('valid placement reveals menu, tracks scroll/resize and disposes listeners 
  assert.equal(m.events.size,0);
  assert.equal(m.f.open,false);
 });
-test('engines rejecting showPopover source cannot silently open an unanchored menu',()=>{
+test('engines rejecting the optional showPopover source use measured CSSOM placement',()=>{
  const f=fixture();
  let calls=0;
- f.menu.showPopover=()=>{calls++;throw Error('no source support');};
+ const original=f.menu.showPopover.bind(f.menu);
+ f.menu.showPopover=options=>{
+  calls++;
+  if(options?.source)throw Error('source option unsupported');
+  return original(options);
+ };
+ const stop=showForegroundPopover(f.menu,f.trigger,{kind:'action'});
+ assert.equal(typeof stop,'function');
+ assert.equal(calls,2);
+ f.flush();
+ assert.equal(f.open,true);
+ assert.equal(f.menu.classList.contains('aps-foreground-pending'),false);
+ assert.equal(f.rules.length,1);
+ stop();
+ assert.equal(f.open,false);
+ assert.equal(f.rules.length,0);
+});
+
+test('a menu is not exposed when both popover overloads fail',()=>{
+ const f=fixture();
+ let calls=0;
+ f.menu.showPopover=()=>{calls++;throw Error('popover unavailable');};
  assert.equal(showForegroundPopover(f.menu,f.trigger,{kind:'action'}),null);
- assert.equal(calls,1);
+ assert.equal(calls,2);
+ assert.equal(f.open,false);
  assert.equal(f.menu.getAttribute('popover'),null);
- assert.equal(f.menu.classList.contains('aps-foreground-surface'),false);
+ assert.equal(f.rules.length,0);
 });
 
 test('measured action menus use actual trigger geometry rather than CSS anchors',()=>{
@@ -445,6 +470,26 @@ test('select placement chooses fit, flips vertically, clamps both horizontal edg
   {left:100,top:200,width:240,height:420});
  assert.ok(zoom.left>=109&&zoom.left+zoom.width<=331);
  assert.ok(zoom.top>=209&&zoom.top+Math.min(zoom.maxHeight,260)<=611);
+});
+
+test('duplicate foreground registration cannot take ownership of an open menu',()=>{
+ const f=fixture();
+ const first=showForegroundPopover(f.menu,f.trigger,{kind:'action'});
+ assert.equal(typeof first,'function');
+ f.flush();
+ const duplicate=showForegroundPopover(f.menu,f.trigger,{kind:'action'});
+ assert.equal(duplicate,null);
+ assert.equal(f.open,true);
+ first();
+ assert.equal(f.open,false);
+ assert.equal(f.rules.length,0);
+});
+
+test('search returns to its Floating UI owner when measured CSSOM positioning is unavailable',()=>{
+ const f=fixture({cssom:false,anchorSupport:true});
+ assert.equal(showForegroundPopover(f.menu,f.trigger,{kind:'search'}),null);
+ assert.equal(f.open,false);
+ assert.equal(f.rules.length,0);
 });
 
 test('select overlay uses viewport CSSOM coordinates and recalculates after scrolling',()=>{
