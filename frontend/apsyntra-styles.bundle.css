@@ -37757,15 +37757,6 @@ html body .aps-monday-notifications .tt-notify-pending { width: 9px; height: 9px
  min-height:31px;padding:6px 8px;border:1px solid #d9dfef;
  border-radius:8px;background:#fff;color:#27334c;font:inherit;font-size:11px
 }
-#app .aps-sidebar .board-nav-groups{display:grid;gap:5px;min-width:0}
-#app .aps-sidebar .board-nav-group{
- min-width:0;border-left:2px solid var(--board-nav-section-color,transparent);
- border-radius:0 8px 8px 0;padding-left:3px
-}
-#app .aps-sidebar .board-nav-group[hidden]{display:none}
-#app .aps-sidebar .board-nav-group-heading{
- display:flex;align-items:center;gap:3px;min-width:0;padding:1px 7px 1px 2px
-}
 
 /* frontend/board-navigation-sections.css */
 /* CP-CRM-BOARD-NAV-02A — recursive parent/child board navigation. */
