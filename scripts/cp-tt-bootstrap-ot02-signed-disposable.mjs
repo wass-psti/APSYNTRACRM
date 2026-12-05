@@ -105,13 +105,15 @@ await ready();
 const bootstrap=await actor('bootstrap');
 const worker=await actor('worker');
 const worker2=await actor('worker2');
+const worker3=await actor('worker3');
 const admin=await actor('system-admin');
 const hr=await actor('hr');
 const ojt=await actor('ojt');
-assert.equal(new Set([bootstrap.id,worker.id,worker2.id,admin.id,hr.id,ojt.id]).size,6);
+assert.equal(new Set([bootstrap.id,worker.id,worker2.id,worker3.id,admin.id,hr.id,ojt.id]).size,7);
 link(bootstrap,'Bootstrap',true);
 link(worker,'Worker');
 link(worker2,'Worker Two');
+link(worker3,'Worker Three');
 link(admin,'System Admin',false,true);
 assert.equal(sql(`SELECT role FROM public.module_role_assignments WHERE user_id='${admin.id}' AND module_id='time-tracker'`),'System Admin','manual OT actor must hold the actual module role');
 link(hr,'HR',false,false,'HR');
@@ -134,7 +136,7 @@ sql(`INSERT INTO public.module_state_entries(workspace_id,module_id,state_key,sc
  VALUES ('${workspace}','time-tracker','timetracker.attendance.v1','shared','*','{"records":[]}',1)
  ON CONFLICT(workspace_id,module_id,state_key,scope,owner_key)
  DO UPDATE SET value=EXCLUDED.value,revision=public.module_state_entries.revision+1`);
-console.log('GOTRUE_FIVE_REAL_SIGNED_PROFILES_AND_CANONICAL_ATTENDANCE_STATE PASS');
+console.log('GOTRUE_SEVEN_REAL_SIGNED_PROFILES_AND_CANONICAL_ATTENDANCE_STATE PASS');
 const durationRequest=receipt(await rpc(worker,'timetracker_ot_submit_duration',{
  p_board_id:board,p_date:date,p_duration_minutes:180,
  p_reason:'Additional engineering work requested for the project'
@@ -535,8 +537,8 @@ if(process.env.CP_TT_OT03_BROWSER==='1'){
   bootstrapManualDurationRequest:bootstrapBrowserManualDurationRequest,
   bootstrapOtherManualDurationRequest:bootstrapBrowserOtherManualRequest,
   overnightEmployeeRequest,overnightManualRequest,overnightDate,overnightStart,overnightEnd,worker2,
-  historicalPlacementRequest,exactEmployeeDate});
- assertDatabase(browserAcceptance.exactMinuteEmployeeRequestId,'Approved',hr.id,worker2.id);
+  historicalPlacementRequest,exactEmployeeDate,worker3});
+ assertDatabase(browserAcceptance.exactMinuteEmployeeRequestId,'Approved',hr.id,worker3.id);
  const adjacentState=sql(`SELECT status||'|'||duration_minutes::text||'|'||
   round(extract(epoch FROM interval_start_at)*1000)::bigint::text||'|'||
   round(extract(epoch FROM interval_end_at)*1000)::bigint::text
