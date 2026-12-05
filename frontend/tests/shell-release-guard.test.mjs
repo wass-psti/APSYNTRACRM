@@ -24,7 +24,7 @@ test('the sidebar owns application selection while the overview keeps board sear
  const sidebar=app.slice(app.indexOf('function sidebar(){'),app.indexOf('// One permission-checked application list for the sidebar'));
  const overview=app.slice(app.indexOf('function overview(){'),app.indexOf('function boardsPage(){'));
  assert.match(sidebar,/const applications=navigationApplications\(\)/,'sidebar application list missing'+hint);
- assert.match(sidebar,/WorkTracer Portal/,'WorkTracer Portal section missing'+hint);
+ assert.match(sidebar,/Application/,'Application section missing'+hint);
  assert.match(sidebar,/sidebarNav\(\s*application\.href/,'sidebar application links missing'+hint);
  assert.doesNotMatch(overview,/dash-apps|dash-app-grid|dashboardApps|dashboardApplications/,'duplicate overview app selector remains'+hint);
  assert.match(overview,/dashboardSearch\(\)/,'overview board search missing'+hint);
