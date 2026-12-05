@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {timeTrackerOtWeek,timeTrackerOtWeekOffsetForDate,overtimeDurationMinutes,
  validateOvertimeDraft,validateDurationOvertimeDraft,validateManualOvertimeDraft,
- validateManualDurationOvertimeDraft,validatePlacedEmployeeOvertimeDraft,validatePlacedManualOvertimeDraft,timeTrackerOtPlacement,timeTrackerOtMetrics,
+ validateManualDurationOvertimeDraft,validatePlacedEmployeeOvertimeDraft,validatePlacedManualOvertimeDraft,timeTrackerOtPlacement,canPlaceHistoricalOvertime,validateHistoricalOvertimePlacement,timeTrackerOtMetrics,
  renderTimeTrackerOvertime,timeTrackerOtDurationLabel,updateTimeTrackerOvertimePreview,
  updateTimeTrackerManualOtPreview,timeTrackerOtExistingSummary,TT_OT_WRITES_ACCEPTED}
  from '../time-tracker-overtime.js';
@@ -803,7 +803,8 @@ test('explicit AM/PM placement preserves the existing exact-minute duration cont
   assert.equal(validatePlacedEmployeeOvertimeDraft({...draft,placementTime:'',durationMinutes},now).valid,true);
   assert.equal(validatePlacedManualOvertimeDraft({...draft,employeeId:worker,date:'2026-11-09',placementTime:'',durationMinutes},directory,now).valid,true);
  }
- for(const durationMinutes of [1,45,480])assert.equal(validatePlacedEmployeeOvertimeDraft({...draft,durationMinutes},now).valid,false);
+ for(const durationMinutes of [1,45,425,480])assert.equal(validatePlacedEmployeeOvertimeDraft({...draft,durationMinutes},now).valid,true);
+ for(const durationMinutes of [0,481])assert.equal(validatePlacedEmployeeOvertimeDraft({...draft,durationMinutes},now).valid,false);
  assert.equal(validatePlacedEmployeeOvertimeDraft({...draft,date:'2026-10-03',placementTime:''},now).valid,true);
  assert.equal(validatePlacedEmployeeOvertimeDraft({...draft,date:'2026-10-03'},now).valid,false);
  const placed=validatePlacedEmployeeOvertimeDraft(draft,now);
@@ -886,4 +887,31 @@ test('OJT manual filing retains its signed duration-only path and roster',()=>{
  assert.match(html,/id="tt-ot-manual-date" type="date" required max="2026-11-09"/);
  assert.match(html,/for="tt-ot-manual-placement" hidden/);
  assert.match(html,/id="tt-ot-manual-placement"[^>]*value="" disabled/);
+});
+
+test('historical exact placement exposes only the signed existing edit capability',()=>{
+ const request={id:'50000000-0000-4000-8000-000000000051',ownerId:'cloud:'+worker,name:'Worker One',date:'2026-11-01',status:'Approved',otPolicy:'manual-duration-v1',durationMinutes:425,canEditRequest:true};
+ const access={otContractActive:true,durationOtContractActive:true,exactPlacementOtContractActive:true};
+ assert.equal(canPlaceHistoricalOvertime(request,access,now),true);
+ assert.equal(canPlaceHistoricalOvertime(request,{},now),false);
+ assert.equal(canPlaceHistoricalOvertime({...request,canEditRequest:false},access,now),false);
+ assert.equal(canPlaceHistoricalOvertime({...request,intervalStartAt:'2026-11-01T14:00:00Z'},access,now),false);
+ const form=validateHistoricalOvertimePlacement(request,'10:00 PM',now);
+ assert.equal(form.valid,true);assert.equal(form.endTime,'05:05');assert.equal(form.endAt-form.startAt,425*60000);
+ assert.equal(validateHistoricalOvertimePlacement({...request,date:'2026-11-03'},'10:00 PM',now).valid,false);
+ assert.match(renderTimeTrackerOvertime({requests:[request],access,now}),/data-action="tt-ot-place-request"/);
+ assert.doesNotMatch(renderTimeTrackerOvertime({requests:[request],access:{...access,exactPlacementOtContractActive:false},now}),/data-action="tt-ot-place-request"/);
+ assert.match(renderTimeTrackerOvertime({requests:[request],access,now,modalOpen:'place',form:{requestId:request.id,placementTime:'10:00 PM'}}),/id="tt-ot-place-form"/);
+});
+test('signed historical placement checks exact RPC and receipt',async()=>{
+ const id='50000000-0000-4000-8000-000000000051',date='2026-11-01';
+ const request={id,ownerId:'cloud:'+admin,name:'Employee',date,status:'Submitted',otPolicy:'duration-v1',durationMinutes:425,canEditRequest:true};
+ const snapshot={mode:'ACTIVE',actorId:admin,workspaceId:workspace,scope:'OWN_OT_ONLY',bootstrapApprover:false,durationOtContract:'tt-duration-ot-1',exactPlacementOtContract:'tt-ot-exact-placement-1',rows:[request]};
+ const receipt={id,workspaceId:workspace,status:'Submitted',durationMinutes:425,otPolicy:'duration-v1',placedBy:admin,intervalStartAt:'2026-11-01T14:00:00Z',intervalEndAt:'2026-11-01T21:05:00Z'};
+ let args;
+ const client=setup({role:'Employee',snapshot,rpcHandlers:{timetracker_ot_place_request:p=>(args=p,receipt)}});
+ await client.placeOvertimeRequest(board,id,'10:00 PM');
+ assert.deepEqual(args,{p_board_id:board,p_request_id:id,p_expected_status:'Submitted',p_expected_duration_minutes:425,p_start_time:'22:00'});
+ const bad=setup({role:'Employee',snapshot,rpcHandlers:{timetracker_ot_place_request:()=>({...receipt,intervalEndAt:'2026-11-01T21:00:00Z'})}});
+ await assert.rejects(()=>bad.placeOvertimeRequest(board,id,'10:00 PM'),/receipt is not verified/);
 });

@@ -3,7 +3,7 @@ import {TT_LOCATIONS,creditedAttendanceMs,creditedAttendanceRecordMs,completedLo
 export {TT_LOCATIONS,creditedAttendanceMs} from './time-tracker-policy.js';
 import {projectTimeTrackerOverview,TT_TEAM_OVERVIEW_ROLES} from './time-tracker-overview.js';
 import {projectTimeTrackerLog} from './time-tracker-history.js';
-import {projectTimeTrackerOtRows,validatePlacedEmployeeOvertimeDraft,validatePlacedManualOvertimeDraft,validateManualDurationOvertimeDraft,validateOvertimeRequestEdit,timeTrackerOtManualRoster,TT_OT_WRITES_ACCEPTED} from './time-tracker-overtime.js';
+import {projectTimeTrackerOtRows,legacyPlacedOtMinutes,canPlaceHistoricalOvertime,validateHistoricalOvertimePlacement,validatePlacedEmployeeOvertimeDraft,validatePlacedManualOvertimeDraft,validateManualDurationOvertimeDraft,validateOvertimeRequestEdit,timeTrackerOtManualRoster,TT_OT_WRITES_ACCEPTED} from './time-tracker-overtime.js';
 import {projectTimeTrackerTeamDirectory,projectTimeTrackerTeamDepartments,TT_TEAM_DEPARTMENTS,validTimeTrackerDepartmentName} from './time-tracker-team.js';
 import {projectTimeTrackerEmployees,projectTimeTrackerEmployeeDepartments,projectTimeTrackerDepartmentCatalog,canViewTimeTrackerEmployees} from './time-tracker-application.js';
 import {validateTimeTrackerGps} from './time-tracker-gps.js';
@@ -354,7 +354,7 @@ export class TimeTrackerNativeClient{
   let otRequests=clockOnly?[]:projectOwnOvertime(otRow?.value||{version:1,requests:[]},access.userId)
    .map(row=>Object.freeze({...row,ownerId:'cloud:'+access.userId,name:access.name}));
   let otAccess=Object.freeze({scope:'OWN_OT_ONLY',
-   bootstrapApprover:false,manualOtManager:false,otContractActive:false,durationOtContractActive:false,durationOtApprover:false,durationOtHrApprover:false,ojtInterns:Object.freeze([])});
+   bootstrapApprover:false,manualOtManager:false,otContractActive:false,durationOtContractActive:false,exactPlacementOtContractActive:false,durationOtApprover:false,durationOtHrApprover:false,ojtInterns:Object.freeze([])});
   // The signed snapshot is the source of OT scope and manual-management capability.
   try{
    if(!clockOnly){
@@ -392,6 +392,7 @@ export class TimeTrackerNativeClient{
    otAccess=Object.freeze({scope:response.scope,
     bootstrapApprover:response.bootstrapApprover,
     manualOtManager,otContractActive:true,durationOtContractActive,
+    exactPlacementOtContractActive:durationOtContractActive&&response.exactPlacementOtContract==='tt-ot-exact-placement-1',
     durationOtApprover,durationOtHrApprover,ojtInterns});
    }
   }catch(error){
@@ -860,6 +861,8 @@ export class TimeTrackerNativeClient{
    deny('Duration-only OT filing is unavailable until the signed duration workflow is active');
   const form=validatePlacedEmployeeOvertimeDraft(draft);
   if(!form.valid)deny(form.message);await checkIdentity(this.auth,this.api,before.access,boardId);
+  if(form.startTime&&!before.access.exactPlacementOtContractActive&&!legacyPlacedOtMinutes(form.durationMinutes))
+   deny('Exact-minute interval filing is not yet active on the server. Existing intervals require 30-minute increments up to 6 hours.');
   const receipt=await this.api.rpc(form.startTime?'timetracker_ot_submit_interval':'timetracker_ot_submit_duration',{
    p_board_id:boardId,p_date:form.date,p_reason:form.reason,
    ...(form.startTime?{p_start_time:form.startTime,p_end_time:form.endTime}:{p_duration_minutes:form.durationMinutes})
@@ -898,6 +901,8 @@ export class TimeTrackerNativeClient{
    return Object.freeze({id:receipt.id,status:receipt.status,ownerId:'ojt:'+internId,
     attendanceFound:receipt.attendanceFound===true});
   }
+  if(form.startTime&&!before.access.exactPlacementOtContractActive&&!legacyPlacedOtMinutes(form.durationMinutes))
+   deny('Exact-minute interval filing is not yet active on the server. Existing intervals require 30-minute increments up to 6 hours.');
   const receipt=await this.api.rpc(form.startTime?'timetracker_ot_submit_manual_interval':'timetracker_ot_submit_manual_duration',{
    p_board_id:boardId,p_owner_id:form.employeeId,p_date:form.date,p_reason:form.reason,
    ...(form.startTime?{p_start_time:form.startTime,p_end_time:form.endTime}:{p_duration_minutes:form.durationMinutes})
@@ -955,6 +960,26 @@ export class TimeTrackerNativeClient{
   return Object.freeze({id:requestId,status:decision});
  }
  /** Filer (while pending) or System Admin/HR (any time) edits reason and exact duration. */
+ async placeOvertimeRequest(boardId,requestId,placementTime){
+  if(!TT_OT_WRITES_ACCEPTED||!uuid.test(requestId||''))deny('Invalid overtime placement');
+  const before=await this.snapshot(boardId);
+  const request=before.otRequests.find(r=>r.id===requestId);
+  if(!canPlaceHistoricalOvertime(request,before.access))deny('This request cannot currently be placed. Refresh overtime and try again.');
+  const form=validateHistoricalOvertimePlacement(request,placementTime);
+  if(!form.valid)deny(form.message);
+  await checkIdentity(this.auth,this.api,before.access,boardId);
+  const receipt=await this.api.rpc('timetracker_ot_place_request',{
+   p_board_id:boardId,p_request_id:requestId,p_expected_status:request.status,
+   p_expected_duration_minutes:request.durationMinutes,p_start_time:form.startTime
+  });
+  if(!isRecord(receipt)||receipt.id!==requestId||receipt.workspaceId!==before.access.workspaceId||
+     receipt.status!==request.status||receipt.durationMinutes!==request.durationMinutes||
+     receipt.otPolicy!==request.otPolicy||receipt.placedBy!==before.access.userId||
+     Date.parse(receipt.intervalStartAt)!==form.startAt||Date.parse(receipt.intervalEndAt)!==form.endAt)
+   deny('Overtime placement receipt is not verified');
+  await checkIdentity(this.auth,this.api,before.access,boardId);
+  return Object.freeze({id:requestId,status:receipt.status,intervalStartAt:receipt.intervalStartAt,intervalEndAt:receipt.intervalEndAt});
+ }
  async editOvertimeRequest(boardId,requestId,{durationMinutes,reason}={}){
   if(typeof requestId==='string'&&requestId.startsWith('ojt:'))
    return this.editInternOvertimeRequest(boardId,requestId,{durationMinutes,reason});
