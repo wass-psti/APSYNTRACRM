@@ -6,6 +6,7 @@ import { chromium } from "playwright";
 
 const css = readFileSync("frontend/apsyntra-styles.bundle.css", "utf8");
 const mobileScript = readFileSync("frontend/mobile-home.js", "utf8");
+const lucideScript = readFileSync("frontend/lucide-icons.js", "utf8");
 const html = `<!doctype html>
 <html lang="en" data-aps-monday-theme="light">
 <head>
@@ -64,6 +65,13 @@ const server = createServer((request, response) => {
       "content-type": "text/javascript; charset=utf-8",
     });
     response.end(mobileScript);
+    return;
+  }
+  if (path === "/frontend/lucide-icons.js") {
+    response.writeHead(200, {
+      "content-type": "text/javascript; charset=utf-8",
+    });
+    response.end(lucideScript);
     return;
   }
   response.writeHead(404);

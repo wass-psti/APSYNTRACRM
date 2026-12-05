@@ -181,20 +181,23 @@ try {
     navLinks: document.querySelectorAll('.aps-sidebar nav[aria-label="Primary"] a.nav-link').length,
     appRows: document.querySelectorAll('.apsm-applications .apsm-list-row').length,
     svgIcons: document.querySelectorAll('.apsm-applications .apsm-list-row .apsm-list-icon svg[data-lucide-icon]').length,
-    favoriteIcons: document.querySelectorAll('.apsm-applications .apsm-list-row .apsm-list-star svg[data-lucide-icon="star"]').length,
+    favoriteIcons: document.querySelectorAll('.apsm-applications .apsm-list-row .apsm-list-star svg[data-lucide-icon]').length,
     scripts: [...document.scripts].map((script)=>script.src),
     text: document.body.innerText.slice(0,400),
   }));
   console.log('CP_CRM_ICON_01D_MOBILE_HOME_DIAGNOSTIC',JSON.stringify({
     ...mobileState,pageErrors,mobileFailedRequests
   }));
-  assert.equal(mobileState.appRows,16,'mobile home must render 16 application rows');
-  assert.equal(mobileState.svgIcons,16,'mobile home must render 16 Lucide application icons');
-  assert.equal(mobileState.favoriteIcons,16,'each application row must render a Lucide favorite star');
+  assert.equal(mobileState.svgIcons,16,'mobile home must render 16 primary Lucide application icons');
+  assert.equal(mobileState.favoriteIcons,16,'mobile home must render 16 Lucide favorite controls');
   const mobileLauncherIconNames = await mobilePage
     .locator('.apsm-applications .apsm-list-row .apsm-list-icon svg[data-lucide-icon]')
     .evaluateAll((icons)=>icons.map((icon)=>icon.dataset.lucideIcon));
   assert.deepEqual(mobileLauncherIconNames,result.iconNames.map((application)=>application.icon));
+  const mobileFavoriteIconNames = await mobilePage
+    .locator('.apsm-applications .apsm-list-row .apsm-list-star svg[data-lucide-icon]')
+    .evaluateAll((icons)=>icons.map((icon)=>icon.dataset.lucideIcon));
+  assert.deepEqual(mobileFavoriteIconNames,Array(16).fill('star'));
   const mobileBottomIconNames = await mobilePage
     .locator('.apsm-bottom-nav svg[data-lucide-icon]')
     .evaluateAll((icons)=>icons.map((icon)=>icon.dataset.lucideIcon));
@@ -215,6 +218,7 @@ try {
         mobileLinkCount,
         mobileIconNames,
         mobileLauncherIconNames,
+        mobileFavoriteIconNames,
         mobileBottomIconNames,
         mobileState,
         mobileFailedRequests,
