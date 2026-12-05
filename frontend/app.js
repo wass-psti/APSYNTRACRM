@@ -59,6 +59,7 @@ import {captureAuthReturn,
  inspectRecoveryToken,requestPasswordRecovery,applyRecoveredPassword} from './auth/account-flows.js';
 import {mountAuthExperience} from './auth/experience.js';
 import {sidebarIcon,animateSidebarSelection,stopSidebarSelection} from './sidebar-visuals.js?v=cp-crm-icon-01d-20261204';
+import {boardIcon} from './board-icons.js?v=cp-crm-boards-icon-01-20261205';
 import {sidebarActiveRoute} from './sidebar-active-route.js?v=cp-ic-crm-01';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
@@ -1414,8 +1415,8 @@ function sidebar(){
      return '<a class="nav-link sidebar-recent-link '+(active?'active':'')+
       '" href="#/boards/'+e(b.id)+'" title="'+e(title)+'" aria-label="'+e(title)+'"'+
       (active?' aria-current="page"':'')+'>'+
-      '<span class="sidebar-board-initial sidebar-tone-'+tone+'" aria-hidden="true">'+
-      e(title.slice(0,1).toUpperCase())+'</span>'+
+      '<span class="sidebar-board-icon sidebar-tone-'+tone+'" aria-hidden="true">'+
+      boardIcon(b)+'</span>'+
       '<span class="nav-label">'+e(title)+'</span></a>';
     }).join('')||(state.boardCatalogError?'<div class="sidebar-empty-recent">Board catalog unavailable</div>':'<div class="sidebar-empty-recent">No boards yet</div>'))+`</nav>
   </div>
@@ -1799,7 +1800,7 @@ function boardCard(board,index){
     (trashBoardSelection.has(board.id)?'checked ':'')+(state.boardLifecycleBusy?'disabled ':'')+
     'aria-label="Select '+e(board.name)+' for permanent deletion"/><span>Select</span></label>':'')+
    '<span class="board-symbol '+iconColor(index)+'" aria-hidden="true">'+
-   e((board.name||'B').slice(0,1).toUpperCase())+'</span>'+options+'</div>'+
+   boardIcon(board)+'</span>'+options+'</div>'+
   '<a class="board-card-main" href="'+href+'" aria-label="Open '+e(board.name||'Untitled board')+'"><h3>'+e(board.name||'Untitled board')+'</h3>'+
   '<p>'+e(publicBoardDescription(board))+'</p>'+
   '<div class="board-card-footer"><span>▤ '+(Number(board.item_count)||0)+' items</span>'+
@@ -1916,7 +1917,7 @@ function dashboardBoardResults(boards){
   <div class="dash-board-list">`+boards.map(board=>{
    const title=String(board.name||'Untitled board');
    return '<a class="dash-board-row" href="#/boards/'+e(board.id)+'" data-dashboard-item data-dashboard-text="'+e(title)+'" hidden>'+
-    '<span class="dash-board-initial" aria-hidden="true">'+e(title.slice(0,1).toUpperCase())+'</span>'+
+    '<span class="dash-board-icon" aria-hidden="true">'+boardIcon(board)+'</span>'+
     '<span class="dash-board-name">'+e(title)+'</span><span class="dash-board-meta">'+e(Number(board.item_count)||0)+' items</span></a>';
   }).join('')+`</div>
   <p class="dash-none" data-dashboard-none hidden>No boards match.</p>
