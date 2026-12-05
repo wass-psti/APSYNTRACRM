@@ -292,8 +292,8 @@ async function run(){
 
    keyboard('[data-board-id="33333333-3333-4333-8333-333333333333"] a.sidebar-recent-link','ArrowRight',true);
    if(find('[data-board-id="33333333-3333-4333-8333-333333333333"]').closest('.board-nav-group')
-     .dataset.sectionId!==operationsId)
-    throw Error('Keyboard move between sections failed');
+     .dataset.sectionId!==temporaryId)
+    throw Error('Keyboard move to the first adjacent section failed');
    drag('[data-board-id="33333333-3333-4333-8333-333333333333"] .board-nav-board-handle',
     '[data-section-id="'+temporaryId+'"].board-nav-group',true);
    await tick();
