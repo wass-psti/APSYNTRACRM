@@ -266,3 +266,15 @@ test('a denied background probe never replaces the loaded snapshot or silently s
  repo.invalidateSnapshot(source);
  assert.equal(repo.isSnapshotCurrent(source),false);
 });
+
+import {evaluationAvatarReferences} from '../employee-evaluation-application.js';
+test('evaluation avatars bind only the actor or verified management personnel links',()=>{
+ const actorId='11111111-1111-4111-8111-111111111111',staffId='22222222-2222-4222-8222-222222222222',otherId='33333333-3333-4333-8333-333333333333';
+ const model={paths:new Map([[actorId,'actor-photo'],[staffId,'staff-photo'],[otherId,'other-photo']])};
+ const source={scope:'management',actor:employee,employees:[employee,{...second,employee_code:otherId}]};
+ const directory={personnel:[{linkedEmployeeId:'e2',personId:staffId},{linkedEmployeeId:'outside',personId:otherId},{linkedEmployeeId:'e1',personId:otherId}]};
+ assert.deepEqual([...evaluationAvatarReferences(source,model,directory,actorId)],[['e1',{path:'actor-photo',userId:actorId}],['e2',{path:'staff-photo',userId:staffId}]]);
+ assert.deepEqual([...evaluationAvatarReferences({...source,scope:'team'},model,directory,actorId)],[['e1',{path:'actor-photo',userId:actorId}]]);
+ assert.equal(evaluationAvatarReferences(source,model,null,actorId).has('e2'),false);
+ assert.equal(evaluationAvatarReferences(source,null,directory,actorId).size,0);
+});

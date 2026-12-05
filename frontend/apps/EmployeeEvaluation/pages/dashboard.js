@@ -1,8 +1,8 @@
 import {organizationLabel,organizationMatches,organizationOptions} from '../domain/organization.js';
 import {visibleSupervisors,visibleTeam,latestCompleted,currentPeriodCompleted,matchesEvaluationStatus,evaluationPeriodActions} from '../domain/reference-views.js';
 import {oiIcon} from '../../../order-intake-icons.js';
-import {memberAvatarContent} from '../../../member-avatars.js';
-import {showEvaluationReport} from './evaluation-report.js';
+import {avatarImageMarkup} from '../../../profile-avatar.js';
+import {showEvaluationReport,showLeadershipCriteria} from './evaluation-report.js';
 import {showDepartmentAssignment} from './department-assignment.js';
 import {departmentFilterValue,departmentFilterId,departmentKey,departmentLabel,directoryMetrics,employeeHistory,filterEmployees,initials} from '../domain/directory.js';
 import {showPersonnelEditor} from './personnel-editor.js';
@@ -13,7 +13,7 @@ import {describeStoredEvaluation} from '../domain/historical-scoring.js';
 import {readPeriodSettings} from '../domain/period-settings.js';
 import {showEvaluationEditor} from './evaluation-editor.js';
 import {CATALOG_VERSION} from '../domain/criteria.js';
-import {activeCatalogVersion,NEXT_CATALOG_VERSION,frameworkLabel} from '../domain/versioned-criteria-candidate.js';
+import {activeCatalogVersion,NEXT_CATALOG_VERSION,frameworkLabel,getVersionedCriteria} from '../domain/versioned-criteria-candidate.js';
 import {historicalAverage,performanceGroups,periodCompletion,individualTrends} from '../domain/historical-scoring.js';
 import {hasIndividualReport,individualReport,rosterReport} from '../domain/reporting.js';
 import {showAnalytics} from './analytics.js';
@@ -21,7 +21,7 @@ import {showEvaluationManual} from './manual.js';
 import {historyOptions,filterHistory} from '../domain/history.js';
 import {addEvaluationNotice,shouldRefreshEvaluation,evaluationSnapshotChanges} from '../domain/notices.js';
 const PAGE_SIZE=24;
-export function mountEmployeeEvaluation(container,repository,{hydrateAvatars=()=>{}}={}){
+export function mountEmployeeEvaluation(container,repository,{loadAvatarReferences=async()=>new Map(),hydrateAvatars=()=>{}}={}){
   const doc=container.ownerDocument;
   const root=doc.createElement('section');
   root.className='ee-app';
@@ -84,12 +84,33 @@ export function mountEmployeeEvaluation(container,repository,{hydrateAvatars=()=
     panel.replaceChildren();panel.hidden=true;
   }
   find('editor').addEventListener('cancel',event=>{event.preventDefault();if(!saving)closeEditor();});
+  let avatarSource=null,avatarReferences=null;
   function avatar(parent,employee){
-    const node=add(parent,'span','','ee-avatar');node.setAttribute('aria-hidden','true');
-    node.innerHTML=memberAvatarContent(initials(employee.name),employee.auth_user_id);
+    const node=add(parent,'span',initials(employee.name),'ee-avatar');node.setAttribute('aria-hidden','true');
+    node.dataset.eeAvatarEmployee=employee.id;
     return node;
   }
-  function refreshAvatars(){void hydrateAvatars(root);}
+  async function refreshAvatars(){
+    const source=snapshot;
+    if(!source||disposed)return;
+    if(avatarSource!==source){
+      avatarSource=source;avatarReferences=Promise.resolve().then(()=>loadAvatarReferences(source)).catch(()=>new Map());
+    }
+    const references=await avatarReferences;
+    if(disposed||saving||snapshot!==source||!repository.isSnapshotCurrent(source))return;
+    for(const node of root.querySelectorAll('[data-ee-avatar-employee]:not([data-ee-avatar-ready])')){
+      const reference=references.get(node.dataset.eeAvatarEmployee);
+      if(!reference)continue;
+      node.innerHTML=avatarImageMarkup(node.textContent,reference);
+      node.dataset.eeAvatarReady='true';
+      void hydrateAvatars(node);
+    }
+  }
+  // Department tones are presentation only; exact recorded department keys still drive filters.
+  function departmentTone(value){
+    const key=departmentKey(value);
+    return ({'Finance and Accounting':'finance','HR and Administration':'admin','General Administration':'admin','Materials and Logistics':'logistics','Sales and Marketing':'sales','Information Technology':'it'})[key]||key||'unassigned';
+  }
   function openPeriodDialog(){
     if(saving||snapshot?.scope!=='management')return;
     closeEditor();showEvaluationConfiguration(find('editor'),snapshot,savePeriod,{onClose:closeEditor,periodOnly:true});
@@ -176,7 +197,7 @@ export function mountEmployeeEvaluation(container,repository,{hydrateAvatars=()=
     const config = management && selectedView === 'configuration';
     const analytics = management && selectedView === 'analytics';
     const special = selectedView==='gm'||selectedView==='supervisor';
-    find('tabs').hidden = !management;
+    find('tabs').hidden = !management||special;
     find('gm').hidden = !management;
     find('supervisor').hidden = !management;
     find('directory').hidden = config||special||analytics;
@@ -282,7 +303,7 @@ export function mountEmployeeEvaluation(container,repository,{hydrateAvatars=()=
       if(!matching.length)add(grid,'p','No matching '+(selected?'team members.':'supervisors.'));
       for(const employee of matching){
         if(gm||selected){renderEmployeeCard(grid,employee,gm?'leadership-v3':'staff-v3');continue;}
-        const card=add(grid,'article','','ee-card ee-supervisor-card');card.dataset.department=departmentKey(employee.department)??'unassigned';
+        const card=add(grid,'article','','ee-card ee-supervisor-card');card.dataset.department=departmentTone(employee.department);
         const open=add(card,'button','','ee-supervisor-select');open.type='button';open.setAttribute('aria-label','View team of '+employee.name);
         avatar(open,employee);
         add(open,'strong',employee.name);add(open,'span',departmentLabel(employee.department),'ee-department-chip');
@@ -397,7 +418,7 @@ export function mountEmployeeEvaluation(container,repository,{hydrateAvatars=()=
     const card=add(parent,'article','','ee-card');
     const header=add(card,'div','','ee-person');
     avatar(header,employee);
-    const name=add(header,'div','','ee-person-name');add(name,'h2',employee.name);add(name,'span',departmentLabel(employee.department),'ee-department-chip');card.dataset.department=departmentKey(employee.department)??'unassigned';
+    const name=add(header,'div','','ee-person-name');add(name,'h2',employee.name);add(name,'span',departmentLabel(employee.department),'ee-department-chip');card.dataset.department=departmentTone(employee.department);
     if(!employee.active)add(card,'p','Inactive');
     const details=add(card,'details','','ee-card-details');add(details,'summary','Employee details');
     if(employee.job_title)add(details,'p',employee.job_title);
@@ -407,7 +428,12 @@ export function mountEmployeeEvaluation(container,repository,{hydrateAvatars=()=
     add(details,'p','Supervisor: '+(supervisor?.name||(employee.supervisor_id?'Not in current view':'Unassigned')));
     if(snapshot.scope==='management'){const edit=add(card,'button','Edit employee');edit.type='button';edit.addEventListener('click',()=>openEditor(employee));}
     const rows=employeeHistory(snapshot,employee.id);
-    if(hasIndividualReport(snapshot,employee.id,frameworkKey)){
+    const hasReport=hasIndividualReport(snapshot,employee.id,frameworkKey);
+    if(frameworkKey==='leadership-v3'&&!hasReport){
+      const criteria=getVersionedCriteria(activeCatalogVersion(snapshot.settings),frameworkKey,employee.dda_department_id);
+      if(criteria?.length){const button=add(card,'button','Criteria Report','ee-report-button');button.type='button';button.addEventListener('click',()=>{if(!saving){closeEditor();showLeadershipCriteria(find('editor'),employee.name,criteria,closeEditor);showModal();}});}
+    }
+    if(hasReport){
       const report=add(card,'button',frameworkKey==='leadership-v3'?'Criteria Report':'Report','ee-report-button');report.type='button';
       report.addEventListener('click',()=>{if(!saving){closeEditor();showEvaluationReport(find('editor'),individualReport(snapshot,employee.id,frameworkKey),button=>void exportReport(button,source=>individualReport(source,employee.id,frameworkKey)),closeEditor);showModal();}});
       const pdf=add(card,'button','Export individual PDF','ee-secondary-report');pdf.type='button';
@@ -418,8 +444,8 @@ export function mountEmployeeEvaluation(container,repository,{hydrateAvatars=()=
     add(score,'strong',latest?latest.score.score.toFixed(2):'Not evaluated');
     if(latest)add(score,'span',latest.score.label+' · '+latest.row.period);
     if(latest){score.dataset.rated='true';score.dataset.classification=latest.score.label;}
-    if(frameworkKey==='leadership-v3')score.setAttribute('aria-label','Leadership Score');
-    if(frameworkKey==='leadership-v3')add(card,'p',visibleTeam(snapshot,employee.id).length+' direct reports');
+    if(frameworkKey==='leadership-v3'){score.setAttribute('aria-label','Leadership Score');add(score,'span','Leadership Score');}
+    if(frameworkKey==='leadership-v3')add(name,'p',visibleTeam(snapshot,employee.id).length+' team members');
     const actions=evaluationPeriodActions(snapshot,employee,frameworkKey);
     if(actions.canCreate&&typeof repository.saveEvaluationV3==='function'){
       if(activeCatalogVersion(snapshot.settings)===NEXT_CATALOG_VERSION){
@@ -433,6 +459,8 @@ export function mountEmployeeEvaluation(container,repository,{hydrateAvatars=()=
       const button=add(card,'button',label,'ee-primary');button.type='button';button.addEventListener('click',()=>openEvaluation(employee,current));
     }
     // Keep evaluation actions first and supporting employee metadata optional.
+    for(const report of card.querySelectorAll('.ee-report-button,.ee-secondary-report'))card.insertBefore(report,card.querySelector('.ee-primary')||details);
+    card.insertBefore(score,card.querySelector('.ee-report-button,.ee-secondary-report,.ee-primary')||details);
     card.append(details);
     if(rows.length){
       const trends=individualTrends(rows);
@@ -564,8 +592,10 @@ find('add').hidden=!management;find('personnel').hidden=!management||typeof repo
     if(management)for(const row of snapshot.employees){const id=departmentKey(row.department);if(!options.has(id))options.set(id,{id,label:departmentLabel(row.department),count:0});}
     const allChip=add(chips,'button','All Departments','ee-department-chip');allChip.type='button';allChip.addEventListener('click',()=>{selector.value='';page=0;renderDirectory();});
     for(const department of options.values()){
-      const chip=add(chips,'button',department.label+': '+department.count,'ee-department-chip');chip.type='button';chip.dataset.department=department.id??'unassigned';
-      chip.addEventListener('click',()=>{selector.value=departmentFilterValue(department.id);page=0;renderDirectory();});
+      if(department.count>0){
+        const chip=add(chips,'button',department.label+': '+department.count,'ee-department-chip');chip.type='button';chip.dataset.department=departmentTone(department.id);
+        chip.addEventListener('click',()=>{selector.value=departmentFilterValue(department.id);page=0;renderDirectory();});
+      }
       const option=add(selector,'option',department.label);option.value=departmentFilterValue(department.id);
     }
     if([...selector.options].some(option=>option.value===selection))selector.value=selection;

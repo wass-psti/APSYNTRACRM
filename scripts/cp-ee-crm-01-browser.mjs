@@ -222,6 +222,15 @@ try{
  await page.getByRole('button',{name:'GM',exact:true}).click();
  assert.equal(await refView.getAttribute('data-ee-reference-mode'),'gm');
  assert.equal(await refView.locator('.ee-card').count(),2);
+ assert.equal(await page.locator('[data-ee-tabs]').isVisible(),false);
+ assert.equal(await refView.getByRole('button',{name:'Criteria Report',exact:true}).count(),2);
+ await refView.getByRole('button',{name:'Criteria Report',exact:true}).first().click();
+ const catalog=page.locator('[data-ee-editor]');assert.equal(await catalog.evaluate(el=>el.open),true);
+ assert.match(await catalog.textContent(),/No completed leadership evaluation is available/);
+ assert.equal(await catalog.locator('.ee-history').count(),15);
+ const criteriaPdf=page.waitForEvent('download');await catalog.getByRole('button',{name:'Export PDF'}).click();
+ assert.equal((await readFile(await (await criteriaPdf).path())).subarray(0,5).toString(),'%PDF-');
+ await catalog.getByRole('button',{name:'Close',exact:true}).click();
  assert.equal(await refView.getByText('Fixture Finance',{exact:true}).count(),0);
  assert.equal(await refView.locator('.ee-reference-metrics .ee-metric').count(),4);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
@@ -242,6 +251,7 @@ try{
  await page.evaluate(()=>window.fixtureNonstandard=true);
  await page.getByRole('button',{name:'Refresh'}).click();
  await page.locator('[data-ee-departments]').filter({hasText:'QA ONLY: 1'}).waitFor();
+ assert.equal(await page.locator('[data-ee-departments] button').filter({hasText:/: 0$/}).count(),0);
  await page.locator('[data-ee-department]').selectOption('department:QA ONLY');
  assert.equal(await page.locator('[data-ee-grid] .ee-card').count(),1);
  assert.match(await page.locator('[data-ee-grid]').textContent(),/QA ONLY/);
@@ -261,6 +271,13 @@ try{
  assert.equal(await page.locator('[data-ee-configuration] .ee-criteria-list').last().locator('li').count(),15);
  await page.evaluate(()=>window.fixtureSettingsEnabled=true);
  await page.getByRole('button',{name:'Refresh'}).click();
+ await page.getByLabel('Active period').waitFor();
+ await page.getByRole('button',{name:'Eval Period',exact:true}).click();
+ const settingsDialog=page.locator('[data-ee-editor]');
+ const toggle=settingsDialog.getByRole('switch',{name:'Allow evaluations'});
+ await toggle.check();assert.equal(await settingsDialog.getByLabel('Evaluation window').inputValue(),'Open');
+ await toggle.uncheck();assert.equal(await settingsDialog.getByLabel('Evaluation window').inputValue(),'Closed');
+ await settingsDialog.getByRole('button',{name:'Cancel'}).click();
  await page.getByLabel('Active period').fill('FY2027');
  await page.getByLabel('Evaluation window').selectOption('Open');
  await page.getByLabel('Grace period (days)').fill('2');
