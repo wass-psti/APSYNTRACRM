@@ -913,6 +913,9 @@ test('application wires historical placement through the signed native client an
  const employeeSubmit=app.slice(app.indexOf("if(event.target.id==='tt-ot-form')"),app.indexOf("if(event.target.id==='login-form')"));
  assert.match(employeeSubmit,/timeTracker\.submitOvertime\(state\.boardId,draft\)/);
  assert.match(employeeSubmit,/\.catch\(notice\)/);
+ const placementSubmit=app.slice(app.indexOf("if(event.target.id==='tt-ot-place-form')"),app.indexOf("if(event.target.id==='tt-ot-edit-form')"));
+ assert.match(placementSubmit,/timeTracker\.placeOvertimeRequest\(state\.boardId,requestId,placementTime\)/);
+ assert.match(placementSubmit,/\.catch\(notice\)/);
 });
 test('signed historical placement checks exact RPC and receipt',async()=>{
  const id='50000000-0000-4000-8000-000000000051',date='2026-11-01';
