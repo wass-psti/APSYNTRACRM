@@ -26054,6 +26054,16 @@ html[data-aps-monday-theme="dark"] #app :is(input,textarea).aps-placeholder-enha
 }
 
 /* frontend/foreground-overlay.css */
+/* Shared measured menu surface. Geometry is supplied by the CSSOM rule in
+   foreground-overlay.js; this base keeps long lists scrollable on every engine. */
+.aps-foreground-menu:popover-open{
+ box-sizing:border-box;max-width:calc(100vw - 20px);
+ overflow-y:auto;overscroll-behavior:contain;
+}
+/* Keep unresolved top-layer menus hidden until measured or guarded geometry is valid. */
+.aps-foreground-surface.aps-foreground-pending:popover-open{
+ visibility:hidden!important;
+}
 /* CP-CRM-OVERLAY-02 — reliable implicit popover anchoring.
  * showPopover({source:trigger}) supplies the implicit anchor. With anchor()
  * offsets, position-anchor:auto MUST be explicit (not a named anchor).
@@ -26072,11 +26082,6 @@ html[data-aps-monday-theme="dark"] #app :is(input,textarea).aps-placeholder-enha
   overflow-y:auto;
   overscroll-behavior:contain;
   position-try-fallbacks:flip-block,flip-inline;
- }
- /* Keep an unresolved anchor from ever flashing at 0,0. The component
-    removes this flag after its first verified layout measurement. */
- .aps-foreground-surface.aps-foreground-pending:popover-open{
-  visibility:hidden!important;
  }
  .aps-select-listbox.aps-foreground-select:popover-open{
   top:calc(anchor(bottom) + 7px)!important;

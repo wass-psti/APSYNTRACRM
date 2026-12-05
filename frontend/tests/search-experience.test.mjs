@@ -141,7 +141,7 @@ test('shared Floating UI is lazy, pinned, collision-aware and strictly CSP-compl
   'https://unpkg.com/@floating-ui/core@1.8.0/dist/floating-ui.core.umd.min.js');
  assert.equal(FLOATING_SELECT_URL,
   'https://unpkg.com/@floating-ui/dom@1.8.0/dist/floating-ui.dom.umd.min.js');
- assert.match(source,/import \{loadPinnedFloatingUI\} from '\.\/select-experience\.js'/);
+ assert.match(source,/import \{loadPinnedFloatingUI\} from '\.\/select-experience\.js(?:\?v=[^']+)?'/);
  for(const prop of ['computePosition','autoUpdate','offset','flip','shift','size'])
   assert.ok(source.includes('lib.'+prop),prop);
  assert.match(source,/strategy:'absolute'/);
@@ -170,7 +170,7 @@ test('CSS respects existing role filters and TimeTracker layouts, keyboard, mobi
  assert.match(source,/node\.animate\(\[/);
 });
 test('application startup and exact-commit GitHub Pages manifest cover shared search assets',()=>{
- assert.match(app,/import \{startSearchExperience\} from '\.\/search-experience\.js'/);
+ assert.match(app,/import \{startSearchExperience\} from '\.\/search-experience\.js(?:\?v=[^']+)?'/);
  assert.match(app,/startSearchExperience\(document\.body\)/);
  assert.ok(app.indexOf('startSearchExperience(document.body)')>
   app.indexOf('startActionMenuExperience(document.body)'));
@@ -181,4 +181,14 @@ test('application startup and exact-commit GitHub Pages manifest cover shared se
  assert.match(index,/script type="module" src="\.\/frontend\/app\.js(?:\?v=[^"]+)?"/);
  const stop=startSearchExperience(null);
  assert.equal(typeof stop,'function');assert.doesNotThrow(stop);
+});
+
+
+test('search suggestions coexist with other dropdowns and preserve focus on registered interactions',()=>{
+ assert.match(source,/registerDropdownTrigger\(input\)/);
+ assert.match(source,/registerOpenDropdown\(input,menu/);
+ assert.match(source,/isDropdownInteractionTarget\(doc,target\)/);
+ assert.doesNotMatch(source,/let running=true,active=null/);
+ assert.doesNotMatch(source,/doc\.addEventListener\('pointerdown',outside/);
+ assert.match(source,/target!==doc\.body&&target!==doc\.documentElement/);
 });

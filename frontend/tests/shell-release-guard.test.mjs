@@ -19,24 +19,22 @@ test('splash is the animated logo, not the WebGL neural scene',()=>{
  assert.equal(existsSync('frontend/initialization-neural-scene.js'),false,'neural scene file restored'+hint);
 });
 
-test('dashboard lists the sidebar applications and searches apps and boards, with account-menu layering',()=>{
+test('the sidebar owns application selection while the overview keeps board search and account-menu layering',()=>{
  const app=read('frontend/app.js'),bundle=read('frontend/apsyntra-styles.bundle.css'),nav=read('frontend/shell-navigation.js');
  const sidebar=app.slice(app.indexOf('function sidebar(){'),app.indexOf('// One permission-checked application list for the sidebar'));
  const overview=app.slice(app.indexOf('function overview(){'),app.indexOf('function boardsPage(){'));
  assert.match(sidebar,/const applications=navigationApplications\(\)/,'sidebar application list missing'+hint);
  assert.match(sidebar,/Application/,'Application section missing'+hint);
  assert.match(sidebar,/sidebarNav\(\s*application\.href/,'sidebar application links missing'+hint);
- assert.match(overview,/dashboardApps\(\)/,'dashboard applications grid missing'+hint);
- assert.match(app,/function dashboardApplications\(\)\{\n const applications=navigationApplications\(\);/,'dashboard apps must use the same permission-checked list as the sidebar'+hint);
- assert.match(app,/orderApplications\(applications\.map\(app=>app\.href\),shared\)/,'dashboard apps must follow the sidebar order'+hint);
- assert.match(overview,/dashboardSearch\(\)/,'overview search missing'+hint);
+ assert.doesNotMatch(overview,/dash-apps|dash-app-grid|dashboardApps|dashboardApplications/,'duplicate overview app selector remains'+hint);
+ assert.match(overview,/dashboardSearch\(\)/,'overview board search missing'+hint);
  assert.match(overview,/dashboardBoardResults\(visibleBoards\)/,'all-board search results missing'+hint);
- assert.ok(bundle.includes('.dash-app-grid'),'dashboard application CSS missing from the bundle'+hint);
+ assert.ok(!bundle.includes('.dash-app'),'duplicate dashboard application CSS remains'+hint);
  assert.ok(bundle.includes('.aps-account-menu[popover]'),'account menu top-layer CSS missing from the bundle'+hint);
- assert.match(nav,/showPopover\(\)/,'account menu no longer opens in the top layer'+hint);
- assert.match(nav,/export function mountDashboardSearch/,'dashboard search behaviour missing'+hint);
- assert.match(nav,/Live search over the dashboard's applications and every board/,'apps-and-boards search contract missing'+hint);
- assert.match(nav,/\[data-dashboard-section="apps"\]/,'search must filter the applications'+hint);
+ assert.match(nav,/showPopover\(\{source: trigger\}\)/,'account menu no longer opens in the top layer'+hint);
+ assert.match(nav,/showForegroundPopover\(menu, trigger/,'account menu no longer uses shared measured placement'+hint);
+ assert.match(nav,/export function mountDashboardSearch/,'dashboard board search behaviour missing'+hint);
+ assert.match(nav,/Live search over every dashboard board/,'board-only search contract missing'+hint);
 });
 test('sidebar apps are reordered by dragging, without arrow buttons or a panel',()=>{
  const nav=read('frontend/shell-navigation.js'),css=read('frontend/monday-inspired-ui.css');

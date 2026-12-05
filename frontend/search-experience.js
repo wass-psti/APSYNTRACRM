@@ -3,9 +3,10 @@
  * No remote search, telemetry, persisted history, raw GPS, or permissions changes.
  * CSP-safe: Floating UI results only toggle predefined CSS classes.
  */
-import {createLucideActionIcon} from './action-menu-experience.js';
-import {loadPinnedFloatingUI} from './select-experience.js';
-import {showForegroundPopover,supportsForegroundPopover} from './foreground-overlay.js';
+import {createLucideActionIcon} from './action-menu-experience.js?v=cp-crm-dropdown-02a4-20261205';
+import {loadPinnedFloatingUI} from './select-experience.js?v=cp-crm-dropdown-02a4-20261205';
+import {showForegroundPopover,supportsForegroundPopover} from './foreground-overlay.js?v=cp-crm-dropdown-02a4-20261205';
+import {registerDropdownTrigger,registerOpenDropdown,isDropdownInteractionTarget} from './dropdown-manager.js?v=cp-crm-dropdown-02a4-20261205';
 
 export const SEARCH_SELECTOR='input[type="search"],input.search-input:not([type]),input.search-input[type="text"]';
 export const MAX_SEARCH_SUGGESTIONS=6;
@@ -93,7 +94,7 @@ export function startSearchExperience(root=globalThis.document?.body){
  const doc=root?.ownerDocument||globalThis.document;
  if(!root?.querySelectorAll||!doc||typeof MutationObserver!=='function')return ()=>{};
  const win=doc.defaultView||globalThis.window;
- let running=true,active=null;
+ let running=true;
  const controls=new Map();
  function attach(input){
   if(!running||!input?.isConnected||controls.has(input)||!isSearchField(input))return;
@@ -103,6 +104,7 @@ export function startSearchExperience(root=globalThis.document?.body){
    null:LOCAL_SEARCH_SOURCES[input.id]||null;
   const id='aps-search-'+(++serial);
   const abort=new AbortController();
+  const releaseTrigger=registerDropdownTrigger(input);
   const shell=doc.createElement('span');
   shell.className='aps-search-field';
   const icon=doc.createElement('span');
@@ -153,7 +155,7 @@ export function startSearchExperience(root=globalThis.document?.body){
   }
   // Native search, keyboard, and browser autofill continue to use the original input.
   let suggestions=[],optionNodes=[],cursor=-1,stopPosition=null,
-   stopForeground=null,disposed=false;
+   stopForeground=null,stopManager=null,disposed=false;
   function restore(name,original){
    if(original===null)input.removeAttribute(name);
    else input.setAttribute(name,original);
@@ -162,6 +164,7 @@ export function startSearchExperience(root=globalThis.document?.body){
    if(menu.hidden)return;
    stopPosition?.();stopPosition=null;
    stopForeground?.();stopForeground=null;
+   stopManager?.();stopManager=null;
    menu.hidden=true;menu.replaceChildren();
    menu.classList.remove('aps-search-above','aps-search-align-end',
     'aps-search-compact','aps-search-medium');
@@ -169,11 +172,10 @@ export function startSearchExperience(root=globalThis.document?.body){
    restore('aria-controls',beforeControls);
    restore('aria-activedescendant',beforeActivedescendant);
    suggestions=[];optionNodes=[];cursor=-1;
-   if(active===controller)active=null;
   }
   function destroy(){
    if(disposed)return;
-   close();disposed=true;abort.abort();
+   close();disposed=true;abort.abort();releaseTrigger();
    input.classList.remove('aps-search-source');
    restore('role',beforeRole);restore('aria-autocomplete',beforeAutocomplete);
    restore('aria-haspopup',beforeHasPopup);restore('aria-expanded',beforeExpanded);
@@ -232,11 +234,14 @@ export function startSearchExperience(root=globalThis.document?.body){
     node.textContent=found[i].label;
     optionNodes.push(node);menu.append(node);
    }
-   if(active&&active!==controller)active.close();
-   active=controller;menu.hidden=false;
+   menu.hidden=false;
    stopForeground=showForegroundPopover(menu,input,{
-    kind:'search',onDismiss:()=>close()
+    kind:'search',maxHeight:315,onDismiss:()=>close()
    });
+   if(!stopForeground){
+    stopManager=registerOpenDropdown(input,menu,()=>close());
+    if(!stopManager){close();return;}
+   }
    input.setAttribute('aria-expanded','true');
    input.setAttribute('aria-controls',menu.id);
    status.textContent=String(found.length)+' local suggestion'+(found.length===1?'':'s');
@@ -274,7 +279,9 @@ export function startSearchExperience(root=globalThis.document?.body){
   input.addEventListener('focus',queueUpdate,{signal:abort.signal});
   input.addEventListener('keydown',onKey,{signal:abort.signal});
   input.addEventListener('blur',()=>queueMicrotask(()=>{
-   if(!shell.contains(doc.activeElement))close();
+   const target=doc.activeElement;
+   if(target!==doc.body&&target!==doc.documentElement&&
+      !shell.contains(target)&&!isDropdownInteractionTarget(doc,target))close();
   }),{signal:abort.signal});
   menu.addEventListener('pointerdown',event=>event.preventDefault(),
    {signal:abort.signal});
@@ -305,15 +312,10 @@ export function startSearchExperience(root=globalThis.document?.body){
    if(!control.input.isConnected)control.destroy();
  });
  observer.observe(root,{childList:true,subtree:true});
- const outside=event=>{
-  if(active&&!active.input.parentElement?.contains(event.target))active.close();
- };
- doc.addEventListener('pointerdown',outside,true);
  scan(root);
  return ()=>{
   if(!running)return;
   running=false;observer.disconnect();
-  doc.removeEventListener('pointerdown',outside,true);
   for(const control of controls.values())control.destroy();
   controls.clear();
  };
