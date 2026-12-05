@@ -37,7 +37,7 @@ test('toolbar integration delegates positioning and lifecycle to the shared mana
 
 test('application still loads the board-only adapter lazily without exclusivity handlers',()=>{
   const app=readFileSync('frontend/app.js','utf8');
-  assert.ok(app.includes("boardToolbarPopoverPromise=import('./board/presentation/toolbar-popovers.js?v=cp-crm-dropdown-02a4-20261205')"));
+  assert.ok(app.includes("boardToolbarPopoverPromise=import('./board/presentation/toolbar-popovers.js?v=cp-crm-dropdown-02a2-20261205')"));
   assert.match(app,/installBoardToolbarPopoverBehavior\(root,document\)/);
   assert.doesNotMatch(app,/closeBoardCardMenus\(active\)/);
   assert.doesNotMatch(app,/if\(event\.target\.open\)closeBoardCardMenus/);
