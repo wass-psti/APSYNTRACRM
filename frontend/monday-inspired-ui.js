@@ -3,7 +3,7 @@
  * No extra API, role, workspace membership, or data persistence authority.
  * Never renders fabricated notifications or activity records.
  */
-import {mountSidebarTools,mountAccountMenu,mountDashboardSearch} from './shell-navigation.js?v=cp-crm-icon-01c-20261204';
+import {mountSidebarTools,mountAccountMenu,mountDashboardSearch} from './shell-navigation.js?v=cp-crm-dropdown-02a-20261205';
 import {mountBoardNavigationSections} from './board-navigation-sections.js?v=cp-crm-board-nav-02a-20261205';
 const app = document.getElementById('app');
 const THEME_KEY = 'apsyntra.monday-ui-theme';
