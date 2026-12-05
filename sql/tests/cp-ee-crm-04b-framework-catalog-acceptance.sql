@@ -42,6 +42,33 @@ BEGIN
  END LOOP;
  IF (SELECT count(*) FROM pg_temp.employee_evaluation_evaluations WHERE employee_id=e2 AND period='FY2026-Q4')<>4 THEN RAISE EXCEPTION 'Framework coexistence failed'; END IF;
  IF EXISTS(SELECT * FROM pg_temp.ee04b_original EXCEPT SELECT * FROM pg_temp.employee_evaluation_evaluations) THEN RAISE EXCEPTION 'Original history changed'; END IF;
+ -- General Administration has no Staff catalog; Quick and Leadership remain global.
+ UPDATE pg_temp.employee_evaluation_employees
+  SET department='General Administration',dda_department_id='General Administration' WHERE id=e2;
+ UPDATE pg_temp.employee_evaluation_settings SET active_period='FY2026-GA';
+ base:=jsonb_build_object('employeeId',e2,'evaluatorId',a,'period','FY2026-GA',
+  'criteriaVersion','v3-approved-catalog-3','status','Draft','ratings','{}'::jsonb);
+ IF pg_temp.employee_evaluation_catalog_versioned('v3-approved-catalog-3','staff-v3','General Administration') IS NOT NULL
+ THEN RAISE EXCEPTION 'General Administration Staff catalog unexpectedly available'; END IF;
+ IF jsonb_array_length(pg_temp.employee_evaluation_catalog_versioned('v3-approved-catalog-3','quick-v3',NULL)) IS DISTINCT FROM 7
+ OR jsonb_array_length(pg_temp.employee_evaluation_catalog_versioned('v3-approved-catalog-3','leadership-v3',NULL)) IS DISTINCT FROM 15
+ THEN RAISE EXCEPTION 'Quick or Leadership catalog changed for General Administration'; END IF;
+ BEGIN
+  PERFORM pg_temp.employee_evaluation_save_v3(base||jsonb_build_object('frameworkKey','staff-v3'));
+  RAISE EXCEPTION 'General Administration Staff evaluation unexpectedly accepted';
+ EXCEPTION WHEN SQLSTATE '22023' THEN NULL;
+ END;
+ FOREACH item IN ARRAY ARRAY['quick-v3','leadership-v3'] LOOP
+  saved:=pg_temp.employee_evaluation_save_v3(base||jsonb_build_object('frameworkKey',item));
+  IF jsonb_array_length(saved->'criteria_snapshot')<>(CASE item WHEN 'quick-v3' THEN 7 ELSE 15 END)
+  THEN RAISE EXCEPTION 'General Administration Quick/Leadership criteria mismatch'; END IF;
+ END LOOP;
+ IF EXISTS(SELECT 1 FROM pg_temp.employee_evaluation_evaluations
+  WHERE employee_id=e2 AND period='FY2026-GA' AND framework_key='staff-v3')
+ OR (SELECT count(*) FROM pg_temp.employee_evaluation_evaluations
+  WHERE employee_id=e2 AND period='FY2026-GA' AND framework_key IN ('quick-v3','leadership-v3'))<>2
+ THEN RAISE EXCEPTION 'General Administration assessment policy not enforced'; END IF;
+ RAISE NOTICE 'CP_EE_CRM_05A1_GA_STAFF_EXCLUSION_PASS';
  RAISE NOTICE 'CP_EE_CRM_04B2_CATALOG_LIFECYCLE_PASS';
 END;
 $accept$;
