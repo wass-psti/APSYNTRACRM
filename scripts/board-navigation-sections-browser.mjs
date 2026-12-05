@@ -330,25 +330,23 @@ async function run(){
    if(parentOf(state(),spare)!==research)
     throw Error('Section reparenting menu failed after drag');
 
-   const engineeringGroup=group(engineering);
-   engineeringGroup.querySelector('[data-board-nav-action="collapse"]').click();
-   if(!engineeringGroup.querySelector(':scope > .board-nav-items').hidden)
+   group(engineering).querySelector('[data-board-nav-action="collapse"]').click();
+   if(!group(engineering).querySelector(':scope > .board-nav-items').hidden)
     throw Error('Parent collapse failed');
-   engineeringGroup.querySelector('[data-board-nav-action="collapse"]').click();
-   if(engineeringGroup.querySelector(':scope > .board-nav-items').hidden)
+   group(engineering).querySelector('[data-board-nav-action="collapse"]').click();
+   if(group(engineering).querySelector(':scope > .board-nav-items').hidden)
     throw Error('Parent expand failed');
 
-   const spareGroup=group(spare);
-   spareGroup.querySelector('.board-nav-section-menu>summary').click();
+   group(spare).querySelector('.board-nav-section-menu>summary').click();
    await tick();
-   const color=spareGroup.querySelector('[data-board-nav-color]');
+   const color=group(spare).querySelector('[data-board-nav-color]');
    color.value='#e05252';
    color.dispatchEvent(new Event('change',{bubbles:true}));
    await tick();
    if(!document.querySelector('style[data-board-navigation-colors]').textContent.includes('#E05252'))
     throw Error('Nested section custom color failed');
 
-   const rename=spareGroup.querySelector('[data-board-nav-action="rename"]');
+   const rename=group(spare).querySelector('[data-board-nav-action="rename"]');
    rename.click();
    const renameForm=find('[data-board-nav-rename-form][data-section-id="'+spare+'"]');
    renameForm.querySelector('input').value='Spare Parts QA';
