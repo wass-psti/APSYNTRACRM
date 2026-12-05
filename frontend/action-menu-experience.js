@@ -4,9 +4,9 @@
  * Decorative SVG path data are from Lucide (ISC license), rendered as DOM nodes.
  * No new permissions, remote data access, inline styles or CSSOM mutations.
  */
-import {loadPinnedFloatingUI} from './select-experience.js';
-import {showForegroundPopover} from './foreground-overlay.js';
-import {registerDropdownTrigger,registerOpenDropdown} from './dropdown-manager.js';
+import {loadPinnedFloatingUI} from './select-experience.js?v=cp-crm-dropdown-02a-20261205';
+import {showForegroundPopover} from './foreground-overlay.js?v=cp-crm-dropdown-02a-20261205';
+import {registerDropdownTrigger,registerOpenDropdown} from './dropdown-manager.js?v=cp-crm-dropdown-02a-20261205';
 import {lucideNodes} from './lucide-icons.js?v=cp-crm-icon-01d-20261204';
 
 export const ACTION_MENU_SELECTORS=[
