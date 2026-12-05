@@ -514,6 +514,22 @@ test('only the opted-in legacy menu uses a hidden-until-validated anchor fallbac
  assert.equal(f.open,false);
 });
 
+test('legacy anchor fallback accepts a correctly flipped menu above its trigger',()=>{
+ const f=fixture({cssom:false,anchorSupport:true});
+ f.menu.getBoundingClientRect=()=>({
+  left:700,top:180,right:910,bottom:300,width:210,height:120
+ });
+ const stop=showForegroundPopover(f.menu,f.trigger,{
+  kind:'menu',allowAnchorFallback:true
+ });
+ assert.equal(typeof stop,'function');
+ f.flush();
+ assert.equal(f.open,true);
+ assert.equal(f.menu.classList.contains('aps-foreground-pending'),false);
+ stop();
+ assert.equal(f.open,false);
+});
+
 test('legacy anchor fallback rejects an unpositioned top-left menu before revealing it',()=>{
  const f=fixture({cssom:false,anchorSupport:true});
  f.trigger.getBoundingClientRect=()=>({
