@@ -6,8 +6,8 @@ export const DDA_RELEASE_ENABLED=true;
 export const DDA_ROUTE_SECTION='daily-department-activity';
 export const DDA_HOST_MARKUP='<div id="dda-native-host"></div>';
 export const DDA_APPLICATION=Object.freeze({
-  id:DDA_ROUTE_SECTION,moduleKey:null,name:'Task Traceability',
-  label:'Task Traceability',routeKind:'auxiliary',
+  id:DDA_ROUTE_SECTION,moduleKey:null,name:'WorkTracer Portal',
+  label:'WorkTracer Portal',routeKind:'auxiliary',
   route:'#/'+DDA_ROUTE_SECTION,navigationOrder:160,boardId:null,
   ownerWorkspaceId:WORK_MANAGEMENT_WORKSPACE_ID
 });

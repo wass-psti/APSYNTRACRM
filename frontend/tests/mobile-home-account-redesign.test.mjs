@@ -44,7 +44,7 @@ test('mobile account styles use a new cache key and override desktop settings vi
  const entry=readFileSync('index.html','utf8');
  const bundle=readFileSync('frontend/apsyntra-styles.bundle.css','utf8');
  assert.match(entry,/apsyntra-styles\.bundle\.css\?v=cp-mobile-workspace-switch-01-account-02-tt-reference-03/);
- assert.match(entry,/mobile-home\.js\?v=cp-mobile-workspace-switch-01-account-03-worktracer-portal-01/);
+ assert.match(entry,/mobile-home\.js\?v=cp-mobile-workspace-switch-01-account-03-worktracer-portal-01-cp-crm-icon-01d-20261204-cp-crm-sidebar-label-02a-20261205/);
  assert.ok(bundle.includes(css));
  assert.match(css,/\.aps-settings:not\(\.apsm-profile-expanded\):not\(\.apsm-security-expanded\) \.settings-grid\s*\{\s*display: none !important/);
  assert.match(css,/\.apsm-account-list button \+ button \{ border-top:/);

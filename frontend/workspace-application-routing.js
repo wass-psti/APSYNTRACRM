@@ -2,12 +2,12 @@
  * This is presentation/routing metadata only. It does not grant or deny server
  * permissions; existing signed APIs remain authoritative for application data.
  */
-import {DDA_APPLICATION} from "./dda-release.js";
+import {DDA_APPLICATION} from "./dda-release.js?v=cp-crm-sidebar-label-02a-20261205";
 import {
   WORK_MANAGEMENT_APPLICATIONS,
   WORK_MANAGEMENT_BOARD_IDS,
   applicationsForWorkspace,
-} from "./workspace-application-ownership.js?v=cp-ic-crm-01";
+} from "./workspace-application-ownership.js?v=cp-crm-sidebar-label-02a-20261205";
 import {
   isWorkspaceId,
   WORK_MANAGEMENT_WORKSPACE_ID,
