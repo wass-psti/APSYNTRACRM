@@ -1,0 +1,121 @@
+# CP-CRM-DROPDOWN-02A — Unified Multi-Instance Dropdown Positioning and Lifecycle
+
+## Objective
+
+Replace fragmented, single-active dropdown behavior with a shared viewport-aware lifecycle while preserving the existing application DOM, delegated actions, forms, routes, data contracts and workspace behavior.
+
+This is a frontend-only implementation. It introduces no database migrations, API changes, membership changes, role changes or authorization policy changes.
+
+## Architecture
+
+### 1. Document-scoped lifecycle manager
+
+frontend/dropdown-manager.js maintains independent trigger/menu registrations for each document.
+
+- Multiple open menus are supported concurrently.
+- A trigger is registered while its menu is closed so another menu opening is not mistaken for an outside click.
+- One shared pointerdown, focusin and keydown listener set is installed only while at least one menu is open.
+- Pointer interaction inside any registered trigger or open surface preserves all other menus.
+- An outside pointer or focus interaction closes all open menus.
+- Escape closes the focused menu, or the most recently opened menu if focus is not inside one.
+- Closing a parent closes nested child menus first.
+- Duplicate trigger/menu registrations are not added.
+- Trigger registrations and event listeners are released during teardown.
+
+### 2. Shared foreground positioning
+
+frontend/foreground-overlay.js uses the browser Popover API and the existing same-origin apsyntra-styles.bundle.css stylesheet.
+
+The shared placement calculation:
+
+- Measures the actual trigger and menu rectangles.
+- Chooses the side with sufficient available space.
+- Flips upward when the lower viewport space is insufficient.
+- Shifts horizontally to remain inside the viewport.
+- Constrains the menu to the available height.
+- Repositions on scroll, resize, visual viewport changes and element resize.
+- Removes its CSSOM rule, observers and listeners when closed.
+
+The menu stays in its original DOM ancestry. Existing delegated action and form handlers are not reparented or replaced. Positioning uses the existing stylesheet through the approved CSSOM path; it does not add inline style attributes or weaken the Content Security Policy.
+
+### 3. Progressive component integration
+
+frontend/dropdown-experience.js integrates native disclosure menus and explicit popover targets, including dynamically inserted components.
+
+The shared lifecycle is used by:
+
+- Recursive sidebar section actions, parent movement and board movement.
+- Board toolbar Person/Filter/Sort/Hide Columns/Group controls.
+- Board, group, card and column action menus.
+- Fund Tracker request action menus.
+- FuelTrans date-range dropdown.
+- Teams menus.
+- TimeTracker log filter menu.
+- TradeLink document action menus.
+- Account menu.
+- Enhanced HTML select controls.
+- Search suggestion controls.
+
+Dialog, drawer, tooltip, native date/time picker, native color picker and accordion interactions remain separate because they do not have dropdown-menu behavior.
+
+## Component changes
+
+| File | Change |
+|---|---|
+| frontend/dropdown-manager.js | New shared registry and multi-instance dismissal lifecycle |
+| frontend/dropdown-experience.js | New dynamic disclosure and popover-target integration |
+| frontend/foreground-overlay.js | Shared measured viewport placement and manager registration |
+| frontend/select-experience.js | Remove the single-active-select lock; register each trigger and fallback surface |
+| frontend/action-menu-experience.js | Remove the single-open-action-menu lock; register board, group, card, column and Fund Tracker menus |
+| frontend/search-experience.js | Remove the single-active-search lock; preserve suggestions when focus moves into another registered dropdown |
+| frontend/board/presentation/toolbar-popovers.js | Delegate toolbar positioning and lifecycle to the shared disclosure helper |
+| frontend/teams/teams-controller.js | Remove competing outside-click dismissal and inline coordinate positioning |
+| frontend/shell-navigation.js | Give each account trigger an independent menu and complete listener cleanup |
+| frontend/tradelink-draft-workspace.js | Change document actions to manual popovers controlled by the shared lifecycle |
+| frontend/app.js | Start the shared dropdown integration before component enhancement |
+| frontend/board-navigation-sections.css | Retain the dedicated nested-sidebar style owner |
+| frontend/monday-inspired-ui.css | Remove superseded duplicate nested-sidebar rules |
+| frontend/foreground-overlay.css | Add common scrollable foreground menu surface styling |
+| frontend/apsyntra-styles.bundle.css | Regenerate the production stylesheet bundle |
+| index.html | Refresh frontend cache keys |
+| scripts/priority5-style-browser.mjs | Extend real Chromium acceptance to concurrent menus and viewport collision |
+| scripts/pages-smoke.mjs | Allow the new modules in the isolated hosted-page smoke fixture |
+| frontend/tests/dropdown-manager.test.mjs | Test concurrent, nested, outside-click and Escape behavior |
+| frontend/tests/dropdown-experience.test.mjs | Test application-wide integration and no-training constraints |
+| Component regression tests | Update exclusive-menu expectations to independent-menu behavior |
+| .github/workflows/cp-crm-dropdown-02a.yml | Add targeted syntax and regression checks |
+
+## Dismissal and keyboard contract
+
+| Interaction | Expected behavior |
+|---|---|
+| Open a second dropdown | First remains open |
+| Interact inside any open menu | Other open menus remain open |
+| Click outside all menus and triggers | All open menus close |
+| Escape inside a menu | Only the focused menu closes |
+| Escape with no menu focus | Most recently opened menu closes |
+| Close a parent menu | Its nested child menus close |
+| Select an action | Only the owning menu closes |
+| Remove a trigger or menu | Its controller and registrations are cleaned up |
+
+## Acceptance matrix
+
+- [ ] One menu instance per trigger; duplicate registration is prevented.
+- [ ] Multiple independent dropdowns remain open simultaneously.
+- [ ] Nested parent/child menu closure is deterministic.
+- [ ] Menus flip upward when lower viewport space is insufficient.
+- [ ] Menus shift horizontally at viewport boundaries.
+- [ ] Long menus are height-constrained and scrollable.
+- [ ] Sidebar overflow and ordinary stacking contexts do not clip foreground menus.
+- [ ] Escape and outside-click dismissal follow the documented contract.
+- [ ] No stale controllers, listeners, observers or CSSOM rules remain after close.
+- [ ] Desktop, tablet, mobile and short-mobile browser fixtures pass.
+- [ ] Existing action dispatch, form synchronization, keyboard navigation and focus behavior remain intact.
+- [ ] Light and dark stylesheet behavior remains intact.
+- [ ] The generated stylesheet bundle matches the source manifest.
+- [ ] No backend, data, membership, role or authorization behavior changes.
+- [ ] No gradient descent, backpropagation, training, fine-tuning, parameter updates or training dependencies are introduced.
+
+## Verification evidence
+
+Results are recorded after the corresponding GitHub Actions and hosted browser checks complete. Source implementation alone is not treated as production acceptance.
