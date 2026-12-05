@@ -102,6 +102,10 @@ window.__dropdownRunDesktop = async () => {
   );
   if(!sheet)throw new Error('Production CSS bundle is not loaded');
   const dismissed=[];
+  const countPlacementRules=()=>Array.from(sheet.cssRules).filter(rule=>
+    rule.cssText?.includes(':popover-open') &&
+    ['first-menu','second-menu','parent-menu','child-menu'].some(id=>rule.cssText.includes(id))
+  ).length;
   const firstStop=open('first-menu','first-trigger','first',dismissed);
   const secondStop=open('second-menu','second-trigger','second',dismissed);
   await frame();
@@ -131,7 +135,8 @@ window.__dropdownRunDesktop = async () => {
     count:getOpenDropdownCount(document),
     first:element('first-menu').matches(':popover-open'),
     second:element('second-menu').matches(':popover-open'),
-    dismissed:dismissed.slice()
+    dismissed:dismissed.slice(),
+    dynamicRulesAfterDismiss:countPlacementRules()
   };
   firstStop();secondStop();
 
@@ -149,7 +154,8 @@ window.__dropdownRunDesktop = async () => {
     first:element('first-menu').matches(':popover-open'),
     second:element('second-menu').matches(':popover-open'),
     activeElement:document.activeElement?.id || document.activeElement?.textContent,
-    dismissed:dismissed.slice()
+    dismissed:dismissed.slice(),
+    dynamicRulesAfterDismiss:countPlacementRules()
   };
   firstEscapeStop();secondEscapeStop();
 
@@ -173,7 +179,8 @@ window.__dropdownRunDesktop = async () => {
     count:getOpenDropdownCount(document),
     parent:element('parent-menu').matches(':popover-open'),
     child:element('child-menu').matches(':popover-open'),
-    dismissed:dismissed.slice()
+    dismissed:dismissed.slice(),
+    dynamicRulesAfterDismiss:countPlacementRules()
   };
   parentStop();childStop();
 
@@ -251,14 +258,17 @@ try{
   assert.equal(desktop.outside.count,0,'outside pointer interaction closes every open menu');
   assert.equal(desktop.outside.first,false);
   assert.equal(desktop.outside.second,false);
+  assert.equal(desktop.outside.dynamicRulesAfterDismiss,0,'outside dismissal removes every temporary positioning rule');
   assert.deepEqual(desktop.outside.dismissed,['second:outside','first:outside']);
   assert.equal(desktop.escape.count,1,'Escape closes only the menu containing focus');
   assert.equal(desktop.escape.first,true);
   assert.equal(desktop.escape.second,false);
+  assert.equal(desktop.escape.dynamicRulesAfterDismiss,1,'only the surviving dropdown keeps a positioning rule');
   assert.deepEqual(desktop.escape.dismissed,['second:escape']);
   assert.equal(desktop.nested.count,0,'closing a parent closes its nested child');
   assert.equal(desktop.nested.parent,false);
   assert.equal(desktop.nested.child,false);
+  assert.equal(desktop.nested.dynamicRulesAfterDismiss,0,'nested dismissal removes both positioning rules');
   assert.deepEqual(desktop.nested.dismissed,['child:parent','parent:escape']);
   await page.setViewportSize({width:390,height:844});
   const mobile=await page.evaluate(()=>window.__dropdownRunMobile());
