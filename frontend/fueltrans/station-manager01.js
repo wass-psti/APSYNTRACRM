@@ -70,6 +70,13 @@ export function parseStationRegistry(result,workspaceId){
  return {canEdit:result.canEdit===true,canRevealSecrets:result.canRevealSecrets===true,variables:normalizeDeploymentVariables(result.variables),
   variablesRevision:Number(result.variablesRevision)||0,stations:result.stations.map(s=>parseStation(s,workspaceId))};
 }
+/** True when the server has no Station Manager functions yet (migration not applied). */
+export function isRegistryMissing(error){
+ return error?.code==='PGRST202'||(Number(error?.status)===404&&/could not find the function|schema cache/i.test(String(error?.message||'')));
+}
+export function unavailableRegistry(){
+ return {canEdit:false,canRevealSecrets:false,variables:DEFAULT_DEPLOYMENT_VARIABLES,variablesRevision:0,stations:[],unavailable:true};
+}
 export function stationTitle(s){return `${s.network} ${s.name}`.trim();}
 export function filterStations(stations,{network='all',search=''}={}){
  const q=String(search).trim().toLowerCase(),digits=q.replace(/\s+/g,'');
@@ -167,7 +174,7 @@ export function renderStationList(registry,ui,{h}){
   </tr>`;}).join('');
  const empty=registry.stations.length
   ?'<div class="sm-empty-state" role="status"><strong>No stations match.</strong><span>Try another Site ID, station name or network.</span></div>'
-  :`<div class="sm-empty-state" role="status"><strong>No stations recorded yet.</strong><span>${registry.canEdit?'Use Add Station to record the first station.':'An administrator has not added any stations yet.'}</span></div>`;
+  :`<div class="sm-empty-state" role="status"><strong>No stations recorded yet.</strong><span>${registry.unavailable?'Stations can be added once the registry is installed.':registry.canEdit?'Use Add Station to record the first station.':'An administrator has not added any stations yet.'}</span></div>`;
  return `<div class="sm-page">
   <section class="sm-hero">
    <div class="sm-hero-main">
@@ -181,6 +188,7 @@ export function renderStationList(registry,ui,{h}){
     <div class="sm-hero-networks"><dt class="sm-dots" aria-hidden="true">${STATION_NETWORKS.map(n=>`<i class="sm-dot-${n.toLowerCase()}"></i>`).join('')}</dt><dd>${h(breakdown)}</dd></div>
    </dl>
   </section>
+  ${registry.unavailable?`<div class="sm-unavailable" role="status">${ic('block')}<div><strong>The station registry isn't installed on the server yet.</strong><p>The Station Manager database update (<code>20261205093000_cp_ft_stations_01_station_manager.sql</code>) still needs to be applied to this Supabase project. Once an administrator applies it, select Sync to load the registry and start adding stations.</p></div></div>`:''}
   ${ui.editing==='new'?renderNewStationForm(ui,h):''}
   ${ui.editing==='variables'?renderVariablesEditor(registry,ui,h):''}
   <label class="sm-search">${ic('search')}<span class="sm-sr">Search stations</span><input id="sm-search" name="sm-search" type="search" autocomplete="off" maxlength="80" placeholder="Search by Site ID (e.g. 1010B, 2061) or Station name..." value="${h(ui.search)}"></label>

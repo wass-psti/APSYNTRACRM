@@ -66,7 +66,7 @@ async function request(url,{method='GET',token=null,body,extra={},timeout=15000,
   if(!isCurrent())throw Error('FuelTrans access changed.');
  }
 const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),timeout);try{const r=await fetch(url,{method,signal:ctrl.signal,headers:{...headers(token,{'Content-Type':'application/json',...extra})},...(body!==undefined?{body:JSON.stringify(body)}:{})});let data=null;const ct=r.headers.get('content-type')||'';if(r.status!==204){const raw=await r.text();if(raw){try{data=JSON.parse(raw);}catch{data=raw;}}}
- if(!r.ok){const detail=typeof data==='object'&&data?(data.message||data.msg||data.error_description||data.error):null;const e=Error(typeof detail==='string'?detail:`Request failed (${r.status})`);e.status=r.status;throw e;}
+ if(!r.ok){const detail=typeof data==='object'&&data?(data.message||data.msg||data.error_description||data.error):null;const e=Error(typeof detail==='string'?detail:`Request failed (${r.status})`);e.status=r.status;if(typeof data?.code==='string')e.code=data.code;throw e;}
  if(!isCurrent())throw Error('FuelTrans view changed while loading.');
  if(method!=='GET'&&parsed.pathname.startsWith('/rest/v1/')){
   try{context.onMutation?.();}catch{/* Cross-window hints never change the write receipt. */}
