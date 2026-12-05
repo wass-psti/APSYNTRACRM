@@ -492,6 +492,43 @@ test('search returns to its Floating UI owner when measured CSSOM positioning is
  assert.equal(f.rules.length,0);
 });
 
+test('only the opted-in legacy menu uses a hidden-until-validated anchor fallback',()=>{
+ const f=fixture({cssom:false,anchorSupport:true});
+ f.menu.getBoundingClientRect=()=>f.open?
+  {left:700,top:356,right:910,bottom:476,width:210,height:120}:
+  {left:0,top:0,right:210,bottom:120,width:210,height:120};
+ const stop=showForegroundPopover(f.menu,f.trigger,{
+  kind:'menu',allowAnchorFallback:true
+ });
+ assert.equal(typeof stop,'function');
+ assert.equal(f.menu.classList.contains('aps-foreground-pending'),true);
+ f.flush();
+ assert.equal(f.open,true);
+ assert.equal(f.menu.classList.contains('aps-foreground-pending'),false);
+ stop();
+ assert.equal(f.open,false);
+});
+
+test('legacy anchor fallback rejects an unpositioned top-left menu before revealing it',()=>{
+ const f=fixture({cssom:false,anchorSupport:true});
+ const stop=showForegroundPopover(f.menu,f.trigger,{
+  kind:'menu',allowAnchorFallback:true
+ });
+ assert.equal(typeof stop,'function');
+ f.flush();
+ assert.equal(f.open,false);
+ assert.equal(f.menu.classList.contains('aps-foreground-pending'),false);
+ assert.equal(f.rules.length,0);
+});
+
+test('anchor fallback cannot be enabled for selects, search or action menus',()=>{
+ const f=fixture({cssom:false,anchorSupport:true});
+ assert.equal(showForegroundPopover(f.menu,f.trigger,{
+  kind:'action',allowAnchorFallback:true
+ }),null);
+ assert.equal(f.open,false);
+});
+
 test('select overlay uses viewport CSSOM coordinates and recalculates after scrolling',()=>{
  const f=fixture();
  const stop=showForegroundPopover(f.menu,f.trigger,{kind:'select'});
