@@ -13,6 +13,12 @@ export class OrderIntakeOperationalClient extends OrderIntakeRegistryClient {
   if(!Array.isArray(rows))throw Error('Invalid operational registry response');
   rows.forEach(row=>this.validateReadRow(row));return rows;
  }
+ async updateHistoricalDetails(row,patch){
+  const result=await this.request(()=>this.api.rpc('order_intake_legacy_update_details',{p_id:row.id,p_expected_revision:row.revision,p_patch:patch}));
+  this.validateReadRow(result);
+  if(result.id!==row.id||result.record_kind!=='legacy')throw Error('Unexpected historical update receipt');
+  return result;
+ }
  async changeLegacy(row,action,status=null){
   const result=await this.request(()=>this.api.rpc('order_intake_legacy_change',{p_id:row.id,p_expected_revision:row.revision,p_action:action,p_status:status}));
   this.validateReadRow(result);
@@ -52,7 +58,11 @@ export class OrderIntakeOperationalClient extends OrderIntakeRegistryClient {
  async recordConfirmation(doc,id,sha256){
   const metadata={entityId:doc.entity.id,poNumber:doc.poNumber,currency:doc.currency,total:doc.total,
    vatRate:doc.vatRate,vatExclusiveAmount:doc.vatExclusiveAmount,vatAmount:doc.vatAmount,
-   quotation:doc.quotation,signatory:doc.signatory,itemCount:doc.items.length};
+   quotation:doc.quotation,signatory:doc.signatory,itemCount:doc.items.length,
+   ...(doc.vatClassification?{vatClassification:doc.vatClassification}:{}),
+   ...(doc.currencyCorrectionVerified?{recordedCurrency:doc.recordedCurrency,currencyCorrectionVerified:true}:{}),
+   ...(doc.signatoryTitle?{signatoryTitle:doc.signatoryTitle}:{}),
+   itemDeliveryDates:doc.items.map(item=>item.deliveryDate||doc.deliveryDate)};
   const receipt=await this.request(()=>this.api.rpc('order_intake_record_confirmation',{
    p_id:id,p_order_id:doc.orderId,p_kind:doc.recordKind,p_revision:doc.revision,p_sha256:sha256,p_metadata:metadata}));
   if(receipt?.id!==id||receipt.sha256!==sha256||!receipt.generatedAt)throw Error('PDF audit receipt could not be confirmed.');

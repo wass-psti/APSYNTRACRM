@@ -207,3 +207,74 @@ test('legacy directory remains usable when the optional personnel RPC is not dep
  await assert.rejects(repo.loadPersonnel(),/RPC unavailable/);
  assert.equal((await repo.load()).employees.length,2);
 });
+
+
+test('reference supervisor views use only authorized active employees and actual direct reports',async()=>{
+ const {visibleSupervisors,visibleTeam,latestCompleted}=await import('../apps/EmployeeEvaluation/domain/reference-views.js');
+ const supervisor={...employee,id:'s1',role:'supervisor'};
+ const staff={...second,supervisor_id:supervisor.id};
+ const snapshot={scope:'management',actor:employee,employees:[employee,supervisor,staff,{...supervisor,id:'inactive',active:false}]};
+ assert.deepEqual(visibleSupervisors(snapshot).map(row=>row.id),['s1']);
+ assert.deepEqual(visibleTeam(snapshot,'s1').map(row=>row.id),[staff.id]);
+ assert.deepEqual(visibleTeam(snapshot,'inactive'),[]);
+ assert.deepEqual(visibleSupervisors({...snapshot,scope:'personal'}),[]);
+ assert.deepEqual(visibleTeam({...snapshot,scope:'team',actor:supervisor},'s1').map(row=>row.id),[staff.id]);
+ const v3={...record,framework_key:'leadership-v3',criteria_version:'v3-source-catalog-2',scoring_model:'unweighted-v3'};
+ assert.equal(latestCompleted([record],'leadership-v3'),null);
+ assert.equal(latestCompleted([record,v3],'leadership-v3').score.score,4.5);
+ assert.equal(latestCompleted([{...v3,status:'Draft'}],'leadership-v3'),null);
+});
+
+
+test('team status is current-period, framework-specific, recognized and completion-only',async()=>{
+ const {currentPeriodCompleted,matchesEvaluationStatus}=await import('../apps/EmployeeEvaluation/domain/reference-views.js');
+ const current={...record,employee_id:second.id,period:'current',framework_key:'staff-v3',criteria_version:'v3-source-catalog-2',scoring_model:'unweighted-v3'};
+ const snapshot={settings:{active_period:'current'},evaluations:[current]};
+ assert.equal(currentPeriodCompleted(snapshot,second.id,'staff-v3').score.score,4.5);
+ assert.equal(matchesEvaluationStatus(snapshot,second.id,'staff-v3','all'),true);
+ assert.equal(matchesEvaluationStatus(snapshot,second.id,'staff-v3','evaluated'),true);
+ assert.equal(matchesEvaluationStatus(snapshot,second.id,'staff-v3','pending'),false);
+ for(const changed of [{status:'Draft'},{status:'Returned'},{period:'prior'},{framework_key:'leadership-v3'},{scoring_model:'unknown'},{overall_score:null},{employee_id:'other'}]){
+  const candidate={...snapshot,evaluations:[{...current,...changed}]};
+  assert.equal(matchesEvaluationStatus(candidate,second.id,'staff-v3','pending'),true);
+  assert.equal(matchesEvaluationStatus(candidate,second.id,'staff-v3','evaluated'),false);
+ }
+ assert.equal(currentPeriodCompleted({...snapshot,settings:null},second.id,'staff-v3'),null);
+});
+
+test('background probe leaves current snapshot in place until adoption and cannot adopt a stale response',async()=>{
+ const context=fixture(),repo=createEmployeeEvaluationRepository(context);
+ const source=await repo.load();
+ const first=await repo.probeSnapshot(source);
+ assert.equal(repo.isSnapshotCurrent(source),true);
+ assert.notEqual(first.snapshot,source);
+ const second=await repo.probeSnapshot(source);
+ assert.throws(()=>first.adopt(),/Directory changed/);
+ const adopted=second.adopt();
+ assert.equal(repo.isSnapshotCurrent(adopted),true);
+ assert.equal(repo.isSnapshotCurrent(source),false);
+ assert.throws(()=>second.adopt(),/Directory changed/);
+ const third=await repo.probeSnapshot(adopted);
+ await repo.load();
+ assert.throws(()=>third.adopt(),/Directory changed/);
+});
+test('a denied background probe never replaces the loaded snapshot or silently switches roles',async()=>{
+ const context=fixture(),repo=createEmployeeEvaluationRepository(context),source=await repo.load();
+ context.api.rpc=async()=>{throw Error('Denied');};
+ await assert.rejects(repo.probeSnapshot(source),/Denied/);
+ assert.equal(repo.isSnapshotCurrent(source),true);
+ repo.invalidateSnapshot(source);
+ assert.equal(repo.isSnapshotCurrent(source),false);
+});
+
+import {evaluationAvatarReferences} from '../employee-evaluation-application.js';
+test('evaluation avatars bind only the actor or verified management personnel links',()=>{
+ const actorId='11111111-1111-4111-8111-111111111111',staffId='22222222-2222-4222-8222-222222222222',otherId='33333333-3333-4333-8333-333333333333';
+ const model={paths:new Map([[actorId,'actor-photo'],[staffId,'staff-photo'],[otherId,'other-photo']])};
+ const source={scope:'management',actor:employee,employees:[employee,{...second,employee_code:otherId}]};
+ const directory={personnel:[{linkedEmployeeId:'e2',personId:staffId},{linkedEmployeeId:'outside',personId:otherId},{linkedEmployeeId:'e1',personId:otherId}]};
+ assert.deepEqual([...evaluationAvatarReferences(source,model,directory,actorId)],[['e1',{path:'actor-photo',userId:actorId}],['e2',{path:'staff-photo',userId:staffId}]]);
+ assert.deepEqual([...evaluationAvatarReferences({...source,scope:'team'},model,directory,actorId)],[['e1',{path:'actor-photo',userId:actorId}]]);
+ assert.equal(evaluationAvatarReferences(source,model,null,actorId).has('e2'),false);
+ assert.equal(evaluationAvatarReferences(source,null,directory,actorId).size,0);
+});

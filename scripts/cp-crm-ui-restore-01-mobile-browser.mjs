@@ -6,6 +6,7 @@ import { chromium } from "playwright";
 
 const css = readFileSync("frontend/apsyntra-styles.bundle.css", "utf8");
 const mobileScript = readFileSync("frontend/mobile-home.js", "utf8");
+const lucideScript = readFileSync("frontend/lucide-icons.js", "utf8");
 const html = `<!doctype html>
 <html lang="en" data-aps-monday-theme="light">
 <head>
@@ -66,6 +67,13 @@ const server = createServer((request, response) => {
     response.end(mobileScript);
     return;
   }
+  if (path === "/frontend/lucide-icons.js") {
+    response.writeHead(200, {
+      "content-type": "text/javascript; charset=utf-8",
+    });
+    response.end(lucideScript);
+    return;
+  }
   response.writeHead(404);
   response.end("Not found");
 });
@@ -119,12 +127,12 @@ try {
     ".apsm-applications .apsm-heading h2",
   );
   check(
-    (await applicationHeading.textContent())?.trim() === "WorkTracer Portal",
-    "mobile application catalog does not display the WorkTracer Portal heading",
+    (await applicationHeading.textContent())?.trim() === "Application",
+    "mobile application catalog does not display the Application heading",
   );
   check(
     await applicationHeading.isVisible(),
-    "mobile WorkTracer Portal heading is hidden",
+    "mobile Application heading is hidden",
   );
   const lightHeadingColor = await applicationHeading.evaluate(
     (element) => getComputedStyle(element).color,
@@ -135,7 +143,7 @@ try {
   }));
   check(
     headingLayout.scrollWidth <= headingLayout.width + 1,
-    "mobile WorkTracer Portal heading is clipped horizontally",
+    "mobile Application heading is clipped horizontally",
   );
   await page.evaluate(() => {
     document.documentElement.dataset.apsMondayTheme = "dark";
@@ -145,7 +153,7 @@ try {
   );
   check(
     darkHeadingColor !== lightHeadingColor,
-    "mobile WorkTracer Portal heading did not respond to dark appearance",
+    "mobile Application heading did not respond to dark appearance",
   );
   const darkPageWidth = await page.evaluate(() => ({
     width: innerWidth,

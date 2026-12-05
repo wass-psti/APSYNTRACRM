@@ -7,6 +7,7 @@ import {
  localSearchOptions,nextSearchOption,startSearchExperience
 } from '../search-experience.js';
 import {lucideIconNodes,createLucideActionIcon} from '../action-menu-experience.js';
+import {lucideNodes} from '../lucide-icons.js';
 import {loadPinnedFloatingUI,FLOATING_CORE_URL,FLOATING_SELECT_URL}
  from '../select-experience.js';
 
@@ -114,7 +115,8 @@ test('Lucide search and clear controls are local sanitized SVGs, without externa
  assert.equal(createLucideActionIcon('search',doc).children.length,2);
  assert.equal(createLucideActionIcon('x',doc).children.length,2);
  assert.match(actions,/'search':\[\['circle'/);
- assert.match(actions,/'x':\[\['path'/);
+ assert.deepEqual(lucideIconNodes('x'),lucideNodes('x'));
+ assert.deepEqual(lucideNodes('x'),[['path',{d:'M18 6 6 18'}],['path',{d:'m6 6 12 12'}]]);
  assert.match(source,/clear\.setAttribute\('aria-label','Clear '/);
 });
 test('search enhancement progressively retains original inputs, IDs, handlers, labels and form semantics',()=>{

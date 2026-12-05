@@ -6,6 +6,7 @@
  */
 import {loadPinnedFloatingUI} from './select-experience.js';
 import {showForegroundPopover} from './foreground-overlay.js';
+import {lucideNodes} from './lucide-icons.js?v=cp-crm-icon-01d-20261204';
 
 export const ACTION_MENU_SELECTORS=[
  '.board-card-actions','.board-group-actions','.board-actions-menu'
@@ -17,16 +18,12 @@ const LUCIDE_NODES=Object.freeze({
  'circle-alert':[['circle',{cx:12,cy:12,r:10}],['path',{d:'M12 8v4'}],['path',{d:'M12 16h.01'}]],
  'circle-check':[['circle',{cx:12,cy:12,r:10}],['path',{d:'m8 12 2.5 2.5L16 9'}]],
  'search':[['circle',{cx:11,cy:11,r:8}],['path',{d:'m21 21-4.35-4.35'}]],
- 'x':[['path',{d:'M18 6 6 18'}],['path',{d:'m6 6 12 12'}]],
  'ellipsis-vertical':[['circle',{cx:12,cy:5,r:1.5}],['circle',{cx:12,cy:12,r:1.5}],['circle',{cx:12,cy:19,r:1.5}]],
  'ellipsis-horizontal':[['circle',{cx:5,cy:12,r:1.5}],['circle',{cx:12,cy:12,r:1.5}],['circle',{cx:19,cy:12,r:1.5}]],
  'pencil':[['path',{d:'M15 5l4 4'}],['path',{d:'M4 20l4.5-1 11-11a2.12 2.12 0 0 0-3-3l-11 11L4 20Z'}]],
  'trash-2':[['path',{d:'M3 6h18'}],['path',{d:'M8 6V4h8v2'}],['path',{d:'m19 6-1 14H6L5 6'}],['path',{d:'M10 11v6'}],['path',{d:'M14 11v6'}]],
  'rotate-ccw':[['path',{d:'M3 11a9 9 0 1 1 2.65 6.35'}],['path',{d:'M3 3v8h8'}]],
- 'users':[['path',{d:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'}],['circle',{cx:9,cy:7,r:4}],['path',{d:'M22 21v-2a4 4 0 0 0-3-3.87'}],['path',{d:'M16 3.13a4 4 0 0 1 0 7.75'}]],
  'settings-2':[['path',{d:'M4 21v-7'}],['path',{d:'M4 10V3'}],['path',{d:'M12 21v-9'}],['path',{d:'M12 8V3'}],['path',{d:'M20 21v-5'}],['path',{d:'M20 12V3'}],['path',{d:'M1 14h6'}],['path',{d:'M9 8h6'}],['path',{d:'M17 16h6'}]],
- 'columns-3':[['rect',{x:3,y:3,width:18,height:18,rx:2}],['path',{d:'M9 3v18'}],['path',{d:'M15 3v18'}]],
- 'check-square':[['rect',{x:3,y:3,width:18,height:18,rx:2}],['path',{d:'m9 12 2 2 4-4'}]],
  'ruler':[['path',{d:'M21.3 8.7 15.3 2.7a1 1 0 0 0-1.4 0L2.7 13.9a1 1 0 0 0 0 1.4l6 6a1 1 0 0 0 1.4 0L21.3 10.1a1 1 0 0 0 0-1.4Z'}],['path',{d:'m7.5 10.5 2 2'}],['path',{d:'m10.5 7.5 2 2'}],['path',{d:'m13.5 4.5 2 2'}]],
  'layout-grid':[['rect',{x:3,y:3,width:7,height:7,rx:1}],['rect',{x:14,y:3,width:7,height:7,rx:1}],['rect',{x:3,y:14,width:7,height:7,rx:1}],['rect',{x:14,y:14,width:7,height:7,rx:1}]],
  'shield-alert':[['path',{d:'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z'}],['path',{d:'M12 8v4'}],['path',{d:'M12 16h.01'}]],
@@ -54,7 +51,11 @@ export function actionIconName(action){
  if(/column|layout|view/.test(value))return 'columns-3';
  return 'settings-2';
 }
+// These existing action icons have identical Lucide geometry. Keep accepted
+// menu-specific ellipsis, pencil and other variants until their visual migration.
+const SHARED_ICON_NAMES=Object.freeze({x:'x',users:'users','columns-3':'columns-3','check-square':'square-check'});
 export function lucideIconNodes(name){
+ if(Object.hasOwn(SHARED_ICON_NAMES,name))return lucideNodes(SHARED_ICON_NAMES[name]);
  return LUCIDE_NODES[name]||LUCIDE_NODES['settings-2'];
 }
 export function createLucideActionIcon(name,doc=globalThis.document){

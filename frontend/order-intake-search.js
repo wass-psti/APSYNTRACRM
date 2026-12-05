@@ -37,6 +37,7 @@ export function sortOrderRows(rows,sort){
   return result||String(a.id).localeCompare(String(b.id));
  });
 }
+export const orderPageSize=section=>section==='all-orders'?50:25;
 export function orderTablePage(rows,page=0,size=25){
  const pages=Math.max(1,Math.ceil(rows.length/size));
  const index=Math.max(0,Math.min(Number.isInteger(page)?page:0,pages-1));

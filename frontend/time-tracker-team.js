@@ -1,3 +1,5 @@
+import {parseOrganizationalDepartments,validOrganizationalDepartmentName} from './organization/department-directory.js';
+import {memberAvatarContent} from './member-avatars.js';
 /** Bootstrap-only TimeTracker Team Directory.
  * The server-owned apsyntra_role_configuration_snapshot provides workspace users
  * and module assignments; it independently enforces bootstrap admission.
@@ -11,8 +13,7 @@ export const TT_TEAM_DEPARTMENTS=Object.freeze([
  'Sales and Marketing','Information Technology','General Administration','OJT'
 ]);
 export function validTimeTrackerDepartmentName(name){
- return typeof name==='string'&&name===name.trim()&&
-  name.length>=2&&name.length<=60&&!/[\u0000-\u001f\u007f]/.test(name);
+ return validOrganizationalDepartmentName(name);
 }
 const adminRoles=new Set(['System Admin','IT Administrator','HR']);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({
@@ -72,13 +73,11 @@ export function projectTimeTrackerTeamDepartments(directory,snapshot,{boardId}={
     snapshot.boardId!==boardId||!Array.isArray(snapshot.assignments)||
     snapshot.assignments.length>directory.members.length)
   throw Error('Signed Team department snapshot contract invalid');
- const roster=new Set(directory.members.map(m=>m.id)),map=new Map();
- for(const row of snapshot.assignments){
-  if(!uuid.test(row?.userId||'')||!roster.has(row.userId)||
-     map.has(row.userId)||!validTimeTrackerDepartmentName(row.department))
-   throw Error('Signed Team department assignment invalid');
-  map.set(row.userId,row.department);
- }
+ const roster=new Set(directory.members.map(m=>m.id));
+ let map;
+ try{map=parseOrganizationalDepartments(snapshot,{boardId,actorId:directory.actorId,workspaceId:directory.workspaceId});}
+ catch{throw Error('Signed Team department assignment invalid');}
+ for(const id of map.keys())if(!roster.has(id))throw Error('Signed Team department assignment invalid');
  return Object.freeze({...directory,departmentsReady:true,
   members:Object.freeze(directory.members.map(m=>Object.freeze({
    ...m,department:map.get(m.id)||null
@@ -114,7 +113,7 @@ function memberCard(m,layout,query='',departmentsReady=false){
  const hidden=query&&!searchText.includes(query);
  const statusClass=m.status==='Active'?'active':m.status==='Deactivated'?'deactivated':'unknown';
  return '<article class="tt-team-member tt-team-'+layout+'" data-search-text="'+esc(searchText)+'"'+(hidden?' hidden':'')+'>'+
-  '<div class="tt-team-avatar" aria-hidden="true">'+esc(acronym(m.name))+'</div>'+
+  '<div class="tt-team-avatar" aria-hidden="true">'+memberAvatarContent(acronym(m.name),m.userId??m.user_id??m.id)+'</div>'+
   '<div class="tt-team-member-main"><strong>'+esc(m.name)+'</strong>'+
    '<span class="tt-team-role tt-team-role-'+
      esc(m.role.toLowerCase().replaceAll(/[^a-z]+/g,'-'))+'">'+

@@ -12,12 +12,12 @@ const simplifiedCss = readFileSync('frontend/dark-simplified-system.css', 'utf8'
 const styles = readFileSync('frontend/apsyntra-styles.bundle.css', 'utf8');
 const manifest = readFileSync('scripts/priority5-style-manifest.mjs', 'utf8');
 
-test('Paseo and TalkBox have distinct solid native icons without altering routes', () => {
+test('Paseo and TalkBox use distinct canonical Lucide icons without altering routes', () => {
  const paseo = sidebarIcon('paseo');
  const talkbox = sidebarIcon('talkbox');
  assert.notEqual(paseo, talkbox);
- assert.match(paseo, /fill="currentColor"/);
- assert.match(talkbox, /fill="currentColor"/);
+ assert.match(paseo, /data-lucide-icon="map-pin"/);
+ assert.match(talkbox, /data-lucide-icon="message-square"/);
  for(const markup of [paseo,talkbox]){
   assert.match(markup, /viewBox="0 0 24 24"/);
   assert.match(markup, /aria-hidden="true"/);
@@ -26,8 +26,8 @@ test('Paseo and TalkBox have distinct solid native icons without altering routes
  assert.match(app,/workspaceApplicationsForNavigation\(state\.context\?\.workspace_id,state\.boards\)/);
  const boards=WORK_MANAGEMENT_BOARD_APPLICATIONS.map(application=>({id:application.boardId,name:application.name}));
  const navigation=workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID,boards);
- assert.equal(navigation.find(application=>application.id==='paseo-de-lomboy')?.icon,'paseo');
- assert.equal(navigation.find(application=>application.id==='talkbox')?.icon,'talkbox');
+ assert.equal(navigation.find(application=>application.id==='paseo-de-lomboy')?.icon,'map-pin');
+ assert.equal(navigation.find(application=>application.id==='talkbox')?.icon,'message-square');
  assert.equal(navigation.find(application=>application.id==='paseo-de-lomboy')?.href,'#/paseo');
  assert.equal(navigation.find(application=>application.id==='talkbox')?.href,'#/talkbox');
 });

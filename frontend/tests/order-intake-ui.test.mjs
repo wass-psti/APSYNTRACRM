@@ -4,6 +4,13 @@ import { readFileSync } from 'node:fs';
 import { parseOrderIntakeRoute, orderIntakeHref, ORDER_INTAKE_BOARD_ID } from '../order-intake-route.js';
 import { createOrderIntakeReadState, filterOrderIntakeRows } from '../order-intake-read-state.js';
 import { renderOrderIntake } from '../order-intake-ui.js';
+import {oiIcon,oiSubmitIcon,ORDER_INTAKE_ICON_NAMES} from '../order-intake-icons.js';
+import {LUCIDE_ICON_NAMES,lucideMarkup} from '../lucide-icons.js';
+import {sidebarIcon} from '../sidebar-visuals.js';
+import {orderEditorMarkup,orderEditorDraft} from '../order-intake-editor.js';
+import {historicalEditorMarkup} from '../order-intake-historical-editor.js';
+import {confirmationFields} from '../order-intake-confirmation-ui.js';
+import {notificationInbox} from '../order-intake-notifications.js';
 import { workspaceApplicationsForNavigation } from '../workspace-application-routing.js';
 import { WORK_MANAGEMENT_WORKSPACE_ID } from '../workspace-identity.js';
 import { sidebarActiveRoute } from '../sidebar-active-route.js';
@@ -78,7 +85,7 @@ test('all views render actual records and honest partial scope; HTML is escaped'
 });
 test('redesigned overview, workflow, orders table and details drawer use the live row collection',()=>{
  const overview=renderOrderIntake({route:route('dashboard'),snapshot:{rows:[row,another],hasMore:false}});
- assert.match(overview,/oi-pipeline/);assert.match(overview,/Total orders/);assert.match(overview,/Completed/);
+ assert.match(overview,/oi-pipeline/);assert.match(overview,/Total orders/);assert.match(overview,/Active pipeline/);assert.match(overview,/Account Distribution/);assert.match(overview,/Recent Orders Activity/);
  const board=renderOrderIntake({route:route('workflow'),snapshot:{rows:[row,another],hasMore:false}});
  assert.match(board,/oi-workflow-board/);assert.match(board,/data-oi-stage="Working on it"/);
  const orders=renderOrderIntake({route:route('all-orders'),snapshot:{rows:[row,another],hasMore:false},tableState:{page:0,selected:new Set(),results:[],busy:false}});
@@ -94,4 +101,101 @@ test('host wiring retains scope cleanup and workspace-derived editor suggestions
   assert.match(src,/suggestionRows/);
   assert.match(src,/orderEditorMarkup\(save.pendingDraft\(\)\|\|orderEditorDraft\(row\),suggestions\)/);
   assert.match(src,/data-oi-action/);
+});
+
+test('reference navigation and registry retain archive, selection and separate columns',()=>{
+ const html=renderOrderIntake({route:route('search'),snapshot:{rows:[row],hasMore:false},tableState:{page:0,selected:new Set(),results:[],busy:false}});
+ for(const label of ['Dashboard','Workflow','Search','All Orders','Archived','PO number','Delivery date'])assert.ok(html.includes(label),label);
+ const registry=renderOrderIntake({route:route('all-orders'),snapshot:{rows:[row],hasMore:false},tableState:{page:0,selected:new Set(),results:[],busy:false}});
+ for(const label of ['Client name','Currency','Gross profit','Delivery date','Create Confirmation'])assert.ok(registry.includes(label),label);
+ assert.match(html,/oi-search-layout/);assert.match(html,/data-oi-select=/);assert.match(html,/Apply Filters/);assert.match(html,/Date Range/);assert.match(html,/aria-current="page"><svg[^>]*data-oi-icon="search"[^>]*>[\s\S]*?<\/svg>Search/);
+});
+
+test('row actions, source routes and 50-order registry pages',()=>{
+ for(const section of ['dashboard','workflow','search','all-orders','archived']){
+  const parsed=parseOrderIntakeRoute(orderIntakeHref(section,{year:'2026'},row.id));
+  assert.equal(parsed.recordId,row.id);assert.equal(parsed.section,section);assert.equal(parsed.filters.year,'2026');
+ }
+ const native=renderOrderIntake({route:route('all-orders'),snapshot:{rows:[row],hasMore:false}});
+ assert.match(native,/data-oi-action="row-edit"/);assert.match(native,/data-oi-action="row-confirmation"/);
+ const historical=renderOrderIntake({route:route('all-orders'),snapshot:{rows:[{...row,record_kind:'legacy'}],hasMore:false}});
+ assert.doesNotMatch(historical,/data-oi-action="row-edit"/);
+ const registry=renderOrderIntake({route:route('all-orders'),snapshot:{rows:Array.from({length:55},(_,i)=>({...row,id:'id-'+i,po_number:'PO-'+i})),hasMore:false},tableState:{page:0,selected:new Set(),results:[],busy:false}});
+ assert.match(registry,/Showing 1–50 of 55 orders/);
+ assert.equal((registry.match(/data-oi-select=/g)||[]).length,50);
+});
+
+test('search supports several status values without altering individual workflow statuses',()=>{
+ const filters={status:'Working on it,Collected'};
+ assert.deepEqual(filterOrderIntakeRows([row,another],filters),[row,another]);
+ assert.deepEqual(filterOrderIntakeRows([row,another],{status:'Collected'}),[another]);
+ const parsed=parseOrderIntakeRoute(orderIntakeHref('search',filters));
+ assert.equal(parsed.filters.status,filters.status);
+ const html=renderOrderIntake({route:parsed,snapshot:{rows:[row,another],hasMore:false}});
+ assert.match(html,/name="status" value="Working on it" checked/);assert.match(html,/name="status" value="Collected" checked/);
+});
+
+
+test('workflow pipeline and lane values retain historical financial basis and original currencies',()=>{
+ const legacy={...row,id:'historical',record_kind:'legacy',archived:null,po_amount:'1.001',currency:'USD',gross_profit:null,procurement_expenses:null};
+ const unknown={...legacy,id:'unknown',currency:null,po_amount:'9999'};
+ const html=renderOrderIntake({route:route('workflow'),snapshot:{rows:[row,legacy,unknown],hasMore:false}});
+ assert.equal((html.match(/Historical reported USD 1\.001 \(1\/1 with value\)/g)||[]).length,2);
+ assert.equal((html.match(/Native PHP 100\.00 \(1\/1 with value\)/g)||[]).length,2);
+ assert.equal((html.match(/1 unknown currency \(excluded\)/g)||[]).length,2);
+ assert.doesNotMatch(html,/PHP 101\.001|USD 9999|PHP 9999/);
+ assert.equal((html.match(/9,999 \(currency unknown\)/g)||[]).length,1);
+});
+
+
+test('pinned local Lucide geometry is decorative, non-focusable and allowlisted',()=>{
+ assert.equal(ORDER_INTAKE_ICON_NAMES.length,30);
+ assert.deepEqual(LUCIDE_ICON_NAMES.slice(0,ORDER_INTAKE_ICON_NAMES.length),ORDER_INTAKE_ICON_NAMES);
+ for(const name of ORDER_INTAKE_ICON_NAMES){
+  const svg=oiIcon(name);
+  assert.match(svg,/viewBox="0 0 24 24"/);assert.match(svg,/aria-hidden="true"/);assert.match(svg,/focusable="false"/);
+  assert.ok(svg.includes('data-oi-icon="'+name+'"'));
+  assert.doesNotMatch(svg,/<(?:script|style|foreignObject|image|use)\b|\bon\w+=|href=/i);
+ }
+ assert.equal(oiIcon('__proto__'),'');assert.equal(oiIcon('<script>'),'');
+ assert.match(oiIcon('check','" onload="bad'),/width="18"/);
+ assert.match(oiSubmitIcon('Generate PDF'),/data-oi-icon="download"/);
+});
+test('all Order Intake routes and key actions use Lucide without changing labels or handlers',()=>{
+ const snapshot={rows:[row],hasMore:false};
+ const tableState={page:0,selected:new Set([row.id]),results:[],busy:false};
+ const nav=['layout-dashboard','columns-3','search','clipboard-list','archive'];
+ for(const section of ['dashboard','workflow','search','all-orders','archived']){
+  const html=renderOrderIntake({route:route(section),snapshot,tableState});
+  for(const name of nav)assert.ok(html.includes('data-oi-icon="'+name+'"'),section+' '+name);
+  for(const [action,icon] of [['inbox','bell'],['refresh','refresh-cw'],['create','plus'],['row-confirmation','file-text']]){
+   if(section==='workflow'&&action==='row-confirmation')continue;
+   assert.match(html,new RegExp('data-oi-action="'+action+'"[^>]*>[^<]*<svg[^>]*data-oi-icon="'+icon+'"'));
+  }
+  assert.doesNotMatch(html,/[▥▦⌕☷▤ϟ↻＋✎⋮]/);
+ }
+ const registry=renderOrderIntake({route:route('all-orders'),snapshot,tableState});
+ assert.match(registry,/data-oi-action="bulk-archive"[^>]*><svg[^>]*data-oi-icon="archive"/);
+ assert.match(registry,/data-oi-action="row-edit"[^>]*><svg[^>]*class="oi-icon aps-action-icon"/);
+ const empty=renderOrderIntake({route:route('search'),snapshot:{rows:[],hasMore:false}});
+ assert.match(empty,/oi-empty-state"><svg[^>]*data-oi-icon="search"/);
+});
+test('editor, historical correction, confirmation and inbox render semantic icons',()=>{
+ const forms=[orderEditorMarkup(orderEditorDraft(row)),historicalEditorMarkup({...row,record_kind:'legacy',historical_details_editable:true}),confirmationFields(row)];
+ for(const html of forms){assert.match(html,/data-oi-icon="clipboard-list"/);assert.match(html,/data-oi-icon="wallet"/);}
+ assert.match(forms[2],/data-oi-add-item><svg[^>]*data-oi-icon="plus"/);
+ assert.match(forms[2],/data-oi-remove-item><svg[^>]*data-oi-icon="x"/);
+ assert.match(notificationInbox({rows:[],hasMore:true}),/data-oi-inbox-more><svg[^>]*data-oi-icon="chevrons-down"/);
+});
+
+test('mobile launcher reuses the same canonical Lucide geometry as Order Intake sidebar',()=>{
+ const source=readFileSync(new URL('../mobile-home.js',import.meta.url),'utf8');
+ const sidebar=sidebarIcon('orders');
+ assert.match(source,/lucideMarkup/);
+ assert.match(source,/data-lucide-icon/);
+ assert.match(source,/link\.querySelector\('\.nav-ico \[data-lucide-icon\]'\)/);
+ assert.match(source,/const itemIcon=\(item,size\)=>svg\(item\.icon \|\| 'board',size\)/);
+ assert.ok(sidebar.endsWith(lucideMarkup('clipboard-list')+'</svg>'));
+ assert.match(sidebar,/data-lucide-icon="clipboard-list"/);
+ assert.doesNotMatch(source,/const glyphs\s*=\s*Object\.freeze/);
 });

@@ -53,6 +53,8 @@ assert.doesNotMatch(
 );
 assert.match(stylesheet, /\.ic-react-root/);
 assert.match(stylesheet, /\.ic-ui-button/);
+assert.match(stylesheet, /\.ic-portal__sidebar/);
+assert.match(bundle, /data-ic-renderer/);
 
 console.log(
   JSON.stringify({

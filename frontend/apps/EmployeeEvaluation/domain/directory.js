@@ -1,3 +1,4 @@
+import {organizationLabel} from './organization.js';
 // Legacy snapshot projections are not V3.0 scores.
 export const DEPARTMENTS = Object.freeze([
   ['engineering','Engineering'], ['finance','Finance'], ['admin','Admin/HR'],
@@ -28,7 +29,7 @@ export function filterEmployees(snapshot, search='', department='', status='acti
   const rows=snapshot.scope==='management'&&status!=='active'?snapshot.employees.filter(row=>status==='all'||!row.active):activeEmployees(snapshot);
   return rows.filter(employee=>
     (department===''||departmentKey(employee.department)===department)&&
-    [employee.name,employee.employee_code,employee.job_title,departmentLabel(employee.department)]
+    [employee.name,employee.employee_code,employee.job_title,departmentLabel(employee.department),organizationLabel(employee)]
       .some(value=>String(value??'').toLowerCase().includes(query))
   ).sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
 }

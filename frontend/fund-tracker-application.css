@@ -268,3 +268,130 @@
  #app .aps-board-shell .frt-native .frt-app-mark{width:40px;height:40px;flex-basis:40px;font-size:20px}
  #app .aps-board-shell .frt-native .frt-app-brand h1{font-size:23px}
 }
+
+/* CP-SHELL-05 — Fund Tracker in the TimeTracker reference style (tokens from
+   application-ui-refinement.css): one flat full-width page, centred Montserrat
+   title, tab strip, white 14px cards, purple actions, colour as indicators.
+   Markup, delegated actions and signed data are unchanged. */
+#app#app .aps-app-reference .frt-native,
+#app#app .aps-app-reference .frt-application-shell,
+#app#app .aps-app-reference .frt-app-content,
+#app#app .aps-app-reference .frt-ref {
+  max-width: none; width: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+}
+#app#app .aps-app-reference .frt-application-shell { display: grid; gap: 14px; color: var(--ref-ink); }
+#app#app .aps-app-reference .frt-ref { display: grid; gap: 16px; }
+/* Page header: centred title, role and data badges beneath. */
+#app#app .aps-app-reference .frt-app-header {
+  display: grid; justify-items: center; gap: 10px; padding: 14px 0 4px; margin: 0;
+  border: 0; border-radius: 0; background: none; box-shadow: none; text-align: center;
+}
+#app#app .aps-app-reference .frt-app-brand { display: grid; justify-items: center; gap: 0; }
+#app#app .aps-app-reference .frt-app-mark { display: none; }
+#app#app .aps-app-reference .frt-app-header :is(.frt-app-eyebrow, [class*="eyebrow"]) { display: none; }
+#app#app .aps-app-reference .frt-app-header h1 {
+  display: grid; justify-items: center; gap: 6px; margin: 0; color: var(--ref-title);
+  font-family: var(--aps-font-heading) !important; font-size: clamp(26px, 3.2vw, 38px); font-weight: 600; letter-spacing: -.02em; line-height: 1.2;
+}
+#app#app .aps-app-reference .frt-app-header h1 :is(span, small) { color: var(--ref-muted); font-family: var(--aps-font-body) !important; font-size: 15px; font-weight: 400; letter-spacing: 0; }
+#app#app .aps-app-reference .frt-app-header p { margin: 4px 0 0; color: var(--ref-muted); font-size: 14px; }
+#app#app .aps-app-reference .frt-app-session { display: flex; flex-direction: row; justify-content: center; gap: 8px; }
+#app#app .aps-app-reference .frt-app-session > span {
+  border: 1px solid var(--ref-line); border-radius: 999px; background: var(--ref-surface); color: var(--ref-muted);
+  font-size: 11.5px; font-weight: 600; letter-spacing: 0;
+}
+#app#app .aps-app-reference .frt-app-session .frt-app-sync { border-color: var(--ref-good-bg); background: var(--ref-good-bg); color: var(--ref-good); }
+#app#app .aps-app-reference .frt-app-context {
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); color: var(--ref-muted);
+}
+/* Cards. */
+#app#app .aps-app-reference .frt-ref :is(.frt-ref-company, .frt-ref-hero, .frt-exec-panel, .frt-ref-chart-card, .frt-ref-analytics > *, .frt-ref-table-card) {
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: var(--ref-shadow);
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-icon { background: var(--ref-selected); color: var(--ref-accent); border: 0; }
+#app#app .aps-app-reference .frt-ref .frt-ref-company-choice {
+  min-height: 34px; border: 1px solid var(--ref-line); border-radius: var(--ref-control); background: var(--ref-surface); color: var(--ref-muted); font-weight: 600;
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-company-choice.is-active { border-color: var(--ref-accent); background: var(--ref-selected); color: var(--ref-accent); }
+/* Tabs. */
+#app#app .aps-app-reference .frt-ref .frt-ref-nav {
+  display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; margin: 0;
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: none;
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-nav-button {
+  min-height: 38px; padding: 0 16px; border: 0; border-radius: var(--ref-control); background: transparent;
+  color: var(--ref-muted); font-size: 13.5px; font-weight: 600; box-shadow: none;
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-nav-button:hover { background: var(--ref-hover); color: var(--ref-ink); }
+#app#app .aps-app-reference .frt-ref .frt-ref-nav-button.frt-ref-nav-active { background: var(--ref-selected); color: var(--ref-accent); }
+/* Section header and toolbar. */
+#app#app .aps-app-reference .frt-ref .frt-ref-hero { padding: 18px 20px; gap: 14px; }
+#app#app .aps-app-reference .frt-ref .frt-ref-hero h2 {
+  margin: 0; color: var(--ref-ink); font-size: 20px; font-weight: 600; letter-spacing: -.01em;
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-hero p { color: var(--ref-muted); font-size: 13px; }
+#app#app .aps-app-reference .frt-ref .frt-ref-toolbar { gap: 8px; }
+#app#app .aps-app-reference .frt-ref :is(.frt-ref-action, .frt-ref-company-profile) {
+  min-height: 38px; padding: 0 14px; border: 1px solid var(--ref-line); border-radius: var(--ref-control);
+  background: var(--ref-surface); color: var(--ref-ink); font-size: 13px; font-weight: 600; box-shadow: none;
+}
+#app#app .aps-app-reference .frt-ref :is(.frt-ref-action, .frt-ref-company-profile):hover:not(:disabled) { background: var(--ref-hover); }
+#app#app .aps-app-reference .frt-ref .frt-ref-action.is-primary { border-color: var(--ref-accent); background: var(--ref-accent); color: var(--ref-accent-ink); }
+#app#app .aps-app-reference .frt-ref .frt-ref-action.is-primary:hover:not(:disabled) { background: var(--ref-accent-hover); }
+#app#app .aps-app-reference .frt-ref .frt-ref-action:disabled { opacity: .5; }
+#app#app .aps-app-reference .frt-ref .frt-ref-pill { border: 1px solid var(--ref-line); border-radius: 999px; background: var(--ref-sunken); color: var(--ref-ink); }
+/* KPI cards: indicator stripe on the left, tone kept from the existing classes. */
+#app#app .aps-app-reference .frt-ref .frt-ref-metrics { gap: 14px; }
+#app#app .aps-app-reference .frt-ref .frt-ref-metric {
+  position: relative; overflow: hidden; padding: 18px 20px 18px 22px; border: 1px solid var(--ref-line);
+  border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: var(--ref-shadow); color: var(--ref-ink);
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-metric::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--ref-accent); }
+#app#app .aps-app-reference .frt-ref .frt-ref-metric.frt-ref-teal::before { background: var(--ref-good); }
+#app#app .aps-app-reference .frt-ref .frt-ref-metric.frt-ref-orange::before { background: var(--ref-warn); }
+#app#app .aps-app-reference .frt-ref .frt-ref-metric.frt-ref-rose::before { background: var(--ref-bad); }
+#app#app .aps-app-reference .frt-ref .frt-ref-metric:hover { border-color: var(--ref-line-strong); background: var(--ref-hover); }
+#app#app .aps-app-reference .frt-ref .frt-ref-metric-copy { color: var(--ref-muted); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+#app#app .aps-app-reference .frt-ref .frt-ref-metric-copy strong { color: var(--ref-ink); font-size: clamp(22px, 2.2vw, 28px); }
+/* Request register. */
+#app#app .aps-app-reference .frt-ref .frt-ref-table-card { overflow: hidden; padding: 0; }
+#app#app .aps-app-reference .frt-ref .frt-ref-table-heading {
+  padding: 18px 20px; border-bottom: 1px solid var(--ref-line); background: var(--ref-surface); color: var(--ref-ink);
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-table-heading h3 { margin: 0; color: var(--ref-ink); font-size: 18px; font-weight: 600; }
+#app#app .aps-app-reference .frt-ref .frt-ref-table-heading p { color: var(--ref-muted); }
+#app#app .aps-app-reference .frt-ref .frt-ref-role { border: 1px solid var(--ref-line); background: var(--ref-sunken); color: var(--ref-muted); }
+/* Filters: labels sit above their fields (explicit grid placement). */
+#app#app .aps-app-reference .frt-ref .frt-ref-filters {
+  display: grid; grid-auto-flow: column; grid-template-rows: auto auto auto;
+  grid-template-columns: minmax(160px, 1.4fr) repeat(4, minmax(120px, 1fr)) auto auto;
+  align-items: end; column-gap: 12px; row-gap: 6px; padding: 14px 20px;
+  background: var(--ref-sunken); border-bottom: 1px solid var(--ref-line); color: var(--ref-muted);
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-filters label { grid-row: 1; color: var(--ref-muted); font-size: 12px; font-weight: 600; letter-spacing: 0; }
+#app#app .aps-app-reference .frt-ref .frt-ref-filters :is(input, select) {
+  grid-row: 2; width: 100%; min-width: 0; min-height: var(--ref-control-h); border: 1px solid var(--ref-line);
+  border-radius: var(--ref-control); background: var(--ref-surface); color: var(--ref-ink); font-size: 13px;
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-filters > button { grid-row: 2; min-height: var(--ref-control-h); width: auto; }
+#app#app .aps-app-reference .frt-ref .frt-ref-filters > span { grid-row: 3; grid-column: 1 / -1; margin: 4px 0 0; color: var(--ref-soft); font-size: 11.5px; }
+@media (max-width: 1100px) {
+  #app#app .aps-app-reference .frt-ref .frt-ref-filters { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+  #app#app .aps-app-reference .frt-ref .frt-ref-filters :is(label, input, select, > button, > span) { grid-row: auto; grid-column: auto; }
+  #app#app .aps-app-reference .frt-ref .frt-ref-filters > span { grid-column: 1 / -1; }
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-table th {
+  background: var(--ref-sunken); color: var(--ref-muted); border-color: var(--ref-line);
+  font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none;
+}
+#app#app .aps-app-reference .frt-ref .frt-ref-table td { border-color: var(--ref-line); color: var(--ref-ink); font-size: 13px; }
+#app#app .aps-app-reference .frt-ref .frt-ref-table tbody tr:hover td { background: var(--ref-hover); }
+#app#app .aps-app-reference .frt-ref .frt-ref-table-footer { background: var(--ref-surface); border-top: 1px solid var(--ref-line); color: var(--ref-muted); }
+#app#app .aps-app-reference :is(.frt-native) :is(button, a, input, select):focus-visible { outline: 2px solid var(--ref-accent); outline-offset: 2px; }
+#app#app .aps-app-reference .frt-application-shell > .frt-app-header { grid-template-columns: minmax(0, 1fr); justify-content: center; align-items: center; }
+#app#app .aps-app-reference .frt-app-header .frt-app-brand,
+#app#app .aps-app-reference .frt-app-header .frt-app-brand > div { width: 100%; justify-items: center; text-align: center; }
+#app#app .aps-app-reference .frt-ref .frt-ref-metric-copy > :not(strong) { color: var(--ref-muted); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+#app#app .aps-app-reference .frt-ref .frt-ref-company-identity strong,
+#app#app .aps-app-reference .frt-app-context :is(strong, b, span:last-child) { color: var(--ref-ink); }
+#app#app .aps-app-reference .frt-ref .frt-ref-company-identity :is(small, p, span:not(.frt-ref-icon)) { color: var(--ref-muted); }

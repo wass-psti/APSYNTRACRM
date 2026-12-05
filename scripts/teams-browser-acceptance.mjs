@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {chromium} from 'playwright';
 import {renderTeamsConsole} from '../frontend/teams/teams-ui.js';
+import {validateOrganizationalTeamsSnapshot} from '../frontend/teams/teams-client.js';
 
 // Synthetic visual fixture only: no real employee data or live permissions.
 const ws='00000000-0000-4000-8000-000000000001';
@@ -38,6 +39,16 @@ const snapshot={status:'VERIFIED_TEAMS',workspaceId:ws,actorId:actor,revision:1,
  canManageSystemAdmins:true,teams,members,directory,
  content:[{teamId:teams[4].id,contentType:'board',contentId:id(98),
   name:'Daily Activities',accessLevel:'viewer'}]};
+const organizational=validateOrganizationalTeamsSnapshot({
+ contract:'apsyntra-organizational-teams-v1',workspaceId:ws,actorId:actor,revision:1,
+ teams:[{id:id(120),name:'Cross-functional project',memberCount:2}],
+ members:directory.slice(0,2).map(person=>({...person,teamId:id(120)})),
+ directory
+},{workspaceId:ws,actorId:actor});
+const emptyOrganizational=validateOrganizationalTeamsSnapshot({
+ contract:'apsyntra-organizational-teams-v1',workspaceId:ws,actorId:actor,revision:1,
+ teams:[],members:[],directory
+},{workspaceId:ws,actorId:actor});
 const browser=await chromium.launch({
  headless:true,executablePath:process.env.CHROME_BIN||undefined,
  args:['--no-sandbox','--disable-gpu']
@@ -84,4 +95,102 @@ try{
  assert.equal(await page.locator('.teams-nav-row').count(),8);
  await page.screenshot({path:path.join(output,'teams-mobile.png'),fullPage:true});
  console.log('TEAMS_BROWSER_MOBILE_PASS');
+ for(const width of [375,390,768,813,860,861,1024,1280,1728]){
+  await page.setViewportSize({width,height:844});
+  for(const theme of ['light','dark']){
+   for(const fixture of [snapshot,organizational,emptyOrganizational,null]){
+    const markup=renderTeamsConsole({snapshot:fixture,selectedTeamId:fixture===emptyOrganizational?null:fixture===organizational?id(120):teams[4].id,theme});
+    await page.setContent('<!doctype html><html><body style="margin:0"><div id="app">'+markup+'</div></body></html>');
+    await page.addStyleTag({path:'frontend/teams/teams.css'});
+    assert.equal(await page.locator('.teams-department-directory').count(),0);
+    assert.equal(await page.locator('.teams-table tbody tr').count(),fixture===emptyOrganizational?directory.length:fixture?2:0);
+    assert.equal(await page.locator('[data-action="teams-retry"]').count(),fixture?0:1);
+    if(fixture===emptyOrganizational){
+     assert.equal(await page.locator('[data-action="teams-directory"][aria-current="true"]').count(),1);
+     assert.equal(await page.locator('[data-action="teams-directory-add"]').count(),directory.length);
+     assert.equal(await page.locator('[data-action="teams-directory-add"]:enabled').count(),0);
+    }
+    if(fixture===organizational){
+     assert.equal(await page.locator('[data-action="teams-create"]').isEnabled(),true);
+     assert.equal(await page.locator('[data-tab="content"],[data-action="teams-admin-grant"],[data-action="teams-owner-add"]').count(),0);
+    }
+    assert.ok(await page.evaluate(()=>{const dialog=document.querySelector('.teams-dialog');const side=dialog.querySelector('.teams-sidebar');const detail=dialog.querySelector('.teams-detail');const rect=dialog.getBoundingClientRect();const close=dialog.querySelector('.teams-close').getBoundingClientRect();return document.documentElement.scrollWidth<=innerWidth+1&&side.scrollWidth<=side.clientWidth+1&&detail.scrollWidth<=detail.clientWidth+1&&rect.top>=-1&&rect.bottom<=innerHeight+1&&close.right<=innerWidth+1;}),'Native Teams shell and sidebar must fit viewport; table scroll remains contained');
+   }
+  }
+ }
+ console.log('NATIVE_TEAMS_RESPONSIVE_PASS');
+ // Serve only repository modules to the isolated browser, no network or account data.
+ const origin='https://teams-fixture.invalid';
+ await page.route(origin+'/**',async route=>{
+  const name=new URL(route.request().url()).pathname;
+  if(name==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><html><body style="margin:0"><div id="app"><div id="teams-route-host"></div></div></body></html>'});
+  const allowed=['/frontend/teams/teams-controller.js','/frontend/teams/teams-client.js','/frontend/teams/teams-ui.js','/frontend/teams/teams.css','/frontend/organization/department-directory.js'];
+  if(!allowed.includes(name))return route.abort();
+  return route.fulfill({contentType:name.endsWith('.css')?'text/css':'text/javascript',body:fs.readFileSync('.'+name,'utf8')});
+ });
+ await page.setViewportSize({width:1440,height:900});await page.goto(origin+'/');
+ const result=await page.evaluate(async ({ws,actor,directory,teamId})=>{
+  const {TeamsController}=await import('/frontend/teams/teams-controller.js');
+  const raw=()=>({contract:'apsyntra-organizational-teams-v1',workspaceId:ws,actorId:actor,
+   revision,teams:created?[{id:teamId,name:'Fixture team',memberCount:added?1:0}]:[],
+   members:added?[{...directory[0],teamId}]:[],directory});
+  let revision=1,created=false,added=false,releaseRead=null,hold=false;
+  const api={context:async()=>({user_id:actor,workspace_id:ws}),rpc:async(name,args)=>{
+   if(name==='apsyntra_teams_snapshot')throw Object.assign(Error('Missing'),{status:404,code:'PGRST202'});
+   if(name==='apsyntra_org_teams_snapshot'){
+    if(hold)await new Promise(resolve=>{releaseRead=resolve;});
+    return raw();
+   }
+   if(name==='apsyntra_org_teams_change'){
+    if(args.p_action==='create')created=true;
+    else if(args.p_action==='add_member')added=true;
+    else throw Error('Unexpected mutation');
+    revision++;hold=true;releaseRead=null;
+    return {contract:'apsyntra-organizational-teams-change-v1',workspaceId:ws,actorId:actor,
+     state:'committed',action:args.p_action,teamId,revision};
+   }
+   throw Error('Unexpected operation');
+  }};
+  const c=new TeamsController({api,auth:{isSignedIn:true,userId:actor,getVerifiedUser:async()=>({id:actor})},
+   getContext:()=>({user_id:actor,workspace_id:ws}),getBoards:()=>[]});
+  const host=document.querySelector('#teams-route-host');
+  c.mount(host);await c.load();
+  const dialog=host.querySelector('.teams-dialog'),field=host.querySelector('#teams-user-search');
+  field.focus();field.value='member';field.setSelectionRange(2,2);
+  const table=host.querySelector('.teams-table-wrap');table.scrollTop=100;
+  const scroll=table.scrollTop;
+  let changes=0;const observer=new MutationObserver(records=>{changes+=records.length;});
+  observer.observe(host,{childList:true,subtree:true});
+  await c.load({background:true});c.mount(host);await Promise.resolve();
+  const quiet=changes===0&&host.querySelector('.teams-dialog')===dialog&&document.activeElement===field&&field.selectionStart===2&&table.scrollTop===scroll;
+  c.ask('New team','Enter team name','create',{},'<input name="name" value="Fixture team">');
+  const input=host.querySelector('input[name="name"]');input.value='Unsaved draft';
+  const deferred=await c.load({background:true})===false&&host.querySelector('input[name="name"]')===input&&input.value==='Unsaved draft';
+  c.closeDialog();
+  const write=c.mutate('create',{name:'Fixture team'});
+  for(let attempt=0;attempt<300&&!releaseRead;attempt++)await new Promise(resolve=>setTimeout(resolve,10));
+  if(!releaseRead)throw Error('Fixture readback did not reach the controlled gate');
+  const retained=host.querySelector('.teams-dialog')===dialog&&host.querySelectorAll('.teams-table tbody tr').length===directory.length&&
+   dialog.getAttribute('aria-busy')==='true'&&!host.querySelector('[data-action="teams-retry"]');
+  hold=false;releaseRead();await write;
+  const committed=host.querySelector('.teams-dialog')===dialog&&host.querySelector('.teams-heading h2').textContent==='Fixture team'&&dialog.getAttribute('aria-busy')==='false';
+  const before=changes;await c.load({background:true});await Promise.resolve();
+  const noSecondRender=changes===before&&host.querySelector('.teams-dialog')===dialog;
+  c.addUsersOpen=true;c.render();
+  releaseRead=null;
+  const memberWrite=c.mutate('add_member',{teamId,userId:directory[0].userId});
+  for(let attempt=0;attempt<300&&!releaseRead;attempt++)await new Promise(resolve=>setTimeout(resolve,10));
+  if(!releaseRead)throw Error('Fixture readback did not reach the controlled gate');
+  const memberRetained=host.querySelector('.teams-dialog')===dialog&&host.querySelector('.teams-heading h2').textContent==='Fixture team'&&
+   dialog.getAttribute('aria-busy')==='true'&&!host.querySelector('[data-action="teams-retry"]');
+  hold=false;releaseRead();await memberWrite;
+  const memberCommitted=host.querySelector('.teams-dialog')===dialog&&host.querySelectorAll('.teams-table tbody tr').length===1&&dialog.getAttribute('aria-busy')==='false';
+  const memberBefore=changes;await c.load({background:true});await Promise.resolve();
+  const memberNoSecondRender=changes===memberBefore&&host.querySelector('.teams-dialog')===dialog;
+  observer.disconnect();c.unmount();
+  return {quiet,deferred,retained,committed,noSecondRender,memberRetained,memberCommitted,memberNoSecondRender};
+ },{ws,actor,directory,teamId:id(120)});
+ assert.deepEqual(result,{quiet:true,deferred:true,retained:true,committed:true,noSecondRender:true,
+  memberRetained:true,memberCommitted:true,memberNoSecondRender:true});
+ console.log('TEAMS_RENDER_STABILITY_PASS: '+JSON.stringify(result));
 }finally{await browser.close();}

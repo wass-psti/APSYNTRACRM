@@ -201,3 +201,122 @@ test('OT requests: exact minutes, edit by filer/admin and delete by System Admin
  assert.match(sql,/'edited','deleted'/);
  for(const m of sql.matchAll(/old:='((?:[^']|'')*)'/g))assert.doesNotMatch(m[1],/\n/);
 });
+
+test('OT picker lists live employees and interns; intern filing goes to the intern RPC',async()=>{
+ const ot=await import('../time-tracker-overtime.js');
+ const intern='70000000-0000-4000-8000-000000000007';
+ const access={manualOtManager:true,otContractActive:true,durationOtContractActive:true,
+  overviewDirectory:[{id:employee,status:'active',display_name:'Darril Humonong'}],
+  ojtInterns:[{id:intern,name:'Ana Intern'}]};
+ const roster=ot.timeTrackerOtManualRoster(access);
+ assert.deepEqual(roster.map(r=>[r.id,r.label]),[['ojt:'+intern,'Ana Intern (OJT)'],[employee,'Darril Humonong']]);
+ const html=ot.renderTimeTrackerOvertime({requests:[],access,modalOpen:'manual',now:new Date('2026-12-03T04:00:00Z')});
+ assert.match(html,/<option value="ojt:70000000-0000-4000-8000-000000000007">Ana Intern \(OJT\)<\/option>/);
+ assert.match(html,/System Admin \/ HR/);
+ const noLog=ot.renderTimeTrackerOvertime({requests:[{id:'x',name:'Ana Intern',date:'2026-12-03',status:'Submitted',
+  durationMinutes:60,task:'Inventory count after hours',attendanceFound:false,canReviewOt:true}],access,now:new Date('2026-12-03T04:00:00Z')});
+ assert.match(noLog,/class="tt-ot-no-log"[^>]*>No log found</);
+ assert.match(noLog,/data-action="tt-ot-approve"/);
+ const native=readFileSync('frontend/time-tracker-native.js','utf8');
+ assert.match(native,/rpc\('timetracker_ojt_file_ot_admin',\{\s*p_board_id:boardId,p_intern_id:internId,p_date:form\.date,/);
+});
+
+test('bell notifications render pending OT and leave and open their pages',async()=>{
+ const n=await import('../time-tracker-notifications.js');
+ const scope={userId:actor,workspaceId:workspace,boardId:board};
+ const model=n.projectTimeTrackerNotifications({contract:'tt-notifications-1',actorId:actor,workspaceId:workspace,
+  boardId:board,otEnabled:true,leaveEnabled:true,otPending:2,leavePending:1,items:[
+   {kind:'ot',view:'ot',id:'r1',name:'Darril Humonong',date:'2026-12-03',minutes:390,at:'2026-12-03T09:00:00Z'},
+   {kind:'ot',view:'ot',id:'ojt:r2',name:'Ana Intern (OJT)',date:'2026-12-03',minutes:30,at:'2026-12-03T08:00:00Z'},
+   {kind:'leave',view:'leave',id:'l1',name:'Edmundo Rosal',date:'2026-12-21',endDate:'2026-12-23',days:3,at:'2026-12-03T10:00:00Z'}]},scope);
+ assert.equal(n.timeTrackerNotificationBadge(model),'3');
+ const html=n.renderTimeTrackerNotifications(model,new Date('2026-12-03T10:30:00Z'));
+ assert.match(html,/<strong>2<\/strong> pending OT/);
+ assert.match(html,/<strong>1<\/strong> pending leave/);
+ assert.match(html,/data-tt-notification-view="ot" data-tt-notification-id="r1"/);
+ assert.match(html,/Overtime request · 6h 30m/);
+ assert.match(html,/data-tt-notification-view="leave"/);
+ assert.match(html,/Leave request · 3 days · Dec 21 – Dec 23/);
+ assert.throws(()=>n.projectTimeTrackerNotifications({contract:'tt-notifications-1',actorId:'other',workspaceId:workspace,boardId:board,items:[]},scope));
+ const sysAdmin=n.projectTimeTrackerNotifications({contract:'tt-notifications-1',actorId:actor,workspaceId:workspace,
+  boardId:board,otEnabled:true,leaveEnabled:false,otPending:0,leavePending:0,items:[]},scope);
+ assert.equal(n.timeTrackerNotificationBadge(sysAdmin),'');
+ assert.doesNotMatch(n.renderTimeTrackerNotifications(sysAdmin),/pending leave/);
+ const app=readFileSync('frontend/app.js','utf8');
+ assert.match(app,/db\.rpc\('timetracker_notifications',\{p_board_id:ttNotifyBoardId\}\)/);
+ assert.match(app,/state\.ttView=pendingTimeTrackerView\|\|readTimeTrackerViewPreference/);
+});
+
+test('migration: interns without a log, HR filing, notification recipients',()=>{
+ const sql=readFileSync('supabase/migrations/20261203170000_cp_tt_ot_interns_hr_notifications.sql','utf8');
+ assert.match(sql,/ALTER COLUMN record_id DROP NOT NULL/);
+ assert.match(sql,/CHECK \(minutes BETWEEN 1 AND 480\)/);
+ assert.match(sql,/r\.record_id IS NULL AND r\.ot_date=\(a\.clock_in_at AT TIME ZONE 'Asia\/Manila'\)::date/);
+ assert.match(sql,/IF a\.id IS NULL THEN RETURN; END IF;/);
+ assert.match(sql,/v_ot:=COALESCE\(v_role IN \('HR','System Admin'\),false\)/);
+ assert.match(sql,/v_leave:=COALESCE\(v_role='HR',false\)/);
+ assert.match(sql,/''attendanceFound'',EXISTS/);
+ assert.match(sql,/IN \(''System Admin'',''HR''\)/);
+ for(const m of sql.matchAll(/old:='((?:[^']|'')*)'/g))assert.doesNotMatch(m[1],/\n/);
+});
+
+test('intern OT edit and delete use the intern RPCs and verify receipts',async()=>{
+ const admin='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',workspace='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+ const board='cccccccc-cccc-4ccc-8ccc-cccccccccccc',internReq='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+ const calls=[];
+ const auth={userId:admin,isSignedIn:true,getVerifiedUser:async()=>({id:admin})};
+ const api={
+  context:async()=>({user_id:admin,workspace_id:workspace,profile:{status:'active',platform_role:'admin_general_manager'}}),
+  rpc:async(name,args)=>{
+   calls.push([name,args]);
+   if(name==='timetracker_ojt_edit_ot')return {id:'ojt:'+internReq,status:'Approved',durationMinutes:args.p_minutes,editedBy:admin};
+   if(name==='timetracker_ojt_delete_ot')return {id:'ojt:'+internReq,previousStatus:'Approved',status:'Withdrawn',deletedBy:admin};
+   throw Error('Unexpected RPC '+name);
+  }
+ };
+ const client=new TimeTrackerNativeClient({auth,api});
+ client.snapshot=async()=>({access:{otContractActive:true,userId:admin,workspaceId:workspace,boardId:board},
+  otRequests:[{id:'ojt:'+internReq,status:'Approved',canEditRequest:true,canDeleteRequest:true}]});
+ const edited=await client.editOvertimeRequest(board,'ojt:'+internReq,{durationMinutes:75,reason:'Updated intern overtime reason'});
+ assert.equal(edited.durationMinutes,75);
+ assert.deepEqual(calls.at(-1),['timetracker_ojt_edit_ot',{p_board_id:board,p_request_id:internReq,
+  p_expected_status:'Approved',p_minutes:75,p_reason:'Updated intern overtime reason'}]);
+ const removed=await client.deleteOvertimeRequest(board,'ojt:'+internReq);
+ assert.equal(removed.previousStatus,'Approved');
+ assert.deepEqual(calls.at(-1),['timetracker_ojt_delete_ot',{p_board_id:board,p_request_id:internReq,p_expected_status:'Approved'}]);
+ client.snapshot=async()=>({access:{otContractActive:true,userId:admin,workspaceId:workspace,boardId:board},
+  otRequests:[{id:'ojt:'+internReq,status:'Approved',canEditRequest:false,canDeleteRequest:false}]});
+ await assert.rejects(client.deleteOvertimeRequest(board,'ojt:'+internReq),/can no longer be deleted/);
+});
+
+test('intern OT rows expose edit/delete to reviewers in the migration',()=>{
+ const sql=readFileSync(new URL('../../supabase/migrations/20261203180000_cp_tt_ojt_ot_edit_delete.sql',import.meta.url),'utf8');
+ assert.match(sql,/'canEditRequest'',review, ''canDeleteRequest'',review/);
+ assert.match(sql,/CREATE FUNCTION public\.timetracker_ojt_edit_ot\(/);
+ assert.match(sql,/CREATE FUNCTION public\.timetracker_ojt_delete_ot\(/);
+ assert.match(sql,/IF NOT private\.tt_ojt_ot_manager\(ws\)/);
+});
+
+test('OT table actions are compact icon buttons with accessible labels',async()=>{
+ const {renderTimeTrackerOvertime}=await import('../time-tracker-overtime.js');
+ const html=renderTimeTrackerOvertime({
+  requests:[{id:'r1',ownerId:'cloud:u1',name:'Ana Cruz',date:'2026-11-02',task:'Month-end close',
+   status:'Submitted',durationMinutes:90,canReviewOt:true,canEditRequest:true,canDeleteRequest:true}],
+  access:{otContractActive:true,durationOtContractActive:true,manualOtManager:true},now:Date.parse('2026-11-03T02:00:00Z')});
+ for(const [action,label] of [['tt-ot-approve','Approve'],['tt-ot-reject','Reject'],['tt-ot-edit-request','Edit'],['tt-ot-delete','Delete']]){
+  const button=html.match(new RegExp('<button[^>]*data-action="'+action+'"[^>]*>(.*?)</button>'));
+  assert.ok(button,action+' rendered');
+  assert.match(button[0],new RegExp('aria-label="'+label+' · Ana Cruz"'));
+  assert.match(button[1],/<svg[^>]*aria-hidden="true"/);
+  assert.match(button[1],new RegExp('class="tt-ot-icon-label">'+label+'<'));
+ }
+});
+
+test('every signed page except Clock gets one centered Montserrat title',()=>{
+ const ui=readFileSync(new URL('../time-tracker-ui.js',import.meta.url),'utf8');
+ assert.match(ui,/const pageTitle=verified&&selected!=='clock'/);
+ for(const title of ['Overview','Employees','Attendance Log','Overtime','Leave Manager','Reports','Calendar','My Hours','Monitor'])
+  assert.match(ui,new RegExp("'"+title+"'"));
+ const css=readFileSync(new URL('../apps/TimeTracker/time-tracker-reference-shell.css',import.meta.url),'utf8');
+ assert.match(css,/\.tt-page-title \{[^}]*color: #2b2170;[^}]*text-align: center; font-family: Montserrat/);
+});

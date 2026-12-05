@@ -13,7 +13,13 @@ on:
       - 'sql/tests/cp-ee-crm-02a1-personnel-acceptance.sql'
       - 'sql/cp-ee-crm-03-*-CANDIDATE-NOT-APPLIED.sql'
       - 'sql/tests/cp-ee-crm-03-*.sql'
+      - 'sql/cp-ee-crm-04-organization-*.sql'
+      - 'sql/tests/cp-ee-crm-04-organization-*.sql'
+      - 'sql/cp-ee-crm-04b-framework-*.sql'
+      - 'sql/tests/cp-ee-crm-04b-framework-*.sql'
+      - 'frontend/organization/department-directory.js'
       - 'scripts/cp-ee-crm-03-concurrency.sh'
+      - 'scripts/cp-ee-crm-04b-framework-activation.sh'
       - 'scripts/cp-ee-crm-02a2-concurrency.sh'
       - 'sql/tests/cp-ee-crm-01b3-role-compatibility.sql'
       - 'sql/cp-ee-crm-01b3-scoped-role-sync-CANDIDATE-NOT-APPLIED.sql'
@@ -33,7 +39,13 @@ on:
       - 'sql/tests/cp-ee-crm-02a1-personnel-acceptance.sql'
       - 'sql/cp-ee-crm-03-*-CANDIDATE-NOT-APPLIED.sql'
       - 'sql/tests/cp-ee-crm-03-*.sql'
+      - 'sql/cp-ee-crm-04-organization-*.sql'
+      - 'sql/tests/cp-ee-crm-04-organization-*.sql'
+      - 'sql/cp-ee-crm-04b-framework-*.sql'
+      - 'sql/tests/cp-ee-crm-04b-framework-*.sql'
+      - 'frontend/organization/department-directory.js'
       - 'scripts/cp-ee-crm-03-concurrency.sh'
+      - 'scripts/cp-ee-crm-04b-framework-activation.sh'
       - 'scripts/cp-ee-crm-02a2-concurrency.sh'
       - 'sql/tests/cp-ee-crm-01b3-role-compatibility.sql'
       - 'sql/cp-ee-crm-01b3-scoped-role-sync-CANDIDATE-NOT-APPLIED.sql'
@@ -239,6 +251,20 @@ jobs:
                 sql/cp-ee-crm-03-versioned-persistence-CANDIDATE-NOT-APPLIED.sql \
                 supabase/migrations/20261021062620_employee_eval_review_transition_default_deny_20261021.sql
             cat sql/tests/cp-ee-crm-03-versioned-persistence-acceptance.sql
+            cat sql/tests/cp-ee-crm-04b-framework-before.sql
+            sed 's/public\.employee_evaluation_evaluations/pg_temp.employee_evaluation_evaluations/g' sql/cp-ee-crm-04b-framework-uniqueness-CANDIDATE-NOT-APPLIED.sql
+            cat sql/tests/cp-ee-crm-04b-framework-acceptance.sql
+            sed 's/public\.employee_evaluation_evaluations/pg_temp.employee_evaluation_evaluations/g' sql/cp-ee-crm-04b-framework-uniqueness-rollback.sql
+            cat sql/tests/cp-ee-crm-04b-framework-after.sql
+            cat sql/tests/cp-ee-crm-04b-framework-catalog-before.sql
+            sed 's/public\.employee_evaluation_evaluations/pg_temp.employee_evaluation_evaluations/g' sql/cp-ee-crm-04b-framework-uniqueness-CANDIDATE-NOT-APPLIED.sql
+            sed -e 's/public\.employee_evaluation_/pg_temp.employee_evaluation_/g' \
+                -e 's/public\.workspace_members/pg_temp.workspace_members/g' \
+                -e 's/public\.current_workspace_id/pg_temp.current_workspace_id/g' \
+                -e 's/public\.has_module_access/pg_temp.has_module_access/g' \
+                -e 's/auth\.uid()/pg_temp.ee_test_uid()/g' \
+                sql/cp-ee-crm-04b-framework-catalog-CANDIDATE-NOT-APPLIED.sql
+            cat sql/tests/cp-ee-crm-04b-framework-catalog-acceptance.sql
             printf '%s\n' "SELECT 'V3 persistence acceptance passed' AS result;" 'ROLLBACK;'
           } | docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d employee_evaluation_v3_disposable -v ON_ERROR_STOP=1
       - name: Real simultaneous V3 evaluation revision and uniqueness races
@@ -252,4 +278,37 @@ jobs:
             cat sql/cp-ee-crm-03-versioned-persistence-CANDIDATE-NOT-APPLIED.sql
           } | docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d employee_evaluation_v3_disposable -v ON_ERROR_STOP=1
           bash scripts/cp-ee-crm-03-concurrency.sh "${{ job.services.postgres.id }}"
+      - name: Coordinated exact-baseline framework activation and rollback rehearsal
+        run: bash scripts/cp-ee-crm-04b-framework-activation.sh "${{ job.services.postgres.id }}"
 
+
+  organizational-context:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: employee_evaluation_org_disposable
+        options: >-
+          --health-cmd "pg_isready -U postgres -d employee_evaluation_org_disposable"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact scoped organization snapshot candidate and rollback
+        run: |
+          set -euo pipefail
+          {
+            cat sql/tests/cp-ee-crm-04-organization-setup.sql
+            cat sql/cp-ee-crm-04-organization-baseline.sql
+            cat sql/tests/cp-ee-crm-04-organization-before.sql
+            cat sql/cp-ee-crm-04-organization-CANDIDATE-NOT-APPLIED.sql
+            cat sql/tests/cp-ee-crm-04-organization-acceptance.sql
+            cat sql/cp-ee-crm-04-organization-baseline.sql
+            cat sql/tests/cp-ee-crm-04-organization-rollback.sql
+          } | docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d employee_evaluation_org_disposable -v ON_ERROR_STOP=1

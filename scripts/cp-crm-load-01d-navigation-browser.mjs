@@ -93,7 +93,7 @@ try {
    {key:'tool-traceability',href:'#/tool-traceability',label:'Tool Traceability'},
    {key:'employee-evaluation',href:'#/employee-evaluation',label:'Employee Evaluation'},
    {key:'material-sourcing',href:'#/material-sourcing',label:'Material Sourcing'},
-   {key:'daily-department-activity',href:'#/daily-department-activity',label:'Daily Department Activity'},
+   {key:'daily-department-activity',href:'#/daily-department-activity',label:'WorkTracer Portal'},
    {key:'user-role-management',href:'#/user-role-management',label:'Teams'},
    {key:'settings',href:'#/settings',label:'Settings'}
   ];
@@ -112,7 +112,7 @@ try {
      (active?' aria-current="page"':'')+'>'+link.label+'</a>';
    }).join('');
    return '<aside class="aps-sidebar">'+
-    '<div class="side-section sidebar-nav-section">WorkTracer Portal</div>'+
+    '<div class="side-section sidebar-nav-section">Application</div>'+
     '<div class="side-section sidebar-nav-section">Administration</div>'+
     '<div class="side-section sidebar-nav-section">Account</div>'+
     '<div class="sidebar-nav-scroll" style="box-sizing:border-box;width:100%;height:72px;min-height:72px;max-height:72px;flex:0 0 72px;overflow:auto">'+markup+'</div></aside>';
@@ -164,10 +164,10 @@ try {
   ensure(navScroll.scrollTop===37,
    'desktop navigation fixture could not establish its initial scroll position');
   const portalHeading = root.querySelector('.aps-sidebar .side-section');
-  ensure(portalHeading?.textContent.trim()==='WorkTracer Portal',
-   'desktop sidebar does not display WorkTracer Portal');
+  ensure(portalHeading?.textContent.trim()==='Application',
+   'desktop sidebar does not display Application');
   ensure(portalHeading.getBoundingClientRect().width>0,
-   'desktop WorkTracer Portal heading is not visible');
+   'desktop Application heading is not visible');
   ensure(root.querySelectorAll('.aps-sidebar .side-section')[1]?.textContent.trim()==='Administration',
    'Administration section is missing');
   ensure(root.querySelectorAll('.aps-sidebar .side-section')[2]?.textContent.trim()==='Account',
@@ -178,7 +178,7 @@ try {
   const darkPortalColor = getComputedStyle(portalHeading).color;
   const darkSidebarBackground = getComputedStyle(sidebarBefore).backgroundColor;
   ensure(lightPortalColor!==darkPortalColor,
-   'desktop WorkTracer Portal label did not respond to dark appearance');
+   'desktop Application label did not respond to dark appearance');
   ensure(lightSidebarBackground!==darkSidebarBackground,
    'desktop sidebar surface did not respond to dark appearance');
   document.documentElement.setAttribute('data-aps-monday-theme','light');

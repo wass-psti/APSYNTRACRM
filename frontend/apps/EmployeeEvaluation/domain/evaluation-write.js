@@ -1,4 +1,4 @@
-import {CATALOG_VERSION,getStaffCriteria,getLeadershipCriteria} from './criteria.js';
+import {activeCatalogVersion,frameworksForVersion,getVersionedCriteria,supportsCatalogVersion} from './versioned-criteria-candidate.js';
 
 // The server is authoritative for the score and historical snapshots.
 // Construct only an allowed V3 write request from the loaded directory.
@@ -15,11 +15,12 @@ export function buildEvaluationV3Input({actor,employee,settings,existing=null,fi
   const status=fields.status;
   if (!['Draft','Submitted'].includes(status)) throw Error('Unsupported evaluation status.');
   const framework=fields.frameworkKey ?? existing?.framework_key;
-  if (!['staff-v3','leadership-v3'].includes(framework)) {
+  const version=existing?.criteria_version??activeCatalogVersion(settings);
+  if (!frameworksForVersion(version).includes(framework)) {
     throw Error('The selected criteria framework is not yet available.');
   }
   const catalog=existing?.criteria_snapshot ??
-    (framework==='staff-v3'?getStaffCriteria(employee.dda_department_id):getLeadershipCriteria());
+    getVersionedCriteria(version,framework,employee.dda_department_id);
   if (!Array.isArray(catalog) || !catalog.length || 
       !catalog.every(item=>item && typeof item.id==='string' && item.id)) {
     throw Error('Verified evaluation criteria are not available.');
@@ -27,7 +28,7 @@ export function buildEvaluationV3Input({actor,employee,settings,existing=null,fi
   if (existing && (existing.employee_id!==employee.id ||
       existing.period!==settings.active_period ||
       existing.framework_key!==framework ||
-      existing.criteria_version!==CATALOG_VERSION ||
+      !supportsCatalogVersion(settings,existing.criteria_version) ||
       existing.scoring_model!=='unweighted-v3' ||
       !['Draft','Returned'].includes(existing.status) ||
       !Number.isSafeInteger(existing.revision) || existing.revision<1)) {
@@ -49,7 +50,7 @@ export function buildEvaluationV3Input({actor,employee,settings,existing=null,fi
     evaluatorId:actor.id,
     period:settings.active_period,
     frameworkKey:framework,
-    criteriaVersion:CATALOG_VERSION,
+    criteriaVersion:version,
     status,
     ratings:{...ratings}
   };

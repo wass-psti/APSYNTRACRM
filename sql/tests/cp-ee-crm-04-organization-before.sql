@@ -1,0 +1,13 @@
+REVOKE ALL ON FUNCTION public.employee_evaluation_my_snapshot(),public.employee_evaluation_management_snapshot() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.employee_evaluation_my_snapshot(),public.employee_evaluation_management_snapshot() TO authenticated;
+SET fixture.workspace='10000000-0000-4000-8000-000000000001';
+SET fixture.enabled='yes';
+SET ROLE authenticated;
+CREATE TEMP TABLE ee_prior(actor text,kind text,payload jsonb);
+SET fixture.actor='20000000-0000-4000-8000-000000000001';
+INSERT INTO ee_prior VALUES ('admin','management',public.employee_evaluation_management_snapshot()),('admin','personal',public.employee_evaluation_my_snapshot());
+SET fixture.actor='20000000-0000-4000-8000-000000000002';
+INSERT INTO ee_prior VALUES ('supervisor','management',public.employee_evaluation_management_snapshot()),('supervisor','personal',public.employee_evaluation_my_snapshot());
+SET fixture.actor='20000000-0000-4000-8000-000000000003';
+INSERT INTO ee_prior VALUES ('employee','personal',public.employee_evaluation_my_snapshot());
+RESET ROLE;

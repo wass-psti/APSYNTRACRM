@@ -21,7 +21,9 @@ test('sidebar exposes accessible reversible icon rail and no navigation routes r
  assert.match(nav,/state\.roleVerified===true/);
  assert.match(nav,/Account<\/div>/);
  assert.match(nav,/renderWorkspaceSwitcher\(/);
- assert.match(app,/renderWorkspaceInviteLaunch\(\{id:state\.context\?\.workspace_id,name:workspaceName\(\)\},\{placement:'topbar'\}\)/);
+ // CP-SHELL-01: the top-bar Invite members launch is removed for now (owner decision).
+ assert.doesNotMatch(app,/renderWorkspaceInviteLaunch\([\s\S]{0,160}?placement:'topbar'/);
+ assert.doesNotMatch(app,/class="secondary topbar-signout"/);
  assert.match(app,/case 'logout':/);
 });
 test('presentation controls change only session-local layout, not authorization or persisted access',()=>{
@@ -58,7 +60,13 @@ test('route, logout, Escape and shell re-render maintain layout lifecycle',()=>{
  assert.match(app,/sidebarMobileOpen=false;sidebarManualCollapsed=false/);
  assert.match(app,/window\.addEventListener\('resize',syncSidebarLayout\)/);
  assert.match(app,/event\.key==='Escape'&&sidebarMobileOpen/);
- assert.match(app,/syncSidebarLayout\(\);\s*const previousRoute=shellRoute/);
+ const shellRender=app.match(/^function shell\(body\)\{[\s\S]*?^\}/m)?.[0];
+ assert.ok(shellRender,'shell render function exists');
+ const renderComplete=shellRender.indexOf("const shellElement=root.querySelector(':scope > .shell')");
+ const sync=shellRender.indexOf('syncSidebarLayout();',renderComplete);
+ const routeUpdate=shellRender.indexOf('shellRoute=route;');
+ assert.ok(renderComplete>=0&&renderComplete<sync&&sync<routeUpdate,
+  'each shell render syncs sidebar layout before recording the route');
  const shellDom=readFileSync('frontend/application-shell-dom.js','utf8');
  assert.match(app,/updateExistingApplicationShell\(\{/);
  assert.match(shellDom,/renderedSidebarSignature !== sidebarSignature/);

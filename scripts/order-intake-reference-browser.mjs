@@ -1,0 +1,320 @@
+/** Real Chromium, synthetic data, actual Order Intake renderers and bundled CSS. No server writes or credentials. */
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFileSync,existsSync,mkdtempSync,rmSync} from 'node:fs';
+import {resolve,extname,join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {spawn} from 'node:child_process';
+import {setTimeout as sleep} from 'node:timers/promises';
+const root=resolve(import.meta.dirname,'..');
+const fixture="import {renderOrderIntake} from '/frontend/order-intake-ui.js';\nimport {parseOrderIntakeRoute,orderIntakeHref} from '/frontend/order-intake-route.js';\nimport {orderEditorDraft,orderEditorMarkup,updateOrderEditorPreview} from '/frontend/order-intake-editor.js';\nimport {confirmationFields,bindConfirmationForm,readConfirmationForm} from '/frontend/order-intake-confirmation-ui.js';\nimport {historicalEditorMarkup,historicalPatch,createHistoricalEditorSave} from '/frontend/order-intake-historical-editor.js';\nimport {startActionMenuExperience} from '/frontend/action-menu-experience.js';\nconst row={id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',workspace_id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',po_number:'FIXTURE-001',client_name:'Synthetic client',company:'WASS',industry:'Water',account_manager:'Fixture manager',buyer_in_charge:'',end_user_in_charge:'',notes:'',status:'Working on it',currency:'PHP',po_amount:'112.00',vat_rate:'12',vat_exclusive_amount:'100.00',vat_amount:'12.00',procurement_expenses:'5.00',gross_profit:'95.00',po_date:'2026-11-24',date_received:'2026-11-24',delivery_date:'2026-12-01',fiscal_year:2026,record_kind:'native',archived:false,revision:1};\nconst rows=[row,{...row,id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',po_number:'FIXTURE-002',status:'Collected'},{...row,id:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',po_number:'FIXTURE-HISTORICAL',record_kind:'legacy',source_key:'fixture-history',historical_details_editable:true,currency:'USD',po_amount:'1.009',gross_profit:null,procurement_expenses:null,archived:null},{...row,id:'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',po_number:'FIXTURE-UNKNOWN',record_kind:'legacy',source_key:'fixture-unknown',historical_details_editable:true,currency:null,vat_rate:null,vat_exclusive_amount:null,vat_amount:null,po_amount:'9999',gross_profit:null,procurement_expenses:null,archived:null}];\nstartActionMenuExperience(document.body);\nwindow.showView=section=>{\n document.querySelector('.modal-backdrop')?.remove();\n document.querySelector('#app').innerHTML=renderOrderIntake({route:parseOrderIntakeRoute(orderIntakeHref(section)),snapshot:{rows,hasMore:false},tableState:{page:0,selected:new Set(),results:[],busy:false}});\n};\nwindow.showDialog=kind=>{\n document.querySelector('.modal-backdrop')?.remove();\n const backdrop=document.createElement('div');backdrop.className='modal-backdrop';\n backdrop.innerHTML='<section class=\"modal oi-editor-modal\" role=\"dialog\"><div class=\"modal-head\"><h2>'+kind+'</h2></div><form>'+(kind==='editor'?orderEditorMarkup(orderEditorDraft(row),{company:['WASS'],industry:['Water']}):kind==='historical'?historicalEditorMarkup(rows[3]):confirmationFields(row))+'<div class=\"modal-actions\"><button type=\"button\" class=\"secondary\">Cancel</button><button type=\"submit\" class=\"primary\">Save</button></div></form></section>';\n document.body.append(backdrop);\n const form=backdrop.querySelector('form');form.addEventListener('submit',event=>event.preventDefault());\n if(kind==='editor'){form.addEventListener('input',()=>updateOrderEditorPreview(form));updateOrderEditorPreview(form);}else if(kind==='confirmation')bindConfirmationForm(form,row);\n};\nwindow.readFixtureConfirmation=form=>readConfirmationForm(form,row);\nwindow.saveHistoricalFixture=async form=>{const original=rows[3];let saved;const client={updateHistoricalDetails:async(source,patch)=>{saved={...source,...patch,revision:source.revision+1};return saved;},detail:async()=>saved};return createHistoricalEditorSave({client,row:original})(Object.fromEntries(new FormData(form)));};\nwindow.showView('dashboard');window.fixtureReady=true;";
+// Extract the actual host functions verbatim into the disposable browser fixture.
+const host=readFileSync(join(root,'frontend/app.js'),'utf8');
+function hostBlock(start,end){
+ const from=host.indexOf(start),to=host.indexOf(end,from);
+ assert.ok(from>=0&&to>from,'Missing host function boundary '+start);
+ return host.slice(from,to);
+}
+const integrationFixture=fixture+
+ "\nimport {nativeEditable,createOrderEditorSave} from '/frontend/order-intake-editor.js';"+
+ "\nimport {historicalEditable} from '/frontend/order-intake-historical-editor.js';"+
+ "\nimport {buildConfirmation} from '/frontend/order-intake-confirmation.js';"+
+ "\nimport {oiIcon,oiSubmitIcon} from '/frontend/order-intake-icons.js';"+
+ `\nconst root=document.querySelector('#app');
+ const auth={},db={},state={context:{workspace_id:row.workspace_id}};
+ let modal=null,orderIntakeRoute=null,orderIntakeRecord=null,orderIntakeActionRun=0;
+ let orderIntakeEditorGeneration=0,orderIntakeCreateSave=null,orderIntakeCreateScope=null;
+ const orderIntakeTable={page:0,selected:new Set(),results:[],busy:false};
+ const orderIntakeScope=()=> 'fixture|'+row.workspace_id;
+ const orderIntakeCurrent=scope=>scope===orderIntakeScope()&&!!orderIntakeRoute;
+ const orderIntakeRead={read:()=>({rows}),refresh:async()=>{}};
+ const orderIntakeArchived={read:()=>({rows:[]}),clear:()=>{}};
+ const currentOrderIntakeRead=()=>orderIntakeRead,completeOrderIntakeView=()=>true;
+ let detailDelay=null,latestRevision=null;
+ class OrderIntakeRegistryClient{
+  async detail(id){if(detailDelay)await detailDelay;const value=rows.find(item=>item.id===id);return latestRevision===null?value:{...value,revision:latestRevision};}
+  async recordConfirmation(doc,id,sha256){window.integrationAudit={orderId:doc.orderId,total:doc.total,revision:doc.revision,currency:doc.currency,vatExclusiveAmount:doc.vatExclusiveAmount,vatAmount:doc.vatAmount,recordedCurrency:doc.recordedCurrency,currencyCorrectionVerified:doc.currencyCorrectionVerified,id,sha256};}
+ }
+ document.addEventListener('click',event=>{const link=event.target.closest('a[download]');if(link&&link.href.startsWith('blob:')){event.preventDefault();window.integrationDownload=link.download;}});
+ const e=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+ const flushVisibleBoardContent=()=>{},toast=()=>{},errorMessage=error=>error.message;
+ const notice=error=>{window.integrationError=error.message;};
+ const modalRecoveryKind=()=>null;
+ async function loadOrderIntakeRecord(){}
+ function renderIntegration(){
+  root.innerHTML=renderOrderIntake({route:orderIntakeRoute,snapshot:{rows,hasMore:false},record:orderIntakeRecord,tableState:orderIntakeTable});
+ }
+ window.integrationView=(section='all-orders',id=null)=>{
+  hideModal();orderIntakeActionRun++;orderIntakeRoute=parseOrderIntakeRoute(orderIntakeHref(section,{},id));
+  history.replaceState(null,'',orderIntakeRoute.canonicalHash);
+  orderIntakeRecord=id?{row:rows.find(item=>item.id===id),activity:{rows:[]}}:null;
+  window.integrationError=null;window.integrationAudit=null;window.integrationDownload=null;renderIntegration();
+ };
+ window.integrationDelay=()=>{detailDelay=new Promise(resolve=>window.releaseDetail=()=>{detailDelay=null;resolve();});};
+ window.integrationRevision=value=>latestRevision=value;
+ root.addEventListener('click',event=>{
+  const button=event.target.closest('[data-oi-action]');if(!button||!orderIntakeRoute)return;
+  event.preventDefault();dispatchOrderIntakeRecordAction(button);
+ });
+ `+hostBlock('function dispatchOrderIntakeRecordAction(','function openOrderIntakeLifecycle(')+
+ hostBlock('function openOrderIntakeConfirmation(','let avatarHydrationPromise=')+
+ hostBlock('function hideModal()','function openFRTCollabPanel(');
+const server=createServer((req,res)=>{
+ const path=new URL(req.url,'http://127.0.0.1').pathname;
+ if(path==='/'){
+  res.setHeader('Content-Type','text/html');res.end('<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><div id="app"></div><script type="module" src="/frontend/fixture.js"></script></body></html>');return;
+ }
+ if(path==='/frontend/fixture.js'){res.setHeader('Content-Type','text/javascript');res.end(integrationFixture);return;}
+ if(!path.startsWith('/frontend/')||!/^\/frontend\/[a-zA-Z0-9_./-]+\.(js|css|png|webp|jpg|jpeg)$/.test(path)||path.includes('..')){res.statusCode=404;res.end();return;}
+ const asset=resolve(root,'.'+path);
+ if(!existsSync(asset)){res.statusCode=404;res.end();return;}
+ res.setHeader('Content-Type',({'.css':'text/css','.js':'text/javascript','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg'})[extname(asset)]);res.end(readFileSync(asset));
+});
+function chromePath(){
+ return [process.env.CHROME_BIN,'/Applications/Chromium.app/Contents/MacOS/Chromium',
+ '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+ '/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser']
+ .find(path=>path&&existsSync(path));
+}
+class Page{
+ constructor(ws){this.ws=new WebSocket(ws);this.id=0;this.pending=new Map();
+  this.ready=new Promise((resolveReady,reject)=>{
+   this.ws.addEventListener('open',resolveReady);this.ws.addEventListener('error',reject)});
+  this.ws.addEventListener('message',event=>{
+   const data=JSON.parse(String(event.data));if(!data.id)return;
+   const action=this.pending.get(data.id);if(!action)return;
+   this.pending.delete(data.id);
+   if(data.error)action.reject(Error(data.error.message));else action.resolve(data.result);
+  });
+ }
+ async call(method,params={}){await this.ready;const id=++this.id;
+  return new Promise((resolveCall,reject)=>{
+   const timeout=setTimeout(()=>{this.pending.delete(id);reject(Error('CDP timeout '+method))},10000);
+   this.pending.set(id,{resolve:v=>{clearTimeout(timeout);resolveCall(v)},
+    reject:e=>{clearTimeout(timeout);reject(e)}});
+   this.ws.send(JSON.stringify({id,method,params}));
+  });
+ }
+ async evaluate(expression){const value=await this.call('Runtime.evaluate',
+  {expression,awaitPromise:true,returnByValue:true});
+  if(value.exceptionDetails)throw Error(value.exceptionDetails.text);
+  return value.result?.value;
+ }
+ close(){this.ws.close();}
+}
+async function until(fn,n=250){for(let i=0;i<n;i++){
+ try{if(await fn())return true}catch{}await sleep(100)}throw Error('Browser startup/paint timeout waiting for '+fn.toString());}
+async function clickVisible(page,selector){
+ const expression=JSON.stringify(selector);
+ await page.evaluate(`(()=>{const el=document.querySelector(${expression});if(!el)throw Error('Missing click target');el.scrollIntoView({block:'center',inline:'nearest'});})()`);
+ let point,previous;
+ try{await until(async()=>{point=await page.evaluate(`(()=>{const el=document.querySelector(${expression}),r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,top=document.elementFromPoint(x,y);return {x,y,hit:el.contains(top),top:top?.className,tag:top?.tagName};})()`);const settled=point.hit&&previous?.hit&&point.x===previous.x&&point.y===previous.y;previous=point;return settled;},100);}catch(error){throw Error('Pointer target '+selector+' not reachable: '+JSON.stringify(point),{cause:error});}
+ await page.call('Input.dispatchMouseEvent',{type:'mousePressed',x:point.x,y:point.y,button:'left',clickCount:1});
+ await page.call('Input.dispatchMouseEvent',{type:'mouseReleased',x:point.x,y:point.y,button:'left',clickCount:1});
+}
+async function run(){
+ const bin=chromePath();if(!bin)throw Error('Chromium unavailable');
+ const profile=mkdtempSync(join(tmpdir(),'apsyntra-order-intake-'));
+ let browser,page;
+ try{
+  await new Promise(resolveListen=>server.listen(0,'127.0.0.1',resolveListen));
+  const port=server.address().port;
+  browser=spawn(bin,['--headless=new','--no-first-run','--disable-background-networking',
+    '--disable-extensions','--disable-sync','--no-sandbox','--disable-dev-shm-usage',
+    '--user-data-dir='+profile,'--remote-debugging-port=0','about:blank'],{stdio:'ignore'});
+  const active=join(profile,'DevToolsActivePort');
+  try{await until(()=>existsSync(active));}catch{
+   throw Object.assign(new Error('Chromium launch failed'),{code:'CHROME_STARTUP_TIMEOUT'})}
+  const debugPort=Number(readFileSync(active,'utf8').split('\n')[0]);
+  const debug='http://127.0.0.1:'+debugPort;
+  const target=await(await fetch(debug+'/json/new?'+encodeURIComponent('about:blank'),
+   {method:'PUT',signal:AbortSignal.timeout(8000)})).json();
+  page=new Page(target.webSocketDebuggerUrl);await page.ready;
+  await page.call('Runtime.enable');await page.call('Page.enable');
+  // Keep action targets stationary while exercising real pointer input.
+  await page.call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  await page.call('Network.enable');await page.call('Network.setCacheDisabled',{cacheDisabled:true});
+
+  for(const width of [1440,768,390]){
+   await page.call('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
+   await page.call('Page.navigate',{url:'http://127.0.0.1:'+port+'/'});
+   await until(()=>page.evaluate('window.fixtureReady===true'),120);
+   for(const theme of ['light','dark']){
+    await page.evaluate('document.documentElement.setAttribute("data-aps-monday-theme",'+JSON.stringify(theme)+')');
+    for(const section of ['dashboard','workflow','search','archived','all-orders']){
+     await page.evaluate('showView('+JSON.stringify(section)+')');
+     const report=await page.evaluate(`(()=>{
+      const app=document.querySelector('.oi-app'),box=app.getBoundingClientRect();
+      const scroll=document.querySelector('.oi-table-scroll')||document.querySelector('.oi-workflow-board');
+      return {width:box.width,right:box.right,viewport:document.documentElement.clientWidth,
+       active:document.querySelector('.oi-tabs [aria-current=page]')?.textContent,
+       navIcons:app.querySelectorAll('.oi-tabs a>svg.oi-icon').length, iconCount:app.querySelectorAll('svg.oi-icon').length,
+       invalidIcons:[...app.querySelectorAll('svg.oi-icon')].filter(i=>i.getAttribute('aria-hidden')!=='true'||i.getAttribute('focusable')!=='false'||i.getAttribute('viewBox')!=='0 0 24 24').length,
+       headerIcons:app.querySelectorAll('.oi-header-actions button>svg.oi-icon').length,
+       duplicateMenus:[...app.querySelectorAll('.oi-row-menu-list button,.oi-row-menu-list a,.oi-row-menu summary')].filter(e=>e.querySelectorAll('svg').length!==1).length,
+       chart:!!document.querySelector('.oi-donut'),metrics:document.querySelectorAll('.oi-metric-card').length,
+       lanes:document.querySelectorAll('[data-oi-stage]').length,drag:!!document.querySelector('[draggable=true]'),
+       groups:document.querySelectorAll('.oi-search-filter-group').length,rows:document.querySelectorAll('.oi-orders-table tbody tr').length,
+       scroll:scroll?{width:scroll.clientWidth,content:scroll.scrollWidth}:null,
+       historyAmount:app.textContent.includes('Historical reported USD 1.009 (1/1 with value)'),unknownCurrency:app.textContent.includes('1 unknown currency (excluded)'),error:!!app.querySelector('.oi-error')};
+     })()`);
+     const label=width+' '+theme+' '+section;
+     assert.ok(report.width>0&&report.right<=report.viewport+1,label+' app fits viewport '+JSON.stringify(report));
+     assert.equal(report.error,false,label);
+     assert.ok(report.active,label+' active route');
+     assert.equal(report.navIcons,5,label+' nav icons');assert.equal(report.headerIcons,3,label+' header icons');
+     assert.equal(report.invalidIcons,0,label+' icon accessibility');assert.equal(report.duplicateMenus,0,label+' row menu icon duplication');
+     assert.ok(report.iconCount>=8,label+' rendered Lucide icons');
+     if(section==='dashboard'){assert.equal(report.chart,true,label);assert.equal(report.metrics,4,label);assert.equal(report.rows,4,label);assert.equal(report.historyAmount,true,label);assert.equal(report.unknownCurrency,true,label);}
+     if(section==='workflow'){assert.equal(report.metrics,4,label);assert.ok(report.lanes>=14,label);assert.equal(report.drag,true,label);assert.equal(report.historyAmount,true,label);assert.equal(report.unknownCurrency,true,label);}
+     if(section==='search'){assert.equal(report.groups,5,label);assert.equal(report.rows,4,label);}
+     if(section==='all-orders'){assert.equal(report.rows,4,label);if(width===390)assert.ok(report.scroll.content>report.scroll.width,label+' scrollable registry');}
+     console.log('ORDER_INTAKE_VIEW_PASS '+label+' '+JSON.stringify(report));
+    }
+    // The row action must be in the viewport before a real user can open it.
+    // Mobile filter panels can put the first row below the initial fold.
+    const trigger=await page.evaluate(`(async()=>{
+     const el=document.querySelector('.oi-table-scroll');el.scrollLeft=el.scrollWidth;
+     const summary=document.querySelector('.oi-row-menu summary');
+     summary.scrollIntoView({block:'center',inline:'nearest'});
+     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+     const r=summary.getBoundingClientRect();
+     return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,viewport:innerWidth,height:innerHeight};
+    })()`);
+    assert.ok(trigger.left>=-1&&trigger.right<=trigger.viewport+1&&trigger.top>=-1&&trigger.bottom<=trigger.height+1,'visible row-action trigger '+JSON.stringify(trigger));
+    await page.evaluate('document.querySelector(".oi-row-menu summary").click()');
+    await until(()=>page.evaluate(`(()=>{const menu=document.querySelector('.oi-row-menu-list');return menu?.matches(':popover-open')&&!menu.classList.contains('aps-foreground-pending');})()`),120);
+    const menu=await page.evaluate(`(()=>{const r=document.querySelector('.oi-row-menu-list').getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,viewport:innerWidth,height:innerHeight};})()`);
+    assert.ok(menu.left>=-1&&menu.right<=menu.viewport+1&&menu.top>=-1&&menu.bottom<=menu.height+1,'row menu bounds '+JSON.stringify(menu));
+    await page.evaluate('document.querySelector(".oi-row-menu").open=false');
+    // Real host row-action handlers and real modal lifecycle, with disposable record reads.
+    for(const section of ['all-orders','search','dashboard']){
+     await page.evaluate('integrationView('+JSON.stringify(section)+')');
+     const origin=await page.evaluate('location.hash');
+     if(section!=='search'){
+      await page.evaluate("document.querySelector('.oi-table-scroll').scrollLeft=document.querySelector('.oi-table-scroll').scrollWidth");
+      await clickVisible(page,'.oi-row-menu summary');
+     }
+     await clickVisible(page,'[data-oi-action=row-confirmation]');
+     await until(()=>page.evaluate('!!document.querySelector(".modal-backdrop[data-oi-editor]")'),120);
+     const overlay=await page.evaluate(`(()=>{const m=document.querySelector('.modal-backdrop[data-oi-editor]'),r=m.querySelector('.modal').getBoundingClientRect();
+      return {title:m.querySelector('h2').textContent,drawer:!!document.querySelector('.oi-drawer'),hash:location.hash,focus:m.contains(document.activeElement),hit:!!document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('.modal')};})()`);
+     assert.deepEqual(overlay,{title:'Generate Confirmation',drawer:false,hash:origin,focus:true,hit:true});
+     assert.equal(await page.evaluate('document.querySelector(".modal-actions [type=submit] svg")?.dataset.oiIcon'),'download');
+     assert.equal(await page.evaluate('document.querySelector(".modal-close svg")?.dataset.oiIcon'),'x');
+     // Notification inbox uses the same host modal with an explicitly hidden submit.
+     // Exercise the actual icon-bearing control without changing application data.
+     const hiddenControl=await page.evaluate(`(()=>{
+      const button=document.querySelector('.modal-actions [type=submit]');
+      button.hidden=true;
+      const result={display:getComputedStyle(button).display,rects:button.getClientRects().length};
+      button.hidden=false;
+      return result;
+     })()`);
+     assert.deepEqual(hiddenControl,{display:'none',rects:0},'hidden modal submit must remain invisible');
+
+     await clickVisible(page,'.modal-actions [data-dismiss]');
+     assert.equal(await page.evaluate('location.hash'),origin);
+     assert.equal(await page.evaluate("document.activeElement.matches('.oi-row-menu summary,[data-oi-action=row-confirmation]')"),true);
+     assert.equal(await page.evaluate('!!document.querySelector(".modal-backdrop[data-oi-editor]")'),false);
+    }
+    // Explicit details routes remain valid and the drawer is suspended only during a dialog.
+    for(const action of ['confirmation','edit']){
+     await page.evaluate("integrationView('all-orders','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')");
+     await clickVisible(page,'.oi-drawer [data-oi-action='+action+']');
+     const overlay=await page.evaluate(`(()=>{const m=document.querySelector('.modal-backdrop[data-oi-editor]'),d=document.querySelector('.oi-drawer'),b=document.querySelector('.oi-drawer-backdrop'),r=m.querySelector('.modal').getBoundingClientRect();
+      return {drawer:getComputedStyle(d).display,backdrop:getComputedStyle(b).display,focus:m.contains(document.activeElement),hit:!!document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('.modal')};})()`);
+     assert.deepEqual(overlay,{drawer:'none',backdrop:'none',focus:true,hit:true});
+     await page.evaluate('document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');
+     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".oi-drawer")).display'), 'grid');
+     assert.equal(await page.evaluate('document.activeElement.dataset.oiAction'),action);
+    }
+    // Historical Edit from the registry also opens without a drawer.
+    await page.evaluate("integrationView('all-orders')");
+    await page.evaluate(`(()=>{const button=document.querySelector('[data-oi-action=row-edit][data-oi-id="dddddddd-dddd-4ddd-8ddd-dddddddddddd"]');button.closest('.oi-row-menu')?.querySelector('summary')?.click();button.click();})()`);
+    await until(()=>page.evaluate('!!document.querySelector(".modal-backdrop[data-oi-editor]")'),120);
+    assert.equal(await page.evaluate('!!document.querySelector(".oi-drawer")'),false);
+    assert.equal(await page.evaluate('document.querySelector(".modal-actions [type=submit]").textContent'),'Save historical correction');
+    await page.evaluate('document.querySelector(".modal-close").click()');
+    // A stale asynchronous read must not open a dialog after navigation.
+    await page.evaluate(`(()=>{integrationDelay();document.querySelector('[data-oi-action=row-confirmation]').click();integrationView('search');releaseDetail();})()`);
+    await page.evaluate('new Promise(resolve=>setTimeout(resolve,20))');
+    assert.equal(await page.evaluate('!!document.querySelector(".modal-backdrop[data-oi-editor]")'),false);
+    if(width===1440&&theme==='light'){
+     // Actual confirmation submit uses the captured row even without a details route.
+     await page.evaluate("integrationView('search')");
+     await clickVisible(page,'[data-oi-action=row-confirmation]');
+     await until(()=>page.evaluate('!!document.querySelector(".modal-backdrop[data-oi-editor]")'),120);
+     await page.evaluate(`(()=>{const form=document.querySelector('#modal-form');form.elements.description.value='Fixture service';form.elements.unitPrice.value='112';form.elements.payment.value='Fixture payment';form.elements.warranty.value='Fixture warranty';form.elements.signatory.selectedIndex=1;form.elements.currency.value='USD';form.elements.currency.dispatchEvent(new Event('change',{bubbles:true}));form.elements.confirmCurrency.checked=true;form.elements.confirmCurrency.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+     await page.evaluate('integrationRevision(2);document.querySelector("#modal-form").requestSubmit()');
+     await until(()=>page.evaluate('window.integrationError?.includes("Order changed")'),120);
+     assert.equal(await page.evaluate('window.integrationAudit'),null);
+     await page.evaluate('integrationRevision(null);document.querySelector("#modal-form").requestSubmit()');
+     await until(()=>page.evaluate('!!window.integrationDownload'),250);
+     const result=await page.evaluate('({audit:window.integrationAudit,filename:window.integrationDownload,hash:location.hash,open:!!document.querySelector(".modal-backdrop[data-oi-editor]")})');
+     assert.equal(result.audit.orderId,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+     assert.equal(result.audit.total,'112.00');assert.equal(result.audit.revision,1);
+     assert.equal(result.audit.currency,'USD');assert.equal(result.audit.recordedCurrency,'PHP');assert.equal(result.audit.currencyCorrectionVerified,true);assert.equal(result.audit.vatExclusiveAmount,'100.00');assert.equal(result.audit.vatAmount,'12.00');
+     assert.match(result.audit.sha256,/^[0-9a-f]{64}$/);assert.equal(result.filename,'PO-Confirmation-FIXTURE-001.pdf');
+     assert.equal(result.hash,'#/order-intake/search');assert.equal(result.open,false);
+     console.log('ORDER_INTAKE_CONFIRMATION_SUBMIT_PASS: stale revision rejected, real PDF bytes generated, fixture audit acknowledged, originating route preserved');
+    }
+    // Historical VAT defaults and active currency control, using the actual host modal.
+    await page.evaluate("integrationView('all-orders')");
+    await page.evaluate(`(()=>{const b=document.querySelector('[data-oi-action=row-confirmation][data-oi-id="eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"]');b.click();})()`);
+    await until(()=>page.evaluate('!!document.querySelector(".modal-backdrop[data-oi-editor]")'),120);
+    const parity=await page.evaluate(`(()=>{const f=document.querySelector('#modal-form');return {currencyEnabled:!f.elements.currency.disabled,options:[...f.elements.currency.options].filter(o=>o.value).length,entityReadonly:f.elements.issuingEntity.readOnly,entityDropdown:!!f.elements.entity,drawer:!!document.querySelector('.oi-drawer')};})()`);
+    assert.deepEqual(parity,{currencyEnabled:true,options:8,entityReadonly:true,entityDropdown:false,drawer:false});
+    await page.evaluate(`(()=>{const f=document.querySelector('#modal-form');f.elements.currency.value='PHP';f.elements.currency.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+    assert.equal(await page.evaluate('document.querySelector("[data-oi-vat-exclusive]").textContent'),'₱8,927.68');
+    assert.equal(await page.evaluate('document.querySelector("#modal-form").elements.vatRate.value'),'12');
+    const zero=await page.evaluate(`(()=>{const f=document.querySelector('#modal-form');f.elements.vatRate.value='0';f.elements.vatRate.dispatchEvent(new Event('input',{bubbles:true}));return {rate:f.elements.vatRate.value,classification:f.elements.vatClassification.value,exclusive:document.querySelector('[data-oi-vat-exclusive]').textContent};})()`);
+    assert.deepEqual(zero,{rate:'0',classification:'',exclusive:'₱9,999.00'});
+    await page.evaluate('document.querySelector(".modal-close").click()');
+    await page.evaluate("integrationView('search')");
+    await clickVisible(page,'[data-oi-action=row-confirmation]');
+    await until(()=>page.evaluate('!!document.querySelector(".modal-backdrop[data-oi-editor]")'),120);
+    const changed=await page.evaluate(`(()=>{const f=document.querySelector('#modal-form');f.elements.currency.value='USD';f.elements.currency.dispatchEvent(new Event('change',{bubbles:true}));const before=document.querySelector('[data-oi-vat-exclusive]').textContent;f.elements.confirmCurrency.checked=true;f.elements.confirmCurrency.dispatchEvent(new Event('change',{bubbles:true}));const after=document.querySelector('[data-oi-vat-exclusive]').textContent;f.elements.currency.value='EUR';f.elements.currency.dispatchEvent(new Event('change',{bubbles:true}));return {before,after,reset:!f.elements.confirmCurrency.checked,selected:f.elements.currency.value};})()`);
+    assert.deepEqual(changed,{before:'Verify currency',after:'US$100.00',reset:true,selected:'EUR'});
+    await page.evaluate('document.querySelector(".modal-close").click()');
+    console.log('ORDER_INTAKE_FINANCIAL_PARITY_PASS '+width+' '+theme);
+    console.log('ORDER_INTAKE_ACTION_LIFECYCLE_PASS '+width+' '+theme);
+    await page.evaluate("integrationView('all-orders')");
+    for(const kind of ['editor','confirmation','historical']){
+     await page.evaluate('showDialog('+JSON.stringify(kind)+')');
+     const report=await page.evaluate(`(()=>{
+      const modal=document.querySelector('.oi-editor-modal'),rect=modal.getBoundingClientRect(),form=modal.querySelector('form');
+      if(document.querySelector('[data-oi-preview]')){
+       form.elements.procurementExpenses.value='10';form.elements.procurementExpenses.dispatchEvent(new Event('input',{bubbles:true}));
+      }else if(document.querySelector('[data-oi-subtotal]')){
+       form.elements.unitPrice.value='56';form.elements.quantity.value='2';form.elements.itemDeliveryDate.value='2026-12-03';form.elements.signatoryTitle.value='Fixture title';form.elements.unitPrice.dispatchEvent(new Event('input',{bubbles:true}));
+      }
+      return {left:rect.left,right:rect.right,viewport:innerWidth,
+       preview:document.querySelector('[data-oi-preview]')?.textContent,
+       subtotal:document.querySelector('[data-oi-subtotal]')?.textContent,
+       confirmation:document.querySelector('[data-oi-subtotal]')?window.readFixtureConfirmation(form):null};
+     })()`);
+     assert.ok(report.left>=-1&&report.right<=report.viewport+1,kind+' modal bounds '+JSON.stringify(report));
+     if(kind==='editor')assert.match(report.preview,/Gross ProfitPHP 90.00/);
+     else if(kind==='confirmation'){assert.equal(report.subtotal,'PHP 112.00');assert.equal(report.confirmation.deliveryDate,'2026-12-01');assert.equal(report.confirmation.items[0].deliveryDate,'2026-12-03');assert.equal(report.confirmation.vatClassification,'VATable');assert.equal(report.confirmation.signatoryTitle,'Fixture title');}
+     if(kind==='historical'){
+      const saved=await page.evaluate(`(async()=>{const form=document.querySelector('.oi-editor-modal form');
+       if(form.elements.currency.value!==''||form.elements.po_amount.value!=='9999')throw Error('Historical source values not rendered');
+       form.elements.currency.value='USD';form.elements.confirmFinancialCorrection.checked=true;
+       return window.saveHistoricalFixture(form);})()`);
+      assert.equal(saved.currency,'USD');assert.equal(saved.po_amount,'9999');assert.equal(saved.revision,2);
+     }
+     console.log('ORDER_INTAKE_DIALOG_PASS '+width+' '+theme+' '+kind+' '+JSON.stringify(report));
+    }
+   }
+  }
+  console.log('ORDER_INTAKE_BROWSER_PASS: 30 view and 18 dialog combinations; action lifecycle in six viewport/theme combinations');
+ }finally{
+  page?.close();if(browser){const exited=new Promise(done=>browser.once('exit',done));
+   browser.kill('SIGTERM');await Promise.race([exited,sleep(1500)]);}
+  await new Promise(done=>server.close(done));
+  try{rmSync(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100})}catch{}
+ }
+}
+run().catch(error=>{console.error('ORDER_INTAKE_BROWSER_FAILED:',error.stack);
+ process.exitCode=error.code==='CHROME_STARTUP_TIMEOUT'?75:1;});

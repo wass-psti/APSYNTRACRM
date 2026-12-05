@@ -1,3 +1,4 @@
+import {decorateOrganizationalPeople} from '../../organization/department-directory.js';
 import {validateSnapshot} from './activity-controller.js';
 import {readActivityDraft,clearActivityDraft} from './activity-drafts.js';
 
@@ -10,7 +11,7 @@ export function matchesActivityDraft(fields,record) {
 
 // These RPC names are the proposed host contract. The SQL candidate remains
 // internal; no public RPC is exposed by this module.
-export function createActivityRepository({auth,api,workspaceId,storage}) {
+export function createActivityRepository({auth,api,workspaceId,storage,loadOrganization}) {
   const userId=auth?.userId;
   if (!auth?.isSignedIn || !userId || !workspaceId || typeof api?.rpc!=='function' || !storage) {
     throw new Error('DDA requires an active signed session and durable recovery storage');
@@ -70,6 +71,18 @@ export function createActivityRepository({auth,api,workspaceId,storage}) {
     return {snapshot:result,recovery:{outcome:accepted?'committed':'rejected',scope:draftScope??null,
       record:command.record,action:command.action,reason:rejected?result.rejectionReason:null,warning}};
   }
+  async function withOrganization(snapshot){
+    // Only the existing management projection contains unassigned personnel.
+    // Never add people or alter reporting department IDs on an activity.
+    if(!loadOrganization||!Array.isArray(snapshot.directory.unassigned))return snapshot;
+    let reference=null;
+    try{reference=await loadOrganization();}catch{/* optional signed reference */}
+    checkSession();
+    const scope={actorId:userId,workspaceId,idKey:'id'};
+    return {...snapshot,organizationalReferenceReady:!!reference,directory:{...snapshot.directory,
+      people:decorateOrganizationalPeople(snapshot.directory.people,reference,scope),
+      unassigned:decorateOrganizationalPeople(snapshot.directory.unassigned,reference,scope)}};
+  }
   return {
     managesDraftRecovery:true,
     async load(id) {
@@ -83,7 +96,7 @@ export function createActivityRepository({auth,api,workspaceId,storage}) {
         recoveries.push(settled.recovery);
       }
       if(!snapshot)snapshot=validateSnapshot(await rpc('dda_snapshot_v1',{p_workspace_id:workspaceId}),workspaceId);
-      return {...snapshot,recoveries};
+      return {...await withOrganization(snapshot),recoveries};
     },
     async mutate(command,{draftScope=null}={}) {
       checkSession();
@@ -98,7 +111,7 @@ export function createActivityRepository({auth,api,workspaceId,storage}) {
       if(storage.getItem(key)!==raw)throw new Error('Could not preserve DDA request for recovery');
       const {snapshot,recovery}=await settle(key,entry);
       if(recovery.outcome==='rejected')throw new Error(recovery.reason+(recovery.warning?' '+recovery.warning:''));
-      return {...snapshot,draftWarning:recovery.warning};
+      return {...await withOrganization(snapshot),draftWarning:recovery.warning};
     }
   };
 }

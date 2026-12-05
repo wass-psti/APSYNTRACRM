@@ -50,7 +50,7 @@ test('Log and OT are adjacent and retain selected navigation after rendering',()
 });
 test('Initial attendance load restores the view before requesting signed data',()=>{
  const app=readFileSync('frontend/app.js','utf8');
- const restore=app.indexOf('if(enteringTimeTracker)state.ttView=readTimeTrackerViewPreference');
+ const restore=app.indexOf('state.ttView=pendingTimeTrackerView||readTimeTrackerViewPreference');
  assert.ok(restore>=0);
  assert.ok(app.indexOf('await loadTimeTracker(seq,nativeModuleId',restore)>restore);
  assert.match(app,/saveTimeTrackerViewPreference\(timeTrackerViewStorage\(\),timeTrackerWorkNoteScope\(\)\|\|\{\},next\)/);

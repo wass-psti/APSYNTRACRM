@@ -62,7 +62,7 @@ export function filterOrderIntakeRows(rows, filters = {}) {
     return words.every(word => haystack.some(value => value.includes(word))) &&
       matchesAmount(row,filters) && (!filters.kind || row.record_kind===filters.kind) && (!filters.manager || row.account_manager===filters.manager) &&
       (!filters.year || String(row.fiscal_year) === filters.year) &&
-      (!filters.status || row.status === filters.status) &&
+      (!filters.status || row.status === filters.status || String(filters.status).split(',').includes(row.status)) &&
       (!filters.company || row.company === filters.company) &&
       (!filters.industry || row.industry === filters.industry) &&
       (!filters.currency || (filters.currency==='Unknown currency' ? row.record_kind==='legacy'&&!row.currency : row.currency === filters.currency)) &&

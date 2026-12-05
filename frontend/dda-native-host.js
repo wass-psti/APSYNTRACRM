@@ -1,12 +1,12 @@
 // Demand-load the DDA screen only after the host enters its native route.
-export function createDdaHostSync({load=()=>import('./apps/DailyDepartmentActivity/activity-runtime.js?v=cp-dda-ui-05-20261126')}={}){
+export function createDdaHostSync({load=()=>import('./apps/DailyDepartmentActivity/activity-runtime.js?v=cp-dda-ui-08-20261204')}={}){
   let active=null,module=null,pending=null;
   function dispose(){
     const previous=active;
     active=null;
     previous?.mounted?.dispose();
   }
-  function sync({container=null,auth,api,workspaceId,userId,storage}={}){
+  function sync({container=null,auth,api,workspaceId,userId,storage,loadOrganization}={}){
     if(!container||!auth?.isSignedIn||auth.userId!==userId||!workspaceId){
       dispose();
       return Promise.resolve(false);
@@ -17,7 +17,7 @@ export function createDdaHostSync({load=()=>import('./apps/DailyDepartmentActivi
     dispose();
     const current={container,userId,workspaceId,auth,api,mounted:null,ready:null};
     active=current;
-    container.textContent='Loading Daily Department Activity…';
+    container.textContent='Loading Task Traceability…';
     if(!module&&!pending){
       pending=Promise.resolve().then(load).then(value=>{
         if(typeof value?.mountActivityRuntime!=='function')throw Error('DDA feature unavailable');
@@ -28,14 +28,14 @@ export function createDdaHostSync({load=()=>import('./apps/DailyDepartmentActivi
     const stillCurrent=()=>active===current&&container.isConnected&&auth.isSignedIn&&auth.userId===userId;
     current.ready=(module?Promise.resolve(module):pending).then(async loaded=>{
       if(!stillCurrent())return false;
-      current.mounted=loaded.mountActivityRuntime(container,{auth,api,workspaceId,userId,storage});
+      current.mounted=loaded.mountActivityRuntime(container,{auth,api,workspaceId,userId,storage,loadOrganization});
       await current.mounted.ready;
       return stillCurrent();
     }).catch(()=>{
       if(!stillCurrent())return false;
       current.mounted?.dispose();
       active=null;
-      container.textContent='Daily Department Activity could not load. Reopen the application to retry.';
+      container.textContent='Task Traceability could not load. Reopen the application to retry.';
       return false;
     });
     return current.ready;

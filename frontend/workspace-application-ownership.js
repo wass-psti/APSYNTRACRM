@@ -3,7 +3,7 @@
  * applications belong to the original Work Management workspace. This is
  * ownership metadata, not an authorization or role system.
  */
-import {DDA_APPLICATION,DDA_RELEASE_ENABLED} from "./dda-release.js";
+import {DDA_APPLICATION,DDA_RELEASE_ENABLED} from "./dda-release.js?v=cp-crm-sidebar-label-02a-20261205";
 import {EMPLOYEE_EVALUATION_ROUTE} from "./employee-evaluation-route.js";
 import { BOARD_MODULES } from "./board/services/manifest.js";
 import {
@@ -129,8 +129,8 @@ export const WORK_MANAGEMENT_AUXILIARY_APPLICATIONS = Object.freeze([
   Object.freeze({
     id: "intracom",
     moduleKey: null,
-    name: "INTRACOM Portal",
-    label: "INTRACOM",
+    name: "IntraCom Portal",
+    label: "IntraCom Portal",
     routeKind: "auxiliary",
     route: "#/intracom",
     navigationOrder: 170,

@@ -243,7 +243,6 @@ html[data-aps-monday-theme="dark"] .dda-app .dda-status[data-status] {background
 .dda-app .dda-quick-record form {display:block}
 .dda-app .dda-quick-record fieldset {grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;align-items:end;gap:10px}
 .dda-app .dda-new-activity {display:inline-flex;align-items:center;gap:6px;justify-content:center;white-space:nowrap}
-.dda-app .dda-new-activity span {font-size:19px;line-height:1;font-weight:400}
 .dda-app .dda-editor-open .dda-compose-head {margin-bottom:18px}
 .dda-app .dda-editor-open fieldset {grid-template-columns:repeat(2,minmax(0,1fr))}
 .dda-app .dda-editor-open textarea {min-height:110px}
@@ -282,4 +281,482 @@ html[data-aps-monday-theme="dark"] .dda-app .dda-entry-actions .dda-delete {colo
   .dda-app .dda-filters form,.dda-app .dda-quick-record fieldset,.dda-app .dda-editor-open fieldset {grid-template-columns:minmax(0,1fr)}
   .dda-app .dda-filter-actions button {flex:1 1 auto}
   .dda-app .dda-entry-content .dda-record-meta,.dda-app .dda-entry-content .dda-details {padding-left:0}
+}
+
+/* CP-DDA-UI-06 Task Traceability: department rail, status tiles as filters,
+   grouped task register and a separated Employee Setup view. */
+.dda-app {
+  --dda-pending:#c77d16;--dda-pending-soft:#fff1d9;--dda-pending-ink:#925b11;
+  --dda-progress:#3b6fd1;--dda-progress-soft:#e5efff;--dda-progress-ink:#315eae;
+  --dda-completed:#2f9466;--dda-completed-soft:#e0f5eb;--dda-completed-ink:#22774e;
+  max-width:1560px;
+}
+html[data-aps-monday-theme="dark"] .dda-app {
+  --dda-pending:#f5cb82;--dda-pending-soft:rgba(245,203,130,.14);--dda-pending-ink:#f5cb82;
+  --dda-progress:#a2c1ff;--dda-progress-soft:rgba(162,193,255,.14);--dda-progress-ink:#a2c1ff;
+  --dda-completed:#8fdbb5;--dda-completed-soft:rgba(143,219,181,.14);--dda-completed-ink:#8fdbb5;
+}
+.dda-app .dda-body {display:grid;grid-template-columns:264px minmax(0,1fr);gap:18px;align-items:start;min-width:0}
+.dda-app .dda-body:has(> .dda-rail[hidden]) {grid-template-columns:minmax(0,1fr)}
+.dda-app .dda-main {display:grid;gap:16px;min-width:0}
+.dda-app .dda-view-nav .dda-view-button {display:inline-flex;align-items:center;gap:6px}
+.dda-app .dda-view-nav .dda-view-button svg {width:15px;height:15px}
+.dda-app .dda-view-nav .dda-view-organization {margin-left:6px;position:relative}
+.dda-app .dda-view-nav .dda-view-organization::before {content:"";position:absolute;left:-6px;top:7px;bottom:7px;width:1px;background:var(--dda-border)}
+
+/* Department rail */
+.dda-app .dda-rail {position:sticky;top:12px;display:grid;gap:10px;background:var(--dda-surface);border:1px solid var(--dda-border);border-radius:14px;padding:14px 10px;box-shadow:var(--dda-shadow);max-height:calc(100vh - 24px);overflow:auto}
+.dda-app .dda-rail-head {padding:0 6px}
+.dda-app .dda-rail-head .dda-eyebrow {margin-bottom:3px}
+.dda-app .dda-rail-head p {font-size:12px}
+.dda-app .dda-rail-list {display:grid;gap:3px}
+.dda-app .dda-rail-item {display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:10px;row-gap:6px;align-items:center;width:100%;text-align:left;padding:9px 8px;min-height:0;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--dda-ink);box-shadow:none;cursor:pointer}
+.dda-app .dda-rail-item:hover:not(:disabled) {background:var(--dda-soft)}
+.dda-app .dda-rail-item[aria-pressed="true"] {background:var(--dda-soft);border-color:var(--dda-border);box-shadow:inset 3px 0 0 var(--dda-accent)}
+.dda-app .dda-rail-item.is-unit {padding-left:26px}
+.dda-app .dda-rail-badge {grid-row:1/3;display:grid;place-items:center;min-width:34px;height:34px;padding:0 5px;border-radius:9px;background:#eeedff;color:var(--dda-accent);font-size:10px;font-weight:750;letter-spacing:.03em}
+html[data-aps-monday-theme="dark"] .dda-app .dda-rail-badge {background:var(--dda-surface)}
+.dda-app .dda-rail-item.is-unit .dda-rail-badge {min-width:28px;height:28px;font-size:9px}
+.dda-app .dda-rail-name {display:grid;min-width:0}
+.dda-app .dda-rail-name strong {font-size:13px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dda-app .dda-rail-name small {font-size:11px;color:var(--dda-muted)}
+.dda-app .dda-rail-count {font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--dda-muted)}
+.dda-app .dda-rail-item[aria-pressed="true"] .dda-rail-count {color:var(--dda-accent)}
+.dda-app .dda-statusbar {grid-column:2/4;display:flex;height:5px;border-radius:5px;overflow:hidden;background:var(--dda-border);gap:2px}
+.dda-app .dda-statusbar.is-empty {opacity:.55}
+.dda-app .dda-statusbar i,.dda-app .dda-rail-legend i {display:block;flex:1 1 0}
+.dda-app .is-pending {--tone:var(--dda-pending)} .dda-app .is-progress {--tone:var(--dda-progress)} .dda-app .is-completed {--tone:var(--dda-completed)}
+.dda-app .dda-statusbar i {background:var(--tone)}
+.dda-app .dda-rail-legend {display:flex;flex-wrap:wrap;gap:6px 12px;padding:8px 6px 0;border-top:1px solid var(--dda-border);font-size:11px;color:var(--dda-muted)}
+.dda-app .dda-rail-legend span {display:inline-flex;align-items:center;gap:5px}
+.dda-app .dda-rail-legend i {width:8px;height:8px;border-radius:50%;background:var(--tone);flex:none}
+
+/* Scope header + date navigation */
+.dda-app .dda-activity-summary-head {margin:0 0 12px}
+.dda-app .dda-date-nav {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dda-app .dda-date-nav button {min-height:38px;padding:7px 11px;font-size:12px;font-weight:650}
+.dda-app .dda-date-nav button[aria-pressed="true"] {color:var(--dda-accent);border-color:var(--dda-accent)}
+.dda-app .dda-icon-button {display:inline-grid;place-items:center;width:38px;padding:0 !important}
+.dda-app .dda-icon-button svg {width:17px;height:17px}
+.dda-app .dda-date-nav .dda-scope-chip {min-width:150px;padding:6px 12px}
+
+/* Status tiles are filter buttons */
+.dda-app .dda-stats .dda-metric {font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:0;position:relative;overflow:hidden;transition:border-color .15s,box-shadow .15s,transform .15s}
+.dda-app .dda-stats .dda-metric::after {content:"";position:absolute;inset:auto 0 0 0;height:3px;background:var(--tone,var(--dda-accent));opacity:.85}
+.dda-app .dda-metric-pending {--tone:var(--dda-pending)} .dda-app .dda-metric-progress {--tone:var(--dda-progress)} .dda-app .dda-metric-completed {--tone:var(--dda-completed)}
+.dda-app .dda-stats .dda-metric:hover:not(:disabled) {transform:translateY(-1px);border-color:var(--tone,var(--dda-accent))}
+.dda-app .dda-stats .dda-metric[aria-pressed="true"] {border-color:var(--tone,var(--dda-accent));box-shadow:0 0 0 1px var(--tone,var(--dda-accent)),var(--dda-shadow)}
+.dda-app .dda-stats .dda-metric[aria-pressed="false"]:not(.dda-metric-activities) .dda-metric-copy strong {opacity:.9}
+
+/* Collapsible filters */
+.dda-app .dda-filters {padding:0}
+.dda-app .dda-filter-details {border:0;margin:0;padding:0}
+.dda-app .dda-filter-details>summary {padding:13px 18px;font-size:13px;font-weight:700;list-style:none;display:flex;align-items:center;gap:8px}
+.dda-app .dda-filter-details>summary::-webkit-details-marker {display:none}
+.dda-app .dda-filter-details>summary::before {content:"";width:7px;height:7px;border-right:2px solid var(--dda-muted);border-bottom:2px solid var(--dda-muted);transform:rotate(-45deg);transition:transform .15s}
+.dda-app .dda-filter-details[open]>summary::before {transform:rotate(45deg)}
+.dda-app .dda-filter-details[open]>summary {border-bottom:1px solid var(--dda-border);margin:0}
+.dda-app .dda-filter-details>form {padding:14px 18px 16px;grid-template-columns:repeat(6,minmax(0,1fr))}
+.dda-app .dda-filter-details .dda-filter-actions {grid-column:1/-1}
+
+/* Task register */
+.dda-app .dda-list-heading {align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.dda-app .dda-list-heading .dda-section-heading {margin-bottom:0}
+.dda-app .dda-list-tools {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dda-app .dda-group-toggle {display:inline-flex;padding:3px;gap:3px;background:var(--dda-soft);border:1px solid var(--dda-border);border-radius:9px}
+.dda-app .dda-group-toggle button {min-height:30px;padding:4px 10px;border:1px solid transparent;background:transparent;box-shadow:none;font-size:12px;font-weight:650;color:var(--dda-muted);border-radius:6px}
+.dda-app .dda-group-toggle button[aria-pressed="true"] {background:var(--dda-surface);border-color:var(--dda-border);color:var(--dda-accent)}
+.dda-app form.dda-quick-record {display:block}
+.dda-app form.dda-quick-record fieldset {display:block}
+.dda-app .dda-new-activity {display:inline-flex;align-items:center;gap:6px}
+.dda-app .dda-new-activity svg {width:16px;height:16px}
+.dda-app .dda-records {padding:18px}
+.dda-app .dda-editor-open {background:var(--dda-soft);box-shadow:none;margin-bottom:16px;border-style:dashed}
+.dda-app .dda-editor-open :is(input:not([type=checkbox]),select,textarea) {background:var(--dda-surface)}
+.dda-app .dda-editor-open fieldset {grid-template-columns:repeat(2,minmax(0,1fr))}
+.dda-app .dda-locked-scope {display:grid;gap:3px;font-size:12px;color:var(--dda-muted)}
+.dda-app .dda-locked-scope strong {font-size:14px;color:var(--dda-ink)}
+.dda-app .dda-locked-scope small {font-size:11px}
+.dda-app .dda-link-button {border-color:transparent;background:transparent;box-shadow:none;color:var(--dda-muted)}
+.dda-app .dda-person-group {border:1px solid var(--dda-border);border-radius:12px;background:var(--dda-surface);overflow:hidden}
+.dda-app .dda-person-head {display:flex;align-items:center;gap:11px;padding:11px 14px;background:var(--dda-soft);border-bottom:1px solid var(--dda-border);flex-wrap:wrap}
+.dda-app .dda-avatar {display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#eeedff;color:var(--dda-accent);font-size:11px;font-weight:750;flex:none}
+html[data-aps-monday-theme="dark"] .dda-app .dda-avatar {background:var(--dda-surface)}
+.dda-app .dda-person-name {flex:1 1 180px;min-width:0}
+.dda-app .dda-person-name strong {font-size:14px}
+.dda-app .dda-person-name p {font-size:12px}
+.dda-app .dda-person-counts {display:flex;gap:5px}
+.dda-app .dda-person-counts span {min-width:26px;text-align:center;padding:2px 7px;border-radius:20px;font-size:11px;font-weight:750;font-variant-numeric:tabular-nums;color:var(--tone);background:color-mix(in srgb,var(--tone) 14%,transparent)}
+.dda-app .dda-person-add {display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:5px 10px;font-size:12px}
+.dda-app .dda-person-add svg {width:14px;height:14px}
+.dda-app .dda-register-list .dda-person-group .dda-entry {border:0;border-radius:0;border-top:1px solid var(--dda-border);padding:12px 14px 12px 17px}
+.dda-app .dda-register-list .dda-person-head + .dda-entry {border-top:0}
+.dda-app .dda-register-list .dda-entry {position:relative}
+.dda-app .dda-register-list .dda-entry::before {content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--dda-border)}
+.dda-app .dda-entry[data-status="Pending"]::before {background:var(--dda-pending)}
+.dda-app .dda-entry[data-status="In Progress"]::before {background:var(--dda-progress)}
+.dda-app .dda-entry[data-status="Completed"]::before {background:var(--dda-completed)}
+.dda-app .dda-entry[data-status="Completed"] h3 {color:var(--dda-muted)}
+.dda-app .dda-entry-content .dda-record-meta,.dda-app .dda-entry-content .dda-details {padding-left:0}
+.dda-app .dda-entry-actions button {min-height:32px;padding:5px 10px;font-size:12px}
+.dda-app .dda-quick-status {width:auto;min-height:32px !important;padding:4px 28px 4px 10px;font-size:12px;font-weight:650;border-radius:20px !important}
+.dda-app .dda-quick-status[data-status="Pending"] {color:var(--dda-pending-ink);background:var(--dda-pending-soft) !important;border-color:transparent !important}
+.dda-app .dda-quick-status[data-status="In Progress"] {color:var(--dda-progress-ink);background:var(--dda-progress-soft) !important;border-color:transparent !important}
+.dda-app .dda-quick-status[data-status="Completed"] {color:var(--dda-completed-ink);background:var(--dda-completed-soft) !important;border-color:transparent !important}
+.dda-app .dda-entry .dda-record-meta .dda-status {display:none}
+.dda-app .dda-board {grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+.dda-app .dda-board-column {display:grid;gap:8px;padding:10px;border-radius:12px;background:var(--dda-soft);border:1px solid var(--dda-border);border-top:3px solid var(--dda-border)}
+.dda-app .dda-board-column[data-status="Pending"] {border-top-color:var(--dda-pending)}
+.dda-app .dda-board-column[data-status="In Progress"] {border-top-color:var(--dda-progress)}
+.dda-app .dda-board-column[data-status="Completed"] {border-top-color:var(--dda-completed)}
+.dda-app .dda-board-column>header {display:flex;justify-content:space-between;align-items:center;padding:2px 2px 4px}
+.dda-app .dda-board .dda-entry {flex-direction:column;align-items:stretch !important}
+.dda-app .dda-board .dda-entry-actions {justify-content:flex-start}
+.dda-app .dda-board-empty {padding:14px;text-align:center;font-size:12px}
+.dda-app .dda-unreported {margin-top:14px;background:var(--dda-soft)}
+.dda-app .dda-unreported summary {display:flex;justify-content:space-between;align-items:center;gap:8px}
+.dda-app .dda-unreported-list {display:flex;flex-wrap:wrap;gap:6px;padding:10px 0 12px}
+.dda-app .dda-chip {display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:3px 6px 3px 3px;border-radius:20px;border:1px solid var(--dda-border);background:var(--dda-surface);color:var(--dda-ink);font-size:12px;font-weight:600;box-shadow:none}
+.dda-app .dda-chip .dda-avatar {width:26px;height:26px;font-size:10px}
+.dda-app .dda-chip-add {display:inline-grid;place-items:center;color:var(--dda-accent)}
+.dda-app .dda-chip-add svg {width:14px;height:14px}
+.dda-app .dda-chip:hover:not(:disabled) {border-color:var(--dda-accent)}
+.dda-app .dda-activity-empty button {margin-top:4px}
+
+/* Employee Setup and insights */
+.dda-app[data-view="organization"] .dda-heading {padding-bottom:0}
+.dda-app .dda-insight-actions {display:flex;gap:8px;flex-wrap:wrap}
+.dda-app .dda-insight-actions button {flex:1 1 auto}
+
+@container (max-width:1180px) {
+  .dda-app .dda-filter-details>form {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container (max-width:980px) {
+  .dda-app .dda-body {grid-template-columns:minmax(0,1fr)}
+  .dda-app .dda-rail {position:static;max-height:none}
+  .dda-app .dda-rail-list {display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+  .dda-app .dda-rail-item {flex:0 0 200px;border-color:var(--dda-border)}
+  .dda-app .dda-rail-item.is-unit {padding-left:8px}
+  .dda-app .dda-board {grid-template-columns:minmax(0,1fr)}
+}
+@container (max-width:640px) {
+  .dda-app .dda-filter-details>form,.dda-app .dda-editor-open fieldset {grid-template-columns:minmax(0,1fr)}
+  .dda-app .dda-stats {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dda-app .dda-date-nav {width:100%}
+  .dda-app .dda-date-nav .dda-scope-chip {flex:1 1 auto}
+}
+.dda-app .dda-sr {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.dda-app .dda-quick-status-label {display:inline-flex;gap:0}
+.dda-app .dda-board .dda-entry>div:first-child {flex:0 0 auto}
+
+/* CP-DDA-UI-06b: task composer as a modal pop-up so the register keeps its space. */
+.dda-app .dda-modal {width:min(720px,calc(100vw - 32px));max-height:calc(100vh - 48px);padding:0;border:0;border-radius:16px;background:transparent;color:var(--dda-ink);overflow:visible}
+.dda-app .dda-modal::backdrop {background:rgba(20,24,40,.45);backdrop-filter:blur(2px)}
+.dda-app .dda-modal .dda-editor-open {margin:0;max-height:calc(100vh - 48px);overflow:auto;background:var(--dda-surface);border:1px solid var(--dda-border);border-style:solid;border-radius:16px;box-shadow:0 24px 60px rgba(20,24,40,.25);padding:22px}
+.dda-app .dda-modal .dda-compose-head {align-items:center}
+.dda-app .dda-modal .dda-compose-head .dda-section-heading {flex:1 1 auto}
+.dda-app .dda-modal .dda-editor-open :is(input:not([type=checkbox]),select,textarea) {background:var(--dda-soft)}
+.dda-app .dda-modal-close {display:grid;place-items:center;width:36px;min-height:36px !important;height:36px;padding:0;border-radius:9px;border:1px solid transparent;background:transparent;box-shadow:none;color:var(--dda-muted);font-size:22px;line-height:1;cursor:pointer}
+.dda-app .dda-modal-close:hover {background:var(--dda-soft);color:var(--dda-ink)}
+.dda-app .dda-modal .dda-actions {justify-content:flex-end;border-top:1px solid var(--dda-border);padding-top:14px;margin-top:4px}
+.dda-app .dda-modal-alert {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 14px;padding:10px 12px;border-radius:10px;background:#fdecee;border:1px solid #f3c4cb}
+.dda-app .dda-modal-alert p {color:#a63e50;font-size:13px;font-weight:600}
+html[data-aps-monday-theme="dark"] .dda-app .dda-modal-alert {background:rgba(240,163,174,.12);border-color:rgba(240,163,174,.35)}
+html[data-aps-monday-theme="dark"] .dda-app .dda-modal-alert p {color:#f0a3ae}
+@container (max-width:640px) {.dda-app .dda-modal .dda-editor-open fieldset {grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px) {.dda-app .dda-modal .dda-editor-open fieldset {grid-template-columns:minmax(0,1fr)}}
+
+/* ======================================================================
+   CP-DDA-UI-07 Task Traceability design system (TimeTracker-aligned).
+   One control size (40px), one control radius (10px), one card radius
+   (14px), one type scale. The doubled .dda-app selector deliberately
+   outranks earlier DDA rules and the CRM's global .primary/.secondary.
+   ====================================================================== */
+.dda-app.dda-app {
+  --tt-title:#2b2170;--tt-ink:#14123a;--tt-muted:#5f5d75;--tt-line:#e7e4ef;--tt-accent:#4f3fb8;
+  --tt-accent-hover:#4434a6;--tt-selected:#e9e6fb;--tt-hover:#f5f3fc;--tt-surface:#fff;--tt-field:#fff;
+  --c-h:40px;--c-r:10px;--card-r:14px;--c-font:13px;
+  --dda-ink:var(--tt-ink);--dda-muted:var(--tt-muted);--dda-border:var(--tt-line);--dda-accent:var(--tt-accent);
+  --dda-surface:var(--tt-surface);--dda-soft:#f7f6fb;--dda-shadow:0 1px 2px rgba(20,18,58,.04);
+  --aps-select-border:var(--tt-line);--aps-select-hover-border:#c9c3e6;--aps-select-focus:var(--tt-accent);--aps-select-ink:var(--tt-ink);
+  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:var(--c-font);
+  gap:20px;max-width:1480px;
+}
+html[data-aps-monday-theme="dark"] .dda-app.dda-app {
+  --tt-title:#d7d0ff;--tt-ink:var(--crm-dark-text,#efeff1);--tt-muted:var(--crm-dark-muted,#c0c1c6);--tt-line:var(--crm-dark-border,#45464d);
+  --tt-accent:#8f84ec;--tt-accent-hover:#a197f2;--tt-selected:rgba(143,132,236,.18);--tt-hover:rgba(255,255,255,.04);
+  --tt-surface:var(--crm-dark-surface,#26272b);--tt-field:var(--crm-dark-raised,#2d2e33);--dda-soft:var(--crm-dark-raised,#2d2e33);
+  --aps-select-surface:var(--tt-field);--aps-select-surface-hover:var(--tt-hover);
+}
+.dda-app.dda-app :is(button,input,select,textarea) {font-family:inherit;letter-spacing:0}
+.dda-app.dda-app .dda-sr {position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+
+/* --- Header: centred Montserrat title, as in TimeTracker --- */
+.dda-app.dda-app .dda-heading {display:grid;justify-items:center;text-align:center;gap:6px;padding:6px 0 2px}
+.dda-app.dda-app .dda-title {margin:0;font-family:Montserrat,Inter,system-ui,sans-serif;font-weight:600;font-size:clamp(24px,3vw,34px);line-height:1.22;letter-spacing:-.02em;color:var(--tt-title)}
+.dda-app.dda-app .dda-subtitle {font-size:14px;color:var(--tt-muted)}
+.dda-app.dda-app .dda-header-actions {display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;flex-wrap:wrap;width:auto}
+.dda-app.dda-app .dda-view-nav {display:flex;gap:2px;padding:3px;height:var(--c-h);background:var(--tt-surface);border:1px solid var(--tt-line);border-radius:var(--c-r);flex:none}
+.dda-app.dda-app .dda-view-nav .dda-view-button {height:32px;min-height:32px;padding:0 14px;margin:0;border:0;border-radius:7px;background:transparent;box-shadow:none;color:var(--tt-muted);font-size:var(--c-font);font-weight:600;display:inline-flex;align-items:center;gap:7px}
+.dda-app.dda-app .dda-view-nav .dda-view-button::before {display:none}
+.dda-app.dda-app .dda-view-nav .dda-view-button:hover:not(:disabled) {background:var(--tt-hover);color:var(--tt-ink);border:0}
+.dda-app.dda-app .dda-view-nav .dda-view-button[aria-pressed="true"] {background:var(--tt-selected);color:var(--tt-accent);box-shadow:none;border:0}
+.dda-app.dda-app .dda-view-nav .dda-view-button svg {width:16px;height:16px}
+.dda-app.dda-app [data-dda-notice]:empty,.dda-app.dda-app [data-dda-error]:empty {display:none}
+.dda-app.dda-app :is([data-dda-notice],[data-dda-error]) {margin:0;padding:10px 14px;border-radius:var(--c-r);border:1px solid var(--tt-line);background:var(--tt-surface);font-size:var(--c-font);color:var(--tt-ink)}
+.dda-app.dda-app [data-dda-error] {border-color:#f3c4cb;background:#fdecee;color:#a63e50}
+
+/* --- Every control: same height, radius, type --- */
+.dda-app.dda-app button {display:inline-flex;align-items:center;justify-content:center;gap:7px;height:var(--c-h);min-height:var(--c-h);padding:0 14px;margin:0;border:1px solid var(--tt-line);border-radius:var(--c-r);background:var(--tt-surface);color:var(--tt-ink);font-size:var(--c-font);font-weight:600;line-height:1;box-shadow:none;white-space:nowrap;transform:none;transition:background-color .15s,border-color .15s,color .15s}
+.dda-app.dda-app button:hover:not(:disabled) {background:var(--tt-hover);border-color:#d6d1ea}
+.dda-app.dda-app button.dda-primary {background:var(--tt-accent);border-color:var(--tt-accent);color:#fff}
+.dda-app.dda-app button.dda-primary:hover:not(:disabled) {background:var(--tt-accent-hover);border-color:var(--tt-accent-hover)}
+.dda-app.dda-app button svg {width:16px;height:16px}
+.dda-app.dda-app button:disabled {opacity:.5}
+.dda-app.dda-app :is(input:not([type=checkbox]),select,textarea) {height:var(--c-h);min-height:var(--c-h);padding:0 12px;border:1px solid var(--tt-line);border-radius:var(--c-r);background:var(--tt-field);color:var(--tt-ink);font-size:var(--c-font);font-weight:500;box-shadow:none}
+.dda-app.dda-app textarea {height:auto;min-height:96px;padding:10px 12px;line-height:1.5}
+.dda-app.dda-app :is(input,select,textarea):focus {border-color:var(--tt-accent);outline:none;box-shadow:0 0 0 3px var(--tt-selected)}
+.dda-app.dda-app .aps-select-trigger {height:var(--c-h);min-height:var(--c-h);padding:0 12px;border-radius:var(--c-r);border-color:var(--tt-line);background:var(--tt-field);color:var(--tt-ink);font-family:inherit;font-size:var(--c-font);font-weight:600;line-height:1.2;box-shadow:none}
+.dda-app.dda-app .aps-select-chevron {border-color:var(--tt-muted)}
+.dda-app.dda-app label {font-size:12px;font-weight:600;color:var(--tt-muted);gap:6px}
+.dda-app.dda-app .dda-panel {border-radius:var(--card-r);border-color:var(--tt-line);background:var(--tt-surface);box-shadow:var(--dda-shadow);padding:20px}
+.dda-app.dda-app .dda-icon-button {width:var(--c-h);padding:0;flex:none}
+.dda-app.dda-app .dda-link-button {border-color:transparent;background:transparent;color:var(--tt-accent)}
+.dda-app.dda-app .dda-link-button:hover:not(:disabled) {background:var(--tt-hover);border-color:transparent}
+.dda-app.dda-app .dda-eyebrow {font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--tt-accent);margin:0}
+.dda-app.dda-app .dda-count {display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:7px;border:0;background:var(--tt-selected);color:var(--tt-accent);font-size:12px;font-weight:700}
+/* Segmented groups: outer box = one control; inner buttons inset 3px */
+.dda-app.dda-app .dda-segmented {display:inline-flex;gap:2px;padding:3px;height:var(--c-h);border:1px solid var(--tt-line);border-radius:var(--c-r);background:var(--tt-surface)}
+.dda-app.dda-app .dda-segmented button {height:32px;min-height:32px;padding:0 12px;border:0;border-radius:7px;background:transparent;color:var(--tt-muted)}
+.dda-app.dda-app .dda-segmented button:hover:not(:disabled) {background:var(--tt-hover);color:var(--tt-ink)}
+.dda-app.dda-app .dda-segmented button[aria-pressed="true"] {background:var(--tt-selected);color:var(--tt-accent)}
+
+/* --- Layout: search + departments on the left, work on the right --- */
+.dda-app.dda-app .dda-body {grid-template-columns:280px minmax(0,1fr);gap:20px}
+.dda-app.dda-app .dda-body:has(> .dda-side[hidden]) {grid-template-columns:minmax(0,1fr)}
+.dda-app.dda-app .dda-side {position:sticky;top:12px;display:grid;gap:12px;align-content:start}
+.dda-app.dda-app .dda-search {display:block}
+.dda-app.dda-app .dda-search-field {position:relative;display:block}
+.dda-app.dda-app .dda-search-field>svg {position:absolute;left:13px;top:50%;transform:translateY(-50%);width:17px;height:17px;color:var(--tt-muted);pointer-events:none}
+.dda-app.dda-app .dda-search-field input {width:100%;padding-left:40px;background:var(--tt-surface);font-weight:500}
+.dda-app.dda-app .dda-rail {position:static;max-height:none;padding:8px;border-radius:var(--card-r);border-color:var(--tt-line);background:var(--tt-surface);box-shadow:var(--dda-shadow);gap:4px}
+.dda-app.dda-app .dda-rail-head {padding:8px 8px 4px}
+.dda-app.dda-app .dda-rail-head h2 {font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--tt-muted)}
+.dda-app.dda-app .dda-rail-item {display:grid;height:auto;min-height:0;padding:8px;border:0;border-radius:var(--c-r);gap:5px 10px;justify-content:stretch;white-space:normal;background:transparent}
+.dda-app.dda-app .dda-rail-item:hover:not(:disabled) {background:var(--tt-hover);border:0}
+.dda-app.dda-app .dda-rail-item[aria-pressed="true"] {background:var(--tt-selected);box-shadow:none;border:0}
+.dda-app.dda-app .dda-rail-item[aria-pressed="true"] .dda-rail-name strong {color:var(--tt-accent)}
+.dda-app.dda-app .dda-rail-item.is-unit {padding-left:24px}
+.dda-app.dda-app .dda-rail-badge {min-width:32px;height:32px;border-radius:8px;background:var(--tt-selected);color:var(--tt-accent);font-size:10px}
+.dda-app.dda-app .dda-rail-item[aria-pressed="true"] .dda-rail-badge {background:var(--tt-accent);color:#fff}
+.dda-app.dda-app .dda-rail-name strong {font-size:var(--c-font);font-weight:600;color:var(--tt-ink)}
+.dda-app.dda-app .dda-rail-name small {font-size:11.5px;color:var(--tt-muted)}
+.dda-app.dda-app .dda-rail-count {font-size:12px;color:var(--tt-muted)}
+.dda-app.dda-app .dda-statusbar {height:4px}
+.dda-app.dda-app .dda-rail-legend {padding:10px 8px 4px;border-top-color:var(--tt-line)}
+
+/* --- Scope + date --- */
+.dda-app.dda-app .dda-main {gap:14px}
+.dda-app.dda-app .dda-scope {display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.dda-app.dda-app .dda-scope-text {display:grid;gap:3px;min-width:0}
+.dda-app.dda-app .dda-scope h2 {font-size:22px;font-weight:700;letter-spacing:-.02em;color:var(--tt-ink)}
+.dda-app.dda-app .dda-scope p {font-size:var(--c-font);color:var(--tt-muted)}
+.dda-app.dda-app .dda-date-nav {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.dda-app.dda-app .dda-joined {display:inline-flex;align-items:center;height:var(--c-h);border:1px solid var(--tt-line);border-radius:var(--c-r);background:var(--tt-surface);overflow:hidden}
+.dda-app.dda-app .dda-joined .dda-icon-button {height:38px;min-height:38px;width:38px;border:0;border-radius:0;background:transparent}
+.dda-app.dda-app .dda-joined .dda-icon-button:hover:not(:disabled) {background:var(--tt-hover)}
+.dda-app.dda-app .dda-date-field {display:block}
+.dda-app.dda-app .dda-date-field input {height:38px;min-height:38px;width:150px;border:0;border-left:1px solid var(--tt-line);border-right:1px solid var(--tt-line);border-radius:0;background:transparent;font-weight:600;text-align:center}
+.dda-app.dda-app .dda-date-field input:focus {box-shadow:inset 0 0 0 2px var(--tt-selected)}
+
+/* --- Toolbar: status chips first, then employee / category --- */
+.dda-app.dda-app .dda-toolbar {display:block;padding:10px;border:1px solid var(--tt-line);border-radius:var(--card-r);background:var(--tt-surface);box-shadow:var(--dda-shadow)}
+.dda-app.dda-app .dda-toolbar-row {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.dda-app.dda-app .dda-toolbar-fields {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dda-app.dda-app .dda-inline-field {display:block;width:190px}
+.dda-app.dda-app .dda-inline-field select {width:100%}
+.dda-app.dda-app .dda-stats {display:flex;gap:6px;flex-wrap:wrap;grid-template-columns:none}
+.dda-app.dda-app .dda-stats .dda-metric {display:inline-flex;align-items:center;gap:8px;height:var(--c-h);min-height:var(--c-h);padding:0 12px;border:1px solid var(--tt-line);border-radius:var(--c-r);background:var(--tt-surface);box-shadow:none;transform:none;overflow:visible}
+.dda-app.dda-app .dda-stats .dda-metric::after {display:none}
+.dda-app.dda-app .dda-stats .dda-metric:hover:not(:disabled) {background:var(--tt-hover);transform:none}
+.dda-app.dda-app .dda-stats .dda-metric[aria-pressed="true"] {border-color:var(--tone,var(--tt-accent));background:color-mix(in srgb,var(--tone,var(--tt-accent)) 10%,var(--tt-surface));box-shadow:none}
+.dda-app.dda-app .dda-metric-copy {display:inline-flex;align-items:center;gap:8px}
+.dda-app.dda-app .dda-metric-copy>span {font-size:var(--c-font);font-weight:600;color:var(--tt-ink)}
+.dda-app.dda-app .dda-metric-copy strong {font-size:12px;line-height:1;font-weight:700;letter-spacing:0;min-width:22px;padding:4px 6px;border-radius:6px;text-align:center;background:var(--dda-soft);color:var(--tt-muted)}
+.dda-app.dda-app .dda-metric[aria-pressed="true"] .dda-metric-copy strong {background:var(--tone,var(--tt-accent));color:#fff}
+.dda-app.dda-app .dda-dot {width:8px;height:8px;border-radius:50%;background:var(--tone,var(--tt-accent));flex:none}
+.dda-app.dda-app .dda-metric-activities {--tone:var(--tt-accent)}
+
+/* --- Task list: the main surface --- */
+.dda-app.dda-app .dda-records {padding:16px}
+.dda-app.dda-app .dda-list-heading {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 14px}
+.dda-app.dda-app .dda-list-title {display:flex;align-items:center;gap:8px}
+.dda-app.dda-app .dda-list-title h2 {font-size:17px;font-weight:700;color:var(--tt-ink)}
+.dda-app.dda-app .dda-list-tools {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dda-app.dda-app form.dda-quick-record,.dda-app.dda-app form.dda-quick-record fieldset {display:block}
+.dda-app.dda-app .dda-register-list {gap:12px}
+.dda-app.dda-app .dda-person-group {border-color:var(--tt-line);border-radius:var(--card-r)}
+.dda-app.dda-app .dda-person-head {padding:10px 14px;background:var(--dda-soft);border-bottom-color:var(--tt-line)}
+.dda-app.dda-app .dda-avatar {width:32px;height:32px;background:var(--tt-selected);color:var(--tt-accent)}
+.dda-app.dda-app .dda-person-name strong {font-size:14px;font-weight:650}
+.dda-app.dda-app .dda-person-counts span {min-width:24px;padding:3px 7px;border-radius:6px}
+.dda-app.dda-app .dda-person-add,.dda-app.dda-app .dda-entry-actions button {height:32px;min-height:32px;padding:0 10px;border-radius:8px;font-size:12.5px}
+.dda-app.dda-app .dda-register-list .dda-person-group .dda-entry {padding:12px 14px 12px 18px;gap:14px;align-items:center}
+.dda-app.dda-app .dda-entry h3 {font-size:14px;font-weight:650;color:var(--tt-ink)}
+.dda-app.dda-app .dda-entry[data-status="Completed"] h3 {color:var(--tt-muted)}
+.dda-app.dda-app .dda-entry-heading p,.dda-app.dda-app .dda-entry-category {font-size:12px;color:var(--tt-muted)}
+.dda-app.dda-app .dda-details {font-size:var(--c-font);color:var(--tt-ink)}
+.dda-app.dda-app .dda-entry-actions {gap:6px}
+.dda-app.dda-app .dda-entry-actions .dda-delete {color:#b0394d}
+.dda-app.dda-app .dda-quick-status-label {width:140px}
+.dda-app.dda-app .dda-quick-status,.dda-app.dda-app .dda-quick-status-label .aps-select-trigger {width:100%;height:32px;min-height:32px;padding:0 10px;border-radius:8px;font-size:12.5px;font-weight:650;border:1px solid transparent}
+.dda-app.dda-app .dda-quick-status-label:has(select[data-status="Pending"]) .aps-select-trigger {background:var(--dda-pending-soft);color:var(--dda-pending-ink)}
+.dda-app.dda-app .dda-quick-status-label:has(select[data-status="In Progress"]) .aps-select-trigger {background:var(--dda-progress-soft);color:var(--dda-progress-ink)}
+.dda-app.dda-app .dda-quick-status-label:has(select[data-status="Completed"]) .aps-select-trigger {background:var(--dda-completed-soft);color:var(--dda-completed-ink)}
+.dda-app.dda-app .dda-quick-status-label .aps-select-chevron {border-color:currentColor}
+.dda-app.dda-app .dda-board-column {border-radius:var(--card-r);border-color:var(--tt-line)}
+.dda-app.dda-app .dda-empty {border-radius:var(--card-r);border-color:var(--tt-line);background:var(--dda-soft);padding:40px 16px}
+.dda-app.dda-app .dda-empty-icon {background:var(--tt-selected);color:var(--tt-accent);border-radius:12px}
+.dda-app.dda-app .dda-unreported {border-radius:var(--card-r);border-color:var(--tt-line);background:var(--dda-soft)}
+.dda-app.dda-app .dda-chip {height:34px;min-height:34px;padding:0 10px 0 3px;border-radius:var(--c-r)}
+.dda-app.dda-app .dda-chip .dda-avatar {width:28px;height:28px;border-radius:8px}
+
+/* --- Pop-up and setup inherit the same controls --- */
+.dda-app.dda-app .dda-modal .dda-editor-open {border-radius:16px;padding:22px}
+.dda-app.dda-app .dda-modal-close {width:36px;height:36px;min-height:36px;padding:0;border:0;background:transparent;font-size:22px;color:var(--tt-muted)}
+.dda-app.dda-app .dda-org-nav,.dda-app.dda-app .dda-group-toggle {flex:none}
+.dda-app.dda-app .dda-org-tab {height:var(--c-h)}
+.dda-app.dda-app .dda-org-heading h2 {font-family:inherit;color:var(--tt-ink)}
+.dda-app.dda-app .dda-insight-heading h2 {color:var(--tt-ink)}
+
+@container (max-width:980px) {
+  .dda-app.dda-app .dda-body {grid-template-columns:minmax(0,1fr)}
+  .dda-app.dda-app .dda-side {position:static}
+  .dda-app.dda-app .dda-rail-list {display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+  .dda-app.dda-app .dda-rail-item {flex:0 0 210px;border:1px solid var(--tt-line)}
+  .dda-app.dda-app .dda-rail-legend {display:none}
+}
+@container (max-width:640px) {
+  .dda-app.dda-app .dda-header-actions,.dda-app.dda-app .dda-view-nav {width:100%}
+  .dda-app.dda-app .dda-view-nav .dda-view-button {flex:1 1 0;padding:0 6px}
+  .dda-app.dda-app .dda-view-nav .dda-view-button svg {display:none}
+  .dda-app.dda-app .dda-toolbar-fields,.dda-app.dda-app .dda-inline-field {width:100%}
+  .dda-app.dda-app .dda-date-nav {width:100%}
+  .dda-app.dda-app .dda-joined {flex:1 1 auto}
+  .dda-app.dda-app .dda-date-field {flex:1 1 auto}
+  .dda-app.dda-app .dda-date-field input {width:100%}
+  .dda-app.dda-app .dda-entry-actions {width:100%;justify-content:flex-start}
+  .dda-app.dda-app .dda-list-tools,.dda-app.dda-app .dda-list-tools>* {width:100%}
+  .dda-app.dda-app .dda-group-toggle button {flex:1 1 0}
+  .dda-app.dda-app .dda-new-activity {width:100%}
+}
+
+/* The CRM theme layer styles dropdown triggers through #app; match its anchor so
+   Task Traceability keeps one control shape in light and dark themes. */
+#app .dda-app.dda-app .aps-select-anchor .aps-select-trigger {height:var(--c-h);min-height:var(--c-h);padding:0 12px;border-radius:var(--c-r);border-color:var(--tt-line);background-color:var(--tt-field);color:var(--tt-ink);font-family:inherit;font-size:var(--c-font);font-weight:600;line-height:1.2;box-shadow:none}
+#app .dda-app.dda-app .aps-select-anchor .aps-select-trigger:hover:not([aria-disabled="true"]) {border-color:#c9c3e6;background-color:var(--tt-hover)}
+#app .dda-app.dda-app .aps-select-anchor .aps-select-trigger[aria-expanded="true"] {border-color:var(--tt-accent);box-shadow:0 0 0 3px var(--tt-selected)}
+#app .dda-app.dda-app .dda-quick-status-label .aps-select-anchor .aps-select-trigger {height:32px;min-height:32px;padding:0 10px;border-radius:8px;font-size:12.5px;font-weight:650;border-color:transparent}
+#app .dda-app.dda-app .dda-quick-status-label:has(select[data-status="Pending"]) .aps-select-anchor .aps-select-trigger {background-color:var(--dda-pending-soft);color:var(--dda-pending-ink)}
+#app .dda-app.dda-app .dda-quick-status-label:has(select[data-status="In Progress"]) .aps-select-anchor .aps-select-trigger {background-color:var(--dda-progress-soft);color:var(--dda-progress-ink)}
+#app .dda-app.dda-app .dda-quick-status-label:has(select[data-status="Completed"]) .aps-select-anchor .aps-select-trigger {background-color:var(--dda-completed-soft);color:var(--dda-completed-ink)}
+.dda-app.dda-app .dda-heading {grid-template-columns:minmax(0,1fr)}
+.dda-app.dda-app .dda-rail-item {line-height:1.35}
+.dda-app.dda-app .dda-rail-name {gap:1px}
+@container (max-width:640px) {
+  .dda-app.dda-app .dda-header-actions {flex-wrap:nowrap}
+  .dda-app.dda-app .dda-view-nav {flex:1 1 auto;min-width:0;width:auto;flex-wrap:nowrap}
+  .dda-app.dda-app .dda-view-nav .dda-view-button {min-width:0;padding:0 6px;font-size:12px}
+  .dda-app.dda-app .dda-view-nav .dda-view-button span {overflow:hidden;text-overflow:ellipsis}
+  .dda-app.dda-app .dda-stats {width:100%}
+  .dda-app.dda-app .dda-stats .dda-metric {flex:1 1 calc(50% - 6px);justify-content:flex-start}
+}
+.dda-app.dda-app .dda-label-short {display:none}
+@container (max-width:640px) {
+  .dda-app.dda-app .dda-view-button:has(.dda-label-short) .dda-label-full {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .dda-app.dda-app .dda-label-short {display:inline}
+}
+
+/* ======================================================================
+   CP-DDA-UI-08: slim app bar + Employee Setup in the same system.
+   ====================================================================== */
+/* App bar: title left, views + refresh right (one panel, like a site header). */
+.dda-app.dda-app .dda-appbar {display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;text-align:left;padding:10px 12px 10px 20px;min-height:62px;background:var(--tt-surface);border:1px solid var(--tt-line);border-radius:var(--card-r);box-shadow:var(--dda-shadow)}
+.dda-app.dda-app .dda-appbar .dda-title {font-size:20px;line-height:1.2;letter-spacing:-.01em;white-space:nowrap}
+.dda-app.dda-app .dda-appbar .dda-header-actions {margin:0;justify-content:flex-end}
+.dda-app.dda-app {gap:16px}
+/* Two side columns exist (Tasks, Setup); only the visible one takes a column. */
+.dda-app.dda-app .dda-body {grid-template-columns:280px minmax(0,1fr)}
+.dda-app.dda-app .dda-body:has(> .dda-side[hidden]) {grid-template-columns:280px minmax(0,1fr)}
+.dda-app.dda-app .dda-body:not(:has(> .dda-side:not([hidden]))) {grid-template-columns:minmax(0,1fr)}
+
+/* Setup side */
+.dda-app.dda-app .dda-setup-nav .dda-rail-badge svg {width:16px;height:16px}
+.dda-app.dda-app .dda-setup-nav .dda-rail-item {grid-template-rows:auto;padding:9px 8px}
+.dda-app.dda-app .dda-setup-callout {display:flex;align-items:center;justify-content:flex-start;gap:10px;height:auto;min-height:0;padding:10px 12px;text-align:left;white-space:normal;line-height:1.4;border-color:color-mix(in srgb,var(--dda-pending) 45%,var(--tt-line));background:var(--dda-pending-soft);color:var(--dda-pending-ink);font-weight:500}
+.dda-app.dda-app .dda-setup-callout strong {display:grid;place-items:center;min-width:28px;height:28px;border-radius:8px;background:var(--dda-pending);color:#fff;font-size:13px}
+.dda-app.dda-app .dda-setup-callout:hover:not(:disabled) {background:var(--dda-pending-soft);border-color:var(--dda-pending)}
+.dda-app.dda-app .dda-setup-side .dda-management-note {margin:0;padding:10px 12px;border-radius:var(--c-r);background:transparent;border:1px dashed var(--tt-line);font-size:12px;line-height:1.5;color:var(--tt-muted)}
+
+/* Setup main */
+.dda-app.dda-app .dda-management {display:block}
+.dda-app.dda-app .dda-setup-panel {padding:16px}
+.dda-app.dda-app .dda-setup-head {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.dda-app.dda-app .dda-setup-head h2 {font-size:17px;font-weight:700;color:var(--tt-ink)}
+.dda-app.dda-app .dda-setup-head p {font-size:var(--c-font);color:var(--tt-muted);margin-top:2px}
+.dda-app.dda-app form.dda-setup-filter {display:block}
+.dda-app.dda-app .dda-setup-filter .dda-inline-field {width:240px}
+.dda-app.dda-app .dda-org-result-count {margin:-4px 0 12px;font-size:12px;color:var(--tt-muted)}
+.dda-app.dda-app .dda-setup-list {display:grid;gap:12px}
+.dda-app.dda-app .dda-setup-group {border:1px solid var(--tt-line);border-radius:var(--card-r);overflow:hidden;background:var(--tt-surface)}
+.dda-app.dda-app .dda-setup-group>header {display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;background:var(--dda-soft);border-bottom:1px solid var(--tt-line)}
+.dda-app.dda-app .dda-setup-group>header h3 {font-size:14px;font-weight:650;color:var(--tt-ink)}
+.dda-app.dda-app .dda-setup-group>header p {margin-left:auto;font-size:12px;color:var(--tt-muted)}
+.dda-app.dda-app .dda-setup-group.is-waiting {border-color:color-mix(in srgb,var(--dda-pending) 45%,var(--tt-line))}
+.dda-app.dda-app .dda-setup-group.is-waiting>header {background:var(--dda-pending-soft)}
+.dda-app.dda-app .dda-setup-group.is-waiting>header h3 {color:var(--dda-pending-ink)}
+.dda-app.dda-app .dda-setup-row {display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--tt-line)}
+.dda-app.dda-app .dda-setup-group>header + .dda-setup-row,.dda-app.dda-app .dda-setup-group>.dda-setup-row:first-child {border-top:0}
+.dda-app.dda-app .dda-setup-row.is-unit {padding-left:40px}
+.dda-app.dda-app .dda-setup-row .dda-rail-badge {min-width:32px;height:32px;border-radius:8px;display:grid;place-items:center;background:var(--tt-selected);color:var(--tt-accent);font-size:10px;font-weight:750}
+.dda-app.dda-app .dda-setup-row .dda-rail-badge svg {width:16px;height:16px}
+.dda-app.dda-app .dda-setup-row-main {flex:1 1 auto;min-width:0;display:grid;gap:2px}
+.dda-app.dda-app .dda-setup-row-main strong {font-size:14px;font-weight:600;color:var(--tt-ink);overflow-wrap:anywhere}
+.dda-app.dda-app .dda-setup-row-main p {font-size:12px;color:var(--tt-muted);overflow-wrap:anywhere}
+.dda-app.dda-app .dda-setup-row>button {height:32px;min-height:32px;padding:0 12px;border-radius:8px;font-size:12.5px;flex:none}
+.dda-app.dda-app .dda-tag {display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:7px;background:var(--tt-selected);color:var(--tt-accent);font-size:11.5px;font-weight:650;flex:none}
+.dda-app.dda-app .dda-org-blank {padding:14px;font-size:var(--c-font);color:var(--tt-muted)}
+
+/* Setup pop-up form */
+.dda-app.dda-app .dda-modal form,.dda-app.dda-app .dda-modal fieldset {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
+.dda-app.dda-app .dda-modal .dda-span-2,.dda-app.dda-app .dda-modal .dda-actions {grid-column:1/-1}
+.dda-app.dda-app .dda-checkbox {display:flex;align-items:center;gap:9px;font-size:var(--c-font);font-weight:500;color:var(--tt-ink)}
+.dda-app.dda-app .dda-checkbox input {width:18px;height:18px;accent-color:var(--tt-accent)}
+.dda-app.dda-app .dda-form-hint {font-size:12px;line-height:1.5;color:var(--tt-muted)}
+.dda-app.dda-app input[readonly] {background:var(--dda-soft);color:var(--tt-muted)}
+
+@container (max-width:980px) {
+  .dda-app.dda-app .dda-body,.dda-app.dda-app .dda-body:has(> .dda-side[hidden]) {grid-template-columns:minmax(0,1fr)}
+}
+@container (max-width:720px) {
+  .dda-app.dda-app .dda-appbar {padding:10px 12px}
+  .dda-app.dda-app .dda-appbar .dda-title {font-size:18px}
+  .dda-app.dda-app .dda-appbar .dda-header-actions {width:100%}
+}
+@container (max-width:640px) {
+  .dda-app.dda-app .dda-setup-filter,.dda-app.dda-app .dda-setup-filter .dda-inline-field {width:100%}
+  .dda-app.dda-app .dda-setup-row {gap:10px;padding:10px 12px}
+  .dda-app.dda-app .dda-setup-row.is-unit {padding-left:24px}
+  .dda-app.dda-app .dda-setup-row .dda-tag {display:none}
+  .dda-app.dda-app .dda-modal form,.dda-app.dda-app .dda-modal fieldset {grid-template-columns:minmax(0,1fr)}
+}
+@container (max-width:980px) {
+  .dda-app.dda-app .dda-setup-nav .dda-rail-list {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}
+  .dda-app.dda-app .dda-setup-nav .dda-rail-item {flex:none;min-width:0}
+  .dda-app.dda-app .dda-setup-nav .dda-rail-name small {display:none}
+}
+@container (max-width:640px) {
+  .dda-app.dda-app .dda-setup-nav .dda-rail-item {grid-template-columns:minmax(0,1fr) auto;padding:8px 10px}
+  .dda-app.dda-app .dda-setup-nav .dda-rail-badge {display:none}
+  .dda-app.dda-app .dda-setup-nav .dda-rail-name strong {font-size:12.5px}
 }

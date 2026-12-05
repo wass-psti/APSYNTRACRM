@@ -42,7 +42,7 @@ $query
 SQL
 }
 new_call(){
- printf "public.employee_evaluation_save_v3(jsonb_build_object('employeeId','%s'::uuid,'evaluatorId','%s'::uuid,'period','FY2026-Q4','frameworkKey','staff-v3','criteriaVersion','v3-source-catalog-2','status','Draft','ratings','{}'::jsonb))" "$1" "$actor"
+ printf "public.employee_evaluation_save_v3(jsonb_build_object('employeeId','%s'::uuid,'evaluatorId','%s'::uuid,'period','%s','frameworkKey','%s','criteriaVersion','v3-source-catalog-2','status','Draft','ratings','{}'::jsonb))" "$1" "$actor" "${3:-FY2026-Q4}" "${2:-staff-v3}"
 }
 update_call(){
  printf "public.employee_evaluation_save_v3(jsonb_build_object('employeeId','%s'::uuid,'evaluatorId','%s'::uuid,'period','FY2026-Q4','frameworkKey','staff-v3','criteriaVersion','v3-source-catalog-2','status','Draft','ratings',jsonb_build_object('attendance',%s),'id','%s'::uuid,'revision',1))" "$target" "$actor" "$1" "$row_id"
@@ -81,3 +81,27 @@ race "SELECT $(new_call "$other")" "SELECT $(new_call "$other")" 'duplicate key 
 test "$(psql_db -qAtc "SELECT count(*) FROM public.employee_evaluation_evaluations WHERE employee_id='$other' AND period='FY2026-Q4'")" = '1'
 test "$(psql_db -qAtc 'SELECT count(*) FROM public.employee_evaluation_activity')" = '3'
 echo 'PASS: real two-session duplicate race; exactly one evaluation and audit entry committed'
+
+# Review candidate only, on the same disposable CI database after baseline races.
+# The real RPCs and existing role checks remain identical.
+{ printf '%s\n' 'BEGIN;'; cat sql/cp-ee-crm-04b-framework-uniqueness-CANDIDATE-NOT-APPLIED.sql; printf '%s\n' 'COMMIT;'; } | psql_db
+race "SELECT $(new_call "$target" leadership-v3)" "SELECT $(new_call "$target" leadership-v3)" 'duplicate key value violates unique constraint'
+test "$(psql_db -qAtc "SELECT count(*) FROM public.employee_evaluation_evaluations WHERE employee_id='$target' AND period='FY2026-Q4'")" = '2'
+test "$(psql_db -qAtc "SELECT revision||':'||overall_score||':'||(ratings->>'attendance') FROM public.employee_evaluation_evaluations WHERE id='$row_id'")" = '2:3.00:3'
+echo 'PASS: framework candidate same-framework concurrent duplicate rejected, original Staff row preserved'
+psql_db -qAtc "UPDATE public.employee_evaluation_settings SET active_period='FY2027-Q1' WHERE workspace_id='$w';"
+session ee-v3-distinct-first "BEGIN; SELECT $(new_call "$other" staff-v3 FY2027-Q1); SELECT pg_sleep(3); COMMIT;" >"$tmp/distinct-first" 2>&1 & first_pid=$!
+await_state ee-v3-distinct-first Timeout
+session ee-v3-distinct-second "SELECT $(new_call "$other" leadership-v3 FY2027-Q1);" >"$tmp/distinct-second" 2>&1 & second_pid=$!
+wait "$second_pid" || { cat "$tmp/distinct-second" >&2; exit 1; }
+wait "$first_pid" || { cat "$tmp/distinct-first" >&2; exit 1; }
+test "$(psql_db -qAtc "SELECT count(*)||':'||count(DISTINCT framework_key) FROM public.employee_evaluation_evaluations WHERE employee_id='$other' AND period='FY2027-Q1'")" = '2:2'
+test "$(psql_db -qAtc 'SELECT count(*) FROM public.employee_evaluation_activity')" = '6'
+echo 'PASS: framework candidate distinct concurrent Staff/Leadership writes both committed with exact audit counts'
+if { printf '%s\n' 'BEGIN;'; cat sql/cp-ee-crm-04b-framework-uniqueness-rollback.sql; printf '%s\n' 'COMMIT;'; } | psql_db >"$tmp/rollback" 2>&1; then
+ echo 'Rollback unexpectedly accepted coexisting frameworks' >&2
+ exit 1
+fi
+grep -Fq 'Rollback cannot preserve coexisting frameworks' "$tmp/rollback"
+test "$(psql_db -qAtc 'SELECT count(*) FROM public.employee_evaluation_evaluations')" = '5'
+echo 'PASS: exact rollback candidate refuses coexisting history without deleting records'

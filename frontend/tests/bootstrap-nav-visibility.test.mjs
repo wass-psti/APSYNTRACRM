@@ -7,6 +7,7 @@ import {workspaceRelationLabel} from '../workspace-relation-context.js';
 import {workspaceApplicationsForNavigation} from '../workspace-application-routing.js';
 import {WORK_MANAGEMENT_BOARD_APPLICATIONS} from '../workspace-application-ownership.js';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from '../workspace-identity.js';
+import {boardIcon} from '../board-icons.js';
 
 const app=readFileSync('frontend/app.js','utf8');
 const sidebarSource=app.slice(app.indexOf('function sidebar(){'),
@@ -14,12 +15,12 @@ const sidebarSource=app.slice(app.indexOf('function sidebar(){'),
 const renderSidebar=new Function('state','TRADELINK_BOARD_ID','TRADELINK_APPLICATION_ROUTE','FUELTRACK_V3_APPLICATION_ROUTE','location','showEngineeringDiagnostics','sidebarNav','renderWorkspaceSwitcher',
  'renderWorkspaceInviteLaunch','workspaceName','name','initials','e','sidebarIcon',
  'signedCrmRoleLabel','signedCrmIdentityLabel','workspaceRelationLabel','currentSidebarNavigation',
- 'BOARD_MODULES','STANDALONE_APPLICATION_MODULE_KEYS','moduleByBoardName','workspaceApplicationsForNavigation','isStandaloneApplicationBoard',sidebarSource+'\nreturn sidebar();');
+ 'BOARD_MODULES','STANDALONE_APPLICATION_MODULE_KEYS','moduleByBoardName','workspaceApplicationsForNavigation','isStandaloneApplicationBoard','boardIcon',sidebarSource+'\nreturn sidebar();');
 const nav=(href,label)=>`<a href="${href}">${label}</a>`;
 const render=({roleVerified,platform_role='employee',search='',workspaceId='test-workspace',boards=[],workspaceTransitionPending=false})=>renderSidebar(
  {roleVerified,boards,workspaceTransitionPending,view:'overview',boardId:null,
   context:{user_id:'test-user',workspace_id:workspaceId,profile:{platform_role}}},
- '264ca40d-6e4a-4e4f-97e6-3bd77c97cd88','#/tradelink','#/fueltrack',{search},showEngineeringDiagnostics,nav,()=>'',()=>'',()=> 'Test workspace',()=> 'Test user',()=> 'TU',String,()=>'',signedCrmRoleLabel,signedCrmIdentityLabel,workspaceRelationLabel,()=> 'overview',[],new Set(),()=>null,workspaceApplicationsForNavigation,()=>false
+ '264ca40d-6e4a-4e4f-97e6-3bd77c97cd88','#/tradelink','#/fueltrack',{search},showEngineeringDiagnostics,nav,()=>'',()=>'',()=> 'Test workspace',()=> 'Test user',()=> 'TU',String,()=>'',signedCrmRoleLabel,signedCrmIdentityLabel,workspaceRelationLabel,()=> 'overview',[],new Set(),()=>null,workspaceApplicationsForNavigation,()=>false,boardIcon
 );
 
 test('Foundation and Pages Acceptance links require server-verified bootstrap status',()=>{
@@ -46,7 +47,8 @@ test('direct routes use the authoritative bootstrap verification RPC before rend
  assert.match(route,/\['role-configuration','foundation','acceptance'\]\.includes\(state\.view\)/);
  assert.match(route,/await roleConfig\.bootstrapVerified\(\)/);
  assert.match(route,/if\(state\.view==='user-role-management'\)/);
- assert.match(route,/ensureTeamsController\(\);controller\.bindGlobal\(\);render\(\);await controller\.load\(\)/);
+ assert.match(route,/const controller=await ensureTeamsController\(\);[\s\S]*?if\(serial!==routeSerial\|\|state\.view!=='user-role-management'\|\|!auth\.isSignedIn\|\|[\s\S]*?state\.context\?\.workspace_id!==workspace\)return;/);
+ assert.match(route,/controller\.bindGlobal\(\);render\(\);await controller\.load\(\)/);
  assert.match(route,/location\.hash=routeHome;return onRoute\(\)/);
  const renderSource=app.slice(app.indexOf('function render(){'),app.indexOf('function findBoardCard('));
  assert.match(renderSource,/state\.view==='foundation'&&state\.roleVerified===true/);
@@ -67,23 +69,23 @@ test('application navigation is rendered only for the owning Work Management wor
  const boards=WORK_MANAGEMENT_BOARD_APPLICATIONS.map(application=>({id:application.boardId,name:application.name}));
  const workManagement=render({workspaceId:WORK_MANAGEMENT_WORKSPACE_ID,boards});
  const workManagementPrimary=workManagement.split('<nav class="nav-list" aria-label="Primary">')[1].split('</nav>')[0];
- const applicationSection=workManagementPrimary.split('WorkTracer Portal</div>')[1]||'';
+ const applicationSection=workManagementPrimary.split('Application</div>')[1]||'';
  const applicationHrefs=workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID,boards).map(application=>application.href);
  assert.equal(applicationHrefs.length,16);
- assert.equal((workManagementPrimary.match(/WorkTracer Portal/g)||[]).length,1);
+ assert.equal((workManagementPrimary.match(/Application/g)||[]).length,1);
  assert.doesNotMatch(workManagementPrimary,/Applications/);
  assert.doesNotMatch(applicationSection,/Toolbox Issues/);
  assert.equal((applicationSection.match(/>TalkBox<\/a>/g)||[]).length,1);
  for(const href of applicationHrefs)assert.ok(applicationSection.includes('href=\"'+href+'\"'),href);
  for(const label of ['FM1 Ticketing','TimeTracker','Fund Tracker','FuelTrack+','TradeLink',
   'Paseo de Lomboy','TalkBox','FuelTrans Support Portal','Tool Traceability',
-  'Order Intake','Employee Evaluation','Charter Navigator','APS AIMS','Material Sourcing','Daily Department Activity','INTRACOM'])
+  'Order Intake','Employee Evaluation','Charter Navigator','APS AIMS','Material Sourcing','WorkTracer Portal','IntraCom Portal'])
   assert.ok(applicationSection.includes(label),label);
 
  const otherWorkspace=render({workspaceId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   boards:[{id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',name:'Personal board'}]});
  const otherPrimary=otherWorkspace.split('<nav class="nav-list" aria-label="Primary">')[1].split('</nav>')[0];
- assert.doesNotMatch(otherPrimary,/Applications|WorkTracer Portal|FM1 Ticketing|TimeTracker|Fund Tracker|FuelTrack\+|TradeLink|Paseo de Lomboy|TalkBox|Tool Traceability|Toolbox Issues|Material Sourcing|Daily Department Activity|INTRACOM/);
+ assert.doesNotMatch(otherPrimary,/Application|WorkTracer Portal|IntraCom Portal|FM1 Ticketing|TimeTracker|Fund Tracker|FuelTrack\+|TradeLink|Paseo de Lomboy|TalkBox|Tool Traceability|Toolbox Issues|Material Sourcing|Task Traceability|Daily Department Activity|INTRACOM/);
  for(const href of ['#/overview','#/boards','#/user-role-management','#/settings'])
   assert.ok(otherPrimary.includes('href=\"'+href+'\"'),href);
  assert.match(otherWorkspace,/Personal board/);
@@ -93,6 +95,6 @@ test('the application section disappears immediately while a verified workspace 
  const boards=WORK_MANAGEMENT_BOARD_APPLICATIONS.map(application=>({id:application.boardId,name:application.name}));
  const pending=render({workspaceId:WORK_MANAGEMENT_WORKSPACE_ID,boards,workspaceTransitionPending:true});
  const primary=pending.split('<nav class="nav-list" aria-label="Primary">')[1].split('</nav>')[0];
- assert.doesNotMatch(primary,/Applications|WorkTracer Portal|FM1 Ticketing|TimeTracker|Fund Tracker|FuelTrack\+|TradeLink|Paseo de Lomboy|TalkBox|Daily Department Activity|INTRACOM/);
+ assert.doesNotMatch(primary,/Application|WorkTracer Portal|IntraCom Portal|FM1 Ticketing|TimeTracker|Fund Tracker|FuelTrack\+|TradeLink|Paseo de Lomboy|TalkBox|Task Traceability|Daily Department Activity|INTRACOM/);
  assert.match(primary,/#\/overview/);
 });

@@ -3,6 +3,9 @@
  * No extra API, role, workspace membership, or data persistence authority.
  * Never renders fabricated notifications or activity records.
  */
+import {mountSidebarTools,mountAccountMenu,mountDashboardSearch} from './shell-navigation.js?v=cp-dash-apps-01-20261205';
+import {mountBoardNavigationSections} from './board-navigation-sections.js?v=cp-crm-board-nav-02a-20261205';
+import {startDarkAdapter} from './dark-adapter.js?v=cp-dash-dark-01-20261205';
 const app = document.getElementById('app');
 const THEME_KEY = 'apsyntra.monday-ui-theme';
 const allowedThemes = new Set(['dark', 'light']);
@@ -12,6 +15,8 @@ try {
   if (allowedThemes.has(stored)) theme = stored;
 } catch { /* Private-mode storage may be unavailable. */ }
 document.documentElement.dataset.apsMondayTheme = theme;
+// CP-CRM-DARK-X-01: complete dark mode for screens whose styles hard-code light colours.
+startDarkAdapter(document, {cssHref: new URL('./dark-adapter.css?v=cp-dash-dark-01-20261205', import.meta.url).href});
 
 const glyph = (path) => '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
 const icons = {
@@ -26,7 +31,7 @@ const icons = {
 };
 const links = [
   {href:'#/overview', label:'Workspace', icon:'grid'},
-  {href:'#/boards', label:'My boards', icon:'boards'},
+  {href:'#/boards', label:'Boards', icon:'boards'},
   {href:'#/time-tracker', label:'TimeTracker', icon:'clock'},
   {href:'#/settings', label:'Settings', icon:'settings'}
 ];
@@ -47,8 +52,14 @@ drawer.hidden = true;
 drawer.setAttribute('role', 'dialog');
 drawer.setAttribute('aria-modal', 'true');
 drawer.setAttribute('aria-labelledby', 'aps-monday-notifications-title');
-drawer.innerHTML = '<header class="aps-monday-drawer-head"><h2 id="aps-monday-notifications-title">Notifications</h2>' +
+// CP-SHELL-05: header, search and tabs in the current APSYNTRA style. The search
+// filters only items that are really in the drawer (TimeTracker approvals today).
+drawer.innerHTML = '<header class="aps-monday-drawer-head"><div class="aps-notify-head-copy"><h2 id="aps-monday-notifications-title">Notifications</h2>' +
+  '<p>Approvals and alerts that need your attention.</p></div>' +
   '<button type="button" class="aps-monday-close" data-aps-monday-close aria-label="Close notifications">×</button></header>' +
+  '<div class="aps-notify-search" role="search"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>' +
+  '<input type="search" id="aps-notify-search" name="aps-notify-search" data-aps-notify-search data-aps-search-native placeholder="Search notifications…" aria-label="Search notifications" autocomplete="off"/></div>' +
+  '<p class="aps-notify-search-empty" data-aps-notify-search-empty role="status" hidden>No notifications match this search.</p>' +
   '<div class="aps-monday-notification-tabs" role="tablist" aria-label="Notification filters">' +
   '<button type="button" role="tab" data-aps-monday-filter="all" aria-selected="true">All</button>' +
   '<button type="button" role="tab" data-aps-monday-filter="mentioned" aria-selected="false">Mentioned</button>' +
@@ -100,9 +111,9 @@ function mountShell() {
     tools.className = 'aps-monday-top-tools';
     tools.innerHTML = '<button type="button" class="aps-monday-top-icon" data-aps-monday-activity title="Board activity history" aria-label="Board activity history">' +
       icons.history + '</button>' +
-      '<button type="button" class="aps-monday-top-icon" data-aps-monday-notifications aria-haspopup="dialog" aria-controls="aps-monday-notifications" aria-expanded="false" title="Notifications (UI preview)">' +
-      icons.bell + '</button>' +
-      '<button type="button" class="aps-monday-top-icon" data-aps-monday-theme-toggle title="Change appearance" aria-pressed="true"></button>';
+      '<button type="button" class="aps-monday-top-icon" data-aps-monday-notifications aria-haspopup="dialog" aria-controls="aps-monday-notifications" aria-expanded="false" title="Notifications">' +
+      icons.bell + '</button>';
+    // Theme is changed from the account menu (avatar); no separate top-bar toggle.
     const avatar = actions.querySelector('.top-avatar');
     if (avatar) actions.insertBefore(tools, avatar);
     else actions.append(tools);
@@ -161,6 +172,27 @@ document.addEventListener('click', (event) => {
   }
 });
 overlay.addEventListener('click', () => closeNotifications());
+function filterNotifications() {
+  const input = drawer.querySelector('[data-aps-notify-search]');
+  const query = (input?.value || '').trim().toLowerCase();
+  let shown = 0, total = 0;
+  for (const item of drawer.querySelectorAll('.aps-monday-notification-body li[data-notify-text]')) {
+    total++;
+    const match = !query || item.dataset.notifyText.includes(query);
+    item.hidden = !match;
+    if (match) shown++;
+  }
+  for (const group of drawer.querySelectorAll('.aps-monday-notification-body .tt-notify-group')) {
+    group.hidden = !group.querySelector('li[data-notify-text]:not([hidden])');
+  }
+  const empty = drawer.querySelector('[data-aps-notify-search-empty]');
+  if (empty) empty.hidden = !(query && total && !shown);
+}
+drawer.addEventListener('input', (event) => {
+  if (event.target.matches?.('[data-aps-notify-search]')) filterNotifications();
+});
+// The approvals list is replaced when it refreshes; keep the active search applied.
+new MutationObserver(filterNotifications).observe(drawer.querySelector('.aps-monday-notification-body'), {childList: true});
 document.addEventListener('keydown', (event) => {
   if (drawer.hidden) return;
   if (event.key === 'Escape') {event.preventDefault();closeNotifications();return;}
@@ -185,30 +217,6 @@ if (app) {
 (() => {
   const host = document.getElementById('app');
   let lastSidebar = null;
-  let keyword = '';
-
-  function filterBoards(sidebar) {
-    const list = sidebar.querySelector('.sidebar-recent-list');
-    if (!list) return;
-
-    let count = 0;
-    const term = keyword.trim().toLocaleLowerCase();
-
-    for (const link of list.querySelectorAll('.sidebar-recent-link')) {
-      const match = link.textContent.toLocaleLowerCase().includes(term);
-      link.hidden = !match;
-      if (match) count++;
-    }
-
-    let empty = list.querySelector('[data-board-filter-empty]');
-    if (!empty) {
-      empty = document.createElement('div');
-      empty.dataset.boardFilterEmpty = '';
-      empty.textContent = 'No matching boards';
-      list.append(empty);
-    }
-    empty.hidden = !term || count > 0;
-  }
 
   function mount() {
     const sidebar = host?.querySelector('.aps-sidebar');
@@ -220,40 +228,9 @@ if (app) {
       '.sidebar-search-slot, .aps-inline-board-search, [data-global-search-open]'
     ).forEach(el => el.remove());
 
-    // Native search field above Current workspace
-    const switcher = sidebar.querySelector('.workspace-switcher');
-    if (switcher) {
-      const slot = document.createElement('div');
-      slot.className = 'aps-board-search-v3';
-      slot.innerHTML =
-        '<label class="aps-board-search-field">' +
-        '<svg viewBox="0 0 24 24" width="17" height="17" ' +
-        'fill="none" stroke="currentColor" stroke-width="2" ' +
-        'aria-hidden="true"><circle cx="11" cy="11" r="7"/>' +
-        '<path d="m16 16 5 5"/></svg>' +
-        '<input type="search" id="aps-sidebar-board-search" placeholder="Search boards..." ' +
-        'aria-label="Search boards in sidebar" data-aps-search-native="true" autocomplete="off">' +
-        '</label>';
-
-      switcher.before(slot);
-
-      const input = slot.querySelector('input');
-      input.value = keyword;
-      input.addEventListener('input', () => {
-        keyword = input.value;
-        filterBoards(sidebar);
-      });
-
-      // Reuse APSYNTRA's existing new-board action
-      const add = document.createElement('button');
-      add.type = 'button';
-      add.className = 'aps-workspace-add-board';
-      add.dataset.action = 'new-board';
-      add.textContent = '+';
-      add.title = 'Create board in current workspace';
-      add.setAttribute('aria-label', add.title);
-      switcher.append(add);
-    }
+    // Sidebar search (apps + boards) and app ordering live in shell-navigation.js.
+    // Workspace/board creation from the sidebar is intentionally not offered.
+    sidebar.querySelector('.aps-workspace-add-board')?.remove();
 
     // The signed host owns navigation and capabilities. Rename only the
     // Overview label; never prune native applications or CRM Admin actions.
@@ -272,7 +249,6 @@ if (app) {
     const heading = sidebar.querySelector('.sidebar-recent-heading');
     if (heading?.firstChild) heading.firstChild.textContent = 'Boards';
 
-    filterBoards(sidebar);
   }
 
   // Global search owns Cmd/Ctrl+K. Sidebar filtering remains available by click.
@@ -286,3 +262,9 @@ if (app) {
   observer.observe(host, {childList: true, subtree: true});
   mount();
 })();
+
+/* CP-SHELL-01: sidebar app search + ordering, and the account menu. */
+mountSidebarTools(app);
+mountBoardNavigationSections(app);
+mountAccountMenu(app, {getTheme: () => theme, setTheme});
+mountDashboardSearch(app);

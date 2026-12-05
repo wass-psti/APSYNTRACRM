@@ -319,9 +319,6 @@ export function renderTimeTrackerOjtAdmin({admin=null,attendance=null,employees=
     '</div><button type="button" class="tt-ojt-add" data-action="tt-ojt-intern-add" data-ojt-user="'+
     esc(g.userId)+'"'+disabled+'>+ Add intern</button></article>';
   }).join('')+
-  '<div class="tt-ojt-admin-records"><h4>Recent intern attendance</h4>'+
-  '<div class="tt-ojt-attendance-list">'+(attendance?.records?.length?
-   attendance.records.map(x=>'<div class="tt-ojt-attendance-row"'+matchAttrs(x.name)+'><strong>'+esc(x.name)+'</strong><span>'+
-    esc(stamp(x.clockIn))+' <span aria-hidden="true">→</span> '+(x.clockOut?esc(stamp(x.clockOut)):'<strong class="tt-ojt-in-progress">In progress</strong>')+'</span></div>').join(''):
-   '<p>No OJT attendance records available.</p>')+'</div></div></section>';
+  // Intern attendance is reviewed in the Log page, not duplicated here.
+  '</section>';
 }

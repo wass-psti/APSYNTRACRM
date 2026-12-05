@@ -1,34 +1,49 @@
 import {mountEmployeeEvaluationApplication} from '../../employee-evaluation-application.js';
 import {WORK_MANAGEMENT_WORKSPACE_ID as workspace_id} from '../../workspace-identity.js';
-import {getStaffCriteria,getLeadershipCriteria} from '../../apps/EmployeeEvaluation/domain/criteria.js';
+import {getVersionedCriteria,NEXT_CATALOG_VERSION} from '../../apps/EmployeeEvaluation/domain/versioned-criteria-candidate.js';
 const evaluations=[];
 // Read-only test observation; never used by the application.
 window.fixtureEvaluationReadback=()=>structuredClone(evaluations);
 const actor={id:'a',name:'Fixture Admin',workspace_id,role:'admin',active:true,department:'engineering',employee_code:'SYN-001',email:'admin@example.invalid',revision:1};
 const staff={id:'b',name:'Fixture Finance',workspace_id,role:'employee',active:true,department:'finance',dda_department_id:'FIN',employee_code:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',email:'staff@example.invalid',revision:1,supervisor_id:actor.id};
-const rows=[actor,staff];let next=0;
+const rows=[actor,staff];
+const generalAdministration={id:'ga',name:'Fixture General Administration',workspace_id,role:'admin',active:true,
+ department:'General Administration',dda_department_id:'22697eee-835e-47be-ab93-85fcec6f5609',employee_code:'SYN-GA',
+ email:'ga@example.invalid',revision:1,supervisor_id:null};
+let next=0;
 const periodSettings={workspace_id,active_period:'FY2026',evaluation_window:'Closed',window_open_date:null,window_close_date:null,grace_period_days:3,revision:1};
 const linked=new Map([['p-admin','a'],['p-staff','b']]);
 const departments=[{id:'ENG',name:'Engineering',parentId:null,short:'ENG'},{id:'FIN',name:'Finance',parentId:null,short:'FIN'}];
 const people=[{personId:'p-admin',name:actor.name,email:actor.email,employeeCode:actor.employee_code,departmentId:'ENG',department:'Engineering'},
  {personId:'p-staff',name:staff.name,email:staff.email,employeeCode:staff.employee_code,departmentId:'FIN',department:'Finance'},
- {personId:'p-new',name:'Verified New Personnel',email:'verified@example.invalid',employeeCode:'VERIFIED-001',departmentId:'ENG',department:'Engineering'}];
+ {personId:'p-new',name:'Verified New Personnel',email:'verified@example.invalid',employeeCode:'VERIFIED-001',departmentId:'ENG',department:'Engineering'},
+ {personId:'p-bulk',name:'Verified Bulk Personnel',email:'bulk@example.invalid',employeeCode:'VERIFIED-BULK',departmentId:'FIN',department:'Finance'}];
 let ddaRevision=0;const receipts=new Map();
 const ddaSnapshot=()=>({workspaceId:workspace_id,revision:ddaRevision,directory:{departments,people:[],unassigned:[]},categories:[],records:[]});
 const auth={isSignedIn:true,userId:'fixture-auth'};
+const teamA={id:'10000000-0000-4000-8000-000000000001',name:'Fixture Project A'};
+const teamB={id:'10000000-0000-4000-8000-000000000002',name:'Fixture Project B'};
+const organization=employees=>window.fixtureOrganization?{organization:{contract:'cp-ee-organization-v1',workspaceId:workspace_id,actorId:auth.userId,
+ rows:employees.filter(row=>row.id==='a'||row.id==='b').map(row=>({employeeId:row.id,departmentName:row.id==='a'?'Engineering':'Finance and Accounting',teams:row.id==='a'?[teamA]:window.fixtureMoved?[teamB]:[teamA,teamB]}))}}:{};
+window.fixtureSnapshotReads=0;
 const api={async rpc(name,args){
+ if(name==='employee_evaluation_my_snapshot'||name==='employee_evaluation_management_snapshot')window.fixtureSnapshotReads++;
  if(window.fixtureFailure)throw Error('Fixture failure');
  const current=window.fixtureSupervisor?{...actor,role:'supervisor'}:actor;
  const report=window.fixtureNonstandard?{...staff,department:'QA ONLY'}:staff;
- if(name==='employee_evaluation_my_snapshot')return structuredClone({schemaVersion:2,employee:current,evaluations:[]});
- if(name==='employee_evaluation_management_snapshot')return structuredClone({schemaVersion:2,actor:current,employees:window.fixtureSupervisor?[current,report]:rows,evaluations:window.fixtureSupervisor?evaluations.filter(row=>row.employee_id===report.id):evaluations,settings:window.fixtureSettingsEnabled?periodSettings:{}});
+ const selectionRows=window.fixtureReferenceRoster?[actor,{...staff,supervisor_id:'fixture-supervisor'},
+ {id:'fixture-supervisor',name:'Fixture Supervisor',workspace_id,role:'supervisor',active:true,department:'finance',dda_department_id:'FIN',employee_code:'SYN-SUP',revision:1},
+ {id:'fixture-empty',name:'Fixture Empty Supervisor',workspace_id,role:'supervisor',active:true,department:'engineering',dda_department_id:'ENG',employee_code:'SYN-EMPTY',revision:1}]:rows;
+ const scopedRows=window.fixtureSupervisor?[current,report]:[...selectionRows,...(window.fixtureGeneralAdministration?[generalAdministration]:[])];
+ if(name==='employee_evaluation_my_snapshot')return structuredClone({schemaVersion:2,employee:current,evaluations:[],...organization([current])});
+ if(name==='employee_evaluation_management_snapshot')return structuredClone({schemaVersion:2,actor:current,employees:scopedRows,evaluations:window.fixtureSupervisor?evaluations.filter(row=>row.employee_id===report.id):evaluations,settings:window.fixtureSettingsEnabled?{...periodSettings,...(window.fixtureNewCatalog?{assessment_catalog_version:NEXT_CATALOG_VERSION}:{})}:{},...organization(scopedRows)});
  if(name==='employee_evaluation_save_v3'){
   const input=args.p_input,target=rows.find(row=>row.id===input.employeeId);
   let row=evaluations.find(row=>row.id===input.id);
   if(input.id&&(!row||row.revision!==input.revision))throw Error('EMPLOYEE_EVAL_REVISION_CONFLICT');
   if(!row){
-   if(evaluations.some(row=>row.employee_id===target.id&&row.period===input.period&&row.evaluator_id===current.id))throw Error('Duplicate evaluation');
-   row={id:'evaluation-'+(++next),workspace_id,employee_id:target.id,evaluator_id:current.id,period:input.period,framework_key:input.frameworkKey,criteria_version:input.criteriaVersion,scoring_model:'unweighted-v3',revision:0,created_at:new Date().toISOString(),criteria_snapshot:input.frameworkKey==='staff-v3'?getStaffCriteria(target.dda_department_id):getLeadershipCriteria(),employee_snapshot:{id:target.id,name:target.name,jobTitle:target.job_title},evaluator_snapshot:{id:current.id,name:current.name},department_snapshot:{id:target.dda_department_id,name:target.department}};
+   if(evaluations.some(row=>row.employee_id===target.id&&row.period===input.period&&(!window.fixtureNewCatalog||row.framework_key===input.frameworkKey)))throw Error('Duplicate evaluation');
+   row={id:'evaluation-'+(++next),workspace_id,employee_id:target.id,evaluator_id:current.id,period:input.period,framework_key:input.frameworkKey,criteria_version:input.criteriaVersion,scoring_model:'unweighted-v3',revision:0,created_at:new Date().toISOString(),criteria_snapshot:getVersionedCriteria(input.criteriaVersion,input.frameworkKey,target.dda_department_id),employee_snapshot:{id:target.id,name:target.name,jobTitle:target.job_title},evaluator_snapshot:{id:current.id,name:current.name},department_snapshot:{id:target.dda_department_id,name:target.department}};
    evaluations.push(row);
   }
   const values=Object.values(input.ratings);

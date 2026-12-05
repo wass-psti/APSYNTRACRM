@@ -1777,3 +1777,574 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .board-horizontal-rail{
 html[data-aps-monday-theme="dark"] #app .aps-board-shell .board-horizontal-rail::-webkit-scrollbar-thumb{
  background:#b1bbcc;
 }
+
+/* CP-TT-OT-INTERNS-NOTIFY-01: TimeTracker approvals in the header bell. */
+#app .topbar .aps-monday-top-icon[data-aps-monday-notifications] { position: relative; }
+#app .topbar .aps-monday-top-icon .tt-notify-badge {
+  position: absolute; top: -4px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 999px; background: #e2445c; color: #fff; font: 700 11px/18px Inter, system-ui, sans-serif;
+  text-align: center; box-shadow: 0 0 0 2px var(--aps-surface, #fff); pointer-events: none;
+}
+.aps-monday-notifications .tt-notify-summary { display: flex; gap: 8px; padding: 12px 16px 4px; flex-wrap: wrap; }
+.aps-monday-notifications .tt-notify-chip {
+  border: 1px solid #d0d4e4; background: #f5f6f8; color: #323338; border-radius: 999px;
+  padding: 6px 12px; font: 500 13px/1.2 Inter, system-ui, sans-serif; cursor: pointer;
+}
+.aps-monday-notifications .tt-notify-chip strong { color: #5b4bd5; margin-right: 2px; }
+.aps-monday-notifications .tt-notify-list { list-style: none; margin: 0; padding: 8px; display: grid; gap: 4px; }
+.aps-monday-notifications .tt-notify-item {
+  width: 100%; display: grid; grid-template-columns: 32px 1fr auto; gap: 10px; align-items: center;
+  text-align: left; border: 0; background: transparent; border-radius: 10px; padding: 10px; cursor: pointer; color: inherit;
+}
+.aps-monday-notifications .tt-notify-item:hover, .aps-monday-notifications .tt-notify-item:focus-visible { background: #f0eefe; outline: none; }
+.aps-monday-notifications .tt-notify-icon {
+  width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+  background: #ece9ff; color: #5b4bd5; font-size: 15px;
+}
+.aps-monday-notifications .tt-notify-leave .tt-notify-icon { background: #e3f6ee; color: #00855f; }
+.aps-monday-notifications .tt-notify-text { display: grid; gap: 2px; min-width: 0; }
+.aps-monday-notifications .tt-notify-text strong { font: 600 14px/1.3 Inter, system-ui, sans-serif; }
+.aps-monday-notifications .tt-notify-text span { font-size: 12px; color: #676879; }
+.aps-monday-notifications .tt-notify-item time { font-size: 12px; color: #676879; white-space: nowrap; }
+html[data-aps-monday-theme="dark"] .aps-monday-notifications .tt-notify-chip { background: #30324e; border-color: #4b4e69; color: #e4e6e9; }
+html[data-aps-monday-theme="dark"] .aps-monday-notifications .tt-notify-item:hover { background: #30324e; }
+html[data-aps-monday-theme="dark"] .aps-monday-notifications .tt-notify-text span,
+html[data-aps-monday-theme="dark"] .aps-monday-notifications .tt-notify-item time { color: #c3c6d4; }
+
+/* ======================================================================
+   CP-SHELL-01 — one shape for the top bar, sidebar app search + ordering,
+   and the account menu. Strong selectors outrank later theme layers.
+   ====================================================================== */
+html body #app .shell {
+  --shell-h: 36px; --shell-r: 10px; --shell-line: #e1e4ec; --shell-surface: #fff; --shell-ink: #2c2b3d;
+  --shell-muted: #676879; --shell-hover: #f3f2fb; --shell-accent: #5145c8; --shell-selected: #ecebfb; --shell-danger: #c0364c;
+}
+html[data-aps-monday-theme="dark"] body #app .shell {
+  --shell-line: #45464d; --shell-surface: #2b2c31; --shell-ink: #eceef2; --shell-muted: #b9bbc2;
+  --shell-hover: #36373d; --shell-accent: #a69cf5; --shell-selected: rgba(166,156,245,.18); --shell-danger: #f19aa8;
+}
+/* Every top-bar control: same height, radius, border and type. */
+html body #app .shell .topbar :is(.top-actions > .aps-global-search-trigger, .top-actions > .top-pill, .top-actions > .aps-sync, .top-actions > button, .ws01-topbar-launch, .aps-monday-top-tools > .aps-monday-top-icon) {
+  box-sizing: border-box; height: var(--shell-h); min-height: var(--shell-h); margin: 0; padding: 0 12px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  border: 1px solid var(--shell-line); border-radius: var(--shell-r); background: var(--shell-surface);
+  color: var(--shell-ink); font: inherit; font-size: 13px; font-weight: 600; line-height: 1; box-shadow: none; white-space: nowrap;
+}
+html body #app .shell .topbar :is(.top-actions > .aps-global-search-trigger, .top-actions > .aps-sync, .top-actions > button, .ws01-topbar-launch, .aps-monday-top-icon):hover {
+  background: var(--shell-hover); border-color: var(--shell-line); color: var(--shell-ink);
+}
+html body #app .shell .topbar .aps-monday-top-tools > .aps-monday-top-icon { width: var(--shell-h); min-width: var(--shell-h); padding: 0; }
+html body #app .shell .topbar .aps-monday-top-tools > .aps-monday-top-icon[hidden] { display: none; }
+html body #app .shell .topbar .aps-monday-top-tools { display: inline-flex; align-items: center; gap: 8px; }
+html body #app .shell .topbar .top-actions { gap: 8px; align-items: center; }
+html body #app .shell .topbar .aps-global-search-trigger { min-width: 132px; justify-content: flex-start; color: var(--shell-muted); }
+html body #app .shell .topbar .aps-global-search-trigger kbd { margin-left: auto; height: 20px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--shell-line); background: transparent; font-size: 11px; line-height: 18px; color: var(--shell-muted); }
+html body #app .shell .topbar .top-pill { color: var(--shell-muted); font-weight: 600; }
+html body #app .shell .topbar .aps-sync .aps-sync-caption { font-size: 13px; }
+/* Avatar: one circle, same height as the controls. */
+html body #app .shell .topbar .top-avatar { width: var(--shell-h); height: var(--shell-h); min-width: var(--shell-h); border-radius: 50%; cursor: pointer; position: relative; box-shadow: 0 0 0 1px var(--shell-line); }
+html body #app .shell .topbar .top-avatar[aria-expanded="true"] { box-shadow: 0 0 0 2px var(--shell-accent); }
+html body #app .shell .topbar .top-actions { position: relative; }
+
+/* Account menu */
+html body #app .shell .aps-account-menu {
+  position: absolute; top: calc(100% + 10px); right: 0; z-index: 1200; width: 300px; max-width: calc(100vw - 24px);
+  padding: 8px; border: 1px solid var(--shell-line); border-radius: 14px; background: var(--shell-surface); color: var(--shell-ink);
+  box-shadow: 0 18px 48px rgba(20,18,58,.18); font-size: 13px; text-align: left;
+}
+html body #app .shell .aps-account-head { display: flex; align-items: center; gap: 12px; padding: 10px 10px 12px; }
+html body #app .shell .aps-account-avatar { display: grid; place-items: center; width: 42px; height: 42px; flex: none; border-radius: 50%; overflow: hidden; background: var(--shell-selected); color: var(--shell-accent); font-weight: 700; font-size: 14px; }
+html body #app .shell .aps-account-avatar img { width: 100%; height: 100%; object-fit: cover; }
+html body #app .shell .aps-account-identity { display: grid; gap: 2px; min-width: 0; }
+html body #app .shell .aps-account-identity strong { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html body #app .shell .aps-account-identity span { color: var(--shell-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html body #app .shell .aps-account-workspace { display: flex; align-items: center; gap: 10px; margin: 0 2px 6px; padding: 9px 10px; border-radius: var(--shell-r); background: var(--shell-hover); color: var(--shell-muted); }
+html body #app .shell .aps-account-workspace span { display: grid; font-weight: 600; color: var(--shell-ink); }
+html body #app .shell .aps-account-workspace small { font-size: 11px; font-weight: 500; color: var(--shell-muted); }
+html body #app .shell .aps-account-section { padding: 6px 0; border-top: 1px solid var(--shell-line); }
+html body #app .shell .aps-account-label { margin: 4px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--shell-muted); }
+html body #app .shell .aps-account-menu :is(a, button)[data-account-item] {
+  box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; height: var(--shell-h); min-height: var(--shell-h); margin: 0;
+  padding: 0 10px; border: 1px solid transparent; border-radius: var(--shell-r); background: transparent; color: var(--shell-ink);
+  font: inherit; font-size: 13px; font-weight: 500; text-decoration: none; text-align: left; box-shadow: none; cursor: pointer;
+}
+html body #app .shell .aps-account-menu :is(a, button)[data-account-item]:is(:hover, :focus-visible) { background: var(--shell-hover); outline: none; }
+html body #app .shell .aps-account-menu :is(a, button)[data-account-item]:focus-visible { box-shadow: inset 0 0 0 2px var(--shell-accent); }
+html body #app .shell .aps-account-menu svg { flex: none; color: var(--shell-muted); }
+html body #app .shell .aps-account-theme { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; margin: 0 2px; border: 1px solid var(--shell-line); border-radius: var(--shell-r); }
+html body #app .shell .aps-account-theme button[data-account-item] { height: 30px; min-height: 30px; justify-content: center; border-radius: 7px; font-weight: 600; color: var(--shell-muted); }
+html body #app .shell .aps-account-theme button[aria-checked="true"] { background: var(--shell-selected); color: var(--shell-accent); }
+html body #app .shell .aps-account-theme button[aria-checked="true"] svg { color: var(--shell-accent); }
+html body #app .shell .aps-account-footer { padding-top: 6px; border-top: 1px solid var(--shell-line); }
+html body #app .shell .aps-account-menu .aps-account-logout[data-account-item] { color: var(--shell-danger); font-weight: 600; }
+html body #app .shell .aps-account-menu .aps-account-logout svg { color: var(--shell-danger); }
+
+/* Sidebar search (apps + boards) */
+html body #app .aps-sidebar .aps-sidebar-search.aps-board-search-v3 { margin: 11px 13px 8px; }
+/* The box is the label (earlier design: no magnifier); match the shell shape. */
+html body #app .aps-sidebar .aps-sidebar-search .aps-board-search-field { height: 38px; padding: 0 12px; border: 1px solid var(--shell-line); border-radius: var(--shell-r); background: var(--shell-surface); }
+html body #app .aps-sidebar .aps-sidebar-search .aps-board-search-field:focus-within { border-color: var(--shell-accent); box-shadow: 0 0 0 3px var(--shell-selected); }
+html body #app .aps-sidebar .aps-sidebar-search .aps-board-search-field input { font-size: 13px; }
+html body #app .aps-sidebar .aps-search-hidden { display: none !important; }
+html body #app .aps-sidebar .aps-sidebar-search-empty { margin: 6px 14px 10px; padding: 10px 12px; border: 1px dashed var(--shell-line); border-radius: var(--shell-r); color: var(--shell-muted); font-size: 12.5px; }
+html body #app .aps-sidebar .aps-sidebar-search-empty[hidden] { display: none; }
+html body #app .aps-sidebar .aps-workspace-add-board { display: none !important; }
+
+/* App ordering (CP-SHELL-03): drag the apps themselves; no button or panel. */
+html body #app .aps-sidebar .aps-app-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+html body #app .aps-sidebar .aps-app-order-reset { height: 22px; min-height: 22px; margin: 0; padding: 0 8px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--shell-accent); font: inherit; font-size: 11.5px; font-weight: 600; letter-spacing: 0; text-transform: none; box-shadow: none; cursor: pointer; }
+html body #app .aps-sidebar .aps-app-order-reset:is(:hover, :focus-visible) { background: var(--shell-hover); border-color: var(--shell-line); }
+html body #app .aps-sidebar .aps-app-order-reset[hidden] { display: none; }
+html body #app .aps-sidebar a.nav-link[data-app-draggable] { position: relative; -webkit-user-drag: none; user-select: none; }
+/* Grip hint on hover: two columns of dots at the right edge. */
+html body #app .aps-sidebar a.nav-link[data-app-draggable]::after {
+  content: ""; position: absolute; right: 8px; top: 50%; width: 8px; height: 14px; margin-top: -7px; opacity: 0; pointer-events: none;
+  background: radial-gradient(circle, var(--shell-muted) 1.2px, transparent 1.6px) 0 0 / 4px 4.67px; transition: opacity .15s;
+}
+html body #app .aps-sidebar a.nav-link[data-app-draggable]:hover::after { opacity: .7; }
+html body #app .aps-sidebar.aps-sidebar-searching a.nav-link[data-app-draggable]::after,
+html body #app .shell.sidebar-user-collapsed .aps-sidebar a.nav-link[data-app-draggable]::after { display: none; }
+html body #app .aps-sidebar.aps-app-drag-active, html body #app .aps-sidebar.aps-app-drag-active * { cursor: grabbing !important; }
+/* !important: existing sidebar link states force background/shadow with !important. */
+html body #app .aps-sidebar a.nav-link.aps-app-dragging { z-index: 2; background: var(--shell-surface) !important; box-shadow: 0 8px 24px rgba(20,18,58,.18), 0 0 0 1px var(--shell-accent) !important; border-radius: var(--shell-r); transform: scale(1.02); }
+html body #app .aps-sidebar a.nav-link.aps-app-dragging::after { opacity: .9; }
+html body #app .aps-sidebar .aps-app-order-live { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+html body #app .aps-sidebar { --shell-line: #e1e4ec; --shell-surface: #fff; --shell-ink: #2c2b3d; --shell-muted: #676879; --shell-hover: #f3f2fb; --shell-accent: #5145c8; --shell-selected: #ecebfb; }
+html[data-aps-monday-theme="dark"] body #app .aps-sidebar { --shell-line: #45464d; --shell-surface: #2b2c31; --shell-ink: #eceef2; --shell-muted: #b9bbc2; --shell-hover: #36373d; --shell-accent: #a69cf5; --shell-selected: rgba(166,156,245,.18); }
+/* Collapsed (icon-only) sidebar: no search box or reorder control. */
+html body #app .shell.sidebar-user-collapsed .aps-sidebar :is(.aps-sidebar-search, .aps-app-order-reset) { display: none; }
+@media (max-width: 810px) {
+  html body #app .shell .topbar .aps-global-search-trigger { min-width: var(--shell-h); width: var(--shell-h); padding: 0; justify-content: center; }
+  html body #app .shell .aps-account-menu { position: fixed; top: 60px; right: 12px; }
+}
+/* CP-SHELL-02: the account menu renders in the top layer (popover) so page
+   content can never paint over it; position comes from the avatar's box. */
+html body #app .shell .aps-account-menu[popover] { position: fixed; inset: auto; top: 62px; right: 14px; left: auto; bottom: auto; margin: 0; overflow: visible; z-index: auto; }
+html body #app .shell .aps-account-menu[popover]::backdrop { background: transparent; }
+@media (max-width: 810px) { html body #app .shell .aps-account-menu[popover] { right: 10px; } }
+
+/* ======================================================================
+   CP-SHELL-05 — compact sidebar (Monday-style workspace selector).
+   One 38px row replaces the large workspace card, and navigation rows are
+   36px on desktop so more applications and boards fit before scrolling.
+   Touch layouts keep their larger targets (rules below are desktop-only).
+   ====================================================================== */
+html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .aps-sidebar-search.aps-board-search-v3 { margin: 8px 12px 6px; }
+html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .aps-sidebar-search .aps-board-search-field { height: 36px; }
+html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .workspace-switcher {
+  margin: 0 12px 6px; padding: 0; border: 0; border-radius: var(--shell-r);
+  background: transparent; box-shadow: none; min-height: 0; display: block;
+}
+html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .workspace-switcher::after { content: none; }
+html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .workspace-switcher .ws01-switcher-button {
+  box-sizing: border-box; display: flex; align-items: center; gap: 9px; width: 100%;
+  height: 38px; min-height: 38px; margin: 0; padding: 0 10px 0 7px;
+  border: 1px solid var(--shell-line); border-radius: var(--shell-r);
+  background: var(--shell-surface); color: var(--shell-ink); box-shadow: none;
+  text-align: left; cursor: pointer;
+}
+html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .workspace-switcher .ws01-switcher-button:hover {
+  border-color: color-mix(in srgb, var(--shell-accent) 35%, var(--shell-line)); background: var(--shell-hover);
+}
+html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .workspace-switcher .ws01-switcher-button:focus-visible {
+  outline: 2px solid var(--shell-accent); outline-offset: 2px;
+}
+html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .workspace-switcher .workspace-icon {
+  width: 24px; height: 24px; flex: none; border-radius: 6px; box-shadow: none;
+  background: var(--shell-accent); color: #fff; font-size: 12px; font-weight: 700; line-height: 1;
+}
+html[data-aps-monday-theme="dark"] body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .workspace-switcher .workspace-icon { color: #1f1b3d; }
+html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .workspace-switcher .sidebar-workspace-copy { flex: 1 1 auto; min-width: 0; }
+html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .workspace-switcher .workspace-name {
+  display: block; max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--shell-ink); font-size: 13.5px; font-weight: 600; line-height: 1.2;
+}
+/* "Connected workspace" stays available to screen readers only. */
+html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .workspace-switcher .workspace-sub {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .workspace-switcher .ws01-chevron {
+  display: grid; place-items: center; flex: none; width: 16px; height: 16px; margin: -4px 0 0;
+  color: var(--shell-muted); font-size: 15px; line-height: 1;
+}
+html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .ws01-context-relation { display: none; }
+@media (min-width: 811px) and (pointer: fine) {
+  html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .nav-link { min-height: 34px; padding: 4px 12px; }
+  html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .side-section { margin: 8px 12px 2px; }
+  html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .sidebar-nav-section:not(:first-child) { padding-top: 10px; }
+  html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .sidebar-nav-section:first-child { margin-top: 4px; }
+  html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .sidebar-recent-heading { margin-top: 12px; }
+  html body #app#app .shell:not(.sidebar-user-collapsed) .aps-sidebar .sidebar-nav-scroll { padding-top: 2px; }
+}
+/* Collapsed rail: only the workspace initial remains. */
+html body #app#app .shell.sidebar-user-collapsed .aps-sidebar .workspace-switcher .ws01-switcher-button {
+  justify-content: center; padding: 0; width: 38px; margin-inline: auto;
+}
+html body #app#app .shell.sidebar-user-collapsed .aps-sidebar .workspace-switcher :is(.sidebar-workspace-copy, .ws01-chevron) { display: none; }
+
+/* ======================================================================
+   CP-SHELL-05 — notifications drawer in the current APSYNTRA style:
+   Montserrat title, shell-shaped close/search controls, purple tabs and an
+   inbox list grouped by day. Colour indicates the request type
+   (amber = overtime, teal = leave) and a purple dot marks "needs review".
+   ====================================================================== */
+html body .aps-monday-notifications {
+  --nt-ink: #191e3b; --nt-muted: #606a7e; --nt-line: #e2e5ee; --nt-surface: #fff; --nt-page: #f7f7fb;
+  --nt-hover: #f3f1fb; --nt-accent: #4c37c8; --nt-selected: #eae5fa; --nt-title: #2b2170;
+  --nt-ot: #a86a12; --nt-ot-bg: #fdf1db; --nt-leave: #0e7f62; --nt-leave-bg: #dff4ec;
+  width: min(560px, 100vw); background: var(--nt-page); color: var(--nt-ink);
+  border-left: 1px solid var(--nt-line); box-shadow: -18px 0 48px #1d1b4b2e; font-size: 13.5px;
+}
+html[data-aps-monday-theme="dark"] body .aps-monday-notifications {
+  --nt-ink: #eeeefc; --nt-muted: #a8afcd; --nt-line: #2d3154; --nt-surface: #171a31; --nt-page: #12142a;
+  --nt-hover: #22264a; --nt-accent: #a99bff; --nt-selected: #2d2950; --nt-title: #d7d0ff;
+  --nt-ot: #f1bd5c; --nt-ot-bg: #3d2f14; --nt-leave: #4fd1a1; --nt-leave-bg: #173a2f;
+  background: var(--nt-page); color: var(--nt-ink); border-color: var(--nt-line);
+}
+html body .aps-monday-drawer-backdrop { background: #14123a59; backdrop-filter: blur(2px); }
+html body .aps-monday-notifications .aps-monday-drawer-head {
+  align-items: flex-start; padding: 24px 24px 14px; background: var(--nt-surface); border-bottom: 1px solid var(--nt-line);
+}
+html body .aps-monday-notifications .aps-notify-head-copy { display: grid; gap: 4px; min-width: 0; }
+html body .aps-monday-notifications .aps-monday-drawer-head h2 {
+  margin: 0; color: var(--nt-title); font-family: var(--aps-font-heading) !important;
+  font-size: 24px; font-weight: 600; letter-spacing: -.01em;
+}
+html body .aps-monday-notifications .aps-notify-head-copy p { margin: 0; color: var(--nt-muted); font-size: 13px; }
+html body .aps-monday-notifications .aps-monday-close {
+  display: grid; place-items: center; flex: none; width: 36px; height: 36px;
+  border: 1px solid var(--nt-line); border-radius: 10px; background: var(--nt-surface);
+  color: var(--nt-muted); font-size: 22px;
+}
+html body .aps-monday-notifications .aps-monday-close:hover { background: var(--nt-hover); color: var(--nt-ink); }
+html body .aps-monday-notifications .aps-notify-search {
+  position: relative; display: flex; align-items: center; margin: 0; padding: 12px 24px;
+  background: var(--nt-surface); color: var(--nt-muted);
+}
+html body .aps-monday-notifications .aps-notify-search svg { position: absolute; left: 38px; pointer-events: none; }
+html body .aps-monday-notifications .aps-notify-search input {
+  box-sizing: border-box; width: 100%; height: 40px; margin: 0; padding: 0 14px 0 40px;
+  border: 1px solid var(--nt-line); border-radius: 10px; background: var(--nt-surface);
+  color: var(--nt-ink); font: inherit; font-size: 13.5px; box-shadow: none; outline: none;
+}
+html body .aps-monday-notifications .aps-notify-search input::placeholder { color: var(--nt-muted); opacity: 1; }
+html body .aps-monday-notifications .aps-notify-search input:focus { border-color: var(--nt-accent); box-shadow: 0 0 0 3px var(--nt-selected); }
+html body .aps-monday-notifications .aps-notify-search-empty { margin: 18px 24px 0; color: var(--nt-muted); text-align: center; }
+html body .aps-monday-notifications .aps-notify-search-empty[hidden] { display: none; }
+html body .aps-monday-notifications .aps-monday-notification-tabs {
+  gap: 4px; margin: 0; padding: 0 20px; background: var(--nt-surface); border-bottom: 1px solid var(--nt-line);
+}
+html body .aps-monday-notifications .aps-monday-notification-tabs[hidden] { display: none; }
+html body .aps-monday-notifications .aps-monday-notification-tabs button {
+  padding: 10px 12px 11px; color: var(--nt-muted); font-size: 13.5px; font-weight: 600;
+  border-bottom: 2px solid transparent; border-radius: 8px 8px 0 0;
+}
+html body .aps-monday-notifications .aps-monday-notification-tabs button:hover { color: var(--nt-ink); background: var(--nt-hover); }
+html body .aps-monday-notifications .aps-monday-notification-tabs button[aria-selected="true"] {
+  color: var(--nt-accent); border-bottom-color: var(--nt-accent); background: var(--nt-selected);
+}
+html body .aps-monday-notifications :is(.aps-monday-notification-tabs button, .aps-monday-close, .tt-notify-item, .tt-notify-chip):focus-visible {
+  outline: 2px solid var(--nt-accent); outline-offset: 2px;
+}
+html body .aps-monday-notifications .aps-monday-notification-body { padding: 8px 16px 24px; }
+html body .aps-monday-notifications .aps-monday-notification-empty > span { background: var(--nt-selected); color: var(--nt-accent); }
+html body .aps-monday-notifications .aps-monday-notification-empty h3 { color: var(--nt-ink); font-family: var(--aps-font-heading) !important; font-weight: 600; }
+html body .aps-monday-notifications .aps-monday-notification-empty p { color: var(--nt-muted); }
+html body .aps-monday-notifications .tt-notify-summary { padding: 10px 8px 2px; }
+html body .aps-monday-notifications .tt-notify-chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px;
+  border: 1px solid var(--nt-line); border-radius: 999px; background: var(--nt-surface);
+  color: var(--nt-ink); font: inherit; font-size: 13px; font-weight: 500;
+}
+html body .aps-monday-notifications .tt-notify-chip strong { color: var(--nt-accent); }
+html body .aps-monday-notifications .tt-notify-chip:hover { background: var(--nt-hover); }
+html body .aps-monday-notifications .tt-notify-group-title {
+  margin: 18px 8px 8px; color: var(--nt-ink); font-family: var(--aps-font-heading) !important;
+  font-size: 14px; font-weight: 600;
+}
+html body .aps-monday-notifications .tt-notify-group[hidden] { display: none; }
+html body .aps-monday-notifications .tt-notify-list { padding: 0; gap: 6px; }
+html body .aps-monday-notifications .tt-notify-list li[hidden] { display: none; }
+html body .aps-monday-notifications .tt-notify-item {
+  grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 12px 14px;
+  border: 1px solid var(--nt-line); border-radius: 12px; background: var(--nt-surface); color: var(--nt-ink);
+}
+html body .aps-monday-notifications .tt-notify-item:hover { background: var(--nt-hover); border-color: color-mix(in srgb, var(--nt-accent) 30%, var(--nt-line)); }
+html body .aps-monday-notifications .tt-notify-avatar {
+  position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  background: var(--nt-ot-bg); color: var(--nt-ot); font-size: 13.5px; font-weight: 700; letter-spacing: .02em;
+}
+html body .aps-monday-notifications .tt-notify-leave .tt-notify-avatar { background: var(--nt-leave-bg); color: var(--nt-leave); }
+html body .aps-monday-notifications .tt-notify-avatar .tt-notify-icon {
+  position: absolute; right: -3px; bottom: -3px; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--nt-ot); color: #fff; font-size: 10px; box-shadow: 0 0 0 2px var(--nt-surface);
+}
+html body .aps-monday-notifications .tt-notify-leave .tt-notify-avatar .tt-notify-icon { background: var(--nt-leave); }
+html[data-aps-monday-theme="dark"] body .aps-monday-notifications .tt-notify-avatar .tt-notify-icon { color: #12142a; }
+html body .aps-monday-notifications .tt-notify-text { gap: 3px; }
+html body .aps-monday-notifications .tt-notify-text strong { color: var(--nt-ink); font-size: 14px; font-weight: 600; }
+html body .aps-monday-notifications .tt-notify-text > span { color: var(--nt-muted); font-size: 13px; }
+html body .aps-monday-notifications .tt-notify-text .tt-notify-source { margin-top: 2px; color: var(--nt-accent); font-size: 12px; font-weight: 600; }
+html body .aps-monday-notifications .tt-notify-meta { display: grid; justify-items: end; gap: 8px; }
+html body .aps-monday-notifications .tt-notify-meta time { color: var(--nt-muted); font-size: 12px; white-space: nowrap; }
+html body .aps-monday-notifications .tt-notify-pending { width: 9px; height: 9px; border-radius: 50%; background: var(--nt-accent); }
+@media (max-width: 560px) {
+  html body .aps-monday-notifications .aps-monday-drawer-head { padding: 18px 16px 12px; }
+  html body .aps-monday-notifications .aps-notify-search { padding: 10px 16px; }
+  html body .aps-monday-notifications .aps-notify-search svg { left: 30px; }
+  html body .aps-monday-notifications .aps-monday-notification-tabs { padding: 0 12px; }
+  html body .aps-monday-notifications .aps-monday-notification-body { padding-inline: 10px; }
+}
+
+/* CP-CRM-BOARD-NAV-01A — customizable board sections. */
+#app .aps-sidebar .board-nav-toolbar{
+ display:flex;align-items:center;justify-content:space-between;gap:7px;
+ padding:4px 12px 8px;color:#8792aa;font-size:9px;font-weight:760;
+ letter-spacing:.35px
+}
+#app .aps-sidebar .board-nav-toolbar>button,
+#app .aps-sidebar .board-nav-create-form button,
+#app .aps-sidebar .board-nav-rename-form button{
+ display:inline-flex;align-items:center;justify-content:center;gap:5px;
+ min-height:29px;padding:5px 8px;border:1px solid #dfe4f2;
+ border-radius:8px;background:#fff;color:#555fc8;
+ font:inherit;font-size:10px;font-weight:760;cursor:pointer
+}
+#app .aps-sidebar .board-nav-toolbar>button:hover,
+#app .aps-sidebar .board-nav-create-form button:hover,
+#app .aps-sidebar .board-nav-rename-form button:hover{
+ background:#f0f2ff;border-color:#c8cef4
+}
+#app .aps-sidebar .board-nav-toolbar button:focus-visible,
+#app .aps-sidebar .board-nav-group button:focus-visible,
+#app .aps-sidebar .board-nav-group summary:focus-visible,
+#app .aps-sidebar .board-nav-create-form input:focus-visible,
+#app .aps-sidebar .board-nav-rename-form input:focus-visible{
+ outline:2px solid #5864df;outline-offset:2px
+}
+#app .aps-sidebar .board-nav-icon{display:block;flex:none}
+#app .aps-sidebar .board-nav-create-form,
+#app .aps-sidebar .board-nav-rename-form{
+ display:flex;align-items:center;gap:5px;padding:5px 12px 8px
+}
+#app .aps-sidebar .board-nav-create-form[hidden],
+#app .aps-sidebar .board-nav-rename-form[hidden]{display:none}
+#app .aps-sidebar .board-nav-create-form input,
+#app .aps-sidebar .board-nav-rename-form input{
+ box-sizing:border-box;min-width:0;flex:1;width:100%;
+ min-height:31px;padding:6px 8px;border:1px solid #d9dfef;
+ border-radius:8px;background:#fff;color:#27334c;font:inherit;font-size:11px
+}
+#app .aps-sidebar .board-nav-groups{display:grid;gap:5px;min-width:0}
+#app .aps-sidebar .board-nav-group{
+ min-width:0;border-left:2px solid var(--board-nav-section-color,transparent);
+ border-radius:0 8px 8px 0;padding-left:3px
+}
+#app .aps-sidebar .board-nav-group[hidden]{display:none}
+#app .aps-sidebar .board-nav-group-heading{
+ display:flex;align-items:center;gap:3px;min-width:0;padding:1px 7px 1px 2px
+}
+#app .aps-sidebar .board-nav-group-title,
+#app .aps-sidebar .board-nav-section-name{
+ min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+ color:#7a86a0;font-size:9px;font-weight:820;letter-spacing:.9px;
+ text-transform:uppercase
+}
+#app .aps-sidebar .board-nav-drag-handle{
+ display:grid;place-items:center;flex:none;width:23px;height:29px;
+ padding:0;border:0;border-radius:6px;background:transparent;
+ color:#9aa5bb;cursor:grab;touch-action:none
+}
+#app .aps-sidebar .board-nav-drag-handle:hover,
+#app .aps-sidebar .board-nav-drag-handle-active{
+ background:#eef0ff;color:#555ed0
+}
+#app .aps-sidebar .board-nav-drag-handle:active{cursor:grabbing}
+#app .aps-sidebar .board-nav-collapse{
+ display:flex;align-items:center;gap:6px;min-width:0;flex:1;
+ min-height:30px;padding:3px 5px;border:0;border-radius:7px;
+ background:transparent;color:#66738e;text-align:left;cursor:pointer
+}
+#app .aps-sidebar .board-nav-collapse:hover{background:#f0f2ff;color:#4d58c3}
+#app .aps-sidebar .board-nav-section-color{
+ width:8px;height:8px;flex:none;border-radius:3px;
+ background:var(--board-nav-section-color,#7772E8)
+}
+#app .aps-sidebar .board-nav-count{
+ display:grid;place-items:center;flex:none;min-width:18px;height:18px;
+ padding:0 4px;border-radius:6px;background:#eef0f8;
+ color:#8490a8;font-size:9px;font-weight:780
+}
+#app .aps-sidebar .board-nav-collapse>.board-nav-icon{transition:transform .15s}
+#app .aps-sidebar .board-nav-group[data-collapsed="false"] .board-nav-collapse>.board-nav-icon{
+ transform:rotate(90deg)
+}
+#app .aps-sidebar .board-nav-section-menu{position:relative;flex:none}
+#app .aps-sidebar .board-nav-section-menu>summary,
+#app .aps-sidebar .board-nav-move-menu>summary{
+ display:grid;place-items:center;list-style:none;
+ width:27px;height:29px;border-radius:7px;
+ color:#8995ac;cursor:pointer
+}
+#app .aps-sidebar .board-nav-section-menu>summary::-webkit-details-marker,
+#app .aps-sidebar .board-nav-move-menu>summary::-webkit-details-marker{display:none}
+#app .aps-sidebar .board-nav-section-menu>summary:hover,
+#app .aps-sidebar .board-nav-move-menu>summary:hover{
+ background:#eff1ff;color:#525dcc
+}
+#app .aps-sidebar .board-nav-section-menu-items{
+ position:absolute;right:0;top:calc(100% + 3px);z-index:12;
+ display:grid;gap:3px;min-width:145px;padding:6px;
+ border:1px solid #e1e5f1;border-radius:10px;background:#fff;
+ box-shadow:0 10px 28px #1e2a4a24
+}
+#app .aps-sidebar .board-nav-section-menu-items button,
+#app .aps-sidebar .board-nav-color-label{
+ display:flex;align-items:center;gap:8px;width:100%;
+ min-height:30px;padding:5px 7px;border:0;border-radius:7px;
+ background:transparent;color:#53617c;font:inherit;font-size:10px;
+ text-align:left;cursor:pointer
+}
+#app .aps-sidebar .board-nav-section-menu-items button:hover,
+#app .aps-sidebar .board-nav-color-label:hover{background:#f1f3fc}
+#app .aps-sidebar .board-nav-section-menu-items .board-nav-delete{color:#b64b62}
+#app .aps-sidebar .board-nav-color-label{justify-content:space-between}
+#app .aps-sidebar .board-nav-color-label input{
+ width:28px;height:22px;padding:0;border:0;background:transparent;cursor:pointer
+}
+#app .aps-sidebar .board-nav-items{display:grid;gap:2px;min-width:0}
+#app .aps-sidebar .board-nav-items[hidden]{display:none}
+#app .aps-sidebar .board-nav-item-row{
+ display:flex;align-items:center;gap:2px;min-width:0
+}
+#app .aps-sidebar .board-nav-item-row .sidebar-recent-link{
+ min-width:0;flex:1;min-height:38px
+}
+#app .aps-sidebar .board-nav-item-row .sidebar-recent-link:focus-visible{
+ outline-offset:1px
+}
+#app .aps-sidebar .board-nav-move-menu{position:relative;flex:none}
+#app .aps-sidebar .board-nav-move-options{
+ position:absolute;right:0;top:calc(100% + 3px);z-index:14;
+ display:grid;gap:2px;min-width:140px;max-height:220px;overflow:auto;
+ padding:6px;border:1px solid #e1e5f1;border-radius:10px;
+ background:#fff;box-shadow:0 10px 28px #1e2a4a24
+}
+#app .aps-sidebar .board-nav-move-options button{
+ min-height:30px;padding:5px 8px;border:0;border-radius:7px;
+ background:transparent;color:#53617c;font:inherit;font-size:10px;
+ text-align:left;cursor:pointer
+}
+#app .aps-sidebar .board-nav-move-options button:hover{background:#f0f2ff}
+#app .aps-sidebar .board-nav-move-options button:disabled{
+ color:#9ca5b7;cursor:default;background:#f6f7fb
+}
+#app .aps-sidebar .board-nav-status{
+ min-height:0;margin:4px 13px 0;color:#8a95aa;font-size:9px;line-height:1.4
+}
+#app .aps-sidebar .board-nav-status:empty{display:none}
+#app .aps-sidebar .board-nav-dragging{
+ opacity:.58;outline:1px dashed #6872dd;outline-offset:2px
+}
+#app .aps-sidebar .board-nav-item-row .aps-search-hidden{display:none}
+@media(min-width:811px){
+ #app .shell.sidebar-user-collapsed .aps-sidebar .board-nav-toolbar,
+ #app .shell.sidebar-user-collapsed .aps-sidebar .board-nav-group-heading,
+ #app .shell.sidebar-user-collapsed .aps-sidebar .board-nav-move-menu,
+ #app .shell.sidebar-user-collapsed .aps-sidebar .board-nav-status{display:none}
+ #app .shell.sidebar-user-collapsed .aps-sidebar .board-nav-item-row .sidebar-recent-link{
+  justify-content:center;padding:6px;gap:0
+ }
+ #app .shell.sidebar-user-collapsed .aps-sidebar .board-nav-item-row .nav-label{display:none}
+ #app .shell.sidebar-user-collapsed .aps-sidebar .board-nav-item-row .board-nav-board-handle{display:none}
+}
+@media(max-width:810px){
+ #app .aps-sidebar .board-nav-toolbar,
+ #app .aps-sidebar .board-nav-group-heading,
+ #app .aps-sidebar .board-nav-move-menu,
+ #app .aps-sidebar .board-nav-status{display:none}
+ #app .aps-sidebar .board-nav-item-row .sidebar-recent-link{
+  justify-content:center;padding:6px;gap:0;min-height:43px
+ }
+ #app .aps-sidebar .board-nav-item-row .nav-label{display:none}
+ #app .aps-sidebar .board-nav-item-row .board-nav-board-handle{display:none}
+ #app .shell.sidebar-mobile-open .aps-sidebar .board-nav-toolbar,
+ #app .shell.sidebar-mobile-open .aps-sidebar .board-nav-group-heading,
+ #app .shell.sidebar-mobile-open .aps-sidebar .board-nav-move-menu{display:flex}
+ #app .shell.sidebar-mobile-open .aps-sidebar .board-nav-toolbar{display:flex}
+ #app .shell.sidebar-mobile-open .aps-sidebar .board-nav-group-heading{display:flex}
+ #app .shell.sidebar-mobile-open .aps-sidebar .board-nav-status{display:block}
+ #app .shell.sidebar-mobile-open .aps-sidebar .board-nav-item-row .sidebar-recent-link{
+  justify-content:flex-start;padding:5px 10px;min-height:39px;gap:10px
+ }
+ #app .shell.sidebar-mobile-open .aps-sidebar .board-nav-item-row .nav-label{display:block}
+ #app .shell.sidebar-mobile-open .aps-sidebar .board-nav-item-row .board-nav-board-handle{display:grid}
+}
+@media(prefers-reduced-motion:reduce){
+ #app .aps-sidebar .board-nav-collapse>.board-nav-icon{transition:none}
+}
+@media(prefers-contrast:more){
+ #app .aps-sidebar .board-nav-group{border-left-width:3px}
+ #app .aps-sidebar .board-nav-group-title,
+ #app .aps-sidebar .board-nav-section-name{color:#3d4a65}
+}
+
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-toolbar,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-group-title,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-section-name,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-status{
+ color:#aab6cc
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-toolbar>button,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-create-form button,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-rename-form button{
+ background:#29354d;border-color:#46536e;color:#c7ceff
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-create-form input,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-rename-form input{
+ background:#1b263a;border-color:#46536e;color:#edf1fa
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-collapse{
+ color:#c1cbe0
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-collapse:hover,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-drag-handle:hover,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-drag-handle-active,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-section-menu>summary:hover,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-move-menu>summary:hover{
+ background:#34415d;color:#d2d8ff
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-count{
+ background:#303d56;color:#c4cee2
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-drag-handle{
+ color:#9eacc5
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-section-menu-items,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-move-options{
+ background:#1e293b;border-color:#46536e;box-shadow:0 10px 28px #0008
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-section-menu-items button,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-color-label,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-move-options button{
+ color:#d5deed
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-section-menu-items button:hover,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-color-label:hover,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-move-options button:hover{
+ background:#34415d
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-section-menu-items .board-nav-delete{
+ color:#ff9eae
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-move-options button:disabled{
+ background:#29354a;color:#8795ad
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-toolbar button:focus-visible,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-group button:focus-visible,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-group summary:focus-visible,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-create-form input:focus-visible,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-rename-form input:focus-visible{
+ outline-color:#aab2ff
+}

@@ -164,6 +164,9 @@ const BOARD_READ_RPC=new Set([
  'timetracker_clock_snapshot',
  'timetracker_ot_snapshot','timetracker_attendance_capabilities',
  'timetracker_board_private_snapshot','timetracker_team_directory_snapshot',
+ // Organizational snapshot and canonical department projections are signed reads.
+ 'apsyntra_org_teams_snapshot','apsyntra_teams_snapshot',
+ 'timetracker_employee_department_directory_snapshot',
  'timetracker_gps_snapshot','timetracker_monitor_snapshot',
  // Existing read-only native application search and detail contracts.
  'tool_traceability_list_tools','tool_traceability_list_requests','tool_traceability_list_items',
@@ -224,6 +227,10 @@ const BOARD_MUTATION_RPC=new Set([
 // Domain writes outside the board data model must not flush unrelated board
 // snapshots or publish board mutation broadcasts.
 const DOMAIN_MUTATION_RPC=new Set([
+ 'apsyntra_org_teams_change',
+ // This catalog RPC lazily initializes the existing department catalog.
+ // It is VOLATILE in production and must not receive read retries/coalescing.
+ 'timetracker_department_catalog_snapshot',
  'material_request_hub_create_request','material_request_hub_update_request',
  'material_request_hub_approve_request','material_request_hub_reject_request',
  'material_request_hub_release_request','material_request_hub_add_update',
@@ -238,7 +245,7 @@ const NON_BOARD_DOMAIN_RPC=new Set([
  'fm1_record_priority_v1','fm1_request_hold_v1','fm1_validate_hold_v1',
  'fm1_end_hold_v1','fm1_assign_ticket_v1','fm1_add_conversation_v1',
  'fm1_notification_inbox_v1','fm1_notification_mark_read_v1',
- 'order_intake_legacy_change','order_intake_recipient_options',
+ 'order_intake_legacy_change','order_intake_legacy_update_details','order_intake_recipient_options',
  'order_intake_bind_recipient','order_intake_notification_read','order_intake_record_confirmation',
  'dda_snapshot_v1','dda_submit_v1',
  'employee_evaluation_link_personnel_v1','employee_evaluation_assign_department_v1','employee_evaluation_linked_lifecycle_v1',
@@ -430,7 +437,10 @@ export class DomainApi {
     requestKind:mutates?'mutation':knownRead?'read':(options.requestKind||'unknown'),
     preflightCacheEligible:knownRead,retryableRead:knownRead};
    const token=this.auth?.accessToken,userId=this.auth?.userId;
-   const shareRead=knownRead&&typeof token==='string'&&token.length>0&&!options.signal;
+   // Teams snapshots bracket compare-and-swap writes and must never join a
+   // pre-commit in-flight read. Other known read contracts retain coalescing.
+   const freshTeamsRead=name==='apsyntra_org_teams_snapshot'||name==='apsyntra_teams_snapshot';
+   const shareRead=knownRead&&!freshTeamsRead&&typeof token==='string'&&token.length>0&&!options.signal;
    const readKey=shareRead?JSON.stringify([userId,token,this.boardReadGeneration,name,
     stableRequestValue(args),options.readTimeoutMs??null,options.retryUnauthorized??true]):null;
    let request=readKey?this.readRequests.get(readKey):null;

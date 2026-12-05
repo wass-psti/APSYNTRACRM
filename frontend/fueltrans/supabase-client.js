@@ -60,13 +60,13 @@ async function request(url,{method='GET',token=null,body,extra={},timeout=15000,
  const isCurrent=()=>Boolean(context&&context.isCurrent()&&(!mountedContext||host===context));
  if(!isCurrent())throw Error('FuelTrans view is no longer active.');
  if(parsed.pathname.startsWith('/rest/')){
-  const workspace=body?.workspace_id||body?.p_workspace_id||parsed.searchParams.get('workspace_id')?.replace(/^eq\./,'');
+  const workspace=body?.workspace_id||body?.p_workspace_id||parsed.searchParams.get('workspace_id')?.replace(/^eq\./,'')||(/^\/rest\/v1\/rpc\/fueltrans_(station_|technician_analytics_|downtime_rates_)/.test(parsed.pathname)?parsed.searchParams.get('p_workspace_id'):undefined);
   if(workspace!==context.workspaceId)throw Error('FuelTrans workspace does not match the active board.');
   if(method!=='GET'&&!await fuelTransPermission(context,parsed.pathname.endsWith('/fueltrans_memberships')?'manage':'edit'))throw Error('Board editing permission is required.');
   if(!isCurrent())throw Error('FuelTrans access changed.');
  }
 const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),timeout);try{const r=await fetch(url,{method,signal:ctrl.signal,headers:{...headers(token,{'Content-Type':'application/json',...extra})},...(body!==undefined?{body:JSON.stringify(body)}:{})});let data=null;const ct=r.headers.get('content-type')||'';if(r.status!==204){const raw=await r.text();if(raw){try{data=JSON.parse(raw);}catch{data=raw;}}}
- if(!r.ok){const detail=typeof data==='object'&&data?(data.message||data.msg||data.error_description||data.error):null;const e=Error(typeof detail==='string'?detail:`Request failed (${r.status})`);e.status=r.status;throw e;}
+ if(!r.ok){const detail=typeof data==='object'&&data?(data.message||data.msg||data.error_description||data.error):null;const e=Error(typeof detail==='string'?detail:`Request failed (${r.status})`);e.status=r.status;if(typeof data?.code==='string')e.code=data.code;throw e;}
  if(!isCurrent())throw Error('FuelTrans view changed while loading.');
  if(method!=='GET'&&parsed.pathname.startsWith('/rest/v1/')){
   try{context.onMutation?.();}catch{/* Cross-window hints never change the write receipt. */}
@@ -290,4 +290,52 @@ export async function findActiveTicketDuplicates(scope){
  const q=buildTicketDuplicateQuery(scope);
  const rows=await select('fueltrans_tickets',q);
  return projectTicketDuplicates(rows,scope);
+}
+// CP-FT-STATIONS-01: Station Manager server functions. Each name has a fixed
+// parameter set; no generic RPC execution. Passwords come only from the
+// audited secret function, one station at a time.
+const STATION_RPC01=Object.freeze({
+ fueltrans_station_list_v1:new Set(['p_workspace_id']),
+ fueltrans_station_secret_v1:new Set(['p_workspace_id','p_station_id']),
+ fueltrans_station_save_v1:new Set(['p_workspace_id','p_station','p_expected_revision']),
+ fueltrans_station_delete_v1:new Set(['p_workspace_id','p_station_id','p_expected_revision']),
+ fueltrans_station_document_add_v1:new Set(['p_workspace_id','p_station_id','p_document']),
+ fueltrans_station_document_get_v1:new Set(['p_workspace_id','p_document_id']),
+ fueltrans_station_document_delete_v1:new Set(['p_workspace_id','p_document_id']),
+ fueltrans_station_variables_save_v1:new Set(['p_workspace_id','p_variables','p_expected_revision'])
+});
+const STATION_READS01=new Set(['fueltrans_station_list_v1','fueltrans_station_document_get_v1']);
+export async function callStationRpc(name,payload){
+ const allow=STATION_RPC01[name];
+ if(!allow||!payload||Object.keys(payload).length!==allow.size||Object.keys(payload).some(key=>!allow.has(key)))throw Error('Unexpected station request.');
+ if(!/^[a-f0-9-]{36}$/i.test(String(payload.p_workspace_id)))throw Error('Invalid workspace.');
+ const s=await currentSession();if(!s)throw Error('Authentication required.');
+ const read=STATION_READS01.has(name);
+ const url=`${CONFIG.url}/rest/v1/rpc/${name}`+(read?'?'+new URLSearchParams(payload):'');
+ const {data}=await request(url,read?{token:s.access_token}:{method:'POST',token:s.access_token,body:payload});
+ if(!data||typeof data!=='object'||Array.isArray(data))throw Error('The station registry did not acknowledge the request. Refresh before retrying.');
+ return data;
+}
+// CP-FT-ANALYTICS-01: Analytics & Audit server functions (fixed parameter sets).
+const ANALYTICS_RPC01=Object.freeze({
+ fueltrans_technician_analytics_v1:{params:new Set(['p_workspace_id','p_from','p_to']),read:true},
+ fueltrans_downtime_rates_v1:{params:new Set(['p_workspace_id']),read:true},
+ fueltrans_downtime_rates_save_v1:{params:new Set(['p_workspace_id','p_rates','p_expected_revision']),read:false}
+});
+export async function callAnalyticsRpc(name,payload){
+ const spec=ANALYTICS_RPC01[name];
+ if(!spec||!payload||Object.keys(payload).some(key=>!spec.params.has(key))||!('p_workspace_id' in payload))throw Error('Unexpected analytics request.');
+ if(!UUID08.test(String(payload.p_workspace_id)))throw Error('Invalid workspace.');
+ const s=await currentSession();if(!s)throw Error('Authentication required.');
+ const query=new URLSearchParams();for(const [k,v] of Object.entries(payload))if(v!==null&&v!==undefined)query.set(k,String(v));
+ const url=`${CONFIG.url}/rest/v1/rpc/${name}`+(spec.read?'?'+query:'');
+ const {data}=await request(url,spec.read?{token:s.access_token}:{method:'POST',token:s.access_token,body:payload});
+ if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Analytics service returned an unexpected response.');
+ return data;
+}
+/** Most recent ticket lifecycle events for the workspace (RLS-scoped), newest first. */
+export async function readRecentTicketEvents(workspaceId,{limit=200}={}){
+ if(!UUID08.test(String(workspaceId))||!Number.isInteger(limit)||limit<1||limit>500)throw Error('Invalid event request.');
+ const q=new URLSearchParams({select:'id,ticket_id,workspace_id,actor_user_id,event_type,before_state,after_state,recorded_at',workspace_id:`eq.${workspaceId}`,order:'id.desc',limit:String(limit)});
+ return select('fueltrans_ticket_events_v2',q.toString());
 }

@@ -14,16 +14,31 @@ const index = readFileSync("index.html", "utf8");
 const start = app.indexOf("function overview(){");
 const end = app.indexOf("function boardsPage(){", start);
 const renderer = app.slice(start, end);
+// CP-DASH-DARK-01 (2026-12-05): baseline re-approved by the product owner:
+// dashboard Applications grid (sidebar order) in one purple/blue tone with a
+// per-app symbol, and one search over apps and boards. Supersedes the
+// CP-CRM-ICON-01C board-only Overview search.
 const approvedBaselineRendererHash =
-  "a508fd41eba71a0d0344d52473b8e26a95f973385230fa9046c29c7c4b27c261";
+  "cd0e33b93275a478624b61080bc860dceb1e26ce86f6d10430a551417229c478";
 
-test("Overview renderer exactly matches the approved original UI baseline", () => {
+test("Overview renderer exactly matches the approved apps-and-boards UI baseline", () => {
   assert.ok(start >= 0 && end > start);
-  const hash = createHash("sha256").update(renderer).digest("hex");
+  // Normalize only the approved board-identity swap before checking the original layout baseline.
+  const baselineRenderer = renderer.replace(
+    "'<span class=\"dash-board-icon\" aria-hidden=\"true\">'+boardIcon(board)+'</span>'+",
+    "'<span class=\"dash-board-initial\" aria-hidden=\"true\">'+e(title.slice(0,1).toUpperCase())+'</span>'+",
+  );
+  const hash = createHash("sha256").update(baselineRenderer).digest("hex");
   assert.equal(hash, approvedBaselineRendererHash);
+  assert.match(renderer, /class=\"dash-board-icon\"/);
+  assert.match(renderer, /boardIcon\(board\)/);
   assert.ok(renderer.includes('return `\<div class="aps-overview">'));
   assert.match(renderer, /class="overview-hero-art"/);
-  assert.match(renderer, /class="overview-wave"/);
+  assert.doesNotMatch(renderer, /overview-wave|👋/);
+  assert.match(
+    renderer,
+    /Welcome to APSYNTRA CRM, `\+e\(name\(\)\.split\(' '\)\[0\]\)\+`!/,
+  );
   assert.doesNotMatch(
     renderer,
     /overview-dashboard|overview-metrics-section|overview-board-list/,

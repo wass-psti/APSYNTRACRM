@@ -241,8 +241,8 @@ test('Employees admin UI adds, edits and deactivates names without PIN fields',(
  assert.match(html,/<strong>Intern Alpha<\/strong><button/);
  assert.match(html,/<strong>Intern Beta<\/strong><small>Inactive<\/small>/);
  assert.doesNotMatch(html,/<small>Active<\/small>/);
- assert.match(html,/class="tt-ojt-attendance-row"/);
- assert.match(html,/→<\/span> <strong class="tt-ojt-in-progress">In progress<\/strong>/);
+ // Intern attendance is reviewed in the Log page; Employees no longer duplicates it.
+ assert.doesNotMatch(html,/Recent intern attendance|class="tt-ojt-attendance-row"/);
  assert.doesNotMatch(html,/PIN|password|verification code/i);
 });
 

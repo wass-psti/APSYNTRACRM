@@ -1,3 +1,4 @@
+import {memberAvatarContent} from './member-avatars.js';
 import {formatTimeTrackerClock,formatTimeTrackerDateTime,formatTimeTrackerWallClock,parseTimeTrackerClockInput} from './time-tracker-time-format.js';
 /** OT records use the signed PostgreSQL workflow and existing request table. */
 export const TT_OT_WRITES_ACCEPTED=true;
@@ -152,6 +153,17 @@ export function validateManualOvertimeDraft({
  return {valid:true,employeeId,date,start,end,reason:reasonResult.reason,durationMinutes};
 }
 
+/** Employees from the live TimeTracker directory plus active interns (OJT),
+ * both supplied by signed server reads. Intern ids are prefixed 'ojt:'. */
+export function timeTrackerOtManualRoster(access={}){
+ const people=(Array.isArray(access.overviewDirectory)?access.overviewDirectory:[])
+  .filter(u=>u&&u.status==='active'&&typeof u.id==='string')
+  .map(u=>({id:u.id,status:'active',label:String(u.display_name||'Workforce member'),intern:false}));
+ const interns=(Array.isArray(access.ojtInterns)?access.ojtInterns:[])
+  .filter(i=>i&&typeof i.id==='string'&&typeof i.name==='string')
+  .map(i=>({id:'ojt:'+i.id,status:'active',label:i.name+' (OJT)',intern:true}));
+ return [...people,...interns].sort((a,b)=>a.label.localeCompare(b.label));
+}
 /** Administrative OT is duration-only; the requested duration is the source of truth. */
 export function validateManualDurationOvertimeDraft({
  employeeId,date,durationMinutes,reason
@@ -219,15 +231,22 @@ function placementLabel(value,minutes){
   return interval?formatTimeTrackerWallClock(interval.startTime)+' – '+formatTimeTrackerWallClock(interval.endTime)+(interval.nextDay?' (+1 day)':''):'';
  }catch{return '';}
 }
-function placementControl(id,value,minutes,busy,manual){
+function placementControl(id,value,minutes,busy,manual,hidden=false){
  const help=manual?'A placed interval must have ended. Leave blank for exact-minute filing, including planned administrative OT.':'Leave blank for exact-minute filing, or enter an AM/PM start for a separate interval.';
- return '<label for="'+id+'"><span>Overtime placement (optional)</span><input id="'+id+'" name="placementTime" type="text" maxlength="12" placeholder="07:30 PM" value="'+esc(value)+'"'+(busy?' disabled':'')+' aria-describedby="'+id+'-help">'+
+ return '<label for="'+id+'"'+(hidden?' hidden':'')+'><span>Overtime placement (optional)</span><input id="'+id+'" name="placementTime" type="text" maxlength="12" placeholder="07:30 PM" value="'+esc(value)+'"'+(busy||hidden?' disabled':'')+' aria-describedby="'+id+'-help">'+
  '<small id="'+id+'-help">'+esc(help+' Placed intervals currently use 30-minute increments, up to 6 hours.')+'</small>'+
  '<small data-tt-ot-placement-preview aria-live="polite">'+esc(placementLabel(value,minutes))+'</small></label>';
 }
 function updatePlacementPreview(form,minutes,manual){
  const input=form.querySelector(manual?'#tt-ot-manual-placement':'#tt-ot-placement');
  if(!input)return;
+ if(manual){
+  const intern=String(form.querySelector('#tt-ot-manual-employee')?.value||'').startsWith('ojt:');
+  const label=input.closest?.('label');
+  if(label)label.hidden=intern;
+  input.disabled=intern;
+  if(intern)input.value='';
+ }
  const value=String(input.value||'').trim(),preview=form.querySelector('[data-tt-ot-placement-preview]');
  const date=form.querySelector(manual?'#tt-ot-manual-date':'#tt-ot-date');
  const today=phtDay();
@@ -258,6 +277,8 @@ export function projectTimeTrackerOtRows(rows=[]){
    name:String(r.name||'Signed employee').slice(0,100),date:r.date,status:r.status,
    canWithdraw:r.status==='Submitted'&&r.canWithdraw===true,
    canEditRequest:['Submitted','Approved','Rejected'].includes(r.status)&&r.canEditRequest===true,
+   // Signed server flag: does the employee/intern have any log on this date?
+   attendanceFound:typeof r.attendanceFound==='boolean'?r.attendanceFound:null,
    canDeleteRequest:['Submitted','Approved','Rejected'].includes(r.status)&&r.canDeleteRequest===true,
    decidedAt:typeof r.decidedAt==='string'&&Number.isFinite(Date.parse(r.decidedAt))?r.decidedAt:null,
    decidedBy:typeof r.decidedBy==='string'?r.decidedBy:null,
@@ -312,15 +333,19 @@ const row=(r,access,query='',expandedRequestIds=[],otContractActive=false)=>{
  const decider=r.reviewerName||directory.find(u=>u.id===r.decidedBy)?.display_name;
  const filer=r.filedByName||(r.isManual?(access?.manualOtManager===true?r.submittedByName:''):r.submittedByName||(!r.submittedBy||r.ownerId==='cloud:'+r.submittedBy?r.name:''));
  const decisionLabel=r.status==='Approved'?'Approved by':r.status==='Rejected'?'Rejected by':'Decision';
- const button=(action,label,primary=false)=>'<button type="button" class="'+(primary?'tt-ot-reference-primary':'tt-ot-reference-secondary')+
-  '" data-action="'+action+'" data-id="'+esc(r.id)+'"'+
-  (!otContractActive?' disabled title="Signed OT contract unavailable"':'')+'>'+label+'</button>';
+ const button=(action,label,primary=false)=>{
+  const tip=!otContractActive?'Signed OT contract unavailable':label;
+  return '<button type="button" class="tt-ot-icon-button tt-ot-icon-'+action.replace(/^tt-ot-/,'')+' '+(primary?'tt-ot-reference-primary':'tt-ot-reference-secondary')+
+   '" data-action="'+action+'" data-id="'+esc(r.id)+'" aria-label="'+esc(label+' · '+r.name)+'" title="'+esc(tip)+'"'+
+   (!otContractActive?' disabled':'')+'>'+(TT_OT_ACTION_ICONS[action]||'')+'<span class="tt-ot-icon-label">'+esc(label)+'</span></button>';
+ };
  return '<article class="tt-ot-request tt-ot-reference-row" data-request-id="'+esc(r.id)+'" data-search-text="'+esc(r.searchText)+'"'+
   (query&&!r.searchText.includes(query)?' hidden':'')+'>'+
-  '<div class="tt-ot-reference-person"><span class="tt-ot-reference-avatar" aria-hidden="true">'+esc(initials)+'</span><strong>'+esc(r.name)+'</strong></div>'+
+  '<div class="tt-ot-reference-person"><span class="tt-ot-reference-avatar" aria-hidden="true">'+memberAvatarContent(initials,r.ownerId??r.userId??r.user_id)+'</span><strong>'+esc(r.name)+'</strong></div>'+
   '<span class="tt-ot-reference-date">'+esc(fmt(r.date))+
    (r.intervalStartAt&&r.intervalEndAt?'<small>'+esc(formatTimeTrackerClock(r.intervalStartAt))+'–'+esc(formatTimeTrackerClock(r.intervalEndAt))+(new Date(r.intervalEndAt).toLocaleDateString('en-CA',{timeZone:'Asia/Manila'})!==r.date?' (+1 day)':'')+'</small>':'')+'</span>'+
-  '<div class="tt-ot-reference-reason"><small>Reason</small><span>'+esc(r.task||'—')+'</span></div>'+
+  '<div class="tt-ot-reference-reason"><small>Reason</small><span>'+esc(r.task||'—')+'</span>'+
+   (r.attendanceFound===false?'<em class="tt-ot-no-log" title="No attendance log exists for this employee on this date. The request can still be approved or rejected.">No log found</em>':'')+'</div>'+
   '<strong class="tt-ot-reference-hours">'+esc(minutesLabel(r.durationMinutes).trim())+'</strong>'+
   '<div class="tt-ot-reference-attribution tt-ot-reference-filer"><small>Filed by</small><span>'+esc(filer||'Name unavailable')+'</span>'+(r.isManual?' <em class="tt-ot-manual-badge">Manual Entry</em>':'')+'</div>'+
   '<div class="tt-ot-reference-attribution tt-ot-reference-reviewer"><small>'+esc(decisionLabel)+'</small><span>'+esc(r.status==='Submitted'?'Awaiting review':decider||'Name unavailable')+'</span></div>'+
@@ -335,6 +360,16 @@ const row=(r,access,query='',expandedRequestIds=[],otContractActive=false)=>{
   (expandedRequestIds.includes(r.id)?'<section class="tt-ot-detail" aria-label="Selected overtime request"><strong>Selected request</strong><p>'+esc(r.task||'Not supplied')+'</p></section>':'')+
   '</article>';
 };
+const ttOtIcon=path=>'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+path+'</svg>';
+/** Compact icon actions for the OT table: label stays available to assistive tech and tooltips. */
+const TT_OT_ACTION_ICONS=Object.freeze({
+ 'tt-ot-approve':ttOtIcon('<path d="M20 6 9 17l-5-5"/>'),
+ 'tt-ot-reject':ttOtIcon('<path d="M18 6 6 18M6 6l12 12"/>'),
+ 'tt-ot-edit-request':ttOtIcon('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>'),
+ 'tt-ot-edit':ttOtIcon('<path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/>'),
+ 'tt-ot-delete':ttOtIcon('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>'),
+ 'tt-ot-withdraw':ttOtIcon('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>')
+});
 const shiftPhtDay=(day,offset)=>new Date(Date.parse(day+'T00:00:00Z')+offset*msDay).toISOString().slice(0,10);
 export function timeTrackerOtDurationLabel(minutes){
  if(!Number.isInteger(minutes)||minutes<0||minutes>TT_OT_MAX_REQUEST_MINUTES)return '—';
@@ -440,12 +475,13 @@ function manualRequestForm({employeeId='',date='',durationMinutes=null,reason=''
  if(!canManage)return '';
  const filing=timeTrackerOtFilingAvailability(access,busy,true);
  const enabled=filing.canSubmit;
- const options=directory.filter(user=>user&&user.status==='active'&&typeof user.id==='string')
-  .map(user=>'<option value="'+esc(user.id)+'"'+(employeeId===user.id?' selected':'')+'>'+esc(user.display_name||'Workforce member')+'</option>').join('');
+ const options=timeTrackerOtManualRoster(access)
+  .map(user=>'<option value="'+esc(user.id)+'"'+(employeeId===user.id?' selected':'')+'>'+esc(user.label)+'</option>').join('');
  const amount=validTimeTrackerOtMinutes(durationMinutes)?durationMinutes:null;
- const maxDate=shiftPhtDay(phtDay(now),String(placementTime).trim()?0:7);
+ const intern=employeeId.startsWith('ojt:');
+ const maxDate=shiftPhtDay(phtDay(now),!intern&&String(placementTime).trim()?0:7);
  return '<div class="tt-ot-backdrop" data-tt-ot-backdrop><section class="tt-ot-modal tt-ot-manual-section" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="tt-ot-modal-title">'+
-  '<header class="tt-ot-modal-header"><div><span class="tt-ot-modal-eyebrow">ADMINISTRATIVE ENTRY · System Admin / Admin</span><h3 id="tt-ot-modal-title">File Overtime</h3><p>Enter requested hours and minutes, with optional interval placement.</p></div>'+
+  '<header class="tt-ot-modal-header"><div><span class="tt-ot-modal-eyebrow">ADMINISTRATIVE ENTRY · System Admin / HR</span><h3 id="tt-ot-modal-title">File Overtime</h3><p>Enter overtime for an employee using requested hours only. Placement is optional for employees.</p></div>'+
   '<button type="button" data-action="tt-ot-close" aria-label="Close overtime request"'+(busy?' disabled':'')+'>×</button></header>'+
   '<form id="tt-ot-manual-form"><div class="tt-ot-form-grid">'+
   '<label>Employee<select id="tt-ot-manual-employee" required'+(busy?' disabled':'')+'><option value="">Select employee</option>'+options+'</select></label>'+
@@ -453,7 +489,7 @@ function manualRequestForm({employeeId='',date='',durationMinutes=null,reason=''
   '<div class="tt-ot-duration-field"><span>Requested overtime</span>'+durationInputs('tt-ot-manual-duration',amount,busy)+'</div>'+
   '<div class="tt-ot-reference-duration"><span>Total overtime</span><strong data-tt-ot-manual-duration aria-live="polite">'+esc(amount===null?'—':minutesLabel(amount).trim())+'</strong></div>'+
   existingOtNotice(requests,manualOtOwnerId(employeeId),date)+
-  placementControl('tt-ot-manual-placement',placementTime,amount,busy,true)+
+  placementControl('tt-ot-manual-placement',intern?'':placementTime,amount,busy,true,intern)+
   '<label>Reason<textarea id="tt-ot-manual-reason" maxlength="500" rows="3" required'+(busy?' disabled':'')+'>'+esc(reason)+'</textarea></label>'+
   '<div class="tt-ot-reason-chips">'+['Client support','Month-end reporting','Maintenance work'].map(v=>'<button type="button" data-action="tt-ot-reason" data-reason="'+esc(v)+'"'+(busy?' disabled':'')+'>'+esc(v)+'</button>').join('')+'</div>'+
   '<p class="tt-ot-gate" role="status">'+esc(filing.reason||

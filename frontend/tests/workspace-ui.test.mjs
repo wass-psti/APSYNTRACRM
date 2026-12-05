@@ -383,7 +383,9 @@ test('invitation panel offers signed server-checked send without client-side mem
  assert.doesNotMatch(module,/Review invitation|Further platform or board roles|data-ws02-context|Send invites — pending activation/);
  assert.doesNotMatch(module,/\.rpc\(['"](?:wm_ws02_invite|wm_invite_workspace|wm_ws01_invite)/);
  assert.doesNotMatch(module,/fetch\(['"]\/auth\/v1\/invite|fetch\(['"]\/rest\/v1\/rpc/);
- assert.match(app,/renderWorkspaceInviteLaunch\(\{id:state\.context\?\.workspace_id,name:workspaceName\(\)\},\{placement:'topbar'\}\)/);
+ // CP-SHELL-01: the top-bar Invite members launch is removed for now (owner decision).
+ assert.doesNotMatch(app,/renderWorkspaceInviteLaunch\([\s\S]{0,160}?placement:'topbar'/);
+ assert.doesNotMatch(app,/class="secondary topbar-signout"/);
  assert.match(module,/data-action="ws02-open-invites"/);
  assert.doesNotMatch(module,/name=\"emails\" rows=/);
  assert.match(module,/validateDirectEmailInvitation/);

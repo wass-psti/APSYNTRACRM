@@ -6,6 +6,7 @@ import {timeTrackerMyHoursData,TT_MY_HOURS_WEEK_TARGET} from './time-tracker-my-
 import {formatTimeTrackerDurationMs as hours} from './time-tracker-duration-format.js';
 import {formatTimeTrackerClock as clock,formatTimeTrackerDateTime} from './time-tracker-time-format.js';
 import {classifyTimeTrackerMonitor,formatMonitorDuration,summarizeTimeTrackerMonitorHistory} from './time-tracker-monitor.js';
+import {memberAvatarContent} from './member-avatars.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const H=3600000,D=86400000;
 const dayMs=d=>Date.parse(d+'T00:00:00Z');
@@ -15,7 +16,8 @@ const weekStart=d=>dayAt(d,-new Date(dayMs(d)).getUTCDay());
 const completed=r=>r.status==='Completed'&&Number.isFinite(r.creditedMs)&&r.creditedMs>=0;
 const sum=rs=>rs.reduce((n,r)=>n+(completed(r)?r.creditedMs:0),0);
 const initials=n=>String(n||'Member').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase();
-const avatar=n=>'<span class="ttr-avatar">'+esc(initials(n))+'</span><strong>'+esc(n||'Signed member')+'</strong>';
+// CP-TT-AVATARS-01: callers pass the row; the photo shows when the member has one.
+const avatar=(n,row)=>'<span class="ttr-avatar">'+memberAvatarContent(initials(n),row?.ownerId??row?.userId??row?.user_id)+'</span><strong>'+esc(n||'Signed member')+'</strong>';
 const chip=(label,tone='neutral')=>'<span class="ttr-chip ttr-'+tone+'">'+esc(label)+'</span>';
 const btn=(label,action,attrs='',primary=false)=>'<button type="button" class="ttr-button'+(primary?' ttr-primary':'')+'" data-action="'+action+'" '+attrs+'>'+esc(label)+'</button>';
 const refresh=()=>btn('↻','tt-refresh','aria-label="Refresh attendance"');
@@ -38,7 +40,7 @@ const donut=(items,center,label)=>{
 };
 const wrap=(view,body)=>'<section class="tt-reference-pages ttr-'+view+'" aria-label="'+esc(view)+'">'+body+'</section>';
 const select=(id,label,options,value='')=>'<label>'+esc(label)+' <select class="ttr-button" id="'+id+'">'+options.map(([v,n])=>'<option value="'+esc(v)+'"'+(v===value?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label>';
-const sessionTable=rs=>table(['Employee','Date','Clock in','Clock out','Location','Department','Arrival','Status','Credited hours'],rs.map(r=>[avatar(r.name),esc(manilaDay(r.clockIn)),esc(clock(r.clockIn)),esc(r.clockOut?clock(r.clockOut):'—'),esc(r.location||'Unspecified'),esc(r.department||'Unassigned'),esc(r.classification||'Unknown'),chip(r.status||'Unknown',r.status==='Completed'?'good':'neutral'),esc(completed(r)?hours(r.creditedMs):'—')]));
+const sessionTable=rs=>table(['Employee','Date','Clock in','Clock out','Location','Department','Arrival','Status','Credited hours'],rs.map(r=>[avatar(r.name,r),esc(manilaDay(r.clockIn)),esc(clock(r.clockIn)),esc(r.clockOut?clock(r.clockOut):'—'),esc(r.location||'Unspecified'),esc(r.department||'Unassigned'),esc(r.classification||'Unknown'),chip(r.status||'Unknown',r.status==='Completed'?'good':'neutral'),esc(completed(r)?hours(r.creditedMs):'—')]));
 const roster=(snapshot)=>{
  const overview=snapshot.overview;if(!overview)return [];
  const broad=overview.scope==='AUTHORIZED_WORKSPACE_TEAM';
@@ -49,7 +51,7 @@ const roster=(snapshot)=>{
 };
 const rowsOf=s=>s.log?.rows||s.records||[];
 const statusOf=r=>r.status==='Active'?(r.lateMinutes?'Late':'Working'):r.status==='Completed'?'Completed':'Not in yet';
-const peopleRows=people=>people.map(r=>[avatar(r.name),chip(statusOf(r),r.status==='Active'?(r.lateMinutes?'warn':'good'):'neutral'),esc(r.clockIn?clock(r.clockIn):'—'),'<strong>'+esc(Number.isFinite(r.creditedMs)?hours(r.creditedMs):'—')+'</strong>']);
+const peopleRows=people=>people.map(r=>[avatar(r.name,r),chip(statusOf(r),r.status==='Active'?(r.lateMinutes?'warn':'good'):'neutral'),esc(r.clockIn?clock(r.clockIn):'—'),'<strong>'+esc(Number.isFinite(r.creditedMs)?hours(r.creditedMs):'—')+'</strong>']);
 const pending=s=>(s.otRequests||[]).filter(r=>r.status==='Submitted');
 const otRows=(s,start,end,owner)=>s.access?.otContractActive===true?(s.otRequests||[]).filter(r=>r.status==='Approved'&&(!owner||r.ownerId===owner)&&(!start||r.date>=start)&&(!end||r.date<=end)):null;
 const otMinutes=rs=>rs&&rs.every(r=>Number.isFinite(r.durationMinutes)&&r.durationMinutes>=0)?rs.reduce((n,r)=>n+r.durationMinutes,0):null;
@@ -102,7 +104,7 @@ export function renderReferenceReports(snapshot,now,period,filters={},busy=false
  panel('Status breakdown',rs.length?donut(breakdown,rs.length,'records'):'<p class="ttr-note">No matching attendance records.</p>','<span>'+rs.length+' records</span>')+'</div>'+
  '<section class="ttr-panel ttr-report-records" aria-label="Attendance records">'+table(['Employee','Date ↓','Clock in','Clock out','Hours','Status'],rs.map(r=>{
   const status=r.status==='Active'?'Active':r.classification==='On time'?'On time':r.classification==='Late'?'Late':r.status||'Unknown';
-  return [avatar(r.name),esc(dayLabel(manilaDay(r.clockIn))),esc(clock(r.clockIn)),esc(r.clockOut?clock(r.clockOut):'—'),'<strong>'+esc(completed(r)?hours(r.creditedMs):'—')+'</strong>',chip(status,status==='On time'?'good':status==='Late'?'warn':'neutral')];
+  return [avatar(r.name,r),esc(dayLabel(manilaDay(r.clockIn))),esc(clock(r.clockIn)),esc(r.clockOut?clock(r.clockOut):'—'),'<strong>'+esc(completed(r)?hours(r.creditedMs):'—')+'</strong>',chip(status,status==='On time'?'good':status==='Late'?'warn':'neutral')];
  }))+'<p class="ttr-note">'+rs.length+' matching sessions · Philippine Time</p></section>'+
  '<p class="ttr-note">Credited hours use persisted attendance values. Attendance rate, leave, absence and separate regular hours are not inferred. CSV uses the same filters.</p>';
  return wrap('reports',body);
@@ -118,7 +120,7 @@ export function renderReferenceCalendar(snapshot,now,month,selectedDay){
  const body=header('Calendar','Attendance, approved overtime and verified holidays.',refresh())+
  metrics([['Day coverage',data.coverage===null?'—':data.coverage+'%','Days with recorded attendance'],['Leave days','—','Leave data unavailable'],['Approved overtime',otText(ot),'This month'],['Holidays',data.holidays.length,'Verified national dates']])+
  '<section class="ttr-panel ttr-calendar"><header><div class="ttr-calendar-nav">'+btn('‹','tt-calendar-prev','aria-label="Previous month"')+'<h3>'+esc(name)+'</h3>'+btn('›','tt-calendar-next','aria-label="Next month"')+btn('Today','tt-calendar-today')+'</div><div>'+chip('Attendance','good')+' '+chip('Overtime','warn')+' '+chip('Holiday')+'</div></header><div class="ttr-calendar-scroll"><div class="ttr-weekdays">'+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>'<span>'+d+'</span>').join('')+'</div><div class="ttr-calendar-grid">'+grid+'</div></div></section>'+
- (selected?panel('Attendance for '+dayLabel(selected.day),table(['Employee','Clock in','Status'],selected.records.map(r=>[avatar(r.name),esc(clock(r.clockIn)),esc(r.status)]))):'');
+ (selected?panel('Attendance for '+dayLabel(selected.day),table(['Employee','Clock in','Status'],selected.records.map(r=>[avatar(r.name,r),esc(clock(r.clockIn)),esc(r.status)]))):'');
  return wrap('calendar',body+'<div class="ttr-grid">'+panel('Attendance by weekday',bars(data.byWeekday.map(x=>({label:x.name.slice(0,3),value:x.count}))))+panel('Verified holidays',table(['Date','Holiday'],data.holidays.map(x=>[esc(x.day),esc(x.name)])))+'</div>'+panel('Daily attendance trend',table(['Date','Sessions','Employees'],data.entries.filter(x=>x.count).map(x=>[esc(x.day),esc(x.count),esc(x.people)]))));
 }
 export function renderReferenceHours(snapshot,now,weekOffset,month,selectedDay){

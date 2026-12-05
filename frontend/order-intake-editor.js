@@ -1,3 +1,4 @@
+import {oiIcon} from './order-intake-icons.js';
 import { ORDER_INTAKE_STATUSES } from './order-intake-native.js';
 import { previewOrderFinancials } from './order-intake-projections.js';
 
@@ -17,11 +18,10 @@ const dates = new Set(['poDate','dateReceived','deliveryDate']);
 const money = new Set(['poAmount','procurementExpenses']);
 const suggestionFields = new Set(['clientName','company','industry','accountManager','buyerInCharge','endUserInCharge']);
 const groups = [
- ['Order',['poNumber','clientName','company','industry']],
- ['Dates',['poDate','dateReceived','deliveryDate']],
- ['Amounts',['currency','poAmount','vatRate','procurementExpenses']],
- ['People',['accountManager','buyerInCharge','endUserInCharge']],
- ['Status & notes',['status','notes']]
+ ['Basic Information',['poNumber','clientName','poDate','dateReceived','deliveryDate','industry']],
+ ['Financial Details',['currency','poAmount','vatRate','procurementExpenses']],
+ ['Assignment & Vendor',['buyerInCharge','endUserInCharge','company','accountManager']],
+ ['Status & Notes',['status','notes']]
 ];
 const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 export function nativeEditable(row) {
@@ -84,8 +84,9 @@ function editorField(key,draft,suggestions) {
 }
 export function orderEditorMarkup(draft,suggestions={}) {
  return '<div class="oi-editor-layout">'+groups.map(([heading,keys])=>
-  '<section class="oi-editor-section"><h3>'+esc(heading)+'</h3><div class="oi-editor">'+keys.map(key=>editorField(key,draft,suggestions)).join('')+'</div></section>'
- ).join('')+'<section class="oi-editor-preview" aria-live="polite"><h3>Live financial preview</h3><div data-oi-preview></div></section><p role="alert" data-oi-editor-error></p></div>';
+  '<section class="oi-editor-section"><h3>'+oiIcon(({ 'Basic Information':'clipboard-list','Financial Details':'wallet','Assignment & Vendor':'users','Status & Notes':'file-text'})[heading])+esc(heading)+'</h3><div class="oi-editor">'+keys.map(key=>editorField(key,draft,suggestions)).join('')+'</div>'+
+  (heading==='Financial Details'?'<section class="oi-editor-preview" aria-live="polite"><h3>'+oiIcon('receipt')+'Live financial preview</h3><div data-oi-preview></div></section>':'')+'</section>'
+ ).join('')+'<p role="alert" data-oi-editor-error></p></div>';
 }
 export function updateOrderEditorPreview(form) {
  const target=form.querySelector('[data-oi-preview]');
@@ -93,7 +94,12 @@ export function updateOrderEditorPreview(form) {
  try{
   const data=Object.fromEntries(new FormData(form));
   const result=previewOrderFinancials({amount:data.poAmount,vatRate:data.vatRate,expenses:data.procurementExpenses});
-  target.textContent='VAT-exclusive: '+data.currency+' '+result.vatExclusiveAmount+' · VAT: '+result.vatAmount+' · Gross profit: '+result.grossProfit;
+  const entries=[['VAT-EX Amount',result.vatExclusiveAmount],['VAT Amount',result.vatAmount],['Gross Profit',result.grossProfit]];
+  target.replaceChildren(...entries.map(([label,amount])=>{
+   const line=target.ownerDocument.createElement('div'),name=target.ownerDocument.createElement('span'),value=target.ownerDocument.createElement('strong');
+   line.className='oi-financial-preview-line';name.textContent=label;value.textContent=(data.currency||'')+' '+amount;
+   line.append(name,value);return line;
+  }));
  }catch{target.textContent='Enter a valid amount, VAT rate and expenses for the financial preview.';}
 }
 const normalizedDecimal = value => {

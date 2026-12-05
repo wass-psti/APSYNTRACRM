@@ -1,5 +1,5 @@
 .ee-app{--ee-bg:#fff;--ee-card:#f8fafc;--ee-line:#dce2e9;--ee-text:#18212b;--ee-muted:#526171;background:var(--ee-bg);color:var(--ee-text);padding:16px;min-width:0;font:inherit}
-[data-theme="dark"] .ee-app,.dark .ee-app,.ee-app[data-theme="dark"]{--ee-bg:#080b0d;--ee-card:#101518;--ee-line:#30383d;--ee-text:#e3e7eb;--ee-muted:#a2abb5;color-scheme:dark}
+html[data-aps-monday-theme="dark"] .ee-app,[data-theme="dark"] .ee-app,.dark .ee-app,.ee-app[data-theme="dark"]{--ee-bg:#080b0d;--ee-card:#101518;--ee-line:#30383d;--ee-text:#e3e7eb;--ee-muted:#a2abb5;color-scheme:dark}
 .ee-app *{box-sizing:border-box}.ee-app [hidden]{display:none!important}.ee-app h1,.ee-app h2,.ee-app p{margin:0;overflow-wrap:anywhere}.ee-app h1{font-size:1.45rem}.ee-app h2{font-size:1rem}.ee-app p{color:var(--ee-muted);line-height:1.5;font-size:.88rem}.ee-header,.ee-pages{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.ee-header{margin-bottom:12px}.ee-app [data-ee-status]{margin-bottom:12px}
 .ee-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}.ee-panel,.ee-metric,.ee-card{background:var(--ee-card);border:1px solid var(--ee-line);border-radius:12px;padding:14px;min-width:0}.ee-metric{display:grid;gap:6px}.ee-metric span{font-size:.76rem;color:var(--ee-muted)}.ee-metric strong{font-size:1.5rem;font-variant-numeric:tabular-nums}.ee-panel{margin:12px 0;display:grid;gap:8px}.ee-chips{display:flex;flex-wrap:wrap;gap:8px}.ee-chips span{border:1px solid var(--ee-line);border-radius:20px;padding:5px 10px;font-size:.8rem}
 .ee-filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;margin:12px 0}.ee-app label{display:grid;gap:6px;color:var(--ee-muted);font-size:.85rem;min-width:0}.ee-app button,.ee-app input,.ee-app select{font:inherit;color:var(--ee-text);background:var(--ee-bg);border:1px solid var(--ee-line);border-radius:8px;padding:10px;min-width:0;max-width:100%}.ee-app button{cursor:pointer;min-height:40px}.ee-app button:disabled{opacity:.5;cursor:default}.ee-app :is(button,input,select,summary):focus-visible{outline:2px solid #2563eb;outline-offset:2px}.ee-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:10px 0}.ee-card{display:grid;gap:8px;align-content:start;overflow-wrap:anywhere}.ee-person{display:flex;align-items:center;gap:10px}.ee-person-name{min-width:0}.ee-avatar{display:grid;place-items:center;width:42px;height:42px;flex-shrink:0;border-radius:50%;background:#dbeafe;color:#1e40af;font-weight:600}.ee-history{border-top:1px solid var(--ee-line);padding:8px 0}.ee-app summary{cursor:pointer;color:var(--ee-text)}
@@ -16,3 +16,215 @@
 .ee-criteria-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 22px;padding-left:23px;margin:6px 0}
 .ee-criteria-list li{padding:2px 0;overflow-wrap:anywhere;font-size:.88rem;line-height:1.45}
 @media(max-width:650px){.ee-criteria-list{grid-template-columns:1fr}}
+
+/* CP-EE-UI-01: reference dashboard, scoped to Employee Evaluation. */
+.ee-app{--ee-surface:#fff;--ee-accent:#2563eb;--ee-soft:#eff6ff;background:#f8f9fb;padding:24px}
+html[data-aps-monday-theme="dark"] .ee-app,[data-theme="dark"] .ee-app,.dark .ee-app,.ee-app[data-theme="dark"]{--ee-surface:#101518;--ee-accent:#4778e8;--ee-soft:#17263d;background:var(--ee-bg)}
+.ee-app .ee-card,.ee-app .ee-panel,.ee-app .ee-metric{background:var(--ee-surface);padding:18px}
+.ee-app .ee-metrics{grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:12px}
+.ee-app .ee-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px}
+.ee-app .ee-card{border-color:var(--ee-muted);border-radius:12px;gap:10px}
+.ee-app .ee-header button,.ee-app [data-ee-tabs] button{display:inline-flex;align-items:center;gap:7px}
+.ee-app .ee-card .ee-primary,.ee-app .ee-supervisor-card .ee-primary{background:var(--ee-accent);color:#fff;border-color:transparent;font-weight:600}
+.ee-app [data-department="finance"]{--ee-accent:#15803d;--ee-soft:#dcfce7}
+.ee-app [data-department="admin"]{--ee-accent:#7e22ce;--ee-soft:#f3e8ff}
+.ee-app [data-department="logistics"]{--ee-accent:#c2410c;--ee-soft:#ffedd5}
+.ee-app [data-department="sales"]{--ee-accent:#b91c1c;--ee-soft:#fee2e2}
+.ee-app .ee-department-chip{display:inline-block;align-self:start;width:fit-content;background:var(--ee-soft);color:var(--ee-accent);border-radius:999px;padding:4px 10px;font-size:.78rem;font-weight:600;max-width:100%;overflow-wrap:anywhere}
+.ee-app .ee-score-strip{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;background:var(--ee-card);border-radius:8px;padding:10px}
+.ee-app .ee-score-strip span{font-size:.75rem;color:var(--ee-muted)}
+.ee-app [data-ee-period]{position:relative;border-left:3px solid var(--ee-muted)}
+.ee-app [data-ee-period][data-window="Open"]{border-left-color:#16a34a}
+.ee-app [data-ee-period][data-window="Grace Period"]{border-left-color:#d97706}
+.ee-app .ee-period-configure{justify-self:start}
+.ee-app [data-ee-reference] > input{width:100%;margin:12px 0}
+.ee-app .ee-reference-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ee-app .ee-supervisor-card{text-align:center;justify-items:center}
+.ee-app .ee-supervisor-card .ee-primary{width:100%}
+html[data-aps-monday-theme="dark"] .ee-app .ee-department-chip,[data-theme="dark"] .ee-app .ee-department-chip,.dark .ee-app .ee-department-chip,.ee-app[data-theme="dark"] .ee-department-chip{background:#243244;color:#dbeafe}
+@media(max-width:650px){.ee-app{padding:12px}.ee-app .ee-reference-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.ee-app .ee-card,.ee-app .ee-panel,.ee-app .ee-metric{padding:12px}}
+
+/* CP-EE-UI-01A: let the CRM topbar fit the mounted evaluation route.
+   The existing mobile shell still hides its desktop topbar. */
+.main:has(#employee-evaluation-native-host .ee-app) .topbar{height:auto;flex-wrap:wrap}
+.main:has(#employee-evaluation-native-host .ee-app) .topbar .top-actions{flex-wrap:wrap;flex:1 1 auto}
+
+/* CP-EE-UI-01A.1 — reference toolbar and current-period filter states. */
+.ee-app .ee-reference-toolbar,.ee-app .ee-filters{display:flex;flex-wrap:wrap;align-items:end;gap:10px;padding:12px;background:var(--ee-surface);border:1px solid var(--ee-line);border-radius:12px;margin:12px 0}
+.ee-app .ee-reference-toolbar input,.ee-app .ee-filters label:first-child{flex:1 1 220px;min-width:0}
+.ee-app .ee-filters label{flex:0 1 200px}
+.ee-app .ee-status-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.ee-app .ee-status-tabs button[aria-pressed="true"]{background:#2563eb;color:#fff;border-color:#2563eb}
+.ee-app [data-ee-reference] .ee-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr))}
+.ee-app .ee-score-strip[data-rated="true"]{border-left:3px solid var(--ee-accent)}
+.ee-app [data-ee-period][data-window="Open"]{background:#ecfdf5;border-color:#bbf7d0;color:#166534}
+.ee-app [data-ee-period][data-window="Closed"]{background:#fff7ed;border-color:#fed7aa}
+html[data-aps-monday-theme="dark"] .ee-app [data-ee-period][data-window="Open"]{background:#102a21;border-color:#235c43;color:#bbf7d0}
+html[data-aps-monday-theme="dark"] .ee-app [data-ee-period][data-window="Closed"]{background:#302317;border-color:#694421}
+.ee-app [data-ee-period] .ee-period-configure{grid-row:1;grid-column:2;justify-self:end}
+.ee-app [data-ee-period] p{grid-column:1/-1}
+.ee-app .ee-card .ee-primary{width:100%;justify-self:stretch}
+.ee-app [data-ee-tabs]{gap:8px;flex-wrap:wrap}
+@media(max-width:480px){.ee-app .ee-filters label{flex:1 1 100%}.ee-app [data-ee-period] .ee-period-configure{grid-row:auto;grid-column:1;justify-self:start}}
+
+.ee-analytics-bar{display:grid;grid-template-columns:minmax(100px,1fr) minmax(90px,2fr) minmax(45px,auto);align-items:center;gap:10px;min-width:0;font-size:.86rem}.ee-analytics-bar meter{width:100%;min-width:0}.ee-analytics-bar span{overflow-wrap:anywhere}.ee-analytics-bar strong{text-align:right;font-variant-numeric:tabular-nums}.ee-app [data-ee-analytics-results]{display:grid;gap:10px;min-width:0}@media(max-width:480px){.ee-analytics-bar{grid-template-columns:minmax(0,1fr) minmax(60px,1fr)}.ee-analytics-bar strong{grid-column:1/-1;text-align:left}}
+
+.ee-analytics-donut{width:132px;height:132px;max-width:100%;justify-self:center;margin:4px 0 8px}
+
+/* CP-SHELL-05 — Employee Evaluation in the TimeTracker reference style inside the
+   CRM shell (tokens from application-ui-refinement.css): full width, centred
+   Montserrat title, view tab strip, white 14px cards and purple accents. */
+#app#app .aps-app-reference .ee-app {
+  --ee-bg: var(--ref-surface); --ee-card: var(--ref-surface); --ee-line: var(--ref-line);
+  --ee-text: var(--ref-ink); --ee-muted: var(--ref-muted);
+  max-width: none; width: 100%; padding: 0; background: transparent; color: var(--ref-ink);
+}
+#app#app .aps-app-reference .ee-app .ee-header {
+  flex-direction: column; justify-content: center; text-align: center; gap: 12px; margin: 0 0 12px; padding: 14px 0 4px;
+}
+#app#app .aps-app-reference .ee-app .ee-header h1 {
+  color: var(--ref-title); font-family: var(--aps-font-heading) !important; font-size: clamp(26px, 3.2vw, 38px);
+  font-weight: 600; letter-spacing: -.02em; line-height: 1.2;
+}
+#app#app .aps-app-reference .ee-app .ee-header p { margin-top: 6px; font-size: 15px; }
+#app#app .aps-app-reference .ee-app .ee-header .ee-editor-actions { justify-content: center; }
+#app#app .aps-app-reference .ee-app > p { text-align: center; font-size: 13px; }
+/* View tabs. */
+#app#app .aps-app-reference .ee-app nav[data-ee-tabs] {
+  display: flex; flex-wrap: wrap; gap: 4px; margin: 12px 0; padding: 6px;
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface);
+}
+#app#app .aps-app-reference .ee-app nav[data-ee-tabs][hidden] { display: none !important; }
+#app#app .aps-app-reference .ee-app nav[data-ee-tabs] button {
+  min-height: 38px; padding: 0 16px; border: 0; border-radius: var(--ref-control); background: transparent;
+  color: var(--ref-muted); font-size: 13.5px; font-weight: 600;
+}
+#app#app .aps-app-reference .ee-app nav[data-ee-tabs] button:hover { background: var(--ref-hover); color: var(--ref-ink); }
+#app#app .aps-app-reference .ee-app nav[data-ee-tabs] button[aria-pressed="true"] { background: var(--ref-selected); color: var(--ref-accent); }
+/* Controls. */
+#app#app .aps-app-reference .ee-app :is(button, input, select) { border-color: var(--ref-line); border-radius: var(--ref-control); }
+#app#app .aps-app-reference .ee-app button { font-weight: 600; }
+#app#app .aps-app-reference .ee-app button:hover:not(:disabled) { background: var(--ref-hover); }
+#app#app .aps-app-reference .ee-app :is(button[type="submit"], button.ee-primary, button[data-ee-add]) {
+  border-color: var(--ref-accent); background: var(--ref-accent); color: var(--ref-accent-ink);
+}
+#app#app .aps-app-reference .ee-app :is(input, select):focus { border-color: var(--ref-accent); box-shadow: 0 0 0 3px var(--ref-selected); outline: none; }
+#app#app .aps-app-reference .ee-app :is(button, input, select, summary, a):focus-visible { outline: 2px solid var(--ref-accent); outline-offset: 2px; }
+/* Cards and KPI tiles. */
+#app#app .aps-app-reference .ee-app :is(.ee-panel, .ee-card, .ee-metric, .ee-filters) {
+  border: 1px solid var(--ref-line); border-radius: var(--ref-radius); background: var(--ref-surface); box-shadow: var(--ref-shadow);
+}
+#app#app .aps-app-reference .ee-app .ee-filters { padding: 14px 16px; }
+#app#app .aps-app-reference .ee-app .ee-metric { position: relative; overflow: hidden; padding: 16px 18px 16px 20px; }
+#app#app .aps-app-reference .ee-app .ee-metric::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--ref-accent); }
+#app#app .aps-app-reference .ee-app .ee-metric:nth-child(2)::before { background: var(--ref-good); }
+#app#app .aps-app-reference .ee-app .ee-metric:nth-child(3)::before { background: var(--ref-info); }
+#app#app .aps-app-reference .ee-app .ee-metric:nth-child(4)::before { background: var(--ref-warn); }
+#app#app .aps-app-reference .ee-app .ee-metric span { color: var(--ref-muted); font-size: 13px; }
+#app#app .aps-app-reference .ee-app .ee-metric strong { color: var(--ref-ink); font-size: clamp(22px, 2.2vw, 28px); }
+#app#app .aps-app-reference .ee-app .ee-panel h2 { color: var(--ref-ink); font-size: 17px; font-weight: 600; }
+#app#app .aps-app-reference .ee-app .ee-card:hover { border-color: var(--ref-line-strong); }
+#app#app .aps-app-reference .ee-app .ee-avatar { background: var(--ref-selected); color: var(--ref-accent); }
+
+/* Compact evaluation cards: optional metadata stays behind native disclosure. */
+.ee-app .ee-card-details{border-top:1px solid var(--ee-line);padding-top:8px;font-size:.82rem;min-width:0}
+.ee-app .ee-card-details summary{color:var(--ee-muted);padding:4px 0}
+.ee-app .ee-card-details[open] p{margin-top:6px}
+.ee-app [data-ee-configuration] details.ee-panel > summary{font-weight:600}
+.ee-app [data-ee-configuration] details.ee-panel[open] > summary{margin-bottom:8px}
+
+/* Reference navigation: distinct supervisor selector, team and leadership screens. */
+.ee-app .ee-reference-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 18px;text-align:left}
+.ee-app .ee-reference-header h1{margin:0 0 6px}
+.ee-app .ee-reference-count{font-size:.82rem;color:var(--ee-muted)}
+.ee-app .ee-reference-header .ee-person,.ee-app .ee-team-identity{flex-wrap:wrap;justify-content:flex-start}
+.ee-app .ee-reference-filter{font-size:.85rem;min-width:0}
+.ee-app .ee-reference-filter[open]{display:grid;gap:8px;flex:1 1 220px}
+.ee-app .ee-reference-filter label{margin:6px 0}
+.ee-app [data-ee-reference] .ee-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ee-app .ee-supervisor-selector{padding:18px}
+.ee-app .ee-supervisor-card{gap:8px;align-content:start;justify-items:stretch;text-align:center}
+.ee-app .ee-supervisor-card .ee-supervisor-select{display:grid;justify-items:center;align-content:start;gap:8px;width:100%;border:0;background:transparent;padding:8px;min-width:0;white-space:normal}
+.ee-app .ee-supervisor-select strong{overflow-wrap:anywhere;max-width:100%}
+.ee-app .ee-supervisor-select .ee-department-chip{justify-self:center}
+.ee-app .ee-supervisor-pdf{justify-self:center;color:var(--ee-accent);font-size:.85rem}
+.ee-app[data-ee-view="own-team"] .ee-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ee-app[data-ee-view="own-team"] [data-ee-own]{margin-top:20px}
+#app#app .aps-app-reference .ee-app:is([data-ee-view="gm"],[data-ee-view="supervisor"])>.ee-header h1{display:none}
+#app#app .aps-app-reference .ee-app[data-ee-view="own-team"]>.ee-header{flex-direction:row;justify-content:space-between;text-align:left}
+@media(max-width:900px){.ee-app [data-ee-reference] .ee-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.ee-app [data-ee-reference] .ee-grid{grid-template-columns:1fr}.ee-app[data-ee-view="own-team"] .ee-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.ee-app .ee-reference-header .ee-editor-actions{width:100%}.ee-app .ee-reference-toolbar{align-items:stretch}}
+
+/* Reference layout — scoped to this application, including modal top-layer content. */
+#app#app .aps-app-reference .ee-app .ee-header{flex-direction:row;justify-content:space-between;text-align:left;align-items:center}
+#app#app .aps-app-reference .ee-app .ee-header h1{font-size:24px;font-weight:700;line-height:1.25}
+#app#app .aps-app-reference .ee-app > p{text-align:left}
+#app#app .aps-app-reference .ee-app .ee-metric::before{display:none}
+#app#app .aps-app-reference .ee-app .ee-metric{box-shadow:none;padding:16px;min-height:76px}
+#app#app .aps-app-reference .ee-app .ee-metric span{text-transform:uppercase;font-size:11px;font-weight:600;letter-spacing:.04em}
+#app#app .aps-app-reference .ee-app .ee-card{box-shadow:none;border-color:var(--ref-line-strong);padding:16px;gap:9px}
+#app#app .aps-app-reference .ee-app .ee-card .ee-primary{background:var(--ee-accent);border-color:transparent;color:#fff}
+#app#app .aps-app-reference .ee-app .ee-supervisor-card{border-color:var(--ref-line)}
+.ee-app [data-ee-reference-mode="gm"] .ee-card,.ee-app [data-ee-reference-mode="team"] .ee-card{min-height:195px}
+.ee-app .ee-avatar{position:relative;overflow:hidden;display:grid;place-items:center}
+.ee-app .ee-avatar img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;border-radius:50%}
+.ee-app .ee-score-strip[data-classification="Excellent"]{background:#e8f9ef;color:#166534;border-color:#16a34a}
+.ee-app .ee-score-strip[data-classification="Good"]{background:#edf4ff;color:#1d4ed8;border-color:#2563eb}
+.ee-app .ee-score-strip[data-classification="Fair"]{background:#fff3df;color:#9a3412;border-color:#ea580c}
+.ee-app .ee-score-strip[data-classification="Needs Improvement"]{background:#fee2e2;color:#991b1b;border-color:#dc2626}
+.ee-app .ee-score-strip[data-rated="true"] span{color:inherit}
+.ee-app .ee-report-button{color:var(--ee-accent);font-weight:600}
+.ee-app dialog.ee-modal{position:fixed;inset:0;margin:auto;width:min(860px,calc(100% - 28px));max-width:calc(100% - 28px);max-height:calc(100dvh - 40px);overflow:auto;overscroll-behavior:contain;background:var(--ee-surface);color:var(--ee-text);padding:24px;box-shadow:0 16px 55px #0003;border:1px solid var(--ee-line);border-radius:14px;min-width:0}
+.ee-app dialog.ee-modal:not([open]){display:none!important}
+.ee-app dialog.ee-modal::backdrop{background:#0007}
+.ee-app dialog.ee-modal h2{font-size:1.2rem;margin-bottom:8px}
+.ee-app dialog.ee-modal form{display:grid;gap:12px;min-width:0}
+.ee-app dialog.ee-modal textarea{width:100%;min-height:78px;max-width:100%;font:inherit;color:var(--ee-text);background:var(--ee-bg);border:1px solid var(--ee-line);border-radius:8px;padding:10px}
+.ee-app .ee-rating-preview{background:var(--ee-soft);padding:14px;border-radius:8px;color:var(--ee-accent);font-size:1rem;font-weight:600}
+.ee-app .ee-rating-card{min-width:0;margin:10px 0;padding:14px;border:1px solid var(--ee-line);border-radius:12px;display:grid;gap:10px}
+.ee-app .ee-rating-card legend{font-weight:600;max-width:100%;overflow-wrap:anywhere}
+.ee-app .ee-rating-stars{display:flex;gap:4px;flex-wrap:wrap}
+.ee-app .ee-rating-stars button{font-size:1.55rem;min-width:42px;padding:3px 8px;color:var(--ee-muted);background:transparent}
+.ee-app .ee-rating-stars button[data-filled="true"]{color:#d97706}
+.ee-app .ee-rating-value{font-size:.85rem;font-weight:600}
+.ee-app .ee-rating-select{font-size:.75rem}
+.ee-app .ee-rating-tabs,.ee-app .ee-manual-tabs{border-bottom:1px solid var(--ee-line);padding-bottom:8px}
+.ee-app .ee-rating-tabs button[aria-pressed="true"],.ee-app .ee-manual-tabs button[aria-pressed="true"]{border-color:var(--ee-accent);color:var(--ee-accent)}
+.ee-app .ee-manual-content{padding:16px 0;min-height:140px}
+.ee-app .ee-manual-content h3{font-size:1.25rem;margin:0 0 12px}
+.ee-app .ee-report-section{padding:14px;border:1px solid var(--ee-line);border-radius:12px;margin:12px 0;display:grid;gap:10px}
+.ee-app .ee-report-section .ee-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+.ee-app .ee-report-ratings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ee-app .ee-report-ratings p{display:flex;justify-content:space-between;gap:8px;padding:8px;background:var(--ee-card);border-radius:6px}
+.ee-app .ee-assignment-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(140px,1fr);align-items:center;gap:12px;padding:12px;border:1px solid var(--ee-line);border-radius:10px;margin:8px 0}
+.ee-app .ee-settings-state{background:var(--ee-soft);border-radius:10px;padding:14px;font-weight:600}
+@media(min-width:1450px){.ee-app[data-ee-view="directory"] [data-ee-grid]{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:600px){.ee-app dialog.ee-modal{padding:14px;max-height:calc(100dvh - 20px);width:calc(100% - 16px);max-width:calc(100% - 16px)}.ee-app .ee-report-ratings,.ee-app .ee-assignment-row{grid-template-columns:1fr}.ee-app .ee-rating-stars button{min-width:40px}}
+html[data-aps-monday-theme="dark"] .ee-app .ee-score-strip[data-rated="true"],[data-theme="dark"] .ee-app .ee-score-strip[data-rated="true"]{background:var(--ee-card);color:var(--ee-text)}
+
+/* Hosted reference parity corrections. Color mapping is presentation-only. */
+.ee-app [data-department="it"]{--ee-accent:#0369a1;--ee-soft:#e0f2fe}
+.ee-app[data-ee-view="gm"]>.ee-header,.ee-app[data-ee-view="supervisor"]>.ee-header{display:none!important}
+.ee-app:is([data-ee-view="gm"],[data-ee-view="supervisor"]) [data-ee-notices]{display:none}
+.ee-app .ee-reference-header{margin-top:0}
+.ee-app .ee-period-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--ee-line);border-radius:10px;padding:12px}
+.ee-app .ee-period-toggle small{display:block;font-weight:400;color:var(--ee-muted);font-size:.78rem}
+.ee-app .ee-period-toggle input{appearance:none;flex:0 0 46px;width:46px;height:26px;border-radius:20px;background:#64748b;position:relative;cursor:pointer;padding:0}
+.ee-app .ee-period-toggle input::before{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:white}
+.ee-app .ee-period-toggle input:checked{background:#15803d;border-color:#15803d}
+.ee-app .ee-period-toggle input:checked::before{left:23px}
+.ee-app .ee-period-toggle input:indeterminate{background:#b45309}
+.ee-app .ee-period-toggle input:indeterminate::before{left:13px}
+.ee-app .ee-card[data-department] .ee-department-chip{background:var(--ee-soft);color:var(--ee-accent)}
+.ee-app [data-ee-departments] button.ee-department-chip{background:var(--ee-soft);color:var(--ee-accent);min-height:30px;padding:4px 10px}
+.ee-app .ee-report-button{width:100%}
+.ee-app [data-ee-reference-mode="gm"] .ee-card .ee-score-strip{min-height:54px}
+.ee-app [data-ee-reference-mode="gm"] .ee-card .ee-score-strip span{font-size:.78rem}
+.ee-app [data-ee-reference-mode="gm"] .ee-card .ee-score-strip strong{order:2}
+.ee-app .ee-card .ee-person-name p{font-size:.78rem}
+.ee-app [data-ee-reference-mode="selector"] .ee-supervisor-card{min-height:168px}
+.ee-app .ee-supervisor-card .ee-supervisor-select{min-height:108px}
+.ee-app .ee-rating-card .ee-rating-value{justify-self:end}
+.ee-app .ee-avatar img[hidden]{display:none!important}
+html[data-aps-monday-theme="dark"] .ee-app .ee-card[data-department] .ee-department-chip,[data-theme="dark"] .ee-app .ee-card[data-department] .ee-department-chip,.dark .ee-app .ee-card[data-department] .ee-department-chip{background:var(--ee-card);color:var(--ee-text)}
+html[data-aps-monday-theme="dark"] .ee-app [data-ee-departments] button.ee-department-chip,[data-theme="dark"] .ee-app [data-ee-departments] button.ee-department-chip,.dark .ee-app [data-ee-departments] button.ee-department-chip{background:var(--ee-card);color:var(--ee-text)}

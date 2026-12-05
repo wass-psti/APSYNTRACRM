@@ -61,13 +61,15 @@ export async function runFuelTransPerformance({openActor,actor}){
    for(let i=0;i<30;i++)for(const destination of ['tickets','dashboard']){
     const start=performance.now();
     await pick('.ft-navigation a[href$="/'+destination+'"]').click({timeout:10000});
-    await pick(destination==='dashboard'?'.ft-dashboard-grid':'.ft-queue-panel').waitFor({timeout:15000});
+    await pick(destination==='dashboard'?'.ft-dashboard-grid':'.ft-list-page.ft-queue-page').waitFor({timeout:15000});
     await twoFrames(page);
     const readyMs=performance.now()-start;
     const reads=await observe.drain();
     const counts=reads.filter(row=>row.operation==='ticket-count').length;
     const lists=reads.filter(row=>row.operation==='ticket-list').length;
-    assert.equal(counts,destination==='dashboard'?6:0,'Dashboard count fan-out changed');
+    // Dashboard: six KPI counts. Ticket queue: inactive-tab total + sidebar badge total.
+    const expectedCountRequests=destination==='dashboard'?6:2;
+    assert.equal(counts,expectedCountRequests,'Signed application count-read contract changed');
     assert.equal(lists,1,'Expected exactly one list request');
     assert.equal(reads.length,counts+lists,'Unexpected membership or repeated read');
     samples[destination].push({readyMs,requests:reads.length,countRequests:counts,

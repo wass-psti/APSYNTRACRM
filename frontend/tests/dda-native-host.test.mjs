@@ -18,6 +18,9 @@ function fixture(){
  return {auth,container,context,calls,module};
 }
 test('DDA route metadata stays Work Management-owned and release switch controls sidebar',()=>{
+ assert.equal(DDA_APPLICATION.name,'WorkTracer Portal');
+ assert.equal(DDA_APPLICATION.label,'WorkTracer Portal');
+ assert.equal(DDA_APPLICATION.route,'#/daily-department-activity');
  assert.equal(workspaceApplicationRouteAccess(DDA_APPLICATION.route,WORK_MANAGEMENT_WORKSPACE_ID).allowed,true);
  assert.equal(workspaceApplicationRouteAccess(DDA_APPLICATION.route,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa').allowed,false);
  assert.equal(workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID,[]).some(x=>x.id===DDA_APPLICATION.id),DDA_RELEASE_ENABLED);

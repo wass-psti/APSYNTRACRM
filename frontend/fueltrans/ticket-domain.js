@@ -5,6 +5,8 @@ export const PRIORITIES = Object.freeze(['Low','Medium','High','Critical']);
 export const CAN_CREATE = Object.freeze(['admin','call_center_specialist','unioil','aramco','rephil','petron']);
 export const CAN_CHANGE_STATUS = Object.freeze(['admin','fueltrans','global_l1_support','local_l2_support','call_center_specialist']);
 export const pageSize = 25;
+// Ticket ID, client, station and issue keywords (reference queue search contract).
+export const TICKET_SEARCH_FIELDS = Object.freeze(['ticket_number','client_code','payload->>stationName','payload->>stationId','payload->>name','payload->>issueDetails']);
 export function escapeHTML(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 export function permitted(m){return m?.enabled===true && m?.status==='active' && typeof m.workspace_id==='string' && /^[0-9a-f-]{36}$/i.test(m.workspace_id);}
 export function clientForMembership(m){return CLIENTS.includes(String(m?.role||'').toUpperCase())?String(m.role).toUpperCase():null;}
@@ -46,7 +48,7 @@ export function buildTicketQuery({workspaceId,archived=false,status='all',search
  const q=new URLSearchParams();q.set('select','workspace_id,id,ticket_number,client_code,created_by,assigned_l1,assigned_l2,status,archived,payload,created_at,updated_at');q.set('workspace_id',`eq.${workspaceId}`);q.set('archived',`eq.${archived}`);if(status!=='all')q.set('status',`eq.${status}`);
  // Search is scoped to server-indexable fields, not just the visible first page.
  const token=String(search||'').trim();if(token.length>80)throw new Error('Search must be 80 characters or fewer.');
- if(token){const clean=token.replace(/[%*(),.\\]/g,'').trim();if(clean)q.set('or',`(ticket_number.ilike.*${clean}*,client_code.ilike.*${clean}*)`);}
+ if(token){const clean=token.replace(/[%*(),.:"\\]/g,'').trim();if(clean)q.set('or',`(${TICKET_SEARCH_FIELDS.map(field=>`${field}.ilike.*${clean}*`).join(',')})`);}
  q.set('order','updated_at.desc,id.desc');q.set('limit',String(limit));q.set('offset',String(page*limit));return q.toString();
 }
 export function parseTotal(contentRange,fallback){const match=/\/(\d+|\*)$/.exec(contentRange||'');return match?.[1]&&match[1]!=='*'?Number(match[1]):fallback;}

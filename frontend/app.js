@@ -1,22 +1,25 @@
+import './brand-fonts.js?v=cp-shell-04-20261204';
+import {currentOrganizationalDepartment} from './organization/department-directory.js';
 import {renderRecoveryChoices} from './tradelink/draft-recovery-ui.js';
 import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller.js';
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js';
 import {syncFuelTrans} from './fueltrans-lazy.js';
-import {syncIntracom} from './intracom-host.js?v=cp-intracom-ui-02a-20261203';
+import {syncIntracom} from './intracom-host.js?v=cp-intracom-ui-04a-20261204';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP} from './intracom-route.js';
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01';
 import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-02a2';
 import {EMPLOYEE_EVALUATION_SECTION,EMPLOYEE_EVALUATION_ROUTE,EMPLOYEE_EVALUATION_HOST_MARKUP} from './employee-evaluation-route.js';
-import {WORK_MANAGEMENT_BOARD_IDS} from './workspace-application-ownership.js?v=cp-ic-crm-01';
+import {WORK_MANAGEMENT_BOARD_IDS} from './workspace-application-ownership.js?v=cp-crm-sidebar-label-02a-20261205';
 import {TOOL_TRACEABILITY_SECTION,TOOL_TRACEABILITY_ROUTE,TOOL_TRACEABILITY_HOST_MARKUP} from './tool-traceability-route.js';
-import {syncDda} from './dda-native-host.js?v=cp-dda-ui-05-20261126';
-import {DDA_APPLICATION,DDA_RELEASE_ENABLED,DDA_ROUTE_SECTION,DDA_HOST_MARKUP} from './dda-release.js';
+import {syncDda} from './dda-native-host.js?v=cp-dda-ui-08-20261204';
+import {DDA_APPLICATION,DDA_RELEASE_ENABLED,DDA_ROUTE_SECTION,DDA_HOST_MARKUP} from './dda-release.js?v=cp-crm-sidebar-label-02a-20261205';
 import {OrderIntakeOperationalClient as OrderIntakeRegistryClient} from './order-intake-operational-client.js';
 import {buildConfirmation} from './order-intake-confirmation.js';
 import {confirmationFields,bindConfirmationForm,readConfirmationForm} from './order-intake-confirmation-ui.js';
 import {recipientFields,notificationInbox} from './order-intake-notifications.js';
 import {nativeEditable,orderEditorDraft,orderEditorMarkup,updateOrderEditorPreview,createOrderEditorSave} from './order-intake-editor.js';
-import {orderTablePage,orderExportCsv,compareOrderDecimals,decimalParts} from './order-intake-search.js';
+import {historicalEditable,historicalEditorMarkup,createHistoricalEditorSave} from './order-intake-historical-editor.js';
+import {orderTablePage,orderPageSize,orderExportCsv,compareOrderDecimals,decimalParts} from './order-intake-search.js';
 import {runOrderBulk,validateBulkRequest} from './order-intake-bulk.js';
 import {bulkFields} from './order-intake-bulk-ui.js';
 import {lifecycleActions,lifecycleFields,saveLifecycle,bindWorkflowDrag} from './order-intake-lifecycle.js';
@@ -24,6 +27,7 @@ import {readOrderIntakePreference,saveOrderIntakePreference} from './order-intak
 import {parseOrderIntakeRoute,orderIntakeHref} from './order-intake-route.js';
 import {createOrderIntakeReadState,filterOrderIntakeRows} from './order-intake-read-state.js';
 import {renderOrderIntake} from './order-intake-ui.js';
+import {oiIcon,oiSubmitIcon} from './order-intake-icons.js';
 import {applySearchVisibility} from './interaction-search.js';
 import {createFrameCoalescer} from './frame-coalescer.js';
 import {mountBoardHorizontalRail} from './board/presentation/horizontal-rail.js';
@@ -38,7 +42,9 @@ import {mountAvatarImages} from './profile-avatar.js';
 
 import {renderWorkspaceSwitcher,renderWorkspaceInviteLaunch,openWorkspaceSelector,openWorkspaceInvitationDialog,closeWorkspacePanels,WS01_SWITCHING_ENABLED} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
-import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-ic-crm-01';
+import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-crm-sidebar-label-02a-20261205';
+import {orderApplications,parseAppOrder} from './shell-navigation.js?v=cp-dash-apps-01-20261205';
+import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar} from './member-avatars.js';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js';
 import {readWorkspacePreference,writeWorkspacePreference,watchWorkspacePreference,restoreWorkspacePreference} from './workspace-preference.js';
 import {WorkspaceInvitationClient,WS02D_INVITE_CLIENT_ENABLED} from './workspace-invitation-client.js';
@@ -52,7 +58,8 @@ import {validateAccessRequest} from './request-access.js';
 import {captureAuthReturn,
  inspectRecoveryToken,requestPasswordRecovery,applyRecoveredPassword} from './auth/account-flows.js';
 import {mountAuthExperience} from './auth/experience.js';
-import {sidebarIcon,animateSidebarSelection,stopSidebarSelection} from './sidebar-visuals.js';
+import {sidebarIcon,animateSidebarSelection,stopSidebarSelection} from './sidebar-visuals.js?v=cp-crm-icon-01d-20261204';
+import {boardIcon} from './board-icons.js?v=cp-crm-boards-icon-01-20261205';
 import {sidebarActiveRoute} from './sidebar-active-route.js?v=cp-ic-crm-01';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
@@ -234,7 +241,7 @@ import {createRemainingNativeSearchAdapters,readNativeSearchRecordDetail,renderN
 import {startInputExperience} from './input-experience.js';
 import {startMetricsExperience} from './metrics-experience.js';
 import {applyTimeTrackerOverviewFilters,filterTimeTrackerOverviewRows,syncTimeTrackerOverviewClock,timeTrackerOverviewCsv} from './time-tracker-overview.js';
-import {applyTimeTrackerLogSearch,filterTimeTrackerLogRows,timeTrackerLogCsv,timeTrackerLogRowsForSnapshot,retainTimeTrackerLogDetailIds,TT_LOG_DEFAULT_FILTERS,startTimeTrackerLogColumnResize} from './time-tracker-log.js';
+import {applyTimeTrackerLogSearch,filterTimeTrackerLogRows,timeTrackerLogCsv,timeTrackerLogRowsForSnapshot,retainTimeTrackerLogDetailIds,TT_LOG_DEFAULT_FILTERS,TT_LOG_INITIAL_FILTERS,startTimeTrackerLogColumnResize} from './time-tracker-log.js';
 import {filterTimeTrackerReportRows,applyTimeTrackerReportSearch,TT_REPORT_DEFAULT_FILTERS} from './time-tracker-reports.js';
 import {timeTrackerCalendarMonth,shiftTimeTrackerCalendarMonth} from './time-tracker-calendar.js';
 import {TT_OT_DEFAULT_FILTERS,TT_OT_WRITES_ACCEPTED,TT_OT_MAX_WEEK_OFFSET,timeTrackerOtWeek,timeTrackerOtWeekOffsetForDate,updateTimeTrackerOvertimePreview,updateTimeTrackerManualOtPreview,timeTrackerOtFilingAvailability,timeTrackerOtFormMinutes,validateOvertimeRequestEdit} from './time-tracker-overtime.js';
@@ -248,6 +255,7 @@ import {timeTrackerGpsWindow,summarizeGps} from './time-tracker-gps.js';
 import {TT_BOARD_GPS_PROJECTION_ENABLED,loadTimeTrackerBoardGps,renderTimeTrackerBoardGps} from './time-tracker-board-projection.js';
 import {renderTimeTrackerMainGroup} from './time-tracker-main-group.js';
 import {findTimeTrackerAttendanceBoard,TIMETRACKER_APPLICATION_ROUTE} from './time-tracker-application.js';
+import {projectTimeTrackerNotifications,renderTimeTrackerNotifications,timeTrackerNotificationBadge} from './time-tracker-notifications.js';
 import {canViewTimeTrackerEmployees} from './time-tracker-application.js';
 import {FUELTRANS_APPLICATION_ROUTE,FUELTRANS_BOARD_ID,fuelTransApplicationHref,parseFuelTransApplicationRoute} from './fueltrans-application-route.js';
 import {openTimeTrackerAddDepartmentModal} from './apps/TimeTracker/time-tracker-add-department-modal.js';
@@ -468,7 +476,7 @@ async function getSystemAdminClient(){
 let performanceProfileAbort=null;
 const startupCriticalPath=createStartupCriticalPath();
 const state={workspaceTransitionPending:false,workspaceTransitionTargetId:null,workspaceTransitionTargetName:'',performanceBusy:false,performanceReport:null,context:null,boardCatalogError:'',crmRoleSnapshot:null,workspaceRelationSnapshot:null,avatarMutationBusy:false,user:null,boards:[],archived:[],trashed:[],showArchived:false,showTrash:false,boardSearch:'',boardItemSearch:'',mrhTrackerFilters:{...MATERIAL_TRACKER_DEFAULT_FILTERS},mrhTrackerScope:'',mrhAddView:false,mrhAddBusy:false,groupEditId:null,groupEditBusy:false,inlineCell:null,inlineCellBusy:false,inlineAddBusy:false,row01Busy:false,row01Result:null,bulk02Busy:false,bulk02Result:null,bulk02Access:null,boardLifecycleBusy:false,columnOrderBusy:false,board:null,boardUi:null,boardPageBusy:false,boardPageError:'',issues:[],edit:false,boardManage:false,
-  view:'overview',boardId:null,tab:'items',fuelTrackSection:'dashboard',fuelTrackAnalyticsView:'fuel-price',fuelTrackAnalyticsRange:'all',fuelTrackAnalyticsMetric:'both',fuelTrackRequestFilters:{...FUELTRACK_REQUEST_FILTER_DEFAULTS},fuelTrackRequestScope:'',fuelTrackBackend:null,fuelTrackBackendBusy:false,fuelTrackBackendError:'',fuelTrackPreflight:null,fuelTrackPreflightBusy:false,fuelTrackPendingSubmission:null,fuelTrackReceiptLink:null,fuelTrackRefuelingDialog:null,fuelTrackActivity:null,fuelTrackActivityBusy:false,fuelTrackActivityError:'',fuelTrackActivityFilters:{...FUELTRACK_ACTIVITY_FILTER_DEFAULTS},loading:false,loadingIssues:false,frtFinance:null,frtFinanceBusy:false,frtFinanceRunId:0,frtFinanceView:'tracker',frtStatusFilter:'all',frtSearchQuery:'',frtFilingFilter:'all',frtDateFrom:'',frtDateTo:'',frtPage:0,frtRouteCompanyCode:null,frtRouteAction:'',frtRouteSection:'',frtReturnScrollTop:0,frtFinanceScopeKey:'',ttStandalone:false,frtStandalone:false,tlStandalone:false,fuelTrackStandalone:false,fuelTransStandalone:false,ttBoardGpsEligible:false,ttBoardAttendance:null,ttAttendance:null,ttOjtSelected:null,ttOjtSnapshot:null,ttOjtBusy:false,ttOjtError:'',ttOjtSuccess:'',ttOjtPending:false,ttClockPending:null,ttAutoClockoutBusy:false,ttAutoClockoutRunId:0,ttBusy:false,ttError:'',ttSuccess:'',ttClockCorrectionNotice:'',ttClockStage:'idle',ttGeoPromptVisible:false,ttGeoPermission:'unknown',ttGeoMessage:'',ttRunId:0,ttReportPeriod:'all',ttReportFilters:{...TT_REPORT_DEFAULT_FILTERS},ttCalendarMonth:'',ttCalendarSelectedDay:'',ttOtFilters:{...TT_OT_DEFAULT_FILTERS},ttOtManualVisibleCount:50,ttOtExpandedRequestIds:[],ttOtModalOpen:false,ttOtDraft:{},ttHoursWeekOffset:0,ttHoursMonth:'',ttHoursSelectedDay:'',ttTeam:null,ttTeamBusy:false,ttTeamError:'',ttTeamRunId:0,ttTeamFilters:{search:'',role:'All',layout:'list'},ttMonitor:null,ttMonitorHistory:[],ttMonitorBusy:false,ttMonitorError:'',ttMonitorRunId:0,ttLogGpsData:null,ttLogGpsBusy:false,ttLogGpsError:'',ttLogGpsErrorRecordId:'',ttLogGpsRunId:0,ttLogGpsCacheAt:0,ttLogExpandedIds:[],ttLogSelectedIds:[],ttLogAdminEditor:null,ttLogAdminDeleteConfirm:null,ttLogAdminBusy:false,ttLogAdminError:'',ttLogAdminSuccess:'',ttGpsData:null,ttGpsBusy:false,ttGpsError:'',ttGpsRunId:0,ttGpsCacheAt:0,ttGpsView:'map',ttGpsFilters:{},ttMapConsent:true,ttMapConsentIdentity:'',ttView:'clock',ttEmployeesSearch:'',ttEmployeesTab:'directory',ttEmployeesDepartment:'',ttOverviewFilters:{search:'',location:'all',department:'all',status:'all',sort:'newest'},ttLogFilters:{...TT_LOG_DEFAULT_FILTERS},frtFinanceDetail:null,frtFinanceDetailBusy:false,frtFinanceDetailId:null,frtFinanceDetailRevision:0,filter:'',error:null,authBusy:false,acceptance:null,acceptanceBusy:false,boardTtSignedResult:null,boardTtSignedBusy:false,pagesAcceptance:null,pagesBusy:false,nativeAcceptance:null,nativeBusy:false,foundationRows:[],foundationBusy:false,provisionBusy:false,foundationLog:[],foundationError:'',foundationTesting:false,foundationTestResult:null,securityBusy:false,securityResult:null,securityProgress:[],securityWriteBusy:false,securityWriteResult:null,frtSecurityBusy:false,frtSecurityResult:null,ci07Busy:false,ci07Result:null,ci07RunId:0,sec14Busy:false,sec14Result:null,sec14RunId:0,sec14DenialBusy:false,sec14DenialResult:null,sec14DenialRunId:0,sec07Busy:false,sec07Result:null,sec09Busy:false,sec09Result:null,sec09RunId:0,sec10Busy:false,sec10Result:null,sec10RunId:0,effectiveAccessBusy:false,effectiveAccessResult:null,effectiveAccessRunId:0,securityBoardsError:'',tradeLinkSetupBusy:false,tl03ReadBusy:false,tl03ReadResult:null,tl03ReadRunId:0,tl03RevokeArmed:false,tl03RevokedReport:null,ws01B2Busy:false,ws01B2Result:null,ws01B2RunId:0,ws02dB3Busy:false,ws02dB3Report:null,ws02dB3RunId:0,ws02dB3HttpsBusy:false,ws02dB3HttpsReport:null,ws02dB3HttpsRunId:0,ws02dB3RlsBusy:false,ws02dB3RlsReport:null,ws02dB3RlsRunId:0,ws02dB3HandoffPending:false,ws02dB3RevokeArmed:false,ws02dB3RevokedReport:null,b2QaBusy:false,b2QaReport:null,b2QaRunId:0,b4QaBusy:false,b4QaReport:null,b4QaRunId:0,phaseBDenialBusy:false,phaseBDenialReport:null,phaseBDenialRunId:0,tradeLinkSection:'overview',tradeLinkModuleRole:'',tradeLinkActivity:null,tradeLinkActivityBusy:false,tradeLinkActivityError:'',tradeLinkAnalytics:null,tradeLinkAnalyticsBusy:false,tradeLinkAnalyticsRunId:0,tradeLinkAnalyticsError:'',tradeLinkDraft:initialTradeLinkDraftView(),roleVerified:false,adminVerified:false,roleData:null,roleTab:'roles',applicationRoleTabModule:null,applicationRoleTab:'application',toolTraceabilityRoleAvailable:false,roleBusy:false,roleError:'',userRoleData:null,userRoleSelected:null,userRoleSection:'applications',userRoleBoardSearch:'',userRoleBatchMode:false,userRoleBatchSelected:[],userRoleBatchMemberSearch:'',userRoleBatchIdentity:'',userRoleBatchScope:'module',userRoleBatchResource:'',userRoleBatchRole:'',userRoleBatchAction:'assign',userRoleBatchModulesSelected:[],userRoleBatchModuleRoles:{},userRoleNativeBatchResults:[],userRoleBusy:false,userRoleError:'',systemAdminData:null,systemAdminBusy:false,systemAdminError:''};
+  view:'overview',boardId:null,tab:'items',fuelTrackSection:'dashboard',fuelTrackAnalyticsView:'fuel-price',fuelTrackAnalyticsRange:'all',fuelTrackAnalyticsMetric:'both',fuelTrackRequestFilters:{...FUELTRACK_REQUEST_FILTER_DEFAULTS},fuelTrackRequestScope:'',fuelTrackBackend:null,fuelTrackBackendBusy:false,fuelTrackBackendError:'',fuelTrackPreflight:null,fuelTrackPreflightBusy:false,fuelTrackPendingSubmission:null,fuelTrackReceiptLink:null,fuelTrackRefuelingDialog:null,fuelTrackActivity:null,fuelTrackActivityBusy:false,fuelTrackActivityError:'',fuelTrackActivityFilters:{...FUELTRACK_ACTIVITY_FILTER_DEFAULTS},loading:false,loadingIssues:false,frtFinance:null,frtFinanceBusy:false,frtFinanceRunId:0,frtFinanceView:'tracker',frtStatusFilter:'all',frtSearchQuery:'',frtFilingFilter:'all',frtDateFrom:'',frtDateTo:'',frtPage:0,frtRouteCompanyCode:null,frtRouteAction:'',frtRouteSection:'',frtReturnScrollTop:0,frtFinanceScopeKey:'',ttStandalone:false,frtStandalone:false,tlStandalone:false,fuelTrackStandalone:false,fuelTransStandalone:false,ttBoardGpsEligible:false,ttBoardAttendance:null,ttAttendance:null,ttOjtSelected:null,ttOjtSnapshot:null,ttOjtBusy:false,ttOjtError:'',ttOjtSuccess:'',ttOjtPending:false,ttClockPending:null,ttAutoClockoutBusy:false,ttAutoClockoutRunId:0,ttBusy:false,ttError:'',ttSuccess:'',ttClockCorrectionNotice:'',ttClockStage:'idle',ttGeoPromptVisible:false,ttGeoPermission:'unknown',ttGeoMessage:'',ttRunId:0,ttReportPeriod:'all',ttReportFilters:{...TT_REPORT_DEFAULT_FILTERS},ttCalendarMonth:'',ttCalendarSelectedDay:'',ttOtFilters:{...TT_OT_DEFAULT_FILTERS},ttOtManualVisibleCount:50,ttOtExpandedRequestIds:[],ttOtModalOpen:false,ttOtDraft:{},ttHoursWeekOffset:0,ttHoursMonth:'',ttHoursSelectedDay:'',ttTeam:null,ttTeamBusy:false,ttTeamError:'',ttTeamRunId:0,ttTeamFilters:{search:'',role:'All',layout:'list'},ttMonitor:null,ttMonitorHistory:[],ttMonitorBusy:false,ttMonitorError:'',ttMonitorRunId:0,ttLogGpsData:null,ttLogGpsBusy:false,ttLogGpsError:'',ttLogGpsErrorRecordId:'',ttLogGpsRunId:0,ttLogGpsCacheAt:0,ttLogExpandedIds:[],ttLogSelectedIds:[],ttLogAdminEditor:null,ttLogAdminDeleteConfirm:null,ttLogAdminBusy:false,ttLogAdminError:'',ttLogAdminSuccess:'',ttGpsData:null,ttGpsBusy:false,ttGpsError:'',ttGpsRunId:0,ttGpsCacheAt:0,ttGpsView:'map',ttGpsFilters:{},ttMapConsent:true,ttMapConsentIdentity:'',ttView:'clock',ttEmployeesSearch:'',ttEmployeesTab:'directory',ttEmployeesDepartment:'',ttOverviewFilters:{search:'',location:'all',department:'all',status:'all',sort:'newest'},ttLogFilters:{...TT_LOG_INITIAL_FILTERS},frtFinanceDetail:null,frtFinanceDetailBusy:false,frtFinanceDetailId:null,frtFinanceDetailRevision:0,filter:'',error:null,authBusy:false,acceptance:null,acceptanceBusy:false,boardTtSignedResult:null,boardTtSignedBusy:false,pagesAcceptance:null,pagesBusy:false,nativeAcceptance:null,nativeBusy:false,foundationRows:[],foundationBusy:false,provisionBusy:false,foundationLog:[],foundationError:'',foundationTesting:false,foundationTestResult:null,securityBusy:false,securityResult:null,securityProgress:[],securityWriteBusy:false,securityWriteResult:null,frtSecurityBusy:false,frtSecurityResult:null,ci07Busy:false,ci07Result:null,ci07RunId:0,sec14Busy:false,sec14Result:null,sec14RunId:0,sec14DenialBusy:false,sec14DenialResult:null,sec14DenialRunId:0,sec07Busy:false,sec07Result:null,sec09Busy:false,sec09Result:null,sec09RunId:0,sec10Busy:false,sec10Result:null,sec10RunId:0,effectiveAccessBusy:false,effectiveAccessResult:null,effectiveAccessRunId:0,securityBoardsError:'',tradeLinkSetupBusy:false,tl03ReadBusy:false,tl03ReadResult:null,tl03ReadRunId:0,tl03RevokeArmed:false,tl03RevokedReport:null,ws01B2Busy:false,ws01B2Result:null,ws01B2RunId:0,ws02dB3Busy:false,ws02dB3Report:null,ws02dB3RunId:0,ws02dB3HttpsBusy:false,ws02dB3HttpsReport:null,ws02dB3HttpsRunId:0,ws02dB3RlsBusy:false,ws02dB3RlsReport:null,ws02dB3RlsRunId:0,ws02dB3HandoffPending:false,ws02dB3RevokeArmed:false,ws02dB3RevokedReport:null,b2QaBusy:false,b2QaReport:null,b2QaRunId:0,b4QaBusy:false,b4QaReport:null,b4QaRunId:0,phaseBDenialBusy:false,phaseBDenialReport:null,phaseBDenialRunId:0,tradeLinkSection:'overview',tradeLinkModuleRole:'',tradeLinkActivity:null,tradeLinkActivityBusy:false,tradeLinkActivityError:'',tradeLinkAnalytics:null,tradeLinkAnalyticsBusy:false,tradeLinkAnalyticsRunId:0,tradeLinkAnalyticsError:'',tradeLinkDraft:initialTradeLinkDraftView(),roleVerified:false,adminVerified:false,roleData:null,roleTab:'roles',applicationRoleTabModule:null,applicationRoleTab:'application',toolTraceabilityRoleAvailable:false,roleBusy:false,roleError:'',userRoleData:null,userRoleSelected:null,userRoleSection:'applications',userRoleBoardSearch:'',userRoleBatchMode:false,userRoleBatchSelected:[],userRoleBatchMemberSearch:'',userRoleBatchIdentity:'',userRoleBatchScope:'module',userRoleBatchResource:'',userRoleBatchRole:'',userRoleBatchAction:'assign',userRoleBatchModulesSelected:[],userRoleBatchModuleRoles:{},userRoleNativeBatchResults:[],userRoleBusy:false,userRoleError:'',systemAdminData:null,systemAdminBusy:false,systemAdminError:''};
 // A work plan is an unsaved, signed-scope draft until Clock In succeeds.
 const ttWorkNoteDraft=createTimeTrackerWorkNoteDraft();
 function timeTrackerWorkNoteScope(internId=''){
@@ -479,13 +487,51 @@ function timeTrackerWorkNoteScope(internId=''){
   boardId:state.boardId,internId};
 }
 let teamsController=null;
+// Demand-load a read-only organizational reference for eligible module views.
+// The two existing RPCs independently enforce CRM and TimeTracker authority.
+async function loadOrganizationalReference(){
+ const ctx=state.context,boardId=WORK_MANAGEMENT_BOARD_IDS.timetracker,serial=routeSerial;
+ if(!auth.isSignedIn||!ctx||auth.userId!==ctx.user_id||state.workspaceTransitionPending||
+    state.adminVerified!==true||!state.boards.some(board=>board.id===boardId))return null;
+ const scope={actorId:ctx.user_id,workspaceId:ctx.workspace_id,boardId};
+ try{
+  const [{validateOrganizationalTeamsSnapshot},{buildOrganizationalReference}]=await Promise.all([
+   import('./teams/teams-client.js'),import('./organization/department-directory.js')]);
+  const [raw,departments]=await Promise.all([
+   db.rpc('apsyntra_org_teams_snapshot',{p_workspace_id:scope.workspaceId}),
+   db.rpc('timetracker_employee_department_directory_snapshot',{p_board_id:boardId})
+  ]);
+  if(serial!==routeSerial||!auth.isSignedIn||auth.userId!==scope.actorId||
+     state.workspaceTransitionPending||state.context?.user_id!==scope.actorId||
+     state.context?.workspace_id!==scope.workspaceId)return null;
+  return buildOrganizationalReference(validateOrganizationalTeamsSnapshot(raw,scope),departments,scope);
+ }catch{return null;}
+}
 async function ensureTeamsController(){
  if(teamsController)return teamsController;
  // The Teams role-management editor is deliberately loaded only after the route
  // is opened, preserving the existing signed anonymous startup module budget.
  const {TeamsController}=await import('./teams/teams-controller.js');
  if(!teamsController)teamsController=new TeamsController({api:db,auth,
-   getContext:()=>state.context,getBoards:()=>state.boards,
+   getContext:()=>state.workspaceTransitionPending?null:state.context,getBoards:()=>state.boards,
+   loadDepartmentReferences:async()=>{
+    const boardId=WORK_MANAGEMENT_BOARD_IDS.timetracker;
+    if(!state.boards.some(board=>board.id===boardId))return null;
+    // Only enrich independently signed Teams users with existing department data.
+    // The existing native adapter verifies the canonical board, module role and identity.
+    try{
+     const management=await timeTracker.employeeDirectory(boardId);
+     return {boardId,data:management.departmentReference,management};
+    }catch{
+     const data=await db.rpc('timetracker_employee_department_directory_snapshot',{p_board_id:boardId});
+     return {boardId,data};
+    }
+   },
+   assignDepartment:({boardId,userId,department})=>{
+    if(boardId!==WORK_MANAGEMENT_BOARD_IDS.timetracker||!state.boards.some(board=>board.id===boardId))
+     throw Error('Canonical department editor unavailable in this workspace.');
+    return timeTracker.assignEmployeeDepartment(boardId,userId,department);
+   },
    onClose:()=>{location.hash='#/overview';},
    onToast:(message,failed=false)=>toast(message,failed)});
  return teamsController;
@@ -668,6 +714,7 @@ function applicationReadPending(){
   tradeLinkInitialRead;
 }
 let orderIntakeRoute=null,orderIntakeRecord=null,orderIntakeRecordRun=0;
+let orderIntakeActionRun=0;
 let orderIntakeCreateSave=null,orderIntakeCreateScope=null,orderIntakeEditorGeneration=0;
 const orderIntakeScope=()=>[state.context?.user_id,state.context?.workspace_id].join('|');
 const orderIntakeCurrent=scope=>!state.workspaceTransitionPending&&auth.isSignedIn&&state.context?.user_id===auth.userId&&
@@ -689,6 +736,7 @@ function orderIntakeMatching(){const snapshot=currentOrderIntakeRead().read(orde
 function orderIntakeTableReady(){const scope=orderIntakeScope(),snapshot=currentOrderIntakeRead().read(scope);return orderIntakeCurrent(scope)&&snapshot&&!snapshot.busy&&!snapshot.hasMore&&!snapshot.error&&!orderIntakeTable.busy&&!orderIntakeLifecycleBusy;}
 let resetOrderIntakeDrag=()=>{};
 function clearOrderIntake(){
+ orderIntakeActionRun++;
  if(modal?.dataset.oiEditor)hideModal();
  orderIntakeEditorGeneration++;orderIntakeCreateSave=null;orderIntakeCreateScope=null;
  orderIntakeRead.clear();orderIntakeArchived.clear();resetOrderIntakeTable();orderIntakeLifecycleBusy=false;resetOrderIntakeDrag();orderIntakeRecordRun++;orderIntakeRecord=null;orderIntakeRoute=null;
@@ -710,23 +758,71 @@ async function loadOrderIntakeRecord(route,scope){
  }
  if(run===orderIntakeRecordRun&&orderIntakeCurrent(scope))render();
 }
-function openOrderIntakeEditor(edit=false){
+// A record action is not a navigation request. Load fresh details without
+// changing the registry route, opening a drawer or resetting table state.
+function dispatchOrderIntakeRecordAction(button){
+ const action=button.dataset.oiAction;
+ if(['row-edit','row-confirmation'].includes(action)){
+  void queueOrderIntakeRecordAction(action,button.dataset.oiId,button);return true;
+ }
+ // A newer direct action supersedes any outstanding registry detail request.
+ if(action==='create'||action==='edit'||action==='confirmation'){
+  orderIntakeActionRun++;
+  if(action==='create')openOrderIntakeEditor();
+  else if(action==='edit')openOrderIntakeEditor(true,orderIntakeRecord?.row,orderIntakeReturnFocus(action,null,button));
+  else openOrderIntakeConfirmation(orderIntakeRecord?.row,orderIntakeReturnFocus(action,null,button));
+  return true;
+ }
+ return false;
+}
+function orderIntakeReturnFocus(action,id,trigger){
+ const original=trigger?.closest('.oi-row-menu')?.querySelector('summary')||trigger;
+ return ()=>{
+  if(original?.isConnected)return original;
+  const button=[...root.querySelectorAll('[data-oi-action]')].find(el=>
+   el.dataset.oiAction===action&&(!id||el.dataset.oiId===id));
+  return button?.closest('.oi-row-menu')?.querySelector('summary')||button||root.querySelector('.oi-tabs [aria-current="page"]');
+ };
+}
+async function queueOrderIntakeRecordAction(action,id,trigger){
+ const scope=orderIntakeScope(),route=orderIntakeRoute;
+ if(!route||!orderIntakeCurrent(scope)||orderIntakeTable.busy||modal)return;
+ const listed=currentOrderIntakeRead().read(scope)?.rows.find(item=>item.id===id);
+ if(!listed||(action==='row-edit'&&!nativeEditable(listed)&&!historicalEditable(listed)))return;
+ const run=++orderIntakeActionRun,originHash=location.hash,generation=orderIntakeEditorGeneration;
+ const current=()=>run===orderIntakeActionRun&&generation===orderIntakeEditorGeneration&&
+  orderIntakeCurrent(scope)&&location.hash===originHash&&!orderIntakeTable.busy&&!modal;
+ const returnFocus=orderIntakeReturnFocus(action,id,trigger);
+ try{
+  const client=new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]});
+  const row=await client.detail(id,{includeArchived:route.section==='archived'});
+  if(!current())return;
+  if(row.id!==id||row.workspace_id!==state.context?.workspace_id||
+     (route.section==='archived'&&row.archived!==true))throw Error('Order record unavailable. Refresh the registry.');
+  if(action==='row-edit'){
+   if(!nativeEditable(row)&&!historicalEditable(row))throw Error('This order is no longer editable. Refresh the registry.');
+   openOrderIntakeEditor(true,row,returnFocus);
+  }else if(action==='row-confirmation')openOrderIntakeConfirmation(row,returnFocus);
+ }catch(error){if(current())notice(error);}
+}
+function openOrderIntakeEditor(edit=false,selectedRow=orderIntakeRecord?.row,returnFocus=null){
  const scope=orderIntakeScope();
  if(!orderIntakeCurrent(scope)||orderIntakeTable.busy)return;
- const row=edit?orderIntakeRecord?.row:null;
- if(edit&&!nativeEditable(row))return;
+ const row=edit?selectedRow:null;
+ if(edit&&!nativeEditable(row)&&!historicalEditable(row))return;
+ const historical=edit&&historicalEditable(row);
  const client=new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]});
- const generation=orderIntakeEditorGeneration;
- const current=()=>generation===orderIntakeEditorGeneration&&orderIntakeCurrent(scope);
+ const generation=orderIntakeEditorGeneration,originHash=location.hash;
+ const current=()=>generation===orderIntakeEditorGeneration&&orderIntakeCurrent(scope)&&location.hash===originHash;
  if(!edit&&orderIntakeCreateScope!==scope){orderIntakeCreateScope=scope;orderIntakeCreateSave=null;}
- const save=edit?createOrderEditorSave({client,row,isCurrent:current}):
+ const save=historical?createHistoricalEditorSave({client,row,isCurrent:current}):edit?createOrderEditorSave({client,row,isCurrent:current}):
   (orderIntakeCreateSave??=createOrderEditorSave({client,isCurrent:current}));
  // Suggest values only from workspace-scoped active and archived registry rows; all fields remain editable.
  const suggestionRows=[...(orderIntakeRead.read(scope)?.rows||[]),...(orderIntakeArchived.read(scope)?.rows||[])];
  const suggestionColumns={clientName:'client_name',company:'company',industry:'industry',accountManager:'account_manager',buyerInCharge:'buyer_in_charge',endUserInCharge:'end_user_in_charge'};
  const suggestions=Object.fromEntries(Object.entries(suggestionColumns).map(([key,column])=>[key,suggestionRows.map(item=>key==='clientName'?(item.client_name||item.historical_client_name):item[column])]));
  let view;
- openModal(edit?'Edit purchase order':'New purchase order',orderEditorMarkup(save.pendingDraft()||orderEditorDraft(row),suggestions),async fd=>{
+ openModal(edit?'Edit '+row.po_number:'New purchase order',historical?historicalEditorMarkup(row):orderEditorMarkup(save.pendingDraft()||orderEditorDraft(row),suggestions),async fd=>{
   const feedback=view.querySelector('[data-oi-editor-error]');
   feedback.textContent='';
   try{
@@ -737,14 +833,14 @@ function openOrderIntakeEditor(edit=false){
    toast('Purchase order saved and verified.');
    if(orderIntakeRoute?.recordId===saved.id){
     await loadOrderIntakeRecord(orderIntakeRoute,scope);
-   }else location.hash=orderIntakeHref('all-orders',{},saved.id);
+   }else if(!edit)location.hash=orderIntakeHref('all-orders',{},saved.id);
    await orderIntakeRead.refresh(scope,true);
   }catch(error){
    const message=errorMessage(error);
    feedback.textContent=message.includes('ORDER_INTAKE_REVISION_CONFLICT')?'This order changed elsewhere. Close, refresh and reopen it before editing again.':message;
    throw error;
   }
- },{submitLabel:edit?'Save changes':'Create order',successMessage:''});
+ },{submitLabel:historical?'Save historical correction':edit?'Update Purchase Order':'Create order',successMessage:'',orderIntake:true,returnFocus});
  view=modal;view.dataset.oiEditor='true';
  view.querySelector('.modal')?.classList.add('oi-editor-modal');
  const form=view.querySelector('form');
@@ -783,7 +879,7 @@ function openOrderIntakeLifecycle(action,id,target=null){
    }
    throw error;
   }finally{if(generation===orderIntakeEditorGeneration)orderIntakeLifecycleBusy=false;}
- },{submitLabel:action==='status'?'Save status':action==='archive'?'Archive order':'Restore order',successMessage:''});
+ },{submitLabel:action==='status'?'Save status':action==='archive'?'Archive order':'Restore order',successMessage:'',orderIntakeIcons:true});
  view=modal;view.dataset.oiEditor='true';
 }
 async function openOrderIntakeRecipient(id){
@@ -798,7 +894,7 @@ async function openOrderIntakeRecipient(id){
    if(!current())throw new Error('Order context changed.');
    await client.bindRecipient(row,fd.get('recipient'));
    if(current())toast('Notification recipient confirmed.');
-  },{submitLabel:'Confirm recipient',successMessage:''});
+  },{submitLabel:'Confirm recipient',successMessage:'',orderIntakeIcons:true});
   modal.dataset.oiEditor='true';
  }catch(error){if(current())notice(error);}
 }
@@ -807,7 +903,7 @@ async function openOrderIntakeInbox(){
  const client=new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]});
  const current=()=>generation===orderIntakeEditorGeneration&&orderIntakeCurrent(scope);
  if(!current())return;
- openModal('Order Intake notifications','<div data-oi-inbox-host role="status">Loading notifications…</div>',async()=>{}, {submitDisabled:true,submitLabel:'Close',successMessage:''});
+ openModal('Order Intake notifications','<div data-oi-inbox-host role="status">Loading notifications…</div>',async()=>{}, {submitDisabled:true,submitLabel:'Close',successMessage:'',orderIntakeIcons:true});
  const view=modal;view.dataset.oiEditor='true';
  view.querySelector('[type=submit]').hidden=true;
  const host=view.querySelector('[data-oi-inbox-host]');
@@ -861,12 +957,12 @@ function openOrderIntakeBulk(action){
    if(orderIntakeRoute.recordId)await loadOrderIntakeRecord(orderIntakeRoute,scope);
    if(current())toast(results.filter(r=>r.state==='verified').length+' orders verified. Review bulk operation results.');
   }finally{if(current()){orderIntakeTable.busy=false;render();}}
- },{submitLabel:'Confirm batch',successMessage:''});
+ },{submitLabel:'Confirm batch',successMessage:'',orderIntakeIcons:true});
  view=modal;view.dataset.oiEditor='true';
 }
 function handleOrderIntakeTableAction(action){
  if(orderIntakeTable.busy)return;
- const matching=orderIntakeMatching(),page=orderTablePage(matching,orderIntakeTable.page);
+ const matching=orderIntakeMatching(),page=orderTablePage(matching,orderIntakeTable.page,orderPageSize(orderIntakeRoute?.section));
  if(action==='prev-page'||action==='next-page'){orderIntakeTable.page=page.page+(action==='next-page'?1:-1);render();return;}
  if(action==='clear-selection'){orderIntakeTable.selected.clear();render();return;}
  if(!orderIntakeTableReady())return;
@@ -880,13 +976,13 @@ function handleOrderIntakeTableAction(action){
  }
  if(action.startsWith('bulk-'))openOrderIntakeBulk(action.slice(5));
 }
-function openOrderIntakeConfirmation(){
- const scope=orderIntakeScope(),row=orderIntakeRecord?.row,generation=orderIntakeEditorGeneration;
+function openOrderIntakeConfirmation(row=orderIntakeRecord?.row,returnFocus=null){
+ const scope=orderIntakeScope(),generation=orderIntakeEditorGeneration,originHash=location.hash;
  if(!row||!orderIntakeCurrent(scope)||orderIntakeTable.busy)return;
  const client=new OrderIntakeRegistryClient({auth,api:db,workspaceId:scope.split('|')[1]});
  let view,prepared;
- const current=()=>generation===orderIntakeEditorGeneration&&orderIntakeCurrent(scope)&&orderIntakeRoute?.recordId===row.id&&modal===view;
- openModal('Purchase order confirmation',confirmationFields(row),async()=>{
+ const current=()=>generation===orderIntakeEditorGeneration&&orderIntakeCurrent(scope)&&location.hash===originHash&&modal===view;
+ openModal('Generate Confirmation',confirmationFields(row),async()=>{
   if(!current())throw Error('Order context changed. Reopen the confirmation.');
   const form=view.querySelector('form'),doc=buildConfirmation(row,readConfirmationForm(form,row));
   const serialized=JSON.stringify(doc);
@@ -906,7 +1002,7 @@ function openOrderIntakeConfirmation(){
   const url=URL.createObjectURL(prepared.blob);
   const link=document.createElement('a');link.href=url;link.download=engine.confirmationFilename(doc);document.body.append(link);link.click();link.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
- },{submitLabel:'Generate and download PDF',successMessage:'Confirmation PDF generated; audit receipt verified.'});
+ },{submitLabel:'Generate PDF',successMessage:'Confirmation PDF generated; audit receipt verified.',orderIntake:true,returnFocus});
  view=modal;view.dataset.oiEditor='true';view.querySelector('.modal')?.classList.add('oi-editor-modal');
  bindConfirmationForm(view.querySelector('form'),row);
 }
@@ -1099,6 +1195,7 @@ function stopAuthVisuals(){
  authVisualController=null;
 }
 function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''}={}){
+ teamsController?.unmount();
  stopTimeTrackerClock();
  stopTimeTrackerPixi();
  // Clear detached protected item values on every signed-out transition.
@@ -1273,21 +1370,15 @@ function sidebar(){
  const recent=state.boards.filter(board=>!isStandaloneApplicationBoard(board));
  const selectedNav=currentSidebarNavigation();
  const active=key=>selectedNav===key;
- const applications=state.workspaceTransitionPending?[]:state.crmRoleSnapshot?
-  workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards,{
-   materialAccess:state.crmRoleSnapshot?.userId===state.context?.user_id&&
-    state.crmRoleSnapshot?.workspaceId===state.context?.workspace_id&&
-    state.crmRoleSnapshot?.identityRole===state.context?.profile?.platform_role?
-    state.crmRoleSnapshot?.materialAccess??null:null
-  }):workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards);
+ const applications=navigationApplications();
  const applicationNav=applications.map(application=>sidebarNav(
   application.href,application.label,application.icon,
   active(application.navigationKey),{application:true}
  )).join('');
  const applicationSection=applications.length?
-  '<div class="side-section sidebar-nav-section">WorkTracer Portal</div>'+applicationNav:'';
+  '<div class="side-section sidebar-nav-section">Application</div>'+applicationNav:'';
  const nav=sidebarNav('#/overview','Overview','overview',active('overview'))+
-  sidebarNav('#/boards','My boards','boards',active('boards'),{count:state.boards.filter(board=>!isStandaloneApplicationBoard(board)).length})+
+  sidebarNav('#/boards','Boards','boards',active('boards'),{count:state.boards.filter(board=>!isStandaloneApplicationBoard(board)).length})+
   applicationSection+
   (engineeringUi?sidebarNav('#/foundation','12-board foundation','foundation',active('foundation')):'')+
   (engineeringUi?sidebarNav('#/security','Access acceptance','security',active('security')):'')+
@@ -1296,7 +1387,7 @@ function sidebar(){
   '<div class="side-section sidebar-nav-section">Account</div>'+
   sidebarNav('#/settings','Settings','settings',active('settings'))+
   (engineeringUi?sidebarNav('#/acceptance','Pages acceptance','acceptance',active('acceptance')):'');
- return `<aside class="sidebar aps-sidebar" aria-label="Workspace sidebar">
+ return `<aside class="sidebar aps-sidebar" aria-label="Workspace sidebar" data-app-order-scope="${e(appOrderScope())}" data-board-nav-scope="${e(appOrderScope())}" data-app-order="${e(JSON.stringify(state.appOrder?.workspaceId===state.context?.workspace_id?state.appOrder.order:[]))}" data-app-order-editable="${state.appOrder?.workspaceId===state.context?.workspace_id&&state.appOrder.canEdit===true?'true':'false'}">
   <div class="sidebar-brand-wrap">
    <a href="#/overview" class="brand" aria-label="APSYNTRA CRM — Go to overview" title="Go to overview">
     <img class="brand-mark" src="./frontend/apsyntra-logo.webp" alt="" width="37" height="37" decoding="async"/>
@@ -1313,10 +1404,10 @@ function sidebar(){
   <div class="sidebar-nav-scroll" id="sidebar-navigation-content">
    <div class="side-section sidebar-nav-section">Workspace</div>
    <nav class="nav-list" aria-label="Primary">`+nav+`</nav>
-   <div class="side-section sidebar-recent-heading">Boards
+   <div class="side-section sidebar-recent-heading">Recent boards
     <span class="sidebar-recent-count" aria-hidden="true">`+recent.length+`</span>
    </div>
-   <nav class="nav-list sidebar-recent-list" aria-label="Boards">`+
+   <nav class="nav-list sidebar-recent-list" aria-label="Recent boards">`+
     (recent.map((b,i)=>{
      const title=String(b.name||'Untitled board');
      const active=selectedNav==='recent:'+b.id;
@@ -1324,13 +1415,24 @@ function sidebar(){
      return '<a class="nav-link sidebar-recent-link '+(active?'active':'')+
       '" href="#/boards/'+e(b.id)+'" title="'+e(title)+'" aria-label="'+e(title)+'"'+
       (active?' aria-current="page"':'')+'>'+
-      '<span class="sidebar-board-initial sidebar-tone-'+tone+'" aria-hidden="true">'+
-      e(title.slice(0,1).toUpperCase())+'</span>'+
+      '<span class="sidebar-board-icon sidebar-tone-'+tone+'" aria-hidden="true">'+
+      boardIcon(b)+'</span>'+
       '<span class="nav-label">'+e(title)+'</span></a>';
     }).join('')||(state.boardCatalogError?'<div class="sidebar-empty-recent">Board catalog unavailable</div>':'<div class="sidebar-empty-recent">No boards yet</div>'))+`</nav>
   </div>
  </aside>`;
 }
+// One permission-checked application list for the sidebar and the dashboard.
+function navigationApplications(){
+ return state.workspaceTransitionPending?[]:state.crmRoleSnapshot?
+  workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards,{
+   materialAccess:state.crmRoleSnapshot?.userId===state.context?.user_id&&
+    state.crmRoleSnapshot?.workspaceId===state.context?.workspace_id&&
+    state.crmRoleSnapshot?.identityRole===state.context?.profile?.platform_role?
+    state.crmRoleSnapshot?.materialAccess??null:null
+  }):workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards);
+}
+const appOrderScope=()=>[state.context?.user_id||'anon',state.context?.workspace_id||'none'].join(':');
 /** Signed session-local basemap opt-in. No persisted third-party access consent. */
 function timeTrackerGpsEvidenceEligible(){
  return state.roleVerified===true||
@@ -1406,12 +1508,23 @@ function nativeRoleApplicationLabel(moduleId){
  return ROLE_MODULE_OPTIONS.find(([id])=>id===moduleId)?.[1]||
   (moduleId==='tool-traceability'?'Tool Traceability':'Application');
 }
+// CP-FT-UI-26: on desktop the Application / Role Configuration switch sits in the
+// topbar breadcrumb (no page height). The mobile shell hides the topbar at
+// <=810px, so there the switch stays directly above the application content.
+const APPLICATION_ROLE_TABS_TOPBAR_QUERY='(min-width: 811px)';
+function placeApplicationRoleTabs(main,nav,content){
+ const trail=main.querySelector(':scope > .topbar .breadcrumb');
+ const inTopbar=!!trail&&window.matchMedia?.(APPLICATION_ROLE_TABS_TOPBAR_QUERY)?.matches!==false;
+ if(inTopbar){if(nav.parentElement!==trail)trail.append(nav);}
+ else if(nav.parentElement!==main||nav.nextElementSibling!==content)content.before(nav);
+ nav.dataset.placement=inTopbar?'topbar':'content';
+}
 function syncApplicationRoleTabs(shellElement){
  const main=shellElement?.querySelector('.main');
  const content=main?.querySelector(':scope > .main-content');
  if(!main||!content)return;
  const moduleId=currentNativeRoleTabModule();
- let nav=main.querySelector(':scope > [data-application-role-tabs]');
+ let nav=main.querySelector('[data-application-role-tabs]');
  let rolePanel=main.querySelector(':scope > [data-application-role-panel="roles"]');
  if(!moduleId){
   nav?.remove();
@@ -1473,9 +1586,9 @@ function syncApplicationRoleTabs(shellElement){
    launch.dataset.moduleId=moduleId;
   }
   rolePanel.append(heading,description,launch);
-  content.before(nav);
   content.after(rolePanel);
  }
+ placeApplicationRoleTabs(main,nav,content);
  const label=nativeRoleApplicationLabel(moduleId);
  if(!content.id||content.id.startsWith('application-role-application-'))
   content.id='application-role-application-'+moduleId;
@@ -1511,7 +1624,7 @@ function syncApplicationRoleTabs(shellElement){
 }
 function shell(body){
  stopAuthVisuals();
- const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===INTRACOM_SECTION?'INTRACOM Portal':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':state.view===EMPLOYEE_EVALUATION_SECTION?'Employee Evaluation':currentSidebarNavigation()==='talkbox'?'TalkBox':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'My boards':state.view==='fm1'?'FM1 Ticketing':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='role-configuration'?'Role Configuration':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
+ const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===INTRACOM_SECTION?'IntraCom Portal':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':state.view===EMPLOYEE_EVALUATION_SECTION?'Employee Evaluation':currentSidebarNavigation()==='talkbox'?'TalkBox':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'Boards':state.view==='fm1'?'FM1 Ticketing':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='role-configuration'?'Role Configuration':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
  const identity=[state.context?.user_id,state.context?.workspace_id].join('|');
  const sidebarSignature=JSON.stringify([state.workspaceTransitionPending,state.roleVerified,state.adminVerified,state.boardCatalogError,name(),
   state.context?.profile?.platform_role,state.crmRoleSnapshot?.effectiveRole,state.crmRoleSnapshot?.materialAccess,
@@ -1537,6 +1650,9 @@ function shell(body){
   const application=existing.querySelector('.main-content .tt-application');
   if(nav&&application)application.prepend(nav);
  }
+ const preserveTeams=body==='<div id="teams-route-host"></div>'&&reusable&&shellRoute===route&&
+  auth.isSignedIn&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
+  !!existing.querySelector('#teams-route-host');
  const preserveDda=body===DDA_HOST_MARKUP&&reusable&&shellRoute===route&&
   auth.isSignedIn&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
   !!existing.querySelector('#dda-native-host');
@@ -1564,13 +1680,13 @@ function shell(body){
    breadcrumb:crumb,
    avatarMarkup:'<span data-avatar-initials aria-hidden="true">'+e(initials(name()))+'</span><img data-avatar-current alt="" hidden />',
    body,
-   preserveContent:preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveLeave
+   preserveContent:preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveLeave||preserveTeams
   });
   if(scrollPositions)restoreBoardGroupScroll(existing.querySelector('.main-content'),scrollPositions);
  }else{
   root.innerHTML=`<div class="shell">${sidebar()}<main class="main">
- <header class="topbar"><div class="breadcrumb"><span>Workspace</span><span>›</span><strong>${e(crumb)}</strong></div><button type="button" class="ws01-topbar-launch" data-action="ws01-open" aria-label="Browse authorized workspaces">Workspaces ▾</button>
- <div class="top-actions"><button type="button" class="aps-global-search-trigger" data-global-search-open aria-haspopup="dialog" aria-expanded="false" aria-label="Search APSYNTRA CRM"><span class="aps-global-search-trigger-icon" aria-hidden="true">⌕</span><span class="aps-global-search-trigger-label">Search</span><kbd data-global-search-key>⌘ K</kbd></button>${renderWorkspaceInviteLaunch({id:state.context?.workspace_id,name:workspaceName()},{placement:'topbar'})}<span class="top-pill"><span class="online-dot"></span> Secure session</span><button type="button" class="aps-sync" data-action="platform-sync-verify" data-sync-state="connecting" aria-label="Checking synchronization status" title="Checking signed workspace updates"><span class="aps-sync-orbit" aria-hidden="true"></span><span class="aps-sync-caption">Connecting</span></button><button type="button" class="secondary topbar-signout" data-action="logout" aria-label="Sign out of APSYNTRA CRM" title="Sign out of APSYNTRA CRM">Sign out</button><a href="#/settings" class="avatar top-avatar" title="Account settings"><span data-avatar-initials aria-hidden="true">${e(initials(name()))}</span><img data-avatar-current alt="" hidden /></a></div></header>
+ <header class="topbar"><div class="breadcrumb"><span>Workspace</span><span>›</span><strong>${e(crumb)}</strong></div>
+ <div class="top-actions"><button type="button" class="aps-global-search-trigger" data-global-search-open aria-haspopup="dialog" aria-expanded="false" aria-label="Search APSYNTRA CRM" hidden></button><span class="top-pill"><span class="online-dot"></span> Secure session</span><button type="button" class="aps-sync" data-action="platform-sync-verify" data-sync-state="connecting" aria-label="Checking synchronization status" title="Checking signed workspace updates"><span class="aps-sync-orbit" aria-hidden="true"></span><span class="aps-sync-caption">Connecting</span></button><a href="#/settings" class="avatar top-avatar" title="Account" aria-haspopup="menu" aria-expanded="false" data-account-menu-trigger data-account-name="${e(name())}" data-account-email="${e(state.context?.profile?.email||'')}" data-account-workspace="${e(workspaceName())}" data-account-teams="${state.adminVerified===true?'true':'false'}"><span data-avatar-initials aria-hidden="true">${e(initials(name()))}</span><img data-avatar-current alt="" hidden /></a></div></header>
  <div class="main-content">${body}</div></main></div>`;
  }
  // Discard previously mounted tabs before relocating the freshly rendered, signed tab set.
@@ -1584,9 +1700,23 @@ function shell(body){
   const switchButton=document.createElement('button');
   switchButton.type='button';switchButton.className='secondary';switchButton.dataset.action='ojt-app-switch';
   switchButton.textContent=currentAppOjtIdentity().name+' · Switch intern';switchButton.setAttribute('aria-label','Switch intern');
-  ojtTopActions.querySelector('[data-action="logout"]')?.before(switchButton);
+  const anchor=ojtTopActions.querySelector('.aps-monday-top-tools')||ojtTopActions.querySelector('.top-avatar');
+  if(anchor)anchor.before(switchButton);else ojtTopActions.append(switchButton);
  }
  if(shellElement)syncTimeTrackerSidebar(shellElement,{enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',fresh:!preserveLeave});
+ const accountTrigger=shellElement?.querySelector('[data-account-menu-trigger]');
+ if(accountTrigger){
+  const organization=currentOrganizationalDepartment(state.context);
+  const department=organization?(organization.name??'Unassigned'):'';
+  if(accountTrigger.dataset.accountDepartment!==department)accountTrigger.dataset.accountDepartment=department;
+  // Patch the open menu in place after existing signed context reconciliation.
+  const label=shellElement.querySelector('[data-account-department-label]');
+  if(label){
+   label.textContent=department;
+   const row=label.closest('[data-account-department-row]');
+   row.hidden=!department;row.classList.toggle('aps-account-workspace',!!department);
+  }
+ }
  syncSidebarLayout();
  const previousRoute=shellRoute;
  shellIdentity=identity;
@@ -1609,6 +1739,13 @@ function shell(body){
  root.querySelector('.main')?.classList.toggle('aps-overview-shell',state.view==='overview');
  root.querySelector('.main')?.classList.toggle('aps-fm1-shell',state.view==='fm1');
  root.querySelector('.main')?.classList.toggle('aps-talkbox-shell',state.view==='talkbox');
+ // CP-SHELL-05: the eight workspace applications share TimeTracker's reference look
+ // (tokens, full-width canvas, cards, controls). Each keeps its own markup and logic.
+ root.querySelector('.main')?.classList.toggle('aps-app-reference',state.view==='talkbox'||state.view==='order-intake'||
+  state.tlStandalone===true||state.fuelTrackStandalone===true||state.frtStandalone===true||
+  (state.view==='board'&&state.boardId===FRT_BOARD_ID&&state.tab==='finance')||
+  state.view===EMPLOYEE_EVALUATION_SECTION||state.view===INTRACOM_SECTION||
+  (state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'));
  root.querySelector('.main')?.classList.toggle('aps-boards-shell',state.view==='boards');
  root.querySelector('.main')?.classList.toggle('aps-foundation-shell',state.view==='foundation');
  root.querySelector('.main')?.classList.toggle('aps-security-shell',state.view==='security');
@@ -1663,7 +1800,7 @@ function boardCard(board,index){
     (trashBoardSelection.has(board.id)?'checked ':'')+(state.boardLifecycleBusy?'disabled ':'')+
     'aria-label="Select '+e(board.name)+' for permanent deletion"/><span>Select</span></label>':'')+
    '<span class="board-symbol '+iconColor(index)+'" aria-hidden="true">'+
-   e((board.name||'B').slice(0,1).toUpperCase())+'</span>'+options+'</div>'+
+   boardIcon(board)+'</span>'+options+'</div>'+
   '<a class="board-card-main" href="'+href+'" aria-label="Open '+e(board.name||'Untitled board')+'"><h3>'+e(board.name||'Untitled board')+'</h3>'+
   '<p>'+e(publicBoardDescription(board))+'</p>'+
   '<div class="board-card-footer"><span>▤ '+(Number(board.item_count)||0)+' items</span>'+
@@ -1671,6 +1808,14 @@ function boardCard(board,index){
 }
 function empty(title,description,action=''){
  return `<div class="empty"><span class="empty-icon">▦</span><h3>${e(title)}</h3><p>${e(description)}</p>${action}</div>`;
+}
+// CP-DASH-APPS-01: dashboard apps follow the sidebar order (workspace-wide
+// order set by administrators, CP-SHELL-04; default order otherwise).
+function dashboardApplications(){
+ const applications=navigationApplications();
+ const shared=state.appOrder?.workspaceId===state.context?.workspace_id?state.appOrder.order:null;
+ const order=orderApplications(applications.map(app=>app.href),shared);
+ return order.map(href=>applications.find(app=>app.href===href)).filter(Boolean);
 }
 function overviewBoardPreview(boards,limit=6){
  const source=(Array.isArray(boards)?boards:[])
@@ -1684,11 +1829,10 @@ function overview(){
  const recent=overviewBoardPreview(visibleBoards);
  const countLabel=value=>Number(value).toLocaleString('en-US');
  return `<div class="aps-overview">
- <section class="page-head overview-hero overview-entrance" aria-labelledby="overview-title">
+ <section class="page-head overview-hero dash-hero overview-entrance" aria-labelledby="overview-title">
   <div class="overview-hero-copy">
-   <span class="label-top"><span class="overview-hero-dot" aria-hidden="true"></span> Workspace / Overview</span>
-   <h1 id="overview-title">Good to see you, `+e(name().split(' ')[0])+` <span class="overview-wave" aria-hidden="true">👋</span></h1>
-   <p>Here's what your workspace looks like today.</p>
+   <h1 id="overview-title" class="dash-welcome">Welcome to APSYNTRA CRM, `+e(name().split(' ')[0])+`!</h1>
+   <p>Open an app or a board, or search everything you can access.</p>
   </div>
   <div class="head-actions">
    <button type="button" class="secondary overview-refresh" data-action="refresh">`+overviewIcon('refresh')+`<span>Refresh</span></button>
@@ -1702,7 +1846,7 @@ function overview(){
    <circle cx="145" cy="185" r="3" fill="#dce0ff" fill-opacity=".7"/>
   </svg>
  </section>
- ` +(state.boardCatalogError?'<div class="panel boards-empty-state" role="alert"><strong>Board catalog temporarily unavailable</strong><p>'+e(state.boardCatalogError)+'</p><p>Native applications remain available. Retry workspace refresh to restore generic board discovery.</p><button type="button" class="secondary" data-action="refresh">Retry workspace refresh</button></div>':'')+ `
+ `+dashboardSearch()+dashboardApps()+(state.boardCatalogError?'<div class="panel boards-empty-state" role="alert"><strong>Board catalog temporarily unavailable</strong><p>'+e(state.boardCatalogError)+'</p><p>Application navigation remains available in the sidebar. Retry workspace refresh to restore board discovery.</p><button type="button" class="secondary" data-action="refresh">Retry workspace refresh</button></div>':'')+ `
  <section class="stat-grid overview-stat-grid overview-entrance" aria-label="Workspace statistics">
   <div class="stat-card" role="group" aria-label="Active boards: `+countLabel(visibleBoards.length)+`">
    <span class="stat-icon">`+overviewIcon('grid')+`</span>
@@ -1738,7 +1882,7 @@ function overview(){
   '<div class="card-grid overview-board-grid overview-entrance">'+recent.map(boardCard).join('')+'</div>':
   '<div class="panel overview-empty">'+empty('Start with your first board',
    'Create a board to organize tasks and updates.',
-   '<button class="primary" data-action="new-board">＋ Create board</button>')+'</div>')+'</section>'+(state.roleVerified===true?`
+   '<button class="primary" data-action="new-board">＋ Create board</button>')+'</div>')+'</section>'+dashboardBoardResults(visibleBoards)+(state.roleVerified===true?`
  <div class="section-header overview-section-heading overview-essentials-heading overview-entrance">
   <div class="overview-heading-copy"><span class="overview-section-eyebrow">FOUNDATION</span><h2 class="section-title">Workspace essentials</h2></div>
  </div>
@@ -1763,47 +1907,77 @@ function overview(){
  </section>`:'')+`
  </div>`;
 }
+// ---- Dashboard (CP-SHELL-02, CP-DASH-APPS-01): search, applications grid, all-board search results.
+function dashboardSearch(){
+ return `<section class="dash-search overview-entrance" role="search" aria-label="Dashboard search">
+  <label class="dash-search-field" for="dashboard-search"><span class="dash-search-icon" aria-hidden="true">`+overviewIcon('search')+`</span>
+   <span class="sr-only">Search apps and boards</span>
+   <input type="search" id="dashboard-search" data-dashboard-search data-aps-search-native placeholder="Search apps and boards…" autocomplete="off" enterkeyhint="go"/>
+   <kbd class="dash-search-key" aria-hidden="true">/</kbd></label>
+  <p class="dash-search-status" data-dashboard-status role="status" aria-live="polite"></p>
+ </section>`;
+}
+function dashboardApps(){
+ const apps=dashboardApplications();
+ if(!apps.length)return '';
+ return `<section class="dash-apps overview-entrance" aria-labelledby="dash-apps-title" data-dashboard-section="apps">
+  <div class="section-header overview-section-heading"><div class="overview-heading-copy"><span class="overview-section-eyebrow">WORKTRACER PORTAL</span>
+   <h2 id="dash-apps-title" class="section-title">Applications <span class="dash-count">`+apps.length+`</span></h2>
+   <p class="overview-board-count">`+(state.appOrder?.canEdit===true?'Drag apps in the sidebar to set this order for everyone in the workspace.':'Your workspace administrators set this order.')+`</p></div></div>
+  <div class="dash-app-grid">`+apps.map(app=>'<a class="dash-app" href="'+e(app.href)+'" data-dashboard-item data-dashboard-text="'+e(app.label)+'">'+
+   '<span class="dash-app-icon" aria-hidden="true">'+sidebarIcon(app.icon)+'</span>'+
+   '<span class="dash-app-name">'+e(app.label)+'</span><span class="dash-app-open" aria-hidden="true">'+overviewIcon('arrow')+'</span></a>').join('')+`</div>
+  <p class="dash-none" data-dashboard-none hidden>No applications match.</p>
+ </section>`;
+}
+function dashboardBoardResults(boards){
+ if(!boards.length)return '';
+ return `<section class="dash-board-results" data-dashboard-section="boards" aria-labelledby="dash-board-results-title" hidden>
+  <div class="section-header overview-section-heading"><div class="overview-heading-copy"><span class="overview-section-eyebrow">YOUR WORKSPACE</span>
+   <h2 id="dash-board-results-title" class="section-title">Boards</h2></div><a class="inline-link" href="#/boards"><span>View all boards</span>`+overviewIcon('arrow')+`</a></div>
+  <div class="dash-board-list">`+boards.map(board=>{
+   const title=String(board.name||'Untitled board');
+   return '<a class="dash-board-row" href="#/boards/'+e(board.id)+'" data-dashboard-item data-dashboard-text="'+e(title)+'" hidden>'+
+    '<span class="dash-board-icon" aria-hidden="true">'+boardIcon(board)+'</span>'+
+    '<span class="dash-board-name">'+e(title)+'</span><span class="dash-board-meta">'+e(Number(board.item_count)||0)+' items</span></a>';
+  }).join('')+`</div>
+  <p class="dash-none" data-dashboard-none hidden>No boards match.</p>
+ </section>`;
+}
 function boardsPage(){
  const items=cards().filter(b=>matchBoardSearch(b,state.boardSearch));
  const active=!state.showArchived&&!state.showTrash;
  const selectedStatus=state.showTrash?'Trash':state.showArchived?'Archived':'Active';
+ // CP-SHELL-05: "Boards" follows the dashboard layout: centred Montserrat title,
+ // centred search, then status filters and the board cards. Hooks are unchanged.
  return `<div class="aps-boards">
-  <section class="page-head boards-hero boards-entrance" aria-labelledby="boards-page-title">
+  <section class="page-head boards-hero boards-dash-hero boards-entrance" aria-labelledby="boards-page-title">
    <div class="boards-hero-copy">
-    <span class="label-top"><span class="boards-hero-dot" aria-hidden="true"></span>Workspace / Boards</span>
-    <h1 id="boards-page-title">My boards<span class="boards-heading-stop">.</span></h1>
+    <h1 id="boards-page-title" class="boards-dash-title">Boards</h1>
     <p>Everything your team is working on, organized in one place.</p>
    </div>
-   <button type="button" class="primary boards-create-button" data-action="new-board">`+overviewIcon('plus')+`<span>New board</span></button>
+   <div class="boards-hero-actions">
+    <button type="button" class="primary boards-create-button" data-action="new-board">`+overviewIcon('plus')+`<span>New board</span></button>
+   </div>
    <svg class="boards-hero-decor" viewBox="0 0 500 220" aria-hidden="true" focusable="false" fill="none">
     <circle cx="397" cy="30" r="130" stroke="currentColor" stroke-opacity=".13"/>
     <circle cx="397" cy="30" r="190" stroke="currentColor" stroke-opacity=".06"/>
-    <path d="M176 250C268 48 352 137 506 81" stroke="currentColor" stroke-opacity=".14"/>
-    <circle cx="251" cy="102" r="3" fill="#97e7ef" fill-opacity=".86"/>
-    <circle cx="475" cy="182" r="4" fill="#b9b8ff" fill-opacity=".85"/>
    </svg>
+  </section>
+  <section class="boards-search-centre boards-entrance" role="search" aria-label="Find a board">
+   <div class="search-wrap boards-search-field">
+    <svg class="boards-search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+    <input type="search" class="search-input" id="board-search" placeholder="Search boards…" aria-label="Search boards" aria-controls="boards-catalog-grid" aria-describedby="board-search-result" value="`+e(state.boardSearch)+`" autocomplete="off" data-aps-search-native />
+   </div>
   </section>
   <section class="boards-filter-panel boards-entrance" aria-label="Browse workspace boards">
    <div class="toolbar boards-toolbar">
-    <div class="boards-status-picker">
-     <span class="boards-control-label">BOARD STATUS</span>
-     <div class="segmented boards-status-segments" aria-label="Board status" role="group">
-      <button type="button" class="segment `+(active?'active':'')+`" data-action="active-boards" aria-pressed="`+active+`">Active</button>
-      <button type="button" class="segment `+(state.showArchived?'active':'')+`" data-action="archived-boards" aria-pressed="`+state.showArchived+`">Archived</button>
-      `+(BOARD_CARD_LIFECYCLE_ENABLED?'<button type="button" class="segment '+(state.showTrash?'active':'')+'" data-action="trashed-boards" aria-pressed="'+state.showTrash+'">Trash</button>':'')+`
-     </div>
+    <div class="segmented boards-status-segments" aria-label="Board status" role="group">
+     <button type="button" class="segment `+(active?'active':'')+`" data-action="active-boards" aria-pressed="`+active+`">Active</button>
+     <button type="button" class="segment `+(state.showArchived?'active':'')+`" data-action="archived-boards" aria-pressed="`+state.showArchived+`">Archived</button>
+     `+(BOARD_CARD_LIFECYCLE_ENABLED?'<button type="button" class="segment '+(state.showTrash?'active':'')+'" data-action="trashed-boards" aria-pressed="'+state.showTrash+'">Trash</button>':'')+`
     </div>
-    <div class="boards-search-wrap">
-     <label class="boards-control-label" for="board-search">FIND A BOARD</label>
-     <div class="search-wrap">
-      <svg class="boards-search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-      <input type="search" class="search-input" id="board-search" placeholder="Search boards…" aria-label="Search boards" aria-controls="boards-catalog-grid" aria-describedby="board-search-result" value="`+e(state.boardSearch)+`" autocomplete="off" />
-     </div>
-    </div>
-   </div>
-   <div class="boards-filter-footer">
     <p class="board-search-result" id="board-search-result" role="status" aria-live="polite" aria-atomic="true">`+boardCatalogResultLabel(items.length,{query:state.boardSearch,status:selectedStatus})+`</p>
-    <span class="boards-selected-filter" aria-hidden="true">`+e(selectedStatus)+` boards</span>
    </div>
    `+(state.showTrash?'<div class="boards-trash-bulk" role="region" aria-label="Trash bulk actions">'+
     '<span id="boards-trash-selected" role="status" aria-live="polite">'+trashBoardSelection.size+' selected</span>'+
@@ -2232,7 +2406,7 @@ async function switchAppOjtIdentity(){
  state.ttAttendance=null;state.ttBusy=false;state.ttReadLoading=false;
  state.ttOtDraft={};state.ttOtModalOpen=false;state.ttLogExpandedIds=[];state.ttLogSelectedIds=[];
  state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorHistory=[];state.ttMonitorBusy=false;state.ttMonitorError='';
- state.ttReportFilters={...TT_REPORT_DEFAULT_FILTERS};state.ttLogFilters={...TT_LOG_DEFAULT_FILTERS};
+ state.ttReportFilters={...TT_REPORT_DEFAULT_FILTERS};state.ttLogFilters={...TT_LOG_INITIAL_FILTERS};
  state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtExpandedRequestIds=[];
  state.ttView='clock';state.ttOverviewFilters={search:'',location:'all',department:'all',status:'all',sort:'newest'};
  state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';
@@ -2704,7 +2878,7 @@ function settingsPage(){
  const photo=avatarPreviewMarkup(initials(name()),{accountReference:true});
  return `<div class="aps-settings"><div class="account-reference">
  <header class="account-mobile-header">
-  <details class="account-mobile-menu"><summary aria-label="Open navigation"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg></summary><div class="account-mobile-menu-content"><nav aria-label="Workspace navigation"><a href="#/overview">Dashboard</a><a href="#/boards">My boards</a><button type="button" data-action="ws01-open">Workspaces</button></nav><div class="settings-mobile-menu"></div></div></details>
+  <details class="account-mobile-menu"><summary aria-label="Open navigation"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg></summary><div class="account-mobile-menu-content"><nav aria-label="Workspace navigation"><a href="#/overview">Dashboard</a><a href="#/boards">Boards</a><button type="button" data-action="ws01-open">Workspaces</button></nav><div class="settings-mobile-menu"></div></div></details>
   <strong>Settings</strong>${accountAvatar}
  </header>
  <section class="account-heading" aria-labelledby="settings-title"><h1 id="settings-title">Account</h1><p>Manage your profile and sign-in details.</p></section>
@@ -2784,7 +2958,81 @@ function preserveTimeTrackerLogExpansion(){
  // validating both standard employee and signed OJT session IDs.
  state.ttLogExpandedIds=retainTimeTrackerLogDetailIds(state.ttAttendance,state.ttLogExpandedIds);
 }
+// CP-TT-OT-INTERNS-NOTIFY-01: header bell. Pending OT (HR / System Admin) and
+// pending leave (HR) from the signed timetracker_notifications RPC.
+let ttNotifyScope='',ttNotifyBoardId=null,ttNotifyModel=null,ttNotifyBusy=false,
+ ttNotifyDisabled=false,ttNotifyApplyQueued=false,pendingTimeTrackerView=null;
+function applyTimeTrackerNotifications(){
+ ttNotifyApplyQueued=false;
+ const signed=auth.isSignedIn&&ttNotifyScope===auth.userId+'|'+(state.context?.workspace_id||'');
+ const model=signed?ttNotifyModel:null;
+ const badge=timeTrackerNotificationBadge(model);
+ for(const button of document.querySelectorAll('[data-aps-monday-notifications]')){
+  let el=button.querySelector('.tt-notify-badge');
+  if(!badge)el?.remove();
+  else{
+   if(!el){el=document.createElement('span');el.className='tt-notify-badge';el.setAttribute('aria-hidden','true');button.append(el);}
+   if(el.textContent!==badge)el.textContent=badge;
+  }
+  const label=badge?'Notifications, '+model.total+' pending':'Notifications';
+  if(button.getAttribute('aria-label')!==label){button.setAttribute('aria-label',label);button.title=label;}
+ }
+ const body=document.querySelector('#aps-monday-notifications .aps-monday-notification-body');
+ if(body&&model){
+  const html=renderTimeTrackerNotifications(model);
+  if(body.dataset.ttNotifyHtml!==html){body.innerHTML=html;body.dataset.ttNotifyHtml=html;}
+  document.querySelector('#aps-monday-notifications .aps-monday-notification-tabs')?.setAttribute('hidden','');
+ }
+}
+function queueTimeTrackerNotificationsApply(){
+ if(ttNotifyApplyQueued)return;
+ ttNotifyApplyQueued=true;setTimeout(applyTimeTrackerNotifications,0);
+}
+async function refreshTimeTrackerNotifications(){
+ if(ttNotifyBusy||!auth.isSignedIn||!state.context?.workspace_id||state.context.user_id!==auth.userId)return;
+ const identity=auth.userId,ws=state.context.workspace_id,scope=identity+'|'+ws;
+ if(ttNotifyScope!==scope){ttNotifyScope=scope;ttNotifyBoardId=null;ttNotifyModel=null;ttNotifyDisabled=false;}
+ if(ttNotifyDisabled)return;
+ ttNotifyBusy=true;
+ try{
+  if(!ttNotifyBoardId){
+   const ctx=await db.nativeApplicationBoardContext('time-tracker');
+   if(!ctx?.board?.id||ctx.workspaceId!==ws){ttNotifyDisabled=true;return;}
+   ttNotifyBoardId=ctx.board.id;
+  }
+  const response=await db.rpc('timetracker_notifications',{p_board_id:ttNotifyBoardId});
+  if(auth.userId!==identity||state.context?.workspace_id!==ws)return;
+  ttNotifyModel=projectTimeTrackerNotifications(response,{userId:identity,workspaceId:ws,boardId:ttNotifyBoardId});
+ }catch(error){
+  // Not deployed yet, or no TimeTracker access: keep the bell quiet.
+  if(/PGRST202|Could not find the function|42501|permission|access/i.test(String(error?.message||error)))ttNotifyDisabled=true;
+ }finally{ttNotifyBusy=false;queueTimeTrackerNotificationsApply();}
+}
+/** Open the OT or Leave Manager page from a notification. */
+function openTimeTrackerView(view){
+ if(!['ot','leave'].includes(view))return;
+ if(state.view==='board'&&state.tab==='attendance'&&state.ttAttendance?.status==='VERIFIED_READ'){
+  const tab=root.querySelector('[data-action="tt-tab"][data-target="'+view+'"]');
+  if(tab){tab.click();return;}
+ }
+ pendingTimeTrackerView=view;
+ location.hash='#/time-tracker/'+view;
+}
+setInterval(()=>{if(document.visibilityState!=='hidden')void refreshTimeTrackerNotifications();},60000);
+document.addEventListener('click',event=>{
+ const item=event.target.closest?.('[data-tt-notification-view]');
+ if(item){
+  event.preventDefault();
+  document.querySelector('#aps-monday-notifications [data-aps-monday-close]')?.click();
+  openTimeTrackerView(item.dataset.ttNotificationView);
+  return;
+ }
+ if(event.target.closest?.('[data-aps-monday-notifications]'))void refreshTimeTrackerNotifications();
+},true);
 function render(){
+ queueTimeTrackerNotificationsApply();
+ if(auth.isSignedIn&&state.context?.workspace_id&&ttNotifyScope!==auth.userId+'|'+state.context.workspace_id)
+  void refreshTimeTrackerNotifications();
  if(!auth.isSignedIn&&ojtIdentityGate.key)ojtIdentityGate.reset({forget:true});
  if(isSharedOjtActor()&&!initialAccountRoleReadPending&&!currentAppOjtIdentity()){
   renderAppOjtGate();return;
@@ -2873,7 +3121,7 @@ function render(){
   if(state.workspaceTransitionPending||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId||!auth.isSignedIn){syncEmployeeEvaluation();shell(sharedApplicationLoading());}
   else{
    shell(EMPLOYEE_EVALUATION_HOST_MARKUP);
-   void syncEmployeeEvaluation({container:root.querySelector('#employee-evaluation-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id});
+   void syncEmployeeEvaluation({container:root.querySelector('#employee-evaluation-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id,loadOrganization:loadOrganizationalReference});
   }
  }
  else if(state.view===TOOL_TRACEABILITY_SECTION){
@@ -2884,11 +3132,11 @@ function render(){
   }
  }
  else if(state.view===DDA_ROUTE_SECTION){
-  if(!DDA_RELEASE_ENABLED)shell('<section><h1>Daily Department Activity</h1><p>Production activation is pending.</p></section>');
+  if(!DDA_RELEASE_ENABLED)shell('<section><h1>Task Traceability</h1><p>Production activation is pending.</p></section>');
   else if(state.workspaceTransitionPending||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId||!auth.isSignedIn){syncDda();shell(sharedApplicationLoading());}
   else{
    shell(DDA_HOST_MARKUP);
-   void syncDda({container:root.querySelector('#dda-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id});
+   void syncDda({container:root.querySelector('#dda-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id,loadOrganization:loadOrganizationalReference});
   }
  }
  else if(state.view==='order-intake'&&orderIntakeRoute){
@@ -3232,7 +3480,8 @@ function updatePlatformSyncIndicator(status){
  */
 function platformSyncEditInProgress(){
  const focused=document.activeElement;
- return !!(modal?.isConnected||state.avatarMutationBusy||state.ttBusy||state.ttClockPending||
+ return !!(modal?.isConnected||(state.view==='user-role-management'&&teamsController?.hasPendingEdit())||
+  state.avatarMutationBusy||state.ttBusy||state.ttClockPending||
   state.inlineCell||state.inlineCellBusy||state.inlineAddBusy||
   state.groupEditId||state.groupEditBusy||state.userRoleBusy||state.roleBusy||
   state.ttOtModalOpen||state.ttLogAdminDeleteConfirm||state.loading||state.loadingIssues||
@@ -3241,7 +3490,8 @@ function platformSyncEditInProgress(){
   state.tradeLinkDraft?.busy||
   (tradeLinkDraftRoute()&&tradeLinkDraftHasUnsavedChanges(state.tradeLinkDraft))||
   (state.mrhAddView&&state.tab==='sourcing')||
-  focused?.closest?.('input,textarea,select,[contenteditable="true"]'));
+  (focused?.closest?.('input,textarea,select,[contenteditable="true"]')&&
+   !focused.closest('#teams-route-host .teams-search,#teams-route-host .teams-side-search')));
 }
 /**
  * Drop stale workspace data without discarding a still-valid Auth identity.
@@ -3249,13 +3499,14 @@ function platformSyncEditInProgress(){
  * only an independently failed Auth identity check returns to sign-in.
  */
 function invalidateSignedSyncView({preserveAuth=false,error=null}={}){
+ teamsController?.unmount();
  clearOrderIntake();
  startupCriticalPath.clear();
  performanceProfileAbort?.abort();performanceProfileAbort=null;
  state.performanceReport=null;state.performanceBusy=false;
  boardPreferences.clearMemory();
  boardCacheChannel.stop();db.invalidateBoardCache();
- crmRoleReadGeneration++;crmRoleLastReadAt=0;state.crmRoleSnapshot=null;
+ crmRoleReadGeneration++;crmRoleLastReadAt=0;state.crmRoleSnapshot=null;state.appOrder=null;setMemberAvatars(null);memberAvatarRead={workspace:null,at:0};
  workspaceRelationReadGeneration++;state.workspaceRelationSnapshot=null;
  state.board=null;state.boardUi=null;state.boards=[];state.tradeLinkDraft=initialTradeLinkDraftView();
  state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBoardAttendance=null;state.ttBoardGpsEligible=false;state.ttLogSelectedIds=[];state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogAdminBusy=false;state.ttLogAdminError='';state.ttLogAdminSuccess='';
@@ -3569,7 +3820,13 @@ async function reconcilePlatformSync({boardIds=[],reason,userId,workspaceId}){
   }
   return true;
  }
- if(view==='user-role-management'&&teamsController)await teamsController.load();
+ if(view==='user-role-management'&&teamsController){
+  const refreshed=await teamsController.load({background:true});
+  if(!isCurrent())return false;
+  // Shell metadata may change independently; the same-scope Teams host is retained.
+  if(changedBoards||roleChanged)render();
+  return refreshed===true;
+ }
  if(view==='role-configuration'&&state.adminVerified===true)
   await loadRoleConfiguration();
  if(view==='foundation'&&sensitive)await refreshFoundation();
@@ -3604,6 +3861,55 @@ async function refreshSignedWorkspaceRelation(){
 let crmRoleReadGeneration=0;
 let crmRoleLastReadAt=0;
 let initialAccountRoleReadPending=false;
+// CP-SHELL-04: one application order per workspace, shared by every member and
+// changed only by workspace administrators. Unavailable server -> default order.
+// CP-TT-AVATARS-01: co-member profile pictures for application avatars. One read
+// per workspace (refreshed every 10 minutes); failures keep initials.
+let memberAvatarRead={workspace:null,at:0},memberAvatarInFlight=false;
+async function refreshMemberAvatars(workspace=state.context?.workspace_id){
+ if(!workspace||memberAvatarInFlight)return;
+ if(memberAvatarRead.workspace===workspace&&Date.now()-memberAvatarRead.at<600000)return;
+ memberAvatarInFlight=true;
+ try{
+  const result=await db.rpc('apsyntra_workspace_member_avatars',{p_workspace_id:workspace});
+  if(state.context?.workspace_id!==workspace)return;
+  const model=parseMemberAvatars(result,workspace);
+  setMemberAvatars(model);
+  addOwnMemberAvatar(state.context?.user_id,state.context?.profile?.avatar_path);
+  memberAvatarRead={workspace,at:Date.now()};
+  if(model?.paths.size)render();
+ }catch{
+  // Not deployed yet or not permitted: everyone keeps initials.
+  if(state.context?.workspace_id===workspace){setMemberAvatars(null);memberAvatarRead={workspace,at:Date.now()};}
+ }finally{memberAvatarInFlight=false;}
+}
+async function refreshWorkspaceAppOrder(workspace=state.context?.workspace_id){
+ if(!auth.isSignedIn||!workspace)return;
+ let next;
+ try{next=parseAppOrder(await db.rpc('apsyntra_app_order_read',{p_workspace_id:workspace}),workspace);}
+ catch{next=null;}
+ if(state.context?.workspace_id!==workspace)return;
+ state.appOrder=next||{workspaceId:workspace,order:[],canEdit:false};
+}
+async function saveWorkspaceAppOrder(routes){
+ const workspace=state.context?.workspace_id,previous=state.appOrder;
+ if(!workspace||previous?.workspaceId!==workspace||previous.canEdit!==true||!Array.isArray(routes))return;
+ state.appOrder={...previous,order:routes};
+ try{
+  const saved=parseAppOrder(await db.rpc('apsyntra_app_order_set',{p_workspace_id:workspace,p_routes:routes}),workspace);
+  if(state.context?.workspace_id!==workspace)return;
+  if(!saved)throw Error('Unexpected app order response');
+  state.appOrder=saved;
+  toast('App order saved for everyone in this workspace.');
+  if(state.view==='overview')render();
+ }catch(error){
+  if(state.context?.workspace_id!==workspace)return;
+  state.appOrder=previous;
+  toast('The app order could not be saved. '+(error?.message||'Please try again.'),true);
+  render();
+ }
+}
+root.addEventListener('aps:app-order-change',event=>{void saveWorkspaceAppOrder(event.detail?.routes);});
 async function refreshSignedCrmRole({force=false}={}){
  const ctx=state.context,actor=ctx?.user_id,workspace=ctx?.workspace_id;
  if(!auth.isSignedIn||!actor||!workspace||auth.userId!==actor)return;
@@ -3621,6 +3927,8 @@ async function refreshSignedCrmRole({force=false}={}){
      state.context?.user_id!==actor||state.context?.workspace_id!==workspace)return;
   const material=Array.isArray(raw.modules)?raw.modules.find(module=>module.moduleId==='material-request-hub'):null;
   state.crmRoleSnapshot={...role,materialAccess:typeof material?.allowed==='boolean'?material.allowed:null};
+  await refreshWorkspaceAppOrder(workspace);
+  void refreshMemberAvatars(workspace);
   // A workspace CRM Admin assignment does not alter profiles.platform_role.
   // Re-check the existing signed admin RPC when the authoritative CRM tier
   // changes; keep route and sidebar eligibility synchronized after reassignment.
@@ -3665,7 +3973,7 @@ async function refreshWorkspace(){
   syncEmployeeEvaluation();
   clearOrderIntake();
   trashBoardSelection.clear();
-  crmRoleReadGeneration++;crmRoleLastReadAt=0;state.crmRoleSnapshot=null;
+  crmRoleReadGeneration++;crmRoleLastReadAt=0;state.crmRoleSnapshot=null;state.appOrder=null;setMemberAvatars(null);memberAvatarRead={workspace:null,at:0};
   workspaceRelationReadGeneration++;state.workspaceRelationSnapshot=null;
   // Do not render the previous workspace's board catalog while the new
   // workspace catalog is loading. A scope transition starts from Overview.
@@ -3714,7 +4022,7 @@ async function refreshWorkspace(){
    state.boardTtSignedResult=null;state.boardTtSignedBusy=false;
    state.roleData=null;state.userRoleData=null;state.userRoleSelected=null;
    state.frtSecurityResult=null;state.sec07Result=null;state.sec09Result=null;state.sec09RunId++;state.sec10Result=null;state.sec10RunId++;state.effectiveAccessResult=null;state.effectiveAccessRunId++;state.effectiveAccessBusy=false;
-   state.ci07Result=null;state.ci07RunId++;state.ci07Busy=false;state.sec14Result=null;state.sec14RunId++;state.sec14Busy=false;state.sec14DenialResult=null;state.sec14DenialRunId++;state.sec14DenialBusy=false;state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttClockPending=null;state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttOverviewFilters={search:'',location:'all',department:'all',status:'all',sort:'newest'};state.ttLogFilters={...TT_LOG_DEFAULT_FILTERS};state.ttReportPeriod='all';state.ttReportFilters={...TT_REPORT_DEFAULT_FILTERS};state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtManualVisibleCount=50;state.ttOtModalOpen=false;state.ttOtDraft={};state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';state.ttTeamRunId++;state.ttTeam=null;state.ttTeamBusy=false;state.ttTeamError='';state.ttTeamFilters={search:'',role:'All',layout:'list'};state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttLogSelectedIds=[];state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogAdminBusy=false;state.ttLogAdminError='';state.ttLogAdminSuccess='';state.ttOtExpandedRequestIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;
+   state.ci07Result=null;state.ci07RunId++;state.ci07Busy=false;state.sec14Result=null;state.sec14RunId++;state.sec14Busy=false;state.sec14DenialResult=null;state.sec14DenialRunId++;state.sec14DenialBusy=false;state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttClockPending=null;state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttOverviewFilters={search:'',location:'all',department:'all',status:'all',sort:'newest'};state.ttLogFilters={...TT_LOG_INITIAL_FILTERS};state.ttReportPeriod='all';state.ttReportFilters={...TT_REPORT_DEFAULT_FILTERS};state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtManualVisibleCount=50;state.ttOtModalOpen=false;state.ttOtDraft={};state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';state.ttTeamRunId++;state.ttTeam=null;state.ttTeamBusy=false;state.ttTeamError='';state.ttTeamFilters={search:'',role:'All',layout:'list'};state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttLogSelectedIds=[];state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogAdminBusy=false;state.ttLogAdminError='';state.ttLogAdminSuccess='';state.ttOtExpandedRequestIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;
  }
  // Both signed reads depend on the freshly validated access context, not
  // on each other. Parallelize only after context and recheck identity/scope
@@ -4370,7 +4678,10 @@ async function loadBoard(boardId,tab,draftType=null,draftEditId=null,nativeConte
   else await loadTradeLinkDrafts(seq);
  }
  if(tab==='attendance'&&moduleByBoardName(state.board.board?.name)?.key==='timetracker'){
-  if(enteringTimeTracker)state.ttView=readTimeTrackerViewPreference(timeTrackerViewStorage(),timeTrackerWorkNoteScope()||{});
+  if(enteringTimeTracker){
+   state.ttView=pendingTimeTrackerView||readTimeTrackerViewPreference(timeTrackerViewStorage(),timeTrackerWorkNoteScope()||{});
+   pendingTimeTrackerView=null;
+  }
   await loadTimeTracker(seq,nativeModuleId==='time-tracker'?nativeContext:null);
   if(seq===routeSerial&&state.ttView==='log'&&state.ttAttendance?.status==='VERIFIED_READ')
    await loadTimeTrackerLogGps();
@@ -5664,6 +5975,8 @@ function timeTrackerClockOnlyForRoute(identity,workspaceId,boardId){
 async function loadTimeTracker(seq=routeSerial,nativeContext=null){
  if(state.view!=='board'||state.tab!=='attendance'||
     moduleByBoardName(state.board?.board?.name)?.key!=='timetracker')return;
+ // OT / leave decisions and filings change the bell's pending counts.
+ void refreshTimeTrackerNotifications();
  const run=++state.ttRunId,identity=state.context?.user_id,ws=state.context?.workspace_id;
  const clockOnly=timeTrackerClockOnlyForRoute(identity,ws,state.boardId);
  restoreTimeTrackerClockPending();
@@ -5735,7 +6048,7 @@ async function loadTimeTracker(seq=routeSerial,nativeContext=null){
     if(pending){
      if(pending.recordType==='Attendance session'&&
        (snapshot.log?.rows||snapshot.records||[]).some(row=>row.id===pending.recordId)){
-      state.ttView='log';state.ttLogFilters={...TT_LOG_DEFAULT_FILTERS,search:'',period:'all'};
+      state.ttView='log';state.ttLogFilters={...TT_LOG_INITIAL_FILTERS,search:'',period:'all'};
       state.ttLogExpandedIds=[pending.recordId];
      }else if(pending.recordType==='Overtime request'){
       const request=(snapshot.otRequests||[]).find(row=>row.id===pending.recordId);
@@ -6995,6 +7308,7 @@ async function onRoute(){
   state.boardManage=false;state.edit=false;state.error='';
   if(orderIntakeRoute?.section!==nextRoute.section||JSON.stringify(orderIntakeRoute?.filters)!==JSON.stringify(nextRoute.filters)){orderIntakeTable.page=0;orderIntakeTable.selected.clear();}
   orderIntakeRoute=nextRoute;
+  orderIntakeActionRun++;
   const scope=orderIntakeScope();
   resetOrderIntakeDrag();
   if(orderIntakeCurrent(scope))saveOrderIntakePreference(scope,nextRoute);
@@ -7291,7 +7605,11 @@ async function onRoute(){
    }
  }
  if(state.view==='user-role-management'){
-  {const controller=await ensureTeamsController();controller.bindGlobal();render();await controller.load();}
+  const serial=routeSerial,actor=state.context?.user_id,workspace=state.context?.workspace_id;
+  const controller=await ensureTeamsController();
+  if(serial!==routeSerial||state.view!=='user-role-management'||!auth.isSignedIn||
+     state.context?.user_id!==actor||state.context?.workspace_id!==workspace)return;
+  controller.bindGlobal();render();await controller.load();
  }
  if(state.view==='role-configuration'){
    state.roleBusy=true;render();
@@ -7377,6 +7695,7 @@ let startupRecoveryActive=false;
 let startupBusy=false;
 let startupRecoveryStage='authentication';
 function renderBootstrapFailure(error){
+ teamsController?.unmount();
  syncDda();
  syncToolTraceability();
  syncEmployeeEvaluation();
@@ -7434,20 +7753,22 @@ function hideModal(){if(modal){modal.remove();modal=null;}flushVisibleBoardConte
 function openModal(title,fields,submit,{submitLabel='Save changes',submitDisabled=false,
  successMessage='Changes saved.',destructive=false,disableOnConflict=false,
  recoveryLabel='Close and refresh board',partialRecoveryLabel='Close and refresh Trash',
- recoveryAction=null}={}){
+ recoveryAction=null,orderIntake=false,returnFocus=null,orderIntakeIcons=false}={}){
  const previousFocus=document.activeElement;
  hideModal();
  modal=document.createElement('div');modal.className='modal-backdrop';modal.setAttribute('role','presentation');
+ if(orderIntake)modal.dataset.oiEditor='true';
+ const withOiIcons=orderIntake||orderIntakeIcons;
  const view=modal;
  modal.innerHTML=`<section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-  <div class="modal-head"><h2 id="modal-title">${e(title)}</h2><button type="button" class="modal-close" data-dismiss aria-label="Close dialog">×</button></div>
-  <form id="modal-form">${fields}<div class="modal-actions"><button class="secondary" type="button" data-dismiss>Cancel</button>
-  <button class="${destructive?'board-modal-danger':'primary'}" type="submit"${submitDisabled?' disabled':''}>${e(submitLabel)}</button></div></form></section>`;
+  <div class="modal-head"><h2 id="modal-title">${e(title)}</h2><button type="button" class="modal-close" data-dismiss aria-label="Close dialog">${withOiIcons?oiIcon('x'):'×'}</button></div>
+  <form id="modal-form">${fields}<div class="modal-actions"><button class="secondary" type="button" data-dismiss>${withOiIcons?oiIcon('x'):''}Cancel</button>
+  <button class="${destructive?'board-modal-danger':'primary'}" type="submit"${submitDisabled?' disabled':''}>${withOiIcons?oiSubmitIcon(submitLabel):''}${e(submitLabel)}</button></div></form></section>`;
  document.body.append(modal);
  const closeAndRestore=()=>{
   if(modal!==view)return;
   hideModal();
-  const target=previousFocus?.isConnected?previousFocus:
+  const target=returnFocus?.()||(previousFocus?.isConnected?previousFocus:null)||
    root.querySelector('[data-action="board-column-context"]')||
    root.querySelector('.board-customize-toolbar button')||
    root.querySelector('.head-actions button');
@@ -7462,7 +7783,7 @@ function openModal(title,fields,submit,{submitLabel='Save changes',submitDisable
   }
   if(event.key!=='Tab')return;
   const focusable=[...view.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled])')]
-   .filter(el=>!el.hidden&&!el.closest('[hidden]'));
+   .filter(el=>!el.hidden&&!el.closest('[hidden]')&&(!orderIntake||el.getClientRects().length));
   if(!focusable.length)return;
   if(event.shiftKey&&document.activeElement===focusable[0]){
    event.preventDefault();focusable.at(-1).focus();
@@ -7507,13 +7828,14 @@ function openModal(title,fields,submit,{submitLabel='Save changes',submitDisable
       });
      }else{
       button.type='submit';button.disabled=false;button.textContent=submitLabel;
+      if(withOiIcons)button.insertAdjacentHTML('afterbegin',oiSubmitIcon(submitLabel));
      }
     }
    }
   }
  });
  // Destructive confirmation defaults to Cancel, never the destructive submit.
- (destructive?view.querySelector('.modal-actions [data-dismiss]'):
+ (orderIntake?view.querySelector('.modal-close'):destructive?view.querySelector('.modal-actions [data-dismiss]'):
   view.querySelector('input,select,textarea')||view.querySelector('.modal-actions [data-dismiss]'))?.focus();
 }
 function openFRTCollabPanel(title,body){
@@ -9509,7 +9831,7 @@ async function action(name,button){
       state.ws02dB3HandoffPending=true;
       await auth.signOut({scope:'local'});
     }
-    clearOrderIntake();paseoReadRunId++;state.paseoManagement=null;    state.row01Busy=false;state.row01Result=null;state.inlineCell=null;state.inlineAddBusy=false;state.inlineCellBusy=false;if(!isB3LocalRevoke&&!isTl03LocalRevoke&&!isB3RlsHandoff)await auth.signOut({scope:'local'});ttWorkNoteDraft.clear();clearTimeTrackerGpsDiagnostics();timeTrackerPendingRecovery.clear(state.ttClockPending||timeTrackerClockScope());state.ttClockPending=null;stopTimeTrackerClock();state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttOverviewFilters={search:'',location:'all',department:'all',status:'all',sort:'newest'};state.ttLogFilters={...TT_LOG_DEFAULT_FILTERS};state.ttReportPeriod='all';state.ttReportFilters={...TT_REPORT_DEFAULT_FILTERS};state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtManualVisibleCount=50;state.ttOtExpandedRequestIds=[];state.ttOtModalOpen=false;state.ttOtDraft={};state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';state.ttTeamRunId++;state.ttTeam=null;state.ttTeamBusy=false;state.ttTeamError='';state.ttTeamFilters={search:'',role:'All',layout:'list'};state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};boardCacheChannel.stop();db.invalidateBoardCache();state.tradeLinkActivity=null;state.tradeLinkActivityError='';state.tradeLinkActivityBusy=false;state.tradeLinkAnalytics=null;state.tradeLinkAnalyticsError='';state.tradeLinkAnalyticsRunId++;state.tradeLinkAnalyticsBusy=false;state.tl03ReadRunId++;state.tl03ReadBusy=false;state.tl03ReadResult=null;state.context=null;state.ws01B2RunId++;state.ws01B2Busy=false;state.ws01B2Result=null;state.ws02dB3RunId++;state.ws02dB3Busy=false;state.ws02dB3Report=null;state.ws02dB3HttpsRunId++;state.ws02dB3HttpsBusy=false;state.ws02dB3HttpsReport=null;state.ws02dB3RlsRunId++;state.ws02dB3RlsBusy=false;state.ws02dB3RlsReport=null;state.ws02dB3RevokeArmed=false;state.ws02dB3RevokedReport=revoked;state.b2QaRunId++;state.b2QaBusy=false;state.b2QaReport=null;state.b4QaRunId++;state.b4QaBusy=false;state.b4QaReport=null;state.phaseBDenialRunId++;state.phaseBDenialBusy=false;state.phaseBDenialReport=null;state.roleVerified=false;state.adminVerified=false;state.roleData=null;state.userRoleData=null;state.systemAdminData=null;state.systemAdminError='';state.boards=[];state.board=null;state.securityResult=null;state.securityProgress=[];state.securityWriteResult=null;state.ci07Result=null;state.ci07RunId++;state.ci07Busy=false;state.sec14Result=null;state.sec14RunId++;state.sec14Busy=false;state.sec14DenialResult=null;state.sec14DenialRunId++;state.sec14DenialBusy=false;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.frtSecurityResult=null;state.sec07Result=null;state.sec09Result=null;state.sec09RunId++;state.sec10Result=null;state.sec10RunId++;state.effectiveAccessResult=null;state.effectiveAccessRunId++;state.effectiveAccessBusy=false;location.hash='#/login';state.tl03RevokeArmed=false;state.tl03RevokedReport=isTl03LocalRevoke?state.tl03RevokedReport:null;renderLogin();toast(isB3RlsHandoff?'Local sign-out complete. Sign in as another existing user in another workspace; then click B3 Step 2 without refreshing.':
+    clearOrderIntake();paseoReadRunId++;state.paseoManagement=null;    state.row01Busy=false;state.row01Result=null;state.inlineCell=null;state.inlineAddBusy=false;state.inlineCellBusy=false;if(!isB3LocalRevoke&&!isTl03LocalRevoke&&!isB3RlsHandoff)await auth.signOut({scope:'local'});ttWorkNoteDraft.clear();clearTimeTrackerGpsDiagnostics();timeTrackerPendingRecovery.clear(state.ttClockPending||timeTrackerClockScope());state.ttClockPending=null;stopTimeTrackerClock();state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttOverviewFilters={search:'',location:'all',department:'all',status:'all',sort:'newest'};state.ttLogFilters={...TT_LOG_INITIAL_FILTERS};state.ttReportPeriod='all';state.ttReportFilters={...TT_REPORT_DEFAULT_FILTERS};state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtManualVisibleCount=50;state.ttOtExpandedRequestIds=[];state.ttOtModalOpen=false;state.ttOtDraft={};state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';state.ttTeamRunId++;state.ttTeam=null;state.ttTeamBusy=false;state.ttTeamError='';state.ttTeamFilters={search:'',role:'All',layout:'list'};state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};boardCacheChannel.stop();db.invalidateBoardCache();state.tradeLinkActivity=null;state.tradeLinkActivityError='';state.tradeLinkActivityBusy=false;state.tradeLinkAnalytics=null;state.tradeLinkAnalyticsError='';state.tradeLinkAnalyticsRunId++;state.tradeLinkAnalyticsBusy=false;state.tl03ReadRunId++;state.tl03ReadBusy=false;state.tl03ReadResult=null;state.context=null;state.ws01B2RunId++;state.ws01B2Busy=false;state.ws01B2Result=null;state.ws02dB3RunId++;state.ws02dB3Busy=false;state.ws02dB3Report=null;state.ws02dB3HttpsRunId++;state.ws02dB3HttpsBusy=false;state.ws02dB3HttpsReport=null;state.ws02dB3RlsRunId++;state.ws02dB3RlsBusy=false;state.ws02dB3RlsReport=null;state.ws02dB3RevokeArmed=false;state.ws02dB3RevokedReport=revoked;state.b2QaRunId++;state.b2QaBusy=false;state.b2QaReport=null;state.b4QaRunId++;state.b4QaBusy=false;state.b4QaReport=null;state.phaseBDenialRunId++;state.phaseBDenialBusy=false;state.phaseBDenialReport=null;state.roleVerified=false;state.adminVerified=false;state.roleData=null;state.userRoleData=null;state.systemAdminData=null;state.systemAdminError='';state.boards=[];state.board=null;state.securityResult=null;state.securityProgress=[];state.securityWriteResult=null;state.ci07Result=null;state.ci07RunId++;state.ci07Busy=false;state.sec14Result=null;state.sec14RunId++;state.sec14Busy=false;state.sec14DenialResult=null;state.sec14DenialRunId++;state.sec14DenialBusy=false;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.frtSecurityResult=null;state.sec07Result=null;state.sec09Result=null;state.sec09RunId++;state.sec10Result=null;state.sec10RunId++;state.effectiveAccessResult=null;state.effectiveAccessRunId++;state.effectiveAccessBusy=false;location.hash='#/login';state.tl03RevokeArmed=false;state.tl03RevokedReport=isTl03LocalRevoke?state.tl03RevokedReport:null;renderLogin();toast(isB3RlsHandoff?'Local sign-out complete. Sign in as another existing user in another workspace; then click B3 Step 2 without refreshing.':
      isTl03LocalRevoke?'Signed out of this session only. TradeLink revocation: '+(state.tl03RevokedReport?.status||'BLOCKED')+'.':
      isB3LocalRevoke?'Signed out of this session only. B3 revocation: '+(revoked?.status||'BLOCKED')+'.':isMobileSwitch?'Sign in to the existing account to continue.':'Signed out successfully.');break;}
  case 'ws01-open':{
@@ -11916,7 +12238,7 @@ async function action(name,button){
       !['System Admin','IT Administrator'].includes(state.ttAttendance.access.moduleRole))return;
    const member=state.ttAttendance.access.employees?.members.find(m=>m.id===button.dataset.userId);
    if(!member)return;
-   state.ttLogFilters={...TT_LOG_DEFAULT_FILTERS,employeeId:member.id};
+   state.ttLogFilters={...TT_LOG_DEFAULT_FILTERS,view:'all',employeeId:member.id};
    state.ttView='log';render();
    break;
   }
@@ -11947,7 +12269,8 @@ async function action(name,button){
    (!state.ttOjtSelected||state.ttOjtSnapshot?.internId!==state.ttOjtSelected.id||['employees','team','gps','leave'].includes(next)))return;
   if(!['overview','clock','employees','log','reports','calendar','ot','leave','hours','team','monitor','gps'].includes(next))return;
   if(next==='leave'&&isSharedOjtActor())return;
-  if(next==='gps'&&state.roleVerified!==true&&state.ttAttendance.access?.moduleRole!=='Supervisor')return;
+  // Same rule as the GPS tab's visibility: HR, System Admin, Supervisor or bootstrap admin.
+  if(next==='gps'&&!timeTrackerGpsEvidenceEligible())return;
   if(next==='team'&&state.roleVerified!==true)return;
   if(next==='employees'&&!canViewTimeTrackerEmployees(state.ttAttendance.access))return;
   if(next!=='ot')state.ttOtModalOpen=false;
@@ -12007,48 +12330,13 @@ async function action(name,button){
   void mountSignedTimeTrackerMaps();break;
  }
  case 'tt-log-open-detail':{
+  // CP-TT-LOG-02: clicking a log only opens its details. Selection is changed
+  // exclusively by the row checkbox (tt-log-row-select), never by viewing.
   if(state.view!=='board'||state.tab!=='attendance'||state.ttView!=='log'||
      state.ttAttendance?.status!=='VERIFIED_READ'||state.ttLogAdminEditor)return;
   const rows=timeTrackerLogRowsForSnapshot(timeTrackerDisplaySnapshot());
   const id=button.dataset.recordId;
-  const selectedRow=rows.find(r=>r.id===id);
-  if(!selectedRow)return;
-  if(selectedRow.isOjt){
-   // OJT selection is individual-only and never enters standard employee bulk operations.
-   if(timeTrackerAdminLogReady()&&state.ttAttendance.access.moduleRole==='System Admin')
-    state.ttLogSelectedIds=[id];
-   state.ttLogExpandedIds=[id];render();
-   root.querySelector('[data-tt-log-detail-dialog] [data-action="tt-log-detail-close"]')?.focus();
-   break;
-  }
-  if(timeTrackerAdminLogReady()&&state.ttAttendance.access?.moduleRole==='System Admin'&&!state.ttLogAdminBusy){
-   let selected=new Set(state.ttLogSelectedIds.filter(id=>!String(id).startsWith('ojt:')));
-   if(button.dataset.shiftSelect==='true'){
-    const standardIds=new Set(state.ttAttendance.log?.rows?.map(row=>row.id)||[]);
-    const order=[...root.querySelectorAll('.tt-log-filterable:not([hidden])')]
-     .map(row=>row.dataset.recordId).filter(id=>standardIds.has(id));
-    const last=state.ttLogSelectedIds.at(-1),start=order.indexOf(last),end=order.indexOf(id);
-    if(start>=0&&end>=0){
-     for(const candidate of order.slice(Math.min(start,end),Math.max(start,end)+1)){
-      if(selected.size>=TT_ADMIN_RECORD_LIMIT)break;
-      selected.add(candidate);
-     }
-    }else selected=new Set([id]);
-   }else if(button.dataset.multiSelect==='true'){
-    if(selected.has(id))selected.delete(id);
-    else if(selected.size<TT_ADMIN_RECORD_LIMIT)selected.add(id);
-    else toast('Select at most '+TT_ADMIN_RECORD_LIMIT+' attendance records.',true);
-   }else selected=new Set([id]);
-   state.ttLogSelectedIds=[...selected];
-   // Modified clicks extend/toggle the selection without obstructing bulk selection.
-   // An ordinary click still opens the signed record details popup.
-   if(button.dataset.multiSelect==='true'){
-    render();
-    [...root.querySelectorAll('[data-action="tt-log-open-detail"]')]
-     .find(row=>row.dataset.recordId===id)?.focus();
-    break;
-   }
-  }
+  if(!rows.some(r=>r.id===id))return;
   state.ttLogExpandedIds=[id];render();
   root.querySelector('[data-tt-log-detail-dialog] [data-action="tt-log-detail-close"]')?.focus();
   void mountSignedTimeTrackerMaps();break;
@@ -12059,31 +12347,6 @@ async function action(name,button){
   [...root.querySelectorAll('[data-action="tt-log-open-detail"]')]
    .find(row=>row.dataset.recordId===id)?.focus();
   break;
- }
- case 'tt-log-detail-toggle-select':{
-  if(!timeTrackerAdminLogReady()||state.ttAttendance.access.moduleRole!=='System Admin'||state.ttLogAdminBusy)return;
-  const id=button.dataset.recordId;
-  const record=timeTrackerLogRowsForSnapshot(timeTrackerDisplaySnapshot()).find(row=>row.id===id);
-  if(!state.ttLogExpandedIds.includes(id)||!record)return;
-  if(record.isOjt){
-   if(state.ttLogSelectedIds.includes(id)){
-    state.ttLogSelectedIds=state.ttLogSelectedIds.filter(value=>value!==id);
-    state.ttLogExpandedIds=[];
-    render();
-    [...root.querySelectorAll('[data-action="tt-log-open-detail"]')]
-     .find(row=>row.dataset.recordId===id)?.focus();
-   }else{
-    state.ttLogSelectedIds=[id];render();
-    root.querySelector('[data-action="tt-log-detail-toggle-select"]')?.focus();
-   }
-   break;
-  }
-  const selected=new Set(state.ttLogSelectedIds.filter(value=>!String(value).startsWith('ojt:')));
-  if(selected.has(id))selected.delete(id);
-  else if(selected.size<TT_ADMIN_RECORD_LIMIT)selected.add(id);
-  else {toast('Select at most '+TT_ADMIN_RECORD_LIMIT+' attendance records.',true);return;}
-  state.ttLogSelectedIds=[...selected];render();
-  root.querySelector('[data-action="tt-log-detail-toggle-select"]')?.focus();break;
  }
  case 'tt-log-row-select':{
   if(!timeTrackerAdminLogReady()||state.ttAttendance.access.moduleRole!=='System Admin'||state.ttLogAdminBusy)return;
@@ -15110,6 +15373,8 @@ root.addEventListener('keydown',event=>{
   (current+(event.key==='ArrowRight'?1:tabs.length-1))%tabs.length;
  tabs[next].click();
 });
+window.matchMedia?.(APPLICATION_ROLE_TABS_TOPBAR_QUERY)?.addEventListener?.('change',()=>
+ syncApplicationRoleTabs(root.querySelector(':scope > .shell')));
 root.addEventListener('ttr-role-configuration-availability',event=>{
  const available=event.detail?.available===true;
  if(state.toolTraceabilityRoleAvailable===available)return;
@@ -15191,10 +15456,9 @@ root.addEventListener('click',event=>{
   const scope=orderIntakeScope();
   if(['select-page','select-all','clear-selection','prev-page','next-page','export','bulk-status','bulk-details','bulk-archive','bulk-restore'].includes(orderAction.dataset.oiAction)){handleOrderIntakeTableAction(orderAction.dataset.oiAction);return;}
   if(orderIntakeTable.busy)return;
-  if(orderAction.dataset.oiAction==='create')openOrderIntakeEditor();
-  else if(orderAction.dataset.oiAction==='edit')openOrderIntakeEditor(true);
-  else if(orderAction.dataset.oiAction==='confirmation')openOrderIntakeConfirmation();
-  else if(orderAction.dataset.oiAction==='recipient')void openOrderIntakeRecipient(orderAction.dataset.oiId);
+  if(dispatchOrderIntakeRecordAction(orderAction))return;
+  orderIntakeActionRun++;
+  if(orderAction.dataset.oiAction==='recipient')void openOrderIntakeRecipient(orderAction.dataset.oiId);
   else if(orderAction.dataset.oiAction==='inbox')void openOrderIntakeInbox();
   else if(['status','archive','restore'].includes(orderAction.dataset.oiAction))openOrderIntakeLifecycle(orderAction.dataset.oiAction,orderAction.dataset.oiId);
   else if(orderAction.dataset.oiAction==='refresh'){
@@ -15224,10 +15488,6 @@ root.addEventListener('click',event=>{
  }
  const target=event.target.closest('[data-action]');
  if(!target)return;
- if(target.dataset.action==='tt-log-open-detail'){
-  target.dataset.multiSelect=event.ctrlKey||event.metaKey||event.shiftKey?'true':'false';
-  target.dataset.shiftSelect=event.shiftKey?'true':'false';
- }
  event.preventDefault();
  Promise.resolve(action(target.dataset.action,target)).catch(notice);
 });
@@ -15812,7 +16072,9 @@ root.addEventListener('change',event=>{
 root.addEventListener('submit',event=>{
  if(event.target.id==='oi-filter-form'&&state.view==='order-intake'&&orderIntakeRoute){
   event.preventDefault();
-  const filters=Object.fromEntries(new FormData(event.target));
+  const formData=new FormData(event.target);
+  const filters=Object.fromEntries(formData);
+  filters.status=formData.getAll('status').filter(Boolean).join(',');
   for(const key of ['minAmount','maxAmount']){filters[key]=String(filters[key]||'').trim();if(filters[key]&&!decimalParts(filters[key])){toast('Enter a valid decimal amount.',true);return;}}
   if(filters.minAmount&&filters.maxAmount&&compareOrderDecimals(filters.minAmount,filters.maxAmount)>0){toast('Minimum amount cannot exceed maximum amount.',true);return;}
   if(filters.from&&filters.to&&filters.from>filters.to){toast('Select a valid received date range.',true);return;}
@@ -16622,7 +16884,7 @@ window.addEventListener('keydown',event=>{
   if(state.ttOtModalOpen){state.ttOtModalOpen=false;render();}
 }});
 auth.onExpired=()=>{boardCacheChannel.stop();db.invalidateBoardCache();boardPreferences.clearMemory();ttWorkNoteDraft.clear();clearTimeTrackerGpsDiagnostics();mobileAccountChoices.clear();clearOrderIntake();mobileAccountEmail='';mobileClockRead=null;paseoReadRunId++;state.paseoManagement=null;timeTrackerPendingRecovery.clear(state.ttClockPending||timeTrackerClockScope());state.ttClockPending=null;globalSearchController?.close({restoreFocus:false});pendingGlobalSearchItem=null;pendingNativeSearchSelection=null;startupCriticalPath.clear();performanceProfileAbort?.abort();performanceProfileAbort=null;state.performanceBusy=false;state.performanceReport=null;invitationAcceptanceStatus='';// Keep an open invitation through session expiry so the user can sign in again.
- startupRecoveryActive=false;clearWs02dB3ForeignRlsFixture();state.ws02dB3RevokeArmed=false;closeWorkspacePanels();state.context=null;state.b4QaRunId++;state.b4QaBusy=false;state.b4QaReport=null;state.phaseBDenialRunId++;state.phaseBDenialBusy=false;state.phaseBDenialReport=null;state.frtSecurityResult=null;state.sec07Result=null;state.ws01B2RunId++;state.ws01B2Busy=false;state.ws01B2Result=null;state.ws02dB3RunId++;state.ws02dB3Busy=false;state.ws02dB3Report=null;state.ws02dB3HttpsRunId++;state.ws02dB3HttpsBusy=false;state.ws02dB3HttpsReport=null;state.ws02dB3RlsRunId++;state.ws02dB3RlsBusy=false;state.ws02dB3RlsReport=null;state.sec09Result=null;state.sec09RunId++;state.sec10Result=null;state.sec10RunId++;state.effectiveAccessResult=null;state.effectiveAccessRunId++;state.effectiveAccessBusy=false;state.ci07Result=null;state.ci07RunId++;state.ci07Busy=false;state.sec14Result=null;state.sec14RunId++;state.sec14Busy=false;state.sec14DenialResult=null;state.sec14DenialRunId++;state.sec14DenialBusy=false;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.roleVerified=false;state.adminVerified=false;state.roleData=null;state.userRoleData=null;state.systemAdminData=null;state.systemAdminError='';state.boards=[];platformSync.stop();stopTimeTrackerClock();state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttOverviewFilters={search:'',location:'all',department:'all',status:'all',sort:'newest'};state.ttLogFilters={...TT_LOG_DEFAULT_FILTERS};state.ttReportPeriod='all';state.ttReportFilters={...TT_REPORT_DEFAULT_FILTERS};state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtManualVisibleCount=50;state.ttOtModalOpen=false;state.ttOtDraft={};state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';state.ttTeamRunId++;state.ttTeam=null;state.ttTeamBusy=false;state.ttTeamError='';state.ttTeamFilters={search:'',role:'All',layout:'list'};state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttLogSelectedIds=[];state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogAdminBusy=false;state.ttLogAdminError='';state.ttLogAdminSuccess='';state.ttOtExpandedRequestIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};state.inlineCell=null;state.inlineAddBusy=false;state.inlineCellBusy=false;clearBulkActivation();renderLogin('Session expired. Please sign in again.');};
+ startupRecoveryActive=false;clearWs02dB3ForeignRlsFixture();state.ws02dB3RevokeArmed=false;closeWorkspacePanels();state.context=null;state.b4QaRunId++;state.b4QaBusy=false;state.b4QaReport=null;state.phaseBDenialRunId++;state.phaseBDenialBusy=false;state.phaseBDenialReport=null;state.frtSecurityResult=null;state.sec07Result=null;state.ws01B2RunId++;state.ws01B2Busy=false;state.ws01B2Result=null;state.ws02dB3RunId++;state.ws02dB3Busy=false;state.ws02dB3Report=null;state.ws02dB3HttpsRunId++;state.ws02dB3HttpsBusy=false;state.ws02dB3HttpsReport=null;state.ws02dB3RlsRunId++;state.ws02dB3RlsBusy=false;state.ws02dB3RlsReport=null;state.sec09Result=null;state.sec09RunId++;state.sec10Result=null;state.sec10RunId++;state.effectiveAccessResult=null;state.effectiveAccessRunId++;state.effectiveAccessBusy=false;state.ci07Result=null;state.ci07RunId++;state.ci07Busy=false;state.sec14Result=null;state.sec14RunId++;state.sec14Busy=false;state.sec14DenialResult=null;state.sec14DenialRunId++;state.sec14DenialBusy=false;state.frtFinance=null;state.frtFinanceBusy=false;state.frtFinanceDetail=null;state.frtFinanceDetailBusy=false;state.frtFinanceDetailId=null;state.frtFinanceDetailRevision++;state.roleVerified=false;state.adminVerified=false;state.roleData=null;state.userRoleData=null;state.systemAdminData=null;state.systemAdminError='';state.boards=[];platformSync.stop();stopTimeTrackerClock();state.ttRunId++;state.ttAttendance=null;clearTimeTrackerOjtSelection();state.ttBusy=false;state.ttError='';state.ttSuccess='';state.ttOverviewFilters={search:'',location:'all',department:'all',status:'all',sort:'newest'};state.ttLogFilters={...TT_LOG_INITIAL_FILTERS};state.ttReportPeriod='all';state.ttReportFilters={...TT_REPORT_DEFAULT_FILTERS};state.ttCalendarMonth='';state.ttCalendarSelectedDay='';state.ttOtFilters={...TT_OT_DEFAULT_FILTERS};state.ttOtManualVisibleCount=50;state.ttOtModalOpen=false;state.ttOtDraft={};state.ttHoursWeekOffset=0;state.ttHoursMonth='';state.ttHoursSelectedDay='';state.ttTeamRunId++;state.ttTeam=null;state.ttTeamBusy=false;state.ttTeamError='';state.ttTeamFilters={search:'',role:'All',layout:'list'};state.ttMonitorRunId++;state.ttMonitor=null;state.ttMonitorBusy=false;state.ttMonitorError='';state.ttMonitorHistory=[];state.ttLogGpsRunId++;state.ttLogGpsData=null;state.ttLogGpsBusy=false;state.ttLogGpsError='';state.ttLogGpsErrorRecordId='';state.ttLogExpandedIds=[];state.ttLogSelectedIds=[];state.ttLogAdminEditor=null;state.ttLogAdminDeleteConfirm=null;state.ttLogAdminBusy=false;state.ttLogAdminError='';state.ttLogAdminSuccess='';state.ttOtExpandedRequestIds=[];state.ttGpsRunId++;state.ttGpsData=null;state.ttGpsBusy=false;state.ttGpsError='';state.ttGpsView='map';state.ttGpsFilters={};state.inlineCell=null;state.inlineAddBusy=false;state.inlineCellBusy=false;clearBulkActivation();renderLogin('Session expired. Please sign in again.');};
 let workspacePreferenceSyncPending=false;
 let workspacePreferenceSyncQueued=null;
 let pendingExternalSignIn=false;

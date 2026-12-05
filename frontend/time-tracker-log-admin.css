@@ -1081,3 +1081,45 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-admin-ed
  }
  #app .aps-board-shell .tt-native .tt-manual-add-icon{width:40px;height:40px}
 }
+
+/* CP-TT-LOG-02 — record popup: two independent columns (no gaps under the shift
+   card), the offsite work note directly under Shift, and minimal action buttons. */
+#app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-grid.tt-record-columns{
+ display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start;
+}
+#app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-column{display:flex;flex-direction:column;gap:16px;min-width:0}
+#app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-columns :is(.tt-record-shift,.tt-record-location,.tt-record-details,.tt-record-evidence){grid-area:auto}
+#app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-note-card{
+ border-left:4px solid var(--record-accent,#4a3cc4);background:var(--record-surface);overflow-wrap:anywhere;
+}
+#app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-note-text{
+ margin:8px 0 0;color:var(--record-ink);font-size:15px;line-height:1.55;white-space:pre-wrap;
+}
+#app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-avatar{overflow:hidden}
+/* Minimal actions: quiet text buttons; Delete keeps a red indicator colour. */
+#app .aps-board-shell .tt-native .tt-log-command .tt-log-details-dialog .tt-log-admin-row-actions{
+ gap:4px;margin:0;padding:12px 0 0;border-top:1px solid var(--record-line,#e7e4ef);
+}
+#app .aps-board-shell .tt-native .tt-log-command .tt-log-details-dialog .tt-log-admin-row-actions>span{
+ color:var(--record-muted,#606a7e);font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;
+}
+#app .aps-board-shell .tt-native .tt-log-command .tt-log-details-dialog .tt-log-admin-row-actions button{
+ min-height:34px;padding:0 12px;border:0;border-radius:8px;background:transparent;box-shadow:none;
+ color:var(--record-ink,#191e3b);font-size:13px;font-weight:600;transform:none;
+}
+#app .aps-board-shell .tt-native .tt-log-command .tt-log-details-dialog .tt-log-admin-row-actions button:hover:not(:disabled){
+ background:var(--record-body,#f6f5fb);color:var(--record-accent,#4a3cc4);transform:none;box-shadow:none;
+}
+#app .aps-board-shell .tt-native .tt-log-command .tt-log-details-dialog .tt-log-admin-row-actions .tt-log-admin-delete{
+ border:0;background:transparent;color:#b42318;
+}
+#app .aps-board-shell .tt-native .tt-log-command .tt-log-details-dialog .tt-log-admin-row-actions .tt-log-admin-delete:hover:not(:disabled){
+ background:#fdecea;color:#b42318;
+}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-command .tt-log-details-dialog .tt-log-admin-row-actions .tt-log-admin-delete{color:#ff8a7c}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-command .tt-log-details-dialog .tt-log-admin-row-actions .tt-log-admin-delete:hover:not(:disabled){background:#45201c}
+/* A row whose details are open is highlighted without looking selected. */
+#app .aps-board-shell .tt-native .tt-log-command tr.is-viewing:not(.is-selected) td{background:var(--tt-log-hover,#f6f4fd)}
+@media(max-width:820px){
+ #app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-grid.tt-record-columns{display:flex;flex-direction:column;gap:12px}
+}

@@ -1,6 +1,6 @@
 import { createElement as h } from "react";
 import { createRoot } from "react-dom/client";
-import { mountIntracomReactHost } from "../../apps/Intracom/ui/generated/intracom-react-host.js?v=cp-intracom-ui-02a-20261203";
+import { mountIntracomReactHost } from "../../apps/Intracom/ui/generated/intracom-react-host.js?v=cp-intracom-ui-04a-20261204";
 import {
   Badge,
   Button,
@@ -13,23 +13,6 @@ import {
   StatusBadge,
   SurfaceCard,
 } from "../../apps/Intracom/ui/components.js";
-
-const demoModule = {
-  mountIntracom(container, props) {
-    const legacy = document.createElement("section");
-    legacy.className = "intracom";
-    legacy.dataset.testLegacy = "true";
-    legacy.textContent = "Legacy INTRACOM renderer mounted";
-    container.append(legacy);
-    window.__legacyMountProps = props;
-    return {
-      dispose() {
-        window.__legacyDisposed = true;
-        legacy.remove();
-      },
-    };
-  },
-};
 
 const nativeModule = {
   mountNativeIntracom(container, props) {
@@ -51,7 +34,7 @@ const nativeModule = {
 
 window.__intracomMount = mountIntracomReactHost(
   document.querySelector("#intracom-root"),
-  { module: demoModule, mode: "demo", props: { accountId: "fixture-user" } },
+  { module: null, mode: "demo", props: { accountId: "fixture-user" } },
 );
 await window.__intracomMount.ready;
 window.__intracomReady = true;

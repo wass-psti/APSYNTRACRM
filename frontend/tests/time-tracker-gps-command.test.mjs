@@ -28,32 +28,36 @@ const app=readFileSync('frontend/app.js','utf8');
 const index=readFileSync('index.html','utf8');
 const smoke=readFileSync('scripts/pages-smoke.mjs','utf8');
 
-test('GPS hero is restricted and uses the single shared decorative Pixi scene',()=>{
+// CP-SHELL-04: the dark Pixi hero was replaced, at the owner's request, by the TimeTracker
+// reference layout (shell page title, intro, KPI cards, purple accents, colour indicators).
+test('GPS overview is restricted and uses the TimeTracker reference layout',()=>{
  const hidden=renderTimeTrackerGps({data,eligible:false,now});
  assert.match(hidden,/Privileged GPS authorization required/);
  assert.doesNotMatch(hidden,/tt-gps-command|tt-pixi-backdrop|Employee One|6\.993/);
  const html=render();
  assert.match(html,/class="tt-gps tt-gps-command" aria-label="Restricted GPS and Location Hub"/);
- assert.match(html,/tt-gps-heading tt-gps-command-hero/);
- assert.match(html,/APSYNTRA \/ LOCATION INTELLIGENCE/);
- assert.match(html,/class="tt-gps-graphics" aria-hidden="true"/);
- assert.match(html,/class="tt-gps-hero-telemetry" aria-label="Authorized GPS evidence snapshot"/);
- assert.equal((html.match(/class="tt-pixi-backdrop"/g)||[]).length,1);
+ assert.match(html,/class="tt-gps-heading tt-gps-intro"/);
+ assert.match(html,/GPS &amp; Location Hub/);
+ assert.match(html,/class="tt-gps-stats" aria-label="Authorized GPS evidence snapshot"/);
+ assert.doesNotMatch(html,/tt-gps-command-hero|tt-pixi-backdrop|LOCATION INTELLIGENCE/);
+ assert.match(html,/<li data-kind="in"><span class="tt-gps-record-pin is-in"/);
+ assert.match(html,/<li data-kind="out"><span class="tt-gps-record-pin is-out"/);
+ assert.match(html,/class="tt-gps-accuracy is-good">±20 m</);
  assert.doesNotMatch(html,/<canvas|<script|style=|onclick=/);
 });
-test('signed hero telemetry counts real attendance fixes but never renders raw coordinates',()=>{
+test('signed KPI cards count real attendance fixes but never render raw coordinates',()=>{
  const html=render();
- const hero=html.slice(0,html.indexOf('</header>')+9);
+ const hero=html.slice(0,html.indexOf('<div class="tt-gps-tabs"'));
  assert.equal(summarizeGps(data).points.length,2);
- assert.match(hero,/>2<\/strong><span>Recorded attendance/);
- assert.match(hero,/>1<\/strong><span>Clock-ins<\/span>/);
- assert.match(hero,/>1<\/strong><span>Members<\/span>/);
- assert.match(hero,/>±30 m<\/strong><span>Avg\. uncertainty<\/span>/);
+ assert.match(hero,/Recorded fixes<\/span><strong>2<\/strong>/);
+ assert.match(hero,/Clock-ins<\/span><strong>1<\/strong>/);
+ assert.match(hero,/Members<\/span><strong>1<\/strong>/);
+ assert.match(hero,/class="tt-gps-stat is-good"><span class="tt-gps-stat-label">Avg\. uncertainty<\/span><strong>±30 m<\/strong><small>Good accuracy/);
  assert.doesNotMatch(hero,/6\.993|125\.481|Employee One|first/);
  const empty=render({data:null});
- const emptyHero=empty.slice(0,empty.indexOf('</header>')+9);
- assert.match(emptyHero,/>—<\/strong><span>Recorded attendance/);
- assert.match(emptyHero,/>—<\/strong><span>Clock-ins<\/span>/);
+ const emptyHero=empty.slice(0,empty.indexOf('<div class="tt-gps-tabs"'));
+ assert.match(emptyHero,/Recorded fixes<\/span><strong>—<\/strong>/);
+ assert.match(emptyHero,/Clock-ins<\/span><strong>—<\/strong>/);
  assert.match(emptyHero,/Awaiting signed attendance evidence/);
 });
 test('GPS five views, Leaflet opt-in map, and map controls remain available',()=>{
@@ -68,7 +72,7 @@ test('GPS five views, Leaflet opt-in map, and map controls remain available',()=
   const view=render({view:tab,filters:{userId:actor,referenceId:'first:in'}});
   assert.match(view,/GPS &amp; Location Hub/);
   assert.match(view,/Employee One/);
-  assert.match(view,/tt-pixi-backdrop/);
+  assert.match(view,/tt-gps-stats/);
  }
  assert.match(app,/case 'tt-gps-load'/);
  assert.match(app,/case 'tt-gps-view'/);
@@ -81,7 +85,7 @@ test('privileged scope, map redaction, and tile origin policies remain unchanged
   view:'gps',gpsEligible:false,
   result:{status:'VERIFIED_READ',access:{moduleRole:'Employee'},records:[]}
  });
- assert.doesNotMatch(denied,/tt-gps-command-hero|Employee One/);
+ assert.doesNotMatch(denied,/tt-gps-stats|Employee One/);
  assert.match(app,/gpsEligible:timeTrackerGpsEvidenceEligible\(\)/);
  assert.match(app,/function timeTrackerGpsEvidenceEligible\(\)\{\s*return state\.roleVerified===true\|\|\s*\['Supervisor','HR','System Admin'\]\.includes\(state\.ttAttendance\?\.access\?\.moduleRole\)/);
  assert.match(index,/img-src 'self' data: blob: https:\/\/tile\.openstreetmap\.org/);
@@ -91,10 +95,12 @@ test('privileged scope, map redaction, and tile origin policies remain unchanged
  assert.doesNotMatch(map,/maplibre|setHTML\(|innerHTML/);
 });
 test('GPS stylesheet is scoped, responsive, and reduced-motion accessible',()=>{
- assert.match(css,/\.tt-gps-heading\.tt-gps-command-hero\{\s*display:grid/);
- assert.match(css,/linear-gradient\(120deg,#0a1938/);
- assert.match(css,/\.tt-gps-graphics \.tt-pixi-backdrop canvas/);
+ assert.match(css,/--gps-accent:#4c37c8/);
+ assert.match(css,/html\[data-aps-monday-theme="dark"\] #app \.aps-board-shell \.tt-native \.tt-gps\.tt-gps-command\{/);
+ for(const tone of ['is-good','is-fair','is-poor'])assert.ok(css.includes('.tt-gps-accuracy.'+tone),tone);
+ assert.match(css,/\.tt-gps-record-pin\.is-out/);
  assert.match(css,/\.tt-gps-command \.tt-gps-map-shell/);
+ assert.doesNotMatch(css,/Georgia|#ed5c29|#0a1938/);
  assert.match(css,/:focus-visible/);
  for(const query of ['@media(max-width:1100px)','@media(max-width:720px)',
   '@media(max-width:400px)','@media(prefers-reduced-motion:reduce)',

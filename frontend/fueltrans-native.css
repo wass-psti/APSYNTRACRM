@@ -6,3 +6,18 @@
  body:has(#fueltrans-native-host) .workspace{display:block!important}
  body:has(#fueltrans-native-host) .main{margin:0!important;padding:0!important}
 }
+/* CP-FT-UI-26: the portal "hugs" all space left by the CRM sidebar (expanded or
+   compact). The CRM grid already resizes .main; remove the page gutters and
+   width cap so the FuelTrans application fills it edge to edge. */
+#app#app .main:has(> .main-content > #fueltrans-native-host){
+ display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;min-width:0;
+}
+#app#app .main:has(> .main-content > #fueltrans-native-host) > .main-content{
+ flex:1 1 auto;display:flex;flex-direction:column;
+ width:100%;max-width:none!important;min-width:0;margin:0!important;padding:0!important;
+}
+#app#app .main:has(> .main-content > #fueltrans-native-host) > .application-role-configuration-panel:not([hidden]){
+ margin:20px clamp(16px,2.4vw,36px);
+}
+#app #fueltrans-native-host{flex:1 1 auto;display:flex;flex-direction:column;min-width:0}
+#app #fueltrans-native-host > section{flex:1 1 auto;display:flex;flex-direction:column;min-width:0}

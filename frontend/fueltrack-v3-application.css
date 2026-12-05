@@ -878,3 +878,12 @@ html[data-aps-monday-theme="dark"] #app .ft3-activity-today-tag{border-color:#38
 html[data-aps-monday-theme="dark"] #app .ft3-activity-loading{border-color:#385d55;background:#263f3d;color:#b6e5db}
 html[data-aps-monday-theme="dark"] #app .ft3-activity-error{border-color:#704b51;background:#392b31;color:#f1c2c5}
 @media(prefers-reduced-motion:reduce){#app .ft3-activity-command *,#app .ft3-activity-command *::before,#app .ft3-activity-command *::after{transition:none!important;animation:none!important}}
+
+/* CP-CRM-DARK-X-01: signed status pills as dark tints of their hue (light pills above are !important). */
+@media screen{
+html[data-aps-monday-theme="dark"] #app .ft3-signed-status-submitted{background:rgba(245,190,40,.16)!important;color:#f5cf63!important}
+html[data-aps-monday-theme="dark"] #app .ft3-signed-status-approved{background:rgba(29,155,240,.16)!important;color:#6cbcf7!important}
+html[data-aps-monday-theme="dark"] #app .ft3-signed-status-refueling_done{background:rgba(20,184,166,.16)!important;color:#4fd8c4!important}
+html[data-aps-monday-theme="dark"] #app .ft3-signed-status-completed{background:rgba(34,197,94,.16)!important;color:#5ee08f!important}
+html[data-aps-monday-theme="dark"] #app .ft3-signed-status-rejected{background:rgba(248,81,73,.16)!important;color:#ff7a7a!important}
+}

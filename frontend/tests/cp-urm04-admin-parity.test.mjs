@@ -90,5 +90,7 @@ test('ordinary CRM Admin can operate all CRM role-management controls without bo
 test('bootstrap-only diagnostics and TimeTracker Team Directory remain separately gated',()=>{
  assert.match(app,/showEngineeringDiagnostics\(location\.search,state\.roleVerified===true\)/);
  assert.match(app,/if\(next==='team'&&state\.roleVerified!==true\)return/);
- assert.match(app,/if\(next==='gps'&&state\.roleVerified!==true/);
+ // GPS evidence follows the same rule as its tab: HR, System Admin, Supervisor or bootstrap.
+ assert.match(app,/if\(next==='gps'&&!timeTrackerGpsEvidenceEligible\(\)\)return/);
+ assert.match(app,/function timeTrackerGpsEvidenceEligible\(\)\{\s*return state\.roleVerified===true\|\|/);
 });

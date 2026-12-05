@@ -88,7 +88,7 @@ test('staged duration-only modal remains read-only until the signed duration con
   requests:[{...rows[0],canReviewOt:true}],
   access:{bootstrapApprover:true,otContractActive:true,durationOtContractActive:true},modalOpen:true,now});
  assert.match(bootstrap,/tt-ot-review-actions/);
- assert.match(bootstrap,/Approve<\/button>/);
+ assert.match(bootstrap,/aria-label="Approve · [^"]+"[^>]*>.*?Approve<\/span><\/button>/);
  assert.doesNotMatch(bootstrap,/type="submit" disabled/);
  assert.equal(TT_OT_WRITES_ACCEPTED,true);
 });
@@ -873,4 +873,17 @@ test('manual overtime advisory refreshes when employee or date changes',()=>{
  updateTimeTrackerManualOtPreview(form,authorized);
  assert.equal(nodes['[data-tt-ot-existing-summary]'].textContent,'');
  assert.equal(nodes['[data-tt-ot-existing-summary]'].hidden,true);
+});
+
+test('OJT manual filing retains its signed duration-only path and roster',()=>{
+ const internId='ojt:00000000-0000-4000-8000-000000000009';
+ const html=renderTimeTrackerOvertime({access:{
+  manualOtManager:true,otContractActive:true,durationOtContractActive:true,
+  overviewDirectory:[{id:worker,status:'active',display_name:'Worker One'}],
+  ojtInterns:[{id:internId.slice(4),name:'Intern One'}]
+ },modalOpen:'manual',form:{employeeId:internId,date:'2026-11-09',durationMinutes:425,placementTime:'10:00 PM'},now});
+ assert.match(html,/Intern One \(OJT\)/);
+ assert.match(html,/id="tt-ot-manual-date" type="date" required max="2026-11-09"/);
+ assert.match(html,/for="tt-ot-manual-placement" hidden/);
+ assert.match(html,/id="tt-ot-manual-placement"[^>]*value="" disabled/);
 });

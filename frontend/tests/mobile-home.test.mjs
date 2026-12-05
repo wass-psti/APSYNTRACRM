@@ -13,7 +13,7 @@ test('mobile shell loads after existing frontend scripts and built styles', () =
   assert.equal((entry.match(/<link rel="stylesheet"/g) || []).length, 1);
   assert.ok(entry.includes('frontend/mobile-home.css'));
   assert.match(entry, /apsyntra-styles\.bundle\.css\?v=cp-mobile-workspace-switch-01/);
-  assert.match(entry, /mobile-home\.js\?v=cp-mobile-workspace-switch-01-account-03-worktracer-portal-01/);
+  assert.match(entry, /mobile-home\.js\?v=cp-mobile-workspace-switch-01-account-03-worktracer-portal-01-cp-crm-icon-01d-20261204-cp-crm-sidebar-label-02a-20261205/);
   assert.ok(css.includes('APSYNTRA CRM mobile home / immersive application routes'));
   assert.ok(entry.indexOf('frontend/mobile-home.js') > entry.indexOf('frontend/monday-inspired-ui.js'));
   assert.ok(entry.indexOf('frontend/mobile-home.js') > entry.indexOf('frontend/app.js'));
@@ -21,10 +21,18 @@ test('mobile shell loads after existing frontend scripts and built styles', () =
 });
 
 test('mobile shell JavaScript parses and uses the signed rendered navigation catalog', () => {
-  assert.doesNotThrow(() => new Script(script, {filename:'frontend/mobile-home.js'}));
+  const moduleBody = script.replace(/^import\s+\{[^}]+\}\s+from\s+['"][^'"]+['"];[ \t]*\r?\n?/m, '');
+  assert.doesNotThrow(() => new Script(moduleBody, {filename:'frontend/mobile-home.js'}));
+  assert.match(script, /lucideMarkup/);
+  assert.match(script, /<h2>Application<\/h2>/);
+  assert.match(script, /MOBILE_ICON_ALIASES/);
+  assert.match(script, /data-lucide-icon/);
+  assert.doesNotMatch(script, /const glyphs\s*=\s*Object\.freeze/);
   assert.match(script, /nav\[aria-label="Primary"\] a\.nav-link/);
   assert.match(script, /sidebar-recent-list a\.sidebar-recent-link/);
   assert.match(script, /safeRoute\(href\)/);
+  assert.match(script, /link\.querySelector\('\.nav-ico \[data-lucide-icon\]'\)/);
+  assert.match(script, /const itemIcon=\(item,size\)=>svg\(item\.icon \|\| 'board',size\)/);
   assert.match(script, /if \(!shell \|\| !catalog\(shell\)\.all\.some/);
   assert.match(script, /root\.querySelector\(':scope > \.shell'\)/);
 });
@@ -62,7 +70,7 @@ test('bottom navigation reaches real CRM sections and opens the existing global 
   assert.match(script, /if \(location\.hash !== href\) location\.hash = href/);
   assert.match(script, /const homeSection = \(\) =>/);
   assert.match(script, /favoritesOnly/);
-  assert.match(app, /sidebarNav\('#\/boards','My boards'/);
+  assert.match(app, /sidebarNav\('#\/boards','Boards'/);
   assert.match(app, /sidebarNav\('#\/settings','Settings'/);
   assert.match(app, /parts\[0\]==='boards'\?'boards'/);
   assert.match(app, /parts\[0\]==='settings'\?'settings'/);

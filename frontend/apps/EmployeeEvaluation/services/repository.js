@@ -1,9 +1,13 @@
+import {readEvaluationActivity} from '../domain/notices.js';
+import {parseEvaluationOrganization,organizationalFields} from '../domain/organization.js';
+import {decorateOrganizationalPeople,decorateOrganizationalTeams} from '../../../organization/department-directory.js';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from '../../../workspace-identity.js';
 import {createActivityRepository} from '../../DailyDepartmentActivity/activity-repository.js';
 import {saveDepartment as buildDepartment} from '../../DailyDepartmentActivity/activity-model.js';
 import {employeeProfileInput,employeeProfilePatch} from '../domain/employee-profile.js';
 import {buildPeriodPatch,readPeriodSettings} from '../domain/period-settings.js';
 import {buildEvaluationV3Input} from '../domain/evaluation-write.js';
+import {FRAMEWORKS} from '../domain/scoring.js';
 const ROLES=['admin','supervisor','employee'];
 function requireEmployee(row, workspaceId) {
   if(!row||typeof row.id!=='string'||!row.id||row.workspace_id!==workspaceId||
@@ -25,7 +29,7 @@ function requireRows(rows, workspaceId, employeeIds, ownId=null) {
   return rows;
 }
 // Snapshot reads and employee writes use the existing deployed RPCs.
-export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=auth?.userId,storage}) {
+export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=auth?.userId,storage,loadOrganization}) {
   if(workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID||!userId||!auth?.isSignedIn||
      auth.userId!==userId||typeof api?.rpc!=='function')
     throw Error('An active Work Management session is required.');
@@ -39,15 +43,34 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
     if(result?.schemaVersion!==2)throw Error('Unsupported evaluation snapshot.');
     return result;
   }
-  let latest=null,writing=false;
-  async function load(){
-      latest=null;
+  let latest=null,writing=false,loadSerial=0;
+  function isSnapshotCurrent(source){
+    return Boolean(source&&latest===source&&!writing&&auth.isSignedIn&&auth.userId===userId);
+  }
+  function invalidateSnapshot(source){
+    if(latest===source){latest=null;loadSerial++;}
+  }
+  async function readSnapshot(probeSource=null){
+      const probe=probeSource!==null;
+      if(probe&&!isSnapshotCurrent(probeSource))throw Error('Directory changed; refresh.');
+      const request=++loadSerial;
+      if(!probe)latest=null;
+      const current=()=>{checkSession();if(request!==loadSerial||writing||(probe&&latest!==probeSource))throw Error('Directory changed; refresh.');};
+      const finish=candidate=>{
+        current();
+        if(!probe){latest=candidate;return candidate;}
+        return {snapshot:candidate,adopt(){current();latest=candidate;return candidate;}};
+      };
       const personal=await call('employee_evaluation_my_snapshot');
       const employee=requireEmployee(personal.employee,workspaceId);
       if(!employee.active)throw Error('Employee directory mapping is inactive.');
       const own=requireRows(personal.evaluations,workspaceId,new Set([employee.id]),employee.id);
-      if(employee.role==='employee')
-        return latest={scope:'personal',actor:employee,employees:[employee],evaluations:own,settings:null};
+      if(employee.role==='employee'){
+        current();
+        const meta=parseEvaluationOrganization(personal.organization,{workspaceId,actorId:userId,employees:[employee]});
+        const row={...employee,...meta?.get(employee.id)};
+        return finish({scope:'personal',actor:row,employees:[row],evaluations:own,settings:null});
+      }
       const management=await call('employee_evaluation_management_snapshot');
       const actor=requireEmployee(management.actor,workspaceId);
       if(actor.id!==employee.id||actor.role!==employee.role||!actor.active||
@@ -65,9 +88,27 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
       // Supervisor management snapshot excludes their own evaluations.
       const all=new Map(own.map(row=>[row.id,row]));
       for(const row of evaluations)all.set(row.id,row);
-      return latest={scope:actor.role==='admin'?'management':'team',actor,employees,
-        evaluations:[...all.values()],settings:Object.keys(settings).length?settings:null};
+      current();
+      const meta=parseEvaluationOrganization(management.organization,{workspaceId,actorId:userId,employees});
+      const base={scope:actor.role==='admin'?'management':'team',actor,employees,
+        evaluations:[...all.values()],settings:Object.keys(settings).length?settings:null,
+        activity:actor.role==='admin'?readEvaluationActivity(management.activity,workspaceId):[]};
+      // The optional, scoped server metadata is preferred. Until that contract
+      // is activated, use the existing admin-only Teams + personnel reads.
+      if(meta){
+        base.employees=employees.map(row=>({...row,...meta.get(row.id)}));
+      }else if(!Object.hasOwn(management,'organization')&&actor.role==='admin'&&loadOrganization){
+        try{
+          const directory=await loadPersonnelFor(base,current);
+          const byEmployee=new Map(directory.employees.map(row=>[row.id,row]));
+          base.employees=employees.map(row=>({...row,...organizationalFields(byEmployee.get(row.id))}));
+        }catch{/* optional reference cannot disable evaluations */}
+      }
+      base.actor=base.employees.find(row=>row.id===actor.id);
+      return finish(base);
     }
+  function load(){return readSnapshot();}
+  async function probeSnapshot(source){if(!isSnapshotCurrent(source))throw Error('Directory changed; refresh.');return readSnapshot(source);}
   async function savePeriodSettings(fields) {
     checkSession();
     if (writing || latest?.scope !== 'management' || !latest.settings) {
@@ -125,7 +166,7 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
         (existing ? result.id!==existing.id || result.revision!==existing.revision+1 :
           result.revision!==1 || source.evaluations.some(row=>row.id===result.id)) ||
         !Array.isArray(result.criteria_snapshot) ||
-        result.criteria_snapshot.length!==(input.frameworkKey==='staff-v3'?10:15) ||
+        result.criteria_snapshot.length!==FRAMEWORKS[input.frameworkKey] ||
         result.employee_snapshot?.id!==employee.id ||
         result.evaluator_snapshot?.id!==source.actor.id ||
         !Number.isFinite(Number(result.overall_score)) ||
@@ -176,9 +217,12 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
     checkSession();
     if(writing||latest?.scope!=='management')throw Error('Refresh the management directory first.');
     const base=latest;
+    return loadPersonnelFor(base,()=>{checkSession();if(latest!==base||writing)throw Error('Directory changed; refresh.');});
+  }
+  async function loadPersonnelFor(base,current){
+    current();
     const result=await api.rpc('employee_evaluation_personnel_snapshot_v1',{p_workspace_id:workspaceId},{requestKind:'read'});
-    checkSession();
-    if(latest!==base||writing)throw Error('Directory changed; refresh.');
+    current();
     if(result?.contract!=='cp-ee-personnel-v1'||result.workspaceId!==workspaceId||
        !Array.isArray(result.employees)||!Array.isArray(result.personnel)||!Array.isArray(result.departments))
       throw Error('Invalid personnel snapshot.');
@@ -192,8 +236,24 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
        result.personnel.some(row=>typeof row.name!=='string'||typeof row.email!=='string'||!departments.has(row.departmentId)||
          [row.linkedEmployeeId,row.matchingUnlinkedEmployeeId,row.conflictingEmployeeId,row.conflictingEmailEmployeeId].some(id=>id!=null&&!ids.has(id))))
       throw Error('Personnel and employee records changed; refresh.');
-    base.personnelDirectory=result;
-    return result;
+    // Keep evaluation and DDA department values intact. Recognize the current
+    // Teams department only for already-returned canonical registered IDs.
+    let reference=null;
+    if(loadOrganization){try{reference=await loadOrganization();}catch{/* optional signed reference */}}
+    current();
+    const scope={actorId:userId,workspaceId,idKey:'personId'};
+    const personnel=decorateOrganizationalTeams(decorateOrganizationalPeople(result.personnel,reference,scope),reference,scope);
+    const peopleByEmployee=new Map();
+    for(const row of personnel){
+      if(!row.linkedEmployeeId)continue;
+      if(peopleByEmployee.has(row.linkedEmployeeId))throw Error('Conflicting registered personnel links; refresh.');
+      peopleByEmployee.set(row.linkedEmployeeId,row);
+    }
+    const employees=result.employees.map(row=>({...row,...organizationalFields(peopleByEmployee.get(row.id))}));
+    base.personnelDirectory={...result,personnel,employees,
+      organizationalReferenceReady:personnel.some(row=>Object.hasOwn(row,'organizationalDepartment')),
+      teamReferenceReady:personnel.some(row=>Array.isArray(row.organizationalTeams))};
+    return base.personnelDirectory;
   }
   async function personnelWrite(operation,args,verify){
     checkSession();
@@ -270,5 +330,5 @@ export function createEmployeeEvaluationRepository({auth,api,workspaceId,userId=
       return record;
     }finally{writing=false;}
   }
-  return {load,save,saveEvaluationV3,reviewEvaluation,savePeriodSettings,loadPersonnel,linkPersonnel,assignDepartment,changeLinkedLifecycle,loadSharedDepartments,saveSharedDepartment};
+  return {isSnapshotCurrent,invalidateSnapshot,probeSnapshot,load,save,saveEvaluationV3,reviewEvaluation,savePeriodSettings,loadPersonnel,linkPersonnel,assignDepartment,changeLinkedLifecycle,loadSharedDepartments,saveSharedDepartment};
 }
