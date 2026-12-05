@@ -9,10 +9,10 @@ import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP} from './intracom-r
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01';
 import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-02a2';
 import {EMPLOYEE_EVALUATION_SECTION,EMPLOYEE_EVALUATION_ROUTE,EMPLOYEE_EVALUATION_HOST_MARKUP} from './employee-evaluation-route.js';
-import {WORK_MANAGEMENT_BOARD_IDS} from './workspace-application-ownership.js?v=cp-ic-crm-01';
+import {WORK_MANAGEMENT_BOARD_IDS} from './workspace-application-ownership.js?v=cp-crm-sidebar-label-02a-20261205';
 import {TOOL_TRACEABILITY_SECTION,TOOL_TRACEABILITY_ROUTE,TOOL_TRACEABILITY_HOST_MARKUP} from './tool-traceability-route.js';
 import {syncDda} from './dda-native-host.js?v=cp-dda-ui-08-20261204';
-import {DDA_APPLICATION,DDA_RELEASE_ENABLED,DDA_ROUTE_SECTION,DDA_HOST_MARKUP} from './dda-release.js';
+import {DDA_APPLICATION,DDA_RELEASE_ENABLED,DDA_ROUTE_SECTION,DDA_HOST_MARKUP} from './dda-release.js?v=cp-crm-sidebar-label-02a-20261205';
 import {OrderIntakeOperationalClient as OrderIntakeRegistryClient} from './order-intake-operational-client.js';
 import {buildConfirmation} from './order-intake-confirmation.js';
 import {confirmationFields,bindConfirmationForm,readConfirmationForm} from './order-intake-confirmation-ui.js';
@@ -42,7 +42,7 @@ import {mountAvatarImages} from './profile-avatar.js';
 
 import {renderWorkspaceSwitcher,renderWorkspaceInviteLaunch,openWorkspaceSelector,openWorkspaceInvitationDialog,closeWorkspacePanels,WS01_SWITCHING_ENABLED} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
-import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-crm-icon-01d-20261204';
+import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-crm-sidebar-label-02a-20261205';
 import {parseAppOrder} from './shell-navigation.js?v=cp-crm-icon-01c-20261204';
 import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar} from './member-avatars.js';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js';
@@ -1376,7 +1376,7 @@ function sidebar(){
   active(application.navigationKey),{application:true}
  )).join('');
  const applicationSection=applications.length?
-  '<div class="side-section sidebar-nav-section">WorkTracer Portal</div>'+applicationNav:'';
+  '<div class="side-section sidebar-nav-section">Application</div>'+applicationNav:'';
  const nav=sidebarNav('#/overview','Overview','overview',active('overview'))+
   sidebarNav('#/boards','Boards','boards',active('boards'),{count:state.boards.filter(board=>!isStandaloneApplicationBoard(board)).length})+
   applicationSection+
@@ -1624,7 +1624,7 @@ function syncApplicationRoleTabs(shellElement){
 }
 function shell(body){
  stopAuthVisuals();
- const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===INTRACOM_SECTION?'INTRACOM Portal':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':state.view===EMPLOYEE_EVALUATION_SECTION?'Employee Evaluation':currentSidebarNavigation()==='talkbox'?'TalkBox':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'Boards':state.view==='fm1'?'FM1 Ticketing':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='role-configuration'?'Role Configuration':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
+ const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===INTRACOM_SECTION?'IntraCom Portal':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':state.view===EMPLOYEE_EVALUATION_SECTION?'Employee Evaluation':currentSidebarNavigation()==='talkbox'?'TalkBox':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'Boards':state.view==='fm1'?'FM1 Ticketing':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='role-configuration'?'Role Configuration':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
  const identity=[state.context?.user_id,state.context?.workspace_id].join('|');
  const sidebarSignature=JSON.stringify([state.workspaceTransitionPending,state.roleVerified,state.adminVerified,state.boardCatalogError,name(),
   state.context?.profile?.platform_role,state.crmRoleSnapshot?.effectiveRole,state.crmRoleSnapshot?.materialAccess,

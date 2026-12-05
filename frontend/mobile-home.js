@@ -168,7 +168,7 @@ function renderHome(shell, items) {
         '<p class="apsm-empty">Applications and boards you open will appear here during this session.</p>') +
     '</section>' +
     '<section class="apsm-section apsm-applications" data-apsm-collection>' +
-      '<div class="apsm-heading"><div><span>EXPLORE</span><h2>WorkTracer Portal</h2></div>' +
+      '<div class="apsm-heading"><div><span>EXPLORE</span><h2>Application</h2></div>' +
       '<span class="apsm-count">' + items.apps.length + '</span></div>' +
       (items.apps.length ? '<div class="apsm-list">' + items.apps.map(itemRow).join('') + '</div>' :
         '<p class="apsm-empty">No applications available in this workspace.</p>') + '</section>' +

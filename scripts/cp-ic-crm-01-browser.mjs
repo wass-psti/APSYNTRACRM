@@ -44,7 +44,7 @@ try{
     page.on('request',request=>{if(!request.url().startsWith(origin+'/'))outside.push(request.url());});
     await page.goto(origin+'/#/intracom');await page.getByRole('heading',{name:'Discussion Feed'}).waitFor();
     assert.deepEqual(await page.evaluate(()=>window.intracomEvidence),{route:true,active:'intracom',foreign:false,noForeignNav:true});
-    assert.equal(await page.getByRole('link',{name:'INTRACOM',exact:true}).count(),1);
+    assert.equal(await page.getByRole('link',{name:'IntraCom Portal',exact:true}).count(),1);
 
     const feedViews = [
       ['All Departments', 5],

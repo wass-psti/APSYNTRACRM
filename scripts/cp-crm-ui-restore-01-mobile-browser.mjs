@@ -127,12 +127,12 @@ try {
     ".apsm-applications .apsm-heading h2",
   );
   check(
-    (await applicationHeading.textContent())?.trim() === "WorkTracer Portal",
-    "mobile application catalog does not display the WorkTracer Portal heading",
+    (await applicationHeading.textContent())?.trim() === "Application",
+    "mobile application catalog does not display the Application heading",
   );
   check(
     await applicationHeading.isVisible(),
-    "mobile WorkTracer Portal heading is hidden",
+    "mobile Application heading is hidden",
   );
   const lightHeadingColor = await applicationHeading.evaluate(
     (element) => getComputedStyle(element).color,
@@ -143,7 +143,7 @@ try {
   }));
   check(
     headingLayout.scrollWidth <= headingLayout.width + 1,
-    "mobile WorkTracer Portal heading is clipped horizontally",
+    "mobile Application heading is clipped horizontally",
   );
   await page.evaluate(() => {
     document.documentElement.dataset.apsMondayTheme = "dark";
@@ -153,7 +153,7 @@ try {
   );
   check(
     darkHeadingColor !== lightHeadingColor,
-    "mobile WorkTracer Portal heading did not respond to dark appearance",
+    "mobile Application heading did not respond to dark appearance",
   );
   const darkPageWidth = await page.evaluate(() => ({
     width: innerWidth,
