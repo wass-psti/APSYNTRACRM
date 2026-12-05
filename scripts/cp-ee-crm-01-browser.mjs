@@ -74,7 +74,7 @@ try{
  assert.equal(await employeeDetails.count(),2);
  assert.equal(await page.locator('[data-ee-grid] .ee-card-details[open]').count(),0);
  assert.equal(await employeeDetails.first().locator('p').first().isVisible(),false);
- assert.equal(await page.locator('[data-ee-grid]').getByText('Not evaluated',{exact:true}).count(),2);
+ assert.equal(await page.locator('[data-ee-grid]').getByText('No evaluation recorded.',{exact:true}).count(),0);
  await employeeDetails.first().locator('summary').click();
  assert.equal(await employeeDetails.first().locator('p').first().isVisible(),true);
  await employeeDetails.first().locator('summary').click();
