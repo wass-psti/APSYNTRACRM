@@ -26,6 +26,9 @@ same_asset /APSYNTRACRM/ index.html 200
 same_asset /APSYNTRACRM/__cf_missing_root_route 404.html 404
 same_asset /APSYNTRACRM/frontend/app.js frontend/app.js 200
 same_asset /APSYNTRACRM/frontend/mobile-home.js frontend/mobile-home.js 200
+# CP-TT-OT-OVERNIGHT-01D.4.3: independently verify the shipped overtime runtime modules.
+same_asset /APSYNTRACRM/frontend/time-tracker-native.js frontend/time-tracker-native.js 200
+same_asset /APSYNTRACRM/frontend/time-tracker-overtime.js frontend/time-tracker-overtime.js 200
 # The retired Pages-only service worker must never be registered or published on Cloudflare.
 test "$(request -o /dev/null -w '%{http_code}' "$base/APSYNTRACRM/service-worker.js")" = 404
 # CP-NATIVE-ACCESS-SPLIT-02B: verify the access and role-management module bytes.
