@@ -160,12 +160,18 @@ export function registerOpenDropdown(trigger, menu, onDismiss = () => {}) {
     if (!state.open.has(entry)) return;
     closeChildren(state, entry);
     try {
-      onDismiss(reason);
-    } finally {
+      // Restore focus before unregistering this trigger. The document-level
+      // focusin listener must still recognize it as an in-scope interaction;
+      // otherwise it can dismiss every other independently open dropdown.
       if (reason === 'escape' && trigger.isConnected) {
         trigger.focus?.({preventScroll: true});
       }
-      entry.unregister();
+    } finally {
+      try {
+        onDismiss(reason);
+      } finally {
+        entry.unregister();
+      }
     }
   };
 
