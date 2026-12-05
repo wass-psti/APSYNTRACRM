@@ -18,12 +18,13 @@ const board=readFileSync('frontend/board/presentation/presentation.js','utf8');
 
 test('global enhancement targets real action menus, not generic disclosure controls',()=>{
  assert.deepEqual(ACTION_MENU_SELECTORS,[
-  '.board-card-actions','.board-group-actions','.board-actions-menu'
+  '.board-card-actions','.board-group-actions','.board-actions-menu','.frt-ref-more'
  ]);
  assert.equal(ACTION_MENU_MAX_ITEMS,32);
  for(const name of ACTION_MENU_SELECTORS)
   assert.match(app,new RegExp(name.slice(1)));
  assert.match(source,/querySelectorAll\?\.\(ACTION_MENU_SELECTORS\.join\(','\)\)/);
+ assert.match(source,/\.frt-ref-more-menu/);
  assert.doesNotMatch(ACTION_MENU_SELECTORS.join(' '),/board-bulk-probe-details|tt-log-detail|board-column-menu/);
  assert.match(source,/if\(!trigger\|\|!menu\)return/);
 });
