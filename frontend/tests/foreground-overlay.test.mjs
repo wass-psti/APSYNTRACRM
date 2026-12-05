@@ -90,7 +90,7 @@ function fixture({supported=true,cssom=true,
   get hidden(){return hidden;}
  };
 }
-test('feature detection fails closed without CSS anchors or native Popover API',()=>{
+test('feature detection requires the native Popover API but not CSS anchor positioning',()=>{
  const yes=fixture();
  assert.equal(supportsForegroundPopover(yes.document),true);
  const no=fixture({supported:false});
@@ -111,6 +111,7 @@ test('foreground overlay is top-layer, keeps native DOM ancestry and cleans up a
  assert.equal(f.open,true);
  assert.equal(f.menu.parentElement,parent,'popover must not move the DOM');
  assert.equal(f.menu.getAttribute('popover'),'manual');
+ assert.equal(f.menu.classList.contains('aps-foreground-menu'),true);
  assert.equal(f.trigger.classList.contains('aps-foreground-anchor-select'),true);
  assert.equal(f.menu.classList.contains('aps-foreground-select'),true);
  stop();
@@ -119,6 +120,7 @@ test('foreground overlay is top-layer, keeps native DOM ancestry and cleans up a
  assert.equal(f.menu.getAttribute('popover'),null);
  assert.equal(f.trigger.classList.contains('aps-foreground-anchor-select'),false);
  assert.equal(f.menu.classList.contains('aps-foreground-surface'),false);
+ assert.equal(f.menu.classList.contains('aps-foreground-menu'),false);
  assert.doesNotThrow(stop);
 });
 test('opening another surface preserves both independent popovers and their state',()=>{
@@ -159,7 +161,7 @@ test('only approved surface categories can use the shared top layer',()=>{
  assert.equal(showForegroundPopover({...f.menu,isConnected:false},f.trigger),null);
  assert.equal(showForegroundPopover(f.menu,{...f.trigger,isConnected:false}),null);
  assert.match(implementation,/new WeakMap\(\)/);
- assert.match(implementation,/new Set\(\['select','action','search'\]\)/);
+ assert.match(implementation,/new Set\(\['select','action','search','menu'\]\)/);
 });
 test('select options retain their original native form and work outside clipped board cells',()=>{
  assert.match(select,/import \{showForegroundPopover,supportsForegroundPopover\} from '\.\/foreground-overlay\.js'/);
@@ -190,22 +192,20 @@ test('search suggestions retain input focus and original filtering with top-laye
  assert.match(search,/kind:'search',onDismiss:\(\)=>close\(\)/);
  assert.match(search,/stopForeground\?\.\(\);stopForeground=null/);
  assert.match(search,/input\.dispatchEvent\(new Event\('input',\{bubbles:true\}\)\)/);
- assert.match(css,/\.aps-search-suggestions\.aps-foreground-search:popover-open/);
- assert.match(css,/\.aps-search-suggestions\.aps-foreground-search:popover-open/);
+ assert.match(implementation,/calculateMenuPlacement\(anchor,before,viewport/);
+ assert.match(implementation,/const placementRule = createPlacementRule\(doc, menu, maxHeight\)/);
+ assert.match(css,/\.aps-foreground-menu:popover-open/);
 });
-test('overlay CSS uses browser top layer and anchors without global z-index inflation or CSP bypass',()=>{
+test('overlay CSS uses the browser top layer and measured CSP-compatible placement',()=>{
  for(const token of [
-  'position-anchor:auto!important',
+  '.aps-foreground-menu:popover-open',
   'aps-foreground-pending',
-  'position-try-fallbacks:flip-block,flip-inline',
-  'top:calc(anchor(bottom)',
-  'bottom:calc(anchor(top)',
-  'right:anchor(right)',
-  'width:anchor-size(width)',
   ':popover-open','@media(prefers-reduced-motion:reduce)'
  ])assert.ok(css.includes(token),token);
  assert.doesNotMatch(css,/z-index:\s*\d+|@import|url\(https?:|will-change|animation:.*infinite/);
  assert.match(implementation,/rule\.style\.setProperty\('top'/);
+ assert.match(implementation,/calculateMenuPlacement\(anchor,before,viewport/);
+ assert.match(implementation,/position-anchor:none!important/);
  assert.doesNotMatch(implementation,/menu\.style\.|trigger\.style\.|setAttribute\s*\(\s*['"]style['"]/);
  assert.match(html,/style-src-attr 'none'/);
  assert.match(html,/script-src 'self' https:\/\/unpkg\.com;/);
@@ -219,7 +219,7 @@ test('production Pages manifest protects shared overlay code and overlay CSS',()
  assert.doesNotMatch(implementation,/fetch\(|\.rpc\(|setTimeout\(|setInterval\(|localStorage|sessionStorage|sendBeacon/);
 });
 
-test('explicit implicit anchor avoids unnamed top-left popovers in all three menu categories',()=>{
+test('measured placement avoids implicit anchor dependence and unnamed top-left popovers',()=>{
  assert.match(implementation,/menu\.showPopover\(\{source:trigger\}\)/);
  assert.match(implementation,/calculateMenuPlacement\(anchor,before,viewport/);
  assert.match(implementation,/getBoundingClientRect\(\)/);
@@ -228,7 +228,7 @@ test('explicit implicit anchor avoids unnamed top-left popovers in all three men
  assert.match(css,/\.aps-action-popover\.aps-foreground-action:popover-open/);
  assert.match(css,/\.aps-select-listbox\.aps-foreground-select:popover-open/);
  assert.match(css,/\.aps-search-suggestions\.aps-foreground-search:popover-open/);
- assert.match(css,/position-anchor:auto!important/);
+ assert.match(css,/\.aps-foreground-menu:popover-open/);
  assert.doesNotMatch(css,/position-anchor:--aps-foreground-/);
  assert.doesNotMatch(implementation,/menu\.showPopover\(\)/);
 });
