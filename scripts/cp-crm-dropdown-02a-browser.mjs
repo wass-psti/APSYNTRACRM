@@ -168,6 +168,25 @@ window.__dropdownRunDesktop = async () => {
   firstEscapeStop();secondEscapeStop();
 
   dismissed.length=0;
+  const firstUnfocusedStop=open('first-menu','first-trigger','first-unfocused',dismissed);
+  const secondUnfocusedStop=open('second-menu','second-trigger','second-unfocused',dismissed);
+  await frame();
+  document.activeElement?.blur();
+  await frame();
+  document.body.dispatchEvent(
+    new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})
+  );
+  await frame();
+  const unfocusedEscape={
+    count:getOpenDropdownCount(document),
+    first:element('first-menu').matches(':popover-open'),
+    second:element('second-menu').matches(':popover-open'),
+    activeElement:document.activeElement?.id || document.activeElement?.textContent,
+    dismissed:dismissed.slice()
+  };
+  firstUnfocusedStop();secondUnfocusedStop();
+
+  dismissed.length=0;
   const parentStop=showForegroundPopover(element('parent-menu'),element('parent-trigger'),{
     kind:'action',onDismiss:reason=>dismissed.push('parent:'+reason)
   });
@@ -319,6 +338,14 @@ try{
   assert.equal(desktop.escape.second,false);
   assert.equal(desktop.escape.dynamicRulesAfterDismiss,1,'only the surviving dropdown keeps a positioning rule');
   assert.deepEqual(desktop.escape.dismissed,['second:escape']);
+  assert.equal(desktop.escape.activeElement,'second-trigger',
+    'Escape restores focus to the dismissed dropdown trigger');
+  assert.equal(desktop.unfocusedEscape.count,1,
+    'Escape without menu focus closes only the most recently opened menu');
+  assert.equal(desktop.unfocusedEscape.first,true);
+  assert.equal(desktop.unfocusedEscape.second,false);
+  assert.equal(desktop.unfocusedEscape.activeElement,'second-trigger');
+  assert.deepEqual(desktop.unfocusedEscape.dismissed,['second-unfocused:escape']);
   assert.equal(desktop.nested.count,0,'closing a parent closes its nested child');
   assert.equal(desktop.nested.parent,false);
   assert.equal(desktop.nested.child,false);
