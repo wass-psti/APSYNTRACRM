@@ -49,7 +49,7 @@ The `.frt-ref-more` Fund Tracker action menu is deliberately excluded from the g
 - A trigger or menu may belong to only one open lifecycle registration. Conflicting registrations are rejected and never receive another controller's cleanup callback.
 - Each component handles a rejected registration by retaining its existing fallback or closing the unowned surface.
 - All top-layer surfaces use measured same-origin CSSOM positioning as the primary path. Search does not attempt an anchor-only top-layer path.
-- TradeLink's legacy anchor-based action menu is the only explicitly permitted anchor fallback; it remains hidden until its measured geometry is fully within the viewport and adjacent to its trigger.
+- TradeLink's legacy anchor-based action menu is the only explicitly permitted anchor fallback; it remains hidden until its measured geometry is fully within the viewport and directly adjacent to the trigger (at most 16px above or below, without overlap).
 - When neither measured CSSOM nor the guarded TradeLink fallback is available, selects, action menus and search suggestions return to their existing Floating UI positioning; native disclosure controls retain their native fallback.
 - The optional `showPopover({source})` argument may fail independently. A no-argument Popover API call is attempted only after the measured CSSOM rule has been installed.
 - Select menus retain their established 7px trigger gap and 9px viewport padding.
