@@ -370,6 +370,7 @@ export function mountAccountMenu(host, {getTheme, setTheme}) {
     entry.stop?.();
     entry.menu.remove();
     trigger.setAttribute('aria-expanded', 'false');
+    trigger.removeAttribute('aria-controls');
     if (restore && trigger.isConnected) trigger.focus();
   }
 
@@ -393,6 +394,8 @@ export function mountAccountMenu(host, {getTheme, setTheme}) {
     trigger.after(menu);
     const entry = {menu, stop: null};
     openMenus.set(trigger, entry);
+    trigger.setAttribute('aria-haspopup', 'menu');
+    trigger.setAttribute('aria-controls', menu.id);
     entry.stop = showForegroundPopover(menu, trigger, {
       kind: 'menu',
       placement: 'bottom-end',
@@ -425,11 +428,13 @@ export function mountAccountMenu(host, {getTheme, setTheme}) {
     if (node?.nodeType === 1 && node.matches?.('[data-account-menu-trigger]') &&
         !triggerReleases.has(node)) {
       triggerReleases.set(node, registerDropdownTrigger(node));
+      node.setAttribute('aria-haspopup', 'menu');
       if (!node.hasAttribute('aria-expanded')) node.setAttribute('aria-expanded', 'false');
     }
     node?.querySelectorAll?.('[data-account-menu-trigger]').forEach(trigger => {
       if (triggerReleases.has(trigger)) return;
       triggerReleases.set(trigger, registerDropdownTrigger(trigger));
+      trigger.setAttribute('aria-haspopup', 'menu');
       if (!trigger.hasAttribute('aria-expanded')) trigger.setAttribute('aria-expanded', 'false');
     });
   }
