@@ -192,7 +192,7 @@ test('only approved surface categories can use the shared top layer',()=>{
  assert.equal(showForegroundPopover({...f.menu,isConnected:false},f.trigger),null);
  assert.equal(showForegroundPopover(f.menu,{...f.trigger,isConnected:false}),null);
  assert.match(manager,/new WeakMap\(\)/);
- assert.match(implementation,/new Set\(\['select','action','search','menu'\]\)/);
+ assert.match(implementation,/new Set\(\[\s*'select'\s*,\s*'action'\s*,\s*'search'\s*,\s*'menu'\s*\]\)/);
 });
 test('select options retain their original native form and work outside clipped board cells',()=>{
  assert.match(select,/import \{showForegroundPopover,supportsForegroundPopover\} from '\.\/foreground-overlay\.js(?:\?v=[^']+)?'/);
