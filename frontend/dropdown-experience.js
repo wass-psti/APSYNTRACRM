@@ -216,42 +216,6 @@ function installPopoverTarget(root, trigger) {
     done?.();
   }
 
-  function openFallback() {
-    const previousPopover = menu.getAttribute('popover');
-    menu.setAttribute('popover', 'manual');
-    try {
-      menu.showPopover({source: trigger});
-    } catch {
-      if (previousPopover === null) menu.removeAttribute('popover');
-      else menu.setAttribute('popover', previousPopover);
-      return null;
-    }
-
-    let unregister = () => {};
-    let fallbackDisposed = false;
-    const cleanup = () => {
-      if (fallbackDisposed) return;
-      fallbackDisposed = true;
-      try {
-        if (menu.matches?.(':popover-open')) menu.hidePopover();
-      } catch { /* The row may have been removed during navigation. */ }
-      if (previousPopover === null) menu.removeAttribute('popover');
-      else menu.setAttribute('popover', previousPopover);
-      unregister();
-    };
-    const registered = registerOpenDropdown(trigger, menu, () => {
-      stop = null;
-      trigger.setAttribute('aria-expanded', 'false');
-      cleanup();
-    });
-    if (!registered) {
-      cleanup();
-      return null;
-    }
-    unregister = registered;
-    return cleanup;
-  }
-
   function onClick(event) {
     event.preventDefault();
     if (stop) {
@@ -262,6 +226,7 @@ function installPopoverTarget(root, trigger) {
       kind: 'menu',
       placement: 'bottom-end',
       maxHeight: 560,
+      allowAnchorFallback: true,
       onDismiss: () => {
         stop = null;
         trigger.setAttribute('aria-expanded', 'false');
@@ -271,7 +236,6 @@ function installPopoverTarget(root, trigger) {
         trigger.setAttribute('aria-expanded', 'false');
       }
     });
-    if (!stop) stop = openFallback();
     trigger.setAttribute('aria-expanded', String(!!stop));
   }
 
