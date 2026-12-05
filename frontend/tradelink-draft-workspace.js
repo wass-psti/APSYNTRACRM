@@ -1997,8 +1997,8 @@ function renderTradeLinkDraftList(rows,view,canManage,{readOnly=false,canReview=
       '<td class="tl-ref-workflow-status">'+renderTradeLinkWorkflowBadge(row.workflowState,row.archived)+'</td>'+
       '<td class="tl-ref-revision-column"><span class="tl-ref-revision">'+escape(row.revision)+'</span></td>'+
       (readOnly?'<td class="tl-ref-actions-cell">'+(
-       '<button type="button" class="tl-ref-row-action-trigger" popovertarget="tl-doc-menu-'+escape(row.documentId)+'" aria-label="Actions for '+escape(row.documentNumber)+'" title="Document actions">⋯</button>'+
-       '<div popover="auto" data-tradelink-action-menu id="tl-doc-menu-'+escape(row.documentId)+'" class="tl-ref-actions-menu">'+
+       '<button type="button" class="tl-ref-row-action-trigger" data-aps-popover-target="tl-doc-menu-'+escape(row.documentId)+'" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for '+escape(row.documentNumber)+'" title="Document actions">⋯</button>'+
+       '<div popover="manual" data-tradelink-action-menu id="tl-doc-menu-'+escape(row.documentId)+'" class="tl-ref-actions-menu">'+
        (()=>{
         const statusTargets=tradeLinkStatusUpdateTargets(row.workflowState);
         const canPrint=(canManage||(creatorMode&&row.createdByActor===true))&&

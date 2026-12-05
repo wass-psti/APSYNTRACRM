@@ -66,7 +66,7 @@ export class TeamsController {
   this.addUsersOpen=false;this.addUsersSearch='';this.theme='dark';this.modal=null;
   this.onClick=this.onClick.bind(this);this.onInput=this.onInput.bind(this);
   this.onChange=this.onChange.bind(this);this.onKey=this.onKey.bind(this);
-  this.onOutside=this.onOutside.bind(this);this.globalBound=false;
+  this.globalBound=false;
  }
  mount(host){
   // Preserve APSYNTRA's single initial stylesheet and startup module budget.
@@ -99,7 +99,6 @@ export class TeamsController {
   this.host?.removeEventListener('input',this.onInput,true);
   this.host?.removeEventListener('change',this.onChange,true);
   document.removeEventListener('keydown',this.onKey,true);
-  document.removeEventListener('pointerdown',this.onOutside,true);
   this.globalBound=false;this.host=null;this.modal=null;this.pending=null;this.snapshot=null;
   this.busy=false;this.loading=true;this.readPending=null;this.mountedScope='';
   this.lastMarkup=null;this.lastModal=null;this.lastViewState=null;this.modalOrigin='';this.error='';this.refreshError='';this.operationStatus='';
@@ -358,12 +357,6 @@ export class TeamsController {
    event.preventDefault();first.focus();
   }
  }
- onOutside(event){
-  if(!this.host)return;
-  for(const menu of this.host.querySelectorAll('.teams-menu[open]')){
-   if(!menu.contains(event.target))menu.open=false;
-  }
- }
  onInput(event){
   if(!this.host?.contains(event.target))return;
   const names={'teams-search':'teamSearch','teams-user-search':'userSearch',
@@ -389,21 +382,7 @@ export class TeamsController {
  async onClick(event){
   if(!this.host?.contains(event.target))return;
   const summary=event.target.closest('.teams-menu > summary');
-  if(summary){
-   const details=summary.parentElement;
-   // Table menus float over the scroll viewport without clipping the rows.
-   requestAnimationFrame(()=>{
-    if(!details.open||!this.host?.contains(details))return;
-    const panel=details.querySelector('.teams-popover'),rect=summary.getBoundingClientRect();
-    if(!panel)return;
-    panel.style.position='fixed';
-    const width=panel.offsetWidth||235;
-    panel.style.left=Math.max(8,Math.min(rect.right-width,window.innerWidth-width-8))+'px';
-    panel.style.top=(rect.bottom+Math.min(panel.scrollHeight||0,400)>window.innerHeight-8?
-      Math.max(8,rect.top-Math.min(panel.scrollHeight||0,400)):rect.bottom)+'px';
-   });
-   return;
-  }
+  if(summary)return;
   if(event.target.matches('[data-teams-backdrop]')){
    event.preventDefault();event.stopImmediatePropagation();this.onClose?.();return;
   }
@@ -519,7 +498,6 @@ export class TeamsController {
   if(this.globalBound)return;
   this.globalBound=true;
   document.addEventListener('keydown',this.onKey,true);
-  document.addEventListener('pointerdown',this.onOutside,true);
  }
  handleSubmit(event){
   if(!this.host?.contains(event.target)||!event.target.matches('[data-teams-confirm]'))return false;

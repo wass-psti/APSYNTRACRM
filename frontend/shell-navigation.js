@@ -6,6 +6,9 @@
  * - Account menu on the top-right avatar (profile, theme, log out).
  * Presentation only: routes, permissions and the signed host are unchanged.
  */
+import {showForegroundPopover} from './foreground-overlay.js?v=cp-crm-dropdown-02a4-20261205';
+import {registerDropdownTrigger,registerOpenDropdown} from './dropdown-manager.js?v=cp-crm-dropdown-02a4-20261205';
+
 const svg = (path, size = 16) => '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
 const ICONS = {
   user: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'),
@@ -353,22 +356,32 @@ export function accountMenuMarkup({name, email, workspace, teams, department='',
 
 export function mountAccountMenu(host, {getTheme, setTheme}) {
   if (!host) return () => {};
-  let open = null; // {menu, trigger}
-  const items = () => open ? [...open.menu.querySelectorAll('[data-account-item]')] : [];
-  function close(restore = true) {
-    if (!open) return;
-    const {menu, trigger} = open;
-    open = null;
-    try {if (menu.matches(':popover-open')) menu.hidePopover();} catch { /* not a popover */ }
-    menu.remove();
+  const doc = host.ownerDocument || document;
+  const openMenus = new Map();
+  const triggerReleases = new Map();
+  let serial = 0;
+
+  const items = menu => menu ? [...menu.querySelectorAll('[data-account-item]')] : [];
+
+  function close(trigger, restore = false) {
+    const entry = openMenus.get(trigger);
+    if (!entry) return;
+    openMenus.delete(trigger);
+    entry.stop?.();
+    entry.menu.remove();
     trigger.setAttribute('aria-expanded', 'false');
+    trigger.removeAttribute('aria-controls');
     if (restore && trigger.isConnected) trigger.focus();
   }
+
+  function closeAll(restore = false) {
+    for (const trigger of [...openMenus.keys()]) close(trigger, restore);
+  }
+
   function show(trigger) {
-    close(false);
     const data = trigger.dataset;
     const img = trigger.querySelector('img[data-avatar-current]');
-    const wrap = document.createElement('div');
+    const wrap = doc.createElement('div');
     wrap.innerHTML = accountMenuMarkup({
       name: data.accountName, email: data.accountEmail, workspace: data.accountWorkspace,
       teams: data.accountTeams === 'true', department: data.accountDepartment || '',
@@ -377,59 +390,149 @@ export function mountAccountMenu(host, {getTheme, setTheme}) {
       theme: getTheme()
     });
     const menu = wrap.firstElementChild;
+    menu.id = 'aps-account-menu-' + (++serial);
     trigger.after(menu);
-    // The top bar is its own stacking context, so page content could paint over an
-    // absolutely positioned menu. Promote it to the top layer; CSS pins it under the
-    // avatar (always top-right of the fixed-height top bar). No runtime styles (CSP).
-    if (typeof menu.showPopover === 'function') {
+    const entry = {menu, stop: null};
+    openMenus.set(trigger, entry);
+    trigger.setAttribute('aria-haspopup', 'menu');
+    trigger.setAttribute('aria-controls', menu.id);
+    entry.stop = showForegroundPopover(menu, trigger, {
+      kind: 'menu',
+      placement: 'bottom-end',
+      maxHeight: 420,
+      onDismiss: () => close(trigger, false),
+      onPlacementFailure: () => close(trigger, false)
+    });
+    if (!entry.stop) {
+      const previousPopover = menu.getAttribute('popover');
       menu.setAttribute('popover', 'manual');
-      menu.showPopover();
+      try {
+        try { menu.showPopover({source: trigger}); }
+        catch { menu.showPopover(); }
+        entry.stop = registerOpenDropdown(trigger, menu, () => close(trigger, false));
+      } catch {
+        if (previousPopover === null) menu.removeAttribute('popover');
+        else menu.setAttribute('popover', previousPopover);
+      }
     }
-    trigger.setAttribute('aria-expanded', 'true');
-    open = {menu, trigger};
-    items()[0]?.focus();
-  }
-  host.addEventListener('click', (event) => {
-    const trigger = event.target.closest('[data-account-menu-trigger]');
-    if (trigger) {
-      event.preventDefault();
-      if (open?.trigger === trigger) close(); else show(trigger);
+    if (!entry.stop) {
+      openMenus.delete(trigger);
+      menu.remove();
+      trigger.setAttribute('aria-expanded', 'false');
+      trigger.removeAttribute('aria-controls');
       return;
     }
-    if (!open) return;
+    trigger.setAttribute('aria-expanded', 'true');
+    items(menu)[0]?.focus();
+  }
+
+  function scan(node = host) {
+    if (node?.nodeType === 1 && node.matches?.('[data-account-menu-trigger]') &&
+        !triggerReleases.has(node)) {
+      triggerReleases.set(node, registerDropdownTrigger(node));
+      node.setAttribute('aria-haspopup', 'menu');
+      if (!node.hasAttribute('aria-expanded')) node.setAttribute('aria-expanded', 'false');
+    }
+    node?.querySelectorAll?.('[data-account-menu-trigger]').forEach(trigger => {
+      if (triggerReleases.has(trigger)) return;
+      triggerReleases.set(trigger, registerDropdownTrigger(trigger));
+      trigger.setAttribute('aria-haspopup', 'menu');
+      if (!trigger.hasAttribute('aria-expanded')) trigger.setAttribute('aria-expanded', 'false');
+    });
+  }
+
+  function onClick(event) {
+    const trigger = event.target.closest('[data-account-menu-trigger]');
+    if (trigger && host.contains(trigger)) {
+      event.preventDefault();
+      if (openMenus.has(trigger)) close(trigger, true);
+      else show(trigger);
+      return;
+    }
+
     const themeButton = event.target.closest('[data-account-theme]');
-    if (themeButton) {
+    if (themeButton && host.contains(themeButton)) {
+      const menu = themeButton.closest('[data-account-menu]');
+      const entry = [...openMenus.values()].find(item => item.menu === menu);
+      if (!entry) return;
       setTheme(themeButton.dataset.accountTheme);
-      for (const button of open.menu.querySelectorAll('[data-account-theme]'))
+      for (const button of entry.menu.querySelectorAll('[data-account-theme]'))
         button.setAttribute('aria-checked', String(button === themeButton));
       return;
     }
-    if (event.target.closest('[data-account-menu]')) {
-      // Links and data-action items run, then the menu closes.
-      if (event.target.closest('a[href], [data-action]')) queueMicrotask(() => close(false));
-      return;
+
+    const menu = event.target.closest('[data-account-menu]');
+    if (!menu || !host.contains(menu)) return;
+    if (event.target.closest('a[href], [data-action]')) {
+      const triggerForMenu = [...openMenus].find(([, entry]) => entry.menu === menu)?.[0];
+      if (triggerForMenu) queueMicrotask(() => close(triggerForMenu, false));
     }
-    close(false);
+  }
+
+  function onKey(event) {
+    const entry = [...openMenus.entries()].find(([, value]) =>
+      value.menu.contains(doc.activeElement));
+    if (!entry) return;
+    const [trigger, value] = entry;
+    const list = items(value.menu);
+    const index = list.indexOf(doc.activeElement);
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      close(trigger, true);
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      list[(index + 1) % list.length]?.focus();
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      list[(index - 1 + list.length) % list.length]?.focus();
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      list[0]?.focus();
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      list[list.length - 1]?.focus();
+    } else if (event.key === 'Tab') {
+      close(trigger, false);
+    }
+  }
+
+  function onHashChange() {
+    closeAll(false);
+  }
+
+  const observer = new MutationObserver(records => {
+    for (const record of records) record.addedNodes.forEach(scan);
+    for (const [trigger, entry] of openMenus) {
+      if (!trigger.isConnected) close(trigger, false);
+      else if (!entry.menu.isConnected) {
+        openMenus.delete(trigger);
+        trigger.setAttribute('aria-expanded', 'false');
+        entry.stop?.();
+      }
+    }
+    for (const [trigger, release] of triggerReleases) {
+      if (!trigger.isConnected) {
+        release();
+        triggerReleases.delete(trigger);
+      }
+    }
   });
-  document.addEventListener('click', (event) => {
-    if (open && !host.contains(event.target)) close(false);
-  });
-  document.addEventListener('keydown', (event) => {
-    if (!open) return;
-    const list = items();
-    const index = list.indexOf(document.activeElement);
-    if (event.key === 'Escape') {event.preventDefault();close();}
-    else if (event.key === 'ArrowDown') {event.preventDefault();list[(index + 1) % list.length]?.focus();}
-    else if (event.key === 'ArrowUp') {event.preventDefault();list[(index - 1 + list.length) % list.length]?.focus();}
-    else if (event.key === 'Home') {event.preventDefault();list[0]?.focus();}
-    else if (event.key === 'End') {event.preventDefault();list[list.length - 1]?.focus();}
-    else if (event.key === 'Tab') close(false);
-  });
-  window.addEventListener('hashchange', () => close(false));
-  // A re-rendered top bar drops the old trigger; drop the menu with it.
-  const observer = new MutationObserver(() => {if (open && !open.trigger.isConnected) {open.menu.remove();open = null;}});
+
+  host.addEventListener('click', onClick);
+  doc.addEventListener('keydown', onKey);
+  doc.defaultView?.addEventListener('hashchange', onHashChange);
   observer.observe(host, {childList: true, subtree: true});
-  return () => observer.disconnect();
+  scan();
+
+  return () => {
+    observer.disconnect();
+    host.removeEventListener('click', onClick);
+    doc.removeEventListener('keydown', onKey);
+    doc.defaultView?.removeEventListener('hashchange', onHashChange);
+    closeAll(false);
+    for (const release of triggerReleases.values()) release();
+    triggerReleases.clear();
+  };
 }
 
 // ---------------------------------------------------------------- dashboard search

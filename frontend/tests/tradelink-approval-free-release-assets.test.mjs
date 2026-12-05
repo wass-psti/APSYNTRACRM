@@ -12,8 +12,8 @@ test('TradeLink approval-free release uses consistent browser asset identities',
  const snapshotRelease='cp-tl-account-approval-01-20261202-01';
  const imports=[
   ['index.html','./frontend/app.js'],
-  ['frontend/app.js','./tradelink-ui.js',selection],
-  ['frontend/app.js','./tradelink-draft-workspace.js',snapshotRelease],
+  ['frontend/app.js','./tradelink-ui.js',selection+'-cp-crm-dropdown-02a4-20261205'],
+  ['frontend/app.js','./tradelink-draft-workspace.js',snapshotRelease+'-cp-crm-dropdown-02a4-20261205'],
   ['frontend/app.js','./tradelink-native.js',snapshotRelease],
   ['frontend/app.js','./tradelink-saved-document-output.js',snapshotRelease],
   ['frontend/tradelink-ui.js','./tradelink-application.js',selection],

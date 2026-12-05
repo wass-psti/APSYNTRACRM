@@ -18,12 +18,14 @@ const board=readFileSync('frontend/board/presentation/presentation.js','utf8');
 
 test('global enhancement targets real action menus, not generic disclosure controls',()=>{
  assert.deepEqual(ACTION_MENU_SELECTORS,[
-  '.board-card-actions','.board-group-actions','.board-actions-menu'
+  '.board-card-actions','.board-group-actions','.board-actions-menu','.frt-ref-more'
  ]);
  assert.equal(ACTION_MENU_MAX_ITEMS,32);
  for(const name of ACTION_MENU_SELECTORS)
-  assert.match(app,new RegExp(name.slice(1)));
+  assert.ok(source.includes(name),name);
+ assert.match(app,/startActionMenuExperience\(document\.body\)/);
  assert.match(source,/querySelectorAll\?\.\(ACTION_MENU_SELECTORS\.join\(','\)\)/);
+ assert.match(source,/\.frt-ref-more-menu/);
  assert.doesNotMatch(ACTION_MENU_SELECTORS.join(' '),/board-bulk-probe-details|tt-log-detail|board-column-menu/);
  assert.match(source,/if\(!trigger\|\|!menu\)return/);
 });
@@ -105,7 +107,9 @@ test('WAI-ARIA button/menu/menuitem semantics and keyboard support are implement
  assert.match(source,/event\.preventDefault\(\);/);
  assert.match(source,/close\(true\)/);
  assert.match(source,/queueMicrotask\(/);
- assert.match(source,/doc\.addEventListener\('focusin',outsideFocus,true\)/);
+ assert.match(source,/registerDropdownTrigger\(trigger\)/);
+ assert.match(source,/registerOpenDropdown\(trigger,menu/);
+ assert.doesNotMatch(source,/let running=true,opened=null/);
  assert.doesNotMatch(source,/details\.addEventListener\('focusout'/);
  assert.match(source,/details\.addEventListener\('toggle'/);
  assert.match(source,/details\.open=false/);
@@ -154,7 +158,7 @@ test('Floating UI is shared, pinned, no extra CSP origin or inline CSS required'
  assert.equal(FLOATING_SELECT_URL,
   'https://unpkg.com/@floating-ui/dom@1.8.0/dist/floating-ui.dom.umd.min.js');
  assert.equal(typeof loadPinnedFloatingUI,'function');
- assert.match(source,/import \{loadPinnedFloatingUI\} from '\.\/select-experience\.js'/);
+ assert.match(source,/import \{loadPinnedFloatingUI\} from '\.\/select-experience\.js(?:\?v=[^']+)?'/);
  for(const key of ['computePosition','autoUpdate','offset','flip','shift','size'])
   assert.ok(source.includes('lib.'+key),key);
  assert.match(source,/strategy:'absolute'/);
@@ -170,9 +174,11 @@ test('lifecycle uses one observer and no recurring timers or telemetry',()=>{
  assert.match(source,/new MutationObserver\(/);
  assert.match(source,/observer\.disconnect\(\)/);
  assert.match(source,/new AbortController\(/);
- assert.match(source,/doc\.addEventListener\('pointerdown',outside,true\)/);
- assert.match(source,/doc\.removeEventListener\('pointerdown',outside,true\)/);
- assert.match(source,/doc\.removeEventListener\('focusin',outsideFocus,true\)/);
+ assert.doesNotMatch(source,/doc\.addEventListener\('(pointerdown|focusin)'/);
+ assert.match(source,/registerOpenDropdown/);
+ assert.match(source,/columnButtons\.set\(button,registerDropdownTrigger\(button\)\)/);
+ assert.doesNotMatch(app,/closeBoardCardMenus\(active\)/);
+ assert.doesNotMatch(app,/if\(event\.target\.open\)closeBoardCardMenus/);
  assert.match(source,/controller\.destroy\(\)/);
  assert.match(source,/stopPosition\?\.\(\)/);
  assert.match(source,/prefers-reduced-motion: reduce/);
@@ -195,7 +201,7 @@ test('shared CSS is strict-CSP, keyboard focused, responsive and reduced-motion 
 });
 
 test('Pages registers global action menu assets after global selection assets',()=>{
- assert.match(app,/import \{startActionMenuExperience,enhanceActionContextMenu\} from '\.\/action-menu-experience\.js'/);
+ assert.match(app,/import \{startActionMenuExperience,enhanceActionContextMenu\} from '\.\/action-menu-experience\.js(?:\?v=[^']+)?'/);
  assert.ok(app.indexOf('startActionMenuExperience(document.body)')>
   app.indexOf('startSelectExperience(document.body)'));
  assert.ok(index.indexOf('frontend/action-menu-experience.css')>

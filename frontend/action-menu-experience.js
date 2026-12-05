@@ -4,12 +4,13 @@
  * Decorative SVG path data are from Lucide (ISC license), rendered as DOM nodes.
  * No new permissions, remote data access, inline styles or CSSOM mutations.
  */
-import {loadPinnedFloatingUI} from './select-experience.js';
-import {showForegroundPopover} from './foreground-overlay.js';
+import {loadPinnedFloatingUI} from './select-experience.js?v=cp-crm-dropdown-02a4-20261205';
+import {showForegroundPopover} from './foreground-overlay.js?v=cp-crm-dropdown-02a4-20261205';
+import {registerDropdownTrigger,registerOpenDropdown} from './dropdown-manager.js?v=cp-crm-dropdown-02a4-20261205';
 import {lucideNodes} from './lucide-icons.js?v=cp-crm-icon-01d-20261204';
 
 export const ACTION_MENU_SELECTORS=[
- '.board-card-actions','.board-group-actions','.board-actions-menu'
+ '.board-card-actions','.board-group-actions','.board-actions-menu','.frt-ref-more'
 ];
 export const ACTION_MENU_MAX_ITEMS=32;
 let serial=0;
@@ -218,6 +219,7 @@ function attachFloatingPosition(trigger,menu,alive){
 export function enhanceActionContextMenu(trigger,menu,{close=()=>{}}={}){
  if(!trigger?.isConnected||!menu?.isConnected)return ()=>{};
  const doc=menu.ownerDocument,abort=new AbortController();
+ const releaseTrigger=registerDropdownTrigger(trigger);
  trigger.setAttribute('aria-haspopup','menu');
  trigger.setAttribute('aria-expanded','true');
  menu.classList.add('aps-action-popover');
@@ -246,23 +248,23 @@ export function enhanceActionContextMenu(trigger,menu,{close=()=>{}}={}){
  // of displaying an unpositioned menu at the viewport origin.
  if(!stopForeground){
   queueMicrotask(()=>{if(menu.isConnected)close();});
-  return ()=>abort.abort();
+  return ()=>{abort.abort();releaseTrigger();};
  }
  animateMenu(menu);
  keyboard.focusBoundary();
- return ()=>{abort.abort();stopForeground();};
+ return ()=>{abort.abort();stopForeground();releaseTrigger();};
 }
 /** Dynamically enhance <details> action menus while leaving other details alone. */
 export function startActionMenuExperience(root=globalThis.document?.body){
  const doc=root?.ownerDocument||globalThis.document;
  if(!root?.querySelectorAll||!doc||typeof MutationObserver!=='function')return ()=>{};
- let running=true,opened=null;
- const controllers=new Map(),columnButtons=new WeakSet();
+ let running=true;
+ const controllers=new Map(),columnButtons=new Map();
  function attach(details){
   if(!details?.isConnected||controllers.has(details))return;
   const trigger=details.querySelector(':scope > summary');
   const menu=details.querySelector(
-   ':scope > .board-card-actions-list,:scope > .board-group-actions-list,:scope > .board-actions-popover');
+   ':scope > .board-card-actions-list,:scope > .board-group-actions-list,:scope > .board-actions-popover,:scope > .frt-ref-more-menu');
   if(!trigger||!menu)return;
   const abort=new AbortController(),hasItems=menuButtons(menu).length>0;
   const menuId=menu.id||'aps-action-menu-'+(++serial);
@@ -284,7 +286,8 @@ export function startActionMenuExperience(root=globalThis.document?.body){
   details.classList.add('aps-action-surface');
   menu.classList.add('aps-action-popover');
   enhanceVisuals(trigger,menu,{replaceTrigger:true});
-  let stopPosition=null,stopForeground=null,shown=false;
+  const releaseTrigger=registerDropdownTrigger(trigger);
+  let stopPosition=null,stopForeground=null,stopManager=null,shown=false;
   const close=(focus=false)=>{
    if(!details.open)return;
    details.open=false;
@@ -295,7 +298,8 @@ export function startActionMenuExperience(root=globalThis.document?.body){
   const controller={details,close,destroy(){
    stopPosition?.();stopPosition=null;
    stopForeground?.();stopForeground=null;
-   abort.abort();if(opened===controller)opened=null;
+   stopManager?.();stopManager=null;
+   abort.abort();releaseTrigger();
    controllers.delete(details);
   }};
   function sync(){
@@ -305,19 +309,21 @@ export function startActionMenuExperience(root=globalThis.document?.body){
     shown=false;
     stopPosition?.();stopPosition=null;
     stopForeground?.();stopForeground=null;
-    if(opened===controller)opened=null;
+    stopManager?.();stopManager=null;
     menu.classList.remove('aps-menu-above','aps-menu-align-start',
      'aps-menu-compact','aps-menu-medium');
    }else if(!shown){
-    if(opened&&opened!==controller)opened.close();
-    shown=true;opened=controller;
+    shown=true;
     if(hasItems){
      stopForeground=showForegroundPopover(menu,trigger,{
       kind:'action',onDismiss:()=>close(false),
       onPlacementFailure:()=>close(false)
      });
-     if(!stopForeground)
+     if(!stopForeground){
+      stopManager=registerOpenDropdown(trigger,menu,()=>close(false));
+      if(!stopManager){close(false);return;}
       stopPosition=attachFloatingPosition(trigger,menu,()=>details.open&&details.isConnected);
+     }
     }
     animateMenu(menu);
    }
@@ -350,7 +356,7 @@ export function startActionMenuExperience(root=globalThis.document?.body){
    node.querySelectorAll?.('.board-column-more')||[]);
   for(const button of buttons){
    if(columnButtons.has(button))continue;
-   columnButtons.add(button);
+   columnButtons.set(button,registerDropdownTrigger(button));
    button.classList.add('aps-ellipsis-trigger');
    const svg=createLucideActionIcon('ellipsis-vertical',doc);
    if(svg)button.replaceChildren(svg);
@@ -380,34 +386,19 @@ export function startActionMenuExperience(root=globalThis.document?.body){
   }
   for(const controller of controllers.values())
    if(!controller.details.isConnected)controller.destroy();
+  for(const [button,release] of columnButtons){
+   if(!button.isConnected){release();columnButtons.delete(button);}
+  }
  });
  observer.observe(root,{subtree:true,childList:true,attributes:true,
   attributeFilter:['open','aria-expanded']});
- const outside=event=>{
-  for(const controller of controllers.values()){
-   if(controller.details.open&&!controller.details.contains(event.target))
-    controller.close(false);
-  }
- };
- // A top-layer popover temporarily focuses <body> during pointerdown,
- // before the menuitem receives focus. Dismissing on focusout (even in a
- // microtask) destroys the menu before pointerup/click can select an option.
- // One shared focusin listener observes only real focus on an outside target.
- const outsideFocus=event=>{
-  for(const controller of controllers.values()){
-   if(controller.details.open&&!controller.details.contains(event.target))
-    controller.close(false);
-  }
- };
- doc.addEventListener('pointerdown',outside,true);
- doc.addEventListener('focusin',outsideFocus,true);
  scan(root);
  return ()=>{
   if(!running)return;
   running=false;observer.disconnect();
-  doc.removeEventListener('pointerdown',outside,true);
-  doc.removeEventListener('focusin',outsideFocus,true);
   for(const controller of controllers.values())controller.destroy();
   controllers.clear();
+  for(const release of columnButtons.values())release();
+  columnButtons.clear();
  };
 }

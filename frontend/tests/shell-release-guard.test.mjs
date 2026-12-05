@@ -33,7 +33,8 @@ test('dashboard lists the sidebar applications and searches apps and boards, wit
  assert.match(overview,/dashboardBoardResults\(visibleBoards\)/,'all-board search results missing'+hint);
  assert.ok(bundle.includes('.dash-app-grid'),'dashboard application CSS missing from the bundle'+hint);
  assert.ok(bundle.includes('.aps-account-menu[popover]'),'account menu top-layer CSS missing from the bundle'+hint);
- assert.match(nav,/showPopover\(\)/,'account menu no longer opens in the top layer'+hint);
+ assert.match(nav,/showPopover\(\{source: trigger\}\)/,'account menu no longer opens in the top layer'+hint);
+ assert.match(nav,/showForegroundPopover\(menu, trigger/,'account menu no longer uses shared measured placement'+hint);
  assert.match(nav,/export function mountDashboardSearch/,'dashboard search behaviour missing'+hint);
  assert.match(nav,/Live search over the dashboard's applications and every board/,'apps-and-boards search contract missing'+hint);
  assert.match(nav,/\[data-dashboard-section="apps"\]/,'search must filter the applications'+hint);
