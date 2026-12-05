@@ -23,7 +23,7 @@ on:
       - "scripts/verify-migration-source-manifest.mjs"
       - "supabase/pending-migrations/20261203120000_cp_tt_ot_overnight_01b_multiple_intervals.sql"
       - "sql/tests/cp-tt-ot-overnight-01b-interval-conflict.sql"
-      - "sql/cp-tt-ot-overnight-01d4-staged-*.sql"
+      - "supabase/migrations/20261205150444_cp_tt_ot_cumulative_exact_minutes.sql"
       - "sql/tests/cp-tt-ot-overnight-01d4-cumulative.integration.sql"
       - "scripts/cp-tt-ot-overnight-01d4-concurrency.sh"
       - "scripts/time-tracker-browser-acceptance.mjs"
@@ -52,7 +52,7 @@ on:
       - "scripts/cp-tt-bootstrap-ot03-browser.mjs"
       - "supabase/pending-migrations/20261203120000_cp_tt_ot_overnight_01b_multiple_intervals.sql"
       - "sql/tests/cp-tt-ot-overnight-01b-interval-conflict.sql"
-      - "sql/cp-tt-ot-overnight-01d4-staged-*.sql"
+      - "supabase/migrations/20261205150444_cp_tt_ot_cumulative_exact_minutes.sql"
       - "sql/tests/cp-tt-ot-overnight-01d4-cumulative.integration.sql"
       - "scripts/cp-tt-ot-overnight-01d4-concurrency.sh"
   # Keep disposable SQL fixtures and the registered OT self-review migration in both trigger path lists.
@@ -267,9 +267,7 @@ jobs:
             -f ../supabase/migrations/20261203140000_cp_tt_hr_attendance_admin_and_corrections.sql \
             -f ../supabase/migrations/20261203150000_cp_tt_admin_ot_no_cutoff.sql \
             -f ../supabase/migrations/20261203160000_cp_tt_ot_edit_delete_exact_minutes.sql \
-            -f ../sql/cp-tt-ot-overnight-01d4-staged-exact-placement.sql \
-            -f ../sql/cp-tt-ot-overnight-01d4-staged-cumulative-cutoff.sql \
-            -f ../sql/cp-tt-ot-overnight-01d4-staged-completed-ledger.sql
+            -f ../supabase/migrations/20261205150444_cp_tt_ot_cumulative_exact_minutes.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
             -f ../sql/tests/cp-tt-ot-overnight-01d4-cumulative.integration.sql
 

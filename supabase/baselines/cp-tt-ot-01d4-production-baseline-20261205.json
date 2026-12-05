@@ -1,0 +1,2087 @@
+{
+  "artifact": "CP-TT-OT-OVERNIGHT-01D.4.1 read-only current-production replay baseline",
+  "captured_at": "2026-12-05 15:08:19.295095+00",
+  "production_migration_count": 402,
+  "first_version": "20260917142647",
+  "latest_version": "20261205110000",
+  "version_set_parity": "verified_exact",
+  "migrations": [
+    {
+      "name": "stage_g_m46_boards_backend_data_contract_recovery",
+      "version": "20260917142647"
+    },
+    {
+      "name": "stage_g_m47_boards_table_group_item_recovery",
+      "version": "20260919165239"
+    },
+    {
+      "name": "stage_g_m50_rich_item_workspace_file_recovery",
+      "version": "20260922141400"
+    },
+    {
+      "name": "stage_g_m39_auth_session_access_context_corrective",
+      "version": "20260924173000"
+    },
+    {
+      "name": "stage_g_m54_runtime_capability_m51_parity_corrective",
+      "version": "20260924180000"
+    },
+    {
+      "name": "stage_g_m54_production_required_rpc_parity_corrective",
+      "version": "20260924190000"
+    },
+    {
+      "name": "fueltrans_workspace_integration",
+      "version": "20260928034824"
+    },
+    {
+      "name": "fueltrans_membership_identity",
+      "version": "20260928035728"
+    },
+    {
+      "name": "fueltrans_notifications",
+      "version": "20260928035850"
+    },
+    {
+      "name": "fueltrans_admin_state_and_hardening",
+      "version": "20260928040345"
+    },
+    {
+      "name": "fueltrans_performance_indexes",
+      "version": "20260928041154"
+    },
+    {
+      "name": "fueltrans_created_by_index",
+      "version": "20260928041218"
+    },
+    {
+      "name": "fueltrans_policy_hardening",
+      "version": "20260928041601"
+    },
+    {
+      "name": "fueltrans_workspace_contract_guard",
+      "version": "20260929005600"
+    },
+    {
+      "name": "frt_workspace_integration",
+      "version": "20260929015312"
+    },
+    {
+      "name": "frt_voucher_counter_guard",
+      "version": "20260929015419"
+    },
+    {
+      "name": "frt_membership_visibility_guard",
+      "version": "20260929015945"
+    },
+    {
+      "name": "frt_membership_policy_recursion_fix",
+      "version": "20260929020035"
+    },
+    {
+      "name": "material_tracker_workspace_integration",
+      "version": "20261003061912"
+    },
+    {
+      "name": "material_tracker_viewer_comment_guard",
+      "version": "20261003063134"
+    },
+    {
+      "name": "material_tracker_private_helper_guard",
+      "version": "20261003063657"
+    },
+    {
+      "name": "material_tracker_notification_write_guard",
+      "version": "20261003080739"
+    },
+    {
+      "name": "material_tracker_atomic_import",
+      "version": "20261003100132"
+    },
+    {
+      "name": "material_tracker_atomic_import",
+      "version": "20261003110755"
+    },
+    {
+      "name": "material_tracker_import_forex_defaults",
+      "version": "20261003112351"
+    },
+    {
+      "name": "material_tracker_atomic_file_import",
+      "version": "20261003115017"
+    },
+    {
+      "name": "material_tracker_import_payload_bounds",
+      "version": "20261003115954"
+    },
+    {
+      "name": "material_request_hub_workspace_integration",
+      "version": "20261005003141"
+    },
+    {
+      "name": "material_request_hub_admin_bootstrap_fix",
+      "version": "20261005003714"
+    },
+    {
+      "name": "material_request_hub_aggregate_fix",
+      "version": "20261005003916"
+    },
+    {
+      "name": "material_request_hub_list_pagination_fix",
+      "version": "20261005004113"
+    },
+    {
+      "name": "material_request_hub_capability_alignment_fix",
+      "version": "20261005004728"
+    },
+    {
+      "name": "tool_traceability_workspace_integration",
+      "version": "20261005022740"
+    },
+    {
+      "name": "tool_traceability_schema_and_memberships",
+      "version": "20261005023007"
+    },
+    {
+      "name": "tool_traceability_helpers_and_core_rpcs",
+      "version": "20261005023113"
+    },
+    {
+      "name": "tool_traceability_request_transition_hardening",
+      "version": "20261005023150"
+    },
+    {
+      "name": "tool_traceability_runtime_contract_completion",
+      "version": "20261005030406"
+    },
+    {
+      "name": "toolbox_issues_schema",
+      "version": "20261005044500"
+    },
+    {
+      "name": "toolbox_issues_helpers",
+      "version": "20261005044554"
+    },
+    {
+      "name": "toolbox_issues_bootstrap_rpc",
+      "version": "20261005044633"
+    },
+    {
+      "name": "toolbox_issues_user_role_rpcs",
+      "version": "20261005044651"
+    },
+    {
+      "name": "toolbox_issues_state_rpcs",
+      "version": "20261005044709"
+    },
+    {
+      "name": "toolbox_issues_issue_rpcs",
+      "version": "20261005044742"
+    },
+    {
+      "name": "toolbox_issues_update_rpcs",
+      "version": "20261005044817"
+    },
+    {
+      "name": "toolbox_issues_subitem_rpcs",
+      "version": "20261005044837"
+    },
+    {
+      "name": "toolbox_issues_attachment_storage",
+      "version": "20261005044855"
+    },
+    {
+      "name": "stage_i_m105_production_board_import_contract_parity",
+      "version": "20261006041529"
+    },
+    {
+      "name": "stage_i_m106_m54_runtime_capability_m105_parity_corrective",
+      "version": "20261007024207"
+    },
+    {
+      "name": "material_tracker_host_access_context_integration",
+      "version": "20261007083936"
+    },
+    {
+      "name": "fueltrans_issue_queue_checkpoint09",
+      "version": "20261009072722"
+    },
+    {
+      "name": "fueltrans_ticket_history_checkpoint10",
+      "version": "20261009073702"
+    },
+    {
+      "name": "fueltrans_soft_delete_v1_checkpoint23",
+      "version": "20261009164842"
+    },
+    {
+      "name": "fueltrans_deleted_ticket_page_checkpoint24",
+      "version": "20261009170405"
+    },
+    {
+      "name": "fueltrans_bulk_delete_recovery_checkpoint24",
+      "version": "20261009170412"
+    },
+    {
+      "name": "fueltrans_permanent_delete_and_station_recovery_checkpoint25",
+      "version": "20261009172428"
+    },
+    {
+      "name": "tool_traceability_my_requests_native_cp02",
+      "version": "20261010004227"
+    },
+    {
+      "name": "tool_traceability_get_item_overload_disambiguate_cp02",
+      "version": "20261010004732"
+    },
+    {
+      "name": "tool_traceability_partial_return_native_cp04",
+      "version": "20261010010519"
+    },
+    {
+      "name": "tool_traceability_source_roster_team_assignment_native_cp05",
+      "version": "20261010011903"
+    },
+    {
+      "name": "tool_traceability_corrected_workspace_personnel_directory_cp06",
+      "version": "20261010013908"
+    },
+    {
+      "name": "tool_traceability_request_roster_authority_native_cp06",
+      "version": "20261010014117"
+    },
+    {
+      "name": "tool_traceability_defects_quarantine_inspection_cp07",
+      "version": "20261010015657"
+    },
+    {
+      "name": "tool_traceability_two_named_module_bootstrap_admins_cp08",
+      "version": "20261010020916"
+    },
+    {
+      "name": "tool_traceability_verified_private_attachments_cp08",
+      "version": "20261010021022"
+    },
+    {
+      "name": "tool_traceability_roles_list_and_cas_update09",
+      "version": "20261010024411"
+    },
+    {
+      "name": "tool_traceability_legacy_role_bootstrap_protection09",
+      "version": "20261010024422"
+    },
+    {
+      "name": "tool_traceability_bootstrap_auth_id_guard_cp09",
+      "version": "20261010024915"
+    },
+    {
+      "name": "tool_traceability_serialized_roles_and_legacy_audit_cp09",
+      "version": "20261010025044"
+    },
+    {
+      "name": "tool_traceability_bulk_role_atomic_compare_swap_cp10",
+      "version": "20261010030331"
+    },
+    {
+      "name": "tool_traceability_bounded_snapshot_export_cp12",
+      "version": "20261010143548"
+    },
+    {
+      "name": "tool_traceability_readonly_evidence_audit_cp13",
+      "version": "20261010144152"
+    },
+    {
+      "name": "tool_traceability_activity_history_keyset_cp15",
+      "version": "20261010150638"
+    },
+    {
+      "name": "tool_traceability_private_notification_inbox_preferences_harden_sender_cp15",
+      "version": "20261010151145"
+    },
+    {
+      "name": "tool_traceability_notification_viewer_readonly_fix_cp15",
+      "version": "20261010151336"
+    },
+    {
+      "name": "tool_traceability_activity_complete_snapshot_cp16",
+      "version": "20261010152327"
+    },
+    {
+      "name": "tool_traceability_workflow_notification_delivery_cp16",
+      "version": "20261010152420"
+    },
+    {
+      "name": "cp42_toolbox_host_module_assignment_constraints",
+      "version": "20261014091131"
+    },
+    {
+      "name": "m14417_grouped_board_import_rpc_activation_20261015",
+      "version": "20261015034424"
+    },
+    {
+      "name": "m14417_hf3_grouped_import_id_ambiguity_correction_20261015",
+      "version": "20261015040211"
+    },
+    {
+      "name": "m195_order_intake_readonly_foundation",
+      "version": "20261019112718"
+    },
+    {
+      "name": "m19511_order_intake_create_rpc_permission_disabled",
+      "version": "20261020022044"
+    },
+    {
+      "name": "m19514_one_time_qa_only_create_archive_rpc",
+      "version": "20261020031226"
+    },
+    {
+      "name": "m19515_revoke_one_time_order_intake_qa_access",
+      "version": "20261020035846"
+    },
+    {
+      "name": "m19629_charter_schema_only_default_deny",
+      "version": "20261020074713"
+    },
+    {
+      "name": "m19629_employee_eval_workspace_foundation_default_deny",
+      "version": "20261020074835"
+    },
+    {
+      "name": "m19629_employee_eval_identity_link_guard",
+      "version": "20261020074855"
+    },
+    {
+      "name": "m19629_employee_eval_self_read_default_deny",
+      "version": "20261020074915"
+    },
+    {
+      "name": "m19632_employee_eval_authenticated_self_read_grant",
+      "version": "20261020075544"
+    },
+    {
+      "name": "employee_evaluation_management_read_role_scoped_20261021",
+      "version": "20261021061125"
+    },
+    {
+      "name": "charter_aggregate_scope_fix_and_authenticated_rpc_20261021",
+      "version": "20261021062142"
+    },
+    {
+      "name": "employee_eval_review_transition_default_deny_20261021",
+      "version": "20261021062620"
+    },
+    {
+      "name": "employee_eval_settings_update_default_deny_20261021",
+      "version": "20261021063036"
+    },
+    {
+      "name": "employee_eval_create_employee_default_deny_20261021",
+      "version": "20261021063130"
+    },
+    {
+      "name": "employee_eval_save_function_default_deny_20261021",
+      "version": "20261021063536"
+    },
+    {
+      "name": "employee_eval_save_assignment_disambiguation_20261021",
+      "version": "20261021063553"
+    },
+    {
+      "name": "employee_eval_update_employee_function_default_deny_20261021",
+      "version": "20261021063631"
+    },
+    {
+      "name": "order_intake_admin_create_rpc_activation_20261021",
+      "version": "20261021063827"
+    },
+    {
+      "name": "employee_evaluation_write_rpc_authenticated_activation_20261021",
+      "version": "20261021064145"
+    },
+    {
+      "name": "order_intake_status_and_archive_lifecycle_default_deny_20261021",
+      "version": "20261021064459"
+    },
+    {
+      "name": "order_intake_lifecycle_audit_contract_correction_20261021",
+      "version": "20261021064529"
+    },
+    {
+      "name": "order_intake_status_archive_authenticated_activation_20261021",
+      "version": "20261021064556"
+    },
+    {
+      "name": "aps_aims_supabase_foundation",
+      "version": "20261021090124"
+    },
+    {
+      "name": "aps_aims_admin_write_audit_guard",
+      "version": "20261021091150"
+    },
+    {
+      "name": "aps_aims_server_resolved_workspace_default",
+      "version": "20261021091300"
+    },
+    {
+      "name": "aps_aims_custody_lifecycle",
+      "version": "20261021092832"
+    },
+    {
+      "name": "aps_aims_asset_transfer_lifecycle",
+      "version": "20261021093326"
+    },
+    {
+      "name": "aps_aims_service_lifecycle",
+      "version": "20261021093814"
+    },
+    {
+      "name": "aps_aims_service_lifecycle_variable_fix",
+      "version": "20261021094111"
+    },
+    {
+      "name": "aps_aims_inventory_incident_transitions",
+      "version": "20261021094934"
+    },
+    {
+      "name": "aps_aims_workspace_reference_guards",
+      "version": "20261021125109"
+    },
+    {
+      "name": "aps_aims_admin_audit_reader",
+      "version": "20261021152724"
+    },
+    {
+      "name": "tool_traceability_self_scoped_membership_read_20261022",
+      "version": "20261022032750"
+    },
+    {
+      "name": "tt_partial_return_numeric_catalog_identifiers_20261022",
+      "version": "20261022080839"
+    },
+    {
+      "name": "tt_inventory_versioned_stock_adjustment_20261022",
+      "version": "20261022082426"
+    },
+    {
+      "name": "tt_inspection_release_numeric_ids_20261022",
+      "version": "20261022083846"
+    },
+    {
+      "name": "tt_defect_report_numeric_ids_20261022",
+      "version": "20261022084204"
+    },
+    {
+      "name": "order_intake_restore_authorized_revision_20261022",
+      "version": "20261022093333"
+    },
+    {
+      "name": "order_intake_update_details_authorized_20261022",
+      "version": "20261022093930"
+    },
+    {
+      "name": "tradelink_vendor_assets_host_rpc_20261022",
+      "version": "20261022135010"
+    },
+    {
+      "name": "tradelink_attachment_reconciliation_registry",
+      "version": "20261023013112"
+    },
+    {
+      "name": "tradelink_reconciliation_nested_reference_detection",
+      "version": "20261023013908"
+    },
+    {
+      "name": "tradelink_reconciliation_admin_readonly_list",
+      "version": "20261023014726"
+    },
+    {
+      "name": "tradelink_reconciliation_manifest_validation",
+      "version": "20261023015513"
+    },
+    {
+      "name": "tradelink_reconciliation_ledger_consistency",
+      "version": "20261023020449"
+    },
+    {
+      "name": "tradelink_reconciliation_revision_fence",
+      "version": "20261023020810"
+    },
+    {
+      "name": "tradelink_attachment_cleanup_audit_gate",
+      "version": "20261023021525"
+    },
+    {
+      "name": "tradelink_cleanup_audit_append_only_admin_read",
+      "version": "20261023021912"
+    },
+    {
+      "name": "tradelink_cleanup_preflight_review_only",
+      "version": "20261023022352"
+    },
+    {
+      "name": "tradelink_cleanup_reference_fence_guard",
+      "version": "20261023022816"
+    },
+    {
+      "name": "tradelink_cleanup_fence_activation_release",
+      "version": "20261023023456"
+    },
+    {
+      "name": "order_intake_idempotent_create",
+      "version": "20261023032352"
+    },
+    {
+      "name": "tool_traceability_extension_deadline_server_guard_20261023",
+      "version": "20261023053519"
+    },
+    {
+      "name": "tool_traceability_generic_request_extension_guard_20261023",
+      "version": "20261023053533"
+    },
+    {
+      "name": "tool_traceability_private_trigger_execute_hardening_20261023",
+      "version": "20261023053905"
+    },
+    {
+      "name": "cp115_charter_admin_permission_management",
+      "version": "20261025072441"
+    },
+    {
+      "name": "cp133_central_application_roles",
+      "version": "20261026014630"
+    },
+    {
+      "name": "cp133_protect_two_bootstrap_admins",
+      "version": "20261026014636"
+    },
+    {
+      "name": "cp134_delegate_operational_roles",
+      "version": "20261026014641"
+    },
+    {
+      "name": "cp135_toolbox_revocation",
+      "version": "20261026014647"
+    },
+    {
+      "name": "cp_huly_sb02_isolated_supabase",
+      "version": "20261030014401"
+    },
+    {
+      "name": "cp_huly_sb02_rls_workspace_scope_fix",
+      "version": "20261030014508"
+    },
+    {
+      "name": "cp_huly_sb02_auth_schema_privilege_fix",
+      "version": "20261030014606"
+    },
+    {
+      "name": "cp_huly_sb04_atomic_transactions",
+      "version": "20261030020355"
+    },
+    {
+      "name": "cp_huly_sb06_domain_persistence",
+      "version": "20261030023549"
+    },
+    {
+      "name": "cp_huly_sb07_event_integrity_hardening",
+      "version": "20261030025940"
+    },
+    {
+      "name": "cp_rc011_install_bootstrap_role_configuration",
+      "version": "20261030070403"
+    },
+    {
+      "name": "cp_rc02_bootstrap_user_role_management",
+      "version": "20261030080046"
+    },
+    {
+      "name": "cp_rc02_preserve_explicit_user_role_assignments",
+      "version": "20261030080703"
+    },
+    {
+      "name": "cp_frt_sec01_bootstrap_only_admin_authority",
+      "version": "20261030084905"
+    },
+    {
+      "name": "cp_frt_sec01b_revoke_direct_legacy_role_rpc",
+      "version": "20261030085336"
+    },
+    {
+      "name": "cp_frt_sec02_qa_only_membership_configuration_retirement",
+      "version": "20261030085703"
+    },
+    {
+      "name": "cp_frt_sec08_crm_platform_role_activation",
+      "version": "20261031012212"
+    },
+    {
+      "name": "cp_frt_sec08_frt_domain_role_ceiling",
+      "version": "20261031012226"
+    },
+    {
+      "name": "cp_frt_sec11_signed_effective_access_activation",
+      "version": "20261031050725"
+    },
+    {
+      "name": "cp_frt_sec10_ci07_production_session_guard_activation",
+      "version": "20261031123241"
+    },
+    {
+      "name": "cp_frt_sec14_additive_restricted_board_reads",
+      "version": "20261102001945"
+    },
+    {
+      "name": "cp_tt_gps02_server_read_redaction",
+      "version": "20261102125614"
+    },
+    {
+      "name": "cp_board_config01_protected_columns_views_v2",
+      "version": "20261103024034"
+    },
+    {
+      "name": "cp_board_menu01_protected_card_lifecycle",
+      "version": "20261103040912"
+    },
+    {
+      "name": "cp_tt_gps01_atomic_attendance_board_projection",
+      "version": "20261103040953"
+    },
+    {
+      "name": "cp_board_bulk02_atomic_items_and_group_cas",
+      "version": "20261103052752"
+    },
+    {
+      "name": "cp_tl03c_stage_a_readonly_domain_activation",
+      "version": "20261105011611"
+    },
+    {
+      "name": "cp_ws01c_b1_additive_private_workspace_schema",
+      "version": "20261105043155"
+    },
+    {
+      "name": "cp_ws01c_b2_signed_member_workspace_discovery",
+      "version": "20261105044441"
+    },
+    {
+      "name": "cp_board_col_delete_phase_a_dark_launch_20261106",
+      "version": "20261106002107"
+    },
+    {
+      "name": "cp_board_col_delete_phase_b1_scoped_qa_guard_20261106",
+      "version": "20261106005756"
+    },
+    {
+      "name": "cp_ws01c_b3_dormant_signed_create_contract_20261106",
+      "version": "20261106090007"
+    },
+    {
+      "name": "cp_ws01c_b3_controlled_authenticated_create_activation_20261106",
+      "version": "20261106092625"
+    },
+    {
+      "name": "ws02b_atomic_auth_trigger_provisioning_default_off",
+      "version": "20261108031747"
+    },
+    {
+      "name": "tradelink_document_lifecycle_timestamp",
+      "version": "20261108065354"
+    },
+    {
+      "name": "tradelink_document_conflict_response",
+      "version": "20261108065903"
+    },
+    {
+      "name": "cp_ws_admin02_approved_only_provisioning",
+      "version": "20261108104051"
+    },
+    {
+      "name": "cp_ws_admin05_fix_stage_email_regex",
+      "version": "20261108110839"
+    },
+    {
+      "name": "cp_ws_admin06_direct_admin_creation_trigger",
+      "version": "20261108111446"
+    },
+    {
+      "name": "cp_ws_admin07_remove_extra_provision_marker",
+      "version": "20261108114850"
+    },
+    {
+      "name": "cp_ws_admin08_defer_email_confirmation_check",
+      "version": "20261108115013"
+    },
+    {
+      "name": "cp_ws_admin09_deferred_workspace_on_verification",
+      "version": "20261108115314"
+    },
+    {
+      "name": "fueltrans_crm_board_boundary",
+      "version": "20261108185116"
+    },
+    {
+      "name": "cp_profile_avatar_storage_activation_20261109",
+      "version": "20261109011346"
+    },
+    {
+      "name": "cp_profile_avatar_active_upload_guard_20261109",
+      "version": "20261109013033"
+    },
+    {
+      "name": "cp_profile_avatar_signed_url_read_activation_20261109",
+      "version": "20261109031057"
+    },
+    {
+      "name": "mrh_secure_sourcing_private_vault_admin_only_activation",
+      "version": "20261110013556"
+    },
+    {
+      "name": "fueltrack_v3_backend_core",
+      "version": "20261110021141"
+    },
+    {
+      "name": "fueltrack_v3_board_receipts",
+      "version": "20261110021200"
+    },
+    {
+      "name": "mrh_board_item_tasks_activation_20261110",
+      "version": "20261110062757"
+    },
+    {
+      "name": "cp_rc03_workspace_scoped_mrh_role_management",
+      "version": "20261110101331"
+    },
+    {
+      "name": "cp_ws01_atomic_signed_workspace_selection_activation",
+      "version": "20261110155627"
+    },
+    {
+      "name": "fueltrack_v3_module_scoped_workflows",
+      "version": "20261110163848"
+    },
+    {
+      "name": "mrh_material_atomic_create_20261111",
+      "version": "20261110173953"
+    },
+    {
+      "name": "mrh_board_viewer_commercial_read_20261111",
+      "version": "20261111041157"
+    },
+    {
+      "name": "cp_bimp18_extended_reference_storage_activation",
+      "version": "20261112033743"
+    },
+    {
+      "name": "cp_tl_func_02_signed_documents_page_activation",
+      "version": "20261112042602"
+    },
+    {
+      "name": "cp_board_col_operational_recovery_activation_20261112",
+      "version": "20261112045007"
+    },
+    {
+      "name": "cp_frt_board03b_atomic_date_cas_activation_20261112",
+      "version": "20261112065035"
+    },
+    {
+      "name": "cp_frt_board03b_workspace_person_assignment_activation_verified_20261112",
+      "version": "20261112070117"
+    },
+    {
+      "name": "tradelink_for_approval_dual_review",
+      "version": "20261112091535"
+    },
+    {
+      "name": "cp_frt_filing01_signed_default_and_atomic_update_20261112",
+      "version": "20261112091926"
+    },
+    {
+      "name": "tradelink_revision_required_edit_compat",
+      "version": "20261112093727"
+    },
+    {
+      "name": "cp_frt_recipient02_creator_scoped_saved_accounts_private_qr_20261112",
+      "version": "20261112104707"
+    },
+    {
+      "name": "cp_urm04b_crm_admin_capability_parity_20261112",
+      "version": "20261112121235"
+    },
+    {
+      "name": "frt_exec02_signed_company_financial_analytics",
+      "version": "20261113011934"
+    },
+    {
+      "name": "main_workspace_owner_crm_admin_20261113",
+      "version": "20261113031952"
+    },
+    {
+      "name": "cp_urm_app_toolbox_01_source_membership_role_assignment",
+      "version": "20261113042607"
+    },
+    {
+      "name": "cp_frt_ic_01_intercompany_ledger",
+      "version": "20261113060749"
+    },
+    {
+      "name": "tradelink_retry_safe_revision_bound_updates",
+      "version": "20261113065300"
+    },
+    {
+      "name": "frt_wf02_signed_multi_receipt_liquidation",
+      "version": "20261113085038"
+    },
+    {
+      "name": "frt_wf03_authoritative_bank_execution",
+      "version": "20261113091401"
+    },
+    {
+      "name": "frt_wf04_signed_aging_summary",
+      "version": "20261113092816"
+    },
+    {
+      "name": "cp_db_perf01_active_board_item_count",
+      "version": "20261113100034"
+    },
+    {
+      "name": "optimize_work_board_items_board_id_lookup",
+      "version": "20261113112926"
+    },
+    {
+      "name": "cp_db_cpu_04_grouped_board_counts",
+      "version": "20261114013849"
+    },
+    {
+      "name": "cp_db_cpu_04_lifecycle_prelock_cas",
+      "version": "20261114015343"
+    },
+    {
+      "name": "cp_db_cpu_04_import_cell_write_coalescing",
+      "version": "20261114015931"
+    },
+    {
+      "name": "cp_db_cpu_04_temporary_stale_attribution",
+      "version": "20261114021710"
+    },
+    {
+      "name": "cp_db_cpu_04_remove_temporary_attribution",
+      "version": "20261114022032"
+    },
+    {
+      "name": "cp_db_cpu_04_nonaborting_lifecycle_conflicts",
+      "version": "20261114024119"
+    },
+    {
+      "name": "cp_db_cpu_04_batch_import_realtime_broadcasts",
+      "version": "20261114025451"
+    },
+    {
+      "name": "cp_db_cpu_05_import_cell_read_elision",
+      "version": "20261114032119"
+    },
+    {
+      "name": "cp_db_cpu_07_effective_access_read_path",
+      "version": "20261114040731"
+    },
+    {
+      "name": "cp_db_cpu_12_rls_initplan_optimization",
+      "version": "20261114151934"
+    },
+    {
+      "name": "cp_db_cpu_13_stable_rls_helper_initplan_optimization",
+      "version": "20261114154136"
+    },
+    {
+      "name": "cp_board_import_sync_01_authoritative_counts",
+      "version": "20261115132051"
+    },
+    {
+      "name": "cp_board_trash_permanent_delete_01",
+      "version": "20261116005252"
+    },
+    {
+      "name": "cp_crm_global_search_02_indexed_workspace_search",
+      "version": "20261116055059"
+    },
+    {
+      "name": "cp_fm1_core_02_server_incident_sla",
+      "version": "20261116055815"
+    },
+    {
+      "name": "cp_crm_global_search_02b_prefix_index_lookup",
+      "version": "20261116062331"
+    },
+    {
+      "name": "cp_tl_legacy_analytics_summary",
+      "version": "20261116062500"
+    },
+    {
+      "name": "cp_tl_legacy_numbering_dates_aging",
+      "version": "20261116070000"
+    },
+    {
+      "name": "cp_fm1_core_03_operational_workflows",
+      "version": "20261116082518"
+    },
+    {
+      "name": "cp_tt_attendance_admin_record_management_01",
+      "version": "20261116084228"
+    },
+    {
+      "name": "cp_fm1_core_04_operational_ui_reporting_warnings",
+      "version": "20261116092055"
+    },
+    {
+      "name": "frt_wf05a_archive_recovery",
+      "version": "20261116104500"
+    },
+    {
+      "name": "frt_restricted_voucher_projection",
+      "version": "20261116172414"
+    },
+    {
+      "name": "frt_wf05b_monthly_voucher_and_duplicate_guard",
+      "version": "20261117010000"
+    },
+    {
+      "name": "tradelink_immutable_revision_snapshots",
+      "version": "20261117020000"
+    },
+    {
+      "name": "tradelink_approved_revision_flow",
+      "version": "20261117045417"
+    },
+    {
+      "name": "frt_company_profile_metadata",
+      "version": "20261117051021"
+    },
+    {
+      "name": "frt_flow03c_request_accounting_lines",
+      "version": "20261117051040"
+    },
+    {
+      "name": "frt_company_profile_tax_id",
+      "version": "20261117060000"
+    },
+    {
+      "name": "tradelink_submitted_workflow_activation",
+      "version": "20261117060100"
+    },
+    {
+      "name": "frt_company_profile_tax_id",
+      "version": "20261117063614"
+    },
+    {
+      "name": "cp_urm_fueltrans_activate01_workspace_role_rpcs",
+      "version": "20261117160134"
+    },
+    {
+      "name": "cp_urm_effective_access_source_parity_20261118",
+      "version": "20261118020130"
+    },
+    {
+      "name": "cp_urm_tooltrace_workspace_role_sync",
+      "version": "20261118032000"
+    },
+    {
+      "name": "cp_urm_fueltrans_nonbootstrap_admin_target",
+      "version": "20261118040000"
+    },
+    {
+      "name": "cp_urm_scoped02a_frt_roles",
+      "version": "20261118052000"
+    },
+    {
+      "name": "cp_urm_scoped02b_six_modules",
+      "version": "20261118062000"
+    },
+    {
+      "name": "cp_urm_scoped02c_charter_timetracker",
+      "version": "20261118063000"
+    },
+    {
+      "name": "cp_bimp_atomic_mapping_capacity_31",
+      "version": "20261118102219"
+    },
+    {
+      "name": "cp_bimp_source_cell_capacity_131072",
+      "version": "20261118105649"
+    },
+    {
+      "name": "cp_native_app_access_01",
+      "version": "20261119024303"
+    },
+    {
+      "name": "cp_crm_conn03a_native_board_membership_provision",
+      "version": "20261119025306"
+    },
+    {
+      "name": "cp_crm_conn02f_native_application_contract",
+      "version": "20261119030243"
+    },
+    {
+      "name": "cp_crm_conn02f_native_context_compatibility",
+      "version": "20261119033532"
+    },
+    {
+      "name": "tradelink_user_draft_creation",
+      "version": "20261119073346"
+    },
+    {
+      "name": "tradelink_document_read_policy_consolidation",
+      "version": "20261119073608"
+    },
+    {
+      "name": "cp_tl_create_new_02_user_board_projection_insert",
+      "version": "20261119080635"
+    },
+    {
+      "name": "cp_tl_create_new_02_user_board_projection_insert",
+      "version": "20261119085430"
+    },
+    {
+      "name": "cp_frt_flow03l_payee_correction_activation",
+      "version": "20261119090447"
+    },
+    {
+      "name": "cp_tt_auto_clockout_01_conditional_session_expiration",
+      "version": "20261119200735"
+    },
+    {
+      "name": "cp_tt_auto_clockout_01_snapshot_overtime_cutoff",
+      "version": "20261119203503"
+    },
+    {
+      "name": "cp_tt_auto_clockout_01_snapshot_overtime_cutoff_fix",
+      "version": "20261119203633"
+    },
+    {
+      "name": "cp_tt_auto_clockout_01_grace_overtime_boundary",
+      "version": "20261119204157"
+    },
+    {
+      "name": "pdl_guest_booking_shared_backend_foundation",
+      "version": "20261120095020"
+    },
+    {
+      "name": "pdl_guest_api_admin_media_support",
+      "version": "20261120095242"
+    },
+    {
+      "name": "pdl_guest_api_court_rate_qr_management",
+      "version": "20261120095311"
+    },
+    {
+      "name": "pdl_guest_api_postgrest_claim_compatibility",
+      "version": "20261120095505"
+    },
+    {
+      "name": "pdl_guest_atomic_idempotency_lock",
+      "version": "20261120095844"
+    },
+    {
+      "name": "cp_tt_employee_departments_qol",
+      "version": "20261120100000"
+    },
+    {
+      "name": "pdl_guest_quote_fk_index",
+      "version": "20261120100008"
+    },
+    {
+      "name": "pdl_guest_availability_requires_approved_rate",
+      "version": "20261120100115"
+    },
+    {
+      "name": "cp_tb_native_02d_thread_media_activation",
+      "version": "20261120101751"
+    },
+    {
+      "name": "cp_tb_native_02d_server_timer_activation",
+      "version": "20261120101929"
+    },
+    {
+      "name": "cp_tt_department_team_directory_read",
+      "version": "20261120111000"
+    },
+    {
+      "name": "cp_tt_employee_departments_and_time_corrections",
+      "version": "20261120120000"
+    },
+    {
+      "name": "cp_tt_department_catalog_management",
+      "version": "20261120140000"
+    },
+    {
+      "name": "cp_crm_urm_integrity_03c_projection_parity",
+      "version": "20261120150000"
+    },
+    {
+      "name": "cp_tt_auto_clockout_02c_atomic_board_projection_restore",
+      "version": "20261120170000"
+    },
+    {
+      "name": "cp_tt_optional_attendance_correction_note",
+      "version": "20261120183000"
+    },
+    {
+      "name": "cp_frt_native_role_source_parity",
+      "version": "20261120190000"
+    },
+    {
+      "name": "cp_board_group_view_01_user_prefs",
+      "version": "20261120194000"
+    },
+    {
+      "name": "cp_tt_offsite_home_note_account_exemptions",
+      "version": "20261121061831"
+    },
+    {
+      "name": "cp_crm_invite_prod02_schema",
+      "version": "20261121130052"
+    },
+    {
+      "name": "cp_crm_invite_prod02_issue",
+      "version": "20261121130111"
+    },
+    {
+      "name": "cp_crm_invite_prod02_accept",
+      "version": "20261121130132"
+    },
+    {
+      "name": "cp_crm_invite_prod02_revoke",
+      "version": "20261121130146"
+    },
+    {
+      "name": "cp_crm_invite_prod02_manager",
+      "version": "20261121130229"
+    },
+    {
+      "name": "cp_crm_invite_prod02_delivery",
+      "version": "20261121130243"
+    },
+    {
+      "name": "cp_crm_invite_prod02_bootstrap_sender_parity",
+      "version": "20261121130327"
+    },
+    {
+      "name": "pdl_operational_calendar_and_policies",
+      "version": "20261121134322"
+    },
+    {
+      "name": "pdl_dynamic_operating_hour_slots",
+      "version": "20261121143743"
+    },
+    {
+      "name": "pdl_admin_paginated_lifecycle",
+      "version": "20261121153857"
+    },
+    {
+      "name": "pdl_schedule_visibility_and_calendar_readback",
+      "version": "20261122014311"
+    },
+    {
+      "name": "pdl_exclude_past_same_day_slots",
+      "version": "20261122142021"
+    },
+    {
+      "name": "cp_tt_manual_ot_01_manual_submission_and_scoped_review",
+      "version": "20261123072051"
+    },
+    {
+      "name": "cp_tl_document_identity_order_01",
+      "version": "20261123080322"
+    },
+    {
+      "name": "cp_fueltrans_m7_ticket_number_allocator",
+      "version": "20261123081039"
+    },
+    {
+      "name": "cp_tt_hr_ot_all_user_log_01",
+      "version": "20261123084003"
+    },
+    {
+      "name": "cp_tt_ojt_shared_identities",
+      "version": "20261123100000"
+    },
+    {
+      "name": "cp_tl_document_bulk_actions",
+      "version": "20261123103806"
+    },
+    {
+      "name": "cp_tt_ojt_employee_department_identity",
+      "version": "20261123130000"
+    },
+    {
+      "name": "cp_tt_ojt_dropdown_identity",
+      "version": "20261123140000"
+    },
+    {
+      "name": "cp_tt_ojt_admin_record_management",
+      "version": "20261123150000"
+    },
+    {
+      "name": "cp_tt_manual_ot_01_manual_submission_and_scoped_review",
+      "version": "20261123160000"
+    },
+    {
+      "name": "cp_tt_hr_ot_all_user_log_01",
+      "version": "20261123170000"
+    },
+    {
+      "name": "cp_tt_bootstrap_ot_self_review_01",
+      "version": "20261123180000"
+    },
+    {
+      "name": "cp_tt_deferred_foreground_clockout_01",
+      "version": "20261124050317"
+    },
+    {
+      "name": "cp_oi_native_02f_legacy_read",
+      "version": "20261124075640"
+    },
+    {
+      "name": "cp_tt_ojt_auto_clockout_9h",
+      "version": "20261124100000"
+    },
+    {
+      "name": "cp_oi_native_05a_operational_lifecycle",
+      "version": "20261124110118"
+    },
+    {
+      "name": "cp_agt_18b_workforce_capture_v1",
+      "version": "20261124115432"
+    },
+    {
+      "name": "cp_oi_native_07_confirmation_audit",
+      "version": "20261124121228"
+    },
+    {
+      "name": "cp_agt_19a_operational_workforce",
+      "version": "20261124123100"
+    },
+    {
+      "name": "cp_agt_19b_commercial_inventory",
+      "version": "20261124124430"
+    },
+    {
+      "name": "cp_agt_19b_company_scope_binding",
+      "version": "20261124124633"
+    },
+    {
+      "name": "cp_agt_19b_commercial_relationship_binding",
+      "version": "20261124125556"
+    },
+    {
+      "name": "cp_agt_19b_final_workforce_archive_parity",
+      "version": "20261124130920"
+    },
+    {
+      "name": "cp_tt_ot_creator_withdrawal",
+      "version": "20261124170000"
+    },
+    {
+      "name": "cp_app_load_02_lightweight_timetracker_retrieval",
+      "version": "20261124180000"
+    },
+    {
+      "name": "cp_tt_default_server_auto_clockout_9h",
+      "version": "20261124193000"
+    },
+    {
+      "name": "cp_tt_admin_manual_clockout",
+      "version": "20261124203000"
+    },
+    {
+      "name": "cp_oi_native_08_documents",
+      "version": "20261125004655"
+    },
+    {
+      "name": "cp_agt_19b5_authoritative_sources",
+      "version": "20261125005115"
+    },
+    {
+      "name": "cp_tl_gm_approval_exemption",
+      "version": "20261125012603"
+    },
+    {
+      "name": "cp_tl_large_save_02_capacity",
+      "version": "20261125014338"
+    },
+    {
+      "name": "cp_tl_quotation_email_validation_01",
+      "version": "20261125020000"
+    },
+    {
+      "name": "cp_tl_document_creator_identification_01",
+      "version": "20261125071129"
+    },
+    {
+      "name": "cp_tt_admin_manual_clockin",
+      "version": "20261125090000"
+    },
+    {
+      "name": "cp_tt_auto_clockout_isolation",
+      "version": "20261125100000"
+    },
+    {
+      "name": "cp_tt_company_provisioning_workspace_scope",
+      "version": "20261125120000"
+    },
+    {
+      "name": "cp_tt_auto_clockout_reactivation",
+      "version": "20261125130000"
+    },
+    {
+      "name": "cp_tt_manual_ot_workspace_resolution_03a",
+      "version": "20261125151922"
+    },
+    {
+      "name": "retire_apsyntra_timetracker_qa_account",
+      "version": "20261126044952"
+    },
+    {
+      "name": "cp_tl_gm_direct_executive_approval",
+      "version": "20261126045855"
+    },
+    {
+      "name": "cp_tl_gm_06e_creator_approval_free",
+      "version": "20261126060708"
+    },
+    {
+      "name": "tradelink_universal_edit_shared_save",
+      "version": "20261126072856"
+    },
+    {
+      "name": "cp_dda_fe_03a_prod_persistence_rpc",
+      "version": "20261126075745"
+    },
+    {
+      "name": "tradelink_shared_projection_verification",
+      "version": "20261126082753"
+    },
+    {
+      "name": "cp_tt_active_clockin_scheduler_correction",
+      "version": "20261126090000"
+    },
+    {
+      "name": "cp_tl_shared_document_visibility_01",
+      "version": "20261126093000"
+    },
+    {
+      "name": "cp_tl_gm_ar_reconciliation",
+      "version": "20261126093001"
+    },
+    {
+      "name": "cp_tt_admin_manual_clockin_scheduler_gate",
+      "version": "20261126100000"
+    },
+    {
+      "name": "cp_tt_admin_manual_attendance_hybrid",
+      "version": "20261126110000"
+    },
+    {
+      "name": "cp_tt_duration_overtime",
+      "version": "20261126120000"
+    },
+    {
+      "name": "cp_tl_opt_01_unified_server_document_repository",
+      "version": "20261127013157"
+    },
+    {
+      "name": "cp_tl_opt_01_cursor_validation_fix",
+      "version": "20261127024948"
+    },
+    {
+      "name": "cp_tt_ot_duration_approver_scope_and_manual_duration",
+      "version": "20261127100000"
+    },
+    {
+      "name": "cp_tt_ot_self_review_parity_02",
+      "version": "20261127110000"
+    },
+    {
+      "name": "cp_ms_crm_04a4_atomic_crud_recovery",
+      "version": "20261127113859"
+    },
+    {
+      "name": "cp_tl_opt_04_document_template_render_snapshots",
+      "version": "20261127120000"
+    },
+    {
+      "name": "cp_board_group_view_coalesce_fix",
+      "version": "20261127130720"
+    },
+    {
+      "name": "cp_ms_crm_04c1_mrh_fx_http_extension",
+      "version": "20261127151620"
+    },
+    {
+      "name": "cp_ms_crm_04c1_mrh_pricing_v1",
+      "version": "20261127152748"
+    },
+    {
+      "name": "cp_ms_crm_04c1_mrh_fx_snapshots",
+      "version": "20261127152803"
+    },
+    {
+      "name": "cp_ms_crm_04c1_mrh_pricing_persistence",
+      "version": "20261127152809"
+    },
+    {
+      "name": "cp_ms_crm_04c1_mrh_pricing_interface",
+      "version": "20261127152815"
+    },
+    {
+      "name": "cp_tt_shared_read_visibility",
+      "version": "20261127160000"
+    },
+    {
+      "name": "cp_tt_log_location_01a_hr_admin_gps_read",
+      "version": "20261127170000"
+    },
+    {
+      "name": "cp_tt_ot_edit_decision",
+      "version": "20261127180000"
+    },
+    {
+      "name": "cp_ms_crm_04c1b_mrh_fx_acquisition",
+      "version": "20261128121317"
+    },
+    {
+      "name": "cp_ms_crm_05a_mrh_pricing_board_projection",
+      "version": "20261128130403"
+    },
+    {
+      "name": "cp_ms_crm_05d2a_mrh_procurement",
+      "version": "20261128151659"
+    },
+    {
+      "name": "cp_ms_crm_05d2c_mrh_procurement_client_po",
+      "version": "20261128154448"
+    },
+    {
+      "name": "cp_ms_crm_06a_forex_board",
+      "version": "20261128173413"
+    },
+    {
+      "name": "cp_ms_crm_07a_mrh_quote_pricing",
+      "version": "20261128183855"
+    },
+    {
+      "name": "cp_ms_crm_10b_legacy_formula_parity",
+      "version": "20261129110000"
+    },
+    {
+      "name": "cp_ms_crm_10b_legacy_formula_parity",
+      "version": "20261129121409"
+    },
+    {
+      "name": "cp_tt_crm_01a2_atomic_custody",
+      "version": "20261129124430"
+    },
+    {
+      "name": "cp_ms_crm_10c_live_pricing_projection",
+      "version": "20261129131650"
+    },
+    {
+      "name": "cp_tt_crm_01a4_terminal_conflict",
+      "version": "20261130020604"
+    },
+    {
+      "name": "cp_tt_crm_03a_role_policy",
+      "version": "20261130040758"
+    },
+    {
+      "name": "cp_native_access_split_02d_domain_contract",
+      "version": "20261130082218"
+    },
+    {
+      "name": "cp_native_access_split_02d2_effective_entry",
+      "version": "20261130093737"
+    },
+    {
+      "name": "cp_native_access_split_02d4_additional_canonical_boards",
+      "version": "20261130102031"
+    },
+    {
+      "name": "cp_native_access_split_02d6_material_ordinary_entry",
+      "version": "20261130110431"
+    },
+    {
+      "name": "cp_ee_crm_01b4_scoped_role_sync",
+      "version": "20261201032022"
+    },
+    {
+      "name": "cp_ee_crm_02a3_canonical_directory",
+      "version": "20261201051446"
+    },
+    {
+      "name": "cp_ee_crm_03_scoring",
+      "version": "20261201174302"
+    },
+    {
+      "name": "cp_ee_crm_03_versioned_persistence",
+      "version": "20261201174314"
+    },
+    {
+      "name": "cp_ee_crm_03_period_seed",
+      "version": "20261201174323"
+    },
+    {
+      "name": "cp_lrm_01_native_leave_foundation",
+      "version": "20261201210000"
+    },
+    {
+      "name": "cp_lrm_02_system_admin_delegated_filing",
+      "version": "20261201230000"
+    },
+    {
+      "name": "cp_tt_ot_separate_actor_attribution",
+      "version": "20261202000000"
+    },
+    {
+      "name": "cp_tt_admin_department_catalog_validation",
+      "version": "20261202010000"
+    },
+    {
+      "name": "cp_tl_account_approval_01",
+      "version": "20261202110000"
+    },
+    {
+      "name": "cp_tt_ojt_attendance_parity",
+      "version": "20261202183000"
+    },
+    {
+      "name": "cp_tt_ot_bootstrap_self_review_recovery",
+      "version": "20261203031632"
+    },
+    {
+      "name": "cp_tt_ot_overnight_01",
+      "version": "20261203090000"
+    },
+    {
+      "name": "cp_tt_ot_bootstrap_self_review_recovery",
+      "version": "20261203091000"
+    },
+    {
+      "name": "cp_tt_ot_overnight_01a_admin_current_day",
+      "version": "20261203100000"
+    },
+    {
+      "name": "cp_tt_ot_overnight_01b_multiple_intervals",
+      "version": "20261203120000"
+    },
+    {
+      "name": "cp_tt_ot_no_cutoff_attendance_sync",
+      "version": "20261203130000"
+    },
+    {
+      "name": "cp_tt_hr_attendance_admin_and_corrections",
+      "version": "20261203140000"
+    },
+    {
+      "name": "cp_tt_admin_ot_no_cutoff",
+      "version": "20261203150000"
+    },
+    {
+      "name": "cp_ft_dropdown_01b_shared_saved_account_catalog",
+      "version": "20261203150800"
+    },
+    {
+      "name": "cp_tt_ot_edit_delete_exact_minutes",
+      "version": "20261203160000"
+    },
+    {
+      "name": "cp_oi_ui_01b2_historical_details",
+      "version": "20261204042120"
+    },
+    {
+      "name": "cp_crm_teams_03a1_organizational_persistence",
+      "version": "20261204105716"
+    },
+    {
+      "name": "cp_ee_crm_04a_scoped_organization",
+      "version": "20261204143830"
+    },
+    {
+      "name": "cp_tt_avatars_01_workspace_member_avatars",
+      "version": "20261205090000"
+    },
+    {
+      "name": "cp_ft_stations_01_station_manager",
+      "version": "20261205093000"
+    },
+    {
+      "name": "cp_ft_analytics_01_analytics_audit",
+      "version": "20261205110000"
+    }
+  ],
+  "migration_ledger": {
+    "count": 402,
+    "first": "20260917142647",
+    "latest": "20261205110000"
+  },
+  "fingerprint": {
+    "totals": {
+      "index": 620,
+      "column": 2538,
+      "policy": 123,
+      "schema": 9,
+      "routine": 939,
+      "trigger": 119,
+      "relation": 323,
+      "sequence": 35,
+      "extension": 8,
+      "constraint": 1502,
+      "default_privilege": 6
+    },
+    "schemas": [
+      "agt",
+      "dda",
+      "huly_rewrite",
+      "pdl_booking",
+      "private",
+      "public",
+      "toolbox_private",
+      "watchdog_board",
+      "wm_internal"
+    ],
+    "fingerprints": [
+      {
+        "md5": "64b9d929b77379edb49607bb253aa948",
+        "count": 314,
+        "schema": "agt",
+        "category": "column"
+      },
+      {
+        "md5": "f13944658aaabfa51e23c7f0904a47ad",
+        "count": 40,
+        "schema": "dda",
+        "category": "column"
+      },
+      {
+        "md5": "239b773a0946fbc98fe849fd85adcb47",
+        "count": 19,
+        "schema": "huly_rewrite",
+        "category": "column"
+      },
+      {
+        "md5": "cc8f1a8a38b77406c30edfead049151c",
+        "count": 78,
+        "schema": "pdl_booking",
+        "category": "column"
+      },
+      {
+        "md5": "ff79fe91bf2b783e2383a40a10882d50",
+        "count": 703,
+        "schema": "private",
+        "category": "column"
+      },
+      {
+        "md5": "1a698dec3d5af0c2dddc1964848c06f3",
+        "count": 1264,
+        "schema": "public",
+        "category": "column"
+      },
+      {
+        "md5": "02775fbcabc5c0a290a630e7932043cc",
+        "count": 21,
+        "schema": "toolbox_private",
+        "category": "column"
+      },
+      {
+        "md5": "18f5e10ec913a97db56e05598a4097c2",
+        "count": 99,
+        "schema": "watchdog_board",
+        "category": "column"
+      },
+      {
+        "md5": "67495a1bc1b30533487c44d45cf6e1ce",
+        "count": 183,
+        "schema": "agt",
+        "category": "constraint"
+      },
+      {
+        "md5": "e0dacdd8e8f0564383f88c02ac8110de",
+        "count": 34,
+        "schema": "dda",
+        "category": "constraint"
+      },
+      {
+        "md5": "d0ccd6c05b6bfb55af03da652cf6acd1",
+        "count": 10,
+        "schema": "huly_rewrite",
+        "category": "constraint"
+      },
+      {
+        "md5": "1a007cbb7e6a239aca1a841eee062bcb",
+        "count": 46,
+        "schema": "pdl_booking",
+        "category": "constraint"
+      },
+      {
+        "md5": "7cbb815863cd46e1596fedefc0de4a30",
+        "count": 469,
+        "schema": "private",
+        "category": "constraint"
+      },
+      {
+        "md5": "656a7f12abf56f7e82dbcf213e053977",
+        "count": 690,
+        "schema": "public",
+        "category": "constraint"
+      },
+      {
+        "md5": "191bee6309b2561593d648beea9b6c1e",
+        "count": 9,
+        "schema": "toolbox_private",
+        "category": "constraint"
+      },
+      {
+        "md5": "09dc8f15a37b605e1d3389899e63b6e7",
+        "count": 61,
+        "schema": "watchdog_board",
+        "category": "constraint"
+      },
+      {
+        "md5": "cdf4c3563d98fe1d5ca3fb7a03b6974f",
+        "count": 6,
+        "schema": "public",
+        "category": "default_privilege"
+      },
+      {
+        "md5": "c286166fd8ab4f23d6724c7be0d34ae0",
+        "count": 4,
+        "schema": "extensions",
+        "category": "extension"
+      },
+      {
+        "md5": "960b39f873e3334e3e0b88d5e51b9ab2",
+        "count": 1,
+        "schema": "mrh_fx_http",
+        "category": "extension"
+      },
+      {
+        "md5": "d8b59be4a2c9f6b4f15947ba6f92d267",
+        "count": 2,
+        "schema": "pg_catalog",
+        "category": "extension"
+      },
+      {
+        "md5": "c73cc3879d6ed0a73a655e36135e50c5",
+        "count": 1,
+        "schema": "vault",
+        "category": "extension"
+      },
+      {
+        "md5": "9fd5f2d30119e4528b7e5d9cd7321f93",
+        "count": 79,
+        "schema": "agt",
+        "category": "index"
+      },
+      {
+        "md5": "bf45e457ee07b1c8fc1bcfbb5ad08b57",
+        "count": 12,
+        "schema": "dda",
+        "category": "index"
+      },
+      {
+        "md5": "ea0596cfe63cdfdecab57778ca5c0659",
+        "count": 5,
+        "schema": "huly_rewrite",
+        "category": "index"
+      },
+      {
+        "md5": "c8f45d8af57149696ca4232658b536a4",
+        "count": 21,
+        "schema": "pdl_booking",
+        "category": "index"
+      },
+      {
+        "md5": "4b27364f09278e0b5ee1b6edeb2e843e",
+        "count": 164,
+        "schema": "private",
+        "category": "index"
+      },
+      {
+        "md5": "2c50ce8ff5d2b9679dc54c71c885570b",
+        "count": 309,
+        "schema": "public",
+        "category": "index"
+      },
+      {
+        "md5": "d413f88f4df094660c3fa82a804b7670",
+        "count": 4,
+        "schema": "toolbox_private",
+        "category": "index"
+      },
+      {
+        "md5": "07fce5fd3fcdefa2333db880e56913f0",
+        "count": 26,
+        "schema": "watchdog_board",
+        "category": "index"
+      },
+      {
+        "md5": "d59a5cf1974f7fb1adb183908b99d4a9",
+        "count": 5,
+        "schema": "huly_rewrite",
+        "category": "policy"
+      },
+      {
+        "md5": "99363d98b6f4b9fb86cdecd83e4d5b5e",
+        "count": 108,
+        "schema": "public",
+        "category": "policy"
+      },
+      {
+        "md5": "594615dc332af5bce72a1ee2b3333d84",
+        "count": 10,
+        "schema": "watchdog_board",
+        "category": "policy"
+      },
+      {
+        "md5": "6592f190c68905e2b1e6944c706aec6c",
+        "count": 50,
+        "schema": "agt",
+        "category": "relation"
+      },
+      {
+        "md5": "6c05b26dc701c5d0d948e6b71d23c0c2",
+        "count": 7,
+        "schema": "dda",
+        "category": "relation"
+      },
+      {
+        "md5": "e1777f97382b965f413a34b7fff3f8fd",
+        "count": 3,
+        "schema": "huly_rewrite",
+        "category": "relation"
+      },
+      {
+        "md5": "963c729b11522e0a49a06b426c150f22",
+        "count": 10,
+        "schema": "pdl_booking",
+        "category": "relation"
+      },
+      {
+        "md5": "e0e1ef435e86c42148532f34c441a81f",
+        "count": 92,
+        "schema": "private",
+        "category": "relation"
+      },
+      {
+        "md5": "b8e7b326dc4450cb47bb3c168e29934a",
+        "count": 148,
+        "schema": "public",
+        "category": "relation"
+      },
+      {
+        "md5": "39cb14da0383c81765f5e8995cc7eb3b",
+        "count": 2,
+        "schema": "toolbox_private",
+        "category": "relation"
+      },
+      {
+        "md5": "9f954fd9d72a2cb610d89a34be8169ac",
+        "count": 11,
+        "schema": "watchdog_board",
+        "category": "relation"
+      },
+      {
+        "md5": "ac9cc7928b805667cfec8721915bf559",
+        "count": 59,
+        "schema": "agt",
+        "category": "routine"
+      },
+      {
+        "md5": "7baf008b38525a9c30f487f9ad64225d",
+        "count": 9,
+        "schema": "dda",
+        "category": "routine"
+      },
+      {
+        "md5": "09f6db5f18a2c972ffaecb9788751282",
+        "count": 3,
+        "schema": "huly_rewrite",
+        "category": "routine"
+      },
+      {
+        "md5": "d2c0d7e0ba04dec25a96810a4f591c5e",
+        "count": 9,
+        "schema": "pdl_booking",
+        "category": "routine"
+      },
+      {
+        "md5": "4f793adf58f89eebf076de25d01e6bf7",
+        "count": 267,
+        "schema": "private",
+        "category": "routine"
+      },
+      {
+        "md5": "37b9187def12ace0c5ce1617f7fdb626",
+        "count": 576,
+        "schema": "public",
+        "category": "routine"
+      },
+      {
+        "md5": "33c27b1434fcb6d67a66deee94175d44",
+        "count": 15,
+        "schema": "toolbox_private",
+        "category": "routine"
+      },
+      {
+        "md5": "1c2fef34979ac606378b3f74a59802ad",
+        "count": 1,
+        "schema": "wm_internal",
+        "category": "routine"
+      },
+      {
+        "md5": "2dd3ab453984ce6becd49f38fe30fb15",
+        "count": 1,
+        "schema": "agt",
+        "category": "schema"
+      },
+      {
+        "md5": "a33e8eee059a6cedb2c3e32cbd994c73",
+        "count": 1,
+        "schema": "dda",
+        "category": "schema"
+      },
+      {
+        "md5": "5ea51e82891855dec90bb5ed4daf6f3d",
+        "count": 1,
+        "schema": "huly_rewrite",
+        "category": "schema"
+      },
+      {
+        "md5": "e9ac40e187b6954362936b952028a0a8",
+        "count": 1,
+        "schema": "pdl_booking",
+        "category": "schema"
+      },
+      {
+        "md5": "c3e78811f2dc71dc7b2dc24928e20787",
+        "count": 1,
+        "schema": "private",
+        "category": "schema"
+      },
+      {
+        "md5": "0484fe29a1278ddfca567ad47540155b",
+        "count": 1,
+        "schema": "public",
+        "category": "schema"
+      },
+      {
+        "md5": "c83ae359a8453b83e636abfff83b9732",
+        "count": 1,
+        "schema": "toolbox_private",
+        "category": "schema"
+      },
+      {
+        "md5": "64b37726ab348a15dcec11c9f52a2216",
+        "count": 1,
+        "schema": "watchdog_board",
+        "category": "schema"
+      },
+      {
+        "md5": "b6d82e8278be3c87031846ee65b4201c",
+        "count": 1,
+        "schema": "wm_internal",
+        "category": "schema"
+      },
+      {
+        "md5": "25a2c85226cfb4627464117f0b7272b8",
+        "count": 8,
+        "schema": "agt",
+        "category": "sequence"
+      },
+      {
+        "md5": "5ef41b9183ffdc0f5d224df1f770f3d5",
+        "count": 1,
+        "schema": "huly_rewrite",
+        "category": "sequence"
+      },
+      {
+        "md5": "cb7a922eaa710f3f0c0ef8e3dd2015fc",
+        "count": 8,
+        "schema": "private",
+        "category": "sequence"
+      },
+      {
+        "md5": "376a07336317ccc76f12a4958f3f6c0d",
+        "count": 17,
+        "schema": "public",
+        "category": "sequence"
+      },
+      {
+        "md5": "8caf9f1faae5e0c59fbec8fc4f2cbd62",
+        "count": 1,
+        "schema": "watchdog_board",
+        "category": "sequence"
+      },
+      {
+        "md5": "d2effe962eec2135c4738a5222661e73",
+        "count": 11,
+        "schema": "agt",
+        "category": "trigger"
+      },
+      {
+        "md5": "634fc4984020a795fe34354c9d60dd83",
+        "count": 2,
+        "schema": "auth",
+        "category": "trigger"
+      },
+      {
+        "md5": "9637be2f76de98d492929c5ea035334b",
+        "count": 3,
+        "schema": "huly_rewrite",
+        "category": "trigger"
+      },
+      {
+        "md5": "8ef5b5ce5a7f237c6a2fc82719e40025",
+        "count": 39,
+        "schema": "private",
+        "category": "trigger"
+      },
+      {
+        "md5": "8c9a33139834357a84cd64a4025b111d",
+        "count": 64,
+        "schema": "public",
+        "category": "trigger"
+      }
+    ],
+    "auth_trigger_scope": "auth non-internal triggers only",
+    "environment_extensions_excluded": [
+      "hypopg",
+      "index_advisor"
+    ],
+    "environment_extension_application_dependency_count": 0
+  },
+  "schemas": [
+    "agt",
+    "dda",
+    "huly_rewrite",
+    "pdl_booking",
+    "private",
+    "public",
+    "toolbox_private",
+    "watchdog_board",
+    "wm_internal"
+  ],
+  "object_count": 6222,
+  "object_sha256": "e9230b142f737bf1680fdf8f3802e38d841bc3bc18e86f903b562b98af53046e",
+  "unapplied_repository_versions": [
+    "20261203170000",
+    "20261203180000",
+    "20261204140000"
+  ],
+  "candidate": {
+    "version": "20261205150444",
+    "name": "cp_tt_ot_cumulative_exact_minutes",
+    "file": "20261205150444_cp_tt_ot_cumulative_exact_minutes.sql",
+    "bytes": 41079,
+    "sha256": "3a100d5b09526ca8101339e7306ce44ffe7ee21ba4b3c7db67dcfebaaad57d44"
+  },
+  "source_revision": "529b4d17e19593c4484e378530be06f152362ffd",
+  "production_rows_exported": false,
+  "production_modified": false
+}

@@ -1,6 +1,12 @@
 name: CP-TT-CRM-02A.8 M45-to-current PostgreSQL 17 replay
 
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/cp-tt-crm-02a8-m45-replay.yml'
+      - 'supabase/baselines/cp-tt-ot-01d4-production-baseline-20261205.json'
+      - 'supabase/migrations/20261205150444_cp_tt_ot_cumulative_exact_minutes.sql'
+      - 'scripts/run-stage-g-m45-migration-replay.mjs'
   push:
     branches: [main]
     paths:
@@ -8,6 +14,7 @@ on:
       - 'supabase/baselines/stage-g-m45-pre-m46-bootstrap.sql'
       - 'supabase/baselines/stage-g-m45-pre-m46-manifest.json'
       - 'supabase/baselines/production-migration-ledger-20261202.json'
+      - 'supabase/baselines/cp-tt-ot-01d4-production-baseline-20261205.json'
       - 'supabase/baselines/production-schema-fingerprint-20261202.json'
       - 'supabase/migrations/**'
       - 'supabase/applied-only/**'
@@ -30,7 +37,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - name: Checkout exact main revision
+      - name: Checkout exact candidate or main revision
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
@@ -49,8 +56,18 @@ jobs:
       - name: Verify historical fixture ordering regression
         run: node --test scripts/m45-replay-catalog-order.test.mjs
 
-      - name: Replay historical M45 and all registered production migrations
-        run: node scripts/run-stage-g-m45-migration-replay.mjs
+      - name: Verify exact migration source manifest
+        run: node scripts/verify-migration-source-manifest.mjs
+
+      - name: Replay historical M45 and certify current production baseline plus candidate
+        run: |
+          set -euo pipefail
+          node --check scripts/run-stage-g-m45-migration-replay.mjs
+          if [ -f supabase/baselines/cp-tt-ot-01d4-production-baseline-20261205.json ]; then
+            CP_TT_OT_CUMULATIVE_REPLAY=1 node scripts/run-stage-g-m45-migration-replay.mjs
+          else
+            node scripts/run-stage-g-m45-migration-replay.mjs
+          fi
 
       - name: Preserve replay result and fingerprint evidence
         if: always()

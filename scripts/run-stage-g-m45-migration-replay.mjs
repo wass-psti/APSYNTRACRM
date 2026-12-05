@@ -33,10 +33,14 @@ const migrationsDir = join(root, 'supabase', 'migrations');
 const baselinePath = join(root, 'supabase', 'baselines', 'stage-g-m45-pre-m46-bootstrap.sql');
 const defaultPrivilegesFixturePath = join(root, 'supabase', 'tests', 'm45-replay', 'fixtures', defaultPrivilegesFixtureVersion + '_cp_tt_replay_public_default_acl_alignment.sql');
 const baselineManifestPath = join(root, 'supabase', 'baselines', 'stage-g-m45-pre-m46-manifest.json');
-const ledgerPath = join(root, 'supabase', 'baselines', 'production-migration-ledger-20261202.json');
+// This opt-in mode certifies the exact applied baseline before the cumulative
+// candidate. The historical replay mode remains unchanged.
+const cumulativeReplay = process.env.CP_TT_OT_CUMULATIVE_REPLAY === '1';
+const cumulativeContextPath = join(root, 'supabase', 'baselines', 'cp-tt-ot-01d4-production-baseline-20261205.json');
+const ledgerPath = cumulativeReplay ? cumulativeContextPath : join(root, 'supabase', 'baselines', 'production-migration-ledger-20261202.json');
 const migrationSourceManifestPath = join(root, 'supabase', 'migration-source-manifest.json');
-const fingerprintPath = join(root, 'supabase', 'baselines', 'production-schema-fingerprint-20261202.json');
-const objectIdentityPath = join(root, 'supabase', 'baselines', 'production-schema-object-identities-20261202.json');
+const fingerprintPath = cumulativeReplay ? cumulativeContextPath : join(root, 'supabase', 'baselines', 'production-schema-fingerprint-20261202.json');
+const objectIdentityPath = cumulativeReplay ? cumulativeContextPath : join(root, 'supabase', 'baselines', 'production-schema-object-identities-20261202.json');
 const fingerprintSqlPath = join(root, 'supabase', 'tests', 'm45-replay', 'schema-fingerprint.sql');
 const objectIdentitySqlPath = join(root, 'supabase', 'tests', 'm45-replay', 'schema-object-identities.sql');
 const objectInventorySqlPath = join(root, 'supabase', 'tests', 'm45-replay', 'schema-object-inventory.sql');
@@ -117,7 +121,11 @@ function validateSource() {
   const migrationSourceManifest = readJson(migrationSourceManifestPath);
   const production = readJson(fingerprintPath);
   const productionObjectInventory = readJson(objectIdentityPath);
-  const migrationFiles = readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
+  const allMigrationFiles = readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
+  const appliedVersions = new Set(ledger.migrations.map(entry => entry.version));
+  const migrationFiles = cumulativeReplay
+    ? allMigrationFiles.filter(file => appliedVersions.has(file.split('_')[0]))
+    : allMigrationFiles;
   const sourceMigrationEntries = [...(migrationSourceManifest.files || []), ...(migrationSourceManifest.forward_migrations || [])];
   const sourceMigrationByVersion = new Map();
   for (const entry of sourceMigrationEntries) {
@@ -125,7 +133,29 @@ function validateSource() {
     sourceMigrationByVersion.set(entry.version, entry);
   }
 
-  if (sourceMigrationEntries.length !== migrationFiles.length) fail('Migration source manifest file count differs from repository migration files.');
+  if (sourceMigrationEntries.length !== allMigrationFiles.length) fail('Migration source manifest file count differs from repository migration files.');
+  if (cumulativeReplay) {
+    // A repository-only migration is not silently substituted for an applied
+    // production version. Each excluded file must still match its manifest.
+    if (!Array.isArray(ledger.unapplied_repository_versions)
+      || !ledger.candidate || ledger.candidate.version <= ledger.latest_version
+      || appliedVersions.has(ledger.candidate.version)) fail('Invalid cumulative replay context.');
+    const excluded = allMigrationFiles.filter(file => !appliedVersions.has(file.split('_')[0]));
+    const expectedExcluded = [...ledger.unapplied_repository_versions, ledger.candidate.version].sort();
+    if (new Set(expectedExcluded).size !== expectedExcluded.length
+      || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))
+      fail('Explicit repository-only migration set changed; refresh the production baseline.');
+    for (const file of excluded) {
+      const entry = sourceMigrationByVersion.get(file.split('_')[0]);
+      const bytes = readFileSync(join(migrationsDir, file));
+      if (!entry || entry.file !== file || entry.bytes !== bytes.length || entry.sha256 !== sha256(bytes))
+        fail('Excluded migration source checksum mismatch: ' + file);
+    }
+    const candidateEntry = sourceMigrationByVersion.get(ledger.candidate.version);
+    if (!candidateEntry || candidateEntry.file !== ledger.candidate.file
+      || candidateEntry.bytes !== ledger.candidate.bytes || candidateEntry.sha256 !== ledger.candidate.sha256)
+      fail('Cumulative candidate differs from the captured source manifest.');
+  }
   if (baselineHash !== baselineManifest.publication.artifact_sha256) fail('M45 baseline checksum mismatch.');
   if (baseline.includes(Buffer.from('lmsenagan@watchdogautomation.com.ph'))) fail('M45 privacy redaction missing.');
   if (ledger.version_set_parity !== 'verified_exact') fail('Production ledger is not certified exact.');
@@ -266,13 +296,20 @@ function validateSource() {
   }
   if (production.migration_ledger.count !== ledger.production_migration_count
       || production.migration_ledger.latest !== ledger.latest_version) fail('Production fingerprint and ledger are from different states.');
-  if (!Array.isArray(productionObjectInventory.objects)
-      || productionObjectInventory.object_count !== productionObjectInventory.objects.length
-      || JSON.stringify(productionObjectInventory.schemas) !== JSON.stringify(production.fingerprint.schemas)) {
-    fail('Production object-identity baseline is incomplete or uses a different application-schema scope.');
+  if (JSON.stringify(productionObjectInventory.schemas) !== JSON.stringify(production.fingerprint.schemas))
+    fail('Production object-identity baseline uses a different application-schema scope.');
+  if (cumulativeReplay) {
+    if (!Number.isSafeInteger(productionObjectInventory.object_count) || productionObjectInventory.object_count < 1
+      || !/^[0-9a-f]{64}$/.test(productionObjectInventory.object_sha256))
+      fail('Production compact object-identity baseline is incomplete.');
+  } else {
+    if (!Array.isArray(productionObjectInventory.objects)
+      || productionObjectInventory.object_count !== productionObjectInventory.objects.length)
+      fail('Production object-identity baseline is incomplete.');
+    const expectedIdentityKeys = productionObjectInventory.objects.map((item) => item.category + '/' + item.schema + '/' + item.object_name);
+    if (new Set(expectedIdentityKeys).size !== expectedIdentityKeys.length)
+      fail('Production object-identity baseline contains duplicate identities.');
   }
-  const expectedIdentityKeys = productionObjectInventory.objects.map((item) => item.category + '/' + item.schema + '/' + item.object_name);
-  if (new Set(expectedIdentityKeys).size !== expectedIdentityKeys.length) fail('Production object-identity baseline contains duplicate identities.');
 
   const productionRoutineCatalogFixtureBytes = readFileSync(productionRoutineCatalogFixturePath);
   const productionRoutineCatalogFixtureRoutineCount = (productionRoutineCatalogFixtureBytes.toString('utf8').match(/CREATE OR REPLACE FUNCTION /g) || []).length;
@@ -340,13 +377,15 @@ function validateSource() {
     productionFingerprint: production.fingerprint,
     productionFingerprintSha256: sha256(JSON.stringify(stableJson(production.fingerprint))),
     productionObjectInventory,
+    cumulativeCandidate: cumulativeReplay ? ledger.candidate : null,
+    unappliedRepositoryVersions: cumulativeReplay ? ledger.unapplied_repository_versions : [],
     objectIdentityHash: sha256(readFileSync(objectIdentityPath)),
     objectIdentitySqlHash: sha256(readFileSync(objectIdentitySqlPath)),
     objectIdentityCount: productionObjectInventory.object_count,
   };
 }
 
-function createWorkdir() {
+function createWorkdir(source) {
   const workdir = mkdtempSync(join(tmpdir(), 'cp-tt-crm-02a8-'));
   const supabaseDir = join(workdir, 'supabase');
   const migrationDir = join(supabaseDir, 'migrations');
@@ -388,7 +427,8 @@ function createWorkdir() {
   copyFileSync(toolTraceabilityPersonnelPre03aPath, join(migrationDir, toolTraceabilityPersonnelPre03aVersion + '_cp_tt_replay_tool_traceability_personnel_pre03a.sql'));
   copyFileSync(frtMembershipCatalogDeltaPath, join(migrationDir, frtMembershipCatalogDeltaVersion + '_cp_tt_replay_frt_membership_catalog_delta.sql'));
   copyFileSync(productionRoutineCatalogFixturePath, join(migrationDir, productionRoutineCatalogFixtureVersion + '_cp_tt_replay_production_routine_catalog_delta.sql'));
-  for (const fileName of readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort()) {
+  const selectedVersions = new Set(source.migrationVersions);
+  for (const fileName of readdirSync(migrationsDir).filter(name => name.endsWith('.sql') && selectedVersions.has(name.split('_')[0])).sort()) {
     copyFileSync(join(migrationsDir, fileName), join(migrationDir, fileName));
   }
   return workdir;
@@ -459,6 +499,110 @@ function compareObjectInventories(expected, actual) {
   };
 }
 
+// Hash the same ordered JSONB identity catalog in both environments. This
+// captures names and definition hashes without exporting another large list
+// of production catalog objects into the public repository.
+function readCompactObjectDigest(container) {
+  const sql = readFileSync(objectIdentitySqlPath, 'utf8').trim().replace(/;$/, '');
+  return readPsql(container,
+    "select encode(sha256(convert_to(object_identities::text,'UTF8')),'hex') from (" + sql + ") as catalog",
+    'Verify complete ordered schema identity SHA-256');
+}
+function compareCompactObjectInventory(expected, actual, digest) {
+  const keys = actual.map(item => item.category + '/' + item.schema + '/' + item.object_name);
+  return {
+    passed: expected.object_count === actual.length && expected.object_sha256 === digest
+      && new Set(keys).size === keys.length,
+    expected_count: expected.object_count,
+    actual_count: actual.length,
+    expected_sha256: expected.object_sha256,
+    actual_sha256: digest,
+    comparison_method: 'ordered JSONB object identity SHA-256',
+  };
+}
+
+// Only the approved OT routines, the policy constraint and attendance lookup
+// index may change. All other application schema identities must stay exact.
+function applyCumulativeCandidate(workdir, container, source, baselineObjects, expectedLedger) {
+  const candidate = source.cumulativeCandidate;
+  const candidatePath = join(migrationsDir, candidate.file);
+  const data = readFileSync(candidatePath);
+  if (data.length !== candidate.bytes || sha256(data) !== candidate.sha256)
+    fail('Cumulative candidate checksum changed before replay.');
+  const stateHashQuery = `SELECT jsonb_build_object(
+    'requests',(SELECT md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY to_jsonb(t)::text),'')) FROM public.timetracker_ot_requests t),
+    'audit',(SELECT md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY to_jsonb(t)::text),'')) FROM public.timetracker_ot_audit t),
+    'attendance',(SELECT md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY to_jsonb(t)::text),'')) FROM public.module_state_entries t WHERE module_id='time-tracker')
+  )::text`;
+  const beforeState = readPsql(container, stateHashQuery, 'Hash disposable attendance and OT fixture state before candidate');
+  copyFileSync(candidatePath, join(workdir, 'supabase', 'migrations', candidate.file));
+  cli(workdir, ['migration', 'up', '--help'], 'Verify migration-up command contract');
+  cli(workdir, ['migration', 'up', '--local'], 'Replay only the registered cumulative OT migration');
+  const candidateLedger = readPsql(container,
+    "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version ~ '^[0-9]{14}$'",
+    'Verify exact baseline plus candidate migration ledger');
+  if (candidateLedger !== expectedLedger + ',' + candidate.version) fail('Cumulative forward replay ledger differs from baseline plus one version.');
+  const afterState = readPsql(container, stateHashQuery, 'Hash disposable attendance and OT fixture state after candidate');
+  if (beforeState !== afterState) fail('Forward migration changed existing attendance or overtime records.');
+  const afterObjects = readObjectInventory(container);
+  const delta = compareObjectInventories({objects: baselineObjects, object_count: baselineObjects.length}, afterObjects);
+  const identityName = key => key.split('(')[0];
+  const allowedChanged = new Set([
+    'routine/public/timetracker_ot_submit_interval',
+    'routine/public/timetracker_ot_submit_manual_interval',
+    'routine/public/timetracker_ot_submit_duration',
+    'routine/public/timetracker_ot_submit_manual_duration',
+    'routine/public/timetracker_ot_edit_request',
+    'routine/public/timetracker_ot_decide_duration',
+    'routine/public/timetracker_ot_decide_manual_duration',
+    'routine/private/tt_duration_ot_cutoff',
+    'routine/private/tt_duration_ot_worker_minutes',
+    'routine/private/tt_ot_attendance_adjust',
+    'routine/private/tt_process_auto_clockouts',
+    'routine/public/timetracker_auto_clockout_complete',
+    'routine/public/timetracker_ot_snapshot',
+    'constraint/public/timetracker_ot_requests.tt_ot_policy_shape',
+    'index/public/tt_ot_duration_record',
+  ]);
+  const expectedNew = [
+    'routine/private/tt_ot_auto_record_ledger',
+    'routine/private/tt_ot_bound_entitlements',
+    'routine/private/tt_ot_reconcile_completed_record',
+    'routine/private/tt_ot_request_completed_credit',
+    'routine/public/timetracker_ot_place_request',
+  ].sort();
+  const changed = delta.changed.map(item => identityName(item.key));
+  if (delta.missing.length || delta.duplicate_expected.length || delta.duplicate_replay.length
+    || changed.some(name => !allowedChanged.has(name))
+    || JSON.stringify(delta.extra.map(identityName).sort()) !== JSON.stringify(expectedNew))
+    fail('Unexpected cumulative schema delta: ' + JSON.stringify(delta));
+  const privileges = JSON.parse(readPsql(container, `SELECT jsonb_build_object(
+    'placement_authenticated',has_function_privilege('authenticated','public.timetracker_ot_place_request(uuid,uuid,text,integer,time)','EXECUTE'),
+    'placement_anon',has_function_privilege('anon','public.timetracker_ot_place_request(uuid,uuid,text,integer,time)','EXECUTE'),
+    'placement_service',has_function_privilege('service_role','public.timetracker_ot_place_request(uuid,uuid,text,integer,time)','EXECUTE'),
+    'private_helpers_exposed',(SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+      WHERE n.nspname='private' AND p.proname IN ('tt_ot_auto_record_ledger','tt_ot_bound_entitlements','tt_ot_reconcile_completed_record','tt_ot_request_completed_credit')
+      AND (has_function_privilege('anon',p.oid,'EXECUTE') OR has_function_privilege('authenticated',p.oid,'EXECUTE') OR has_function_privilege('service_role',p.oid,'EXECUTE'))),
+    'binding_unique',(SELECT indisunique FROM pg_index WHERE indexrelid='public.tt_ot_duration_record'::regclass),
+    'exact_contract',strpos(pg_get_functiondef('public.timetracker_ot_snapshot(uuid)'::regprocedure),'tt-ot-exact-placement-1')>0
+  )::text`, 'Verify cumulative migration RPC and attendance-binding catalog'));
+  if (!privileges.placement_authenticated || privileges.placement_anon || privileges.placement_service
+    || privileges.private_helpers_exposed !== 0 || privileges.binding_unique !== false || !privileges.exact_contract)
+    fail('Cumulative migration catalog mismatch: ' + JSON.stringify(privileges));
+  return {
+    status: 'PASS',
+    version: candidate.version,
+    sha256: candidate.sha256,
+    state_unchanged: true,
+    unapplied_repository_versions: source.unappliedRepositoryVersions,
+    catalog_delta: {added: delta.extra, changed: delta.changed, removed: delta.missing},
+    catalog_contract: privileges,
+    expected_post_migration_fingerprint: readFingerprint(container),
+    expected_post_migration_identity_sha256: readCompactObjectDigest(container),
+    expected_post_migration_object_count: afterObjects.length,
+  };
+}
+
 function compareFingerprints(expected, actual) {
   const before = new Map(expected.fingerprints.map((row) => [row.category + '/' + row.schema, row]));
   const after = new Map(actual.fingerprints.map((row) => [row.category + '/' + row.schema, row]));
@@ -494,7 +638,7 @@ let resultArtifact;
 
 try {
   source = validateSource();
-  workdir = createWorkdir();
+  workdir = createWorkdir(source);
   run('npx', ['--yes', 'supabase@' + cliVersion, '--version'], 'Verify pinned Supabase CLI', { stdio: 'pipe' });
   run('docker', ['info', '--format', '{{.ServerVersion}}'], 'Verify disposable Docker runtime', { stdio: 'pipe' });
   // Mark the stack as potentially started before invoking the CLI. A migration
@@ -520,10 +664,24 @@ try {
   writeFileSync(objectInventoryPath, JSON.stringify(actualObjects, null, 2) + '\n', 'utf8');
   const objectInventoryHash = sha256(readFileSync(objectInventoryPath));
   const comparison = compareFingerprints(source.productionFingerprint, actualFingerprint);
-  const objectInventoryComparison = compareObjectInventories(source.productionObjectInventory, actualObjects);
+  const objectInventoryComparison = cumulativeReplay
+    ? compareCompactObjectInventory(source.productionObjectInventory, actualObjects, readCompactObjectDigest(container))
+    : compareObjectInventories(source.productionObjectInventory, actualObjects);
+  let candidateEvidence = null;
+  if (cumulativeReplay) {
+    if (!comparison.passed || !objectInventoryComparison.passed) {
+      candidateEvidence = {status: 'BLOCKED', reason: 'Pre-candidate production baseline parity failed.'};
+    } else {
+      try {
+        candidateEvidence = applyCumulativeCandidate(workdir, container, source, actualObjects, expectedLedger);
+      } catch (error) {
+        candidateEvidence = {status: 'FAIL', error: String(error && (error.stack || error))};
+      }
+    }
+  }
   resultArtifact = {
     checkpoint: 'CP-TT-CRM-02A.8',
-    status: comparison.passed && objectInventoryComparison.passed ? 'PASS' : 'FAIL',
+    status: comparison.passed && objectInventoryComparison.passed && (!cumulativeReplay || candidateEvidence.status === 'PASS') ? 'PASS' : 'FAIL',
     generated_at: new Date().toISOString(),
     runtime: { supabase_cli: cliVersion, postgres: postgresVersion, project_id: projectId, migration_ledger: localLedger },
     source: {
@@ -595,6 +753,7 @@ try {
     },
     fingerprint_comparison: comparison,
     object_inventory_comparison: objectInventoryComparison,
+    ...(cumulativeReplay ? { cumulative_candidate: candidateEvidence } : {}),
     safety: {
       production_database_modified: false,
       production_rows_exported: false,
@@ -622,7 +781,13 @@ try {
       '- **Local migration ledger:** ' + expectedVersions.length + ' exact ordered versions verified (M45 + 19 disposable fixtures + replayable production migrations)',
       '- **Production schema fingerprint parity:** ' + (comparison.passed ? 'PASS' : 'FAIL'),
       '- **Production/replay object identity parity:** ' + (objectInventoryComparison.passed ? 'PASS' : 'FAIL'),
-      '- **Object identities:** ' + objectInventoryComparison.actual_count + ' replayed / ' + objectInventoryComparison.expected_count + ' production; missing ' + objectInventoryComparison.missing.length + ', extra ' + objectInventoryComparison.extra.length + ', changed definitions ' + objectInventoryComparison.changed.length,
+      '- **Object identities:** ' + objectInventoryComparison.actual_count + ' replayed / ' + objectInventoryComparison.expected_count + ' production; ' +
+        (cumulativeReplay ? 'ordered identity SHA-256 ' + (objectInventoryComparison.passed ? 'matches' : 'differs')
+          : 'missing ' + objectInventoryComparison.missing.length + ', extra ' + objectInventoryComparison.extra.length + ', changed definitions ' + objectInventoryComparison.changed.length),
+      ...(cumulativeReplay ? [
+        '- **Cumulative candidate:** ' + candidateEvidence.status,
+        '- **Unapplied repository migrations excluded:** ' + source.unappliedRepositoryVersions.join(', ')
+      ] : []),
       '- **Production database modified:** No',
       '',
       '| Schema object | Count |',
@@ -636,7 +801,8 @@ try {
     ].join('\n') + '\n');
   }
 
-  if (!comparison.passed || !objectInventoryComparison.passed) fail('Production/replay schema parity mismatch. Fingerprints: ' + JSON.stringify(comparison.differences) + '; object identities: ' + JSON.stringify({ missing: objectInventoryComparison.missing, extra: objectInventoryComparison.extra, changed: objectInventoryComparison.changed }));
+  if (!comparison.passed || !objectInventoryComparison.passed) fail('Production/replay schema parity mismatch. Fingerprints: ' + JSON.stringify(comparison.differences) + '; object identities: ' + JSON.stringify(objectInventoryComparison));
+  if (cumulativeReplay && candidateEvidence.status !== 'PASS') fail('Cumulative forward migration not certified: ' + JSON.stringify(candidateEvidence));
   console.log('\nCP_TT_CRM_02A_8_REPLAY_PASS');
   console.log('M45 baseline, 19 disposable fixtures, and ' + source.migrationCount + ' replayable production migrations (' + source.productionMigrationCount + ' production ledger versions) replayed.');
   console.log('Production and replay application-schema fingerprints and object identities match.');
