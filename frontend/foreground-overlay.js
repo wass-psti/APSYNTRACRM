@@ -27,6 +27,17 @@ function isMenuInsideViewport(menu, viewport) {
     menu.bottom <= top + viewport.height + 1;
 }
 
+function isMenuAdjacentToAnchor(anchor, menu, tolerance = 16) {
+  if (!anchor || !menu) return false;
+  const horizontalOverlap = Math.min(menu.right, anchor.right) -
+    Math.max(menu.left, anchor.left);
+  if (!Number.isFinite(horizontalOverlap) || horizontalOverlap <= 0) return false;
+  const belowGap = menu.top - anchor.bottom;
+  const aboveGap = anchor.top - menu.bottom;
+  return (belowGap >= -1 && belowGap <= tolerance) ||
+    (aboveGap >= -1 && aboveGap <= tolerance);
+}
+
 export function isForegroundPositionValid(anchor, menu, viewport = null) {
   if (!anchor || !menu) return false;
   const values = [anchor.left, anchor.right, anchor.top, anchor.bottom,
@@ -307,8 +318,12 @@ export function showForegroundPopover(menu, trigger, {
         }
       }
       const after = menu.getBoundingClientRect();
-      if (isForegroundPositionValid(anchor, after, viewport) &&
-          isMenuInsideViewport(after, viewport)) {
+      const validPosition = anchorFallback
+        ? isMenuAdjacentToAnchor(anchor, after) &&
+          isMenuInsideViewport(after, viewport)
+        : isForegroundPositionValid(anchor, after, viewport) &&
+          isMenuInsideViewport(after, viewport);
+      if (validPosition) {
         menu.classList.remove('aps-foreground-pending');
         return;
       }
