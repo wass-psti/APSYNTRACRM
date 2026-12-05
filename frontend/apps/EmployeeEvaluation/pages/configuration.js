@@ -19,7 +19,6 @@ export function showEvaluationConfiguration(container, snapshot, onSave) {
     return node;
   };
   add(container,'h2','Evaluation configuration');
-  add(container,'p','Review the active period and versioned assessment catalogs. Period edits use the existing revision-aware backend contract; the fixed source-derived criteria are used by the active versioned V3.0 evaluation save contract.');
   const period = add(container,'section','','ee-panel');
   add(period,'h2','Evaluation period');
   if (!snapshot.settings) {
@@ -58,11 +57,12 @@ export function showEvaluationConfiguration(container, snapshot, onSave) {
     const closing = field('Closes (local time)', 'datetime-local', localDate(initial.windowCloseDate));
     const grace = field('Grace period (days)', 'number', initial.gracePeriodDays);
     grace.min = '0'; grace.max = '3650'; grace.step = '1'; grace.required = true;
-    add(form,'p','Period revision '+initial.revision+'. Dates use your browser’s local time zone; saving converts them to UTC.');
+    const help=add(form,'details');add(help,'summary','Period rules');
+    add(help,'p','Dates use your browser’s local time zone. Opening and closing dates do not automatically change the window state.');
+    add(help,'p','New evaluations require Open. Existing eligible evaluations can be saved during Open or Grace Period. Closed prevents saves.');
     const actions = add(form,'div','','ee-editor-actions');
     const submit = add(actions,'button','Save evaluation period');
     submit.type = 'submit';
-    add(form,'p','New evaluations require an Open window. Eligible existing evaluations can be saved during Open or Grace Period. Closed prevents evaluation saves. Opening and closing dates and grace days are stored configuration; they do not automatically change the window state.');
     const status = add(form,'p','');
     status.setAttribute('role','status');
     form.addEventListener('submit', async event => {
@@ -86,8 +86,8 @@ export function showEvaluationConfiguration(container, snapshot, onSave) {
     });
   }
 
-  const readiness=add(container,'section','','ee-panel');readiness.dataset.eeReadiness='';
-  add(readiness,'h2','Evaluation readiness');
+  const readiness=add(container,'details','','ee-panel');readiness.dataset.eeReadiness='';
+  add(readiness,'summary','Evaluation readiness');
   const state=evaluationReadiness(snapshot);
   add(readiness,'p','Period: '+state.period+' · '+state.window);
   add(readiness,'p','Source-verified staff catalog: '+state.ready+' of '+state.active+' active employees');
@@ -99,7 +99,9 @@ export function showEvaluationConfiguration(container, snapshot, onSave) {
    detail.dataset.eeReadinessStatus=row.key;
   }
 
-  const staff = add(container,'section','','ee-panel');
+  const catalogs=add(container,'details','','ee-panel');catalogs.dataset.eeCatalogDetails='';
+  add(catalogs,'summary','Assessment criteria and scoring');
+  const staff = add(catalogs,'section','','ee-panel');
   add(staff,'h2','Comprehensive staff criteria');
   add(staff,'p','Five department-specific factors plus five universal factors. Expand a criterion to read its recovered original description. No unsupported department fallback.');
   const label = add(staff,'label','Departmental framework');
@@ -122,16 +124,16 @@ export function showEvaluationConfiguration(container, snapshot, onSave) {
   drawStaff();
 
   if(activated){
-    const quick=add(container,'section','','ee-panel');add(quick,'h2','Quick evaluation criteria');
+    const quick=add(catalogs,'section','','ee-panel');add(quick,'h2','Quick evaluation criteria');
     const list=add(quick,'ol','','ee-criteria-list');
     for(const criterion of getVersionedCriteria(version,'quick-v3',null)){const item=add(list,'li');const details=add(item,'details');add(details,'summary',criterion.title);add(details,'p',criterion.description);}
   }
-  const management = add(container,'section','','ee-panel');
+  const management = add(catalogs,'section','','ee-panel');
   add(management,'h2','GM leadership criteria');
   const leadershipList = add(management,'ol','','ee-criteria-list');
   for (const criterion of getVersionedCriteria(version,'leadership-v3',null)||[]) {const item=add(leadershipList,'li');if(criterion.description){const details=add(item,'details');add(details,'summary',criterion.title);add(details,'p',criterion.description);}else item.textContent=criterion.title;}
 
-  const method = add(container,'section','','ee-panel');
+  const method = add(catalogs,'section','','ee-panel');
   add(method,'h2','Scoring and compatibility');
   add(method,'p','Catalog version: '+(version||'Unsupported')+'. V3.0 staff evaluations average ten ratings; leadership evaluations average fifteen.'+(activated?' Quick evaluations average seven.':'')+' Ratings are whole numbers from 1 to 5 and results round to two decimal places.');
   add(method,'p','Legacy evaluations keep their original weighted scores. V3.0 evaluations use the active versioned server-side save contract, which preserves the original criteria and personnel snapshots and calculates scores on the server.');

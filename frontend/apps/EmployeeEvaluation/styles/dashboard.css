@@ -125,3 +125,10 @@ html[data-aps-monday-theme="dark"] .ee-app [data-ee-period][data-window="Closed"
 #app#app .aps-app-reference .ee-app .ee-panel h2 { color: var(--ref-ink); font-size: 17px; font-weight: 600; }
 #app#app .aps-app-reference .ee-app .ee-card:hover { border-color: var(--ref-line-strong); }
 #app#app .aps-app-reference .ee-app .ee-avatar { background: var(--ref-selected); color: var(--ref-accent); }
+
+/* Compact evaluation cards: optional metadata stays behind native disclosure. */
+.ee-app .ee-card-details{border-top:1px solid var(--ee-line);padding-top:8px;font-size:.82rem;min-width:0}
+.ee-app .ee-card-details summary{color:var(--ee-muted);padding:4px 0}
+.ee-app .ee-card-details[open] p{margin-top:6px}
+.ee-app [data-ee-configuration] details.ee-panel > summary{font-weight:600}
+.ee-app [data-ee-configuration] details.ee-panel[open] > summary{margin-bottom:8px}
