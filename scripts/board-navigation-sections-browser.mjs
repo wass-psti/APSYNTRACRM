@@ -175,7 +175,7 @@ async function run(){
     const menu=find('[data-board-id="'+boardId+'"] .board-nav-move-menu');
     menu.querySelector('summary').click();
     await tick();
-    const targetId=sectionId==='ungrouped'?'':sectionId;
+    const targetId=sectionId;
     const button=menu.querySelector('[data-board-nav-move-target="'+targetId+'"]');
     if(!button)throw Error('Missing board move target: '+sectionId);
     button.click();
