@@ -23,7 +23,7 @@ const slice=(from,to)=>app.slice(app.indexOf(from),app.indexOf(to,app.indexOf(fr
 const view=slice('function overviewBoardPreview(','function boardsPage(){');
 const card=slice('function boardCard(board,index){','function empty(');
 const boardResultsStart=app.indexOf('function dashboardBoardResults(');
-const boardResultsEnd=app.indexOf('\\nfunction ',boardResultsStart+1);
+const boardResultsEnd=app.indexOf('\nfunction ',boardResultsStart+1);
 const boardResults=app.slice(boardResultsStart,boardResultsEnd);
 const sidebarStart=app.indexOf('function sidebar(){');
 const sidebarEnd=app.indexOf('// One permission-checked application list',sidebarStart);
