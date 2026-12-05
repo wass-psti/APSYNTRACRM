@@ -24,6 +24,7 @@ test('semantic board categories resolve to canonical icons in the pinned Lucide 
   [{name:'TalkBox'},'messages-square'],
   [{name:'Order Intake'},'file-text'],
   [{name:'TradeLink'},'file-text'],
+  [{name:'Trade-Link'},'file-text'],
   [{name:'Project Tasks'},'list-checks'],
   [{name:'Unclassified workspace'},'layout-dashboard'],
   [{name:'General board',description:'Attendance and shift tracking for operations'},'clock']
