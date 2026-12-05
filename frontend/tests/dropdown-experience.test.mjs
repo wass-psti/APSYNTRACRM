@@ -71,7 +71,7 @@ test('application starts the shared dropdown experience before select, action an
   assert.ok(start<app.indexOf('startSelectExperience(document.body)'));
   assert.ok(start<app.indexOf('startActionMenuExperience(document.body)'));
   assert.ok(start<app.indexOf('startSearchExperience(document.body)'));
-  assert.match(app,/import \\{startForegroundDropdownExperience\\} from '\\.\\/dropdown-experience\\.js'/);
+  assert.ok(app.includes("import {startForegroundDropdownExperience} from './dropdown-experience.js?v=cp-crm-dropdown-02a-20261205';"));
   assert.match(experience,/new Observer\\(/);
   assert.match(experience,/observer\\.disconnect\\(\\)/);
 });
