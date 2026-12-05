@@ -180,10 +180,15 @@ function createPlacementRule(doc, menu, maxHeight) {
  * production placement is measured and written to the approved CSSOM sheet.
  */
 export function supportsForegroundPopover(doc = globalThis.document) {
-  const win = doc?.defaultView || globalThis.window;
   if (!doc?.createElement) return false;
   const probe = doc.createElement('div');
   return typeof probe?.showPopover === 'function';
+}
+
+function supportsCssAnchorPositioning(doc) {
+  const css = doc?.defaultView?.CSS;
+  return !!css?.supports?.('position-anchor', 'auto') &&
+    !!css?.supports?.('top', 'anchor(bottom)');
 }
 
 /** Open one independently managed surface without dismissing other surfaces. */
@@ -209,7 +214,9 @@ export function showForegroundPopover(menu, trigger, {
   if (!menu.id) menu.id = 'aps-foreground-' + (++surfaceSequence);
   const align = placement.endsWith('-end') ? 'end' : 'start';
   const placementRule = createPlacementRule(doc, menu, maxHeight);
-  if (!placementRule) {
+  const needsMeasuredRule = kind !== 'search' ||
+    !supportsCssAnchorPositioning(doc);
+  if (!placementRule && needsMeasuredRule) {
     if (previousId === null) menu.removeAttribute('id');
     else menu.setAttribute('id', previousId);
     return null;
