@@ -7,9 +7,9 @@ window.fixtureEvaluationReadback=()=>structuredClone(evaluations);
 const actor={id:'a',name:'Fixture Admin',workspace_id,role:'admin',active:true,department:'engineering',employee_code:'SYN-001',email:'admin@example.invalid',revision:1};
 const staff={id:'b',name:'Fixture Finance',workspace_id,role:'employee',active:true,department:'finance',dda_department_id:'FIN',employee_code:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',email:'staff@example.invalid',revision:1,supervisor_id:actor.id};
 const rows=[actor,staff];
-const generalAdministration={id:'ga',name:'Fixture General Administration',workspace_id,role:'employee',active:true,
+const generalAdministration={id:'ga',name:'Fixture General Administration',workspace_id,role:'admin',active:true,
  department:'General Administration',dda_department_id:'22697eee-835e-47be-ab93-85fcec6f5609',employee_code:'SYN-GA',
- email:'ga@example.invalid',revision:1,supervisor_id:actor.id};
+ email:'ga@example.invalid',revision:1,supervisor_id:null};
 let next=0;
 const periodSettings={workspace_id,active_period:'FY2026',evaluation_window:'Closed',window_open_date:null,window_close_date:null,grace_period_days:3,revision:1};
 const linked=new Map([['p-admin','a'],['p-staff','b']]);
