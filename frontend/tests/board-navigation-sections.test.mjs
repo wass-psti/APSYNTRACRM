@@ -26,7 +26,7 @@ test('normalization preserves current boards and removes duplicate assignments',
     version: 1,
     sections: [{
       id: sectionA, name: 'Operations', color: '#123456',
-      collapsed: false, boardIds: [boardA, boardA, 'invalid']
+      collapsed: false, boardIds: [boardA, boardA, 'invalid id']
     }],
     ungroupedOrder: [boardB, boardA]
   }, [boardA, boardB, boardC]);
@@ -117,7 +117,7 @@ test('module is local presentation state and does not introduce model training o
   const app = readFileSync('frontend/app.js', 'utf8');
   assert.match(app, /data-board-nav-scope=/);
   const shell = readFileSync('frontend/monday-inspired-ui.js', 'utf8');
-  assert.match(shell, /mountBoardNavigationSections\\(app\\)/);
+  assert.match(shell, /mountBoardNavigationSections\(app\)/);
 });
 
 test('responsive styles include touch handles, focus visibility and reduced motion', () => {
