@@ -11,7 +11,7 @@ SET LOCAL statement_timeout='90s';
 CREATE FUNCTION private.tt_ot_reconcile_completed_record(
  p_record jsonb,p_request uuid,p_minutes integer,p_mode text,p_actor uuid,
  p_now timestamptz,p_prior jsonb
-) RETURNS jsonb LANGUAGE plpgsql IMMUTABLE SECURITY INVOKER SET search_path=''
+) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=''
 AS $f$
 DECLARE
  v_in timestamptz; v_out timestamptz; v_base timestamptz; v_new timestamptz;
@@ -22,7 +22,7 @@ DECLARE
  v_fmt constant text:='YYYY-MM-DD"T"HH24:MI:SS.MS"Z"';
 BEGIN
  IF p_record IS NULL OR p_request IS NULL OR p_actor IS NULL OR p_now IS NULL
-  OR p_minutes IS NULL OR p_minutes NOT BETWEEN 1 AND 480 OR p_mode NOT IN ('grant','revoke')
+  OR p_minutes IS NULL OR p_minutes NOT BETWEEN 1 AND 480 OR p_mode IS NULL OR p_mode NOT IN ('grant','revoke')
   OR NOT COALESCE(pg_catalog.pg_input_is_valid(p_record#>>'{clockIn,timestamp}','timestamptz'),false)
   OR NOT COALESCE(pg_catalog.pg_input_is_valid(p_record#>>'{clockOut,timestamp}','timestamptz'),false) THEN
   RAISE EXCEPTION 'Invalid completed OT reconciliation inputs' USING ERRCODE='22023'; END IF;
@@ -296,5 +296,53 @@ $new$;
  EXECUTE pg_catalog.replace(d,old,replacement);
 END;
 $patch$;
+-- Project completed credited minutes once per bound request. The single
+-- request behavior retains its original actual/payable distinction.
+CREATE FUNCTION private.tt_ot_request_completed_credit(p_state jsonb,p_request public.timetracker_ot_requests)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=''
+AS $f$
+DECLARE v_original jsonb; v_count integer; v_previous bigint; v_actual bigint; v_allocated bigint;
+BEGIN
+ IF p_request.attendance_record_id IS NULL OR p_request.attendance_clock_in_at IS NULL THEN RETURN NULL; END IF;
+ v_original:=private.tt_duration_ot_completed_credit(p_state,p_request.owner_id,p_request.ot_date,
+  p_request.attendance_record_id,p_request.attendance_clock_in_at,p_request.duration_minutes,p_request.decided_at);
+ IF v_original IS NULL THEN RETURN NULL; END IF;
+ SELECT count(*),COALESCE(sum(r.duration_minutes) FILTER(
+  WHERE (COALESCE(r.interval_start_at,'-infinity'::timestamptz),r.id)<
+   (COALESCE(p_request.interval_start_at,'-infinity'::timestamptz),p_request.id)),0)
+ INTO v_count,v_previous
+ FROM public.timetracker_ot_requests r
+ WHERE r.workspace_id=p_request.workspace_id AND r.owner_id=p_request.owner_id
+  AND r.attendance_record_id=p_request.attendance_record_id
+  AND r.attendance_clock_in_at=p_request.attendance_clock_in_at
+  AND r.status='Approved' AND r.ot_policy IN ('duration-v1','manual-duration-v1');
+ IF v_count<=1 THEN RETURN v_original; END IF;
+ v_actual:=(v_original->>'actualMinutes')::bigint;
+ v_allocated:=LEAST(p_request.duration_minutes::bigint,GREATEST(0,v_actual-v_previous));
+ RETURN pg_catalog.jsonb_build_object('actualMinutes',v_allocated,'payableMinutes',v_allocated);
+END;
+$f$;
+REVOKE ALL ON FUNCTION private.tt_ot_request_completed_credit(jsonb,public.timetracker_ot_requests)
+ FROM PUBLIC,anon,authenticated,service_role;
+
+DO $snapshot$
+DECLARE d text; old text;
+BEGIN
+ d:=pg_catalog.replace(pg_catalog.pg_get_functiondef('public.timetracker_ot_snapshot(uuid)'::regprocedure),E'\r\n',E'\n');
+ old:=$old
+attendanceCredit',CASE WHEN r.ot_policy='duration-v1' AND r.status='Approved' THEN
+   private.tt_duration_ot_completed_credit(v_attendance_state,r.owner_id,r.ot_date,r.attendance_record_id,
+    r.attendance_clock_in_at,r.duration_minutes,r.decided_at) END$old$;
+ IF pg_catalog.cardinality(pg_catalog.string_to_array(d,old))<>2 THEN RAISE EXCEPTION 'OT snapshot credit anchor drift'; END IF;
+ d:=pg_catalog.replace(d,old,$new
+attendanceCredit',CASE WHEN r.ot_policy IN ('duration-v1','manual-duration-v1') AND r.status='Approved' THEN
+   private.tt_ot_request_completed_credit(v_attendance_state,r) END$new$);
+ old:=$old
+durationOtContract','tt-duration-ot-1'$old$;
+ IF pg_catalog.cardinality(pg_catalog.string_to_array(d,old))<>2 THEN RAISE EXCEPTION 'OT snapshot contract anchor drift'; END IF;
+ EXECUTE pg_catalog.replace(d,old,old||$new$,'exactPlacementOtContract','tt-ot-exact-placement-1'$new$);
+END;
+$snapshot$;
+
 NOTIFY pgrst,'reload schema';
 COMMIT;
