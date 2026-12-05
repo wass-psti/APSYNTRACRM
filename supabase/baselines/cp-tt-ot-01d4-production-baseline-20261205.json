@@ -2083,5 +2083,29 @@
   },
   "source_revision": "529b4d17e19593c4484e378530be06f152362ffd",
   "production_rows_exported": false,
-  "production_modified": false
+  "production_modified": false,
+  "ledger_only_versions": [
+    {
+      "version": "20261205093000",
+      "name": "cp_ft_stations_01_station_manager",
+      "source_sha256": "dad0e4a54c061f9827ae3e5af5ef23e5a5c6f5255ce02bd00d7b22d073f3bd1f",
+      "observed_statements": "NULL",
+      "catalog_state": "Expected FuelTrans tables and routines absent from production; executable historical SQL unavailable. Preserve ledger metadata without executing registered DDL."
+    },
+    {
+      "version": "20261205110000",
+      "name": "cp_ft_analytics_01_analytics_audit",
+      "source_sha256": "e36d4135a41a6b09a1d80f6008228a783f885642b459f6e05eff775430ef46cc",
+      "observed_statements": "NULL",
+      "catalog_state": "Expected FuelTrans tables and routines absent from production; executable historical SQL unavailable. Preserve ledger metadata without executing registered DDL."
+    }
+  ],
+  "observed_catalog_fixture": {
+    "file": "supabase/tests/m45-replay/fixtures/cp-tt-ot-01d4-observed-catalog-reconciliation.sql",
+    "bytes": 28790,
+    "sha256": "4197dd29014664895838ad215aad8e8908364875c430dd471fe0d01d8a4b3cc7",
+    "source": "Live definition hashes and existing repository Employee Evaluation candidate bodies; prior failed replay artifact 15939325662",
+    "time_tracker_crlf_routines": 17,
+    "employee_evaluation_routines": 4
+  }
 }

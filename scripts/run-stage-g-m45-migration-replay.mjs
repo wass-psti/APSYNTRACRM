@@ -134,7 +134,22 @@ function validateSource() {
   }
 
   if (sourceMigrationEntries.length !== allMigrationFiles.length) fail('Migration source manifest file count differs from repository migration files.');
+  const ledgerOnlyVersions = cumulativeReplay ? (ledger.ledger_only_versions || []).map(entry => entry.version).sort() : [];
   if (cumulativeReplay) {
+    if (JSON.stringify(ledgerOnlyVersions) !== JSON.stringify(['20261205093000','20261205110000']))
+      fail('Observed ledger-only versions require explicit reconciliation.');
+    for (const observed of ledger.ledger_only_versions) {
+      const registered = sourceMigrationByVersion.get(observed.version);
+      if (!appliedVersions.has(observed.version) || observed.observed_statements !== 'NULL'
+        || !registered || registered.name !== observed.name || registered.sha256 !== observed.source_sha256)
+        fail('Ledger-only source evidence mismatch: ' + observed.version);
+    }
+    const fixture = ledger.observed_catalog_fixture;
+    if (!fixture || fixture.file !== 'supabase/tests/m45-replay/fixtures/cp-tt-ot-01d4-observed-catalog-reconciliation.sql')
+      fail('Observed catalog fixture missing.');
+    const bytes = readFileSync(join(root, fixture.file));
+    if (bytes.length !== fixture.bytes || sha256(bytes) !== fixture.sha256)
+      fail('Observed catalog fixture checksum mismatch.');
     // A repository-only migration is not silently substituted for an applied
     // production version. Each excluded file must still match its manifest.
     if (!Array.isArray(ledger.unapplied_repository_versions)
@@ -319,7 +334,9 @@ function validateSource() {
     baselineHash,
     baselineBytes: baseline.length,
     baselineLines: baseline.toString('utf8').split('\n').length,
-    migrationCount: migrationFiles.length,
+    migrationCount: migrationFiles.length - ledgerOnlyVersions.length,
+    ledgerOnlyVersions,
+    observedCatalogFixture: cumulativeReplay ? ledger.observed_catalog_fixture : null,
     productionMigrationCount: ledger.production_migration_count,
     appliedOnlyArchiveCount: appliedOnlyEntries.length,
     excludedAppliedOnlyVersions,
@@ -427,7 +444,7 @@ function createWorkdir(source) {
   copyFileSync(toolTraceabilityPersonnelPre03aPath, join(migrationDir, toolTraceabilityPersonnelPre03aVersion + '_cp_tt_replay_tool_traceability_personnel_pre03a.sql'));
   copyFileSync(frtMembershipCatalogDeltaPath, join(migrationDir, frtMembershipCatalogDeltaVersion + '_cp_tt_replay_frt_membership_catalog_delta.sql'));
   copyFileSync(productionRoutineCatalogFixturePath, join(migrationDir, productionRoutineCatalogFixtureVersion + '_cp_tt_replay_production_routine_catalog_delta.sql'));
-  const selectedVersions = new Set(source.migrationVersions);
+  const selectedVersions = new Set(source.migrationVersions.filter(version => !source.ledgerOnlyVersions.includes(version)));
   for (const fileName of readdirSync(migrationsDir).filter(name => name.endsWith('.sql') && selectedVersions.has(name.split('_')[0])).sort()) {
     copyFileSync(join(migrationsDir, fileName), join(migrationDir, fileName));
   }
@@ -650,13 +667,20 @@ try {
   const localLedger = readPsql(container,
     "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version ~ '^[0-9]{14}$'",
     'Verify complete replay migration ledger');
-  const expectedVersions = [baselineVersion, defaultPrivilegesFixtureVersion, preconditionFixtureVersion, fixtureVersion, frtFixtureVersion, frtAclFixtureVersion, boardConfigFixtureVersion, ot01FixtureVersion, gps03FixtureVersion, live01FixtureVersion, boardFixtureVersion, historicalAuthFixtureVersion, boardTimestampFixtureVersion, mrhBoardFixtureVersion, dbCpu12FixtureVersion, nativeBoardFixtureVersion, tl03SharedHelperResetVersion, toolTraceabilityPersonnelPre03aVersion, frtMembershipCatalogDeltaVersion, productionRoutineCatalogFixtureVersion, ...source.migrationVersions].sort();
+  const expectedVersions = [baselineVersion, defaultPrivilegesFixtureVersion, preconditionFixtureVersion, fixtureVersion, frtFixtureVersion, frtAclFixtureVersion, boardConfigFixtureVersion, ot01FixtureVersion, gps03FixtureVersion, live01FixtureVersion, boardFixtureVersion, historicalAuthFixtureVersion, boardTimestampFixtureVersion, mrhBoardFixtureVersion, dbCpu12FixtureVersion, nativeBoardFixtureVersion, tl03SharedHelperResetVersion, toolTraceabilityPersonnelPre03aVersion, frtMembershipCatalogDeltaVersion, productionRoutineCatalogFixtureVersion, ...source.migrationVersions.filter(version => !source.ledgerOnlyVersions.includes(version))].sort();
   const expectedLedger = expectedVersions.join(',');
   if (localLedger !== expectedLedger) fail('Complete local migration ledger mismatch. Expected ' + expectedVersions.length + ' ordered versions, got ' + (localLedger ? localLedger.split(',').length : 0) + '.');
 
   const postgresVersion = readPsql(container, "select current_setting('server_version')", 'Verify PostgreSQL version');
   if (!postgresVersion.startsWith('17.')) fail('Replay runtime is not PostgreSQL 17: ' + postgresVersion);
 
+  if (cumulativeReplay) {
+    // These are observed catalog differences, not invented production migration
+    // statements. Reconstruct them only on the isolated historical replay.
+    const fixture = readFileSync(join(root, source.observedCatalogFixture.file));
+    run('docker', ['exec', '-i', container, 'psql', '-X', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1'],
+      'Reconcile observed live catalog definitions in disposable replay', { stdio: 'pipe', input: fixture });
+  }
   const actualFingerprint = readFingerprint(container);
   const actualObjects = readObjectInventory(container);
   const objectInventoryPath = join(root, 'artifacts', 'cp-tt-crm-02a8-replay-objects.json');
@@ -736,6 +760,8 @@ try {
       replayable_production_migration_count: source.migrationCount,
       production_applied_only_archive_count: source.appliedOnlyArchiveCount,
       production_applied_only_versions_not_replayed: source.excludedAppliedOnlyVersions,
+      production_ledger_only_versions_not_replayed: source.ledgerOnlyVersions,
+      observed_catalog_fixture: source.observedCatalogFixture,
       migration_source_manifest_sha256: source.migrationSourceManifestHash,
       first_production_migration: source.firstVersion,
       latest_production_migration: source.latestVersion,
@@ -778,6 +804,7 @@ try {
       '- **M45 baseline SHA-256:** ' + source.baselineHash,
       '- **Production migrations replayed:** ' + source.migrationCount + ' replayable SQL files (' + source.productionMigrationCount + ' production ledger versions)',
       '- **Applied-only reconciliation:** ' + source.appliedOnlyArchiveCount + ' archives verified; unreplayed duplicate versions: ' + (source.excludedAppliedOnlyVersions.join(', ') || 'none'),
+      '- **Recorded ledger-only versions (no executable SQL evidence):** ' + (source.ledgerOnlyVersions.join(', ') || 'none'),
       '- **Local migration ledger:** ' + expectedVersions.length + ' exact ordered versions verified (M45 + 19 disposable fixtures + replayable production migrations)',
       '- **Production schema fingerprint parity:** ' + (comparison.passed ? 'PASS' : 'FAIL'),
       '- **Production/replay object identity parity:** ' + (objectInventoryComparison.passed ? 'PASS' : 'FAIL'),
