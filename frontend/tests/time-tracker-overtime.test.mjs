@@ -903,6 +903,14 @@ test('historical exact placement exposes only the signed existing edit capabilit
  assert.doesNotMatch(renderTimeTrackerOvertime({requests:[request],access:{...access,exactPlacementOtContractActive:false},now}),/data-action="tt-ot-place-request"/);
  assert.match(renderTimeTrackerOvertime({requests:[request],access,now,modalOpen:'place',form:{requestId:request.id,placementTime:'10:00 PM'}}),/id="tt-ot-place-form"/);
 });
+test('application wires historical placement through the signed native client and refreshes the request',()=>{
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ assert.match(app,/case 'tt-ot-place-request'/);
+ assert.match(app,/canPlaceHistoricalOvertime\(request,state\.ttAttendance\.access\)/);
+ assert.match(app,/if\(event\.target\.id==='tt-ot-place-form'\)/);
+ assert.match(app,/timeTracker\.placeOvertimeRequest\(state\.boardId,requestId,placementTime\)/);
+ assert.match(app,/await loadTimeTracker\(\);toast\('Actual overtime interval recorded\.'\)/);
+});
 test('signed historical placement checks exact RPC and receipt',async()=>{
  const id='50000000-0000-4000-8000-000000000051',date='2026-11-01';
  const request={id,ownerId:'cloud:'+admin,name:'Employee',date,status:'Submitted',otPolicy:'duration-v1',durationMinutes:425,canEditRequest:true};
