@@ -9,6 +9,7 @@ import {showPersonnelEditor} from './personnel-editor.js';
 import {showEmployeeEditor} from './employee-editor.js';
 import {employeeWriteMessage} from '../domain/employee-profile.js';
 import {showEvaluationConfiguration} from './configuration.js';
+import {staffCatalogStatus} from '../domain/readiness.js';
 import {describeStoredEvaluation} from '../domain/historical-scoring.js';
 import {readPeriodSettings} from '../domain/period-settings.js';
 import {showEvaluationEditor} from './evaluation-editor.js';
@@ -446,6 +447,10 @@ export function mountEmployeeEvaluation(container,repository,{loadAvatarReferenc
     if(latest){score.dataset.rated='true';score.dataset.classification=latest.score.label;}
     if(frameworkKey==='leadership-v3'){score.setAttribute('aria-label','Leadership Score');add(score,'span','Leadership Score');}
     if(frameworkKey==='leadership-v3')add(name,'p',visibleTeam(snapshot,employee.id).length+' team members');
+    if(staffCatalogStatus(employee,snapshot.settings).key==='excluded'){
+      const policy=add(card,'p','Staff Evaluation excluded by approved policy. Quick and Leadership remain available under existing evaluation eligibility.','ee-policy-note');
+      policy.dataset.eeStaffPolicy='excluded';
+    }
     const actions=evaluationPeriodActions(snapshot,employee,frameworkKey);
     if(actions.canCreate&&typeof repository.saveEvaluationV3==='function'){
       if(activeCatalogVersion(snapshot.settings)===NEXT_CATALOG_VERSION){
