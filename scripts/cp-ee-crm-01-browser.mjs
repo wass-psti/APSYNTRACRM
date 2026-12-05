@@ -265,7 +265,7 @@ try{
  await page.getByRole('button',{name:'Configuration'}).click();
  assert.match(await page.locator('[data-ee-configuration]').textContent(),/No evaluation settings record exists/);
  assert.match(await page.locator('[data-ee-readiness]').textContent(),/Missing recorded department:/);
- assert.match(await page.locator('[data-ee-readiness]').textContent(),/Source-verified staff catalog:/);
+ assert.match(await page.locator('[data-ee-readiness]').textContent(),/Source-verified Staff catalogs:/);
  assert.equal(await page.getByRole('button',{name:'Save evaluation period'}).count(),0);
  assert.equal(await page.locator('[data-ee-configuration] .ee-criteria-list').first().locator('li').count(),10);
  assert.equal(await page.locator('[data-ee-configuration] .ee-criteria-list').last().locator('li').count(),15);
