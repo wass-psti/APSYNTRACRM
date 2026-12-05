@@ -120,7 +120,7 @@ test('shared SVGs remain decorative with existing keyboard, action, and overlay 
  assert.match(js,/trigger\.setAttribute\('aria-expanded',String\(details\.open\)\)/);
  assert.match(js,/menu\.addEventListener\('keydown',keyboard\.keydown/);
  assert.match(js,/showForegroundPopover\(menu,trigger,\{/);
- assert.match(overlay,/calculateMenuPlacement\(anchor,\s*menu,\s*viewport\)/);
+ assert.match(overlay,/calculateMenuPlacement\(anchor,\s*menu,\s*viewport,/);
  assert.match(overlay,/sheet\.deleteRule\(index\)/);
  assert.match(js,/item\.prepend\(glyph\)/);
  assert.doesNotMatch(js,/\.innerHTML\s*=|setAttribute\('style'|\.style\s*\.|eval\(/);
