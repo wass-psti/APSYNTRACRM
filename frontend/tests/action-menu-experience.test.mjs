@@ -22,7 +22,8 @@ test('global enhancement targets real action menus, not generic disclosure contr
  ]);
  assert.equal(ACTION_MENU_MAX_ITEMS,32);
  for(const name of ACTION_MENU_SELECTORS)
-  assert.match(app,new RegExp(name.slice(1)));
+  assert.ok(source.includes(name),name);
+ assert.match(app,/startActionMenuExperience\(document\.body\)/);
  assert.match(source,/querySelectorAll\?\.\(ACTION_MENU_SELECTORS\.join\(','\)\)/);
  assert.match(source,/\.frt-ref-more-menu/);
  assert.doesNotMatch(ACTION_MENU_SELECTORS.join(' '),/board-bulk-probe-details|tt-log-detail|board-column-menu/);
