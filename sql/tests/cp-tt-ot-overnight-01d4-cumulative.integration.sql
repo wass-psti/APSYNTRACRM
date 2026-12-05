@@ -74,7 +74,7 @@ DECLARE
  today date:=(clock_timestamp() AT TIME ZONE 'Asia/Manila')::date;
  d date:=today-10; rec uuid; a uuid; b uuid; c uuid;
  started timestamptz; base timestamptz; receipt jsonb; state jsonb; logrow jsonb;
- decision_at timestamptz; rev bigint; now_at timestamptz;
+ decision_at timestamptz; rev bigint; now_at timestamptz; snapshot jsonb; credit_sum bigint;
 BEGIN
  IF has_function_privilege('anon','public.timetracker_ot_place_request(uuid,uuid,text,integer,time)','EXECUTE')
   OR NOT has_function_privilege('authenticated','public.timetracker_ot_place_request(uuid,uuid,text,integer,time)','EXECUTE')
@@ -132,6 +132,30 @@ BEGIN
  IF private.tt_attendance_credited_ms(started,(logrow#>>'{clockOut,timestamp}')::timestamptz)<>1355::bigint*60000
  THEN RAISE EXCEPTION 'Actual signed-scope cumulative completed adjustment failed: %',logrow; END IF;
 
+ -- Verify the signed projection and a completed-log duration correction.
+ snapshot:=public.timetracker_ot_snapshot(board);
+ SELECT sum((r#>>'{attendanceCredit,payableMinutes}')::bigint) INTO credit_sum
+ FROM jsonb_array_elements(snapshot->'rows') r WHERE r->>'id' IN (a::text,b::text);
+ IF credit_sum IS DISTINCT FROM 815::bigint THEN
+  RAISE EXCEPTION 'Cumulative signed snapshot credit mismatch: %',credit_sum; END IF;
+ receipt:=public.timetracker_ot_edit_request(board,b,'Approved',424,'One-minute historical duration correction');
+ IF (receipt->>'durationMinutes')::integer IS DISTINCT FROM 424 OR NOT EXISTS(
+  SELECT 1 FROM public.timetracker_ot_requests WHERE id=b AND interval_end_at-interval_start_at=interval '424 minutes')
+ THEN RAISE EXCEPTION 'Approved duration correction lost interval'; END IF;
+ SELECT value::jsonb INTO state FROM public.module_state_entries WHERE workspace_id=ws
+  AND module_id='time-tracker' AND state_key='timetracker.attendance.v1' AND scope='shared' AND owner_key='*';
+ SELECT r INTO logrow FROM jsonb_array_elements(state->'records') r WHERE r->>'id'=rec::text;
+ IF private.tt_attendance_credited_ms(started,(logrow#>>'{clockOut,timestamp}')::timestamptz) IS DISTINCT FROM 1354::bigint*60000
+  OR (logrow#>>ARRAY['overtimeAdjustments',a::text,'minutes'])::integer IS DISTINCT FROM 390
+  OR (logrow#>>ARRAY['overtimeAdjustments',b::text,'minutes'])::integer IS DISTINCT FROM 424
+ THEN RAISE EXCEPTION 'Approved edit changed another request contribution'; END IF;
+ receipt:=public.timetracker_ot_edit_request(board,b,'Approved',425,'Restore original exact duration');
+ SELECT value::jsonb INTO state FROM public.module_state_entries WHERE workspace_id=ws
+  AND module_id='time-tracker' AND state_key='timetracker.attendance.v1' AND scope='shared' AND owner_key='*';
+ SELECT r INTO logrow FROM jsonb_array_elements(state->'records') r WHERE r->>'id'=rec::text;
+ IF private.tt_attendance_credited_ms(started,(logrow#>>'{clockOut,timestamp}')::timestamptz) IS DISTINCT FROM 1355::bigint*60000
+ THEN RAISE EXCEPTION 'Approved edit did not restore cumulative credit'; END IF;
+ RAISE NOTICE 'PASS: signed cumulative credit projection and approved exact-minute correction';
  SELECT decided_at INTO decision_at FROM public.timetracker_ot_requests WHERE id=a;
  receipt:=public.timetracker_ot_edit_decision(board,a,'Approved',decision_at,'Rejected');
  IF receipt->>'status'<>'Rejected' THEN RAISE EXCEPTION 'Reversal decision failed'; END IF;
@@ -188,6 +212,8 @@ DECLARE
  today date:=(clock_timestamp() AT TIME ZONE 'Asia/Manila')::date;
  started timestamptz; base timestamptz; cutoff timestamptz;
  rec uuid; rev bigint; result jsonb; req record; queue jsonb; snapshot jsonb;
+ worker_def text; worker_anchor constant text:='v_now timestamptz:=clock_timestamp();';
+ state jsonb; logrow jsonb; credit_sum bigint;
 BEGIN
  PERFORM set_config('request.jwt.claim.sub',admin::text,true);
  PERFORM set_config('request.jwt.claim.session_id',admin_session::text,true);
@@ -223,6 +249,34 @@ BEGIN
  IF snapshot->>'exactPlacementOtContract' IS DISTINCT FROM 'tt-ot-exact-placement-1'
  THEN RAISE EXCEPTION 'Exact placement contract not advertised'; END IF;
  RAISE NOTICE 'PASS: actual scheduler uses cumulative 482-minute approval on one active attendance record';
+
+ -- Deterministically advance only the existing worker evaluation clock in
+ -- this rollback-only fixture, as in cp-tt-auto-clockout-02-disposable-acceptance.
+ -- No production clock, source file, or persisted function is changed.
+ worker_def:=pg_catalog.pg_get_functiondef('private.tt_process_auto_clockouts()'::regprocedure);
+ IF cardinality(string_to_array(worker_def,worker_anchor))<>2 THEN
+  RAISE EXCEPTION 'Disposable worker clock anchor drift'; END IF;
+ PERFORM set_config('apsyntra.test_auto_clockout_now',(cutoff+interval '1 minute')::text,true);
+ EXECUTE replace(worker_def,worker_anchor,
+  'v_now timestamptz:=current_setting(''apsyntra.test_auto_clockout_now'')::timestamptz;');
+ result:=private.tt_process_auto_clockouts();
+ IF result->>'failed' IS DISTINCT FROM '0' THEN RAISE EXCEPTION 'Cumulative closure worker failed: %',result; END IF;
+ SELECT to_jsonb(s) INTO queue FROM private.tt_auto_clockout_sessions s WHERE s.board_id=board AND s.record_id=rec;
+ SELECT value::jsonb INTO state FROM public.module_state_entries WHERE workspace_id=ws AND module_id='time-tracker'
+  AND state_key='timetracker.attendance.v1' AND scope='shared' AND owner_key='*';
+ SELECT r INTO logrow FROM jsonb_array_elements(state->'records') r WHERE r->>'id'=rec::text;
+ IF queue->>'status' IS DISTINCT FROM 'COMPLETED'
+  OR (logrow#>>'{clockOut,timestamp}')::timestamptz IS DISTINCT FROM cutoff
+  OR logrow#>>'{clockOut,reason}' IS DISTINCT FROM 'approved_overtime_ended'
+  OR (SELECT count(*) FROM jsonb_each(logrow->'overtimeAdjustments'))<>2
+  OR private.tt_attendance_credited_ms(started,cutoff) IS DISTINCT FROM 1022::bigint*60000
+ THEN RAISE EXCEPTION 'Actual cumulative closure or adjustment ledger mismatch: %',queue; END IF;
+ snapshot:=public.timetracker_ot_snapshot(board);
+ SELECT sum((r#>>'{attendanceCredit,payableMinutes}')::bigint) INTO credit_sum
+ FROM jsonb_array_elements(snapshot->'rows') r
+ WHERE r->>'attendanceRecordId'=rec::text AND r->>'status'='Approved';
+ IF credit_sum IS DISTINCT FROM 482::bigint THEN RAISE EXCEPTION 'Closed cumulative payable credit mismatch: %',credit_sum; END IF;
+ RAISE NOTICE 'PASS: actual worker closure, two attributable adjustments, and signed payable credit under deterministic disposable evaluation clock';
 END;
 $worker$;
 ROLLBACK;
