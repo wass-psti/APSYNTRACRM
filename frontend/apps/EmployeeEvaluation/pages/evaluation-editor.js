@@ -1,5 +1,4 @@
 import {staffCatalogStatus} from '../domain/readiness.js';
-import {staffCatalogStatus} from '../domain/readiness.js';
 import {organizationLabel} from '../domain/organization.js';
 import {activeCatalogVersion,NEXT_CATALOG_VERSION,frameworksForVersion,getVersionedCriteria,frameworkLabel} from '../domain/versioned-criteria-candidate.js';
 import {calculateScore,classifyScore} from '../domain/scoring.js';
