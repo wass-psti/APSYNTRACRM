@@ -56,7 +56,9 @@ test('TradeLink document menus use manual popovers and registered trigger delega
   assert.match(experience,/\[data-aps-popover-target\]/);
   assert.match(experience,/event\.preventDefault\(\)/);
   assert.match(experience,/showForegroundPopover\(menu, trigger/);
-  assert.match(experience,/allowAnchorFallback: true/);
+  assert.match(experience,/const allowAnchorFallback = menu\.matches\?\.\(/);
+  assert.match(experience,/'\[data-tradelink-action-menu\]\.tl-ref-actions-menu'/);
+  assert.match(experience,/allowAnchorFallback,/);
   assert.match(overlay,/registerOpenDropdown\(trigger, menu, dismiss\)/);
   assert.match(overlay,/isMenuInsideViewport\(after, viewport\)/);
   assert.doesNotMatch(experience,/menu\.showPopover/);
