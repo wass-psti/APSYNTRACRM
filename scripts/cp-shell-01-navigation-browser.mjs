@@ -15,7 +15,7 @@ import {chromium} from 'playwright';
 const repo=fileURLToPath(new URL('..',import.meta.url));
 const shots=process.env.CP_SHELL_SHOTS||'';
 const types={'.js':'text/javascript','.css':'text/css','.webp':'image/webp','.html':'text/html'};
-const apps=[['#/time-tracker','TimeTracker'],['#/fund-tracker','Fund Tracker'],['#/fueltrack','FuelTrack+'],['#/tradelink','TradeLink'],['#/task-traceability','Task Traceability']];
+const apps=[['#/time-tracker','TimeTracker'],['#/fund-tracker','Fund Tracker'],['#/fueltrack','FuelTrack+'],['#/tradelink','TradeLink'],['#/task-traceability','WorkTracer Portal']];
 const link=(href,label,app)=>'<a class="nav-link" href="'+href+'" title="'+label+'" aria-label="'+label+'"'+(app?' data-global-search-application="true"':'')+'><span class="nav-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="8"/></svg></span><span class="nav-label">'+label+'</span></a>';
 // CP-SHELL-04: the app order is shared by the workspace and only admins may change it.
 // The host renders the saved order into data-app-order and the admin flag into
@@ -26,7 +26,7 @@ const sidebar=({editable=true,order=[]}={})=>`<aside class="sidebar aps-sidebar"
  <div class="sidebar-nav-scroll" id="sidebar-navigation-content">
   <div class="side-section sidebar-nav-section">Workspace</div>
   <nav class="nav-list" aria-label="Primary">${link('#/overview','Overview')}${link('#/boards','Boards')}
-   <div class="side-section sidebar-nav-section">WorkTracer Portal</div>${apps.map(([h,l])=>link(h,l,true)).join('')}
+   <div class="side-section sidebar-nav-section">Application</div>${apps.map(([h,l])=>link(h,l,true)).join('')}
    <div class="side-section sidebar-nav-section">Account</div>${link('#/settings','Settings')}</nav>
   <div class="side-section sidebar-recent-heading">Boards <span class="sidebar-recent-count">2</span></div>
   <nav class="nav-list sidebar-recent-list" aria-label="Boards"><a class="nav-link sidebar-recent-link" href="#/boards/1"><span class="nav-label">Fuel requests 2026</span></a><a class="nav-link sidebar-recent-link" href="#/boards/2"><span class="nav-label">Vendor onboarding</span></a></nav>
