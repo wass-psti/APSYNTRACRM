@@ -29,6 +29,7 @@ import {createOrderIntakeReadState,filterOrderIntakeRows} from './order-intake-r
 import {renderOrderIntake} from './order-intake-ui.js';
 import {oiIcon,oiSubmitIcon} from './order-intake-icons.js';
 import {applySearchVisibility} from './interaction-search.js';
+import {startForegroundDropdownExperience} from './dropdown-experience.js';
 import {createFrameCoalescer} from './frame-coalescer.js';
 import {mountBoardHorizontalRail} from './board/presentation/horizontal-rail.js';
 import {AuthClient,ApiError} from './session.js';
@@ -15376,17 +15377,10 @@ document.addEventListener('keydown',event=>{
  if(event.key==='Escape'&&pendingBoardContent)
   setTimeout(()=>flushVisibleBoardContent(),0);
 });
-document.addEventListener('click',event=>{
- const active=event.target.closest?.('.board-card-actions')||null;
- closeBoardCardMenus(active);
- for(const menu of root.querySelectorAll('.board-group-actions[open]'))
-  if(!event.target.closest?.('.board-group-actions')?.isSameNode(menu))menu.open=false;
-});
 root.addEventListener('toggle',event=>{
  if(!event.target.matches?.('.board-card-actions'))return;
  const card=event.target.closest('.board-card');
  if(card)card.classList.toggle('board-card-menu-open',event.target.open);
- if(event.target.open)closeBoardCardMenus(event.target);
 },true);
 // Load Board-only menu behavior on demand, not in the anonymous startup graph.
 let boardToolbarPopoverPromise=null;
@@ -16993,6 +16987,7 @@ async function boot(){
   }
  }
 }
+startForegroundDropdownExperience(document.body);
 startSelectExperience(document.body);
 startActionMenuExperience(document.body);
 startSearchExperience(document.body);
