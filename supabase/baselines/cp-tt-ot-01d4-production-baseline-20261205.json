@@ -2075,9 +2075,9 @@
     "20261204140000"
   ],
   "candidate": {
-    "version": "20261205150444",
+    "version": "20261205153336",
     "name": "cp_tt_ot_cumulative_exact_minutes",
-    "file": "20261205150444_cp_tt_ot_cumulative_exact_minutes.sql",
+    "file": "20261205153336_cp_tt_ot_cumulative_exact_minutes.sql",
     "bytes": 41079,
     "sha256": "3a100d5b09526ca8101339e7306ce44ffe7ee21ba4b3c7db67dcfebaaad57d44"
   },
@@ -2107,5 +2107,25 @@
     "source": "Live definition hashes and existing repository Employee Evaluation candidate bodies; prior failed replay artifact 15939325662",
     "time_tracker_crlf_routines": 17,
     "employee_evaluation_routines": 4
+  },
+  "activation_evidence": {
+    "original_certification_version": "20261205150444",
+    "production_assigned_version": "20261205153336",
+    "source_sha256": "3a100d5b09526ca8101339e7306ce44ffe7ee21ba4b3c7db67dcfebaaad57d44",
+    "source_bytes": 41079,
+    "production_statement_count": 1,
+    "certified_pre_activation_object_count": 6222,
+    "post_activation_object_count": 6227,
+    "post_activation_identity_sha256": "4db9c9898cde9a85cc761293409f6ae31f2a09223a1513fa08a890df82370c43",
+    "production_migration_count": 403,
+    "pre_activation_overtime_count": 83,
+    "post_activation_overtime_count": 83,
+    "pre_activation_audit_count": 187,
+    "post_activation_audit_count": 187,
+    "certified_candidate_revision": "f79d521f0f816ff0d446871d6daccb4f09efd930",
+    "merged_revision": "243fde7db19bf9a7cb847591fa77c2b241235208",
+    "ci_run": 47536384750,
+    "artifact": 15940025165,
+    "activation": "Single exact-source migration applied through management API; timestamp assigned by server. No replay or second production execution."
   }
 }

@@ -18,3 +18,11 @@ Read-only catalog snapshot: 402 versions, latest 20261205110000, 6222 catalog ob
 
 ## Release gate
 Production baseline + registered candidate replay and exact revision CI must pass before merge and activation. No real attendance/OT rows, role assignments, or credentials have been changed by this checkpoint. Production activation, hosted fingerprints and actual-account acceptance remain pending.
+
+## 01D.4.2 controlled production activation
+
+- PR #1082 merged at 243fde7db19bf9a7cb847591fa77c2b241235208; exact reconciled candidate f79d521 passed all 54 workflows and full replay 47536384750 (artifact 15940025165).
+- The pre-activation live schema matched all 6,222 baseline identities. The production management API applied the exact certified 41,079-byte SQL (SHA-256 3a100d5b09526ca8101339e7306ce44ffe7ee21ba4b3c7db67dcfebaaad57d44) once and recorded it at 20261205153336. The earlier candidate timestamp 20261205150444 was used only for disposable certification. This metadata-only rename records the actual version, preserving the Git blob and SQL bytes; do not reapply.
+- Live catalog: 403 recorded versions, 6,227 identities, SHA-256 4db9c9898cde9a85cc761293409f6ae31f2a09223a1513fa08a890df82370c43, matching the certified post-migration catalog. Existing OT and audit counts unchanged (83 and 187).
+- Historical production ledger-only FuelTrans sources and three registered but unapplied unrelated migrations remain unchanged. Exact historical statements for the two FuelTrans ledger-only entries remain unavailable; no claim that their DDL was applied.
+- Hosted frontend and actual-account acceptance are tracked separately; the backend activation does not itself certify those gates.
