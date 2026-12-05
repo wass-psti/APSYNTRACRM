@@ -121,13 +121,15 @@ test('all dropdown integrations share one canonical ES module identity',()=>{
     readFileSync('index.html','utf8')
   ];
   for(const source of sources){
-    const imports=[...source.matchAll(/(?:dropdown-manager|foreground-overlay|dropdown-experience|select-experience|action-menu-experience|search-experience|toolbar-popovers|teams-controller|tradelink-application|tradelink-draft-workspace)\.js\?v=([^'"\s]+)/g)];
+    const imports=[...source.matchAll(/(?:dropdown-manager|foreground-overlay|dropdown-experience|select-experience|action-menu-experience|search-experience|toolbar-popovers|teams-controller|shell-navigation|monday-inspired-ui|tradelink-application|tradelink-draft-workspace)\.js\?v=([^'"\s]+)/g)];
     for(const match of imports){
       assert.ok(match[1].includes(canonical),
         'dropdown module import must include the canonical cache identity: '+match[0]);
     }
   }
   assert.match(overlay,/dropdown-manager\.js\?v=cp-crm-dropdown-02a2-20261205/);
+  assert.ok(readFileSync('index.html','utf8').includes(canonical),
+    'HTML entrypoint and stylesheet cache keys must use the canonical release identity');
   assert.match(experience,/foreground-overlay\.js\?v=cp-crm-dropdown-02a2-20261205/);
 });
 
