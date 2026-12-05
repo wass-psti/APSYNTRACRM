@@ -221,7 +221,7 @@ async function run(){
     '[data-board-id="44444444-4444-4444-8444-444444444444"]');
    if(find('[data-section-id="'+operationsId+'"].board-nav-group').querySelectorAll('.board-nav-item-row').length!==2)
     throw Error('Desktop pointer drag into section failed');
-   await moveBoard('33333333-3333-4333-8333-333333333333','');
+   await moveBoard('33333333-3333-4333-8333-333333333333','ungrouped');
    await renameSection(operationsId,'Operations Team');
    let section=find('[data-section-id="'+operationsId+'"].board-nav-group');
    if(section.querySelector('.board-nav-section-name').textContent!=='Operations Team')

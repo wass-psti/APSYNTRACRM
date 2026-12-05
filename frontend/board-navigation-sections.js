@@ -902,7 +902,7 @@ export function mountBoardNavigationSections(host, {store = new BoardNavigationP
     const options = menu.querySelector('[data-board-nav-move-options]');
     if (!boardId || !options) return;
     options.replaceChildren();
-    const targets = [{id: '', name: 'Ungrouped'}].concat(
+    const targets = [{id: 'ungrouped', name: 'Ungrouped'}].concat(
       model.sections.map(section => ({id: section.id, name: section.name}))
     );
     for (const target of targets) {
@@ -911,7 +911,7 @@ export function mountBoardNavigationSections(host, {store = new BoardNavigationP
       button.dataset.boardNavMoveTarget = target.id;
       button.dataset.boardId = boardId;
       button.textContent = target.name;
-      if (boardNavigationGroupFor(model, boardId) === (target.id || null)) button.disabled = true;
+      if (boardNavigationGroupFor(model, boardId) === (target.id === 'ungrouped' ? null : target.id)) button.disabled = true;
       options.append(button);
     }
   }
@@ -920,7 +920,7 @@ export function mountBoardNavigationSections(host, {store = new BoardNavigationP
     const target = event.target.closest?.('[data-board-nav-move-target]');
     if (!target || !activeNav?.contains(target)) return;
     const boardId = target.dataset.boardId;
-    const sectionId = target.dataset.boardNavMoveTarget || null;
+    const sectionId = target.dataset.boardNavMoveTarget === 'ungrouped' ? null : target.dataset.boardNavMoveTarget;
     model = moveBoardToSection(model, boardId, sectionId);
     if (sectionId) model = setBoardSectionCollapsed(model, sectionId, false);
     render('Board moved to ' + (sectionId ?
