@@ -4,6 +4,14 @@ on:
     paths:
       - 'frontend/board/services/preferences-idb.js'
       - 'frontend/app.js'
+      - 'frontend/board-navigation-sections.js'
+      - 'frontend/board-navigation-sections.css'
+      - 'frontend/tests/board-navigation-sections.test.mjs'
+      - 'frontend/tests/fixtures/board-navigation-sections.html'
+      - 'scripts/board-navigation-sections-browser.mjs'
+      - 'scripts/priority5-style-manifest.mjs'
+      - 'frontend/apsyntra-styles.bundle.css'
+      - 'index.html'
       - 'frontend/board/presentation/presentation.js'
       - 'frontend/tests/board-preferences-idb.test.mjs'
       - 'frontend/tests/fixtures/board-preferences-browser.html'
@@ -14,6 +22,14 @@ on:
     paths:
       - 'frontend/board/services/preferences-idb.js'
       - 'frontend/app.js'
+      - 'frontend/board-navigation-sections.js'
+      - 'frontend/board-navigation-sections.css'
+      - 'frontend/tests/board-navigation-sections.test.mjs'
+      - 'frontend/tests/fixtures/board-navigation-sections.html'
+      - 'scripts/board-navigation-sections-browser.mjs'
+      - 'scripts/priority5-style-manifest.mjs'
+      - 'frontend/apsyntra-styles.bundle.css'
+      - 'index.html'
       - 'frontend/board/presentation/presentation.js'
       - 'frontend/tests/board-preferences-idb.test.mjs'
       - 'frontend/tests/fixtures/board-preferences-browser.html'
@@ -35,7 +51,7 @@ jobs:
         with:
           node-version: '22'
       - name: Verify scoped preference schemas and denied local data writes
-        run: node --test frontend/tests/board-preferences-idb.test.mjs frontend/tests/board-presentation.test.mjs
+        run: node --test frontend/tests/board-preferences-idb.test.mjs frontend/tests/board-presentation.test.mjs frontend/tests/board-navigation-sections.test.mjs
       - name: Verify actual IndexedDB storage, isolation, expiration and cleanup without production credentials
         run: |
           set -euo pipefail
@@ -50,3 +66,12 @@ jobs:
           echo 'Hosted Chrome startup unavailable; retrying once with a fresh profile.'
           sleep 2
           CHROME_BIN="$BROWSER" node scripts/board-preferences-browser.mjs
+
+      - name: Verify board navigation browser harness syntax
+        run: node --check scripts/board-navigation-sections-browser.mjs
+      - name: Verify board navigation desktop and mobile interactions in Chromium
+        run: |
+          set -euo pipefail
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
+          CHROME_BIN="$BROWSER" node scripts/board-navigation-sections-browser.mjs

@@ -33,7 +33,9 @@ const server = createServer((request, response) => {
 async function run() {
   await new Promise(resolveListen => server.listen(0, '127.0.0.1', resolveListen));
   const base = 'http://127.0.0.1:' + server.address().port;
-  const browser = await chromium.launch({headless: true});
+  const launchOptions = {headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage']};
+  if (process.env.CHROME_BIN) launchOptions.executablePath = process.env.CHROME_BIN;
+  const browser = await chromium.launch(launchOptions);
   try {
     const page = await browser.newPage({viewport: {width: 1280, height: 850}});
     const errors = [];
