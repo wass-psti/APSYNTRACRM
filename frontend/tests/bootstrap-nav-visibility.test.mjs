@@ -69,23 +69,23 @@ test('application navigation is rendered only for the owning Work Management wor
  const boards=WORK_MANAGEMENT_BOARD_APPLICATIONS.map(application=>({id:application.boardId,name:application.name}));
  const workManagement=render({workspaceId:WORK_MANAGEMENT_WORKSPACE_ID,boards});
  const workManagementPrimary=workManagement.split('<nav class="nav-list" aria-label="Primary">')[1].split('</nav>')[0];
- const applicationSection=workManagementPrimary.split('WorkTracer Portal</div>')[1]||'';
+ const applicationSection=workManagementPrimary.split('Application</div>')[1]||'';
  const applicationHrefs=workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID,boards).map(application=>application.href);
  assert.equal(applicationHrefs.length,16);
- assert.equal((workManagementPrimary.match(/WorkTracer Portal/g)||[]).length,1);
+ assert.equal((workManagementPrimary.match(/Application/g)||[]).length,1);
  assert.doesNotMatch(workManagementPrimary,/Applications/);
  assert.doesNotMatch(applicationSection,/Toolbox Issues/);
  assert.equal((applicationSection.match(/>TalkBox<\/a>/g)||[]).length,1);
  for(const href of applicationHrefs)assert.ok(applicationSection.includes('href=\"'+href+'\"'),href);
  for(const label of ['FM1 Ticketing','TimeTracker','Fund Tracker','FuelTrack+','TradeLink',
   'Paseo de Lomboy','TalkBox','FuelTrans Support Portal','Tool Traceability',
-  'Order Intake','Employee Evaluation','Charter Navigator','APS AIMS','Material Sourcing','Task Traceability','INTRACOM'])
+  'Order Intake','Employee Evaluation','Charter Navigator','APS AIMS','Material Sourcing','WorkTracer Portal','IntraCom Portal'])
   assert.ok(applicationSection.includes(label),label);
 
  const otherWorkspace=render({workspaceId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   boards:[{id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',name:'Personal board'}]});
  const otherPrimary=otherWorkspace.split('<nav class="nav-list" aria-label="Primary">')[1].split('</nav>')[0];
- assert.doesNotMatch(otherPrimary,/Applications|WorkTracer Portal|FM1 Ticketing|TimeTracker|Fund Tracker|FuelTrack\+|TradeLink|Paseo de Lomboy|TalkBox|Tool Traceability|Toolbox Issues|Material Sourcing|Task Traceability|Daily Department Activity|INTRACOM/);
+ assert.doesNotMatch(otherPrimary,/Application|WorkTracer Portal|IntraCom Portal|FM1 Ticketing|TimeTracker|Fund Tracker|FuelTrack\+|TradeLink|Paseo de Lomboy|TalkBox|Tool Traceability|Toolbox Issues|Material Sourcing|Task Traceability|Daily Department Activity|INTRACOM/);
  for(const href of ['#/overview','#/boards','#/user-role-management','#/settings'])
   assert.ok(otherPrimary.includes('href=\"'+href+'\"'),href);
  assert.match(otherWorkspace,/Personal board/);
@@ -95,6 +95,6 @@ test('the application section disappears immediately while a verified workspace 
  const boards=WORK_MANAGEMENT_BOARD_APPLICATIONS.map(application=>({id:application.boardId,name:application.name}));
  const pending=render({workspaceId:WORK_MANAGEMENT_WORKSPACE_ID,boards,workspaceTransitionPending:true});
  const primary=pending.split('<nav class="nav-list" aria-label="Primary">')[1].split('</nav>')[0];
- assert.doesNotMatch(primary,/Applications|WorkTracer Portal|FM1 Ticketing|TimeTracker|Fund Tracker|FuelTrack\+|TradeLink|Paseo de Lomboy|TalkBox|Task Traceability|Daily Department Activity|INTRACOM/);
+ assert.doesNotMatch(primary,/Application|WorkTracer Portal|IntraCom Portal|FM1 Ticketing|TimeTracker|Fund Tracker|FuelTrack\+|TradeLink|Paseo de Lomboy|TalkBox|Task Traceability|Daily Department Activity|INTRACOM/);
  assert.match(primary,/#\/overview/);
 });
