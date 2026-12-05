@@ -44,6 +44,7 @@ async function run() {
     await page.evaluate(() => window.boardNavReady);
     assert.equal(await page.locator('.board-nav-item-row').count(), 3);
     assert.equal(await page.locator('[data-board-nav-ungrouped] .board-nav-item-row').count(), 3);
+    const originalRoutes = await page.locator('a.sidebar-recent-link').evaluateAll(links => links.map(link => link.getAttribute('href')).sort());
 
     await page.locator('[data-board-nav-action="create"]').click();
     await page.locator('[data-board-nav-create-form] input').fill('Operations');
@@ -54,6 +55,20 @@ async function run() {
 
     await page.locator('[data-board-id="44444444-4444-4444-8444-444444444444"] .board-nav-move-menu summary').click();
     await page.locator('[data-board-nav-move-target="' + sectionId + '"]').click();
+    assert.equal(await section.locator('.board-nav-item-row').count(), 1);
+
+    // Desktop pointer drag moves a board link into an existing section.
+    const alphaHandle = page.locator('[data-board-id="33333333-3333-4333-8333-333333333333"] .board-nav-board-handle');
+    const betaRow = page.locator('[data-board-id="44444444-4444-4444-8444-444444444444"]');
+    const alphaBox = await alphaHandle.boundingBox();
+    const betaBox = await betaRow.boundingBox();
+    await page.mouse.move(alphaBox.x + alphaBox.width / 2, alphaBox.y + alphaBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(betaBox.x + betaBox.width / 2, betaBox.y + betaBox.height / 2, {steps: 6});
+    await page.mouse.up();
+    assert.equal(await section.locator('.board-nav-item-row').count(), 2);
+    await page.locator('[data-board-id="33333333-3333-4333-8333-333333333333"] .board-nav-move-menu summary').click();
+    await page.locator('[data-board-id="33333333-3333-4333-8333-333333333333"] [data-board-nav-move-target=""]').click();
     assert.equal(await section.locator('.board-nav-item-row').count(), 1);
 
     await section.locator('.board-nav-section-menu summary').click();
@@ -85,18 +100,24 @@ async function run() {
     const temporary = page.locator('.board-nav-group[data-section-id]').filter({hasText: 'Temporary'});
     const temporaryId = await temporary.getAttribute('data-section-id');
     const sectionHandle = section.locator('[data-board-nav-section-handle]');
-    await sectionHandle.focus();
-    await sectionHandle.press('Alt+ArrowDown');
+    const temporaryHandle = temporary.locator('[data-board-nav-section-handle]');
+    const sectionBox = await sectionHandle.boundingBox();
+    const temporaryBox = await temporaryHandle.boundingBox();
+    await page.mouse.move(sectionBox.x + sectionBox.width / 2, sectionBox.y + sectionBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(temporaryBox.x + temporaryBox.width / 2,
+      temporaryBox.y + temporaryBox.height - 2, {steps: 6});
+    await page.mouse.up();
     assert.equal(await page.locator('.board-nav-group[data-section-id]').first().getAttribute('data-section-id'), temporaryId);
     await section.locator('[data-board-nav-section-handle]').press('Alt+ArrowUp');
     assert.equal(await page.locator('.board-nav-group[data-section-id]').first().getAttribute('data-section-id'), sectionId);
 
     await page.locator('[data-board-id="33333333-3333-4333-8333-333333333333"] a.sidebar-recent-link').focus();
-    await page.locator('[data-board-id="33333333-3333-4333-8333-333333333333"] a.sidebar-recent-link').press('Alt+ArrowDown');
+    await page.locator('[data-board-id="33333333-3333-4333-8333-333333333333"] a.sidebar-recent-link').press('Alt+ArrowUp');
     const orderedIds = await page.locator('[data-board-nav-ungrouped] .board-nav-item-row').evaluateAll(rows => rows.map(row => row.dataset.boardId));
     assert.deepEqual(orderedIds, [
-      '55555555-5555-4555-8555-555555555555',
-      '33333333-3333-4333-8333-333333333333'
+      '33333333-3333-4333-8333-333333333333',
+      '55555555-5555-4555-8555-555555555555'
     ]);
 
     await page.locator('[data-board-id="33333333-3333-4333-8333-333333333333"] a.sidebar-recent-link').press('Alt+Shift+ArrowRight');
@@ -140,14 +161,16 @@ async function run() {
     assert.equal(await page.locator('.board-nav-section-name').textContent(), 'Operations Team');
     assert.equal(await page.locator('[data-board-id="33333333-3333-4333-8333-333333333333"]').count(), 1);
     assert.equal(await page.locator('[data-board-id="44444444-4444-4444-8444-444444444444"]').count(), 1);
+    const restoredRoutes = await page.locator('a.sidebar-recent-link').evaluateAll(links => links.map(link => link.getAttribute('href')).sort());
+    assert.deepEqual(restoredRoutes, originalRoutes, 'all existing board routes must remain unchanged');
     assert.deepEqual(errors, []);
 
-    const other = await browser.newPage({viewport: {width: 390, height: 844}});
-    await other.goto(base + '/frontend/tests/fixtures/board-navigation-sections.html?scope=99999999-9999-4999-8999-999999999999:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
-    await other.evaluate(() => window.boardNavReady);
-    assert.equal(await other.locator('.board-nav-group[data-section-id]').count(), 0,
+    // Reuse the same origin and browser context to verify workspace/user key isolation.
+    await page.goto(base + '/frontend/tests/fixtures/board-navigation-sections.html?scope=99999999-9999-4999-8999-999999999999:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+    await page.evaluate(() => window.boardNavReady);
+    assert.equal(await page.locator('.board-nav-group[data-section-id]').count(), 0,
       'another user/workspace scope must not inherit the first layout');
-    assert.equal(await other.locator('.board-nav-item-row').count(), 3);
+    assert.equal(await page.locator('.board-nav-item-row').count(), 3);
     console.log('BOARD_NAV_BROWSER_PASS: create, rename, delete, color, collapse, move, reorder, touch, persistence and scope isolation');
   } finally {
     await browser.close();
