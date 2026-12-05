@@ -47,6 +47,15 @@ export function showEvaluationConfiguration(container, snapshot, onSave,{onClose
       option.value = value;
     }
     state.value = initial.evaluationWindow;
+    if(periodOnly){
+      const toggleLabel=add(form,'label','','ee-period-toggle');
+      const description=add(toggleLabel,'span','Allow evaluations');
+      add(description,'small',' Changes apply only after saving the period.');
+      const toggle=add(toggleLabel,'input');toggle.type='checkbox';toggle.setAttribute('role','switch');toggle.setAttribute('aria-label','Allow evaluations');
+      const sync=()=>{toggle.checked=state.value==='Open';toggle.indeterminate=state.value==='Grace Period';};
+      toggle.addEventListener('change',()=>{state.value=toggle.checked?'Open':'Closed';sync();});
+      state.addEventListener('change',sync);sync();form.insertBefore(toggleLabel,fields);
+    }
     function localDate(iso) {
       if (!iso) return '';
       const d = new Date(iso);

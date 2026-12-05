@@ -201,3 +201,30 @@ html[data-aps-monday-theme="dark"] .ee-app [data-ee-period][data-window="Closed"
 @media(min-width:1450px){.ee-app[data-ee-view="directory"] [data-ee-grid]{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:600px){.ee-app dialog.ee-modal{padding:14px;max-height:calc(100dvh - 20px);width:calc(100% - 16px);max-width:calc(100% - 16px)}.ee-app .ee-report-ratings,.ee-app .ee-assignment-row{grid-template-columns:1fr}.ee-app .ee-rating-stars button{min-width:40px}}
 html[data-aps-monday-theme="dark"] .ee-app .ee-score-strip[data-rated="true"],[data-theme="dark"] .ee-app .ee-score-strip[data-rated="true"]{background:var(--ee-card);color:var(--ee-text)}
+
+/* Hosted reference parity corrections. Color mapping is presentation-only. */
+.ee-app [data-department="it"]{--ee-accent:#0369a1;--ee-soft:#e0f2fe}
+.ee-app[data-ee-view="gm"]>.ee-header,.ee-app[data-ee-view="supervisor"]>.ee-header{display:none!important}
+.ee-app:is([data-ee-view="gm"],[data-ee-view="supervisor"]) [data-ee-notices]{display:none}
+.ee-app .ee-reference-header{margin-top:0}
+.ee-app .ee-period-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--ee-line);border-radius:10px;padding:12px}
+.ee-app .ee-period-toggle small{display:block;font-weight:400;color:var(--ee-muted);font-size:.78rem}
+.ee-app .ee-period-toggle input{appearance:none;flex:0 0 46px;width:46px;height:26px;border-radius:20px;background:#64748b;position:relative;cursor:pointer;padding:0}
+.ee-app .ee-period-toggle input::before{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:white}
+.ee-app .ee-period-toggle input:checked{background:#15803d;border-color:#15803d}
+.ee-app .ee-period-toggle input:checked::before{left:23px}
+.ee-app .ee-period-toggle input:indeterminate{background:#b45309}
+.ee-app .ee-period-toggle input:indeterminate::before{left:13px}
+.ee-app .ee-card[data-department] .ee-department-chip{background:var(--ee-soft);color:var(--ee-accent)}
+.ee-app [data-ee-departments] button.ee-department-chip{background:var(--ee-soft);color:var(--ee-accent);min-height:30px;padding:4px 10px}
+.ee-app .ee-report-button{width:100%}
+.ee-app [data-ee-reference-mode="gm"] .ee-card .ee-score-strip{min-height:54px}
+.ee-app [data-ee-reference-mode="gm"] .ee-card .ee-score-strip span{font-size:.78rem}
+.ee-app [data-ee-reference-mode="gm"] .ee-card .ee-score-strip strong{order:2}
+.ee-app .ee-card .ee-person-name p{font-size:.78rem}
+.ee-app [data-ee-reference-mode="selector"] .ee-supervisor-card{min-height:168px}
+.ee-app .ee-supervisor-card .ee-supervisor-select{min-height:108px}
+.ee-app .ee-rating-card .ee-rating-value{justify-self:end}
+.ee-app .ee-avatar img[hidden]{display:none!important}
+html[data-aps-monday-theme="dark"] .ee-app .ee-card[data-department] .ee-department-chip,[data-theme="dark"] .ee-app .ee-card[data-department] .ee-department-chip,.dark .ee-app .ee-card[data-department] .ee-department-chip{background:var(--ee-card);color:var(--ee-text)}
+html[data-aps-monday-theme="dark"] .ee-app [data-ee-departments] button.ee-department-chip,[data-theme="dark"] .ee-app [data-ee-departments] button.ee-department-chip,.dark .ee-app [data-ee-departments] button.ee-department-chip{background:var(--ee-card);color:var(--ee-text)}
