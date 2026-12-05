@@ -40,8 +40,8 @@ test('shared details integration covers recursive sidebar, Teams and TimeTracker
 });
 
 test('native disclosure menus use one top-layer placement path with a usable fallback',()=>{
-  assert.match(experience,/showForegroundPopover\(panel,trigger/);
-  assert.match(experience,/registerOpenDropdown\(trigger,panel/);
+  assert.match(experience,/showForegroundPopover\(panel,\s*trigger/);
+  assert.match(experience,/registerOpenDropdown\(trigger,\s*panel/);
   assert.match(experience,/registerDropdownTrigger\(trigger\)/);
   assert.match(experience,/details\.addEventListener\('toggle',onToggle\)/);
   assert.match(experience,/details\.removeEventListener\('toggle',onToggle\)/);
@@ -98,7 +98,7 @@ test('application starts the shared dropdown experience before select, action an
   assert.ok(start<app.indexOf('startSelectExperience(document.body)'));
   assert.ok(start<app.indexOf('startActionMenuExperience(document.body)'));
   assert.ok(start<app.indexOf('startSearchExperience(document.body)'));
-  assert.ok(app.includes("import {startForegroundDropdownExperience} from './dropdown-experience.js?v=cp-crm-dropdown-02a-20261205';"));
+  assert.ok(app.includes("import {startForegroundDropdownExperience} from './dropdown-experience.js?v=cp-crm-dropdown-02a4-20261205';"));
   assert.match(experience,/new Observer\(/);
   assert.match(experience,/observer\.disconnect\(\)/);
 });
