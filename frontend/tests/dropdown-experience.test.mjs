@@ -55,7 +55,11 @@ test('TradeLink document menus use manual popovers and registered trigger delega
   assert.doesNotMatch(tradeLink,/popover="auto"/);
   assert.match(experience,/\[data-aps-popover-target\]/);
   assert.match(experience,/event\.preventDefault\(\)/);
-  assert.match(experience,/registerOpenDropdown\(trigger,menu/);
+  assert.match(experience,/showForegroundPopover\(menu, trigger/);
+  assert.match(experience,/allowAnchorFallback: true/);
+  assert.match(overlay,/registerOpenDropdown\(trigger, menu, dismiss\)/);
+  assert.match(overlay,/isMenuInsideViewport\(after, viewport\)/);
+  assert.doesNotMatch(experience,/menu\.showPopover/);
 });
 
 
