@@ -176,7 +176,7 @@ export function registerOpenDropdown(trigger, menu, onDismiss = () => {}) {
 export function getOpenDropdownCleanup(doc, menu) {
   const state = documents.get(doc);
   const entry = state && [...state.open].find(item => item.menu === menu);
-  return entry?.unregister || null;
+  return entry?.dismiss || null;
 }
 
 /** Used by search blur handling to distinguish a real departure from a move
