@@ -512,11 +512,19 @@ if(process.env.CP_TT_OT03_BROWSER==='1'){
   p_reason:'Historical employee work for Bootstrap Administrator browser review'
  }),'Bootstrap browser other-employee manual-duration fixture');
  const historicalPlacementDate=sql("SELECT ((clock_timestamp() AT TIME ZONE 'Asia/Manila')::date-10)::text");
- const historicalPlacementRequest=receipt(await rpc(worker,'timetracker_ot_submit_duration',{
-  p_board_id:board,p_date:historicalPlacementDate,p_duration_minutes:47,
-  p_reason:'Historical employee overtime interval placement acceptance'
- }),'Historical duration request for administrator placement browser acceptance');
- assert.equal(historicalPlacementRequest.durationMinutes,47);
+ assert.equal(sql(`SELECT count(*)::text FROM public.timetracker_ot_requests
+  WHERE workspace_id='${workspace}' AND owner_id='${worker.id}' AND ot_date='${historicalPlacementDate}'
+   AND status IN ('Submitted','Approved')`),'0','historical placement fixture date must be unused');
+ const historicalPlacementId=sql(`INSERT INTO public.timetracker_ot_requests
+  (workspace_id,owner_id,ot_date,start_time,end_time,duration_minutes,reason,submitted_by,submission_source,ot_policy)
+  VALUES ('${workspace}','${worker.id}','${historicalPlacementDate}',NULL,NULL,47,
+   'Historical employee overtime interval placement acceptance','${worker.id}','employee','duration-v1')
+  RETURNING id::text`);
+ assert.match(historicalPlacementId,uuid);
+ sql(`INSERT INTO public.timetracker_ot_audit(workspace_id,request_id,actor_id,event,details)
+  VALUES ('${workspace}','${historicalPlacementId}','${worker.id}','submitted',
+   jsonb_build_object('submissionSource','employee','fixture','historical-placement'))`);
+ const historicalPlacementRequest={id:historicalPlacementId,date:historicalPlacementDate,durationMinutes:47,status:'Submitted'};
  const exactEmployeeDate=sql("SELECT ((clock_timestamp() AT TIME ZONE 'Asia/Manila')::date-1)::text");
  assert.equal(sql(`SELECT count(*)::text FROM public.timetracker_ot_requests
   WHERE workspace_id='${workspace}' AND owner_id='${worker2.id}' AND ot_date='${exactEmployeeDate}'
