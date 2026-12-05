@@ -107,7 +107,7 @@ test('floating positioning and motion use documented API with lifecycle disposal
  assert.match(source,/data-aps-select-native/);
 });
 test('startup and Pages smoke register global dropdown across all dynamic routes and dialogs',()=>{
- assert.match(app,/import \{startSelectExperience\} from '\.\/select-experience\.js'/);
+ assert.match(app,/import \{startSelectExperience\} from '\.\/select-experience\.js(?:\?v=[^']+)?'/);
  assert.match(app,/startSelectExperience\(document\.body\)/);
  assert.match(app,/root\.addEventListener\('change'/);
  assert.match(index,/frontend\/select-experience\.css/);
