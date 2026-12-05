@@ -274,11 +274,15 @@ async function run(){
    if(sectionOrder[0]!==temporaryId)
     throw Error('Desktop section drag reorder failed: '+JSON.stringify({sectionDrag,sectionOrder}));
    keyboard('[data-board-nav-section-handle][data-section-id="'+operationsId+'"]','ArrowUp');
-   if(document.querySelector('.board-nav-group[data-section-id]').dataset.sectionId!==temporaryId)
-    throw Error('Section keyboard reorder failed');
-   keyboard('[data-board-nav-section-handle][data-section-id="'+operationsId+'"]','ArrowUp');
-   if(document.querySelector('.board-nav-group[data-section-id]').dataset.sectionId!==operationsId)
-    throw Error('Section reverse reorder failed');
+   let keyboardSectionOrder=[...document.querySelectorAll('.board-nav-group[data-section-id]')]
+    .map(group=>group.dataset.sectionId);
+   if(keyboardSectionOrder[0]!==operationsId)
+    throw Error('Section keyboard reorder failed: '+keyboardSectionOrder.join(','));
+   keyboard('[data-board-nav-section-handle][data-section-id="'+operationsId+'"]','ArrowDown');
+   keyboardSectionOrder=[...document.querySelectorAll('.board-nav-group[data-section-id]')]
+    .map(group=>group.dataset.sectionId);
+   if(keyboardSectionOrder[0]!==temporaryId)
+    throw Error('Section reverse reorder failed: '+keyboardSectionOrder.join(','));
 
    keyboard('[data-board-id="33333333-3333-4333-8333-333333333333"] a.sidebar-recent-link','ArrowUp');
    const ungroupedOrder=[...document.querySelectorAll('[data-board-nav-ungrouped] .board-nav-item-row')]
