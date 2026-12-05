@@ -82,7 +82,7 @@ const allowedModules=new Set([
  '/frontend/board/services/manifest.js'
 ]);
 
-export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,admin,hr,board,selfPending,workerPending,durationRequest,hrOwnRequest,bootstrapDurationRequest,bootstrapManualDurationRequest,bootstrapOtherManualDurationRequest,overnightEmployeeRequest,overnightManualRequest,overnightDate,overnightStart,overnightEnd,worker2,historicalPlacementRequest,exactEmployeeDate}){
+export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,admin,hr,board,selfPending,workerPending,durationRequest,hrOwnRequest,bootstrapDurationRequest,bootstrapManualDurationRequest,bootstrapOtherManualDurationRequest,overnightEmployeeRequest,overnightManualRequest,overnightDate,overnightStart,overnightEnd,worker2,worker3,historicalPlacementRequest,exactEmployeeDate}){
  let browser;
  let placementClient=null,employeeClient=null;
  async function readJson(req){
@@ -429,14 +429,14 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   assert.equal(await employeeApproved.locator('[data-action="tt-ot-approve"]').count(),0);
   assert.equal(await employeeApproved.locator('.tt-ot-pill').innerText(),'Approved');
   // Actual employee form -> production TimeTrackerNativeClient -> signed RPC.
-  const employeeSnapshot=await load(workerPage,worker2,'Submitted','Employee');
+  const employeeSnapshot=await load(workerPage,worker3,'Submitted','Employee');
   const employeeAccess={
-   userId:worker2.id,workspaceId:employeeSnapshot.workspaceId,
+   userId:worker3.id,workspaceId:employeeSnapshot.workspaceId,
    otContractActive:true,durationOtContractActive:employeeSnapshot.durationOtContract==='tt-duration-ot-1',
    exactPlacementOtContractActive:employeeSnapshot.exactPlacementOtContract==='tt-ot-exact-placement-1',
    moduleRole:'Employee'
   };
-  employeeClient=signedClient(worker2,employeeAccess,employeeSnapshot.rows);
+  employeeClient=signedClient(worker3,employeeAccess,employeeSnapshot.rows);
   await workerPage.evaluate(access=>window.renderDurationForm(access),employeeAccess);
   await workerPage.locator('#tt-ot-date').fill(exactEmployeeDate);
   await workerPage.locator('#tt-ot-duration-hours').fill('0');
@@ -449,7 +449,7 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   await workerPage.waitForFunction(()=>window.__otEmployeeSubmission?.status===200);
   const employeeSubmission=await workerPage.evaluate(()=>window.__otEmployeeSubmission.result);
   assert.ok(employeeSubmission?.id,'Signed exact-minute employee submission returns a request id');
-  const employeeSubmitted=await load(workerPage,worker2,'Submitted','Employee',employeeSubmission.id);
+  const employeeSubmitted=await load(workerPage,worker3,'Submitted','Employee',employeeSubmission.id);
   const employeeExactRow=employeeSubmitted.rows.find(row=>row.id===employeeSubmission.id);
   assert.equal(employeeExactRow?.durationMinutes,47);
   assert.equal(Date.parse(employeeExactRow.intervalStartAt),Date.parse(exactEmployeeDate+'T09:13:00+08:00'));
@@ -467,13 +467,13 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
    try{data=JSON.parse(raw);}catch{data=raw;}
    return {status:response.status,data};
   }
-  const adjacent=await signedRpc(worker2,'timetracker_ot_submit_interval',{
+  const adjacent=await signedRpc(worker3,'timetracker_ot_submit_interval',{
    p_board_id:board,p_date:exactEmployeeDate,p_start_time:'10:00',p_end_time:'10:15',
    p_reason:'Adjacent exact-minute employee interval acceptance'
   });
   assert.equal(adjacent.status,200,JSON.stringify(adjacent.data));
   assert.equal(adjacent.data.durationMinutes,15);
-  const overlapping=await signedRpc(worker2,'timetracker_ot_submit_interval',{
+  const overlapping=await signedRpc(worker3,'timetracker_ot_submit_interval',{
    p_board_id:board,p_date:exactEmployeeDate,p_start_time:'09:59',p_end_time:'10:15',
    p_reason:'Overlapping employee interval must be rejected'
   });
