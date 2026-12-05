@@ -407,7 +407,8 @@ export function mountAccountMenu(host, {getTheme, setTheme}) {
       const previousPopover = menu.getAttribute('popover');
       menu.setAttribute('popover', 'manual');
       try {
-        menu.showPopover({source: trigger});
+        try { menu.showPopover({source: trigger}); }
+        catch { menu.showPopover(); }
         entry.stop = registerOpenDropdown(trigger, menu, () => close(trigger, false));
       } catch {
         if (previousPopover === null) menu.removeAttribute('popover');
