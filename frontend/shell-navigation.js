@@ -6,8 +6,8 @@
  * - Account menu on the top-right avatar (profile, theme, log out).
  * Presentation only: routes, permissions and the signed host are unchanged.
  */
-import {showForegroundPopover} from './foreground-overlay.js';
-import {registerDropdownTrigger,registerOpenDropdown} from './dropdown-manager.js';
+import {showForegroundPopover} from './foreground-overlay.js?v=cp-crm-dropdown-02a-20261205';
+import {registerDropdownTrigger,registerOpenDropdown} from './dropdown-manager.js?v=cp-crm-dropdown-02a-20261205';
 
 const svg = (path, size = 16) => '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
 const ICONS = {
