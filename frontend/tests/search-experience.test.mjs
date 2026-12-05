@@ -182,3 +182,13 @@ test('application startup and exact-commit GitHub Pages manifest cover shared se
  const stop=startSearchExperience(null);
  assert.equal(typeof stop,'function');assert.doesNotThrow(stop);
 });
+
+
+test('search suggestions coexist with other dropdowns and preserve focus on registered interactions',()=>{
+ assert.match(source,/registerDropdownTrigger\(input\)/);
+ assert.match(source,/registerOpenDropdown\(input,menu/);
+ assert.match(source,/isDropdownInteractionTarget\(doc,target\)/);
+ assert.doesNotMatch(source,/let running=true,active=null/);
+ assert.doesNotMatch(source,/doc\.addEventListener\('pointerdown',outside/);
+ assert.match(source,/target!==doc\.body&&target!==doc\.documentElement/);
+});
