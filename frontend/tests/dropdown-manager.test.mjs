@@ -36,7 +36,7 @@ function setup() {
       contains(target) {
         return target === this || this.children.has(target);
       },
-      focus() { this.focusCalls++; }
+      focus() { this.focusCalls++; doc.fire('focusin', {target: this}); }
     };
   }
   return {doc, node};
