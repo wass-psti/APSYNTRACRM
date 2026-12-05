@@ -62,10 +62,10 @@ test('FuelTrans date range and Fund Tracker request menus use the shared dropdow
   assert.match(fuelTrans,/ft-date-range-panel/);
   assert.match(fundTracker,/<details class="frt-ref-more"/);
   assert.match(fundTracker,/frt-ref-more-menu/);
-  assert.match(actionMenus,/\\.frt-ref-more/);
-  assert.match(actionMenus,/\\.frt-ref-more-menu/);
-  assert.match(experience,/\\.ft-date-range/);
-  assert.match(experience,/\\.ft-date-range-panel/);
+  assert.match(actionMenus,/\.frt-ref-more/);
+  assert.match(actionMenus,/\.frt-ref-more-menu/);
+  assert.match(experience,/\.ft-date-range/);
+  assert.match(experience,/\.ft-date-range-panel/);
 });
 
 test('account menus are independently registered and no longer close on unrelated host clicks',()=>{
