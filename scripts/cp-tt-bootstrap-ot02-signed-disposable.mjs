@@ -529,7 +529,7 @@ if(process.env.CP_TT_OT03_BROWSER==='1'){
  const historicalPlacementRequest={id:historicalPlacementId,date:historicalPlacementDate,durationMinutes:47,status:'Submitted'};
  const exactEmployeeDate=sql("SELECT ((clock_timestamp() AT TIME ZONE 'Asia/Manila')::date-1)::text");
  assert.equal(sql(`SELECT count(*)::text FROM public.timetracker_ot_requests
-  WHERE workspace_id='${workspace}' AND owner_id='${worker2.id}' AND ot_date='${exactEmployeeDate}'
+  WHERE workspace_id='${workspace}' AND owner_id='${worker3.id}' AND ot_date='${exactEmployeeDate}'
    AND status IN ('Submitted','Approved')`),'0','exact-minute employee browser date must be unused');
  const {runSignedOtBrowserAcceptance}=await import('./cp-tt-bootstrap-ot03-browser.mjs');
  const browserAcceptance=await runSignedOtBrowserAcceptance({restUrl:rest,bootstrap,worker,admin,hr,board,selfPending,workerPending,
@@ -547,7 +547,7 @@ if(process.env.CP_TT_OT03_BROWSER==='1'){
  const expectedAdjacentEnd=expectedAdjacentStart+15*60000;
  assert.equal(adjacentState,`Submitted|15|${expectedAdjacentStart}|${expectedAdjacentEnd}`);
  assert.equal(sql(`SELECT count(*)::text FROM public.timetracker_ot_requests
-  WHERE workspace_id='${workspace}' AND owner_id='${worker2.id}' AND ot_date='${exactEmployeeDate}'
+  WHERE workspace_id='${workspace}' AND owner_id='${worker3.id}' AND ot_date='${exactEmployeeDate}'
    AND status IN ('Submitted','Approved')`),'2','only the exact and adjacent intervals exist; overlapping insert was rejected');
  const historicalPlacementState=sql(`SELECT status||'|'||duration_minutes::text||'|'||
   round(extract(epoch FROM interval_start_at)*1000)::bigint::text||'|'||
