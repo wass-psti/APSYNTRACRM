@@ -375,4 +375,6 @@ test("renamed sidebar applications retain their canonical routes and identities"
   assert.equal(intracom?.name, "IntraCom Portal");
   assert.equal(intracom?.label, "IntraCom Portal");
   assert.equal(intracom?.href, "#/intracom");
+  assert.equal(applications.some((application) => application.label === "INTRACOM"), false);
+  assert.equal(applications.some((application) => application.label === "Task Traceability"), false);
 });
