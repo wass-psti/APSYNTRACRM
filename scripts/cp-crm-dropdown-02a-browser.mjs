@@ -211,7 +211,7 @@ window.__dropdownRunDesktop = async () => {
   };
   parentStop();childStop();
 
-  return {opened,outside,escape,nested};
+  return {opened,outside,escape,unfocusedEscape,nested};
 };
 
 window.__dropdownRunMobile = async () => {
