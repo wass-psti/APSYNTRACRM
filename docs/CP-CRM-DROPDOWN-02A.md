@@ -71,6 +71,16 @@ The shared lifecycle is used by:
 
 Dialog, drawer, tooltip, native date/time picker, native color picker and accordion interactions remain separate because they do not have dropdown-menu behavior.
 
+### 5. Canonical browser module identity
+
+Every first-party import of `dropdown-manager.js` and `foreground-overlay.js` uses the same cache identity:
+
+`?v=cp-crm-dropdown-02a2-20261205`
+
+The dropdown entrypoints, account-menu integration, TradeLink integration, toolbar adapter and browser acceptance harness use the same release identity. This is required because browser ES modules are keyed by their resolved URL, including the query string; different cache keys can instantiate separate document-scoped managers and split registrations across independent registries.
+
+Any future cache-key change must update the complete import graph and its regression assertions together.
+
 ## Component changes
 
 | File | Change |
@@ -115,6 +125,7 @@ Dialog, drawer, tooltip, native date/time picker, native color picker and accord
 
 - [ ] One menu instance per trigger; duplicate registration is rejected without exposing the existing owner's cleanup handle.
 - [ ] Each dropdown has one lifecycle owner, including Fund Tracker request menus.
+- [ ] All dropdown integrations resolve the same canonical dropdown-manager and foreground-overlay module instances.
 - [ ] Multiple independent dropdowns remain open simultaneously.
 - [ ] Nested parent/child menu closure is deterministic.
 - [ ] Menus flip upward when lower viewport space is insufficient.
