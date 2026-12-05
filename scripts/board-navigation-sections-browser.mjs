@@ -217,9 +217,11 @@ async function run(){
     throw Error('Custom section color failed');
 
    click('[data-board-nav-action="collapse"][data-section-id="'+operationsId+'"]');
+   section=find('[data-section-id="'+operationsId+'"].board-nav-group');
    if(!section.querySelector('[data-board-nav-items]').hidden)
     throw Error('Section collapse failed');
    click('[data-board-nav-action="collapse"][data-section-id="'+operationsId+'"]');
+   section=find('[data-section-id="'+operationsId+'"].board-nav-group');
    if(section.querySelector('[data-board-nav-items]').hidden)
     throw Error('Section expand failed');
 
