@@ -418,6 +418,7 @@ export function mountAccountMenu(host, {getTheme, setTheme}) {
       openMenus.delete(trigger);
       menu.remove();
       trigger.setAttribute('aria-expanded', 'false');
+      trigger.removeAttribute('aria-controls');
       return;
     }
     trigger.setAttribute('aria-expanded', 'true');
