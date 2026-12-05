@@ -3,16 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Board navigation sections isolated acceptance</title>
+  <title>Recursive board navigation acceptance</title>
   <link rel="stylesheet" href="/frontend/monday-inspired-ui.css">
+  <link rel="stylesheet" href="/frontend/board-navigation-sections.css">
   <style>
     body{margin:0;font:14px system-ui;background:#f5f6fa}
-    #app{width:320px}
-    .shell{display:grid;grid-template-columns:260px 1fr}
-    .aps-sidebar{width:260px;background:#fff;min-height:100vh;padding:12px;box-sizing:border-box}
+    #app{width:360px}
+    .shell{display:grid;grid-template-columns:300px 1fr}
+    .aps-sidebar{width:300px;background:#fff;min-height:100vh;padding:12px;box-sizing:border-box}
     .sidebar-recent-list{display:grid;gap:3px}
     .nav-link{display:flex;align-items:center;min-height:38px;padding:6px 8px;color:#27334c;text-decoration:none}
-    .sidebar-board-icon{width:24px;height:24px}
+    .sidebar-board-icon{width:24px;height:24px;display:grid;place-items:center}
     .nav-label{flex:1;min-width:0}
     .sidebar-empty-recent{padding:10px}
   </style>
@@ -31,14 +32,87 @@
         <a class="nav-link sidebar-recent-link" href="#/boards/55555555-5555-4555-8555-555555555555" aria-label="Gamma board">
           <span class="sidebar-board-icon">G</span><span class="nav-label">Gamma board</span>
         </a>
+        <a class="nav-link sidebar-recent-link" href="#/boards/99999999-9999-4999-8999-999999999991" aria-label="Delta board">
+          <span class="sidebar-board-icon">D</span><span class="nav-label">Delta board</span>
+        </a>
+        <a class="nav-link sidebar-recent-link" href="#/boards/99999999-9999-4999-8999-999999999992" aria-label="Epsilon board">
+          <span class="sidebar-board-icon">E</span><span class="nav-label">Epsilon board</span>
+        </a>
+        <a class="nav-link sidebar-recent-link" href="#/boards/99999999-9999-4999-8999-999999999993" aria-label="Zeta board">
+          <span class="sidebar-board-icon">Z</span><span class="nav-label">Zeta board</span>
+        </a>
+        <a class="nav-link sidebar-recent-link" href="#/boards/99999999-9999-4999-8999-999999999994" aria-label="Eta board">
+          <span class="sidebar-board-icon">H</span><span class="nav-label">Eta board</span>
+        </a>
+        <a class="nav-link sidebar-recent-link" href="#/boards/99999999-9999-4999-8999-999999999995" aria-label="Theta board">
+          <span class="sidebar-board-icon">T</span><span class="nav-label">Theta board</span>
+        </a>
       </nav>
     </aside>
   </div>
 </div>
 <script type="module">
-  import {mountBoardNavigationSections} from '/frontend/board-navigation-sections.js';
+  import {mountBoardNavigationSections} from '/frontend/board-navigation-sections.js?v=cp-crm-board-nav-02a-20261205';
   const params = new URLSearchParams(location.search);
-  const scope = params.get('scope') || '11111111-1111-4111-8111-111111111111:22222222-2222-4222-8222-222222222222';
+  const user = '11111111-1111-4111-8111-111111111111';
+  const workspace = '22222222-2222-4222-8222-222222222222';
+  const scope = params.get('scope') || user + ':' + workspace;
+
+  async function seedLegacyPreference() {
+    if (params.get('legacy') !== '1' || scope !== user + ':' + workspace) return;
+    const request = indexedDB.open('apsyntra-board-navigation-preferences', 1);
+    const db = await new Promise((resolve, reject) => {
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains('workspace-navigation'))
+          request.result.createObjectStore('workspace-navigation', {keyPath: 'key'});
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const key = 'apsyntra.board-nav.v1:' + scope;
+    const transaction = db.transaction('workspace-navigation', 'readwrite');
+    const store = transaction.objectStore('workspace-navigation');
+    const read = store.get(key);
+    read.onsuccess = () => {
+      if (read.result) return;
+      const now = Date.now();
+      store.put({
+        key,
+        schema: 1,
+        updatedAt: now,
+        expiresAt: now + 365 * 24 * 60 * 60 * 1000,
+        value: JSON.stringify({
+          version: 1,
+          sections: [{
+            id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            name: 'Legacy Operations',
+            color: '#287D64',
+            collapsed: false,
+            boardIds: [
+              '33333333-3333-4333-8333-333333333333',
+              '44444444-4444-4444-8444-444444444444'
+            ]
+          }],
+          ungroupedOrder: [
+            '55555555-5555-4555-8555-555555555555',
+            '99999999-9999-4999-8999-999999999991',
+            '99999999-9999-4999-8999-999999999992',
+            '99999999-9999-4999-8999-999999999993',
+            '99999999-9999-4999-8999-999999999994',
+            '99999999-9999-4999-8999-999999999995'
+          ]
+        })
+      });
+    };
+    await new Promise((resolve, reject) => {
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+    db.close();
+  }
+
+  await seedLegacyPreference();
   document.querySelector('.aps-sidebar').dataset.boardNavScope = scope;
   window.boardNav = mountBoardNavigationSections(document.querySelector('#app'));
   window.boardNavReady = window.boardNav.ready();
