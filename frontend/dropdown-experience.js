@@ -13,7 +13,8 @@ const DEFAULT_DETAILS_SELECTOR = [
   '.board-nav-move-menu',
   '.teams-menu',
   '.tt-log-filter-popover',
-  '.ft-date-range'
+  '.ft-date-range',
+  '.frt-ref-more'
 ].join(',');
 
 const PANEL_SELECTORS = [
@@ -23,7 +24,8 @@ const PANEL_SELECTORS = [
   ':scope > .board-column-menu-content',
   ':scope > .teams-popover',
   ':scope > .tt-log-filter-panel',
-  ':scope > .ft-date-range-panel'
+  ':scope > .ft-date-range-panel',
+  ':scope > .frt-ref-more-menu'
 ];
 
 const installedDetails = new WeakMap();
@@ -49,6 +51,7 @@ function detailsMaxHeight(details) {
   if (details.matches('.teams-menu')) return 400;
   if (details.matches('.tt-log-filter-popover')) return 480;
   if (details.matches('.ft-date-range')) return 400;
+  if (details.matches('.frt-ref-more')) return 360;
   if (details.matches('.board-column-menu')) return 450;
   return 370;
 }
