@@ -8,7 +8,7 @@ const BOARD_ICON_RULES=Object.freeze([
  ['clock',/\b(?:attendance|time\s?tracker|timekeeping|timesheets?|shifts?|overtime|clock\s?in|clock\s?out|work\s?tracer)\b/i],
  ['package-search',/\b(?:inventory|stocks?|materials?|warehouse|supplies|equipment|assets?|procurement|purchasing|tools?|tool traceability)\b/i],
  ['wallet',/\b(?:finance|financial|funds?|budgets?|cash|expenses?|payments?|accounting|payroll|reimbursements?)\b/i],
- ['truck',/\b(?:logistics|deliver(?:y|ies)|transport(?:ation)?|fleet|vehicles?|fuel|shipments?|shipping|dispatch|courier)\b/i],
+ ['truck',/\b(?:logistics|deliver(?:y|ies)|transport(?:ation)?|fleet|vehicles?|fuel(?:trans|track)?|shipments?|shipping|dispatch|courier)\b/i],
  ['chart-no-axes-column',/\b(?:sales|pipeline|revenue|opportunities|kpis?|performance|analytics|metrics)\b/i],
  ['messages-square',/\b(?:communications?|messages?|chat|talkbox|support|helpdesk|inbox)\b/i],
  ['file-text',/\b(?:documents?|files?|quotations?|quotes?|purchase\s+orders?|requests?|approvals?|contracts?|order intake|trade[\s-]?link)\b/i],
