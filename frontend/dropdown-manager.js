@@ -173,7 +173,7 @@ export function registerOpenDropdown(trigger, menu, onDismiss = () => {}) {
 }
 
 /** Return the existing unregister function for an already-open menu. */
-export function getOpenDropdownCleanup(doc, menu) {
+export function getOpenDropdownDismiss(doc, menu) {
   const state = documents.get(doc);
   const entry = state && [...state.open].find(item => item.menu === menu);
   return entry?.dismiss || null;
