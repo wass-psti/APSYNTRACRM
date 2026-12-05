@@ -88,7 +88,6 @@ const viewport = () => ({
 const open = (menuId,triggerId,name,dismissed) => {
   const stop = showForegroundPopover(element(menuId),element(triggerId),{
     kind:'action',
-    placement:'bottom-start',
     maxHeight:300,
     onDismiss:reason => dismissed.push(name+':'+reason),
     onPlacementFailure:() => dismissed.push(name+':placement-failure')
