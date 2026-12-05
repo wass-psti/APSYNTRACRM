@@ -358,3 +358,21 @@ test("every registered workspace application has an explicit pinned Lucide icon"
     assert.ok(LUCIDE_ICON_NAMES.includes(application.icon));
   }
 });
+
+
+test("renamed sidebar applications retain their canonical routes and identities", () => {
+  const applications = workspaceApplicationsForNavigation(
+    WORK_MANAGEMENT_WORKSPACE_ID,
+    allCanonicalBoards,
+  );
+  const workTracer = applications.find((application) => application.id === "daily-department-activity");
+  const intracom = applications.find((application) => application.id === "intracom");
+
+  assert.equal(workTracer?.name, "WorkTracer Portal");
+  assert.equal(workTracer?.label, "WorkTracer Portal");
+  assert.equal(workTracer?.href, "#/daily-department-activity");
+
+  assert.equal(intracom?.name, "IntraCom Portal");
+  assert.equal(intracom?.label, "IntraCom Portal");
+  assert.equal(intracom?.href, "#/intracom");
+});
