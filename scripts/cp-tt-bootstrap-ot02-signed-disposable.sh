@@ -45,12 +45,34 @@ for migration in \
 done
 # Exercise the new duration-OT DDL and guarded worker/snapshot patch in this
 # same isolated PG17 database. The test container is isolated; execute the registered forward migration verbatim.
+# Preserve the real GPS01 projection schema. The OT-only prerequisite fixture
+# normally uses a two-column projection stub, so omit only that stub and install
+# the verified full disposable projection migration instead.
+python3 - "$ROOT/sql/tests/cp-tt-duration-ot-prerequisites.sql" > "/tmp/$ID-duration-ot-prerequisites.sql" <<'PY'
+from pathlib import Path
+import re,sys
+source=Path(sys.argv[1]).read_text()
+source,n=re.subn(r"CREATE TABLE private\\.tt_attendance_board_projection\\(board_id uuid,record_id uuid\\);\\n","",source)
+assert n==1,n
+print(source)
+PY
+docker cp "/tmp/$ID-duration-ot-prerequisites.sql" "$DB:/tmp/duration-ot-prerequisites.sql"
+rm -f "/tmp/$ID-duration-ot-prerequisites.sql"
+docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -f /tmp/duration-ot-prerequisites.sql
 docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres \
- -f /repo/sql/tests/cp-tt-duration-ot-prerequisites.sql
-# Install the real atomic attendance/Board projection helper used by the
-# department-catalog migration sequence.
-docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres \
- -f /repo/sql/cp-tt-gps01-atomic-board-projection.sql
+ -f /repo/sql/tests/cp-tt-gps01-live-commit-baseline.sql
+python3 - "$ROOT/sql/cp-tt-gps01-atomic-board-projection.sql" > "/tmp/$ID-gps01-projection.sql" <<'PY'
+from pathlib import Path
+import sys
+source=Path(sys.argv[1]).read_text()
+start=source.index("CREATE FUNCTION private.tt_attendance_credited_ms(")
+end=source.index("REVOKE ALL ON FUNCTION private.tt_attendance_credited_ms",start)
+source=source[:start]+source[end:]
+print(source)
+PY
+docker cp "/tmp/$ID-gps01-projection.sql" "$DB:/tmp/gps01-projection.sql"
+rm -f "/tmp/$ID-gps01-projection.sql"
+docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -f /tmp/gps01-projection.sql
 # The cumulative attendance migrations require the existing admin projection
 # and immutable attendance audit functions; install the real forward migration.
 docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres \
