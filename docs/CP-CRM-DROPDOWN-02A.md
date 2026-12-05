@@ -42,12 +42,23 @@ The menu stays in its original DOM ancestry. Existing delegated action and form 
 
 frontend/dropdown-experience.js integrates native disclosure menus and explicit popover targets, including dynamically inserted components.
 
+The `.frt-ref-more` Fund Tracker action menu is deliberately excluded from the generic disclosure installer. `action-menu-experience.js` is its sole lifecycle owner because that module also supplies its menu semantics, keyboard behavior and delegated action integration.
+
+### 4. Corrective lifecycle and fallback contract
+
+- A trigger or menu may belong to only one open lifecycle registration. Conflicting registrations are rejected and never receive another controller's cleanup callback.
+- Each component handles a rejected registration by retaining its existing fallback or closing the unowned surface.
+- All top-layer surfaces require a measured same-origin CSSOM positioning rule before opening. Search does not attempt an anchor-only top-layer path.
+- When CSSOM positioning is unavailable, selects, action menus and search suggestions return to their existing Floating UI positioning; native disclosure controls retain their native fallback.
+- The optional `showPopover({source})` argument may fail independently. A no-argument Popover API call is attempted only after the measured CSSOM rule has been installed.
+- Select menus retain their established 7px trigger gap and 9px viewport padding.
+
 The shared lifecycle is used by:
 
 - Recursive sidebar section actions, parent movement and board movement.
 - Board toolbar Person/Filter/Sort/Hide Columns/Group controls.
 - Board, group, card and column action menus.
-- Fund Tracker request action menus.
+- Fund Tracker request action menus, owned exclusively by action-menu-experience.js to avoid duplicate lifecycle controllers.
 - FuelTrans date-range dropdown.
 - Teams menus.
 - TimeTracker log filter menu.
@@ -100,11 +111,14 @@ Dialog, drawer, tooltip, native date/time picker, native color picker and accord
 
 ## Acceptance matrix
 
-- [ ] One menu instance per trigger; duplicate registration is prevented.
+- [ ] One menu instance per trigger; duplicate registration is rejected without exposing the existing owner's cleanup handle.
+- [ ] Each dropdown has one lifecycle owner, including Fund Tracker request menus.
 - [ ] Multiple independent dropdowns remain open simultaneously.
 - [ ] Nested parent/child menu closure is deterministic.
 - [ ] Menus flip upward when lower viewport space is insufficient.
+- [ ] Select menus preserve the established 7px trigger gap.
 - [ ] Menus shift horizontally at viewport boundaries.
+- [ ] Search returns to its existing Floating UI positioner when measured CSSOM placement is unavailable.
 - [ ] Long menus are height-constrained and scrollable.
 - [ ] Sidebar overflow and ordinary stacking contexts do not clip foreground menus.
 - [ ] Escape and outside-click dismissal follow the documented contract.
