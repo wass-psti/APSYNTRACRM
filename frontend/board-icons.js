@@ -11,7 +11,7 @@ const BOARD_ICON_RULES=Object.freeze([
  ['truck',/\b(?:logistics|deliver(?:y|ies)|transport(?:ation)?|fleet|vehicles?|fuel|shipments?|shipping|dispatch|courier)\b/i],
  ['chart-no-axes-column',/\b(?:sales|pipeline|revenue|opportunities|kpis?|performance|analytics|metrics)\b/i],
  ['messages-square',/\b(?:communications?|messages?|chat|talkbox|support|helpdesk|inbox)\b/i],
- ['file-text',/\b(?:documents?|files?|quotations?|quotes?|purchase\s+orders?|requests?|approvals?|contracts?|order intake|trade[\\s-]?link)\b/i],
+ ['file-text',/\b(?:documents?|files?|quotations?|quotes?|purchase\s+orders?|requests?|approvals?|contracts?|order intake|trade[\s-]?link)\b/i],
  ['list-checks',/\b(?:projects?|tasks?|work management|issues?|trackers?)\b/i]
 ]);
 
