@@ -12,6 +12,9 @@ const sidebar=readFileSync('frontend/board-navigation-sections.js','utf8');
 const teams=readFileSync('frontend/teams/teams-controller.js','utf8');
 const timeLog=readFileSync('frontend/time-tracker-log.js','utf8');
 const tradeLink=readFileSync('frontend/tradelink-draft-workspace.js','utf8');
+const fuelTrans=readFileSync('frontend/fueltrans/app.js','utf8');
+const fundTracker=readFileSync('frontend/frt-finance-ui.js','utf8');
+const actionMenus=readFileSync('frontend/action-menu-experience.js','utf8');
 const account=readFileSync('frontend/shell-navigation.js','utf8');
 const app=readFileSync('frontend/app.js','utf8');
 
@@ -51,6 +54,18 @@ test('TradeLink document menus use manual popovers and registered trigger delega
   assert.match(experience,/\[data-aps-popover-target\]/);
   assert.match(experience,/event\.preventDefault\(\)/);
   assert.match(experience,/registerOpenDropdown\(trigger,menu/);
+});
+
+
+test('FuelTrans date range and Fund Tracker request menus use the shared dropdown engine',()=>{
+  assert.match(fuelTrans,/<details class="ft-date-range/);
+  assert.match(fuelTrans,/ft-date-range-panel/);
+  assert.match(fundTracker,/<details class="frt-ref-more"/);
+  assert.match(fundTracker,/frt-ref-more-menu/);
+  assert.match(actionMenus,/\\.frt-ref-more/);
+  assert.match(actionMenus,/\\.frt-ref-more-menu/);
+  assert.match(experience,/\\.ft-date-range/);
+  assert.match(experience,/\\.ft-date-range-panel/);
 });
 
 test('account menus are independently registered and no longer close on unrelated host clicks',()=>{
