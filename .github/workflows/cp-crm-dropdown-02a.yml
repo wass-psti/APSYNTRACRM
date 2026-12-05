@@ -1,0 +1,86 @@
+name: CP-CRM Dropdown Architecture Regression
+
+on:
+  pull_request:
+    paths:
+      - 'frontend/dropdown-manager.js'
+      - 'frontend/dropdown-experience.js'
+      - 'frontend/foreground-overlay.js'
+      - 'frontend/select-experience.js'
+      - 'frontend/action-menu-experience.js'
+      - 'frontend/search-experience.js'
+      - 'frontend/shell-navigation.js'
+      - 'frontend/board/presentation/toolbar-popovers.js'
+      - 'frontend/teams/teams-controller.js'
+      - 'frontend/tradelink-draft-workspace.js'
+      - 'frontend/tests/dropdown-*.test.mjs'
+      - 'frontend/tests/foreground-overlay.test.mjs'
+      - 'frontend/tests/select-experience.test.mjs'
+      - 'frontend/tests/action-menu-experience.test.mjs'
+      - 'frontend/tests/search-experience.test.mjs'
+      - 'frontend/tests/board-toolbar-popovers.test.mjs'
+      - 'scripts/priority5-style-browser.mjs'
+      - 'package.json'
+      - '.github/workflows/cp-crm-dropdown-02a.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/dropdown-manager.js'
+      - 'frontend/dropdown-experience.js'
+      - 'frontend/foreground-overlay.js'
+      - 'frontend/select-experience.js'
+      - 'frontend/action-menu-experience.js'
+      - 'frontend/search-experience.js'
+      - 'frontend/shell-navigation.js'
+      - 'frontend/board/presentation/toolbar-popovers.js'
+      - 'frontend/teams/teams-controller.js'
+      - 'frontend/tradelink-draft-workspace.js'
+      - 'frontend/tests/dropdown-*.test.mjs'
+      - 'frontend/tests/foreground-overlay.test.mjs'
+      - 'frontend/tests/select-experience.test.mjs'
+      - 'frontend/tests/action-menu-experience.test.mjs'
+      - 'frontend/tests/search-experience.test.mjs'
+      - 'frontend/tests/board-toolbar-popovers.test.mjs'
+      - 'scripts/priority5-style-browser.mjs'
+      - 'package.json'
+      - '.github/workflows/cp-crm-dropdown-02a.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  dropdown-regression:
+    name: Dropdown lifecycle and component regression tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Check changed frontend modules
+        run: |
+          node --check frontend/app.js
+          node --check frontend/dropdown-manager.js
+          node --check frontend/dropdown-experience.js
+          node --check frontend/foreground-overlay.js
+          node --check frontend/select-experience.js
+          node --check frontend/action-menu-experience.js
+          node --check frontend/search-experience.js
+          node --check frontend/shell-navigation.js
+          node --check frontend/board/presentation/toolbar-popovers.js
+          node --check frontend/teams/teams-controller.js
+          node --check frontend/tradelink-draft-workspace.js
+          node --check scripts/priority5-style-browser.mjs
+      - name: Run dropdown and component regression tests
+        run: |
+          node --test \
+            frontend/tests/dropdown-manager.test.mjs \
+            frontend/tests/dropdown-experience.test.mjs \
+            frontend/tests/foreground-overlay.test.mjs \
+            frontend/tests/select-experience.test.mjs \
+            frontend/tests/action-menu-experience.test.mjs \
+            frontend/tests/search-experience.test.mjs \
+            frontend/tests/board-toolbar-popovers.test.mjs
