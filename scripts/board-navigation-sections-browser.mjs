@@ -272,7 +272,7 @@ async function run(){
 
    await window.boardNav.flush();
    return {
-    sectionName:find('[data-board-nav-section-name]').textContent,
+    sectionName:find('.board-nav-section-name').textContent,
     boardCount:document.querySelectorAll('.board-nav-item-row').length,
     ungroupedOrder:finalOrder
    };
