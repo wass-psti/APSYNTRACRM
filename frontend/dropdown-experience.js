@@ -2,10 +2,10 @@
  * CP-CRM-DROPDOWN-02A — progressive integration for native disclosure menus
  * and explicit popover targets that need the shared multi-instance lifecycle.
  */
-import {showForegroundPopover} from './foreground-overlay.js?v=cp-crm-dropdown-02a3-20261205';
+import {showForegroundPopover} from './foreground-overlay.js?v=cp-crm-dropdown-02a4-20261205';
 import {
   registerDropdownTrigger, registerOpenDropdown
-} from './dropdown-manager.js?v=cp-crm-dropdown-02a3-20261205';
+} from './dropdown-manager.js?v=cp-crm-dropdown-02a4-20261205';
 
 const DEFAULT_DETAILS_SELECTOR = [
   '.board-nav-section-menu',
