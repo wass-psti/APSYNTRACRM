@@ -31,7 +31,8 @@ test('the sidebar owns application selection while the overview keeps board sear
  assert.match(overview,/dashboardBoardResults\(visibleBoards\)/,'all-board search results missing'+hint);
  assert.ok(!bundle.includes('.dash-app'),'duplicate dashboard application CSS remains'+hint);
  assert.ok(bundle.includes('.aps-account-menu[popover]'),'account menu top-layer CSS missing from the bundle'+hint);
- assert.match(nav,/showPopover\(\)/,'account menu no longer opens in the top layer'+hint);
+ assert.match(nav,/showPopover\(\{source: trigger\}\)/,'account menu no longer opens in the top layer'+hint);
+ assert.match(nav,/showForegroundPopover\(menu, trigger/,'account menu no longer uses shared measured placement'+hint);
  assert.match(nav,/export function mountDashboardSearch/,'dashboard board search behaviour missing'+hint);
  assert.match(nav,/Live search over every dashboard board/,'board-only search contract missing'+hint);
 });
