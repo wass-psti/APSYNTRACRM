@@ -18,6 +18,11 @@ on:
       - 'frontend/tests/foreground-overlay.test.mjs'
       - 'frontend/tests/select-experience.test.mjs'
       - 'frontend/tests/action-menu-experience.test.mjs'
+      - 'frontend/tests/action-icon-consistency.test.mjs'
+      - 'frontend/tests/csp-styles.test.mjs'
+      - 'frontend/tests/tradelink-approval-free-release-assets.test.mjs'
+      - 'frontend/tests/tradelink-shared-document-visibility.test.mjs'
+      - 'frontend/tests/tradelink-ui-integration.test.mjs'
       - 'frontend/tests/search-experience.test.mjs'
       - 'frontend/tests/board-toolbar-popovers.test.mjs'
       - 'scripts/priority5-style-browser.mjs'
@@ -43,6 +48,11 @@ on:
       - 'frontend/tests/foreground-overlay.test.mjs'
       - 'frontend/tests/select-experience.test.mjs'
       - 'frontend/tests/action-menu-experience.test.mjs'
+      - 'frontend/tests/action-icon-consistency.test.mjs'
+      - 'frontend/tests/csp-styles.test.mjs'
+      - 'frontend/tests/tradelink-approval-free-release-assets.test.mjs'
+      - 'frontend/tests/tradelink-shared-document-visibility.test.mjs'
+      - 'frontend/tests/tradelink-ui-integration.test.mjs'
       - 'frontend/tests/search-experience.test.mjs'
       - 'frontend/tests/board-toolbar-popovers.test.mjs'
       - 'scripts/priority5-style-browser.mjs'
@@ -83,6 +93,11 @@ jobs:
           node --check frontend/board/presentation/toolbar-popovers.js
           node --check frontend/teams/teams-controller.js
           node --check frontend/tradelink-draft-workspace.js
+          node --check frontend/tests/action-icon-consistency.test.mjs
+          node --check frontend/tests/csp-styles.test.mjs
+          node --check frontend/tests/tradelink-approval-free-release-assets.test.mjs
+          node --check frontend/tests/tradelink-shared-document-visibility.test.mjs
+          node --check frontend/tests/tradelink-ui-integration.test.mjs
           node --check scripts/priority5-style-browser.mjs
           node --check scripts/cp-crm-dropdown-02a-browser.mjs
       - name: Run dropdown and component regression tests
@@ -95,6 +110,11 @@ jobs:
             frontend/tests/action-menu-experience.test.mjs \
             frontend/tests/search-experience.test.mjs \
             frontend/tests/board-toolbar-popovers.test.mjs
+            frontend/tests/action-icon-consistency.test.mjs \
+            frontend/tests/csp-styles.test.mjs \
+            frontend/tests/tradelink-approval-free-release-assets.test.mjs \
+            frontend/tests/tradelink-shared-document-visibility.test.mjs \
+            frontend/tests/tradelink-ui-integration.test.mjs
       - name: Verify the committed production stylesheet bundle
         run: node scripts/build-priority5-styles.mjs --check
       - name: Run real Chromium dropdown acceptance
