@@ -60,7 +60,7 @@ async function request(url,{method='GET',token=null,body,extra={},timeout=15000,
  const isCurrent=()=>Boolean(context&&context.isCurrent()&&(!mountedContext||host===context));
  if(!isCurrent())throw Error('FuelTrans view is no longer active.');
  if(parsed.pathname.startsWith('/rest/')){
-  const workspace=body?.workspace_id||body?.p_workspace_id||parsed.searchParams.get('workspace_id')?.replace(/^eq\./,'')||(parsed.pathname.startsWith('/rest/v1/rpc/fueltrans_station_')?parsed.searchParams.get('p_workspace_id'):undefined);
+  const workspace=body?.workspace_id||body?.p_workspace_id||parsed.searchParams.get('workspace_id')?.replace(/^eq\./,'')||(/^\/rest\/v1\/rpc\/fueltrans_(station_|technician_analytics_|downtime_rates_)/.test(parsed.pathname)?parsed.searchParams.get('p_workspace_id'):undefined);
   if(workspace!==context.workspaceId)throw Error('FuelTrans workspace does not match the active board.');
   if(method!=='GET'&&!await fuelTransPermission(context,parsed.pathname.endsWith('/fueltrans_memberships')?'manage':'edit'))throw Error('Board editing permission is required.');
   if(!isCurrent())throw Error('FuelTrans access changed.');
@@ -315,4 +315,27 @@ export async function callStationRpc(name,payload){
  const {data}=await request(url,read?{token:s.access_token}:{method:'POST',token:s.access_token,body:payload});
  if(!data||typeof data!=='object'||Array.isArray(data))throw Error('The station registry did not acknowledge the request. Refresh before retrying.');
  return data;
+}
+// CP-FT-ANALYTICS-01: Analytics & Audit server functions (fixed parameter sets).
+const ANALYTICS_RPC01=Object.freeze({
+ fueltrans_technician_analytics_v1:{params:new Set(['p_workspace_id','p_from','p_to']),read:true},
+ fueltrans_downtime_rates_v1:{params:new Set(['p_workspace_id']),read:true},
+ fueltrans_downtime_rates_save_v1:{params:new Set(['p_workspace_id','p_rates','p_expected_revision']),read:false}
+});
+export async function callAnalyticsRpc(name,payload){
+ const spec=ANALYTICS_RPC01[name];
+ if(!spec||!payload||Object.keys(payload).some(key=>!spec.params.has(key))||!('p_workspace_id' in payload))throw Error('Unexpected analytics request.');
+ if(!UUID08.test(String(payload.p_workspace_id)))throw Error('Invalid workspace.');
+ const s=await currentSession();if(!s)throw Error('Authentication required.');
+ const query=new URLSearchParams();for(const [k,v] of Object.entries(payload))if(v!==null&&v!==undefined)query.set(k,String(v));
+ const url=`${CONFIG.url}/rest/v1/rpc/${name}`+(spec.read?'?'+query:'');
+ const {data}=await request(url,spec.read?{token:s.access_token}:{method:'POST',token:s.access_token,body:payload});
+ if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Analytics service returned an unexpected response.');
+ return data;
+}
+/** Most recent ticket lifecycle events for the workspace (RLS-scoped), newest first. */
+export async function readRecentTicketEvents(workspaceId,{limit=200}={}){
+ if(!UUID08.test(String(workspaceId))||!Number.isInteger(limit)||limit<1||limit>500)throw Error('Invalid event request.');
+ const q=new URLSearchParams({select:'id,ticket_id,workspace_id,actor_user_id,event_type,before_state,after_state,recorded_at',workspace_id:`eq.${workspaceId}`,order:'id.desc',limit:String(limit)});
+ return select('fueltrans_ticket_events_v2',q.toString());
 }
