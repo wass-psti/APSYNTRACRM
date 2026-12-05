@@ -29,8 +29,8 @@ test('toolbar integration delegates positioning and lifecycle to the shared mana
   const source=readFileSync('frontend/board/presentation/toolbar-popovers.js','utf8');
   assert.match(source,/installForegroundDetailsMenus/);
   assert.match(source,/selector:BOARD_TOOLBAR_POPOVER_SELECTOR/);
-  assert.doesNotMatch(source,/doc\\.addEventListener|doc\\.removeEventListener/);
-  assert.doesNotMatch(source,/closeBoardToolbarPopovers\\(root,menu\\)/);
+  assert.doesNotMatch(source,/doc\.addEventListener|doc\.removeEventListener/);
+  assert.doesNotMatch(source,/closeBoardToolbarPopovers\(root,menu\)/);
   assert.equal(typeof installBoardToolbarPopoverBehavior(null),'function');
   assert.doesNotThrow(()=>installBoardToolbarPopoverBehavior(null)());
 });
@@ -38,7 +38,7 @@ test('toolbar integration delegates positioning and lifecycle to the shared mana
 test('application still loads the board-only adapter lazily without exclusivity handlers',()=>{
   const app=readFileSync('frontend/app.js','utf8');
   assert.ok(app.includes("boardToolbarPopoverPromise=import('./board/presentation/toolbar-popovers.js?v=cp-crm-dropdown-02a-20261205')"));
-  assert.match(app,/installBoardToolbarPopoverBehavior\\(root,document\\)/);
-  assert.doesNotMatch(app,/closeBoardCardMenus\\(active\\)/);
-  assert.doesNotMatch(app,/if\\(event\\.target\\.open\\)closeBoardCardMenus/);
+  assert.match(app,/installBoardToolbarPopoverBehavior\(root,document\)/);
+  assert.doesNotMatch(app,/closeBoardCardMenus\(active\)/);
+  assert.doesNotMatch(app,/if\(event\.target\.open\)closeBoardCardMenus/);
 });
