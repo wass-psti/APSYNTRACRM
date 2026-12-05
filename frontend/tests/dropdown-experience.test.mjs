@@ -43,8 +43,8 @@ test('native disclosure menus use one top-layer placement path with a usable fal
   assert.match(experience,/showForegroundPopover\(panel,\s*trigger/);
   assert.match(experience,/registerOpenDropdown\(trigger,\s*panel/);
   assert.match(experience,/registerDropdownTrigger\(trigger\)/);
-  assert.match(experience,/details\.addEventListener\('toggle',onToggle\)/);
-  assert.match(experience,/details\.removeEventListener\('toggle',onToggle\)/);
+  assert.match(experience,/details\.addEventListener\('toggle',\s*onToggle\)/);
+  assert.match(experience,/details\.removeEventListener\('toggle',\s*onToggle\)/);
   assert.match(experience,/detailsMaxHeight/);
   assert.match(overlay,/calculateMenuPlacement/);
 });
