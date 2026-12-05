@@ -5,7 +5,7 @@
  */
 import {
   registerOpenDropdown, getOpenDropdownCleanup
-} from './dropdown-manager.js';
+} from './dropdown-manager.js?v=cp-crm-dropdown-02a-20261205';
 
 const KINDS = new Set(['select', 'action', 'search', 'menu']);
 const POSITION_TOLERANCE = 34;
