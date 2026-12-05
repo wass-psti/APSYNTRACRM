@@ -4,7 +4,7 @@
  * Measured CSSOM rules keep positioning compatible with style-src-attr 'none'.
  */
 import {
-  registerOpenDropdown, getOpenDropdownCleanup
+  registerOpenDropdown, getOpenDropdownDismiss
 } from './dropdown-manager.js?v=cp-crm-dropdown-02a-20261205';
 
 const KINDS = new Set(['select', 'action', 'search', 'menu']);
@@ -205,7 +205,7 @@ export function showForegroundPopover(menu, trigger, {
   if (!menu?.isConnected || !trigger?.isConnected || !KINDS.has(kind) ||
       typeof menu.showPopover !== 'function') return null;
 
-  const existing = getOpenDropdownCleanup(doc, menu);
+  const existing = getOpenDropdownDismiss(doc, menu);
   if (existing) return existing;
   if (!supportsForegroundPopover(doc)) return null;
 
