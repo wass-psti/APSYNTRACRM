@@ -95,6 +95,11 @@ SET apsyntra.test_disposable='on';
 \i /repo/supabase/migrations/20261203091000_cp_tt_ot_bootstrap_self_review_recovery.sql
 \i /repo/supabase/migrations/20261203100000_cp_tt_ot_overnight_01a_admin_current_day.sql
 \i /repo/supabase/pending-migrations/20261203120000_cp_tt_ot_overnight_01b_multiple_intervals.sql
+\i /repo/supabase/migrations/20261203130000_cp_tt_ot_no_cutoff_attendance_sync.sql
+\i /repo/supabase/migrations/20261203140000_cp_tt_hr_attendance_admin_and_corrections.sql
+\i /repo/supabase/migrations/20261203150000_cp_tt_admin_ot_no_cutoff.sql
+\i /repo/supabase/migrations/20261203160000_cp_tt_ot_edit_delete_exact_minutes.sql
+\i /repo/supabase/migrations/20261205153336_cp_tt_ot_cumulative_exact_minutes.sql
 SQL
 docker cp "/tmp/$ID-duration-ot-apply.sql" "$DB:/tmp/duration-ot-apply.sql"
 rm -f "/tmp/$ID-duration-ot-apply.sql"
