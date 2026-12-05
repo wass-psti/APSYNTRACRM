@@ -146,7 +146,9 @@ try{
    paths:el.querySelectorAll('path,rect,circle,line,polyline').length,
    text:el.textContent
   })));
-  assert.ok(results.every(icon=>icon.name&&icon.width>0&&icon.height>0&&icon.paths>0&&icon.text===''),selector+' has valid visible SVG icons');
+  const invalid=results.filter(icon=>!icon.name||icon.width<=0||icon.height<=0||icon.paths<=0||icon.text!=='');
+  if(invalid.length)console.log('BOARD_ICON_BROWSER_DIAGNOSTIC',selector,JSON.stringify(invalid));
+  assert.equal(invalid.length,0,selector+' has valid visible SVG icons');
  }
  assert.equal(await page.locator('.sidebar-board-icon .board-lucide-icon').count(),8,'sidebar recent boards use Lucide');
  assert.equal(await page.locator('.overview-board-grid .board-lucide-icon').count(),8,'Overview board cards use Lucide');
