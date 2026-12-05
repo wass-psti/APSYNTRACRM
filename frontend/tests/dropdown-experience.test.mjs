@@ -11,6 +11,7 @@ const overlay=readFileSync('frontend/foreground-overlay.js','utf8');
 const sidebar=readFileSync('frontend/board-navigation-sections.js','utf8');
 const teams=readFileSync('frontend/teams/teams-controller.js','utf8');
 const timeLog=readFileSync('frontend/time-tracker-log.js','utf8');
+const fundTracker=readFileSync('frontend/frt-finance-ui.js','utf8');
 const tradeLink=readFileSync('frontend/tradelink-draft-workspace.js','utf8');
 const fuelTrans=readFileSync('frontend/fueltrans/app.js','utf8');
 const fundTracker=readFileSync('frontend/frt-finance-ui.js','utf8');
@@ -25,7 +26,8 @@ test('shared details integration covers recursive sidebar, Teams and TimeTracker
     '.board-nav-move-menu',
     '.teams-menu',
     '.tt-log-filter-popover',
-    '.ft-date-range'
+    '.ft-date-range',
+    '.frt-ref-more'
   ]) assert.ok(experience.includes(selector),selector);
   assert.match(experience,/\.board-nav-section-menu-items/);
   assert.match(experience,/\.board-nav-move-options/);
@@ -33,6 +35,8 @@ test('shared details integration covers recursive sidebar, Teams and TimeTracker
   assert.match(experience,/\.tt-log-filter-panel/);
   assert.match(experience,/\.ft-date-range-panel/);
   assert.match(experience,/\.ft-date-range/);
+  assert.match(experience,/\.frt-ref-more-menu/);
+  assert.match(fundTracker,/frt-ref-more/);
   assert.match(sidebar,/board-nav-section-menu/);
   assert.match(timeLog,/tt-log-filter-popover/);
 });
