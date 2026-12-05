@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {
- supportsForegroundPopover,showForegroundPopover,isForegroundPositionValid,calculateActionMenuPlacement,
- calculateSelectMenuPlacement
+ supportsForegroundPopover,showForegroundPopover,isForegroundPositionValid,calculateMenuPlacement,
+ calculateActionMenuPlacement,calculateSelectMenuPlacement
 } from '../foreground-overlay.js';
 
 const implementation=readFileSync('frontend/foreground-overlay.js','utf8');
+const manager=readFileSync('frontend/dropdown-manager.js','utf8');
 const css=readFileSync('frontend/foreground-overlay.css','utf8');
 const select=readFileSync('frontend/select-experience.js','utf8');
 const action=readFileSync('frontend/action-menu-experience.js','utf8');
@@ -20,7 +21,8 @@ function classSet(){
   remove:(...names)=>names.forEach(name=>data.delete(name)),
   contains:name=>data.has(name)};
 }
-function fixture({supported=true,cssom=true,
+function fixture({supported=true,anchorSupport=true,positionAreaSupport=true,
+ tryFallbackSupport=true,cssom=true,
  href='https://wass-psti.github.io/APSYNTRACRM/frontend/foreground-overlay.css'}={}){
  const rules=[],pending=[];
  const sheet={
@@ -39,9 +41,10 @@ function fixture({supported=true,cssom=true,
  const listeners=new Map();
  const window={
   CSS:{supports:(key,value)=>{
-   if(!supported)return false;
+   if(!supported||!anchorSupport)return false;
    return key==='position-anchor'&&value==='auto'||
-    key==='top'&&value==='anchor(bottom)';
+    key==='position-area'&&positionAreaSupport&&value==='bottom span-left'||
+    key==='position-try-fallbacks'&&tryFallbackSupport&&value==='flip-block,flip-inline';
   }},
   innerWidth:1100,innerHeight:820,
   location:{origin:'https://wass-psti.github.io'},
@@ -54,7 +57,7 @@ function fixture({supported=true,cssom=true,
   defaultView:window,
   baseURI:'https://wass-psti.github.io/APSYNTRACRM/',
   styleSheets:cssom?[sheet]:[],
-  createElement:()=>({showPopover(){}}),
+  createElement:()=>supported?{showPopover(){}}:{},
   addEventListener:(name,fn)=>listeners.set('document:'+name,fn),
   removeEventListener:name=>listeners.delete('document:'+name)
  };
@@ -75,9 +78,9 @@ function fixture({supported=true,cssom=true,
   getAttribute:name=>attributes.has(name)?attributes.get(name):null,
   setAttribute:(name,value)=>attributes.set(name,String(value)),
   removeAttribute:name=>attributes.delete(name),
-  showPopover({source}={}){
-   if(!source)throw Error('source is required by test fixture');
-   assert.equal(source,trigger);open=true;shown++;
+  showPopover(options){
+   if(options?.source)assert.equal(options.source,trigger);
+   open=true;shown++;
   },
   hidePopover(){open=false;hidden++;},
   matches:selector=>selector===':popover-open'&&open
@@ -90,7 +93,7 @@ function fixture({supported=true,cssom=true,
   get hidden(){return hidden;}
  };
 }
-test('feature detection fails closed without CSS anchors or native Popover API',()=>{
+test('feature detection requires the native Popover API but not CSS anchor positioning',()=>{
  const yes=fixture();
  assert.equal(supportsForegroundPopover(yes.document),true);
  const no=fixture({supported:false});
@@ -111,6 +114,7 @@ test('foreground overlay is top-layer, keeps native DOM ancestry and cleans up a
  assert.equal(f.open,true);
  assert.equal(f.menu.parentElement,parent,'popover must not move the DOM');
  assert.equal(f.menu.getAttribute('popover'),'manual');
+ assert.equal(f.menu.classList.contains('aps-foreground-menu'),true);
  assert.equal(f.trigger.classList.contains('aps-foreground-anchor-select'),true);
  assert.equal(f.menu.classList.contains('aps-foreground-select'),true);
  stop();
@@ -119,27 +123,62 @@ test('foreground overlay is top-layer, keeps native DOM ancestry and cleans up a
  assert.equal(f.menu.getAttribute('popover'),null);
  assert.equal(f.trigger.classList.contains('aps-foreground-anchor-select'),false);
  assert.equal(f.menu.classList.contains('aps-foreground-surface'),false);
+ assert.equal(f.menu.classList.contains('aps-foreground-menu'),false);
  assert.doesNotThrow(stop);
 });
-test('opening another surface dismisses earlier popover and invokes its state reset',()=>{
+test('opening another surface preserves both independent popovers and their state',()=>{
  const first=fixture(),second=fixture();
- // Both surfaces reside in the same logical document.
+ // Both surfaces share one document and stylesheet.
  second.menu.ownerDocument=first.document;
+ second.menu.id='aps-action-menu-second';
  const closed=[];
  const endFirst=showForegroundPopover(first.menu,first.trigger,{
-  kind:'select',onDismiss:()=>closed.push('old dropdown closed')
+  kind:'select',onDismiss:()=>closed.push('first closed')
  });
  assert.equal(first.open,true);
  const endSecond=showForegroundPopover(second.menu,second.trigger,{
-  kind:'action',onDismiss:()=>closed.push('new menu closed')
+  kind:'action',onDismiss:()=>closed.push('second closed')
  });
- assert.deepEqual(closed,['old dropdown closed']);
- assert.equal(first.open,false);
+ assert.deepEqual(closed,[]);
+ assert.equal(first.open,true);
  assert.equal(second.open,true);
- endFirst();
  endSecond();
+ assert.deepEqual(closed,[]);
  assert.equal(second.open,false);
+ assert.equal(first.open,true);
+ endFirst();
+ assert.equal(first.open,false);
 });
+
+test('search falls back instead of flashing at an unresolved origin when CSSOM and anchor support are absent',()=>{
+ const f=fixture({supported:true,anchorSupport:false,cssom:false});
+ assert.equal(supportsForegroundPopover(f.document),true);
+ assert.equal(showForegroundPopover(f.menu,f.trigger,{kind:'search'}),null);
+ assert.equal(f.open,false);
+ assert.equal(f.shown,0);
+});
+test('shared placement flips, shifts and constrains generic menus near viewport edges',()=>{
+ const viewport={left:0,top:0,width:390,height:667};
+ const anchor={left:350,right:378,top:610,bottom:646};
+ const menu={width:260,height:560};
+ const position=calculateMenuPlacement(anchor,menu,viewport,{
+  gap:8,padding:10,maxHeight:560,align:'end'
+ });
+ assert.ok(position);
+ assert.equal(position.placement,'top-end');
+ assert.ok(position.left>=10);
+ assert.ok(position.left+position.width<=380);
+ assert.ok(position.top>=10);
+ assert.ok(position.top+Math.min(menu.height,position.maxHeight)<=657);
+ const topMenu=calculateMenuPlacement(
+  {left:12,right:48,top:12,bottom:48},
+  {width:240,height:180},viewport,{align:'start'}
+ );
+ assert.equal(topMenu.placement,'bottom-start');
+ assert.ok(topMenu.left>=10);
+ assert.ok(topMenu.top>=10);
+});
+
 test('modal and command menu existing popover state is restored on cleanup',()=>{
  const f=fixture();
  f.menu.setAttribute('popover','auto');
@@ -154,13 +193,14 @@ test('only approved surface categories can use the shared top layer',()=>{
  assert.equal(f.shown,0);
  assert.equal(showForegroundPopover({...f.menu,isConnected:false},f.trigger),null);
  assert.equal(showForegroundPopover(f.menu,{...f.trigger,isConnected:false}),null);
- assert.match(implementation,/new WeakMap\(\)/);
- assert.match(implementation,/new Set\(\['select','action','search'\]\)/);
+ assert.match(manager,/new WeakMap\(\)/);
+ assert.match(implementation,/new Set\(\[\s*'select'\s*,\s*'action'\s*,\s*'search'\s*,\s*'menu'\s*\]\)/);
 });
 test('select options retain their original native form and work outside clipped board cells',()=>{
- assert.match(select,/import \{showForegroundPopover,supportsForegroundPopover\} from '\.\/foreground-overlay\.js'/);
+ assert.match(select,/import \{showForegroundPopover,supportsForegroundPopover\} from '\.\/foreground-overlay\.js(?:\?v=[^']+)?'/);
  assert.match(select,/stopForeground=showForegroundPopover\(list,trigger,\{/);
- assert.match(select,/kind:'select',onDismiss:\(\)=>close\(false\)/);
+ assert.match(select,/kind:'select',maxHeight:360,onDismiss:\(\)=>close\(false\)/);
+ assert.match(select,/if\(!stopForeground\)\{\s*stopManager=registerOpenDropdown\(trigger,list,\(\)=>close\(false\)\);\s*if\(!stopManager\)\{close\(false\);return;\}/);
  assert.match(select,/stopForeground\?\.\(\);stopForeground=null/);
  assert.match(select,/if\(win\.CSS\?\.supports&&!supportsForegroundPopover\(doc\)\)return/);
  assert.match(select,/select\.dispatchEvent\(new Event\('change',\{bubbles:true\}\)\)/);
@@ -183,25 +223,24 @@ test('board, group and column action menus stay in the delegated click hierarchy
 });
 test('search suggestions retain input focus and original filtering with top-layer positioning',()=>{
  assert.match(search,/stopForeground=showForegroundPopover\(menu,input,\{/);
- assert.match(search,/kind:'search',onDismiss:\(\)=>close\(\)/);
+ assert.match(search,/kind:'search',maxHeight:315,onDismiss:\(\)=>close\(\)/);
+ assert.match(search,/if\(!stopForeground\)\{\s*stopManager=registerOpenDropdown\(input,menu,\(\)=>close\(\)\);\s*if\(!stopManager\)\{close\(\);return;\}/);
  assert.match(search,/stopForeground\?\.\(\);stopForeground=null/);
  assert.match(search,/input\.dispatchEvent\(new Event\('input',\{bubbles:true\}\)\)/);
- assert.match(css,/\.aps-search-suggestions\.aps-foreground-search:popover-open/);
- assert.match(css,/\.aps-search-suggestions\.aps-foreground-search:popover-open/);
+ assert.match(implementation,/calculateMenuPlacement\(anchor,\s*before,\s*viewport/);
+ assert.match(implementation,/const placementRule = createPlacementRule\(doc, menu, maxHeight\)/);
+ assert.match(css,/\.aps-foreground-menu:popover-open/);
 });
-test('overlay CSS uses browser top layer and anchors without global z-index inflation or CSP bypass',()=>{
+test('overlay CSS uses the browser top layer and measured CSP-compatible placement',()=>{
  for(const token of [
-  'position-anchor:auto!important',
+  '.aps-foreground-menu:popover-open',
   'aps-foreground-pending',
-  'position-try-fallbacks:flip-block,flip-inline',
-  'top:calc(anchor(bottom)',
-  'bottom:calc(anchor(top)',
-  'right:anchor(right)',
-  'width:anchor-size(width)',
   ':popover-open','@media(prefers-reduced-motion:reduce)'
  ])assert.ok(css.includes(token),token);
  assert.doesNotMatch(css,/z-index:\s*\d+|@import|url\(https?:|will-change|animation:.*infinite/);
  assert.match(implementation,/rule\.style\.setProperty\('top'/);
+ assert.match(implementation,/calculateMenuPlacement\(anchor,\s*before,\s*viewport/);
+ assert.match(implementation,/position-anchor:none!important/);
  assert.doesNotMatch(implementation,/menu\.style\.|trigger\.style\.|setAttribute\s*\(\s*['"]style['"]/);
  assert.match(html,/style-src-attr 'none'/);
  assert.match(html,/script-src 'self' https:\/\/unpkg\.com;/);
@@ -215,16 +254,22 @@ test('production Pages manifest protects shared overlay code and overlay CSS',()
  assert.doesNotMatch(implementation,/fetch\(|\.rpc\(|setTimeout\(|setInterval\(|localStorage|sessionStorage|sendBeacon/);
 });
 
-test('explicit implicit anchor avoids unnamed top-left popovers in all three menu categories',()=>{
- assert.match(implementation,/menu\.showPopover\(\{source:trigger\}\)/);
- assert.match(implementation,/win\.CSS\.supports\('position-anchor','auto'\)/);
+test('measured placement avoids implicit anchor dependence and unnamed top-left popovers',()=>{
+ assert.match(implementation,/menu\.showPopover\(\{source: trigger\}\)/);
+ assert.match(implementation,/calculateMenuPlacement\(anchor, before, viewport/);
  assert.match(implementation,/getBoundingClientRect\(\)/);
+ assert.match(implementation,/position-anchor:none!important/);
+ assert.match(implementation,/if \(!placementRule && !anchorFallback\) \{/);
+ assert.match(implementation,/const anchorFallback = !placementRule && kind === 'menu' &&\s*allowAnchorFallback && supportsCssAnchorPositioning\(doc\)/);
+ assert.match(implementation,/css\?\.supports\?\.\('position-area', 'bottom span-left'\)/);
+ assert.match(implementation,/css\?\.supports\?\.\('position-try-fallbacks', 'flip-block,flip-inline'\)/);
+ assert.match(implementation,/isMenuAdjacentToAnchor\(anchor, after\)/);
+ assert.match(implementation,/isForegroundPositionValid\(anchor, after, viewport\)/);
  assert.match(css,/\.aps-action-popover\.aps-foreground-action:popover-open/);
  assert.match(css,/\.aps-select-listbox\.aps-foreground-select:popover-open/);
  assert.match(css,/\.aps-search-suggestions\.aps-foreground-search:popover-open/);
- assert.match(css,/position-anchor:auto!important/);
+ assert.match(css,/\.aps-foreground-menu:popover-open/);
  assert.doesNotMatch(css,/position-anchor:--aps-foreground-/);
- assert.doesNotMatch(implementation,/menu\.showPopover\(\)/);
 });
 test('viewport-relative geometry accepts adjacent dropdowns at all edges and rejects 0,0 regressions',()=>{
  const trigger={left:1020,right:1060,top:590,bottom:628};
@@ -284,14 +329,36 @@ test('valid placement reveals menu, tracks scroll/resize and disposes listeners 
  assert.equal(m.events.size,0);
  assert.equal(m.f.open,false);
 });
-test('engines rejecting showPopover source cannot silently open an unanchored menu',()=>{
+test('engines rejecting the optional showPopover source use measured CSSOM placement',()=>{
  const f=fixture();
  let calls=0;
- f.menu.showPopover=()=>{calls++;throw Error('no source support');};
+ const original=f.menu.showPopover.bind(f.menu);
+ f.menu.showPopover=options=>{
+  calls++;
+  if(options?.source)throw Error('source option unsupported');
+  return original(options);
+ };
+ const stop=showForegroundPopover(f.menu,f.trigger,{kind:'action'});
+ assert.equal(typeof stop,'function');
+ assert.equal(calls,2);
+ f.flush();
+ assert.equal(f.open,true);
+ assert.equal(f.menu.classList.contains('aps-foreground-pending'),false);
+ assert.equal(f.rules.length,1);
+ stop();
+ assert.equal(f.open,false);
+ assert.equal(f.rules.length,0);
+});
+
+test('a menu is not exposed when both popover overloads fail',()=>{
+ const f=fixture();
+ let calls=0;
+ f.menu.showPopover=()=>{calls++;throw Error('popover unavailable');};
  assert.equal(showForegroundPopover(f.menu,f.trigger,{kind:'action'}),null);
- assert.equal(calls,1);
+ assert.equal(calls,2);
+ assert.equal(f.open,false);
  assert.equal(f.menu.getAttribute('popover'),null);
- assert.equal(f.menu.classList.contains('aps-foreground-surface'),false);
+ assert.equal(f.rules.length,0);
 });
 
 test('measured action menus use actual trigger geometry rather than CSS anchors',()=>{
@@ -409,6 +476,93 @@ test('select placement chooses fit, flips vertically, clamps both horizontal edg
   {left:100,top:200,width:240,height:420});
  assert.ok(zoom.left>=109&&zoom.left+zoom.width<=331);
  assert.ok(zoom.top>=209&&zoom.top+Math.min(zoom.maxHeight,260)<=611);
+});
+
+test('duplicate foreground registration cannot take ownership of an open menu',()=>{
+ const f=fixture();
+ const first=showForegroundPopover(f.menu,f.trigger,{kind:'action'});
+ assert.equal(typeof first,'function');
+ f.flush();
+ const duplicate=showForegroundPopover(f.menu,f.trigger,{kind:'action'});
+ assert.equal(duplicate,null);
+ assert.equal(f.open,true);
+ first();
+ assert.equal(f.open,false);
+ assert.equal(f.rules.length,0);
+});
+
+test('search returns to its Floating UI owner when measured CSSOM positioning is unavailable',()=>{
+ const f=fixture({cssom:false,anchorSupport:true});
+ assert.equal(showForegroundPopover(f.menu,f.trigger,{kind:'search'}),null);
+ assert.equal(f.open,false);
+ assert.equal(f.rules.length,0);
+});
+
+test('only the opted-in legacy menu uses a hidden-until-validated anchor fallback',()=>{
+ const f=fixture({cssom:false,anchorSupport:true});
+ f.menu.getBoundingClientRect=()=>({
+  left:700,top:352,right:910,bottom:472,width:210,height:120
+ });
+ const stop=showForegroundPopover(f.menu,f.trigger,{
+  kind:'menu',allowAnchorFallback:true
+ });
+ assert.equal(typeof stop,'function');
+ assert.equal(f.menu.classList.contains('aps-foreground-pending'),true);
+ f.flush();
+ assert.equal(f.open,true);
+ assert.equal(f.menu.classList.contains('aps-foreground-pending'),false);
+ stop();
+ assert.equal(f.open,false);
+});
+
+test('legacy anchor fallback accepts a correctly flipped menu above its trigger',()=>{
+ const f=fixture({cssom:false,anchorSupport:true});
+ f.menu.getBoundingClientRect=()=>({
+  left:700,top:180,right:910,bottom:300,width:210,height:120
+ });
+ const stop=showForegroundPopover(f.menu,f.trigger,{
+  kind:'menu',allowAnchorFallback:true
+ });
+ assert.equal(typeof stop,'function');
+ f.flush();
+ assert.equal(f.open,true);
+ assert.equal(f.menu.classList.contains('aps-foreground-pending'),false);
+ stop();
+ assert.equal(f.open,false);
+});
+
+test('legacy anchor fallback rejects an unpositioned top-left menu before revealing it',()=>{
+ const f=fixture({cssom:false,anchorSupport:true});
+ f.trigger.getBoundingClientRect=()=>({
+  left:0,top:0,right:38,bottom:30,width:38,height:30
+ });
+ const stop=showForegroundPopover(f.menu,f.trigger,{
+  kind:'menu',allowAnchorFallback:true
+ });
+ assert.equal(typeof stop,'function');
+ f.flush();
+ assert.equal(f.open,false,'an overlapping menu at the viewport origin is not valid placement');
+ assert.equal(f.menu.classList.contains('aps-foreground-pending'),false);
+ assert.equal(f.rules.length,0);
+});
+
+test('anchor fallback cannot be enabled for selects, search or action menus',()=>{
+ const f=fixture({cssom:false,anchorSupport:true});
+ assert.equal(showForegroundPopover(f.menu,f.trigger,{
+  kind:'action',allowAnchorFallback:true
+ }),null);
+ assert.equal(f.open,false);
+});
+
+test('legacy anchor fallback requires the exact CSS positioning and flip features used by TradeLink',()=>{
+ const missingArea=fixture({cssom:false,positionAreaSupport:false});
+ assert.equal(showForegroundPopover(missingArea.menu,missingArea.trigger,{
+  kind:'menu',allowAnchorFallback:true
+ }),null);
+ const missingFlip=fixture({cssom:false,tryFallbackSupport:false});
+ assert.equal(showForegroundPopover(missingFlip.menu,missingFlip.trigger,{
+  kind:'menu',allowAnchorFallback:true
+ }),null);
 });
 
 test('select overlay uses viewport CSSOM coordinates and recalculates after scrolling',()=>{

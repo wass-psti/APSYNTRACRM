@@ -73,10 +73,10 @@ test('all other Lucide menu glyphs remain 17px stroke icons',()=>{
 });
 test('global component selectors cover overview/card/group/board/column action menus',()=>{
  assert.deepEqual(ACTION_MENU_SELECTORS,[
-  '.board-card-actions','.board-group-actions','.board-actions-menu'
+  '.board-card-actions','.board-group-actions','.board-actions-menu','.frt-ref-more'
  ]);
  for(const name of ACTION_MENU_SELECTORS)
-  assert.ok(app.includes(name.slice(1)),name);
+  assert.ok(js.includes(name),name);
  assert.match(board,/class="board-column-more"/);
  assert.match(js,/button\.classList\.add\('aps-ellipsis-trigger'\)/);
  assert.match(js,/trigger\.classList\.add\('aps-ellipsis-trigger'\)/);
@@ -120,7 +120,7 @@ test('shared SVGs remain decorative with existing keyboard, action, and overlay 
  assert.match(js,/trigger\.setAttribute\('aria-expanded',String\(details\.open\)\)/);
  assert.match(js,/menu\.addEventListener\('keydown',keyboard\.keydown/);
  assert.match(js,/showForegroundPopover\(menu,trigger,\{/);
- assert.match(overlay,/calculateActionMenuPlacement\(anchor,before,viewport\)/);
+ assert.match(overlay,/calculateMenuPlacement\(anchor,\s*menu,\s*viewport,/);
  assert.match(overlay,/sheet\.deleteRule\(index\)/);
  assert.match(js,/item\.prepend\(glyph\)/);
  assert.doesNotMatch(js,/\.innerHTML\s*=|setAttribute\('style'|\.style\s*\.|eval\(/);

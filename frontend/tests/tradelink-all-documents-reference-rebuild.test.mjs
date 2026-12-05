@@ -36,7 +36,9 @@ test('reference All Documents uses real signed row fields, compact menu, and no 
  assert.match(html,/data-action="tradelink-documents-unhide-selection"/);
  assert.match(html,/name="visibilityMode"/);
  assert.match(html,/data-tradelink-action-menu/);
- assert.match(html,/popovertarget="tl-doc-menu-bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"/);
+ assert.match(html,/data-aps-popover-target="tl-doc-menu-bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"/);
+ assert.match(html,/aria-haspopup="menu"/);
+ assert.match(html,/popover="manual"/);
  assert.match(html,/Preview\/Edit/);
  assert.match(html,/data-action="tradelink-document-print"/);
  assert.match(html,/data-action="tradelink-draft-archive"/);
