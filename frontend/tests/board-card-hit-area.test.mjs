@@ -31,7 +31,7 @@ test('catalog card uses one semantic navigational link and decorative icon',()=>
  assert.equal((markup.match(/<a\b/g)||[]).length,1);
  assert.equal((markup.match(/<\/a>/g)||[]).length,1);
  assert.match(markup,new RegExp('class="board-card-main" href="#/boards/'+id+'" aria-label="Open Contacts"'));
- assert.match(markup,/<span class="board-symbol blue" aria-hidden="true">C<\/span>/);
+ assert.match(markup,/<span class="board-symbol blue" aria-hidden="true"><svg class="board-lucide-icon" data-lucide-name="users"/);
  assert.doesNotMatch(markup,/board-card-symbol-link|onclick=|role="button"|tabindex="0"/);
  assert.ok(markup.indexOf('</div><a class="board-card-main"')>markup.indexOf('</details>'));
  assert.match(app,/if\(parts\[0\]==='boards'&&validUuid\(parts\[1\]\)\)/);
