@@ -12,7 +12,8 @@ const DEFAULT_DETAILS_SELECTOR = [
   '.board-nav-section-parent-menu',
   '.board-nav-move-menu',
   '.teams-menu',
-  '.tt-log-filter-popover'
+  '.tt-log-filter-popover',
+  '.ft-date-range'
 ].join(',');
 
 const PANEL_SELECTORS = [
@@ -21,7 +22,8 @@ const PANEL_SELECTORS = [
   ':scope > .board-tool-menu-panel',
   ':scope > .board-column-menu-content',
   ':scope > .teams-popover',
-  ':scope > .tt-log-filter-panel'
+  ':scope > .tt-log-filter-panel',
+  ':scope > .ft-date-range-panel'
 ];
 
 const installedDetails = new WeakMap();
@@ -36,7 +38,7 @@ function panelFor(details) {
 }
 
 function detailsPlacement(details) {
-  return details.matches('.board-tool-menu,.board-column-menu')
+  return details.matches('.board-tool-menu,.board-column-menu,.ft-date-range')
     ? 'bottom-start' : 'bottom-end';
 }
 
@@ -46,6 +48,7 @@ function detailsMaxHeight(details) {
   if (details.matches('.board-nav-section-menu')) return 360;
   if (details.matches('.teams-menu')) return 400;
   if (details.matches('.tt-log-filter-popover')) return 480;
+  if (details.matches('.ft-date-range')) return 400;
   if (details.matches('.board-column-menu')) return 450;
   return 370;
 }
