@@ -60,7 +60,8 @@ test('three-dot summary and menu actions remain separate from navigation',()=>{
  assert.match(sharedCss,/\.board-card-actions>summary:focus-visible/);
  assert.match(sharedCss,/touch-action:manipulation/);
  assert.match(app,/document\.addEventListener\('click',event=>\{/);
- assert.match(app,/startActionMenuExperience\(document\.body\)/);\n assert.doesNotMatch(app,/closeBoardCardMenus\(active\)/);
+ assert.match(app,/startActionMenuExperience\(document\.body\)/);
+ assert.doesNotMatch(app,/closeBoardCardMenus\(active\)/);
  assert.match(app,/root\.addEventListener\('toggle',event=>\{/);
  assert.match(app,/case 'board-card-edit'/);
  assert.match(app,/case 'board-card-trash'/);
