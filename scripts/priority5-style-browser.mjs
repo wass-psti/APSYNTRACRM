@@ -40,7 +40,7 @@ const menuHtml=`<!doctype html><html><head><meta charset="utf-8">
 <div id="app"><div class="shell">
 <aside class="aps-sidebar" style="width:250px;position:relative">
  <div class="sidebar-nav-scroll" style="height:100vh;overflow:auto">
-  <details class="board-nav-section-menu" style="position:fixed;right:8px;bottom:8px">
+  <details class="board-nav-section-menu" style="position:fixed;left:8px;bottom:8px">
    <summary>Section actions</summary>
    <div class="board-nav-section-menu-items">
     <button type="button" data-board-nav-action="rename">Rename</button>
@@ -85,7 +85,7 @@ const menuHtml=`<!doctype html><html><head><meta charset="utf-8">
   <button type="button" data-action="board-card-edit">Edit card</button>
   <button type="button" data-action="board-card-trash">Trash card</button>
  </div></details></div>
-<div class="board-customize-toolbar" style="position:fixed;bottom:10px;right:10px;z-index:3;display:flex;gap:8px">
+<div class="board-customize-toolbar bottom-toolbar" style="position:fixed;bottom:10px;right:10px;z-index:3;display:flex;gap:8px">
  <details class="board-tool-menu"><summary>Bottom filter</summary>
   <div class="board-tool-menu-panel"><button type="button">Bottom action</button></div>
  </details>
@@ -263,9 +263,10 @@ async function run(){
   // Regression for a real bug exposed by Priority 5 bundling: previously
   // foreground-overlay.js searched only the removed standalone CSS link.
   // Check all three enhanced action menus at desktop/tablet/mobile sizes.
-  for(const width of [1280,768,390]){
+  for(const {width,height} of [{width:1280,height:840},{width:768,height:840},
+   {width:390,height:844},{width:390,height:667}]){
    await page.call('Emulation.setDeviceMetricsOverride',{
-    width,height:840,deviceScaleFactor:1,mobile:width<768});
+    width,height,deviceScaleFactor:1,mobile:width<768});
    await page.call('Page.navigate',{url:'http://127.0.0.1:'+port+'/menu-fixture?width='+width});
    await until(()=>page.evaluate('window.__menuReady===true'),120);
    for(const kind of ['board-actions-menu','board-group-actions','board-card-actions']){
@@ -298,6 +299,109 @@ async function run(){
     assert.equal(report.atop,true,kind+' must paint above toolbars/panels at '+width+'px');
    }
   }
+  // All dropdown families can coexist; placement is based on the available
+  // viewport, and dismissal is scoped to the interaction target.
+  await page.call('Emulation.setDeviceMetricsOverride',{
+   width:390,height:667,deviceScaleFactor:1,mobile:true});
+  await page.call('Page.navigate',{url:'http://127.0.0.1:'+port+'/menu-fixture?multi'});
+  await until(()=>page.evaluate('window.__menuReady===true'),120);
+  await page.evaluate(\`(()=>{
+   const open=selector=>{
+    const details=document.querySelector(selector);
+    const trigger=details?.querySelector(':scope > summary');
+    if(!trigger)throw Error('Missing dropdown trigger '+selector);
+    trigger.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,composed:true}));
+    trigger.click();
+   };
+   open('.board-actions-menu');
+   open('.board-tool-menu');
+   open('.board-column-menu');
+   open('.board-group-actions');
+   open('.board-card-actions');
+   open('.board-nav-section-menu');
+   open('.board-nav-section-parent-menu');
+   open('.bottom-toolbar .board-tool-menu');
+  })()\`);
+  await until(()=>page.evaluate(\`(()=>{
+   const menus=[...document.querySelectorAll(':popover-open')];
+   return menus.length===8&&menus.every(menu=>
+    !menu.classList.contains('aps-foreground-pending'));
+  })()\`),120);
+  const concurrent=await page.evaluate(\`(()=>{
+   const menus=[...document.querySelectorAll(':popover-open')];
+   const within=menus.every(menu=>{
+    const r=menu.getBoundingClientRect();
+    return r.width>100&&r.height>30&&r.left>=-1&&r.top>=-1&&
+     r.right<=innerWidth+1&&r.bottom<=innerHeight+1;
+   });
+   const bottom=document.querySelector('.bottom-toolbar .board-tool-menu');
+   const bottomTrigger=bottom.querySelector('summary').getBoundingClientRect();
+   const bottomMenu=bottom.querySelector('.board-tool-menu-panel').getBoundingClientRect();
+   const bottomHit=document.elementFromPoint(
+    bottomMenu.left+Math.min(30,bottomMenu.width/2),
+    bottomMenu.top+Math.min(25,bottomMenu.height/2));
+   return {count:menus.length,within,
+    bottomFlipped:bottomMenu.top<bottomTrigger.top,
+    bottomShifted:bottomMenu.right<=innerWidth+1,
+    bottomAtop:bottomHit===bottom.querySelector('.board-tool-menu-panel')||
+     bottom.querySelector('.board-tool-menu-panel').contains(bottomHit)};
+  })()\`);
+  assert.equal(concurrent.count,8,'all eight independent menus must remain open');
+  assert.equal(concurrent.within,true,'every open menu must fit the mobile viewport');
+  assert.equal(concurrent.bottomFlipped,true,'bottom toolbar menu must flip upward');
+  assert.equal(concurrent.bottomShifted,true,'bottom toolbar menu must shift inside right boundary');
+  assert.equal(concurrent.bottomAtop,true,'top-layer menu must receive pointer hit-testing');
+
+  await page.evaluate(\`(()=>{
+   const menu=document.querySelector('.board-actions-menu .board-actions-popover');
+   menu.querySelector('button').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,composed:true}));
+  })()\`);
+  assert.equal(await page.evaluate("document.querySelectorAll(':popover-open').length"),8,
+   'interaction inside one menu must not dismiss other open menus');
+
+  await page.evaluate(\`(()=>{
+   const menu=document.querySelector('.bottom-toolbar .board-tool-menu-panel');
+   const button=menu.querySelector('button');
+   button.focus();
+   button.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+  })()\`);
+  await until(()=>page.evaluate("document.querySelectorAll(':popover-open').length===7"),120);
+  assert.equal(await page.evaluate("document.querySelector('.board-actions-menu').open"),true,
+   'Escape must close only the focused dropdown');
+
+  await page.evaluate("document.querySelector('.board-nav-section-menu').open=false");
+  await until(()=>page.evaluate(\`(()=>{
+   return !document.querySelector('.board-nav-section-menu').open&&
+    !document.querySelector('.board-nav-section-parent-menu').open;
+  })()\`),120);
+  assert.equal(await page.evaluate("document.querySelectorAll(':popover-open').length"),5,
+   'closing a parent menu must close its nested child without affecting unrelated menus');
+
+  await page.evaluate(\`document.body.dispatchEvent(new PointerEvent('pointerdown',{
+   bubbles:true,composed:true
+  }))\`);
+  await until(()=>page.evaluate("document.querySelectorAll(':popover-open').length===0"),120);
+  assert.equal(await page.evaluate("document.querySelectorAll('details[open]').length"),0,
+   'outside interaction must close every independent open dropdown');
+
+  await page.evaluate(\`(()=>{
+   const open=selector=>{
+    const trigger=document.querySelector(selector+' > summary');
+    trigger.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,composed:true}));
+    trigger.click();
+   };
+   open('.board-actions-menu');
+   open('.bottom-toolbar .board-tool-menu');
+  })()\`);
+  await until(()=>page.evaluate("document.querySelectorAll(':popover-open').length===2"),120);
+  assert.equal(await page.evaluate("document.querySelector('.board-actions-menu').open"),true,
+   'opening another trigger must not close the first menu');
+  await page.evaluate(\`document.body.dispatchEvent(new PointerEvent('pointerdown',{
+   bubbles:true,composed:true
+  }))\`);
+  await until(()=>page.evaluate("document.querySelectorAll(':popover-open').length===0"),120);
+  console.log('DROPDOWN_MULTI_INSTANCE_PASS: eight menus coexist, flip/shift, nested dismissal, Escape and outside click at 390x667');
+
   // A second stacking context (modal/backdrop) must not obscure an open
   // action menu. This is a synthetic UI-only fixture, not a signed modal.
   await page.call('Emulation.setDeviceMetricsOverride',{
