@@ -433,7 +433,7 @@ export function mountAccountMenu(host, {getTheme, setTheme}) {
 }
 
 // ---------------------------------------------------------------- dashboard search
-/** Live search over every dashboard board (CP-SHELL-02). */
+/** Live search over the dashboard's applications and every board (CP-SHELL-02, CP-DASH-APPS-01). */
 export function mountDashboardSearch(host, {boardLimit = 40} = {}) {
   if (!host) return () => {};
   let query = '';
@@ -447,6 +447,20 @@ export function mountDashboardSearch(host, {boardLimit = 40} = {}) {
     const dashboard = input.closest('.aps-overview') || root;
     dashboard.classList.toggle('dash-searching', Boolean(term));
 
+    // Applications: always listed; a search narrows them in place.
+    let apps = 0;
+    const appSection = dashboard.querySelector('[data-dashboard-section="apps"]');
+    if (appSection) {
+      for (const item of appSection.querySelectorAll('[data-dashboard-item]')) {
+        const show = !term || matchesQuery(item.dataset.dashboardText, term);
+        if (show) apps++;
+        if (item.hidden !== !show) item.hidden = !show;
+      }
+      const none = appSection.querySelector('[data-dashboard-none]');
+      if (none) none.hidden = !(Boolean(term) && apps === 0);
+    }
+
+    // Boards: only appear while searching, capped to keep the page light.
     const section = dashboard.querySelector('[data-dashboard-section="boards"]');
     let boards = 0;
     let shownBoards = 0;
@@ -467,9 +481,9 @@ export function mountDashboardSearch(host, {boardLimit = 40} = {}) {
     }
 
     const status = dashboard.querySelector('[data-dashboard-status]');
-    const count = boards === 1 ? '1 board matches' : boards + ' boards match';
     const message = term
-      ? count + ' “' + term + '”' +
+      ? apps + (apps === 1 ? ' app' : ' apps') + ' and ' + boards + (boards === 1 ? ' board' : ' boards') +
+        ' match “' + term + '”' +
         (boards > shownBoards ? ' · showing the first ' + shownBoards + ' boards' : '') + '.'
       : '';
     if (status && status.textContent !== message) status.textContent = message;
@@ -493,9 +507,8 @@ export function mountDashboardSearch(host, {boardLimit = 40} = {}) {
     }
 
     if (event.key === 'Enter' && query.trim()) {
-      const first = host.querySelector(
-        '.aps-overview [data-dashboard-section="boards"] [data-dashboard-item]:not([hidden])'
-      );
+      // Apps come first on the page, so Enter opens the first visible app, then board.
+      const first = host.querySelector('.aps-overview [data-dashboard-item]:not([hidden])');
       if (first) {
         event.preventDefault();
         first.click();
@@ -503,7 +516,7 @@ export function mountDashboardSearch(host, {boardLimit = 40} = {}) {
     }
   });
 
-  // "/" focuses the dashboard board search unless the user is typing somewhere.
+  // "/" focuses the dashboard search unless the user is typing somewhere.
   document.addEventListener('keydown', (event) => {
     if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
     if (event.target.closest?.('input, textarea, select, [contenteditable="true"], dialog[open], [role="dialog"]')) return;
