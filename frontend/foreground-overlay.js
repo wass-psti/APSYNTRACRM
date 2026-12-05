@@ -191,8 +191,8 @@ function createPlacementRule(doc, menu, maxHeight) {
   };
 }
 
-/** Popover support is independent of CSS Anchor Positioning because all
- * production placement is measured and written to the approved CSSOM sheet.
+/** Detect the Popover API; measured CSSOM placement is primary, with one
+ * explicitly guarded native-anchor fallback for legacy TradeLink menus.
  */
 export function supportsForegroundPopover(doc = globalThis.document) {
   if (!doc?.createElement) return false;
