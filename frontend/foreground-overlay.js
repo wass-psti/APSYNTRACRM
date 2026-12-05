@@ -259,7 +259,7 @@ export function showForegroundPopover(menu, trigger, {
     else menu.setAttribute('popover', previousPopover);
     if (previousId === null) menu.removeAttribute('id');
     else menu.setAttribute('id', previousId);
-    unregisterDropdown();
+    unregisterDropdown?.();
   }
 
   function placementFailed() {
