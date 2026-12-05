@@ -500,9 +500,6 @@ test('search returns to its Floating UI owner when measured CSSOM positioning is
 
 test('only the opted-in legacy menu uses a hidden-until-validated anchor fallback',()=>{
  const f=fixture({cssom:false,anchorSupport:true});
- f.menu.getBoundingClientRect=()=>f.open?
-  {left:700,top:356,right:910,bottom:476,width:210,height:120}:
-  {left:0,top:0,right:210,bottom:120,width:210,height:120};
  f.menu.getBoundingClientRect=()=>({
   left:700,top:352,right:910,bottom:472,width:210,height:120
  });
