@@ -21,12 +21,15 @@ test('shared details integration covers recursive sidebar, Teams and TimeTracker
     '.board-nav-section-parent-menu',
     '.board-nav-move-menu',
     '.teams-menu',
-    '.tt-log-filter-popover'
+    '.tt-log-filter-popover',
+    '.ft-date-range'
   ]) assert.ok(experience.includes(selector),selector);
   assert.match(experience,/\.board-nav-section-menu-items/);
   assert.match(experience,/\.board-nav-move-options/);
   assert.match(experience,/\.teams-popover/);
   assert.match(experience,/\.tt-log-filter-panel/);
+  assert.match(experience,/\.ft-date-range-panel/);
+  assert.match(experience,/\.ft-date-range/);
   assert.match(sidebar,/board-nav-section-menu/);
   assert.match(timeLog,/tt-log-filter-popover/);
 });
