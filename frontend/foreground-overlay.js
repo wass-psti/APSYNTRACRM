@@ -15,7 +15,8 @@ let surfaceSequence = 0;
 function supportsCssAnchorPositioning(doc) {
   const css = doc?.defaultView?.CSS;
   return !!css?.supports?.('position-anchor', 'auto') &&
-    !!css?.supports?.('top', 'anchor(bottom)');
+    !!css?.supports?.('position-area', 'bottom span-left') &&
+    !!css?.supports?.('position-try-fallbacks', 'flip-block,flip-inline');
 }
 
 function isMenuInsideViewport(menu, viewport) {
