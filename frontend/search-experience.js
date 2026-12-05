@@ -238,7 +238,10 @@ export function startSearchExperience(root=globalThis.document?.body){
    stopForeground=showForegroundPopover(menu,input,{
     kind:'search',maxHeight:315,onDismiss:()=>close()
    });
-   if(!stopForeground)stopManager=registerOpenDropdown(input,menu,()=>close());
+   if(!stopForeground){
+    stopManager=registerOpenDropdown(input,menu,()=>close());
+    if(!stopManager){close();return;}
+   }
    input.setAttribute('aria-expanded','true');
    input.setAttribute('aria-controls',menu.id);
    status.textContent=String(found.length)+' local suggestion'+(found.length===1?'':'s');
