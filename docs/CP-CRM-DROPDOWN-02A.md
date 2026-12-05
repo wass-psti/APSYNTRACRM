@@ -18,6 +18,7 @@ frontend/dropdown-manager.js maintains independent trigger/menu registrations fo
 - Pointer interaction inside any registered trigger or open surface preserves all other menus.
 - An outside pointer or focus interaction closes all open menus.
 - Escape closes the focused menu, or the most recently opened menu if focus is not inside one.
+- Escape restores focus to the dismissed trigger before unregistering it, so the document-level focus listener does not misclassify focus restoration as an outside interaction or dismiss sibling menus.
 - Closing a parent closes nested child menus first.
 - Duplicate trigger/menu registrations are not added.
 - Trigger registrations and event listeners are released during teardown.
