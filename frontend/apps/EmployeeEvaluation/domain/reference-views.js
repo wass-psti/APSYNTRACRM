@@ -1,5 +1,5 @@
 import {describeStoredEvaluation,eligibleEvaluationTarget} from './historical-scoring.js';
-import {activeCatalogVersion,NEXT_CATALOG_VERSION,frameworksForVersion,getVersionedCriteria,supportsCatalogVersion} from './versioned-criteria-candidate.js';
+import {activeCatalogVersion,NEXT_CATALOG_VERSION,frameworksForVersion,getVersionedCriteria,supportsCatalogVersion,isStaffEvaluationExcluded} from './versioned-criteria-candidate.js';
 
 // Read-only projections of the existing authorized snapshot.
 export function visibleSupervisors(snapshot) {
@@ -34,13 +34,18 @@ export function evaluationPeriodActions(snapshot,employee,framework=null){
  const rows=snapshot.evaluations.filter(row=>row.employee_id===employee.id&&row.period===snapshot.settings?.active_period);
  const window=snapshot.settings?.evaluation_window;
  const eligible=eligibleEvaluationTarget(snapshot,employee);
- const resumable=eligible&&['Open','Grace Period'].includes(window)?rows.filter(row=>
-  (!framework||row.framework_key===framework)&&row.evaluator_id===snapshot.actor.id&&supportsCatalogVersion(snapshot.settings,row.criteria_version)&&
-  frameworksForVersion(row.criteria_version).includes(row.framework_key)&&row.scoring_model==='unweighted-v3'&&Array.isArray(row.criteria_snapshot)&&
-  ['Draft','Returned'].includes(row.status)).sort((a,b)=>String(a.framework_key).localeCompare(String(b.framework_key))||a.id.localeCompare(b.id)):[];
+ const resumable=eligible&&['Open','Grace Period'].includes(window)?rows.filter(row=>{
+  if(row.framework_key==='staff-v3'&&isStaffEvaluationExcluded(employee))return false;
+  return (!framework||row.framework_key===framework)&&row.evaluator_id===snapshot.actor.id&&supportsCatalogVersion(snapshot.settings,row.criteria_version)&&
+   frameworksForVersion(row.criteria_version).includes(row.framework_key)&&row.scoring_model==='unweighted-v3'&&Array.isArray(row.criteria_snapshot)&&
+   ['Draft','Returned'].includes(row.status);
+ }).sort((a,b)=>String(a.framework_key).localeCompare(String(b.framework_key))||a.id.localeCompare(b.id)):[];
  const version=activeCatalogVersion(snapshot.settings);
  const candidates=frameworksForVersion(version).filter(key=>!framework||key===framework);
- const creatableFrameworks=eligible&&window==='Open'?candidates.filter(key=>version===NEXT_CATALOG_VERSION?
-  !rows.some(row=>row.framework_key===key)&&Boolean(getVersionedCriteria(version,key,employee.dda_department_id)):!rows.length):[];
+ const creatableFrameworks=eligible&&window==='Open'?candidates.filter(key=>{
+  if(key==='staff-v3'&&isStaffEvaluationExcluded(employee))return false;
+  return version===NEXT_CATALOG_VERSION?
+   !rows.some(row=>row.framework_key===key)&&Boolean(getVersionedCriteria(version,key,employee.dda_department_id)):!rows.length;
+ }):[];
  return {canCreate:creatableFrameworks.length>0,resumable,creatableFrameworks};
 }
