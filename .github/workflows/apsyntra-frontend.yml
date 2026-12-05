@@ -1,5 +1,6 @@
 name: APSYNTRA CRM Frontend Validation
 # CP-FT-DROPDOWN-01B validates the shared saved-account catalog.
+# CP-CRM-BOARDS-ICON-01 validates semantic Lucide board rendering on all board surfaces.
 concurrency:
   # One lane for automatic and manual main releases, including rollback.
   group: ${{ github.ref == 'refs/heads/main' && 'apsyntracrm-production-delivery' || format('{0}-{1}', github.workflow, github.ref) }}${{ github.ref != 'refs/heads/main' && github.event_name == 'workflow_dispatch' && format('-manual-{0}', github.run_id) || '' }}
