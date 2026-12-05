@@ -29,7 +29,7 @@ import {createOrderIntakeReadState,filterOrderIntakeRows} from './order-intake-r
 import {renderOrderIntake} from './order-intake-ui.js';
 import {oiIcon,oiSubmitIcon} from './order-intake-icons.js';
 import {applySearchVisibility} from './interaction-search.js';
-import {startForegroundDropdownExperience} from './dropdown-experience.js';
+import {startForegroundDropdownExperience} from './dropdown-experience.js?v=cp-crm-dropdown-02a-20261205';
 import {createFrameCoalescer} from './frame-coalescer.js';
 import {mountBoardHorizontalRail} from './board/presentation/horizontal-rail.js';
 import {AuthClient,ApiError} from './session.js';
@@ -233,9 +233,9 @@ import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js';
 import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js';
 import {isTimeTrackerHomeNoteRequired,createTimeTrackerWorkNoteDraft} from './time-tracker-offsite-note.js';
 import {mountTimeTrackerPixi,stopTimeTrackerPixi} from './time-tracker-pixi-scene.js';
-import {startSelectExperience} from './select-experience.js';
-import {startActionMenuExperience,enhanceActionContextMenu} from './action-menu-experience.js';
-import {startSearchExperience} from './search-experience.js';
+import {startSelectExperience} from './select-experience.js?v=cp-crm-dropdown-02a-20261205';
+import {startActionMenuExperience,enhanceActionContextMenu} from './action-menu-experience.js?v=cp-crm-dropdown-02a-20261205';
+import {startSearchExperience} from './search-experience.js?v=cp-crm-dropdown-02a-20261205';
 import {startGlobalSearch} from './global-search.js';
 import {createNativeSearchAdapter,createNativeSearchRegistry,createSnapshotReader} from './global-search-adapters.js';
 import {createRemainingNativeSearchAdapters,readNativeSearchRecordDetail,renderNativeSearchRecordDetail} from './global-search-native-apps.js';
@@ -15386,7 +15386,7 @@ root.addEventListener('toggle',event=>{
 let boardToolbarPopoverPromise=null;
 function ensureBoardToolbarPopoverBehavior(){
  if(boardToolbarPopoverPromise)return boardToolbarPopoverPromise;
- boardToolbarPopoverPromise=import('./board/presentation/toolbar-popovers.js')
+ boardToolbarPopoverPromise=import('./board/presentation/toolbar-popovers.js?v=cp-crm-dropdown-02a-20261205')
   .then(({installBoardToolbarPopoverBehavior})=>
    installBoardToolbarPopoverBehavior(root,document))
   .catch(error=>{
