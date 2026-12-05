@@ -47,6 +47,10 @@ done
 # same isolated PG17 database. The test container is isolated; execute the registered forward migration verbatim.
 docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres \
  -f /repo/sql/tests/cp-tt-duration-ot-prerequisites.sql
+# Install the real atomic attendance/Board projection helper used by the
+# department-catalog migration sequence.
+docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres \
+ -f /repo/sql/cp-tt-gps01-atomic-board-projection.sql
 # The cumulative attendance migrations require the existing admin projection
 # and immutable attendance audit functions; install the real forward migration.
 docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres \
