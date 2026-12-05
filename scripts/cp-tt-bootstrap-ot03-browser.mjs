@@ -430,6 +430,7 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
   assert.equal(await employeeApproved.locator('.tt-ot-pill').innerText(),'Approved');
   // Actual employee form -> production TimeTrackerNativeClient -> signed RPC.
   const employeeSnapshot=await load(workerPage,worker3,'Submitted','Employee');
+  assert.equal(employeeSnapshot.exactPlacementOtContract,'tt-ot-exact-placement-1','signed employee snapshot must advertise exact-minute interval filing');
   const employeeAccess={
    userId:worker3.id,workspaceId:employeeSnapshot.workspaceId,
    otContractActive:true,durationOtContractActive:employeeSnapshot.durationOtContract==='tt-duration-ot-1',
@@ -485,6 +486,7 @@ export async function runSignedOtBrowserAcceptance({restUrl,bootstrap,worker,adm
 
   // Administrator browser control records the real historical interval.
   const historicalSnapshot=await load(adminPage,admin,'Submitted','System Admin',historicalPlacementRequest.id);
+  assert.equal(historicalSnapshot.exactPlacementOtContract,'tt-ot-exact-placement-1','signed administrator snapshot must advertise historical interval placement');
   const historicalRow=historicalSnapshot.rows.find(row=>row.id===historicalPlacementRequest.id);
   assert.ok(historicalRow,'Signed administrator snapshot includes the historical duration request');
   assert.equal(historicalRow.intervalStartAt,null);
