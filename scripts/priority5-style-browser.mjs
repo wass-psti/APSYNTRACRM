@@ -92,9 +92,9 @@ const menuHtml=`<!doctype html><html><head><meta charset="utf-8">
 </div>
 </section></main></div></div>
 <script type="module">
- import {startForegroundDropdownExperience} from '/frontend/dropdown-experience.js?v=cp-crm-dropdown-02a-20261205';
- import {startActionMenuExperience} from '/frontend/action-menu-experience.js?v=cp-crm-dropdown-02a-20261205';
- import {installBoardToolbarPopoverBehavior} from '/frontend/board/presentation/toolbar-popovers.js?v=cp-crm-dropdown-02a-20261205';
+ import {startForegroundDropdownExperience} from '/frontend/dropdown-experience.js?v=cp-crm-dropdown-02a2-20261205';
+ import {startActionMenuExperience} from '/frontend/action-menu-experience.js?v=cp-crm-dropdown-02a2-20261205';
+ import {installBoardToolbarPopoverBehavior} from '/frontend/board/presentation/toolbar-popovers.js?v=cp-crm-dropdown-02a2-20261205';
  startForegroundDropdownExperience(document.body);
  startActionMenuExperience(document.body);
  installBoardToolbarPopoverBehavior(document.body);
