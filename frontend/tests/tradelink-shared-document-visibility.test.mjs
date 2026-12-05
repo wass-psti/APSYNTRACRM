@@ -107,7 +107,8 @@ test('ordinary TradeLink users without reviewer or creator roles can still view 
  assert.match(html,/Preview\/Edit/);
  assert.doesNotMatch(html,/View document/);
  assert.match(html,/tl-ref-row-action-trigger/);
- assert.match(html,/popovertarget="tl-doc-menu-/);
+ assert.match(html,/data-aps-popover-target="tl-doc-menu-/);
+ assert.match(html,/aria-haspopup="menu"/);
  assert.doesNotMatch(html,/Delete Selected/);
  assert.doesNotMatch(html,/Hide Selected/);
  assert.doesNotMatch(html,/Unhide Selected/);
