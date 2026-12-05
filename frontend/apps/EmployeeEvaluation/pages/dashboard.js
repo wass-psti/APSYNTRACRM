@@ -121,7 +121,8 @@ export function mountEmployeeEvaluation(container,repository){
   }
   function showView() {
     const management = snapshot?.scope === 'management';
-    if (!management) selectedView = 'directory';
+    if (!management) {selectedView = 'directory';teamId=null;}
+    root.dataset.eeView=management?selectedView:snapshot?.scope==='team'?'own-team':'personal';
     const config = management && selectedView === 'configuration';
     const analytics = management && selectedView === 'analytics';
     const special = selectedView==='gm'||selectedView==='supervisor';
@@ -169,42 +170,61 @@ export function mountEmployeeEvaluation(container,repository){
     }
     return controls;
   }
+  // Presentation only: all team membership and evaluation actions use the authorized snapshot.
+  function renderReferenceMetrics(parent,rows,framework,label){
+    parent.replaceChildren();
+    const results=rows.map(row=>currentPeriodCompleted(snapshot,row.id,framework)).filter(Boolean);
+    const versions=new Set(results.map(result=>result.score.criteriaVersion));
+    const average=results.length&&versions.size===1?(results.reduce((sum,result)=>sum+result.score.score,0)/results.length).toFixed(2):'—';
+    for(const [title,value] of [[label,rows.length],['Evaluated',results.length],['Pending',rows.length-results.length],['Avg score',average]]){
+      const metric=add(parent,'div','','ee-metric');add(metric,'span',title);add(metric,'strong',value);
+    }
+  }
   function renderReferenceView(){
     const area=find('reference');area.replaceChildren();
     if(snapshot?.scope!=='management')return;
     const gm=selectedView==='gm';
     const supervisors=visibleSupervisors(snapshot);
-    const header=add(area,'header','','ee-header');
+    const selected=gm?null:supervisors.find(row=>row.id===teamId);
+    if(!gm&&!selected)teamId=null;
+    area.dataset.eeReferenceMode=gm?'gm':selected?'team':'selector';
+    const header=add(area,'header','','ee-reference-header');
     const heading=add(header,'div','');
-    const selected=supervisors.find(row=>row.id===teamId);
     add(heading,'h1',gm?'GM Dashboard':'Supervisor View');
-    add(heading,'p',gm?'Evaluate supervisors and team leaders across departments':selected?'Team of '+selected.name:'Select a supervisor to view their team');
-    const back=add(header,'button','Back');back.type='button';
-    back.addEventListener('click',()=>{if(saving)return;if(!gm&&teamId){closeEditor();teamId=null;renderReferenceView();}else{selectedView='directory';closeEditor();showView();}});
+    if(selected){
+      const identity=add(heading,'div','','ee-person');
+      add(identity,'span',initials(selected.name),'ee-avatar').setAttribute('aria-hidden','true');
+      add(identity,'strong',selected.name);
+      add(identity,'span',visibleTeam(snapshot,selected.id).length+' team members','ee-reference-count');
+    }else add(heading,'p',gm?'Evaluate supervisors and team leaders across departments':'Select a supervisor to view and evaluate their team');
+    const actions=add(header,'div','','ee-editor-actions');
+    if(selected){
+      const switchButton=add(actions,'button','Switch');switchButton.type='button';
+      switchButton.addEventListener('click',()=>{if(!saving){closeEditor();teamId=null;renderReferenceView();}});
+    }
+    const back=add(actions,'button','Back');back.type='button';
+    back.addEventListener('click',()=>{if(saving)return;closeEditor();if(!gm&&teamId){teamId=null;renderReferenceView();}else{selectedView='directory';showView();}});
     const rows=gm?supervisors:selected?visibleTeam(snapshot,selected.id):supervisors;
     if(gm||selected){
       const metrics=add(area,'div','','ee-metrics ee-reference-metrics');
-      const framework=gm?'leadership-v3':'staff-v3';
-      const results=rows.map(row=>currentPeriodCompleted(snapshot,row.id,framework)).filter(Boolean);
-      const versions=new Set(results.map(result=>result.score.criteriaVersion));
-      const average=results.length&&versions.size===1?(results.reduce((sum,result)=>sum+result.score.score,0)/results.length).toFixed(2):'—';
-      for(const [label,value] of [[gm?'Supervisors':'Team',rows.length],['Evaluated',results.length],['Pending',rows.length-results.length],['Avg score',average]]){
-        const metric=add(metrics,'div','','ee-metric');add(metric,'span',label);add(metric,'strong',value);
-      }
-      add(area,'p','Current period · '+(snapshot.settings?.active_period??'Not configured')+' · '+(gm?'Leadership V3':'Staff V3'));
+      renderReferenceMetrics(metrics,rows,gm?'leadership-v3':'staff-v3',gm?'Supervisors':'Team');
     }
-    const tools=add(area,'div','','ee-reference-toolbar');
+    const content=!gm&&!selected?add(area,'section','','ee-panel ee-supervisor-selector'):area;
+    if(content!==area)add(content,'h2','Select Supervisor');
+    const tools=add(content,'div','','ee-reference-toolbar');
     const search=add(tools,'input','');search.type='search';search.placeholder=gm||!selected?'Search supervisors…':'Search team…';search.setAttribute('aria-label',search.placeholder);
     let status='all';
-    if(selected&&!gm)addStatusFilters(tools,status,value=>{status=value;draw();});
-    const exportButton=gm||selected?add(tools,'button','Export selected roster PDF'):null;
+    if(selected)addStatusFilters(tools,status,value=>{status=value;draw();});
+    const exportButton=gm||selected?add(actions,'button','Export selected roster PDF'):null;
     if(exportButton)exportButton.type='button';
-    const grid=add(area,'div','','ee-grid');
-    const org=organizationSelectors(tools,rows,()=>draw());
+    const grid=add(content,'div','','ee-grid');
+    const advanced=add(tools,'details','','ee-reference-filter');add(advanced,'summary','Filters');
+    const org=organizationSelectors(advanced,rows,()=>draw());
+    advanced.hidden=!org.team&&!org.department;
     function draw(){
       grid.replaceChildren();
       const matching=rows.filter(row=>[row.name,departmentLabel(row.department),organizationLabel(row)].some(value=>value.toLowerCase().includes(search.value.trim().toLowerCase()))&&
-        organizationMatches(row,org.team?.value,org.department?.value)&&(!selected||gm||matchesEvaluationStatus(snapshot,row.id,'staff-v3',status)));
+        organizationMatches(row,org.team?.value,org.department?.value)&&(!selected||matchesEvaluationStatus(snapshot,row.id,'staff-v3',status)));
       if(exportButton){
         exportButton.disabled=!matching.length;
         exportButton.onclick=()=>void exportReport(exportButton,source=>rosterReport(source,matching.map(row=>row.id),gm?'leadership-v3':'staff-v3',{title:gm?'GM leadership roster report':'Supervisor team report',supervisorId:gm?null:selected.id}));
@@ -213,12 +233,15 @@ export function mountEmployeeEvaluation(container,repository){
       for(const employee of matching){
         if(gm||selected){renderEmployeeCard(grid,employee,gm?'leadership-v3':'staff-v3');continue;}
         const card=add(grid,'article','','ee-card ee-supervisor-card');card.dataset.department=departmentKey(employee.department)??'unassigned';
-        add(card,'span',initials(employee.name),'ee-avatar');
-        add(card,'h2',employee.name);add(card,'span',departmentLabel(employee.department),'ee-department-chip');
-        if(organizationLabel(employee))add(card,'p',organizationLabel(employee));
-        add(card,'p',visibleTeam(snapshot,employee.id).length+' direct reports');
-        const button=add(card,'button','View team','ee-primary');button.type='button';
-        button.addEventListener('click',()=>{if(!saving){closeEditor();teamId=employee.id;renderReferenceView();}});
+        const open=add(card,'button','','ee-supervisor-select');open.type='button';open.setAttribute('aria-label','View team of '+employee.name);
+        add(open,'span',initials(employee.name),'ee-avatar').setAttribute('aria-hidden','true');
+        add(open,'strong',employee.name);add(open,'span',departmentLabel(employee.department),'ee-department-chip');
+        const team=visibleTeam(snapshot,employee.id);
+        add(open,'span',team.length+' team members','ee-reference-count');
+        open.addEventListener('click',()=>{if(!saving){closeEditor();teamId=employee.id;renderReferenceView();}});
+        const pdf=add(card,'button','PDF Report','ee-supervisor-pdf');pdf.type='button';pdf.disabled=!team.length;
+        pdf.setAttribute('aria-label','PDF Report for '+employee.name);
+        pdf.addEventListener('click',()=>void exportReport(pdf,source=>rosterReport(source,team.map(row=>row.id),'staff-v3',{title:'Supervisor team report',supervisorId:employee.id})));
       }
     }
     search.addEventListener('input',draw);draw();
@@ -421,6 +444,7 @@ export function mountEmployeeEvaluation(container,repository){
     const activated=activeCatalogVersion(snapshot.settings)===NEXT_CATALOG_VERSION;
     const framework=activated?find('assessment').value||null:snapshot.scope==='team'?'staff-v3':null;
     const reportFramework=framework||'staff-v3';
+    if(snapshot.scope==='team')renderReferenceMetrics(find('metrics'),visibleTeam(snapshot,snapshot.actor.id),reportFramework,'Team');
     const rows=filterEmployees(snapshot,find('search').value,departmentFilterId(find('department').value),find('filter-status').value).filter(row=>
       organizationMatches(row,find('org-team').value,find('org-department').value)&&
       (snapshot.scope!=='team'||matchesEvaluationStatus(snapshot,row.id,reportFramework,teamStatus)));
@@ -438,7 +462,13 @@ export function mountEmployeeEvaluation(container,repository){
   }
   function render(){
     const metrics=directoryMetrics(snapshot);
-    const management=snapshot.scope==='management';find('add').hidden=!management;find('personnel').hidden=!management||typeof repository.loadPersonnel!=='function';find('status-filter').hidden=!management;
+    const management=snapshot.scope==='management';
+    const team=snapshot.scope==='team';
+    root.querySelector('.ee-header h1').textContent=team?'Supervisor View':'Employee Evaluations';
+    const heading=root.querySelector('.ee-header > div:first-child');
+    heading.querySelector('.ee-team-identity')?.remove();
+    if(team){const identity=add(heading,'div','','ee-team-identity ee-person');add(identity,'span',initials(snapshot.actor.name),'ee-avatar').setAttribute('aria-hidden','true');add(identity,'strong',snapshot.actor.name);add(identity,'span',visibleTeam(snapshot,snapshot.actor.id).length+' team members','ee-reference-count');}
+find('add').hidden=!management;find('personnel').hidden=!management||typeof repository.loadPersonnel!=='function';find('status-filter').hidden=!management;
     if(!management)find('filter-status').value='active';
     const version=activeCatalogVersion(snapshot.settings),activated=version===NEXT_CATALOG_VERSION;
     const selectorFramework=find('assessment'),previousFramework=selectorFramework.value;
@@ -449,7 +479,8 @@ export function mountEmployeeEvaluation(container,repository){
     if(choices.includes(previousFramework))selectorFramework.value=previousFramework;
     const completion=periodCompletion(snapshot);
     const area=find('metrics');area.replaceChildren();
-    for(const [label,value] of [[snapshot.scope==='team'?'Team members':'Active employees',metrics.employees],['Legacy evaluated',metrics.legacyEvaluated],['Staff V3 average',historicalAverage(snapshot.evaluations,'staff-v3',version||CATALOG_VERSION)?.toFixed(2)??'—'],['Leadership V3 average',historicalAverage(snapshot.evaluations,'leadership-v3',version||CATALOG_VERSION)?.toFixed(2)??'—'],['Engineering',metrics.engineering],[activated?'Employees with completed assessments':'Current period completion',completion?completion.completed+' / '+completion.active:'—'],...(activated?[['Quick V3 average',historicalAverage(snapshot.evaluations,'quick-v3',version)?.toFixed(2)??'—']]:[])]){
+    if(team)renderReferenceMetrics(area,visibleTeam(snapshot,snapshot.actor.id),selectorFramework.value||'staff-v3','Team');
+    else for(const [label,value] of [['Active employees',metrics.employees],['Legacy evaluated',metrics.legacyEvaluated],['Staff V3 average',historicalAverage(snapshot.evaluations,'staff-v3',version||CATALOG_VERSION)?.toFixed(2)??'—'],['Leadership V3 average',historicalAverage(snapshot.evaluations,'leadership-v3',version||CATALOG_VERSION)?.toFixed(2)??'—'],['Engineering',metrics.engineering],[activated?'Employees with completed assessments':'Current period completion',completion?completion.completed+' / '+completion.active:'—'],...(activated?[['Quick V3 average',historicalAverage(snapshot.evaluations,'quick-v3',version)?.toFixed(2)??'—']]:[])]){
       const card=add(area,'div','','ee-metric');add(card,'span',label);add(card,'strong',value);
     }
     const period=find('period');period.replaceChildren();
@@ -494,9 +525,11 @@ export function mountEmployeeEvaluation(container,repository){
         chip.addEventListener('click',()=>{find('org-team').value=item.value;page=0;renderDirectory();});
       }
     }
-    const own=find('own');own.replaceChildren();own.hidden=snapshot.scope!=='team';
-    if(snapshot.scope==='team'){add(own,'h2','Your personal evaluation history');renderEmployeeCard(own,snapshot.actor);}
+    const own=find('own');own.replaceChildren();own.hidden=!team;
+    if(team){add(own,'h2','Your personal evaluation history');renderEmployeeCard(own,snapshot.actor);find('directory').append(own);}
     const teamFilters=find('team-status');teamFilters.replaceChildren();teamFilters.hidden=snapshot.scope!=='team';
+    find('search').placeholder=team?'Search team…':'Search employees…';
+    find('search').setAttribute('aria-label',team?'Search team':'Search employees');
     if(snapshot.scope==='team')addStatusFilters(teamFilters,teamStatus,value=>{teamStatus=value;page=0;renderDirectory();});
     renderDirectory();showView();renderNotices();find('body').hidden=false;
   }
@@ -525,6 +558,7 @@ export function mountEmployeeEvaluation(container,repository){
       const scope=result.scope+'|'+result.actor.id;
       if(noticeScope&&noticeScope!==scope)notices=[];
       noticeScope=scope;
+      if(prior&&(prior.scope!==result.scope||prior.actor.id!==result.actor.id)){selectedView='directory';teamId=null;teamStatus='all';}
       snapshot=result;page=preservePage?priorPage:0;render();showSnapshotStatus();
       if(prior&&!saving)noteSynchronization(evaluationSnapshotChanges(prior,result));
       return true;
