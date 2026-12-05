@@ -10,7 +10,7 @@ import {registerDropdownTrigger,registerOpenDropdown} from './dropdown-manager.j
 import {lucideNodes} from './lucide-icons.js?v=cp-crm-icon-01d-20261204';
 
 export const ACTION_MENU_SELECTORS=[
- '.board-card-actions','.board-group-actions','.board-actions-menu'
+ '.board-card-actions','.board-group-actions','.board-actions-menu','.frt-ref-more'
 ];
 export const ACTION_MENU_MAX_ITEMS=32;
 let serial=0;
@@ -264,7 +264,7 @@ export function startActionMenuExperience(root=globalThis.document?.body){
   if(!details?.isConnected||controllers.has(details))return;
   const trigger=details.querySelector(':scope > summary');
   const menu=details.querySelector(
-   ':scope > .board-card-actions-list,:scope > .board-group-actions-list,:scope > .board-actions-popover');
+   ':scope > .board-card-actions-list,:scope > .board-group-actions-list,:scope > .board-actions-popover,:scope > .frt-ref-more-menu');
   if(!trigger||!menu)return;
   const abort=new AbortController(),hasItems=menuButtons(menu).length>0;
   const menuId=menu.id||'aps-action-menu-'+(++serial);
