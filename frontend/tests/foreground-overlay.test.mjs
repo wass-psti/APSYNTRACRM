@@ -21,7 +21,8 @@ function classSet(){
   remove:(...names)=>names.forEach(name=>data.delete(name)),
   contains:name=>data.has(name)};
 }
-function fixture({supported=true,anchorSupport=true,cssom=true,
+function fixture({supported=true,anchorSupport=true,positionAreaSupport=true,
+ tryFallbackSupport=true,cssom=true,
  href='https://wass-psti.github.io/APSYNTRACRM/frontend/foreground-overlay.css'}={}){
  const rules=[],pending=[];
  const sheet={
@@ -42,7 +43,8 @@ function fixture({supported=true,anchorSupport=true,cssom=true,
   CSS:{supports:(key,value)=>{
    if(!supported||!anchorSupport)return false;
    return key==='position-anchor'&&value==='auto'||
-    key==='top'&&value==='anchor(bottom)';
+    key==='position-area'&&positionAreaSupport&&value==='bottom span-left'||
+    key==='position-try-fallbacks'&&tryFallbackSupport&&value==='flip-block,flip-inline';
   }},
   innerWidth:1100,innerHeight:820,
   location:{origin:'https://wass-psti.github.io'},
@@ -259,6 +261,8 @@ test('measured placement avoids implicit anchor dependence and unnamed top-left 
  assert.match(implementation,/position-anchor:none!important/);
  assert.match(implementation,/if \(!placementRule && !anchorFallback\) \{/);
  assert.match(implementation,/const anchorFallback = !placementRule && kind === 'menu' &&\s*allowAnchorFallback && supportsCssAnchorPositioning\(doc\)/);
+ assert.match(implementation,/css\?\.supports\?\.\('position-area', 'bottom span-left'\)/);
+ assert.match(implementation,/css\?\.supports\?\.\('position-try-fallbacks', 'flip-block,flip-inline'\)/);
  assert.match(implementation,/isMenuAdjacentToAnchor\(anchor, after\)/);
  assert.match(implementation,/isForegroundPositionValid\(anchor, after, viewport\)/);
  assert.match(css,/\.aps-action-popover\.aps-foreground-action:popover-open/);
@@ -551,6 +555,17 @@ test('anchor fallback cannot be enabled for selects, search or action menus',()=
   kind:'action',allowAnchorFallback:true
  }),null);
  assert.equal(f.open,false);
+});
+
+test('legacy anchor fallback requires the exact CSS positioning and flip features used by TradeLink',()=>{
+ const missingArea=fixture({cssom:false,positionAreaSupport:false});
+ assert.equal(showForegroundPopover(missingArea.menu,missingArea.trigger,{
+  kind:'menu',allowAnchorFallback:true
+ }),null);
+ const missingFlip=fixture({cssom:false,tryFallbackSupport:false});
+ assert.equal(showForegroundPopover(missingFlip.menu,missingFlip.trigger,{
+  kind:'menu',allowAnchorFallback:true
+ }),null);
 });
 
 test('select overlay uses viewport CSSOM coordinates and recalculates after scrolling',()=>{
