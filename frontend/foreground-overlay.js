@@ -246,7 +246,7 @@ export function showForegroundPopover(menu, trigger, {
       if (menu.matches?.(':popover-open')) menu.hidePopover();
     } catch { /* The menu may have been removed during a route change. */ }
     placementRule?.dispose();
-    menu.classList.remove('aps-foreground-surface',
+    menu.classList.remove('aps-foreground-surface', 'aps-foreground-menu',
       'aps-foreground-' + kind, 'aps-foreground-pending');
     trigger.classList.remove('aps-foreground-anchor-' + kind);
     if (previousPopover === null) menu.removeAttribute('popover');
@@ -296,7 +296,8 @@ export function showForegroundPopover(menu, trigger, {
 
   unregisterDropdown = registerOpenDropdown(trigger, menu, dismiss);
   trigger.classList.add('aps-foreground-anchor-' + kind);
-  menu.classList.add('aps-foreground-surface', 'aps-foreground-' + kind);
+  menu.classList.add('aps-foreground-surface', 'aps-foreground-menu',
+    'aps-foreground-' + kind);
   if (canValidate) menu.classList.add('aps-foreground-pending');
   menu.setAttribute('popover', 'manual');
 
