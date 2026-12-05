@@ -23,6 +23,6 @@ This is a user-owned navigation preference feature. It does not change board rec
 4. Delete a section and verify all assigned boards remain available in ungrouped.
 5. Reload and reopen the browser profile; verify assignments and order persist.
 6. Verify user/workspace preference isolation and bounded IndexedDB storage.
-7. Verify desktop and mobile touch interactions, keyboard alternatives, focus visibility and reduced-motion behavior.
+7. Verify desktop and mobile touch interactions, keyboard alternatives, focus visibility, reduced-motion behavior and both light/dark themes.
 8. Run existing sidebar, shell navigation, board routing and CRM regression tests.
 9. Merge into public main and verify the deployed Cloudflare Worker assets.

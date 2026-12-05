@@ -127,4 +127,5 @@ test('responsive styles include touch handles, focus visibility and reduced moti
   assert.match(css, /@media\(max-width:810px\)/);
   assert.match(css, /sidebar-mobile-open/);
   assert.match(css, /prefers-reduced-motion:reduce/);
+  assert.match(css, /data-aps-monday-theme="dark"/);
 });

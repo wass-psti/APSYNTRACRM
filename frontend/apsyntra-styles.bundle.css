@@ -45489,3 +45489,62 @@ html[data-aps-monday-theme="dark"] #app .ft3-new-submit:disabled{border-color:#4
  #app .aps-sidebar .board-nav-group-title,
  #app .aps-sidebar .board-nav-section-name{color:#3d4a65}
 }
+
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-toolbar,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-group-title,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-section-name,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-status{
+ color:#aab6cc
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-toolbar>button,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-create-form button,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-rename-form button{
+ background:#29354d;border-color:#46536e;color:#c7ceff
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-create-form input,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-rename-form input{
+ background:#1b263a;border-color:#46536e;color:#edf1fa
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-collapse{
+ color:#c1cbe0
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-collapse:hover,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-drag-handle:hover,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-drag-handle-active,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-section-menu>summary:hover,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-move-menu>summary:hover{
+ background:#34415d;color:#d2d8ff
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-count{
+ background:#303d56;color:#c4cee2
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-drag-handle{
+ color:#9eacc5
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-section-menu-items,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-move-options{
+ background:#1e293b;border-color:#46536e;box-shadow:0 10px 28px #0008
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-section-menu-items button,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-color-label,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-move-options button{
+ color:#d5deed
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-section-menu-items button:hover,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-color-label:hover,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-move-options button:hover{
+ background:#34415d
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-section-menu-items .board-nav-delete{
+ color:#ff9eae
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-move-options button:disabled{
+ background:#29354a;color:#8795ad
+}
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-toolbar button:focus-visible,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-group button:focus-visible,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-group summary:focus-visible,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-create-form input:focus-visible,
+html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-rename-form input:focus-visible{
+ outline-color:#aab2ff
+}

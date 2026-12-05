@@ -68,6 +68,11 @@ async function run() {
       input.dispatchEvent(new Event('change', {bubbles: true}));
     });
     assert.equal((await page.locator('style[data-board-navigation-colors]').textContent()).includes('#E05252'), true);
+    await page.evaluate(() => document.documentElement.setAttribute('data-aps-monday-theme', 'dark'));
+    const darkMenuBackground = await section.locator('.board-nav-section-menu-items')
+      .evaluate(node => getComputedStyle(node).backgroundColor);
+    assert.equal(darkMenuBackground, 'rgb(30, 41, 59)', 'section actions must remain legible in dark theme');
+    await page.evaluate(() => document.documentElement.setAttribute('data-aps-monday-theme', 'light'));
 
     await section.locator('[data-board-nav-action="collapse"]').click();
     assert.equal(await section.locator('[data-board-nav-items]').isHidden(), true);
