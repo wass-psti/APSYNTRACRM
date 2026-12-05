@@ -29,7 +29,7 @@ import {createOrderIntakeReadState,filterOrderIntakeRows} from './order-intake-r
 import {renderOrderIntake} from './order-intake-ui.js';
 import {oiIcon,oiSubmitIcon} from './order-intake-icons.js';
 import {applySearchVisibility} from './interaction-search.js';
-import {startForegroundDropdownExperience} from './dropdown-experience.js?v=cp-crm-dropdown-02a2-20261205';
+import {startForegroundDropdownExperience} from './dropdown-experience.js?v=cp-crm-dropdown-02a3-20261205';
 import {createFrameCoalescer} from './frame-coalescer.js';
 import {mountBoardHorizontalRail} from './board/presentation/horizontal-rail.js';
 import {AuthClient,ApiError} from './session.js';
@@ -111,7 +111,7 @@ import {TRADELINK_BOARD_ID,tradeLinkSetupStatus,configureTradeLinkColumns,
  isTradeLinkBoard} from './tradelink-board-items.js';
 import {TRADELINK_APPLICATION_ROUTE,tradeLinkApplicationHref,parseTradeLinkApplicationRoute} from './tradelink-application-route.js';
 import {normalizeTradeLinkSection,renderTradeLinkApplication,filterTradeLinkRenderedRows,
- searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205';
+ searchTradeLinkBoardItems,captureTradeLinkTabMotion,mountTradeLinkTabMotion} from './tradelink-ui.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a3-20261205';
 import {renderTradeLinkSavedDocumentOutput,mountTradeLinkSavedDocumentOutput,
  closeTradeLinkSavedDocumentOutput} from './tradelink-saved-document-output.js?v=cp-tl-account-approval-01-20261202-01';
 import {TradeLinkAttachmentClient,TL03_ATTACHMENTS_ENABLED}
@@ -124,7 +124,7 @@ import {TradeLinkDraftWorkspace,initialTradeLinkDraftView,resetTradeLinkDraftFor
  prepareTradeLinkDraftCommand,tradeLinkApprovalFreeDraftPreview,
  renderTradeLinkDraftLineItem,snapshotTradeLinkDraftLineItems,restoreTradeLinkPendingSave,updateTradeLinkDraftLocalAmounts,
  updateTradeLinkLineRowTotals,updateTradeLinkDraftInputCurrencyLabels,updateTradeLinkDraftLocalSummary,
- normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a2-20261205';
+ normalizeTradeLinkDraftListFilters,updateTradeLinkDraftListUI,mergeTradeLinkDocumentSelection} from './tradelink-draft-workspace.js?v=cp-tl-account-approval-01-20261202-01-cp-crm-dropdown-02a3-20261205';
 import {summarizeTradeLinkSubmitReadiness} from './tradelink-submit-readiness.js';
 import {TL03_DOMAIN_READS_ENABLED,TL03_ANALYTICS_ENABLED,TL03_WORKFLOW_SUBMIT_ENABLED,
  TL03_WORKFLOW_REVIEW_ENABLED,TL03_WORKFLOW_DECISION_ENABLED,
@@ -233,9 +233,9 @@ import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js';
 import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js';
 import {isTimeTrackerHomeNoteRequired,createTimeTrackerWorkNoteDraft} from './time-tracker-offsite-note.js';
 import {mountTimeTrackerPixi,stopTimeTrackerPixi} from './time-tracker-pixi-scene.js';
-import {startSelectExperience} from './select-experience.js?v=cp-crm-dropdown-02a2-20261205';
-import {startActionMenuExperience,enhanceActionContextMenu} from './action-menu-experience.js?v=cp-crm-dropdown-02a2-20261205';
-import {startSearchExperience} from './search-experience.js?v=cp-crm-dropdown-02a2-20261205';
+import {startSelectExperience} from './select-experience.js?v=cp-crm-dropdown-02a3-20261205';
+import {startActionMenuExperience,enhanceActionContextMenu} from './action-menu-experience.js?v=cp-crm-dropdown-02a3-20261205';
+import {startSearchExperience} from './search-experience.js?v=cp-crm-dropdown-02a3-20261205';
 import {startGlobalSearch} from './global-search.js';
 import {createNativeSearchAdapter,createNativeSearchRegistry,createSnapshotReader} from './global-search-adapters.js';
 import {createRemainingNativeSearchAdapters,readNativeSearchRecordDetail,renderNativeSearchRecordDetail} from './global-search-native-apps.js';
@@ -512,7 +512,7 @@ async function ensureTeamsController(){
  if(teamsController)return teamsController;
  // The Teams role-management editor is deliberately loaded only after the route
  // is opened, preserving the existing signed anonymous startup module budget.
- const {TeamsController}=await import('./teams/teams-controller.js?v=cp-crm-dropdown-02a2-20261205');
+ const {TeamsController}=await import('./teams/teams-controller.js?v=cp-crm-dropdown-02a3-20261205');
  if(!teamsController)teamsController=new TeamsController({api:db,auth,
    getContext:()=>state.workspaceTransitionPending?null:state.context,getBoards:()=>state.boards,
    loadDepartmentReferences:async()=>{
@@ -15386,7 +15386,7 @@ root.addEventListener('toggle',event=>{
 let boardToolbarPopoverPromise=null;
 function ensureBoardToolbarPopoverBehavior(){
  if(boardToolbarPopoverPromise)return boardToolbarPopoverPromise;
- boardToolbarPopoverPromise=import('./board/presentation/toolbar-popovers.js?v=cp-crm-dropdown-02a2-20261205')
+ boardToolbarPopoverPromise=import('./board/presentation/toolbar-popovers.js?v=cp-crm-dropdown-02a3-20261205')
   .then(({installBoardToolbarPopoverBehavior})=>
    installBoardToolbarPopoverBehavior(root,document))
   .catch(error=>{
