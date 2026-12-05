@@ -3,10 +3,10 @@
  * No remote search, telemetry, persisted history, raw GPS, or permissions changes.
  * CSP-safe: Floating UI results only toggle predefined CSS classes.
  */
-import {createLucideActionIcon} from './action-menu-experience.js?v=cp-crm-dropdown-02a3-20261205';
-import {loadPinnedFloatingUI} from './select-experience.js?v=cp-crm-dropdown-02a3-20261205';
-import {showForegroundPopover,supportsForegroundPopover} from './foreground-overlay.js?v=cp-crm-dropdown-02a3-20261205';
-import {registerDropdownTrigger,registerOpenDropdown,isDropdownInteractionTarget} from './dropdown-manager.js?v=cp-crm-dropdown-02a3-20261205';
+import {createLucideActionIcon} from './action-menu-experience.js?v=cp-crm-dropdown-02a4-20261205';
+import {loadPinnedFloatingUI} from './select-experience.js?v=cp-crm-dropdown-02a4-20261205';
+import {showForegroundPopover,supportsForegroundPopover} from './foreground-overlay.js?v=cp-crm-dropdown-02a4-20261205';
+import {registerDropdownTrigger,registerOpenDropdown,isDropdownInteractionTarget} from './dropdown-manager.js?v=cp-crm-dropdown-02a4-20261205';
 
 export const SEARCH_SELECTOR='input[type="search"],input.search-input:not([type]),input.search-input[type="text"]';
 export const MAX_SEARCH_SUGGESTIONS=6;
