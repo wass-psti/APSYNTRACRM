@@ -269,7 +269,7 @@ export function startSelectExperience(root=globalThis.document?.body,{
    },{signal:abort.signal});
    popup=list;anchor.append(list);
    stopForeground=showForegroundPopover(list,trigger,{
-    kind:'select',onDismiss:()=>close(false)
+    kind:'select',maxHeight:360,onDismiss:()=>close(false)
    });
    trigger.setAttribute('aria-controls',list.id);
    trigger.setAttribute('aria-expanded','true');
