@@ -236,7 +236,7 @@ export function startSearchExperience(root=globalThis.document?.body){
    }
    menu.hidden=false;
    stopForeground=showForegroundPopover(menu,input,{
-    kind:'search',onDismiss:()=>close()
+    kind:'search',maxHeight:315,onDismiss:()=>close()
    });
    if(!stopForeground)stopManager=registerOpenDropdown(input,menu,()=>close());
    input.setAttribute('aria-expanded','true');
