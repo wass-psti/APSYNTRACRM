@@ -321,6 +321,7 @@ export function startActionMenuExperience(root=globalThis.document?.body){
      });
      if(!stopForeground){
       stopManager=registerOpenDropdown(trigger,menu,()=>close(false));
+      if(!stopManager){close(false);return;}
       stopPosition=attachFloatingPosition(trigger,menu,()=>details.open&&details.isConnected);
      }
     }
