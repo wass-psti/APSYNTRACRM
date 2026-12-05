@@ -185,19 +185,14 @@ export function supportsForegroundPopover(doc = globalThis.document) {
   return typeof probe?.showPopover === 'function';
 }
 
-function supportsCssAnchorPositioning(doc) {
-  const css = doc?.defaultView?.CSS;
-  return !!css?.supports?.('position-anchor', 'auto') &&
-    !!css?.supports?.('top', 'anchor(bottom)');
-}
-
 /** Open one independently managed surface without dismissing other surfaces. */
 export function showForegroundPopover(menu, trigger, {
   kind = 'menu',
   onDismiss = null,
   onPlacementFailure = null,
   placement = null,
-  gap = 8,
+  gap = null,
+  padding = null,
   maxHeight = 370
 } = {}) {
   const doc = menu?.ownerDocument;
@@ -205,19 +200,22 @@ export function showForegroundPopover(menu, trigger, {
   if (!menu?.isConnected || !trigger?.isConnected || !KINDS.has(kind) ||
       typeof menu.showPopover !== 'function') return null;
 
-  const existing = getOpenDropdownDismiss(doc, menu);
-  if (existing) return existing;
+  if (getOpenDropdownDismiss(doc, menu)) return null;
   if (!supportsForegroundPopover(doc)) return null;
 
+  const resolvedGap = Number.isFinite(gap) ? gap : (kind === 'select' ? 7 : 8);
+  const resolvedPadding = Number.isFinite(padding) ? padding :
+    (kind === 'select' ? 9 : VIEWPORT_PADDING);
   const previousPopover = menu.getAttribute('popover');
   const previousId = menu.getAttribute('id');
   if (!menu.id) menu.id = 'aps-foreground-' + (++surfaceSequence);
   const resolvedPlacement = placement || (kind === 'action' ? 'bottom-end' : 'bottom-start');
   const align = resolvedPlacement.endsWith('-end') ? 'end' : 'start';
   const placementRule = createPlacementRule(doc, menu, maxHeight);
-  const needsMeasuredRule = kind !== 'search' ||
-    !supportsCssAnchorPositioning(doc);
-  if (!placementRule && needsMeasuredRule) {
+  // Every surface uses the same measured placement contract. If CSSOM is
+  // unavailable, the owning component selects its existing Floating UI or
+  // native disclosure fallback instead of opening an unmeasured top-layer menu.
+  if (!placementRule) {
     if (previousId === null) menu.removeAttribute('id');
     else menu.setAttribute('id', previousId);
     return null;
@@ -282,7 +280,7 @@ export function showForegroundPopover(menu, trigger, {
       const before = menu.getBoundingClientRect();
       const viewport = currentViewport(win);
       const position = calculateMenuPlacement(anchor, before, viewport, {
-        gap, maxHeight, align
+        gap: resolvedGap, padding: resolvedPadding, maxHeight, align
       });
       if (!position || !placementRule?.place(position)) {
         placementFailed();
@@ -303,6 +301,10 @@ export function showForegroundPopover(menu, trigger, {
   };
 
   unregisterDropdown = registerOpenDropdown(trigger, menu, dismiss);
+  if (!unregisterDropdown) {
+    cleanup();
+    return null;
+  }
   trigger.classList.add('aps-foreground-anchor-' + kind);
   menu.classList.add('aps-foreground-surface', 'aps-foreground-menu',
     'aps-foreground-' + kind);
@@ -312,12 +314,8 @@ export function showForegroundPopover(menu, trigger, {
   try {
     menu.showPopover({source: trigger});
   } catch {
-    // Measured CSSOM placement does not require the optional source anchor.
-    // Search-only CSS-anchor fallback does, so it must fail back to Floating UI.
-    if (!placementRule) {
-      cleanup();
-      return null;
-    }
+    // The measured CSSOM rule is already installed, so the optional source
+    // anchor is not required for safe placement in this fallback.
     try { menu.showPopover(); }
     catch {
       cleanup();
