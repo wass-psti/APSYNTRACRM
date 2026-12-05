@@ -45,3 +45,28 @@ test('filtered individual PDF includes full details for every selected completed
  assert.equal(hasIndividualReport(source,'e',null,{to:'2000-01-01'}),false);
  assert.throws(()=>individualReport(source,'e',null,{to:'2000-01-01'}));
 });
+
+test('roster PDF bounds five columns and preserves 35 complete rows',()=>{
+ const rows=Array.from({length:35},(_,i)=>({
+  name:'Fixture employee '+(i+1),code:'00000000-0000-4000-8000-'+String(i+1).padStart(12,'0'),
+  active:i!==34,department:'Materials and Logistics',
+  organization:'Current organizational department: Materials and Logistics · Teams: Engineering, Materials & Logistics',
+  date:i%2?'Dec 5, 2026, 2:41 PM':'Not evaluated',
+  status:i%2?'Finalized':'Pending',score:i%2?4.25:null
+ }));
+ const report={kind:'roster',title:'Staff evaluation roster report',period:'2026',framework:'staff-v3',active:34,evaluated:17,pending:18,average:4.25,rows};
+ const before=structuredClone(report);
+ const def=buildEvaluationReportDefinition(report,{generatedAt:'2026-12-05T06:41:00Z'});
+ assert.equal(def.pageSize,'A4');assert.equal(def.pageOrientation,'landscape');
+ const t=def.content.find(x=>x.table).table;
+ assert.equal(t.headerRows,1);assert.equal(t.dontBreakRows,true);
+ assert.deepEqual(t.body[0].map(c=>c.text),['Employee / ID','Recorded department','Current organization','Evaluation date / status','Score']);
+ assert.equal(t.widths.length,5);assert.ok(t.widths.every(w=>Number.isFinite(w)&&w>0));
+ // Reserve 10pt per column for layout padding/borders, in addition to page margins.
+ assert.ok(t.widths.reduce((a,b)=>a+b,0)+50<=841.89-def.pageMargins[0]-def.pageMargins[2]);
+ assert.equal(t.body.length,36);
+ assert.deepEqual(t.body.slice(1),rows.map(r=>[r.name+' / '+r.code+(r.active?'':' (inactive)'),r.department,r.organization,r.date+' / '+r.status,r.score===null?'Not available':r.score.toFixed(2)]));
+ assert.deepEqual(report,before);
+ assert.equal(def.footer(2,3).text,'Page 2 of 3');
+ assert.equal(buildEvaluationReportDefinition(individualReport(snapshot,'e')).pageOrientation,'portrait');
+});
