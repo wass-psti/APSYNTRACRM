@@ -2684,3 +2684,8 @@ html body :is(code,kbd,pre,samp),html body :is(code,pre) *{font-family:var(--aps
 #app#app .aps-app-reference .mrh-tracker .mrh-part-link { color: var(--ref-ink); font-weight: 600; }
 #app#app .aps-app-reference .mrh-tracker .mrh-part-link:hover { color: var(--ref-accent); }
 #app#app .aps-app-reference .mrh-tracker .mrh-breakdown-labels :is(strong, b) { color: var(--ref-ink); }
+
+/* CP-CRM-DARK-X-01: dark stripes for the unavailable-map placeholder. */
+@media screen{
+html[data-aps-monday-theme="dark"] .tt-log-map-unavailable{background:repeating-linear-gradient(45deg,#0b0c0e,#0b0c0e 12px,#16181c 12px,#16181c 24px)!important}
+}

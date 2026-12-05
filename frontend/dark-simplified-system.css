@@ -390,3 +390,146 @@
     box-shadow: none;
   }
 }
+
+/* CP-CRM-DARK-X-01 — near-black dark theme (X "Lights out" inspired).
+ * True black canvas, #16181c raised surfaces, #2f3336 hairlines, off-white ink
+ * and the purple/blue accent from the dashboard. Earlier dark tokens are
+ * re-pointed here so every layer above inherits the same palette. */
+@media screen {
+  html[data-aps-monday-theme="dark"] {
+    --x-bg: #000000;
+    --x-surface: #16181c;
+    --x-raised: #202327;
+    --x-hover: #1d1f23;
+    --x-line: #2f3336;
+    --x-line-strong: #3e4144;
+    --x-ink: #e7e9ea;
+    --x-muted: #8b9198;
+    --x-accent: #a69cf5;
+    --x-accent-fill: #6d5ce6;
+    --x-accent-fill-hover: #7b6bf0;
+    --x-accent-soft: rgba(139, 124, 246, 0.16);
+    --crm-dark-canvas: var(--x-bg);
+    --crm-dark-sidebar: var(--x-bg);
+    --crm-dark-surface: var(--x-surface);
+    --crm-dark-raised: var(--x-raised);
+    --crm-dark-hover: var(--x-hover);
+    --crm-dark-text: var(--x-ink);
+    --crm-dark-muted: var(--x-muted);
+    --crm-dark-border: var(--x-line);
+    --crm-dark-focus: var(--x-accent);
+    --crm-dark-accent: var(--x-accent);
+    --crm-dark-accent-surface: #1f1b3a;
+    --crm-native-canvas: var(--x-bg);
+    --crm-native-panel: var(--x-surface);
+    --crm-native-elevated: var(--x-raised);
+    --crm-native-input: var(--x-bg);
+    --crm-native-border: var(--x-line);
+    --crm-native-ink: var(--x-ink);
+    --crm-native-muted: var(--x-muted);
+    --crm-native-link: var(--x-accent);
+    --crm-native-active: #1f1b3a;
+    --crm-native-focus: var(--x-accent);
+    --crm-ui-focus: var(--x-accent);
+    --crm-ui-edge: var(--x-line);
+    --crm-ui-edge-hover: var(--x-line-strong);
+    --crm-ui-sheen: none;
+    --crm-app-hover: var(--x-hover);
+    --uv-ink: var(--x-ink);
+    --uv-secondary: #a8aeb4;
+    --uv-accent: var(--x-accent-fill);
+    --uv-accent-hover: var(--x-accent-fill-hover);
+    --uv-accent-tint: #1f1b3a;
+    --uv-surface: var(--x-surface);
+    --uv-surface-hover: var(--x-hover);
+    --uv-stroke: var(--x-line);
+    --uv-stroke-strong: var(--x-line-strong);
+    --uv-focus: var(--x-accent);
+    --uv-halo: rgba(166, 156, 245, 0.26);
+    --sm-ink: var(--x-ink);
+    --sm-text: var(--x-ink);
+    --sm-sub: var(--x-muted);
+    --sm-surface: var(--x-surface);
+    --sm-surface-soft: var(--x-bg);
+    --sm-surface-raised: var(--x-raised);
+    --sm-border: var(--x-line);
+    --sm-border-strong: var(--x-line-strong);
+    --sm-accent: var(--x-accent-fill);
+    --sm-accent-hover: var(--x-accent-fill-hover);
+    --sm-accent-soft: #1f1b3a;
+    color-scheme: dark;
+    background: var(--x-bg);
+  }
+  html[data-aps-monday-theme="dark"] body,
+  html[data-aps-monday-theme="dark"] #app,
+  html[data-aps-monday-theme="dark"] #app .shell,
+  html[data-aps-monday-theme="dark"] #app .shell .main,
+  html[data-aps-monday-theme="dark"] #app .shell .aps-sidebar {
+    background-color: var(--x-bg);
+    color: var(--x-ink);
+  }
+  html[data-aps-monday-theme="dark"] #app .shell .aps-sidebar,
+  html[data-aps-monday-theme="dark"] #app#app .shell:not(.sidebar-user-collapsed) > .aps-sidebar {
+    background-color: var(--x-bg);
+    border-right: 1px solid var(--x-line);
+  }
+  html[data-aps-monday-theme="dark"] #app .shell .aps-sidebar .nav-link.active {
+    background: var(--x-accent-soft);
+    border-color: transparent;
+    color: #ffffff;
+  }
+  html[data-aps-monday-theme="dark"] #app .shell .aps-sidebar .nav-link:not(.active):hover {
+    background: var(--x-hover);
+  }
+  html[data-aps-monday-theme="dark"] ::selection {
+    background: rgba(139, 124, 246, 0.4);
+    color: #ffffff;
+  }
+  html[data-aps-monday-theme="dark"] :focus-visible {
+    outline-color: var(--x-accent);
+  }
+  /* Adapter classes (identical to frontend/dark-adapter.css, used in shadow roots). */
+  /* CP-CRM-DARK-X-01: dark-mode adapter classes (see frontend/dark-adapter.js).
+   * Applied only while dark mode is on; they map light surfaces, borders and
+   * dark text that a stylesheet hard-codes onto the near-black --x-* palette.
+   * The :is(#aps-dk,*) chain raises specificity instead of important flags. */
+  .aps-dk-s0:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { background-color: var(--x-bg, #000); }
+  .aps-dk-s1:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { background-color: var(--x-surface, #16181c); }
+  .aps-dk-s2:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { background-color: var(--x-raised, #202327); }
+  .aps-dk-s3:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { background-color: var(--x-line-strong, #3e4144); }
+  .aps-dk-gi:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { background-image: none; }
+  .aps-dk-i1:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { color: var(--x-ink, #e7e9ea); }
+  .aps-dk-i2:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { color: var(--x-muted, #8b9198); }
+  .aps-dk-b1:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { border-color: var(--x-line, #2f3336); }
+  .aps-dk-shr:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { box-shadow: inset 0 0 0 1px var(--x-line, #2f3336); }
+  .aps-dk-sh0:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { box-shadow: none; }
+  .aps-dk-fi:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { fill: var(--x-ink, #e7e9ea); }
+  .aps-dk-st:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { stroke: var(--x-line, #2f3336); }
+  .aps-dk-fs:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { fill: var(--x-surface, #16181c); }
+  .aps-dk-t-red:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { background-color: rgba(248, 81, 73, 0.16); }
+  .aps-dk-c-red:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { color: #ff7a7a; }
+  .aps-dk-bh-red:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { border-color: rgba(248, 81, 73, 0.45); }
+  .aps-dk-t-orange:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { background-color: rgba(251, 146, 60, 0.16); }
+  .aps-dk-c-orange:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { color: #ffa45c; }
+  .aps-dk-bh-orange:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { border-color: rgba(251, 146, 60, 0.45); }
+  .aps-dk-t-amber:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { background-color: rgba(245, 190, 40, 0.16); }
+  .aps-dk-c-amber:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { color: #f5cf63; }
+  .aps-dk-bh-amber:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { border-color: rgba(245, 190, 40, 0.45); }
+  .aps-dk-t-green:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { background-color: rgba(34, 197, 94, 0.16); }
+  .aps-dk-c-green:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { color: #5ee08f; }
+  .aps-dk-bh-green:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { border-color: rgba(34, 197, 94, 0.45); }
+  .aps-dk-t-teal:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { background-color: rgba(20, 184, 166, 0.16); }
+  .aps-dk-c-teal:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { color: #4fd8c4; }
+  .aps-dk-bh-teal:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { border-color: rgba(20, 184, 166, 0.45); }
+  .aps-dk-t-blue:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { background-color: rgba(29, 155, 240, 0.16); }
+  .aps-dk-c-blue:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { color: #6cbcf7; }
+  .aps-dk-bh-blue:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { border-color: rgba(29, 155, 240, 0.45); }
+  .aps-dk-t-indigo:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { background-color: rgba(139, 124, 246, 0.16); }
+  .aps-dk-c-indigo:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { color: #b3a8ff; }
+  .aps-dk-bh-indigo:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { border-color: rgba(139, 124, 246, 0.45); }
+  .aps-dk-t-pink:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { background-color: rgba(236, 72, 153, 0.16); }
+  .aps-dk-c-pink:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { color: #f58cc2; }
+  .aps-dk-bh-pink:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { border-color: rgba(236, 72, 153, 0.45); }
+  .aps-dk-ia:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*):hover { background-color: var(--x-hover, #1d1f23); }
+  .aps-dk-hv:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*):hover { background-color: var(--x-hover, #1d1f23); }
+}

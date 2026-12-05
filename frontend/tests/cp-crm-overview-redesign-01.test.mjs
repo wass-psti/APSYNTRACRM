@@ -14,11 +14,12 @@ const index = readFileSync("index.html", "utf8");
 const start = app.indexOf("function overview(){");
 const end = app.indexOf("function boardsPage(){", start);
 const renderer = app.slice(start, end);
-// CP-DASH-APPS-01 (2026-12-05): baseline re-approved by the product owner to
-// restore the dashboard Applications grid (sidebar order) with one search over
-// apps and boards. Supersedes the CP-CRM-ICON-01C board-only Overview search.
+// CP-DASH-DARK-01 (2026-12-05): baseline re-approved by the product owner:
+// dashboard Applications grid (sidebar order) in one purple/blue tone with a
+// per-app symbol, and one search over apps and boards. Supersedes the
+// CP-CRM-ICON-01C board-only Overview search.
 const approvedBaselineRendererHash =
-  "6d8fa62907df8d572dbf9aef5d1bc05fe9252a78523df94677645edf4e57b488";
+  "cd0e33b93275a478624b61080bc860dceb1e26ce86f6d10430a551417229c478";
 
 test("Overview renderer exactly matches the approved apps-and-boards UI baseline", () => {
   assert.ok(start >= 0 && end > start);

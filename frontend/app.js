@@ -1924,8 +1924,8 @@ function dashboardApps(){
   <div class="section-header overview-section-heading"><div class="overview-heading-copy"><span class="overview-section-eyebrow">WORKTRACER PORTAL</span>
    <h2 id="dash-apps-title" class="section-title">Applications <span class="dash-count">`+apps.length+`</span></h2>
    <p class="overview-board-count">`+(state.appOrder?.canEdit===true?'Drag apps in the sidebar to set this order for everyone in the workspace.':'Your workspace administrators set this order.')+`</p></div></div>
-  <div class="dash-app-grid">`+apps.map((app,index)=>'<a class="dash-app dash-tone-'+(index%6)+'" href="'+e(app.href)+'" data-dashboard-item data-dashboard-text="'+e(app.label)+'">'+
-   '<span class="dash-app-icon" aria-hidden="true">'+(app.href==='#/order-intake'?oiIcon('clipboard-list',22):sidebarIcon(app.icon))+'</span>'+
+  <div class="dash-app-grid">`+apps.map(app=>'<a class="dash-app" href="'+e(app.href)+'" data-dashboard-item data-dashboard-text="'+e(app.label)+'">'+
+   '<span class="dash-app-icon" aria-hidden="true">'+sidebarIcon(app.icon)+'</span>'+
    '<span class="dash-app-name">'+e(app.label)+'</span><span class="dash-app-open" aria-hidden="true">'+overviewIcon('arrow')+'</span></a>').join('')+`</div>
   <p class="dash-none" data-dashboard-none hidden>No applications match.</p>
  </section>`;
