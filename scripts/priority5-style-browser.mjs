@@ -34,7 +34,7 @@ const allow=new Set([...STYLE_SOURCES,STYLE_BUNDLE,
  'frontend/dropdown-manager.js','frontend/dropdown-experience.js',
  'frontend/board/presentation/toolbar-popovers.js',
  'frontend/select-experience.js','frontend/lucide-icons.js']);
-const menuHtml=\`<!doctype html><html><head><meta charset="utf-8">
+const menuHtml=`<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body>
 <div id="app"><div class="shell">
@@ -99,7 +99,7 @@ const menuHtml=\`<!doctype html><html><head><meta charset="utf-8">
  startActionMenuExperience(document.body);
  installBoardToolbarPopoverBehavior(document.body);
  window.__menuReady=true;
-</script></body></html>\`;
+</script></body></html>`;
 const accountHtml=`<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body>
