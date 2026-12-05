@@ -166,9 +166,10 @@
 }
 #app#app .shell.tt-sidebar-mounted .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-attendance-console .tt-start-button { background: var(--tt-shell-accent); }
 html[data-aps-monday-theme="dark"] #app#app .shell {
-  --tt-shell-bg: #191c23; --tt-shell-surface: #242832; --tt-shell-ink: #edf0f7;
-  --tt-shell-muted: #bec8d9; --tt-shell-line: #495365; --tt-shell-accent: #b5abff;
-  --tt-shell-selected: #373d64; --tt-shell-hover: #30364a; --tt-shell-title: #d7d0ff;
+  /* CP-CRM-DARK-X-01: near-black palette. */
+  --tt-shell-bg: #000000; --tt-shell-surface: #16181c; --tt-shell-ink: #e7e9ea;
+  --tt-shell-muted: #8b9198; --tt-shell-line: #2f3336; --tt-shell-accent: #b5abff;
+  --tt-shell-selected: #1f1b3a; --tt-shell-hover: #1d1f23; --tt-shell-title: #d7d0ff;
 }
 html[data-aps-monday-theme="dark"] #app#app .shell.tt-sidebar-mounted .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact {
   --tt-compact-stat: #303542; --tt-session-data: #293d59; --tt-session-label: #b8d9ff;

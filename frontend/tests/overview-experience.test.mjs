@@ -204,15 +204,17 @@ test('dashboard leads with search and the permitted applications, and indexes ev
  const html=render({boards,roleVerified:false,context:{profile:{platform_role:'employee'}}},()=> 'Lucky Example',esc,()=> '',
   b=>'<article data-id="'+b.id+'"></article>',()=>'<div>Empty</div>',
   signedCrmRoleLabel,signedCrmIdentityLabel,workspaceRelationLabel,'tl',()=>false,boardIcon,
-  ()=>apps,()=>'<svg data-i></svg>',()=>'<svg data-oi></svg>');
+  ()=>apps,name=>'<svg data-i="'+name+'"></svg>',()=>'<svg data-oi></svg>');
  const search=html.indexOf('data-dashboard-search'),appsAt=html.indexOf('class="dash-apps'),stats=html.indexOf('overview-stat-grid'),preview=html.indexOf('overview-board-grid');
  assert.ok(search>0&&search<appsAt&&appsAt<stats&&stats<preview,'search, then apps, then stats, then board preview');
  assert.match(html,/<input type="search" id="dashboard-search" data-dashboard-search data-aps-search-native placeholder="Search apps and boards…"/);
  assert.match(html,/<span class="sr-only">Search apps and boards<\/span>/);
  assert.match(html,/Open an app or a board, or search everything you can access\./);
  assert.match(html,/Applications <span class="dash-count">2<\/span>/);
- assert.match(html,/<a class="dash-app dash-tone-0" href="#\/time-tracker" data-dashboard-item data-dashboard-text="TimeTracker">/);
- assert.match(html,/href="#\/order-intake"[^>]*>\s*<span class="dash-app-icon" aria-hidden="true"><svg data-oi>/);
+ assert.match(html,/<a class="dash-app" href="#\/time-tracker" data-dashboard-item data-dashboard-text="TimeTracker">/);
+ assert.doesNotMatch(html,/dash-tone-/,'one tone for every app');
+ assert.match(html,/href="#\/time-tracker"[^>]*>\s*<span class="dash-app-icon" aria-hidden="true"><svg data-i="clock">/,'each app shows its own symbol');
+ assert.match(html,/href="#\/order-intake"[^>]*>\s*<span class="dash-app-icon" aria-hidden="true"><svg data-i="x">/);
  assert.equal((html.match(/class="dash-board-row"/g)||[]).length,12,'every board remains searchable, not only the preview');
  assert.match(html,/data-dashboard-text="&lt;Fuel&gt; requests" hidden>/);
  assert.match(html,/class="dash-board-results" data-dashboard-section="boards"[^>]*hidden>/);

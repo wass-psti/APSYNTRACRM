@@ -5,6 +5,7 @@
  */
 import {mountSidebarTools,mountAccountMenu,mountDashboardSearch} from './shell-navigation.js?v=cp-dash-apps-01-20261205';
 import {mountBoardNavigationSections} from './board-navigation-sections.js?v=cp-crm-board-nav-02a-20261205';
+import {startDarkAdapter} from './dark-adapter.js?v=cp-dash-dark-01-20261205';
 const app = document.getElementById('app');
 const THEME_KEY = 'apsyntra.monday-ui-theme';
 const allowedThemes = new Set(['dark', 'light']);
@@ -14,6 +15,8 @@ try {
   if (allowedThemes.has(stored)) theme = stored;
 } catch { /* Private-mode storage may be unavailable. */ }
 document.documentElement.dataset.apsMondayTheme = theme;
+// CP-CRM-DARK-X-01: complete dark mode for screens whose styles hard-code light colours.
+startDarkAdapter(document, {cssHref: new URL('./dark-adapter.css?v=cp-dash-dark-01-20261205', import.meta.url).href});
 
 const glyph = (path) => '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
 const icons = {

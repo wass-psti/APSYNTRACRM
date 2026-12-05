@@ -418,8 +418,8 @@
   --dash-accent:#5145c8; --dash-selected:#ecebfb;
 }
 html[data-aps-monday-theme="dark"] #app .aps-overview {
-  --dash-line:#45464d; --dash-surface:#2b2c31; --dash-ink:#eceef2; --dash-muted:#b9bbc2; --dash-hover:#34353b;
-  --dash-accent:#a69cf5; --dash-selected:rgba(166,156,245,.18);
+  --dash-line:#2f3336; --dash-surface:#16181c; --dash-ink:#e7e9ea; --dash-muted:#8b9198; --dash-hover:#1d1f23;
+  --dash-accent:#a69cf5; --dash-selected:rgba(139,124,246,.16);
 }
 #app .aps-overview .dash-search { margin: 4px 0 26px; }
 #app .aps-overview .dash-search-field { position: relative; display: flex; align-items: center; height: 52px; padding: 0 14px 0 48px; border: 1px solid var(--dash-line); border-radius: 14px; background: var(--dash-surface); box-shadow: 0 1px 2px rgba(20,18,58,.04); cursor: text; transition: border-color .15s, box-shadow .15s; }
@@ -446,12 +446,8 @@ html[data-aps-monday-theme="dark"] #app .aps-overview {
 #app .aps-overview .dash-app-open { display: inline-grid; color: var(--dash-muted); opacity: 0; transform: translateX(-4px); transition: opacity .15s, transform .15s; }
 #app .aps-overview .dash-app:is(:hover, :focus-visible) .dash-app-open { opacity: 1; transform: none; }
 #app .aps-overview .dash-app-open svg { width: 16px; height: 16px; }
-#app .aps-overview .dash-tone-0 { --tone: #5145c8; } #app .aps-overview .dash-tone-1 { --tone: #0f9b8e; }
-#app .aps-overview .dash-tone-2 { --tone: #d97706; } #app .aps-overview .dash-tone-3 { --tone: #d6336c; }
-#app .aps-overview .dash-tone-4 { --tone: #2f6fdb; } #app .aps-overview .dash-tone-5 { --tone: #7c3aed; }
-html[data-aps-monday-theme="dark"] #app .aps-overview .dash-tone-0 { --tone: #a69cf5; } html[data-aps-monday-theme="dark"] #app .aps-overview .dash-tone-1 { --tone: #5fd3c6; }
-html[data-aps-monday-theme="dark"] #app .aps-overview .dash-tone-2 { --tone: #f5b65a; } html[data-aps-monday-theme="dark"] #app .aps-overview .dash-tone-3 { --tone: #f28bb0; }
-html[data-aps-monday-theme="dark"] #app .aps-overview .dash-tone-4 { --tone: #8cb4ff; } html[data-aps-monday-theme="dark"] #app .aps-overview .dash-tone-5 { --tone: #c4a5ff; }
+/* CP-DASH-DARK-01: one purple/blue tone; each app is told apart by its symbol and name. */
+#app .aps-overview .dash-app { --tone: var(--dash-accent); }
 #app .aps-overview .dash-none { margin: 12px 0 0; padding: 14px; border: 1px dashed var(--dash-line); border-radius: 12px; color: var(--dash-muted); font-size: 13px; }
 #app .aps-overview .dash-none[hidden] { display: none; }
 

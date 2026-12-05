@@ -1496,3 +1496,19 @@
  .tl-reference-portal{overflow-x:clip;}
  .tl-reference-portal .tl-reference-portal-links{min-width:0;max-width:100%;}
 }
+
+/* CP-CRM-DARK-X-01: dark counterparts for the light !important surfaces above. */
+@media screen{
+html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-reference-totals .tl-ref-total-discount{background:#000!important;border-color:#2f3336!important}
+html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-reference-document-filter-tabs>button:hover{background:#1d1f23!important}
+html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-ref-actions-menu>button,html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-ref-actions-menu>a{background:#16181c!important;color:#e7e9ea!important;border-color:#2f3336!important}
+html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-ref-actions-menu>:is(button,a):hover{background:#1d1f23!important}
+html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-ref-actions-menu>button:disabled{background:#000!important;color:#8b9198!important}
+}
+
+/* CP-CRM-DARK-X-01: dark counterparts for the light !important filter tabs in tradelink-ui-refresh.css (kept light-only there). */
+@media screen{
+html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-document-repository .tl-reference-document-filter-tabs>button{background:#16181c!important;color:#e7e9ea!important;border-color:#2f3336!important}
+html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-document-repository .tl-reference-document-filter-tabs>button:hover{background:#1d1f23!important}
+html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-document-repository .tl-reference-document-filter-tabs>button[aria-current="true"]{background:rgba(139,124,246,.16)!important;color:#ffffff!important;border-color:rgba(139,124,246,.45)!important}
+}

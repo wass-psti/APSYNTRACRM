@@ -2687,6 +2687,11 @@ html body :is(code,kbd,pre,samp),html body :is(code,pre) *{font-family:var(--aps
 #app#app .aps-app-reference .mrh-tracker .mrh-part-link:hover { color: var(--ref-accent); }
 #app#app .aps-app-reference .mrh-tracker .mrh-breakdown-labels :is(strong, b) { color: var(--ref-ink); }
 
+/* CP-CRM-DARK-X-01: dark stripes for the unavailable-map placeholder. */
+@media screen{
+html[data-aps-monday-theme="dark"] .tt-log-map-unavailable{background:repeating-linear-gradient(45deg,#0b0c0e,#0b0c0e 12px,#16181c 12px,#16181c 24px)!important}
+}
+
 /* frontend/mobile-home.css */
 /*
  * APSYNTRA CRM mobile home / immersive application routes.
@@ -5245,8 +5250,8 @@ html[data-aps-monday-theme="dark"] .ws02-invite-state.is-declined{background:#48
   --dash-accent:#5145c8; --dash-selected:#ecebfb;
 }
 html[data-aps-monday-theme="dark"] #app .aps-overview {
-  --dash-line:#45464d; --dash-surface:#2b2c31; --dash-ink:#eceef2; --dash-muted:#b9bbc2; --dash-hover:#34353b;
-  --dash-accent:#a69cf5; --dash-selected:rgba(166,156,245,.18);
+  --dash-line:#2f3336; --dash-surface:#16181c; --dash-ink:#e7e9ea; --dash-muted:#8b9198; --dash-hover:#1d1f23;
+  --dash-accent:#a69cf5; --dash-selected:rgba(139,124,246,.16);
 }
 #app .aps-overview .dash-search { margin: 4px 0 26px; }
 #app .aps-overview .dash-search-field { position: relative; display: flex; align-items: center; height: 52px; padding: 0 14px 0 48px; border: 1px solid var(--dash-line); border-radius: 14px; background: var(--dash-surface); box-shadow: 0 1px 2px rgba(20,18,58,.04); cursor: text; transition: border-color .15s, box-shadow .15s; }
@@ -5273,12 +5278,8 @@ html[data-aps-monday-theme="dark"] #app .aps-overview {
 #app .aps-overview .dash-app-open { display: inline-grid; color: var(--dash-muted); opacity: 0; transform: translateX(-4px); transition: opacity .15s, transform .15s; }
 #app .aps-overview .dash-app:is(:hover, :focus-visible) .dash-app-open { opacity: 1; transform: none; }
 #app .aps-overview .dash-app-open svg { width: 16px; height: 16px; }
-#app .aps-overview .dash-tone-0 { --tone: #5145c8; } #app .aps-overview .dash-tone-1 { --tone: #0f9b8e; }
-#app .aps-overview .dash-tone-2 { --tone: #d97706; } #app .aps-overview .dash-tone-3 { --tone: #d6336c; }
-#app .aps-overview .dash-tone-4 { --tone: #2f6fdb; } #app .aps-overview .dash-tone-5 { --tone: #7c3aed; }
-html[data-aps-monday-theme="dark"] #app .aps-overview .dash-tone-0 { --tone: #a69cf5; } html[data-aps-monday-theme="dark"] #app .aps-overview .dash-tone-1 { --tone: #5fd3c6; }
-html[data-aps-monday-theme="dark"] #app .aps-overview .dash-tone-2 { --tone: #f5b65a; } html[data-aps-monday-theme="dark"] #app .aps-overview .dash-tone-3 { --tone: #f28bb0; }
-html[data-aps-monday-theme="dark"] #app .aps-overview .dash-tone-4 { --tone: #8cb4ff; } html[data-aps-monday-theme="dark"] #app .aps-overview .dash-tone-5 { --tone: #c4a5ff; }
+/* CP-DASH-DARK-01: one purple/blue tone; each app is told apart by its symbol and name. */
+#app .aps-overview .dash-app { --tone: var(--dash-accent); }
 #app .aps-overview .dash-none { margin: 12px 0 0; padding: 14px; border: 1px dashed var(--dash-line); border-radius: 12px; color: var(--dash-muted); font-size: 13px; }
 #app .aps-overview .dash-none[hidden] { display: none; }
 
@@ -19430,6 +19431,15 @@ html[data-aps-monday-theme="dark"] #app .ft3-activity-loading{border-color:#385d
 html[data-aps-monday-theme="dark"] #app .ft3-activity-error{border-color:#704b51;background:#392b31;color:#f1c2c5}
 @media(prefers-reduced-motion:reduce){#app .ft3-activity-command *,#app .ft3-activity-command *::before,#app .ft3-activity-command *::after{transition:none!important;animation:none!important}}
 
+/* CP-CRM-DARK-X-01: signed status pills as dark tints of their hue (light pills above are !important). */
+@media screen{
+html[data-aps-monday-theme="dark"] #app .ft3-signed-status-submitted{background:rgba(245,190,40,.16)!important;color:#f5cf63!important}
+html[data-aps-monday-theme="dark"] #app .ft3-signed-status-approved{background:rgba(29,155,240,.16)!important;color:#6cbcf7!important}
+html[data-aps-monday-theme="dark"] #app .ft3-signed-status-refueling_done{background:rgba(20,184,166,.16)!important;color:#4fd8c4!important}
+html[data-aps-monday-theme="dark"] #app .ft3-signed-status-completed{background:rgba(34,197,94,.16)!important;color:#5ee08f!important}
+html[data-aps-monday-theme="dark"] #app .ft3-signed-status-rejected{background:rgba(248,81,73,.16)!important;color:#ff7a7a!important}
+}
+
 /* frontend/fueltrack-v3-approvals-redesign.css */
 /* CP-FT-APPROVALS-REDESIGN-01 — visual-only approval workspace. */
 #app .ft3-approvals{max-width:1240px;min-height:30rem;margin:0 auto;padding:28px 24px 42px;color:#243c49}
@@ -22272,6 +22282,22 @@ svg.oi-icon {
 @media(max-width:850px){
  .tl-reference-portal{overflow-x:clip;}
  .tl-reference-portal .tl-reference-portal-links{min-width:0;max-width:100%;}
+}
+
+/* CP-CRM-DARK-X-01: dark counterparts for the light !important surfaces above. */
+@media screen{
+html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-reference-totals .tl-ref-total-discount{background:#000!important;border-color:#2f3336!important}
+html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-reference-document-filter-tabs>button:hover{background:#1d1f23!important}
+html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-ref-actions-menu>button,html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-ref-actions-menu>a{background:#16181c!important;color:#e7e9ea!important;border-color:#2f3336!important}
+html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-ref-actions-menu>:is(button,a):hover{background:#1d1f23!important}
+html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-ref-actions-menu>button:disabled{background:#000!important;color:#8b9198!important}
+}
+
+/* CP-CRM-DARK-X-01: dark counterparts for the light !important filter tabs in tradelink-ui-refresh.css (kept light-only there). */
+@media screen{
+html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-document-repository .tl-reference-document-filter-tabs>button{background:#16181c!important;color:#e7e9ea!important;border-color:#2f3336!important}
+html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-document-repository .tl-reference-document-filter-tabs>button:hover{background:#1d1f23!important}
+html[data-aps-monday-theme="dark"] .tl-reference-portal .tl-document-repository .tl-reference-document-filter-tabs>button[aria-current="true"]{background:rgba(139,124,246,.16)!important;color:#ffffff!important;border-color:rgba(139,124,246,.45)!important}
 }
 
 /* frontend/tradelink-ui-refresh.css */
@@ -34956,9 +34982,10 @@ html[data-aps-monday-theme="dark"] #app .tt-native .tt-ojt .tt-work-plan-validat
 }
 #app#app .shell.tt-sidebar-mounted .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact .tt-attendance-console .tt-start-button { background: var(--tt-shell-accent); }
 html[data-aps-monday-theme="dark"] #app#app .shell {
-  --tt-shell-bg: #191c23; --tt-shell-surface: #242832; --tt-shell-ink: #edf0f7;
-  --tt-shell-muted: #bec8d9; --tt-shell-line: #495365; --tt-shell-accent: #b5abff;
-  --tt-shell-selected: #373d64; --tt-shell-hover: #30364a; --tt-shell-title: #d7d0ff;
+  /* CP-CRM-DARK-X-01: near-black palette. */
+  --tt-shell-bg: #000000; --tt-shell-surface: #16181c; --tt-shell-ink: #e7e9ea;
+  --tt-shell-muted: #8b9198; --tt-shell-line: #2f3336; --tt-shell-accent: #b5abff;
+  --tt-shell-selected: #1f1b3a; --tt-shell-hover: #1d1f23; --tt-shell-title: #d7d0ff;
 }
 html[data-aps-monday-theme="dark"] #app#app .shell.tt-sidebar-mounted .aps-board-shell.aps-time-tracker-shell .tt-native .tt-command-layout.tt-clock-compact {
   --tt-compact-stat: #303542; --tt-session-data: #293d59; --tt-session-label: #b8d9ff;
@@ -42130,6 +42157,149 @@ html[data-aps-monday-theme="dark"] #app .pdl-crm-portal .pdl-crm-button-secondar
     border: 0;
     box-shadow: none;
   }
+}
+
+/* CP-CRM-DARK-X-01 — near-black dark theme (X "Lights out" inspired).
+ * True black canvas, #16181c raised surfaces, #2f3336 hairlines, off-white ink
+ * and the purple/blue accent from the dashboard. Earlier dark tokens are
+ * re-pointed here so every layer above inherits the same palette. */
+@media screen {
+  html[data-aps-monday-theme="dark"] {
+    --x-bg: #000000;
+    --x-surface: #16181c;
+    --x-raised: #202327;
+    --x-hover: #1d1f23;
+    --x-line: #2f3336;
+    --x-line-strong: #3e4144;
+    --x-ink: #e7e9ea;
+    --x-muted: #8b9198;
+    --x-accent: #a69cf5;
+    --x-accent-fill: #6d5ce6;
+    --x-accent-fill-hover: #7b6bf0;
+    --x-accent-soft: rgba(139, 124, 246, 0.16);
+    --crm-dark-canvas: var(--x-bg);
+    --crm-dark-sidebar: var(--x-bg);
+    --crm-dark-surface: var(--x-surface);
+    --crm-dark-raised: var(--x-raised);
+    --crm-dark-hover: var(--x-hover);
+    --crm-dark-text: var(--x-ink);
+    --crm-dark-muted: var(--x-muted);
+    --crm-dark-border: var(--x-line);
+    --crm-dark-focus: var(--x-accent);
+    --crm-dark-accent: var(--x-accent);
+    --crm-dark-accent-surface: #1f1b3a;
+    --crm-native-canvas: var(--x-bg);
+    --crm-native-panel: var(--x-surface);
+    --crm-native-elevated: var(--x-raised);
+    --crm-native-input: var(--x-bg);
+    --crm-native-border: var(--x-line);
+    --crm-native-ink: var(--x-ink);
+    --crm-native-muted: var(--x-muted);
+    --crm-native-link: var(--x-accent);
+    --crm-native-active: #1f1b3a;
+    --crm-native-focus: var(--x-accent);
+    --crm-ui-focus: var(--x-accent);
+    --crm-ui-edge: var(--x-line);
+    --crm-ui-edge-hover: var(--x-line-strong);
+    --crm-ui-sheen: none;
+    --crm-app-hover: var(--x-hover);
+    --uv-ink: var(--x-ink);
+    --uv-secondary: #a8aeb4;
+    --uv-accent: var(--x-accent-fill);
+    --uv-accent-hover: var(--x-accent-fill-hover);
+    --uv-accent-tint: #1f1b3a;
+    --uv-surface: var(--x-surface);
+    --uv-surface-hover: var(--x-hover);
+    --uv-stroke: var(--x-line);
+    --uv-stroke-strong: var(--x-line-strong);
+    --uv-focus: var(--x-accent);
+    --uv-halo: rgba(166, 156, 245, 0.26);
+    --sm-ink: var(--x-ink);
+    --sm-text: var(--x-ink);
+    --sm-sub: var(--x-muted);
+    --sm-surface: var(--x-surface);
+    --sm-surface-soft: var(--x-bg);
+    --sm-surface-raised: var(--x-raised);
+    --sm-border: var(--x-line);
+    --sm-border-strong: var(--x-line-strong);
+    --sm-accent: var(--x-accent-fill);
+    --sm-accent-hover: var(--x-accent-fill-hover);
+    --sm-accent-soft: #1f1b3a;
+    color-scheme: dark;
+    background: var(--x-bg);
+  }
+  html[data-aps-monday-theme="dark"] body,
+  html[data-aps-monday-theme="dark"] #app,
+  html[data-aps-monday-theme="dark"] #app .shell,
+  html[data-aps-monday-theme="dark"] #app .shell .main,
+  html[data-aps-monday-theme="dark"] #app .shell .aps-sidebar {
+    background-color: var(--x-bg);
+    color: var(--x-ink);
+  }
+  html[data-aps-monday-theme="dark"] #app .shell .aps-sidebar,
+  html[data-aps-monday-theme="dark"] #app#app .shell:not(.sidebar-user-collapsed) > .aps-sidebar {
+    background-color: var(--x-bg);
+    border-right: 1px solid var(--x-line);
+  }
+  html[data-aps-monday-theme="dark"] #app .shell .aps-sidebar .nav-link.active {
+    background: var(--x-accent-soft);
+    border-color: transparent;
+    color: #ffffff;
+  }
+  html[data-aps-monday-theme="dark"] #app .shell .aps-sidebar .nav-link:not(.active):hover {
+    background: var(--x-hover);
+  }
+  html[data-aps-monday-theme="dark"] ::selection {
+    background: rgba(139, 124, 246, 0.4);
+    color: #ffffff;
+  }
+  html[data-aps-monday-theme="dark"] :focus-visible {
+    outline-color: var(--x-accent);
+  }
+  /* Adapter classes (identical to frontend/dark-adapter.css, used in shadow roots). */
+  /* CP-CRM-DARK-X-01: dark-mode adapter classes (see frontend/dark-adapter.js).
+   * Applied only while dark mode is on; they map light surfaces, borders and
+   * dark text that a stylesheet hard-codes onto the near-black --x-* palette.
+   * The :is(#aps-dk,*) chain raises specificity instead of important flags. */
+  .aps-dk-s0:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { background-color: var(--x-bg, #000); }
+  .aps-dk-s1:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { background-color: var(--x-surface, #16181c); }
+  .aps-dk-s2:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { background-color: var(--x-raised, #202327); }
+  .aps-dk-s3:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { background-color: var(--x-line-strong, #3e4144); }
+  .aps-dk-gi:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { background-image: none; }
+  .aps-dk-i1:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { color: var(--x-ink, #e7e9ea); }
+  .aps-dk-i2:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { color: var(--x-muted, #8b9198); }
+  .aps-dk-b1:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { border-color: var(--x-line, #2f3336); }
+  .aps-dk-shr:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { box-shadow: inset 0 0 0 1px var(--x-line, #2f3336); }
+  .aps-dk-sh0:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { box-shadow: none; }
+  .aps-dk-fi:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { fill: var(--x-ink, #e7e9ea); }
+  .aps-dk-st:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { stroke: var(--x-line, #2f3336); }
+  .aps-dk-fs:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { fill: var(--x-surface, #16181c); }
+  .aps-dk-t-red:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { background-color: rgba(248, 81, 73, 0.16); }
+  .aps-dk-c-red:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { color: #ff7a7a; }
+  .aps-dk-bh-red:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { border-color: rgba(248, 81, 73, 0.45); }
+  .aps-dk-t-orange:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { background-color: rgba(251, 146, 60, 0.16); }
+  .aps-dk-c-orange:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { color: #ffa45c; }
+  .aps-dk-bh-orange:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { border-color: rgba(251, 146, 60, 0.45); }
+  .aps-dk-t-amber:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { background-color: rgba(245, 190, 40, 0.16); }
+  .aps-dk-c-amber:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { color: #f5cf63; }
+  .aps-dk-bh-amber:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { border-color: rgba(245, 190, 40, 0.45); }
+  .aps-dk-t-green:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { background-color: rgba(34, 197, 94, 0.16); }
+  .aps-dk-c-green:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { color: #5ee08f; }
+  .aps-dk-bh-green:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { border-color: rgba(34, 197, 94, 0.45); }
+  .aps-dk-t-teal:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { background-color: rgba(20, 184, 166, 0.16); }
+  .aps-dk-c-teal:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { color: #4fd8c4; }
+  .aps-dk-bh-teal:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { border-color: rgba(20, 184, 166, 0.45); }
+  .aps-dk-t-blue:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { background-color: rgba(29, 155, 240, 0.16); }
+  .aps-dk-c-blue:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { color: #6cbcf7; }
+  .aps-dk-bh-blue:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { border-color: rgba(29, 155, 240, 0.45); }
+  .aps-dk-t-indigo:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { background-color: rgba(139, 124, 246, 0.16); }
+  .aps-dk-c-indigo:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { color: #b3a8ff; }
+  .aps-dk-bh-indigo:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { border-color: rgba(139, 124, 246, 0.45); }
+  .aps-dk-t-pink:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { background-color: rgba(236, 72, 153, 0.16); }
+  .aps-dk-c-pink:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { color: #f58cc2; }
+  .aps-dk-bh-pink:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*) { border-color: rgba(236, 72, 153, 0.45); }
+  .aps-dk-ia:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*):hover { background-color: var(--x-hover, #1d1f23); }
+  .aps-dk-hv:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*):hover { background-color: var(--x-hover, #1d1f23); }
 }
 
 /* frontend/board-overhaul-experience.css */
