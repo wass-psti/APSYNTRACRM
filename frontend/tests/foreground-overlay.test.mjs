@@ -20,7 +20,7 @@ function classSet(){
   remove:(...names)=>names.forEach(name=>data.delete(name)),
   contains:name=>data.has(name)};
 }
-function fixture({supported=true,cssom=true,
+function fixture({supported=true,anchorSupport=true,cssom=true,
  href='https://wass-psti.github.io/APSYNTRACRM/frontend/foreground-overlay.css'}={}){
  const rules=[],pending=[];
  const sheet={
@@ -39,7 +39,7 @@ function fixture({supported=true,cssom=true,
  const listeners=new Map();
  const window={
   CSS:{supports:(key,value)=>{
-   if(!supported)return false;
+   if(!supported||!anchorSupport)return false;
    return key==='position-anchor'&&value==='auto'||
     key==='top'&&value==='anchor(bottom)';
   }},
@@ -146,6 +146,36 @@ test('opening another surface preserves both independent popovers and their stat
  endFirst();
  assert.equal(first.open,false);
 });
+
+test('search falls back instead of flashing at an unresolved origin when CSSOM and anchor support are absent',()=>{
+ const f=fixture({supported:true,anchorSupport:false,cssom:false});
+ assert.equal(supportsForegroundPopover(f.document),true);
+ assert.equal(showForegroundPopover(f.menu,f.trigger,{kind:'search'}),null);
+ assert.equal(f.open,false);
+ assert.equal(f.shown,0);
+});
+test('shared placement flips, shifts and constrains generic menus near viewport edges',()=>{
+ const viewport={left:0,top:0,width:390,height:667};
+ const anchor={left:350,right:378,top:610,bottom:646};
+ const menu={width:260,height:560};
+ const position=calculateMenuPlacement(anchor,menu,viewport,{
+  gap:8,padding:10,maxHeight:560,align:'end'
+ });
+ assert.ok(position);
+ assert.equal(position.placement,'top-end');
+ assert.ok(position.left>=10);
+ assert.ok(position.left+position.width<=380);
+ assert.ok(position.top>=10);
+ assert.ok(position.top+Math.min(menu.height,position.maxHeight)<=657);
+ const topMenu=calculateMenuPlacement(
+  {left:12,right:48,top:12,bottom:48},
+  {width:240,height:180},viewport,{align:'start'}
+ );
+ assert.equal(topMenu.placement,'bottom-start');
+ assert.ok(topMenu.left>=10);
+ assert.ok(topMenu.top>=10);
+});
+
 test('modal and command menu existing popover state is restored on cleanup',()=>{
  const f=fixture();
  f.menu.setAttribute('popover','auto');
