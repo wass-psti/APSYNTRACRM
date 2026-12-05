@@ -95,7 +95,7 @@ jobs:
             frontend/tests/action-menu-experience.test.mjs \
             frontend/tests/search-experience.test.mjs \
             frontend/tests/board-toolbar-popovers.test.mjs
-      - name: Rebuild the production stylesheet from source
-        run: node scripts/build-priority5-styles.mjs
+      - name: Verify the committed production stylesheet bundle
+        run: node scripts/build-priority5-styles.mjs --check
       - name: Run real Chromium dropdown acceptance
         run: node scripts/cp-crm-dropdown-02a-browser.mjs
