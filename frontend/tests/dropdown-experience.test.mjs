@@ -103,6 +103,34 @@ test('application starts the shared dropdown experience before select, action an
   assert.match(experience,/observer\.disconnect\(\)/);
 });
 
+test('all dropdown integrations share one canonical ES module identity',()=>{
+  const canonical='cp-crm-dropdown-02a2-20261205';
+  const sources=[
+    experience,
+    overlay,
+    readFileSync('frontend/select-experience.js','utf8'),
+    actionMenus,
+    readFileSync('frontend/search-experience.js','utf8'),
+    account,
+    readFileSync('frontend/board/presentation/toolbar-popovers.js','utf8'),
+    app,
+    readFileSync('frontend/monday-inspired-ui.js','utf8'),
+    readFileSync('frontend/tradelink-ui.js','utf8'),
+    readFileSync('frontend/tradelink-application.js','utf8'),
+    readFileSync('scripts/priority5-style-browser.mjs','utf8'),
+    readFileSync('index.html','utf8')
+  ];
+  for(const source of sources){
+    const imports=[...source.matchAll(/(?:dropdown-manager|foreground-overlay|dropdown-experience|select-experience|action-menu-experience|search-experience|toolbar-popovers|teams-controller|tradelink-application|tradelink-draft-workspace)\.js\?v=([^'"\s]+)/g)];
+    for(const match of imports){
+      assert.ok(match[1].includes(canonical),
+        'dropdown module import must include the canonical cache identity: '+match[0]);
+    }
+  }
+  assert.match(overlay,/dropdown-manager\.js\?v=cp-crm-dropdown-02a2-20261205/);
+  assert.match(experience,/foreground-overlay\.js\?v=cp-crm-dropdown-02a2-20261205/);
+});
+
 test('manager has no model-training path or external runtime dependency',()=>{
   for(const source of [manager,overlay,experience]){
     assert.doesNotMatch(source,/gradient descent|backpropagation|fine.?tun(?:e|ing)|training loop|weight update/i);
