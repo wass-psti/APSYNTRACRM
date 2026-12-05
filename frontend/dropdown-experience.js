@@ -13,8 +13,7 @@ const DEFAULT_DETAILS_SELECTOR = [
   '.board-nav-move-menu',
   '.teams-menu',
   '.tt-log-filter-popover',
-  '.ft-date-range',
-  '.frt-ref-more'
+  '.ft-date-range'
 ].join(',');
 
 const PANEL_SELECTORS = [
@@ -24,8 +23,7 @@ const PANEL_SELECTORS = [
   ':scope > .board-column-menu-content',
   ':scope > .teams-popover',
   ':scope > .tt-log-filter-panel',
-  ':scope > .ft-date-range-panel',
-  ':scope > .frt-ref-more-menu'
+  ':scope > .ft-date-range-panel'
 ];
 
 const installedDetails = new WeakMap();
@@ -51,7 +49,6 @@ function detailsMaxHeight(details) {
   if (details.matches('.teams-menu')) return 400;
   if (details.matches('.tt-log-filter-popover')) return 480;
   if (details.matches('.ft-date-range')) return 400;
-  if (details.matches('.frt-ref-more')) return 360;
   if (details.matches('.board-column-menu')) return 450;
   return 370;
 }
@@ -109,6 +106,7 @@ function installOneDetails(details) {
         stopFallback = null;
         if (details.open) details.open = false;
       });
+      if (!stopFallback && details.open) details.open = false;
     }
   }
 
@@ -246,6 +244,10 @@ function installPopoverTarget(root, trigger) {
       trigger.setAttribute('aria-expanded', 'false');
       cleanup();
     });
+    if (!unregister) {
+      cleanup();
+      return null;
+    }
     return cleanup;
   }
 
