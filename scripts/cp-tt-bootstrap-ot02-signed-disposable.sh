@@ -62,6 +62,22 @@ print(source[start:end])
 print("REVOKE ALL ON FUNCTION public.list_module_directory(text) FROM PUBLIC,anon,authenticated,service_role;")
 print("GRANT EXECUTE ON FUNCTION public.list_module_directory(text) TO authenticated;")
 PY
+# Recreate the attendance and department dependencies used by the current
+# cumulative OT migrations in the same order as the joint PostgreSQL matrix.
+for migration in \
+ supabase/migrations/20261120100000_cp_tt_employee_departments_qol.sql \
+ supabase/migrations/20261120120000_cp_tt_employee_departments_and_time_corrections.sql \
+ supabase/migrations/20261120140000_cp_tt_department_catalog_management.sql \
+ supabase/migrations/20261120170000_cp_tt_auto_clockout_02c_atomic_board_projection_restore.sql \
+ supabase/migrations/20261120183000_cp_tt_optional_attendance_correction_note.sql \
+ supabase/migrations/20261124050317_cp_tt_deferred_foreground_clockout_01.sql \
+ supabase/migrations/20261124193000_cp_tt_default_server_auto_clockout_9h.sql \
+ supabase/migrations/20261124203000_cp_tt_admin_manual_clockout.sql \
+ supabase/migrations/20261125090000_cp_tt_admin_manual_clockin.sql \
+ supabase/migrations/20261126100000_cp_tt_admin_manual_clockin_scheduler_gate.sql \
+ supabase/migrations/20261126110000_cp_tt_admin_manual_attendance_hybrid.sql; do
+ docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -f "/repo/$migration"
+done
 # Load the actual worker and replay its exact migration patches (not a mock).
 python3 - "$ROOT" <<'PY' | docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres
 from pathlib import Path
