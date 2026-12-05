@@ -271,3 +271,9 @@
 }
 @media (prefers-reduced-motion:reduce){#main-content .sm-page *{transition:none}}
 #main-content .sm-page :is(h1,h2,h3,p){text-align:left}
+/* CP-FT-STATIONS-02: registry not installed yet. */
+#main-content .sm-unavailable{display:flex;gap:12px;padding:14px 18px;border:1px solid #f5d48a;border-radius:12px;background:#fff8e6;color:#5c4108}
+#main-content .sm-unavailable .sm-ic{width:18px;height:18px;margin-top:2px;color:#b7791f}
+#main-content .sm-unavailable strong{display:block;font-size:13.5px}
+#main-content .sm-unavailable p{margin:4px 0 0;font-size:12.5px;line-height:1.5}
+#main-content .sm-unavailable code{font-size:11.5px;overflow-wrap:anywhere}

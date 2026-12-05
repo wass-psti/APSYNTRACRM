@@ -21,7 +21,7 @@ import {validateBatchStations,stationTicketTitle,runSequentialTicketBatch,batchO
 import {reconcileUncertainTicket,validateUncertainReceipt} from './ticket-reconcile21.js';
 import {TICKET_DELETION_ROLES,executeSoftDelete,executeRestore} from './ticket-delete23.js';
 import {callTicketDeletionRpc,callStationRpc,callAnalyticsRpc,readRecentTicketEvents} from './supabase-client.js';
-import {parseStationRegistry,renderStationManager,renderStationList,validateStationHeader,validateAnyDesk,validateDocumentLink,validateDocumentFile,readVariablesForm,validateVariables,STATION_DOCUMENT_MAX_BYTES} from './station-manager01.js';
+import {isRegistryMissing,unavailableRegistry,parseStationRegistry,renderStationManager,renderStationList,validateStationHeader,validateAnyDesk,validateDocumentLink,validateDocumentFile,readVariablesForm,validateVariables,STATION_DOCUMENT_MAX_BYTES} from './station-manager01.js';
 import {bulkDelete,recoveryPage} from './ticket-bulk24.js';
 import {projectRecovery25,permanentDelete25} from './recovery25.js';
 import {REFRESH_OPTIONS25,DEFAULT_REFRESH25,normalizeRefresh25,canAutoRefresh25,refreshLabel25,AUTO_ROUTES25} from './refresh-policy25.js';
@@ -206,9 +206,16 @@ async function loadStations01(){
 }
 async function stationManager01(revision){
  const ws=state.active.workspace_id;
- const result=await callStationRpc('fueltrans_station_list_v1',{p_workspace_id:ws});
+ let registry;
+ try{registry=parseStationRegistry(await callStationRpc('fueltrans_station_list_v1',{p_workspace_id:ws}),ws);}
+ catch(error){
+  // CP-FT-STATIONS-02: before the registry migration is applied, open the view with a notice instead of failing.
+  if(!isRegistryMissing(error))throw error;
+  registry=unavailableRegistry();
+  if(stationUi01.view==='detail'||stationUi01.editing)resetStationUi01();
+ }
  if(revision!==viewRevision||state.active?.workspace_id!==ws)return;
- stationRegistry01=parseStationRegistry(result,ws);stationUi01.revealed=null;
+ stationRegistry01=registry;stationUi01.revealed=null;
  drawStations01();
 }
 function stationOf01(id){return stationRegistry01?.stations.find(s=>s.id===id)||null;}
