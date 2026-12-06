@@ -276,4 +276,71 @@ $$;
 REVOKE ALL ON FUNCTION public.inventory_item_labels_v1(uuid,uuid[]) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.inventory_item_labels_v1(uuid,uuid[]) TO authenticated;
 
+-- Supplier PO choices use existing source access. No customer PO is eligible.
+CREATE FUNCTION public.inventory_purchase_sources_v1(p_workspace_id uuid,p_supplier_id uuid,p_after_id uuid DEFAULT NULL,p_limit integer DEFAULT 50)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
+DECLARE a uuid; supplier text; rows jsonb; n integer; cursor_id uuid;
+BEGIN
+  a:=inventory.require_workspace(p_workspace_id);
+  IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 THEN RAISE EXCEPTION 'Invalid source page' USING ERRCODE='22023'; END IF;
+  SELECT s.name INTO supplier FROM inventory.suppliers s WHERE s.workspace_id=p_workspace_id AND s.id=p_supplier_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Supplier unavailable' USING ERRCODE='22023'; END IF;
+  IF NOT coalesce(public.work_board_access('aa0d8acb-5f0e-4628-b0b4-76ef369b9f51','view'),false) THEN
+    RETURN jsonb_build_object('contract','inventory-purchase-sources-v1','workspaceId',p_workspace_id,'actorId',a,
+      'supplierId',p_supplier_id,'sourceAvailable',false,'records','[]'::jsonb,'nextCursor',null);
+  END IF;
+  SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.id),'[]'::jsonb),count(*) INTO rows,n FROM (
+    SELECT i.id,i.title,EXISTS(SELECT 1 FROM public.work_board_item_values v JOIN public.work_board_columns c ON c.id=v.column_id
+      WHERE v.item_id=i.id AND c.board_id=i.board_id AND c.name='Approval Status' AND v.value=to_jsonb('✅ Approved'::text)) AS approved,
+      EXISTS(SELECT 1 FROM inventory.purchase_orders o WHERE o.workspace_id=p_workspace_id AND o.supplier_po_id=i.id) AS linked
+    FROM public.work_board_items i WHERE i.board_id='aa0d8acb-5f0e-4628-b0b4-76ef369b9f51'
+      AND (p_after_id IS NULL OR i.id>p_after_id) AND private.mrh_procurement_supplier_source(p_workspace_id,i.id,supplier)
+      ORDER BY i.id LIMIT p_limit+1) x;
+  IF n>p_limit THEN cursor_id:=(rows->(p_limit-1)->>'id')::uuid;rows:=rows-p_limit; END IF;
+  RETURN jsonb_build_object('contract','inventory-purchase-sources-v1','workspaceId',p_workspace_id,'actorId',a,
+    'supplierId',p_supplier_id,'sourceAvailable',true,'records',rows,'nextCursor',cursor_id);
+END;
+$$;
+
+CREATE FUNCTION public.inventory_purchase_history_v1(p_workspace_id uuid,p_id uuid,p_before_id uuid DEFAULT NULL,p_limit integer DEFAULT 50)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
+DECLARE a uuid; rows jsonb; n integer; cursor_id uuid;
+BEGIN
+  a:=inventory.require_workspace(p_workspace_id);
+  IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 OR NOT EXISTS(SELECT 1 FROM inventory.purchase_orders o
+    WHERE o.workspace_id=p_workspace_id AND o.id=p_id) THEN RAISE EXCEPTION 'Invalid purchase history request' USING ERRCODE='22023'; END IF;
+  SELECT coalesce(jsonb_agg(to_jsonb(r)||jsonb_build_object('lines',
+    (SELECT jsonb_agg(jsonb_build_object('line_id',l.line_id,'quantity',l.quantity::text) ORDER BY l.line_id)
+      FROM inventory.purchase_receipt_lines l WHERE l.workspace_id=r.workspace_id AND l.order_id=r.order_id AND l.command_id=r.command_id))
+    ORDER BY r.command_id DESC),'[]'::jsonb),count(*) INTO rows,n FROM (
+    SELECT * FROM inventory.purchase_receipts x WHERE x.workspace_id=p_workspace_id AND x.order_id=p_id
+      AND (p_before_id IS NULL OR x.command_id<p_before_id) ORDER BY x.command_id DESC LIMIT p_limit+1) r;
+  IF n>p_limit THEN cursor_id:=(rows->(p_limit-1)->>'command_id')::uuid;rows:=rows-p_limit; END IF;
+  RETURN jsonb_build_object('contract','inventory-purchase-history-v1','workspaceId',p_workspace_id,'actorId',a,
+    'orderId',p_id,'records',rows,'nextCursor',cursor_id);
+END;
+$$;
+
+CREATE FUNCTION public.inventory_purchase_metrics_v1(p_workspace_id uuid,p_company_code text DEFAULT NULL)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
+DECLARE a uuid; summary jsonb;
+BEGIN
+  a:=inventory.require_workspace(p_workspace_id);
+  IF p_company_code IS NOT NULL AND p_company_code NOT IN ('WASS','PSTI') THEN RAISE EXCEPTION 'Invalid purchase company' USING ERRCODE='22023'; END IF;
+  SELECT jsonb_build_object('openOrders',count(*) FILTER(WHERE o.status IN ('submitted','confirmed','partially_received')),
+    'awaitingConfirmation',count(*) FILTER(WHERE o.status='submitted'),'receivingOrders',count(*) FILTER(WHERE o.status IN ('confirmed','partially_received')),
+    'overdueOrders',count(*) FILTER(WHERE o.status IN ('confirmed','partially_received') AND o.expected_date<(now() AT TIME ZONE 'Asia/Manila')::date))
+    INTO summary FROM inventory.purchase_orders o WHERE o.workspace_id=p_workspace_id AND (p_company_code IS NULL OR o.company_code=p_company_code);
+  RETURN jsonb_build_object('contract','inventory-purchase-metrics-v1','workspaceId',p_workspace_id,'actorId',a,'companyCode',p_company_code,
+    'summary',summary,'incomingItems',(SELECT count(DISTINCT l.item_id) FROM inventory.purchase_lines l
+      JOIN inventory.purchase_orders o ON o.workspace_id=l.workspace_id AND o.id=l.order_id
+      WHERE o.workspace_id=p_workspace_id AND o.status IN ('confirmed','partially_received') AND l.received<l.quantity
+      AND (p_company_code IS NULL OR o.company_code=p_company_code)));
+END;
+$$;
+REVOKE ALL ON FUNCTION public.inventory_purchase_sources_v1(uuid,uuid,uuid,integer),public.inventory_purchase_history_v1(uuid,uuid,uuid,integer),
+  public.inventory_purchase_metrics_v1(uuid,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.inventory_purchase_sources_v1(uuid,uuid,uuid,integer),public.inventory_purchase_history_v1(uuid,uuid,uuid,integer),
+  public.inventory_purchase_metrics_v1(uuid,text) TO authenticated;
+
 COMMIT;

@@ -17,3 +17,6 @@ Add signed purchase list and command adapter, exact decimal/version/scope valida
 
 ## First purchasing interface
 Add signed purchase register, multi-line draft create/edit, submit/confirm/cancel, partial/full multi-line receipt forms, exact quantity/price fields and retry of original command after uncertain delivery. Optional supplier PO UUID uses existing validation; a signed source picker and full reference integration remain pending. UI does not synthesize records on missing backend. Receipt history details, purchase KPI metrics and browser acceptance are outstanding.
+
+## Supplier selection, receipt history and purchasing metrics
+Signed source picker is scoped to existing supplier-board view access and exact supplier name, shows existing approval and linked state, and never reads customer PO as supplier authority. Native source picker replaces manual UUID entry. Separate bounded receipt-history and company-filtered purchasing metrics RPCs, UI register history and dashboard counts; no aggregation of incompatible quantity units. Linked-source positive acceptance and browser fixture extension are still required.

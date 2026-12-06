@@ -36,6 +36,8 @@ BEGIN
   EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
   r:=public.inventory_purchases_v1(w,'WASS');
   ASSERT r->'records'->0->'lines'->0->>'received'='0.000';
+  ASSERT (public.inventory_purchase_metrics_v1(w,'WASS')->'summary'->>'openOrders')::int=1;
+  ASSERT (public.inventory_purchase_metrics_v1(w,'WASS')->>'incomingItems')::int=1;
   c:=gen_random_uuid();
   receipt_data:=jsonb_build_object('delivery_reference','QA-DELIVERY-01','lines',jsonb_build_array(jsonb_build_object('line_id',line1,'quantity','1.125')));
   r:=public.inventory_purchase_command_v1(w,c,p,'receive',4,receipt_data);
@@ -54,6 +56,12 @@ BEGIN
   ASSERT r->'record'->>'status'='received';
   ASSERT r->'record'->'lines'->0->>'received'='3.125' AND r->'record'->'lines'->1->>'received'='2.000';
   ASSERT jsonb_array_length(public.inventory_purchases_v1(w,'PSTI')->'records')=0;
+  ASSERT (public.inventory_purchase_metrics_v1(w,'WASS')->'summary'->>'openOrders')::int=0;
+  r:=public.inventory_purchase_history_v1(w,p,NULL,1);
+  ASSERT jsonb_array_length(r->'records')=1 AND r->>'nextCursor' IS NOT NULL;
+  retry:=public.inventory_purchase_history_v1(w,p,(r->>'nextCursor')::uuid,1);
+  ASSERT jsonb_array_length(retry->'records')=1 AND retry->>'nextCursor' IS NULL;
+  ASSERT r->'records'->0->>'command_id'<>retry->'records'->0->>'command_id';
 END $$;
 RESET ROLE;
 DO $$ BEGIN

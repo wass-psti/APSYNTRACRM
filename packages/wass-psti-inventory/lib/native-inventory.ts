@@ -37,6 +37,10 @@ export type PurchaseLine=PurchaseLineInput&{id:string;unit_id:string;received:st
 export type PurchaseInput={company_code:Company;supplier_id:string;supplier_po_id?:string;order_number:string;currency:string;order_date:string;expected_date:string;lines:PurchaseLineInput[]};
 export type PurchaseRecord=Omit<PurchaseInput,"lines"|"supplier_po_id">&{id:string;workspace_id:string;supplier_name:string;source_linked:boolean;version:string;status:PurchaseStatus;lines:PurchaseLine[]};
 export type PurchaseReceiptInput={delivery_reference:string;lines:{line_id:string;quantity:string}[]};
+export type PurchaseSource={id:string;title:string;approved:boolean;linked:boolean};
+export type PurchaseSources=DocumentPage<PurchaseSource>&{sourceAvailable:boolean};
+export type PurchaseHistoryRecord={command_id:string;workspace_id:string;order_id:string;delivery_reference:string;actor_id:string;received_at:string;lines:{line_id:string;quantity:string}[]};
+export type PurchaseMetrics={openOrders:number;awaitingConfirmation:number;receivingOrders:number;overdueOrders:number;incomingItems:number};
 export type PurchaseAction="create"|"edit"|"submit"|"confirm"|"cancel"|"receive";
 export type MovementKind="receive"|"issue"|"adjust";
 export type MovementInput={company:Company;itemId:string;locationId:string;kind:MovementKind;delta:string;reason:string;reference?:string};
@@ -192,6 +196,38 @@ export function createNativeInventoryRepository(scope:InventoryScope) {
       });
       if(new Set(result.map(x=>x.id)).size!==result.length)throw Error("Duplicate item label.");
       return result;
+    },
+    async purchaseSources(supplierId:string,afterId:string|null=null):Promise<PurchaseSources> {
+      const row=await rpc("inventory_purchase_sources_v1",{p_supplier_id:supplierId,p_after_id:afterId,p_limit:50},"inventory-purchase-sources-v1");
+      if(row.supplierId!==supplierId||typeof row.sourceAvailable!=="boolean"||(row.nextCursor!==null&&!validId(row.nextCursor)))throw Error("Invalid supplier source page.");
+      const result=records(row.records).map(x=>{
+        if(!validId(x.id)||typeof x.title!=="string"||typeof x.approved!=="boolean"||typeof x.linked!=="boolean")throw Error("Invalid supplier source.");
+        return x as PurchaseSource;
+      });
+      if(result.length>50||(!row.sourceAvailable&&result.length)||result.some((x,i)=>i>0?x.id<=result[i-1].id:afterId!==null&&x.id<=afterId)||
+        (row.nextCursor!==null&&(!result.length||row.nextCursor!==result.at(-1)?.id)))throw Error("Invalid supplier source pagination.");
+      return {records:result,nextCursor:row.nextCursor as string|null,sourceAvailable:row.sourceAvailable};
+    },
+    async purchaseHistory(orderId:string,beforeId:string|null=null):Promise<DocumentPage<PurchaseHistoryRecord>> {
+      const row=await rpc("inventory_purchase_history_v1",{p_id:orderId,p_before_id:beforeId,p_limit:50},"inventory-purchase-history-v1");
+      if(row.orderId!==orderId||(row.nextCursor!==null&&!validId(row.nextCursor)))throw Error("Invalid purchase receipt history.");
+      const result=records(row.records).map(x=>{
+        if(!validId(x.command_id)||x.workspace_id!==workspaceId||x.order_id!==orderId||!validId(x.actor_id)||typeof x.delivery_reference!=="string"||typeof x.received_at!=="string")throw Error("Invalid delivery receipt.");
+        const lines=records(x.lines).map(l=>{if(!validId(l.line_id)||quantity(requireDecimal(l.quantity))<=0n)throw Error("Invalid delivery line.");return l as {line_id:string;quantity:string};});
+        if(!lines.length||lines.length>50||new Set(lines.map(l=>l.line_id)).size!==lines.length)throw Error("Invalid delivery receipt lines.");
+        return {...x,lines} as PurchaseHistoryRecord;
+      });
+      if(result.length>50||result.some((x,i)=>i>0?x.command_id>=result[i-1].command_id:beforeId!==null&&x.command_id>=beforeId)||
+        (row.nextCursor!==null&&(!result.length||row.nextCursor!==result.at(-1)?.command_id)))throw Error("Invalid receipt history pagination.");
+      return {records:result,nextCursor:row.nextCursor as string|null};
+    },
+    async purchaseMetrics(company:CompanyFilter="ALL"):Promise<PurchaseMetrics> {
+      const row=await rpc("inventory_purchase_metrics_v1",{p_company_code:company==="ALL"?null:company},"inventory-purchase-metrics-v1");
+      if(row.companyCode!==(company==="ALL"?null:company))throw Error("Invalid purchase metric scope.");
+      const summary=object(row.summary),count=(v:unknown):number=>{if(typeof v!=="number"||!Number.isSafeInteger(v)||v<0)throw Error("Invalid purchase metric.");return v;};
+      const openOrders=count(summary.openOrders),awaitingConfirmation=count(summary.awaitingConfirmation),receivingOrders=count(summary.receivingOrders),overdueOrders=count(summary.overdueOrders);
+      if(openOrders!==awaitingConfirmation+receivingOrders||overdueOrders>receivingOrders)throw Error("Inconsistent purchase metrics.");
+      return {openOrders,awaitingConfirmation,receivingOrders,overdueOrders,incomingItems:count(row.incomingItems)};
     },
     async purchases(company:CompanyFilter="ALL",afterId:string|null=null):Promise<DocumentPage<PurchaseRecord>> {
       const row=await rpc("inventory_purchases_v1",{p_company_code:company==="ALL"?null:company,p_after_id:afterId,p_limit:50},"inventory-purchases-v1");

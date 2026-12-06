@@ -7,7 +7,7 @@ import {Field} from "@/components/native-inventory-editors";
 import type {OperationState} from "@/components/native-inventory-operations";
 import {inventoryErrorMessage,normalizeMovementQuantity,referencePath,type Company,type CompanyFilter,type Item,
   type NativeInventoryRepository,type PurchaseAction,type PurchaseInput,type PurchaseLineInput,type PurchaseRecord,
-  type PurchaseReceiptInput,type ReferenceRecord} from "@/lib/native-inventory";
+  type PurchaseReceiptInput,type PurchaseSource,type PurchaseHistoryRecord,type ReferenceRecord} from "@/lib/native-inventory";
 
 type Props={repository:NativeInventoryRepository;company:CompanyFilter;operation:OperationState;
   onOperation:(state:OperationState)=>void;onCommitted:()=>void};
@@ -26,9 +26,31 @@ function errorMessage(e:unknown){return e instanceof Error&&e.message.startsWith
 function rejected(e:unknown){const x=e as {code?:string;status?:number}|null;
   return !!x&&(["22023","22P02","23503","23505","23514","22003","PT409","42501"].includes(x.code??"")||[400,401,403,409,422].includes(x.status??0));}
 
-function PurchaseForm({company,items,locations,suppliers,existing,disabled,onCancel,onSave}:{
+function PurchaseForm({repository,company,items,locations,suppliers,existing,disabled,onCancel,onSave}:{
+  repository:NativeInventoryRepository;
   company:CompanyFilter;items:Item[];locations:ReferenceRecord[];suppliers:ReferenceRecord[];existing?:PurchaseRecord;
   disabled:boolean;onCancel:()=>void;onSave:(record:PurchaseInput)=>void}){
+  const [supplierId,setSupplierId]=useState(existing?.supplier_id??""),[sourceId,setSourceId]=useState("");
+  const [sources,setSources]=useState<PurchaseSource[]>([]),[sourceCursor,setSourceCursor]=useState<string|null>(null);
+  const [sourceNotice,setSourceNotice]=useState(""),[sourceLoading,setSourceLoading]=useState(false),sourceGeneration=useRef(0);
+  useEffect(()=>{
+    const request=++sourceGeneration.current;setSourceId("");setSources([]);setSourceCursor(null);setSourceNotice("");setSourceLoading(false);
+    if(existing||!supplierId)return;
+    setSourceLoading(true);
+    void repository.purchaseSources(supplierId).then(result=>{
+      if(sourceGeneration.current!==request)return;
+      setSources(result.records);setSourceCursor(result.nextCursor);
+      if(!result.sourceAvailable)setSourceNotice("Existing supplier PO records are unavailable under your current board access.");
+    }).catch(e=>{if(sourceGeneration.current===request)setSourceNotice(errorMessage(e));})
+      .finally(()=>{if(sourceGeneration.current===request)setSourceLoading(false);});
+    return()=>{sourceGeneration.current++;};
+  },[repository,supplierId,existing]);
+  async function moreSources(){
+    if(sourceLoading||!sourceCursor)return;const request=sourceGeneration.current;setSourceLoading(true);
+    try{const result=await repository.purchaseSources(supplierId,sourceCursor);if(sourceGeneration.current===request){setSources(old=>[...old,...result.records]);setSourceCursor(result.nextCursor);}}
+    catch(e){if(sourceGeneration.current===request)setSourceNotice(errorMessage(e));}
+    finally{if(sourceGeneration.current===request)setSourceLoading(false);}
+  }
   const [selectedCompany,setCompany]=useState<Company>(existing?.company_code??(company==="PSTI"?"PSTI":"WASS"));
   const [lines,setLines]=useState<DraftLine[]>(existing?existing.lines.map((l,i)=>({key:i+1,item_id:l.item_id,location_id:l.location_id,quantity:l.quantity,unit_price:l.unit_price})):[blankLine(1)]);
   const sequence=useRef(lines.length+1);
@@ -37,12 +59,12 @@ function PurchaseForm({company,items,locations,suppliers,existing,disabled,onCan
   function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();if(disabled)return;const data=new FormData(e.currentTarget);setError("");
     try{
-      const supplier=existing?.supplier_id??value(data,"supplier_id");
+      const supplier=supplierId;
       if(!supplier||!lines.length)throw Error("Enter a supplier and at least one item line.");
       const record:PurchaseInput={company_code:selectedCompany,supplier_id:supplier,
         order_number:value(data,"order_number"),currency:value(data,"currency"),order_date:value(data,"order_date"),expected_date:value(data,"expected_date"),
         lines:lines.map(l=>({item_id:l.item_id,location_id:l.location_id,quantity:positive(l.quantity),unit_price:unitPrice(l.unit_price)}))};
-      const source=value(data,"supplier_po_id");if(source&&!existing)record.supplier_po_id=source;
+      if(sourceId&&!existing)record.supplier_po_id=sourceId;
       onSave(record);
     }catch(e){setError(errorMessage(e));}
   }
@@ -52,12 +74,15 @@ function PurchaseForm({company,items,locations,suppliers,existing,disabled,onCan
       <fieldset disabled={disabled} className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Purchasing company"><Select aria-label="Purchasing company" value={selectedCompany} disabled={!!existing||company!=="ALL"} onChange={e=>{setCompany(e.target.value as Company);setLines([blankLine(sequence.current++)]);}}><option>WASS</option><option>PSTI</option></Select></Field>
-          <Field label="Supplier"><Select aria-label="Supplier" name="supplier_id" defaultValue={existing?.supplier_id??""} required disabled={!!existing}><option value="">Select supplier</option>{suppliers.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</Select></Field>
+          <Field label="Supplier"><Select aria-label="Supplier" name="supplier_id" value={supplierId} onChange={e=>setSupplierId(e.target.value)} required disabled={!!existing}><option value="">Select supplier</option>{suppliers.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</Select></Field>
           <Field label="Purchase / fulfillment reference"><input className="control" name="order_number" defaultValue={existing?.order_number??""} required maxLength={120}/></Field>
           <Field label="Currency"><Select aria-label="Currency" name="currency" defaultValue={existing?.currency??"PHP"}>{currencies.map(c=><option key={c}>{c}</option>)}</Select></Field>
           <Field label="Order date"><input className="control" type="date" name="order_date" required defaultValue={existing?.order_date??""}/></Field>
           <Field label="Expected delivery"><input className="control" type="date" name="expected_date" required defaultValue={existing?.expected_date??""}/></Field>
-          {!existing&&<Field label="Existing Supplier PO record ID (optional)"><input className="control" name="supplier_po_id" placeholder="Existing supplier-side board record UUID"/></Field>}
+          {!existing&&<div className="space-y-1"><Field label="Existing Supplier PO (optional)"><Select aria-label="Existing Supplier PO" value={sourceId} disabled={sourceLoading||!supplierId} onChange={e=>setSourceId(e.target.value)}>
+          <option value="">Independent replenishment purchase</option>{sources.map(s=><option key={s.id} value={s.id} disabled={s.linked}>{s.title} · {s.linked?"Already linked":s.approved?"Approved":"Not approved"}</option>)}</Select></Field>
+          {sourceCursor&&<Button type="button" variant="outline" disabled={sourceLoading} onClick={()=>void moreSources()}>Load more supplier POs</Button>}
+          {sourceNotice&&<p className="text-xs">{sourceNotice}</p>}</div>}
         </div>
         <p className="text-xs text-muted-foreground">{existing?.source_linked?"Linked supplier PO. Source identity remains unchanged.":"Use a supplier PO identity only for existing supplier-side procurement; never enter an Order Intake customer PO as receiving authority."}</p>
         {lines.map((l,i)=><div key={l.key} className="rounded-lg border border-border p-3 space-y-2">
@@ -96,6 +121,22 @@ function ReceivingForm({row,items,disabled,onReceive}:{row:PurchaseRecord;items:
     {error&&<p role="alert">{error}</p>}
     <Button type="submit" disabled={disabled}>Post receipt</Button>
   </form>;
+}
+function ReceiptHistory({repository,row,items}:{repository:NativeInventoryRepository;row:PurchaseRecord;items:Item[]}){
+  const [shown,setShown]=useState(false),[records,setRecords]=useState<PurchaseHistoryRecord[]>([]),[cursor,setCursor]=useState<string|null>(null),[error,setError]=useState(""),[loading,setLoading]=useState(false);
+  const generation=useRef(0);
+  async function load(more=false){
+    const request=++generation.current;setLoading(true);setError("");
+    try{const result=await repository.purchaseHistory(row.id,more?cursor:null);if(generation.current===request){setRecords(old=>more?[...old,...result.records]:result.records);setCursor(result.nextCursor);}}
+    catch(e){if(generation.current===request)setError(errorMessage(e));}
+    finally{if(generation.current===request)setLoading(false);}
+  }
+  useEffect(()=>{if(shown)void load();return()=>{generation.current++;};},[repository,row.id,row.version,shown]);
+  return <div className="space-y-2"><Button variant="outline" onClick={()=>setShown(x=>!x)}>{shown?"Hide receipt history":"View receipt history"}</Button>{shown&&<>
+    {loading&&<p role="status">Loading receipt history…</p>}{error&&<p role="alert">{error}</p>}
+    {records.map(r=><div key={r.command_id} className="rounded border border-border p-2 text-sm"><strong>{r.delivery_reference}</strong><p>{new Date(r.received_at).toLocaleString()}</p>
+      {r.lines.map(l=><p key={l.line_id}>{itemLabel(items,row.lines.find(x=>x.id===l.line_id)?.item_id??l.line_id)} · {l.quantity}</p>)}</div>)}
+    {cursor&&<Button variant="outline" disabled={loading} onClick={()=>void load(true)}>Load more receipts</Button>}</>}</div>;
 }
 export function NativePurchasing({repository,company,operation,onOperation,onCommitted}:Props){
   const [items,setItems]=useState<Item[]>([]),[locations,setLocations]=useState<ReferenceRecord[]>([]),[suppliers,setSuppliers]=useState<ReferenceRecord[]>([]);
@@ -147,7 +188,7 @@ export function NativePurchasing({repository,company,operation,onOperation,onCom
   return <div className="space-y-4">
     {error&&<p role="alert" className="text-sm">{error}</p>}{notice&&<p role="status" className="text-sm">{notice}</p>}
     {operation.pending&&!operation.busy&&<Card><p>Unresolved purchase command: {operation.pending.label}</p><Button onClick={()=>void execute(operation.pending!)}>Retry original command</Button></Card>}
-    <PurchaseForm key={editing?.id??formKey} company={company} items={items} locations={locations} suppliers={suppliers} existing={editing}
+    <PurchaseForm key={editing?.id??formKey} repository={repository} company={company} items={items} locations={locations} suppliers={suppliers} existing={editing}
       disabled={blocked||!items.some(i=>!i.archived_at)||!suppliers.length} onCancel={()=>setEditing(undefined)} onSave={save}/>
     <Card className="space-y-3"><h2 className="text-lg font-semibold">Purchase register</h2>
       {!orders.length&&<p>No purchase records.</p>}
@@ -160,6 +201,7 @@ export function NativePurchasing({repository,company,operation,onOperation,onCom
           {row.status==="submitted"&&<Button disabled={blocked} onClick={()=>action(row,"confirm")}>Confirm purchase</Button>}
           {["draft","submitted","confirmed"].includes(row.status)&&<Button disabled={blocked} variant="outline" onClick={()=>action(row,"cancel")}>Cancel purchase</Button>}
         </div>
+        {["received","partially_received"].includes(row.status)&&<ReceiptHistory repository={repository} row={row} items={items}/>}
         {["confirmed","partially_received"].includes(row.status)&&<ReceivingForm key={row.version} row={row} items={items} disabled={blocked} onReceive={input=>action(row,"receive",input)}/>}
       </article>)}
       {cursor&&<Button disabled={blocked} variant="outline" onClick={()=>void more()}>Load more purchases</Button>}
