@@ -1,0 +1,35 @@
+name: CP-INV-CRM-01A isolated frontend
+on:
+  pull_request:
+    paths:
+      - 'packages/wass-psti-inventory/**'
+      - '.github/workflows/cp-inv-crm-01a.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/wass-psti-inventory
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.4'
+      - name: Resolve candidate dependencies
+        run: |
+          if test -f package-lock.json; then npm ci; else npm install --no-audit --no-fund; fi
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Check static export
+        run: |
+          test -f out/index.html
+          test -d out/_next
+          grep -q '/APSYNTRACRM/inventory-preview/_next/' out/index.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inventory-preview-lockfile
+          path: packages/wass-psti-inventory/package-lock.json
