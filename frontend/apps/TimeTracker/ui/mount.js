@@ -1,7 +1,9 @@
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { createReactHostAdapter } from "../../../react/host/create-react-host-adapter.js";
+import {
+  createReactHostAdapter,
+} from "../../../react/host/create-react-host-adapter.js";
 import { createCrmRuntime } from "../../../react/platform/crm-runtime.ts";
 import { TimeTrackerApp } from "./TimeTrackerApp.js";
 
