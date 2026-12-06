@@ -148,9 +148,9 @@ test("only the standard Overview view opts into React component mounting", () =>
     "utf8",
   );
 
-  assert.match(app, /reactOverview:state\\.ttStandalone!==true&&!timeTrackerOjtScope\\(\\)/);
+  assert.match(app, /reactOverview:state\.ttStandalone!==true&&!timeTrackerOjtScope\(\)/);
   assert.match(app, /overview:timeTrackerReactOverview/);
-  assert.match(renderer, /if\\(reactOverview&&!referencePage\\)/);
+  assert.match(renderer, /if\(reactOverview&&!referencePage\)/);
   assert.match(host, /createPortal/);
-  assert.match(host, /target\\.replaceChildren\\(\\)/);
+  assert.match(host, /target\.replaceChildren\(\)/);
 });
