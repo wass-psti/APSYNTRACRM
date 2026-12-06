@@ -130,7 +130,7 @@ BEGIN
     IF n NOT BETWEEN 1 AND 50 THEN RAISE EXCEPTION 'Enter 1 to 50 purchase lines' USING ERRCODE='22023'; END IF;
     IF p_action='edit' THEN
       IF p_record->>'company_code' IS DISTINCT FROM o.company_code OR (p_record->>'supplier_id')::uuid IS DISTINCT FROM o.supplier_id
-        OR (p_record->>'supplier_po_id')::uuid IS DISTINCT FROM o.supplier_po_id THEN
+        OR (p_record ? 'supplier_po_id' AND (p_record->>'supplier_po_id')::uuid IS DISTINCT FROM o.supplier_po_id) THEN
         RAISE EXCEPTION 'Purchase company and supplier identity are immutable' USING ERRCODE='22023';
       END IF;
       PERFORM inventory.require_purchase_source(p_workspace_id,o.supplier_po_id,o.supplier_name,false);
@@ -258,4 +258,22 @@ REVOKE ALL ON FUNCTION public.inventory_purchase_command_v1(uuid,uuid,uuid,text,
   public.inventory_purchases_v1(uuid,text,uuid,integer) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.inventory_purchase_command_v1(uuid,uuid,uuid,text,bigint,jsonb),
   public.inventory_purchases_v1(uuid,text,uuid,integer) TO authenticated;
+-- Bounded label lookup includes archived items without exposing them as
+-- operational choices or forcing a full master-data scan on the dashboard.
+CREATE FUNCTION public.inventory_item_labels_v1(p_workspace_id uuid,p_item_ids uuid[])
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
+DECLARE a uuid; rows jsonb;
+BEGIN
+  a:=inventory.require_workspace(p_workspace_id);
+  IF p_item_ids IS NULL OR cardinality(p_item_ids)>100 OR array_position(p_item_ids,NULL::uuid) IS NOT NULL THEN
+    RAISE EXCEPTION 'Invalid item label request' USING ERRCODE='22023';
+  END IF;
+  SELECT coalesce(jsonb_agg(jsonb_build_object('id',i.id,'company_code',i.company_code,'sku',i.sku,'name',i.name) ORDER BY i.id),'[]'::jsonb)
+    INTO rows FROM inventory.items i WHERE i.workspace_id=p_workspace_id AND i.id=ANY(p_item_ids);
+  RETURN jsonb_build_object('contract','inventory-item-labels-v1','workspaceId',p_workspace_id,'actorId',a,'records',rows);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.inventory_item_labels_v1(uuid,uuid[]) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.inventory_item_labels_v1(uuid,uuid[]) TO authenticated;
+
 COMMIT;

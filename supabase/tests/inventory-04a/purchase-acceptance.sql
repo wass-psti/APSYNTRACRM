@@ -10,6 +10,9 @@ DECLARE w uuid:='00000000-0000-4000-8000-000000000001';
   supplier uuid:='20000000-0000-4000-8000-000000000024';
   p uuid:=gen_random_uuid(); c uuid; line1 uuid; line2 uuid; r jsonb; retry jsonb; data jsonb; receipt_data jsonb;
 BEGIN
+  r:=public.inventory_item_labels_v1(w,ARRAY['20000000-0000-4000-8000-000000000101'::uuid,item]);
+  ASSERT jsonb_array_length(r->'records')=2;
+  ASSERT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'records') x WHERE x->>'id'='20000000-0000-4000-8000-000000000101');
   data:=jsonb_build_object('company_code','WASS','supplier_id',supplier,'order_number','QA-PURCHASE-01',
     'currency','PHP','order_date','2026-12-06','expected_date','2026-12-10',
     'lines',jsonb_build_array(jsonb_build_object('item_id',item,'location_id',loc,'quantity','3.125','unit_price','17.2500'),
