@@ -105,13 +105,15 @@ await ready();
 const bootstrap=await actor('bootstrap');
 const worker=await actor('worker');
 const worker2=await actor('worker2');
+const worker3=await actor('worker3');
 const admin=await actor('system-admin');
 const hr=await actor('hr');
 const ojt=await actor('ojt');
-assert.equal(new Set([bootstrap.id,worker.id,worker2.id,admin.id,hr.id,ojt.id]).size,6);
+assert.equal(new Set([bootstrap.id,worker.id,worker2.id,worker3.id,admin.id,hr.id,ojt.id]).size,7);
 link(bootstrap,'Bootstrap',true);
 link(worker,'Worker');
 link(worker2,'Worker Two');
+link(worker3,'Worker Three');
 link(admin,'System Admin',false,true);
 assert.equal(sql(`SELECT role FROM public.module_role_assignments WHERE user_id='${admin.id}' AND module_id='time-tracker'`),'System Admin','manual OT actor must hold the actual module role');
 link(hr,'HR',false,false,'HR');
@@ -124,17 +126,27 @@ const fixtureSettings=Object.entries(signedFixtures).map(([key,account])=>{
  return `SELECT set_config('apsyntra.test_${key}','${account.id}',false),
   set_config('apsyntra.test_${key}_session','${account.sessionId}',false);`;
 }).join('\n');
-const durationSql=execFileSync('docker',['exec','-i',db,'psql','-X','-q','-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres'],{
- input:`SET apsyntra.test_disposable='on';\n${fixtureSettings}\n\\i /repo/supabase/tests/tt_duration_overtime_staged.integration.sql\n`,
- encoding:'utf8',timeout:30000,maxBuffer:1024*1024
-});
-console.log(durationSql.trim());
-console.log('CP_TT_DURATION_OT_STAGED_SQL_PASS');
+let durationSql='';
+let durationFailure=null;
+try{
+ durationSql=execFileSync('docker',['exec','-i',db,'psql','-X','-q','-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres'],{
+  input:`SET apsyntra.test_disposable='on';\n${fixtureSettings}\n\\i /repo/supabase/tests/tt_duration_overtime_staged.integration.sql\n`,
+  encoding:'utf8',timeout:30000,maxBuffer:1024*1024
+ });
+ console.log(durationSql.trim());
+ console.log('CP_TT_DURATION_OT_EXACT_MINUTE_SQL_PASS');
+}catch(error){
+ durationFailure=error;
+ console.error('CP_TT_DURATION_OT_WORKER_POLICY_BLOCKED');
+ if(error.stdout)console.error(error.stdout.toString());
+ if(error.stderr)console.error(error.stderr.toString());
+ console.error(error.message);
+}
 sql(`INSERT INTO public.module_state_entries(workspace_id,module_id,state_key,scope,owner_key,value,revision)
  VALUES ('${workspace}','time-tracker','timetracker.attendance.v1','shared','*','{"records":[]}',1)
  ON CONFLICT(workspace_id,module_id,state_key,scope,owner_key)
  DO UPDATE SET value=EXCLUDED.value,revision=public.module_state_entries.revision+1`);
-console.log('GOTRUE_FIVE_REAL_SIGNED_PROFILES_AND_CANONICAL_ATTENDANCE_STATE PASS');
+console.log('GOTRUE_SEVEN_REAL_SIGNED_PROFILES_AND_CANONICAL_ATTENDANCE_STATE PASS');
 const durationRequest=receipt(await rpc(worker,'timetracker_ot_submit_duration',{
  p_board_id:board,p_date:date,p_duration_minutes:180,
  p_reason:'Additional engineering work requested for the project'
@@ -511,12 +523,56 @@ if(process.env.CP_TT_OT03_BROWSER==='1'){
   p_board_id:board,p_owner_id:worker.id,p_date:shiftDay(date,-5),p_duration_minutes:60,
   p_reason:'Historical employee work for Bootstrap Administrator browser review'
  }),'Bootstrap browser other-employee manual-duration fixture');
+ const historicalPlacementDate=sql("SELECT ((clock_timestamp() AT TIME ZONE 'Asia/Manila')::date-10)::text");
+ assert.equal(sql(`SELECT count(*)::text FROM public.timetracker_ot_requests
+  WHERE workspace_id='${workspace}' AND owner_id='${worker.id}' AND ot_date='${historicalPlacementDate}'
+   AND status IN ('Submitted','Approved')`),'0','historical placement fixture date must be unused');
+ const historicalPlacementId=sql(`INSERT INTO public.timetracker_ot_requests
+  (workspace_id,owner_id,ot_date,start_time,end_time,duration_minutes,reason,submitted_by,submission_source,ot_policy)
+  VALUES ('${workspace}','${worker.id}','${historicalPlacementDate}',NULL,NULL,47,
+   'Historical employee overtime interval placement acceptance','${worker.id}','employee','duration-v1')
+  RETURNING id::text`);
+ assert.match(historicalPlacementId,uuid);
+ sql(`INSERT INTO public.timetracker_ot_audit(workspace_id,request_id,actor_id,event,details)
+  VALUES ('${workspace}','${historicalPlacementId}','${worker.id}','submitted',
+   jsonb_build_object('submissionSource','employee','fixture','historical-placement'))`);
+ const historicalPlacementRequest={id:historicalPlacementId,date:historicalPlacementDate,durationMinutes:47,status:'Submitted'};
+ const exactEmployeeDate=sql("SELECT ((clock_timestamp() AT TIME ZONE 'Asia/Manila')::date-1)::text");
+ assert.equal(sql(`SELECT count(*)::text FROM public.timetracker_ot_requests
+  WHERE workspace_id='${workspace}' AND owner_id='${worker3.id}' AND ot_date='${exactEmployeeDate}'
+   AND status IN ('Submitted','Approved')`),'0','exact-minute employee browser date must be unused');
  const {runSignedOtBrowserAcceptance}=await import('./cp-tt-bootstrap-ot03-browser.mjs');
- await runSignedOtBrowserAcceptance({restUrl:rest,bootstrap,worker,admin,hr,board,selfPending,workerPending,
+ const browserAcceptance=await runSignedOtBrowserAcceptance({restUrl:rest,bootstrap,worker,admin,hr,board,selfPending,workerPending,
   durationRequest,hrOwnRequest,bootstrapDurationRequest:bootstrapBrowserDurationRequest,
   bootstrapManualDurationRequest:bootstrapBrowserManualDurationRequest,
   bootstrapOtherManualDurationRequest:bootstrapBrowserOtherManualRequest,
-  overnightEmployeeRequest,overnightManualRequest,overnightDate,overnightStart,overnightEnd,worker2});
+  overnightEmployeeRequest,overnightManualRequest,overnightDate,overnightStart,overnightEnd,worker2,
+  historicalPlacementRequest,exactEmployeeDate,worker3});
+ assertDatabase(browserAcceptance.exactMinuteEmployeeRequestId,'Approved',hr.id,worker3.id);
+ const adjacentState=sql(`SELECT status||'|'||duration_minutes::text||'|'||
+  round(extract(epoch FROM interval_start_at)*1000)::bigint::text||'|'||
+  round(extract(epoch FROM interval_end_at)*1000)::bigint::text
+  FROM public.timetracker_ot_requests WHERE id='${browserAcceptance.adjacentRequestId}'`);
+ const expectedAdjacentStart=Date.parse(exactEmployeeDate+'T10:00:00+08:00');
+ const expectedAdjacentEnd=expectedAdjacentStart+15*60000;
+ assert.equal(adjacentState,`Submitted|15|${expectedAdjacentStart}|${expectedAdjacentEnd}`);
+ assert.equal(sql(`SELECT count(*)::text FROM public.timetracker_ot_requests
+  WHERE workspace_id='${workspace}' AND owner_id='${worker3.id}' AND ot_date='${exactEmployeeDate}'
+   AND status IN ('Submitted','Approved')`),'2','only the exact and adjacent intervals exist; overlapping insert was rejected');
+ const historicalPlacementState=sql(`SELECT status||'|'||duration_minutes::text||'|'||
+  round(extract(epoch FROM interval_start_at)*1000)::bigint::text||'|'||
+  round(extract(epoch FROM interval_end_at)*1000)::bigint::text
+  FROM public.timetracker_ot_requests WHERE id='${historicalPlacementRequest.id}'`);
+ const expectedHistoricalStart=Date.parse(historicalPlacementDate+'T22:15:00+08:00');
+ const expectedHistoricalEnd=expectedHistoricalStart+47*60000;
+ assert.equal(historicalPlacementState,`Submitted|47|${expectedHistoricalStart}|${expectedHistoricalEnd}`);
+ const historicalAudit=sql(`SELECT string_agg(event||'|'||actor_id::text||'|'||coalesce(details->>'change','')||
+  '|'||coalesce(details->>'attendanceChanged',''),E'\\n' ORDER BY event_id)
+  FROM public.timetracker_ot_audit WHERE request_id='${historicalPlacementRequest.id}'`);
+ assert.equal(historicalAudit,`submitted|${worker.id}||\nedited|${admin.id}|historical_placement|false`);
+ checks++;
+ console.log('SIGNED_OT_01D4_4_HISTORICAL_PLACEMENT_AND_EXACT_MINUTE_AUDIT_PASS');
+
  assertDatabase(bootstrapBrowserDurationRequest.id,'Approved',bootstrap.id);
  assertDatabase(bootstrapBrowserManualDurationRequest.id,'Rejected',bootstrap.id,admin.id);
  assertDatabase(bootstrapBrowserOtherManualRequest.id,'Approved',bootstrap.id,admin.id);
@@ -533,4 +589,8 @@ if(process.env.CP_CRM_PERF_01A_MODE){
  const {runSignedPerformanceBaseline}=await import('./cp-crm-perf-01a-signed.mjs');
  await runSignedPerformanceBaseline({authUrl:auth,restUrl:rest,db,worker,hr,board,workspace,
   integrityRead:()=>sql("SELECT json_build_array((SELECT md5(coalesce(string_agg(to_jsonb(r)::text, ',' ORDER BY id),'')) FROM public.timetracker_ot_requests r),(SELECT md5(coalesce(string_agg(to_jsonb(a)::text, ',' ORDER BY event_id),'')) FROM public.timetracker_ot_audit a))::text")});
+}
+
+if(durationFailure){
+ throw new Error('CP-TT-OT-OVERNIGHT-01D.4.4 worker grace/cumulative policy acceptance failed after the signed browser flows completed.');
 }
