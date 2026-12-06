@@ -200,15 +200,15 @@ test("live Pages smoke verification includes the dedicated TimeTracker route and
   assert.match(pagesSmoke, /frontend\/apsyntra-styles\.bundle\.css/);
 });
 
-test("TimeTracker stays in the existing CRM module graph without a new frontend framework", () => {
+test("TimeTracker React host preserves the existing CRM controller and native renderer", () => {
   assert.match(
     app,
     /import \{findTimeTrackerAttendanceBoard,TIMETRACKER_APPLICATION_ROUTE\} from '\.\/time-tracker-application\.js'/,
   );
-  assert.match(
-    app,
-    /function renderTimeTrackerApplication\(\)\s*\{\s*\/\/ Keep the last signed attendance snapshot visible during refresh\. Route\s*\/\/ changes clear the snapshot before loading, so this only retains same-route data\.\s*if\(\(state\.ttReadLoading\|\|state\.nativeInitialRead==='attendance'\)&&!state\.ttAttendance\)\s*return sharedApplicationLoading\(\);\s*return renderTimeTrackerNative\(/,
-  );
+  assert.match(app, /timeTrackerReactMarkup = renderTimeTrackerNative\(/);
+  assert.match(app, /return TIMETRACKER_REACT_HOST_MARKUP;/);
+  assert.match(app, /void syncTimeTrackerReact\(\{/);
+  assert.match(app, /preserveTimeTrackerReact/);
   assert.match(
     app,
     /if\(state\.ttStandalone\)stopTimeTrackerPixi\(\);\s*else mountTimeTrackerPixi\(root\)/,

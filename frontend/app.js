@@ -6,6 +6,7 @@ import {captureRecoveryFields} from './tradelink/draft-recovery-state.js';
 import {syncFuelTrans} from './fueltrans-lazy.js';
 import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-02a3';
 import {syncIntracom} from './intracom-host.js?v=cp-intracom-ui-04a-20261204';
+import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-crm-fe-mod-01c-20261207';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP} from './intracom-route.js';
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01';
 import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-02a2';
@@ -1224,7 +1225,8 @@ function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''
  syncToolTraceability();
  syncEmployeeEvaluation();
  const formsubmitReturn=mode==='register'&&new URLSearchParams(location.search).get('request_access')==='received';
- root.innerHTML=renderAuthMarkup({message,emailValue,notice:notice||(formsubmitReturn?
+ void syncTimeTrackerReact({container:null});
+  root.innerHTML=renderAuthMarkup({message,emailValue,notice:notice||(formsubmitReturn?
   'Returned from FormSubmit. If the provider confirmed success, the request was sent for administrator review. No account has been created.':''),mode,resetReady:mode==='reset'&&!!recoveryContext,invitationPending:pendingInvitation?.status==='ready'});
  if(state.tl03RevokedReport&&!auth.isSignedIn)
   root.insertAdjacentHTML('beforeend',renderTradeLinkSignedOutRevocationResult(state.tl03RevokedReport));
@@ -1645,7 +1647,9 @@ function shell(body){
  const existingLeave=existing?.querySelector('#tt-lrm-host');
  const leaveRole=state.ttAttendance?.access?.moduleRole||'';
  const preserveLeave=!!existingLeave&&reusable&&shellRoute===route&&
-  body.includes('id="tt-lrm-host"')&&state.view==='board'&&state.tab==='attendance'&&state.ttView==='leave'&&
+  (body.includes('id="tt-lrm-host"')||
+   (body===TIMETRACKER_REACT_HOST_MARKUP&&timeTrackerReactMarkup.includes('id="tt-lrm-host"')))&&
+  state.view==='board'&&state.tab==='attendance'&&state.ttView==='leave'&&
   auth.isSignedIn===true&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
   state.ttAttendance?.status==='VERIFIED_READ'&&!isSharedOjtActor()&&existingLeave.dataset.lrmScopeRole===leaveRole;
  // A sidebar replacement must not discard the relocated TimeTracker tab list.
@@ -1666,6 +1670,9 @@ function shell(body){
  const preserveInventory=body===INVENTORY_HOST_MARKUP&&reusable&&shellRoute===route&&
   auth.isSignedIn&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
   !!existing.querySelector('#inventory-native-host');
+ const preserveTimeTrackerReact=body===TIMETRACKER_REACT_HOST_MARKUP&&reusable&&shellRoute===route&&
+  auth.isSignedIn&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
+  !!existing.querySelector('#timetracker-react-host');
  if(!preserveInventory)syncInventory();
  const preserveIntracom=body===INTRACOM_HOST_MARKUP&&reusable&&shellRoute===route&&
   auth.isSignedIn&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
@@ -1688,11 +1695,12 @@ function shell(body){
    breadcrumb:crumb,
    avatarMarkup:'<span data-avatar-initials aria-hidden="true">'+e(initials(name()))+'</span><img data-avatar-current alt="" hidden />',
    body,
-   preserveContent:preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveLeave||preserveTeams||preserveInventory
+   preserveContent:preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveLeave||preserveTeams||preserveInventory||preserveTimeTrackerReact
   });
   if(scrollPositions)restoreBoardGroupScroll(existing.querySelector('.main-content'),scrollPositions);
  }else{
-  root.innerHTML=`<div class="shell">${sidebar()}<main class="main">
+  void syncTimeTrackerReact({container:null});
+   root.innerHTML=`<div class="shell">${sidebar()}<main class="main">
  <header class="topbar"><div class="breadcrumb"><span>Workspace</span><span>›</span><strong>${e(crumb)}</strong></div>
  <div class="top-actions"><button type="button" class="aps-global-search-trigger" data-global-search-open aria-haspopup="dialog" aria-expanded="false" aria-label="Search APSYNTRA CRM" hidden></button><span class="top-pill"><span class="online-dot"></span> Secure session</span><button type="button" class="aps-sync" data-action="platform-sync-verify" data-sync-state="connecting" aria-label="Checking synchronization status" title="Checking signed workspace updates"><span class="aps-sync-orbit" aria-hidden="true"></span><span class="aps-sync-caption">Connecting</span></button><a href="#/settings" class="avatar top-avatar" title="Account" aria-haspopup="menu" aria-expanded="false" data-account-menu-trigger data-account-name="${e(name())}" data-account-email="${e(state.context?.profile?.email||'')}" data-account-workspace="${e(workspaceName())}" data-account-teams="${state.adminVerified===true?'true':'false'}"><span data-avatar-initials aria-hidden="true">${e(initials(name()))}</span><img data-avatar-current alt="" hidden /></a></div></header>
  <div class="main-content">${body}</div></main></div>`;
@@ -1711,7 +1719,37 @@ function shell(body){
   const anchor=ojtTopActions.querySelector('.aps-monday-top-tools')||ojtTopActions.querySelector('.top-avatar');
   if(anchor)anchor.before(switchButton);else ojtTopActions.append(switchButton);
  }
- if(shellElement)syncTimeTrackerSidebar(shellElement,{enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',fresh:!preserveLeave});
+ const timeTrackerReactContainer=root.querySelector('#timetracker-react-host');
+ const timeTrackerReactHtml=preserveLeave&&timeTrackerReactAppliedMarkup!==null?
+  timeTrackerReactAppliedMarkup:timeTrackerReactMarkup;
+ const timeTrackerReactFresh=!preserveTimeTrackerReact||
+  timeTrackerReactAppliedMarkup!==timeTrackerReactHtml;
+ if(shellElement&&!timeTrackerReactContainer)
+  syncTimeTrackerSidebar(shellElement,{enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',fresh:!preserveLeave});
+ void syncTimeTrackerReact({
+  container:timeTrackerReactContainer,
+  auth,api:db,userId:state.context?.user_id,workspaceId:state.context?.workspace_id,
+  html:timeTrackerReactHtml
+ }).then(()=>{
+  if(timeTrackerReactContainer?.isConnected&&shellElement?.isConnected&&
+     state.view==='board'&&state.tab==='attendance'&&
+     moduleByBoardName(state.board?.board?.name)?.key==='timetracker'&&
+     auth.isSignedIn&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending){
+   syncTimeTrackerSidebar(shellElement,{
+    enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',
+    fresh:timeTrackerReactFresh
+   });
+   timeTrackerReactAppliedMarkup=timeTrackerReactHtml;
+   maintainTimeTrackerClock();
+   if(state.ttStandalone)stopTimeTrackerPixi();
+   else mountTimeTrackerPixi(root);
+   void mountSignedTimeTrackerMaps();
+   avatarHydrationPromise=mountAvatarImages(root,profileAvatarClient,state.context?.profile?.avatar_path,state.context?.user_id);
+   mountTimeTrackerLeaveManagerIfNeeded();
+  }else if(!timeTrackerReactContainer){
+   timeTrackerReactAppliedMarkup=null;
+  }
+ });
  const accountTrigger=shellElement?.querySelector('[data-account-menu-trigger]');
  if(accountTrigger){
   const organization=currentOrganizationalDepartment(state.context);
@@ -2395,7 +2433,8 @@ function renderAppOjtGate(){
  const markup=renderOjtIdentityGate(ojtIdentityGate,appOjtIdentityScope());
  if(ojtGateMarkup===markup&&root.querySelector(':scope > .ojt-identity-gate'))return;
  ojtGateMarkup=markup;
- root.innerHTML=markup;
+ void syncTimeTrackerReact({container:null});
+  root.innerHTML=markup;
 }
 async function prepareAppOjtGate(force=false){
  const scope=appOjtIdentityScope();
@@ -2474,12 +2513,35 @@ function timeTrackerDisplaySnapshot(){
  if(!isSharedOjtActor())return state.ttAttendance;
  return projectTimeTrackerOjtView(state.ttAttendance,state.ttOjtSelected,state.ttOjtSnapshot);
 }
+let timeTrackerReactMarkup = "";
+let timeTrackerReactAppliedMarkup = null;
+function mountTimeTrackerLeaveManagerIfNeeded(){
+ if(state.view!=='board'||state.tab!=='attendance'||state.ttView!=='leave')return;
+ const leaveHost=root.querySelector('#tt-lrm-host');
+ if(!leaveHost||leaveHost.dataset.lrmMounted==='true')return;
+ const scope={userId:state.context?.user_id,workspaceId:state.context?.workspace_id};
+ const leaveRole=state.ttAttendance?.access?.moduleRole||'';
+ leaveHost.dataset.lrmScopeRole=leaveRole;
+ const isCurrent=()=>auth.isSignedIn===true&&auth.userId===scope.userId&&
+  state.context?.user_id===scope.userId&&state.context?.workspace_id===scope.workspaceId&&
+  !state.workspaceTransitionPending&&state.view==='board'&&state.tab==='attendance'&&
+  state.ttView==='leave'&&state.ttAttendance?.status==='VERIFIED_READ'&&!isSharedOjtActor()&&
+  (state.ttAttendance?.access?.moduleRole||'')===leaveRole;
+ if(!isCurrent())return;
+ leaveHost.dataset.lrmMounted='true';
+ void mountLeaveManager(leaveHost,{api:db,scope,isCurrent}).catch(error=>{
+  if(leaveHost.isConnected)delete leaveHost.dataset.lrmMounted;
+  console.error('[TimeTracker] Leave Manager mount failed',error);
+ });
+}
 function renderTimeTrackerApplication(){
  // Keep the last signed attendance snapshot visible during refresh. Route
  // changes clear the snapshot before loading, so this only retains same-route data.
- if((state.ttReadLoading||state.nativeInitialRead==='attendance')&&!state.ttAttendance)
+ if((state.ttReadLoading||state.nativeInitialRead==='attendance')&&!state.ttAttendance){
+  timeTrackerReactMarkup = "";
   return sharedApplicationLoading();
- return renderTimeTrackerNative({
+ }
+ timeTrackerReactMarkup = renderTimeTrackerNative({
   displayName:name(),referenceShell:state.ttStandalone===true,
   ojtSelected:timeTrackerOjtScope()?state.ttOjtSelected:null,
   ojtAttendance:timeTrackerOjtScope()?state.ttOjtSnapshot:null,
@@ -2524,6 +2586,7 @@ function renderTimeTrackerApplication(){
   gpsBusy:state.ttGpsBusy,gpsError:state.ttGpsError,
   gpsDiagnosticsAvailable:getTimeTrackerGpsDiagnostics().events.length>0
  });
+ return TIMETRACKER_REACT_HOST_MARKUP;
 }
 function renderFundTrackerApplication(){
  // A background financial read must not replace an already rendered tracker.
@@ -3161,20 +3224,7 @@ function render(){
  else if(state.view==='tradelink')shell(renderTradeLinkRouteUnavailable(state.error));
  else if(state.view==='settings')shell(settingsPage());
  else shell(overview());
- if(state.view==='board'&&state.tab==='attendance'&&state.ttView==='leave'){
-  const leaveHost=root.querySelector('#tt-lrm-host');
-  if(leaveHost){
-   const scope={userId:state.context?.user_id,workspaceId:state.context?.workspace_id};
-   const leaveRole=state.ttAttendance?.access?.moduleRole||'';
-   leaveHost.dataset.lrmScopeRole=leaveRole;
-   const isCurrent=()=>auth.isSignedIn===true&&auth.userId===scope.userId&&
-    state.context?.user_id===scope.userId&&state.context?.workspace_id===scope.workspaceId&&
-    !state.workspaceTransitionPending&&state.view==='board'&&state.tab==='attendance'&&
-    state.ttView==='leave'&&state.ttAttendance?.status==='VERIFIED_READ'&&!isSharedOjtActor()&&
-    (state.ttAttendance?.access?.moduleRole||'')===leaveRole;
-   if(isCurrent())void mountLeaveManager(leaveHost,{api:db,scope,isCurrent});
-  }
- }
+ mountTimeTrackerLeaveManagerIfNeeded();
  if(state.view==='settings')root.querySelector('.settings-mobile-menu')?.insertAdjacentHTML('afterbegin',mobileAccountMarkup());
  if(state.view==='overview')void readMobileHomeClock();
  mountTradeLinkTabMotion(root);
@@ -7740,7 +7790,8 @@ function renderBootstrapFailure(error){
  state.roleVerified=false;
  const denied=error?.status===403;
  const description=startupFailureDescription(error,startupRecoveryStage);
- root.innerHTML='<div class="access-denied" role="alert">'+
+ void syncTimeTrackerReact({container:null});
+  root.innerHTML='<div class="access-denied" role="alert">'+
   '<div class="denied-panel">'+
    '<img class="brand-mark csp-u059" src="./frontend/apsyntra-logo.webp" alt="" width="37" height="37" decoding="async"/>'+
    '<h1>'+(denied?'Workspace access unavailable':'Connection interrupted')+'</h1>'+
@@ -9744,7 +9795,8 @@ async function action(name,button){
  }
  case 'retry-startup':{
    if(startupBusy)break;
-   root.innerHTML='<div class="access-denied" role="status">'+
+   void syncTimeTrackerReact({container:null});
+    root.innerHTML='<div class="access-denied" role="status">'+
      '<div class="denied-panel"><h1>Retrying verified startup…</h1>'+
      '<p>Checking your existing session and authorized workspace.</p></div></div>';
    await boot();

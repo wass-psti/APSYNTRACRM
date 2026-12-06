@@ -7,11 +7,15 @@
 export function createReactHostAdapter({
   createElement: makeElement,
   createRoot: makeRoot,
+  flushSync: syncRender,
 } = {}) {
   if (typeof makeElement !== "function" || typeof makeRoot !== "function") {
     throw new TypeError(
       "React host adapter requires createElement and createRoot functions.",
     );
+  }
+  if (syncRender !== undefined && typeof syncRender !== "function") {
+    throw new TypeError("React host flushSync dependency must be a function.");
   }
 
   return function mountReactHost(container, Component, props = {}) {
@@ -50,8 +54,27 @@ export function createReactHostAdapter({
       root.unmount();
     }
 
+    let currentProps = { ...props };
+
+    function render(element) {
+      const commit = () => root.render(element);
+      if (syncRender) syncRender(commit);
+      else commit();
+    }
+
+    function update(nextProps = {}) {
+      if (disposed) return false;
+      if (!nextProps || typeof nextProps !== "object") {
+        throw new TypeError("React host update props must be an object.");
+      }
+
+      currentProps = { ...currentProps, ...nextProps };
+      render(makeElement(Component, { ...currentProps, onReady }));
+      return true;
+    }
+
     try {
-      root.render(makeElement(Component, { ...props, onReady }));
+      render(makeElement(Component, { ...currentProps, onReady }));
     } catch (error) {
       disposed = true;
       settleReady(false);
@@ -68,6 +91,6 @@ export function createReactHostAdapter({
       throw error;
     }
 
-    return Object.freeze({ ready, dispose });
+    return Object.freeze({ ready, update, dispose });
   };
 }

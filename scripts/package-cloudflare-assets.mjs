@@ -16,6 +16,8 @@ const inventoryAssets = new Map();
 const generatedPaths = [
   "frontend/apps/Intracom/ui/generated/intracom-react-host.js",
   "frontend/apps/Intracom/ui/generated/intracom-react-host.css",
+  "frontend/apps/TimeTracker/ui/generated/timetracker-react-host.js",
+  "frontend/apps/TimeTracker/ui/generated/timetracker-react-host.css",
 ];
 const rootFiles = new Set(['index.html', '404.html']);
 const extensions = /\.(js|mjs|css|html|webp|png|jpe?g|svg|woff2?|ttf|ico|json|txt)$/i;
@@ -36,6 +38,11 @@ function sha256(bytes) {
 execFileSync(
   process.execPath,
   [join(root, "scripts/build-intracom-react-host.mjs")],
+  { cwd: root, stdio: "inherit" },
+);
+execFileSync(
+  process.execPath,
+  [join(root, "scripts/build-timetracker-react-host.mjs")],
   { cwd: root, stdio: "inherit" },
 );
 
