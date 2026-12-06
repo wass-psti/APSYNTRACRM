@@ -23,7 +23,7 @@ export function reportCsv(kind:ReportKind,rows:ReportRow[]){
     const safe=numeric&&/^-?\d+(?:\.\d+)?$/.test(s)?s:/^[\s]*[=+@-]/.test(s)||/^[\t\r\n]/.test(s)?"'"+s:s;
     return '"'+safe.replaceAll('"','""')+'"';
   };
-  return [d.columns.map(x=>cell(x,false)).join(","),...rows.map(r=>r.cells.map((x,i)=>cell(x,(d.numeric as readonly number[]).includes(i))).join(","))].join("\r\n");
+  return [d.columns.map(x=>cell(x,false)).join(","),...rows.map(r=>r.cells.map((x,i)=>cell(x,((d.numeric as readonly number[]).includes(i)||(kind==="replenishment"&&[9,10,11].includes(i))))).join(","))].join("\r\n");
 }
 
 export type OperationalSummary={

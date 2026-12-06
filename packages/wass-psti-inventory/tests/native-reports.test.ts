@@ -33,3 +33,16 @@ test("duplicate delivery error is specific without weakening other uniqueness me
   assert.match(inventoryErrorMessage({code:"23505",message:'duplicate key value violates unique constraint "inventory_purchase_receipt_ref"'}),/already been received/);
   assert.match(inventoryErrorMessage({code:"23505",message:"other unique constraint"}),/SKU or identifier/);
 });
+
+test("replenishment policy receipt validates exact values and scope",async()=>{
+  const id="20000000-0000-4000-8000-000000000102",unitId="20000000-0000-4000-8000-000000000021";
+  const envelope={workspaceId,actorId:userId,contract:"inventory-replenishment-policy-v1",companyCode:"WASS",itemId:id,itemVersion:"1",unitId,minimum:"2.000",archived:false};
+  let response:unknown={...envelope,version:"0",reorder:null,maximum:null,valid:false};
+  const repo=createNativeInventoryRepository({workspaceId,userId,signal:new AbortController().signal,api:{async rpc(){return response;}}});
+  const policy=await repo.replenishmentPolicy("WASS",id);
+  const commandId="50000000-0000-4000-8000-000000000001";
+  response={...envelope,commandId,version:"1",reorder:"5.000",maximum:"10.000",valid:true};
+  assert.equal((await repo.saveReplenishmentPolicy(commandId,policy,"5","10")).maximum,"10.000");
+  response={...response as object,maximum:"4.000"};
+  await assert.rejects(repo.saveReplenishmentPolicy(commandId,policy,"5","10"),/Invalid replenishment/);
+});

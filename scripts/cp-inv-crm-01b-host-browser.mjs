@@ -40,6 +40,24 @@ try {
       const name=path.split('/').at(-1),a=options.body;
       calls.push({name,args:a,kind:options.requestKind,retry:options.retryUnauthorized});
       if(a.p_workspace_id!==w)throw Error('wrong workspace');
+      if(name==='inventory_replenishment_policy_v1'||name==='inventory_set_replenishment_policy_v1'){
+        if(!state.reports)throw fail('PGRST202',404);
+        state.policies??={};state.policyReceipts??={};
+        const item=state.items.find(i=>i.id===a.p_item_id&&i.company_code===a.p_company_code);
+        if(!item)throw fail('PT409',409);
+        let policy=state.policies[item.id]??{version:'0',reorder:null,maximum:null};
+        if(name==='inventory_set_replenishment_policy_v1'){
+          if(state.policyReceipts[a.p_command_id])return structuredClone(state.policyReceipts[a.p_command_id]);
+          if(policy.version!==a.p_expected_policy_version||String(item.version)!==a.p_expected_item_version)throw fail('PT409',409);
+          policy={version:String(Number(policy.version)+1),reorder:a.p_reorder,maximum:a.p_maximum};state.policies[item.id]=policy;
+        }
+        const receipt={...envelope,contract:'inventory-replenishment-policy-v1',companyCode:item.company_code,itemId:item.id,
+          itemVersion:String(item.version),unitId:item.unit_id,minimum:Number(item.minimum_quantity).toFixed(3),...policy,
+          valid:policy.reorder!==null&&Number(policy.reorder)>=Number(item.minimum_quantity),archived:!!item.archived_at,
+          ...(a.p_command_id?{commandId:a.p_command_id}:{})};
+        if(a.p_command_id)state.policyReceipts[a.p_command_id]=receipt;
+        return structuredClone(receipt);
+      }
       if(name==='inventory_operational_summary_v1'){
         if(!state.reports)throw fail('PGRST202',404);
         const n=state.items.filter(i=>!i.archived_at&&(!a.p_company_code||i.company_code===a.p_company_code)).length;
@@ -535,12 +553,25 @@ try {
   assert.equal(download.suggestedFilename(),'inventory-movements-all.csv');
   const csv=await readFile(await download.path(),'utf8');
   assert(csv.includes('Purchase receipt')&&csv.includes('Movement'));
+  await go('Inventory');const policyRow=page.getByRole('row').filter({hasText:'QA-NATIVE-002'});
+  await policyRow.getByRole('button',{name:'View',exact:true}).click();
+  await page.getByRole('heading',{name:'Replenishment policy',exact:true}).waitFor();
+  await fill('Reorder point','20');await fill('Maximum stock','40');await go('Save replenishment policy');
+  await page.getByText('Replenishment policy saved.',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Close',exact:true}).click();
+  await policyRow.getByRole('button',{name:'View',exact:true}).click();
+  await page.getByLabel('Reorder point',{exact:true}).waitFor();
+  assert.equal(await page.getByLabel('Reorder point',{exact:true}).inputValue(),'20.000');
+  assert.equal(await page.getByLabel('Maximum stock',{exact:true}).inputValue(),'40.000');
+  await fill('Reorder point','');await fill('Maximum stock','');await go('Save replenishment policy');
+  await page.getByText('Replenishment policy saved.',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Close',exact:true}).click();
   await go('Dashboard');await page.getByRole('heading',{name:'Six-month stock movement activity'}).waitFor();await page.getByRole('heading',{name:'90-day issue frequency'}).waitFor();
   await page.evaluate(()=>{window.inventoryHarness.state.unavailable=true;});
   await go('Refresh');await page.getByRole('alert').getByText(/not activated/).waitFor();
   const calls=await page.evaluate(()=>window.inventoryHarness.calls);
   assert.ok(calls.some(x=>x.name==='inventory_snapshot_v1'&&x.kind==='read'));
-  const readNames=['inventory_snapshot_v1','inventory_metrics_v1','inventory_stock_detail_v1','inventory_documents_v1','inventory_batches_v1','inventory_stock_overview_v1','inventory_item_labels_v1','inventory_purchases_v1','inventory_purchase_sources_v1','inventory_purchase_history_v1','inventory_purchase_metrics_v1','inventory_purchase_context_v1','inventory_report_v1','inventory_operational_summary_v1'];
+  const readNames=['inventory_snapshot_v1','inventory_metrics_v1','inventory_stock_detail_v1','inventory_documents_v1','inventory_batches_v1','inventory_stock_overview_v1','inventory_item_labels_v1','inventory_purchases_v1','inventory_purchase_sources_v1','inventory_purchase_history_v1','inventory_purchase_metrics_v1','inventory_purchase_context_v1','inventory_report_v1','inventory_operational_summary_v1','inventory_replenishment_policy_v1'];
   assert.ok(calls.filter(x=>readNames.includes(x.name)).every(x=>x.kind==='read'));
   assert.ok(calls.filter(x=>!readNames.includes(x.name)).every(x=>x.kind==='mutation'&&x.retry===false));
   assert.deepEqual(errors,[]);

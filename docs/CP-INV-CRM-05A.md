@@ -36,3 +36,5 @@ Physical count acceptance extends existing fixture with reserved-stock rejection
 
 ## Replenishment policy candidate
 Optional versioned item/company/unit policy for maximum and reorder quantities; existing minimum remains authoritative and unmodified. Explicit disable with null values. Server validates minimum ≤ reorder ≤ maximum; if subsequent item minimum/unit changes, report marks policy needs review rather than blocking existing item workflows or computing invalid suggestions. Projection uses on-hand less reservations plus confirmed purchase incoming and dispatched inbound transfer remainder. No automatic PO creation. Add signed idempotent command and read contract, item detail editor, report columns, disposable validation. Await integrated regression; browser fixture for policy edit is still pending.
+
+Add native browser policy creation, readback and disable, adapter exact response validation, and report optional numeric field validation. Earlier stocktake replay failed solely at incorrect fixture snapshot arity; corrected in 5ea27ce. No schema activation.

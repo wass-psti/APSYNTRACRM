@@ -263,7 +263,8 @@ export function createNativeInventoryRepository(scope:InventoryScope) {
           (x.counterparty!==null&&(kind!=="transfers"||!isCompany(x.counterparty)))||
           (company!=="ALL"&&x.company!==company&&x.counterparty!==company)||
           !Array.isArray(x.cells)||x.cells.length!==d.columns.length||
-          x.cells.some((v:unknown,i:number)=>typeof v!=="string"||((d.numeric as readonly number[]).includes(i)&&! /^-?\d+(?:\.\d+)?$/.test(v))))throw Error("Invalid report row.");
+          x.cells.some((v:unknown,i:number)=>typeof v!=="string"||((d.numeric as readonly number[]).includes(i)&&! /^-?\d+(?:\.\d+)?$/.test(v))||
+            (kind==="replenishment"&&[9,10,11].includes(i)&&!["Not set","Not calculated"].includes(String(v))&&! /^\d+(?:\.\d+)?$/.test(v))))throw Error("Invalid report row.");
         return x as ReportRow;
       });
       if(result.length>50||result.some((x,i)=>i>0?x.key<=result[i-1].key:after!==null&&x.key<=after)||
