@@ -1,0 +1,57 @@
+name: CP-INV-CRM-02A.1 exact baseline and native foundation
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/cp-inv-crm-02a1-native-foundation.yml'
+      - 'supabase/migrations/20261206053624_cp_inv_crm_02a_inventory_foundation.sql'
+      - 'supabase/tests/inventory-02a1/**'
+      - 'scripts/cp-inv-crm-02a1-replay.mjs'
+      - 'scripts/run-stage-g-m45-migration-replay.mjs'
+      - 'supabase/tests/m45-replay/**'
+      - 'supabase/baselines/**'
+      - 'supabase/migrations/**'
+      - 'supabase/migration-source-manifest.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cp-inv-crm-02a1-disposable-replay
+  cancel-in-progress: false
+
+jobs:
+  replay:
+    name: PostgreSQL 17 exact applied baseline plus isolated Inventory candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout exact tested revision
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify Docker, migration source manifest and replay syntax
+        run: |
+          set -euo pipefail
+          docker info --format '{{.ServerVersion}}'
+          node scripts/verify-migration-source-manifest.mjs
+          node --check scripts/cp-inv-crm-02a1-replay.mjs
+          node --test scripts/m45-replay-catalog-order.test.mjs
+      - name: Certify exact baseline and native database contracts
+        run: node scripts/cp-inv-crm-02a1-replay.mjs
+      - name: Preserve certification evidence and generated migration
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cp-inv-crm-02a1-certification-${{ github.run_id }}
+          path: |
+            artifacts/cp-inv-crm-02a1-certification.json
+            artifacts/cp-tt-crm-02a8-replay-result.json
+            artifacts/*_cp_inv_crm_02a_inventory_foundation.sql
+          if-no-files-found: ignore
+          retention-days: 30
