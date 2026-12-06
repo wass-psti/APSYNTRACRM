@@ -24,7 +24,7 @@ Add a strict TypeScript foundation and a reusable React adapter for the existing
 | `frontend/react/platform/crm-runtime.ts` | Runtime factory, provider, and React hooks |
 | `frontend/react/host/mount-react-host.d.ts` | Type contract for the existing JavaScript React host |
 | `frontend/react/host/mount-crm-react-host.ts` | CRM-aware host adapter |
-| `frontend/tests/react-platform-context.test.mjs` | Runtime identity, provider, hooks, and host adapter tests |
+| `frontend/tests/react-platform-context.test.js` | Runtime identity, provider, hooks, and host adapter tests |
 | `docs/CP-CRM-FE-MOD-01B.md` | Implementation and acceptance record |
 
 The root package manifest and lockfile add the pinned development dependencies and two commands:
