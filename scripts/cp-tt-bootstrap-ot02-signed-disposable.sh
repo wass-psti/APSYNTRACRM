@@ -132,6 +132,34 @@ for filename,expected in [('20261125130000_cp_tt_auto_clockout_reactivation.sql'
 print(worker)
 print("REVOKE ALL ON FUNCTION private.tt_process_auto_clockouts() FROM PUBLIC,anon,authenticated,service_role;")
 PY
+# Report the exact missing prerequisite instead of masking a replay-order defect
+# behind the forward migration's aggregate preflight message.
+docker exec "$DB" psql -X -q -U postgres <<'SQL'
+SELECT name AS missing_prerequisite FROM (VALUES
+ ('public.timetracker_ot_submit_duration','public.timetracker_ot_submit_duration(uuid,date,integer,text)'),
+ ('public.timetracker_ot_submit_interval','public.timetracker_ot_submit_interval(uuid,date,time,time,text)'),
+ ('public.timetracker_ot_decide_duration','public.timetracker_ot_decide_duration(uuid,uuid,text)'),
+ ('public.timetracker_ot_decide_manual_duration','public.timetracker_ot_decide_manual_duration(uuid,uuid,text)'),
+ ('public.timetracker_ot_edit_decision','public.timetracker_ot_edit_decision(uuid,uuid,text,timestamptz,text)'),
+ ('private.tt_process_auto_clockouts','private.tt_process_auto_clockouts()'),
+ ('private.tt_duration_ot_worker_minutes','private.tt_duration_ot_worker_minutes(uuid,uuid,uuid,timestamptz,timestamptz,jsonb)'),
+ ('private.tt_duration_ot_completed_credit','private.tt_duration_ot_completed_credit(jsonb,uuid,date,uuid,timestamptz,integer,timestamptz)'),
+ ('private.tt_duration_ot_matching_records','private.tt_duration_ot_matching_records(jsonb,uuid,date)'),
+ ('private.tt_attendance_credited_ms','private.tt_attendance_credited_ms(timestamptz,timestamptz)'),
+ ('private.tt_attendance_admin_sync_projection','private.tt_attendance_admin_sync_projection(uuid,uuid,uuid,jsonb,bigint)'),
+ ('private.tt_ot_interval_conflicts','private.tt_ot_interval_conflicts(uuid,uuid,date,timestamptz,timestamptz,uuid)')
+) required(name,signature)
+WHERE pg_catalog.to_regprocedure(signature) IS NULL
+UNION ALL
+SELECT name FROM (VALUES
+ ('private.tt_auto_clockout_sessions','private.tt_auto_clockout_sessions'),
+ ('private.tt_auto_clockout_config','private.tt_auto_clockout_config'),
+ ('private.tt_attendance_admin_audit','private.tt_attendance_admin_audit'),
+ ('public.timetracker_ot_requests','public.timetracker_ot_requests')
+) required(name,relation)
+WHERE pg_catalog.to_regclass(relation) IS NULL
+ORDER BY 1;
+SQL
 cat > "/tmp/$ID-duration-ot-apply.sql" <<'SQL'
 SET apsyntra.test_disposable='on';
 \i /repo/supabase/migrations/20261126120000_cp_tt_duration_overtime.sql
