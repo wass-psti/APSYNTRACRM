@@ -48,6 +48,14 @@ export type PurchaseSources=DocumentPage<PurchaseSource>&{sourceAvailable:boolea
 export type PurchaseHistoryRecord={command_id:string;workspace_id:string;order_id:string;delivery_reference:string;actor_id:string;received_at:string;lines:{line_id:string;quantity:string}[]};
 export type PurchaseMetrics={openOrders:number;awaitingConfirmation:number;receivingOrders:number;overdueOrders:number;incomingItems:number};
 export type PurchaseAction="create"|"edit"|"submit"|"confirm"|"cancel"|"receive"|"close_remainder";
+export type ReplenishmentPolicy={itemId:string;companyCode:Company;itemVersion:string;unitId:string;minimum:string;version:string;reorder:string|null;maximum:string|null;valid:boolean;archived:boolean};
+function parseReplenishmentPolicy(r:JsonObject,company:Company,itemId:string):ReplenishmentPolicy{
+  if(r.companyCode!==company||r.itemId!==itemId||!validId(r.unitId)||!ordinal(r.itemVersion)||!(r.version==="0"||ordinal(r.version))||
+    typeof r.valid!=="boolean"||typeof r.archived!=="boolean"||quantity(requireDecimal(r.minimum))<0n||
+    (r.reorder===null)!==(r.maximum===null)||(r.reorder!==null&&(quantity(requireDecimal(r.reorder))<0n||quantity(requireDecimal(r.maximum))<quantity(requireDecimal(r.reorder))))||
+    (r.valid&&(r.reorder===null||quantity(requireDecimal(r.reorder))<quantity(requireDecimal(r.minimum)))))throw Error("Invalid replenishment policy.");
+  return r as ReplenishmentPolicy;
+}
 export type StocktakeInput={company:Company;itemId:string;locationId:string;unitId:string;expectedVersion:string;counted:string;reason:string};
 export type StocktakeReceipt={observed:string;counted:string;adjustment:string;observedVersion:string;version:string;movementId:string|null};
 export function normalizeCount(value:string){
@@ -199,6 +207,19 @@ export function createNativeInventoryRepository(scope:InventoryScope) {
     return response;
   }
   return {
+    async replenishmentPolicy(company:Company,itemId:string):Promise<ReplenishmentPolicy>{
+      return parseReplenishmentPolicy(await rpc("inventory_replenishment_policy_v1",{p_company_code:company,p_item_id:itemId},"inventory-replenishment-policy-v1"),company,itemId);
+    },
+    async saveReplenishmentPolicy(commandId:string,policy:ReplenishmentPolicy,reorder:string|null,maximum:string|null):Promise<ReplenishmentPolicy>{
+      const r=await rpc("inventory_set_replenishment_policy_v1",{p_command_id:commandId,p_company_code:policy.companyCode,p_item_id:policy.itemId,
+        p_expected_item_version:policy.itemVersion,p_expected_policy_version:policy.version,p_reorder:reorder===null?null:normalizeCount(reorder),
+        p_maximum:maximum===null?null:normalizeCount(maximum)},"inventory-replenishment-policy-v1",true);
+      const saved=parseReplenishmentPolicy(r,policy.companyCode,policy.itemId);
+      if(r.commandId!==commandId||saved.itemVersion!==policy.itemVersion||BigInt(saved.version)!==BigInt(policy.version)+1n||saved.archived||
+        saved.reorder!==(reorder===null?null:normalizeCount(reorder))||saved.maximum!==(maximum===null?null:normalizeCount(maximum)))
+        throw Error("Replenishment policy receipt could not be reconciled.");
+      return saved;
+    },
     async stocktake(commandId:string,input:StocktakeInput):Promise<StocktakeReceipt>{
       const count=normalizeCount(input.counted);
       const r=await rpc("inventory_stocktake_command_v1",{p_command_id:commandId,p_company_code:input.company,p_item_id:input.itemId,

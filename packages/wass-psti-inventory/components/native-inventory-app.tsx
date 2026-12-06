@@ -7,6 +7,7 @@ import {DataTable} from "@/components/ui/table";
 import {Card} from "@/components/ui/card";
 import {csvCell} from "@/lib/inventory";
 import {inventoryErrorMessage,referencePath,type CompanyFilter,type Item,type ReferenceKind,type ReferenceRecord,type Snapshot,type NativeInventoryRepository,type InventoryMetrics,type StockOverview,type ItemLabel,type PurchaseMetrics} from "@/lib/native-inventory";
+import {ReplenishmentEditor} from "@/components/replenishment-editor";
 import {OperationalDashboard} from "@/components/operational-dashboard";
 import {NativeReports} from "@/components/native-reports";
 import {NativePurchasing} from "@/components/native-purchasing";
@@ -154,10 +155,11 @@ export function NativeInventoryApp({repository,hostTheme}:{repository:NativeInve
           {snapshot&&metrics&&page==="Purchasing"&&<NativePurchasing key={company} repository={repository} company={company} operation={operation} onOperation={setOperation} onCommitted={refreshMetrics}/>}
           {snapshot&&page==="Reports"&&<NativeReports key={company} repository={repository} company={company}/>}
           {((transactionPage&&!metrics)||(page==="Purchasing"&&!metrics))&&<Card><h2 className="text-lg font-semibold">{page} — not yet available</h2><p className="mt-3 text-sm text-muted-foreground">This feature requires the native {page==="Purchasing"?"procurement":"Inventory transaction"} engine. No synthetic operational records or actions are used.</p></Card>}
-          {snapshot&&selected&&!editor&&<Dialog title={selected.name} variant="sheet" onClose={closeEditor}>
+          {snapshot&&selected&&!editor&&<Dialog title={selected.name} variant="sheet" onClose={()=>{if(!operation.busy&&!operation.pending)closeEditor();}}>
             <div className="space-y-3 text-sm"><p>{selected.company_code} · {selected.sku}</p><p>{selected.description}</p><p>Category: {referencePath(snapshot.categories,selected.category_id)}</p><p>Location: {referencePath(snapshot.locations,selected.default_location_id)}</p><p>Supplier: {nameOf(snapshot.suppliers,selected.supplier_id)}</p><p>Unit cost: {selected.unit_cost===null?"Not assigned":currency.format(selected.unit_cost)}</p><p>Selling price: {selected.selling_price===null?"Not assigned":currency.format(selected.selling_price)}</p>{selected.identifiers.map(i=><p key={i.kind} className="break-all">{i.kind}: {i.value}</p>)}<Status item={selected}/></div>
-            {!selected.archived_at&&<div className="mt-4 flex flex-wrap gap-2"><Button disabled={busy} onClick={()=>openEditor({kind:"item",record:selected})}>Edit item</Button><Button variant="outline" disabled={busy} onClick={()=>setConfirmArchive(true)}>Archive item</Button></div>}
-            {confirmArchive&&<div className="mt-4 space-y-2"><p>Archive this item? Its identifiers and history will be preserved.</p><Button disabled={busy} onClick={()=>void mutate(()=>repository.archiveItem(selected.id,selected.version))}>{busy?"Archiving…":"Confirm archive"}</Button><Button variant="ghost" disabled={busy} onClick={()=>setConfirmArchive(false)}>Cancel</Button></div>}
+            <ReplenishmentEditor key={selected.id} repository={repository} item={selected} operation={operation} onOperation={setOperation} onSaved={refreshMetrics}/>
+            {!selected.archived_at&&<div className="mt-4 flex flex-wrap gap-2"><Button disabled={locked} onClick={()=>openEditor({kind:"item",record:selected})}>Edit item</Button><Button variant="outline" disabled={locked} onClick={()=>setConfirmArchive(true)}>Archive item</Button></div>}
+            {confirmArchive&&<div className="mt-4 space-y-2"><p>Archive this item? Its identifiers and history will be preserved.</p><Button disabled={locked} onClick={()=>void mutate(()=>repository.archiveItem(selected.id,selected.version))}>{busy?"Archiving…":"Confirm archive"}</Button><Button variant="ghost" disabled={busy} onClick={()=>setConfirmArchive(false)}>Cancel</Button></div>}
             {writeError&&<p role="alert" className="mt-3 text-sm">{writeError}</p>}
           </Dialog>}
           {snapshot&&editor?.kind==="item"&&<ItemEditor key={editor.record?.id??"new"} snapshot={snapshot} company={company} existing={editor.record} busy={busy} error={writeError} onClose={closeEditor} onSave={(id,version,record)=>void mutate(()=>repository.saveItem(id,version,record))}/>}

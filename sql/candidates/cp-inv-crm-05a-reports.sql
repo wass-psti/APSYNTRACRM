@@ -78,6 +78,74 @@ $$;
 REVOKE ALL ON FUNCTION public.inventory_stocktake_command_v1(uuid,uuid,text,uuid,uuid,uuid,bigint,numeric,text) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.inventory_stocktake_command_v1(uuid,uuid,text,uuid,uuid,uuid,bigint,numeric,text) TO authenticated;
 
+-- Optional item policies supplement, never overwrite, existing minimum stock.
+CREATE TABLE inventory.replenishment_policies (
+  workspace_id uuid NOT NULL, company_code text NOT NULL, item_id uuid NOT NULL, unit_id uuid NOT NULL,
+  reorder_quantity numeric(18,3), maximum_quantity numeric(18,3),
+  version bigint NOT NULL CHECK(version>0), updated_by uuid NOT NULL, updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY(workspace_id,company_code,item_id),
+  FOREIGN KEY(workspace_id,company_code,item_id) REFERENCES inventory.items(workspace_id,company_code,id),
+  FOREIGN KEY(workspace_id,unit_id) REFERENCES inventory.units(workspace_id,id),
+  CHECK((reorder_quantity IS NULL)=(maximum_quantity IS NULL)),
+  CHECK(reorder_quantity>=0 AND maximum_quantity>=reorder_quantity AND reorder_quantity<>'NaN'::numeric AND maximum_quantity<>'NaN'::numeric)
+);
+ALTER TABLE inventory.replenishment_policies ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE inventory.replenishment_policies FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE FUNCTION public.inventory_replenishment_policy_v1(p_workspace_id uuid,p_company_code text,p_item_id uuid)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
+DECLARE a uuid; i inventory.items%ROWTYPE; p inventory.replenishment_policies%ROWTYPE;
+BEGIN
+  a:=inventory.require_workspace(p_workspace_id);
+  SELECT * INTO i FROM inventory.items x WHERE x.workspace_id=p_workspace_id AND x.company_code=p_company_code AND x.id=p_item_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Item unavailable' USING ERRCODE='PT409'; END IF;
+  SELECT * INTO p FROM inventory.replenishment_policies x WHERE x.workspace_id=p_workspace_id AND x.company_code=p_company_code AND x.item_id=p_item_id;
+  RETURN jsonb_build_object('contract','inventory-replenishment-policy-v1','workspaceId',p_workspace_id,'actorId',a,
+    'companyCode',i.company_code,'itemId',i.id,'itemVersion',i.version::text,'unitId',i.unit_id,'minimum',i.minimum_quantity::text,
+    'version',coalesce(p.version,0)::text,'reorder',p.reorder_quantity::text,'maximum',p.maximum_quantity::text,
+    'valid',coalesce(p.unit_id=i.unit_id AND p.reorder_quantity>=i.minimum_quantity,false),'archived',i.archived_at IS NOT NULL);
+END;
+$$;
+
+CREATE FUNCTION public.inventory_set_replenishment_policy_v1(p_workspace_id uuid,p_command_id uuid,p_company_code text,
+  p_item_id uuid,p_expected_item_version bigint,p_expected_policy_version bigint,p_reorder numeric,p_maximum numeric)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE a uuid; i inventory.items%ROWTYPE; p inventory.replenishment_policies%ROWTYPE; result jsonb;
+BEGIN
+  a:=inventory.require_workspace(p_workspace_id);
+  IF p_company_code IS NULL OR p_company_code NOT IN ('WASS','PSTI') OR p_item_id IS NULL
+    OR p_expected_item_version IS NULL OR p_expected_item_version<=0 OR p_expected_policy_version IS NULL OR p_expected_policy_version<0
+    OR (p_reorder IS NULL)<>(p_maximum IS NULL) OR (p_reorder IS NOT NULL AND (
+      p_reorder::text IN ('NaN','Infinity','-Infinity') OR p_maximum::text IN ('NaN','Infinity','-Infinity')
+      OR p_reorder<0 OR p_maximum<p_reorder OR p_maximum>=1000000000000000 OR p_reorder<>round(p_reorder,3) OR p_maximum<>round(p_maximum,3))) THEN
+    RAISE EXCEPTION 'Invalid replenishment policy' USING ERRCODE='22023';
+  END IF;
+  result:=inventory.claim_document_command(p_workspace_id,p_command_id,a,jsonb_build_object('operation','replenishment-policy',
+    'company',p_company_code,'item',p_item_id,'itemVersion',p_expected_item_version,'policyVersion',p_expected_policy_version,'reorder',p_reorder,'maximum',p_maximum));
+  IF result IS NOT NULL THEN RETURN result; END IF;
+  SELECT * INTO i FROM inventory.items x WHERE x.workspace_id=p_workspace_id AND x.company_code=p_company_code AND x.id=p_item_id FOR UPDATE;
+  IF NOT FOUND OR i.archived_at IS NOT NULL OR i.version<>p_expected_item_version THEN
+    RAISE EXCEPTION 'Item changed before policy save' USING ERRCODE='PT409';
+  END IF;
+  IF p_reorder IS NOT NULL AND p_reorder<i.minimum_quantity THEN
+    RAISE EXCEPTION 'Reorder point must not be below minimum stock' USING ERRCODE='22023';
+  END IF;
+  SELECT * INTO p FROM inventory.replenishment_policies x WHERE x.workspace_id=p_workspace_id AND x.company_code=p_company_code AND x.item_id=p_item_id FOR UPDATE;
+  IF coalesce(p.version,0)<>p_expected_policy_version THEN RAISE EXCEPTION 'Replenishment policy changed' USING ERRCODE='PT409'; END IF;
+  INSERT INTO inventory.replenishment_policies(workspace_id,company_code,item_id,unit_id,reorder_quantity,maximum_quantity,version,updated_by)
+    VALUES(p_workspace_id,p_company_code,p_item_id,i.unit_id,p_reorder,p_maximum,p_expected_policy_version+1,a)
+    ON CONFLICT(workspace_id,company_code,item_id) DO UPDATE SET unit_id=excluded.unit_id,reorder_quantity=excluded.reorder_quantity,
+      maximum_quantity=excluded.maximum_quantity,version=excluded.version,updated_by=excluded.updated_by,updated_at=clock_timestamp();
+  result:=public.inventory_replenishment_policy_v1(p_workspace_id,p_company_code,p_item_id)||jsonb_build_object('commandId',p_command_id);
+  UPDATE inventory.transaction_commands x SET receipt=result WHERE x.workspace_id=p_workspace_id AND x.command_id=p_command_id;
+  RETURN result;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.inventory_replenishment_policy_v1(uuid,text,uuid),
+  public.inventory_set_replenishment_policy_v1(uuid,uuid,text,uuid,bigint,bigint,numeric,numeric) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.inventory_replenishment_policy_v1(uuid,text,uuid),
+  public.inventory_set_replenishment_policy_v1(uuid,uuid,text,uuid,bigint,bigint,numeric,numeric) TO authenticated;
+
 CREATE FUNCTION public.inventory_report_v1(
   p_workspace_id uuid,p_kind text,p_company_code text DEFAULT NULL,
   p_from date DEFAULT NULL,p_through date DEFAULT NULL,p_after text DEFAULT NULL,p_limit integer DEFAULT 50
@@ -204,14 +272,26 @@ BEGIN
     UNION ALL
     SELECT i.id::text,i.company_code,NULL::text,
       jsonb_build_array(i.company_code,i.sku,i.name,u.name,i.minimum_quantity::text,
-        b.available::text,p.incoming::text,greatest(i.minimum_quantity-b.available-p.incoming,0)::text,
-        CASE WHEN b.available<i.minimum_quantity THEN 'Below minimum' ELSE 'At or above minimum' END)
+        b.available::text,p.incoming::text,t.incoming::text,(b.available+p.incoming+t.incoming)::text,
+        coalesce(policy.reorder_quantity::text,'Not set'),coalesce(policy.maximum_quantity::text,'Not set'),
+        CASE WHEN policy.reorder_quantity IS NOT NULL AND policy.unit_id=i.unit_id AND policy.reorder_quantity>=i.minimum_quantity THEN
+          CASE WHEN b.available+p.incoming+t.incoming<=policy.reorder_quantity THEN greatest(policy.maximum_quantity-b.available-p.incoming-t.incoming,0)::text ELSE '0.000' END
+          ELSE 'Not calculated' END,
+        greatest(i.minimum_quantity-b.available-p.incoming-t.incoming,0)::text,
+        CASE WHEN policy.reorder_quantity IS NULL THEN 'Minimum only'
+          WHEN policy.unit_id<>i.unit_id OR policy.reorder_quantity<i.minimum_quantity THEN 'Policy needs review'
+          WHEN b.available+p.incoming+t.incoming<=policy.reorder_quantity THEN 'Reorder point reached'
+          ELSE 'Above reorder point' END)
     FROM inventory.items i JOIN inventory.units u ON u.workspace_id=i.workspace_id AND u.id=i.unit_id
     CROSS JOIN LATERAL (SELECT coalesce(sum(s.on_hand-s.reserved),0)::numeric AS available
       FROM inventory.stock_balances s WHERE s.workspace_id=i.workspace_id AND s.company_code=i.company_code AND s.item_id=i.id) b
     CROSS JOIN LATERAL (SELECT coalesce(sum(l.quantity-l.received),0)::numeric AS incoming
       FROM inventory.purchase_lines l JOIN inventory.purchase_orders o ON o.workspace_id=l.workspace_id AND o.id=l.order_id
       WHERE l.workspace_id=i.workspace_id AND l.company_code=i.company_code AND l.item_id=i.id AND o.status IN ('confirmed','partially_received')) p
+    CROSS JOIN LATERAL (SELECT coalesce(sum(x.quantity-x.received),0)::numeric AS incoming
+      FROM inventory.transfers x WHERE x.workspace_id=i.workspace_id AND x.destination_company=i.company_code AND x.destination_item=i.id
+      AND x.status IN ('in_transit','partially_received')) t
+    LEFT JOIN inventory.replenishment_policies policy ON policy.workspace_id=i.workspace_id AND policy.company_code=i.company_code AND policy.item_id=i.id
     WHERE p_kind='replenishment' AND i.workspace_id=p_workspace_id AND i.archived_at IS NULL
   ), page AS (
     SELECT key,company,counterparty,cells FROM report_rows
