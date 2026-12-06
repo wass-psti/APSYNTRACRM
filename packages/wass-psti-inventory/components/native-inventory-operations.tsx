@@ -5,7 +5,7 @@ import {Card} from "@/components/ui/card";
 import {Select} from "@/components/ui/select";
 import {Field} from "@/components/native-inventory-editors";
 import {inventoryErrorMessage,normalizeMovementQuantity,referencePath,type Company,type CompanyFilter,type DocumentKind,
-  type Item,type NativeInventoryRepository,type ReferenceRecord,type RequisitionAction,type RequisitionRecord,
+  type Item,type NativeInventoryRepository,type ReferenceRecord,type RequisitionAction,type RequisitionRecord,type RequisitionInput,type TransferInput,type BatchRecord,type BatchInput,
   type StockDetail,type StockMovement,type TransferAction,type TransferRecord} from "@/lib/native-inventory";
 
 type OperationPage="Stock Movements"|"Transfers"|"Requisitions";
@@ -32,6 +32,59 @@ function TransferFields({items,locations,company}:{items:Item[];locations:Refere
     <Field label="Destination location"><Select key={destination} required name="destination_location"><option value="">Select location</option>{locations.filter(l=>l.company_code===dst?.company_code).map(l=><option key={l.id} value={l.id}>{referencePath(locations,l.id)}</option>)}</Select></Field>
   </>;
 }
+function MultiLineFields({kind,items,locations,company}:{kind:DocumentKind;items:Item[];locations:ReferenceRecord[];company:CompanyFilter}){
+  const [sourceCompany,setSourceCompany]=useState<Company>(company==="PSTI"?"PSTI":"WASS");
+  const [destinationCompany,setDestinationCompany]=useState<Company>(sourceCompany==="WASS"?"PSTI":"WASS");
+  const [lines,setLines]=useState([1,2]),nextLine=useRef(3);
+  return <div className="space-y-3 sm:col-span-2">
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Field label="Document source company"><Select name="batch_source_company" value={sourceCompany} disabled={company!=="ALL"} onChange={e=>setSourceCompany(e.target.value as Company)}><option value="WASS">WASS</option><option value="PSTI">PSTI</option></Select></Field>
+      {kind==="transfer"?<Field label="Document destination company"><Select name="batch_destination_company" value={destinationCompany} onChange={e=>setDestinationCompany(e.target.value as Company)}><option value="WASS">WASS</option><option value="PSTI">PSTI</option></Select></Field>:<>
+        <Field label="Department"><input className="control" name="department" required maxLength={200}/></Field>
+        <Field label="Purpose"><input className="control" name="purpose" required maxLength={500}/></Field>
+      </>}
+    </div>
+    {lines.map((id,index)=><BatchLineFields key={id+":"+sourceCompany+":"+destinationCompany} id={id} index={index} kind={kind}
+      items={items} locations={locations} sourceCompany={sourceCompany} destinationCompany={destinationCompany}
+      canRemove={lines.length>2} onRemove={()=>setLines(old=>old.filter(x=>x!==id))}/>)}
+    <Button type="button" variant="outline" disabled={lines.length>=50} onClick={()=>setLines(old=>[...old,nextLine.current++])}>Add document line</Button>
+    <p className="text-xs text-muted-foreground">All approval, dispatch and cancellation actions apply atomically to the whole document. Receipt, issue and return quantities are entered per line.</p>
+  </div>;
+}
+function BatchLineFields({id,index,kind,items,locations,sourceCompany,destinationCompany,canRemove,onRemove}:{id:number;index:number;kind:DocumentKind;items:Item[];locations:ReferenceRecord[];sourceCompany:Company;destinationCompany:Company;canRemove:boolean;onRemove:()=>void}){
+  const [source,setSource]=useState(""),[destination,setDestination]=useState("");
+  const selected=items.find(i=>i.id===source),prefix="line_"+id+"_",labelPrefix="Line "+(index+1)+" ";
+  return <div className="space-y-2 rounded-lg border border-border p-3">
+    <div className="flex items-center justify-between"><strong>Line {index+1}</strong>{canRemove&&<Button type="button" variant="ghost" onClick={onRemove}>Remove line {index+1}</Button>}</div>
+    <input type="hidden" name="batch_line" value={id}/>
+    <input type="hidden" name={prefix+"source_company"} value={sourceCompany}/>
+    <input type="hidden" name={prefix+"destination_company"} value={destinationCompany}/>
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Field label={labelPrefix+"source item"}><Select name={prefix+"source_item"} value={source} onChange={e=>{setSource(e.target.value);setDestination("");}} required><option value="">Select item</option>{items.filter(i=>i.company_code===sourceCompany).map(i=><option key={i.id} value={i.id}>{label(i)}</option>)}</Select></Field>
+      <Field label={labelPrefix+"source location"}><Select name={prefix+"source_location"} required><option value="">Select location</option>{locations.filter(l=>l.company_code===sourceCompany).map(l=><option key={l.id} value={l.id}>{referencePath(locations,l.id)}</option>)}</Select></Field>
+      {kind==="transfer"&&<>
+        <Field label={labelPrefix+"destination item"}><Select name={prefix+"destination_item"} value={destination} onChange={e=>setDestination(e.target.value)} required><option value="">Select compatible item</option>{items.filter(i=>selected&&i.company_code===destinationCompany&&i.unit_id===selected.unit_id&&(sourceCompany!==destinationCompany||i.id===source)).map(i=><option key={i.id} value={i.id}>{label(i)}</option>)}</Select></Field>
+        <Field label={labelPrefix+"destination location"}><Select name={prefix+"destination_location"} required><option value="">Select location</option>{locations.filter(l=>l.company_code===destinationCompany).map(l=><option key={l.id} value={l.id}>{referencePath(locations,l.id)}</option>)}</Select></Field>
+      </>}
+      <Field label={labelPrefix+"quantity"}><input className="control" name={prefix+"quantity"} inputMode="decimal" required placeholder="0.000"/></Field>
+    </div>
+  </div>;
+}
+function batchPayload(data:FormData,kind:DocumentKind):BatchInput{
+  const ids=data.getAll("batch_line").map(String);
+  if(ids.length<2||ids.length>50)throw Error("Enter 2 to 50 document lines.");
+  if(kind==="transfer"){
+    const lines:TransferInput[]=ids.map(id=>{const prefix="line_"+id+"_";
+      return {source_company:field(data,prefix+"source_company") as Company,source_item:field(data,prefix+"source_item"),
+        source_location:field(data,prefix+"source_location"),destination_company:field(data,prefix+"destination_company") as Company,
+        destination_item:field(data,prefix+"destination_item"),destination_location:field(data,prefix+"destination_location"),quantity:positive(field(data,prefix+"quantity"))};});
+    return {lines};
+  }
+  const lines:RequisitionInput[]=ids.map(id=>{const prefix="line_"+id+"_";return {company_code:field(data,prefix+"source_company") as Company,
+    item_id:field(data,prefix+"source_item"),location_id:field(data,prefix+"source_location"),
+    department:field(data,"department"),purpose:field(data,"purpose"),quantity:positive(field(data,prefix+"quantity"))};});
+  return {lines};
+}
 export function MovementHistory({movements,items,locations}:{movements:StockMovement[];items:Item[];locations:ReferenceRecord[]}){
   return <div className="space-y-2">{movements.length===0?<p className="text-sm text-muted-foreground">No recorded movements.</p>:movements.map(m=><article key={m.id} className="rounded-lg border border-border p-3 text-sm">
     <div className="flex flex-wrap justify-between gap-2"><strong className="break-all">{itemName(items,m.item_id)}</strong><span className="font-semibold">{m.delta}</span></div>
@@ -43,6 +96,7 @@ export function NativeInventoryOperations({repository,page,company,operation,onO
   const [loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState("");
   const [selected,setSelected]=useState(""),[detail,setDetail]=useState<StockDetail|null>(null),[documents,setDocuments]=useState<DocumentRow[]>([]),[cursor,setCursor]=useState<string|null>(null);
   const [revision,setRevision]=useState(0),[reading,setReading]=useState(false);
+  const [multi,setMulti]=useState(false),[batches,setBatches]=useState<BatchRecord[]>([]),[batchCursor,setBatchCursor]=useState<string|null>(null);
   const generation=useRef(0),readingRef=useRef(false),writingRef=useRef(false);
   const kind:DocumentKind=page==="Transfers"?"transfer":"requisition";
   const item=items.find(i=>i.id===selected);
@@ -61,25 +115,29 @@ export function NativeInventoryOperations({repository,page,company,operation,onO
     return()=>{active=false;};
   },[repository,company]);
   useEffect(()=>{
-    const request=++generation.current;setDetail(null);setDocuments([]);setCursor(null);setReading(true);
+    const request=++generation.current;setDetail(null);setDocuments([]);setCursor(null);setBatches([]);setBatchCursor(null);setReading(true);
     async function load(){
       if(page==="Stock Movements"){
         if(item){const result=await repository.stockDetail(item.company_code,item.id);if(generation.current===request)setDetail(result);}
       }else{
-        const result=await repository.documents(kind,company);if(generation.current===request){setDocuments(result.records);setCursor(result.nextCursor);}
+        const [result,grouped]=await Promise.all([repository.documents(kind,company),repository.batches(kind,company)]);
+        if(generation.current===request){setDocuments(result.records);setCursor(result.nextCursor);setBatches(grouped.records);setBatchCursor(grouped.nextCursor);}
       }
     }
     if(!loading)void load().catch(e=>{if(generation.current===request)setError(errorText(e));}).finally(()=>{if(generation.current===request)setReading(false);});
     else setReading(false);
     return()=>{generation.current++;};
   },[repository,page,company,selected,loading,revision]);
-  async function more(){
+  async function more(grouped=false){
     if(readingRef.current||reading||blocked)return;
     readingRef.current=true;setReading(true);setError("");const request=generation.current;
     try{
       if(page==="Stock Movements"&&item&&detail?.nextCursor){
         const next=await repository.stockDetail(item.company_code,item.id,detail.nextCursor);
         if(generation.current===request)setDetail({...next,movements:[...detail.movements,...next.movements]});
+      }else if(grouped&&batchCursor){
+        const next=await repository.batches(kind,company,batchCursor);
+        if(generation.current===request){setBatches(old=>[...old,...next.records]);setBatchCursor(next.nextCursor);}
       }else if(cursor){
         const next=await repository.documents(kind,company,cursor);
         if(generation.current===request){setDocuments(old=>[...old,...next.records]);setCursor(next.nextCursor);}
@@ -102,7 +160,10 @@ export function NativeInventoryOperations({repository,page,company,operation,onO
     event.preventDefault();if(blocked||loading||reading)return;
     const data=new FormData(event.currentTarget),command=crypto.randomUUID();
     try{
-      if(page==="Stock Movements"){
+      if(page!=="Stock Movements"&&multi){
+        const id=crypto.randomUUID(),record=batchPayload(data,kind);
+        void execute({label:"Create multi-item "+kind,run:()=>repository.batchCommand(command,id,kind,"create",null,record)});
+      }else if(page==="Stock Movements"){
         if(!item)throw Error("Select an item.");
         const kind=field(data,"kind") as "receive"|"issue"|"adjust";
         const raw=kind==="adjust"?normalizeMovementQuantity(field(data,"quantity")):positive(field(data,"quantity"));
@@ -133,6 +194,14 @@ export function NativeInventoryOperations({repository,page,company,operation,onO
         repository.requisitionCommand(command,row.id,action as RequisitionAction,row.version,record)});
     }catch(e){setError(e instanceof Error?e.message:errorText(e));}
   }
+  function batchStep(event:FormEvent<HTMLFormElement>,row:BatchRecord,action:TransferAction|RequisitionAction,line?:DocumentRow){
+    event.preventDefault();if(blocked||reading)return;
+    try{
+      const record:BatchInput=line?{line_id:line.id,quantity:positive(field(new FormData(event.currentTarget),"quantity"))}:{};
+      const command=crypto.randomUUID();
+      void execute({label:actionLabel(action)+" multi-item document",run:()=>repository.batchCommand(command,row.id,row.kind,action,row.version,record)});
+    }catch(e){setError(e instanceof Error?e.message:errorText(e));}
+  }
   const actions=(row:DocumentRow): (TransferAction|RequisitionAction)[]=>{
     if("source_company" in row){
       switch(row.status){case "draft":return ["submit","cancel"];case "requested":return ["approve","cancel"];case "approved":return ["dispatch","cancel"];case "in_transit":case "partially_received":return ["receive"];default:return [];}
@@ -146,14 +215,15 @@ export function NativeInventoryOperations({repository,page,company,operation,onO
     {loading?<p role="status">Loading operational master data…</p>:<Card className="space-y-3">
       <h2 className="text-lg font-semibold">{page==="Stock Movements"?"Record movement":page==="Transfers"?"New transfer":"New requisition"}</h2>
       <form onSubmit={submit} className="space-y-3">
+        {page!=="Stock Movements"&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={multi} disabled={blocked||reading} onChange={e=>setMulti(e.target.checked)}/>Multi-item document</label>}
         <fieldset disabled={blocked||reading||!scopedItems.length} className="grid gap-3 sm:grid-cols-2">
-          {page==="Transfers"?<TransferFields items={items} locations={locations} company={company}/>:<>
+          {page!=="Stock Movements"&&multi?<MultiLineFields kind={kind} items={items} locations={locations} company={company}/>:<>{page==="Transfers"?<TransferFields items={items} locations={locations} company={company}/>:<>
             <Field label="Stock item"><Select value={selected} onChange={e=>setSelected(e.target.value)} required name="item_id"><option value="">Select item</option>{scopedItems.map(i=><option key={i.id} value={i.id}>{label(i)}</option>)}</Select></Field>
             <Field label="Stock location"><Select key={selected} required name="location_id"><option value="">Select location</option>{locations.filter(l=>l.company_code===item?.company_code).map(l=><option key={l.id} value={l.id}>{referencePath(locations,l.id)}</option>)}</Select></Field>
           </>}
           {page==="Stock Movements"&&<Field label="Movement type"><Select name="kind"><option value="receive">Stock in</option><option value="issue">Stock out</option><option value="adjust">Adjustment (+/−)</option></Select></Field>}
           <Field label="Quantity"><input className="control" name="quantity" inputMode="decimal" required placeholder="0.000"/></Field>
-          {page==="Stock Movements"?<><Field label="Reason"><input className="control" name="reason" required maxLength={500}/></Field><Field label="Reference"><input className="control" name="reference" maxLength={200}/></Field></>:page==="Requisitions"?<><Field label="Department"><input className="control" name="department" required maxLength={200}/></Field><Field label="Purpose"><input className="control" name="purpose" required maxLength={500}/></Field></>:null}
+          {page==="Stock Movements"?<><Field label="Reason"><input className="control" name="reason" required maxLength={500}/></Field><Field label="Reference"><input className="control" name="reference" maxLength={200}/></Field></>:page==="Requisitions"?<><Field label="Department"><input className="control" name="department" required maxLength={200}/></Field><Field label="Purpose"><input className="control" name="purpose" required maxLength={500}/></Field></>:null}</>}
         </fieldset>
         {!scopedItems.length&&<p className="text-sm text-muted-foreground">Create active items and locations in master data first.</p>}
         <Button type="submit" disabled={blocked||reading||!scopedItems.length}>{busy?"Saving…":page==="Stock Movements"?"Record movement":page==="Transfers"?"Create transfer":"Create requisition"}</Button>
@@ -163,7 +233,7 @@ export function NativeInventoryOperations({repository,page,company,operation,onO
       {reading?<p role="status">Loading stock…</p>:detail&&<><div className="grid gap-2 sm:grid-cols-2">{detail.balances.map(b=><article key={b.location_id} className="rounded-lg border border-border p-3 text-sm"><strong>{referencePath(locations,b.location_id)}</strong><p>On hand: {b.on_hand}</p><p>Reserved: {b.reserved}</p><p>Available: {b.available}</p></article>)}</div>{!detail.balances.length&&<p>No recorded balances.</p>}<MovementHistory movements={detail.movements} items={items} locations={locations}/>{detail.nextCursor&&<Button variant="outline" disabled={blocked||reading} onClick={()=>void more()}>Load more movements</Button>}</>}
     </Card>:<Card className="space-y-3"><h2 className="text-lg font-semibold">{page} register</h2>
       {reading&&<p role="status">Loading records…</p>}
-      {!reading&&!documents.length&&<p>No records yet.</p>}
+      {!reading&&!documents.length&&!batches.length&&<p>No records yet.</p>}
       {documents.map(row=><article className="space-y-2 rounded-lg border border-border p-3" key={row.id}>
         <div className="flex flex-wrap justify-between gap-2"><strong className="break-all">{"source_company" in row?itemName(items,row.source_item):itemName(items,row.item_id)}</strong><span className="status status-neutral">{row.status.replaceAll("_"," ")}</span></div>
         {"source_company" in row?<p className="break-words text-sm">{row.source_company} · {referencePath(locations,row.source_location)} → {row.destination_company} · {itemName(items,row.destination_item)} · {referencePath(locations,row.destination_location)}. Requested: {row.quantity}; received: {row.received}</p>:<p className="break-words text-sm">{row.company_code} · {row.department} · {row.purpose}. Requested: {row.quantity}; issued: {row.issued}; returned: {row.returned}</p>}
@@ -173,6 +243,22 @@ export function NativeInventoryOperations({repository,page,company,operation,onO
           <Button type="submit" variant="outline" disabled={blocked||reading}>{actionLabel(action)}</Button>
         </form>)}</div>
       </article>)}
+      {batches.map(row=><article key={row.id} className="space-y-3 rounded-lg border border-border p-3">
+        <div className="flex flex-wrap justify-between gap-2"><strong>{row.lines.length}-item {row.kind}</strong><span className="status status-neutral">{row.status.replaceAll("_"," ")}</span></div>
+        <p className="text-sm">{row.source_company}{row.destination_company?" → "+row.destination_company:" · "+row.department+" · "+row.purpose}</p>
+        <p className="break-all text-xs text-muted-foreground">ID: {row.id} · Version {row.version}</p>
+        <div className="flex flex-wrap gap-2">{(row.status==="draft"?["submit","cancel"]:row.status==="requested"?["approve","cancel"]:row.status==="approved"?(row.kind==="transfer"?["dispatch","cancel"]:["cancel"]):[]).map(action=><form key={action} onSubmit={e=>batchStep(e,row,action as TransferAction|RequisitionAction)}><Button variant="outline" type="submit" disabled={blocked||reading}>{actionLabel(action)} document</Button></form>)}</div>
+        {row.lines.map((line,index)=><div key={line.id} className="space-y-2 rounded-lg border border-border p-3 text-sm">
+          <strong className="break-all">Line {index+1}: {"source_company" in line?itemName(items,line.source_item):itemName(items,line.item_id)}</strong>
+          {"source_company" in line?<p className="break-words">{referencePath(locations,line.source_location)} → {itemName(items,line.destination_item)} · {referencePath(locations,line.destination_location)}. Requested: {line.quantity}; received: {line.received}</p>:<p>Requested: {line.quantity}; issued: {line.issued}; returned: {line.returned}</p>}
+          <p className="text-xs text-muted-foreground">{line.status.replaceAll("_"," ")}</p>
+          <div className="flex flex-wrap gap-2">{actions(line).filter(action=>["receive","issue","return"].includes(action)).map(action=><form key={action} onSubmit={e=>batchStep(e,row,action,line)} className="flex flex-wrap items-end gap-2">
+            <Field label={"Line "+(index+1)+" "+actionLabel(action)+" quantity"}><input className="control" name="quantity" inputMode="decimal" required disabled={blocked||reading}/></Field>
+            <Button type="submit" variant="outline" disabled={blocked||reading}>{actionLabel(action)} line {index+1}</Button>
+          </form>)}</div>
+        </div>)}
+      </article>)}
+      {batchCursor&&<Button variant="outline" disabled={blocked||reading} onClick={()=>void more(true)}>Load more multi-item documents</Button>}
       {cursor&&<Button variant="outline" disabled={blocked||reading} onClick={()=>void more()}>Load more documents</Button>}
     </Card>}
   </div>;
