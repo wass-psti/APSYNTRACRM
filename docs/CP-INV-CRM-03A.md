@@ -40,3 +40,6 @@ Multi-item creation and grouped register are now connected to the header adapter
 Correct browser timeout in run 47634237630 by explicitly naming operational select elements, consistent with master-data editors. Add batch fixture list/command transport and two-item creation, whole-header transitions, per-line fulfillment and return browser coverage. SQL batch replay run 47634508764 passed before list/metrics reconciliation extension. Final integrated certification pending.
 
 Add bounded stock overview RPC (up to 100 item IDs), exact aggregate strings per item, company filter and inbound/outbound in-transit values derived from outstanding dispatched transfers. Inventory desktop/mobile records consume this read with no N+1 request pattern. Disposable tests reconcile reservations and partial transfer quantities. Browser fixture verifies displayed balances.
+
+## Batch list/metrics replay corrective evidence
+Run 47634713138 failed with SQLSTATE 42601 because two replacement function definitions had single-dollar delimiters after string substitution. Restore exact paired PostgreSQL dollar quotes in both definitions (two opening, two closing). Initial batch SQL certification 47634508764 and packaged frontend including single/multi-item controls 47634869659 passed; latest combined revision still requires replay.

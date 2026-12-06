@@ -210,7 +210,7 @@ END;
 $$;
 CREATE OR REPLACE FUNCTION public.inventory_documents_v1(p_workspace_id uuid,p_kind text,p_company_code text DEFAULT NULL,
   p_after_id uuid DEFAULT NULL,p_limit integer DEFAULT 50)
-RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
 DECLARE a uuid; page jsonb; cursor_id uuid; n integer;
 BEGIN
   a:=inventory.require_workspace(p_workspace_id);
@@ -237,9 +237,9 @@ BEGIN
   RETURN jsonb_build_object('contract','inventory-documents-v1','workspaceId',p_workspace_id,'actorId',a,
     'kind',p_kind,'records',page,'nextCursor',cursor_id);
 END;
-$;
+$$;
 CREATE OR REPLACE FUNCTION public.inventory_metrics_v1(p_workspace_id uuid,p_company_code text DEFAULT NULL)
-RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
 DECLARE a uuid; summary jsonb; recent jsonb;
 BEGIN
   a:=inventory.require_workspace(p_workspace_id);
@@ -277,7 +277,7 @@ BEGIN
       +(SELECT count(*) FROM inventory.document_batches h WHERE h.workspace_id=p_workspace_id AND h.kind='requisition'
         AND h.status NOT IN ('returned','cancelled') AND (p_company_code IS NULL OR h.source_company=p_company_code))));
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION inventory.batch_record(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
 REVOKE ALL ON FUNCTION public.inventory_transfer_command_v1(uuid,uuid,uuid,text,bigint,jsonb),
   public.inventory_requisition_command_v1(uuid,uuid,uuid,text,bigint,jsonb),public.inventory_batch_command_v1(uuid,uuid,uuid,text,text,bigint,jsonb),
