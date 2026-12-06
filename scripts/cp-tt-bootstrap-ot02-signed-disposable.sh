@@ -35,7 +35,7 @@ print(s)
 PY
 docker cp "/tmp/$ID-fixture.sql" "$DB:/tmp/ot-fixture.sql"; rm -f "/tmp/$ID-fixture.sql"
 docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -f /tmp/ot-fixture.sql
-docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres <<'SQL'
+docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres <<'SQL'
 -- Match the real COL01/GPS01 board projection schema in this isolated GoTrue
 -- fixture. The signed OT fixture intentionally keeps Auth and actors separate.
 CREATE TABLE public.work_board_groups(
