@@ -123,7 +123,7 @@ export class PlatformSync {
   if(gen!==this.generation||!this.running||!this.auth?.isSignedIn)
    throw new Error('Inactive signed scope');
   const who=await this.auth.getVerifiedUser();
-  const context=await this.api.context();
+  const context=await this.api.context({expectedWorkspaceId:this.scope?.workspaceId});
   if(gen!==this.generation||!this.sameScope(who?.id,context?.workspace_id)||
    context.user_id!==this.scope.userId||context.workspace_id!==this.scope.workspaceId)
    throw new Error('Signed workspace scope changed');
