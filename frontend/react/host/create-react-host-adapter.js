@@ -50,8 +50,21 @@ export function createReactHostAdapter({
       root.unmount();
     }
 
+    let currentProps = { ...props };
+
+    function update(nextProps = {}) {
+      if (disposed) return false;
+      if (!nextProps || typeof nextProps !== "object") {
+        throw new TypeError("React host update props must be an object.");
+      }
+
+      currentProps = { ...currentProps, ...nextProps };
+      root.render(makeElement(Component, { ...currentProps, onReady }));
+      return true;
+    }
+
     try {
-      root.render(makeElement(Component, { ...props, onReady }));
+      root.render(makeElement(Component, { ...currentProps, onReady }));
     } catch (error) {
       disposed = true;
       settleReady(false);
@@ -68,6 +81,6 @@ export function createReactHostAdapter({
       throw error;
     }
 
-    return Object.freeze({ ready, dispose });
+    return Object.freeze({ ready, update, dispose });
   };
 }
