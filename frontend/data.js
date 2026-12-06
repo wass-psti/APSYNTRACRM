@@ -138,6 +138,8 @@ const BOARD_READ_RPC=new Set([
  'native_application_board_context','tl03_board_projection','tl03_native_activity',
  // Signed workspace discovery is a read-only lifecycle contract.
  'wm_ws01_list',
+ // CP-INV-CRM-01B.4: reviewed STABLE presentation RPCs must not invalidate context.
+ 'apsyntra_app_order_read','apsyntra_workspace_member_avatars','timetracker_notifications',
  'wm_search_workspace_content',
  'wm_board_ui_read','wm_list_board_events','wm_list_board_events_page',
  'wm_import_extended_refs_read',
@@ -495,7 +497,7 @@ export class DomainApi {
     throw new ApiError('Signed effective-access context changed during loading.',409);
    return structuredClone(data);
  }
- async context(){
+ async context({expectedWorkspaceId=null}={}){
    const userId=this.auth?.userId;
    const token=this.auth?.accessToken;
    const generation=this.contextReadGeneration;
@@ -517,8 +519,25 @@ export class DomainApi {
     }
    }
    const ctx=await pending;
-   if(this.auth?.userId!==userId||this.contextReadGeneration!==generation)
+   if(this.auth?.userId!==userId)
     throw new ApiError('Signed workspace context changed during loading.',409);
+   if(this.contextReadGeneration!==generation){
+    const invalidated=new ApiError('Signed workspace context changed during loading.',409,'SIGNED_CONTEXT_INVALIDATED');
+    // Only a local generation conflict is recoverable. An explicit intended
+    // workspace, unchanged signed actor/token and valid original scope are
+    // mandatory. Never retry an RPC rejection or reuse its discarded response.
+    const sameSession=()=>this.auth?.isSignedIn===true&&this.auth.userId===userId&&
+      typeof token==='string'&&token.length>0&&this.auth.accessToken===token;
+    if(!validUuid(expectedWorkspaceId)||!validUuid(userId)||!sameSession()||
+       ctx?.user_id!==userId||ctx?.workspace_id!==expectedWorkspaceId||
+       ctx?.profile?.status!=='active')throw invalidated;
+    // No expected scope on the nested call: at most one authoritative reread.
+    const fresh=await this.context();
+    if(!sameSession())throw invalidated;
+    if(fresh.user_id!==userId||fresh.workspace_id!==expectedWorkspaceId)
+     throw new ApiError('Signed workspace scope changed during request.',409,'WORKSPACE_CONTEXT_CHANGED');
+    return fresh;
+   }
    if(!ctx||ctx.profile?.status!=='active'||!validUuid(ctx.workspace_id)||
       ctx.user_id!==userId)
     throw new ApiError('Your account has no active workspace access.',403);

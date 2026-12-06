@@ -18,8 +18,10 @@ export function workspaceRelationLabel(snapshot,context){
 }
 
 /** Display name from the same signed catalog snapshot; never determines access. */
-export function workspaceDisplayName(snapshot,context){
- if(snapshot?.userId!==context?.user_id||snapshot?.workspaceId!==context?.workspace_id||
-    !RELATIONS.has(snapshot?.relation)||typeof snapshot?.name!=='string')return 'Current workspace';
- return snapshot.name.trim().slice(0,120)||'Current workspace';
+export function workspaceDisplayName(snapshot,context,lastName=null){
+ const sameScope=value=>!!context?.user_id&&!!context?.workspace_id&&
+  value?.userId===context.user_id&&value?.workspaceId===context.workspace_id;
+ const name=RELATIONS.has(snapshot?.relation)&&sameScope(snapshot)?snapshot.name:
+  sameScope(lastName)?lastName.name:null;
+ return typeof name==='string'?name.trim().slice(0,120)||'Current workspace':'Current workspace';
 }

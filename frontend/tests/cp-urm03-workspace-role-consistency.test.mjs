@@ -67,5 +67,16 @@ test('workspace display name follows the active signed catalog without changing 
  assert.equal(workspaceDisplayName(workspaceRelationFromCatalog(catalog,{userId,workspaceId}),context),'Current workspace');
  assert.equal(workspaceDisplayName(null,context),'Current workspace');
  assert.equal(workspaceRelationLabel(snapshot,context),'Workspace owner');
- assert.match(readFileSync('frontend/app.js','utf8'),/workspaceDisplayName\(state\.workspaceRelationSnapshot,state\.context\)/);
+ assert.match(readFileSync('frontend/app.js','utf8'),/workspaceDisplayName\(state\.workspaceRelationSnapshot,state\.context,state\.workspaceNameSnapshot\)/);
+});
+
+test('the confirmed same-scope label stays visible while relationship discovery is pending',()=>{
+ const label={userId,workspaceId,name:'Main Workspace'};
+ assert.equal(workspaceDisplayName(null,context,label),'Main Workspace');
+ assert.equal(workspaceRelationLabel(null,context),'Workspace relationship unverified');
+ assert.equal(workspaceDisplayName(null,{...context,workspace_id:other},label),'Current workspace');
+ assert.equal(workspaceDisplayName(null,{...context,user_id:other},label),'Current workspace');
+ assert.equal(workspaceDisplayName(null,null,label),'Current workspace');
+ const named=workspaceRelationFromCatalog({...catalog,rows:[{...catalog.rows[0],name:'Renamed Workspace'},catalog.rows[1]]},{userId,workspaceId});
+ assert.equal(workspaceDisplayName(named,context,label),'Renamed Workspace');
 });

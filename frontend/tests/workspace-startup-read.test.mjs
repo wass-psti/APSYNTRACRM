@@ -223,7 +223,7 @@ test("context read completes before cache sync teardown to preserve visible Boar
   const end = app.indexOf("async function loadUserRoleManagement(){");
   const block = app.slice(start, end);
   const context = block.indexOf(
-    "const incomingContext=await startupCriticalPath.measure('workspace-context',()=>db.context());",
+    "const incomingContext=await startupCriticalPath.measure('workspace-context',()=>db.context({expectedWorkspaceId:state.workspaceTransitionPending?state.workspaceTransitionTargetId:null}));",
   );
   const stop = block.indexOf(
     "boardCacheChannel.stop();db.invalidateBoardCache();",

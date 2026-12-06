@@ -59,11 +59,11 @@ export function normalizeWorkspaceSelectionReceipt(receipt,target,expected){
 }
 export class WorkspaceLifecycleClient{
  constructor({auth,api}={}){this.auth=auth;this.api=api;}
- async signed(){
+ async signed(expectedWorkspaceId=null){
   if(typeof this.auth?.getVerifiedUser!=='function'||
    typeof this.api?.context!=='function'||typeof this.api?.rpc!=='function')
    fail('Signed workspace API unavailable.');
-  const user=await this.auth.getVerifiedUser(),ctx=await this.api.context();
+  const user=await this.auth.getVerifiedUser(),ctx=await this.api.context({expectedWorkspaceId});
   if(!validUuid(user?.id)||user.id!==this.auth.userId||
     ctx?.user_id!==user.id||!validUuid(ctx?.workspace_id)||
     ctx?.profile?.status!=='active')
@@ -71,13 +71,15 @@ export class WorkspaceLifecycleClient{
   return Object.freeze({actorId:user.id,workspaceId:ctx.workspace_id});
  }
  async stable(previous){
-  const again=await this.signed();
+  const again=await this.signed(previous.workspaceId);
   if(again.actorId!==previous.actorId||again.workspaceId!==previous.workspaceId)
    fail('Signed workspace changed during request.');
  }
- async discover(){
+ async discover(expectedWorkspaceId=null){
   if(!WS01_DISCOVERY_ENABLED)fail('Workspace discovery is not activated.',503);
-  const signed=await this.signed();
+  const signed=await this.signed(expectedWorkspaceId);
+  if(expectedWorkspaceId&&signed.workspaceId!==expectedWorkspaceId)
+   fail('Signed workspace changed during request.');
   const raw=await this.api.rpc('wm_ws01_list',{});
   const result=normalizeServerWorkspaceCatalog(raw,{
    userId:signed.actorId,workspaceId:signed.workspaceId});
@@ -136,7 +138,7 @@ export class WorkspaceLifecycleClient{
   const receipt=normalizeWorkspaceSelectionReceipt(
    raw,targetWorkspaceId,expectedWorkspaceId);
   // A successful RPC is not enough. Re-read the server-authoritative context.
-  const after=await this.signed();
+  const after=await this.signed(targetWorkspaceId);
   if(after.actorId!==signed.actorId||
      after.workspaceId!==targetWorkspaceId)
    fail('Authoritative workspace switch was not observed.',409);

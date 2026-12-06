@@ -54,6 +54,9 @@ jobs:
       - name: Verify signed workspace handoff and display scope contracts
         working-directory: .
         run: node --test frontend/tests/cp-urm03-workspace-role-consistency.test.mjs frontend/tests/workspace-switch-handoff.test.mjs frontend/tests/workspace-switch-controlled-activation.test.mjs frontend/tests/platform-sync.test.mjs frontend/tests/dda-native-host.test.mjs
+      - name: Verify bounded signed context recovery and multi-tab invalidation
+        working-directory: .
+        run: node --test frontend/tests/inventory-signed-context-recovery.test.mjs frontend/tests/cp-crm-session-cpu-04.test.mjs frontend/tests/workspace-lifecycle-client.test.mjs frontend/tests/board-cache-channel.test.mjs frontend/tests/performance-critical-path.test.mjs frontend/tests/workspace-startup-read.test.mjs
       - name: Verify native host in Chromium
         working-directory: .
         run: node scripts/cp-inv-crm-01b-host-browser.mjs
