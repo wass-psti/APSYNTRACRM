@@ -1,5 +1,8 @@
 import { createElement as h, useLayoutEffect } from "react";
-import { CrmRuntimeProvider, useCrmRuntime } from "../../../react/platform/crm-runtime.ts";
+import {
+  CrmRuntimeProvider,
+  useCrmRuntime,
+} from "../../../react/platform/crm-runtime.ts";
 import "./styles.css";
 
 /**
