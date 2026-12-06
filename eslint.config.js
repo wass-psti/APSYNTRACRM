@@ -17,6 +17,8 @@ export default [
       "scripts/fm1-browser-acceptance.mjs",
       "vite.config.js",
       "frontend/apps/Intracom/ui/**/*.js",
+      "frontend/react/host/mount-react-host.js",
+      "frontend/tests/react-host-contract.test.mjs",
       "frontend/tests/intracom-react-foundation.test.mjs",
       "frontend/tests/fixtures/intracom-react-foundation.js",
       "scripts/cp-intracom-ui-01-browser.mjs",
