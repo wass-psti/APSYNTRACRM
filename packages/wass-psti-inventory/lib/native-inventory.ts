@@ -32,6 +32,7 @@ export type SignedInventoryApi = {rpc(name:string,args:Record<string,unknown>,op
 export type InventoryScope = {api:SignedInventoryApi;userId:string;workspaceId:string;signal:AbortSignal};
 export type MovementKind="receive"|"issue"|"adjust";
 export type MovementInput={company:Company;itemId:string;locationId:string;kind:MovementKind;delta:string;reason:string;reference?:string};
+export type StockOverview={item_id:string;company_code:Company;on_hand:string;reserved:string;available:string;outbound_in_transit:string;inbound_in_transit:string};
 export type StockBalance={workspace_id:string;company_code:Company;item_id:string;location_id:string;on_hand:string;reserved:string;available:string;version:string};
 export type StockMovement={id:string;workspace_id:string;company_code:Company;item_id:string;location_id:string;kind:MovementKind;delta:string;before_quantity:string;after_quantity:string;reason:string;reference:string;created_at:string};
 export type MovementReceipt={commandId:string;movementId:string;companyCode:Company;itemId:string;locationId:string;before:string;delta:string;after:string;reserved:string;version:string};
@@ -168,6 +169,22 @@ export function createNativeInventoryRepository(scope:InventoryScope) {
       });
       if(recent.length>10||recent.some((x,i)=>i>0&&BigInt(x.id)>=BigInt(recent[i-1].id)))throw Error("Invalid recent movement order.");
       return {activeItems,inStock,outOfStock,lowStock,reservedItems,openTransfers:count(row.openTransfers),openRequisitions:count(row.openRequisitions),recent};
+    },
+    async stockOverview(items:Pick<Item,"id"|"company_code">[],company:CompanyFilter="ALL"):Promise<StockOverview[]> {
+      if(items.length>100||new Set(items.map(i=>i.id)).size!==items.length)throw Error("Invalid stock overview request.");
+      if(!items.length)return [];
+      const row=await rpc("inventory_stock_overview_v1",{p_item_ids:items.map(i=>i.id),p_company_code:company==="ALL"?null:company},"inventory-stock-overview-v1");
+      if(row.companyCode!==(company==="ALL"?null:company))throw Error("Invalid stock overview scope.");
+      const aggregate=(v:unknown)=>{if(typeof v!=="string"||!/^\d{1,30}\.\d{3}$/.test(v))throw Error("Invalid stock overview quantity.");return BigInt(v.replace(".",""));};
+      const result=records(row.records).map(x=>{
+        const item=items.find(i=>i.id===x.item_id);
+        if(!item||x.company_code!==item.company_code||(company!=="ALL"&&x.company_code!==company)||
+          aggregate(x.on_hand)-aggregate(x.reserved)!==aggregate(x.available))throw Error("Invalid stock overview record.");
+        aggregate(x.outbound_in_transit);aggregate(x.inbound_in_transit);
+        return x as StockOverview;
+      });
+      if(result.length!==items.length||new Set(result.map(x=>x.item_id)).size!==result.length)throw Error("Incomplete stock overview.");
+      return result;
     },
     async stockDetail(company:Company,itemId:string,beforeId:string|null=null):Promise<StockDetail> {
       const row=await rpc("inventory_stock_detail_v1",{p_company_code:company,p_item_id:itemId,p_before_id:beforeId,p_limit:50},"inventory-stock-detail-v1");

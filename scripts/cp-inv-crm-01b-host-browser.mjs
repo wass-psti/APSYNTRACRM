@@ -49,6 +49,14 @@ try {
           summary:{activeItems:active.length,inStock:stocked.length,outOfStock:active.length-stocked.length,lowStock:0,reservedItems:0},
           openTransfers:0,openRequisitions:0,recent:movements.slice(0,10)});
       }
+      if(name==='inventory_stock_overview_v1'){
+        const records=state.items.filter(i=>a.p_item_ids.includes(i.id)&&(!a.p_company_code||i.company_code===a.p_company_code)).map(i=>{
+          const last=(state.movements??[]).find(m=>m.item_id===i.id);
+          return {item_id:i.id,company_code:i.company_code,on_hand:last?.after_quantity??'0.000',reserved:'0.000',
+            available:last?.after_quantity??'0.000',outbound_in_transit:'0.000',inbound_in_transit:'0.000'};
+        });
+        return structuredClone({...envelope,contract:'inventory-stock-overview-v1',companyCode:a.p_company_code,records});
+      }
       if(name==='inventory_stock_detail_v1'){
         const movements=(state.movements??[]).filter(m=>m.item_id===a.p_item_id&&m.company_code===a.p_company_code);
         const last=movements[0];
@@ -316,6 +324,7 @@ try {
   await requisitionBatch.getByLabel('Line 1 Return quantity',{exact:true}).fill('1');await requisitionBatch.getByRole('button',{name:'Return line 1'}).click();
   await requisitionBatch.getByLabel('Line 2 Return quantity',{exact:true}).fill('1');await requisitionBatch.getByRole('button',{name:'Return line 2'}).click();
   await requisitionBatch.locator('.status').filter({hasText:/^returned$/}).waitFor();
+  await go('Inventory');await page.getByRole('row').filter({hasText:'QA-NATIVE-001'}).getByText(/10\.125 on hand/).waitFor();
   await go('Dashboard');await page.getByText('Native stock transactions are available.',{exact:false}).waitFor();
   await page.getByRole('heading',{name:'Recent stock movements'}).waitFor();
   await page.getByText('Opening fixture',{exact:false}).waitFor();
@@ -323,7 +332,7 @@ try {
   await go('Refresh');await page.getByRole('alert').getByText(/not activated/).waitFor();
   const calls=await page.evaluate(()=>window.inventoryHarness.calls);
   assert.ok(calls.some(x=>x.name==='inventory_snapshot_v1'&&x.kind==='read'));
-  const readNames=['inventory_snapshot_v1','inventory_metrics_v1','inventory_stock_detail_v1','inventory_documents_v1','inventory_batches_v1'];
+  const readNames=['inventory_snapshot_v1','inventory_metrics_v1','inventory_stock_detail_v1','inventory_documents_v1','inventory_batches_v1','inventory_stock_overview_v1'];
   assert.ok(calls.filter(x=>readNames.includes(x.name)).every(x=>x.kind==='read'));
   assert.ok(calls.filter(x=>!readNames.includes(x.name)).every(x=>x.kind==='mutation'&&x.retry===false));
   assert.deepEqual(errors,[]);
