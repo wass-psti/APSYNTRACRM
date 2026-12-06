@@ -46,3 +46,27 @@ test("replenishment policy receipt validates exact values and scope",async()=>{
   response={...response as object,maximum:"4.000"};
   await assert.rejects(repo.saveReplenishmentPolicy(commandId,policy,"5","10"),/Invalid replenishment/);
 });
+
+test("identifier lookup is exact and enforces returned company and code",async()=>{
+  const item={id:"20000000-0000-4000-8000-000000000102",workspace_id:workspaceId,company_code:"WASS",sku:"QA-ITEM-001",
+    name:"Fixture item",version:1,category_id:"20000000-0000-4000-8000-000000000022",unit_id:"20000000-0000-4000-8000-000000000023",
+    archived_at:null,identifiers:[{kind:"barcode",value:"QA-BAR-001"},{kind:"qr",value:"APSYNTRA-INV:WASS:QA-ITEM-001"}]};
+  const envelope={contract:"inventory-identifier-lookup-v1",workspaceId,actorId:userId,companyCode:"WASS",truncated:false};
+  let response:unknown={...envelope,records:[item]};
+  const repo=createNativeInventoryRepository({workspaceId,userId,signal:new AbortController().signal,api:{async rpc(){return response;}}});
+  assert.deepEqual(await repo.lookupIdentifier("WASS","QA-BAR-001"),{records:[item],truncated:false});
+  response={...envelope,companyCode:"PSTI",records:[item]};
+  await assert.rejects(repo.lookupIdentifier("WASS","QA-BAR-001"),/scope/);
+  response={...envelope,records:[{...item,identifiers:[]}]};
+  await assert.rejects(repo.lookupIdentifier("WASS","QA-BAR-001"),/do not match/);
+});
+test("receipt report permits explicitly uncaptured legacy unit price only",async()=>{
+  const receipt={key:"a",company:"WASS" as const,counterparty:null,
+    cells:["PO-1","DEL-1","2026-12-06 10:00:00","WASS","Supplier","SKU-1","Item","Room","pcs","1.000","Not captured","Not captured"]};
+  const envelope={contract:"inventory-report-v1",workspaceId,actorId:userId,kind:"receipts",companyCode:"WASS",from:null,through:null};
+  let response:unknown={...envelope,records:[receipt],nextCursor:null};
+  const repo=createNativeInventoryRepository({workspaceId,userId,signal:new AbortController().signal,api:{async rpc(){return response;}}});
+  assert.equal((await repo.report({kind:"receipts",company:"WASS",from:null,through:null})).records.length,1);
+  response={...envelope,records:[{...receipt,cells:[...receipt.cells.slice(0,10),"unknown","Not captured"]}],nextCursor:null};
+  await assert.rejects(repo.report({kind:"receipts",company:"WASS",from:null,through:null}),/report row/);
+});
