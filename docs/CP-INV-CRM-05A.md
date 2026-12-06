@@ -45,3 +45,6 @@ Add native browser policy creation, readback and disable, adapter exact response
 - Scanner: native camera BarcodeDetector for supported QR/linear formats when available; manual/keyboard-wedge input always remains available. Exact signed lookup searches loaded or unloaded items by SKU, barcode or QR, and returns a bounded 10-match page. Camera permission is requested only after explicit Start camera action; stream is stopped on completion/close.
 - Dependencies pinned: qrcode.react 4.2.0 (ISC) and jsbarcode 3.12.3 (MIT); JSBarcode dynamically loaded only for label preview. npm audit --omit=dev reported zero vulnerabilities at lock generation.
 - Disposable SQL tests prove immutable receipt-price snapshots after current order price mutation, exact identifier lookup, company scoping and blank-input rejection. Packaged browser fixture exercises QR/Code128 generation and keyboard-wedge lookup. Camera hardware and physical mobile acceptance remain separate.
+
+## Receipt report legacy handling correction
+Client report validation now permits `Not captured` only in the receipt unit-price field for historical receipt lines that predate the snapshot table. All other numeric receipt columns remain strictly numeric. This prevents falsely rejecting honest legacy records.
