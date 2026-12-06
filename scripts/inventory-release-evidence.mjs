@@ -1,0 +1,75 @@
+/** Record the exact public asset tree and compare its inventory assets with the hosted release. */
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const prefix = 'APSYNTRACRM/';
+const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+
+export function packageManifest(directory, revision) {
+  const files = [];
+  function walk(dir, relative = '') {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = relative + entry.name;
+      assert.ok(!entry.isSymbolicLink(), 'Unexpected symlink: ' + path);
+      if (entry.isDirectory()) walk(join(dir, entry.name), path + '/');
+      else {
+        assert.ok(entry.isFile(), 'Unexpected package entry: ' + path);
+        const bytes = readFileSync(join(dir, entry.name));
+        files.push({ path, bytes: bytes.length, sha256: digest(bytes) });
+      }
+    }
+  }
+  walk(directory);
+  files.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+  for (const path of ['index.html', 'frontend/inventory-host.js', 'frontend/inventory-generated/inventory-host.js', 'frontend/inventory-generated/inventory-host.css', 'inventory-preview/index.html']) {
+    assert.ok(files.some(file => file.path === prefix + path), 'Missing release asset: ' + path);
+  }
+  return { revision, files };
+}
+
+export function inventoryAssets(manifest) {
+  return manifest.files.filter(({ path }) => path === prefix + 'index.html' ||
+    path === prefix + 'frontend/inventory-host.js' ||
+    path.startsWith(prefix + 'frontend/inventory-generated/') ||
+    (path.startsWith(prefix + 'inventory-preview/') && /\.(?:html|js|css)$/i.test(path)));
+}
+
+export async function verifyHosted(manifest, base, request = fetch) {
+  const origin = new URL(base).origin;
+  const files = inventoryAssets(manifest);
+  assert.ok(files.length >= 5, 'Inventory asset manifest incomplete');
+  for (const file of files) {
+    const url = new URL('/' + file.path.split('/').map(encodeURIComponent).join('/'), origin);
+    const response = await request(url, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache', 'User-Agent': 'APSYNTRA-release-verification/1.0' }, signal: AbortSignal.timeout(15000) });
+    assert.equal(new URL(response.url || url).origin, origin, 'Unexpected redirect: ' + file.path);
+    assert.equal(response.status, 200, 'Hosted response: ' + file.path);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    assert.equal(bytes.length, file.bytes, 'Hosted size mismatch: ' + file.path);
+    assert.equal(digest(bytes), file.sha256, 'Hosted SHA-256 mismatch: ' + file.path);
+  }
+  return files.length;
+}
+
+async function main() {
+  const [mode, first, second] = process.argv.slice(2);
+  const revision = process.env.GITHUB_SHA;
+  assert.match(revision || '', /^[0-9a-f]{40}$/, 'Exact GitHub revision required');
+  if (mode === 'record') {
+    const manifest = packageManifest(first, revision);
+    writeFileSync(second, JSON.stringify(manifest, null, 2) + '\n');
+    console.log('Recorded ' + manifest.files.length + ' exact public asset fingerprints');
+  } else if (mode === 'check') {
+    const expected = JSON.parse(readFileSync(second, 'utf8'));
+    assert.deepEqual(packageManifest(first, revision), expected, 'Release package changed after recording');
+    console.log('Exact release package matches the retained manifest');
+  } else if (mode === 'hosted') {
+    const manifest = JSON.parse(readFileSync(first, 'utf8'));
+    assert.equal(manifest.revision, revision);
+    const count = await verifyHosted(manifest, second);
+    console.log('Hosted inventory parity: ' + count + ' assets match ' + revision);
+  } else throw Error('Use record, check or hosted');
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) await main();

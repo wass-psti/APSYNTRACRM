@@ -26,6 +26,7 @@ on:
       - "paseo/**"
       - "wrangler.jsonc"
       - "scripts/package-cloudflare-assets.mjs"
+      - "scripts/inventory-release-evidence.mjs"
       - "scripts/build-inventory-host.mjs"
       - "packages/wass-psti-inventory/**"
       - "scripts/build-intracom-react-host.mjs"
@@ -354,6 +355,26 @@ jobs:
         shell: bash
         run: bash scripts/cp-crm-release-intent.sh
 
+      # Retain only the already validated public asset tree, never the checkout or credentials.
+      - name: Retain exact public release package and SHA-256 manifest
+        if: github.ref == 'refs/heads/main' && steps.release_intent.outputs.deploy == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-evidence
+          node scripts/inventory-release-evidence.mjs record .cloudflare-build release-evidence/assets.json
+          tar -czf release-evidence/public-assets.tar.gz -C .cloudflare-build .
+          sha256sum release-evidence/public-assets.tar.gz > release-evidence/archive.sha256
+          node scripts/inventory-release-evidence.mjs check .cloudflare-build release-evidence/assets.json
+      - name: Upload exact public release evidence
+        if: github.ref == 'refs/heads/main' && steps.release_intent.outputs.deploy == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: public-release-${{ github.sha }}-${{ github.run_attempt }}
+          path: release-evidence/
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Confirm the scoped Cloudflare deployment credential is configured
         if: github.ref == 'refs/heads/main' && steps.release_intent.outputs.deploy == 'true'
         shell: bash
@@ -420,7 +441,9 @@ jobs:
       - name: Deploy the validated package to the existing Cloudflare Worker
         id: cloudflare_deploy
         if: github.ref == 'refs/heads/main' && steps.release_intent.outputs.deploy == 'true'
-        run: npm run deploy:cloudflare:production
+        run: |
+          node scripts/inventory-release-evidence.mjs check .cloudflare-build release-evidence/assets.json
+          npm run deploy:cloudflare:production
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: '521910d64f92c18a0e6e3eb1b2e93c71'
@@ -434,7 +457,7 @@ jobs:
           set -euo pipefail
           for attempt in 1 2 3; do
             echo "Hosted verification attempt ${attempt}/3"
-            if npm run verify:cloudflare:production; then
+            if npm run verify:cloudflare:production && node scripts/inventory-release-evidence.mjs hosted release-evidence/assets.json https://apsyntracrm.watchdog-521.workers.dev; then
               echo "Hosted production matches the checked-out main commit."
               exit 0
             fi
