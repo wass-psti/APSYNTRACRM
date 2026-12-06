@@ -12,8 +12,8 @@ type DetectorConstructor={new(options?:{formats:string[]}):DetectorInstance;getS
 export function IdentifierScanner({open,company,repository,onClose,onSelect}:{open:boolean;company:CompanyFilter;repository:NativeInventoryRepository;onClose:()=>void;onSelect:(item:Item)=>void}){
   const [value,setValue]=useState(""),[matches,setMatches]=useState<Item[]>([]),[truncated,setTruncated]=useState(false);
   const [loading,setLoading]=useState(false),[error,setError]=useState(""),[cameraError,setCameraError]=useState(""),[cameraActive,setCameraActive]=useState(false);
-  const video=useRef<HTMLVideoElement|null>(null),stream=useRef<MediaStream|null>(null),frame=useRef<number|null>(null),scanning=useRef(false);
-  useEffect(()=>()=>{scanning.current=false;if(frame.current!==null)cancelAnimationFrame(frame.current);stream.current?.getTracks().forEach(track=>track.stop());},[]);
+  const video=useRef<HTMLVideoElement|null>(null),stream=useRef<MediaStream|null>(null),frame=useRef<number|null>(null),scanning=useRef(false),mounted=useRef(true);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;scanning.current=false;if(frame.current!==null)cancelAnimationFrame(frame.current);stream.current?.getTracks().forEach(track=>track.stop());};},[]);
   function stopCamera(){
     scanning.current=false;
     if(frame.current!==null){cancelAnimationFrame(frame.current);frame.current=null;}
@@ -26,11 +26,12 @@ export function IdentifierScanner({open,company,repository,onClose,onSelect}:{op
     stopCamera();setLoading(true);setError("");setMatches([]);setTruncated(false);setValue(identifier);
     try{
       const result=await repository.lookupIdentifier(company,identifier);
+      if(!mounted.current)return;
       setMatches(result.records);setTruncated(result.truncated);
       if(result.records.length===1&&!result.truncated){onSelect(result.records[0]);onClose();}
       else if(!result.records.length)setError("No item matched this code. Check the company filter or try another identifier.");
-    }catch(e){setError(e instanceof Error?e.message:"Identifier lookup failed.");}
-    finally{setLoading(false);}
+    }catch(e){if(mounted.current)setError(e instanceof Error?e.message:"Identifier lookup failed.");}
+    finally{if(mounted.current)setLoading(false);}
   }
   async function submit(event:FormEvent<HTMLFormElement>){event.preventDefault();if(!loading)await lookup(value);}
   async function startCamera(){
@@ -44,6 +45,7 @@ export function IdentifierScanner({open,company,repository,onClose,onSelect}:{op
       const available=formats.filter(format=>supported.includes(format));
       if(!available.length){setCameraError("This camera API exposes no supported inventory barcode formats. Use a handheld scanner or manual entry.");return;}
       const media=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+      if(!mounted.current){media.getTracks().forEach(track=>track.stop());return;}
       stream.current=media;
       if(!video.current){media.getTracks().forEach(track=>track.stop());stream.current=null;return;}
       video.current.srcObject=media;await video.current.play();scanning.current=true;setCameraActive(true);
@@ -51,9 +53,12 @@ export function IdentifierScanner({open,company,repository,onClose,onSelect}:{op
       const scan=async()=>{
         if(!scanning.current||!video.current)return;
         try{
-          const found=await detector.detect(video.current),code=found.find(x=>x.rawValue?.trim())?.rawValue?.trim();
+          const found=await detector.detect(video.current);
+          if(!scanning.current||!mounted.current)return;
+          const code=found.find(x=>x.rawValue?.trim())?.rawValue?.trim();
           if(code){scanning.current=false;stopCamera();await lookup(code);return;}
         }catch{
+          if(!mounted.current)return;
           setCameraError("The camera could not decode this frame. Move closer or use a handheld scanner.");
           stopCamera();return;
         }
@@ -62,6 +67,7 @@ export function IdentifierScanner({open,company,repository,onClose,onSelect}:{op
       frame.current=requestAnimationFrame(()=>void scan());
     }catch(e){
       stopCamera();
+      if(!mounted.current)return;
       const message=e instanceof Error?e.message:"Camera access failed.";
       setCameraError(message.includes("NotAllowed")||message.includes("Permission")?"Camera permission was not granted. Use a handheld scanner or manual entry.":message);
     }

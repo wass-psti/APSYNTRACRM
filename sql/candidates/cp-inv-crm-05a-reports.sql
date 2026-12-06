@@ -205,6 +205,7 @@ BEGIN
     'companyCode',p_company_code,'records',matches,'truncated',n>10);
 END;
 $$;
+REVOKE ALL ON FUNCTION inventory.capture_purchase_receipt_cost_snapshot() FROM PUBLIC,anon,authenticated,service_role;
 REVOKE ALL ON FUNCTION public.inventory_identifier_lookup_v1(uuid,text,text) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.inventory_identifier_lookup_v1(uuid,text,text) TO authenticated;
 

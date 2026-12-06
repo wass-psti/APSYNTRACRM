@@ -11,7 +11,7 @@ export function IdentifierPreview({barcode,qr}:{barcode:string;qr:string}){
     if(!/^[\x20-\x7E]{1,80}$/.test(barcode.trim())){
       barcodeRef.current?.replaceChildren();setBarcodeError("Code 128 preview supports up to 80 printable ASCII characters.");return;
     }
-    setBarcodeError("");
+    setBarcodeError("");barcodeRef.current?.replaceChildren();
     void import("jsbarcode").then(module=>{
       if(!active||!barcodeRef.current)return;
       try{module.default(barcodeRef.current,barcode.trim(),{format:"CODE128",displayValue:true,height:56,margin:8,fontSize:12});}

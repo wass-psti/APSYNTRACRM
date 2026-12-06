@@ -56,7 +56,6 @@ BEGIN
   r:=public.inventory_report_v1(w,'receipts','WASS');
   ASSERT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'records') x WHERE x->'cells'->>0='QA-PURCHASE-RACE'
     AND x->'cells'->>9='2.000' AND x->'cells'->>10='10.0000' AND x->'cells'->>11='PHP');
-  ASSERT (SELECT count(*) FROM inventory.purchase_receipt_cost_snapshots WHERE order_id='52000000-0000-4000-8000-000000000001')=1;
   r:=public.inventory_identifier_lookup_v1(w,'WASS','QA-BARCODE-05A');
   ASSERT jsonb_array_length(r->'records')=1 AND r->'records'->0->>'sku'='QA-NATIVE-001' AND NOT (r->>'truncated')::boolean;
   r:=public.inventory_identifier_lookup_v1(w,'PSTI','QA-BARCODE-05A');
@@ -72,6 +71,9 @@ RESET ROLE;
 DO $$
 BEGIN
   ASSERT NOT has_function_privilege('anon','public.inventory_report_v1(uuid,text,text,date,date,text,integer)','EXECUTE');
+  ASSERT NOT has_function_privilege('anon','public.inventory_identifier_lookup_v1(uuid,text,text)','EXECUTE');
+  ASSERT (SELECT count(*) FROM inventory.purchase_receipt_cost_snapshots WHERE order_id='52000000-0000-4000-8000-000000000001')=1;
+  ASSERT NOT has_table_privilege('authenticated','inventory.purchase_receipt_cost_snapshots','SELECT');
   ASSERT NOT EXISTS(SELECT 1 FROM inventory.stock_balances b WHERE b.on_hand<>coalesce((SELECT sum(m.delta)
     FROM inventory.stock_movements m WHERE m.workspace_id=b.workspace_id AND m.company_code=b.company_code AND m.item_id=b.item_id AND m.location_id=b.location_id),0));
 END $$;
