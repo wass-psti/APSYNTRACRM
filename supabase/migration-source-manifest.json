@@ -2870,6 +2870,13 @@
       "file": "20261206120037_cp_inv_crm_04a_purchasing.sql",
       "bytes": 35313,
       "sha256": "024c60c292be38aef9c7728716e0996cd6675363dfdc33d3c46f7b60d2e5258c"
+    },
+    {
+      "version": "20261206154412",
+      "name": "cp_inv_crm_05a_native_reporting_stocktake",
+      "file": "20261206154412_cp_inv_crm_05a_native_reporting_stocktake.sql",
+      "bytes": 33507,
+      "sha256": "0138f2f7e8f392025c2d1344091f7ac7fd326b8984874943e3120a97a7aa8a04"
     }
   ],
   "applied_only": [
