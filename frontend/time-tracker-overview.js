@@ -165,8 +165,8 @@ export function timeTrackerOverviewCsv(rows=[]){
    r.clockOut?formatTimeTrackerDateTime(r.clockOut):'',r.status,r.lateMinutes,hours(r.creditedMs)])
  ].map(row=>row.map(csvValue).join(',')).join('\r\n')+'\r\n';
 }
-export const toMin=ms=>{
- const x=Math.max(0,Math.floor(ms/60000));
+export const toMin=minutes=>{
+ const x=Math.max(0,Math.floor(Number(minutes)||0));
  return (x>=60?Math.floor(x/60)+'h ':'')+(x%60)+'m';
 };
 export const locationLabel=v=>({
