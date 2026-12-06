@@ -1,6 +1,6 @@
 # CP-CRM-FE-MOD-01D — TimeTracker Overview-first React Componentization
 
-**Status: IMPLEMENTED-UNVERIFIED — pending CI, Worker browser acceptance, merge, and hosted verification**
+**Status: IMPLEMENTED-UNVERIFIED — pending CI, Chromium browser acceptance, merge, and hosted verification**
 
 ## Objective
 
@@ -76,7 +76,7 @@ The existing app controller continues to own filtering, refresh, CSV export, and
 - Vite production bundle build and bundle-content assertions.
 - React server-rendered component tests for semantic markup, retained action identifiers, and escaping.
 - Native fallback and host-prop lifecycle tests.
-- Worker browser acceptance for mount, update, search filtering, live clock, delegated actions, responsive dimensions, and disposal.
+- Chromium browser acceptance for mount, update, search filtering, live clock, delegated actions, responsive dimensions, and disposal.
 - Full frontend regression test suite.
 - Production deployment and hosted asset verification after merge.
 
