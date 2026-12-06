@@ -22,7 +22,10 @@ function loadTimeTrackerReactStylesheet(container) {
   }
 
   let link = documentRef.querySelector("link[data-tt-react-styles]");
-  if (link?.dataset.ttReactStyles === "ready" && link.href === REACT_STYLESHEET_URL) {
+  if (
+    link?.dataset.ttReactStyles === "ready" &&
+    link.href === REACT_STYLESHEET_URL
+  ) {
     return Promise.resolve();
   }
   if (link?.dataset.ttReactStyles === "loading" && link.__ttReady) {
@@ -161,7 +164,10 @@ export function createTimeTrackerReactHostSync({
         try {
           entry.mounted?.dispose?.();
         } catch (cleanupError) {
-          console.error("[TimeTracker] React host cleanup failed", cleanupError);
+          console.error(
+            "[TimeTracker] React host cleanup failed",
+            cleanupError,
+          );
         }
         if (active === entry) {
           active = null;
