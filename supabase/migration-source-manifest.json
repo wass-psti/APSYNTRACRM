@@ -2863,6 +2863,13 @@
       "file": "20261206095414_cp_inv_crm_03a_transaction_engine.sql",
       "bytes": 58367,
       "sha256": "d0afc6d08b4e05a9868132ee7f4b11763082c65db8372dc659e58aa9f264b4cd"
+    },
+    {
+      "version": "20261206120037",
+      "name": "cp_inv_crm_04a_purchasing",
+      "file": "20261206120037_cp_inv_crm_04a_purchasing.sql",
+      "bytes": 35313,
+      "sha256": "024c60c292be38aef9c7728716e0996cd6675363dfdc33d3c46f7b60d2e5258c"
     }
   ],
   "applied_only": [

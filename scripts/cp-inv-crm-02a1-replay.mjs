@@ -225,10 +225,26 @@ try {
   const overviewAcceptance=sql(readFileSync('supabase/tests/inventory-03a/overview-acceptance.sql','utf8'));
   assert(overviewAcceptance.includes('CP_INV_03A_OVERVIEW_SQL_PASS'));
   report.steps.push({name:'CP-INV-CRM-03A per-item stock overview and in-transit reconciliation',status:'PASS'});
-  // CP-INV-CRM-04A unregistered purchase candidate. Preserve 03A certification.
-  sql(readFileSync('sql/candidates/cp-inv-crm-04a-purchasing.sql','utf8'));
+  // Apply only the exact registered CLI-named purchasing artifact.
+  const purchaseFile='20261206120037_cp_inv_crm_04a_purchasing.sql';
+  const purchaseVersion=purchaseFile.split('_')[0];
+  const purchaseSource=readFileSync(resolve('supabase/migrations',purchaseFile));
+  assert.deepEqual(purchaseSource,readFileSync('sql/candidates/cp-inv-crm-04a-purchasing.sql'),'Registered purchase SQL differs from certified candidate');
+  assert.equal(purchaseSource.length,35313);
+  assert.equal(sha(purchaseSource),'024c60c292be38aef9c7728716e0996cd6675363dfdc33d3c46f7b60d2e5258c');
+  assert(purchaseVersion>transactionVersion);
+  const prePurchaseLedger=sql(ledgerQuery+';');
+  assert(!prePurchaseLedger.split(',').includes(purchaseVersion),'Purchase migration already applied');
+  copyFileSync(resolve('supabase/migrations',purchaseFile),join(migrationDir,purchaseFile));
+  copyFileSync(join(migrationDir,purchaseFile),join('artifacts',purchaseFile));
+  run('npx',[...cli,'--workdir',workdir,'migration','up','--local']);
+  assert.equal(sql(ledgerQuery+';'),prePurchaseLedger+','+purchaseVersion,'Exactly one purchase migration must follow the transaction engine');
+  report.purchase_candidate={filename:purchaseFile,version:purchaseVersion,sha256:sha(purchaseSource),bytes:purchaseSource.length,registered_in_repository:true,registered_in_production:false};
+  report.steps.push({name:'CP-INV-CRM-04A exact registered purchasing migration and ledger replay',status:'PASS'});
   const purchaseCatalog=JSON.parse(sql(expanded+';'));
   const purchaseDigest=sql("select encode(sha256(convert_to(object_identities::text,'UTF8')),'hex') from ("+expanded+") as catalog;");
+  assert.equal(purchaseCatalog.object_count,6651,'Unexpected purchasing catalog size');
+  assert.equal(purchaseDigest,'e983b9c6fff281f159357dbb8eefe265172e7bfde3849aa4c6d790161a53a0ef','Registered purchasing catalog differs from certified candidate');
   const purchaseMap=identityMap(purchaseCatalog.objects);
   for(const [key,row] of transactionMap)assert.equal(purchaseMap.get(key)?.definition_md5,row.definition_md5,'Certified transaction catalog object changed: '+key);
   const purchaseAdded=[...purchaseMap].filter(([key])=>!transactionMap.has(key)).map(([,row])=>row);

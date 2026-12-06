@@ -9,6 +9,7 @@ on:
       - 'supabase/tests/inventory-03a/**'
       - 'supabase/tests/inventory-04a/**'
       - 'sql/candidates/cp-inv-crm-04a-*.sql'
+      - 'supabase/migrations/*_cp_inv_crm_04a_purchasing.sql'
       - 'sql/candidates/cp-inv-crm-03a-*.sql'
       - 'scripts/cp-inv-crm-02a1-replay.mjs'
       - 'scripts/run-stage-g-m45-migration-replay.mjs'
