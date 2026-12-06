@@ -120,7 +120,9 @@ test("the adapter can commit initial and updated React roots synchronously", () 
       commit();
     },
   });
-  const mounted = mountReactHost({}, function TestComponent() {}, { view: "clock" });
+  const mounted = mountReactHost({}, function TestComponent() {}, {
+    view: "clock",
+  });
 
   assert.equal(flushCount, 1);
   mounted.update({ view: "overview" });
