@@ -15,6 +15,7 @@ on:
       - ".prettierignore"
       - "eslint.config.js"
       - "package-lock.json"
+      - "tsconfig.json"
       - "scripts/build-supabase-auth-vendor.mjs"
       - "scripts/cp-ws-auth-continuity-browser.mjs"
       - "scripts/cp-ft-ui06-two-session.mjs"
@@ -236,6 +237,12 @@ jobs:
           node --check frontend/tests/react-host-contract.test.mjs
           npx eslint frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs
           npx prettier --check frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs
+      - name: Type-check the shared CRM React platform
+        run: npm run typecheck
+      - name: Verify shared CRM React adapter behavior
+        run: npm run test:react-platform
+      - name: Format-check the shared CRM React platform
+        run: npx prettier --check tsconfig.json frontend/react/platform/contracts.ts frontend/react/platform/crm-runtime.ts frontend/react/host/mount-react-host.d.ts frontend/react/host/mount-crm-react-host.ts frontend/tests/react-platform-context.test.mjs docs/CP-CRM-FE-MOD-01B.md
       - name: Check main HTML entry point
         run: |
           test -f index.html
