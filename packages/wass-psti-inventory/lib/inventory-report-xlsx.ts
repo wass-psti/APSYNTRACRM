@@ -33,7 +33,7 @@ export function reportXlsx(query:ReportQuery,records:ReportRow[]):Uint8Array{
   const definition=reportDefinitions[query.kind as ReportKind];
   if(records.length>10000)throw Error("Report exceeds the 10,000-row export limit.");
   if(records.some(record=>record.cells.length!==definition.columns.length))throw Error("Report row does not match the selected report definition.");
-  if(query.company!=="ALL"&&records.some(record=>record.company!==query.company))throw Error("Report rows do not match the selected company.");
+  if(query.company!=="ALL"&&records.some(record=>record.company!==query.company&&!(query.kind==="transfers"&&record.counterparty===query.company)))throw Error("Report rows do not match the selected company.");
 
   const columns=definition.columns;
   const lastColumn=columnName(columns.length-1);

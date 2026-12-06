@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {reportCsv,type ReportQuery} from "../lib/inventory-reports.ts";
+import {reportCsv,reportDefinitions,type ReportQuery,type ReportRow} from "../lib/inventory-reports.ts";
 import {reportXlsx} from "../lib/inventory-report-xlsx.ts";
 import {strFromU8,unzipSync} from "fflate";
 import {createNativeInventoryRepository,inventoryErrorMessage,normalizeCount} from "../lib/native-inventory.ts";
@@ -93,4 +93,14 @@ test("XLSX export rejects malformed rows, company mismatch and oversized reports
   assert.throws(()=>reportXlsx(query,[{...row,cells:["short"]}]),/does not match/);
   assert.throws(()=>reportXlsx(query,[{...row,company:"PSTI"}]),/selected company/);
   assert.throws(()=>reportXlsx(query,Array.from({length:10001},()=>row)),/10,000-row/);
+});
+
+test("XLSX export includes transfers when the selected company is the destination",()=>{
+  const transferQuery:ReportQuery={kind:"transfers",company:"PSTI",from:null,through:null};
+  const transferRow:ReportRow={
+    key:"transfer-1",company:"WASS",counterparty:"PSTI",
+    cells:Array.from({length:reportDefinitions.transfers.columns.length},(_,index)=>"value-"+index)
+  };
+  assert.doesNotThrow(()=>reportXlsx(transferQuery,[transferRow]));
+  assert.throws(()=>reportXlsx(transferQuery,[{...transferRow,counterparty:null}]),/selected company/);
 });
