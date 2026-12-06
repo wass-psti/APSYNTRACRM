@@ -4,10 +4,11 @@ import * as host from "../react/host/create-react-host-adapter.js";
 
 const { createReactHostAdapter } = host;
 
-function createTestHost({ onRender } = {}) {
+function createTestHost({ onRender, flushSync } = {}) {
   const calls = { container: null, element: null, unmountCount: 0 };
 
   const mountReactHost = createReactHostAdapter({
+    flushSync,
     createElement(Component, props) {
       return { Component, props };
     },
@@ -109,4 +110,21 @@ test("a mounted React root can update props without remounting and rejects updat
   mounted.dispose();
   assert.equal(mounted.update({ view: "log" }), false);
   assert.equal(calls.unmountCount, 1);
+});
+
+test("the adapter can commit initial and updated React roots synchronously", () => {
+  let flushCount = 0;
+  const { mountReactHost, calls } = createTestHost({
+    flushSync(commit) {
+      flushCount += 1;
+      commit();
+    },
+  });
+  const mounted = mountReactHost({}, function TestComponent() {}, { view: "clock" });
+
+  assert.equal(flushCount, 1);
+  mounted.update({ view: "overview" });
+  assert.equal(flushCount, 2);
+  assert.equal(calls.element.props.view, "overview");
+  mounted.dispose();
 });
