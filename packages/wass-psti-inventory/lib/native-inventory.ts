@@ -110,9 +110,9 @@ export function createNativeInventoryRepository(scope:InventoryScope) {
 export type NativeInventoryRepository=ReturnType<typeof createNativeInventoryRepository>;
 export function inventoryErrorMessage(error:unknown) {
   const e=error as {code?:string;status?:number;message?:string}|null;
-  if(e?.code==="PT409"||e?.status===409)return "This record changed in another session. Refresh before editing again.";
   if(e?.code==="23505")return "A record already uses this name, SKU or identifier. Choose a different value.";
   if(e?.code==="23503")return "A selected reference is no longer available or belongs to another company. Refresh and select it again.";
+  if(e?.code==="PT409"||e?.status===409)return "This record changed in another session. Refresh before editing again.";
   if(e?.status===401||e?.status===403||e?.code==="42501")return "Your current CRM session or workspace is unavailable. Reopen Inventory.";
   if(e?.code==="PGRST202"||e?.status===404)return "The native Inventory service is not activated. No demonstration records are used.";
   if(e?.code==="23514"||e?.code==="22023"||e?.code==="22P02")return "Check the submitted values and try again.";

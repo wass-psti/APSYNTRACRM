@@ -27,6 +27,6 @@ test("reject mismatched identity, company, and unavailable backend instead of in
 });
 test("version conflict, missing reference, and hierarchy handling",()=>{
  assert.match(inventoryErrorMessage({code:"PT409"}),/another session/);
- assert.match(inventoryErrorMessage({code:"23505"}),/already uses/);
+ assert.match(inventoryErrorMessage({code:"23505",status:409}),/already uses/);
  assert.equal(referencePath([{id:refId,workspace_id:workspaceId,name:"Warehouse",version:1},{id:itemId,workspace_id:workspaceId,name:"Bin",parent_id:refId,version:1}],itemId),"Warehouse / Bin");
 });
