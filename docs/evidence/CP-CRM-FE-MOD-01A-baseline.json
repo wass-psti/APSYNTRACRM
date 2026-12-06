@@ -1,0 +1,87 @@
+{
+  "checkpoint": "CP-CRM-FE-MOD-01A",
+  "baseline": {
+    "repository": "wass-psti/APSYNTRACRM",
+    "branch": "main",
+    "public": true,
+    "commit": "eb1c42e7998abd4b2c77fe3f60e418fa00edc14c",
+    "observedAt": "2026-12-06T04:38:15Z"
+  },
+  "inventory": {
+    "gitTreeEntries": 4294,
+    "frontendFiles": 1494,
+    "frontendJavaScriptFiles": 1143,
+    "frontendCssFiles": 141,
+    "frontendTypeScriptAndDeclarationFiles": 87,
+    "frontendRootTestFiles": 674,
+    "frontendApplicationDirectories": 10,
+    "boardModules": 12,
+    "auxiliaryApplicationsIncludingDda": 6,
+    "registeredWorkManagementApplications": 18,
+    "orderedCssSources": 90,
+    "softMinimalistTokenDefinitions": 39,
+    "mainAppSourceCharacters": 996406
+  },
+  "toolchains": {
+    "rootNodeEngine": ">=22.12.0",
+    "rootReact": "19.3.1",
+    "rootReactDom": "19.3.1",
+    "rootVite": "8.3.8",
+    "intracomReact": "19.3.1",
+    "inventoryNext": "16.5.0",
+    "inventoryReact": "19.3.1",
+    "inventoryTypeScript": "5.9.3",
+    "paseoReactResolved": "19.3.1",
+    "paseoViteResolved": "7.3.8",
+    "paseoTypeScript": "5.9.3",
+    "materialSourcingReact": "18.3.1",
+    "materialSourcingVite": "6.4.6",
+    "materialSourcingTypeScript": "5.8.3",
+    "hulySupabaseTypeScript": "5.8.3"
+  },
+  "ciEvidence": {
+    "latestBaselineFrontendRun": {
+      "runId": 47609189092,
+      "conclusion": "success",
+      "commit": "eb1c42e7998abd4b2c77fe3f60e418fa00edc14c",
+      "frontendJob": "success",
+      "productionCloudflareDeployment": "success",
+      "hostedAssetVerification": "success",
+      "intracomProductionRuntimeVerification": "success"
+    },
+    "latestBaselinePerformanceRun": {
+      "runId": 47609189249,
+      "conclusion": "failure",
+      "commit": "eb1c42e7998abd4b2c77fe3f60e418fa00edc14c",
+      "failedJob": "fueltrans",
+      "failedStep": "Real signed disposable FuelTrans benchmark",
+      "failureRootCause": "Not established from the accessible run summary; pending attribution"
+    }
+  },
+  "performanceEvidence": {
+    "historicalSignedRouteObservationDate": "2026-11-27",
+    "routeHashesExercised": 16,
+    "distinctScreenRootsLoaded": 15,
+    "pageErrors": 0,
+    "unhandledRejections": 0,
+    "longTaskCount": 1,
+    "maximumObservedLongTaskMs": 118,
+    "statisticalP95": false,
+    "fullPlatformSignedPerformanceCertification": "pending"
+  },
+  "implementation": {
+    "newSharedHost": "frontend/react/host/mount-react-host.js",
+    "newHostTests": "frontend/tests/react-host-contract.test.mjs",
+    "integratedPilot": "frontend/apps/Intracom/ui/mount.js",
+    "authenticationChanged": false,
+    "dataContractsChanged": false,
+    "databaseChanged": false,
+    "workspaceOwnershipChanged": false,
+    "productionWorkerConfigurationChanged": false,
+    "newRuntimeDependencies": [],
+    "modelTrainingCodeAdded": false,
+    "gradientDescentAdded": false,
+    "backpropagationAdded": false,
+    "modelParameterUpdatePathAdded": false
+  }
+}
