@@ -89,6 +89,7 @@ test("React Overview exposes component and interaction contracts", () => {
     "DepartmentBreakdown",
     "EmployeeWhereabouts",
     "AttendanceRecords",
+    "Today’s attendance records",
     "tt-overview-command",
     "tt-overview-search",
     "tt-overview-location",
