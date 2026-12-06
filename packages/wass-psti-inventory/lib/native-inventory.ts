@@ -440,6 +440,7 @@ export type NativeInventoryRepository=ReturnType<typeof createNativeInventoryRep
 export function inventoryErrorMessage(error:unknown) {
   const e=error as {code?:string;status?:number;message?:string}|null;
   if((e?.code==="PT409"||e?.status===409)&&e.message==="Receipt exceeds outstanding purchase quantity")return "Received quantity exceeds the outstanding purchase quantity.";
+  if(e?.code==="23505"&&e.message?.includes("inventory_purchase_receipt_ref"))return "This delivery reference has already been received for this purchase. Check its receipt history.";
   if(e?.code==="23505")return "A record already uses this name, SKU or identifier. Choose a different value.";
   if(e?.code==="23503")return "A selected reference is no longer available or belongs to another company. Refresh and select it again.";
   if((e?.code==="PT409"||e?.status===409)&&["Insufficient available stock","Insufficient available or reserved stock"].includes(e.message??""))

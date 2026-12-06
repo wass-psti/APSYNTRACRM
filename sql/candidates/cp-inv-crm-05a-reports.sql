@@ -7,7 +7,7 @@ CREATE FUNCTION public.inventory_report_v1(
 DECLARE a uuid; rows jsonb; n integer; cursor_key text; start_at timestamptz; end_at timestamptz;
 BEGIN
   a:=inventory.require_workspace(p_workspace_id);
-  IF p_kind IS NULL OR p_kind NOT IN ('stock','movements','purchases','transfers','requisitions','historical','activity','categories','replenishment')
+  IF p_kind IS NULL OR p_kind NOT IN ('stock','movements','purchases','receipts','transfers','requisitions','historical','activity','categories','replenishment')
     OR (p_company_code IS NOT NULL AND p_company_code NOT IN ('WASS','PSTI'))
     OR p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 OR length(coalesce(p_after,''))>160
     OR (p_from IS NOT NULL AND (p_through IS NULL OR p_from>p_through))
@@ -55,22 +55,36 @@ BEGIN
     WHERE p_kind='purchases' AND o.workspace_id=p_workspace_id
 
     UNION ALL
+    SELECT r.command_id::text||':'||lpad(l.line_number::text,2,'0'),o.company_code,NULL::text,
+      jsonb_build_array(o.order_number,r.delivery_reference,to_char(r.received_at AT TIME ZONE 'Asia/Manila','YYYY-MM-DD HH24:MI:SS.US'),
+        o.company_code,o.supplier_name,i.sku,i.name,loc.name,u.name,rl.quantity::text,l.unit_price::text,o.currency)
+    FROM inventory.purchase_receipts r JOIN inventory.purchase_orders o ON o.workspace_id=r.workspace_id AND o.id=r.order_id
+    JOIN inventory.purchase_receipt_lines rl ON rl.workspace_id=r.workspace_id AND rl.order_id=r.order_id AND rl.command_id=r.command_id
+    JOIN inventory.purchase_lines l ON l.workspace_id=rl.workspace_id AND l.order_id=rl.order_id AND l.id=rl.line_id
+    JOIN inventory.items i ON i.workspace_id=l.workspace_id AND i.id=l.item_id AND i.company_code=l.company_code
+    JOIN inventory.locations loc ON loc.workspace_id=l.workspace_id AND loc.id=l.location_id AND loc.company_code=l.company_code
+    JOIN inventory.units u ON u.workspace_id=l.workspace_id AND u.id=l.unit_id
+    WHERE p_kind='receipts' AND r.workspace_id=p_workspace_id
+
+    UNION ALL
     SELECT t.id::text,t.source_company,t.destination_company,
-      jsonb_build_array(coalesce(bl.batch_id,t.id)::text,t.id::text,t.source_company,t.destination_company,si.sku,di.sku,sl.name,dl.name,t.status,
+      jsonb_build_array(coalesce(bl.batch_id,t.id)::text,t.id::text,t.source_company,t.destination_company,si.sku,di.sku,sl.name,dl.name,t.status,u.name,
         t.quantity::text,t.received::text,(CASE WHEN t.status IN ('in_transit','partially_received') THEN t.quantity-t.received ELSE 0 END)::numeric(18,3)::text)
     FROM inventory.transfers t JOIN inventory.items si ON si.workspace_id=t.workspace_id AND si.id=t.source_item AND si.company_code=t.source_company
     JOIN inventory.items di ON di.workspace_id=t.workspace_id AND di.id=t.destination_item AND di.company_code=t.destination_company
     JOIN inventory.locations sl ON sl.workspace_id=t.workspace_id AND sl.id=t.source_location AND sl.company_code=t.source_company
     JOIN inventory.locations dl ON dl.workspace_id=t.workspace_id AND dl.id=t.destination_location AND dl.company_code=t.destination_company
+    JOIN inventory.units u ON u.workspace_id=si.workspace_id AND u.id=si.unit_id
     LEFT JOIN inventory.document_batch_lines bl ON bl.workspace_id=t.workspace_id AND bl.transfer_id=t.id
     WHERE p_kind='transfers' AND t.workspace_id=p_workspace_id
 
     UNION ALL
     SELECT r.id::text,r.company_code,NULL::text,
-      jsonb_build_array(coalesce(bl.batch_id,r.id)::text,r.id::text,r.company_code,i.sku,loc.name,r.department,r.status,
+      jsonb_build_array(coalesce(bl.batch_id,r.id)::text,r.id::text,r.company_code,i.sku,loc.name,r.department,r.status,u.name,
         r.quantity::text,r.issued::text,r.returned::text,(r.issued-r.returned)::text)
     FROM inventory.requisitions r JOIN inventory.items i ON i.workspace_id=r.workspace_id AND i.id=r.item_id AND i.company_code=r.company_code
     JOIN inventory.locations loc ON loc.workspace_id=r.workspace_id AND loc.id=r.location_id AND loc.company_code=r.company_code
+    JOIN inventory.units u ON u.workspace_id=i.workspace_id AND u.id=i.unit_id
     LEFT JOIN inventory.document_batch_lines bl ON bl.workspace_id=r.workspace_id AND bl.requisition_id=r.id
     WHERE p_kind='requisitions' AND r.workspace_id=p_workspace_id
 

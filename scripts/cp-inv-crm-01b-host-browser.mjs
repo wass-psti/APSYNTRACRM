@@ -40,6 +40,21 @@ try {
       const name=path.split('/').at(-1),a=options.body;
       calls.push({name,args:a,kind:options.requestKind,retry:options.retryUnauthorized});
       if(a.p_workspace_id!==w)throw Error('wrong workspace');
+      if(name==='inventory_report_v1'){
+        if(!state.reports)throw fail('PGRST202',404);
+        const kind=a.p_kind,company=a.p_company_code;
+        const stock=state.items.filter(i=>!i.archived_at&&(!company||i.company_code===company)).map(i=>({
+          key:i.id,company:i.company_code,counterparty:null,cells:[i.sku,i.name,i.company_code,'Fixture room','pcs','2.125','0.000','2.125']}));
+        const movements=state.movements.filter(m=>!company||m.company_code===company).map(m=>({
+          key:String(m.id).padStart(20,'0'),company:m.company_code,counterparty:null,cells:[String(m.id),'2026-12-06 08:00:00.000000',m.company_code,
+            state.items.find(i=>i.id===m.item_id)?.sku??'Unknown',state.items.find(i=>i.id===m.item_id)?.name??'Unknown','Fixture room','pcs',
+            m.kind,m.delta,m.before_quantity,m.after_quantity,m.reason,m.reference??'']}));
+        const rows=(kind==='stock'?stock:kind==='movements'?movements:[]).sort((x,y)=>x.key.localeCompare(y.key)).filter(x=>!a.p_after||x.key>a.p_after);
+        // Deliberately short pages exercise the full keyset export path.
+        const records=rows.slice(0,1);
+        return structuredClone({...envelope,contract:'inventory-report-v1',kind,companyCode:company,from:a.p_from,through:a.p_through,
+          records,nextCursor:rows.length>1?records[0].key:null});
+      }
       if(name==='inventory_item_labels_v1'){
         const records=state.items.filter(i=>a.p_item_ids.includes(i.id)).map(({id,company_code,sku,name})=>({id,company_code,sku,name}));
         return structuredClone({...envelope,contract:'inventory-item-labels-v1',records});
@@ -466,11 +481,25 @@ try {
   const purchaseCalls=await page.evaluate(()=>window.inventoryHarness.calls.filter(c=>c.name==='inventory_purchase_command_v1'&&c.args.p_record.delivery_reference==='QA-DELIVERY-01'));
   assert.equal(purchaseCalls.length,2);assert.equal(purchaseCalls[0].args.p_command_id,purchaseCalls[1].args.p_command_id);
   await go('Dashboard');
+  await go('Reports');await go('Run report');await page.getByRole('alert').getByText(/not activated/).waitFor();
+  await page.evaluate(()=>{window.inventoryHarness.state.reports=true;});
+  await go('Run report');await page.getByRole('heading',{name:'Stock on hand',exact:true}).waitFor();
+  await page.getByRole('cell',{name:'2.125',exact:true}).first().waitFor();
+  await page.getByLabel('Report type',{exact:true}).selectOption('movements');
+  await go('Run report');await page.getByRole('heading',{name:'Stock movement ledger',exact:true}).waitFor();
+  await go('Load more report rows');
+  await page.getByText('2 loaded rows',{exact:false}).waitFor();
+  const downloadPromise=page.waitForEvent('download');
+  await go('Export report CSV');const download=await downloadPromise;
+  assert.equal(download.suggestedFilename(),'inventory-movements-all.csv');
+  const csv=await readFile(await download.path(),'utf8');
+  assert(csv.includes('Purchase receipt')&&csv.includes('Movement'));
+  await go('Dashboard');
   await page.evaluate(()=>{window.inventoryHarness.state.unavailable=true;});
   await go('Refresh');await page.getByRole('alert').getByText(/not activated/).waitFor();
   const calls=await page.evaluate(()=>window.inventoryHarness.calls);
   assert.ok(calls.some(x=>x.name==='inventory_snapshot_v1'&&x.kind==='read'));
-  const readNames=['inventory_snapshot_v1','inventory_metrics_v1','inventory_stock_detail_v1','inventory_documents_v1','inventory_batches_v1','inventory_stock_overview_v1','inventory_item_labels_v1','inventory_purchases_v1','inventory_purchase_sources_v1','inventory_purchase_history_v1','inventory_purchase_metrics_v1','inventory_purchase_context_v1'];
+  const readNames=['inventory_snapshot_v1','inventory_metrics_v1','inventory_stock_detail_v1','inventory_documents_v1','inventory_batches_v1','inventory_stock_overview_v1','inventory_item_labels_v1','inventory_purchases_v1','inventory_purchase_sources_v1','inventory_purchase_history_v1','inventory_purchase_metrics_v1','inventory_purchase_context_v1','inventory_report_v1'];
   assert.ok(calls.filter(x=>readNames.includes(x.name)).every(x=>x.kind==='read'));
   assert.ok(calls.filter(x=>!readNames.includes(x.name)).every(x=>x.kind==='mutation'&&x.retry===false));
   assert.deepEqual(errors,[]);

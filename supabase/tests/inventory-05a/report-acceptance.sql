@@ -7,7 +7,7 @@ DO $$
 DECLARE w uuid:='00000000-0000-4000-8000-000000000001'; r jsonb; next_page jsonb; k text;
   d date:=(now() AT TIME ZONE 'Asia/Manila')::date; row_count integer;
 BEGIN
-  FOREACH k IN ARRAY ARRAY['stock','purchases','transfers','requisitions','categories','replenishment'] LOOP
+  FOREACH k IN ARRAY ARRAY['stock','purchases','receipts','transfers','requisitions','categories','replenishment'] LOOP
     r:=public.inventory_report_v1(w,k,NULL,NULL,NULL,NULL,1);
     ASSERT r->>'kind'=k AND jsonb_array_length(r->'records')<=1;
     IF r->>'nextCursor' IS NOT NULL THEN
@@ -20,6 +20,9 @@ BEGIN
     AND x->'cells'->>11='2.000' AND x->'cells'->>12='0.000');
   ASSERT NOT EXISTS(SELECT 1 FROM jsonb_array_elements(public.inventory_report_v1(w,'purchases','PSTI')->'records') x
     WHERE x->>'company'<>'PSTI');
+  r:=public.inventory_report_v1(w,'receipts','WASS');
+  ASSERT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'records') x WHERE x->'cells'->>0='QA-PURCHASE-RACE'
+    AND x->'cells'->>9='2.000' AND x->'cells'->>10='10.0000' AND x->'cells'->>11='PHP');
   r:=public.inventory_report_v1(w,'movements','WASS',d,d);
   ASSERT jsonb_array_length(r->'records')>0;
   r:=public.inventory_report_v1(w,'historical','WASS',NULL,d);

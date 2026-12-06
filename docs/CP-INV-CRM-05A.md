@@ -22,3 +22,6 @@ Recommend perpetual weighted average at company + item + base unit, location-ind
 ## Acceptance
 
 M1 initial source/production gap findings documented; remaining actual scanner/media/stocktake behavior verification and original requirements traceability required. M7 first operational report candidate; SQL and frontend regressions pending. No other milestone claimed complete solely by code changes. No production migration or QA data authorized for this phase yet.
+
+## Report traceability extension
+Add individual delivery receipt line history and explicit transfer/requisition UOM labels (current source item unit; historical movement unit remains pinned in the ledger). Correct exact duplicate delivery unique-index error in addition to over-receipt. Extend packaged browser fixture to prove unavailable-service behavior, report selection, bounded pagination and full CSV download. Await terminal regression.
