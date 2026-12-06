@@ -270,7 +270,9 @@ try {
         filters,
       });
       const updatedEmployeeCount =
-        container.querySelector(".tt-overview-metric strong")?.textContent || "";
+        container
+          .querySelector(".tt-overview-metric strong")
+          ?.textContent || "";
       const rootCount = container.querySelectorAll(
         "[data-tt-react-root]",
       ).length;
