@@ -122,6 +122,7 @@ test("stale asynchronous mounts cannot replace a newer route", async () => {
   });
 
   const pending = sync({ container, auth, api, userId, workspaceId, html: "Clock" });
+  await Promise.resolve();
   await sync({ container: null });
   resolveHost({
     mountTimeTrackerReactHost() {
@@ -154,4 +155,32 @@ test("the React bridge introduces no database migrations or alternate clients", 
   assert.doesNotMatch(host + mount + component, /fetch\s*\(|\.rpc\s*\(/);
   assert.match(mount, /createCrmRuntime/);
   assert.match(component, /CrmRuntimeProvider/);
+});
+
+test("a failed React bundle load falls back to the existing native TimeTracker view", async () => {
+  const container = { innerHTML: "" };
+  const html = '<section data-tt-application-root>Native attendance view</section>';
+  const sync = createTimeTrackerReactHostSync({
+    loadStylesheet: async () => {},
+    loadHost: async () => {
+      throw new Error("bundle unavailable");
+    },
+  });
+
+  const previousError = console.error;
+  console.error = () => {};
+  try {
+    const result = await sync({
+      container,
+      auth: { isSignedIn: true, userId },
+      api: {},
+      userId,
+      workspaceId,
+      html,
+    });
+    assert.equal(result, false);
+    assert.equal(container.innerHTML, html);
+  } finally {
+    console.error = previousError;
+  }
 });
