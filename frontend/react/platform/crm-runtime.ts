@@ -33,11 +33,7 @@ export function CrmRuntimeProvider({
   runtime,
   children,
 }: CrmRuntimeProviderProps) {
-  return createElement(
-    CrmRuntimeContext.Provider,
-    { value: runtime },
-    children,
-  );
+  return createElement(CrmRuntimeContext.Provider, { value: runtime }, children);
 }
 
 /**
@@ -54,9 +50,7 @@ export function useOptionalCrmRuntime(): CrmRuntime | null {
 export function useCrmRuntime(): CrmRuntime {
   const runtime = useOptionalCrmRuntime();
   if (runtime === null) {
-    throw new Error(
-      "useCrmRuntime must be used inside a CrmRuntimeProvider.",
-    );
+    throw new Error("useCrmRuntime must be used inside a CrmRuntimeProvider.");
   }
   return runtime;
 }

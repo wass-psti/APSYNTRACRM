@@ -69,7 +69,9 @@ function RuntimeProbe({ label = "", onReady }) {
   );
 }
 
-test("runtime creation preserves the existing service and workspace references", () => {
+test(
+  "runtime creation preserves the existing service and workspace references",
+  () => {
   const setup = makeRuntime();
 
   assert.strictEqual(setup.runtime.auth, setup.auth);
@@ -78,9 +80,12 @@ test("runtime creation preserves the existing service and workspace references",
   assert.equal(setup.runtime.workspace.workspaceId, "workspace-one");
   assert.equal(setup.getApiCalls(), 0);
   assert.equal(setup.getAuthCalls(), 0);
-});
+  },
+);
 
-test("the provider exposes the shared AuthClient, DomainApi, and workspace hooks", () => {
+test(
+  "the provider exposes the shared AuthClient, DomainApi, and workspace hooks",
+  () => {
   const setup = makeRuntime();
   const markup = renderToStaticMarkup(
     createElement(
@@ -96,9 +101,12 @@ test("the provider exposes the shared AuthClient, DomainApi, and workspace hooks
   assert.match(markup, /crm\|employee-one\|workspace-one/);
   assert.equal(setup.getApiCalls(), 0);
   assert.equal(setup.getAuthCalls(), 0);
-});
+  },
+);
 
-test("a subsequent provider render supplies the updated workspace snapshot", () => {
+test(
+  "a subsequent provider render supplies the updated workspace snapshot",
+  () => {
   const first = makeRuntime("workspace-one");
   const second = makeRuntime("workspace-two");
   const render = (runtime) =>
@@ -112,7 +120,8 @@ test("a subsequent provider render supplies the updated workspace snapshot", () 
 
   assert.match(render(first.runtime), /workspace-one/);
   assert.match(render(second.runtime), /workspace-two/);
-});
+  },
+);
 
 test("optional runtime access returns null outside the CRM host", () => {
   function OptionalProbe() {
@@ -141,7 +150,9 @@ test("required runtime access reports a missing provider clearly", () => {
   );
 });
 
-test("the CRM host adapter delegates lifecycle and wraps the component with the runtime", async () => {
+test(
+  "the CRM host adapter delegates lifecycle and wraps the component with the runtime",
+  async () => {
   const setup = makeRuntime();
   const container = {};
   const mountResult = {
@@ -181,4 +192,5 @@ test("the CRM host adapter delegates lifecycle and wraps the component with the 
   assert.equal(await mounted.ready, true);
   assert.equal(setup.getApiCalls(), 0);
   assert.equal(setup.getAuthCalls(), 0);
-});
+  },
+);
