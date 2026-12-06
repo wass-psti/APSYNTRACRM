@@ -33,13 +33,14 @@ on:
       - "scripts/build-intracom-react-host.mjs"
       - "scripts/build-timetracker-react-host.mjs"
       - "scripts/cp-crm-fe-mod-01c-worker-browser.mjs"
-      - "scripts/cp-crm-fe-mod-01d-worker-browser.mjs"
+      - "scripts/cp-crm-fe-mod-01d-browser.mjs"
       - "scripts/cp-intracom-ui-01-browser.mjs"
       - "scripts/cp-intracom-ui-02a-worker-browser.mjs"
       - "scripts/cp-intracom-ui-03a-worker-browser.mjs"
       - "scripts/cp-intracom-ui-04a-worker-browser.mjs"
       - "scripts/cp-ic-crm-01-browser.mjs"
       - "docs/CP-CRM-FE-MOD-01B.md"
+      - "docs/CP-CRM-FE-MOD-01D.md"
       - "docs/CP-INTRACOM-UI-03A.md"
       - "docs/CP-INTRACOM-UI-04A.md"
       - "docs/CP-INTRACOM-UI-02A.md"
@@ -178,7 +179,7 @@ jobs:
           node --check scripts/build-intracom-react-host.mjs
           node --check scripts/build-timetracker-react-host.mjs
           node --check scripts/cp-crm-fe-mod-01c-worker-browser.mjs
-          node --check scripts/cp-crm-fe-mod-01d-worker-browser.mjs
+          node --check scripts/cp-crm-fe-mod-01d-browser.mjs
           node --check frontend/time-tracker-react-host.js
           node --check frontend/apps/TimeTracker/ui/TimeTrackerApp.js
           node --check frontend/apps/TimeTracker/ui/TimeTrackerOverview.js
@@ -216,7 +217,7 @@ jobs:
           CHROME_BIN="$BROWSER" node scripts/cp-intracom-ui-03a-worker-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp-intracom-ui-04a-worker-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01c-worker-browser.mjs "$base"
-          CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01d-worker-browser.mjs "$base"
+          CHROMIUM_PATH="$BROWSER" node scripts/cp-crm-fe-mod-01d-browser.mjs
           CHROME_BIN="$BROWSER" node scripts/verify-cloudflare-responsive-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp02-workspace-application-routing-browser.mjs
           CHROME_BIN="$BROWSER" node scripts/cp-crm-dropdown-02a-browser.mjs
@@ -255,8 +256,8 @@ jobs:
           node --check frontend/apps/TimeTracker/ui/TimeTrackerOverview.js
           node --check frontend/apps/TimeTracker/ui/mount.js
           node --check frontend/tests/time-tracker-react-overview.test.mjs
-          npx eslint frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs frontend/time-tracker-react-host.js frontend/apps/TimeTracker/ui/TimeTrackerApp.js frontend/apps/TimeTracker/ui/TimeTrackerOverview.js frontend/apps/TimeTracker/ui/mount.js frontend/tests/time-tracker-react-overview.test.mjs
-          npx prettier --check frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs frontend/time-tracker-react-host.js frontend/apps/TimeTracker/ui/TimeTrackerApp.js frontend/apps/TimeTracker/ui/TimeTrackerOverview.js frontend/apps/TimeTracker/ui/mount.js frontend/apps/TimeTracker/ui/styles.css scripts/build-timetracker-react-host.mjs frontend/tests/time-tracker-react-host.test.mjs frontend/tests/time-tracker-react-overview.test.mjs scripts/cp-crm-fe-mod-01d-worker-browser.mjs
+          npx eslint frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs frontend/time-tracker-react-host.js frontend/apps/TimeTracker/ui/TimeTrackerApp.js frontend/apps/TimeTracker/ui/TimeTrackerOverview.js frontend/apps/TimeTracker/ui/mount.js frontend/tests/time-tracker-react-overview.test.mjs scripts/cp-crm-fe-mod-01d-browser.mjs
+          npx prettier --check frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs frontend/time-tracker-react-host.js frontend/apps/TimeTracker/ui/TimeTrackerApp.js frontend/apps/TimeTracker/ui/TimeTrackerOverview.js frontend/apps/TimeTracker/ui/mount.js frontend/apps/TimeTracker/ui/styles.css scripts/build-timetracker-react-host.mjs frontend/tests/time-tracker-react-host.test.mjs frontend/tests/time-tracker-react-overview.test.mjs scripts/cp-crm-fe-mod-01d-browser.mjs
       - name: Type-check the shared CRM React platform
         run: npm run typecheck
       - name: Verify shared CRM React adapter behavior
