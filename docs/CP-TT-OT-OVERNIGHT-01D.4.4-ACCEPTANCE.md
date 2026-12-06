@@ -60,6 +60,23 @@ The signed disposable Chromium flow now verifies:
 
 The existing cumulative SQL fixture remains the authoritative evidence for completed attendance credit, request-specific reversal, manual override preservation, and the actual cumulative worker. It proves 815 cumulative approved minutes on one completed record and worker closure at the 482-minute cutoff in an isolated rollback-only evaluation-clock fixture.
 
+## Additional production policy blocker discovered during worker verification
+
+The latest explicit user-approved auto-clockout policy remains a nine-hour threshold followed by a 30-minute grace period. An approved overtime request decided before or within that grace period may extend the session; a request decided after grace must not extend it. Pending, rejected and withdrawn requests do not bypass the deadline.
+
+Read-only production function inspection found two incompatible behaviors:
+
+1. `private.tt_process_auto_clockouts()` currently assigns `v_grace_deadline := v_threshold` and `v_cutoff := v_threshold`. The deployed `20261124193000_cp_tt_default_server_auto_clockout_9h` migration explicitly states that grace is zero. This conflicts with the latest approved 30-minute policy.
+2. `private.tt_duration_ot_worker_minutes(...)` selects every Approved `duration-v1` / `manual-duration-v1` request with `submitted_at <= decided_at`. It does not filter `decided_at` against the grace deadline. A duration request approved after grace can therefore be included in the cumulative cutoff.
+
+The original `20261119204157_cp_tt_auto_clockout_01_grace_overtime_boundary` migration implements the 30-minute deadline and checks the legacy range decision time against that deadline. The later cumulative helper did not carry that eligibility check forward.
+
+The production snapshot showed two active sessions, both still MONITORING, and neither had a matching approved duration request decided more than 30 minutes after its threshold. This is a read-only observation, not proof that the policy defect is harmless; the worker implementation remains capable of misprocessing a future late approval.
+
+The signed disposable SQL acceptance has been corrected to distinguish approval within grace (`threshold + 1 minute`) from approval after grace (`threshold + 31 minutes`), to expect no-OT clock-out at `threshold + 30 minutes`, and to collect all worker-case failures before reporting them. The current deployed implementation cannot satisfy those approved policy assertions.
+
+**Release status:** 01D.4.4 cannot be closed or merged as a passing acceptance. No production migration or attendance/request/audit mutation was made. A follow-up additive migration is required to restore the approved grace deadline and apply the same decision-time eligibility filter to cumulative duration OT. That migration is outside the approved 01D.4.4 no-new-migration boundary and requires explicit approval.
+
 ## Acceptance boundary
 
 - This checkpoint changes acceptance/test code and documentation only; no production migration or production attendance/request/audit mutation is part of it.
