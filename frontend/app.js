@@ -6,7 +6,7 @@ import {captureRecoveryFields} from './tradelink/draft-recovery-state.js';
 import {syncFuelTrans} from './fueltrans-lazy.js';
 import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-02a3';
 import {syncIntracom} from './intracom-host.js?v=cp-intracom-ui-04a-20261204';
-import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-crm-fe-mod-01c-20261207';
+import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-crm-fe-mod-01d-20261207';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP} from './intracom-route.js';
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01';
 import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-02a2';
@@ -1724,12 +1724,19 @@ function shell(body){
   timeTrackerReactAppliedMarkup:timeTrackerReactMarkup;
  const timeTrackerReactFresh=!preserveTimeTrackerReact||
   timeTrackerReactAppliedMarkup!==timeTrackerReactHtml;
+ const timeTrackerReactOverview=state.ttView==='overview'&&state.ttStandalone!==true&&
+  !timeTrackerOjtScope()&&state.ttAttendance?.status==='VERIFIED_READ'?
+  state.ttAttendance.overview||null:null;
  if(shellElement&&!timeTrackerReactContainer)
   syncTimeTrackerSidebar(shellElement,{enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',fresh:!preserveLeave});
  void syncTimeTrackerReact({
   container:timeTrackerReactContainer,
   auth,api:db,userId:state.context?.user_id,workspaceId:state.context?.workspace_id,
-  html:timeTrackerReactHtml
+  html:timeTrackerReactHtml,
+  overview:timeTrackerReactOverview,
+  access:timeTrackerReactOverview?state.ttAttendance.access:null,
+  now:new Date(),
+  filters:state.ttOverviewFilters
  }).then(()=>{
   if(timeTrackerReactContainer?.isConnected&&shellElement?.isConnected&&
      state.view==='board'&&state.tab==='attendance'&&
@@ -2559,7 +2566,7 @@ function renderTimeTrackerApplication(){
   geoMessage:state.ttGeoMessage,clockStage:state.ttClockStage,
   clockCorrectionNotice:state.ttClockCorrectionNotice,
   error:state.ttError,success:state.ttSuccess,period:state.ttReportPeriod,
-  view:state.ttView,employeesSearch:state.ttEmployeesSearch,employeesTab:state.ttEmployeesTab,employeesDepartment:state.ttEmployeesDepartment,overviewFilters:state.ttOverviewFilters,logFilters:state.ttLogFilters,
+  view:state.ttView,reactOverview:state.ttStandalone!==true&&!timeTrackerOjtScope(),employeesSearch:state.ttEmployeesSearch,employeesTab:state.ttEmployeesTab,employeesDepartment:state.ttEmployeesDepartment,overviewFilters:state.ttOverviewFilters,logFilters:state.ttLogFilters,
   reportFilters:state.ttReportFilters,calendarMonth:state.ttCalendarMonth,
   calendarSelectedDay:state.ttCalendarSelectedDay,otFilters:state.ttOtFilters,
   otModalOpen:state.ttOtModalOpen,otDraft:state.ttOtDraft,
