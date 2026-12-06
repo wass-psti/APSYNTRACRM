@@ -53,7 +53,7 @@ test("TimeTracker host reuses signed CRM runtime inputs", async () => {
     api: fixture.api,
     userId,
     workspaceId,
-    html: '<section data-tt-application-root>Attendance</section>',
+    html: "<section data-tt-application-root>Attendance</section>",
   });
 
   assert.equal(ready, true);
@@ -174,10 +174,7 @@ test("the bridge adds no migrations or alternate clients", () => {
     host + mount + component,
     /createClient\s*\(|supabase\.createClient/,
   );
-  assert.doesNotMatch(
-    host + mount + component,
-    /fetch\s*\(|\.rpc\s*\(/,
-  );
+  assert.doesNotMatch(host + mount + component, /fetch\s*\(|\.rpc\s*\(/);
   assert.match(mount, /createCrmRuntime/);
   assert.match(component, /CrmRuntimeProvider/);
 });
@@ -185,7 +182,7 @@ test("the bridge adds no migrations or alternate clients", () => {
 test("failed bundle loads fall back to native TimeTracker markup", async () => {
   const container = { innerHTML: "" };
   const html =
-    '<section data-tt-application-root>Native attendance view</section>';
+    "<section data-tt-application-root>Native attendance view</section>";
   const sync = createTimeTrackerReactHostSync({
     loadStylesheet: async () => {},
     loadHost: async () => {
