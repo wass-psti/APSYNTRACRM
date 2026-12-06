@@ -1683,7 +1683,9 @@ try {
       overflow: nav.scrollWidth - nav.clientWidth,
       oneRow: positions.every((top) => Math.abs(top - positions[0]) < 1),
       inSidebar: Boolean(shell.querySelector(".aps-sidebar .tt-navigation")),
-      navCenterOffset: Math.abs(center(nav.parentElement) - center(shell.querySelector(".main-content"))),
+      navCenterOffset: Math.abs(
+        center(nav.parentElement) - center(shell.querySelector(".main-content")),
+      ),
       cardWidth: bounds(card).width,
       centerOffset: Math.abs(center(card) - center(main)),
       employeeTab: tabs.some((tab) => tab.dataset.target === "employees"),
@@ -1697,8 +1699,15 @@ try {
   assert.equal(referenceLayout.navDisplay, "flex");
   assert.ok(referenceLayout.overflow <= 1);
   assert.equal(referenceLayout.oneRow, true);
-  assert.equal(referenceLayout.inSidebar, false, "TimeTracker tabs must stay in the content area");
-  assert.ok(referenceLayout.navCenterOffset <= 2, "TimeTracker tabs must be centered");
+  assert.equal(
+    referenceLayout.inSidebar,
+    false,
+    "TimeTracker tabs must stay in the content area",
+  );
+  assert.ok(
+    referenceLayout.navCenterOffset <= 2,
+    "TimeTracker tabs must be centered",
+  );
   assert.ok(Math.abs(referenceLayout.cardWidth - 462) <= 1);
   assert.ok(referenceLayout.centerOffset <= 2);
   assert.equal(referenceLayout.employeeTab, false);
