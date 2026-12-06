@@ -558,7 +558,7 @@ try {
   await page.getByLabel('Report type',{exact:true}).selectOption('movements');
   await go('Run report');await page.locator('#inventory-report-print').getByRole('heading',{name:'Stock movement ledger',exact:true}).waitFor();
   await go('Load more report rows');
-  await page.getByText('2 loaded rows',{exact:false}).waitFor();
+  await page.locator('#inventory-report-print').getByText('2 loaded rows',{exact:false}).waitFor();
   const downloadPromise=page.waitForEvent('download');
   await go('Export report CSV');const download=await downloadPromise;
   assert.equal(download.suggestedFilename(),'inventory-movements-all.csv');

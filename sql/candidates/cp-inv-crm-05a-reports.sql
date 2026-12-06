@@ -177,7 +177,7 @@ END;
 $$;
 CREATE TRIGGER inventory_capture_purchase_receipt_cost
 AFTER INSERT ON inventory.purchase_receipt_lines
-FOR EACH ROW EXECUTE FUNCTION inventory.capture_purchase_receipt_cost();
+FOR EACH ROW EXECUTE FUNCTION inventory.capture_purchase_receipt_cost_snapshot();
 
 CREATE FUNCTION public.inventory_identifier_lookup_v1(p_workspace_id uuid,p_company_code text,p_value text)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
