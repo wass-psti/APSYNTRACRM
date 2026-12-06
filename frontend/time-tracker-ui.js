@@ -825,14 +825,18 @@ export function renderTimeTrackerNative({
   html+='<p class="tt-muted" role="status">Shared records are unavailable. Only verified personal attendance is available; refresh to retry.</p>';
  if(selected==='leave')html+='<section id="tt-lrm-host" class="tt-secondary-content" aria-label="Leave Manager"></section>';
  if(selected==='overview'){
-  const overviewMarkup=renderTimeTrackerOverview({
-   overview:result.overview,access:result.access,now,filters:overviewFilters
-  });
-  if(reactOverview&&!referencePage){
-   html+='<div class="tt-react-overview-mount" data-tt-react-overview-mount>'+
-    overviewMarkup+'</div>';
+  if(referencePage){
+   html+=renderReferenceOverview(result,now,overviewFilters);
   }else{
-   html+=referencePage?renderReferenceOverview(result,now,overviewFilters):overviewMarkup;
+   const overviewMarkup=renderTimeTrackerOverview({
+    overview:result.overview,access:result.access,now,filters:overviewFilters
+   });
+   if(reactOverview){
+    html+='<div class="tt-react-overview-mount" data-tt-react-overview-mount>'+
+     overviewMarkup+'</div>';
+   }else{
+    html+=overviewMarkup;
+   }
   }
  }
  if(selected==='clock')html+=clockPage(result,busy,new Date(now),clockPending,clockPendingAction,locationPreference,{
