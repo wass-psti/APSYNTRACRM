@@ -53,7 +53,7 @@ jobs:
         run: node --test frontend/tests/inventory-release-evidence.test.mjs
       - name: Verify signed workspace handoff and display scope contracts
         working-directory: .
-        run: node --test frontend/tests/cp-urm03-workspace-role-consistency.test.mjs frontend/tests/workspace-switch-handoff.test.mjs frontend/tests/workspace-switch-controlled-activation.test.mjs
+        run: node --test frontend/tests/cp-urm03-workspace-role-consistency.test.mjs frontend/tests/workspace-switch-handoff.test.mjs frontend/tests/workspace-switch-controlled-activation.test.mjs frontend/tests/platform-sync.test.mjs frontend/tests/dda-native-host.test.mjs
       - name: Verify native host in Chromium
         working-directory: .
         run: node scripts/cp-inv-crm-01b-host-browser.mjs

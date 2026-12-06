@@ -3981,8 +3981,8 @@ async function refreshWorkspace(){
  const workspaceIdentityChanged=priorIdentity!==state.context?.user_id||
   priorWorkspace!==state.context?.workspace_id;
  if(workspaceIdentityChanged){
-  platformSync.stop();
   syncDda();
+  platformSync.stop();
   syncToolTraceability();
   syncEmployeeEvaluation();
   clearOrderIntake();

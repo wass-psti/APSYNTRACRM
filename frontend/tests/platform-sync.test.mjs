@@ -284,7 +284,7 @@ test('frontend integration preserves signed state, edits and background-independ
  assert.match(app,/if\(platformSyncEditInProgress\(\)\)return false/);
  assert.match(app,/shouldResumeDeferredReconciliation\(platformSync\.lastStatus/);
  assert.match(app,/void platformSync\.syncNow\('manual',\[\]\)/);
- assert.match(app,/if\(state\.context&&auth\.isSignedIn\)platformSync\.start/);
+ assert.match(app,/if\(state\.context&&auth\.isSignedIn&&!state\.workspaceTransitionPending\)platformSync\.start/);
  const logout=app.split("case 'logout':{")[1];
  assert.ok(logout,'Logout handler must exist');
  assert.match(logout,/closeWorkspacePanels\(\);clearBulkActivation\(\);platformSync\.stop\(\)/);
