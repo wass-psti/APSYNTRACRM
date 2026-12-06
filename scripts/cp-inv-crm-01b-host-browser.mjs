@@ -40,6 +40,68 @@ try {
       const name=path.split('/').at(-1),a=options.body;
       calls.push({name,args:a,kind:options.requestKind,retry:options.retryUnauthorized});
       if(a.p_workspace_id!==w)throw Error('wrong workspace');
+      if(name==='inventory_item_labels_v1'){
+        const records=state.items.filter(i=>a.p_item_ids.includes(i.id)).map(({id,company_code,sku,name})=>({id,company_code,sku,name}));
+        return structuredClone({...envelope,contract:'inventory-item-labels-v1',records});
+      }
+      if(name==='inventory_purchase_metrics_v1'){
+        if(!state.purchasing)throw fail('PGRST202',404);
+        const orders=(state.purchases??[]).filter(o=>!a.p_company_code||o.company_code===a.p_company_code);
+        const awaitingConfirmation=orders.filter(o=>o.status==='submitted').length;
+        const receiving=orders.filter(o=>['confirmed','partially_received'].includes(o.status));
+        return structuredClone({...envelope,contract:'inventory-purchase-metrics-v1',companyCode:a.p_company_code,
+          summary:{openOrders:awaitingConfirmation+receiving.length,awaitingConfirmation,receivingOrders:receiving.length,overdueOrders:0},
+          incomingItems:new Set(receiving.flatMap(o=>o.lines.filter(l=>l.received!==l.quantity).map(l=>l.item_id))).size});
+      }
+      if(name==='inventory_purchase_sources_v1'){
+        return structuredClone({...envelope,contract:'inventory-purchase-sources-v1',supplierId:a.p_supplier_id,sourceAvailable:true,
+          records:[{id:'50000000-0000-4000-8000-000000000001',title:'Fixture supplier PO',approved:true,linked:(state.purchases??[]).some(o=>o.source_linked)}],nextCursor:null});
+      }
+      if(name==='inventory_purchases_v1'){
+        if(!state.purchasing)throw fail('PGRST202',404);
+        const records=(state.purchases??[]).filter(o=>!a.p_company_code||o.company_code===a.p_company_code).sort((x,y)=>x.id.localeCompare(y.id));
+        return structuredClone({...envelope,contract:'inventory-purchases-v1',records,nextCursor:null});
+      }
+      if(name==='inventory_purchase_history_v1'){
+        const records=(state.purchaseHistory??[]).filter(r=>r.order_id===a.p_id).sort((x,y)=>y.command_id.localeCompare(x.command_id));
+        return structuredClone({...envelope,contract:'inventory-purchase-history-v1',orderId:a.p_id,records,nextCursor:null});
+      }
+      if(name==='inventory_purchase_command_v1'){
+        state.purchases??=[];state.purchaseHistory??=[];state.purchaseReceipts??={};
+        if(state.purchaseReceipts[a.p_command_id])return structuredClone(state.purchaseReceipts[a.p_command_id]);
+        let row=state.purchases.find(o=>o.id===a.p_id),record;
+        const draft=()=>{const {supplier_po_id,lines,...header}=a.p_record;return {...header,id:a.p_id,workspace_id:w,
+          supplier_name:state.suppliers.find(s=>s.id===header.supplier_id).name,source_linked:row?.source_linked??!!supplier_po_id,
+          status:'draft',version:row?String(Number(row.version)+1):'1',lines:lines.map((l,i)=>({...l,id:crypto.randomUUID(),workspace_id:w,order_id:a.p_id,
+            company_code:header.company_code,unit_id:state.items.find(x=>x.id===l.item_id).unit_id,line_number:i+1,received:'0.000'}))};};
+        if(a.p_action==='create'){record=draft();state.purchases.push(record);}
+        else{
+          if(!row||row.version!==a.p_expected_version)throw fail('PT409',409);
+          record=structuredClone(row);record.version=String(Number(row.version)+1);
+          if(a.p_action==='edit')record=draft();
+          else if(a.p_action==='submit')record.status='submitted';
+          else if(a.p_action==='confirm')record.status='confirmed';
+          else if(a.p_action==='cancel')record.status='cancelled';
+          else if(a.p_action==='receive'){
+            const d=a.p_record;
+            if(state.purchaseHistory.some(r=>r.order_id===row.id&&r.delivery_reference===d.delivery_reference))throw fail('23505',409);
+            for(const l of d.lines){const line=record.lines.find(x=>x.id===l.line_id);if(!line||Number(l.quantity)>Number(line.quantity)-Number(line.received))throw fail('PT409',409);
+              line.received=(Number(line.received)+Number(l.quantity)).toFixed(3);}
+            for(const l of d.lines){const line=record.lines.find(x=>x.id===l.line_id);
+              const before=Number(state.movements.find(m=>m.item_id===line.item_id&&m.location_id===line.location_id)?.after_quantity??0),delta=Number(l.quantity);
+              state.movements.unshift({id:String(state.movements.length+1),workspace_id:w,company_code:row.company_code,item_id:line.item_id,location_id:line.location_id,
+                kind:'receive',delta:delta.toFixed(3),before_quantity:before.toFixed(3),after_quantity:(before+delta).toFixed(3),reason:'Purchase receipt',reference:row.id,created_at:'2026-12-06T00:00:00Z'});
+            }
+            record.status=record.lines.every(x=>x.received===x.quantity)?'received':'partially_received';
+            state.purchaseHistory.push({command_id:a.p_command_id,workspace_id:w,order_id:row.id,actor_id:u,delivery_reference:d.delivery_reference,received_at:'2026-12-06T00:00:00Z',lines:d.lines});
+          }else throw Error('unexpected purchase action');
+          state.purchases[state.purchases.indexOf(row)]=record;
+        }
+        const receipt={...envelope,contract:'inventory-purchase-v1',commandId:a.p_command_id,record};
+        state.purchaseReceipts[a.p_command_id]=structuredClone(receipt);
+        if(state.losePurchaseReceipt&&a.p_action==='receive'){state.losePurchaseReceipt=false;throw Error('fixture connection lost after receipt');}
+        return structuredClone(receipt);
+      }
       if(name==='inventory_metrics_v1'){
         if(!state.transactions)throw fail('PGRST202',404);
         const company=a.p_company_code,active=state.items.filter(i=>!i.archived_at&&(!company||i.company_code===company));
@@ -328,11 +390,53 @@ try {
   await go('Dashboard');await page.getByText('Native stock transactions are available.',{exact:false}).waitFor();
   await page.getByRole('heading',{name:'Recent stock movements'}).waitFor();
   await page.getByText('Opening fixture',{exact:false}).waitFor();
+  await go('Purchasing');await page.getByRole('heading',{name:'Purchasing — service unavailable'}).waitFor();
+  await page.evaluate(()=>{window.inventoryHarness.state.purchasing=true;});
+  await go('Refresh');await page.getByRole('heading',{name:'New purchase',exact:true}).waitFor();
+  await page.getByLabel('Supplier',{exact:true}).selectOption({label:'Fixture supplier'});
+  await page.getByLabel('Existing Supplier PO',{exact:true}).selectOption({label:'Fixture supplier PO · Approved'});
+  await fill('Purchase / fulfillment reference','QA-PURCHASE-01');
+  await fill('Order date','2026-12-06');await fill('Expected delivery','2026-12-10');
+  await go('Add purchase line');
+  for(const [n,item] of [[1,'WASS · QA-NATIVE-001 — Fixture relay updated'],[2,'WASS · QA-NATIVE-002 — Fixture second item']]){
+    await page.getByLabel('Line '+n+' item',{exact:true}).selectOption({label:item});
+    await page.getByLabel('Line '+n+' location',{exact:true}).selectOption({label:'Warehouse / Room'});
+    await fill('Line '+n+' quantity','2');await fill('Line '+n+' unit price','17.2500');
+  }
+  await go('Create purchase');
+  const purchase=page.locator('article').filter({hasText:'QA-PURCHASE-01'});
+  await purchase.locator('.status').filter({hasText:/^draft$/}).waitFor();
+  await purchase.getByRole('button',{name:'Edit draft'}).click();await fill('Expected delivery','2026-12-11');await go('Save purchase draft');
+  await purchase.getByText(/Expected 2026-12-11/).waitFor();
+  await purchase.getByRole('button',{name:'Submit purchase'}).click();await purchase.locator('.status').filter({hasText:/^submitted$/}).waitFor();
+  await go('Dashboard');await page.getByText('Awaiting confirmation',{exact:true}).waitFor();
+  await go('Purchasing');await purchase.getByRole('button',{name:'Confirm purchase'}).click();
+  await purchase.locator('.status').filter({hasText:/^confirmed$/}).waitFor();
+  await page.evaluate(()=>{window.inventoryHarness.state.losePurchaseReceipt=true;});
+  await purchase.getByLabel('Delivery reference',{exact:true}).fill('QA-DELIVERY-01');
+  await purchase.getByLabel('Receive line 1 · WASS · QA-NATIVE-001 — Fixture relay updated',{exact:true}).fill('1.125');
+  await purchase.getByRole('button',{name:'Post receipt'}).click();await go('Retry original command');
+  await purchase.locator('.status').filter({hasText:/^partially received$/}).waitFor();
+  await purchase.getByRole('button',{name:'View receipt history'}).click();await purchase.getByText('QA-DELIVERY-01',{exact:true}).waitFor();
+  await purchase.getByLabel('Delivery reference',{exact:true}).fill('QA-DELIVERY-02');
+  await purchase.getByLabel('Receive line 1 · WASS · QA-NATIVE-001 — Fixture relay updated',{exact:true}).fill('0.875');
+  await purchase.getByLabel('Receive line 2 · WASS · QA-NATIVE-002 — Fixture second item',{exact:true}).fill('2');
+  await purchase.getByRole('button',{name:'Post receipt'}).click();await purchase.locator('.status').filter({hasText:/^received$/}).waitFor();
+  await purchase.getByText('QA-DELIVERY-02',{exact:true}).waitFor();
+  await go('Inventory');await page.getByRole('row').filter({hasText:'QA-NATIVE-001'}).getByText(/12\.125 on hand/).waitFor();
+  await go('Dashboard');await page.getByText('Purchase receipt',{exact:false}).first().waitFor();
+  await page.evaluate(()=>{const {state}=window.inventoryHarness;const i=state.items.findIndex(i=>i.sku==='QA-NATIVE-001');state.items[i]={...state.items[i],archived_at:'2026-12-06T00:00:00Z'};});
+  await go('Refresh');await page.getByText('WASS · QA-NATIVE-001 — Fixture relay updated',{exact:true}).first().waitFor();
+  await go('Transfers');await page.getByText(/QA-NATIVE-001 — Fixture relay updated/).first().waitFor();
+  assert.equal(await page.getByLabel('Source item',{exact:true}).locator('option').filter({hasText:'QA-NATIVE-001'}).count(),0);
+  const purchaseCalls=await page.evaluate(()=>window.inventoryHarness.calls.filter(c=>c.name==='inventory_purchase_command_v1'&&c.args.p_record.delivery_reference==='QA-DELIVERY-01'));
+  assert.equal(purchaseCalls.length,2);assert.equal(purchaseCalls[0].args.p_command_id,purchaseCalls[1].args.p_command_id);
+  await go('Dashboard');
   await page.evaluate(()=>{window.inventoryHarness.state.unavailable=true;});
   await go('Refresh');await page.getByRole('alert').getByText(/not activated/).waitFor();
   const calls=await page.evaluate(()=>window.inventoryHarness.calls);
   assert.ok(calls.some(x=>x.name==='inventory_snapshot_v1'&&x.kind==='read'));
-  const readNames=['inventory_snapshot_v1','inventory_metrics_v1','inventory_stock_detail_v1','inventory_documents_v1','inventory_batches_v1','inventory_stock_overview_v1'];
+  const readNames=['inventory_snapshot_v1','inventory_metrics_v1','inventory_stock_detail_v1','inventory_documents_v1','inventory_batches_v1','inventory_stock_overview_v1','inventory_item_labels_v1','inventory_purchases_v1','inventory_purchase_sources_v1','inventory_purchase_history_v1','inventory_purchase_metrics_v1'];
   assert.ok(calls.filter(x=>readNames.includes(x.name)).every(x=>x.kind==='read'));
   assert.ok(calls.filter(x=>!readNames.includes(x.name)).every(x=>x.kind==='mutation'&&x.retry===false));
   assert.deepEqual(errors,[]);

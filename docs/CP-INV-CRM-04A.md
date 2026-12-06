@@ -20,3 +20,6 @@ Add signed purchase register, multi-line draft create/edit, submit/confirm/cance
 
 ## Supplier selection, receipt history and purchasing metrics
 Signed source picker is scoped to existing supplier-board view access and exact supplier name, shows existing approval and linked state, and never reads customer PO as supplier authority. Native source picker replaces manual UUID entry. Separate bounded receipt-history and company-filtered purchasing metrics RPCs, UI register history and dashboard counts; no aggregation of incompatible quantity units. Linked-source positive acceptance and browser fixture extension are still required.
+
+## Extended acceptance
+Packaged browser fixture now exercises unavailable purchasing, source selection, draft edit, confirmation, partial receipts, lost-receipt retry, final delivery history, stock projection, metrics and historical archived labels. SQL source fixture uses the exact existing board authority in a rolled-back disposable transaction, confirms unapproved denial, approved transition, duplicate link rejection and removal of source visibility when source access is absent. These additions require terminal verification.
