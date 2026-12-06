@@ -11,7 +11,7 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: packages/wass-psti-inventory
@@ -23,6 +23,8 @@ jobs:
       - name: Resolve candidate dependencies
         run: |
           if test -f package-lock.json; then npm ci; else npm install --no-audit --no-fund; fi
+      - name: Expose generated public dependency lock for commit reconciliation
+        run: node -e 'const data = require("fs").readFileSync("package-lock.json").toString("base64"); for(let i=0;i<data.length;i+=500) console.log("CP_INV_LOCK_PART:"+i+":"+data.slice(i,i+500))'
       - run: npm test
       - run: npm run typecheck
       - run: npm run build
@@ -34,8 +36,6 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - run: npm run test:browser
-      - name: Expose generated public dependency lock for commit reconciliation
-        run: node -e 'const data = require("fs").readFileSync("package-lock.json").toString("base64"); for(let i=0;i<data.length;i+=500) console.log("CP_INV_LOCK_PART:"+i+":"+data.slice(i,i+500))'
       - uses: actions/upload-artifact@v4
         with:
           name: inventory-preview-lockfile
