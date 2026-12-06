@@ -7,6 +7,9 @@ on:
       - 'frontend/inventory-host.js'
       - 'scripts/build-inventory-host.mjs'
       - 'scripts/package-cloudflare-assets.mjs'
+      - 'scripts/inventory-release-evidence.mjs'
+      - 'scripts/cp-inv-crm-01b-host-browser.mjs'
+      - 'frontend/tests/inventory-release-evidence.test.mjs'
   workflow_dispatch:
 env:
   NEXT_TELEMETRY_DISABLED: '1'
@@ -45,6 +48,12 @@ jobs:
       - name: Verify navigation, CSP and packaged assets
         working-directory: .
         run: node --test frontend/tests/workspace-application-ownership.test.mjs frontend/tests/workspace-application-routing.test.mjs frontend/tests/sidebar-active-route.test.mjs frontend/tests/cloudflare-production-build.test.mjs frontend/tests/csp-styles.test.mjs
+      - name: Verify release evidence manifest
+        working-directory: .
+        run: node --test frontend/tests/inventory-release-evidence.test.mjs
+      - name: Verify signed workspace handoff and display scope contracts
+        working-directory: .
+        run: node --test frontend/tests/cp-urm03-workspace-role-consistency.test.mjs frontend/tests/workspace-switch-handoff.test.mjs frontend/tests/workspace-switch-controlled-activation.test.mjs frontend/tests/platform-sync.test.mjs frontend/tests/dda-native-host.test.mjs
       - name: Verify native host in Chromium
         working-directory: .
         run: node scripts/cp-inv-crm-01b-host-browser.mjs

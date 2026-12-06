@@ -45,3 +45,10 @@ test('emergency disable removes execute access and stale session choices atomica
  assert.match(disable,/DELETE FROM private\.ws01_session_choices/);
  assert.match(disable,/COMMIT;/);
 });
+
+test('workspace transition stops old synchronization before refreshing and restarts only for settled scope',()=>{
+ const handoff=app.slice(app.indexOf('onWorkspaceSwitched:async(receipt,targetWorkspace)=>{'));
+ assert.match(handoff,/state\.workspaceTransitionPending=true;\s*platformSync\.stop\(\);/);
+ assert.match(app,/if\(workspaceIdentityChanged\)\{\s*syncDda\(\);\s*platformSync\.stop\(\);/);
+ assert.match(app,/if\(state\.context&&auth\.isSignedIn&&!state\.workspaceTransitionPending\)platformSync\.start\(/);
+});

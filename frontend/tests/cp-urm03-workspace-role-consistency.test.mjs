@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {workspaceRelationFromCatalog,workspaceRelationLabel} from '../workspace-relation-context.js';
+import {workspaceRelationFromCatalog,workspaceRelationLabel,workspaceDisplayName} from '../workspace-relation-context.js';
 import {workspaceEntryRoleBadge} from '../workspace-ui.js';
 const userId='11111111-1111-4111-8111-111111111111';
 const workspaceId='22222222-2222-4222-8222-222222222222';
@@ -56,4 +56,16 @@ test('active Work Management Member and CRM Admin remain distinguishable in the 
   'Current · Member');
  assert.equal(workspaceEntryRoleBadge({...row,relation:'owner'},
   {signedUserId:userId,activeCrmRole:receipt}),'Current · Owner · CRM Admin');
+});
+
+test('workspace display name follows the active signed catalog without changing scope authority',()=>{
+ const named={...catalog,rows:[{...catalog.rows[0],name:'Main Workspace'},catalog.rows[1]]};
+ const snapshot=workspaceRelationFromCatalog(named,{userId,workspaceId});
+ assert.equal(workspaceDisplayName(snapshot,context),'Main Workspace');
+ assert.equal(workspaceDisplayName(snapshot,{...context,workspace_id:other}),'Current workspace');
+ assert.equal(workspaceDisplayName(snapshot,{...context,user_id:other}),'Current workspace');
+ assert.equal(workspaceDisplayName(workspaceRelationFromCatalog(catalog,{userId,workspaceId}),context),'Current workspace');
+ assert.equal(workspaceDisplayName(null,context),'Current workspace');
+ assert.equal(workspaceRelationLabel(snapshot,context),'Workspace owner');
+ assert.match(readFileSync('frontend/app.js','utf8'),/workspaceDisplayName\(state\.workspaceRelationSnapshot,state\.context\)/);
 });

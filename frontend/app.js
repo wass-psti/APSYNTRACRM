@@ -4,7 +4,7 @@ import {renderRecoveryChoices} from './tradelink/draft-recovery-ui.js';
 import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller.js';
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js';
 import {syncFuelTrans} from './fueltrans-lazy.js';
-import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-01b';
+import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-01b3';
 import {syncIntracom} from './intracom-host.js?v=cp-intracom-ui-04a-20261204';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP} from './intracom-route.js';
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01';
@@ -277,7 +277,7 @@ import {settingsIcon,mountSettingsMotion,stopSettingsMotion} from './settings-vi
 import {crmPlatformRoleChangeNeeded,FUELTRANS_WORKSPACE_ROLES,SCOPED_SIX_MODULE_IDS,UserRoleManagementClient,renderUserRoleManagement,selectDefaultUserRoleTarget,defaultModuleRoleForAssignment,MODULE_ROLE_OPTIONS,APSYNTRA_CRM_PLATFORM_ROLES,moduleRoleDisplayLabel,nativeBatchRole} from './user-role-management.js?v=cp-native-access-split-02d';
 import {hasSeparatedNativeAccess,nativeAccessRole,nativeAccessEnabled,nativeRoleModuleForApplication,isIneffectiveCharterLegacy,fueltransClientAccessAllowed} from './native-access-policy.js?v=cp-native-access-split-02d';
 import {parseSignedCrmRole,signedCrmRoleLabel,signedCrmIdentityLabel,currentSignedCrmRole} from './crm-role-context.js';
-import {workspaceRelationFromCatalog,workspaceRelationLabel} from './workspace-relation-context.js';
+import {workspaceRelationFromCatalog,workspaceRelationLabel,workspaceDisplayName} from './workspace-relation-context.js?v=cp-inv-crm-01b3';
 
 const BOARD_BASE_COLUMNS=[{key:'record',title:'Item name'},{key:'status',title:'Status'},
  {key:'owner',title:'Owner'},{key:'due',title:'Due date'},{key:'actions',title:'Actions'}];
@@ -547,7 +547,8 @@ const iconColor=index=>['','green','orange','pink','blue'][Math.abs(index)%5];
 const name=()=>state.context?.profile?.display_name||state.context?.profile?.email?.split('@')[0]||'Member';
 const workspaceName=()=>state.workspaceTransitionPending?
  'Switching to '+(state.workspaceTransitionTargetName||'workspace')+'…':
- state.context?.workspace_id===WORK_MANAGEMENT_WORKSPACE_ID?'Work Management':'Current workspace';
+ state.context?.workspace_id===WORK_MANAGEMENT_WORKSPACE_ID?'Work Management':
+ workspaceDisplayName(state.workspaceRelationSnapshot,state.context);
 const STANDALONE_APPLICATION_MODULE_KEYS=new Set(['timetracker','frt','tradelink','fueltrack','fueltrans','tools']);
 const isStandaloneApplicationBoard=board=>board?.id===MATERIAL_SOURCING_BOARD_ID||board?.id===WORK_MANAGEMENT_BOARD_IDS.evaluation||STANDALONE_APPLICATION_MODULE_KEYS.has(
  moduleByBoardName(board?.name)?.key)||moduleByBoardName(board?.name)?.key==='toolbox';
@@ -3228,7 +3229,8 @@ function render(){
  mountBoardHorizontalRail(root);
  mountSourcingOperationalReads();
  if(state.view==='board'&&state.tab==='items')void ensureBoardToolbarPopoverBehavior();
- if(state.context&&auth.isSignedIn)platformSync.start({
+ // Do not start a subscription for the old scope while selection is being reconciled.
+ if(state.context&&auth.isSignedIn&&!state.workspaceTransitionPending)platformSync.start({
   userId:state.context.user_id,workspaceId:state.context.workspace_id,
   priorityBoardId:state.view==='board'?state.boardId:null,
   boardIds:state.boards.map(board=>board.id)
@@ -3980,6 +3982,7 @@ async function refreshWorkspace(){
   priorWorkspace!==state.context?.workspace_id;
  if(workspaceIdentityChanged){
   syncDda();
+  platformSync.stop();
   syncToolTraceability();
   syncEmployeeEvaluation();
   clearOrderIntake();
@@ -9890,6 +9893,7 @@ async function action(name,button){
       syncToolTraceability();
       syncEmployeeEvaluation();
       state.workspaceTransitionPending=true;
+      platformSync.stop();
       state.workspaceTransitionTargetId=receipt.workspaceId;
       state.workspaceTransitionTargetName=typeof targetWorkspace?.name==='string'?
        targetWorkspace.name.trim().slice(0,120):'';
