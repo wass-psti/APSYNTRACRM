@@ -8,9 +8,10 @@ DECLARE
   w uuid:='00000000-0000-4000-8000-000000000001';
   purchase_id uuid:='53000000-0000-4000-8000-000000000001';
   line_id uuid;
+  created jsonb;
 BEGIN
   -- This receipt is intentionally posted after the 05A snapshot trigger exists.
-  PERFORM public.inventory_purchase_command_v1(w,gen_random_uuid(),purchase_id,'create',NULL,
+  created:=public.inventory_purchase_command_v1(w,gen_random_uuid(),purchase_id,'create',NULL,
     jsonb_build_object(
       'company_code','WASS','supplier_id','20000000-0000-4000-8000-000000000024',
       'order_number','QA-PURCHASE-SNAPSHOT','currency','PHP',
@@ -21,11 +22,10 @@ BEGIN
         'quantity','1.000','unit_price','10.0000'
       ))
     ));
+  line_id:=(created->'record'->'lines'->0->>'id')::uuid;
+  IF line_id IS NULL THEN RAISE EXCEPTION 'Purchase command did not return its created line identity'; END IF;
   PERFORM public.inventory_purchase_command_v1(w,gen_random_uuid(),purchase_id,'submit',1,'{}'::jsonb);
   PERFORM public.inventory_purchase_command_v1(w,gen_random_uuid(),purchase_id,'confirm',2,'{}'::jsonb);
-  SELECT id INTO line_id FROM inventory.purchase_lines
-    WHERE workspace_id=w AND order_id=purchase_id;
-  IF line_id IS NULL THEN RAISE EXCEPTION 'Post-migration receipt fixture line was not created'; END IF;
   PERFORM public.inventory_purchase_command_v1(w,gen_random_uuid(),purchase_id,'receive',3,
     jsonb_build_object(
       'delivery_reference','QA-SNAPSHOT-05A',
