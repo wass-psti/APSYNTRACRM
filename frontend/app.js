@@ -4,12 +4,13 @@ import {renderRecoveryChoices} from './tradelink/draft-recovery-ui.js';
 import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller.js';
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js';
 import {syncFuelTrans} from './fueltrans-lazy.js';
+import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-01b';
 import {syncIntracom} from './intracom-host.js?v=cp-intracom-ui-04a-20261204';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP} from './intracom-route.js';
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01';
 import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-02a2';
 import {EMPLOYEE_EVALUATION_SECTION,EMPLOYEE_EVALUATION_ROUTE,EMPLOYEE_EVALUATION_HOST_MARKUP} from './employee-evaluation-route.js';
-import {WORK_MANAGEMENT_BOARD_IDS} from './workspace-application-ownership.js?v=cp-crm-sidebar-label-02a-20261205';
+import {WORK_MANAGEMENT_BOARD_IDS} from './workspace-application-ownership.js?v=cp-inv-crm-01b';
 import {TOOL_TRACEABILITY_SECTION,TOOL_TRACEABILITY_ROUTE,TOOL_TRACEABILITY_HOST_MARKUP} from './tool-traceability-route.js';
 import {syncDda} from './dda-native-host.js?v=cp-dda-ui-08-20261204';
 import {DDA_APPLICATION,DDA_RELEASE_ENABLED,DDA_ROUTE_SECTION,DDA_HOST_MARKUP} from './dda-release.js?v=cp-crm-sidebar-label-02a-20261205';
@@ -43,7 +44,7 @@ import {mountAvatarImages} from './profile-avatar.js';
 
 import {renderWorkspaceSwitcher,renderWorkspaceInviteLaunch,openWorkspaceSelector,openWorkspaceInvitationDialog,closeWorkspacePanels,WS01_SWITCHING_ENABLED} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01';
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
-import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-crm-sidebar-label-02a-20261205';
+import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-inv-crm-01b';
 import {orderApplications,parseAppOrder} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205';
 import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar} from './member-avatars.js';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js';
@@ -61,7 +62,7 @@ import {captureAuthReturn,
 import {mountAuthExperience} from './auth/experience.js';
 import {sidebarIcon,animateSidebarSelection,stopSidebarSelection} from './sidebar-visuals.js?v=cp-crm-icon-01d-20261204';
 import {boardIcon} from './board-icons.js?v=cp-crm-boards-icon-01-20261205';
-import {sidebarActiveRoute} from './sidebar-active-route.js?v=cp-ic-crm-01';
+import {sidebarActiveRoute} from './sidebar-active-route.js?v=cp-inv-crm-01b';
 import {overviewIcon,mountOverviewMotion,stopOverviewMotion} from './overview-visuals.js';
 import {mountBoardCatalogMotion,stopBoardCatalogMotion} from './board/presentation/catalog-visuals.js';
 import {BOARD_ITEM_PAGE_SIZE,DomainApi,validUuid} from './data.js?v=cp-ms-crm-05c1-readback-20261128';
@@ -1202,6 +1203,7 @@ function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''
  // Clear detached protected item values on every signed-out transition.
  hideModal();
  if(mode==='login'&&!emailValue)emailValue=mobileAccountEmail;
+ syncInventory();
  ttClockSyncScope='';ttClockLastCheckAt=0;
  state.ttClockCorrectionNotice='';
  stopAvatarPreview();
@@ -1660,6 +1662,10 @@ function shell(body){
  const preserveToolTraceability=body===TOOL_TRACEABILITY_HOST_MARKUP&&reusable&&shellRoute===route&&
   auth.isSignedIn&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
   !!existing.querySelector('#tool-traceability-native-host');
+ const preserveInventory=body===INVENTORY_HOST_MARKUP&&reusable&&shellRoute===route&&
+  auth.isSignedIn&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
+  !!existing.querySelector('#inventory-native-host');
+ if(!preserveInventory)syncInventory();
  const preserveIntracom=body===INTRACOM_HOST_MARKUP&&reusable&&shellRoute===route&&
   auth.isSignedIn&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
   !!existing.querySelector('#intracom-native-host');
@@ -1681,7 +1687,7 @@ function shell(body){
    breadcrumb:crumb,
    avatarMarkup:'<span data-avatar-initials aria-hidden="true">'+e(initials(name()))+'</span><img data-avatar-current alt="" hidden />',
    body,
-   preserveContent:preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveLeave||preserveTeams
+   preserveContent:preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveLeave||preserveTeams||preserveInventory
   });
   if(scrollPositions)restoreBoardGroupScroll(existing.querySelector('.main-content'),scrollPositions);
  }else{
@@ -3111,6 +3117,10 @@ function render(){
  else if(state.view==='talkbox')shell(renderTalkBoxNativeApplication());
  else if(state.view==='time-tracker')shell(renderTimeTrackerRouteUnavailable());
  else if(state.view==='paseo')shell(renderPaseoNative());
+ else if(state.view===INVENTORY_SECTION){
+  if(state.workspaceTransitionPending||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId||!auth.isSignedIn){syncInventory();shell(sharedApplicationLoading());}
+  else{shell(INVENTORY_HOST_MARKUP);void syncInventory({container:root.querySelector('#inventory-native-host'),auth,userId:state.context.user_id,workspaceId:state.context.workspace_id});}
+ }
  else if(state.view===INTRACOM_SECTION){
   if(state.workspaceTransitionPending||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId||!auth.isSignedIn){syncIntracom();shell(sharedApplicationLoading());}
   else{
@@ -7155,12 +7165,12 @@ async function onRoute(){
  closeTradeLinkSavedDocumentOutput();
  syncFuelTrans({container:null});
  if(!state.context||!auth.isSignedIn){syncToolTraceability();syncEmployeeEvaluation();}
- if(!state.context||!auth.isSignedIn){syncDda();syncIntracom();}
+ if(!state.context||!auth.isSignedIn){syncDda();syncIntracom();syncInventory();}
  if(!state.context)return;
  if(initialAccountRoleReadPending)return;
  if(isSharedOjtActor()&&!await prepareAppOjtGate())return;
  if(state.workspaceTransitionPending){
-  syncIntracom();
+  syncInventory();syncIntracom();
   syncDda();
   syncToolTraceability();
   syncEmployeeEvaluation();
@@ -7180,6 +7190,7 @@ async function onRoute(){
   state.frtFinanceRunId++;
   state.frtFinanceBusy=false;
  }
+ if(parts[0]!==INVENTORY_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId)syncInventory();
  if(parts[0]!==INTRACOM_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId)syncIntracom();
  if(parts[0]!==TOOL_TRACEABILITY_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId)syncToolTraceability();
  if(parts[0]!==EMPLOYEE_EVALUATION_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId)syncEmployeeEvaluation();
@@ -7250,6 +7261,12 @@ async function onRoute(){
   if(recordId&&recordId.length<=180)pendingNativeSearchSelection={applicationId:'fm1',recordId,boardId:null,
    userId:auth.userId,workspaceId:state.context?.workspace_id};
  }else if(parts[0]==='fm1'&&pendingNativeSearchSelection?.applicationId==='fm1')pendingNativeSearchSelection=null;
+ if(parts[0]===INVENTORY_SECTION){
+  if(hash!==INVENTORY_ROUTE)history.replaceState(null,'',location.pathname+location.search+INVENTORY_ROUTE);
+  if(state.view!==INVENTORY_SECTION){routeSerial++;stopTimeTrackerClock();}
+  state.view=INVENTORY_SECTION;state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
+  state.boardManage=false;state.edit=false;state.error='';render();return;
+ }
  if(parts[0]===INTRACOM_SECTION){
   if(hash!==INTRACOM_ROUTE)history.replaceState(null,'',location.pathname+location.search+INTRACOM_ROUTE);
   if(state.view!==INTRACOM_SECTION){routeSerial++;stopTimeTrackerClock();}

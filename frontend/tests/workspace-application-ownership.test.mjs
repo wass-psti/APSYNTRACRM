@@ -76,8 +76,8 @@ test("native application board identities are sourced from the ownership manifes
 });
 
 test("all currently registered sidebar applications belong to Work Management", () => {
-  assert.equal(WORK_MANAGEMENT_APPLICATIONS.length, 17);
-  assert.equal(WORK_MANAGEMENT_AUXILIARY_APPLICATIONS.length, 5);
+  assert.equal(WORK_MANAGEMENT_APPLICATIONS.length, 18);
+  assert.equal(WORK_MANAGEMENT_AUXILIARY_APPLICATIONS.length, 6);
   assert.deepEqual(
     WORK_MANAGEMENT_APPLICATIONS.map((application) => application.id),
     [
@@ -98,13 +98,14 @@ test("all currently registered sidebar applications belong to Work Management", 
       "materials",
       "daily-department-activity",
       "intracom",
+      "inventory",
     ],
   );
   assert.deepEqual(
     WORK_MANAGEMENT_AUXILIARY_APPLICATIONS.map(
       (application) => application.id,
     ).sort(),
-    ["daily-department-activity", "fm1-ticketing", "intracom", "paseo-de-lomboy", "talkbox"],
+    ["daily-department-activity", "fm1-ticketing", "intracom", "inventory", "paseo-de-lomboy", "talkbox"],
   );
   assert.equal(
     WORK_MANAGEMENT_AUXILIARY_APPLICATIONS.find(
@@ -123,7 +124,7 @@ test("all currently registered sidebar applications belong to Work Management", 
 test("application lookup returns the full catalog only for Work Management", () => {
   assert.equal(
     applicationsForWorkspace(WORK_MANAGEMENT_WORKSPACE_ID).length,
-    17,
+    18,
   );
   assert.deepEqual(applicationsForWorkspace(mainWorkspaceId), []);
   assert.deepEqual(applicationsForWorkspace("invalid"), []);
@@ -152,7 +153,7 @@ test("application and canonical board identifiers remain unique", () => {
   assert.equal(
     new Set(WORK_MANAGEMENT_APPLICATIONS.map((application) => application.id))
       .size,
-    17,
+    18,
   );
   assert.equal(
     new Set(

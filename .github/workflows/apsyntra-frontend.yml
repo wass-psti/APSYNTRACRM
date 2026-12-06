@@ -26,6 +26,8 @@ on:
       - "paseo/**"
       - "wrangler.jsonc"
       - "scripts/package-cloudflare-assets.mjs"
+      - "scripts/build-inventory-host.mjs"
+      - "packages/wass-psti-inventory/**"
       - "scripts/build-intracom-react-host.mjs"
       - "scripts/cp-intracom-ui-01-browser.mjs"
       - "scripts/cp-intracom-ui-02a-worker-browser.mjs"

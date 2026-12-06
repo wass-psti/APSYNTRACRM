@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdirSync, readFileSync, rmSync, lstatSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, rmSync, lstatSync, writeFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -11,6 +11,8 @@ const output = resolve(root, '.cloudflare-build');
 const prefix = 'APSYNTRACRM';
 const maxFiles = 20_000;
 const maxBytes = 25 * 1024 * 1024;
+const inventoryRoot = resolve(root, 'packages/wass-psti-inventory');
+const inventoryAssets = new Map();
 const generatedPaths = [
   "frontend/apps/Intracom/ui/generated/intracom-react-host.js",
   "frontend/apps/Intracom/ui/generated/intracom-react-host.css",
@@ -37,6 +39,17 @@ execFileSync(
   { cwd: root, stdio: "inherit" },
 );
 
+execFileSync(process.execPath,[join(root,'scripts/build-inventory-host.mjs')],{cwd:root,stdio:'inherit'});
+function collectInventory(source, destination) {
+  for (const entry of readdirSync(source, {withFileTypes:true})) {
+    const from=join(source,entry.name),to=destination+'/'+entry.name;
+    assert.ok(!entry.isSymbolicLink(),'Unexpected inventory export symlink: '+from);
+    if(entry.isDirectory())collectInventory(from,to);
+    else {assert.ok(entry.isFile(),'Unexpected inventory export resource: '+from);inventoryAssets.set(to,from);}
+  }
+}
+collectInventory(join(inventoryRoot,'out'),'inventory-preview');
+for(const name of ['inventory-host.js','inventory-host.css']) inventoryAssets.set('frontend/inventory-generated/'+name,join(inventoryRoot,'.native-build',name));
 const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
   .split('\0').filter(Boolean);
 const paths = [...new Set(tracked.filter(isRuntime))].sort();
@@ -48,7 +61,7 @@ const required = [
 ];
 for (const path of required) assert.ok(paths.includes(path), 'Missing runtime asset: ' + path);
 assert.ok(!paths.includes('service-worker.js'), 'Legacy service worker must not ship to Cloudflare');
-assert.ok(paths.length + generatedPaths.length + 1 <= maxFiles, 'Cloudflare free-plan asset count exceeded');
+assert.ok(paths.length + generatedPaths.length + inventoryAssets.size + 1 <= maxFiles, 'Cloudflare free-plan asset count exceeded');
 
 // Verify the two shipped HTML entry points reference assets in the package.
 for (const entry of ['index.html', 'paseo/index.html', '404.html', 'paseo/404.html']) {
@@ -93,5 +106,14 @@ for (const path of generatedPaths) {
   total += stat.size;
   largest = Math.max(largest, stat.size);
 }
+for(const [path,source] of inventoryAssets) {
+  assert.ok(!paths.includes(path)&&!generatedPaths.includes(path),'Inventory asset collision: '+path);
+  const destination=join(output,prefix,path),stat=lstatSync(source);
+  assert.ok(stat.isFile()&&!stat.isSymbolicLink()&&stat.size<=maxBytes,'Invalid inventory asset: '+path);
+  mkdirSync(dirname(destination),{recursive:true});
+  copyFileSync(source,destination);
+  assert.equal(sha256(readFileSync(destination)),sha256(readFileSync(source)),'Inventory copy mismatch: '+path);
+  total+=stat.size;largest=Math.max(largest,stat.size);
+}
 writeFileSync(join(output, '_redirects'), '/ /APSYNTRACRM/ 302\n');
-console.log(JSON.stringify({ files: paths.length + generatedPaths.length, generated: generatedPaths, bytes: total, largest, output: '.cloudflare-build' }));
+console.log(JSON.stringify({ files: paths.length + generatedPaths.length + inventoryAssets.size, inventory: inventoryAssets.size, generated: generatedPaths, bytes: total, largest, output: '.cloudflare-build' }));

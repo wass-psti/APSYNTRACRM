@@ -120,9 +120,9 @@ try {
     };
   });
 
-  assert.equal(result.workManagementCount, 16);
+  assert.equal(result.workManagementCount, 17);
   assert.equal(result.foreignWorkspaceCount, 0);
-  assert.equal(result.renderedLinkCount, 16);
+  assert.equal(result.renderedLinkCount, 17);
   assert.equal(result.deniedForeignRoutes, 0);
   assert.equal(result.deniedOwnerRoutes, 0);
   assert.equal(result.ordinaryRouteAllowed, true);
@@ -138,7 +138,7 @@ try {
   const mobileIconNames = await mobileLinks.locator("svg").evaluateAll((icons) =>
     icons.map((icon) => icon.dataset.lucideIcon),
   );
-  assert.equal(mobileLinkCount, 16);
+  assert.equal(mobileLinkCount, 17);
   assert.deepEqual(mobileIconNames, result.iconNames.map((application) => application.icon));
   assert.equal(await page.locator('[data-application-id="toolbox"]').count(), 0);
   assert.equal(await page.locator('[data-application-id="talkbox"]').count(), 1);
@@ -188,8 +188,8 @@ try {
   console.log('CP_CRM_ICON_01D_MOBILE_HOME_DIAGNOSTIC',JSON.stringify({
     ...mobileState,pageErrors,mobileFailedRequests
   }));
-  assert.equal(mobileState.svgIcons,16,'mobile home must render 16 primary Lucide application icons');
-  assert.equal(mobileState.favoriteIcons,16,'mobile home must render 16 Lucide favorite controls');
+  assert.equal(mobileState.svgIcons,17,'mobile home must render 17 primary Lucide application icons');
+  assert.equal(mobileState.favoriteIcons,17,'mobile home must render 17 Lucide favorite controls');
   const mobileLauncherIconNames = await mobilePage
     .locator('.apsm-applications .apsm-list-row .apsm-list-icon svg[data-lucide-icon]')
     .evaluateAll((icons)=>icons.map((icon)=>icon.dataset.lucideIcon));
@@ -197,7 +197,7 @@ try {
   const mobileFavoriteIconNames = await mobilePage
     .locator('.apsm-applications .apsm-list-row .apsm-list-star svg[data-lucide-icon]')
     .evaluateAll((icons)=>icons.map((icon)=>icon.dataset.lucideIcon));
-  assert.deepEqual(mobileFavoriteIconNames,Array(16).fill('star'));
+  assert.deepEqual(mobileFavoriteIconNames,Array(17).fill('star'));
   const mobileBottomIconNames = await mobilePage
     .locator('.apsm-bottom-nav svg[data-lucide-icon]')
     .evaluateAll((icons)=>icons.map((icon)=>icon.dataset.lucideIcon));

@@ -9,7 +9,7 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
 }
-:root { color-scheme: light; --background:#f5f6fa; --foreground:#172033; --card:#ffffff; --muted:#edeef5; --muted-foreground:#526079; --border:#dce1eb; --primary:#5540ce; --primary-foreground:#ffffff; }
+:root, :host, .inventory-root { color-scheme: light; --background:#f5f6fa; --foreground:#172033; --card:#ffffff; --muted:#edeef5; --muted-foreground:#526079; --border:#dce1eb; --primary:#5540ce; --primary-foreground:#ffffff; }
 [data-theme="dark"] { color-scheme:dark; --background:#111523; --foreground:#eef0fa; --card:#1a2031; --muted:#242c40; --muted-foreground:#a9b3c9; --border:#343d52; --primary:#a99aff; --primary-foreground:#191334; }
 body { margin:0; font-family:Arial,Helvetica,sans-serif; background:var(--background); }
 input,select { min-width:0; }
@@ -23,3 +23,16 @@ input,select { min-width:0; }
 
 .inventory-nav[aria-current="page"] { background: color-mix(in srgb, var(--primary) 12%, var(--card)); color: var(--primary); font-weight: 700; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 22%, transparent); }
 @media (max-width: 767px) { .inventory-nav { flex: 1 1 auto; min-width: 0; padding-inline: 0.65rem; } }
+
+.inventory-progress { appearance:none; height:0.65rem; border:0; border-radius:999px; overflow:hidden; background:var(--muted); color:var(--primary); }
+.inventory-progress::-webkit-progress-bar { background:var(--muted); }
+.inventory-progress::-webkit-progress-value { background:var(--primary); }
+.inventory-progress::-moz-progress-bar { background:var(--primary); }
+.inventory-progress-out::-webkit-progress-value { background:#d97706; }
+.inventory-progress-out::-moz-progress-bar { background:#d97706; }
+.inventory-dialog { position:fixed; inset:0; margin:auto; width:min(92%,42rem); max-height:90vh; overflow:auto; border:1px solid var(--border); border-radius:1rem; padding:1.25rem; background:var(--card); color:var(--foreground); box-shadow:0 16px 60px #0004; }
+.inventory-dialog::backdrop { background:#0f172a88; }
+
+:host { display:block; min-width:0; font-family:Arial,Helvetica,sans-serif; }
+
+.inventory-sheet { inset:0 0 0 auto; margin:0; height:100dvh; max-height:100dvh; width:min(95vw,30rem); border-radius:1rem 0 0 1rem; }
