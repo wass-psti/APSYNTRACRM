@@ -140,4 +140,62 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.inventory_report_v1(uuid,text,text,date,date,text,integer) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.inventory_report_v1(uuid,text,text,date,date,text,integer) TO authenticated;
+-- All dashboard counts are server-authoritative, company-scoped, and bounded.
+-- Issue frequency excludes intercompany dispatch; it is not demand forecasting.
+CREATE FUNCTION public.inventory_operational_summary_v1(p_workspace_id uuid,p_company_code text DEFAULT NULL)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
+DECLARE a uuid; months jsonb; categories jsonb; frequency jsonb; active_count bigint;
+  as_of date:=(now() AT TIME ZONE 'Asia/Manila')::date; start_month date;
+BEGIN
+  a:=inventory.require_workspace(p_workspace_id);
+  IF p_company_code IS NOT NULL AND p_company_code NOT IN ('WASS','PSTI') THEN
+    RAISE EXCEPTION 'Invalid report company' USING ERRCODE='22023';
+  END IF;
+  start_month:=(date_trunc('month',as_of::timestamp)-interval '5 months')::date;
+  WITH events AS (
+    SELECT date_trunc('month',m.created_at AT TIME ZONE 'Asia/Manila')::date AS month,
+      count(*) FILTER(WHERE m.kind='receive') AS received,
+      count(*) FILTER(WHERE m.kind='issue') AS issued,
+      count(*) FILTER(WHERE m.kind='adjust') AS adjusted
+    FROM inventory.stock_movements m
+    WHERE m.workspace_id=p_workspace_id AND (p_company_code IS NULL OR m.company_code=p_company_code)
+      AND m.created_at>=start_month::timestamp AT TIME ZONE 'Asia/Manila'
+      AND m.created_at<(as_of+1)::timestamp AT TIME ZONE 'Asia/Manila'
+    GROUP BY 1
+  )
+  SELECT jsonb_agg(jsonb_build_object('month',to_char(s.month,'YYYY-MM'),
+    'received',coalesce(e.received,0),'issued',coalesce(e.issued,0),'adjusted',coalesce(e.adjusted,0)) ORDER BY s.month)
+    INTO months FROM generate_series(start_month::timestamp,date_trunc('month',as_of::timestamp),interval '1 month') s(month)
+    LEFT JOIN events e ON e.month=s.month::date;
+  WITH counts AS (
+    SELECT c.id,coalesce(parent.name||' / ','')||c.name AS label,count(*) AS count
+    FROM inventory.items i JOIN inventory.categories c ON c.workspace_id=i.workspace_id AND c.id=i.category_id
+    LEFT JOIN inventory.categories parent ON parent.workspace_id=c.workspace_id AND parent.id=c.parent_id
+    WHERE i.workspace_id=p_workspace_id AND i.archived_at IS NULL AND (p_company_code IS NULL OR i.company_code=p_company_code)
+    GROUP BY c.id,c.name,parent.name
+  ), ranked AS (
+    SELECT *,row_number() OVER(ORDER BY count DESC,id) AS rn FROM counts
+  ), display AS (
+    SELECT id::text,label,count,rn FROM ranked WHERE rn<=8
+    UNION ALL SELECT 'other','Other categories',sum(count)::bigint,9 FROM ranked WHERE rn>8 HAVING count(*)>0
+  )
+  SELECT coalesce(jsonb_agg(jsonb_build_object('id',id,'label',label,'count',count) ORDER BY rn),'[]'::jsonb) INTO categories FROM display;
+  WITH item_frequency AS (
+    SELECT i.id,count(m.id) AS issues
+    FROM inventory.items i LEFT JOIN inventory.stock_movements m ON m.workspace_id=i.workspace_id AND m.item_id=i.id
+      AND m.company_code=i.company_code AND m.kind='issue' AND m.reason<>'Transfer dispatch'
+      AND m.created_at>=(as_of-89)::timestamp AT TIME ZONE 'Asia/Manila'
+      AND m.created_at<(as_of+1)::timestamp AT TIME ZONE 'Asia/Manila'
+    WHERE i.workspace_id=p_workspace_id AND i.archived_at IS NULL AND (p_company_code IS NULL OR i.company_code=p_company_code)
+    GROUP BY i.id
+  )
+  SELECT jsonb_build_object('none',count(*) FILTER(WHERE issues=0),'occasional',count(*) FILTER(WHERE issues BETWEEN 1 AND 4),
+    'frequent',count(*) FILTER(WHERE issues>=5)),count(*) INTO frequency,active_count FROM item_frequency;
+  RETURN jsonb_build_object('contract','inventory-operational-summary-v1','workspaceId',p_workspace_id,'actorId',a,
+    'companyCode',p_company_code,'asOf',as_of,'months',months,'categories',categories,'frequency',frequency,'activeCount',active_count);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.inventory_operational_summary_v1(uuid,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.inventory_operational_summary_v1(uuid,text) TO authenticated;
+
 COMMIT;

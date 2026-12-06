@@ -40,6 +40,13 @@ try {
       const name=path.split('/').at(-1),a=options.body;
       calls.push({name,args:a,kind:options.requestKind,retry:options.retryUnauthorized});
       if(a.p_workspace_id!==w)throw Error('wrong workspace');
+      if(name==='inventory_operational_summary_v1'){
+        if(!state.reports)throw fail('PGRST202',404);
+        const n=state.items.filter(i=>!i.archived_at&&(!a.p_company_code||i.company_code===a.p_company_code)).length;
+        return structuredClone({...envelope,contract:'inventory-operational-summary-v1',companyCode:a.p_company_code,asOf:'2026-12-06',
+          months:['07','08','09','10','11','12'].map(month=>({month:'2026-'+month,received:month==='12'?3:0,issued:0,adjusted:0})),
+          categories:n?[{id:state.categories[0].id,label:state.categories[0].name,count:n}]:[],frequency:{none:n,occasional:0,frequent:0},activeCount:n});
+      }
       if(name==='inventory_report_v1'){
         if(!state.reports)throw fail('PGRST202',404);
         const kind=a.p_kind,company=a.p_company_code;
@@ -494,12 +501,12 @@ try {
   assert.equal(download.suggestedFilename(),'inventory-movements-all.csv');
   const csv=await readFile(await download.path(),'utf8');
   assert(csv.includes('Purchase receipt')&&csv.includes('Movement'));
-  await go('Dashboard');
+  await go('Dashboard');await page.getByRole('heading',{name:'Six-month stock movement activity'}).waitFor();await page.getByRole('heading',{name:'90-day issue frequency'}).waitFor();
   await page.evaluate(()=>{window.inventoryHarness.state.unavailable=true;});
   await go('Refresh');await page.getByRole('alert').getByText(/not activated/).waitFor();
   const calls=await page.evaluate(()=>window.inventoryHarness.calls);
   assert.ok(calls.some(x=>x.name==='inventory_snapshot_v1'&&x.kind==='read'));
-  const readNames=['inventory_snapshot_v1','inventory_metrics_v1','inventory_stock_detail_v1','inventory_documents_v1','inventory_batches_v1','inventory_stock_overview_v1','inventory_item_labels_v1','inventory_purchases_v1','inventory_purchase_sources_v1','inventory_purchase_history_v1','inventory_purchase_metrics_v1','inventory_purchase_context_v1','inventory_report_v1'];
+  const readNames=['inventory_snapshot_v1','inventory_metrics_v1','inventory_stock_detail_v1','inventory_documents_v1','inventory_batches_v1','inventory_stock_overview_v1','inventory_item_labels_v1','inventory_purchases_v1','inventory_purchase_sources_v1','inventory_purchase_history_v1','inventory_purchase_metrics_v1','inventory_purchase_context_v1','inventory_report_v1','inventory_operational_summary_v1'];
   assert.ok(calls.filter(x=>readNames.includes(x.name)).every(x=>x.kind==='read'));
   assert.ok(calls.filter(x=>!readNames.includes(x.name)).every(x=>x.kind==='mutation'&&x.retry===false));
   assert.deepEqual(errors,[]);

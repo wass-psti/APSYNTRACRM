@@ -25,3 +25,6 @@ M1 initial source/production gap findings documented; remaining actual scanner/m
 
 ## Report traceability extension
 Add individual delivery receipt line history and explicit transfer/requisition UOM labels (current source item unit; historical movement unit remains pinned in the ledger). Correct exact duplicate delivery unique-index error in addition to over-receipt. Extend packaged browser fixture to prove unavailable-service behavior, report selection, bounded pagination and full CSV download. Await terminal regression.
+
+## Operational intelligence candidate
+Add independent server-authoritative summary: six complete month slots with event counts, top eight active SKU categories and explicit remainder, and 90-day descriptive issue frequency for active items (0, 1–4, 5+; excludes transfer dispatch). No mixed-unit totals or model training. Dashboard has responsive accessible table and chart; existing stock and purchasing metrics remain intact. Category distribution is counts, not cost. All 6,651 existing identities must remain unchanged. Await terminal regression.

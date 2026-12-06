@@ -24,3 +24,9 @@ export function reportCsv(kind:ReportKind,rows:ReportRow[]){
   };
   return [d.columns.map(x=>cell(x,false)).join(","),...rows.map(r=>r.cells.map((x,i)=>cell(x,(d.numeric as readonly number[]).includes(i))).join(","))].join("\r\n");
 }
+
+export type OperationalSummary={
+  asOf:string;months:{month:string;received:number;issued:number;adjusted:number}[];
+  categories:{id:string;label:string;count:number}[];
+  frequency:{none:number;occasional:number;frequent:number};activeCount:number;
+};

@@ -28,6 +28,12 @@ BEGIN
   r:=public.inventory_report_v1(w,'historical','WASS',NULL,d);
   ASSERT jsonb_array_length(r->'records')>0;
   ASSERT jsonb_array_length(public.inventory_report_v1(w,'historical','WASS',NULL,'1900-01-01')->'records')=0;
+  r:=public.inventory_operational_summary_v1(w,'WASS');
+  ASSERT jsonb_array_length(r->'months')=6;
+  ASSERT r->'months'->5->>'month'=to_char(d,'YYYY-MM');
+  ASSERT (r->'frequency'->>'none')::int+(r->'frequency'->>'occasional')::int+(r->'frequency'->>'frequent')::int=(r->>'activeCount')::int;
+  ASSERT (SELECT coalesce(sum((x->>'count')::int),0) FROM jsonb_array_elements(r->'categories') x)=(r->>'activeCount')::int;
+  ASSERT (r->'months'->5->>'received')::int>0;
   r:=public.inventory_report_v1(w,'activity','WASS',d,d);
   ASSERT jsonb_array_length(r->'records')=1 AND (r->'records'->0->'cells'->>2)::int>0;
   BEGIN

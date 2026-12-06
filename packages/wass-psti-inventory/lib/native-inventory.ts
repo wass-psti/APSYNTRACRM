@@ -1,5 +1,5 @@
 // Native master-data contract. Uses the existing signed CRM API only.
-import {reportDefinitions,type ReportQuery,type ReportPage,type ReportRow} from './inventory-reports.ts';
+import {reportDefinitions,type ReportQuery,type ReportPage,type ReportRow,type OperationalSummary} from './inventory-reports.ts';
 export type Company = "WASS" | "PSTI";
 export type CompanyFilter = Company | "ALL";
 export type ReferenceKind = "category" | "unit" | "supplier" | "location";
@@ -193,6 +193,24 @@ export function createNativeInventoryRepository(scope:InventoryScope) {
     return response;
   }
   return {
+    async operationalSummary(company:CompanyFilter):Promise<OperationalSummary> {
+      const row=await rpc("inventory_operational_summary_v1",{p_company_code:company==="ALL"?null:company},"inventory-operational-summary-v1");
+      const count=(n:unknown):number=>{if(typeof n!=="number"||!Number.isSafeInteger(n)||n<0)throw Error("Invalid operational count.");return n;};
+      if(row.companyCode!==(company==="ALL"?null:company)||typeof row.asOf!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(row.asOf))throw Error("Invalid dashboard scope.");
+      const months=records(row.months).map(x=>{
+        if(typeof x.month!=="string"||!/^\d{4}-(0[1-9]|1[0-2])$/.test(x.month))throw Error("Invalid month.");
+        return {month:x.month,received:count(x.received),issued:count(x.issued),adjusted:count(x.adjusted)};
+      });
+      const categories=records(row.categories).map(x=>{
+        if(typeof x.id!=="string"||(!validId(x.id)&&x.id!=="other")||typeof x.label!=="string")throw Error("Invalid category count.");
+        return {id:x.id,label:x.label,count:count(x.count)};
+      });
+      const f=object(row.frequency),frequency={none:count(f.none),occasional:count(f.occasional),frequent:count(f.frequent)},activeCount=count(row.activeCount);
+      if(months.length!==6||months.some((x,i)=>i>0&&x.month<=months[i-1].month)||months.at(-1)?.month!==row.asOf.slice(0,7)||
+        categories.length>9||new Set(categories.map(x=>x.id)).size!==categories.length||categories.reduce((n,x)=>n+x.count,0)!==activeCount||
+        frequency.none+frequency.occasional+frequency.frequent!==activeCount)throw Error("Inconsistent operational summary.");
+      return {asOf:row.asOf,months,categories,frequency,activeCount};
+    },
     async report(query:ReportQuery,after:string|null=null):Promise<ReportPage> {
       const {kind,company,from,through}=query;
       const d=reportDefinitions[kind];
