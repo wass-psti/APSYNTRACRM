@@ -1,4 +1,4 @@
-import { createElement as h, useEffect } from "react";
+import { createElement as h, useLayoutEffect } from "react";
 import { CrmRuntimeProvider, useCrmRuntime } from "../../../react/platform/crm-runtime.ts";
 import "./styles.css";
 
@@ -13,7 +13,7 @@ import "./styles.css";
 function TimeTrackerSurface({ html, onReady }) {
   useCrmRuntime();
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     onReady?.();
   }, [onReady]);
 
