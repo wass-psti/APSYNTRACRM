@@ -7,6 +7,7 @@ export interface ReactHostReadyProps {
 
 export interface ReactHostMount {
   readonly ready: Promise<boolean>;
+  update(nextProps?: Record<string, unknown>): boolean;
   dispose(): void;
 }
 
@@ -21,6 +22,7 @@ export interface ReactHostAdapterDependencies {
   createRoot: (
     container: Element | DocumentFragment,
   ) => Pick<Root, "render" | "unmount">;
+  flushSync?: (commit: () => void) => void;
 }
 
 export function createReactHostAdapter(
