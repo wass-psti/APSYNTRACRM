@@ -40,6 +40,65 @@ try {
       const name=path.split('/').at(-1),a=options.body;
       calls.push({name,args:a,kind:options.requestKind,retry:options.retryUnauthorized});
       if(a.p_workspace_id!==w)throw Error('wrong workspace');
+      if(name==='inventory_metrics_v1'){
+        if(!state.transactions)throw fail('PGRST202',404);
+        const company=a.p_company_code,active=state.items.filter(i=>!i.archived_at&&(!company||i.company_code===company));
+        const movements=(state.movements??[]).filter(m=>!company||m.company_code===company);
+        const stocked=active.filter(i=>movements.some(m=>m.item_id===i.id&&Number(m.after_quantity)>0));
+        return structuredClone({...envelope,contract:'inventory-metrics-v1',companyCode:company,
+          summary:{activeItems:active.length,inStock:stocked.length,outOfStock:active.length-stocked.length,lowStock:0,reservedItems:0},
+          openTransfers:0,openRequisitions:0,recent:movements.slice(0,10)});
+      }
+      if(name==='inventory_stock_detail_v1'){
+        const movements=(state.movements??[]).filter(m=>m.item_id===a.p_item_id&&m.company_code===a.p_company_code);
+        const last=movements[0];
+        const balances=last?[{workspace_id:w,company_code:last.company_code,item_id:last.item_id,location_id:last.location_id,
+          on_hand:last.after_quantity,reserved:'0.000',available:last.after_quantity,version:last.id}]:[];
+        return structuredClone({...envelope,contract:'inventory-stock-detail-v1',companyCode:a.p_company_code,itemId:a.p_item_id,balances,movements,nextCursor:null});
+      }
+      if(name==='inventory_post_movement_v1'){
+        state.movements??=[];state.receipts??={};
+        if(state.receipts[a.p_command_id])return structuredClone(state.receipts[a.p_command_id]);
+        const prior=state.movements.find(m=>m.item_id===a.p_item_id&&m.location_id===a.p_location_id);
+        const before=Number(prior?.after_quantity??0),delta=Number(a.p_delta),after=before+delta;
+        if(after<0)throw fail('PT409',409);
+        const id=String(state.movements.length+1),m={id,workspace_id:w,company_code:a.p_company_code,item_id:a.p_item_id,location_id:a.p_location_id,kind:a.p_kind,
+          delta:delta.toFixed(3),before_quantity:before.toFixed(3),after_quantity:after.toFixed(3),reason:a.p_reason,reference:a.p_reference,created_at:'2026-12-06T00:00:00Z'};
+        state.movements.unshift(m);
+        const receipt={...envelope,contract:'inventory-movement-v1',commandId:a.p_command_id,movementId:id,companyCode:a.p_company_code,itemId:a.p_item_id,
+          locationId:a.p_location_id,before:m.before_quantity,delta:m.delta,after:m.after_quantity,reserved:'0.000',version:id};
+        state.receipts[a.p_command_id]=receipt;
+        if(state.loseReceipt){state.loseReceipt=false;throw Error('fixture connection lost after commit');}
+        return structuredClone(receipt);
+      }
+      if(name==='inventory_documents_v1'){
+        const records=(state.documents??[]).filter(d=>d.kind===a.p_kind).map(d=>d.record).filter(d=>!a.p_company_code||
+          d.company_code===a.p_company_code||d.source_company===a.p_company_code||d.destination_company===a.p_company_code).sort((x,y)=>x.id.localeCompare(y.id));
+        return structuredClone({...envelope,contract:'inventory-documents-v1',kind:a.p_kind,records,nextCursor:null});
+      }
+      if(name==='inventory_transfer_command_v1'||name==='inventory_requisition_command_v1'){
+        state.documents??=[];const kind=name.includes('transfer')?'transfer':'requisition';
+        const entry=state.documents.find(d=>d.kind===kind&&d.record.id===a.p_id);
+        let record;
+        if(a.p_action==='create'){
+          record={...a.p_record,id:a.p_id,workspace_id:w,version:'1',status:kind==='transfer'?'draft':'requested',
+            ...(kind==='transfer'?{received:'0.000'}:{issued:'0.000',returned:'0.000'})};state.documents.push({kind,record});
+        }else{
+          if(!entry||entry.record.version!==a.p_expected_version)throw fail('PT409',409);
+          record={...entry.record,version:String(Number(entry.record.version)+1)};
+          const action=a.p_action;
+          if(action==='submit')record.status='requested';
+          else if(action==='approve')record.status='approved';
+          else if(action==='dispatch')record.status='in_transit';
+          else if(action==='receive'){record.received=(Number(record.received)+Number(a.p_record.quantity)).toFixed(3);record.status=record.received===record.quantity?'received':'partially_received';}
+          else if(action==='issue'){record.issued=(Number(record.issued)+Number(a.p_record.quantity)).toFixed(3);record.status=record.issued===record.quantity?'issued':'partially_issued';}
+          else if(action==='return'){record.returned=(Number(record.returned)+Number(a.p_record.quantity)).toFixed(3);if(record.returned===record.quantity)record.status='returned';}
+          else if(action==='cancel')record.status='cancelled';
+          else throw Error('unexpected lifecycle action');
+          entry.record=record;
+        }
+        return structuredClone({...envelope,contract:'inventory-'+kind+'-v1',commandId:a.p_command_id,record});
+      }
       if(name==='inventory_snapshot_v1'){
         if(state.unavailable)throw fail('PGRST202',404);
         const company=a.p_company_code,items=state.items.filter(i=>(!company||i.company_code===company)&&(a.p_include_archived||!i.archived_at)&&(!a.p_after_id||i.id>a.p_after_id)).sort((x,y)=>x.id.localeCompare(y.id));
@@ -142,11 +201,58 @@ try {
   await page.getByText('Archived',{exact:true}).first().waitFor();
   await go('Stock Movements');await page.getByRole('heading',{name:'Stock Movements — not yet available'}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Record movement'}).count(),0);
+  // Enable transaction contracts only after verifying the old backend fallback.
+  // Fixture transport checks UI wiring, not database transaction integrity.
+  await page.evaluate(()=>{
+    const {state}=window.inventoryHarness;
+    const active={...state.items[0],archived_at:null,version:1};
+    state.items[0]=active;
+    const dest={...active,id:crypto.randomUUID(),company_code:'PSTI',name:'Fixture destination',sku:'QA-PSTI-001'};
+    const location={id:crypto.randomUUID(),workspace_id:active.workspace_id,company_code:'PSTI',name:'Destination warehouse',depth:1,parent_id:null,version:1};
+    state.locations.push(location);state.items.push({...dest,default_location_id:location.id});
+    state.transactions=true;state.loseReceipt=true;
+  });
+  await go('Refresh');
+  await page.getByRole('heading',{name:'Record movement',exact:true}).waitFor();
+  await page.getByLabel('Stock item',{exact:true}).selectOption({label:'WASS · QA-NATIVE-001 — Fixture relay updated'});
+  await page.getByLabel('Stock location',{exact:true}).selectOption({label:'Warehouse / Room'});
+  await fill('Quantity','10.125');await fill('Reason','Opening fixture');await go('Record movement');
+  await page.getByRole('button',{name:'Retry original command'}).waitFor();
+  await go('Retry original command');
+  await page.getByText('On hand: 10.125',{exact:true}).waitFor();
+  const retryIds=await page.evaluate(()=>window.inventoryHarness.calls.filter(c=>c.name==='inventory_post_movement_v1').map(c=>c.args.p_command_id));
+  assert.equal(retryIds.length,2);assert.equal(retryIds[0],retryIds[1]);
+  await go('Transfers');
+  await page.getByLabel('Source item',{exact:true}).selectOption({label:'WASS · QA-NATIVE-001 — Fixture relay updated'});
+  await page.getByLabel('Source location',{exact:true}).selectOption({label:'Warehouse / Room'});
+  await page.getByLabel('Destination item',{exact:true}).selectOption({label:'PSTI · QA-PSTI-001 — Fixture destination'});
+  await page.getByLabel('Destination location',{exact:true}).selectOption({label:'Destination warehouse'});
+  await fill('Quantity','2.000');await go('Create transfer');
+  await page.getByText('draft',{exact:true}).waitFor();await go('Submit');
+  await page.getByText('requested',{exact:true}).waitFor();await go('Approve');
+  await page.getByText('approved',{exact:true}).waitFor();await go('Dispatch');
+  await page.getByText('in transit',{exact:true}).waitFor();await fill('Receive quantity','1');await go('Receive');
+  await page.getByText('partially received',{exact:true}).waitFor();await fill('Receive quantity','1');await go('Receive');
+  await page.getByText('received',{exact:true}).waitFor();
+  await go('Requisitions');
+  await page.getByLabel('Stock item',{exact:true}).selectOption({label:'WASS · QA-NATIVE-001 — Fixture relay updated'});
+  await page.getByLabel('Stock location',{exact:true}).selectOption({label:'Warehouse / Room'});
+  await fill('Quantity','2');await fill('Department','IT');await fill('Purpose','Fixture');await go('Create requisition');
+  await page.getByText('requested',{exact:true}).waitFor();await go('Approve');
+  await page.getByText('approved',{exact:true}).waitFor();await fill('Issue quantity','1');await go('Issue');
+  await page.getByText('partially issued',{exact:true}).waitFor();await fill('Issue quantity','1');await go('Issue');
+  await page.getByText('issued',{exact:true}).waitFor();await fill('Return quantity','2');await go('Return');
+  await page.getByText('returned',{exact:true}).waitFor();
+  await go('Dashboard');await page.getByText('Native stock transactions are available.',{exact:false}).waitFor();
+  await page.getByRole('heading',{name:'Recent stock movements'}).waitFor();
+  await page.getByText('Opening fixture',{exact:false}).waitFor();
   await page.evaluate(()=>{window.inventoryHarness.state.unavailable=true;});
   await go('Refresh');await page.getByRole('alert').getByText(/not activated/).waitFor();
   const calls=await page.evaluate(()=>window.inventoryHarness.calls);
   assert.ok(calls.some(x=>x.name==='inventory_snapshot_v1'&&x.kind==='read'));
-  assert.ok(calls.filter(x=>x.name!=='inventory_snapshot_v1').every(x=>x.kind==='mutation'&&x.retry===false));
+  const readNames=['inventory_snapshot_v1','inventory_metrics_v1','inventory_stock_detail_v1','inventory_documents_v1'];
+  assert.ok(calls.filter(x=>readNames.includes(x.name)).every(x=>x.kind==='read'));
+  assert.ok(calls.filter(x=>!readNames.includes(x.name)).every(x=>x.kind==='mutation'&&x.retry===false));
   assert.deepEqual(errors,[]);
   console.log('PASS: packaged native host, signed DomainApi transport fixture, reference and item CRUD/archive, company scope, stale-write recovery, remount readback, responsive and theme parity, unavailable backend without fallback');
 }finally{await browser?.close();await new Promise(r=>server.close(r));}

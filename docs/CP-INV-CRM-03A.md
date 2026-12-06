@@ -27,3 +27,5 @@ Corrected lifecycle and frontend runs 47633354572 and 47633354584 passed at 4e49
 
 ## Native operational UI
 Add stock movement forms and per-location balances/history, single-item transfer and requisition forms/lifecycle controls, paginated registers, native dashboard metrics and capability detection. No synthetic fallback. Uncertain writes retain the original command in the mounted signed app; navigation/filter/refresh are disabled while unresolved. Browser transport fixture still needs extension and full verification; multi-item expansion remains pending.
+
+Extend packaged signed-host fixture to cover capability absence, movement submission with lost-receipt recovery using the original command ID, transfer and requisition lifecycle controls, metrics and read/write request classifications. Fixture tests are not production or SQL certification.
