@@ -86,6 +86,55 @@ React modules receive the existing `auth` and `api` instances from their current
 
 A later shared provider may expose existing references through React Context, but it must not become an independent source of truth.
 
+## 6.1 Existing runtime API contracts
+
+These names and signatures describe the existing JavaScript services at the baseline. They are compatibility references, not a request to create parallel React-owned services.
+
+### `AuthClient` (`frontend/session.js`)
+
+The browser default constructs the existing `GoTrueClient` provider with the current Supabase URL and publishable key, `storageKey: "apsyntra.crm.auth.v1"`, `persistSession: true`, `autoRefreshToken: true`, and `detectSessionInUrl: false`.
+
+The existing `AuthClient` exposes the following application-facing contract:
+
+| Member | Existing behavior |
+|---|---|
+| `isSignedIn`, `userId`, `accessToken` | Read the current in-memory provider-backed session |
+| `restore()` | Restore the provider session and verify the signed identity |
+| `signIn(email, password)` | Existing password sign-in; returns the verified user |
+| `getVerifiedUser({ fresh })` | Resolve the current provider user and ensure its ID matches the active session |
+| `token()` | Resolve a current access token through the provider's existing refresh lifecycle |
+| `authorized(path, options)` | Execute an authenticated request, recover once from an eligible 401, and retry eligible transient reads within the existing bounds |
+| `call(path, options)` | Execute the underlying request with the existing timeout, abort, and error normalization behavior |
+| `signOut({ scope })` | Existing local sign-out by default; global scope is a distinct explicit request |
+| `changePassword(newPassword)` | Existing authenticated password update |
+| `passwordRecovery(email, redirectTo)` | Existing password-recovery request |
+| `onExpired`, `onSessionChange` | Existing host lifecycle callbacks |
+
+`ApiError` remains the existing error type and carries the current `status` and `code` fields. React code should preserve the caller's error handling and must not turn transport, timeout, cancellation, or session-change failures into successful responses.
+
+### `DomainApi` (`frontend/data.js`)
+
+The existing `DomainApi` receives the active `AuthClient` instance in its constructor. Its principal host-facing contracts include:
+
+| Member | Existing behavior |
+|---|---|
+| `rpc(name, args, options)` | POST to the existing `/rest/v1/rpc/{name}` endpoint through `AuthClient.authorized`; retains the current read/mutation classification, read coalescing, retry behavior, and board-cache invalidation |
+| `context({ expectedWorkspaceId })` | Read the signed workspace context and retain the existing bounded invalidation reconciliation |
+| `effectiveAccess()` | Read the current effective-access projection; completed results are not cached across later calls |
+| `boards(status)` | Read the existing workspace board catalog |
+| `board(boardId, options)` | Read board shell and paginated items; retain cursor, count, identity, and invalidation checks |
+| `boardCached(boardId, options)` | Reuse an eligible in-memory board snapshot for the current signed user/workspace |
+| `boardNextPage(boardId, options)` | Continue an existing board snapshot through its cursor contract |
+| `nativeApplicationBoardContext(moduleId, options)` | Resolve the current native application and signed workspace context |
+| `searchWorkspaceContent(query, limit)` | Call the existing workspace search RPC |
+| `invalidateBoardCache(boardId, options)` | Invalidate the existing in-memory read snapshot and associated generation |
+
+The same service also owns existing board operations, group/item updates, issue snapshots, and atomic transaction methods. React components should use the relevant existing service method rather than constructing raw REST requests or changing RPC payloads.
+
+### Contract handoff
+
+The host receives `auth` and `api` references from the existing application adapter. The current application remains responsible for choosing the appropriate service method and translating the result into UI state. React Context may later make these same object references easier to consume; it must not create a second session or API source of truth.
+
 ## 7. React and TypeScript foundation specification
 
 ### Root package

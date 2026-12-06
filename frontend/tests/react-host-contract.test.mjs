@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createReactHostAdapter } from "../react/host/create-react-host-adapter.js";
+import * as host from "../react/host/create-react-host-adapter.js";
+
+const { createReactHostAdapter } = host;
 
 function createTestHost({ onRender } = {}) {
   const calls = {

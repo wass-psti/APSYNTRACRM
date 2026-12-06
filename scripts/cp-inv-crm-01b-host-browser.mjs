@@ -43,7 +43,8 @@ try {
       if(name==='inventory_snapshot_v1'){
         if(state.unavailable)throw fail('PGRST202',404);
         const company=a.p_company_code,items=state.items.filter(i=>(!company||i.company_code===company)&&(a.p_include_archived||!i.archived_at)&&(!a.p_after_id||i.id>a.p_after_id)).sort((x,y)=>x.id.localeCompare(y.id));
-        return {...envelope,contract:'inventory-snapshot-v1',companies,categories:state.categories,units:state.units,suppliers:state.suppliers,locations:state.locations.filter(x=>!company||x.company_code===company),items:items.slice(0,a.p_limit),nextCursor:items.length>a.p_limit?items[a.p_limit-1].id:null,activeItemCount:state.items.filter(i=>!i.archived_at&&(!company||i.company_code===company)).length,transactionMetricsAvailable:false};
+        // Model the JSON transport boundary: each receipt is independent of stored records.
+        return structuredClone({...envelope,contract:'inventory-snapshot-v1',companies,categories:state.categories,units:state.units,suppliers:state.suppliers,locations:state.locations.filter(x=>!company||x.company_code===company),items:items.slice(0,a.p_limit),nextCursor:items.length>a.p_limit?items[a.p_limit-1].id:null,activeItemCount:state.items.filter(i=>!i.archived_at&&(!company||i.company_code===company)).length,transactionMetricsAvailable:false});
       }
       if(name==='inventory_save_reference_v1'){
         const list=state[{category:'categories',unit:'units',supplier:'suppliers',location:'locations'}[a.p_kind]];
@@ -52,7 +53,7 @@ try {
         const record={...a.p_record,id:a.p_id,workspace_id:w,version:(prior?.version??0)+1};
         if(a.p_kind==='category')record.depth=record.parent_id?2:1;
         if(prior)list.splice(list.indexOf(prior),1,record);else list.push(record);
-        return {...envelope,contract:'inventory-reference-v1',kind:a.p_kind,record};
+        return structuredClone({...envelope,contract:'inventory-reference-v1',kind:a.p_kind,record});
       }
       const prior=state.items.find(i=>i.id===a.p_id);
       if(prior&&prior.version!==a.p_expected_version)throw fail('PT409',409);
@@ -61,12 +62,12 @@ try {
         const {barcode,qr,...recordInput}=a.p_record;
         const record={...recordInput,id:a.p_id,workspace_id:w,version:(prior?.version??0)+1,archived_at:null,identifiers:[...(barcode?[{kind:'barcode',value:barcode}]:[]),...(qr?[{kind:'qr',value:qr}]:[])]};
         if(prior)state.items.splice(state.items.indexOf(prior),1,record);else state.items.push(record);
-        return {...envelope,contract:'inventory-item-v1',record};
+        return structuredClone({...envelope,contract:'inventory-item-v1',record});
       }
       if(name==='inventory_archive_item_v1'&&prior){
         const record={...prior,archived_at:'2026-12-06T00:00:00Z',version:prior.version+1};
         state.items.splice(state.items.indexOf(prior),1,record);
-        return {...envelope,contract:'inventory-item-v1',record};
+        return structuredClone({...envelope,contract:'inventory-item-v1',record});
       }
       throw Error('unexpected RPC '+name);
     }};
@@ -114,8 +115,13 @@ try {
   // Simulate another committed session update and verify stale-write recovery.
   await page.getByRole('row').filter({hasText:'QA-NATIVE-001'}).getByRole('button',{name:'View'}).click();
   await go('Edit item');
-  await page.evaluate(()=>{window.inventoryHarness.state.items[0].version++;});
-  await fill('Item name','Stale edit');await go('Save item');await page.getByRole('alert').getByText(/another session/).waitFor();await go('Close');await go('Refresh');
+  await page.evaluate(()=>{const {state}=window.inventoryHarness;const prior=state.items[0];state.items[0]={...prior,version:prior.version+1};});
+  await fill('Item name','Stale edit');await go('Save item');
+  await page.getByRole('alert').getByText(/another session/).waitFor();
+  const stale=await page.evaluate(()=>{const {state,calls}=window.inventoryHarness;return {storedVersion:state.items[0].version,storedName:state.items[0].name,attempt:calls.filter(c=>c.name==='inventory_save_item_v1').at(-1).args.p_expected_version};});
+  assert.equal(stale.attempt,stale.storedVersion-1,'The signed editor must submit its original version');
+  assert.equal(stale.storedName,'Fixture relay updated','The stale edit must not commit');
+  await go('Close');await go('Refresh');
   await page.getByText('Fixture relay updated',{exact:true}).first().waitFor();
   // Remount the same signed host: the fixture transport retains committed records.
   await page.evaluate(async()=>{const {syncInventory,auth,scope}=window.inventoryHarness;auth.isSignedIn=false;await syncInventory(scope);});

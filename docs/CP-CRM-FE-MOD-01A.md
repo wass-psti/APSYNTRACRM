@@ -136,7 +136,7 @@ New React components must call existing application services or receive the exis
 
 `frontend/soft-minimalist.css` remains the authoritative Soft Minimalist token source. It defines 39 tokens across color, radius, spacing, shadow, focus, and motion.
 
-The Priority 5 CSS builder concatenates 90 ordered source stylesheets into `frontend/apsyntra-styles.bundle.css`. Source order is a compatibility contract. No global reset, stylesheet reordering, token replacement, or Tailwind preflight was introduced.
+The Priority 5 CSS builder concatenates 90 ordered source stylesheets into `frontend/apsyntra-styles.bundle.css`. Source order is a compatibility contract. The 39 light-theme `--sm-*` definitions and 12 dark-theme `--x-*` definitions are enumerated in [CP-CRM-FE-MOD-01A Design Token Inventory](./CP-CRM-FE-MOD-01A-DESIGN-TOKENS.md). No global reset, stylesheet reordering, token replacement, or Tailwind preflight was introduced.
 
 The current HTML policy includes `style-src-attr 'none'`. New component primitives that rely on runtime inline style attributes must be checked in the deployed browser context. This checkpoint does not relax CSP.
 
@@ -168,8 +168,13 @@ The production Worker remains:
 
 - Worker: `apsyntracrm`
 - Public origin: `https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/`
-- Wrangler asset directory: `.cloudflare-build`
+- Wrangler asset directory: `./.cloudflare-build`
+- HTML handling: `auto-trailing-slash`
+- Missing-path handling: `404-page`
+- Compatibility date: `2026-11-03`
 - Configuration: `wrangler.jsonc`
+
+The packager stages the public application beneath `.cloudflare-build/APSYNTRACRM/`; the Worker serves that prefix at the production URL. The validated production package contained 679 files (including 23 Inventory assets) and approximately 16.35 MB before upload. The existing generated IntraCom React bundle and stylesheet are rebuilt from source before packaging.
 
 `scripts/package-cloudflare-assets.mjs` remains responsible for packaging the public runtime. It includes the main frontend, Paseo static output, generated IntraCom assets, Inventory static export, and Inventory native host assets. It excludes test fixtures, source-only build directories, Supabase source, scripts, documentation, and the retired service worker.
 
@@ -192,6 +197,19 @@ npm test
 It runs `node --test frontend/tests/*.test.mjs` and the existing pretest build steps. The baseline tree contains 674 matching root frontend test files. The current main frontend validation workflow passed on the baseline commit.
 
 The new React host contract tests are included by the existing root test glob. The helper and test were also added to the existing syntax, lint, and formatting command lists.
+
+
+### Post-implementation validation
+
+The exact final source commit `ee325c1aa4fda5344d076674c4e062813acc6dfe` passed the main-branch workflow [47615989569](https://github.com/wass-psti/APSYNTRACRM/actions/runs/47615989569). Evidence from that run:
+
+- Root frontend suite: 4,754 tests; 4,752 passed, 2 intentionally skipped, 0 failed.
+- IntraCom build and host/browser checks passed.
+- Desktop, tablet portrait, tablet landscape, and mobile browser acceptance passed against the deployed Worker; no page errors, console errors, failed requests, or horizontal overflow were reported by the IntraCom production acceptance.
+- Cloudflare deployment completed; hosted byte-for-byte verification and release asset evidence passed.
+- The deployed Worker version was `2d1f1a94-885f-41a5-b739-13f293a5c010`.
+
+This run validates the React host integration and the existing frontend release path. It does not replace the separately identified CP-CRM-PERF-01B signed performance benchmark, whose FuelTrans benchmark failure remains pending attribution.
 
 ### Performance evidence and limitations
 

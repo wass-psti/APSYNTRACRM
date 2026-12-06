@@ -230,6 +230,12 @@ jobs:
           node --check scripts/cp-ft-ui09-browser.mjs
           node --check scripts/cp02-workspace-application-routing-browser.mjs
           node --check scripts/cp-crm-dropdown-02a-browser.mjs
+      - name: Verify React host source quality
+        run: |
+          node --check frontend/react/host/mount-react-host.js
+          node --check frontend/tests/react-host-contract.test.mjs
+          npx eslint frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs
+          npx prettier --check frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs
       - name: Check main HTML entry point
         run: |
           test -f index.html
