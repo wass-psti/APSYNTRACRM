@@ -117,7 +117,7 @@ This implementation adds ordinary TypeScript compilation and deterministic tests
 - Deployed Worker version: `097709e3-b970-4072-917f-a009e8628e0f`
 - Workflow run: `47624565714`
 - Frontend job: `146003706593`
-- Hosted parity result: `Hosted inventory parity: 19 assets match 96988188ac13c5c5be9bdadf19dae5d15a6da3e2`
+- Hosted parity result: `Hosted asset-manifest parity: 19 assets match 96988188ac13c5c5be9bdadf19dae5d15a6da3e2`
 
 ### Inference-only constraint
 
