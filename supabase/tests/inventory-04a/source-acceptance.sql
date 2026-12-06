@@ -44,7 +44,7 @@ BEGIN
     VALUES(rfq,7,w,material,a,gen_random_uuid(),'link_po','{}',
       jsonb_build_object('reference','QA-RFQ-CONTEXT','status','po_linked','supplier_po_id','51000000-0000-4000-8000-000000000002',
       'client_po_id',client,'client_po_kind','native','selection',jsonb_build_object('quote_id',quote,'quote_revision',2),
-      'quotes',jsonb_build_array(jsonb_build_object('id',quote,'revision',2,'reference','QA-QUOTE-CONTEXT','supplier','Supplier revised')))));
+      'quotes',jsonb_build_array(jsonb_build_object('id',quote,'revision',2,'reference','QA-QUOTE-CONTEXT','supplier','Supplier revised'))));
   INSERT INTO public.order_intake_orders(id,workspace_id,po_number,client_name,po_date,date_received,delivery_date,
     po_amount,vat_exclusive_amount,vat_amount,gross_profit,status,company,industry,fiscal_year)
     VALUES(client,w,'QA-CUSTOMER-CONTEXT','Synthetic customer','2026-12-06','2026-12-06','2026-12-10',
