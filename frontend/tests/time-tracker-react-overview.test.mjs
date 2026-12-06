@@ -114,6 +114,7 @@ test("React Overview renders the existing attendance dashboard as semantic compo
   assert.match(html, /data-tt-status="Active"/);
   assert.match(html, /data-tt-status="Completed"/);
   assert.match(html, /Verified Teammate/);
+  assert.match(html, /30m/);
   assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/);
   assert.doesNotMatch(html, /<img src=x onerror=/);
   assert.doesNotMatch(html, /latitude|longitude|Private location details/);
@@ -137,6 +138,7 @@ test("the native renderer retains a complete fallback inside the React mount poi
   assert.match(html, /data-tt-react-overview-mount/);
   assert.match(html, /class="tt-overview tt-overview-command"/);
   assert.match(html, /Verified Teammate/);
+  assert.match(html, /30m/);
   assert.match(html, /data-action="tt-overview-export"/);
 });
 
