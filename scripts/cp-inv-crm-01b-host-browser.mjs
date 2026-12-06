@@ -23,78 +23,124 @@ try {
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error'&&/Content Security Policy|violat/i.test(m.text()))errors.push(m.text());});
   await page.goto('http://127.0.0.1:'+server.address().port+'/harness');
+  // Fixture only: actual packaged native renderer and existing DomainApi,
+  // with a deterministic signed API transport. Real SQL is tested separately.
   const results=await page.evaluate(async()=>{
     const {syncInventory}=await import('/APSYNTRACRM/frontend/inventory-host.js');
-    const {WORK_MANAGEMENT_WORKSPACE_ID}=await import('/APSYNTRACRM/frontend/workspace-identity.js');
-    const auth={isSignedIn:true,userId:'fixture-user'};
-    const container=document.querySelector('#host');
-    const scope={container,auth,userId:auth.userId,workspaceId:WORK_MANAGEMENT_WORKSPACE_ID};
-    window.inventoryHarness={syncInventory,scope,auth};
-    const foreign=await syncInventory({...scope,workspaceId:'foreign'});
-    const unsigned=await syncInventory({...scope,auth:{isSignedIn:false,userId:auth.userId}});
-    const mounted=await syncInventory(scope);
-    return {foreign,unsigned,mounted};
+    const {DomainApi}=await import('/APSYNTRACRM/frontend/data.js');
+    const {WORK_MANAGEMENT_WORKSPACE_ID:w}=await import('/APSYNTRACRM/frontend/workspace-identity.js');
+    const u='20000000-0000-4000-8000-000000000001';
+    const companies=[{id:'20000000-0000-4000-8000-000000000010',code:'WASS',name:'WASS'},{id:'20000000-0000-4000-8000-000000000011',code:'PSTI',name:'PSTI'}];
+    const state={companies,categories:[],units:[],suppliers:[],locations:[],items:[]},calls=[];
+    const envelope={workspaceId:w,actorId:u};
+    const fail=(code,status)=>Object.assign(Error(code),{code,status});
+    const auth={isSignedIn:true,userId:u,accessToken:'fixture-token',async authorized(path,options){
+      if(!auth.isSignedIn)throw fail('42501',403);
+      if(options.signal?.aborted)throw Error('aborted');
+      const name=path.split('/').at(-1),a=options.body;
+      calls.push({name,args:a,kind:options.requestKind,retry:options.retryUnauthorized});
+      if(a.p_workspace_id!==w)throw Error('wrong workspace');
+      if(name==='inventory_snapshot_v1'){
+        if(state.unavailable)throw fail('PGRST202',404);
+        const company=a.p_company_code,items=state.items.filter(i=>(!company||i.company_code===company)&&(a.p_include_archived||!i.archived_at)&&(!a.p_after_id||i.id>a.p_after_id)).sort((x,y)=>x.id.localeCompare(y.id));
+        return {...envelope,contract:'inventory-snapshot-v1',companies,categories:state.categories,units:state.units,suppliers:state.suppliers,locations:state.locations.filter(x=>!company||x.company_code===company),items:items.slice(0,a.p_limit),nextCursor:items.length>a.p_limit?items[a.p_limit-1].id:null,activeItemCount:state.items.filter(i=>!i.archived_at&&(!company||i.company_code===company)).length,transactionMetricsAvailable:false};
+      }
+      if(name==='inventory_save_reference_v1'){
+        const list=state[{category:'categories',unit:'units',supplier:'suppliers',location:'locations'}[a.p_kind]];
+        const prior=list.find(x=>x.id===a.p_id);
+        if(prior&&prior.version!==a.p_expected_version)throw fail('PT409',409);
+        const record={...a.p_record,id:a.p_id,workspace_id:w,version:(prior?.version??0)+1};
+        if(a.p_kind==='category')record.depth=record.parent_id?2:1;
+        if(prior)list.splice(list.indexOf(prior),1,record);else list.push(record);
+        return {...envelope,contract:'inventory-reference-v1',kind:a.p_kind,record};
+      }
+      const prior=state.items.find(i=>i.id===a.p_id);
+      if(prior&&prior.version!==a.p_expected_version)throw fail('PT409',409);
+      if(name==='inventory_save_item_v1'){
+        if(state.items.some(i=>i.id!==a.p_id&&i.company_code===a.p_record.company_code&&i.sku.toLowerCase()===a.p_record.sku.toLowerCase()))throw fail('23505',409);
+        const {barcode,qr,...recordInput}=a.p_record;
+        const record={...recordInput,id:a.p_id,workspace_id:w,version:(prior?.version??0)+1,archived_at:null,identifiers:[...(barcode?[{kind:'barcode',value:barcode}]:[]),...(qr?[{kind:'qr',value:qr}]:[])]};
+        if(prior)state.items.splice(state.items.indexOf(prior),1,record);else state.items.push(record);
+        return {...envelope,contract:'inventory-item-v1',record};
+      }
+      if(name==='inventory_archive_item_v1'&&prior){
+        const record={...prior,archived_at:'2026-12-06T00:00:00Z',version:prior.version+1};
+        state.items.splice(state.items.indexOf(prior),1,record);
+        return {...envelope,contract:'inventory-item-v1',record};
+      }
+      throw Error('unexpected RPC '+name);
+    }};
+    const api=new DomainApi(auth),container=document.querySelector('#host'),scope={container,auth,api,userId:u,workspaceId:w};
+    window.inventoryHarness={syncInventory,scope,auth,state,calls};
+    return {foreign:await syncInventory({...scope,workspaceId:'foreign'}),unsigned:await syncInventory({...scope,auth:{...auth,isSignedIn:false}}),mounted:await syncInventory(scope)};
   });
   assert.deepEqual(results,{foreign:false,unsigned:false,mounted:true});
+  const go=name=>page.getByRole('button',{name,exact:true}).click();
+  const fill=(label,value)=>page.getByLabel(label,{exact:true}).fill(value);
+  const dialog=name=>page.getByRole('dialog',{name,exact:true});
   await page.getByRole('heading',{name:'Dashboard',exact:true}).waitFor();
+  await page.getByText('Native Inventory · persistent master data.',{exact:true}).waitFor();
+  await page.getByText('Not yet available',{exact:true}).first().waitFor();
   await page.evaluate(()=>document.documentElement.setAttribute('data-aps-monday-theme','dark'));
   await page.locator('[data-theme="dark"]').waitFor();
-  await page.getByRole('button',{name:'Inventory',exact:true}).click();
-  await page.getByRole('textbox',{name:'Search stock'}).fill('LAB-0231');
-  assert.equal(await page.getByRole('row').count(),3);
+  await go('Reference directories');
+  for(const [kind,label,value] of [['category','Category name','Components'],['unit','Unit name','Piece'],['supplier','Supplier name','Fixture supplier']]){
+    await go('New '+kind);await fill(label,value);await go('Save '+kind);await dialog('New '+kind).waitFor({state:'hidden'});await page.getByText(value,{exact:true}).first().waitFor();
+  }
+  await go('New category');await page.getByLabel('Parent category').selectOption({label:'Components'});await fill('Category name','Sensors');await go('Save category');await page.getByText('Components / Sensors',{exact:true}).waitFor();
+  await go('Locations');await go('New location');await fill('Location name','Warehouse');await go('Save location');await page.getByText('WASS · Warehouse',{exact:true}).waitFor();
+  await go('New location');await page.getByLabel('Parent location').selectOption({label:'Warehouse'});await fill('Location name','Room');await go('Save location');await page.getByText('WASS · Warehouse / Room',{exact:true}).waitFor();
+  await go('Inventory');await go('New item');
+  await fill('SKU','QA-NATIVE-001');await fill('Item name','Fixture relay');
+  await page.getByLabel('Category',{exact:true}).selectOption({label:'Components / Sensors'});
+  await page.getByLabel('Unit',{exact:true}).selectOption({label:'Piece'});
+  await page.getByLabel('Supplier',{exact:true}).selectOption({label:'Fixture supplier'});
+  await page.getByLabel('Warehouse / location',{exact:true}).selectOption({label:'Warehouse / Room'});
+  await fill('Barcode','QA-BAR-001');await fill('QR identifier','QA-QR-001');await fill('Minimum stock','2');await fill('Unit cost (PHP)','100');
+  await go('Save item');await dialog('New item').waitFor({state:'hidden'});
+  await page.getByText('Fixture relay',{exact:true}).first().waitFor();
+  await page.getByRole('row').filter({hasText:'QA-NATIVE-001'}).getByRole('button',{name:'View'}).click();
+  await go('Edit item');await fill('Item name','Fixture relay updated');await go('Save item');await page.getByText('Fixture relay updated',{exact:true}).first().waitFor();
+  await page.getByRole('textbox',{name:'Search loaded items'}).fill('QA-NATIVE');
   await page.evaluate(async()=>{const {syncInventory,scope}=window.inventoryHarness;await syncInventory(scope);});
-  assert.equal(await page.getByRole('textbox',{name:'Search stock'}).inputValue(),'LAB-0231');
+  assert.equal(await page.getByRole('textbox',{name:'Search loaded items'}).inputValue(),'QA-NATIVE');
   await page.evaluate(()=>document.documentElement.setAttribute('data-aps-monday-theme','light'));
   await page.locator('[data-theme="light"]').waitFor();
-  assert.equal(await page.getByRole('textbox',{name:'Search stock'}).inputValue(),'LAB-0231');
+  assert.equal(await page.getByRole('textbox',{name:'Search loaded items'}).inputValue(),'QA-NATIVE');
+  await page.getByRole('combobox',{name:'Company',exact:true}).selectOption('PSTI');
+  await page.getByText('No matching item records.').first().waitFor();
+  await page.getByRole('combobox',{name:'Company',exact:true}).selectOption('ALL');
+  await page.getByText('Fixture relay updated',{exact:true}).first().waitFor();
+  // Simulate another committed session update and verify stale-write recovery.
+  await page.getByRole('row').filter({hasText:'QA-NATIVE-001'}).getByRole('button',{name:'View'}).click();
+  await go('Edit item');
+  await page.evaluate(()=>{window.inventoryHarness.state.items[0].version++;});
+  await fill('Item name','Stale edit');await go('Save item');await page.getByRole('alert').getByText(/another session/).waitFor();await go('Close');await go('Refresh');
+  await page.getByText('Fixture relay updated',{exact:true}).first().waitFor();
+  // Remount the same signed host: the fixture transport retains committed records.
   await page.evaluate(async()=>{const {syncInventory,auth,scope}=window.inventoryHarness;auth.isSignedIn=false;await syncInventory(scope);});
   assert.equal(await page.locator('#host').evaluate(x=>x.shadowRoot.childNodes.length),0);
   await page.evaluate(async()=>{const {syncInventory,auth,scope}=window.inventoryHarness;auth.isSignedIn=true;await syncInventory(scope);});
   await page.getByRole('heading',{name:'Dashboard',exact:true}).waitFor();
-  // Model actual CRM content widths, not only the full browser viewport.
-  for (const [width, hostWidth, direction] of [[1440,1068,'row'],[820,513,'column'],[390,366,'column']]) {
-    await page.setViewportSize({width,height:900});
-    await page.locator('#host').evaluate((node,w)=>{node.style.width=w+'px';},hostWidth);
+  await go('Inventory');await page.getByText('Fixture relay updated',{exact:true}).first().waitFor();
+  for(const [width,hostWidth,direction] of [[1440,1068,'row'],[820,513,'column'],[390,366,'column']]){
+    await page.setViewportSize({width,height:900});await page.locator('#host').evaluate((node,w)=>{node.style.width=w+'px';},hostWidth);
     const layout=await page.locator('.inventory-root').evaluate(node=>({width:node.clientWidth,scroll:node.scrollWidth,direction:getComputedStyle(node.firstElementChild).flexDirection}));
-    assert.equal(layout.width,hostWidth);
-    assert.equal(layout.direction,direction);
-    assert.ok(layout.scroll<=layout.width,'Dashboard overflow at host width '+hostWidth);
-    await page.getByRole('button',{name:'Inventory',exact:true}).click();
-    assert.equal(await page.locator('[data-mobile-stock]:visible').count(),direction==='column'?7:0);
-    assert.equal(await page.locator('.inventory-root').evaluate(node=>node.scrollWidth<=node.clientWidth),true);
-    await page.getByRole('button',{name:'Dashboard',exact:true}).click();
+    assert.equal(layout.width,hostWidth);assert.equal(layout.direction,direction);assert.ok(layout.scroll<=layout.width,'Inventory overflow');
+    assert.equal(await page.locator('[data-mobile-stock]:visible').count(),direction==='column'?1:0);
   }
-  await page.setViewportSize({width:1440,height:900});
-  await page.locator('#host').evaluate(node=>{node.style.width='1068px';});
-  // Capture browser-level request methods for native synthetic operations.
-  const requests=[];
-  const observe=request=>requests.push({method:request.method(),path:new URL(request.url()).pathname});
-  page.on('request',observe);
-  const go=name=>page.getByRole('button',{name,exact:true}).click();
-  const fill=(label,value)=>page.getByLabel(label,{exact:true}).fill(value);
-  await go('Locations');
-  for (const [label,value] of Object.entries({Warehouse:'QA warehouse',Storeroom:'Stores',Area:'Electrical',Bin:'QA-01'})) await fill(label,value);
-  await go('Add location');
-  await go('Inventory');await go('New item');
-  await page.getByLabel('Warehouse / location').selectOption({label:'WASS · QA warehouse / Stores / Electrical / QA-01'});
-  for (const [label,value] of Object.entries({SKU:'QA-EVIDENCE-001','Item name':'QA relay',Category:'Electrical',Unit:'pcs','Minimum stock':'2','Demo unit cost (PHP)':'100'})) await fill(label,value);
-  await go('Save item');await page.getByText('QA relay',{exact:true}).first().waitFor();
-  await page.getByRole('row').filter({hasText:'QA-EVIDENCE-001'}).getByRole('button',{name:'View'}).click();
-  await go('Edit item');await fill('Item name','QA relay updated');await go('Save item');
-  await go('Stock Movements');await page.getByLabel('Stock record').selectOption({label:'WASS · QA-EVIDENCE-001 · QA relay updated'});
-  for (const [kind,qty,balance] of [['Stock in','10','0 → 10'],['Stock out','3','10 → 7'],['Positive adjustment','2','7 → 9'],['Negative adjustment','1','9 → 8']]) {
-    await page.getByLabel('Movement type').selectOption(kind);await fill('Quantity',qty);await fill('Reason','QA evidence');await go('Record movement');await page.getByText(balance,{exact:true}).waitFor();
-  }
-  await go('Transfers');await page.getByLabel('Source / item').selectOption('7');await page.getByLabel('Destination warehouse').selectOption('psti-lab');await fill('Quantity','30');await go('Submit demo request');await go('Approve demo');await go('Dispatch');
-  for(const qty of ['10','20']){await fill('Receive quantity',qty);await go('Receive');}
-  await page.getByText('Received',{exact:true}).waitFor();
-  await go('Requisitions');await page.getByLabel('Stock record').selectOption('1');await fill('Quantity','4');await fill('Department','IT QA');await fill('Purpose','Evidence');await go('Submit requisition');await go('Approve request');await fill('Issue quantity','4');await go('Issue');await fill('Return quantity','4');await go('Return');await page.getByText('Returned',{exact:true}).waitFor();
-  await go('Purchasing');await page.getByRole('tab',{name:'Receiving'}).click();await fill('Receive purchase quantity','25');await go('Receive purchase');await page.getByText('Partially received',{exact:true}).waitFor();
-  await go('Reports');await page.getByRole('tab',{name:'Valuation'}).click();
-  const download=page.waitForEvent('download');await go('Export report CSV');assert.equal((await download).suggestedFilename(),'inventory-valuation-demo.csv');
-  page.off('request',observe);
-  assert.deepEqual(requests,[],'Synthetic native operations must not perform network requests');
-  console.log('PASS: constrained CRM host layout and method-level synthetic transaction trace '+JSON.stringify(requests));
+  await page.setViewportSize({width:1440,height:900});await page.locator('#host').evaluate(node=>{node.style.width='1068px';});
+  await page.getByRole('row').filter({hasText:'QA-NATIVE-001'}).getByRole('button',{name:'View'}).click();await go('Archive item');await go('Confirm archive');
+  await page.getByText('No matching item records.').first().waitFor();
+  await page.getByLabel('Include archived items').check();await page.getByText('Fixture relay updated',{exact:true}).first().waitFor();
+  await page.getByText('Archived',{exact:true}).first().waitFor();
+  await go('Stock Movements');await page.getByRole('heading',{name:'Stock Movements — not yet available'}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Record movement'}).count(),0);
+  await page.evaluate(()=>{window.inventoryHarness.state.unavailable=true;});
+  await go('Refresh');await page.getByRole('alert').getByText(/not activated/).waitFor();
+  const calls=await page.evaluate(()=>window.inventoryHarness.calls);
+  assert.ok(calls.some(x=>x.name==='inventory_snapshot_v1'&&x.kind==='read'));
+  assert.ok(calls.filter(x=>x.name!=='inventory_snapshot_v1').every(x=>x.kind==='mutation'&&x.retry===false));
   assert.deepEqual(errors,[]);
-  console.log('PASS: actual packaged native renderer, CSP, workspace and signed-state fixture, shell remount and disposal');
+  console.log('PASS: packaged native host, signed DomainApi transport fixture, reference and item CRUD/archive, company scope, stale-write recovery, remount readback, responsive and theme parity, unavailable backend without fallback');
 }finally{await browser?.close();await new Promise(r=>server.close(r));}

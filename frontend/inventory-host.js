@@ -7,7 +7,7 @@ async function loadRenderer(container,signal) {
   const shadow=container.shadowRoot||container.attachShadow({mode:'open'});
   const link=container.ownerDocument.createElement('link');
   link.rel='stylesheet';
-  link.href=new URL('./inventory-generated/inventory-host.css?v=cp-inv-crm-01b3',import.meta.url).href;
+  link.href=new URL('./inventory-generated/inventory-host.css?v=cp-inv-crm-02a3',import.meta.url).href;
   const ready=new Promise((resolve,reject)=>{
     const finish=(error)=>{link.onload=null;link.onerror=null;signal.removeEventListener('abort',abort);error?reject(error):resolve();};
     const abort=()=>finish(Error('Inventory mount cancelled.'));
@@ -17,7 +17,7 @@ async function loadRenderer(container,signal) {
   const target=container.ownerDocument.createElement('div');
   shadow.replaceChildren(link,target);
   await ready;
-  const url=new URL('./inventory-generated/inventory-host.js?v=cp-inv-crm-01b3',import.meta.url).href;
+  const url=new URL('./inventory-generated/inventory-host.js?v=cp-inv-crm-02a3',import.meta.url).href;
   const {mountInventory}=await import(/* @vite-ignore */ url);
   return {target,mountInventory};
 }
@@ -29,16 +29,23 @@ export function createInventoryHostSync({load=loadRenderer}={}) {
     try{previous?.mounted?.dispose();}catch(error){console.error('[Inventory] disposal failed',error);}
     previous?.container?.shadowRoot?.replaceChildren();
   }
-  return function sync({container,auth,userId,workspaceId}={}) {
-    if(!container||!auth?.isSignedIn||auth.userId!==userId||workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID){dispose();return Promise.resolve(false);}
-    if(active?.container===container&&active.userId===userId&&active.auth===auth)return active.ready;
+  return function sync({container,auth,api,userId,workspaceId}={}) {
+    if(!container||!auth?.isSignedIn||auth.userId!==userId||workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID||typeof api?.rpc!=='function'){dispose();return Promise.resolve(false);}
+    if(active?.container===container&&active.userId===userId&&active.auth===auth&&active.api===api&&active.workspaceId===workspaceId)return active.ready;
     dispose();
-    const current={container,auth,userId,mounted:null,ready:null,controller:new AbortController()};active=current;
+    const current={container,auth,api,userId,workspaceId,mounted:null,ready:null,controller:new AbortController()};active=current;
     const valid=()=>active===current&&container.isConnected&&auth.isSignedIn&&auth.userId===userId;
     current.ready=Promise.resolve().then(async()=>{
       const {target,mountInventory}=await load(container,current.controller.signal);
       if(!valid())return false;
-      current.mounted=mountInventory(target);
+      // Bind all calls to this host scope. A disposed host cannot issue or consume a receipt.
+      const scopedApi={async rpc(name,args,options){
+        if(!valid())throw Error('Inventory workspace changed.');
+        const result=await api.rpc(name,args,options);
+        if(!valid())throw Error('Inventory workspace changed.');
+        return result;
+      }};
+      current.mounted=mountInventory(target,{api:scopedApi,userId,workspaceId,signal:current.controller.signal});
       return true;
     }).catch(error=>{
       if(!valid())return false;
