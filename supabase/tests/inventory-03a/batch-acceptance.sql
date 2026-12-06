@@ -40,6 +40,8 @@ BEGIN
     PERFORM public.inventory_transfer_command_v1(w,gen_random_uuid(),l1,'submit',1);
     RAISE EXCEPTION 'Direct batch child mutation accepted';
   EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
+  ASSERT (public.inventory_metrics_v1(w,'WASS')->>'openTransfers')::int=1;
+  ASSERT jsonb_array_length(public.inventory_documents_v1(w,'transfer','WASS')->'records')=2;
   PERFORM public.inventory_batch_command_v1(w,gen_random_uuid(),batch,'transfer','submit',1);
   PERFORM public.inventory_batch_command_v1(w,gen_random_uuid(),batch,'transfer','approve',2);
   PERFORM public.inventory_batch_command_v1(w,gen_random_uuid(),batch,'transfer','dispatch',3);

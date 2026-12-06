@@ -208,6 +208,76 @@ BEGIN
     'kind',p_kind,'records',page,'nextCursor',cursor_id);
 END;
 $$;
+CREATE OR REPLACE FUNCTION public.inventory_documents_v1(p_workspace_id uuid,p_kind text,p_company_code text DEFAULT NULL,
+  p_after_id uuid DEFAULT NULL,p_limit integer DEFAULT 50)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $
+DECLARE a uuid; page jsonb; cursor_id uuid; n integer;
+BEGIN
+  a:=inventory.require_workspace(p_workspace_id);
+  IF p_kind IS NULL OR p_kind NOT IN ('transfer','requisition') OR p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100
+    OR (p_company_code IS NOT NULL AND p_company_code NOT IN ('WASS','PSTI')) THEN
+    RAISE EXCEPTION 'Invalid document filter' USING ERRCODE='22023';
+  END IF;
+  IF p_kind='transfer' THEN
+    SELECT coalesce(jsonb_agg(to_jsonb(t)||jsonb_build_object('quantity',t.quantity::text,'received',t.received::text,
+      'version',t.version::text) ORDER BY t.id),'[]'::jsonb),count(*) INTO page,n
+    FROM (SELECT * FROM inventory.transfers x WHERE x.workspace_id=p_workspace_id
+      AND NOT EXISTS(SELECT 1 FROM inventory.document_batch_lines l WHERE l.workspace_id=x.workspace_id AND l.transfer_id=x.id)
+      AND (p_company_code IS NULL OR p_company_code IN(x.source_company,x.destination_company))
+      AND (p_after_id IS NULL OR x.id>p_after_id) ORDER BY x.id LIMIT p_limit+1) t;
+  ELSE
+    SELECT coalesce(jsonb_agg(to_jsonb(r)||jsonb_build_object('quantity',r.quantity::text,'issued',r.issued::text,
+      'returned',r.returned::text,'version',r.version::text) ORDER BY r.id),'[]'::jsonb),count(*) INTO page,n
+    FROM (SELECT * FROM inventory.requisitions x WHERE x.workspace_id=p_workspace_id
+      AND NOT EXISTS(SELECT 1 FROM inventory.document_batch_lines l WHERE l.workspace_id=x.workspace_id AND l.requisition_id=x.id)
+      AND (p_company_code IS NULL OR x.company_code=p_company_code)
+      AND (p_after_id IS NULL OR x.id>p_after_id) ORDER BY x.id LIMIT p_limit+1) r;
+  END IF;
+  IF n>p_limit THEN cursor_id:=(page->(p_limit-1)->>'id')::uuid; page:=page-p_limit; END IF;
+  RETURN jsonb_build_object('contract','inventory-documents-v1','workspaceId',p_workspace_id,'actorId',a,
+    'kind',p_kind,'records',page,'nextCursor',cursor_id);
+END;
+$;
+CREATE OR REPLACE FUNCTION public.inventory_metrics_v1(p_workspace_id uuid,p_company_code text DEFAULT NULL)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $
+DECLARE a uuid; summary jsonb; recent jsonb;
+BEGIN
+  a:=inventory.require_workspace(p_workspace_id);
+  IF p_company_code IS NOT NULL AND p_company_code NOT IN ('WASS','PSTI') THEN
+    RAISE EXCEPTION 'Invalid metrics company' USING ERRCODE='22023';
+  END IF;
+  -- Count SKUs rather than adding quantities of incompatible units.
+  WITH quantities AS (
+    SELECT i.id,i.company_code,i.minimum_quantity,
+      coalesce(sum(b.on_hand),0) AS on_hand,coalesce(sum(b.reserved),0) AS reserved
+    FROM inventory.items i LEFT JOIN inventory.stock_balances b
+      ON b.workspace_id=i.workspace_id AND b.company_code=i.company_code AND b.item_id=i.id
+    WHERE i.workspace_id=p_workspace_id AND i.archived_at IS NULL
+      AND (p_company_code IS NULL OR i.company_code=p_company_code)
+    GROUP BY i.id,i.company_code,i.minimum_quantity
+  )
+  SELECT jsonb_build_object('activeItems',count(*),'inStock',count(*) FILTER(WHERE on_hand>0),
+    'outOfStock',count(*) FILTER(WHERE on_hand=0),
+    'lowStock',count(*) FILTER(WHERE on_hand>0 AND on_hand-reserved<=minimum_quantity),
+    'reservedItems',count(*) FILTER(WHERE reserved>0)) INTO summary FROM quantities;
+  SELECT coalesce(jsonb_agg(to_jsonb(m)||jsonb_build_object('id',m.id::text,'delta',m.delta::text,
+    'before_quantity',m.before_quantity::text,'after_quantity',m.after_quantity::text) ORDER BY m.id DESC),'[]'::jsonb)
+    INTO recent FROM (SELECT * FROM inventory.stock_movements x WHERE x.workspace_id=p_workspace_id
+      AND (p_company_code IS NULL OR x.company_code=p_company_code) ORDER BY x.id DESC LIMIT 10) m;
+  RETURN jsonb_build_object('contract','inventory-metrics-v1','workspaceId',p_workspace_id,'actorId',a,
+    'companyCode',p_company_code,'summary',summary,'recent',recent,
+    'openTransfers',((SELECT count(*) FROM inventory.transfers t WHERE t.workspace_id=p_workspace_id
+      AND t.status NOT IN ('received','cancelled') AND (p_company_code IS NULL OR p_company_code IN(t.source_company,t.destination_company))
+      AND NOT EXISTS(SELECT 1 FROM inventory.document_batch_lines l WHERE l.workspace_id=t.workspace_id AND l.transfer_id=t.id))
+      +(SELECT count(*) FROM inventory.document_batches h WHERE h.workspace_id=p_workspace_id AND h.kind='transfer'
+        AND h.status NOT IN ('received','cancelled') AND (p_company_code IS NULL OR p_company_code IN(h.source_company,h.destination_company)))),
+    'openRequisitions',((SELECT count(*) FROM inventory.requisitions r WHERE r.workspace_id=p_workspace_id
+      AND r.status NOT IN ('returned','cancelled') AND (p_company_code IS NULL OR r.company_code=p_company_code)
+      AND NOT EXISTS(SELECT 1 FROM inventory.document_batch_lines l WHERE l.workspace_id=r.workspace_id AND l.requisition_id=r.id))
+      +(SELECT count(*) FROM inventory.document_batches h WHERE h.workspace_id=p_workspace_id AND h.kind='requisition'
+        AND h.status NOT IN ('returned','cancelled') AND (p_company_code IS NULL OR h.source_company=p_company_code))));
+END;
+$;
 REVOKE ALL ON FUNCTION inventory.batch_record(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
 REVOKE ALL ON FUNCTION public.inventory_transfer_command_v1(uuid,uuid,uuid,text,bigint,jsonb),
   public.inventory_requisition_command_v1(uuid,uuid,uuid,text,bigint,jsonb),public.inventory_batch_command_v1(uuid,uuid,uuid,text,text,bigint,jsonb),

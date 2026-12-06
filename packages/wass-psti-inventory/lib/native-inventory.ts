@@ -44,6 +44,8 @@ export type RequisitionInput=Pick<RequisitionRecord,"company_code"|"item_id"|"lo
 export type TransferAction="create"|"submit"|"approve"|"dispatch"|"receive"|"cancel";
 export type RequisitionAction="create"|"approve"|"issue"|"return"|"cancel";
 export type DocumentKind="transfer"|"requisition";
+export type BatchRecord={id:string;workspace_id:string;kind:DocumentKind;source_company:Company;destination_company:Company|null;department:string|null;purpose:string|null;status:TransferRecord["status"]|RequisitionRecord["status"];version:string;lines:(TransferRecord|RequisitionRecord)[]};
+export type BatchInput={lines:TransferInput[]|RequisitionInput[]}|{line_id:string;quantity:string}|Record<string,never>;
 export type DocumentPage<T>={records:T[];nextCursor:string|null};
 type JsonObject=Record<string,unknown>;
 function object(value:unknown):JsonObject {
@@ -112,6 +114,32 @@ function validateDocument(row:JsonObject,kind:DocumentKind,workspaceId:string):T
     throw Error("Invalid Inventory requisition response.");
   return row as RequisitionRecord;
 }
+function validateBatch(row:JsonObject,kind:DocumentKind,workspaceId:string):BatchRecord {
+  if(!validId(row.id)||row.workspace_id!==workspaceId||row.kind!==kind||!ordinal(row.version)||!isCompany(row.source_company))
+    throw Error("Invalid Inventory document header.");
+  const lines=records(row.lines).map(x=>validateDocument(x,kind,workspaceId));
+  if(lines.length<2||lines.length>50||new Set(lines.map(l=>l.id)).size!==lines.length)
+    throw Error("Invalid Inventory document lines.");
+  let expected:string;
+  if(kind==="transfer"){
+    const transfers=lines as TransferRecord[];
+    if(!isCompany(row.destination_company)||row.department!==null||row.purpose!==null||
+      transfers.some(l=>l.source_company!==row.source_company||l.destination_company!==row.destination_company))
+      throw Error("Invalid transfer header scope.");
+    const all=(status:TransferRecord["status"])=>transfers.every(l=>l.status===status);
+    expected=all("received")?"received":transfers.some(l=>quantity(l.received)>0n)?"partially_received":all("in_transit")?"in_transit":all("approved")?"approved":all("requested")?"requested":all("cancelled")?"cancelled":all("draft")?"draft":"invalid";
+  }else{
+    const requests=lines as RequisitionRecord[];
+    if(row.destination_company!==null||typeof row.department!=="string"||typeof row.purpose!=="string"||
+      requests.some(l=>l.company_code!==row.source_company||l.department!==row.department||l.purpose!==row.purpose))
+      throw Error("Invalid requisition header scope.");
+    expected=requests.every(l=>l.status==="returned")?"returned":requests.every(l=>l.issued===l.quantity)?"issued":
+      requests.some(l=>quantity(l.issued)>0n)?"partially_issued":requests.every(l=>l.status==="approved")?"approved":
+      requests.every(l=>l.status==="cancelled")?"cancelled":requests.every(l=>l.status==="requested")?"requested":"invalid";
+  }
+  if(expected==="invalid"||row.status!==expected)throw Error("Invalid document header status.");
+  return {...row,lines} as BatchRecord;
+}
 export function createNativeInventoryRepository(scope:InventoryScope) {
   const {api,userId,workspaceId,signal}=scope;
   async function rpc(name:string,args:Record<string,unknown>,contract:string,write=false) {
@@ -175,6 +203,23 @@ export function createNativeInventoryRepository(scope:InventoryScope) {
         delta!==quantity(normalizeMovementQuantity(input.delta)))
         throw Error("Inventory movement receipt could not be reconciled. Retain the original command ID.");
       return row as MovementReceipt;
+    },
+    async batches(kind:DocumentKind,company:CompanyFilter="ALL",afterId:string|null=null):Promise<DocumentPage<BatchRecord>> {
+      const row=await rpc("inventory_batches_v1",{p_kind:kind,p_company_code:company==="ALL"?null:company,p_after_id:afterId,p_limit:50},"inventory-batches-v1");
+      if(row.kind!==kind||(row.nextCursor!==null&&!validId(row.nextCursor)))throw Error("Invalid document header page.");
+      const result=records(row.records).map(x=>validateBatch(x,kind,workspaceId));
+      if(result.length>50||result.some((x,i)=>(company!=="ALL"&&x.source_company!==company&&x.destination_company!==company)||
+        (i>0?x.id<=result[i-1].id:afterId!==null&&x.id<=afterId))||
+        (row.nextCursor!==null&&(result.length===0||row.nextCursor!==result.at(-1)?.id)))
+        throw Error("Invalid document header scope or pagination.");
+      return {records:result,nextCursor:row.nextCursor as string|null};
+    },
+    async batchCommand(commandId:string,id:string,kind:DocumentKind,action:TransferAction|RequisitionAction,expectedVersion:string|null,record:BatchInput={}):Promise<BatchRecord> {
+      const row=await rpc("inventory_batch_command_v1",{p_command_id:commandId,p_id:id,p_kind:kind,p_action:action,p_expected_version:expectedVersion,p_record:record},"inventory-batch-v1",true);
+      const saved=validateBatch(object(row.record),kind,workspaceId);
+      if(row.commandId!==commandId||saved.id!==id||BigInt(saved.version)!==(expectedVersion===null?1n:BigInt(expectedVersion)+1n))
+        throw Error("Inventory document receipt could not be reconciled. Retain the original command ID.");
+      return saved;
     },
     async documents(kind:DocumentKind,company:CompanyFilter="ALL",afterId:string|null=null):Promise<DocumentPage<TransferRecord|RequisitionRecord>> {
       const row=await rpc("inventory_documents_v1",{p_kind:kind,p_company_code:company==="ALL"?null:company,p_after_id:afterId,p_limit:50},"inventory-documents-v1");

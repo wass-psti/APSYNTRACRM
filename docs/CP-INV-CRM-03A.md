@@ -32,3 +32,5 @@ Extend packaged signed-host fixture to cover capability absence, movement submis
 
 ## Multi-line document database candidate
 Introduce batch headers and line membership over the certified single-item lifecycle kernel. Whole-document transitions are atomic, all participating items lock in deterministic order, partial fulfillment is line-specific, header versions and idempotent command receipts are authoritative. Direct child mutation is disallowed because it would break document integrity. Disposable tests cover two distinct items, rollback when one line cannot reserve, retry, partial receiving/issuance and returns. Batch list is separate; standalone list exclusion, metrics de-duplication and multi-line UI wiring remain to be completed. No production registration or activation.
+
+Batch records now have separate signed paginated reads and header command adapter. Standalone lists exclude grouped child rows; dashboard open-document counts include each batch once. Added disposable assertions for scope and non-duplication. Multi-line page wiring remains outstanding until next commit.
