@@ -1,0 +1,40 @@
+name: CP-INV-CRM-01A isolated frontend
+on:
+  pull_request:
+    paths:
+      - 'packages/wass-psti-inventory/**'
+      - '.github/workflows/cp-inv-crm-01a.yml'
+  workflow_dispatch:
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: packages/wass-psti-inventory
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.4'
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Check static export
+        run: |
+          test -f out/index.html
+          test -d out/_next
+          grep -q '/APSYNTRACRM/inventory-preview/_next/' out/index.html
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: inventory-browser-evidence
+          path: packages/wass-psti-inventory/browser-evidence/
