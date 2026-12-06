@@ -2856,6 +2856,13 @@
       "file": "20261206053624_cp_inv_crm_02a_inventory_foundation.sql",
       "bytes": 18328,
       "sha256": "9b1be8b5348f03137225146e44434d3f8941e40876d5ae748e3545aadebfe9bc"
+    },
+    {
+      "version": "20261206095414",
+      "name": "cp_inv_crm_03a_transaction_engine",
+      "file": "20261206095414_cp_inv_crm_03a_transaction_engine.sql",
+      "bytes": 58367,
+      "sha256": "d0afc6d08b4e05a9868132ee7f4b11763082c65db8372dc659e58aa9f264b4cd"
     }
   ],
   "applied_only": [
