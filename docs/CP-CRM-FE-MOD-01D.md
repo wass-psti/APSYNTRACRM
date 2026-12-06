@@ -24,7 +24,7 @@ frontend/apps/TimeTracker/ui/TimeTrackerOverview.js owns the Overview presentati
 - Employee whereabouts
 - Attendance records and export control
 
-The component reuses existing TimeTracker formatting and filtering helpers. Existing CSS class names are retained to preserve the current visual design and responsive rules.
+The component reuses existing TimeTracker formatting and filtering helpers. Existing CSS class names are retained to preserve the current visual design and responsive rules. The shared late-arrival formatter also now treats the source value as minutes, correcting the existing 30-minute display in both React and native fallback output.
 
 ### Host integration
 
