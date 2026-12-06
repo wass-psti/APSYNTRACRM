@@ -126,12 +126,22 @@ const fixtureSettings=Object.entries(signedFixtures).map(([key,account])=>{
  return `SELECT set_config('apsyntra.test_${key}','${account.id}',false),
   set_config('apsyntra.test_${key}_session','${account.sessionId}',false);`;
 }).join('\n');
-const durationSql=execFileSync('docker',['exec','-i',db,'psql','-X','-q','-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres'],{
- input:`SET apsyntra.test_disposable='on';\n${fixtureSettings}\n\\i /repo/supabase/tests/tt_duration_overtime_staged.integration.sql\n`,
- encoding:'utf8',timeout:30000,maxBuffer:1024*1024
-});
-console.log(durationSql.trim());
-console.log('CP_TT_DURATION_OT_EXACT_MINUTE_SQL_PASS');
+let durationSql='';
+let durationFailure=null;
+try{
+ durationSql=execFileSync('docker',['exec','-i',db,'psql','-X','-q','-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres'],{
+  input:`SET apsyntra.test_disposable='on';\n${fixtureSettings}\n\\i /repo/supabase/tests/tt_duration_overtime_staged.integration.sql\n`,
+  encoding:'utf8',timeout:30000,maxBuffer:1024*1024
+ });
+ console.log(durationSql.trim());
+ console.log('CP_TT_DURATION_OT_EXACT_MINUTE_SQL_PASS');
+}catch(error){
+ durationFailure=error;
+ console.error('CP_TT_DURATION_OT_WORKER_POLICY_BLOCKED');
+ if(error.stdout)console.error(error.stdout.toString());
+ if(error.stderr)console.error(error.stderr.toString());
+ console.error(error.message);
+}
 sql(`INSERT INTO public.module_state_entries(workspace_id,module_id,state_key,scope,owner_key,value,revision)
  VALUES ('${workspace}','time-tracker','timetracker.attendance.v1','shared','*','{"records":[]}',1)
  ON CONFLICT(workspace_id,module_id,state_key,scope,owner_key)
@@ -579,4 +589,8 @@ if(process.env.CP_CRM_PERF_01A_MODE){
  const {runSignedPerformanceBaseline}=await import('./cp-crm-perf-01a-signed.mjs');
  await runSignedPerformanceBaseline({authUrl:auth,restUrl:rest,db,worker,hr,board,workspace,
   integrityRead:()=>sql("SELECT json_build_array((SELECT md5(coalesce(string_agg(to_jsonb(r)::text, ',' ORDER BY id),'')) FROM public.timetracker_ot_requests r),(SELECT md5(coalesce(string_agg(to_jsonb(a)::text, ',' ORDER BY event_id),'')) FROM public.timetracker_ot_audit a))::text")});
+}
+
+if(durationFailure){
+ throw new Error('CP-TT-OT-OVERNIGHT-01D.4.4 worker grace/cumulative policy acceptance failed after the signed browser flows completed.');
 }
