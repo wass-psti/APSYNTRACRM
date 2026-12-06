@@ -105,16 +105,16 @@ $$;
 CREATE FUNCTION public.inventory_transfer_command_v1(p_workspace_id uuid,p_command_id uuid,p_id uuid,
   p_action text,p_expected_version bigint,p_record jsonb DEFAULT '{}')
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE a uuid; t inventory.transfers%ROWTYPE; receipt jsonb; amount numeric; src_unit uuid; dst_unit uuid;
+DECLARE a uuid; t inventory.transfers%ROWTYPE; command_receipt jsonb; amount numeric; src_unit uuid; dst_unit uuid;
 BEGIN
   a:=inventory.require_workspace(p_workspace_id);
   IF p_id IS NULL OR p_action IS NULL OR p_action NOT IN ('create','submit','approve','dispatch','receive','cancel')
     OR jsonb_typeof(p_record) IS DISTINCT FROM 'object' THEN
     RAISE EXCEPTION 'Invalid transfer command' USING ERRCODE='22023';
   END IF;
-  receipt:=inventory.claim_document_command(p_workspace_id,p_command_id,a,
+  command_receipt:=inventory.claim_document_command(p_workspace_id,p_command_id,a,
     jsonb_build_object('operation','transfer','id',p_id,'action',p_action,'version',p_expected_version,'record',p_record));
-  IF receipt IS NOT NULL THEN RETURN receipt; END IF;
+  IF command_receipt IS NOT NULL THEN RETURN command_receipt; END IF;
   IF p_action='create' THEN
     IF p_expected_version IS NOT NULL THEN RAISE EXCEPTION 'Invalid create version' USING ERRCODE='22023'; END IF;
     t.workspace_id:=p_workspace_id; t.id:=p_id;
@@ -171,27 +171,27 @@ BEGIN
     UPDATE inventory.transfers x SET status=t.status,received=t.received,version=x.version+1,updated_by=a,updated_at=clock_timestamp()
       WHERE x.workspace_id=p_workspace_id AND x.id=p_id RETURNING * INTO t;
   END IF;
-  receipt:=jsonb_build_object('contract','inventory-transfer-v1','workspaceId',p_workspace_id,'actorId',a,
+  command_receipt:=jsonb_build_object('contract','inventory-transfer-v1','workspaceId',p_workspace_id,'actorId',a,
     'commandId',p_command_id,'record',to_jsonb(t)||jsonb_build_object('quantity',t.quantity::text,'received',t.received::text,'version',t.version::text));
-  UPDATE inventory.transaction_commands x SET receipt=inventory_transfer_command_v1.receipt
+  UPDATE inventory.transaction_commands x SET receipt=command_receipt
     WHERE x.workspace_id=p_workspace_id AND x.command_id=p_command_id;
-  RETURN receipt;
+  RETURN command_receipt;
 END;
 $$;
 
 CREATE FUNCTION public.inventory_requisition_command_v1(p_workspace_id uuid,p_command_id uuid,p_id uuid,
   p_action text,p_expected_version bigint,p_record jsonb DEFAULT '{}')
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE a uuid; r inventory.requisitions%ROWTYPE; receipt jsonb; amount numeric;
+DECLARE a uuid; r inventory.requisitions%ROWTYPE; command_receipt jsonb; amount numeric;
 BEGIN
   a:=inventory.require_workspace(p_workspace_id);
   IF p_id IS NULL OR p_action IS NULL OR p_action NOT IN ('create','approve','issue','return','cancel')
     OR jsonb_typeof(p_record) IS DISTINCT FROM 'object' THEN
     RAISE EXCEPTION 'Invalid requisition command' USING ERRCODE='22023';
   END IF;
-  receipt:=inventory.claim_document_command(p_workspace_id,p_command_id,a,
+  command_receipt:=inventory.claim_document_command(p_workspace_id,p_command_id,a,
     jsonb_build_object('operation','requisition','id',p_id,'action',p_action,'version',p_expected_version,'record',p_record));
-  IF receipt IS NOT NULL THEN RETURN receipt; END IF;
+  IF command_receipt IS NOT NULL THEN RETURN command_receipt; END IF;
   IF p_action='create' THEN
     IF p_expected_version IS NOT NULL THEN RAISE EXCEPTION 'Invalid create version' USING ERRCODE='22023'; END IF;
     r.company_code:=p_record->>'company_code'; r.item_id:=(p_record->>'item_id')::uuid;
@@ -240,12 +240,12 @@ BEGIN
       version=x.version+1,updated_by=a,updated_at=clock_timestamp()
       WHERE x.workspace_id=p_workspace_id AND x.id=p_id RETURNING * INTO r;
   END IF;
-  receipt:=jsonb_build_object('contract','inventory-requisition-v1','workspaceId',p_workspace_id,'actorId',a,
+  command_receipt:=jsonb_build_object('contract','inventory-requisition-v1','workspaceId',p_workspace_id,'actorId',a,
     'commandId',p_command_id,'record',to_jsonb(r)||jsonb_build_object('quantity',r.quantity::text,'issued',r.issued::text,
       'returned',r.returned::text,'version',r.version::text));
-  UPDATE inventory.transaction_commands x SET receipt=inventory_requisition_command_v1.receipt
+  UPDATE inventory.transaction_commands x SET receipt=command_receipt
     WHERE x.workspace_id=p_workspace_id AND x.command_id=p_command_id;
-  RETURN receipt;
+  RETURN command_receipt;
 END;
 $$;
 

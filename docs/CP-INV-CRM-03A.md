@@ -18,3 +18,6 @@ Movement candidate run 47632016865 passed; artifact 15979759120. Add single-item
 
 ## Frontend contract adapter
 Add signed movement posting, stock detail, document listing and versioned transfer/requisition command methods, exact decimal validation and receipt scope tests. No production UI toggle yet; actual operational page integration and browser fixture coverage remain pending.
+
+## Lifecycle replay corrective evidence
+Run 47633084046 failed with SQLSTATE 42P01, missing FROM-clause entry for inventory_transfer_command_v1, while writing a command receipt. Rename both lifecycle functions' local receipt variables to command_receipt and assign directly, avoiding ambiguous qualification. Exact revision must be recertified. Targeted native adapter and existing master-data tests: 7/7 passed using Node 24.22.3 with exact fetched candidate source; locked CI remains required.
