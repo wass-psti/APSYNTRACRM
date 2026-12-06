@@ -227,12 +227,55 @@ try {
   report.steps.push({name:'CP-INV-CRM-03A per-item stock overview and in-transit reconciliation',status:'PASS'});
   // CP-INV-CRM-04A unregistered purchase candidate. Preserve 03A certification.
   sql(readFileSync('sql/candidates/cp-inv-crm-04a-purchasing.sql','utf8'));
+  const purchaseCatalog=JSON.parse(sql(expanded+';'));
+  const purchaseDigest=sql("select encode(sha256(convert_to(object_identities::text,'UTF8')),'hex') from ("+expanded+") as catalog;");
+  const purchaseMap=identityMap(purchaseCatalog.objects);
+  for(const [key,row] of transactionMap)assert.equal(purchaseMap.get(key)?.definition_md5,row.definition_md5,'Certified transaction catalog object changed: '+key);
+  const purchaseAdded=[...purchaseMap].filter(([key])=>!transactionMap.has(key)).map(([,row])=>row);
+  const purchasePublic=['inventory_purchase_command_v1','inventory_purchases_v1','inventory_item_labels_v1','inventory_purchase_sources_v1','inventory_purchase_history_v1','inventory_purchase_metrics_v1'];
+  assert.equal(purchaseAdded.filter(row=>row.schema==='public').length,purchasePublic.length);
+  assert(purchaseAdded.every(row=>row.schema==='inventory'||(row.schema==='public'&&row.category==='routine'&&purchasePublic.some(name=>row.object_name.startsWith(name+'(')))),'Unexpected purchasing catalog additions');
+  report.post_purchase_catalog={object_count:purchaseCatalog.object_count,identity_sha256:purchaseDigest,scope:purchaseCatalog.schemas,
+    unchanged_objects:transactionMap.size,new_objects:purchaseAdded.length,public_rpc_count:purchasePublic.length,
+    candidate_sha256:sha(readFileSync('sql/candidates/cp-inv-crm-04a-purchasing.sql'))};
+  report.steps.push({name:'CP-INV-CRM-04A additive catalog preserving all 6555 transaction identities',status:'PASS'});
   const purchasingAcceptance=sql(readFileSync('supabase/tests/inventory-04a/purchase-acceptance.sql','utf8'));
   assert(purchasingAcceptance.includes('CP_INV_04A_PURCHASE_SQL_PASS'));
   report.steps.push({name:'CP-INV-CRM-04A purchase lifecycle, atomic receipt and ledger reconciliation',status:'PASS'});
   const sourceAcceptance=sql(readFileSync('supabase/tests/inventory-04a/source-acceptance.sql','utf8'));
   assert(sourceAcceptance.includes('CP_INV_04A_SOURCE_SQL_PASS'));
   report.steps.push({name:'CP-INV-CRM-04A existing supplier source permission, approval, uniqueness and visibility',status:'PASS'});
+  // Independent signed sessions compete for the same purchase version and remaining quantity.
+  const purchaseWorkspace='00000000-0000-4000-8000-000000000001';
+  const racePurchaseId='52000000-0000-4000-8000-000000000001';
+  const purchaseFixture={company_code:'WASS',supplier_id:'20000000-0000-4000-8000-000000000024',
+    order_number:'QA-PURCHASE-RACE',currency:'PHP',order_date:'2026-12-06',expected_date:'2026-12-10',
+    lines:[{item_id:'20000000-0000-4000-8000-000000000102',location_id:'20000000-0000-4000-8000-000000000034',quantity:'2.000',unit_price:'10.0000'}]};
+  sql(signedTransaction('11',"SELECT public.inventory_purchase_command_v1('"+purchaseWorkspace+"',gen_random_uuid(),'"+racePurchaseId+"','create',NULL,'"+JSON.stringify(purchaseFixture)+"');"+
+    "SELECT public.inventory_purchase_command_v1('"+purchaseWorkspace+"',gen_random_uuid(),'"+racePurchaseId+"','submit',1);"+
+    "SELECT public.inventory_purchase_command_v1('"+purchaseWorkspace+"',gen_random_uuid(),'"+racePurchaseId+"','confirm',2);"));
+  const raceLine=sql("SELECT id FROM inventory.purchase_lines WHERE workspace_id='"+purchaseWorkspace+"' AND order_id='"+racePurchaseId+"';");
+  const purchaseBefore=sql("SELECT on_hand::text FROM inventory.stock_balances WHERE workspace_id='"+purchaseWorkspace+"' AND item_id='"+purchaseFixture.lines[0].item_id+"' AND location_id='"+purchaseFixture.lines[0].location_id+"';");
+  const receiptRace=(session,command,reference)=>new Promise((resolve,reject)=>{
+    const proc=spawn('docker',psqlArgs,{stdio:['pipe','pipe','pipe']});let stderr='';
+    proc.stdout.resume();proc.stderr.on('data',data=>{stderr+=data;});proc.on('error',reject);proc.stdin.on('error',reject);
+    proc.on('close',code=>resolve({code,conflict:stderr.includes('PT409'),diagnostic:code!==0?stderr.slice(0,3000):undefined}));
+    const payload={delivery_reference:reference,lines:[{line_id:raceLine,quantity:'2.000'}]};
+    proc.stdin.end(signedTransaction(session,"SELECT public.inventory_purchase_command_v1('"+purchaseWorkspace+"','"+command+"','"+racePurchaseId+"','receive',3,'"+JSON.stringify(payload)+"'); SELECT pg_sleep(1);"));
+  });
+  const receiptCommands=['52000000-0000-4000-8000-000000000002','52000000-0000-4000-8000-000000000003'];
+  const receiptOutcomes=await Promise.all([receiptRace('11',receiptCommands[0],'QA-RACE-A'),receiptRace('12',receiptCommands[1],'QA-RACE-B')]);
+  assert.equal(receiptOutcomes.filter(x=>x.code===0).length,1,JSON.stringify(receiptOutcomes));
+  assert.equal(receiptOutcomes.filter(x=>x.code!==0&&x.conflict).length,1,JSON.stringify(receiptOutcomes));
+  const winner=receiptOutcomes.findIndex(x=>x.code===0);
+  const retryOutcomes=await Promise.all([receiptRace('11',receiptCommands[winner],winner===0?'QA-RACE-A':'QA-RACE-B'),receiptRace('12',receiptCommands[winner],winner===0?'QA-RACE-A':'QA-RACE-B')]);
+  assert(retryOutcomes.every(x=>x.code===0),JSON.stringify(retryOutcomes));
+  assert.equal(sql("SELECT count(*) FROM inventory.purchase_receipts WHERE order_id='"+racePurchaseId+"';"),'1');
+  assert.equal(sql("SELECT count(*) FROM inventory.stock_movements WHERE reference='"+racePurchaseId+"';"),'1');
+  assert.equal(sql("SELECT status FROM inventory.purchase_orders WHERE id='"+racePurchaseId+"';"),'received');
+  assert.equal(sql("SELECT received::text FROM inventory.purchase_lines WHERE order_id='"+racePurchaseId+"';"),'2.000');
+  assert.equal(sql("SELECT (on_hand-"+purchaseBefore+"::numeric)::text FROM inventory.stock_balances WHERE workspace_id='"+purchaseWorkspace+"' AND item_id='"+purchaseFixture.lines[0].item_id+"' AND location_id='"+purchaseFixture.lines[0].location_id+"';"),'2.000');
+  report.steps.push({name:'CP-INV-CRM-04A concurrent receipt compare-and-swap and original-command replay',status:'PASS'});
   // Actual committed readback from another connection, followed by revocation.
   sql("DELETE FROM auth.sessions WHERE id='20000000-0000-4000-8000-000000000012';");
   const denial=spawnSync('docker',psqlArgs,{input:signedTransaction('12',"SELECT public.inventory_snapshot_v1('00000000-0000-4000-8000-000000000001');"),encoding:'utf8'});

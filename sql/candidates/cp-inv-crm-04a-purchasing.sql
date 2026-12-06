@@ -13,8 +13,7 @@ CREATE TABLE inventory.purchase_orders (
   created_by uuid NOT NULL, updated_by uuid NOT NULL, updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   PRIMARY KEY(workspace_id,id), UNIQUE(workspace_id,company_code,id),
   FOREIGN KEY(workspace_id,company_code) REFERENCES public.frt_companies(workspace_id,code),
-  FOREIGN KEY(workspace_id,supplier_id) REFERENCES inventory.suppliers(workspace_id,id),
-  FOREIGN KEY(supplier_po_id) REFERENCES public.work_board_items(id)
+  FOREIGN KEY(workspace_id,supplier_id) REFERENCES inventory.suppliers(workspace_id,id)
 );
 CREATE UNIQUE INDEX inventory_purchase_number ON inventory.purchase_orders(workspace_id,company_code,lower(btrim(order_number)));
 CREATE UNIQUE INDEX inventory_purchase_source ON inventory.purchase_orders(workspace_id,supplier_po_id) WHERE supplier_po_id IS NOT NULL;

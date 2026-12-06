@@ -23,3 +23,6 @@ Signed source picker is scoped to existing supplier-board view access and exact 
 
 ## Extended acceptance
 Packaged browser fixture now exercises unavailable purchasing, source selection, draft edit, confirmation, partial receipts, lost-receipt retry, final delivery history, stock projection, metrics and historical archived labels. SQL source fixture uses the exact existing board authority in a rolled-back disposable transaction, confirms unapproved denial, approved transition, duplicate link rejection and removal of source visibility when source access is absent. These additions require terminal verification.
+
+## Concurrency and additive catalog gate
+Capture exact post-purchase catalog and candidate checksum, assert every one of the 6555 certified 03A identities remains unchanged and only six new public signed RPCs plus private Inventory objects are added. Add two independent signed concurrent receipt attempts for one remaining quantity/version: exactly one wins, one PT409; replay winning command in both sessions with no extra movement or receipt. Source IDs are validated by existing supplier board contract at link/confirmation rather than adding a foreign key that could obstruct the source module's own deletion lifecycle. This is still an unregistered candidate. Terminal evidence required.
