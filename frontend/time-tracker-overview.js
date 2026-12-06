@@ -5,7 +5,7 @@ import {formatTimeTrackerClock,formatTimeTrackerDateTime} from './time-tracker-t
  */
 import {TT_LOCATIONS,creditedAttendanceMs,creditedAttendanceRecordMs} from './time-tracker-policy.js';
 import {memberAvatarContent} from './member-avatars.js';
-const timeTrackerClockParts=value=>{
+export const timeTrackerClockParts=value=>{
  const t=new Date(value);
  const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Manila',hour:'2-digit',hourCycle:'h23'}).format(t));
  return {
@@ -30,7 +30,7 @@ const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,c=>({
 }[c]));
 const isObject=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const isTime=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
-const clockTime=v=>formatTimeTrackerClock(v);
+export const clockTime=v=>formatTimeTrackerClock(v);
 const shortTime=v=>formatTimeTrackerClock(v);
 const timeParts=v=>new Intl.DateTimeFormat('en-GB',{
  timeZone:'Asia/Manila',year:'numeric',month:'2-digit',
@@ -40,14 +40,14 @@ export const manilaDay=v=>{
  const p=timeParts(v);
  return p.year+'-'+p.month+'-'+p.day;
 };
-const arrivalMinutes=v=>{
+export const arrivalMinutes=v=>{
  const p=timeParts(v);
  return Number(p.hour)*60+Number(p.minute);
 };
 const clockMs=(row,now)=>row.clockOut?
  creditedAttendanceRecordMs(row,row.clockIn,row.clockOut):
  creditedAttendanceMs(row.clockIn,now);
-const hours=formatTimeTrackerDurationMs;
+export const hours=formatTimeTrackerDurationMs;
 const safeText=(v,n=120)=>String(v??'').slice(0,n);
 const allLocations=[...TT_LOCATIONS];
 const deny=text=>{throw new Error(text);};
@@ -165,18 +165,18 @@ export function timeTrackerOverviewCsv(rows=[]){
    r.clockOut?formatTimeTrackerDateTime(r.clockOut):'',r.status,r.lateMinutes,hours(r.creditedMs)])
  ].map(row=>row.map(csvValue).join(',')).join('\r\n')+'\r\n';
 }
-const toMin=ms=>{
+export const toMin=ms=>{
  const x=Math.max(0,Math.floor(ms/60000));
  return (x>=60?Math.floor(x/60)+'h ':'')+(x%60)+'m';
 };
-const locationLabel=v=>({
+export const locationLabel=v=>({
  'Office-Base Duty':'Office-Base Duty','Offsite (Home)':'Offsite (Home)',
  'Local Field Works':'Local field works',
  'Out of Town Assignment':'Out of town assignment',
  'International Field Assignments':'International field assignment'
 }[v]||v);
-const ratio=(a,total)=>total?Math.round(100*a/total):0;
-const bucket=value=>'tt-ov-p'+Math.max(0,Math.min(100,Math.round(Number(value)/5)*5));
+export const ratio=(a,total)=>total?Math.round(100*a/total):0;
+export const bucket=value=>'tt-ov-p'+Math.max(0,Math.min(100,Math.round(Number(value)/5)*5));
 const dropdown=(id,values,selected,caption)=>{
  return '<label for="'+id+'">'+escapeHtml(caption)+
  '<select id="'+id+'">'+values.map(([key,label])=>
@@ -197,7 +197,7 @@ const entry=row=>'<tr class="tt-overview-filterable" data-tt-search="'+
  '<td>'+escapeHtml(hours(row.creditedMs))+'</td>'+
  '<td><span class="tt-status-dot '+(row.status==='Active'?'is-active':'')+'"></span>'+
  escapeHtml(row.status)+'</td></tr>';
-const initials=name=>String(name||'W').trim().split(/\s+/).slice(0,2)
+export const initials=name=>String(name||'W').trim().split(/\s+/).slice(0,2)
  .map(x=>x.charAt(0)).join('').toUpperCase();
 
 /** The surrounding CRM remains the only application shell. */
