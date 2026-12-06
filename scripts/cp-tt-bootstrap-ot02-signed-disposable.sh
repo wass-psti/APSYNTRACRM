@@ -77,6 +77,30 @@ ALTER TABLE public.work_board_columns ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.work_board_item_values ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.work_board_items,public.work_board_columns,public.work_board_item_values
  FROM PUBLIC,anon,authenticated;
+CREATE SCHEMA cron;
+CREATE TABLE cron.job(
+ jobid bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ jobname text NOT NULL UNIQUE,
+ schedule text NOT NULL,
+ command text NOT NULL,
+ active boolean NOT NULL DEFAULT true
+);
+CREATE FUNCTION cron.schedule(text,text,text)
+RETURNS bigint LANGUAGE plpgsql AS $cron$
+DECLARE v_id bigint;
+BEGIN
+ INSERT INTO cron.job(jobname,schedule,command) VALUES($1,$2,$3)
+ RETURNING jobid INTO v_id;
+ RETURN v_id;
+END
+$cron$;
+CREATE FUNCTION cron.unschedule(bigint)
+RETURNS boolean LANGUAGE plpgsql AS $cron$
+BEGIN
+ DELETE FROM cron.job WHERE jobid=$1;
+ RETURN FOUND;
+END
+$cron$;
 SQL
 docker exec "$DB" psql -X -q -U postgres -c "SELECT 'after-board-fixture' AS checkpoint,pg_catalog.to_regclass('public.work_board_items') AS work_board_items,pg_catalog.to_regclass('public.work_board_groups') AS work_board_groups"
 for migration in \
@@ -134,6 +158,32 @@ print(source[start:end])
 print("REVOKE ALL ON FUNCTION public.list_module_directory(text) FROM PUBLIC,anon,authenticated,service_role;")
 print("GRANT EXECUTE ON FUNCTION public.list_module_directory(text) TO authenticated;")
 PY
+# Reconstruct the exact pre-deferred scheduler baseline from the registered
+# source migrations. The disposable prerequisites already supply the real
+# session/config/projection tables; only the two guarded baseline functions
+# are installed here so 20261124050317 can verify their production hashes.
+python3 - "$ROOT" <<'PY' | docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres
+from pathlib import Path
+import sys
+root=Path(sys.argv[1])/'supabase/migrations'
+sync_source=(root/'20261119200735_cp_tt_auto_clockout_01_conditional_session_expiration.sql').read_text()
+worker_source=(root/'20261119204157_cp_tt_auto_clockout_01_grace_overtime_boundary.sql').read_text()
+def extract(source,start_marker,end_marker):
+ start=source.index(start_marker)
+ end=source.index(end_marker,start)
+ return source[start:end]
+sync=extract(sync_source,
+ 'CREATE OR REPLACE FUNCTION private.tt_auto_clockout_sync()',
+ 'REVOKE ALL ON FUNCTION private.tt_auto_clockout_sync()')
+worker=extract(worker_source,
+ 'CREATE OR REPLACE FUNCTION private.tt_process_auto_clockouts()',
+ 'REVOKE ALL ON FUNCTION private.tt_process_auto_clockouts()')
+print(sync)
+print("REVOKE ALL ON FUNCTION private.tt_auto_clockout_sync() FROM PUBLIC,anon,authenticated;")
+print(worker)
+print("REVOKE ALL ON FUNCTION private.tt_process_auto_clockouts() FROM PUBLIC,anon,authenticated;")
+PY
+docker exec "$DB" psql -X -q -U postgres -c "SELECT md5(pg_catalog.pg_get_functiondef('private.tt_process_auto_clockouts()'::regprocedure)) AS baseline_worker_md5,md5(pg_catalog.pg_get_functiondef('private.tt_auto_clockout_sync()'::regprocedure)) AS baseline_sync_md5"
 # Recreate the attendance and department dependencies used by the current
 # cumulative OT migrations in the same order as the joint PostgreSQL matrix.
 for migration in \
