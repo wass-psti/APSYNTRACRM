@@ -53,6 +53,10 @@ assert.doesNotMatch(
 );
 assert.match(stylesheet, /#timetracker-react-host/);
 assert.match(stylesheet, /\.tt-react-host/);
+assert.match(stylesheet, /\.tt-react-overview-mount/);
+assert.match(bundle, /tt-overview-command/);
+assert.match(bundle, /tt-overview-filterable/);
+assert.match(bundle, /data-tt-react-overview-mount/);
 
 console.log(
   JSON.stringify({
