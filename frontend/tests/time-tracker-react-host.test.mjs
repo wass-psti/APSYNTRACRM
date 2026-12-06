@@ -47,6 +47,10 @@ function createFixture() {
 
 test("TimeTracker host reuses signed CRM runtime inputs", async () => {
   const fixture = createFixture();
+  const overview = { peopleCount: 1 };
+  const access = { name: "Signed Operator" };
+  const now = new Date("2026-12-07T02:00:00.000Z");
+  const filters = { search: "Operator" };
   const ready = await fixture.sync({
     container: fixture.container,
     auth: fixture.auth,
@@ -54,6 +58,10 @@ test("TimeTracker host reuses signed CRM runtime inputs", async () => {
     userId,
     workspaceId,
     html: "<section data-tt-application-root>Attendance</section>",
+    overview,
+    access,
+    now,
+    filters,
   });
 
   assert.equal(ready, true);
@@ -64,6 +72,10 @@ test("TimeTracker host reuses signed CRM runtime inputs", async () => {
   assert.equal(fixture.calls.mounts[0].options.userId, userId);
   assert.equal(fixture.calls.mounts[0].options.workspaceId, workspaceId);
   assert.match(fixture.calls.mounts[0].options.html, /Attendance/);
+  assert.equal(fixture.calls.mounts[0].options.overview, overview);
+  assert.equal(fixture.calls.mounts[0].options.access, access);
+  assert.equal(fixture.calls.mounts[0].options.now, now);
+  assert.equal(fixture.calls.mounts[0].options.filters, filters);
   assert.equal(fixture.calls.stylesheetLoads, 1);
 });
 
@@ -76,14 +88,34 @@ test("same-route renders update the existing React root", async () => {
     userId,
     workspaceId,
     html: "<section>Clock</section>",
+    overview: null,
+    access: null,
+    now: new Date("2026-12-07T01:00:00.000Z"),
+    filters: {},
   };
+  const overview = { peopleCount: 2 };
+  const now = new Date("2026-12-07T02:00:00.000Z");
+  const filters = { search: "Teammate" };
 
   await fixture.sync(input);
-  await fixture.sync({ ...input, html: "<section>Overview</section>" });
+  await fixture.sync({
+    ...input,
+    html: "<section>Overview</section>",
+    overview,
+    access: { name: "Signed Operator" },
+    now,
+    filters,
+  });
 
   assert.equal(fixture.calls.mounts.length, 1);
   assert.deepEqual(fixture.calls.updates, [
-    { html: "<section>Overview</section>" },
+    {
+      html: "<section>Overview</section>",
+      overview,
+      access: { name: "Signed Operator" },
+      now,
+      filters,
+    },
   ]);
   assert.equal(fixture.calls.disposals, 0);
   assert.equal(fixture.calls.stylesheetLoads, 1);
@@ -169,14 +201,24 @@ test("the bridge adds no migrations or alternate clients", () => {
     "frontend/apps/TimeTracker/ui/TimeTrackerApp.js",
     "utf8",
   );
+  const overview = readFileSync(
+    "frontend/apps/TimeTracker/ui/TimeTrackerOverview.js",
+    "utf8",
+  );
 
   assert.doesNotMatch(
-    host + mount + component,
+    host + mount + component + overview,
     /createClient\s*\(|supabase\.createClient/,
   );
-  assert.doesNotMatch(host + mount + component, /fetch\s*\(|\.rpc\s*\(/);
+  assert.doesNotMatch(
+    host + mount + component + overview,
+    /fetch\s*\(|\.rpc\s*\(/,
+  );
   assert.match(mount, /createCrmRuntime/);
   assert.match(component, /CrmRuntimeProvider/);
+  assert.match(component, /createPortal/);
+  assert.match(component, /TimeTrackerOverview/);
+  assert.match(overview, /export function TimeTrackerOverview/);
 });
 
 test("failed bundle loads fall back to native TimeTracker markup", async () => {
