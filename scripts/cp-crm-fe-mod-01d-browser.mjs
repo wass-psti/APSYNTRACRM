@@ -145,7 +145,7 @@ try {
       const active = {
         id: "active-record",
         ownerId: "cloud:" + userId,
-        name: "Signed Operator",
+        name: "<img src=x onerror=alert(1)>",
         department: "Engineering",
         location: "Office-Base Duty",
         clockIn: "2026-12-07T00:00:00.000Z",
@@ -236,6 +236,10 @@ try {
       const tableRows = container.querySelectorAll(
         ".tt-attendance-list tbody tr.tt-overview-filterable",
       ).length;
+      const lateMinutesRendered = container.textContent.includes("30m");
+      const unsafeMarkupInserted = Boolean(
+        container.querySelector('img[src="x"][onerror]'),
+      );
       const stylesheetLoaded = Boolean(
         document.querySelector(
           'link[data-tt-react-styles][data-tt-react-styles="ready"]',
@@ -284,6 +288,8 @@ try {
         updateReady,
         nativeFallbackRemoved,
         tableRows,
+        lateMinutesRendered,
+        unsafeMarkupInserted,
         visibleRows,
         clockUpdated,
         clockText,
@@ -309,6 +315,8 @@ try {
       2,
       "Expected two authorized attendance rows.",
     );
+    assert.equal(result.lateMinutesRendered, true);
+    assert.equal(result.unsafeMarkupInserted, false);
     assert.equal(
       result.visibleRows,
       1,
@@ -361,6 +369,8 @@ try {
       inPlaceUpdate: result.updateReady,
       nativeFallbackReplaced: result.nativeFallbackRemoved,
       attendanceRows: result.tableRows,
+      lateMinutesRendered: result.lateMinutesRendered,
+      unsafeMarkupInserted: result.unsafeMarkupInserted,
       searchVisibleRows: result.visibleRows,
       clockUpdated: result.clockUpdated,
       delegatedActions: result.delegatedActions.length,
