@@ -12,3 +12,6 @@ This is one partial candidate under the approved CP-INV-CRM-03A, not an addition
 
 ## Remaining approved scope
 Transfers and requisitions (reservation, dispatch, partial receipts, returns), open-obligation guards, native UI and adapter, full regression, migration registration and exact fingerprint, actual production acceptance. Do not merge or activate on movement tests alone. Procurement and advanced valuation/reporting remain separate. No training processes.
+
+## Lifecycle candidate extension
+Movement candidate run 47632016865 passed; artifact 15979759120. Add single-item transfer and requisition documents matching the synthetic UI, explicit destination item/unit matching, approved reservations, dispatch, partial receipt, partial issue and returns, cancellation release, open-obligation guards, version checks and idempotent commands. Header/line multi-item expansion remains pending; do not claim full scope. New document list RPC is paginated. Both SQL candidates remain unregistered. Lifecycle acceptance executes after existing movement concurrency checks. Native UI and production activation remain pending.

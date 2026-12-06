@@ -7,7 +7,7 @@ on:
       - 'supabase/migrations/20261206053624_cp_inv_crm_02a_inventory_foundation.sql'
       - 'supabase/tests/inventory-02a1/**'
       - 'supabase/tests/inventory-03a/**'
-      - 'sql/candidates/cp-inv-crm-03a-stock-movements.sql'
+      - 'sql/candidates/cp-inv-crm-03a-*.sql'
       - 'scripts/cp-inv-crm-02a1-replay.mjs'
       - 'scripts/run-stage-g-m45-migration-replay.mjs'
       - 'supabase/tests/m45-replay/**'
