@@ -158,6 +158,16 @@ print(source[start:end])
 print("REVOKE ALL ON FUNCTION public.list_module_directory(text) FROM PUBLIC,anon,authenticated,service_role;")
 print("GRANT EXECUTE ON FUNCTION public.list_module_directory(text) TO authenticated;")
 PY
+# Recreate the attendance and department dependencies used by the current
+# cumulative OT migrations in the same order as the joint PostgreSQL matrix.
+for migration in \
+ supabase/migrations/20261120100000_cp_tt_employee_departments_qol.sql \
+ supabase/migrations/20261120120000_cp_tt_employee_departments_and_time_corrections.sql \
+ supabase/migrations/20261120140000_cp_tt_department_catalog_management.sql \
+ supabase/migrations/20261120170000_cp_tt_auto_clockout_02c_atomic_board_projection_restore.sql \
+ supabase/migrations/20261120183000_cp_tt_optional_attendance_correction_note.sql; do
+ docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -f "/repo/$migration"
+done
 # Reconstruct the exact pre-deferred scheduler baseline from the registered
 # source migrations. The disposable prerequisites already supply the real
 # session/config/projection tables; only the two guarded baseline functions
@@ -184,14 +194,7 @@ print(worker)
 print("REVOKE ALL ON FUNCTION private.tt_process_auto_clockouts() FROM PUBLIC,anon,authenticated;")
 PY
 docker exec "$DB" psql -X -q -U postgres -c "SELECT md5(pg_catalog.pg_get_functiondef('private.tt_process_auto_clockouts()'::regprocedure)) AS baseline_worker_md5,md5(pg_catalog.pg_get_functiondef('private.tt_auto_clockout_sync()'::regprocedure)) AS baseline_sync_md5"
-# Recreate the attendance and department dependencies used by the current
-# cumulative OT migrations in the same order as the joint PostgreSQL matrix.
 for migration in \
- supabase/migrations/20261120100000_cp_tt_employee_departments_qol.sql \
- supabase/migrations/20261120120000_cp_tt_employee_departments_and_time_corrections.sql \
- supabase/migrations/20261120140000_cp_tt_department_catalog_management.sql \
- supabase/migrations/20261120170000_cp_tt_auto_clockout_02c_atomic_board_projection_restore.sql \
- supabase/migrations/20261120183000_cp_tt_optional_attendance_correction_note.sql \
  supabase/migrations/20261124050317_cp_tt_deferred_foreground_clockout_01.sql \
  supabase/migrations/20261124193000_cp_tt_default_server_auto_clockout_9h.sql \
  supabase/migrations/20261124203000_cp_tt_admin_manual_clockout.sql \
