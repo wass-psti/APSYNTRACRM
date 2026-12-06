@@ -143,7 +143,11 @@ function OverviewSearch({ value }) {
   return h(
     "div",
     { className: "tt-overview-search" },
-    h("label", { htmlFor: "tt-overview-search" }, "Search today’s authorized attendance"),
+    h(
+      "label",
+      { htmlFor: "tt-overview-search" },
+      "Search today’s authorized attendance",
+    ),
     h("input", {
       id: "tt-overview-search",
       type: "search",
@@ -556,7 +560,10 @@ function EmployeeCard({ person }) {
 
   return h(
     "article",
-    { ...filterableAttributes(person), className: "tt-employee-card tt-overview-filterable" },
+    {
+      ...filterableAttributes(person),
+      className: "tt-employee-card tt-overview-filterable",
+    },
     h(
       "div",
       { className: "tt-employee-identity" },
@@ -679,9 +686,16 @@ function AttendanceRecords({ rows }) {
           h(
             "tr",
             null,
-            ...["Name", "Department", "Location", "In", "Out", "Late", "Hours", "Status"].map(
-              (label) => h("th", { scope: "col", key: label }, label),
-            ),
+            ...[
+              "Name",
+              "Department",
+              "Location",
+              "In",
+              "Out",
+              "Late",
+              "Hours",
+              "Status",
+            ].map((label) => h("th", { scope: "col", key: label }, label)),
           ),
         ),
         h(
@@ -692,7 +706,11 @@ function AttendanceRecords({ rows }) {
             : h(
                 "tr",
                 { key: "empty" },
-                h("td", { colSpan: 8 }, "No authorized attendance records today."),
+                h(
+                  "td",
+                  { colSpan: 8 },
+                  "No authorized attendance records today.",
+                ),
               ),
         ),
       ),
@@ -728,7 +746,10 @@ export function TimeTrackerOverview({
 
   return h(
     "div",
-    { className: "tt-overview tt-overview-command", "data-tt-view": "overview" },
+    {
+      className: "tt-overview tt-overview-command",
+      "data-tt-view": "overview",
+    },
     h(OverviewHero, { overview, access, now }),
     h(OverviewSearch, { value: filters.search || "" }),
     h(OverviewMetrics, { overview }),
