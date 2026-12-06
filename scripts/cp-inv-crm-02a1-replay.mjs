@@ -141,6 +141,34 @@ try {
   assert.equal(snapshot.items.length,1);
   assert.equal(snapshot.items[0].version,2);
   assert(['Concurrent A','Concurrent B'].includes(snapshot.items[0].name));
+  // CP-INV-CRM-03A candidate remains outside registered migrations.
+  sql(readFileSync('sql/candidates/cp-inv-crm-03a-stock-movements.sql','utf8'));
+  const stockAcceptance=sql(readFileSync('supabase/tests/inventory-03a/stock-movement-acceptance.sql','utf8'));
+  assert(stockAcceptance.includes('CP_INV_03A_MOVEMENT_SQL_PASS'));
+  const movementRace=(session,command)=>new Promise((resolve,reject)=>{
+    const proc=spawn('docker',psqlArgs,{stdio:['pipe','pipe','pipe']});
+    let stderr='';
+    proc.stdout.resume();
+    proc.stderr.on('data',data=>{stderr+=data;});
+    proc.on('error',reject);
+    proc.stdin.on('error',reject);
+    proc.on('close',code=>resolve({code,conflict:stderr.includes('PT409'),diagnostic:code!==0?stderr.slice(0,3000):undefined}));
+    proc.stdin.end(signedTransaction(session,
+      "SELECT public.inventory_post_movement_v1('00000000-0000-4000-8000-000000000001','"+command+"','WASS','20000000-0000-4000-8000-000000000102','20000000-0000-4000-8000-000000000034','issue',-7,'Concurrent issue'); SELECT pg_sleep(1);"));
+  });
+  const commands=['30000000-0000-4000-8000-000000000004','30000000-0000-4000-8000-000000000005'];
+  const stockRace=await Promise.all([movementRace('11',commands[0]),movementRace('12',commands[1])]);
+  assert.equal(stockRace.filter(x=>x.code===0).length,1,JSON.stringify(stockRace));
+  assert.equal(stockRace.filter(x=>x.code!==0&&x.conflict).length,1,JSON.stringify(stockRace));
+  assert.equal(sql("SELECT sum(on_hand)::text FROM inventory.stock_balances;"),'3.000');
+  assert.equal(sql("SELECT count(*) FROM inventory.stock_movements;"),'4');
+  assert.equal(sql("SELECT count(*) FROM inventory.transaction_commands;"),'4');
+  const winningCommand=commands[stockRace.findIndex(x=>x.code===0)];
+  const retryRace=await Promise.all([movementRace('11',winningCommand),movementRace('12',winningCommand)]);
+  assert(retryRace.every(x=>x.code===0),JSON.stringify(retryRace));
+  assert.equal(sql("SELECT count(*) FROM inventory.stock_movements;"),'4');
+  assert.equal(sql("SELECT sum(delta)::text FROM inventory.stock_movements;"),'3.000');
+  report.steps.push({name:'CP-INV-CRM-03A signed movement, precision, idempotency, concurrency and ledger reconciliation',status:'PASS'});
   // Actual committed readback from another connection, followed by revocation.
   sql("DELETE FROM auth.sessions WHERE id='20000000-0000-4000-8000-000000000012';");
   const denial=spawnSync('docker',psqlArgs,{input:signedTransaction('12',"SELECT public.inventory_snapshot_v1('00000000-0000-4000-8000-000000000001');"),encoding:'utf8'});

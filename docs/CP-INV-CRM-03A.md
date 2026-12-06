@@ -1,0 +1,14 @@
+# CP-INV-CRM-03A — transaction engine candidate
+This is one partial candidate under the approved CP-INV-CRM-03A, not an additional phase. The SQL is deliberately outside the production migrations directory. Production master-data write/persistence acceptance remains outstanding. No production activation or test records.
+
+## Implemented candidate
+- Exact decimal location balances; movement history available through signed read-only API.
+- Receipt, issue and adjustment; server-side available-stock and reason validation.
+- Workspace-scoped idempotency key, actor/payload comparison, item/balance locking, atomic receipt.
+- Separate stock detail v1 contract, movement ID pagination; master-data snapshot v1 unchanged.
+- Stocked-item archival and historical unit-change guards.
+- Preserve existing signed workspace boundary and private-table access. No new roles/dependencies.
+- Exact disposable replay tests with two connections, retries and ledger reconciliation.
+
+## Remaining approved scope
+Transfers and requisitions (reservation, dispatch, partial receipts, returns), open-obligation guards, native UI and adapter, full regression, migration registration and exact fingerprint, actual production acceptance. Do not merge or activate on movement tests alone. Procurement and advanced valuation/reporting remain separate. No training processes.
