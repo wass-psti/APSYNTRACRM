@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TT_LOCATIONS } from "../time-tracker-policy.js";
@@ -135,7 +136,7 @@ test("the native renderer retains a complete fallback inside the React mount poi
 
   assert.match(html, /data-tt-react-overview-mount/);
   assert.match(html, /class="tt-overview tt-overview-command"/);
-  assert.match(html, /No authorized attendance records today\\./);
+  assert.match(html, /Verified Teammate/);
   assert.match(html, /data-action="tt-overview-export"/);
 });
 
