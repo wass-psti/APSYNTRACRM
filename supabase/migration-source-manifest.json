@@ -2849,6 +2849,13 @@
       "file": "20261205153336_cp_tt_ot_cumulative_exact_minutes.sql",
       "bytes": 41079,
       "sha256": "3a100d5b09526ca8101339e7306ce44ffe7ee21ba4b3c7db67dcfebaaad57d44"
+    },
+    {
+      "version": "20261206053624",
+      "name": "cp_inv_crm_02a_inventory_foundation",
+      "file": "20261206053624_cp_inv_crm_02a_inventory_foundation.sql",
+      "bytes": 18328,
+      "sha256": "9b1be8b5348f03137225146e44434d3f8941e40876d5ae748e3545aadebfe9bc"
     }
   ],
   "applied_only": [

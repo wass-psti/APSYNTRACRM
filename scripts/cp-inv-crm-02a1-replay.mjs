@@ -10,7 +10,10 @@ import { join, resolve } from 'node:path';
 const root = process.cwd();
 const project = 'cp-tt-crm-02a8-replay';
 const container = 'supabase_db_' + project;
-const candidate = resolve('supabase/migration-candidates/inventory-foundation.sql');
+const filename = '20261206053624_cp_inv_crm_02a_inventory_foundation.sql';
+const version = '20261206053624';
+const certifiedSha256 = '9b1be8b5348f03137225146e44434d3f8941e40876d5ae748e3545aadebfe9bc';
+const candidate = resolve('supabase/migrations',filename);
 const evidence = resolve('artifacts/cp-inv-crm-02a1-certification.json');
 const baselineDigest = '4db9c9898cde9a85cc761293409f6ae31f2a09223a1513fa08a890df82370c43';
 const cli = ['--yes','supabase@2.121.0'];
@@ -82,25 +85,22 @@ try {
   const beforeLedger=sql(ledgerQuery+';');
   report.steps.push({name:'Exact production catalog replay',status:'PASS',object_count:6227,identity_sha256:actualDigest});
 
-  // Generate the migration using the pinned established CLI, rather than
-  // guessing a timestamp or adding an uncertified production migration.
+  // Reapply the exact CLI-generated, previously certified migration; never mint
+  // another version after registration. The historical replay explicitly excludes it.
   const migrationDir=join(workdir,'supabase','migrations');
-  const beforeFiles=new Set(readdirSync(migrationDir));
-  run('npx',[...cli,'--workdir',workdir,'migration','new','cp_inv_crm_02a_inventory_foundation']);
-  const created=readdirSync(migrationDir).filter(name=>!beforeFiles.has(name));
-  assert.equal(created.length,1);
-  assert.match(created[0],/^\d{14}_cp_inv_crm_02a_inventory_foundation\.sql$/);
-  const version=created[0].split('_')[0];
   assert(version>beforeLedger.split(',').at(-1),'Candidate must follow the complete applied replay');
-  const generated=join(migrationDir,created[0]);
+  const generated=join(migrationDir,filename);
+  assert(!readdirSync(migrationDir).includes(filename),'Candidate was already in the baseline');
+  const source=readFileSync(candidate);
+  assert.equal(source.length,18328);
+  assert.equal(sha(source),certifiedSha256,'Registered migration differs from the certified artifact');
   copyFileSync(candidate,generated);
-  const sourceHash=sha(readFileSync(generated));
   mkdirSync('artifacts',{recursive:true});
-  copyFileSync(generated,join('artifacts',created[0]));
-  report.candidate={filename:created[0],version,sha256:sourceHash,bytes:readFileSync(generated).length,registered_in_production:false};
+  copyFileSync(generated,join('artifacts',filename));
+  report.candidate={filename,version,sha256:certifiedSha256,bytes:source.length,registered_in_production:false};
   run('npx',[...cli,'--workdir',workdir,'migration','up','--local']);
   assert.equal(sql(ledgerQuery+';'),beforeLedger+','+version,'Exactly one candidate migration must be applied');
-  report.steps.push({name:'Pinned CLI candidate generation and isolated migration',status:'PASS'});
+  report.steps.push({name:'Exact registered migration and isolated replay',status:'PASS'});
 
   // Preserve the existing fingerprint definition and explicitly extend its
   // schema scope for Inventory only. No existing object may disappear/change.
