@@ -67,13 +67,15 @@ export function createTimeTrackerReactHostSync({
   loadStylesheet = loadTimeTrackerReactStylesheet,
 } = {}) {
   let active = null;
-  let generation = 0;
 
   function disposeActive() {
     const previous = active;
     active = null;
-    generation += 1;
-    previous?.mounted?.dispose?.();
+    try {
+      previous?.mounted?.dispose?.();
+    } catch (error) {
+      console.error("[TimeTracker] React host disposal failed", error);
+    }
   }
 
   return async function syncTimeTrackerReact({
@@ -106,7 +108,15 @@ export function createTimeTrackerReactHostSync({
       active.workspaceId === workspaceId
     ) {
       active.html = typeof html === "string" ? html : "";
-      active.mounted?.update?.({ html: active.html });
+      try {
+        active.mounted?.update?.({ html: active.html });
+      } catch (error) {
+        const failed = active;
+        disposeActive();
+        container.innerHTML = failed.html;
+        console.error("[TimeTracker] React host update failed", error);
+        return false;
+      }
       return active.promise || active.mounted?.ready || true;
     }
 
@@ -118,7 +128,6 @@ export function createTimeTrackerReactHostSync({
       html: typeof html === "string" ? html : "",
       mounted: null,
       promise: null,
-      generation: ++generation,
     };
     active = entry;
 
@@ -149,7 +158,15 @@ export function createTimeTrackerReactHostSync({
         }
         return ready !== false;
       } catch (error) {
-        if (active === entry) active = null;
+        try {
+          entry.mounted?.dispose?.();
+        } catch (cleanupError) {
+          console.error("[TimeTracker] React host cleanup failed", cleanupError);
+        }
+        if (active === entry) {
+          active = null;
+          container.innerHTML = entry.html;
+        }
         console.error("[TimeTracker] React host initialization failed", error);
         return false;
       }
