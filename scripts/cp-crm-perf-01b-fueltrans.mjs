@@ -67,8 +67,8 @@ export async function runFuelTransPerformance({openActor,actor}){
     const reads=await observe.drain();
     const counts=reads.filter(row=>row.operation==='ticket-count').length;
     const lists=reads.filter(row=>row.operation==='ticket-list').length;
-    // Dashboard: six KPI counts. Ticket queue: inactive-tab total + sidebar badge total.
-    const expectedCountRequests=destination==='dashboard'?6:2;
+    // Dashboard: six KPI counts + sidebar badge total. Ticket queue: inactive-tab total + sidebar badge total.
+    const expectedCountRequests=destination==='dashboard'?7:2;
     assert.equal(counts,expectedCountRequests,'Signed application count-read contract changed');
     assert.equal(lists,1,'Expected exactly one list request');
     assert.equal(reads.length,counts+lists,'Unexpected membership or repeated read');

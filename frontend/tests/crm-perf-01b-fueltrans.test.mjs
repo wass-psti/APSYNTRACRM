@@ -20,6 +20,6 @@ test('FuelTrans performance browser selector matches the current ticket queue ma
 
 test('FuelTrans benchmark records the queue tab and sidebar badge count reads',()=>{
  const browser=readFileSync('scripts/cp-crm-perf-01b-fueltrans.mjs','utf8');
- assert.match(browser,/expectedCountRequests=destination==='dashboard'\?6:2/);
- assert.match(browser,/inactive-tab total \+ sidebar badge total/);
+ assert.match(browser,/expectedCountRequests=destination==='dashboard'\?7:2/);
+ assert.match(browser,/six KPI counts \+ sidebar badge total/);\n assert.match(browser,/inactive-tab total \+ sidebar badge total/);
 });
