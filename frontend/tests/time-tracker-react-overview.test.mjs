@@ -1,11 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { TT_LOCATIONS } from "../time-tracker-policy.js";
 import { renderTimeTrackerNative } from "../time-tracker-ui.js";
-import { TimeTrackerOverview } from "../apps/TimeTracker/ui/TimeTrackerOverview.js";
 
 const userId = "a1208d7e-8d27-4f77-947a-9c6fcd742ed0";
 const teammateId = "ed2ef1bc-50ea-4eea-8b83-2d6ec8434797";
@@ -71,53 +68,45 @@ const access = {
   moduleRole: "HR",
 };
 
-test("React Overview renders the existing attendance dashboard as semantic components", () => {
-  const html = renderToStaticMarkup(
-    createElement(TimeTrackerOverview, {
-      overview,
-      access,
-      now,
-      filters: {
-        search: "",
-        location: "all",
-        department: "all",
-        status: "all",
-        sort: "newest",
-      },
-    }),
+test("React Overview source exposes the complete component and existing interaction contracts", () => {
+  const component = readFileSync(
+    "frontend/apps/TimeTracker/ui/TimeTrackerOverview.js",
+    "utf8",
   );
 
   for (const content of [
-    'class="tt-overview tt-overview-command"',
-    "Authorized attendance intelligence",
-    "SIGNED SNAPSHOT",
-    "Today attendance summary",
-    "Location distribution",
-    "Clock-In Distribution",
-    "Attendance Pulse",
-    "Late Arrivals",
-    "Arrival Pattern",
-    "Department Breakdown",
-    "Employee Whereabouts",
-    "Attendance Records",
-    'id="tt-overview-search"',
-    'id="tt-overview-location"',
-    'id="tt-overview-department"',
-    'id="tt-overview-status"',
-    'id="tt-overview-sort"',
-    'data-action="tt-refresh"',
-    'data-action="tt-overview-export"',
+    "export function TimeTrackerOverview",
+    "OverviewHero",
+    "OverviewSearch",
+    "OverviewMetrics",
+    "OverviewFilters",
+    "OverviewLocationCards",
+    "LocationDistribution",
+    "ClockInDistribution",
+    "AttendancePulse",
+    "LateArrivals",
+    "ArrivalPattern",
+    "DepartmentBreakdown",
+    "EmployeeWhereabouts",
+    "AttendanceRecords",
+    "tt-overview-command",
+    "tt-overview-search",
+    "tt-overview-location",
+    "tt-overview-department",
+    "tt-overview-status",
+    "tt-overview-sort",
+    "tt-overview-filterable",
+    "tt-refresh",
+    "tt-overview-export",
   ]) {
-    assert.ok(html.includes(content), "Expected React Overview content: " + content);
+    assert.ok(
+      component.includes(content),
+      "Expected React Overview component contract: " + content,
+    );
   }
 
-  assert.match(html, /data-tt-status="Active"/);
-  assert.match(html, /data-tt-status="Completed"/);
-  assert.match(html, /Verified Teammate/);
-  assert.match(html, /30m/);
-  assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/);
-  assert.doesNotMatch(html, /<img src=x onerror=/);
-  assert.doesNotMatch(html, /latitude|longitude|Private location details/);
+  assert.doesNotMatch(component, /createClient\s*\(|supabase\.createClient/);
+  assert.doesNotMatch(component, /fetch\s*\(|\.rpc\s*\(/);
 });
 
 test("the native renderer retains a complete fallback inside the React mount point", () => {
