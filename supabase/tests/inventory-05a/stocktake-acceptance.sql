@@ -6,9 +6,9 @@ SELECT set_config('request.jwt.claims','{"sub":"20000000-0000-4000-8000-00000000
 DO $$
 DECLARE w uuid:='00000000-0000-4000-8000-000000000001'; i uuid:='20000000-0000-4000-8000-000000000102';
   loc uuid:='20000000-0000-4000-8000-000000000034'; u uuid; d jsonb; b jsonb; r jsonb; retry jsonb;
-  c uuid:=gen_random_uuid(); observed numeric; v bigint; count_after numeric; q jsonb;
+  c uuid:=gen_random_uuid(); req uuid:=gen_random_uuid(); observed numeric; v bigint; count_after numeric; q jsonb;
 BEGIN
-  q:=public.inventory_snapshot_v1(w,'WASS',NULL,true);
+  q:=public.inventory_snapshot_v1(w,'WASS',NULL,50,true);
   SELECT (x->>'unit_id')::uuid INTO u FROM jsonb_array_elements(q->'items') x WHERE x->>'id'=i::text;
   ASSERT u IS NOT NULL;
   d:=public.inventory_stock_detail_v1(w,'WASS',i);
@@ -25,6 +25,17 @@ BEGIN
   EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
   r:=public.inventory_stocktake_command_v1(w,gen_random_uuid(),'WASS',i,loc,u,v+1,count_after,'QA no variance');
   ASSERT r->>'adjustment'='0.000' AND r->>'movementId' IS NULL AND (r->>'version')::bigint=v+1;
+  PERFORM public.inventory_requisition_command_v1(w,gen_random_uuid(),req,'create',NULL,
+    jsonb_build_object('company_code','WASS','item_id',i,'location_id',loc,'department','Fixture IT','purpose','Stocktake reserve test','quantity','1.000'));
+  PERFORM public.inventory_requisition_command_v1(w,gen_random_uuid(),req,'approve',1);
+  d:=public.inventory_stock_detail_v1(w,'WASS',i);
+  SELECT x INTO b FROM jsonb_array_elements(d->'balances') x WHERE x->>'location_id'=loc::text;
+  ASSERT (b->>'reserved')::numeric>=1;
+  BEGIN
+    PERFORM public.inventory_stocktake_command_v1(w,gen_random_uuid(),'WASS',i,loc,u,(b->>'version')::bigint,0,'QA below reservation');
+    RAISE EXCEPTION 'Physical count consumed reserved stock';
+  EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
+  PERFORM public.inventory_requisition_command_v1(w,gen_random_uuid(),req,'cancel',2);
   r:=public.inventory_report_v1(w,'stocktakes','WASS');
   ASSERT jsonb_array_length(r->'records')=2;
 END $$;

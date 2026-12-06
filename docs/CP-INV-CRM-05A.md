@@ -31,3 +31,5 @@ Add independent server-authoritative summary: six complete month slots with even
 
 ## Physical stock count candidate
 Signed absolute physical count with observed balance version and current unit. Audit row persists even for zero variance; nonzero adjustment posts through the existing public movement function using a fresh child command within the same parent transaction. Stale balance or below-reservation count rejects without stock writes. No new approval hierarchy. Native Stock Movements form includes physical count mode and stocktakes report. Disposable SQL acceptance added; packaged browser and concurrency/reservation tests outstanding. No production changes.
+
+Physical count acceptance extends existing fixture with reserved-stock rejection and a corrected snapshot signature (limit before archived flag). Browser tests exact positive adjustment and no-variance count. Adapter unit tests cover zero count, negative and excessive precision, and exact duplicate delivery messaging. Await terminal evidence.

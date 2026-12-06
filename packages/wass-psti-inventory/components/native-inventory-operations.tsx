@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useRef,useState,type FormEvent} from "react";
+import {useEffect,useRef,useState,type FormEvent,type ChangeEvent} from "react";
 import {Button} from "@/components/ui/button";
 import {Card} from "@/components/ui/card";
 import {Select} from "@/components/ui/select";
@@ -228,7 +228,7 @@ export function NativeInventoryOperations({repository,page,company,operation,onO
         <fieldset disabled={blocked||reading||!scopedItems.length} className="grid gap-3 sm:grid-cols-2">
           {page!=="Stock Movements"&&multi?<MultiLineFields kind={kind} items={activeItems} locations={locations} company={company}/>:<>{page==="Transfers"?<TransferFields items={activeItems} locations={locations} company={company}/>:<>
             <Field label="Stock item"><Select aria-label="Stock item" value={selected} onChange={e=>{setSelected(e.target.value);setCountLocation("");}} required name="item_id"><option value="">Select item</option>{scopedItems.map(i=><option key={i.id} value={i.id}>{label(i)}</option>)}</Select></Field>
-            <Field label="Stock location"><Select aria-label="Stock location" key={selected+":"+countMode} required name="location_id" {...(countMode?{value:countLocation,onChange:e=>setCountLocation(e.target.value)}:{})}><option value="">Select location</option>{locations.filter(l=>l.company_code===item?.company_code).map(l=><option key={l.id} value={l.id}>{referencePath(locations,l.id)}</option>)}</Select></Field>
+            <Field label="Stock location"><Select aria-label="Stock location" key={selected+":"+countMode} required name="location_id" {...(countMode?{value:countLocation,onChange:(e:ChangeEvent<HTMLSelectElement>)=>setCountLocation(e.target.value)}:{})}><option value="">Select location</option>{locations.filter(l=>l.company_code===item?.company_code).map(l=><option key={l.id} value={l.id}>{referencePath(locations,l.id)}</option>)}</Select></Field>
           </>}
           {page==="Stock Movements"&&!countMode&&<Field label="Movement type"><Select aria-label="Movement type" name="kind"><option value="receive">Stock in</option><option value="issue">Stock out</option><option value="adjust">Adjustment (+/−)</option></Select></Field>}
           {page==="Stock Movements"&&countMode&&countLocation&&detail&&<p role="note" className="sm:col-span-2 text-sm">Observed on hand: {detail.balances.find(b=>b.location_id===countLocation)?.on_hand??"0.000"} · Reserved: {detail.balances.find(b=>b.location_id===countLocation)?.reserved??"0.000"}. Enter the actual physical total, not a difference.</p>}

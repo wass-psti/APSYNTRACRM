@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {reportCsv,type ReportQuery} from "../lib/inventory-reports.ts";
-import {createNativeInventoryRepository,inventoryErrorMessage} from "../lib/native-inventory.ts";
+import {createNativeInventoryRepository,inventoryErrorMessage,normalizeCount} from "../lib/native-inventory.ts";
 const workspaceId="00000000-0000-4000-8000-000000000001",userId="20000000-0000-4000-8000-000000000001";
 const query:ReportQuery={kind:"stock",company:"WASS",from:null,through:null};
 const row={key:"a",company:"WASS" as const,counterparty:null,cells:["=1+1","Test","WASS","Room","pcs","999999999999999.999","0.000","999999999999999.999"]};
@@ -23,4 +23,13 @@ test("signed report rejects wrong scope, malformed numeric values and repeated c
 test("over-receipt conflict has a quantity-specific message",()=>{
   assert.match(inventoryErrorMessage({code:"PT409",message:"Receipt exceeds outstanding purchase quantity"}),/exceeds the outstanding/);
   assert.match(inventoryErrorMessage({code:"PT409",message:"Purchase changed or unavailable"}),/another session/);
+});
+
+test("absolute counts accept zero and reject negative or excess precision",()=>{
+  assert.equal(normalizeCount("0"),"0.000");assert.equal(normalizeCount("1.125"),"1.125");
+  for(const v of ["-1","0.0001","NaN",""])assert.throws(()=>normalizeCount(v));
+});
+test("duplicate delivery error is specific without weakening other uniqueness messages",()=>{
+  assert.match(inventoryErrorMessage({code:"23505",message:'duplicate key value violates unique constraint "inventory_purchase_receipt_ref"'}),/already been received/);
+  assert.match(inventoryErrorMessage({code:"23505",message:"other unique constraint"}),/SKU or identifier/);
 });

@@ -153,8 +153,31 @@ try {
         const movements=(state.movements??[]).filter(m=>m.item_id===a.p_item_id&&m.company_code===a.p_company_code);
         const last=movements[0];
         const balances=last?[{workspace_id:w,company_code:last.company_code,item_id:last.item_id,location_id:last.location_id,
-          on_hand:last.after_quantity,reserved:'0.000',available:last.after_quantity,version:last.id}]:[];
+          on_hand:last.after_quantity,reserved:'0.000',available:last.after_quantity,version:last.balance_version??last.id}]:[];
         return structuredClone({...envelope,contract:'inventory-stock-detail-v1',companyCode:a.p_company_code,itemId:a.p_item_id,balances,movements,nextCursor:null});
+      }
+      if(name==='inventory_stocktake_command_v1'){
+        state.stocktakes??=[];state.stocktakeReceipts??={};
+        if(state.stocktakeReceipts[a.p_command_id])return structuredClone(state.stocktakeReceipts[a.p_command_id]);
+        const prior=state.movements.find(m=>m.item_id===a.p_item_id&&m.location_id===a.p_location_id);
+        const version=prior?.balance_version??prior?.id??'0',observed=Number(prior?.after_quantity??0),counted=Number(a.p_counted),delta=counted-observed;
+        if(version!==a.p_expected_version)throw fail('PT409',409);
+        let id=null;
+        if(delta!==0){
+          id=String(state.movements.length+1);
+          state.movements.unshift({id,workspace_id:w,company_code:a.p_company_code,item_id:a.p_item_id,location_id:a.p_location_id,kind:'adjust',
+            delta:delta.toFixed(3),before_quantity:observed.toFixed(3),after_quantity:counted.toFixed(3),reason:'Physical count: '+a.p_reason,
+            reference:a.p_command_id,created_at:'2026-12-06T00:00:00Z'});
+          // The real balance version is per location; fixture IDs are globally
+          // ordered. Adapt the returned version without changing fixture IDs.
+          state.movements[0].balance_version=String(Number(version)+1);
+        }
+        const receipt={...envelope,contract:'inventory-stocktake-v1',commandId:a.p_command_id,companyCode:a.p_company_code,
+          itemId:a.p_item_id,locationId:a.p_location_id,unitId:a.p_unit_id,observed:observed.toFixed(3),counted:counted.toFixed(3),adjustment:delta.toFixed(3),
+          observedVersion:version,version:delta===0?version:String(Number(version)+1),movementId:id};
+        state.stocktakes.push({...receipt,reason:a.p_reason});
+        state.stocktakeReceipts[a.p_command_id]=receipt;
+        return structuredClone(receipt);
       }
       if(name==='inventory_post_movement_v1'){
         state.movements??=[];state.receipts??={};
@@ -480,6 +503,17 @@ try {
   await closePurchase.getByRole('button',{name:'View receipt history'}).click();
   await closePurchase.getByText('QA-CLOSE-DELIVERY',{exact:true}).waitFor();
   await go('Inventory');await page.getByRole('row').filter({hasText:'QA-NATIVE-001'}).getByText(/12\.125 on hand/).waitFor();
+  await go('Stock Movements');
+  await page.getByLabel('Stock item',{exact:true}).selectOption({label:'WASS · QA-NATIVE-001 — Fixture relay updated'});
+  await page.getByText('On hand: 12.125',{exact:true}).waitFor();
+  await page.getByLabel('Physical stock count',{exact:true}).check();
+  await page.getByLabel('Stock location',{exact:true}).selectOption({label:'Warehouse / Room'});
+  await fill('Counted quantity','12.625');await fill('Reason','QA count variance');
+  await go('Reconcile physical count');await page.getByText('On hand: 12.625',{exact:true}).waitFor();
+  await fill('Counted quantity','12.625');await fill('Reason','QA count no variance');
+  await go('Reconcile physical count');
+  await page.waitForFunction(()=>window.inventoryHarness.state.stocktakes?.length===2);
+  assert.equal(await page.evaluate(()=>window.inventoryHarness.state.stocktakes.filter(x=>x.movementId!==null).length),1);
   await go('Dashboard');await page.getByText('Purchase receipt',{exact:false}).first().waitFor();
   await page.evaluate(()=>{const {state}=window.inventoryHarness;const i=state.items.findIndex(i=>i.sku==='QA-NATIVE-001');state.items[i]={...state.items[i],archived_at:'2026-12-06T00:00:00Z'};});
   await go('Refresh');await page.getByText('WASS · QA-NATIVE-001 — Fixture relay updated',{exact:true}).first().waitFor();
