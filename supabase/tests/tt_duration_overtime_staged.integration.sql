@@ -104,8 +104,8 @@ BEGIN
  END IF;
  BEGIN
   PERFORM public.timetracker_ot_submit_duration(board,d,60,'Duplicate planned inspection work');
-  RAISE EXCEPTION 'Duplicate active request unexpectedly accepted';
- EXCEPTION WHEN unique_violation THEN NULL;
+  RAISE EXCEPTION 'Ambiguous unplaced active request unexpectedly accepted';
+ EXCEPTION WHEN exclusion_violation THEN NULL;
  END;
  BEGIN
   PERFORM public.timetracker_ot_decide_duration(board,request_id,'Approved');
