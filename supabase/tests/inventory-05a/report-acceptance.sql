@@ -78,7 +78,7 @@ UPDATE inventory.purchase_lines SET unit_price=99.0000 WHERE order_id IN (
 );
 INSERT INTO inventory.item_identifiers(workspace_id,company_code,item_id,kind,value) VALUES
  ('00000000-0000-4000-8000-000000000001','WASS','20000000-0000-4000-8000-000000000102','barcode','QA-BARCODE-05A'),
- ('00000000-0000-4000-8000-000000000001','WASS','20000000-0000-4000-8000-000000000102','qr','APSYNTRA-INV:WASS:QA-NATIVE-001')
+ ('00000000-0000-4000-8000-000000000001','WASS','20000000-0000-4000-8000-000000000102','qr','APSYNTRA-INV:WASS:QA-002')
 ON CONFLICT (item_id,kind) DO UPDATE SET company_code=excluded.company_code,value=excluded.value;
 SET LOCAL ROLE authenticated;
 DO $$
@@ -92,10 +92,10 @@ BEGIN
   ASSERT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'records') x WHERE x->'cells'->>0='QA-PURCHASE-RACE'
     AND x->'cells'->>10='Not captured' AND x->'cells'->>11='Not captured'), 'Legacy receipt without a snapshot was incorrectly assigned a historical cost';
   r:=public.inventory_identifier_lookup_v1(w,'WASS','QA-BARCODE-05A');
-  ASSERT jsonb_array_length(r->'records')=1 AND r->'records'->0->>'sku'='QA-NATIVE-001' AND NOT (r->>'truncated')::boolean, 'Barcode lookup did not find the exact WASS item';
+  ASSERT jsonb_array_length(r->'records')=1 AND r->'records'->0->>'sku'='QA-002' AND NOT (r->>'truncated')::boolean, 'Barcode lookup did not find the exact WASS item';
   r:=public.inventory_identifier_lookup_v1(w,'PSTI','QA-BARCODE-05A');
   ASSERT jsonb_array_length(r->'records')=0, 'Identifier lookup crossed the WASS/PSTI company filter';
-  r:=public.inventory_identifier_lookup_v1(w,NULL,'APSYNTRA-INV:WASS:QA-NATIVE-001');
+  r:=public.inventory_identifier_lookup_v1(w,NULL,'APSYNTRA-INV:WASS:QA-002');
   ASSERT jsonb_array_length(r->'records')=1 AND r->'records'->0->>'company_code'='WASS', 'QR payload did not resolve to its WASS item';
   BEGIN
     PERFORM public.inventory_identifier_lookup_v1(w,'WASS','   ');
