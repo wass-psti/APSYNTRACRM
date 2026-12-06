@@ -564,6 +564,8 @@ try {
   assert.equal(download.suggestedFilename(),'inventory-movements-all.csv');
   const csv=await readFile(await download.path(),'utf8');
   assert(csv.includes('Purchase receipt')&&csv.includes('Movement'));
+  await page.evaluate(()=>{Object.defineProperty(window,'print',{configurable:true,value:()=>{window.inventoryPrintCalled=true;}});});
+  await go('Print report');await page.waitForFunction(()=>window.inventoryPrintCalled===true);
   await go('Inventory');const policyRow=page.getByRole('row').filter({hasText:'QA-NATIVE-002'});
   await policyRow.getByRole('button',{name:'View',exact:true}).click();
   await page.getByRole('heading',{name:'Replenishment policy',exact:true}).waitFor();

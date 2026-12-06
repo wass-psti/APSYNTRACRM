@@ -58,13 +58,15 @@ export function NativeReports({repository,company}:{repository:NativeInventoryRe
       <Button type="submit" disabled={busy}>{busy?"Loading…":"Run report"}</Button>
     </form>
     {error&&<p role="alert" className="text-sm">{error}</p>}{notice&&<p role="status" className="text-sm">{notice}</p>}
+    <style jsx global>{`@media print{@page{margin:12mm}body *{visibility:hidden!important}#inventory-report-print,#inventory-report-print *{visibility:visible!important}#inventory-report-print{position:absolute;left:0;top:0;width:100%;overflow:visible!important;color:#000!important;background:#fff!important}#inventory-report-print .overflow-x-auto{overflow:visible!important}#inventory-report-print table{width:100%;border-collapse:collapse;font-size:9pt}#inventory-report-print th,#inventory-report-print td{border:1px solid #555;padding:4px;color:#000!important;background:#fff!important;white-space:normal!important}.no-print{display:none!important}}`}</style>
     {query&&displayed&&<>
-      <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">{displayed.title}</h3><p className="text-xs text-muted-foreground">{query.company} {query.from??""}{query.through?" through "+query.through:""} · {rows.length} loaded rows</p></div>
-        <Button variant="outline" disabled={busy} onClick={()=>void exportAll()}>Export report CSV</Button></div>
+      <div className="no-print flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">{displayed.title}</h3><p className="text-xs text-muted-foreground">{query.company} {query.from??""}{query.through?" through "+query.through:""} · {rows.length} loaded rows</p></div>
+        <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy} onClick={()=>window.print()}>Print report</Button><Button variant="outline" disabled={busy} onClick={()=>void exportAll()}>Export report CSV</Button></div></div>
+      <div id="inventory-report-print" className="space-y-2"><h3 className="text-lg font-semibold">{displayed.title}</h3><p className="text-xs">Company: {query.company} · {query.from??""}{query.through?" through "+query.through:""} · {rows.length} loaded rows</p>
       <p className="text-xs text-muted-foreground">Read-only live report; pages and exports may reflect intervening changes. Financial valuation is not included.</p>
       <div className="overflow-x-auto"><DataTable><thead><tr>{displayed.columns.map(c=><th key={c} scope="col" className="p-2 text-left text-xs whitespace-nowrap">{c}</th>)}</tr></thead>
       <tbody>{rows.map(r=><tr key={r.key} className="border-t border-border">{r.cells.map((v,i)=><td key={i} className="p-2 text-sm whitespace-nowrap">{v}</td>)}</tr>)}</tbody></DataTable></div>
-      {!rows.length&&<p>No matching report records.</p>}
+      {!rows.length&&<p>No matching report records.</p>}</div>
       {cursor&&<Button variant="outline" disabled={busy} onClick={()=>void more()}>Load more report rows</Button>}
     </>}
   </Card>;
