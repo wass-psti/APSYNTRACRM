@@ -27,7 +27,10 @@ const tl03SharedHelperResetVersion = '20261126092959';
 const toolTraceabilityPersonnelPre03aVersion = '20261130040757';
 const frtMembershipCatalogDeltaVersion = '20261203100001';
 const productionRoutineCatalogFixtureVersion = '20261203100002';
-const projectId = 'cp-tt-crm-02a8-replay';
+// Inventory uses an explicitly separate disposable stack. Historical callers
+// retain the original project ID and configuration.
+const inventoryReplay = process.env.CP_INV_CRM_02A1_REPLAY === '1';
+const projectId = inventoryReplay ? 'cp-inv-crm-02a1-replay' : 'cp-tt-crm-02a8-replay';
 const root = process.cwd();
 const migrationsDir = join(root, 'supabase', 'migrations');
 const baselinePath = join(root, 'supabase', 'baselines', 'stage-g-m45-pre-m46-bootstrap.sql');
@@ -412,7 +415,8 @@ function createWorkdir(source) {
     '',
     '[db]',
     'major_version = 17',
-    'port = 55432',
+    'port = ' + (inventoryReplay ? 56432 : 55432),
+    ...(inventoryReplay ? ['shadow_port = 56420'] : []),
     '',
     '[db.migrations]',
     'enabled = true',
@@ -422,6 +426,14 @@ function createWorkdir(source) {
     'enabled = false',
     'sql_paths = []',
     '',
+    ...(inventoryReplay ? [
+      '[api]', 'port = 56431', '',
+      '[studio]', 'port = 56433', '',
+      '[inbucket]', 'port = 56434', '',
+      '[db.pooler]', 'port = 56439', '',
+      '[analytics]', 'port = 56437', 'vector_port = 56438', '',
+      '[edge_runtime]', 'inspector_port = 56430', '',
+    ] : []),
   ].join('\n'), 'utf8');
 
   copyFileSync(baselinePath, join(migrationDir, baselineVersion + '_stage_g_m45_pre_m46_bootstrap.sql'));
