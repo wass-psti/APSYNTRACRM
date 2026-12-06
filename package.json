@@ -51,7 +51,7 @@
     "test:intracom-ui-01": "npm run build:intracom-react && node --test frontend/tests/intracom-react-foundation.test.mjs && node scripts/cp-intracom-ui-01-browser.mjs",
     "build:intracom-react": "node scripts/build-intracom-react-host.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test:react-platform": "node --experimental-strip-types --test frontend/tests/react-platform-context.test.mjs"
+    "test:react-platform": "node --experimental-strip-types --test frontend/tests/react-platform-context.test.js"
   },
   "type": "module",
   "name": "apsyntra-crm",

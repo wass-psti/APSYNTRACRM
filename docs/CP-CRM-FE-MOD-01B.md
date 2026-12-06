@@ -17,15 +17,15 @@ Add a strict TypeScript foundation and a reusable React adapter for the existing
 
 ## Files
 
-| File | Responsibility |
-|---|---|
-| `tsconfig.json` | Strict, no-emit TypeScript configuration for the React platform |
-| `frontend/react/platform/contracts.ts` | Shared runtime, workspace, and existing service types |
-| `frontend/react/platform/crm-runtime.ts` | Runtime factory, provider, and React hooks |
-| `frontend/react/host/mount-react-host.d.ts` | Type contract for the existing JavaScript React host |
-| `frontend/react/host/mount-crm-react-host.ts` | CRM-aware host adapter |
-| `frontend/tests/react-platform-context.test.mjs` | Runtime identity, provider, hooks, and host adapter tests |
-| `docs/CP-CRM-FE-MOD-01B.md` | Implementation and acceptance record |
+| File                                            | Responsibility                                                  |
+| ----------------------------------------------- | --------------------------------------------------------------- |
+| `tsconfig.json`                                 | Strict, no-emit TypeScript configuration for the React platform |
+| `frontend/react/platform/contracts.ts`          | Shared runtime, workspace, and existing service types           |
+| `frontend/react/platform/crm-runtime.ts`        | Runtime factory, provider, and React hooks                      |
+| `frontend/react/host/mount-react-host.d.ts`     | Type contract for the existing JavaScript React host            |
+| `frontend/react/host/mount-crm-react-host.ts`   | CRM-aware host adapter                                          |
+| `frontend/tests/react-platform-context.test.js` | Runtime identity, provider, hooks, and host adapter tests       |
+| `docs/CP-CRM-FE-MOD-01B.md`                     | Implementation and acceptance record                            |
 
 The root package manifest and lockfile add the pinned development dependencies and two commands:
 
@@ -57,17 +57,17 @@ The workspace value is a render-time snapshot supplied by the existing host. The
 
 ## Acceptance register
 
-| Milestone | Evidence required |
-|---|---|
-| M1 — TypeScript foundation | Locked dependencies install and strict typecheck succeeds |
-| M2 — Shared contracts | Types reference the existing AuthClient and DomainApi classes |
-| M3 — Runtime provider | Existing object identity is preserved; hooks expose the supplied references; no implicit network or auth calls |
-| M4 — React host adapter | Existing host receives the wrapper and retains its readiness/disposal result |
-| M5 — IntraCom compatibility | Existing IntraCom host and native activation flag remain unchanged |
-| M6 — Automated verification | New tests, existing React host tests, and frontend regression suite pass |
-| M7 — CI/CD | Typecheck, adapter tests, and formatting run in the existing frontend workflow |
-| M8 — Production delivery | Existing main-branch deployment and hosted asset verification succeed |
-| M9 — Scope certification | No database, authentication, role, membership, permission, or application activation changes |
+| Milestone                   | Evidence required                                                                                              |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| M1 — TypeScript foundation  | Locked dependencies install and strict typecheck succeeds                                                      |
+| M2 — Shared contracts       | Types reference the existing AuthClient and DomainApi classes                                                  |
+| M3 — Runtime provider       | Existing object identity is preserved; hooks expose the supplied references; no implicit network or auth calls |
+| M4 — React host adapter     | Existing host receives the wrapper and retains its readiness/disposal result                                   |
+| M5 — IntraCom compatibility | Existing IntraCom host and native activation flag remain unchanged                                             |
+| M6 — Automated verification | New tests, existing React host tests, and frontend regression suite pass                                       |
+| M7 — CI/CD                  | Typecheck, adapter tests, and formatting run in the existing frontend workflow                                 |
+| M8 — Production delivery    | Existing main-branch deployment and hosted asset verification succeed                                          |
+| M9 — Scope certification    | No database, authentication, role, membership, permission, or application activation changes                   |
 
 ## Explicit exclusions
 

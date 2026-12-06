@@ -165,12 +165,9 @@ test("the CRM host adapter delegates lifecycle and wraps the component with the 
     },
   });
 
-  const mounted = mountCrmReactHost(
-    container,
-    RuntimeProbe,
-    setup.runtime,
-    { label: "hosted" },
-  );
+  const mounted = mountCrmReactHost(container, RuntimeProbe, setup.runtime, {
+    label: "hosted",
+  });
 
   assert.strictEqual(mounted, mountResult);
   assert.strictEqual(observed.container, container);
