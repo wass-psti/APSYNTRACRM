@@ -564,6 +564,11 @@ try {
   assert.equal(download.suggestedFilename(),'inventory-movements-all.csv');
   const csv=await readFile(await download.path(),'utf8');
   assert(csv.includes('Purchase receipt')&&csv.includes('Movement'));
+  const xlsxPromise=page.waitForEvent('download');
+  await go('Export report XLSX');const xlsxDownload=await xlsxPromise;
+  assert.equal(xlsxDownload.suggestedFilename(),'inventory-movements-all.xlsx');
+  const xlsx=await readFile(await xlsxDownload.path());
+  assert(xlsx.subarray(0,4).equals(Buffer.from([0x50,0x4b,0x03,0x04]))&&xlsx.length>1000);
   await page.evaluate(()=>{Object.defineProperty(window,'print',{configurable:true,value:()=>{window.inventoryPrintCalled=true;}});});
   await go('Print report');await page.waitForFunction(()=>window.inventoryPrintCalled===true);
   await go('Inventory');const policyRow=page.getByRole('row').filter({hasText:'QA-NATIVE-002'});

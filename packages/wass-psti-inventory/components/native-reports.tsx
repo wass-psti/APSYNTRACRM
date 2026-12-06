@@ -6,6 +6,7 @@ import {Select} from "@/components/ui/select";
 import {DataTable} from "@/components/ui/table";
 import {inventoryErrorMessage,type CompanyFilter,type NativeInventoryRepository} from "@/lib/native-inventory";
 import {reportDefinitions,reportCsv,type ReportKind,type ReportQuery,type ReportRow} from "@/lib/inventory-reports";
+import {reportXlsx} from "@/lib/inventory-report-xlsx";
 const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 function dateStart(){return today().slice(0,7)+"-01";}
 export function NativeReports({repository,company}:{repository:NativeInventoryRepository;company:CompanyFilter}){
@@ -29,19 +30,31 @@ export function NativeReports({repository,company}:{repository:NativeInventoryRe
     catch(e){if(generation.current===request)setError(inventoryErrorMessage(e));}
     finally{running.current=false;if(generation.current===request)setBusy(false);}
   }
-  async function exportAll(){
+  async function readAllRows(selected:ReportQuery,request:number):Promise<ReportRow[]|null>{
+    const all:ReportRow[]=[];let after:string|null=null;
+    do{
+      const result=await repository.report(selected,after);
+      if(generation.current!==request)return null;
+      all.push(...result.records);after=result.nextCursor;
+      if(all.length>10000||(all.length===10000&&after))throw Error("Report exceeds the 10,000-row export limit. Narrow the date or company filter.");
+    }while(after);
+    return all;
+  }
+  async function exportAll(format:"csv"|"xlsx"){
     if(!query||running.current)return;const selected=query,request=generation.current;running.current=true;setBusy(true);setError("");setNotice("");
     try{
-      const all:ReportRow[]=[];let after:string|null=null;
-      do{
-        const result=await repository.report(selected,after);
-        if(generation.current!==request)return;
-        all.push(...result.records);after=result.nextCursor;
-        if(all.length>10000||(all.length===10000&&after))throw Error("Report exceeds the 10,000-row export limit. Narrow the date or company filter.");
-      }while(after);
-      const url=URL.createObjectURL(new Blob(["\ufeff",reportCsv(selected.kind,all)],{type:"text/csv;charset=utf-8"}));
-      const a=document.createElement("a");a.href=url;a.download="inventory-"+selected.kind+"-"+selected.company.toLowerCase()+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-      setNotice("Exported "+all.length+" rows using the displayed report filters.");
+      const all=await readAllRows(selected,request);if(!all)return;
+      const filename="inventory-"+selected.kind+"-"+selected.company.toLowerCase();
+      let blob:Blob;
+      if(format==="csv"){
+        blob=new Blob(["\ufeff",reportCsv(selected.kind,all)],{type:"text/csv;charset=utf-8"});
+      }else{
+        const bytes=reportXlsx(selected,all);
+        blob=new Blob([new Uint8Array(bytes).buffer as ArrayBuffer],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+      }
+      const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename+"."+(format==="csv"?"csv":"xlsx");a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+      setNotice("Exported "+all.length+" rows to "+(format==="csv"?"CSV":"Excel")+" using the displayed report filters.");
     }catch(e){if(generation.current===request)setError(e instanceof Error&&e.message.startsWith("Report exceeds")?e.message:inventoryErrorMessage(e));}
     finally{running.current=false;if(generation.current===request)setBusy(false);}
   }
@@ -61,7 +74,7 @@ export function NativeReports({repository,company}:{repository:NativeInventoryRe
     <style jsx global>{`@media print{@page{margin:12mm}body *{visibility:hidden!important}#inventory-report-print,#inventory-report-print *{visibility:visible!important}#inventory-report-print{position:absolute;left:0;top:0;width:100%;overflow:visible!important;color:#000!important;background:#fff!important}#inventory-report-print .overflow-x-auto{overflow:visible!important}#inventory-report-print table{width:100%;border-collapse:collapse;font-size:9pt}#inventory-report-print th,#inventory-report-print td{border:1px solid #555;padding:4px;color:#000!important;background:#fff!important;white-space:normal!important}.no-print{display:none!important}}`}</style>
     {query&&displayed&&<>
       <div className="no-print flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">{displayed.title}</h3><p className="text-xs text-muted-foreground">{query.company} {query.from??""}{query.through?" through "+query.through:""} · {rows.length} loaded rows</p></div>
-        <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy} onClick={()=>window.print()}>Print report</Button><Button variant="outline" disabled={busy} onClick={()=>void exportAll()}>Export report CSV</Button></div></div>
+        <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy} onClick={()=>window.print()}>Print report</Button><Button variant="outline" disabled={busy} onClick={()=>void exportAll("csv")}>Export report CSV</Button><Button variant="outline" disabled={busy} onClick={()=>void exportAll("xlsx")}>Export report XLSX</Button></div></div>
       <div id="inventory-report-print" className="space-y-2"><h3 className="text-lg font-semibold">{displayed.title}</h3><p className="text-xs">Company: {query.company} · {query.from??""}{query.through?" through "+query.through:""} · {rows.length} loaded rows</p>
       <p className="text-xs text-muted-foreground">Read-only live report; pages and exports may reflect intervening changes. Financial valuation is not included.</p>
       <div className="overflow-x-auto"><DataTable><thead><tr>{displayed.columns.map(c=><th key={c} scope="col" className="p-2 text-left text-xs whitespace-nowrap">{c}</th>)}</tr></thead>

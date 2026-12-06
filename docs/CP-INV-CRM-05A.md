@@ -49,5 +49,9 @@ Add native browser policy creation, readback and disable, adapter exact response
 ## Receipt report legacy handling correction
 Client report validation now permits `Not captured` only in the receipt unit-price field for historical receipt lines that predate the snapshot table. All other numeric receipt columns remain strictly numeric. This prevents falsely rejecting honest legacy records.
 
-## Printable report output
-The native report center now prints only the selected report title, company/date scope, notes and visible report table, with print-specific monochrome layout and hidden application controls. Browser acceptance stubs `window.print` and verifies the explicit print action. XLSX export remains outstanding; CSV export remains the complete, paginated, formula-neutralized export.
+## Printable report output and XLSX export
+- The native report center prints only the selected report title, company/date scope, notes and visible report table, with print-specific monochrome layout and hidden application controls. Browser acceptance stubs `window.print` and verifies the explicit print action.
+- XLSX export now downloads the complete signed, paginated report (maximum 10,000 rows) with title, company/date scope, notes, frozen header, filters, readable column widths and landscape print setup. CSV remains available with formula neutralization.
+- XLSX cells are stored as inline strings rather than formulas or floating-point numbers. This prevents formula execution and preserves exact decimal stock quantities beyond spreadsheet floating-point precision. It intentionally does not turn quantities into calculated accounting values.
+- Pinned dependency: `fflate` 0.8.3 (MIT), no transitive dependencies; `npm audit --omit=dev` reported zero vulnerabilities after lock generation. Unit tests inspect the ZIP package and worksheet XML; Chromium acceptance checks the downloaded XLSX signature and filename.
+- The report is a live multi-page read, not a transactionally frozen snapshot. Actual camera-hardware acceptance, bulk import and item-media/attachment workflows remain outside this report-export increment.

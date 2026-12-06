@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {reportCsv,type ReportQuery} from "../lib/inventory-reports.ts";
+import {reportXlsx} from "../lib/inventory-report-xlsx.ts";
+import {strFromU8,unzipSync} from "fflate";
 import {createNativeInventoryRepository,inventoryErrorMessage,normalizeCount} from "../lib/native-inventory.ts";
 const workspaceId="00000000-0000-4000-8000-000000000001",userId="20000000-0000-4000-8000-000000000001";
 const query:ReportQuery={kind:"stock",company:"WASS",from:null,through:null};
@@ -69,4 +71,26 @@ test("receipt report permits explicitly uncaptured legacy unit price only",async
   assert.equal((await repo.report({kind:"receipts",company:"WASS",from:null,through:null})).records.length,1);
   response={...envelope,records:[{...receipt,cells:[...receipt.cells.slice(0,10),"unknown","Not captured"]}],nextCursor:null};
   await assert.rejects(repo.report({kind:"receipts",company:"WASS",from:null,through:null}),/report row/);
+});
+
+test("XLSX export is a valid ZIP-based workbook with exact text cells and safe formula handling",()=>{
+  const workbook=reportXlsx(query,[{...row,cells:["=1+1","Test & relay","WASS","Room","pcs","999999999999999.999","0.000","999999999999999.999"]}]);
+  assert.equal(workbook[0],0x50);assert.equal(workbook[1],0x4b);
+  const files=unzipSync(workbook);
+  assert.deepEqual(Object.keys(files).sort(),[
+    "[Content_Types].xml","_rels/.rels","xl/_rels/workbook.xml.rels","xl/styles.xml","xl/workbook.xml","xl/worksheets/sheet1.xml"
+  ]);
+  const sheet=strFromU8(files["xl/worksheets/sheet1.xml"]);
+  assert.match(sheet,/mergeCell ref="A1:H1"/);
+  assert.match(sheet,/autoFilter ref="A5:H6"/);
+  assert.ok(sheet.includes('r="A5" s="1" t="inlineStr"><is><t xml:space="preserve">SKU</t>'));
+  assert.ok(sheet.includes('r="A6" s="0" t="inlineStr"><is><t xml:space="preserve">=1+1</t>'));
+  assert.ok(sheet.includes("Test &amp; relay"));
+  assert.ok(sheet.includes("999999999999999.999"));
+  assert.equal(sheet.includes("<f"),false);
+});
+test("XLSX export rejects malformed rows, company mismatch and oversized reports",()=>{
+  assert.throws(()=>reportXlsx(query,[{...row,cells:["short"]}]),/does not match/);
+  assert.throws(()=>reportXlsx(query,[{...row,company:"PSTI"}]),/selected company/);
+  assert.throws(()=>reportXlsx(query,Array.from({length:10001},()=>row)),/10,000-row/);
 });
