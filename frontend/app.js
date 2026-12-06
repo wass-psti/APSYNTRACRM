@@ -1717,8 +1717,11 @@ function shell(body){
   const anchor=ojtTopActions.querySelector('.aps-monday-top-tools')||ojtTopActions.querySelector('.top-avatar');
   if(anchor)anchor.before(switchButton);else ojtTopActions.append(switchButton);
  }
- if(shellElement)syncTimeTrackerSidebar(shellElement,{enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',fresh:!preserveLeave});
  const timeTrackerReactContainer=root.querySelector('#timetracker-react-host');
+ const timeTrackerReactFresh=!preserveTimeTrackerReact||
+  timeTrackerReactAppliedMarkup!==timeTrackerReactMarkup;
+ if(shellElement&&!timeTrackerReactContainer)
+  syncTimeTrackerSidebar(shellElement,{enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',fresh:!preserveLeave});
  void syncTimeTrackerReact({
   container:timeTrackerReactContainer,
   auth,api:db,userId:state.context?.user_id,workspaceId:state.context?.workspace_id,
@@ -1726,11 +1729,15 @@ function shell(body){
  }).then(()=>{
   if(timeTrackerReactContainer?.isConnected&&shellElement?.isConnected&&
      state.view==='board'&&state.tab==='attendance'&&
+     moduleByBoardName(state.board?.board?.name)?.key==='timetracker'&&
      auth.isSignedIn&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending){
    syncTimeTrackerSidebar(shellElement,{
     enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',
-    fresh:true
+    fresh:timeTrackerReactFresh
    });
+   timeTrackerReactAppliedMarkup=timeTrackerReactMarkup;
+  }else if(!timeTrackerReactContainer){
+   timeTrackerReactAppliedMarkup=null;
   }
  });
  const accountTrigger=shellElement?.querySelector('[data-account-menu-trigger]');
@@ -2497,6 +2504,7 @@ function timeTrackerDisplaySnapshot(){
  return projectTimeTrackerOjtView(state.ttAttendance,state.ttOjtSelected,state.ttOjtSnapshot);
 }
 let timeTrackerReactMarkup = "";
+let timeTrackerReactAppliedMarkup = null;
 function renderTimeTrackerApplication(){
  // Keep the last signed attendance snapshot visible during refresh. Route
  // changes clear the snapshot before loading, so this only retains same-route data.
