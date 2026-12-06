@@ -3,7 +3,7 @@ BEGIN;
 SET LOCAL plpgsql.check_asserts=on;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims','{"sub":"20000000-0000-4000-8000-000000000001","role":"authenticated","session_id":"20000000-0000-4000-8000-000000000011"}',true);
-DO $
+DO $$
 DECLARE
   w uuid:='00000000-0000-4000-8000-000000000001';
   purchase_id uuid:='53000000-0000-4000-8000-000000000001';
@@ -31,8 +31,8 @@ BEGIN
       'delivery_reference','QA-SNAPSHOT-05A',
       'lines',jsonb_build_array(jsonb_build_object('line_id',line_id,'quantity','1.000'))
     ));
-END $;
-DO $
+END $$;
+DO $$
 DECLARE w uuid:='00000000-0000-4000-8000-000000000001'; r jsonb; next_page jsonb; k text;
   d date:=(now() AT TIME ZONE 'Asia/Manila')::date; row_count integer;
 BEGIN
