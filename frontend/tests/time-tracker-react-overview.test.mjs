@@ -152,7 +152,8 @@ test("only the standard Overview view opts into React component mounting", () =>
 
   assert.match(app, /reactOverview:state\.ttStandalone!==true&&!timeTrackerOjtScope\(\)/);
   assert.match(app, /overview:timeTrackerReactOverview/);
-  assert.match(renderer, /if\(reactOverview&&!referencePage\)/);
+  assert.match(renderer, /if\(referencePage\)/);
+  assert.match(renderer, /if\(reactOverview\)/);
   assert.match(host, /createPortal/);
   assert.match(host, /target\.replaceChildren\(\)/);
 });
