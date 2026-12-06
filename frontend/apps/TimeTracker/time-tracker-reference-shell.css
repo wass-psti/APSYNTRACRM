@@ -844,3 +844,42 @@ html[data-aps-monday-theme="dark"] #app .tt-application[data-tt-page-titled] > .
  #app#app .tt-log-filter-slot .tt-log-filter-panel {left:auto;right:0;max-width:100%;box-sizing:border-box}
  #app#app .tt-log-filter-slot .tt-log-filter-grid {grid-template-columns:1fr}
 }
+
+/* TimeTracker section tabs: permanent, centered page navigation.
+ * The tabs always live in the application content above every TimeTracker
+ * page (Overview, Clock, Employees, Log, OT, Leave Manager, Reports, Calendar,
+ * My Hours, Monitor, GPS) and stay pinned while the page scrolls. */
+#app#app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application > .tt-navigation.fm1-tabs {
+  position: sticky; top: 0; z-index: 20;
+  display: block; box-sizing: border-box;
+  width: fit-content; max-width: 100%;
+  margin: 16px auto 10px; padding: 0 12px;
+  border: 1px solid var(--tt-shell-line, #e7e4ef); border-radius: 14px;
+  background: var(--tt-shell-surface, #fff);
+  box-shadow: 0 2px 10px rgba(20, 18, 58, .06);
+  overflow: hidden;
+}
+#app#app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application > .tt-navigation.fm1-tabs[hidden] { display: block !important; }
+#app#app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application > .tt-navigation.fm1-tabs > .tt-navigation-scroll {
+  display: flex; flex-direction: row; flex-wrap: nowrap; align-items: stretch;
+  justify-content: flex-start; justify-content: safe center;
+  gap: 4px; padding: 0; overflow-x: auto; scrollbar-width: thin;
+}
+#app#app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application > .tt-navigation.fm1-tabs .tt-nav-tab.fm1-tab {
+  flex: 0 0 auto; min-height: 52px; margin: 0; padding: 10px 14px;
+  border: 0; border-bottom: 2px solid transparent; border-radius: 0;
+  background: transparent; box-shadow: none;
+  color: var(--tt-shell-muted, #4a4860); font-size: 14px; font-weight: 500;
+  white-space: nowrap; text-align: center;
+}
+#app#app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application > .tt-navigation.fm1-tabs .tt-nav-tab.fm1-tab:hover:not(:disabled) {
+  color: var(--tt-shell-accent, #4f3fb8); background: var(--tt-shell-hover, #f1effa);
+}
+#app#app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application > .tt-navigation.fm1-tabs .tt-nav-tab.fm1-tab.is-current {
+  border-bottom-color: var(--tt-shell-accent, #4f3fb8);
+  color: var(--tt-shell-accent, #4f3fb8); font-weight: 600; background: transparent;
+}
+@media (max-width: 720px) {
+  #app#app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application > .tt-navigation.fm1-tabs { width: 100%; margin-top: 10px; padding-inline: 6px; }
+  #app#app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application > .tt-navigation.fm1-tabs .tt-nav-tab.fm1-tab { min-height: 44px; padding-inline: 12px; }
+}
