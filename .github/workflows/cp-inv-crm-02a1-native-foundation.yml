@@ -55,5 +55,6 @@ jobs:
             artifacts/cp-inv-crm-02a1-certification.json
             artifacts/cp-tt-crm-02a8-replay-result.json
             artifacts/*_cp_inv_crm_02a_inventory_foundation.sql
+            artifacts/*_cp_inv_crm_03a_transaction_engine.sql
           if-no-files-found: ignore
           retention-days: 30

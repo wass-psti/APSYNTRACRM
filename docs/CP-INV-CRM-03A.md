@@ -43,3 +43,6 @@ Add bounded stock overview RPC (up to 100 item IDs), exact aggregate strings per
 
 ## Batch list/metrics replay corrective evidence
 Run 47634713138 failed with SQLSTATE 42601 because two replacement function definitions had single-dollar delimiters after string substitution. Restore exact paired PostgreSQL dollar quotes in both definitions (two opening, two closing). Initial batch SQL certification 47634508764 and packaged frontend including single/multi-item controls 47634869659 passed; latest combined revision still requires replay.
+
+## Exact migration generation and replay
+Generate the combined candidate with Supabase CLI 2.121.0 in the existing GitHub-hosted disposable stack, preserve its exact SQL bytes/hash, apply exactly one version after the 404-entry foundation, and capture the full additive catalog digest before fixtures. All movement, single/multi-line, metrics and overview tests run against that exact combined migration. Once a certified source is registered, reuse its exact bytes and version rather than minting a new one. Production activation remains prohibited pending master-data acceptance and explicit release gates.
