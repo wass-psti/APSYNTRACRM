@@ -3,6 +3,7 @@ import {useState,useRef,type FormEvent,type ReactNode} from "react";
 import {Button} from "@/components/ui/button";
 import {Dialog} from "@/components/ui/dialog";
 import {Select} from "@/components/ui/select";
+import {IdentifierPreview} from "@/components/identifier-preview";
 import {referencePath,type Company,type CompanyFilter,type Item,type ItemInput,type ReferenceKind,type ReferenceRecord,type ReferenceInput,type Snapshot} from "@/lib/native-inventory";
 
 export function Field({label,children}:{label:string;children:ReactNode}) {
@@ -13,6 +14,9 @@ const optional=(data:FormData,key:string)=>value(data,key)||null;
 const numeric=(data:FormData,key:string)=>value(data,key)===""?null:Number(value(data,key));
 export function ItemEditor({snapshot,company,existing,busy,error,onClose,onSave}:{snapshot:Snapshot;company:CompanyFilter;existing?:Item;busy:boolean;error:string;onClose:()=>void;onSave:(id:string,version:number|null,record:ItemInput)=>void}) {
   const [owner,setOwner]=useState<Company>(existing?.company_code??(company==="PSTI"?"PSTI":"WASS"));
+  const [sku,setSku]=useState(existing?.sku??"");
+  const [barcode,setBarcode]=useState(existing?.identifiers.find(i=>i.kind==="barcode")?.value??"");
+  const [qr,setQr]=useState(existing?.identifiers.find(i=>i.kind==="qr")?.value??"");
   const id=useRef(existing?.id??crypto.randomUUID());
   function submit(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -22,13 +26,13 @@ export function ItemEditor({snapshot,company,existing,busy,error,onClose,onSave}
       description:value(data,"description"),category_id:value(data,"category_id"),unit_id:value(data,"unit_id"),
       supplier_id:optional(data,"supplier_id"),default_location_id:optional(data,"default_location_id"),
       minimum_quantity:Number(value(data,"minimum_quantity")),unit_cost:numeric(data,"unit_cost"),selling_price:numeric(data,"selling_price"),
-      barcode:optional(data,"barcode"),qr:optional(data,"qr")});
+      barcode:barcode.trim()||null,qr:qr.trim()||null});
   }
   return <Dialog title={existing?"Edit item":"New item"} onClose={onClose}><form className="space-y-4" onSubmit={submit}>
     <p className="text-sm text-muted-foreground">Item master data only. Stock quantities become available in the transaction phase.</p>
     <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
       <Field label="Item company"><Select aria-label="Item company" value={owner} disabled={!!existing||company!=="ALL"} onChange={e=>setOwner(e.target.value as Company)}>{snapshot.companies.map(c=><option key={c.id} value={c.code}>{c.code} — {c.name}</option>)}</Select></Field>
-      <Field label="SKU"><input className="control" name="sku" maxLength={100} required defaultValue={existing?.sku}/></Field>
+      <Field label="SKU"><input className="control" name="sku" maxLength={100} required value={sku} onChange={e=>setSku(e.target.value)}/></Field>
       <Field label="Item name"><input className="control" name="name" maxLength={200} required defaultValue={existing?.name}/></Field>
       <Field label="Category"><Select aria-label="Category" name="category_id" required defaultValue={existing?.category_id??""}><option value="">Select category</option>{snapshot.categories.map(c=><option key={c.id} value={c.id}>{referencePath(snapshot.categories,c.id)}</option>)}</Select></Field>
       <Field label="Unit"><Select aria-label="Unit" name="unit_id" required defaultValue={existing?.unit_id??""}><option value="">Select unit</option>{snapshot.units.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</Select></Field>
@@ -37,8 +41,10 @@ export function ItemEditor({snapshot,company,existing,busy,error,onClose,onSave}
       <Field label="Minimum stock"><input className="control" name="minimum_quantity" type="number" min="0" step=".001" defaultValue={existing?.minimum_quantity??0} required/></Field>
       <Field label="Unit cost (PHP)"><input className="control" name="unit_cost" type="number" min="0" step=".0001" defaultValue={existing?.unit_cost??""}/></Field>
       <Field label="Selling price (PHP)"><input className="control" name="selling_price" type="number" min="0" step=".0001" defaultValue={existing?.selling_price??""}/></Field>
-      <Field label="Barcode"><input className="control" name="barcode" maxLength={512} defaultValue={existing?.identifiers.find(i=>i.kind==="barcode")?.value??""}/></Field>
-      <Field label="QR identifier"><input className="control" name="qr" maxLength={512} defaultValue={existing?.identifiers.find(i=>i.kind==="qr")?.value??""}/></Field>
+      <Field label="Barcode"><input className="control" name="barcode" maxLength={512} value={barcode} onChange={e=>setBarcode(e.target.value)}/></Field>
+      <div className="flex flex-wrap gap-2 sm:col-span-2"><Button type="button" variant="outline" disabled={!sku.trim()} onClick={()=>setBarcode(sku.trim())}>Use SKU as barcode</Button><Button type="button" variant="outline" disabled={!sku.trim()} onClick={()=>setQr("APSYNTRA-INV:"+owner+":"+sku.trim())}>Generate QR payload</Button></div>
+      <Field label="QR identifier"><input className="control" name="qr" maxLength={512} value={qr} onChange={e=>setQr(e.target.value)}/></Field>
+      <div className="sm:col-span-2"><IdentifierPreview barcode={barcode} qr={qr}/></div>
       <div className="sm:col-span-2"><Field label="Description"><textarea className="control" name="description" maxLength={4000} rows={3} defaultValue={existing?.description??""}/></Field></div>
     </fieldset>
     {(!snapshot.categories.length||!snapshot.units.length)&&<p role="note" className="text-sm">Create a category and unit in Reference directories first.</p>}

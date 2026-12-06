@@ -8,6 +8,8 @@ on:
       - 'supabase/tests/inventory-02a1/**'
       - 'supabase/tests/inventory-03a/**'
       - 'supabase/tests/inventory-04a/**'
+      - 'supabase/tests/inventory-05a/**'
+      - 'sql/candidates/cp-inv-crm-05a-*.sql'
       - 'sql/candidates/cp-inv-crm-04a-*.sql'
       - 'supabase/migrations/*_cp_inv_crm_04a_purchasing.sql'
       - 'sql/candidates/cp-inv-crm-03a-*.sql'

@@ -1,4 +1,5 @@
 // Native master-data contract. Uses the existing signed CRM API only.
+import {reportDefinitions,type ReportQuery,type ReportPage,type ReportRow,type OperationalSummary} from './inventory-reports.ts';
 export type Company = "WASS" | "PSTI";
 export type CompanyFilter = Company | "ALL";
 export type ReferenceKind = "category" | "unit" | "supplier" | "location";
@@ -47,6 +48,21 @@ export type PurchaseSources=DocumentPage<PurchaseSource>&{sourceAvailable:boolea
 export type PurchaseHistoryRecord={command_id:string;workspace_id:string;order_id:string;delivery_reference:string;actor_id:string;received_at:string;lines:{line_id:string;quantity:string}[]};
 export type PurchaseMetrics={openOrders:number;awaitingConfirmation:number;receivingOrders:number;overdueOrders:number;incomingItems:number};
 export type PurchaseAction="create"|"edit"|"submit"|"confirm"|"cancel"|"receive"|"close_remainder";
+export type IdentifierLookupPage={records:Item[];truncated:boolean};
+export type ReplenishmentPolicy={itemId:string;companyCode:Company;itemVersion:string;unitId:string;minimum:string;version:string;reorder:string|null;maximum:string|null;valid:boolean;archived:boolean};
+function parseReplenishmentPolicy(r:JsonObject,company:Company,itemId:string):ReplenishmentPolicy{
+  if(r.companyCode!==company||r.itemId!==itemId||!validId(r.unitId)||!ordinal(r.itemVersion)||!(r.version==="0"||ordinal(r.version))||
+    typeof r.valid!=="boolean"||typeof r.archived!=="boolean"||quantity(requireDecimal(r.minimum))<0n||
+    (r.reorder===null)!==(r.maximum===null)||(r.reorder!==null&&(quantity(requireDecimal(r.reorder))<0n||quantity(requireDecimal(r.maximum))<quantity(requireDecimal(r.reorder))))||
+    (r.valid&&(r.reorder===null||quantity(requireDecimal(r.reorder))<quantity(requireDecimal(r.minimum)))))throw Error("Invalid replenishment policy.");
+  return r as ReplenishmentPolicy;
+}
+export type StocktakeInput={company:Company;itemId:string;locationId:string;unitId:string;expectedVersion:string;counted:string;reason:string};
+export type StocktakeReceipt={observed:string;counted:string;adjustment:string;observedVersion:string;version:string;movementId:string|null};
+export function normalizeCount(value:string){
+  const s=value.trim();if(/^0(?:\.0{1,3})?$/.test(s))return "0.000";
+  const result=normalizeMovementQuantity(s);if(result.startsWith("-"))throw Error("Enter a non-negative physical count.");return result;
+}
 export type MovementKind="receive"|"issue"|"adjust";
 export type MovementInput={company:Company;itemId:string;locationId:string;kind:MovementKind;delta:string;reason:string;reference?:string};
 export type StockOverview={item_id:string;company_code:Company;on_hand:string;reserved:string;available:string;outbound_in_transit:string;inbound_in_transit:string};
@@ -192,6 +208,84 @@ export function createNativeInventoryRepository(scope:InventoryScope) {
     return response;
   }
   return {
+    async lookupIdentifier(company:CompanyFilter,value:string):Promise<IdentifierLookupPage>{
+      const identifier=value.trim();
+      if(!identifier||identifier.length>512)throw Error('Enter a barcode, QR identifier or SKU.');
+      const row=await rpc('inventory_identifier_lookup_v1',{p_company_code:company==='ALL'?null:company,p_value:identifier},'inventory-identifier-lookup-v1');
+      if(row.companyCode!==(company==='ALL'?null:company)||typeof row.truncated!=='boolean')throw Error('Identifier lookup scope is invalid.');
+      const foundItems=records(row.records).map(x=>validateItem(x,workspaceId));
+      if(foundItems.length>10||new Set(foundItems.map(x=>x.id)).size!==foundItems.length||foundItems.some(x=>
+        (company!=='ALL'&&x.company_code!==company)||x.archived_at!==null||
+        (x.sku.toLowerCase()!==identifier.toLowerCase()&&!x.identifiers.some(id=>id.value.trim().toLowerCase()===identifier.toLowerCase()))))
+        throw Error('Identifier lookup results do not match the requested code.');
+      if(row.truncated&&foundItems.length!==10)throw Error('Identifier lookup pagination is inconsistent.');
+      return {records:foundItems,truncated:row.truncated};
+    },
+    async replenishmentPolicy(company:Company,itemId:string):Promise<ReplenishmentPolicy>{
+      return parseReplenishmentPolicy(await rpc("inventory_replenishment_policy_v1",{p_company_code:company,p_item_id:itemId},"inventory-replenishment-policy-v1"),company,itemId);
+    },
+    async saveReplenishmentPolicy(commandId:string,policy:ReplenishmentPolicy,reorder:string|null,maximum:string|null):Promise<ReplenishmentPolicy>{
+      const r=await rpc("inventory_set_replenishment_policy_v1",{p_command_id:commandId,p_company_code:policy.companyCode,p_item_id:policy.itemId,
+        p_expected_item_version:policy.itemVersion,p_expected_policy_version:policy.version,p_reorder:reorder===null?null:normalizeCount(reorder),
+        p_maximum:maximum===null?null:normalizeCount(maximum)},"inventory-replenishment-policy-v1",true);
+      const saved=parseReplenishmentPolicy(r,policy.companyCode,policy.itemId);
+      if(r.commandId!==commandId||saved.itemVersion!==policy.itemVersion||BigInt(saved.version)!==BigInt(policy.version)+1n||saved.archived||
+        saved.reorder!==(reorder===null?null:normalizeCount(reorder))||saved.maximum!==(maximum===null?null:normalizeCount(maximum)))
+        throw Error("Replenishment policy receipt could not be reconciled.");
+      return saved;
+    },
+    async stocktake(commandId:string,input:StocktakeInput):Promise<StocktakeReceipt>{
+      const count=normalizeCount(input.counted);
+      const r=await rpc("inventory_stocktake_command_v1",{p_command_id:commandId,p_company_code:input.company,p_item_id:input.itemId,
+        p_location_id:input.locationId,p_unit_id:input.unitId,p_expected_version:input.expectedVersion,p_counted:count,p_reason:input.reason},"inventory-stocktake-v1",true);
+      const observed=quantity(requireDecimal(r.observed)),counted=quantity(requireDecimal(r.counted)),adjustment=quantity(requireDecimal(r.adjustment));
+      if(r.commandId!==commandId||r.companyCode!==input.company||r.itemId!==input.itemId||r.locationId!==input.locationId||r.unitId!==input.unitId||
+        r.observedVersion!==input.expectedVersion||counted!==quantity(count)||observed<0n||counted<0n||counted-observed!==adjustment||
+        !(r.version==="0"||ordinal(r.version))||BigInt(String(r.version))!==BigInt(input.expectedVersion)+(adjustment===0n?0n:1n)||
+        (adjustment===0n?r.movementId!==null:!ordinal(r.movementId)))throw Error("Stocktake receipt could not be reconciled. Retain the original command ID.");
+      return {observed:String(r.observed),counted:String(r.counted),adjustment:String(r.adjustment),observedVersion:String(r.observedVersion),version:String(r.version),movementId:r.movementId as string|null};
+    },
+    async operationalSummary(company:CompanyFilter):Promise<OperationalSummary> {
+      const row=await rpc("inventory_operational_summary_v1",{p_company_code:company==="ALL"?null:company},"inventory-operational-summary-v1");
+      const count=(n:unknown):number=>{if(typeof n!=="number"||!Number.isSafeInteger(n)||n<0)throw Error("Invalid operational count.");return n;};
+      if(row.companyCode!==(company==="ALL"?null:company)||typeof row.asOf!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(row.asOf))throw Error("Invalid dashboard scope.");
+      const months=records(row.months).map(x=>{
+        if(typeof x.month!=="string"||!/^\d{4}-(0[1-9]|1[0-2])$/.test(x.month))throw Error("Invalid month.");
+        return {month:x.month,received:count(x.received),issued:count(x.issued),adjusted:count(x.adjusted)};
+      });
+      const categories=records(row.categories).map(x=>{
+        if(typeof x.id!=="string"||(!validId(x.id)&&x.id!=="other")||typeof x.label!=="string")throw Error("Invalid category count.");
+        return {id:x.id,label:x.label,count:count(x.count)};
+      });
+      const f=object(row.frequency),frequency={none:count(f.none),occasional:count(f.occasional),frequent:count(f.frequent)},activeCount=count(row.activeCount);
+      if(months.length!==6||months.some((x,i)=>i>0&&x.month<=months[i-1].month)||months.at(-1)?.month!==row.asOf.slice(0,7)||
+        categories.length>9||new Set(categories.map(x=>x.id)).size!==categories.length||categories.reduce((n,x)=>n+x.count,0)!==activeCount||
+        frequency.none+frequency.occasional+frequency.frequent!==activeCount)throw Error("Inconsistent operational summary.");
+      return {asOf:row.asOf,months,categories,frequency,activeCount};
+    },
+    async report(query:ReportQuery,after:string|null=null):Promise<ReportPage> {
+      const {kind,company,from,through}=query;
+      const d=reportDefinitions[kind];
+      const date=(x:string|null)=>x===null||(/^\d{4}-\d{2}-\d{2}$/.test(x)&&!Number.isNaN(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x);
+      if(!d||!date(from)||!date(through)||(d.dates==="range"&&(!from||!through||from>through))||
+        (d.dates==="through"&&(!through||from!==null))||(d.dates==="none"&&(from!==null||through!==null)))throw Error("Invalid report filters.");
+      const row=await rpc("inventory_report_v1",{p_kind:kind,p_company_code:company==="ALL"?null:company,p_from:from,p_through:through,p_after:after,p_limit:50},"inventory-report-v1");
+      if(row.kind!==kind||row.companyCode!==(company==="ALL"?null:company)||row.from!==from||row.through!==through||
+        (row.nextCursor!==null&&(typeof row.nextCursor!=="string"||row.nextCursor.length>160)))throw Error("Invalid report scope.");
+      const result=records(row.records).map(x=>{
+        if(typeof x.key!=="string"||!x.key||x.key.length>160||!isCompany(x.company)||
+          (x.counterparty!==null&&(kind!=="transfers"||!isCompany(x.counterparty)))||
+          (company!=="ALL"&&x.company!==company&&x.counterparty!==company)||
+          !Array.isArray(x.cells)||x.cells.length!==d.columns.length||
+          x.cells.some((v:unknown,i:number)=>typeof v!=="string"||((d.numeric as readonly number[]).includes(i)&&!(kind==="receipts"&&i===10&&v==="Not captured")&&! /^-?\d+(?:\.\d+)?$/.test(v))||
+            (kind==="replenishment"&&[9,10,11].includes(i)&&!["Not set","Not calculated"].includes(String(v))&&! /^\d+(?:\.\d+)?$/.test(v))||
+            (kind==="receipts"&&i===10&&v!=="Not captured"&&! /^\d+(?:\.\d+)?$/.test(v))))throw Error("Invalid report row.");
+        return x as ReportRow;
+      });
+      if(result.length>50||result.some((x,i)=>i>0?x.key<=result[i-1].key:after!==null&&x.key<=after)||
+        (row.nextCursor!==null&&(!result.length||row.nextCursor!==result.at(-1)?.key)))throw Error("Invalid report pagination.");
+      return {records:result,nextCursor:row.nextCursor as string|null};
+    },
     async itemLabels(ids:string[]):Promise<ItemLabel[]> {
       if(ids.length>100||new Set(ids).size!==ids.length||ids.some(x=>!validId(x)))throw Error("Invalid item label request.");
       if(!ids.length)return [];
@@ -417,6 +511,9 @@ export function createNativeInventoryRepository(scope:InventoryScope) {
 export type NativeInventoryRepository=ReturnType<typeof createNativeInventoryRepository>;
 export function inventoryErrorMessage(error:unknown) {
   const e=error as {code?:string;status?:number;message?:string}|null;
+  if((e?.code==="PT409"||e?.status===409)&&e.message==="Physical count is below reserved stock")return "Physical count is below reserved stock. Resolve reservations before reconciling.";
+  if((e?.code==="PT409"||e?.status===409)&&e.message==="Receipt exceeds outstanding purchase quantity")return "Received quantity exceeds the outstanding purchase quantity.";
+  if(e?.code==="23505"&&e.message?.includes("inventory_purchase_receipt_ref"))return "This delivery reference has already been received for this purchase. Check its receipt history.";
   if(e?.code==="23505")return "A record already uses this name, SKU or identifier. Choose a different value.";
   if(e?.code==="23503")return "A selected reference is no longer available or belongs to another company. Refresh and select it again.";
   if((e?.code==="PT409"||e?.status===409)&&["Insufficient available stock","Insufficient available or reserved stock"].includes(e.message??""))

@@ -40,6 +40,52 @@ try {
       const name=path.split('/').at(-1),a=options.body;
       calls.push({name,args:a,kind:options.requestKind,retry:options.retryUnauthorized});
       if(a.p_workspace_id!==w)throw Error('wrong workspace');
+      if(name==='inventory_replenishment_policy_v1'||name==='inventory_set_replenishment_policy_v1'){
+        if(!state.reports)throw fail('PGRST202',404);
+        state.policies??={};state.policyReceipts??={};
+        const item=state.items.find(i=>i.id===a.p_item_id&&i.company_code===a.p_company_code);
+        if(!item)throw fail('PT409',409);
+        let policy=state.policies[item.id]??{version:'0',reorder:null,maximum:null};
+        if(name==='inventory_set_replenishment_policy_v1'){
+          if(state.policyReceipts[a.p_command_id])return structuredClone(state.policyReceipts[a.p_command_id]);
+          if(policy.version!==a.p_expected_policy_version||String(item.version)!==a.p_expected_item_version)throw fail('PT409',409);
+          policy={version:String(Number(policy.version)+1),reorder:a.p_reorder,maximum:a.p_maximum};state.policies[item.id]=policy;
+        }
+        const receipt={...envelope,contract:'inventory-replenishment-policy-v1',companyCode:item.company_code,itemId:item.id,
+          itemVersion:String(item.version),unitId:item.unit_id,minimum:Number(item.minimum_quantity).toFixed(3),...policy,
+          valid:policy.reorder!==null&&Number(policy.reorder)>=Number(item.minimum_quantity),archived:!!item.archived_at,
+          ...(a.p_command_id?{commandId:a.p_command_id}:{})};
+        if(a.p_command_id)state.policyReceipts[a.p_command_id]=receipt;
+        return structuredClone(receipt);
+      }
+      if(name==='inventory_operational_summary_v1'){
+        if(!state.reports)throw fail('PGRST202',404);
+        const n=state.items.filter(i=>!i.archived_at&&(!a.p_company_code||i.company_code===a.p_company_code)).length;
+        return structuredClone({...envelope,contract:'inventory-operational-summary-v1',companyCode:a.p_company_code,asOf:'2026-12-06',
+          months:['07','08','09','10','11','12'].map(month=>({month:'2026-'+month,received:month==='12'?3:0,issued:0,adjusted:0})),
+          categories:n?[{id:state.categories[0].id,label:state.categories[0].name,count:n}]:[],frequency:{none:n,occasional:0,frequent:0},activeCount:n});
+      }
+      if(name==='inventory_identifier_lookup_v1'){
+        const value=String(a.p_value??'').trim().toLowerCase();
+        const records=state.items.filter(i=>!i.archived_at&&(!a.p_company_code||i.company_code===a.p_company_code)&&
+          (i.sku.toLowerCase()===value||(i.identifiers??[]).some(x=>x.value.trim().toLowerCase()===value)));
+        return structuredClone({...envelope,contract:'inventory-identifier-lookup-v1',companyCode:a.p_company_code,records:records.slice(0,10),truncated:records.length>10});
+      }
+      if(name==='inventory_report_v1'){
+        if(!state.reports)throw fail('PGRST202',404);
+        const kind=a.p_kind,company=a.p_company_code;
+        const stock=state.items.filter(i=>!i.archived_at&&(!company||i.company_code===company)).map(i=>({
+          key:i.id,company:i.company_code,counterparty:null,cells:[i.sku,i.name,i.company_code,'Fixture room','pcs','2.125','0.000','2.125']}));
+        const movements=state.movements.filter(m=>!company||m.company_code===company).map(m=>({
+          key:String(m.id).padStart(20,'0'),company:m.company_code,counterparty:null,cells:[String(m.id),'2026-12-06 08:00:00.000000',m.company_code,
+            state.items.find(i=>i.id===m.item_id)?.sku??'Unknown',state.items.find(i=>i.id===m.item_id)?.name??'Unknown','Fixture room','pcs',
+            m.kind,m.delta,m.before_quantity,m.after_quantity,m.reason,m.reference??'']}));
+        const rows=(kind==='stock'?stock:kind==='movements'?movements:[]).sort((x,y)=>x.key.localeCompare(y.key)).filter(x=>!a.p_after||x.key>a.p_after);
+        // Deliberately short pages exercise the full keyset export path.
+        const records=rows.slice(0,1);
+        return structuredClone({...envelope,contract:'inventory-report-v1',kind,companyCode:company,from:a.p_from,through:a.p_through,
+          records,nextCursor:rows.length>1?records[0].key:null});
+      }
       if(name==='inventory_item_labels_v1'){
         const records=state.items.filter(i=>a.p_item_ids.includes(i.id)).map(({id,company_code,sku,name})=>({id,company_code,sku,name}));
         return structuredClone({...envelope,contract:'inventory-item-labels-v1',records});
@@ -131,8 +177,31 @@ try {
         const movements=(state.movements??[]).filter(m=>m.item_id===a.p_item_id&&m.company_code===a.p_company_code);
         const last=movements[0];
         const balances=last?[{workspace_id:w,company_code:last.company_code,item_id:last.item_id,location_id:last.location_id,
-          on_hand:last.after_quantity,reserved:'0.000',available:last.after_quantity,version:last.id}]:[];
+          on_hand:last.after_quantity,reserved:'0.000',available:last.after_quantity,version:last.balance_version??last.id}]:[];
         return structuredClone({...envelope,contract:'inventory-stock-detail-v1',companyCode:a.p_company_code,itemId:a.p_item_id,balances,movements,nextCursor:null});
+      }
+      if(name==='inventory_stocktake_command_v1'){
+        state.stocktakes??=[];state.stocktakeReceipts??={};
+        if(state.stocktakeReceipts[a.p_command_id])return structuredClone(state.stocktakeReceipts[a.p_command_id]);
+        const prior=state.movements.find(m=>m.item_id===a.p_item_id&&m.location_id===a.p_location_id);
+        const version=prior?.balance_version??prior?.id??'0',observed=Number(prior?.after_quantity??0),counted=Number(a.p_counted),delta=counted-observed;
+        if(version!==a.p_expected_version)throw fail('PT409',409);
+        let id=null;
+        if(delta!==0){
+          id=String(state.movements.length+1);
+          state.movements.unshift({id,workspace_id:w,company_code:a.p_company_code,item_id:a.p_item_id,location_id:a.p_location_id,kind:'adjust',
+            delta:delta.toFixed(3),before_quantity:observed.toFixed(3),after_quantity:counted.toFixed(3),reason:'Physical count: '+a.p_reason,
+            reference:a.p_command_id,created_at:'2026-12-06T00:00:00Z'});
+          // The real balance version is per location; fixture IDs are globally
+          // ordered. Adapt the returned version without changing fixture IDs.
+          state.movements[0].balance_version=String(Number(version)+1);
+        }
+        const receipt={...envelope,contract:'inventory-stocktake-v1',commandId:a.p_command_id,companyCode:a.p_company_code,
+          itemId:a.p_item_id,locationId:a.p_location_id,unitId:a.p_unit_id,observed:observed.toFixed(3),counted:counted.toFixed(3),adjustment:delta.toFixed(3),
+          observedVersion:version,version:delta===0?version:String(Number(version)+1),movementId:id};
+        state.stocktakes.push({...receipt,reason:a.p_reason});
+        state.stocktakeReceipts[a.p_command_id]=receipt;
+        return structuredClone(receipt);
       }
       if(name==='inventory_post_movement_v1'){
         state.movements??=[];state.receipts??={};
@@ -273,10 +342,15 @@ try {
   await page.getByLabel('Unit',{exact:true}).selectOption({label:'Piece'});
   await page.getByLabel('Supplier',{exact:true}).selectOption({label:'Fixture supplier'});
   await page.getByLabel('Warehouse / location',{exact:true}).selectOption({label:'Warehouse / Room'});
-  await fill('Barcode','QA-BAR-001');await fill('QR identifier','QA-QR-001');await fill('Minimum stock','2');await fill('Unit cost (PHP)','100');
+  await go('Use SKU as barcode');await go('Generate QR payload');
+  assert.equal(await page.getByLabel('Barcode',{exact:true}).inputValue(),'QA-NATIVE-001');
+  assert.equal(await page.getByLabel('QR identifier',{exact:true}).inputValue(),'APSYNTRA-INV:WASS:QA-NATIVE-001');
+  await page.locator('svg[aria-label="Barcode preview"] > *').first().waitFor();await page.getByLabel('QR code preview',{exact:true}).waitFor();
+  await fill('Minimum stock','2');await fill('Unit cost (PHP)','100');
   await go('Save item');await dialog('New item').waitFor({state:'hidden'});
   await page.getByText('Fixture relay',{exact:true}).first().waitFor();
-  await page.getByRole('row').filter({hasText:'QA-NATIVE-001'}).getByRole('button',{name:'View'}).click();
+  await go('Scan barcode / QR');await fill('Barcode or QR value','QA-NATIVE-001');await go('Find item');
+  await page.getByRole('dialog',{name:'Fixture relay'}).waitFor();
   await go('Edit item');await fill('Item name','Fixture relay updated');await go('Save item');await page.getByText('Fixture relay updated',{exact:true}).first().waitFor();
   await page.getByRole('textbox',{name:'Search loaded items'}).fill('QA-NATIVE');
   await page.evaluate(async()=>{const {syncInventory,scope}=window.inventoryHarness;await syncInventory(scope);});
@@ -458,6 +532,17 @@ try {
   await closePurchase.getByRole('button',{name:'View receipt history'}).click();
   await closePurchase.getByText('QA-CLOSE-DELIVERY',{exact:true}).waitFor();
   await go('Inventory');await page.getByRole('row').filter({hasText:'QA-NATIVE-001'}).getByText(/12\.125 on hand/).waitFor();
+  await go('Stock Movements');
+  await page.getByLabel('Stock item',{exact:true}).selectOption({label:'WASS · QA-NATIVE-001 — Fixture relay updated'});
+  await page.getByText('On hand: 12.125',{exact:true}).waitFor();
+  await page.getByLabel('Physical stock count',{exact:true}).check();
+  await page.getByLabel('Stock location',{exact:true}).selectOption({label:'Warehouse / Room'});
+  await fill('Counted quantity','12.625');await fill('Reason','QA count variance');
+  await go('Reconcile physical count');await page.getByText('On hand: 12.625',{exact:true}).waitFor();
+  await fill('Counted quantity','12.625');await fill('Reason','QA count no variance');
+  await go('Reconcile physical count');
+  await page.waitForFunction(()=>window.inventoryHarness.state.stocktakes?.length===2);
+  assert.equal(await page.evaluate(()=>window.inventoryHarness.state.stocktakes.filter(x=>x.movementId!==null).length),1);
   await go('Dashboard');await page.getByText('Purchase receipt',{exact:false}).first().waitFor();
   await page.evaluate(()=>{const {state}=window.inventoryHarness;const i=state.items.findIndex(i=>i.sku==='QA-NATIVE-001');state.items[i]={...state.items[i],archived_at:'2026-12-06T00:00:00Z'};});
   await go('Refresh');await page.getByText('WASS · QA-NATIVE-001 — Fixture relay updated',{exact:true}).first().waitFor();
@@ -466,11 +551,45 @@ try {
   const purchaseCalls=await page.evaluate(()=>window.inventoryHarness.calls.filter(c=>c.name==='inventory_purchase_command_v1'&&c.args.p_record.delivery_reference==='QA-DELIVERY-01'));
   assert.equal(purchaseCalls.length,2);assert.equal(purchaseCalls[0].args.p_command_id,purchaseCalls[1].args.p_command_id);
   await go('Dashboard');
+  await go('Reports');await go('Run report');await page.getByRole('alert').getByText(/not activated/).waitFor();
+  await page.evaluate(()=>{window.inventoryHarness.state.reports=true;});
+  await go('Run report');await page.locator('#inventory-report-print').getByRole('heading',{name:'Stock on hand',exact:true}).waitFor();
+  await page.getByRole('cell',{name:'2.125',exact:true}).first().waitFor();
+  await page.getByLabel('Report type',{exact:true}).selectOption('movements');
+  await go('Run report');await page.locator('#inventory-report-print').getByRole('heading',{name:'Stock movement ledger',exact:true}).waitFor();
+  await go('Load more report rows');
+  await page.locator('#inventory-report-print').getByText('2 loaded rows',{exact:false}).waitFor();
+  const downloadPromise=page.waitForEvent('download');
+  await go('Export report CSV');const download=await downloadPromise;
+  assert.equal(download.suggestedFilename(),'inventory-movements-all.csv');
+  const csv=await readFile(await download.path(),'utf8');
+  assert(csv.includes('Purchase receipt')&&csv.includes('Movement'));
+  const xlsxPromise=page.waitForEvent('download');
+  await go('Export report XLSX');const xlsxDownload=await xlsxPromise;
+  assert.equal(xlsxDownload.suggestedFilename(),'inventory-movements-all.xlsx');
+  const xlsx=await readFile(await xlsxDownload.path());
+  assert(xlsx.subarray(0,4).equals(Buffer.from([0x50,0x4b,0x03,0x04]))&&xlsx.length>1000);
+  await page.evaluate(()=>{Object.defineProperty(window,'print',{configurable:true,value:()=>{window.inventoryPrintCalled=true;}});});
+  await go('Print report');await page.waitForFunction(()=>window.inventoryPrintCalled===true);
+  await go('Inventory');const policyRow=page.getByRole('row').filter({hasText:'QA-NATIVE-002'});
+  await policyRow.getByRole('button',{name:'View',exact:true}).click();
+  await page.getByRole('heading',{name:'Replenishment policy',exact:true}).waitFor();
+  await fill('Reorder point','20');await fill('Maximum stock','40');await go('Save replenishment policy');
+  await page.getByText('Replenishment policy saved.',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Close',exact:true}).click();
+  await policyRow.getByRole('button',{name:'View',exact:true}).click();
+  await page.getByLabel('Reorder point',{exact:true}).waitFor();
+  assert.equal(await page.getByLabel('Reorder point',{exact:true}).inputValue(),'20.000');
+  assert.equal(await page.getByLabel('Maximum stock',{exact:true}).inputValue(),'40.000');
+  await fill('Reorder point','');await fill('Maximum stock','');await go('Save replenishment policy');
+  await page.getByText('Replenishment policy saved.',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Close',exact:true}).click();
+  await go('Dashboard');await page.getByRole('heading',{name:'Six-month stock movement activity'}).waitFor();await page.getByRole('heading',{name:'90-day issue frequency'}).waitFor();
   await page.evaluate(()=>{window.inventoryHarness.state.unavailable=true;});
   await go('Refresh');await page.getByRole('alert').getByText(/not activated/).waitFor();
   const calls=await page.evaluate(()=>window.inventoryHarness.calls);
   assert.ok(calls.some(x=>x.name==='inventory_snapshot_v1'&&x.kind==='read'));
-  const readNames=['inventory_snapshot_v1','inventory_metrics_v1','inventory_stock_detail_v1','inventory_documents_v1','inventory_batches_v1','inventory_stock_overview_v1','inventory_item_labels_v1','inventory_purchases_v1','inventory_purchase_sources_v1','inventory_purchase_history_v1','inventory_purchase_metrics_v1','inventory_purchase_context_v1'];
+  const readNames=['inventory_identifier_lookup_v1','inventory_snapshot_v1','inventory_metrics_v1','inventory_stock_detail_v1','inventory_documents_v1','inventory_batches_v1','inventory_stock_overview_v1','inventory_item_labels_v1','inventory_purchases_v1','inventory_purchase_sources_v1','inventory_purchase_history_v1','inventory_purchase_metrics_v1','inventory_purchase_context_v1','inventory_report_v1','inventory_operational_summary_v1','inventory_replenishment_policy_v1'];
   assert.ok(calls.filter(x=>readNames.includes(x.name)).every(x=>x.kind==='read'));
   assert.ok(calls.filter(x=>!readNames.includes(x.name)).every(x=>x.kind==='mutation'&&x.retry===false));
   assert.deepEqual(errors,[]);
