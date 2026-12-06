@@ -3,11 +3,7 @@ import assert from "node:assert/strict";
 import { createReactHostAdapter } from "../react/host/mount-react-host.js";
 
 function createTestHost({ onRender } = {}) {
-  const calls = {
-    container: null,
-    element: null,
-    unmountCount: 0,
-  };
+  const calls = { container: null, element: null, unmountCount: 0 };
 
   const mountReactHost = createReactHostAdapter({
     createElement(Component, props) {
