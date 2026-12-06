@@ -1673,6 +1673,8 @@ try {
     const bounds = (node) => node.getBoundingClientRect();
     const center = (node) => bounds(node).left + bounds(node).width / 2;
     const positions = tabs.map((tab) => bounds(tab).top);
+    const contentCenter = center(shell.querySelector(".main-content"));
+    const navCenter = center(nav.parentElement);
     return {
       header: Boolean(shell.querySelector(".tt-app-header")),
       greeting: greeting.textContent,
@@ -1683,9 +1685,7 @@ try {
       overflow: nav.scrollWidth - nav.clientWidth,
       oneRow: positions.every((top) => Math.abs(top - positions[0]) < 1),
       inSidebar: Boolean(shell.querySelector(".aps-sidebar .tt-navigation")),
-      navCenterOffset: Math.abs(
-        center(nav.parentElement) - center(shell.querySelector(".main-content")),
-      ),
+      navCenterOffset: Math.abs(navCenter - contentCenter),
       cardWidth: bounds(card).width,
       centerOffset: Math.abs(center(card) - center(main)),
       employeeTab: tabs.some((tab) => tab.dataset.target === "employees"),
