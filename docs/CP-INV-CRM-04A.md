@@ -1,0 +1,13 @@
+# CP-INV-CRM-04A — Purchasing integration
+
+## Verified architecture at main 259e3c0408440224f098ce4aa36551bf19ad0d39
+
+- Material Sourcing migration 20261128151659 retains immutable RFQ revisions, selected quotation revisions, supplier PO links, and distinct client PO links. Its existing helper validates signed source-board access and exact supplier name.
+- Supplier PO Procurement is the commercial supplier PO board. Read-only production metadata confirms Approval Status uses the value "✅ Approved". Linked fulfillment uses that existing approval, never creates or mutates the source board. A linked header is a receiving projection, not a second commercial PO. No source identity is exposed through the Inventory read projection.
+- Order Intake foundation 20261019112718 and operational registry represent client POs (909 legacy, 2 native at inspection); not stock authorization. Fund Tracker accounting and restricted detail contracts remain independent of stock. Optional RFQ/client PO/fund references and native signed selection remain pending.
+- Live ledger has 405 versions, latest 20261206095414; active Inventory items zero after 03A cleanup. No production changes.
+- Native independent replenishment orders use existing supplier, item, company, location and unit identities. Order confirmation is a receiving lifecycle state, not a new role hierarchy. Linked source confirmation requires existing approved supplier PO. Do not infer quantities/prices from unstructured board fields: explicit line mapping and review required.
+
+## First candidate
+
+Four private tables (headers, lines, receipts, receipt lines); existing signed workspace guard; existing command claims and stock change kernel. Draft create/edit, submit, confirm, cancel before receiving, atomic multi-line receipts; version checks, delivery reference uniqueness, exact decimal prices and quantities, open-obligation archival/unit guard. No financial valuation or payment changes. SQL deliberately unregistered. Disposable test covers two locations, partial/full receipts, stale duplicate delivery, rollback on invalid second line and conservation. Source-linked positive acceptance, quote/client/fund integration, partial cancellation policy, receipt history projection, concurrent receipt tests, frontend adapter and controls, metrics, and full release certification remain pending. Preserve all 03A checks. No production acceptance fixtures or activation authorized for 04A.
