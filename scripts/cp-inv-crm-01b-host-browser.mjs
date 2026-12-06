@@ -37,10 +37,15 @@ try {
   });
   assert.deepEqual(results,{foreign:false,unsigned:false,mounted:true});
   await page.getByRole('heading',{name:'Dashboard',exact:true}).waitFor();
+  await page.evaluate(()=>document.documentElement.setAttribute('data-aps-monday-theme','dark'));
+  await page.locator('[data-theme="dark"]').waitFor();
   await page.getByRole('button',{name:'Inventory',exact:true}).click();
   await page.getByRole('textbox',{name:'Search stock'}).fill('LAB-0231');
   assert.equal(await page.getByRole('row').count(),3);
   await page.evaluate(async()=>{const {syncInventory,scope}=window.inventoryHarness;await syncInventory(scope);});
+  assert.equal(await page.getByRole('textbox',{name:'Search stock'}).inputValue(),'LAB-0231');
+  await page.evaluate(()=>document.documentElement.setAttribute('data-aps-monday-theme','light'));
+  await page.locator('[data-theme="light"]').waitFor();
   assert.equal(await page.getByRole('textbox',{name:'Search stock'}).inputValue(),'LAB-0231');
   await page.evaluate(async()=>{const {syncInventory,auth,scope}=window.inventoryHarness;auth.isSignedIn=false;await syncInventory(scope);});
   assert.equal(await page.locator('#host').evaluate(x=>x.shadowRoot.childNodes.length),0);

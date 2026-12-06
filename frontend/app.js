@@ -1200,10 +1200,10 @@ function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''
  teamsController?.unmount();
  stopTimeTrackerClock();
  stopTimeTrackerPixi();
- syncInventory();
  // Clear detached protected item values on every signed-out transition.
  hideModal();
  if(mode==='login'&&!emailValue)emailValue=mobileAccountEmail;
+ syncInventory();
  ttClockSyncScope='';ttClockLastCheckAt=0;
  state.ttClockCorrectionNotice='';
  stopAvatarPreview();
