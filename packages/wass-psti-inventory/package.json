@@ -10,7 +10,8 @@
     "dev": "next dev",
     "build": "next build",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/*.test.ts"
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "test:browser": "node tests/browser.mjs"
   },
   "dependencies": {
     "next": "16.5.0",
@@ -26,6 +27,7 @@
     "typescript": "5.9.3",
     "@types/node": "22.15.30",
     "@types/react": "19.2.2",
-    "@types/react-dom": "19.2.2"
+    "@types/react-dom": "19.2.2",
+    "playwright": "1.56.1"
   }
 }

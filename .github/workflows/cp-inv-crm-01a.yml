@@ -5,6 +5,8 @@ on:
       - 'packages/wass-psti-inventory/**'
       - '.github/workflows/cp-inv-crm-01a.yml'
   workflow_dispatch:
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
 permissions:
   contents: read
 jobs:
@@ -29,7 +31,17 @@ jobs:
           test -f out/index.html
           test -d out/_next
           grep -q '/APSYNTRACRM/inventory-preview/_next/' out/index.html
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - name: Expose generated public dependency lock for commit reconciliation
+        run: node -e 'const data = require("fs").readFileSync("package-lock.json").toString("base64"); for(let i=0;i<data.length;i+=500) console.log("CP_INV_LOCK_PART:"+i+":"+data.slice(i,i+500))'
       - uses: actions/upload-artifact@v4
         with:
           name: inventory-preview-lockfile
           path: packages/wass-psti-inventory/package-lock.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: inventory-browser-evidence
+          path: packages/wass-psti-inventory/browser-evidence/
