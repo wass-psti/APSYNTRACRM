@@ -3140,7 +3140,7 @@ function render(){
   boardItemFilterScope=filterScope;
  }
  if(!state.context){syncIntracom();applicationRouteRead=null;fm1Module?.unmountFm1Application();closeTradeLinkSavedDocumentOutput();renderLogin();return;}
- if(initialAccountRoleReadPending){void syncTimeTrackerReact({container:null});root.innerHTML=sharedApplicationLoading();return;}
+ if(initialAccountRoleReadPending){root.innerHTML=sharedApplicationLoading();return;}
  if(timeTrackerEntryPending&&auth.isSignedIn&&state.context.user_id===auth.userId&&
     !state.workspaceTransitionPending){
   // Keep one splash mounted through authorization, board and attendance reads.
