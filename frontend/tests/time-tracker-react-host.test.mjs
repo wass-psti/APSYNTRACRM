@@ -45,7 +45,7 @@ function createFixture() {
   return { calls, container, auth, api, sync };
 }
 
-test("TimeTracker React host uses the existing signed CRM runtime inputs", async () => {
+test("TimeTracker host reuses signed CRM runtime inputs", async () => {
   const fixture = createFixture();
   const ready = await fixture.sync({
     container: fixture.container,
@@ -67,7 +67,7 @@ test("TimeTracker React host uses the existing signed CRM runtime inputs", async
   assert.equal(fixture.calls.stylesheetLoads, 1);
 });
 
-test("same-route CRM renders update the existing React root without remounting", async () => {
+test("same-route renders update the existing React root", async () => {
   const fixture = createFixture();
   const input = {
     container: fixture.container,
@@ -89,7 +89,7 @@ test("same-route CRM renders update the existing React root without remounting",
   assert.equal(fixture.calls.stylesheetLoads, 1);
 });
 
-test("route disposal and signed identity changes unmount the previous React root", async () => {
+test("route and identity changes dispose the React root", async () => {
   const fixture = createFixture();
   const input = {
     container: fixture.container,
@@ -115,7 +115,7 @@ test("route disposal and signed identity changes unmount the previous React root
   assert.equal(fixture.calls.disposals, 2);
 });
 
-test("stale asynchronous mounts cannot replace a newer route", async () => {
+test("stale async mounts cannot replace a newer route", async () => {
   let resolveHost;
   let disposeCount = 0;
   const container = { id: "first" };
@@ -154,7 +154,7 @@ test("stale asynchronous mounts cannot replace a newer route", async () => {
   assert.equal(disposeCount, 0);
 });
 
-test("the CRM route receives a React mount point, not a second application shell", () => {
+test("the CRM route provides a React mount point", () => {
   const app = readFileSync("frontend/app.js", "utf8");
   assert.match(app, /TIMETRACKER_REACT_HOST_MARKUP/);
   assert.match(app, /syncTimeTrackerReact/);
@@ -162,7 +162,7 @@ test("the CRM route receives a React mount point, not a second application shell
   assert.match(TIMETRACKER_REACT_HOST_MARKUP, /Loading TimeTracker/);
 });
 
-test("the React bridge introduces no database migrations or alternate clients", () => {
+test("the bridge adds no migrations or alternate clients", () => {
   const host = readFileSync("frontend/time-tracker-react-host.js", "utf8");
   const mount = readFileSync("frontend/apps/TimeTracker/ui/mount.js", "utf8");
   const component = readFileSync(
@@ -174,12 +174,15 @@ test("the React bridge introduces no database migrations or alternate clients", 
     host + mount + component,
     /createClient\s*\(|supabase\.createClient/,
   );
-  assert.doesNotMatch(host + mount + component, /fetch\s*\(|\.rpc\s*\(/);
+  assert.doesNotMatch(
+    host + mount + component,
+    /fetch\s*\(|\.rpc\s*\(/,
+  );
   assert.match(mount, /createCrmRuntime/);
   assert.match(component, /CrmRuntimeProvider/);
 });
 
-test("a failed React bundle load falls back to the existing native TimeTracker view", async () => {
+test("failed bundle loads fall back to native TimeTracker markup", async () => {
   const container = { innerHTML: "" };
   const html =
     '<section data-tt-application-root>Native attendance view</section>';
