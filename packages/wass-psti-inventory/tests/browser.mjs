@@ -66,6 +66,10 @@ try {
   await page.screenshot({path:"browser-evidence/transfers-mobile-dark.png",fullPage:true});
   await page.getByRole("button",{name:"Inventory",exact:true}).click();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  assert.equal(await page.locator("[data-mobile-stock]:visible").count(),7);
+  await page.locator("[data-mobile-stock=\"1\"]").getByText("12 reams").waitFor();
+  await page.locator("[data-mobile-stock=\"1\"]").getByText("Low stock").waitFor();
+  assert.equal(await page.getByRole("button",{name:"Inventory",exact:true}).getAttribute("aria-current"),"page");
   await page.screenshot({path:"browser-evidence/inventory-mobile-dark.png",fullPage:true});
   await page.reload({waitUntil:"networkidle"});
   await page.getByRole("button",{name:"Transfers",exact:true}).click();
