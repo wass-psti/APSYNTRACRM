@@ -36,3 +36,5 @@ Introduce batch headers and line membership over the certified single-item lifec
 Batch records now have separate signed paginated reads and header command adapter. Standalone lists exclude grouped child rows; dashboard open-document counts include each batch once. Added disposable assertions for scope and non-duplication. Multi-line page wiring remains outstanding until next commit.
 
 Multi-item creation and grouped register are now connected to the header adapter, with 2–50 lines, common company direction or department/purpose, atomic header actions and line-specific fulfillment. Browser fixture needs explicit batch transport and multi-item interaction coverage; exact certification remains pending.
+
+Correct browser timeout in run 47634237630 by explicitly naming operational select elements, consistent with master-data editors. Add batch fixture list/command transport and two-item creation, whole-header transitions, per-line fulfillment and return browser coverage. SQL batch replay run 47634508764 passed before list/metrics reconciliation extension. Final integrated certification pending.

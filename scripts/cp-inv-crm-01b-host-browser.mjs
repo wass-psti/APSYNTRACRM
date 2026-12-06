@@ -71,6 +71,45 @@ try {
         if(state.loseReceipt){state.loseReceipt=false;throw Error('fixture connection lost after commit');}
         return structuredClone(receipt);
       }
+      if(name==='inventory_batches_v1'){
+        const records=(state.batches??[]).filter(d=>d.kind===a.p_kind&&(!a.p_company_code||
+          d.source_company===a.p_company_code||d.destination_company===a.p_company_code)).sort((x,y)=>x.id.localeCompare(y.id));
+        return structuredClone({...envelope,contract:'inventory-batches-v1',kind:a.p_kind,records,nextCursor:null});
+      }
+      if(name==='inventory_batch_command_v1'){
+        state.batches??=[];
+        const kind=a.p_kind,action=a.p_action;
+        let record=state.batches.find(x=>x.id===a.p_id);
+        if(action==='create'){
+          const lines=a.p_record.lines.map(l=>({...l,id:crypto.randomUUID(),workspace_id:w,version:'1',status:kind==='transfer'?'draft':'requested',
+            ...(kind==='transfer'?{received:'0.000'}:{issued:'0.000',returned:'0.000'})}));
+          record={id:a.p_id,workspace_id:w,kind,source_company:kind==='transfer'?lines[0].source_company:lines[0].company_code,
+            destination_company:kind==='transfer'?lines[0].destination_company:null,department:kind==='requisition'?lines[0].department:null,
+            purpose:kind==='requisition'?lines[0].purpose:null,status:kind==='transfer'?'draft':'requested',version:'1',lines};
+          state.batches.push(record);
+        }else{
+          if(!record||record.version!==a.p_expected_version)throw fail('PT409',409);
+          const targets=a.p_record.line_id?record.lines.filter(l=>l.id===a.p_record.line_id):record.lines;
+          for(const line of targets){
+            line.version=String(Number(line.version)+1);
+            if(action==='submit')line.status='requested';
+            else if(action==='approve')line.status='approved';
+            else if(action==='dispatch')line.status='in_transit';
+            else if(action==='cancel')line.status='cancelled';
+            else if(action==='receive'){line.received=(Number(line.received)+Number(a.p_record.quantity)).toFixed(3);line.status=line.received===line.quantity?'received':'partially_received';}
+            else if(action==='issue'){line.issued=(Number(line.issued)+Number(a.p_record.quantity)).toFixed(3);line.status=line.issued===line.quantity?'issued':'partially_issued';}
+            else if(action==='return'){line.returned=(Number(line.returned)+Number(a.p_record.quantity)).toFixed(3);if(line.returned===line.quantity)line.status='returned';}
+            else throw Error('unexpected batch action');
+          }
+          record.version=String(Number(record.version)+1);
+          const all=status=>record.lines.every(l=>l.status===status);
+          record.status=kind==='transfer'?(all('received')?'received':record.lines.some(l=>Number(l.received)>0)?'partially_received':
+            all('in_transit')?'in_transit':all('approved')?'approved':all('requested')?'requested':all('cancelled')?'cancelled':'draft'):
+            (all('returned')?'returned':record.lines.every(l=>l.issued===l.quantity)?'issued':record.lines.some(l=>Number(l.issued)>0)?'partially_issued':
+             all('approved')?'approved':all('cancelled')?'cancelled':'requested');
+        }
+        return structuredClone({...envelope,contract:'inventory-batch-v1',commandId:a.p_command_id,record});
+      }
       if(name==='inventory_documents_v1'){
         const records=(state.documents??[]).filter(d=>d.kind===a.p_kind).map(d=>d.record).filter(d=>!a.p_company_code||
           d.company_code===a.p_company_code||d.source_company===a.p_company_code||d.destination_company===a.p_company_code).sort((x,y)=>x.id.localeCompare(y.id));
@@ -210,6 +249,8 @@ try {
     const dest={...active,id:crypto.randomUUID(),company_code:'PSTI',name:'Fixture destination',sku:'QA-PSTI-001'};
     const location={id:crypto.randomUUID(),workspace_id:active.workspace_id,company_code:'PSTI',name:'Destination warehouse',depth:1,parent_id:null,version:1};
     state.locations.push(location);state.items.push({...dest,default_location_id:location.id});
+    state.items.push({...active,id:crypto.randomUUID(),sku:'QA-NATIVE-002',name:'Fixture second item'},
+      {...dest,id:crypto.randomUUID(),sku:'QA-PSTI-002',name:'Fixture second destination',default_location_id:location.id});
     state.transactions=true;state.loseReceipt=true;
   });
   await go('Refresh');
@@ -243,6 +284,38 @@ try {
   await page.getByText('partially issued',{exact:true}).waitFor();await fill('Issue quantity','1');await go('Issue');
   await page.getByText('issued',{exact:true}).waitFor();await fill('Return quantity','2');await go('Return');
   await page.getByText('returned',{exact:true}).waitFor();
+  await go('Transfers');await page.getByLabel('Multi-item document').check();
+  for(const [n,src,dst] of [[1,'WASS · QA-NATIVE-001 — Fixture relay updated','PSTI · QA-PSTI-001 — Fixture destination'],[2,'WASS · QA-NATIVE-002 — Fixture second item','PSTI · QA-PSTI-002 — Fixture second destination']]){
+    await page.getByLabel('Line '+n+' source item',{exact:true}).selectOption({label:src});
+    await page.getByLabel('Line '+n+' source location',{exact:true}).selectOption({label:'Warehouse / Room'});
+    await page.getByLabel('Line '+n+' destination item',{exact:true}).selectOption({label:dst});
+    await page.getByLabel('Line '+n+' destination location',{exact:true}).selectOption({label:'Destination warehouse'});
+    await fill('Line '+n+' quantity','1');
+  }
+  await go('Create transfer');
+  const transferBatch=page.locator('article').filter({has:page.getByText('2-item transfer',{exact:true})});
+  await transferBatch.waitFor();await transferBatch.getByRole('button',{name:'Submit document'}).click();
+  await transferBatch.getByRole('button',{name:'Approve document'}).click();
+  await transferBatch.getByRole('button',{name:'Dispatch document'}).click();
+  await transferBatch.getByLabel('Line 1 Receive quantity',{exact:true}).fill('1');await transferBatch.getByRole('button',{name:'Receive line 1'}).click();
+  await transferBatch.getByText('partially received',{exact:true}).waitFor();
+  await transferBatch.getByLabel('Line 2 Receive quantity',{exact:true}).fill('1');await transferBatch.getByRole('button',{name:'Receive line 2'}).click();
+  await transferBatch.locator('.status').filter({hasText:/^received$/}).waitFor();
+  await go('Requisitions');await page.getByLabel('Multi-item document').check();
+  await fill('Department','IT');await fill('Purpose','Multi-item fixture');
+  for(const [n,src] of [[1,'WASS · QA-NATIVE-001 — Fixture relay updated'],[2,'WASS · QA-NATIVE-002 — Fixture second item']]){
+    await page.getByLabel('Line '+n+' source item',{exact:true}).selectOption({label:src});
+    await page.getByLabel('Line '+n+' source location',{exact:true}).selectOption({label:'Warehouse / Room'});
+    await fill('Line '+n+' quantity','1');
+  }
+  await go('Create requisition');
+  const requisitionBatch=page.locator('article').filter({has:page.getByText('2-item requisition',{exact:true})});
+  await requisitionBatch.waitFor();await requisitionBatch.getByRole('button',{name:'Approve document'}).click();
+  await requisitionBatch.getByLabel('Line 1 Issue quantity',{exact:true}).fill('1');await requisitionBatch.getByRole('button',{name:'Issue line 1'}).click();
+  await requisitionBatch.getByLabel('Line 2 Issue quantity',{exact:true}).fill('1');await requisitionBatch.getByRole('button',{name:'Issue line 2'}).click();
+  await requisitionBatch.getByLabel('Line 1 Return quantity',{exact:true}).fill('1');await requisitionBatch.getByRole('button',{name:'Return line 1'}).click();
+  await requisitionBatch.getByLabel('Line 2 Return quantity',{exact:true}).fill('1');await requisitionBatch.getByRole('button',{name:'Return line 2'}).click();
+  await requisitionBatch.locator('.status').filter({hasText:/^returned$/}).waitFor();
   await go('Dashboard');await page.getByText('Native stock transactions are available.',{exact:false}).waitFor();
   await page.getByRole('heading',{name:'Recent stock movements'}).waitFor();
   await page.getByText('Opening fixture',{exact:false}).waitFor();
@@ -250,7 +323,7 @@ try {
   await go('Refresh');await page.getByRole('alert').getByText(/not activated/).waitFor();
   const calls=await page.evaluate(()=>window.inventoryHarness.calls);
   assert.ok(calls.some(x=>x.name==='inventory_snapshot_v1'&&x.kind==='read'));
-  const readNames=['inventory_snapshot_v1','inventory_metrics_v1','inventory_stock_detail_v1','inventory_documents_v1'];
+  const readNames=['inventory_snapshot_v1','inventory_metrics_v1','inventory_stock_detail_v1','inventory_documents_v1','inventory_batches_v1'];
   assert.ok(calls.filter(x=>readNames.includes(x.name)).every(x=>x.kind==='read'));
   assert.ok(calls.filter(x=>!readNames.includes(x.name)).every(x=>x.kind==='mutation'&&x.retry===false));
   assert.deepEqual(errors,[]);
