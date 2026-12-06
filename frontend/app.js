@@ -1718,10 +1718,20 @@ function shell(body){
   if(anchor)anchor.before(switchButton);else ojtTopActions.append(switchButton);
  }
  if(shellElement)syncTimeTrackerSidebar(shellElement,{enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',fresh:!preserveLeave});
+ const timeTrackerReactContainer=root.querySelector('#timetracker-react-host');
  void syncTimeTrackerReact({
-  container:root.querySelector('#timetracker-react-host'),
+  container:timeTrackerReactContainer,
   auth,api:db,userId:state.context?.user_id,workspaceId:state.context?.workspace_id,
   html:timeTrackerReactMarkup
+ }).then(()=>{
+  if(timeTrackerReactContainer?.isConnected&&shellElement?.isConnected&&
+     state.view==='board'&&state.tab==='attendance'&&
+     auth.isSignedIn&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending){
+   syncTimeTrackerSidebar(shellElement,{
+    enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',
+    fresh:true
+   });
+  }
  });
  const accountTrigger=shellElement?.querySelector('[data-account-menu-trigger]');
  if(accountTrigger){
