@@ -1725,8 +1725,9 @@ function shell(body){
  const timeTrackerReactFresh=!preserveTimeTrackerReact||
   timeTrackerReactAppliedMarkup!==timeTrackerReactHtml;
  const timeTrackerReactOverview=state.ttView==='overview'&&state.ttStandalone!==true&&
-  !timeTrackerOjtScope()&&state.ttAttendance?.status==='VERIFIED_READ'?
-  state.ttAttendance.overview||null:null;
+  !timeTrackerOjtScope()&&state.ttAttendance?.status==='VERIFIED_READ'&&
+  state.ttAttendance.overview&&state.ttAttendance.access?
+  state.ttAttendance.overview:null:null;
  if(shellElement&&!timeTrackerReactContainer)
   syncTimeTrackerSidebar(shellElement,{enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',fresh:!preserveLeave});
  void syncTimeTrackerReact({
