@@ -21,3 +21,6 @@ Add signed movement posting, stock detail, document listing and versioned transf
 
 ## Lifecycle replay corrective evidence
 Run 47633084046 failed with SQLSTATE 42P01, missing FROM-clause entry for inventory_transfer_command_v1, while writing a command receipt. Rename both lifecycle functions' local receipt variables to command_receipt and assign directly, avoiding ambiguous qualification. Exact revision must be recertified. Targeted native adapter and existing master-data tests: 7/7 passed using Node 24.22.3 with exact fetched candidate source; locked CI remains required.
+
+## Transaction-driven metrics and shared API routing
+Corrected lifecycle and frontend runs 47633354572 and 47633354584 passed at 4e499e1. Add separate signed metrics RPC with active/in-stock/out-of-stock/low-stock/reserved SKU counts, open documents, and recent movements. Never aggregate incompatible units or infer valuation. Register new reads and mutations in existing DomainApi classification; preserve existing request semantics. Exact disposable replay required. No production activation.

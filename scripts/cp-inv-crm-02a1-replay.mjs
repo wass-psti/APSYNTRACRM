@@ -173,6 +173,10 @@ try {
   const documentAcceptance=sql(readFileSync('supabase/tests/inventory-03a/document-acceptance.sql','utf8'));
   assert(documentAcceptance.includes('CP_INV_03A_DOCUMENT_SQL_PASS'));
   report.steps.push({name:'CP-INV-CRM-03A signed transfer and requisition lifecycle, reservations, partial fulfillment and reconciliation',status:'PASS'});
+  sql(readFileSync('sql/candidates/cp-inv-crm-03a-metrics.sql','utf8'));
+  const metricsAcceptance=sql(readFileSync('supabase/tests/inventory-03a/metrics-acceptance.sql','utf8'));
+  assert(metricsAcceptance.includes('CP_INV_03A_METRICS_SQL_PASS'));
+  report.steps.push({name:'CP-INV-CRM-03A signed company-scoped stock metrics and recent movements',status:'PASS'});
   // Actual committed readback from another connection, followed by revocation.
   sql("DELETE FROM auth.sessions WHERE id='20000000-0000-4000-8000-000000000012';");
   const denial=spawnSync('docker',psqlArgs,{input:signedTransaction('12',"SELECT public.inventory_snapshot_v1('00000000-0000-4000-8000-000000000001');"),encoding:'utf8'});

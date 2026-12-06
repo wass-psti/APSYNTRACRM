@@ -35,6 +35,7 @@ export type MovementInput={company:Company;itemId:string;locationId:string;kind:
 export type StockBalance={workspace_id:string;company_code:Company;item_id:string;location_id:string;on_hand:string;reserved:string;available:string;version:string};
 export type StockMovement={id:string;workspace_id:string;company_code:Company;item_id:string;location_id:string;kind:MovementKind;delta:string;before_quantity:string;after_quantity:string;reason:string;reference:string;created_at:string};
 export type MovementReceipt={commandId:string;movementId:string;companyCode:Company;itemId:string;locationId:string;before:string;delta:string;after:string;reserved:string;version:string};
+export type InventoryMetrics={activeItems:number;inStock:number;outOfStock:number;lowStock:number;reservedItems:number;openTransfers:number;openRequisitions:number;recent:StockMovement[]};
 export type StockDetail={balances:StockBalance[];movements:StockMovement[];nextCursor:string|null};
 export type TransferRecord={id:string;workspace_id:string;source_company:Company;source_item:string;source_location:string;destination_company:Company;destination_item:string;destination_location:string;quantity:string;received:string;status:"draft"|"requested"|"approved"|"in_transit"|"partially_received"|"received"|"cancelled";version:string};
 export type RequisitionRecord={id:string;workspace_id:string;company_code:Company;item_id:string;location_id:string;department:string;purpose:string;quantity:string;issued:string;returned:string;status:"requested"|"approved"|"partially_issued"|"issued"|"returned"|"cancelled";version:string};
@@ -122,6 +123,24 @@ export function createNativeInventoryRepository(scope:InventoryScope) {
     return response;
   }
   return {
+    async metrics(company:CompanyFilter="ALL"):Promise<InventoryMetrics> {
+      const row=await rpc("inventory_metrics_v1",{p_company_code:company==="ALL"?null:company},"inventory-metrics-v1");
+      const summary=object(row.summary);
+      const count=(v:unknown):number=>{if(typeof v!=="number"||!Number.isSafeInteger(v)||v<0)throw Error("Invalid Inventory metric.");return v;};
+      if(row.companyCode!==(company==="ALL"?null:company))throw Error("Invalid Inventory metrics scope.");
+      const activeItems=count(summary.activeItems),inStock=count(summary.inStock),outOfStock=count(summary.outOfStock),lowStock=count(summary.lowStock),reservedItems=count(summary.reservedItems);
+      if(inStock+outOfStock!==activeItems||lowStock>inStock||reservedItems>inStock)throw Error("Inconsistent Inventory metrics.");
+      const recent=records(row.recent).map(x=>{
+        const before=quantity(requireDecimal(x.before_quantity)),delta=quantity(requireDecimal(x.delta)),after=quantity(requireDecimal(x.after_quantity));
+        if(x.workspace_id!==workspaceId||!isCompany(x.company_code)||(company!=="ALL"&&x.company_code!==company)||
+          !validId(x.item_id)||!validId(x.location_id)||!ordinal(x.id)||!validStockKind(x.kind)||
+          before<0n||after<0n||delta===0n||before+delta!==after||(x.kind==="receive"&&delta<0n)||(x.kind==="issue"&&delta>0n)||
+          typeof x.reason!=="string"||typeof x.reference!=="string"||typeof x.created_at!=="string")throw Error("Invalid recent movement.");
+        return x as StockMovement;
+      });
+      if(recent.length>10||recent.some((x,i)=>i>0&&BigInt(x.id)>=BigInt(recent[i-1].id)))throw Error("Invalid recent movement order.");
+      return {activeItems,inStock,outOfStock,lowStock,reservedItems,openTransfers:count(row.openTransfers),openRequisitions:count(row.openRequisitions),recent};
+    },
     async stockDetail(company:Company,itemId:string,beforeId:string|null=null):Promise<StockDetail> {
       const row=await rpc("inventory_stock_detail_v1",{p_company_code:company,p_item_id:itemId,p_before_id:beforeId,p_limit:50},"inventory-stock-detail-v1");
       if(row.companyCode!==company||row.itemId!==itemId||(row.nextCursor!==null&&!ordinal(row.nextCursor)))
