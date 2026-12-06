@@ -35,6 +35,49 @@ print(s)
 PY
 docker cp "/tmp/$ID-fixture.sql" "$DB:/tmp/ot-fixture.sql"; rm -f "/tmp/$ID-fixture.sql"
 docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -f /tmp/ot-fixture.sql
+docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres <<'SQL'
+-- Match the real COL01/GPS01 board projection schema in this isolated GoTrue
+-- fixture. The signed OT fixture intentionally keeps Auth and actors separate.
+CREATE TABLE public.work_board_groups(
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ board_id uuid NOT NULL REFERENCES public.work_boards(id),
+ title text NOT NULL DEFAULT 'Main group',
+ position integer NOT NULL DEFAULT 0
+);
+CREATE TABLE public.work_board_items(
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ board_id uuid NOT NULL REFERENCES public.work_boards(id),
+ archived_at timestamptz,
+ group_id uuid REFERENCES public.work_board_groups(id),
+ title text NOT NULL DEFAULT 'Existing item',
+ status text,
+ position integer NOT NULL DEFAULT 0,
+ created_by uuid REFERENCES public.profiles(id),
+ updated_by uuid REFERENCES public.profiles(id),
+ updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE public.work_board_columns(
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ board_id uuid NOT NULL REFERENCES public.work_boards(id),
+ column_key text NOT NULL,
+ name text NOT NULL,
+ config jsonb NOT NULL DEFAULT '{}'::jsonb,
+ position integer NOT NULL DEFAULT 0
+);
+CREATE TABLE public.work_board_item_values(
+ item_id uuid NOT NULL REFERENCES public.work_board_items(id) ON DELETE CASCADE,
+ column_id uuid NOT NULL REFERENCES public.work_board_columns(id),
+ value jsonb,
+ updated_by uuid NOT NULL REFERENCES public.profiles(id),
+ updated_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(item_id,column_id)
+);
+ALTER TABLE public.work_board_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.work_board_columns ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.work_board_item_values ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.work_board_items,public.work_board_columns,public.work_board_item_values
+ FROM PUBLIC,anon,authenticated;
+SQL
 for migration in \
  sql/cp-tt-ot01-staged-bootstrap-approval.sql \
  supabase/migrations/20261123160000_cp_tt_manual_ot_01_manual_submission_and_scoped_review.sql \
