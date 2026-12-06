@@ -7,6 +7,7 @@ import {DataTable} from "@/components/ui/table";
 import {Card} from "@/components/ui/card";
 import {csvCell} from "@/lib/inventory";
 import {inventoryErrorMessage,referencePath,type CompanyFilter,type Item,type ReferenceKind,type ReferenceRecord,type Snapshot,type NativeInventoryRepository,type InventoryMetrics,type StockOverview,type ItemLabel,type PurchaseMetrics} from "@/lib/native-inventory";
+import {NativeReports} from "@/components/native-reports";
 import {NativePurchasing} from "@/components/native-purchasing";
 import {NativeInventoryOperations,MovementHistory,type OperationState} from "@/components/native-inventory-operations";
 import {ItemEditor,ReferenceEditor,referenceLabels} from "@/components/native-inventory-editors";
@@ -149,7 +150,8 @@ export function NativeInventoryApp({repository,hostTheme}:{repository:NativeInve
           {snapshot&&page==="Reference directories"&&<div className="space-y-5">{directory("category",snapshot.categories)}{directory("unit",snapshot.units)}{directory("supplier",snapshot.suppliers)}</div>}
           {snapshot&&metrics&&transactionPage&&<NativeInventoryOperations key={page+":"+company} repository={repository} page={page} company={company} operation={operation} onOperation={setOperation} onCommitted={refreshMetrics}/>}
           {snapshot&&metrics&&page==="Purchasing"&&<NativePurchasing key={company} repository={repository} company={company} operation={operation} onOperation={setOperation} onCommitted={refreshMetrics}/>}
-          {((transactionPage&&!metrics)||(page==="Purchasing"&&!metrics)||page==="Reports")&&<Card><h2 className="text-lg font-semibold">{page} — not yet available</h2><p className="mt-3 text-sm text-muted-foreground">This feature requires the native {page==="Purchasing"||page==="Reports"?"procurement and reporting":"Inventory transaction"} engine. No synthetic operational records or actions are used.</p></Card>}
+          {snapshot&&page==="Reports"&&<NativeReports key={company} repository={repository} company={company}/>}
+          {((transactionPage&&!metrics)||(page==="Purchasing"&&!metrics))&&<Card><h2 className="text-lg font-semibold">{page} — not yet available</h2><p className="mt-3 text-sm text-muted-foreground">This feature requires the native {page==="Purchasing"?"procurement":"Inventory transaction"} engine. No synthetic operational records or actions are used.</p></Card>}
           {snapshot&&selected&&!editor&&<Dialog title={selected.name} variant="sheet" onClose={closeEditor}>
             <div className="space-y-3 text-sm"><p>{selected.company_code} · {selected.sku}</p><p>{selected.description}</p><p>Category: {referencePath(snapshot.categories,selected.category_id)}</p><p>Location: {referencePath(snapshot.locations,selected.default_location_id)}</p><p>Supplier: {nameOf(snapshot.suppliers,selected.supplier_id)}</p><p>Unit cost: {selected.unit_cost===null?"Not assigned":currency.format(selected.unit_cost)}</p><p>Selling price: {selected.selling_price===null?"Not assigned":currency.format(selected.selling_price)}</p>{selected.identifiers.map(i=><p key={i.kind} className="break-all">{i.kind}: {i.value}</p>)}<Status item={selected}/></div>
             {!selected.archived_at&&<div className="mt-4 flex flex-wrap gap-2"><Button disabled={busy} onClick={()=>openEditor({kind:"item",record:selected})}>Edit item</Button><Button variant="outline" disabled={busy} onClick={()=>setConfirmArchive(true)}>Archive item</Button></div>}

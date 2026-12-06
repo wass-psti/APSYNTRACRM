@@ -1,4 +1,5 @@
 // Native master-data contract. Uses the existing signed CRM API only.
+import {reportDefinitions,type ReportQuery,type ReportPage,type ReportRow} from './inventory-reports.ts';
 export type Company = "WASS" | "PSTI";
 export type CompanyFilter = Company | "ALL";
 export type ReferenceKind = "category" | "unit" | "supplier" | "location";
@@ -192,6 +193,27 @@ export function createNativeInventoryRepository(scope:InventoryScope) {
     return response;
   }
   return {
+    async report(query:ReportQuery,after:string|null=null):Promise<ReportPage> {
+      const {kind,company,from,through}=query;
+      const d=reportDefinitions[kind];
+      const date=(x:string|null)=>x===null||(/^\d{4}-\d{2}-\d{2}$/.test(x)&&!Number.isNaN(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x);
+      if(!d||!date(from)||!date(through)||(d.dates==="range"&&(!from||!through||from>through))||
+        (d.dates==="through"&&(!through||from!==null))||(d.dates==="none"&&(from!==null||through!==null)))throw Error("Invalid report filters.");
+      const row=await rpc("inventory_report_v1",{p_kind:kind,p_company_code:company==="ALL"?null:company,p_from:from,p_through:through,p_after:after,p_limit:50},"inventory-report-v1");
+      if(row.kind!==kind||row.companyCode!==(company==="ALL"?null:company)||row.from!==from||row.through!==through||
+        (row.nextCursor!==null&&(typeof row.nextCursor!=="string"||row.nextCursor.length>160)))throw Error("Invalid report scope.");
+      const result=records(row.records).map(x=>{
+        if(typeof x.key!=="string"||!x.key||x.key.length>160||!isCompany(x.company)||
+          (x.counterparty!==null&&(kind!=="transfers"||!isCompany(x.counterparty)))||
+          (company!=="ALL"&&x.company!==company&&x.counterparty!==company)||
+          !Array.isArray(x.cells)||x.cells.length!==d.columns.length||
+          x.cells.some((v:unknown,i:number)=>typeof v!=="string"||((d.numeric as readonly number[]).includes(i)&&! /^-?\d+(?:\.\d+)?$/.test(v))))throw Error("Invalid report row.");
+        return x as ReportRow;
+      });
+      if(result.length>50||result.some((x,i)=>i>0?x.key<=result[i-1].key:after!==null&&x.key<=after)||
+        (row.nextCursor!==null&&(!result.length||row.nextCursor!==result.at(-1)?.key)))throw Error("Invalid report pagination.");
+      return {records:result,nextCursor:row.nextCursor as string|null};
+    },
     async itemLabels(ids:string[]):Promise<ItemLabel[]> {
       if(ids.length>100||new Set(ids).size!==ids.length||ids.some(x=>!validId(x)))throw Error("Invalid item label request.");
       if(!ids.length)return [];
@@ -417,6 +439,7 @@ export function createNativeInventoryRepository(scope:InventoryScope) {
 export type NativeInventoryRepository=ReturnType<typeof createNativeInventoryRepository>;
 export function inventoryErrorMessage(error:unknown) {
   const e=error as {code?:string;status?:number;message?:string}|null;
+  if((e?.code==="PT409"||e?.status===409)&&e.message==="Receipt exceeds outstanding purchase quantity")return "Received quantity exceeds the outstanding purchase quantity.";
   if(e?.code==="23505")return "A record already uses this name, SKU or identifier. Choose a different value.";
   if(e?.code==="23503")return "A selected reference is no longer available or belongs to another company. Refresh and select it again.";
   if((e?.code==="PT409"||e?.status===409)&&["Insufficient available stock","Insufficient available or reserved stock"].includes(e.message??""))

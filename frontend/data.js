@@ -180,7 +180,7 @@ const BOARD_READ_RPC=new Set([
  'employee_evaluation_management_snapshot','employee_evaluation_my_snapshot','employee_evaluation_personnel_snapshot_v1',
  'fm1_service_status_v1','fm1_list_tickets_v1','fm1_ticket_detail_v1',
  'fm1_notification_inbox_v1','fm1_deadline_warning_policy_v1','fm1_operational_report_v1',
- 'inventory_snapshot_v1','inventory_stock_detail_v1','inventory_documents_v1','inventory_metrics_v1','inventory_batches_v1','inventory_stock_overview_v1','inventory_item_labels_v1','inventory_purchases_v1','inventory_purchase_sources_v1','inventory_purchase_history_v1','inventory_purchase_metrics_v1','inventory_purchase_context_v1'
+ 'inventory_snapshot_v1','inventory_stock_detail_v1','inventory_documents_v1','inventory_metrics_v1','inventory_batches_v1','inventory_stock_overview_v1','inventory_item_labels_v1','inventory_purchases_v1','inventory_purchase_sources_v1','inventory_purchase_history_v1','inventory_purchase_metrics_v1','inventory_purchase_context_v1','inventory_report_v1'
 ]);
 // Exact, reviewed write contracts only. Partial-prefix regular expressions
 // can silently miss full RPC names, preventing successful writes from

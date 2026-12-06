@@ -1,0 +1,24 @@
+# CP-INV-CRM-05A — final Inventory phase
+
+## Read-only baseline, 2026-12-06
+
+Main 0a056d859aa942a5f11f26376788ce357473eaaa, PUBLIC. Production 406 applied versions, 6,651 catalog identities, SHA-256 e983b9c6fff281f159357dbb8eefe265172e7bfde3849aa4c6d790161a53a0ef. Zero active items, zero nonzero balances, 33 preserved prior acceptance movements. No production data changes.
+
+## Gap register
+
+- Existing: minimum quantity, active SKU and low-stock metrics, persisted identifier fields, loaded master-data CSV, current purchasing/transfer/requisition/movement workflows.
+- Missing: native report page (placeholder), historical quantity reports, historical cost snapshots, approved cost and FX policy, report XLSX/print, complete import, maximum/reorder settings, barcode/QR generation and lookup/scanning, stocktake and item media/attachments. Do not duplicate existing master data.
+- Existing Material Sourcing FOREX board contract supplies PHP per USD/EUR with source identity/date, not all eight supported purchase currencies. Reference unit cost is mutable master data and is not historical acquisition cost.
+- Existing stock ledger uses item/location/unit and signed command identity; purchase receipt lines capture actual quantity and order currency/price, but no receipt-time exchange rate. Prior 33 movements are QA-only; retain them, do not infer historical financial amounts.
+
+## First independent candidate
+
+Signed read-only report endpoint using existing workspace guard, nine bounded keyset projections, Philippine calendar dates for activity/movement/as-of quantity. Current order and document line states explicitly labeled; no historical reservation reconstruction or financial valuation claims. No mixed-unit quantity totals. Historical item labels are current, not historic. Transfer reports filter either party, grouped children retain parent identity. Native report center with typed columns, scope/cursor validation, complete paginated CSV export limited to 10,000 rows, spreadsheet formula neutralization. Exports are live multi-page reads, not transactionally frozen snapshots. Specific over-receipt error message. Existing contracts unchanged. SQL unregistered, candidate CI required. XLSX, print, receipt-level report, aging, dashboard charts, policy and operational completeness remain pending.
+
+## Accounting policy recommendation — approval required before valuation activation
+
+Recommend perpetual weighted average at company + item + base unit, location-independent cost pool with per-location physical ledger. Use PHP functional currency per company only after confirmation; purchase currency and original acquisition cost retained, approved immutable PHP-per-currency observation with source and date at receiving, PHP rate 1, no silent substitution or current-rate replay. USD/EUR existing observations subject to effective-date approval; other currencies require verified manual rate or authoritative source. Define recoverable VAT exclusion, directly attributable landed cost allocation, returns at original attributable issue cost, transfer cost carried at dispatch and reconciled on partial receipt, intercompany financial markup excluded from consolidated operational inventory value unless explicitly approved. Unknown opening or historical costs must be marked unvalued, not zero. Preserve exact decimal stock quantities, proposed cost scale and residual rounding policy to be confirmed with accounting. No automatic GL or payments. IAS 2 alignment requires lower-of-cost-and-NRV policy and accounting review before claims of financial reporting compliance. No training or model optimization.
+
+## Acceptance
+
+M1 initial source/production gap findings documented; remaining actual scanner/media/stocktake behavior verification and original requirements traceability required. M7 first operational report candidate; SQL and frontend regressions pending. No other milestone claimed complete solely by code changes. No production migration or QA data authorized for this phase yet.

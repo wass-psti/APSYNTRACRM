@@ -292,6 +292,16 @@ try {
   assert.equal(sql("SELECT received::text FROM inventory.purchase_lines WHERE order_id='"+racePurchaseId+"';"),'2.000');
   assert.equal(sql("SELECT (on_hand-"+purchaseBefore+"::numeric)::text FROM inventory.stock_balances WHERE workspace_id='"+purchaseWorkspace+"' AND item_id='"+purchaseFixture.lines[0].item_id+"' AND location_id='"+purchaseFixture.lines[0].location_id+"';"),'2.000');
   report.steps.push({name:'CP-INV-CRM-04A concurrent receipt compare-and-swap and original-command replay',status:'PASS'});
+  // Read-only 05A reports; preserve every certified purchasing identity.
+  sql(readFileSync('sql/candidates/cp-inv-crm-05a-reports.sql','utf8'));
+  const reportCatalog=JSON.parse(sql(expanded+';'));
+  const reportMap=identityMap(reportCatalog.objects);
+  for(const [key,row] of purchaseMap)assert.equal(reportMap.get(key)?.definition_md5,row.definition_md5,'Certified purchasing identity changed: '+key);
+  const reportAdded=[...reportMap].filter(([key])=>!purchaseMap.has(key)).map(([,row])=>row);
+  assert(reportAdded.length>0&&reportAdded.every(row=>row.schema==='public'&&row.category==='routine'&&row.object_name.startsWith('inventory_report_v1(')),'Unexpected report catalog changes');
+  const reportAcceptance=sql(readFileSync('supabase/tests/inventory-05a/report-acceptance.sql','utf8'));
+  assert(reportAcceptance.includes('CP_INV_05A_REPORT_SQL_PASS'));
+  report.steps.push({name:'CP-INV-CRM-05A signed operational reports, scope, pagination and historical quantity',status:'PASS'});
   // Actual committed readback from another connection, followed by revocation.
   sql("DELETE FROM auth.sessions WHERE id='20000000-0000-4000-8000-000000000012';");
   const denial=spawnSync('docker',psqlArgs,{input:signedTransaction('12',"SELECT public.inventory_snapshot_v1('00000000-0000-4000-8000-000000000001');"),encoding:'utf8'});

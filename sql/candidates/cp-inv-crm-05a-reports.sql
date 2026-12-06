@@ -1,0 +1,129 @@
+-- CP-INV-CRM-05A operational reporting candidate; no cost policy or stock writes.
+BEGIN;
+CREATE FUNCTION public.inventory_report_v1(
+  p_workspace_id uuid,p_kind text,p_company_code text DEFAULT NULL,
+  p_from date DEFAULT NULL,p_through date DEFAULT NULL,p_after text DEFAULT NULL,p_limit integer DEFAULT 50
+) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
+DECLARE a uuid; rows jsonb; n integer; cursor_key text; start_at timestamptz; end_at timestamptz;
+BEGIN
+  a:=inventory.require_workspace(p_workspace_id);
+  IF p_kind IS NULL OR p_kind NOT IN ('stock','movements','purchases','transfers','requisitions','historical','activity','categories','replenishment')
+    OR (p_company_code IS NOT NULL AND p_company_code NOT IN ('WASS','PSTI'))
+    OR p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 OR length(coalesce(p_after,''))>160
+    OR (p_from IS NOT NULL AND (p_through IS NULL OR p_from>p_through))
+    OR (p_kind='historical' AND (p_through IS NULL OR p_from IS NOT NULL))
+    OR (p_kind IN ('movements','activity') AND (p_from IS NULL OR p_through IS NULL))
+    OR (p_kind NOT IN ('historical','movements','activity') AND (p_from IS NOT NULL OR p_through IS NOT NULL))
+    OR (p_from IS NOT NULL AND (p_from<'1900-01-01' OR p_from>'9999-12-30'))
+    OR (p_through IS NOT NULL AND (p_through<'1900-01-01' OR p_through>'9999-12-30')) THEN
+    RAISE EXCEPTION 'Invalid Inventory report parameters' USING ERRCODE='22023';
+  END IF;
+  start_at:=p_from::timestamp AT TIME ZONE 'Asia/Manila';
+  end_at:=(p_through+1)::timestamp AT TIME ZONE 'Asia/Manila';
+
+  -- Report grain is explicit. Exact decimals remain strings; never sum unlike units.
+  WITH report_rows AS (
+    SELECT i.id::text||':'||coalesce(b.location_id::text,'none') AS key,i.company_code AS company,NULL::text AS counterparty,
+      jsonb_build_array(i.sku,i.name,i.company_code,coalesce(loc.name,'No balance location'),u.name,
+        coalesce(b.on_hand,0)::numeric(18,3)::text,coalesce(b.reserved,0)::numeric(18,3)::text,
+        (coalesce(b.on_hand,0)-coalesce(b.reserved,0))::numeric(18,3)::text) AS cells
+    FROM inventory.items i JOIN inventory.units u ON u.workspace_id=i.workspace_id AND u.id=i.unit_id
+    LEFT JOIN inventory.stock_balances b ON b.workspace_id=i.workspace_id AND b.company_code=i.company_code AND b.item_id=i.id
+    LEFT JOIN inventory.locations loc ON loc.workspace_id=b.workspace_id AND loc.company_code=b.company_code AND loc.id=b.location_id
+    WHERE p_kind='stock' AND i.workspace_id=p_workspace_id AND i.archived_at IS NULL
+
+    UNION ALL
+    SELECT lpad(m.id::text,20,'0'),m.company_code,NULL::text,
+      jsonb_build_array(m.id::text,to_char(m.created_at AT TIME ZONE 'Asia/Manila','YYYY-MM-DD HH24:MI:SS.US'),m.company_code,i.sku,i.name,loc.name,u.name,
+        m.kind,m.delta::text,m.before_quantity::text,m.after_quantity::text,m.reason,m.reference)
+    FROM inventory.stock_movements m JOIN inventory.items i ON i.workspace_id=m.workspace_id AND i.id=m.item_id AND i.company_code=m.company_code
+    JOIN inventory.locations loc ON loc.workspace_id=m.workspace_id AND loc.id=m.location_id AND loc.company_code=m.company_code
+    JOIN inventory.units u ON u.workspace_id=m.workspace_id AND u.id=m.unit_id
+    WHERE p_kind='movements' AND m.workspace_id=p_workspace_id AND m.created_at>=start_at AND m.created_at<end_at
+
+    UNION ALL
+    SELECT o.id::text||':'||lpad(l.line_number::text,2,'0'),o.company_code,NULL::text,
+      jsonb_build_array(o.order_number,o.company_code,o.supplier_name,o.status,o.order_date::text,o.expected_date::text,
+        i.sku,i.name,loc.name,u.name,l.quantity::text,l.received::text,
+        (CASE WHEN o.status IN ('received','closed_partial','cancelled') THEN 0 ELSE l.quantity-l.received END)::numeric(18,3)::text,
+        (CASE WHEN o.status IN ('closed_partial','cancelled') THEN l.quantity-l.received ELSE 0 END)::numeric(18,3)::text,
+        l.unit_price::text,o.currency)
+    FROM inventory.purchase_orders o JOIN inventory.purchase_lines l ON l.workspace_id=o.workspace_id AND l.order_id=o.id
+    JOIN inventory.items i ON i.workspace_id=l.workspace_id AND i.company_code=l.company_code AND i.id=l.item_id
+    JOIN inventory.locations loc ON loc.workspace_id=l.workspace_id AND loc.company_code=l.company_code AND loc.id=l.location_id
+    JOIN inventory.units u ON u.workspace_id=l.workspace_id AND u.id=l.unit_id
+    WHERE p_kind='purchases' AND o.workspace_id=p_workspace_id
+
+    UNION ALL
+    SELECT t.id::text,t.source_company,t.destination_company,
+      jsonb_build_array(coalesce(bl.batch_id,t.id)::text,t.id::text,t.source_company,t.destination_company,si.sku,di.sku,sl.name,dl.name,t.status,
+        t.quantity::text,t.received::text,(CASE WHEN t.status IN ('in_transit','partially_received') THEN t.quantity-t.received ELSE 0 END)::numeric(18,3)::text)
+    FROM inventory.transfers t JOIN inventory.items si ON si.workspace_id=t.workspace_id AND si.id=t.source_item AND si.company_code=t.source_company
+    JOIN inventory.items di ON di.workspace_id=t.workspace_id AND di.id=t.destination_item AND di.company_code=t.destination_company
+    JOIN inventory.locations sl ON sl.workspace_id=t.workspace_id AND sl.id=t.source_location AND sl.company_code=t.source_company
+    JOIN inventory.locations dl ON dl.workspace_id=t.workspace_id AND dl.id=t.destination_location AND dl.company_code=t.destination_company
+    LEFT JOIN inventory.document_batch_lines bl ON bl.workspace_id=t.workspace_id AND bl.transfer_id=t.id
+    WHERE p_kind='transfers' AND t.workspace_id=p_workspace_id
+
+    UNION ALL
+    SELECT r.id::text,r.company_code,NULL::text,
+      jsonb_build_array(coalesce(bl.batch_id,r.id)::text,r.id::text,r.company_code,i.sku,loc.name,r.department,r.status,
+        r.quantity::text,r.issued::text,r.returned::text,(r.issued-r.returned)::text)
+    FROM inventory.requisitions r JOIN inventory.items i ON i.workspace_id=r.workspace_id AND i.id=r.item_id AND i.company_code=r.company_code
+    JOIN inventory.locations loc ON loc.workspace_id=r.workspace_id AND loc.id=r.location_id AND loc.company_code=r.company_code
+    LEFT JOIN inventory.document_batch_lines bl ON bl.workspace_id=r.workspace_id AND bl.requisition_id=r.id
+    WHERE p_kind='requisitions' AND r.workspace_id=p_workspace_id
+
+    UNION ALL
+    SELECT m.item_id::text||':'||m.location_id::text||':'||m.unit_id::text,m.company_code,NULL::text,
+      jsonb_build_array(m.company_code,i.sku,i.name,loc.name,u.name,sum(m.delta)::text,
+        to_char(max(m.created_at) AT TIME ZONE 'Asia/Manila','YYYY-MM-DD HH24:MI:SS.US'))
+    FROM inventory.stock_movements m JOIN inventory.items i ON i.workspace_id=m.workspace_id AND i.id=m.item_id AND i.company_code=m.company_code
+    JOIN inventory.locations loc ON loc.workspace_id=m.workspace_id AND loc.id=m.location_id AND loc.company_code=m.company_code
+    JOIN inventory.units u ON u.workspace_id=m.workspace_id AND u.id=m.unit_id
+    WHERE p_kind='historical' AND m.workspace_id=p_workspace_id AND m.created_at<end_at
+    GROUP BY m.item_id,m.location_id,m.unit_id,m.company_code,i.sku,i.name,loc.name,u.name
+
+    UNION ALL
+    SELECT to_char(m.created_at AT TIME ZONE 'Asia/Manila','YYYY-MM')||':'||m.company_code,m.company_code,NULL::text,
+      jsonb_build_array(to_char(m.created_at AT TIME ZONE 'Asia/Manila','YYYY-MM'),m.company_code,
+        count(*) FILTER(WHERE m.kind='receive')::text,count(*) FILTER(WHERE m.kind='issue')::text,
+        count(*) FILTER(WHERE m.kind='adjust')::text)
+    FROM inventory.stock_movements m WHERE p_kind='activity' AND m.workspace_id=p_workspace_id AND m.created_at>=start_at AND m.created_at<end_at
+    GROUP BY to_char(m.created_at AT TIME ZONE 'Asia/Manila','YYYY-MM'),m.company_code
+
+    UNION ALL
+    SELECT c.id::text||':'||i.company_code,i.company_code,NULL::text,
+      jsonb_build_array(i.company_code,coalesce(parent.name||' / ','')||c.name,count(*)::text)
+    FROM inventory.items i JOIN inventory.categories c ON c.workspace_id=i.workspace_id AND c.id=i.category_id
+    LEFT JOIN inventory.categories parent ON parent.workspace_id=c.workspace_id AND parent.id=c.parent_id
+    WHERE p_kind='categories' AND i.workspace_id=p_workspace_id AND i.archived_at IS NULL
+    GROUP BY c.id,i.company_code,c.name,parent.name
+
+    UNION ALL
+    SELECT i.id::text,i.company_code,NULL::text,
+      jsonb_build_array(i.company_code,i.sku,i.name,u.name,i.minimum_quantity::text,
+        b.available::text,p.incoming::text,greatest(i.minimum_quantity-b.available-p.incoming,0)::text,
+        CASE WHEN b.available<i.minimum_quantity THEN 'Below minimum' ELSE 'At or above minimum' END)
+    FROM inventory.items i JOIN inventory.units u ON u.workspace_id=i.workspace_id AND u.id=i.unit_id
+    CROSS JOIN LATERAL (SELECT coalesce(sum(s.on_hand-s.reserved),0)::numeric AS available
+      FROM inventory.stock_balances s WHERE s.workspace_id=i.workspace_id AND s.company_code=i.company_code AND s.item_id=i.id) b
+    CROSS JOIN LATERAL (SELECT coalesce(sum(l.quantity-l.received),0)::numeric AS incoming
+      FROM inventory.purchase_lines l JOIN inventory.purchase_orders o ON o.workspace_id=l.workspace_id AND o.id=l.order_id
+      WHERE l.workspace_id=i.workspace_id AND l.company_code=i.company_code AND l.item_id=i.id AND o.status IN ('confirmed','partially_received')) p
+    WHERE p_kind='replenishment' AND i.workspace_id=p_workspace_id AND i.archived_at IS NULL
+  ), page AS (
+    SELECT key,company,counterparty,cells FROM report_rows
+    WHERE (p_company_code IS NULL OR company=p_company_code OR counterparty=p_company_code)
+      AND (p_after IS NULL OR key COLLATE "C">p_after COLLATE "C")
+    ORDER BY key COLLATE "C" LIMIT p_limit+1
+  )
+  SELECT coalesce(jsonb_agg(to_jsonb(page) ORDER BY key COLLATE "C"),'[]'::jsonb),count(*) INTO rows,n FROM page;
+  IF n>p_limit THEN cursor_key:=rows->(p_limit-1)->>'key';rows:=rows-p_limit; END IF;
+  RETURN jsonb_build_object('contract','inventory-report-v1','workspaceId',p_workspace_id,'actorId',a,
+    'kind',p_kind,'companyCode',p_company_code,'from',p_from,'through',p_through,'records',rows,'nextCursor',cursor_key);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.inventory_report_v1(uuid,text,text,date,date,text,integer) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.inventory_report_v1(uuid,text,text,date,date,text,integer) TO authenticated;
+COMMIT;
