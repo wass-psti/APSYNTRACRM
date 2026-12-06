@@ -114,6 +114,8 @@ jobs:
         run: |
           CHROMIUM_PATH="$(node --input-type=module -e 'import { chromium } from "playwright"; process.stdout.write(chromium.executablePath())')" npm run test:e2e
       - name: Verify TimeTracker React Overview componentization
+        env:
+          TT_OVERVIEW_TEST_PORT: "5190"
         run: node scripts/cp-crm-fe-mod-01d-browser.mjs
       - name: Verify TimeTracker application views, responsive layout and WCAG 2.2 AA
         run: npm run test:time-tracker:e2e
