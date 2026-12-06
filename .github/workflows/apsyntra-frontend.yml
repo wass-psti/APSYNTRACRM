@@ -242,16 +242,7 @@ jobs:
       - name: Verify shared CRM React adapter behavior
         run: npm run test:react-platform
       - name: Format-check the shared CRM React platform
-        shell: bash
-        run: |
-          files="tsconfig.json frontend/react/platform/contracts.ts frontend/react/platform/crm-runtime.ts frontend/react/host/mount-react-host.d.ts frontend/react/host/mount-crm-react-host.ts frontend/tests/react-platform-context.test.js docs/CP-CRM-FE-MOD-01B.md"
-          npx prettier --write $files
-          for file in $files; do
-            printf '\nBEGIN_PRETTIER_FILE:%s\n' "$file"
-            cat "$file"
-            printf '\nEND_PRETTIER_FILE:%s\n' "$file"
-          done
-          npx prettier --check $files
+        run: npx prettier --check tsconfig.json frontend/react/platform/contracts.ts frontend/react/platform/crm-runtime.ts frontend/react/host/mount-react-host.d.ts frontend/react/host/mount-crm-react-host.ts frontend/tests/react-platform-context.test.js docs/CP-CRM-FE-MOD-01B.md
       - name: Check main HTML entry point
         run: |
           test -f index.html
