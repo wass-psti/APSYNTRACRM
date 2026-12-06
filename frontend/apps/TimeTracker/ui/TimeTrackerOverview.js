@@ -679,7 +679,10 @@ function AttendanceRecords({ rows }) {
       { className: "table-scroll" },
       h(
         "table",
-        { className: "board-table" },
+        {
+          className: "board-table",
+          "aria-label": "Today’s attendance records",
+        },
         h(
           "thead",
           null,
