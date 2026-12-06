@@ -5,7 +5,7 @@ import {Card} from "@/components/ui/card";
 import {Select} from "@/components/ui/select";
 import {Field} from "@/components/native-inventory-editors";
 import {inventoryErrorMessage,normalizeMovementQuantity,referencePath,type Company,type CompanyFilter,type DocumentKind,
-  type Item,type NativeInventoryRepository,type ReferenceRecord,type RequisitionAction,type RequisitionRecord,type RequisitionInput,type TransferInput,type BatchRecord,type BatchInput,
+  type Item,type ItemLabel,type NativeInventoryRepository,type ReferenceRecord,type RequisitionAction,type RequisitionRecord,type RequisitionInput,type TransferInput,type BatchRecord,type BatchInput,
   type StockDetail,type StockMovement,type TransferAction,type TransferRecord} from "@/lib/native-inventory";
 
 type OperationPage="Stock Movements"|"Transfers"|"Requisitions";
@@ -16,12 +16,12 @@ type Props={repository:NativeInventoryRepository;page:OperationPage;company:Comp
   onOperation:(next:OperationState)=>void;onCommitted:()=>void};
 const field=(data:FormData,key:string)=>String(data.get(key)??"").trim();
 function positive(value:string){const normalized=normalizeMovementQuantity(value);if(normalized.startsWith("-"))throw Error("Enter a positive quantity.");return normalized;}
-function label(item:Item){return item.company_code+" · "+item.sku+" — "+item.name;}
+function label(item:ItemLabel){return item.company_code+" · "+item.sku+" — "+item.name;}
 function errorText(e:unknown){return e instanceof Error&&/^Enter /.test(e.message)?e.message:inventoryErrorMessage(e);}
 function definiteRejection(e:unknown){const x=e as {code?:string;status?:number}|null;
   return !!x&&(["22023","22P02","23503","23505","23514","22003","PT409","42501"].includes(x.code??"")||[400,401,403,409,422].includes(x.status??0));}
 function actionLabel(action:string){return action.charAt(0).toUpperCase()+action.slice(1);}
-function itemName(items:Item[],id:string){const item=items.find(i=>i.id===id);return item?label(item):id;}
+function itemName(items:ItemLabel[],id:string){const item=items.find(i=>i.id===id);return item?label(item):id;}
 function TransferFields({items,locations,company}:{items:Item[];locations:ReferenceRecord[];company:CompanyFilter}){
   const [source,setSource]=useState(""),[destination,setDestination]=useState("");
   const src=items.find(i=>i.id===source),dst=items.find(i=>i.id===destination);
@@ -85,7 +85,7 @@ function batchPayload(data:FormData,kind:DocumentKind):BatchInput{
     department:field(data,"department"),purpose:field(data,"purpose"),quantity:positive(field(data,prefix+"quantity"))};});
   return {lines};
 }
-export function MovementHistory({movements,items,locations}:{movements:StockMovement[];items:Item[];locations:ReferenceRecord[]}){
+export function MovementHistory({movements,items,locations}:{movements:StockMovement[];items:ItemLabel[];locations:ReferenceRecord[]}){
   return <div className="space-y-2">{movements.length===0?<p className="text-sm text-muted-foreground">No recorded movements.</p>:movements.map(m=><article key={m.id} className="rounded-lg border border-border p-3 text-sm">
     <div className="flex flex-wrap justify-between gap-2"><strong className="break-all">{itemName(items,m.item_id)}</strong><span className="font-semibold">{m.delta}</span></div>
     <p className="break-words">{referencePath(locations,m.location_id)} · {m.reason}</p><p className="text-xs text-muted-foreground">{m.before_quantity} → {m.after_quantity} · {new Date(m.created_at).toLocaleString()}</p>{m.reference&&<p className="break-all text-xs">Reference: {m.reference}</p>}
@@ -99,17 +99,18 @@ export function NativeInventoryOperations({repository,page,company,operation,onO
   const [multi,setMulti]=useState(false),[batches,setBatches]=useState<BatchRecord[]>([]),[batchCursor,setBatchCursor]=useState<string|null>(null);
   const generation=useRef(0),readingRef=useRef(false),writingRef=useRef(false);
   const kind:DocumentKind=page==="Transfers"?"transfer":"requisition";
-  const item=items.find(i=>i.id===selected);
-  const scopedItems=items.filter(i=>company==="ALL"||i.company_code===company);
+  const item=items.find(i=>i.id===selected&&!i.archived_at);
+  const activeItems=items.filter(i=>!i.archived_at);
+  const scopedItems=activeItems.filter(i=>company==="ALL"||i.company_code===company);
   const busy=operation.busy,blocked=busy||!!operation.pending;
   useEffect(()=>{
     let active=true;setLoading(true);setError("");setItems([]);setLocations([]);setSelected("");
     async function load(){
       let cursor:string|null=null;const all:Item[]=[];let refs:ReferenceRecord[]=[];
-      do{const s=await repository.snapshot("ALL",cursor,false);if(!active)return;
+      do{const s=await repository.snapshot("ALL",cursor,true);if(!active)return;
         all.push(...s.items);refs=s.locations;cursor=s.nextCursor;
       }while(cursor);
-      if(active){setItems(all);setLocations(refs);setSelected(all.find(i=>company==="ALL"||i.company_code===company)?.id??"");}
+      if(active){setItems(all);setLocations(refs);setSelected(all.find(i=>!i.archived_at&&(company==="ALL"||i.company_code===company))?.id??"");}
     }
     void load().catch(e=>{if(active)setError(errorText(e));}).finally(()=>{if(active)setLoading(false);});
     return()=>{active=false;};
@@ -170,7 +171,7 @@ export function NativeInventoryOperations({repository,page,company,operation,onO
         const input={company:item.company_code,itemId:item.id,locationId:field(data,"location_id"),kind,delta:kind==="issue"?"-"+raw:raw,reason:field(data,"reason"),reference:field(data,"reference")};
         void execute({label:"Stock movement",run:()=>repository.postMovement(command,input)});
       }else if(page==="Transfers"){
-        const src=items.find(i=>i.id===field(data,"source_item")),dst=items.find(i=>i.id===field(data,"destination_item"));
+        const src=activeItems.find(i=>i.id===field(data,"source_item")),dst=activeItems.find(i=>i.id===field(data,"destination_item"));
         if(!src||!dst||src.unit_id!==dst.unit_id)throw Error("Select compatible items.");
         const id=crypto.randomUUID(),record={source_company:src.company_code,source_item:src.id,source_location:field(data,"source_location"),
           destination_company:dst.company_code,destination_item:dst.id,destination_location:field(data,"destination_location"),quantity:positive(field(data,"quantity"))};
@@ -217,7 +218,7 @@ export function NativeInventoryOperations({repository,page,company,operation,onO
       <form onSubmit={submit} className="space-y-3">
         {page!=="Stock Movements"&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={multi} disabled={blocked||reading} onChange={e=>setMulti(e.target.checked)}/>Multi-item document</label>}
         <fieldset disabled={blocked||reading||!scopedItems.length} className="grid gap-3 sm:grid-cols-2">
-          {page!=="Stock Movements"&&multi?<MultiLineFields kind={kind} items={items} locations={locations} company={company}/>:<>{page==="Transfers"?<TransferFields items={items} locations={locations} company={company}/>:<>
+          {page!=="Stock Movements"&&multi?<MultiLineFields kind={kind} items={activeItems} locations={locations} company={company}/>:<>{page==="Transfers"?<TransferFields items={activeItems} locations={locations} company={company}/>:<>
             <Field label="Stock item"><Select aria-label="Stock item" value={selected} onChange={e=>setSelected(e.target.value)} required name="item_id"><option value="">Select item</option>{scopedItems.map(i=><option key={i.id} value={i.id}>{label(i)}</option>)}</Select></Field>
             <Field label="Stock location"><Select aria-label="Stock location" key={selected} required name="location_id"><option value="">Select location</option>{locations.filter(l=>l.company_code===item?.company_code).map(l=><option key={l.id} value={l.id}>{referencePath(locations,l.id)}</option>)}</Select></Field>
           </>}

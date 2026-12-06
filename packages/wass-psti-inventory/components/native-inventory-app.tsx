@@ -6,7 +6,8 @@ import {Select} from "@/components/ui/select";
 import {DataTable} from "@/components/ui/table";
 import {Card} from "@/components/ui/card";
 import {csvCell} from "@/lib/inventory";
-import {inventoryErrorMessage,referencePath,type CompanyFilter,type Item,type ReferenceKind,type ReferenceRecord,type Snapshot,type NativeInventoryRepository,type InventoryMetrics,type StockOverview} from "@/lib/native-inventory";
+import {inventoryErrorMessage,referencePath,type CompanyFilter,type Item,type ReferenceKind,type ReferenceRecord,type Snapshot,type NativeInventoryRepository,type InventoryMetrics,type StockOverview,type ItemLabel,type PurchaseMetrics} from "@/lib/native-inventory";
+import {NativePurchasing} from "@/components/native-purchasing";
 import {NativeInventoryOperations,MovementHistory,type OperationState} from "@/components/native-inventory-operations";
 import {ItemEditor,ReferenceEditor,referenceLabels} from "@/components/native-inventory-editors";
 type Page="Dashboard"|"Inventory"|"Locations"|"Reference directories"|"Stock Movements"|"Transfers"|"Requisitions"|"Purchasing"|"Reports";
@@ -44,6 +45,20 @@ export function NativeInventoryApp({repository,hostTheme}:{repository:NativeInve
     });
     return()=>{active=false;};
   },[repository,company,snapshot,metricRevision]);
+  const [purchaseMetrics,setPurchaseMetrics]=useState<PurchaseMetrics|null>(null);
+  useEffect(()=>{
+    let active=true;setPurchaseMetrics(null);
+    if(metrics&&page==="Dashboard")void repository.purchaseMetrics(company).then(result=>{if(active)setPurchaseMetrics(result);}).catch(()=>{});
+    return()=>{active=false;};
+  },[repository,company,metrics,page,metricRevision]);
+  const [historyLabels,setHistoryLabels]=useState<ItemLabel[]>([]);
+  useEffect(()=>{
+    let active=true;setHistoryLabels([]);
+    if(!metrics||!snapshot||page!=="Dashboard")return;
+    const ids=[...new Set(metrics.recent.map(m=>m.item_id))].filter(id=>!snapshot.items.some(i=>i.id===id));
+    if(ids.length)void repository.itemLabels(ids).then(rows=>{if(active)setHistoryLabels(rows);}).catch(()=>{});
+    return()=>{active=false;};
+  },[repository,metrics,snapshot,page]);
   const [overview,setOverview]=useState<StockOverview[]>([]),[overviewError,setOverviewError]=useState("");
   useEffect(()=>{
     let active=true;setOverview([]);setOverviewError("");
@@ -116,9 +131,10 @@ export function NativeInventoryApp({repository,hostTheme}:{repository:NativeInve
           {notice&&<p role="status" className="text-sm">{notice}</p>}
           {snapshot&&page==="Dashboard"&&<>
             <div className="inventory-kpis grid grid-cols-2 gap-3 xl:grid-cols-4">{[["Company SKUs",metrics?.activeItems??snapshot.activeItemCount],["In stock",metrics?.inStock??"Not yet available"],["Low / out of stock",metrics?metrics.lowStock+metrics.outOfStock:"Not yet available"],["Open transfers",metrics?.openTransfers??"Not yet available"]].map(([label,count])=><Card key={label}><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-xl font-bold tracking-tight sm:text-3xl">{count}</p></Card>)}</div>
-            <div className="grid gap-5 xl:grid-cols-[1.2fr_1fr]"><Card><h2 className="text-lg font-semibold">Inventory value by company</h2><p className="mt-3 text-sm text-muted-foreground">Not yet available until stock transactions and valuation are implemented.</p></Card><Card><h2 className="text-lg font-semibold">Reorder alerts</h2><p className="mt-3 text-sm text-muted-foreground">{metrics?metrics.outOfStock+" out of stock · "+metrics.lowStock+" low stock · "+metrics.reservedItems+" reserved SKUs":"Not yet available until quantity balances are implemented."}</p></Card></div>
+            <div className="grid gap-5 xl:grid-cols-[1.2fr_1fr]"><Card><h2 className="text-lg font-semibold">Inventory value by company</h2><p className="mt-3 text-sm text-muted-foreground">Financial valuation is not yet implemented. Physical stock quantities are tracked by the native transaction engine.</p></Card><Card><h2 className="text-lg font-semibold">Reorder alerts</h2><p className="mt-3 text-sm text-muted-foreground">{metrics?metrics.outOfStock+" out of stock · "+metrics.lowStock+" low stock · "+metrics.reservedItems+" reserved SKUs":"Not yet available until quantity balances are implemented."}</p></Card></div>
+            <Card><h2 className="text-lg font-semibold">Purchasing and incoming stock</h2>{purchaseMetrics?<div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">{[["Open orders",purchaseMetrics.openOrders],["Awaiting confirmation",purchaseMetrics.awaitingConfirmation],["Incoming SKUs",purchaseMetrics.incomingItems],["Overdue orders",purchaseMetrics.overdueOrders]].map(([label,count])=><div key={label}><p className="text-muted-foreground">{label}</p><p className="font-semibold text-lg">{count}</p></div>)}</div>:<p className="text-sm text-muted-foreground">Native purchasing metrics are not yet available.</p>}<Button variant="outline" className="mt-3" onClick={()=>setPage("Purchasing")}>Manage purchasing</Button></Card>
             <Card><h2 className="text-lg font-semibold">Reference directories</h2><p className="mt-3 text-sm">{snapshot.categories.length} categories · {snapshot.units.length} units · {snapshot.suppliers.length} suppliers · {snapshot.locations.length} locations</p><Button className="mt-3" variant="outline" onClick={()=>setPage("Reference directories")}>Manage references</Button></Card>
-            <Card><h2 className="text-lg font-semibold">Recent stock movements</h2>{metrics?<MovementHistory movements={metrics.recent} items={snapshot.items} locations={snapshot.locations}/>:<p className="mt-3 text-sm text-muted-foreground">Not yet available.</p>}</Card>
+            <Card><h2 className="text-lg font-semibold">Recent stock movements</h2>{metrics?<MovementHistory movements={metrics.recent} items={[...snapshot.items,...historyLabels]} locations={snapshot.locations}/>:<p className="mt-3 text-sm text-muted-foreground">Not yet available.</p>}</Card>
           </>}
           {snapshot&&page==="Inventory"&&<Card className="space-y-4">
             {overviewError&&<p role="alert" className="text-sm">{overviewError}</p>}
@@ -132,7 +148,8 @@ export function NativeInventoryApp({repository,hostTheme}:{repository:NativeInve
           {snapshot&&page==="Locations"&&directory("location",snapshot.locations)}
           {snapshot&&page==="Reference directories"&&<div className="space-y-5">{directory("category",snapshot.categories)}{directory("unit",snapshot.units)}{directory("supplier",snapshot.suppliers)}</div>}
           {snapshot&&metrics&&transactionPage&&<NativeInventoryOperations key={page+":"+company} repository={repository} page={page} company={company} operation={operation} onOperation={setOperation} onCommitted={refreshMetrics}/>}
-          {((transactionPage&&!metrics)||page==="Purchasing"||page==="Reports")&&<Card><h2 className="text-lg font-semibold">{page} — not yet available</h2><p className="mt-3 text-sm text-muted-foreground">This feature requires the native {page==="Purchasing"||page==="Reports"?"procurement and reporting":"Inventory transaction"} engine. No synthetic operational records or actions are used.</p></Card>}
+          {snapshot&&metrics&&page==="Purchasing"&&<NativePurchasing key={company} repository={repository} company={company} operation={operation} onOperation={setOperation} onCommitted={refreshMetrics}/>}
+          {((transactionPage&&!metrics)||(page==="Purchasing"&&!metrics)||page==="Reports")&&<Card><h2 className="text-lg font-semibold">{page} — not yet available</h2><p className="mt-3 text-sm text-muted-foreground">This feature requires the native {page==="Purchasing"||page==="Reports"?"procurement and reporting":"Inventory transaction"} engine. No synthetic operational records or actions are used.</p></Card>}
           {snapshot&&selected&&!editor&&<Dialog title={selected.name} variant="sheet" onClose={closeEditor}>
             <div className="space-y-3 text-sm"><p>{selected.company_code} · {selected.sku}</p><p>{selected.description}</p><p>Category: {referencePath(snapshot.categories,selected.category_id)}</p><p>Location: {referencePath(snapshot.locations,selected.default_location_id)}</p><p>Supplier: {nameOf(snapshot.suppliers,selected.supplier_id)}</p><p>Unit cost: {selected.unit_cost===null?"Not assigned":currency.format(selected.unit_cost)}</p><p>Selling price: {selected.selling_price===null?"Not assigned":currency.format(selected.selling_price)}</p>{selected.identifiers.map(i=><p key={i.kind} className="break-all">{i.kind}: {i.value}</p>)}<Status item={selected}/></div>
             {!selected.archived_at&&<div className="mt-4 flex flex-wrap gap-2"><Button disabled={busy} onClick={()=>openEditor({kind:"item",record:selected})}>Edit item</Button><Button variant="outline" disabled={busy} onClick={()=>setConfirmArchive(true)}>Archive item</Button></div>}
