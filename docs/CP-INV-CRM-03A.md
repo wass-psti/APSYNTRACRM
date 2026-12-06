@@ -24,3 +24,6 @@ Run 47633084046 failed with SQLSTATE 42P01, missing FROM-clause entry for invent
 
 ## Transaction-driven metrics and shared API routing
 Corrected lifecycle and frontend runs 47633354572 and 47633354584 passed at 4e499e1. Add separate signed metrics RPC with active/in-stock/out-of-stock/low-stock/reserved SKU counts, open documents, and recent movements. Never aggregate incompatible units or infer valuation. Register new reads and mutations in existing DomainApi classification; preserve existing request semantics. Exact disposable replay required. No production activation.
+
+## Native operational UI
+Add stock movement forms and per-location balances/history, single-item transfer and requisition forms/lifecycle controls, paginated registers, native dashboard metrics and capability detection. No synthetic fallback. Uncertain writes retain the original command in the mounted signed app; navigation/filter/refresh are disabled while unresolved. Browser transport fixture still needs extension and full verification; multi-item expansion remains pending.

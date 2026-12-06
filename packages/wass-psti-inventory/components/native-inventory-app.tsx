@@ -6,7 +6,8 @@ import {Select} from "@/components/ui/select";
 import {DataTable} from "@/components/ui/table";
 import {Card} from "@/components/ui/card";
 import {csvCell} from "@/lib/inventory";
-import {inventoryErrorMessage,referencePath,type CompanyFilter,type Item,type ReferenceKind,type ReferenceRecord,type Snapshot,type NativeInventoryRepository} from "@/lib/native-inventory";
+import {inventoryErrorMessage,referencePath,type CompanyFilter,type Item,type ReferenceKind,type ReferenceRecord,type Snapshot,type NativeInventoryRepository,type InventoryMetrics} from "@/lib/native-inventory";
+import {NativeInventoryOperations,MovementHistory,type OperationState} from "@/components/native-inventory-operations";
 import {ItemEditor,ReferenceEditor,referenceLabels} from "@/components/native-inventory-editors";
 type Page="Dashboard"|"Inventory"|"Locations"|"Reference directories"|"Stock Movements"|"Transfers"|"Requisitions"|"Purchasing"|"Reports";
 const pages:Page[]=["Dashboard","Inventory","Locations","Reference directories","Stock Movements","Transfers","Requisitions","Purchasing","Reports"];
@@ -30,6 +31,20 @@ export function NativeInventoryApp({repository,hostTheme}:{repository:NativeInve
   const [editor,setEditor]=useState<Editor|null>(null),[selected,setSelected]=useState<Item|null>(null),[confirmArchive,setConfirmArchive]=useState(false);
   const [busy,setBusy]=useState(false),[writeError,setWriteError]=useState("");
   const generation=useRef(0),writing=useRef(false);
+  const [metrics,setMetrics]=useState<InventoryMetrics|null>(null),[metricsError,setMetricsError]=useState("");
+  const [metricRevision,setMetricRevision]=useState(0),[operation,setOperation]=useState<OperationState>({pending:null,busy:false});
+  const transactionPage=page==="Stock Movements"||page==="Transfers"||page==="Requisitions";
+  const locked=busy||operation.busy||!!operation.pending;
+  useEffect(()=>{
+    let active=true;setMetricsError("");
+    if(!snapshot){setMetrics(null);return;}
+    void repository.metrics(company).then(result=>{if(active)setMetrics(result);}).catch(e=>{
+      if(!active)return;setMetrics(null);const code=(e as {code?:string;status?:number}|null);
+      if(code?.code!=="PGRST202"&&code?.status!==404)setMetricsError(inventoryErrorMessage(e));
+    });
+    return()=>{active=false;};
+  },[repository,company,snapshot,metricRevision]);
+  function refreshMetrics(){setMetricRevision(v=>v+1);}
   async function load(more=false) {
     const request=++generation.current;
     setLoading(true);setError("");
@@ -71,25 +86,26 @@ export function NativeInventoryApp({repository,hostTheme}:{repository:NativeInve
     <div className="inventory-layout mx-auto flex min-h-screen max-w-[1920px] flex-col md:flex-row">
       <aside className="inventory-sidebar border-b border-border bg-card p-4 md:w-64 md:shrink-0 md:border-r md:border-b-0 md:p-6">
         <div className="mb-5 flex items-center gap-3 md:mb-10"><div className="grid size-10 place-items-center rounded-xl bg-primary font-bold text-primary-foreground">W</div><div><p className="font-bold tracking-tight">WASS/PSTI</p><p className="text-xs tracking-[0.15em] text-muted-foreground">INVENTORY</p></div></div>
-        <nav aria-label="Inventory navigation" className="flex flex-wrap gap-2 md:flex-col">{pages.map(name=><Button key={name} disabled={busy} variant="ghost" aria-current={page===name?"page":undefined} className="justify-start inventory-nav" onClick={()=>{setPage(name);closeEditor();}}><NavIcon page={name}/>{name}</Button>)}</nav>
+        <nav aria-label="Inventory navigation" className="flex flex-wrap gap-2 md:flex-col">{pages.map(name=><Button key={name} disabled={locked} variant="ghost" aria-current={page===name?"page":undefined} className="justify-start inventory-nav" onClick={()=>{setPage(name);closeEditor();}}><NavIcon page={name}/>{name}</Button>)}</nav>
         <div className="mt-8 hidden border-t border-border pt-4 text-xs leading-6 text-muted-foreground md:block">Native workspace<br/>Persistent master data</div>
       </aside>
       <main className="min-w-0 flex-1">
         <header className="inventory-header flex flex-wrap items-center gap-3 border-b border-border bg-card px-4 py-5 md:px-8">
           <div className="mr-auto"><p className="text-xs font-medium text-muted-foreground">Work Management / Inventory</p><h1 className="text-2xl font-bold tracking-tight">{page}</h1></div>
-          <label className="text-sm"><span className="sr-only">Company</span><Select value={company} disabled={busy||loading} onChange={e=>{generation.current++;setSnapshot(null);setLoading(true);setCompany(e.target.value as CompanyFilter);closeEditor();setNotice("");}}><option value="ALL">WASS + PSTI</option>{(snapshot?.companies??[]).map(c=><option key={c.id} value={c.code}>{c.code} — {c.name}</option>)}</Select></label>
-          <Button variant="outline" disabled={busy||loading} onClick={()=>{closeEditor();setNotice("");void load();}}>Refresh</Button>
+          <label className="text-sm"><span className="sr-only">Company</span><Select value={company} disabled={locked||loading} onChange={e=>{generation.current++;setSnapshot(null);setLoading(true);setCompany(e.target.value as CompanyFilter);closeEditor();setNotice("");}}><option value="ALL">WASS + PSTI</option>{(snapshot?.companies??[]).map(c=><option key={c.id} value={c.code}>{c.code} — {c.name}</option>)}</Select></label>
+          <Button variant="outline" disabled={locked||loading} onClick={()=>{closeEditor();setNotice("");void load();}}>Refresh</Button>
         </header>
         <div className="inventory-content space-y-6 p-4 md:p-8">
-          <div role="note" className="rounded-xl border border-border bg-muted px-4 py-3 text-sm"><strong>Native Inventory · persistent master data.</strong> Stock transactions and quantity-based metrics are not yet available.</div>
+          <div role="note" className="rounded-xl border border-border bg-muted px-4 py-3 text-sm"><strong>Native Inventory · persistent master data.</strong> {metrics?"Native stock transactions are available.":"Stock transactions and quantity-based metrics are not yet available."}</div>
+          {metricsError&&<p role="alert" className="text-sm">{metricsError}</p>}
           {loading&&<p role="status" className="text-sm">Loading Inventory records…</p>}
           {error&&<div role="alert" className="rounded-lg border border-border p-3 text-sm"><p>{error}</p><Button className="mt-2" variant="outline" disabled={loading||busy} onClick={()=>void load()}>Retry read</Button></div>}
           {notice&&<p role="status" className="text-sm">{notice}</p>}
           {snapshot&&page==="Dashboard"&&<>
-            <div className="inventory-kpis grid grid-cols-2 gap-3 xl:grid-cols-4">{[["Company SKUs",snapshot.activeItemCount],["Stock value","Not yet available"],["Low / out of stock","Not yet available"],["Pending purchase orders","Not yet available"]].map(([label,count])=><Card key={label}><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-xl font-bold tracking-tight sm:text-3xl">{count}</p></Card>)}</div>
-            <div className="grid gap-5 xl:grid-cols-[1.2fr_1fr]"><Card><h2 className="text-lg font-semibold">Inventory value by company</h2><p className="mt-3 text-sm text-muted-foreground">Not yet available until stock transactions and valuation are implemented.</p></Card><Card><h2 className="text-lg font-semibold">Reorder alerts</h2><p className="mt-3 text-sm text-muted-foreground">Not yet available until quantity balances are implemented.</p></Card></div>
+            <div className="inventory-kpis grid grid-cols-2 gap-3 xl:grid-cols-4">{[["Company SKUs",metrics?.activeItems??snapshot.activeItemCount],["In stock",metrics?.inStock??"Not yet available"],["Low / out of stock",metrics?metrics.lowStock+metrics.outOfStock:"Not yet available"],["Open transfers",metrics?.openTransfers??"Not yet available"]].map(([label,count])=><Card key={label}><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-xl font-bold tracking-tight sm:text-3xl">{count}</p></Card>)}</div>
+            <div className="grid gap-5 xl:grid-cols-[1.2fr_1fr]"><Card><h2 className="text-lg font-semibold">Inventory value by company</h2><p className="mt-3 text-sm text-muted-foreground">Not yet available until stock transactions and valuation are implemented.</p></Card><Card><h2 className="text-lg font-semibold">Reorder alerts</h2><p className="mt-3 text-sm text-muted-foreground">{metrics?metrics.outOfStock+" out of stock · "+metrics.lowStock+" low stock · "+metrics.reservedItems+" reserved SKUs":"Not yet available until quantity balances are implemented."}</p></Card></div>
             <Card><h2 className="text-lg font-semibold">Reference directories</h2><p className="mt-3 text-sm">{snapshot.categories.length} categories · {snapshot.units.length} units · {snapshot.suppliers.length} suppliers · {snapshot.locations.length} locations</p><Button className="mt-3" variant="outline" onClick={()=>setPage("Reference directories")}>Manage references</Button></Card>
-            <Card><h2 className="text-lg font-semibold">Recent stock movements</h2><p className="mt-3 text-sm text-muted-foreground">Not yet available.</p></Card>
+            <Card><h2 className="text-lg font-semibold">Recent stock movements</h2>{metrics?<MovementHistory movements={metrics.recent} items={snapshot.items} locations={snapshot.locations}/>:<p className="mt-3 text-sm text-muted-foreground">Not yet available.</p>}</Card>
           </>}
           {snapshot&&page==="Inventory"&&<Card className="space-y-4">
             <div className="flex flex-wrap items-center gap-3"><label className="min-w-48 flex-1"><span className="sr-only">Search loaded items</span><input className="control" placeholder="Search loaded SKU, name, category or identifier" value={search} onChange={e=>{setSearch(e.target.value);setSelected(null);}}/></label><Button variant="outline" disabled={busy||loading} onClick={()=>exportItems(rows,snapshot)}>Export loaded CSV</Button><Button disabled={busy||loading} onClick={()=>openEditor({kind:"item"})}>New item</Button></div>
@@ -101,7 +117,8 @@ export function NativeInventoryApp({repository,hostTheme}:{repository:NativeInve
           </Card>}
           {snapshot&&page==="Locations"&&directory("location",snapshot.locations)}
           {snapshot&&page==="Reference directories"&&<div className="space-y-5">{directory("category",snapshot.categories)}{directory("unit",snapshot.units)}{directory("supplier",snapshot.suppliers)}</div>}
-          {["Stock Movements","Transfers","Requisitions","Purchasing","Reports"].includes(page)&&<Card><h2 className="text-lg font-semibold">{page} — not yet available</h2><p className="mt-3 text-sm text-muted-foreground">This feature requires the native {page==="Purchasing"||page==="Reports"?"procurement and reporting":"Inventory transaction"} engine. No synthetic operational records or actions are used.</p></Card>}
+          {snapshot&&metrics&&transactionPage&&<NativeInventoryOperations key={page+":"+company} repository={repository} page={page} company={company} operation={operation} onOperation={setOperation} onCommitted={refreshMetrics}/>}
+          {((transactionPage&&!metrics)||page==="Purchasing"||page==="Reports")&&<Card><h2 className="text-lg font-semibold">{page} — not yet available</h2><p className="mt-3 text-sm text-muted-foreground">This feature requires the native {page==="Purchasing"||page==="Reports"?"procurement and reporting":"Inventory transaction"} engine. No synthetic operational records or actions are used.</p></Card>}
           {snapshot&&selected&&!editor&&<Dialog title={selected.name} variant="sheet" onClose={closeEditor}>
             <div className="space-y-3 text-sm"><p>{selected.company_code} · {selected.sku}</p><p>{selected.description}</p><p>Category: {referencePath(snapshot.categories,selected.category_id)}</p><p>Location: {referencePath(snapshot.locations,selected.default_location_id)}</p><p>Supplier: {nameOf(snapshot.suppliers,selected.supplier_id)}</p><p>Unit cost: {selected.unit_cost===null?"Not assigned":currency.format(selected.unit_cost)}</p><p>Selling price: {selected.selling_price===null?"Not assigned":currency.format(selected.selling_price)}</p>{selected.identifiers.map(i=><p key={i.kind} className="break-all">{i.kind}: {i.value}</p>)}<Status item={selected}/></div>
             {!selected.archived_at&&<div className="mt-4 flex flex-wrap gap-2"><Button disabled={busy} onClick={()=>openEditor({kind:"item",record:selected})}>Edit item</Button><Button variant="outline" disabled={busy} onClick={()=>setConfirmArchive(true)}>Archive item</Button></div>}
