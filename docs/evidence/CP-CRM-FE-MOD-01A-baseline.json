@@ -55,7 +55,7 @@
       "commit": "eb1c42e7998abd4b2c77fe3f60e418fa00edc14c",
       "failedJob": "fueltrans",
       "failedStep": "Real signed disposable FuelTrans benchmark",
-      "failureRootCause": "Not established from the accessible run summary; pending attribution"
+      "failureRootCause": "The signed FuelTrans benchmark expected six dashboard count requests but observed seven: six KPI count reads plus one active queue-badge count read. Both share the select=id&limit=1 shape and the observer classifies both as ticket-count. This is a benchmark accounting/expectation mismatch; the failed run produced no valid dashboard performance percentile."
     }
   },
   "performanceEvidence": {
@@ -67,7 +67,18 @@
     "longTaskCount": 1,
     "maximumObservedLongTaskMs": 118,
     "statisticalP95": false,
-    "fullPlatformSignedPerformanceCertification": "pending"
+    "fullPlatformSignedPerformanceCertification": "pending",
+    "fueltransDashboardCountAttribution": {
+      "expectedKpiCountRequests": 6,
+      "observedCountRequests": 7,
+      "components": [
+        "six KPI count reads from stats()",
+        "one active queue-badge count read from refreshQueueBadge()"
+      ],
+      "observerCollision": "Both queries use select=id&limit=1 and are classified as ticket-count",
+      "percentileCaptured": false,
+      "followUp": "Distinguish KPI and sidebar badge reads in CP-CRM-PERF-01B before the next signed P50/P95 run"
+    }
   },
   "implementation": {
     "newSharedHost": "frontend/react/host/mount-react-host.js",
