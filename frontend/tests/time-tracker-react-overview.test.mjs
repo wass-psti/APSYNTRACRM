@@ -96,6 +96,11 @@ test("React Overview source exposes the complete component and existing interact
     "tt-overview-status",
     "tt-overview-sort",
     "tt-overview-filterable",
+    "data-tt-search",
+    "data-tt-location",
+    "data-tt-department",
+    "data-tt-status",
+    "data-tt-late",
     "tt-refresh",
     "tt-overview-export",
   ]) {
