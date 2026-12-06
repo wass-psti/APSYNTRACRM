@@ -159,6 +159,7 @@ test("the CRM route receives a React mount point, not a second application shell
   assert.match(app, /TIMETRACKER_REACT_HOST_MARKUP/);
   assert.match(app, /syncTimeTrackerReact/);
   assert.match(TIMETRACKER_REACT_HOST_MARKUP, /id="timetracker-react-host"/);
+  assert.match(TIMETRACKER_REACT_HOST_MARKUP, /Loading TimeTracker/);
 });
 
 test("the React bridge introduces no database migrations or alternate clients", () => {
