@@ -15,7 +15,7 @@ This is a progressive migration boundary. Existing TimeTracker screen markup rem
 - Reuse the existing `AuthClient` and `DomainApi` instances supplied by `frontend/app.js`.
 - Build the React runtime through `createCrmRuntime` and `CrmRuntimeProvider`.
 - Keep the existing TimeTracker controller and `renderTimeTrackerNative` output authoritative.
-- Render the existing generated view inside a React-owned host surface. Existing delegated CRM events continue to receive clicks, form submissions, changes, and keyboard interactions.
+- Render the existing generated view inside a React-owned host surface. Use a synchronous React commit so existing shell queries, focus restoration, and sidebar navigation remain deterministic. Existing delegated CRM events continue to receive clicks, form submissions, changes, and keyboard interactions.
 - Dispose the React root on route, identity, or workspace lifecycle changes; update the existing root for same-container refreshes.
 - Bundle React and ReactDOM into a self-contained Vite library output and package its JavaScript and CSS with the Cloudflare runtime.
 - Do not create another Supabase client, session, API transport, database migration, role, membership, or permission rule.
