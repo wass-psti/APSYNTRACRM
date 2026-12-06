@@ -1647,7 +1647,9 @@ function shell(body){
  const existingLeave=existing?.querySelector('#tt-lrm-host');
  const leaveRole=state.ttAttendance?.access?.moduleRole||'';
  const preserveLeave=!!existingLeave&&reusable&&shellRoute===route&&
-  body.includes('id="tt-lrm-host"')&&state.view==='board'&&state.tab==='attendance'&&state.ttView==='leave'&&
+  (body.includes('id="tt-lrm-host"')||
+   (body===TIMETRACKER_REACT_HOST_MARKUP&&timeTrackerReactMarkup.includes('id="tt-lrm-host"')))&&
+  state.view==='board'&&state.tab==='attendance'&&state.ttView==='leave'&&
   auth.isSignedIn===true&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
   state.ttAttendance?.status==='VERIFIED_READ'&&!isSharedOjtActor()&&existingLeave.dataset.lrmScopeRole===leaveRole;
  // A sidebar replacement must not discard the relocated TimeTracker tab list.
@@ -1718,14 +1720,16 @@ function shell(body){
   if(anchor)anchor.before(switchButton);else ojtTopActions.append(switchButton);
  }
  const timeTrackerReactContainer=root.querySelector('#timetracker-react-host');
+ const timeTrackerReactHtml=preserveLeave&&timeTrackerReactAppliedMarkup!==null?
+  timeTrackerReactAppliedMarkup:timeTrackerReactMarkup;
  const timeTrackerReactFresh=!preserveTimeTrackerReact||
-  timeTrackerReactAppliedMarkup!==timeTrackerReactMarkup;
+  timeTrackerReactAppliedMarkup!==timeTrackerReactHtml;
  if(shellElement&&!timeTrackerReactContainer)
   syncTimeTrackerSidebar(shellElement,{enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',fresh:!preserveLeave});
  void syncTimeTrackerReact({
   container:timeTrackerReactContainer,
   auth,api:db,userId:state.context?.user_id,workspaceId:state.context?.workspace_id,
-  html:timeTrackerReactMarkup
+  html:timeTrackerReactHtml
  }).then(()=>{
   if(timeTrackerReactContainer?.isConnected&&shellElement?.isConnected&&
      state.view==='board'&&state.tab==='attendance'&&
@@ -1735,7 +1739,7 @@ function shell(body){
     enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',
     fresh:timeTrackerReactFresh
    });
-   timeTrackerReactAppliedMarkup=timeTrackerReactMarkup;
+   timeTrackerReactAppliedMarkup=timeTrackerReactHtml;
   }else if(!timeTrackerReactContainer){
    timeTrackerReactAppliedMarkup=null;
   }
