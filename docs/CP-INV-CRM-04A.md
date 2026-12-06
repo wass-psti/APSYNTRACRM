@@ -14,3 +14,6 @@ Four private tables (headers, lines, receipts, receipt lines); existing signed w
 
 ## Native adapter and presentation corrections
 Add signed purchase list and command adapter, exact decimal/version/scope validation; new read and mutation RPC classifications. Add bounded historical item label read (including archived items), dashboard label resolution and archived document label lookup while keeping creation choices active-only. Distinguish exact insufficient-stock errors from stale version conflicts; correct valuation placeholder. These changes require runtime/browser certification. A source-linked draft edit preserves the stored source ID if omitted, rather than exposing private external identities through Inventory. No UI purchase form yet.
+
+## First purchasing interface
+Add signed purchase register, multi-line draft create/edit, submit/confirm/cancel, partial/full multi-line receipt forms, exact quantity/price fields and retry of original command after uncertain delivery. Optional supplier PO UUID uses existing validation; a signed source picker and full reference integration remain pending. UI does not synthesize records on missing backend. Receipt history details, purchase KPI metrics and browser acceptance are outstanding.
