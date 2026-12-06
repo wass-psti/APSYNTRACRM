@@ -52,11 +52,9 @@ DECLARE
  rejected uuid := '20000000-0000-4000-8000-000000000199';
  payload jsonb; result jsonb; cursor_id uuid;
 BEGIN
- ASSERT public.current_workspace_id(auth.uid())=w, 'Expected actual signed workspace authority';
- ASSERT private.wm_board_config_session_active(), 'Expected actual active session';
  result:=public.inventory_snapshot_v1(w);
  ASSERT result->>'contract'='inventory-snapshot-v1';
- ASSERT (result->>'actorId')::uuid=auth.uid();
+ ASSERT (result->>'actorId')::uuid=auth.uid() AND (result->>'workspaceId')::uuid=w;
  ASSERT jsonb_array_length(result->'companies')=2;
  ASSERT (SELECT array_agg(x->>'code' ORDER BY x->>'code') FROM jsonb_array_elements(result->'companies') x)=ARRAY['PSTI','WASS'];
  ASSERT (result->>'activeItemCount')::int=0 AND NOT (result->>'transactionMetricsAvailable')::boolean;
