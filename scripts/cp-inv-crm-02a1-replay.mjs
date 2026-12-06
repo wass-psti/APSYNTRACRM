@@ -1,0 +1,156 @@
+// CP-INV-CRM-02A.1: certify the candidate against the exact applied baseline.
+// Only GitHub-hosted, isolated Docker; never link to a remote Supabase project.
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const root = process.cwd();
+const project = 'cp-tt-crm-02a8-replay';
+const container = 'supabase_db_' + project;
+const candidate = resolve('supabase/migration-candidates/inventory-foundation.sql');
+const evidence = resolve('artifacts/cp-inv-crm-02a1-certification.json');
+const baselineDigest = '4db9c9898cde9a85cc761293409f6ae31f2a09223a1513fa08a890df82370c43';
+const cli = ['--yes','supabase@2.121.0'];
+const ledgerQuery = "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version ~ '^[0-9]{14}$'";
+const psqlArgs = ['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-Atq'];
+const report = {checkpoint:'CP-INV-CRM-02A.1', status:'FAIL', revision:process.env.GITHUB_SHA || null, steps:[]};
+
+function run(cmd, args, {input, env=process.env, capture=false}={}) {
+  const result=spawnSync(cmd,args,{cwd:root,env,input,encoding:'utf8',maxBuffer:64*1024*1024,stdio:capture?['pipe','pipe','pipe']:'inherit'});
+  if(result.error) throw result.error;
+  if(result.status!==0) throw new Error(cmd+' exited '+result.status+'\n'+(result.stderr||''));
+  return capture ? result.stdout.trim() : undefined;
+}
+function sql(query) { return run('docker',psqlArgs,{input:query,capture:true}); }
+function sha(bytes) { return createHash('sha256').update(bytes).digest('hex'); }
+function identityMap(records) {
+  const map=new Map();
+  for(const row of records) {
+    const key=JSON.stringify([row.category,row.schema,row.object_name]);
+    assert(!map.has(key),'Duplicate catalog identity: '+key);
+    map.set(key,row);
+  }
+  return map;
+}
+function signedClaims(session) {
+  return JSON.stringify({sub:'20000000-0000-4000-8000-000000000001',role:'authenticated',session_id:'20000000-0000-4000-8000-0000000000'+session});
+}
+function signedTransaction(session, statement) {
+  return "BEGIN;\nSET LOCAL ROLE authenticated;\nSELECT set_config('request.jwt.claims','"+signedClaims(session)+"',true);\n"+statement+"\nCOMMIT;\n";
+}
+function race(session,name) {
+  const record = {company_code:'WASS',sku:'QA-002',name,category_id:'20000000-0000-4000-8000-000000000022',unit_id:'20000000-0000-4000-8000-000000000023',supplier_id:'20000000-0000-4000-8000-000000000024',default_location_id:'20000000-0000-4000-8000-000000000034',minimum_quantity:2.5,unit_cost:17.25,selling_price:21.5};
+  const query=signedTransaction(session,"SELECT public.inventory_save_item_v1('00000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000102',1,'"+JSON.stringify(record)+"'::jsonb);\nSELECT pg_sleep(2);");
+  return new Promise((resolve,reject)=>{
+    const proc=spawn('docker',psqlArgs,{stdio:['pipe','pipe','pipe']});
+    let stderr='';
+    proc.stdout.resume();
+    proc.stderr.on('data',data=>{stderr+=data;});
+    proc.on('error',reject);
+    proc.stdin.on('error',reject);
+    proc.on('close',code=>resolve({code,stale:stderr.includes('PT409'),diagnostic:code!==0?stderr.slice(0,3000):undefined}));
+    proc.stdin.end(query);
+  });
+}
+
+// The workflow runs on a fresh GitHub-hosted runner, not a developer device.
+// Refuse to reuse or clean up any existing replay stack.
+assert.equal(process.env.GITHUB_ACTIONS,'true','This certification must run in GitHub Actions');
+assert.equal(run('docker',['ps','-a','--filter','name=^/'+container+'$','--format','{{.Names}}'],{capture:true}),'','Existing replay container found');
+const isolated=mkdtempSync(join(tmpdir(),'cp-inv-02a1-'));
+let workdir;
+try {
+  run('node',['scripts/run-stage-g-m45-migration-replay.mjs'],{env:{...process.env,TMPDIR:isolated,CP_TT_OT_CUMULATIVE_REPLAY:'1',CP_TT_CRM_02A8_KEEP_STACK:'1'}});
+  const dirs=readdirSync(isolated,{withFileTypes:true}).filter(x=>x.isDirectory()&&x.name.startsWith('cp-tt-crm-02a8-'));
+  assert.equal(dirs.length,1,'Expected exactly one replay workdir');
+  workdir=join(isolated,dirs[0].name);
+  const prior=JSON.parse(readFileSync('artifacts/cp-tt-crm-02a8-replay-result.json','utf8'));
+  assert.equal(prior.status,'PASS','Previous exact-baseline replay must pass');
+  assert.equal(prior.cumulative_candidate?.status,'PASS');
+  assert.equal(prior.cumulative_candidate?.expected_post_migration_identity_sha256,baselineDigest);
+  assert.equal(prior.cumulative_candidate?.expected_post_migration_object_count,6227);
+
+  const identitySql=readFileSync('supabase/tests/m45-replay/schema-object-identities.sql','utf8').trim().replace(/;$/,'');
+  const baseline=JSON.parse(sql(identitySql+';'));
+  const actualDigest=sql("select encode(sha256(convert_to(object_identities::text,'UTF8')),'hex') from ("+identitySql+") as catalog;");
+  assert.equal(actualDigest,baselineDigest);
+  assert.equal(baseline.object_count,6227);
+  assert.equal(sql("select count(*) from pg_namespace where nspname='inventory';"),'0');
+  const beforeLedger=sql(ledgerQuery+';');
+  report.steps.push({name:'Exact production catalog replay',status:'PASS',object_count:6227,identity_sha256:actualDigest});
+
+  // Generate the migration using the pinned established CLI, rather than
+  // guessing a timestamp or adding an uncertified production migration.
+  const migrationDir=join(workdir,'supabase','migrations');
+  const beforeFiles=new Set(readdirSync(migrationDir));
+  run('npx',[...cli,'--workdir',workdir,'migration','new','cp_inv_crm_02a_inventory_foundation']);
+  const created=readdirSync(migrationDir).filter(name=>!beforeFiles.has(name));
+  assert.equal(created.length,1);
+  assert.match(created[0],/^\d{14}_cp_inv_crm_02a_inventory_foundation\.sql$/);
+  const version=created[0].split('_')[0];
+  assert(version>beforeLedger.split(',').at(-1),'Candidate must follow the complete applied replay');
+  const generated=join(migrationDir,created[0]);
+  copyFileSync(candidate,generated);
+  const sourceHash=sha(readFileSync(generated));
+  mkdirSync('artifacts',{recursive:true});
+  copyFileSync(generated,join('artifacts',created[0]));
+  report.candidate={filename:created[0],version,sha256:sourceHash,bytes:readFileSync(generated).length,registered_in_production:false};
+  run('npx',[...cli,'--workdir',workdir,'migration','up','--local']);
+  assert.equal(sql(ledgerQuery+';'),beforeLedger+','+version,'Exactly one candidate migration must be applied');
+  report.steps.push({name:'Pinned CLI candidate generation and isolated migration',status:'PASS'});
+
+  // Preserve the existing fingerprint definition and explicitly extend its
+  // schema scope for Inventory only. No existing object may disappear/change.
+  const expanded=identitySql.replace("WHERE nspname='intracom'","WHERE nspname IN ('intracom','inventory')");
+  assert.notEqual(expanded,identitySql,'Expected catalog scope anchor missing');
+  const after=JSON.parse(sql(expanded+';'));
+  const beforeMap=identityMap(baseline.objects), afterMap=identityMap(after.objects);
+  for(const [key,row] of beforeMap) assert.equal(afterMap.get(key)?.definition_md5,row.definition_md5,'Existing catalog object changed: '+key);
+  const added=[...afterMap].filter(([key])=>!beforeMap.has(key)).map(([,row])=>row);
+  const allowed=['inventory_snapshot_v1','inventory_save_reference_v1','inventory_save_item_v1','inventory_archive_item_v1'];
+  const publicAdded=added.filter(row=>row.schema==='public');
+  assert.equal(publicAdded.length,4);
+  for(const row of publicAdded) assert(row.category==='routine'&&allowed.some(name=>row.object_name.startsWith(name+'(')),'Unexpected public addition: '+row.object_name);
+  assert(added.every(row=>row.schema==='inventory'||row.schema==='public'),'Unexpected catalog addition');
+  assert(added.some(row=>row.schema==='inventory'&&row.category==='schema'),'Inventory schema missing');
+  report.steps.push({name:'Additive catalog delta',status:'PASS',unchanged_objects:beforeMap.size,new_objects:added.length,public_rpc_count:publicAdded.length});
+
+  const acceptance=sql(readFileSync('supabase/tests/inventory-02a1/master-data-acceptance.sql','utf8'));
+  assert(acceptance.includes('CP_INV_02A1_MASTER_DATA_SQL_PASS'),'Master data acceptance marker missing');
+  report.steps.push({name:'Signed master data, references, validation, archival and pagination',status:'PASS'});
+  const outcomes=await Promise.all([race('11','Concurrent A'),race('12','Concurrent B')]);
+  assert.equal(outcomes.filter(x=>x.code===0).length,1,JSON.stringify(outcomes));
+  assert.equal(outcomes.filter(x=>x.code!==0&&x.stale).length,1,JSON.stringify(outcomes));
+  const readback=sql(signedTransaction('12',"SELECT public.inventory_snapshot_v1('00000000-0000-4000-8000-000000000001','WASS');"));
+  const snapshot=JSON.parse(readback.split('\n').at(-1));
+  assert.equal(snapshot.activeItemCount,1);
+  assert.equal(snapshot.items.length,1);
+  assert.equal(snapshot.items[0].version,2);
+  assert(['Concurrent A','Concurrent B'].includes(snapshot.items[0].name));
+  // Actual committed readback from another connection, followed by revocation.
+  sql("DELETE FROM auth.sessions WHERE id='20000000-0000-4000-8000-000000000012';");
+  const denial=spawnSync('docker',psqlArgs,{input:signedTransaction('12',"SELECT public.inventory_snapshot_v1('00000000-0000-4000-8000-000000000001');"),encoding:'utf8'});
+  assert.notEqual(denial.status,0);
+  assert((denial.stderr||'').includes('42501'),'Revoked session did not return expected denial');
+  report.steps.push({name:'Concurrent compare-and-swap, committed cross-connection readback, revocation',status:'PASS'});
+  report.status='PASS';
+  console.log('CP_INV_02A1_EXACT_BASELINE_AND_CANDIDATE_PASS');
+} catch(error) {
+  report.error=String(error.message||error);
+  throw error;
+} finally {
+  mkdirSync('artifacts',{recursive:true});
+  if(!workdir) {
+    const dirs=readdirSync(isolated,{withFileTypes:true}).filter(x=>x.isDirectory()&&x.name.startsWith('cp-tt-crm-02a8-'));
+    if(dirs.length===1) workdir=join(isolated,dirs[0].name);
+  }
+  if(workdir) {
+    try { run('npx',[...cli,'--workdir',workdir,'stop','--project-id',project,'--no-backup']); }
+    catch(error) { report.cleanup_error=String(error.message||error); report.status='FAIL'; process.exitCode=1; }
+  }
+  writeFileSync(evidence,JSON.stringify(report,null,2)+'\n');
+  rmSync(isolated,{recursive:true,force:true});
+}
