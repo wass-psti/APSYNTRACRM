@@ -7,7 +7,7 @@ async function loadRenderer(container,signal) {
   const shadow=container.shadowRoot||container.attachShadow({mode:'open'});
   const link=container.ownerDocument.createElement('link');
   link.rel='stylesheet';
-  link.href=new URL('./inventory-generated/inventory-host.css?v=cp-inv-crm-01b',import.meta.url).href;
+  link.href=new URL('./inventory-generated/inventory-host.css?v=cp-inv-crm-01b3',import.meta.url).href;
   const ready=new Promise((resolve,reject)=>{
     const finish=(error)=>{link.onload=null;link.onerror=null;signal.removeEventListener('abort',abort);error?reject(error):resolve();};
     const abort=()=>finish(Error('Inventory mount cancelled.'));
@@ -17,7 +17,7 @@ async function loadRenderer(container,signal) {
   const target=container.ownerDocument.createElement('div');
   shadow.replaceChildren(link,target);
   await ready;
-  const url=new URL('./inventory-generated/inventory-host.js?v=cp-inv-crm-01b',import.meta.url).href;
+  const url=new URL('./inventory-generated/inventory-host.js?v=cp-inv-crm-01b3',import.meta.url).href;
   const {mountInventory}=await import(/* @vite-ignore */ url);
   return {target,mountInventory};
 }
