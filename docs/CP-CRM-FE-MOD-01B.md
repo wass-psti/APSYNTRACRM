@@ -98,17 +98,17 @@ This implementation adds ordinary TypeScript compilation and deterministic tests
 
 ### Acceptance results
 
-| Milestone | Verified result | Evidence |
-| --- | --- | --- |
-| M1 — TypeScript foundation | PASS | Locked TypeScript 5.9.3 and React type packages; strict no-emit typecheck completed |
-| M2 — Shared contracts | PASS | `AuthClientPort` and `DomainApiPort` alias the existing CRM classes |
-| M3 — Runtime provider | PASS | Identity, workspace snapshot, optional/required hooks, and no implicit auth/network calls covered by focused tests |
-| M4 — React host adapter | PASS | CRM wrapper delegates mounting and returns the existing host lifecycle result |
-| M5 — IntraCom compatibility | PASS | Existing host source and native activation flag unchanged; existing production Worker browser acceptance passed |
-| M6 — Automated verification | PASS | Focused platform tests 6/6; full frontend suite 4,752 passed, 0 failed, 2 skipped; existing React host tests included |
-| M7 — CI/CD | PASS | Workflow `47624565714`; all 8 jobs successful; typecheck, adapter tests, and formatting steps successful |
-| M8 — Production delivery | PASS | Cloudflare Worker deployment successful; production smoke passed; 19 tracked hosted release assets matched the validated main revision |
-| M9 — Scope certification | PASS | No database, authentication, role, membership, permission, or native application activation changes in this implementation |
+| Milestone                   | Verified result | Evidence                                                                                                                               |
+| --------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| M1 — TypeScript foundation  | PASS            | Locked TypeScript 5.9.3 and React type packages; strict no-emit typecheck completed                                                    |
+| M2 — Shared contracts       | PASS            | `AuthClientPort` and `DomainApiPort` alias the existing CRM classes                                                                    |
+| M3 — Runtime provider       | PASS            | Identity, workspace snapshot, optional/required hooks, and no implicit auth/network calls covered by focused tests                     |
+| M4 — React host adapter     | PASS            | CRM wrapper delegates mounting and returns the existing host lifecycle result                                                          |
+| M5 — IntraCom compatibility | PASS            | Existing host source and native activation flag unchanged; existing production Worker browser acceptance passed                        |
+| M6 — Automated verification | PASS            | Focused platform tests 6/6; full frontend suite 4,752 passed, 0 failed, 2 skipped; existing React host tests included                  |
+| M7 — CI/CD                  | PASS            | Workflow `47624565714`; all 8 jobs successful; typecheck, adapter tests, and formatting steps successful                               |
+| M8 — Production delivery    | PASS            | Cloudflare Worker deployment successful; production smoke passed; 19 tracked hosted release assets matched the validated main revision |
+| M9 — Scope certification    | PASS            | No database, authentication, role, membership, permission, or native application activation changes in this implementation             |
 
 ### Production evidence
 

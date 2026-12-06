@@ -36,6 +36,7 @@ on:
       - "scripts/cp-intracom-ui-03a-worker-browser.mjs"
       - "scripts/cp-intracom-ui-04a-worker-browser.mjs"
       - "scripts/cp-ic-crm-01-browser.mjs"
+      - "docs/CP-CRM-FE-MOD-01B.md"
       - "docs/CP-INTRACOM-UI-03A.md"
       - "docs/CP-INTRACOM-UI-04A.md"
       - "docs/CP-INTRACOM-UI-02A.md"
