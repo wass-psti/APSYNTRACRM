@@ -116,3 +116,5 @@ test('Cloudflare build and deployment scripts remain available and guarded', pac
   assert.match(deployScript, /wrangler@4\.166\.0/);
   assert.match(deployScript, /deployments', 'list', '--name', target/);
 });
+
+test('inventory native bundle and static export are packaged without source files',packageTestOptions,()=>{for(const path of ['frontend/inventory-generated/inventory-host.js','frontend/inventory-generated/inventory-host.css','inventory-preview/index.html'])assert.ok(existsSync(resolve(output,path)),path);assert.match(readFileSync(resolve(output,'inventory-preview/index.html'),'utf8'),/\/APSYNTRACRM\/inventory-preview\/_next\//);assert.equal(existsSync(resolve(output,'packages')),false);});

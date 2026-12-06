@@ -68,3 +68,5 @@ test('sidebar uses one route-selected key for primary and recent links, with mat
  const routeHandler=app.slice(app.indexOf('async function onRoute()'),app.indexOf('async function submitRecoveryRequest('));
  assert.match(routeHandler,/state\.ttStandalone=false;state\.frtStandalone=false;state\.tlStandalone=false;state\.fuelTrackStandalone=false/);
 });
+
+test('inventory route selects only the inventory application',()=>{assert.equal(selected('#/inventory'),'inventory');assert.equal(selected('#/inventory?x=1'),'inventory');assert.equal(selected('#/inventory-other'),'');});

@@ -48,12 +48,12 @@ export function InventoryApp({initialTheme="light"}:{initialTheme?:"light"|"dark
       <main className="min-w-0 flex-1">
         <header className="flex flex-wrap items-center gap-3 border-b border-border bg-card px-4 py-5 md:px-8">
           <div className="mr-auto"><p className="text-xs font-medium text-muted-foreground">Work Management / Inventory</p><h1 className="text-2xl font-bold tracking-tight">{page}</h1></div>
-          <label className="text-sm"><span className="sr-only">Company</span><select className="control" value={company} onChange={event=>{setCompany(event.target.value as CompanyFilter);setSelected(null);}}><option value="ALL">WASS + PSTI</option><option>WASS</option><option>PSTI</option></select></label>
+          <label className="text-sm"><span className="sr-only">Company</span><select className="control" value={company} onChange={event=>{setCompany(event.target.value as CompanyFilter);setSelected(null);setEditor(null);}}><option value="ALL">WASS + PSTI</option><option>WASS</option><option>PSTI</option></select></label>
           <Button variant="outline" onClick={()=>setTheme(theme==="light"?"dark":"light")}>{theme==="light"?"Dark mode":"Light mode"}</Button>
         </header>
         <div className="space-y-6 p-4 md:p-8">
           <div role="note" className="rounded-xl border border-border bg-muted px-4 py-3 text-sm"><strong>Frontend preview · synthetic data.</strong> No CRM records are read or changed. All demo operations reset when this page reloads.</div>
-          {error&&<p role="alert" className="rounded-lg border border-border p-3 text-sm font-semibold">{error}</p>}{notice&&<p role="status" className="text-sm">{notice}</p>}
+          {error&&!editor&&<p role="alert" className="rounded-lg border border-border p-3 text-sm font-semibold">{error}</p>}{notice&&<p role="status" className="text-sm">{notice}</p>}
           {page==="Dashboard" && <>
             <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{[["Company SKUs",metrics.skus],["Stock value",pesos.format(metrics.value)],["Low / out of stock",metrics.low],["Storage locations",metrics.locations]].map(([label,value])=><Card key={label}><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-xl font-bold tracking-tight sm:text-3xl">{value}</p></Card>)}</div>
             <div className="grid gap-5 xl:grid-cols-[1.2fr_1fr]">
@@ -71,7 +71,7 @@ export function InventoryApp({initialTheme="light"}:{initialTheme?:"light"|"dark
           {page==="Requisitions"&&<Requisitions state={model} stock={companyStock} company={company} dispatch={dispatch}/>}
           {page==="Purchasing"&&<Purchasing state={model} company={company} dispatch={dispatch}/>}
           {page==="Reports"&&<Reports state={model} stock={companyStock} company={company}/>}
-          {editor&&<ItemEditor state={model} company={company} existing={editor==="new"?undefined:editor} dispatch={dispatch} onClose={()=>{setEditor(null);setSelected(null);}}/>}
+          {editor&&<ItemEditor state={model} company={company} existing={editor==="new"?undefined:editor} error={error} dispatch={dispatch} onClose={()=>{setEditor(null);setSelected(null);}}/>}
 
         </div>
       </main>

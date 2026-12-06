@@ -22,19 +22,19 @@ const allCanonicalBoards = WORK_MANAGEMENT_BOARD_APPLICATIONS.map(
   }),
 );
 
-test("Work Management receives the ordered 16-application navigation catalog without duplicate Toolbox Issues", () => {
+test("Work Management receives the ordered 17-application navigation catalog without duplicate Toolbox Issues", () => {
   const applications = workspaceApplicationsForNavigation(
     WORK_MANAGEMENT_WORKSPACE_ID,
     allCanonicalBoards,
   );
-  assert.equal(applications.length, 16);
+  assert.equal(applications.length, 17);
   assert.deepEqual(
     applications.map((application) => application.id),
     WORK_MANAGEMENT_APPLICATIONS.filter((application) => application.id !== "toolbox").map((application) => application.id),
   );
   assert.equal(
     new Set(applications.map((application) => application.href)).size,
-    16,
+    17,
   );
   assert.ok(
     applications.every(
@@ -76,6 +76,7 @@ test("board-backed applications appear only when their canonical board is in the
       "fueltrans",
       "daily-department-activity",
       "intracom",
+      "inventory",
     ],
   );
 
@@ -93,7 +94,7 @@ test("board-backed applications appear only when their canonical board is in the
   );
   assert.ok(withToolbox.some((application) => application.id === "talkbox"));
   assert.ok(!withToolbox.some((application) => application.id === "toolbox"));
-  assert.equal(withToolbox.length, 10);
+  assert.equal(withToolbox.length, 11);
   assert.ok(withToolbox.some((application) => application.id === "daily-department-activity"));
   assert.ok(withToolbox.some((application) => application.id === "fueltrans"));
 });
@@ -352,7 +353,7 @@ test("every registered workspace application has an explicit pinned Lucide icon"
     assert.ok(LUCIDE_ICON_NAMES.includes(icon), "unregistered Lucide icon " + icon);
   }
   const visible = workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID, allCanonicalBoards);
-  assert.equal(visible.length, 16);
+  assert.equal(visible.length, 17);
   for (const application of visible) {
     assert.equal(application.icon, APPLICATION_ICONS[application.id]);
     assert.ok(LUCIDE_ICON_NAMES.includes(application.icon));
@@ -378,3 +379,5 @@ test("renamed sidebar applications retain their canonical routes and identities"
   assert.equal(applications.some((application) => application.label === "INTRACOM"), false);
   assert.equal(applications.some((application) => application.label === "Task Traceability"), false);
 });
+
+test("Inventory is a Work Management auxiliary preview without a new board or role",()=>{const entry=workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID,[]).find(x=>x.id==="inventory");assert.equal(entry.href,"#/inventory");assert.equal(entry.boardId,null);assert.equal(entry.moduleKey,null);assert.equal(workspaceApplicationRouteAccess("#/inventory",otherWorkspaceId).allowed,false);});
