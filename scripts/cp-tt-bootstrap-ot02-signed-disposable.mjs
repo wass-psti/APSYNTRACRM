@@ -131,7 +131,7 @@ const durationSql=execFileSync('docker',['exec','-i',db,'psql','-X','-q','-v','O
  encoding:'utf8',timeout:30000,maxBuffer:1024*1024
 });
 console.log(durationSql.trim());
-console.log('CP_TT_DURATION_OT_STAGED_SQL_PASS');
+console.log('CP_TT_DURATION_OT_EXACT_MINUTE_SQL_PASS');
 sql(`INSERT INTO public.module_state_entries(workspace_id,module_id,state_key,scope,owner_key,value,revision)
  VALUES ('${workspace}','time-tracker','timetracker.attendance.v1','shared','*','{"records":[]}',1)
  ON CONFLICT(workspace_id,module_id,state_key,scope,owner_key)
