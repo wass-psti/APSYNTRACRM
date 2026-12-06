@@ -18,7 +18,9 @@ function createFixture() {
   };
   const container = { id: "timetracker-react-host" };
   const auth = { isSignedIn: true, userId };
-  const api = { context: async () => ({ user_id: userId, workspace_id: workspaceId }) };
+  const api = {
+    context: async () => ({ user_id: userId, workspace_id: workspaceId }),
+  };
   const sync = createTimeTrackerReactHostSync({
     loadStylesheet: async () => {
       calls.stylesheetLoads += 1;
@@ -80,7 +82,9 @@ test("same-route CRM renders update the existing React root without remounting",
   await fixture.sync({ ...input, html: "<section>Overview</section>" });
 
   assert.equal(fixture.calls.mounts.length, 1);
-  assert.deepEqual(fixture.calls.updates, [{ html: "<section>Overview</section>" }]);
+  assert.deepEqual(fixture.calls.updates, [
+    { html: "<section>Overview</section>" },
+  ]);
   assert.equal(fixture.calls.disposals, 0);
   assert.equal(fixture.calls.stylesheetLoads, 1);
 });
@@ -103,7 +107,10 @@ test("route disposal and signed identity changes unmount the previous React root
   await fixture.sync(input);
   await fixture.sync({
     ...input,
-    auth: { isSignedIn: true, userId: "ed2ef1bc-50ea-4eea-8b83-2d6ec8434797" },
+    auth: {
+      isSignedIn: true,
+      userId: "ed2ef1bc-50ea-4eea-8b83-2d6ec8434797",
+    },
   });
   assert.equal(fixture.calls.disposals, 2);
 });
@@ -116,12 +123,20 @@ test("stale asynchronous mounts cannot replace a newer route", async () => {
   const api = {};
   const sync = createTimeTrackerReactHostSync({
     loadStylesheet: async () => {},
-    loadHost: () => new Promise((resolve) => {
-      resolveHost = resolve;
-    }),
+    loadHost: () =>
+      new Promise((resolve) => {
+        resolveHost = resolve;
+      }),
   });
 
-  const pending = sync({ container, auth, api, userId, workspaceId, html: "Clock" });
+  const pending = sync({
+    container,
+    auth,
+    api,
+    userId,
+    workspaceId,
+    html: "Clock",
+  });
   await Promise.resolve();
   await sync({ container: null });
   resolveHost({
@@ -149,9 +164,15 @@ test("the CRM route receives a React mount point, not a second application shell
 test("the React bridge introduces no database migrations or alternate clients", () => {
   const host = readFileSync("frontend/time-tracker-react-host.js", "utf8");
   const mount = readFileSync("frontend/apps/TimeTracker/ui/mount.js", "utf8");
-  const component = readFileSync("frontend/apps/TimeTracker/ui/TimeTrackerApp.js", "utf8");
+  const component = readFileSync(
+    "frontend/apps/TimeTracker/ui/TimeTrackerApp.js",
+    "utf8",
+  );
 
-  assert.doesNotMatch(host + mount + component, /createClient\s*\(|supabase\.createClient/);
+  assert.doesNotMatch(
+    host + mount + component,
+    /createClient\s*\(|supabase\.createClient/,
+  );
   assert.doesNotMatch(host + mount + component, /fetch\s*\(|\.rpc\s*\(/);
   assert.match(mount, /createCrmRuntime/);
   assert.match(component, /CrmRuntimeProvider/);
@@ -159,7 +180,8 @@ test("the React bridge introduces no database migrations or alternate clients", 
 
 test("a failed React bundle load falls back to the existing native TimeTracker view", async () => {
   const container = { innerHTML: "" };
-  const html = '<section data-tt-application-root>Native attendance view</section>';
+  const html =
+    '<section data-tt-application-root>Native attendance view</section>';
   const sync = createTimeTrackerReactHostSync({
     loadStylesheet: async () => {},
     loadHost: async () => {
