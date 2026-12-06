@@ -60,7 +60,8 @@ INSERT INTO public.apsyntra_workspace_module_roles(workspace_id,user_id,module_i
 VALUES('00000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','order-intake','Viewer',true)
 ON CONFLICT(workspace_id,user_id,module_id) DO UPDATE SET role=excluded.role,enabled=true;
 SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claims','{"sub":"20000000-0000-4000-8000-000000000001","role":"authenticated","session_id":"20000000-0000-4000-8000-000000000011"}',true);
+SELECT set_config('request.jwt.claims',jsonb_build_object('sub','20000000-0000-4000-8000-000000000001','role','authenticated',
+  'session_id','20000000-0000-4000-8000-000000000011','exp',extract(epoch FROM now()+interval '1 hour')::bigint)::text,true);
 DO $$
 DECLARE w uuid:='00000000-0000-4000-8000-000000000001'; supplier uuid:='20000000-0000-4000-8000-000000000024';
   src uuid:='51000000-0000-4000-8000-000000000002'; p uuid:='51000000-0000-4000-8000-000000000003'; r jsonb; data jsonb;
@@ -91,9 +92,9 @@ BEGIN
   r:=public.inventory_purchase_command_v1(w,gen_random_uuid(),p,'create',NULL,data);
   ASSERT (r->'record'->>'rfq_linked')::boolean AND (r->'record'->>'client_linked')::boolean AND (r->'record'->>'fund_linked')::boolean;
   ASSERT NOT (r->'record' ? 'context');
+  ASSERT (r->'record'->>'source_linked')::boolean AND NOT (r->'record' ? 'supplier_po_id');
   r:=public.inventory_purchase_context_v1(w,'rfq','WASS',NULL,'',p);
   ASSERT r->'records'->0->>'revision'='7';
-  ASSERT (r->'record'->>'source_linked')::boolean AND NOT (r->'record' ? 'supplier_po_id');
   BEGIN
     PERFORM public.inventory_purchase_command_v1(w,gen_random_uuid(),gen_random_uuid(),'create',NULL,data||'{"order_number":"QA-LINKED-DUP"}');
     RAISE EXCEPTION 'Duplicate supplier PO fulfillment accepted';
