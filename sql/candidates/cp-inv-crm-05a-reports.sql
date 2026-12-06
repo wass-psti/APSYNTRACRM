@@ -1,5 +1,83 @@
 -- CP-INV-CRM-05A operational reporting candidate; no cost policy or stock writes.
 BEGIN;
+-- Additive physical counts. No alteration to certified movement functions.
+CREATE TABLE inventory.stocktakes (
+  workspace_id uuid NOT NULL, command_id uuid NOT NULL,
+  company_code text NOT NULL CHECK(company_code IN ('WASS','PSTI')),
+  item_id uuid NOT NULL, location_id uuid NOT NULL, unit_id uuid NOT NULL,
+  actor_id uuid NOT NULL, observed_version bigint NOT NULL CHECK(observed_version>=0),
+  observed_quantity numeric(18,3) NOT NULL CHECK(observed_quantity>=0 AND observed_quantity<>'NaN'::numeric),
+  counted_quantity numeric(18,3) NOT NULL CHECK(counted_quantity>=0 AND counted_quantity<>'NaN'::numeric),
+  adjustment numeric(18,3) GENERATED ALWAYS AS (counted_quantity-observed_quantity) STORED,
+  movement_id bigint REFERENCES inventory.stock_movements(id),
+  reason text NOT NULL CHECK(length(btrim(reason)) BETWEEN 1 AND 400),
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY(workspace_id,command_id),
+  UNIQUE(movement_id),
+  FOREIGN KEY(workspace_id,command_id) REFERENCES inventory.transaction_commands(workspace_id,command_id),
+  FOREIGN KEY(workspace_id,company_code,item_id) REFERENCES inventory.items(workspace_id,company_code,id),
+  FOREIGN KEY(workspace_id,company_code,location_id) REFERENCES inventory.locations(workspace_id,company_code,id),
+  FOREIGN KEY(workspace_id,unit_id) REFERENCES inventory.units(workspace_id,id),
+  CHECK((counted_quantity=observed_quantity)=(movement_id IS NULL))
+);
+ALTER TABLE inventory.stocktakes ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE inventory.stocktakes FROM PUBLIC,anon,authenticated,service_role;
+CREATE INDEX inventory_stocktakes_item ON inventory.stocktakes(workspace_id,company_code,item_id,created_at);
+
+CREATE FUNCTION public.inventory_stocktake_command_v1(p_workspace_id uuid,p_command_id uuid,p_company_code text,
+  p_item_id uuid,p_location_id uuid,p_unit_id uuid,p_expected_version bigint,p_counted numeric,p_reason text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE a uuid; result jsonb; i inventory.items%ROWTYPE; b inventory.stock_balances%ROWTYPE;
+  observed numeric(18,3):=0; reserved numeric(18,3):=0; v bigint:=0;
+  delta numeric(18,3); movement jsonb; movement_id bigint; next_version bigint;
+BEGIN
+  a:=inventory.require_workspace(p_workspace_id);
+  IF p_company_code IS NULL OR p_company_code NOT IN ('WASS','PSTI') OR p_item_id IS NULL OR p_location_id IS NULL
+    OR p_unit_id IS NULL OR p_expected_version IS NULL OR p_expected_version<0
+    OR p_counted IS NULL OR p_counted::text IN ('NaN','Infinity','-Infinity')
+    OR p_counted<0 OR p_counted>=1000000000000000 OR p_counted<>round(p_counted,3)
+    OR p_reason IS NULL OR length(btrim(p_reason)) NOT BETWEEN 1 AND 400 THEN
+    RAISE EXCEPTION 'Invalid physical count' USING ERRCODE='22023';
+  END IF;
+  result:=inventory.claim_document_command(p_workspace_id,p_command_id,a,
+    jsonb_build_object('operation','stocktake','company',p_company_code,'item',p_item_id,'location',p_location_id,
+      'unit',p_unit_id,'version',p_expected_version,'counted',p_counted,'reason',btrim(p_reason)));
+  IF result IS NOT NULL THEN RETURN result; END IF;
+  SELECT * INTO i FROM inventory.items x WHERE x.workspace_id=p_workspace_id AND x.company_code=p_company_code
+    AND x.id=p_item_id FOR UPDATE;
+  IF NOT FOUND OR i.archived_at IS NOT NULL OR i.unit_id IS DISTINCT FROM p_unit_id THEN
+    RAISE EXCEPTION 'Item or unit changed since count observation' USING ERRCODE='PT409';
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM inventory.locations l WHERE l.workspace_id=p_workspace_id AND l.company_code=p_company_code AND l.id=p_location_id) THEN
+    RAISE EXCEPTION 'Location unavailable for company' USING ERRCODE='22023';
+  END IF;
+  SELECT * INTO b FROM inventory.stock_balances x WHERE x.workspace_id=p_workspace_id AND x.company_code=p_company_code
+    AND x.item_id=p_item_id AND x.location_id=p_location_id FOR UPDATE;
+  IF FOUND THEN observed:=b.on_hand;reserved:=b.reserved;v:=b.version; END IF;
+  IF v<>p_expected_version THEN RAISE EXCEPTION 'Stock balance changed since count observation' USING ERRCODE='PT409'; END IF;
+  IF p_counted<reserved THEN RAISE EXCEPTION 'Physical count is below reserved stock' USING ERRCODE='PT409'; END IF;
+  delta:=p_counted-observed;next_version:=v;
+  IF delta<>0 THEN
+    -- Fresh child identity avoids overloading the parent stocktake receipt.
+    movement:=public.inventory_post_movement_v1(p_workspace_id,gen_random_uuid(),p_company_code,p_item_id,p_location_id,
+      'adjust',delta,'Physical count: '||btrim(p_reason),p_command_id::text);
+    movement_id:=(movement->>'movementId')::bigint;
+    next_version:=(movement->>'version')::bigint;
+  END IF;
+  INSERT INTO inventory.stocktakes(workspace_id,command_id,company_code,item_id,location_id,unit_id,actor_id,
+    observed_version,observed_quantity,counted_quantity,movement_id,reason)
+    VALUES(p_workspace_id,p_command_id,p_company_code,p_item_id,p_location_id,p_unit_id,a,v,observed,p_counted,movement_id,btrim(p_reason));
+  result:=jsonb_build_object('contract','inventory-stocktake-v1','workspaceId',p_workspace_id,'actorId',a,
+    'commandId',p_command_id,'companyCode',p_company_code,'itemId',p_item_id,'locationId',p_location_id,'unitId',p_unit_id,
+    'observed',observed::text,'counted',p_counted::numeric(18,3)::text,'adjustment',delta::text,
+    'observedVersion',v::text,'version',next_version::text,'movementId',movement_id::text);
+  UPDATE inventory.transaction_commands x SET receipt=result WHERE x.workspace_id=p_workspace_id AND x.command_id=p_command_id;
+  RETURN result;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.inventory_stocktake_command_v1(uuid,uuid,text,uuid,uuid,uuid,bigint,numeric,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.inventory_stocktake_command_v1(uuid,uuid,text,uuid,uuid,uuid,bigint,numeric,text) TO authenticated;
+
 CREATE FUNCTION public.inventory_report_v1(
   p_workspace_id uuid,p_kind text,p_company_code text DEFAULT NULL,
   p_from date DEFAULT NULL,p_through date DEFAULT NULL,p_after text DEFAULT NULL,p_limit integer DEFAULT 50
@@ -7,7 +85,7 @@ CREATE FUNCTION public.inventory_report_v1(
 DECLARE a uuid; rows jsonb; n integer; cursor_key text; start_at timestamptz; end_at timestamptz;
 BEGIN
   a:=inventory.require_workspace(p_workspace_id);
-  IF p_kind IS NULL OR p_kind NOT IN ('stock','movements','purchases','receipts','transfers','requisitions','historical','activity','categories','replenishment')
+  IF p_kind IS NULL OR p_kind NOT IN ('stock','movements','purchases','receipts','transfers','requisitions','historical','activity','categories','replenishment','stocktakes')
     OR (p_company_code IS NOT NULL AND p_company_code NOT IN ('WASS','PSTI'))
     OR p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 OR length(coalesce(p_after,''))>160
     OR (p_from IS NOT NULL AND (p_through IS NULL OR p_from>p_through))
@@ -113,6 +191,15 @@ BEGIN
     LEFT JOIN inventory.categories parent ON parent.workspace_id=c.workspace_id AND parent.id=c.parent_id
     WHERE p_kind='categories' AND i.workspace_id=p_workspace_id AND i.archived_at IS NULL
     GROUP BY c.id,i.company_code,c.name,parent.name
+
+    UNION ALL
+    SELECT t.command_id::text,t.company_code,NULL::text,
+      jsonb_build_array(to_char(t.created_at AT TIME ZONE 'Asia/Manila','YYYY-MM-DD HH24:MI:SS.US'),t.company_code,i.sku,i.name,loc.name,u.name,
+        t.observed_quantity::text,t.counted_quantity::text,t.adjustment::text,t.reason,coalesce(t.movement_id::text,'No adjustment'))
+    FROM inventory.stocktakes t JOIN inventory.items i ON i.workspace_id=t.workspace_id AND i.id=t.item_id AND i.company_code=t.company_code
+    JOIN inventory.locations loc ON loc.workspace_id=t.workspace_id AND loc.id=t.location_id AND loc.company_code=t.company_code
+    JOIN inventory.units u ON u.workspace_id=t.workspace_id AND u.id=t.unit_id
+    WHERE p_kind='stocktakes' AND t.workspace_id=p_workspace_id
 
     UNION ALL
     SELECT i.id::text,i.company_code,NULL::text,

@@ -238,7 +238,7 @@ const DOMAIN_MUTATION_RPC=new Set([
  'material_request_hub_approve_request','material_request_hub_reject_request',
  'material_request_hub_release_request','material_request_hub_add_update',
  'material_request_hub_register_attachment',
- 'inventory_save_item_v1','inventory_archive_item_v1','inventory_save_reference_v1','inventory_post_movement_v1','inventory_transfer_command_v1','inventory_requisition_command_v1','inventory_batch_command_v1','inventory_purchase_command_v1'
+ 'inventory_save_item_v1','inventory_archive_item_v1','inventory_save_reference_v1','inventory_post_movement_v1','inventory_transfer_command_v1','inventory_requisition_command_v1','inventory_batch_command_v1','inventory_purchase_command_v1','inventory_stocktake_command_v1'
 ]);
 
 const NON_BOARD_DOMAIN_RPC=new Set([

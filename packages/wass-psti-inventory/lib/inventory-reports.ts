@@ -9,6 +9,7 @@ export const reportDefinitions = {
   historical:{title:"Historical stock quantity",columns:["Company","SKU","Item","Location","Movement unit","Quantity","Last movement (PHT)"],numeric:[5],dates:"through",note:"Reconstructs physical quantity through the selected date from the immutable movement ledger. Labels are current; no historical reservations, receipt-age or cost assumptions."},
   activity:{title:"Monthly movement activity",columns:["Month","Company","Receipt events","Issue events","Adjustment events"],numeric:[2,3,4],dates:"range",note:"Event counts, not summed quantities of incompatible units."},
   categories:{title:"Active items by category",columns:["Company","Category","Active SKUs"],numeric:[2],dates:"none",note:"Count of active item identities, not inventory value."},
+  stocktakes:{title:"Physical count reconciliation",columns:["Count time (PHT)","Company","SKU","Item","Location","Unit","Observed","Counted","Adjustment","Reason","Movement ID"],numeric:[6,7,8],dates:"none",note:"Immutable count evidence, including zero-difference counts. Adjustments use the certified stock ledger."},
   replenishment:{title:"Minimum-stock replenishment",columns:["Company","SKU","Item","Unit","Minimum","Available","Confirmed purchase incoming","Minimum shortfall after purchases","Status"],numeric:[4,5,6,7],dates:"none",note:"Company/item-level minimum shortfall only. No maximum/reorder policy or transfer incoming assumed."},
 } as const;
 export type ReportKind=keyof typeof reportDefinitions;

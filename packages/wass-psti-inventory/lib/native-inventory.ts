@@ -48,6 +48,12 @@ export type PurchaseSources=DocumentPage<PurchaseSource>&{sourceAvailable:boolea
 export type PurchaseHistoryRecord={command_id:string;workspace_id:string;order_id:string;delivery_reference:string;actor_id:string;received_at:string;lines:{line_id:string;quantity:string}[]};
 export type PurchaseMetrics={openOrders:number;awaitingConfirmation:number;receivingOrders:number;overdueOrders:number;incomingItems:number};
 export type PurchaseAction="create"|"edit"|"submit"|"confirm"|"cancel"|"receive"|"close_remainder";
+export type StocktakeInput={company:Company;itemId:string;locationId:string;unitId:string;expectedVersion:string;counted:string;reason:string};
+export type StocktakeReceipt={observed:string;counted:string;adjustment:string;observedVersion:string;version:string;movementId:string|null};
+export function normalizeCount(value:string){
+  const s=value.trim();if(/^0(?:\.0{1,3})?$/.test(s))return "0.000";
+  const result=normalizeMovementQuantity(s);if(result.startsWith("-"))throw Error("Enter a non-negative physical count.");return result;
+}
 export type MovementKind="receive"|"issue"|"adjust";
 export type MovementInput={company:Company;itemId:string;locationId:string;kind:MovementKind;delta:string;reason:string;reference?:string};
 export type StockOverview={item_id:string;company_code:Company;on_hand:string;reserved:string;available:string;outbound_in_transit:string;inbound_in_transit:string};
@@ -193,6 +199,17 @@ export function createNativeInventoryRepository(scope:InventoryScope) {
     return response;
   }
   return {
+    async stocktake(commandId:string,input:StocktakeInput):Promise<StocktakeReceipt>{
+      const count=normalizeCount(input.counted);
+      const r=await rpc("inventory_stocktake_command_v1",{p_command_id:commandId,p_company_code:input.company,p_item_id:input.itemId,
+        p_location_id:input.locationId,p_unit_id:input.unitId,p_expected_version:input.expectedVersion,p_counted:count,p_reason:input.reason},"inventory-stocktake-v1",true);
+      const observed=quantity(requireDecimal(r.observed)),counted=quantity(requireDecimal(r.counted)),adjustment=quantity(requireDecimal(r.adjustment));
+      if(r.commandId!==commandId||r.companyCode!==input.company||r.itemId!==input.itemId||r.locationId!==input.locationId||r.unitId!==input.unitId||
+        r.observedVersion!==input.expectedVersion||counted!==quantity(count)||observed<0n||counted<0n||counted-observed!==adjustment||
+        !(r.version==="0"||ordinal(r.version))||BigInt(String(r.version))!==BigInt(input.expectedVersion)+(adjustment===0n?0n:1n)||
+        (adjustment===0n?r.movementId!==null:!ordinal(r.movementId)))throw Error("Stocktake receipt could not be reconciled. Retain the original command ID.");
+      return {observed:String(r.observed),counted:String(r.counted),adjustment:String(r.adjustment),observedVersion:String(r.observedVersion),version:String(r.version),movementId:r.movementId as string|null};
+    },
     async operationalSummary(company:CompanyFilter):Promise<OperationalSummary> {
       const row=await rpc("inventory_operational_summary_v1",{p_company_code:company==="ALL"?null:company},"inventory-operational-summary-v1");
       const count=(n:unknown):number=>{if(typeof n!=="number"||!Number.isSafeInteger(n)||n<0)throw Error("Invalid operational count.");return n;};
@@ -457,6 +474,7 @@ export function createNativeInventoryRepository(scope:InventoryScope) {
 export type NativeInventoryRepository=ReturnType<typeof createNativeInventoryRepository>;
 export function inventoryErrorMessage(error:unknown) {
   const e=error as {code?:string;status?:number;message?:string}|null;
+  if((e?.code==="PT409"||e?.status===409)&&e.message==="Physical count is below reserved stock")return "Physical count is below reserved stock. Resolve reservations before reconciling.";
   if((e?.code==="PT409"||e?.status===409)&&e.message==="Receipt exceeds outstanding purchase quantity")return "Received quantity exceeds the outstanding purchase quantity.";
   if(e?.code==="23505"&&e.message?.includes("inventory_purchase_receipt_ref"))return "This delivery reference has already been received for this purchase. Check its receipt history.";
   if(e?.code==="23505")return "A record already uses this name, SKU or identifier. Choose a different value.";

@@ -298,10 +298,13 @@ try {
   const reportMap=identityMap(reportCatalog.objects);
   for(const [key,row] of purchaseMap)assert.equal(reportMap.get(key)?.definition_md5,row.definition_md5,'Certified purchasing identity changed: '+key);
   const reportAdded=[...reportMap].filter(([key])=>!purchaseMap.has(key)).map(([,row])=>row);
-  assert(reportAdded.length>0&&reportAdded.every(row=>row.schema==='public'&&row.category==='routine'&&['inventory_report_v1(','inventory_operational_summary_v1('].some(name=>row.object_name.startsWith(name))),'Unexpected report catalog changes');
+  assert(reportAdded.length>0&&reportAdded.every(row=>row.schema==='inventory'||(row.schema==='public'&&row.category==='routine'&&['inventory_report_v1(','inventory_operational_summary_v1(','inventory_stocktake_command_v1('].some(name=>row.object_name.startsWith(name)))),'Unexpected report catalog changes');
   const reportAcceptance=sql(readFileSync('supabase/tests/inventory-05a/report-acceptance.sql','utf8'));
   assert(reportAcceptance.includes('CP_INV_05A_REPORT_SQL_PASS'));
   report.steps.push({name:'CP-INV-CRM-05A signed operational reports, scope, pagination and historical quantity',status:'PASS'});
+  const stocktakeAcceptance=sql(readFileSync('supabase/tests/inventory-05a/stocktake-acceptance.sql','utf8'));
+  assert(stocktakeAcceptance.includes('CP_INV_05A_STOCKTAKE_SQL_PASS'));
+  report.steps.push({name:'CP-INV-CRM-05A physical count, zero variance, stale rejection and audit reconciliation',status:'PASS'});
   // Actual committed readback from another connection, followed by revocation.
   sql("DELETE FROM auth.sessions WHERE id='20000000-0000-4000-8000-000000000012';");
   const denial=spawnSync('docker',psqlArgs,{input:signedTransaction('12',"SELECT public.inventory_snapshot_v1('00000000-0000-4000-8000-000000000001');"),encoding:'utf8'});

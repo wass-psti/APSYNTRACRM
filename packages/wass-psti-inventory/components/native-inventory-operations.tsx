@@ -4,7 +4,7 @@ import {Button} from "@/components/ui/button";
 import {Card} from "@/components/ui/card";
 import {Select} from "@/components/ui/select";
 import {Field} from "@/components/native-inventory-editors";
-import {inventoryErrorMessage,normalizeMovementQuantity,referencePath,type Company,type CompanyFilter,type DocumentKind,
+import {inventoryErrorMessage,normalizeMovementQuantity,normalizeCount,referencePath,type Company,type CompanyFilter,type DocumentKind,
   type Item,type ItemLabel,type NativeInventoryRepository,type ReferenceRecord,type RequisitionAction,type RequisitionRecord,type RequisitionInput,type TransferInput,type BatchRecord,type BatchInput,
   type StockDetail,type StockMovement,type TransferAction,type TransferRecord} from "@/lib/native-inventory";
 
@@ -95,6 +95,7 @@ export function NativeInventoryOperations({repository,page,company,operation,onO
   const [items,setItems]=useState<Item[]>([]),[locations,setLocations]=useState<ReferenceRecord[]>([]);
   const [loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState("");
   const [selected,setSelected]=useState(""),[detail,setDetail]=useState<StockDetail|null>(null),[documents,setDocuments]=useState<DocumentRow[]>([]),[cursor,setCursor]=useState<string|null>(null);
+  const [countMode,setCountMode]=useState(false),[countLocation,setCountLocation]=useState("");
   const [revision,setRevision]=useState(0),[reading,setReading]=useState(false);
   const [multi,setMulti]=useState(false),[batches,setBatches]=useState<BatchRecord[]>([]),[batchCursor,setBatchCursor]=useState<string|null>(null);
   const generation=useRef(0),readingRef=useRef(false),writingRef=useRef(false);
@@ -166,6 +167,12 @@ export function NativeInventoryOperations({repository,page,company,operation,onO
         void execute({label:"Create multi-item "+kind,run:()=>repository.batchCommand(command,id,kind,"create",null,record)});
       }else if(page==="Stock Movements"){
         if(!item)throw Error("Select an item.");
+        if(countMode){
+          if(!detail||!countLocation)throw Error("Select a location and load its balance before counting.");
+          const balance=detail.balances.find(b=>b.location_id===countLocation);
+          const input={company:item.company_code,itemId:item.id,locationId:countLocation,unitId:item.unit_id,expectedVersion:balance?.version??"0",counted:normalizeCount(field(data,"quantity")),reason:field(data,"reason")};
+          void execute({label:"Physical count",run:()=>repository.stocktake(command,input)});return;
+        }
         const kind=field(data,"kind") as "receive"|"issue"|"adjust";
         const raw=kind==="adjust"?normalizeMovementQuantity(field(data,"quantity")):positive(field(data,"quantity"));
         const input={company:item.company_code,itemId:item.id,locationId:field(data,"location_id"),kind,delta:kind==="issue"?"-"+raw:raw,reason:field(data,"reason"),reference:field(data,"reference")};
@@ -216,18 +223,20 @@ export function NativeInventoryOperations({repository,page,company,operation,onO
     {loading?<p role="status">Loading operational master data…</p>:<Card className="space-y-3">
       <h2 className="text-lg font-semibold">{page==="Stock Movements"?"Record movement":page==="Transfers"?"New transfer":"New requisition"}</h2>
       <form onSubmit={submit} className="space-y-3">
+        {page==="Stock Movements"&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={countMode} disabled={blocked||reading} onChange={e=>{setCountMode(e.target.checked);setCountLocation("");}}/>Physical stock count</label>}
         {page!=="Stock Movements"&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={multi} disabled={blocked||reading} onChange={e=>setMulti(e.target.checked)}/>Multi-item document</label>}
         <fieldset disabled={blocked||reading||!scopedItems.length} className="grid gap-3 sm:grid-cols-2">
           {page!=="Stock Movements"&&multi?<MultiLineFields kind={kind} items={activeItems} locations={locations} company={company}/>:<>{page==="Transfers"?<TransferFields items={activeItems} locations={locations} company={company}/>:<>
-            <Field label="Stock item"><Select aria-label="Stock item" value={selected} onChange={e=>setSelected(e.target.value)} required name="item_id"><option value="">Select item</option>{scopedItems.map(i=><option key={i.id} value={i.id}>{label(i)}</option>)}</Select></Field>
-            <Field label="Stock location"><Select aria-label="Stock location" key={selected} required name="location_id"><option value="">Select location</option>{locations.filter(l=>l.company_code===item?.company_code).map(l=><option key={l.id} value={l.id}>{referencePath(locations,l.id)}</option>)}</Select></Field>
+            <Field label="Stock item"><Select aria-label="Stock item" value={selected} onChange={e=>{setSelected(e.target.value);setCountLocation("");}} required name="item_id"><option value="">Select item</option>{scopedItems.map(i=><option key={i.id} value={i.id}>{label(i)}</option>)}</Select></Field>
+            <Field label="Stock location"><Select aria-label="Stock location" key={selected+":"+countMode} required name="location_id" {...(countMode?{value:countLocation,onChange:e=>setCountLocation(e.target.value)}:{})}><option value="">Select location</option>{locations.filter(l=>l.company_code===item?.company_code).map(l=><option key={l.id} value={l.id}>{referencePath(locations,l.id)}</option>)}</Select></Field>
           </>}
-          {page==="Stock Movements"&&<Field label="Movement type"><Select aria-label="Movement type" name="kind"><option value="receive">Stock in</option><option value="issue">Stock out</option><option value="adjust">Adjustment (+/−)</option></Select></Field>}
-          <Field label="Quantity"><input className="control" name="quantity" inputMode="decimal" required placeholder="0.000"/></Field>
-          {page==="Stock Movements"?<><Field label="Reason"><input className="control" name="reason" required maxLength={500}/></Field><Field label="Reference"><input className="control" name="reference" maxLength={200}/></Field></>:page==="Requisitions"?<><Field label="Department"><input className="control" name="department" required maxLength={200}/></Field><Field label="Purpose"><input className="control" name="purpose" required maxLength={500}/></Field></>:null}</>}
+          {page==="Stock Movements"&&!countMode&&<Field label="Movement type"><Select aria-label="Movement type" name="kind"><option value="receive">Stock in</option><option value="issue">Stock out</option><option value="adjust">Adjustment (+/−)</option></Select></Field>}
+          {page==="Stock Movements"&&countMode&&countLocation&&detail&&<p role="note" className="sm:col-span-2 text-sm">Observed on hand: {detail.balances.find(b=>b.location_id===countLocation)?.on_hand??"0.000"} · Reserved: {detail.balances.find(b=>b.location_id===countLocation)?.reserved??"0.000"}. Enter the actual physical total, not a difference.</p>}
+          <Field label={page==="Stock Movements"&&countMode?"Counted quantity":"Quantity"}><input key={String(countMode)} className="control" name="quantity" inputMode="decimal" required placeholder="0.000"/></Field>
+          {page==="Stock Movements"?<><Field label="Reason"><input className="control" name="reason" required maxLength={countMode?400:500}/></Field>{!countMode&&<Field label="Reference"><input className="control" name="reference" maxLength={200}/></Field>}</>:page==="Requisitions"?<><Field label="Department"><input className="control" name="department" required maxLength={200}/></Field><Field label="Purpose"><input className="control" name="purpose" required maxLength={500}/></Field></>:null}</>}
         </fieldset>
         {!scopedItems.length&&<p className="text-sm text-muted-foreground">Create active items and locations in master data first.</p>}
-        <Button type="submit" disabled={blocked||reading||!scopedItems.length}>{busy?"Saving…":page==="Stock Movements"?"Record movement":page==="Transfers"?"Create transfer":"Create requisition"}</Button>
+        <Button type="submit" disabled={blocked||reading||!scopedItems.length||(page==="Stock Movements"&&countMode&&(!detail||!countLocation))}>{busy?"Saving…":page==="Stock Movements"?(countMode?"Reconcile physical count":"Record movement"):page==="Transfers"?"Create transfer":"Create requisition"}</Button>
       </form>
     </Card>}
     {page==="Stock Movements"?<Card className="space-y-3"><h2 className="text-lg font-semibold">Location balances and movement history</h2>

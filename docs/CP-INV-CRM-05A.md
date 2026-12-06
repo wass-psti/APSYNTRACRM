@@ -28,3 +28,6 @@ Add individual delivery receipt line history and explicit transfer/requisition U
 
 ## Operational intelligence candidate
 Add independent server-authoritative summary: six complete month slots with event counts, top eight active SKU categories and explicit remainder, and 90-day descriptive issue frequency for active items (0, 1–4, 5+; excludes transfer dispatch). No mixed-unit totals or model training. Dashboard has responsive accessible table and chart; existing stock and purchasing metrics remain intact. Category distribution is counts, not cost. All 6,651 existing identities must remain unchanged. Await terminal regression.
+
+## Physical stock count candidate
+Signed absolute physical count with observed balance version and current unit. Audit row persists even for zero variance; nonzero adjustment posts through the existing public movement function using a fresh child command within the same parent transaction. Stale balance or below-reservation count rejects without stock writes. No new approval hierarchy. Native Stock Movements form includes physical count mode and stocktakes report. Disposable SQL acceptance added; packaged browser and concurrency/reservation tests outstanding. No production changes.
