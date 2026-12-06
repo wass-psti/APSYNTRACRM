@@ -770,7 +770,7 @@ export function renderTimeTrackerNative({
  logGpsEligible=false,logGpsData=null,logGpsBusy=false,logGpsError='',logGpsErrorRecordId='',logExpandedRecordIds=[],mapEnabled=false,mapTheme='map',gpsEligible=false,gpsData=null,gpsView='map',gpsFilters={},gpsBusy=false,gpsError='',
  adminEligible=false,adminFullAccess=adminEligible,adminCanCreate=adminFullAccess,adminDirectory=[],adminSelectedIds=[],adminEditor=null,adminDeleteConfirm=null,adminBusy=false,adminError='',adminSuccess='',
  ojtSelected=null,ojtAttendance=null,ojtBusy=false,ojtPending=false,ojtError='',ojtSuccess='',
- ojtLocationSelection='Office-Base Duty',ojtGeoProgress='',gpsDiagnosticsAvailable=false
+ ojtLocationSelection='Office-Base Duty',ojtGeoProgress='',gpsDiagnosticsAvailable=false,reactOverview=false
 }={}){
  const sharedOjt=result?.status==='VERIFIED_READ'&&['SHARED_LOGIN','SHARED_DISABLED','SERVICE_UNAVAILABLE','SETUP_REQUIRED'].includes(result.ojtRoster?.mode);
  const ojtMode=sharedOjt&&result.ojtRoster.mode==='SHARED_LOGIN';
@@ -825,9 +825,15 @@ export function renderTimeTrackerNative({
   html+='<p class="tt-muted" role="status">Shared records are unavailable. Only verified personal attendance is available; refresh to retry.</p>';
  if(selected==='leave')html+='<section id="tt-lrm-host" class="tt-secondary-content" aria-label="Leave Manager"></section>';
  if(selected==='overview'){
-  html+=referencePage?renderReferenceOverview(result,now,overviewFilters):renderTimeTrackerOverview({
-  overview:result.overview,access:result.access,now,filters:overviewFilters
- });
+  const overviewMarkup=renderTimeTrackerOverview({
+   overview:result.overview,access:result.access,now,filters:overviewFilters
+  });
+  if(reactOverview&&!referencePage){
+   html+='<div class="tt-react-overview-mount" data-tt-react-overview-mount>'+
+    overviewMarkup+'</div>';
+  }else{
+   html+=referencePage?renderReferenceOverview(result,now,overviewFilters):overviewMarkup;
+  }
  }
  if(selected==='clock')html+=clockPage(result,busy,new Date(now),clockPending,clockPendingAction,locationPreference,{
   success,clockCorrectionNotice,geoPromptVisible,geoPermission,geoMessage,clockStage,workPlanDraft,displayName,referenceShell:reference,gpsDiagnosticsAvailable,ojtMode
