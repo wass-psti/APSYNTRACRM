@@ -62,7 +62,10 @@ export function createReactHostAdapter({
       try {
         root.unmount();
       } catch (cleanupError) {
-        console.error("[ReactHost] Root cleanup failed after render error.", cleanupError);
+        console.error(
+          "[ReactHost] Root cleanup failed after render error.",
+          cleanupError,
+        );
       }
 
       throw error;
