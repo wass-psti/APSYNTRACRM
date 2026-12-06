@@ -11,7 +11,9 @@ const REACT_STYLESHEET_URL = new URL(
 ).href;
 
 export const TIMETRACKER_REACT_HOST_MARKUP =
-  '<div id="timetracker-react-host" data-tt-react-mount></div>';
+  '<div id="timetracker-react-host" data-tt-react-mount>' +
+  '<div class="aps-board-loading" role="status" aria-live="polite">' +
+  "<span>Loading TimeTracker…</span></div></div>";
 
 function loadTimeTrackerReactStylesheet(container) {
   const documentRef = container?.ownerDocument;
