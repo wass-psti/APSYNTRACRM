@@ -3,7 +3,36 @@ BEGIN;
 SET LOCAL plpgsql.check_asserts=on;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims','{"sub":"20000000-0000-4000-8000-000000000001","role":"authenticated","session_id":"20000000-0000-4000-8000-000000000011"}',true);
-DO $$
+DO $
+DECLARE
+  w uuid:='00000000-0000-4000-8000-000000000001';
+  purchase_id uuid:='53000000-0000-4000-8000-000000000001';
+  line_id uuid;
+BEGIN
+  -- This receipt is intentionally posted after the 05A snapshot trigger exists.
+  PERFORM public.inventory_purchase_command_v1(w,gen_random_uuid(),purchase_id,'create',NULL,
+    jsonb_build_object(
+      'company_code','WASS','supplier_id','20000000-0000-4000-8000-000000000024',
+      'order_number','QA-PURCHASE-SNAPSHOT','currency','PHP',
+      'order_date','2026-12-06','expected_date','2026-12-10',
+      'lines',jsonb_build_array(jsonb_build_object(
+        'item_id','20000000-0000-4000-8000-000000000102',
+        'location_id','20000000-0000-4000-8000-000000000034',
+        'quantity','1.000','unit_price','10.0000'
+      ))
+    ));
+  PERFORM public.inventory_purchase_command_v1(w,gen_random_uuid(),purchase_id,'submit',1,'{}'::jsonb);
+  PERFORM public.inventory_purchase_command_v1(w,gen_random_uuid(),purchase_id,'confirm',2,'{}'::jsonb);
+  SELECT id INTO line_id FROM inventory.purchase_lines
+    WHERE workspace_id=w AND order_id=purchase_id;
+  IF line_id IS NULL THEN RAISE EXCEPTION 'Post-migration receipt fixture line was not created'; END IF;
+  PERFORM public.inventory_purchase_command_v1(w,gen_random_uuid(),purchase_id,'receive',3,
+    jsonb_build_object(
+      'delivery_reference','QA-SNAPSHOT-05A',
+      'lines',jsonb_build_array(jsonb_build_object('line_id',line_id,'quantity','1.000'))
+    ));
+END $;
+DO $
 DECLARE w uuid:='00000000-0000-4000-8000-000000000001'; r jsonb; next_page jsonb; k text;
   d date:=(now() AT TIME ZONE 'Asia/Manila')::date; row_count integer;
 BEGIN
@@ -43,7 +72,10 @@ BEGIN
   EXCEPTION WHEN SQLSTATE '42501' THEN NULL; END;
 END $$;
 RESET ROLE;
-UPDATE inventory.purchase_lines SET unit_price=99.0000 WHERE order_id='52000000-0000-4000-8000-000000000001';
+UPDATE inventory.purchase_lines SET unit_price=99.0000 WHERE order_id IN (
+  '52000000-0000-4000-8000-000000000001',
+  '53000000-0000-4000-8000-000000000001'
+);
 INSERT INTO inventory.item_identifiers(workspace_id,company_code,item_id,kind,value) VALUES
  ('00000000-0000-4000-8000-000000000001','WASS','20000000-0000-4000-8000-000000000102','barcode','QA-BARCODE-05A'),
  ('00000000-0000-4000-8000-000000000001','WASS','20000000-0000-4000-8000-000000000102','qr','APSYNTRA-INV:WASS:QA-NATIVE-001')
@@ -55,8 +87,10 @@ BEGIN
   r:=public.inventory_report_v1(w,'purchases','WASS');
   ASSERT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'records') x WHERE x->'cells'->>0='QA-PURCHASE-RACE' AND x->'cells'->>14='99.0000'), 'Purchase report did not reflect the updated current order price';
   r:=public.inventory_report_v1(w,'receipts','WASS');
+  ASSERT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'records') x WHERE x->'cells'->>0='QA-PURCHASE-SNAPSHOT'
+    AND x->'cells'->>9='1.000' AND x->'cells'->>10='10.0000' AND x->'cells'->>11='PHP'), 'Post-migration receipt report failed to retain original receipt-time price/currency';
   ASSERT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'records') x WHERE x->'cells'->>0='QA-PURCHASE-RACE'
-    AND x->'cells'->>9='2.000' AND x->'cells'->>10='10.0000' AND x->'cells'->>11='PHP'), 'Receipt report failed to retain original receipt-time price/currency';
+    AND x->'cells'->>10='Not captured' AND x->'cells'->>11='Not captured'), 'Legacy receipt without a snapshot was incorrectly assigned a historical cost';
   r:=public.inventory_identifier_lookup_v1(w,'WASS','QA-BARCODE-05A');
   ASSERT jsonb_array_length(r->'records')=1 AND r->'records'->0->>'sku'='QA-NATIVE-001' AND NOT (r->>'truncated')::boolean, 'Barcode lookup did not find the exact WASS item';
   r:=public.inventory_identifier_lookup_v1(w,'PSTI','QA-BARCODE-05A');
@@ -73,7 +107,8 @@ DO $$
 BEGIN
   ASSERT NOT has_function_privilege('anon','public.inventory_report_v1(uuid,text,text,date,date,text,integer)','EXECUTE'), 'Anonymous report execution unexpectedly available';
   ASSERT NOT has_function_privilege('anon','public.inventory_identifier_lookup_v1(uuid,text,text)','EXECUTE'), 'Anonymous identifier execution unexpectedly available';
-  ASSERT (SELECT count(*) FROM inventory.purchase_receipt_cost_snapshots WHERE order_id='52000000-0000-4000-8000-000000000001')=1, 'Receipt cost snapshot missing or duplicated';
+  ASSERT (SELECT count(*) FROM inventory.purchase_receipt_cost_snapshots WHERE order_id='53000000-0000-4000-8000-000000000001')=1, 'Post-migration receipt cost snapshot missing or duplicated';
+  ASSERT (SELECT count(*) FROM inventory.purchase_receipt_cost_snapshots WHERE order_id='52000000-0000-4000-8000-000000000001')=0, 'Legacy receipt was retroactively assigned a cost snapshot';
   ASSERT NOT has_table_privilege('authenticated','inventory.purchase_receipt_cost_snapshots','SELECT'), 'Receipt cost snapshot table unexpectedly exposed';
   ASSERT NOT EXISTS(SELECT 1 FROM inventory.stock_balances b WHERE b.on_hand<>coalesce((SELECT sum(m.delta)
     FROM inventory.stock_movements m WHERE m.workspace_id=b.workspace_id AND m.company_code=b.company_code AND m.item_id=b.item_id AND m.location_id=b.location_id),0)), 'Stock balance differs from movement ledger';
