@@ -232,7 +232,7 @@ try {
   const purchaseMap=identityMap(purchaseCatalog.objects);
   for(const [key,row] of transactionMap)assert.equal(purchaseMap.get(key)?.definition_md5,row.definition_md5,'Certified transaction catalog object changed: '+key);
   const purchaseAdded=[...purchaseMap].filter(([key])=>!transactionMap.has(key)).map(([,row])=>row);
-  const purchasePublic=['inventory_purchase_command_v1','inventory_purchases_v1','inventory_item_labels_v1','inventory_purchase_sources_v1','inventory_purchase_history_v1','inventory_purchase_metrics_v1'];
+  const purchasePublic=['inventory_purchase_command_v1','inventory_purchases_v1','inventory_item_labels_v1','inventory_purchase_sources_v1','inventory_purchase_history_v1','inventory_purchase_metrics_v1','inventory_purchase_context_v1'];
   assert.equal(purchaseAdded.filter(row=>row.schema==='public').length,purchasePublic.length);
   assert(purchaseAdded.every(row=>row.schema==='inventory'||(row.schema==='public'&&row.category==='routine'&&purchasePublic.some(name=>row.object_name.startsWith(name+'(')))),'Unexpected purchasing catalog additions');
   report.post_purchase_catalog={object_count:purchaseCatalog.object_count,identity_sha256:purchaseDigest,scope:purchaseCatalog.schemas,
