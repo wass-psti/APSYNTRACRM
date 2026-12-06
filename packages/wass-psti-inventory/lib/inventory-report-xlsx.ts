@@ -1,5 +1,5 @@
 import {strToU8,zipSync} from "fflate";
-import {reportDefinitions,type ReportKind,type ReportQuery,type ReportRow} from "@/lib/inventory-reports";
+import {reportDefinitions,type ReportKind,type ReportQuery,type ReportRow} from "./inventory-reports.ts";
 
 function xmlText(value:string):string{
   return value
