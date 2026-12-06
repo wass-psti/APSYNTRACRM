@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
+import {Activity,BookOpen,ChartNoAxesColumnIncreasing,ClipboardList,LayoutDashboard,MapPin,Package,ShoppingCart,Truck,type LucideIcon} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {Dialog} from "@/components/ui/dialog";
 import {Select} from "@/components/ui/select";
@@ -18,8 +19,20 @@ type Page="Dashboard"|"Inventory"|"Locations"|"Reference directories"|"Stock Mov
 const pages:Page[]=["Dashboard","Inventory","Locations","Reference directories","Stock Movements","Transfers","Requisitions","Purchasing","Reports"];
 type Editor={kind:"item";record?:Item}|{kind:ReferenceKind;record?:ReferenceRecord};
 const currency=new Intl.NumberFormat("en-PH",{style:"currency",currency:"PHP",maximumFractionDigits:4});
+const pageIcons:Record<Page,LucideIcon>={
+  Dashboard:LayoutDashboard,
+  Inventory:Package,
+  Locations:MapPin,
+  "Reference directories":BookOpen,
+  "Stock Movements":Activity,
+  Transfers:Truck,
+  Requisitions:ClipboardList,
+  Purchasing:ShoppingCart,
+  Reports:ChartNoAxesColumnIncreasing,
+};
 function NavIcon({page}:{page:Page}) {
-  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{page==="Dashboard"?<><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></>:page==="Inventory"?<><path d="m12 3 9 5v8l-9 5-9-5V8l9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/></>:<path d="M3 8h17m-5-5 5 5-5 5M21 16H4m5-5-5 5 5 5"/>}</svg>;
+  const Icon=pageIcons[page];
+  return <Icon aria-hidden="true" size={20} strokeWidth={1.8} className="shrink-0"/>;
 }
 function Status({item}:{item:Item}){return <span className="status status-neutral">{item.archived_at?"Archived":"Active"}</span>;}
 function nameOf(rows:ReferenceRecord[],id:string|null){return rows.find(r=>r.id===id)?.name??(id?"Unavailable reference":"Not assigned");}

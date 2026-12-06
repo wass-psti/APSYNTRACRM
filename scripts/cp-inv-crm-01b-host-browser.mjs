@@ -325,6 +325,17 @@ try {
   const fill=(label,value)=>page.getByLabel(label,{exact:true}).fill(value);
   const dialog=name=>page.getByRole('dialog',{name,exact:true});
   await page.getByRole('heading',{name:'Dashboard',exact:true}).waitFor();
+  const navigationIcons=await page.locator('nav[aria-label="Inventory navigation"] button.inventory-nav').evaluateAll(buttons=>buttons.map(button=>({
+    label:button.textContent.trim(),
+    iconClass:button.querySelector('svg')?.getAttribute('class')??'',
+    ariaHidden:button.querySelector('svg')?.getAttribute('aria-hidden')??null,
+  })));
+  assert.deepEqual(navigationIcons.map(item=>item.label),[
+    'Dashboard','Inventory','Locations','Reference directories','Stock Movements','Transfers','Requisitions','Purchasing','Reports',
+  ]);
+  assert.equal(navigationIcons.length,9);
+  assert.equal(new Set(navigationIcons.map(item=>item.iconClass)).size,9,'Each navigation item must use a distinct Lucide icon.');
+  assert.ok(navigationIcons.every(item=>item.iconClass.includes('lucide')&&item.ariaHidden==='true'),'Navigation icons must be Lucide SVGs hidden from assistive technology because button labels provide the accessible names.');
   await page.getByText('Native Inventory · persistent master data.',{exact:true}).waitFor();
   await page.getByText('Not yet available',{exact:true}).first().waitFor();
   await page.evaluate(()=>document.documentElement.setAttribute('data-aps-monday-theme','dark'));
