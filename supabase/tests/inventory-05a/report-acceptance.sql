@@ -20,9 +20,6 @@ BEGIN
     AND x->'cells'->>11='2.000' AND x->'cells'->>12='0.000');
   ASSERT NOT EXISTS(SELECT 1 FROM jsonb_array_elements(public.inventory_report_v1(w,'purchases','PSTI')->'records') x
     WHERE x->>'company'<>'PSTI');
-  r:=public.inventory_report_v1(w,'receipts','WASS');
-  ASSERT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'records') x WHERE x->'cells'->>0='QA-PURCHASE-RACE'
-    AND x->'cells'->>9='2.000' AND x->'cells'->>10='10.0000' AND x->'cells'->>11='PHP');
   r:=public.inventory_report_v1(w,'movements','WASS',d,d);
   ASSERT jsonb_array_length(r->'records')>0;
   r:=public.inventory_report_v1(w,'historical','WASS',NULL,d);
@@ -46,6 +43,32 @@ BEGIN
   EXCEPTION WHEN SQLSTATE '42501' THEN NULL; END;
 END $$;
 RESET ROLE;
+UPDATE inventory.purchase_lines SET unit_price=99.0000 WHERE order_id='52000000-0000-4000-8000-000000000001';
+INSERT INTO inventory.item_identifiers(workspace_id,company_code,item_id,kind,value) VALUES
+ ('00000000-0000-4000-8000-000000000001','WASS','20000000-0000-4000-8000-000000000102','barcode','QA-BARCODE-05A'),
+ ('00000000-0000-4000-8000-000000000001','WASS','20000000-0000-4000-8000-000000000102','qr','APSYNTRA-INV:WASS:QA-NATIVE-001');
+SET LOCAL ROLE authenticated;
+DO $$
+DECLARE w uuid:='00000000-0000-4000-8000-000000000001'; r jsonb;
+BEGIN
+  r:=public.inventory_report_v1(w,'purchases','WASS');
+  ASSERT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'records') x WHERE x->'cells'->>0='QA-PURCHASE-RACE' AND x->'cells'->>14='99.0000');
+  r:=public.inventory_report_v1(w,'receipts','WASS');
+  ASSERT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'records') x WHERE x->'cells'->>0='QA-PURCHASE-RACE'
+    AND x->'cells'->>9='2.000' AND x->'cells'->>10='10.0000' AND x->'cells'->>11='PHP');
+  ASSERT (SELECT count(*) FROM inventory.purchase_receipt_cost_snapshots WHERE order_id='52000000-0000-4000-8000-000000000001')=1;
+  r:=public.inventory_identifier_lookup_v1(w,'WASS','QA-BARCODE-05A');
+  ASSERT jsonb_array_length(r->'records')=1 AND r->'records'->0->>'sku'='QA-NATIVE-001' AND NOT (r->>'truncated')::boolean;
+  r:=public.inventory_identifier_lookup_v1(w,'PSTI','QA-BARCODE-05A');
+  ASSERT jsonb_array_length(r->'records')=0;
+  r:=public.inventory_identifier_lookup_v1(w,NULL,'APSYNTRA-INV:WASS:QA-NATIVE-001');
+  ASSERT jsonb_array_length(r->'records')=1 AND r->'records'->0->>'company_code'='WASS';
+  BEGIN
+    PERFORM public.inventory_identifier_lookup_v1(w,'WASS','   ');
+    RAISE EXCEPTION 'Blank identifier accepted';
+  EXCEPTION WHEN SQLSTATE '22023' THEN NULL; END;
+END $$;
+RESET ROLE;
 DO $$
 BEGIN
   ASSERT NOT has_function_privilege('anon','public.inventory_report_v1(uuid,text,text,date,date,text,integer)','EXECUTE');
@@ -54,3 +77,5 @@ BEGIN
 END $$;
 ROLLBACK;
 SELECT 'CP_INV_05A_REPORT_SQL_PASS';
+SELECT 'CP_INV_05A_IDENTIFIER_SQL_PASS';
+SELECT 'CP_INV_05A_RECEIPT_COST_SNAPSHOT_SQL_PASS';

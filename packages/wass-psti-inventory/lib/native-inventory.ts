@@ -48,6 +48,7 @@ export type PurchaseSources=DocumentPage<PurchaseSource>&{sourceAvailable:boolea
 export type PurchaseHistoryRecord={command_id:string;workspace_id:string;order_id:string;delivery_reference:string;actor_id:string;received_at:string;lines:{line_id:string;quantity:string}[]};
 export type PurchaseMetrics={openOrders:number;awaitingConfirmation:number;receivingOrders:number;overdueOrders:number;incomingItems:number};
 export type PurchaseAction="create"|"edit"|"submit"|"confirm"|"cancel"|"receive"|"close_remainder";
+export type IdentifierLookupPage={records:Item[];truncated:boolean};
 export type ReplenishmentPolicy={itemId:string;companyCode:Company;itemVersion:string;unitId:string;minimum:string;version:string;reorder:string|null;maximum:string|null;valid:boolean;archived:boolean};
 function parseReplenishmentPolicy(r:JsonObject,company:Company,itemId:string):ReplenishmentPolicy{
   if(r.companyCode!==company||r.itemId!==itemId||!validId(r.unitId)||!ordinal(r.itemVersion)||!(r.version==="0"||ordinal(r.version))||
@@ -207,6 +208,19 @@ export function createNativeInventoryRepository(scope:InventoryScope) {
     return response;
   }
   return {
+    async lookupIdentifier(company:CompanyFilter,value:string):Promise<IdentifierLookupPage>{
+      const identifier=value.trim();
+      if(!identifier||identifier.length>512)throw Error('Enter a barcode, QR identifier or SKU.');
+      const row=await rpc('inventory_identifier_lookup_v1',{p_company_code:company==='ALL'?null:company,p_value:identifier},'inventory-identifier-lookup-v1');
+      if(row.companyCode!==(company==='ALL'?null:company)||typeof row.truncated!=='boolean')throw Error('Identifier lookup scope is invalid.');
+      const foundItems=records(row.records).map(x=>validateItem(x,workspaceId));
+      if(foundItems.length>10||new Set(foundItems.map(x=>x.id)).size!==foundItems.length||foundItems.some(x=>
+        (company!=='ALL'&&x.company_code!==company)||x.archived_at!==null||
+        (x.sku.toLowerCase()!==identifier.toLowerCase()&&!x.identifiers.some(id=>id.value.trim().toLowerCase()===identifier.toLowerCase()))))
+        throw Error('Identifier lookup results do not match the requested code.');
+      if(row.truncated&&foundItems.length!==10)throw Error('Identifier lookup pagination is inconsistent.');
+      return {records:foundItems,truncated:row.truncated};
+    },
     async replenishmentPolicy(company:Company,itemId:string):Promise<ReplenishmentPolicy>{
       return parseReplenishmentPolicy(await rpc("inventory_replenishment_policy_v1",{p_company_code:company,p_item_id:itemId},"inventory-replenishment-policy-v1"),company,itemId);
     },

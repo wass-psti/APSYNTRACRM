@@ -298,9 +298,12 @@ try {
   const reportMap=identityMap(reportCatalog.objects);
   for(const [key,row] of purchaseMap)assert.equal(reportMap.get(key)?.definition_md5,row.definition_md5,'Certified purchasing identity changed: '+key);
   const reportAdded=[...reportMap].filter(([key])=>!purchaseMap.has(key)).map(([,row])=>row);
-  assert(reportAdded.length>0&&reportAdded.every(row=>row.schema==='inventory'||(row.schema==='public'&&row.category==='routine'&&['inventory_report_v1(','inventory_operational_summary_v1(','inventory_stocktake_command_v1(','inventory_replenishment_policy_v1(','inventory_set_replenishment_policy_v1('].some(name=>row.object_name.startsWith(name)))),'Unexpected report catalog changes');
+  assert(reportAdded.length>0&&reportAdded.every(row=>row.schema==='inventory'||(row.schema==='public'&&row.category==='routine'&&['inventory_report_v1(','inventory_operational_summary_v1(','inventory_stocktake_command_v1(','inventory_replenishment_policy_v1(','inventory_set_replenishment_policy_v1(','inventory_identifier_lookup_v1('].some(name=>row.object_name.startsWith(name)))),'Unexpected report catalog changes');
   const reportAcceptance=sql(readFileSync('supabase/tests/inventory-05a/report-acceptance.sql','utf8'));
   assert(reportAcceptance.includes('CP_INV_05A_REPORT_SQL_PASS'));
+  assert(reportAcceptance.includes('CP_INV_05A_IDENTIFIER_SQL_PASS'));
+  assert(reportAcceptance.includes('CP_INV_05A_RECEIPT_COST_SNAPSHOT_SQL_PASS'));
+  report.steps.push({name:'CP-INV-CRM-05A immutable receipt-time purchase currency cost snapshot and signed barcode/QR/SKU lookup',status:'PASS'});
   report.steps.push({name:'CP-INV-CRM-05A signed operational reports, scope, pagination and historical quantity',status:'PASS'});
   const stocktakeAcceptance=sql(readFileSync('supabase/tests/inventory-05a/stocktake-acceptance.sql','utf8'));
   assert(stocktakeAcceptance.includes('CP_INV_05A_STOCKTAKE_SQL_PASS'));

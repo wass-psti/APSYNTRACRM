@@ -65,6 +65,12 @@ try {
           months:['07','08','09','10','11','12'].map(month=>({month:'2026-'+month,received:month==='12'?3:0,issued:0,adjusted:0})),
           categories:n?[{id:state.categories[0].id,label:state.categories[0].name,count:n}]:[],frequency:{none:n,occasional:0,frequent:0},activeCount:n});
       }
+      if(name==='inventory_identifier_lookup_v1'){
+        const value=String(a.p_value??'').trim().toLowerCase();
+        const records=state.items.filter(i=>!i.archived_at&&(!a.p_company_code||i.company_code===a.p_company_code)&&
+          (i.sku.toLowerCase()===value||(i.identifiers??[]).some(x=>x.value.trim().toLowerCase()===value)));
+        return structuredClone({...envelope,contract:'inventory-identifier-lookup-v1',companyCode:a.p_company_code,records:records.slice(0,10),truncated:records.length>10});
+      }
       if(name==='inventory_report_v1'){
         if(!state.reports)throw fail('PGRST202',404);
         const kind=a.p_kind,company=a.p_company_code;
@@ -336,10 +342,15 @@ try {
   await page.getByLabel('Unit',{exact:true}).selectOption({label:'Piece'});
   await page.getByLabel('Supplier',{exact:true}).selectOption({label:'Fixture supplier'});
   await page.getByLabel('Warehouse / location',{exact:true}).selectOption({label:'Warehouse / Room'});
-  await fill('Barcode','QA-BAR-001');await fill('QR identifier','QA-QR-001');await fill('Minimum stock','2');await fill('Unit cost (PHP)','100');
+  await go('Use SKU as barcode');await go('Generate QR payload');
+  assert.equal(await page.getByLabel('Barcode',{exact:true}).inputValue(),'QA-NATIVE-001');
+  assert.equal(await page.getByLabel('QR identifier',{exact:true}).inputValue(),'APSYNTRA-INV:WASS:QA-NATIVE-001');
+  await page.getByLabel('Barcode preview',{exact:true}).waitFor();await page.getByLabel('QR code preview',{exact:true}).waitFor();
+  await fill('Minimum stock','2');await fill('Unit cost (PHP)','100');
   await go('Save item');await dialog('New item').waitFor({state:'hidden'});
   await page.getByText('Fixture relay',{exact:true}).first().waitFor();
-  await page.getByRole('row').filter({hasText:'QA-NATIVE-001'}).getByRole('button',{name:'View'}).click();
+  await go('Scan barcode / QR');await fill('Barcode or QR value','QA-NATIVE-001');await go('Find item');
+  await page.getByRole('dialog',{name:'Fixture relay'}).waitFor();
   await go('Edit item');await fill('Item name','Fixture relay updated');await go('Save item');await page.getByText('Fixture relay updated',{exact:true}).first().waitFor();
   await page.getByRole('textbox',{name:'Search loaded items'}).fill('QA-NATIVE');
   await page.evaluate(async()=>{const {syncInventory,scope}=window.inventoryHarness;await syncInventory(scope);});
@@ -571,7 +582,7 @@ try {
   await go('Refresh');await page.getByRole('alert').getByText(/not activated/).waitFor();
   const calls=await page.evaluate(()=>window.inventoryHarness.calls);
   assert.ok(calls.some(x=>x.name==='inventory_snapshot_v1'&&x.kind==='read'));
-  const readNames=['inventory_snapshot_v1','inventory_metrics_v1','inventory_stock_detail_v1','inventory_documents_v1','inventory_batches_v1','inventory_stock_overview_v1','inventory_item_labels_v1','inventory_purchases_v1','inventory_purchase_sources_v1','inventory_purchase_history_v1','inventory_purchase_metrics_v1','inventory_purchase_context_v1','inventory_report_v1','inventory_operational_summary_v1','inventory_replenishment_policy_v1'];
+  const readNames=['inventory_identifier_lookup_v1','inventory_snapshot_v1','inventory_metrics_v1','inventory_stock_detail_v1','inventory_documents_v1','inventory_batches_v1','inventory_stock_overview_v1','inventory_item_labels_v1','inventory_purchases_v1','inventory_purchase_sources_v1','inventory_purchase_history_v1','inventory_purchase_metrics_v1','inventory_purchase_context_v1','inventory_report_v1','inventory_operational_summary_v1','inventory_replenishment_policy_v1'];
   assert.ok(calls.filter(x=>readNames.includes(x.name)).every(x=>x.kind==='read'));
   assert.ok(calls.filter(x=>!readNames.includes(x.name)).every(x=>x.kind==='mutation'&&x.retry===false));
   assert.deepEqual(errors,[]);

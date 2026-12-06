@@ -1,4 +1,5 @@
--- CP-INV-CRM-05A operational reporting candidate; no cost policy or stock writes.
+-- CP-INV-CRM-05A reports, traceable receipt costs, physical counts and identifier tools.
+-- Original purchase-currency snapshots are not functional-currency valuation.
 BEGIN;
 -- Additive physical counts. No alteration to certified movement functions.
 CREATE TABLE inventory.stocktakes (
@@ -146,6 +147,67 @@ REVOKE ALL ON FUNCTION public.inventory_replenishment_policy_v1(uuid,text,uuid),
 GRANT EXECUTE ON FUNCTION public.inventory_replenishment_policy_v1(uuid,text,uuid),
   public.inventory_set_replenishment_policy_v1(uuid,uuid,text,uuid,bigint,bigint,numeric,numeric) TO authenticated;
 
+-- Preserve the exact purchase unit price and currency at each posted receipt.
+-- This is an original-currency snapshot, not an FX conversion or weighted-average cost.
+CREATE TABLE inventory.purchase_receipt_cost_snapshots (
+  workspace_id uuid NOT NULL, order_id uuid NOT NULL, command_id uuid NOT NULL, line_id uuid NOT NULL,
+  unit_price numeric(18,4) NOT NULL CHECK(unit_price>=0 AND unit_price<100000000000000 AND unit_price<>'NaN'::numeric),
+  currency text NOT NULL CHECK(currency IN ('PHP','USD','EUR','JPY','SGD','GBP','AUD','CNY')),
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY(workspace_id,order_id,command_id,line_id),
+  FOREIGN KEY(workspace_id,order_id,command_id,line_id)
+    REFERENCES inventory.purchase_receipt_lines(workspace_id,order_id,command_id,line_id)
+);
+ALTER TABLE inventory.purchase_receipt_cost_snapshots ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE inventory.purchase_receipt_cost_snapshots FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE FUNCTION inventory.capture_purchase_receipt_cost_snapshot() RETURNS trigger
+LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE price numeric(18,4); currency_code text;
+BEGIN
+  SELECT l.unit_price,o.currency INTO price,currency_code
+  FROM inventory.purchase_lines l
+  JOIN inventory.purchase_orders o ON o.workspace_id=l.workspace_id AND o.id=l.order_id
+  WHERE l.workspace_id=NEW.workspace_id AND l.order_id=NEW.order_id AND l.id=NEW.line_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Purchase receipt line cost unavailable' USING ERRCODE='PT409'; END IF;
+  INSERT INTO inventory.purchase_receipt_cost_snapshots(workspace_id,order_id,command_id,line_id,unit_price,currency)
+    VALUES(NEW.workspace_id,NEW.order_id,NEW.command_id,NEW.line_id,price,currency_code);
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER inventory_capture_purchase_receipt_cost
+AFTER INSERT ON inventory.purchase_receipt_lines
+FOR EACH ROW EXECUTE FUNCTION inventory.capture_purchase_receipt_cost();
+
+CREATE FUNCTION public.inventory_identifier_lookup_v1(p_workspace_id uuid,p_company_code text,p_value text)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
+DECLARE a uuid; matches jsonb; n integer;
+BEGIN
+  a:=inventory.require_workspace(p_workspace_id);
+  IF (p_company_code IS NOT NULL AND p_company_code NOT IN ('WASS','PSTI'))
+    OR p_value IS NULL OR length(btrim(p_value)) NOT BETWEEN 1 AND 512 THEN
+    RAISE EXCEPTION 'Invalid identifier lookup' USING ERRCODE='22023';
+  END IF;
+  WITH found AS (
+    SELECT i.* FROM inventory.items i
+    WHERE i.workspace_id=p_workspace_id AND i.archived_at IS NULL
+      AND (p_company_code IS NULL OR i.company_code=p_company_code)
+      AND (lower(btrim(i.sku))=lower(btrim(p_value)) OR EXISTS(
+        SELECT 1 FROM inventory.item_identifiers x WHERE x.workspace_id=i.workspace_id
+          AND x.company_code=i.company_code AND x.item_id=i.id AND lower(btrim(x.value))=lower(btrim(p_value))))
+    ORDER BY i.company_code,i.sku,i.id LIMIT 11
+  )
+  SELECT coalesce(jsonb_agg(to_jsonb(i)||jsonb_build_object('identifiers',
+    coalesce((SELECT jsonb_agg(jsonb_build_object('kind',x.kind,'value',x.value) ORDER BY x.kind)
+      FROM inventory.item_identifiers x WHERE x.workspace_id=i.workspace_id AND x.company_code=i.company_code AND x.item_id=i.id),'[]'::jsonb))
+    ORDER BY i.company_code,i.sku,i.id),'[]'::jsonb),count(*) INTO matches,n FROM found i;
+  RETURN jsonb_build_object('contract','inventory-identifier-lookup-v1','workspaceId',p_workspace_id,'actorId',a,
+    'companyCode',p_company_code,'records',matches,'truncated',n>10);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.inventory_identifier_lookup_v1(uuid,text,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.inventory_identifier_lookup_v1(uuid,text,text) TO authenticated;
+
 CREATE FUNCTION public.inventory_report_v1(
   p_workspace_id uuid,p_kind text,p_company_code text DEFAULT NULL,
   p_from date DEFAULT NULL,p_through date DEFAULT NULL,p_after text DEFAULT NULL,p_limit integer DEFAULT 50
@@ -203,10 +265,11 @@ BEGIN
     UNION ALL
     SELECT r.command_id::text||':'||lpad(l.line_number::text,2,'0'),o.company_code,NULL::text,
       jsonb_build_array(o.order_number,r.delivery_reference,to_char(r.received_at AT TIME ZONE 'Asia/Manila','YYYY-MM-DD HH24:MI:SS.US'),
-        o.company_code,o.supplier_name,i.sku,i.name,loc.name,u.name,rl.quantity::text,l.unit_price::text,o.currency)
+        o.company_code,o.supplier_name,i.sku,i.name,loc.name,u.name,rl.quantity::text,coalesce(cost.unit_price::text,'Not captured'),coalesce(cost.currency,'Not captured'))
     FROM inventory.purchase_receipts r JOIN inventory.purchase_orders o ON o.workspace_id=r.workspace_id AND o.id=r.order_id
     JOIN inventory.purchase_receipt_lines rl ON rl.workspace_id=r.workspace_id AND rl.order_id=r.order_id AND rl.command_id=r.command_id
     JOIN inventory.purchase_lines l ON l.workspace_id=rl.workspace_id AND l.order_id=rl.order_id AND l.id=rl.line_id
+    LEFT JOIN inventory.purchase_receipt_cost_snapshots cost ON cost.workspace_id=rl.workspace_id AND cost.order_id=rl.order_id AND cost.command_id=rl.command_id AND cost.line_id=rl.line_id
     JOIN inventory.items i ON i.workspace_id=l.workspace_id AND i.id=l.item_id AND i.company_code=l.company_code
     JOIN inventory.locations loc ON loc.workspace_id=l.workspace_id AND loc.id=l.location_id AND loc.company_code=l.company_code
     JOIN inventory.units u ON u.workspace_id=l.workspace_id AND u.id=l.unit_id
