@@ -15,3 +15,6 @@ Transfers and requisitions (reservation, dispatch, partial receipts, returns), o
 
 ## Lifecycle candidate extension
 Movement candidate run 47632016865 passed; artifact 15979759120. Add single-item transfer and requisition documents matching the synthetic UI, explicit destination item/unit matching, approved reservations, dispatch, partial receipt, partial issue and returns, cancellation release, open-obligation guards, version checks and idempotent commands. Header/line multi-item expansion remains pending; do not claim full scope. New document list RPC is paginated. Both SQL candidates remain unregistered. Lifecycle acceptance executes after existing movement concurrency checks. Native UI and production activation remain pending.
+
+## Frontend contract adapter
+Add signed movement posting, stock detail, document listing and versioned transfer/requisition command methods, exact decimal validation and receipt scope tests. No production UI toggle yet; actual operational page integration and browser fixture coverage remain pending.

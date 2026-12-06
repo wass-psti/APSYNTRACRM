@@ -30,6 +30,20 @@ export type Snapshot = {
 };
 export type SignedInventoryApi = {rpc(name:string,args:Record<string,unknown>,options?:{signal?:AbortSignal;retryUnauthorized?:boolean}):Promise<unknown>};
 export type InventoryScope = {api:SignedInventoryApi;userId:string;workspaceId:string;signal:AbortSignal};
+export type MovementKind="receive"|"issue"|"adjust";
+export type MovementInput={company:Company;itemId:string;locationId:string;kind:MovementKind;delta:string;reason:string;reference?:string};
+export type StockBalance={workspace_id:string;company_code:Company;item_id:string;location_id:string;on_hand:string;reserved:string;available:string;version:string};
+export type StockMovement={id:string;workspace_id:string;company_code:Company;item_id:string;location_id:string;kind:MovementKind;delta:string;before_quantity:string;after_quantity:string;reason:string;reference:string;created_at:string};
+export type MovementReceipt={commandId:string;movementId:string;companyCode:Company;itemId:string;locationId:string;before:string;delta:string;after:string;reserved:string;version:string};
+export type StockDetail={balances:StockBalance[];movements:StockMovement[];nextCursor:string|null};
+export type TransferRecord={id:string;workspace_id:string;source_company:Company;source_item:string;source_location:string;destination_company:Company;destination_item:string;destination_location:string;quantity:string;received:string;status:"draft"|"requested"|"approved"|"in_transit"|"partially_received"|"received"|"cancelled";version:string};
+export type RequisitionRecord={id:string;workspace_id:string;company_code:Company;item_id:string;location_id:string;department:string;purpose:string;quantity:string;issued:string;returned:string;status:"requested"|"approved"|"partially_issued"|"issued"|"returned"|"cancelled";version:string};
+export type TransferInput=Pick<TransferRecord,"source_company"|"source_item"|"source_location"|"destination_company"|"destination_item"|"destination_location"|"quantity">;
+export type RequisitionInput=Pick<RequisitionRecord,"company_code"|"item_id"|"location_id"|"department"|"purpose"|"quantity">;
+export type TransferAction="create"|"submit"|"approve"|"dispatch"|"receive"|"cancel";
+export type RequisitionAction="create"|"approve"|"issue"|"return"|"cancel";
+export type DocumentKind="transfer"|"requisition";
+export type DocumentPage<T>={records:T[];nextCursor:string|null};
 type JsonObject=Record<string,unknown>;
 function object(value:unknown):JsonObject {
   if(!value||typeof value!=="object"||Array.isArray(value))throw Error("Invalid Inventory response.");
@@ -55,6 +69,48 @@ function validateItem(value:JsonObject,workspaceId:string) {
     throw Error("Inventory item response is invalid.");
   return value as Item;
 }
+function decimal(value:unknown):value is string {return typeof value==="string"&&/^-?\d{1,15}\.\d{3}$/.test(value);}
+export function normalizeMovementQuantity(value:string):string {
+  const text=value.trim();
+  if(!/^-?\d{1,15}(?:\.\d{1,3})?$/.test(text))throw Error("Enter a quantity with at most three decimal places.");
+  const [whole,fraction=""]=text.split(".");
+  const normalized=whole+"."+fraction.padEnd(3,"0");
+  if(quantity(normalized)===0n)throw Error("Enter a nonzero quantity.");
+  return normalized;
+}
+function ordinal(value:unknown):value is string {return typeof value==="string"&&/^[1-9]\d{0,18}$/.test(value)&&BigInt(value)<=9223372036854775807n;}
+function quantity(value:string):bigint {return BigInt(value.replace(".",""));}
+function requireDecimal(value:unknown):string {if(!decimal(value))throw Error("Invalid exact stock quantity.");return value;}
+function validStockKind(value:unknown):value is MovementKind {return value==="receive"||value==="issue"||value==="adjust";}
+function validateDocument(row:JsonObject,kind:"transfer",workspaceId:string):TransferRecord;
+function validateDocument(row:JsonObject,kind:"requisition",workspaceId:string):RequisitionRecord;
+function validateDocument(row:JsonObject,kind:DocumentKind,workspaceId:string):TransferRecord|RequisitionRecord;
+function validateDocument(row:JsonObject,kind:DocumentKind,workspaceId:string):TransferRecord|RequisitionRecord {
+  if(!validId(row.id)||row.workspace_id!==workspaceId||!ordinal(row.version)||quantity(requireDecimal(row.quantity))<=0n)
+    throw Error("Invalid Inventory document response.");
+  const total=quantity(requireDecimal(row.quantity));
+  if(kind==="transfer"){
+    const received=quantity(requireDecimal(row.received));
+    if(!isCompany(row.source_company)||!isCompany(row.destination_company)||!validId(row.source_item)||!validId(row.destination_item)||
+      !validId(row.source_location)||!validId(row.destination_location)||row.source_location===row.destination_location||
+      !["draft","requested","approved","in_transit","partially_received","received","cancelled"].includes(String(row.status))||
+      received<0n||received>total||(row.status==="received"&&received!==total)||
+      (row.status==="partially_received"&&(received<=0n||received>=total))||
+      (!["received","partially_received"].includes(String(row.status))&&received!==0n))
+      throw Error("Invalid Inventory transfer response.");
+    return row as TransferRecord;
+  }
+  const issued=quantity(requireDecimal(row.issued)),returned=quantity(requireDecimal(row.returned));
+  if(!isCompany(row.company_code)||!validId(row.item_id)||!validId(row.location_id)||typeof row.department!=="string"||
+    typeof row.purpose!=="string"||!["requested","approved","partially_issued","issued","returned","cancelled"].includes(String(row.status))||
+    issued<0n||issued>total||returned<0n||returned>issued||
+    (["requested","approved","cancelled"].includes(String(row.status))&&issued!==0n)||
+    (row.status==="partially_issued"&&(issued<=0n||issued>=total))||
+    (row.status==="issued"&&(issued!==total||returned>=issued))||
+    (row.status==="returned"&&(issued!==total||returned!==issued)))
+    throw Error("Invalid Inventory requisition response.");
+  return row as RequisitionRecord;
+}
 export function createNativeInventoryRepository(scope:InventoryScope) {
   const {api,userId,workspaceId,signal}=scope;
   async function rpc(name:string,args:Record<string,unknown>,contract:string,write=false) {
@@ -66,6 +122,65 @@ export function createNativeInventoryRepository(scope:InventoryScope) {
     return response;
   }
   return {
+    async stockDetail(company:Company,itemId:string,beforeId:string|null=null):Promise<StockDetail> {
+      const row=await rpc("inventory_stock_detail_v1",{p_company_code:company,p_item_id:itemId,p_before_id:beforeId,p_limit:50},"inventory-stock-detail-v1");
+      if(row.companyCode!==company||row.itemId!==itemId||(row.nextCursor!==null&&!ordinal(row.nextCursor)))
+        throw Error("Inventory stock scope is invalid.");
+      const inScope=(x:JsonObject)=>x.workspace_id===workspaceId&&x.company_code===company&&x.item_id===itemId&&validId(x.location_id);
+      const balances=records(row.balances).map(x=>{
+        const on=quantity(requireDecimal(x.on_hand)),reserved=quantity(requireDecimal(x.reserved)),available=quantity(requireDecimal(x.available));
+        if(!inScope(x)||!ordinal(x.version)||on<0n||reserved<0n||available<0n||on-reserved!==available)
+          throw Error("Invalid stock balance.");
+        return x as StockBalance;
+      });
+      const movements=records(row.movements).map(x=>{
+        const before=quantity(requireDecimal(x.before_quantity)),delta=quantity(requireDecimal(x.delta)),after=quantity(requireDecimal(x.after_quantity));
+        if(!inScope(x)||!ordinal(x.id)||!validStockKind(x.kind)||before<0n||after<0n||delta===0n||before+delta!==after||
+          (x.kind==="receive"&&delta<0n)||(x.kind==="issue"&&delta>0n)||typeof x.reason!=="string"||
+          typeof x.reference!=="string"||typeof x.created_at!=="string")
+          throw Error("Invalid stock movement.");
+        return x as StockMovement;
+      });
+      if(new Set(balances.map(x=>x.location_id)).size!==balances.length||movements.length>50||
+        movements.some((x,i)=>i>0?BigInt(x.id)>=BigInt(movements[i-1].id):beforeId!==null&&BigInt(x.id)>=BigInt(beforeId))||
+        (row.nextCursor!==null&&(movements.length===0||row.nextCursor!==movements.at(-1)?.id)))
+        throw Error("Invalid stock detail pagination.");
+      return {balances,movements,nextCursor:row.nextCursor as string|null};
+    },
+    async postMovement(commandId:string,input:MovementInput):Promise<MovementReceipt> {
+      const row=await rpc("inventory_post_movement_v1",{p_command_id:commandId,p_company_code:input.company,p_item_id:input.itemId,
+        p_location_id:input.locationId,p_kind:input.kind,p_delta:input.delta,p_reason:input.reason,p_reference:input.reference??""},"inventory-movement-v1",true);
+      const before=quantity(requireDecimal(row.before)),delta=quantity(requireDecimal(row.delta)),after=quantity(requireDecimal(row.after)),reserved=quantity(requireDecimal(row.reserved));
+      if(row.commandId!==commandId||row.companyCode!==input.company||row.itemId!==input.itemId||row.locationId!==input.locationId||
+        !ordinal(row.movementId)||!ordinal(row.version)||before<0n||reserved<0n||after<reserved||before+delta!==after||
+        delta!==quantity(normalizeMovementQuantity(input.delta)))
+        throw Error("Inventory movement receipt could not be reconciled. Retain the original command ID.");
+      return row as MovementReceipt;
+    },
+    async documents(kind:DocumentKind,company:CompanyFilter="ALL",afterId:string|null=null):Promise<DocumentPage<TransferRecord|RequisitionRecord>> {
+      const row=await rpc("inventory_documents_v1",{p_kind:kind,p_company_code:company==="ALL"?null:company,p_after_id:afterId,p_limit:50},"inventory-documents-v1");
+      if(row.kind!==kind||(row.nextCursor!==null&&!validId(row.nextCursor)))throw Error("Invalid Inventory document page.");
+      const result=records(row.records).map(x=>validateDocument(x,kind,workspaceId));
+      if(result.length>50||result.some((x,i)=>("source_company" in x?company!=="ALL"&&x.source_company!==company&&x.destination_company!==company:company!=="ALL"&&x.company_code!==company)||
+        (i>0?x.id<=result[i-1].id:afterId!==null&&x.id<=afterId))||
+        (row.nextCursor!==null&&(result.length===0||row.nextCursor!==result.at(-1)?.id)))
+        throw Error("Invalid Inventory document scope or pagination.");
+      return {records:result,nextCursor:row.nextCursor as string|null};
+    },
+    async transferCommand(commandId:string,id:string,action:TransferAction,expectedVersion:string|null,record:TransferInput|{quantity:string}|Record<string,never>={}):Promise<TransferRecord> {
+      const row=await rpc("inventory_transfer_command_v1",{p_command_id:commandId,p_id:id,p_action:action,p_expected_version:expectedVersion,p_record:record},"inventory-transfer-v1",true);
+      const saved=validateDocument(object(row.record),"transfer",workspaceId);
+      if(row.commandId!==commandId||saved.id!==id||BigInt(saved.version)!==(expectedVersion===null?1n:BigInt(expectedVersion)+1n))
+        throw Error("Inventory transfer receipt could not be reconciled. Retain the original command ID.");
+      return saved;
+    },
+    async requisitionCommand(commandId:string,id:string,action:RequisitionAction,expectedVersion:string|null,record:RequisitionInput|{quantity:string}|Record<string,never>={}):Promise<RequisitionRecord> {
+      const row=await rpc("inventory_requisition_command_v1",{p_command_id:commandId,p_id:id,p_action:action,p_expected_version:expectedVersion,p_record:record},"inventory-requisition-v1",true);
+      const saved=validateDocument(object(row.record),"requisition",workspaceId);
+      if(row.commandId!==commandId||saved.id!==id||BigInt(saved.version)!==(expectedVersion===null?1n:BigInt(expectedVersion)+1n))
+        throw Error("Inventory requisition receipt could not be reconciled. Retain the original command ID.");
+      return saved;
+    },
     async snapshot(company:CompanyFilter="ALL",afterId:string|null=null,includeArchived=false):Promise<Snapshot> {
       const row=await rpc("inventory_snapshot_v1",{p_company_code:company==="ALL"?null:company,p_after_id:afterId,p_limit:50,p_include_archived:includeArchived},"inventory-snapshot-v1");
       const companies=records(row.companies);
