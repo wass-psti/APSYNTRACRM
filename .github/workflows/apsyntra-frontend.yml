@@ -32,6 +32,7 @@ on:
       - "packages/wass-psti-inventory/**"
       - "scripts/build-intracom-react-host.mjs"
       - "scripts/build-timetracker-react-host.mjs"
+      - "scripts/cp-crm-fe-mod-01c-worker-browser.mjs"
       - "scripts/cp-intracom-ui-01-browser.mjs"
       - "scripts/cp-intracom-ui-02a-worker-browser.mjs"
       - "scripts/cp-intracom-ui-03a-worker-browser.mjs"
@@ -175,6 +176,7 @@ jobs:
           set -euo pipefail
           node --check scripts/build-intracom-react-host.mjs
           node --check scripts/build-timetracker-react-host.mjs
+          node --check scripts/cp-crm-fe-mod-01c-worker-browser.mjs
           node --check frontend/time-tracker-react-host.js
           node --check frontend/apps/TimeTracker/ui/TimeTrackerApp.js
           node --check frontend/apps/TimeTracker/ui/mount.js
@@ -209,6 +211,7 @@ jobs:
           test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable' >&2; exit 1; }
           CHROME_BIN="$BROWSER" node scripts/cp-intracom-ui-03a-worker-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp-intracom-ui-04a-worker-browser.mjs "$base"
+          CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01c-worker-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/verify-cloudflare-responsive-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp02-workspace-application-routing-browser.mjs
           CHROME_BIN="$BROWSER" node scripts/cp-crm-dropdown-02a-browser.mjs
@@ -246,7 +249,7 @@ jobs:
           node --check frontend/apps/TimeTracker/ui/TimeTrackerApp.js
           node --check frontend/apps/TimeTracker/ui/mount.js
           npx eslint frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs frontend/time-tracker-react-host.js frontend/apps/TimeTracker/ui/TimeTrackerApp.js frontend/apps/TimeTracker/ui/mount.js
-          npx prettier --check frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs frontend/time-tracker-react-host.js frontend/apps/TimeTracker/ui/TimeTrackerApp.js frontend/apps/TimeTracker/ui/mount.js frontend/apps/TimeTracker/ui/styles.css scripts/build-timetracker-react-host.mjs frontend/tests/time-tracker-react-host.test.mjs
+          npx prettier --check frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs frontend/time-tracker-react-host.js frontend/apps/TimeTracker/ui/TimeTrackerApp.js frontend/apps/TimeTracker/ui/mount.js frontend/apps/TimeTracker/ui/styles.css scripts/build-timetracker-react-host.mjs scripts/cp-crm-fe-mod-01c-worker-browser.mjs frontend/tests/time-tracker-react-host.test.mjs
       - name: Type-check the shared CRM React platform
         run: npm run typecheck
       - name: Verify shared CRM React adapter behavior
