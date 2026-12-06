@@ -143,7 +143,7 @@ test('Priority 5E signed settings report uses numeric operation names without ex
  assert.match(app,/report\.startup\.reads\.map\(read=>/);
  assert.match(app,/e\(read\.operation\)/);
  assert.match(app,/not additive/);
- assert.match(app,/start(?:up)?CriticalPath\.measure\('workspace-context',\(\)=>db\.context\(\)\)/);
+ assert.match(app,/start(?:up)?CriticalPath\.measure\('workspace-context',\(\)=>db\.context\(\{expectedWorkspaceId:state\.workspaceTransitionPending\?state\.workspaceTransitionTargetId:null\}\)\)/);
  assert.match(app,/startupCriticalPath\.measure\('board-list',\(\)=>db\.boards\('active'\)\)/);
  assert.match(app,/startupCriticalPath\.measure\('bootstrap-role',\(\)=>roleConfig\.bootstrapVerified\(\)\)/);
 });
