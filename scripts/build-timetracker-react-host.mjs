@@ -57,7 +57,8 @@ assert.match(stylesheet, /\.tt-react-host/);
 console.log(
   JSON.stringify({
     bundle: "frontend/apps/TimeTracker/ui/generated/timetracker-react-host.js",
-    stylesheet: "frontend/apps/TimeTracker/ui/generated/timetracker-react-host.css",
+    stylesheet:
+      "frontend/apps/TimeTracker/ui/generated/timetracker-react-host.css",
     bundleBytes: Buffer.byteLength(bundle),
     stylesheetBytes: Buffer.byteLength(stylesheet),
     externalReactImports: false,
