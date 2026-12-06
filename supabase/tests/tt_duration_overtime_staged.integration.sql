@@ -105,7 +105,7 @@ BEGIN
  BEGIN
   PERFORM public.timetracker_ot_submit_duration(board,d,60,'Duplicate planned inspection work');
   RAISE EXCEPTION 'Ambiguous unplaced active request unexpectedly accepted';
- EXCEPTION WHEN exclusion_violation THEN NULL;
+ EXCEPTION WHEN unique_violation THEN NULL;
  END;
  BEGIN
   PERFORM public.timetracker_ot_decide_duration(board,request_id,'Approved');
@@ -117,7 +117,7 @@ BEGIN
  -- in the same workspace queue and the snapshot no longer returns its clock times.
  INSERT INTO public.timetracker_ot_requests(workspace_id,owner_id,ot_date,start_time,end_time,
   duration_minutes,reason,submitted_by,submission_source,ot_policy)
- VALUES(ws,emp,d,'08:00','10:00',120,'Legacy pending OT for approver visibility',
+ VALUES(ws,emp,d-3,'08:00','10:00',120,'Legacy pending OT for approver visibility',
   emp,'employee','legacy-range') RETURNING id INTO legacy_id;
 
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',hr::text,'session_id',hr_session::text)::text,true);
