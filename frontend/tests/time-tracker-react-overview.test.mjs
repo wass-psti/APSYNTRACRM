@@ -68,9 +68,7 @@ const access = {
   moduleRole: "HR",
 };
 
-test(
-  "React Overview source exposes the complete component and existing interaction contracts",
-  () => {
+test("React Overview exposes component and interaction contracts", () => {
   const component = readFileSync(
     "frontend/apps/TimeTracker/ui/TimeTrackerOverview.js",
     "utf8",
@@ -116,9 +114,7 @@ test(
   assert.doesNotMatch(component, /fetch\s*\(|\.rpc\s*\(/);
 });
 
-test(
-  "the native renderer retains a complete fallback inside the React mount point",
-  () => {
+test("the native renderer retains the Overview fallback", () => {
   const html = renderTimeTrackerNative({
     result: {
       status: "VERIFIED_READ",
@@ -140,9 +136,7 @@ test(
   assert.match(html, /data-action="tt-overview-export"/);
 });
 
-test(
-  "only the standard Overview view opts into React component mounting",
-  () => {
+test("only the standard Overview mounts through React", () => {
   const app = readFileSync("frontend/app.js", "utf8");
   const renderer = readFileSync("frontend/time-tracker-ui.js", "utf8");
   const host = readFileSync(
