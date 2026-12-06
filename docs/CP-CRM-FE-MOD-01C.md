@@ -1,6 +1,6 @@
 # CP-CRM-FE-MOD-01C — TimeTracker React Integration
 
-**Status:** Implementation candidate  
+**Status:** COMPLETE — merged and deployed to production  
 **Target:** First application-level React integration  
 **Branch:** `cp-crm-fe-mod-01c-timetracker-react`
 
@@ -56,3 +56,52 @@ This is a progressive migration boundary. Existing TimeTracker screen markup rem
 ## Progressive migration boundary
 
 The first React release establishes the real application host and runtime bridge while preserving all existing TimeTracker screen behavior. It does not claim that every TimeTracker screen has already been rewritten as native React components. Component-by-component screen migration remains a separate follow-on scope after this host is accepted.
+
+
+## Verified closeout — 2026-12-07
+
+**Disposition: COMPLETE.** CP-CRM-FE-MOD-01C is merged into `main`, deployed to the existing Cloudflare Worker, and verified against the deployed main revision.
+
+### Source and delivery
+
+- Pull request: [#1160](https://github.com/wass-psti/APSYNTRACRM/pull/1160)
+- Merge commit: `169ccfad534d680752a1f7dc2662d8e8a3d17e3f`
+- Main branch was verified to point to the merge commit.
+- Repository visibility remains public.
+- Cloudflare Worker: `apsyntracrm`
+- Production origin: `https://apsyntracrm.watchdog-521.workers.dev`
+- Deployed Worker version: `d222a963-97bf-4686-b676-d51a50ad3fbb`
+- Production frontend workflow: `47685576621` — success
+- TimeTracker application integration workflow: `47685576537` — success
+- Hosted asset-manifest parity: 19 assets match merge commit `169ccfad534d680752a1f7dc2662d8e8a3d17e3f`.
+
+### Acceptance evidence
+
+| Milestone | Result | Evidence |
+| --- | --- | --- |
+| M1 — React host | PASS | TimeTracker mounts through the shared React host adapter |
+| M2 — CRM runtime | PASS | Host tests verify reuse of the exact supplied AuthClient and DomainApi references |
+| M3 — Workflow continuity | PASS | Existing TimeTracker regression and FM1 browser acceptance passed; delegated CRM click handling remains functional |
+| M4 — Navigation | PASS | Existing route and tab handling remains in the CRM controller |
+| M5 — Responsive UI | PASS | Desktop, tablet portrait, tablet landscape, and mobile browser checks passed |
+| M6 — Themes | PASS | Existing theme and application styles remain authoritative |
+| M7 — Lifecycle | PASS | Same-route updates, disposal, identity changes, stale asynchronous mounts, and native fallback covered by tests |
+| M8 — Regression | PASS | React host tests 6/6; frontend regression 4,761 passed and 0 failed; TimeTracker integration browser acceptance passed |
+| M9 — Delivery | PASS | Cloudflare deployment succeeded and 19 hosted assets match the exact main commit |
+
+### Production browser evidence
+
+The dedicated TimeTracker host browser acceptance completed on the local Cloudflare Worker runtime for all four viewport sizes. It verified initial mount, in-place update, delegated clicks, stylesheet loading, disposal, and zero page errors, console errors, failed requests, or failed responses.
+
+The mainline production workflow then uploaded 18 assets, deployed the existing Worker, and confirmed that the hosted release manifest matched the exact main commit. The post-deployment production workflow completed successfully.
+
+### Scope and inference-only certification
+
+- No database migrations, RPC changes, authentication policy changes, roles, memberships, permissions, or new authorization restrictions were introduced.
+- No new package dependencies were added; the package manifest change adds build lifecycle scripts only, and the lockfile is unchanged.
+- Existing TimeTracker business logic and screen markup remain authoritative. This phase establishes the React-owned application host; it does not claim a complete screen-by-screen React rewrite.
+- No gradient descent, backpropagation, model training, retraining, fine-tuning, model-parameter updates, or training-related execution paths or dependencies were introduced.
+
+### Follow-on boundary
+
+No corrective implementation is required to close CP-CRM-FE-MOD-01C. Any screen-by-screen conversion of TimeTracker into focused React components is a separate phase and must preserve the existing attendance, GPS, overtime, leave, employee, reporting, and regression contracts.
