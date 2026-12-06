@@ -235,9 +235,7 @@ jobs:
           node --check frontend/react/host/mount-react-host.js
           node --check frontend/tests/react-host-contract.test.mjs
           npx eslint frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs
-          npx prettier --write frontend/tests/react-host-contract.test.mjs
-          cat frontend/tests/react-host-contract.test.mjs
-          npx prettier --check frontend/react/host/mount-react-host.js
+          npx prettier --check frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs
       - name: Check main HTML entry point
         run: |
           test -f index.html
