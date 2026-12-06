@@ -34,7 +34,7 @@ test('native application section is generated from the canonical manifest for Wo
  assert.match(sidebar,/!isStandaloneApplicationBoard\(board\)/);
  const boards=WORK_MANAGEMENT_BOARD_APPLICATIONS.map(application=>({id:application.boardId,name:application.name}));
  const navigation=workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID,boards);
- assert.equal(navigation.length,16);
+ assert.equal(navigation.length,17);
  assert.equal(navigation.filter(application=>application.href==='#/intracom').length,1);
  assert.ok(!navigation.some(application=>application.id==='toolbox'));
  for(const route of ['#/fm1','#/time-tracker','#/fund-tracker','#/fueltrack','#/tradelink','#/paseo','#/talkbox','#/daily-department-activity'])

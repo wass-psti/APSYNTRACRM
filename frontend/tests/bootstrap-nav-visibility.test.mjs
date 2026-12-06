@@ -71,7 +71,7 @@ test('application navigation is rendered only for the owning Work Management wor
  const workManagementPrimary=workManagement.split('<nav class="nav-list" aria-label="Primary">')[1].split('</nav>')[0];
  const applicationSection=workManagementPrimary.split('Application</div>')[1]||'';
  const applicationHrefs=workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID,boards).map(application=>application.href);
- assert.equal(applicationHrefs.length,16);
+ assert.equal(applicationHrefs.length,17);
  assert.equal((workManagementPrimary.match(/Application/g)||[]).length,1);
  assert.doesNotMatch(workManagementPrimary,/Applications/);
  assert.doesNotMatch(applicationSection,/Toolbox Issues/);

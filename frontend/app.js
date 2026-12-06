@@ -1197,10 +1197,10 @@ function stopAuthVisuals(){
  authVisualController=null;
 }
 function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''}={}){
- syncInventory();
  teamsController?.unmount();
  stopTimeTrackerClock();
  stopTimeTrackerPixi();
+ syncInventory();
  // Clear detached protected item values on every signed-out transition.
  hideModal();
  if(mode==='login'&&!emailValue)emailValue=mobileAccountEmail;
@@ -1687,7 +1687,7 @@ function shell(body){
    breadcrumb:crumb,
    avatarMarkup:'<span data-avatar-initials aria-hidden="true">'+e(initials(name()))+'</span><img data-avatar-current alt="" hidden />',
    body,
-   preserveContent:preserveInventory||preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveLeave||preserveTeams
+   preserveContent:preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveLeave||preserveTeams||preserveInventory
   });
   if(scrollPositions)restoreBoardGroupScroll(existing.querySelector('.main-content'),scrollPositions);
  }else{

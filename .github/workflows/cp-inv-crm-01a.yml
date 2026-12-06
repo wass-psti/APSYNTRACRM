@@ -37,16 +37,16 @@ jobs:
         run: npx playwright install --with-deps chromium
       - run: npm run test:browser
       - name: Install root locked dependencies
-        working-directory: ../..
+        working-directory: .
         run: npm ci --no-audit --no-fund
       - name: Build packaged native and exported inventory assets
-        working-directory: ../..
+        working-directory: .
         run: npm run build:cloudflare:production
       - name: Verify navigation, CSP and packaged assets
-        working-directory: ../..
+        working-directory: .
         run: node --test frontend/tests/workspace-application-ownership.test.mjs frontend/tests/workspace-application-routing.test.mjs frontend/tests/sidebar-active-route.test.mjs frontend/tests/cloudflare-production-build.test.mjs frontend/tests/csp-styles.test.mjs
       - name: Verify native host in Chromium
-        working-directory: ../..
+        working-directory: .
         run: node scripts/cp-inv-crm-01b-host-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
