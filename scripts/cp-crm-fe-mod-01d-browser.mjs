@@ -203,7 +203,7 @@ try {
         sort: "newest",
       };
       const fallback =
-        '<section class="tt-native"><div class="tt-application" data-tt-view="overview">' +
+        '<section class="tt-native"><div class="fm1-app tt-application" data-tt-view="overview">' +
         '<div class="tt-react-overview-mount" data-tt-react-overview-mount>' +
         '<div class="tt-overview tt-overview-command">Native fallback</div>' +
         "</div></div></section>";
