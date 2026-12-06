@@ -81,7 +81,7 @@ export function IdentifierScanner({open,company,repository,onClose,onSelect}:{op
         <Button type="submit" disabled={loading||!value.trim()}>{loading?"Looking up…":"Find item"}</Button>
       </form>
       <div className="space-y-2"><Button type="button" variant="outline" disabled={loading||cameraActive} onClick={()=>void startCamera()}>{cameraActive?"Camera scanning…":"Start camera scanner"}</Button>
-        {cameraActive&&<video ref={video} playsInline muted className="w-full max-h-64 rounded-lg bg-black" aria-label="Live barcode camera"/>}
+        <video ref={video} playsInline muted className={cameraActive?"w-full max-h-64 rounded-lg bg-black":"hidden"} aria-label="Live barcode camera"/>
         {cameraError&&<p role="status" className="text-sm">{cameraError}</p>}
       </div>
       {error&&<p role="alert" className="text-sm">{error}</p>}

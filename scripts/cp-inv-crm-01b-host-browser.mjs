@@ -345,7 +345,7 @@ try {
   await go('Use SKU as barcode');await go('Generate QR payload');
   assert.equal(await page.getByLabel('Barcode',{exact:true}).inputValue(),'QA-NATIVE-001');
   assert.equal(await page.getByLabel('QR identifier',{exact:true}).inputValue(),'APSYNTRA-INV:WASS:QA-NATIVE-001');
-  await page.getByLabel('Barcode preview',{exact:true}).waitFor();await page.getByLabel('QR code preview',{exact:true}).waitFor();
+  await page.locator('svg[aria-label="Barcode preview"] path').first().waitFor();await page.getByLabel('QR code preview',{exact:true}).waitFor();
   await fill('Minimum stock','2');await fill('Unit cost (PHP)','100');
   await go('Save item');await dialog('New item').waitFor({state:'hidden'});
   await page.getByText('Fixture relay',{exact:true}).first().waitFor();
