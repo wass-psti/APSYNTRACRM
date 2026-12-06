@@ -42,6 +42,14 @@ jobs:
       - name: Install root locked dependencies
         working-directory: .
         run: npm ci --no-audit --no-fund
+      - name: Verify shared host factory formatting and dependency-free contracts
+        working-directory: .
+        run: |
+          node --test frontend/tests/react-host-contract.test.mjs
+          if ! npx --no-install prettier --check frontend/react/host/create-react-host-adapter.js frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs; then
+            npx --no-install prettier frontend/tests/react-host-contract.test.mjs
+            exit 1
+          fi
       - name: Build packaged native and exported inventory assets
         working-directory: .
         run: npm run build:cloudflare:production

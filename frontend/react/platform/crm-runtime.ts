@@ -33,7 +33,11 @@ export function CrmRuntimeProvider({
   runtime,
   children,
 }: CrmRuntimeProviderProps) {
-  return createElement(CrmRuntimeContext.Provider, { value: runtime }, children);
+  return createElement(
+    CrmRuntimeContext.Provider,
+    { value: runtime },
+    children,
+  );
 }
 
 /**

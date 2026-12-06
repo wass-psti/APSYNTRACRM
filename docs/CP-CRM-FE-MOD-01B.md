@@ -18,7 +18,7 @@ Add a strict TypeScript foundation and a reusable React adapter for the existing
 ## Files
 
 | File                                            | Responsibility                                                  |
-| ----------------------------------------------- | ---------------------------------------------------------------- |
+| ----------------------------------------------- | --------------------------------------------------------------- |
 | `tsconfig.json`                                 | Strict, no-emit TypeScript configuration for the React platform |
 | `frontend/react/platform/contracts.ts`          | Shared runtime, workspace, and existing service types           |
 | `frontend/react/platform/crm-runtime.ts`        | Runtime factory, provider, and React hooks                      |

@@ -112,6 +112,12 @@ try {
   const expanded=identitySql.replace("WHERE nspname='intracom'","WHERE nspname IN ('intracom','inventory')");
   assert.notEqual(expanded,identitySql,'Expected catalog scope anchor missing');
   const after=JSON.parse(sql(expanded+';'));
+  // Capture the complete post-Inventory identity digest before any test fixture writes.
+  const postDigest=sql("select encode(sha256(convert_to(object_identities::text,'UTF8')),'hex') from ("+expanded+") as catalog;");
+  assert.match(postDigest,/^[0-9a-f]{64}$/);
+  assert.equal(after.object_count,6376,'Unexpected post-Inventory catalog size');
+  report.post_inventory_catalog={object_count:after.object_count,identity_sha256:postDigest,scope:after.schemas,source:filename,source_sha256:certifiedSha256};
+  console.log('Expected post-Inventory catalog: '+after.object_count+' identities; SHA-256 '+postDigest);
   const beforeMap=identityMap(baseline.objects), afterMap=identityMap(after.objects);
   for(const [key,row] of beforeMap) assert.equal(afterMap.get(key)?.definition_md5,row.definition_md5,'Existing catalog object changed: '+key);
   const added=[...afterMap].filter(([key])=>!beforeMap.has(key)).map(([,row])=>row);

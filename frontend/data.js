@@ -179,7 +179,8 @@ const BOARD_READ_RPC=new Set([
  'mrh_sourcing_board_viewer_read',
  'employee_evaluation_management_snapshot','employee_evaluation_my_snapshot','employee_evaluation_personnel_snapshot_v1',
  'fm1_service_status_v1','fm1_list_tickets_v1','fm1_ticket_detail_v1',
- 'fm1_notification_inbox_v1','fm1_deadline_warning_policy_v1','fm1_operational_report_v1'
+ 'fm1_notification_inbox_v1','fm1_deadline_warning_policy_v1','fm1_operational_report_v1',
+ 'inventory_snapshot_v1'
 ]);
 // Exact, reviewed write contracts only. Partial-prefix regular expressions
 // can silently miss full RPC names, preventing successful writes from
@@ -236,7 +237,8 @@ const DOMAIN_MUTATION_RPC=new Set([
  'material_request_hub_create_request','material_request_hub_update_request',
  'material_request_hub_approve_request','material_request_hub_reject_request',
  'material_request_hub_release_request','material_request_hub_add_update',
- 'material_request_hub_register_attachment'
+ 'material_request_hub_register_attachment',
+ 'inventory_save_item_v1','inventory_archive_item_v1','inventory_save_reference_v1'
 ]);
 
 const NON_BOARD_DOMAIN_RPC=new Set([
