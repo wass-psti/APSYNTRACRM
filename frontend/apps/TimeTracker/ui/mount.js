@@ -1,6 +1,15 @@
+import { createElement } from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+import { createReactHostAdapter } from "../../../react/host/create-react-host-adapter.js";
 import { createCrmRuntime } from "../../../react/platform/crm-runtime.ts";
-import { mountReactHost } from "../../../react/host/mount-react-host.js";
 import { TimeTrackerApp } from "./TimeTrackerApp.js";
+
+const mountTimeTrackerReactRoot = createReactHostAdapter({
+  createElement,
+  createRoot,
+  flushSync,
+});
 
 export function mountTimeTrackerReactHost(
   container,
@@ -29,7 +38,7 @@ export function mountTimeTrackerReactHost(
     workspace: { userId, workspaceId },
   });
 
-  return mountReactHost(container, TimeTrackerApp, {
+  return mountTimeTrackerReactRoot(container, TimeTrackerApp, {
     runtime,
     html: typeof html === "string" ? html : "",
   });
