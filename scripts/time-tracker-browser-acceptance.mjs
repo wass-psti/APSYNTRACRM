@@ -1802,6 +1802,7 @@ try {
     [],
     "TimeTracker browser console/page errors: " + pageErrors.join(" | "),
   );
+  await import("./cp-crm-fe-mod-01d-browser.mjs");
   console.log("TIMETRACKER_BROWSER_ACCEPTANCE_PASS");
   console.log(
     "FM1-aligned shell, existing attendance views, System Admin-only Log controls, individual/bulk editor fields, desktop/tablet/mobile layout, and WCAG 2.2 AA axe checks passed.",
