@@ -256,7 +256,7 @@ DECLARE
  case_name text; phase integer; started timestamptz; base timestamptz; extended timestamptz;
  now_at timestamptz; d date; expected timestamptz; req_id uuid; state jsonb; actual jsonb;
  out_at timestamptz; result jsonb; session_status text; current_cutoff timestamptz; req_status text;
- rev bigint; audit_count integer; source text; expected_reason text; approved_at timestamptz;
+ rev bigint; audit_count integer; source text; expected_reason text; approved_at timestamptz; v_failures jsonb:='[]'::jsonb;
 BEGIN
  -- Use relative timestamps on a fresh, rollback-only fixture. Never wait nine hours.
  IF current_setting('apsyntra.test_disposable',true) IS DISTINCT FROM 'on' THEN
@@ -265,8 +265,8 @@ BEGIN
  UPDATE private.tt_auto_clockout_config SET activated_at=now_at-INTERVAL '2 days'
   WHERE config_key='default';
  -- Each scenario gets its own employee work date/record via subtransaction rollback.
- FOREACH case_name IN ARRAY ARRAY['regular','pending','rejected','withdrawn','approved-active',
-  'approved-due','prefiled-manual','late','stale-epoch','historical','corrected'] LOOP
+ FOREACH case_name IN ARRAY ARRAY['late','regular','pending','rejected','withdrawn','approved-active',
+  'approved-due','approved-within-grace','prefiled-manual','stale-epoch','historical','corrected'] LOOP
   BEGIN
    started:=now_at-CASE WHEN case_name='approved-active' THEN INTERVAL '10 hours 30 minutes'
       WHEN case_name='prefiled-manual' THEN INTERVAL '2 hours'
@@ -293,7 +293,9 @@ BEGIN
    req_status:=CASE case_name WHEN 'regular' THEN NULL WHEN 'pending' THEN 'Submitted'
     WHEN 'rejected' THEN 'Rejected' WHEN 'withdrawn' THEN 'Withdrawn' WHEN 'corrected' THEN NULL ELSE 'Approved' END;
    IF req_status IS NOT NULL THEN
-    approved_at:=CASE WHEN case_name='late' THEN base+INTERVAL '1 minute' ELSE started-INTERVAL '1 minute' END;
+    approved_at:=CASE WHEN case_name='late' THEN base+INTERVAL '31 minutes'
+     WHEN case_name='approved-within-grace' THEN base+INTERVAL '1 minute'
+     ELSE started-INTERVAL '1 minute' END;
     INSERT INTO public.timetracker_ot_requests(workspace_id,owner_id,ot_date,duration_minutes,
      reason,status,submitted_at,submitted_by,submission_source,ot_policy,decided_by,decided_at,
      attendance_record_id,attendance_clock_in_at)
@@ -324,9 +326,10 @@ BEGIN
     IF actual IS DISTINCT FROM state OR rev<>1 OR audit_count<>0
     THEN RAISE EXCEPTION 'Historical/stale-epoch record was modified (%)',case_name; END IF;
    ELSE
-    expected:=CASE WHEN case_name='approved-due' THEN extended ELSE base END;
-    expected_reason:=CASE WHEN case_name='approved-due' THEN 'approved_overtime_ended'
-     ELSE 'nine_hour_threshold_grace_expired' END;
+    expected:=CASE WHEN case_name IN ('approved-due','approved-within-grace')
+     THEN extended ELSE base+INTERVAL '30 minutes' END;
+    expected_reason:=CASE WHEN case_name IN ('approved-due','approved-within-grace')
+     THEN 'approved_overtime_ended' ELSE 'nine_hour_threshold_grace_expired' END;
     IF out_at IS DISTINCT FROM expected OR rev<>2 OR audit_count<>1 OR session_status<>'COMPLETED'
      OR actual#>>'{records,0,clockOut,reason}' IS DISTINCT FROM expected_reason
     THEN RAISE EXCEPTION 'Real worker completion failed (%): %, %, %',case_name,result,session_status,actual; END IF;
@@ -342,8 +345,14 @@ BEGIN
    -- Roll back each scenario without deleting immutable audit records.
    RAISE EXCEPTION USING ERRCODE='PT999',MESSAGE='rollback test case';
   EXCEPTION WHEN SQLSTATE 'PT999' THEN NULL;
+  WHEN OTHERS THEN
+   v_failures:=v_failures||pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
+    'case',case_name,'sqlstate',SQLSTATE,'message',SQLERRM));
   END;
  END LOOP;
+ IF pg_catalog.jsonb_array_length(v_failures)>0 THEN
+  RAISE EXCEPTION 'Worker grace/cumulative policy acceptance failed: %',v_failures;
+ END IF;
  UPDATE private.tt_auto_clockout_config SET activated_at='infinity' WHERE config_key='default';
  result:=private.tt_process_auto_clockouts();
  IF result->>'suspended'<>'true' THEN RAISE EXCEPTION 'Worker suspension guard failed'; END IF;
