@@ -7,32 +7,32 @@ DO $$
 DECLARE w uuid:='00000000-0000-4000-8000-000000000001'; r jsonb; next_page jsonb; k text;
   d date:=(now() AT TIME ZONE 'Asia/Manila')::date; row_count integer;
 BEGIN
-  FOREACH k IN ARRAY ARRAY['stock','purchases','receipts','transfers','requisitions','categories','replenishment'] LOOP
+  FOREACH k IN ARRAY ARRAY['stock','purchases','receipts','transfers','requisitions','categories','replenishment','stocktakes'] LOOP
     r:=public.inventory_report_v1(w,k,NULL,NULL,NULL,NULL,1);
-    ASSERT r->>'kind'=k AND jsonb_array_length(r->'records')<=1;
+    ASSERT r->>'kind'=k AND jsonb_array_length(r->'records')<=1, 'First report page failed for '||k||': '||coalesce(r::text,'NULL');
     IF r->>'nextCursor' IS NOT NULL THEN
       next_page:=public.inventory_report_v1(w,k,NULL,NULL,NULL,r->>'nextCursor',1);
-      ASSERT jsonb_array_length(next_page->'records')=1 AND next_page->'records'->0->>'key'>r->>'nextCursor';
+      ASSERT jsonb_array_length(next_page->'records')=1 AND next_page->'records'->0->>'key'>r->>'nextCursor', 'Next report page failed for '||k||': '||coalesce(next_page::text,'NULL')||' cursor='||coalesce(r->>'nextCursor','NULL');
     END IF;
   END LOOP;
   r:=public.inventory_report_v1(w,'purchases','WASS');
   ASSERT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'records') x WHERE x->'cells'->>0='QA-PURCHASE-RACE'
-    AND x->'cells'->>11='2.000' AND x->'cells'->>12='0.000');
+    AND x->'cells'->>11='2.000' AND x->'cells'->>12='0.000'), 'WASS purchase projection omitted received/outstanding quantities';
   ASSERT NOT EXISTS(SELECT 1 FROM jsonb_array_elements(public.inventory_report_v1(w,'purchases','PSTI')->'records') x
-    WHERE x->>'company'<>'PSTI');
+    WHERE x->>'company'<>'PSTI'), 'PSTI purchase report leaked another company';
   r:=public.inventory_report_v1(w,'movements','WASS',d,d);
-  ASSERT jsonb_array_length(r->'records')>0;
+  ASSERT jsonb_array_length(r->'records')>0, 'Movement report had no records for PHT date '||d;
   r:=public.inventory_report_v1(w,'historical','WASS',NULL,d);
-  ASSERT jsonb_array_length(r->'records')>0;
-  ASSERT jsonb_array_length(public.inventory_report_v1(w,'historical','WASS',NULL,'1900-01-01')->'records')=0;
+  ASSERT jsonb_array_length(r->'records')>0, 'Historical report had no records for PHT date '||d;
+  ASSERT jsonb_array_length(public.inventory_report_v1(w,'historical','WASS',NULL,'1900-01-01')->'records')=0, 'Historical report returned rows before any activity';
   r:=public.inventory_operational_summary_v1(w,'WASS');
-  ASSERT jsonb_array_length(r->'months')=6;
-  ASSERT r->'months'->5->>'month'=to_char(d,'YYYY-MM');
-  ASSERT (r->'frequency'->>'none')::int+(r->'frequency'->>'occasional')::int+(r->'frequency'->>'frequent')::int=(r->>'activeCount')::int;
-  ASSERT (SELECT coalesce(sum((x->>'count')::int),0) FROM jsonb_array_elements(r->'categories') x)=(r->>'activeCount')::int;
-  ASSERT (r->'months'->5->>'received')::int>0;
+  ASSERT jsonb_array_length(r->'months')=6, 'Operational summary did not return six month slots';
+  ASSERT r->'months'->5->>'month'=to_char(d,'YYYY-MM'), 'Operational summary final month is not current PHT month';
+  ASSERT (r->'frequency'->>'none')::int+(r->'frequency'->>'occasional')::int+(r->'frequency'->>'frequent')::int=(r->>'activeCount')::int, 'Item frequency buckets do not reconcile to active count';
+  ASSERT (SELECT coalesce(sum((x->>'count')::int),0) FROM jsonb_array_elements(r->'categories') x)=(r->>'activeCount')::int, 'Category counts do not reconcile to active count';
+  ASSERT (r->'months'->5->>'received')::int>0, 'Current month receipt event missing from operational summary';
   r:=public.inventory_report_v1(w,'activity','WASS',d,d);
-  ASSERT jsonb_array_length(r->'records')=1 AND (r->'records'->0->'cells'->>2)::int>0;
+  ASSERT jsonb_array_length(r->'records')=1 AND (r->'records'->0->'cells'->>2)::int>0, 'Monthly activity report did not include the current receipt event';
   BEGIN
     PERFORM public.inventory_report_v1(w,'movements','WASS',d,NULL);
     RAISE EXCEPTION 'Unbounded movement filter accepted';
@@ -53,16 +53,16 @@ DO $$
 DECLARE w uuid:='00000000-0000-4000-8000-000000000001'; r jsonb;
 BEGIN
   r:=public.inventory_report_v1(w,'purchases','WASS');
-  ASSERT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'records') x WHERE x->'cells'->>0='QA-PURCHASE-RACE' AND x->'cells'->>14='99.0000');
+  ASSERT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'records') x WHERE x->'cells'->>0='QA-PURCHASE-RACE' AND x->'cells'->>14='99.0000'), 'Purchase report did not reflect the updated current order price';
   r:=public.inventory_report_v1(w,'receipts','WASS');
   ASSERT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'records') x WHERE x->'cells'->>0='QA-PURCHASE-RACE'
-    AND x->'cells'->>9='2.000' AND x->'cells'->>10='10.0000' AND x->'cells'->>11='PHP');
+    AND x->'cells'->>9='2.000' AND x->'cells'->>10='10.0000' AND x->'cells'->>11='PHP'), 'Receipt report failed to retain original receipt-time price/currency';
   r:=public.inventory_identifier_lookup_v1(w,'WASS','QA-BARCODE-05A');
-  ASSERT jsonb_array_length(r->'records')=1 AND r->'records'->0->>'sku'='QA-NATIVE-001' AND NOT (r->>'truncated')::boolean;
+  ASSERT jsonb_array_length(r->'records')=1 AND r->'records'->0->>'sku'='QA-NATIVE-001' AND NOT (r->>'truncated')::boolean, 'Barcode lookup did not find the exact WASS item';
   r:=public.inventory_identifier_lookup_v1(w,'PSTI','QA-BARCODE-05A');
-  ASSERT jsonb_array_length(r->'records')=0;
+  ASSERT jsonb_array_length(r->'records')=0, 'Identifier lookup crossed the WASS/PSTI company filter';
   r:=public.inventory_identifier_lookup_v1(w,NULL,'APSYNTRA-INV:WASS:QA-NATIVE-001');
-  ASSERT jsonb_array_length(r->'records')=1 AND r->'records'->0->>'company_code'='WASS';
+  ASSERT jsonb_array_length(r->'records')=1 AND r->'records'->0->>'company_code'='WASS', 'QR payload did not resolve to its WASS item';
   BEGIN
     PERFORM public.inventory_identifier_lookup_v1(w,'WASS','   ');
     RAISE EXCEPTION 'Blank identifier accepted';
@@ -71,12 +71,12 @@ END $$;
 RESET ROLE;
 DO $$
 BEGIN
-  ASSERT NOT has_function_privilege('anon','public.inventory_report_v1(uuid,text,text,date,date,text,integer)','EXECUTE');
-  ASSERT NOT has_function_privilege('anon','public.inventory_identifier_lookup_v1(uuid,text,text)','EXECUTE');
-  ASSERT (SELECT count(*) FROM inventory.purchase_receipt_cost_snapshots WHERE order_id='52000000-0000-4000-8000-000000000001')=1;
-  ASSERT NOT has_table_privilege('authenticated','inventory.purchase_receipt_cost_snapshots','SELECT');
+  ASSERT NOT has_function_privilege('anon','public.inventory_report_v1(uuid,text,text,date,date,text,integer)','EXECUTE'), 'Anonymous report execution unexpectedly available';
+  ASSERT NOT has_function_privilege('anon','public.inventory_identifier_lookup_v1(uuid,text,text)','EXECUTE'), 'Anonymous identifier execution unexpectedly available';
+  ASSERT (SELECT count(*) FROM inventory.purchase_receipt_cost_snapshots WHERE order_id='52000000-0000-4000-8000-000000000001')=1, 'Receipt cost snapshot missing or duplicated';
+  ASSERT NOT has_table_privilege('authenticated','inventory.purchase_receipt_cost_snapshots','SELECT'), 'Receipt cost snapshot table unexpectedly exposed';
   ASSERT NOT EXISTS(SELECT 1 FROM inventory.stock_balances b WHERE b.on_hand<>coalesce((SELECT sum(m.delta)
-    FROM inventory.stock_movements m WHERE m.workspace_id=b.workspace_id AND m.company_code=b.company_code AND m.item_id=b.item_id AND m.location_id=b.location_id),0));
+    FROM inventory.stock_movements m WHERE m.workspace_id=b.workspace_id AND m.company_code=b.company_code AND m.item_id=b.item_id AND m.location_id=b.location_id),0)), 'Stock balance differs from movement ledger';
 END $$;
 ROLLBACK;
 SELECT 'CP_INV_05A_REPORT_SQL_PASS';
