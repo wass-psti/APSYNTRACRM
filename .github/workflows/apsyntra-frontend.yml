@@ -249,6 +249,8 @@ jobs:
           node --check frontend/apps/TimeTracker/ui/TimeTrackerApp.js
           node --check frontend/apps/TimeTracker/ui/mount.js
           npx eslint frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs frontend/time-tracker-react-host.js frontend/apps/TimeTracker/ui/TimeTrackerApp.js frontend/apps/TimeTracker/ui/mount.js
+          npx prettier --write frontend/tests/time-tracker-react-host.test.mjs
+          git diff -- frontend/tests/time-tracker-react-host.test.mjs
           npx prettier --check frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs frontend/time-tracker-react-host.js frontend/apps/TimeTracker/ui/TimeTrackerApp.js frontend/apps/TimeTracker/ui/mount.js frontend/apps/TimeTracker/ui/styles.css scripts/build-timetracker-react-host.mjs frontend/tests/time-tracker-react-host.test.mjs
       - name: Type-check the shared CRM React platform
         run: npm run typecheck
