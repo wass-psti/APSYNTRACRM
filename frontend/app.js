@@ -1740,6 +1740,12 @@ function shell(body){
     fresh:timeTrackerReactFresh
    });
    timeTrackerReactAppliedMarkup=timeTrackerReactHtml;
+   maintainTimeTrackerClock();
+   if(state.ttStandalone)stopTimeTrackerPixi();
+   else mountTimeTrackerPixi(root);
+   void mountSignedTimeTrackerMaps();
+   avatarHydrationPromise=mountAvatarImages(root,profileAvatarClient,state.context?.profile?.avatar_path,state.context?.user_id);
+   mountTimeTrackerLeaveManagerIfNeeded();
   }else if(!timeTrackerReactContainer){
    timeTrackerReactAppliedMarkup=null;
   }
@@ -2509,6 +2515,25 @@ function timeTrackerDisplaySnapshot(){
 }
 let timeTrackerReactMarkup = "";
 let timeTrackerReactAppliedMarkup = null;
+function mountTimeTrackerLeaveManagerIfNeeded(){
+ if(state.view!=='board'||state.tab!=='attendance'||state.ttView!=='leave')return;
+ const leaveHost=root.querySelector('#tt-lrm-host');
+ if(!leaveHost||leaveHost.dataset.lrmMounted==='true')return;
+ const scope={userId:state.context?.user_id,workspaceId:state.context?.workspace_id};
+ const leaveRole=state.ttAttendance?.access?.moduleRole||'';
+ leaveHost.dataset.lrmScopeRole=leaveRole;
+ const isCurrent=()=>auth.isSignedIn===true&&auth.userId===scope.userId&&
+  state.context?.user_id===scope.userId&&state.context?.workspace_id===scope.workspaceId&&
+  !state.workspaceTransitionPending&&state.view==='board'&&state.tab==='attendance'&&
+  state.ttView==='leave'&&state.ttAttendance?.status==='VERIFIED_READ'&&!isSharedOjtActor()&&
+  (state.ttAttendance?.access?.moduleRole||'')===leaveRole;
+ if(!isCurrent())return;
+ leaveHost.dataset.lrmMounted='true';
+ void mountLeaveManager(leaveHost,{api:db,scope,isCurrent}).catch(error=>{
+  if(leaveHost.isConnected)delete leaveHost.dataset.lrmMounted;
+  console.error('[TimeTracker] Leave Manager mount failed',error);
+ });
+}
 function renderTimeTrackerApplication(){
  // Keep the last signed attendance snapshot visible during refresh. Route
  // changes clear the snapshot before loading, so this only retains same-route data.
@@ -3199,20 +3224,7 @@ function render(){
  else if(state.view==='tradelink')shell(renderTradeLinkRouteUnavailable(state.error));
  else if(state.view==='settings')shell(settingsPage());
  else shell(overview());
- if(state.view==='board'&&state.tab==='attendance'&&state.ttView==='leave'){
-  const leaveHost=root.querySelector('#tt-lrm-host');
-  if(leaveHost){
-   const scope={userId:state.context?.user_id,workspaceId:state.context?.workspace_id};
-   const leaveRole=state.ttAttendance?.access?.moduleRole||'';
-   leaveHost.dataset.lrmScopeRole=leaveRole;
-   const isCurrent=()=>auth.isSignedIn===true&&auth.userId===scope.userId&&
-    state.context?.user_id===scope.userId&&state.context?.workspace_id===scope.workspaceId&&
-    !state.workspaceTransitionPending&&state.view==='board'&&state.tab==='attendance'&&
-    state.ttView==='leave'&&state.ttAttendance?.status==='VERIFIED_READ'&&!isSharedOjtActor()&&
-    (state.ttAttendance?.access?.moduleRole||'')===leaveRole;
-   if(isCurrent())void mountLeaveManager(leaveHost,{api:db,scope,isCurrent});
-  }
- }
+ mountTimeTrackerLeaveManagerIfNeeded();
  if(state.view==='settings')root.querySelector('.settings-mobile-menu')?.insertAdjacentHTML('afterbegin',mobileAccountMarkup());
  if(state.view==='overview')void readMobileHomeClock();
  mountTradeLinkTabMotion(root);
