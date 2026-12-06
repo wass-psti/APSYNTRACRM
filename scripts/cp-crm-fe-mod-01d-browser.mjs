@@ -271,7 +271,9 @@ try {
       });
       const updatedEmployeeCount =
         container.querySelector(".tt-overview-metric strong")?.textContent || "";
-      const rootCount = container.querySelectorAll("[data-tt-react-root]").length;
+      const rootCount = container.querySelectorAll(
+        "[data-tt-react-root]",
+      ).length;
 
       await syncTimeTrackerReact({ container: null });
 
@@ -295,18 +297,56 @@ try {
 
     assert.equal(result.firstReady, true, "React Overview did not mount.");
     assert.equal(result.updateReady, true, "React Overview did not update.");
-    assert.equal(result.nativeFallbackRemoved, true, "Native fallback was not replaced.");
-    assert.equal(result.tableRows, 2, "Expected two authorized attendance rows.");
-    assert.equal(result.visibleRows, 1, "Overview search did not filter the React rows.");
-    assert.equal(result.clockUpdated, true, "The existing Overview clock hook was not found.");
+    assert.equal(
+      result.nativeFallbackRemoved,
+      true,
+      "Native fallback was not replaced.",
+    );
+    assert.equal(
+      result.tableRows,
+      2,
+      "Expected two authorized attendance rows.",
+    );
+    assert.equal(
+      result.visibleRows,
+      1,
+      "Overview search did not filter the React rows.",
+    );
+    assert.equal(
+      result.clockUpdated,
+      true,
+      "The existing Overview clock hook was not found.",
+    );
     assert.match(result.clockText, /10:00:00 AM/);
-    assert.deepEqual(result.delegatedActions, ["tt-refresh", "tt-overview-export"]);
-    assert.equal(result.stylesheetLoaded, true, "TimeTracker React stylesheet did not load.");
-    assert.ok(result.componentWidth > 0, "Overview component has no rendered width.");
-    assert.equal(result.pageHasHorizontalOverflow, false, "Overview caused page-level horizontal overflow.");
-    assert.equal(result.updatedEmployeeCount, "3", "React host did not update Overview data.");
+    assert.deepEqual(
+      result.delegatedActions,
+      ["tt-refresh", "tt-overview-export"],
+    );
+    assert.equal(
+      result.stylesheetLoaded,
+      true,
+      "TimeTracker React stylesheet did not load.",
+    );
+    assert.ok(
+      result.componentWidth > 0,
+      "Overview component has no rendered width.",
+    );
+    assert.equal(
+      result.pageHasHorizontalOverflow,
+      false,
+      "Overview caused page-level horizontal overflow.",
+    );
+    assert.equal(
+      result.updatedEmployeeCount,
+      "3",
+      "React host did not update Overview data.",
+    );
     assert.equal(result.rootCount, 1, "Expected one React application root.");
-    assert.equal(result.disposed, true, "React host did not dispose the Overview root.");
+    assert.equal(
+      result.disposed,
+      true,
+      "React host did not dispose the Overview root.",
+    );
     assert.deepEqual(pageErrors, []);
     assert.deepEqual(consoleErrors, []);
     assert.deepEqual(failedRequests, []);
