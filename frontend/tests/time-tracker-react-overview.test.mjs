@@ -68,7 +68,9 @@ const access = {
   moduleRole: "HR",
 };
 
-test("React Overview source exposes the complete component and existing interaction contracts", () => {
+test(
+  "React Overview source exposes the complete component and existing interaction contracts",
+  () => {
   const component = readFileSync(
     "frontend/apps/TimeTracker/ui/TimeTrackerOverview.js",
     "utf8",
@@ -114,7 +116,9 @@ test("React Overview source exposes the complete component and existing interact
   assert.doesNotMatch(component, /fetch\s*\(|\.rpc\s*\(/);
 });
 
-test("the native renderer retains a complete fallback inside the React mount point", () => {
+test(
+  "the native renderer retains a complete fallback inside the React mount point",
+  () => {
   const html = renderTimeTrackerNative({
     result: {
       status: "VERIFIED_READ",
@@ -136,7 +140,9 @@ test("the native renderer retains a complete fallback inside the React mount poi
   assert.match(html, /data-action="tt-overview-export"/);
 });
 
-test("only the standard Overview view opts into React component mounting", () => {
+test(
+  "only the standard Overview view opts into React component mounting",
+  () => {
   const app = readFileSync("frontend/app.js", "utf8");
   const renderer = readFileSync("frontend/time-tracker-ui.js", "utf8");
   const host = readFileSync(
@@ -144,7 +150,10 @@ test("only the standard Overview view opts into React component mounting", () =>
     "utf8",
   );
 
-  assert.match(app, /reactOverview:state\.ttStandalone!==true&&!timeTrackerOjtScope\(\)/);
+  assert.match(
+    app,
+    /reactOverview:state\.ttStandalone!==true&&!timeTrackerOjtScope\(\)/,
+  );
   assert.match(app, /overview:timeTrackerReactOverview/);
   assert.match(renderer, /if\(referencePage\)/);
   assert.match(renderer, /if\(reactOverview\)/);
