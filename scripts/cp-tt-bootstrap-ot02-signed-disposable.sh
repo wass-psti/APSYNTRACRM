@@ -78,6 +78,7 @@ ALTER TABLE public.work_board_item_values ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.work_board_items,public.work_board_columns,public.work_board_item_values
  FROM PUBLIC,anon,authenticated;
 SQL
+docker exec "$DB" psql -X -q -U postgres -c "SELECT 'after-board-fixture' AS checkpoint,pg_catalog.to_regclass('public.work_board_items') AS work_board_items,pg_catalog.to_regclass('public.work_board_groups') AS work_board_groups"
 for migration in \
  sql/cp-tt-ot01-staged-bootstrap-approval.sql \
  supabase/migrations/20261123160000_cp_tt_manual_ot_01_manual_submission_and_scoped_review.sql \
@@ -116,6 +117,7 @@ print(source)
 PY
 docker cp "/tmp/$ID-gps01-projection.sql" "$DB:/tmp/gps01-projection.sql"
 rm -f "/tmp/$ID-gps01-projection.sql"
+docker exec "$DB" psql -X -q -U postgres -c "SELECT 'before-projection' AS checkpoint,pg_catalog.to_regclass('public.work_board_items') AS work_board_items,pg_catalog.to_regclass('public.work_board_groups') AS work_board_groups"
 docker exec "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -f /tmp/gps01-projection.sql
 # The cumulative attendance migrations require the existing admin projection
 # and immutable attendance audit functions; install the real forward migration.
