@@ -72,7 +72,7 @@ DECLARE
  rec_id constant uuid:='30000000-0000-4000-8000-000000000001';
  d date; started timestamptz; threshold timestamptz; end60 timestamptz;
  start_text text; end_text text; state jsonb; completed jsonb;
- receipt jsonb; snap jsonb; row_json jsonb; request_id uuid; self_id uuid;
+ receipt jsonb; exact_minute_receipt jsonb; snap jsonb; row_json jsonb; request_id uuid; self_id uuid;
  legacy_id uuid; system_admin_id uuid; manual_id uuid; credit jsonb;
 BEGIN
  d:=(clock_timestamp() AT TIME ZONE 'Asia/Manila')::date;
@@ -95,11 +95,13 @@ BEGIN
   OR receipt->>'ownerId'<>'cloud:'||emp::text OR (receipt->>'durationMinutes')::int<>180
  THEN RAISE EXCEPTION 'Signed duration submission receipt invalid: %',receipt; END IF;
  request_id:=(receipt->>'id')::uuid;
- BEGIN
-  PERFORM public.timetracker_ot_submit_duration(board,d+1,45,'Invalid 45-minute OT increment');
-  RAISE EXCEPTION 'Employee OT accepted a non-half-hour duration';
- EXCEPTION WHEN invalid_parameter_value THEN NULL;
- END;
+ exact_minute_receipt:=public.timetracker_ot_submit_duration(board,d+3,45,
+  'Exact 45-minute employee overtime acceptance');
+ IF exact_minute_receipt->>'status'<>'Submitted'
+  OR exact_minute_receipt->>'durationMinutes'<>'45'
+  OR exact_minute_receipt->>'otPolicy'<>'duration-v1' THEN
+  RAISE EXCEPTION 'Exact-minute employee OT receipt invalid: %',exact_minute_receipt;
+ END IF;
  BEGIN
   PERFORM public.timetracker_ot_submit_duration(board,d,60,'Duplicate planned inspection work');
   RAISE EXCEPTION 'Duplicate active request unexpectedly accepted';
@@ -122,7 +124,7 @@ BEGIN
  snap:=public.timetracker_ot_snapshot(board);
  IF snap->>'scope'<>'AUTHORIZED_WORKSPACE_TEAM'
   OR snap->>'durationOtHrApprover'<>'true' OR snap->>'durationOtApprover'<>'true'
-  OR jsonb_array_length(snap->'rows')<>2 THEN
+  OR jsonb_array_length(snap->'rows')<>3 THEN
   RAISE EXCEPTION 'HR pending review snapshot invalid: %',snap; END IF;
  SELECT value INTO row_json FROM jsonb_array_elements(snap->'rows') value
  WHERE value->>'id'=request_id::text;
@@ -201,12 +203,13 @@ BEGIN
  receipt:=public.timetracker_ot_submit_manual_duration(board,emp,d-1,120,
   'Historical engineering work entered by the System Admin');
  manual_id:=(receipt->>'id')::uuid;
- BEGIN
-  PERFORM public.timetracker_ot_submit_manual_duration(board,emp,d-2,45,
-   'Invalid historical 45-minute manual overtime increment');
-  RAISE EXCEPTION 'Manual OT accepted a non-half-hour duration';
- EXCEPTION WHEN invalid_parameter_value THEN NULL;
- END;
+ exact_minute_receipt:=public.timetracker_ot_submit_manual_duration(board,emp,d-2,45,
+  'Exact 45-minute historical manual overtime acceptance');
+ IF exact_minute_receipt->>'status'<>'Submitted'
+  OR exact_minute_receipt->>'durationMinutes'<>'45'
+  OR exact_minute_receipt->>'otPolicy'<>'manual-duration-v1' THEN
+  RAISE EXCEPTION 'Exact-minute manual OT receipt invalid: %',exact_minute_receipt;
+ END IF;
  IF receipt->>'otPolicy'<>'manual-duration-v1' OR receipt->>'durationMinutes'<>'120' THEN
   RAISE EXCEPTION 'Manual duration receipt invalid: %',receipt; END IF;
  snap:=public.timetracker_ot_snapshot(board);
@@ -236,7 +239,7 @@ BEGIN
   RAISE EXCEPTION 'OJT duration OT unexpectedly accepted';
  EXCEPTION WHEN insufficient_privilege THEN NULL;
  END;
- RAISE NOTICE 'PASS: employee filing, HR/System Admin review, legacy visibility, manual duration, no self-approval, OJT isolation, scheduler allocation and payable OT';
+ RAISE NOTICE 'PASS: exact-minute employee/manual filing, HR/System Admin review, legacy visibility, no self-approval, OJT isolation, scheduler allocation and payable OT';
 END;
 $rpc$;
 ROLLBACK;
