@@ -62,6 +62,12 @@ try {
         const records=(state.purchases??[]).filter(o=>!a.p_company_code||o.company_code===a.p_company_code).sort((x,y)=>x.id.localeCompare(y.id));
         return structuredClone({...envelope,contract:'inventory-purchases-v1',records,nextCursor:null});
       }
+      if(name==='inventory_purchase_context_v1'){
+        const choices={rfq:{id:'53000000-0000-4000-8000-000000000002',title:'QA-RFQ-CONTEXT · selected quote QA-QUOTE-CONTEXT · revision 2',revision:'7',record_kind:null},
+          client:{id:'53000000-0000-4000-8000-000000000004',title:'QA-CUSTOMER-CONTEXT · Synthetic customer',revision:null,record_kind:'native'},
+          fund:{id:'53000000-0000-4000-8000-000000000005',title:'QA-FUND-CONTEXT · Synthetic funding reference',revision:null,record_kind:null}};
+        return structuredClone({...envelope,contract:'inventory-purchase-context-v1',kind:a.p_kind,companyCode:a.p_company_code,orderId:a.p_order_id,sourceAvailable:true,records:[choices[a.p_kind]]});
+      }
       if(name==='inventory_purchase_history_v1'){
         const records=(state.purchaseHistory??[]).filter(r=>r.order_id===a.p_id).sort((x,y)=>y.command_id.localeCompare(x.command_id));
         return structuredClone({...envelope,contract:'inventory-purchase-history-v1',orderId:a.p_id,records,nextCursor:null});
@@ -70,8 +76,9 @@ try {
         state.purchases??=[];state.purchaseHistory??=[];state.purchaseReceipts??={};
         if(state.purchaseReceipts[a.p_command_id])return structuredClone(state.purchaseReceipts[a.p_command_id]);
         let row=state.purchases.find(o=>o.id===a.p_id),record;
-        const draft=()=>{const {supplier_po_id,lines,...header}=a.p_record;return {...header,id:a.p_id,workspace_id:w,
+        const draft=()=>{const {supplier_po_id,context,lines,...header}=a.p_record;return {...header,id:a.p_id,workspace_id:w,
           supplier_name:state.suppliers.find(s=>s.id===header.supplier_id).name,source_linked:row?.source_linked??!!supplier_po_id,
+          rfq_linked:row?.rfq_linked??!!context?.rfq_id,client_linked:row?.client_linked??!!context?.client_po_id,fund_linked:row?.fund_linked??!!context?.fund_request_id,close_reason:null,
           status:'draft',version:row?String(Number(row.version)+1):'1',lines:lines.map((l,i)=>({...l,id:crypto.randomUUID(),workspace_id:w,order_id:a.p_id,
             company_code:header.company_code,unit_id:state.items.find(x=>x.id===l.item_id).unit_id,line_number:i+1,received:'0.000'}))};};
         if(a.p_action==='create'){record=draft();state.purchases.push(record);}
@@ -82,6 +89,7 @@ try {
           else if(a.p_action==='submit')record.status='submitted';
           else if(a.p_action==='confirm')record.status='confirmed';
           else if(a.p_action==='cancel')record.status='cancelled';
+          else if(a.p_action==='close_remainder'){record.status='closed_partial';record.close_reason=a.p_record.reason;}
           else if(a.p_action==='receive'){
             const d=a.p_record;
             if(state.purchaseHistory.some(r=>r.order_id===row.id&&r.delivery_reference===d.delivery_reference))throw fail('23505',409);
@@ -395,6 +403,12 @@ try {
   await go('Refresh');await page.getByRole('heading',{name:'New purchase',exact:true}).waitFor();
   await page.getByLabel('Supplier',{exact:true}).selectOption({label:'Fixture supplier'});
   await page.getByLabel('Existing Supplier PO',{exact:true}).selectOption({label:'Fixture supplier PO · Approved'});
+  await go('Find Selected RFQ quotation');
+  await page.getByLabel('Selected RFQ quotation',{exact:true}).selectOption({label:'QA-RFQ-CONTEXT · selected quote QA-QUOTE-CONTEXT · revision 2'});
+  await fill('Search Customer PO (context only)','QA-CUSTOMER');await go('Find Customer PO (context only)');
+  await page.getByLabel('Customer PO (context only)',{exact:true}).selectOption({label:'QA-CUSTOMER-CONTEXT · Synthetic customer'});
+  await fill('Search Fund request (context only)','QA-FUND');await go('Find Fund request (context only)');
+  await page.getByLabel('Fund request (context only)',{exact:true}).selectOption({label:'QA-FUND-CONTEXT · Synthetic funding reference'});
   await fill('Purchase / fulfillment reference','QA-PURCHASE-01');
   await fill('Order date','2026-12-06');await fill('Expected delivery','2026-12-10');
   await go('Add purchase line');
@@ -406,6 +420,7 @@ try {
   await go('Create purchase');
   const purchase=page.locator('article').filter({hasText:'QA-PURCHASE-01'});
   await purchase.locator('.status').filter({hasText:/^draft$/}).waitFor();
+  await purchase.getByRole('button',{name:'View source references'}).click();await purchase.getByText(/RFQ: QA-RFQ-CONTEXT/).waitFor();await purchase.getByText(/CLIENT: QA-CUSTOMER-CONTEXT/).waitFor();await purchase.getByText(/FUND: QA-FUND-CONTEXT/).waitFor();
   await purchase.getByRole('button',{name:'Edit draft'}).click();await fill('Expected delivery','2026-12-11');await go('Save purchase draft');
   await purchase.getByText(/Expected 2026-12-11/).waitFor();
   await purchase.getByRole('button',{name:'Submit purchase'}).click();await purchase.locator('.status').filter({hasText:/^submitted$/}).waitFor();
@@ -423,6 +438,25 @@ try {
   await purchase.getByLabel('Receive line 2 · WASS · QA-NATIVE-002 — Fixture second item',{exact:true}).fill('2');
   await purchase.getByRole('button',{name:'Post receipt'}).click();await purchase.locator('.status').filter({hasText:/^received$/}).waitFor();
   await purchase.getByText('QA-DELIVERY-02',{exact:true}).waitFor();
+  await page.getByLabel('Supplier',{exact:true}).selectOption({label:'Fixture supplier'});
+  await fill('Purchase / fulfillment reference','QA-PURCHASE-CLOSE');
+  await fill('Order date','2026-12-06');await fill('Expected delivery','2026-12-10');
+  await page.getByLabel('Line 1 item',{exact:true}).selectOption({label:'WASS · QA-NATIVE-002 — Fixture second item'});
+  await page.getByLabel('Line 1 location',{exact:true}).selectOption({label:'Warehouse / Room'});
+  await fill('Line 1 quantity','2');await fill('Line 1 unit price','17.2500');await go('Create purchase');
+  const closePurchase=page.locator('article').filter({hasText:'QA-PURCHASE-CLOSE'});
+  await closePurchase.getByRole('button',{name:'Submit purchase'}).click();
+  await closePurchase.getByRole('button',{name:'Confirm purchase'}).click();
+  await closePurchase.getByLabel('Delivery reference',{exact:true}).fill('QA-CLOSE-DELIVERY');
+  await closePurchase.getByLabel('Receive line 1 · WASS · QA-NATIVE-002 — Fixture second item',{exact:true}).fill('1');
+  await closePurchase.getByRole('button',{name:'Post receipt'}).click();
+  await closePurchase.getByRole('button',{name:'Close undelivered remainder'}).click();
+  await closePurchase.getByLabel('Closeout reason',{exact:true}).fill('Supplier cannot deliver remaining quantity');
+  await closePurchase.getByRole('button',{name:'Confirm close remainder'}).click();
+  await closePurchase.locator('.status').filter({hasText:/^closed partial$/}).waitFor();
+  await closePurchase.getByText(/Closed remainder 1\.000/).waitFor();
+  await closePurchase.getByRole('button',{name:'View receipt history'}).click();
+  await closePurchase.getByText('QA-CLOSE-DELIVERY',{exact:true}).waitFor();
   await go('Inventory');await page.getByRole('row').filter({hasText:'QA-NATIVE-001'}).getByText(/12\.125 on hand/).waitFor();
   await go('Dashboard');await page.getByText('Purchase receipt',{exact:false}).first().waitFor();
   await page.evaluate(()=>{const {state}=window.inventoryHarness;const i=state.items.findIndex(i=>i.sku==='QA-NATIVE-001');state.items[i]={...state.items[i],archived_at:'2026-12-06T00:00:00Z'};});
@@ -436,7 +470,7 @@ try {
   await go('Refresh');await page.getByRole('alert').getByText(/not activated/).waitFor();
   const calls=await page.evaluate(()=>window.inventoryHarness.calls);
   assert.ok(calls.some(x=>x.name==='inventory_snapshot_v1'&&x.kind==='read'));
-  const readNames=['inventory_snapshot_v1','inventory_metrics_v1','inventory_stock_detail_v1','inventory_documents_v1','inventory_batches_v1','inventory_stock_overview_v1','inventory_item_labels_v1','inventory_purchases_v1','inventory_purchase_sources_v1','inventory_purchase_history_v1','inventory_purchase_metrics_v1'];
+  const readNames=['inventory_snapshot_v1','inventory_metrics_v1','inventory_stock_detail_v1','inventory_documents_v1','inventory_batches_v1','inventory_stock_overview_v1','inventory_item_labels_v1','inventory_purchases_v1','inventory_purchase_sources_v1','inventory_purchase_history_v1','inventory_purchase_metrics_v1','inventory_purchase_context_v1'];
   assert.ok(calls.filter(x=>readNames.includes(x.name)).every(x=>x.kind==='read'));
   assert.ok(calls.filter(x=>!readNames.includes(x.name)).every(x=>x.kind==='mutation'&&x.retry===false));
   assert.deepEqual(errors,[]);

@@ -62,14 +62,38 @@ BEGIN
   retry:=public.inventory_purchase_history_v1(w,p,(r->>'nextCursor')::uuid,1);
   ASSERT jsonb_array_length(retry->'records')=1 AND retry->>'nextCursor' IS NULL;
   ASSERT r->'records'->0->>'command_id'<>retry->'records'->0->>'command_id';
+
+  -- A second order is partially delivered and then the remaining obligation closes.
+  p:=gen_random_uuid();
+  r:=public.inventory_purchase_command_v1(w,gen_random_uuid(),p,'create',NULL,data||'{"order_number":"QA-PURCHASE-CLOSE"}');
+  line1:=(r->'record'->'lines'->0->>'id')::uuid;
+  PERFORM public.inventory_purchase_command_v1(w,gen_random_uuid(),p,'submit',1);
+  PERFORM public.inventory_purchase_command_v1(w,gen_random_uuid(),p,'confirm',2);
+  PERFORM public.inventory_purchase_command_v1(w,gen_random_uuid(),p,'receive',3,jsonb_build_object('delivery_reference','QA-CLOSE-DELIVERY',
+    'lines',jsonb_build_array(jsonb_build_object('line_id',line1,'quantity','0.125'))));
+  BEGIN
+    PERFORM public.inventory_purchase_command_v1(w,gen_random_uuid(),p,'close_remainder',4,'{"reason":""}');
+    RAISE EXCEPTION 'Empty closeout reason accepted';
+  EXCEPTION WHEN SQLSTATE '22023' THEN NULL; END;
+  r:=public.inventory_purchase_command_v1(w,gen_random_uuid(),p,'close_remainder',4,'{"reason":"Supplier cannot deliver remaining quantities"}');
+  ASSERT r->'record'->>'status'='closed_partial' AND r->'record'->>'close_reason'='Supplier cannot deliver remaining quantities';
+  ASSERT r->'record'->'lines'->0->>'received'='0.125' AND r->'record'->'lines'->0->>'quantity'='3.125';
+  ASSERT (public.inventory_purchase_metrics_v1(w,'WASS')->'summary'->>'openOrders')::int=0;
+  ASSERT (public.inventory_purchase_metrics_v1(w,'WASS')->>'incomingItems')::int=0;
+  BEGIN
+    PERFORM public.inventory_purchase_command_v1(w,gen_random_uuid(),p,'receive',5,jsonb_build_object('delivery_reference','QA-LATE',
+      'lines',jsonb_build_array(jsonb_build_object('line_id',line1,'quantity','1'))));
+    RAISE EXCEPTION 'Closed purchase allowed receiving';
+  EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
+  ASSERT jsonb_array_length(public.inventory_purchase_history_v1(w,p)->'records')=1;
 END $$;
 RESET ROLE;
 DO $$ BEGIN
-  ASSERT (SELECT count(*) FROM inventory.purchase_receipts)=2;
-  ASSERT (SELECT count(*) FROM inventory.purchase_receipt_lines)=3;
-  ASSERT (SELECT sum(quantity) FROM inventory.purchase_receipt_lines)=5.125;
-  ASSERT (SELECT sum(delta) FROM inventory.stock_movements WHERE reason='Purchase receipt')=5.125;
-  ASSERT (SELECT count(*) FROM inventory.stock_movements WHERE reason='Purchase receipt')=3;
+  ASSERT (SELECT count(*) FROM inventory.purchase_receipts)=3;
+  ASSERT (SELECT count(*) FROM inventory.purchase_receipt_lines)=4;
+  ASSERT (SELECT sum(quantity) FROM inventory.purchase_receipt_lines)=5.250;
+  ASSERT (SELECT sum(delta) FROM inventory.stock_movements WHERE reason='Purchase receipt')=5.250;
+  ASSERT (SELECT count(*) FROM inventory.stock_movements WHERE reason='Purchase receipt')=4;
   ASSERT NOT EXISTS(SELECT 1 FROM inventory.stock_balances b WHERE b.on_hand<>
     coalesce((SELECT sum(m.delta) FROM inventory.stock_movements m WHERE m.workspace_id=b.workspace_id AND m.company_code=b.company_code
       AND m.item_id=b.item_id AND m.location_id=b.location_id),0));
