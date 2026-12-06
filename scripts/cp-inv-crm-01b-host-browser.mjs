@@ -553,10 +553,10 @@ try {
   await go('Dashboard');
   await go('Reports');await go('Run report');await page.getByRole('alert').getByText(/not activated/).waitFor();
   await page.evaluate(()=>{window.inventoryHarness.state.reports=true;});
-  await go('Run report');await page.getByRole('heading',{name:'Stock on hand',exact:true}).waitFor();
+  await go('Run report');await page.locator('#inventory-report-print').getByRole('heading',{name:'Stock on hand',exact:true}).waitFor();
   await page.getByRole('cell',{name:'2.125',exact:true}).first().waitFor();
   await page.getByLabel('Report type',{exact:true}).selectOption('movements');
-  await go('Run report');await page.getByRole('heading',{name:'Stock movement ledger',exact:true}).waitFor();
+  await go('Run report');await page.locator('#inventory-report-print').getByRole('heading',{name:'Stock movement ledger',exact:true}).waitFor();
   await go('Load more report rows');
   await page.getByText('2 loaded rows',{exact:false}).waitFor();
   const downloadPromise=page.waitForEvent('download');
