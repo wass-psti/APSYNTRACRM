@@ -7,7 +7,7 @@ import {
   WORK_MANAGEMENT_APPLICATIONS,
   WORK_MANAGEMENT_BOARD_IDS,
   applicationsForWorkspace,
-} from "./workspace-application-ownership.js?v=cp-crm-sidebar-label-02a-20261205";
+} from "./workspace-application-ownership.js?v=cp-inv-crm-01b";
 import {
   isWorkspaceId,
   WORK_MANAGEMENT_WORKSPACE_ID,
@@ -24,6 +24,7 @@ export const APPLICATION_ICONS = Object.freeze({
   "paseo-de-lomboy": "map-pin",
   talkbox: "message-square",
   intracom: "messages-square",
+  inventory: "archive",
   materials: "package-search",
   "daily-department-activity": "list-checks",
   tools: "wrench",

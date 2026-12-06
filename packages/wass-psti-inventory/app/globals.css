@@ -9,7 +9,7 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
 }
-:root { color-scheme: light; --background:#f5f6fa; --foreground:#172033; --card:#ffffff; --muted:#edeef5; --muted-foreground:#526079; --border:#dce1eb; --primary:#5540ce; --primary-foreground:#ffffff; }
+:root, :host, .inventory-root { color-scheme: light; --background:#f5f6fa; --foreground:#172033; --card:#ffffff; --muted:#edeef5; --muted-foreground:#526079; --border:#dce1eb; --primary:#5540ce; --primary-foreground:#ffffff; }
 [data-theme="dark"] { color-scheme:dark; --background:#111523; --foreground:#eef0fa; --card:#1a2031; --muted:#242c40; --muted-foreground:#a9b3c9; --border:#343d52; --primary:#a99aff; --primary-foreground:#191334; }
 body { margin:0; font-family:Arial,Helvetica,sans-serif; background:var(--background); }
 input,select { min-width:0; }
@@ -32,3 +32,5 @@ input,select { min-width:0; }
 .inventory-progress-out::-moz-progress-bar { background:#d97706; }
 .inventory-dialog { position:fixed; inset:0; margin:auto; width:min(92%,42rem); max-height:90vh; overflow:auto; border:1px solid var(--border); border-radius:1rem; padding:1.25rem; background:var(--card); color:var(--foreground); box-shadow:0 16px 60px #0004; }
 .inventory-dialog::backdrop { background:#0f172a88; }
+
+:host { display:block; min-width:0; font-family:Arial,Helvetica,sans-serif; }

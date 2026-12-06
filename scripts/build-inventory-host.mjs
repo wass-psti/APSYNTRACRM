@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build } from 'vite';
+const root=fileURLToPath(new URL('../',import.meta.url));
+const pkg=resolve(root,'packages/wass-psti-inventory');
+const env={...process.env,NEXT_TELEMETRY_DISABLED:'1'};
+execFileSync('npm',['ci','--no-audit','--no-fund'],{cwd:pkg,env,stdio:'inherit'});
+execFileSync('npm',['run','build'],{cwd:pkg,env,stdio:'inherit'});
+await build({configFile:false,root:pkg,base:'./',resolve:{alias:{'@':pkg}},define:{'process.env.NODE_ENV':JSON.stringify('production')},css:{postcss:pkg},build:{lib:{entry:resolve(pkg,'native-entry.tsx'),formats:['es'],fileName:'inventory-host',cssFileName:'inventory-host'},outDir:resolve(pkg,'.native-build'),emptyOutDir:true,cssCodeSplit:false,target:'es2022',rolldownOptions:{output:{codeSplitting:false}}}});
+const js=readFileSync(resolve(pkg,'.native-build/inventory-host.js'),'utf8');
+const css=readFileSync(resolve(pkg,'.native-build/inventory-host.css'),'utf8');
+assert.match(js,/mountInventory/);assert.match(css,/inventory-root/);assert.doesNotMatch(js,/\bprocess\s*\.\s*env\b/);
+assert.match(readFileSync(resolve(pkg,'out/index.html'),'utf8'),/\/APSYNTRACRM\/inventory-preview\/_next\//);
