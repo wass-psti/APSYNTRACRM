@@ -1727,7 +1727,7 @@ function shell(body){
  const timeTrackerReactOverview=state.ttView==='overview'&&state.ttStandalone!==true&&
   !timeTrackerOjtScope()&&state.ttAttendance?.status==='VERIFIED_READ'&&
   state.ttAttendance.overview&&state.ttAttendance.access?
-  state.ttAttendance.overview:null:null;
+  state.ttAttendance.overview:null;
  if(shellElement&&!timeTrackerReactContainer)
   syncTimeTrackerSidebar(shellElement,{enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',fresh:!preserveLeave});
  void syncTimeTrackerReact({
