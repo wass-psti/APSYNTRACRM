@@ -4560,6 +4560,7 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
  const updated=replaceVisibleBoardContent(root,boardPage(),{
   onMounted:()=>{
    mountSourcingOperationalReads();
+   mountFundTrackerPresentation();
    if(state.tab==='items'){
     mountBoardWindows(root,syncBoardSelectionUi);
     applyBoardItemFilter(state.boardItemSearch);
@@ -16249,7 +16250,7 @@ root.addEventListener('change',event=>{
    ...(event.target.id==='mrh-tracker-source'?{source:['all','Local','Import','Unknown'].includes(event.target.value)?event.target.value:'all'}:
     {overdue:event.target.checked===true})};
   const current=root.querySelector('.mrh-tracker');
-  if(current){disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();current.outerHTML=renderMaterialSourcingTracker(state.board,state.mrhTrackerFilters,new Date(),{canCreate:state.edit===true,view:state.mrhAddView?'add':'list'});}
+  if(current){disposeMaterialRegistryReact();current.outerHTML=renderMaterialSourcingTracker(state.board,state.mrhTrackerFilters,new Date(),{canCreate:state.edit===true,view:state.mrhAddView?'add':'list'});}
   mountSourcingOperationalReads();
   return;
  }
@@ -17002,7 +17003,7 @@ root.addEventListener('input',event=>{
   const position=event.target.selectionStart;
   state.mrhTrackerFilters={...state.mrhTrackerFilters,search:String(event.target.value).slice(0,120)};
   const current=root.querySelector('.mrh-tracker');
-  if(current){disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();current.outerHTML=renderMaterialSourcingTracker(state.board,state.mrhTrackerFilters,new Date(),{canCreate:state.edit===true,view:state.mrhAddView?'add':'list'});}
+  if(current){disposeMaterialRegistryReact();current.outerHTML=renderMaterialSourcingTracker(state.board,state.mrhTrackerFilters,new Date(),{canCreate:state.edit===true,view:state.mrhAddView?'add':'list'});}
   mountSourcingOperationalReads();
   const input=root.querySelector('#mrh-tracker-search');
   if(input){input.focus({preventScroll:true});if(position!=null)input.setSelectionRange(position,position);}

@@ -1,0 +1,145 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+
+const origin=new URL(process.argv[2]||'http://127.0.0.1:8791').origin;
+assert.ok(['http://127.0.0.1:8791','https://apsyntracrm.watchdog-521.workers.dev'].includes(origin));
+const base=origin+'/APSYNTRACRM/',fixtureUrl=base+'__cp_crm_fe_mod_03a.html';
+const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'self\'; script-src \'self\'; style-src \'self\'; style-src-attr \'none\'; img-src \'self\' data:; font-src \'self\'; connect-src \'self\'"><link rel="stylesheet" href="'+base+'frontend/apsyntra-styles.bundle.css"><title>Fund Tracker fixture</title></head><body><div id="app"><div class="shell"><main class="main aps-board-shell"><div class="main-content"></div></main></div></div></body></html>';
+const companies=[{code:'WASS',name:'Watchdog Automation Sales & Services'},{code:'PSTI',name:'PLC Systems Technik, Inc.'},{code:'WAO',name:'Watchdog Automation OPC'}];
+const requests=Array.from({length:32},(_,i)=>{
+ const company=companies[i%3];
+ return {requestId:'33333333-3333-4333-8333-'+String(i+1).padStart(12,'0'),companyCode:company.code,companyName:company.name,
+  title:i===0?'<Synthetic & request>':'Synthetic request '+i,voucher:'DV-'+company.code+'-'+i,
+  status:['PENDING_APPROVAL','IN_PROGRESS','COMPLETED','REJECTED'][i%4],filingStatus:i%2?'FILED':'NOT_FILED',
+  dateNeeded:'2026-12-'+String(i%28+1).padStart(2,'0')};
+});
+const summary={total_requests:11,pending:3,in_progress:4,completed:4,pending_liquidation_count:2};
+const aging={pending_total:2,awaiting_bank_execution:1,on_track:0,due_soon:1,overdue:0,completed:1};
+const userId='11111111-1111-4111-8111-111111111111',workspaceId='22222222-2222-4222-8222-222222222222';
+const browser=await chromium.launch({headless:true,...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{}),args:['--no-sandbox','--disable-dev-shm-usage']});
+const results=[];
+try{
+ for(const [width,height] of [[1440,900],[1024,768],[834,1112],[390,844]]){
+  for(const theme of ['light','dark']){
+   const page=await browser.newPage({viewport:{width,height},colorScheme:theme});
+   const errors=[];
+   page.on('pageerror',error=>errors.push(error.message));
+   page.on('console',message=>{if(message.type()==='error')errors.push(message.text())});
+   page.on('response',response=>{if(response.status()>=400&&response.url().includes('/frontend/'))errors.push(response.url()+' '+response.status())});
+   await page.route(fixtureUrl,route=>route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:html}));
+   await page.goto(fixtureUrl);
+   const output=await page.evaluate(async({companies,requests,summary,aging,userId,workspaceId,theme})=>{
+    document.documentElement.dataset.theme=theme;
+    document.body.dataset.theme=theme;
+    document.documentElement.dataset.apsMondayTheme=theme;
+    const {renderFundTrackerNative}=await import('./frontend/fund-tracker-ui.js');
+    const adapter=await import('./frontend/fund-tracker-react-host.js');
+    const slot=document.querySelector('.main-content');
+    const auth={isSignedIn:true,userId};
+    let rpcCalls=0;
+    const api={rpc:async()=>{rpcCalls++;throw Error('Presentation must not call RPC');}};
+    if(!await adapter.prepareFundTrackerRegistryReact())throw Error('Bundle unavailable');
+    const clean=text=>String(text??'').replace(/\s+/g,' ').trim();
+    const actionSignature=element=>[...element.querySelectorAll('button')].map(b=>[clean(b.textContent),b.disabled,b.type,
+     b.getAttribute('data-action'),b.getAttribute('data-request-id'),b.getAttribute('data-frt-section'),
+     b.getAttribute('data-status'),b.getAttribute('data-page'),b.getAttribute('aria-pressed'),b.getAttribute('aria-label'),b.title]);
+    const signature=element=>({
+     headings:[...element.querySelectorAll('h2,h3,thead th')].map(e=>clean(e.textContent)),
+     rows:[...element.querySelectorAll('.frt-ref-table tbody tr')].map(r=>[...r.cells].map(c=>[clean(c.textContent),c.title,c.colSpan])),
+     actions:actionSignature(element),
+     metric:[...element.querySelectorAll('.frt-ref-metric,.frt-exec-aging-card,.frt-ref-deadlines,.frt-lifecycle-note,.frt-ref-table-heading,.frt-ref-table-footer')].map(e=>clean(e.textContent)),
+     filters:[...element.querySelectorAll('form[data-frt-search-form] input,form[data-frt-search-form] select')].map(e=>[e.id,e.name,e.value,e.type,[...e.options||[]].map(o=>[o.value,o.textContent])]),
+     charts:[...element.querySelectorAll('svg[role="img"]')].map(e=>[e.getAttribute('aria-label'),clean(e.textContent)])
+    });
+    const same=(a,b,label)=>{
+     const different=Object.keys(a).filter(key=>JSON.stringify(a[key])!==JSON.stringify(b[key]));
+     if(different.length)throw Error(label+' parity '+different.join(',')+' '+JSON.stringify({native:a[different[0]],react:b[different[0]]}).slice(0,1600));
+    };
+    const report=(companyCode,role,mode='unified')=>{
+     const result={status:'PASS',role,companyCode,companies,summary,aging,agingStatus:'PASS',requests:requests.filter(r=>r.companyCode===companyCode)};
+     if(mode==='unified')result.register={status:'PASS',requests,limitedCompanies:['WAO'],visibleLimitPerCompany:100};
+     if(mode==='unavailable')result.register={status:'UNAVAILABLE',requests:[],limitedCompanies:[],visibleLimitPerCompany:100};
+     return result;
+    };
+    function render(result,filters={},react=true){
+     adapter.disposeFundTrackerRegistryReact();
+     let bridge;
+     const start=performance.now();
+     slot.innerHTML=renderFundTrackerNative({result,...filters,onRegistryModel:value=>{bridge=value;}});
+     const host=slot.querySelector('[data-frt-react-host]');
+     if(!host||!bridge)throw Error('Missing native model bridge');
+     const nativeMs=performance.now()-start;
+     const expected=signature(host);
+     const mountStart=performance.now();
+     if(react&&!adapter.mountFundTrackerRegistryReact({container:host,...bridge,auth,api,userId,workspaceId}))throw Error('React mount failed');
+     const mountMs=performance.now()-mountStart;
+     if(react){
+      same(expected,signature(host),result.role+' '+result.companyCode);
+      if(host.getAttribute('data-frt-react-root')!=='true'||host.querySelectorAll('[data-frt-react-table]').length!==1)throw Error('React activation missing');
+      const rows=[...host.querySelectorAll('tr[data-frt-react-request]')];
+      if(rows.length!==bridge.model.shown.length||rows.some((r,i)=>r.dataset.frtReactRequest!==bridge.model.shown[i].requestId))throw Error('Row identity/order mismatch');
+      if([...host.querySelectorAll('.frt-ref-private')].some(c=>c.textContent!=='—'))throw Error('Unexpected private field presentation');
+      const ids=[...host.querySelectorAll('[id]')].map(e=>e.id);
+      if(ids.length!==new Set(ids).size||[...host.querySelectorAll('label[for]')].some(e=>!host.querySelector('#'+e.htmlFor)))throw Error('Invalid input labels');
+      if(host.querySelector('img'))throw Error('Unescaped request content');
+     }
+     return {host,bridge,nativeMs,mountMs,overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth)};
+    }
+    const presentation=[];
+    for(const mode of ['unified','local']){
+     const rendered=render(report('WASS','GENERAL_MANAGER',mode));
+     if(rendered.overflow>2)throw Error('Document overflow '+rendered.overflow);
+     presentation.push(mode);
+    }
+    let roleFixtures=0;
+    for(const role of ['GENERAL_MANAGER','FINANCE_MANAGER','FINANCE_APPROVER','REQUESTOR']){
+     for(const company of companies){
+      const rendered=render(report(company.code,role));
+      for(const row of rendered.host.querySelectorAll('tr[data-frt-react-request]')){
+       const foreign=row.dataset.frtOriginCompany!==company.code;
+       if(foreign&&row.querySelector('[data-action="frt-filing-toggle"],[data-action="frt-date-edit"],[data-action="frt-payee-correct"],[data-action="frt-person-edit"]'))throw Error('Foreign action changed');
+       if(role==='REQUESTOR'&&row.querySelector('[data-action="frt-date-edit"],[data-action="frt-payee-correct"],[data-action="frt-person-edit"]'))throw Error('Requestor action changed');
+      }
+      roleFixtures++;
+     }
+    }
+    const full=report('WASS','GENERAL_MANAGER');
+    const cases=[{statusFilter:'pending'},{statusFilter:'COMPLETED',filingStatus:'NOT_FILED'},{filingStatus:'FILED'},{dateFrom:'2026-12-05',dateTo:'2026-12-10'},
+     {statusFilter:'UNKNOWN_STATUS'},{page:1},{page:99},{searchQuery:'DV-WASS'}];
+    for(const filter of cases)render(full,filter);
+    render(report('WASS','GENERAL_MANAGER','unavailable'));
+    render({...full,aging:null,agingStatus:'UNAVAILABLE'});
+    const {host}=render(full);
+    const events=[];
+    const click=e=>{const action=e.target.closest('[data-action]');if(action)events.push([action.dataset.action,action.dataset.requestId||'',action.dataset.page||'']);};
+    const submit=e=>{e.preventDefault();events.push(['submit',...Array.from(new FormData(e.target).values())]);};
+    slot.addEventListener('click',click);slot.addEventListener('submit',submit);
+    host.querySelector('[data-action="frt-finance-page"][data-page="1"]').click();
+    host.querySelector('[data-action="frt-finance-detail"]').click();
+    host.querySelector('input[name="search"]').value='synthetic';
+    host.querySelector('form button[type="submit"]').click();
+    slot.removeEventListener('click',click);slot.removeEventListener('submit',submit);
+    if(events[0]?.[0]!=='frt-finance-page'||events[1]?.[0]!=='frt-finance-detail'||events[2]?.[0]!=='submit'||events[2]?.[1]!=='synthetic')throw Error('Delegated events did not reach native owner');
+    const samples=[];
+    for(let i=0;i<6;i++){
+     const r=render(full);
+     samples.push(r.mountMs);
+    }
+    samples.sort((a,b)=>a-b);
+    const median=(samples[2]+samples[3])/2;
+    if(median>100)throw Error('Median React mount overhead exceeded 100ms: '+median);
+    adapter.disposeFundTrackerRegistryReact();
+    if(slot.querySelector('[data-frt-react-root]'))throw Error('React root not disposed');
+    let blockedBridge=false;
+    slot.innerHTML=renderFundTrackerNative({result:{status:'BLOCKED',reason:'SIGNED_SESSION_EXPIRED'},onRegistryModel:()=>{blockedBridge=true;}});
+    if(blockedBridge||slot.querySelector('[data-frt-react-host]'))throw Error('Blocked view mounted');
+    if(rpcCalls)throw Error('Unexpected RPC calls');
+    return {presentation,roleFixtures,filterFixtures:cases.length+2,medianMountMs:median};
+   },{companies,requests,summary,aging,userId,workspaceId,theme});
+   assert.deepEqual(errors,[],width+' '+theme+' browser errors');
+   results.push({width,height,theme,...output});
+   await page.close();
+  }
+ }
+ console.log('CP_CRM_FE_MOD_03A_WORKER_BROWSER_PASS '+JSON.stringify({presentations:results.length*2,roleFixtures:results[0].roleFixtures,filterFixtures:results[0].filterFixtures,results}));
+}finally{await browser.close();}
