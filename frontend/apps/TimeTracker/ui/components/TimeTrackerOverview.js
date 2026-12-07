@@ -12,9 +12,7 @@ import {
   memberAvatarUserId,
   memberInitials,
 } from "../../../../member-avatars.js";
-import {
-  timeTrackerReferenceOverviewModel,
-} from "../../../../time-tracker-reference-pages.js";
+import { timeTrackerReferenceOverviewModel } from "../../../../time-tracker-reference-pages.js";
 
 const LOCATION_LABELS = Object.freeze({
   "Office-Base Duty": "Office-Base Duty",
@@ -49,8 +47,11 @@ const bucket = (value) =>
 
 function minutesLabel(value) {
   const minutes = Math.max(0, Math.floor(Number(value) || 0));
-  return (minutes >= 60 ? Math.floor(minutes / 60) + "h " : "") +
-    (minutes % 60) + "m";
+  return (
+    (minutes >= 60 ? Math.floor(minutes / 60) + "h " : "") +
+    (minutes % 60) +
+    "m"
+  );
 }
 
 function timeParts(value) {
@@ -59,10 +60,12 @@ function timeParts(value) {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
-  }).formatToParts(new Date(value)).reduce((parts, part) => {
-    parts[part.type] = part.value;
-    return parts;
-  }, {});
+  })
+    .formatToParts(new Date(value))
+    .reduce((parts, part) => {
+      parts[part.type] = part.value;
+      return parts;
+    }, {});
 }
 
 function arrivalMinutes(value) {
@@ -79,18 +82,24 @@ function memberAvatarElements(name, ownerId) {
   const userId = memberAvatarUserId(ownerId);
   const path = userId ? memberAvatarPath(userId) : null;
   const elements = [
-    h("span", { key: "initials", "data-avatar-initials": "", "aria-hidden": "true" }, initials),
+    h(
+      "span",
+      { key: "initials", "data-avatar-initials": "", "aria-hidden": "true" },
+      initials,
+    ),
   ];
 
   if (path && userId) {
-    elements.push(h("img", {
-      key: "image",
-      "data-avatar-current": "",
-      "data-avatar-path": path,
-      "data-avatar-user-id": userId,
-      alt: "",
-      hidden: true,
-    }));
+    elements.push(
+      h("img", {
+        key: "image",
+        "data-avatar-current": "",
+        "data-avatar-path": path,
+        "data-avatar-user-id": userId,
+        alt: "",
+        hidden: true,
+      }),
+    );
   }
 
   return elements;
@@ -127,11 +136,7 @@ function CommandSelect({
         onChange: (event) => filterChanged(event, filterKey, onFiltersChange),
       },
       options.map(([optionValue, optionLabel]) =>
-        h(
-          "option",
-          { key: optionValue, value: optionValue },
-          optionLabel,
-        ),
+        h("option", { key: optionValue, value: optionValue }, optionLabel),
       ),
     ),
   );
@@ -139,12 +144,17 @@ function CommandSelect({
 
 function TimeTrackerHeader({ access, busy }) {
   const role = access?.moduleRole || "";
-  const roleLabel = role === "System Admin"
-    ? "System admin"
-    : role || (busy ? "Checking signed access…" : "Signed access required");
+  const roleLabel =
+    role === "System Admin"
+      ? "System admin"
+      : role || (busy ? "Checking signed access…" : "Signed access required");
   const initials = role
-    ? role.trim().split(/\s+/).slice(0, 2)
-      .map((word) => word.charAt(0).toUpperCase()).join("")
+    ? role
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((word) => word.charAt(0).toUpperCase())
+        .join("")
     : "—";
 
   return h(
@@ -179,7 +189,11 @@ function TimeTrackerHeader({ access, busy }) {
       h(
         "div",
         null,
-        h("span", { className: "fm1-eyebrow" }, "APSYNTRA CRM · ATTENDANCE OPERATIONS"),
+        h(
+          "span",
+          { className: "fm1-eyebrow" },
+          "APSYNTRA CRM · ATTENDANCE OPERATIONS",
+        ),
         h("h1", null, "TimeTracker ", h("span", null, "Attendance")),
         h("p", null, "Attendance, scheduling and team management"),
       ),
@@ -217,7 +231,11 @@ function TimeTrackerHeader({ access, busy }) {
             h("path", { d: "M18 14.5V17l1.5 1" }),
           ),
           h("span", null, "My hours"),
-          h("span", { className: "tt-header-chevron", "aria-hidden": "true" }, "⌄"),
+          h(
+            "span",
+            { className: "tt-header-chevron", "aria-hidden": "true" },
+            "⌄",
+          ),
         ),
       ),
       h(
@@ -226,7 +244,11 @@ function TimeTrackerHeader({ access, busy }) {
           className: "tt-header-identity",
           title: "Existing centralized TimeTracker role",
         },
-        h("span", { className: "tt-header-avatar", "aria-hidden": "true" }, initials),
+        h(
+          "span",
+          { className: "tt-header-avatar", "aria-hidden": "true" },
+          initials,
+        ),
         h("span", { className: "tt-header-role" }, roleLabel),
       ),
     ),
@@ -234,16 +256,20 @@ function TimeTrackerHeader({ access, busy }) {
 }
 
 function TimeTrackerNavigation({ busy, navigation = {} }) {
-  const visibleTabs = OVERVIEW_TABS.filter(([key]) =>
-    (key !== "team" || navigation.teamEligible === true) &&
-    (key !== "gps" || navigation.gpsEligible === true) &&
-    (key !== "employees" || navigation.employeesEligible === true) &&
-    (key !== "leave" || navigation.leaveEligible === true),
+  const visibleTabs = OVERVIEW_TABS.filter(
+    ([key]) =>
+      (key !== "team" || navigation.teamEligible === true) &&
+      (key !== "gps" || navigation.gpsEligible === true) &&
+      (key !== "employees" || navigation.employeesEligible === true) &&
+      (key !== "leave" || navigation.leaveEligible === true),
   );
 
   return h(
     "nav",
-    { className: "tt-navigation fm1-tabs", "aria-label": "TimeTracker sections" },
+    {
+      className: "tt-navigation fm1-tabs",
+      "aria-label": "TimeTracker sections",
+    },
     h(
       "div",
       {
@@ -258,7 +284,8 @@ function TimeTrackerNavigation({ busy, navigation = {} }) {
             key,
             type: "button",
             role: "tab",
-            className: "tt-nav-tab fm1-tab" +
+            className:
+              "tt-nav-tab fm1-tab" +
               (key === "overview" ? " is-current is-active" : ""),
             "aria-selected": key === "overview",
             "data-action": "tt-tab",
@@ -344,18 +371,26 @@ function TimeTrackerNotices({ busy, writeReady }) {
     "div",
     { className: "tt-notices", role: "status" },
     writeReady
-      ? h("span", { className: "tt-notice tt-notice-neutral" }, "✓  Signed Clock writes active")
+      ? h(
+          "span",
+          { className: "tt-notice tt-notice-neutral" },
+          "✓  Signed Clock writes active",
+        )
       : h(
-        "span",
-        {
-          className: "tt-notice " +
-            (busy ? "tt-notice-neutral" : "tt-notice-warning"),
-        },
-        busy
-          ? "◷  Verifying Clock access…"
-          : "⚠  Clock actions pending backend acceptance",
-      ),
-    h("span", { className: "tt-notice tt-notice-neutral" }, "ⓘ  Signed workspace verified"),
+          "span",
+          {
+            className:
+              "tt-notice " + (busy ? "tt-notice-neutral" : "tt-notice-warning"),
+          },
+          busy
+            ? "◷  Verifying Clock access…"
+            : "⚠  Clock actions pending backend acceptance",
+        ),
+    h(
+      "span",
+      { className: "tt-notice tt-notice-neutral" },
+      "ⓘ  Signed workspace verified",
+    ),
   );
 }
 
@@ -403,7 +438,10 @@ function OverviewHero({ overview, access, now, busy }) {
       h(
         "div",
         { className: "tt-ov-scope" },
-        h("span", { className: "tt-ov-scope-indicator", "aria-hidden": "true" }),
+        h("span", {
+          className: "tt-ov-scope-indicator",
+          "aria-hidden": "true",
+        }),
         overview.scope === "AUTHORIZED_WORKSPACE_TEAM"
           ? "Authorized workspace team"
           : "My authorized attendance",
@@ -424,7 +462,13 @@ function OverviewHero({ overview, access, now, busy }) {
         h(
           "time",
           { id: "tt-overview-time" },
-          parts.hours + ":" + parts.minutes + ":" + parts.seconds + " " + parts.period,
+          parts.hours +
+            ":" +
+            parts.minutes +
+            ":" +
+            parts.seconds +
+            " " +
+            parts.period,
         ),
         h("span", null, "Philippine Time · UTC +08:00"),
       ),
@@ -434,12 +478,26 @@ function OverviewHero({ overview, access, now, busy }) {
           className: "tt-ov-telemetry-stats",
           "aria-label": "Current attendance snapshot",
         },
-        h("div", null, h("strong", null, overview.activeCount), h("span", null, "Working now")),
-        h("div", null, h("strong", null, overview.completedCount), h("span", null, "Completed")),
         h(
           "div",
           null,
-          h("strong", null, overview.onTimeRate === null ? "—" : overview.onTimeRate + "%"),
+          h("strong", null, overview.activeCount),
+          h("span", null, "Working now"),
+        ),
+        h(
+          "div",
+          null,
+          h("strong", null, overview.completedCount),
+          h("span", null, "Completed"),
+        ),
+        h(
+          "div",
+          null,
+          h(
+            "strong",
+            null,
+            overview.onTimeRate === null ? "—" : overview.onTimeRate + "%",
+          ),
           h("span", null, "On-time rate"),
         ),
       ),
@@ -462,7 +520,11 @@ function OverviewSearch({ value, onFiltersChange }) {
   return h(
     "div",
     { className: "tt-overview-search" },
-    h("label", { htmlFor: "tt-overview-search" }, "Search today’s authorized attendance"),
+    h(
+      "label",
+      { htmlFor: "tt-overview-search" },
+      "Search today’s authorized attendance",
+    ),
     h("input", {
       id: "tt-overview-search",
       type: "search",
@@ -486,7 +548,10 @@ function OverviewMetrics({ overview }) {
 
   return h(
     "section",
-    { className: "tt-overview-metrics", "aria-label": "Today attendance summary" },
+    {
+      className: "tt-overview-metrics",
+      "aria-label": "Today attendance summary",
+    },
     ...metrics.map(([label, value]) =>
       h(
         "div",
@@ -507,14 +572,18 @@ function OverviewMetrics({ overview }) {
       h(
         "b",
         null,
-        overview.onTimeRate === null ? "No arrivals" : overview.onTimeRate + "%",
+        overview.onTimeRate === null
+          ? "No arrivals"
+          : overview.onTimeRate + "%",
       ),
     ),
   );
 }
 
 function OverviewFilters({ overview, filters, onFiltersChange }) {
-  const departments = [...new Set((overview.rows || []).map((row) => row.department))].sort();
+  const departments = [
+    ...new Set((overview.rows || []).map((row) => row.department)),
+  ].sort();
 
   return h(
     "div",
@@ -571,7 +640,10 @@ function OverviewFilters({ overview, filters, onFiltersChange }) {
 function OverviewLocationCards({ locations, totalLocations }) {
   return h(
     "section",
-    { className: "tt-overview-locations", "aria-label": "Current work locations" },
+    {
+      className: "tt-overview-locations",
+      "aria-label": "Current work locations",
+    },
     locations.map((location) =>
       h(
         "article",
@@ -607,14 +679,23 @@ function OverviewLocationDistribution({ locations, totalLocations }) {
         role: "img",
         "aria-label": "Location distribution for active workers",
       },
-      locations.map((location, index) => location.count
-        ? h("span", {
-          key: location.location,
-          className: "tt-location-segment tt-location-color-" + index + " " +
-            bucket(ratio(location.count, totalLocations)),
-          title: locationLabel(location.location) + ": " + location.count,
-        }, location.count)
-        : null),
+      locations.map((location, index) =>
+        location.count
+          ? h(
+              "span",
+              {
+                key: location.location,
+                className:
+                  "tt-location-segment tt-location-color-" +
+                  index +
+                  " " +
+                  bucket(ratio(location.count, totalLocations)),
+                title: locationLabel(location.location) + ": " + location.count,
+              },
+              location.count,
+            )
+          : null,
+      ),
     ),
     h(
       "div",
@@ -636,17 +717,21 @@ function OverviewArrivalBars({ hourly }) {
 
   return h(
     "div",
-    { className: "tt-arrival-bars", role: "img", "aria-label": "Hourly attendance arrivals" },
+    {
+      className: "tt-arrival-bars",
+      role: "img",
+      "aria-label": "Hourly attendance arrivals",
+    },
     hourly.length
       ? hourly.map((item) =>
-        h(
-          "div",
-          { className: "tt-arrival-bar", key: item.hour },
-          h("b", null, item.count),
-          h("i", { className: bucket((item.count / maxHourly) * 100) }),
-          h("span", null, item.hour + ":00"),
-        ),
-      )
+          h(
+            "div",
+            { className: "tt-arrival-bar", key: item.hour },
+            h("b", null, item.count),
+            h("i", { className: bucket((item.count / maxHourly) * 100) }),
+            h("span", null, item.hour + ":00"),
+          ),
+        )
       : h("p", null, "No attendance arrivals today."),
   );
 }
@@ -683,17 +768,19 @@ function OverviewLateArrivals({ people }) {
     { className: "tt-late-list" },
     late.length
       ? late.map((person) =>
-        h(
-          "div",
-          { key: person.id },
-          h("b", null, person.name),
           h(
-            "span",
-            null,
-            clockTime(person.clockIn) + " · +" + minutesLabel(person.lateMinutes),
+            "div",
+            { key: person.id },
+            h("b", null, person.name),
+            h(
+              "span",
+              null,
+              clockTime(person.clockIn) +
+                " · +" +
+                minutesLabel(person.lateMinutes),
+            ),
           ),
-        ),
-      )
+        )
       : h("p", null, "No late arrivals recorded today."),
   );
 }
@@ -731,7 +818,11 @@ function OverviewAnalytics({ overview, people }) {
         "div",
         { className: "tt-overview-panel-heading" },
         h("h4", null, "Late Arrivals"),
-        h("small", null, people.filter((person) => person.lateMinutes > 0).length + " late"),
+        h(
+          "small",
+          null,
+          people.filter((person) => person.lateMinutes > 0).length + " late",
+        ),
       ),
       h(OverviewLateArrivals, { people }),
     ),
@@ -765,7 +856,9 @@ function OverviewArrivalPattern({ overview }) {
         h("i", {
           key: person.id,
           title: person.name + ": " + clockTime(person.clockIn),
-          className: bucket(arrivalPosition(person.clockIn)) + " " +
+          className:
+            bucket(arrivalPosition(person.clockIn)) +
+            " " +
             (person.lateMinutes ? "is-late" : "is-ontime"),
         }),
       ),
@@ -788,7 +881,11 @@ function OverviewDepartmentBreakdown({ overview }) {
       "div",
       { className: "tt-overview-panel-heading" },
       h("h4", null, "Department Breakdown"),
-      h("small", null, (overview.departmentCounts || []).length + " departments"),
+      h(
+        "small",
+        null,
+        (overview.departmentCounts || []).length + " departments",
+      ),
     ),
     (overview.departmentCounts || []).map((item) =>
       h(
@@ -798,11 +895,19 @@ function OverviewDepartmentBreakdown({ overview }) {
           "div",
           null,
           h("b", null, item.department),
-          h("span", null, item.count + " (" + ratio(item.count, overview.peopleCount) + "%)"),
+          h(
+            "span",
+            null,
+            item.count + " (" + ratio(item.count, overview.peopleCount) + "%)",
+          ),
         ),
-        h("div", null, h("i", {
-          className: bucket(ratio(item.count, overview.peopleCount)),
-        })),
+        h(
+          "div",
+          null,
+          h("i", {
+            className: bucket(ratio(item.count, overview.peopleCount)),
+          }),
+        ),
       ),
     ),
   );
@@ -811,7 +916,8 @@ function OverviewDepartmentBreakdown({ overview }) {
 function filterAttributes(row) {
   return {
     "data-tt-search": [row.name, row.department, row.location, row.id]
-      .join(" ").toLowerCase(),
+      .join(" ")
+      .toLowerCase(),
     "data-tt-location": row.location,
     "data-tt-department": row.department,
     "data-tt-status": row.status,
@@ -839,42 +945,52 @@ function OverviewEmployeeWhereabouts({ overview, filters }) {
     ),
     groups.length
       ? groups.map((location) =>
-        h(
-          "div",
-          { className: "tt-whereabouts-group", key: location.location },
-          h(
-            "h5",
-            null,
-            locationLabel(location.location),
-            " ",
-            h("span", null, "· " + location.count),
-          ),
           h(
             "div",
-            { className: "tt-employee-grid" },
-            activeRows.filter((row) => row.location === location.location).map((row) =>
-              h(
-                "article",
-                {
-                  key: row.id,
-                  className: "tt-employee-card tt-overview-filterable",
-                  ...filterAttributes(row),
-                },
-                h(
-                  "div",
-                  { className: "tt-employee-identity" },
-                  h(MemberAvatar, { name: row.name, ownerId: row.ownerId ?? row.userId ?? row.user_id ?? row.id }),
-                  h("strong", null, row.name),
+            { className: "tt-whereabouts-group", key: location.location },
+            h(
+              "h5",
+              null,
+              locationLabel(location.location),
+              " ",
+              h("span", null, "· " + location.count),
+            ),
+            h(
+              "div",
+              { className: "tt-employee-grid" },
+              activeRows
+                .filter((row) => row.location === location.location)
+                .map((row) =>
+                  h(
+                    "article",
+                    {
+                      key: row.id,
+                      className: "tt-employee-card tt-overview-filterable",
+                      ...filterAttributes(row),
+                    },
+                    h(
+                      "div",
+                      { className: "tt-employee-identity" },
+                      h(MemberAvatar, {
+                        name: row.name,
+                        ownerId:
+                          row.ownerId ?? row.userId ?? row.user_id ?? row.id,
+                      }),
+                      h("strong", null, row.name),
+                    ),
+                    h("p", null, row.department),
+                    h("p", null, "In: ", h("b", null, clockTime(row.clockIn))),
+                    h("small", null, "Active · " + hours(row.creditedMs)),
+                  ),
                 ),
-                h("p", null, row.department),
-                h("p", null, "In: ", h("b", null, clockTime(row.clockIn))),
-                h("small", null, "Active · " + hours(row.creditedMs)),
-              ),
             ),
           ),
+        )
+      : h(
+          "p",
+          { className: "tt-muted" },
+          "No active workers in the authorized attendance scope.",
         ),
-      )
-      : h("p", { className: "tt-muted" }, "No active workers in the authorized attendance scope."),
   );
 }
 
@@ -910,8 +1026,16 @@ function OverviewAttendanceRecords({ rows }) {
           h(
             "tr",
             null,
-            ...["Name", "Department", "Location", "In", "Out", "Late", "Hours", "Status"]
-              .map((label) => h("th", { key: label, scope: "col" }, label)),
+            ...[
+              "Name",
+              "Department",
+              "Location",
+              "In",
+              "Out",
+              "Late",
+              "Hours",
+              "Status",
+            ].map((label) => h("th", { key: label, scope: "col" }, label)),
           ),
         ),
         h(
@@ -919,27 +1043,49 @@ function OverviewAttendanceRecords({ rows }) {
           null,
           rows.length
             ? rows.map((row) =>
-              h(
+                h(
+                  "tr",
+                  {
+                    key: row.id,
+                    className: "tt-overview-filterable",
+                    ...filterAttributes(row),
+                  },
+                  h("td", null, row.name),
+                  h("td", null, row.department),
+                  h("td", null, locationLabel(row.location)),
+                  h("td", null, clockTime(row.clockIn)),
+                  h(
+                    "td",
+                    null,
+                    row.clockOut ? clockTime(row.clockOut) : "Active",
+                  ),
+                  h(
+                    "td",
+                    null,
+                    row.lateMinutes ? minutesLabel(row.lateMinutes) : "—",
+                  ),
+                  h("td", null, hours(row.creditedMs)),
+                  h(
+                    "td",
+                    null,
+                    h("span", {
+                      className:
+                        "tt-status-dot " +
+                        (row.status === "Active" ? "is-active" : ""),
+                    }),
+                    row.status,
+                  ),
+                ),
+              )
+            : h(
                 "tr",
-                { key: row.id, className: "tt-overview-filterable", ...filterAttributes(row) },
-                h("td", null, row.name),
-                h("td", null, row.department),
-                h("td", null, locationLabel(row.location)),
-                h("td", null, clockTime(row.clockIn)),
-                h("td", null, row.clockOut ? clockTime(row.clockOut) : "Active"),
-                h("td", null, row.lateMinutes ? minutesLabel(row.lateMinutes) : "—"),
-                h("td", null, hours(row.creditedMs)),
+                null,
                 h(
                   "td",
-                  null,
-                  h("span", {
-                    className: "tt-status-dot " + (row.status === "Active" ? "is-active" : ""),
-                  }),
-                  row.status,
+                  { colSpan: 8 },
+                  "No authorized attendance records today.",
                 ),
               ),
-            )
-            : h("tr", null, h("td", { colSpan: 8 }, "No authorized attendance records today.")),
         ),
       ),
     ),
@@ -951,7 +1097,13 @@ function OverviewAttendanceRecords({ rows }) {
   );
 }
 
-function TimeTrackerCommandOverview({ overview, access, now, filters, onFiltersChange }) {
+function TimeTrackerCommandOverview({
+  overview,
+  access,
+  now,
+  filters,
+  onFiltersChange,
+}) {
   const currentFilters = {
     search: filters?.search || "",
     location: filters?.location || "all",
@@ -959,15 +1111,24 @@ function TimeTrackerCommandOverview({ overview, access, now, filters, onFiltersC
     status: filters?.status || "all",
     sort: filters?.sort || "newest",
   };
-  const rows = filterTimeTrackerOverviewRows(overview.rows || [], currentFilters);
+  const rows = filterTimeTrackerOverviewRows(
+    overview.rows || [],
+    currentFilters,
+  );
   const locations = overview.locations || [];
   const people = overview.people || [];
-  const totalLocations = locations.reduce((total, item) => total + item.count, 0);
+  const totalLocations = locations.reduce(
+    (total, item) => total + item.count,
+    0,
+  );
   const firstName = text(access?.name).trim().split(/\s+/)[0] || "";
 
   return h(
     "div",
-    { className: "tt-overview tt-overview-command", "data-tt-view": "overview" },
+    {
+      className: "tt-overview tt-overview-command",
+      "data-tt-view": "overview",
+    },
     h(OverviewHero, { overview, access: { ...access, name: firstName }, now }),
     h(OverviewSearch, { value: currentFilters.search, onFiltersChange }),
     h(OverviewMetrics, { overview }),
@@ -999,7 +1160,14 @@ function ReferenceHeader({ title, description, actions }) {
   );
 }
 
-function ReferenceButton({ label, action, target, disabled = false, primary = false, ariaLabel }) {
+function ReferenceButton({
+  label,
+  action,
+  target,
+  disabled = false,
+  primary = false,
+  ariaLabel,
+}) {
   return h(
     "button",
     {
@@ -1066,15 +1234,19 @@ function ReferenceTable({ headers, rows }) {
         null,
         rows.length
           ? rows.map((row, index) =>
-            h(
-              "tr",
-              { key: row.key || index },
-              row.cells.map((cell, cellIndex) =>
-                h("td", { key: cellIndex }, cell),
+              h(
+                "tr",
+                { key: row.key || index },
+                row.cells.map((cell, cellIndex) =>
+                  h("td", { key: cellIndex }, cell),
+                ),
               ),
+            )
+          : h(
+              "tr",
+              null,
+              h("td", { colSpan: headers.length }, "No authorized records."),
             ),
-          )
-          : h("tr", null, h("td", { colSpan: headers.length }, "No authorized records.")),
       ),
     ),
   );
@@ -1085,7 +1257,12 @@ function ReferenceBars({ items }) {
 
   return h(
     "svg",
-    { className: "ttr-bars", viewBox: "0 0 560 155", role: "img", "aria-label": "Bar chart" },
+    {
+      className: "ttr-bars",
+      viewBox: "0 0 560 155",
+      role: "img",
+      "aria-label": "Bar chart",
+    },
     items.map((item, index) => {
       const slot = 560 / Math.max(1, items.length);
       const width = Math.min(57, slot * 0.62);
@@ -1104,16 +1281,24 @@ function ReferenceBars({ items }) {
           height: height.toFixed(1),
           rx: "4",
         }),
-        h("text", {
-          x: (x + width / 2).toFixed(1),
-          y: (108 - height).toFixed(1),
-          textAnchor: "middle",
-        }, label),
-        h("text", {
-          x: (x + width / 2).toFixed(1),
-          y: "140",
-          textAnchor: "middle",
-        }, item.label),
+        h(
+          "text",
+          {
+            x: (x + width / 2).toFixed(1),
+            y: (108 - height).toFixed(1),
+            textAnchor: "middle",
+          },
+          label,
+        ),
+        h(
+          "text",
+          {
+            x: (x + width / 2).toFixed(1),
+            y: "140",
+            textAnchor: "middle",
+          },
+          item.label,
+        ),
       );
     }),
   );
@@ -1156,7 +1341,16 @@ function ReferenceDonut({ items, center, label }) {
         strokeWidth: "15",
       }),
       ...arcs,
-      h("text", { className: "ttr-donut-number", x: "65", y: "64", textAnchor: "middle" }, center),
+      h(
+        "text",
+        {
+          className: "ttr-donut-number",
+          x: "65",
+          y: "64",
+          textAnchor: "middle",
+        },
+        center,
+      ),
       h("text", { x: "65", y: "80", textAnchor: "middle" }, label),
     ),
     h(
@@ -1184,7 +1378,14 @@ function ReferenceAvatar({ name, row }) {
   );
 }
 
-function ReferenceSelect({ id, label, options, value, filterKey, onFiltersChange }) {
+function ReferenceSelect({
+  id,
+  label,
+  options,
+  value,
+  filterKey,
+  onFiltersChange,
+}) {
   return h(
     "label",
     null,
@@ -1211,19 +1412,19 @@ function ReferenceOverview({ snapshot, now, filters, onFiltersChange }) {
   if (!model) {
     return h(
       "section",
-      { className: "tt-reference-pages ttr-overview", "aria-label": "overview" },
-      h(
-        ReferenceHeader,
-        {
-          title: "Overview",
-          description: "Attendance data unavailable.",
-          actions: h(ReferenceButton, {
-            label: "↻",
-            action: "tt-refresh",
-            ariaLabel: "Refresh attendance",
-          }),
-        },
-      ),
+      {
+        className: "tt-reference-pages ttr-overview",
+        "aria-label": "overview",
+      },
+      h(ReferenceHeader, {
+        title: "Overview",
+        description: "Attendance data unavailable.",
+        actions: h(ReferenceButton, {
+          label: "↻",
+          action: "tt-refresh",
+          ariaLabel: "Refresh attendance",
+        }),
+      }),
     );
   }
 
@@ -1239,38 +1440,65 @@ function ReferenceOverview({ snapshot, now, filters, onFiltersChange }) {
       null,
       h(ReferenceChip, { label: "OT", tone: "warn" }),
       h("strong", null, pendingText),
-      h(ReferenceButton, { label: "Review", action: "tt-tab", target: "ot", ariaLabel: "Review overtime" }),
+      h(ReferenceButton, {
+        label: "Review",
+        action: "tt-tab",
+        target: "ot",
+        ariaLabel: "Review overtime",
+      }),
     ),
     h(
       "div",
       null,
       h(ReferenceChip, { label: "Active" }),
       h("strong", null, overview.stagnantCount + " active sessions at 14h+"),
-      h(ReferenceButton, { label: "View", action: "tt-tab", target: "log", ariaLabel: "View attendance log" }),
+      h(ReferenceButton, {
+        label: "View",
+        action: "tt-tab",
+        target: "log",
+        ariaLabel: "View attendance log",
+      }),
     ),
     h(
       "div",
       null,
       h(ReferenceChip, { label: "Late", tone: "warn" }),
       h("strong", null, overview.lateCount + " employees arrived late today"),
-      h(ReferenceButton, { label: "View", action: "tt-tab", target: "log", ariaLabel: "View late attendance" }),
+      h(ReferenceButton, {
+        label: "View",
+        action: "tt-tab",
+        target: "log",
+        ariaLabel: "View late attendance",
+      }),
     ),
   );
 
   const whoRows = model.people.slice(0, 12).map((person) => {
-    const status = person.status === "Active"
-      ? (person.lateMinutes ? "Late" : "Working")
-      : person.status === "Completed" ? "Completed" : "Not in yet";
-    const tone = person.status === "Active"
-      ? (person.lateMinutes ? "warn" : "good")
-      : "neutral";
+    const status =
+      person.status === "Active"
+        ? person.lateMinutes
+          ? "Late"
+          : "Working"
+        : person.status === "Completed"
+          ? "Completed"
+          : "Not in yet";
+    const tone =
+      person.status === "Active"
+        ? person.lateMinutes
+          ? "warn"
+          : "good"
+        : "neutral";
     return {
       key: person.ownerId,
       cells: [
         h(ReferenceAvatar, { name: person.name, row: person }),
         h(ReferenceChip, { label: status, tone }),
         person.clockIn ? clockTime(person.clockIn) : "—",
-        h("strong", null, Number.isFinite(person.creditedMs) ? hours(person.creditedMs) : "—"),
+        h(
+          "strong",
+          null,
+          Number.isFinite(person.creditedMs) ? hours(person.creditedMs) : "—",
+        ),
       ],
     };
   });
@@ -1289,7 +1517,11 @@ function ReferenceOverview({ snapshot, now, filters, onFiltersChange }) {
         label: row.status || "Unknown",
         tone: row.status === "Completed" ? "good" : "neutral",
       }),
-      h("strong", null, row.status === "Completed" ? hours(row.creditedMs) : "—"),
+      h(
+        "strong",
+        null,
+        row.status === "Completed" ? hours(row.creditedMs) : "—",
+      ),
     ],
   }));
 
@@ -1305,28 +1537,38 @@ function ReferenceOverview({ snapshot, now, filters, onFiltersChange }) {
   return h(
     "section",
     { className: "tt-reference-pages ttr-overview", "aria-label": "overview" },
-    h(
-      ReferenceHeader,
-      {
-        title: "Overview",
-        description: "Today’s attendance at a glance.",
-        actions: [
-          h("span", { className: "ttr-date", key: "date" }, model.todayLabel),
-          h(ReferenceButton, {
-            key: "refresh",
-            label: "↻",
-            action: "tt-refresh",
-            ariaLabel: "Refresh attendance",
-          }),
-        ],
-      },
-    ),
+    h(ReferenceHeader, {
+      title: "Overview",
+      description: "Today’s attendance at a glance.",
+      actions: [
+        h("span", { className: "ttr-date", key: "date" }, model.todayLabel),
+        h(ReferenceButton, {
+          key: "refresh",
+          label: "↻",
+          action: "tt-refresh",
+          ariaLabel: "Refresh attendance",
+        }),
+      ],
+    }),
     h(ReferenceMetrics, {
       items: [
-        { label: "Clocked in now", value: overview.activeCount, detail: "of " + model.people.length + " authorized employees" },
-        { label: "Late today", value: overview.lateCount, detail: "Recorded arrivals" },
+        {
+          label: "Clocked in now",
+          value: overview.activeCount,
+          detail: "of " + model.people.length + " authorized employees",
+        },
+        {
+          label: "Late today",
+          value: overview.lateCount,
+          detail: "Recorded arrivals",
+        },
         { label: "On leave", value: "—", detail: "Leave data unavailable" },
-        { label: "Awaiting OT approval", value: model.pendingRows ? model.pendingRows.length : "—", detail: model.pendingHours, tone: "warn" },
+        {
+          label: "Awaiting OT approval",
+          value: model.pendingRows ? model.pendingRows.length : "—",
+          detail: model.pendingHours,
+          tone: "warn",
+        },
       ],
     }),
     h(
@@ -1343,18 +1585,15 @@ function ReferenceOverview({ snapshot, now, filters, onFiltersChange }) {
       h(
         ReferencePanel,
         { title: "Today’s attendance" },
-        h(
-          ReferenceDonut,
-          {
-            items: [
-              { label: "On time", value: model.onTime },
-              { label: "Late", value: overview.lateCount },
-              { label: "Not in yet", value: model.notIn },
-            ],
-            center: overview.peopleCount,
-            label: "clocked in",
-          },
-        ),
+        h(ReferenceDonut, {
+          items: [
+            { label: "On time", value: model.onTime },
+            { label: "Late", value: overview.lateCount },
+            { label: "Not in yet", value: model.notIn },
+          ],
+          center: overview.peopleCount,
+          label: "clocked in",
+        }),
       ),
     ),
     h(
@@ -1401,7 +1640,8 @@ function ReferenceOverview({ snapshot, now, filters, onFiltersChange }) {
             type: "search",
             maxLength: 120,
             value: filters.search || "",
-            onChange: (event) => filterChanged(event, "search", onFiltersChange),
+            onChange: (event) =>
+              filterChanged(event, "search", onFiltersChange),
           }),
         ),
         h(ReferenceSelect, {
@@ -1496,7 +1736,10 @@ export function TimeTrackerOverviewScreen({
 } = {}) {
   return h(
     "section",
-    { className: "tt-native", "aria-label": "TimeTracker attendance application" },
+    {
+      className: "tt-native",
+      "aria-label": "TimeTracker attendance application",
+    },
     h(
       "div",
       {
@@ -1514,12 +1757,12 @@ export function TimeTrackerOverviewScreen({
       referenceShell
         ? h(ReferenceOverview, { snapshot, now, filters, onFiltersChange })
         : h(TimeTrackerCommandOverview, {
-          overview: overview || {},
-          access,
-          now,
-          filters,
-          onFiltersChange,
-        }),
+            overview: overview || {},
+            access,
+            now,
+            filters,
+            onFiltersChange,
+          }),
       h(TimeTrackerFooter),
     ),
   );
