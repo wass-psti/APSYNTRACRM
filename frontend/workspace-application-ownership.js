@@ -1,10 +1,11 @@
 /** CP01 — canonical application-to-workspace ownership manifest.
- * All twelve existing board applications and the three additional CRM sidebar
- * applications belong to the original Work Management workspace. This is
+ * All canonical board applications and auxiliary CRM applications belong to
+ * the original Work Management workspace. This is
  * ownership metadata, not an authorization or role system.
  */
 import {DDA_APPLICATION,DDA_RELEASE_ENABLED} from "./dda-release.js?v=cp-crm-sidebar-label-02a-20261205";
 import {EMPLOYEE_EVALUATION_ROUTE} from "./employee-evaluation-route.js";
+import {CHATROOM_ROUTE} from "./chatroom-route.js";
 import { BOARD_MODULES } from "./board/services/manifest.js";
 import {
   isWorkspaceId,
@@ -182,6 +183,17 @@ export const WORK_MANAGEMENT_AUXILIARY_APPLICATIONS = Object.freeze([
     requiresBoardModuleKey: "toolbox",
     ownerWorkspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
   }),
+  Object.freeze({
+    id: "chatroom",
+    moduleKey: null,
+    name: "Chatroom",
+    label: "Chatroom",
+    routeKind: "auxiliary",
+    route: CHATROOM_ROUTE,
+    navigationOrder: 75,
+    boardId: null,
+    ownerWorkspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
+  }),
 ]);
 
 export const WORK_MANAGEMENT_APPLICATIONS = Object.freeze(
@@ -233,7 +245,7 @@ export function validateWorkspaceApplicationOwnership() {
   );
   return (
     WORK_MANAGEMENT_BOARD_APPLICATIONS.length === 12 &&
-    WORK_MANAGEMENT_AUXILIARY_APPLICATIONS.length === 5 + Number(DDA_RELEASE_ENABLED) &&
+    WORK_MANAGEMENT_AUXILIARY_APPLICATIONS.length === 6 + Number(DDA_RELEASE_ENABLED) &&
     new Set(moduleKeys).size === 12 &&
     new Set(applicationIds).size === WORK_MANAGEMENT_APPLICATIONS.length &&
     new Set(boardIds).size === 12 &&

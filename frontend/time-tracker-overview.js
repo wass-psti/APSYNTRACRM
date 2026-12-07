@@ -6,7 +6,7 @@ import {formatTimeTrackerClock,formatTimeTrackerDateTime} from './time-tracker-t
 import {TT_LOCATIONS,creditedAttendanceMs,creditedAttendanceRecordMs} from './time-tracker-policy.js';
 import {memberAvatarContent} from './member-avatars.js';
 import {timeTrackerArrival,timeTrackerLateMinutes} from './apps/TimeTracker/time-tracker-late-policy.js';
-const timeTrackerClockParts=value=>{
+export const timeTrackerClockParts=value=>{
  const t=new Date(value);
  const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Manila',hour:'2-digit',hourCycle:'h23'}).format(t));
  return {

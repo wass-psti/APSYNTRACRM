@@ -117,17 +117,24 @@ try {
         (application) =>
           application.id === "talkbox" && application.href === "#/talkbox",
       ),
+      chatroomEntryCorrect: workManagement.some(
+        (application) =>
+          application.id === "chatroom" &&
+          application.href === "#/chatroom" &&
+          application.icon === "message-circle",
+      ),
     };
   });
 
-  assert.equal(result.workManagementCount, 17);
+  assert.equal(result.workManagementCount, 18);
   assert.equal(result.foreignWorkspaceCount, 0);
-  assert.equal(result.renderedLinkCount, 17);
+  assert.equal(result.renderedLinkCount, 18);
   assert.equal(result.deniedForeignRoutes, 0);
   assert.equal(result.deniedOwnerRoutes, 0);
   assert.equal(result.ordinaryRouteAllowed, true);
   assert.equal(result.customBoardRouteAllowed, true);
   assert.equal(result.talkboxDependencyRetained, true);
+  assert.equal(result.chatroomEntryCorrect, true);
   assert.equal(result.duplicateToolboxAbsent, true);
   assert.equal(result.materialIconCorrect, true);
   assert.equal(result.allIconsCanonical, true);
@@ -138,10 +145,11 @@ try {
   const mobileIconNames = await mobileLinks.locator("svg").evaluateAll((icons) =>
     icons.map((icon) => icon.dataset.lucideIcon),
   );
-  assert.equal(mobileLinkCount, 17);
+  assert.equal(mobileLinkCount, 18);
   assert.deepEqual(mobileIconNames, result.iconNames.map((application) => application.icon));
   assert.equal(await page.locator('[data-application-id="toolbox"]').count(), 0);
   assert.equal(await page.locator('[data-application-id="talkbox"]').count(), 1);
+  assert.equal(await page.locator('[data-application-id="chatroom"]').count(), 1);
   assert.equal(await page.locator('[data-application-id="materials"] svg').count(), 1);
 
   // Run the real mobile home module in a fresh document so its module root
@@ -188,8 +196,8 @@ try {
   console.log('CP_CRM_ICON_01D_MOBILE_HOME_DIAGNOSTIC',JSON.stringify({
     ...mobileState,pageErrors,mobileFailedRequests
   }));
-  assert.equal(mobileState.svgIcons,17,'mobile home must render 17 primary Lucide application icons');
-  assert.equal(mobileState.favoriteIcons,17,'mobile home must render 17 Lucide favorite controls');
+  assert.equal(mobileState.svgIcons,18,'mobile home must render 18 primary Lucide application icons');
+  assert.equal(mobileState.favoriteIcons,18,'mobile home must render 18 Lucide favorite controls');
   const mobileLauncherIconNames = await mobilePage
     .locator('.apsm-applications .apsm-list-row .apsm-list-icon svg[data-lucide-icon]')
     .evaluateAll((icons)=>icons.map((icon)=>icon.dataset.lucideIcon));
@@ -197,7 +205,7 @@ try {
   const mobileFavoriteIconNames = await mobilePage
     .locator('.apsm-applications .apsm-list-row .apsm-list-star svg[data-lucide-icon]')
     .evaluateAll((icons)=>icons.map((icon)=>icon.dataset.lucideIcon));
-  assert.deepEqual(mobileFavoriteIconNames,Array(17).fill('star'));
+  assert.deepEqual(mobileFavoriteIconNames,Array(18).fill('star'));
   const mobileBottomIconNames = await mobilePage
     .locator('.apsm-bottom-nav svg[data-lucide-icon]')
     .evaluateAll((icons)=>icons.map((icon)=>icon.dataset.lucideIcon));

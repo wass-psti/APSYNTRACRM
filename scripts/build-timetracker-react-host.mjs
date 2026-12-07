@@ -41,6 +41,8 @@ const bundle = readFileSync(bundlePath, "utf8");
 const stylesheet = readFileSync(stylesheetPath, "utf8");
 
 assert.match(bundle, /mountTimeTrackerReactHost/);
+assert.match(bundle, /tt-overview-command/);
+assert.match(bundle, /ttr-overview/);
 assert.doesNotMatch(
   bundle,
   /\bprocess\s*\.\s*env\b/,

@@ -22,19 +22,19 @@ const allCanonicalBoards = WORK_MANAGEMENT_BOARD_APPLICATIONS.map(
   }),
 );
 
-test("Work Management receives the ordered 17-application navigation catalog without duplicate Toolbox Issues", () => {
+test("Work Management receives the ordered 18-application navigation catalog without duplicate Toolbox Issues", () => {
   const applications = workspaceApplicationsForNavigation(
     WORK_MANAGEMENT_WORKSPACE_ID,
     allCanonicalBoards,
   );
-  assert.equal(applications.length, 17);
+  assert.equal(applications.length, 18);
   assert.deepEqual(
     applications.map((application) => application.id),
     WORK_MANAGEMENT_APPLICATIONS.filter((application) => application.id !== "toolbox").map((application) => application.id),
   );
   assert.equal(
     new Set(applications.map((application) => application.href)).size,
-    17,
+    18,
   );
   assert.ok(
     applications.every(
@@ -73,6 +73,7 @@ test("board-backed applications appear only when their canonical board is in the
       "fueltrack",
       "tradelink",
       "paseo-de-lomboy",
+      "chatroom",
       "fueltrans",
       "daily-department-activity",
       "intracom",
@@ -94,7 +95,7 @@ test("board-backed applications appear only when their canonical board is in the
   );
   assert.ok(withToolbox.some((application) => application.id === "talkbox"));
   assert.ok(!withToolbox.some((application) => application.id === "toolbox"));
-  assert.equal(withToolbox.length, 11);
+  assert.equal(withToolbox.length, 12);
   assert.ok(withToolbox.some((application) => application.id === "daily-department-activity"));
   assert.ok(withToolbox.some((application) => application.id === "fueltrans"));
 });
@@ -199,6 +200,22 @@ test("TalkBox route retains the Toolbox Issues board dependency in sidebar navig
     (application) => application.id === "talkbox",
   );
   assert.equal(talkbox?.href, "#/talkbox");
+});
+
+test("Chatroom is a native Work Management application with its own Lucide icon", () => {
+  const applications = workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID, []);
+  const chatroom = applications.find((application) => application.id === "chatroom");
+  assert.equal(chatroom?.href, "#/chatroom");
+  assert.equal(chatroom?.routeKind, "auxiliary");
+  assert.equal(chatroom?.boardId, null);
+  assert.equal(chatroom?.moduleKey, null);
+  assert.equal(APPLICATION_ICONS.chatroom, "message-circle");
+  assert.ok(LUCIDE_ICON_NAMES.includes("message-circle"));
+  assert.notEqual(APPLICATION_ICONS.chatroom, APPLICATION_ICONS.talkbox);
+  assert.notEqual(APPLICATION_ICONS.chatroom, APPLICATION_ICONS.intracom);
+  assert.equal(applicationForWorkspaceRoute("#/chatroom/messages/123")?.id, "chatroom");
+  assert.equal(workspaceApplicationRouteAccess("#/chatroom", WORK_MANAGEMENT_WORKSPACE_ID).allowed, true);
+  assert.equal(workspaceApplicationRouteAccess("#/chatroom", otherWorkspaceId).allowed, false);
 });
 
 test("application routing is presentation-only and does not introduce role or permission checks", () => {
@@ -353,7 +370,7 @@ test("every registered workspace application has an explicit pinned Lucide icon"
     assert.ok(LUCIDE_ICON_NAMES.includes(icon), "unregistered Lucide icon " + icon);
   }
   const visible = workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID, allCanonicalBoards);
-  assert.equal(visible.length, 17);
+  assert.equal(visible.length, 18);
   for (const application of visible) {
     assert.equal(application.icon, APPLICATION_ICONS[application.id]);
     assert.ok(LUCIDE_ICON_NAMES.includes(application.icon));
