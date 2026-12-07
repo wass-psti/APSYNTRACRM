@@ -18,6 +18,8 @@ const generatedPaths = [
   "frontend/apps/Intracom/ui/generated/intracom-react-host.css",
   "frontend/apps/TimeTracker/ui/generated/timetracker-react-host.js",
   "frontend/apps/TimeTracker/ui/generated/timetracker-react-host.css",
+  "frontend/apps/Chatroom/ui/generated/chatroom-react-host.js",
+  "frontend/apps/Chatroom/ui/generated/chatroom-react-host.css",
 ];
 const rootFiles = new Set(['index.html', '404.html']);
 const extensions = /\.(js|mjs|css|html|webp|png|jpe?g|svg|woff2?|ttf|ico|json|txt)$/i;
@@ -43,6 +45,11 @@ execFileSync(
 execFileSync(
   process.execPath,
   [join(root, "scripts/build-timetracker-react-host.mjs")],
+  { cwd: root, stdio: "inherit" },
+);
+execFileSync(
+  process.execPath,
+  [join(root, "scripts/build-chatroom-react-host.mjs")],
   { cwd: root, stdio: "inherit" },
 );
 

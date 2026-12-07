@@ -7,7 +7,7 @@ import {
   WORK_MANAGEMENT_APPLICATIONS,
   WORK_MANAGEMENT_BOARD_IDS,
   applicationsForWorkspace,
-} from "./workspace-application-ownership.js?v=cp-inv-crm-01b";
+} from "./workspace-application-ownership.js?v=cp-chatroom-01a-20261207";
 import {
   isWorkspaceId,
   WORK_MANAGEMENT_WORKSPACE_ID,
@@ -23,6 +23,7 @@ export const APPLICATION_ICONS = Object.freeze({
   tradelink: "link",
   "paseo-de-lomboy": "map-pin",
   talkbox: "message-square",
+  chatroom: "message-circle",
   intracom: "messages-square",
   inventory: "archive",
   materials: "package-search",
