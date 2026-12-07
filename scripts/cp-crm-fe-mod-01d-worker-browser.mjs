@@ -20,7 +20,10 @@ const fixtureHtml =
   "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'none'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'\">" +
   '<link rel="stylesheet" href="/APSYNTRACRM/frontend/apsyntra-styles.bundle.css?v=cp-crm-fe-mod-01d-20261207">' +
   "<title>TimeTracker React Overview acceptance</title>" +
-  '</head><body><main id="app"><div id="fixture"></div></main></body></html>';
+  '</head><body><div id="app"><div class="shell">' +
+  '<aside class="sidebar aps-sidebar"><div class="sidebar-nav-scroll"><nav class="nav-list"></nav></div></aside>' +
+  '<main class="main aps-board-shell aps-time-tracker-shell"><header class="topbar"></header><div class="main-content"><div id="fixture"></div></div></main>' +
+  '</div></div></body></html>';
 
 const viewportMatrix = [
   { name: "desktop", width: 1440, height: 900 },
@@ -405,6 +408,11 @@ try {
           container.querySelector(".tt-native")?.getBoundingClientRect()
             .width || 0,
         navigationVisible: Boolean(container.querySelector(".tt-navigation")),
+        shellPresent: Boolean(
+          document.querySelector(
+            ".shell .main.aps-board-shell.aps-time-tracker-shell .main-content",
+          ),
+        ),
         overflowElements,
       };
 
@@ -505,6 +513,11 @@ try {
       "Reference Overview location filter did not update rows.",
     );
     assert.equal(result.layout.navigationVisible, true);
+    assert.equal(
+      result.layout.shellPresent,
+      true,
+      "TimeTracker CRM shell fixture is missing.",
+    );
     assert.ok(result.layout.overviewWidth > 0);
     assert.ok(
       result.layout.bodyWidth <= result.layout.viewportWidth + 1,
