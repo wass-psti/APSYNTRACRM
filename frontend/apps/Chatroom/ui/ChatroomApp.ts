@@ -24,6 +24,7 @@ import {
   deleteChatroomMessage,
   deleteChatroomConversation,
   changeChatroomGroupMember,
+  addChatroomGroupMembers,
   markChatroomDelivered,
   markChatroomRead,
   openChatroomDirect,
@@ -1014,7 +1015,11 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     setManagementAction(action);
   }
 
-  async function executeManagement(action: ManagementAction, value: string) {
+  async function executeManagement(
+    action: ManagementAction,
+    value: string,
+    participantIds: string[],
+  ) {
     if (
       !api ||
       !workspaceId ||
@@ -1068,15 +1073,24 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         action.kind === "add-member" ||
         action.kind === "remove-member"
       ) {
-        const participantId =
-          action.kind === "add-member" ? value : action.participant.id;
-        await changeChatroomGroupMember(
-          api,
-          workspaceId,
-          conversationId,
-          participantId,
-          action.kind === "add-member",
-        );
+        if (action.kind === "add-member" && participantIds.length) {
+          await addChatroomGroupMembers(
+            api,
+            workspaceId,
+            conversationId,
+            participantIds,
+          );
+        } else {
+          const participantId =
+            action.kind === "add-member" ? value : action.participant.id;
+          await changeChatroomGroupMember(
+            api,
+            workspaceId,
+            conversationId,
+            participantId,
+            action.kind === "add-member",
+          );
+        }
         if (generation === threadGeneration.current)
           setMessageReload((current) => current + 1);
       }
@@ -1779,12 +1793,14 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                 (member) => member.id === contact.id,
               ),
           ),
+          batchAddSupported: selectedConversation.batchAddSupported,
           busy: managementBusy,
           error: managementError,
           onCancel: () => {
             if (!managementInFlight.current) setManagementAction(null);
           },
-          onConfirm: (value) => void executeManagement(managementAction, value),
+          onConfirm: (value, participantIds) =>
+            void executeManagement(managementAction, value, participantIds),
         })
       : null,
     groupDialogOpen

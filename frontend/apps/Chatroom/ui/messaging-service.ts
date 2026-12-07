@@ -51,6 +51,7 @@ export interface ChatroomConversation {
   createdAt: string;
   managementVersion: number;
   canManageMembers: boolean;
+  batchAddSupported: boolean;
   lastSequence: number;
 }
 function participant(value: unknown): ChatroomParticipant {
@@ -121,6 +122,10 @@ function conversation(value: unknown): ChatroomConversation {
       managementVersion === 1 &&
       row.kind === "group" &&
       row.canManageMembers === true,
+    batchAddSupported:
+      managementVersion === 1 &&
+      row.kind === "group" &&
+      row.batchAddSupported === true,
     lastSequence: managementVersion
       ? count(row.lastSequence)
       : (lastMessage?.sequence ?? 0),
@@ -397,4 +402,31 @@ export async function changeChatroomGroupMember(
   if (result.participantId !== participantId)
     throw new Error("Chatroom participant mismatch.");
   return flag(result.changed);
+}
+
+export async function addChatroomGroupMembers(
+  api: ChatroomApi,
+  workspaceId: string,
+  conversationId: string,
+  participantIds: string[],
+) {
+  const requested = [...new Set(participantIds.map(uuid))];
+  if (!requested.length) throw new Error("Select at least one participant.");
+  const result = await managementResponse(
+    api,
+    "chatroom_add_group_members_v1",
+    workspaceId,
+    conversationId,
+    { p_user_ids: requested },
+  );
+  const addedParticipantIds = items(result.addedParticipantIds).map(uuid);
+  const alreadyMemberIds = items(result.alreadyMemberIds).map(uuid);
+  const confirmed = [...addedParticipantIds, ...alreadyMemberIds];
+  if (
+    confirmed.length !== requested.length ||
+    new Set(confirmed).size !== requested.length ||
+    requested.some((id) => !confirmed.includes(id))
+  )
+    throw new Error("Invalid Chatroom batch membership confirmation.");
+  return { addedParticipantIds, alreadyMemberIds };
 }

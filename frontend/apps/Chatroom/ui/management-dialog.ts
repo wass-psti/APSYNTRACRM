@@ -23,6 +23,7 @@ export type ManagementAction = { conversationId: string } & (
 export function ManagementDialog({
   action,
   availableContacts,
+  batchAddSupported,
   busy,
   error,
   onConfirm,
@@ -30,9 +31,10 @@ export function ManagementDialog({
 }: {
   action: ManagementAction;
   availableContacts: ChatroomContact[];
+  batchAddSupported: boolean;
   busy: boolean;
   error: string;
-  onConfirm: (value: string) => void;
+  onConfirm: (value: string, participantIds: string[]) => void;
   onCancel: () => void;
 }) {
   const [value, setValue] = useState(
@@ -42,11 +44,38 @@ export function ManagementDialog({
   const editing = action.kind === "edit-message";
   const adding = action.kind === "add-member";
   const needsValue = editing || adding;
+  const batch = adding && batchAddSupported;
+  const [query, setQuery] = useState("");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const selected = selectedIds.filter((id) =>
+    availableContacts.some((contact) => contact.id === id),
+  );
+  const normalized = query.trim().toLocaleLowerCase();
+  const visible = availableContacts.filter((contact) =>
+    [
+      contact.name,
+      contact.departmentName,
+      contact.position,
+      contact.company,
+      contact.employeeId,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLocaleLowerCase()
+      .includes(normalized),
+  );
+  function toggle(id: string) {
+    setSelectedIds((current) =>
+      current.includes(id)
+        ? current.filter((value) => value !== id)
+        : [...current, id],
+    );
+  }
   const titles = {
     "edit-message": "Edit message",
     "delete-message": "Delete message",
     "delete-conversation": "Delete conversation for me",
-    "add-member": "Add group participant",
+    "add-member": batch ? "Add group participants" : "Add group participant",
     "remove-member": "Remove group participant",
   };
   const description =
@@ -62,7 +91,7 @@ export function ManagementDialog({
   useEffect(() => {
     const previous = document.activeElement;
     dialog.current
-      ?.querySelector<HTMLElement>("textarea, select, button")
+      ?.querySelector<HTMLElement>("textarea, input, select, button")
       ?.focus();
     return () => {
       if (previous instanceof HTMLElement && previous.isConnected)
@@ -77,7 +106,7 @@ export function ManagementDialog({
     if (event.key !== "Tab") return;
     const focusable = Array.from(
       dialog.current?.querySelectorAll<HTMLElement>(
-        "button:not(:disabled), textarea:not(:disabled), select:not(:disabled)",
+        "button:not(:disabled), textarea:not(:disabled), input:not(:disabled), select:not(:disabled)",
       ) ?? [],
     );
     if (!focusable.length) {
@@ -94,11 +123,12 @@ export function ManagementDialog({
       first.focus();
     }
   }
-  const valid =
-    !needsValue ||
-    (editing
-      ? Boolean(value.trim())
-      : availableContacts.some((c) => c.id === value));
+  const valid = batch
+    ? selected.length > 0
+    : !needsValue ||
+      (editing
+        ? Boolean(value.trim())
+        : availableContacts.some((c) => c.id === value));
   return h(
     "div",
     { className: "chatroom-group-dialog-backdrop" },
@@ -122,7 +152,7 @@ export function ManagementDialog({
         {
           onSubmit: (event: FormEvent<HTMLFormElement>) => {
             event.preventDefault();
-            if (!busy && valid) onConfirm(value);
+            if (!busy && valid) onConfirm(value, selected);
           },
         },
         h("p", { className: "chatroom-management-description" }, description),
@@ -138,27 +168,122 @@ export function ManagementDialog({
                 setValue(event.target.value),
             })
           : null,
-        adding
+        batch
           ? h(
-              "select",
-              {
+              "div",
+              { className: "chatroom-batch-picker" },
+              h("input", {
+                type: "search",
                 className: "chatroom-group-name-input",
-                value,
+                value: query,
                 disabled: busy,
-                "aria-label": "Participant to add",
-                onChange: (event: ChangeEvent<HTMLSelectElement>) =>
-                  setValue(event.target.value),
-              },
-              h("option", { value: "" }, "Select an active CRM account"),
-              availableContacts.map((contact) =>
+                "aria-label": "Search participants",
+                placeholder: "Search by name or department",
+                onChange: (event: ChangeEvent<HTMLInputElement>) =>
+                  setQuery(event.target.value),
+              }),
+              h(
+                "div",
+                { className: "chatroom-group-selection-heading" },
+                h("span", { role: "status" }, selected.length + " selected"),
                 h(
-                  "option",
-                  { key: contact.id, value: contact.id },
-                  contact.name,
+                  "button",
+                  {
+                    type: "button",
+                    className: "chatroom-secondary-button",
+                    disabled:
+                      busy ||
+                      !visible.length ||
+                      visible.every((contact) => selected.includes(contact.id)),
+                    onClick: () =>
+                      setSelectedIds((current) => [
+                        ...new Set([
+                          ...current,
+                          ...visible.map((contact) => contact.id),
+                        ]),
+                      ]),
+                  },
+                  "Select visible",
+                ),
+                h(
+                  "button",
+                  {
+                    type: "button",
+                    className: "chatroom-secondary-button",
+                    disabled: busy || !selected.length,
+                    onClick: () => setSelectedIds([]),
+                  },
+                  "Clear selection",
                 ),
               ),
+              h(
+                "div",
+                {
+                  className: "chatroom-group-contact-list",
+                  role: "group",
+                  "aria-label": "Available participants",
+                },
+                visible.length
+                  ? visible.map((contact) =>
+                      h(
+                        "label",
+                        {
+                          key: contact.id,
+                          className: "chatroom-group-contact-option",
+                        },
+                        h("input", {
+                          type: "checkbox",
+                          checked: selected.includes(contact.id),
+                          disabled: busy,
+                          onChange: () => toggle(contact.id),
+                        }),
+                        h(
+                          "span",
+                          null,
+                          h("strong", null, contact.name),
+                          h(
+                            "small",
+                            null,
+                            [
+                              contact.departmentName,
+                              contact.position,
+                              contact.company,
+                              contact.employeeId,
+                            ]
+                              .filter(Boolean)
+                              .join(" · "),
+                          ),
+                        ),
+                      ),
+                    )
+                  : h(
+                      "p",
+                      { className: "chatroom-management-description" },
+                      "No eligible participants match your search.",
+                    ),
+              ),
             )
-          : null,
+          : adding
+            ? h(
+                "select",
+                {
+                  className: "chatroom-group-name-input",
+                  value,
+                  disabled: busy,
+                  "aria-label": "Participant to add",
+                  onChange: (event: ChangeEvent<HTMLSelectElement>) =>
+                    setValue(event.target.value),
+                },
+                h("option", { value: "" }, "Select an active CRM account"),
+                availableContacts.map((contact) =>
+                  h(
+                    "option",
+                    { key: contact.id, value: contact.id },
+                    contact.name,
+                  ),
+                ),
+              )
+            : null,
         error
           ? h("p", { className: "chatroom-inline-error", role: "alert" }, error)
           : null,
@@ -187,7 +312,11 @@ export function ManagementDialog({
               : editing
                 ? "Save edit"
                 : adding
-                  ? "Add participant"
+                  ? batch
+                    ? "Add " +
+                      selected.length +
+                      (selected.length === 1 ? " participant" : " participants")
+                    : "Add participant"
                   : action.kind === "remove-member"
                     ? "Remove participant"
                     : "Confirm deletion",

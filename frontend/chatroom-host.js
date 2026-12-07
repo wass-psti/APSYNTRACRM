@@ -1,7 +1,7 @@
 import { WORK_MANAGEMENT_WORKSPACE_ID } from "./workspace-identity.js";
 
-const STYLESHEET_VERSION = "cp-chatroom-01c-management-20261207";
-const BUNDLE_VERSION = "cp-chatroom-01c-management-20261207";
+const STYLESHEET_VERSION = "cp-chatroom-01d-batch-20261207";
+const BUNDLE_VERSION = "cp-chatroom-01d-batch-20261207";
 
 async function loadChatroomStylesheet(container) {
   const doc = container.ownerDocument;

@@ -693,6 +693,9 @@ jobs:
             -f supabase/migrations/20261207150000_cp_chatroom_01c_management.sql \
             -f sql/tests/cp-chatroom-01c-acceptance.sql
           PGDATABASE=chatroom_01c_disposable bash scripts/cp-chatroom-01c-concurrent-acceptance.sh
+          PGDATABASE=chatroom_01c_disposable psql -X -v ON_ERROR_STOP=1 \
+            -f supabase/migrations/20261207160000_cp_chatroom_01d_batch_participants.sql \
+            -f sql/tests/cp-chatroom-01d-acceptance.sql
       - name: Verify Main Workspace owner Admin scope and workspace email isolation
         env:
           PGPASSWORD: disposable_only

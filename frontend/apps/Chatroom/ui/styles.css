@@ -1108,3 +1108,18 @@ html[data-aps-monday-theme="dark"] .chatroom-avatar {
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
+
+.chatroom-batch-picker {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.chatroom-batch-picker .chatroom-group-selection-heading {
+  flex-wrap: wrap;
+}
+.chatroom-batch-picker .chatroom-group-contact-option {
+  overflow-wrap: anywhere;
+}
+.chatroom-batch-picker .chatroom-group-contact-option input {
+  flex-shrink: 0;
+}

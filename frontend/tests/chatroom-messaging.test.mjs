@@ -10,6 +10,7 @@ import {
   deleteChatroomMessage,
   deleteChatroomConversation,
   changeChatroomGroupMember,
+  addChatroomGroupMembers,
 } from "../apps/Chatroom/ui/messaging-service.ts";
 
 const workspace = "00000000-0000-4000-8000-000000000001";
@@ -258,4 +259,57 @@ test("refresh includes already loaded older pages and honors an authoritative hi
   assert.equal(page.messages.length, 56);
   assert.equal(page.messages[0].sequence, 6);
   assert.equal(page.hasMore, false);
+});
+
+test("batch add sends one unique selection and validates the complete response", async () => {
+  const calls = [];
+  const response = {
+    workspaceId: workspace,
+    conversationId: conversation,
+    addedParticipantIds: [actor],
+    alreadyMemberIds: [key],
+  };
+  const api = {
+    rpc: async (name, args) => {
+      calls.push({ name, args });
+      return response;
+    },
+  };
+  assert.deepEqual(
+    await addChatroomGroupMembers(api, workspace, conversation, [
+      actor,
+      key,
+      actor,
+    ]),
+    { addedParticipantIds: [actor], alreadyMemberIds: [key] },
+  );
+  assert.deepEqual(calls, [
+    {
+      name: "chatroom_add_group_members_v1",
+      args: {
+        p_workspace_id: workspace,
+        p_conversation_id: conversation,
+        p_user_ids: [actor, key],
+      },
+    },
+  ]);
+  await assert.rejects(
+    addChatroomGroupMembers(api, workspace, conversation, []),
+    /Select at least/,
+  );
+  assert.equal(calls.length, 1);
+  for (const invalid of [
+    { ...response, alreadyMemberIds: [actor] },
+    { ...response, alreadyMemberIds: [] },
+    { ...response, conversationId: actor },
+  ]) {
+    await assert.rejects(
+      addChatroomGroupMembers(
+        { rpc: async () => invalid },
+        workspace,
+        conversation,
+        [actor, key],
+      ),
+    );
+  }
 });

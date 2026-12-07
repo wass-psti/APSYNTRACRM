@@ -43,7 +43,7 @@ try {
         await import("/APSYNTRACRM/frontend/chatroom-host.js");
       const workspaceId = "00000000-0000-4000-8000-000000000001";
       const ids = Array.from(
-        { length: 4 },
+        { length: 6 },
         (_, i) => `20000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
       );
       const [userId, peerId, thirdId] = ids;
@@ -54,6 +54,8 @@ try {
         "Fixture peer",
         "Fixture third",
         "Fixture fourth",
+        "Fixture fifth",
+        "Fixture sixth",
       ];
       const contacts = ids.map((id, index) => ({
         id,
@@ -63,6 +65,9 @@ try {
       let members = ids.slice(0, 3),
         hidden = false,
         owner = true,
+        batchAddSupported = false,
+        batchCalls = 0,
+        failBatch = true,
         callback;
       const messages = Array.from({ length: 56 }, (_, index) => ({
         id: `40000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
@@ -115,6 +120,7 @@ try {
                         lastMessage: messages.at(-1),
                         unreadCount: 0,
                         managementVersion: 1,
+                        batchAddSupported,
                         canManageMembers: owner,
                         lastSequence: 56,
                         participants: members.map((id) => ({
@@ -173,6 +179,23 @@ try {
               });
               return { ...response, message: { ...m } };
             }
+            case "chatroom_add_group_members_v1": {
+              if (!owner || !batchAddSupported)
+                throw Error("Invalid fixture batch");
+              batchCalls++;
+              if (failBatch) {
+                failBatch = false;
+                throw Error("Fixture batch retry");
+              }
+              const addedParticipantIds = args.p_user_ids.filter(
+                (id) => !members.includes(id),
+              );
+              const alreadyMemberIds = args.p_user_ids.filter((id) =>
+                members.includes(id),
+              );
+              members = [...members, ...addedParticipantIds];
+              return { ...response, addedParticipantIds, alreadyMemberIds };
+            }
             case "chatroom_change_group_member_v1":
               if (!owner) throw Error("Invalid fixture membership change");
               members = args.p_add
@@ -201,6 +224,13 @@ try {
             editedAt: timestamp,
           });
           invalidate(2);
+        },
+        enableBatch() {
+          batchAddSupported = true;
+          invalidate();
+        },
+        batchCalls() {
+          return batchCalls;
         },
         owner(value) {
           owner = value;
@@ -309,6 +339,62 @@ try {
       await details.getByText("Fixture third", { exact: true }).count(),
       0,
     );
+    await page.evaluate(() => window.cpChatroomFixture.enableBatch());
+    await details
+      .getByRole("button", { name: "Add participants", exact: true })
+      .click();
+    const search = dialog.getByRole("searchbox", {
+      name: "Search participants",
+    });
+    await search.waitFor();
+    assert.equal(
+      await dialog
+        .getByRole("checkbox", { name: "Fixture actor", exact: true })
+        .count(),
+      0,
+    );
+    assert.equal(
+      await dialog
+        .getByRole("button", { name: "Add 0 participants", exact: true })
+        .isDisabled(),
+      true,
+    );
+    await search.fill("fifth");
+    await dialog
+      .getByRole("checkbox", { name: "Fixture fifth", exact: true })
+      .check();
+    await dialog
+      .getByRole("button", { name: "Clear selection", exact: true })
+      .click();
+    assert.equal(
+      await dialog
+        .getByRole("checkbox", { name: "Fixture fifth", exact: true })
+        .isChecked(),
+      false,
+    );
+    await dialog
+      .getByRole("checkbox", { name: "Fixture fifth", exact: true })
+      .check();
+    await search.fill("sixth");
+    await dialog
+      .getByRole("button", { name: "Select visible", exact: true })
+      .click();
+    await dialog
+      .getByRole("button", { name: "Add 2 participants", exact: true })
+      .click();
+    await dialog.getByRole("alert").waitFor();
+    await dialog
+      .getByRole("button", { name: "Add 2 participants", exact: true })
+      .click();
+    await details.getByText("Participants (5)", { exact: true }).waitFor();
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal(
+      await page.evaluate(() => window.cpChatroomFixture.batchCalls()),
+      2,
+    );
+    await details.getByText("Fixture fifth", { exact: true }).waitFor();
+    await details.getByText("Fixture sixth", { exact: true }).waitFor();
+    console.log("CP_CHATROOM_01D_BATCH_BROWSER_PASS", width, theme);
     await page.evaluate(() => window.cpChatroomFixture.owner(false));
     await details
       .getByRole("button", { name: "Add participants", exact: true })
