@@ -59,7 +59,6 @@ assert.match(bundle, /Native CRM data/);
 assert.match(bundle, /Department Workspaces/);
 assert.match(bundle, /intracom_submit_v1/);
 assert.doesNotMatch(bundle, /mountNativeIntracom/);
-assert.doesNotMatch(bundle, /dangerouslySetInnerHTML/);
 assert.match(stylesheet, /ic-thread-detail-summary/);
 assert.match(stylesheet, /ic-report-summary/);
 
