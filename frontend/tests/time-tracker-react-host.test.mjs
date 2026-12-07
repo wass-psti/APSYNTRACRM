@@ -83,7 +83,11 @@ test("same-route renders update the existing React root", async () => {
   const overviewScreen = { type: "overview", overview: { activeCount: 4 } };
 
   await fixture.sync(input);
-  await fixture.sync({ ...input, html: "<section>Overview</section>", screen: overviewScreen });
+  await fixture.sync({
+    ...input,
+    html: "<section>Overview</section>",
+    screen: overviewScreen,
+  });
 
   assert.equal(fixture.calls.mounts.length, 1);
   assert.deepEqual(fixture.calls.updates, [
@@ -179,7 +183,10 @@ test("Overview receives a structured screen model and keeps native markup as fal
   );
 
   assert.match(app, /timeTrackerDisplaySnapshot\(\)/);
-  assert.match(app, /timeTrackerReactScreen\s*=\s*overviewSnapshot\?\.status/);
+  assert.match(
+    app,
+    /timeTrackerReactScreen\s*=\s*overviewSnapshot\?\.status/,
+  );
   assert.match(app, /screen:timeTrackerReactScreen/);
   assert.match(component, /screen\?\.type === "overview"/);
   assert.match(component, /h\(TimeTrackerOverviewScreen, screen\)/);
