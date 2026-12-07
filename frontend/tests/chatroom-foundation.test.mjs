@@ -29,8 +29,26 @@ const contactTwo = "20000000-0000-4000-8000-000000000002";
 const directorySnapshot = {
   workspaceId,
   contacts: [
-    { id: contactOne, name: "Same name", departmentName: "IT", position: "Engineer", company: "WASS", employeeId: "E1", isHead: false, hasPersonnel: true },
-    { id: contactTwo, name: "Same name", departmentName: null, position: null, company: null, employeeId: null, isHead: false, hasPersonnel: false },
+    {
+      id: contactOne,
+      name: "Same name",
+      departmentName: "IT",
+      position: "Engineer",
+      company: "WASS",
+      employeeId: "E1",
+      isHead: false,
+      hasPersonnel: true,
+    },
+    {
+      id: contactTwo,
+      name: "Same name",
+      departmentName: null,
+      position: null,
+      company: null,
+      employeeId: null,
+      isHead: false,
+      hasPersonnel: false,
+    },
   ],
 };
 
@@ -51,20 +69,27 @@ test("Chatroom navigation follows the existing Work Management catalog", () => {
     WORK_MANAGEMENT_WORKSPACE_ID,
     [],
   );
-  const chatroom = applications.find((application) => application.id === "chatroom");
+  const chatroom = applications.find(
+    (application) => application.id === "chatroom",
+  );
 
   assert.equal(chatroom?.href, CHATROOM_ROUTE);
   assert.equal(chatroom?.label, "Chatroom");
   assert.equal(
-    workspaceApplicationRouteAccess(CHATROOM_ROUTE, WORK_MANAGEMENT_WORKSPACE_ID)
-      .allowed,
+    workspaceApplicationRouteAccess(
+      CHATROOM_ROUTE,
+      WORK_MANAGEMENT_WORKSPACE_ID,
+    ).allowed,
     true,
   );
   assert.equal(
     workspaceApplicationRouteAccess(CHATROOM_ROUTE, otherWorkspaceId).allowed,
     false,
   );
-  assert.deepEqual(workspaceApplicationsForNavigation(otherWorkspaceId, []), []);
+  assert.deepEqual(
+    workspaceApplicationsForNavigation(otherWorkspaceId, []),
+    [],
+  );
 });
 
 test("Chatroom host reuses the supplied CRM session and API and disposes its React root", async () => {
@@ -168,30 +193,65 @@ test("production Chatroom shell uses the real CRM directory and contains no prev
   assert.match(markup, /CRM workspace unavailable/);
   assert.match(markup, /Select a conversation/);
   assert.doesNotMatch(markup, /Maya Santos|Daniel Cruz|Design Team|Ana Reyes/);
-  assert.doesNotMatch(appSource, /previewMode|PREVIEW_CONVERSATIONS|PREVIEW_MESSAGES/);
+  assert.doesNotMatch(
+    appSource,
+    /previewMode|PREVIEW_CONVERSATIONS|PREVIEW_MESSAGES/,
+  );
   assert.match(appSource, /loadChatroomDirectory/);
   assert.match(markup, /Contacts/);
 });
 
 test("active directory uses exact account identities, including same-name contacts without DDA links", async () => {
   const calls = [];
-  const api = { async rpc(name, args) { calls.push({ name, args }); return directorySnapshot; } };
+  const api = {
+    async rpc(name, args) {
+      calls.push({ name, args });
+      return directorySnapshot;
+    },
+  };
   const contacts = await loadChatroomDirectory(api, workspaceId);
-  assert.deepEqual(calls, [{ name: "chatroom_directory_v1", args: { p_workspace_id: workspaceId } }]);
+  assert.deepEqual(calls, [
+    { name: "chatroom_directory_v1", args: { p_workspace_id: workspaceId } },
+  ]);
   assert.equal(contacts.length, 2);
   assert.equal(contacts[0].id, contactOne);
   assert.equal(contacts[1].id, contactTwo);
   assert.equal(contacts[0].hasPersonnel, true);
   assert.equal(contacts[1].hasPersonnel, false);
   assert.equal(contacts[1].departmentName, null);
-  assert.equal(contacts.some(c => "email" in c || "role" in c), false);
+  assert.equal(
+    contacts.some((c) => "email" in c || "role" in c),
+    false,
+  );
 });
 test("directory rejects a foreign workspace or duplicate account identity", () => {
-  assert.throws(() => parseChatroomDirectoryResponse(directorySnapshot, otherWorkspaceId), /different workspace/);
-  assert.throws(() => parseChatroomDirectoryResponse({ ...directorySnapshot, contacts: [directorySnapshot.contacts[0], directorySnapshot.contacts[0]] }, workspaceId), /Duplicate Chatroom identity/);
+  assert.throws(
+    () => parseChatroomDirectoryResponse(directorySnapshot, otherWorkspaceId),
+    /different workspace/,
+  );
+  assert.throws(
+    () =>
+      parseChatroomDirectoryResponse(
+        {
+          ...directorySnapshot,
+          contacts: [
+            directorySnapshot.contacts[0],
+            directorySnapshot.contacts[0],
+          ],
+        },
+        workspaceId,
+      ),
+    /Duplicate Chatroom identity/,
+  );
 });
 test("directory rejects invalid workspace before invoking RPC", async () => {
-  await assert.rejects(loadChatroomDirectory({rpc: async () => assert.fail("unexpected RPC")}, ""), /Invalid Chatroom/);
+  await assert.rejects(
+    loadChatroomDirectory(
+      { rpc: async () => assert.fail("unexpected RPC") },
+      "",
+    ),
+    /Invalid Chatroom/,
+  );
 });
 test("Chatroom CSS supports desktop, tablet, mobile, dark and reduced-motion modes", () => {
   const css = readFileSync("frontend/apps/Chatroom/ui/styles.css", "utf8");

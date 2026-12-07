@@ -43,16 +43,16 @@ Establish Chatroom as a native APSYNTRA CRM application, reuse the existing auth
 
 The existing Supabase project is active and uses PostgreSQL 17. Read-only inspection established:
 
-| Existing contract | Verified result |
-|---|---|
-| Work Management DDA personnel | 44 records |
-| DDA departments | 8 records |
-| DDA unassigned workspace members | 3 records |
-| DDA activity rows in Work Management | 0 records |
-| Chatroom-specific tables | None found |
-| Chatroom-specific RPCs | None found |
-| Application tables in the Realtime publication | None found |
-| Chatroom-specific Storage bucket | None found |
+| Existing contract                              | Verified result |
+| ---------------------------------------------- | --------------- |
+| Work Management DDA personnel                  | 44 records      |
+| DDA departments                                | 8 records       |
+| DDA unassigned workspace members               | 3 records       |
+| DDA activity rows in Work Management           | 0 records       |
+| Chatroom-specific tables                       | None found      |
+| Chatroom-specific RPCs                         | None found      |
+| Application tables in the Realtime publication | None found      |
+| Chatroom-specific Storage bucket               | None found      |
 
 The existing `public.dda_snapshot_v1(p_workspace_id)` function delegates to `dda.signed_snapshot`, which validates the signed CRM workspace context through `dda.require_actor`. The snapshot provides `directory.people`, `directory.departments` and `directory.unassigned`. The current Work Management snapshot is small: it contains no DDA activity rows.
 
@@ -64,15 +64,15 @@ No production database writes, migrations, role changes, grants, Storage changes
 
 ## Milestones and acceptance criteria
 
-| Milestone | Acceptance criterion | Current disposition |
-|---|---|---|
-| M1 — Repository integration | Public repository and mainline conventions retained | VERIFIED |
-| M2 — CRM runtime | Chatroom receives the existing authenticated CRM AuthClient and DomainApi through the shared React runtime | IMPLEMENTED; CI pending |
-| M3 — Personnel integration | Existing DDA personnel and unassigned workspace-member records are referenced without a duplicate directory | IMPLEMENTED; unit verification pending |
-| M4 — Native navigation | Chatroom appears in Work Management navigation and route ownership resolves correctly | IMPLEMENTED; browser regression being corrected |
-| M5 — Backend compatibility | Live PostgreSQL, personnel RPC, Storage and Realtime contracts inspected before data changes | VERIFIED |
-| M6 — Responsive shell | Desktop, tablet, mobile, light and dark layouts render; no preview records are shipped | IMPLEMENTED; CI/browser verification pending |
-| M7 — Delivery packaging | Chatroom JS/CSS bundle is built and included in the existing Cloudflare package | IMPLEMENTED; CI pending |
+| Milestone                   | Acceptance criterion                                                                                        | Current disposition                             |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| M1 — Repository integration | Public repository and mainline conventions retained                                                         | VERIFIED                                        |
+| M2 — CRM runtime            | Chatroom receives the existing authenticated CRM AuthClient and DomainApi through the shared React runtime  | IMPLEMENTED; CI pending                         |
+| M3 — Personnel integration  | Existing DDA personnel and unassigned workspace-member records are referenced without a duplicate directory | IMPLEMENTED; unit verification pending          |
+| M4 — Native navigation      | Chatroom appears in Work Management navigation and route ownership resolves correctly                       | IMPLEMENTED; browser regression being corrected |
+| M5 — Backend compatibility  | Live PostgreSQL, personnel RPC, Storage and Realtime contracts inspected before data changes                | VERIFIED                                        |
+| M6 — Responsive shell       | Desktop, tablet, mobile, light and dark layouts render; no preview records are shipped                      | IMPLEMENTED; CI/browser verification pending    |
+| M7 — Delivery packaging     | Chatroom JS/CSS bundle is built and included in the existing Cloudflare package                             | IMPLEMENTED; CI pending                         |
 
 ## Next implementation
 

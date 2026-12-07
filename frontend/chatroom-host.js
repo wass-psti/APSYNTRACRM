@@ -17,10 +17,7 @@ async function loadChatroomStylesheet(container) {
   let link = doc.querySelector("link[data-chatroom-react-styles]");
 
   if (link?.sheet && link.dataset.chatroomReactStyles === "ready") return;
-  if (
-    link?.dataset.chatroomReactStyles === "loading" &&
-    link.__chatroomReady
-  ) {
+  if (link?.dataset.chatroomReactStyles === "loading" && link.__chatroomReady) {
     await link.__chatroomReady;
     return;
   }

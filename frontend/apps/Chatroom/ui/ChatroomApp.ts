@@ -36,11 +36,18 @@ type ChatSection = "chats" | "contacts" | "calls" | "stories";
 type MobilePanel = "list" | "conversation";
 type LoadStatus = "idle" | "loading" | "ready" | "error";
 type ConversationFilter = "all" | "unread" | "groups";
-type LucideNodeTag = "circle" | "line" | "path" | "polygon" | "polyline" | "rect";
-type LucideNode = readonly [tag: LucideNodeTag, attributes: SVGProps<SVGElement>];
+type LucideNodeTag =
+  "circle" | "line" | "path" | "polygon" | "polyline" | "rect";
+type LucideNode = readonly [
+  tag: LucideNodeTag,
+  attributes: SVGProps<SVGElement>,
+];
 
-const readLucideNodes = lucideNodes as unknown as (name: string) => LucideNode[];
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const readLucideNodes = lucideNodes as unknown as (
+  name: string,
+) => LucideNode[];
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ICON_ALIASES: Record<string, string> = {
   "loader-circle": "refresh-cw",
   "user-round-search": "search",
@@ -78,7 +85,10 @@ function isDocumentVisible(): boolean {
 }
 
 function createClientMessageId(): string {
-  if (typeof crypto === "undefined" || typeof crypto.randomUUID !== "function") {
+  if (
+    typeof crypto === "undefined" ||
+    typeof crypto.randomUUID !== "function"
+  ) {
     throw new Error("This browser cannot create a secure message identifier.");
   }
 
@@ -190,13 +200,7 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
   );
 }
 
-function Avatar({
-  name,
-  large = false,
-}: {
-  name: string;
-  large?: boolean;
-}) {
+function Avatar({ name, large = false }: { name: string; large?: boolean }) {
   const initials = name
     .trim()
     .split(/\s+/)
@@ -265,7 +269,9 @@ function ContactRow({
       className: "chatroom-conversation-row chatroom-contact-row",
       onClick: onOpen,
       disabled: isSelf || busy,
-      title: isSelf ? "This is your account" : `Start a private chat with ${contact.name}`,
+      title: isSelf
+        ? "This is your account"
+        : `Start a private chat with ${contact.name}`,
     },
     h(Avatar, { name: contact.name }),
     h(
@@ -275,7 +281,8 @@ function ContactRow({
       h(
         "span",
         { className: "chatroom-conversation-preview" },
-        subtitle || (contact.hasPersonnel ? "DDA linked" : "Active CRM account"),
+        subtitle ||
+          (contact.hasPersonnel ? "DDA linked" : "Active CRM account"),
       ),
     ),
     h(
@@ -310,8 +317,7 @@ function ConversationRow({
     "button",
     {
       type: "button",
-      className:
-        "chatroom-conversation-row" + (active ? " is-active" : ""),
+      className: "chatroom-conversation-row" + (active ? " is-active" : ""),
       onClick: onSelect,
       "aria-pressed": active,
     },
@@ -367,7 +373,11 @@ function MessageBubble({
       "div",
       { className: "chatroom-message-bubble" },
       group && !outgoing
-        ? h("span", { className: "chatroom-message-sender" }, message.senderName)
+        ? h(
+            "span",
+            { className: "chatroom-message-sender" },
+            message.senderName,
+          )
         : null,
       h("p", { className: "chatroom-message-text" }, message.body),
       h(
@@ -400,17 +410,18 @@ function EmptyState({
   return h(
     "div",
     { className: "chatroom-empty-state" },
-    h("span", { className: "chatroom-empty-state-icon" }, h(Icon, { name: icon, size: 28 })),
+    h(
+      "span",
+      { className: "chatroom-empty-state-icon" },
+      h(Icon, { name: icon, size: 28 }),
+    ),
     h("h2", null, title),
     h("p", null, description),
     action,
   );
 }
 
-export function ChatroomApp({
-  onReady,
-  realtime,
-}: ChatroomAppProps = {}) {
+export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const runtime = useOptionalCrmRuntime();
   const api = runtime?.api ?? null;
   const workspaceId = runtime?.workspace.workspaceId ?? "";
@@ -424,12 +435,15 @@ export function ChatroomApp({
   const [contacts, setContacts] = useState<ChatroomContact[]>([]);
   const [directoryStatus, setDirectoryStatus] = useState<LoadStatus>("idle");
   const [directoryError, setDirectoryError] = useState("");
-  const [conversations, setConversations] = useState<ChatroomConversation[]>([]);
-  const [conversationStatus, setConversationStatus] = useState<LoadStatus>("idle");
-  const [conversationError, setConversationError] = useState("");
-  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(
-    null,
+  const [conversations, setConversations] = useState<ChatroomConversation[]>(
+    [],
   );
+  const [conversationStatus, setConversationStatus] =
+    useState<LoadStatus>("idle");
+  const [conversationError, setConversationError] = useState("");
+  const [selectedConversationId, setSelectedConversationId] = useState<
+    string | null
+  >(null);
   const [messages, setMessages] = useState<ChatroomMessage[]>([]);
   const [messagesStatus, setMessagesStatus] = useState<LoadStatus>("idle");
   const [messagesError, setMessagesError] = useState("");
@@ -551,11 +565,14 @@ export function ChatroomApp({
     onReady?.();
   }, [onReady]);
 
-  useEffect(() => () => {
-    threadGeneration.current += 1;
-    conversationRead.current += 1;
-    directoryRead.current += 1;
-  }, []);
+  useEffect(
+    () => () => {
+      threadGeneration.current += 1;
+      conversationRead.current += 1;
+      directoryRead.current += 1;
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!hasRuntime) {
@@ -653,7 +670,13 @@ export function ChatroomApp({
         setMessages((current) => {
           const previous = current[current.length - 1];
           const newestPageStart = page.messages[0];
-          if (firstLoad || (previous && newestPageStart && previous.sequence + 1 < newestPageStart.sequence)) return page.messages;
+          if (
+            firstLoad ||
+            (previous &&
+              newestPageStart &&
+              previous.sequence + 1 < newestPageStart.sequence)
+          )
+            return page.messages;
           return mergeMessages(current, page.messages);
         });
         if (firstLoad) setHasMoreMessages(page.hasMore);
@@ -840,7 +863,12 @@ export function ChatroomApp({
   }
 
   async function sendMessage() {
-    if (!api || !workspaceId || !selectedConversationId || sendInFlight.current) {
+    if (
+      !api ||
+      !workspaceId ||
+      !selectedConversationId ||
+      sendInFlight.current
+    ) {
       return;
     }
 
@@ -885,7 +913,13 @@ export function ChatroomApp({
       setMessageReload((current) => current + 1);
       void refreshConversations();
     } catch (error) {
-      if (generation === threadGeneration.current) setSendError(errorMessage(error, "Message was not confirmed. Retry to safely resubmit."));
+      if (generation === threadGeneration.current)
+        setSendError(
+          errorMessage(
+            error,
+            "Message was not confirmed. Retry to safely resubmit.",
+          ),
+        );
     } finally {
       if (generation === threadGeneration.current) {
         sendInFlight.current = false;
@@ -923,7 +957,8 @@ export function ChatroomApp({
       setMessages((current) => mergeMessages(page.messages, current));
       setHasMoreMessages(page.hasMore);
     } catch (error) {
-      if (generation === threadGeneration.current) setMessagesError(errorMessage(error, "Unable to load older messages."));
+      if (generation === threadGeneration.current)
+        setMessagesError(errorMessage(error, "Unable to load older messages."));
     } finally {
       if (generation === threadGeneration.current) setLoadingOlder(false);
     }
@@ -938,7 +973,11 @@ export function ChatroomApp({
   }
 
   function handleComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+    if (
+      event.key === "Enter" &&
+      !event.shiftKey &&
+      !event.nativeEvent.isComposing
+    ) {
       event.preventDefault();
       void sendMessage();
     }
@@ -952,10 +991,7 @@ export function ChatroomApp({
     shouldScrollToBottomRef.current = true;
   }
 
-  function toggleGroupParticipant(
-    participantId: string,
-    checked: boolean,
-  ) {
+  function toggleGroupParticipant(participantId: string, checked: boolean) {
     setGroupParticipantIds((current) => {
       if (checked) {
         return current.includes(participantId)
@@ -984,25 +1020,26 @@ export function ChatroomApp({
   const listContent =
     section === "chats"
       ? conversationStatus === "loading" && conversations.length === 0
-        ? h("div", { className: "chatroom-list-state" }, "Loading conversations…")
+        ? h(
+            "div",
+            { className: "chatroom-list-state" },
+            "Loading conversations…",
+          )
         : conversationStatus === "error" && conversations.length === 0
-          ? h(
-              EmptyState,
-              {
-                icon: "message-circle",
-                title: "Messages unavailable",
-                description: conversationError || "Unable to load conversations.",
-                action: h(
-                  "button",
-                  {
-                    type: "button",
-                    className: "chatroom-secondary-button",
-                    onClick: () => void refreshConversations(true),
-                  },
-                  "Retry",
-                ),
-              },
-            )
+          ? h(EmptyState, {
+              icon: "message-circle",
+              title: "Messages unavailable",
+              description: conversationError || "Unable to load conversations.",
+              action: h(
+                "button",
+                {
+                  type: "button",
+                  className: "chatroom-secondary-button",
+                  onClick: () => void refreshConversations(true),
+                },
+                "Retry",
+              ),
+            })
           : filteredConversations.length > 0
             ? filteredConversations.map((conversation) =>
                 h(ConversationRow, {
@@ -1013,47 +1050,49 @@ export function ChatroomApp({
                   onSelect: () => selectConversation(conversation.id),
                 }),
               )
-            : h(
-                EmptyState,
-                {
-                  icon: "messages-square",
-                  title: query || filter !== "all" ? "No matching chats" : "No conversations yet",
-                  description:
-                    query || filter !== "all"
-                      ? "Try another search or conversation filter."
-                      : "Start a private chat from Contacts or create a group conversation.",
-                  action: h(
-                    "button",
-                    {
-                      type: "button",
-                      className: "chatroom-secondary-button",
-                      onClick: () => navigateSection("contacts"),
-                    },
-                    "Find people",
-                  ),
-                },
-              )
+            : h(EmptyState, {
+                icon: "messages-square",
+                title:
+                  query || filter !== "all"
+                    ? "No matching chats"
+                    : "No conversations yet",
+                description:
+                  query || filter !== "all"
+                    ? "Try another search or conversation filter."
+                    : "Start a private chat from Contacts or create a group conversation.",
+                action: h(
+                  "button",
+                  {
+                    type: "button",
+                    className: "chatroom-secondary-button",
+                    onClick: () => navigateSection("contacts"),
+                  },
+                  "Find people",
+                ),
+              })
       : section === "contacts"
         ? directoryStatus === "loading" && contacts.length === 0
-          ? h("div", { className: "chatroom-list-state" }, "Loading active CRM accounts…")
+          ? h(
+              "div",
+              { className: "chatroom-list-state" },
+              "Loading active CRM accounts…",
+            )
           : directoryStatus === "error" && contacts.length === 0
-            ? h(
-                EmptyState,
-                {
-                  icon: "users",
-                  title: "Contacts unavailable",
-                  description: directoryError || "Unable to load active CRM accounts.",
-                  action: h(
-                    "button",
-                    {
-                      type: "button",
-                      className: "chatroom-secondary-button",
-                      onClick: () => void refreshDirectory(true),
-                    },
-                    "Retry",
-                  ),
-                },
-              )
+            ? h(EmptyState, {
+                icon: "users",
+                title: "Contacts unavailable",
+                description:
+                  directoryError || "Unable to load active CRM accounts.",
+                action: h(
+                  "button",
+                  {
+                    type: "button",
+                    className: "chatroom-secondary-button",
+                    onClick: () => void refreshDirectory(true),
+                  },
+                  "Retry",
+                ),
+              })
             : filteredContacts.length > 0
               ? filteredContacts.map((contact) =>
                   h(ContactRow, {
@@ -1064,61 +1103,63 @@ export function ChatroomApp({
                     onOpen: () => void openDirectConversation(contact),
                   }),
                 )
-              : h(
-                  EmptyState,
-                  {
-                    icon: "user-round-search",
-                    title: "No matching contacts",
-                    description: "Try another name, department, position or company.",
-                  },
-                )
-        : h(
-            EmptyState,
-            {
-              icon: section === "calls" ? "phone" : "circle-dot",
-              title: section === "calls" ? "Calls are not part of this release" : "Stories are not part of this release",
-              description:
-                "CP-CHATROOM-01B delivers persistent private and group text messaging. Calls and stories remain outside this implementation.",
-            },
-          );
+              : h(EmptyState, {
+                  icon: "user-round-search",
+                  title: "No matching contacts",
+                  description:
+                    "Try another name, department, position or company.",
+                })
+        : h(EmptyState, {
+            icon: section === "calls" ? "phone" : "circle-dot",
+            title:
+              section === "calls"
+                ? "Calls are not part of this release"
+                : "Stories are not part of this release",
+            description:
+              "CP-CHATROOM-01B delivers persistent private and group text messaging. Calls and stories remain outside this implementation.",
+          });
 
   const threadContent = !isMessagingSection
-    ? h(
-        EmptyState,
-        {
-          icon: section === "calls" ? "phone" : "circle-dot",
-          title: section === "calls" ? "Calling is not enabled" : "Stories are not enabled",
-          description:
-            "This release focuses on persistent messaging, receipts and real-time conversation updates.",
-        },
-      )
+    ? h(EmptyState, {
+        icon: section === "calls" ? "phone" : "circle-dot",
+        title:
+          section === "calls"
+            ? "Calling is not enabled"
+            : "Stories are not enabled",
+        description:
+          "This release focuses on persistent messaging, receipts and real-time conversation updates.",
+      })
     : !selectedConversationId
-      ? h(
-          EmptyState,
-          {
-            icon: "message-circle",
-            title: section === "contacts" ? "Choose an active CRM account" : "Select a conversation",
-            description:
-              section === "contacts"
-                ? "Select a contact to open or resume a private conversation."
-                : "Choose a conversation or start a new private or group chat.",
-            action:
-              section === "chats"
-                ? h(
-                    "button",
-                    {
-                      type: "button",
-                      className: "chatroom-primary-button",
-                      onClick: () => navigateSection("contacts"),
-                    },
-                    h(Icon, { name: "plus", size: 16 }),
-                    "New conversation",
-                  )
-                : null,
-          },
-        )
+      ? h(EmptyState, {
+          icon: "message-circle",
+          title:
+            section === "contacts"
+              ? "Choose an active CRM account"
+              : "Select a conversation",
+          description:
+            section === "contacts"
+              ? "Select a contact to open or resume a private conversation."
+              : "Choose a conversation or start a new private or group chat.",
+          action:
+            section === "chats"
+              ? h(
+                  "button",
+                  {
+                    type: "button",
+                    className: "chatroom-primary-button",
+                    onClick: () => navigateSection("contacts"),
+                  },
+                  h(Icon, { name: "plus", size: 16 }),
+                  "New conversation",
+                )
+              : null,
+        })
       : !selectedConversation
-        ? h("div", { className: "chatroom-list-state" }, "Loading conversation…")
+        ? h(
+            "div",
+            { className: "chatroom-list-state" },
+            "Loading conversation…",
+          )
         : h(
             "div",
             { className: "chatroom-thread-inner" },
@@ -1166,12 +1207,13 @@ export function ChatroomApp({
                 onScroll: (event: { currentTarget: HTMLDivElement }) => {
                   const list = event.currentTarget;
                   shouldScrollToBottomRef.current =
-                    list.scrollHeight - list.scrollTop - list.clientHeight < 120;
+                    list.scrollHeight - list.scrollTop - list.clientHeight <
+                    120;
                 },
                 "aria-live": "polite",
                 "aria-relevant": "additions text",
               },
-              (hasMoreMessages || (messages[0]?.sequence ?? 1) > 1)
+              hasMoreMessages || (messages[0]?.sequence ?? 1) > 1
                 ? h(
                     "button",
                     {
@@ -1180,11 +1222,17 @@ export function ChatroomApp({
                       disabled: loadingOlder,
                       onClick: () => void loadOlderMessages(),
                     },
-                    loadingOlder ? "Loading older messages…" : "Load older messages",
+                    loadingOlder
+                      ? "Loading older messages…"
+                      : "Load older messages",
                   )
                 : null,
               messagesStatus === "loading" && messages.length === 0
-                ? h("div", { className: "chatroom-list-state" }, "Loading messages…")
+                ? h(
+                    "div",
+                    { className: "chatroom-list-state" },
+                    "Loading messages…",
+                  )
                 : null,
               messagesError
                 ? h(
@@ -1196,21 +1244,20 @@ export function ChatroomApp({
                       {
                         type: "button",
                         className: "chatroom-secondary-button",
-                        onClick: () => setMessageReload((current) => current + 1),
+                        onClick: () =>
+                          setMessageReload((current) => current + 1),
                       },
                       "Retry",
                     ),
                   )
                 : null,
               messages.length === 0 && messagesStatus === "ready"
-                ? h(
-                    EmptyState,
-                    {
-                      icon: "message-circle",
-                      title: "Start the conversation",
-                      description: "Messages you send here will be saved to this conversation.",
-                    },
-                  )
+                ? h(EmptyState, {
+                    icon: "message-circle",
+                    title: "Start the conversation",
+                    description:
+                      "Messages you send here will be saved to this conversation.",
+                  })
                 : null,
               messages.map((message) =>
                 h(MessageBubble, {
@@ -1253,7 +1300,11 @@ export function ChatroomApp({
               ),
             ),
             sendError
-              ? h("p", { className: "chatroom-inline-error", role: "alert" }, sendError)
+              ? h(
+                  "p",
+                  { className: "chatroom-inline-error", role: "alert" },
+                  sendError,
+                )
               : null,
           );
 
@@ -1287,8 +1338,7 @@ export function ChatroomApp({
               key: item.id,
               type: "button",
               className:
-                "chatroom-nav-item" +
-                (section === item.id ? " is-active" : ""),
+                "chatroom-nav-item" + (section === item.id ? " is-active" : ""),
               onClick: () => {
                 navigateSection(item.id);
               },
@@ -1362,16 +1412,24 @@ export function ChatroomApp({
               onChange: (event: ChangeEvent<HTMLInputElement>) =>
                 setQuery(event.target.value),
               placeholder:
-                section === "contacts" ? "Search active CRM accounts" : "Search conversations",
+                section === "contacts"
+                  ? "Search active CRM accounts"
+                  : "Search conversations",
               "aria-label":
-                section === "contacts" ? "Search contacts" : "Search conversations",
+                section === "contacts"
+                  ? "Search contacts"
+                  : "Search conversations",
             }),
           )
         : null,
       section === "chats"
         ? h(
             "div",
-            { className: "chatroom-filters", role: "tablist", "aria-label": "Conversation filters" },
+            {
+              className: "chatroom-filters",
+              role: "tablist",
+              "aria-label": "Conversation filters",
+            },
             FILTER_ITEMS.map((item) =>
               h(
                 "button",
@@ -1391,10 +1449,18 @@ export function ChatroomApp({
           )
         : null,
       directoryError && section === "contacts"
-        ? h("p", { className: "chatroom-inline-error", role: "alert" }, directoryError)
+        ? h(
+            "p",
+            { className: "chatroom-inline-error", role: "alert" },
+            directoryError,
+          )
         : null,
       conversationError && section === "chats" && conversations.length > 0
-        ? h("p", { className: "chatroom-inline-error", role: "alert" }, conversationError)
+        ? h(
+            "p",
+            { className: "chatroom-inline-error", role: "alert" },
+            conversationError,
+          )
         : null,
       h(
         "div",
@@ -1404,14 +1470,12 @@ export function ChatroomApp({
           { className: "chatroom-conversation-items" },
           hasRuntime
             ? listContent
-            : h(
-                EmptyState,
-                {
-                  icon: "users",
-                  title: "CRM workspace unavailable",
-                  description: "Open Chatroom from the active Work Management workspace.",
-                },
-              ),
+            : h(EmptyState, {
+                icon: "users",
+                title: "CRM workspace unavailable",
+                description:
+                  "Open Chatroom from the active Work Management workspace.",
+              }),
         ),
       ),
       section === "contacts"
@@ -1422,11 +1486,7 @@ export function ChatroomApp({
           )
         : null,
     ),
-    h(
-      "section",
-      { className: "chatroom-thread" },
-      threadContent,
-    ),
+    h("section", { className: "chatroom-thread" }, threadContent),
     showDetails && selectedConversation
       ? h(
           "aside",
@@ -1453,7 +1513,11 @@ export function ChatroomApp({
                 ? "Group conversation"
                 : "Private conversation",
             ),
-            h("h4", null, `Participants (${selectedConversation.participants.length})`),
+            h(
+              "h4",
+              null,
+              `Participants (${selectedConversation.participants.length})`,
+            ),
             h(
               "ul",
               { className: "chatroom-participant-list" },
@@ -1466,9 +1530,7 @@ export function ChatroomApp({
                     "span",
                     null,
                     participant.name,
-                    participant.id === userId
-                      ? h("small", null, "You")
-                      : null,
+                    participant.id === userId ? h("small", null, "You") : null,
                   ),
                 ),
               ),
@@ -1476,13 +1538,26 @@ export function ChatroomApp({
           ),
         )
       : null,
-    h("nav", { className: "chatroom-mobile-nav", "aria-label": "Chatroom sections" },
-      NAV_ITEMS.map((item) => h("button", {
-        key: item.id, type: "button",
-        className: "chatroom-nav-item chatroom-nav-item--mobile" + (section === item.id ? " is-active" : ""),
-        "aria-label": item.label, "aria-current": section === item.id ? "page" : undefined,
-        onClick: () => navigateSection(item.id),
-      }, h(Icon, { name: item.icon }), h("span", { className: "chatroom-nav-label" }, item.label))),
+    h(
+      "nav",
+      { className: "chatroom-mobile-nav", "aria-label": "Chatroom sections" },
+      NAV_ITEMS.map((item) =>
+        h(
+          "button",
+          {
+            key: item.id,
+            type: "button",
+            className:
+              "chatroom-nav-item chatroom-nav-item--mobile" +
+              (section === item.id ? " is-active" : ""),
+            "aria-label": item.label,
+            "aria-current": section === item.id ? "page" : undefined,
+            onClick: () => navigateSection(item.id),
+          },
+          h(Icon, { name: item.icon }),
+          h("span", { className: "chatroom-nav-label" }, item.label),
+        ),
+      ),
     ),
     groupDialogOpen
       ? h(
@@ -1490,7 +1565,10 @@ export function ChatroomApp({
           {
             className: "chatroom-group-dialog-backdrop",
             role: "presentation",
-            onMouseDown: (event: { target: EventTarget | null; currentTarget: EventTarget | null }) => {
+            onMouseDown: (event: {
+              target: EventTarget | null;
+              currentTarget: EventTarget | null;
+            }) => {
               if (event.target === event.currentTarget) {
                 setGroupDialogOpen(false);
               }
@@ -1517,7 +1595,14 @@ export function ChatroomApp({
             h(
               "form",
               { onSubmit: createGroupConversation },
-              h("label", { className: "chatroom-field-label", htmlFor: "chatroom-group-name" }, "Group name"),
+              h(
+                "label",
+                {
+                  className: "chatroom-field-label",
+                  htmlFor: "chatroom-group-name",
+                },
+                "Group name",
+              ),
               h("input", {
                 id: "chatroom-group-name",
                 className: "chatroom-group-name-input",
@@ -1538,18 +1623,28 @@ export function ChatroomApp({
                 "div",
                 { className: "chatroom-group-contact-list" },
                 contacts.length === 0
-                  ? h("p", { className: "chatroom-list-state" }, "Loading active CRM accounts…")
+                  ? h(
+                      "p",
+                      { className: "chatroom-list-state" },
+                      "Loading active CRM accounts…",
+                    )
                   : contacts
                       .filter((contact) => contact.id !== userId)
                       .map((contact) =>
                         h(
                           "label",
-                          { className: "chatroom-group-contact-option", key: contact.id },
+                          {
+                            className: "chatroom-group-contact-option",
+                            key: contact.id,
+                          },
                           h("input", {
                             type: "checkbox",
                             checked: groupParticipantIds.includes(contact.id),
                             onChange: (event: ChangeEvent<HTMLInputElement>) =>
-                              toggleGroupParticipant(contact.id, event.target.checked),
+                              toggleGroupParticipant(
+                                contact.id,
+                                event.target.checked,
+                              ),
                           }),
                           h(Avatar, { name: contact.name }),
                           h(
@@ -1560,7 +1655,9 @@ export function ChatroomApp({
                               "small",
                               null,
                               contact.hasPersonnel
-                                ? [contact.position, contact.departmentName].filter(Boolean).join(" · ") || "DDA linked"
+                                ? [contact.position, contact.departmentName]
+                                    .filter(Boolean)
+                                    .join(" · ") || "DDA linked"
                                 : "Active CRM account",
                             ),
                           ),
@@ -1568,7 +1665,11 @@ export function ChatroomApp({
                       ),
               ),
               groupError
-                ? h("p", { className: "chatroom-inline-error", role: "alert" }, groupError)
+                ? h(
+                    "p",
+                    { className: "chatroom-inline-error", role: "alert" },
+                    groupError,
+                  )
                 : null,
               h(
                 "footer",
@@ -1591,7 +1692,8 @@ export function ChatroomApp({
                     disabled:
                       creatingGroup ||
                       !groupTitle.trim() ||
-                      groupParticipantIds.filter((id) => id !== userId).length < 2,
+                      groupParticipantIds.filter((id) => id !== userId).length <
+                        2,
                   },
                   creatingGroup ? "Creating…" : "Create group",
                 ),
