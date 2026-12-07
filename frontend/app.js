@@ -1219,10 +1219,10 @@ function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''
  teamsController?.unmount();
  stopTimeTrackerClock();
  stopTimeTrackerPixi();
- disposeOrderIntakeRegistryReact();
  // Clear detached protected item values on every signed-out transition.
  hideModal();
  if(mode==='login'&&!emailValue)emailValue=mobileAccountEmail;
+ disposeOrderIntakeRegistryReact();
  syncInventory();
  ttClockSyncScope='';ttClockLastCheckAt=0;
  state.ttClockCorrectionNotice='';
