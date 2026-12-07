@@ -74,8 +74,8 @@ export function syncManualAttendanceForm(form,now=new Date()){
  form.querySelector('[data-tt-manual-policy]').textContent=policyText;
  return readManualAttendanceDraft(form);
 }
-export function renderManualAttendanceEditor({editor,busy=false,error='',now=new Date()}={}){
- if(editor?.mode!=='manual')return '';
+export function manualAttendanceEditorModel({editor,now=new Date()}={}){
+ if(editor?.mode!=='manual')return null;
  const today=manualAttendanceToday(now),d=editor.draft||{};
  const date=d.date||today,policy=manualAttendanceDatePolicy(date,now);
  const status=!policy.allowed?'active':
@@ -95,7 +95,6 @@ export function renderManualAttendanceEditor({editor,busy=false,error='',now=new
    'Historical attendance service is not verified. Saving is disabled.':
    !completed&&!activeReady?
     'Automatic clock-out scheduler is not active or could not be verified. Today’s active manual clock-in is disabled; past-date corrections remain available.':'';
- const input=(label,name,type,value,attrs='')=>'<label class="tt-admin-field"><span>'+esc(label)+'</span><input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+attrs+'></label>';
  const employee=d.employeeType&&d.employeeId?d.employeeType+':'+d.employeeId:'';
  const policyText=policy.activeAllowed?
   (completed?'Times are in Philippine Time. A completed log for today records a shift that has already ended; the employee cannot clock in again today.':
@@ -103,6 +102,12 @@ export function renderManualAttendanceEditor({editor,busy=false,error='',now=new
   policy.historicalAllowed?
    'Times are in Philippine Time. Past dates create completed historical records. Historical records never enter today’s auto-clockout queue.':
    'Select today or a past Philippine date. Future dates are not permitted.';
+ return {today,d,date,policy,status,completed,clockOutMode,location,offsite,capability,activeReady,historicalReady,ready,warning,employee,policyText};
+}
+export function renderManualAttendanceEditor({editor,busy=false,error='',now=new Date()}={}){
+ if(editor?.mode!=='manual')return '';
+ const {today,d,date,policy,status,completed,clockOutMode,location,offsite,ready,warning,employee,policyText}=manualAttendanceEditorModel({editor,now});
+ const input=(label,name,type,value,attrs='')=>'<label class="tt-admin-field"><span>'+esc(label)+'</span><input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+attrs+'></label>';
  return '<div class="tt-admin-editor-backdrop tt-manual-attendance-backdrop" data-tt-admin-backdrop>'+
  '<form id="tt-attendance-admin-form" class="tt-admin-editor" role="dialog" aria-modal="true" aria-labelledby="tt-admin-editor-title" aria-describedby="tt-manual-policy" data-tt-admin-dialog data-mode="manual" data-tt-manual-attendance>'+
  '<header class="tt-admin-editor-head"><div class="tt-manual-attendance-heading">'+
