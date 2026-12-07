@@ -21,7 +21,7 @@ test("Clock renders actual React dashboard, form, accessible navigation and exis
     for (const feature of ["data-tt-react-clock", "tt-clock-hours", "tt-clock-form", "tt-location", "tt-note", "tt-location-shortcut", "tt-refresh", "tt-session-summary"]) {
       assert.ok(html.includes(feature), feature);
     }
-    assert.match(html, /name="tt-action" value="clock-in"/);
+    assert.match(html, /<button\b(?=[^>]*\bname="tt-action")(?=[^>]*\bvalue="clock-in")(?=[^>]*\btype="submit")[^>]*>/);
     assert.match(html, /aria-selected="true" data-action="tt-tab" data-target="clock"/);
     assert.match(html, /aria-label="Current Philippine time"/);
     assert.equal(html.includes("data-tt-reference-shell"), referenceShell);
@@ -46,9 +46,9 @@ test("Active session, approved OT and pending foreground GPS preserve native pre
     const model = timeTrackerClockModel(snapshot, false, now);
     const html = render({ snapshot });
     const native = renderTimeTrackerNative({ result: snapshot, view: "clock", now });
-    assert.match(html, /name="tt-action" value="clock-out"/);
+    assert.match(html, /<button\b(?=[^>]*\bname="tt-action")(?=[^>]*\bvalue="clock-out")(?=[^>]*\btype="submit")[^>]*>/);
     assert.match(html, /Engineering plan/);
-    assert.match(html, /readonly/);
+    assert.match(html, /<textarea\b(?=[^>]*\bid="tt-note")(?=[^>]*\breadonly(?:=|\s|>))[^>]*>/i);
     assert.ok(html.includes(model.autoLabel));
     assert.ok(native.includes(model.autoLabel));
     assert.equal(html.includes("data-tt-auto-clockout-countdown"), status !== "PENDING_GPS");
