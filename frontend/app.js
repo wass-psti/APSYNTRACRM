@@ -1081,7 +1081,11 @@ function maintainTimeTrackerClock(){
   ttClockSyncScope=scope;ttClockLastCheckAt=internId?0:Date.now();
  }
  const tick=()=>{
-  if(state.ttView==='clock')syncTimeTrackerClock(root);
+  if(state.ttView==='clock'){
+   const reactClock=root.querySelector('[data-tt-react-clock]');
+   if(reactClock)reactClock.dispatchEvent(new CustomEvent('tt-clock-tick',{detail:Date.now()}));
+   else syncTimeTrackerClock(root);
+  }
   else if(state.ttView==='overview')syncTimeTrackerOverviewClock(root);
  };
  tick();
@@ -1158,6 +1162,7 @@ async function refreshCorrectedTimeTrackerClock({onFocus=false,force=false}={}){
    }
   }
   if(sessionChanged||reconciled||(changed&&!state.ttClockPending)){
+   if(root.querySelector('[data-tt-react-clock]')){render();return;}
    syncTimeTrackerClockView(root,{
     result:fresh,now:new Date(),clockPending:!!state.ttClockPending,
     forceReconcile:sessionChanged||!!reconciled,clearError:!state.ttError,
@@ -2578,6 +2583,33 @@ function renderTimeTrackerApplication(){
    }
   }
   : null;
+ if(state.ttView==='clock'){
+  const snapshot=timeTrackerDisplaySnapshot();
+  if(snapshot?.status==='VERIFIED_READ'){
+   const ojtMode=sharedOjtOverview&&state.ttAttendance.ojtRoster.mode==='SHARED_LOGIN';
+   timeTrackerReactScreen={
+    type:'clock',snapshot,now,ojtMode,
+    identityKey:state.ttOjtSelected?.id||'',
+    displayName:ojtMode?state.ttOjtSnapshot?.name:name(),referenceShell:state.ttStandalone===true,
+    busy:state.ttBusy||(ojtMode&&state.ttOjtBusy),
+    clockPending:ojtMode?state.ttOjtPending:!!state.ttClockPending,
+    clockPendingAction:ojtMode?(snapshot.active?'clock-out':'clock-in'):(state.ttClockPending?.action||'clock-out'),
+    locationPreference:ojtMode?state.ttOjtLocationSelection:readTimeTrackerLocationPreference(typeof localStorage==='undefined'?null:localStorage,{
+     userId:state.context?.user_id,workspaceId:state.context?.workspace_id
+    }),
+    workPlanDraft:ttWorkNoteDraft.read(timeTrackerWorkNoteScope(ojtMode?state.ttOjtSelected?.id||'':'')),
+    geoPromptVisible:ojtMode?!!state.ttOjtGeoProgress:state.ttGeoPromptVisible,
+    geoPermission:state.ttGeoPermission,geoMessage:ojtMode?state.ttOjtGeoProgress:state.ttGeoMessage,
+    clockStage:ojtMode?(state.ttOjtGeoProgress?'location':'idle'):state.ttClockStage,
+    clockCorrectionNotice:state.ttClockCorrectionNotice,
+    error:ojtMode?state.ttOjtError:state.ttError,success:ojtMode?state.ttOjtSuccess:state.ttSuccess,
+    gpsDiagnosticsAvailable:!ojtMode&&getTimeTrackerGpsDiagnostics().events.length>0,
+    navigation:{teamEligible:state.roleVerified===true&&!sharedOjtOverview,
+     gpsEligible:timeTrackerGpsEvidenceEligible()&&!sharedOjtOverview,
+     employeesEligible:canViewTimeTrackerEmployees(snapshot.access),leaveEligible:!sharedOjtOverview}
+   };
+  }
+ }
  timeTrackerReactMarkup = renderTimeTrackerNative({
   displayName:name(),now,referenceShell:state.ttStandalone===true,
   ojtSelected:timeTrackerOjtScope()?state.ttOjtSelected:null,
