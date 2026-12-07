@@ -104,9 +104,25 @@ This cleanup does not remove automated tests, CI test fixtures, or static-previe
 | M3 — Transaction rehearsal | Same cleanup SQL executes successfully and rolls back; all 163 rows remain |
 | M4 — Production removal | 163 QA rows deleted in one committed transaction; all 20 Inventory tables contain zero rows |
 | M5 — Preservation | Shared workspace and both company registrations remain; schema/catalog identities unchanged |
-| M6 — Application acceptance | Native Inventory opens; all eight views render without QA records; normal empty states and navigation work |
+| M6 — Application acceptance | Native Inventory opens; all nine views render without QA records; normal empty states and navigation work |
 | M7 — Release evidence | CI cleanup guard tests pass; public main contains the cleanup operation and evidence |
 
-## Current delivery state
+## Production execution and hosted acceptance — 2026-12-07
 
-The baseline investigation and recovery snapshot are complete. Production deletion must not be reported complete until the dry-run rollback, committed cleanup, independent postconditions and hosted application acceptance have all passed.
+- Production cleanup was executed from the merged main revision in one PostgreSQL transaction.
+- The guarded script returned the commit-ready marker and committed successfully.
+- Independent read-only verification returned CP_INV_CRM_07A_POSTCONDITIONS_PASS.
+- All 20 Inventory tables contain zero rows after cleanup (163 rows removed).
+- The shared workspace remains present (1); WASS and PSTI company registrations remain present (2).
+- The production application was refreshed at the Cloudflare Worker origin. All nine Inventory views were navigated and inspected: Dashboard, Inventory, Locations, Reference directories, Stock Movements, Transfers, Requisitions, Purchasing and Reports. Each returned zero visible QA/acceptance-only text matches.
+- Dashboard KPIs, stock movements, active categories, purchase orders, locations and reference directories show their normal empty states.
+- No frontend source change or Cloudflare redeployment was required; this was a data-only operation.
+- The cleanup CI workflow passed at run 47810452023 for tested commit 4d44ed0fc0de57a6826579ff9f2ac61518d9769d.
+- The cleanup implementation was merged into public main as cb024d14b12cf97d265550c0c1319a57422a6ca9.
+- The pre-cleanup snapshot remains on the authorized MacBook. Automated restore has not been tested; retain the snapshot until the business owner accepts the clean baseline.
+
+## Final delivery state
+
+M1–M7 are VERIFIED. The QA-only production dataset is removed, all 20 Inventory tables are empty, the shared workspace and both company registrations are preserved, and all nine hosted Inventory views load without QA records. No further QA data cleanup is required for this baseline.
+
+The Inventory application is intentionally empty until genuine business master data and stock records are entered through its existing workflows. Automated tests, CI fixtures, static-preview fixtures and QA records in other APSYNTRA CRM applications remain preserved.
