@@ -60,7 +60,8 @@ export class PlatformSync {
   this.running=false;this.generation=0;this.timer=null;this.flushTimer=null;
   this.heartbeat=null;this.reconnectTimer=null;this.connectTimeout=null;this.joinTimeout=null;this.socket=null;this.connectPending=null;
   this.ref=0;this.attempt=0;this.pending=new Set();this.joins=new Map();
-  this.joined=new Map();this.inFlight=false;this.heartbeatsPending=0;this.lastSyncAt=null;
+  this.joined=new Map();this.chatroomSubscription=null;this.chatroomJoin=null;
+  this.inFlight=false;this.heartbeatsPending=0;this.lastSyncAt=null;
   this.lastCheckAt=null;this.lastTransport='none';
   this.scope=null;this.lastStatus=null;this.boardIds=[];
   this.lastFocusSyncAt=null;this.queuedSync=null;
@@ -87,7 +88,9 @@ export class PlatformSync {
   const unchanged=this.sameScope(userId,workspaceId)&&
    ids.join('|')===this.boardIds.join('|');
   if(unchanged)return;
+  const saved=this.chatroomSubscription;
   this.stop();
+  if(saved?.userId===userId&&saved?.workspaceId===workspaceId)this.chatroomSubscription=saved;
   this.running=true;this.scope={userId,workspaceId};
   this.boardIds=ids;this.pollRecoveryAt=this.now();
   const gen=this.generation;
@@ -103,7 +106,7 @@ export class PlatformSync {
   if(this.reconnectTimer!==null)this.clearTimeoutFn?.(this.reconnectTimer);
   if(this.flushTimer!==null)this.clearTimeoutFn?.(this.flushTimer);
   this.timer=null;this.reconnectTimer=null;this.flushTimer=null;this.connectPending=null;
-  this.pending.clear();this.boardIds=[];this.scope=null;
+  this.pending.clear();this.boardIds=[];this.scope=null;this.chatroomSubscription=null;
   this.closeSocket();this.inFlight=false;this.lastTransport='none';
   this.lastSyncAt=null;this.lastCheckAt=null;this.attempt=0;
   this.lastFocusSyncAt=null;this.queuedSync=null;
@@ -116,7 +119,7 @@ export class PlatformSync {
   if(this.joinTimeout!==null)this.clearTimeoutFn?.(this.joinTimeout);
   this.heartbeat=null;this.connectTimeout=null;this.joinTimeout=null;
   const ws=this.socket;this.socket=null;
-  this.joins.clear();this.joined.clear();this.heartbeatsPending=0;
+  this.joins.clear();this.joined.clear();this.chatroomJoin=null;this.heartbeatsPending=0;
   if(ws){ws.onopen=ws.onclose=ws.onmessage=ws.onerror=null;try{ws.close();}catch{}}
  }
  async authenticate(gen){
@@ -186,6 +189,39 @@ export class PlatformSync {
    this.reconnect(gen);
   }
  }
+ /** Reuse the signed socket. Chatroom events contain invalidation hints only. */
+ subscribePrivateTopic(topic,onEvent,{userId,workspaceId}={}){
+  if(!UUID.test(userId||'')||!UUID.test(workspaceId||'')||
+   topic!=='chatroom:user:'+userId||typeof onEvent!=='function')return noop;
+  if(this.auth?.userId!==userId)return noop;
+  if(this.chatroomSubscription)this.leaveChatroom();
+  const subscription={topic,userId,workspaceId,onEvent};
+  this.chatroomSubscription=subscription;
+  this.joinChatroom(this.socket,this.generation);
+  return ()=>{
+   if(this.chatroomSubscription===subscription){
+    this.leaveChatroom();
+    this.chatroomSubscription=null;
+   }
+  };
+ }
+ leaveChatroom(){
+  const join=this.chatroomJoin;
+  if(join&&this.socket?.readyState===1)
+   this.send(this.socket,join.joinRef,'realtime:'+join.topic,'phx_leave',{});
+  this.chatroomJoin=null;
+ }
+ joinChatroom(ws,gen){
+  const subscription=this.chatroomSubscription;
+  if(!ws||ws!==this.socket||ws.readyState!==1||gen!==this.generation||
+   !subscription||!this.sameScope(subscription.userId,subscription.workspaceId)||this.chatroomJoin)return;
+  const joinRef=String(++this.ref),topic=subscription.topic;
+  const requestRef=this.send(ws,joinRef,'realtime:'+topic,'phx_join',{
+   config:{broadcast:{ack:false,self:false},presence:{enabled:false},
+    postgres_changes:[],private:true},access_token:this.token
+  });
+  if(requestRef)this.chatroomJoin={topic,joinRef,requestRef,joined:false,startedAt:this.now()};
+ }
  send(ws,joinRef,topic,event,payload={}){
   if(ws!==this.socket||ws.readyState!==1)return false;
   try{const ref=String(++this.ref);ws.send(JSON.stringify([joinRef,ref,topic,event,payload]));return ref;}
@@ -210,6 +246,7 @@ export class PlatformSync {
     if(ws===this.socket&&gen===this.generation&&this.joins.size>0)this.reconnect(gen);
    },SYNC_JOIN_TIMEOUT_MS)??null;
   }
+  this.joinChatroom(ws,gen);
   this.heartbeat=this.setIntervalFn?.(()=>this.tickHeartbeat(ws,gen),20000);
   if(boardIds.length===0){this.lastTransport='polling';void this.syncNow('join',[]);}
  }
@@ -223,7 +260,11 @@ export class PlatformSync {
     this.token=token;
     for(const [id,ref] of this.joined)
      this.send(ws,ref,'realtime:board:'+id,'access_token',{access_token:token});
+    if(this.chatroomJoin?.joined)this.send(ws,this.chatroomJoin.joinRef,'realtime:'+this.chatroomJoin.topic,'access_token',{access_token:token});
    }
+   if(this.chatroomJoin&&!this.chatroomJoin.joined&&this.now()-this.chatroomJoin.startedAt>=SYNC_JOIN_TIMEOUT_MS)
+    this.leaveChatroom();
+   this.joinChatroom(ws,gen);
    if(this.heartbeatsPending>=2){this.reconnect(gen);return;}
    if(this.send(ws,null,'phoenix','heartbeat',{}))this.heartbeatsPending++;
   }catch{this.stop();this.status('error','Signed session verification failed');}
@@ -237,6 +278,29 @@ export class PlatformSync {
   if(topic==='phoenix'&&event==='phx_reply'){
    if(payload?.status==='ok')this.heartbeatsPending=0;
    else this.reconnect(gen);
+   return;
+  }
+  if(topic.startsWith('realtime:chatroom:user:')){
+   const join=this.chatroomJoin,subscription=this.chatroomSubscription;
+   if(!join||!subscription||topic!=='realtime:'+join.topic||
+      !this.sameScope(subscription.userId,subscription.workspaceId))return;
+   if(event==='phx_reply'&&String(ref)===join.requestRef){
+    if(payload?.status==='ok')join.joined=true;
+    else this.chatroomJoin=null;
+    return;
+   }
+   if(event==='phx_error'||event==='phx_close'){
+    if(joinRef===join.joinRef)this.chatroomJoin=null;
+    return;
+   }
+   const change=payload?.payload;
+   if(event==='broadcast'&&join.joined&&payload?.event==='chatroom-change'&&
+      UUID.test(change?.conversation_id||'')&&['message','receipt'].includes(change?.kind)&&
+      Number.isSafeInteger(change?.sequence)&&change.sequence>=0){
+    try{subscription.onEvent(Object.freeze({
+     conversation_id:change.conversation_id,kind:change.kind,sequence:change.sequence
+    }));}catch{/* Application owns its refresh/error state. */}
+   }
    return;
   }
   if(event==='phx_reply'&&this.joins.has(String(ref))){
