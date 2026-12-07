@@ -1135,7 +1135,7 @@ function ReferenceAvatar({ name, row }) {
   return h(
     "span",
     { className: "ttr-avatar" },
-    h(MemberAvatar, { name, ownerId: row?.ownerId ?? row?.userId ?? row?.user_id }),
+    ...memberAvatarElements(name, row?.ownerId ?? row?.userId ?? row?.user_id),
     h("strong", null, name || "Signed member"),
   );
 }
