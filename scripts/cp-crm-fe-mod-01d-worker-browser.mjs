@@ -23,7 +23,7 @@ const fixtureHtml =
   '</head><body><div id="app"><div class="shell">' +
   '<aside class="sidebar aps-sidebar"><div class="sidebar-nav-scroll"><nav class="nav-list"></nav></div></aside>' +
   '<main class="main aps-board-shell aps-time-tracker-shell"><header class="topbar"></header><div class="main-content"><div id="fixture"></div></div></main>' +
-  '</div></div></body></html>';
+  "</div></div></body></html>";
 
 const viewportMatrix = [
   { name: "desktop", width: 1440, height: 900 },
@@ -375,9 +375,7 @@ try {
       );
       referenceExport?.click();
 
-      const overflowElements = [
-        ...document.querySelectorAll("body *"),
-      ]
+      const overflowElements = [...document.querySelectorAll("body *")]
         .map((element) => {
           const rect = element.getBoundingClientRect();
           return {
