@@ -269,7 +269,11 @@ export function TimeTrackerHeader({ access, busy, view = "overview" }) {
   );
 }
 
-export function TimeTrackerNavigation({ busy, navigation = {}, view = "overview" }) {
+export function TimeTrackerNavigation({
+  busy,
+  navigation = {},
+  view = "overview",
+}) {
   const visibleTabs = OVERVIEW_TABS.filter(
     ([key]) =>
       (key !== "team" || navigation.teamEligible === true) &&
