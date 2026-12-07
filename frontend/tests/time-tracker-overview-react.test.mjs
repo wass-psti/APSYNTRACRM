@@ -220,6 +220,24 @@ test("Reference Overview preserves signed snapshot metrics and PHT date labels",
   assert.doesNotMatch(html, /Private GPS details|latitude|longitude/);
 });
 
+test("shared OJT keeps native navigation eligibility in React Overview", () => {
+  const html = render({
+    navigation: {
+      teamEligible: false,
+      gpsEligible: false,
+      employeesEligible: false,
+      leaveEligible: false,
+    },
+  });
+
+  for (const target of ["team", "gps", "employees", "leave"]) {
+    assert.doesNotMatch(html, new RegExp('data-target="' + target + '"'));
+  }
+
+  assert.match(html, /data-target="overview"/);
+  assert.match(html, /data-target="clock"/);
+});
+
 test("React Overview component source does not render HTML strings", () => {
   const component = readFileSync(
     "frontend/apps/TimeTracker/ui/components/TimeTrackerOverview.js",
