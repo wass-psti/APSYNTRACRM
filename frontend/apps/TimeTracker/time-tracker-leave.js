@@ -26,6 +26,8 @@ const panel=(title,body)=>'<section class="tt-lrm-panel"><h3>'+esc(title)+'</h3>
 const table=(headers,rows)=>'<div class="tt-lrm-table"><table><thead><tr>'+headers.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+(rows.join('')||'<tr><td colspan="'+headers.length+'">No matching records.</td></tr>')+'</tbody></table></div>';
 const row=values=>'<tr>'+values.map(v=>'<td>'+v+'</td>').join('')+'</tr>';
 const dateTime=value=>value?new Date(value).toLocaleString('en-PH',{timeZone:'Asia/Manila'}):'—';
+/** Readable Philippine time, e.g. "Dec 3, 2026, 11:02 AM". */
+export const leaveWhen=value=>{const t=value?new Date(value):null;return t&&Number.isFinite(+t)?t.toLocaleString('en-US',{timeZone:'Asia/Manila',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}):'—';};
 const day=value=>value?new Date(value+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}):'—';
 const span=r=>day(r.start_date)+(r.start_date===r.end_date?'':' – '+day(r.end_date));
 const approved=r=>['Approved','Approved Without Pay'].includes(r.status);
@@ -33,7 +35,10 @@ const num=v=>Number(v)||0;
 const days=n=>n+' '+(n===1?'day':'days');
 const sum=(items,fn)=>items.reduce((n,r)=>n+num(fn(r)),0);
 const color=id=>({vacation:'#5036c9',sick:'#3688d8',emergency:'#e4755e',birthday:'#a36ac4',bereavement:'#64748b',official:'#16856c',paternity_maternity:'#d89b31',vl_eo_002_sec24:'#8494bb'}[id]||'#64748b');
-const avatar=name=>'<span class="tt-lrm-person"><span class="tt-lrm-avatar">'+esc(String(name||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase())+'</span><strong>'+esc(name||'—')+'</strong></span>';
+const initials=name=>esc(String(name||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase());
+const avatar=(name,sub='')=>'<span class="tt-lrm-person"><span class="tt-lrm-avatar">'+initials(name)+'</span>'+(sub?'<span class="tt-lrm-person-text"><strong>'+esc(name||'—')+'</strong>'+sub+'</span>':'<strong>'+esc(name||'—')+'</strong>')+'</span>';
+/** Filing time under the employee's name: HR decides in filing order per protocol. */
+const filedLine=r=>r?.submitted_at?'<small class="tt-lrm-filed">Filed <time datetime="'+esc(r.submitted_at)+'">'+esc(leaveWhen(r.submitted_at))+'</time></small>':'';
 /** Display label; the stored status values are unchanged. */
 export const leaveStatusLabel=status=>status==='Approved'?'Approved with Pay':status==='Approved Without Pay'?'Approved without Pay':String(status||'');
 const badge=status=>'<span class="tt-lrm-status tt-lrm-'+esc(String(status).toLowerCase().replaceAll(' ','-'))+'">'+esc(leaveStatusLabel(status))+'</span>';
@@ -99,11 +104,11 @@ export function renderLeaveManager(data,{filter='',status='',page=0,tab='dashboa
   const id='data-id="'+esc(r.id)+'"';
   return r.status==='Pending'?(r.employee_id===data.actor_id?iconBtn('view','View',id)+iconBtn('decide','Cancel',id+' data-status="Cancelled"','reject'):eligible?iconBtn('approve','Approve',id,'approve')+iconBtn('reject','Reject',id,'reject')+iconBtn('view','View',id):'')+ (r.employee_id!==data.actor_id&&!eligible?iconBtn('view','View',id):''):iconBtn('view','View',id);
  };
- const decidedBy=r=>{const d=leaveDecision(data,r);return d?'<span class="tt-lrm-decided"><strong>'+esc(d.name)+'</strong><small>'+esc(dateTime(d.at))+'</small></span>':'<span class="tt-lrm-muted">Awaiting review</span>';};
+ const decidedBy=r=>{const d=leaveDecision(data,r);return d?'<span class="tt-lrm-decided"><strong>'+esc(d.name)+'</strong><small>'+esc(leaveWhen(d.at))+'</small></span>':'<span class="tt-lrm-muted">Awaiting review</span>';};
  const reasonCell=r=>'<span class="tt-lrm-reason" title="'+esc(r.reason)+'">'+esc(r.reason)+'</span>';
  const requestRow=(r,compact=false)=>row(compact?
-  [avatar(r.employee_name),typeMark(r.type_id),esc(span(r)),'<strong>'+esc(days(r.working_days))+'</strong>','<div class="tt-lrm-actions">'+requestActions(r)+'</div>']:
-  [avatar(r.employee_name),typeMark(r.type_id),reasonCell(r),esc(span(r)),'<strong>'+esc(days(r.working_days))+'</strong>',badge(r.status),decidedBy(r),'<div class="tt-lrm-actions">'+requestActions(r)+'</div>']);
+  [avatar(r.employee_name,filedLine(r)),typeMark(r.type_id),esc(span(r)),'<strong>'+esc(days(r.working_days))+'</strong>','<div class="tt-lrm-actions">'+requestActions(r)+'</div>']:
+  [avatar(r.employee_name,filedLine(r)),typeMark(r.type_id),reasonCell(r),'<span class="tt-lrm-nowrap">'+esc(span(r))+'</span>','<strong>'+esc(days(r.working_days))+'</strong>',badge(r.status),decidedBy(r),'<div class="tt-lrm-actions">'+requestActions(r)+'</div>']);
  const searchBox=placeholder=>'<input type="search" data-lrm-search aria-label="'+esc(placeholder)+'" placeholder="'+esc(placeholder)+'" value="'+esc(filter)+'">';
  const pagination=(total,shown)=>'<div class="tt-lrm-table-footer">'+(total>25?btn('prev','Previous',page===0?'disabled':'')+btn('next','Next',(page+1)*25>=total?'disabled':''):'')+'<span>'+shown+' of '+total+' records</span></div>';
  const bar=(n,max,id)=>'<progress class="tt-lrm-progress tt-lrm-type-'+esc(id)+'" value="'+Math.max(0,num(n))+'" max="'+Math.max(1,num(max))+'"></progress>';
@@ -153,7 +158,30 @@ export function renderLeaveManager(data,{filter='',status='',page=0,tab='dashboa
  let popup='';
  if(modal?.kind==='file')popup=dialog('File Leave','Request time off for approval.','<form data-lrm-form="submit"><div class="tt-lrm-fields"><label>Employee'+(canFileForOthers(data)?'<select name="employee" required>'+option(data.actor_id,'Myself',true)+employees.filter(e=>e.id!==data.actor_id).map(e=>option(e.id,e.name)).join('')+'</select>':'<input value="Myself" readonly>')+'</label><label>Leave type<select name="type" required><option value="">Select leave type</option>'+types.map(t=>option(t.id,t.name)).join('')+'</select></label><div class="tt-lrm-date-pair"><label>From<input type="date" name="start" required></label><label>To<input type="date" name="end" required></label></div><div class="tt-lrm-duration"><strong>Duration</strong><span data-lrm-duration aria-live="polite">Select dates</span></div><label>Reason<textarea name="reason" maxlength="2000" required></textarea></label><p data-lrm-projection>Pending requests do not deduct credits.</p></div>'+footer('File Leave')+'</form>');
  const selected=requests.find(r=>r.id===modal?.id);
- if(modal?.kind==='view'&&selected)popup=dialog('Leave request',selected.employee_name,'<div class="tt-lrm-fields"><p>'+typeMark(selected.type_id)+' · '+esc(span(selected))+' · '+esc(days(selected.working_days))+'</p><p>'+badge(selected.status)+'</p><p><strong>Reason</strong><br>'+esc(selected.reason)+'</p><p>Submitted: '+esc(dateTime(selected.submitted_at))+'</p><p>Filed by: '+esc(history.find(h=>h.request_id===selected.id&&h.new_status==='Pending'&&!h.previous_status)?.actor_name||selected.employee_name)+'</p><p>Decided by: '+esc(leaveDecision(data,selected)?.name||'—')+'</p><p>Review feedback: '+esc(selected.review_comment||'—')+'</p>'+table(['Decision','Reviewer','Date','Comment','Credit change'],history.filter(h=>h.request_id===selected.id).map(h=>row([leaveStatusLabel(h.new_status),h.actor_name,dateTime(h.created_at),h.comment||'—',h.used_delta].map(esc))))+'</div>');
+ if(modal?.kind==='view'&&selected){
+  const decision=leaveDecision(data,selected);
+  const filer=history.find(h=>h.request_id===selected.id&&h.new_status==='Pending'&&!h.previous_status)?.actor_name;
+  const type=types.find(t=>t.id===selected.type_id);
+  const pay=selected.status==='Approved'?(type?.deduction==='working_days'?days(num(selected.working_days))+' deducted from '+typeName(selected.type_id)+' credits':'Paid · no leave credits used'):
+   selected.status==='Approved Without Pay'?'Unpaid · no leave credits deducted':'';
+  const fact=(label,value)=>'<div><dt>'+esc(label)+'</dt><dd>'+value+'</dd></div>';
+  const events=history.filter(h=>h.request_id===selected.id).slice().sort((x,y)=>String(x.created_at).localeCompare(String(y.created_at)));
+  const mine=selected.employee_id===data.actor_id,open=selected.status==='Pending';
+  const actions=open?(mine?btn('decide','Cancel request','data-id="'+esc(selected.id)+'" data-status="Cancelled"'):eligible?btn('reject','Reject','data-id="'+esc(selected.id)+'"')+btn('approve','Approve…','data-id="'+esc(selected.id)+'"',true):''):'';
+  popup=dialog('Leave request',selected.employee_name,'<div class="tt-lrm-fields tt-lrm-detail">'+
+   '<div class="tt-lrm-detail-head">'+typeMark(selected.type_id)+badge(selected.status)+'</div>'+
+   '<dl class="tt-lrm-detail-grid">'+
+    fact('Leave dates',esc(span(selected)))+
+    fact('Duration',esc(days(num(selected.working_days)))+' <small>working</small>')+
+    fact('Filed',esc(leaveWhen(selected.submitted_at))+(filer&&filer!==selected.employee_name?'<br><small>by '+esc(filer)+'</small>':''))+
+    fact(selected.status==='Cancelled'?'Cancelled':'Decision',decision?esc(decision.name)+'<br><small>'+esc(leaveWhen(decision.at))+'</small>':'<span class="tt-lrm-muted">Awaiting review</span>')+
+   '</dl>'+
+   (pay?'<p class="tt-lrm-detail-pay">'+esc(pay)+'</p>':'')+
+   '<section class="tt-lrm-detail-block"><h4>Reason</h4><p>'+esc(selected.reason)+'</p></section>'+
+   (decision?.comment?'<section class="tt-lrm-detail-block"><h4>'+(selected.status==='Rejected'?'Rejection feedback':'Reviewer note')+'</h4><p>'+esc(decision.comment)+'</p></section>':'')+
+   (events.length?'<details class="tt-lrm-detail-activity"><summary>Activity ('+events.length+')</summary><ol>'+events.map(h=>'<li><strong>'+esc(leaveStatusLabel(h.new_status)==='Pending'?'Filed':leaveStatusLabel(h.new_status))+'</strong> by '+esc(h.actor_name||'—')+' · '+esc(leaveWhen(h.created_at))+(num(h.used_delta)?' · '+esc((num(h.used_delta)>0?'−':'+')+Math.abs(num(h.used_delta)))+' credits':'')+'</li>').join('')+'</ol></details>':'')+
+   '</div><footer>'+btn('close','Close')+(actions?'<span class="tt-lrm-actions">'+actions+'</span>':'')+'</footer>');
+ }
  const reviewable1=selected&&eligible&&selected.status==='Pending'&&selected.employee_id!==data.actor_id;
  const summary=r=>'<div class="tt-lrm-decision-summary"><p>'+typeMark(r.type_id)+' · '+esc(span(r))+' · <strong>'+esc(days(r.working_days))+'</strong></p><p><strong>Reason</strong><br>'+esc(r.reason)+'</p></div>';
  if(modal?.kind==='approve'&&reviewable1){
@@ -253,7 +281,7 @@ export async function mountLeaveManager(host,{api,scope,isCurrent}){
    const typeLabel=id=>data.types.find(t=>t.id===id)?.name||id;
    const rows=filterLeaveRequests(data,{filter,status,typeFilter,range,from,to});
    const cell=v=>'"'+String(v??'').replace(/^[=+@\-\t\r\n]/,m=>"'"+m).replaceAll('"','""')+'"';
-   const csv=[['Employee','Type','Reason','From','To','Working days','Status','Decided by','Decided on'],...rows.map(r=>{const d=leaveDecision(data,r);return [r.employee_name,typeLabel(r.type_id),r.reason,r.start_date,r.end_date,r.working_days,leaveStatusLabel(r.status),d?.name,d?.at];})].map(r=>r.map(cell).join(',')).join('\r\n');
+   const csv=[['Employee','Filed on','Type','Reason','From','To','Working days','Status','Decided by','Decided on'],...rows.map(r=>{const d=leaveDecision(data,r);return [r.employee_name,r.submitted_at,typeLabel(r.type_id),r.reason,r.start_date,r.end_date,r.working_days,leaveStatusLabel(r.status),d?.name,d?.at];})].map(r=>r.map(cell).join(',')).join('\r\n');
    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='leave-requests.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return;
   }
   if(action==='metric'){tab='requests';status=b.dataset.status;page=0;draw();return;}

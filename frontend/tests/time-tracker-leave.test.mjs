@@ -171,3 +171,29 @@ test('rejection is final and requires feedback; reviewers cannot open dialogs fo
  assert.doesNotMatch(rows.slice(rows.indexOf('<tbody>')),/data-lrm-action="approve"/);
  assert.equal(leaveStatusLabel('Approved'),'Approved with Pay');
 });
+
+test('Requests shows the filing date and time under the employee name, and in the export columns',()=>{
+ const data={...decided,requests:decided.requests.map(r=>({...r,submitted_at:'2026-12-03T03:02:58Z'}))};
+ const html=renderLeaveManager(data,{tab:'requests'});
+ assert.match(html,/<strong>Other<\/strong><small class="tt-lrm-filed">Filed <time datetime="2026-12-03T03:02:58Z">Dec 3, 2026, 11:02 AM<\/time><\/small>/);
+ const dash=renderLeaveManager(data,{tab:'dashboard'});
+ assert.match(dash,/class="tt-lrm-filed"/);
+});
+test('leave details show a short summary with history folded away and context-appropriate actions',()=>{
+ const data={...decided,requests:decided.requests.map(r=>({...r,submitted_at:'2026-11-01T01:00:00Z'}))};
+ const approved=renderLeaveManager(data,{tab:'requests',modal:{kind:'view',id:'c'}});
+ assert.match(approved,/<dt>Leave dates<\/dt>/);
+ assert.match(approved,/<dt>Filed<\/dt><dd>Nov 1, 2026, 9:00 AM/);
+ assert.match(approved,/<dt>Decision<\/dt><dd>Helen HR/);
+ assert.match(approved,/Unpaid · no leave credits deducted/);
+ assert.match(approved,/<details class="tt-lrm-detail-activity"><summary>Activity \(1\)/);
+ assert.doesNotMatch(approved.slice(approved.indexOf('<dialog')),/<table/);
+ const rejected=renderLeaveManager(data,{tab:'requests',modal:{kind:'view',id:'d'}});
+ assert.match(rejected,/Rejection feedback<\/h4><p>Peak week/);
+ const pending=renderLeaveManager(data,{tab:'requests',modal:{kind:'view',id:'b'}});
+ assert.match(pending,/data-lrm-action="approve"[^>]*>Approve…/);
+ assert.match(pending,/data-lrm-action="reject"/);
+ const own=renderLeaveManager({...data,can_review:false,actor_id:'employee'},{tab:'requests',modal:{kind:'view',id:'a'}});
+ assert.match(own,/Cancel request/);
+ assert.doesNotMatch(own,/Approve…/);
+});

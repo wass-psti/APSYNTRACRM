@@ -794,19 +794,80 @@ html:has(#app .tt-log[data-tt-log-reference]) {scrollbar-gutter:stable;}
  }
 }
 
-/* CP-TT-UI-POLISH-01: centered page titles matching the Clock greeting (Clock itself is unchanged). */
-#app .tt-application[data-tt-page-titled] > .tt-page-title {
-  display: block; width: 100%; margin: 8px 0 18px; padding: 0 24px; box-sizing: border-box;
+/* CP-TT-BANNER-01: every TimeTracker page opens with one full-width banner:
+ * centered title + one-line description over static SVG art (waves + a page icon).
+ * The art is two decorative img elements (frontend/assets/tt-banners/*.svg,
+ * ~8 KB in total, cached); no stylesheet image references, script, animation or filters. */
+#app .tt-application .tt-page-banner {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; width: 100%; min-height: 132px; margin: 8px 0 18px; padding: 24px clamp(96px, 16vw, 220px);
+  box-sizing: border-box; overflow: hidden; text-align: center;
+  border: 1.5px solid var(--tt-shell-line, #e7e4ef); border-radius: 28px;
+  background: var(--tt-shell-surface, #fff);
+  contain: layout paint;
+}
+#app .tt-application .tt-page-banner > img {
+  position: absolute; z-index: 0; display: block; max-width: none; pointer-events: none; user-select: none;
+}
+#app .tt-application .tt-page-banner > .tt-page-banner-waves {
+  left: 0; bottom: 4px; width: 100%; height: 78%; object-fit: fill;
+}
+#app .tt-application .tt-page-banner > .tt-page-banner-icon {
+  right: 9%; top: 50%; width: 112px; height: auto; transform: translateY(-50%);
+}
+#app .tt-application .tt-page-banner > :not(img) { position: relative; z-index: 1; }
+#app .tt-application .tt-clock-banner > .tt-reference-welcome,
+#app .tt-application[data-tt-page-titled] .tt-page-banner > .tt-page-title {
+  display: block; width: fit-content; max-width: 100%; margin: 0; padding: 4px 18px; box-sizing: border-box;
+  border-radius: 12px; background: var(--tt-shell-bg, #f6f4f1);
   color: #2b2170; text-align: center; font-family: Montserrat, Inter, system-ui, sans-serif;
   font-size: clamp(24px, 3vw, 34px); font-weight: 600; line-height: 1.22;
   letter-spacing: -.02em; overflow-wrap: anywhere;
 }
-html[data-aps-monday-theme="dark"] #app .tt-application[data-tt-page-titled] > .tt-page-title { color: #d7d0ff; }
-/* The page title replaces each view's own title text; descriptions and actions stay. */
+#app .tt-application .tt-page-banner > .tt-page-subtitle {
+  max-width: 62ch; margin: 0; padding: 2px 10px; border-radius: 8px;
+  background: color-mix(in srgb, var(--tt-shell-surface, #fff) 85%, transparent);
+  color: var(--tt-shell-muted, #4a4860); font-size: 14px; line-height: 1.45;
+}
+/* Clock: the live greeting sits inside the banner; the stage's own gap supplies spacing. */
+#app#app .shell .main.aps-time-tracker-shell .tt-application[data-tt-reference-shell] .tt-clock-banner { margin: 0; }
+#app#app .shell .main.aps-time-tracker-shell .tt-application[data-tt-reference-shell] .tt-clock-banner > .tt-reference-welcome {
+  width: fit-content; max-width: 100%; padding: 4px 18px; border-radius: 12px; background: var(--tt-shell-bg, #f6f4f1);
+}
+html[data-aps-monday-theme="dark"] #app#app .shell .main.aps-time-tracker-shell .tt-application[data-tt-reference-shell] .tt-clock-banner > .tt-reference-welcome { background: #2a2f40; }
+html[data-aps-monday-theme="dark"] #app .tt-application .tt-page-banner { border-color: #3a3f52; background-color: #1f2330; }
+html[data-aps-monday-theme="dark"] #app .tt-application :is(.tt-page-banner > .tt-page-title, .tt-clock-banner > .tt-reference-welcome) { background: #2a2f40; color: #d7d0ff; }
+html[data-aps-monday-theme="dark"] #app .tt-application .tt-page-banner > .tt-page-subtitle { background: transparent; color: #bec8d9; }
+@media (max-width: 760px) {
+  #app .tt-application .tt-page-banner { min-height: 0; padding: 20px 84px 20px 20px; border-radius: 20px; }
+  #app .tt-application .tt-page-banner > .tt-page-banner-icon { right: 8px; width: 76px; }
+  #app .tt-application .tt-page-banner > .tt-page-banner-waves { height: 60%; }
+}
+@media (max-width: 480px) {
+  #app .tt-application .tt-page-banner { padding: 16px; }
+  #app .tt-application .tt-page-banner > .tt-page-banner-icon { display: none; }
+}
+
+/* The banner replaces each view's own title + small description; their actions stay, right-aligned. */
 #app .tt-application[data-tt-page-titled] :is(
-  .tt-application-heading > div > h2, .ttr-head > div > h2, .tt-log-reference-header > h2,
-  .tt-lrm-header > div > h2, .tt-ot-reference-header > div > h3, .tt-employees-heading > div > h3
+  .tt-application-heading > div:first-child, .ttr-head > div:first-child, .tt-log-reference-header > h2,
+  .tt-lrm-header > div:first-child, .tt-ot-reference-header > div:first-child,
+  .tt-employees-heading > div:first-child, .tt-gps-intro > p
 ) { display: none; }
+#app#app .aps-time-tracker-shell .tt-native .tt-application[data-tt-page-titled] :is(
+  .tt-application-heading, .ttr-head, .tt-lrm-header, .tt-ot-reference-header, .tt-employees-heading, .tt-gps-intro
+) { justify-content: flex-end; }
+#app#app .aps-time-tracker-shell .tt-native .tt-application[data-tt-page-titled] :is(
+  .tt-application-heading, .ttr-head, .tt-ot-reference-header, .tt-employees-heading, .tt-gps-intro
+) > :last-child { margin-left: auto; }
+/* Leave Manager: with the banner above, its tabs and actions share one row. */
+#app .tt-application[data-tt-page-titled] .tt-lrm { grid-template-columns: minmax(0, 1fr) auto; }
+#app .tt-application[data-tt-page-titled] .tt-lrm > * { grid-column: 1 / -1; min-width: 0; }
+#app .tt-application[data-tt-page-titled] .tt-lrm > .tt-lrm-tabs { grid-column: 1; grid-row: 1; align-self: end; }
+#app .tt-application[data-tt-page-titled] .tt-lrm > .tt-lrm-header { grid-column: 2; grid-row: 1; align-self: center; }
+@media (max-width: 640px) {
+  #app .tt-application[data-tt-page-titled] .tt-lrm > .tt-lrm-header { grid-column: 1 / -1; grid-row: auto; }
+}
 
 /* CP-TT-AVATARS-01: employees' profile pictures fill their avatar circles;
    initials remain the fallback until (or unless) a photo loads. */
