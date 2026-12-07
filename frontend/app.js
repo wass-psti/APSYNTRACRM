@@ -16839,7 +16839,7 @@ root.addEventListener('input',event=>{
    emptySelector:'[data-tt-ot-empty]'});
   return;
  }
- if(event.target.id==='tt-overview-search'&&state.view==='board'&&state.ttView==='overview'&&
+ if(event.target.id==='tt-overview-search'&&state.ttView==='overview'&&
     state.ttAttendance?.status==='VERIFIED_READ'){
   state.ttOverviewFilters={...state.ttOverviewFilters,search:String(event.target.value).slice(0,120)};
   if(root.querySelector('.ttr-overview')){
