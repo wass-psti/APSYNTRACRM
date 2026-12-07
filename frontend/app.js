@@ -7,7 +7,7 @@ import {syncFuelTrans} from './fueltrans-lazy.js';
 import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-02a3';
 import {syncIntracom} from './intracom-host.js?v=cp-intracom-ui-04a-20261204';
 import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01a-20261207b';
-import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-crm-fe-mod-01e1-20261207b';
+import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-crm-fe-mod-01e2-20261207';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP} from './intracom-route.js';
 import {CHATROOM_SECTION,CHATROOM_ROUTE,CHATROOM_HOST_MARKUP} from './chatroom-route.js';
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01';
@@ -49,7 +49,7 @@ import {renderWorkspaceSwitcher,renderWorkspaceInviteLaunch,openWorkspaceSelecto
 import {WORK_MANAGEMENT_WORKSPACE_ID} from './workspace-identity.js';
 import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from './workspace-application-routing.js?v=cp-chatroom-01a-20261207';
 import {orderApplications,parseAppOrder} from './shell-navigation.js?v=cp-dash-apps-01-20261205-cp-crm-dropdown-02a2-20261205';
-import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar} from './member-avatars.js';
+import {parseMemberAvatars,setMemberAvatars,addOwnMemberAvatar,memberAvatarPath,memberAvatarUserId} from './member-avatars.js';
 import {WorkspaceLifecycleClient,WS01_CONFIGURATION_ENABLED} from './workspace-lifecycle-client.js?v=cp-inv-crm-01b4';
 import {readWorkspacePreference,writeWorkspacePreference,watchWorkspacePreference,restoreWorkspacePreference} from './workspace-preference.js';
 import {WorkspaceInvitationClient,WS02D_INVITE_CLIENT_ENABLED} from './workspace-invitation-client.js';
@@ -2614,6 +2614,44 @@ function renderTimeTrackerApplication(){
     gpsDiagnosticsAvailable:!ojtMode&&getTimeTrackerGpsDiagnostics().events.length>0,
     navigation:{teamEligible:state.roleVerified===true&&!sharedOjtOverview,
      gpsEligible:timeTrackerGpsEvidenceEligible()&&!sharedOjtOverview,
+     employeesEligible:canViewTimeTrackerEmployees(snapshot.access),leaveEligible:!sharedOjtOverview}
+   };
+  }
+ }
+ if(state.ttView==='log'){
+  const snapshot=sharedOjtOverview
+   ?projectTimeTrackerOjtView(state.ttAttendance,timeTrackerOjtScope()?state.ttOjtSelected:null,timeTrackerOjtScope()?state.ttOjtSnapshot:null,now)
+   :timeTrackerDisplaySnapshot();
+  if(snapshot?.status==='VERIFIED_READ'){
+   const ojtMode=sharedOjtOverview&&state.ttAttendance.ojtRoster.mode==='SHARED_LOGIN';
+   const records=timeTrackerLogRowsForSnapshot(snapshot);
+   const avatarPaths=new Map();
+   for(const row of records){
+    const id=memberAvatarUserId(row.ownerId);
+    const path=id&&memberAvatarPath(id,{workspaceId:state.context?.workspace_id});
+    if(path)avatarPaths.set(id,path);
+   }
+   const role=snapshot.access?.moduleRole;
+   const gpsEligible=!sharedOjtOverview&&timeTrackerGpsEvidenceEligible();
+   timeTrackerReactScreen={
+    type:'log',snapshot,records,now,avatarPaths,
+    identityKey:[state.context?.workspace_id,state.context?.user_id,state.boardId,sharedOjtOverview?state.ttOjtSelected?.id:''].join(':'),
+    referenceShell:state.ttStandalone===true,busy:state.ttBusy||(sharedOjtOverview&&state.ttOjtBusy),
+    scope:snapshot.sharedRead?.log?.scope||snapshot.log?.scope||'OWN_ATTENDANCE_ONLY',
+    filters:state.ttLogFilters,otRequests:snapshot.otRequests||[],otContractActive:snapshot.access?.otContractActive===true,
+    gpsEligible,gpsData:gpsEligible?state.ttLogGpsData:null,gpsBusy:state.ttLogGpsBusy,gpsError:state.ttLogGpsError,
+    gpsErrorRecordId:state.ttLogGpsErrorRecordId,expandedRecordIds:state.ttLogExpandedIds,
+    mapEnabled:auth.isSignedIn&&gpsEligible,mapTheme:state.ttGpsFilters.theme==='dark'?'dark':'map',
+    adminEligible:!sharedOjtOverview&&['System Admin','IT Administrator','HR'].includes(role),
+    adminFullAccess:!sharedOjtOverview&&role==='System Admin',
+    adminCanCreate:!sharedOjtOverview&&TT_ATTENDANCE_MANAGER_ROLES.includes(role),
+    adminDirectory:state.ttLogAdminEditor?.directory||snapshot.access?.overviewDirectory||[],
+    adminDepartments:state.ttLogAdminEditor?.departments||snapshot.access?.departmentCatalog?.departments||[],
+    selectedIds:state.ttLogSelectedIds,adminEditor:state.ttLogAdminEditor,adminDeleteConfirm:state.ttLogAdminDeleteConfirm,
+    adminBusy:state.ttLogAdminBusy,adminError:state.ttLogAdminError,adminSuccess:state.ttLogAdminSuccess,
+    error:sharedOjtOverview?state.ttOjtError:state.ttError,success:sharedOjtOverview?state.ttOjtSuccess:state.ttSuccess,
+    ojtSharedReadUnavailable:ojtMode&&snapshot.ojtSharedReadUnavailable,
+    navigation:{teamEligible:state.roleVerified===true&&!sharedOjtOverview,gpsEligible,
      employeesEligible:canViewTimeTrackerEmployees(snapshot.access),leaveEligible:!sharedOjtOverview}
    };
   }
@@ -16208,7 +16246,7 @@ root.addEventListener('change',event=>{
   root.querySelector('#tt-log-date')?.focus();
   return;
  }
- if(event.target.id==='tt-log-period'&&state.ttView==='log'){
+ if(event.target.id==='tt-log-period'&&state.ttView==='log'&&!event.target.closest('[data-tt-react-log]')){
   const range=event.target.closest('.tt-log-filter-panel')?.querySelector('.tt-log-custom-range');
   if(range)range.hidden=event.target.value!=='custom';
  }
@@ -16955,7 +16993,7 @@ root.addEventListener('input',event=>{
  if(event.target.id==='tt-log-search'&&state.view==='board'&&state.ttView==='log'&&
     state.ttAttendance?.status==='VERIFIED_READ'){
   state.ttLogFilters={...state.ttLogFilters,search:String(event.target.value).slice(0,120)};
-  applyTimeTrackerLogSearch(root,state.ttLogFilters.search);
+  if(!event.target.closest('[data-tt-react-log]'))applyTimeTrackerLogSearch(root,state.ttLogFilters.search);
   return;
  }
  if(event.target.id==='tt-report-search'&&
