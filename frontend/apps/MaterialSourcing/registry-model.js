@@ -67,3 +67,15 @@ export function projectMaterialRegistry(detail,filters={},now=new Date(),options
  return {projection,ordinaryOnly,automatic,features,adding,archivedRows,all,records,
   local,imported,unknown,heading,filterOptions,columns};
 }
+
+// Keep native and React sorting identical, including missing values last.
+export function compareMaterialSortValues(key,x,y,ascending,collator){
+ if(!x||!y)return x?-1:y?1:0;
+ const cmp=['quantity','leadWeeks'].includes(key)?Number(x)-Number(y):collator.compare(x,y);
+ return ascending?cmp:-cmp;
+}
+export function sortMaterialRegistryRows(rows,key,ascending){
+ const collator=new Intl.Collator('en',{numeric:true,sensitivity:'base'});
+ const value=({record})=>String(key==='name'?record.name:key==='created'?record.createdAt||'':publicCell(record,key).sort??'');
+ return [...rows].sort((a,b)=>compareMaterialSortValues(key,value(a),value(b),ascending,collator));
+}

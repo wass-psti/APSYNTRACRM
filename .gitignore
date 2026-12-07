@@ -9,3 +9,5 @@ frontend/vendor/*
 /.github-pages-build/
 
 frontend/apps/Intracom/ui/generated/
+
+frontend/apps/MaterialSourcing/ui/generated/

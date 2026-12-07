@@ -4,7 +4,7 @@
  * The Add Material form and Details/Tasks/Activity drawer remain CRM-owned.
  */
 import {COMMERCIAL_FIELDS} from './reconcile.js';
-import {projectMaterialRegistry,nativeColumns,operationalColumns,publicCell,accountName} from './registry-model.js';
+import {projectMaterialRegistry,nativeColumns,operationalColumns,publicCell,accountName,compareMaterialSortValues} from './registry-model.js';
 export {nativeColumns,operationalColumns};
 import {readProtectedSourcingItem} from '../../material-sourcing-application.js';
 import {renderMaterialSourcingAddMaterial} from '../../material-sourcing-add-material.js?v=cp-ms-crm-11a2';
@@ -67,6 +67,7 @@ export function renderNativeMaterialSourcing(detail,filters={},now=new Date(),op
  // The caller supplies the current signed workspace, never a URL or stored actor.
  const model=projectMaterialRegistry(detail,filters,now,options);
  if(!model)return '<section class="panel" role="alert">Material Sourcing board data is unavailable. Refresh the current workspace.</section>';
+ options.onRegistryModel?.(model);
  const {projection,ordinaryOnly,automatic,features,adding,archivedRows,all,records,
   local,imported,unknown,heading,filterOptions,columns}=model;
  options={...options,canCreate:features.canCreateMaterial===true,canArchiveRestore:features.canArchiveRestore===true};
@@ -125,6 +126,11 @@ export function renderNativeMaterialSourcing(detail,filters={},now=new Date(),op
 export function sortNativeMaterials(button){
  const table=button.closest('table.ms-native-table'),key=button.dataset.column;
  if(!table||!nativeColumns.some(([k,,kind])=>k===key&&(kind==='public'||kind==='identity')))return false;
+ // React owns row ordering in its mounted table; legacy tables retain their DOM sort.
+ if(table.hasAttribute?.('data-ms-react-table')){
+  const EventType=table.ownerDocument.defaultView.CustomEvent;
+  return !table.dispatchEvent(new EventType('ms-registry-sort',{detail:{key},cancelable:true}));
+ }
  const head=button.closest('th'),asc=head.getAttribute('aria-sort')!=='ascending';
  for(const th of table.querySelectorAll('th[aria-sort]'))th.removeAttribute('aria-sort');
  head.setAttribute('aria-sort',asc?'ascending':'descending');
@@ -132,9 +138,7 @@ export function sortNativeMaterials(button){
  const val=row=>row.querySelector('[data-ms-col="'+key+'"]')?.dataset.msSort||'';
  rows.sort((a,b)=>{
   const x=val(a),y=val(b);
-  if(!x||!y)return x? -1:y?1:0;
-  const cmp=['quantity','leadWeeks'].includes(key)?Number(x)-Number(y):collator.compare(x,y);
-  return asc?cmp:-cmp;
+  return compareMaterialSortValues(key,x,y,asc,collator);
  });
  const tbody=table.tBodies[0];for(const row of rows)tbody.append(row);
  return true;
