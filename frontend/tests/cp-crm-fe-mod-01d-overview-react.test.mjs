@@ -4,9 +4,7 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { projectTimeTrackerOverview } from "../time-tracker-overview.js";
-import {
-  TimeTrackerOverviewScreen,
-} from "../apps/TimeTracker/ui/components/TimeTrackerOverview.js";
+import { TimeTrackerOverviewScreen } from "../apps/TimeTracker/ui/components/TimeTrackerOverview.js";
 
 const userId = "a1208d7e-8d27-4f77-947a-9c6fcd742ed0";
 const teammateId = "ed2ef1bc-50ea-4eea-8b83-2d6ec8434797";
@@ -228,10 +226,7 @@ test("Overview exposes accessible navigation, controls and landmarks", () => {
   const referenceHtml = render({ referenceShell: true });
 
   for (const html of [commandHtml, referenceHtml]) {
-    assert.match(
-      html,
-      /aria-label="TimeTracker attendance application"/,
-    );
+    assert.match(html, /aria-label="TimeTracker attendance application"/);
     assert.match(html, /aria-label="TimeTracker sections"/);
     assert.match(html, /role="tablist" aria-label="TimeTracker views"/);
   }
