@@ -34,12 +34,12 @@ SELECT set_config('app.test_actor',:'other',false);
 SELECT public.chatroom_test_assert(jsonb_array_length(public.chatroom_list_messages_v1(:'wid',:'cid')->'messages')=2,'delete retains contiguous sequence');
 SELECT public.chatroom_test_assert(public.chatroom_list_messages_v1(:'wid',:'cid')->'messages'->0->>'body'='Message deleted','recipient sees tombstone');
 SELECT set_config('app.test_actor',:'actor',false);
-DO $ BEGIN
+DO $$ BEGIN
   BEGIN
     PERFORM public.chatroom_delete_conversation_v1(current_setting('app.test_workspace')::uuid,current_setting('app.test_conversation')::uuid,1);
     RAISE EXCEPTION 'stale conversation deletion permitted';
   EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
-END $;
+END $$;
 SELECT public.chatroom_test_assert((public.chatroom_delete_conversation_v1(:'wid',:'cid',2)->>'deleted')::boolean,'personal conversation deletion');
 SELECT public.chatroom_test_assert(NOT EXISTS(SELECT 1 FROM jsonb_array_elements(public.chatroom_list_conversations_v1(:'wid')->'conversations') c WHERE c->>'id'=:'cid'),'hidden from personal list');
 SELECT set_config('app.test_actor',:'other',false);
@@ -59,27 +59,27 @@ SELECT public.chatroom_test_assert((SELECT c->'lastMessage'->>'body' FROM jsonb_
 SELECT c->>'id' AS gid FROM jsonb_array_elements(public.chatroom_list_conversations_v1(:'wid')->'conversations') c WHERE c->>'title'='Project group' \gset
 SELECT set_config('app.test_group',:'gid',false);
 SELECT set_config('app.test_actor',:'other',false);
-DO $ BEGIN
+DO $$ BEGIN
   BEGIN
     PERFORM public.chatroom_change_group_member_v1(current_setting('app.test_workspace')::uuid,current_setting('app.test_group')::uuid,'20000000-0000-4000-8000-000000000003',false);
     RAISE EXCEPTION 'Noncreator removed a member';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
-END $;
+END $$;
 SELECT set_config('app.test_actor',:'actor',false);
-DO $ BEGIN
+DO $$ BEGIN
   BEGIN
     PERFORM public.chatroom_change_group_member_v1(current_setting('app.test_workspace')::uuid,current_setting('app.test_group')::uuid,'20000000-0000-4000-8000-000000000004',true);
     RAISE EXCEPTION 'Disabled member added';
   EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
-END $;
+END $$;
 SELECT public.chatroom_test_assert((public.chatroom_change_group_member_v1(:'wid',:'gid',:'third',false)->>'changed')::boolean,'remove member');
 SELECT public.chatroom_test_assert((public.chatroom_list_messages_v1(:'wid',:'gid')->'messages'->0->>'recipientCount')::int=2,'old recipient count unchanged');
-DO $ BEGIN
+DO $$ BEGIN
   BEGIN
     PERFORM public.chatroom_change_group_member_v1(current_setting('app.test_workspace')::uuid,current_setting('app.test_group')::uuid,'20000000-0000-4000-8000-000000000002',false);
     RAISE EXCEPTION 'Group reduced below two members';
   EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
-END $;
+END $$;
 SELECT set_config('app.test_actor',:'third',false);
 SELECT public.chatroom_test_assert(NOT EXISTS(SELECT 1 FROM jsonb_array_elements(public.chatroom_list_conversations_v1(:'wid')->'conversations') c WHERE c->>'id'=:'gid'),'removed group disappears');
 DO $$ BEGIN
