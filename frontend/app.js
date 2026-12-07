@@ -16091,7 +16091,7 @@ root.addEventListener('change',event=>{
  if(['tt-overview-location','tt-overview-department','tt-overview-status','tt-overview-sort'].includes(event.target.id)&&
     state.view==='board'&&state.ttView==='overview'){
   const key=event.target.id.slice('tt-overview-'.length);
-  const {overview}=state.ttAttendance||{};
+  const {overview}=timeTrackerDisplaySnapshot()||{};
   const value=event.target.value;
   if(overview&&(
     key==='location'&&(value==='all'||overview.locations.some(x=>x.location===value))||
