@@ -195,6 +195,39 @@ function gpsFields(record,kind,{bulk=false,reference=false}={}){
     '</div>'+(reference?'':'<p>Changed coordinates are stored as administrative corrections, not browser-captured GPS.</p>')+'</fieldset>';
 }
 
+export function timeTrackerAdminEditorModel({editor,directory=[],departments=[]}={}){
+  if(!editor)return null;
+  const bulk=editor.mode==='bulk';
+  const record=bulk?null:editor.records?.[0]||null;
+  const currentEmployee=employeeId(record);
+  const departmentNames=normalizeTimeTrackerAdminDepartments(
+    Array.isArray(editor.departments)?editor.departments:departments
+  );
+  const currentDepartment=String(record?.clockIn?.department??'').trim();
+  const departmentItems=departmentNames.map(value=>({value,label:value}));
+  if(!bulk&&currentDepartment&&!departmentNames.includes(currentDepartment))
+    departmentItems.push({value:currentDepartment,label:currentDepartment+' (current record)'});
+  const departmentCatalogUnavailable=departmentNames.length===0;
+  const employeeItems=[...directory.map(member=>({
+    value:member.id,label:member.displayName||member.display_name||'Workforce member'
+  }))];
+  if(record&&currentEmployee&&!employeeItems.some(item=>item.value===currentEmployee))
+    employeeItems.push({value:currentEmployee,label:record.ownerName||record.name||'Current employee'});
+  const locationItems=TT_LOCATIONS.map(value=>({value,label:value}));
+  const status=hasClockOut(record)?'Completed':'Active';
+  const durationMode=Number.isSafeInteger(record?.creditedMsOverride)?'manual':'auto';
+  const durationMs=Number.isSafeInteger(record?.creditedMsOverride)?record.creditedMsOverride:
+    record?.clockOut?.timestamp?creditedAttendanceMs(record.clockIn?.timestamp,record.clockOut.timestamp):null;
+  const hours=durationMs===null?'':formatTimeTrackerDurationMs(durationMs);
+  const reasonLabel=bulk?'Reason for bulk correction':'Reason for correction';
+  const recordName=record?.ownerName||record?.name||'Selected employee';
+  const recordMeta=[record?.department||'Unassigned department',record?.clockIn?.location||'Unspecified location',
+    record?.clockIn?.timestamp?timeTrackerAdminDateTimeLocal(record.clockIn.timestamp).replace('T',' '):'Time unavailable']
+    .join(' · ');
+
+  return {bulk,record,currentEmployee,departmentNames,currentDepartment,departmentItems,departmentCatalogUnavailable,employeeItems,locationItems,status,durationMode,hours,reasonLabel,recordName,recordMeta};
+}
+
 export function renderTimeTrackerAdminEditor({editor,directory=[],departments=[],busy=false,error='',timeOnly=false}={}){
   const allowLocation=Array.isArray(editor?.correctionFields)&&editor.correctionFields.includes('location');
   if(!editor)return '';
@@ -229,32 +262,8 @@ export function renderTimeTrackerAdminEditor({editor,directory=[],departments=[]
        '<button type="submit" class="primary"'+(busy?' disabled':'')+'>Save time correction</button>'+
       '</div></footer></form></div>';
   }
-  const currentEmployee=employeeId(record);
-  const departmentNames=normalizeTimeTrackerAdminDepartments(
-    Array.isArray(editor.departments)?editor.departments:departments
-  );
-  const currentDepartment=String(record?.clockIn?.department??'').trim();
-  const departmentItems=departmentNames.map(value=>({value,label:value}));
-  if(!bulk&&currentDepartment&&!departmentNames.includes(currentDepartment))
-    departmentItems.push({value:currentDepartment,label:currentDepartment+' (current record)'});
-  const departmentCatalogUnavailable=departmentNames.length===0;
-  const employeeItems=[...directory.map(member=>({
-    value:member.id,label:member.displayName||member.display_name||'Workforce member'
-  }))];
-  if(record&&currentEmployee&&!employeeItems.some(item=>item.value===currentEmployee))
-    employeeItems.push({value:currentEmployee,label:record.ownerName||record.name||'Current employee'});
+  const {currentEmployee,currentDepartment,departmentItems,departmentCatalogUnavailable,employeeItems,locationItems,status,durationMode,hours,reasonLabel,recordName,recordMeta}=timeTrackerAdminEditorModel({editor,directory,departments});
   const employeeOptions=employeeItems.map(item=>option(item.value,item.label,bulk?'':currentEmployee)).join('');
-  const locationItems=TT_LOCATIONS.map(value=>({value,label:value}));
-  const status=hasClockOut(record)?'Completed':'Active';
-  const durationMode=Number.isSafeInteger(record?.creditedMsOverride)?'manual':'auto';
-  const durationMs=Number.isSafeInteger(record?.creditedMsOverride)?record.creditedMsOverride:
-    record?.clockOut?.timestamp?creditedAttendanceMs(record.clockIn?.timestamp,record.clockOut.timestamp):null;
-  const hours=durationMs===null?'':formatTimeTrackerDurationMs(durationMs);
-  const reasonLabel=bulk?'Reason for bulk correction':'Reason for correction';
-  const recordName=record?.ownerName||record?.name||'Selected employee';
-  const recordMeta=[record?.department||'Unassigned department',record?.clockIn?.location||'Unspecified location',
-    record?.clockIn?.timestamp?timeTrackerAdminDateTimeLocal(record.clockIn.timestamp).replace('T',' '):'Time unavailable']
-    .join(' · ');
 
   if(!bulk){
     const timestamp=record?.clockIn?.timestamp;
