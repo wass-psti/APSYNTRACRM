@@ -9,7 +9,9 @@ Migrate the TimeTracker Overview screen to actual React components while preserv
 - Added a structured Overview screen model to the existing React host contract.
 - The model is derived from the already-loaded `timeTrackerDisplaySnapshot()`; it introduces no additional RPC calls or data source.
 - Added `TimeTrackerOverviewScreen` and focused components for the command Overview and reference Overview.
-- Preserved the existing navigation, refresh, CSV export, search, filter, sort, PHT clock, Pixi backdrop, and avatar hydration contracts.
+- Preserved the existing navigation, refresh, CSV export, filter, sort, PHT clock, Pixi backdrop, and avatar hydration contracts.
+- Search and filter controls are React-controlled in both command and reference shells; command employee whereabouts follows the active filters.
+- Standalone TimeTracker search is no longer gated by the board-only route condition; native fallback search remains supported.
 - Preserved the native HTML renderer as a fallback when the React host is unavailable and for TimeTracker screens not yet migrated.
 - Updated the host to propagate structured screen props on both initial mount and in-place updates.
 - Added React-rendered markup tests and a Chromium acceptance script for desktop, tablet portrait, tablet landscape, and mobile.
