@@ -20784,6 +20784,11 @@ svg.oi-icon {
 #app#app .aps-app-reference :is(.oi-app, .oi-drawer) :is(button, a, input, select, textarea):focus-visible { outline: 2px solid var(--ref-accent); outline-offset: 2px; }
 #app#app .aps-app-reference .oi-drawer { background: var(--ref-surface); color: var(--ref-ink); border-color: var(--ref-line); }
 
+
+
+/* React island wrapper does not alter the existing Order Intake layout. */
+.oi-app [data-oi-react-host] { display: contents; }
+
 /* frontend/tradelink-reference-ui.css */
 /* CP-TL-03D — Reference-led TradeLink surface, scoped to its portal only.
    Visual authority: user's 2026-11-06 source screenshots (six document modules).
