@@ -1068,3 +1068,43 @@ html[data-aps-monday-theme="dark"] .chatroom-avatar {
     font-size: 0.62rem;
   }
 }
+
+/* Management controls stay inside the existing message and details surfaces. */
+.chatroom-message-text.is-deleted {
+  font-style: italic;
+  opacity: 0.85;
+}
+.chatroom-message-management {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+.chatroom-message-management button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.72rem;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 4px;
+  min-height: 28px;
+}
+.chatroom-remove-participant {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+.chatroom-delete-conversation {
+  margin-top: 12px;
+}
+.chatroom-management-dialog textarea {
+  resize: vertical;
+}
+.chatroom-management-description {
+  margin: 0;
+  color: var(--chatroom-ink);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}

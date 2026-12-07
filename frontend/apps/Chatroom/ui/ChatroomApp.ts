@@ -19,7 +19,11 @@ import {
 import {
   createChatroomGroup,
   loadChatroomConversations,
-  loadChatroomMessages,
+  loadChatroomMessageWindow,
+  editChatroomMessage,
+  deleteChatroomMessage,
+  deleteChatroomConversation,
+  changeChatroomGroupMember,
   markChatroomDelivered,
   markChatroomRead,
   openChatroomDirect,
@@ -28,6 +32,10 @@ import {
   type ChatroomMessage,
   type ChatroomRealtimePort,
 } from "./messaging-service.ts";
+import {
+  ManagementDialog,
+  type ManagementAction,
+} from "./management-dialog.ts";
 
 // @ts-ignore The shared JavaScript Lucide registry has no declaration file.
 import { lucideNodes } from "../../../lucide-icons.js";
@@ -358,10 +366,14 @@ function MessageBubble({
   message,
   outgoing,
   group,
+  onEdit,
+  onDelete,
 }: {
   message: ChatroomMessage;
   outgoing: boolean;
   group: boolean;
+  onEdit?: () => void;
+  onDelete?: () => void;
 }) {
   return h(
     "article",
@@ -379,12 +391,40 @@ function MessageBubble({
             message.senderName,
           )
         : null,
-      h("p", { className: "chatroom-message-text" }, message.body),
+      h(
+        "p",
+        {
+          className:
+            "chatroom-message-text" + (message.deletedAt ? " is-deleted" : ""),
+        },
+        message.body,
+      ),
       h(
         "span",
         { className: "chatroom-message-time" },
         formatMessageTime(message.createdAt),
+        message.editedAt && !message.deletedAt ? " · Edited" : "",
       ),
+      onEdit && onDelete && !message.deletedAt
+        ? h(
+            "div",
+            { className: "chatroom-message-management" },
+            h(
+              "button",
+              { type: "button", onClick: onEdit, "aria-label": "Edit message" },
+              "Edit",
+            ),
+            h(
+              "button",
+              {
+                type: "button",
+                onClick: onDelete,
+                "aria-label": "Delete message",
+              },
+              "Delete",
+            ),
+          )
+        : null,
     ),
     outgoing
       ? h(
@@ -460,6 +500,13 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const [groupParticipantIds, setGroupParticipantIds] = useState<string[]>([]);
   const [groupError, setGroupError] = useState("");
   const [creatingGroup, setCreatingGroup] = useState(false);
+  const [managementAction, setManagementAction] =
+    useState<ManagementAction | null>(null);
+  const [managementError, setManagementError] = useState("");
+  const [managementBusy, setManagementBusy] = useState(false);
+  const managementInFlight = useRef(false);
+  const messageWindowSize = useRef(50);
+  const oldestLoadedSequence = useRef<number | null>(null);
 
   const conversationsLoadedRef = useRef(false);
   const directoryLoadedRef = useRef(false);
@@ -473,7 +520,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const messageListRef = useRef<HTMLDivElement | null>(null);
   const shouldScrollToBottomRef = useRef(true);
 
-  function changeThread(id: string | null) {
+  const changeThread = useCallback((id: string | null) => {
     if (selectedConversationRef.current !== id) {
       threadGeneration.current += 1;
       selectedConversationRef.current = id;
@@ -489,9 +536,15 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
       setSendError("");
       setSending(false);
       setShowDetails(false);
+      setManagementAction(null);
+      setManagementError("");
+      setManagementBusy(false);
+      managementInFlight.current = false;
+      messageWindowSize.current = 50;
+      oldestLoadedSequence.current = null;
     }
     setSelectedConversationId(id);
-  }
+  }, []);
 
   function navigateSection(nextSection: ChatSection) {
     changeThread(null);
@@ -545,6 +598,13 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         const result = await loadChatroomConversations(api, workspaceId);
         if (request !== conversationRead.current) return;
         setConversations(result);
+        if (
+          selectedConversationRef.current &&
+          !result.some((row) => row.id === selectedConversationRef.current)
+        ) {
+          changeThread(null);
+          setMobilePanel("list");
+        }
         setConversationStatus("ready");
         setConversationError("");
         conversationsLoadedRef.current = true;
@@ -558,7 +618,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         }
       }
     },
-    [api, workspaceId],
+    [api, workspaceId, changeThread],
   );
 
   useEffect(() => {
@@ -664,22 +724,20 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
       shouldScrollToBottomRef.current = true;
     }
 
-    loadChatroomMessages(api, workspaceId, selectedConversationId, null, 50)
+    loadChatroomMessageWindow(
+      api,
+      workspaceId,
+      selectedConversationId,
+      messageWindowSize.current,
+      oldestLoadedSequence.current,
+    )
       .then(async (page) => {
         if (!isCurrent()) return;
-        setMessages((current) => {
-          const previous = current[current.length - 1];
-          const newestPageStart = page.messages[0];
-          if (
-            firstLoad ||
-            (previous &&
-              newestPageStart &&
-              previous.sequence + 1 < newestPageStart.sequence)
-          )
-            return page.messages;
-          return mergeMessages(current, page.messages);
-        });
-        if (firstLoad) setHasMoreMessages(page.hasMore);
+        oldestLoadedSequence.current = page.messages[0]?.sequence ?? null;
+        messageWindowSize.current = Math.max(50, page.messages.length);
+        setMessages(page.messages);
+        setHasMoreMessages(page.hasMore);
+        setLoadingOlder(false);
         setMessagesStatus("ready");
         setMessagesError("");
 
@@ -710,6 +768,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           errorMessage(error, "Unable to load conversation messages."),
         );
         setMessagesStatus(firstLoad ? "error" : "ready");
+        setLoadingOlder(false);
       });
 
     return () => {
@@ -928,39 +987,114 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     }
   }
 
-  async function loadOlderMessages() {
+  function loadOlderMessages() {
     if (
       !api ||
       !workspaceId ||
       !selectedConversationId ||
-      (!hasMoreMessages && (messages[0]?.sequence ?? 1) <= 1) ||
+      !hasMoreMessages ||
       loadingOlder ||
       messages.length === 0
-    ) {
+    )
       return;
-    }
-
-    const generation = threadGeneration.current;
     setLoadingOlder(true);
-    const beforeSequence = messages[0].sequence;
+    shouldScrollToBottomRef.current = false;
+    messageWindowSize.current =
+      Math.max(messageWindowSize.current, messages.length) + 50;
+    setMessageReload((current) => current + 1);
+  }
 
+  function openManagement(action: ManagementAction) {
+    if (
+      managementInFlight.current ||
+      selectedConversationRef.current !== action.conversationId
+    )
+      return;
+    setManagementError("");
+    setManagementAction(action);
+  }
+
+  async function executeManagement(action: ManagementAction, value: string) {
+    if (
+      !api ||
+      !workspaceId ||
+      managementInFlight.current ||
+      selectedConversationRef.current !== action.conversationId
+    )
+      return;
+    const generation = threadGeneration.current;
+    const conversationId = action.conversationId;
+    managementInFlight.current = true;
+    setManagementBusy(true);
+    setManagementError("");
     try {
-      const page = await loadChatroomMessages(
-        api,
-        workspaceId,
-        selectedConversationId,
-        beforeSequence,
-        50,
-      );
-      if (generation !== threadGeneration.current) return;
-      shouldScrollToBottomRef.current = false;
-      setMessages((current) => mergeMessages(page.messages, current));
-      setHasMoreMessages(page.hasMore);
+      if (action.kind === "edit-message" || action.kind === "delete-message") {
+        const revision = action.message.revision;
+        if (revision === null)
+          throw new Error("Message management is unavailable.");
+        const updated =
+          action.kind === "edit-message"
+            ? await editChatroomMessage(
+                api,
+                workspaceId,
+                conversationId,
+                action.message.id,
+                revision,
+                value,
+              )
+            : await deleteChatroomMessage(
+                api,
+                workspaceId,
+                conversationId,
+                action.message.id,
+                revision,
+              );
+        if (generation === threadGeneration.current) {
+          setMessages((current) => mergeMessages(current, [updated]));
+          setMessageReload((current) => current + 1);
+        }
+      } else if (action.kind === "delete-conversation") {
+        await deleteChatroomConversation(
+          api,
+          workspaceId,
+          conversationId,
+          action.lastSequence,
+        );
+        if (generation === threadGeneration.current) {
+          changeThread(null);
+          setMobilePanel("list");
+        }
+      } else if (
+        action.kind === "add-member" ||
+        action.kind === "remove-member"
+      ) {
+        const participantId =
+          action.kind === "add-member" ? value : action.participant.id;
+        await changeChatroomGroupMember(
+          api,
+          workspaceId,
+          conversationId,
+          participantId,
+          action.kind === "add-member",
+        );
+        if (generation === threadGeneration.current)
+          setMessageReload((current) => current + 1);
+      }
+      await refreshConversations();
+      if (generation === threadGeneration.current) setManagementAction(null);
     } catch (error) {
-      if (generation === threadGeneration.current)
-        setMessagesError(errorMessage(error, "Unable to load older messages."));
+      if (generation === threadGeneration.current) {
+        setManagementError(
+          errorMessage(error, "Change was not confirmed. Refresh and retry."),
+        );
+        setMessageReload((current) => current + 1);
+        void refreshConversations();
+      }
     } finally {
-      if (generation === threadGeneration.current) setLoadingOlder(false);
+      if (generation === threadGeneration.current) {
+        managementInFlight.current = false;
+        setManagementBusy(false);
+      }
     }
   }
 
@@ -1213,7 +1347,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                 "aria-live": "polite",
                 "aria-relevant": "additions text",
               },
-              hasMoreMessages || (messages[0]?.sequence ?? 1) > 1
+              hasMoreMessages
                 ? h(
                     "button",
                     {
@@ -1265,6 +1399,30 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   message,
                   outgoing: message.senderId === userId,
                   group: selectedConversation.kind === "group",
+                  onEdit:
+                    selectedConversation.managementVersion &&
+                    message.senderId === userId &&
+                    message.revision !== null &&
+                    !message.deletedAt
+                      ? () =>
+                          openManagement({
+                            kind: "edit-message",
+                            conversationId: selectedConversation.id,
+                            message,
+                          })
+                      : undefined,
+                  onDelete:
+                    selectedConversation.managementVersion &&
+                    message.senderId === userId &&
+                    message.revision !== null &&
+                    !message.deletedAt
+                      ? () =>
+                          openManagement({
+                            kind: "delete-message",
+                            conversationId: selectedConversation.id,
+                            message,
+                          })
+                      : undefined,
                 }),
               ),
             ),
@@ -1532,9 +1690,62 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                     participant.name,
                     participant.id === userId ? h("small", null, "You") : null,
                   ),
+                  selectedConversation.canManageMembers &&
+                    participant.id !== userId
+                    ? h(
+                        "button",
+                        {
+                          type: "button",
+                          className:
+                            "chatroom-secondary-button chatroom-remove-participant",
+                          disabled:
+                            selectedConversation.participants.length <= 2,
+                          "aria-label": `Remove ${participant.name}`,
+                          onClick: () =>
+                            openManagement({
+                              kind: "remove-member",
+                              conversationId: selectedConversation.id,
+                              participant,
+                            }),
+                        },
+                        "Remove",
+                      )
+                    : null,
                 ),
               ),
             ),
+            selectedConversation.canManageMembers
+              ? h(
+                  "button",
+                  {
+                    type: "button",
+                    className: "chatroom-secondary-button",
+                    onClick: () =>
+                      openManagement({
+                        kind: "add-member",
+                        conversationId: selectedConversation.id,
+                      }),
+                  },
+                  "Add participants",
+                )
+              : null,
+            selectedConversation.managementVersion
+              ? h(
+                  "button",
+                  {
+                    type: "button",
+                    className:
+                      "chatroom-secondary-button chatroom-delete-conversation",
+                    onClick: () =>
+                      openManagement({
+                        kind: "delete-conversation",
+                        conversationId: selectedConversation.id,
+                        lastSequence: selectedConversation.lastSequence,
+                      }),
+                  },
+                  "Delete conversation for me",
+                )
+              : null,
           ),
         )
       : null,
@@ -1559,6 +1770,23 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         ),
       ),
     ),
+    managementAction && selectedConversation
+      ? h(ManagementDialog, {
+          action: managementAction,
+          availableContacts: contacts.filter(
+            (contact) =>
+              !selectedConversation.participants.some(
+                (member) => member.id === contact.id,
+              ),
+          ),
+          busy: managementBusy,
+          error: managementError,
+          onCancel: () => {
+            if (!managementInFlight.current) setManagementAction(null);
+          },
+          onConfirm: (value) => void executeManagement(managementAction, value),
+        })
+      : null,
     groupDialogOpen
       ? h(
           "div",

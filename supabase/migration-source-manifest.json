@@ -2912,6 +2912,13 @@
       "file": "20261207140000_cp_tt_visibility_01_workspace_wide.sql",
       "bytes": 8920,
       "sha256": "57aed01e8d5e063dd56b2527e375204f9338a4a3e453d4d6299b26371dd8b5c9"
+    },
+    {
+      "version": "20261207150000",
+      "name": "cp_chatroom_01c_management",
+      "file": "20261207150000_cp_chatroom_01c_management.sql",
+      "bytes": 21242,
+      "sha256": "44ce4474d2f3a0eb58e28fabd60ef1a1cd50dc8fe04584cd5aff31b69be25c9f"
     }
   ],
   "applied_only": [

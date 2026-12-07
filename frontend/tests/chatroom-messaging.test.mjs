@@ -4,6 +4,12 @@ import {
   loadChatroomMessages,
   sendChatroomMessage,
   markChatroomRead,
+  loadChatroomMessageWindow,
+  loadChatroomConversations,
+  editChatroomMessage,
+  deleteChatroomMessage,
+  deleteChatroomConversation,
+  changeChatroomGroupMember,
 } from "../apps/Chatroom/ui/messaging-service.ts";
 
 const workspace = "00000000-0000-4000-8000-000000000001";
@@ -114,4 +120,142 @@ test("read receipt is authoritative and monotonic", async () => {
     markChatroomRead(api, workspace, conversation, 3),
     /Invalid Chatroom receipt/,
   );
+});
+
+test("management responses preserve scope, tombstones and expected revisions", async () => {
+  const calls = [];
+  const edited = {
+    ...message,
+    revision: 1,
+    editedAt: message.createdAt,
+    body: "Changed",
+  };
+  const deleted = {
+    ...edited,
+    revision: 2,
+    deletedAt: message.createdAt,
+    body: "Do not display",
+  };
+  const api = {
+    rpc: async (name, args) => {
+      calls.push({ name, args });
+      return {
+        workspaceId: workspace,
+        conversationId: conversation,
+        message: name.includes("delete_message") ? deleted : edited,
+        deleted: true,
+        participantId: actor,
+        changed: true,
+      };
+    },
+  };
+  assert.equal(
+    (await editChatroomMessage(api, workspace, conversation, key, 0, "Changed"))
+      .body,
+    "Changed",
+  );
+  assert.equal(calls[0].args.p_expected_revision, 0);
+  assert.equal(
+    (await deleteChatroomMessage(api, workspace, conversation, key, 1)).body,
+    "Message deleted",
+  );
+  await deleteChatroomConversation(api, workspace, conversation, 8);
+  assert.equal(calls[2].args.p_expected_sequence, 8);
+  assert.equal(
+    await changeChatroomGroupMember(api, workspace, conversation, actor, true),
+    true,
+  );
+  assert.equal(calls[3].args.p_add, true);
+  await assert.rejects(
+    editChatroomMessage(
+      {
+        rpc: async () => ({
+          workspaceId: workspace,
+          conversationId: actor,
+          message: edited,
+        }),
+      },
+      workspace,
+      conversation,
+      key,
+      0,
+      "Changed",
+    ),
+    /thread mismatch/,
+  );
+});
+test("new group may retain two participants; old backend remains compatible", async () => {
+  const participants = [actor, key].map((id) => ({
+    id,
+    name: "Member",
+    lastReadSequence: 0,
+    lastDeliveredSequence: 0,
+  }));
+  const group = {
+    id: conversation,
+    kind: "group",
+    title: "Group",
+    displayName: "Group",
+    participants,
+    lastMessage: null,
+    lastMessageAt: null,
+    createdAt: message.createdAt,
+    unreadCount: 0,
+    managementVersion: 1,
+    canManageMembers: true,
+    lastSequence: 8,
+  };
+  const api = {
+    rpc: async () => ({ workspaceId: workspace, conversations: [group] }),
+  };
+  assert.equal(
+    (await loadChatroomConversations(api, workspace))[0].canManageMembers,
+    true,
+  );
+  await assert.rejects(
+    loadChatroomConversations(
+      {
+        rpc: async () => ({
+          workspaceId: workspace,
+          conversations: [{ ...group, managementVersion: undefined }],
+        }),
+      },
+      workspace,
+    ),
+    /participants/,
+  );
+});
+test("refresh includes already loaded older pages and honors an authoritative history floor", async () => {
+  const rows = Array.from({ length: 61 }, (_, index) => ({
+    ...message,
+    id: `40000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+    sequence: index + 1,
+    revision: 0,
+  }));
+  const api = {
+    rpc: async (_name, args) => {
+      const eligible = rows.filter(
+        (row) =>
+          row.sequence > 5 &&
+          (args.p_before_sequence == null ||
+            row.sequence < args.p_before_sequence),
+      );
+      return {
+        workspaceId: workspace,
+        conversationId: conversation,
+        messages: eligible.slice(-50),
+        hasMore: eligible.length > 50,
+      };
+    },
+  };
+  const page = await loadChatroomMessageWindow(
+    api,
+    workspace,
+    conversation,
+    50,
+    6,
+  );
+  assert.equal(page.messages.length, 56);
+  assert.equal(page.messages[0].sequence, 6);
+  assert.equal(page.hasMore, false);
 });
