@@ -1,0 +1,54 @@
+name: CP Chatroom Source Format Export
+
+on:
+  push:
+    branches:
+      - feat/cp-chatroom-01a-native-shell
+    paths:
+      - ".github/workflows/cp-chatroom-format.yml"
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.23.4"
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts
+      - name: Format maintained Chatroom source files
+        run: |
+          npx prettier --write \
+            frontend/apps/Chatroom/ui/ChatroomApp.ts \
+            frontend/apps/Chatroom/ui/directory-service.ts \
+            frontend/apps/Chatroom/ui/mount.ts \
+            frontend/apps/Chatroom/ui/styles.css \
+            frontend/chatroom-host.js \
+            frontend/chatroom-route.js \
+            frontend/tests/chatroom-foundation.test.mjs \
+            scripts/build-chatroom-react-host.mjs \
+            scripts/cp02-workspace-application-routing-browser.mjs \
+            docs/CP-CHATROOM-01A.md
+      - name: Export formatted source for the repository update
+        shell: bash
+        run: |
+          set -euo pipefail
+          files=(
+            frontend/apps/Chatroom/ui/ChatroomApp.ts
+            frontend/apps/Chatroom/ui/directory-service.ts
+            frontend/apps/Chatroom/ui/mount.ts
+            frontend/apps/Chatroom/ui/styles.css
+            frontend/chatroom-host.js
+            frontend/chatroom-route.js
+            frontend/tests/chatroom-foundation.test.mjs
+            scripts/build-chatroom-react-host.mjs
+            scripts/cp02-workspace-application-routing-browser.mjs
+            docs/CP-CHATROOM-01A.md
+          )
+          for file in "${files[@]}"; do
+            printf 'CHATROOM_FORMAT_BEGIN:%s\n' "$file"
+            base64 -w0 "$file"
+            printf '\nCHATROOM_FORMAT_END:%s\n' "$file"
+          done
