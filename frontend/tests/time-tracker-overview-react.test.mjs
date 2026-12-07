@@ -248,5 +248,3 @@ test("React Overview component source does not render HTML strings", () => {
   assert.match(overviewSearchHandler, /state.ttView==='overview'/);
   assert.doesNotMatch(overviewSearchHandler, /state.view==='board'/);
 });
-
-[executed on device: Alexs-MacBook-Air.local (73a206ff-f2d3-43cc-81f6-bdab034a89b2)]
