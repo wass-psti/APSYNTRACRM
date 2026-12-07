@@ -10,3 +10,12 @@ One structured projection shared by existing native markup and future React view
 
 ## Remaining
 M4–M6 route-local shared host, dashboard and table React presentation; keep operational controls and native fallback. M7 preserve existing filters, selection, paging and delegated native workflow board drag handlers. M8 commercial parity, M9 editor/confirmation/PDF interoperability, M10 browser/a11y/performance with 909 fixtures, M11 exact CI/merge/Worker delivery, M12 signed acceptance. No production certification until the applicable gates pass.
+
+## M4–M6 — React host and presentation
+A route-local, lazy React bundle uses the certified shared CRM runtime provider and React host adapter. React owns the dashboard and visible paginated registry table. Existing filters, navigation, bulk toolbar, page controls, workflow lanes/drag-and-drop, detail drawer, editors, confirmation modal and PDF remain controller-owned. The native renderer and React view consume the same structured projection and shared analytics/pipeline calculations. Partial reads remain native. A delayed bundle cannot replace an interacted-with fallback. Route, scope, snapshot or session changes prevent stale mounting. The Worker asset packager builds and includes the generated self-contained host bundle.
+
+## M7–M10 — parity and acceptance
+Existing delegated controls remain in place. React table rows preserve native data-action/data-oi-action selectors, record IDs, selection checkboxes, detail links and row menu structure. Native search, filters, sorting, pagination, CSV, workflow drag-and-drop, historical editor, confirmation and PDF are not reimplemented. The 909-record browser fixture checks 19 pages at 50 rows, 25-row search/archive pages, identity uniqueness, dashboard totals, eight currency buckets, missing-value behavior, responsive layout and controller modal interoperability.
+
+## M11–M12 — delivery gates
+The Order Intake pull-request workflow builds the React bundle and runs host, projection, domain, browser and disposable PostgreSQL tests. Production delivery remains gated on required checks, public-main merge, Worker asset fingerprints and actual authenticated production acceptance. No schema migration, new dependency, authorization change or financial-engine change is included.
