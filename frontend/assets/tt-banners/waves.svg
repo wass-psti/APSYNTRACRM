@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 140" preserveAspectRatio="none">
+<!-- TimeTracker page banner waves (left and right). Replaceable artwork; keep the centre clear for the title. -->
+<g fill="none" stroke="#5b45d6" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke">
+<path stroke-width="2" stroke-opacity=".55" vector-effect="non-scaling-stroke" d="M0 62C26 56 58 66 92 82C122 70 162 62 196 72C226 84 244 92 262 84C282 68 302 64 324 72C352 84 384 88 430 92"/>
+<path stroke-width="1.5" stroke-opacity=".3" vector-effect="non-scaling-stroke" d="M0 98C40 90 78 104 118 112C160 102 204 98 244 110C276 120 304 118 336 112"/>
+<path stroke-width="2" stroke-opacity=".55" vector-effect="non-scaling-stroke" d="M612 136C640 112 676 98 718 94C724 104 727 116 725 130"/>
+<path stroke-width="1.6" stroke-opacity=".4" vector-effect="non-scaling-stroke" d="M640 134C656 122 672 114 690 108M668 136C680 126 694 118 708 114M732 122C756 118 776 114 790 108"/>
+<path stroke-width="2" stroke-opacity=".55" vector-effect="non-scaling-stroke" d="M880 108C912 100 944 92 968 76L974 86C982 78 990 72 1000 66"/>
+<path stroke-width="1.6" stroke-opacity=".4" vector-effect="non-scaling-stroke" d="M918 134C938 120 956 108 972 98M944 138C960 126 976 114 990 104"/>
+</g></svg>

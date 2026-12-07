@@ -931,6 +931,7 @@
 .tt-lrm-table {
   width: 100%;
   overflow-x: auto;
+  contain: paint;
 }
 .tt-lrm-table table {
   width: 100%;
@@ -1081,6 +1082,100 @@
   gap: 6px;
   margin: 10px 0 0;
   padding-left: 18px;
+}
+.tt-lrm-table .tt-lrm-type,
+.tt-lrm-nowrap {
+  white-space: nowrap;
+}
+/* Filing time under the employee's name (Requests and dashboard). */
+.tt-lrm-person-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.tt-lrm-filed {
+  color: var(--lrm-muted);
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+/* Leave request details: summary facts first, history folded away. */
+.tt-lrm-detail {
+  gap: 16px;
+}
+.tt-lrm-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.tt-lrm-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--lrm-line);
+  border-radius: 12px;
+  background: var(--lrm-line);
+}
+.tt-lrm-detail-grid > div {
+  padding: 12px 14px;
+  background: var(--lrm-card, #fff);
+}
+.tt-lrm-detail-grid dt {
+  margin-bottom: 4px;
+  color: var(--lrm-muted);
+  font-size: 12px;
+}
+.tt-lrm-detail-grid dd {
+  margin: 0;
+  font-weight: 600;
+  font-size: 14px;
+}
+.tt-lrm-detail-grid dd small {
+  color: var(--lrm-muted);
+  font-weight: 400;
+}
+.tt-lrm-detail-pay {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--lrm-soft);
+  color: #3f2ea8;
+  font-size: 13px;
+  font-weight: 600;
+}
+.tt-lrm-detail-block h4 {
+  margin: 0 0 6px;
+  color: var(--lrm-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.tt-lrm-detail-block p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.tt-lrm-detail-activity summary {
+  cursor: pointer;
+  color: var(--lrm-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.tt-lrm-detail-activity ol {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+@media (max-width: 480px) {
+  .tt-lrm-detail-grid {
+    grid-template-columns: 1fr;
+  }
 }
 /* Decision dialogs: approval specification and final rejection notice. */
 .tt-lrm-decision-summary {

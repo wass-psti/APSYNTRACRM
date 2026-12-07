@@ -113,3 +113,17 @@ test('first-name greeting trims whitespace and handles missing names without exp
  assert.match(render('  Lucky   Ampalayohan  '),/Good morning,<\/span> Lucky!<\/h2>/);
  assert.match(render(''),/Good morning,<\/span> there!<\/h2>/);
 });
+
+test('every TimeTracker page opens with one banner: centered title, one description and decorative art',()=>{
+ const result={status:'VERIFIED_READ',access:{moduleRole:'System Admin',attendanceWritesAccepted:false},records:[],active:null,otRequests:[]};
+ for(const view of ['overview','employees','log','ot','leave','reports','calendar','hours','monitor','gps']){
+  const html=renderTimeTrackerNative({view,result,referenceShell:true,gpsEligible:true,now:new Date('2026-11-24T01:15:00Z')});
+  assert.equal((html.match(/class="tt-page-banner"/g)||[]).length,1,view);
+  assert.match(html,new RegExp('data-tt-banner="'+view+'"'));
+  assert.match(html,/<p class="tt-page-subtitle">[^<]+<\/p><\/header>/,view);
+  assert.match(html,new RegExp('src="\\./frontend/assets/tt-banners/'+view+'\\.svg" alt="" aria-hidden="true" width="120" height="100" decoding="async"'),view);
+  assert.match(html,/tt-banners\/waves\.svg/);
+ }
+ const clock=renderTimeTrackerNative({result,referenceShell:true,displayName:'Lucky',now:new Date('2026-11-24T01:15:00Z')});
+ assert.match(clock,/<header class="tt-page-banner tt-clock-banner" data-tt-banner="clock">.*tt-banners\/clock\.svg.*<h2 class="tt-reference-welcome"><span data-tt-welcome-greeting>Good morning,<\/span> Lucky!<\/h2>/);
+});
