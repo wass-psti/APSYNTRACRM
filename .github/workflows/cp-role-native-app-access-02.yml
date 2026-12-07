@@ -67,5 +67,11 @@ jobs:
           npm run build
       - name: Verify formatting
         run: |
-          npm run format:check
+          if ! npm run format:check; then
+            # Print the exact formatter diff for inherited Chatroom sources.
+            # Keep the original failed gate; never accept rewritten CI files.
+            npx --no-install prettier --write frontend/apps/Chatroom/ui/ChatroomApp.ts frontend/apps/Chatroom/ui/directory-service.ts frontend/tests/chatroom-foundation.test.mjs
+            git diff -- frontend/apps/Chatroom/ui/ChatroomApp.ts frontend/apps/Chatroom/ui/directory-service.ts frontend/tests/chatroom-foundation.test.mjs
+            exit 1
+          fi
           npx prettier --check frontend/native-application-role-assignment.js frontend/tests/native-application-role-assignment.test.mjs docs/CP-ROLE-NATIVE-APP-ACCESS-02.md .github/workflows/cp-role-native-app-access-02.yml
