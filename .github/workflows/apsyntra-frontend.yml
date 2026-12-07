@@ -172,7 +172,7 @@ jobs:
       - name: Verify deterministic CSS source bundle
         run: node scripts/build-priority5-styles.mjs --check
       - name: Run overview and sidebar navigation regression tests
-        run: node --test frontend/tests/overview-experience.test.mjs frontend/tests/shell-navigation.test.mjs frontend/tests/shell-release-guard.test.mjs frontend/tests/cp-crm-overview-redesign-01.test.mjs frontend/tests/time-tracker-react-host.test.mjs frontend/tests/time-tracker-overview-react.test.mjs
+        run: node --test frontend/tests/overview-experience.test.mjs frontend/tests/shell-navigation.test.mjs frontend/tests/shell-release-guard.test.mjs frontend/tests/cp-crm-overview-redesign-01.test.mjs frontend/tests/time-tracker-react-host.test.mjs frontend/tests/cp-crm-fe-mod-01d-overview-react.test.mjs
       - name: Build and verify the Cloudflare public runtime
         run: |
           set -euo pipefail
@@ -185,7 +185,7 @@ jobs:
           node --check frontend/apps/TimeTracker/ui/components/TimeTrackerOverview.js
           node --check frontend/apps/TimeTracker/ui/mount.js
           node --check frontend/tests/time-tracker-react-host.test.mjs
-          node --check frontend/tests/time-tracker-overview-react.test.mjs
+          node --check frontend/tests/cp-crm-fe-mod-01d-overview-react.test.mjs
           node --check scripts/cp-intracom-ui-02a-worker-browser.mjs
           node --check scripts/cp-intracom-ui-03a-worker-browser.mjs
           node --check scripts/cp-intracom-ui-04a-worker-browser.mjs
@@ -256,7 +256,7 @@ jobs:
           node --check frontend/apps/TimeTracker/ui/components/TimeTrackerOverview.js
           node --check frontend/apps/TimeTracker/ui/mount.js
           npx eslint frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs frontend/time-tracker-react-host.js frontend/apps/TimeTracker/ui/TimeTrackerApp.js frontend/apps/TimeTracker/ui/components/TimeTrackerOverview.js frontend/apps/TimeTracker/ui/mount.js
-          npx prettier --check frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs frontend/time-tracker-react-host.js frontend/apps/TimeTracker/ui/TimeTrackerApp.js frontend/apps/TimeTracker/ui/mount.js frontend/apps/TimeTracker/ui/styles.css frontend/apps/TimeTracker/ui/components/TimeTrackerOverview.js scripts/build-timetracker-react-host.mjs frontend/tests/time-tracker-react-host.test.mjs frontend/tests/time-tracker-overview-react.test.mjs
+          npx prettier --check frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs frontend/time-tracker-react-host.js frontend/apps/TimeTracker/ui/TimeTrackerApp.js frontend/apps/TimeTracker/ui/mount.js frontend/apps/TimeTracker/ui/styles.css frontend/apps/TimeTracker/ui/components/TimeTrackerOverview.js scripts/build-timetracker-react-host.mjs frontend/tests/time-tracker-react-host.test.mjs frontend/tests/cp-crm-fe-mod-01d-overview-react.test.mjs scripts/cp-crm-fe-mod-01d-worker-browser.mjs
       - name: Type-check the shared CRM React platform
         run: npm run typecheck
       - name: Verify shared CRM React adapter behavior
