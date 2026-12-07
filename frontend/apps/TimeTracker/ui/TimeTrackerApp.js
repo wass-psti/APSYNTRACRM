@@ -18,16 +18,21 @@ function TimeTrackerSurface({ html, screen = null, onReady }) {
     onReady?.();
   }, [onReady]);
 
-  const content = screen?.type === "overview"
-    ? h(TimeTrackerOverviewScreen, screen)
-    : h("div", {
-      dangerouslySetInnerHTML: { __html: html },
-    });
+  const content =
+    screen?.type === "overview"
+      ? h(TimeTrackerOverviewScreen, screen)
+      : h("div", {
+          dangerouslySetInnerHTML: { __html: html },
+        });
 
-  return h("div", {
-    className: "tt-react-host",
-    "data-tt-react-root": "",
-  }, content);
+  return h(
+    "div",
+    {
+      className: "tt-react-host",
+      "data-tt-react-root": "",
+    },
+    content,
+  );
 }
 
 export function TimeTrackerApp({ runtime, html = "", screen = null, onReady }) {
