@@ -54,16 +54,19 @@ const allLocations=[...TT_LOCATIONS];
 const deny=text=>{throw new Error(text);};
 
 /** Only names present in the backend-authorized directory can be projected.
- * Employee/OJT and unscoped Supervisor/Finance see their OWN session only.
+ * System Admin / IT Administrator / HR read the signed attendance state. Every
+ * other role sees the same workspace-wide, read-only public view from the signed
+ * shared read (timetracker_shared_read_snapshot, sharedRead=true); without it
+ * they see their own session only.
  */
 export function projectTimeTrackerOverview({
- value,directory=[],userId,moduleRole,now=new Date()
+ value,directory=[],userId,moduleRole,now=new Date(),sharedRead=false
 }={}){
  if(typeof userId!=='string'||!userId||
     !Array.isArray(directory)||directory.length>10000||
     !isTime(new Date(now).toISOString()))
   deny('Signed TimeTracker overview context is invalid');
- const broad=TT_TEAM_OVERVIEW_ROLES.includes(moduleRole);
+ const broad=TT_TEAM_OVERVIEW_ROLES.includes(moduleRole)||sharedRead===true;
  const members=new Map();
  for(const user of directory){
   if(!isObject(user)||typeof user.id!=='string'||!user.id||
@@ -98,6 +101,7 @@ export function projectTimeTrackerOverview({
     safeText(record.clockIn.department||'Unassigned',80),
    location,clockIn:record.clockIn.timestamp,clockOut:out,
    status:out?'Completed':'Active',lateMinutes,
+   classification:timeTrackerArrival(record.ownerId,record.clockIn.timestamp),
    creditedMs:clockMs({
     clockIn:record.clockIn.timestamp,clockOut:out,
     creditedMsOverride:record.creditedMsOverride

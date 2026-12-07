@@ -1,4 +1,4 @@
-import { createElement as h } from "react";
+import { createElement as h, Fragment } from "react";
 import {
   filterTimeTrackerOverviewRows,
   manilaDay,
@@ -1393,11 +1393,17 @@ function ReferenceDonut({ items, center, label }) {
   );
 }
 
+// The circle holds only the photo / initials; the name sits beside it
+// (same structure as the HTML reference table).
 function ReferenceAvatar({ name, row }) {
   return h(
-    "span",
-    { className: "ttr-avatar" },
-    ...memberAvatarElements(name, row?.ownerId ?? row?.userId ?? row?.user_id),
+    Fragment,
+    null,
+    h(
+      "span",
+      { className: "ttr-avatar" },
+      ...memberAvatarElements(name, row?.ownerId ?? row?.userId ?? row?.user_id),
+    ),
     h("strong", null, name || "Signed member"),
   );
 }
@@ -1536,7 +1542,7 @@ function ReferenceOverview({ snapshot, now, filters, onFiltersChange }) {
       row.clockOut ? clockTime(row.clockOut) : "—",
       row.location || "Unspecified",
       row.department || "Unassigned",
-      row.classification || "Unknown",
+      row.classification || "—",
       h(ReferenceChip, {
         label: row.status || "Unknown",
         tone: row.status === "Completed" ? "good" : "neutral",

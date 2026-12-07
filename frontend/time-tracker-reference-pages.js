@@ -40,12 +40,13 @@ const donut=(items,center,label)=>{
 };
 const wrap=(view,body)=>'<section class="tt-reference-pages ttr-'+view+'" aria-label="'+esc(view)+'">'+body+'</section>';
 const select=(id,label,options,value='')=>'<label>'+esc(label)+' <select class="ttr-button" id="'+id+'">'+options.map(([v,n])=>'<option value="'+esc(v)+'"'+(v===value?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label>';
-const sessionTable=rs=>table(['Employee','Date','Clock in','Clock out','Location','Department','Arrival','Status','Credited hours'],rs.map(r=>[avatar(r.name,r),esc(manilaDay(r.clockIn)),esc(clock(r.clockIn)),esc(r.clockOut?clock(r.clockOut):'—'),esc(r.location||'Unspecified'),esc(r.department||'Unassigned'),esc(r.classification||'Unknown'),chip(r.status||'Unknown',r.status==='Completed'?'good':'neutral'),esc(completed(r)?hours(r.creditedMs):'—')]));
+const sessionTable=rs=>table(['Employee','Date','Clock in','Clock out','Location','Department','Arrival','Status','Credited hours'],rs.map(r=>[avatar(r.name,r),esc(manilaDay(r.clockIn)),esc(clock(r.clockIn)),esc(r.clockOut?clock(r.clockOut):'—'),esc(r.location||'Unspecified'),esc(r.department||'Unassigned'),esc(r.classification||'—'),chip(r.status||'Unknown',r.status==='Completed'?'good':'neutral'),esc(completed(r)?hours(r.creditedMs):'—')]));
 const roster=(snapshot)=>{
  const overview=snapshot.overview;if(!overview)return [];
  const broad=overview.scope==='AUTHORIZED_WORKSPACE_TEAM';
  const map=new Map((overview.people||[]).map(p=>[p.ownerId,p]));
- const directory=(snapshot.access?.overviewDirectory||[]).filter(x=>x.status==='active'&&(broad||x.id===snapshot.access?.userId));
+ // Public view: the signed shared-read directory lists every active employee.
+ const directory=(snapshot.sharedRead?.directory||snapshot.access?.overviewDirectory||[]).filter(x=>x.status==='active'&&(broad||x.id===snapshot.access?.userId));
  for(const x of directory){const id='cloud:'+x.id;if(!map.has(id))map.set(id,{ownerId:id,name:x.display_name||'Signed member',status:'Not in',clockIn:null,clockOut:null,creditedMs:null,lateMinutes:0});}
  return [...map.values()];
 };
