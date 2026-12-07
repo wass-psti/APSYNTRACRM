@@ -367,7 +367,7 @@ async function run(){
     result=await page.evaluate("integrationReactView('search',0)");
     assert.equal(result.mounted,true);assert.equal(result.visible,25);
     assert.equal(await page.evaluate("document.querySelectorAll('[data-oi-react-row]').length"),25);
-    assert.equal(await page.evaluate("document.querySelectorAll('.oi-orders-table thead th').length"),7);
+    assert.equal(await page.evaluate("document.querySelectorAll('.oi-orders-table thead th').length"),8);
     result=await page.evaluate("integrationReactView('archived',0)");
     assert.equal(result.mounted,true);assert.equal(result.visible,25);
     assert.equal(await page.evaluate("document.querySelectorAll('[data-oi-react-row]').length"),25);
