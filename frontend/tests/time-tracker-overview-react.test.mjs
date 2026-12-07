@@ -238,7 +238,7 @@ test("React Overview component source does not render HTML strings", () => {
     component,
     /dangerouslySetInnerHTML|insertAdjacentHTML|innerHTML/,
   );
-  assert.match(app, /screen\?\.type === "overview"/);
+  assert.match(app, /screen\?\.type !== "overview"/);
   assert.match(app, /h\(TimeTrackerOverviewScreen, screen\)/);
   assert.match(app, /dangerouslySetInnerHTML/);
   assert.match(native, /renderTimeTrackerOverview/);
