@@ -87,7 +87,7 @@ export function timeTrackerReferenceOverviewModel(snapshot,now,filters={}){
    .sort().map(value=>[value,value])
  ];
  return {
-  overview,people,today,start,week,
+  overview,people,today,todayLabel:dayLabel(today),start,week,
   weekTotal:sum(weekRows),
   pendingRows,
   pendingHours:pendingRows?otText(pendingRows):'OT unavailable',
