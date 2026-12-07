@@ -73,7 +73,7 @@ try{
     async function hydrate(){
      const element=host(),scope={api,auth,workspaceId,boardId,isCurrent:()=>element.isConnected};
      calls.length=0;
-     await Promise.all([native.loadOperationalBoardPricing(element,scope),native.loadOperationalCommercial(element,scope)]);
+     await Promise.all([loadOperationalBoardPricing(element,scope),native.loadOperationalCommercial(element,scope)]);
      return {signature:signature(element),calls:[...calls].sort(),buying:element.querySelector('[data-ms-financial-value="buying"]')?.textContent,creator:element.querySelector('[data-ms-requestor-id]')?.textContent};
     }
     slot.addEventListener('click',event=>{const button=event.target.closest('[data-action="mrh-native-sort"]');if(button)native.sortNativeMaterials(button)});
@@ -92,6 +92,7 @@ try{
     function benchmark(){
      const samples={native:[],react:[]};
      for(let i=0;i<7;i++)for(const mode of i%2?[true,false]:[false,true]){
+      hostAdapter.disposeMaterialRegistryReact();slot.replaceChildren();
       const start=performance.now();render('ADMIN',true,true,{},mode);const elapsed=performance.now()-start;
       if(i>0)samples[mode?'react':'native'].push(elapsed);
      }

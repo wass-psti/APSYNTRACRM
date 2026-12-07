@@ -295,8 +295,8 @@ jobs:
           node --test frontend/tests/cp-crm-fe-mod-01e2-log-react.test.mjs
       - name: Verify Material Sourcing React registry source and contracts
         run: |
-          npx eslint frontend/apps/MaterialSourcing/ui/components/*.js frontend/apps/MaterialSourcing/ui/MaterialRegistry.js frontend/apps/MaterialSourcing/ui/mount.js frontend/material-sourcing-react-host.js scripts/build-material-registry-react-host.mjs scripts/cp-crm-fe-mod-02a-worker-browser.mjs frontend/tests/material-sourcing-react-host.test.mjs
-          node --test frontend/tests/material-sourcing-registry-model.test.mjs frontend/tests/material-sourcing-react-host.test.mjs
+          npx eslint frontend/apps/MaterialSourcing/ui/components/*.js frontend/apps/MaterialSourcing/ui/MaterialRegistry.js frontend/apps/MaterialSourcing/ui/mount.js frontend/material-sourcing-react-host.js scripts/build-material-registry-react-host.mjs scripts/cp-crm-fe-mod-02a-worker-browser.mjs frontend/tests/material-sourcing-react-host.test.mjs frontend/tests/cp-crm-fe-mod-02a-react.test.mjs
+          node --test frontend/tests/material-sourcing-registry-model.test.mjs frontend/tests/material-sourcing-react-host.test.mjs frontend/tests/cp-crm-fe-mod-02a-react.test.mjs
       - name: Type-check the shared CRM React platform
         run: npm run typecheck
       - name: Verify shared CRM React adapter behavior

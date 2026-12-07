@@ -35,6 +35,7 @@ export default [
       "scripts/build-material-registry-react-host.mjs",
       "scripts/cp-crm-fe-mod-02a-worker-browser.mjs",
       "frontend/tests/material-sourcing-react-host.test.mjs",
+      "frontend/tests/cp-crm-fe-mod-02a-react.test.mjs",
     ],
     languageOptions: {
       ecmaVersion: "latest",
