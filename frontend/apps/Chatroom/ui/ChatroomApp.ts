@@ -33,6 +33,9 @@ import {
   type ChatroomMessage,
   type ChatroomRealtimePort,
 } from "./messaging-service.ts";
+import { MediaComposer, MediaContent } from "./media-ui.ts";
+import { sendChatroomMedia, discardChatroomMedia } from "./media-service.ts";
+import type { MediaDraft } from "./media-contract.ts";
 import {
   ManagementDialog,
   type ManagementAction,
@@ -369,10 +372,12 @@ function MessageBubble({
   group,
   onEdit,
   onDelete,
+  media,
 }: {
   message: ChatroomMessage;
   outgoing: boolean;
   group: boolean;
+  media?: ReactNode;
   onEdit?: () => void;
   onDelete?: () => void;
 }) {
@@ -400,6 +405,7 @@ function MessageBubble({
         },
         message.body,
       ),
+      media,
       h(
         "span",
         { className: "chatroom-message-time" },
@@ -465,6 +471,7 @@ function EmptyState({
 export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const runtime = useOptionalCrmRuntime();
   const api = runtime?.api ?? null;
+  const auth = runtime?.auth ?? null;
   const workspaceId = runtime?.workspace.workspaceId ?? "";
   const userId = runtime?.workspace.userId ?? "";
   const hasRuntime = Boolean(api && workspaceId && userId);
@@ -492,6 +499,8 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [messageReload, setMessageReload] = useState(0);
   const [composer, setComposer] = useState("");
+  const [mediaDraft, setMediaDraft] = useState<MediaDraft | null>(null);
+  const [recording, setRecording] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
   const [openContactId, setOpenContactId] = useState<string | null>(null);
@@ -513,7 +522,11 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const directoryLoadedRef = useRef(false);
   const selectedConversationRef = useRef<string | null>(null);
   const lastLoadedConversationRef = useRef<string | null>(null);
-  const pendingMessageRef = useRef<{ body: string; id: string } | null>(null);
+  const pendingMessageRef = useRef<{
+    body: string;
+    id: string;
+    media: MediaDraft | null;
+  } | null>(null);
   const threadGeneration = useRef(0);
   const sendInFlight = useRef(false);
   const conversationRead = useRef(0);
@@ -521,31 +534,45 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const messageListRef = useRef<HTMLDivElement | null>(null);
   const shouldScrollToBottomRef = useRef(true);
 
-  const changeThread = useCallback((id: string | null) => {
-    if (selectedConversationRef.current !== id) {
-      threadGeneration.current += 1;
-      selectedConversationRef.current = id;
-      lastLoadedConversationRef.current = null;
-      pendingMessageRef.current = null;
-      sendInFlight.current = false;
-      setMessages([]);
-      setMessagesStatus(id ? "loading" : "idle");
-      setMessagesError("");
-      setHasMoreMessages(false);
-      setLoadingOlder(false);
-      setComposer("");
-      setSendError("");
-      setSending(false);
-      setShowDetails(false);
-      setManagementAction(null);
-      setManagementError("");
-      setManagementBusy(false);
-      managementInFlight.current = false;
-      messageWindowSize.current = 50;
-      oldestLoadedSequence.current = null;
-    }
-    setSelectedConversationId(id);
-  }, []);
+  const changeThread = useCallback(
+    (id: string | null) => {
+      if (selectedConversationRef.current !== id) {
+        const previous = selectedConversationRef.current;
+        const pending = pendingMessageRef.current;
+        if (auth && previous && pending?.media && !sendInFlight.current)
+          void discardChatroomMedia(
+            auth,
+            workspaceId,
+            previous,
+            pending.id,
+          ).catch(() => {});
+        threadGeneration.current += 1;
+        selectedConversationRef.current = id;
+        lastLoadedConversationRef.current = null;
+        pendingMessageRef.current = null;
+        sendInFlight.current = false;
+        setMessages([]);
+        setMessagesStatus(id ? "loading" : "idle");
+        setMessagesError("");
+        setHasMoreMessages(false);
+        setLoadingOlder(false);
+        setComposer("");
+        setMediaDraft(null);
+        setRecording(false);
+        setSendError("");
+        setSending(false);
+        setShowDetails(false);
+        setManagementAction(null);
+        setManagementError("");
+        setManagementBusy(false);
+        managementInFlight.current = false;
+        messageWindowSize.current = 50;
+        oldestLoadedSequence.current = null;
+      }
+      setSelectedConversationId(id);
+    },
+    [auth, workspaceId],
+  );
 
   function navigateSection(nextSection: ChatSection) {
     changeThread(null);
@@ -927,20 +954,24 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
       !api ||
       !workspaceId ||
       !selectedConversationId ||
-      sendInFlight.current
+      sendInFlight.current ||
+      recording
     ) {
       return;
     }
 
     const body = composer.trim();
-    if (!body) {
+    if (
+      (!body && !mediaDraft) ||
+      (mediaDraft && (!auth || !selectedConversation?.mediaSupported))
+    ) {
       return;
     }
 
     let pending = pendingMessageRef.current;
-    if (!pending || pending.body !== body) {
+    if (!pending || pending.body !== body || pending.media !== mediaDraft) {
       try {
-        pending = { body, id: createClientMessageId() };
+        pending = { body, id: createClientMessageId(), media: mediaDraft };
       } catch (error) {
         setSendError(errorMessage(error, "Unable to prepare this message."));
         return;
@@ -954,13 +985,24 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     setSendError("");
 
     try {
-      const result = await sendChatroomMessage(
-        api,
-        workspaceId,
-        selectedConversationId,
-        pending.id,
-        body,
-      );
+      const result =
+        mediaDraft && auth
+          ? await sendChatroomMedia(
+              api,
+              auth,
+              workspaceId,
+              selectedConversationId,
+              pending.id,
+              mediaDraft,
+              body,
+            )
+          : await sendChatroomMessage(
+              api,
+              workspaceId,
+              selectedConversationId,
+              pending.id,
+              body,
+            );
 
       if (generation !== threadGeneration.current) {
         void refreshConversations();
@@ -968,11 +1010,19 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
       }
       pendingMessageRef.current = null;
       setComposer("");
+      setMediaDraft(null);
       shouldScrollToBottomRef.current = true;
       setMessages((current) => mergeMessages(current, [result.message]));
       setMessageReload((current) => current + 1);
       void refreshConversations();
     } catch (error) {
+      if (generation !== threadGeneration.current && pending.media && auth)
+        void discardChatroomMedia(
+          auth,
+          workspaceId,
+          selectedConversationId,
+          pending.id,
+        ).catch(() => {});
       if (generation === threadGeneration.current)
         setSendError(
           errorMessage(
@@ -986,6 +1036,39 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         setSending(false);
       }
     }
+  }
+
+  async function discardMediaDraft() {
+    if (sendInFlight.current) return;
+    const pending = pendingMessageRef.current;
+    const generation = threadGeneration.current;
+    if (pending?.media && auth && selectedConversationId) {
+      sendInFlight.current = true;
+      setSending(true);
+      try {
+        await discardChatroomMedia(
+          auth,
+          workspaceId,
+          selectedConversationId,
+          pending.id,
+        );
+      } catch {
+        if (generation === threadGeneration.current)
+          setSendError(
+            "Draft cleared locally; upload cleanup was not confirmed. Refreshing messages.",
+          );
+      } finally {
+        if (generation === threadGeneration.current) {
+          sendInFlight.current = false;
+          setSending(false);
+        }
+      }
+    }
+    if (generation !== threadGeneration.current) return;
+    pendingMessageRef.current = null;
+    setMediaDraft(null);
+    setMessageReload((current) => current + 1);
+    void refreshConversations();
   }
 
   function loadOlderMessages() {
@@ -1413,6 +1496,17 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   message,
                   outgoing: message.senderId === userId,
                   group: selectedConversation.kind === "group",
+                  media:
+                    message.media && !message.deletedAt && auth
+                      ? h(MediaContent, {
+                          key: message.media.objectPath,
+                          media: message.media,
+                          auth,
+                          workspaceId,
+                          conversationId: selectedConversation.id,
+                          senderId: message.senderId,
+                        })
+                      : undefined,
                   onEdit:
                     selectedConversation.managementVersion &&
                     message.senderId === userId &&
@@ -1440,6 +1534,26 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                 }),
               ),
             ),
+            selectedConversation.mediaSupported && auth
+              ? h(MediaComposer, {
+                  key: selectedConversation.id,
+                  draft: mediaDraft,
+                  disabled: sending,
+                  icons: {
+                    file: h(Icon, { name: "paperclip", size: 16 }),
+                    image: h(Icon, { name: "image", size: 16 }),
+                    voice: h(Icon, { name: "mic", size: 16 }),
+                  },
+                  onDraft: (draft) => {
+                    pendingMessageRef.current = null;
+                    setMediaDraft(draft);
+                    setSendError("");
+                  },
+                  onDiscard: () => void discardMediaDraft(),
+                  onError: setSendError,
+                  onRecordingChange: setRecording,
+                })
+              : null,
             h(
               "form",
               {
@@ -1457,7 +1571,10 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                 placeholder: "Write a message…",
                 rows: 1,
                 maxLength: 10000,
-                disabled: sending,
+                disabled:
+                  sending ||
+                  recording ||
+                  Boolean(mediaDraft && pendingMessageRef.current?.media),
                 "aria-label": "Message text",
               }),
               h(
@@ -1465,7 +1582,8 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                 {
                   type: "submit",
                   className: "chatroom-send-button",
-                  disabled: sending || !composer.trim(),
+                  disabled:
+                    sending || recording || (!composer.trim() && !mediaDraft),
                   "aria-label": sending ? "Sending message" : "Send message",
                 },
                 h(Icon, { name: sending ? "loader-circle" : "send", size: 18 }),

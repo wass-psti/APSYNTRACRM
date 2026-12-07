@@ -1,0 +1,464 @@
+import {
+  createElement as h,
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ReactNode,
+} from "react";
+import type { AuthClientPort } from "../../../react/platform/contracts.ts";
+import {
+  CHATROOM_MEDIA_MAX_BYTES,
+  validateMediaDraft,
+  type ChatroomMedia,
+  type MediaDraft,
+} from "./media-contract.ts";
+import { downloadChatroomMedia } from "./media-service.ts";
+
+type Capture = {
+  recorder: MediaRecorder;
+  stream: MediaStream;
+  chunks: Blob[];
+  bytes: number;
+  cancelled: boolean;
+};
+type RecordingPhase = "idle" | "requesting" | "recording" | "stopping";
+
+function message(error: unknown, fallback: string) {
+  return error instanceof Error && error.message ? error.message : fallback;
+}
+function stopStream(stream: MediaStream) {
+  stream.getTracks().forEach((track) => track.stop());
+}
+function stopCapture(capture: Capture, cancel: boolean) {
+  if (cancel) capture.cancelled = true;
+  if (capture.recorder.state !== "inactive") capture.recorder.stop();
+  if (cancel) stopStream(capture.stream);
+}
+
+function useDraftUrl(draft: MediaDraft | null) {
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    if (!draft || draft.kind === "file") {
+      setUrl("");
+      return;
+    }
+    const objectUrl = URL.createObjectURL(draft.file);
+    setUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [draft]);
+  return url;
+}
+
+export function MediaComposer({
+  draft,
+  disabled,
+  onDraft,
+  onDiscard,
+  onError,
+  onRecordingChange,
+  icons,
+}: {
+  icons?: { file: ReactNode; image: ReactNode; voice: ReactNode };
+  draft: MediaDraft | null;
+  disabled: boolean;
+  onDraft: (draft: MediaDraft) => void;
+  onDiscard: () => void;
+  onError: (error: string) => void;
+  onRecordingChange: (recording: boolean) => void;
+}) {
+  const filePicker = useRef<HTMLInputElement>(null);
+  const imagePicker = useRef<HTMLInputElement>(null);
+  const captureRef = useRef<Capture | null>(null);
+  const requestRef = useRef(0);
+  const mountedRef = useRef(true);
+  const [phase, setPhase] = useState<RecordingPhase>("idle");
+  const [seconds, setSeconds] = useState(0);
+  const preview = useDraftUrl(draft);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      requestRef.current++;
+      const capture = captureRef.current;
+      captureRef.current = null;
+      if (capture) stopCapture(capture, true);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (phase !== "recording") return;
+    const interval = window.setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => window.clearInterval(interval);
+  }, [phase]);
+
+  function resetRecording() {
+    setPhase("idle");
+    onRecordingChange(false);
+  }
+
+  function choose(
+    event: ChangeEvent<HTMLInputElement>,
+    kind: "file" | "image",
+  ) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      const selected: MediaDraft = { file, kind };
+      validateMediaDraft(selected);
+      onDraft(selected);
+      onError("");
+    } catch (error) {
+      onError(message(error, "Unable to select this file."));
+    }
+  }
+
+  async function recordVoice() {
+    if (disabled || draft || phase !== "idle") return;
+    if (
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === "undefined"
+    ) {
+      onError(
+        "Voice recording is unavailable in this browser. You can still attach an audio file.",
+      );
+      return;
+    }
+    const request = ++requestRef.current;
+    let stream: MediaStream | null = null;
+    setSeconds(0);
+    setPhase("requesting");
+    onRecordingChange(true);
+    onError("");
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mountedRef.current || request !== requestRef.current) {
+        stopStream(stream);
+        return;
+      }
+      const preferred = [
+        "audio/webm;codecs=opus",
+        "audio/mp4",
+        "audio/ogg;codecs=opus",
+      ].find((type) => MediaRecorder.isTypeSupported(type));
+      const recorder = new MediaRecorder(
+        stream,
+        preferred ? { mimeType: preferred } : undefined,
+      );
+      const capture: Capture = {
+        recorder,
+        stream,
+        chunks: [],
+        bytes: 0,
+        cancelled: false,
+      };
+      captureRef.current = capture;
+      recorder.ondataavailable = (event) => {
+        if (capture.cancelled || !event.data.size) return;
+        capture.bytes += event.data.size;
+        if (capture.bytes > CHATROOM_MEDIA_MAX_BYTES) {
+          stopCapture(capture, true);
+          if (mountedRef.current && captureRef.current === capture)
+            onError(
+              "Recording exceeded 20 MiB. Please record a shorter message.",
+            );
+          return;
+        }
+        capture.chunks.push(event.data);
+      };
+      recorder.onerror = () => {
+        stopCapture(capture, true);
+        if (mountedRef.current && captureRef.current === capture)
+          onError("Unable to complete the voice recording.");
+      };
+      recorder.onstop = () => {
+        stopStream(capture.stream);
+        if (!mountedRef.current || captureRef.current !== capture) return;
+        captureRef.current = null;
+        resetRecording();
+        if (capture.cancelled) return;
+        try {
+          const mime = (
+            recorder.mimeType ||
+            capture.chunks[0]?.type ||
+            ""
+          ).split(";")[0];
+          const extension =
+            mime === "audio/mp4"
+              ? "m4a"
+              : mime === "audio/ogg"
+                ? "ogg"
+                : mime === "audio/webm"
+                  ? "webm"
+                  : mime.split("/")[1];
+          const file = new File(capture.chunks, "Voice message." + extension, {
+            type: mime,
+          });
+          const selected: MediaDraft = { file, kind: "voice" };
+          validateMediaDraft(selected);
+          onDraft(selected);
+        } catch (error) {
+          onError(message(error, "The voice recording could not be saved."));
+        }
+      };
+      recorder.start(1000);
+      setPhase("recording");
+    } catch (error) {
+      if (stream) stopStream(stream);
+      if (mountedRef.current && request === requestRef.current) {
+        captureRef.current = null;
+        resetRecording();
+        onError(
+          message(error, "Microphone permission or recording is unavailable."),
+        );
+      }
+    }
+  }
+
+  function finishRecording(cancel: boolean) {
+    if (phase === "requesting") {
+      requestRef.current++;
+      resetRecording();
+      return;
+    }
+    const capture = captureRef.current;
+    if (!capture) return;
+    setPhase("stopping");
+    stopCapture(capture, cancel);
+  }
+
+  const busy = disabled || phase !== "idle" || !!draft;
+  return h(
+    "div",
+    { className: "chatroom-media-composer" },
+    h("input", {
+      ref: filePicker,
+      type: "file",
+      hidden: true,
+      "aria-label": "Choose attachment file",
+      onChange: (event: ChangeEvent<HTMLInputElement>) => choose(event, "file"),
+    }),
+    h("input", {
+      ref: imagePicker,
+      type: "file",
+      hidden: true,
+      "aria-label": "Choose image file",
+      accept: "image/jpeg,image/png,image/webp,image/gif,image/avif",
+      onChange: (event: ChangeEvent<HTMLInputElement>) =>
+        choose(event, "image"),
+    }),
+    h(
+      "div",
+      { className: "chatroom-media-actions" },
+      h(
+        "button",
+        {
+          type: "button",
+          disabled: busy,
+          "aria-label": "Attach file",
+          onClick: () => filePicker.current?.click(),
+        },
+        icons?.file,
+        "Attach file",
+      ),
+      h(
+        "button",
+        {
+          type: "button",
+          disabled: busy,
+          "aria-label": "Attach image",
+          onClick: () => imagePicker.current?.click(),
+        },
+        icons?.image,
+        "Image",
+      ),
+      h(
+        "button",
+        {
+          type: "button",
+          disabled: busy,
+          "aria-label": "Record voice message",
+          onClick: () => void recordVoice(),
+        },
+        icons?.voice,
+        "Voice message",
+      ),
+      phase === "recording" || phase === "stopping"
+        ? h(
+            "span",
+            { role: "status" },
+            "Recording " +
+              Math.floor(seconds / 60) +
+              ":" +
+              String(seconds % 60).padStart(2, "0"),
+          )
+        : null,
+      phase === "requesting"
+        ? h("span", { role: "status" }, "Requesting microphone…")
+        : null,
+      phase === "recording"
+        ? h(
+            "button",
+            { type: "button", onClick: () => finishRecording(false) },
+            "Stop",
+          )
+        : null,
+      phase === "recording" || phase === "requesting"
+        ? h(
+            "button",
+            { type: "button", onClick: () => finishRecording(true) },
+            "Cancel recording",
+          )
+        : null,
+    ),
+    draft
+      ? h(
+          "div",
+          { className: "chatroom-media-draft" },
+          draft.kind === "image" && preview
+            ? h("img", { src: preview, alt: "Selected image preview" })
+            : null,
+          draft.kind === "voice" && preview
+            ? h("audio", {
+                src: preview,
+                controls: true,
+                preload: "metadata",
+                "aria-label": "Preview voice recording",
+              })
+            : null,
+          h(
+            "span",
+            null,
+            draft.file.name,
+            " · ",
+            Math.max(1, Math.round(draft.file.size / 1024)),
+            " KB",
+          ),
+          h(
+            "button",
+            {
+              type: "button",
+              disabled,
+              onClick: onDiscard,
+              "aria-label": "Remove attachment draft",
+            },
+            "Remove",
+          ),
+        )
+      : null,
+  );
+}
+
+export function MediaContent({
+  media,
+  auth,
+  workspaceId,
+  conversationId,
+  senderId,
+}: {
+  media: ChatroomMedia;
+  auth: AuthClientPort;
+  workspaceId: string;
+  conversationId: string;
+  senderId: string;
+}) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const activeRef = useRef(true);
+  const urlRef = useRef("");
+  const loadingRef = useRef(false);
+  const [url, setUrl] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    activeRef.current = true;
+    return () => {
+      activeRef.current = false;
+      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+      urlRef.current = "";
+    };
+  }, []);
+
+  async function load() {
+    if (urlRef.current || loadingRef.current) return;
+    loadingRef.current = true;
+    setLoading(true);
+    setError("");
+    try {
+      const blob = await downloadChatroomMedia(
+        auth,
+        media,
+        workspaceId,
+        conversationId,
+        senderId,
+      );
+      if (!activeRef.current) return;
+      const objectUrl = URL.createObjectURL(blob);
+      urlRef.current = objectUrl;
+      setUrl(objectUrl);
+    } catch (error) {
+      if (activeRef.current)
+        setError(message(error, "Unable to load attachment."));
+    } finally {
+      loadingRef.current = false;
+      if (activeRef.current) setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (
+      media.kind !== "image" ||
+      !hostRef.current ||
+      typeof IntersectionObserver === "undefined"
+    )
+      return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        observer.disconnect();
+        void load();
+      }
+    });
+    observer.observe(hostRef.current);
+    return () => observer.disconnect();
+  }, [media.objectPath]);
+
+  return h(
+    "div",
+    { className: "chatroom-media-content", ref: hostRef },
+    h(
+      "span",
+      null,
+      media.name,
+      " · ",
+      Math.max(1, Math.round(media.sizeBytes / 1024)),
+      " KB",
+    ),
+    url && media.kind === "image"
+      ? h("img", { src: url, alt: media.name })
+      : null,
+    url && media.kind === "voice"
+      ? h("audio", {
+          src: url,
+          controls: true,
+          preload: "metadata",
+          "aria-label": "Play voice message",
+        })
+      : null,
+    url
+      ? h("a", { href: url, download: media.name }, "Download")
+      : h(
+          "button",
+          { type: "button", disabled: loading, onClick: () => void load() },
+          loading
+            ? "Loading…"
+            : media.kind === "voice"
+              ? "Load voice message"
+              : media.kind === "image"
+                ? "View image"
+                : "Load attachment",
+        ),
+    error ? h("span", { role: "alert" }, error) : null,
+  );
+}

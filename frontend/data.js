@@ -240,7 +240,7 @@ const DOMAIN_MUTATION_RPC=new Set([
  'material_request_hub_release_request','material_request_hub_add_update',
  'material_request_hub_register_attachment',
  'inventory_save_item_v1','inventory_archive_item_v1','inventory_save_reference_v1','inventory_post_movement_v1','inventory_transfer_command_v1','inventory_requisition_command_v1','inventory_batch_command_v1','inventory_purchase_command_v1','inventory_stocktake_command_v1','inventory_set_replenishment_policy_v1',
- 'chatroom_open_direct_v1','chatroom_create_group_v1','chatroom_send_message_v1','chatroom_mark_delivered_v1','chatroom_mark_read_v1'
+ 'chatroom_open_direct_v1','chatroom_create_group_v1','chatroom_send_message_v1','chatroom_send_media_v1','chatroom_mark_delivered_v1','chatroom_mark_read_v1'
 ]);
 
 const NON_BOARD_DOMAIN_RPC=new Set([
