@@ -34,6 +34,9 @@ on:
       - "scripts/build-timetracker-react-host.mjs"
       - "scripts/build-chatroom-react-host.mjs"
       - "scripts/build-material-registry-react-host.mjs"
+      - "scripts/build-fund-tracker-react-host.mjs"
+      - "scripts/cp-crm-fe-mod-03a-worker-browser.mjs"
+      - "docs/CP-CRM-FE-MOD-03A.md"
       - "scripts/cp-crm-fe-mod-02a-worker-browser.mjs"
       - "scripts/cp-chatroom-01b-responsive-browser.mjs"
       - "scripts/cp-chatroom-01c-management-browser.mjs"
@@ -243,6 +246,7 @@ jobs:
           CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01e1-worker-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01e2-worker-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-02a-worker-browser.mjs "$base"
+          CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-03a-worker-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/verify-cloudflare-responsive-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp-chatroom-01b-responsive-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp-chatroom-01c-management-browser.mjs "$base"
@@ -305,6 +309,10 @@ jobs:
         run: |
           npx eslint frontend/apps/MaterialSourcing/ui/components/*.js frontend/apps/MaterialSourcing/ui/MaterialRegistry.js frontend/apps/MaterialSourcing/ui/mount.js frontend/material-sourcing-react-host.js scripts/build-material-registry-react-host.mjs scripts/cp-crm-fe-mod-02a-worker-browser.mjs frontend/tests/material-sourcing-react-host.test.mjs frontend/tests/cp-crm-fe-mod-02a-react.test.mjs
           node --test frontend/tests/material-sourcing-registry-model.test.mjs frontend/tests/material-sourcing-react-host.test.mjs frontend/tests/cp-crm-fe-mod-02a-react.test.mjs
+      - name: Verify Fund Tracker React registry source and contracts
+        run: |
+          npx eslint frontend/apps/FundTracker/registry-model.js frontend/apps/FundTracker/ui/components/*.js frontend/apps/FundTracker/ui/FundTrackerApp.js frontend/apps/FundTracker/ui/mount.js frontend/fund-tracker-react-host.js scripts/build-fund-tracker-react-host.mjs scripts/cp-crm-fe-mod-03a-worker-browser.mjs frontend/tests/fund-tracker-react-host.test.mjs frontend/tests/fund-tracker-registry-model.test.mjs frontend/tests/cp-crm-fe-mod-03a-react.test.mjs
+          node --test frontend/tests/fund-tracker-registry-model.test.mjs frontend/tests/fund-tracker-react-host.test.mjs frontend/tests/cp-crm-fe-mod-03a-react.test.mjs frontend/tests/fund-tracker-application.test.mjs frontend/tests/frt-navigation.test.mjs frontend/tests/frt-reference-dashboard.test.mjs
       - name: Type-check the shared CRM React platform
         run: npm run typecheck
       - name: Verify shared CRM React adapter behavior
@@ -565,6 +573,7 @@ jobs:
           CHROME_BIN="$BROWSER" node scripts/cp-chatroom-01e-media-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
           CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01e2-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
           CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-02a-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
+          CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-03a-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
 
       - name: Roll back the Worker if post-deployment acceptance fails
         id: cloudflare_rollback

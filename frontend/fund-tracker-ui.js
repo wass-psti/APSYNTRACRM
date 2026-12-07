@@ -32,6 +32,7 @@ export function renderFundTrackerNative({
   dateFrom = "",
   dateTo = "",
   page = 0,
+  onRegistryModel = null,
 } = {}) {
   const role =
     typeof result?.role === "string" && result.role !== "UNVERIFIED"
@@ -76,6 +77,7 @@ export function renderFundTrackerNative({
       dateFrom,
       dateTo,
       page,
+      onRegistryModel,
     }) +
     "</main>" +
     '<footer class="frt-app-footer"><span>APSYNTRA CRM · Fund Tracker</span>' +
