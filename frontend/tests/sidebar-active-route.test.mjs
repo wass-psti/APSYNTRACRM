@@ -70,3 +70,9 @@ test('sidebar uses one route-selected key for primary and recent links, with mat
 });
 
 test('inventory route selects only the inventory application',()=>{assert.equal(selected('#/inventory'),'inventory');assert.equal(selected('#/inventory?x=1'),'inventory');assert.equal(selected('#/inventory-other'),'');});
+
+test('Chatroom route selects only the Chatroom application',()=>{
+ assert.equal(selected('#/chatroom'),'chatroom');
+ assert.equal(selected('#/chatroom?section=contacts'),'chatroom');
+ assert.equal(selected('#/chatroom-other'),'');
+});
