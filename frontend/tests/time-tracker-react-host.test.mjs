@@ -185,6 +185,8 @@ test("Overview receives a structured screen model and keeps native markup as fal
   assert.match(app, /timeTrackerDisplaySnapshot\(\)/);
   assert.match(app, /timeTrackerReactScreen\s*=\s*overviewSnapshot\?\.status/);
   assert.match(app, /screen:timeTrackerReactScreen/);
+  assert.match(app, /timeTrackerReactMarkup = timeTrackerReactScreen/);
+  assert.match(app, /TimeTracker Overview is temporarily unavailable/);
   assert.match(component, /screen\?\.type !== "overview"/);
   assert.match(component, /h\(TimeTrackerOverviewScreen, screen\)/);
   assert.match(component, /dangerouslySetInnerHTML/);
@@ -208,7 +210,7 @@ test("the Overview bridge adds no RPC, migrations, or alternate clients", () => 
     "timeTrackerReactScreen = overviewSnapshot?.status",
   );
   const bridgeEnd = app.indexOf(
-    "timeTrackerReactMarkup = renderTimeTrackerNative",
+    "return TIMETRACKER_REACT_HOST_MARKUP",
     bridgeStart,
   );
   const modelStart = reference.indexOf(
@@ -221,6 +223,9 @@ test("the Overview bridge adds no RPC, migrations, or alternate clients", () => 
 
   assert.notEqual(bridgeStart, -1);
   assert.ok(bridgeEnd > bridgeStart);
+  const bridge = app.slice(bridgeStart, bridgeEnd);
+  assert.match(bridge, /timeTrackerReactMarkup = timeTrackerReactScreen/);
+  assert.match(bridge, /: renderTimeTrackerNative\(/);
   assert.notEqual(modelStart, -1);
   assert.ok(modelEnd > modelStart);
   assert.doesNotMatch(
