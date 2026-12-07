@@ -253,8 +253,14 @@ test("Chatroom merges existing personnel and workspace members into an alphabeti
       },
     ],
   );
-  assert.equal(contacts.some((contact) => "email" in contact), false);
-  assert.equal(contacts.some((contact) => "role" in contact), false);
+  assert.equal(
+    contacts.some((contact) => "email" in contact),
+    false,
+  );
+  assert.equal(
+    contacts.some((contact) => "role" in contact),
+    false,
+  );
 });
 
 test("Chatroom rejects a DDA snapshot from another workspace", () => {

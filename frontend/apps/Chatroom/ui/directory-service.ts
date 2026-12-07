@@ -59,7 +59,9 @@ function personnelContact(
   return {
     id,
     name,
-    departmentName: departmentId ? departments.get(departmentId) ?? null : null,
+    departmentName: departmentId
+      ? (departments.get(departmentId) ?? null)
+      : null,
     position: readText(person.position),
     company: readText(person.company),
     isHead: person.isHead === true,

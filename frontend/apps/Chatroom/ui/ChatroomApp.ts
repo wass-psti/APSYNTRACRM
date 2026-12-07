@@ -19,12 +19,7 @@ type ChatSection = "chats" | "contacts" | "calls" | "stories";
 type MobilePanel = "list" | "conversation";
 type DirectoryStatus = "idle" | "loading" | "ready" | "error";
 type LucideNodeTag =
-  | "circle"
-  | "line"
-  | "path"
-  | "polygon"
-  | "polyline"
-  | "rect";
+  "circle" | "line" | "path" | "polygon" | "polyline" | "rect";
 type LucideNode = readonly [
   tag: LucideNodeTag,
   attributes: SVGProps<SVGElement>,
@@ -45,8 +40,8 @@ const NAV_ITEMS: Array<{ id: ChatSection; label: string; icon: string }> = [
 ];
 
 function Icon({ name, size = 18 }: { name: string; size?: number }) {
-  const nodes = readLucideNodes(name).map(
-    ([tag, attributes], index) => h(tag, { ...attributes, key: index }),
+  const nodes = readLucideNodes(name).map(([tag, attributes], index) =>
+    h(tag, { ...attributes, key: index }),
   );
 
   return h(
