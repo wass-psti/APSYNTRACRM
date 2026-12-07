@@ -777,8 +777,11 @@ function filterAttributes(row) {
   };
 }
 
-function OverviewEmployeeWhereabouts({ overview }) {
-  const activeRows = (overview.rows || []).filter((row) => row.status === "Active");
+function OverviewEmployeeWhereabouts({ overview, filters }) {
+  const activeRows = filterTimeTrackerOverviewRows(
+    (overview.rows || []).filter((row) => row.status === "Active"),
+    filters,
+  );
   const groups = (overview.locations || []).filter((location) =>
     activeRows.some((row) => row.location === location.location),
   );
@@ -940,7 +943,7 @@ function TimeTrackerCommandOverview({ overview, access, now, filters, onFiltersC
       h(OverviewArrivalPattern, { overview }),
       h(OverviewDepartmentBreakdown, { overview }),
     ),
-    h(OverviewEmployeeWhereabouts, { overview }),
+    h(OverviewEmployeeWhereabouts, { overview, filters: currentFilters }),
     h(OverviewAttendanceRecords, { rows }),
   );
 }
