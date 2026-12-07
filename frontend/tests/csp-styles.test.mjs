@@ -18,6 +18,7 @@ test('blob-only PDF preview frames preserve the remaining CSP protections',()=>{
  assert.deepEqual(directives['object-src'],["'none'"]);
  assert.deepEqual(directives['img-src'],["'self'",'data:','blob:','https://tile.openstreetmap.org','https://jtlusodorfnyzgyuewkz.supabase.co']);
  assert.deepEqual(directives['font-src'],["'self'"]);
+ assert.deepEqual(directives['media-src'],["'self'",'blob:'],'voice playback permits only same-origin media and browser-created blobs');
  assert.deepEqual(directives['worker-src'],["'self'"]);
  assert.deepEqual(directives['frame-src'],['blob:']);
  assert.doesNotMatch(meta[1],/frame-src[^;]*(?:https?:|data:|\*)/,'PDF previews must not enable external frame origins');
