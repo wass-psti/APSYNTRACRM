@@ -262,6 +262,10 @@ try {
         screen: currentScreen,
       });
       const commandMounted = Boolean(container.querySelector(".tt-overview-command"));
+      const banner = container.querySelector('[data-tt-banner="overview"]');
+      const bannerArtLoaded = [...(banner?.querySelectorAll("img") || [])].every(
+        (image) => image.complete && image.naturalWidth > 0,
+      );
       const nativeFallbackRendered = container.textContent.includes("Native fallback markup");
       const commandFeatures = [
         "Clock-In Distribution",
@@ -366,6 +370,8 @@ try {
       return {
         firstReady,
         commandMounted,
+        bannerVisible: Boolean(banner),
+        bannerArtLoaded,
         nativeFallbackRendered,
         commandFeatures,
         searchVisibleRows,
@@ -387,6 +393,8 @@ try {
 
     assert.equal(result.firstReady, true, "React Overview did not become ready.");
     assert.equal(result.commandMounted, true, "Command Overview did not mount as React.");
+    assert.equal(result.bannerVisible, true, "React Overview page banner is missing.");
+    assert.equal(result.bannerArtLoaded, true, "React Overview banner artwork did not load.");
     assert.equal(result.nativeFallbackRendered, false, "Overview unexpectedly rendered native HTML.");
     assert.equal(result.commandFeatures, true, "A required Overview component is missing.");
     assert.equal(result.searchVisibleRows, 1, "Overview search did not filter the table.");
@@ -418,6 +426,7 @@ try {
       viewport: viewport.name,
       dimensions: viewport.width + "x" + viewport.height,
       commandMounted: result.commandMounted,
+      bannerArtLoaded: result.bannerArtLoaded,
       referenceMounted: result.referenceMounted,
       searchVisibleRows: result.searchVisibleRows,
       locationFilteredRows: result.locationFilteredRows,
