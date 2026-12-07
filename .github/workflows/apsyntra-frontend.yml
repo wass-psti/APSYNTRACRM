@@ -673,6 +673,20 @@ jobs:
             -f supabase/migrations/20261207110000_cp_chatroom_01b_persistent_messaging.sql \
             -f sql/tests/cp-chatroom-01b-acceptance.sql
           PGDATABASE=chatroom_01b_disposable bash scripts/cp-chatroom-01b-concurrent-acceptance.sh
+      - name: Verify Chatroom management migration against existing messaging in isolated PostgreSQL 17
+        env:
+          PGPASSWORD: disposable_only
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+        run: |
+          createdb chatroom_01c_disposable
+          PGDATABASE=chatroom_01c_disposable psql -X -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-chatroom-01b-setup.sql \
+            -f supabase/migrations/20261207110000_cp_chatroom_01b_persistent_messaging.sql \
+            -f sql/tests/cp-chatroom-01b-acceptance.sql \
+            -f supabase/migrations/20261207150000_cp_chatroom_01c_management.sql \
+            -f sql/tests/cp-chatroom-01c-acceptance.sql
       - name: Verify Main Workspace owner Admin scope and workspace email isolation
         env:
           PGPASSWORD: disposable_only
