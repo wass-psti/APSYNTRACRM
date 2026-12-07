@@ -1,10 +1,10 @@
-import { createElement as h, Fragment, useState, useLayoutEffect, useRef } from "react";
+import { createElement as h, Fragment, createContext, useContext, useState, useLayoutEffect, useRef } from "react";
 import {
-  TT_LOG_COLUMNS, TT_LOG_PERIODS, TT_LOG_STATUSES, TT_LOG_SORT_MODES,
+  TT_LOG_DEFAULT_FILTERS, TT_LOG_COLUMNS, TT_LOG_PERIODS, TT_LOG_STATUSES, TT_LOG_SORT_MODES,
   timeTrackerLogModel, timeTrackerLogSearchText, timeTrackerLogWorkDuration,
   logInitials, logRowTime, logRowDate, locationLabel, phtDate
 } from "../../../../time-tracker-log.js";
-import { memberAvatarPath, memberAvatarUserId } from "../../../../member-avatars.js";
+import { memberAvatarUserId } from "../../../../member-avatars.js";
 
 const actionButton = (label, action, props = {}, ...children) =>
   h("button", { type: "button", "data-action": action, ...props }, ...(children.length ? children : [label]));
@@ -32,9 +32,11 @@ export function LogIcon({ name }) {
 function iconButton(action, label, icon, disabled = false, extraClass = "") {
   return actionButton(label, action, { className: "tt-log-icon " + extraClass, title: label, "aria-label": label, disabled }, h(LogIcon, { name: icon }));
 }
+export const LogAvatarPaths = createContext(null);
 export function LogAvatar({ row, className = "tt-log-avatar" }) {
   const id = memberAvatarUserId(row.ownerId);
-  const path = id && memberAvatarPath(id);
+  const avatarPaths = useContext(LogAvatarPaths);
+  const path = id && avatarPaths?.get(id);
   const initials = logInitials(row.name);
   return h("span", { className, "aria-hidden": true },
     path ? h("span", { "data-avatar-initials": "", "aria-hidden": true }, initials) : initials,
@@ -92,7 +94,7 @@ export function LogFilters({ model, search, onSearch }) {
               h("div", { className: "tt-log-custom-range", hidden: draft.period !== "custom" },
                 ["start", "end"].map((key, i) => h("label", { className: "tt-log-filter-field", key }, i === 0 ? "From" : "To", h("input", { type: "date", id: "tt-log-" + key, value: draft[key], onChange: e => update(key)(e.target.value) }))))),
             h("div", { className: "tt-log-filter-footer" },
-              actionButton("Reset", "tt-log-filter-reset", { onClick: () => { if (popover.current) popover.current.open = false; } }),
+              actionButton("Reset", "tt-log-filter-reset", { onClick: () => { setDraft(filterDraft(TT_LOG_DEFAULT_FILTERS)); if (popover.current) popover.current.open = false; } }),
               actionButton("Apply filters", "tt-log-filter-apply", { onClick: () => { if (draft.period !== "custom" || (draft.start && draft.end && draft.start <= draft.end)) { if (popover.current) popover.current.open = false; } } })))))));
 }
 export function LogToolbar({ model, screen }) {
@@ -154,7 +156,7 @@ export function LogRecords({ model, screen, inlineDetails }) {
     model.rows.length > 0 && h("p", { id: "tt-log-empty-search", className: "tt-log-empty", hidden: !!model.visible.length }, "No sessions match the current search."),
     h("p", { className: "tt-log-results-count", role: "status" }, h("span", { id: "tt-log-visible-count" }, model.visible.length), " of ", model.summary.sessions, " authorized sessions"));
 }
-export function TimeTrackerLogRegister({ screen, inlineDetails }) {
+export function TimeTrackerLogRegister({ screen, inlineDetails, renderExtras }) {
   const options = screen.filters || {};
   const [search, setSearch] = useState(options.search || "");
   const previousSearch = useRef(options.search || "");
@@ -167,5 +169,6 @@ export function TimeTrackerLogRegister({ screen, inlineDetails }) {
   const model = timeTrackerLogModel({ ...screen, filters: { ...options, search } });
   return h("section", { className: "tt-log tt-log-command", "aria-label": model.scopeLabel, "data-tt-log-reference": "", "data-tt-react-log-register": "" },
     h(LogFilters, { model, search, onSearch: setSearch }),
-    h(LogRecords, { model, screen, inlineDetails }));
+    h(LogRecords, { model, screen, inlineDetails }),
+    renderExtras?.(model));
 }
