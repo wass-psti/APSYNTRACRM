@@ -68,3 +68,33 @@ test('selected-intern Clock requires the signed shared-read RPC instead of silen
  assert.equal(await client.sharedReadSnapshot(access.boardId,access,null),null,
   'ordinary optional shared-read callers retain predeployment compatibility');
 });
+
+test('regular employees get a public, read-only Overview of everyone today with arrival labels',async()=>{
+ const {timeTrackerReferenceOverviewModel,renderReferenceOverview}=await import('../time-tracker-reference-pages.js');
+ const today=new Date();
+ const at=(h,m)=>{const d=new Date(today);const manila=new Date(d.getTime()+8*3600000).toISOString().slice(0,10);
+  return new Date(Date.parse(manila+'T00:00:00Z')+(h-8)*3600000+m*60000).toISOString();};
+ const rec=(id,user,ts)=>({id,ownerId:'cloud:'+user,clockIn:{timestamp:ts,location:'Office-Base Duty',department:'Engineering'},clockOut:null});
+ const live={...response,attendance:{version:1,records:[rec('self',self,at(7,50)),rec('peer',peer,at(8,30))]}};
+ for(const role of ['Employee','Supervisor','Finance']){
+  const sharedRead=projectTimeTrackerSharedRead(live,{...access,moduleRole:role});
+  assert.equal(sharedRead.overview.scope,'AUTHORIZED_WORKSPACE_TEAM');
+  assert.deepEqual(sharedRead.overview.rows.map(r=>[r.name,r.classification]).sort(),
+   [['Peer Person','Late'],['Self Person','On time']]);
+  assert.deepEqual(sharedRead.directory.map(u=>u.id),[self,peer]);
+ }
+ const sharedRead=projectTimeTrackerSharedRead(live,access);
+ const snapshot={status:'VERIFIED_READ',access:{...access,overviewDirectory:[{id:self,status:'active',display_name:'Self Person'}]},
+  sharedRead,overview:sharedRead.overview,log:sharedRead.log,records:[],otRequests:[]};
+ const model=timeTrackerReferenceOverviewModel(snapshot,today);
+ assert.deepEqual(model.people.map(p=>p.name).sort(),['Peer Person','Self Person']);
+ const html=renderReferenceOverview(snapshot,today);
+ assert.match(html,/Peer Person/);
+ assert.doesNotMatch(html,/>Unknown</);
+ // Name beside the avatar circle, never inside it.
+ assert.match(html,/<span class="ttr-avatar">[^<]*<\/span><strong>Peer Person<\/strong>/);
+ assert.doesNotMatch(html,/data-action="tt-log-admin-/);
+});
+test('the designated shared OJT intern read does not produce a workspace Overview',()=>{
+ assert.equal(projectTimeTrackerSharedRead({...response,internId:intern},access,intern).overview,null);
+});
