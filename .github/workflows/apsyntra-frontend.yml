@@ -524,7 +524,7 @@ jobs:
           echo "::error::Hosted production did not match the validated package after three attempts."
           exit 1
 
-      - name: Verify INTRACOM runtime against the deployed production Worker
+      - name: Verify INTRACOM and TimeTracker Clock runtime against the deployed production Worker
         if: github.ref == 'refs/heads/main' && steps.release_intent.outputs.deploy == 'true' && steps.cloudflare_hosted_acceptance.outcome == 'success'
         run: |
           set -euo pipefail
@@ -532,6 +532,7 @@ jobs:
           test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
           CHROME_BIN="$BROWSER" node scripts/cp-intracom-ui-03a-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
           CHROME_BIN="$BROWSER" node scripts/cp-intracom-ui-04a-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
+          CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01e1-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
 
       - name: Roll back the Worker if post-deployment acceptance fails
         id: cloudflare_rollback
