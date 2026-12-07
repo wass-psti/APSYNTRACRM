@@ -25,6 +25,8 @@ The reference Overview retains the weekly credited-hours chart, attendance distr
 
 Both paths retain the existing data-action attributes, tab targets, filter element IDs, table classes, and live-clock target used by the CRM controller. The existing CSV export and refresh controller remain the action owners.
 
+The React shell also retains the existing CP-TT-BANNER-01 page banner contract, including the shared Overview title/subtitle structure and the tracked static waves/Overview SVG assets. It does not create a separate banner design or asset pipeline.
+
 ### Compatibility boundary
 
 - Only the Overview screen is rendered by the new React component tree.
