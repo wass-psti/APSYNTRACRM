@@ -224,8 +224,9 @@ test("the Overview bridge adds no RPC, migrations, or alternate clients", () => 
   assert.notEqual(bridgeStart, -1);
   assert.ok(bridgeEnd > bridgeStart);
   const bridge = app.slice(bridgeStart, bridgeEnd);
-  assert.match(bridge, /timeTrackerReactMarkup = timeTrackerReactScreen/);
-  assert.match(bridge, /: renderTimeTrackerNative\(/);
+  assert.match(bridge, /timeTrackerReactMarkup = timeTrackerReactScreen\s*\?/);
+  assert.match(bridge, /TimeTracker Overview is temporarily unavailable/);
+  assert.match(bridge, /:\s*renderTimeTrackerNative\(/);
   assert.notEqual(modelStart, -1);
   assert.ok(modelEnd > modelStart);
   assert.doesNotMatch(
