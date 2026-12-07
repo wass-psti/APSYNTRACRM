@@ -290,7 +290,8 @@ try {
   assert.equal(desktopLayout.roleInitials, "E");
   assert.equal(desktopLayout.refreshText, "");
   assert.equal(desktopLayout.shortcutColor, "rgb(238, 235, 252)");
-  assert.equal(desktopLayout.activeUnderline, "rgb(83, 74, 183)");
+  // Persistent content tabs use the reference shell accent (#4f3fb8).
+  assert.equal(desktopLayout.activeUnderline, "rgb(79, 63, 184)");
   assert.equal(desktopLayout.headerBackground, "rgb(255, 255, 255)");
   assert.equal(desktopLayout.navOverflow, "auto");
   assert.equal(desktopLayout.clockLayout, "column");
