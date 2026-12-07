@@ -93,6 +93,7 @@ test("command Overview is rendered as a structured React component tree", () => 
   for (const feature of [
     "tt-native",
     "tt-app-header",
+    "tt-page-banner",
     "tt-navigation",
     "tt-overview-command",
     "tt-overview-hero",
@@ -118,6 +119,10 @@ test("command Overview is rendered as a structured React component tree", () => 
   assert.match(html, /Signed Operator/);
   assert.match(html, /Authorized Teammate/);
   assert.match(html, /Working now/);
+  assert.match(html, /data-tt-banner="overview"/);
+  assert.match(html, /src="\.\/frontend\/assets\/tt-banners\/waves\.svg"/);
+  assert.match(html, /src="\.\/frontend\/assets\/tt-banners\/overview\.svg"/);
+  assert.match(html, /Today’s attendance at a glance\./);
   assert.match(html, /Export CSV/);
   assert.match(html, /Philippine Time/);
   assert.match(html, /data-action="tt-overview-export"/);
