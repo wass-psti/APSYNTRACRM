@@ -247,8 +247,14 @@ test("Overview exposes accessible navigation, controls and landmarks", () => {
   }
 
   assert.match(referenceHtml, /aria-label="TimeTracker Overview"/);
-  assert.match(referenceHtml, /for="tt-overview-search"/);
-  assert.match(referenceHtml, /for="tt-overview-location"/);
+  assert.match(
+    referenceHtml,
+    /<label>Search attendance <input[^>]+id="tt-overview-search"/,
+  );
+  assert.match(
+    referenceHtml,
+    /<label>Location <select[^>]+id="tt-overview-location"/,
+  );
 });
 
 test("React Overview component source does not render HTML strings", () => {
