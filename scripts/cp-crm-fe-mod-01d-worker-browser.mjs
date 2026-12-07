@@ -281,9 +281,7 @@ try {
       );
       const bannerImagesLoaded =
         bannerImages.length === 2 &&
-        bannerImages.every(
-          (image) => image.complete && image.naturalWidth > 0,
-        );
+        bannerImages.every((image) => image.complete && image.naturalWidth > 0);
       const nativeFallbackRendered = container.textContent.includes(
         "Native fallback markup",
       );
