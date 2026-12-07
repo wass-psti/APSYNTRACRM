@@ -152,7 +152,7 @@ DECLARE actor uuid := private.chatroom_actor(p_workspace_id);
 BEGIN
   RETURN jsonb_build_object('workspaceId',p_workspace_id,'conversations',coalesce((
     SELECT jsonb_agg(jsonb_build_object('id',c.id,'kind',c.kind,'title',c.title,'managementVersion',1,
-      'canManageMembers',c.kind='group' AND c.created_by=actor,
+      'canManageMembers',c.kind='group' AND c.created_by=actor,'lastSequence',c.last_sequence,
       'displayName',CASE WHEN c.kind='group' THEN c.title
         ELSE private.chatroom_display_name(CASE WHEN c.direct_low=actor THEN c.direct_high ELSE c.direct_low END) END,
       'participants',(SELECT jsonb_agg(jsonb_build_object('id',p.user_id,
@@ -269,12 +269,15 @@ END $$;
 
 -- Delete for me: retain shared history; new messages or explicit reopen restore the list entry,
 -- but the requesting account's cleared message range never reappears.
-CREATE FUNCTION public.chatroom_delete_conversation_v1(p_workspace_id uuid,p_conversation_id uuid)
+CREATE FUNCTION public.chatroom_delete_conversation_v1(p_workspace_id uuid,p_conversation_id uuid,p_expected_sequence bigint)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE actor uuid := private.chatroom_lock_actor(p_workspace_id,p_conversation_id);
   last_seq bigint;
 BEGIN
   SELECT last_sequence INTO STRICT last_seq FROM private.chatroom_conversations WHERE id=p_conversation_id;
+  IF last_seq IS DISTINCT FROM p_expected_sequence THEN
+    RAISE EXCEPTION 'Conversation changed; refresh before deleting' USING ERRCODE='PT409';
+  END IF;
   UPDATE private.chatroom_participants SET hidden=true,
     cleared_through_sequence=greatest(cleared_through_sequence,last_seq)
     WHERE conversation_id=p_conversation_id AND user_id=actor;
@@ -329,11 +332,11 @@ REVOKE ALL ON FUNCTION private.chatroom_lock_actor(uuid,uuid),private.chatroom_s
 FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.chatroom_edit_message_v1(uuid,uuid,uuid,integer,text),
   public.chatroom_delete_message_v1(uuid,uuid,uuid,integer),
-  public.chatroom_delete_conversation_v1(uuid,uuid),
+  public.chatroom_delete_conversation_v1(uuid,uuid,bigint),
   public.chatroom_change_group_member_v1(uuid,uuid,uuid,boolean)
 FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.chatroom_edit_message_v1(uuid,uuid,uuid,integer,text),
   public.chatroom_delete_message_v1(uuid,uuid,uuid,integer),
-  public.chatroom_delete_conversation_v1(uuid,uuid),
+  public.chatroom_delete_conversation_v1(uuid,uuid,bigint),
   public.chatroom_change_group_member_v1(uuid,uuid,uuid,boolean)
 TO authenticated;
