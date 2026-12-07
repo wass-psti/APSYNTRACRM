@@ -69,18 +69,18 @@ export const TT_LOG_DEFAULT_FILTERS=Object.freeze({
 // CP-TT-LOG-02: the application opens the Log on Today (fewer rows to fetch and
 // draw); the renderer default stays All sessions for other callers.
 export const TT_LOG_INITIAL_FILTERS=Object.freeze({...TT_LOG_DEFAULT_FILTERS,view:'today'});
-const periods=[['all','All dates'],['today','Today'],
+export const TT_LOG_PERIODS=[['all','All dates'],['today','Today'],
  ['last7','Last 7 days'],['week','This week'],['month','This month'],['custom','Custom range']];
-const statuses=[['all','All statuses'],['Active','Active'],
+export const TT_LOG_STATUSES=[['all','All statuses'],['Active','Active'],
  ['Completed','Completed'],['Late','Late'],['Administrative closure','Administrative closure']];
-const sortModes=[['newest','Newest first'],['oldest','Oldest first']];
-const searchText=r=>[r.name,r.location,r.department,r.classification,r.status,
+export const TT_LOG_SORT_MODES=[['newest','Newest first'],['oldest','Oldest first']];
+export const timeTrackerLogSearchText=r=>[r.name,r.location,r.department,r.classification,r.status,
  manilaDay(r.clockIn),phtTime(r.clockIn)]
  .map(x=>String(x??'').toLocaleLowerCase()).join(' ');
 
 export function filterTimeTrackerLogRows(records=[],filters={},now=new Date()){
  const options={...TT_LOG_DEFAULT_FILTERS,...filters};
- const period=periods.some(([id])=>id===options.period)?options.period:'all';
+ const period=TT_LOG_PERIODS.some(([id])=>id===options.period)?options.period:'all';
  let result=filterMyAttendancePeriod(safeRows(records),['last7','custom'].includes(period)?'all':period,now);
  const today=manilaDay(now);
  const last7=manilaDay(new Date(new Date(now).getTime()-6*86400000));
@@ -97,7 +97,7 @@ export function filterTimeTrackerLogRows(records=[],filters={},now=new Date()){
    r.classification==='Late':
    options.status==='Administrative closure'?
    r.classification==='Administrative closure':r.status===options.status))&&
-  (!search||searchText(r).includes(search)));
+  (!search||timeTrackerLogSearchText(r).includes(search)));
  return [...result].sort((a,b)=>options.sort==='oldest'?
   Date.parse(a.clockIn)-Date.parse(b.clockIn):
   Date.parse(b.clockIn)-Date.parse(a.clockIn));
@@ -398,7 +398,7 @@ const icons={
 const iconButton=(action,label,icon,disabled=false,cls='')=>'<button type="button" class="tt-log-icon '+cls+'" aria-label="'+esc(label)+'" title="'+esc(label)+'" data-action="'+action+'"'+(disabled?' disabled':'')+'>'+icons[icon]+'</button>';
 const field=(label,id,values,selected)=>'<label class="tt-log-filter-field"><span>'+label+'</span>'+choices(id,values,selected)+'</label>';
 
-const TT_LOG_COLUMNS=Object.freeze([["in","Clock In"],["person","Employee"],["location","Working Location"],["department","Department"],["out","Clock Out"],["duration","Work Duration"],["status","Status"]]);
+export const TT_LOG_COLUMNS=Object.freeze([["in","Clock In"],["person","Employee"],["location","Working Location"],["department","Department"],["out","Clock Out"],["duration","Work Duration"],["status","Status"]]);
 const LOG_WIDTH_MIN=96,LOG_WIDTH_MAX=960,LOG_WIDTH_STEP=16;
 export function boundTimeTrackerLogWidth(value){
  return Math.max(LOG_WIDTH_MIN,Math.min(LOG_WIDTH_MAX,Math.round((Number(value)||LOG_WIDTH_MIN)/LOG_WIDTH_STEP)*LOG_WIDTH_STEP));
@@ -526,7 +526,7 @@ export function timeTrackerLogApprovedOtRecords(records=[],otRequests=[],otContr
 }
 
 const sessionRow=(r,query='',now=new Date(),gpsOptions={})=>{
- const hidden=query&&!searchText(r).includes(query.toLocaleLowerCase().trim());
+ const hidden=query&&!timeTrackerLogSearchText(r).includes(query.toLocaleLowerCase().trim());
  const selected=gpsOptions.selectedIds?.includes(r.id)===true;
  const viewing=gpsOptions.expandedRecordIds?.includes(r.id)===true;
  const done=r.status==='Completed';
@@ -535,7 +535,7 @@ const sessionRow=(r,query='',now=new Date(),gpsOptions={})=>{
  const approvedOt=gpsOptions.approvedOtRecords?.has(r)===true;
  const clockOutText=validTime(r.clockOut)?formatTimeTrackerClock(r.clockOut,{seconds:true})+(approvedOt?' - OT':''):'—';
  return '<tr class="tt-log-filterable aps-record-selectable'+(selected?' is-selected board-row-selected':'')+(viewing?' is-viewing':'')+
-  '" aria-selected="'+selected+'" data-record-id="'+esc(r.id)+'" data-log-search="'+esc(searchText(r))+'"'+
+  '" aria-selected="'+selected+'" data-record-id="'+esc(r.id)+'" data-log-search="'+esc(timeTrackerLogSearchText(r))+'"'+
   (hidden?' hidden':'')+'>'+
   '<td class="tt-log-check-cell">'+(gpsOptions.adminFullAccess?'<button type="button" class="tt-log-checkbox" role="checkbox" aria-checked="'+selected+'" aria-label="Select '+esc(r.name||'employee')+'" data-action="tt-log-row-select" data-record-id="'+esc(r.id)+'"'+(gpsOptions.adminBusy?' disabled':'')+'>'+(selected?'✓':'')+'</button>':'')+'</td>'+
   '<td colspan="7"><details class="tt-log-detail" data-record-id="'+esc(r.id)+'">'+
@@ -552,14 +552,7 @@ const sessionRow=(r,query='',now=new Date(),gpsOptions={})=>{
     state==='Active'?'tt-log-badge-active':'tt-log-badge-unknown')+'">'+esc(state)+'</span></span>'+
   '</summary>'+(gpsOptions.expandedRecordIds?.includes(r.id)?'':safeSessionDetails(r,now,gpsOptions))+'</details></td></tr>';
 };
-export function renderTimeTrackerLog({
- records=[],scope='OWN_ATTENDANCE_ONLY',filters={},now=new Date(),busy=false,
- otRequests=[],otContractActive=false,
- gpsEligible=false,gpsData=null,gpsBusy=false,gpsError='',gpsErrorRecordId='',
- expandedRecordIds=[],mapEnabled=false,mapTheme='map',
- adminEligible=false,adminFullAccess=adminEligible,adminCanCreate=adminFullAccess,adminDirectory=[],adminDepartments=[],selectedIds=[],adminEditor=null,adminDeleteConfirm=null,
- adminBusy=false,adminError='',adminSuccess=''
-}={}){
+export function timeTrackerLogModel({records=[],scope='OWN_ATTENDANCE_ONLY',filters={},now=new Date(),otRequests=[],otContractActive=false,selectedIds=[]}={}){
  const options={...TT_LOG_DEFAULT_FILTERS,...filters};
  const rows=filterTimeTrackerLogRows(records,{...options,search:''},now);
  const visible=filterTimeTrackerLogRows(records,options,now);
@@ -577,6 +570,18 @@ export function renderTimeTrackerLog({
  const allSelected=visibleStandard.length>0&&visibleStandard.every(r=>standardSelected.includes(r.id));
  const someSelected=visibleStandard.some(r=>standardSelected.includes(r.id));
  const selectionLabel=allSelected?'true':someSelected?'mixed':'false';
+ return {options,rows,visible,approvedOtRecords,editableVisible,standardSelected,query,summary,places,scopeLabel,totals,departments,visibleStandard,allSelected,someSelected,selectionLabel};
+}
+
+export function renderTimeTrackerLog({
+ records=[],scope='OWN_ATTENDANCE_ONLY',filters={},now=new Date(),busy=false,
+ otRequests=[],otContractActive=false,
+ gpsEligible=false,gpsData=null,gpsBusy=false,gpsError='',gpsErrorRecordId='',
+ expandedRecordIds=[],mapEnabled=false,mapTheme='map',
+ adminEligible=false,adminFullAccess=adminEligible,adminCanCreate=adminFullAccess,adminDirectory=[],adminDepartments=[],selectedIds=[],adminEditor=null,adminDeleteConfirm=null,
+ adminBusy=false,adminError='',adminSuccess=''
+}={}){
+ const {options,rows,visible,approvedOtRecords,editableVisible,standardSelected,query,summary,places,scopeLabel,totals,departments,selectionLabel}=timeTrackerLogModel({records,scope,filters,now,otRequests,otContractActive,selectedIds});
  return '<section class="tt-log tt-log-command" aria-label="'+scopeLabel+'" data-tt-log-reference>'+
   '<header class="tt-log-reference-header"><h2>Attendance Log</h2>'+
    '<section class="tt-log-controls" aria-label="Attendance Log filters">'+
@@ -595,11 +600,11 @@ export function renderTimeTrackerLog({
    '<div class="tt-log-filter-slot">'+
     '<details class="tt-log-filter-popover"><summary class="tt-log-filter-trigger">'+icons.filter+'Filter'+icons.chevron+'</summary>'+
      '<div class="tt-log-filter-panel"><div class="tt-log-filter-grid">'+
-      field('Date','tt-log-period',periods,options.period)+
-      field('Status','tt-log-status',statuses,options.status)+
+      field('Date','tt-log-period',TT_LOG_PERIODS,options.period)+
+      field('Status','tt-log-status',TT_LOG_STATUSES,options.status)+
       field('Working location','tt-log-location',[['all','All locations'],...places.map(v=>[v,locationLabel(v)])],options.location)+
       field('Department','tt-log-department',[['all','All departments'],...departments.map(v=>[v,v])],options.department)+
-      field('Sort by','tt-log-sort',sortModes,options.sort)+
+      field('Sort by','tt-log-sort',TT_LOG_SORT_MODES,options.sort)+
       '<div class="tt-log-custom-range"'+(options.period==='custom'?'':' hidden')+'><label class="tt-log-filter-field">From<input type="date" id="tt-log-start" value="'+esc(options.start)+'"></label><label class="tt-log-filter-field">To<input type="date" id="tt-log-end" value="'+esc(options.end)+'"></label></div>'+
      '</div><div class="tt-log-filter-footer"><button type="button" data-action="tt-log-filter-reset">Reset</button><button type="button" data-action="tt-log-filter-apply">Apply filters</button></div></div>'+
     '</details>'+'</div>'+
