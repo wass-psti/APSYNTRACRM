@@ -349,9 +349,7 @@ try {
       referenceExport?.click();
 
       const accessibility = {
-        unnamedButtons: [
-          ...container.querySelectorAll("button"),
-        ].filter(
+        unnamedButtons: [...container.querySelectorAll("button")].filter(
           (button) =>
             !button.textContent.trim() &&
             !button.getAttribute("aria-label") &&
@@ -365,18 +363,15 @@ try {
             !control.getAttribute("aria-labelledby") &&
             !(control.labels && control.labels.length),
         ).length,
-        unnamedCharts: [
-          ...container.querySelectorAll('[role="img"]'),
-        ].filter(
+        unnamedCharts: [...container.querySelectorAll('[role="img"]')].filter(
           (chart) =>
             !chart.getAttribute("aria-label") &&
             !chart.getAttribute("aria-labelledby"),
         ).length,
         tablesWithoutColumnHeaders: [
           ...container.querySelectorAll("table"),
-        ].filter(
-          (table) => !table.querySelector('thead th[scope="col"]'),
-        ).length,
+        ].filter((table) => !table.querySelector('thead th[scope="col"]'))
+          .length,
       };
 
       const layout = {
@@ -401,7 +396,9 @@ try {
         "Native Clock fallback",
       );
       const fallbackStructurePreserved = Boolean(
-        container.querySelector('.tt-react-host > .tt-native[data-screen="clock"]'),
+        container.querySelector(
+          '.tt-react-host > .tt-native[data-screen="clock"]',
+        ),
       );
 
       const stylesheet = document.querySelector(
