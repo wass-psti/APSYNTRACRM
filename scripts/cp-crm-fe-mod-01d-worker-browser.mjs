@@ -372,13 +372,40 @@ try {
       );
       referenceExport?.click();
 
+      const overflowElements = [
+        ...document.querySelectorAll("body *"),
+      ]
+        .map((element) => {
+          const rect = element.getBoundingClientRect();
+          return {
+            tag: element.tagName.toLowerCase(),
+            id: element.id || "",
+            className:
+              typeof element.className === "string"
+                ? element.className
+                : element.getAttribute("class") || "",
+            left: Math.round(rect.left * 10) / 10,
+            right: Math.round(rect.right * 10) / 10,
+            width: Math.round(rect.width * 10) / 10,
+            scrollWidth: element.scrollWidth,
+            clientWidth: element.clientWidth,
+          };
+        })
+        .filter(
+          (element) =>
+            element.left < -1 || element.right > window.innerWidth + 1,
+        )
+        .slice(0, 24);
       const layout = {
         bodyWidth: document.body.scrollWidth,
+        documentWidth: document.documentElement.scrollWidth,
+        appWidth: document.querySelector("#app")?.scrollWidth || 0,
         viewportWidth: window.innerWidth,
         overviewWidth:
           container.querySelector(".tt-native")?.getBoundingClientRect()
             .width || 0,
         navigationVisible: Boolean(container.querySelector(".tt-navigation")),
+        overflowElements,
       };
 
       const stylesheet = document.querySelector(
@@ -407,6 +434,13 @@ try {
         disposed: container.childElementCount === 0,
       };
     });
+
+    if (result.layout.bodyWidth > result.layout.viewportWidth + 1) {
+      console.log(
+        "CP_CRM_FE_MOD_01D_MOBILE_OVERFLOW_DIAGNOSTIC " +
+          JSON.stringify({ viewport: viewport.name, layout: result.layout }),
+      );
+    }
 
     assert.equal(
       result.firstReady,
