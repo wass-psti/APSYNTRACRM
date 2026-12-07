@@ -192,19 +192,47 @@ test("Overview receives a structured screen model and keeps native markup as fal
   assert.doesNotMatch(overview, /dangerouslySetInnerHTML|innerHTML/);
 });
 
-test("the bridge adds no migrations or alternate clients", () => {
+test("the Overview bridge adds no RPC, migrations, or alternate clients", () => {
   const host = readFileSync("frontend/time-tracker-react-host.js", "utf8");
   const mount = readFileSync("frontend/apps/TimeTracker/ui/mount.js", "utf8");
   const component = readFileSync(
     "frontend/apps/TimeTracker/ui/TimeTrackerApp.js",
     "utf8",
   );
+  const app = readFileSync("frontend/app.js", "utf8");
+  const reference = readFileSync(
+    "frontend/time-tracker-reference-pages.js",
+    "utf8",
+  );
+  const bridgeStart = app.indexOf(
+    "timeTrackerReactScreen = overviewSnapshot?.status",
+  );
+  const bridgeEnd = app.indexOf(
+    "timeTrackerReactMarkup = renderTimeTrackerNative",
+    bridgeStart,
+  );
+  const modelStart = reference.indexOf(
+    "export function timeTrackerReferenceOverviewModel",
+  );
+  const modelEnd = reference.indexOf(
+    "export function renderReferenceOverview",
+    modelStart,
+  );
 
+  assert.notEqual(bridgeStart, -1);
+  assert.ok(bridgeEnd > bridgeStart);
+  assert.notEqual(modelStart, -1);
+  assert.ok(modelEnd > modelStart);
   assert.doesNotMatch(
     host + mount + component,
     /createClient\s*\(|supabase\.createClient/,
   );
   assert.doesNotMatch(host + mount + component, /fetch\s*\(|\.rpc\s*\(/);
+  assert.doesNotMatch(app.slice(bridgeStart, bridgeEnd), /fetch\s*\(|\.rpc\s*\(/);
+  assert.doesNotMatch(
+    reference.slice(modelStart, modelEnd),
+    /fetch\s*\(|\.rpc\s*\(/,
+  );
   assert.match(mount, /createCrmRuntime/);
   assert.match(component, /CrmRuntimeProvider/);
 });
