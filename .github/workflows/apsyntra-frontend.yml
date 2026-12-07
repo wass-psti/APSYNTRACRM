@@ -33,6 +33,8 @@ on:
       - "scripts/build-intracom-react-host.mjs"
       - "scripts/build-timetracker-react-host.mjs"
       - "scripts/cp-crm-fe-mod-01c-worker-browser.mjs"
+      - "scripts/cp-crm-fe-mod-01d-worker-browser.mjs"
+      - "docs/CP-CRM-FE-MOD-01D.md"
       - "scripts/cp-intracom-ui-01-browser.mjs"
       - "scripts/cp-intracom-ui-02a-worker-browser.mjs"
       - "scripts/cp-intracom-ui-03a-worker-browser.mjs"
@@ -177,10 +179,13 @@ jobs:
           node --check scripts/build-intracom-react-host.mjs
           node --check scripts/build-timetracker-react-host.mjs
           node --check scripts/cp-crm-fe-mod-01c-worker-browser.mjs
+          node --check scripts/cp-crm-fe-mod-01d-worker-browser.mjs
           node --check frontend/time-tracker-react-host.js
           node --check frontend/apps/TimeTracker/ui/TimeTrackerApp.js
+          node --check frontend/apps/TimeTracker/ui/components/TimeTrackerOverview.js
           node --check frontend/apps/TimeTracker/ui/mount.js
           node --check frontend/tests/time-tracker-react-host.test.mjs
+          node --check frontend/tests/time-tracker-overview-react.test.mjs
           node --check scripts/cp-intracom-ui-02a-worker-browser.mjs
           node --check scripts/cp-intracom-ui-03a-worker-browser.mjs
           node --check scripts/cp-intracom-ui-04a-worker-browser.mjs
@@ -212,6 +217,7 @@ jobs:
           CHROME_BIN="$BROWSER" node scripts/cp-intracom-ui-03a-worker-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp-intracom-ui-04a-worker-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01c-worker-browser.mjs "$base"
+          CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01d-worker-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/verify-cloudflare-responsive-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp02-workspace-application-routing-browser.mjs
           CHROME_BIN="$BROWSER" node scripts/cp-crm-dropdown-02a-browser.mjs
@@ -247,8 +253,9 @@ jobs:
           node --check frontend/tests/react-host-contract.test.mjs
           node --check frontend/time-tracker-react-host.js
           node --check frontend/apps/TimeTracker/ui/TimeTrackerApp.js
+          node --check frontend/apps/TimeTracker/ui/components/TimeTrackerOverview.js
           node --check frontend/apps/TimeTracker/ui/mount.js
-          npx eslint frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs frontend/time-tracker-react-host.js frontend/apps/TimeTracker/ui/TimeTrackerApp.js frontend/apps/TimeTracker/ui/mount.js
+          npx eslint frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs frontend/time-tracker-react-host.js frontend/apps/TimeTracker/ui/TimeTrackerApp.js frontend/apps/TimeTracker/ui/components/TimeTrackerOverview.js frontend/apps/TimeTracker/ui/mount.js
           npx prettier --check frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs frontend/time-tracker-react-host.js frontend/apps/TimeTracker/ui/TimeTrackerApp.js frontend/apps/TimeTracker/ui/mount.js frontend/apps/TimeTracker/ui/styles.css scripts/build-timetracker-react-host.mjs frontend/tests/time-tracker-react-host.test.mjs
       - name: Type-check the shared CRM React platform
         run: npm run typecheck
