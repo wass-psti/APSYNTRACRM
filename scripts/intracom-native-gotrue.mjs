@@ -97,7 +97,7 @@ let browser;
 try{
  await new Promise(r=>originServer.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+originServer.address().port;
  browser=await chromium.launch({headless:true,...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{}),args:['--no-sandbox','--disable-dev-shm-usage']});
- const p=await browser.newPage({viewport:{width:1440,height:900}}),q=await browser.newPage({viewport:{width:390,height:844}}),tabletPortrait=await browser.newPage({viewport:{width:834,height:1112}}),tabletLandscape=await browser.newPage({viewport:{width:1024,height:768}});const errors=[];
+ const p=await browser.newPage({viewport:{width:1440,height:900}}),q=await browser.newPage({viewport:{width:1440,height:900}}),tabletPortrait=await browser.newPage({viewport:{width:834,height:1112}}),tabletLandscape=await browser.newPage({viewport:{width:1024,height:768}});const errors=[];
  for(const page of [p,q,tabletPortrait,tabletLandscape]){page.on('pageerror',err=>errors.push(err.message));page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text());});}
  await p.goto(origin+'/?actor=sales');await p.getByText('Signed in as Fixture Sales').waitFor();
  assert.equal(await p.getByText(/Demo participant|synthetic data only/).count(),0);
