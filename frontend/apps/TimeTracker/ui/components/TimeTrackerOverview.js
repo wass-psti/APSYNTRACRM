@@ -1414,7 +1414,7 @@ function ReferenceOverview({ snapshot, now, filters, onFiltersChange }) {
       "section",
       {
         className: "tt-reference-pages ttr-overview",
-        "aria-label": "overview",
+        "aria-label": "TimeTracker Overview",
       },
       h(ReferenceHeader, {
         title: "Overview",
@@ -1536,7 +1536,7 @@ function ReferenceOverview({ snapshot, now, filters, onFiltersChange }) {
 
   return h(
     "section",
-    { className: "tt-reference-pages ttr-overview", "aria-label": "overview" },
+    { className: "tt-reference-pages ttr-overview", "aria-label": "TimeTracker Overview" },
     h(ReferenceHeader, {
       title: "Overview",
       description: "Today’s attendance at a glance.",
