@@ -1,5 +1,6 @@
 import { createElement as h, Fragment, useLayoutEffect, useRef, useState } from "react";
 import { TT_LOCATIONS } from "../../../../time-tracker-policy.js";
+import { isTimeTrackerHomeNoteRequired } from "../../../../time-tracker-offsite-note.js";
 import { formatTimeTrackerDurationMs } from "../../../../time-tracker-duration-format.js";
 import { formatTimeTrackerAutoClockoutTime } from "../../../../time-tracker-auto-clockout.js";
 import { timeTrackerClockModel, timeTrackerGoalRemaining } from "../../../../time-tracker-ui.js";
@@ -93,19 +94,44 @@ function ClockDashboard({ model, now }) {
 }
 
 function ClockForm({ model, screen }) {
-  const { active, location, employeeDepartment, requireHomeNote, showActiveHomeNote, showHomeNote, adminLogged, writeReady } = model;
-  const { busy, clockPending, clockPendingAction, ojtMode, workPlanDraft, geoPromptVisible, clockStage } = screen;
+  const { active, employeeDepartment, showActiveHomeNote, adminLogged, writeReady } = model;
+  const [location, setLocation] = useState(model.location);
+  const [draft, setDraft] = useState(screen.workPlanDraft || "");
+  const [signedNote, setSignedNote] = useState(active?.workNote || "");
+  const [invalid, setInvalid] = useState(false);
+  const noteRef = useRef(null);
+  const formRef = useRef(null);
+  const requireHomeNote = !active && (screen.ojtMode
+    ? location === "Offsite (Home)"
+    : isTimeTrackerHomeNoteRequired(location, model.access?.email, model.access?.userId));
+  const noteValue = active ? signedNote : draft;
+  useLayoutEffect(() => {
+    const node = formRef.current;
+    const changeLocation = event => setLocation(event.detail);
+    node.addEventListener("tt-clock-location", changeLocation);
+    return () => node.removeEventListener("tt-clock-location", changeLocation);
+  }, []);
+  useLayoutEffect(() => {
+    if (active && noteRef.current?.ownerDocument.activeElement !== noteRef.current)
+      setSignedNote(active.workNote || "");
+  }, [active]);
+  useLayoutEffect(() => {
+    noteRef.current?.setCustomValidity(requireHomeNote && draft && !draft.trim()
+      ? "Work Plan is required for Offsite (Home)." : "");
+    if (!requireHomeNote || draft.trim()) setInvalid(false);
+  }, [requireHomeNote, draft]);
+  const { busy, clockPending, clockPendingAction, ojtMode, geoPromptVisible, clockStage } = screen;
   const label = busy && ({
     "auto-location": "Getting GPS for automatic clock-out…", "auto-saving": "Completing automatic clock-out…",
     location: "Getting GPS…", saving: "Saving securely…", verifying: "Verifying record…",
   })[clockStage] || (active ? "End session" : "Start session");
-  return h("form", { id: "tt-clock-form" },
+  return h("form", { id: "tt-clock-form", ref: formRef },
     active ? h("div", { className: "tt-active-session-context", "aria-label": "Active attendance details" },
       h("div", null, h("span", null, "⌖ Location"), h("strong", null, active.location === "Offsite (Home)" ? "Offsite · Home" : active.location)),
       h("div", null, h("span", null, "▦ Department"), h("strong", null, active.department)))
       : h(Fragment, null,
         h("label", { htmlFor: "tt-location" }, "Work Location",
-          h("select", { id: "tt-location", name: "tt-location", required: true, defaultValue: location },
+          h("select", { id: "tt-location", name: "tt-location", required: true, value: location, onChange: event => setLocation(event.target.value) },
             h("option", { value: "" }, "Select location…"),
             ...TT_LOCATIONS.map(value => h("option", { key: value, value }, value)))),
         div("tt-quick-location", h("span", null, "Quick select"),
@@ -114,12 +140,16 @@ function ClockForm({ model, screen }) {
         h("div", { className: "tt-employee-department", "aria-label": "Assigned employee department" },
           h("span", null, "Department"), h("strong", null, employeeDepartment || "Not assigned"),
           !employeeDepartment && h("small", null, "Ask your TimeTracker administrator to assign your department before clocking in."))),
-    h("label", { htmlFor: "tt-note", className: "tt-note-field", id: "tt-note-wrap", hidden: !(active ? showActiveHomeNote : showHomeNote) },
+    h("label", { htmlFor: "tt-note", className: "tt-note-field", id: "tt-note-wrap", hidden: !(active ? showActiveHomeNote : requireHomeNote) },
       "Work Plan", !active && h("span", { id: "tt-note-requirement" }, requireHomeNote ? " (required)" : " (optional)"),
       h("textarea", { id: "tt-note", required: !active && requireHomeNote, readOnly: Boolean(active),
-        ...(active ? { value: active.workNote || "", "data-tt-synced-work-note": active.workNote || "" } : { defaultValue: workPlanDraft || "" }),
+        ref: noteRef, value: noteValue, "aria-invalid": invalid ? true : undefined,
+        ...(active ? { "data-tt-synced-work-note": signedNote, onBlur: () => setSignedNote(active.workNote || "") } : {
+          onChange: event => setDraft(event.target.value),
+          onInvalid: () => setInvalid(true),
+        }),
         maxLength: 500, rows: 3, "aria-describedby": "tt-work-plan-validation", placeholder: "Describe your offsite work plan" }),
-      h("span", { id: "tt-work-plan-validation", className: "tt-work-plan-validation", role: "alert", hidden: true }, "Work Plan is required for Offsite (Home).")),
+      h("span", { id: "tt-work-plan-validation", className: "tt-work-plan-validation", role: "alert", hidden: !invalid || !requireHomeNote }, "Work Plan is required for Offsite (Home).")),
     geoPromptVisible && h("div", { className: "tt-location-readiness " + (model.locationEnabled ? "is-ready" : model.geoWarning ? "needs-action" : "needs-permission"), role: "status", "aria-live": "polite" },
       h("span", { className: "tt-location-indicator", "aria-hidden": true }, model.locationEnabled ? "✓" : "⌖"),
       div("tt-location-content", h("strong", null, model.geoTitle), h("p", null, model.geoDescription))),
@@ -157,7 +187,7 @@ export function TimeTrackerClockScreen(screen) {
     node.addEventListener("tt-clock-tick", onTick);
     return () => node.removeEventListener("tt-clock-tick", onTick);
   }, []);
-  const now = new Date(Math.max(new Date(screen.now || Date.now()).getTime(), tick || 0));
+  const now = new Date(tick ?? screen.now ?? Date.now());
   const model = timeTrackerClockModel(snapshot, busy, now, screen.clockPending, screen.clockPendingAction, screen.locationPreference, screen);
   return h("section", { className: "tt-native", "aria-label": "TimeTracker attendance application" },
     h("div", { className: "fm1-app tt-application", "data-tt-view": "clock", "data-tt-application-root": "",
