@@ -1,6 +1,7 @@
 import { createElement as h } from "react";
 import {
   filterTimeTrackerOverviewRows,
+  manilaDay,
   timeTrackerClockParts,
 } from "../../../../time-tracker-overview.js";
 import { TT_LOCATIONS } from "../../../../time-tracker-policy.js";
