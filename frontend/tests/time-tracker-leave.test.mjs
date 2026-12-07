@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {leaveDuration,renderLeaveManager,canFileForOthers,mountLeaveManager} from '../apps/TimeTracker/time-tracker-leave.js';
+import {leaveDuration,renderLeaveManager,canFileForOthers,mountLeaveManager,filterLeaveRequests,leaveDateWindow,leaveStatusLabel} from '../apps/TimeTracker/time-tracker-leave.js';
 
 test('inclusive date-only calculations exclude weekends in every browser timezone',()=>{
  assert.deepEqual(leaveDuration('2026-12-04','2026-12-07'),{calendarDays:4,workingDays:2});
@@ -43,9 +43,10 @@ test('pending work days remain separate from used credits',()=>{
  assert.match(html,/name="reason" maxlength="2000" required/);
 });
 
-test('reference navigation contains four tabs and file modal is shared',()=>{
+test('reference navigation contains three tabs (History merged into Requests) and file modal is shared',()=>{
  const html=renderLeaveManager({...snapshot,can_review:true},{modal:{kind:'file'}});
- assert.equal((html.match(/data-lrm-action="tab"/g)||[]).length,4);
+ assert.equal((html.match(/data-lrm-action="tab"/g)||[]).length,3);
+ assert.doesNotMatch(html,/data-tab="history"/);
  assert.match(html,/Leave Manager/);
  assert.match(html,/<dialog/);
  assert.match(html,/value="Myself" readonly/);
@@ -110,4 +111,89 @@ test('same mounted scope retains content, filters and open filing modal during b
  assert.doesNotMatch(markup,/<dialog/);assert.doesNotMatch(markup,/data-lrm-action="approve"/);
  current=false;connected=false;const before=reads;
  now+=16000;await mountLeaveManager(host,opts);assert.equal(reads,before);
+});
+
+const decided={...snapshot,can_review:true,actor_id:'hr',role:'HR',
+ types:[...snapshot.types,{id:'official',name:'Official Business / Leave',deduction:'none'},{id:'paternity_maternity',name:'Paternity/Maternity Leave',deduction:'unconfigured'}],
+ requests:[
+  ...snapshot.requests,
+  {id:'c',employee_id:'other',employee_name:'Other',type_id:'vacation',start_date:'2026-11-03',end_date:'2026-11-04',working_days:2,calendar_days:2,status:'Approved Without Pay',reason:'Family trip',reviewed_by:'hr',reviewed_at:'2026-11-01T02:00:00Z'},
+  {id:'d',employee_id:'other',employee_name:'Other',type_id:'vacation',start_date:'2026-10-05',end_date:'2026-10-05',working_days:1,calendar_days:1,status:'Rejected',reason:'Errand',reviewed_by:'hr',reviewed_at:'2026-10-01T02:00:00Z',review_comment:'Peak week'}
+ ],
+ history:[{request_id:'c',new_status:'Approved Without Pay',actor_name:'Helen HR',created_at:'2026-11-01T02:00:00Z'},{request_id:'d',new_status:'Rejected',actor_name:'Helen HR',created_at:'2026-10-01T02:00:00Z',comment:'Peak week'}]
+};
+test('Requests shows reason before dates and who decided each request',()=>{
+ const html=renderLeaveManager(decided,{tab:'requests'});
+ const head=html.slice(html.indexOf('<thead>'),html.indexOf('</thead>'));
+ assert.ok(head.indexOf('Reason')<head.indexOf('Dates'));
+ assert.match(head,/Decided by/);
+ assert.match(html,/Helen HR/);
+ assert.match(html,/Awaiting review/);
+ assert.match(html,/Approved without Pay/);
+ assert.match(html,/How leave approval works/);
+ assert.match(html,/data-lrm-action="export"/);
+});
+test('Requests carries the former History filters with a simple date preset',()=>{
+ const html=renderLeaveManager(decided,{tab:'requests'});
+ assert.match(html,/data-lrm-range/);
+ assert.match(html,/data-lrm-type/);
+ assert.doesNotMatch(html,/data-lrm-from/);
+ assert.match(renderLeaveManager(decided,{tab:'requests',range:'custom'}),/data-lrm-from/);
+ assert.deepEqual(leaveDateWindow('last_month','2026-12-07'),['2026-11-01','2026-11-30']);
+ assert.deepEqual(leaveDateWindow('this_year','2026-12-07'),['2026-01-01','2026-12-31']);
+ assert.deepEqual(leaveDateWindow('upcoming','2026-12-07'),['2026-12-07','']);
+ const ids=opts=>filterLeaveRequests(decided,opts).map(r=>r.id).sort();
+ assert.deepEqual(ids({range:'last_month'}),['c']);
+ assert.deepEqual(ids({status:'Approved Without Pay'}),['c']);
+ assert.deepEqual(ids({status:'Approved'}),[]);
+ assert.deepEqual(ids({status:'Rejected',filter:'errand'}),['d']);
+ assert.deepEqual(ids({range:'custom',from:'2026-10-01',to:'2026-10-31'}),['d']);
+});
+test('approval dialog specifies paid and unpaid outcomes and blocks paid approval without credits',()=>{
+ const ok=renderLeaveManager({...decided,balances:[{employee_id:'other',type_id:'vacation',allocated:10,used:0,remaining:10}]},{tab:'requests',modal:{kind:'approve',id:'b'}});
+ assert.match(ok,/Deducts 2 days from Vacation Leave credits \(10 left → 8 left\)/);
+ assert.match(ok,/No leave credits are deducted/);
+ assert.doesNotMatch(ok,/data-status="Approved" disabled/);
+ const short=renderLeaveManager({...decided,balances:[{employee_id:'other',type_id:'vacation',allocated:1,used:0,remaining:1}]},{tab:'requests',modal:{kind:'approve',id:'b'}});
+ assert.match(short,/data-status="Approved" disabled/);
+ assert.match(short,/data-status="Approved Without Pay"/);
+ const unconfigured=renderLeaveManager({...decided,requests:[{...decided.requests[1],type_id:'paternity_maternity'}]},{tab:'requests',modal:{kind:'approve',id:'b'}});
+ assert.match(unconfigured,/paid policy .* is not configured/);
+});
+test('rejection is final and requires feedback; reviewers cannot open dialogs for their own request',()=>{
+ const html=renderLeaveManager(decided,{tab:'requests',modal:{kind:'reject',id:'b'}});
+ assert.match(html,/Rejection is final/);
+ assert.match(html,/data-lrm-note maxlength="2000" required/);
+ assert.match(html,/data-status="Rejected"/);
+ const own=renderLeaveManager({...decided,actor_id:'other'},{tab:'requests',modal:{kind:'reject',id:'b'}});
+ assert.doesNotMatch(own,/<dialog/);
+ const rows=renderLeaveManager(decided,{tab:'requests',status:'Rejected'});
+ assert.doesNotMatch(rows.slice(rows.indexOf('<tbody>')),/data-lrm-action="approve"/);
+ assert.equal(leaveStatusLabel('Approved'),'Approved with Pay');
+});
+
+test('Requests shows the filing date and time under the employee name, and in the export columns',()=>{
+ const data={...decided,requests:decided.requests.map(r=>({...r,submitted_at:'2026-12-03T03:02:58Z'}))};
+ const html=renderLeaveManager(data,{tab:'requests'});
+ assert.match(html,/<strong>Other<\/strong><small class="tt-lrm-filed">Filed <time datetime="2026-12-03T03:02:58Z">Dec 3, 2026, 11:02 AM<\/time><\/small>/);
+ const dash=renderLeaveManager(data,{tab:'dashboard'});
+ assert.match(dash,/class="tt-lrm-filed"/);
+});
+test('leave details show a short summary with history folded away and context-appropriate actions',()=>{
+ const data={...decided,requests:decided.requests.map(r=>({...r,submitted_at:'2026-11-01T01:00:00Z'}))};
+ const approved=renderLeaveManager(data,{tab:'requests',modal:{kind:'view',id:'c'}});
+ assert.match(approved,/<dt>Leave dates<\/dt>/);
+ assert.match(approved,/<dt>Filed<\/dt><dd>Nov 1, 2026, 9:00 AM/);
+ assert.match(approved,/<dt>Decision<\/dt><dd>Helen HR/);
+ assert.match(approved,/Unpaid · no leave credits deducted/);
+ assert.match(approved,/<details class="tt-lrm-detail-activity"><summary>Activity \(1\)/);
+ assert.doesNotMatch(approved.slice(approved.indexOf('<dialog')),/<table/);
+ const rejected=renderLeaveManager(data,{tab:'requests',modal:{kind:'view',id:'d'}});
+ assert.match(rejected,/Rejection feedback<\/h4><p>Peak week/);
+ const pending=renderLeaveManager(data,{tab:'requests',modal:{kind:'view',id:'b'}});
+ assert.match(pending,/data-lrm-action="approve"[^>]*>Approve…/);
+ assert.match(pending,/data-lrm-action="reject"/);
+ const own=renderLeaveManager({...data,can_review:false,actor_id:'employee'},{tab:'requests',modal:{kind:'view',id:'a'}});
+ assert.match(own,/Cancel request/);
+ assert.doesNotMatch(own,/Approve…/);
 });

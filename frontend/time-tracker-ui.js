@@ -52,6 +52,36 @@ const TT_PAGE_TITLES=Object.freeze({
  overview:'Overview',employees:'Employees',log:'Attendance Log',ot:'Overtime',leave:'Leave Manager',
  reports:'Reports',calendar:'Calendar',hours:'My Hours',monitor:'Monitor',team:'Team',gps:'GPS'
 });
+/** One line under each page banner title (replaces each view's own small description). */
+const TT_PAGE_DESCRIPTIONS=Object.freeze({
+ overview:'Today’s attendance at a glance.',
+ employees:'Active employees registered for TimeTracker in this workspace.',
+ log:'Review attendance history and attendance evidence.',
+ ot:'Review and file overtime requests.',
+ leave:'File, review and track leave requests.',
+ reports:'Review attendance and hours worked.',
+ calendar:'Attendance, approved overtime and verified holidays.',
+ hours:'Your time and attendance this week.',
+ team:'Review the team directory and attendance context.',
+ monitor:'API health and operational diagnostics · on demand, no recurring telemetry.',
+ gps:'Locations come only from recorded clock-in and clock-out events.'
+});
+/** Decorative banner art: replaceable static SVGs in frontend/assets/tt-banners/
+ * (waves.svg + one icon card per page). Plain <img>: cached, decoded off the main
+ * thread, fixed size so nothing shifts while loading. */
+const TT_BANNER_ART='./frontend/assets/tt-banners/';
+const TT_BANNER_ICONS=new Set(['overview','clock','employees','log','ot','leave','reports','calendar','hours','team','monitor','gps']);
+function bannerArt(view){
+ return '<img class="tt-page-banner-waves" src="'+TT_BANNER_ART+'waves.svg" alt="" aria-hidden="true" width="1000" height="140" decoding="async" draggable="false">'+
+  (TT_BANNER_ICONS.has(view)?'<img class="tt-page-banner-icon" src="'+TT_BANNER_ART+view+'.svg" alt="" aria-hidden="true" width="120" height="100" decoding="async" draggable="false">':'');
+}
+/** Full-width page banner: centered title and description over static SVG art. */
+function pageBanner(view,title){
+ const description=TT_PAGE_DESCRIPTIONS[view]||'';
+ return '<header class="tt-page-banner" data-tt-banner="'+esc(view)+'">'+bannerArt(view)+
+  '<h2 class="tt-page-title" data-tt-page-title>'+esc(title)+'</h2>'+
+  (description?'<p class="tt-page-subtitle">'+esc(description)+'</p>':'')+'</header>';
+}
 const select=(id,values,placeholder,selected='')=>
  '<select id="'+id+'" name="'+id+'" required>'+
  '<option value="">'+esc(placeholder)+'</option>'+
@@ -350,8 +380,10 @@ function clockPage(result,busy,now,clockPending=false,clockPendingAction='clock-
   autoClockout.status==='DUE'?'Automatic clock-out due · scheduled cutoff ':
   'Automatic clock-out monitoring unavailable';
  let html='<div class="tt-clock-stage tt-command-center">'+
+  (referenceShell?'<header class="tt-page-banner tt-clock-banner" data-tt-banner="clock">'+bannerArt('clock'):'')+
   '<h2 class="tt-reference-welcome"><span data-tt-welcome-greeting>'+t.greeting+'</span> '+
    esc(referenceShell?(String(displayName||'').trim().split(/\s+/)[0]||'there'):(displayName||(access?.moduleRole==='System Admin'?'System admin':access?.moduleRole)||''))+(referenceShell?'!':'')+'</h2>'+
+  (referenceShell?'<p class="tt-page-subtitle">Start or end your attendance session.</p></header>':'')+
   (referenceShell?'<button type="button" class="tt-reference-refresh" data-action="tt-refresh"'+(busy?' disabled':'')+'>Refresh attendance</button>':'')+
   '<div class="tt-command-layout tt-clock-compact" data-session-state="'+(active?'active':'idle')+'">'+
    '<section class="tt-time-dashboard" aria-label="Live time and attendance summary">'+
@@ -799,7 +831,7 @@ export function renderTimeTrackerNative({
  let html='<section class="tt-native" aria-label="TimeTracker attendance application"><div class="fm1-app tt-application" data-tt-view="'+selected+'" data-tt-application-root'+(reference?' data-tt-reference-shell':'')+(pageTitle?' data-tt-page-titled':'')+'>'+
   (reference?'':head(verified?result.access:null,busy,selected))+
   navigation(selected,busy,verified&&teamEligible===true,verified&&gpsEligible===true,employeesEligible,verified&&!sharedOjt)+
-  (pageTitle?'<h2 class="tt-page-title" data-tt-page-title>'+esc(pageTitle)+'</h2>':'')+
+  (pageTitle?pageBanner(selected,pageTitle):'')+
   // CP-SHELL-04: GPS carries its own intro, status and refresh like the reference pages.
   (referencePage||(reference&&selected==='gps')||selected==='employees'||selected==='leave'||(verified&&['log','ot'].includes(selected))?'':applicationHeading(selected,busy,verified&&adminEligible,verified&&adminFullAccess)+((verified&&(selected==='log'||(selected==='clock'&&(ojtMode||(TT_LIVE_ATTENDANCE_WRITES_ACCEPTED&&result.access?.attendanceWritesAccepted===true)))))?'':notifications(verified,verified&&result.access?.attendanceWritesAccepted===true,busy)));
  if(busy&&verified&&selected==='clock')html+='<div class="tt-clock-sync-status" role="status" aria-live="polite">'+
