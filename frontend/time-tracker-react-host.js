@@ -1,4 +1,4 @@
-const REACT_HOST_VERSION = "cp-crm-fe-mod-01d-20261207";
+const REACT_HOST_VERSION = "cp-crm-fe-mod-01e1-20261207b";
 const REACT_HOST_URL = new URL(
   "./apps/TimeTracker/ui/generated/timetracker-react-host.js?v=" +
     REACT_HOST_VERSION,
