@@ -2563,7 +2563,7 @@ function renderTimeTrackerApplication(){
     leaveEligible:!isSharedOjtActor()
    },
    onFiltersChange:nextFilters=>{
-    if(state.view!=='board'||state.tab!=='attendance'||state.ttView!=='overview')return;
+    if(state.ttView!=='overview')return;
     state.ttOverviewFilters={...state.ttOverviewFilters,...nextFilters};
     render();
    }
