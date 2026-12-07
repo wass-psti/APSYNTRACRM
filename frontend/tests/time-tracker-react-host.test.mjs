@@ -185,10 +185,7 @@ test(
     );
   
     assert.match(app, /timeTrackerDisplaySnapshot\(\)/);
-    assert.match(
-      app,
-      /timeTrackerReactScreen\s*=\s*overviewSnapshot\?\.status/,
-    );
+    assert.match(app, /timeTrackerReactScreen\s*=\s*overviewSnapshot\?\.status/);
     assert.match(app, /screen:timeTrackerReactScreen/);
     assert.match(component, /screen\?\.type === "overview"/);
     assert.match(component, /h\(TimeTrackerOverviewScreen, screen\)/);
