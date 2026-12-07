@@ -370,6 +370,24 @@ try {
         navigationVisible: Boolean(container.querySelector(".tt-navigation")),
       };
 
+      const nativeClockHtml =
+        '<section class="tt-native"><p>Native Clock fallback</p></section>';
+      const clockFallbackReady = await syncTimeTrackerReact({
+        container,
+        auth,
+        api,
+        userId,
+        workspaceId,
+        html: nativeClockHtml,
+        screen: null,
+      });
+      const clockFallbackRendered = container.textContent.includes(
+        "Native Clock fallback",
+      );
+      const clockFallbackMounted = Boolean(
+        container.querySelector(".tt-react-host .tt-native"),
+      );
+
       const stylesheet = document.querySelector(
         'link[data-tt-react-styles][data-tt-react-styles="ready"]',
       );
@@ -394,6 +412,9 @@ try {
         referenceFilterValue,
         referenceFilteredRows,
         layout,
+        clockFallbackReady,
+        clockFallbackRendered,
+        clockFallbackMounted,
         stylesheetLoaded: Boolean(stylesheet),
         disposed: container.childElementCount === 0,
       };
@@ -417,6 +438,9 @@ try {
     assert.equal(result.referenceSearchRows, 1, "Reference Overview search did not filter records.");
     assert.equal(result.referenceFilterValue, "Local Field Works");
     assert.equal(result.referenceFilteredRows, 1, "Reference Overview location filter did not update rows.");
+    assert.equal(result.clockFallbackReady, true, "Native Clock fallback did not update the React root.");
+    assert.equal(result.clockFallbackRendered, true, "Native Clock markup was not preserved.");
+    assert.equal(result.clockFallbackMounted, true, "Native Clock fallback was not mounted inside the React host.");
     assert.equal(result.layout.navigationVisible, true);
     assert.ok(result.layout.overviewWidth > 0);
     assert.ok(
@@ -439,6 +463,7 @@ try {
       searchVisibleRows: result.searchVisibleRows,
       locationFilteredRows: result.locationFilteredRows,
       oldestFirst: result.firstSortedName,
+      clockFallbackRendered: result.clockFallbackRendered,
       delegatedActions: result.actions.length,
       noHorizontalOverflow: result.layout.bodyWidth <= result.layout.viewportWidth + 1,
       stylesheetLoaded: result.stylesheetLoaded,
