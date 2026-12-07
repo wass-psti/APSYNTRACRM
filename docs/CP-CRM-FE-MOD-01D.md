@@ -38,7 +38,22 @@ Migrate the TimeTracker Overview screen to actual React components while preserv
 
 ## Validation status
 
-Implementation was merged to public `main` through PR #1168. Mainline regression, React Overview browser acceptance, and hosted Cloudflare revision verification are being reconciled; production acceptance remains pending until the exact deployed revision is confirmed.
+Implementation is **VERIFIED and DEPLOYED** on public `main`.
+
+- Merge: PR #1168, merge commit `a47f85bfa0a2120a19f7d05822fc3540d1805edb`
+- Final verified main revision: `c4256e9f6c7b51d6aee9c95e86969e59578e4575`
+- Final validation workflow: [run 47740394527](https://github.com/wass-psti/APSYNTRACRM/actions/runs/47740394527) — all eight jobs succeeded
+- React Overview component tests, accessibility assertions, React host source quality, type-checking, shared adapter tests, JavaScript syntax, and Cloudflare runtime build passed
+- Chromium acceptance passed at desktop (1440×900), tablet portrait (834×1112), tablet landscape (1024×768), and mobile (390×844)
+- Both command and reference Overview shells mounted as React; search, location filtering, oldest-first sorting, export/refresh action delegation, and responsive layout checks passed
+- Browser acceptance reported zero page errors, console errors, failed requests, failed responses, or horizontal overflow
+- Production Worker deployment: `apsyntracrm`, version `85620cf9-184b-4d6b-8509-9a1e816e25b7`
+- Hosted asset verification: **success**, against the exact validated main revision
+- Retained release artifact: `public-release-c4256e9f6c7b51d6aee9c95e86969e59578e4575-1`, SHA-256 `ac00de540cfdd03958bcb7da72aed1172c6e2f66777b6975a685b4153895a0ef`
+
+Production URL: https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/
+
+The React Overview test is named `cp-crm-fe-mod-01d-overview-react.test.mjs` so it runs in the dependency-equipped frontend validation job rather than the legacy `time-tracker-*.test.mjs` wildcard job. No new runtime dependency, RPC, database migration, role, or authorization policy was introduced.
 
 ## Next progression
 
