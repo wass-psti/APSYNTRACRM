@@ -16,6 +16,7 @@ test('lazy loading, synchronous mount, idempotency and disposal',async()=>{
  const host=createOrderIntakeRegistryHost({loadHost:async()=>{
   loads++;return {mountOrderIntakeHost(element,received){
    assert.equal(received.model,props.model);markers.add('[data-oi-react-table]');mounts++;
+   element.innerHTML='react output';
    return {dispose:()=>disposals++};
   }};
  }});
