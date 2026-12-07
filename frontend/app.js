@@ -7,7 +7,7 @@ import {syncFuelTrans} from './fueltrans-lazy.js';
 import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-02a3';
 import {syncIntracom} from './intracom-host.js?v=cp-intracom-ui-04a-20261204';
 import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01a-20261207b';
-import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-crm-fe-mod-01e1-20261207';
+import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-crm-fe-mod-01e1-20261207b';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP} from './intracom-route.js';
 import {CHATROOM_SECTION,CHATROOM_ROUTE,CHATROOM_HOST_MARKUP} from './chatroom-route.js';
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01';
@@ -1165,7 +1165,7 @@ async function refreshCorrectedTimeTrackerClock({onFocus=false,force=false}={}){
    }
   }
   if(root.querySelector('[data-tt-react-clock]')){
-   if(changed||reconciled)render();
+   if(changed||reconciled)syncMountedTimeTrackerReactClock();
    return;
   }
   if(sessionChanged||reconciled||(changed&&!state.ttClockPending)){
@@ -2664,6 +2664,32 @@ function renderTimeTrackerApplication(){
   gpsDiagnosticsAvailable:getTimeTrackerGpsDiagnostics().events.length>0
  });
  return TIMETRACKER_REACT_HOST_MARKUP;
+}
+// A signed Clock correction updates only the mounted application, never the CRM
+// shell. Reuse the normal screen projection and fresh native fallback markup.
+function syncMountedTimeTrackerReactClock(){
+ const container=root.querySelector('#timetracker-react-host');
+ if(!container?.isConnected||!container.querySelector('[data-tt-react-clock]')||
+    state.view!=='board'||state.tab!=='attendance'||state.ttView!=='clock'||
+    state.workspaceTransitionPending||!auth.isSignedIn||
+    state.context?.user_id!==auth.userId)return false;
+ const route=routeSerial,run=state.ttRunId,boardId=state.boardId,
+  userId=state.context.user_id,workspaceId=state.context.workspace_id;
+ renderTimeTrackerApplication();
+ const html=timeTrackerReactMarkup,screen=timeTrackerReactScreen;
+ void syncTimeTrackerReact({container,auth,api:db,userId,workspaceId,html,screen}).then(()=>{
+  if(!container.isConnected||root.querySelector('#timetracker-react-host')!==container||
+     route!==routeSerial||run!==state.ttRunId||boardId!==state.boardId||
+     !auth.isSignedIn||auth.userId!==userId||state.context?.user_id!==userId||
+     state.context?.workspace_id!==workspaceId||state.workspaceTransitionPending||
+     state.view!=='board'||state.tab!=='attendance'||state.ttView!=='clock'||
+     timeTrackerReactScreen!==screen)return;
+  timeTrackerReactAppliedMarkup=html;
+  maintainTimeTrackerClock();
+  if(state.ttStandalone)stopTimeTrackerPixi();
+  else mountTimeTrackerPixi(root);
+ });
+ return true;
 }
 function renderFundTrackerApplication(){
  // A background financial read must not replace an already rendered tracker.
@@ -7021,13 +7047,14 @@ async function refreshCorrectedTimeTrackerOjtClock({onFocus=false,force=false}={
    if(oldActive?.id!==newActive?.id||oldActive?.clockOut!==newActive?.clockOut)
     state.ttOjtSuccess='';
   }
-  if(changed||hadError)render();
+  if((changed||hadError)&&!syncMountedTimeTrackerReactClock())render();
  }catch(err){
   // Keep the last verified Clock state, but make an unavailable authoritative
   // read visible instead of silently presenting a potentially false idle Clock.
   const message=errorMessage(err);
   if(state.ttAttendance===before&&state.ttOjtSelected===selected&&state.ttOjtError!==message){
-   state.ttOjtError=message;render();
+   state.ttOjtError=message;
+   if(!syncMountedTimeTrackerReactClock())render();
   }
  }finally{
   if(request===ttOjtClockSyncRun)ttOjtClockSyncInFlight=false;
