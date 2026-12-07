@@ -24,7 +24,7 @@ try {
         document.documentElement.dataset.theme = theme;
         document.body.dataset.theme = theme;
         const container = document.querySelector("#timetracker-react-host");
-        const { syncTimeTrackerReact } = await import("./frontend/time-tracker-react-host.js?v=cp-crm-fe-mod-01e1-20261207");
+        const { syncTimeTrackerReact } = await import("./frontend/time-tracker-react-host.js?v=cp-crm-fe-mod-01e1-20261207b");
         const userId = "a1208d7e-8d27-4f77-947a-9c6fcd742ed0";
         const workspaceId = "00000000-0000-4000-8000-000000000001";
         const access = { userId, moduleRole: "Employee", employeeDepartment: "Engineering", attendanceWritesAccepted: true, email: "fixture@example.invalid" };
@@ -97,11 +97,23 @@ try {
       assert.equal(await note.getAttribute("readonly"), "");
       await note.focus();
       await page.evaluate(() => {
+        window.clockFixture.originalStage = document.querySelector("[data-tt-react-clock]");
+        window.clockFixture.originalForm = document.querySelector("#tt-clock-form");
+        window.clockFixture.originalRing = document.querySelector("#tt-session-progress");
+      });
+      await page.evaluate(() => {
         const { running, active, update } = window.clockFixture;
         const corrected = { ...active, workNote: "Corrected plan" };
         return update({ snapshot: { ...running, active: corrected, records: [corrected], autoClockout: { recordId: active.id, status: "OVERTIME", overtimeCutoffAt: "2026-12-07T11:00:00Z" } } });
       });
       assert.equal(await note.inputValue(), "Signed plan");
+      assert.equal(await page.evaluate(() => {
+        const fixture = window.clockFixture;
+        return document.querySelector("[data-tt-react-clock]") === fixture.originalStage &&
+          document.querySelector("#tt-clock-form") === fixture.originalForm &&
+          document.querySelector("#tt-session-progress") === fixture.originalRing &&
+          document.activeElement === document.querySelector("#tt-note");
+      }), true, "Signed correction must retain the mounted Clock, form, progress ring and focus");
       await note.blur();
       await page.waitForFunction(() => document.querySelector("#tt-note")?.value === "Corrected plan");
       assert.match(await page.locator(".tt-auto-clockout-state").textContent(), /Approved overtime active/);
