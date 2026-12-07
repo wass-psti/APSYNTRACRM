@@ -214,6 +214,7 @@ test("React Overview component source does not render HTML strings", () => {
     "frontend/apps/TimeTracker/ui/TimeTrackerApp.js",
     "utf8",
   );
+  const runtime = readFileSync("frontend/app.js", "utf8");
   const native = readFileSync("frontend/time-tracker-ui.js", "utf8");
 
   assert.doesNotMatch(component, /dangerouslySetInnerHTML|insertAdjacentHTML|innerHTML/);
@@ -222,10 +223,10 @@ test("React Overview component source does not render HTML strings", () => {
   assert.match(app, /dangerouslySetInnerHTML/);
   assert.match(native, /renderTimeTrackerOverview/);
 
-  const searchStart = app.indexOf("if(event.target.id==='tt-overview-search'");
-  const searchEnd = app.indexOf("if(event.target.id==='tt-log-search'", searchStart);
+  const searchStart = runtime.indexOf("if(event.target.id==='tt-overview-search'");
+  const searchEnd = runtime.indexOf("if(event.target.id==='tt-log-search'", searchStart);
   assert.ok(searchStart >= 0 && searchEnd > searchStart);
-  const overviewSearchHandler = app.slice(searchStart, searchEnd);
+  const overviewSearchHandler = runtime.slice(searchStart, searchEnd);
   assert.match(overviewSearchHandler, /state.ttView==='overview'/);
   assert.doesNotMatch(overviewSearchHandler, /state.view==='board'/);
 });
