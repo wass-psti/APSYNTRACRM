@@ -97,7 +97,9 @@ export function parseChatroomDirectorySnapshot(
 ): ChatroomContact[] {
   const root = asRecord(snapshot);
   if (!root || root.workspaceId !== workspaceId) {
-    throw new Error("The personnel directory belongs to a different workspace.");
+    throw new Error(
+      "The personnel directory belongs to a different workspace.",
+    );
   }
 
   const directory = asRecord(root.directory);

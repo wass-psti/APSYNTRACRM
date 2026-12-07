@@ -18,9 +18,20 @@ import { lucideNodes } from "../../../lucide-icons.js";
 type ChatSection = "chats" | "contacts" | "calls" | "stories";
 type MobilePanel = "list" | "conversation";
 type DirectoryStatus = "idle" | "loading" | "ready" | "error";
-type LucideNodeTag = "circle" | "line" | "path" | "polygon" | "polyline" | "rect";
-type LucideNode = readonly [tag: LucideNodeTag, attributes: SVGProps<SVGElement>];
-const readLucideNodes = lucideNodes as unknown as (name: string) => LucideNode[];
+type LucideNodeTag =
+  | "circle"
+  | "line"
+  | "path"
+  | "polygon"
+  | "polyline"
+  | "rect";
+type LucideNode = readonly [
+  tag: LucideNodeTag,
+  attributes: SVGProps<SVGElement>,
+];
+const readLucideNodes = lucideNodes as unknown as (
+  name: string,
+) => LucideNode[];
 
 export interface ChatroomAppProps {
   onReady?: () => void;
@@ -57,13 +68,7 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
   );
 }
 
-function Avatar({
-  name,
-  large = false,
-}: {
-  name: string;
-  large?: boolean;
-}) {
+function Avatar({ name, large = false }: { name: string; large?: boolean }) {
   const initials = name
     .trim()
     .split(/\s+/)
@@ -144,8 +149,7 @@ function ContactRow({
   const subtitle =
     [contact.departmentName, contact.position].filter(Boolean).join(" · ") ||
     (contact.source === "personnel" ? "Personnel record" : "Workspace member");
-  const sourceLabel =
-    contact.source === "personnel" ? "Personnel" : "Workspace";
+  const sourceLabel = contact.source === "personnel" ? "Personnel" : "Workspace";
 
   return h(
     "button",
@@ -172,13 +176,7 @@ function ContactRow({
   );
 }
 
-function ContactDetail({
-  label,
-  value,
-}: {
-  label: string;
-  value: string | null;
-}) {
+function ContactDetail({ label, value }: { label: string; value: string | null }) {
   if (!value) return null;
 
   return h(
@@ -197,8 +195,7 @@ export function ChatroomApp({ onReady }: ChatroomAppProps) {
   const [section, setSection] = useState<ChatSection>("chats");
   const [query, setQuery] = useState("");
   const [contacts, setContacts] = useState<ChatroomContact[]>([]);
-  const [directoryStatus, setDirectoryStatus] =
-    useState<DirectoryStatus>("idle");
+  const [directoryStatus, setDirectoryStatus] = useState<DirectoryStatus>("idle");
   const [directoryError, setDirectoryError] = useState("");
   const [directoryReload, setDirectoryReload] = useState(0);
   const [selectedContactId, setSelectedContactId] = useState<string | null>(
@@ -226,7 +223,10 @@ export function ChatroomApp({ onReady }: ChatroomAppProps) {
       })
       .catch((error: unknown) => {
         if (!current) return;
-        console.error("[Chatroom] Existing personnel directory read failed", error);
+        console.error(
+          "[Chatroom] Existing personnel directory read failed",
+          error,
+        );
         setDirectoryError(
           "The existing CRM personnel directory is temporarily unavailable.",
         );
@@ -287,8 +287,7 @@ export function ChatroomApp({ onReady }: ChatroomAppProps) {
               section === "contacts"
                 ? "Search personnel or department"
                 : "Search conversations",
-            disabled:
-              section === "contacts" && directoryStatus !== "ready",
+            disabled: section === "contacts" && directoryStatus !== "ready",
             onChange: (event: ChangeEvent<HTMLInputElement>) =>
               setQuery(event.currentTarget.value),
           }),
@@ -329,10 +328,7 @@ export function ChatroomApp({ onReady }: ChatroomAppProps) {
           "Open Chatroom from the active Work Management workspace to load personnel.",
         icon: "users",
       });
-    } else if (
-      directoryStatus === "idle" ||
-      directoryStatus === "loading"
-    ) {
+    } else if (directoryStatus === "idle" || directoryStatus === "loading") {
       listContent = h(EmptyState, {
         title: "Loading contacts",
         description: "Reading existing personnel and workspace records.",
@@ -455,8 +451,7 @@ export function ChatroomApp({ onReady }: ChatroomAppProps) {
   } else if (section === "contacts") {
     threadContent = h(EmptyState, {
       title: "Select a contact",
-      description:
-        "Choose a personnel record to review its existing CRM details.",
+      description: "Choose a personnel record to review its existing CRM details.",
       icon: "users",
     });
   } else if (section === "calls") {

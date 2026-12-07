@@ -76,7 +76,9 @@ test("Chatroom navigation follows the existing Work Management catalog", () => {
     WORK_MANAGEMENT_WORKSPACE_ID,
     [],
   );
-  const chatroom = applications.find((application) => application.id === "chatroom");
+  const chatroom = applications.find(
+    (application) => application.id === "chatroom",
+  );
 
   assert.equal(chatroom?.href, CHATROOM_ROUTE);
   assert.equal(chatroom?.label, "Chatroom");
@@ -193,7 +195,10 @@ test("production Chatroom shell uses the real CRM directory and contains no prev
   assert.match(markup, /No conversations yet/);
   assert.match(markup, /Select a conversation/);
   assert.doesNotMatch(markup, /Maya Santos|Daniel Cruz|Design Team|Ana Reyes/);
-  assert.doesNotMatch(appSource, /previewMode|PREVIEW_CONVERSATIONS|PREVIEW_MESSAGES/);
+  assert.doesNotMatch(
+    appSource,
+    /previewMode|PREVIEW_CONVERSATIONS|PREVIEW_MESSAGES/,
+  );
   assert.match(appSource, /loadChatroomDirectory/);
   assert.match(markup, /Contacts/);
 });
@@ -310,7 +315,10 @@ test("Chatroom rejects a directory request without an active workspace identity"
     },
   };
 
-  await assert.rejects(loadChatroomDirectory(api, "  "), /workspace is unavailable/);
+  await assert.rejects(
+    loadChatroomDirectory(api, "  "),
+    /workspace is unavailable/,
+  );
   assert.equal(called, false);
 });
 
