@@ -256,7 +256,7 @@ jobs:
           node --check frontend/apps/TimeTracker/ui/components/TimeTrackerOverview.js
           node --check frontend/apps/TimeTracker/ui/mount.js
           npx eslint frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs frontend/time-tracker-react-host.js frontend/apps/TimeTracker/ui/TimeTrackerApp.js frontend/apps/TimeTracker/ui/components/TimeTrackerOverview.js frontend/apps/TimeTracker/ui/mount.js
-          npx prettier --check frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs frontend/time-tracker-react-host.js frontend/apps/TimeTracker/ui/TimeTrackerApp.js frontend/apps/TimeTracker/ui/mount.js frontend/apps/TimeTracker/ui/styles.css scripts/build-timetracker-react-host.mjs frontend/tests/time-tracker-react-host.test.mjs frontend/tests/time-tracker-overview-react.test.mjs
+          npx prettier --check frontend/react/host/mount-react-host.js frontend/tests/react-host-contract.test.mjs frontend/time-tracker-react-host.js frontend/apps/TimeTracker/ui/TimeTrackerApp.js frontend/apps/TimeTracker/ui/mount.js frontend/apps/TimeTracker/ui/styles.css frontend/apps/TimeTracker/ui/components/TimeTrackerOverview.js scripts/build-timetracker-react-host.mjs frontend/tests/time-tracker-react-host.test.mjs frontend/tests/time-tracker-overview-react.test.mjs
       - name: Type-check the shared CRM React platform
         run: npm run typecheck
       - name: Verify shared CRM React adapter behavior
