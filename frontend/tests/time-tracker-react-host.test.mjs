@@ -185,6 +185,18 @@ test("Overview receives a structured screen model and keeps native markup as fal
   assert.match(app, /timeTrackerDisplaySnapshot\(\)/);
   assert.match(app, /timeTrackerReactScreen\s*=\s*overviewSnapshot\?\.status/);
   assert.match(app, /screen:timeTrackerReactScreen/);
+
+  const bridgeStart = app.indexOf(
+    "const overviewSnapshot = state.ttView === 'overview'",
+  );
+  const bridgeEnd = app.indexOf(
+    "timeTrackerReactMarkup = renderTimeTrackerNative",
+    bridgeStart,
+  );
+  assert.ok(bridgeStart >= 0 && bridgeEnd > bridgeStart);
+  const overviewBridge = app.slice(bridgeStart, bridgeEnd);
+  assert.match(overviewBridge, /timeTrackerDisplaySnapshot\(\)/);
+  assert.doesNotMatch(overviewBridge, /\.rpc\s*\(|fetch\s*\(/);
   assert.match(component, /screen\?\.type === "overview"/);
   assert.match(component, /h\(TimeTrackerOverviewScreen, screen\)/);
   assert.match(component, /dangerouslySetInnerHTML/);
