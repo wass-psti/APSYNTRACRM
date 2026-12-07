@@ -521,5 +521,3 @@ try {
 } finally {
   await browser?.close();
 }
-
-[executed on device: Alexs-MacBook-Air.local (73a206ff-f2d3-43cc-81f6-bdab034a89b2)]
