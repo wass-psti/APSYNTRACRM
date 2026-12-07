@@ -268,9 +268,11 @@ try {
         container.querySelector(".tt-overview-command"),
       );
       const banner = container.querySelector('[data-tt-banner="overview"]');
-      const bannerArtLoaded = [
-        ...(banner?.querySelectorAll("img") || []),
-      ].every((image) => image.complete && image.naturalWidth > 0);
+      const bannerImages = [...(banner?.querySelectorAll("img") || [])];
+      const bannerImageCount = bannerImages.length;
+      const bannerArtLoaded =
+        bannerImageCount === 2 &&
+        bannerImages.every((image) => image.complete && image.naturalWidth > 0);
       const nativeFallbackRendered = container.textContent.includes(
         "Native fallback markup",
       );
@@ -394,6 +396,7 @@ try {
         firstReady,
         commandMounted,
         bannerVisible: Boolean(banner),
+        bannerImageCount,
         bannerArtLoaded,
         nativeFallbackRendered,
         commandFeatures,
@@ -428,6 +431,11 @@ try {
       result.bannerVisible,
       true,
       "React Overview page banner is missing.",
+    );
+    assert.equal(
+      result.bannerImageCount,
+      2,
+      "React Overview must load its waves and Overview icon assets.",
     );
     assert.equal(
       result.bannerArtLoaded,
