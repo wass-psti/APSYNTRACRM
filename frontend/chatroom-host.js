@@ -10,7 +10,8 @@ async function loadChatroomStylesheet(container) {
   }
 
   const href = new URL(
-    "./apps/Chatroom/ui/generated/chatroom-react-host.css?v=" + STYLESHEET_VERSION,
+    "./apps/Chatroom/ui/generated/chatroom-react-host.css?v=" +
+      STYLESHEET_VERSION,
     import.meta.url,
   ).href;
   let link = doc.querySelector("link[data-chatroom-react-styles]");

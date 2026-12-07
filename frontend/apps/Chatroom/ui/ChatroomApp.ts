@@ -149,7 +149,8 @@ function ContactRow({
   const subtitle =
     [contact.departmentName, contact.position].filter(Boolean).join(" · ") ||
     (contact.source === "personnel" ? "Personnel record" : "Workspace member");
-  const sourceLabel = contact.source === "personnel" ? "Personnel" : "Workspace";
+  const sourceLabel =
+    contact.source === "personnel" ? "Personnel" : "Workspace";
 
   return h(
     "button",
@@ -176,7 +177,13 @@ function ContactRow({
   );
 }
 
-function ContactDetail({ label, value }: { label: string; value: string | null }) {
+function ContactDetail({
+  label,
+  value,
+}: {
+  label: string;
+  value: string | null;
+}) {
   if (!value) return null;
 
   return h(
@@ -195,7 +202,8 @@ export function ChatroomApp({ onReady }: ChatroomAppProps) {
   const [section, setSection] = useState<ChatSection>("chats");
   const [query, setQuery] = useState("");
   const [contacts, setContacts] = useState<ChatroomContact[]>([]);
-  const [directoryStatus, setDirectoryStatus] = useState<DirectoryStatus>("idle");
+  const [directoryStatus, setDirectoryStatus] =
+    useState<DirectoryStatus>("idle");
   const [directoryError, setDirectoryError] = useState("");
   const [directoryReload, setDirectoryReload] = useState(0);
   const [selectedContactId, setSelectedContactId] = useState<string | null>(
@@ -451,7 +459,8 @@ export function ChatroomApp({ onReady }: ChatroomAppProps) {
   } else if (section === "contacts") {
     threadContent = h(EmptyState, {
       title: "Select a contact",
-      description: "Choose a personnel record to review its existing CRM details.",
+      description:
+        "Choose a personnel record to review its existing CRM details.",
       icon: "users",
     });
   } else if (section === "calls") {

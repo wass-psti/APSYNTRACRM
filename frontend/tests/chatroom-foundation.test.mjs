@@ -83,15 +83,20 @@ test("Chatroom navigation follows the existing Work Management catalog", () => {
   assert.equal(chatroom?.href, CHATROOM_ROUTE);
   assert.equal(chatroom?.label, "Chatroom");
   assert.equal(
-    workspaceApplicationRouteAccess(CHATROOM_ROUTE, WORK_MANAGEMENT_WORKSPACE_ID)
-      .allowed,
+    workspaceApplicationRouteAccess(
+      CHATROOM_ROUTE,
+      WORK_MANAGEMENT_WORKSPACE_ID,
+    ).allowed,
     true,
   );
   assert.equal(
     workspaceApplicationRouteAccess(CHATROOM_ROUTE, otherWorkspaceId).allowed,
     false,
   );
-  assert.deepEqual(workspaceApplicationsForNavigation(otherWorkspaceId, []), []);
+  assert.deepEqual(
+    workspaceApplicationsForNavigation(otherWorkspaceId, []),
+    [],
+  );
 });
 
 test("Chatroom host reuses the supplied CRM session and API and disposes its React root", async () => {
@@ -298,8 +303,14 @@ test("Chatroom ignores malformed personnel rows and deduplicates by existing rec
   );
 
   assert.equal(contacts.length, 4);
-  assert.equal(contacts.filter((contact) => contact.id === "person-2").length, 1);
-  assert.equal(contacts.filter((contact) => contact.id === "member-2").length, 1);
+  assert.equal(
+    contacts.filter((contact) => contact.id === "person-2").length,
+    1,
+  );
+  assert.equal(
+    contacts.filter((contact) => contact.id === "member-2").length,
+    1,
+  );
   assert.equal(
     contacts.find((contact) => contact.id === "person-2")?.name,
     "Maya Santos",
