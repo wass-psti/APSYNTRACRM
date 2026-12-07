@@ -35833,7 +35833,7 @@ html:has(#app .tt-log[data-tt-log-reference]) {scrollbar-gutter:stable;}
 #app .tt-application .tt-clock-banner > .tt-reference-welcome,
 #app .tt-application[data-tt-page-titled] .tt-page-banner > .tt-page-title {
   display: block; width: fit-content; max-width: 100%; margin: 0; padding: 4px 18px; box-sizing: border-box;
-  border-radius: 12px; background: var(--tt-shell-bg, #f6f4f1);
+  border-radius: 0; background: transparent;
   color: #2b2170; text-align: center; font-family: Montserrat, Inter, system-ui, sans-serif;
   font-size: clamp(24px, 3vw, 34px); font-weight: 600; line-height: 1.22;
   letter-spacing: -.02em; overflow-wrap: anywhere;
@@ -35846,11 +35846,11 @@ html:has(#app .tt-log[data-tt-log-reference]) {scrollbar-gutter:stable;}
 /* Clock: the live greeting sits inside the banner; the stage's own gap supplies spacing. */
 #app#app .shell .main.aps-time-tracker-shell .tt-application[data-tt-reference-shell] .tt-clock-banner { margin: 0; }
 #app#app .shell .main.aps-time-tracker-shell .tt-application[data-tt-reference-shell] .tt-clock-banner > .tt-reference-welcome {
-  width: fit-content; max-width: 100%; padding: 4px 18px; border-radius: 12px; background: var(--tt-shell-bg, #f6f4f1);
+  width: fit-content; max-width: 100%; padding: 4px 18px; border-radius: 0; background: transparent;
 }
-html[data-aps-monday-theme="dark"] #app#app .shell .main.aps-time-tracker-shell .tt-application[data-tt-reference-shell] .tt-clock-banner > .tt-reference-welcome { background: #2a2f40; }
+html[data-aps-monday-theme="dark"] #app#app .shell .main.aps-time-tracker-shell .tt-application[data-tt-reference-shell] .tt-clock-banner > .tt-reference-welcome { background: transparent; }
 html[data-aps-monday-theme="dark"] #app .tt-application .tt-page-banner { border-color: #3a3f52; background-color: #1f2330; }
-html[data-aps-monday-theme="dark"] #app .tt-application :is(.tt-page-banner > .tt-page-title, .tt-clock-banner > .tt-reference-welcome) { background: #2a2f40; color: #d7d0ff; }
+html[data-aps-monday-theme="dark"] #app .tt-application :is(.tt-page-banner > .tt-page-title, .tt-clock-banner > .tt-reference-welcome) { background: transparent; color: #d7d0ff; }
 html[data-aps-monday-theme="dark"] #app .tt-application .tt-page-banner > .tt-page-subtitle { background: transparent; color: #bec8d9; }
 @media (max-width: 760px) {
   #app .tt-application .tt-page-banner { min-height: 0; padding: 20px 84px 20px 20px; border-radius: 20px; }

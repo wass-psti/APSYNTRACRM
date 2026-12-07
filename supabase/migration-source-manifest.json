@@ -2884,6 +2884,13 @@
       "file": "20261207100000_cp_crm_teams_07_ojt_identities.sql",
       "bytes": 7504,
       "sha256": "a921b65f44867439425cc1f0d6d8b5e48a4e585aa3ebd97c1a8e33b15b5f101b"
+    },
+    {
+      "version": "20261207120000",
+      "name": "cp_ft_roles_01_role_configuration",
+      "file": "20261207120000_cp_ft_roles_01_role_configuration.sql",
+      "bytes": 14257,
+      "sha256": "226a6bed9f51186c94bfc0cd62b066a6f4d0d125116ce664b0e8c8ab89a3ac49"
     }
   ],
   "applied_only": [
