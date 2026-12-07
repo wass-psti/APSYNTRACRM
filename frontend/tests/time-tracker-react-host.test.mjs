@@ -236,5 +236,3 @@ test("failed bundle loads fall back to native TimeTracker markup", async () => {
     console.error = previousError;
   }
 });
-
-[executed on device: Alexs-MacBook-Air.local (73a206ff-f2d3-43cc-81f6-bdab034a89b2)]
