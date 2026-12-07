@@ -56,6 +56,47 @@ const pending=s=>(s.otRequests||[]).filter(r=>r.status==='Submitted');
 const otRows=(s,start,end,owner)=>s.access?.otContractActive===true?(s.otRequests||[]).filter(r=>r.status==='Approved'&&(!owner||r.ownerId===owner)&&(!start||r.date>=start)&&(!end||r.date<=end)):null;
 const otMinutes=rs=>rs&&rs.every(r=>Number.isFinite(r.durationMinutes)&&r.durationMinutes>=0)?rs.reduce((n,r)=>n+r.durationMinutes,0):null;
 const otText=rs=>{const n=otMinutes(rs);return n===null?'—':hours(n*60000);};
+/** Structured, read-only model shared by the React Reference Overview. */
+export function timeTrackerReferenceOverviewModel(snapshot,now,filters={}){
+ const overview=snapshot?.overview;
+ if(!overview)return null;
+ const people=roster(snapshot);
+ const today=manilaDay(now);
+ const start=weekStart(today);
+ const rows=rowsOf(snapshot);
+ const week=Array.from({length:7},(_,i)=>{
+  const day=dayAt(start,i);
+  const value=sum(rows.filter(row=>manilaDay(row.clockIn)===day));
+  return {
+   label:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][i],
+   value:value/H,
+   display:value?hours(value):'—'
+  };
+ });
+ const weekRows=rows.filter(row=>{
+  const day=manilaDay(row.clockIn);
+  return day>=start&&day<=today;
+ });
+ const pendingRows=snapshot.access?.otContractActive===true?pending(snapshot):null;
+ const onTime=Math.max(0,overview.peopleCount-overview.lateCount);
+ const notIn=people.filter(row=>row.status==='Not in').length;
+ const selected=filterTimeTrackerOverviewRows(overview.rows||[],filters);
+ const options=key=>[
+  ['all','All'],
+  ...[...new Set((overview.rows||[]).map(row=>row[key]).filter(Boolean))]
+   .sort().map(value=>[value,value])
+ ];
+ return {
+  overview,people,today,start,week,
+  weekTotal:sum(weekRows),
+  pendingRows,
+  pendingHours:pendingRows?otText(pendingRows):'OT unavailable',
+  onTime,notIn,selected,
+  locationOptions:options('location'),
+  departmentOptions:options('department')
+ };
+}
+
 export function renderReferenceOverview(snapshot,now,filters={}){
  const o=snapshot.overview;if(!o)return wrap('overview',header('Overview','Attendance data unavailable.',refresh()));
  const people=roster(snapshot),today=manilaDay(now),start=weekStart(today);
