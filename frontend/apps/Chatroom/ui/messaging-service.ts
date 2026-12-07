@@ -32,6 +32,9 @@ export interface ChatroomMessage {
   senderName: string;
   body: string;
   createdAt: string;
+  editedAt: string | null;
+  deletedAt: string | null;
+  revision: number | null;
   recipientCount: number;
   deliveredCount: number;
   readCount: number;
@@ -46,6 +49,9 @@ export interface ChatroomConversation {
   lastMessageAt: string | null;
   unreadCount: number;
   createdAt: string;
+  managementVersion: number;
+  canManageMembers: boolean;
+  lastSequence: number;
 }
 function participant(value: unknown): ChatroomParticipant {
   const row = record(value);
@@ -65,6 +71,11 @@ function message(value: unknown): ChatroomMessage {
   const deliveredCount = count(row.deliveredCount);
   const readCount = count(row.readCount);
   const sequence = count(row.sequence);
+  const revision = row.revision == null ? null : count(row.revision);
+  const editedAt = row.editedAt == null ? null : timestamp(row.editedAt);
+  const deletedAt = row.deletedAt == null ? null : timestamp(row.deletedAt);
+  if ((editedAt || deletedAt) && (revision == null || revision === 0))
+    throw new Error("Invalid Chatroom message revision.");
   if (
     !sequence ||
     readCount > deliveredCount ||
@@ -76,8 +87,11 @@ function message(value: unknown): ChatroomMessage {
     sequence,
     senderId: uuid(row.senderId),
     senderName: text(row.senderName),
-    body: text(row.body),
+    body: deletedAt ? "Message deleted" : text(row.body),
     createdAt: timestamp(row.createdAt),
+    editedAt,
+    deletedAt,
+    revision,
     recipientCount,
     deliveredCount,
     readCount,
@@ -88,9 +102,11 @@ function conversation(value: unknown): ChatroomConversation {
   if (row.kind !== "direct" && row.kind !== "group")
     throw new Error("Invalid Chatroom conversation kind.");
   const participants = unique(items(row.participants).map(participant));
+  const managementVersion = row.managementVersion === 1 ? 1 : 0;
+  const lastMessage = row.lastMessage == null ? null : message(row.lastMessage);
   if (
     (row.kind === "direct" && participants.length !== 2) ||
-    (row.kind === "group" && participants.length < 3)
+    (row.kind === "group" && participants.length < (managementVersion ? 2 : 3))
   )
     throw new Error("Invalid Chatroom participants.");
   return {
@@ -99,7 +115,15 @@ function conversation(value: unknown): ChatroomConversation {
     title: optionalText(row.title),
     displayName: text(row.displayName),
     participants,
-    lastMessage: row.lastMessage == null ? null : message(row.lastMessage),
+    lastMessage,
+    managementVersion,
+    canManageMembers:
+      managementVersion === 1 &&
+      row.kind === "group" &&
+      row.canManageMembers === true,
+    lastSequence: managementVersion
+      ? count(row.lastSequence)
+      : (lastMessage?.sequence ?? 0),
     lastMessageAt:
       row.lastMessageAt == null ? null : timestamp(row.lastMessageAt),
     unreadCount: count(row.unreadCount),
@@ -227,4 +251,150 @@ export function markChatroomRead(
   sequence: number,
 ) {
   return receipt(api, "read", workspaceId, conversationId, sequence);
+}
+
+/** Refresh the complete visible window, including older pages already loaded by the user. */
+export async function loadChatroomMessageWindow(
+  api: ChatroomApi,
+  workspaceId: string,
+  conversationId: string,
+  minimumCount = 50,
+  oldestLoadedSequence: number | null = null,
+) {
+  let page = await loadChatroomMessages(api, workspaceId, conversationId);
+  let messages = page.messages;
+  while (
+    page.hasMore &&
+    (messages.length < minimumCount ||
+      (oldestLoadedSequence !== null &&
+        messages[0]?.sequence > oldestLoadedSequence))
+  ) {
+    if (!messages.length) throw new Error("Invalid Chatroom pagination.");
+    page = await loadChatroomMessages(
+      api,
+      workspaceId,
+      conversationId,
+      messages[0].sequence,
+    );
+    if (
+      !page.messages.length ||
+      page.messages[page.messages.length - 1].sequence + 1 !==
+        messages[0].sequence
+    )
+      throw new Error("Invalid Chatroom page boundary.");
+    messages = [...page.messages, ...messages];
+  }
+  return { messages: unique(messages), hasMore: page.hasMore };
+}
+async function managementResponse(
+  api: ChatroomApi,
+  name: string,
+  workspaceId: string,
+  conversationId: string,
+  args: Record<string, unknown> = {},
+) {
+  const result = scope(
+    await api.rpc(name, {
+      p_workspace_id: uuid(workspaceId),
+      p_conversation_id: uuid(conversationId),
+      ...args,
+    }),
+    workspaceId,
+  );
+  if (result.conversationId !== conversationId)
+    throw new Error("Chatroom management thread mismatch.");
+  return result;
+}
+export async function editChatroomMessage(
+  api: ChatroomApi,
+  workspaceId: string,
+  conversationId: string,
+  messageId: string,
+  expectedRevision: number,
+  body: string,
+) {
+  const result = await managementResponse(
+    api,
+    "chatroom_edit_message_v1",
+    workspaceId,
+    conversationId,
+    {
+      p_message_id: uuid(messageId),
+      p_expected_revision: count(expectedRevision),
+      p_body: body,
+    },
+  );
+  const updated = message(result.message);
+  if (
+    updated.id !== messageId ||
+    updated.revision == null ||
+    updated.revision < expectedRevision ||
+    updated.deletedAt
+  )
+    throw new Error("Invalid Chatroom edit confirmation.");
+  return updated;
+}
+export async function deleteChatroomMessage(
+  api: ChatroomApi,
+  workspaceId: string,
+  conversationId: string,
+  messageId: string,
+  expectedRevision: number,
+) {
+  const result = await managementResponse(
+    api,
+    "chatroom_delete_message_v1",
+    workspaceId,
+    conversationId,
+    {
+      p_message_id: uuid(messageId),
+      p_expected_revision: count(expectedRevision),
+    },
+  );
+  const updated = message(result.message);
+  if (
+    updated.id !== messageId ||
+    updated.revision == null ||
+    updated.revision <= expectedRevision ||
+    !updated.deletedAt
+  )
+    throw new Error("Invalid Chatroom deletion confirmation.");
+  return updated;
+}
+export async function deleteChatroomConversation(
+  api: ChatroomApi,
+  workspaceId: string,
+  conversationId: string,
+  expectedSequence: number,
+) {
+  const result = await managementResponse(
+    api,
+    "chatroom_delete_conversation_v1",
+    workspaceId,
+    conversationId,
+    { p_expected_sequence: count(expectedSequence) },
+  );
+  if (!flag(result.deleted))
+    throw new Error("Conversation deletion was not confirmed.");
+}
+export async function changeChatroomGroupMember(
+  api: ChatroomApi,
+  workspaceId: string,
+  conversationId: string,
+  participantId: string,
+  add: boolean,
+) {
+  const result = await managementResponse(
+    api,
+    "chatroom_change_group_member_v1",
+    workspaceId,
+    conversationId,
+    {
+      p_user_id: uuid(participantId),
+      p_add: add,
+    },
+  );
+  if (result.participantId !== participantId)
+    throw new Error("Chatroom participant mismatch.");
+  return flag(result.changed);
 }
