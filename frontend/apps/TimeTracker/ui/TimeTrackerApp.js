@@ -6,9 +6,10 @@ import {
 import "./styles.css";
 import { TimeTrackerOverviewScreen } from "./components/TimeTrackerOverview.js";
 import { TimeTrackerClockScreen } from "./components/TimeTrackerClockScreen.js";
+import { TimeTrackerLogScreen } from "./components/TimeTrackerLogScreen.js";
 
 /**
- * React owns the migrated Overview and Clock screens. Other TimeTracker screens continue
+ * React owns the migrated Overview, Clock and Log screens. Other TimeTracker screens continue
  * through the existing native-renderer fallback until their own migration.
  * The existing CRM controller remains responsible for delegated workflows.
  */
@@ -24,9 +25,11 @@ function TimeTrackerSurface({ html, screen = null, onReady }) {
       ? h(TimeTrackerOverviewScreen, screen)
       : screen?.type === "clock"
         ? h(TimeTrackerClockScreen, screen)
-        : h("div", {
-            dangerouslySetInnerHTML: { __html: html },
-          });
+        : screen?.type === "log"
+          ? h(TimeTrackerLogScreen, screen)
+          : h("div", {
+              dangerouslySetInnerHTML: { __html: html },
+            });
 
   return h(
     "div",
