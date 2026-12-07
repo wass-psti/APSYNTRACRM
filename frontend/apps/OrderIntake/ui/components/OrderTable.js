@@ -52,6 +52,6 @@ export function OrderTable({rows,route,selection=null,disabled=false}){
  return h('div',{className:'oi-table-scroll',tabIndex:0,'aria-label':'Purchase orders','data-oi-react-table':''},
   h('table',{className:'oi-orders-table'+(compact?' oi-search-table':'')},
    h('thead',null,h('tr',null,selection?h('th',{scope:'col',className:'oi-select-column'},'Select'):null,
-    labels.map(label=>h('th',{key:label,scope:'col'},label))),
+    labels.map(label=>h('th',{key:label,scope:'col'},label)))),
    h('tbody',null,rows.map(row=>h(OrderRow,{key:row.id,row,route,compact,selection,disabled})))));
 }
