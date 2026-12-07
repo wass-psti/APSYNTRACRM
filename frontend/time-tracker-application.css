@@ -1151,7 +1151,7 @@
   color: var(--lrm-muted);
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: .02em;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
 }
 .tt-lrm-detail-block p {
