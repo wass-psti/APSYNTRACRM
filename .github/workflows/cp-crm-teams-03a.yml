@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'sql/cp-crm-teams-03a-organizational-*.sql'
+      - 'sql/cp-crm-teams-07-ojt-identities-test.sql'
+      - 'supabase/migrations/20261207100000_cp_crm_teams_07_ojt_identities.sql'
       - '.github/workflows/cp-crm-teams-03a.yml'
       - 'frontend/teams/**'
       - 'frontend/organization/**'
@@ -40,6 +42,13 @@ jobs:
           set -euo pipefail
           psql -h 127.0.0.1 -U postgres -d teams_disposable -v ON_ERROR_STOP=1 -Atc "select current_database()" | grep -Fx teams_disposable
           psql -h 127.0.0.1 -U postgres -d teams_disposable -v ON_ERROR_STOP=1 -f sql/cp-crm-teams-03a-organizational-test.sql
+      - name: Verify OJT intern identities in organizational Teams (CP-CRM-TEAMS-07)
+        env:
+          PGPASSWORD: fixture-only
+        run: |
+          set -euo pipefail
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE teams_ojt_disposable"
+          psql -h 127.0.0.1 -U postgres -d teams_ojt_disposable -v ON_ERROR_STOP=1 -f sql/cp-crm-teams-07-ojt-identities-test.sql | grep -F 'CP-CRM-TEAMS-07 OJT identities: PASS'
       - name: Verify competing revisions in two database sessions
         env:
           PGPASSWORD: fixture-only

@@ -2877,6 +2877,13 @@
       "file": "20261206154412_cp_inv_crm_05a_native_reporting_stocktake.sql",
       "bytes": 33507,
       "sha256": "0138f2f7e8f392025c2d1344091f7ac7fd326b8984874943e3120a97a7aa8a04"
+    },
+    {
+      "version": "20261207100000",
+      "name": "cp_crm_teams_07_ojt_identities",
+      "file": "20261207100000_cp_crm_teams_07_ojt_identities.sql",
+      "bytes": 7504,
+      "sha256": "a921b65f44867439425cc1f0d6d8b5e48a4e585aa3ebd97c1a8e33b15b5f101b"
     }
   ],
   "applied_only": [
