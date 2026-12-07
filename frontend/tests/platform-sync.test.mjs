@@ -352,3 +352,48 @@ test('Chatroom subscription refusal preserves board transport',async()=>{
  assert.equal(x.ctl.joined.size,1);
  x.ctl.stop();
 });
+
+// Supabase protocol-v2 server User Broadcast (0x04) carries JSON in a binary frame.
+function chatroomBinaryFrame(topic,event,payload,{encoding=1,metadata={id:id(8)}}={}){
+ const encode=value=>new TextEncoder().encode(value);
+ const topicBytes=encode(topic),eventBytes=encode(event),metadataBytes=encode(JSON.stringify(metadata));
+ const body=encode(JSON.stringify(payload));
+ const header=new Uint8Array([4,topicBytes.length,eventBytes.length,metadataBytes.length,encoding]);
+ const frame=new Uint8Array(header.length+topicBytes.length+eventBytes.length+metadataBytes.length+body.length);
+ let offset=0;
+ for(const part of [header,topicBytes,eventBytes,metadataBytes,body]){frame.set(part,offset);offset+=part.length;}
+ return frame.buffer;
+}
+test('Chatroom handles production v2 binary JSON message and receipt invalidations',async()=>{
+ const x=fake(),received=[];
+ x.ctl.start({userId:uid,workspaceId:wid,boardIds:[b1]});
+ const dispose=x.ctl.subscribePrivateTopic('chatroom:user:'+uid,event=>received.push(event),{userId:uid,workspaceId:wid});
+ await x.wait();await x.join(x.sockets[0]);
+ const socket=x.sockets[0],topic='realtime:chatroom:user:'+uid;
+ const hint={conversation_id:b2,kind:'message',sequence:8};
+ const emit=(frame)=>socket.onmessage?.({data:frame});
+ emit(chatroomBinaryFrame(topic,'chatroom-change',{...hint,body:'not trusted'}));
+ assert.deepEqual(received,[hint],'documented production binary frame must invoke the existing Chatroom invalidation path');
+ assert.equal(socket.binaryType,'arraybuffer');
+ emit(chatroomBinaryFrame(topic,'chatroom-change',{...hint,kind:'receipt',sequence:8}));
+ assert.deepEqual(received,[hint,{...hint,kind:'receipt'}]);
+ assert.ok(received.every(Object.isFrozen));
+ // Existing exact identity, topic, event and payload checks also govern binary frames.
+ emit(chatroomBinaryFrame('realtime:chatroom:user:'+id(9),'chatroom-change',hint));
+ emit(chatroomBinaryFrame('realtime:board:'+b1,'board-change',{board_id:b1,entity:'cell'}));
+ emit(chatroomBinaryFrame(topic,'untrusted-event',hint));
+ emit(chatroomBinaryFrame(topic,'chatroom-change',{...hint,conversation_id:'invalid'}));
+ emit(chatroomBinaryFrame(topic,'chatroom-change',{...hint,kind:'unknown'}));
+ emit(chatroomBinaryFrame(topic,'chatroom-change',{...hint,sequence:-1}));
+ emit(chatroomBinaryFrame(topic,'chatroom-change',{...hint,sequence:1.5}));
+ emit(chatroomBinaryFrame(topic,'chatroom-change',hint,{encoding:0}));
+ emit(new Uint8Array([4,200,20,0,1,1]).buffer);
+ emit(new Uint8Array([4,1,1]).buffer);
+ emit(chatroomBinaryFrame(topic,'chatroom-change',hint).slice(0,-2));
+ assert.equal(received.length,2);
+ const n=x.invalidations.length;await x.flush(250);assert.equal(x.invalidations.length,n);
+ // Unsubscribed and stale socket deliveries are ignored.
+ dispose();emit(chatroomBinaryFrame(topic,'chatroom-change',hint));
+ assert.equal(received.length,2);
+ x.ctl.stop();
+});
