@@ -69,7 +69,7 @@ test("production native activation remains separate from the frontend integratio
   assert.match(host, /INTRACOM_NATIVE_ENABLED = false/);
   assert.match(host, /load = \(\) => Promise\.resolve\(null\)/);
   assert.match(builder, /intracom_submit_v1/);
-  assert.match(builder, /assert\\.doesNotMatch\\(bundle, \/mountNativeIntracom\/\)/);
+  assert.ok(builder.includes("assert.doesNotMatch(bundle, /mountNativeIntracom/)"));
   assert.match(workflow, /cp-intracom-ui-05a-react-native-20261208/);
   assert.match(gotrue, /INTRACOM_REAL_GOTRUE_NATIVE_BROWSER_PASS/);
   for (const viewport of ["desktop", "tablet-portrait", "tablet-landscape", "mobile"]) {
