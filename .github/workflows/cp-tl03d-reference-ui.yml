@@ -87,6 +87,8 @@ jobs:
           node --test frontend/tests/tradelink-reference-ui.test.mjs frontend/tests/tradelink-draft-workspace.test.mjs frontend/tests/tradelink-activity.test.mjs frontend/tests/tradelink-domain-client.test.mjs frontend/tests/tradelink-six-module-save-integrity.test.mjs
       - name: Verify saved TradeLink creator attribution
         run: node --test frontend/tests/tradelink-document-creator-attribution.test.mjs
+      - name: Install locked frontend test dependencies
+        run: npm ci --no-audit --no-fund
       - name: Full frontend regression with no production credentials
         run: node --test frontend/tests/*.test.mjs
       - name: Render isolated browser screenshots and verify geometry

@@ -66,6 +66,8 @@ jobs:
             frontend/tests/workspace-b3-foreign-rls-denial.test.mjs \
             frontend/tests/workspace-b3-revoked-session-denial.test.mjs
           echo 'B3_SYNTHETIC_NEGATIVE_CONTROLS_PASS_NOT_GENUINE_SIGNED_ACCEPTANCE'
+      - name: Install locked frontend test dependencies
+        run: npm ci --no-audit --no-fund
       - name: Full frontend regression after additive Security view integration
         run: |
           set -euo pipefail
