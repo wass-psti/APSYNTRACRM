@@ -2545,6 +2545,9 @@ function renderTimeTrackerApplication(){
  const overviewSnapshot = state.ttView === 'overview'
   ? timeTrackerDisplaySnapshot()
   : null;
+ const sharedOjtOverview = state.ttAttendance?.status === 'VERIFIED_READ' &&
+  ['SHARED_LOGIN','SHARED_DISABLED','SERVICE_UNAVAILABLE','SETUP_REQUIRED']
+   .includes(state.ttAttendance.ojtRoster?.mode);
  timeTrackerReactScreen = overviewSnapshot?.status === 'VERIFIED_READ' && overviewSnapshot.overview
   ? {
    type:'overview',
@@ -2557,10 +2560,10 @@ function renderTimeTrackerApplication(){
    writeReady:overviewSnapshot.access?.attendanceWritesAccepted===true,
    referenceShell:state.ttStandalone===true,
    navigation:{
-    teamEligible:state.roleVerified===true,
-    gpsEligible:timeTrackerGpsEvidenceEligible(),
+    teamEligible:state.roleVerified===true&&!sharedOjtOverview,
+    gpsEligible:timeTrackerGpsEvidenceEligible()&&!sharedOjtOverview,
     employeesEligible:canViewTimeTrackerEmployees(overviewSnapshot.access),
-    leaveEligible:!isSharedOjtActor()
+    leaveEligible:!sharedOjtOverview
    },
    onFiltersChange:nextFilters=>{
     if(state.ttView!=='overview')return;
