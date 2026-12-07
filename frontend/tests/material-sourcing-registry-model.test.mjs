@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {projectMaterialRegistry,publicCell,nativeColumns,operationalColumns} from '../apps/MaterialSourcing/registry-model.js';
+import {projectMaterialRegistry,publicCell,nativeColumns,operationalColumns,sortMaterialRegistryRows} from '../apps/MaterialSourcing/registry-model.js';
 import {renderNativeMaterialSourcing} from '../apps/MaterialSourcing/native-screen.js';
 import {projectMaterialSourcingFeatures} from '../apps/MaterialSourcing/feature-capabilities.js';
 import {materialTrackerRows,filterMaterialTrackerRows,materialTrackerPublicCsv} from '../material-sourcing-tracker.js';
@@ -82,4 +82,13 @@ test('commercial values are not supplied by the registry projection',()=>{
  assert.equal(model.records[0].record.savedCosts,null);
  assert.equal(model.records[0].record.commercial.buyingPrice.state,'unavailable');
  assert.ok(!JSON.stringify(model).includes('SYNTHETIC_PRIVATE'));
+});
+
+test('React sort uses native numeric, identity, missing-last and stable ordering semantics',()=>{
+ const rows=project().records;
+ const names=rows=>rows.map(row=>row.record.name);
+ assert.deepEqual(names(sortMaterialRegistryRows(rows,'name',true)),['SYNTHETIC-A','SYNTHETIC-B','SYNTHETIC-C']);
+ assert.deepEqual(names(sortMaterialRegistryRows(rows,'quantity',true)),['SYNTHETIC-B','SYNTHETIC-A','SYNTHETIC-C']);
+ assert.deepEqual(names(sortMaterialRegistryRows(rows,'quantity',false)),['SYNTHETIC-A','SYNTHETIC-B','SYNTHETIC-C']);
+ assert.deepEqual(names(rows),['SYNTHETIC-B','SYNTHETIC-A','SYNTHETIC-C']);
 });

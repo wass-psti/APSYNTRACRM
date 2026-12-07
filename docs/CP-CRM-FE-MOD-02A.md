@@ -1,6 +1,6 @@
 # CP-CRM-FE-MOD-02A — Native Material Sourcing registry migration
 
-Baseline: `46c9cfa81f7aa062bd60f8e7d9b00502cb945357` (public main; [01G standard](CP-CRM-FE-MOD-01G.md)). Retain certified production revision `cea319c1c959ddd2bad1e6f9b0d2ad2b71fa36e7`. This first candidate extracts the presentation model only. React mounting and production delivery remain outstanding.
+Baseline: `46c9cfa81f7aa062bd60f8e7d9b00502cb945357` (public main; [01G standard](CP-CRM-FE-MOD-01G.md)). Retain certified production revision `cea319c1c959ddd2bad1e6f9b0d2ad2b71fa36e7`. The candidate extracts the presentation model and mounts the automatic registry through the shared React host. Candidate browser validation, production delivery and signed acceptance remain gates.
 
 ## M1 — Registry functional inventory
 
@@ -24,6 +24,8 @@ projectMaterialRegistry reuses reconcileBoard, materialTrackerRows and filterMat
 
 Candidate tests cover filters and CSV, numeric zero, 15 role/board combinations, creator identity, archive/partial/wrong scope, and excluded commercial values. Existing source tests and CI must pass before certification.
 
-## M4–M12 — Outstanding
+## M4–M10 — React implementation and acceptance gates
 
 Use a dedicated React host and shared runtime. First reconcile the legacy DOM hydration/sorting boundary: controller-owned placeholder leaves, controlled sorting or an explicitly isolated native subtree, one root and deterministic disposal before native replacement. Mount only on current signed identity/workspace; preserve native fallback and existing read sequencing. Do not remove signed checks. Verify existing action interoperability without writes, all five role presentations, responsive matrix, accessible keyboard flow, comparable performance, full required CI, public main merge, exact hosted package and genuine signed acceptance. No source changes to independent integration, auth, database or role contracts. Do not certify these gates from model tests alone.
+
+The route-local bundle is prepared concurrently with the existing signed read. The React mount is synchronous before existing commercial/lifecycle hydration; bundle failure retains the native fallback. One React root owns registry presentation; controller-owned text leaves and empty workflow panels are explicitly isolated. Sorting uses the existing comparator and delegated action, with React-controlled row ordering. The existing Add Material and nonautomatic legacy paths stay native. Source replacement paths dispose the root. The browser harness compares native/React DOM signatures, all 15 role/board cases, filters, actual existing signed-controller fixtures, hydration after sorting, disposal and 16 viewport/theme/entry-mode combinations. M11–M12 require exact workflow and signed production acceptance.

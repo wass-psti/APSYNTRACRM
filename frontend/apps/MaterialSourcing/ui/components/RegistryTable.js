@@ -29,7 +29,7 @@ function RegistryCell({row,column,model}){
  if(kind==='derived')return h(ControllerText,{as:'td','data-ms-col':key,'data-ms-derived':key,title:'Saved authoritative pricing'});
  const value=publicCell(record,key);
  const body=key==='source'&&['Local','Import'].includes(value.display)?h('span',{className:'mrh-source '+value.display.toLowerCase()},value.display):value.display;
- return h('td',{'data-ms-col':key,'data-ms-sort':value.sort,title:value.title},body,key==='requiredDate'&&overdue?h('span',{className:'mrh-overdue-label'},'Overdue'):null);
+ return h('td',{'data-ms-col':key,'data-ms-sort':value.sort,title:value.title},body,key==='requiredDate'&&overdue?' ':null,key==='requiredDate'&&overdue?h('span',{className:'mrh-overdue-label'},'Overdue'):null);
 }
 export function RegistryTable({model}){
  const table=useRef(null);
