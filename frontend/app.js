@@ -7,7 +7,7 @@ import {syncFuelTrans} from './fueltrans-lazy.js';
 import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-02a3';
 import {syncIntracom} from './intracom-host.js?v=cp-intracom-ui-04a-20261204';
 import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01a-20261207b';
-import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-crm-fe-mod-01d-20261207';
+import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-crm-fe-mod-01e1-20261207';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP} from './intracom-route.js';
 import {CHATROOM_SECTION,CHATROOM_ROUTE,CHATROOM_HOST_MARKUP} from './chatroom-route.js';
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01';
@@ -1146,6 +1146,9 @@ async function refreshCorrectedTimeTrackerClock({onFocus=false,force=false}={}){
    })||previous.autoClockout?.status!==fresh.autoClockout?.status||
    previous.autoClockout?.nextAt!==fresh.autoClockout?.nextAt||
    previous.autoClockout?.cutoffAt!==fresh.autoClockout?.cutoffAt||
+   previous.autoClockout?.overtimeCutoffAt!==fresh.autoClockout?.overtimeCutoffAt||
+   previous.access?.attendanceWritesAccepted!==fresh.access?.attendanceWritesAccepted||
+   previous.access?.employeeDepartment!==fresh.access?.employeeDepartment||
    previous.autoClockoutUnavailable!==fresh.autoClockoutUnavailable;
   state.ttAttendance=fresh;
   const reconciled=state.ttClockPending&&reconcileTimeTrackerClock(fresh)==='CONFIRMED';
@@ -1161,8 +1164,11 @@ async function refreshCorrectedTimeTrackerClock({onFocus=false,force=false}={}){
      'Attendance closed on the server. You can start a new session.';
    }
   }
+  if(root.querySelector('[data-tt-react-clock]')){
+   if(changed||reconciled)render();
+   return;
+  }
   if(sessionChanged||reconciled||(changed&&!state.ttClockPending)){
-   if(root.querySelector('[data-tt-react-clock]')){render();return;}
    syncTimeTrackerClockView(root,{
     result:fresh,now:new Date(),clockPending:!!state.ttClockPending,
     forceReconcile:sessionChanged||!!reconciled,clearError:!state.ttError,
@@ -2584,12 +2590,14 @@ function renderTimeTrackerApplication(){
   }
   : null;
  if(state.ttView==='clock'){
-  const snapshot=timeTrackerDisplaySnapshot();
+  const snapshot=sharedOjtOverview
+   ?projectTimeTrackerOjtView(state.ttAttendance,timeTrackerOjtScope()?state.ttOjtSelected:null,timeTrackerOjtScope()?state.ttOjtSnapshot:null,now)
+   :timeTrackerDisplaySnapshot();
   if(snapshot?.status==='VERIFIED_READ'){
    const ojtMode=sharedOjtOverview&&state.ttAttendance.ojtRoster.mode==='SHARED_LOGIN';
    timeTrackerReactScreen={
     type:'clock',snapshot,now,ojtMode,
-    identityKey:state.ttOjtSelected?.id||'',
+    identityKey:[state.context?.workspace_id,state.context?.user_id,state.boardId,ojtMode?state.ttOjtSelected?.id:''].join(':'),
     displayName:ojtMode?state.ttOjtSnapshot?.name:name(),referenceShell:state.ttStandalone===true,
     busy:state.ttBusy||(ojtMode&&state.ttOjtBusy),
     clockPending:ojtMode?state.ttOjtPending:!!state.ttClockPending,
@@ -2599,7 +2607,7 @@ function renderTimeTrackerApplication(){
     }),
     workPlanDraft:ttWorkNoteDraft.read(timeTrackerWorkNoteScope(ojtMode?state.ttOjtSelected?.id||'':'')),
     geoPromptVisible:ojtMode?!!state.ttOjtGeoProgress:state.ttGeoPromptVisible,
-    geoPermission:state.ttGeoPermission,geoMessage:ojtMode?state.ttOjtGeoProgress:state.ttGeoMessage,
+    geoPermission:ojtMode?'unknown':state.ttGeoPermission,geoMessage:ojtMode?state.ttOjtGeoProgress:state.ttGeoMessage,
     clockStage:ojtMode?(state.ttOjtGeoProgress?'location':'idle'):state.ttClockStage,
     clockCorrectionNotice:state.ttClockCorrectionNotice,
     error:ojtMode?state.ttOjtError:state.ttError,success:ojtMode?state.ttOjtSuccess:state.ttSuccess,
@@ -12674,6 +12682,7 @@ async function action(name,button){
   if(!selected)return;
   selected.value=location;
   selected.dispatchEvent(new Event('change',{bubbles:true}));
+  if(selected.closest('[data-tt-react-clock]'))break;
   for(const chip of root.querySelectorAll('[data-action="tt-location-shortcut"]')){
    const chosen=chip.dataset.location===location;
    chip.classList.toggle('is-selected',chosen);
@@ -16201,6 +16210,16 @@ root.addEventListener('change',event=>{
   }
  }
  if(event.target.id==='tt-location'){
+  const reactForm=event.target.closest('[data-tt-react-clock]')?.querySelector('#tt-clock-form');
+  if(reactForm){
+   const value=event.target.value;
+   if(timeTrackerOjtScope()&&state.ttOjtSelected)state.ttOjtLocationSelection=value||'Office-Base Duty';
+   else saveTimeTrackerLocationPreference(typeof localStorage==='undefined'?null:localStorage,{
+    userId:state.context?.user_id,workspaceId:state.context?.workspace_id
+   },value);
+   reactForm.dispatchEvent(new CustomEvent('tt-clock-location',{detail:value}));
+   event.target.blur?.();return;
+  }
   if(timeTrackerOjtScope()&&state.ttOjtSelected){
    state.ttOjtLocationSelection=String(event.target.value||'Office-Base Duty');
    event.target.blur?.();render();return;
@@ -16720,7 +16739,7 @@ root.addEventListener('change',event=>{
  if(!preserveManualClockOutDraft(event))preserveManualAttendanceDraft(event);
 });
 root.addEventListener('invalid',event=>{
- if(event.target.id!=='tt-note'||!event.target.required)return;
+ if(event.target.id!=='tt-note'||!event.target.required||event.target.closest('[data-tt-react-clock]'))return;
  const message=root.querySelector('#tt-work-plan-validation');
  if(message){message.hidden=false;event.target.setAttribute('aria-invalid','true');}
 },true);
@@ -16765,7 +16784,9 @@ root.addEventListener('input',event=>{
  }
  if(preserveManualClockOutDraft(event)||preserveManualAttendanceDraft(event))return;
  if(event.target.id==='tt-note'&&event.target.closest('#tt-clock-form')){
+  if(event.target.readOnly)return;
   ttWorkNoteDraft.write(timeTrackerWorkNoteScope(timeTrackerOjtScope()?state.ttOjtSelected?.id||'':''),event.target.value);
+  if(event.target.closest('[data-tt-react-clock]'))return;
   event.target.setCustomValidity(event.target.required&&event.target.value&&!event.target.value.trim()?'Work Plan is required for Offsite (Home).':'');
   if(event.target.value.trim()){const message=root.querySelector('#tt-work-plan-validation');if(message)message.hidden=true;event.target.removeAttribute('aria-invalid');}
   return;
