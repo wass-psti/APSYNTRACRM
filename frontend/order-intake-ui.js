@@ -1,9 +1,9 @@
 import {oiIcon} from './order-intake-icons.js';
-import {orderTablePage,orderPageSize} from './order-intake-search.js';
+import {orderPageSize} from './order-intake-search.js';
+import {projectOrderIntakeRegistry} from './apps/OrderIntake/registry-model.js';
 import {bulkToolbar,bulkResults} from './order-intake-bulk-ui.js';
 import { orderIntakeHref } from './order-intake-route.js';
 import { ORDER_INTAKE_STATUSES } from './order-intake-native.js';
-import { filterOrderIntakeRows } from './order-intake-read-state.js';
 import { renderSalesDashboard } from './order-intake-dashboard.js';
 import { lifecycleActions,lifecycleControls,renderOrderActivity } from './order-intake-lifecycle.js';
 import { nativeEditable } from './order-intake-editor.js';
@@ -206,21 +206,16 @@ function detail(record,route){
 }
 const navItems=[['dashboard','Dashboard','layout-dashboard'],['workflow','Workflow','columns-3'],['search','Search','search'],['all-orders','All Orders','clipboard-list'],['archived','Archived','archive']];
 export function renderOrderIntake({route,snapshot,record=null,tableState=null}){
- const rows=snapshot?.rows||[];
- const filtered=filterOrderIntakeRows(rows,route.filters);
- const partial=!snapshot||snapshot.hasMore||snapshot.busy||Boolean(snapshot.error);
- const isTable=['search','all-orders','archived'].includes(route.section);
- const page=isTable&&tableState?orderTablePage(filtered,tableState.page,orderPageSize(route.section)):null;
- const ready=!partial&&!tableState?.busy;
+ const model=projectOrderIntakeRegistry({route,snapshot,tableState});
+ const {rows,filtered,partial,isTable,page,ready,selected,visibleRows,dashboard}=model;
  let content='';
  try{
-  if(route.section==='dashboard')content=renderSalesDashboard(filtered,{recentOrders:orderTable(filtered.slice(0,10),route),complete:!partial});
+  if(route.section==='dashboard')content=renderSalesDashboard(filtered,{recentOrders:orderTable(visibleRows,route),complete:!partial,projection:dashboard});
   else if(route.section==='workflow')content=workflow(filtered,route);
   else{
-   const selected=tableState?.selected||null;
    const toolbar=tableState?bulkToolbar({selected:selected.size,total:filtered.length,page:page?.page??0,pages:page?.pages??1,ready,busy:tableState.busy,archived:route.section==='archived'}):'';
    content='<section class="oi-orders-card"><div class="oi-orders-card-heading"><div><h2>'+(route.section==='archived'?'Archived orders':route.section==='search'?'Search Results':'All Orders')+'</h2><p>'+ (page&&route.section==='all-orders'?'Showing '+(page.total?page.page*orderPageSize(route.section)+1:0)+'–'+Math.min((page.page+1)*orderPageSize(route.section),page.total)+' of '+page.total+' orders':filtered.length+' matching records')+'</p></div><div class="oi-record-tabs"><a href="'+esc(orderIntakeHref('all-orders',route.filters))+'"'+(route.section!=='archived'?' aria-current="page"':'')+'>'+oiIcon('clipboard-list',16)+'Active</a><a href="'+esc(orderIntakeHref('archived',route.filters))+'"'+(route.section==='archived'?' aria-current="page"':'')+'>'+oiIcon('archive',16)+'Archived</a></div></div>'+toolbar+
-    orderTable(page?page.rows:filtered,route,selected,!ready)+
+    orderTable(visibleRows,route,selected,!ready)+
     '</section>';
   }
  }catch(error){content='<p role="alert">'+esc(error.message)+'</p>';}

@@ -62,8 +62,8 @@ function accountDistribution(items){
 function recentActivity(rows){
  return '<section class="oi-panel oi-recent-activity"><h2>'+oiIcon('clipboard-list')+'Recent Orders Activity</h2><ul>'+rows.filter(row=>row.archived!==true).slice(0,10).map(row=>'<li><div><strong>'+esc(row.po_number)+'</strong><small>'+esc(row.date_received)+'</small></div><span>'+esc(row.status)+'</span></li>').join('')+'</ul></section>';
 }
-export function renderSalesDashboard(rows,{recentOrders='',complete=false}={}){
- const p=projectSalesIntelligence(rows);
+export function renderSalesDashboard(rows,{recentOrders='',complete=false,projection=null}={}){
+ const p=projection??projectSalesIntelligence(rows);
  return '<section class="oi-sales-dashboard" aria-label="Order Intake overview">'+
  (!complete?'<p class="oi-dashboard-coverage" role="status">Overview figures are provisional until every page is retrieved. Current totals cover the loaded records only.</p>':'<p class="oi-dashboard-coverage">All available registry pages retrieved. Refresh to check for newer records.</p>')+
  '<div class="oi-metrics">'+metric('Total orders',p.total,p.native+' CRM · '+p.legacy+' historical','clipboard-list')+
