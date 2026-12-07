@@ -315,6 +315,34 @@ try {
       location.dispatchEvent(new Event("change", { bubbles: true }));
       await updatePromise;
 
+      const department = container.querySelector("#tt-overview-department");
+      department.value = "Information Technology";
+      department.dispatchEvent(new Event("change", { bubbles: true }));
+      await updatePromise;
+      const departmentFilterValue = container.querySelector(
+        "#tt-overview-department",
+      )?.value;
+      const departmentFilteredRows = container.querySelectorAll(
+        ".tt-attendance-list tbody tr[data-tt-search]",
+      ).length;
+
+      department.value = "all";
+      department.dispatchEvent(new Event("change", { bubbles: true }));
+      await updatePromise;
+
+      const status = container.querySelector("#tt-overview-status");
+      status.value = "Active";
+      status.dispatchEvent(new Event("change", { bubbles: true }));
+      await updatePromise;
+      const statusFilterValue = container.querySelector("#tt-overview-status")?.value;
+      const statusFilteredRows = container.querySelectorAll(
+        ".tt-attendance-list tbody tr[data-tt-search]",
+      ).length;
+
+      status.value = "all";
+      status.dispatchEvent(new Event("change", { bubbles: true }));
+      await updatePromise;
+
       const sort = container.querySelector("#tt-overview-sort");
       sort.value = "oldest";
       sort.dispatchEvent(new Event("change", { bubbles: true }));
@@ -360,6 +388,46 @@ try {
       const referenceFilteredRows = container.querySelectorAll(
         ".ttr-overview .ttr-filterbar + .ttr-table-scroll tbody tr",
       ).length;
+      referenceLocation.value = "all";
+      referenceLocation.dispatchEvent(new Event("change", { bubbles: true }));
+      await updatePromise;
+
+      const referenceDepartment = container.querySelector("#tt-overview-department");
+      referenceDepartment.value = "Information Technology";
+      referenceDepartment.dispatchEvent(new Event("change", { bubbles: true }));
+      await updatePromise;
+      const referenceDepartmentValue = container.querySelector(
+        "#tt-overview-department",
+      )?.value;
+      const referenceDepartmentRows = container.querySelectorAll(
+        ".ttr-overview .ttr-filterbar + .ttr-table-scroll tbody tr",
+      ).length;
+
+      referenceDepartment.value = "all";
+      referenceDepartment.dispatchEvent(new Event("change", { bubbles: true }));
+      await updatePromise;
+
+      const referenceStatus = container.querySelector("#tt-overview-status");
+      referenceStatus.value = "Active";
+      referenceStatus.dispatchEvent(new Event("change", { bubbles: true }));
+      await updatePromise;
+      const referenceStatusValue = container.querySelector("#tt-overview-status")?.value;
+      const referenceStatusRows = container.querySelectorAll(
+        ".ttr-overview .ttr-filterbar + .ttr-table-scroll tbody tr",
+      ).length;
+
+      referenceStatus.value = "all";
+      referenceStatus.dispatchEvent(new Event("change", { bubbles: true }));
+      await updatePromise;
+
+      const referenceSort = container.querySelector("#tt-overview-sort");
+      referenceSort.value = "oldest";
+      referenceSort.dispatchEvent(new Event("change", { bubbles: true }));
+      await updatePromise;
+      const referenceOldestName = container.querySelector(
+        ".ttr-overview .ttr-filterbar + .ttr-table-scroll tbody tr td",
+      )?.textContent;
+
       const referenceExport = container.querySelector('[data-action="tt-overview-export"]');
       referenceExport?.click();
 
@@ -403,6 +471,10 @@ try {
         searchVisibleRows,
         locationFilterValue,
         locationFilteredRows,
+        departmentFilterValue,
+        departmentFilteredRows,
+        statusFilterValue,
+        statusFilteredRows,
         firstSortedName,
         actions,
         referenceReady,
@@ -411,6 +483,11 @@ try {
         referenceSearchRows,
         referenceFilterValue,
         referenceFilteredRows,
+        referenceDepartmentValue,
+        referenceDepartmentRows,
+        referenceStatusValue,
+        referenceStatusRows,
+        referenceOldestName,
         layout,
         clockFallbackReady,
         clockFallbackRendered,
@@ -429,6 +506,10 @@ try {
     assert.equal(result.searchVisibleRows, 1, "Overview search did not filter the table.");
     assert.equal(result.locationFilterValue, "Local Field Works");
     assert.equal(result.locationFilteredRows, 1, "Location filter did not update React rows.");
+    assert.equal(result.departmentFilterValue, "Information Technology");
+    assert.equal(result.departmentFilteredRows, 1, "Department filter did not update React rows.");
+    assert.equal(result.statusFilterValue, "Active");
+    assert.equal(result.statusFilteredRows, 1, "Status filter did not update React rows.");
     assert.equal(result.firstSortedName, "Signed Operator", "Oldest-first sorting did not update row order.");
     assert.ok(result.actions.some((item) => item.action === "tt-overview-export"));
     assert.ok(result.actions.some((item) => item.action === "tt-refresh"));
@@ -438,6 +519,11 @@ try {
     assert.equal(result.referenceSearchRows, 1, "Reference Overview search did not filter records.");
     assert.equal(result.referenceFilterValue, "Local Field Works");
     assert.equal(result.referenceFilteredRows, 1, "Reference Overview location filter did not update rows.");
+    assert.equal(result.referenceDepartmentValue, "Information Technology");
+    assert.equal(result.referenceDepartmentRows, 1, "Reference Overview department filter did not update rows.");
+    assert.equal(result.referenceStatusValue, "Active");
+    assert.equal(result.referenceStatusRows, 1, "Reference Overview status filter did not update rows.");
+    assert.equal(result.referenceOldestName, "Signed Operator", "Reference Overview sorting did not update row order.");
     assert.equal(result.clockFallbackReady, true, "Native Clock fallback did not update the React root.");
     assert.equal(result.clockFallbackRendered, true, "Native Clock markup was not preserved.");
     assert.equal(result.clockFallbackMounted, true, "Native Clock fallback was not mounted inside the React host.");
@@ -462,7 +548,12 @@ try {
       referenceMounted: result.referenceMounted,
       searchVisibleRows: result.searchVisibleRows,
       locationFilteredRows: result.locationFilteredRows,
+      departmentFilteredRows: result.departmentFilteredRows,
+      statusFilteredRows: result.statusFilteredRows,
       oldestFirst: result.firstSortedName,
+      referenceDepartmentRows: result.referenceDepartmentRows,
+      referenceStatusRows: result.referenceStatusRows,
+      referenceOldestFirst: result.referenceOldestName,
       clockFallbackRendered: result.clockFallbackRendered,
       delegatedActions: result.actions.length,
       noHorizontalOverflow: result.layout.bodyWidth <= result.layout.viewportWidth + 1,
