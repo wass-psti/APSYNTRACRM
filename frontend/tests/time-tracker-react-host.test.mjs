@@ -190,6 +190,29 @@ test("Overview receives a structured screen model and keeps native markup as fal
   assert.match(component, /dangerouslySetInnerHTML/);
   assert.match(overview, /export function TimeTrackerOverviewScreen/);
   assert.doesNotMatch(overview, /dangerouslySetInnerHTML|innerHTML/);
+
+  const bridgeStart = app.indexOf(
+    "const overviewSnapshot = state.ttView === 'overview'",
+  );
+  const bridgeEnd = app.indexOf(
+    "timeTrackerReactMarkup = renderTimeTrackerNative({",
+    bridgeStart,
+  );
+  assert.ok(bridgeStart >= 0 && bridgeEnd > bridgeStart);
+  const overviewBridge = app.slice(bridgeStart, bridgeEnd);
+
+  assert.match(overviewBridge, /timeTrackerDisplaySnapshot\(\)/);
+  assert.doesNotMatch(overviewBridge, /\bfetch\s*\(|\.rpc\s*\(/);
+  assert.match(
+    overviewBridge,
+    /teamEligible:state\.roleVerified===true&&!sharedOjtOverview/,
+  );
+  assert.match(
+    overviewBridge,
+    /gpsEligible:timeTrackerGpsEvidenceEligible\(\)&&!sharedOjtOverview/,
+  );
+  assert.match(overviewBridge, /employeesEligible:canViewTimeTrackerEmployees/);
+  assert.match(overviewBridge, /leaveEligible:!sharedOjtOverview/);
 });
 test("the bridge adds no migrations or alternate clients", () => {
   const host = readFileSync("frontend/time-tracker-react-host.js", "utf8");
