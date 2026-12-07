@@ -4,6 +4,7 @@ import {validTimeTrackerDepartmentName} from '../../time-tracker-team.js';
 import {parseOrganizationalDepartments} from '../../organization/department-directory.js';
 import {WORK_MANAGEMENT_BOARD_IDS} from '../../workspace-application-ownership.js';
 import {memberAvatarContent} from '../../member-avatars.js';
+import {TT_LATE_RULES} from './time-tracker-late-policy.js';
 export const TIMETRACKER_APPLICATION_ROUTE = "#/time-tracker";
 export const TIMETRACKER_ATTENDANCE_BOARD_ID = WORK_MANAGEMENT_BOARD_IDS.timetracker;
 
@@ -100,7 +101,8 @@ const employeeIcons={
  refresh:'<path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 8a7 7 0 0 1 12-2l2 6M4 12l2 6a7 7 0 0 0 12-2"/>',
  edit:'<path d="M12 5H5v14h14v-7M13 11l6-6 2 2-6 6-4 1z"/>',
  delete:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/>',
- attendance:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-9 3v4l3 1"/>'
+ attendance:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-9 3v4l3 1"/>',
+ late:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>'
 };
 const employeeIcon=name=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+employeeIcons[name]+'</svg>';
 /** Only signed TimeTracker administrators may view the employee roster. */
@@ -113,6 +115,13 @@ export function renderTimeTrackerEmployees({directory=null,access={},search='',d
   directory.userId===access.userId&&directory.workspaceId===access.workspaceId&&
   directory.boardId===access.boardId&&Array.isArray(directory.members);
  const manager=canViewTimeTrackerEmployees(access);
+ // CP-TT-LATE-POLICY-01: signed per-employee late rule (department default or override).
+ const latePolicy=access?.latePolicy?.scope==='SIGNED_TIMETRACKER_LATE_POLICY'&&access.latePolicy.userId===access.userId&&
+  access.latePolicy.workspaceId===access.workspaceId?access.latePolicy:null;
+ const lateText=member=>{const entry=latePolicy?.byUser.get(member.id);if(!entry)return '';
+  const rule=TT_LATE_RULES[entry.rule];
+  return '<span class="tt-employee-late-rule is-'+esc(entry.rule)+'" title="'+esc(rule.detail+(entry.override?' · set for this employee':entry.rule==='extended'?' · Sales and Marketing default':' · default'))+'">'+
+   esc(rule.label+(entry.rule==='flexible'?'':' · '+rule.detail.replace('Late after ','late after ')))+(entry.override?' *':'')+'</span>';};
  const catalog=access?.departmentCatalog;
  const catalogReady=manager&&catalog?.scope==='SIGNED_TIMETRACKER_DEPARTMENT_CATALOG'&&
   catalog.userId===access.userId&&catalog.workspaceId===access.workspaceId&&
@@ -159,12 +168,13 @@ export function renderTimeTrackerEmployees({directory=null,access={},search='',d
       ((!searchText.includes(q)||(filterDepartment&&member.department!==filterDepartment))?' hidden':'')+'>'+
       '<td><span class="tt-employee-avatar'+(privileged?' is-privileged':'')+'" aria-hidden="true">'+memberAvatarContent(initials.toUpperCase(),member.userId??member.user_id??member.id)+'</span><strong>'+esc(member.name)+'</strong></td>'+
       '<td><span class="tt-employee-role'+(privileged?' is-privileged':'')+'">'+esc(role)+'</span>'+
-      (manager?'<span class="tt-employee-department-text">'+esc(canEdit?(member.department||'Not assigned'):'Unavailable')+'</span>':'')+'</td>'+
+      (manager?'<span class="tt-employee-department-text">'+esc(canEdit?(member.department||'Not assigned'):'Unavailable')+'</span>'+lateText(member):'')+'</td>'+
       (manager?'<td class="tt-employee-actions">'+
        (canEdit?action('tt-employees-department-edit','Edit department for '+member.name,'data-user-id="'+esc(member.id)+'"','edit'):'')+
+       (latePolicy?.canManage&&latePolicy.byUser.has(member.id)?action('tt-employees-late-rule','Late rule for '+member.name,'data-user-id="'+esc(member.id)+'"','late'):'')+
        action('tt-employees-attendance','Attendance for '+member.name,'data-user-id="'+esc(member.id)+'"','attendance')+'</td>':'')+'</tr>';
     }).join('')+'</tbody></table><p data-tt-employees-empty'+(visible.length?' hidden':'')+'>No employees match this search.</p></div>'+
-    '<p class="tt-employees-footnote">Scroll for more · Registered active TimeTracker users only.</p>')+
+    '<p class="tt-employees-footnote">Scroll for more · Registered active TimeTracker users only.'+(latePolicy?' Late rule: Standard = late after 8:00 AM, Extended = late after 10:00 AM (Sales and Marketing default), Flexible = never late; * = set for this employee. Late clock-ins auto clock-out at 6:00 PM; otherwise after 9 hours.':'')+'</p>')+
    (manager?panel('departments','<section class="tt-departments-management" aria-label="Department Management">'+
     '<div class="tt-departments-head"><h4>Department Management</h4>'+
     (catalogReady?'<button type="button" data-action="tt-departments-add"'+(loading?' disabled':'')+'>+ Add department</button>':'')+'</div>'+

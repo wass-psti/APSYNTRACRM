@@ -3,6 +3,7 @@ import {formatTimeTrackerDurationMs} from './time-tracker-duration-format.js';
 import {formatTimeTrackerClock,formatTimeTrackerShortDateTime,formatTimeTrackerDateTime} from './time-tracker-time-format.js';
 /** Native signed TimeTracker Log. System Admin mutations use the dedicated signed RPC; other roles remain read-only. */
 import {TT_LOCATIONS,creditedAttendanceMs,completedLogWorkDurationMs,manilaClockMinutes} from './time-tracker-policy.js';
+import {timeTrackerArrival,timeTrackerLateMinutes} from './apps/TimeTracker/time-tracker-late-policy.js';
 import {filterMyAttendancePeriod} from './time-tracker-native.js';
 import {manilaDay} from './time-tracker-overview.js';
 import {TT_REGULAR_WORK_MINUTES} from './time-tracker-duration-overtime-policy.js';
@@ -35,7 +36,7 @@ export function timeTrackerLogRowsForSnapshot(snapshot){
    clockOutBasis:r.clockOut?ojtClosureLabel(r.closureMethod):'',
    location:TT_LOCATIONS.includes(r.location)?r.location:'Unspecified',
    status:r.clockOut?'Completed':'Active',
-   classification:manilaClockMinutes(r.clockIn)>480?'Late':'On time',
+   classification:timeTrackerArrival('ojt:'+r.internId,r.clockIn),
    workNote:typeof r.workNote==='string'?r.workNote.slice(0,500):'',
    creditedMs:r.clockOut?creditedAttendanceMs(r.clockIn,r.clockOut):null,
    revision:Number.isSafeInteger(Number(r.revision))?Number(r.revision):null,

@@ -3330,7 +3330,7 @@ function render(){
   if(state.workspaceTransitionPending||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId||!auth.isSignedIn){syncChatroom();shell(sharedApplicationLoading());}
   else{
    shell(CHATROOM_HOST_MARKUP);
-   void syncChatroom({container:root.querySelector('#chatroom-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id});
+   void syncChatroom({container:root.querySelector('#chatroom-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id,realtime:platformSync});
   }
  }
  else if(state.view===INTRACOM_SECTION){
@@ -12386,6 +12386,44 @@ async function action(name,button){
      }};
      render();
     },{submitLabel:'Save department',successMessage:'Department assignment saved.'});
+   break;
+  }
+ case 'tt-employees-late-rule':{
+   // CP-TT-LATE-POLICY-01: per-employee late rule; the server re-checks role and scope.
+   if(state.ttBusy||state.ttView!=='employees'||state.ttAttendance?.status!=='VERIFIED_READ'||
+      state.ttAttendance.access.latePolicy?.canManage!==true)return;
+   const policy=state.ttAttendance.access.latePolicy;
+   const member=state.ttAttendance.access.employees?.members?.find(m=>m.id===button.dataset.userId);
+   const entry=member&&policy.byUser.get(member.id);
+   if(!member||!entry)return;
+   const seq=routeSerial,boardId=state.boardId,actorId=state.context?.user_id,
+    workspaceId=state.context?.workspace_id;
+   const departmentDefault=entry.department&&/^sales\s*(and|&)\s*marketing$/i.test(entry.department.trim())?
+    'Extended — late after 10:00 AM':'Standard — late after 8:00 AM';
+   openModal('Late rule · '+member.name,
+    '<p class="note">Applies to new clock-ins. On time: automatic clock-out after 9 hours (lunch excluded). '+
+    'Late: automatic clock-out at 6:00 PM, so late minutes are deducted. An approved OT request the day before '+
+    'moves a Standard employee\'s late time to 10:00 AM. Department: '+e(entry.department||'Not assigned')+'.</p>'+
+    select('Late rule','rule',[
+     ['','Follow department ('+departmentDefault+')'],
+     ['standard','Standard — late after 8:00 AM'],
+     ['extended','Extended — late after 10:00 AM'],
+     ['flexible','Flexible — never late (always 9 hours)']
+    ],entry.override||''),
+    async fd=>{
+     if(seq!==routeSerial||state.view!=='board'||state.tab!=='attendance'||
+        state.ttView!=='employees'||state.context?.user_id!==actorId||
+        state.context?.workspace_id!==workspaceId||state.boardId!==boardId)
+      throw Error('Signed TimeTracker workspace changed; refresh and try again');
+     const value=String(fd.get('rule')||'');
+     if(value&&!['standard','extended','flexible'].includes(value))throw Error('Select a late rule');
+     const verified=await timeTracker.setLateRule(boardId,member.id,value||null);
+     if(seq!==routeSerial||state.context?.user_id!==actorId||
+        state.context?.workspace_id!==workspaceId||state.ttAttendance?.status!=='VERIFIED_READ')
+      throw Error('Late rule saved but the session changed; refresh Employees');
+     state.ttAttendance={...state.ttAttendance,access:{...state.ttAttendance.access,latePolicy:verified}};
+     render();
+    },{submitLabel:'Save late rule',successMessage:'Late rule saved. It applies to new clock-ins.'});
    break;
   }
  case 'tt-departments-add':

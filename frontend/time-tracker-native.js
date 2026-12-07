@@ -11,6 +11,7 @@ import {beginTimeTrackerGpsCapture,observeTimeTrackerGpsPermission,
  observeTimeTrackerGpsLifecycle,gpsPositionFailureReason,recordTimeTrackerGpsDiagnostic}
  from './time-tracker-gps-diagnostics.js';
 import {projectOjtRoster,projectOjtAdmin,projectOjtAdminAttendance,TIMETRACKER_SHARED_OJT_USER_ID} from './apps/TimeTracker/time-tracker-ojt.js';
+import {projectTimeTrackerLatePolicy,setTimeTrackerLatePolicy,timeTrackerArrival} from './apps/TimeTracker/time-tracker-late-policy.js';
 /**
  * TimeTracker native APSYNTRA adapter. Source reference: TimeTracker v2.0.14.
  * No standalone app, storage shim, local JWT, synthetic rows, or privileged key.
@@ -47,7 +48,8 @@ export function attendanceClassification(record){
  if(record?.clockOut?.status==='administratively_closed'||record?.reconciliation?.type==='legacy_duplicate_session')
   return 'Administrative closure';
  if(!safeTime(record?.clockIn?.timestamp))return 'Unknown';
- return manilaClockMinutes(record.clockIn.timestamp)>TT_POLICY.standardClockInMinutes?'Late':'On time';
+ // Per-employee late rule (CP-TT-LATE-POLICY-01); standard 8:00 AM without a signed policy.
+ return timeTrackerArrival(record.ownerId,record.clockIn.timestamp);
 }
 export function projectOwnAttendance(value,userId){
  if(!uuid.test(userId||''))deny('A verified user is required');
@@ -288,6 +290,12 @@ export class TimeTrackerNativeClient{
  async snapshot(boardId,{clockOnly=false,nativeContext=null}={}){
   const access=await this.access(boardId,{nativeContext,includeDirectory:!clockOnly});
   const canManageOjt=['System Admin','IT Administrator'].includes(access.moduleRole);
+  // Late rules label Late / On time / Flexible. A missing or denied read keeps
+  // the standard 8:00 AM rule; it never blocks attendance.
+  const latePolicyRead=clockOnly?Promise.resolve(null):
+   this.api.rpc('timetracker_late_policy_snapshot',{p_board_id:boardId})
+    .then(response=>projectTimeTrackerLatePolicy(response,access),()=>null)
+    .then(policy=>{setTimeTrackerLatePolicy(policy);return policy;});
   // Issue independent, read-only RPCs together AFTER signed access verification.
   // Backend scope checks remain authoritative; identity is checked again below.
   const otRead=clockOnly?Promise.resolve(null):
@@ -317,7 +325,7 @@ export class TimeTrackerNativeClient{
    this.api.rpc('timetracker_ojt_admin_attendance',{p_board_id:boardId})
     .then(response=>({response}),error=>({error})):Promise.resolve(null);
   const sharedReadRequest=!clockOnly&&!designatedSharedOjt&&['Employee','OJT'].includes(access.moduleRole)?
-   this.sharedReadSnapshot(boardId,access)
+   latePolicyRead.then(()=>this.sharedReadSnapshot(boardId,access))
     .then(response=>({response}),error=>({error})):Promise.resolve(null);
   let raw=null,row=null;
   if(clockOnly){
@@ -339,6 +347,7 @@ export class TimeTrackerNativeClient{
   }
   if(row&&(!Number.isSafeInteger(Number(row.revision))||Number(row.revision)<1||
     typeof row.value!=='string'))deny('Invalid authoritative attendance revision');
+  const latePolicy=await latePolicyRead;
   const records=projectOwnAttendance(row?row.value:{version:1,records:[]},access.userId);
   const overview=clockOnly?null:projectTimeTrackerOverview({
    value:row?row.value:{version:1,records:[]},
@@ -516,10 +525,28 @@ export class TimeTrackerNativeClient{
   return {status:'VERIFIED_READ',clockOnly:clockOnly===true,sharedRead,
    access:{...access,...otAccess,
     attendanceWritesAccepted:designatedSharedOjt?false:attendanceWritesAccepted,
-    employeeDepartment,employees,departmentCatalog},
+    employeeDepartment,employees,departmentCatalog,latePolicy},
    ojtRoster,ojtAdmin,ojtAdminAttendance,
    records,otRequests,autoClockout,autoClockoutUnavailable,overview,log,
    revision:row?Number(row.revision):0,active:records.find(x=>x.status==='Active')||null};
+ }
+ /** Set (or clear, rule=null) one employee's late rule, then verify by signed readback. */
+ async setLateRule(boardId,userId,rule){
+  const access=await this.access(boardId);
+  if(!['System Admin','IT Administrator','HR'].includes(access.moduleRole)||!uuid.test(userId||'')||
+     (rule!==null&&!['standard','extended','flexible'].includes(rule)))
+   deny('TimeTracker late rule administration required');
+  await checkIdentity(this.auth,this.api,access,boardId);
+  const receipt=await this.api.rpc('timetracker_late_policy_set',{p_board_id:boardId,p_target_user_id:userId,p_rule:rule},
+   {retryUnauthorized:false});
+  if(!isRecord(receipt)||receipt.contract!=='tt-late-policy-set-1'||receipt.actorId!==access.userId||
+     receipt.workspaceId!==access.workspaceId||receipt.targetUserId!==userId||receipt.override!==rule)
+   deny('Late rule receipt is unverified; refresh before retrying');
+  const policy=projectTimeTrackerLatePolicy(
+   await this.api.rpc('timetracker_late_policy_snapshot',{p_board_id:boardId}),access);
+  if(!policy||policy.byUser.get(userId)?.override!==rule)deny('Late rule update could not be verified; refresh before retrying');
+  setTimeTrackerLatePolicy(policy);
+  return policy;
  }
  /** Signed directory-only refresh; never reads or writes attendance state. */
  async employeeDirectory(boardId){
