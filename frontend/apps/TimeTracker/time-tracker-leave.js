@@ -115,7 +115,7 @@ export function renderLeaveManager(data,{filter='',status='',page=0,tab='dashboa
  const balanceTypes=types.filter(t=>t.deduction==='working_days');
  const balanceCell=(id,t)=>{const b=balances.find(x=>x.employee_id===id&&x.type_id===t.id);return b?'<span><strong>'+esc(b.remaining)+'</strong> / '+esc(b.allocated)+' left</span>'+bar(b.remaining,b.allocated,num(b.remaining)<=2?'low':t.id):'<span>0 / 0 left</span>'+bar(0,1,t.id);};
  const approvalRules='<details class="tt-lrm-rules"><summary>How leave approval works</summary><ul>'+
-  '<li><strong>Who decides:</strong> HR and System Admin. Nobody can decide their own request.</li>'+
+  '<li><strong>Who decides:</strong> HR, System Admin and General Admin. Nobody can decide their own request. Every employee can view all leave requests; only these roles can approve, reject or adjust credits.</li>'+
   '<li><strong>Approve with Pay:</strong> paid leave. The working days are deducted from the employee\'s credits for that leave type, so enough credits are required. Not available for leave types whose paid policy is not configured.</li>'+
   '<li><strong>Approve without Pay:</strong> unpaid leave. No credits are deducted.</li>'+
   '<li><strong>Reject:</strong> final. Feedback is required, no credits are deducted, and the request cannot be reopened or approved later. The employee files a new request if needed.</li>'+
@@ -123,7 +123,8 @@ export function renderLeaveManager(data,{filter='',status='',page=0,tab='dashboa
   '</ul></details>';
  let body='';
  if(tab==='dashboard'){
-  const roster=eligible?employees.length:0;
+  // CP-TT-VISIBILITY-01: every employee sees the workspace roster and all leave requests.
+  const roster=employees.length;
   const availability=roster?Math.round(100*(roster-employees.filter(e=>awayIds.has(e.id)).length)/roster)+'%':'—';
   const months=Array.from({length:6},(_,i)=>monthRange(data.today,i-5)).map(m=>({...m,value:monthly(m)}));
   const max=Math.max(1,...months.map(m=>m.value));
@@ -132,7 +133,7 @@ export function renderLeaveManager(data,{filter='',status='',page=0,tab='dashboa
   const breakdown=types.map(t=>({id:t.id,name:t.name,n:sum(accepted.filter(r=>r.type_id===t.id),r=>overlapDays(r,thisMonth.start,thisMonth.end))})).filter(t=>t.n>0);
   const donut='<div class="tt-lrm-donut"><svg viewBox="0 0 120 120" role="img" aria-label="'+esc(days(monthDays))+'"><circle cx="60" cy="60" r="45" fill="none" stroke="#e5e7ef" stroke-width="15"/>'+breakdown.map(t=>{const length=monthDays?100*t.n/monthDays:0;const s='<circle cx="60" cy="60" r="45" fill="none" stroke="'+color(t.id)+'" stroke-width="15" pathLength="100" stroke-dasharray="'+length+' '+(100-length)+'" stroke-dashoffset="'+(-offset)+'" transform="rotate(-90 60 60)"/>';offset+=length;return s;}).join('')+'<text x="60" y="59" text-anchor="middle" class="tt-lrm-donut-number">'+monthDays+'</text><text x="60" y="73" text-anchor="middle" class="tt-lrm-donut-caption">days</text></svg><div>'+ (breakdown.map(t=>'<div class="tt-lrm-legend">'+typeMark(t.id)+'<strong>'+t.n+'</strong></div>').join('')||'<p>No approved leave this month.</p>')+'</div></div>';
   body='<div class="tt-lrm-metrics">'+metric('On leave today',awayIds.size,[...new Set(current.map(r=>r.employee_name))].join(', ')||'No approved leave today')+metric('Awaiting approval',pending.length,days(sum(pending,r=>r.working_days))+' requested',pending.length>0)+metric('Approved this month',days(monthDays),(delta>0?'+':'')+delta+' days vs '+lastMonth.label)+metric('Team availability',availability,roster?(roster-employees.filter(e=>awayIds.has(e.id)).length)+' of '+roster+' available today':'Team roster unavailable')+'</div>'+
-   '<div class="tt-lrm-grid">'+panel('Leave days per month · Last 6 months',chart)+panel('Leave by type · '+thisMonth.label+' '+data.today.slice(0,4),donut)+'</div><div class="tt-lrm-grid">'+panel(eligible?'Needs your approval':'Your pending requests',btn('all','View all requests →')+table(['Employee','Type','Dates','Duration','Actions'],(eligible?reviewable:pending).slice(0,5).map(r=>requestRow(r,true))))+panel('Away this week · '+day(weekStart)+' – '+day(weekEnd),away.length?'<div class="tt-lrm-away">'+away.map(r=>'<div>'+avatar(r.employee_name)+'<span>'+esc(span(r))+'<br>'+esc(typeName(r.type_id))+(r.status==='Pending'?' · pending':'')+'</span></div>').join('')+'</div>':'<p>No leave scheduled this week.</p>')+'</div>';
+   '<div class="tt-lrm-grid">'+panel('Leave days per month · Last 6 months',chart)+panel('Leave by type · '+thisMonth.label+' '+data.today.slice(0,4),donut)+'</div><div class="tt-lrm-grid">'+panel(eligible?'Needs your approval':'Pending requests',btn('all','View all requests →')+table(['Employee','Type','Dates','Duration','Actions'],(eligible?reviewable:pending).slice(0,5).map(r=>requestRow(r,true))))+panel('Away this week · '+day(weekStart)+' – '+day(weekEnd),away.length?'<div class="tt-lrm-away">'+away.map(r=>'<div>'+avatar(r.employee_name)+'<span>'+esc(span(r))+'<br>'+esc(typeName(r.type_id))+(r.status==='Pending'?' · pending':'')+'</span></div>').join('')+'</div>':'<p>No leave scheduled this week.</p>')+'</div>';
  }
  if(tab==='requests'){
   const filtered=sorted(filterLeaveRequests(data,{filter,status,typeFilter,range,from,to})),visible=filtered.slice(page*25,page*25+25);

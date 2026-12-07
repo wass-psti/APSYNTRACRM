@@ -2891,6 +2891,13 @@
       "file": "20261207120000_cp_tt_late_policy_01.sql",
       "bytes": 11500,
       "sha256": "b80905f6856ad34e082cc55c9975001b3fb103918103231de3b768353fa69938"
+    },
+    {
+      "version": "20261207140000",
+      "name": "cp_tt_visibility_01_workspace_wide",
+      "file": "20261207140000_cp_tt_visibility_01_workspace_wide.sql",
+      "bytes": 8920,
+      "sha256": "57aed01e8d5e063dd56b2527e375204f9338a4a3e453d4d6299b26371dd8b5c9"
     }
   ],
   "applied_only": [

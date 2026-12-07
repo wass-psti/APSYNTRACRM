@@ -227,7 +227,7 @@ import {renderFRTArchive} from './frt-archive-ui.js';
 import {renderFRTVoucherDocument} from './frt-voucher-document.js';
 import {renderFRTCompanyProfileEditor,hydrateFRTCompanyProfileForm} from './frt-company-profile.js';
 import {FRT_BOARD_ID,isFRTBoardReference,frtReferenceColumns,FRT_REFERENCE_STATUS_LABELS,FRT_UNMAPPED_FIELDS} from './frt-board-reference.js';
-import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,TT_ATTENDANCE_MANAGER_ROLES} from './time-tracker-native.js';
+import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js';
 import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
  getTimeTrackerGpsDiagnostics,clearTimeTrackerGpsDiagnostics} from './time-tracker-gps-diagnostics.js';
 import {FundTrackerNativeClient} from './fund-tracker-native.js';
@@ -1455,19 +1455,29 @@ function timeTrackerGpsEvidenceEligible(){
  return state.roleVerified===true||
   ['Supervisor','HR','System Admin'].includes(state.ttAttendance?.access?.moduleRole);
 }
+/** CP-TT-VISIBILITY-01: recorded clock-in/out GPS in Log details is visible to
+ * every individual TimeTracker member (own and co-workers'). The GPS page keeps
+ * timeTrackerGpsEvidenceEligible(); the server remains authoritative. */
+function timeTrackerLogGpsEligible(){
+ if(state.ttAttendance?.status!=='VERIFIED_READ'||isSharedOjtActor())return false;
+ return state.roleVerified===true||TT_LOG_GPS_ROLES.includes(state.ttAttendance?.access?.moduleRole);
+}
+function timeTrackerMapEligible(){
+ return state.ttView==='log'?timeTrackerLogGpsEligible():timeTrackerGpsEvidenceEligible();
+}
 function timeTrackerMapConsentKey(){
  return [state.context?.user_id,state.context?.workspace_id,state.boardId].join('|');
 }
 function timeTrackerSignedMapConfigs(){
  if(state.view!=='board'||state.tab!=='attendance'||!auth.isSignedIn||
   state.ttAttendance?.status!=='VERIFIED_READ'||
-  !timeTrackerGpsEvidenceEligible())
+  !timeTrackerMapEligible())
   return [];
  const actor=state.context?.user_id,ws=state.context?.workspace_id;
  if(state.ttView==='log'){
   const data=state.ttLogGpsData;
   if(data?.actorId!==actor||data?.workspaceId!==ws||data?.boardId!==state.boardId)return [];
-  return (state.ttAttendance.log?.rows||[]).map(row=>({
+  return timeTrackerLogRowsForSnapshot(timeTrackerDisplaySnapshot()).filter(row=>String(row.ownerId||'').startsWith('cloud:')).map(row=>({
    scope:'log',elementId:row.id,points:signedMapPoints(data,{type:'log',record:row}),theme:state.ttGpsFilters.theme==='dark'?'dark':'map'
   })).filter(item=>item.points.length);
  }
@@ -2646,7 +2656,7 @@ function renderTimeTrackerApplication(){
   teamBusy:state.ttTeamBusy,teamError:state.ttTeamError,
   monitorResult:state.ttMonitor,monitorHistory:state.ttMonitorHistory,
   monitorBusy:state.ttMonitorBusy,monitorError:state.ttMonitorError,
-  logGpsEligible:timeTrackerGpsEvidenceEligible(),
+  logGpsEligible:timeTrackerLogGpsEligible(),
   logGpsData:state.ttLogGpsData,logGpsBusy:state.ttLogGpsBusy,
   logGpsError:state.ttLogGpsError,logGpsErrorRecordId:state.ttLogGpsErrorRecordId,
   logExpandedRecordIds:state.ttLogExpandedIds,
@@ -2656,7 +2666,7 @@ function renderTimeTrackerApplication(){
   adminDirectory:state.ttLogAdminEditor?.directory||state.ttAttendance?.access?.overviewDirectory||[],
   adminSelectedIds:state.ttLogSelectedIds,adminEditor:state.ttLogAdminEditor,adminDeleteConfirm:state.ttLogAdminDeleteConfirm,
   adminBusy:state.ttLogAdminBusy,adminError:state.ttLogAdminError,adminSuccess:state.ttLogAdminSuccess,
-  mapEnabled:auth.isSignedIn&&state.ttAttendance?.status==='VERIFIED_READ'&&timeTrackerGpsEvidenceEligible(),
+  mapEnabled:auth.isSignedIn&&state.ttAttendance?.status==='VERIFIED_READ'&&timeTrackerMapEligible(),
   mapTheme:state.ttGpsFilters.theme==='dark'?'dark':'map',
   gpsEligible:timeTrackerGpsEvidenceEligible(),
   gpsData:state.ttGpsData,gpsView:state.ttGpsView,gpsFilters:state.ttGpsFilters,
@@ -6630,7 +6640,7 @@ async function loadTimeTrackerLogGps(seq=routeSerial,record=null,{force=false}={
  if(state.view!=='board'||state.tab!=='attendance'||state.ttView!=='log'||
     state.ttAttendance?.status!=='VERIFIED_READ'||!auth.isSignedIn||
     state.ttBusy||state.ttLogGpsBusy)return;
- const eligible=timeTrackerGpsEvidenceEligible();
+ const eligible=timeTrackerLogGpsEligible();
  if(!eligible)return;
  const run=++state.ttLogGpsRunId,identity=state.context?.user_id,
   workspace=state.context?.workspace_id,boardId=state.boardId;
@@ -6676,7 +6686,7 @@ async function loadTimeTrackerLogGps(seq=routeSerial,record=null,{force=false}={
    if(status===401||/signed session required|session.*expir|session.*revok/i.test(message))
     state.ttLogGpsError='Your signed session is no longer valid. Sign in again to view GPS evidence.';
    else if(status===403||/GPS.*(denied|restricted|access requires)|bootstrap.*administrator|access denied/i.test(message))
-    state.ttLogGpsError='GPS authorization was denied. HR, System Admin, assigned Supervisors and bootstrap administrators may view coordinates.';
+    state.ttLogGpsError='GPS authorization was denied. Recorded GPS is available to active TimeTracker members of this workspace.';
    else if(code==='PGRST202'||/function.*not found|schema cache/i.test(message))
     state.ttLogGpsError='The GPS evidence service is not available in the active backend schema.';
    else if(/date window|date range|future date/i.test(message))
@@ -12547,21 +12557,21 @@ async function action(name,button){
  case 'tt-map-fullscreen':{
   if(!auth.isSignedIn||state.view!=='board'||state.tab!=='attendance'||
      state.ttAttendance?.status!=='VERIFIED_READ'||
-     !timeTrackerGpsEvidenceEligible()||
+     !timeTrackerMapEligible()||
      !['log','gps'].includes(state.ttView))return;
   await toggleTimeTrackerMapFullscreen(button.closest('.tt-map-host'));break;
  }
  case 'tt-map-retry':{
   if(!auth.isSignedIn||state.view!=='board'||state.tab!=='attendance'||
     state.ttAttendance?.status!=='VERIFIED_READ'||
-    !timeTrackerGpsEvidenceEligible()||
+    !timeTrackerMapEligible()||
     !['log','gps'].includes(state.ttView))return;
   await retryTimeTrackerMaps(root,timeTrackerSignedMapConfigs(),button.closest('.tt-map-host'));break;
  }
  case 'tt-map-enable':{
   if(!auth.isSignedIn||state.view!=='board'||state.tab!=='attendance'||
    state.ttAttendance?.status!=='VERIFIED_READ'||
-   !timeTrackerGpsEvidenceEligible()||
+   !timeTrackerMapEligible()||
    !['log','gps'].includes(state.ttView))return;
   state.ttMapConsent=true;
   state.ttMapConsentIdentity=timeTrackerMapConsentKey();
@@ -12577,7 +12587,12 @@ async function action(name,button){
   if(!rows.some(r=>r.id===id))return;
   state.ttLogExpandedIds=[id];render();
   root.querySelector('[data-tt-log-detail-dialog] [data-action="tt-log-detail-close"]')?.focus();
-  void mountSignedTimeTrackerMaps();break;
+  void mountSignedTimeTrackerMaps();
+  // CP-TT-VISIBILITY-01: load the record's recorded GPS as soon as details open.
+  const opened=rows.find(r=>r.id===id);
+  if(opened&&String(opened.ownerId||'').startsWith('cloud:')&&timeTrackerLogGpsEligible())
+   void loadTimeTrackerLogGps(routeSerial,opened).then(()=>mountSignedTimeTrackerMaps());
+  break;
  }
  case 'tt-log-detail-close':{
   if(state.ttView!=='log'||!state.ttLogExpandedIds.length)return;
@@ -12658,8 +12673,8 @@ async function action(name,button){
  case 'tt-log-gps-load':{
   if(state.ttView!=='log'||state.ttBusy||state.ttLogGpsBusy||
      state.ttAttendance?.status!=='VERIFIED_READ'||!auth.isSignedIn||
-     !timeTrackerGpsEvidenceEligible())return;
-  const record=(state.ttAttendance.log?.rows||[]).find(r=>
+     !timeTrackerLogGpsEligible())return;
+  const record=timeTrackerLogRowsForSnapshot(timeTrackerDisplaySnapshot()).find(r=>
    r.id===button.dataset.recordId);
   if(!record||typeof record.ownerId!=='string'||!record.ownerId.startsWith('cloud:'))return;
   await loadTimeTrackerLogGps(routeSerial,record,{force:button.textContent?.includes('Refresh')===true});break;
@@ -12785,7 +12800,7 @@ async function action(name,button){
   if(state.view!=='board'||state.tab!=='attendance'||state.ttView!=='reports'||
      state.ttAttendance?.status!=='VERIFIED_READ'||state.ttBusy)return;
   const records=filterTimeTrackerReportRows(
-   timeTrackerDisplaySnapshot()?.log?.rows||timeTrackerDisplaySnapshot()?.records||[],
+   timeTrackerLogRowsForSnapshot(timeTrackerDisplaySnapshot()),
    {period:state.ttReportPeriod,filters:state.ttReportFilters}
   );
   if(!records.length)return;
@@ -16257,7 +16272,7 @@ root.addEventListener('change',event=>{
  if(['tt-report-employee','tt-report-record-status'].includes(event.target.id)&&state.view==='board'&&state.tab==='attendance'&&state.ttView==='reports'&&state.ttAttendance?.status==='VERIFIED_READ'&&!state.ttBusy){
   const value=event.target.value;
   if(event.target.id==='tt-report-employee'){
-   const rows=state.ttAttendance.log?.rows||state.ttAttendance.records||[];
+   const rows=timeTrackerLogRowsForSnapshot(timeTrackerDisplaySnapshot());
    if(value&&!rows.some(r=>r.ownerId===value))return;
    state.ttReportFilters={...state.ttReportFilters,ownerId:value};
   }else{

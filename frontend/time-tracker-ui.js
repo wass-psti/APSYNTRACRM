@@ -898,16 +898,16 @@ export function renderTimeTrackerNative({
  });
  if(selected==='reports'){
   html+=referencePage?renderReferenceReports(result,now,period,reportFilters,busy):renderTimeTrackerReports({
-  rows:result.log?.rows||result.records,
-  scope:result.log?.scope||'OWN_ATTENDANCE_ONLY',
+  rows:timeTrackerLogRowsForSnapshot(result),
+  scope:result.sharedRead?.log?.scope||result.log?.scope||'OWN_ATTENDANCE_ONLY',
   period,filters:reportFilters,now,busy,
   otRequests:result.otRequests||[],otContractActive:result.access?.otContractActive===true
  });
  }
  if(selected==='calendar'){
   html+=referencePage?renderReferenceCalendar(result,now,calendarMonth,calendarSelectedDay):renderTimeTrackerCalendar({
-  records:result.log?.rows||result.records,
-  scope:result.log?.scope||'OWN_ATTENDANCE_ONLY',
+  records:timeTrackerLogRowsForSnapshot(result),
+  scope:result.sharedRead?.log?.scope||result.log?.scope||'OWN_ATTENDANCE_ONLY',
   month:calendarMonth,selectedDay:calendarSelectedDay,now,busy
  });
  }
