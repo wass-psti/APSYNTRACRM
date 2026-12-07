@@ -313,3 +313,219 @@ test("batch add sends one unique selection and validates the complete response",
     );
   }
 });
+
+import {
+  CHATROOM_MEDIA_MAX_BYTES,
+  mediaObjectPath,
+  parseChatroomMedia,
+  validateMediaDraft,
+} from "../apps/Chatroom/ui/media-contract.ts";
+import {
+  sendChatroomMedia,
+  downloadChatroomMedia,
+} from "../apps/Chatroom/ui/media-service.ts";
+
+const mediaPath = mediaObjectPath(workspace, conversation, actor, key);
+const fileDraft = {
+  file: new File(["example"], "document.txt", { type: "text/plain" }),
+  kind: "file",
+};
+const mediaMetadata = {
+  kind: "file",
+  name: "document.txt",
+  sizeBytes: 7,
+  contentType: "text/plain",
+  objectPath: mediaPath,
+};
+const signedAuth = {
+  userId: actor,
+  isSignedIn: true,
+  async token() {
+    return "synthetic-fixture";
+  },
+};
+
+test("media drafts validate filenames, size and safe inline types", () => {
+  assert.equal(validateMediaDraft(fileDraft).sizeBytes, 7);
+  assert.equal(
+    validateMediaDraft({
+      kind: "voice",
+      file: new File(["voice"], "voice.webm", {
+        type: "audio/webm;codecs=opus",
+      }),
+    }).contentType,
+    "audio/webm",
+  );
+  assert.throws(
+    () =>
+      validateMediaDraft({
+        kind: "image",
+        file: new File(["<svg/>"], "unsafe.svg", { type: "image/svg+xml" }),
+      }),
+    /Choose a JPEG/,
+  );
+  assert.throws(
+    () => validateMediaDraft({ kind: "file", file: new File([], "empty.txt") }),
+    /nonempty/,
+  );
+  assert.throws(
+    () =>
+      validateMediaDraft({
+        kind: "file",
+        file: {
+          name: "oversize.pdf",
+          type: "application/pdf",
+          size: CHATROOM_MEDIA_MAX_BYTES + 1,
+        },
+      }),
+    /20 MiB/,
+  );
+  assert.throws(
+    () => parseChatroomMedia({ ...mediaMetadata, objectPath: "../outside" }),
+    /media path/,
+  );
+  assert.throws(
+    () => parseChatroomMedia({ ...mediaMetadata, name: "../outside" }),
+    /filename/,
+  );
+});
+
+test("media sends preserve signed upload bytes and single message idempotency key", async (t) => {
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    requests.push({ url, options });
+    return new Response("", { status: 200 });
+  });
+  const calls = [];
+  const api = {
+    async rpc(name, args) {
+      calls.push({ name, args });
+      return { replayed: false, message: { ...message, media: mediaMetadata } };
+    },
+  };
+  const result = await sendChatroomMedia(
+    api,
+    signedAuth,
+    workspace,
+    conversation,
+    key,
+    fileDraft,
+    "Caption",
+  );
+  assert.equal(result.message.media.objectPath, mediaPath);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].options.method, "POST");
+  assert.equal(requests[0].options.headers["x-upsert"], "false");
+  assert.equal(requests[0].options.body, fileDraft.file);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].name, "chatroom_send_media_v1");
+  assert.equal(calls[0].args.p_client_message_id, key);
+  assert.equal(calls[0].args.p_body, "Caption");
+});
+
+test("media upload retry verifies matching bytes before finalization", async (t) => {
+  const methods = [];
+  t.mock.method(globalThis, "fetch", async (_url, options) => {
+    methods.push(options.method);
+    return options.method === "POST"
+      ? new Response("", { status: 409 })
+      : new Response("example");
+  });
+  const api = {
+    rpc: async () => ({
+      replayed: true,
+      message: { ...message, media: mediaMetadata },
+    }),
+  };
+  const result = await sendChatroomMedia(
+    api,
+    signedAuth,
+    workspace,
+    conversation,
+    key,
+    fileDraft,
+    "",
+  );
+  assert.equal(result.replayed, true);
+  assert.deepEqual(methods, ["POST", "GET"]);
+});
+
+test("media retry with conflicting stored bytes does not send a message", async (t) => {
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async (_url, options) =>
+    options.method === "POST"
+      ? new Response("", { status: 409 })
+      : new Response("invalid"),
+  );
+  const api = {
+    rpc: async () => {
+      calls++;
+      throw Error("Unexpected mutation");
+    },
+  };
+  await assert.rejects(
+    sendChatroomMedia(
+      api,
+      signedAuth,
+      workspace,
+      conversation,
+      key,
+      fileDraft,
+      "",
+    ),
+    /does not match/,
+  );
+  assert.equal(calls, 0);
+});
+
+test("media read validates signed conversation scope, size and deleted tombstones", async (t) => {
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    calls++;
+    return new Response("example");
+  });
+  const file = await downloadChatroomMedia(
+    signedAuth,
+    mediaMetadata,
+    workspace,
+    conversation,
+    actor,
+  );
+  assert.equal(await file.text(), "example");
+  assert.equal(file.type, "text/plain");
+  await assert.rejects(
+    downloadChatroomMedia(signedAuth, mediaMetadata, workspace, actor, actor),
+    /scope/,
+  );
+  assert.equal(calls, 1);
+  await assert.rejects(
+    downloadChatroomMedia(
+      signedAuth,
+      { ...mediaMetadata, sizeBytes: 6 },
+      workspace,
+      conversation,
+      actor,
+    ),
+    /size/,
+  );
+  const api = {
+    rpc: async () => ({
+      workspaceId: workspace,
+      conversationId: conversation,
+      hasMore: false,
+      messages: [
+        {
+          ...message,
+          revision: 1,
+          deletedAt: message.createdAt,
+          media: mediaMetadata,
+        },
+      ],
+    }),
+  };
+  assert.equal(
+    (await loadChatroomMessages(api, workspace, conversation)).messages[0]
+      .media,
+    null,
+  );
+});

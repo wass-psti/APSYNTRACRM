@@ -1123,3 +1123,70 @@ html[data-aps-monday-theme="dark"] .chatroom-avatar {
 .chatroom-batch-picker .chatroom-group-contact-option input {
   flex-shrink: 0;
 }
+
+.chatroom-media-composer {
+  padding: 6px 14px;
+  border-top: 1px solid var(--chatroom-line);
+  background: var(--chatroom-panel);
+  color: var(--chatroom-ink);
+}
+.chatroom-media-actions,
+.chatroom-media-draft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.chatroom-media-draft {
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.chatroom-media-composer button,
+.chatroom-media-content button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+}
+.chatroom-media-composer button:disabled,
+.chatroom-media-content button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.chatroom-media-draft img {
+  max-width: 100px;
+  max-height: 80px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+.chatroom-media-content {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.chatroom-media-content img {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+.chatroom-media-content audio,
+.chatroom-media-draft audio {
+  width: 250px;
+  max-width: 100%;
+  min-width: 0;
+}
+.chatroom-media-content a {
+  color: inherit;
+  text-decoration: underline;
+}

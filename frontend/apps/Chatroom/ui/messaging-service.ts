@@ -1,4 +1,9 @@
 import {
+  assertMediaScope,
+  parseChatroomMedia,
+  type ChatroomMedia,
+} from "./media-contract.ts";
+import {
   count,
   flag,
   items,
@@ -31,6 +36,7 @@ export interface ChatroomMessage {
   senderId: string;
   senderName: string;
   body: string;
+  media: ChatroomMedia | null;
   createdAt: string;
   editedAt: string | null;
   deletedAt: string | null;
@@ -52,6 +58,7 @@ export interface ChatroomConversation {
   managementVersion: number;
   canManageMembers: boolean;
   batchAddSupported: boolean;
+  mediaSupported: boolean;
   lastSequence: number;
 }
 function participant(value: unknown): ChatroomParticipant {
@@ -89,6 +96,7 @@ function message(value: unknown): ChatroomMessage {
     senderId: uuid(row.senderId),
     senderName: text(row.senderName),
     body: deletedAt ? "Message deleted" : text(row.body),
+    media: deletedAt ? null : parseChatroomMedia(row.media),
     createdAt: timestamp(row.createdAt),
     editedAt,
     deletedAt,
@@ -122,6 +130,7 @@ function conversation(value: unknown): ChatroomConversation {
       managementVersion === 1 &&
       row.kind === "group" &&
       row.canManageMembers === true,
+    mediaSupported: row.mediaSupported === true,
     batchAddSupported:
       managementVersion === 1 &&
       row.kind === "group" &&
@@ -145,7 +154,16 @@ export async function loadChatroomConversations(
     }),
     workspaceId,
   );
-  return unique(items(result.conversations).map(conversation));
+  const conversations = unique(items(result.conversations).map(conversation));
+  for (const c of conversations)
+    if (c.lastMessage?.media)
+      assertMediaScope(
+        c.lastMessage.media,
+        workspaceId,
+        c.id,
+        c.lastMessage.senderId,
+      );
+  return conversations;
 }
 export async function loadChatroomMessages(
   api: ChatroomApi,
@@ -166,6 +184,9 @@ export async function loadChatroomMessages(
   if (result.conversationId !== conversationId)
     throw new Error("Chatroom thread mismatch.");
   const messages = unique(items(result.messages).map(message));
+  for (const m of messages)
+    if (m.media)
+      assertMediaScope(m.media, workspaceId, conversationId, m.senderId);
   for (let index = 1; index < messages.length; index++) {
     if (messages[index].sequence !== messages[index - 1].sequence + 1)
       throw new Error("Invalid Chatroom message ordering.");
@@ -217,6 +238,11 @@ export async function sendChatroomMessage(
       p_body: body,
     }),
   );
+  return parseChatroomSendResult(result);
+}
+
+export function parseChatroomSendResult(value: unknown) {
+  const result = record(value);
   return { message: message(result.message), replayed: flag(result.replayed) };
 }
 async function receipt(

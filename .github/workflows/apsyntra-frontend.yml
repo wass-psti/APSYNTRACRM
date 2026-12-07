@@ -40,6 +40,10 @@ on:
       - "scripts/cp-crm-fe-mod-02a-worker-browser.mjs"
       - "scripts/cp-chatroom-01b-responsive-browser.mjs"
       - "scripts/cp-chatroom-01c-management-browser.mjs"
+      - "scripts/cp-chatroom-01e-media-browser.mjs"
+      - "scripts/cp-chatroom-01e-media-concurrency.py"
+      - "sql/tests/cp-chatroom-01e-*.sql"
+      - "docs/CP-CHATROOM-01E.md"
       - "scripts/cp-chatroom-01c-concurrent-acceptance.sh"
       - "docs/CP-CHATROOM-01C.md"
       - "docs/CP-CHATROOM-01A.md"
@@ -247,6 +251,7 @@ jobs:
           CHROME_BIN="$BROWSER" node scripts/verify-cloudflare-responsive-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp-chatroom-01b-responsive-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp-chatroom-01c-management-browser.mjs "$base"
+          CHROME_BIN="$BROWSER" node scripts/cp-chatroom-01e-media-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp02-workspace-application-routing-browser.mjs
           CHROME_BIN="$BROWSER" node scripts/cp-crm-dropdown-02a-browser.mjs
       # Production delivery runs below in this same validated main-branch job.
@@ -313,8 +318,10 @@ jobs:
         run: npm run typecheck
       - name: Verify shared CRM React adapter behavior
         run: npm run test:react-platform
-      - name: Verify Chatroom native shell and existing personnel directory
-        run: npm run test:chatroom
+      - name: Verify Chatroom native shell, messaging and media contracts
+        run: |
+          npm run test:chatroom
+          npx prettier --check frontend/apps/Chatroom/ui/media-contract.ts frontend/apps/Chatroom/ui/media-service.ts frontend/apps/Chatroom/ui/media-ui.ts scripts/cp-chatroom-01e-media-browser.mjs
       - name: Format-check the shared CRM React platform
         run: npx prettier --check tsconfig.json frontend/react/platform/contracts.ts frontend/react/platform/crm-runtime.ts frontend/react/host/mount-react-host.d.ts frontend/react/host/mount-crm-react-host.ts frontend/tests/react-platform-context.test.js docs/CP-CRM-FE-MOD-01B.md frontend/apps/Chatroom/ui/ChatroomApp.ts frontend/apps/Chatroom/ui/management-dialog.ts frontend/apps/Chatroom/ui/directory-service.ts frontend/apps/Chatroom/ui/mount.ts frontend/apps/Chatroom/ui/styles.css docs/CP-CHATROOM-01A.md frontend/apps/Chatroom/ui/messaging-service.ts frontend/apps/Chatroom/ui/protocol.ts frontend/tests/chatroom-messaging.test.mjs
       - name: Check main HTML entry point
@@ -564,6 +571,7 @@ jobs:
           CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01e1-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
           CHROME_BIN="$BROWSER" node scripts/cp-chatroom-01b-responsive-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
           CHROME_BIN="$BROWSER" node scripts/cp-chatroom-01c-management-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
+          CHROME_BIN="$BROWSER" node scripts/cp-chatroom-01e-media-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
           CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01e2-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
           CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-02a-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
           CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-03a-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
@@ -713,6 +721,23 @@ jobs:
           PGDATABASE=chatroom_01c_disposable psql -X -v ON_ERROR_STOP=1 \
             -f supabase/migrations/20261207160000_cp_chatroom_01d_batch_participants.sql \
             -f sql/tests/cp-chatroom-01d-acceptance.sql
+      - name: Verify Chatroom media metadata and isolated storage policies
+        env:
+          PGPASSWORD: disposable_only
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+        run: |
+          createdb chatroom_01e_disposable
+          PGDATABASE=chatroom_01e_disposable psql -X -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-chatroom-01b-setup.sql \
+            -f supabase/migrations/20261207110000_cp_chatroom_01b_persistent_messaging.sql \
+            -f supabase/migrations/20261207150000_cp_chatroom_01c_management.sql \
+            -f supabase/migrations/20261207160000_cp_chatroom_01d_batch_participants.sql \
+            -f sql/tests/cp-chatroom-01e-storage-setup.sql \
+            -f supabase/migrations/20261207170000_cp_chatroom_01e_media.sql \
+            -f sql/tests/cp-chatroom-01e-acceptance.sql
+          PGDATABASE=chatroom_01e_disposable python3 scripts/cp-chatroom-01e-media-concurrency.py
       - name: Verify Main Workspace owner Admin scope and workspace email isolation
         env:
           PGPASSWORD: disposable_only
