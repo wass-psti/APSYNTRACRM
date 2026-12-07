@@ -28,7 +28,7 @@ function GpsFields({ record, kind, bulk, reference }) {
 function TimeCorrection({ editor, busy, error }) {
   const record = editor.records?.[0];
   if (!record || editor.mode === "bulk") return null;
-  const active = !(record.clockOut && typeof record.clockOut === "object" && record.clockOut.timestamp);
+  const active = !(record.clockOut && typeof record.clockOut === "object" && typeof record.clockOut.timestamp === "string" && Number.isFinite(Date.parse(record.clockOut.timestamp)));
   const allowLocation = editor.correctionFields?.includes("location") === true;
   return h(AdminForm, {
     title: allowLocation ? "Correct attendance log" : active ? "Correct clock-in time" : "Correct attendance times",
@@ -125,7 +125,7 @@ export function OjtAttendanceEditor({ editor, busy, error }) {
     busy, error, warning: !error && !ready && h("p", { className: "tt-admin-error", role: "status" }, editor.verifying ? "Verifying current signed OJT attendance before editing…" : "Signed OJT administration is unavailable. Deploy the OJT admin migration and refresh Logs before saving."),
     submitDisabled: busy || !ready, formProps: { "data-ojt-admin-editor": "true" }, submitLabel: busy ? "Verifying…" : timeOnly ? "Save time correction" : "Save changes", footnote: "Before/after corrections are retained in private append-only audit history."
   },
-    recordContext({ row: record, name: record.name, meta: "OJT intern · Shared login · " + (active ? "Active session" : "Completed session"), status: active ? "Active" : "Completed" }),
+    recordContext({ row: null, name: record.name, meta: "OJT intern · Shared login · " + (active ? "Active session" : "Completed session"), status: active ? "Active" : "Completed" }),
     timeOnly ? section("Philippine Time (UTC+08:00)", grid(clockIn, !active && clockOut), h("p", null, "Active sessions keep running after Clock-In corrections. Completed sessions recalculate credited working hours. Original GPS evidence remains unchanged.")) :
       h(Fragment, null,
         section("Employee and attendance", grid(display("Employee", record.name), selectField("Work location", "location", locations(TT_LOCATIONS), record.location, { required: false }), display("Department", "OJT"), display("Attendance status", active ? "Active" : "Completed")), h("p", null, "OJT identity and department are fixed. Adding a Clock-Out time completes an active session; completed sessions cannot be reopened through this editor.")),
