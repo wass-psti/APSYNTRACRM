@@ -4,6 +4,7 @@ import {projectOrderIntakeRegistry} from '../apps/OrderIntake/registry-model.js'
 import {filterOrderIntakeRows} from '../order-intake-read-state.js';
 import {projectSalesIntelligence} from '../order-intake-analytics.js';
 import {projectOrderIntakePipeline} from '../apps/OrderIntake/registry-model.js';
+import {displayMoney} from '../apps/OrderIntake/registry-display.js';
 
 const currencies=['PHP','USD','EUR','GBP','JPY','SGD','AUD','CAD'];
 const rows=Object.freeze(Array.from({length:909},(_,i)=>Object.freeze({
@@ -74,4 +75,14 @@ test('shared workflow pipeline retains known, unknown and archived status counts
  assert.equal(pipeline.phases.find(phase=>phase.label==='Intake').count,1);
  assert.equal(pipeline.phases.find(phase=>phase.label==='Logistics').count,1);
  assert.equal(pipeline.phases.find(phase=>phase.label==='Other / unknown').count,1);
+});
+
+test('shared native and React money display preserves eight currencies, explicit zero and exact decimals',()=>{
+ const expected=[['PHP','₱ 1,234.567890'],['USD','$ 1,234.567890'],['EUR','€ 1,234.567890'],
+  ['GBP','GBP 1,234.567890'],['JPY','JPY 1,234.567890'],['SGD','SGD 1,234.567890'],
+  ['AUD','AUD 1,234.567890'],['CAD','CAD 1,234.567890']];
+ for(const [currency,value] of expected)assert.equal(displayMoney('1234.567890',currency),value);
+ assert.equal(displayMoney('0.00','SGD'),'SGD 0.00');
+ assert.equal(displayMoney(null,'PHP'),'—');
+ assert.equal(displayMoney('123.456789',null),'123.456789 (currency unknown)');
 });
