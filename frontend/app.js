@@ -2557,8 +2557,8 @@ function renderTimeTrackerApplication(){
    writeReady:overviewSnapshot.access?.attendanceWritesAccepted===true,
    referenceShell:state.ttStandalone===true,
    navigation:{
-    teamEligible:state.roleVerified===true&&!isSharedOjtActor(),
-    gpsEligible:timeTrackerGpsEvidenceEligible()&&!isSharedOjtActor(),
+    teamEligible:state.roleVerified===true,
+    gpsEligible:timeTrackerGpsEvidenceEligible(),
     employeesEligible:canViewTimeTrackerEmployees(overviewSnapshot.access),
     leaveEligible:!isSharedOjtActor()
    },
