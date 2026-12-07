@@ -348,6 +348,37 @@ try {
       );
       referenceExport?.click();
 
+      const accessibility = {
+        unnamedButtons: [
+          ...container.querySelectorAll("button"),
+        ].filter(
+          (button) =>
+            !button.textContent.trim() &&
+            !button.getAttribute("aria-label") &&
+            !button.getAttribute("title"),
+        ).length,
+        unlabeledInputs: [
+          ...container.querySelectorAll("input, select, textarea"),
+        ].filter(
+          (control) =>
+            !control.getAttribute("aria-label") &&
+            !control.getAttribute("aria-labelledby") &&
+            !(control.labels && control.labels.length),
+        ).length,
+        unnamedCharts: [
+          ...container.querySelectorAll('[role="img"]'),
+        ].filter(
+          (chart) =>
+            !chart.getAttribute("aria-label") &&
+            !chart.getAttribute("aria-labelledby"),
+        ).length,
+        tablesWithoutColumnHeaders: [
+          ...container.querySelectorAll("table"),
+        ].filter(
+          (table) => !table.querySelector('thead th[scope="col"]'),
+        ).length,
+      };
+
       const layout = {
         bodyWidth: document.body.scrollWidth,
         viewportWidth: window.innerWidth,
@@ -356,6 +387,22 @@ try {
             .width || 0,
         navigationVisible: Boolean(container.querySelector(".tt-navigation")),
       };
+
+      const clockFallbackReady = await syncTimeTrackerReact({
+        container,
+        auth,
+        api,
+        userId,
+        workspaceId,
+        html: '<section class="tt-native" data-screen="clock">Native Clock fallback</section>',
+        screen: null,
+      });
+      const clockFallbackMounted = container.textContent.includes(
+        "Native Clock fallback",
+      );
+      const fallbackStructurePreserved = Boolean(
+        container.querySelector('.tt-react-host > .tt-native[data-screen="clock"]'),
+      );
 
       const stylesheet = document.querySelector(
         'link[data-tt-react-styles][data-tt-react-styles="ready"]',
@@ -375,7 +422,11 @@ try {
         referenceReady,
         referenceMounted,
         referenceFallbackRendered,
+        accessibility,
         layout,
+        clockFallbackReady,
+        clockFallbackMounted,
+        fallbackStructurePreserved,
         stylesheetLoaded: Boolean(stylesheet),
         disposed: container.childElementCount === 0,
       };
@@ -432,6 +483,15 @@ try {
       "Reference Overview did not mount as React.",
     );
     assert.equal(result.referenceFallbackRendered, false);
+    assert.deepEqual(result.accessibility, {
+      unnamedButtons: 0,
+      unlabeledInputs: 0,
+      unnamedCharts: 0,
+      tablesWithoutColumnHeaders: 0,
+    });
+    assert.equal(result.clockFallbackReady, true);
+    assert.equal(result.clockFallbackMounted, true);
+    assert.equal(result.fallbackStructurePreserved, true);
     assert.equal(result.layout.navigationVisible, true);
     assert.ok(result.layout.overviewWidth > 0);
     assert.ok(
@@ -459,6 +519,8 @@ try {
       dimensions: viewport.width + "x" + viewport.height,
       commandMounted: result.commandMounted,
       referenceMounted: result.referenceMounted,
+      accessibleControls: true,
+      clockFallbackMounted: result.clockFallbackMounted,
       searchVisibleRows: result.searchVisibleRows,
       locationFilteredRows: result.locationFilteredRows,
       oldestFirst: result.firstSortedName,
