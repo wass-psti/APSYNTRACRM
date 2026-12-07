@@ -29,7 +29,6 @@ try{
     document.body.dataset.theme=theme;
     document.documentElement.dataset.apsMondayTheme=theme;
     const native=await import('./frontend/apps/MaterialSourcing/native-screen.js');
-    const {projectMaterialRegistry}=await import('./frontend/apps/MaterialSourcing/registry-model.js');
     const {projectMaterialSourcingFeatures}=await import('./frontend/apps/MaterialSourcing/feature-capabilities.js');
     const {loadOperationalBoardPricing}=await import('./frontend/apps/MaterialSourcing/pricing-projection.js');
     const hostAdapter=await import('./frontend/material-sourcing-react-host.js');
