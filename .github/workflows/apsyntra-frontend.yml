@@ -184,8 +184,8 @@ jobs:
           node --check frontend/apps/TimeTracker/ui/TimeTrackerApp.js
           node --check frontend/apps/TimeTracker/ui/components/TimeTrackerOverview.js
           node --check frontend/apps/TimeTracker/ui/mount.js
-          node --check frontend/tests/time-tracker-react-host.test.mjs
-          node --check frontend/tests/time-tracker-overview-react.test.mjs
+          node --check frontend/tests/time-tracker-react-host.test.mjs frontend/tests/time-tracker-overview-react.spec.mjs
+          node --check frontend/tests/time-tracker-overview-react.spec.mjs
           node --check scripts/cp-intracom-ui-02a-worker-browser.mjs
           node --check scripts/cp-intracom-ui-03a-worker-browser.mjs
           node --check scripts/cp-intracom-ui-04a-worker-browser.mjs
@@ -279,7 +279,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          node --test frontend/tests/*.test.mjs > /tmp/apsyntra-frontend-tests.log 2>&1
+          node --test frontend/tests/*.test.mjs frontend/tests/time-tracker-overview-react.spec.mjs > /tmp/apsyntra-frontend-tests.log 2>&1
           test_status=$?
           set -e
           if [ "$test_status" -ne 0 ]; then
