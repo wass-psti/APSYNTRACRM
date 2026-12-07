@@ -228,7 +228,10 @@ test("the Overview bridge adds no RPC, migrations, or alternate clients", () => 
     /createClient\s*\(|supabase\.createClient/,
   );
   assert.doesNotMatch(host + mount + component, /fetch\s*\(|\.rpc\s*\(/);
-  assert.doesNotMatch(app.slice(bridgeStart, bridgeEnd), /fetch\s*\(|\.rpc\s*\(/);
+  assert.doesNotMatch(
+    app.slice(bridgeStart, bridgeEnd),
+    /fetch\s*\(|\.rpc\s*\(/,
+  );
   assert.doesNotMatch(
     reference.slice(modelStart, modelEnd),
     /fetch\s*\(|\.rpc\s*\(/,
