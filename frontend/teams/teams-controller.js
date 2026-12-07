@@ -1,4 +1,4 @@
-import {TeamsClient,withDepartmentReferences} from './teams-client.js';
+import {TeamsClient,withDepartmentReferences,OJT_UNAVAILABLE} from './teams-client.js';
 import {renderTeamsConsole} from './teams-ui.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -12,7 +12,7 @@ function focusKey(el){
  if(el.id)return '#'+CSS.escape(el.id);
  if(el.dataset?.action){
   let selector='[data-action="'+CSS.escape(el.dataset.action)+'"]';
-  for(const key of ['userId','teamId','tab','contentId']){
+  for(const key of ['userId','teamId','tab','contentId','internId']){
    if(el.dataset[key]!==undefined)selector+='[data-'+key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+'="'+CSS.escape(el.dataset[key])+'"]';
   }
   return selector;
@@ -53,6 +53,18 @@ function verifiesOrganizationalChange(snapshot,action,args,receipt){
  default:return false;
  }
 }
+const OJT_ACTIONS=new Set(['ojt_add','add_ojt','remove_ojt','add_all_ojt']);
+function verifiesOjtChange(snapshot,action,args){
+ const ojt=snapshot.ojt;if(!ojt?.available)return false;
+ const inTeam=id=>ojt.members.some(m=>m.teamId===args.teamId&&m.internId===id);
+ if(action==='add_ojt')return inTeam(args.internId);
+ if(action==='remove_ojt')return !inTeam(args.internId);
+ if(action==='add_all_ojt')return ojt.identities.every(i=>inTeam(i.internId));
+ return false;
+}
+/** Teams follows the CRM-wide light/dark theme (html[data-aps-monday-theme]). */
+const appTheme=()=>typeof document==='undefined'||!document.documentElement?'dark':
+ document.documentElement.dataset.apsMondayTheme==='dark'?'dark':'light';
 export class TeamsController {
  constructor({api,auth,getContext,getBoards,loadDepartmentReferences,assignDepartment,onClose,onToast}){
   this.api=api;this.auth=auth;this.getContext=getContext;this.getBoards=getBoards;
@@ -63,7 +75,7 @@ export class TeamsController {
   this.lastMarkup=null;this.lastModal=null;this.lastViewState=null;this.modalOrigin='';
   this.snapshot=null;this.selectedTeamId=null;this.directoryView=true;this.teamSearch='';this.teamFilter='all';this.filterOpen=false;
   this.tab='users';this.userSearch='';this.contentSearch='';this.systemAdminsOnly=false;
-  this.addUsersOpen=false;this.addUsersSearch='';this.theme='dark';this.modal=null;
+  this.addUsersOpen=false;this.addUsersSearch='';this.theme=appTheme();this.modal=null;this.themeObserver=null;
   this.onClick=this.onClick.bind(this);this.onInput=this.onInput.bind(this);
   this.onChange=this.onChange.bind(this);this.onKey=this.onKey.bind(this);
   this.globalBound=false;
@@ -74,7 +86,7 @@ export class TeamsController {
   if(host&&!document.head.querySelector('link[data-apsyntra-teams-css]')){
    const sheet=document.createElement('link');
    sheet.rel='stylesheet';
-   sheet.href='./frontend/teams/teams.css?v=cp-crm-teams-05';
+   sheet.href='./frontend/teams/teams.css?v=cp-crm-teams-07-theme';
    sheet.dataset.apsyntraTeamsCss='true';
    document.head.append(sheet);
   }
@@ -99,6 +111,7 @@ export class TeamsController {
   this.host?.removeEventListener('input',this.onInput,true);
   this.host?.removeEventListener('change',this.onChange,true);
   document.removeEventListener('keydown',this.onKey,true);
+  this.themeObserver?.disconnect();this.themeObserver=null;
   this.globalBound=false;this.host=null;this.modal=null;this.pending=null;this.snapshot=null;
   this.busy=false;this.loading=true;this.readPending=null;this.mountedScope='';
   this.lastMarkup=null;this.lastModal=null;this.lastViewState=null;this.modalOrigin='';this.error='';this.refreshError='';this.operationStatus='';
@@ -110,6 +123,21 @@ export class TeamsController {
    ctx.user_id===this.auth.userId&&uuid.test(ctx.user_id)&&uuid.test(ctx.workspace_id);
  }
  async readSnapshot(ctx){
+  let snapshot=await this.readOrganizational(ctx);
+  if(snapshot.mode!=='organizational')return snapshot;
+  // OJT interns share one login; their identities come from the TimeTracker roster.
+  // Both reads must describe the same revision; otherwise re-read once.
+  for(let attempt=0;attempt<2;attempt++){
+   let ojt=null;
+   try{ojt=await this.client.ojtSnapshot({workspaceId:ctx.workspace_id,actorId:ctx.user_id,
+    revision:snapshot.revision,teamIds:new Set(snapshot.teams.map(t=>t.id))});}
+   catch{ojt=OJT_UNAVAILABLE;}
+   if(ojt)return Object.freeze({...snapshot,ojt});
+   if(attempt===0)snapshot=await this.readOrganizational(ctx);
+  }
+  return Object.freeze({...snapshot,ojt:OJT_UNAVAILABLE});
+ }
+ async readOrganizational(ctx){
   const snapshot=await this.client.snapshot({workspaceId:ctx.workspace_id,actorId:ctx.user_id});
   if(snapshot.mode!=='organizational'||!this.loadDepartmentReferences)return snapshot;
   // A missing or denied reference cannot hide native teams or invent department assignments.
@@ -225,6 +253,8 @@ export class TeamsController {
    if(modal)host.insertAdjacentHTML('beforeend',modal);
    this.lastModal=modal;
   }
+  const sub=host.querySelector('[data-teams-subdialog]');
+  if(sub&&sub.dataset.teamsTheme!==this.theme)sub.dataset.teamsTheme=this.theme;
   const dialog=host.querySelector('.teams-dialog');
   const busy=this.busy?'true':'false';
   if(dialog?.getAttribute('aria-busy')!==busy)dialog?.setAttribute('aria-busy',busy);
@@ -274,14 +304,20 @@ export class TeamsController {
    if(!this.operationCurrent(seq,ctx))return;
    if(latest.status!=='VERIFIED_TEAMS'||latest.mode!==s.mode||latest.revision!==s.revision)
     throw Error('Team membership changed in another session. Refresh before retrying.');
-   const receipt=await this.client.change({workspaceId:ctx.workspace_id,actorId:ctx.user_id,
+   if(OJT_ACTIONS.has(action)&&s.mode!=='organizational')throw Error('OJT interns are only available in organizational Teams.');
+   if(action==='ojt_add'){action=args.internId==='__all__'?'add_all_ojt':'add_ojt';if(action==='add_all_ojt')args={...args,internId:null};}
+   const receipt=OJT_ACTIONS.has(action)?
+    await this.client.ojtChange({workspaceId:ctx.workspace_id,actorId:ctx.user_id,action,
+     teamId:args.teamId,internId:args.internId??null,expectedRevision:s.revision}):
+    await this.client.change({workspaceId:ctx.workspace_id,actorId:ctx.user_id,
     action,expectedRevision:s.revision,mode:s.mode,...args});
    if(!this.operationCurrent(seq,ctx))return;
    const after=await this.readSnapshot(ctx);
    if(!this.operationCurrent(seq,ctx))return;
    if(after.status!=='VERIFIED_TEAMS'||after.mode!==s.mode||after.revision!==receipt.revision)
     throw Error('Team write acknowledgement was not confirmed by a new signed readback.');
-   if(s.mode==='organizational'&&!verifiesOrganizationalChange(after,action,args,receipt))
+   if(OJT_ACTIONS.has(action)?!verifiesOjtChange(after,action,args):
+    (s.mode==='organizational'&&!verifiesOrganizationalChange(after,action,args,receipt)))
     throw Error('Organizational Teams change was not confirmed by persisted records.');
    this.adoptSnapshot(after);
    if(action==='create'&&receipt.teamId){this.selectedTeamId=receipt.teamId;this.directoryView=false;}
@@ -325,7 +361,7 @@ export class TeamsController {
  }
  ask(title,message,action,args={},fields='',submit='Confirm',danger=false){
   this.modalOrigin=focusKey(this.host?.contains(document.activeElement)?document.activeElement:null);
-  this.modal='<div class="teams-subdialog-backdrop" data-teams-subdialog>'+
+  this.modal='<div class="teams-subdialog-backdrop" data-teams-subdialog data-teams-theme="'+esc(this.theme)+'">'+
    '<form class="teams-subdialog" data-teams-confirm><h3>'+esc(title)+'</h3><p>'+esc(message)+'</p>'+
    fields+'<div class="teams-dialog-buttons"><button type="button" data-teams-cancel>Cancel</button>'+
    '<button type="submit" class="'+(danger?'danger':'')+'">'+esc(submit)+'</button></div></form></div>';
@@ -390,6 +426,8 @@ export class TeamsController {
   if(cancel){event.preventDefault();event.stopImmediatePropagation();this.closeDialog();return;}
   const button=event.target.closest('[data-action^="teams-"]');
   if(!button)return;
+  // Let the shared theme toggle (data-aps-monday-theme-toggle) receive this click.
+  if(button.dataset.action==='teams-theme'){this.toggleAppTheme();return;}
   event.preventDefault();event.stopImmediatePropagation();
   const action=button.dataset.action;
   try{await this.act(action,button);}catch(error){
@@ -399,7 +437,7 @@ export class TeamsController {
  async act(action,button){
   if(action==='teams-close')return this.onClose?.();
   if(action==='teams-retry')return this.load();
-  if(action==='teams-theme'){this.theme=this.theme==='dark'?'light':'dark';this.render();return;}
+  if(action==='teams-theme'){this.toggleAppTheme();return;}
   if(action==='teams-directory'){this.selectedTeamId=null;this.directoryView=true;
    this.addUsersOpen=false;this.tab='users';this.userSearch='';this.render();return;}
   if(action==='teams-select'){this.selectedTeamId=button.dataset.teamId||null;this.directoryView=false;
@@ -420,6 +458,25 @@ export class TeamsController {
    return this.ask('Add to team',person.name+' will be assigned to the selected organizational team.','add_member',
     {userId},choice('Team','teamId',targets.map(t=>[t.id,t.name])),'Add to team');
   }
+  const internId=button.dataset.internId;
+  const ojt=org&&s.ojt?.available?s.ojt:null;
+  const intern=ojt?.identities.find(i=>i.internId===internId);
+  if(action==='teams-ojt-add'&&ojt&&manage){
+   const missing=ojt.identities.filter(i=>!ojt.members.some(m=>m.teamId===team.id&&m.internId===i.internId));
+   if(!missing.length)throw Error('Every active OJT intern is already in this team.');
+   return this.ask('Add OJT interns','Interns sign in with the shared OJT login. Adding them here is organizational only and grants no access.',
+    'ojt_add',{teamId:team.id},choice('Intern','internId',[...(missing.length>1?[['__all__','All active interns not in this team ('+missing.length+')']]:[]),
+     ...missing.map(i=>[i.internId,i.name])]),'Add to team');
+  }
+  if(action==='teams-ojt-directory-add'&&intern){
+   const targets=s.teams.filter(t=>t.canManage&&!ojt.members.some(m=>m.teamId===t.id&&m.internId===intern.internId));
+   if(!targets.length)throw Error('Create a team or choose another team first.');
+   return this.ask('Add to team',intern.name+' (OJT intern, shared login) will be assigned to the selected organizational team.',
+    'add_ojt',{internId:intern.internId},choice('Team','teamId',targets.map(t=>[t.id,t.name])),'Add to team');
+  }
+  if(action==='teams-ojt-remove'&&intern&&manage&&ojt.members.some(m=>m.teamId===team.id&&m.internId===intern.internId))
+   return this.ask('Remove OJT intern',intern.name+' will be removed from '+team.name+'. Their TimeTracker roster entry and attendance are unchanged.',
+    'remove_ojt',{teamId:team.id,internId:intern.internId},'','Remove intern',true);
   if(action==='teams-department-edit'&&org){
    const person=s.directory.find(p=>p.userId===userId);
    if(!person?.canAssignDepartment||!this.assignDepartment)throw Error('Existing department editor is unavailable for this user.');
@@ -498,6 +555,27 @@ export class TeamsController {
   if(this.globalBound)return;
   this.globalBound=true;
   document.addEventListener('keydown',this.onKey,true);
+  if(typeof MutationObserver==='function'&&!this.themeObserver){
+   this.themeObserver=new MutationObserver(()=>this.syncTheme());
+   this.themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-aps-monday-theme']});
+  }
+  this.syncTheme();
+ }
+ syncTheme(){
+  const next=appTheme();
+  if(next===this.theme)return;
+  this.theme=next;this.render();
+ }
+ /** The Teams sun/moon button switches the whole CRM theme, so Teams always matches it.
+  * The shared account-menu handler (monday-inspired-ui.js) applies and saves it; if that
+  * handler is unavailable, apply the same attribute for this page only. */
+ toggleAppTheme(){
+  const before=appTheme(),next=before==='dark'?'light':'dark';
+  setTimeout(()=>{
+   if(appTheme()!==before)return this.syncTheme();
+   document.documentElement.dataset.apsMondayTheme=next;
+   this.syncTheme();
+  },0);
  }
  handleSubmit(event){
   if(!this.host?.contains(event.target)||!event.target.matches('[data-teams-confirm]'))return false;
@@ -507,7 +585,7 @@ export class TeamsController {
   if(action==='none'){this.closeDialog();return true;}
   const form=new FormData(event.target);
   const payload={...args};
-  for(const key of ['name','teamId','department','destinationTeamId','contentId','accessLevel','assetUrl'])
+  for(const key of ['name','teamId','department','destinationTeamId','contentId','accessLevel','assetUrl','internId'])
    if(form.has(key))payload[key]=String(form.get(key)||'').trim()||null;
   const save=action==='assign_department'?this.changeDepartment(payload):this.mutate(action,payload);
   void save.catch(error=>this.onToast?.(String(error?.message||error),true));

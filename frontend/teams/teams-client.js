@@ -140,6 +140,31 @@ export function withDepartmentReferences(snapshot,reference){
   directory:Object.freeze(snapshot.directory.map(decorate))});
 }
 const missingRpc=error=>error?.status===404&&error?.code==='PGRST202';
+/** OJT intern identities (CP-CRM-TEAMS-07). Interns use one shared OJT login and are
+ * not workspace users; they come from the TimeTracker OJT roster and can belong
+ * to organizational teams. Directory-only: membership grants no access. */
+export const OJT_UNAVAILABLE=Object.freeze({available:false,identities:Object.freeze([]),members:Object.freeze([])});
+export function validateOjtTeamsSnapshot(raw,{workspaceId,actorId,revision,teamIds}={}){
+ if(raw?.contract!=='apsyntra-organizational-teams-ojt-v1'||raw.workspaceId!==workspaceId||raw.actorId!==actorId||
+  !Number.isSafeInteger(raw.revision)||raw.revision!==revision||!Array.isArray(raw.identities)||!Array.isArray(raw.members)||
+  raw.identities.length>5000||raw.members.length>50000)return null;
+ const ids=new Set(),teams=teamIds instanceof Set?teamIds:new Set(teamIds||[]);
+ const identities=[];
+ for(const i of raw.identities){
+  if(!uuid.test(i?.internId||'')||ids.has(i.internId)||typeof i.name!=='string'||!i.name.trim()||i.name.length>100||
+   !uuid.test(i.sharedUserId||'')||typeof i.sharedEmail!=='string'||i.sharedEmail.length>320)return null;
+  ids.add(i.internId);
+  identities.push(Object.freeze({internId:i.internId,name:i.name,sharedUserId:i.sharedUserId,sharedEmail:i.sharedEmail}));
+ }
+ const pairs=new Set(),members=[];
+ for(const m of raw.members){
+  const key=m?.teamId+'|'+m?.internId;
+  if(!teams.has(m?.teamId)||!ids.has(m?.internId)||pairs.has(key))return null;
+  pairs.add(key);members.push(Object.freeze({teamId:m.teamId,internId:m.internId}));
+ }
+ return Object.freeze({available:true,identities:Object.freeze(identities),members:Object.freeze(members)});
+}
+const ojtActions=new Set(['add_ojt','remove_ojt','add_all_ojt']);
 export class TeamsClient {
  constructor(api){this.api=api;}
  async snapshot({workspaceId,actorId}={}){
@@ -165,6 +190,25 @@ export class TeamsClient {
   const result=validateTeamsSnapshot(raw,{workspaceId,actorId});
   if(result.status!=='VERIFIED_TEAMS')
    throw Error('Teams snapshot did not pass signed scope and consistency checks');
+  return result;
+ }
+ /** Intern identities for an organizational snapshot. Never throws for a missing or
+  * inconsistent intern read: Teams still works for registered users. */
+ async ojtSnapshot({workspaceId,actorId,revision,teamIds}={}){
+  let raw;
+  try{raw=await this.api.rpc('apsyntra_org_teams_ojt_snapshot',{p_workspace_id:workspaceId});}
+  catch(error){if(missingRpc(error))return OJT_UNAVAILABLE;throw error;}
+  return validateOjtTeamsSnapshot(raw,{workspaceId,actorId,revision,teamIds});
+ }
+ async ojtChange({workspaceId,actorId,action,teamId,internId=null,expectedRevision}={}){
+  if(!uuid.test(workspaceId||'')||!uuid.test(actorId||'')||!ojtActions.has(action)||!uuid.test(teamId||'')||
+   (action==='add_all_ojt')!==(internId===null)||(internId!==null&&!uuid.test(internId))||
+   !Number.isSafeInteger(expectedRevision)||expectedRevision<0)throw Error('Invalid OJT Teams mutation input');
+  const result=await this.api.rpc('apsyntra_org_teams_ojt_change',{p_workspace_id:workspaceId,p_action:action,
+   p_team_id:teamId,p_intern_id:internId,p_expected_revision:expectedRevision});
+  if(result?.contract!=='apsyntra-organizational-teams-ojt-change-v1'||result.state!=='committed'||
+   result.workspaceId!==workspaceId||result.actorId!==actorId||result.action!==action||result.teamId!==teamId||
+   result.revision!==expectedRevision+1)throw Error('OJT Teams change acknowledgement could not be verified');
   return result;
  }
  async change({workspaceId,actorId,action,teamId=null,userId=null,

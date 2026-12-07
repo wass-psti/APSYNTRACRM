@@ -75,6 +75,10 @@ export function renderTeamsConsole({snapshot=null,loading=false,error='',selecte
   }
  }
  const teamNames=m=>(membershipNames.get(m.userId)||[]).join(', ')||'Not in a team';
+ // CP-CRM-TEAMS-07: OJT interns (shared OJT login) from the TimeTracker roster.
+ const ojt=org&&snapshot.ojt?.available?snapshot.ojt:null;
+ const ojtCount=id=>ojt?ojt.members.filter(m=>m.teamId===id).length:0;
+ const ojtTeamNames=internId=>ojt?teams.filter(t=>ojt.members.some(m=>m.teamId===t.id&&m.internId===internId)).map(t=>t.name).join(', ')||'Not in a team':'';
  const manageableCount=teams.filter(t=>t.canManage).length;
  const manageableIds=new Set(teams.filter(t=>t.canManage).map(t=>t.id));
  const canAddToTeam=m=>manageableCount>[...(membershipIds.get(m.userId)||[])].filter(id=>manageableIds.has(id)).length;
@@ -88,10 +92,10 @@ export function renderTeamsConsole({snapshot=null,loading=false,error='',selecte
  const filteredContent=currentContent.filter(c=>!contentNeedle||sig(c.name).includes(contentNeedle));
  const canManage=selected?.canManage===true;
  const title=selected?.name||(directory?'All users':'All teams');
- const memberCount=currentMembers.length;
+ const memberCount=currentMembers.length+(selected?ojtCount(selected.id):0);
  const contentCount=currentContent.length;
  const header='<div class="teams-modal-head"><div><h1 id="teams-title">Teams</h1><p>'+(org?'Organize workspace people into independent teams. Membership does not grant application or board access.':'Organize your account users into teams and assign them to content.')+' <a href="https://github.com/wass-psti/APSYNTRACRM/blob/main/docs/'+(org?'cp-crm-teams-03a-organizational-contract.md':'CP-SYSADMIN-01-IMPLEMENTATION-AND-ACTIVATION.md')+'" target="_blank" rel="noopener noreferrer">Learn more</a></p><p class="teams-operation-status" role="status" aria-live="polite" aria-atomic="true"></p></div>'+
-  '<div class="teams-header-actions"><button type="button" class="teams-theme" data-action="teams-theme" aria-label="Switch to '+(theme==='dark'?'light':'dark')+' theme" title="Switch to '+(theme==='dark'?'light':'dark')+' theme">'+(theme==='dark'?'☀':'☾')+'</button><button type="button" class="teams-close" data-action="teams-close" aria-label="Close Teams">'+icon('close')+'</button></div></div>';
+  '<div class="teams-header-actions"><button type="button" class="teams-theme" data-action="teams-theme" data-aps-monday-theme-toggle aria-label="Switch CRM to '+(theme==='dark'?'light':'dark')+' mode" title="Switch CRM to '+(theme==='dark'?'light':'dark')+' mode">'+(theme==='dark'?'☀':'☾')+'</button><button type="button" class="teams-close" data-action="teams-close" aria-label="Close Teams">'+icon('close')+'</button></div></div>';
  const aside='<aside class="teams-sidebar" aria-label="Teams list">'+
   '<button type="button" class="teams-new" data-action="teams-create"'+(!ready||!(org?snapshot.canCreateTeams===true:snapshot.canManageSystemAdmins)?' disabled':'')+'>'+icon('plus')+' New team</button>'+
   '<div class="teams-side-search"><label class="teams-sr" for="teams-search">Search teams</label>'+icon('search')+
@@ -103,7 +107,7 @@ export function renderTeamsConsole({snapshot=null,loading=false,error='',selecte
   '<button type="button" data-action="teams-select" data-team-id="" class="teams-nav-row'+(all?' selected':'')+'" aria-current="'+(all?'true':'false')+'"><span class="teams-nav-symbol">'+icon('people')+'</span><span>All teams</span><span class="teams-side-count">'+(ready?total:'—')+'</span></button>'+
   (loading?Array.from({length:7},()=>'<div class="teams-skeleton teams-skeleton-side"></div>').join(''):
    visibleTeams.map(team=>'<button type="button" data-action="teams-select" data-team-id="'+esc(team.id)+'" class="teams-nav-row'+(selected?.id===team.id?' selected':'')+'" aria-current="'+(selected?.id===team.id?'true':'false')+'">'+avatar(team.name,team.id,'nav',team.avatarUrl||null)+
-    '<span class="teams-side-name">'+esc(team.name)+(team.isSystem?' '+icon('shield','teams-system-team-icon'):'')+'</span><span class="teams-side-count">'+team.memberCount+'</span></button>').join(''))+'</nav></aside>';
+    '<span class="teams-side-name">'+esc(team.name)+(team.isSystem?' '+icon('shield','teams-system-team-icon'):'')+'</span><span class="teams-side-count">'+(team.memberCount+ojtCount(team.id))+'</span></button>').join(''))+'</nav></aside>';
  const avatarBig=avatar(title,selected?.id||'all','large',selected?.avatarUrl||null);
  const media=selected?.coverUrl?'<div class="teams-cover teams-cover-image"><img src="'+esc(selected.coverUrl)+'" alt="" loading="lazy"></div>':'<div class="teams-cover"></div>';
  const headerDetail=media+(selected&&canManage&&!org?'<button class="teams-change-cover" data-action="teams-change-cover">'+icon('camera')+' Change cover</button>':'')+'<div class="teams-detail-head">'+
@@ -135,6 +139,26 @@ export function renderTeamsConsole({snapshot=null,loading=false,error='',selecte
   '<div class="teams-table-wrap"><table class="teams-table"><thead><tr><th>Name</th><th>Type</th><th>Access</th><th><span class="teams-sr">Actions</span></th></tr></thead><tbody>'+
   filteredContent.map(c=>'<tr><td><span class="teams-content-name">'+icon('board')+esc(c.name)+'</span></td><td>'+esc(c.contentType)+'</td><td><span class="teams-access-pill">'+esc(c.accessLevel)+'</span></td><td class="teams-actions">'+(selected&&canManage?'<button data-action="teams-content-remove" data-content-type="'+esc(c.contentType)+'" data-content-id="'+esc(c.contentId)+'" aria-label="Remove team content access">'+icon('close')+'</button>':'')+'</td></tr>').join('')+
   '</tbody></table>'+(filteredContent.length?'':'<div class="teams-empty">'+icon('board')+'<h3>No content assigned</h3><p>Assigned boards, folders and apps appear here.</p></div>')+'</div>';
+ const ojtRows=!ojt||tab!=='users'||(!selected&&!directory)?'':(()=>{
+  const list=(selected?ojt.identities.filter(i=>ojt.members.some(m=>m.teamId===selected.id&&m.internId===i.internId)):ojt.identities)
+   .filter(i=>!memberNeedle||sig(i.name+' '+i.sharedEmail+' ojt intern '+ojtTeamNames(i.internId)).includes(memberNeedle));
+  const missing=selected?ojt.identities.length-ojtCount(selected.id):0;
+  if(selected&&!list.length&&!(canManage&&missing>0))return '';
+  if(!selected&&!ojt.identities.length)return '';
+  return '<section class="teams-ojt" aria-label="OJT interns">'+
+   '<div class="teams-ojt-head"><div><h3>OJT interns <span class="teams-ojt-tag">Shared OJT login</span></h3>'+
+   '<p>'+(selected?list.length+' '+plural(list.length,'intern')+' in this team.':ojt.identities.length+' active '+plural(ojt.identities.length,'intern')+' from the TimeTracker OJT roster.')+
+   ' Interns sign in with the shared OJT account and pick their name; team membership grants no access.</p></div>'+
+   (selected&&canManage&&missing>0?'<button type="button" class="teams-primary" data-action="teams-ojt-add">'+icon('plus')+' Add OJT interns</button>':'')+'</div>'+
+   (list.length?'<div class="teams-table-wrap"><table class="teams-table"><thead><tr><th scope="col">Intern</th><th scope="col">Shared login</th>'+(selected?'':'<th scope="col">Teams</th>')+'<th scope="col"><span class="teams-sr">Actions</span></th></tr></thead><tbody>'+
+    list.map(i=>'<tr><td><div class="teams-name-cell">'+avatar(i.name,i.internId)+'<span class="teams-name-copy"><strong>'+esc(i.name)+'</strong><span class="teams-ojt-tag">OJT</span></span></div></td>'+
+     '<td class="teams-email" title="'+esc(i.sharedEmail)+'">'+esc(i.sharedEmail)+'</td>'+
+     (selected?'':'<td title="'+esc(ojtTeamNames(i.internId))+'">'+esc(ojtTeamNames(i.internId))+'</td>')+
+     '<td class="teams-actions">'+(selected?(canManage?'<button type="button" data-action="teams-ojt-remove" data-intern-id="'+esc(i.internId)+'">Remove</button>':''):
+      '<button type="button" data-action="teams-ojt-directory-add" data-intern-id="'+esc(i.internId)+'"'+(teams.some(t=>t.canManage&&!ojt.members.some(m=>m.teamId===t.id&&m.internId===i.internId))?'':' disabled title="Create a team or choose another team first"')+'>Add to team</button>')+'</td></tr>').join('')+
+    '</tbody></table></div>':'<p class="teams-ojt-empty">'+(memberNeedle?'No matching interns.':'No OJT interns in this team yet.')+'</p>')+
+   '</section>';
+ })();
  const selectedMemberIds=new Set(selected?currentMembers.map(m=>m.userId):[]);
  const availableUsers=addUsersOpen&&selected&&canManage?snapshot.directory.filter(u=>
   !selectedMemberIds.has(u.userId)&&sig(u.name+' '+u.email+(org?' '+departmentLabel(u):'')).includes(sig(addUsersSearch))):[];
@@ -147,7 +171,7 @@ export function renderTeamsConsole({snapshot=null,loading=false,error='',selecte
  const banner=selected?.isSystem?'<div class="teams-system-banner">'+icon('shield')+'Members of this team are System Admins automatically.</div>':'';
  const directoryNote=directory?'<p class="teams-directory-note">'+(!teams.length?'No teams yet. Create a team, then assign users. ':'')+(!snapshot.departmentReferenceReady?'Department reference is unavailable in this workspace. ':'')+'Teams is the organizational directory. Department assignments and team memberships are independent.'+
   (snapshot.departmentReferenceReady?' · '+snapshot.directory.filter(p=>p.department).length+' assigned · '+snapshot.directory.filter(p=>!p.department).length+' unassigned':'')+'</p>':'';
- const body=ready?'<div class="teams-detail">'+headerDetail+tabs+banner+'<div class="teams-detail-content">'+directoryNote+toolbar+addUsers+rows+'</div></div>':
+ const body=ready?'<div class="teams-detail">'+headerDetail+tabs+banner+'<div class="teams-detail-content">'+directoryNote+toolbar+addUsers+rows+ojtRows+'</div></div>':
   '<div class="teams-detail teams-pending"><div class="teams-cover"></div><div class="teams-pending-body">'+
   (loading?'<div class="teams-skeleton teams-skeleton-heading"></div>'+Array.from({length:5},()=>'<div class="teams-skeleton teams-skeleton-row"></div>').join(''):
    '<h2>Team management is not available yet</h2><p>'+esc(error||'The signed Teams service could not be verified. Retry to refresh the current workspace.')+'</p><button class="teams-primary" data-action="teams-retry">Retry</button>')+
