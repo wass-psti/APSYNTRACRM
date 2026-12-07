@@ -38,7 +38,7 @@ Migrate the TimeTracker Overview screen to actual React components while preserv
 
 ## Validation status
 
-<badge>VERIFIED</badge>
+**Status: VERIFIED**
 
 - Implementation is merged to public `main` through PR #1168.
 - The mainline-quality follow-up passed workflow run #47740175083 after synchronizing the branch with current public `main`. All seven disposable PostgreSQL jobs and the frontend job completed successfully.
