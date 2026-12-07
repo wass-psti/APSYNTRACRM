@@ -1,7 +1,7 @@
 import { WORK_MANAGEMENT_WORKSPACE_ID } from "./workspace-identity.js";
 
-const STYLESHEET_VERSION = "cp-chatroom-01a-20261207b";
-const BUNDLE_VERSION = "cp-chatroom-01a-20261207b";
+const STYLESHEET_VERSION = "cp-chatroom-01b-20261207a";
+const BUNDLE_VERSION = "cp-chatroom-01b-20261207a";
 
 async function loadChatroomStylesheet(container) {
   const doc = container.ownerDocument;
@@ -122,6 +122,7 @@ export function createChatroomHostSync({
     api = null,
     userId = "",
     workspaceId = "",
+    realtime = null,
   } = {}) {
     if (
       !container ||
@@ -139,13 +140,14 @@ export function createChatroomHostSync({
       active.userId === userId &&
       active.workspaceId === workspaceId &&
       active.auth === auth &&
-      active.api === api
+      active.api === api &&
+      active.realtime === realtime
     ) {
       return active.ready;
     }
 
     dispose();
-    const request = { container, auth, api, userId, workspaceId };
+    const request = { container, auth, api, userId, workspaceId, realtime };
     const current = { ...request, mounted: null, ready: null };
     active = current;
     container.textContent = "Loading Chatroom…";
@@ -173,6 +175,7 @@ export function createChatroomHostSync({
           api,
           userId,
           workspaceId,
+          realtime,
         });
         current.mounted = mounted;
 
