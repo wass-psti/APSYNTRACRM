@@ -7,3 +7,7 @@ The additive migration defines a private Chatroom-only bucket and immutable mess
 Production activation requires the exact migration, passing full migration replay and release checks, and a disposable real Supabase Storage HTTP test (upload/download, pending discard and denied cross-conversation access). The SQL test models Storage metadata/RLS and is not a substitute for real Storage HTTP acceptance. Browser fixture tests use synthetic files and fake microphone audio, not production accounts. Final acceptance requires signed sender/recipient tests, reload, deletion, device microphone permission behavior, and historical integrity. Retain deleted committed objects under the existing message retention semantics; no physical purge is introduced. Pending cleanup is attempted through Storage; orphan reconciliation after network interruption must be validated before activation.
 
 No new npm dependencies, CRM roles, authentication changes or model training.
+
+### Storage finalization concurrency
+
+Storage v1.82.1 locks the object, rolls back an RLS permission probe, then performs the authorized deletion. The media send RPC takes the object row lock before the conversation lock so a discard cannot race message registration. The two-session disposable PostgreSQL regression covers both lock acquisition orders. This is not a substitute for signed Storage HTTP acceptance.

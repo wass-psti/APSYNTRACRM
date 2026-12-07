@@ -41,6 +41,7 @@ on:
       - "scripts/cp-chatroom-01b-responsive-browser.mjs"
       - "scripts/cp-chatroom-01c-management-browser.mjs"
       - "scripts/cp-chatroom-01e-media-browser.mjs"
+      - "scripts/cp-chatroom-01e-media-concurrency.py"
       - "sql/tests/cp-chatroom-01e-*.sql"
       - "docs/CP-CHATROOM-01E.md"
       - "scripts/cp-chatroom-01c-concurrent-acceptance.sh"
@@ -736,6 +737,7 @@ jobs:
             -f sql/tests/cp-chatroom-01e-storage-setup.sql \
             -f supabase/migrations/20261207170000_cp_chatroom_01e_media.sql \
             -f sql/tests/cp-chatroom-01e-acceptance.sql
+          PGDATABASE=chatroom_01e_disposable python3 scripts/cp-chatroom-01e-media-concurrency.py
       - name: Verify Main Workspace owner Admin scope and workspace email isolation
         env:
           PGPASSWORD: disposable_only

@@ -93,7 +93,8 @@ CREATE FUNCTION public.chatroom_send_media_v1(
   p_body text,p_kind text,p_file_name text,p_content_type text,p_size_bytes bigint
 )
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE actor uuid := private.chatroom_lock_actor(p_workspace_id,p_conversation_id);
+DECLARE actor uuid := private.chatroom_require_participant(p_workspace_id,p_conversation_id);
+  upload_exists boolean;
   body_text text := btrim(coalesce(p_body,''));
   mime text := lower(btrim(coalesce(p_content_type,'')));
   object_path text;
@@ -116,6 +117,15 @@ BEGIN
       WHEN 'image' THEN 'Image: '||p_file_name ELSE 'Attachment: '||p_file_name END;
   END IF;
   object_path:=concat_ws('/',p_workspace_id,p_conversation_id,actor,p_client_message_id);
+  -- Match Storage deletion lock order: object first, conversation second.
+  -- Storage rolls back its RLS permission probe before privileged deletion.
+  -- Hold the object row lock until message registration commits.
+  PERFORM 1 FROM storage.objects o WHERE o.bucket_id='chatroom-media'
+    AND o.name=object_path AND o.owner_id=actor::text
+    AND o.metadata->>'size'=p_size_bytes::text
+    AND lower(split_part(o.metadata->>'mimetype',';',1))=mime FOR UPDATE;
+  upload_exists:=FOUND;
+  actor:=private.chatroom_lock_actor(p_workspace_id,p_conversation_id);
   SELECT m.* INTO msg FROM private.chatroom_messages m WHERE m.conversation_id=p_conversation_id
     AND m.sender_id=actor AND m.client_message_id=p_client_message_id;
   IF FOUND THEN
@@ -128,10 +138,7 @@ BEGIN
     RETURN public.chatroom_send_message_v1(p_workspace_id,p_conversation_id,p_client_message_id,body_text);
   END IF;
   -- Storage metadata is produced by Storage, not trusted from user_metadata.
-  IF NOT EXISTS(SELECT 1 FROM storage.objects o WHERE o.bucket_id='chatroom-media'
-    AND o.name=object_path AND o.owner_id=actor::text
-    AND o.metadata->>'size'=p_size_bytes::text
-    AND lower(split_part(o.metadata->>'mimetype',';',1))=mime) THEN
+  IF NOT upload_exists THEN
     RAISE EXCEPTION 'Verified media upload required' USING ERRCODE='22023';
   END IF;
   -- Existing send allocates the sequence, snapshots the audience and broadcasts
