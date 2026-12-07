@@ -416,7 +416,7 @@ function OverviewHero({ overview, access, now, busy }) {
   );
 }
 
-function OverviewSearch({ value }) {
+function OverviewSearch({ value, onFiltersChange }) {
   return h(
     "div",
     { className: "tt-overview-search" },
@@ -425,8 +425,9 @@ function OverviewSearch({ value }) {
       id: "tt-overview-search",
       type: "search",
       placeholder: "Search by name, department, or location…",
-      defaultValue: value,
+      value,
       autoComplete: "off",
+      onChange: (event) => filterChanged(event, "search", onFiltersChange),
     }),
   );
 }
@@ -923,7 +924,7 @@ function TimeTrackerCommandOverview({ overview, access, now, filters, onFiltersC
     "div",
     { className: "tt-overview tt-overview-command", "data-tt-view": "overview" },
     h(OverviewHero, { overview, access: { ...access, name: firstName }, now }),
-    h(OverviewSearch, { value: currentFilters.search }),
+    h(OverviewSearch, { value: currentFilters.search, onFiltersChange }),
     h(OverviewMetrics, { overview }),
     h(OverviewFilters, {
       overview,
@@ -1354,7 +1355,8 @@ function ReferenceOverview({ snapshot, now, filters, onFiltersChange }) {
             id: "tt-overview-search",
             type: "search",
             maxLength: 120,
-            defaultValue: filters.search || "",
+            value: filters.search || "",
+            onChange: (event) => filterChanged(event, "search", onFiltersChange),
           }),
         ),
         h(ReferenceSelect, {
