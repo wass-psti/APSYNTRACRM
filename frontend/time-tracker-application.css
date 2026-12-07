@@ -1019,14 +1019,112 @@
   background: #fff0c9;
   color: #805400;
 }
-.tt-lrm-approved,
-.tt-lrm-approved-without-pay {
+.tt-lrm-approved {
   background: #d9f2e8;
   color: #09674d;
+}
+.tt-lrm-approved-without-pay {
+  background: #e3ecfb;
+  color: #24508f;
 }
 .tt-lrm-rejected {
   background: #fce2e2;
   color: #a22d2d;
+}
+/* Requests: merged filters, reason and decision columns. */
+.tt-lrm-toolbar.tt-lrm-filters {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 10px;
+  padding-top: 0;
+}
+.tt-lrm-filters label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--lrm-muted);
+}
+.tt-lrm-reason {
+  display: -webkit-box;
+  max-width: 260px;
+  min-width: 140px;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+.tt-lrm-decided {
+  display: grid;
+  gap: 2px;
+  white-space: nowrap;
+}
+.tt-lrm-decided small,
+.tt-lrm-muted {
+  color: var(--lrm-muted);
+  font-size: 12px;
+}
+.tt-lrm-rules {
+  margin: 0 20px 18px;
+  padding: 12px 16px;
+  border: 1px solid var(--lrm-line);
+  border-radius: 12px;
+  background: var(--lrm-soft);
+  font-size: 13px;
+}
+.tt-lrm-rules summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.tt-lrm-rules ul {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding-left: 18px;
+}
+/* Decision dialogs: approval specification and final rejection notice. */
+.tt-lrm-decision-summary {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--lrm-soft);
+}
+.tt-lrm-spec {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.tt-lrm-spec-option {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--lrm-line);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.tt-lrm-spec-option span {
+  color: var(--lrm-muted);
+}
+.tt-lrm-spec-option.is-unavailable {
+  border-color: #f3c7c7;
+  background: #fff6f6;
+}
+.tt-lrm-spec-option.is-unavailable span {
+  color: #a22d2d;
+}
+.tt-lrm-final {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #fce2e2;
+  color: #8a2222;
+  font-size: 13px;
+}
+@media (max-width: 560px) {
+  .tt-lrm-spec {
+    grid-template-columns: 1fr;
+  }
 }
 .tt-lrm-progress {
   display: block;
