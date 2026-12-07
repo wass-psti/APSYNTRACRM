@@ -75,6 +75,14 @@ test("Clock bridge preserves signed controller and single timer without an addit
   assert.ok(start >= 0 && end > start);
   assert.doesNotMatch(app.slice(start, end), /\.rpc\s*\(|fetch\s*\(/);
   assert.match(app, /else syncTimeTrackerClock\(root\)/);
-  assert.match(app, /if\(root.querySelector\('\[data-tt-react-clock\]'\)\)\{\s*if\(changed\|\|reconciled\)render\(\);\s*return;/);
+  assert.match(app, /if\(root.querySelector\('\[data-tt-react-clock\]'\)\)\{\s*if\(changed\|\|reconciled\)syncMountedTimeTrackerReactClock\(\);\s*return;/);
+  const correctionStart = app.indexOf("function syncMountedTimeTrackerReactClock(){");
+  const correctionEnd = app.indexOf("function renderFundTrackerApplication(){", correctionStart);
+  assert.ok(correctionStart >= 0 && correctionEnd > correctionStart);
+  const correction = app.slice(correctionStart, correctionEnd);
+  assert.match(correction, /syncTimeTrackerReact\(\{container,auth,api:db,userId,workspaceId,html,screen\}\)/);
+  assert.match(correction, /timeTrackerReactScreen!==screen/);
+  assert.match(correction, /state\.context\?\.workspace_id!==workspaceId/);
+  assert.doesNotMatch(correction, /\brender\s*\(|\.innerHTML\s*=|\.commit\(|\.rpc\s*\(/);
   assert.doesNotMatch(component, /dangerouslySetInnerHTML|innerHTML|setInterval\(|\.rpc\s*\(|fetch\s*\(/);
 });
