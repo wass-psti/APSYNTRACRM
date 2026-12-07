@@ -269,6 +269,21 @@ try {
       const commandMounted = Boolean(
         container.querySelector(".tt-overview-command"),
       );
+      const pageBanner = container.querySelector(
+        '.tt-page-banner[data-tt-banner="overview"]',
+      );
+      const bannerImages = [...(pageBanner?.querySelectorAll("img") || [])];
+      await Promise.all(
+        bannerImages.map((image) => image.decode().catch(() => null)),
+      );
+      const pageBannerVisible = Boolean(
+        pageBanner && pageBanner.getBoundingClientRect().width > 0,
+      );
+      const bannerImagesLoaded =
+        bannerImages.length === 2 &&
+        bannerImages.every(
+          (image) => image.complete && image.naturalWidth > 0,
+        );
       const nativeFallbackRendered = container.textContent.includes(
         "Native fallback markup",
       );
@@ -409,6 +424,8 @@ try {
       return {
         firstReady,
         commandMounted,
+        pageBannerVisible,
+        bannerImagesLoaded,
         nativeFallbackRendered,
         commandFeatures,
         searchVisibleRows,
@@ -438,6 +455,12 @@ try {
       result.commandMounted,
       true,
       "Command Overview did not mount as React.",
+    );
+    assert.equal(result.pageBannerVisible, true);
+    assert.equal(
+      result.bannerImagesLoaded,
+      true,
+      "Overview banner assets did not load.",
     );
     assert.equal(
       result.nativeFallbackRendered,
@@ -515,6 +538,8 @@ try {
       viewport: viewport.name,
       dimensions: viewport.width + "x" + viewport.height,
       commandMounted: result.commandMounted,
+      pageBannerVisible: result.pageBannerVisible,
+      bannerImagesLoaded: result.bannerImagesLoaded,
       referenceMounted: result.referenceMounted,
       accessibleControls: true,
       clockFallbackMounted: result.clockFallbackMounted,
