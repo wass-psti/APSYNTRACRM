@@ -18,12 +18,13 @@ function TimeTrackerSurface({ html, screen = null, onReady }) {
     onReady?.();
   }, [onReady]);
 
-  const content =
-    screen?.type === "overview"
-      ? h(TimeTrackerOverviewScreen, screen)
-      : h("div", {
-          dangerouslySetInnerHTML: { __html: html },
-        });
+  if (screen?.type !== "overview") {
+    return h("div", {
+      className: "tt-react-host",
+      "data-tt-react-root": "",
+      dangerouslySetInnerHTML: { __html: html },
+    });
+  }
 
   return h(
     "div",
@@ -31,7 +32,7 @@ function TimeTrackerSurface({ html, screen = null, onReady }) {
       className: "tt-react-host",
       "data-tt-react-root": "",
     },
-    content,
+    h(TimeTrackerOverviewScreen, screen),
   );
 }
 
