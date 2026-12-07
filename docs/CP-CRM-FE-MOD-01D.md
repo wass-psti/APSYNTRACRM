@@ -26,15 +26,15 @@ Migrate the TimeTracker Overview screen to actual React components while preserv
 
 ## Milestones and acceptance
 
-| Milestone | Deliverable | Acceptance |
-|---|---|---|
-| M1 | Overview model bridge | Existing signed snapshot reaches React without additional RPC calls |
-| M2 | React Overview shell | Both command and reference Overview render as React components; native markup is not used on the normal Overview path |
-| M3 | Analytics components | Existing KPIs, hourly distribution, attendance pulse, late arrivals, arrival pattern, departments, locations, and employee whereabouts are preserved |
-| M4 | Interactive components | Search, location/department/status filters, sorting, refresh, and CSV export retain their existing CRM event contracts |
-| M5 | Compatibility | Clock and unmigrated TimeTracker screens retain the existing native fallback |
-| M6 | Quality verification | Existing regressions, React component tests, bundle checks, and four-viewport browser acceptance pass |
-| M7 | Production release | Changes merge to public `main`; the main-branch workflow deploys and verifies the exact Cloudflare Worker revision |
+| Milestone | Deliverable            | Acceptance                                                                                                                                           |
+| --------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1        | Overview model bridge  | Existing signed snapshot reaches React without additional RPC calls                                                                                  |
+| M2        | React Overview shell   | Both command and reference Overview render as React components; native markup is not used on the normal Overview path                                |
+| M3        | Analytics components   | Existing KPIs, hourly distribution, attendance pulse, late arrivals, arrival pattern, departments, locations, and employee whereabouts are preserved |
+| M4        | Interactive components | Search, location/department/status filters, sorting, refresh, and CSV export retain their existing CRM event contracts                               |
+| M5        | Compatibility          | Clock and unmigrated TimeTracker screens retain the existing native fallback                                                                         |
+| M6        | Quality verification   | Existing regressions, React component tests, bundle checks, and four-viewport browser acceptance pass                                                |
+| M7        | Production release     | Changes merge to public `main`; the main-branch workflow deploys and verifies the exact Cloudflare Worker revision                                   |
 
 ## Validation status
 
