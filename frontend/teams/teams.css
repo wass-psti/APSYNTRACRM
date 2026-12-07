@@ -207,3 +207,12 @@
 /* Stable mutation/refresh feedback without replacing signed content. */
 #app .teams-modal-head .teams-operation-status{min-height:1.45em;color:var(--tc-muted);font-size:12px}
 #app .teams-add-empty{margin:6px 8px;color:var(--tc-muted);font-size:12px}
+/* CP-CRM-TEAMS-07: OJT interns (shared OJT login) inside organizational Teams. */
+#app .teams-ojt{margin-top:22px;display:grid;gap:12px}
+#app .teams-ojt-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
+#app .teams-ojt-head h3{display:flex;align-items:center;gap:8px;margin:0;font-size:15px;color:var(--tc-text)}
+#app .teams-ojt-head p{margin:4px 0 0;font-size:12px;color:var(--tc-muted);max-width:70ch}
+#app .teams-ojt-tag{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:600;letter-spacing:.02em;color:var(--tc-accent);border:1px solid currentColor;white-space:nowrap}
+#app .teams-name-copy .teams-ojt-tag{margin-left:6px}
+#app .teams-ojt-empty{margin:0;padding:14px;border:1px dashed var(--tc-line);border-radius:5px;font-size:12px;color:var(--tc-muted)}
+#app .teams-ojt .teams-table-wrap{max-height:min(38dvh,420px)}

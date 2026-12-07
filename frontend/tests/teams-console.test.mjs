@@ -104,8 +104,13 @@ test('review SQL carries ID-backed protected team, last-admin, audit and revisio
 
 import {TeamsController} from '../teams/teams-controller.js';
 const context={user_id:actor,workspace_id:ws};
+// Existing fixtures model a server without CP-CRM-TEAMS-07 unless a test opts in.
+const ojtAbsent=rpc=>async(name,args)=>{
+ if(name.startsWith('apsyntra_org_teams_ojt_'))throw Object.assign(Error('Missing'),{status:404,code:'PGRST202'});
+ return rpc(name,args);
+};
 const controllerFor=(rpc,extra={})=>new TeamsController({
- api:{context:async()=>context,rpc},auth:{isSignedIn:true,userId:actor,getVerifiedUser:async()=>({id:actor})},
+ api:{context:async()=>context,rpc:extra.ojt?rpc:ojtAbsent(rpc)},auth:{isSignedIn:true,userId:actor,getVerifiedUser:async()=>({id:actor})},
  getContext:()=>context,getBoards:()=>[{id:general,name:'Other board'}],...extra
 });
 test('native Teams unavailable never substitutes TimeTracker Employees',async()=>{
@@ -433,4 +438,71 @@ test('older revision cannot replace the newer same-scope verified state',async()
  await c.load();const original=c.snapshot;revision=7;
  assert.equal(await c.load({background:true}),false);assert.equal(c.snapshot,original);assert.match(c.refreshError,/older data/);
  revision=8;assert.equal(await c.load({background:true}),true);assert.equal(c.refreshError,'');
+});
+
+// CP-CRM-TEAMS-07: OJT interns (one shared login) in organizational Teams.
+const internA='66666666-6666-4666-8666-666666666666',internB='77777777-7777-4777-8777-777777777777';
+const sharedOjt='88888888-8888-4888-8888-888888888888';
+const ojtRaw=(revision,members=[])=>({contract:'apsyntra-organizational-teams-ojt-v1',workspaceId:ws,actorId:actor,revision,
+ identities:[{internId:internA,name:'Ana Intern',sharedUserId:sharedOjt,sharedEmail:'ojt@example.com'},
+  {internId:internB,name:'Ben Intern',sharedUserId:sharedOjt,sharedEmail:'ojt@example.com'}],members});
+test('OJT intern snapshot is validated against the same revision and known teams',async()=>{
+ const {validateOjtTeamsSnapshot}=await import('../teams/teams-client.js');
+ const opts={workspaceId:ws,actorId:actor,revision:7,teamIds:new Set([finance])};
+ assert.equal(validateOjtTeamsSnapshot(ojtRaw(7,[{teamId:finance,internId:internA}]),opts).members.length,1);
+ assert.equal(validateOjtTeamsSnapshot(ojtRaw(8),opts),null);
+ assert.equal(validateOjtTeamsSnapshot(ojtRaw(7,[{teamId:general,internId:internA}]),opts),null);
+ assert.equal(validateOjtTeamsSnapshot(ojtRaw(7,[{teamId:finance,internId:user}]),opts),null);
+ assert.equal(validateOjtTeamsSnapshot({...ojtRaw(7),actorId:user},opts),null);
+ const absentClient=new TeamsClient({rpc:async()=>{throw absent();}});
+ assert.equal((await absentClient.ojtSnapshot(opts)).available,false);
+});
+test('Teams lists OJT interns from the shared login and adds them individually or all at once',async()=>{
+ let revision=7,members=[];const calls=[];
+ const controller=controllerFor(async(name,args)=>{
+  calls.push([name,args]);
+  if(name==='apsyntra_teams_snapshot')throw absent();
+  if(name==='apsyntra_org_teams_snapshot')return {...orgRaw(),revision};
+  if(name==='apsyntra_org_teams_ojt_snapshot')return ojtRaw(revision,members);
+  if(name==='apsyntra_org_teams_ojt_change'){
+   revision++;
+   members=args.p_action==='add_all_ojt'?[internA,internB].map(i=>({teamId:args.p_team_id,internId:i})):
+    args.p_action==='add_ojt'?[...members,{teamId:args.p_team_id,internId:args.p_intern_id}]:
+    members.filter(m=>!(m.teamId===args.p_team_id&&m.internId===args.p_intern_id));
+   return {contract:'apsyntra-organizational-teams-ojt-change-v1',state:'committed',workspaceId:ws,actorId:actor,
+    action:args.p_action,teamId:args.p_team_id,internId:args.p_intern_id,revision};
+  }
+  throw Error('unexpected '+name);
+ },{ojt:true});
+ await controller.load();
+ assert.equal(controller.snapshot.ojt.available,true);assert.equal(controller.snapshot.ojt.identities.length,2);
+ let html=renderTeamsConsole({snapshot:controller.snapshot});
+ assert.match(html,/OJT interns/);assert.match(html,/Ana Intern/);assert.match(html,/ojt@example\.com/);
+ assert.match(html,/data-action="teams-ojt-directory-add" data-intern-id="66666666/);
+ controller.selectedTeamId=finance;controller.directoryView=false;
+ const prompts=[];controller.ask=(...a)=>prompts.push(a);
+ await controller.act('teams-ojt-add',{dataset:{}});
+ assert.equal(prompts[0][2],'ojt_add');assert.match(prompts[0][4],/All active interns not in this team \(2\)/);
+ await controller.mutate('ojt_add',{teamId:finance,internId:'__all__'});
+ assert.equal(calls.find(c=>c[0]==='apsyntra_org_teams_ojt_change')[1].p_action,'add_all_ojt');
+ assert.equal(calls.find(c=>c[0]==='apsyntra_org_teams_ojt_change')[1].p_intern_id,null);
+ assert.equal(controller.snapshot.revision,8);assert.equal(controller.snapshot.ojt.members.length,2);
+ html=renderTeamsConsole({snapshot:controller.snapshot,selectedTeamId:finance,directoryView:false});
+ assert.match(html,/2 interns in this team/);assert.match(html,/data-action="teams-ojt-remove"/);
+ assert.match(html,/<span class="teams-side-count">3<\/span>/);
+ await controller.mutate('remove_ojt',{teamId:finance,internId:internB});
+ assert.equal(controller.snapshot.ojt.members.length,1);
+});
+test('a server without the OJT extension keeps Teams fully usable and shows no intern section',async()=>{
+ const controller=controllerFor(async name=>{if(name==='apsyntra_teams_snapshot')throw absent();return orgRaw();});
+ await controller.load();
+ assert.equal(controller.snapshot.mode,'organizational');assert.equal(controller.snapshot.ojt.available,false);
+ assert.doesNotMatch(renderTeamsConsole({snapshot:controller.snapshot}),/OJT interns/);
+});
+test('OJT Teams migration is directory-only, admin-gated and shares the Teams revision',()=>{
+ const sql=readFileSync(new URL('../../supabase/migrations/20261207100000_cp_crm_teams_07_ojt_identities.sql',import.meta.url),'utf8');
+ assert.match(sql,/REFERENCES private\.tt_ojt_interns\(id\) ON DELETE CASCADE/);
+ assert.match(sql,/private\.apsyntra_org_teams_actor\(p_workspace_id\)/);
+ assert.match(sql,/private\.apsyntra_org_teams_revision/);
+ assert.doesNotMatch(sql,/module_role|work_board_members|workspace_members\s*\(|INSERT INTO public\./);
 });
