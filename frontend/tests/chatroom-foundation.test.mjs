@@ -198,7 +198,7 @@ test("production Chatroom shell uses the real CRM directory and contains no prev
   assert.match(markup, /Contacts/);
 });
 
-test("Chatroom reads the existing signed DDA snapshot and merges personnel with unassigned workspace members", async () => {
+test("Chatroom merges existing personnel and workspace members into an alphabetical directory", async () => {
   const calls = [];
   const api = {
     async rpc(name, args) {
@@ -224,16 +224,16 @@ test("Chatroom reads the existing signed DDA snapshot and merges personnel with 
     })),
     [
       {
-        id: "member-1",
-        name: "Daniel Cruz",
-        departmentName: null,
-        source: "workspace-member",
-      },
-      {
         id: "person-3",
         name: "Ana Reyes",
         departmentName: "Operations",
         source: "personnel",
+      },
+      {
+        id: "member-1",
+        name: "Daniel Cruz",
+        departmentName: null,
+        source: "workspace-member",
       },
       {
         id: "person-2",
