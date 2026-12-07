@@ -1,0 +1,46 @@
+// The native shell remains available if this route-local bundle cannot load.
+const HOST_URL=new URL('./apps/MaterialSourcing/ui/generated/material-registry-react-host.js?v=cp-crm-fe-mod-02a-20261207',import.meta.url).href;
+
+export function createMaterialRegistryHost({loadHost=()=>import(HOST_URL)}={}){
+ let loaded=null,pending=null,active=null;
+ function prepare(){
+  if(loaded)return Promise.resolve(true);
+  if(!pending)pending=Promise.resolve().then(loadHost).then(module=>{
+   if(typeof module?.mountMaterialRegistryHost!=='function')return false;
+   loaded=module;return true;
+  }).catch(()=>false).finally(()=>{pending=null;});
+  return pending;
+ }
+ function dispose(){
+  const previous=active;active=null;
+  if(!previous)return;
+  try{previous.mounted.dispose();}catch(error){console.error('[MaterialRegistry] disposal failed',error);}
+  previous.container.removeAttribute('data-ms-react-root');
+ }
+ function mount({container,model,filters={},auth,api,userId,workspaceId}={}){
+  if(!loaded||!container?.isConnected||!model?.automatic||model.adding||!api||
+     !auth?.isSignedIn||auth.userId!==userId||!userId||model.projection.scope.workspaceId!==workspaceId)return false;
+  if(active?.container===container&&active.userId===userId&&active.workspaceId===workspaceId)return true;
+  dispose();
+  const fallback=container.innerHTML;
+  let mounted;
+  try{
+   mounted=loaded.mountMaterialRegistryHost(container,{model,filters,auth,api,userId,workspaceId});
+   if(!container.querySelector('[data-ms-react-table]'))throw Error('Registry did not render');
+   active={container,mounted,userId,workspaceId};
+   container.setAttribute('data-ms-react-root','true');
+   return true;
+  }catch(error){
+   try{mounted?.dispose?.();}catch(cleanupError){console.error('[MaterialRegistry] cleanup failed',cleanupError);}
+   container.innerHTML=fallback;
+   container.removeAttribute('data-ms-react-root');
+   console.error('[MaterialRegistry] native fallback',error);
+   return false;
+  }
+ }
+ return {prepare,mount,dispose};
+}
+const registry=createMaterialRegistryHost();
+export const prepareMaterialRegistryReact=registry.prepare;
+export const mountMaterialRegistryReact=registry.mount;
+export const disposeMaterialRegistryReact=registry.dispose;

@@ -33,6 +33,8 @@ on:
       - "scripts/build-intracom-react-host.mjs"
       - "scripts/build-timetracker-react-host.mjs"
       - "scripts/build-chatroom-react-host.mjs"
+      - "scripts/build-material-registry-react-host.mjs"
+      - "scripts/cp-crm-fe-mod-02a-worker-browser.mjs"
       - "scripts/cp-chatroom-01b-responsive-browser.mjs"
       - "scripts/cp-chatroom-01c-management-browser.mjs"
       - "scripts/cp-chatroom-01c-concurrent-acceptance.sh"
@@ -237,6 +239,7 @@ jobs:
           CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01d-worker-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01e1-worker-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01e2-worker-browser.mjs "$base"
+          CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-02a-worker-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/verify-cloudflare-responsive-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp-chatroom-01b-responsive-browser.mjs "$base"
           CHROME_BIN="$BROWSER" node scripts/cp-chatroom-01c-management-browser.mjs "$base"
@@ -294,6 +297,10 @@ jobs:
         run: |
           npx eslint frontend/apps/TimeTracker/ui/components/TimeTrackerLog*.js frontend/tests/cp-crm-fe-mod-01e2-log-react.test.mjs scripts/cp-crm-fe-mod-01e2-worker-browser.mjs
           node --test frontend/tests/cp-crm-fe-mod-01e2-log-react.test.mjs
+      - name: Verify Material Sourcing React registry source and contracts
+        run: |
+          npx eslint frontend/apps/MaterialSourcing/ui/components/*.js frontend/apps/MaterialSourcing/ui/MaterialRegistry.js frontend/apps/MaterialSourcing/ui/mount.js frontend/material-sourcing-react-host.js scripts/build-material-registry-react-host.mjs scripts/cp-crm-fe-mod-02a-worker-browser.mjs frontend/tests/material-sourcing-react-host.test.mjs frontend/tests/cp-crm-fe-mod-02a-react.test.mjs
+          node --test frontend/tests/material-sourcing-registry-model.test.mjs frontend/tests/material-sourcing-react-host.test.mjs frontend/tests/cp-crm-fe-mod-02a-react.test.mjs
       - name: Type-check the shared CRM React platform
         run: npm run typecheck
       - name: Verify shared CRM React adapter behavior
@@ -550,6 +557,7 @@ jobs:
           CHROME_BIN="$BROWSER" node scripts/cp-chatroom-01b-responsive-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
           CHROME_BIN="$BROWSER" node scripts/cp-chatroom-01c-management-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
           CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01e2-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
+          CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-02a-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
 
       - name: Roll back the Worker if post-deployment acceptance fails
         id: cloudflare_rollback
