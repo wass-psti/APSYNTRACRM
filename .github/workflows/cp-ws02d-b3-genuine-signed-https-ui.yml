@@ -46,6 +46,8 @@ jobs:
           node --test frontend/tests/workspace-b3-deployed-https-acceptance.test.mjs
           node scripts/verify-pages-source.mjs
           echo 'B3_SIGNED_HTTPS_UI_SOURCE_CONTRACT_PASS_NOT_GENUINE_SIGNED_ACCEPTANCE'
+      - name: Install locked frontend test dependencies
+        run: npm ci --no-audit --no-fund
       - name: Run complete frontend regression after preserving signed logout contracts
         run: |
           set -euo pipefail
