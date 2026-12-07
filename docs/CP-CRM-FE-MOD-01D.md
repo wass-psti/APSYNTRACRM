@@ -38,7 +38,7 @@ Migrate the TimeTracker Overview screen to actual React components while preserv
 
 ## Validation status
 
-Implementation is committed to the CP-CRM-FE-MOD-01D validation branch. Final CI, merge, and hosted production verification are pending. This document will be updated with exact commit and workflow evidence after those gates complete.
+Implementation was merged to public `main` through PR #1168. Mainline regression, React Overview browser acceptance, and hosted Cloudflare revision verification are being reconciled; production acceptance remains pending until the exact deployed revision is confirmed.
 
 ## Next progression
 
