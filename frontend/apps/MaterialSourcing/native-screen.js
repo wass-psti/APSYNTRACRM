@@ -3,10 +3,10 @@
  * No storage, separate login, demo data, pricing fallback or write transport.
  * The Add Material form and Details/Tasks/Activity drawer remain CRM-owned.
  */
-import {reconcileBoard,COMMERCIAL_FIELDS} from './reconcile.js';
-import {materialTrackerRows,filterMaterialTrackerRows} from '../../material-sourcing-tracker.js';
+import {COMMERCIAL_FIELDS} from './reconcile.js';
+import {projectMaterialRegistry,nativeColumns,operationalColumns,publicCell,accountName} from './registry-model.js';
+export {nativeColumns,operationalColumns};
 import {readProtectedSourcingItem} from '../../material-sourcing-application.js';
-import {MATERIAL_SOURCING_GROUP} from '../../material-sourcing-schema-plan.js';
 import {renderMaterialSourcingAddMaterial} from '../../material-sourcing-add-material.js?v=cp-ms-crm-11a2';
 
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -14,28 +14,6 @@ const fmt=n=>new Intl.NumberFormat('en-PH').format(n);
 const date=value=>typeof value==='string'&&Number.isFinite(Date.parse(value))?
  new Date(value).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}):'—';
 const money=value=>typeof value==='number'&&Number.isFinite(value)?new Intl.NumberFormat('en-PH',{minimumFractionDigits:2,maximumFractionDigits:8}).format(value):'—';
-export const nativeColumns=Object.freeze([
- ['name','Part number','identity'],['created','Created','identity'],
- ['legacySelling','Selling price (VAT-ex, stored)','commercial'],['requestor','Requestor ID','commercial'],
- ['source','Source type','public'],['rfq','RFQ ref no','public'],['description','Description','public'],['brand','Brand','public'],
- ['vendor','Vendor','commercial'],['account','Account','commercial'],['supplierPo','Supplier PO','commercial'],
- ['quantity','Qty','public'],['buyingPrice','Buying price','commercial'],['currency','Currency','commercial'],
- ['php','PHP equiv','derived'],['usd','Ex. USD','commercial'],['eur','Ex. EUR','commercial'],
- ['shipping','Shipping','commercial'],['shipCurrency','Ship. cur','commercial'],['shipPhp','Ship. PHP/unit','derived'],
- ['landed','Landed cost','derived'],['totalLanded','Total landed','derived'],
- ['leadWeeks','Lead (wks)','public'],['requiredDate','Date required','public']
-]);
-// Production columns: saved calculated prices, not legacy manual selling values.
-export const operationalColumns=Object.freeze(nativeColumns.filter(([key])=>key!=='legacySelling').flatMap(column=>{
- const [key]=column;
- if(key==='created')return [column,['selling','Selling VAT-ex/unit','derived']];
- if(key==='requestor')return [[key,'Requestor Account Name','creator']];
- if(key==='shipping')return [[key,'Shipping/unit','commercial']];
- if(key==='usd')return [[key,'Stored USD rate','reference-rate']];
- if(key==='eur')return [[key,'Stored EUR rate','reference-rate']];
- if(key==='totalLanded')return [column,['vatIn','Total selling VAT-in','derived']];
- return [column];
-}));
 const moneyKeys=new Set(['legacySelling','buyingPrice','shipping','usd','eur']);
 function card(label,value,icon,note='',sourceFilter=null,financialKey=null){
  const tag=sourceFilter?'button':'article';
@@ -52,13 +30,6 @@ function sourceDistribution(local,imported,unknown){
   [['local','Local',local],['import','Import',imported],['unknown','Unspecified',unknown]].map(([tone,label,count])=>'<div class="ms-native-legend"><span class="ms-native-dot-'+tone+'" aria-hidden="true">●</span> '+label+': <b>'+fmt(count)+'</b></div>').join('')+
   '<small>Record count, not cost</small></div></article>';
 }
-function publicCell(record,key){
- const value=record.publicValues[key];
- if(value?.state!=='present')return {display:'—',sort:'',title:value?.state==='unsupported'?'Historical value requires reconciliation':value?.state==='unavailable'?'Field unavailable':'Not recorded'};
- return {display:value.value,sort:value.value,title:'Stored board value'};
-}
-// Account labels are presentation only; the persisted creator ID is never replaced.
-const accountName=value=>typeof value==='string'&&value.trim()?value.trim():null;
 function rowMarkup(record,overdue,canArchive,automatic=false,creatorId=null,creatorName=null,ordinaryOnly=false,canViewCommercial=!ordinaryOnly,canViewProcurement=!ordinaryOnly){
  return '<tr data-ms-item="'+escape(record.id)+'">'+(ordinaryOnly?nativeColumns.filter(([,,kind])=>kind==='identity'||kind==='public'):automatic?operationalColumns:nativeColumns).map(([key,,kind])=>{
   if(key==='name'){
@@ -94,33 +65,12 @@ export function ensureNativeMaterialSourcingStyles(doc){
 }
 export function renderNativeMaterialSourcing(detail,filters={},now=new Date(),options={}){
  // The caller supplies the current signed workspace, never a URL or stored actor.
- let projection;
- try{projection=reconcileBoard(detail,{workspaceId:options.workspaceId});}
- catch{return '<section class="panel" role="alert">Material Sourcing board data is unavailable. Refresh the current workspace.</section>';}
- const ordinaryOnly=options.ordinaryOnly===true;
- const automatic=options.automatic===true;
- const features=options.featureCapabilities||{
-  canViewMaterials:true,canOpenAddMaterial:true,canCreateMaterial:!ordinaryOnly&&options.canCreate===true,
-  canImportMaterials:!ordinaryOnly&&options.canCreate===true,
-  canBatchOperations:!ordinaryOnly&&options.canCreate===true,
-  canArchiveRestore:!ordinaryOnly&&(options.canArchiveRestore??options.canCreate)===true,
-  canViewCommercial:!ordinaryOnly,canViewProcurement:!ordinaryOnly,
-  canViewSupplierReferences:!ordinaryOnly
- };
- const adding=options.view==='add'&&features.canOpenAddMaterial===true;
+ const model=projectMaterialRegistry(detail,filters,now,options);
+ if(!model)return '<section class="panel" role="alert">Material Sourcing board data is unavailable. Refresh the current workspace.</section>';
+ const {projection,ordinaryOnly,automatic,features,adding,archivedRows,all,records,
+  local,imported,unknown,heading,filterOptions,columns}=model;
  options={...options,canCreate:features.canCreateMaterial===true,canArchiveRestore:features.canArchiveRestore===true};
- const archivedIds=new Set(projection.deferred.filter(row=>row.reason==='archived'&&row.groupId===MATERIAL_SOURCING_GROUP.id).map(row=>row.id));
- const archivedRows=detail.items.filter(row=>archivedIds.has(row.id));
- const all=materialTrackerRows(detail,{today:now}),shown=filterMaterialTrackerRows(all,filters);
- const byId=new Map(projection.records.map(record=>[record.id,record]));
- const creatorById=new Map(detail.items.map(item=>[item.id,item.created_by]));
- const accountNames=new Map((detail.members||[]).map(member=>[member.user_id,accountName(member.display_name)]));
- const records=shown.map(row=>({record:byId.get(row.id),overdue:row.overdue})).filter(x=>x.record);
- const local=all.filter(row=>row.source==='Local').length,imported=all.filter(row=>row.source==='Import').length,unknown=all.length-local-imported;
- const heading=projection.itemsComplete?'Total items':'Loaded items';
- const filterOptions=[['all','All sources'],['Local','Local'],['Import','Import'],['Unknown','Unspecified']];
  const metricFilter=source=>adding?null:{source,active:filters.source===source};
- const columns=ordinaryOnly?nativeColumns.filter(([,,kind])=>kind==='identity'||kind==='public'):automatic?operationalColumns:nativeColumns;
  const headings=columns.map(([key,label,kind])=>'<th scope="col" data-ms-col="'+key+'">'+
   (kind==='identity'||kind==='public'?'<button type="button" data-action="mrh-native-sort" data-column="'+key+'" aria-label="Sort by '+escape(label)+'">'+escape(label)+' <span aria-hidden="true">↕</span></button>':escape(label))+'</th>').join('');
  const tabActions='<div class="ms-native-tabs mrh-tracker-viewtabs" role="group" aria-label="Material actions">'+
@@ -147,7 +97,7 @@ export function renderNativeMaterialSourcing(detail,filters={},now=new Date(),op
    '<div class="ms-native-table-caption"><span class="ms-native-table-caption-title">MAIN GROUP <b>'+fmt(all.length)+'</b></span><small>'+(ordinaryOnly?'Scroll horizontally to view material columns':'Scroll horizontally to view all sourcing and commercial columns')+'</small></div>'+
    '<div class="ms-native-table-scroll mrh-tracker-table-scroll" role="region" aria-label="Horizontally scrollable materials table" tabindex="0"><table class="ms-native-table mrh-tracker-table"><thead><tr>'+headings+'</tr></thead><tbody>'+
    '<tr class="mrh-group-row"><th scope="rowgroup" colspan="'+columns.length+'"><span class="ms-native-group-label">◇ '+escape(projection.records[0]?.group||'Main group')+'</span><span class="mrh-group-count">'+fmt(all.length)+' materials</span></th></tr>'+
-   (records.length?records.map(({record,overdue})=>rowMarkup(record,overdue,options.canArchiveRestore===true,automatic,creatorById.get(record.id),accountNames.get(creatorById.get(record.id)),ordinaryOnly,features.canViewCommercial===true,features.canViewProcurement===true)).join(''):'<tr><td class="ms-native-empty-state" colspan="'+columns.length+'"><strong>No matching materials</strong><span>Adjust the search or filters to see more records.</span></td></tr>')+
+   (records.length?records.map(({record,overdue,creatorId,creatorName})=>rowMarkup(record,overdue,options.canArchiveRestore===true,automatic,creatorId,creatorName,ordinaryOnly,features.canViewCommercial===true,features.canViewProcurement===true)).join(''):'<tr><td class="ms-native-empty-state" colspan="'+columns.length+'"><strong>No matching materials</strong><span>Adjust the search or filters to see more records.</span></td></tr>')+
    '</tbody></table></div></div>'+
    '<details class="ms-native-surface ms-native-archived" aria-label="Archived materials"><summary><span>Archived materials ('+fmt(archivedRows.length)+(projection.itemsComplete?'':' loaded')+')</span><span class="ms-native-archived-count">View archive</span></summary>'+
    (archivedRows.length?'<ul>'+archivedRows.map(row=>'<li><span><strong>'+escape(row.title)+'</strong><small>Archived '+escape(date(row.archived_at))+'</small></span>'+(options.canArchiveRestore===true?'<button type="button" class="secondary" data-action="mrh-native-restore" data-id="'+escape(row.id)+'" aria-label="Restore material '+escape(row.title)+'">Restore</button>':'')+'</li>').join('')+'</ul>':'<p>No archived Main group materials in the loaded records.</p>')+'</details>'+
