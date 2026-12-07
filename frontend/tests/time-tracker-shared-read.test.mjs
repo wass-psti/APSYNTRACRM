@@ -98,3 +98,23 @@ test('regular employees get a public, read-only Overview of everyone today with 
 test('the designated shared OJT intern read does not produce a workspace Overview',()=>{
  assert.equal(projectTimeTrackerSharedRead({...response,internId:intern},access,intern).overview,null);
 });
+
+test('HR, System Admin and employees count the same sessions, including OJT interns',()=>{
+ const sharedRead=projectTimeTrackerSharedRead(response,access);
+ const standardRows=sharedRead.log.rows;
+ const internRow={id:'41000000-0000-4000-8000-000000000001',internId:intern,name:'Intern Person',
+  clockIn:'2026-11-27T00:00:00Z',clockOut:null,location:'Office-Base Duty'};
+ const hr=timeTrackerLogRowsForSnapshot({status:'VERIFIED_READ',access:{...access,moduleRole:'HR'},
+  log:{rows:standardRows},ojtSharedAttendance:[internRow]});
+ const admin=timeTrackerLogRowsForSnapshot({status:'VERIFIED_READ',access:{...access,moduleRole:'System Admin'},
+  log:{rows:standardRows},ojtAdminAttendance:{records:[internRow]}});
+ const employee=timeTrackerLogRowsForSnapshot({status:'VERIFIED_READ',access,sharedRead});
+ assert.deepEqual(hr.map(r=>r.id),admin.map(r=>r.id));
+ assert.deepEqual(employee.map(r=>r.id),admin.map(r=>r.id));
+ assert.equal(hr.length,3);
+});
+test('HR reads intern sessions from the signed shared read; a failed read keeps HR working',async()=>{
+ const src=(await import('node:fs')).readFileSync(new URL('../time-tracker-native.js',import.meta.url),'utf8');
+ assert.match(src,/const ojtPeerReader=!designatedSharedOjt&&!canManageOjt&&!publicReader;/);
+ assert.match(src,/ojtSharedAttendance=reply\.error\?null:reply\.response\?\.internAttendance\|\|null;/);
+});

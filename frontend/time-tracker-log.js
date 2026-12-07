@@ -25,8 +25,10 @@ const safeRows=rows=>Array.isArray(rows)?rows.filter(r=>r&&validTime(r.clockIn))
 export function timeTrackerLogRowsForSnapshot(snapshot){
  if(snapshot?.status!=='VERIFIED_READ')return [];
  const standard=snapshot.sharedRead?.log?.rows||snapshot.log?.rows||snapshot.records||[];
+ // Every role counts the same OJT intern sessions: OJT admins from the admin read,
+ // HR from the signed shared read, other roles from their public shared read.
  const signed=['System Admin','IT Administrator'].includes(snapshot.access?.moduleRole)?
-  snapshot.ojtAdminAttendance?.records:snapshot.sharedRead?.internAttendance;
+  snapshot.ojtAdminAttendance?.records:snapshot.sharedRead?.internAttendance||snapshot.ojtSharedAttendance;
  if(!Array.isArray(signed))return standard;
  const ojtRows=signed.filter(r=>r&&typeof r.id==='string'&&
   typeof r.internId==='string'&&typeof r.name==='string'&&validTime(r.clockIn)&&
