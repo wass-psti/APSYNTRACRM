@@ -221,4 +221,11 @@ test("React Overview component source does not render HTML strings", () => {
   assert.match(app, /h\(TimeTrackerOverviewScreen, screen\)/);
   assert.match(app, /dangerouslySetInnerHTML/);
   assert.match(native, /renderTimeTrackerOverview/);
+
+  const searchStart = app.indexOf("if(event.target.id==='tt-overview-search'");
+  const searchEnd = app.indexOf("if(event.target.id==='tt-log-search'", searchStart);
+  assert.ok(searchStart >= 0 && searchEnd > searchStart);
+  const overviewSearchHandler = app.slice(searchStart, searchEnd);
+  assert.match(overviewSearchHandler, /state.ttView==='overview'/);
+  assert.doesNotMatch(overviewSearchHandler, /state.view==='board'/);
 });
