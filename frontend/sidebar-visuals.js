@@ -2,7 +2,7 @@
  * APSYNTRA sidebar presentation uses the shared, pinned Lucide 0.456.0 registry.
  * Existing semantic names remain aliases so route and business logic are unchanged.
  */
-import {LUCIDE_ICON_NAMES,lucideMarkup} from './lucide-icons.js?v=cp-crm-icon-01d-20261204';
+import {LUCIDE_ICON_NAMES,lucideMarkup} from './lucide-icons.js?v=cp-chatroom-01a-20261207';
 
 const SIDEBAR_ICON_ALIASES=Object.freeze({
   overview:'layout-dashboard', boards:'columns-3', ticket:'ticket',
