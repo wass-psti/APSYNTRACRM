@@ -1,11 +1,12 @@
 import {renderCreateTicketForm} from './create-ticket-view.js';
 import {renderBoardLoading} from '../board/presentation/loading.js';
 import {registeredRoleName} from '../registered-role-name.js';
-import {select,verifiedUser,signOut,clearSession,insertTicket,listTickets,countTickets,readTicket,readCollection,updateTicket,markNotificationRead,readBugDraftState,saveBugDraftState,readAllTicketsForSnapshot,countAllTicketsForSnapshot,updateFuelTransMembership,submitSharedIssue,readSharedIssues,triageSharedIssue,readTrustedTicketHistory,readFreshFuelTransMembership,findActiveTicketDuplicates} from './supabase-client.js';
+import {select,verifiedUser,signOut,clearSession,insertTicket,listTickets,countTickets,readTicket,readCollection,updateTicket,markNotificationRead,readAllTicketsForSnapshot,countAllTicketsForSnapshot,updateFuelTransMembership,readTrustedTicketHistory,readFreshFuelTransMembership,findActiveTicketDuplicates,callRoleRpc} from './supabase-client.js';
+import {normalizeRoster01,renderRoleConfiguration01,renderShiftHandover01,shiftState01,roleLabel01,avatar01} from './roles01.js';
 import {canTransition,canClaim,canAcceptAssigned,canHandover,canArchive,canOperate,mayReadAdministration,buildChange} from './workflow-domain.js';
 import {FUELTRANS_ROLES,MEMBER_STATUSES,validateMembershipChange,usesCentralMembershipAccess,membershipFormAccess,canDelegate,buildDelegation} from './membership-domain.js';
 import {listEvidence,uploadEvidence,signedEvidenceUrl} from './storage-client.js';
-import {BUG_SEVERITIES,BUG_STATUSES,LOGO_CATALOG,missingSharedIssueSchema,validateBugDraft,normalizeBugState,makeBugDraft,findBug,replaceBug} from './support-domain.js';
+import {LOGO_CATALOG} from './support-domain.js';
 import {collectReadOnlySnapshot,snapshotSha256} from './export-domain.js';
 import {projectTicketTimers,formatDuration} from './timer-domain.js';
 import {buildWorkflowQuery} from './queue-domain.js';
@@ -26,7 +27,6 @@ import {bulkDelete,recoveryPage} from './ticket-bulk24.js';
 import {projectRecovery25,permanentDelete25} from './recovery25.js';
 import {REFRESH_OPTIONS25,DEFAULT_REFRESH25,normalizeRefresh25,canAutoRefresh25,refreshLabel25,AUTO_ROUTES25} from './refresh-policy25.js';
 import {createDirtyControlTracker} from './refresh-guard.js';
-import {pageTicketSummary} from './ticket-presentation02.js';
 import {canViewClaimed,defaultListFilters,buildListQuery,countQuery,buildActiveBadgeQuery,badgeTone,ticketViewModel,activityTimeline,groupDigits,relativeAge,longDateTime} from './queue-view26.js';
 import {STATUS,CLIENTS,PRIORITIES,pageSize,escapeHTML as h,permitted,clientForMembership,canCreate,canChangeStatus,titleOf,statusOf,priorityOf,friendlyTime,validateTicketForm,createTicketRecord,buildTicketQuery,parseTotal,csvQuote} from './ticket-domain.js';
 /** Mounted into the CRM board; all state and timers die with this view. */
@@ -89,7 +89,7 @@ const refreshFromHost=()=>{
 };
 root.addEventListener('apsyntra:refresh',refreshFromHost);
 let state={user:null,memberships:[],active:null,route:'dashboard',tickets:[],total:0,page:0,filter:'',status:'all',archived:false,clientFilter:'all',priorityFilter:'all',systemFilter:'all',queueFrom:'',queueTo:'',queueSort:'recent',detail:null,stats:null,busy:false,notice:'',workflowPage:0,viewPage:0,workflowScope:'all',issuePage:0,reportTab:'executive',reportWindow:{from:'',to:''},reportClient:'all',stationPage:0,stationClient:'all',stationIdSearch:'',lists:{queue:defaultListFilters(),claimed:defaultListFilters()},queueBadge:null,detailReturn:'tickets'};
-const val=(x)=>h(x);const knownRoutes=new Set(['dashboard','tickets','create-ticket','reports','my-claimed','handover','station-history','notifications','admin','users','sessions','audit','report-bug','logo-files','disaster-recovery','it-issues']);
+const val=(x)=>h(x);const knownRoutes=new Set(['dashboard','tickets','create-ticket','reports','my-claimed','handover','station-history','notifications','admin','users','memberships','sessions','audit','logo-files','disaster-recovery']);
 const escAttr=val;const role=()=>state.active?.role;
 function say(message){state.notice=message;const alert=document.getElementById('feedback');if(alert){alert.textContent=message;alert.hidden=!message;}}
 function pendingTicketReconciliationPanel(){
@@ -134,14 +134,14 @@ const navigation=[
   ['create-ticket','Create Ticket','＋'],['tickets','Ticket Queue','▤'],
   ['my-claimed','My Claimed Tickets','◉'],
   ['handover','Shift Handover','⇄'],['station-history','Station Manager','▣']]},
- {label:'INSIGHTS',links:[['reports','Analytics & Audit','▥'],['notifications','Notifications','♧'],['report-bug','Report Issue','⚑']]},
+ {label:'INSIGHTS',links:[['reports','Analytics & Audit','▥'],['notifications','Notifications','♧']]},
  {label:'SYSTEM',links:[['admin','Administration','⚙'],['users','Users & Roles','♙'],
   ['sessions','Sessions','◷'],['audit','Audit Logs','☰'],
-  ['it-issues','IT Issue Queue','⚑'],['logo-files','Logo Files','▣'],
+  ['logo-files','Logo Files','▣'],
   ['disaster-recovery','Disaster Recovery','♙']]}
 ];
-function allowRoute(r){if(['admin','users','sessions','audit','logo-files','it-issues'].includes(r))return mayReadAdministration(state.active);if(r==='disaster-recovery')return mayReadAdministration(state.active)&&['asenagan@watchdogautomation.com.ph','lmsenagan@watchdogautomation.com.ph'].includes(String(state.user?.email||'').toLowerCase());if(r==='station-history')return STATION_ROLES01.includes(role());if(r==='create-ticket')return canCreate(state.active);if(r==='my-claimed')return canViewClaimed(state.active);if(r==='handover')return ['admin','global_l1_support','local_l2_support'].includes(role());if(r==='reports')return ['admin','fueltrans','watchdog_employee','global_l1_support','local_l2_support','call_center_specialist','viewer'].includes(role());return true;}
-function currentHash(){let raw;try{raw=decodeURIComponent(location.hash.replace(/^#\/?/,'').trim());}catch{return 'dashboard';}if(raw.startsWith('ticket/')||raw.startsWith('report-bug/'))return raw;return knownRoutes.has(raw)?raw:'dashboard';}
+function allowRoute(r){if(['admin','users','memberships','sessions','audit','logo-files'].includes(r))return mayReadAdministration(state.active);if(r==='disaster-recovery')return mayReadAdministration(state.active)&&['asenagan@watchdogautomation.com.ph','lmsenagan@watchdogautomation.com.ph'].includes(String(state.user?.email||'').toLowerCase());if(r==='station-history')return STATION_ROLES01.includes(role());if(r==='create-ticket')return canCreate(state.active);if(r==='my-claimed')return canViewClaimed(state.active);if(r==='handover')return ['admin','global_l1_support','local_l2_support'].includes(role());if(r==='reports')return ['admin','fueltrans','watchdog_employee','global_l1_support','local_l2_support','call_center_specialist','viewer'].includes(role());return true;}
+function currentHash(){let raw;try{raw=decodeURIComponent(location.hash.replace(/^#\/?/,'').trim());}catch{return 'dashboard';}if(raw.startsWith('ticket/'))return raw;return knownRoutes.has(raw)?raw:'dashboard';}
 function loginView(){root.innerHTML='<main class="auth"><div class="auth-card"><h1>APSYNTRA CRM session required</h1><p>Access FuelTrans through the authenticated APSYNTRA CRM host.</p></div></main>';}
 
 async function bootstrap(){++viewRevision;root.innerHTML=renderBoardLoading();try{const user=await verifiedUser();if(!user){loginView();return;}state.user=user;const q=new URLSearchParams({select:'workspace_id,user_id,role,client_code,enabled,status,display_name,email',workspace_id:`eq.${host.workspaceId}`,user_id:`eq.${user.id}`,enabled:'eq.true',status:'eq.active'});const memberships=(await select('fueltrans_memberships',q.toString())).filter(x=>permitted(x)&&x.user_id===user.id&&x.workspace_id===host.workspaceId);if(!memberships.length){root.innerHTML=`<main class="auth"><div class="auth-card"><h1>Access restricted</h1><p>Account has no active FuelTrans membership.</p>${HOST_EMBEDDED?'':'<button id="logout">Sign out</button>'}</div></main>`;if(!HOST_EMBEDDED)document.getElementById('logout').onclick=logout;return;}const id=state.active?.workspace_id;state.memberships=memberships;state.active=memberships.find(m=>m.workspace_id===id)||memberships[0];state.route=currentHash();if(!allowRoute(state.route))state.route='dashboard';await go(state.route);}catch(error){root.innerHTML=`<main class="auth"><div class="auth-card"><h1>Could not open FuelTrans</h1><p id="feedback" role="alert">${h(error.message)}</p><div class="button-row"><button id="retry">Retry</button>${HOST_EMBEDDED?'':'<button id="logout" class="secondary">Sign out</button>'}</div></div></main>`;document.getElementById('retry').onclick=bootstrap;if(!HOST_EMBEDDED)document.getElementById('logout').onclick=logout;}}
@@ -151,7 +151,7 @@ function layout(content){
  const memberName=state.active?.display_name||state.user?.email||'Support engineer';
  const initials=memberName.trim().split(/\s+/).slice(0,2).map(part=>part[0]||'').join('').toUpperCase();
  const nav=navigation.map(group=>`<div class="ft-nav-group"><span class="ft-nav-label">${h(group.label)}</span>${group.links.filter(x=>allowRoute(x[0])).map(([r,label,icon])=>{
-  const active=state.route===r||(state.route.startsWith('ticket/')&&r===(allowRoute(state.detailReturn)?state.detailReturn:'tickets'))||(r==='report-bug'&&state.route.startsWith('report-bug/'));
+  const active=state.route===r||(state.route.startsWith('ticket/')&&r===(allowRoute(state.detailReturn)?state.detailReturn:'tickets'));
   const badge=r==='tickets'?queueBadgeMarkup():'';
   return `<a href="${host.base}/${r}" class="${active?'active':''}" ${active?'aria-current="page"':''}><span class="ft-nav-icon" aria-hidden="true">${h(icon)}</span><span class="ft-nav-text">${h(label)}</span>${badge}</a>`;
  }).join('')}</div>`).join('');
@@ -162,14 +162,14 @@ function layout(content){
   <aside class="ft-sidebar" aria-label="FuelTrans application sidebar">
    <div class="ft-brand"><img class="ft-brand-logo" src="${FT_LOGO01}" alt="" width="34" height="34" decoding="async"><span><strong>Fueltrans Support</strong><small>OPERATIONS PORTAL</small></span></div>
    <nav class="ft-navigation" aria-label="FuelTrans views">${nav}</nav>
-   <div class="ft-sidebar-footer"><span class="ft-avatar" aria-hidden="true">${h(initials)}</span><span><strong>${h(memberName)}</strong><small>${h(role().replaceAll('_',' '))}</small></span></div>
+   <div class="ft-sidebar-footer">${ownAvatar01(initials,'ft-avatar')}<span><strong>${h(memberName)}</strong><small>${h(role().replaceAll('_',' '))}</small></span></div>
   </aside>
   <div class="ft-main">
    <header class="ft-toolbar">
     <div class="ft-toolbar-identity"><img class="ft-toolbar-logo" src="${WASS_LOGO01}" alt="Watchdog Automation" width="30" height="30" decoding="async"><span><small>Watchdog Automation</small><strong class="ft-toolbar-title">${h(pageLabel01(state.route))}</strong></span></div>
     <div class="ft-toolbar-actions"><span class="ft-shift-indicator"><span class="ft-live-dot" aria-hidden="true"></span>${h(activeShift())}</span>
      <label class="refresh-setting25">Auto refresh<select id="auto-refresh25" aria-label="Automatic data refresh interval">${REFRESH_OPTIONS25.map(ms=>`<option value="${ms}" ${refreshMs25===ms?'selected':''}>${refreshLabel25(ms)}</option>`).join('')}</select></label>
-     <span class="ft-toolbar-avatar" aria-label="${h(memberName)}">${h(initials)}</span>
+     <span class="ft-toolbar-avatar" role="img" aria-label="${h(memberName)}">${ownAvatar01(initials,'')}</span>
     </div>
    </header>
    <main id="main-content" class="content" tabindex="-1">${content}<p id="feedback" role="status" aria-live="polite" ${state.notice?'':'hidden'}>${h(state.notice)}</p></main>
@@ -177,6 +177,9 @@ function layout(content){
  </section>`;
  document.getElementById('auto-refresh25').onchange=e=>{refreshMs25=normalizeRefresh25(e.target.value);try{localStorage.setItem('fueltrans-auto-refresh-ms-v1',String(refreshMs25));}catch{}scheduleAutoRefresh25();};
  const button=document.getElementById('refresh');if(button)button.onclick=()=>go(state.route);
+ hydrateAvatars01();
+ if(!ownRosterLoaded01&&state.active?.workspace_id){ownRosterLoaded01=true;const ws=state.active.workspace_id;
+  readRoster01(ws).then(()=>{if(!disposed&&state.active?.workspace_id===ws&&ownMember01?.avatarPath&&!document.querySelector('.ft-sidebar-footer img[data-avatar-current]'))refreshOwnAvatar01();}).catch(()=>{});}
 }
 // CP-FT-NAV-01: navigation keeps the portal shell (sidebar, header) on screen.
 // The destination is highlighted at once; a previously seen page is shown
@@ -191,7 +194,6 @@ const WASS_LOGO01=new URL('./assets/brand/watchdog-automation-logo.webp',import.
 const STATION_ROLES01=['admin','fueltrans','watchdog_employee','global_l1_support','local_l2_support','call_center_specialist'];
 function pageLabel01(route){
  if(String(route).startsWith('ticket/'))return 'Ticket Details';
- if(String(route).startsWith('report-bug/'))return 'Report Issue';
  for(const group of navigation)for(const [r,label] of group.links)if(r===route)return label;
  return 'FuelTrans Support Portal';
 }
@@ -402,7 +404,7 @@ function skeleton(){
  main.innerHTML='<div class="ft-inline-loading01" role="status"><span class="ft-inline-loading01-bar" aria-hidden="true"></span><span class="ft-sr-only01">Loading…</span></div>'+
   (cached?'<div class="ft-stale-view01" inert>'+cached+'</div>':'');
 }
-async function go(route,{preserveNotice=false}={}){if(disposed||!state.active)return;if(autoRefreshHandle25!==null)clearTimeout(autoRefreshHandle25);autoRefreshHandle25=null;visibleTimerTickets.clear();if(route!=='reports')aaData01=null;const previousRoute=state.route;const revision=++viewRevision;if(!preserveNotice)state.notice='';if(route.startsWith('ticket/')&&previousRoute&&!previousRoute.startsWith('ticket/')&&knownRoutes.has(previousRoute))state.detailReturn=previousRoute;state.route=route;if(!allowRoute(route)){state.route='dashboard';route='dashboard';}const retainCurrentView=previousRoute===route&&root.childElementCount>0;const showLoading=()=>{if(!retainCurrentView)skeleton();};try{if(route==='dashboard'){showLoading();await dashboard(revision);}else if(route==='tickets'){showLoading();await ticketList('queue',revision);}else if(route==='my-claimed'){showLoading();await ticketList('claimed',revision);}else if(route.startsWith('ticket/')){showLoading();await details(route.slice(7),revision);}else if(route==='create-ticket')createForm();else if(route==='station-history'){if(previousRoute!==route)resetStationUi01();showLoading();await stationManager01(revision);}else if(route==='report-bug'){showLoading();await bugReports(revision);}else if(route.startsWith('report-bug/')){showLoading();await bugReportDetail(route.slice('report-bug/'.length),revision);}else if(route==='it-issues'){showLoading();await sharedIssueQueue(revision);}else if(route==='logo-files')logoFiles();else if(route==='disaster-recovery')disasterRecovery();else if(route==='reports'){showLoading();await reports(revision);}else if(route==='handover'){showLoading();await workflow(route,revision);}else if(['admin','users','sessions','audit','notifications'].includes(route)){showLoading();await auxiliary(route,revision);}else{state.route='dashboard';await dashboard(revision);}}catch(e){if(revision!==viewRevision)return;layout(`<section class="error-panel"><h2>Unable to load this view</h2><p role="alert">${h(e.message)}</p><button id="try-again">Retry</button></section>`);document.getElementById('try-again').onclick=()=>go(route);}finally{if(revision===viewRevision){scheduleAutoRefresh25();void refreshQueueBadge();}}}
+async function go(route,{preserveNotice=false}={}){if(disposed||!state.active)return;if(autoRefreshHandle25!==null)clearTimeout(autoRefreshHandle25);autoRefreshHandle25=null;visibleTimerTickets.clear();if(route!=='reports')aaData01=null;const previousRoute=state.route;const revision=++viewRevision;if(!preserveNotice)state.notice='';if(route.startsWith('ticket/')&&previousRoute&&!previousRoute.startsWith('ticket/')&&knownRoutes.has(previousRoute))state.detailReturn=previousRoute;state.route=route;if(!allowRoute(route)){state.route='dashboard';route='dashboard';}const retainCurrentView=previousRoute===route&&root.childElementCount>0;const showLoading=()=>{if(!retainCurrentView)skeleton();};try{if(route==='dashboard'){showLoading();await dashboard(revision);}else if(route==='tickets'){showLoading();await ticketList('queue',revision);}else if(route==='my-claimed'){showLoading();await ticketList('claimed',revision);}else if(route.startsWith('ticket/')){showLoading();await details(route.slice(7),revision);}else if(route==='create-ticket')createForm();else if(route==='station-history'){if(previousRoute!==route)resetStationUi01();showLoading();await stationManager01(revision);}else if(route==='logo-files')logoFiles();else if(route==='disaster-recovery')disasterRecovery();else if(route==='reports'){showLoading();await reports(revision);}else if(route==='handover'){showLoading();await shiftHandover01(route,revision);}else if(route==='users'){showLoading();await roleConfiguration01(revision);}else if(['admin','memberships','sessions','audit','notifications'].includes(route)){showLoading();await auxiliary(route,revision);}else{state.route='dashboard';await dashboard(revision);}}catch(e){if(revision!==viewRevision)return;layout(`<section class="error-panel"><h2>Unable to load this view</h2><p role="alert">${h(e.message)}</p><button id="try-again">Retry</button></section>`);document.getElementById('try-again').onclick=()=>go(route);}finally{if(revision===viewRevision){scheduleAutoRefresh25();void refreshQueueBadge();}}}
 const ICONS={
  search:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
  clock:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
@@ -778,15 +780,75 @@ function createForm(){
  }catch(err){say(err.message);}finally{state.busy=false;if(btn.isConnected)syncSubmission();}};
 }
 
-async function workflow(r,revision){
+// CP-FT-ROLES-01: Shift Handover roster and System Admin role configuration.
+// Both read the Supabase roster (fueltrans_role_roster_v1); CRM profile pictures
+// are hydrated by the host after each render.
+let handoverTick01=null,ownMember01=null,ownRosterLoaded01=false;
+// The signed-in member's CRM profile picture in the sidebar and toolbar (initials until loaded).
+function ownAvatar01(initials,cls){
+ const m=ownMember01;
+ if(!m?.avatarPath)return cls?`<span class="${cls}" aria-hidden="true">${h(initials)}</span>`:h(initials);
+ return `<span class="${cls||'ft-toolbar-photo'} ft-own-avatar">${avatar01({...m,name:m.name},'sm')}</span>`;
+}
+function refreshOwnAvatar01(){
+ for(const slot of document.querySelectorAll('.ft-sidebar-footer .ft-avatar, .ft-toolbar-avatar')){
+  const isFooter=slot.classList.contains('ft-avatar');
+  const initials=slot.textContent.trim();
+  if(isFooter)slot.outerHTML=ownAvatar01(initials,'ft-avatar');else slot.innerHTML=ownAvatar01(initials,'');
+ }
+ hydrateAvatars01();
+}
+const roleUi01={filter:'all',search:''};
+async function readRoster01(ws){const roster=normalizeRoster01(await callRoleRpc('fueltrans_role_roster_v1',{p_workspace_id:ws}),ws);const own=roster.members.find(m=>m.userId===state.user?.id);if(own)ownMember01=own;return roster;}
+function hydrateAvatars01(){try{const job=host.hydrateAvatars?.(root);if(job?.catch)job.catch(()=>{});}catch{/* initials stay */}}
+async function shiftHandover01(r,revision){
  const ws=state.active.workspace_id;
  const q=buildWorkflowQuery({workspaceId:ws,route:r,page:state.workflowPage,limit:25});
- const {rows,totalRange}=await listTickets(q);if(revision!==viewRevision)return;
- const total=parseTotal(totalRange,rows.length),visible=pageTicketSummary(rows);
- layout(`${pageHeader('Shift Handover','Tickets flagged for the incoming shift team.')}<div class="ft-workflow-banner"><span class="ft-live-dot" aria-hidden="true"></span><strong>${h(activeShift())}</strong><span>Tickets flagged for incoming shift attention.</span></div><div class="ft-list-page ft-workflow-panel"><p class="muted">${total} flagged ticket${total===1?'':'s'} · Page ${state.workflowPage+1} · ${visible.unassigned} unassigned on this page. Age and response durations are live, read-only projections.</p>${ticketCardList(rows,state.workflowPage*25,'No tickets are flagged for handover.')}<div class="pager"><button id="workflow-prev" class="secondary" ${state.workflowPage===0?'disabled':''}>← Previous</button><span>${total?state.workflowPage*25+1:0}–${Math.min((state.workflowPage+1)*25,total)} / ${total}</span><button id="workflow-next" class="secondary" ${(state.workflowPage+1)*25>=total?'disabled':''}>Next →</button></div></div>`);
+ const [{rows,totalRange},roster]=await Promise.all([listTickets(q),readRoster01(ws).catch(()=>({canManage:false,members:[]}))]);
+ if(revision!==viewRevision)return;
+ const total=parseTotal(totalRange,rows.length);
+ const pager=total>25?`<div class="pager"><button id="workflow-prev" class="secondary" ${state.workflowPage===0?'disabled':''}>← Previous</button><span>${state.workflowPage*25+1}–${Math.min((state.workflowPage+1)*25,total)} / ${total}</span><button id="workflow-next" class="secondary" ${(state.workflowPage+1)*25>=total?'disabled':''}>Next →</button></div>`:'';
+ layout(renderShiftHandover01({roster,shift:shiftState01(),flaggedCount:total,flaggedHtml:`<div class="ft-list-page ft-workflow-panel">${ticketCardList(rows,state.workflowPage*25,'No tickets are flagged for handover.')}${pager}</div>`,queueHref:`${host.base}/tickets`}));
  bindTicketCards();
- document.getElementById('workflow-prev').onclick=()=>{state.workflowPage=Math.max(0,state.workflowPage-1);go(r);};
- document.getElementById('workflow-next').onclick=()=>{state.workflowPage++;go(r);};
+ const prev=document.getElementById('workflow-prev'),next=document.getElementById('workflow-next');
+ if(prev)prev.onclick=()=>{state.workflowPage=Math.max(0,state.workflowPage-1);go(r);};
+ if(next)next.onclick=()=>{state.workflowPage++;go(r);};
+ clearInterval(handoverTick01);
+ handoverTick01=setInterval(()=>{
+  const el=document.querySelector('[data-handover-countdown]');
+  if(disposed||!el){clearInterval(handoverTick01);handoverTick01=null;return;}
+  el.textContent=shiftState01().countdown;
+ },1000);
+}
+async function roleConfiguration01(revision){
+ if(!mayReadAdministration(state.active))throw Error('Administrator access required.');
+ const ws=state.active.workspace_id;
+ const roster=await readRoster01(ws);if(revision!==viewRevision)return;
+ const draw=()=>{
+  layout(`${pageHeader('Users & Roles','Assign FuelTrans Support roles to APSYNTRA CRM workspace members.')}${renderRoleConfiguration01(roster,state.user.id,roleUi01)}<p class="muted"><a href="${host.base}/memberships">Client &amp; membership status →</a></p>`);
+  for(const b of document.querySelectorAll('[data-role-filter]'))b.onclick=()=>{roleUi01.filter=b.dataset.roleFilter;draw();};
+  const search=document.getElementById('ft-role-search');
+  if(search)search.oninput=()=>{roleUi01.search=search.value;const at=search.selectionStart;draw();const again=document.getElementById('ft-role-search');again?.focus();try{again?.setSelectionRange(at,at);}catch{}};
+  for(const form of document.querySelectorAll('.ft-role-form')){
+   const member=roster.members.find(m=>m.userId===form.dataset.roleUser);if(!member)continue;
+   const submit=form.querySelector('button');
+   form.elements.role.onchange=()=>{submit.disabled=form.elements.role.value===(member.enabled?member.role:'');};
+   form.onsubmit=async e=>{
+    e.preventDefault();if(state.busy||!member)return;
+    const next=form.elements.role.value||null;
+    if(!confirm(next?`Set ${member.name} as ${roleLabel01(next)}?`:`Remove FuelTrans access for ${member.name}?`))return;
+    state.busy=true;submit.disabled=true;
+    try{
+     if(state.active?.workspace_id!==ws)throw Error('Workspace changed.');
+     await callRoleRpc('fueltrans_role_assign_v1',{p_workspace_id:ws,p_target_user_id:member.userId,p_role:next,p_expected_updated_at:member.updatedAt});
+     state.busy=false;await go('users',{preserveNotice:true});
+     say(next?`${member.name} is now ${roleLabel01(next)}.`:`FuelTrans access removed for ${member.name}.`);
+    }catch(err){say(err.message);if(submit.isConnected)submit.disabled=false;}
+    finally{state.busy=false;}
+   };
+  }
+ };
+ draw();
 }
 
 function delegationPanel(t){
@@ -1002,26 +1064,26 @@ async function auxiliary(route,revision){
   loadDeleted().catch(e=>{if(list.isConnected)list.textContent=e.message;});
   return;
  }
- const mapping={users:['fueltrans_memberships','workspace_id,user_id,display_name,email,role,client_code,status,enabled,updated_at','Users & Roles'],sessions:['fueltrans_sessions','session_id,user_id,created_at,last_activity,terminated_at','Sessions'],audit:['fueltrans_audit_events','id,actor_user_id,event_type,action,occurred_at','Audit Logs'],notifications:['fueltrans_notifications','id,recipient_user_id,recipient_scope,ticket_id,message,created_at,read_at','Notifications']};
+ const mapping={memberships:['fueltrans_memberships','workspace_id,user_id,display_name,email,role,client_code,status,enabled,updated_at','Client & Membership Status'],sessions:['fueltrans_sessions','session_id,user_id,created_at,last_activity,terminated_at','Sessions'],audit:['fueltrans_audit_events','id,actor_user_id,event_type,action,occurred_at','Audit Logs'],notifications:['fueltrans_notifications','id,recipient_user_id,recipient_scope,ticket_id,message,created_at,read_at','Notifications']};
  const [table,fields,title]=mapping[route];let extra={};
  if(route==='sessions')extra.order='last_activity.desc';
  if(route==='audit')extra.order='occurred_at.desc';
  if(route==='notifications')extra.order='created_at.desc';
- if(route==='users')extra.order='updated_at.desc';
+ if(route==='memberships')extra.order='updated_at.desc';
  const rows=await readCollection(table,ws,{selectFields:fields,page:pg,limit,extra});if(revision!==viewRevision)return;
- const registeredNames=route==='users'&&host.readRegisteredNames?await host.readRegisteredNames():new Map();if(revision!==viewRevision||disposed)return;
+ const registeredNames=route==='memberships'&&host.readRegisteredNames?await host.readRegisteredNames():new Map();if(revision!==viewRevision||disposed)return;
  const memberName=x=>registeredRoleName(registeredNames.get(x.user_id)||x.display_name);
  const rendered=rows.map(x=>{
-  if(route==='users')return `<tr><td>${h(memberName(x))}${x.user_id===state.user.id?' (you)':''}</td><td>${h(x.email||'—')}</td><td colspan="3">${x.user_id===state.user.id?`<span class="muted">${h(x.role)} · Your own membership cannot be edited here.</span>`:`<form class="member-edit" data-user-id="${h(x.user_id)}"><label>Role<select name="role">${FUELTRANS_ROLES.map(r=>`<option value="${h(r)}" ${r===x.role?'selected':''}>${h(r)}</option>`).join('')}</select></label><label>Client<select name="client_code"><option value="">None</option>${CLIENTS.map(c=>`<option value="${h(c)}" ${c===x.client_code?'selected':''}>${h(c)}</option>`).join('')}</select></label><label data-domain-access-status>Status<select name="status">${MEMBER_STATUSES.map(v=>`<option value="${v}" ${v===x.status?'selected':''}>${v}</option>`).join('')}</select></label><label class="member-enabled" data-domain-access-enabled><input type="checkbox" name="enabled" ${x.enabled?'checked':''}> Enabled</label><span class="muted" data-central-access-note style="display:none">${x.enabled&&x.status==='active'?'Access granted':'No access'} · Managed in Native Application Access</span><button type="submit">Save</button></form>`}</td></tr>`;
+  if(route==='memberships')return `<tr><td>${h(memberName(x))}${x.user_id===state.user.id?' (you)':''}</td><td>${h(x.email||'—')}</td><td colspan="3">${x.user_id===state.user.id?`<span class="muted">${h(x.role)} · Your own membership cannot be edited here.</span>`:`<form class="member-edit" data-user-id="${h(x.user_id)}"><label>Role<select name="role">${FUELTRANS_ROLES.map(r=>`<option value="${h(r)}" ${r===x.role?'selected':''}>${h(r)}</option>`).join('')}</select></label><label>Client<select name="client_code"><option value="">None</option>${CLIENTS.map(c=>`<option value="${h(c)}" ${c===x.client_code?'selected':''}>${h(c)}</option>`).join('')}</select></label><label data-domain-access-status>Status<select name="status">${MEMBER_STATUSES.map(v=>`<option value="${v}" ${v===x.status?'selected':''}>${v}</option>`).join('')}</select></label><label class="member-enabled" data-domain-access-enabled><input type="checkbox" name="enabled" ${x.enabled?'checked':''}> Enabled</label><span class="muted" data-central-access-note style="display:none">${x.enabled&&x.status==='active'?'Access granted':'No access'} · Managed in Native Application Access</span><button type="submit">Save</button></form>`}</td></tr>`;
   if(route==='sessions')return `<tr><td>${h(x.user_id)}</td><td>${h(friendlyTime(x.created_at))}</td><td>${h(friendlyTime(x.last_activity))}</td><td>${h(x.terminated_at?'Terminated':'Recorded')}</td></tr>`;
   if(route==='audit')return `<tr><td>${h(x.actor_user_id||'—')}</td><td>${h(x.event_type||'—')}</td><td>${h(x.action||'—')}</td><td>${h(friendlyTime(x.occurred_at))}</td></tr>`;
   return `<tr><td>${h(x.message)}</td><td>${h(x.ticket_id||'—')}</td><td>${h(friendlyTime(x.created_at))}</td><td>${x.read_at?'Read':x.recipient_user_id===state.user.id?`<button type="button" class="secondary" data-notification="${h(x.id)}">Mark read</button>`:'Unread'}</td></tr>`;
  }).join('');
- const head={users:['Name','Email','FuelTrans Role','Client','Status'],sessions:['User ID','Created','Last Activity','State'],audit:['Actor','Type','Action','Time'],notifications:['Notification','Ticket','Created','Status']}[route];
- layout(`${pageHeader(title,'Server-scoped records; access is controlled by Supabase RLS.')}${route==='users'?clientInvitePanel01(rows,memberName):''}<div class="panel"><div class="table-wrap"><table><thead><tr>${head.map(x=>`<th>${h(x)}</th>`).join('')}</tr></thead><tbody>${rendered||`<tr><td colspan="${head.length}" class="empty">No accessible records.</td></tr>`}</tbody></table></div><div class="pager"><button class="secondary" id="aux-prev" ${pg===0?'disabled':''}>← Previous</button><span>Page ${pg+1}</span><button class="secondary" id="aux-next" ${rows.length<limit?'disabled':''}>Next →</button></div></div>`);
+ const head={memberships:['Name','Email','FuelTrans Role','Client','Status'],sessions:['User ID','Created','Last Activity','State'],audit:['Actor','Type','Action','Time'],notifications:['Notification','Ticket','Created','Status']}[route];
+ layout(`${pageHeader(title,'Server-scoped records; access is controlled by Supabase RLS.')}${route==='memberships'?clientInvitePanel01(rows,memberName):''}<div class="panel"><div class="table-wrap"><table><thead><tr>${head.map(x=>`<th>${h(x)}</th>`).join('')}</tr></thead><tbody>${rendered||`<tr><td colspan="${head.length}" class="empty">No accessible records.</td></tr>`}</tbody></table></div><div class="pager"><button class="secondary" id="aux-prev" ${pg===0?'disabled':''}>← Previous</button><span>Page ${pg+1}</span><button class="secondary" id="aux-next" ${rows.length<limit?'disabled':''}>Next →</button></div></div>`);
  document.getElementById('aux-prev').onclick=()=>{state.viewPage=Math.max(0,state.viewPage-1);go(route);};
  document.getElementById('aux-next').onclick=()=>{state.viewPage++;go(route);};
- if(route==='users')for(const form of document.querySelectorAll('.member-edit')){
+ if(route==='memberships')for(const form of document.querySelectorAll('.member-edit')){
   const target=rows.find(x=>x.user_id===form.dataset.userId);
   const readForm=()=>({role:form.elements.role.value,client_code:form.elements.client_code.value,
    status:form.elements.status.value,enabled:form.elements.enabled.checked});
@@ -1046,7 +1108,7 @@ async function auxiliary(route,revision){
    const changes=validateMembershipChange(freshAdmin,target,membershipFormAccess(target,readForm()),state.user.id);
    if(!confirm(`Update FuelTrans membership of ${memberName(target)+' ('+(target.email||'account email unavailable')+')'}?`))return;
    await updateFuelTransMembership({workspaceId:ws,userId:target.user_id,expectedUpdatedAt:target.updated_at,changes});
-   await go('users');say('Membership change saved.');
+   await go('memberships');say('Membership change saved.');
   }catch(err){say(err.message);}finally{state.busy=false;if(submit.isConnected)submit.disabled=false;}
   };
  }
@@ -1190,52 +1252,6 @@ function bindAnalytics01(){
  };
 }
 
-// Private bug report drafts: persisted in existing per-user Supabase state, NOT delivered to IT.
-async function loadMyBugDrafts(){
- const row=await readBugDraftState(state.active.workspace_id,state.user.id);
- return normalizeBugState(row);
-}
-async function bugReports(revision){
- const data=await loadMyBugDrafts();if(revision!==viewRevision)return;
- const rows=data.items.slice().sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
- layout(`${pageHeader('Report Issue','Report technical problems with the FuelTrans application.')}<div class="panel ft-issue-panel"><p role="status" class="notice">Drafts are private to your signed-in account. Drafts alone are <strong>not delivered to IT</strong>. Select a draft and use Submit to shared IT queue after the secured backend migration has been deployed.</p><form id="bug-form" class="form-grid"><label>Title *<input name="title" minlength="5" maxlength="160" required></label><fieldset class="ft-severity-field full"><legend>Issue severity</legend><div class="ft-severity-options">${BUG_SEVERITIES.map(x=>`<label class="ft-severity-option ft-severity-${h(x)}"><input type="radio" name="severity" value="${h(x)}" ${x==='medium'?'checked':''}><span>${h(x[0].toUpperCase()+x.slice(1))}</span></label>`).join('')}</div></fieldset><label class="full">Description *<textarea name="description" minlength="10" maxlength="6000" rows="5" required></textarea></label><label class="full">Steps to reproduce<textarea name="steps" maxlength="4000" rows="4"></textarea></label><div class="full"><button id="bug-save" type="submit">Save private issue draft</button></div></form></div><section class="panel"><h2>My saved drafts (${rows.length})</h2><div class="table-wrap"><table><thead><tr><th>Title</th><th>Severity</th><th>State</th><th>Last updated</th></tr></thead><tbody>${rows.map(x=>`<tr><td><a class="ticket-link" href="${host.base}/report-bug/${encodeURIComponent(x.id)}">${h(x.title)}</a></td><td>${h(x.severity)}</td><td>${h(x.status)}</td><td>${h(friendlyTime(x.updatedAt))}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">No private bug drafts.</td></tr>'}</tbody></table></div></section>`);
- // Live submission list is distinct from private drafts. Absence of the additive schema is non-fatal here.
- const sharedSection=document.createElement('section');sharedSection.className='panel';sharedSection.id='my-shared-issues';
- sharedSection.innerHTML='<h2>My submitted IT issues</h2><p class="muted">Loading shared issue records…</p>';
- const privateTable=document.getElementById('bug-form').closest('.panel');privateTable?.parentElement?.append(sharedSection);
- void (async()=>{try{
-  const shared=await readSharedIssues(state.active.workspace_id,{ownerId:state.user.id});
-  if(revision!==viewRevision)return;
-  sharedSection.innerHTML=`<h2>My submitted IT issues (${shared.length})</h2><div class="table-wrap"><table><thead><tr><th>Title</th><th>Severity</th><th>IT status</th><th>Submitted</th></tr></thead><tbody>${shared.map(issue=>`<tr><td>${h(issue.title)}</td><td>${h(issue.severity)}</td><td>${h(issue.status)}</td><td>${h(friendlyTime(issue.created_at))}</td></tr>`).join('')||'<tr><td colspan="4">No shared issues submitted.</td></tr>'}</tbody></table></div>`;
- }catch(e){if(revision===viewRevision)sharedSection.innerHTML=`<h2>My submitted IT issues</h2><p class="muted">Shared issue storage unavailable. Private drafts still work. ${h(e.message)}</p>`;}})();
- document.getElementById('bug-form').onsubmit=async e=>{
-  e.preventDefault();if(state.busy)return;
-  state.busy=true;const button=document.getElementById('bug-save');button.disabled=true;
-  try{const ws=state.active.workspace_id,uid=state.user.id;const valid=validateBugDraft(Object.fromEntries(new FormData(e.currentTarget)));const latest=await loadMyBugDrafts();if(ws!==state.active?.workspace_id||uid!==state.user?.id)throw Error('Workspace or user changed; retry.');if(latest.items.length>=200)throw Error('Private draft storage limit reached.');const id=crypto.randomUUID();const now=new Date().toISOString();const bug=makeBugDraft(valid,state.user,now,id);await saveBugDraftState(ws,uid,latest.revision,[...latest.items,bug]);location.hash=`report-bug/${id}`;await go(`report-bug/${id}`);say('Private bug draft saved. Not delivered to IT.');}catch(e){say(e.message);}finally{state.busy=false;if(button.isConnected)button.disabled=false;}
- };
-}
-async function bugReportDetail(id,revision){
- if(!/^[a-f0-9-]{36}$/i.test(id))throw Error('Invalid bug report reference.');
- const data=await loadMyBugDrafts();if(revision!==viewRevision)return;
- const item=findBug(data.items,id);
- if(!item){layout(`<a href="${host.base}/report-bug">← Bug reports</a><section class="error-panel"><h2>Draft not found</h2><p>No accessible personal draft matches this ID.</p></section>`);return;}
- layout(`<a class="back-link" href="${host.base}/report-bug">← My bug drafts</a>${pageHeader(item.title,'Private issue draft')}<section class="panel"><p role="status" class="notice">This draft copy remains private until you explicitly submit it to IT. Submitted reports are listed on the Report Bug page.</p><div class="info-row"><span>Severity</span><strong>${h(item.severity)}</strong></div><div class="info-row"><span>Created</span><strong>${h(friendlyTime(item.createdAt))}</strong></div><div class="info-row"><span>Updated</span><strong>${h(friendlyTime(item.updatedAt))}</strong></div><h2>Description</h2><p class="description">${h(item.description)}</p><h2>Steps to reproduce</h2><p class="description">${h(item.steps||'Not provided')}</p><button id="bug-submit-it">Submit to shared IT queue</button> <button class="secondary" id="bug-delete">Delete my private draft</button></section>`);
- document.getElementById('bug-submit-it').onclick=async()=>{
-  const button=document.getElementById('bug-submit-it');button.disabled=true;
-  try{
-   const ws=state.active.workspace_id,uid=state.user.id;
-   const current=await loadMyBugDrafts();const draft=findBug(current.items,id);
-   if(!draft||draft.createdBy!==uid||state.active?.workspace_id!==ws)throw Error('Private draft or workspace changed.');
-   const submitted=await submitSharedIssue({workspaceId:ws,sourceDraftId:draft.id,title:draft.title,description:draft.description,steps:draft.steps||'',severity:draft.severity});
-   say(`Shared IT report submitted (${submitted.id}). Open Report Bug to review its status.`);
-  }catch(e){say(e.message);}finally{if(button.isConnected)button.disabled=!pendingUncertainTicket;}
- };
- document.getElementById('bug-delete').onclick=async()=>{
-  if(!confirm('Permanently delete this private draft?'))return;
-  const btn=document.getElementById('bug-delete');btn.disabled=true;
-  try{const ws=state.active.workspace_id,uid=state.user.id;const latest=await loadMyBugDrafts();if(ws!==state.active?.workspace_id||uid!==state.user?.id)throw Error('Workspace or user changed; retry.');if(!findBug(latest.items,id))throw Error('Draft not found or changed.');await saveBugDraftState(ws,uid,latest.revision,latest.items.filter(x=>x.id!==id));location.hash='report-bug';await go('report-bug');say('Private draft deleted.');}catch(e){say(e.message);if(btn.isConnected)btn.disabled=false;}
- };
-}
 function logoFiles(){
  if(!mayReadAdministration(state.active))throw Error('Administrator access required.');
  layout(`${pageHeader('Logo Files','Source v0.5.0 asset catalog (read-only).')}<section class="panel"><p class="muted">External source CDN assets. Availability depends on the original provider; there is no new logo storage or administration API.</p><div class="logo-grid">${LOGO_CATALOG.map(a=>`<article class="logo-card"><strong>${h(a.name)}</strong><span>${h(a.category)} · ${h(a.file)}</span><a href="${h(a.url)}" target="_blank" rel="noopener noreferrer">Open source asset ↗</a></article>`).join('')}</div></section>`);
@@ -1279,31 +1295,8 @@ async function loadTrustedHistory(ticket,revision,page=0){
   const retry=box.querySelector('#audit-retry');if(retry)retry.onclick=()=>loadTrustedHistory(ticket,revision,page);
  }finally{if(revision===viewRevision&&box.isConnected)box.removeAttribute('aria-busy');}
 }
-async function sharedIssueQueue(revision){
- if(!mayReadAdministration(state.active))throw Error('Only administrators can triage shared IT issues.');
- const ws=state.active.workspace_id;
- let issues;
- try { issues=await readSharedIssues(ws,{page:state.issuePage}); }
- catch(error){
-  if(!missingSharedIssueSchema(error))throw error;
-  if(revision!==viewRevision)return;
-  layout(`${pageHeader('IT Issue Queue','Backend schema configuration required.')}<section class="panel"><h2>Shared issue backend unavailable</h2><p role="alert">The FuelTrans shared IT issue table is missing from the Supabase Data API schema. Private drafts remain available. No submission or triage changes were made.</p><p class="muted">A database administrator must verify and install the checkpoint issue-queue migration, then reload the PostgREST schema. Refresh this view afterward.</p><button id="issue-retry" type="button">Retry IT Issue Queue</button></section>`);
-  document.getElementById('issue-retry').onclick=()=>go('it-issues');
-  return;
- }
- if(revision!==viewRevision)return;
- layout(`${pageHeader('IT Issue Queue','Shared submitted reports (administrator triage).')}<section class="panel"><p class="muted">Server-stored IT submissions, separate from private drafts. Page ${state.issuePage+1} (50 records per page). No attachments or messages have been migrated yet.</p><div class="table-wrap"><table><thead><tr><th>Title / Description</th><th>Severity</th><th>Submitted</th><th>Status</th><th>Triage</th></tr></thead><tbody>${issues.map(x=>`<tr><td><strong>${h(x.title)}</strong><small>${h(x.description.slice(0,240))}</small></td><td>${h(x.severity)}</td><td>${h(friendlyTime(x.created_at))}</td><td>${h(x.status)}</td><td><form class="issue-triage" data-issue="${h(x.id)}"><select name="status" aria-label="Change IT issue status">${BUG_STATUSES.map(s=>`<option ${s===x.status?'selected':''}>${h(s)}</option>`).join('')}</select><label class="triage-note-label">Internal triage note<textarea name="triage_note" maxlength="4000" rows="3">${h(x.triage_note||'')}</textarea></label><button type="submit">Save</button></form></td></tr>`).join('')||'<tr><td colspan="5">No submitted IT issues.</td></tr>'}</tbody></table></div><div class="pager"><button type="button" class="secondary" id="issues-prev" ${state.issuePage===0?'disabled':''}>← Previous</button><span>Page ${state.issuePage+1}</span><button type="button" class="secondary" id="issues-next" ${issues.length<50?'disabled':''}>Next →</button></div></section>`);
- document.getElementById('issues-prev').onclick=()=>{state.issuePage=Math.max(0,state.issuePage-1);go('it-issues');};
- document.getElementById('issues-next').onclick=()=>{state.issuePage++;go('it-issues');};
- for(const form of document.querySelectorAll('.issue-triage'))form.onsubmit=async e=>{
-  e.preventDefault();if(state.busy)return;const issue=issues.find(x=>x.id===form.dataset.issue);if(!issue)return;
-  state.busy=true;const button=form.querySelector('button');button.disabled=true;
-  try{if(state.active?.workspace_id!==ws)throw Error('Workspace changed.');const admin=await readFreshFuelTransMembership(ws,state.user.id);if(!mayReadAdministration(admin))throw Error('Administrator authorization is no longer active.');await triageSharedIssue({workspaceId:ws,id:issue.id,expectedUpdatedAt:issue.updated_at,status:form.elements.status.value,triageNote:String(form.elements.triage_note.value)});await go('it-issues');say('IT issue triage saved.');}
-  catch(error){say(error.message);}finally{state.busy=false;if(button.isConnected)button.disabled=false;}
- };
-}
 function routeChanged(){if(state.active){let route=currentHash();if(!allowRoute(route)){location.hash='dashboard';return;}const notice=postCreateNotice;postCreateNotice=null;if(notice&&route===`ticket/${notice.ticketId}`){state.notice=notice.message;go(route,{preserveNotice:true});}else go(route);}}
 bootstrap();
-return ()=>{disposed=true;viewCache01.clear();root.removeEventListener('apsyntra:refresh',refreshFromHost);dirtyControlTracker.dispose();++viewRevision;state.active=null;clearInterval(heartbeat);clearTimeout(autoRefreshHandle25);root.replaceChildren();};
+return ()=>{disposed=true;clearInterval(handoverTick01);viewCache01.clear();root.removeEventListener('apsyntra:refresh',refreshFromHost);dirtyControlTracker.dispose();++viewRevision;state.active=null;clearInterval(heartbeat);clearTimeout(autoRefreshHandle25);root.replaceChildren();};
 }
 

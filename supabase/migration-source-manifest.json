@@ -2898,6 +2898,13 @@
       "file": "20261207120000_cp_tt_late_policy_01.sql",
       "bytes": 11500,
       "sha256": "b80905f6856ad34e082cc55c9975001b3fb103918103231de3b768353fa69938"
+    },
+    {
+      "version": "20261207130000",
+      "name": "cp_ft_roles_01_role_configuration",
+      "file": "20261207130000_cp_ft_roles_01_role_configuration.sql",
+      "bytes": 14257,
+      "sha256": "226a6bed9f51186c94bfc0cd62b066a6f4d0d125116ce664b0e8c8ab89a3ac49"
     }
   ],
   "applied_only": [
