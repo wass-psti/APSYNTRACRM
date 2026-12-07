@@ -343,8 +343,6 @@ try {
       const referenceFallbackRendered = container.textContent.includes(
         "Native fallback markup",
       );
-      const referenceText = container.textContent.slice(0, 1800);
-      const referenceMarkup = container.innerHTML.slice(0, 3200);
       const referenceExport = container.querySelector(
         '[data-action="tt-overview-export"]',
       );
@@ -377,27 +375,11 @@ try {
         referenceReady,
         referenceMounted,
         referenceFallbackRendered,
-        referenceText,
-        referenceMarkup,
         layout,
         stylesheetLoaded: Boolean(stylesheet),
         disposed: container.childElementCount === 0,
       };
     });
-
-    console.log(
-      "CP_CRM_FE_MOD_01D_REFERENCE_DEBUG " +
-        JSON.stringify({
-          viewport: viewport.name,
-          referenceReady: result.referenceReady,
-          referenceMounted: result.referenceMounted,
-          referenceFallbackRendered: result.referenceFallbackRendered,
-          referenceText: result.referenceText,
-          referenceMarkup: result.referenceMarkup,
-          pageErrors,
-          consoleErrors,
-        }),
-    );
 
     assert.equal(
       result.firstReady,
