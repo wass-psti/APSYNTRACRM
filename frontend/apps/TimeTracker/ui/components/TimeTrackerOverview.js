@@ -1698,5 +1698,34 @@ export function TimeTrackerOverviewScreen({
       className: "tt-native",
       "aria-label": "TimeTracker attendance application",
     },
-
-[executed on device: Alexs-MacBook-Air.local (73a206ff-f2d3-43cc-81f6-bdab034a89b2)]
+    h(
+      "div",
+      {
+        className: "fm1-app tt-application",
+        "data-tt-view": "overview",
+        "data-tt-application-root": "",
+        "data-tt-page-titled": "",
+        ...(referenceShell ? { "data-tt-reference-shell": "" } : {}),
+      },
+      referenceShell ? null : h(TimeTrackerHeader, { access, busy }),
+      h(TimeTrackerNavigation, { busy, navigation }),
+      h(
+        "h2",
+        { className: "tt-page-title", "data-tt-page-title": "" },
+        "Overview",
+      ),
+      referenceShell ? null : h(TimeTrackerPageHeading, { busy }),
+      referenceShell ? null : h(TimeTrackerNotices, { busy, writeReady }),
+      referenceShell
+        ? h(ReferenceOverview, { snapshot, now, filters, onFiltersChange })
+        : h(TimeTrackerCommandOverview, {
+            overview: overview || {},
+            access,
+            now,
+            filters,
+            onFiltersChange,
+          }),
+      h(TimeTrackerFooter),
+    ),
+  );
+}
