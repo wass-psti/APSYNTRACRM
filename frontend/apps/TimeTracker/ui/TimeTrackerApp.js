@@ -4,32 +4,40 @@ import {
   useCrmRuntime,
 } from "../../../react/platform/crm-runtime.ts";
 import "./styles.css";
+import { TimeTrackerOverviewScreen } from "./components/TimeTrackerOverview.js";
 
 /**
- * React owns the TimeTracker application surface while the established CRM
- * controller continues to provide its existing, escaped native view markup.
- *
- * This is an intentional migration seam: existing delegated CRM events,
- * attendance forms, and native workflows remain authoritative until each
- * screen is migrated into focused React components.
+ * React owns the migrated Overview screen. Other TimeTracker screens continue
+ * through the existing native-renderer fallback until their own migration.
+ * The existing CRM controller remains responsible for delegated workflows.
  */
-function TimeTrackerSurface({ html, onReady }) {
+function TimeTrackerSurface({ html, screen = null, onReady }) {
   useCrmRuntime();
 
   useLayoutEffect(() => {
     onReady?.();
   }, [onReady]);
 
-  return h("div", {
-    className: "tt-react-host",
-    "data-tt-react-root": "",
-    dangerouslySetInnerHTML: { __html: html },
-  });
+  const content =
+    screen?.type === "overview"
+      ? h(TimeTrackerOverviewScreen, screen)
+      : h("div", {
+          dangerouslySetInnerHTML: { __html: html },
+        });
+
+  return h(
+    "div",
+    {
+      className: "tt-react-host",
+      "data-tt-react-root": "",
+    },
+    content,
+  );
 }
 
-export function TimeTrackerApp({ runtime, html = "", onReady }) {
+export function TimeTrackerApp({ runtime, html = "", screen = null, onReady }) {
   return h(CrmRuntimeProvider, {
     runtime,
-    children: h(TimeTrackerSurface, { html, onReady }),
+    children: h(TimeTrackerSurface, { html, screen, onReady }),
   });
 }
