@@ -73,10 +73,6 @@ function arrivalPosition(value) {
   return ((arrivalMinutes(value) - 300) / 420) * 100;
 }
 
-function matchesOverviewFilters(row, filters = {}) {
-  return filterTimeTrackerOverviewRows([row], filters).length > 0;
-}
-
 function memberAvatarElements(name, ownerId) {
   const initials = memberInitials(name);
   const userId = memberAvatarUserId(ownerId);
