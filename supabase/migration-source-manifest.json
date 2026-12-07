@@ -2919,6 +2919,13 @@
       "file": "20261207150000_cp_chatroom_01c_management.sql",
       "bytes": 21242,
       "sha256": "44ce4474d2f3a0eb58e28fabd60ef1a1cd50dc8fe04584cd5aff31b69be25c9f"
+    },
+    {
+      "version": "20261207160000",
+      "name": "cp_chatroom_01d_batch_participants",
+      "file": "20261207160000_cp_chatroom_01d_batch_participants.sql",
+      "bytes": 4685,
+      "sha256": "9546113757c81b37604901769ebf74d0700c3a708bca9c92430be73f4c0ff55c"
     }
   ],
   "applied_only": [
