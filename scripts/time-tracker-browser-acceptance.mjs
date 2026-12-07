@@ -290,7 +290,8 @@ try {
   assert.equal(desktopLayout.roleInitials, "E");
   assert.equal(desktopLayout.refreshText, "");
   assert.equal(desktopLayout.shortcutColor, "rgb(238, 235, 252)");
-  assert.equal(desktopLayout.activeUnderline, "rgb(83, 74, 183)");
+  // Persistent content tabs use the reference shell accent (#4f3fb8).
+  assert.equal(desktopLayout.activeUnderline, "rgb(79, 63, 184)");
   assert.equal(desktopLayout.headerBackground, "rgb(255, 255, 255)");
   assert.equal(desktopLayout.navOverflow, "auto");
   assert.equal(desktopLayout.clockLayout, "column");
@@ -1665,7 +1666,7 @@ try {
     });
     syncTimeTrackerSidebar(shell, { enabled: true, expanded: true });
     const faces = await document.fonts.load("600 38px Montserrat");
-    const nav = shell.querySelector(".aps-sidebar .tt-navigation-scroll");
+    const nav = shell.querySelector(".main-content .tt-navigation-scroll");
     const tabs = [...nav.querySelectorAll(".tt-nav-tab")];
     const greeting = shell.querySelector(".tt-reference-welcome");
     const card = shell.querySelector(".tt-clock-compact");
@@ -1673,6 +1674,8 @@ try {
     const bounds = (node) => node.getBoundingClientRect();
     const center = (node) => bounds(node).left + bounds(node).width / 2;
     const positions = tabs.map((tab) => bounds(tab).top);
+    const contentCenter = center(shell.querySelector(".main-content"));
+    const navCenter = center(nav.parentElement);
     return {
       header: Boolean(shell.querySelector(".tt-app-header")),
       greeting: greeting.textContent,
@@ -1681,7 +1684,9 @@ try {
       textAlign: getComputedStyle(greeting).textAlign,
       navDisplay: getComputedStyle(nav).display,
       overflow: nav.scrollWidth - nav.clientWidth,
-      vertical: positions.every((top, i) => i === 0 || top > positions[i - 1]),
+      oneRow: positions.every((top) => Math.abs(top - positions[0]) < 1),
+      inSidebar: Boolean(shell.querySelector(".aps-sidebar .tt-navigation")),
+      navCenterOffset: Math.abs(navCenter - contentCenter),
       cardWidth: bounds(card).width,
       centerOffset: Math.abs(center(card) - center(main)),
       employeeTab: tabs.some((tab) => tab.dataset.target === "employees"),
@@ -1692,9 +1697,18 @@ try {
   assert.match(referenceLayout.font, /^Montserrat/);
   assert.equal(referenceLayout.loadedFont, true);
   assert.equal(referenceLayout.textAlign, "center");
-  assert.equal(referenceLayout.navDisplay, "grid");
+  assert.equal(referenceLayout.navDisplay, "flex");
   assert.ok(referenceLayout.overflow <= 1);
-  assert.equal(referenceLayout.vertical, true);
+  assert.equal(referenceLayout.oneRow, true);
+  assert.equal(
+    referenceLayout.inSidebar,
+    false,
+    "TimeTracker tabs must stay in the content area",
+  );
+  assert.ok(
+    referenceLayout.navCenterOffset <= 2,
+    "TimeTracker tabs must be centered",
+  );
   assert.ok(Math.abs(referenceLayout.cardWidth - 462) <= 1);
   assert.ok(referenceLayout.centerOffset <= 2);
   assert.equal(referenceLayout.employeeTab, false);
@@ -1705,7 +1719,7 @@ try {
     const shell = document.querySelector("#app .shell");
     const sidebar = shell.querySelector(".aps-sidebar");
     const parent = sidebar.querySelector('a[href="#/time-tracker"]');
-    const nav = sidebar.querySelector(".tt-navigation");
+    const nav = shell.querySelector(".main-content .tt-navigation");
     const measure = () => ({
       width: sidebar.getBoundingClientRect().width,
       background: getComputedStyle(sidebar).backgroundColor,
@@ -1714,30 +1728,21 @@ try {
       grid: getComputedStyle(shell).gridTemplateColumns,
     });
     const open = measure();
-    syncTimeTrackerSidebar(shell, {
-      enabled: true,
-      expanded: true,
-      submenuOpen: false,
-    });
-    const closed = measure();
-    const hidden = getComputedStyle(nav).display === "none";
-    const expanded = parent.getAttribute("aria-expanded");
-    syncTimeTrackerSidebar(shell, {
-      enabled: true,
-      expanded: true,
-      submenuOpen: true,
-    });
-    const reopened = getComputedStyle(nav).display !== "none";
+    syncTimeTrackerSidebar(shell, { enabled: true, expanded: true });
+    const repeated = measure();
+    const visible = getComputedStyle(nav).display !== "none";
+    const disclosure = parent.hasAttribute("data-action");
     syncTimeTrackerSidebar(shell, { enabled: false, expanded: true });
     const outside = measure();
     syncTimeTrackerSidebar(shell, { enabled: true, expanded: true });
-    return { open, closed, outside, hidden, expanded, reopened };
+    const inContent = shell.querySelector(".main-content").contains(nav);
+    return { open, repeated, outside, visible, disclosure, inContent };
   });
-  assert.deepEqual(sidebarStates.open, sidebarStates.closed);
+  assert.deepEqual(sidebarStates.open, sidebarStates.repeated);
   assert.deepEqual(sidebarStates.open, sidebarStates.outside);
-  assert.equal(sidebarStates.hidden, true);
-  assert.equal(sidebarStates.expanded, "false");
-  assert.equal(sidebarStates.reopened, true);
+  assert.equal(sidebarStates.visible, true);
+  assert.equal(sidebarStates.disclosure, false);
+  assert.equal(sidebarStates.inContent, true);
 
   await page.evaluate(async () => {
     const { syncTimeTrackerSidebar } =

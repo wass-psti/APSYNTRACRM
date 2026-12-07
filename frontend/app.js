@@ -1212,7 +1212,7 @@ function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''
  syncFuelTrans({container:null});
  stopAuthVisuals();
  stopSidebarSelection();
- sidebarMobileOpen=false;sidebarManualCollapsed=false;timeTrackerSubmenuOpen=true;
+ sidebarMobileOpen=false;sidebarManualCollapsed=false;
  stopOverviewMotion();
  stopBoardCatalogMotion();
  stopFoundationMotion();
@@ -1246,7 +1246,6 @@ function sidebarNav(href,label,icon,active,{count=null,application=false}={}){
 // Session-local navigation presentation. No permissions or routes are changed.
 let sidebarManualCollapsed=false;
 let sidebarMobileOpen=false;
-let timeTrackerSubmenuOpen=true;
 function syncSidebarLayout(){
  const shellElement=root.querySelector(':scope > .shell');
  if(!shellElement)return;
@@ -1261,8 +1260,7 @@ function syncSidebarLayout(){
   toggle.setAttribute('title',expanded?'Collapse navigation':'Expand navigation');
  }
  syncTimeTrackerSidebar(shellElement,{enabled:state.ttStandalone===true&&state.ttAttendance?.status==='VERIFIED_READ',
-  expanded:!window.matchMedia('(max-width:820px)').matches&&!sidebarManualCollapsed,
-  submenuOpen:timeTrackerSubmenuOpen});
+  expanded:!window.matchMedia('(max-width:820px)').matches&&!sidebarManualCollapsed});
 }
 /** Canonical navigation selection shared by initial render and cached-shell updates. */
 function currentSidebarNavigation(){
@@ -1684,7 +1682,7 @@ function shell(body){
  if(!preserveDda)syncDda();
  if(!preserveToolTraceability)syncToolTraceability();
  if(!preserveEmployeeEvaluation)syncEmployeeEvaluation();
- if(shellIdentity!==identity){state.applicationRoleTabModule=null;state.applicationRoleTab='application';state.toolTraceabilityRoleAvailable=false;closeWorkspacePanels();timeTrackerSubmenuOpen=true;}
+ if(shellIdentity!==identity){state.applicationRoleTabModule=null;state.applicationRoleTab='application';state.toolTraceabilityRoleAvailable=false;closeWorkspacePanels();}
  if(reusable){
   updateExistingApplicationShell({
    existing,
@@ -9779,12 +9777,6 @@ async function action(name,button){
   }
   break;
  }
- case 'tt-sidebar-disclosure':{
-   if(!state.context||!auth.isSignedIn||state.ttStandalone!==true||state.ttAttendance?.status!=='VERIFIED_READ')return;
-   timeTrackerSubmenuOpen=!timeTrackerSubmenuOpen;
-   syncSidebarLayout();
-   break;
- }
  case 'sidebar-toggle':{
    if(!state.context||!auth.isSignedIn)return;
    const mobile=window.matchMedia('(max-width:810px)').matches;
@@ -15402,9 +15394,6 @@ document.addEventListener('keydown',event=>{
 window.addEventListener('scroll',()=>closeBoardColumnContext(),true);
 window.addEventListener('resize',()=>closeBoardColumnContext());
 root.addEventListener('keydown',event=>{
- if(event.key===' '&&event.target.closest?.('[data-action="tt-sidebar-disclosure"]')){
-  event.preventDefault();event.target.closest('[data-action="tt-sidebar-disclosure"]').click();return;
- }
  const overtimeDialog=root.querySelector('.tt-ot-modal');
  if(overtimeDialog){
   if(event.key==='Escape'){

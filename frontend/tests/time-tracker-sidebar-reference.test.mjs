@@ -16,6 +16,8 @@ function fixture(){
  let mounted=false;
  let crumb=null;
  const nav={
+  hidden:false,
+  removeAttribute(){},
   remove(){location='removed';},
   querySelector(selector){
    return selector==='[role="tablist"]'?tablist:
@@ -29,7 +31,7 @@ function fixture(){
   removeAttribute:k=>attrs.delete(k)
  };
  const header={after(node){assert.equal(node,nav);location='application';}};
- const application={querySelector(selector){
+ const application={prepend(node){assert.equal(node,nav);location='application';},querySelector(selector){
   return selector==='.tt-navigation'&&location==='application'?nav:
    selector==='.tt-app-header'?header:null;
  }};
@@ -55,25 +57,33 @@ function fixture(){
   classList:{toggle(key,value){assert.equal(key,'tt-sidebar-mounted');mounted=value;}}
  };
  return {shell,nav,selected,attrs,orientation,location:()=>location,mounted:()=>mounted,crumb:()=>crumb,
-  newBody(){location='application';}};
+  newBody(){location='application';},strandInSidebar(){location='sidebar';}};
 }
 
-test('desktop moves the existing tabs to the sidebar and restores them on collapse or narrow viewport',()=>{
+test('TimeTracker tabs stay in the application content on desktop, collapsed and narrow layouts',()=>{
  const f=fixture();
- assert.equal(syncTimeTrackerSidebar(f.shell,{enabled:true,expanded:true}),true);
- assert.equal(f.location(),'sidebar');
- assert.equal(f.attrs.get('aria-expanded'),'true');
- assert.equal(f.orientation.get('aria-orientation'),'vertical');
+ for(const expanded of [true,false,true]){
+  assert.equal(syncTimeTrackerSidebar(f.shell,{enabled:true,expanded}),expanded);
+  assert.equal(f.location(),'application');
+  assert.equal(f.nav.hidden,false);
+  assert.equal(f.orientation.has('aria-orientation'),false);
+  assert.equal(f.attrs.has('aria-expanded'),false);
+  assert.equal(f.attrs.has('data-action'),false);
+  assert.equal(f.mounted(),expanded);
+ }
  assert.equal(f.crumb().textContent,'› Clock');
- assert.equal(syncTimeTrackerSidebar(f.shell,{enabled:true,expanded:false}),false);
- assert.equal(f.location(),'application');
- assert.equal(f.orientation.has('aria-orientation'),false);
- assert.equal(f.attrs.has('aria-expanded'),false);
- assert.equal(f.mounted(),false);
- assert.equal(syncTimeTrackerSidebar(f.shell,{enabled:true,expanded:true}),true);
  f.selected.textContent='Log';
  syncTimeTrackerSidebar(f.shell,{enabled:true,expanded:true});
  assert.equal(f.crumb().textContent,'› Log');
+});
+
+test('tabs left in the sidebar by an earlier shell return to the content area',()=>{
+ const f=fixture();
+ f.strandInSidebar();
+ f.nav.hidden=true;
+ syncTimeTrackerSidebar(f.shell,{enabled:true,expanded:true});
+ assert.equal(f.location(),'application');
+ assert.equal(f.nav.hidden,false);
 });
 
 test('disabled placement never mounts the tabs or leaves a stale breadcrumb',()=>{
@@ -102,21 +112,4 @@ test('first-name greeting trims whitespace and handles missing names without exp
  const render=displayName=>renderTimeTrackerNative({result,referenceShell:true,displayName,now:new Date('2026-11-24T01:15:00Z')});
  assert.match(render('  Lucky   Ampalayohan  '),/Good morning,<\/span> Lucky!<\/h2>/);
  assert.match(render(''),/Good morning,<\/span> there!<\/h2>/);
-});
-
-test('TimeTracker disclosure hides only the submenu and preserves active view and shell',()=>{
- const f=fixture();
- syncTimeTrackerSidebar(f.shell,{enabled:true,expanded:true,submenuOpen:false});
- assert.equal(f.nav.hidden,true);
- assert.equal(f.attrs.get('aria-expanded'),'false');
- assert.equal(f.attrs.get('data-action'),'tt-sidebar-disclosure');
- assert.equal(f.mounted(),true);
- assert.equal(f.crumb().textContent,'› Clock');
- syncTimeTrackerSidebar(f.shell,{enabled:true,expanded:true,submenuOpen:true});
- assert.equal(f.nav.hidden,false);
- assert.equal(f.attrs.get('aria-expanded'),'true');
- syncTimeTrackerSidebar(f.shell,{enabled:true,expanded:false,submenuOpen:false});
- assert.equal(f.nav.hidden,false);
- assert.equal(f.attrs.has('data-action'),false);
- assert.equal(f.location(),'application');
 });

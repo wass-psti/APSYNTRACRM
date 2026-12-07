@@ -187,8 +187,9 @@ function navigation(view,busy,bootstrapEligible=false,gpsEligible=false,employee
    '>'+esc(label)+'</button>'
   ).join('')+'</div></nav>';
 }
-/** Reparent the existing authorized tabs; never synthesize a second set of actions.
- * Narrow screens and the collapsed icon rail retain the original in-content navigation.
+/** The authorized TimeTracker tabs stay permanently in the application content,
+ * centered above every TimeTracker page, so users can always switch views.
+ * They are never relocated into (or hidden behind) the sidebar.
  */
 // Load only the same-origin font when the standalone reference Clock is mounted.
 let referenceFont;
@@ -200,7 +201,7 @@ function loadTimeTrackerReferenceFont(documentRef){
  documentRef.fonts.add(referenceFont);
  referenceFont.load().catch(()=>{documentRef.fonts.delete(referenceFont);referenceFont=null;});
 }
-export function syncTimeTrackerSidebar(shell,{enabled=false,expanded=false,fresh=false,submenuOpen=true}={}){
+export function syncTimeTrackerSidebar(shell,{enabled=false,expanded=false,fresh=false}={}){
  const sidebar=shell.querySelector('.aps-sidebar');
  const application=shell.querySelector('.main-content .tt-application');
  if(enabled&&application?.hasAttribute?.('data-tt-reference-shell'))loadTimeTrackerReferenceFont(shell.ownerDocument);
@@ -208,26 +209,21 @@ export function syncTimeTrackerSidebar(shell,{enabled=false,expanded=false,fresh
  const previous=sidebar?.querySelector('.tt-navigation');
  if(fresh)previous?.remove();
  const nav=application?.querySelector('.tt-navigation')||(!fresh?previous:null);
+ // `mounted` now only selects the desktop reference-shell styling.
  const mounted=Boolean(enabled&&expanded&&parent&&application&&nav);
- if(mounted){
-  if(parent.nextElementSibling!==nav)parent.after(nav);
-  nav.hidden=!submenuOpen;
-  nav.setAttribute?.('id','tt-sidebar-submenu');
-  parent.setAttribute('aria-expanded',String(submenuOpen));
-  parent.setAttribute('aria-controls','tt-sidebar-submenu');
-  parent.setAttribute('role','button');
-  parent.setAttribute('data-action','tt-sidebar-disclosure');
-  nav.querySelector('[role="tablist"]')?.setAttribute('aria-orientation','vertical');
- }else{
-  for(const attr of ['aria-expanded','aria-controls','role','data-action'])parent?.removeAttribute(attr);
-  if(nav){nav.hidden=false;nav.removeAttribute?.('id');}
-  if(nav&&application&&sidebar?.contains(nav)){
-   const header=application.querySelector('.tt-app-header');
-   if(header)header.after(nav);
-   else application.prepend(nav);
-   nav.querySelector('[role="tablist"]')?.removeAttribute('aria-orientation');
-  }else if(!application)previous?.remove();
+ // Retire the former sidebar submenu disclosure on the TimeTracker link.
+ for(const attr of ['aria-expanded','aria-controls','role','data-action'])parent?.removeAttribute(attr);
+ if(nav){
+  nav.hidden=false;
+  nav.removeAttribute?.('id');
+  nav.querySelector('[role="tablist"]')?.removeAttribute('aria-orientation');
  }
+ if(nav&&application&&sidebar?.contains(nav)){
+  // Return tabs left in the sidebar by an earlier shell to the content area.
+  const header=application.querySelector('.tt-app-header');
+  if(header)header.after(nav);
+  else application.prepend(nav);
+ }else if(!application)previous?.remove();
  shell.classList.toggle('tt-sidebar-mounted',mounted);
  // Attendance Log controls belong to its content; keep the global topbar uniform.
  const breadcrumb=shell.querySelector('.breadcrumb');
