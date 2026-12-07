@@ -77,21 +77,22 @@ function memberAvatarElements(name, ownerId) {
   const initials = memberInitials(name);
   const userId = memberAvatarUserId(ownerId);
   const path = userId ? memberAvatarPath(userId) : null;
-  const imageProps = {
-    "data-avatar-current": "",
-    alt: "",
-    hidden: true,
-  };
+  const elements = [
+    h("span", { key: "initials", "data-avatar-initials": "", "aria-hidden": "true" }, initials),
+  ];
 
   if (path && userId) {
-    imageProps["data-avatar-path"] = path;
-    imageProps["data-avatar-user-id"] = userId;
+    elements.push(h("img", {
+      key: "image",
+      "data-avatar-current": "",
+      "data-avatar-path": path,
+      "data-avatar-user-id": userId,
+      alt: "",
+      hidden: true,
+    }));
   }
 
-  return [
-    h("span", { key: "initials", "data-avatar-initials": "", "aria-hidden": "true" }, initials),
-    h("img", { key: "image", ...imageProps }),
-  ];
+  return elements;
 }
 
 function MemberAvatar({ name, ownerId }) {
