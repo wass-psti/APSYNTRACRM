@@ -1,4 +1,4 @@
-import { createElement as h, useState, useLayoutEffect, useRef } from "react";
+import { createElement as h, Fragment, useState, useLayoutEffect, useRef } from "react";
 import {
   TT_LOG_COLUMNS, TT_LOG_PERIODS, TT_LOG_STATUSES, TT_LOG_SORT_MODES,
   timeTrackerLogModel, timeTrackerLogSearchText, timeTrackerLogWorkDuration,
@@ -7,7 +7,7 @@ import {
 import { memberAvatarPath, memberAvatarUserId } from "../../../../member-avatars.js";
 
 const actionButton = (label, action, props = {}, ...children) =>
-  h("button", { type: "button", "data-action": action, ...props }, children.length ? children : label);
+  h("button", { type: "button", "data-action": action, ...props }, ...(children.length ? children : [label]));
 
 const iconShapes = {
   filter: ["M4 7h9m4 0h3M4 17h3m4 0h9"],
@@ -50,7 +50,7 @@ const filterKeys = ["period", "status", "location", "department", "sort", "start
 function filterDraft(options) {
   return Object.fromEntries(filterKeys.map(key => [key, options[key]]));
 }
-export function LogFilters({ model, search, onSearch, onApply, onReset }) {
+export function LogFilters({ model, search, onSearch }) {
   const { options, totals, places, departments } = model;
   const [draft, setDraft] = useState(() => filterDraft(options));
   const draftKey = JSON.stringify(filterDraft(options));
@@ -65,7 +65,7 @@ export function LogFilters({ model, search, onSearch, onApply, onReset }) {
   }, [draftKey]);
   const update = key => value => setDraft(previous => ({ ...previous, [key]: value }));
   const field = (label, key, choices) => h(FilterField, { label, id: "tt-log-" + key, choices, value: draft[key], onChange: update(key) });
-  return h("div", null,
+  return h(Fragment, null,
     h("header", { className: "tt-log-reference-header" },
       h("h2", null, "Attendance Log"),
       h("section", { className: "tt-log-controls", "aria-label": "Attendance Log filters" },
@@ -92,8 +92,8 @@ export function LogFilters({ model, search, onSearch, onApply, onReset }) {
               h("div", { className: "tt-log-custom-range", hidden: draft.period !== "custom" },
                 ["start", "end"].map((key, i) => h("label", { className: "tt-log-filter-field", key }, i === 0 ? "From" : "To", h("input", { type: "date", id: "tt-log-" + key, value: draft[key], onChange: e => update(key)(e.target.value) }))))),
             h("div", { className: "tt-log-filter-footer" },
-              actionButton("Reset", "tt-log-filter-reset", { onClick: () => { onReset?.(); setDraft(filterDraft(options)); } }),
-              actionButton("Apply filters", "tt-log-filter-apply", { onClick: () => onApply?.(draft) })))))));
+              actionButton("Reset", "tt-log-filter-reset", { onClick: () => { if (popover.current) popover.current.open = false; } }),
+              actionButton("Apply filters", "tt-log-filter-apply", { onClick: () => { if (draft.period !== "custom" || (draft.start && draft.end && draft.start <= draft.end)) { if (popover.current) popover.current.open = false; } } })))))));
 }
 export function LogToolbar({ model, screen }) {
   const { adminFullAccess, adminCanCreate, adminBusy, adminEditor, adminDeleteConfirm, selectedIds = [], busy } = screen;
