@@ -220,6 +220,35 @@ test("Reference Overview preserves signed snapshot metrics and PHT date labels",
   assert.doesNotMatch(html, /Private GPS details|latitude|longitude/);
 });
 
+test("Overview exposes accessible navigation, controls and landmarks", () => {
+  const commandHtml = render();
+  const referenceHtml = render({ referenceShell: true });
+
+  for (const html of [commandHtml, referenceHtml]) {
+    assert.match(
+      html,
+      /aria-label="TimeTracker attendance application"/,
+    );
+    assert.match(html, /aria-label="TimeTracker sections"/);
+    assert.match(html, /role="tablist" aria-label="TimeTracker views"/);
+    assert.match(html, /aria-label="Refresh authorized attendance"/);
+  }
+
+  for (const id of [
+    "tt-overview-search",
+    "tt-overview-location",
+    "tt-overview-department",
+    "tt-overview-status",
+    "tt-overview-sort",
+  ]) {
+    assert.match(commandHtml, new RegExp('for="' + id + '"'));
+  }
+
+  assert.match(referenceHtml, /aria-label="TimeTracker Overview"/);
+  assert.match(referenceHtml, /for="tt-overview-search"/);
+  assert.match(referenceHtml, /for="tt-overview-location"/);
+});
+
 test("React Overview component source does not render HTML strings", () => {
   const component = readFileSync(
     "frontend/apps/TimeTracker/ui/components/TimeTrackerOverview.js",
