@@ -77,7 +77,7 @@ function matchesOverviewFilters(row, filters = {}) {
   return filterTimeTrackerOverviewRows([row], filters).length > 0;
 }
 
-function MemberAvatar({ name, ownerId }) {
+function memberAvatarElements(name, ownerId) {
   const initials = memberInitials(name);
   const userId = memberAvatarUserId(ownerId);
   const path = userId ? memberAvatarPath(userId) : null;
@@ -92,12 +92,14 @@ function MemberAvatar({ name, ownerId }) {
     imageProps["data-avatar-user-id"] = userId;
   }
 
-  return h(
-    "span",
-    null,
-    h("span", { "data-avatar-initials": "", "aria-hidden": "true" }, initials),
-    h("img", imageProps),
-  );
+  return [
+    h("span", { key: "initials", "data-avatar-initials": "", "aria-hidden": "true" }, initials),
+    h("img", { key: "image", ...imageProps }),
+  ];
+}
+
+function MemberAvatar({ name, ownerId }) {
+  return h("span", null, ...memberAvatarElements(name, ownerId));
 }
 
 function filterChanged(event, key, onFiltersChange) {
@@ -953,13 +955,14 @@ function ReferenceHeader({ title, description, actions }) {
   );
 }
 
-function ReferenceButton({ label, action, disabled = false, primary = false, ariaLabel }) {
+function ReferenceButton({ label, action, target, disabled = false, primary = false, ariaLabel }) {
   return h(
     "button",
     {
       type: "button",
       className: "ttr-button" + (primary ? " ttr-primary" : ""),
       "data-action": action,
+      "data-target": target,
       disabled,
       "aria-label": ariaLabel,
     },
@@ -1192,21 +1195,21 @@ function ReferenceOverview({ snapshot, now, filters, onFiltersChange }) {
       null,
       h(ReferenceChip, { label: "OT", tone: "warn" }),
       h("strong", null, pendingText),
-      h(ReferenceButton, { label: "Review", action: "tt-tab" , ariaLabel: "Review overtime" }),
+      h(ReferenceButton, { label: "Review", action: "tt-tab", target: "ot", ariaLabel: "Review overtime" }),
     ),
     h(
       "div",
       null,
       h(ReferenceChip, { label: "Active" }),
       h("strong", null, overview.stagnantCount + " active sessions at 14h+"),
-      h(ReferenceButton, { label: "View", action: "tt-tab", ariaLabel: "View attendance log" }),
+      h(ReferenceButton, { label: "View", action: "tt-tab", target: "log", ariaLabel: "View attendance log" }),
     ),
     h(
       "div",
       null,
       h(ReferenceChip, { label: "Late", tone: "warn" }),
       h("strong", null, overview.lateCount + " employees arrived late today"),
-      h(ReferenceButton, { label: "View", action: "tt-tab", ariaLabel: "View late attendance" }),
+      h(ReferenceButton, { label: "View", action: "tt-tab", target: "log", ariaLabel: "View late attendance" }),
     ),
   );
 
@@ -1264,7 +1267,7 @@ function ReferenceOverview({ snapshot, now, filters, onFiltersChange }) {
         title: "Overview",
         description: "Today’s attendance at a glance.",
         actions: [
-          h("span", { className: "ttr-date", key: "date" }, model.today),
+          h("span", { className: "ttr-date", key: "date" }, model.todayLabel),
           h(ReferenceButton, {
             key: "refresh",
             label: "↻",
@@ -1320,6 +1323,7 @@ function ReferenceOverview({ snapshot, now, filters, onFiltersChange }) {
           extra: h(ReferenceButton, {
             label: "View attendance log →",
             action: "tt-tab",
+            target: "log",
             ariaLabel: "View attendance log",
           }),
         },
@@ -1332,7 +1336,14 @@ function ReferenceOverview({ snapshot, now, filters, onFiltersChange }) {
     ),
     h(
       ReferencePanel,
-      { title: "Today’s attendance records" },
+      {
+        title: "Today’s attendance records",
+        extra: h(ReferenceButton, {
+          label: "Export attendance",
+          action: "tt-overview-export",
+          disabled: model.selected.length === 0,
+        }),
+      },
       h(
         "div",
         { className: "ttr-filterbar" },
@@ -1403,15 +1414,6 @@ function ReferenceOverview({ snapshot, now, filters, onFiltersChange }) {
         ],
         rows: sessionRows,
       }),
-      h(
-        "div",
-        { className: "ttr-export-row" },
-        h(ReferenceButton, {
-          label: "Export attendance",
-          action: "tt-overview-export",
-          disabled: model.selected.length === 0,
-        }),
-      ),
     ),
     h(
       "div",
