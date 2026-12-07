@@ -10,16 +10,12 @@ import { nativeEditable } from './order-intake-editor.js';
 import {historicalEditable} from './order-intake-historical-editor.js';
 import { projectUnifiedOrders } from './order-intake-unified-read.js';
 import {projectSalesIntelligence,financeSummary} from './order-intake-analytics.js';
+import {displayMoney,displayDate} from './apps/OrderIntake/registry-display.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
 const show = value => esc(value === null || value === undefined || value === '' ? '—' : value);
 const history = row => row.record_kind === 'legacy';
-const currencySymbols={PHP:'₱',USD:'$',EUR:'€'};
-function money(value,currency){
- if(value==null||value==='')return '—';
- const formatted=String(value).replace(/^(-?)(\d+)(\.\d+)?$/,(all,sign,whole,fraction)=>sign+whole.replace(/\B(?=(\d{3})+(?!\d))/g,',')+(fraction||''));
- return currency?esc(currencySymbols[currency]||currency)+' '+esc(formatted):esc(formatted)+' (currency unknown)';
-}
+function money(value,currency){return esc(displayMoney(value,currency));}
 const statusSlug = value => String(value||'unknown').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const statusPill = value => '<span class="oi-status-pill oi-status-'+statusSlug(value)+'"><i aria-hidden="true"></i>'+show(value)+'</span>';
 const initials = value => {
@@ -30,12 +26,7 @@ const person = value => {
  const name=value||'Unassigned';
  return '<span class="oi-person"><span class="oi-avatar" aria-hidden="true">'+esc(name==='Unassigned'?'—':initials(name))+'</span><span>'+show(name)+'</span></span>';
 };
-function formatDate(value){
- const match=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(value||''));
- if(!match)return show(value);
- const date=new Date(Date.UTC(Number(match[1]),Number(match[2])-1,Number(match[3])));
- return new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}).format(date);
-}
+function formatDate(value){return esc(displayDate(value));}
 const field = (label,name,content) => '<label class="oi-filter-field"><span>'+esc(label)+'</span>'+content+'</label>';
 const options = (values,selected) => {
  const unique=[...new Set(values.map(value=>String(value??'').trim()).filter(Boolean))];
@@ -205,19 +196,22 @@ function detail(record,route){
   renderOrderActivity(record.activity)+'</aside>';
 }
 const navItems=[['dashboard','Dashboard','layout-dashboard'],['workflow','Workflow','columns-3'],['search','Search','search'],['all-orders','All Orders','clipboard-list'],['archived','Archived','archive']];
-export function renderOrderIntake({route,snapshot,record=null,tableState=null}){
+export function renderOrderIntake({route,snapshot,record=null,tableState=null,onRegistryModel=null}){
  const model=projectOrderIntakeRegistry({route,snapshot,tableState});
  const {rows,filtered,partial,isTable,page,ready,selected,visibleRows,dashboard}=model;
+ const bridge=typeof onRegistryModel==='function'&&!partial&&(route.section==='dashboard'||isTable);
+ const host=markup=>bridge?'<div data-oi-react-host>'+markup+'</div>':markup;
  let content='';
  try{
-  if(route.section==='dashboard')content=renderSalesDashboard(filtered,{recentOrders:orderTable(visibleRows,route),complete:!partial,projection:dashboard});
+  if(route.section==='dashboard')content=host(renderSalesDashboard(filtered,{recentOrders:orderTable(visibleRows,route),complete:!partial,projection:dashboard}));
   else if(route.section==='workflow')content=workflow(filtered,route);
   else{
    const toolbar=tableState?bulkToolbar({selected:selected.size,total:filtered.length,page:page?.page??0,pages:page?.pages??1,ready,busy:tableState.busy,archived:route.section==='archived'}):'';
    content='<section class="oi-orders-card"><div class="oi-orders-card-heading"><div><h2>'+(route.section==='archived'?'Archived orders':route.section==='search'?'Search Results':'All Orders')+'</h2><p>'+ (page&&route.section==='all-orders'?'Showing '+(page.total?page.page*orderPageSize(route.section)+1:0)+'–'+Math.min((page.page+1)*orderPageSize(route.section),page.total)+' of '+page.total+' orders':filtered.length+' matching records')+'</p></div><div class="oi-record-tabs"><a href="'+esc(orderIntakeHref('all-orders',route.filters))+'"'+(route.section!=='archived'?' aria-current="page"':'')+'>'+oiIcon('clipboard-list',16)+'Active</a><a href="'+esc(orderIntakeHref('archived',route.filters))+'"'+(route.section==='archived'?' aria-current="page"':'')+'>'+oiIcon('archive',16)+'Archived</a></div></div>'+toolbar+
-    orderTable(visibleRows,route,selected,!ready)+
+    host(orderTable(visibleRows,route,selected,!ready))+
     '</section>';
   }
+  if(bridge)onRegistryModel({route,model});
  }catch(error){content='<p role="alert">'+esc(error.message)+'</p>';}
  const sectionTitle=navItems.find(([section])=>section===route.section)?.[1]||'Dashboard';
  const nav=navItems.map(([section,label,icon])=>'<a href="'+esc(orderIntakeHref(section,route.filters))+'"'+((section===route.section)?' aria-current="page"':'')+'>'+oiIcon(icon)+label+'</a>').join('');
