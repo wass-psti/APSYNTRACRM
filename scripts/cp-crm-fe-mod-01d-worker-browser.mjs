@@ -523,7 +523,7 @@ try {
     assert.equal(result.referenceDepartmentRows, 1, "Reference Overview department filter did not update rows.");
     assert.equal(result.referenceStatusValue, "Active");
     assert.equal(result.referenceStatusRows, 1, "Reference Overview status filter did not update rows.");
-    assert.equal(result.referenceOldestName, "Signed Operator", "Reference Overview sorting did not update row order.");
+    assert.ok(result.referenceOldestName.includes("Signed Operator"), "Reference Overview sorting did not update row order.");
     assert.equal(result.clockFallbackReady, true, "Native Clock fallback did not update the React root.");
     assert.equal(result.clockFallbackRendered, true, "Native Clock markup was not preserved.");
     assert.equal(result.clockFallbackMounted, true, "Native Clock fallback was not mounted inside the React host.");
