@@ -224,7 +224,7 @@ function shiftProgress(rows,now){
    '" aria-label="Completed sessions among today clock-ins"></progress>'+
    '<strong>'+complete+' / '+total+'</strong></div></div>';
 }
-function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=false,gpsError='',gpsErrorRecordId='',mapEnabled=false,mapTheme='map',adminEligible=false,adminFullAccess=false,adminCanCreate=false,adminBusy=false,modal=false}={}){
+export function timeTrackerLogDetailModel(row,now,{gpsEligible=false,gpsData=null}={}){
  const start=Date.parse(row.clockIn),end=Date.parse(row.clockOut||now);
  const elapsed=Math.max(0,end-start);
  const active=row.status==='Active';
@@ -246,6 +246,10 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
  const available=events.length>0;
  const gpsStatus=available?'Recorded':covered&&!gpsData?.truncated?
   'Not recorded':'Not loaded';
+ return {elapsed,active,duration,credit,eventLabel,events,covered,available,gpsStatus};
+}
+function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=false,gpsError='',gpsErrorRecordId='',mapEnabled=false,mapTheme='map',adminEligible=false,adminFullAccess=false,adminCanCreate=false,adminBusy=false,modal=false}={}){
+ const {elapsed,active,duration,credit,eventLabel,events,covered,available,gpsStatus}=timeTrackerLogDetailModel(row,now,{gpsEligible,gpsData});
  const locationEvidence=gpsEligible?
   (available?
    '<div class="tt-log-gps-evidence" aria-label="Signed attendance GPS fixes">'+
