@@ -54,6 +54,7 @@ test("TimeTracker host reuses signed CRM runtime inputs", async () => {
     userId,
     workspaceId,
     html: "<section data-tt-application-root>Attendance</section>",
+    screen: { type: "overview", overview: { activeCount: 2 } },
   });
 
   assert.equal(ready, true);
@@ -64,6 +65,7 @@ test("TimeTracker host reuses signed CRM runtime inputs", async () => {
   assert.equal(fixture.calls.mounts[0].options.userId, userId);
   assert.equal(fixture.calls.mounts[0].options.workspaceId, workspaceId);
   assert.match(fixture.calls.mounts[0].options.html, /Attendance/);
+  assert.equal(fixture.calls.mounts[0].options.screen.type, "overview");
   assert.equal(fixture.calls.stylesheetLoads, 1);
 });
 
@@ -76,14 +78,20 @@ test("same-route renders update the existing React root", async () => {
     userId,
     workspaceId,
     html: "<section>Clock</section>",
+    screen: null,
   };
+  const overviewScreen = { type: "overview", overview: { activeCount: 4 } };
 
   await fixture.sync(input);
-  await fixture.sync({ ...input, html: "<section>Overview</section>" });
+  await fixture.sync({
+    ...input,
+    html: "<section>Overview</section>",
+    screen: overviewScreen,
+  });
 
   assert.equal(fixture.calls.mounts.length, 1);
   assert.deepEqual(fixture.calls.updates, [
-    { html: "<section>Overview</section>" },
+    { html: "<section>Overview</section>", screen: overviewScreen },
   ]);
   assert.equal(fixture.calls.disposals, 0);
   assert.equal(fixture.calls.stylesheetLoads, 1);
@@ -158,10 +166,31 @@ test("the CRM route provides a React mount point", () => {
   const app = readFileSync("frontend/app.js", "utf8");
   assert.match(app, /TIMETRACKER_REACT_HOST_MARKUP/);
   assert.match(app, /syncTimeTrackerReact/);
+  assert.match(app, /screen:timeTrackerReactScreen/);
   assert.match(TIMETRACKER_REACT_HOST_MARKUP, /id="timetracker-react-host"/);
   assert.match(TIMETRACKER_REACT_HOST_MARKUP, /Loading TimeTracker/);
 });
 
+test("Overview receives a structured screen model and keeps native markup as fallback", () => {
+  const app = readFileSync("frontend/app.js", "utf8");
+  const component = readFileSync(
+    "frontend/apps/TimeTracker/ui/TimeTrackerApp.js",
+    "utf8",
+  );
+  const overview = readFileSync(
+    "frontend/apps/TimeTracker/ui/components/TimeTrackerOverview.js",
+    "utf8",
+  );
+
+  assert.match(app, /timeTrackerDisplaySnapshot\(\)/);
+  assert.match(app, /timeTrackerReactScreen\s*=\s*overviewSnapshot\?\.status/);
+  assert.match(app, /screen:timeTrackerReactScreen/);
+  assert.match(component, /screen\?\.type === "overview"/);
+  assert.match(component, /h\(TimeTrackerOverviewScreen, screen\)/);
+  assert.match(component, /dangerouslySetInnerHTML/);
+  assert.match(overview, /export function TimeTrackerOverviewScreen/);
+  assert.doesNotMatch(overview, /dangerouslySetInnerHTML|innerHTML/);
+});
 test("the bridge adds no migrations or alternate clients", () => {
   const host = readFileSync("frontend/time-tracker-react-host.js", "utf8");
   const mount = readFileSync("frontend/apps/TimeTracker/ui/mount.js", "utf8");
