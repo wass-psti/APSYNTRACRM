@@ -14,3 +14,9 @@ Extract the existing status classification, inclusive date/filing filtering, sta
 
 ## Remaining gates
 M4–M7: shared route-local React host, dashboard and table components, controller-owned filters and navigation. M8: cross-company parity. M9: delegated workflow and native fallback acceptance. M10: responsive/a11y/performance fixtures. M11: existing CI, merge and exact Worker delivery. M12: signed operational acceptance. No production certification claimed by foundation alone.
+
+## M4–M7 candidate presentation
+- A route-local React island owns only the Tracker hero, liquidation aging, status indicators, charts, filters, registry and paging. Native company switch, navigation, executive/OPEX/manual screens, details and dialogs are preserved. One shared CRM runtime host and synchronous mount; stale async loads are rejected using the existing signed snapshot identity and route.
+- No new RPCs or data stores. Search remains a form submitted to the existing signed controller, all action attributes remain delegated, and native fallback stays available. The legacy renderer and React consume the same registry projection.
+- No column-sort control existed in the reference tracker. Preserve server-supplied ordering, rather than introduce a new financial sorting policy. Private cells and cross-company action restrictions retain existing presentation semantics.
+- Build the route-local bundle in the established Vite/Cloudflare packaging pipeline. Runtime, fixture and signed acceptance remain distinct gates.

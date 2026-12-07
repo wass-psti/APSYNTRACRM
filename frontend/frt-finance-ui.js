@@ -344,7 +344,7 @@ function renderFRTManual(result){
 export function renderFRTFinanceReadOnly({
  result=null,busy=false,detailResult=null,detailBusy=false,selectedRequestId=null,
  statusFilter='all',view='tracker',searchQuery='',filingStatus='all',
- dateFrom='',dateTo='',page=0
+ dateFrom='',dateTo='',page=0,onRegistryModel=null
 }={}){
  const selectedView=['tracker','executive','opex','manual'].includes(view)?view:'tracker';
  let html='<section class="frt-ref" aria-label="Fund Released Tracker application">'+
@@ -376,12 +376,14 @@ export function renderFRTFinanceReadOnly({
    escape(reason)+'. No records or permissions were changed.</div></section>';
  }
  if(!result.companies?.length)return html+'<div class="frt-ref-loading">No FRT companies configured for this workspace.</div></section>';
+ const model=projectFundTrackerRegistry({result,statusFilter,filingStatus,dateFrom,dateTo,page});
  const {summary,unified,registerAvailable,rows,allowedGroups,filter,filingFilter,
-  from,to,filteredRows,pageSize,pageCount,currentPage,shown,selectedCompany,uniqueStatusOptions}=
-  projectFundTrackerRegistry({result,statusFilter,filingStatus,dateFrom,dateTo,page});
+  from,to,filteredRows,pageSize,pageCount,currentPage,shown,selectedCompany,uniqueStatusOptions}=model;
  if(selectedView==='executive')return html+renderFRTExecutiveDashboard(result)+'</section>';
  if(selectedView==='opex')return html+renderFRTOpexAnalytics(result)+'</section>';
  if(selectedView==='manual')return html+renderFRTManual(result)+'</section>';
+ const reactBridge=typeof onRegistryModel==='function';
+ if(reactBridge){onRegistryModel({result,model,busy,detailBusy,searchQuery});html+='<div data-frt-react-host>';}
  html+='<div class="frt-ref-hero"><div class="frt-ref-hero-title"><span class="frt-ref-icon" aria-hidden="true">▣</span>'+
   '<div><h2>Fund Release Tracker</h2><p>Complete workflow from request to liquidation</p></div></div>'+
   '<div class="frt-ref-toolbar" role="group" aria-label="Fund Tracker actions"><span class="frt-ref-pill" title="Signed FRT company">▣ '+
@@ -481,6 +483,7 @@ export function renderFRTFinanceReadOnly({
    (currentPage===0?'disabled':'')+'>Previous</button><span>Page '+(currentPage+1)+' of '+pageCount+'</span>'+
   '<button type="button" class="frt-ref-action" data-action="frt-finance-page" data-page="'+Math.min(pageCount-1,currentPage+1)+'" '+
    (currentPage>=pageCount-1?'disabled':'')+'>Next</button></nav></footer></section>';
+ if(reactBridge)html+='</div>';
  if(detailBusy){
   html+='<div class="panel frt-request-details"><div class="panel-body" role="status">Retrieving signed FRT request details…</div></div>';
  }else if(detailResult?.status==='PASS'&&detailResult.detail){

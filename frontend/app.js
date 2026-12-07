@@ -233,6 +233,7 @@ import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
  getTimeTrackerGpsDiagnostics,clearTimeTrackerGpsDiagnostics} from './time-tracker-gps-diagnostics.js';
 import {FundTrackerNativeClient} from './fund-tracker-native.js';
 import {renderFundTrackerNative} from './fund-tracker-ui.js';
+import {prepareFundTrackerRegistryReact,mountFundTrackerRegistryReact,disposeFundTrackerRegistryReact} from './fund-tracker-react-host.js?v=cp-crm-fe-mod-03a-20261207';
 import {findFundTrackerBoard,FUND_TRACKER_APPLICATION_ROUTE,parseFundTrackerRecordRoute,parseFundTrackerApplicationRoute,fundTrackerApplicationHref,fundTrackerRecordHref} from './fund-tracker-application.js';
 import {mountLeaveManager} from './apps/TimeTracker/time-tracker-leave.js';
 import {renderTimeTrackerNative,projectTimeTrackerOjtView,ownAttendanceCsv,syncTimeTrackerClock,syncTimeTrackerClockView,syncTimeTrackerSidebar} from './time-tracker-ui.js';
@@ -1240,7 +1241,7 @@ function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''
  syncEmployeeEvaluation();
  const formsubmitReturn=mode==='register'&&new URLSearchParams(location.search).get('request_access')==='received';
  void syncTimeTrackerReact({container:null});
-  disposeMaterialRegistryReact();
+  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
   root.innerHTML=renderAuthMarkup({message,emailValue,notice:notice||(formsubmitReturn?
   'Returned from FormSubmit. If the provider confirmed success, the request was sent for administrator review. No account has been created.':''),mode,resetReady:mode==='reset'&&!!recoveryContext,invitationPending:pendingInvitation?.status==='ready'});
  if(state.tl03RevokedReport&&!auth.isSignedIn)
@@ -1653,7 +1654,7 @@ function syncApplicationRoleTabs(shellElement){
 }
 function shell(body){
  stopAuthVisuals();
- disposeMaterialRegistryReact();
+ disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
  const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===INTRACOM_SECTION?'IntraCom Portal':state.view===CHATROOM_SECTION?'Chatroom':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':state.view===EMPLOYEE_EVALUATION_SECTION?'Employee Evaluation':currentSidebarNavigation()==='talkbox'?'TalkBox':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'Boards':state.view==='fm1'?'FM1 Ticketing':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='role-configuration'?'Role Configuration':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
  const identity=[state.context?.user_id,state.context?.workspace_id].join('|');
  const sidebarSignature=JSON.stringify([state.workspaceTransitionPending,state.roleVerified,state.adminVerified,state.boardCatalogError,name(),
@@ -2462,7 +2463,7 @@ function renderAppOjtGate(){
  if(ojtGateMarkup===markup&&root.querySelector(':scope > .ojt-identity-gate'))return;
  ojtGateMarkup=markup;
  void syncTimeTrackerReact({container:null});
-  disposeMaterialRegistryReact();
+  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
   root.innerHTML=markup;
 }
 async function prepareAppOjtGate(force=false){
@@ -2743,7 +2744,9 @@ function syncMountedTimeTrackerReactClock(){
  });
  return true;
 }
+let pendingFundTrackerRegistry=null;
 function renderFundTrackerApplication(){
+ pendingFundTrackerRegistry=null;
  // A background financial read must not replace an already rendered tracker.
  if((state.frtFinanceBusy||state.nativeInitialRead==='finance')&&!state.frtFinance)
   return sharedApplicationLoading();
@@ -2753,9 +2756,25 @@ function renderFundTrackerApplication(){
    selectedRequestId:state.frtFinanceDetailId,statusFilter:state.frtStatusFilter,
    view:state.frtFinanceView,searchQuery:state.frtSearchQuery,
    filingStatus:state.frtFilingFilter,dateFrom:state.frtDateFrom,
-   dateTo:state.frtDateTo,page:state.frtPage
+   dateTo:state.frtDateTo,page:state.frtPage,
+   onRegistryModel:props=>{pendingFundTrackerRegistry={...props,userId:auth.userId,workspaceId:state.context?.workspace_id,boardId:state.boardId};}
   });
  }
+function mountFundTrackerPresentation(){
+ const candidate=pendingFundTrackerRegistry;
+ pendingFundTrackerRegistry=null;
+ const container=root.querySelector('[data-frt-react-host]');
+ if(!container||!candidate)return;
+ const current=()=>container.isConnected&&state.view==='board'&&state.tab==='finance'&&
+  state.frtFinanceView==='tracker'&&!state.frtFinanceBusy&&!state.workspaceTransitionPending&&
+  auth.isSignedIn&&auth.userId===candidate.userId&&state.context?.user_id===candidate.userId&&
+  state.context?.workspace_id===candidate.workspaceId&&state.boardId===candidate.boardId&&
+  state.frtFinance===candidate.result;
+ if(!current())return;
+ void prepareFundTrackerRegistryReact().then(ready=>{
+  if(ready&&current())mountFundTrackerRegistryReact({container,...candidate,auth,api:db});
+ });
+}
  function renderFuelTrackApplication(){
  const fuelTrackScope=[auth.userId,state.context?.workspace_id,state.boardId].join('|');
  const hasCurrentData=state.fuelTrackRequestScope===fuelTrackScope&&
@@ -3312,7 +3331,7 @@ function render(){
   boardItemFilterScope=filterScope;
  }
  if(!state.context){syncIntracom();syncChatroom();applicationRouteRead=null;fm1Module?.unmountFm1Application();closeTradeLinkSavedDocumentOutput();renderLogin();return;}
- if(initialAccountRoleReadPending)disposeMaterialRegistryReact();
+ if(initialAccountRoleReadPending){disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();}
  if(initialAccountRoleReadPending){root.innerHTML=sharedApplicationLoading();return;}
  if(timeTrackerEntryPending&&auth.isSignedIn&&state.context.user_id===auth.userId&&
     !state.workspaceTransitionPending){
@@ -3458,6 +3477,7 @@ function render(){
  }
  mountBoardHorizontalRail(root);
  mountSourcingOperationalReads();
+ mountFundTrackerPresentation();
  if(state.view==='board'&&state.tab==='items')void ensureBoardToolbarPopoverBehavior();
  // Do not start a subscription for the old scope while selection is being reconciled.
  if(state.context&&auth.isSignedIn&&!state.workspaceTransitionPending)platformSync.start({
@@ -4536,7 +4556,7 @@ function flushVisibleBoardContent({afterLocalSave=false}={}){
     root.querySelector('[data-board-live-content] details[open],'+
      '[data-board-live-content] :popover-open')||
     (!afterLocalSave&&focusedEditor))return false;
- disposeMaterialRegistryReact();
+ disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
  const updated=replaceVisibleBoardContent(root,boardPage(),{
   onMounted:()=>{
    mountSourcingOperationalReads();
@@ -7194,6 +7214,7 @@ function finishFundTrackerRouteActions(){
 async function loadFRTFinance(companyCode=null,seq=routeSerial,searchQuery=state.frtSearchQuery||''){
  if(state.view!=='board'||state.tab!=='finance'||
     moduleByBoardName(state.board?.board?.name)?.key!=='frt')return;
+ void prepareFundTrackerRegistryReact();
  const runId=++state.frtFinanceRunId;
  const identity=state.context?.user_id;
  const workspace=state.context?.workspace_id;
@@ -7983,7 +8004,7 @@ function renderBootstrapFailure(error){
  const denied=error?.status===403;
  const description=startupFailureDescription(error,startupRecoveryStage);
  void syncTimeTrackerReact({container:null});
-  disposeMaterialRegistryReact();
+  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
   root.innerHTML='<div class="access-denied" role="alert">'+
   '<div class="denied-panel">'+
    '<img class="brand-mark csp-u059" src="./frontend/apsyntra-logo.webp" alt="" width="37" height="37" decoding="async"/>'+
@@ -9983,7 +10004,7 @@ async function action(name,button){
  case 'retry-startup':{
    if(startupBusy)break;
    void syncTimeTrackerReact({container:null});
-    disposeMaterialRegistryReact();
+    disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
     root.innerHTML='<div class="access-denied" role="status">'+
      '<div class="denied-panel"><h1>Retrying verified startup…</h1>'+
      '<p>Checking your existing session and authorized workspace.</p></div></div>';
@@ -16228,7 +16249,7 @@ root.addEventListener('change',event=>{
    ...(event.target.id==='mrh-tracker-source'?{source:['all','Local','Import','Unknown'].includes(event.target.value)?event.target.value:'all'}:
     {overdue:event.target.checked===true})};
   const current=root.querySelector('.mrh-tracker');
-  if(current){disposeMaterialRegistryReact();current.outerHTML=renderMaterialSourcingTracker(state.board,state.mrhTrackerFilters,new Date(),{canCreate:state.edit===true,view:state.mrhAddView?'add':'list'});}
+  if(current){disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();current.outerHTML=renderMaterialSourcingTracker(state.board,state.mrhTrackerFilters,new Date(),{canCreate:state.edit===true,view:state.mrhAddView?'add':'list'});}
   mountSourcingOperationalReads();
   return;
  }
@@ -16981,7 +17002,7 @@ root.addEventListener('input',event=>{
   const position=event.target.selectionStart;
   state.mrhTrackerFilters={...state.mrhTrackerFilters,search:String(event.target.value).slice(0,120)};
   const current=root.querySelector('.mrh-tracker');
-  if(current){disposeMaterialRegistryReact();current.outerHTML=renderMaterialSourcingTracker(state.board,state.mrhTrackerFilters,new Date(),{canCreate:state.edit===true,view:state.mrhAddView?'add':'list'});}
+  if(current){disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();current.outerHTML=renderMaterialSourcingTracker(state.board,state.mrhTrackerFilters,new Date(),{canCreate:state.edit===true,view:state.mrhAddView?'add':'list'});}
   mountSourcingOperationalReads();
   const input=root.querySelector('#mrh-tracker-search');
   if(input){input.focus({preventScroll:true});if(position!=null)input.setSelectionRange(position,position);}
