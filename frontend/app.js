@@ -31,6 +31,7 @@ import {readOrderIntakePreference,saveOrderIntakePreference} from './order-intak
 import {parseOrderIntakeRoute,orderIntakeHref} from './order-intake-route.js';
 import {createOrderIntakeReadState,filterOrderIntakeRows} from './order-intake-read-state.js';
 import {renderOrderIntake} from './order-intake-ui.js';
+import {prepareOrderIntakeRegistryReact,mountOrderIntakeRegistryReact,disposeOrderIntakeRegistryReact} from './order-intake-react-host.js?v=cp-crm-fe-mod-04a-20261208';
 import {oiIcon,oiSubmitIcon} from './order-intake-icons.js';
 import {applySearchVisibility} from './interaction-search.js';
 import {startForegroundDropdownExperience} from './dropdown-experience.js?v=cp-crm-dropdown-02a2-20261205';
@@ -744,6 +745,7 @@ function orderIntakeMatching(){const snapshot=currentOrderIntakeRead().read(orde
 function orderIntakeTableReady(){const scope=orderIntakeScope(),snapshot=currentOrderIntakeRead().read(scope);return orderIntakeCurrent(scope)&&snapshot&&!snapshot.busy&&!snapshot.hasMore&&!snapshot.error&&!orderIntakeTable.busy&&!orderIntakeLifecycleBusy;}
 let resetOrderIntakeDrag=()=>{};
 function clearOrderIntake(){
+ disposeOrderIntakeRegistryReact();
  orderIntakeActionRun++;
  if(modal?.dataset.oiEditor)hideModal();
  orderIntakeEditorGeneration++;orderIntakeCreateSave=null;orderIntakeCreateScope=null;
@@ -1220,6 +1222,7 @@ function renderLogin(message='',{mode=authViewFromHash(),notice='',emailValue=''
  // Clear detached protected item values on every signed-out transition.
  hideModal();
  if(mode==='login'&&!emailValue)emailValue=mobileAccountEmail;
+ disposeOrderIntakeRegistryReact();
  syncInventory();
  ttClockSyncScope='';ttClockLastCheckAt=0;
  state.ttClockCorrectionNotice='';
@@ -1654,6 +1657,7 @@ function syncApplicationRoleTabs(shellElement){
 }
 function shell(body){
  stopAuthVisuals();
+ disposeOrderIntakeRegistryReact();
  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
  const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===INTRACOM_SECTION?'IntraCom Portal':state.view===CHATROOM_SECTION?'Chatroom':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':state.view===EMPLOYEE_EVALUATION_SECTION?'Employee Evaluation':currentSidebarNavigation()==='talkbox'?'TalkBox':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'Boards':state.view==='fm1'?'FM1 Ticketing':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='role-configuration'?'Role Configuration':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
  const identity=[state.context?.user_id,state.context?.workspace_id].join('|');
@@ -3299,6 +3303,23 @@ document.addEventListener('click',event=>{
  }
  if(event.target.closest?.('[data-aps-monday-notifications]'))void refreshTimeTrackerNotifications();
 },true);
+function mountOrderIntakePresentation(candidate,scope,snapshot,route){
+ const container=root.querySelector('[data-oi-react-host]');
+ const hash=location.hash,userId=state.context?.user_id,workspaceId=state.context?.workspace_id;
+ const current=()=>container?.isConnected&&state.view==='order-intake'&&orderIntakeCurrent(scope)&&
+  orderIntakeRoute===route&&currentOrderIntakeRead().read(scope)===snapshot&&location.hash===hash&&
+  auth.isSignedIn===true&&auth.userId===userId&&Boolean(workspaceId);
+ if(!current())return;
+ const props={container,...candidate,auth,api:db,userId,workspaceId};
+ if(mountOrderIntakeRegistryReact(props))return;
+ let interacted=false;
+ const events=['pointerdown','focusin','input','change','keydown'];
+ const retainNative=()=>{interacted=true;};
+ for(const event of events)container.addEventListener(event,retainNative,{capture:true,once:true});
+ void prepareOrderIntakeRegistryReact().then(ready=>{
+  if(ready&&current()&&!interacted&&!container.contains(document.activeElement))mountOrderIntakeRegistryReact(props);
+ }).finally(()=>{for(const event of events)container.removeEventListener(event,retainNative,true);});
+}
 function render(){
  queueTimeTrackerNotificationsApply();
  if(auth.isSignedIn&&state.context?.workspace_id&&ttNotifyScope!==auth.userId+'|'+state.context.workspace_id)
@@ -3422,10 +3443,14 @@ function render(){
   }
  }
  else if(state.view==='order-intake'&&orderIntakeRoute){
-  const scope=orderIntakeScope();
+  const scope=orderIntakeScope(),route=orderIntakeRoute;
   const snapshot=orderIntakeCurrent(scope)?currentOrderIntakeRead().read(scope):null;
-  shell(!snapshot||(snapshot.busy&&!snapshot.rows?.length)?sharedApplicationLoading():renderOrderIntake({route:orderIntakeRoute,snapshot,
-   record:orderIntakeCurrent(scope)?orderIntakeRecord:null,tableState:orderIntakeTable}));
+  let candidate=null;
+  shell(!snapshot||(snapshot.busy&&!snapshot.rows?.length)?sharedApplicationLoading():renderOrderIntake({route,snapshot,
+   record:orderIntakeCurrent(scope)?orderIntakeRecord:null,tableState:orderIntakeTable,
+   onRegistryModel:props=>{candidate=props;}}));
+  if(candidate)mountOrderIntakePresentation(candidate,scope,snapshot,route);
+  else if(snapshot&&route.section!=='workflow')void prepareOrderIntakeRegistryReact();
  }
  else if(state.view==='order-intake-unavailable')shell('<section class="panel aps-board-loading-error" role="alert" aria-label="Order Intake application unavailable"><div><h2>Order Intake unavailable</h2><p>'+e(state.error)+'</p><a class="secondary" href="#/boards">Return to My Boards</a></div></section>');
  else if(state.view==='tradelink')shell(renderTradeLinkRouteUnavailable(state.error));

@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {spawn} from 'node:child_process';
 import {setTimeout as sleep} from 'node:timers/promises';
 const root=resolve(import.meta.dirname,'..');
-const fixture="import {renderOrderIntake} from '/frontend/order-intake-ui.js';\nimport {parseOrderIntakeRoute,orderIntakeHref} from '/frontend/order-intake-route.js';\nimport {orderEditorDraft,orderEditorMarkup,updateOrderEditorPreview} from '/frontend/order-intake-editor.js';\nimport {confirmationFields,bindConfirmationForm,readConfirmationForm} from '/frontend/order-intake-confirmation-ui.js';\nimport {historicalEditorMarkup,historicalPatch,createHistoricalEditorSave} from '/frontend/order-intake-historical-editor.js';\nimport {startActionMenuExperience} from '/frontend/action-menu-experience.js';\nconst row={id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',workspace_id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',po_number:'FIXTURE-001',client_name:'Synthetic client',company:'WASS',industry:'Water',account_manager:'Fixture manager',buyer_in_charge:'',end_user_in_charge:'',notes:'',status:'Working on it',currency:'PHP',po_amount:'112.00',vat_rate:'12',vat_exclusive_amount:'100.00',vat_amount:'12.00',procurement_expenses:'5.00',gross_profit:'95.00',po_date:'2026-11-24',date_received:'2026-11-24',delivery_date:'2026-12-01',fiscal_year:2026,record_kind:'native',archived:false,revision:1};\nconst rows=[row,{...row,id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',po_number:'FIXTURE-002',status:'Collected'},{...row,id:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',po_number:'FIXTURE-HISTORICAL',record_kind:'legacy',source_key:'fixture-history',historical_details_editable:true,currency:'USD',po_amount:'1.009',gross_profit:null,procurement_expenses:null,archived:null},{...row,id:'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',po_number:'FIXTURE-UNKNOWN',record_kind:'legacy',source_key:'fixture-unknown',historical_details_editable:true,currency:null,vat_rate:null,vat_exclusive_amount:null,vat_amount:null,po_amount:'9999',gross_profit:null,procurement_expenses:null,archived:null}];\nstartActionMenuExperience(document.body);\nwindow.showView=section=>{\n document.querySelector('.modal-backdrop')?.remove();\n document.querySelector('#app').innerHTML=renderOrderIntake({route:parseOrderIntakeRoute(orderIntakeHref(section)),snapshot:{rows,hasMore:false},tableState:{page:0,selected:new Set(),results:[],busy:false}});\n};\nwindow.showDialog=kind=>{\n document.querySelector('.modal-backdrop')?.remove();\n const backdrop=document.createElement('div');backdrop.className='modal-backdrop';\n backdrop.innerHTML='<section class=\"modal oi-editor-modal\" role=\"dialog\"><div class=\"modal-head\"><h2>'+kind+'</h2></div><form>'+(kind==='editor'?orderEditorMarkup(orderEditorDraft(row),{company:['WASS'],industry:['Water']}):kind==='historical'?historicalEditorMarkup(rows[3]):confirmationFields(row))+'<div class=\"modal-actions\"><button type=\"button\" class=\"secondary\">Cancel</button><button type=\"submit\" class=\"primary\">Save</button></div></form></section>';\n document.body.append(backdrop);\n const form=backdrop.querySelector('form');form.addEventListener('submit',event=>event.preventDefault());\n if(kind==='editor'){form.addEventListener('input',()=>updateOrderEditorPreview(form));updateOrderEditorPreview(form);}else if(kind==='confirmation')bindConfirmationForm(form,row);\n};\nwindow.readFixtureConfirmation=form=>readConfirmationForm(form,row);\nwindow.saveHistoricalFixture=async form=>{const original=rows[3];let saved;const client={updateHistoricalDetails:async(source,patch)=>{saved={...source,...patch,revision:source.revision+1};return saved;},detail:async()=>saved};return createHistoricalEditorSave({client,row:original})(Object.fromEntries(new FormData(form)));};\nwindow.showView('dashboard');window.fixtureReady=true;";
+const fixture="import {renderOrderIntake} from '/frontend/order-intake-ui.js';\nimport {parseOrderIntakeRoute,orderIntakeHref} from '/frontend/order-intake-route.js';\nimport {orderEditorDraft,orderEditorMarkup,updateOrderEditorPreview} from '/frontend/order-intake-editor.js';\nimport {confirmationFields,bindConfirmationForm,readConfirmationForm} from '/frontend/order-intake-confirmation-ui.js';\nimport {historicalEditorMarkup,historicalPatch,createHistoricalEditorSave} from '/frontend/order-intake-historical-editor.js';\nimport {prepareOrderIntakeRegistryReact,mountOrderIntakeRegistryReact,disposeOrderIntakeRegistryReact} from '/frontend/order-intake-react-host.js';\nimport {projectOrderIntakeRegistry} from '/frontend/apps/OrderIntake/registry-model.js';\nimport {startActionMenuExperience} from '/frontend/action-menu-experience.js';\nconst row={id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',workspace_id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',po_number:'FIXTURE-001',client_name:'Synthetic client',company:'WASS',industry:'Water',account_manager:'Fixture manager',buyer_in_charge:'',end_user_in_charge:'',notes:'',status:'Working on it',currency:'PHP',po_amount:'112.00',vat_rate:'12',vat_exclusive_amount:'100.00',vat_amount:'12.00',procurement_expenses:'5.00',gross_profit:'95.00',po_date:'2026-11-24',date_received:'2026-11-24',delivery_date:'2026-12-01',fiscal_year:2026,record_kind:'native',archived:false,revision:1};\nconst rows=[row,{...row,id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',po_number:'FIXTURE-002',status:'Collected'},{...row,id:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',po_number:'FIXTURE-HISTORICAL',record_kind:'legacy',source_key:'fixture-history',historical_details_editable:true,currency:'USD',po_amount:'1.009',gross_profit:null,procurement_expenses:null,archived:null},{...row,id:'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',po_number:'FIXTURE-UNKNOWN',record_kind:'legacy',source_key:'fixture-unknown',historical_details_editable:true,currency:null,vat_rate:null,vat_exclusive_amount:null,vat_amount:null,po_amount:'9999',gross_profit:null,procurement_expenses:null,archived:null}];\nconst reactCurrencies=['PHP','USD','EUR','GBP','JPY','SGD','AUD','CAD'];\nconst reactRows=[row,...Array.from({length:908},(_,index)=>{\n const number=index+2;\n return {...row,id:'33333333-3333-4333-8333-'+String(number).padStart(12,'0'),\n  po_number:'PO-'+String(number).padStart(4,'0'),record_kind:'legacy',source_key:'react-fixture-'+index,\n  historical_details_editable:true,historical_client_name:'Historical client '+index,client_name:null,\n  status:index%11===0?'New historical status':index%2?'Processed':'Working on it',\n  currency:index%17===0?null:reactCurrencies[index%8],po_amount:index%29===0&&index!==0?'0.00':index%19===0?null:'123.456789',\n  gross_profit:index%23===0?null:'0.0001',procurement_expenses:'0.01',archived:false,revision:1,\n  company:'Company '+index%3,industry:'Industry '+index%4,account_manager:'Manager '+index%5,\n  fiscal_year:2026,date_received:'2026-11-'+String(index%28+1).padStart(2,'0'),delivery_date:'2026-12-01'};\n})];\nstartActionMenuExperience(document.body);\nwindow.showView=section=>{\n document.querySelector('.modal-backdrop')?.remove();\n document.querySelector('#app').innerHTML=renderOrderIntake({route:parseOrderIntakeRoute(orderIntakeHref(section)),snapshot:{rows,hasMore:false},tableState:{page:0,selected:new Set(),results:[],busy:false}});\n};\nwindow.showDialog=kind=>{\n document.querySelector('.modal-backdrop')?.remove();\n const backdrop=document.createElement('div');backdrop.className='modal-backdrop';\n backdrop.innerHTML='<section class=\"modal oi-editor-modal\" role=\"dialog\"><div class=\"modal-head\"><h2>'+kind+'</h2></div><form>'+(kind==='editor'?orderEditorMarkup(orderEditorDraft(row),{company:['WASS'],industry:['Water']}):kind==='historical'?historicalEditorMarkup(rows[3]):confirmationFields(row))+'<div class=\"modal-actions\"><button type=\"button\" class=\"secondary\">Cancel</button><button type=\"submit\" class=\"primary\">Save</button></div></form></section>';\n document.body.append(backdrop);\n const form=backdrop.querySelector('form');form.addEventListener('submit',event=>event.preventDefault());\n if(kind==='editor'){form.addEventListener('input',()=>updateOrderEditorPreview(form));updateOrderEditorPreview(form);}else if(kind==='confirmation')bindConfirmationForm(form,row);\n};\nwindow.readFixtureConfirmation=form=>readConfirmationForm(form,row);\nwindow.saveHistoricalFixture=async form=>{const original=rows[3];let saved;const client={updateHistoricalDetails:async(source,patch)=>{saved={...source,...patch,revision:source.revision+1};return saved;},detail:async()=>saved};return createHistoricalEditorSave({client,row:original})(Object.fromEntries(new FormData(form)));};\nwindow.showView('dashboard');window.fixtureReady=true;";
 // Extract the actual host functions verbatim into the disposable browser fixture.
 const host=readFileSync(join(root,'frontend/app.js'),'utf8');
 function hostBlock(start,end){
@@ -21,7 +21,7 @@ const integrationFixture=fixture+
  "\nimport {buildConfirmation} from '/frontend/order-intake-confirmation.js';"+
  "\nimport {oiIcon,oiSubmitIcon} from '/frontend/order-intake-icons.js';"+
  `\nconst root=document.querySelector('#app');
- const auth={},db={},state={context:{workspace_id:row.workspace_id}};
+ const auth={isSignedIn:true,userId:'fixture-user'},db={},state={context:{workspace_id:row.workspace_id,user_id:'fixture-user'}};
  let modal=null,orderIntakeRoute=null,orderIntakeRecord=null,orderIntakeActionRun=0;
  let orderIntakeEditorGeneration=0,orderIntakeCreateSave=null,orderIntakeCreateScope=null;
  const orderIntakeTable={page:0,selected:new Set(),results:[],busy:false};
@@ -49,6 +49,24 @@ const integrationFixture=fixture+
   history.replaceState(null,'',orderIntakeRoute.canonicalHash);
   orderIntakeRecord=id?{row:rows.find(item=>item.id===id),activity:{rows:[]}}:null;
   window.integrationError=null;window.integrationAudit=null;window.integrationDownload=null;renderIntegration();
+ };
+ window.integrationReactView=async(section='all-orders',page=0,filters={})=>{
+  hideModal();disposeOrderIntakeRegistryReact();orderIntakeActionRun++;
+  orderIntakeRoute=parseOrderIntakeRoute(orderIntakeHref(section,filters));
+  history.replaceState(null,'',orderIntakeRoute.canonicalHash);orderIntakeRecord=null;
+  orderIntakeTable.page=page;orderIntakeTable.selected=new Set([reactRows[0].id]);
+  let candidate=null;
+  root.innerHTML=renderOrderIntake({route:orderIntakeRoute,
+   snapshot:{rows:reactRows,busy:false,hasMore:false,error:''},record:null,tableState:orderIntakeTable,
+   onRegistryModel:props=>{candidate=props;}});
+  const container=root.querySelector('[data-oi-react-host]');
+  const ready=await prepareOrderIntakeRegistryReact();
+  const mounted=Boolean(ready&&candidate&&mountOrderIntakeRegistryReact({
+   container,...candidate,auth,api:db,userId:auth.userId,workspaceId:row.workspace_id
+  }));
+  return {ready,mounted,root:container?.getAttribute('data-oi-react-root')||null,
+   filtered:candidate?.model.filtered.length,visible:candidate?.model.visibleRows.length,
+   pages:candidate?.model.page?.pages??null,page:candidate?.model.page?.page??null};
  };
  window.integrationDelay=()=>{detailDelay=new Promise(resolve=>window.releaseDetail=()=>{detailDelay=null;resolve();});};
  window.integrationRevision=value=>latestRevision=value;
@@ -309,6 +327,85 @@ async function run(){
    }
   }
   console.log('ORDER_INTAKE_BROWSER_PASS: 30 view and 18 dialog combinations; action lifecycle in six viewport/theme combinations');
+
+  // Genuine React host and 909-record registry acceptance.
+  for(const width of [1440,768,390]){
+   await page.call('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
+   for(const theme of ['light','dark']){
+    await page.evaluate('document.documentElement.setAttribute("data-aps-monday-theme",'+JSON.stringify(theme)+')');
+    let result=await page.evaluate("integrationReactView('dashboard')");
+    assert.deepEqual({ready:result.ready,mounted:result.mounted,root:result.root},{ready:true,mounted:true,root:'true'});
+    const dashboardReport=await page.evaluate(`(()=>({
+     width:document.querySelector('.oi-app').getBoundingClientRect().width,
+     right:document.querySelector('.oi-app').getBoundingClientRect().right,
+     viewport:document.documentElement.clientWidth,
+     metrics:document.querySelectorAll('[data-oi-react-dashboard] .oi-metric-card').length,
+     total:document.querySelector('[data-oi-react-dashboard] .oi-metric-card strong')?.textContent,
+     rows:document.querySelectorAll('[data-oi-react-dashboard] .oi-orders-table tbody tr').length,
+     phases:document.querySelectorAll('[data-oi-react-dashboard] .oi-pipeline-phase').length,
+     currencies:document.querySelectorAll('[data-oi-react-dashboard] .oi-finance-table tbody tr').length,
+     nativeFilters:!!document.querySelector('.oi-view-filters form'),
+     reactRoot:!!document.querySelector('[data-oi-react-root]')
+    }))()`);
+    assert.ok(dashboardReport.width>0&&dashboardReport.right<=dashboardReport.viewport+1,'React dashboard viewport '+JSON.stringify(dashboardReport));
+    assert.equal(dashboardReport.metrics,4);assert.equal(dashboardReport.total,'909');
+    assert.equal(dashboardReport.rows,10);assert.ok(dashboardReport.phases>=6);
+    assert.ok(dashboardReport.currencies>=8);assert.equal(dashboardReport.nativeFilters,true);
+    result=await page.evaluate("integrationReactView('all-orders',0)");
+    assert.equal(result.mounted,true);assert.equal(result.visible,50);
+    const registryReport=await page.evaluate(`(()=>({
+     rows:document.querySelectorAll('[data-oi-react-row]').length,
+     selected:document.querySelector('[data-oi-select]')?.checked,
+     actions:document.querySelectorAll('[data-oi-action=row-confirmation]').length,
+     edit:document.querySelectorAll('[data-oi-action=row-edit]').length,
+     columns:document.querySelectorAll('.oi-orders-table thead th').length,
+     filters:!!document.querySelector('.oi-view-filters form')
+    }))()`);
+    assert.equal(registryReport.rows,50);assert.equal(registryReport.selected,true);
+    assert.ok(registryReport.actions>=50);assert.ok(registryReport.edit>=49);
+    assert.equal(registryReport.columns,13);assert.equal(registryReport.filters,true);
+    const commercial=await page.evaluate(`(()=>({
+     decimal:document.querySelector('[data-oi-react-row="33333333-3333-4333-8333-000000000003"] .oi-amount-cell strong')?.textContent.trim(),
+     zero:document.querySelector('[data-oi-react-row="33333333-3333-4333-8333-000000000031"] .oi-amount-cell strong')?.textContent.trim(),
+     missing:document.querySelector('[data-oi-react-row="33333333-3333-4333-8333-000000000002"] .oi-amount-cell strong')?.textContent.trim()
+    }))()`);
+    assert.deepEqual(commercial,{decimal:'$ 123.456789',zero:'SGD 0.00',missing:'—'});
+    console.log('ORDER_INTAKE_REACT_COMMERCIAL_PARITY_PASS '+JSON.stringify(commercial));
+    result=await page.evaluate("integrationReactView('search',0)");
+    assert.equal(result.mounted,true);assert.equal(result.visible,25);
+    assert.equal(await page.evaluate("document.querySelectorAll('[data-oi-react-row]').length"),25);
+    assert.equal(await page.evaluate("document.querySelectorAll('.oi-orders-table thead th').length"),8);
+    result=await page.evaluate("integrationReactView('archived',0)");
+    assert.equal(result.mounted,true);assert.equal(result.visible,25);
+    assert.equal(await page.evaluate("document.querySelectorAll('[data-oi-react-row]').length"),25);
+    console.log('ORDER_INTAKE_REACT_VIEW_PASS '+width+' '+theme+' '+JSON.stringify({dashboard:dashboardReport,registry:registryReport}));
+    if(width===1440&&theme==='light'){
+     const ids=[];
+     for(let pageIndex=0;pageIndex<19;pageIndex++){
+      result=await page.evaluate("integrationReactView('all-orders',"+pageIndex+")");
+      assert.equal(result.mounted,true);assert.equal(result.visible,pageIndex===18?9:50);
+      const pageIds=await page.evaluate("Array.from(document.querySelectorAll('[data-oi-react-row]'),row=>row.dataset.oiReactRow)");
+      ids.push(...pageIds);
+     }
+     assert.equal(ids.length,909);assert.equal(new Set(ids).size,909);
+     result=await page.evaluate("integrationReactView('all-orders',0)");
+     await page.evaluate("document.querySelector('.oi-row-menu summary').click()");
+     await page.evaluate("document.querySelector('[data-oi-action=row-confirmation]').click()");
+     await until(()=>page.evaluate('!!document.querySelector(".modal-backdrop[data-oi-editor]")'),120);
+     const reactAction=await page.evaluate(`({
+      title:document.querySelector('.modal-backdrop[data-oi-editor] h2')?.textContent,
+      drawer:!!document.querySelector('.oi-drawer'),
+      hash:location.hash,
+      focused:document.querySelector('.modal-backdrop[data-oi-editor]')?.contains(document.activeElement)
+     })`);
+     assert.deepEqual(reactAction,{title:'Generate Confirmation',drawer:false,hash:'#/order-intake/all-orders',focused:true});
+     await page.evaluate('document.querySelector(".modal-close").click()');
+     console.log('ORDER_INTAKE_REACT_909_IDENTITY_PASS: 19 pages, 909 unique IDs, 50/25 page sizes and delegated confirmation action');
+    }
+   }
+  }
+  console.log('ORDER_INTAKE_REACT_BROWSER_PASS: dashboard and registry at desktop, tablet and mobile in light and dark themes');
+
  }finally{
   page?.close();if(browser){const exited=new Promise(done=>browser.once('exit',done));
    browser.kill('SIGTERM');await Promise.race([exited,sleep(1500)]);}

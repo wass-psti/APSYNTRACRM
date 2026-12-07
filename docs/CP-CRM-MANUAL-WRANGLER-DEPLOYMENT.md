@@ -20,7 +20,7 @@ If a release deploys but its hosted asset acceptance fails, the workflow attempt
 - The Worker remains `apsyntracrm` in account `521910d64f92c18a0e6e3eb1b2e93c71`.
 - The only production hostname remains `apsyntracrm.watchdog-521.workers.dev`.
 - The application remains under `/APSYNTRACRM/`.
-- GitHub remains private and owns source, build and release history.
+- GitHub remains public and owns source, build and release history.
 - Cloudflare owns Worker hosting and production delivery.
 - Supabase configuration, database state, authentication and existing role behavior remain unchanged.
 - No additional Worker, domain, database migration or paid subscription is introduced.

@@ -1,32 +1,14 @@
 import {oiIcon} from './order-intake-icons.js';
 import {projectSalesIntelligence,financeSummary} from './order-intake-analytics.js';
+import {projectOrderIntakePipeline} from './apps/OrderIntake/registry-model.js';
 
 const esc=value=>String(value??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const phaseDefinitions=[
- {label:'Intake',className:'intake',statuses:['Working on it','Processed']},
- {label:'Procurement',className:'procurement',statuses:['PO Issued to Supplier','PO Acknowledged']},
- {label:'Logistics',className:'logistics',statuses:['Waiting for Delivery','In Transit','Customs Clearance','Delayed']},
- {label:'Receiving & delivery',className:'receiving',statuses:['Arrived','Receiving Report','Delivered']},
- {label:'Completed',className:'completed',statuses:['Collected','Closed']},
- {label:'Cancelled',className:'cancelled',statuses:['Cancelled']}
-];
 function metric(label,value,detail,icon){
  const amountMarkup=Array.isArray(value)?value.map(item=>'<small>'+esc(item)+'</small>').join(''):'<strong>'+esc(value)+'</strong>';
  return '<article class="oi-metric-card"><div><span>'+esc(label)+'</span><span class="oi-metric-icon" aria-hidden="true">'+oiIcon(icon,20)+'</span></div>'+amountMarkup+(detail?'<small>'+esc(detail)+'</small>':'')+'</article>';
 }
-function countStatus(statuses,status){
- return statuses.find(item=>item.label===status)?.count||0;
-}
 function pipeline(rows,statuses){
- const known=new Set(phaseDefinitions.flatMap(phase=>phase.statuses));
- const unknown=statuses.filter(item=>!known.has(item.label));
- const phases=phaseDefinitions.map(phase=>({
-  ...phase,
-  count:phase.statuses.reduce((sum,status)=>sum+countStatus(statuses,status),0),
-  detail:phase.statuses.map(status=>status+' '+countStatus(statuses,status)).join(' · ')
- }));
- if(unknown.length)phases.push({label:'Other / unknown',className:'other',count:unknown.reduce((sum,item)=>sum+item.count,0),detail:unknown.map(item=>item.label+' '+item.count).join(' · ')});
- const total=rows.filter(row=>row.archived!==true).length;
+ const {phases,total}=projectOrderIntakePipeline(rows,statuses);
  const track=phases.map(phase=>'<div class="oi-pipeline-segment oi-phase-'+phase.className+'"><meter min="0" max="'+Math.max(1,total)+'" value="'+phase.count+'" aria-label="'+esc(phase.label+' '+phase.count)+'">'+phase.count+'</meter></div>').join('');
  return '<section class="oi-panel oi-pipeline"><header class="oi-section-heading"><div><h2>'+oiIcon('activity')+'Pipeline</h2><p>'+total+' orders by workflow phase</p></div><a href="#/order-intake/workflow">Open workflow board'+oiIcon('arrow-right',16)+'</a></header>'+
   '<div class="oi-pipeline-track" role="img" aria-label="'+esc(phases.map(phase=>phase.label+' '+phase.count).join(', '))+'">'+track+'</div>'+
@@ -62,8 +44,8 @@ function accountDistribution(items){
 function recentActivity(rows){
  return '<section class="oi-panel oi-recent-activity"><h2>'+oiIcon('clipboard-list')+'Recent Orders Activity</h2><ul>'+rows.filter(row=>row.archived!==true).slice(0,10).map(row=>'<li><div><strong>'+esc(row.po_number)+'</strong><small>'+esc(row.date_received)+'</small></div><span>'+esc(row.status)+'</span></li>').join('')+'</ul></section>';
 }
-export function renderSalesDashboard(rows,{recentOrders='',complete=false}={}){
- const p=projectSalesIntelligence(rows);
+export function renderSalesDashboard(rows,{recentOrders='',complete=false,projection=null}={}){
+ const p=projection??projectSalesIntelligence(rows);
  return '<section class="oi-sales-dashboard" aria-label="Order Intake overview">'+
  (!complete?'<p class="oi-dashboard-coverage" role="status">Overview figures are provisional until every page is retrieved. Current totals cover the loaded records only.</p>':'<p class="oi-dashboard-coverage">All available registry pages retrieved. Refresh to check for newer records.</p>')+
  '<div class="oi-metrics">'+metric('Total orders',p.total,p.native+' CRM · '+p.legacy+' historical','clipboard-list')+

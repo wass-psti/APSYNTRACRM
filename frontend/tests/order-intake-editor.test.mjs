@@ -21,6 +21,7 @@ test('editor validates all backend fields and computes exact financials',()=>{
 });
 test('workspace suggestions are sourced dynamically and currency requires an explicit choice',()=>{
  assert.equal(orderEditorDraft().currency,'');
+ assert.equal(orderEditorDraft().vatRate,'12');
  const html=orderEditorMarkup(draft,{clientName:['Client A'],company:['WASS','PSTI'],industry:['Mining'],accountManager:['Dana Reyes']});
  assert.match(html,/datalist id="oi-suggestions-company"/);
  assert.match(html,/value="WASS"/);
