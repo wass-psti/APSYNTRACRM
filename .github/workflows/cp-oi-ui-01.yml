@@ -11,6 +11,7 @@ on:
       - 'sql/tests/cp-oi-ui-01b1-historical-details.sql'
       - 'scripts/cp-oi-ui-01b1-disposable.sh'
       - 'frontend/order-intake-application.css'
+      - 'frontend/apsyntra-styles.bundle.css'
       - 'frontend/tests/order-intake-*.test.mjs'
       - 'scripts/order-intake-reference-browser.mjs'
       - '.github/workflows/cp-oi-ui-01.yml'
