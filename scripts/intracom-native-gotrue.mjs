@@ -99,7 +99,7 @@ try{
  browser=await chromium.launch({headless:true,...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{}),args:['--no-sandbox','--disable-dev-shm-usage']});
  const p=await browser.newPage({viewport:{width:1440,height:900}}),q=await browser.newPage({viewport:{width:1440,height:900}}),tabletPortrait=await browser.newPage({viewport:{width:834,height:1112}}),tabletLandscape=await browser.newPage({viewport:{width:1024,height:768}});const errors=[];
  for(const page of [p,q,tabletPortrait,tabletLandscape]){page.on('pageerror',err=>errors.push(err.message));page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text());});}
- await p.goto(origin+'/?actor=sales');await p.getByText('Signed in as Fixture Sales').waitFor();
+ await p.goto(origin+'/?actor=sales');await p.locator('.ic-portal__sidebar-footer').getByText('Fixture Sales',{exact:true}).waitFor();
  assert.equal(await p.getByText(/Demo participant|synthetic data only/).count(),0);
  await p.getByRole('button',{name:'New Thread',exact:true}).click();
  await p.getByLabel('Title',{exact:true}).fill('Native browser issue');
@@ -113,7 +113,7 @@ try{
  assert.equal((await s.listThreads({query:'Native browser issue'})).items.length,1);
  console.log('INTRACOM_NATIVE_AMBIGUOUS_COMMIT_RECOVERY_PASS');
  assert.equal(await p.locator('.ic-formatted strong').textContent(),'Native');
- await q.goto(origin+'/?actor=eng');await q.getByText('Signed in as Fixture Engineering').waitFor();
+ await q.goto(origin+'/?actor=eng');await q.locator('.ic-portal__sidebar-footer').getByText('Fixture Engineering',{exact:true}).waitFor();
  await q.getByRole('button',{name:/IC-.*Native browser issue/}).click();
  const duplicateIds=await q.locator('#host [id]').evaluateAll(elements=>{const seen=new Set(),duplicates=new Set();for(const element of elements){if(seen.has(element.id))duplicates.add(element.id);seen.add(element.id);}return [...duplicates];});assert.deepEqual(duplicateIds,[],'Native thread detail must not render duplicate form IDs');
  await q.getByLabel('Reply',{exact:true}).fill('Independent mobile reply');await q.getByRole('button',{name:'Post reply'}).click();
@@ -141,7 +141,7 @@ try{
  for(const item of viewportMatrix){
   await item.page.setViewportSize({width:item.width,height:item.height});
   await item.page.goto(origin+'/?actor=eng');
-  await item.page.getByText('Signed in as Fixture Engineering').waitFor();
+  await item.page.getByRole('heading',{name:'Discussion Feed'}).waitFor();
   assert.equal(await item.page.getByText(/Demo participant|synthetic data only/).count(),0,item.name+' synthetic fallback');
   const portal=item.page.locator('.intracom[data-ic-renderer="react-native"]');
   await portal.waitFor();
