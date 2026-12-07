@@ -5,6 +5,7 @@ import {formatTimeTrackerClock,formatTimeTrackerDateTime} from './time-tracker-t
  */
 import {TT_LOCATIONS,creditedAttendanceMs,creditedAttendanceRecordMs} from './time-tracker-policy.js';
 import {memberAvatarContent} from './member-avatars.js';
+import {timeTrackerArrival,timeTrackerLateMinutes} from './apps/TimeTracker/time-tracker-late-policy.js';
 export const timeTrackerClockParts=value=>{
  const t=new Date(value);
  const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Manila',hour:'2-digit',hourCycle:'h23'}).format(t));
@@ -89,7 +90,7 @@ export function projectTimeTrackerOverview({
   const out=isObject(record.clockOut)&&isTime(record.clockOut.timestamp)?
     record.clockOut.timestamp:null;
   if(out&&Date.parse(out)<Date.parse(record.clockIn.timestamp))continue;
-  const lateMinutes=Math.max(0,arrivalMinutes(record.clockIn.timestamp)-480);
+  const lateMinutes=timeTrackerLateMinutes(record.ownerId,record.clockIn.timestamp);
   const location=allLocations.includes(record.clockIn.location)?
     record.clockIn.location:'Unspecified';
   rows.push(Object.freeze({

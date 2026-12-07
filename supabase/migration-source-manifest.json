@@ -2891,6 +2891,13 @@
       "file": "20261207110000_cp_chatroom_01b_persistent_messaging.sql",
       "bytes": 17537,
       "sha256": "e3e4e693b651d721d7efa43aa71004e913529405b46c649b087b7341f711c270"
+    },
+    {
+      "version": "20261207120000",
+      "name": "cp_tt_late_policy_01",
+      "file": "20261207120000_cp_tt_late_policy_01.sql",
+      "bytes": 11500,
+      "sha256": "b80905f6856ad34e082cc55c9975001b3fb103918103231de3b768353fa69938"
     }
   ],
   "applied_only": [

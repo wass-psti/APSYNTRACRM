@@ -944,3 +944,11 @@ html[data-aps-monday-theme="dark"] #app .tt-application .tt-page-banner > .tt-pa
   #app#app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application > .tt-navigation.fm1-tabs { width: 100%; margin-top: 10px; padding-inline: 6px; }
   #app#app .aps-board-shell.aps-time-tracker-shell .tt-native .fm1-app.tt-application > .tt-navigation.fm1-tabs .tt-nav-tab.fm1-tab { min-height: 44px; padding-inline: 12px; }
 }
+
+/* CP-TT-LATE-POLICY-01: late rule under each employee's department. */
+#app .tt-native .tt-employees-board .tt-employee-late-rule { display:block; margin-top:3px; color:var(--tt-shell-muted,#4a4860); font-size:11.5px; white-space:nowrap; }
+#app .tt-native .tt-employees-board .tt-employee-late-rule.is-extended { color:#24508f; }
+#app .tt-native .tt-employees-board .tt-employee-late-rule.is-flexible { color:#0f7a5c; }
+html[data-aps-monday-theme="dark"] #app .tt-native .tt-employees-board .tt-employee-late-rule.is-extended { color:#9ec2ff; }
+html[data-aps-monday-theme="dark"] #app .tt-native .tt-employees-board .tt-employee-late-rule.is-flexible { color:#7fe0bf; }
+#app#app .aps-board-shell.aps-time-tracker-shell .tt-native .tt-employees-board.tt-employees-unified .tt-employees-table th:last-child:not(:nth-child(2)) { width:136px; }
