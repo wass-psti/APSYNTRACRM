@@ -4,7 +4,9 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { projectTimeTrackerOverview } from "../time-tracker-overview.js";
-import { TimeTrackerOverviewScreen } from "../apps/TimeTracker/ui/components/TimeTrackerOverview.js";
+import {
+  TimeTrackerOverviewScreen,
+} from "../apps/TimeTracker/ui/components/TimeTrackerOverview.js";
 
 const userId = "a1208d7e-8d27-4f77-947a-9c6fcd742ed0";
 const teammateId = "ed2ef1bc-50ea-4eea-8b83-2d6ec8434797";
@@ -87,7 +89,7 @@ const render = (props = {}) =>
     }),
   );
 
-test("command Overview is rendered as a structured React component tree", () => {
+test("command Overview renders as React", () => {
   const html = render();
 
   for (const feature of [
@@ -130,7 +132,7 @@ test("command Overview is rendered as a structured React component tree", () => 
   assert.match(html, /data-target="hours"/);
 });
 
-test("command Overview preserves filter, table and live-clock DOM contracts", () => {
+test("command Overview preserves filters, table and clock hooks", () => {
   const html = render();
 
   for (const id of [
@@ -155,14 +157,14 @@ test("command Overview preserves filter, table and live-clock DOM contracts", ()
   assert.match(html, /id="tt-overview-time"/);
 });
 
-test("React Overview renders no GPS coordinates or private attendance metadata", () => {
+test("React Overview hides GPS coordinates and private metadata", () => {
   const html = render();
 
   assert.doesNotMatch(html, /10\.31|123\.95|10\.3|123\.9/);
   assert.doesNotMatch(html, /Private GPS details|latitude|longitude|geo/);
 });
 
-test("personnel names are rendered as escaped React text, not injected markup", () => {
+test("personnel names render as escaped React text", () => {
   const unsafeDirectory = [
     {
       id: userId,
@@ -193,7 +195,7 @@ test("personnel names are rendered as escaped React text, not injected markup", 
   assert.doesNotMatch(html, /<img src=x onerror=/);
 });
 
-test("Reference Overview is also React-rendered and retains its action targets", () => {
+test("reference Overview renders as React and retains actions", () => {
   const html = render({ referenceShell: true });
 
   assert.match(html, /data-tt-reference-shell/);
@@ -210,7 +212,7 @@ test("Reference Overview is also React-rendered and retains its action targets",
   assert.match(html, /Export attendance/);
 });
 
-test("Reference Overview preserves signed snapshot metrics and PHT date labels", () => {
+test("reference Overview preserves metrics and PHT dates", () => {
   const html = render({ referenceShell: true });
 
   assert.match(html, /Clocked in now/);
