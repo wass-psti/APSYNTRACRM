@@ -2569,7 +2569,7 @@ function renderTimeTrackerApplication(){
    }
   }
   : null;
- timeTrackerReactMarkup = timeTrackerReactScreen
+ timeTrackerReactMarkup = state.ttView==='overview'
   ? '<section class="tt-native" aria-label="TimeTracker attendance application"><div class="tt-unavailable" role="status"><p>TimeTracker Overview is temporarily unavailable.</p><button type="button" data-action="tt-refresh">Refresh</button></div></section>'
   : renderTimeTrackerNative({
   displayName:name(),now,referenceShell:state.ttStandalone===true,
