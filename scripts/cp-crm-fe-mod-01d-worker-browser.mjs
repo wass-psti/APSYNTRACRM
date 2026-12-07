@@ -218,9 +218,6 @@ try {
       const { syncTimeTrackerReact } = await import(
         "/APSYNTRACRM/frontend/time-tracker-react-host.js?v=cp-crm-fe-mod-01d-20261207"
       );
-      const { applyTimeTrackerOverviewFilters } = await import(
-        "/APSYNTRACRM/frontend/time-tracker-overview.js"
-      );
       const fallbackHtml =
         '<section class="tt-native"><p>Native fallback markup</p></section>';
 
@@ -276,14 +273,22 @@ try {
         "Attendance Records",
       ].every((label) => container.textContent.includes(label));
 
+      const setInputValue = (input, value) => {
+        const setter = Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value",
+        ).set;
+        setter.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      };
       const search = container.querySelector("#tt-overview-search");
-      search.value = "Authorized Teammate";
-      applyTimeTrackerOverviewFilters(container);
-      const searchVisibleRows = [
-        ...container.querySelectorAll(".tt-attendance-list tbody tr[data-tt-search]"),
-      ].filter((row) => !row.hidden).length;
-      search.value = "";
-      applyTimeTrackerOverviewFilters(container);
+      setInputValue(search, "Authorized Teammate");
+      await updatePromise;
+      const searchVisibleRows = container.querySelectorAll(
+        ".tt-attendance-list tbody tr[data-tt-search]",
+      ).length;
+      setInputValue(search, "");
+      await updatePromise;
 
       const location = container.querySelector("#tt-overview-location");
       location.value = "Local Field Works";
@@ -327,6 +332,22 @@ try {
       });
       const referenceMounted = Boolean(container.querySelector(".ttr-overview"));
       const referenceFallbackRendered = container.textContent.includes("Native fallback markup");
+      const referenceSearch = container.querySelector("#tt-overview-search");
+      setInputValue(referenceSearch, "Authorized Teammate");
+      await updatePromise;
+      const referenceSearchRows = container.querySelectorAll(
+        ".ttr-overview .ttr-filterbar + .ttr-table-scroll tbody tr",
+      ).length;
+      setInputValue(referenceSearch, "");
+      await updatePromise;
+      const referenceLocation = container.querySelector("#tt-overview-location");
+      referenceLocation.value = "Local Field Works";
+      referenceLocation.dispatchEvent(new Event("change", { bubbles: true }));
+      await updatePromise;
+      const referenceFilterValue = container.querySelector("#tt-overview-location")?.value;
+      const referenceFilteredRows = container.querySelectorAll(
+        ".ttr-overview .ttr-filterbar + .ttr-table-scroll tbody tr",
+      ).length;
       const referenceExport = container.querySelector('[data-action="tt-overview-export"]');
       referenceExport?.click();
 
@@ -355,6 +376,9 @@ try {
         referenceReady,
         referenceMounted,
         referenceFallbackRendered,
+        referenceSearchRows,
+        referenceFilterValue,
+        referenceFilteredRows,
         layout,
         stylesheetLoaded: Boolean(stylesheet),
         disposed: container.childElementCount === 0,
@@ -374,6 +398,9 @@ try {
     assert.equal(result.referenceReady, true, "Reference Overview update did not complete.");
     assert.equal(result.referenceMounted, true, "Reference Overview did not mount as React.");
     assert.equal(result.referenceFallbackRendered, false);
+    assert.equal(result.referenceSearchRows, 1, "Reference Overview search did not filter records.");
+    assert.equal(result.referenceFilterValue, "Local Field Works");
+    assert.equal(result.referenceFilteredRows, 1, "Reference Overview location filter did not update rows.");
     assert.equal(result.layout.navigationVisible, true);
     assert.ok(result.layout.overviewWidth > 0);
     assert.ok(
