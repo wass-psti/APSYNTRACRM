@@ -153,6 +153,12 @@ test("command Overview preserves filter, table and live-clock DOM contracts", ()
   assert.match(html, /data-tt-late="true"/);
   assert.match(html, /<table class="board-table">/);
   assert.match(html, /id="tt-overview-time"/);
+  assert.match(html, /aria-label="TimeTracker attendance application"/);
+  assert.match(html, /aria-label="TimeTracker sections"/);
+  assert.match(html, /role="tablist"/);
+  assert.match(html, /scope="col"/);
+  assert.match(html, /alt=""/);
+  assert.match(html, /aria-hidden="true"/);
 });
 
 test("React Overview renders no GPS coordinates or private attendance metadata", () => {
