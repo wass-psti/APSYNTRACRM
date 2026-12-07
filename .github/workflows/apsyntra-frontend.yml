@@ -199,6 +199,14 @@ jobs:
         run: |
           set -euo pipefail
           node --check scripts/build-intracom-react-host.mjs
+          node --check frontend/apps/Intracom/ui/IntracomApp.js
+          node --check frontend/apps/Intracom/ui/NativePortal.js
+          node --check frontend/apps/Intracom/native-portal.js
+          node --check frontend/apps/Intracom/contracts.js
+          node --check frontend/tests/intracom-react-foundation.test.mjs
+          node --check frontend/tests/intracom-ui-05a.test.mjs
+          node --check scripts/intracom-native-gotrue.mjs
+          node --check scripts/cp-intracom-ui-01-browser.mjs
           node --check scripts/build-timetracker-react-host.mjs
           node --check scripts/cp-crm-fe-mod-01c-worker-browser.mjs
           node --check
@@ -326,6 +334,10 @@ jobs:
         run: |
           npm run test:chatroom
           npx prettier --check frontend/apps/Chatroom/ui/media-contract.ts frontend/apps/Chatroom/ui/media-service.ts frontend/apps/Chatroom/ui/media-ui.ts scripts/cp-chatroom-01e-media-browser.mjs
+      - name: Verify INTRACOM native React source quality
+        run: |
+          npx eslint frontend/apps/Intracom/ui/IntracomApp.js frontend/apps/Intracom/ui/NativePortal.js frontend/apps/Intracom/native-portal.js frontend/apps/Intracom/contracts.js frontend/tests/intracom-react-foundation.test.mjs frontend/tests/intracom-ui-05a.test.mjs scripts/build-intracom-react-host.mjs scripts/cp-intracom-ui-01-browser.mjs
+          npx prettier --check frontend/apps/Intracom/ui/IntracomApp.js frontend/apps/Intracom/ui/NativePortal.js frontend/apps/Intracom/native-portal.js frontend/apps/Intracom/contracts.js frontend/apps/Intracom/ui/portal.css frontend/intracom-host.js frontend/tests/intracom-react-foundation.test.mjs frontend/tests/intracom-ui-05a.test.mjs frontend/tests/fixtures/intracom-react-foundation.js scripts/build-intracom-react-host.mjs scripts/cp-intracom-ui-01-browser.mjs docs/CP-INTRACOM-UI-05A.md docs/intracom-native-backend-contract.md docs/CP-CRM-RELEASE-COORDINATION-01B-INTRACOM-ACTIVATION.md
       - name: Format-check the shared CRM React platform
         run: npx prettier --check tsconfig.json frontend/react/platform/contracts.ts frontend/react/platform/crm-runtime.ts frontend/react/host/mount-react-host.d.ts frontend/react/host/mount-crm-react-host.ts frontend/tests/react-platform-context.test.js docs/CP-CRM-FE-MOD-01B.md frontend/apps/Chatroom/ui/ChatroomApp.ts frontend/apps/Chatroom/ui/management-dialog.ts frontend/apps/Chatroom/ui/directory-service.ts frontend/apps/Chatroom/ui/mount.ts frontend/apps/Chatroom/ui/styles.css docs/CP-CHATROOM-01A.md frontend/apps/Chatroom/ui/messaging-service.ts frontend/apps/Chatroom/ui/protocol.ts frontend/tests/chatroom-messaging.test.mjs
       - name: Check main HTML entry point
