@@ -142,7 +142,7 @@ function CommandSelect({
   );
 }
 
-function TimeTrackerHeader({ access, busy }) {
+export function TimeTrackerHeader({ access, busy, view = "overview" }) {
   const role = access?.moduleRole || "";
   const roleLabel =
     role === "System Admin"
@@ -204,6 +204,20 @@ function TimeTrackerHeader({ access, busy }) {
       h(
         "div",
         { className: "tt-header-utilities" },
+        view === "clock"
+          ? h(
+              "button",
+              {
+                type: "button",
+                className: "tt-header-refresh",
+                "data-action": "tt-refresh",
+                disabled: busy,
+                "aria-label": "Refresh TimeTracker attendance",
+                title: "Refresh attendance",
+              },
+              "↻",
+            )
+          : null,
         h(
           "button",
           {
@@ -255,7 +269,7 @@ function TimeTrackerHeader({ access, busy }) {
   );
 }
 
-function TimeTrackerNavigation({ busy, navigation = {} }) {
+export function TimeTrackerNavigation({ busy, navigation = {}, view = "overview" }) {
   const visibleTabs = OVERVIEW_TABS.filter(
     ([key]) =>
       (key !== "team" || navigation.teamEligible === true) &&
@@ -286,8 +300,8 @@ function TimeTrackerNavigation({ busy, navigation = {} }) {
             role: "tab",
             className:
               "tt-nav-tab fm1-tab" +
-              (key === "overview" ? " is-current is-active" : ""),
-            "aria-selected": key === "overview",
+              (key === view ? " is-current is-active" : ""),
+            "aria-selected": key === view,
             "data-action": "tt-tab",
             "data-target": key,
             disabled: busy,
@@ -342,7 +356,7 @@ function OverviewPageBanner() {
   );
 }
 
-function TimeTrackerPageHeading({ busy }) {
+export function TimeTrackerPageHeading({ busy, view = "overview" }) {
   return h(
     "div",
     { className: "fm1-page-heading tt-application-heading" },
@@ -350,8 +364,14 @@ function TimeTrackerPageHeading({ busy }) {
       "div",
       null,
       h("span", { className: "fm1-eyebrow" }, "TIMEKEEPING WORKSPACE"),
-      h("h2", null, "Overview"),
-      h("p", null, "Daily attendance activity and operational summary."),
+      h("h2", null, view === "clock" ? "Clock" : "Overview"),
+      h(
+        "p",
+        null,
+        view === "clock"
+          ? "Start or end your attendance session using the existing clock workflow."
+          : "Daily attendance activity and operational summary.",
+      ),
     ),
     h(
       "button",
@@ -366,7 +386,7 @@ function TimeTrackerPageHeading({ busy }) {
   );
 }
 
-function TimeTrackerNotices({ busy, writeReady }) {
+export function TimeTrackerNotices({ busy, writeReady }) {
   return h(
     "div",
     { className: "tt-notices", role: "status" },
@@ -394,7 +414,7 @@ function TimeTrackerNotices({ busy, writeReady }) {
   );
 }
 
-function TimeTrackerFooter() {
+export function TimeTrackerFooter() {
   return h(
     "footer",
     { className: "fm1-app-footer tt-application-footer" },
