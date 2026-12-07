@@ -38,7 +38,16 @@ Migrate the TimeTracker Overview screen to actual React components while preserv
 
 ## Validation status
 
-Implementation was merged to public `main` through PR #1168. Mainline regression, React Overview browser acceptance, and hosted Cloudflare revision verification are being reconciled; production acceptance remains pending until the exact deployed revision is confirmed.
+<badge>VERIFIED</badge>
+
+- Implementation is merged to public `main` through PR #1168.
+- The mainline-quality follow-up passed workflow run #47740175083 after synchronizing the branch with current public `main`. All seven disposable PostgreSQL jobs and the frontend job completed successfully.
+- The four-viewport Chromium acceptance passed at desktop (1440×900), tablet portrait (834×1112), tablet landscape (1024×768), and mobile (390×844). Both command and reference Overview mounted as React; search, location, department and status filters, sorting, delegated export/refresh actions, and the native Clock fallback were exercised. No horizontal overflow, page errors, console errors, failed requests, or failed responses were recorded.
+- Existing Overview, CSV, time-format, React-host, accessibility, type-check, ESLint, and Prettier checks passed.
+- The production Worker serves the same `index.html`, `frontend/app.js`, and `frontend/time-tracker-react-host.js` bytes as public `main` at verification time (SHA-256: `234f079e234afbf43421038b3fe3673b3c84693571e2743b3161ff89199331ba`, `fd048f3ccb2daee0c880db04541712a9cdaad89b3973e024a4aa28cf98760249`, and `64b40b8cf1b975e185f814d764d7816f92ea2b932e24307bd064ac1f9744ce56`, respectively). The production cache key includes `cp-crm-fe-mod-01d-20261207`; the generated React bundle and stylesheet both return HTTP 200 and the bundle contains the command and reference Overview component signatures.
+- The follow-up PR #1170 changes only test formatting and validation documentation. It does not alter runtime behavior, production data, database migrations, RPCs, authentication, authorization, or dependencies. No redeployment is required for this test-only correction; production already serves the verified 01D implementation.
+
+The CP-CRM-FE-MOD-01D acceptance scope is complete.
 
 ## Next progression
 
