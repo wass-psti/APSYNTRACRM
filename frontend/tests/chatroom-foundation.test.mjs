@@ -76,20 +76,27 @@ test("Chatroom navigation follows the existing Work Management catalog", () => {
     WORK_MANAGEMENT_WORKSPACE_ID,
     [],
   );
-  const chatroom = applications.find((application) => application.id === "chatroom");
+  const chatroom = applications.find(
+    (application) => application.id === "chatroom",
+  );
 
   assert.equal(chatroom?.href, CHATROOM_ROUTE);
   assert.equal(chatroom?.label, "Chatroom");
   assert.equal(
-    workspaceApplicationRouteAccess(CHATROOM_ROUTE, WORK_MANAGEMENT_WORKSPACE_ID)
-      .allowed,
+    workspaceApplicationRouteAccess(
+      CHATROOM_ROUTE,
+      WORK_MANAGEMENT_WORKSPACE_ID,
+    ).allowed,
     true,
   );
   assert.equal(
     workspaceApplicationRouteAccess(CHATROOM_ROUTE, otherWorkspaceId).allowed,
     false,
   );
-  assert.deepEqual(workspaceApplicationsForNavigation(otherWorkspaceId, []), []);
+  assert.deepEqual(
+    workspaceApplicationsForNavigation(otherWorkspaceId, []),
+    [],
+  );
 });
 
 test("Chatroom host reuses the supplied CRM session and API and disposes its React root", async () => {
@@ -193,7 +200,10 @@ test("production Chatroom shell uses the real CRM directory and contains no prev
   assert.match(markup, /No conversations yet/);
   assert.match(markup, /Select a conversation/);
   assert.doesNotMatch(markup, /Maya Santos|Daniel Cruz|Design Team|Ana Reyes/);
-  assert.doesNotMatch(appSource, /previewMode|PREVIEW_CONVERSATIONS|PREVIEW_MESSAGES/);
+  assert.doesNotMatch(
+    appSource,
+    /previewMode|PREVIEW_CONVERSATIONS|PREVIEW_MESSAGES/,
+  );
   assert.match(appSource, /loadChatroomDirectory/);
   assert.match(markup, /Contacts/);
 });
@@ -243,8 +253,14 @@ test("Chatroom merges existing personnel and workspace members into an alphabeti
       },
     ],
   );
-  assert.equal(contacts.some((contact) => "email" in contact), false);
-  assert.equal(contacts.some((contact) => "role" in contact), false);
+  assert.equal(
+    contacts.some((contact) => "email" in contact),
+    false,
+  );
+  assert.equal(
+    contacts.some((contact) => "role" in contact),
+    false,
+  );
 });
 
 test("Chatroom rejects a DDA snapshot from another workspace", () => {
@@ -293,8 +309,14 @@ test("Chatroom ignores malformed personnel rows and deduplicates by existing rec
   );
 
   assert.equal(contacts.length, 4);
-  assert.equal(contacts.filter((contact) => contact.id === "person-2").length, 1);
-  assert.equal(contacts.filter((contact) => contact.id === "member-2").length, 1);
+  assert.equal(
+    contacts.filter((contact) => contact.id === "person-2").length,
+    1,
+  );
+  assert.equal(
+    contacts.filter((contact) => contact.id === "member-2").length,
+    1,
+  );
   assert.equal(
     contacts.find((contact) => contact.id === "person-2")?.name,
     "Maya Santos",
@@ -310,7 +332,10 @@ test("Chatroom rejects a directory request without an active workspace identity"
     },
   };
 
-  await assert.rejects(loadChatroomDirectory(api, "  "), /workspace is unavailable/);
+  await assert.rejects(
+    loadChatroomDirectory(api, "  "),
+    /workspace is unavailable/,
+  );
   assert.equal(called, false);
 });
 

@@ -59,7 +59,9 @@ function personnelContact(
   return {
     id,
     name,
-    departmentName: departmentId ? departments.get(departmentId) ?? null : null,
+    departmentName: departmentId
+      ? (departments.get(departmentId) ?? null)
+      : null,
     position: readText(person.position),
     company: readText(person.company),
     isHead: person.isHead === true,
@@ -97,7 +99,9 @@ export function parseChatroomDirectorySnapshot(
 ): ChatroomContact[] {
   const root = asRecord(snapshot);
   if (!root || root.workspaceId !== workspaceId) {
-    throw new Error("The personnel directory belongs to a different workspace.");
+    throw new Error(
+      "The personnel directory belongs to a different workspace.",
+    );
   }
 
   const directory = asRecord(root.directory);

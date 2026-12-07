@@ -40,7 +40,7 @@ const safeRows=(records,at,userId)=>{
    clockIn:r.clockIn,clockOut:r.clockOut||null,
    location:String(r.location||'Unspecified').slice(0,100),
    department:String(r.department||'Unassigned').slice(0,100),
-   classification:['Late','On time','Administrative closure'].includes(r.classification)?
+   classification:['Late','On time','Flexible','Administrative closure'].includes(r.classification)?
     r.classification:'Unknown',status:r.status,
    creditedMs:r.status==='Completed'&&Number.isFinite(r.creditedMs)&&r.creditedMs>=0?
     r.creditedMs:null

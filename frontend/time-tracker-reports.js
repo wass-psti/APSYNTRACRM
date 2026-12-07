@@ -73,7 +73,7 @@ const hour=v=>Number(new Intl.DateTimeFormat('en-GB',{
 export function summarizeTimeTrackerReports(rows=[]){
  const completed=rows.filter(r=>r.status==='Completed'&&
   Number.isFinite(r.creditedMs)&&r.creditedMs>=0);
- const eligible=rows.filter(r=>['Late','On time'].includes(r.classification));
+ const eligible=rows.filter(r=>['Late','On time','Flexible'].includes(r.classification));
  const late=eligible.filter(r=>r.classification==='Late');
  const people=new Set(rows.map(r=>r.ownerId||r.name||r.id));
  const departments=new Map(),patterns=new Map(),arrivals=new Map();
