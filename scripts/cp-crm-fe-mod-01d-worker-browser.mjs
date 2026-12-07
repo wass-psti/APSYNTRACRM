@@ -294,6 +294,10 @@ try {
         ".tt-attendance-list tbody tr[data-tt-search]",
       ).length;
 
+      location.value = "all";
+      location.dispatchEvent(new Event("change", { bubbles: true }));
+      await updatePromise;
+
       const sort = container.querySelector("#tt-overview-sort");
       sort.value = "oldest";
       sort.dispatchEvent(new Event("change", { bubbles: true }));
