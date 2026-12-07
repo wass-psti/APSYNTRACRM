@@ -270,9 +270,18 @@ try {
       const banner = container.querySelector('[data-tt-banner="overview"]');
       const bannerImages = [...(banner?.querySelectorAll("img") || [])];
       const bannerImageCount = bannerImages.length;
+      const bannerArtResults = await Promise.all(
+        bannerImages.map(async (image) => {
+          try {
+            await image.decode();
+            return image.naturalWidth > 0;
+          } catch {
+            return false;
+          }
+        }),
+      );
       const bannerArtLoaded =
-        bannerImageCount === 2 &&
-        bannerImages.every((image) => image.complete && image.naturalWidth > 0);
+        bannerImageCount === 2 && bannerArtResults.every(Boolean);
       const nativeFallbackRendered = container.textContent.includes(
         "Native fallback markup",
       );
