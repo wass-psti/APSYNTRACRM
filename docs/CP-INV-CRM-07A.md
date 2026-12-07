@@ -61,7 +61,7 @@ The full Inventory scan found no additional persisted QA/test/demo rows outside 
 
 The operation is implemented in supabase/operations/cp-inv-crm-07a-remove-production-qa.sql.
 
-1. Acquire transaction-scoped SHARE ROW EXCLUSIVE locks on the 20 Inventory tables. Reads remain available; Inventory writes wait only for the short cleanup transaction.
+1. Acquire transaction-scoped SHARE ROW EXCLUSIVE locks with NOWAIT on the 20 Inventory tables. Reads remain available. If an Inventory writer is already active, the cleanup fails immediately and can be retried; after locks are acquired, new writes wait only for the short cleanup transaction.
 2. Assert the exact baseline row count of every Inventory table, exact eight-item SKU set, archive state, zero balances, QA reference identities, completed transfer/requisition state, purchase/receipt relationships, and all 78 command mappings.
 3. Assert the shared workspace and WASS/PSTI company registry exist unchanged.
 4. Delete leaf records before parent records, checking every deleted row count.
@@ -93,7 +93,7 @@ Preserve:
 - Synthetic fixtures used only by the non-production static preview.
 - QA boards and records in other APSYNTRA CRM applications.
 
-No new role, permission, restriction, dependency, training process or model-optimization path is introduced.
+This cleanup does not remove automated tests, CI test fixtures, or static-preview fixtures. No schema changes, role changes, permission changes, new restrictions, dependencies, training processes or model-optimization paths are introduced.
 
 ## Acceptance criteria
 

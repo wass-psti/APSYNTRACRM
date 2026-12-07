@@ -24,7 +24,7 @@ LOCK TABLE
   inventory.transaction_commands,
   inventory.transfers,
   inventory.units
-IN SHARE ROW EXCLUSIVE MODE;
+IN SHARE ROW EXCLUSIVE MODE NOWAIT;
 
 DO $cleanup$
 DECLARE

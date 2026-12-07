@@ -39,7 +39,7 @@ const inventoryTables = [
 ];
 
 test('cleanup is limited to the verified Inventory data schema', () => {
-  assert.match(cleanupSql, /LOCK TABLE[\s\S]+IN SHARE ROW EXCLUSIVE MODE;/);
+  assert.match(cleanupSql, /LOCK TABLE[\s\S]+IN SHARE ROW EXCLUSIVE MODE NOWAIT;/);
   assert.doesNotMatch(cleanupSql, /\b(?:DROP|TRUNCATE|ALTER|GRANT|REVOKE)\b/i);
   assert.doesNotMatch(cleanupSql, /\bDELETE\s+FROM\s+(?:public|auth|storage)\./i);
   assert.doesNotMatch(cleanupSql, /\bCREATE\s+(?:TABLE|FUNCTION|ROLE)\b/i);
