@@ -72,7 +72,7 @@ test('IT issue reporting is removed from the FuelTrans portal', () => {
 });
 
 test('migration seeds roster and protects system admins', () => {
- const sql=readFileSync(new URL('../../supabase/migrations/20261207120000_cp_ft_roles_01_role_configuration.sql',import.meta.url),'utf8');
+ const sql=readFileSync(new URL('../../supabase/migrations/20261207130000_cp_ft_roles_01_role_configuration.sql',import.meta.url),'utf8');
  for(const s of ['lmsenagan@watchdogautomation.com.ph','lampalayohan@watchdogautomation.com.ph',"('jelou', 'enson', 'global_l1_support')","('dale', 'rusiana', 'local_l2_support')",'Protected FuelTrans system administrator'])
   assert.ok(sql.includes(s),s);
 });

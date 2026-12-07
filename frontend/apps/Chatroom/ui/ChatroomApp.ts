@@ -18,9 +18,15 @@ import { lucideNodes } from "../../../lucide-icons.js";
 type ChatSection = "chats" | "contacts" | "calls" | "stories";
 type MobilePanel = "list" | "conversation";
 type DirectoryStatus = "idle" | "loading" | "ready" | "error";
-type LucideNodeTag = "circle" | "line" | "path" | "polygon" | "polyline" | "rect";
-type LucideNode = readonly [tag: LucideNodeTag, attributes: SVGProps<SVGElement>];
-const readLucideNodes = lucideNodes as unknown as (name: string) => LucideNode[];
+type LucideNodeTag =
+  "circle" | "line" | "path" | "polygon" | "polyline" | "rect";
+type LucideNode = readonly [
+  tag: LucideNodeTag,
+  attributes: SVGProps<SVGElement>,
+];
+const readLucideNodes = lucideNodes as unknown as (
+  name: string,
+) => LucideNode[];
 
 export interface ChatroomAppProps {
   onReady?: () => void;
@@ -34,8 +40,8 @@ const NAV_ITEMS: Array<{ id: ChatSection; label: string; icon: string }> = [
 ];
 
 function Icon({ name, size = 18 }: { name: string; size?: number }) {
-  const nodes = readLucideNodes(name).map(
-    ([tag, attributes], index) => h(tag, { ...attributes, key: index }),
+  const nodes = readLucideNodes(name).map(([tag, attributes], index) =>
+    h(tag, { ...attributes, key: index }),
   );
 
   return h(
@@ -57,13 +63,7 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
   );
 }
 
-function Avatar({
-  name,
-  large = false,
-}: {
-  name: string;
-  large?: boolean;
-}) {
+function Avatar({ name, large = false }: { name: string; large?: boolean }) {
   const initials = name
     .trim()
     .split(/\s+/)
@@ -226,7 +226,10 @@ export function ChatroomApp({ onReady }: ChatroomAppProps) {
       })
       .catch((error: unknown) => {
         if (!current) return;
-        console.error("[Chatroom] Existing personnel directory read failed", error);
+        console.error(
+          "[Chatroom] Existing personnel directory read failed",
+          error,
+        );
         setDirectoryError(
           "The existing CRM personnel directory is temporarily unavailable.",
         );
@@ -287,8 +290,7 @@ export function ChatroomApp({ onReady }: ChatroomAppProps) {
               section === "contacts"
                 ? "Search personnel or department"
                 : "Search conversations",
-            disabled:
-              section === "contacts" && directoryStatus !== "ready",
+            disabled: section === "contacts" && directoryStatus !== "ready",
             onChange: (event: ChangeEvent<HTMLInputElement>) =>
               setQuery(event.currentTarget.value),
           }),
@@ -329,10 +331,7 @@ export function ChatroomApp({ onReady }: ChatroomAppProps) {
           "Open Chatroom from the active Work Management workspace to load personnel.",
         icon: "users",
       });
-    } else if (
-      directoryStatus === "idle" ||
-      directoryStatus === "loading"
-    ) {
+    } else if (directoryStatus === "idle" || directoryStatus === "loading") {
       listContent = h(EmptyState, {
         title: "Loading contacts",
         description: "Reading existing personnel and workspace records.",

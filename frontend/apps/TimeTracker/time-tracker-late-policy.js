@@ -1,0 +1,77 @@
+/** CP-TT-LATE-POLICY-01: per-employee late rule (mirrors the database rule).
+ * standard → late after 8:00 AM · extended → late after 10:00 AM · flexible → never late.
+ * Sales and Marketing defaults to extended. An approved OT request on the previous
+ * calendar day gives a standard employee a 10:00 AM late time for that day.
+ * The signed policy comes from timetracker_late_policy_snapshot; without it every
+ * employee uses the standard 8:00 AM rule (the previous behaviour). */
+import {manilaClockMinutes,timeTrackerManilaDay} from './time-tracker-policy.js';
+
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const isoDate=/^\d{4}-\d{2}-\d{2}$/;
+export const TT_LATE_RULES=Object.freeze({
+ standard:Object.freeze({label:'Standard',detail:'Late after 8:00 AM',cutoffMinutes:480}),
+ extended:Object.freeze({label:'Extended',detail:'Late after 10:00 AM',cutoffMinutes:600}),
+ flexible:Object.freeze({label:'Flexible',detail:'Never late',cutoffMinutes:null})
+});
+export const TT_SHIFT_END_MINUTES=1080;
+const rules=new Set(Object.keys(TT_LATE_RULES));
+
+/** Validate the signed snapshot; returns null for anything outside the signed scope. */
+export function projectTimeTrackerLatePolicy(raw,{userId,workspaceId,boardId}={}){
+ if(raw?.contract!=='tt-late-policy-1'||raw.actorId!==userId||raw.workspaceId!==workspaceId||
+  raw.boardId!==boardId||!Array.isArray(raw.employees)||!Array.isArray(raw.otDays)||
+  raw.employees.length>10000||raw.otDays.length>200000)return null;
+ const byUser=new Map();
+ for(const e of raw.employees){
+  if(!uuid.test(e?.userId||'')||byUser.has(e.userId)||!rules.has(e.rule)||
+   (e.override!==null&&!rules.has(e.override)))return null;
+  byUser.set(e.userId,Object.freeze({rule:e.rule,override:e.override,
+   department:typeof e.department==='string'?e.department:null}));
+ }
+ const otDays=new Set();
+ for(const d of raw.otDays){
+  if(!uuid.test(d?.userId||'')||!isoDate.test(d.date||''))return null;
+  otDays.add(d.userId+'|'+d.date);
+ }
+ return Object.freeze({scope:'SIGNED_TIMETRACKER_LATE_POLICY',userId,workspaceId,boardId,
+  canManage:raw.canManage===true,byUser,otDays});
+}
+
+let current=null;
+/** The verified policy used by Log, Overview, Reports and My Hours labels. */
+export function setTimeTrackerLatePolicy(policy){current=policy?.scope==='SIGNED_TIMETRACKER_LATE_POLICY'?policy:null;}
+export function getTimeTrackerLatePolicy(){return current;}
+
+const memberId=ownerId=>String(ownerId||'').replace(/^cloud:/,'');
+const previousDay=day=>{const d=new Date(day+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10);};
+export function timeTrackerLateRule(ownerId,policy=current){
+ return policy?.byUser.get(memberId(ownerId))?.rule||'standard';
+}
+/** Late time in minutes after midnight PHT, or null when the employee is flexible. */
+export function timeTrackerLateCutoffMinutes(ownerId,clockIn,policy=current){
+ const rule=timeTrackerLateRule(ownerId,policy);
+ if(rule==='flexible')return null;
+ if(rule==='extended')return 600;
+ const day=timeTrackerManilaDay(clockIn);
+ if(day&&policy?.otDays.has(memberId(ownerId)+'|'+previousDay(day)))return 600;
+ return 480;
+}
+/** 'Late' | 'On time' | 'Flexible' | 'Unknown' for one clock-in. */
+export function timeTrackerArrival(ownerId,clockIn,policy=current){
+ const minutes=manilaClockMinutes(clockIn);
+ if(minutes===null)return 'Unknown';
+ const cutoff=timeTrackerLateCutoffMinutes(ownerId,clockIn,policy);
+ if(cutoff===null)return 'Flexible';
+ return minutes>cutoff?'Late':'On time';
+}
+export function timeTrackerLateMinutes(ownerId,clockIn,policy=current){
+ const minutes=manilaClockMinutes(clockIn);
+ const cutoff=timeTrackerLateCutoffMinutes(ownerId,clockIn,policy);
+ return minutes===null||cutoff===null?0:Math.max(0,minutes-cutoff);
+}
+/** Short text for the Employees page, e.g. "Late after 10:00 AM · Sales and Marketing default". */
+export function timeTrackerLateRuleText(userId,policy=current){
+ const entry=policy?.byUser.get(userId);
+ if(!entry)return '';
+ return TT_LATE_RULES[entry.rule].detail+(entry.override?' · set for this employee':' · '+(entry.rule==='extended'?'department default':'default'));
+}
