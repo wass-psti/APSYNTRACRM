@@ -1,4 +1,4 @@
-const REACT_HOST_VERSION = "cp-crm-fe-mod-01c-20261207";
+const REACT_HOST_VERSION = "cp-crm-fe-mod-01d-20261207";
 const REACT_HOST_URL = new URL(
   "./apps/TimeTracker/ui/generated/timetracker-react-host.js?v=" +
     REACT_HOST_VERSION,
@@ -90,6 +90,7 @@ export function createTimeTrackerReactHostSync({
     userId = "",
     workspaceId = "",
     html = "",
+    screen = null,
   } = {}) {
     if (
       !container ||
@@ -113,8 +114,9 @@ export function createTimeTrackerReactHostSync({
       active.workspaceId === workspaceId
     ) {
       active.html = typeof html === "string" ? html : "";
+      active.screen = screen;
       try {
-        active.mounted?.update?.({ html: active.html });
+        active.mounted?.update?.({ html: active.html, screen: active.screen });
       } catch (error) {
         const failed = active;
         disposeActive();
@@ -131,6 +133,7 @@ export function createTimeTrackerReactHostSync({
       userId,
       workspaceId,
       html: typeof html === "string" ? html : "",
+      screen,
       mounted: null,
       promise: null,
     };
@@ -153,6 +156,7 @@ export function createTimeTrackerReactHostSync({
           userId,
           workspaceId,
           html: entry.html,
+          screen: entry.screen,
         });
         entry.mounted = mounted;
         const ready = await mounted?.ready;

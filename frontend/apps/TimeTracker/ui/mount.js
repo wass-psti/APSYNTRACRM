@@ -13,7 +13,7 @@ const mountTimeTrackerReactRoot = createReactHostAdapter({
 
 export function mountTimeTrackerReactHost(
   container,
-  { auth, api, userId, workspaceId, html = "" } = {},
+  { auth, api, userId, workspaceId, html = "", screen = null } = {},
 ) {
   if (!container || typeof container !== "object") {
     throw new TypeError("A TimeTracker React host container is required.");
@@ -41,5 +41,6 @@ export function mountTimeTrackerReactHost(
   return mountTimeTrackerReactRoot(container, TimeTrackerApp, {
     runtime,
     html: typeof html === "string" ? html : "",
+    screen,
   });
 }
