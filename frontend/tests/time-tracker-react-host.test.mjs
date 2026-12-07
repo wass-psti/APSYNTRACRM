@@ -179,7 +179,7 @@ test("Overview receives a structured screen model and keeps native markup as fal
   );
 
   assert.match(app, /timeTrackerDisplaySnapshot\(\)/);
-  assert.match(app, /timeTrackerReactScreen\s*=\s*overviewSnapshot/);
+  assert.match(app, /timeTrackerReactScreen\s*=\s*overviewSnapshot\?\.status/);
   assert.match(app, /screen:timeTrackerReactScreen/);
   assert.match(component, /screen\?\.type === "overview"/);
   assert.match(component, /h\(TimeTrackerOverviewScreen, screen\)/);
