@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "vite";
 import { chromium } from "playwright";
 import { fileURLToPath } from "node:url";
+import { WORK_MANAGEMENT_WORKSPACE_ID } from "../frontend/workspace-identity.js";
 
 const configFile = fileURLToPath(new URL("../vite.config.js", import.meta.url));
 const server = await createServer({
@@ -89,17 +90,21 @@ try {
     1,
   );
 
+  const nativeRoot = page.locator(
+    '#native-intracom-root [data-ic-react-root][data-mode="native"]',
+  );
+  assert.equal(await nativeRoot.count(), 1);
   assert.equal(
-    await page
-      .locator('#native-intracom-root [data-ic-react-root][data-mode="native"]')
-      .count(),
+    await nativeRoot.locator('[data-ic-renderer="react-native"]').count(),
     1,
   );
+  assert.equal(await nativeRoot.locator(".ic-portal__nav-item").count(), 5);
+  await nativeRoot.getByRole("heading", { name: "Discussion Feed" }).waitFor();
+  await nativeRoot.getByText("Fixture Employee", { exact: true }).waitFor();
+  await nativeRoot.getByText("Native CRM data", { exact: true }).waitFor();
   assert.equal(
-    await page
-      .locator('#native-intracom-root [data-test-native-legacy="true"]')
-      .count(),
-    1,
+    await nativeRoot.getByText(/Demo participant|synthetic data only/).count(),
+    0,
   );
   const nativeProps = await page.evaluate(() => ({
     signedIn: window.__nativeMountProps.auth.isSignedIn,
@@ -109,9 +114,9 @@ try {
   }));
   assert.deepEqual(nativeProps, {
     signedIn: true,
-    userId: "fixture-user",
+    userId: "00000000-0000-4000-8000-000000000021",
     hasRpc: true,
-    workspaceId: "fixture-workspace",
+    workspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
   });
 
   const gallery = page.locator(".ic-ui-preview");
@@ -201,7 +206,7 @@ try {
     0,
   );
   assert.equal(await page.evaluate(() => window.__legacyDisposed), undefined);
-  assert.equal(await page.evaluate(() => window.__nativeDisposed), true);
+  assert.equal(await page.evaluate(() => window.__nativeDisposed), undefined);
   assert.deepEqual(errors, []);
 
   console.log(

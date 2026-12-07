@@ -5,7 +5,7 @@ import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js';
 import {syncFuelTrans} from './fueltrans-lazy.js';
 import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-02a3';
-import {syncIntracom} from './intracom-host.js?v=cp-intracom-ui-04a-20261204';
+import {syncIntracom} from './intracom-host.js?v=cp-intracom-ui-05a-20261208';
 import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01d-batch-20261207';
 import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-crm-fe-mod-01e2-20261207';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP} from './intracom-route.js';

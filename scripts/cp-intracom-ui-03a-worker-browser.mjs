@@ -268,42 +268,74 @@ try {
         throw new Error("Host retry did not recover the failed mount.");
       }
 
-      // Verify that a renderer exception remains in the React error state and
-      // its own retry action remounts the renderer.
+      // Verify a native repository failure is rendered by React and that the
+      // component retry performs a fresh signed repository read.
       const reactRetryContainer = document.createElement("div");
       document.querySelector("#fixture").append(reactRetryContainer);
-      let rendererAttempts = 0;
-      const rendererUser = "cp-intracom-ui-03a-react-retry-" + innerWidth;
+      let directoryAttempts = 0;
+      const rendererUser = "00000000-0000-4000-8000-000000000031";
       const rendererAuth = { isSignedIn: true, userId: rendererUser };
-      const rendererModule = {
-        mountNativeIntracom(target) {
-          rendererAttempts += 1;
-          if (rendererAttempts === 1) {
-            throw new Error("Synthetic one-time renderer failure.");
+      const rendererApi = {
+        async rpc(name) {
+          if (name === "intracom_directory_v1") {
+            directoryAttempts += 1;
+            if (directoryAttempts === 1) {
+              throw new Error("Synthetic one-time native directory failure.");
+            }
+            return {
+              contract: "intracom-directory-v1",
+              workspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
+              actor: {
+                id: rendererUser,
+                name: "Fixture Native",
+                departmentId: "ENG",
+                company: "WASS",
+              },
+              departments: [
+                {
+                  id: "ENG",
+                  name: "Engineering",
+                  parentId: null,
+                  canPost: true,
+                  canModerate: true,
+                },
+              ],
+              people: [
+                {
+                  id: rendererUser,
+                  name: "Fixture Native",
+                  departmentId: "ENG",
+                  company: "WASS",
+                  office: null,
+                  eligibleDepartments: ["ENG"],
+                  hrReadable: false,
+                },
+              ],
+              canReport: true,
+              officeAvailable: false,
+            };
           }
-          const recovered = document.createElement("p");
-          recovered.textContent = "React renderer recovered";
-          target.append(recovered);
-          return {
-            dispose() {
-              recovered.remove();
-            },
-          };
+          if (name === "intracom_list_v1") {
+            return {
+              contract: "intracom-list-v1",
+              workspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
+              items: [],
+              nextCursor: null,
+            };
+          }
+          throw new Error("Unexpected native retry RPC: " + name);
         },
       };
-      const reactRetry = createIntracomHostSync({
-        native: true,
-        load: async () => rendererModule,
-      });
+      const reactRetry = createIntracomHostSync({ native: true });
       const reactReady = await reactRetry({
         container: reactRetryContainer,
         auth: rendererAuth,
-        api: {},
+        api: rendererApi,
         userId: rendererUser,
         workspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
       });
       if (reactReady !== true) {
-        throw new Error("React host did not retain its recoverable error state.");
+        throw new Error("React native host did not settle its recoverable repository error.");
       }
 
       const waitFor = async (condition, message) => {
@@ -317,16 +349,18 @@ try {
 
       await waitFor(
         () => reactRetryContainer.querySelector(".ic-ui-error button"),
-        "React renderer error state did not display its retry action.",
+        "Native repository error state did not display its retry action.",
       );
       reactRetryContainer.querySelector(".ic-ui-error button").click();
       await waitFor(
         () =>
-          reactRetryContainer.innerText.includes("React renderer recovered"),
-        "React renderer retry did not remount the renderer.",
+          reactRetryContainer.querySelector(
+            '.ic-portal[data-ic-renderer="react-native"]',
+          ),
+        "Native React portal did not recover after repository retry.",
       );
-      if (rendererAttempts !== 2) {
-        throw new Error("React renderer retry did not perform exactly one retry.");
+      if (directoryAttempts !== 2) {
+        throw new Error("Native repository retry did not perform exactly one retry.");
       }
 
       const cleanContainer = mounted.find(
@@ -526,7 +560,7 @@ try {
           .find((item) => item.scenario === "malformed")
           .text.includes("Site survey information missing"),
         hostRetryAttempts: hostAttempts,
-        reactRetryAttempts: rendererAttempts,
+        nativeRepositoryRetryAttempts: directoryAttempts,
         stylesheetLoaded: Boolean(
           document.querySelector("link[data-ic-react-styles]")?.sheet,
         ),
