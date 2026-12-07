@@ -300,6 +300,46 @@ function TimeTrackerNavigation({ busy, navigation = {} }) {
   );
 }
 
+function TimeTrackerPageBanner() {
+  return h(
+    "header",
+    { className: "tt-page-banner", "data-tt-banner": "overview" },
+    h("img", {
+      className: "tt-page-banner-waves",
+      src: "./frontend/assets/tt-banners/waves.svg",
+      alt: "",
+      "aria-hidden": "true",
+      width: "1000",
+      height: "140",
+      decoding: "async",
+      draggable: false,
+    }),
+    h("img", {
+      className: "tt-page-banner-icon",
+      src: "./frontend/assets/tt-banners/overview.svg",
+      alt: "",
+      "aria-hidden": "true",
+      width: "120",
+      height: "100",
+      decoding: "async",
+      draggable: false,
+    }),
+    h(
+      "h2",
+      {
+        className: "tt-page-title",
+        "data-tt-page-title": "",
+      },
+      "Overview",
+    ),
+    h(
+      "p",
+      { className: "tt-page-subtitle" },
+      "Today’s attendance at a glance.",
+    ),
+  );
+}
+
 function TimeTrackerPageHeading({ busy }) {
   return h(
     "div",
@@ -1705,11 +1745,7 @@ export function TimeTrackerOverviewScreen({
       },
       referenceShell ? null : h(TimeTrackerHeader, { access, busy }),
       h(TimeTrackerNavigation, { busy, navigation }),
-      h(
-        "h2",
-        { className: "tt-page-title", "data-tt-page-title": "" },
-        "Overview",
-      ),
+      h(TimeTrackerPageBanner),
       referenceShell ? null : h(TimeTrackerPageHeading, { busy }),
       referenceShell ? null : h(TimeTrackerNotices, { busy, writeReady }),
       referenceShell
