@@ -2933,6 +2933,27 @@
       "file": "20261207170000_cp_chatroom_01e_media.sql",
       "bytes": 12082,
       "sha256": "c55a42117f86f2da68d16024296e2390907dc1154703272d95fa297cfd7e7578"
+    },
+    {
+      "version": "20261208000000",
+      "name": "cp_tt_late_policy_02_stored_threshold",
+      "file": "20261208000000_cp_tt_late_policy_02_stored_threshold.sql",
+      "bytes": 4863,
+      "sha256": "d6793a309daa88d6ad043d9e4215fc12ea6e09a0a3fb212ea10dd298c9805cc0"
+    },
+    {
+      "version": "20261208010000",
+      "name": "cp_tt_late_policy_03_ot_after_shift",
+      "file": "20261208010000_cp_tt_late_policy_03_ot_after_shift.sql",
+      "bytes": 7152,
+      "sha256": "e4ff7c0c49552d88b27cba1f96a8e1b6552201df2e78599c9a00a4b638b44747"
+    },
+    {
+      "version": "20261208020000",
+      "name": "cp_tt_late_policy_04_ot_start",
+      "file": "20261208020000_cp_tt_late_policy_04_ot_start.sql",
+      "bytes": 11838,
+      "sha256": "9534659e3c2623f841468de0a902d5d1991a155ae9eae42664121f6c90252bc7"
     }
   ],
   "applied_only": [
