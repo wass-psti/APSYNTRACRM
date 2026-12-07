@@ -205,7 +205,10 @@ test("TimeTracker React host preserves the existing CRM controller and native re
     app,
     /import \{findTimeTrackerAttendanceBoard,TIMETRACKER_APPLICATION_ROUTE\} from '\.\/time-tracker-application\.js'/,
   );
-  assert.match(app, /timeTrackerReactMarkup = renderTimeTrackerNative\(/);
+  assert.match(
+    app,
+    /timeTrackerReactMarkup = state\.ttView\s*===\s*'overview'\s*\?[\s\S]*?:\s*renderTimeTrackerNative\(/,
+  );
   assert.match(app, /return TIMETRACKER_REACT_HOST_MARKUP;/);
   assert.match(app, /void syncTimeTrackerReact\(\{/);
   assert.match(app, /preserveTimeTrackerReact/);
