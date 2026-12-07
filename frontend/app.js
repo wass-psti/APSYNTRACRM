@@ -2771,8 +2771,16 @@ function mountFundTrackerPresentation(){
   state.context?.workspace_id===candidate.workspaceId&&state.boardId===candidate.boardId&&
   state.frtFinance===candidate.result;
  if(!current())return;
+ // A delayed bundle must not replace a native form the user has begun editing.
+ let interacted=false;
+ const events=['pointerdown','focusin','input','change','keydown'];
+ const retainNative=()=>{interacted=true;};
+ for(const event of events)container.addEventListener(event,retainNative,{capture:true,once:true});
  void prepareFundTrackerRegistryReact().then(ready=>{
-  if(ready&&current())mountFundTrackerRegistryReact({container,...candidate,auth,api:db});
+  if(ready&&current()&&!interacted&&!container.contains(document.activeElement))
+   mountFundTrackerRegistryReact({container,...candidate,auth,api:db});
+ }).finally(()=>{
+  for(const event of events)container.removeEventListener(event,retainNative,true);
  });
 }
  function renderFuelTrackApplication(){

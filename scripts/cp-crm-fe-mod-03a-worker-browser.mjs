@@ -130,6 +130,13 @@ try{
     if(median>100)throw Error('Median React mount overhead exceeded 100ms: '+median);
     adapter.disposeFundTrackerRegistryReact();
     if(slot.querySelector('[data-frt-react-root]'))throw Error('React root not disposed');
+    const direct=await import('./frontend/apps/FundTracker/ui/generated/fund-tracker-react-host.js');
+    const native=render(full,{},false);
+    const mounted=direct.mountFundTrackerHost(native.host,{...native.bridge,auth,api,userId,workspaceId});
+    try{
+     const ready=await Promise.race([mounted.ready,new Promise(resolve=>setTimeout(()=>resolve(false),1000))]);
+     if(!ready)throw Error('Shared CRM host readiness was not signaled');
+    }finally{mounted.dispose();}
     let blockedBridge=false;
     slot.innerHTML=renderFundTrackerNative({result:{status:'BLOCKED',reason:'SIGNED_SESSION_EXPIRED'},onRegistryModel:()=>{blockedBridge=true;}});
     if(blockedBridge||slot.querySelector('[data-frt-react-host]'))throw Error('Blocked view mounted');

@@ -32,7 +32,10 @@ test('existing host, scope and workflow boundaries remain connected',()=>{
  assert.match(app,/function mountFundTrackerPresentation/);
  assert.match(app,/state\.frtFinance===candidate\.result/);
  assert.match(app,/state\.context\?\.workspace_id===candidate\.workspaceId/);
- assert.match(app,/if\(ready&&current\(\)\)mountFundTrackerRegistryReact/);
+ assert.match(app,/if\(ready&&current\(\)&&!interacted&&!container\.contains\(document\.activeElement\)\)/);
+ assert.match(app,/container\.removeEventListener\(event,retainNative,true\)/);
+ const component=readFileSync(new URL('../apps/FundTracker/ui/FundTrackerApp.js',import.meta.url),'utf8');
+ assert.match(component,/useLayoutEffect\(\(\)=>\{onReady\(\);\},\[onReady\]\)/);
  assert.match(app,/case 'frt-finance-detail':/);
  assert.match(app,/case 'frt-finance-page':/);
  assert.match(mount,/createCrmReactHostAdapter/);

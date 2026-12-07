@@ -23,3 +23,5 @@ M4–M7: shared route-local React host, dashboard and table components, controll
 
 ## M8–M11 validation gates
 The Worker fixture compares actual React and native DOM signatures, actions, labels, filters, financial indicators, row identities, canonical order and privacy placeholders. It exercises four roles by three company contexts, 16 responsive light/dark and local/unified presentations, filter/paging and unavailable snapshots, delegated events, disposal, no presentation RPCs, and 100ms median mount-overhead ceiling on the bounded 25-row fixture. The hosted run repeats against the deployed package under existing rollback policy. Genuine signed acceptance remains distinct. Fixture results are not production evidence until the relevant workflow passes.
+
+The shared readiness callback is signaled after the React commit. Delayed bundle activation leaves an interacted-with native form intact until the next controller render, preserving unsaved input. The browser fixture checks the actual generated host readiness promise.
