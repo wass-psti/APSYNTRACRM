@@ -171,7 +171,9 @@ test("the CRM route provides a React mount point", () => {
   assert.match(TIMETRACKER_REACT_HOST_MARKUP, /Loading TimeTracker/);
 });
 
-test("Overview receives a structured screen model and keeps native markup as fallback", () => {
+test(
+  "Overview receives a structured screen model and keeps native markup as fallback",
+  () => {
   const app = readFileSync("frontend/app.js", "utf8");
   const component = readFileSync(
     "frontend/apps/TimeTracker/ui/TimeTrackerApp.js",
@@ -193,7 +195,8 @@ test("Overview receives a structured screen model and keeps native markup as fal
   assert.match(component, /dangerouslySetInnerHTML/);
   assert.match(overview, /export function TimeTrackerOverviewScreen/);
   assert.doesNotMatch(overview, /dangerouslySetInnerHTML|innerHTML/);
-});
+  },
+);
 
 test("the bridge adds no migrations or alternate clients", () => {
   const host = readFileSync("frontend/time-tracker-react-host.js", "utf8");
