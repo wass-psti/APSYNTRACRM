@@ -263,9 +263,17 @@ try {
       });
       const commandMounted = Boolean(container.querySelector(".tt-overview-command"));
       const banner = container.querySelector('[data-tt-banner="overview"]');
-      const bannerArtLoaded = [...(banner?.querySelectorAll("img") || [])].every(
-        (image) => image.complete && image.naturalWidth > 0,
-      );
+      const bannerImages = [...(banner?.querySelectorAll("img") || [])];
+      const bannerArtLoaded = (
+        await Promise.all(
+          bannerImages.map((image) =>
+            image.decode().then(
+              () => image.naturalWidth > 0,
+              () => false,
+            ),
+          ),
+        )
+      ).every(Boolean);
       const nativeFallbackRendered = container.textContent.includes("Native fallback markup");
       const commandFeatures = [
         "Clock-In Distribution",
