@@ -81,7 +81,7 @@ import {normalizeSignedBoardCandidates,normalizeAdminBoardCandidates,adminBoardC
  BOARD_GROUP_ACCESS_ENABLED} from './workspace-board-groups.js';
 import {CreatorAccessClient,WS10_CREATOR_POLICY_ACTIVE} from './ws10-ownership.js';
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './config.js';
-import {PlatformSync,shouldRefreshWorkspaceBoardList,shouldRecheckWorkspaceRoles,shouldResumeDeferredReconciliation,shouldPreserveSignedSessionOnContextFailure} from './platform-sync.js?v=cp-inv-crm-01b4';
+import {PlatformSync,shouldRefreshWorkspaceBoardList,shouldRecheckWorkspaceRoles,shouldResumeDeferredReconciliation,shouldPreserveSignedSessionOnContextFailure} from './platform-sync.js?v=cp-chatroom-01b1-binary-realtime-20261207';
 import {APP_NAME} from './config.js';
 import {runReadOnlyAcceptance,summarizeAcceptance} from './acceptance.js';
 import {runPagesPersistenceAcceptance,QA_BOARD_NAME} from './pages-persistence.js';

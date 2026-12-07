@@ -33,7 +33,7 @@ export const TT_GPS_EVIDENCE_ROLES=Object.freeze(['Supervisor','HR','System Admi
  * (Log details, own and co-workers'). The workspace GPS page keeps TT_GPS_EVIDENCE_ROLES. */
 export const TT_LOG_GPS_ROLES=Object.freeze(['System Admin','IT Administrator','HR','Supervisor','Finance','Employee','OJT']);
 /** Roles whose own list_module_state projection is not workspace-wide; they use the signed shared read. */
-export const TT_SHARED_READ_ROLES=Object.freeze(['Employee','OJT','Supervisor','Finance']);
+export const TT_SHARED_READ_ROLES=Object.freeze(TT_ROLES.filter(role=>!TT_TEAM_OVERVIEW_ROLES.includes(role)));
 export const TT_POLICY=Object.freeze({
  version:'1.0',standardClockInMinutes:480,unpaidBreakStartMinutes:720,
  unpaidBreakEndMinutes:780,requiredWorkMs:9*60*60*1000
@@ -208,7 +208,12 @@ export function projectTimeTrackerSharedRead(response,access,internId=null){
   ...r,canReviewOt:false,canReviewDuration:false,canEditDecision:false,
   canWithdraw:response.ojtParity===true&&internId!==null&&r.ownerId==='ojt:'+internId&&r.submittedBy===access.userId&&r.status==='Submitted'
  })));
- return Object.freeze({internId,log,ojtParity:response.ojtParity===true,internAttendance:Object.freeze(internAttendance),overtime});
+ // Public, read-only Overview of every employee's attendance today (no write capability).
+ const overview=internId===null?projectTimeTrackerOverview({value:response.attendance,directory:response.directory,
+  userId:access.userId,moduleRole:access.moduleRole,sharedRead:true}):null;
+ const directory=Object.freeze(response.directory.filter(u=>isRecord(u)&&uuid.test(u.id||'')&&u.status==='active')
+  .map(u=>Object.freeze({id:u.id,display_name:String(u.display_name||'Workforce member').slice(0,100),status:'active'})));
+ return Object.freeze({internId,log,overview,directory,ojtParity:response.ojtParity===true,internAttendance:Object.freeze(internAttendance),overtime});
 }
 
 export class TimeTrackerNativeClient{
@@ -329,7 +334,9 @@ export class TimeTrackerNativeClient{
   const ojtAttendanceRead=!clockOnly&&canManageOjt?
    this.api.rpc('timetracker_ojt_admin_attendance',{p_board_id:boardId})
     .then(response=>({response}),error=>({error})):Promise.resolve(null);
-  const sharedReadRequest=!clockOnly&&!designatedSharedOjt&&TT_SHARED_READ_ROLES.includes(access.moduleRole)?
+  // Every role without full attendance access gets the signed workspace-wide read view.
+  const publicReader=!designatedSharedOjt&&TT_SHARED_READ_ROLES.includes(access.moduleRole);
+  const sharedReadRequest=!clockOnly&&publicReader?
    latePolicyRead.then(()=>this.sharedReadSnapshot(boardId,access))
     .then(response=>({response}),error=>({error})):Promise.resolve(null);
   let raw=null,row=null;
@@ -515,7 +522,7 @@ export class TimeTrackerNativeClient{
    }
   }
   let sharedRead=null;
-  if(!clockOnly&&!designatedSharedOjt&&TT_SHARED_READ_ROLES.includes(access.moduleRole)){
+  if(!clockOnly&&publicReader){
    const sharedReply=await sharedReadRequest;
    if(sharedReply.error)throw sharedReply.error;
    sharedRead=sharedReply.response;
@@ -532,7 +539,9 @@ export class TimeTrackerNativeClient{
     attendanceWritesAccepted:designatedSharedOjt?false:attendanceWritesAccepted,
     employeeDepartment,employees,departmentCatalog,latePolicy},
    ojtRoster,ojtAdmin,ojtAdminAttendance,
-   records,otRequests,autoClockout,autoClockoutUnavailable,overview,log,
+   records,otRequests,autoClockout,autoClockoutUnavailable,
+   // Public Overview: everyone's attendance today, read-only, for non-admin roles.
+   overview:sharedRead?.overview||overview,log,
    revision:row?Number(row.revision):0,active:records.find(x=>x.status==='Active')||null};
  }
  /** Set (or clear, rule=null) one employee's late rule, then verify by signed readback. */
