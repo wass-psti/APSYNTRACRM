@@ -601,7 +601,7 @@ export function renderTimeTrackerLog({
  adminEligible=false,adminFullAccess=adminEligible,adminCanCreate=adminFullAccess,adminDirectory=[],adminDepartments=[],selectedIds=[],adminEditor=null,adminDeleteConfirm=null,
  adminBusy=false,adminError='',adminSuccess=''
 }={}){
- const {options,rows,visible,approvedOtRecords,editableVisible,standardSelected,query,summary,places,scopeLabel,totals,departments,selectionLabel}=timeTrackerLogModel({records,scope,filters,now,otRequests,otContractActive,selectedIds});
+ const {options,rows,visible,approvedOtRecords,editableVisible,standardSelected,query,summary,places,scopeLabel,totals,departments,allSelected,someSelected,selectionLabel}=timeTrackerLogModel({records,scope,filters,now,otRequests,otContractActive,selectedIds});
  return '<section class="tt-log tt-log-command" aria-label="'+scopeLabel+'" data-tt-log-reference>'+
   '<header class="tt-log-reference-header"><h2>Attendance Log</h2>'+
    '<section class="tt-log-controls" aria-label="Attendance Log filters">'+
