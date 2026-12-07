@@ -3226,7 +3226,7 @@ function render(){
   if(state.workspaceTransitionPending||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId||!auth.isSignedIn){syncChatroom();shell(sharedApplicationLoading());}
   else{
    shell(CHATROOM_HOST_MARKUP);
-   void syncChatroom({container:root.querySelector('#chatroom-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id});
+   void syncChatroom({container:root.querySelector('#chatroom-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id,realtime:platformSync});
   }
  }
  else if(state.view===INTRACOM_SECTION){

@@ -317,3 +317,38 @@ test('bulk import summary broadcast invalidates the authorized board once',async
  assert.equal(x.invalidations.at(-1).reason,'broadcast');
  x.ctl.stop();
 });
+
+test('Chatroom joins one private user topic on the existing signed socket',async()=>{
+ const x=fake(),received=[];
+ x.ctl.start({userId:uid,workspaceId:wid,boardIds:[b1]});
+ const dispose=x.ctl.subscribePrivateTopic('chatroom:user:'+uid,event=>received.push(event),{userId:uid,workspaceId:wid});
+ await x.wait();await x.join(x.sockets[0]);
+ const socket=x.sockets[0],topic='realtime:chatroom:user:'+uid;
+ assert.equal(x.sockets.length,1);
+ const frame=socket.sent.find(m=>m[2]===topic&&m[3]==='phx_join');
+ assert.ok(frame);
+ assert.equal(frame[4].config.private,true);
+ assert.equal(frame[4].access_token,'signed-jwt');
+ socket.emit([null,null,topic,'broadcast',{event:'chatroom-change',payload:{conversation_id:b2,kind:'message',sequence:1,body:'not trusted'}}]);
+ assert.deepEqual(received,[{conversation_id:b2,kind:'message',sequence:1}]);
+ socket.emit([null,null,'realtime:chatroom:user:'+id(9),'broadcast',{event:'chatroom-change',payload:{conversation_id:b2,kind:'message',sequence:2}}]);
+ assert.equal(received.length,1);
+ x.setToken('rotated-token');await x.ctl.tickHeartbeat(socket,x.ctl.generation);
+ assert.ok(socket.sent.some(m=>m[2]===topic&&m[3]==='access_token'&&m[4].access_token==='rotated-token'));
+ dispose();
+ assert.ok(socket.sent.some(m=>m[2]===topic&&m[3]==='phx_leave'));
+ assert.equal(socket.readyState,1);
+ x.ctl.stop();
+});
+test('Chatroom subscription refusal preserves board transport',async()=>{
+ const x=fake();x.ctl.start({userId:uid,workspaceId:wid,boardIds:[b1]});
+ x.ctl.subscribePrivateTopic('chatroom:user:'+uid,()=>{},{userId:uid,workspaceId:wid});
+ await x.wait();const socket=x.sockets[0];socket.open();
+ for(const m of socket.sent.filter(m=>m[3]==='phx_join')){
+  socket.emit([m[0],m[1],m[2],'phx_reply',{status:m[2].startsWith('realtime:board:')?'ok':'error'}]);
+ }
+ await x.wait();
+ assert.equal(socket.readyState,1);
+ assert.equal(x.ctl.joined.size,1);
+ x.ctl.stop();
+});
