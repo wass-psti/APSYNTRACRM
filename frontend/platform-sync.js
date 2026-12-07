@@ -41,6 +41,24 @@ export function shouldResumeDeferredReconciliation(status,{blocked=false}={}){
   status?.detail==='Pending authoritative reconciliation';
 }
 const noop=()=>{};
+/** Decode only the documented v2 server-side JSON User Broadcast used by Chatroom.
+ * Board transport and all existing signed scope / payload checks remain unchanged.
+ */
+function decodeChatroomBroadcast(raw){
+ if(!(raw instanceof ArrayBuffer))return null;
+ const bytes=new Uint8Array(raw);
+ if(bytes.length<5||bytes[0]!==4||bytes[4]!==1)return null;
+ const topicEnd=5+bytes[1];
+ const eventEnd=topicEnd+bytes[2];
+ const payloadStart=eventEnd+bytes[3];
+ if(payloadStart>=bytes.length)return null;
+ const decoder=new TextDecoder('utf-8',{fatal:true});
+ const topic=decoder.decode(bytes.subarray(5,topicEnd));
+ const event=decoder.decode(bytes.subarray(topicEnd,eventEnd));
+ if(!topic.startsWith('realtime:chatroom:user:')||event!=='chatroom-change')return null;
+ const payload=JSON.parse(decoder.decode(bytes.subarray(payloadStart)));
+ return [null,null,topic,'broadcast',{event,payload}];
+}
 export class PlatformSync {
  constructor({auth,api,url,publishableKey,WebSocketImpl=globalThis.WebSocket,
   setTimeoutFn=globalThis.setTimeout?.bind(globalThis),
@@ -161,6 +179,7 @@ export class PlatformSync {
    const endpoint='wss://'+base.host+'/realtime/v1/websocket?apikey='+
     encodeURIComponent(this.publishableKey)+'&vsn=2.0.0';
    const ws=new this.WebSocketImpl(endpoint);
+   ws.binaryType='arraybuffer';
    this.socket=ws;
    this.connectTimeout=this.setTimeoutFn?.(()=>{
     this.connectTimeout=null;
@@ -270,8 +289,8 @@ export class PlatformSync {
   }catch{this.stop();this.status('error','Signed session verification failed');}
  }
  receive(ws,gen,raw){
-  if(ws!==this.socket||gen!==this.generation||typeof raw!=='string')return;
-  let packet;try{packet=JSON.parse(raw);}catch{return;}
+  if(ws!==this.socket||gen!==this.generation)return;
+  let packet;try{packet=typeof raw==='string'?JSON.parse(raw):decodeChatroomBroadcast(raw);}catch{return;}
   if(!Array.isArray(packet)||packet.length!==5)return;
   const [joinRef,ref,topic,event,payload]=packet;
   if(typeof topic!=='string'||typeof event!=='string')return;
