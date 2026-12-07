@@ -6,7 +6,7 @@ import {captureRecoveryFields} from './tradelink/draft-recovery-state.js';
 import {syncFuelTrans} from './fueltrans-lazy.js';
 import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-02a3';
 import {syncIntracom} from './intracom-host.js?v=cp-intracom-ui-04a-20261204';
-import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-crm-fe-mod-01c-20261207';
+import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-crm-fe-mod-01d-20261207';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP} from './intracom-route.js';
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01';
 import {syncEmployeeEvaluation} from './employee-evaluation-host.js?v=cp-ee-crm-02a2';
@@ -1727,7 +1727,7 @@ function shell(body){
  void syncTimeTrackerReact({
   container:timeTrackerReactContainer,
   auth,api:db,userId:state.context?.user_id,workspaceId:state.context?.workspace_id,
-  html:timeTrackerReactHtml
+  html:timeTrackerReactHtml,screen:timeTrackerReactScreen
  }).then(()=>{
   if(timeTrackerReactContainer?.isConnected&&shellElement?.isConnected&&
      state.view==='board'&&state.tab==='attendance'&&
@@ -2512,6 +2512,7 @@ function timeTrackerDisplaySnapshot(){
  return projectTimeTrackerOjtView(state.ttAttendance,state.ttOjtSelected,state.ttOjtSnapshot);
 }
 let timeTrackerReactMarkup = "";
+let timeTrackerReactScreen = null;
 let timeTrackerReactAppliedMarkup = null;
 function mountTimeTrackerLeaveManagerIfNeeded(){
  if(state.view!=='board'||state.tab!=='attendance'||state.ttView!=='leave')return;
@@ -2537,10 +2538,39 @@ function renderTimeTrackerApplication(){
  // changes clear the snapshot before loading, so this only retains same-route data.
  if((state.ttReadLoading||state.nativeInitialRead==='attendance')&&!state.ttAttendance){
   timeTrackerReactMarkup = "";
+  timeTrackerReactScreen = null;
   return sharedApplicationLoading();
  }
+ const now = new Date();
+ const overviewSnapshot = state.ttView === 'overview'
+  ? timeTrackerDisplaySnapshot()
+  : null;
+ timeTrackerReactScreen = overviewSnapshot?.status === 'VERIFIED_READ' && overviewSnapshot.overview
+  ? {
+   type:'overview',
+   overview:overviewSnapshot.overview,
+   snapshot:overviewSnapshot,
+   access:overviewSnapshot.access,
+   now,
+   filters:state.ttOverviewFilters,
+   busy:state.ttBusy,
+   writeReady:overviewSnapshot.access?.attendanceWritesAccepted===true,
+   referenceShell:state.ttStandalone===true,
+   navigation:{
+    teamEligible:state.roleVerified===true&&!isSharedOjtActor(),
+    gpsEligible:timeTrackerGpsEvidenceEligible()&&!isSharedOjtActor(),
+    employeesEligible:canViewTimeTrackerEmployees(overviewSnapshot.access),
+    leaveEligible:!isSharedOjtActor()
+   },
+   onFiltersChange:nextFilters=>{
+    if(state.view!=='board'||state.tab!=='attendance'||state.ttView!=='overview')return;
+    state.ttOverviewFilters={...state.ttOverviewFilters,...nextFilters};
+    render();
+   }
+  }
+  : null;
  timeTrackerReactMarkup = renderTimeTrackerNative({
-  displayName:name(),referenceShell:state.ttStandalone===true,
+  displayName:name(),now,referenceShell:state.ttStandalone===true,
   ojtSelected:timeTrackerOjtScope()?state.ttOjtSelected:null,
   ojtAttendance:timeTrackerOjtScope()?state.ttOjtSnapshot:null,
   ojtBusy:state.ttOjtBusy,ojtPending:state.ttOjtPending,
@@ -16061,7 +16091,7 @@ root.addEventListener('change',event=>{
  if(['tt-overview-location','tt-overview-department','tt-overview-status','tt-overview-sort'].includes(event.target.id)&&
     state.view==='board'&&state.ttView==='overview'){
   const key=event.target.id.slice('tt-overview-'.length);
-  const {overview}=state.ttAttendance||{};
+  const {overview}=timeTrackerDisplaySnapshot()||{};
   const value=event.target.value;
   if(overview&&(
     key==='location'&&(value==='all'||overview.locations.some(x=>x.location===value))||
