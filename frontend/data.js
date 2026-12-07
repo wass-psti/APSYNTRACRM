@@ -180,7 +180,8 @@ const BOARD_READ_RPC=new Set([
  'employee_evaluation_management_snapshot','employee_evaluation_my_snapshot','employee_evaluation_personnel_snapshot_v1',
  'fm1_service_status_v1','fm1_list_tickets_v1','fm1_ticket_detail_v1',
  'fm1_notification_inbox_v1','fm1_deadline_warning_policy_v1','fm1_operational_report_v1',
- 'inventory_snapshot_v1','inventory_stock_detail_v1','inventory_documents_v1','inventory_metrics_v1','inventory_batches_v1','inventory_stock_overview_v1','inventory_item_labels_v1','inventory_purchases_v1','inventory_purchase_sources_v1','inventory_purchase_history_v1','inventory_purchase_metrics_v1','inventory_purchase_context_v1','inventory_report_v1','inventory_operational_summary_v1','inventory_identifier_lookup_v1','inventory_replenishment_policy_v1'
+ 'inventory_snapshot_v1','inventory_stock_detail_v1','inventory_documents_v1','inventory_metrics_v1','inventory_batches_v1','inventory_stock_overview_v1','inventory_item_labels_v1','inventory_purchases_v1','inventory_purchase_sources_v1','inventory_purchase_history_v1','inventory_purchase_metrics_v1','inventory_purchase_context_v1','inventory_report_v1','inventory_operational_summary_v1','inventory_identifier_lookup_v1','inventory_replenishment_policy_v1',
+ 'chatroom_directory_v1','chatroom_list_conversations_v1','chatroom_list_messages_v1'
 ]);
 // Exact, reviewed write contracts only. Partial-prefix regular expressions
 // can silently miss full RPC names, preventing successful writes from
@@ -238,7 +239,8 @@ const DOMAIN_MUTATION_RPC=new Set([
  'material_request_hub_approve_request','material_request_hub_reject_request',
  'material_request_hub_release_request','material_request_hub_add_update',
  'material_request_hub_register_attachment',
- 'inventory_save_item_v1','inventory_archive_item_v1','inventory_save_reference_v1','inventory_post_movement_v1','inventory_transfer_command_v1','inventory_requisition_command_v1','inventory_batch_command_v1','inventory_purchase_command_v1','inventory_stocktake_command_v1','inventory_set_replenishment_policy_v1'
+ 'inventory_save_item_v1','inventory_archive_item_v1','inventory_save_reference_v1','inventory_post_movement_v1','inventory_transfer_command_v1','inventory_requisition_command_v1','inventory_batch_command_v1','inventory_purchase_command_v1','inventory_stocktake_command_v1','inventory_set_replenishment_policy_v1',
+ 'chatroom_open_direct_v1','chatroom_create_group_v1','chatroom_send_message_v1','chatroom_mark_delivered_v1','chatroom_mark_read_v1'
 ]);
 
 const NON_BOARD_DOMAIN_RPC=new Set([
@@ -443,7 +445,7 @@ export class DomainApi {
    const token=this.auth?.accessToken,userId=this.auth?.userId;
    // Teams snapshots bracket compare-and-swap writes and must never join a
    // pre-commit in-flight read. Other known read contracts retain coalescing.
-   const freshTeamsRead=name==='apsyntra_org_teams_snapshot'||name==='apsyntra_teams_snapshot';
+   const freshTeamsRead=name==='apsyntra_org_teams_snapshot'||name==='apsyntra_teams_snapshot'||name.startsWith('chatroom_');
    const shareRead=knownRead&&!freshTeamsRead&&typeof token==='string'&&token.length>0&&!options.signal;
    const readKey=shareRead?JSON.stringify([userId,token,this.boardReadGeneration,name,
     stableRequestValue(args),options.readTimeoutMs??null,options.retryUnauthorized??true]):null;
