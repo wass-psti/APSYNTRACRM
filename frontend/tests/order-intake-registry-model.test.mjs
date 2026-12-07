@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {projectOrderIntakeRegistry} from '../apps/OrderIntake/registry-model.js';
 import {filterOrderIntakeRows} from '../order-intake-read-state.js';
 import {projectSalesIntelligence} from '../order-intake-analytics.js';
+import {projectOrderIntakePipeline} from '../apps/OrderIntake/registry-model.js';
 
 const currencies=['PHP','USD','EUR','GBP','JPY','SGD','AUD','CAD'];
 const rows=Object.freeze(Array.from({length:909},(_,i)=>Object.freeze({
@@ -57,4 +58,20 @@ test('native and historical values retain separate financial bases',()=>{
  const p=project('dashboard',{},state,{...snapshot,rows:[native,{...rows[2],currency:'PHP'}]});
  assert.equal(p.dashboard.native,1);assert.equal(p.dashboard.legacy,1);
  assert.deepEqual(p.dashboard.finance.map(g=>[g.basis,g.amount]),[['historical','123.456789'],['native','100.00']]);
+});
+
+
+test('shared workflow pipeline retains known, unknown and archived status counts',()=>{
+ const pipelineRows=[
+  {...rows[0],archived:false,status:'Working on it'},
+  {...rows[1],archived:false,status:'Delayed'},
+  {...rows[2],archived:false,status:'New historical status'},
+  {...rows[3],archived:true,status:'Working on it'}
+ ];
+ const statuses=projectSalesIntelligence(pipelineRows).statuses;
+ const pipeline=projectOrderIntakePipeline(pipelineRows,statuses);
+ assert.equal(pipeline.total,3);
+ assert.equal(pipeline.phases.find(phase=>phase.label==='Intake').count,1);
+ assert.equal(pipeline.phases.find(phase=>phase.label==='Logistics').count,1);
+ assert.equal(pipeline.phases.find(phase=>phase.label==='Other / unknown').count,1);
 });
