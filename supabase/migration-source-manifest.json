@@ -2905,6 +2905,13 @@
       "file": "20261207130000_cp_ft_roles_01_role_configuration.sql",
       "bytes": 14257,
       "sha256": "226a6bed9f51186c94bfc0cd62b066a6f4d0d125116ce664b0e8c8ab89a3ac49"
+    },
+    {
+      "version": "20261207140000",
+      "name": "cp_tt_visibility_01_workspace_wide",
+      "file": "20261207140000_cp_tt_visibility_01_workspace_wide.sql",
+      "bytes": 8920,
+      "sha256": "57aed01e8d5e063dd56b2527e375204f9338a4a3e453d4d6299b26371dd8b5c9"
     }
   ],
   "applied_only": [

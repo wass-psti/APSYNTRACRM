@@ -160,7 +160,9 @@ test('native signed snapshot wires sanitized all-date Log without weakening pers
  assert.equal(snapshot.log.rows[0].name,'Engineering Member');
  const native=readFileSync('frontend/time-tracker-ui.js','utf8');
  const app=readFileSync('frontend/app.js','utf8');
- assert.match(native,/result\.log\?\.rows/);
+ // CP-TT-VISIBILITY-01: Reports and Calendar use the same workspace-wide signed rows as the Log.
+ assert.match(native,/rows:timeTrackerLogRowsForSnapshot\(result\)/);
+ assert.match(native,/records:timeTrackerLogRowsForSnapshot\(result\)/);
  assert.match(app,/timeTrackerLogCsv/);
  assert.match(app,/ttAttendance\.log\?\.rows/);
 });

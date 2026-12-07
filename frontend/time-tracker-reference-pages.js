@@ -7,6 +7,7 @@ import {formatTimeTrackerDurationMs as hours} from './time-tracker-duration-form
 import {formatTimeTrackerClock as clock,formatTimeTrackerDateTime} from './time-tracker-time-format.js';
 import {classifyTimeTrackerMonitor,formatMonitorDuration,summarizeTimeTrackerMonitorHistory} from './time-tracker-monitor.js';
 import {memberAvatarContent} from './member-avatars.js';
+import {timeTrackerLogRowsForSnapshot} from './time-tracker-log.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const H=3600000,D=86400000;
 const dayMs=d=>Date.parse(d+'T00:00:00Z');
@@ -50,7 +51,9 @@ const roster=(snapshot)=>{
  for(const x of directory){const id='cloud:'+x.id;if(!map.has(id))map.set(id,{ownerId:id,name:x.display_name||'Signed member',status:'Not in',clockIn:null,clockOut:null,creditedMs:null,lateMinutes:0});}
  return [...map.values()];
 };
-const rowsOf=s=>s.log?.rows||s.records||[];
+// CP-TT-VISIBILITY-01: Calendar and Reports use the same workspace-wide signed rows
+// as the Log (shared read for Employee/OJT/Supervisor/Finance, team log for HR/Admin).
+const rowsOf=s=>s?.status==='VERIFIED_READ'?timeTrackerLogRowsForSnapshot(s):(s?.log?.rows||s?.records||[]);
 const statusOf=r=>r.status==='Active'?(r.lateMinutes?'Late':'Working'):r.status==='Completed'?'Completed':'Not in yet';
 const peopleRows=people=>people.map(r=>[avatar(r.name,r),chip(statusOf(r),r.status==='Active'?(r.lateMinutes?'warn':'good'):'neutral'),esc(r.clockIn?clock(r.clockIn):'—'),'<strong>'+esc(Number.isFinite(r.creditedMs)?hours(r.creditedMs):'—')+'</strong>']);
 const pending=s=>(s.otRequests||[]).filter(r=>r.status==='Submitted');

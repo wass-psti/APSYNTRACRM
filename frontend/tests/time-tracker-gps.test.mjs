@@ -43,7 +43,7 @@ test('broad attendance snapshot remains GPS-free and cannot supply the scoped GP
 });
 
 import {TimeTrackerNativeClient} from '../time-tracker-native.js';
-test('signed server GPS endpoint accepts bootstrap, Supervisor, HR and System Admin only',async()=>{
+test('signed GPS evidence is available to every individual TimeTracker role (CP-TT-VISIBILITY-01)',async()=>{
  const assigned='10000000-0000-4000-8000-000000000012';
  const payload={...raw};
  const make=(moduleRole,bootstrap=false,foreign=false,freshRole=moduleRole)=>{
@@ -73,18 +73,18 @@ test('signed server GPS endpoint accepts bootstrap, Supervisor, HR and System Ad
   return {client,get calls(){return calls;}};
  };
  const params={from:'2026-11-01',to:'2026-11-02'};
- for(const [role,bootstrap] of [['Supervisor',false],['HR',false],['System Admin',false],['Employee',true]]){
+ for(const [role,bootstrap] of [['Supervisor',false],['HR',false],['System Admin',false],['Employee',true],['Employee',false],['Finance',false],['IT Administrator',false],['OJT',false]]){
   const x=make(role,bootstrap);
   assert.equal((await x.client.gpsEvidence(board,params)).events.length,1);
   assert.equal(x.calls,1);
  }
- for(const role of ['Employee','Finance','IT Administrator','OJT']){
+ for(const role of ['Viewer','']){
   const x=make(role,false);
-  await assert.rejects(()=>x.client.gpsEvidence(board,params),/GPS evidence access requires/);
+  await assert.rejects(()=>x.client.gpsEvidence(board,params));
   assert.equal(x.calls,0);
  }
- const revoked=make('HR',false,false,'Employee');
- await assert.rejects(()=>revoked.client.gpsEvidence(board,params),/revoked during the request/);
+ const revoked=make('HR',false,false,'Viewer');
+ await assert.rejects(()=>revoked.client.gpsEvidence(board,params),/revoked during the request|role assignment unavailable/);
  assert.equal(revoked.calls,1);
  const cross=make('Supervisor',false,true);
  await assert.rejects(()=>cross.client.gpsEvidence(board,params),/Signed GPS scope mismatch/);
