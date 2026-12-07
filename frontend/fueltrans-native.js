@@ -1,6 +1,8 @@
 import {mountFuelTrans} from './fueltrans/app.js';
 import {connectFuelTrans} from './fueltrans/supabase-client.js';
 import {registeredRoleNameMap} from './registered-role-name.js';
+import {ProfileAvatarClient} from './profile-avatar-client.js';
+import {mountAvatarImages} from './profile-avatar.js';
 let mounted=null;
 /** Retain form state across host redraws, dispose on identity/workspace/board exit. */
 export function syncFuelTrans({container,auth,api,boardId,workspaceId,userId,route='dashboard',base=null,refresh=false,onMutation}){
@@ -27,9 +29,11 @@ export function syncFuelTrans({container,auth,api,boardId,workspaceId,userId,rou
  queueStyles.href=new URL('./fueltrans/queue-reference26.css',import.meta.url).href;
  const analyticsStyles=document.createElement('link');analyticsStyles.rel='stylesheet';
  analyticsStyles.href=new URL('./fueltrans/analytics-audit01.css',import.meta.url).href;
+ const rolesStyles=document.createElement('link');rolesStyles.rel='stylesheet';
+ rolesStyles.href=new URL('./fueltrans/roles01.css',import.meta.url).href;
  const loaderStyles=document.createElement('link');loaderStyles.rel='stylesheet';
  loaderStyles.href=new URL('./board-loading.css',import.meta.url).href;
- const root=document.createElement('div');root.className='ft-root';shadow.append(stylesheet,referenceStyles,operationalStyles,stationStyles,reconcileStyles,queueStyles,analyticsStyles,loaderStyles,root);container.replaceChildren(element);
+ const root=document.createElement('div');root.className='ft-root';shadow.append(stylesheet,referenceStyles,operationalStyles,stationStyles,reconcileStyles,queueStyles,analyticsStyles,rolesStyles,loaderStyles,root);container.replaceChildren(element);
  const appBase=base||('#/boards/'+boardId+'/fueltrans');
  const context={auth,api,boardId,workspaceId,userId,onMutation,
   isCurrent:()=>element.isConnected&&auth.userId===userId&&
@@ -42,6 +46,10 @@ export function syncFuelTrans({container,auth,api,boardId,workspaceId,userId,rou
    return context.isCurrent()?registeredRoleNameMap(snapshot,workspaceId):new Map();
   }catch{return new Map();} // Domain-only admins keep their existing editor without broader profile authority.
  };
- const dispose=mountFuelTrans(root,{workspaceId,route,base:appBase,readRegisteredNames});
+ // CP-FT-ROLES-01: members' APSYNTRA CRM profile pictures (signed, short-lived URLs).
+ let avatarClient=null;
+ try{if(typeof auth?.token==='function'&&typeof auth?.refresh==='function'&&typeof auth?.authorized==='function')avatarClient=new ProfileAvatarClient({auth});}catch{avatarClient=null;}
+ const hydrateAvatars=target=>avatarClient&&context.isCurrent()?mountAvatarImages(target,avatarClient,null,null):undefined;
+ const dispose=mountFuelTrans(root,{workspaceId,route,base:appBase,readRegisteredNames,hydrateAvatars});
  mounted={key,element,root,disconnect,dispose,refresh:()=>root.dispatchEvent(new Event('apsyntra:refresh'))};
 }

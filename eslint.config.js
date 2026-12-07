@@ -26,6 +26,9 @@ export default [
       "frontend/tests/tradelink-recovery-controller.test.mjs",
       "frontend/tests/tradelink-save-recovery.test.mjs",
       "scripts/cp-tl-autosave-05-browser.mjs",
+      "frontend/apps/TimeTracker/ui/components/TimeTrackerLog*.js",
+      "frontend/tests/cp-crm-fe-mod-01e2-log-react.test.mjs",
+      "scripts/cp-crm-fe-mod-01e2-worker-browser.mjs",
     ],
     languageOptions: {
       ecmaVersion: "latest",

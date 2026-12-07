@@ -339,3 +339,18 @@ export async function readRecentTicketEvents(workspaceId,{limit=200}={}){
  const q=new URLSearchParams({select:'id,ticket_id,workspace_id,actor_user_id,event_type,before_state,after_state,recorded_at',workspace_id:`eq.${workspaceId}`,order:'id.desc',limit:String(limit)});
  return select('fueltrans_ticket_events_v2',q.toString());
 }
+// CP-FT-ROLES-01: FuelTrans role configuration (roster read + admin assignment).
+const ROLE_RPC01=Object.freeze({
+ fueltrans_role_roster_v1:{params:['p_workspace_id'],read:true},
+ fueltrans_role_assign_v1:{params:['p_workspace_id','p_target_user_id','p_role','p_expected_updated_at'],read:false}
+});
+export async function callRoleRpc(name,payload){
+ const spec=ROLE_RPC01[name];
+ if(!spec||!payload||Object.keys(payload).sort().join(',')!==[...spec.params].sort().join(','))throw Error('Unexpected role configuration request.');
+ if(!UUID08.test(String(payload.p_workspace_id)))throw Error('Invalid workspace.');
+ const s=await currentSession();if(!s)throw Error('Authentication required.');
+ const url=`${CONFIG.url}/rest/v1/rpc/${name}`+(spec.read?'?'+new URLSearchParams(payload):'');
+ const {data}=await request(url,spec.read?{token:s.access_token}:{method:'POST',token:s.access_token,body:payload});
+ if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Role configuration returned an unexpected response.');
+ return data;
+}

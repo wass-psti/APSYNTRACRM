@@ -79,6 +79,8 @@ const searchText=r=>[r.name,r.location,r.department,r.classification,r.status,
  manilaDay(r.clockIn),phtTime(r.clockIn)]
  .map(x=>String(x??'').toLocaleLowerCase()).join(' ');
 
+export {periods as TT_LOG_PERIODS,statuses as TT_LOG_STATUSES,sortModes as TT_LOG_SORT_MODES,searchText as timeTrackerLogSearchText};
+
 export function filterTimeTrackerLogRows(records=[],filters={},now=new Date()){
  const options={...TT_LOG_DEFAULT_FILTERS,...filters};
  const period=periods.some(([id])=>id===options.period)?options.period:'all';
@@ -138,13 +140,17 @@ const locationsPalette=[
  ['Local Field Works','local'],['Out of Town Assignment','outtown'],
  ['International Field Assignments','international']
 ];
-function locationDistribution(rows){
+export function timeTrackerLogLocationDistribution(rows){
  const total=rows.length;
  const buckets=locationsPalette.map(([location,color])=>({
   location,color,count:rows.filter(r=>r.location===location).length
  }));
  const unknown=rows.filter(r=>!TT_LOCATIONS.includes(r.location)).length;
  if(unknown)buckets.push({location:'Unspecified',color:'other',count:unknown});
+ return {total,buckets};
+}
+function locationDistribution(rows){
+ const {total,buckets}=timeTrackerLogLocationDistribution(rows);
  return '<section class="tt-log-location-panel" aria-label="Location distribution">'+
   '<div class="tt-log-section-heading"><h4>⌖ &nbsp; LOCATION DISTRIBUTION</h4>'+
    '<span>'+total+' sessions across '+buckets.filter(x=>x.count>0).length+
@@ -161,7 +167,7 @@ function locationDistribution(rows){
    '<span><i class="tt-log-dot tt-log-dot-'+x.color+'"></i>'+esc(x.location)+
    ' <strong>'+x.count+'</strong></span>').join('')+'</div></section>';
 }
-function dailyOperations(rows,now){
+export function timeTrackerLogDailyOperations(rows,now){
  const today=manilaDay(now);
  const todays=rows.filter(r=>manilaDay(r.clockIn)===today);
  const before=todays.filter(r=>r.classification==='On time').length;
@@ -177,6 +183,10 @@ function dailyOperations(rows,now){
   ['✎','Manual Edits','—',null,'neutral'],
   ['⚡','Stagnant (14h+)',stagnant,ratio(stagnant,total),'red']
  ];
+ return {total,items};
+}
+function dailyOperations(rows,now){
+ const {total,items}=timeTrackerLogDailyOperations(rows,now);
  return '<section class="tt-log-operations" aria-label="Today daily operations">'+
   '<div class="tt-log-section-heading"><h4>DAILY OPERATIONS</h4>'+
    '<span>'+total+' authorized clock-in'+(total===1?'':'s')+
@@ -190,7 +200,7 @@ function dailyOperations(rows,now){
     widthBucket(rate===null?0:rate)+'"></i></div></article>').join('')+
   '</div></section>';
 }
-function shiftProgress(rows,now){
+export function timeTrackerLogShiftProgress(rows,now){
  const today=manilaDay(now);
  const todays=rows.filter(r=>manilaDay(r.clockIn)===today);
  const active=todays.filter(r=>r.status==='Active').length;
@@ -203,15 +213,19 @@ function shiftProgress(rows,now){
   ['TOTAL',todays.length],['ACTIVE',active],['ON-SITE',office],
   ['LATE',late],['CREDITED HRS',durationLabel(credits)],['DONE',complete]
  ];
+ return {cards,complete,total:todays.length};
+}
+function shiftProgress(rows,now){
+ const {cards,complete,total}=timeTrackerLogShiftProgress(rows,now);
  return '<div class="tt-log-shift-strip" aria-label="Today shift progress">'+
   '<div class="tt-log-shift-cards">'+cards.map(([label,value])=>
    '<div><strong>'+esc(value)+'</strong><span>'+esc(label)+'</span></div>').join('')+'</div>'+
   '<div class="tt-log-progress"><span>SHIFT PROGRESS</span>'+
-   '<progress value="'+complete+'" max="'+Math.max(1,todays.length)+
+   '<progress value="'+complete+'" max="'+Math.max(1,total)+
    '" aria-label="Completed sessions among today clock-ins"></progress>'+
-   '<strong>'+complete+' / '+todays.length+'</strong></div></div>';
+   '<strong>'+complete+' / '+total+'</strong></div></div>';
 }
-function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=false,gpsError='',gpsErrorRecordId='',mapEnabled=false,mapTheme='map',adminEligible=false,adminFullAccess=false,adminCanCreate=false,adminBusy=false,modal=false}={}){
+export function timeTrackerLogDetailModel(row,now,{gpsEligible=false,gpsData=null}={}){
  const start=Date.parse(row.clockIn),end=Date.parse(row.clockOut||now);
  const elapsed=Math.max(0,end-start);
  const active=row.status==='Active';
@@ -233,6 +247,10 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
  const available=events.length>0;
  const gpsStatus=available?'Recorded':covered&&!gpsData?.truncated?
   'Not recorded':'Not loaded';
+ return {elapsed,active,duration,credit,eventLabel,events,covered,available,gpsStatus};
+}
+function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=false,gpsError='',gpsErrorRecordId='',mapEnabled=false,mapTheme='map',adminEligible=false,adminFullAccess=false,adminCanCreate=false,adminBusy=false,modal=false}={}){
+ const {elapsed,active,duration,credit,eventLabel,events,covered,available,gpsStatus}=timeTrackerLogDetailModel(row,now,{gpsEligible,gpsData});
  const locationEvidence=gpsEligible?
   (available?
    '<div class="tt-log-gps-evidence" aria-label="Signed attendance GPS fixes">'+
@@ -384,6 +402,7 @@ const logInitials=name=>String(name||'Signed member').trim().split(/\s+/).filter
 const logRowTime=value=>validTime(value)?formatTimeTrackerClock(value,{seconds:true}):'—';
 const logRowDate=value=>new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Manila',month:'short',day:'numeric',year:'numeric'}).format(new Date(value));
 const locationLabel=value=>value==='Office-Base Duty'?'Office':value==='Offsite (Home)'?'Offsite · Home':value;
+export {logInitials,logRowTime,logRowDate,locationLabel,phtDate,phtTime,dateTime,durationLabel,ratio,widthBucket};
 const logIcon=body=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+body+'</svg>';
 const icons={
  filter:logIcon('<path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
@@ -399,7 +418,7 @@ const icons={
 const iconButton=(action,label,icon,disabled=false,cls='')=>'<button type="button" class="tt-log-icon '+cls+'" aria-label="'+esc(label)+'" title="'+esc(label)+'" data-action="'+action+'"'+(disabled?' disabled':'')+'>'+icons[icon]+'</button>';
 const field=(label,id,values,selected)=>'<label class="tt-log-filter-field"><span>'+label+'</span>'+choices(id,values,selected)+'</label>';
 
-const TT_LOG_COLUMNS=Object.freeze([["in","Clock In"],["person","Employee"],["location","Working Location"],["department","Department"],["out","Clock Out"],["duration","Work Duration"],["status","Status"]]);
+export const TT_LOG_COLUMNS=Object.freeze([["in","Clock In"],["person","Employee"],["location","Working Location"],["department","Department"],["out","Clock Out"],["duration","Work Duration"],["status","Status"]]);
 const LOG_WIDTH_MIN=96,LOG_WIDTH_MAX=960,LOG_WIDTH_STEP=16;
 export function boundTimeTrackerLogWidth(value){
  return Math.max(LOG_WIDTH_MIN,Math.min(LOG_WIDTH_MAX,Math.round((Number(value)||LOG_WIDTH_MIN)/LOG_WIDTH_STEP)*LOG_WIDTH_STEP));
@@ -553,14 +572,7 @@ const sessionRow=(r,query='',now=new Date(),gpsOptions={})=>{
     state==='Active'?'tt-log-badge-active':'tt-log-badge-unknown')+'">'+esc(state)+'</span></span>'+
   '</summary>'+(gpsOptions.expandedRecordIds?.includes(r.id)?'':safeSessionDetails(r,now,gpsOptions))+'</details></td></tr>';
 };
-export function renderTimeTrackerLog({
- records=[],scope='OWN_ATTENDANCE_ONLY',filters={},now=new Date(),busy=false,
- otRequests=[],otContractActive=false,
- gpsEligible=false,gpsData=null,gpsBusy=false,gpsError='',gpsErrorRecordId='',
- expandedRecordIds=[],mapEnabled=false,mapTheme='map',
- adminEligible=false,adminFullAccess=adminEligible,adminCanCreate=adminFullAccess,adminDirectory=[],adminDepartments=[],selectedIds=[],adminEditor=null,adminDeleteConfirm=null,
- adminBusy=false,adminError='',adminSuccess=''
-}={}){
+export function timeTrackerLogModel({records=[],scope='OWN_ATTENDANCE_ONLY',filters={},now=new Date(),otRequests=[],otContractActive=false,selectedIds=[]}={}){
  const options={...TT_LOG_DEFAULT_FILTERS,...filters};
  const rows=filterTimeTrackerLogRows(records,{...options,search:''},now);
  const visible=filterTimeTrackerLogRows(records,options,now);
@@ -578,6 +590,18 @@ export function renderTimeTrackerLog({
  const allSelected=visibleStandard.length>0&&visibleStandard.every(r=>standardSelected.includes(r.id));
  const someSelected=visibleStandard.some(r=>standardSelected.includes(r.id));
  const selectionLabel=allSelected?'true':someSelected?'mixed':'false';
+ return {options,rows,visible,approvedOtRecords,editableVisible,standardSelected,query,summary,places,scopeLabel,totals,departments,visibleStandard,allSelected,someSelected,selectionLabel};
+}
+
+export function renderTimeTrackerLog({
+ records=[],scope='OWN_ATTENDANCE_ONLY',filters={},now=new Date(),busy=false,
+ otRequests=[],otContractActive=false,
+ gpsEligible=false,gpsData=null,gpsBusy=false,gpsError='',gpsErrorRecordId='',
+ expandedRecordIds=[],mapEnabled=false,mapTheme='map',
+ adminEligible=false,adminFullAccess=adminEligible,adminCanCreate=adminFullAccess,adminDirectory=[],adminDepartments=[],selectedIds=[],adminEditor=null,adminDeleteConfirm=null,
+ adminBusy=false,adminError='',adminSuccess=''
+}={}){
+ const {options,rows,visible,approvedOtRecords,editableVisible,standardSelected,query,summary,places,scopeLabel,totals,departments,allSelected,someSelected,selectionLabel}=timeTrackerLogModel({records,scope,filters,now,otRequests,otContractActive,selectedIds});
  return '<section class="tt-log tt-log-command" aria-label="'+scopeLabel+'" data-tt-log-reference>'+
   '<header class="tt-log-reference-header"><h2>Attendance Log</h2>'+
    '<section class="tt-log-controls" aria-label="Attendance Log filters">'+
