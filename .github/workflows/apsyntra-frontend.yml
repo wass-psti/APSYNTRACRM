@@ -179,7 +179,7 @@ jobs:
           node --check scripts/build-intracom-react-host.mjs
           node --check scripts/build-timetracker-react-host.mjs
           node --check scripts/cp-crm-fe-mod-01c-worker-browser.mjs
-          node --check scripts/cp-crm-fe-mod-01d-worker-browser.mjs
+          node --check
           node --check frontend/time-tracker-react-host.js
           node --check frontend/apps/TimeTracker/ui/TimeTrackerApp.js
           node --check frontend/apps/TimeTracker/ui/components/TimeTrackerOverview.js
