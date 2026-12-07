@@ -171,32 +171,26 @@ test("the CRM route provides a React mount point", () => {
   assert.match(TIMETRACKER_REACT_HOST_MARKUP, /Loading TimeTracker/);
 });
 
-test(
-  "Overview receives a structured screen model and keeps native markup as fallback",
-  () => {
-    const app = readFileSync("frontend/app.js", "utf8");
-    const component = readFileSync(
-      "frontend/apps/TimeTracker/ui/TimeTrackerApp.js",
-      "utf8",
-    );
-    const overview = readFileSync(
-      "frontend/apps/TimeTracker/ui/components/TimeTrackerOverview.js",
-      "utf8",
-    );
+test("Overview receives a structured screen model and keeps native markup as fallback", () => {
+  const app = readFileSync("frontend/app.js", "utf8");
+  const component = readFileSync(
+    "frontend/apps/TimeTracker/ui/TimeTrackerApp.js",
+    "utf8",
+  );
+  const overview = readFileSync(
+    "frontend/apps/TimeTracker/ui/components/TimeTrackerOverview.js",
+    "utf8",
+  );
 
-    assert.match(app, /timeTrackerDisplaySnapshot\(\)/);
-    assert.match(
-      app,
-      /timeTrackerReactScreen\s*=\s*overviewSnapshot\?\.status/,
-    );
-    assert.match(app, /screen:timeTrackerReactScreen/);
-    assert.match(component, /screen\?\.type === "overview"/);
-    assert.match(component, /h\(TimeTrackerOverviewScreen, screen\)/);
-    assert.match(component, /dangerouslySetInnerHTML/);
-    assert.match(overview, /export function TimeTrackerOverviewScreen/);
-    assert.doesNotMatch(overview, /dangerouslySetInnerHTML|innerHTML/);
-  },
-);
+  assert.match(app, /timeTrackerDisplaySnapshot\(\)/);
+  assert.match(app, /timeTrackerReactScreen\s*=\s*overviewSnapshot\?\.status/);
+  assert.match(app, /screen:timeTrackerReactScreen/);
+  assert.match(component, /screen\?\.type === "overview"/);
+  assert.match(component, /h\(TimeTrackerOverviewScreen, screen\)/);
+  assert.match(component, /dangerouslySetInnerHTML/);
+  assert.match(overview, /export function TimeTrackerOverviewScreen/);
+  assert.doesNotMatch(overview, /dangerouslySetInnerHTML|innerHTML/);
+});
 test("the bridge adds no migrations or alternate clients", () => {
   const host = readFileSync("frontend/time-tracker-react-host.js", "utf8");
   const mount = readFileSync("frontend/apps/TimeTracker/ui/mount.js", "utf8");
