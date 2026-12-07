@@ -231,8 +231,10 @@ test("Overview exposes accessible navigation, controls and landmarks", () => {
     );
     assert.match(html, /aria-label="TimeTracker sections"/);
     assert.match(html, /role="tablist" aria-label="TimeTracker views"/);
-    assert.match(html, /aria-label="Refresh authorized attendance"/);
   }
+
+  assert.match(commandHtml, /aria-label="Refresh authorized attendance"/);
+  assert.match(referenceHtml, /aria-label="Refresh attendance"/);
 
   for (const id of [
     "tt-overview-search",
