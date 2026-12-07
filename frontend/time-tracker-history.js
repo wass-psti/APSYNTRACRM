@@ -3,6 +3,7 @@
  * A broad module role cannot elevate another role or reveal raw GPS/audit payloads.
  */
 import {TT_LOCATIONS,creditedAttendanceRecordMs,completedLogWorkDurationMs,manilaClockMinutes} from './time-tracker-policy.js';
+import {timeTrackerArrival,timeTrackerLateMinutes} from './apps/TimeTracker/time-tracker-late-policy.js';
 import {TT_TEAM_OVERVIEW_ROLES} from './time-tracker-overview.js';
 
 const isObject=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
@@ -47,8 +48,7 @@ export function projectTimeTrackerLog({value,directory=[],userId,moduleRole,shar
   const invalidOut=Boolean(record.clockOut)&&!outTime;
   const closed=record.clockOut?.status==='administratively_closed'||
     record.reconciliation?.type==='legacy_duplicate_session';
-  const classification=closed?'Administrative closure':
-   manilaClockMinutes(inTime)>480?'Late':'On time';
+  const classification=closed?'Administrative closure':timeTrackerArrival(record.ownerId,inTime);
   const status=outTime?'Completed':invalidOut?'Unknown':'Active';
   const location=TT_LOCATIONS.includes(record.clockIn.location)?
    record.clockIn.location:'Unspecified';

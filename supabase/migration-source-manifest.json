@@ -2884,6 +2884,13 @@
       "file": "20261207100000_cp_crm_teams_07_ojt_identities.sql",
       "bytes": 7504,
       "sha256": "a921b65f44867439425cc1f0d6d8b5e48a4e585aa3ebd97c1a8e33b15b5f101b"
+    },
+    {
+      "version": "20261207120000",
+      "name": "cp_tt_late_policy_01",
+      "file": "20261207120000_cp_tt_late_policy_01.sql",
+      "bytes": 11500,
+      "sha256": "b80905f6856ad34e082cc55c9975001b3fb103918103231de3b768353fa69938"
     }
   ],
   "applied_only": [
