@@ -10,7 +10,7 @@ assert.ok(
   ].includes(base),
 );
 const url = base + "/APSYNTRACRM/__cp_chatroom_media_fixture.html";
-const html =
+const fixtureHtml =
   '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/APSYNTRACRM/frontend/apsyntra-styles.bundle.css"><style>#fixture{width:calc(100% - 340px);margin:auto}@media(max-width:768px){#fixture{width:calc(100% - 24px)}}</style></head><body><main id="fixture"></main></body></html>';
 const browser = await chromium.launch({
   headless: true,
@@ -31,6 +31,23 @@ try {
     const page = await browser.newPage({
       viewport: { width, height: 900 },
       permissions: ["microphone"],
+    });
+    // Apply the actual served application CSP to the media fixture. This catches
+    // production-only restrictions that a permissive synthetic page misses.
+    const entry = await page.request.get(base + "/APSYNTRACRM/");
+    assert.ok(entry.ok(), "Application entry must be available");
+    const csp = (await entry.text()).match(
+      /<meta http-equiv="Content-Security-Policy" content="[^"]+"\s*\/?\s*>/i,
+    );
+    assert.ok(csp, "Served application CSP must be present");
+    const html = fixtureHtml.replace("<head>", "<head>" + csp[0]);
+    await page.addInitScript(() => {
+      window.cpMediaCspViolations = [];
+      document.addEventListener("securitypolicyviolation", (event) => {
+        if (event.effectiveDirective === "media-src") {
+          window.cpMediaCspViolations.push(event.blockedURI);
+        }
+      });
     });
     const errors = [],
       stored = new Map(),
@@ -386,8 +403,19 @@ try {
     await stop.waitFor();
     await page.waitForTimeout(1250);
     await stop.click();
-    await draft.locator("audio").waitFor();
+    const preview = draft.locator("audio");
+    await preview.waitFor();
     await page.waitForFunction(() => window.cpMediaFixture.stopped());
+    await preview.evaluate((audio) => audio.play());
+    await page.waitForFunction(() => {
+      const audio = document.querySelector(".chatroom-media-draft audio");
+      return audio && audio.currentTime > 0 && !audio.error;
+    });
+    await preview.evaluate((audio) => audio.pause());
+    assert.deepEqual(
+      await page.evaluate(() => window.cpMediaCspViolations),
+      [],
+    );
     await send.click();
     const voice = root
       .locator(".chatroom-message-row")
@@ -402,6 +430,10 @@ try {
       Array.from(
         document.querySelectorAll(".chatroom-media-content audio"),
       ).some((a) => a.currentTime > 0),
+    );
+    assert.deepEqual(
+      await page.evaluate(() => window.cpMediaCspViolations),
+      [],
     );
     assert.equal(stored.size, 3);
     assert.equal(await page.evaluate(() => window.cpMediaFixture.calls()), 3);
