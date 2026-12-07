@@ -117,7 +117,10 @@ test("command Overview is rendered as a structured React component tree", () => 
   assert.match(html, /class="tt-page-banner" data-tt-banner="overview"/);
   assert.match(html, /src="\.\/frontend\/assets\/tt-banners\/waves\.svg"/);
   assert.match(html, /src="\.\/frontend\/assets\/tt-banners\/overview\.svg"/);
-  assert.match(html, /class="tt-page-subtitle">Today’s attendance at a glance\.<\/p>/);
+  assert.match(
+    html,
+    /class="tt-page-subtitle">Today’s attendance at a glance\.<\/p>/,
+  );
   assert.match(html, /Authorized workspace team/);
   assert.match(html, /Signed Operator/);
   assert.match(html, /Authorized Teammate/);
