@@ -1402,7 +1402,10 @@ function ReferenceAvatar({ name, row }) {
     h(
       "span",
       { className: "ttr-avatar" },
-      ...memberAvatarElements(name, row?.ownerId ?? row?.userId ?? row?.user_id),
+      ...memberAvatarElements(
+        name,
+        row?.ownerId ?? row?.userId ?? row?.user_id,
+      ),
     ),
     h("strong", null, name || "Signed member"),
   );
