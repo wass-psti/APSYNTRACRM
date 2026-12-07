@@ -62,6 +62,9 @@ function verifiesOjtChange(snapshot,action,args){
  if(action==='add_all_ojt')return ojt.identities.every(i=>inTeam(i.internId));
  return false;
 }
+/** Teams follows the CRM-wide light/dark theme (html[data-aps-monday-theme]). */
+const appTheme=()=>typeof document==='undefined'||!document.documentElement?'dark':
+ document.documentElement.dataset.apsMondayTheme==='dark'?'dark':'light';
 export class TeamsController {
  constructor({api,auth,getContext,getBoards,loadDepartmentReferences,assignDepartment,onClose,onToast}){
   this.api=api;this.auth=auth;this.getContext=getContext;this.getBoards=getBoards;
@@ -72,7 +75,7 @@ export class TeamsController {
   this.lastMarkup=null;this.lastModal=null;this.lastViewState=null;this.modalOrigin='';
   this.snapshot=null;this.selectedTeamId=null;this.directoryView=true;this.teamSearch='';this.teamFilter='all';this.filterOpen=false;
   this.tab='users';this.userSearch='';this.contentSearch='';this.systemAdminsOnly=false;
-  this.addUsersOpen=false;this.addUsersSearch='';this.theme='dark';this.modal=null;
+  this.addUsersOpen=false;this.addUsersSearch='';this.theme=appTheme();this.modal=null;this.themeObserver=null;
   this.onClick=this.onClick.bind(this);this.onInput=this.onInput.bind(this);
   this.onChange=this.onChange.bind(this);this.onKey=this.onKey.bind(this);
   this.globalBound=false;
@@ -83,7 +86,7 @@ export class TeamsController {
   if(host&&!document.head.querySelector('link[data-apsyntra-teams-css]')){
    const sheet=document.createElement('link');
    sheet.rel='stylesheet';
-   sheet.href='./frontend/teams/teams.css?v=cp-crm-teams-07';
+   sheet.href='./frontend/teams/teams.css?v=cp-crm-teams-07-theme';
    sheet.dataset.apsyntraTeamsCss='true';
    document.head.append(sheet);
   }
@@ -108,6 +111,7 @@ export class TeamsController {
   this.host?.removeEventListener('input',this.onInput,true);
   this.host?.removeEventListener('change',this.onChange,true);
   document.removeEventListener('keydown',this.onKey,true);
+  this.themeObserver?.disconnect();this.themeObserver=null;
   this.globalBound=false;this.host=null;this.modal=null;this.pending=null;this.snapshot=null;
   this.busy=false;this.loading=true;this.readPending=null;this.mountedScope='';
   this.lastMarkup=null;this.lastModal=null;this.lastViewState=null;this.modalOrigin='';this.error='';this.refreshError='';this.operationStatus='';
@@ -249,6 +253,8 @@ export class TeamsController {
    if(modal)host.insertAdjacentHTML('beforeend',modal);
    this.lastModal=modal;
   }
+  const sub=host.querySelector('[data-teams-subdialog]');
+  if(sub&&sub.dataset.teamsTheme!==this.theme)sub.dataset.teamsTheme=this.theme;
   const dialog=host.querySelector('.teams-dialog');
   const busy=this.busy?'true':'false';
   if(dialog?.getAttribute('aria-busy')!==busy)dialog?.setAttribute('aria-busy',busy);
@@ -355,7 +361,7 @@ export class TeamsController {
  }
  ask(title,message,action,args={},fields='',submit='Confirm',danger=false){
   this.modalOrigin=focusKey(this.host?.contains(document.activeElement)?document.activeElement:null);
-  this.modal='<div class="teams-subdialog-backdrop" data-teams-subdialog>'+
+  this.modal='<div class="teams-subdialog-backdrop" data-teams-subdialog data-teams-theme="'+esc(this.theme)+'">'+
    '<form class="teams-subdialog" data-teams-confirm><h3>'+esc(title)+'</h3><p>'+esc(message)+'</p>'+
    fields+'<div class="teams-dialog-buttons"><button type="button" data-teams-cancel>Cancel</button>'+
    '<button type="submit" class="'+(danger?'danger':'')+'">'+esc(submit)+'</button></div></form></div>';
@@ -420,6 +426,8 @@ export class TeamsController {
   if(cancel){event.preventDefault();event.stopImmediatePropagation();this.closeDialog();return;}
   const button=event.target.closest('[data-action^="teams-"]');
   if(!button)return;
+  // Let the shared theme toggle (data-aps-monday-theme-toggle) receive this click.
+  if(button.dataset.action==='teams-theme'){this.toggleAppTheme();return;}
   event.preventDefault();event.stopImmediatePropagation();
   const action=button.dataset.action;
   try{await this.act(action,button);}catch(error){
@@ -429,7 +437,7 @@ export class TeamsController {
  async act(action,button){
   if(action==='teams-close')return this.onClose?.();
   if(action==='teams-retry')return this.load();
-  if(action==='teams-theme'){this.theme=this.theme==='dark'?'light':'dark';this.render();return;}
+  if(action==='teams-theme'){this.toggleAppTheme();return;}
   if(action==='teams-directory'){this.selectedTeamId=null;this.directoryView=true;
    this.addUsersOpen=false;this.tab='users';this.userSearch='';this.render();return;}
   if(action==='teams-select'){this.selectedTeamId=button.dataset.teamId||null;this.directoryView=false;
@@ -547,6 +555,27 @@ export class TeamsController {
   if(this.globalBound)return;
   this.globalBound=true;
   document.addEventListener('keydown',this.onKey,true);
+  if(typeof MutationObserver==='function'&&!this.themeObserver){
+   this.themeObserver=new MutationObserver(()=>this.syncTheme());
+   this.themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-aps-monday-theme']});
+  }
+  this.syncTheme();
+ }
+ syncTheme(){
+  const next=appTheme();
+  if(next===this.theme)return;
+  this.theme=next;this.render();
+ }
+ /** The Teams sun/moon button switches the whole CRM theme, so Teams always matches it.
+  * The shared account-menu handler (monday-inspired-ui.js) applies and saves it; if that
+  * handler is unavailable, apply the same attribute for this page only. */
+ toggleAppTheme(){
+  const before=appTheme(),next=before==='dark'?'light':'dark';
+  setTimeout(()=>{
+   if(appTheme()!==before)return this.syncTheme();
+   document.documentElement.dataset.apsMondayTheme=next;
+   this.syncTheme();
+  },0);
  }
  handleSubmit(event){
   if(!this.host?.contains(event.target)||!event.target.matches('[data-teams-confirm]'))return false;

@@ -5,21 +5,27 @@
  position:fixed!important;inset:0;z-index:5000;display:flex;align-items:center;justify-content:center;
  padding:clamp(8px,2vw,32px);background:rgba(5,7,14,.76);backdrop-filter:blur(3px)
 }
-#app .teams-dialog{
+/* Theme tokens follow the CRM theme (controller sets data-teams-theme from
+ * html[data-aps-monday-theme]); shared by the console and its pop-up dialogs. */
+#app :is(.teams-dialog,.teams-subdialog-backdrop){
  --tc-bg:#101113;--tc-side:#292a2e;--tc-head:#0e0f11;--tc-text:#f3f4f6;
- --tc-muted:#b5b6bf;--tc-line:#56575d;--tc-input:#292a2e;--tc-selected:#244d9d;
- --tc-hover:#383a40;--tc-accent:#6685ff;--tc-banner:#eef0f4;--tc-popup:#24262d;
- width:min(100%,1760px);height:min(94dvh,1020px);min-height:420px;border-radius:18px 18px 12px 12px;
- background:var(--tc-bg);color:var(--tc-text);overflow:hidden;
- box-shadow:0 26px 100px #0008;display:flex;flex-direction:column;
- font:14px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ --tc-muted:#b5b6bf;--tc-line:#56575d;--tc-strong:#85868d;--tc-input:#292a2e;--tc-selected:#244d9d;
+ --tc-hover:#383a40;--tc-accent:#6685ff;--tc-banner:linear-gradient(135deg,#232633,#1a1c24);--tc-popup:#24262d;
+ --tc-danger:#c0444e;--tc-shadow:#0008;
  color-scheme:dark
 }
-#app .teams-dialog[data-teams-theme="light"]{
+#app :is(.teams-dialog,.teams-subdialog-backdrop)[data-teams-theme="light"]{
  --tc-bg:#fff;--tc-side:#f4f5f8;--tc-head:#fff;--tc-text:#1d2330;
- --tc-muted:#657085;--tc-line:#dce1e9;--tc-input:#fff;--tc-selected:#e8ecff;
- --tc-hover:#e9edf5;--tc-accent:#515be0;--tc-banner:#e7eaf2;--tc-popup:#fff;
+ --tc-muted:#5d6779;--tc-line:#dce1e9;--tc-strong:#b4bccb;--tc-input:#fff;--tc-selected:#e8ecff;
+ --tc-hover:#e9edf5;--tc-accent:#4f59d8;--tc-banner:linear-gradient(135deg,#eef1fb,#e4e8f3);--tc-popup:#fff;
+ --tc-danger:#b3343d;--tc-shadow:#1d23302e;
  color-scheme:light
+}
+#app .teams-dialog{
+ width:min(100%,1760px);height:min(94dvh,1020px);min-height:420px;border-radius:18px 18px 12px 12px;
+ background:var(--tc-bg);color:var(--tc-text);overflow:hidden;
+ box-shadow:0 26px 100px var(--tc-shadow);display:flex;flex-direction:column;
+ font:14px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif
 }
 #app .teams-dialog *,#app .teams-dialog *:before,#app .teams-dialog *:after{box-sizing:border-box}
 #app .teams-dialog button,#app .teams-dialog input,#app .teams-dialog select{
@@ -36,10 +42,10 @@
 #app .teams-icon{display:inline-block;vertical-align:middle;flex:none}
 #app .teams-body{display:grid;grid-template-columns:clamp(300px,23%,370px) minmax(0,1fr);min-height:0;flex:1}
 #app .teams-sidebar{min-height:0;overflow:auto;background:var(--tc-side);border-right:1px solid var(--tc-line);padding:18px 16px 28px}
-#app .teams-new{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;height:43px;border:1px solid #85868d;
+#app .teams-new{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;height:43px;border:1px solid var(--tc-strong);
  background:transparent;border-radius:5px;font-weight:600}
 #app .teams-new:hover:not(:disabled){background:var(--tc-hover)}
-#app .teams-side-search{position:relative;display:flex;align-items:center;margin:16px 0 17px;height:42px;border:1px solid #81838b;border-radius:5px;background:var(--tc-input)}
+#app .teams-side-search{position:relative;display:flex;align-items:center;margin:16px 0 17px;height:42px;border:1px solid var(--tc-strong);border-radius:5px;background:var(--tc-input)}
 #app .teams-side-search>.teams-icon{position:absolute;left:12px;color:var(--tc-muted);pointer-events:none}
 #app .teams-side-search input{width:100%;min-width:0;padding:8px 43px 8px 40px;background:transparent!important;border:0!important;border-radius:5px!important;outline:0!important;
  box-shadow:none!important;font-size:14px}
@@ -64,7 +70,7 @@
 #app .teams-avatar.nav{width:30px;height:30px;font-size:10px}
 #app .teams-avatar.large{width:100px;height:100px;border:5px solid var(--tc-bg);font-size:32px;box-shadow:0 4px 8px #0003}
 #app .teams-detail{position:relative;min-height:0;overflow:auto;background:var(--tc-bg)}
-#app .teams-cover{width:100%;height:clamp(110px,24%,195px);min-height:135px;background:var(--tc-banner);background-position:center;background-size:cover}
+#app .teams-cover{width:100%;height:clamp(110px,24%,195px);min-height:135px;background:var(--tc-banner);background-position:center;background-size:cover;border-bottom:1px solid var(--tc-line)}
 #app .teams-detail-head{position:relative;min-height:104px;padding:11px 25px 14px 170px;display:flex;align-items:flex-start;gap:20px}
 #app .teams-head-avatar{position:absolute;left:37px;top:-48px;width:106px;height:106px}
 #app .teams-head-avatar>button{position:absolute;bottom:0;right:0;background:var(--tc-side);color:var(--tc-text);border:1px solid var(--tc-line);border-radius:50%;padding:5px;opacity:0}
@@ -172,15 +178,20 @@
 #app .teams-change-cover{position:absolute;z-index:1;right:27px;top:175px;display:flex;align-items:center;gap:7px;border:1px solid #aeb3c0;border-radius:5px;background:#ffffffeb;color:#262c36!important;padding:7px 10px;font-size:11px;opacity:0}
 #app .teams-detail:hover>.teams-change-cover,#app .teams-change-cover:focus-visible{opacity:1}
 #app .teams-subdialog-backdrop{position:fixed;inset:0;display:grid;place-items:center;z-index:5100;background:#030509a9;padding:15px}
-#app .teams-subdialog{width:min(100%,440px);max-height:80dvh;overflow:auto;padding:24px;background:var(--tc-popup);border:1px solid var(--tc-line);border-radius:12px;box-shadow:0 20px 70px #0008}
+#app .teams-subdialog{width:min(100%,440px);max-height:80dvh;overflow:auto;padding:24px;background:var(--tc-popup);color:var(--tc-text);border:1px solid var(--tc-line);border-radius:12px;box-shadow:0 20px 70px var(--tc-shadow);
+ font:14px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+#app .teams-subdialog *,#app .teams-subdialog *:before,#app .teams-subdialog *:after{box-sizing:border-box}
+#app .teams-subdialog :is(button,input,select){font:inherit;color:inherit;box-shadow:none;text-transform:none;letter-spacing:normal}
+#app .teams-subdialog h3{color:var(--tc-text)}
 #app .teams-subdialog h3{font-size:19px;margin:0 0 12px}
 #app .teams-subdialog p{font-size:13px;color:var(--tc-muted);margin:0 0 20px}
 #app .teams-dialog-field{display:grid;gap:8px;margin-bottom:16px;font-size:12px;font-weight:650}
-#app .teams-dialog-field :is(input,select){background:var(--tc-input);color:var(--tc-text);border:1px solid var(--tc-line);border-radius:5px;padding:10px 12px;width:100%}
+#app .teams-dialog-field :is(input,select){background:var(--tc-input);color:var(--tc-text);border:1px solid var(--tc-strong);border-radius:5px;padding:10px 12px;width:100%}
 #app .teams-dialog-buttons{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
-#app .teams-dialog-buttons button{border:1px solid var(--tc-line);background:var(--tc-input);border-radius:5px;padding:9px 14px}
+#app .teams-dialog-buttons button{border:1px solid var(--tc-strong);background:var(--tc-input);color:var(--tc-text);border-radius:5px;padding:9px 14px;cursor:pointer}
+#app .teams-dialog-buttons button:hover{background:var(--tc-hover)}
 #app .teams-dialog-buttons button[type="submit"]{background:var(--tc-accent);border-color:var(--tc-accent);color:#fff}
-#app .teams-dialog-buttons button.danger{background:#9d3139;border-color:#9d3139;color:#fff}
+#app .teams-dialog-buttons button.danger{background:var(--tc-danger);border-color:var(--tc-danger);color:#fff}
 #app:has(.teams-subdialog-backdrop) .teams-body{pointer-events:none}
 #app .teams-subdialog-backdrop{pointer-events:auto}
 
@@ -216,3 +227,4 @@
 #app .teams-name-copy .teams-ojt-tag{margin-left:6px}
 #app .teams-ojt-empty{margin:0;padding:14px;border:1px dashed var(--tc-line);border-radius:5px;font-size:12px;color:var(--tc-muted)}
 #app .teams-ojt .teams-table-wrap{max-height:min(38dvh,420px)}
+#app .teams-subdialog-backdrop[data-teams-theme="light"]{background:#1d233066}
