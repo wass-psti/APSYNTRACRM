@@ -1,6 +1,6 @@
 import { WORK_MANAGEMENT_WORKSPACE_ID } from "./workspace-identity.js";
 
-const STYLESHEET_VERSION = "cp-chatroom-01b-20261207a";
+const STYLESHEET_VERSION = "cp-chatroom-01b1-responsive-20261207";
 const BUNDLE_VERSION = "cp-chatroom-01b-20261207a";
 
 async function loadChatroomStylesheet(container) {
