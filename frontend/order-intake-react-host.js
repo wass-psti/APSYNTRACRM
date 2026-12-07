@@ -13,6 +13,7 @@ export function createOrderIntakeRegistryHost({loadHost=()=>import(HOST_URL)}={}
   const previous=active;active=null;
   if(!previous)return;
   try{previous.mounted.dispose();}catch(error){console.error('[OrderIntake] disposal failed',error);}
+  previous.container.innerHTML=previous.fallback;
   previous.container.removeAttribute('data-oi-react-root');
  }
  function mount({container,route,model,auth,api,userId,workspaceId}={}){
@@ -25,7 +26,7 @@ export function createOrderIntakeRegistryHost({loadHost=()=>import(HOST_URL)}={}
    mounted=loaded.mountOrderIntakeHost(container,{route,model,auth,api,userId,workspaceId});
    const marker=route.section==='dashboard'?'[data-oi-react-dashboard]':'[data-oi-react-table]';
    if(!container.querySelector(marker))throw Error('Order Intake React presentation did not render');
-   active={container,mounted,model,userId,workspaceId};container.setAttribute('data-oi-react-root','true');return true;
+   active={container,mounted,model,userId,workspaceId,fallback};container.setAttribute('data-oi-react-root','true');return true;
   }catch(error){
    try{mounted?.dispose?.();}catch(cleanupError){console.error('[OrderIntake] cleanup failed',cleanupError);}
    container.innerHTML=fallback;container.removeAttribute('data-oi-react-root');
