@@ -108,7 +108,10 @@ test("command Overview is rendered as a structured React component tree", () => 
     "Attendance Records",
     "tt-overview-time",
   ]) {
-    assert.ok(html.includes(feature), "Expected React Overview feature: " + feature);
+    assert.ok(
+      html.includes(feature),
+      "Expected React Overview feature: " + feature,
+    );
   }
 
   assert.match(html, /Authorized workspace team/);
@@ -135,7 +138,10 @@ test("command Overview preserves filter, table and live-clock DOM contracts", ()
     assert.match(html, new RegExp('id="' + id + '"'));
   }
 
-  assert.match(html, /data-tt-search="authorized teammate information technology local field works active-1"/);
+  assert.match(
+    html,
+    /data-tt-search="authorized teammate information technology local field works active-1"/,
+  );
   assert.match(html, /data-tt-location="Local Field Works"/);
   assert.match(html, /data-tt-department="Information Technology"/);
   assert.match(html, /data-tt-status="Active"/);
@@ -153,7 +159,11 @@ test("React Overview renders no GPS coordinates or private attendance metadata",
 
 test("personnel names are rendered as escaped React text, not injected markup", () => {
   const unsafeDirectory = [
-    { id: userId, display_name: "<img src=x onerror=alert(1)>", status: "active" },
+    {
+      id: userId,
+      display_name: "<img src=x onerror=alert(1)>",
+      status: "active",
+    },
     directory[1],
   ];
   const unsafeOverview = projectTimeTrackerOverview({
@@ -217,16 +227,26 @@ test("React Overview component source does not render HTML strings", () => {
   const runtime = readFileSync("frontend/app.js", "utf8");
   const native = readFileSync("frontend/time-tracker-ui.js", "utf8");
 
-  assert.doesNotMatch(component, /dangerouslySetInnerHTML|insertAdjacentHTML|innerHTML/);
+  assert.doesNotMatch(
+    component,
+    /dangerouslySetInnerHTML|insertAdjacentHTML|innerHTML/,
+  );
   assert.match(app, /screen\?\.type === "overview"/);
   assert.match(app, /h\(TimeTrackerOverviewScreen, screen\)/);
   assert.match(app, /dangerouslySetInnerHTML/);
   assert.match(native, /renderTimeTrackerOverview/);
 
-  const searchStart = runtime.indexOf("if(event.target.id==='tt-overview-search'");
-  const searchEnd = runtime.indexOf("if(event.target.id==='tt-log-search'", searchStart);
+  const searchStart = runtime.indexOf(
+    "if(event.target.id==='tt-overview-search'",
+  );
+  const searchEnd = runtime.indexOf(
+    "if(event.target.id==='tt-log-search'",
+    searchStart,
+  );
   assert.ok(searchStart >= 0 && searchEnd > searchStart);
   const overviewSearchHandler = runtime.slice(searchStart, searchEnd);
   assert.match(overviewSearchHandler, /state.ttView==='overview'/);
   assert.doesNotMatch(overviewSearchHandler, /state.view==='board'/);
 });
+
+[executed on device: Alexs-MacBook-Air.local (73a206ff-f2d3-43cc-81f6-bdab034a89b2)]
