@@ -17,10 +17,10 @@ const fixtureUrl = baseUrl.origin + "/APSYNTRACRM/__cp_crm_fe_mod_01d.html";
 const fixtureHtml =
   '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
   '<meta name="viewport" content="width=device-width,initial-scale=1">' +
-  '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'; script-src \'self\'; style-src \'self\'; style-src-attr \'none\'; img-src \'self\' data:; font-src \'self\'; connect-src \'self\'; object-src \'none\'; base-uri \'self\'">' +
+  "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'none'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'\">" +
   '<link rel="stylesheet" href="/APSYNTRACRM/frontend/apsyntra-styles.bundle.css?v=cp-crm-fe-mod-01d-20261207">' +
-  '<title>TimeTracker React Overview acceptance</title>' +
-  "</head><body><main id=\"app\"><div id=\"fixture\"></div></main></body></html>";
+  "<title>TimeTracker React Overview acceptance</title>" +
+  '</head><body><main id="app"><div id="fixture"></div></main></body></html>';
 
 const viewportMatrix = [
   { name: "desktop", width: 1440, height: 900 },
@@ -90,7 +90,11 @@ try {
       const now = new Date("2026-12-07T05:00:00.000Z");
       const directory = [
         { id: userId, display_name: "Signed Operator", status: "active" },
-        { id: teammateId, display_name: "Authorized Teammate", status: "active" },
+        {
+          id: teammateId,
+          display_name: "Authorized Teammate",
+          status: "active",
+        },
       ];
       const overview = {
         scope: "AUTHORIZED_WORKSPACE_TEAM",
@@ -215,12 +219,10 @@ try {
         }
       });
 
-      const { syncTimeTrackerReact } = await import(
-        "/APSYNTRACRM/frontend/time-tracker-react-host.js?v=cp-crm-fe-mod-01d-20261207"
-      );
-      const { applyTimeTrackerOverviewFilters } = await import(
-        "/APSYNTRACRM/frontend/time-tracker-overview.js"
-      );
+      const { syncTimeTrackerReact } =
+        await import("/APSYNTRACRM/frontend/time-tracker-react-host.js?v=cp-crm-fe-mod-01d-20261207");
+      const { applyTimeTrackerOverviewFilters } =
+        await import("/APSYNTRACRM/frontend/time-tracker-overview.js");
       const fallbackHtml =
         '<section class="tt-native"><p>Native fallback markup</p></section>';
 
@@ -264,8 +266,12 @@ try {
         html: fallbackHtml,
         screen: currentScreen,
       });
-      const commandMounted = Boolean(container.querySelector(".tt-overview-command"));
-      const nativeFallbackRendered = container.textContent.includes("Native fallback markup");
+      const commandMounted = Boolean(
+        container.querySelector(".tt-overview-command"),
+      );
+      const nativeFallbackRendered = container.textContent.includes(
+        "Native fallback markup",
+      );
       const commandFeatures = [
         "Clock-In Distribution",
         "Attendance Pulse",
@@ -280,7 +286,9 @@ try {
       search.value = "Authorized Teammate";
       applyTimeTrackerOverviewFilters(container);
       const searchVisibleRows = [
-        ...container.querySelectorAll(".tt-attendance-list tbody tr[data-tt-search]"),
+        ...container.querySelectorAll(
+          ".tt-attendance-list tbody tr[data-tt-search]",
+        ),
       ].filter((row) => !row.hidden).length;
       search.value = "";
       applyTimeTrackerOverviewFilters(container);
@@ -289,7 +297,9 @@ try {
       location.value = "Local Field Works";
       location.dispatchEvent(new Event("change", { bubbles: true }));
       await updatePromise;
-      const locationFilterValue = container.querySelector("#tt-overview-location")?.value;
+      const locationFilterValue = container.querySelector(
+        "#tt-overview-location",
+      )?.value;
       const locationFilteredRows = container.querySelectorAll(
         ".tt-attendance-list tbody tr[data-tt-search]",
       ).length;
@@ -306,7 +316,9 @@ try {
         ".tt-attendance-list tbody tr[data-tt-search] td",
       )?.textContent;
 
-      const exportButton = container.querySelector('[data-action="tt-overview-export"]');
+      const exportButton = container.querySelector(
+        '[data-action="tt-overview-export"]',
+      );
       exportButton?.click();
       container.querySelector('[data-action="tt-refresh"]')?.click();
 
@@ -325,17 +337,25 @@ try {
         html: fallbackHtml,
         screen: currentScreen,
       });
-      const referenceMounted = Boolean(container.querySelector(".ttr-overview"));
-      const referenceFallbackRendered = container.textContent.includes("Native fallback markup");
+      const referenceMounted = Boolean(
+        container.querySelector(".ttr-overview"),
+      );
+      const referenceFallbackRendered = container.textContent.includes(
+        "Native fallback markup",
+      );
       const referenceText = container.textContent.slice(0, 1800);
       const referenceMarkup = container.innerHTML.slice(0, 3200);
-      const referenceExport = container.querySelector('[data-action="tt-overview-export"]');
+      const referenceExport = container.querySelector(
+        '[data-action="tt-overview-export"]',
+      );
       referenceExport?.click();
 
       const layout = {
         bodyWidth: document.body.scrollWidth,
         viewportWidth: window.innerWidth,
-        overviewWidth: container.querySelector(".tt-native")?.getBoundingClientRect().width || 0,
+        overviewWidth:
+          container.querySelector(".tt-native")?.getBoundingClientRect()
+            .width || 0,
         navigationVisible: Boolean(container.querySelector(".tt-navigation")),
       };
 
@@ -365,38 +385,88 @@ try {
       };
     });
 
-    console.log("CP_CRM_FE_MOD_01D_REFERENCE_DEBUG " + JSON.stringify({
-      viewport: viewport.name,
-      referenceReady: result.referenceReady,
-      referenceMounted: result.referenceMounted,
-      referenceFallbackRendered: result.referenceFallbackRendered,
-      referenceText: result.referenceText,
-      referenceMarkup: result.referenceMarkup,
-      pageErrors,
-      consoleErrors,
-    }));
+    console.log(
+      "CP_CRM_FE_MOD_01D_REFERENCE_DEBUG " +
+        JSON.stringify({
+          viewport: viewport.name,
+          referenceReady: result.referenceReady,
+          referenceMounted: result.referenceMounted,
+          referenceFallbackRendered: result.referenceFallbackRendered,
+          referenceText: result.referenceText,
+          referenceMarkup: result.referenceMarkup,
+          pageErrors,
+          consoleErrors,
+        }),
+    );
 
-    assert.equal(result.firstReady, true, "React Overview did not become ready.");
-    assert.equal(result.commandMounted, true, "Command Overview did not mount as React.");
-    assert.equal(result.nativeFallbackRendered, false, "Overview unexpectedly rendered native HTML.");
-    assert.equal(result.commandFeatures, true, "A required Overview component is missing.");
-    assert.equal(result.searchVisibleRows, 1, "Overview search did not filter the table.");
+    assert.equal(
+      result.firstReady,
+      true,
+      "React Overview did not become ready.",
+    );
+    assert.equal(
+      result.commandMounted,
+      true,
+      "Command Overview did not mount as React.",
+    );
+    assert.equal(
+      result.nativeFallbackRendered,
+      false,
+      "Overview unexpectedly rendered native HTML.",
+    );
+    assert.equal(
+      result.commandFeatures,
+      true,
+      "A required Overview component is missing.",
+    );
+    assert.equal(
+      result.searchVisibleRows,
+      1,
+      "Overview search did not filter the table.",
+    );
     assert.equal(result.locationFilterValue, "Local Field Works");
-    assert.equal(result.locationFilteredRows, 1, "Location filter did not update React rows.");
-    assert.equal(result.firstSortedName, "Signed Operator", "Oldest-first sorting did not update row order.");
-    assert.ok(result.actions.some((item) => item.action === "tt-overview-export"));
+    assert.equal(
+      result.locationFilteredRows,
+      1,
+      "Location filter did not update React rows.",
+    );
+    assert.equal(
+      result.firstSortedName,
+      "Signed Operator",
+      "Oldest-first sorting did not update row order.",
+    );
+    assert.ok(
+      result.actions.some((item) => item.action === "tt-overview-export"),
+    );
     assert.ok(result.actions.some((item) => item.action === "tt-refresh"));
-    assert.equal(result.referenceReady, true, "Reference Overview update did not complete.");
-    assert.equal(result.referenceMounted, true, "Reference Overview did not mount as React.");
+    assert.equal(
+      result.referenceReady,
+      true,
+      "Reference Overview update did not complete.",
+    );
+    assert.equal(
+      result.referenceMounted,
+      true,
+      "Reference Overview did not mount as React.",
+    );
     assert.equal(result.referenceFallbackRendered, false);
     assert.equal(result.layout.navigationVisible, true);
     assert.ok(result.layout.overviewWidth > 0);
     assert.ok(
       result.layout.bodyWidth <= result.layout.viewportWidth + 1,
-      "TimeTracker Overview caused horizontal page overflow at " + viewport.name,
+      "TimeTracker Overview caused horizontal page overflow at " +
+        viewport.name,
     );
-    assert.equal(result.stylesheetLoaded, true, "TimeTracker React stylesheet did not load.");
-    assert.equal(result.disposed, true, "React host did not dispose its DOM root.");
+    assert.equal(
+      result.stylesheetLoaded,
+      true,
+      "TimeTracker React stylesheet did not load.",
+    );
+    assert.equal(
+      result.disposed,
+      true,
+      "React host did not dispose its DOM root.",
+    );
     assert.deepEqual(pageErrors, []);
     assert.deepEqual(consoleErrors, []);
     assert.deepEqual(failedRequests, []);
@@ -411,7 +481,8 @@ try {
       locationFilteredRows: result.locationFilteredRows,
       oldestFirst: result.firstSortedName,
       delegatedActions: result.actions.length,
-      noHorizontalOverflow: result.layout.bodyWidth <= result.layout.viewportWidth + 1,
+      noHorizontalOverflow:
+        result.layout.bodyWidth <= result.layout.viewportWidth + 1,
       stylesheetLoaded: result.stylesheetLoaded,
       disposed: result.disposed,
       pageErrors: pageErrors.length,
