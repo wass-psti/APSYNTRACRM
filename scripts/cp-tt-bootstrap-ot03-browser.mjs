@@ -30,6 +30,7 @@ const allowedModules=new Set([
  '/frontend/auth/password-policy.js',
  '/frontend/workspace-identity.js',
  '/frontend/workspace-application-ownership.js',
+ '/frontend/chatroom-route.js',
  '/frontend/dda-release.js',
  '/frontend/employee-evaluation-route.js',
  '/frontend/board/services/manifest.js'

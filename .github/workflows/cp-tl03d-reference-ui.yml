@@ -75,6 +75,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
+      - name: Install locked frontend dependencies
+        run: npm ci --no-audit --no-fund
       - name: Verify existing Pages source and module graph
         run: node scripts/verify-pages-source.mjs
       - name: Validate all shipped module syntax
@@ -88,7 +90,7 @@ jobs:
       - name: Verify saved TradeLink creator attribution
         run: node --test frontend/tests/tradelink-document-creator-attribution.test.mjs
       - name: Full frontend regression with no production credentials
-        run: node --test frontend/tests/*.test.mjs
+        run: npm test
       - name: Render isolated browser screenshots and verify geometry
         run: |
           set -euo pipefail
