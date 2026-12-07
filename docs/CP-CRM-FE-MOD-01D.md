@@ -26,28 +26,34 @@ Migrate the TimeTracker Overview screen to actual React components while preserv
 
 ## Milestones and acceptance
 
-| Milestone | Deliverable            | Acceptance                                                                                                                                           |
-| --------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M1        | Overview model bridge  | Existing signed snapshot reaches React without additional RPC calls                                                                                  |
-| M2        | React Overview shell   | Both command and reference Overview render as React components; native markup is not used on the normal Overview path                                |
-| M3        | Analytics components   | Existing KPIs, hourly distribution, attendance pulse, late arrivals, arrival pattern, departments, locations, and employee whereabouts are preserved |
-| M4        | Interactive components | Search, location/department/status filters, sorting, refresh, and CSV export retain their existing CRM event contracts                               |
-| M5        | Compatibility          | Clock and unmigrated TimeTracker screens retain the existing native fallback                                                                         |
-| M6        | Quality verification   | Existing regressions, React component tests, bundle checks, and four-viewport browser acceptance pass                                                |
-| M7        | Production release     | Changes merge to public `main`; the main-branch workflow deploys and verifies the exact Cloudflare Worker revision                                   |
+| Milestone | Deliverable | Acceptance |
+|---|---|---|
+| M1 | Overview model bridge | Existing signed snapshot reaches React without additional RPC calls |
+| M2 | React Overview shell | Both command and reference Overview render as React components; native markup is not used on the normal Overview path |
+| M3 | Analytics components | Existing KPIs, hourly distribution, attendance pulse, late arrivals, arrival pattern, departments, locations, and employee whereabouts are preserved |
+| M4 | Interactive components | Search, location/department/status filters, sorting, refresh, and CSV export retain their existing CRM event contracts |
+| M5 | Compatibility | Clock and unmigrated TimeTracker screens retain the existing native fallback |
+| M6 | Quality verification | Existing regressions, React component tests, bundle checks, and four-viewport browser acceptance pass |
+| M7 | Production release | Changes merge to public `main`; the main-branch workflow deploys and verifies the exact Cloudflare Worker revision |
 
 ## Validation status
 
-**Status: VERIFIED**
+Implementation is **VERIFIED and DEPLOYED** on public `main`.
 
-- Implementation is merged to public `main` through PR #1168.
-- The mainline-quality follow-up passed workflow run #47740175083 after synchronizing the branch with current public `main`. All seven disposable PostgreSQL jobs and the frontend job completed successfully.
-- The four-viewport Chromium acceptance passed at desktop (1440×900), tablet portrait (834×1112), tablet landscape (1024×768), and mobile (390×844). Both command and reference Overview mounted as React; search, location, department and status filters, sorting, delegated export/refresh actions, and the native Clock fallback were exercised. No horizontal overflow, page errors, console errors, failed requests, or failed responses were recorded.
-- Existing Overview, CSV, time-format, React-host, accessibility, type-check, ESLint, and Prettier checks passed.
-- The production Worker serves the same `index.html`, `frontend/app.js`, and `frontend/time-tracker-react-host.js` bytes as public `main` at verification time (SHA-256: `234f079e234afbf43421038b3fe3673b3c84693571e2743b3161ff89199331ba`, `fd048f3ccb2daee0c880db04541712a9cdaad89b3973e024a4aa28cf98760249`, and `64b40b8cf1b975e185f814d764d7816f92ea2b932e24307bd064ac1f9744ce56`, respectively). The production cache key includes `cp-crm-fe-mod-01d-20261207`; the generated React bundle and stylesheet both return HTTP 200 and the bundle contains the command and reference Overview component signatures.
-- The follow-up PR #1170 changes only test formatting and validation documentation. It does not alter runtime behavior, production data, database migrations, RPCs, authentication, authorization, or dependencies. No redeployment is required for this test-only correction; production already serves the verified 01D implementation.
+- Merge: PR #1168, merge commit `a47f85bfa0a2120a19f7d05822fc3540d1805edb`
+- Final verified main revision: `c4256e9f6c7b51d6aee9c95e86969e59578e4575`
+- Final validation workflow: [run 47740394527](https://github.com/wass-psti/APSYNTRACRM/actions/runs/47740394527) — all eight jobs succeeded
+- React Overview component tests, accessibility assertions, React host source quality, type-checking, shared adapter tests, JavaScript syntax, and Cloudflare runtime build passed
+- Chromium acceptance passed at desktop (1440×900), tablet portrait (834×1112), tablet landscape (1024×768), and mobile (390×844)
+- Both command and reference Overview shells mounted as React; search, location filtering, oldest-first sorting, export/refresh action delegation, and responsive layout checks passed
+- Browser acceptance reported zero page errors, console errors, failed requests, failed responses, or horizontal overflow
+- Production Worker deployment: `apsyntracrm`, version `85620cf9-184b-4d6b-8509-9a1e816e25b7`
+- Hosted asset verification: **success**, against the exact validated main revision
+- Retained release artifact: `public-release-c4256e9f6c7b51d6aee9c95e86969e59578e4575-1`, SHA-256 `ac00de540cfdd03958bcb7da72aed1172c6e2f66777b6975a685b4153895a0ef`
 
-The CP-CRM-FE-MOD-01D acceptance scope is complete.
+Production URL: https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/
+
+The React Overview test is named `cp-crm-fe-mod-01d-overview-react.test.mjs` so it runs in the dependency-equipped frontend validation job rather than the legacy `time-tracker-*.test.mjs` wildcard job. No new runtime dependency, RPC, database migration, role, or authorization policy was introduced.
 
 ## Next progression
 
