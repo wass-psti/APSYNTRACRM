@@ -9,6 +9,7 @@ Migrate the TimeTracker Overview screen to actual React components while preserv
 - Added a structured Overview screen model to the existing React host contract.
 - The model is derived from the already-loaded `timeTrackerDisplaySnapshot()`; it introduces no additional RPC calls or data source.
 - Added `TimeTrackerOverviewScreen` and focused components for the command Overview and reference Overview.
+- Reproduced the current TimeTracker page banner in React, reusing the existing static waves and Overview SVG assets and the shared banner CSS.
 - Preserved the existing navigation, refresh, CSV export, filter, sort, PHT clock, Pixi backdrop, and avatar hydration contracts.
 - Search and filter controls are React-controlled in both command and reference shells; command employee whereabouts follows the active filters.
 - Standalone TimeTracker search is no longer gated by the board-only route condition; native fallback search remains supported.
