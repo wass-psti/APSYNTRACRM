@@ -145,10 +145,11 @@ test("command Overview preserves filters, table and clock hooks", () => {
     assert.match(html, new RegExp('id="' + id + '"'));
   }
 
-  assert.match(
-    html,
-    /data-tt-search="authorized teammate information technology local field works active-1"/,
-  );
+  const expectedSearchAttribute = [
+    'data-tt-search="authorized teammate information',
+    ' technology local field works active-1"',
+  ].join("");
+  assert.ok(html.includes(expectedSearchAttribute));
   assert.match(html, /data-tt-location="Local Field Works"/);
   assert.match(html, /data-tt-department="Information Technology"/);
   assert.match(html, /data-tt-status="Active"/);
