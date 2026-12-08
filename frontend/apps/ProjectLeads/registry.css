@@ -1,0 +1,9 @@
+.project-leads-registry{min-width:0;max-width:100%;padding:12px;overflow:hidden}
+.project-leads-registry .pl-controls{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:12px 0}
+.project-leads-registry label{display:flex;flex-direction:column;gap:4px;max-width:100%;min-width:0}
+.project-leads-registry input,.project-leads-registry select,.project-leads-registry button{max-width:100%;min-height:36px}
+.project-leads-registry .pl-table-scroll{max-width:100%;overflow:auto;overscroll-behavior-inline:contain}
+.project-leads-registry table{border-collapse:collapse;min-width:100%;width:max-content}
+.project-leads-registry th,.project-leads-registry td{text-align:left;padding:10px 12px;border-bottom:1px solid currentColor;white-space:nowrap}
+.project-leads-registry button[aria-pressed=true]{font-weight:700;text-decoration:underline}
+.project-leads-registry .pl-role-editor{min-width:0}

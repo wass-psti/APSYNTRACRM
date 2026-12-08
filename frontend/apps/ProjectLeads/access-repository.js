@@ -2,8 +2,9 @@ import { WORK_MANAGEMENT_WORKSPACE_ID, isWorkspaceId } from "../../workspace-ide
 import { PROJECT_LEADS_APPLICATION } from "./registration.js";
 export function createProjectLeadsAccessRepository({auth,api,workspaceId,isCurrent=()=>true}={}){
  const actor=auth?.userId;
+ let closed=false;
  function check(){
-  if(!isCurrent()||!auth?.isSignedIn||!isWorkspaceId(actor)||auth.userId!==actor||workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID||typeof api?.rpc!=="function")throw Error("Project Leads management context changed.");
+  if(closed||!isCurrent()||!auth?.isSignedIn||!isWorkspaceId(actor)||auth.userId!==actor||workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID||typeof api?.rpc!=="function")throw Error("Project Leads management context changed.");
  }
  function validRow(row){
   return isWorkspaceId(row?.userId)&&isWorkspaceId(row?.projectUserId)&&PROJECT_LEADS_APPLICATION.roles.includes(row.role)&&typeof row.enabled==="boolean"&&Number.isInteger(row.revision)&&row.revision>0;
@@ -29,5 +30,5 @@ export function createProjectLeadsAccessRepository({auth,api,workspaceId,isCurre
   return result;
  }
  check();
- return {accessSnapshot:()=>snapshot("access"),roleSnapshot:()=>snapshot("role"),setAccess:(row,enabled)=>change("access",row,enabled),setRole:(row,role)=>change("role",row,role)};
+ return {close(){closed=true;},accessSnapshot:()=>snapshot("access"),roleSnapshot:()=>snapshot("role"),setAccess:(row,enabled)=>change("access",row,enabled),setRole:(row,role)=>change("role",row,role)};
 }

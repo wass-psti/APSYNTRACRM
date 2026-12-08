@@ -1,11 +1,11 @@
 import { WORK_MANAGEMENT_WORKSPACE_ID, isWorkspaceId } from "../../workspace-identity.js";
 
-export function createProjectLeadsRepository({auth,api,workspaceId}={}){
+export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=>true}={}){
  const userId=auth?.userId;
  const roles=new Set(["admin","sales_estimator","engineer","viewer"]);
  let actorId=null,role=null,closed=false;
  function check(){
-  if(closed||!auth?.isSignedIn||!isWorkspaceId(userId)||auth.userId!==userId||workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID||typeof api?.rpc!=="function")throw Error("Project Leads session changed or unavailable.");
+  if(closed||!isCurrent()||!auth?.isSignedIn||!isWorkspaceId(userId)||auth.userId!==userId||workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID||typeof api?.rpc!=="function")throw Error("Project Leads session changed or unavailable.");
  }
  async function request(name,args,contract){
   check();
