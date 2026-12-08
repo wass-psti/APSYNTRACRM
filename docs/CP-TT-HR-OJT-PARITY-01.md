@@ -18,7 +18,8 @@ Include signed OJT intern attendance in the existing TimeTracker HR Log, Reports
 3. The existing `timeTrackerLogRowsForSnapshot` projection merges those intern rows with HR's existing standard attendance rows. The existing Log, Reports, Calendar and CSV consumers continue to use this single projection.
 4. A failed optional OJT read leaves HR's existing attendance view available and omits only intern rows. A Clock-only snapshot does not issue this additional request.
 5. HR sees OJT rows as read-only in the ordinary Log; the existing System Admin / IT Administrator OJT correction controls remain available.
-5. Existing System Admin / IT Administrator and public shared-reader paths remain unchanged.
+6. When the optional OJT read fails, Log, Reports and Calendar disclose that intern attendance is temporarily unavailable while retaining standard HR attendance.
+7. Existing System Admin / IT Administrator and public shared-reader paths remain unchanged.
 
 ## Scope boundaries
 
