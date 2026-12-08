@@ -1,0 +1,103 @@
+import {createElement as h,useEffect,useRef,useState} from "react";
+import {AssigneeFields,LeadFields,SelectField,TextField,cleanLeadFields,definitions,initialLeadFields} from "./LeadFields.js";
+
+const tabs=["Overview","Engineering","BOQ","Checklist","History","Quotes","Activity","Tasks","Documents","Timeline","Handover"];
+const assigneePayload=items=>items.map(({userId,roleOnLead})=>({userId,roleOnLead}));
+
+function StageEditor({lead,config,disabled,onSave}){
+ const [stageKey,setStage]=useState(lead.stage.key),[reason,setReason]=useState("");
+ const [stuckReason,setStuckReason]=useState(""),[stuckOwnerId,setStuckOwner]=useState(""),[lostReasonId,setLostReason]=useState("");
+ return h("form",{className:"pl-detail-panel",onSubmit:event=>{
+  event.preventDefault();onSave({stageKey,reason:reason||null,stuckReason:stuckReason||null,stuckOwnerId:stuckOwnerId||null,lostReasonId:lostReasonId||null});
+ }},
+ h("h3",null,"Pipeline stage"),
+ h(SelectField,{label:"Move to stage",value:stageKey,onChange:setStage,options:definitions(config.stages),required:true,disabled}),
+ h(TextField,{label:"Change reason",value:reason,onChange:setReason,disabled}),
+ stageKey==="stuck"?h("div",null,
+  h(TextField,{label:"Stuck reason",type:"textarea",value:stuckReason,onChange:setStuckReason,required:true,disabled}),
+  h(SelectField,{label:"Stuck owner",value:stuckOwnerId,onChange:setStuckOwner,options:definitions(config.assignees,"id"),required:true,disabled})):null,
+ stageKey==="lost"?h(SelectField,{label:"Lost reason",value:lostReasonId,onChange:setLostReason,options:definitions(config.lostReasons,"id"),required:true,disabled}):null,
+ lead.stage.key==="handed_over"?h("p",null,"Use Admin reopening in Handover before changing stage."):null,
+ h("button",{type:"submit",disabled:disabled||stageKey===lead.stage.key||lead.stage.key==="handed_over"},"Update stage"));
+}
+
+function LeadEditor({repository,config,initialLead,actor,onChanged,onClose,setBusy,onOpenLead}){
+ const creating=!initialLead,writable=actor?.role==="admin"||actor?.role==="sales_estimator";
+ const [lead,setLead]=useState(initialLead),[fields,setFields]=useState(()=>initialLeadFields(initialLead));
+ const [assignees,setAssignees]=useState(initialLead?.assignees??[]),[reason,setReason]=useState("");
+ const [busy,setLocalBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[duplicates,setDuplicates]=useState([]);
+ const locked=useRef(false);
+ function change(key,value){setFields(previous=>({...previous,[key]:value,...(key==="clientId"?{contactId:"",siteId:""}:{})}));setDuplicates([]);}
+ function changeAssignees(value){setAssignees(value);setDuplicates([]);}
+ async function run(action,message,resetOverview=false){
+  if(locked.current)return;
+  locked.current=true;setLocalBusy(true);setBusy(true);setError("");setNotice("");
+  try{
+   const result=await action();
+   if(result){
+    setLead(result.lead);if(resetOverview)setFields(initialLeadFields(result.lead));setNotice(message);
+    onChanged(result.lead);
+   }
+  }catch(error){setError(error instanceof Error?error.message:"Operation could not be completed.");}
+  finally{locked.current=false;setLocalBusy(false);setBusy(false);}
+ }
+ async function create(){return repository.createLead({...cleanLeadFields(fields),assignees:assigneePayload(assignees)});}
+ function saveOverview(event){
+  event.preventDefault();
+  void run(async()=>{
+   if(creating){
+    if(!assignees.length)throw Error("Select at least one assignee.");
+    const result=await repository.leadDuplicates(fields.clientId,fields.name);
+    if(result.duplicates.length){setDuplicates(result.duplicates);return null;}
+    return create();
+   }
+   return repository.updateLead(lead.id,lead.version,cleanLeadFields(fields));
+  },creating?"Lead created.":"Lead saved.",true);
+ }
+ const disabled=busy||!writable;
+ const overview=h("form",{className:"pl-detail-panel",onSubmit:saveOverview},
+  h("h3",null,creating?"Lead intake":"Lead information"),
+  h(LeadFields,{repository,config,fields,change,lead,disabled}),
+  creating?h(AssigneeFields,{config,assignees,onChange:changeAssignees,disabled}):null,
+  duplicates.length?h("div",{className:"pl-detail-warning",role:"status"},
+   h("strong",null,"Potential duplicate leads found."),
+   ...duplicates.map(item=>h("div",{key:item.id},h("p",null,item.leadNo+" · "+item.name+" · "+item.similarityPercent+"% match"),h("button",{type:"button",disabled,onClick:()=>onOpenLead(item.id)},"Open existing "+item.name))),
+   h("button",{type:"button",disabled,onClick:()=>void run(create,"Lead created.",true)},"Create lead anyway")):null,
+  writable?h("button",{type:"submit",disabled},creating?"Create lead":"Save lead"):null);
+ const assignments=!creating?h("form",{className:"pl-detail-panel",onSubmit:event=>{
+  event.preventDefault();void run(()=>repository.replaceLeadAssignees(lead.id,lead.version,assigneePayload(assignees),reason||null),"Assignees saved.");
+ }},
+ h(AssigneeFields,{config,assignees,onChange:changeAssignees,disabled}),
+ h(TextField,{label:"Assignment reason",value:reason,onChange:setReason,disabled}),
+ writable?h("button",{type:"submit",disabled:disabled||assignees.length===0},"Save assignees"):null):null;
+ return h("div",{className:"pl-detail-body"},
+  error?h("p",{role:"alert",className:"pl-detail-error"},error):null,
+  notice?h("p",{role:"status"},notice):null,
+  !creating?h("div",{className:"pl-detail-summary"},h("small",null,lead.leadNo+" · "+(lead.type?.label??"Lead")),h("h3",null,lead.name),h("p",null,(lead.client?.name??"No client")+" · "+(lead.source?.label??"No source")),h("span",{className:"pl-type-chip"},lead.stage.label),h("small",null,"Version "+lead.version+" · Checklist "+lead.checklistDoneCount+"/"+lead.checklistCount)):null,
+  !creating?h("nav",{className:"pl-detail-tabs","aria-label":"Lead workspace sections"},...tabs.map((tab,i)=>h("span",{key:tab,...(i===0?{"aria-current":"page"}:{"aria-disabled":"true",title:"Native integration pending"})},tab))):null,
+  h("div",{className:"pl-detail-grid"},overview,
+   !creating?h("div",{className:"pl-detail-side"},
+    h(StageEditor,{key:lead.stage.key,lead,config,disabled,onSave:values=>void run(()=>repository.changeLeadStage(lead.id,lead.version,values),"Stage updated.")}),
+    assignments):null),
+  h("button",{type:"button",disabled:busy,onClick:onClose},"Close workspace"));
+}
+
+export function LeadDrawer({repository,leadId,actor,onClose,onChanged,onOpenLead}){
+ const dialog=useRef(null),[busy,setBusy]=useState(false);
+ const [state,setState]=useState({loading:true,error:"",config:null,lead:null});
+ useEffect(()=>{
+  const element=dialog.current;element.showModal();return ()=>{if(element.open)element.close();};
+ },[]);
+ useEffect(()=>{
+  let current=true;
+  Promise.all([repository.configuration(),leadId?repository.leadOverview(leadId):Promise.resolve(null)])
+   .then(([config,result])=>{if(current)setState({loading:false,error:"",config,lead:result?.lead??null});})
+   .catch(error=>{if(current)setState({loading:false,error:error.message,config:null,lead:null});});
+  return ()=>{current=false;};
+ },[repository,leadId]);
+ function close(){if(!busy)onClose();}
+ return h("dialog",{ref:dialog,className:"pl-lead-drawer","aria-labelledby":"pl-lead-drawer-title",onCancel:event=>{event.preventDefault();close();}},
+  h("header",{className:"pl-drawer-header"},h("h2",{id:"pl-lead-drawer-title"},leadId?"Lead detail":"Add lead"),h("button",{type:"button","aria-label":"Close lead drawer",disabled:busy,onClick:close},"×")),
+  state.loading?h("p",{role:"status"},"Loading lead workspace…"):state.error?h("p",{role:"alert"},state.error):
+  h(LeadEditor,{repository,config:state.config,initialLead:state.lead,actor,onChanged:result=>{onChanged(result);if(!leadId)onOpenLead(result.id);},onOpenLead,onClose:close,setBusy}));
+}
