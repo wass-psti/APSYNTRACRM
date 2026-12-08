@@ -707,6 +707,7 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
         const nextDirectory = await repository.loadDirectory();
         if (cancelled || !active()) return;
         setDirectory(nextDirectory);
+        const hadPendingCommands = recoveryStore.pending().length > 0;
         await recoverPendingCommands();
         if (cancelled || !active()) return;
         const result = await repository.listThreads({ groupOnly: true });
@@ -714,7 +715,7 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
         setItems(result.items);
         setCursor(result.nextCursor);
         setFilter({ groupOnly: true });
-        setNotice("Connected to native CRM data.");
+        if (!hadPendingCommands) setNotice("Connected to native CRM data.");
       } catch (error) {
         if (!cancelled && active()) {
           setLoadError(
@@ -1079,7 +1080,7 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
         if (!active()) return;
         setDirectory(nextDirectory);
         await refreshPageData(nextDirectory);
-        setNotice("Native CRM data refreshed.");
+        setNotice("Native CRM data refreshed; pending submissions reconciled.");
       });
       return;
     }
