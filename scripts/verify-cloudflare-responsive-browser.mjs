@@ -221,9 +221,16 @@ try {
         assert.ok(layout.controls.length === (includeOjtSwitch ? 5 : 4) &&
           layout.controls.every(control => control.visible && control.insideTopbar),
           theme + ' ' + width + 'px interactive topbar controls must remain visible and contained: ' + JSON.stringify(layout));
+        if (includeOjtSwitch) {
+          assert.ok(layout.ojtSwitchAccessibleLabel && layout.ojtSwitchWidth > 0,
+            theme + ' ' + width + 'px OJT switch must retain its accessible label: ' + JSON.stringify(layout));
+          if (width <= 1300) {
+            assert.ok(layout.ojtSwitchWidth <= 96,
+              theme + ' ' + width + 'px OJT switch must yield width to other topbar controls: ' + JSON.stringify(layout));
+          }
+        }
         if (includeOjtSwitch && width <= 600) {
-          assert.ok(layout.ojtSwitchWidth > 0 && layout.ojtSwitchWidth <= 30 &&
-            layout.ojtSwitchAccessibleLabel && layout.ojtSwitchIconContent !== 'none',
+          assert.ok(layout.ojtSwitchWidth <= 30 && layout.ojtSwitchIconContent !== 'none',
             theme + ' ' + width + 'px OJT switch must remain a compact labeled control: ' + JSON.stringify(layout));
         }
         if (width <= 600) {
