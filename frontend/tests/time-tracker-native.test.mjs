@@ -339,12 +339,12 @@ test('the HR-only OJT read does not add another shared read for existing public 
  const employee=setup({role:'Employee',sharedReadResponse:response});
  const employeeSnapshot=await employee.client.snapshot(board,{nativeContext:employee.nativeContext()});
  assert.ok(employeeSnapshot.sharedRead);
- assert.equal(employeeSnapshot.ojtSharedAttendance,undefined);
+ assert.equal(employeeSnapshot.ojtSharedAttendance,null);
  assert.equal(employee.rpcCalls('timetracker_shared_read_snapshot'),1);
 
  const admin=setup({role:'System Admin'});
  const adminSnapshot=await admin.client.snapshot(board,{nativeContext:admin.nativeContext()});
- assert.equal(adminSnapshot.ojtSharedAttendance,undefined);
+ assert.equal(adminSnapshot.ojtSharedAttendance,null);
  assert.equal(admin.rpcCalls('timetracker_shared_read_snapshot'),0);
  assert.equal(admin.rpcCalls('timetracker_ojt_admin_snapshot'),1);
  assert.equal(admin.rpcCalls('timetracker_ojt_admin_attendance'),1);
