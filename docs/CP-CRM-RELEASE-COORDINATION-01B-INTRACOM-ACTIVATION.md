@@ -43,18 +43,17 @@ The production flag remains `INTRACOM_NATIVE_ENABLED=false`. The UI work does no
 
 The current mainline disposable baseline workflow 47874176713 passed its PostgreSQL and GoTrue/Chromium jobs before this React migration. CP-INTRACOM-UI-05A must rerun the same disposable acceptance with the React native component before merge.
 
-
 ## Production application record — 2026-12-08
 
 ### Applied migrations
 
-| Order | Production version | Migration | Result |
-|---|---|---|---|
-| 1 | `20261208021027` | `intracom_core_persistence_cp_intracom_native_01a` | Applied |
-| 2 | `20261208021107` | `intracom_core_read_cp_intracom_native_01a` | Applied |
-| 3 | `20261208024009` | `intracom_signed_rpc_cp_intracom_native_01a` | Applied |
-| 4 | `20261208024123` | `intracom_directory_reconciliation_cp_intracom_native_01a` | Applied |
-| 5 | `20261208024930` | `intracom_ga_canonical_identity_cp_intracom_native_01a` | Applied |
+| Order | Production version | Migration                                                  | Result  |
+| ----- | ------------------ | ---------------------------------------------------------- | ------- |
+| 1     | `20261208021027`   | `intracom_core_persistence_cp_intracom_native_01a`         | Applied |
+| 2     | `20261208021107`   | `intracom_core_read_cp_intracom_native_01a`                | Applied |
+| 3     | `20261208024009`   | `intracom_signed_rpc_cp_intracom_native_01a`               | Applied |
+| 4     | `20261208024123`   | `intracom_directory_reconciliation_cp_intracom_native_01a` | Applied |
+| 5     | `20261208024930`   | `intracom_ga_canonical_identity_cp_intracom_native_01a`    | Applied |
 
 ### Production directory projection
 
