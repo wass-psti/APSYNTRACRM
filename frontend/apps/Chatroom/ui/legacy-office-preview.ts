@@ -57,11 +57,18 @@ export async function requestLegacyOfficePreview(
 ) {
   const actor = auth.userId;
   const format = media.name.toLowerCase().split(".").pop() || "";
-  if (media.kind !== "file" || !formats.has(format)) throw new Error(unavailable);
+  if (media.kind !== "file" || !formats.has(format))
+    throw new Error(unavailable);
   if (!actor || !auth.isSignedIn)
     throw new Error("Sign in to preview this attachment.");
-  if (!Number.isSafeInteger(media.sizeBytes) || media.sizeBytes < 1 || media.sizeBytes > maxBytes)
-    throw new Error("Attachment exceeds the preview limit. Download the original file.");
+  if (
+    !Number.isSafeInteger(media.sizeBytes) ||
+    media.sizeBytes < 1 ||
+    media.sizeBytes > maxBytes
+  )
+    throw new Error(
+      "Attachment exceeds the preview limit. Download the original file.",
+    );
   const deadline = AbortSignal.any([signal, AbortSignal.timeout(50000)]);
   function ensureCurrentSession() {
     deadline.throwIfAborted();
@@ -88,7 +95,12 @@ export async function requestLegacyOfficePreview(
         sizeBytes: media.sizeBytes,
       }),
     });
-    ensureCurrentSession();
+    try {
+      ensureCurrentSession();
+    } catch (error) {
+      void response.body?.cancel().catch(() => {});
+      throw error;
+    }
     if (response.status !== 200) {
       void response.body?.cancel().catch(() => {});
       if (response.status === 401 || response.status === 403)

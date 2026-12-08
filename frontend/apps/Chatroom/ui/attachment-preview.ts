@@ -42,7 +42,7 @@ export function AttachmentPreview({
   downloadUrl: string;
   onClose: () => void;
 }) {
-  const { name, contentType, kind } = media;
+  const { name, contentType, kind, objectPath, sizeBytes } = media;
   const dialog = useRef<HTMLDialogElement>(null);
   const [prepared, setPrepared] = useState<Prepared | null>(null);
   const [zoom, setZoom] = useState<PreviewZoom>(100);
@@ -88,7 +88,7 @@ export function AttachmentPreview({
         } else if (format.kind === "conversion") {
           const converted = await requestLegacyOfficePreview(
             auth,
-            media,
+            { name, contentType, kind, objectPath, sizeBytes },
             conversion.signal,
           );
           const pdf = await openPortablePdf(converted, conversion.signal);
@@ -131,7 +131,7 @@ export function AttachmentPreview({
       conversion.abort();
       if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
-  }, [blob, name, contentType, kind, auth, media.objectPath, media.sizeBytes]);
+  }, [blob, name, contentType, kind, auth, objectPath, sizeBytes]);
   function shiftZoom(direction: number) {
     setZoom(
       (current) =>

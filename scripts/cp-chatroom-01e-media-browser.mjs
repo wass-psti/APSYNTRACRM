@@ -248,6 +248,59 @@ try {
       return route.fulfill({ status: 404, headers, body: "Missing fixture" });
     });
 
+    // Simulated private conversion response. Exercise the real browser client
+    // without enabling production infrastructure or processing live records.
+    const legacyFixtures = [
+      ["doc", "word"],
+      ["xls", "sheet"],
+      ["ppt", "slides"],
+      ["rtf", "rich"],
+    ].map(([format, name]) => ({
+      format,
+      name: name + "." + format,
+      buffer: readFileSync(
+        new URL(
+          "./fixtures/chatroom-office/" + name + "." + format,
+          import.meta.url,
+        ),
+      ),
+      derived: readFileSync(
+        new URL("./fixtures/chatroom-office/" + name + ".pdf", import.meta.url),
+      ),
+    }));
+    const conversionRequests = [];
+    await page.route(
+      base + "/APSYNTRACRM/api/chatroom/office-preview",
+      (route) => {
+        const request = route.request();
+        assert.equal(request.method(), "POST");
+        assert.equal(
+          request.headers().authorization,
+          "Bearer synthetic-media-fixture",
+        );
+        const metadata = request.postDataJSON();
+        assert.deepEqual(Object.keys(metadata).sort(), [
+          "format",
+          "objectPath",
+          "sizeBytes",
+        ]);
+        const original = stored.get(metadata.objectPath);
+        assert.ok(original);
+        assert.equal(metadata.sizeBytes, original.bytes.length);
+        conversionRequests.push(metadata.format);
+        const fixture = legacyFixtures.find(
+          (item) =>
+            item.format === metadata.format && item.buffer.equals(original.bytes),
+        );
+        if (!fixture) return route.fulfill({ status: 503, body: "Unavailable" });
+        return route.fulfill({
+          status: 200,
+          contentType: "application/pdf",
+          body: fixture.derived,
+        });
+      },
+    );
+
     async function mount(initial = null) {
       await page.goto(url);
       await page.evaluate(
@@ -678,6 +731,13 @@ try {
         ...f,
         mimeType: "application/octet-stream",
       })),
+      ...legacyFixtures.map((f) => ({
+        ...f,
+        mimeType: "application/octet-stream",
+        pdf: true,
+        pages: 2,
+        legacy: true,
+      })),
       {
         name: "fixture.doc",
         mimeType: "application/octet-stream",
@@ -855,7 +915,7 @@ try {
       await viewer
         .getByRole("link", { name: "Download original", exact: true })
         .waitFor();
-      if (item.mimeType === "application/pdf") {
+      if (item.mimeType === "application/pdf" || item.legacy) {
         const downloadPromise = page.waitForEvent("download");
         await viewer
           .getByRole("link", { name: "Download original", exact: true })
@@ -863,7 +923,22 @@ try {
         const download = await downloadPromise;
         assert.equal(download.suggestedFilename(), item.name);
         assert.deepEqual(readFileSync(await download.path()), item.buffer);
-        console.log("CP_CHATROOM_01F2_PDF_PASS", item.name, width, theme);
+        if (item.legacy) {
+          const derivedUrl = await viewer
+            .getByRole("link", { name: "Open in browser", exact: true })
+            .getAttribute("href");
+          const originalUrl = await viewer
+            .getByRole("link", { name: "Download original", exact: true })
+            .getAttribute("href");
+          assert.notEqual(derivedUrl, originalUrl);
+          const bytes = await page.evaluate(async (url) => {
+            const response = await fetch(url);
+            return Array.from(new Uint8Array(await response.arrayBuffer()));
+          }, derivedUrl);
+          assert.deepEqual(Buffer.from(bytes), item.derived);
+          console.log("CP_CHATROOM_LEGACY_CLIENT_PASS", item.name, width, theme);
+        } else
+          console.log("CP_CHATROOM_01F2_PDF_PASS", item.name, width, theme);
       }
       if (item.next) {
         await viewer
@@ -1045,6 +1120,7 @@ try {
       await viewer.waitFor({ state: "hidden" });
       console.log("CP_CHATROOM_01F2_IMAGE_PASS", item.name, width, theme);
     }
+    assert.deepEqual(conversionRequests, ["doc", "xls", "ppt", "rtf", "doc"]);
     assert.equal(stored.size, 3 + documents.length + 1 + portableImages.length);
     const saved = await page.evaluate(() => window.cpMediaFixture.state());
     root = await mount(saved);
