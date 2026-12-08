@@ -126,6 +126,9 @@ try {
           const actions = topbar?.querySelector('.top-actions');
           const breadcrumb = topbar?.querySelector('.breadcrumb');
           const sessionPill = actions?.querySelector('.top-pill');
+          const syncButton = actions?.querySelector('.aps-sync');
+          const syncCaption = syncButton?.querySelector('.aps-sync-caption');
+          const syncCaptionRect = syncCaption?.getBoundingClientRect();
           const topbarRect = topbar?.getBoundingClientRect();
           const actionsRect = actions?.getBoundingClientRect();
           const breadcrumbRect = breadcrumb?.getBoundingClientRect();
@@ -167,6 +170,9 @@ try {
             topbarWidth: topbar?.clientWidth ?? 0,
             topbarScrollWidth: topbar?.scrollWidth ?? 0,
             sessionPillDisplay: sessionPill ? getComputedStyle(sessionPill).display : 'missing',
+            syncCaptionWidth: syncCaptionRect?.width ?? 0,
+            syncCaptionHeight: syncCaptionRect?.height ?? 0,
+            syncAccessibleLabel: Boolean(syncButton?.getAttribute('aria-label') || syncButton?.title),
             breadcrumbWidth: breadcrumb?.clientWidth ?? 0,
             breadcrumbRight: breadcrumbRect?.right ?? 0,
             actionsLeft: actionsRect?.left ?? 0,
@@ -195,6 +201,13 @@ try {
           theme + ' ' + width + 'px top actions must remain inside the topbar: ' + JSON.stringify(layout));
         assert.equal(layout.sessionPillDisplay === 'none', width <= 1000,
           theme + ' ' + width + 'px informational session pill must follow the compact breakpoint');
+        if (width <= 1000) {
+          assert.ok(layout.syncCaptionWidth <= 1 && layout.syncCaptionHeight <= 1 && layout.syncAccessibleLabel,
+            theme + ' ' + width + 'px compact synchronization control must retain its accessible label: ' + JSON.stringify(layout));
+        } else {
+          assert.ok(layout.syncCaptionWidth > 1,
+            theme + ' ' + width + 'px full synchronization status must remain visible at desktop widths');
+        }
         assert.ok(layout.controls.length === 4 && layout.controls.every(control => control.visible && control.insideTopbar),
           theme + ' ' + width + 'px interactive topbar controls must remain visible and contained: ' + JSON.stringify(layout));
         if (width <= 600) {
