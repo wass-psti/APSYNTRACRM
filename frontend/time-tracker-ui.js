@@ -861,6 +861,8 @@ export function renderTimeTrackerNative({
  }
  if(ojtMode&&result.ojtSharedReadUnavailable&&['log','reports','calendar','ot'].includes(selected))
   html+='<p class="tt-muted" role="status">Shared records are unavailable. Only verified personal attendance is available; refresh to retry.</p>';
+ if(result.ojtPeerReadUnavailable&&['log','reports','calendar'].includes(selected))
+  html+='<p class="tt-muted" role="status">OJT intern attendance is temporarily unavailable. Standard attendance remains available; refresh to retry.</p>';
  if(selected==='leave')html+='<section id="tt-lrm-host" class="tt-secondary-content" aria-label="Leave Manager"></section>';
  if(selected==='overview'){
   html+=referencePage?renderReferenceOverview(result,now,overviewFilters):renderTimeTrackerOverview({
