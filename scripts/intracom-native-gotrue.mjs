@@ -573,7 +573,7 @@ try{
  await readOnlyPage.locator('.ic-portal__sidebar-footer').getByText('Fixture Read Only',{exact:true}).waitFor();
  await readOnlyPage.getByRole('heading',{name:'Discussion Feed',exact:true}).waitFor();
  assert.equal(await readOnlyPage.getByRole('button',{name:'New Thread',exact:true}).count(),0,'A member without a posting workspace must not see the New Thread navigation item.');
- assert.equal(await readOnlyPage.getByRole('button',{name:'New thread',exact:true}).count(),0,'A member without a posting workspace must not see the topbar create action.');
+ assert.equal(await readOnlyPage.getByRole('button',{name:'New thread',exact:true}).count(),0,'A member without a posting workspace must not see feed-header or topbar create actions.');
  await readOnlyPage.getByRole('button',{name:/IC-.*Native browser issue/}).click();
  await readOnlyPage.getByRole('heading',{name:'Native browser issue',exact:true}).waitFor();
  await readOnlyPage.getByLabel('Reply',{exact:true}).fill('Read-only member can reply to a group-visible discussion');
