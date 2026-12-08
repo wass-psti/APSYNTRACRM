@@ -638,6 +638,10 @@ try {
         "trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF\n";
       return Buffer.from(text);
     }
+    const readOfficePdf = (name) =>
+      readFileSync(
+        new URL("./fixtures/chatroom-office/" + name + ".pdf", import.meta.url),
+      );
     const documents = [
       {
         name: "fixture.csv",
@@ -650,6 +654,25 @@ try {
         mimeType: "application/pdf",
         buffer: pdfFixture(),
         pdf: true,
+      },
+      ...["word", "sheet", "slides", "rich"].map((name) => ({
+        name: "converted-" + name + ".pdf",
+        mimeType: "application/pdf",
+        buffer: readOfficePdf(name),
+        pdf: true,
+        pages: 2,
+      })),
+      {
+        name: "encrypted.pdf",
+        mimeType: "application/pdf",
+        buffer: readOfficePdf("encrypted"),
+        marker: "This PDF is password protected. Download the original file.",
+      },
+      {
+        name: "malformed.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("%PDF-1.7\ninvalid synthetic content\n"),
+        marker: "Invalid PDF structure.",
       },
       ...officeFixtures.map((f) => ({
         ...f,
@@ -685,21 +708,76 @@ try {
         .getByRole("button", { name: "Preview attachment", exact: true })
         .click();
       if (item.pdf) {
-        if (await page.evaluate(() => navigator.pdfViewerEnabled === false))
+        const rendered = (pageNumber) =>
+          viewer.locator("canvas[data-rendered-page='" + pageNumber + "']");
+        await rendered(1).waitFor({ timeout: 35000 });
+        const measure = async (pageNumber) =>
+          rendered(pageNumber).evaluate((canvas) => {
+            const data = canvas
+              .getContext("2d")
+              .getImageData(0, 0, canvas.width, canvas.height).data;
+            let ink = 0;
+            for (let i = 0; i < data.length; i += 4)
+              if (data[i] < 220 || data[i + 1] < 220 || data[i + 2] < 220)
+                ink++;
+            return { width: canvas.width, height: canvas.height, ink };
+          });
+        assert.ok(
           await viewer
-            .getByText("This browser has no inline PDF viewer.", {
-              exact: true,
-            })
-            .waitFor();
-        else {
+            .getByRole("button", { name: "Previous page", exact: true })
+            .isDisabled(),
+        );
+        assert.ok(
           await viewer
-            .locator('iframe[title="PDF preview: report.pdf"]')
-            .waitFor();
-          assert.match(
-            await viewer.locator("iframe").getAttribute("src"),
-            /^blob:/,
+            .getByText("Page 1 / " + (item.pages || 1), { exact: true })
+            .isVisible(),
+        );
+        const first = await measure(1);
+        assert.ok(first.width > 0 && first.height > 0);
+        if (item.pages) {
+          assert.ok(first.ink > 100);
+          await viewer
+            .getByRole("button", { name: "Next page", exact: true })
+            .click();
+          await rendered(2).waitFor({ timeout: 35000 });
+          assert.ok(
+            await viewer
+              .getByRole("button", { name: "Next page", exact: true })
+              .isDisabled(),
           );
-        }
+          const second = await measure(2);
+          assert.ok(second.ink > 100);
+          await viewer
+            .getByRole("button", { name: "Zoom in", exact: true })
+            .click();
+          await rendered(2).waitFor({ timeout: 35000 });
+          const zoomed = await measure(2);
+          assert.ok(Math.abs(zoomed.width / second.width - 1.25) < 0.01);
+          assert.ok(zoomed.ink > second.ink);
+          await viewer
+            .getByRole("button", { name: "Previous page", exact: true })
+            .click();
+          await rendered(1).waitFor({ timeout: 35000 });
+          await viewer
+            .getByRole("button", { name: "Reset zoom", exact: true })
+            .click();
+          await rendered(1).waitFor({ timeout: 35000 });
+        } else
+          assert.ok(
+            await viewer
+              .getByRole("button", { name: "Next page", exact: true })
+              .isDisabled(),
+          );
+        await viewer
+          .getByRole("button", { name: "Full screen", exact: true })
+          .click();
+        assert.equal(await viewer.getAttribute("data-expanded"), "true");
+        assert.match(
+          await viewer
+            .getByRole("link", { name: "Open in browser", exact: true })
+            .getAttribute("href"),
+          /^blob:/,
+        );
       } else {
         try {
           await viewer.getByText(item.marker, { exact: true }).waitFor();
@@ -716,6 +794,16 @@ try {
       await viewer
         .getByRole("link", { name: "Download original", exact: true })
         .waitFor();
+      if (item.mimeType === "application/pdf") {
+        const downloadPromise = page.waitForEvent("download");
+        await viewer
+          .getByRole("link", { name: "Download original", exact: true })
+          .click();
+        const download = await downloadPromise;
+        assert.equal(download.suggestedFilename(), item.name);
+        assert.deepEqual(readFileSync(await download.path()), item.buffer);
+        console.log("CP_CHATROOM_01F2_PDF_PASS", item.name, width, theme);
+      }
       if (item.next) {
         await viewer
           .getByRole("button", { name: "Next section", exact: true })

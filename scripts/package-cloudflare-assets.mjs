@@ -64,6 +64,17 @@ execFileSync(process.execPath,[join(root,'scripts/build-material-registry-react-
 execFileSync(process.execPath,[join(root,'scripts/build-fund-tracker-react-host.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-order-intake-react-host.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-inventory-host.mjs')],{cwd:root,stdio:'inherit'});
+// Include only the PDF assets produced by the pinned Chatroom build.
+const pdfDirectory = 'frontend/apps/Chatroom/ui/generated/pdfjs';
+for (const name of ['pdf.mjs', 'pdf.worker.mjs', 'LICENSE'])
+  generatedPaths.push(pdfDirectory + '/' + name);
+for (const directory of ['cmaps', 'standard_fonts', 'iccs']) {
+  for (const entry of readdirSync(join(root, pdfDirectory, directory), { withFileTypes: true }).sort((a,b) => a.name.localeCompare(b.name))) {
+    assert.ok(entry.isFile() && !entry.isSymbolicLink(), 'Unexpected PDF asset');
+    generatedPaths.push(pdfDirectory + '/' + directory + '/' + entry.name);
+  }
+}
+
 function collectInventory(source, destination) {
   for (const entry of readdirSync(source, {withFileTypes:true})) {
     const from=join(source,entry.name),to=destination+'/'+entry.name;
