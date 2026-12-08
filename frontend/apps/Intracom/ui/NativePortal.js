@@ -997,7 +997,8 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
         const value = await repository.loadThread(id);
         if (!active()) return;
         setDetail(value);
-        setPage("detail");        setFocusTarget(target || "");
+        setPage("detail");
+        setFocusTarget(target || "");
       } finally {
         if (active()) setDetailLoading(false);
       }
@@ -1996,7 +1997,8 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
           ),
         ),
       ),
-      h(        SurfaceCard,
+      h(
+        SurfaceCard,
         { title: queue + " queue" },
         renderThreadList(),
         cursor

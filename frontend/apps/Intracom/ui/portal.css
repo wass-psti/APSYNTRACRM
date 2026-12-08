@@ -997,7 +997,8 @@
   color: var(--ic-text);
   font-size: 0.8rem;
   font-weight: 700;
-  overflow-wrap: anywhere;}
+  overflow-wrap: anywhere;
+}
 
 .ic-react-root .ic-activity-timeline {
   position: relative;
