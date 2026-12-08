@@ -4464,7 +4464,7 @@ async function loadSystemAdminManagement(){
  state.systemAdminError='';
  return state.systemAdminData;
 }
-async function applyUserRoleChange({userId,scope,resourceId,role,enabled,expectedUpdatedAt,expectedRevision,operation='legacy'}){
+async function applyUserRoleChange({userId,scope,resourceId,role,enabled,expectedUpdatedAt,expectedRevision,expectedProjectUserId,operation='legacy'}){
  if(state.adminVerified!==true||!(await roleConfig.adminVerified()))throw new ApiError('CRM Administrator required.',403);
  const identity=await auth.getVerifiedUser(),ctx=await db.context();
  if(identity?.id!==ctx.user_id||ctx.user_id!==state.context?.user_id||
@@ -4476,7 +4476,7 @@ async function applyUserRoleChange({userId,scope,resourceId,role,enabled,expecte
  if(scope==='module'){
   await assignmentTools.writeNativeApplicationRoleAssignment(userRoleManager,{
    workspaceId:ctx.workspace_id,userId,moduleId:resourceId,role,enabled,
-   expectedUpdatedAt,expectedRevision,snapshot:state.userRoleData,operation
+   expectedUpdatedAt,expectedRevision,expectedProjectUserId,snapshot:state.userRoleData,operation
   });
  }else{
   await userRoleManager.mutate({workspaceId:ctx.workspace_id,userId,scope,
@@ -4486,7 +4486,7 @@ async function applyUserRoleChange({userId,scope,resourceId,role,enabled,expecte
  else await loadUserRoleManagement();
  const persisted=scope==='module'?
   assignmentTools.nativeApplicationRoleAssignmentPersisted(state.userRoleData,{userId,
-   moduleId:resourceId,role,enabled,clientManaged}):
+   moduleId:resourceId,role,enabled,clientManaged,expectedRevision:expectedRevision===undefined?undefined:expectedRevision+1,expectedProjectUserId}):
   (()=>{
    const actual=state.userRoleData?.boardAssignments.find(r=>
     r.userId===userId&&r.boardId===resourceId);
@@ -13474,7 +13474,7 @@ async function action(name,button){
        const previous=plan.operations[index];
        return op.userId===previous.userId&&op.resourceId===previous.resourceId&&
         op.role===previous.role&&op.enabled===previous.enabled&&
-        op.expectedUpdatedAt===previous.expectedUpdatedAt&&op.expectedRevision===previous.expectedRevision&&op.clientManaged===previous.clientManaged;
+        op.expectedUpdatedAt===previous.expectedUpdatedAt&&op.expectedRevision===previous.expectedRevision&&op.expectedProjectUserId===previous.expectedProjectUserId&&op.clientManaged===previous.clientManaged;
       });
      if(!sameOperations||JSON.stringify(freshPlan.unchanged)!==JSON.stringify(plan.unchanged)||
         JSON.stringify(freshPlan.skipped)!==JSON.stringify(plan.skipped))
@@ -13487,7 +13487,7 @@ async function action(name,button){
       try{
        await assignmentTools.writeNativeApplicationRoleAssignment(userRoleManager,{
         workspaceId:ctx.workspace_id,userId:op.userId,moduleId:op.resourceId,
-        role:op.role,enabled:op.enabled,expectedUpdatedAt:op.expectedUpdatedAt,expectedRevision:op.expectedRevision,
+        role:op.role,enabled:op.enabled,expectedUpdatedAt:op.expectedUpdatedAt,expectedRevision:op.expectedRevision,expectedProjectUserId:op.expectedProjectUserId,
         snapshot:current,operation:'access'
        });
        writeResults.push({op,error:''});
@@ -13510,7 +13510,7 @@ async function action(name,button){
      for(const {op,error} of writeResults){
       const persisted=readbackAvailable&&assignmentTools.nativeApplicationRoleAssignmentPersisted(
        state.userRoleData,{userId:op.userId,moduleId:op.resourceId,
-        role:op.role,enabled:op.enabled,clientManaged:op.clientManaged});
+        role:op.role,enabled:op.enabled,clientManaged:op.clientManaged,expectedRevision:op.expectedRevision===undefined?undefined:op.expectedRevision+1,expectedProjectUserId:op.expectedProjectUserId});
       results.push({userId:op.userId,moduleId:op.resourceId,
        email:state.userRoleData?.users.find(user=>user.id===op.userId)?.email||
         snapshot.users.find(user=>user.id===op.userId)?.email||'',
@@ -13871,7 +13871,7 @@ async function action(name,button){
         state.userRoleData=fresh;
        }
        await applyUserRoleChange({userId,scope,resourceId,role:accessOnly?current:enabled?String(fd.get('role')):current,
-        enabled,expectedUpdatedAt:record?.updatedAt||null,expectedRevision:record?.revision,operation:accessOnly?'access':'legacy'});}
+        enabled,expectedUpdatedAt:record?.updatedAt||null,expectedRevision:record?.revision,expectedProjectUserId:record?.projectUserId,operation:accessOnly?'access':'legacy'});}
       finally{state.userRoleBusy=false;render();}
    },{submitLabel:accessOnly?(enabled?'Grant access':'Confirm revoke access'):enabled?'Apply role change':'Confirm revoke access',destructive:!enabled});
    break;

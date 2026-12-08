@@ -63,7 +63,7 @@ export function planUserRoleBatch(data,{userIds=[],actorUserId=null,scope,resour
   if(enabled&&isActive&&record.role===role){unchanged.push(userId);continue;}
   operations.push(Object.freeze({userId,scope,resourceId,role:enabled?role:record.role,
    enabled,expectedUpdatedAt:record?.updatedAt||null,
-   ...(resourceId==='project-leads'?{expectedRevision:record.revision}:{}),
+   ...(resourceId==='project-leads'?{expectedRevision:record.revision,expectedProjectUserId:record.projectUserId}:{}),
    ...(resourceId==='fueltrans'&&record?.clientManaged===true?{clientManaged:true}:{})}));
  }
  return Object.freeze({operations:Object.freeze(operations),unchanged:Object.freeze(unchanged),

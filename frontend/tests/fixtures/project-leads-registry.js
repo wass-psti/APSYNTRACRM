@@ -1,0 +1,45 @@
+import {createProjectLeadsHostSync} from "../../project-leads-host.js";
+import {WORK_MANAGEMENT_WORKSPACE_ID as workspaceId} from "../../workspace-identity.js";
+
+const userId="30000000-0000-4000-8000-000000000001";
+const target="30000000-0000-4000-8000-000000000002";
+const id="20000000-0000-4000-8000-000000000001";
+const second="20000000-0000-4000-8000-000000000002";
+const auth={isSignedIn:true,userId};
+const calls=[];
+let actorRole="admin";
+let row={userId:target,projectUserId:second,name:"Fixture Member",role:"viewer",enabled:false,revision:1};
+let hold=false,release=null;
+const api={async rpc(name,args){
+ calls.push({name,args});
+ if(hold&&name==="project_leads_registry_v1"){hold=false;await new Promise(resolve=>{release=resolve;});release=null;}
+ if(name==="project_leads_role_snapshot_v1"){
+  if(actorRole!=="admin")throw Error("Denied");
+  return {contract:"project-leads-role-v1",workspaceId,actorCrmId:userId,assignments:[{...row}]};
+ }
+ if(name==="project_leads_set_role_v1"){
+  if(actorRole!=="admin"||args.p_expected_revision!==row.revision||Object.hasOwn(args,"p_enabled"))throw Error("Stale or invalid role change");
+  row={...row,role:args.p_role,revision:row.revision+1};
+  return {...row,contract:"project-leads-membership-change-v1",workspaceId};
+ }
+ const base={workspaceId,crmUserId:userId,actor:{id,name:"Fixture Actor",role:actorRole,commercial:["admin","sales_estimator"].includes(actorRole)}};
+ if(name==="project_leads_configuration_v1")return {...base,contract:"project-leads-configuration-v1",stages:[{key:"open",label:"Open"}],types:[],sources:[],lostReasons:[],currencies:[]};
+ if(name==="project_leads_clients_v1")return {...base,contract:"project-leads-clients-v1",items:[{id,name:"Fixture Client",industry:"Automation",preferredCurrencyCode:"PHP",preferredLanguage:"English"}],nextCursor:null};
+ if(name==="project_leads_registry_v1"){
+  const updatedAt="2026-12-01T00:00:00Z";
+  const item={id:args.p_cursor_id?second:id,name:args.p_cursor_id?"Second Lead":"First Lead",leadNo:"PL-001",client:{name:"Fixture Client"},stage:{key:"open",label:"Open"},priority:"High",dueDate:"2026-12-20",updatedAt};
+  return {...base,contract:"project-leads-registry-v1",items:[item],nextCursor:args.p_cursor_id?null:{id,updatedAt}};
+ }
+ throw Error("Unexpected RPC "+name);
+}};
+const container=document.querySelector("#pl-root");
+const sync=createProjectLeadsHostSync({enabled:true});
+const input={container,auth,api,workspaceId};
+window.plFixture={
+ calls,async open(role="admin"){await sync();actorRole=role;return sync(input);},
+ same:()=>sync(input),switchWorkspace:()=>sync({...input,workspaceId:second}),
+ holdNext(){hold=true;},pending:()=>typeof release==="function",
+ release(){release?.();},bumpRevision(){row={...row,revision:row.revision+1};},
+ membership:()=>({...row}),signOut(){auth.isSignedIn=false;return sync(input);}
+};
+window.plFixtureReady=true;

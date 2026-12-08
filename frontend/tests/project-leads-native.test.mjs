@@ -28,7 +28,7 @@ test("access and role mutations have separate payloads and preserve the other di
 
 import {UserRoleManagementClient} from "../user-role-management.js";
 import {planNativeApplicationBatch} from "../user-role-batch.js";
-import {writeNativeApplicationRoleAssignment} from "../native-application-role-assignment.js";
+import {nativeApplicationRoleAssignmentPersisted,writeNativeApplicationRoleAssignment} from "../native-application-role-assignment.js";
 import {nativeAccessModuleOptions} from "../native-access-policy.js";
 test("central signed mapping and bulk dispatch retain roles and integer revisions",async()=>{
  const f=fixture(),target="30000000-0000-4000-8000-000000000002",missing="30000000-0000-4000-8000-000000000003";
@@ -56,7 +56,7 @@ test("central signed mapping and bulk dispatch retain roles and integer revision
  const plan=planNativeApplicationBatch(snapshot,{userIds:[target,missing],actorUserId:user,applications:[{moduleId:"project-leads",role:null}],enabled:true});
  assert.equal(plan.operations.length,1);assert.equal(plan.skipped.length,1);
  const op=plan.operations[0];assert.equal(op.expectedRevision,7);assert.equal(op.role,"engineer");
- const input={workspaceId,userId:target,moduleId:"project-leads",role:op.role,enabled:true,expectedRevision:op.expectedRevision,snapshot,operation:"access"};
+ const input={workspaceId,userId:target,moduleId:"project-leads",role:op.role,enabled:true,expectedRevision:op.expectedRevision,expectedProjectUserId:op.expectedProjectUserId,snapshot,operation:"access"};
  await assert.rejects(()=>writeNativeApplicationRoleAssignment(client,{...input,expectedRevision:6}),/revision changed/);
  await assert.rejects(()=>writeNativeApplicationRoleAssignment(client,{...input,operation:"role"}),/revision changed/);
  await writeNativeApplicationRoleAssignment(client,input);
@@ -64,6 +64,12 @@ test("central signed mapping and bulk dispatch retain roles and integer revision
  assert.equal(refreshed.moduleAssignments[0].revision,8);
  assert.equal(refreshed.moduleAssignments[0].role,"engineer");
  assert.equal(refreshed.moduleAssignments[0].enabled,true);
+ assert.equal(nativeApplicationRoleAssignmentPersisted(refreshed,{...input,expectedRevision:8}),true);
+ assert.equal(nativeApplicationRoleAssignmentPersisted(refreshed,{...input,expectedRevision:7}),false);
+ await assert.rejects(()=>writeNativeApplicationRoleAssignment(client,{...input,expectedProjectUserId:target}),/revision changed/);
+ const revoke=planNativeApplicationBatch(refreshed,{userIds:[target],actorUserId:user,applications:[{moduleId:"project-leads",role:null}],enabled:false}).operations[0];
+ await writeNativeApplicationRoleAssignment(client,{...input,snapshot:refreshed,enabled:false,expectedRevision:revoke.expectedRevision,expectedProjectUserId:revoke.expectedProjectUserId});
+ assert.equal(row.enabled,false);assert.equal(row.role,"engineer");assert.equal(row.revision,9);
 });
 
 import {createProjectLeadsHostSync} from "../project-leads-host.js";

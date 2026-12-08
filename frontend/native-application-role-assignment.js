@@ -24,6 +24,7 @@ export async function writeNativeApplicationRoleAssignment(
     enabled,
     expectedUpdatedAt = null,
     expectedRevision = null,
+    expectedProjectUserId = null,
     snapshot,
     operation = "legacy",
   } = {},
@@ -43,7 +44,7 @@ export async function writeNativeApplicationRoleAssignment(
   if (moduleId === "project-leads") {
     const record = assignmentFor(snapshot, userId, moduleId);
     if (operation !== "access" || snapshot?.projectLeadsAccessAvailable !== true ||
-        !record || record.role !== role || record.revision !== expectedRevision ||
+        !record || record.role !== role || record.revision !== expectedRevision || record.projectUserId !== expectedProjectUserId ||
         !Number.isInteger(expectedRevision) || expectedRevision < 1)
       throw Error("Project Leads signed access mapping or revision changed.");
     return manager.setProjectLeadsAccess({workspaceId, record, enabled});
@@ -136,7 +137,7 @@ export async function writeNativeApplicationRoleAssignment(
 /** Confirm an assignment only from a freshly retrieved authoritative snapshot. */
 export function nativeApplicationRoleAssignmentPersisted(
   snapshot,
-  { userId, moduleId, role, enabled, clientManaged } = {},
+  { userId, moduleId, role, enabled, clientManaged, expectedRevision, expectedProjectUserId } = {},
 ) {
   if (
     !snapshot ||
@@ -151,6 +152,7 @@ export function nativeApplicationRoleAssignmentPersisted(
   return (
     current?.enabled === enabled &&
     current.role === role &&
+    (moduleId !== "project-leads" || (current.revision === expectedRevision && current.projectUserId === expectedProjectUserId)) &&
     (clientManaged === undefined || current.clientManaged === clientManaged)
   );
 }
