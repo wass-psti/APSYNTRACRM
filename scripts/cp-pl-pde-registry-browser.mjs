@@ -58,6 +58,43 @@ try{
   await page.getByRole("navigation",{name:"Client detail sections"}).getByRole("button",{name:label,exact:true}).click();
   await page.getByText("Fixture "+kind,{exact:true}).waitFor();
  }
+ await page.getByRole("navigation",{name:"Client detail sections"}).getByRole("button",{name:"Overview",exact:true}).click();
+ await page.getByRole("button",{name:"Edit client",exact:true}).click();
+ await page.getByLabel("Address",{exact:true}).fill("Updated fixture address");
+ await page.getByRole("button",{name:"Save client",exact:true}).click();
+ await page.getByText("Updated fixture address",{exact:true}).waitFor();
+ for(const [label,kind,field] of [["Contacts","contact","Name"],["Sites","site","Site name"]]){
+  await page.getByRole("navigation",{name:"Client detail sections"}).getByRole("button",{name:label,exact:true}).click();
+  await page.getByRole("button",{name:"Add "+kind,exact:true}).click();
+  await page.getByLabel(field,{exact:true}).fill("Browser "+kind);
+  if(kind==="site")await page.getByLabel("Address",{exact:true}).fill("Browser site address");
+  await page.getByRole("button",{name:"Save "+kind,exact:true}).click();
+  await page.getByText("Browser "+kind,{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Edit Browser "+kind,exact:true}).click();
+  await page.getByLabel(field,{exact:true}).fill("Revised "+kind);
+  await page.getByRole("button",{name:"Save "+kind,exact:true}).click();
+  await page.getByText("Revised "+kind,{exact:true}).waitFor();
+  page.once("dialog",dialog=>dialog.accept());
+  await page.getByRole("button",{name:"Archive Revised "+kind,exact:true}).click();
+  await page.getByText("Revised "+kind,{exact:true}).waitFor({state:"detached"});
+ }
+ await page.getByRole("button",{name:"Back to clients"}).click();
+ await page.getByRole("button",{name:"Add client",exact:true}).click();
+ await page.getByLabel("Client name",{exact:true}).fill("Fixture Client");
+ await page.getByRole("button",{name:"Create client",exact:true}).click();
+ await page.getByText("Potential duplicate clients found.",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"Open existing Fixture Client",exact:true}).click();
+ await page.getByRole("heading",{name:"Fixture Client",exact:true}).waitFor();
+ await page.getByRole("button",{name:"Back to clients"}).click();
+ await page.getByRole("button",{name:"Add client",exact:true}).click();
+ await page.getByLabel("Client name",{exact:true}).fill("Browser merge source");
+ await page.getByRole("button",{name:"Create client",exact:true}).click();
+ await page.getByRole("heading",{name:"Browser merge source",exact:true}).waitFor();
+ await page.getByRole("button",{name:"Merge duplicate client",exact:true}).click();
+ await page.getByRole("button",{name:"Fixture Client",exact:true}).click();
+ page.once("dialog",dialog=>dialog.accept());
+ await page.getByRole("button",{name:"Merge client",exact:true}).click();
+ await page.getByRole("heading",{name:"Fixture Client",exact:true}).waitFor();
  await page.getByRole("button",{name:"Back to clients"}).click();
  await page.getByRole("button",{name:"Fixture Client · Filter leads"}).click();
  await page.waitForFunction(()=>window.plFixture.calls.some(c=>c.name==="project_leads_registry_filtered_v1"&&c.args.p_filters.clientId));
@@ -81,6 +118,12 @@ try{
   assert.equal(await page.evaluate(role=>window.plFixture.open(role),role),true);
   await page.getByText("First Lead",{exact:true}).waitFor();
   assert.equal(await page.getByRole("button",{name:"Role Configuration",exact:true}).count(),0);
+  await page.getByRole("button",{name:"Clients",exact:true}).click();
+  await page.getByRole("button",{name:"View client Fixture Client"}).click();
+  await page.getByRole("region",{name:"Quote value by currency",exact:true}).waitFor();
+  assert.equal(await page.getByRole("button",{name:"Edit client",exact:true}).count(),role==="sales_estimator"?1:0);
+  await page.getByRole("button",{name:"Leads",exact:true}).click();
+  await page.getByText("First Lead",{exact:true}).waitFor();
  }
  for(const width of [390,768,1440]){
   await page.setViewportSize({width,height:844});

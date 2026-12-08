@@ -66,12 +66,13 @@ INSERT INTO project_leads.lead_source_definitions(id,key,label,"sortOrder","upda
 UPDATE project_leads.leads SET "typeId"='71000000-0000-4000-8000-000000000001',"sourceId"='72000000-0000-4000-8000-000000000001',"updatedAt"=now()-interval '10 days' WHERE "leadNo"='L-1';
 UPDATE project_leads.leads SET "updatedAt"=now() WHERE "leadNo"<>'L-1';
 INSERT INTO project_leads.lead_assignees(id,"leadId","userId","updatedAt") VALUES('73000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',now());
-INSERT INTO project_leads.currencies(code,name,"updatedAt") VALUES('PHP','Philippine peso',now()),('USD','US dollar',now());
+INSERT INTO project_leads.currencies(id,code,name,"updatedAt") VALUES('76000000-0000-4000-8000-000000000001','PHP','Philippine peso',now()),('76000000-0000-4000-8000-000000000002','USD','US dollar',now());
 INSERT INTO project_leads.quotes(id,"leadId","quoteNo",revision,status,"currencyCode","markupPctSnapshot","fxSnapshot","taxRuleSnapshot","taxRateSnapshot","grandTotal","updatedAt")
 SELECT ('74000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid,'60000000-0000-4000-8000-000000000001',q,r,s::project_leads.quote_status,code,0,'{}','{}',0,amount,now()
 FROM (VALUES(1,'Q-1',1,'ACCEPTED','PHP',100),(2,'Q-1',2,'DRAFT','PHP',120),(3,'Q-2',1,'SENT','USD',40),(4,'Q-3',1,'SENT','PHP',50),(5,'Q-3',2,'SUPERSEDED','PHP',50)) AS v(i,q,r,s,code,amount);
 INSERT INTO project_leads.purchase_orders(id,"leadId","poNo",amount,"currencyCode","updatedAt") VALUES('75000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000001','PO-1',100,'PHP',now());
 SET LOCAL ROLE authenticated;
+SELECT set_config('fixture.session','active',true);
 DO $$
 DECLARE w uuid:='00000000-0000-4000-8000-000000000001'; k uuid:='50000000-0000-4000-8000-000000000001'; p jsonb; i int; m jsonb;
 BEGIN
