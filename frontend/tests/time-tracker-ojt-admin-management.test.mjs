@@ -180,6 +180,20 @@ test('OJT delete always has a warning, but an unverified revision cannot confirm
  assert.doesNotMatch(permitted,/data-action="tt-log-admin-delete-confirm" disabled/);
 });
 
+test('HR OJT rows remain visible but do not receive ordinary attendance correction actions',()=>{
+ const standard={id:'standard-hr-1',name:'HR Employee',ownerId:'cloud:employee-hr-1',
+  clockIn:input.clockIn,clockOut:null,status:'Active',location:'Office-Base Duty'};
+ const snapshot={status:'VERIFIED_READ',access:{moduleRole:'HR'},
+  log:{rows:[standard]},ojtSharedAttendance:[input]};
+ const rows=timeTrackerLogRowsForSnapshot(snapshot);
+ const html=renderTimeTrackerLog({records:rows,adminEligible:true,adminFullAccess:false,
+  adminCanCreate:true,ojtAdminEligible:false});
+ assert.match(html,/HR attendance correction/);
+ assert.match(html,/data-action="tt-log-admin-correct-time" data-record-id="standard-hr-1"/);
+ assert.doesNotMatch(html,/data-action="tt-log-admin-correct-time" data-record-id="ojt:/);
+ assert.doesNotMatch(html,/data-action="tt-log-admin-manual-clock-out" data-record-id="ojt:/);
+});
+
 test('OJT individual checkbox selection never enables ordinary employee bulk edits',()=>{
  const id='ojt:'+recordId,rows=timeTrackerLogRowsForSnapshot(log());
  const html=renderTimeTrackerLog({records:rows,expandedRecordIds:[id],

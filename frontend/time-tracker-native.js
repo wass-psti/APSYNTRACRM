@@ -339,6 +339,14 @@ export class TimeTrackerNativeClient{
   const sharedReadRequest=!clockOnly&&publicReader?
    latePolicyRead.then(()=>this.sharedReadSnapshot(boardId,access))
     .then(response=>({response}),error=>({error})):Promise.resolve(null);
+  // HR already has full attendance access, but is neither an OJT administrator
+  // nor a public shared reader. Reuse the existing signed read only for intern
+  // rows so HR's Log, Reports and counts include OJT sessions without changing
+  // its existing attendance projection or administrative capabilities.
+  const ojtPeerReader=access.moduleRole==='HR';
+  const ojtPeerRequest=!clockOnly&&ojtPeerReader?
+   latePolicyRead.then(()=>this.sharedReadSnapshot(boardId,access))
+    .then(response=>({response}),error=>({error})):Promise.resolve(null);
   let raw=null,row=null;
   if(clockOnly){
    try{
@@ -533,8 +541,15 @@ export class TimeTrackerNativeClient{
     otRequests=[...byId.values()];
    }
   }
+  let ojtSharedAttendance=null,ojtPeerReadUnavailable=false;
+  if(!clockOnly&&ojtPeerReader){
+   // A failed intern read never blocks HR's existing full attendance view.
+   const reply=await ojtPeerRequest;
+   ojtPeerReadUnavailable=!!reply.error||!Array.isArray(reply.response?.internAttendance);
+   ojtSharedAttendance=reply.error?null:reply.response?.internAttendance||null;
+  }
   await checkIdentity(this.auth,this.api,access,boardId);
-  return {status:'VERIFIED_READ',clockOnly:clockOnly===true,sharedRead,
+  return {status:'VERIFIED_READ',clockOnly:clockOnly===true,sharedRead,ojtSharedAttendance,ojtPeerReadUnavailable,
    access:{...access,...otAccess,
     attendanceWritesAccepted:designatedSharedOjt?false:attendanceWritesAccepted,
     employeeDepartment,employees,departmentCatalog,latePolicy},

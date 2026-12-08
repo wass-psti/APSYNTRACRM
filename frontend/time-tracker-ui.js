@@ -829,6 +829,7 @@ export function renderTimeTrackerNative({
   geoPromptVisible=!!ojtGeoProgress;geoMessage=ojtGeoProgress;clockStage=ojtGeoProgress?'location':'idle';
  }
  const verified=result?.status==='VERIFIED_READ';
+ const ojtAdminEligible=verified&&['System Admin','IT Administrator'].includes(result?.access?.moduleRole);
  const employeesEligible=verified&&canViewTimeTrackerEmployees(result.access);
  const selected=((view==='employees'&&!employeesEligible)||(view==='team'&&teamEligible!==true)||
   (view==='gps'&&gpsEligible!==true)||(view==='leave'&&(!verified||sharedOjt)))?'clock':
@@ -860,6 +861,8 @@ export function renderTimeTrackerNative({
  }
  if(ojtMode&&result.ojtSharedReadUnavailable&&['log','reports','calendar','ot'].includes(selected))
   html+='<p class="tt-muted" role="status">Shared records are unavailable. Only verified personal attendance is available; refresh to retry.</p>';
+ if(result.ojtPeerReadUnavailable&&['log','reports','calendar'].includes(selected))
+  html+='<p class="tt-muted" role="status">OJT intern attendance is temporarily unavailable. Standard attendance remains available; refresh to retry.</p>';
  if(selected==='leave')html+='<section id="tt-lrm-host" class="tt-secondary-content" aria-label="Leave Manager"></section>';
  if(selected==='overview'){
   html+=referencePage?renderReferenceOverview(result,now,overviewFilters):renderTimeTrackerOverview({
@@ -892,7 +895,7 @@ export function renderTimeTrackerNative({
   filters:logFilters,now,busy,
   gpsEligible:logGpsEligible,gpsData:logGpsData,gpsBusy:logGpsBusy,gpsError:logGpsError,
   gpsErrorRecordId:logGpsErrorRecordId,expandedRecordIds:logExpandedRecordIds,mapEnabled,mapTheme,
-  adminEligible,adminFullAccess,adminCanCreate,adminDirectory,
+  adminEligible,adminFullAccess,adminCanCreate,ojtAdminEligible,adminDirectory,
   adminDepartments:adminEditor?.departments||result.access?.departmentCatalog?.departments||[],
   selectedIds:adminSelectedIds,adminEditor,adminDeleteConfirm,adminBusy,adminError,adminSuccess
  });

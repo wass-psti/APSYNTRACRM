@@ -42,7 +42,9 @@ function LocationEvidence({ row, screen, model }) {
       h("p", { className: "tt-log-gps-error", role: "alert" }, screen.gpsError));
 }
 function RecordActions({ row, screen }) {
-  if (!screen.adminEligible) return null;
+  const ojtAdminEligible = screen.ojtAdminEligible ??
+    ['System Admin', 'IT Administrator'].includes(screen.snapshot?.access?.moduleRole);
+  if (!screen.adminEligible || (row.isOjt && !ojtAdminEligible)) return null;
   const { adminFullAccess, adminCanCreate, adminBusy } = screen;
   const props = { "data-record-id": row.id, disabled: adminBusy };
   return div("tt-log-admin-row-actions",
@@ -136,5 +138,5 @@ export function LogInsights({ rows, summary, now, adminEligible }) {
       div("tt-log-shift-cards", shift.cards.map(([label, value]) => h("div", { key: label }, h("strong", null, value), h("span", null, label)))),
       div("tt-log-progress", h("span", null, "SHIFT PROGRESS"), h("progress", { value: shift.complete, max: Math.max(1, shift.total), "aria-label": "Completed sessions among today clock-ins" }), h("strong", null, shift.complete + " / " + shift.total))),
     !adminEligible && h("p", { className: "tt-log-footnote" }, "Read-only history of authorized sessions, today and earlier."),
-    h("p", { className: "tt-log-footnote" }, "Daily operations use the current Philippine date. Search narrows records and CSV only. Click any record to view its details in a popup. Authorized standard employee records can be selected in bulk; OJT corrections are individual. Intern attendance is drawn from the latest signed OJT snapshot (up to 100 entries)."));
+    h("p", { className: "tt-log-footnote" }, "Daily operations use the current Philippine date. Search narrows records and CSV only. Click any record to view its details in a popup. Authorized standard employee records can be selected in bulk; OJT corrections are individual. Intern attendance is drawn from the latest signed OJT snapshot."));
 }

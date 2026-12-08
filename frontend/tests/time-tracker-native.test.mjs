@@ -5,6 +5,7 @@ import {TimeTrackerNativeClient,projectOwnAttendance,creditedAttendanceMs,
  attendanceClassification,captureAttendanceGeo,TT_LOCATIONS,TT_DEPARTMENTS,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,projectOwnOvertime,filterMyAttendancePeriod}
  from '../time-tracker-native.js';
 import {renderTimeTrackerNative,ownAttendanceCsv,timeTrackerClockParts,syncTimeTrackerClock} from '../time-tracker-ui.js';
+import {timeTrackerLogRowsForSnapshot} from '../time-tracker-log.js';
 
 const user='a1208d7e-8d27-4f77-947a-9c6fcd742ed0';
 const other='ed2ef1bc-50ea-4eea-8b83-2d6ec8434797';
@@ -22,7 +23,7 @@ const example=(ownerId=user)=>({
 function setup({grant=true,view=true,role='Employee',activeUser=user,ctxWs=workspace,
  records=[],malformed=false,writeReady=false,foreignCapability=false,autoClockoutSnapshot=null,
  departmentValue='HR',email='employee@example.test',clockSnapshotUnavailable=false,
- clockSnapshotError=null,clockSnapshotOverride=null}={}){
+ clockSnapshotError=null,clockSnapshotOverride=null,sharedReadResponse=null,sharedReadError=null}={}){
  let commitCount=0,lastWrite=null,autoCompleteCount=0,autoCompleteArgs=null;
  let contextReadCount=0,nativeContextReadCount=0,moduleAccessReadCount=0;
  let directoryReadCount=0,stateReadCount=0,clockSnapshotReadCount=0;
@@ -81,6 +82,10 @@ function setup({grant=true,view=true,role='Employee',activeUser=user,ctxWs=works
       scope:'shared',rowFound:true,revision:2,updatedAt:'2026-11-20T00:00:00.000Z',
       value:JSON.stringify({version:1,records:malformed?'not-json':ownRecords})};
     }
+    case 'timetracker_shared_read_snapshot':
+     if(sharedReadError)throw sharedReadError;
+     if(sharedReadResponse)return sharedReadResponse;
+     throw Error('Unexpected RPC timetracker_shared_read_snapshot');
     case 'timetracker_auto_clockout_snapshot':
      if(autoClockoutSnapshot===null)throw Error('PGRST202: function not deployed');
      return autoClockoutSnapshot;
@@ -289,6 +294,79 @@ test('full TimeTracker views retain directory and complete state retrieval',asyn
  assert.equal(s.clockSnapshotReads(),0);
 });
 
+
+function hrOjtSharedReadResponse(){
+ const internAttendance=[{id:'41000000-0000-4000-8000-000000000001',
+  internId:'71000000-0000-4000-8000-000000000001',name:'Test OJT Intern',
+  clockIn:'2026-11-27T00:00:00.000Z',clockOut:null,location:TT_LOCATIONS[0],
+  workNote:'Training session'}];
+ return {contract:'tt-shared-read-1',actorId:user,workspaceId:workspace,boardId:board,internId:null,
+  directory:[{id:user,status:'active',display_name:'Test HR'}],
+  attendance:{version:1,records:[]},internAttendance,overtime:[]};
+}
+
+test('HR includes signed OJT intern sessions in Log rows without replacing its full attendance read',async()=>{
+ const s=setup({role:'HR',records:[example()],sharedReadResponse:hrOjtSharedReadResponse()});
+ const snapshot=await s.client.snapshot(board,{nativeContext:s.nativeContext()});
+ assert.equal(snapshot.status,'VERIFIED_READ');
+ assert.equal(snapshot.access.moduleRole,'HR');
+ assert.equal(snapshot.sharedRead,null,'HR keeps its existing full attendance projection');
+ assert.equal(snapshot.ojtPeerReadUnavailable,false);
+ assert.equal(snapshot.ojtSharedAttendance.length,1);
+ const rows=timeTrackerLogRowsForSnapshot(snapshot);
+ assert.deepEqual(rows.map(row=>row.id),[
+  'session-1','ojt:41000000-0000-4000-8000-000000000001'
+ ]);
+ assert.equal(rows[1].isOjt,true);
+ assert.equal(rows[1].department,'OJT');
+ assert.equal(s.rpcCalls('timetracker_shared_read_snapshot'),1);
+ assert.equal(s.rpcCalls('timetracker_ojt_admin_snapshot'),0);
+ assert.equal(s.rpcCalls('timetracker_ojt_admin_attendance'),0);
+});
+
+test('an unavailable HR OJT read does not block the existing full attendance Log',async()=>{
+ const s=setup({role:'HR',records:[example()],sharedReadError:new Error('temporary shared read failure')});
+ const snapshot=await s.client.snapshot(board,{nativeContext:s.nativeContext()});
+ assert.equal(snapshot.status,'VERIFIED_READ');
+ assert.equal(snapshot.access.moduleRole,'HR');
+ assert.equal(snapshot.ojtSharedAttendance,null);
+ assert.equal(snapshot.ojtPeerReadUnavailable,true);
+ const rows=timeTrackerLogRowsForSnapshot(snapshot);
+ assert.deepEqual(rows.map(row=>row.id),['session-1']);
+ for(const view of ['log','reports','calendar']){
+  const rendered=renderTimeTrackerNative({result:snapshot,view,adminEligible:true,adminCanCreate:true});
+  assert.match(rendered,/OJT intern attendance is temporarily unavailable/,view);
+  assert.match(rendered,/Standard attendance remains available/,view);
+ }
+ const clock=renderTimeTrackerNative({result:snapshot,view:'clock'});
+ assert.doesNotMatch(clock,/OJT intern attendance is temporarily unavailable/);
+ assert.equal(s.rpcCalls('timetracker_shared_read_snapshot'),1);
+});
+
+test('the HR-only OJT read does not add another shared read for existing public or admin paths',async()=>{
+ const response=hrOjtSharedReadResponse();
+ const employee=setup({role:'Employee',sharedReadResponse:response});
+ const employeeSnapshot=await employee.client.snapshot(board,{nativeContext:employee.nativeContext()});
+ assert.ok(employeeSnapshot.sharedRead);
+ assert.equal(employeeSnapshot.ojtSharedAttendance,null);
+ assert.equal(employee.rpcCalls('timetracker_shared_read_snapshot'),1);
+
+ const admin=setup({role:'System Admin'});
+ const adminSnapshot=await admin.client.snapshot(board,{nativeContext:admin.nativeContext()});
+ assert.equal(adminSnapshot.ojtSharedAttendance,null);
+ assert.equal(admin.rpcCalls('timetracker_shared_read_snapshot'),0);
+ assert.equal(admin.rpcCalls('timetracker_ojt_admin_snapshot'),1);
+ assert.equal(admin.rpcCalls('timetracker_ojt_admin_attendance'),1);
+
+ const hrClock=setup({role:'HR'});
+ const clockSnapshot=await hrClock.client.snapshot(board,{
+  clockOnly:true,nativeContext:hrClock.nativeContext()
+ });
+ assert.equal(clockSnapshot.clockOnly,true);
+ assert.equal(clockSnapshot.ojtPeerReadUnavailable,false);
+ assert.equal(hrClock.rpcCalls('timetracker_shared_read_snapshot'),0,
+  'Clock-only HR views do not fetch workspace attendance or intern history');
+});
 
 test('initial and background TimeTracker routes use Clock-only mode unless a record is selected',()=>{
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
