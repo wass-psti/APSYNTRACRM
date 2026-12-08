@@ -529,3 +529,124 @@ test("media read validates signed conversation scope, size and deleted tombstone
     null,
   );
 });
+
+import {
+  attachmentPreviewFormat,
+  selectedImageKind,
+  isPdfDocument,
+  readPreviewText,
+  parsePreviewCsv,
+  PREVIEW_TEXT_LIMIT,
+} from "../apps/Chatroom/ui/preview-contract.ts";
+
+test("preview detection preserves the existing upload MIME contract", () => {
+  for (const [name, mime] of [
+    ["a.JPG", "image/jpeg"],
+    ["a.jpeg", "image/jpeg"],
+    ["a.png", "image/png"],
+    ["a.gif", "image/gif"],
+    ["a.webp", "image/webp"],
+    ["a.svg", "image/svg+xml"],
+    ["a.bmp", "image/bmp"],
+    ["a.heic", "image/heic"],
+    ["a.tiff", "image/tiff"],
+  ]) {
+    assert.deepEqual(
+      attachmentPreviewFormat({ name, contentType: mime, kind: "file" }),
+      { kind: "image", mime },
+    );
+  }
+  assert.equal(
+    selectedImageKind({ name: "a.png", type: "image/png" }),
+    "image",
+  );
+  for (const [name, type] of [
+    ["a.svg", "image/svg+xml"],
+    ["a.bmp", "image/bmp"],
+    ["a.heic", ""],
+    ["a.tiff", "image/tiff"],
+  ])
+    assert.equal(selectedImageKind({ name, type }), "file");
+  assert.throws(
+    () => selectedImageKind({ name: "a.html", type: "text/html" }),
+    /supported image/,
+  );
+  assert.deepEqual(
+    attachmentPreviewFormat({
+      name: "report.pdf",
+      contentType: "application/octet-stream",
+      kind: "file",
+    }),
+    { kind: "pdf", mime: "application/pdf" },
+  );
+  assert.equal(
+    attachmentPreviewFormat({
+      name: "a.pdf",
+      contentType: "text/html",
+      kind: "file",
+    }).kind,
+    "unsupported",
+  );
+  for (const name of ["a.docx", "a.xlsx", "a.pptx", "a.odt", "a.ods", "a.odp"])
+    assert.equal(
+      attachmentPreviewFormat({
+        name,
+        contentType: "application/octet-stream",
+        kind: "file",
+      }).kind,
+      "office",
+    );
+  for (const name of ["a.doc", "a.xls", "a.ppt", "a.rtf"])
+    assert.equal(
+      attachmentPreviewFormat({
+        name,
+        contentType: "application/octet-stream",
+        kind: "file",
+      }).kind,
+      "conversion",
+    );
+});
+
+test("preview text, CSV and PDF detection are bounded and inert", async () => {
+  assert.equal(await isPdfDocument(new Blob(["%PDF-1.7\\n"])), false);
+  assert.equal(await isPdfDocument(new Blob(["%PDF-1.7\n"])), true);
+  assert.equal(
+    await isPdfDocument(
+      new Blob(["<html>malicious</html>"], { type: "application/pdf" }),
+    ),
+    false,
+  );
+  assert.deepEqual(
+    await readPreviewText(new Blob(["<script>not executable</script>"])),
+    { text: "<script>not executable</script>", truncated: false },
+  );
+  assert.equal(
+    (await readPreviewText(new Blob([new Uint8Array([255, 254, 65, 0])]))).text,
+    "A",
+  );
+  await assert.rejects(
+    readPreviewText(new Blob([new Uint8Array([65, 0, 66])])),
+    /readable text/,
+  );
+  const long = await readPreviewText(
+    new Blob(["x".repeat(PREVIEW_TEXT_LIMIT + 2)]),
+  );
+  assert.equal(long.text.length, PREVIEW_TEXT_LIMIT);
+  assert.equal(long.truncated, true);
+  assert.deepEqual(
+    parsePreviewCsv(
+      'A,B\r\n"hello, world","line 1\nline 2"\n"quote ""test""",=2+2',
+    ).rows,
+    [
+      ["A", "B"],
+      ["hello, world", "line 1\nline 2"],
+      ['quote "test"', "=2+2"],
+    ],
+  );
+  assert.throws(() => parsePreviewCsv('"unfinished'), /Incomplete CSV/);
+  assert.equal(
+    parsePreviewCsv(Array.from({ length: 1001 }, () => "a,b").join("\n"))
+      .truncated,
+    true,
+  );
+});

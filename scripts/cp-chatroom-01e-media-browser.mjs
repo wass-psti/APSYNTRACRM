@@ -22,6 +22,145 @@ const browser = await chromium.launch({
     "--use-fake-device-for-media-stream",
   ],
 });
+// Minimal valid stored ZIP fixtures exercise the existing bounded archive reader
+// and local Office/OpenDocument projection without third-party services.
+function storedZip(entries) {
+  const local = [],
+    central = [];
+  let offset = 0;
+  const crc32 = (bytes) => {
+    let crc = 0xffffffff;
+    for (const byte of bytes) {
+      crc ^= byte;
+      for (let n = 0; n < 8; n++)
+        crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+  };
+  for (const [path, content] of Object.entries(entries)) {
+    const name = Buffer.from(path),
+      bytes = Buffer.from(content),
+      crc = crc32(bytes);
+    const lh = Buffer.alloc(30),
+      ch = Buffer.alloc(46);
+    lh.writeUInt32LE(0x04034b50);
+    lh.writeUInt16LE(20, 4);
+    lh.writeUInt32LE(crc, 14);
+    lh.writeUInt32LE(bytes.length, 18);
+    lh.writeUInt32LE(bytes.length, 22);
+    lh.writeUInt16LE(name.length, 26);
+    ch.writeUInt32LE(0x02014b50);
+    ch.writeUInt16LE(20, 4);
+    ch.writeUInt16LE(20, 6);
+    ch.writeUInt32LE(crc, 16);
+    ch.writeUInt32LE(bytes.length, 20);
+    ch.writeUInt32LE(bytes.length, 24);
+    ch.writeUInt16LE(name.length, 28);
+    ch.writeUInt32LE(offset, 42);
+    local.push(lh, name, bytes);
+    central.push(ch, name);
+    offset += lh.length + name.length + bytes.length;
+  }
+  const directory = Buffer.concat(central),
+    end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50);
+  end.writeUInt16LE(Object.keys(entries).length, 8);
+  end.writeUInt16LE(Object.keys(entries).length, 10);
+  end.writeUInt32LE(directory.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...local, directory, end]);
+}
+const rel = (type, targets) =>
+  '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+  targets
+    .map(
+      (target, i) =>
+        '<Relationship Id="rId' +
+        (i + 1) +
+        '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/' +
+        type +
+        '" Target="' +
+        target +
+        '"/>',
+    )
+    .join("") +
+  "</Relationships>";
+const odf = (kind, body) =>
+  storedZip({
+    mimetype: "application/vnd.oasis.opendocument." + kind,
+    "content.xml":
+      '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"><office:body>' +
+      body +
+      "</office:body></office:document-content>",
+  });
+const officeFixtures = [
+  {
+    name: "fixture.docx",
+    marker: "Word preview text",
+    buffer: storedZip({
+      "word/document.xml":
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Word preview text</w:t></w:r></w:p></w:body></w:document>',
+    }),
+  },
+  {
+    name: "fixture.xlsx",
+    marker: "Workbook preview cell",
+    next: "Second sheet cell",
+    buffer: storedZip({
+      "xl/workbook.xml":
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="First" r:id="rId1"/><sheet name="Second" r:id="rId2"/></sheets></workbook>',
+      "xl/_rels/workbook.xml.rels": rel("worksheet", [
+        "worksheets/sheet1.xml",
+        "worksheets/sheet2.xml",
+      ]),
+      "xl/worksheets/sheet1.xml":
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row><c r="A1" t="inlineStr"><is><t>Workbook preview cell</t></is></c></row></sheetData></worksheet>',
+      "xl/worksheets/sheet2.xml":
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row><c r="A1" t="inlineStr"><is><t>Second sheet cell</t></is></c></row></sheetData></worksheet>',
+    }),
+  },
+  {
+    name: "fixture.pptx",
+    marker: "First slide text",
+    next: "Second slide text",
+    buffer: storedZip({
+      "ppt/presentation.xml":
+        '<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:sldIdLst><p:sldId r:id="rId1"/><p:sldId r:id="rId2"/></p:sldIdLst></p:presentation>',
+      "ppt/_rels/presentation.xml.rels": rel("slide", [
+        "slides/slide2.xml",
+        "slides/slide1.xml",
+      ]),
+      "ppt/slides/slide2.xml":
+        '<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:p><a:r><a:t>First slide text</a:t></a:r></a:p></p:sld>',
+      "ppt/slides/slide1.xml":
+        '<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:p><a:r><a:t>Second slide text</a:t></a:r></a:p></p:sld>',
+    }),
+  },
+  {
+    name: "fixture.odt",
+    marker: "OpenDocument text",
+    buffer: odf(
+      "text",
+      "<office:text><text:p>OpenDocument text</text:p></office:text>",
+    ),
+  },
+  {
+    name: "fixture.ods",
+    marker: "OpenDocument cell",
+    buffer: odf(
+      "spreadsheet",
+      '<office:spreadsheet><table:table table:name="Sheet"><table:table-row><table:table-cell><text:p>OpenDocument cell</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet>',
+    ),
+  },
+  {
+    name: "fixture.odp",
+    marker: "OpenDocument slide",
+    buffer: odf(
+      "presentation",
+      "<office:presentation><draw:page><text:p>OpenDocument slide</text:p></draw:page></office:presentation>",
+    ),
+  },
+];
 let passed = 0;
 try {
   for (const [width, theme] of [
@@ -363,6 +502,22 @@ try {
     await fileRow
       .getByRole("link", { name: "Download", exact: true })
       .waitFor();
+    const viewer = root.locator(".chatroom-preview-dialog");
+    await fileRow
+      .getByRole("button", { name: "Preview attachment", exact: true })
+      .click();
+    await viewer.getByText("fixture bytes", { exact: true }).waitFor();
+    await viewer.getByRole("button", { name: "Zoom in", exact: true }).click();
+    assert.equal(
+      await viewer.locator(".chatroom-preview-body").getAttribute("data-zoom"),
+      "125",
+    );
+    await viewer
+      .getByRole("button", { name: "Full screen", exact: true })
+      .click();
+    assert.equal(await viewer.getAttribute("data-expanded"), "true");
+    await page.keyboard.press("Escape");
+    await viewer.waitFor({ state: "hidden" });
     assert.equal(stored.size, 1);
     await imagePicker.setInputFiles({
       name: "pixel.png",
@@ -382,6 +537,24 @@ try {
     await imageRow
       .getByRole("img", { name: "pixel.png", exact: true })
       .waitFor();
+    await imageRow
+      .getByRole("button", { name: "Enlarge image", exact: true })
+      .click();
+    await viewer.getByRole("img", { name: "pixel.png", exact: true }).waitFor();
+    await page.waitForFunction(
+      () =>
+        document.querySelector(".chatroom-preview-dialog img")?.naturalWidth ===
+        1,
+    );
+    await viewer.getByRole("button", { name: "Zoom in", exact: true }).click();
+    assert.equal(
+      await viewer.locator(".chatroom-preview-body").getAttribute("data-zoom"),
+      "125",
+    );
+    await viewer
+      .getByRole("button", { name: "Close preview", exact: true })
+      .click();
+    await viewer.waitFor({ state: "hidden" });
     assert.equal(stored.size, 2);
     const record = root.getByRole("button", {
       name: "Record voice message",
@@ -438,15 +611,164 @@ try {
     assert.equal(stored.size, 3);
     assert.equal(await page.evaluate(() => window.cpMediaFixture.calls()), 3);
     assert.equal(requests.filter((r) => r.method === "POST").length, 3);
+    // Native PDF controls depend on browser support. Verify that only PDF
+    // bytes get framed, with an explicit fallback when no viewer exists.
+    function pdfFixture() {
+      let text = "%PDF-1.4\n";
+      const offsets = [0];
+      const objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>",
+        "<< /Length 0 >>\nstream\nendstream",
+      ];
+      for (const [i, object] of objects.entries()) {
+        offsets.push(Buffer.byteLength(text));
+        text += i + 1 + " 0 obj\n" + object + "\nendobj\n";
+      }
+      const xref = Buffer.byteLength(text);
+      text +=
+        "xref\n0 5\n0000000000 65535 f \n" +
+        offsets
+          .slice(1)
+          .map((n) => String(n).padStart(10, "0") + " 00000 n \n")
+          .join("");
+      text +=
+        "trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF\n";
+      return Buffer.from(text);
+    }
+    const documents = [
+      {
+        name: "fixture.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from('A,B\n"hello, world",=2+2'),
+        marker: "hello, world",
+      },
+      {
+        name: "report.pdf",
+        mimeType: "application/pdf",
+        buffer: pdfFixture(),
+        pdf: true,
+      },
+      ...officeFixtures.map((f) => ({
+        ...f,
+        mimeType: "application/octet-stream",
+      })),
+      {
+        name: "fixture.doc",
+        mimeType: "application/octet-stream",
+        buffer: Buffer.from("legacy file"),
+        marker:
+          "This format requires a compatible local preview converter. Download the original file.",
+      },
+      {
+        name: "invalid.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("<html>invalid PDF</html>"),
+        marker: "This file does not contain a valid PDF header.",
+      },
+    ];
+    for (const item of documents) {
+      await filePicker.setInputFiles({
+        name: item.name,
+        mimeType: item.mimeType,
+        buffer: item.buffer,
+      });
+      await send.click();
+      const row = root.locator(".chatroom-message-row").filter({
+        has: page.getByText("Attachment: " + item.name, { exact: true }),
+      });
+      await row.waitFor();
+      assert.equal(await row.count(), 1);
+      await row
+        .getByRole("button", { name: "Preview attachment", exact: true })
+        .click();
+      if (item.pdf) {
+        if (await page.evaluate(() => navigator.pdfViewerEnabled === false))
+          await viewer
+            .getByText("This browser has no inline PDF viewer.", {
+              exact: true,
+            })
+            .waitFor();
+        else {
+          await viewer
+            .locator('iframe[title="PDF preview: report.pdf"]')
+            .waitFor();
+          assert.match(
+            await viewer.locator("iframe").getAttribute("src"),
+            /^blob:/,
+          );
+        }
+      } else {
+        try {
+          await viewer.getByText(item.marker, { exact: true }).waitFor();
+        } catch (error) {
+          console.error(
+            "Preview fixture failure",
+            item.name,
+            await viewer.allTextContents(),
+            await row.allTextContents(),
+          );
+          throw error;
+        }
+      }
+      await viewer
+        .getByRole("link", { name: "Download original", exact: true })
+        .waitFor();
+      if (item.next) {
+        await viewer
+          .getByRole("button", { name: "Next section", exact: true })
+          .click();
+        await viewer.getByText(item.next, { exact: true }).waitFor();
+        await viewer
+          .getByRole("button", { name: "Previous section", exact: true })
+          .click();
+        await viewer.getByText(item.marker, { exact: true }).waitFor();
+      }
+      await viewer
+        .getByRole("button", { name: "Close preview", exact: true })
+        .click();
+      await viewer.waitFor({ state: "hidden" });
+      console.log("CP_CHATROOM_01F_DOCUMENT_PASS", item.name, width, theme);
+    }
+    await imagePicker.setInputFiles({
+      name: "fixture.svg",
+      mimeType: "image/svg+xml",
+      buffer: Buffer.from(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="12"><rect width="24" height="12" fill="blue"/><script>window.cpSvgExecuted=true</script></svg>',
+      ),
+    });
+    await send.click();
+    const svgRow = root
+      .locator(".chatroom-message-row")
+      .filter({ hasText: "Attachment: fixture.svg" });
+    await svgRow
+      .getByRole("button", { name: "Enlarge image", exact: true })
+      .click();
+    await page.waitForFunction(
+      () =>
+        document.querySelector(".chatroom-preview-dialog img")?.naturalWidth ===
+        24,
+    );
+    assert.equal(await page.evaluate(() => window.cpSvgExecuted), undefined);
+    await viewer
+      .getByRole("button", { name: "Close preview", exact: true })
+      .click();
+    await viewer.waitFor({ state: "hidden" });
+    assert.equal(stored.size, 3 + documents.length + 1);
     const saved = await page.evaluate(() => window.cpMediaFixture.state());
     root = await mount(saved);
     await root.locator(".chatroom-media-content").first().waitFor();
-    assert.equal(await root.locator(".chatroom-media-content").count(), 3);
+    assert.equal(
+      await root.locator(".chatroom-media-content").count(),
+      3 + documents.length + 1,
+    );
     assert.equal(
       await root.evaluate((el) => el.scrollWidth - el.clientWidth),
       0,
     );
     assert.deepEqual(errors, []);
+    console.log("CP_CHATROOM_01F_PREVIEW_BROWSER_PASS", width, theme);
     console.log("CP_CHATROOM_01E_MEDIA_BROWSER_PASS", width, theme);
     passed++;
     await page.close();

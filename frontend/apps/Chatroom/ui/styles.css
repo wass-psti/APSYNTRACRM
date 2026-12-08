@@ -1190,3 +1190,139 @@ html[data-aps-monday-theme="dark"] .chatroom-avatar {
   color: inherit;
   text-decoration: underline;
 }
+
+/* The native dialog is a top-layer viewer; original media URLs remain local. */
+.chatroom-preview-dialog {
+  box-sizing: border-box;
+  width: min(94vw, 1040px);
+  max-width: 94vw;
+  height: min(88dvh, 900px);
+  max-height: 88dvh;
+  padding: 0;
+  border: 1px solid var(--chatroom-line);
+  border-radius: 12px;
+  background: var(--chatroom-panel);
+  color: var(--chatroom-ink);
+  overflow: hidden;
+}
+.chatroom-preview-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.chatroom-preview-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.72);
+}
+.chatroom-preview-dialog[data-expanded="true"] {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  border-radius: 0;
+}
+.chatroom-preview-header,
+.chatroom-preview-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--chatroom-line);
+  flex-shrink: 0;
+}
+.chatroom-preview-header strong {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.chatroom-preview-toolbar button,
+.chatroom-preview-header button,
+.chatroom-preview-toolbar a {
+  min-height: 36px;
+}
+.chatroom-preview-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  padding: 12px;
+  --chatroom-preview-scale: 100%;
+}
+.chatroom-preview-body[data-zoom="50"] {
+  --chatroom-preview-scale: 50%;
+}
+.chatroom-preview-body[data-zoom="75"] {
+  --chatroom-preview-scale: 75%;
+}
+.chatroom-preview-body[data-zoom="125"] {
+  --chatroom-preview-scale: 125%;
+}
+.chatroom-preview-body[data-zoom="150"] {
+  --chatroom-preview-scale: 150%;
+}
+.chatroom-preview-body[data-zoom="200"] {
+  --chatroom-preview-scale: 200%;
+}
+.chatroom-preview-body[data-zoom="300"] {
+  --chatroom-preview-scale: 300%;
+}
+.chatroom-preview-body[data-zoom="400"] {
+  --chatroom-preview-scale: 400%;
+}
+.chatroom-preview-dialog .chatroom-preview-body > img {
+  display: block;
+  width: var(--chatroom-preview-scale);
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0 auto;
+  border-radius: 0;
+  object-fit: contain;
+}
+.chatroom-preview-text {
+  font-size: var(--chatroom-preview-scale);
+}
+.chatroom-preview-text pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  font-size: 1em;
+  color: inherit;
+}
+.chatroom-preview-text table {
+  border-collapse: collapse;
+  text-align: start;
+  font-size: 1em;
+}
+.chatroom-preview-text td {
+  border: 1px solid var(--chatroom-line);
+  padding: 6px 10px;
+  white-space: pre-wrap;
+  min-width: 4em;
+  max-width: 24em;
+  overflow-wrap: anywhere;
+}
+.chatroom-preview-pdf {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.chatroom-preview-pdf p {
+  margin: 0;
+}
+.chatroom-preview-pdf iframe {
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 260px;
+  border: 0;
+  background: #fff;
+}
+@media (max-width: 768px) {
+  .chatroom-preview-dialog {
+    width: 100vw;
+    max-width: 100vw;
+    height: 94dvh;
+    max-height: 94dvh;
+  }
+}

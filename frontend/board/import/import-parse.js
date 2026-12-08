@@ -529,3 +529,18 @@ export async function parseImportFile(file){
   await parseWorkbook(buffer);
  return {name:file.name,type:extension,sheets};
 }
+
+/** Read-only bounded XML archive access for local document content previews.
+ * Reuses the importer limits, CRC, ZIP64 entry, path and decompression checks.
+ * No entry is extracted to disk or interpreted as executable markup.
+ */
+export async function openBoundedXmlArchive(file){
+ if(!file||!Number.isFinite(file.size)||file.size<=0||file.size>MAX_BYTES)
+  invalid('Office content previews support archives up to 8 MiB. Download the original for larger files.');
+ const zip=zipDirectory(await file.arrayBuffer());
+ return {
+  names:[...zip.entries.keys()],
+  readText:path=>unzipEntry(zip,path),
+  readXml:async path=>xmlDocument(await unzipEntry(zip,path))
+ };
+}
