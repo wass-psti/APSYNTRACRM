@@ -565,7 +565,9 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
     let storage = null;
     try {
       storage = globalThis.localStorage;
-    } catch {}
+    } catch {
+      // Browser storage can be unavailable; keep the portal usable without recovery persistence.
+    }
     return createCommandRecoveryStore({
       storage,
       workspaceId,

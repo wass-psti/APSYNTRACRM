@@ -328,7 +328,10 @@ try{
  await q.getByText('Native browser resolution',{exact:true}).first().waitFor();
  console.log('INTRACOM_M9_RELOAD_AND_TWO_SESSION_PERSISTENCE_PASS');
  console.log('INTRACOM_M6_BROWSER_LIFECYCLE_PASS');
- await q.getByRole('button',{name:'Daily Toolbox'}).click();await q.getByRole('button',{name:'Open · 2'}).waitFor();
+ const expectedOpenCount=3;
+ assert.equal((await e.loadToolbox()).counts.Open,expectedOpenCount,'The engineering group should see both Engineering threads and the Sales reload-recovery thread.');
+ await q.getByRole('button',{name:'Daily Toolbox'}).click();
+ await q.getByRole('button',{name:'Open · '+expectedOpenCount}).waitFor();
  await q.getByRole('button',{name:'Management Reports'}).click();await q.getByRole('heading',{name:'Weekly activity'}).waitFor();await q.getByText(/2 distinct contributors/).waitFor();
 
  // M7: create disposable department fixtures after the M6 toolbox/report checks.
