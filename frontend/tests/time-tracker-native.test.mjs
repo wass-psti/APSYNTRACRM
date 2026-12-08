@@ -348,6 +348,14 @@ test('the HR-only OJT read does not add another shared read for existing public 
  assert.equal(admin.rpcCalls('timetracker_shared_read_snapshot'),0);
  assert.equal(admin.rpcCalls('timetracker_ojt_admin_snapshot'),1);
  assert.equal(admin.rpcCalls('timetracker_ojt_admin_attendance'),1);
+
+ const hrClock=setup({role:'HR'});
+ const clockSnapshot=await hrClock.client.snapshot(board,{
+  clockOnly:true,nativeContext:hrClock.nativeContext()
+ });
+ assert.equal(clockSnapshot.clockOnly,true);
+ assert.equal(hrClock.rpcCalls('timetracker_shared_read_snapshot'),0,
+  'Clock-only HR views do not fetch workspace attendance or intern history');
 });
 
 test('initial and background TimeTracker routes use Clock-only mode unless a record is selected',()=>{
