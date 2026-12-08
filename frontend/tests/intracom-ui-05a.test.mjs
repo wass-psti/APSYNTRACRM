@@ -90,6 +90,20 @@ test("production native activation remains separate from the frontend integratio
     );
   }
   assert.match(gotrue, /light\/dark theme parity/);
+  assert.match(gotrue, /INTRACOM_M11_RESPONSIVE_ALL_PAGES_PASS/);
+  for (const surface of [
+    "discussion-feed",
+    "new-thread",
+    "thread-detail",
+    "department-workspaces",
+    "daily-toolbox",
+    "management-reports",
+  ]) {
+    assert.ok(
+      gotrue.includes("name:'" + surface + "'"),
+      "Missing responsive acceptance surface: " + surface,
+    );
+  }
   assert.match(activation, /CP-INTRACOM-UI-05A/);
 });
 
