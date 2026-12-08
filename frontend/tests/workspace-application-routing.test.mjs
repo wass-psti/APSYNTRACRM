@@ -30,7 +30,7 @@ test("Work Management receives the ordered 18-application navigation catalog wit
   assert.equal(applications.length, 18);
   assert.deepEqual(
     applications.map((application) => application.id),
-    WORK_MANAGEMENT_APPLICATIONS.filter((application) => application.id !== "toolbox").map((application) => application.id),
+    WORK_MANAGEMENT_APPLICATIONS.filter((application) => !["toolbox", "project-leads"].includes(application.id)).map((application) => application.id),
   );
   assert.equal(
     new Set(applications.map((application) => application.href)).size,
@@ -398,3 +398,18 @@ test("renamed sidebar applications retain their canonical routes and identities"
 });
 
 test("Inventory is a Work Management auxiliary preview without a new board or role",()=>{const entry=workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID,[]).find(x=>x.id==="inventory");assert.equal(entry.href,"#/inventory");assert.equal(entry.boardId,null);assert.equal(entry.moduleKey,null);assert.equal(workspaceApplicationRouteAccess("#/inventory",otherWorkspaceId).allowed,false);});
+
+
+test("activated Project Leads is listed exactly once only after signed access in Work Management",()=>{
+ const options={projectLeadsAccess:true};
+ const allowed=workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID,allCanonicalBoards,options);
+ assert.equal(allowed.length,19);
+ assert.equal(allowed.filter(a=>a.id==="project-leads").length,1);
+ const entry=allowed.find(a=>a.id==="project-leads");
+ assert.equal(entry.href,"#/project-leads");
+ assert.equal(entry.label,"Project Leads Pre-Design Engineering");
+ assert.equal(entry.icon,"clipboard-list");
+ assert.equal(workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID,allCanonicalBoards).some(a=>a.id==="project-leads"),false);
+ assert.deepEqual(workspaceApplicationsForNavigation(otherWorkspaceId,allCanonicalBoards,options),[]);
+ assert.equal(workspaceApplicationRouteAccess("#/project-leads",otherWorkspaceId).allowed,false);
+});
