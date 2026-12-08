@@ -164,7 +164,7 @@ try {
     updateTimeTrackerOvertimePreview(otForm);
     const otRecovered =
       otHours.checkValidity() && !otHours.hasAttribute("aria-invalid");
-    otHours.value = "12";
+    otHours.value = "20";
     otMinutes.value = "0";
     updateTimeTrackerOvertimePreview(otForm);
     const otMaximumValid = otHours.checkValidity();
@@ -240,12 +240,12 @@ try {
   assert.equal(twelveHour.otIntervalFields, 0);
   assert.equal(twelveHour.otHoursType, "number");
   assert.equal(twelveHour.otHoursValue, "2");
-  assert.deepEqual(twelveHour.otHoursLimits, ["0", "12", "1"]);
+  assert.deepEqual(twelveHour.otHoursLimits, ["0", "20", "1"]);
   assert.equal(twelveHour.otValid, true);
   assert.equal(twelveHour.otInvalid, true);
   assert.equal(twelveHour.otRecovered, true);
   assert.equal(twelveHour.otMaximumValid, true);
-  assert.equal(twelveHour.otMaximumProgress, 720);
+  assert.equal(twelveHour.otMaximumProgress, 1200);
   assert.equal(twelveHour.otOverMaximumInvalid, true);
   assert.equal(twelveHour.otRequestedHours, "2h");
   assert.equal(twelveHour.otLegacyDisclosureCount, 0);
@@ -743,7 +743,7 @@ try {
   const manualHours = page.locator("#tt-ot-manual-duration-hours");
   assert.deepEqual(
     await manualHours.evaluate((el) => [el.type, el.min, el.max, el.step]),
-    ["number", "0", "12", "1"],
+    ["number", "0", "20", "1"],
   );
   assert.equal(await page.locator("#tt-ot-manual-employee option").count(), 3);
   assert.equal(

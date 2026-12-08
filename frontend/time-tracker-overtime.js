@@ -6,9 +6,9 @@ export const TT_OT_MAX_WEEK_OFFSET=5200;
 export const TT_OT_DEFAULT_FILTERS=Object.freeze({weekOffset:0,from:'',to:'',status:'All',search:'',sort:'newest'});
 /** Longest custom date range the OT view accepts (about 10 years), matching the week-navigation history limit. */
 export const TT_OT_MAX_RANGE_DAYS=3660;
-/** Exact overtime: any whole number of minutes from 1 minute to 12 hours. */
+/** Exact overtime: any whole number of minutes from 1 minute to 20 hours. */
 export const TT_OT_MIN_REQUEST_MINUTES=1;
-export const TT_OT_MAX_REQUEST_MINUTES=720;
+export const TT_OT_MAX_REQUEST_MINUTES=1200;
 export const TT_OT_MAX_REQUEST_HOURS=TT_OT_MAX_REQUEST_MINUTES/60;
 export const TT_OT_DURATION_MESSAGE='Enter 1 minute to '+TT_OT_MAX_REQUEST_HOURS+' hours (hours and minutes).';
 export const validTimeTrackerOtMinutes=m=>Number.isInteger(m)&&m>=TT_OT_MIN_REQUEST_MINUTES&&m<=TT_OT_MAX_REQUEST_MINUTES;
@@ -210,7 +210,7 @@ export function validateOvertimeRequestEdit({durationMinutes,reason}={}){
 }
 
 /** Explicit intervals retain their existing server contract. Ordinary duration
- * requests remain exact-minute (1–720), without a shift-end cutoff. */
+ * requests remain exact-minute (1–1200), without a shift-end cutoff. */
 const placementPattern=/^(0?[1-9]|1[0-2]):[0-5]\d\s*(AM|PM)$/i;
 const intervalMinutesMessage='Placed intervals require 1–'+TT_OT_MAX_REQUEST_MINUTES+' whole minutes.';
 export const legacyPlacedOtMinutes=minutes=>Number.isInteger(minutes)&&minutes>=30&&minutes<=360&&minutes%30===0;
@@ -496,7 +496,7 @@ function requestForm({date='',reason='',durationMinutes=null,recordId='',placeme
       '<div class="tt-ot-duration-top"><span>Total overtime</span><strong data-tt-ot-duration-value>'+
        esc(amount===null?'—':timeTrackerOtDurationLabel(amount))+'</strong></div>'+
       '<progress data-tt-ot-duration-progress max="'+TT_OT_MAX_REQUEST_MINUTES+'" value="'+(amount===null?0:amount)+
-       '" aria-label="Requested overtime against the twelve-hour maximum" aria-valuetext="'+
+       '" aria-label="Requested overtime against the '+TT_OT_MAX_REQUEST_HOURS+'-hour maximum" aria-valuetext="'+
        esc(amount===null?'Duration not selected':timeTrackerOtDurationLabel(amount)+' of '+TT_OT_MAX_REQUEST_HOURS+' hours')+'"></progress>'+
       '<div class="tt-ot-duration-foot"><small>Exact minutes · '+TT_OT_MAX_REQUEST_HOURS+'-hour maximum</small><small data-tt-ot-duration-message aria-live="polite">'+
        esc(amount===null?TT_OT_DURATION_MESSAGE:timeTrackerOtDurationLabel(TT_OT_MAX_REQUEST_MINUTES-amount)+' remaining within the '+TT_OT_MAX_REQUEST_HOURS+'-hour maximum.')+
