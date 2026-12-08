@@ -11,12 +11,14 @@ import {
   createPortableImagePreview,
   isPortableImageMime,
 } from "./portable-image-preview.ts";
+import { openPortablePdf, type PortablePdf } from "./portable-pdf-preview.ts";
+import { PdfPreviewPage } from "./pdf-preview-page.ts";
 import type { ChatroomMedia } from "./media-contract.ts";
 import { readOfficePreview, type OfficeSection } from "./office-preview.ts";
 
 type Prepared =
   | { kind: "image"; url: string }
-  | { kind: "pdf"; url: string }
+  | { kind: "pdf"; pdf: PortablePdf }
   | { kind: "text"; text: string; truncated: boolean }
   | { kind: "csv"; rows: string[][]; truncated: boolean }
   | { kind: "office"; sections: OfficeSection[] }
@@ -43,6 +45,7 @@ export function AttachmentPreview({
   const [expanded, setExpanded] = useState(false);
   const [sectionIndex, setSectionIndex] = useState(0);
   const [rowPage, setRowPage] = useState(0);
+  const [pdfPage, setPdfPage] = useState(1);
   useEffect(() => {
     const element = dialog.current;
     element?.showModal();
@@ -72,13 +75,12 @@ export function AttachmentPreview({
         } else if (format.kind === "pdf") {
           if (!(await isPdfDocument(blob)))
             throw new Error("This file does not contain a valid PDF header.");
-          if (navigator.pdfViewerEnabled === false)
-            throw new Error("This browser has no inline PDF viewer.");
-          if (!active) return;
-          previewUrl = URL.createObjectURL(
-            new Blob([blob], { type: "application/pdf" }),
-          );
-          result = { kind: "pdf", url: previewUrl };
+          const pdf = await openPortablePdf(blob, conversion.signal);
+          if (!active) {
+            pdf.close();
+            return;
+          }
+          result = { kind: "pdf", pdf };
         } else if (format.kind === "text" || format.kind === "csv") {
           const content = await readPreviewText(blob);
           if (format.kind === "text") result = { kind: "text", ...content };
@@ -135,6 +137,7 @@ export function AttachmentPreview({
     });
   }
   const canZoom =
+    prepared?.kind === "pdf" ||
     prepared?.kind === "image" ||
     prepared?.kind === "text" ||
     prepared?.kind === "csv" ||
@@ -217,6 +220,37 @@ export function AttachmentPreview({
             "+",
           )
         : null,
+      prepared?.kind === "pdf"
+        ? h(
+            "button",
+            {
+              type: "button",
+              disabled: pdfPage === 1,
+              onClick: () => setPdfPage((p) => p - 1),
+              "aria-label": "Previous page",
+            },
+            "Previous",
+          )
+        : null,
+      prepared?.kind === "pdf"
+        ? h(
+            "span",
+            { role: "status" },
+            "Page " + pdfPage + " / " + prepared.pdf.document.numPages,
+          )
+        : null,
+      prepared?.kind === "pdf"
+        ? h(
+            "button",
+            {
+              type: "button",
+              disabled: pdfPage >= prepared.pdf.document.numPages,
+              onClick: () => setPdfPage((p) => p + 1),
+              "aria-label": "Next page",
+            },
+            "Next",
+          )
+        : null,
       prepared?.kind === "office" && prepared.sections.length > 1
         ? h(
             "button",
@@ -294,6 +328,17 @@ export function AttachmentPreview({
             "Next rows",
           )
         : null,
+      prepared?.kind === "pdf"
+        ? h(
+            "a",
+            {
+              href: downloadUrl,
+              target: "_blank",
+              rel: "noopener noreferrer",
+            },
+            "Open in browser",
+          )
+        : null,
       h("a", { href: downloadUrl, download: media.name }, "Download original"),
     ),
     h(
@@ -308,19 +353,12 @@ export function AttachmentPreview({
               onError: failedImage,
             })
           : prepared.kind === "pdf"
-            ? h(
-                "div",
-                { className: "chatroom-preview-pdf" },
-                h(
-                  "p",
-                  null,
-                  "Use your browser’s PDF toolbar for pages and zoom. If the document is encrypted or does not display, download the original.",
-                ),
-                h("iframe", {
-                  src: prepared.url,
-                  title: "PDF preview: " + media.name,
-                }),
-              )
+            ? h(PdfPreviewPage, {
+                key: pdfPage + ":" + zoom,
+                pdf: prepared.pdf,
+                page: pdfPage,
+                zoom,
+              })
             : prepared.kind === "text"
               ? h(
                   "div",

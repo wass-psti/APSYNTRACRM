@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync, copyFileSync, writeFileSync } from "node:fs";
+import {
+  readFileSync,
+  copyFileSync,
+  writeFileSync,
+  mkdirSync,
+  readdirSync,
+} from "node:fs";
 import { resolve, dirname } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -40,6 +46,35 @@ await build({
 // Package pinned, unmodified decoder modules separately. They are loaded only
 // by the same-origin image worker; no CSP changes or CDN scripts are required.
 const require = createRequire(import.meta.url);
+// Use the exact same separately packaged PDF API and worker version.
+const pdfRoot = dirname(require.resolve("pdfjs-dist/package.json"));
+assert.equal(
+  JSON.parse(readFileSync(resolve(pdfRoot, "package.json"), "utf8")).version,
+  "6.5.438",
+);
+const pdfOutput = resolve(output, "pdfjs");
+mkdirSync(pdfOutput, { recursive: true });
+for (const name of ["pdf.mjs", "pdf.worker.mjs"])
+  copyFileSync(
+    resolve(pdfRoot, "legacy/build", name),
+    resolve(pdfOutput, name),
+  );
+copyFileSync(resolve(pdfRoot, "LICENSE"), resolve(pdfOutput, "LICENSE"));
+for (const directory of ["cmaps", "standard_fonts", "iccs"]) {
+  mkdirSync(resolve(pdfOutput, directory), { recursive: true });
+  for (const entry of readdirSync(resolve(pdfRoot, directory), {
+    withFileTypes: true,
+  })) {
+    assert.ok(
+      entry.isFile() && !entry.isSymbolicLink(),
+      "Unexpected PDF resource",
+    );
+    copyFileSync(
+      resolve(pdfRoot, directory, entry.name),
+      resolve(pdfOutput, directory, entry.name),
+    );
+  }
+}
 const utifRoot = dirname(require.resolve("utif"));
 const pakoRoot = dirname(
   createRequire(require.resolve("utif")).resolve("pako/package.json"),

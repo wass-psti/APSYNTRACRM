@@ -1302,21 +1302,18 @@ html[data-aps-monday-theme="dark"] .chatroom-avatar {
   max-width: 24em;
   overflow-wrap: anywhere;
 }
-.chatroom-preview-pdf {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.chatroom-preview-pdf-page {
+  width: var(--chatroom-preview-scale);
+  margin: 0 auto;
 }
-.chatroom-preview-pdf p {
-  margin: 0;
-}
-.chatroom-preview-pdf iframe {
+.chatroom-preview-pdf-page canvas {
+  display: block;
   width: 100%;
-  flex: 1 1 auto;
-  min-height: 260px;
-  border: 0;
+  height: auto;
   background: #fff;
+}
+.chatroom-preview-pdf-page canvas[hidden] {
+  display: none;
 }
 @media (max-width: 768px) {
   .chatroom-preview-dialog {
