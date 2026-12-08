@@ -2809,13 +2809,6 @@
       "sha256": "c5e04721d5464a5af7a6945643b2babed07405a091f32af452772749bcf41d56"
     },
     {
-      "version": "20261208024100",
-      "name": "cp_shell_04_workspace_app_order",
-      "file": "20261208024100_cp_shell_04_workspace_app_order.sql",
-      "bytes": 4214,
-      "sha256": "d58a87b4e00b1cf7c3c77e87793d9c5c39b7bf75ca48cc2c3fe4d017e86e9b56"
-    },
-    {
       "version": "20261204143830",
       "name": "cp_ee_crm_04a_scoped_organization",
       "file": "20261204143830_cp_ee_crm_04a_scoped_organization.sql",
@@ -2977,6 +2970,13 @@
       "sha256": "7caea266ff5481b40688e08a4543ed74eef0a10147a52b942cba86e3d946b4bd"
     },
     {
+      "version": "20261208024100",
+      "name": "cp_shell_04_workspace_app_order",
+      "file": "20261208024100_cp_shell_04_workspace_app_order.sql",
+      "bytes": 4214,
+      "sha256": "d58a87b4e00b1cf7c3c77e87793d9c5c39b7bf75ca48cc2c3fe4d017e86e9b56"
+    },
+    {
       "version": "20261208024123",
       "name": "intracom_directory_reconciliation_cp_intracom_native_01a",
       "file": "20261208024123_intracom_directory_reconciliation_cp_intracom_native_01a.sql",
@@ -3003,6 +3003,34 @@
       "file": "20261208040000_cp_tt_ot_max_20_hours.sql",
       "bytes": 5410,
       "sha256": "d41f534c445a44245b6bf75ee7268bb40d052db32f7435e3bf90032baaf2dfa1"
+    },
+    {
+      "version": "20261208072142",
+      "name": "cp_pl_pde_01h_uat_2b_foundation",
+      "file": "20261208072142_cp_pl_pde_01h_uat_2b_foundation.sql",
+      "bytes": 70699,
+      "sha256": "238f77d146b8a4dcee7fd6d9bda38654cf41a3c837db40682bd0be4ffd69309b"
+    },
+    {
+      "version": "20261208072209",
+      "name": "cp_pl_pde_01h_uat_2b_signed_registry",
+      "file": "20261208072209_cp_pl_pde_01h_uat_2b_signed_registry.sql",
+      "bytes": 44824,
+      "sha256": "e5507e251f3fba17088c54ec1915fba8fcf5ce9f94a431f174bbee693b71d474"
+    },
+    {
+      "version": "20261208072227",
+      "name": "cp_pl_pde_01h_uat_2b_access_management",
+      "file": "20261208072227_cp_pl_pde_01h_uat_2b_access_management.sql",
+      "bytes": 9799,
+      "sha256": "acbebd95e38ac46a9d9f90612a79d7edbcbfff01542af739967879dfbdee273f"
+    },
+    {
+      "version": "20261208072246",
+      "name": "cp_pl_pde_01h_uat_2b_launch_configuration",
+      "file": "20261208072246_cp_pl_pde_01h_uat_2b_launch_configuration.sql",
+      "bytes": 15521,
+      "sha256": "471c1dde98a5e62d49bc2952a98cac536a63120e4674a9211ebf7894e2cc876e"
     }
   ],
   "applied_only": [
