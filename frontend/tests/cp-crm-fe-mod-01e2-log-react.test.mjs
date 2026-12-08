@@ -98,6 +98,19 @@ test("HR sees OJT sessions without OJT admin actions while standard HR correctio
   assert.doesNotMatch(itInternDetail, /data-action="tt-log-admin-edit"|data-action="tt-log-admin-delete"/);
 });
 
+test("React HR Log explains when only the optional OJT projection is unavailable", () => {
+  const html = render({
+    snapshot: { ...base.snapshot, access: { ...access, moduleRole: "HR" } },
+    adminEligible: true,
+    adminFullAccess: false,
+    adminCanCreate: true,
+    ojtAdminEligible: false,
+    ojtPeerReadUnavailable: true
+  });
+  assert.match(html, /OJT intern attendance is temporarily unavailable/);
+  assert.match(html, /Standard attendance remains available/);
+});
+
 test("all administrative form variants preserve native named field contracts and form identity", () => {
   const standard = { mode: "single", records: [record], recordIds: [person.id] };
   const activeRecord = { ...record, clockOut: null };
