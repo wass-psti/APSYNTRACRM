@@ -3031,6 +3031,20 @@
       "file": "20261208072246_cp_pl_pde_01h_uat_2b_launch_configuration.sql",
       "bytes": 15521,
       "sha256": "471c1dde98a5e62d49bc2952a98cac536a63120e4674a9211ebf7894e2cc876e"
+    },
+    {
+      "version": "20261208132343",
+      "name": "cp_pl_pde_01h_uat_2c1_native_intake",
+      "file": "20261208132343_cp_pl_pde_01h_uat_2c1_native_intake.sql",
+      "bytes": 14297,
+      "sha256": "67d723ef976df55cab3df28cdecafe27031ad49bf0d65f4ee8c2135cbe950541"
+    },
+    {
+      "version": "20261208132404",
+      "name": "cp_pl_pde_01h_uat_2c1_native_lifecycle",
+      "file": "20261208132404_cp_pl_pde_01h_uat_2c1_native_lifecycle.sql",
+      "bytes": 18600,
+      "sha256": "ebb9ef94d7867c479fe72adb886fa6a787fb2f263da51c4a8e7937cc4aa59ee6"
     }
   ],
   "applied_only": [
