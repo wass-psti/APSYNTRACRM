@@ -66,19 +66,17 @@ set request.jwt.claim.sub='$actor';
 set request.jwt.claim.session_id='00000000-0000-4000-8000-000000000301';
 select public.intracom_submit_v1('$w'::uuid,'$receipt_key'::uuid,null::uuid,null::bigint,'create',
   '{"departmentId":"SALES","type":"Topic","title":"$receipt_title","body":"Receipt lock fixture"}'::jsonb);
-\\echo RECEIPT_WRITER_LOCKED
+\echo RECEIPT_WRITER_LOCKED
 select pg_sleep(1);
 commit;
 SQL
 writer_pid=$!
 for attempt in $(seq 1 100); do
-  if grep -q '^RECEIPT_WRITER_LOCKED
- "$tmp/receipt-writer"; then break; fi
+  if grep -q '^RECEIPT_WRITER_LOCKED$' "$tmp/receipt-writer"; then break; fi
   if ! kill -0 "$writer_pid" 2>/dev/null; then cat "$tmp/receipt-writer"; wait "$writer_pid"; exit 1; fi
   sleep 0.05
 done
-if ! grep -q '^RECEIPT_WRITER_LOCKED
- "$tmp/receipt-writer"; then
+if ! grep -q '^RECEIPT_WRITER_LOCKED$' "$tmp/receipt-writer"; then
   cat "$tmp/receipt-writer"; wait "$writer_pid"; exit 1
 fi
 
@@ -118,4 +116,3 @@ grep -q '"replayed": true' "$tmp/receipt-reader" || { cat "$tmp/receipt-reader";
 test "$(run_sql -c "select count(*) from intracom.thread where workspace_id='$w' and title='$receipt_title'")" = 1
 test "$(run_sql -c "select count(*) from intracom.command_receipt where workspace_id='$w' and actor_id='$actor' and request_id='$receipt_key'")" = 1
 printf 'INTRACOM_RECEIPT_LOOKUP_WAITS_FOR_SUBMIT_PASS\n'
-
