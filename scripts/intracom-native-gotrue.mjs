@@ -63,7 +63,7 @@ sql("insert into public.profiles(id,display_name,status) values "+profileValues+
 const s=repository(sales),e=repository(eng),financeRepository=repository(finance),readOnlyRepository=repository(readOnly);
 const directory=await s.loadDirectory();assert.equal(directory.actor.id,sales.id);
 const readOnlyDirectory=await readOnlyRepository.loadDirectory();
-assert.equal(readOnlyDirectory.actor.departmentId,null);
+assert.equal(readOnlyDirectory.actor.departmentId,'OJT_PENDING');
 assert.equal(readOnlyDirectory.departments.some(x=>x.canPost),false);
 assert.equal(readOnlyDirectory.canReport,false);
 const noPostingCreate={requestId:randomUUID(),action:'create',record:{departmentId:'SALES',type:'Topic',title:'Read-only create must fail',body:'No department posting membership.'}};
