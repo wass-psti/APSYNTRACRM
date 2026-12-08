@@ -122,7 +122,7 @@ try{
   await page.getByRole("button",{name:"View client Fixture Client"}).click();
   await page.getByRole("region",{name:"Quote value by currency",exact:true}).waitFor();
   assert.equal(await page.getByRole("button",{name:"Edit client",exact:true}).count(),role==="sales_estimator"?1:0);
-  await page.getByRole("button",{name:"Leads",exact:true}).click();
+  await page.getByRole("navigation",{name:"Registry views",exact:true}).getByRole("button",{name:"Leads",exact:true}).click();
   await page.getByText("First Lead",{exact:true}).waitFor();
  }
  for(const width of [390,768,1440]){
