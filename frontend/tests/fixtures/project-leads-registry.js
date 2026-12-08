@@ -23,9 +23,9 @@ const api={async rpc(name,args){
   return {...row,contract:"project-leads-membership-change-v1",workspaceId};
  }
  const base={workspaceId,crmUserId:userId,actor:{id,name:"Fixture Actor",role:actorRole,commercial:["admin","sales_estimator"].includes(actorRole)}};
- if(name==="project_leads_configuration_v1")return {...base,contract:"project-leads-configuration-v1",stages:[{key:"open",label:"Open"}],types:[],sources:[],lostReasons:[],currencies:[]};
+ if(name==="project_leads_configuration_v1")return {...base,contract:"project-leads-configuration-v1",stages:[{key:"open",label:"Open"}],types:[{key:"project",label:"Project"}],sources:[{key:"email",label:"Email"}],lostReasons:[],currencies:[],assignees:[{id:second,name:"Fixture Member"}]};
  if(name==="project_leads_clients_v1")return {...base,contract:"project-leads-clients-v1",items:[{id,name:"Fixture Client",industry:"Automation",preferredCurrencyCode:"PHP",preferredLanguage:"English"}],nextCursor:null};
- if(name==="project_leads_registry_v1"){
+ if(["project_leads_registry_v1","project_leads_registry_filtered_v1"].includes(name)){
   const updatedAt="2026-12-01T00:00:00Z";
   const item={id:args.p_cursor_id?second:id,name:args.p_cursor_id?"Second Lead":"First Lead",leadNo:"PL-001",client:{name:"Fixture Client"},stage:{key:"open",label:"Open"},priority:"High",dueDate:"2026-12-20",updatedAt};
   return {...base,contract:"project-leads-registry-v1",items:[item],nextCursor:args.p_cursor_id?null:{id,updatedAt}};

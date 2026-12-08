@@ -25,9 +25,22 @@ try{
  await page.getByLabel("Search",{exact:true}).fill("fixture");
  await page.getByRole("button",{name:"Search",exact:true}).click();
  await page.waitForFunction(()=>window.plFixture.calls.some(c=>c.name==="project_leads_registry_v1"&&c.args.p_query==="fixture"&&c.args.p_stage==="open"));
+ await page.getByLabel("Lead type",{exact:true}).selectOption("project");
+ await page.getByLabel("Lead source",{exact:true}).selectOption("email");
+ await page.getByLabel("Assignee",{exact:true}).selectOption({label:"Fixture Member"});
+ await page.getByLabel("Stuck status",{exact:true}).selectOption("false");
+ await page.getByLabel("Due from",{exact:true}).fill("2026-12-01");
+ await page.getByLabel("Due to",{exact:true}).fill("2026-12-31");
+ await page.getByLabel("Inactive days",{exact:true}).fill("7");
+ await page.waitForFunction(()=>window.plFixture.calls.some(c=>c.name==="project_leads_registry_filtered_v1"&&c.args.p_cursor_id===null&&c.args.p_filters.typeKey==="project"&&c.args.p_filters.sourceKey==="email"&&c.args.p_filters.assigneeId&&c.args.p_filters.stuck==="false"&&c.args.p_filters.fromDate==="2026-12-01"&&c.args.p_filters.toDate==="2026-12-31"&&c.args.p_filters.inactiveDays===7));
+ await page.getByRole("button",{name:"Clear filters"}).click();
  await page.getByRole("button",{name:"Clients",exact:true}).click();
  await page.getByText("Automation",{exact:true}).waitFor();
  await page.getByRole("columnheader",{name:"Preferred currency"}).waitFor();
+ await page.getByRole("button",{name:"Fixture Client · Filter leads"}).click();
+ await page.waitForFunction(()=>window.plFixture.calls.some(c=>c.name==="project_leads_registry_filtered_v1"&&c.args.p_filters.clientId));
+ await page.getByRole("button",{name:"Remove client filter"}).click();
+ await page.getByText("First Lead",{exact:true}).waitFor();
  await page.getByRole("button",{name:"Role Configuration",exact:true}).click();
  await page.getByLabel("Workspace member").selectOption({label:"Fixture Member"});
  for(const role of ["admin","sales_estimator","engineer","viewer"]){
@@ -62,7 +75,7 @@ try{
  assert.equal(await page.evaluate(()=>window.plFixture.signOut()),false);
  assert.equal(await page.locator("[data-pl-react-root]").count(),0);
  const calls=await page.evaluate(()=>window.plFixture.calls);
- assert.ok(calls.filter(c=>["project_leads_registry_v1","project_leads_clients_v1"].includes(c.name)).every(c=>c.args.p_limit===25));
+ assert.ok(calls.filter(c=>["project_leads_registry_v1","project_leads_registry_filtered_v1","project_leads_clients_v1"].includes(c.name)).every(c=>c.args.p_limit===25));
  assert.ok(calls.filter(c=>c.name==="project_leads_set_role_v1").every(c=>Number.isInteger(c.args.p_expected_revision)&&!Object.hasOwn(c.args,"p_enabled")));
  assert.deepEqual(errors,[]);
  console.log("PROJECT_LEADS_DISPOSABLE_CHROMIUM_PASS");

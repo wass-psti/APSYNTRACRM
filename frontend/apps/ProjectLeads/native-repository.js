@@ -30,13 +30,27 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
   context:()=>request("project_leads_context_v1",{},"project-leads-context-v1"),
   async configuration(){
    const result=await request("project_leads_configuration_v1",{},"project-leads-configuration-v1");
-   for(const key of ["stages","types","sources","lostReasons","currencies"])if(!Array.isArray(result[key])||result[key].length>500)throw Error("Project Leads configuration exceeds supported page size.");
+   for(const key of ["stages","types","sources","lostReasons","currencies","assignees"])if(!Array.isArray(result[key])||result[key].length>500)throw Error("Project Leads configuration exceeds supported page size.");
    return result;
   },
-  registry({limit=25,query="",stage=null,cursor=null}={}){
+  registry({limit=25,query="",stage=null,cursor=null,filters={}}={}){
    pageArgs(limit,query);
    if(cursor&&(!isWorkspaceId(cursor.id)||typeof cursor.updatedAt!=="string"))throw Error("Invalid registry cursor.");
-   return page("project_leads_registry_v1",{p_limit:limit,p_query:query,p_stage:stage,p_cursor_at:cursor?.updatedAt??null,p_cursor_id:cursor?.id??null},"project-leads-registry-v1");
+   const keys=["typeKey","sourceKey","clientId","assigneeId","fromDate","toDate","stuck","inactiveDays"];
+   if(!filters||typeof filters!=="object"||Array.isArray(filters)||Object.keys(filters).some(key=>!keys.includes(key)))throw Error("Invalid registry filters.");
+   const selected=Object.fromEntries(Object.entries(filters).filter(([,value])=>value!==""&&value!==null&&value!==undefined));
+   for(const key of ["clientId","assigneeId"])if(selected[key]&&!isWorkspaceId(selected[key]))throw Error("Invalid registry identity filter.");
+   for(const key of ["typeKey","sourceKey"])if(selected[key]&&(typeof selected[key]!=="string"||selected[key].length>64))throw Error("Invalid registry definition filter.");
+   for(const key of ["fromDate","toDate"])if(selected[key]&&!/^\d{4}-\d{2}-\d{2}$/.test(selected[key]))throw Error("Invalid registry date filter.");
+   if(selected.fromDate&&selected.toDate&&selected.fromDate>selected.toDate)throw Error("Invalid registry date range.");
+   if(selected.stuck&&!["true","false"].includes(selected.stuck))throw Error("Invalid stuck filter.");
+   if(selected.inactiveDays!==undefined){
+    const days=Number(selected.inactiveDays);
+    if(!Number.isInteger(days)||days<1||days>2147483647)throw Error("Invalid inactivity filter.");
+    selected.inactiveDays=days;
+   }
+   const args={p_limit:limit,p_query:query,p_stage:stage,p_cursor_at:cursor?.updatedAt??null,p_cursor_id:cursor?.id??null};
+   return Object.keys(selected).length?page("project_leads_registry_filtered_v1",{...args,p_filters:selected},"project-leads-registry-v1"):page("project_leads_registry_v1",args,"project-leads-registry-v1");
   },
   clients({limit=25,query="",cursor=null}={}){
    pageArgs(limit,query);

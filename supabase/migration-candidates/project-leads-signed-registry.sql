@@ -43,12 +43,18 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
  SELECT project_leads.signed_context(w)
 $$;
 -- Bounded registry projection; related-row enrichment runs only for the selected page.
-CREATE FUNCTION project_leads.read_registry(w uuid,n integer,t timestamptz,k uuid,q text,s text) RETURNS jsonb
+CREATE FUNCTION project_leads.read_registry(w uuid,n integer,t timestamptz,k uuid,q text,s text,f jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
 DECLARE c jsonb:=project_leads.signed_context(w); data jsonb; cursor_value jsonb;
 BEGIN
  IF n IS NULL OR n NOT BETWEEN 1 AND 100 OR (t IS NULL)<>(k IS NULL)
- OR length(coalesce(q,''))>120 OR length(coalesce(s,''))>48 THEN
+ OR length(coalesce(q,''))>120 OR length(coalesce(s,''))>48
+ OR f IS NULL OR jsonb_typeof(f)<>'object'
+ OR f-ARRAY['typeKey','sourceKey','clientId','assigneeId','fromDate','toDate','stuck','inactiveDays']<>'{}'::jsonb
+ OR length(coalesce(f->>'typeKey',''))>64 OR length(coalesce(f->>'sourceKey',''))>64
+ OR (f->>'stuck' IS NOT NULL AND f->>'stuck' NOT IN ('true','false'))
+ OR (f->>'inactiveDays' IS NOT NULL AND (f->>'inactiveDays')::integer<1)
+ OR (f->>'fromDate')::date>(f->>'toDate')::date THEN
   RAISE EXCEPTION 'Invalid registry filter or cursor' USING ERRCODE='22023';
  END IF;
  WITH page AS (
@@ -57,7 +63,17 @@ BEGIN
  FROM project_leads.leads l JOIN project_leads.stage_definitions st ON st.id=l."stageId"
  LEFT JOIN project_leads.clients cl ON cl.id=l."clientId"
  WHERE l."archivedAt" IS NULL AND (t IS NULL OR (l."updatedAt",l.id)<(t,k))
- AND (s IS NULL OR st.key=s)
+ AND (s IS NULL OR f->>'stuck' IS NOT NULL OR st.key=s)
+ AND (f->>'typeKey' IS NULL OR EXISTS(SELECT 1 FROM project_leads.lead_type_definitions x WHERE x.id=l."typeId" AND x.key=f->>'typeKey'))
+ AND (f->>'sourceKey' IS NULL OR EXISTS(SELECT 1 FROM project_leads.lead_source_definitions x WHERE x.id=l."sourceId" AND x.key=f->>'sourceKey'))
+ AND (f->>'clientId' IS NULL OR l."clientId"=(f->>'clientId')::uuid)
+ AND (f->>'assigneeId' IS NULL OR EXISTS(SELECT 1 FROM project_leads.lead_assignees x WHERE x."leadId"=l.id AND x."userId"=(f->>'assigneeId')::uuid AND x."archivedAt" IS NULL))
+ AND (f->>'fromDate' IS NULL OR l."dueDate">=(f->>'fromDate')::date)
+ AND (f->>'toDate' IS NULL OR l."dueDate"<=(f->>'toDate')::date)
+ AND (f->>'stuck' IS NULL OR (st.key='stuck')=(f->>'stuck')::boolean)
+ AND (f->>'inactiveDays' IS NULL OR (l."updatedAt"<now()-make_interval(days=>(f->>'inactiveDays')::integer)
+ AND NOT EXISTS(SELECT 1 FROM project_leads.posts x WHERE x."leadId"=l.id AND x."archivedAt" IS NULL
+ AND x."createdAt">now()-make_interval(days=>(f->>'inactiveDays')::integer))))
  AND (coalesce(q,'')='' OR strpos(lower(l.name),lower(q))>0 OR strpos(lower(l."leadNo"),lower(q))>0
  OR strpos(lower(cl.name),lower(q))>0
  OR strpos(lower(l.description),lower(q))>0 OR strpos(lower(l."designObjectives"),lower(q))>0
@@ -148,19 +164,21 @@ BEGIN
  'types',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',x.id,'key',x.key,'label',x.label,'requiredFields',x."requiredFields") ORDER BY x."sortOrder",x.id),'[]'::jsonb) FROM (SELECT * FROM project_leads.lead_type_definitions WHERE "isActive" AND "archivedAt" IS NULL ORDER BY "sortOrder",id LIMIT 501) x),
  'sources',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',x.id,'key',x.key,'label',x.label) ORDER BY x."sortOrder",x.id),'[]'::jsonb) FROM (SELECT * FROM project_leads.lead_source_definitions WHERE "isActive" AND "archivedAt" IS NULL ORDER BY "sortOrder",id LIMIT 501) x),
  'lostReasons',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',x.id,'key',x.key,'label',x.label) ORDER BY x.label,x.id),'[]'::jsonb) FROM (SELECT * FROM project_leads.lost_reasons WHERE "isActive" AND "archivedAt" IS NULL ORDER BY label,id LIMIT 501) x),
+ 'assignees',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',x.id,'name',x.name) ORDER BY x.name,x.id),'[]'::jsonb) FROM (SELECT id,name FROM project_leads.users WHERE status='ACTIVE' AND "archivedAt" IS NULL ORDER BY name,id LIMIT 501) x),
  'currencies',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',x.id,'code',x.code,'name',x.name,'minorUnit',x."minorUnit") ORDER BY x.code),'[]'::jsonb) FROM (SELECT * FROM project_leads.currencies WHERE "isActive" AND "archivedAt" IS NULL ORDER BY code LIMIT 501) x));
 END $$;
 -- Public invoker RPCs delegate only to scoped signed functions. No raw table privileges.
 CREATE FUNCTION public.project_leads_context_v1(p_workspace_id uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$ SELECT project_leads.read_context(p_workspace_id) $$;
 CREATE FUNCTION public.project_leads_registry_v1(p_workspace_id uuid,p_limit integer DEFAULT 25,p_cursor_at timestamptz DEFAULT NULL,p_cursor_id uuid DEFAULT NULL,p_query text DEFAULT NULL,p_stage text DEFAULT NULL) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$ SELECT project_leads.read_registry(p_workspace_id,p_limit,p_cursor_at,p_cursor_id,p_query,p_stage) $$;
+CREATE FUNCTION public.project_leads_registry_filtered_v1(p_workspace_id uuid,p_limit integer DEFAULT 25,p_cursor_at timestamptz DEFAULT NULL,p_cursor_id uuid DEFAULT NULL,p_query text DEFAULT NULL,p_stage text DEFAULT NULL,p_filters jsonb DEFAULT '{}'::jsonb) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$ SELECT project_leads.read_registry(p_workspace_id,p_limit,p_cursor_at,p_cursor_id,p_query,p_stage,p_filters) $$;
 CREATE FUNCTION public.project_leads_clients_v1(p_workspace_id uuid,p_limit integer DEFAULT 25,p_cursor_id uuid DEFAULT NULL,p_cursor_name text DEFAULT NULL,p_query text DEFAULT NULL) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$ SELECT project_leads.read_clients(p_workspace_id,p_limit,p_cursor_id,p_cursor_name,p_query) $$;
 CREATE FUNCTION public.project_leads_configuration_v1(p_workspace_id uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$ SELECT project_leads.read_configuration(p_workspace_id) $$;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA project_leads FROM PUBLIC,anon,authenticated,service_role;
 GRANT USAGE ON SCHEMA project_leads TO authenticated;
 REVOKE ALL ON FUNCTION project_leads.read_context(uuid) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION project_leads.read_context(uuid) TO authenticated;
-REVOKE ALL ON FUNCTION project_leads.read_registry(uuid,integer,timestamptz,uuid,text,text) FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION project_leads.read_registry(uuid,integer,timestamptz,uuid,text,text) TO authenticated;
+REVOKE ALL ON FUNCTION project_leads.read_registry(uuid,integer,timestamptz,uuid,text,text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION project_leads.read_registry(uuid,integer,timestamptz,uuid,text,text,jsonb) TO authenticated;
 REVOKE ALL ON FUNCTION project_leads.read_clients(uuid,integer,uuid,text,text) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION project_leads.read_clients(uuid,integer,uuid,text,text) TO authenticated;
 REVOKE ALL ON FUNCTION project_leads.read_configuration(uuid) FROM PUBLIC,anon,authenticated,service_role;
@@ -173,4 +191,6 @@ REVOKE ALL ON FUNCTION public.project_leads_clients_v1(uuid,integer,uuid,text,te
 GRANT EXECUTE ON FUNCTION public.project_leads_clients_v1(uuid,integer,uuid,text,text) TO authenticated;
 REVOKE ALL ON FUNCTION public.project_leads_configuration_v1(uuid) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.project_leads_configuration_v1(uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.project_leads_registry_filtered_v1(uuid,integer,timestamptz,uuid,text,text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.project_leads_registry_filtered_v1(uuid,integer,timestamptz,uuid,text,text,jsonb) TO authenticated;
 COMMIT;

@@ -11,6 +11,22 @@ function fixture(){
 }
 test("inactive native registration has exactly four roles",()=>{assert.equal(PROJECT_LEADS_ENABLED,false);assert.deepEqual(PROJECT_LEADS_APPLICATION.roles,["admin","sales_estimator","engineer","viewer"]);});
 test("signed registry uses bounded request and no browser actor",async()=>{const f=fixture();const r=createProjectLeadsRepository({...f,workspaceId});await r.registry();assert.deepEqual(f.calls,[{name:"project_leads_registry_v1",args:{p_workspace_id:workspaceId,p_limit:25,p_query:"",p_stage:null,p_cursor_at:null,p_cursor_id:null}}]);assert.throws(()=>r.registry({limit:101}));});
+test("advanced filters use a bounded signed request and preserve legacy unfiltered contract",async()=>{
+ const f=fixture();
+ const api={rpc:async(name,args)=>{f.calls.push({name,args});return {contract:"project-leads-registry-v1",workspaceId,crmUserId:user,actor:{id,role:"engineer",commercial:false},items:[],nextCursor:null};}};
+ const r=createProjectLeadsRepository({...f,api,workspaceId});
+ const filters={typeKey:"project",sourceKey:"email",clientId:id,assigneeId:id,fromDate:"2026-12-01",toDate:"2026-12-31",stuck:"false",inactiveDays:"7"};
+ await r.registry({filters});
+ assert.equal(f.calls[0].name,"project_leads_registry_filtered_v1");
+ assert.deepEqual(f.calls[0].args.p_filters,{...filters,inactiveDays:7});
+ assert.equal(f.calls[0].args.p_limit,25);
+ assert.throws(()=>r.registry({filters:{clientId:"invalid"}}));
+ assert.throws(()=>r.registry({filters:{inactiveDays:0}}));
+ assert.throws(()=>r.registry({filters:{fromDate:"2026-12-31",toDate:"2026-12-01"}}));
+ assert.throws(()=>r.registry({filters:{unknown:true}}));
+ await r.registry({filters:{typeKey:""}});
+ assert.equal(f.calls[1].name,"project_leads_registry_v1");
+});
 test("reject mismatched workspace and session change during request",async()=>{const f=fixture();assert.throws(()=>createProjectLeadsRepository({...f,workspaceId:id}));const r=createProjectLeadsRepository({...f,workspaceId});const pending=r.registry();f.auth.userId=id;await assert.rejects(pending,/session changed/);});
 test("role change and closed repository fail without fallback",async()=>{const f=fixture();const r=createProjectLeadsRepository({...f,workspaceId});await r.registry();f.setRole("viewer");await assert.rejects(r.registry(),/access changed/);await assert.rejects(r.context(),/session changed/);});
 
