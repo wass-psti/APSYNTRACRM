@@ -849,6 +849,29 @@ try {
     if (process.env.CI !== 'true' || process.env.GITHUB_ACTIONS !== 'true') fail('Native replay requires disposable GitHub CI.');
     const sql = readFileSync(join(root, 'supabase/migration-candidates/project-leads-foundation.sql'));
     if (sha256(sql) !== '238f77d146b8a4dcee7fd6d9bda38654cf41a3c837db40682bd0be4ffd69309b') fail('Project Leads foundation digest mismatch.');
+    // Background cron launches advance cron.runid_seq independently of the
+    // candidates. Quiesce only the disposable CI stack, preserving all records,
+    // schedules and sequence values in the strict before/after comparison.
+    if (inventoryReplay || keepStack || container !== 'supabase_db_cp-tt-crm-02a8-replay')
+      fail('Project Leads replay requires an isolated, automatically removed stack.');
+    const cronAdmin = ['exec', container, 'psql', '-X', '-U', 'supabase_admin', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-Atqc'];
+    run('docker', [...cronAdmin, "ALTER SYSTEM SET cron.launch_active_jobs = 'off'"], 'Pause disposable cron job launches', { stdio: 'pipe' });
+    run('docker', [...cronAdmin, 'SELECT pg_reload_conf()'], 'Reload disposable cron configuration', { stdio: 'pipe' });
+    let cronStable = false;
+    const cronState = "SELECT current_setting('cron.launch_active_jobs') || ':' || last_value::text || ':' || is_called::text FROM cron.runid_seq";
+    const cronRuns = "SELECT count(*) FROM cron.job_run_details WHERE status IN ('starting','connecting','sending','running')";
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const first = readPsql(container, cronState, 'Read disposable cron state');
+      readPsql(container, 'SELECT pg_sleep(2)', 'Allow disposable cron launcher and running jobs to settle');
+      const second = readPsql(container, cronState, 'Confirm disposable cron state');
+      const running = readPsql(container, cronRuns, 'Verify no active disposable cron runs');
+      if (first.startsWith('off:') && first === second && running === '0') {
+        cronStable = true;
+        break;
+      }
+    }
+    if (!cronStable) fail('Disposable cron jobs did not quiesce before strict CRM comparison.');
+    console.log('PROJECT_LEADS_DISPOSABLE_CRON_QUIESCENT');
     const args = ['exec', container, 'pg_dump', '-U', 'postgres', '-d', 'postgres', '--exclude-schema=project_leads'];
     const before = run('docker', args, 'Capture disposable CRM schema and records', { stdio: 'pipe' }).stdout.replace(/^\\(?:un)?restrict .*$/gm,'');
     run('docker', ['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'], 'Apply qualified private foundation on replay only', { stdio:'pipe', input:sql });
