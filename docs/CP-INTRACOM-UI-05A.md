@@ -1,6 +1,6 @@
 # CP-INTRACOM-UI-05A — React-Native Repository Integration and Operational Workflow Parity
 
-**Status:** M1–M8 merged and verified; M9–M10 candidate acceptance verified (workflow 47995000382); M11–M12 pending  
+**Status:** M1–M11 verified; M12 release certification pending  
 **Repository:** `wass-psti/APSYNTRACRM` (public)  
 **Implementation baseline:** `10223cfecc3790b6ec1b66770f58718cea5cddce`  
 **Production native activation:** Disabled — `INTRACOM_NATIVE_ENABLED=false`
@@ -17,20 +17,20 @@ React owns presentation and component lifecycle; the existing signed repository 
 
 ## Implementation scope and milestones
 
-| Milestone | Deliverable                     | Status                          | Measurable acceptance                                                                                                                                                                                                            |
-| --------- | ------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M1        | Architecture reconciliation     | VERIFIED — PR #1192             | Shared host, repository adapter, six signed RPC contracts and ordered SQL candidates reconciled                                                                                                                                  |
-| M2        | Shared React host               | VERIFIED — PR #1192             | Demo and native modes use one React mount lifecycle; no legacy imperative native renderer is mounted                                                                                                                             |
-| M3        | Native directory integration    | VERIFIED — PR #1192             | TimeTracker-first UUID projection; 43 reconciled Work Management identities remain authoritative                                                                                                                                 |
-| M4        | React Discussion Feed           | VERIFIED — PR #1192             | Native search, filters, status views, sorting and cursor pagination use the signed list contract                                                                                                                                 |
-| M5        | React Thread Detail             | VERIFIED — PR #1192             | Original post, replies, activity timeline, resolution history and focus targets use the signed detail contract                                                                                                                   |
-| M6        | Lifecycle integration           | VERIFIED — PR #1215             | All 11 lifecycle commands; revision history, receipt replay, moderation, stale-write rejection and two-session browser lifecycle                                                                                                 |
-| M7        | Department Workspaces           | VERIFIED — PR #1219             | Seven live department projections, 43 unique disposable identities, department-filtered lists and browser acceptance                                                                                                             |
-| M8        | Daily Toolbox and Reports       | VERIFIED — PR #1220             | Live status/owner counts, priority/due metrics, report filters, contributor rankings and publication-department attribution                                                                                                      |
-| M9        | Persistence and synchronization | VERIFIED — workflow 47995000382 | Both authenticated users read the same final committed thread snapshot; both browser contexts reload and render the persisted description, replies, activity and resolution                                                      |
-| M10       | Concurrency and recovery        | VERIFIED — workflow 47995000382 | Exact receipt replay creates one mutation; mismatched receipt payload and stale revisions return PT409; conflicting writes from two sessions produce one winner; ambiguous commit retries reuse the exact request envelope       |
-| M11       | Responsive acceptance           | VERIFIED — workflow 48008290886 | Four viewports, six native portal surfaces and both themes; no document/body/portal horizontal overflow, no browser errors, and both disposable authenticated sessions remain on native data                                     |
-| M12       | Release certification           | PENDING                         | Full frontend regression, production build, standard Cloudflare Worker deployment and exact hosted asset verification pass; native activation and production database state remain unchanged                                     |
+| Milestone | Deliverable                     | Status                          | Measurable acceptance                                                                                                                                                                                                      |
+| --------- | ------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1        | Architecture reconciliation     | VERIFIED — PR #1192             | Shared host, repository adapter, six signed RPC contracts and ordered SQL candidates reconciled                                                                                                                            |
+| M2        | Shared React host               | VERIFIED — PR #1192             | Demo and native modes use one React mount lifecycle; no legacy imperative native renderer is mounted                                                                                                                       |
+| M3        | Native directory integration    | VERIFIED — PR #1192             | TimeTracker-first UUID projection; 43 reconciled Work Management identities remain authoritative                                                                                                                           |
+| M4        | React Discussion Feed           | VERIFIED — PR #1192             | Native search, filters, status views, sorting and cursor pagination use the signed list contract                                                                                                                           |
+| M5        | React Thread Detail             | VERIFIED — PR #1192             | Original post, replies, activity timeline, resolution history and focus targets use the signed detail contract                                                                                                             |
+| M6        | Lifecycle integration           | VERIFIED — PR #1215             | All 11 lifecycle commands; revision history, receipt replay, moderation, stale-write rejection and two-session browser lifecycle                                                                                           |
+| M7        | Department Workspaces           | VERIFIED — PR #1219             | Seven live department projections, 43 unique disposable identities, department-filtered lists and browser acceptance                                                                                                       |
+| M8        | Daily Toolbox and Reports       | VERIFIED — PR #1220             | Live status/owner counts, priority/due metrics, report filters, contributor rankings and publication-department attribution                                                                                                |
+| M9        | Persistence and synchronization | VERIFIED — workflow 47995000382 | Both authenticated users read the same final committed thread snapshot; both browser contexts reload and render the persisted description, replies, activity and resolution                                                |
+| M10       | Concurrency and recovery        | VERIFIED — workflow 47995000382 | Exact receipt replay creates one mutation; mismatched receipt payload and stale revisions return PT409; conflicting writes from two sessions produce one winner; ambiguous commit retries reuse the exact request envelope |
+| M11       | Responsive acceptance           | VERIFIED — workflow 48008290886 | Four viewports, six native portal surfaces and both themes; no document/body/portal horizontal overflow, no browser errors, and both disposable authenticated sessions remain on native data                               |
+| M12       | Release certification           | PENDING                         | Full frontend regression, production build, standard Cloudflare Worker deployment and exact hosted asset verification pass; native activation and production database state remain unchanged                               |
 
 ## M9 — Persistence and synchronization acceptance
 
@@ -72,13 +72,13 @@ The browser log emitted `INTRACOM_M11_RESPONSIVE_ALL_PAGES_PASS · 4 viewports �
 
 ## M12 — Release certification
 
-**Status:** PENDING — full frontend regression on the exact M11 candidate revision.
+**Status:** PENDING — full frontend regression on the latest main-reconciled candidate.
 
 Required release checks:
 
 - Run the shared `apsyntra-frontend.yml` workflow on the candidate branch, including its disposable PostgreSQL suites, frontend regression tests, production build/package steps and Cloudflare dry-run validation.
-- Retain the passing INTRACOM disposable persistence workflow 48008290886 on the exact M11 candidate.
-- Reconcile the candidate with latest public main `efca28e24af81cc2d205419ac55fb5457b314303` through merge commit `df6ffb3a7c7c700709e5367b32bdb263d06bc2e1`; the three concurrent Project Leads commits are preserved and the branch is no longer behind main.
+- Retain the passing INTRACOM disposable persistence workflow 48008290886 on M11 responsive acceptance revision `8388ea275339168ffcf71eafa904b72c6927d92c`.
+- Reconcile the candidate with latest public main `539055453f9bfdb80609f1611e1e6db7aad1f2b2` through merge commit `b5880536a83c8f867ae11c7453c6e942fc9676c7`; all intervening Project Leads and concurrent mainline commits are preserved and the branch is current with zero commits behind main.
 - Confirm the candidate diff is limited to responsive acceptance tests, test assertions, workflow branch qualification and project documentation. No application runtime source, SQL migration, production record, CRM role, membership, permission or authentication is changed.
 - Keep `INTRACOM_NATIVE_ENABLED=false`. The native React portal remains unactivated in production.
 - Preserve the existing mainline release pipeline. After merge, the validated current main revision is the release intent; the standard Cloudflare Worker deployment and hosted asset verification must run. The runtime asset tree is expected to remain byte-for-byte identical because this candidate changes only tests, workflow qualification and documentation. Hosted verification must confirm that parity against the exact main revision.
@@ -120,6 +120,6 @@ All four ordered SQL candidates remain outside `supabase/migrations` as source c
 
 - Keep the repository public and merge only after all candidate checks pass.
 - Keep `INTRACOM_NATIVE_ENABLED=false`; production native activation remains a separate milestone.
-- Do not register/apply SQL, seed memberships, change CRM roles/grants, change authentication, introduce new migrations or alter production discussion/HR data as part of M9–M10.
+- Do not register/apply SQL, seed memberships, change CRM roles/grants, change authentication, introduce new migrations or alter production discussion/HR data as part of this M12 release-certification candidate.
 - Use the existing Cloudflare Worker release pipeline only for approved release changes; verify hosted asset fingerprints before declaring deployment acceptance.
 - Do not introduce gradient descent, backpropagation, training, retraining, fine-tuning or model-parameter optimization mechanisms.
