@@ -311,6 +311,7 @@ test('HR includes signed OJT intern sessions in Log rows without replacing its f
  assert.equal(snapshot.status,'VERIFIED_READ');
  assert.equal(snapshot.access.moduleRole,'HR');
  assert.equal(snapshot.sharedRead,null,'HR keeps its existing full attendance projection');
+ assert.equal(snapshot.ojtPeerReadUnavailable,false);
  assert.equal(snapshot.ojtSharedAttendance.length,1);
  const rows=timeTrackerLogRowsForSnapshot(snapshot);
  assert.deepEqual(rows.map(row=>row.id),[
@@ -329,8 +330,11 @@ test('an unavailable HR OJT read does not block the existing full attendance Log
  assert.equal(snapshot.status,'VERIFIED_READ');
  assert.equal(snapshot.access.moduleRole,'HR');
  assert.equal(snapshot.ojtSharedAttendance,null);
+ assert.equal(snapshot.ojtPeerReadUnavailable,true);
  const rows=timeTrackerLogRowsForSnapshot(snapshot);
  assert.deepEqual(rows.map(row=>row.id),['session-1']);
+ const reports=renderTimeTrackerNative({result:snapshot,view:'reports'});
+ assert.match(reports,/OJT intern attendance is temporarily unavailable/);
  assert.equal(s.rpcCalls('timetracker_shared_read_snapshot'),1);
 });
 
@@ -354,6 +358,7 @@ test('the HR-only OJT read does not add another shared read for existing public 
   clockOnly:true,nativeContext:hrClock.nativeContext()
  });
  assert.equal(clockSnapshot.clockOnly,true);
+ assert.equal(clockSnapshot.ojtPeerReadUnavailable,false);
  assert.equal(hrClock.rpcCalls('timetracker_shared_read_snapshot'),0,
   'Clock-only HR views do not fetch workspace attendance or intern history');
 });
