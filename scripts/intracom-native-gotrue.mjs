@@ -267,6 +267,49 @@ try{
  await q.getByRole('button',{name:/IC-.*Native browser issue/}).click();
  await q.getByLabel('Reopening reason',{exact:true}).fill('Native follow-up');
  await q.getByRole('button',{name:'Reopen thread'}).click();await q.getByRole('button',{name:'Post reply'}).waitFor();
+ const persistedByAuthor=await s.loadThread(browserThreadId);
+ const persistedByRecipient=await e.loadThread(browserThreadId);
+ for(const snapshot of [persistedByAuthor,persistedByRecipient]){
+  assert.equal(snapshot.thread.status,'Open');
+  assert.equal(snapshot.thread.department_id,'ENG');
+  assert.equal(snapshot.thread.owner_id,eng.id);
+  assert.equal(snapshot.thread.priority,'High');
+  assert.equal(snapshot.thread.pinned,true);
+  assert.equal(snapshot.thread.body,'Edited native browser discussion');
+  assert.equal(snapshot.revisionCount,1);
+  assert.equal(snapshot.replies.filter(reply=>reply.hidden).length,1);
+  assert.ok(snapshot.replies.some(reply=>!reply.hidden&&reply.body==='Visible follow-up after moderation'));
+  assert.equal(snapshot.resolutions.length,1);
+  assert.ok(snapshot.events.some(event=>event.kind==='request-close'));
+  assert.ok(snapshot.events.some(event=>event.kind==='request-reopen'));
+  assert.ok(snapshot.events.some(event=>event.kind==='reopen'));
+ }
+ assert.deepEqual(
+  {thread:persistedByAuthor.thread,replies:persistedByAuthor.replies,events:persistedByAuthor.events,resolutions:persistedByAuthor.resolutions,revisionCount:persistedByAuthor.revisionCount},
+  {thread:persistedByRecipient.thread,replies:persistedByRecipient.replies,events:persistedByRecipient.events,resolutions:persistedByRecipient.resolutions,revisionCount:persistedByRecipient.revisionCount},
+  'Author and receiving department must read the same committed snapshot.',
+ );
+ await p.reload();
+ await p.getByRole('button',{name:/IC-.*Native browser issue/}).click();
+ await p.getByRole('heading',{name:'Native browser issue'}).waitFor();
+ await p.locator('.ic-thread-current-description').getByText('Edited native browser discussion',{exact:true}).waitFor();
+ await p.getByLabel('Thread activity timeline').getByText('Reply hidden by moderator.',{exact:true}).waitFor();
+ await p.getByLabel('Thread activity timeline').getByText('Visible follow-up after moderation',{exact:true}).waitFor();
+ await p.getByLabel('Thread activity timeline').getByText('Closure requested',{exact:true}).waitFor();
+ await p.getByLabel('Thread activity timeline').getByText('Reopening requested',{exact:true}).waitFor();
+ await p.getByLabel('Thread activity timeline').getByText('Thread reopened',{exact:true}).waitFor();
+ await p.getByText('Native browser resolution',{exact:true}).waitFor();
+ await q.reload();
+ await q.getByRole('button',{name:/IC-.*Native browser issue/}).click();
+ await q.getByRole('heading',{name:'Native browser issue'}).waitFor();
+ await q.locator('.ic-thread-current-description').getByText('Edited native browser discussion',{exact:true}).waitFor();
+ await q.getByLabel('Thread activity timeline').getByText('Reply hidden by moderator.',{exact:true}).waitFor();
+ await q.getByLabel('Thread activity timeline').getByText('Visible follow-up after moderation',{exact:true}).waitFor();
+ await q.getByLabel('Thread activity timeline').getByText('Closure requested',{exact:true}).waitFor();
+ await q.getByLabel('Thread activity timeline').getByText('Reopening requested',{exact:true}).waitFor();
+ await q.getByLabel('Thread activity timeline').getByText('Thread reopened',{exact:true}).waitFor();
+ await q.getByText('Native browser resolution',{exact:true}).waitFor();
+ console.log('INTRACOM_M9_RELOAD_AND_TWO_SESSION_PERSISTENCE_PASS');
  console.log('INTRACOM_M6_BROWSER_LIFECYCLE_PASS');
  await q.getByRole('button',{name:'Daily Toolbox'}).click();await q.getByRole('button',{name:'Open · 2'}).waitFor();
  await q.getByRole('button',{name:'Management Reports'}).click();await q.getByRole('heading',{name:'Weekly activity'}).waitFor();await q.getByText(/2 distinct contributors/).waitFor();
