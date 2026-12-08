@@ -577,6 +577,8 @@ try{
   assert.equal(await portal.locator('.ic-portal__nav-item').count(),5,item.name+' native navigation');
   for(const surface of responsiveSurfaces){
    if(surface.openThread){
+    await portal.locator('.ic-portal__nav-item').filter({hasText:'Discussion Feed'}).click();
+    await page.getByRole('heading',{name:'Discussion Feed',exact:true}).waitFor();
     await page.getByRole('button',{name:/IC-.*Native browser issue/}).click();
    }else if(surface.nav){
     await portal.locator('.ic-portal__nav-item').filter({hasText:surface.nav}).click();
