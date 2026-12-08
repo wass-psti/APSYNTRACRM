@@ -1,11 +1,11 @@
 import { WORK_MANAGEMENT_WORKSPACE_ID, isWorkspaceId } from "../../workspace-identity.js";
 
-export function createProjectLeadsRepository({auth,api,workspaceId}={}){
+export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=>true}={}){
  const userId=auth?.userId;
  const roles=new Set(["admin","sales_estimator","engineer","viewer"]);
  let actorId=null,role=null,closed=false;
  function check(){
-  if(closed||!auth?.isSignedIn||!isWorkspaceId(userId)||auth.userId!==userId||workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID||typeof api?.rpc!=="function")throw Error("Project Leads session changed or unavailable.");
+  if(closed||!isCurrent()||!auth?.isSignedIn||!isWorkspaceId(userId)||auth.userId!==userId||workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID||typeof api?.rpc!=="function")throw Error("Project Leads session changed or unavailable.");
  }
  async function request(name,args,contract){
   check();
@@ -24,19 +24,74 @@ export function createProjectLeadsRepository({auth,api,workspaceId}={}){
   if(!Array.isArray(result.items)||result.items.length>args.p_limit||result.items.some(row=>!isWorkspaceId(row?.id)||typeof row.name!=="string")||!(result.nextCursor===null||isWorkspaceId(result.nextCursor?.id)))throw Error("Invalid Project Leads page response.");
   return result;
  }
+ function validateMutation(operation,id,version,fields){
+  if(!["create","update","archive"].includes(operation)||!fields||typeof fields!=="object"||Array.isArray(fields)||(operation==="create"?(id!==null||version!==null):(!isWorkspaceId(id)||!Number.isInteger(version)||version<1)))throw Error("Invalid client mutation.");
+ }
  check();
  return {
   close(){closed=true;},
   context:()=>request("project_leads_context_v1",{},"project-leads-context-v1"),
   async configuration(){
    const result=await request("project_leads_configuration_v1",{},"project-leads-configuration-v1");
-   for(const key of ["stages","types","sources","lostReasons","currencies"])if(!Array.isArray(result[key])||result[key].length>500)throw Error("Project Leads configuration exceeds supported page size.");
+   for(const key of ["stages","types","sources","lostReasons","currencies","assignees"])if(!Array.isArray(result[key])||result[key].length>500)throw Error("Project Leads configuration exceeds supported page size.");
    return result;
   },
-  registry({limit=25,query="",stage=null,cursor=null}={}){
+  registry({limit=25,query="",stage=null,cursor=null,filters={}}={}){
    pageArgs(limit,query);
    if(cursor&&(!isWorkspaceId(cursor.id)||typeof cursor.updatedAt!=="string"))throw Error("Invalid registry cursor.");
-   return page("project_leads_registry_v1",{p_limit:limit,p_query:query,p_stage:stage,p_cursor_at:cursor?.updatedAt??null,p_cursor_id:cursor?.id??null},"project-leads-registry-v1");
+   const keys=["typeKey","sourceKey","clientId","assigneeId","fromDate","toDate","stuck","inactiveDays"];
+   if(!filters||typeof filters!=="object"||Array.isArray(filters)||Object.keys(filters).some(key=>!keys.includes(key)))throw Error("Invalid registry filters.");
+   const selected=Object.fromEntries(Object.entries(filters).filter(([,value])=>value!==""&&value!==null&&value!==undefined));
+   for(const key of ["clientId","assigneeId"])if(selected[key]&&!isWorkspaceId(selected[key]))throw Error("Invalid registry identity filter.");
+   for(const key of ["typeKey","sourceKey"])if(selected[key]&&(typeof selected[key]!=="string"||selected[key].length>64))throw Error("Invalid registry definition filter.");
+   for(const key of ["fromDate","toDate"])if(selected[key]&&!/^\d{4}-\d{2}-\d{2}$/.test(selected[key]))throw Error("Invalid registry date filter.");
+   if(selected.fromDate&&selected.toDate&&selected.fromDate>selected.toDate)throw Error("Invalid registry date range.");
+   if(selected.stuck&&!["true","false"].includes(selected.stuck))throw Error("Invalid stuck filter.");
+   if(selected.inactiveDays!==undefined){
+    const days=Number(selected.inactiveDays);
+    if(!Number.isInteger(days)||days<1||days>2147483647)throw Error("Invalid inactivity filter.");
+    selected.inactiveDays=days;
+   }
+   const args={p_limit:limit,p_query:query,p_stage:stage,p_cursor_at:cursor?.updatedAt??null,p_cursor_id:cursor?.id??null};
+   return Object.keys(selected).length?page("project_leads_registry_filtered_v1",{...args,p_filters:selected},"project-leads-registry-v1"):page("project_leads_registry_v1",args,"project-leads-registry-v1");
+  },
+  async clientDetail(clientId){
+   if(!isWorkspaceId(clientId))throw Error("Invalid client identity.");
+   const result=await request("project_leads_client_detail_v1",{p_client_id:clientId},"project-leads-client-detail-v1");
+   if(result.client?.id!==clientId||typeof result.client.name!=="string"||!result.metrics||typeof result.metrics!=="object")throw Error("Invalid client detail response.");
+   return result;
+  },
+  async clientRecords(clientId,kind,{limit=25,cursor=null}={}){
+   pageArgs(limit,"");
+   if(!isWorkspaceId(clientId)||!["contacts","sites","leads","quotes","purchase-orders"].includes(kind)||(cursor&&!isWorkspaceId(cursor.id)))throw Error("Invalid client records request.");
+   const result=await page("project_leads_client_records_v1",{p_client_id:clientId,p_kind:kind,p_limit:limit,p_cursor_id:cursor?.id??null},"project-leads-client-records-v1");
+   if(result.clientId!==clientId||result.kind!==kind)throw Error("Invalid client records scope.");
+   return result;
+  },
+  async clientDuplicates(name,excludedClientId=null){
+   if(typeof name!=="string"||!name.trim()||name.length>200||(excludedClientId!==null&&!isWorkspaceId(excludedClientId)))throw Error("Invalid client name.");
+   const result=await request("project_leads_client_duplicates_v1",{p_name:name,p_excluded_client_id:excludedClientId},"project-leads-client-duplicates-v1");
+   if(!Array.isArray(result.duplicates)||result.duplicates.length>5||result.duplicates.some(row=>!isWorkspaceId(row.id)||typeof row.name!=="string"))throw Error("Invalid duplicate response.");
+   return result;
+  },
+  async writeClient(operation,{id=null,version=null,fields={}}={}){
+   validateMutation(operation,id,version,fields);
+   const result=await request("project_leads_write_client_v1",{p_operation:operation,p_client_id:id,p_expected_version:version,p_fields:fields},"project-leads-client-mutation-v1");
+   if(!isWorkspaceId(result.clientId)||(id&&result.clientId!==id)||result.version!==(version??0)+1||result.operation!==operation||result.archived!==(operation==="archive"))throw Error("Invalid client mutation response.");
+   return result;
+  },
+  async writeClientChild(clientId,kind,operation,{id=null,version=null,fields={}}={}){
+   validateMutation(operation,id,version,fields);
+   if(!isWorkspaceId(clientId)||!["contact","site"].includes(kind))throw Error("Invalid client record.");
+   const result=await request("project_leads_write_client_child_v1",{p_client_id:clientId,p_kind:kind,p_operation:operation,p_child_id:id,p_expected_version:version,p_fields:fields},"project-leads-client-child-mutation-v1");
+   if(result.clientId!==clientId||result.kind!==kind||!isWorkspaceId(result.id)||(id&&result.id!==id)||result.version!==(version??0)+1||result.operation!==operation||result.archived!==(operation==="archive"))throw Error("Invalid client record mutation response.");
+   return result;
+  },
+  async mergeClients(source,target,sourceVersion,targetVersion){
+   if(!isWorkspaceId(source)||!isWorkspaceId(target)||source===target||![sourceVersion,targetVersion].every(v=>Number.isInteger(v)&&v>0))throw Error("Invalid client merge.");
+   const result=await request("project_leads_merge_clients_v1",{p_source_client_id:source,p_target_client_id:target,p_source_version:sourceVersion,p_target_version:targetVersion},"project-leads-client-merge-v1");
+   if(result.targetClientId!==target||result.archivedSourceClientId!==source)throw Error("Invalid client merge response.");
+   return result;
   },
   clients({limit=25,query="",cursor=null}={}){
    pageArgs(limit,query);

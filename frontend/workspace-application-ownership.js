@@ -5,6 +5,7 @@
  */
 import {DDA_APPLICATION,DDA_RELEASE_ENABLED} from "./dda-release.js?v=cp-crm-sidebar-label-02a-20261205";
 import {EMPLOYEE_EVALUATION_ROUTE} from "./employee-evaluation-route.js";
+import {PROJECT_LEADS_ENABLED,PROJECT_LEADS_APPLICATION} from "./apps/ProjectLeads/registration.js";
 import {CHATROOM_ROUTE} from "./chatroom-route.js";
 import { BOARD_MODULES } from "./board/services/manifest.js";
 import {
@@ -127,6 +128,7 @@ export const WORK_MANAGEMENT_BOARD_APPLICATIONS = Object.freeze(
 
 export const WORK_MANAGEMENT_AUXILIARY_APPLICATIONS = Object.freeze([
   ...(DDA_RELEASE_ENABLED ? [DDA_APPLICATION] : []),
+  ...(PROJECT_LEADS_ENABLED ? [PROJECT_LEADS_APPLICATION] : []),
   Object.freeze({
     id: "inventory",
     moduleKey: null,
@@ -245,7 +247,7 @@ export function validateWorkspaceApplicationOwnership() {
   );
   return (
     WORK_MANAGEMENT_BOARD_APPLICATIONS.length === 12 &&
-    WORK_MANAGEMENT_AUXILIARY_APPLICATIONS.length === 6 + Number(DDA_RELEASE_ENABLED) &&
+    WORK_MANAGEMENT_AUXILIARY_APPLICATIONS.length === 6 + Number(DDA_RELEASE_ENABLED) + Number(PROJECT_LEADS_ENABLED) &&
     new Set(moduleKeys).size === 12 &&
     new Set(applicationIds).size === WORK_MANAGEMENT_APPLICATIONS.length &&
     new Set(boardIds).size === 12 &&

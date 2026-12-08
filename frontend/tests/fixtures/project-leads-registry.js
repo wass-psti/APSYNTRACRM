@@ -1,0 +1,80 @@
+import {createProjectLeadsHostSync} from "../../project-leads-host.js";
+import {WORK_MANAGEMENT_WORKSPACE_ID as workspaceId} from "../../workspace-identity.js";
+
+const userId="30000000-0000-4000-8000-000000000001";
+const target="30000000-0000-4000-8000-000000000002";
+const id="20000000-0000-4000-8000-000000000001";
+const second="20000000-0000-4000-8000-000000000002";
+const auth={isSignedIn:true,userId};
+const calls=[];
+let actorRole="admin";
+const clients=new Map([[id,{id,name:"Fixture Client",industry:"Automation",address:"Fixture Address",notes:"Client note",preferredCurrencyCode:"PHP",preferredLanguage:"English",version:1}]]);
+const records=new Map();let sequence=10;
+const newId=()=> "20000000-0000-4000-8000-"+String(sequence++).padStart(12,"0");
+function related(client,kind){const key=client+":"+kind;if(!records.has(key))records.set(key,[{id:second,name:"Fixture "+kind,leadName:"First Lead",grandTotal:"100.0000",amount:"100.0000",version:1}]);return records.get(key);}
+
+let row={userId:target,projectUserId:second,name:"Fixture Member",role:"viewer",enabled:false,revision:1};
+let hold=false,release=null;
+const api={async rpc(name,args){
+ calls.push({name,args});
+ if(hold&&name==="project_leads_registry_v1"){hold=false;await new Promise(resolve=>{release=resolve;});release=null;}
+ if(name==="project_leads_role_snapshot_v1"){
+  if(actorRole!=="admin")throw Error("Denied");
+  return {contract:"project-leads-role-v1",workspaceId,actorCrmId:userId,assignments:[{...row}]};
+ }
+ if(name==="project_leads_set_role_v1"){
+  if(actorRole!=="admin"||args.p_expected_revision!==row.revision||Object.hasOwn(args,"p_enabled"))throw Error("Stale or invalid role change");
+  row={...row,role:args.p_role,revision:row.revision+1};
+  return {...row,contract:"project-leads-membership-change-v1",workspaceId};
+ }
+ const base={workspaceId,crmUserId:userId,actor:{id,name:"Fixture Actor",role:actorRole,commercial:["admin","sales_estimator"].includes(actorRole)}};
+ if(name==="project_leads_configuration_v1")return {...base,contract:"project-leads-configuration-v1",stages:[{key:"open",label:"Open"}],types:[{key:"project",label:"Project"}],sources:[{key:"email",label:"Email"}],lostReasons:[],currencies:[{code:"PHP"},{code:"USD"}],assignees:[{id:second,name:"Fixture Member"}]};
+ if(name==="project_leads_client_detail_v1"){
+  const client=clients.get(args.p_client_id);if(!client)throw Error("Not found");
+  return {...base,contract:"project-leads-client-detail-v1",client:{...client},metrics:{leadCount:1,quoteCount:1,acceptedQuoteCount:1,quoteWinRateCount:100,quotedValue:"100.0000",wonValue:"100.0000",quoteWinRateValue:100,quoteValuesByCurrency:[{currencyCode:"PHP",quoteCount:1,acceptedQuoteCount:1,quotedValue:"100.0000",wonValue:"100.0000",quoteWinRateValue:100}]}};
+ }
+ if(name==="project_leads_client_records_v1")return {...base,contract:"project-leads-client-records-v1",clientId:args.p_client_id,kind:args.p_kind,items:related(args.p_client_id,args.p_kind).map(row=>({...row})),nextCursor:null};
+ if(name==="project_leads_clients_v1")return {...base,contract:"project-leads-clients-v1",items:[...clients.values()].filter(row=>row.name.toLowerCase().includes((args.p_query??"").toLowerCase())).map(row=>({...row})),nextCursor:null};
+ if(name==="project_leads_client_duplicates_v1")return {...base,contract:"project-leads-client-duplicates-v1",duplicates:[...clients.values()].filter(row=>row.name.toLowerCase()===args.p_name.toLowerCase())};
+ if(name==="project_leads_write_client_v1"){
+  if(!base.actor.commercial)throw Error("Denied");
+  const operation=args.p_operation,clientId=args.p_client_id??newId(),before=clients.get(clientId);
+  if(operation!=="create"&&before?.version!==args.p_expected_version)throw Error("Stale version");
+  const version=(before?.version??0)+1;
+  if(operation==="archive")clients.delete(clientId);else clients.set(clientId,{...before,...args.p_fields,id:clientId,version});
+  return {...base,contract:"project-leads-client-mutation-v1",clientId,version,operation,archived:operation==="archive"};
+ }
+ if(name==="project_leads_write_client_child_v1"){
+  if(!base.actor.commercial)throw Error("Denied");
+  const {p_client_id:clientId,p_kind:kind,p_operation:operation}=args,items=related(clientId,kind==="contact"?"contacts":"sites");
+  const childId=args.p_child_id??newId(),index=items.findIndex(row=>row.id===childId),before=items[index];
+  if(operation!=="create"&&before?.version!==args.p_expected_version)throw Error("Stale version");
+  const version=(before?.version??0)+1;
+  if(operation==="archive")items.splice(index,1);else if(operation==="create")items.push({...args.p_fields,id:childId,version});else items[index]={...before,...args.p_fields,version};
+  return {...base,contract:"project-leads-client-child-mutation-v1",clientId,kind,operation,id:childId,version,archived:operation==="archive"};
+ }
+ if(name==="project_leads_merge_clients_v1"){
+  if(!base.actor.commercial)throw Error("Denied");
+  const source=clients.get(args.p_source_client_id),target=clients.get(args.p_target_client_id);
+  if(source?.version!==args.p_source_version||target?.version!==args.p_target_version)throw Error("Stale version");
+  clients.delete(source.id);clients.set(target.id,{...target,version:target.version+1});
+  return {...base,contract:"project-leads-client-merge-v1",targetClientId:target.id,archivedSourceClientId:source.id,moved:{}};
+ }
+ if(["project_leads_registry_v1","project_leads_registry_filtered_v1"].includes(name)){
+  const updatedAt="2026-12-01T00:00:00Z";
+  const item={id:args.p_cursor_id?second:id,name:args.p_cursor_id?"Second Lead":"First Lead",leadNo:"PL-001",client:{name:"Fixture Client"},stage:{key:"open",label:"Open"},priority:"High",dueDate:new Date().toISOString().slice(0,10),timelineStart:"2026-12-01",timelineEnd:"2026-12-31",updatedAt};
+  return {...base,contract:"project-leads-registry-v1",items:[item],nextCursor:args.p_cursor_id?null:{id,updatedAt}};
+ }
+ throw Error("Unexpected RPC "+name);
+}};
+const container=document.querySelector("#pl-root");
+const sync=createProjectLeadsHostSync({enabled:true});
+const input={container,auth,api,workspaceId};
+window.plFixture={
+ calls,async open(role="admin"){await sync();actorRole=role;return sync(input);},
+ same:()=>sync(input),switchWorkspace:()=>sync({...input,workspaceId:second}),
+ holdNext(){hold=true;},pending:()=>typeof release==="function",
+ release(){release?.();},bumpRevision(){row={...row,revision:row.revision+1};},
+ membership:()=>({...row}),signOut(){auth.isSignedIn=false;return sync(input);}
+};
+window.plFixtureReady=true;
