@@ -205,6 +205,7 @@ try{
  assert.ok(replayedRequest,'An ambiguous commit must reuse its exact request ID');
  assert.equal((await s.listThreads({query:'Native browser issue'})).items.length,1);
  console.log('INTRACOM_NATIVE_AMBIGUOUS_COMMIT_RECOVERY_PASS');
+ assert.equal(await p.locator('.ic-formatted strong').textContent(),'Native');
  const newThreadNavigation=p.locator('.ic-portal__nav-item').filter({hasText:'New Thread'});
  assert.equal(await newThreadNavigation.count(),1,'The navigation must expose one New Thread destination');
  await newThreadNavigation.click();
@@ -217,7 +218,7 @@ try{
  assert.ok(recoveredRequest,'A committed command must recover by signed receipt after full page reload');
  assert.equal((await s.listThreads({query:'Native browser reload recovery'})).items.length,1);
  console.log('INTRACOM_NATIVE_DURABLE_RECEIPT_RECOVERY_PASS');
- assert.equal(await p.locator('.ic-formatted strong').textContent(),'Native');
+ assert.equal(await p.locator('.ic-formatted strong').textContent(),'Reload');
  await q.goto(origin+'/?actor=eng');await q.locator('.ic-portal__sidebar-footer').getByText('Fixture Engineering',{exact:true}).waitFor();
  await q.getByRole('button',{name:/IC-.*Native browser issue/}).click();
  const duplicateIds=await q.locator('#host [id]').evaluateAll(elements=>{const seen=new Set(),duplicates=new Set();for(const element of elements){if(seen.has(element.id))duplicates.add(element.id);seen.add(element.id);}return [...duplicates];});assert.deepEqual(duplicateIds,[],'Native thread detail must not render duplicate form IDs');
