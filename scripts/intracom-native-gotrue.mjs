@@ -38,9 +38,9 @@ function repository(actor){
  }}});
 }
 await ready(authBase,'/health');await ready(restBase,'/');
-const sales=await login('Sales','SALES','WASS'),eng=await login('Engineering','ENG','PSTI'),finance=await login('Finance','FINANCE','WAO');
-assert.notEqual(sales.id,eng.id);assert.notEqual(sales.id,finance.id);assert.notEqual(eng.id,finance.id);
-assert.notEqual(sales.token,eng.token);assert.notEqual(sales.token,finance.token);assert.notEqual(eng.token,finance.token);
+const sales=await login('Sales','SALES','WASS'),eng=await login('Engineering','ENG','PSTI'),finance=await login('Finance','FINANCE','WAO'),readOnly=await login('Read Only','OJT_PENDING','WASS');
+assert.notEqual(sales.id,eng.id);assert.notEqual(sales.id,finance.id);assert.notEqual(eng.id,finance.id);assert.notEqual(sales.id,readOnly.id);
+assert.notEqual(sales.token,eng.token);assert.notEqual(sales.token,finance.token);assert.notEqual(eng.token,finance.token);assert.notEqual(sales.token,readOnly.token);
 sql("insert into public.workspaces values ('"+w+"'); insert into dda.department(workspace_id,id,name) values ('"+w+"','SALES','Sales and Marketing'),('"+w+"','ENG','Engineering'),('"+w+"','FINANCE','Finance'),('"+w+"','IT','Information Technology'),('"+w+"','LOGISTICS','Logistics'),('"+w+"','OPERATIONS','Operations'),('"+w+"','PROCUREMENT','Procurement'),('"+w+"','HR','HR and Administration'),('"+w+"','OJT_PENDING','OJT placement pending')");
 for(const a of [sales,eng,finance]){
  sql("insert into public.profiles values ('"+a.id+"','Fixture "+a.label+"','active'); insert into public.workspace_members values ('"+w+"','"+a.id+"',true); insert into dda.person values ('"+w+"','"+a.id+"','Fixture "+a.label+"','"+a.department+"','"+a.company+"'); insert into intracom.department_grant values ('"+w+"','"+a.id+"','"+a.department+"',true,"+(a===eng)+")");
@@ -50,8 +50,8 @@ const departmentIds=['ENG','FINANCE','IT','LOGISTICS','OPERATIONS','PROCUREMENT'
 const companyIds=['WASS','PSTI','WAO'];
 const directoryEmployeeRows=[];
 for(let index=1;index<=40;index+=1){
- const id='00000000-0000-4000-8000-'+String(1000+index).padStart(12,'0');
- const displayName='Fixture Directory Employee '+String(index).padStart(2,'0');
+ const id=index===40?readOnly.id:'00000000-0000-4000-8000-'+String(1000+index).padStart(12,'0');
+ const displayName=index===40?'Fixture Read Only':'Fixture Directory Employee '+String(index).padStart(2,'0');
  const departmentId=index===39?'HR':index===40?'OJT_PENDING':departmentIds[(index-1)%departmentIds.length];
  const company=companyIds[(index-1)%companyIds.length];
  directoryEmployeeRows.push({id,displayName,departmentId,company});
@@ -60,8 +60,15 @@ const profileValues=directoryEmployeeRows.map(x=>"('"+x.id+"','"+x.displayName+"
 const membershipValues=directoryEmployeeRows.map(x=>"('"+w+"','"+x.id+"',true)").join(',');
 const personValues=directoryEmployeeRows.map(x=>"('"+w+"','"+x.id+"','"+x.displayName+"','"+x.departmentId+"','"+x.company+"')").join(',');
 sql("insert into public.profiles(id,display_name,status) values "+profileValues+"; insert into public.workspace_members(workspace_id,user_id,active) values "+membershipValues+"; insert into dda.person(workspace_id,id,name,department_id,company) values "+personValues);
-const s=repository(sales),e=repository(eng),financeRepository=repository(finance);
+const s=repository(sales),e=repository(eng),financeRepository=repository(finance),readOnlyRepository=repository(readOnly);
 const directory=await s.loadDirectory();assert.equal(directory.actor.id,sales.id);
+const readOnlyDirectory=await readOnlyRepository.loadDirectory();
+assert.equal(readOnlyDirectory.actor.departmentId,'OJT_PENDING');
+assert.equal(readOnlyDirectory.departments.some(x=>x.canPost),false);
+assert.equal(readOnlyDirectory.canReport,false);
+const noPostingCreate={requestId:randomUUID(),action:'create',record:{departmentId:'SALES',type:'Topic',title:'Read-only create must fail',body:'No department posting membership.'}};
+await assert.rejects(readOnlyRepository.submit(noPostingCreate),error=>error.code==='42501');
+console.log('INTRACOM_01A1_NO_POSTING_BACKEND_DENIAL_PASS');
 const expectedDepartments=['ENG','FINANCE','IT','LOGISTICS','OPERATIONS','PROCUREMENT','SALES'];
 assert.deepEqual(directory.departments.map(x=>x.id).sort(),expectedDepartments);
 assert.equal(directory.people.length,43,'The disposable directory must contain 43 active employee identities.');
@@ -70,13 +77,15 @@ assert.equal(directory.people.filter(x=>x.departmentId!==null).length,41,'All no
 assert.equal(directory.people.filter(x=>x.departmentId===null).length,2,'HR and OJT-pending employee department fields must remain unavailable in this fixture.');
 assert.deepEqual([...new Set(directory.people.map(x=>x.company))].sort(),['PSTI','WAO','WASS']);
 const hrEmployee=directory.people.find(x=>x.name==='Fixture Directory Employee 39');
-const ojtEmployee=directory.people.find(x=>x.name==='Fixture Directory Employee 40');
+const ojtEmployee=directory.people.find(x=>x.name==='Fixture Read Only');
 assert.ok(hrEmployee&&ojtEmployee,'The HR and OJT directory fixtures must exist.');
 assert.equal(hrEmployee.departmentId,null);assert.equal(hrEmployee.hrReadable,false);
 assert.equal(ojtEmployee.departmentId,null);assert.equal(ojtEmployee.hrReadable,false);
 assert.equal(directory.departments.find(x=>x.id==='SALES').canPost,true);
 assert.equal(directory.departments.find(x=>x.id==='ENG').canPost,false);
 assert.equal(directory.departments.find(x=>x.id==='FINANCE').canPost,false);
+assert.equal(directory.canReport,false);
+assert.equal(directory.departments.some(x=>x.canModerate),false);
 const engineeringDirectory=await e.loadDirectory(),financeDirectory=await financeRepository.loadDirectory();
 assert.equal(engineeringDirectory.people.length,43);assert.equal(financeDirectory.people.length,43);
 assert.equal(engineeringDirectory.departments.find(x=>x.id==='ENG').canPost,true);
@@ -89,6 +98,11 @@ await assert.rejects(s.submit({...command,record:{...command.record,title:'Confl
 assert.equal((await s.listThreads({query:'Two-session issue'})).items.length,1);
 assert.equal((await s.listThreads({query:'Conflicting request envelope'})).items.length,0);
 const id=created.threadId;
+const ordinaryDetail=await s.loadThread(id);
+assert.equal(ordinaryDetail.canReassign,false);
+for(const action of ['close','transfer','pin','hide-reply'])assert.equal(ordinaryDetail.actions.includes(action),false,'Ordinary posting account must not receive '+action+' action.');
+const wrongDepartmentCreate={requestId:randomUUID(),action:'create',record:{departmentId:'ENG',type:'Issue',title:'Wrong department create',body:'This must be rejected.'}};
+await assert.rejects(s.submit(wrongDepartmentCreate),error=>error.code==='42501');
 assert.equal((await e.loadThread(id)).thread.title,'Two-session issue');
 const edit={requestId:randomUUID(),threadId:id,expectedVersion:1,action:'edit',record:{body:'**Edited** persistent fixture'}};
 assert.equal((await s.submit(edit)).version,2);assert.equal((await s.submit(edit)).replayed,true);
@@ -102,6 +116,8 @@ await assert.rejects(s.submit(staleEdit),error=>error.code==='PT409');
 detail=await s.loadThread(id);
 assert.equal(detail.thread.version,3);assert.equal(detail.thread.body,'**Edited** persistent fixture');assert.equal(detail.revisionCount,1);
 const replyId=(await e.loadThread(id)).replies[0].id;
+const ordinaryHide={requestId:randomUUID(),threadId:id,expectedVersion:3,action:'hide-reply',record:{replyId,reason:'Ordinary posting must not moderate'}};
+await assert.rejects(s.submit(ordinaryHide),error=>error.code==='42501');
 const hide={requestId:randomUUID(),threadId:id,expectedVersion:3,action:'hide-reply',record:{replyId,reason:'Disposable moderation acceptance'}};
 assert.equal((await e.submit(hide)).version,4);
 detail=await s.loadThread(id);assert.equal(detail.replies[0].hidden,true);
@@ -142,11 +158,12 @@ const expectedActions=['create','edit','reply','hide-reply','reply','transfer',c
 assert.deepEqual(detail.events.map(event=>event.kind),expectedActions);
 assert.equal((await e.loadToolbox()).counts.Open,1);
 const report=await e.loadParticipation({start:'2020-01-01',end:'2100-01-01'});assert.equal(report.contributors,2);
+console.log('INTRACOM_01A1_ORDINARY_POSTING_NO_MODERATION_PASS');
 console.log('INTRACOM_M6_ALL_11_LIFECYCLE_ACTIONS_PASS');
 console.log('INTRACOM_M10_IDEMPOTENCY_AND_CROSS_SESSION_CONCURRENCY_PASS');
 // Exercise the actual operational renderer with real signed RPC responses, in
 // separate browser contexts. Tokens remain server-side in this test-only proxy.
-const actors={sales,eng};let interruptedRequest=null,replayedRequest=false,browserThreadId=null;
+const actors={sales,eng,readonly:readOnly};let interruptedRequest=null,replayedRequest=false,browserThreadId=null;
 // Use Vite's module pipeline so browser imports of React and ReactDOM resolve
 // exactly as they do in the application instead of serving raw ES modules.
 const viteServer=await createViteServer({server:{middlewareMode:true},appType:'custom',logLevel:'error'});
@@ -159,7 +176,7 @@ const originServer=createServer(async(req,res)=>{
      const html='<!doctype html><html lang="en" data-aps-monday-theme="light"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><main id="host"></main><script type="module">import {createIntracomHostSync} from "/frontend/intracom-host.js"; const auth={isSignedIn:true,userId:'+JSON.stringify(actor.id)+'};const api={async rpc(name,args){const response=await fetch("/fixture-rpc/'+label+'/"+name,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(args)});const data=await response.json();if(!response.ok){const error=new Error(data.message);error.code=data.code;error.status=response.status;throw error;}return data;}};const sync=createIntracomHostSync({native:true});await sync({container:document.querySelector("#host"),auth,api,userId:auth.userId,workspaceId:'+JSON.stringify(w)+'});</script></body></html>';
      res.writeHead(200,{'Content-Type':'text/html'});res.end(html);return;
    }
-   const match=url.pathname.match(/^\/fixture-rpc\/(sales|eng)\/(intracom_(?:directory|list|detail|submit|toolbox|participation)_v1)$/);
+   const match=url.pathname.match(/^\/fixture-rpc\/(sales|eng|readonly)\/(intracom_(?:directory|list|detail|submit|toolbox|participation)_v1)$/);
    if(match&&req.method==='POST'){
      let body='';for await(const chunk of req)body+=chunk;
      const args=JSON.parse(body),result=await call(restBase,'/rpc/'+match[2],{method:'POST',body:args,token:actors[match[1]].token});
@@ -176,8 +193,8 @@ let browser;
 try{
  await new Promise(r=>originServer.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+originServer.address().port;
  browser=await chromium.launch({headless:true,...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{}),args:['--no-sandbox','--disable-dev-shm-usage']});
- const p=await browser.newPage({viewport:{width:1440,height:900}}),q=await browser.newPage({viewport:{width:1440,height:900}}),tabletPortrait=await browser.newPage({viewport:{width:834,height:1112}}),tabletLandscape=await browser.newPage({viewport:{width:1024,height:768}});const errors=[],failedResponses=[],failedRequests=[];let expectedInterruptedResponses=0;
- for(const page of [p,q,tabletPortrait,tabletLandscape]){
+ const p=await browser.newPage({viewport:{width:1440,height:900}}),q=await browser.newPage({viewport:{width:1440,height:900}}),tabletPortrait=await browser.newPage({viewport:{width:834,height:1112}}),tabletLandscape=await browser.newPage({viewport:{width:1024,height:768}}),readOnlyPage=await browser.newPage({viewport:{width:1440,height:900}});const errors=[],failedResponses=[],failedRequests=[];let expectedInterruptedResponses=0;
+ for(const page of [p,q,tabletPortrait,tabletLandscape,readOnlyPage]){
   page.on('pageerror',err=>errors.push(err.message));
   page.on('console',msg=>{if(msg.type()==='error'&&!msg.text().startsWith('Failed to load resource:'))errors.push(msg.text());});
   page.on('response',response=>{
@@ -551,6 +568,19 @@ try{
  await q.getByRole('button',{name:'Apply filters',exact:true}).click();
  await q.getByText(/0 distinct contributors/).waitFor();
  console.log('INTRACOM_M8_REPORTS_BROWSER_PASS');
+
+ await readOnlyPage.goto(origin+'/?actor=readonly');
+ await readOnlyPage.locator('.ic-portal__sidebar-footer').getByText('Fixture Read Only',{exact:true}).waitFor();
+ await readOnlyPage.getByRole('heading',{name:'Discussion Feed',exact:true}).waitFor();
+ assert.equal(await readOnlyPage.getByRole('button',{name:'New Thread',exact:true}).count(),0,'A member without a posting workspace must not see the New Thread navigation item.');
+ assert.equal(await readOnlyPage.getByRole('button',{name:'New thread',exact:true}).count(),0,'A member without a posting workspace must not see feed-header or topbar create actions.');
+ await readOnlyPage.getByRole('button',{name:/IC-.*Native browser issue/}).click();
+ await readOnlyPage.getByRole('heading',{name:'Native browser issue',exact:true}).waitFor();
+ await readOnlyPage.getByLabel('Reply',{exact:true}).fill('Read-only member can reply to a group-visible discussion');
+ await readOnlyPage.getByRole('button',{name:'Post reply',exact:true}).click();
+ await readOnlyPage.getByText('Read-only member can reply to a group-visible discussion',{exact:true}).first().waitFor();
+ console.log('INTRACOM_01A1_NO_POSTING_UI_AND_GROUP_REPLY_PASS');
+ await readOnlyPage.close();
 
  const viewportMatrix=[
   {name:'desktop',page:p,width:1440,height:900},

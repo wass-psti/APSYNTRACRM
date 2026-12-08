@@ -16,6 +16,12 @@ const workflow = read("../../.github/workflows/cp-ic-crm-03a-persistence.yml");
 const activation = read(
   "../../docs/CP-CRM-RELEASE-COORDINATION-01B-INTRACOM-ACTIVATION.md",
 );
+const rosterMigration = read(
+  "../../supabase/applied-only/20261208135043_cp_intracom_native_01a1_ordinary_posting_roster.sql",
+);
+const migrationManifest = JSON.parse(
+  read("../../supabase/migration-source-manifest.json"),
+);
 
 test("native portal is rendered by the shared React host and existing repository", () => {
   assert.match(app, /NativePortal/);
@@ -36,7 +42,16 @@ test("native portal is rendered by the shared React host and existing repository
     host,
     /import\("\.\/apps\/Intracom\/native-portal\.js"\)/,
   );
-  assert.match(host, /INTRACOM_NATIVE_ENABLED = false/);
+  assert.match(host, /INTRACOM_NATIVE_ENABLED = true/);
+  assert.match(
+    nativePortal,
+    /item\.id !== "new" \|\| postingDepartments\.length > 0/,
+  );
+  assert.match(nativePortal, /postingDepartments\.length > 0\s*\?\s*h\(/);
+  assert.match(
+    nativePortal,
+    /actions:\s*postingDepartments\.length > 0\s*\?\s*h\(/,
+  );
 });
 
 test("all existing native lifecycle commands have matching React entry points", () => {
@@ -69,8 +84,8 @@ test("all existing native lifecycle commands have matching React entry points", 
   assert.doesNotMatch(nativePortal, /submitIcon: "filter"/);
 });
 
-test("production native activation remains separate from the frontend integration", () => {
-  assert.match(host, /INTRACOM_NATIVE_ENABLED = false/);
+test("production native activation uses the approved shared React host and signed repository", () => {
+  assert.match(host, /INTRACOM_NATIVE_ENABLED = true/);
   assert.match(host, /load = \(\) => Promise\.resolve\(null\)/);
   assert.match(builder, /intracom_submit_v1/);
   assert.ok(
@@ -105,6 +120,7 @@ test("production native activation remains separate from the frontend integratio
     );
   }
   assert.match(activation, /CP-INTRACOM-UI-05A/);
+  assert.match(activation, /CP-INTRACOM-NATIVE-01A\.1/);
 });
 
 test("the four approved SQL candidates remain byte-for-byte unchanged", () => {
@@ -147,4 +163,49 @@ test("the four approved SQL candidates remain byte-for-byte unchanged", () => {
       candidate.path + " fingerprint",
     );
   }
+});
+
+test("01A.1 archives exactly 35 ordinary posting grants without moderator or reporting grants", () => {
+  const rows = [
+    ...rosterMigration.matchAll(
+      /^\s*\('([0-9a-f-]{36})'::uuid,'(ENG|FIN|GA|IT|ML|SALES)'::text\),?$/gm,
+    ),
+  ];
+  const approvedRoster = new Map(
+    rows.map(([, userId, departmentId]) => [userId, departmentId]),
+  );
+  assert.equal(approvedRoster.size, 35);
+  const counts = [...approvedRoster.values()].reduce((result, departmentId) => {
+    result[departmentId] = (result[departmentId] || 0) + 1;
+    return result;
+  }, {});
+  assert.deepEqual(counts, { ENG: 21, FIN: 3, GA: 1, IT: 3, ML: 5, SALES: 2 });
+  assert.match(
+    rosterMigration,
+    /can_post,can_moderate\)\s*select v_workspace, approved\.user_id, approved\.department_id, true, false/i,
+  );
+  assert.doesNotMatch(
+    rosterMigration,
+    /insert\s+into\s+intracom\.group_grant/i,
+  );
+  assert.match(
+    rosterMigration,
+    /where workspace_id=v_workspace and \(not can_post or can_moderate\)/i,
+  );
+  const archived = migrationManifest.applied_only.find(
+    (entry) => entry.version === "20261208135043",
+  );
+  assert.ok(
+    archived,
+    "The production-specific roster migration must be archived as applied-only.",
+  );
+  assert.equal(
+    archived.file,
+    "20261208135043_cp_intracom_native_01a1_ordinary_posting_roster.sql",
+  );
+  assert.equal(Buffer.byteLength(rosterMigration), archived.bytes);
+  assert.equal(
+    createHash("sha256").update(rosterMigration).digest("hex"),
+    archived.sha256,
+  );
 });

@@ -1,6 +1,6 @@
 import { createElement as h } from "react";
 import { createRoot } from "react-dom/client";
-import { mountIntracomReactHost } from "../../apps/Intracom/ui/generated/intracom-react-host.js?v=cp-intracom-ui-05a-20261208";
+import { mountIntracomReactHost } from "../../apps/Intracom/ui/generated/intracom-react-host.js?v=cp-intracom-native-01a1-20261208";
 import { WORK_MANAGEMENT_WORKSPACE_ID } from "../../workspace-identity.js";
 import {
   Badge,

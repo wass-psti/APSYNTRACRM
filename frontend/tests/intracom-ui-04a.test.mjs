@@ -111,8 +111,8 @@ test("thread timeline and composer have responsive tablet and mobile styling", (
   assert.match(portalStyles, /@media \(max-width: 640px\)/);
 });
 
-test("native persistence stays disabled and its existing detail/command RPC contract is unchanged", () => {
-  assert.match(host, /export const INTRACOM_NATIVE_ENABLED = false/);
+test("native persistence is enabled without changing the existing detail/command RPC contract", () => {
+  assert.match(host, /export const INTRACOM_NATIVE_ENABLED = true/);
   assert.match(nativeRepository, /intracom_detail_v1/);
   assert.match(nativeRepository, /intracom_submit_v1/);
   assert.match(nativeRepository, /intracom-directory-v1/);

@@ -1,10 +1,10 @@
-// Native activation remains deliberately disabled until its separate release gate.
+// Native React mode is enabled after the approved ordinary-posting roster was applied.
 import { WORK_MANAGEMENT_WORKSPACE_ID } from "./workspace-identity.js";
 
-export const INTRACOM_NATIVE_ENABLED = false;
+export const INTRACOM_NATIVE_ENABLED = true;
 
-const REACT_STYLESHEET_VERSION = "cp-intracom-ui-05a-20261208";
-const REACT_BUNDLE_VERSION = "cp-intracom-ui-05a-20261208";
+const REACT_STYLESHEET_VERSION = "cp-intracom-native-01a1-20261208";
+const REACT_BUNDLE_VERSION = "cp-intracom-native-01a1-20261208";
 
 async function loadReactStylesheet(container) {
   const doc = container.ownerDocument;

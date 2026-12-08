@@ -13,7 +13,7 @@ import {workspaceApplicationsForNavigation,workspaceApplicationRouteAccess} from
 import {WORK_MANAGEMENT_WORKSPACE_ID} from '/frontend/workspace-identity.js';
 import {sidebarActiveRoute} from '/frontend/sidebar-active-route.js';
 const auth={isSignedIn:true,userId:'synthetic-session'};
-const sync=createIntracomHostSync();
+const sync=createIntracomHostSync({native:false});
 const container=document.querySelector('#intracom-native-host');
 const apps=workspaceApplicationsForNavigation(WORK_MANAGEMENT_WORKSPACE_ID,[]);
 for(const app of apps.filter(a=>a.id==='intracom')){

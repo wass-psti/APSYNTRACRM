@@ -3,7 +3,7 @@
 **Status:** M1–M12 verified — mainline workflow 48064266099; production Worker delivery and hosted acceptance passed  
 **Repository:** `wass-psti/APSYNTRACRM` (public)  
 **Implementation baseline:** `10223cfecc3790b6ec1b66770f58718cea5cddce`  
-**Production native activation:** Disabled — `INTRACOM_NATIVE_ENABLED=false`
+**Production native activation:** Enabled by CP-INTRACOM-NATIVE-01A.1 — `INTRACOM_NATIVE_ENABLED=true` (hosted release verification tracked by the mainline pipeline)
 
 ## Objective
 
@@ -123,3 +123,15 @@ All four ordered SQL candidates remain outside `supabase/migrations` as source c
 - Do not register/apply SQL, seed memberships, change CRM roles/grants, change authentication, introduce new migrations or alter production discussion/HR data as part of this M12 release-certification candidate.
 - Use the existing Cloudflare Worker release pipeline only for approved release changes; verify hosted asset fingerprints before declaring deployment acceptance.
 - Do not introduce gradient descent, backpropagation, training, retraining, fine-tuning or model-parameter optimization mechanisms.
+
+## CP-INTRACOM-NATIVE-01A.1 — Controlled ordinary posting activation
+
+The M12 frontend baseline above intentionally retained the disabled native flag. This addendum supersedes that release-state statement after the approved roster prerequisite was applied.
+
+- Exactly 35 active Work Management identities receive ordinary posting in their own department: ENG 21, FIN 3, GA 1, IT 3, ML 5, SALES 2.
+- The four HR identities, three OJT_PENDING identities, and one unassigned identity receive no department posting membership.
+- Every production grant is `can_post=true`, `can_moderate=false`; no group grants or Management reporting grants exist.
+- The IT assignments are ordinary IT workspace posting only; they do not grant HR visibility.
+- The existing six signed RPC contracts and React repository adapter are unchanged.
+- The native React host flag is enabled and all INTRACOM assets use cache key `cp-intracom-native-01a1-20261208`.
+- No production thread/reply test records, CRM role changes, TimeTracker/DDA source edits, or training-related code/dependencies were introduced.
