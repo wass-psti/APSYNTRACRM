@@ -931,11 +931,22 @@ try {
             .getByRole("link", { name: "Download original", exact: true })
             .getAttribute("href");
           assert.notEqual(derivedUrl, originalUrl);
-          const bytes = await page.evaluate(async (url) => {
-            const response = await fetch(url);
-            return Array.from(new Uint8Array(await response.arrayBuffer()));
+          // Verify the derived object through a browser download. A direct
+          // fetch(blob:) is intentionally excluded by the existing CSP.
+          const derivedDownloadPromise = page.waitForEvent("download");
+          await page.evaluate((url) => {
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "synthetic-derived.pdf";
+            document.body.append(link);
+            link.click();
+            link.remove();
           }, derivedUrl);
-          assert.deepEqual(Buffer.from(bytes), item.derived);
+          const derivedDownload = await derivedDownloadPromise;
+          assert.deepEqual(
+            readFileSync(await derivedDownload.path()),
+            item.derived,
+          );
           console.log("CP_CHATROOM_LEGACY_CLIENT_PASS", item.name, width, theme);
         } else
           console.log("CP_CHATROOM_01F2_PDF_PASS", item.name, width, theme);
