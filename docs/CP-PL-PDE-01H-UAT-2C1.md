@@ -1,0 +1,13 @@
+# CP-PL-PDE-01H-UAT.2C.1 — inactive native intake candidate
+
+Source revision: 0bddf9e00b3038f471d5ad5f09d8a466973957fb. Port original leads.service.ts create, matching.ts normalization/similarity and explicit overview fields into the existing private schema and signed wrapper pattern.
+
+- L2 candidate: atomic lead, configured fields, validated client/contact/site, annual numbering (numeric suffix ordering), initial stage history, default checklist, in-app notification preferences, attributed audit.
+- L3 candidate: same-client normalized Levenshtein threshold 0.9, five matches, exclusion, advisory duplicate check rather than forced uniqueness of lead name.
+- L4 partial: initial multiple assignees and history; replacement/bulk assignment still pending.
+- L5 pending: original costing technical review, sent priced quotation, PO/accepted quotation, handover lock, Stuck/Lost prerequisites must be ported before stage mutation.
+- L6 partial: explicit noncommercial overview projection, no generic table JSON; edit, complete detail sections and history retrieval still pending.
+- L7 pending: production UI not wired to unavailable RPCs.
+- L8 pending: disposable fixture and exact cumulative replay added; concurrency stress, full source parity and genuine hosted acceptance still required.
+
+No active migration or production grants/data changed. Candidate is not production activation. Existing 15 RPCs remain untouched. Three candidate public invoker wrappers use the existing signed context and private definer pattern; no additional authorization hierarchy. Original test source used only disposable fixtures; no live test records. No model training.
