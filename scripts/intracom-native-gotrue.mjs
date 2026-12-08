@@ -317,6 +317,113 @@ try{
  assert.equal(await p.getByRole('button',{name:'New thread in this department',exact:true}).count(),0);
  console.log('INTRACOM_M7_DEPARTMENT_WORKSPACES_BROWSER_PASS');
 
+ // M8: verify live workload counts, owner scopes and published activity reports.
+ const formatManilaDate=value=>{
+  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(value);
+  const fields=Object.fromEntries(parts.map(part=>[part.type,part.value]));
+  return fields.year+'-'+fields.month+'-'+fields.day;
+ };
+ const reportEnd=formatManilaDate(new Date());
+ const reportStart=formatManilaDate(new Date(Date.now()-30*86400000));
+ const overdueDate=formatManilaDate(new Date(Date.now()-86400000));
+ const toolboxFixture=await s.submit({requestId:randomUUID(),action:'create',record:{departmentId:'SALES',type:'Issue',title:'Sales overdue toolbox fixture',body:'High priority overdue workload fixture',priority:'High',targetDate:overdueDate}});
+ assert.equal(toolboxFixture.version,1);
+
+ const allToolbox=await e.loadToolbox();
+ assert.equal(allToolbox.counts.Open,6);assert.equal(allToolbox.counts['In Progress'],0);
+ assert.equal(allToolbox.counts['Waiting for Input'],0);assert.equal(allToolbox.counts.Closed,1);
+ assert.equal(allToolbox.highPriority,3);assert.equal(allToolbox.dueOrOverdue,1);assert.equal(allToolbox.unassigned,3);
+ const salesToolbox=await s.loadToolbox({departmentId:'SALES'});
+ assert.equal(salesToolbox.counts.Open,3);assert.equal(salesToolbox.counts.Closed,0);
+ assert.equal(salesToolbox.highPriority,1);assert.equal(salesToolbox.dueOrOverdue,1);assert.equal(salesToolbox.unassigned,3);
+ const engineeringToolbox=await e.loadToolbox({departmentId:'ENG',ownerId:eng.id});
+ assert.equal(engineeringToolbox.counts.Open,3);assert.equal(engineeringToolbox.highPriority,2);
+ assert.equal(engineeringToolbox.dueOrOverdue,0);assert.equal(engineeringToolbox.unassigned,0);
+ const financeToolbox=await financeRepository.loadToolbox({departmentId:'FINANCE',ownerId:finance.id});
+ assert.equal(financeToolbox.counts.Closed,1);assert.equal(financeToolbox.counts.Open,0);
+ assert.equal(financeToolbox.highPriority,0);assert.equal(financeToolbox.dueOrOverdue,0);assert.equal(financeToolbox.unassigned,0);
+
+ const allParticipation=await e.loadParticipation({start:reportStart,end:reportEnd});
+ assert.equal(allParticipation.contributors,3);
+ const salesWassReport=await e.loadParticipation({start:reportStart,end:reportEnd,departmentId:'SALES',company:'WASS'});
+ assert.equal(salesWassReport.contributors,1);assert.equal(salesWassReport.people[0].name,'Fixture Sales');
+ assert.equal(salesWassReport.people[0].threads,5);
+ const salesPstiReport=await e.loadParticipation({start:reportStart,end:reportEnd,departmentId:'SALES',company:'PSTI'});
+ assert.equal(salesPstiReport.contributors,1);assert.equal(salesPstiReport.people[0].name,'Fixture Engineering');
+ assert.equal(salesPstiReport.people[0].replies,2,'Visible replies retain their publication department and hidden replies stay excluded.');
+ const engineeringReport=await e.loadParticipation({start:reportStart,end:reportEnd,departmentId:'ENG',company:'PSTI'});
+ assert.equal(engineeringReport.contributors,1);assert.equal(engineeringReport.people[0].threads,1);
+ const financeReport=await e.loadParticipation({start:reportStart,end:reportEnd,departmentId:'FINANCE',company:'WAO'});
+ assert.equal(financeReport.contributors,1);assert.equal(financeReport.people[0].name,'Fixture Finance');
+ assert.equal(financeReport.people[0].threads,1);
+ await assert.rejects(e.loadParticipation({start:reportEnd,end:reportStart}),/valid reporting date range/i);
+ await assert.rejects(e.loadParticipation({start:reportStart,end:reportEnd,office:'Cebu'}),error=>error.code==='22023');
+ console.log('INTRACOM_M8_LIVE_TOOLBOX_AND_REPORT_FILTERS_PASS');
+
+ await q.getByRole('button',{name:'Daily Toolbox',exact:true}).click();
+ await q.getByRole('heading',{name:'Daily Toolbox'}).waitFor();
+ await q.getByText(/Scheduled snapshots are not available/).waitFor();
+ await q.getByLabel('Workspace',{exact:true}).selectOption('SALES');
+ await q.getByLabel('Owner',{exact:true}).selectOption('');
+ await q.getByRole('button',{name:'Apply scope',exact:true}).click();
+ await q.getByRole('button',{name:'Open · 3',exact:true}).waitFor();
+ await q.getByRole('button',{name:'Closed · 0',exact:true}).waitFor();
+ const highPriorityCard=q.locator('.ic-ui-card').filter({hasText:'High priority'});
+ const dueCard=q.locator('.ic-ui-card').filter({hasText:'Due / overdue'});
+ const unassignedCard=q.locator('.ic-ui-card').filter({hasText:'Unassigned'});
+ assert.equal(await highPriorityCard.locator('.ic-metric-card__value').textContent(),'1');
+ assert.equal(await dueCard.locator('.ic-metric-card__value').textContent(),'1');
+ assert.equal(await unassignedCard.locator('.ic-metric-card__value').textContent(),'3');
+ await q.getByRole('button',{name:'Open · 3',exact:true}).click();
+ await q.getByText('Sales workspace thread',{exact:true}).waitFor();
+ await q.getByText('Sales workspace posted from department',{exact:true}).waitFor();
+ await q.getByText('Sales overdue toolbox fixture',{exact:true}).waitFor();
+
+ await q.getByLabel('Workspace',{exact:true}).selectOption('FINANCE');
+ await q.getByLabel('Owner',{exact:true}).selectOption(finance.id);
+ await q.getByRole('button',{name:'Apply scope',exact:true}).click();
+ await q.getByRole('button',{name:'Closed · 1',exact:true}).waitFor();
+ await q.getByRole('button',{name:'Closed · 1',exact:true}).click();
+ await q.getByText('Finance workspace thread',{exact:true}).waitFor();
+
+ await q.getByLabel('Workspace',{exact:true}).selectOption('ENG');
+ await q.getByLabel('Owner',{exact:true}).selectOption(eng.id);
+ await q.getByRole('button',{name:'Apply scope',exact:true}).click();
+ await q.getByRole('button',{name:'Open · 3',exact:true}).waitFor();
+ await q.getByRole('button',{name:'Open · 3',exact:true}).click();
+ await q.getByText('Engineering workspace thread',{exact:true}).waitFor();
+ console.log('INTRACOM_M8_TOOLBOX_BROWSER_PASS');
+
+ await q.getByRole('button',{name:'Management Reports',exact:true}).click();
+ await q.getByRole('heading',{name:'Weekly activity'}).waitFor();
+ await q.getByText(/office attribution and Monthly Top 3 finalization are not available/).waitFor();
+ assert.equal(await q.getByLabel('Office').count(),0,'The UI must not imply an unavailable office-attribution source.');
+ await q.getByLabel('Start',{exact:true}).fill(reportStart);
+ await q.getByLabel('End',{exact:true}).fill(reportEnd);
+ await q.getByLabel('Workspace',{exact:true}).selectOption('SALES');
+ await q.getByLabel('Company',{exact:true}).selectOption('WASS');
+ await q.getByRole('button',{name:'Apply filters',exact:true}).click();
+ await q.getByText(/1 distinct contributors/).waitFor();
+ const salesActiveReport=q.locator('.ic-ui-card').filter({hasText:'Most Active Users'});
+ await salesActiveReport.getByText('Fixture Sales',{exact:true}).waitFor();
+ const salesDepartmentReport=q.locator('.ic-ui-card').filter({hasText:'Participation by Department'});
+ await salesDepartmentReport.getByText('Sales and Marketing',{exact:true}).waitFor();
+ assert.equal(await salesDepartmentReport.getByText('Finance',{exact:true}).count(),0);
+
+ await q.getByLabel('Company',{exact:true}).selectOption('PSTI');
+ await q.getByRole('button',{name:'Apply filters',exact:true}).click();
+ await q.getByText(/1 distinct contributors/).waitFor();
+ const salesReplyReport=q.locator('.ic-ui-card').filter({hasText:'Most Replies'});
+ await salesReplyReport.getByText('Fixture Engineering',{exact:true}).waitFor();
+
+ await q.getByLabel('Workspace',{exact:true}).selectOption('FINANCE');
+ await q.getByLabel('Company',{exact:true}).selectOption('WAO');
+ await q.getByRole('button',{name:'Apply filters',exact:true}).click();
+ await q.getByText(/1 distinct contributors/).waitFor();
+ const financeActiveReport=q.locator('.ic-ui-card').filter({hasText:'Most Active Users'});
+ await financeActiveReport.getByText('Fixture Finance',{exact:true}).waitFor();
+ console.log('INTRACOM_M8_REPORTS_BROWSER_PASS');
+
  const colors=[];for(const theme of ['light','dark']){await q.evaluate(t=>document.documentElement.dataset.apsMondayTheme=t,theme);colors.push(await q.locator('.intracom h1').evaluate(el=>getComputedStyle(el).color));assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
  assert.notEqual(colors[0],colors[1]);
  const viewportMatrix=[
