@@ -78,6 +78,7 @@ Required release checks:
 
 - Run the shared `apsyntra-frontend.yml` workflow on the candidate branch, including its disposable PostgreSQL suites, frontend regression tests, production build/package steps and Cloudflare dry-run validation.
 - Retain the passing INTRACOM disposable persistence workflow 48008290886 on the exact M11 candidate.
+- Reconcile the candidate with latest public main `efca28e24af81cc2d205419ac55fb5457b314303` through merge commit `df6ffb3a7c7c700709e5367b32bdb263d06bc2e1`; the three concurrent Project Leads commits are preserved and the branch is no longer behind main.
 - Confirm the candidate diff is limited to responsive acceptance tests, test assertions, workflow branch qualification and project documentation. No application runtime source, SQL migration, production record, CRM role, membership, permission or authentication is changed.
 - Keep `INTRACOM_NATIVE_ENABLED=false`. The native React portal remains unactivated in production.
 - Preserve the existing mainline release pipeline. After merge, the validated current main revision is the release intent; the standard Cloudflare Worker deployment and hosted asset verification must run. The runtime asset tree is expected to remain byte-for-byte identical because this candidate changes only tests, workflow qualification and documentation. Hosted verification must confirm that parity against the exact main revision.
