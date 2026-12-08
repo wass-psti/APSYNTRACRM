@@ -1,5 +1,5 @@
-// Candidate native RPC adapter. Intentionally unmounted until the signed
-// backend contract is approved and installed. No demo or browser-data fallback.
+// Native RPC adapter. The signed backend contract is installed in production.
+// The React host remains in demo mode until the separate activation gate opens.
 import {WORK_MANAGEMENT_WORKSPACE_ID,isWorkspaceId} from '../../workspace-identity.js';
 
 const actions=new Set(['create','edit','reply','hide-reply','update','transfer','request-close','close','request-reopen','reopen','pin']);
