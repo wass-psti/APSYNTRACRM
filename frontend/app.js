@@ -2663,6 +2663,7 @@ function renderTimeTrackerApplication(){
     mapEnabled:auth.isSignedIn&&gpsEligible,mapTheme:state.ttGpsFilters.theme==='dark'?'dark':'map',
     adminEligible:!sharedOjtOverview&&['System Admin','IT Administrator','HR'].includes(role),
     ojtAdminEligible:!sharedOjtOverview&&['System Admin','IT Administrator'].includes(role),
+    ojtPeerReadUnavailable:role==='HR'&&snapshot.ojtPeerReadUnavailable===true,
     adminFullAccess:!sharedOjtOverview&&role==='System Admin',
     adminCanCreate:!sharedOjtOverview&&TT_ATTENDANCE_MANAGER_ROLES.includes(role),
     adminDirectory:state.ttLogAdminEditor?.directory||snapshot.access?.overviewDirectory||[],
