@@ -116,9 +116,9 @@ test("stale attendance editors are read-only until reopened", () => {
   });
   assert.match(html, /This editor is now read-only/);
   assert.match(html, /<fieldset class="tt-admin-editor-fields" disabled="">/);
-  assert.match(html, /<button\\b(?=[^>]*type="submit")(?=[^>]*disabled="")[^>]*>Save changes<\\/button>/);
-  assert.match(html, /<button type="button" class="secondary" data-action="tt-log-admin-cancel">Cancel<\\/button>/);
-  assert.match(html, /aria-label="Close editor">×<\\/button>/);
+  assert.match(html, /<button\b(?=[^>]*type="submit")(?=[^>]*disabled="")[^>]*>Save changes<\/button>/);
+  assert.match(html, /<button type="button" class="secondary" data-action="tt-log-admin-cancel">Cancel<\/button>/);
+  assert.match(html, /aria-label="Close editor">×<\/button>/);
   assert.doesNotMatch(html, /aria-label="Close editor" disabled/);
 
   const timeOnly = render({
@@ -126,5 +126,6 @@ test("stale attendance editors are read-only until reopened", () => {
     adminError: "Attendance records changed while this editor was open."
   });
   assert.match(timeOnly, /<fieldset class="tt-admin-editor-fields" disabled="">/);
-  assert.match(timeOnly, /<button\\b(?=[^>]*type="submit")(?=[^>]*disabled="")[^>]*>Save time correction<\\/button>/);
+  assert.match(timeOnly, /<button\b(?=[^>]*type="submit")(?=[^>]*disabled="")[^>]*>Save time correction<\/button>/);
 });
+
