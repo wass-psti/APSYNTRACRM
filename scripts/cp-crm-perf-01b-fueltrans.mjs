@@ -73,7 +73,7 @@ export async function runFuelTransPerformance({openActor,actor}){
     await pick(destination==='dashboard'?'.ft-dashboard-grid':'.ft-list-page.ft-queue-page').waitFor({timeout:15000});
     await twoFrames(page);
     const badgeResponse=await badgeRead;
-    assert.equal(badgeResponse.status(),200,'Sidebar badge count read must succeed');
+    assert.equal(badgeResponse.ok(),true,'Sidebar badge count read must succeed');
     const readyMs=performance.now()-start;
     const reads=await observe.drain();
     const counts=reads.filter(row=>row.operation==='ticket-count').length;
