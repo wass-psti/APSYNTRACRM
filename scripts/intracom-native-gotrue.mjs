@@ -111,26 +111,39 @@ detail=await e.loadThread(id);assert.equal(detail.replies[1].hidden,false);
 const transfer={requestId:randomUUID(),threadId:id,expectedVersion:5,action:'transfer',record:{departmentId:'ENG',ownerId:eng.id}};
 assert.equal((await e.submit(transfer)).version,6);
 detail=await e.loadThread(id);assert.equal(detail.thread.department_id,'ENG');assert.equal(detail.thread.owner_id,eng.id);
-const update={requestId:randomUUID(),threadId:id,expectedVersion:6,action:'update',record:{status:'In Progress',priority:'High',ownerId:eng.id,targetDate:'2026-12-15',nextAction:'Complete cross-company review'}};
-assert.equal((await e.submit(update)).version,7);
+const competingWrites=await Promise.allSettled([
+ s.submit({requestId:randomUUID(),threadId:id,expectedVersion:6,action:'edit',record:{body:'Concurrent author edit'}}),
+ e.submit({requestId:randomUUID(),threadId:id,expectedVersion:6,action:'update',record:{priority:'High',ownerId:eng.id}}),
+]);
+assert.equal(competingWrites.filter(result=>result.status==='fulfilled').length,1);
+assert.equal(competingWrites.filter(result=>result.status==='rejected').length,1);
+assert.equal(competingWrites.find(result=>result.status==='rejected').reason.code,'PT409');
+detail=await e.loadThread(id);
+assert.equal(detail.thread.version,7);
+const competingEvents=detail.events.filter(event=>event.version===7);
+assert.equal(competingEvents.length,1);
+assert.ok(['edit','update'].includes(competingEvents[0].kind));
+const update={requestId:randomUUID(),threadId:id,expectedVersion:7,action:'update',record:{status:'In Progress',priority:'High',ownerId:eng.id,targetDate:'2026-12-15',nextAction:'Complete cross-company review'}};
+assert.equal((await e.submit(update)).version,8);
 detail=await e.loadThread(id);assert.equal(detail.thread.status,'In Progress');assert.equal(detail.thread.priority,'High');assert.equal(detail.thread.next_action,'Complete cross-company review');
-const pin={requestId:randomUUID(),threadId:id,expectedVersion:7,action:'pin',record:{}};
-assert.equal((await e.submit(pin)).version,8);assert.equal((await e.loadThread(id)).thread.pinned,true);
-const requestClose={requestId:randomUUID(),threadId:id,expectedVersion:8,action:'request-close',record:{outcome:'Resolved',summary:'Author requests moderator closure'}};
-assert.equal((await s.submit(requestClose)).version,9);assert.equal((await e.loadThread(id)).thread.status,'In Progress');
-const close=()=>e.submit({requestId:randomUUID(),threadId:id,expectedVersion:9,action:'close',record:{outcome:'Resolved',summary:'One authoritative closure'}});
+const pin={requestId:randomUUID(),threadId:id,expectedVersion:8,action:'pin',record:{}};
+assert.equal((await e.submit(pin)).version,9);assert.equal((await e.loadThread(id)).thread.pinned,true);
+const requestClose={requestId:randomUUID(),threadId:id,expectedVersion:9,action:'request-close',record:{outcome:'Resolved',summary:'Author requests moderator closure'}};
+assert.equal((await s.submit(requestClose)).version,10);assert.equal((await e.loadThread(id)).thread.status,'In Progress');
+const close=()=>e.submit({requestId:randomUUID(),threadId:id,expectedVersion:10,action:'close',record:{outcome:'Resolved',summary:'One authoritative closure'}});
 const outcomes=await Promise.allSettled([close(),close()]);
 assert.equal(outcomes.filter(x=>x.status==='fulfilled').length,1);assert.equal(outcomes.find(x=>x.status==='rejected').reason.code,'PT409');
 detail=await s.loadThread(id);assert.equal(detail.resolutions.length,1);assert.equal(detail.thread.status,'Closed');
-const requestReopen={requestId:randomUUID(),threadId:id,expectedVersion:10,action:'request-reopen',record:{reason:'Author requests a follow-up'}};
-assert.equal((await s.submit(requestReopen)).version,11);assert.equal((await e.loadThread(id)).thread.status,'Closed');
-assert.equal((await e.submit({requestId:randomUUID(),threadId:id,expectedVersion:11,action:'reopen',record:{reason:'Follow-up'}} )).version,12);
+const requestReopen={requestId:randomUUID(),threadId:id,expectedVersion:11,action:'request-reopen',record:{reason:'Author requests a follow-up'}};
+assert.equal((await s.submit(requestReopen)).version,12);assert.equal((await e.loadThread(id)).thread.status,'Closed');
+assert.equal((await e.submit({requestId:randomUUID(),threadId:id,expectedVersion:12,action:'reopen',record:{reason:'Follow-up'}} )).version,13);
 detail=await e.loadThread(id);assert.equal(detail.thread.status,'Open');assert.equal(detail.thread.pinned,true);assert.equal(detail.resolutions.length,1);
-const expectedActions=['create','edit','reply','hide-reply','reply','transfer','update','pin','request-close','close','request-reopen','reopen'];
+const expectedActions=['create','edit','reply','hide-reply','reply','transfer',competingEvents[0].kind,'update','pin','request-close','close','request-reopen','reopen'];
 assert.deepEqual(detail.events.map(event=>event.kind),expectedActions);
 assert.equal((await e.loadToolbox()).counts.Open,1);
 const report=await e.loadParticipation({start:'2020-01-01',end:'2100-01-01'});assert.equal(report.contributors,2);
 console.log('INTRACOM_M6_ALL_11_LIFECYCLE_ACTIONS_PASS');
+console.log('INTRACOM_M10_IDEMPOTENCY_AND_CROSS_SESSION_CONCURRENCY_PASS');
 // Exercise the actual operational renderer with real signed RPC responses, in
 // separate browser contexts. Tokens remain server-side in this test-only proxy.
 const actors={sales,eng};let interruptedRequest=null,replayedRequest=false,browserThreadId=null;
