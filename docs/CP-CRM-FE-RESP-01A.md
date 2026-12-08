@@ -1,7 +1,8 @@
 # CP-CRM-FE-RESP-01A — Global CRM Top-Bar Responsive Overflow Remediation
 
-**Status:** IMPLEMENTED — responsive correction consolidated into the existing shell stylesheet; final branch CI and production acceptance pending  
+**Status:** IMPLEMENTED — responsive correction is merged; CP-CRM-FE-RESP-01A.1 adds the same responsive matrix to the post-deployment Cloudflare Worker acceptance.  
 **Implementation branch:** `cp-crm-fe-resp-01a-final-20261208`  
+**Live acceptance follow-up:** `cp-crm-fe-resp-01a1-live-worker-acceptance-20261208`  
 **Starting main revision:** `44b21ad1ff5cd0d71439dc0047439cc8391061b3`  
 **Certified application baseline:** `ce0a7df199f06fc80e77bc98c73dcb8c23b58bc6`
 
@@ -64,7 +65,7 @@ Dashboard and Order Intake regression results will be recorded after the qualifi
 
 ## M7 — Merge and production delivery
 
-**Status:** IMPLEMENTED — the responsive correction was merged into public `main` by PR #1204 at revision `d5036cb07191eed2ed70c223208121d98521e6f8`. The candidate passed 48/48 responsive preview scenarios and the 4,877-test frontend suite (4,875 passed, zero failed, two skipped). Production deployment and exact hosted asset verification succeeded on run `47970164115`. This follow-up adds the same responsive matrix to the existing post-deployment acceptance step so the live Worker is checked after the next mainline release.
+**Status:** IMPLEMENTED — the CSS correction was merged into public `main` by PR #1204 at revision `d5036cb07191eed2ed70c223208121d98521e6f8`. The candidate passed 48/48 responsive preview scenarios and the 4,877-test frontend suite (4,875 passed, zero failed, two skipped). Production deployment and exact hosted asset verification succeeded on run `47970164115`. CP-CRM-FE-RESP-01A.1 wires the same 48-scenario matrix into the existing post-deployment acceptance step, after exact hosted asset parity and before the remaining live application checks. The post-deployment workflow emits `CP_CRM_FE_RESP_01A1_LIVE_WORKER_MATRIX_PASS` only after the production Worker passes the matrix.
 
 Required release evidence:
 
