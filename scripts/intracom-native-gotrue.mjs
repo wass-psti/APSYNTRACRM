@@ -29,6 +29,14 @@ async function login(label,department,company){
  assert.equal((await call(authBase,'/user',{token:actor.token})).data.id,actor.id);
  return actor;
 }
+async function registerDirectoryIdentity(){
+ const email='directory-'+randomBytes(7).toString('hex')+'@example.test';
+ assert.equal((await call(authBase,'/signup',{method:'POST',body:{email,password}})).status,200);
+ const response=await call(authBase,'/token?grant_type=password',{method:'POST',body:{email,password}});
+ assert.equal(response.status,200);
+ assert.match(response.data.user.id,/^[a-f0-9-]{36}$/);
+ return response.data.user.id;
+}
 function repository(actor){
  const auth={isSignedIn:true,userId:actor.id};
  return createIntracomRepository({auth,workspaceId:w,api:{async rpc(name,args){
@@ -46,7 +54,20 @@ for(const a of [sales,eng,finance]){
  sql("insert into public.profiles values ('"+a.id+"','Fixture "+a.label+"','active'); insert into public.workspace_members values ('"+w+"','"+a.id+"',true); insert into dda.person values ('"+w+"','"+a.id+"','Fixture "+a.label+"','"+a.department+"','"+a.company+"'); insert into intracom.department_grant values ('"+w+"','"+a.id+"','"+a.department+"',true,"+(a===eng)+")");
 }
 sql("insert into intracom.group_grant values ('"+w+"','"+eng.id+"',true,true)");
-sql("insert into public.profiles(id,display_name,status) select ('00000000-0000-4000-8000-'||lpad((1000+i)::text,12,'0'))::uuid,'Fixture Directory Employee '||lpad(i::text,2,'0'),'active' from generate_series(1,40) as series(i); insert into public.workspace_members(workspace_id,user_id,active) select '"+w+"',p.id,true from public.profiles p where p.display_name like 'Fixture Directory Employee %'; insert into dda.person(workspace_id,id,name,department_id,company) select '"+w+"',p.id,p.display_name,case when substring(p.display_name from '[0-9]+')::integer=39 then 'HR' when substring(p.display_name from '[0-9]+')::integer=40 then 'OJT_PENDING' else (array['ENG','FINANCE','IT','LOGISTICS','OPERATIONS','PROCUREMENT','SALES'])[1+mod(substring(p.display_name from '[0-9]+')::integer-1,7)] end,(array['WASS','PSTI','WAO'])[1+mod(substring(p.display_name from '[0-9]+')::integer-1,3)] from public.profiles p where p.display_name like 'Fixture Directory Employee %'");
+const departmentIds=['ENG','FINANCE','IT','LOGISTICS','OPERATIONS','PROCUREMENT','SALES'];
+const companyIds=['WASS','PSTI','WAO'];
+const directoryEmployeeRows=[];
+for(let index=1;index<=40;index+=1){
+ const id=await registerDirectoryIdentity();
+ const displayName='Fixture Directory Employee '+String(index).padStart(2,'0');
+ const departmentId=index===39?'HR':index===40?'OJT_PENDING':departmentIds[(index-1)%departmentIds.length];
+ const company=companyIds[(index-1)%companyIds.length];
+ directoryEmployeeRows.push({id,displayName,departmentId,company});
+}
+const profileValues=directoryEmployeeRows.map(x=>"('"+x.id+"','"+x.displayName+"','active')").join(',');
+const membershipValues=directoryEmployeeRows.map(x=>"('"+w+"','"+x.id+"',true)").join(',');
+const personValues=directoryEmployeeRows.map(x=>"('"+w+"','"+x.id+"','"+x.displayName+"','"+x.departmentId+"','"+x.company+"')").join(',');
+sql("insert into public.profiles(id,display_name,status) values "+profileValues+"; insert into public.workspace_members(workspace_id,user_id,active) values "+membershipValues+"; insert into dda.person(workspace_id,id,name,department_id,company) values "+personValues);
 const s=repository(sales),e=repository(eng),financeRepository=repository(finance);
 const directory=await s.loadDirectory();assert.equal(directory.actor.id,sales.id);
 const expectedDepartments=['ENG','FINANCE','IT','LOGISTICS','OPERATIONS','PROCUREMENT','SALES'];
