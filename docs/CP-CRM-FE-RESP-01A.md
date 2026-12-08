@@ -27,6 +27,7 @@ The correction:
 - Keeps the global top-actions group as a non-shrinking flex unit.
 - Compacts the synchronization button to its status icon through 1100px; the existing accessible button label and title remain available.
 - Preserves the smaller 29px synchronization target and 30px activity/notification targets on narrow mobile widths.
+- Bounds the conditional OJT switch action at 96px through 1300px and presents it as a 29px labeled icon on narrow mobile widths.
 - Allows the breadcrumb to shrink without expanding the document.
 - Truncates long current-route labels rather than clipping top-bar actions.
 - Removes the redundant “Workspace” breadcrumb prefix at widths up to 600px.
@@ -48,9 +49,10 @@ The browser test exercises:
 - Document, body, top-bar, breadcrumb, and action-group horizontal containment.
 - Visibility and containment of synchronization, activity, notifications, and account controls.
 - Reachability of the final application role tab after horizontal scrolling.
+- The conditional OJT switch action, including its compact mobile representation and accessible label.
 - Browser errors and stylesheet request failures.
 
-**Connected-device Chromium diagnostic:** 24/24 scenarios passed across both themes, all eight requested widths, and application-role-tab layouts at 837px and 1024px. Document and top-bar horizontal overflow measured zero; all four interactive top-bar controls remained visible and contained.  
+**Connected-device Chromium diagnostic:** 48/48 scenarios passed across both themes, all eight requested widths, application-role-tab layouts at 837px, 1024px, 1280px and 1440px, and the optional OJT switch action. Document and top-bar horizontal overflow measured zero; all four standard controls and the optional fifth OJT control remained visible and contained.  
 **Mainline CI results:** PENDING  
 **Production authenticated results:** PENDING
 
