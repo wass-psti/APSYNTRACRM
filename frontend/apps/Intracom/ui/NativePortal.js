@@ -1080,7 +1080,6 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
         if (!active()) return;
         setDirectory(nextDirectory);
         await refreshPageData(nextDirectory);
-        setNotice("Native CRM data refreshed; pending submissions reconciled.");
       });
       return;
     }
