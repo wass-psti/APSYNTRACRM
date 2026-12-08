@@ -49,5 +49,13 @@
   "qualified_merge": "efca28e24af81cc2d205419ac55fb5457b314303",
   "qualification_workflow": 48009199526,
   "activation_ledger_delta": 4,
-  "production_configuration_verified": true
+  "production_configuration_verified": true,
+  "production_identity_bootstrap": {
+    "mapped_active_crm_members": 43,
+    "enabled_admins": 1,
+    "disabled_viewers": 42,
+    "new_auth_accounts": 0,
+    "identity_details": "Retained only in production; no personal identifiers in repository.",
+    "bootstrap_verified": true
+  }
 }
