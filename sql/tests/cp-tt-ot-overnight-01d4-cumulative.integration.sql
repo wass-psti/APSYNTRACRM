@@ -185,8 +185,8 @@ BEGIN
   (receipt->>'intervalEndAt')::timestamptz IS DISTINCT FROM ((today+1)::timestamp AT TIME ZONE 'Asia/Manila')
  THEN RAISE EXCEPTION 'Eight-hour overnight interval failed'; END IF;
  BEGIN
-  PERFORM public.timetracker_ot_submit_interval(board,today,time '00:01',time '12:02','Oversized employee interval request');
-  RAISE EXCEPTION '721-minute request accepted';
+  PERFORM public.timetracker_ot_submit_interval(board,today,time '00:01',time '20:02','Oversized employee interval request');
+  RAISE EXCEPTION '1201-minute request accepted';
  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
  BEGIN
   PERFORM public.timetracker_ot_submit_interval(board,today,time '00:01',time '00:02:30','Fractional minute employee request');

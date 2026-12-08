@@ -173,7 +173,9 @@ test('OT requests: exact minutes, edit by filer/admin and delete by System Admin
  assert.equal(ot.timeTrackerOtFormMinutes(form({'#p-hours':'8','#p-minutes':'0'}),'p'),480);
  assert.equal(ot.timeTrackerOtFormMinutes(form({'#p-hours':'8','#p-minutes':'1'}),'p'),481);
  assert.equal(ot.timeTrackerOtFormMinutes(form({'#p-hours':'12','#p-minutes':'0'}),'p'),720);
- assert.equal(ot.timeTrackerOtFormMinutes(form({'#p-hours':'12','#p-minutes':'1'}),'p'),null);
+ assert.equal(ot.timeTrackerOtFormMinutes(form({'#p-hours':'12','#p-minutes':'1'}),'p'),721);
+ assert.equal(ot.timeTrackerOtFormMinutes(form({'#p-hours':'20','#p-minutes':'0'}),'p'),1200);
+ assert.equal(ot.timeTrackerOtFormMinutes(form({'#p-hours':'20','#p-minutes':'1'}),'p'),null);
  assert.equal(ot.timeTrackerOtFormMinutes(form({'#p-hours':'0','#p-minutes':'1'}),'p'),1);
  assert.equal(ot.timeTrackerOtFormMinutes(form({'#p-hours':'1','#p-minutes':'60'}),'p'),null);
  assert.equal(ot.validateOvertimeRequestEdit({durationMinutes:390,reason:'Corrected overtime reason'}).valid,true);
