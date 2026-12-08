@@ -42,7 +42,7 @@ test('only administrators can drag; order is shared, never stored per browser',(
  assert.match(app,/db\.rpc\('apsyntra_app_order_set',\{p_workspace_id:workspace,p_routes:routes\}\)/);
  assert.match(app,/previous\.canEdit!==true/);
  assert.match(app,/data-app-order-editable="\$\{state\.appOrder\?\.workspaceId===state\.context\?\.workspace_id&&state\.appOrder\.canEdit===true\?'true':'false'\}"/);
- const sql=readFileSync(new URL('../../supabase/migrations/20261204140000_cp_shell_04_workspace_app_order.sql',import.meta.url),'utf8');
+ const sql=readFileSync(new URL('../../supabase/migrations/20261208024100_cp_shell_04_workspace_app_order.sql',import.meta.url),'utf8');
  assert.match(sql,/public\.apsyntra_role_is_admin\(\) IS DISTINCT FROM TRUE/);
  assert.match(sql,/REVOKE ALL ON private\.apsyntra_workspace_app_order FROM PUBLIC, anon, authenticated/);
  assert.match(sql,/GRANT EXECUTE ON FUNCTION public\.apsyntra_app_order_set\(uuid, text\[\]\) TO authenticated/);
