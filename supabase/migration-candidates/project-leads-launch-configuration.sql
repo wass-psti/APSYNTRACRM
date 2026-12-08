@@ -113,11 +113,11 @@ INSERT INTO project_leads.units ("id","updatedAt","code","label") VALUES
 (gen_random_uuid(),now(),'m','Meter')
 ON CONFLICT DO NOTHING;
 INSERT INTO project_leads.settings ("id","updatedAt","key","value","effectiveFrom") VALUES
-(gen_random_uuid(),now(),'markup_pct',35,'2026-12-07T00:00:00.000Z'),
+(gen_random_uuid(),now(),'markup_pct','35'::jsonb,'2026-12-07T00:00:00.000Z'),
 (gen_random_uuid(),now(),'base_currency','"PHP"'::jsonb,'2026-12-07T00:00:00.000Z'),
-(gen_random_uuid(),now(),'quote_validity_days',30,'2026-12-07T00:00:00.000Z'),
-(gen_random_uuid(),now(),'stale_lead_days',14,'2026-12-07T00:00:00.000Z'),
-(gen_random_uuid(),now(),'boq_stale_price_days',90,'2026-12-07T00:00:00.000Z')
+(gen_random_uuid(),now(),'quote_validity_days','30'::jsonb,'2026-12-07T00:00:00.000Z'),
+(gen_random_uuid(),now(),'stale_lead_days','14'::jsonb,'2026-12-07T00:00:00.000Z'),
+(gen_random_uuid(),now(),'boq_stale_price_days','90'::jsonb,'2026-12-07T00:00:00.000Z')
 ON CONFLICT DO NOTHING;
 INSERT INTO project_leads.role_permissions (id,"roleId","permissionId","updatedAt")
 SELECT gen_random_uuid(),r.id,p.id,now() FROM (VALUES ('admin','lead.read'),
