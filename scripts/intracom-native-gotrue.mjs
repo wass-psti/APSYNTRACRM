@@ -52,23 +52,46 @@ const command={requestId:randomUUID(),action:'create',record:{departmentId:'SALE
 const created=await s.submit(command);assert.equal(created.version,1);assert.equal((await s.submit(command)).replayed,true);
 const id=created.threadId;
 assert.equal((await e.loadThread(id)).thread.title,'Two-session issue');
-const reply={requestId:randomUUID(),threadId:id,expectedVersion:1,action:'reply',record:{body:'Cross-company engineering response'}};
-assert.equal((await e.submit(reply)).version,2);
+const edit={requestId:randomUUID(),threadId:id,expectedVersion:1,action:'edit',record:{body:'**Edited** persistent fixture'}};
+assert.equal((await s.submit(edit)).version,2);assert.equal((await s.submit(edit)).replayed,true);
+let detail=await e.loadThread(id);assert.equal(detail.thread.body,'**Edited** persistent fixture');assert.equal(detail.revisionCount,1);
+const reply={requestId:randomUUID(),threadId:id,expectedVersion:2,action:'reply',record:{body:'Cross-company engineering response'}};
+assert.equal((await e.submit(reply)).version,3);
 assert.equal((await s.loadThread(id)).replies.length,1);
 assert.equal((await e.listThreads({query:'Cross-company engineering response'})).items[0].id,id);
-const transfer={requestId:randomUUID(),threadId:id,expectedVersion:2,action:'transfer',record:{departmentId:'ENG',ownerId:eng.id}};
-assert.equal((await e.submit(transfer)).version,3);
-const close=()=>e.submit({requestId:randomUUID(),threadId:id,expectedVersion:3,action:'close',record:{outcome:'Resolved',summary:'One authoritative closure'}});
+const replyId=(await e.loadThread(id)).replies[0].id;
+const hide={requestId:randomUUID(),threadId:id,expectedVersion:3,action:'hide-reply',record:{replyId,reason:'Disposable moderation acceptance'}};
+assert.equal((await e.submit(hide)).version,4);
+detail=await s.loadThread(id);assert.equal(detail.replies[0].hidden,true);
+const visibleReply={requestId:randomUUID(),threadId:id,expectedVersion:4,action:'reply',record:{body:'Visible follow-up after moderation'}};
+assert.equal((await e.submit(visibleReply)).version,5);
+detail=await e.loadThread(id);assert.equal(detail.replies[1].hidden,false);
+const transfer={requestId:randomUUID(),threadId:id,expectedVersion:5,action:'transfer',record:{departmentId:'ENG',ownerId:eng.id}};
+assert.equal((await e.submit(transfer)).version,6);
+detail=await e.loadThread(id);assert.equal(detail.thread.department_id,'ENG');assert.equal(detail.thread.owner_id,eng.id);
+const update={requestId:randomUUID(),threadId:id,expectedVersion:6,action:'update',record:{status:'In Progress',priority:'High',ownerId:eng.id,targetDate:'2026-12-15',nextAction:'Complete cross-company review'}};
+assert.equal((await e.submit(update)).version,7);
+detail=await e.loadThread(id);assert.equal(detail.thread.status,'In Progress');assert.equal(detail.thread.priority,'High');assert.equal(detail.thread.next_action,'Complete cross-company review');
+const pin={requestId:randomUUID(),threadId:id,expectedVersion:7,action:'pin',record:{}};
+assert.equal((await e.submit(pin)).version,8);assert.equal((await e.loadThread(id)).thread.pinned,true);
+const requestClose={requestId:randomUUID(),threadId:id,expectedVersion:8,action:'request-close',record:{outcome:'Resolved',summary:'Author requests moderator closure'}};
+assert.equal((await s.submit(requestClose)).version,9);assert.equal((await e.loadThread(id)).thread.status,'In Progress');
+const close=()=>e.submit({requestId:randomUUID(),threadId:id,expectedVersion:9,action:'close',record:{outcome:'Resolved',summary:'One authoritative closure'}});
 const outcomes=await Promise.allSettled([close(),close()]);
 assert.equal(outcomes.filter(x=>x.status==='fulfilled').length,1);assert.equal(outcomes.find(x=>x.status==='rejected').reason.code,'PT409');
-assert.equal((await s.loadThread(id)).resolutions.length,1);
-assert.equal((await e.submit({requestId:randomUUID(),threadId:id,expectedVersion:4,action:'reopen',record:{reason:'Follow-up'}})).status,'Open');
+detail=await s.loadThread(id);assert.equal(detail.resolutions.length,1);assert.equal(detail.thread.status,'Closed');
+const requestReopen={requestId:randomUUID(),threadId:id,expectedVersion:10,action:'request-reopen',record:{reason:'Author requests a follow-up'}};
+assert.equal((await s.submit(requestReopen)).version,11);assert.equal((await e.loadThread(id)).thread.status,'Closed');
+assert.equal((await e.submit({requestId:randomUUID(),threadId:id,expectedVersion:11,action:'reopen',record:{reason:'Follow-up'}} )).version,12);
+detail=await e.loadThread(id);assert.equal(detail.thread.status,'Open');assert.equal(detail.thread.pinned,true);assert.equal(detail.resolutions.length,1);
+const expectedActions=['create','edit','reply','hide-reply','reply','transfer','update','pin','request-close','close','request-reopen','reopen'];
+assert.deepEqual(detail.events.map(event=>event.kind),expectedActions);
 assert.equal((await e.loadToolbox()).counts.Open,1);
 const report=await e.loadParticipation({start:'2020-01-01',end:'2100-01-01'});assert.equal(report.contributors,2);
-console.log('INTRACOM_REAL_GOTRUE_TWO_SESSION_RPC_PASS');
+console.log('INTRACOM_M6_ALL_11_LIFECYCLE_ACTIONS_PASS');
 // Exercise the actual operational renderer with real signed RPC responses, in
 // separate browser contexts. Tokens remain server-side in this test-only proxy.
-const actors={sales,eng};let interruptedRequest=null,replayedRequest=false;
+const actors={sales,eng};let interruptedRequest=null,replayedRequest=false,browserThreadId=null;
 // Use Vite's module pipeline so browser imports of React and ReactDOM resolve
 // exactly as they do in the application instead of serving raw ES modules.
 const viteServer=await createViteServer({server:{middlewareMode:true},appType:'custom',logLevel:'error'});
@@ -86,7 +109,7 @@ const originServer=createServer(async(req,res)=>{
      let body='';for await(const chunk of req)body+=chunk;
      const args=JSON.parse(body),result=await call(restBase,'/rpc/'+match[2],{method:'POST',body:args,token:actors[match[1]].token});
      if(match[1]==='sales'&&match[2]==='intracom_submit_v1'&&args.p_action==='create'&&args.p_record?.title==='Native browser issue'&&result.status===200){
-       if(!interruptedRequest){interruptedRequest=args.p_request_id;res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({code:'NETWORK_UNAVAILABLE',message:'Fixture response interrupted after commit'}));return;}
+       if(!interruptedRequest){interruptedRequest=args.p_request_id;browserThreadId=result.data.threadId;res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({code:'NETWORK_UNAVAILABLE',message:'Fixture response interrupted after commit'}));return;}
        replayedRequest=args.p_request_id===interruptedRequest&&result.data.replayed===true;
      }
      res.writeHead(result.status,{'Content-Type':'application/json'});res.end(JSON.stringify(result.data));return;
@@ -133,12 +156,63 @@ try{
  await q.getByRole('heading',{name:'Native browser issue'}).waitFor();
  await p.reload();await p.getByRole('button',{name:/IC-.*Native browser issue/}).click();await p.getByRole('heading',{name:'Native browser issue'}).waitFor();await p.locator('[data-native-target]').getByText('Independent mobile reply',{exact:true}).waitFor();
  assert.equal(await p.getByRole('button',{name:'Close thread',exact:true}).count(),0);
+ await p.getByLabel('Description',{exact:true}).fill('Edited native browser discussion');
+ await p.getByRole('button',{name:'Save revision'}).click();
+ await p.getByText('Description edited',{exact:true}).waitFor();
+ await p.locator('.ic-formatted').filter({hasText:'Edited native browser discussion'}).first().waitFor();
+ await q.reload();
+ await q.getByRole('button',{name:/IC-.*Native browser issue/}).click();
+ await q.getByRole('heading',{name:'Native browser issue'}).waitFor();
+ assert.ok(browserThreadId,'The browser-created thread ID must be captured from the committed RPC response');
+ const browserReplyId=(await e.loadThread(browserThreadId)).replies.find(reply=>!reply.hidden).id;
+ await q.getByLabel('Reply to moderate').selectOption(browserReplyId);
+ await q.getByLabel('Moderation reason').fill('Disposable browser moderation acceptance');
+ await q.getByRole('button',{name:'Hide reply'}).click();
+ await q.getByText('Reply hidden by moderator.',{exact:true}).waitFor();
+ await q.getByLabel('Reply',{exact:true}).fill('Visible follow-up after moderation');
+ await q.getByRole('button',{name:'Post reply'}).click();
+ await q.getByLabel('Thread activity timeline').getByText('Visible follow-up after moderation',{exact:true}).waitFor();
  await q.getByLabel('Destination workspace').selectOption('ENG');await q.getByLabel('Destination owner').selectOption(eng.id);
  await q.getByRole('button',{name:'Transfer thread'}).click();
  await q.getByText(/Engineering · Topic · Normal · Open/).waitFor();
- await q.getByLabel('Closing outcome').selectOption('Resolved');await q.getByLabel('Resolution summary').fill('Native browser resolution');
+ await q.getByLabel('Status',{exact:true}).selectOption('In Progress');
+ await q.getByLabel('Priority',{exact:true}).selectOption('High');
+ await q.getByLabel('Target date',{exact:true}).fill('2026-12-15');
+ await q.getByLabel('Next action',{exact:true}).fill('Complete browser acceptance');
+ await q.getByRole('button',{name:'Save progress'}).click();
+ await q.getByText(/Engineering · Topic · High · In Progress/).waitFor();
+ await q.getByRole('button',{name:'Pin thread',exact:true}).click();
+ await q.getByRole('button',{name:'Unpin thread',exact:true}).waitFor();
+ await p.reload();
+ await p.getByRole('button',{name:/IC-.*Native browser issue/}).click();
+ await p.getByLabel('Proposed outcome',{exact:true}).selectOption('Resolved');
+ await p.getByLabel('Proposed resolution',{exact:true}).fill('Author requests moderator closure');
+ await p.getByRole('button',{name:'Request closure'}).click();
+ const closureSave=await Promise.race([
+  p.getByRole('status').getByText('Saved to CRM.',{exact:true}).waitFor().then(()=> 'saved'),
+  p.locator('.ic-form-error').waitFor().then(()=> 'error'),
+ ]);
+ if(closureSave==='error')throw new Error('Request closure UI rejected: '+await p.locator('.ic-form-error').first().textContent());
+ const closureRequestDetail=await s.loadThread(browserThreadId);
+ assert.ok(closureRequestDetail.events.some(event=>event.kind==='request-close'),'The author closure request must be committed');
+ await p.getByLabel('Thread activity timeline').getByText('Closure requested',{exact:true}).waitFor();
+ await q.reload();
+ await q.getByRole('button',{name:/IC-.*Native browser issue/}).click();
+ await q.getByLabel('Closing outcome',{exact:true}).selectOption('Resolved');await q.getByLabel('Resolution summary',{exact:true}).fill('Native browser resolution');
  await q.getByRole('button',{name:'Close thread',exact:true}).click();await q.getByText('This thread is closed and read-only.').waitFor();
- await q.getByLabel('Reopening reason').fill('Native follow-up');await q.getByRole('button',{name:'Reopen thread'}).click();await q.getByRole('button',{name:'Post reply'}).waitFor();
+ await p.reload();
+ await p.getByRole('button',{name:/IC-.*Native browser issue/}).click();
+ await p.getByLabel('Reason for requesting reopening',{exact:true}).fill('Author requests follow-up');
+ await p.getByRole('button',{name:'Request reopening'}).click();
+ await p.getByRole('status').getByText('Saved to CRM.',{exact:true}).waitFor();
+ const reopeningRequestDetail=await s.loadThread(browserThreadId);
+ assert.ok(reopeningRequestDetail.events.some(event=>event.kind==='request-reopen'),'The author reopening request must be committed');
+ await p.getByLabel('Thread activity timeline').getByText('Reopening requested',{exact:true}).waitFor();
+ await q.reload();
+ await q.getByRole('button',{name:/IC-.*Native browser issue/}).click();
+ await q.getByLabel('Reopening reason',{exact:true}).fill('Native follow-up');
+ await q.getByRole('button',{name:'Reopen thread'}).click();await q.getByRole('button',{name:'Post reply'}).waitFor();
+ console.log('INTRACOM_M6_BROWSER_LIFECYCLE_PASS');
  await q.getByRole('button',{name:'Daily Toolbox'}).click();await q.getByRole('button',{name:'Open · 2'}).waitFor();
  await q.getByRole('button',{name:'Management Reports'}).click();await q.getByRole('heading',{name:'Weekly activity'}).waitFor();await q.getByText(/2 distinct contributors/).waitFor();
  const colors=[];for(const theme of ['light','dark']){await q.evaluate(t=>document.documentElement.dataset.apsMondayTheme=t,theme);colors.push(await q.locator('.intracom h1').evaluate(el=>getComputedStyle(el).color));assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
