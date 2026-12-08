@@ -19,7 +19,7 @@ That informational pill occupies horizontal space in the global `.top-actions` g
 
 ## M2 — Responsive correction
 
-Integrated the responsive correction into the existing `frontend/monday-inspired-ui.css` global shell stylesheet, after its existing top-bar rules. The active responsive rules are consolidated in the existing `frontend/monday-inspired-ui.css`. The established `frontend/crm-global-topbar-responsive.css` source remains as a comment-only compatibility slot in the 91-file manifest, preserving the certified stylesheet indices and cascade order without duplicating active rules.
+Integrated the responsive correction into the existing `frontend/monday-inspired-ui.css` global shell stylesheet, after its existing top-bar rules. The established `frontend/crm-global-topbar-responsive.css` source remains as a comment-only compatibility slot in the 91-file manifest, preserving certified stylesheet indices and cascade order without duplicating active rules.
 
 The correction:
 
@@ -35,7 +35,7 @@ The correction:
 
 Synchronization, Board Activity, Notifications, Account, and application role-tab controls remain present, visible, and operable.
 
-Regenerated the existing CSS bundle from the unchanged stylesheet source manifest. The compatibility source remains in the ordered manifest and HTML source comment but contains no active rules. The CSS bundle was regenerated from the latest mainline sources, including the concurrent TimeTracker stylesheet additions. The existing cache-busting revision from the initial CP-CRM-FE-RESP-01A merge remains in place. No application JavaScript, backend, database, authentication, authorization, RPC contract, or dependency changes are included. Only the responsive browser acceptance script was updated.
+Regenerated the existing CSS bundle from the unchanged stylesheet source manifest. The compatibility source remains in the ordered manifest and HTML source comment but contains no active rules. The CSS bundle was regenerated from the latest mainline sources, including the concurrent TimeTracker stylesheet additions. The existing cache-busting revision from the initial CP-CRM-FE-RESP-01A merge remains in place. No application JavaScript, backend, database, authentication, authorization, RPC contract, or dependency changes are included. The responsive browser acceptance script and its existing production acceptance workflow are updated.
 
 ## M3–M4 — Responsive and theme acceptance
 
@@ -64,7 +64,7 @@ Dashboard and Order Intake regression results will be recorded after the qualifi
 
 ## M7 — Merge and production delivery
 
-**Status:** PENDING — the first mainline validation run stopped at the 837px account-control containment assertion. The follow-up fixed the action-group sizing, extended the compact breakpoint through 1100px, and added coverage for the optional OJT action. A subsequent regression run exposed 18 stylesheet-order assertions after the compatibility source was removed. Restoring the path as a comment-only compatibility slot preserved the 91-file manifest order and all 4,877 frontend tests passed (4,875 passed, 0 failed, 2 skipped). The latest-main candidate must repeat validation before merge and production deployment.
+**Status:** PENDING — the first mainline validation run stopped at the 837px account-control containment assertion. The follow-up fixed the action-group sizing, extended the compact breakpoint through 1100px, and added coverage for the optional OJT action. A subsequent regression run exposed 18 stylesheet-order assertions after the compatibility source was removed. Restoring the path as a comment-only compatibility slot preserved the 91-file manifest order and all 4,877 frontend tests passed (4,875 passed, 0 failed, 2 skipped). The latest-main candidate is undergoing final CI. The existing post-deployment Cloudflare acceptance step now runs the same responsive browser matrix against the live Worker; a failure follows the existing rollback path.
 
 Required release evidence:
 
