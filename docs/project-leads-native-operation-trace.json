@@ -37,7 +37,7 @@
       "nativeContracts": [
         "project_leads_clients_v1"
       ],
-      "nativeGap": "Original seven-column presentation, embedded address, source search placeholder and bounded paging qualified in corrected Chromium fixture. Hosted baseline registry readback verified. Exact post-merge release smoke pending; original response semantics and broader parity remain partial."
+      "nativeGap": "Exact hosted release verified original seven columns, embedded address, source search placeholder, signed search by name/industry/notes, no-match result and clear search; candidate Chromium responsive registry and hosted form widths 1022/834/390 passed. Bounded keyset adaptation and full response semantics remain partial."
     },
     {
       "id": "ClientsController_create",
@@ -52,7 +52,7 @@
       "nativeContracts": [
         "project_leads_write_client_v1"
       ],
-      "nativeGap": "Genuine hosted Admin create of labelled fixtures and attributable audits verified. Original PHP/en-PH create defaults and edit preservation qualified in candidate Chromium; exact release smoke pending. Other role sessions disposable-qualified only."
+      "nativeGap": "Genuine hosted Admin create on baseline plus exact deployed candidate create using untouched PHP/en-PH defaults; independent database persistence and attributable create/archive verified. Existing edit values preserved. Other roles disposable-qualified only."
     },
     {
       "id": "ClientsController_checkDuplicates",
@@ -67,7 +67,7 @@
       "nativeContracts": [
         "project_leads_client_duplicates_v1"
       ],
-      "nativeGap": "Genuine hosted duplicate review opened the existing client without extra creation. Industry/similarity presentation, stale comparison reset and exact source defaults qualified in Chromium; exact release smoke pending."
+      "nativeGap": "Exact hosted release displayed actual Synthetic UAT industry and 100% match, opened existing client and independently confirmed one original matching client. Candidate stale-review prevention and source defaults qualified."
     },
     {
       "id": "ClientsController_getById",
@@ -85,7 +85,7 @@
         "project_leads_client_detail_v1",
         "project_leads_client_records_v1"
       ],
-      "nativeGap": "Genuine baseline six-section retrieval and linked lead verified; candidate heading, KPIs, currency amounts and linked lead drawer qualified in Chromium. Missing authoritative all-record tab counts, linked-lead assignee projection, original remaining presentation details and document-library dependency; nonempty commercial records qualified in disposable PostgreSQL and Chromium, not produced in live CRM."
+      "nativeGap": "Genuine hosted six-section retrieval; exact deployed candidate original heading, four KPIs, currency indicator, edit values and linked lead drawer at version 5 verified. Nonempty commercial records and mixed currency qualified in disposable signed SQL/Chromium. Missing authoritative all-record tab counts, linked-lead assignee projection, original remaining presentation and document-library dependency; no invented production commercial records."
     },
     {
       "id": "ClientsController_update",
@@ -100,7 +100,7 @@
       "nativeContracts": [
         "project_leads_write_client_v1"
       ],
-      "nativeGap": "Genuine hosted edit of industry, PHP currency and en-PH language persisted at version 2 with attributable audit; preserved existing edit values qualified in candidate Chromium."
+      "nativeGap": "Genuine hosted edit of industry, PHP currency and en-PH language persisted at version 2 with attributable audit; exact candidate edit form retained all values without further mutation."
     },
     {
       "id": "ClientsController_archive",
@@ -115,7 +115,7 @@
       "nativeContracts": [
         "project_leads_write_client_v1"
       ],
-      "nativeGap": "Genuine hosted controlled destination archive persisted at version 3 with attributable audit after transferred child archival; active-lead denial qualified in disposable signed SQL. No hard deletion."
+      "nativeGap": "Genuine hosted controlled destination archive persisted at version 3 after transferred child archival; exact candidate default-form fixture archived at version 2; all audits attributable. Active-lead denial qualified in disposable signed SQL. No hard deletion."
     },
     {
       "id": "ClientsController_createContact",
@@ -130,7 +130,7 @@
       "nativeContracts": [
         "project_leads_write_client_child_v1"
       ],
-      "nativeGap": "Genuine hosted contact creation under the controlled client verified, including attributable audit; original en-PH default qualified in Chromium."
+      "nativeGap": "Genuine hosted contact creation and attributable audit verified; exact candidate new contact en-PH default verified without creating another unnecessary record."
     },
     {
       "id": "ClientsController_updateContact",
@@ -175,7 +175,7 @@
       "nativeContracts": [
         "project_leads_write_client_child_v1"
       ],
-      "nativeGap": "Genuine hosted synthetic site creation and attributable audit verified; original required address qualified in Chromium."
+      "nativeGap": "Genuine hosted synthetic site creation and attributable audit verified; exact candidate site address required and cancel verified."
     },
     {
       "id": "ClientsController_updateSite",
@@ -2223,7 +2223,7 @@
     "postMergeProduction": 48082949210,
     "independentReplayArtifact": 16178126341,
     "unchangedReplayBlocks": 5114,
-    "hostedTransactionRelease": "previous deployed lifecycle release; post-merge production delivery pending",
+    "hostedTransactionRelease": "Baseline full client child/merge lifecycle plus exact merged candidate authenticated hosted smoke and default create/archive",
     "hostedRole": "admin",
     "clientOperationsReconciled": 13,
     "contactLifecycleAuditEvents": 3,
@@ -2234,6 +2234,27 @@
     "transferredSites": 1,
     "originalClientVersion": 2,
     "originalLeadVersion": 5,
-    "fullOriginalClientParity": false
+    "fullOriginalClientParity": false,
+    "releaseRevision": "92f34e08187f9aa17ffce4eb04b05582460b7a5f",
+    "workerVersion": "6f93ac49-cdf4-4f07-b9c8-3c02ecbadc95",
+    "releaseArtifact": 16175864933,
+    "archiveAssetMatches": 963,
+    "liveAssetMatches": 27,
+    "postMergeNativeResult": "3/3 passed",
+    "productionResult": "8/8 passed",
+    "frontendTestsPassed": 4988,
+    "frontendTestsSkipped": 2,
+    "frontendTestsFailed": 0,
+    "hostedFormViewportWidths": [
+      1022,
+      834,
+      390
+    ],
+    "hostedFormOverflowControls": 0,
+    "exactReleaseDefaultFixtureArchived": true,
+    "originalClientMatches": 1,
+    "verifiedMilestones": 8,
+    "totalMilestones": 9,
+    "outstandingMilestone": "R7.6 complete original detail fidelity"
   }
 }
