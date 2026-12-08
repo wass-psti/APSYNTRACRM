@@ -3,12 +3,12 @@
   "sourceRevision": "0bddf9e00b3038f471d5ad5f09d8a466973957fb",
   "sourceInventory": "native/contract-inventory.json",
   "nativeBaseline": "bd247fa004982a6521f0a2f9d4d7b7962c7a4ff6",
-  "interpretation": "Classification is static source/contract evidence, not full behavioral or hosted parity. Existing signed RPCs may cover multiple original REST operations. Partial and adapted-platform rows require additional parity review.",
+  "interpretation": "Classifications describe native contract coverage, not full original behavioral or hosted parity. The hosted lifecycle evidence records the actual Admin production acceptance; other role paths are disposable-qualified only where documented. Partial and adapted-platform rows require further parity review.",
   "counts": {
     "adapted-platform": 3,
-    "partial": 11,
-    "implemented-contract": 11,
-    "pending": 129,
+    "partial": 12,
+    "implemented-contract": 16,
+    "pending": 123,
     "deferred": 2
   },
   "operations": [
@@ -52,7 +52,7 @@
       "nativeContracts": [
         "project_leads_write_client_v1"
       ],
-      "nativeGap": "Create operation; genuine hosted acceptance outstanding."
+      "nativeGap": "Create contract and genuine Admin hosted persistence/audit verified on the labelled UAT client; other role sessions and complete client parity remain outstanding."
     },
     {
       "id": "ClientsController_checkDuplicates",
@@ -238,7 +238,7 @@
         "project_leads_registry_v1",
         "project_leads_registry_filtered_v1"
       ],
-      "nativeGap": "Bounded list and filters; global totals, saved views, export, original semantics not certified."
+      "nativeGap": "Hosted registry readback of the created and edited lead after reload verified; global totals, saved views, export and complete original filter semantics remain outstanding."
     },
     {
       "id": "LeadsController_create",
@@ -249,9 +249,11 @@
         "sales_estimator"
       ],
       "area": "Leads and pipeline",
-      "nativeStatus": "pending",
-      "nativeContracts": [],
-      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+      "nativeStatus": "implemented-contract",
+      "nativeContracts": [
+        "project_leads_create_lead_v1"
+      ],
+      "nativeGap": "Genuine hosted Admin intake, generated lead number, configured fields, initial assignment, checklist and attributable creation audit verified; full role and original application parity not certified."
     },
     {
       "id": "LeadsController_checkDuplicates",
@@ -262,9 +264,11 @@
         "sales_estimator"
       ],
       "area": "Leads and pipeline",
-      "nativeStatus": "pending",
-      "nativeContracts": [],
-      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+      "nativeStatus": "implemented-contract",
+      "nativeContracts": [
+        "project_leads_lead_duplicates_v1"
+      ],
+      "nativeGap": "Genuine hosted same-client 100% duplicate match and opening existing lead without extra creation verified; advisory override retained."
     },
     {
       "id": "LeadsController_bulkAssign",
@@ -303,9 +307,11 @@
         "viewer"
       ],
       "area": "Leads and pipeline",
-      "nativeStatus": "pending",
-      "nativeContracts": [],
-      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+      "nativeStatus": "partial",
+      "nativeContracts": [
+        "project_leads_lead_overview_v1"
+      ],
+      "nativeGap": "Genuine hosted overview, versioned fields, persisted assignments/stage and responsive drawer verified; Engineering, BOQ, Checklist, History, Quotes, Activity, Tasks, Documents, Timeline and Handover content remain unavailable."
     },
     {
       "id": "LeadsController_update",
@@ -316,9 +322,11 @@
         "sales_estimator"
       ],
       "area": "Leads and pipeline",
-      "nativeStatus": "pending",
-      "nativeContracts": [],
-      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+      "nativeStatus": "implemented-contract",
+      "nativeContracts": [
+        "project_leads_update_lead_v1"
+      ],
+      "nativeGap": "Genuine hosted edit and reload persistence, revision progression and attributable audit verified; stale write rejection qualified in disposable tests."
     },
     {
       "id": "LeadsController_replaceAssignees",
@@ -329,9 +337,11 @@
         "sales_estimator"
       ],
       "area": "Leads and pipeline",
-      "nativeStatus": "pending",
-      "nativeContracts": [],
-      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+      "nativeStatus": "implemented-contract",
+      "nativeContracts": [
+        "project_leads_replace_assignees_v1"
+      ],
+      "nativeGap": "Genuine hosted lead-specific role change, test-assignee addition/removal, version progression and attributable assignment history verified; bulk assignment is separate and remains pending."
     },
     {
       "id": "LeadsController_updateTask",
@@ -356,9 +366,11 @@
         "sales_estimator"
       ],
       "area": "Leads and pipeline",
-      "nativeStatus": "pending",
-      "nativeContracts": [],
-      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+      "nativeStatus": "implemented-contract",
+      "nativeContracts": [
+        "project_leads_change_stage_v1"
+      ],
+      "nativeGap": "Genuine hosted Quoted prerequisite rejection without revision change, New-to-Engineering persistence and attributable stage history verified; other original gates qualified in disposable tests; independent PO-only positive path and full downstream operational parity remain outstanding."
     },
     {
       "id": "UsersController_list",
@@ -2181,5 +2193,23 @@
       ],
       "nativeGap": "Existing signed CRM session; no separate login."
     }
-  ]
+  ],
+  "latestQualifiedLifecycle": {
+    "checkpoint": "CP-PL-PDE-01H-UAT.2C.1",
+    "releaseRevision": "a5a12ddd308fa1e12ef6bdacb59b0c447c89b014",
+    "workflow": 48072136435,
+    "releaseArtifact": 16172889549,
+    "workerVersion": "cd7f72ac-7054-49c0-932e-5db7e4178457",
+    "hostedRole": "admin",
+    "hostedOtherRoles": "not exercised; one enabled production association; no account access changes",
+    "leadNumber": "LD-2026-0001",
+    "leadVersion": 5,
+    "hostedAuditEvents": 5,
+    "assignmentHistoryEvents": 4,
+    "stageHistoryEvents": 2,
+    "archiveAssetMatches": 962,
+    "liveAssetMatches": 26,
+    "originalOperationsVerified": 156,
+    "fullApplicationParity": false
+  }
 }
