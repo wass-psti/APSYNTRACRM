@@ -1,6 +1,6 @@
 # CP-INTRACOM-UI-05A — React-Native Repository Integration and Operational Workflow Parity
 
-**Status:** M1–M11 verified; M12 release certification pending  
+**Status:** M1–M12 verified — mainline workflow 48064266099; production Worker delivery and hosted acceptance passed  
 **Repository:** `wass-psti/APSYNTRACRM` (public)  
 **Implementation baseline:** `10223cfecc3790b6ec1b66770f58718cea5cddce`  
 **Production native activation:** Disabled — `INTRACOM_NATIVE_ENABLED=false`
@@ -30,7 +30,7 @@ React owns presentation and component lifecycle; the existing signed repository 
 | M9        | Persistence and synchronization | VERIFIED — workflow 47995000382 | Both authenticated users read the same final committed thread snapshot; both browser contexts reload and render the persisted description, replies, activity and resolution                                                                                                                                     |
 | M10       | Concurrency and recovery        | VERIFIED — workflow 47995000382 | Exact receipt replay creates one mutation; mismatched receipt payload and stale revisions return PT409; conflicting writes from two sessions produce one winner; ambiguous commit retries reuse the exact request envelope                                                                                      |
 | M11       | Responsive acceptance           | VERIFIED — workflow 48008290886 | Four viewports, six native portal surfaces and both themes; no document/body/portal horizontal overflow, no browser errors, and both disposable authenticated sessions remain on native data                                                                                                                    |
-| M12       | Release certification           | PENDING                         | Candidate full frontend regression and production build passed (workflow 48060406334 on revision `b82b6d433b81ea7f61f95093b6c95fead9c484e5`); standard mainline Cloudflare Worker delivery and exact hosted asset verification remain pending; native activation and production database state remain unchanged |
+| M12       | Release certification           | VERIFIED                         | Candidate validation 48062059028 passed; post-merge INTRACOM workflow 48063090923 passed; mainline workflow 48064266099 deployed Worker version `47e729c8-8b32-41ac-a006-9d0eaff2d785`, verified hosted asset parity and passed live INTRACOM/TimeTracker browser acceptance; native activation and production INTRACOM migration ledger remained unchanged |
 
 ## M9 — Persistence and synchronization acceptance
 
@@ -72,20 +72,20 @@ The browser log emitted `INTRACOM_M11_RESPONSIVE_ALL_PAGES_PASS · 4 viewports �
 
 ## M12 — Release certification
 
-**Status:** CANDIDATE VALIDATION VERIFIED — workflow 48060406334 on revision `b82b6d433b81ea7f61f95093b6c95fead9c484e5`; mainline merge and hosted asset parity remain pending.
+**Status:** VERIFIED — candidate workflow `48062059028` on revision `2058be9bf1852055ace542e2636a896203235367`; mainline workflow `48064266099` on revision `0479c14623ed810aee43d2e6e85734bb8d772241`.
 
-Required release checks:
+Release evidence:
 
-- Shared full frontend validation workflow `48059212387` passed on candidate revision `22e06e97c5f1d802ffe8b2791ba08d58a23b0d6f`, including seven disposable PostgreSQL jobs, frontend regression tests, production build/package steps, local Workers HTTP validation, INTRACOM source quality and Cloudflare deployment dry-run/rollback simulation.
-- Retain the passing INTRACOM disposable persistence workflow 48008290886 on M11 responsive acceptance revision `8388ea275339168ffcf71eafa904b72c6927d92c`.
-- Reconcile the candidate with latest public main `bd247fa004982a6521f0a2f9d4d7b7962c7a4ff6` through merge commit `c3791d36e4906bdaa7186580335b1e1e7a5816d4`; the latest Project Leads UI commits and all concurrent mainline changes are preserved, with zero commits behind main.
-- Confirm the candidate diff is limited to responsive acceptance tests, test assertions, workflow branch qualification and project documentation. No application runtime source, SQL migration, production record, CRM role, membership, permission or authentication is changed.
-- Keep `INTRACOM_NATIVE_ENABLED=false`. The native React portal remains unactivated in production.
-- Preserve the existing mainline release pipeline. After merge, the validated current main revision is the release intent; the standard Cloudflare Worker deployment and hosted asset verification must run. The runtime asset tree is expected to remain byte-for-byte identical because this candidate changes only tests, workflow qualification and documentation. Hosted verification must confirm that parity against the exact main revision.
-- Do not bypass, weaken or replace the existing release-intent, deployment, hosted-verification or rollback steps.
-- After merge, confirm public repository visibility, mainline CI results, unchanged production activation flag and no new production migration registration.
+- Candidate full frontend validation workflow `48062059028` passed all eight jobs on the exact M12 candidate revision.
+- Post-merge INTRACOM disposable persistence workflow `48063090923` passed PostgreSQL 17 and authenticated GoTrue/PostgREST/Chromium jobs. Browser logs confirmed M6–M11 lifecycle, persistence, concurrency, department workspace, toolbox, reports and responsive acceptance markers.
+- Mainline frontend validation workflow `48064266099` passed all seven disposable PostgreSQL jobs and every frontend validation step, including production build, local Workers HTTP checks, TypeScript, source quality, project regression tests, and desktop/mobile browser acceptance.
+- The exact main revision passed the release-intent check. The public release package and SHA-256 manifest were retained as artifact `16168489714` (`public-release-0479c14623ed810aee43d2e6e85734bb8d772241-1`, 9,383,727 bytes).
+- Cloudflare Worker version `47e729c8-8b32-41ac-a006-9d0eaff2d785` was deployed. Hosted assets matched the exact mainline build, and live responsive shell, INTRACOM and TimeTracker browser acceptance passed.
+- The isolated rollback-failure simulation passed. Production rollback was not required.
+- `INTRACOM_NATIVE_ENABLED=false` remains unchanged. The five existing INTRACOM production migration versions remain unchanged; this release added no INTRACOM migration, production discussion data, role, membership, permission or authentication changes.
+- The repository remains public.
 
-The standard deployment may publish a new Worker version while retaining the same application runtime assets. This is the existing release process, not a feature activation. The native React portal remains disabled in production.
+A later independent Chatroom enhancement merged as PR #1232 after this M12 deployment. It does not change INTRACOM. Its latest-main validation is tracked by workflow `48065961288`.
 
 ## Native functionality boundaries
 
@@ -113,7 +113,7 @@ All four ordered SQL candidates remain outside `supabase/migrations` as source c
 - `cp-ic-crm-03a-persistence.yml` replays the existing SQL candidates in disposable PostgreSQL 17 and verifies scoped reads, directory reconciliation, transaction behavior and concurrency.
 - INTRACOM disposable persistence workflow 47995000382 passes PostgreSQL 17 and GoTrue/PostgREST/Chromium jobs, including M9 and M10 acceptance markers.
 - M11 workflow 48008290886 passes PostgreSQL 17 and authenticated GoTrue/PostgREST/Chromium jobs; its browser log confirms four viewports × six native surfaces × two themes, no synthetic fallback, no horizontal overflow and no browser/console/network errors.
-- Shared frontend validation workflow `48060406334` passed on the prior candidate revision. Full frontend validation on the latest main-reconciled candidate is required before merge; after merge, the existing mainline release-intent gate controls Cloudflare deployment, hosted asset verification and rollback.
+- Candidate full frontend validation `48062059028` and mainline frontend validation/deployment `48064266099` both passed on their exact revisions. The mainline workflow verified the Cloudflare Worker deployment, hosted asset manifest, and live responsive shell, INTRACOM and TimeTracker acceptance.
 - Production native activation remains disabled until its separate release gate is explicitly completed.
 
 ## Release boundaries
