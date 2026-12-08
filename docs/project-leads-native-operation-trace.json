@@ -1,0 +1,2185 @@
+{
+  "sourceRepository": "wass-psti/Project-Leads-Pre-Design-Engineering",
+  "sourceRevision": "0bddf9e00b3038f471d5ad5f09d8a466973957fb",
+  "sourceInventory": "native/contract-inventory.json",
+  "nativeBaseline": "bd247fa004982a6521f0a2f9d4d7b7962c7a4ff6",
+  "interpretation": "Classification is static source/contract evidence, not full behavioral or hosted parity. Existing signed RPCs may cover multiple original REST operations. Partial and adapted-platform rows require additional parity review.",
+  "counts": {
+    "adapted-platform": 3,
+    "partial": 11,
+    "implemented-contract": 11,
+    "pending": 129,
+    "deferred": 2
+  },
+  "operations": [
+    {
+      "id": "HealthController_getHealth",
+      "method": "GET",
+      "path": "/api/v1/health",
+      "roles": [],
+      "area": "Platform",
+      "nativeStatus": "adapted-platform",
+      "nativeContracts": [],
+      "nativeGap": "Existing CRM deployment and health checks; not a standalone native endpoint."
+    },
+    {
+      "id": "ClientsController_list",
+      "method": "GET",
+      "path": "/api/v1/clients",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Clients",
+      "nativeStatus": "partial",
+      "nativeContracts": [
+        "project_leads_clients_v1"
+      ],
+      "nativeGap": "Bounded keyset list/search; compare all original filters and response semantics."
+    },
+    {
+      "id": "ClientsController_create",
+      "method": "POST",
+      "path": "/api/v1/clients",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Clients",
+      "nativeStatus": "implemented-contract",
+      "nativeContracts": [
+        "project_leads_write_client_v1"
+      ],
+      "nativeGap": "Create operation; genuine hosted acceptance outstanding."
+    },
+    {
+      "id": "ClientsController_checkDuplicates",
+      "method": "POST",
+      "path": "/api/v1/clients/duplicate-check",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Clients",
+      "nativeStatus": "implemented-contract",
+      "nativeContracts": [
+        "project_leads_client_duplicates_v1"
+      ],
+      "nativeGap": "Native duplicate check; genuine hosted acceptance outstanding."
+    },
+    {
+      "id": "ClientsController_getById",
+      "method": "GET",
+      "path": "/api/v1/clients/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Clients",
+      "nativeStatus": "partial",
+      "nativeContracts": [
+        "project_leads_client_detail_v1",
+        "project_leads_client_records_v1"
+      ],
+      "nativeGap": "Detail and related records via bounded RPCs; original detail presentation and contract parity outstanding."
+    },
+    {
+      "id": "ClientsController_update",
+      "method": "PATCH",
+      "path": "/api/v1/clients/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Clients",
+      "nativeStatus": "implemented-contract",
+      "nativeContracts": [
+        "project_leads_write_client_v1"
+      ],
+      "nativeGap": "Edit with version; genuine hosted acceptance outstanding."
+    },
+    {
+      "id": "ClientsController_archive",
+      "method": "DELETE",
+      "path": "/api/v1/clients/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Clients",
+      "nativeStatus": "implemented-contract",
+      "nativeContracts": [
+        "project_leads_write_client_v1"
+      ],
+      "nativeGap": "Archive with version; no hard delete."
+    },
+    {
+      "id": "ClientsController_createContact",
+      "method": "POST",
+      "path": "/api/v1/clients/{id}/contacts",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Clients",
+      "nativeStatus": "implemented-contract",
+      "nativeContracts": [
+        "project_leads_write_client_child_v1"
+      ],
+      "nativeGap": "Contact create."
+    },
+    {
+      "id": "ClientsController_updateContact",
+      "method": "PATCH",
+      "path": "/api/v1/clients/{id}/contacts/{contactId}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Clients",
+      "nativeStatus": "implemented-contract",
+      "nativeContracts": [
+        "project_leads_write_client_child_v1"
+      ],
+      "nativeGap": "Contact edit."
+    },
+    {
+      "id": "ClientsController_archiveContact",
+      "method": "DELETE",
+      "path": "/api/v1/clients/{id}/contacts/{contactId}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Clients",
+      "nativeStatus": "implemented-contract",
+      "nativeContracts": [
+        "project_leads_write_client_child_v1"
+      ],
+      "nativeGap": "Contact archive."
+    },
+    {
+      "id": "ClientsController_createSite",
+      "method": "POST",
+      "path": "/api/v1/clients/{id}/sites",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Clients",
+      "nativeStatus": "implemented-contract",
+      "nativeContracts": [
+        "project_leads_write_client_child_v1"
+      ],
+      "nativeGap": "Site create."
+    },
+    {
+      "id": "ClientsController_updateSite",
+      "method": "PATCH",
+      "path": "/api/v1/clients/{id}/sites/{siteId}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Clients",
+      "nativeStatus": "implemented-contract",
+      "nativeContracts": [
+        "project_leads_write_client_child_v1"
+      ],
+      "nativeGap": "Site edit."
+    },
+    {
+      "id": "ClientsController_archiveSite",
+      "method": "DELETE",
+      "path": "/api/v1/clients/{id}/sites/{siteId}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Clients",
+      "nativeStatus": "implemented-contract",
+      "nativeContracts": [
+        "project_leads_write_client_child_v1"
+      ],
+      "nativeGap": "Site archive."
+    },
+    {
+      "id": "ClientsController_merge",
+      "method": "POST",
+      "path": "/api/v1/clients/{sourceId}/merge",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Clients",
+      "nativeStatus": "implemented-contract",
+      "nativeContracts": [
+        "project_leads_merge_clients_v1"
+      ],
+      "nativeGap": "Atomic merge with versions."
+    },
+    {
+      "id": "LeadsController_list",
+      "method": "GET",
+      "path": "/api/v1/leads",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Leads and pipeline",
+      "nativeStatus": "partial",
+      "nativeContracts": [
+        "project_leads_registry_v1",
+        "project_leads_registry_filtered_v1"
+      ],
+      "nativeGap": "Bounded list and filters; global totals, saved views, export, original semantics not certified."
+    },
+    {
+      "id": "LeadsController_create",
+      "method": "POST",
+      "path": "/api/v1/leads",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Leads and pipeline",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "LeadsController_checkDuplicates",
+      "method": "POST",
+      "path": "/api/v1/leads/duplicate-check",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Leads and pipeline",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "LeadsController_bulkAssign",
+      "method": "POST",
+      "path": "/api/v1/leads/bulk/assign",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Leads and pipeline",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "LeadsController_bulkChangeStage",
+      "method": "POST",
+      "path": "/api/v1/leads/bulk/stage",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Leads and pipeline",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "LeadsController_getById",
+      "method": "GET",
+      "path": "/api/v1/leads/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Leads and pipeline",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "LeadsController_update",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Leads and pipeline",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "LeadsController_replaceAssignees",
+      "method": "PUT",
+      "path": "/api/v1/leads/{id}/assignees",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Leads and pipeline",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "LeadsController_updateTask",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{id}/tasks/{taskId}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Leads and pipeline",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "LeadsController_changeStage",
+      "method": "POST",
+      "path": "/api/v1/leads/{id}/stage",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Leads and pipeline",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "UsersController_list",
+      "method": "GET",
+      "path": "/api/v1/users",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Team directory",
+      "nativeStatus": "partial",
+      "nativeContracts": [
+        "project_leads_configuration_v1",
+        "project_leads_access_snapshot_v1",
+        "project_leads_role_snapshot_v1"
+      ],
+      "nativeGap": "Assignee projection and restricted membership snapshots; complete original directory pending."
+    },
+    {
+      "id": "UsersController_create",
+      "method": "POST",
+      "path": "/api/v1/users",
+      "roles": [
+        "admin"
+      ],
+      "area": "Team directory",
+      "nativeStatus": "adapted-platform",
+      "nativeContracts": [],
+      "nativeGap": "Reuse existing CRM identities. Native association workflow required for new eligible members; no separate account creation."
+    },
+    {
+      "id": "UsersController_workload",
+      "method": "GET",
+      "path": "/api/v1/users/workload",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Team directory",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "UsersController_update",
+      "method": "PATCH",
+      "path": "/api/v1/users/{id}",
+      "roles": [
+        "admin"
+      ],
+      "area": "Team directory",
+      "nativeStatus": "partial",
+      "nativeContracts": [
+        "project_leads_set_role_v1",
+        "project_leads_set_access_v1"
+      ],
+      "nativeGap": "Independent role and access only; original profile editing semantics not certified."
+    },
+    {
+      "id": "UsersController_deactivate",
+      "method": "POST",
+      "path": "/api/v1/users/{id}/deactivate",
+      "roles": [
+        "admin"
+      ],
+      "area": "Team directory",
+      "nativeStatus": "partial",
+      "nativeContracts": [
+        "project_leads_set_access_v1"
+      ],
+      "nativeGap": "Application revocation is not CRM account deactivation; preserve shared identity."
+    },
+    {
+      "id": "UsersController_listSavedViews",
+      "method": "GET",
+      "path": "/api/v1/users/{id}/saved-views",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "condition": "own-user",
+      "area": "Team directory",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "UsersController_saveView",
+      "method": "POST",
+      "path": "/api/v1/users/{id}/saved-views",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "condition": "own-user",
+      "area": "Team directory",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "ConfigurationController_getLeadIntakeConfiguration",
+      "method": "GET",
+      "path": "/api/v1/configuration/lead-intake",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Lead configuration",
+      "nativeStatus": "partial",
+      "nativeContracts": [
+        "project_leads_configuration_v1"
+      ],
+      "nativeGap": "Bounded active configuration projection; full original metadata and response parity pending."
+    },
+    {
+      "id": "ConfigurationController_listStages",
+      "method": "GET",
+      "path": "/api/v1/stages",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Lead configuration",
+      "nativeStatus": "partial",
+      "nativeContracts": [
+        "project_leads_configuration_v1"
+      ],
+      "nativeGap": "Bounded active configuration projection; full original metadata and response parity pending."
+    },
+    {
+      "id": "ConfigurationController_createStage",
+      "method": "POST",
+      "path": "/api/v1/stages",
+      "roles": [
+        "admin"
+      ],
+      "area": "Lead configuration",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "ConfigurationController_updateStage",
+      "method": "PATCH",
+      "path": "/api/v1/stages/{id}",
+      "roles": [
+        "admin"
+      ],
+      "area": "Lead configuration",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "ConfigurationController_listLeadTypes",
+      "method": "GET",
+      "path": "/api/v1/lead-types",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Lead configuration",
+      "nativeStatus": "partial",
+      "nativeContracts": [
+        "project_leads_configuration_v1"
+      ],
+      "nativeGap": "Bounded active configuration projection; full original metadata and response parity pending."
+    },
+    {
+      "id": "ConfigurationController_createLeadType",
+      "method": "POST",
+      "path": "/api/v1/lead-types",
+      "roles": [
+        "admin"
+      ],
+      "area": "Lead configuration",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "ConfigurationController_updateLeadType",
+      "method": "PATCH",
+      "path": "/api/v1/lead-types/{id}",
+      "roles": [
+        "admin"
+      ],
+      "area": "Lead configuration",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "ConfigurationController_listLeadSources",
+      "method": "GET",
+      "path": "/api/v1/lead-sources",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Lead configuration",
+      "nativeStatus": "partial",
+      "nativeContracts": [
+        "project_leads_configuration_v1"
+      ],
+      "nativeGap": "Bounded active configuration projection; full original metadata and response parity pending."
+    },
+    {
+      "id": "ConfigurationController_listLostReasons",
+      "method": "GET",
+      "path": "/api/v1/lost-reasons",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Lead configuration",
+      "nativeStatus": "partial",
+      "nativeContracts": [
+        "project_leads_configuration_v1"
+      ],
+      "nativeGap": "Bounded active configuration projection; full original metadata and response parity pending."
+    },
+    {
+      "id": "ConfigurationController_createLostReason",
+      "method": "POST",
+      "path": "/api/v1/lost-reasons",
+      "roles": [
+        "admin"
+      ],
+      "area": "Lead configuration",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "ConfigurationController_updateLostReason",
+      "method": "PATCH",
+      "path": "/api/v1/lost-reasons/{id}",
+      "roles": [
+        "admin"
+      ],
+      "area": "Lead configuration",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "EngineeringController_getWorkspace",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/engineering",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Engineering workspace",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "EngineeringController_saveBrief",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/engineering/brief",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Engineering workspace",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "EngineeringController_applyTemplate",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/engineering/template",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Engineering workspace",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "EngineeringController_createRegister",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/engineering/register",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Engineering workspace",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "EngineeringController_updateRegister",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/engineering/register/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Engineering workspace",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "EngineeringController_createVisit",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/engineering/site-visits",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Engineering workspace",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "EngineeringController_updateVisit",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/engineering/site-visits/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Engineering workspace",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "EngineeringController_createDeliverable",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/engineering/deliverables",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Engineering workspace",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "EngineeringController_updateDeliverable",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/engineering/deliverables/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Engineering workspace",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "EngineeringController_saveReviewPolicy",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/engineering/review-policy",
+      "roles": [
+        "admin"
+      ],
+      "area": "Engineering workspace",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "SitePhotosController_list",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/engineering/site-visits/{visitId}/photos",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Site visit photos",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "SitePhotosController_upload",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/engineering/site-visits/{visitId}/photos",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Site visit photos",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "SitePhotosController_download",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/engineering/site-visits/{visitId}/photos/{attachmentId}/download",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Site visit photos",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "BoqController_get",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/boq",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "BOQ and costing",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "BoqController_addCatalogProduct",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/boq/catalog",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "BOQ and costing",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "BoqController_create",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/boq/lines",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "BOQ and costing",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "BoqController_update",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/boq/lines/{lineId}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "condition": "engineer-note-only",
+      "area": "BOQ and costing",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "BoqController_archive",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/boq/lines/{lineId}/archive",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "BOQ and costing",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "BoqController_reorder",
+      "method": "PUT",
+      "path": "/api/v1/leads/{leadId}/boq/order",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "BOQ and costing",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "BoqController_currency",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/boq/currency",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "BOQ and costing",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "BoqController_preview",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/boq/import/preview",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "BOQ and costing",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "BoqController_importRows",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/boq/import",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "BOQ and costing",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "BoqController_clone",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/boq/clone",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "BOQ and costing",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "BoqController_history",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/boq/history",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "BOQ and costing",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "BoqController_fx",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/boq/fx",
+      "roles": [
+        "admin"
+      ],
+      "area": "BOQ and costing",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "BoqController_configuration",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/boq/configuration",
+      "roles": [
+        "admin"
+      ],
+      "area": "BOQ and costing",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CatalogController_products",
+      "method": "GET",
+      "path": "/api/v1/products",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CatalogController_createProduct",
+      "method": "POST",
+      "path": "/api/v1/products",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CatalogController_updateProduct",
+      "method": "PATCH",
+      "path": "/api/v1/products/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CatalogController_archiveProduct",
+      "method": "POST",
+      "path": "/api/v1/products/{id}/archive",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CatalogController_category",
+      "method": "POST",
+      "path": "/api/v1/products/categories",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CatalogController_suppliers",
+      "method": "GET",
+      "path": "/api/v1/suppliers",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CatalogController_createSupplier",
+      "method": "POST",
+      "path": "/api/v1/suppliers",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CatalogController_updateSupplier",
+      "method": "PATCH",
+      "path": "/api/v1/suppliers/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CatalogController_archiveSupplier",
+      "method": "POST",
+      "path": "/api/v1/suppliers/{id}/archive",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CatalogController_createContact",
+      "method": "POST",
+      "path": "/api/v1/suppliers/{id}/contacts",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CatalogController_updateContact",
+      "method": "PATCH",
+      "path": "/api/v1/suppliers/{id}/contacts/{contactId}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CatalogController_previewImport",
+      "method": "POST",
+      "path": "/api/v1/products/import/preview",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CatalogController_importProducts",
+      "method": "POST",
+      "path": "/api/v1/products/import",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CatalogController_supplierProducts",
+      "method": "GET",
+      "path": "/api/v1/suppliers/{id}/products",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CatalogController_saveSupplierProduct",
+      "method": "POST",
+      "path": "/api/v1/suppliers/{id}/products",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CatalogController_updateCategory",
+      "method": "PATCH",
+      "path": "/api/v1/products/categories/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CatalogController_archiveCategory",
+      "method": "POST",
+      "path": "/api/v1/products/categories/{id}/archive",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CatalogController_reassignProducts",
+      "method": "POST",
+      "path": "/api/v1/suppliers/{id}/reassign-products",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CatalogController_priceHistory",
+      "method": "GET",
+      "path": "/api/v1/suppliers/{id}/products/{productId}/history",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Catalog and suppliers",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "RfqController_availability",
+      "method": "GET",
+      "path": "/api/v1/rfqs/access",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Supplier RFQs",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "RfqController_list",
+      "method": "GET",
+      "path": "/api/v1/rfqs",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Supplier RFQs",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "RfqController_create",
+      "method": "POST",
+      "path": "/api/v1/rfqs",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Supplier RFQs",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "RfqController_update",
+      "method": "PATCH",
+      "path": "/api/v1/rfqs/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Supplier RFQs",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "RfqController_document",
+      "method": "GET",
+      "path": "/api/v1/rfqs/{id}/document",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Supplier RFQs",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "RfqController_send",
+      "method": "POST",
+      "path": "/api/v1/rfqs/{id}/send",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "condition": "delivery-deferred",
+      "area": "Supplier RFQs",
+      "nativeStatus": "deferred",
+      "nativeContracts": [],
+      "nativeGap": "Original external delivery deferred; manual fallback and non-delivery lifecycle still need native qualification."
+    },
+    {
+      "id": "RfqController_reply",
+      "method": "PATCH",
+      "path": "/api/v1/rfqs/{id}/reply",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Supplier RFQs",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "RfqController_previewImport",
+      "method": "POST",
+      "path": "/api/v1/rfqs/{id}/reply/preview",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Supplier RFQs",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "RfqController_importReply",
+      "method": "POST",
+      "path": "/api/v1/rfqs/{id}/reply/import",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Supplier RFQs",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "RfqController_finalize",
+      "method": "POST",
+      "path": "/api/v1/rfqs/{id}/finalize",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Supplier RFQs",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "RfqController_cancel",
+      "method": "POST",
+      "path": "/api/v1/rfqs/{id}/cancel",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Supplier RFQs",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "RfqController_compare",
+      "method": "GET",
+      "path": "/api/v1/rfqs/compare/{leadId}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Supplier RFQs",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "RfqController_apply",
+      "method": "POST",
+      "path": "/api/v1/rfqs/{id}/apply",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Supplier RFQs",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "RfqController_scorecards",
+      "method": "GET",
+      "path": "/api/v1/rfqs/scorecards",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Supplier RFQs",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "DatasheetController_list",
+      "method": "GET",
+      "path": "/api/v1/products/{id}/datasheets",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Product datasheets",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "DatasheetController_upload",
+      "method": "POST",
+      "path": "/api/v1/products/{id}/datasheets/{version}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Product datasheets",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "DatasheetController_download",
+      "method": "GET",
+      "path": "/api/v1/products/{id}/datasheets/{attachmentId}/download",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Product datasheets",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "QuoteController_list",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/quotes",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Quotations",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "QuoteController_create",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/quotes",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Quotations",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "QuoteController_preview",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/quotes/preview",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Quotations",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "QuoteController_update",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/quotes/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Quotations",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "QuoteController_revise",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/quotes/{id}/revise",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Quotations",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "QuoteController_document",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/quotes/{id}/document/{format}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Quotations",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "QuoteController_configureTax",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/quotes/tax-rules",
+      "roles": [
+        "admin"
+      ],
+      "area": "Quotations",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "QuoteController_configurePolicy",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/quotes/policy",
+      "roles": [
+        "admin"
+      ],
+      "area": "Quotations",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "QuoteController_requestApproval",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/quotes/{id}/request-approval",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Quotations",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "QuoteController_approve",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/quotes/{id}/approve",
+      "roles": [
+        "admin"
+      ],
+      "area": "Quotations",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "QuoteController_returnDraft",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/quotes/{id}/return-draft",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Quotations",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "QuoteController_send",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/quotes/{id}/send",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "condition": "delivery-deferred",
+      "area": "Quotations",
+      "nativeStatus": "deferred",
+      "nativeContracts": [],
+      "nativeGap": "Original external delivery deferred; manual fallback and non-delivery lifecycle still need native qualification."
+    },
+    {
+      "id": "QuoteController_decide",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/quotes/{id}/decision",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Quotations",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "QuoteController_completeFollowUp",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/quotes/follow-ups/{id}/complete",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Quotations",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "TenderController_list",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/tenders",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Pre-bid and tenders",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "TenderController_create",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/tenders",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Pre-bid and tenders",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "TenderController_update",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/tenders/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Pre-bid and tenders",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "TenderController_upload",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/tenders/{id}/documents/{version}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Pre-bid and tenders",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "TenderController_download",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/tenders/{id}/documents/{attachmentId}/download",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Pre-bid and tenders",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CollaborationController_activity",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/activity",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Collaboration",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CollaborationController_createPost",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/activity",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Collaboration",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CollaborationController_editPost",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/activity/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Collaboration",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CollaborationController_reaction",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/activity/{id}/reaction",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Collaboration",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CollaborationController_pin",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/activity/{id}/pin",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Collaboration",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CollaborationController_summarize",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/activity/{id}/summary",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Collaboration",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CollaborationController_tasks",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/work-tasks",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Collaboration",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CollaborationController_createTask",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/work-tasks",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Collaboration",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CollaborationController_editTask",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/work-tasks/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Collaboration",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CollaborationController_workload",
+      "method": "GET",
+      "path": "/api/v1/collaboration/workload",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Collaboration",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CollaborationController_inbox",
+      "method": "GET",
+      "path": "/api/v1/collaboration/notifications",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Collaboration",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CollaborationController_preferences",
+      "method": "PATCH",
+      "path": "/api/v1/collaboration/notifications/preferences",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Collaboration",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "CollaborationController_read",
+      "method": "PATCH",
+      "path": "/api/v1/collaboration/notifications/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Collaboration",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "DocumentLibraryController_list",
+      "method": "GET",
+      "path": "/api/v1/collaboration/documents/{type}/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "condition": "document-owner",
+      "area": "Document libraries",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "DocumentLibraryController_associate",
+      "method": "POST",
+      "path": "/api/v1/collaboration/documents/post/{id}/catalog/{productId}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "area": "Document libraries",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "DocumentLibraryController_upload",
+      "method": "POST",
+      "path": "/api/v1/collaboration/documents/{type}/{id}/{kind}/{version}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer"
+      ],
+      "condition": "document-owner",
+      "area": "Document libraries",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "DocumentLibraryController_download",
+      "method": "GET",
+      "path": "/api/v1/collaboration/documents/{type}/{id}/{attachmentId}/download",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "condition": "document-owner",
+      "area": "Document libraries",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "DocumentLibraryController_preview",
+      "method": "GET",
+      "path": "/api/v1/collaboration/documents/{type}/{id}/{attachmentId}/preview",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "condition": "document-owner",
+      "area": "Document libraries",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "DocumentLibraryController_matches",
+      "method": "GET",
+      "path": "/api/v1/collaboration/documents/post/{id}/catalog-matches",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Document libraries",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "TimelineController_list",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/timeline",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Lead timeline",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "TimelineController_export",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/timeline/ics",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Lead timeline",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "KnowledgeController_list",
+      "method": "GET",
+      "path": "/api/v1/collaboration/knowledge",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Knowledge and templates",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "KnowledgeController_template",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/templates/{kind}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Knowledge and templates",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "HandoverController_get",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/handover",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Handover",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "HandoverController_createOrder",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/handover/purchase-orders",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Handover",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "HandoverController_updateOrder",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/handover/purchase-orders/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Handover",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "HandoverController_assignManager",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/handover/manager",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Handover",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "HandoverController_completeItem",
+      "method": "PATCH",
+      "path": "/api/v1/leads/{leadId}/handover/checklist/{id}",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Handover",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "HandoverController_generateProcurement",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/handover/procurement",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Handover",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "HandoverController_procurementDocument",
+      "method": "GET",
+      "path": "/api/v1/leads/{leadId}/handover/procurement/{format}",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Handover",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "HandoverController_complete",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/handover/complete",
+      "roles": [
+        "admin",
+        "sales_estimator"
+      ],
+      "area": "Handover",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "HandoverController_reopen",
+      "method": "POST",
+      "path": "/api/v1/leads/{leadId}/handover/reopen",
+      "roles": [
+        "admin"
+      ],
+      "area": "Handover",
+      "nativeStatus": "pending",
+      "nativeContracts": [],
+      "nativeGap": "No equivalent native contract established; port original service and test before exposing."
+    },
+    {
+      "id": "IdentityController_session",
+      "method": "GET",
+      "path": "/api/v1/identity/session",
+      "roles": [
+        "admin",
+        "sales_estimator",
+        "engineer",
+        "viewer"
+      ],
+      "area": "Identity",
+      "nativeStatus": "adapted-platform",
+      "nativeContracts": [
+        "project_leads_context_v1"
+      ],
+      "nativeGap": "Existing signed CRM session; no separate login."
+    }
+  ]
+}
