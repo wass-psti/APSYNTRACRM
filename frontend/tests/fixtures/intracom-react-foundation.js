@@ -1,6 +1,7 @@
 import { createElement as h } from "react";
 import { createRoot } from "react-dom/client";
-import { mountIntracomReactHost } from "../../apps/Intracom/ui/generated/intracom-react-host.js?v=cp-intracom-ui-04a-20261204";
+import { mountIntracomReactHost } from "../../apps/Intracom/ui/generated/intracom-react-host.js?v=cp-intracom-ui-05a-20261208";
+import { WORK_MANAGEMENT_WORKSPACE_ID } from "../../workspace-identity.js";
 import {
   Badge,
   Button,
@@ -14,23 +15,59 @@ import {
   SurfaceCard,
 } from "../../apps/Intracom/ui/components.js";
 
-const nativeModule = {
-  mountNativeIntracom(container, props) {
-    const legacy = document.createElement("section");
-    legacy.className = "intracom";
-    legacy.dataset.testNativeLegacy = "true";
-    legacy.textContent = "Native INTRACOM renderer mounted";
-    container.append(legacy);
-    window.__nativeMountProps = props;
-    return {
-      ready: Promise.resolve(true),
-      dispose() {
-        window.__nativeDisposed = true;
-        legacy.remove();
-      },
-    };
+const fixtureUserId = "00000000-0000-4000-8000-000000000021";
+const nativeProps = {
+  auth: { isSignedIn: true, userId: fixtureUserId },
+  api: {
+    async rpc(name) {
+      if (name === "intracom_directory_v1") {
+        return {
+          contract: "intracom-directory-v1",
+          workspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
+          actor: {
+            id: fixtureUserId,
+            name: "Fixture Employee",
+            departmentId: "ENG",
+            company: "WASS",
+          },
+          departments: [
+            {
+              id: "ENG",
+              name: "Engineering",
+              parentId: null,
+              canPost: true,
+              canModerate: true,
+            },
+          ],
+          people: [
+            {
+              id: fixtureUserId,
+              name: "Fixture Employee",
+              departmentId: "ENG",
+              company: "WASS",
+              office: null,
+              eligibleDepartments: ["ENG"],
+              hrReadable: false,
+            },
+          ],
+          canReport: true,
+          officeAvailable: false,
+        };
+      }
+      if (name === "intracom_list_v1") {
+        return {
+          contract: "intracom-list-v1",
+          workspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
+          items: [],
+          nextCursor: null,
+        };
+      }
+      throw new Error("Unexpected native fixture RPC: " + name);
+    },
   },
+  workspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
 };
+window.__nativeMountProps = nativeProps;
 
 window.__intracomMount = mountIntracomReactHost(
   document.querySelector("#intracom-root"),
@@ -41,15 +78,7 @@ window.__intracomReady = true;
 
 window.__nativeMount = mountIntracomReactHost(
   document.querySelector("#native-intracom-root"),
-  {
-    module: nativeModule,
-    mode: "native",
-    props: {
-      auth: { isSignedIn: true, userId: "fixture-user" },
-      api: { rpc() {} },
-      workspaceId: "fixture-workspace",
-    },
-  },
+  { module: null, mode: "native", props: nativeProps },
 );
 await window.__nativeMount.ready;
 window.__nativeReady = true;
