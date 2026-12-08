@@ -666,7 +666,7 @@ export function renderTimeTrackerLog({
   '<details class="tt-log-secondary-analytics"><summary>Attendance insights · '+summary.historical+' earlier · '+summary.today+' today</summary>'+
    locationDistribution(rows)+dailyOperations(rows,now)+shiftProgress(rows,now)+
    (!adminEligible?'<p class="tt-log-footnote">Read-only history of authorized sessions, today and earlier.</p>':'')+
-   '<p class="tt-log-footnote">Daily operations use the current Philippine date. Search narrows records and CSV only. Click any record to view its details in a popup. Authorized standard employee records can be selected in bulk; OJT corrections are individual. Intern attendance is drawn from the latest signed OJT snapshot (up to 100 entries).</p>'+
+   '<p class="tt-log-footnote">Daily operations use the current Philippine date. Search narrows records and CSV only. Click any record to view its details in a popup. Authorized standard employee records can be selected in bulk; OJT corrections are individual. Intern attendance is drawn from the latest signed OJT snapshot.</p>'+
   '</details>'+(adminEditor||adminDeleteConfirm?'':renderTimeTrackerLogDetailDialog({row:rows.find(r=>expandedRecordIds.includes(r.id))||null,now,
     gpsEligible,gpsData,gpsBusy,gpsError,gpsErrorRecordId,mapEnabled,mapTheme,
     adminEligible,adminFullAccess,adminCanCreate,ojtAdminEligible,adminBusy,selectedIds}))+
