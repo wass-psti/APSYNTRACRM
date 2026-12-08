@@ -829,6 +829,7 @@ export function renderTimeTrackerNative({
   geoPromptVisible=!!ojtGeoProgress;geoMessage=ojtGeoProgress;clockStage=ojtGeoProgress?'location':'idle';
  }
  const verified=result?.status==='VERIFIED_READ';
+ const ojtAdminEligible=verified&&['System Admin','IT Administrator'].includes(result?.access?.moduleRole);
  const employeesEligible=verified&&canViewTimeTrackerEmployees(result.access);
  const selected=((view==='employees'&&!employeesEligible)||(view==='team'&&teamEligible!==true)||
   (view==='gps'&&gpsEligible!==true)||(view==='leave'&&(!verified||sharedOjt)))?'clock':
@@ -892,7 +893,7 @@ export function renderTimeTrackerNative({
   filters:logFilters,now,busy,
   gpsEligible:logGpsEligible,gpsData:logGpsData,gpsBusy:logGpsBusy,gpsError:logGpsError,
   gpsErrorRecordId:logGpsErrorRecordId,expandedRecordIds:logExpandedRecordIds,mapEnabled,mapTheme,
-  adminEligible,adminFullAccess,adminCanCreate,adminDirectory,
+  adminEligible,adminFullAccess,adminCanCreate,ojtAdminEligible,adminDirectory,
   adminDepartments:adminEditor?.departments||result.access?.departmentCatalog?.departments||[],
   selectedIds:adminSelectedIds,adminEditor,adminDeleteConfirm,adminBusy,adminError,adminSuccess
  });
