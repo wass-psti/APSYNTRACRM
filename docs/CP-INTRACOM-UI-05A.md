@@ -1,36 +1,58 @@
 # CP-INTRACOM-UI-05A — React-Native Repository Integration and Operational Workflow Parity
 
-**Status:** Candidate implementation; CI and hosted acceptance pending  
+**Status:** M1–M8 merged and verified; M9–M10 under candidate acceptance; M11–M12 pending  
 **Repository:** `wass-psti/APSYNTRACRM` (public)  
-**Pre-implementation public main:** `84f90a999ab372dce514f26b73a5d9d120285eec`  
+**Implementation baseline:** `10223cfecc3790b6ec1b66770f58718cea5cddce`  
 **Production native activation:** Disabled — `INTRACOM_NATIVE_ENABLED=false`
 
 ## Objective
 
-Unify the completed React portal and the existing native Supabase repository through one shared React application architecture. Replace the separate imperative native portal presentation without changing the existing repository adapter, six signed RPC contracts, four ordered SQL candidates, authentication, CRM roles, grants or database structure.
+Unify the completed React portal and the existing native Supabase repository through one shared React application architecture. Preserve the existing repository adapter, six signed RPC contracts, ordered SQL candidates, authentication, CRM roles, grants and production database structure.
 
 ## Recommended technical approach
 
 Use the shared React application host for both modes. Keep `DemoPortal` isolated as the existing synthetic demonstration mode and mount `NativePortal` only when the existing native-mode flag is explicitly enabled by its separate release gate. The native React component consumes `createIntracomRepository` and the existing CRM RPC client; it does not create a second data layer, persist native content in browser storage, or fall back to synthetic records.
 
-This is the smallest complete integration: React owns presentation and component lifecycle; the existing signed repository remains authoritative for data and mutations; the existing six RPCs and four SQL candidate fingerprints remain unchanged.
+React owns presentation and component lifecycle; the existing signed repository remains authoritative for data and mutations. Continue using the existing six RPC contracts and disposable GoTrue/PostgREST/Chromium harness. No new production data model or permission surface is required for M9–M10.
 
 ## Implementation scope and milestones
 
-| Milestone | Deliverable                     | Measurable acceptance                                                                                                                                                   |
-| --------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M1        | Architecture reconciliation     | Current public main, existing repository adapter, six signed RPC contracts and four candidate fingerprints reconciled                                                   |
-| M2        | Shared React host               | Demo and native modes use one React mount lifecycle; no dynamic import or mount of the legacy imperative native renderer                                                |
-| M3        | Native directory integration    | Existing TimeTracker-first UUID projection consumed dynamically; 43/43 reconciled Work Management identities remain authoritative                                       |
-| M4        | React Discussion Feed           | Native search, filters, status views, sorting and cursor pagination use the signed list contract                                                                        |
-| M5        | React Thread Detail             | Original post, replies, activity timeline, resolution history and search-result focus targets render from the signed detail contract                                    |
-| M6        | Lifecycle integration           | Create, edit, reply, hide reply, update, transfer, request-close, close, request-reopen, reopen and pin use the existing command adapter                                |
-| M7        | Department Workspaces           | Real department projection and department-filtered discussions; no synthetic department fallback                                                                        |
-| M8        | Daily Toolbox and Reports       | Live toolbox counts and existing participation/report RPCs; no simulated scheduled snapshot or office attribution                                                       |
-| M9        | Persistence and synchronization | Reload persistence and two distinct disposable authenticated users observe committed changes after refresh                                                              |
-| M10       | Concurrency and recovery        | Existing request receipts, duplicate prevention, stale-write handling and exact-envelope retry remain intact                                                            |
-| M11       | Responsive acceptance           | 1440×900, 834×1112, 1024×768 and 390×844 in light and dark themes, with no horizontal overflow                                                                          |
-| M12       | Release certification           | Frontend regression, PostgreSQL candidate replay, disposable GoTrue/PostgREST browser tests, production build, Cloudflare deployment and hosted asset verification pass |
+| Milestone | Deliverable | Status | Measurable acceptance |
+| --- | --- | --- | --- |
+| M1 | Architecture reconciliation | VERIFIED — PR #1192 | Shared host, repository adapter, six signed RPC contracts and ordered SQL candidates reconciled |
+| M2 | Shared React host | VERIFIED — PR #1192 | Demo and native modes use one React mount lifecycle; no legacy imperative native renderer is mounted |
+| M3 | Native directory integration | VERIFIED — PR #1192 | TimeTracker-first UUID projection; 43 reconciled Work Management identities remain authoritative |
+| M4 | React Discussion Feed | VERIFIED — PR #1192 | Native search, filters, status views, sorting and cursor pagination use the signed list contract |
+| M5 | React Thread Detail | VERIFIED — PR #1192 | Original post, replies, activity timeline, resolution history and focus targets use the signed detail contract |
+| M6 | Lifecycle integration | VERIFIED — PR #1215 | All 11 lifecycle commands; revision history, receipt replay, moderation, stale-write rejection and two-session browser lifecycle |
+| M7 | Department Workspaces | VERIFIED — PR #1219 | Seven live department projections, 43 unique disposable identities, department-filtered lists and browser acceptance |
+| M8 | Daily Toolbox and Reports | VERIFIED — PR #1220 | Live status/owner counts, priority/due metrics, report filters, contributor rankings and publication-department attribution |
+| M9 | Persistence and synchronization | CURRENT CANDIDATE | Both authenticated users read the same final committed thread snapshot; both browser contexts reload and render the persisted description, replies, activity and resolution |
+| M10 | Concurrency and recovery | CURRENT CANDIDATE | Exact receipt replay creates one mutation; mismatched receipt payload and stale revisions return PT409; conflicting writes from two sessions produce one winner; ambiguous commit retries reuse the exact request envelope |
+| M11 | Responsive acceptance | PENDING | 1440×900, 834×1112, 1024×768 and 390×844 across light/dark themes, with no horizontal overflow or browser errors |
+| M12 | Release certification | PENDING | Frontend regression, PostgreSQL candidate replay, disposable GoTrue/PostgREST browser tests, production build, Cloudflare deployment and hosted asset verification pass |
+
+## M9 — Persistence and synchronization acceptance
+
+The candidate extends the existing authenticated browser lifecycle test after reopen:
+
+- Reload the author and receiving-department browser contexts independently.
+- Verify both signed repository sessions read identical thread, reply, event, resolution and revision snapshots.
+- Verify the final status, department, owner, priority, pin state and edited description.
+- Verify hidden replies remain hidden, visible replies remain visible, and closure/reopening events and resolution history survive reload.
+- Verify the React interface renders the same committed state after each reload.
+- Keep all test users and records disposable; no production discussion records are created.
+
+## M10 — Concurrency and recovery acceptance
+
+The candidate extends the existing GoTrue/PostgREST tests without changing the RPC contract:
+
+- Replay an identical request envelope and verify the stored receipt returns the original result.
+- Reuse the same request ID with a different payload and require `PT409`; verify no second thread is created.
+- Submit a stale edit after a newer reply has advanced the thread version and require `PT409`; verify the newer description remains unchanged.
+- Race an author edit and receiving-owner update from two distinct authenticated sessions using the same expected version. Exactly one operation may commit; the loser must receive `PT409`, and the winning version must have exactly one event.
+- Retain the existing concurrent close, duplicate receipt, ambiguous commit and exact-envelope retry acceptance.
+- Verify version and event history contain no duplicate mutations.
 
 ## Native functionality boundaries
 
@@ -38,33 +60,33 @@ Implemented UI is limited to the current six signed RPC contracts: Discussion Fe
 
 Notifications, read/follow state, administrative membership editing, scheduled toolbox snapshots, recognition, office attribution and file storage remain deferred. The native UI must not simulate these capabilities.
 
-The command receipt supports exact request-envelope retry while the mounted component retains the uncertain request. Recovery after a full browser reload or browser closure is not supported by the current contract and is not claimed.
+The command receipt supports exact request-envelope retry while the mounted component retains the uncertain request. Recovery after a full browser reload or browser closure is not supported by the current contract and is not claimed. M9 verifies committed data after reload; it does not claim recovery of an unresolved in-memory request after the browser is closed.
 
 ## Candidate integrity
 
-All four SQL candidates remain outside `supabase/migrations` and are unchanged. Their exact source fingerprints are checked by the new frontend regression:
+All four ordered SQL candidates remain outside `supabase/migrations` as source candidates; the production native foundation was separately applied and reconciled under CP-INTRACOM-NATIVE-01A. Their exact source fingerprints remain covered by the existing frontend regression:
 
-| Order | Candidate                               |  Bytes | SHA-256                                                            |
-| ----: | --------------------------------------- | -----: | ------------------------------------------------------------------ |
-|     1 | `intracom-core-persistence.sql`         | 19,685 | `2b612356376d39643c49c5e3db6924195f829d70a929ad74a9137a9a1bd6a9b9` |
-|     2 | `intracom-core-read.sql`                | 14,229 | `783cb6f0e042c17827caadc93b368978d226e2d7e6d0971953e3d429ab786688` |
-|     3 | `intracom-signed-rpc.sql`               | 14,707 | `f819269bbc690387ea149a392710b5b025b5869734d65496a74f5151628d8bfe` |
-|     4 | `intracom-directory-reconciliation.sql` |  6,163 | `5eb16470b1ccaacb1c70f7e676e4b12ee5a903ff4865d4d37b6e0fff024a3bae` |
+| Order | Candidate | Bytes | SHA-256 |
+| ---: | --- | ---: | --- |
+| 1 | `intracom-core-persistence.sql` | 19,685 | `2b612356376d39643c49c5e3db6924195f829d70a929ad74a9137a9a1bd6a9b9` |
+| 2 | `intracom-core-read.sql` | 14,229 | `783cb6f0e042c17827caadc93b368978d226e2d7e6d0971953e3d429ab786688` |
+| 3 | `intracom-signed-rpc.sql` | 14,707 | `f819269bbc690387ea149a392710b5b025b5869734d65496a74f5151628d8bfe` |
+| 4 | `intracom-directory-reconciliation.sql` | 6,163 | `5eb16470b1ccaacb1c70f7e676e4b12ee5a903ff4865d4d37b6e0fff024a3bae` |
 
 ## Required verification
 
 - `npm run build:intracom-react` produces one self-contained React bundle and stylesheet with no unresolved React imports or imperative native renderer.
 - `npm run test:intracom-ui-05a` passes component/adapter tests and the production-bundle browser fixture.
-- `cp-ic-crm-03a-persistence.yml` replays all four ordered candidates in a disposable PostgreSQL 17 database and verifies scoped reads, directory reconciliation, transaction behavior and concurrency.
-- Two genuine disposable GoTrue sessions use PostgREST and the React native UI for create, exact-receipt retry, reply, cross-user refresh, transfer, close, reopen, toolbox and reporting.
+- `cp-ic-crm-03a-persistence.yml` replays the existing SQL candidates in disposable PostgreSQL 17 and verifies scoped reads, directory reconciliation, transaction behavior and concurrency.
+- Two genuine disposable GoTrue sessions use PostgREST and the React native UI for lifecycle operations, M9 reload persistence, M10 conflicting writes, receipt replay, ambiguous commit recovery, M7 department projections and M8 toolbox/report acceptance.
 - Browser acceptance covers all four viewports, both themes, no synthetic fallback, no duplicate form IDs, no horizontal overflow and no browser/console errors.
-- The existing shared frontend workflow passes on the candidate revision.
-- After merge, the existing Cloudflare Worker deployment completes and hosted static assets match the exact main revision.
+- The shared frontend workflow passes on the exact candidate revision.
+- Production native activation remains disabled until its separate release gate is explicitly completed.
 
 ## Release boundaries
 
 - Keep the repository public and merge only after all candidate checks pass.
-- Deploy through the existing Cloudflare Worker pipeline after merge; verify hosted asset fingerprints.
 - Keep `INTRACOM_NATIVE_ENABLED=false`; production native activation remains a separate milestone.
-- Do not register/apply SQL, seed memberships, change CRM roles/grants, change authentication, introduce new migrations or alter production discussion/HR data.
+- Do not register/apply SQL, seed memberships, change CRM roles/grants, change authentication, introduce new migrations or alter production discussion/HR data as part of M9–M10.
+- Use the existing Cloudflare Worker release pipeline only for approved release changes; verify hosted asset fingerprints before declaring deployment acceptance.
 - Do not introduce gradient descent, backpropagation, training, retraining, fine-tuning or model-parameter optimization mechanisms.
