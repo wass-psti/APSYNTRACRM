@@ -105,7 +105,7 @@ begin
 end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000013',false);
 select set_config('request.jwt.claim.session_id','00000000-0000-4000-8000-000000000303',false);
-do $ declare w uuid:='00000000-0000-4000-8000-000000000001'; result jsonb; k uuid:=gen_random_uuid();
+do $$ declare w uuid:='00000000-0000-4000-8000-000000000001'; result jsonb; k uuid:=gen_random_uuid();
 begin
  assert exists(select 1 from jsonb_array_elements(public.intracom_directory_v1(w)->'departments') d where d->>'id'='HR');
  begin
