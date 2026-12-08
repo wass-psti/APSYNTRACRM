@@ -143,7 +143,7 @@ export function AttachmentPreview({
       className: "chatroom-preview-dialog",
       "aria-label": "Attachment preview: " + media.name,
       "data-expanded": expanded ? "true" : "false",
-      onCancel: (event) => {
+      onCancel: (event: { preventDefault(): void }) => {
         event.preventDefault();
         onClose();
       },
