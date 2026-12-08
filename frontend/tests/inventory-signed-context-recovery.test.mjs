@@ -151,7 +151,7 @@ test('existing write and unknown operation invalidation remain in place',async()
  assert.equal(api.contextReadGeneration,generation+1);
  reads[0].resolve({});await request;
  const sources=[
-  ['supabase/migrations/20261204140000_cp_shell_04_workspace_app_order.sql','apsyntra_app_order_read'],
+  ['supabase/migrations/20261208024100_cp_shell_04_workspace_app_order.sql','apsyntra_app_order_read'],
   ['supabase/migrations/20261205090000_cp_tt_avatars_01_workspace_member_avatars.sql','apsyntra_workspace_member_avatars'],
   ['supabase/migrations/20261203170000_cp_tt_ot_interns_hr_notifications.sql','timetracker_notifications']
  ];
