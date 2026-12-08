@@ -1,8 +1,8 @@
 # CP-CRM-FE-RESP-01A — Global CRM Top-Bar Responsive Overflow Remediation
 
-**Status:** IMPLEMENTED — automated and production acceptance pending  
-**Implementation branch:** `cp-crm-fe-resp-01a-20261208`  
-**Starting main revision:** `1c0ab720b57a9a16cbd69edc42241260a20f456b`  
+**Status:** IMPLEMENTED — responsive correction consolidated into the existing shell stylesheet; final branch CI and production acceptance pending  
+**Implementation branch:** `cp-crm-fe-resp-01a-final-20261208`  
+**Starting main revision:** `44b21ad1ff5cd0d71439dc0047439cc8391061b3`  
 **Certified application baseline:** `ce0a7df199f06fc80e77bc98c73dcb8c23b58bc6`
 
 ## Objective
@@ -15,23 +15,27 @@ Correct the shared CRM top bar at tablet and mobile widths without changing appl
 
 The compact top-bar rules in `frontend/monday-inspired-ui.css` hide the informational `.top-pill` at widths up to 1000px. A later CP-SHELL-01 control rule uses a higher-specificity `:is(...)` selector and assigns `display: inline-flex` to the same pill. The later rule wins the cascade, unintentionally restoring the “Secure session” pill at the 837px breakpoint.
 
-That informational pill occupies horizontal space in the global `.top-actions` group and defeats the intended compact-header layout. The previous production investigation measured an approximately 121px overrun. The status pill is not an interactive action.
+That informational pill occupies horizontal space in the global `.top-actions` group and defeats the intended compact-header layout. The top-actions flex item could also shrink while its synchronization, activity, notification, and account children retained fixed widths. The account control could therefore extend beyond the top bar even when the session pill was hidden. The application-role-tabs variant exposed the same width conflict at 1024px. The issue is a shared shell flex-allocation defect, not an Order Intake registry defect.
 
 ## M2 — Responsive correction
 
-Added `frontend/crm-global-topbar-responsive.css` as the final source in the deterministic stylesheet manifest and generated bundle.
+Integrated the responsive correction into the existing `frontend/monday-inspired-ui.css` global shell stylesheet, after its existing top-bar rules. The active responsive rules are consolidated in the existing `frontend/monday-inspired-ui.css`. The established `frontend/crm-global-topbar-responsive.css` source remains as a comment-only compatibility slot in the 91-file manifest, preserving the certified stylesheet indices and cascade order without duplicating active rules.
 
 The correction:
 
-- Restores the existing compact breakpoint by hiding only the informational session pill at widths up to 1000px.
+- Hides only the informational session pill through 1100px, matching the existing application-role-tabs compact breakpoint.
+- Keeps the global top-actions group as a non-shrinking flex unit.
+- Compacts the synchronization button to its status icon through 1100px; the existing accessible button label and title remain available.
+- Preserves the smaller 29px synchronization target and 30px activity/notification targets on narrow mobile widths.
+- Bounds the conditional OJT switch action at 96px through 1300px and presents it as a 29px labeled icon on narrow mobile widths.
 - Allows the breadcrumb to shrink without expanding the document.
 - Truncates long current-route labels rather than clipping top-bar actions.
 - Removes the redundant “Workspace” breadcrumb prefix at widths up to 600px.
 - Constrains application role tabs to a horizontally scrollable region when the top bar is narrow.
 
-The synchronization control, Board Activity, Notifications, Account entry, and application role tabs remain present and operable.
+Synchronization, Board Activity, Notifications, Account, and application role-tab controls remain present, visible, and operable.
 
-Updated the stylesheet manifest, generated CSS bundle, HTML source manifest, and CSS cache-busting revision. No JavaScript, backend, database, authentication, authorization, or dependency changes are included.
+Regenerated the existing CSS bundle from the unchanged stylesheet source manifest. The compatibility source remains in the ordered manifest and HTML source comment but contains no active rules. The CSS bundle was regenerated from the latest mainline sources, including the concurrent TimeTracker stylesheet additions. The existing cache-busting revision from the initial CP-CRM-FE-RESP-01A merge remains in place. No application JavaScript, backend, database, authentication, authorization, RPC contract, or dependency changes are included. Only the responsive browser acceptance script was updated.
 
 ## M3–M4 — Responsive and theme acceptance
 
@@ -45,9 +49,11 @@ The browser test exercises:
 - Document, body, top-bar, breadcrumb, and action-group horizontal containment.
 - Visibility and containment of synchronization, activity, notifications, and account controls.
 - Reachability of the final application role tab after horizontal scrolling.
+- The conditional OJT switch action, including its compact mobile representation and accessible label.
 - Browser errors and stylesheet request failures.
 
-**Automated results:** PENDING  
+**Connected-device Chromium diagnostic:** 48/48 scenarios passed across both themes, all eight requested widths, application-role-tab layouts at 837px, 1024px, 1280px and 1440px, and the optional OJT switch action. Document and top-bar horizontal overflow measured zero; all four standard controls and the optional fifth OJT control remained visible and contained.  
+**Mainline CI results:** PENDING — the prior follow-up run reached the responsive assertions but failed on Chromium's automatic root-level favicon 404; the revised fixture intercepts only that unrelated probe.  
 **Production authenticated results:** PENDING
 
 ## M5–M6 — Cross-application regression
@@ -58,7 +64,7 @@ Dashboard and Order Intake regression results will be recorded after the qualifi
 
 ## M7 — Merge and production delivery
 
-**Status:** PENDING
+**Status:** PENDING — the first mainline validation run stopped at the 837px account-control containment assertion. The follow-up fixed the action-group sizing, extended the compact breakpoint through 1100px, and added coverage for the optional OJT action. A subsequent regression run exposed 18 stylesheet-order assertions after the compatibility source was removed. Restoring the path as a comment-only compatibility slot preserved the 91-file manifest order and all 4,877 frontend tests passed (4,875 passed, 0 failed, 2 skipped). The latest-main candidate must repeat validation before merge and production deployment.
 
 Required release evidence:
 
