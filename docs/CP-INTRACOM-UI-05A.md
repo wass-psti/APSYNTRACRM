@@ -30,7 +30,7 @@ React owns presentation and component lifecycle; the existing signed repository 
 | M9        | Persistence and synchronization | VERIFIED — workflow 47995000382 | Both authenticated users read the same final committed thread snapshot; both browser contexts reload and render the persisted description, replies, activity and resolution                                                      |
 | M10       | Concurrency and recovery        | VERIFIED — workflow 47995000382 | Exact receipt replay creates one mutation; mismatched receipt payload and stale revisions return PT409; conflicting writes from two sessions produce one winner; ambiguous commit retries reuse the exact request envelope       |
 | M11       | Responsive acceptance           | VERIFIED — workflow 48008290886 | Four viewports, six native portal surfaces and both themes; no document/body/portal horizontal overflow, no browser errors, and both disposable authenticated sessions remain on native data                                     |
-| M12       | Release certification           | PENDING                         | Full frontend regression and production bundle build pass on the exact candidate; no unintended production deployment, native activation or database mutation; hosted runtime parity is confirmed if no deployable asset changed |
+| M12       | Release certification           | PENDING                         | Full frontend regression, production build, standard Cloudflare Worker deployment and exact hosted asset verification pass; native activation and production database state remain unchanged |
 
 ## M9 — Persistence and synchronization acceptance
 
@@ -76,14 +76,15 @@ The browser log emitted `INTRACOM_M11_RESPONSIVE_ALL_PAGES_PASS · 4 viewports �
 
 Required release checks:
 
-- Run the shared `apsyntra-frontend.yml` workflow on the candidate branch, including its disposable PostgreSQL suites, frontend regression tests and production build/package steps.
+- Run the shared `apsyntra-frontend.yml` workflow on the candidate branch, including its disposable PostgreSQL suites, frontend regression tests, production build/package steps and Cloudflare dry-run validation.
 - Retain the passing INTRACOM disposable persistence workflow 48008290886 on the exact M11 candidate.
-- Confirm the candidate diff is limited to responsive acceptance tests, test assertions, workflow branch qualification and project documentation. No application runtime source, SQL migration, production record, CRM role, membership or permission is changed.
+- Confirm the candidate diff is limited to responsive acceptance tests, test assertions, workflow branch qualification and project documentation. No application runtime source, SQL migration, production record, CRM role, membership, permission or authentication is changed.
 - Keep `INTRACOM_NATIVE_ENABLED=false`. The native React portal remains unactivated in production.
-- Do not deploy when the production runtime bundle is unchanged. In that case, verify the existing Cloudflare Worker origin and its hosted asset fingerprints remain at the certified baseline. A production deployment is required only if a deployable runtime asset changes and the existing release-intent mechanism authorizes it.
+- Preserve the existing mainline release pipeline. After merge, the validated current main revision is the release intent; the standard Cloudflare Worker deployment and hosted asset verification must run. The runtime asset tree is expected to remain byte-for-byte identical because this candidate changes only tests, workflow qualification and documentation. Hosted verification must confirm that parity against the exact main revision.
+- Do not bypass, weaken or replace the existing release-intent, deployment, hosted-verification or rollback steps.
 - After merge, confirm public repository visibility, mainline CI results, unchanged production activation flag and no new production migration registration.
 
-This release decision avoids a no-op production deployment: the M11 candidate changes test and documentation assets only, not the deployed application runtime.
+The standard deployment may publish a new Worker version while retaining the same application runtime assets. This is the existing release process, not a feature activation. The native React portal remains disabled in production.
 
 ## Native functionality boundaries
 
