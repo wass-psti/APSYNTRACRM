@@ -1,9 +1,9 @@
 import { WORK_MANAGEMENT_WORKSPACE_ID, isWorkspaceId } from "../../workspace-identity.js";
 import { PROJECT_LEADS_APPLICATION } from "./registration.js";
-export function createProjectLeadsAccessRepository({auth,api,workspaceId}={}){
+export function createProjectLeadsAccessRepository({auth,api,workspaceId,isCurrent=()=>true}={}){
  const actor=auth?.userId;
  function check(){
-  if(!auth?.isSignedIn||!isWorkspaceId(actor)||auth.userId!==actor||workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID||typeof api?.rpc!=="function")throw Error("Project Leads management context changed.");
+  if(!isCurrent()||!auth?.isSignedIn||!isWorkspaceId(actor)||auth.userId!==actor||workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID||typeof api?.rpc!=="function")throw Error("Project Leads management context changed.");
  }
  function validRow(row){
   return isWorkspaceId(row?.userId)&&isWorkspaceId(row?.projectUserId)&&PROJECT_LEADS_APPLICATION.roles.includes(row.role)&&typeof row.enabled==="boolean"&&Number.isInteger(row.revision)&&row.revision>0;
@@ -13,6 +13,9 @@ export function createProjectLeadsAccessRepository({auth,api,workspaceId}={}){
   const result=await api.rpc("project_leads_"+kind+"_snapshot_v1",{p_workspace_id:workspaceId});
   check();
   if(result?.contract!=="project-leads-"+kind+"-v1"||result.workspaceId!==workspaceId||result.actorCrmId!==actor||!Array.isArray(result.assignments)||!result.assignments.every(validRow))throw Error("Invalid Project Leads management snapshot.");
+  if(new Set(result.assignments.map(row=>row.userId)).size!==result.assignments.length||
+   new Set(result.assignments.map(row=>row.projectUserId)).size!==result.assignments.length)
+   throw Error("Duplicate Project Leads membership mapping.");
   return result.assignments;
  }
  async function change(kind,row,value){

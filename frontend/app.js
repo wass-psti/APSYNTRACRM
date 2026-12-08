@@ -281,7 +281,7 @@ import {mountRoleConfigurationMotion,stopRoleConfigurationMotion} from './role-c
 import {mountUserRoleMotion,stopUserRoleMotion} from './user-role-visuals.js';
 import {settingsIcon,mountSettingsMotion,stopSettingsMotion} from './settings-visuals.js';
 import {crmPlatformRoleChangeNeeded,FUELTRANS_WORKSPACE_ROLES,SCOPED_SIX_MODULE_IDS,UserRoleManagementClient,renderUserRoleManagement,selectDefaultUserRoleTarget,defaultModuleRoleForAssignment,MODULE_ROLE_OPTIONS,APSYNTRA_CRM_PLATFORM_ROLES,moduleRoleDisplayLabel,nativeBatchRole} from './user-role-management.js?v=cp-native-access-split-02d';
-import {hasSeparatedNativeAccess,nativeAccessRole,nativeAccessEnabled,nativeRoleModuleForApplication,isIneffectiveCharterLegacy,fueltransClientAccessAllowed} from './native-access-policy.js?v=cp-native-access-split-02d';
+import {nativeAccessModuleOptions,nativeAccessRoleOptions,hasSeparatedNativeAccess,nativeAccessRole,nativeAccessEnabled,nativeRoleModuleForApplication,isIneffectiveCharterLegacy,fueltransClientAccessAllowed} from './native-access-policy.js?v=cp-native-access-split-02d';
 import {parseSignedCrmRole,signedCrmRoleLabel,signedCrmIdentityLabel,currentSignedCrmRole} from './crm-role-context.js';
 import {workspaceRelationFromCatalog,workspaceRelationLabel,workspaceDisplayName} from './workspace-relation-context.js?v=cp-inv-crm-01b4';
 
@@ -472,7 +472,7 @@ const ojtIdentityGate=new OjtIdentityGate({client:timeTrackerOjt,storage:(()=>{t
 let ojtGateMarkup='';
 const fundTracker=new FundTrackerNativeClient({auth,api:db});
 const roleConfig=new RoleConfigurationClient(db);
-const userRoleManager=new UserRoleManagementClient(db);
+const userRoleManager=new UserRoleManagementClient(db,{auth,isCurrent:workspaceId=>state.context?.workspace_id===workspaceId&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending});
 let systemAdminClient=null;
 async function getSystemAdminClient(){
  if(!systemAdminClient){
@@ -4388,6 +4388,7 @@ async function loadUserRoleManagement(){
   !user.protected&&user.id!==state.context?.user_id).map(user=>user.id));
  state.userRoleBatchSelected=state.userRoleBatchSelected.filter(id=>validTargets.has(id));
  const availableNativeModules=state.userRoleBatchModulesSelected.filter(moduleId=>{
+  if(moduleId==='project-leads')return state.userRoleData.projectLeadsAccessAvailable===true;
   if(moduleId==='fueltrans')return state.userRoleData.fueltransWorkspaceAvailable===true;
   if(moduleId==='tool-traceability')return state.userRoleData.toolTraceabilityWorkspaceAvailable===true;
   if(moduleId==='fund-released-tracker')return state.userRoleData.frtWorkspaceAvailable===true;
@@ -4417,7 +4418,7 @@ async function loadSystemAdminManagement(){
  state.systemAdminError='';
  return state.systemAdminData;
 }
-async function applyUserRoleChange({userId,scope,resourceId,role,enabled,expectedUpdatedAt,operation='legacy'}){
+async function applyUserRoleChange({userId,scope,resourceId,role,enabled,expectedUpdatedAt,expectedRevision,operation='legacy'}){
  if(state.adminVerified!==true||!(await roleConfig.adminVerified()))throw new ApiError('CRM Administrator required.',403);
  const identity=await auth.getVerifiedUser(),ctx=await db.context();
  if(identity?.id!==ctx.user_id||ctx.user_id!==state.context?.user_id||
@@ -4429,7 +4430,7 @@ async function applyUserRoleChange({userId,scope,resourceId,role,enabled,expecte
  if(scope==='module'){
   await assignmentTools.writeNativeApplicationRoleAssignment(userRoleManager,{
    workspaceId:ctx.workspace_id,userId,moduleId:resourceId,role,enabled,
-   expectedUpdatedAt,snapshot:state.userRoleData,operation
+   expectedUpdatedAt,expectedRevision,snapshot:state.userRoleData,operation
   });
  }else{
   await userRoleManager.mutate({workspaceId:ctx.workspace_id,userId,scope,
@@ -13386,7 +13387,7 @@ async function action(name,button){
    }
    const targetEmails=selectedIds.map(id=>snapshot.users.find(user=>user.id===id)?.email).filter(Boolean);
    const appLabels=applications.map(item=>{
-    const name=ROLE_MODULE_OPTIONS.find(([id])=>id===item.moduleId)?.[1]||item.moduleId;
+    const name=nativeAccessModuleOptions(ROLE_MODULE_OPTIONS,snapshot).find(([id])=>id===item.moduleId)?.[1]||item.moduleId;
     return '<li>'+e(name)+' — '+e(enabled?'Grant access (retain existing role or use application default)':'Revoke access (retain role)')+'</li>';
    }).join('');
    const fields='<div class="note">Review '+plan.operations.length+' planned member/application changes across '+
@@ -13419,7 +13420,7 @@ async function action(name,button){
        const previous=plan.operations[index];
        return op.userId===previous.userId&&op.resourceId===previous.resourceId&&
         op.role===previous.role&&op.enabled===previous.enabled&&
-        op.expectedUpdatedAt===previous.expectedUpdatedAt&&op.clientManaged===previous.clientManaged;
+        op.expectedUpdatedAt===previous.expectedUpdatedAt&&op.expectedRevision===previous.expectedRevision&&op.clientManaged===previous.clientManaged;
       });
      if(!sameOperations||JSON.stringify(freshPlan.unchanged)!==JSON.stringify(plan.unchanged)||
         JSON.stringify(freshPlan.skipped)!==JSON.stringify(plan.skipped))
@@ -13432,7 +13433,7 @@ async function action(name,button){
       try{
        await assignmentTools.writeNativeApplicationRoleAssignment(userRoleManager,{
         workspaceId:ctx.workspace_id,userId:op.userId,moduleId:op.resourceId,
-        role:op.role,enabled:op.enabled,expectedUpdatedAt:op.expectedUpdatedAt,
+        role:op.role,enabled:op.enabled,expectedUpdatedAt:op.expectedUpdatedAt,expectedRevision:op.expectedRevision,
         snapshot:current,operation:'access'
        });
        writeResults.push({op,error:''});
@@ -13778,7 +13779,7 @@ async function action(name,button){
      if(resourceId==='tool-traceability'&&
        state.userRoleData.toolTraceabilityWorkspaceAvailable!==true)
        throw new ApiError('Tool Traceability workspace membership is not installed yet.',409);
-     const scopedAllowed=['material-request-hub','toolbox-issues','tool-traceability','fund-released-tracker'].includes(resourceId)||
+     const scopedAllowed=(resourceId==='project-leads'&&accessOnly&&state.userRoleData.projectLeadsAccessAvailable===true)||['material-request-hub','toolbox-issues','tool-traceability','fund-released-tracker'].includes(resourceId)||
        (resourceId==='charter-navigator'&&state.userRoleData.charterWorkspaceAvailable===true)||
        (SCOPED_SIX_MODULE_IDS.includes(resourceId)&&state.userRoleData.scopedSixAvailable===true);
      const globalScopeBlocked=!scopedAllowed&&workspaceCount>1;
@@ -13789,18 +13790,19 @@ async function action(name,button){
    const record=scope==='module'?
       state.userRoleData.moduleAssignments.find(r=>r.userId===userId&&r.moduleId===resourceId):
       state.userRoleData.boardAssignments.find(r=>r.userId===userId&&r.boardId===resourceId);
+   if(resourceId==='project-leads'&&(!accessOnly||state.userRoleData.projectLeadsAccessAvailable!==true||!record))throw new ApiError('Existing signed Project Leads membership required.',409);
    if(record?.role==='owner')throw new ApiError('Board owner is protected.',403);
-   const options=scope==='module'?(resourceId==='fueltrans'&&state.userRoleData.fueltransWorkspaceAvailable===true?FUELTRANS_WORKSPACE_ROLES:MODULE_ROLE_OPTIONS[resourceId]):['viewer','editor'];
+   const options=scope==='module'?(resourceId==='fueltrans'&&state.userRoleData.fueltransWorkspaceAvailable===true?FUELTRANS_WORKSPACE_ROLES:nativeAccessRoleOptions(resourceId,MODULE_ROLE_OPTIONS[resourceId])):['viewer','editor'];
    if(!options?.length)throw new ApiError('Unsupported role resource.');
    if(accessOnly&&nativeAccessEnabled(resourceId,record,options)===enabled){toast('Application access is already in the requested state.');break;}
    const current=accessOnly?nativeAccessRole(resourceId,record,options,state.userRoleData):scope==='module'?defaultModuleRoleForAssignment(resourceId,record,options):
       (record?.role&&options.includes(record.role)?record.role:options[0]);
-   const label=scope==='module'?ROLE_MODULE_OPTIONS.find(m=>m[0]===resourceId)?.[1]:
+   const label=scope==='module'?nativeAccessModuleOptions(ROLE_MODULE_OPTIONS,state.userRoleData).find(m=>m[0]===resourceId)?.[1]:
       state.userRoleData.boards.find(b=>b.id===resourceId)?.name;
    if(!label)throw new ApiError('Unknown board or application.');
    const fields='<div class="note">Target: '+e(user.name||user.email)+' / '+e(label)+
        '. The change is enforced immediately by the existing central backend and recorded in immutable audit history.</div>'+
-      (accessOnly?'<p>Existing supported application roles are retained. First-time grants use '+e(moduleRoleDisplayLabel(resourceId,current))+'. Manage roles inside the application.</p>'+(isIneffectiveCharterLegacy(resourceId,record)?'<p>The old Employee entry is not an effective Charter role. This grant creates a workspace user membership without changing the legacy record.</p>':''):
+      (accessOnly?(resourceId==='project-leads'?'<p>The existing mapped role is retained. Manage roles inside Project Leads.</p>':'<p>Existing supported application roles are retained. First-time grants use '+e(moduleRoleDisplayLabel(resourceId,current))+'. Manage roles inside the application.</p>')+(isIneffectiveCharterLegacy(resourceId,record)?'<p>The old Employee entry is not an effective Charter role. This grant creates a workspace user membership without changing the legacy record.</p>':''):
        enabled?select('Role','role',options.map(r=>[r,moduleRoleDisplayLabel(resourceId,r)]),current):'');
    const reviewedWorkspace=state.context?.workspace_id,reviewedActor=state.context?.user_id;
    openModal(accessOnly?(enabled?'Grant application access':'Revoke application access'):(enabled?'Assign / modify':'Revoke')+' role',fields,async fd=>{
@@ -13815,7 +13817,7 @@ async function action(name,button){
         state.userRoleData=fresh;
        }
        await applyUserRoleChange({userId,scope,resourceId,role:accessOnly?current:enabled?String(fd.get('role')):current,
-        enabled,expectedUpdatedAt:record?.updatedAt||null,operation:accessOnly?'access':'legacy'});}
+        enabled,expectedUpdatedAt:record?.updatedAt||null,expectedRevision:record?.revision,operation:accessOnly?'access':'legacy'});}
       finally{state.userRoleBusy=false;render();}
    },{submitLabel:accessOnly?(enabled?'Grant access':'Confirm revoke access'):enabled?'Apply role change':'Confirm revoke access',destructive:!enabled});
    break;
@@ -16242,7 +16244,7 @@ root.addEventListener('change',event=>{
   if(element.matches('[data-user-role-batch-app]')&&
      state.view==='role-configuration'&&state.roleTab==='application-access'){
    const moduleId=String(element.value||'');
-   if(!ROLE_MODULE_OPTIONS.some(([id])=>id===moduleId))return;
+   if(!nativeAccessModuleOptions(ROLE_MODULE_OPTIONS,state.userRoleData).some(([id])=>id===moduleId))return;
    const selected=new Set(state.userRoleBatchModulesSelected);
    if(element.checked)selected.add(moduleId);else selected.delete(moduleId);
    state.userRoleBatchModulesSelected=[...selected];

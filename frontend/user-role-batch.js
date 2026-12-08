@@ -2,7 +2,7 @@
  * The backend remains the final authorization authority for each individual write.
  */
 import {MODULE_ROLE_OPTIONS,FUELTRANS_WORKSPACE_ROLES,SCOPED_SIX_MODULE_IDS} from './user-role-management.js';
-import {hasSeparatedNativeAccess,nativeAccessRole,isIneffectiveCharterLegacy,fueltransClientAccessAllowed,isFueltransClientRole} from './native-access-policy.js?v=cp-native-access-split-02d';
+import {nativeAccessRoleOptions,hasSeparatedNativeAccess,nativeAccessRole,isIneffectiveCharterLegacy,fueltransClientAccessAllowed,isFueltransClientRole} from './native-access-policy.js?v=cp-native-access-split-02d';
 
 export function planUserRoleBatch(data,{userIds=[],actorUserId=null,scope,resourceId,role,enabled=true,nativeAccessOnly=false}={}){
  if(!data||!Array.isArray(data.users)||!Array.isArray(data.boards)||
@@ -12,7 +12,7 @@ export function planUserRoleBatch(data,{userIds=[],actorUserId=null,scope,resour
  const users=[...new Set(userIds)];
  if(!users.length)throw Error('Select at least one workspace member');
  if(scope==='module'){
-  const valid=resourceId==='fueltrans'?
+  const valid=resourceId==='project-leads'?nativeAccessOnly&&data.projectLeadsAccessAvailable===true&&nativeAccessRoleOptions(resourceId,[]).includes(role):resourceId==='fueltrans'?
     data.fueltransWorkspaceAvailable===true&&(FUELTRANS_WORKSPACE_ROLES.includes(role)||
      (nativeAccessOnly&&data.fueltransClientAccessAvailable===true&&isFueltransClientRole(role))):
     Object.hasOwn(MODULE_ROLE_OPTIONS,resourceId)&&MODULE_ROLE_OPTIONS[resourceId].includes(role);
@@ -32,7 +32,7 @@ export function planUserRoleBatch(data,{userIds=[],actorUserId=null,scope,resour
    if(SCOPED_SIX_MODULE_IDS.includes(resourceId)&&
      data.scopedSixAvailable!==true&&user.activeWorkspaceCount!==1)
     throw Error('Workspace-scoped application role management is unavailable');
-   const isWorkspaceScoped=['material-request-hub','fueltrans','toolbox-issues',
+   const isWorkspaceScoped=(resourceId==='project-leads'&&data.projectLeadsAccessAvailable===true)||['material-request-hub','fueltrans','toolbox-issues',
      'tool-traceability','fund-released-tracker'].includes(resourceId)||
      (resourceId==='charter-navigator'&&data.charterWorkspaceAvailable===true)||
      (SCOPED_SIX_MODULE_IDS.includes(resourceId)&&data.scopedSixAvailable===true);
@@ -54,6 +54,8 @@ export function planUserRoleBatch(data,{userIds=[],actorUserId=null,scope,resour
   }
   const record=(scope==='module'?data.moduleAssignments:data.boardAssignments).find(a=>
    a.userId===userId&&(scope==='module'?a.moduleId:a.boardId)===resourceId);
+  if(scope==='module'&&resourceId==='project-leads'&&(!record||record.role!==role||!Number.isInteger(record.revision)||record.revision<1))
+   throw Error('Project Leads requires an existing signed membership mapping.');
   if(scope==='board'&&record?.role==='owner')
    throw Error('Protected board owner cannot be modified: '+user.email);
   const isActive=scope==='board'?Boolean(record):Boolean(record?.enabled);
@@ -61,6 +63,7 @@ export function planUserRoleBatch(data,{userIds=[],actorUserId=null,scope,resour
   if(enabled&&isActive&&record.role===role){unchanged.push(userId);continue;}
   operations.push(Object.freeze({userId,scope,resourceId,role:enabled?role:record.role,
    enabled,expectedUpdatedAt:record?.updatedAt||null,
+   ...(resourceId==='project-leads'?{expectedRevision:record.revision}:{}),
    ...(resourceId==='fueltrans'&&record?.clientManaged===true?{clientManaged:true}:{})}));
  }
  return Object.freeze({operations:Object.freeze(operations),unchanged:Object.freeze(unchanged),
@@ -85,12 +88,12 @@ export function planNativeApplicationBatch(data,{
  const seen=new Set();
  for(const application of applications){
   const moduleId=application?.moduleId,role=application?.role;
-  if(!Object.hasOwn(MODULE_ROLE_OPTIONS,moduleId)||seen.has(moduleId))
+  if((!Object.hasOwn(MODULE_ROLE_OPTIONS,moduleId)&&!(moduleId==='project-leads'&&data.projectLeadsAccessAvailable===true))||seen.has(moduleId))
    throw Error('Select each supported native application only once');
   seen.add(moduleId);
   const roles=moduleId==='fueltrans'?
    (data.fueltransWorkspaceAvailable===true?FUELTRANS_WORKSPACE_ROLES:[]):
-   MODULE_ROLE_OPTIONS[moduleId];
+   nativeAccessRoleOptions(moduleId,MODULE_ROLE_OPTIONS[moduleId]);
   if(!hasSeparatedNativeAccess(moduleId)&&!roles.includes(role))throw Error('Select a supported role for '+moduleId);
  }
  const operations=[],unchanged=[],skipped=[];
@@ -99,7 +102,7 @@ export function planNativeApplicationBatch(data,{
    try{
     const moduleId=application.moduleId;
     const record=data.moduleAssignments.find(a=>a.userId===userId&&a.moduleId===moduleId);
-    const options=moduleId==='fueltrans'?FUELTRANS_WORKSPACE_ROLES:MODULE_ROLE_OPTIONS[moduleId];
+    const options=moduleId==='fueltrans'?FUELTRANS_WORKSPACE_ROLES:nativeAccessRoleOptions(moduleId,MODULE_ROLE_OPTIONS[moduleId]);
     const role=hasSeparatedNativeAccess(moduleId)?nativeAccessRole(moduleId,record,options,data):application.role;
     const legacyNoAccess=!enabled&&isIneffectiveCharterLegacy(moduleId,record);
     const planningData=legacyNoAccess?{...data,moduleAssignments:data.moduleAssignments.filter(a=>a!==record)}:data;

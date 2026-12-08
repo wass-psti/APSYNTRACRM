@@ -25,3 +25,43 @@ test("access and role mutations have separate payloads and preserve the other di
  assert.equal(Object.hasOwn(calls[1].args,"p_role"),false);assert.equal(Object.hasOwn(calls[2].args,"p_enabled"),false);
  f.auth.userId=target;await assert.rejects(r.accessSnapshot(),/context changed/);
 });
+
+import {UserRoleManagementClient} from "../user-role-management.js";
+import {planNativeApplicationBatch} from "../user-role-batch.js";
+import {writeNativeApplicationRoleAssignment} from "../native-application-role-assignment.js";
+import {nativeAccessModuleOptions} from "../native-access-policy.js";
+test("central signed mapping and bulk dispatch retain roles and integer revisions",async()=>{
+ const f=fixture(),target="30000000-0000-4000-8000-000000000002",missing="30000000-0000-4000-8000-000000000003";
+ let row={userId:target,projectUserId:id,role:"engineer",enabled:false,revision:7};
+ const calls=[];
+ const api={rpc:async(name,args)=>{
+  calls.push({name,args});
+  if(name==="apsyntra_role_user_management_snapshot")return {adminVerified:true,workspaceId,users:[target,missing].map(id=>({id,activeWorkspaceCount:2})),modules:[],moduleAssignments:[],boards:[],boardAssignments:[]};
+  if(name==="apsyntra_crm_platform_role_snapshot")return {adminVerified:true,workspaceId,roles:[]};
+  if(name==="apsyntra_role_tooltrace_workspace_snapshot")throw Object.assign(Error("not installed"),{status:404,code:"PGRST202"});
+  if(name==="project_leads_access_snapshot_v1")return {contract:"project-leads-access-v1",workspaceId,actorCrmId:user,assignments:[row]};
+  if(name==="project_leads_set_access_v1"){
+   assert.equal(args.p_expected_revision,row.revision);assert.equal(Object.hasOwn(args,"p_role"),false);
+   row={...row,enabled:args.p_enabled,revision:row.revision+1};
+   return {...row,contract:"project-leads-membership-change-v1",workspaceId};
+  }
+  throw Error("Unexpected RPC "+name);
+ }};
+ const inactive=new UserRoleManagementClient(api,{auth:f.auth});
+ assert.equal((await inactive.snapshot(workspaceId)).projectLeadsAccessAvailable,undefined);
+ assert.equal(calls.some(c=>c.name.startsWith("project_leads")),false);
+ const client=new UserRoleManagementClient(api,{auth:f.auth,projectLeadsEnabled:true});
+ const snapshot=await client.snapshot(workspaceId);
+ assert.equal(nativeAccessModuleOptions([],snapshot)[0][0],"project-leads");
+ const plan=planNativeApplicationBatch(snapshot,{userIds:[target,missing],actorUserId:user,applications:[{moduleId:"project-leads",role:null}],enabled:true});
+ assert.equal(plan.operations.length,1);assert.equal(plan.skipped.length,1);
+ const op=plan.operations[0];assert.equal(op.expectedRevision,7);assert.equal(op.role,"engineer");
+ const input={workspaceId,userId:target,moduleId:"project-leads",role:op.role,enabled:true,expectedRevision:op.expectedRevision,snapshot,operation:"access"};
+ await assert.rejects(()=>writeNativeApplicationRoleAssignment(client,{...input,expectedRevision:6}),/revision changed/);
+ await assert.rejects(()=>writeNativeApplicationRoleAssignment(client,{...input,operation:"role"}),/revision changed/);
+ await writeNativeApplicationRoleAssignment(client,input);
+ const refreshed=await client.snapshot(workspaceId);
+ assert.equal(refreshed.moduleAssignments[0].revision,8);
+ assert.equal(refreshed.moduleAssignments[0].role,"engineer");
+ assert.equal(refreshed.moduleAssignments[0].enabled,true);
+});

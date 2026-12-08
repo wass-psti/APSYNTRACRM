@@ -2,6 +2,14 @@
  * versioned, signed membership services remain authoritative.
  * New grants use each application's ordinary non-administrative role.
  */
+import { PROJECT_LEADS_APPLICATION } from './apps/ProjectLeads/registration.js';
+export function nativeAccessModuleOptions(legacy, snapshot) {
+ return snapshot?.projectLeadsAccessAvailable===true
+  ? [...legacy, ['project-leads',PROJECT_LEADS_APPLICATION.name]] : legacy;
+}
+export function nativeAccessRoleOptions(moduleId, legacy) {
+ return moduleId==='project-leads'?PROJECT_LEADS_APPLICATION.roles:legacy;
+}
 export const NATIVE_ACCESS_DEFAULTS=Object.freeze({
  'time-tracker':'Employee','fueltrack-plus':'User','tradelink':'User',
  'toolbox-issues':'viewer','fund-released-tracker':'REQUESTOR','fueltrans':'viewer',
@@ -16,7 +24,7 @@ const MODULE_KEYS=Object.freeze({
  charter:'charter-navigator'
 });
 export function hasSeparatedNativeAccess(moduleId){
- return Object.hasOwn(NATIVE_ACCESS_DEFAULTS,moduleId);
+ return moduleId==='project-leads'||Object.hasOwn(NATIVE_ACCESS_DEFAULTS,moduleId);
 }
 export function nativeRoleModuleForApplication(application){
  return MODULE_KEYS[application?.id]??null;
@@ -39,6 +47,9 @@ export function fueltransClientAccessAllowed(snapshot,record,enabled){
 }
 export function nativeAccessRole(moduleId,record,options,snapshot){
  if(!hasSeparatedNativeAccess(moduleId))throw Error('Unknown native application.');
+ if(moduleId==='project-leads'&&
+  (snapshot?.projectLeadsAccessAvailable!==true||!record||!Number.isInteger(record.revision)||record.revision<1))
+  throw Error('Project Leads requires an existing signed membership mapping.');
  const role=record&&!isIneffectiveCharterLegacy(moduleId,record)?record.role:NATIVE_ACCESS_DEFAULTS[moduleId];
  if(!options.includes(role)&&!(moduleId==='fueltrans'&&
   fueltransClientAccessAllowed(snapshot,record,false)&&isFueltransClientRole(role)))

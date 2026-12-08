@@ -23,6 +23,7 @@ export async function writeNativeApplicationRoleAssignment(
     role,
     enabled,
     expectedUpdatedAt = null,
+    expectedRevision = null,
     snapshot,
     operation = "legacy",
   } = {},
@@ -39,6 +40,14 @@ export async function writeNativeApplicationRoleAssignment(
     throw Error("Invalid native application role change");
   const common = { workspaceId, userId, role, enabled };
 
+  if (moduleId === "project-leads") {
+    const record = assignmentFor(snapshot, userId, moduleId);
+    if (operation !== "access" || snapshot?.projectLeadsAccessAvailable !== true ||
+        !record || record.role !== role || record.revision !== expectedRevision ||
+        !Number.isInteger(expectedRevision) || expectedRevision < 1)
+      throw Error("Project Leads signed access mapping or revision changed.");
+    return manager.setProjectLeadsAccess({workspaceId, record, enabled});
+  }
   if (
     moduleId === "toolbox-issues" &&
     operation === "role" &&
