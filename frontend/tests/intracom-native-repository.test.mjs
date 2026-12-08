@@ -50,3 +50,22 @@ test('toolbox and participation validate actual server result shapes',async()=>{
   assert.equal((await f.repository.loadParticipation({start:'2026-12-01',end:'2026-12-03'})).contributors,0);
   await assert.rejects(f.repository.loadParticipation({start:'2026-12-03',end:'2026-12-01'}),/date range/);
 });
+
+test('receipt recovery returns only the current actor\'s signed command acknowledgement',async()=>{
+  const response=envelope('intracom-command-receipt-v1',{
+    requestId,
+    found:true,
+    response:{contract:'intracom-command-v1',workspaceId,requestId,threadId,version:1,replayed:true}
+  });
+  const f=fixture((name)=>response);
+  const receipt=await f.repository.loadReceipt(requestId);
+  assert.equal(receipt.found,true);
+  assert.equal(receipt.response.threadId,threadId);
+  assert.deepEqual(f.calls,[{name:'intracom_receipt_v1',args:{p_workspace_id:workspaceId,p_request_id:requestId}}]);
+  const missing=fixture(()=>envelope('intracom-command-receipt-v1',{requestId,found:false,response:null}));
+  assert.equal((await missing.repository.loadReceipt(requestId)).found,false);
+  const wrong=fixture(()=>envelope('intracom-command-receipt-v1',{
+    requestId:'00000000-0000-4000-8000-000000000202',found:false,response:null
+  }));
+  await assert.rejects(wrong.repository.loadReceipt(requestId),/receipt response/);
+});
