@@ -853,6 +853,19 @@ try {
     if (before !== after) fail('Project Leads candidate altered existing CRM schema or records.');
     const tables=readPsql(container,"select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='project_leads' and c.relkind='r' and c.relrowsecurity",'Verify private Project Leads tables');
     if(tables!=='55') fail('Project Leads private table count mismatch.');
+    // Install both signed candidates against real retained CRM helper definitions.
+    for (const file of ['project-leads-signed-registry.sql','project-leads-access-management.sql']) {
+      run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Apply '+file+' in disposable replay',{stdio:'pipe',input:readFileSync(join(root,'supabase/migration-candidates',file))});
+    }
+    const functions=readPsql(container,"select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'",'Verify eight new signed RPCs');
+    if(functions!=='8') fail('Expected eight Project Leads RPCs.');
+    // Compare the existing database after removing only the eight candidate-created
+    // public wrappers in this disposable stack. The private schema is excluded.
+    const remove="DROP FUNCTION "+"public.project_leads_context_v1(uuid), public.project_leads_registry_v1(uuid,integer,timestamptz,uuid,text,text), public.project_leads_clients_v1(uuid,integer,uuid,text,text), public.project_leads_configuration_v1(uuid), public.project_leads_access_snapshot_v1(uuid), public.project_leads_set_access_v1(uuid,uuid,boolean,integer), public.project_leads_role_snapshot_v1(uuid), public.project_leads_set_role_v1(uuid,uuid,text,integer)"+";";
+    readPsql(container,remove,'Remove only candidate wrappers for existing-object comparison');
+    const afterSigned=run('docker',args,'Compare existing CRM after signed candidates',{stdio:'pipe'}).stdout.replace(/^\\(?:un)?restrict .*$/gm,'');
+    if(before!==afterSigned) fail('Signed candidates altered existing CRM schema or records.');
+    console.log('PROJECT_LEADS_FULL_SIGNED_REPLAY_PASS');
     console.log('PROJECT_LEADS_FULL_CRM_REPLAY_PASS');
   }
   console.log('\nCP_TT_CRM_02A_8_REPLAY_PASS');
