@@ -36,12 +36,12 @@ jobs:
           CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
-          for file in supabase/tests/project-leads/fixture.sql supabase/migration-candidates/project-leads-foundation.sql supabase/migration-candidates/project-leads-signed-registry.sql supabase/tests/project-leads/acceptance.sql; do
+          for file in supabase/tests/project-leads/fixture.sql supabase/migration-candidates/project-leads-foundation.sql supabase/migration-candidates/project-leads-signed-registry.sql supabase/tests/project-leads/acceptance.sql supabase/migration-candidates/project-leads-access-management.sql supabase/tests/project-leads/access-acceptance.sql; do
             docker exec -i "$CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1 < "$file"
           done
       - name: Native repository tests and source syntax
         run: |
-          node --test frontend/tests/project-leads-native.test.mjs
+          node --test frontend/tests/project-leads-native.test.mjs scripts/disposable-replay-ports.test.mjs
           node --check frontend/apps/ProjectLeads/Registry.js
   full-replay:
     runs-on: ubuntu-latest

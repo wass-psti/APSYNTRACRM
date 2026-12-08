@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { isCatalogFixtureOrderValid } from './m45-replay-catalog-order.mjs';
+import {legacyInventoryPorts,validateReplayPorts} from './disposable-replay-ports.mjs';
 
 const cliVersion = '2.121.0';
 const baselineVersion = '20260916100000';
@@ -30,6 +31,7 @@ const productionRoutineCatalogFixtureVersion = '20261203100002';
 // Inventory uses an explicitly separate disposable stack. Historical callers
 // retain the original project ID and configuration.
 const inventoryReplay = process.env.CP_INV_CRM_02A1_REPLAY === '1';
+const inventoryPorts=inventoryReplay?validateReplayPorts(process.env.CP_INV_CRM_REPLAY_PORTS?JSON.parse(process.env.CP_INV_CRM_REPLAY_PORTS):legacyInventoryPorts):null;
 const projectId = inventoryReplay ? 'cp-inv-crm-02a1-replay' : 'cp-tt-crm-02a8-replay';
 const root = process.cwd();
 const migrationsDir = join(root, 'supabase', 'migrations');
@@ -415,8 +417,8 @@ function createWorkdir(source) {
     '',
     '[db]',
     'major_version = 17',
-    'port = ' + (inventoryReplay ? 56432 : 55432),
-    ...(inventoryReplay ? ['shadow_port = 56420'] : []),
+    'port = ' + (inventoryReplay ? inventoryPorts.db : 55432),
+    ...(inventoryReplay ? ['shadow_port = '+inventoryPorts.shadow] : []),
     '',
     '[db.migrations]',
     'enabled = true',
@@ -427,12 +429,12 @@ function createWorkdir(source) {
     'sql_paths = []',
     '',
     ...(inventoryReplay ? [
-      '[api]', 'port = 56431', '',
-      '[studio]', 'port = 56433', '',
-      '[inbucket]', 'port = 56434', '',
-      '[db.pooler]', 'port = 56439', '',
-      '[analytics]', 'port = 56437', 'vector_port = 56438', '',
-      '[edge_runtime]', 'inspector_port = 56430', '',
+      '[api]', 'port = '+inventoryPorts.api, '',
+      '[studio]', 'port = '+inventoryPorts.studio, '',
+      '[inbucket]', 'port = '+inventoryPorts.inbucket, '',
+      '[db.pooler]', 'port = '+inventoryPorts.pooler, '',
+      '[analytics]', 'port = '+inventoryPorts.analytics, 'vector_port = '+inventoryPorts.vector, '',
+      '[edge_runtime]', 'inspector_port = '+inventoryPorts.inspector, '',
     ] : []),
   ].join('\n'), 'utf8');
 
@@ -853,6 +855,19 @@ try {
     if (before !== after) fail('Project Leads candidate altered existing CRM schema or records.');
     const tables=readPsql(container,"select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='project_leads' and c.relkind='r' and c.relrowsecurity",'Verify private Project Leads tables');
     if(tables!=='55') fail('Project Leads private table count mismatch.');
+    // Install both signed candidates against real retained CRM helper definitions.
+    for (const file of ['project-leads-signed-registry.sql','project-leads-access-management.sql']) {
+      run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Apply '+file+' in disposable replay',{stdio:'pipe',input:readFileSync(join(root,'supabase/migration-candidates',file))});
+    }
+    const functions=readPsql(container,"select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'",'Verify eight new signed RPCs');
+    if(functions!=='8') fail('Expected eight Project Leads RPCs.');
+    // Compare the existing database after removing only the eight candidate-created
+    // public wrappers in this disposable stack. The private schema is excluded.
+    const remove="DROP FUNCTION "+"public.project_leads_context_v1(uuid), public.project_leads_registry_v1(uuid,integer,timestamptz,uuid,text,text), public.project_leads_clients_v1(uuid,integer,uuid,text,text), public.project_leads_configuration_v1(uuid), public.project_leads_access_snapshot_v1(uuid), public.project_leads_set_access_v1(uuid,uuid,boolean,integer), public.project_leads_role_snapshot_v1(uuid), public.project_leads_set_role_v1(uuid,uuid,text,integer)"+";";
+    readPsql(container,remove,'Remove only candidate wrappers for existing-object comparison');
+    const afterSigned=run('docker',args,'Compare existing CRM after signed candidates',{stdio:'pipe'}).stdout.replace(/^\\(?:un)?restrict .*$/gm,'');
+    if(before!==afterSigned) fail('Signed candidates altered existing CRM schema or records.');
+    console.log('PROJECT_LEADS_FULL_SIGNED_REPLAY_PASS');
     console.log('PROJECT_LEADS_FULL_CRM_REPLAY_PASS');
   }
   console.log('\nCP_TT_CRM_02A_8_REPLAY_PASS');

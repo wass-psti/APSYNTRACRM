@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import {allocateReplayPorts} from './disposable-replay-ports.mjs';
 
 const root = process.cwd();
 const project = 'cp-inv-crm-02a1-replay';
@@ -66,7 +67,9 @@ assert.equal(run('docker',['ps','-a','--filter','name=^/'+container+'$','--forma
 const isolated=mkdtempSync(join(tmpdir(),'cp-inv-02a1-'));
 let workdir;
 try {
-  run('node',['scripts/run-stage-g-m45-migration-replay.mjs'],{env:{...process.env,TMPDIR:isolated,CP_INV_CRM_02A1_REPLAY:'1',CP_TT_OT_CUMULATIVE_REPLAY:'1',CP_TT_CRM_02A8_KEEP_STACK:'1'}});
+  const ports=await allocateReplayPorts();
+  console.log('Allocated isolated Inventory replay ports: '+JSON.stringify(ports));
+  run('node',['scripts/run-stage-g-m45-migration-replay.mjs'],{env:{...process.env,TMPDIR:isolated,CP_INV_CRM_02A1_REPLAY:'1',CP_TT_OT_CUMULATIVE_REPLAY:'1',CP_TT_CRM_02A8_KEEP_STACK:'1',CP_INV_CRM_REPLAY_PORTS:JSON.stringify(ports)}});
   const dirs=readdirSync(isolated,{withFileTypes:true}).filter(x=>x.isDirectory()&&x.name.startsWith('cp-tt-crm-02a8-'));
   assert.equal(dirs.length,1,'Expected exactly one replay workdir');
   workdir=join(isolated,dirs[0].name);
@@ -74,8 +77,8 @@ try {
   assert.equal(prior.status,'PASS','Previous exact-baseline replay must pass');
   assert.equal(prior.runtime?.project_id,project,'Replay must use the dedicated Inventory stack');
   const bindings=JSON.parse(run('docker',['inspect','--format','{{json .HostConfig.PortBindings}}',container],{capture:true}));
-  assert(Object.values(bindings).flat().some(binding=>binding.HostPort==='56432'),'Inventory database must bind its dedicated port');
-  report.runtime={project_id:project,database_port:56432};
+  assert(Object.values(bindings).flat().some(binding=>binding.HostPort===String(ports.db)),'Inventory database must bind its dedicated port');
+  report.runtime={project_id:project,database_port:ports.db,ports};
   assert.equal(prior.cumulative_candidate?.status,'PASS');
   assert.equal(prior.cumulative_candidate?.expected_post_migration_identity_sha256,baselineDigest);
   assert.equal(prior.cumulative_candidate?.expected_post_migration_object_count,6227);
@@ -85,7 +88,7 @@ try {
   const actualDigest=sql("select encode(sha256(convert_to(object_identities::text,'UTF8')),'hex') from ("+identitySql+") as catalog;");
   assert.equal(actualDigest,baselineDigest);
   assert.equal(baseline.object_count,6227);
-  console.log('Inventory isolated replay verified: '+project+' on database port 56432');
+  console.log('Inventory isolated replay verified: '+project+' on database port '+ports.db);
   assert.equal(sql("select count(*) from pg_namespace where nspname='inventory';"),'0');
   const beforeLedger=sql(ledgerQuery+';');
   report.steps.push({name:'Exact production catalog replay',status:'PASS',object_count:6227,identity_sha256:actualDigest});
