@@ -51,6 +51,7 @@ await assert.rejects(s.loadParticipation({start:'2026-01-01',end:'2027-01-01'}),
 const command={requestId:randomUUID(),action:'create',record:{departmentId:'SALES',type:'Issue',title:'Two-session issue',body:'**Persistent** fixture'}};
 const created=await s.submit(command);assert.equal(created.version,1);assert.equal((await s.submit(command)).replayed,true);
 const id=created.threadId;
+assert.equal((await e.loadReceipt(command.requestId)).found,false,'A different signed user must not read another actor receipt');
 assert.equal((await e.loadThread(id)).thread.title,'Two-session issue');
 const reply={requestId:randomUUID(),threadId:id,expectedVersion:1,action:'reply',record:{body:'Cross-company engineering response'}};
 assert.equal((await e.submit(reply)).version,2);
