@@ -34,7 +34,9 @@ function TimeCorrection({ editor, busy, error }) {
     title: allowLocation ? "Correct attendance log" : active ? "Correct clock-in time" : "Correct attendance times",
     eyebrow: allowLocation ? "SYSTEM ADMIN / HR · LOG CORRECTION" : "AUTHORIZED ADMIN · TIME CORRECTION ONLY",
     description: "Changes are recorded in the private append-only audit history.",
-    busy, error, formProps: { "data-mode": "single", "data-tt-reference-correction": "" },
+    busy, error, fieldsDisabled: busy || editor.stale === true,
+    submitDisabled: busy || editor.stale === true,
+    formProps: { "data-mode": "single", "data-tt-reference-correction": "" },
     submitLabel: "Save time correction", footnote: "Original timestamps and corrected values remain in the audit trail."
   },
     recordContext({ row: record, name: record.ownerName || record.name || "Employee", meta: (active ? "Active clock-in session" : "Completed attendance session") + " · " + timeTrackerAdminDateTimeLocal(record.clockIn?.timestamp).slice(0, 10), status: active ? "Active" : "Completed", completed: !active }),
@@ -59,7 +61,9 @@ export function StandardAttendanceEditor({ editor, directory, departments, busy,
     const dateLabel = Number.isFinite(Date.parse(timestamp || "")) ? new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", month: "short", day: "numeric", year: "numeric" }).format(new Date(timestamp)) : "Date unavailable";
     return h(AdminForm, {
       title: "Edit attendance record", description: [recordName, record?.clockIn?.location || "Unspecified location", dateLabel].join(" · "),
-      busy, error, backdropClass: "tt-edit-record-backdrop", headingClass: "tt-edit-record-heading", icon: "edit",
+      busy, error, fieldsDisabled: busy || editor.stale === true,
+      submitDisabled: busy || editor.stale === true,
+      backdropClass: "tt-edit-record-backdrop", headingClass: "tt-edit-record-heading", icon: "edit",
       formProps: { "data-mode": "single", "data-tt-edit-record": "", "aria-describedby": "tt-edit-record-subtitle" },
       submitLabel: busy ? "Saving changes…" : "Save changes", footnote: "Changes are saved to the existing attendance record."
     },
@@ -72,7 +76,9 @@ export function StandardAttendanceEditor({ editor, directory, departments, busy,
   const count = editor.recordIds?.length || 0;
   return h(AdminForm, {
     title: "Bulk edit attendance", eyebrow: "SYSTEM ADMIN · ATTENDANCE MANAGEMENT", modePill: "BULK CORRECTION", description: count + " selected records · Blank fields remain unchanged",
-    busy, error, formProps: { "data-mode": "bulk" }, submitLabel: busy ? "Saving changes…" : "Save changes", footnote: "Changes apply to all selected records. Blank fields are preserved."
+    busy, error, fieldsDisabled: busy || editor.stale === true,
+    submitDisabled: busy || editor.stale === true,
+    formProps: { "data-mode": "bulk" }, submitLabel: busy ? "Saving changes…" : "Save changes", footnote: "Changes apply to all selected records. Blank fields are preserved."
   },
     h("aside", { className: "tt-admin-bulk-guidance" }, h("span", { "aria-hidden": true }, "✦"), h("div", null, h("strong", null, count + " records selected"), h("p", null, "Only fields you change will be applied. Leave every other field set to “No change” or blank."))),
     section("Employee and attendance", grid(employeeField, locationField, departmentField, selectField("Attendance status", "status", statuses, "", { bulk: true }))),
@@ -99,7 +105,9 @@ export function ManualClockOutEditor({ editor, busy, error, now = new Date() }) 
   return h(AdminForm, {
     title: "Clock out employee", eyebrow: "SYSTEM ADMIN · MANUAL CLOCK-OUT",
     description: "Close the selected active attendance session. This is an administrative action, not employee GPS evidence.",
-    busy, error, fieldsDisabled: busy || alreadyClosed, submitDisabled: busy || alreadyClosed || !preview.valid, formProps: { "data-mode": "single", "data-tt-manual-clockout": "" },
+    busy, error, fieldsDisabled: busy || alreadyClosed || editor.stale === true,
+    submitDisabled: busy || alreadyClosed || !preview.valid || editor.stale === true,
+    formProps: { "data-mode": "single", "data-tt-manual-clockout": "" },
     submitLabel: busy ? "Saving…" : "Confirm clock-out", footnote: "The original record and administrator identity remain in the audit history."
   },
     recordContext({ row: record, name: record.ownerName || record.name || "Selected employee", meta: "Active attendance · Philippine Time (UTC+08:00)", status: alreadyClosed ? "Completed" : "Active", completed: alreadyClosed }),
