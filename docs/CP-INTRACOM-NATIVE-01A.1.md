@@ -1,6 +1,6 @@
 # CP-INTRACOM-NATIVE-01A.1 — Ordinary Posting Roster and Controlled Native Activation
 
-**Status:** M1–M2 VERIFIED; M3–M5 release candidate pending automated and hosted acceptance  
+**Status:** M1–M4 VERIFIED; M5 pending mainline Worker deployment and authenticated hosted acceptance  
 **Repository:** `wass-psti/APSYNTRACRM` (public)  
 **Production Supabase migration:** `20261208135043` — `cp_intracom_native_01a1_ordinary_posting_roster`  
 **Native asset cache key:** `cp-intracom-native-01a1-20261208`
@@ -51,7 +51,7 @@ The production-specific migration is archived at:
 
 `supabase/applied-only/20261208135043_cp_intracom_native_01a1_ordinary_posting_roster.sql`
 
-It is deliberately kept outside the replay directory because its exact UUID roster is specific to the production Work Management directory. The source manifest records its version, byte length, and SHA-256.
+It is deliberately kept outside the replay directory because its exact UUID roster is specific to the production Work Management directory. The source manifest records its version, byte length, and SHA-256. A same-version canonical counterpart under `supabase/migrations/` is intentionally a no-op: historical and disposable replay must never seed production UUID memberships. The M45 cumulative replay verifies the exact archive/counterpart mapping and explicitly excludes this post-baseline applied-only version.
 
 Production readback after application:
 
