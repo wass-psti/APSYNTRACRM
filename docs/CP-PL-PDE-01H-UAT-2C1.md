@@ -11,3 +11,9 @@ Source revision: 0bddf9e00b3038f471d5ad5f09d8a466973957fb. Port original leads.s
 - L8 pending: disposable fixture and exact cumulative replay added; concurrency stress, full source parity and genuine hosted acceptance still required.
 
 No active migration or production grants/data changed. Candidate is not production activation. Existing 15 RPCs remain untouched. Three candidate public invoker wrappers use the existing signed context and private definer pattern; no additional authorization hierarchy. Original test source used only disposable fixtures; no live test records. No model training.
+
+## Lifecycle candidate
+
+Ports individual versioned edit, assignment replacement and stage changes from the pinned service. Locks the lead before validation and mutation, preserving original role policy, stage gates and audit attribution. Uses original technical review opt-in, quote/BOQ gate, accepted quote or PO, completed handover lock and Stuck/Lost requirements. No direct handover transition. Disposable tests cover edit, stale revision, assignment changes, negative gates and positive costing/stuck/lost, but positive quote/PO and review/handover lock fixtures, concurrent numbering stress, bulk actions, full detail projection and frontend integration remain to qualify. No active production migration.
+
+Additional qualification covers required technical review, unpriced sent quotation denial, positive approved review/priced quotation/accepted quote, completed handover rejection and six concurrent signed lead creations. Still pending independent purchase-order-only positive case and actual hosted acceptance.
