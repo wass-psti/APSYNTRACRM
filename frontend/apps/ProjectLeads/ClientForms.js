@@ -25,12 +25,15 @@ export function ClientMasterEditor({repository,client=null,onSaved,onCancel,onOp
  const [values,setValues]=useState(()=>clientInitialValues(client));
  const [duplicates,setDuplicates]=useState(null),[currencies,setCurrencies]=useState([]);
  const state=useAction();
- function changeValues(update){setDuplicates(null);setValues(update);}
+ const inputRevision=useRef(0);
+ function changeValues(update){inputRevision.current+=1;setDuplicates(null);setValues(update);}
  useEffect(()=>{let active=true;repository.configuration().then(result=>{if(active)setCurrencies(result.currencies);}).catch(()=>{});return ()=>{active=false;};},[repository]);
  function save(force=false){return state.run(async active=>{
   if(!client&&!force){
+   const revision=inputRevision.current;
    const result=await repository.clientDuplicates(values.name);
-   if(result.duplicates.length){if(active())setDuplicates(result.duplicates);return;}
+   if(!active()||revision!==inputRevision.current)return;
+   if(result.duplicates.length){setDuplicates(result.duplicates);return;}
   }
   const result=await repository.writeClient(client?"update":"create",{id:client?.id??null,version:client?.version??null,fields:values});
   const verified=await repository.clientDetail(result.clientId);

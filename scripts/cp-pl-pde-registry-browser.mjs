@@ -63,7 +63,15 @@ try{
  await page.getByText("First Lead",{exact:true}).waitFor();
  await page.getByRole("button",{name:"Clients",exact:true}).click();
  await page.getByText("Automation",{exact:true}).waitFor();
- await page.getByRole("columnheader",{name:"Preferred currency"}).waitFor();
+ await page.getByRole("columnheader",{name:"Currency",exact:true}).waitFor();
+ const clientTable=page.getByRole("region",{name:"Client registry table"});
+ assert.deepEqual(await clientTable.getByRole("columnheader").allTextContents(),["Client","Industry","Contacts","Sites","Leads","Currency","Language"]);
+ assert.equal(await page.getByLabel("Search",{exact:true}).getAttribute("placeholder"),"Client name, industry or notes");
+ await clientTable.getByText("Fixture Address",{exact:true}).waitFor();
+ for(const width of [390,768,1440]){
+  await page.setViewportSize({width,height:844});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),true,"client registry overflow at "+width);
+ }
  await page.getByRole("button",{name:"View client Fixture Client"}).click();
  await page.getByRole("heading",{name:"Fixture Client",exact:true}).waitFor();
  await page.getByText("Fixture Address",{exact:true}).waitFor();
@@ -71,9 +79,12 @@ try{
  for(const [label,kind] of [["Contacts","contacts"],["Sites","sites"],["Leads","leads"],["Quotes","quotes"],["Purchase orders","purchase-orders"]]){
   await page.getByRole("navigation",{name:"Client detail sections"}).getByRole("button",{name:label,exact:true}).click();
   await page.getByText("Fixture "+kind,{exact:true}).waitFor();
+  if(kind==="quotes"||kind==="purchase-orders")await page.getByText("100.0000 PHP",{exact:true}).waitFor();
  }
  await page.getByRole("navigation",{name:"Client detail sections"}).getByRole("button",{name:"Overview",exact:true}).click();
  await page.getByRole("button",{name:"Edit client",exact:true}).click();
+ assert.equal(await page.getByLabel("Preferred currency",{exact:true}).inputValue(),"PHP");
+ assert.equal(await page.getByLabel("Preferred language",{exact:true}).inputValue(),"English");
  await page.getByLabel("Address",{exact:true}).fill("Updated fixture address");
  await page.getByRole("button",{name:"Save client",exact:true}).click();
  await page.getByText("Updated fixture address",{exact:true}).waitFor();
@@ -81,7 +92,11 @@ try{
   await page.getByRole("navigation",{name:"Client detail sections"}).getByRole("button",{name:label,exact:true}).click();
   await page.getByRole("button",{name:"Add "+kind,exact:true}).click();
   await page.getByLabel(field,{exact:true}).fill("Browser "+kind);
-  if(kind==="site")await page.getByLabel("Address",{exact:true}).fill("Browser site address");
+  if(kind==="contact")assert.equal(await page.getByLabel("Preferred language",{exact:true}).inputValue(),"en-PH");
+  if(kind==="site"){
+   assert.equal(await page.getByLabel("Address",{exact:true}).getAttribute("required"),"");
+   await page.getByLabel("Address",{exact:true}).fill("Browser site address");
+  }
   await page.getByRole("button",{name:"Save "+kind,exact:true}).click();
   await page.getByText("Browser "+kind,{exact:true}).waitFor();
   await page.getByRole("button",{name:"Edit Browser "+kind,exact:true}).click();
@@ -94,9 +109,21 @@ try{
  }
  await page.getByRole("button",{name:"Back to clients"}).click();
  await page.getByRole("button",{name:"Add client",exact:true}).click();
+ assert.equal(await page.getByLabel("Preferred currency",{exact:true}).inputValue(),"PHP");
+ assert.equal(await page.getByLabel("Preferred language",{exact:true}).inputValue(),"en-PH");
+ for(const width of [390,768,1440]){
+  await page.setViewportSize({width,height:844});
+  assert.equal(await page.getByRole("form",{name:"Add client form"}).evaluate(e=>e.scrollWidth<=e.clientWidth+1),true,"client form overflow at "+width);
+ }
  await page.getByLabel("Client name",{exact:true}).fill("Fixture Client");
  await page.getByRole("button",{name:"Create client",exact:true}).click();
  await page.getByText("Potential duplicate clients found.",{exact:true}).waitFor();
+ await page.getByText("Automation · 100% match",{exact:true}).waitFor();
+ await page.getByLabel("Client name",{exact:true}).fill("Different fixture");
+ assert.equal(await page.getByText("Potential duplicate clients found.",{exact:true}).count(),0);
+ await page.getByLabel("Client name",{exact:true}).fill("Fixture Client");
+ await page.getByRole("button",{name:"Create client",exact:true}).click();
+ await page.getByText("Automation · 100% match",{exact:true}).waitFor();
  await page.getByRole("button",{name:"Open existing Fixture Client",exact:true}).click();
  await page.getByRole("heading",{name:"Fixture Client",exact:true}).waitFor();
  await page.getByRole("button",{name:"Back to clients"}).click();
@@ -110,7 +137,7 @@ try{
  await page.getByRole("button",{name:"Merge client",exact:true}).click();
  await page.getByRole("heading",{name:"Fixture Client",exact:true}).waitFor();
  await page.getByRole("button",{name:"Back to clients"}).click();
- await page.getByRole("button",{name:"Fixture Client · Filter leads"}).click();
+ await page.getByRole("button",{name:"Filter leads for Fixture Client",exact:true}).click();
  await page.waitForFunction(()=>window.plFixture.calls.some(c=>c.name==="project_leads_registry_filtered_v1"&&c.args.p_filters.clientId));
  await page.getByRole("button",{name:"Remove client filter"}).click();
  await page.getByText("First Lead",{exact:true}).waitFor();
@@ -157,12 +184,19 @@ try{
  assert.ok(calls.filter(c=>["project_leads_registry_v1","project_leads_registry_filtered_v1","project_leads_clients_v1"].includes(c.name)).every(c=>c.args.p_limit===25));
  assert.ok(calls.filter(c=>c.name==="project_leads_set_role_v1").every(c=>Number.isInteger(c.args.p_expected_revision)&&!Object.hasOwn(c.args,"p_enabled")));
  assert.deepEqual(errors,[]);
- // The production lifecycle flag is false; this separate fixture explicitly enables it.
+ // Exercise the independently configured lifecycle-enabled fixture.
  await page.goto("http://127.0.0.1:"+address.port+"/frontend/tests/fixtures/project-leads-registry.html?lifecycle=1");
  await page.waitForFunction(()=>window.plFixtureReady===true);
  assert.equal(await page.evaluate(()=>window.plFixture.open("admin")),true);
+ await page.getByRole("button",{name:"Clients",exact:true}).click();
+ await page.getByRole("button",{name:"View client Fixture Client"}).click();
+ await page.getByRole("navigation",{name:"Client detail sections"}).getByRole("button",{name:"Leads",exact:true}).click();
  await page.getByRole("button",{name:"First Lead",exact:true}).click();
  const drawer=page.getByRole("dialog",{name:"Lead detail",exact:true});
+ await drawer.getByText("Version 1 · Checklist 0/2",{exact:true}).waitFor();
+ await drawer.getByRole("button",{name:"Close lead drawer"}).click();
+ await page.getByRole("navigation",{name:"Registry views"}).getByRole("button",{name:"All leads",exact:true}).click();
+ await page.getByRole("button",{name:"First Lead",exact:true}).click();
  await drawer.getByLabel("Lead name",{exact:true}).fill("Edited fixture lead");
  await drawer.getByRole("button",{name:"Save lead",exact:true}).click();
  await drawer.getByText("Lead saved.",{exact:true}).waitFor();
