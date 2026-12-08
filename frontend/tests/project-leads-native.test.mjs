@@ -93,9 +93,9 @@ test("disabled shell never loads bundle; mounted host is retained and disposed o
  const f=fixture(),container={isConnected:true,textContent:""};let loaded=0,disposed=0,mounted=0;
  const load=async()=>{loaded++;return {createProjectLeadsHost:()=>({sync:()=>{mounted++;return {ready:Promise.resolve(true)};},dispose:()=>{disposed++;}})};};
  const input={container,auth:f.auth,api:f.api,workspaceId};
- assert.equal(await createProjectLeadsHostSync({load})(input),false);
+ assert.equal(await createProjectLeadsHostSync({enabled:false,load})(input),false);
  assert.equal(loaded,0);
- const sync=createProjectLeadsHostSync({enabled:true,load});
+ const sync=createProjectLeadsHostSync({load});
  assert.equal(await sync(input),true);assert.equal(await sync(input),true);
  assert.equal(loaded,1);assert.equal(mounted,1);
  assert.equal(await sync({...input,workspaceId:id}),false);assert.equal(disposed,1);
