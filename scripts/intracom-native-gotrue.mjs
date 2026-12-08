@@ -298,7 +298,7 @@ try{
  await p.getByLabel('Thread activity timeline').getByText('Closure requested',{exact:true}).waitFor();
  await p.getByLabel('Thread activity timeline').getByText('Reopening requested',{exact:true}).waitFor();
  await p.getByLabel('Thread activity timeline').getByText('Thread reopened',{exact:true}).waitFor();
- await p.getByText('Native browser resolution',{exact:true}).waitFor();
+ await p.getByText('Native browser resolution',{exact:true}).first().waitFor();
  await q.reload();
  await q.getByRole('button',{name:/IC-.*Native browser issue/}).click();
  await q.getByRole('heading',{name:'Native browser issue'}).waitFor();
@@ -308,7 +308,7 @@ try{
  await q.getByLabel('Thread activity timeline').getByText('Closure requested',{exact:true}).waitFor();
  await q.getByLabel('Thread activity timeline').getByText('Reopening requested',{exact:true}).waitFor();
  await q.getByLabel('Thread activity timeline').getByText('Thread reopened',{exact:true}).waitFor();
- await q.getByText('Native browser resolution',{exact:true}).waitFor();
+ await q.getByText('Native browser resolution',{exact:true}).first().waitFor();
  console.log('INTRACOM_M9_RELOAD_AND_TWO_SESSION_PERSISTENCE_PASS');
  console.log('INTRACOM_M6_BROWSER_LIFECYCLE_PASS');
  await q.getByRole('button',{name:'Daily Toolbox'}).click();await q.getByRole('button',{name:'Open · 2'}).waitFor();
