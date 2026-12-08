@@ -19,7 +19,10 @@ test("restoration manifest is the approved baseline suffix with only additive fe
     "frontend/dark-workspace-account-completion.css",
   );
   assert.equal(STYLE_SOURCES.at(-5), "frontend/dark-simplified-system.css");
-  assert.equal(STYLE_SOURCES.at(-4), "frontend/crm-global-topbar-responsive.css");
+  assert.equal(
+    STYLE_SOURCES.at(-4),
+    "frontend/crm-global-topbar-responsive.css",
+  );
   assert.equal(STYLE_SOURCES.at(-3), "frontend/board-overhaul-experience.css");
   assert.equal(
     STYLE_SOURCES.at(-2),

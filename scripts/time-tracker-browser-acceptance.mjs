@@ -227,7 +227,7 @@ try {
   assert.equal(twelveHour.otIntervalFields, 0);
   assert.equal(twelveHour.otHoursType, "number");
   assert.equal(twelveHour.otHoursValue, "2");
-  assert.deepEqual(twelveHour.otHoursLimits, ["0", "8", "1"]);
+  assert.deepEqual(twelveHour.otHoursLimits, ["0", "12", "1"]);
   assert.equal(twelveHour.otValid, true);
   assert.equal(twelveHour.otInvalid, true);
   assert.equal(twelveHour.otRecovered, true);
