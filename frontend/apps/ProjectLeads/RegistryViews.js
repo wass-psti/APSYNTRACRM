@@ -5,11 +5,15 @@ function dateKey(date){
 }
 function dateLabel(value){return value?String(value).slice(0,10):"Not scheduled";}
 function LeadCard({lead}){
- return h("article",{className:"pl-lead-card"},h("small",null,lead.leadNo),
-  h("strong",null,lead.name),h("span",null,lead.client?.name||"Missing client"),
-  h("small",null,lead.type?.label||"No type"),
-  h("small",null,lead.assignees?.map(item=>item.name).join(", ")||"Unassigned"),
-  h("small",null,lead.completeness?lead.completeness.percent+"% complete":"Completeness unavailable"));
+ const assignees=lead.assignees??[];
+ return h("article",{className:"pl-lead-card", "data-stage":lead.stage?.key},
+  h("div",{className:"pl-lead-card-head"},h("small",null,lead.leadNo),h("span",{className:"pl-type-chip"},lead.type?.label||"No type")),
+  h("strong",null,lead.name),h("span",{className:"pl-card-client"},lead.client?.name||"Missing client"),
+  h("div",{className:"pl-lead-card-foot"},
+   h("span",{className:"pl-avatar-stack",title:assignees.map(item=>item.name).join(", ")||"Unassigned"},
+    ...assignees.slice(0,4).map(item=>h("span",{key:item.id,className:"pl-avatar","aria-hidden":true},String(item.name??"").split(/\s+/).filter(Boolean).slice(0,2).map(word=>word[0]).join("").toUpperCase())),
+    h("small",null,assignees.length?assignees.map(item=>item.name).join(", "):"Unassigned")),
+   h("small",null,lead.completeness?lead.completeness.percent+"% complete":"Completeness unavailable")));
 }
 function Kanban({items,stages}){
  const groups=new Map(stages.map(stage=>[stage.key,stage]));

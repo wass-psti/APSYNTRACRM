@@ -13,6 +13,13 @@ try{
  await page.waitForFunction(()=>window.plFixtureReady===true);
  assert.equal(await page.evaluate(()=>window.plFixture.open("admin")),true);
  await page.getByText("First Lead",{exact:true}).waitFor();
+ const summary=page.getByRole("region",{name:"Lead registry summary"});
+ assert.equal(await summary.locator(".pl-kpi-card").count(),5);
+ assert.equal(await summary.locator(".pl-kpi-value").first().textContent(),"1");
+ assert.equal(await page.evaluate(async()=>{
+  const fonts=await Promise.all([document.fonts.load('400 15px Barlow'),document.fonts.load('700 27px "Barlow Semi Condensed"')]);
+  return fonts.every(group=>group.length>0&&group.every(font=>font.status==="loaded"));
+ }),true);
  const initial=await page.evaluate(()=>window.plFixture.calls.length);
  assert.equal(await page.evaluate(()=>window.plFixture.same()),true);
  assert.equal(await page.evaluate(()=>window.plFixture.calls.length),initial);
