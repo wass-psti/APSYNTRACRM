@@ -594,7 +594,7 @@ try {
     assert.equal(result.legacyDataPreserved, true);
     assert.equal(result.malformedStateRecovered, true);
     assert.equal(result.hostRetryAttempts, 2);
-    assert.equal(result.reactRetryAttempts, 2);
+    assert.equal(result.nativeRepositoryRetryAttempts, 2);
     assert.equal(result.stylesheetLoaded, true);
     assert.equal(result.globalStylesheetLoaded, true);
     assert.equal(result.reactRendererMounted, true);
