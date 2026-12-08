@@ -45909,6 +45909,48 @@ html body #app#app .aps-boards-shell .boards-search-centre .search-input {
   padding: 0 !important;
 }
 
+/* frontend/crm-global-topbar-responsive.css */
+/* CP-CRM-FE-RESP-01A — global CRM top-bar responsive layout.
+ *
+ * CP-SHELL-01 applies a high-specificity display:inline-flex rule to the
+ * informational session pill after the original <=1000px compact-header
+ * rule. Restore the intended compact behavior without hiding interactive
+ * synchronization, activity, notification, account, or role-tab controls.
+ */
+@media (max-width: 1000px) {
+  html body #app .shell .topbar .top-actions > .top-pill {
+    display: none;
+  }
+
+  html body #app .shell .topbar > .breadcrumb {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  html body #app .shell .topbar > .breadcrumb > strong {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  html body #app .shell .topbar > .breadcrumb .application-role-tabs {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 34vw;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+}
+
+@media (max-width: 600px) {
+  html body #app .shell .topbar > .breadcrumb > span {
+    display: none;
+  }
+}
+
 /* frontend/fueltrack-v3-all-requests-redesign.css */
 /* CP-FT-ALL-REQUESTS-REDESIGN-01 — premium, responsive signed request register. */
 #app .ft3-requests.ft3-signed-rich{display:grid;gap:17px;min-width:0}
@@ -46339,45 +46381,3 @@ html[data-aps-monday-theme="dark"] #app .ft3-new-submit:disabled{border-color:#4
 }
 #app#app .aps-app-reference .ft3-app .ft3-request-workspace-head :is(span:first-child:not(:only-child), small:first-child) { display: none; }
 #app#app .aps-app-reference .ft3-app .ft3-request-workspace-head h3 { color: var(--ref-ink); font-size: 17px; font-weight: 600; }
-
-/* frontend/crm-global-topbar-responsive.css */
-/* CP-CRM-FE-RESP-01A — global CRM top-bar responsive layout.
- *
- * CP-SHELL-01 applies a high-specificity display:inline-flex rule to the
- * informational session pill after the original <=1000px compact-header
- * rule. Restore the intended compact behavior without hiding interactive
- * synchronization, activity, notification, account, or role-tab controls.
- */
-@media (max-width: 1000px) {
-  html body #app .shell .topbar .top-actions > .top-pill {
-    display: none;
-  }
-
-  html body #app .shell .topbar > .breadcrumb {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
-  }
-
-  html body #app .shell .topbar > .breadcrumb > strong {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  html body #app .shell .topbar > .breadcrumb .application-role-tabs {
-    flex: 0 1 auto;
-    min-width: 0;
-    max-width: 34vw;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: thin;
-  }
-}
-
-@media (max-width: 600px) {
-  html body #app .shell .topbar > .breadcrumb > span {
-    display: none;
-  }
-}
