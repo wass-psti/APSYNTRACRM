@@ -1,3 +1,4 @@
+import { isPortableImageMime } from "./portable-image-preview.ts";
 import {
   createElement as h,
   useEffect,
@@ -383,6 +384,8 @@ export function MediaContent({
   const [inlineError, setInlineError] = useState(false);
   const format = attachmentPreviewFormat(media);
   const isImage = format.kind === "image";
+  const isNativeImage =
+    format.kind === "image" && !isPortableImageMime(format.mime);
   const canPreview = media.kind !== "voice" && format.kind !== "unsupported";
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -429,7 +432,7 @@ export function MediaContent({
 
   useEffect(() => {
     if (
-      !isImage ||
+      !isNativeImage ||
       !hostRef.current ||
       typeof IntersectionObserver === "undefined"
     )
@@ -442,7 +445,7 @@ export function MediaContent({
     });
     observer.observe(hostRef.current);
     return () => observer.disconnect();
-  }, [media.objectPath, isImage]);
+  }, [media.objectPath, isNativeImage]);
 
   return h(
     "div",
@@ -455,7 +458,7 @@ export function MediaContent({
       Math.max(1, Math.round(media.sizeBytes / 1024)),
       " KB",
     ),
-    url && isImage && !inlineError
+    url && isNativeImage && !inlineError
       ? h("img", {
           src: url,
           alt: media.name,

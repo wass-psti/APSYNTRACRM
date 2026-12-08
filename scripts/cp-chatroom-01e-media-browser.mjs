@@ -1,5 +1,6 @@
 /** Synthetic packaged/hosted media UI acceptance. No production storage or RPC writes. */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 
 const base = new URL(process.argv[2] || "http://127.0.0.1:8791").origin;
@@ -755,13 +756,130 @@ try {
       .getByRole("button", { name: "Close preview", exact: true })
       .click();
     await viewer.waitFor({ state: "hidden" });
-    assert.equal(stored.size, 3 + documents.length + 1);
+    const portableImages = [
+      {
+        name: "portable.tiff",
+        mime: "image/tiff",
+        fixture: "sample.tiff",
+        width: 64,
+        height: 48,
+      },
+      {
+        name: "deflate.tiff",
+        mime: "image/tiff",
+        fixture: "deflate.tiff",
+        width: 64,
+        height: 48,
+      },
+      {
+        name: "unsupported.tiff",
+        mime: "image/tiff",
+        fixture: "unsupported.tiff",
+        invalid: true,
+      },
+      {
+        name: "oriented.tiff",
+        mime: "image/tiff",
+        fixture: "oriented.tiff",
+        width: 1,
+        height: 2,
+      },
+      { name: "malformed.tiff", mime: "image/tiff", invalid: true },
+    ];
+    for (const item of portableImages) {
+      const buffer = !item.fixture
+        ? Buffer.from("not a TIFF")
+        : readFileSync(
+            new URL(
+              "./fixtures/chatroom-portable-images/" + item.fixture,
+              import.meta.url,
+            ),
+          );
+      await imagePicker.setInputFiles({
+        name: item.name,
+        mimeType: item.mime,
+        buffer,
+      });
+      await send.click();
+      const row = root.locator(".chatroom-message-row").filter({
+        has: page.getByText("Attachment: " + item.name, { exact: true }),
+      });
+      await row
+        .getByRole("button", { name: "Enlarge image", exact: true })
+        .click();
+      if (item.invalid) {
+        await viewer
+          .getByText(
+            "This image cannot be converted locally. Download the original file.",
+            { exact: true },
+          )
+          .waitFor();
+      } else {
+        await page.waitForFunction(
+          ({ width, height }) => {
+            const img = document.querySelector(".chatroom-preview-dialog img");
+            return img?.naturalWidth === width && img?.naturalHeight === height;
+          },
+          { width: item.width, height: item.height },
+          { timeout: 35000 },
+        );
+        const pixels = await viewer.locator("img").evaluate((img) => {
+          const canvas = document.createElement("canvas");
+          canvas.width = img.naturalWidth;
+          canvas.height = img.naturalHeight;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0);
+          return [
+            Array.from(ctx.getImageData(0, 0, 1, 1).data),
+            Array.from(
+              ctx.getImageData(canvas.width - 1, canvas.height - 1, 1, 1).data,
+            ),
+          ];
+        });
+        assert.ok(
+          pixels[0][0] > 180 &&
+            pixels[0][1] < 80 &&
+            pixels[0][2] < 80 &&
+            pixels[0][3] === 255,
+          JSON.stringify(pixels),
+        );
+        assert.ok(
+          pixels[1][1] > 130 &&
+            pixels[1][0] < 80 &&
+            pixels[1][2] < 120 &&
+            pixels[1][3] === 255,
+          JSON.stringify(pixels),
+        );
+        await viewer
+          .getByRole("button", { name: "Zoom in", exact: true })
+          .click();
+        assert.equal(
+          await viewer
+            .locator(".chatroom-preview-body")
+            .getAttribute("data-zoom"),
+          "125",
+        );
+      }
+      const downloadPromise = page.waitForEvent("download");
+      await viewer
+        .getByRole("link", { name: "Download original", exact: true })
+        .click();
+      const download = await downloadPromise;
+      assert.equal(download.suggestedFilename(), item.name);
+      assert.deepEqual(readFileSync(await download.path()), buffer);
+      await viewer
+        .getByRole("button", { name: "Close preview", exact: true })
+        .click();
+      await viewer.waitFor({ state: "hidden" });
+      console.log("CP_CHATROOM_01F2_IMAGE_PASS", item.name, width, theme);
+    }
+    assert.equal(stored.size, 3 + documents.length + 1 + portableImages.length);
     const saved = await page.evaluate(() => window.cpMediaFixture.state());
     root = await mount(saved);
     await root.locator(".chatroom-media-content").first().waitFor();
     assert.equal(
       await root.locator(".chatroom-media-content").count(),
-      3 + documents.length + 1,
+      3 + documents.length + 1 + portableImages.length,
     );
     assert.equal(
       await root.evaluate((el) => el.scrollWidth - el.clientWidth),

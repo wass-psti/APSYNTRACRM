@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readFileSync, copyFileSync, writeFileSync } from "node:fs";
+import { resolve, dirname } from "node:path";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
 
@@ -34,6 +35,29 @@ await build({
     },
   },
 });
+
+// Package pinned, unmodified decoder modules separately. They are loaded only
+// by the same-origin image worker; no CSP changes or CDN scripts are required.
+const require = createRequire(import.meta.url);
+const utifRoot = dirname(require.resolve("utif"));
+const pakoRoot = dirname(
+  createRequire(require.resolve("utif")).resolve("pako/package.json"),
+);
+for (const [source, destination] of [
+  [resolve(utifRoot, "UTIF.js"), "chatroom-utif-decoder.js"],
+  [resolve(pakoRoot, "dist/pako_inflate.min.js"), "chatroom-pako-inflate.js"],
+])
+  copyFileSync(source, resolve(output, destination));
+const notices = [
+  "UTIF 3.1.0 (MIT): https://github.com/photopea/UTIF.js",
+  readFileSync(resolve(utifRoot, "LICENSE"), "utf8"),
+  "pako 1.0.11: https://github.com/nodeca/pako",
+  readFileSync(resolve(pakoRoot, "LICENSE"), "utf8"),
+];
+writeFileSync(
+  resolve(output, "chatroom-image-decoder-notices.txt"),
+  notices.join("\n\n"),
+);
 
 const bundlePath = resolve(output, "chatroom-react-host.js");
 const stylesheetPath = resolve(output, "chatroom-react-host.css");

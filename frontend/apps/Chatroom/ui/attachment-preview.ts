@@ -7,6 +7,10 @@ import {
   PREVIEW_ZOOM_LEVELS,
   type PreviewZoom,
 } from "./preview-contract.ts";
+import {
+  createPortableImagePreview,
+  isPortableImageMime,
+} from "./portable-image-preview.ts";
 import type { ChatroomMedia } from "./media-contract.ts";
 import { readOfficePreview, type OfficeSection } from "./office-preview.ts";
 
@@ -49,14 +53,21 @@ export function AttachmentPreview({
   useEffect(() => {
     let active = true,
       previewUrl = "";
+    const conversion = new AbortController();
     async function prepare() {
       try {
         const format = attachmentPreviewFormat({ name, contentType, kind });
         let result: Prepared;
         if (format.kind === "image") {
-          previewUrl = URL.createObjectURL(
-            new Blob([blob], { type: format.mime }),
-          );
+          const image = isPortableImageMime(format.mime)
+            ? await createPortableImagePreview(
+                blob,
+                format.mime,
+                conversion.signal,
+              )
+            : new Blob([blob], { type: format.mime });
+          if (!active) return;
+          previewUrl = URL.createObjectURL(image);
           result = { kind: "image", url: previewUrl };
         } else if (format.kind === "pdf") {
           if (!(await isPdfDocument(blob)))
@@ -98,6 +109,7 @@ export function AttachmentPreview({
     void prepare();
     return () => {
       active = false;
+      conversion.abort();
       if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
   }, [blob, name, contentType, kind]);
