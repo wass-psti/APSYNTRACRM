@@ -3063,6 +3063,14 @@
       "bytes": 1463,
       "sha256": "33a277d31bf0488d14e93b54065bebd506b50a6c5147aeefb8dfa2c72f482cf5",
       "reason": "The Supabase connector recorded an additional timestamped application of the idempotent Bootstrap OT self-review recovery after the canonical 20261203091000 forward migration. Preserve the exact applied SQL as an applied-only archive; do not replay it."
+    },
+    {
+      "version": "20261208135043",
+      "name": "cp_intracom_native_01a1_ordinary_posting_roster",
+      "file": "20261208135043_cp_intracom_native_01a1_ordinary_posting_roster.sql",
+      "bytes": 8842,
+      "sha256": "d6a546388ac0c3ffae3f59eaa182d53c8fc4bdcd47489fc9a603dd918b1eaa7f",
+      "reason": "Production-specific approved 35-user INTRACOM ordinary posting roster. Exact active Work Management UUIDs and department assignments are tied to the production TimeTracker-first directory; preserve as applied-only so this roster is not replayed into unrelated or disposable environments."
     }
   ],
   "compatibility_pairs": [

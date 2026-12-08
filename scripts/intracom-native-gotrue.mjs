@@ -77,6 +77,8 @@ assert.equal(ojtEmployee.departmentId,null);assert.equal(ojtEmployee.hrReadable,
 assert.equal(directory.departments.find(x=>x.id==='SALES').canPost,true);
 assert.equal(directory.departments.find(x=>x.id==='ENG').canPost,false);
 assert.equal(directory.departments.find(x=>x.id==='FINANCE').canPost,false);
+assert.equal(directory.canReport,false);
+assert.equal(directory.departments.some(x=>x.canModerate),false);
 const engineeringDirectory=await e.loadDirectory(),financeDirectory=await financeRepository.loadDirectory();
 assert.equal(engineeringDirectory.people.length,43);assert.equal(financeDirectory.people.length,43);
 assert.equal(engineeringDirectory.departments.find(x=>x.id==='ENG').canPost,true);
@@ -89,6 +91,11 @@ await assert.rejects(s.submit({...command,record:{...command.record,title:'Confl
 assert.equal((await s.listThreads({query:'Two-session issue'})).items.length,1);
 assert.equal((await s.listThreads({query:'Conflicting request envelope'})).items.length,0);
 const id=created.threadId;
+const ordinaryDetail=await s.loadThread(id);
+assert.equal(ordinaryDetail.canReassign,false);
+for(const action of ['close','transfer','pin','hide-reply'])assert.equal(ordinaryDetail.actions.includes(action),false,'Ordinary posting account must not receive '+action+' action.');
+const wrongDepartmentCreate={requestId:randomUUID(),action:'create',record:{departmentId:'ENG',type:'Issue',title:'Wrong department create',body:'This must be rejected.'}};
+await assert.rejects(s.submit(wrongDepartmentCreate),error=>error.code==='42501');
 assert.equal((await e.loadThread(id)).thread.title,'Two-session issue');
 const edit={requestId:randomUUID(),threadId:id,expectedVersion:1,action:'edit',record:{body:'**Edited** persistent fixture'}};
 assert.equal((await s.submit(edit)).version,2);assert.equal((await s.submit(edit)).replayed,true);
@@ -102,6 +109,8 @@ await assert.rejects(s.submit(staleEdit),error=>error.code==='PT409');
 detail=await s.loadThread(id);
 assert.equal(detail.thread.version,3);assert.equal(detail.thread.body,'**Edited** persistent fixture');assert.equal(detail.revisionCount,1);
 const replyId=(await e.loadThread(id)).replies[0].id;
+const ordinaryHide={requestId:randomUUID(),threadId:id,expectedVersion:3,action:'hide-reply',record:{replyId,reason:'Ordinary posting must not moderate'}};
+await assert.rejects(s.submit(ordinaryHide),error=>error.code==='42501');
 const hide={requestId:randomUUID(),threadId:id,expectedVersion:3,action:'hide-reply',record:{replyId,reason:'Disposable moderation acceptance'}};
 assert.equal((await e.submit(hide)).version,4);
 detail=await s.loadThread(id);assert.equal(detail.replies[0].hidden,true);
@@ -142,6 +151,7 @@ const expectedActions=['create','edit','reply','hide-reply','reply','transfer',c
 assert.deepEqual(detail.events.map(event=>event.kind),expectedActions);
 assert.equal((await e.loadToolbox()).counts.Open,1);
 const report=await e.loadParticipation({start:'2020-01-01',end:'2100-01-01'});assert.equal(report.contributors,2);
+console.log('INTRACOM_01A1_ORDINARY_POSTING_NO_MODERATION_PASS');
 console.log('INTRACOM_M6_ALL_11_LIFECYCLE_ACTIONS_PASS');
 console.log('INTRACOM_M10_IDEMPOTENCY_AND_CROSS_SESSION_CONCURRENCY_PASS');
 // Exercise the actual operational renderer with real signed RPC responses, in

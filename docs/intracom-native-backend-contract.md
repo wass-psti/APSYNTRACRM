@@ -1,6 +1,6 @@
 # CP-IC-CRM-03A — native INTRACOM persistence contract
 
-Status: **backend contracts applied; native UI activation remains disabled**. Production has six private persistence tables, twelve internal read/lifecycle functions, two INTRACOM grant tables, six signed public invoker RPC wrappers, and two TimeTracker-first directory projection views. No production thread/reply records or roster grants have been seeded. CP-INTRACOM-UI-05A integrates the native React operational portal with the existing signed repository adapter. `INTRACOM_NATIVE_ENABLED=false` remains in force, so production continues to use the separately labelled synthetic mode until the separate operational activation milestone. No production HR or discussion records are exposed by this UI integration.
+Status: **35 ordinary posting grants applied; controlled native React activation is enabled by CP-INTRACOM-NATIVE-01A.1**. Production retains six private persistence tables, twelve internal read/lifecycle functions, two INTRACOM grant tables, six signed public invoker RPC wrappers, and two TimeTracker-first directory projection views. The approved Work Management roster contains 35 ordinary posting grants (ENG 21, FIN 3, GA 1, IT 3, ML 5, SALES 2); all have `can_post=true` and `can_moderate=false`. The production `group_grant` table remains empty, HR grant rows remain zero, and OJT_PENDING/unassigned identities have no posting grants. The three IT memberships apply only to the IT department and do not provide HR read access. The six signed RPC contracts, existing CRM roles, and TimeTracker/DDA source rows are unchanged. No production discussion test records were created.
 
 ## Verified upstream contracts (2026-12-03 PHT)
 
@@ -58,3 +58,13 @@ Supported native UI surfaces are limited to the current signed contracts: Discus
 The command receipt supports exact request-envelope retries while the mounted component retains the uncertain request. Recovery after a full page reload or browser closure is not provided by the current contract and is not claimed.
 
 CP-INTRACOM-UI-05A is frontend-only. It does not register or apply SQL candidates, seed memberships, change CRM roles or grants, change authentication, or enable production native mode. Production activation remains CP-INTRACOM-NATIVE-01A.
+
+
+## CP-INTRACOM-NATIVE-01A.1 — Ordinary posting activation
+
+- Production migration: `20261208135043` (`cp_intracom_native_01a1_ordinary_posting_roster`), preserved byte-for-byte under `supabase/applied-only/` because its exact UUID roster is production-specific and must not be replayed into unrelated environments.
+- Directory preflight: 35/35 unique approved UUIDs matched their current TimeTracker-first department assignments; 0 missing identities and 0 department mismatches.
+- Production readback: 35 department grants, 35 `can_post=true`, 0 `can_moderate=true`, 0 HR grants, 0 group grants, 0 grants for HR/OJT_PENDING/unassigned identities, and 0 IT identities with HR read access.
+- Ordinary users retain group-visible read/reply behavior through the existing six signed RPCs. Moderator-only lifecycle operations and Management reporting remain unavailable until separate assignments are approved.
+- Native React activation is enabled through the existing shared host; demo storage remains isolated to DemoPortal and native mode has no synthetic fallback.
+- No new RPC, CRM role, TimeTracker/DDA row, RLS policy, production thread/reply fixture, or training-related dependency was introduced.

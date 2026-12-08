@@ -97,7 +97,7 @@ test("native operational mode is a React component over the existing signed repo
     /import\("\.\/apps\/Intracom\/native-portal\.js"\)/,
   );
   assert.match(intracomHostSource, /load = \(\) => Promise\.resolve\(null\)/);
-  assert.equal(INTRACOM_NATIVE_ENABLED, false);
+  assert.equal(INTRACOM_NATIVE_ENABLED, true);
 });
 
 test("the generated browser bundle does not require Node.js process.env", (t) => {
@@ -125,16 +125,16 @@ test("production host loads the self-contained React bundle and its stylesheet",
 test("INTRACOM production assets use the React rework cache version", () => {
   assert.match(
     indexHtml,
-    /frontend\/app\.js\?v=[^"]*cp-intracom-ui-05a-20261208/,
+    /frontend\/app\.js\?v=[^"]*cp-intracom-native-01a1-20261208/,
   );
-  assert.match(appSource, /intracom-host\.js\?v=cp-intracom-ui-05a-20261208/);
+  assert.match(appSource, /intracom-host\.js\?v=cp-intracom-native-01a1-20261208/);
   assert.match(
     intracomHostSource,
-    /REACT_BUNDLE_VERSION = "cp-intracom-ui-05a-20261208"/,
+    /REACT_BUNDLE_VERSION = "cp-intracom-native-01a1-20261208"/,
   );
   assert.match(
     intracomHostSource,
-    /REACT_STYLESHEET_VERSION = "cp-intracom-ui-05a-20261208"/,
+    /REACT_STYLESHEET_VERSION = "cp-intracom-native-01a1-20261208"/,
   );
   assert.doesNotMatch(
     intracomHostSource,
@@ -229,7 +229,7 @@ test("demo host uses the React mount adapter and preserves the existing demo mou
   assert.deepEqual(mountedOptions[0].props, { accountId: "demo-user" });
 });
 
-test("native React host waits for component readiness and leaves activation disabled", async () => {
+test("native React host waits for component readiness under the enabled release flag", async () => {
   const ready = deferred();
   const container = makeContainer();
   const auth = makeAuth("native-user");
@@ -273,7 +273,7 @@ test("native React host waits for component readiness and leaves activation disa
   ready.resolve(true);
   assert.equal(await pending, true);
   assert.equal(disposed, false);
-  assert.equal(INTRACOM_NATIVE_ENABLED, false);
+  assert.equal(INTRACOM_NATIVE_ENABLED, true);
 });
 
 test("changing the mounted account disposes the previous shared React root", async () => {
