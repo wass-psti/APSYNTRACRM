@@ -76,6 +76,8 @@ jobs:
         with:
           node-version: "22"
       - run: npm ci --no-audit --no-fund
+      - name: Verify native repository and durable command recovery unit tests
+        run: node --test frontend/tests/intracom-native-repository.test.mjs frontend/tests/intracom-command-recovery.test.mjs
       - name: Build self-contained production React host
         run: npm run build:intracom-react
       - name: Verify React host, shared components and responsive themes
