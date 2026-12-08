@@ -30,7 +30,7 @@ React owns presentation and component lifecycle; the existing signed repository 
 | M9        | Persistence and synchronization | VERIFIED — workflow 47995000382 | Both authenticated users read the same final committed thread snapshot; both browser contexts reload and render the persisted description, replies, activity and resolution                                                      |
 | M10       | Concurrency and recovery        | VERIFIED — workflow 47995000382 | Exact receipt replay creates one mutation; mismatched receipt payload and stale revisions return PT409; conflicting writes from two sessions produce one winner; ambiguous commit retries reuse the exact request envelope       |
 | M11       | Responsive acceptance           | VERIFIED — workflow 48008290886 | Four viewports, six native portal surfaces and both themes; no document/body/portal horizontal overflow, no browser errors, and both disposable authenticated sessions remain on native data                                     |
-| M12       | Release certification           | PENDING                         | Full frontend regression, production build, standard Cloudflare Worker deployment and exact hosted asset verification pass; native activation and production database state remain unchanged |
+| M12       | Release certification           | PENDING                         | Full frontend regression, production build, standard Cloudflare Worker deployment and exact hosted asset verification pass; native activation and production database state remain unchanged                                     |
 
 ## M9 — Persistence and synchronization acceptance
 
