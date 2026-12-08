@@ -91,6 +91,9 @@ BEGIN
  CASE WHEN l."clientId" IS NULL THEN NULL ELSE jsonb_build_object('id',l."clientId",'name',l.client_name) END client,
  CASE WHEN ty.id IS NULL THEN NULL ELSE jsonb_build_object('id',ty.id,'key',ty.key,'label',ty.label) END type,
  CASE WHEN src.id IS NULL THEN NULL ELSE jsonb_build_object('id',src.id,'key',src.key,'label',src.label) END source,
+ (SELECT coalesce(jsonb_agg(jsonb_build_object('id',a.id,'name',a.name,'roleOnLead',a."roleOnLead") ORDER BY a.name,a.id),'[]'::jsonb)
+  FROM (SELECT u.id,u.name,la."roleOnLead" FROM project_leads.lead_assignees la JOIN project_leads.users u ON u.id=la."userId"
+        WHERE la."leadId"=l.id AND la."archivedAt" IS NULL ORDER BY u.name,u.id LIMIT 100) a) assignees,
  coalesce((SELECT max(p."createdAt") FROM project_leads.posts p WHERE p."leadId"=l.id AND p."archivedAt" IS NULL),l."updatedAt") "lastActivityAt",
  jsonb_build_object('complete',greatest(0,4+extra.total-base.missing_count-extra.missing_count),
  'total',4+extra.total,'percent',round(100.0*(4+extra.total-base.missing_count-extra.missing_count)/(4+extra.total)),
@@ -134,7 +137,7 @@ BEGIN
  OR length(coalesce(a,''))>200 OR length(coalesce(q,''))>120 THEN
  RAISE EXCEPTION 'Invalid client filter or cursor' USING ERRCODE='22023'; END IF;
  WITH page AS (
- SELECT cl.id,cl.name,cl.industry,cl."preferredCurrencyCode",cl."preferredLanguage",cl.version
+ SELECT cl.id,cl.name,cl.industry,cl.address,cl."preferredCurrencyCode",cl."preferredLanguage",cl.version
  FROM project_leads.clients cl WHERE cl."archivedAt" IS NULL
  AND (k IS NULL OR (cl.name,cl.id)>(a,k))
  AND (coalesce(q,'')='' OR strpos(lower(cl.name),lower(q))>0 OR strpos(lower(cl.industry),lower(q))>0
@@ -167,12 +170,95 @@ BEGIN
  'assignees',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',x.id,'name',x.name) ORDER BY x.name,x.id),'[]'::jsonb) FROM (SELECT id,name FROM project_leads.users WHERE status='ACTIVE' AND "archivedAt" IS NULL ORDER BY name,id LIMIT 501) x),
  'currencies',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',x.id,'code',x.code,'name',x.name,'minorUnit',x."minorUnit") ORDER BY x.code),'[]'::jsonb) FROM (SELECT * FROM project_leads.currencies WHERE "isActive" AND "archivedAt" IS NULL ORDER BY code LIMIT 501) x));
 END $$;
+-- Signed client master and exact existing quotation-revision metrics.
+CREATE FUNCTION project_leads.read_client_detail(w uuid,k uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $
+DECLARE c jsonb:=project_leads.signed_context(w); master jsonb; metrics jsonb; commercial boolean:=(c->'actor'->>'commercial')::boolean;
+BEGIN
+ SELECT jsonb_build_object('id',cl.id,'name',cl.name,'industry',cl.industry,'address',cl.address,'notes',cl.notes,
+ 'preferredCurrencyCode',cl."preferredCurrencyCode",'preferredLanguage',cl."preferredLanguage",'version',cl.version)
+ INTO master FROM project_leads.clients cl WHERE cl.id=k AND cl."archivedAt" IS NULL;
+ IF master IS NULL THEN RAISE EXCEPTION 'Client unavailable' USING ERRCODE='22023'; END IF;
+ WITH leads AS (
+  SELECT l.id,l."updatedAt" FROM project_leads.leads l WHERE l."clientId"=k AND l."archivedAt" IS NULL
+ ), latest_quotes AS (
+  SELECT DISTINCT ON (q."quoteNo") q."quoteNo",q.status,q."currencyCode",q."grandTotal"
+  FROM project_leads.quotes q JOIN leads l ON l.id=q."leadId"
+  WHERE q."archivedAt" IS NULL AND q.status NOT IN ('DRAFT','PENDING_APPROVAL')
+  ORDER BY q."quoteNo",q.revision DESC,q.id DESC
+ ), relevant AS (
+  SELECT * FROM latest_quotes WHERE status IN ('SENT','ACCEPTED')
+ ), totals AS (
+  SELECT "currencyCode",count(*) quoted_count,count(*) FILTER(WHERE status='ACCEPTED') won_count,
+   sum("grandTotal") quoted,coalesce(sum("grandTotal") FILTER(WHERE status='ACCEPTED'),0::numeric(18,4)) won
+  FROM relevant GROUP BY "currencyCode"
+ ), amounts AS (
+  SELECT *,CASE WHEN quoted=0 THEN 0 ELSE round(100*won/quoted,2) END rate FROM totals
+ ), interactions AS (
+  SELECT "updatedAt" AS at FROM leads
+  UNION ALL SELECT p."createdAt" FROM project_leads.posts p JOIN leads l ON l.id=p."leadId" WHERE p."archivedAt" IS NULL
+  UNION ALL SELECT q."updatedAt" FROM project_leads.quotes q JOIN leads l ON l.id=q."leadId" WHERE q."archivedAt" IS NULL
+  UNION ALL SELECT p."updatedAt" FROM project_leads.purchase_orders p JOIN leads l ON l.id=p."leadId" WHERE p."archivedAt" IS NULL
+ )
+ SELECT jsonb_build_object('leadCount',(SELECT count(*) FROM leads),
+ 'quoteCount',coalesce(sum(quoted_count),0),'acceptedQuoteCount',coalesce(sum(won_count),0),
+ 'quoteWinRateCount',CASE WHEN coalesce(sum(quoted_count),0)=0 THEN 0 ELSE round(100*sum(won_count)/sum(quoted_count),2) END,
+ 'lastInteractionAt',(SELECT max(at) FROM interactions))
+ || CASE WHEN commercial THEN jsonb_build_object(
+ 'quotedValue',CASE WHEN count(*)>1 THEN NULL WHEN count(*)=0 THEN '0.0000' ELSE max(quoted)::text END,
+ 'wonValue',CASE WHEN count(*)>1 THEN NULL WHEN count(*)=0 THEN '0.0000' ELSE max(won)::text END,
+ 'quoteWinRateValue',CASE WHEN count(*)>1 THEN NULL ELSE coalesce(max(rate),0) END,
+ 'quoteValuesByCurrency',coalesce(jsonb_agg(jsonb_build_object('currencyCode',"currencyCode",'quoteCount',quoted_count,
+ 'acceptedQuoteCount',won_count,'quotedValue',quoted::text,'wonValue',won::text,'quoteWinRateValue',rate) ORDER BY "currencyCode"),'[]'::jsonb))
+ ELSE '{}'::jsonb END INTO metrics FROM amounts;
+ RETURN c||jsonb_build_object('contract','project-leads-client-detail-v1','client',master,'metrics',metrics);
+END $;
+
+-- Related records are fetched only on an explicit tab request; stable UUID keyset, no full client graph.
+CREATE FUNCTION project_leads.read_client_records(w uuid,k uuid,kind text,n integer,after_id uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $
+DECLARE c jsonb:=project_leads.signed_context(w); data jsonb; next_cursor jsonb; commercial boolean:=(c->'actor'->>'commercial')::boolean;
+BEGIN
+ IF n IS NULL OR n NOT BETWEEN 1 AND 100 OR kind IS NULL OR kind NOT IN ('contacts','sites','leads','quotes','purchase-orders')
+ OR NOT EXISTS(SELECT 1 FROM project_leads.clients cl WHERE cl.id=k AND cl."archivedAt" IS NULL) THEN
+  RAISE EXCEPTION 'Invalid client records request' USING ERRCODE='22023'; END IF;
+ WITH related AS (
+  SELECT x.id,jsonb_build_object('id',x.id,'name',x.name,'roleTitle',x."roleTitle",'email',x.email,'phone',x.phone,
+   'preferredLanguage',x."preferredLanguage",'isPrimary',x."isPrimary",'version',x.version) item
+  FROM project_leads.contacts x WHERE kind='contacts' AND x."clientId"=k AND x."archivedAt" IS NULL AND (after_id IS NULL OR x.id>after_id)
+  UNION ALL
+  SELECT x.id,jsonb_build_object('id',x.id,'name',x.name,'address',x.address,'latitude',x.latitude,'longitude',x.longitude,'version',x.version)
+  FROM project_leads.sites x WHERE kind='sites' AND x."clientId"=k AND x."archivedAt" IS NULL AND (after_id IS NULL OR x.id>after_id)
+  UNION ALL
+  SELECT x.id,jsonb_build_object('id',x.id,'name',x.name,'leadNo',x."leadNo",'stage',st.label,'type',ty.label,'updatedAt',x."updatedAt")
+  FROM project_leads.leads x JOIN project_leads.stage_definitions st ON st.id=x."stageId" LEFT JOIN project_leads.lead_type_definitions ty ON ty.id=x."typeId"
+  WHERE kind='leads' AND x."clientId"=k AND x."archivedAt" IS NULL AND (after_id IS NULL OR x.id>after_id)
+  UNION ALL
+  SELECT x.id,jsonb_build_object('id',x.id,'name',x."quoteNo",'leadName',l.name,'revision',x.revision,'status',x.status,'currencyCode',x."currencyCode")
+  ||CASE WHEN commercial THEN jsonb_build_object('grandTotal',x."grandTotal"::text) ELSE '{}'::jsonb END
+  FROM project_leads.quotes x JOIN project_leads.leads l ON l.id=x."leadId"
+  WHERE kind='quotes' AND l."clientId"=k AND l."archivedAt" IS NULL AND x."archivedAt" IS NULL AND (after_id IS NULL OR x.id>after_id)
+  UNION ALL
+  SELECT x.id,jsonb_build_object('id',x.id,'name',x."poNo",'leadName',l.name,'poDate',x."poDate",'currencyCode',x."currencyCode")
+  ||CASE WHEN commercial THEN jsonb_build_object('amount',x.amount::text) ELSE '{}'::jsonb END
+  FROM project_leads.purchase_orders x JOIN project_leads.leads l ON l.id=x."leadId"
+  WHERE kind='purchase-orders' AND l."clientId"=k AND l."archivedAt" IS NULL AND x."archivedAt" IS NULL AND (after_id IS NULL OR x.id>after_id)
+ ), page AS (SELECT * FROM related ORDER BY id LIMIT n+1),
+ bounded AS (SELECT * FROM page ORDER BY id LIMIT n)
+ SELECT coalesce((SELECT jsonb_agg(item ORDER BY id) FROM bounded),'[]'::jsonb),
+ CASE WHEN (SELECT count(*) FROM page)>n THEN (SELECT jsonb_build_object('id',id) FROM bounded ORDER BY id DESC LIMIT 1) ELSE NULL END
+ INTO data,next_cursor;
+ RETURN c||jsonb_build_object('contract','project-leads-client-records-v1','clientId',k,'kind',kind,'items',data,'nextCursor',next_cursor);
+END $;
+
 -- Public invoker RPCs delegate only to scoped signed functions. No raw table privileges.
 CREATE FUNCTION public.project_leads_context_v1(p_workspace_id uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$ SELECT project_leads.read_context(p_workspace_id) $$;
 CREATE FUNCTION public.project_leads_registry_v1(p_workspace_id uuid,p_limit integer DEFAULT 25,p_cursor_at timestamptz DEFAULT NULL,p_cursor_id uuid DEFAULT NULL,p_query text DEFAULT NULL,p_stage text DEFAULT NULL) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$ SELECT project_leads.read_registry(p_workspace_id,p_limit,p_cursor_at,p_cursor_id,p_query,p_stage) $$;
 CREATE FUNCTION public.project_leads_registry_filtered_v1(p_workspace_id uuid,p_limit integer DEFAULT 25,p_cursor_at timestamptz DEFAULT NULL,p_cursor_id uuid DEFAULT NULL,p_query text DEFAULT NULL,p_stage text DEFAULT NULL,p_filters jsonb DEFAULT '{}'::jsonb) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$ SELECT project_leads.read_registry(p_workspace_id,p_limit,p_cursor_at,p_cursor_id,p_query,p_stage,p_filters) $$;
 CREATE FUNCTION public.project_leads_clients_v1(p_workspace_id uuid,p_limit integer DEFAULT 25,p_cursor_id uuid DEFAULT NULL,p_cursor_name text DEFAULT NULL,p_query text DEFAULT NULL) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$ SELECT project_leads.read_clients(p_workspace_id,p_limit,p_cursor_id,p_cursor_name,p_query) $$;
 CREATE FUNCTION public.project_leads_configuration_v1(p_workspace_id uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$ SELECT project_leads.read_configuration(p_workspace_id) $$;
+CREATE FUNCTION public.project_leads_client_detail_v1(p_workspace_id uuid,p_client_id uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $ SELECT project_leads.read_client_detail(p_workspace_id,p_client_id) $;
+CREATE FUNCTION public.project_leads_client_records_v1(p_workspace_id uuid,p_client_id uuid,p_kind text,p_limit integer DEFAULT 25,p_cursor_id uuid DEFAULT NULL) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $ SELECT project_leads.read_client_records(p_workspace_id,p_client_id,p_kind,p_limit,p_cursor_id) $;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA project_leads FROM PUBLIC,anon,authenticated,service_role;
 GRANT USAGE ON SCHEMA project_leads TO authenticated;
 REVOKE ALL ON FUNCTION project_leads.read_context(uuid) FROM PUBLIC,anon,authenticated,service_role;
@@ -193,4 +279,10 @@ REVOKE ALL ON FUNCTION public.project_leads_configuration_v1(uuid) FROM PUBLIC,a
 GRANT EXECUTE ON FUNCTION public.project_leads_configuration_v1(uuid) TO authenticated;
 REVOKE ALL ON FUNCTION public.project_leads_registry_filtered_v1(uuid,integer,timestamptz,uuid,text,text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.project_leads_registry_filtered_v1(uuid,integer,timestamptz,uuid,text,text,jsonb) TO authenticated;
+GRANT EXECUTE ON FUNCTION project_leads.read_client_detail(uuid,uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION project_leads.read_client_records(uuid,uuid,text,integer,uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.project_leads_client_detail_v1(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.project_leads_client_detail_v1(uuid,uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.project_leads_client_records_v1(uuid,uuid,text,integer,uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.project_leads_client_records_v1(uuid,uuid,text,integer,uuid) TO authenticated;
 COMMIT;

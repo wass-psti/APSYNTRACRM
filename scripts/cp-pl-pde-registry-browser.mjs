@@ -34,9 +34,31 @@ try{
  await page.getByLabel("Inactive days",{exact:true}).fill("7");
  await page.waitForFunction(()=>window.plFixture.calls.some(c=>c.name==="project_leads_registry_filtered_v1"&&c.args.p_cursor_id===null&&c.args.p_filters.typeKey==="project"&&c.args.p_filters.sourceKey==="email"&&c.args.p_filters.assigneeId&&c.args.p_filters.stuck==="false"&&c.args.p_filters.fromDate==="2026-12-01"&&c.args.p_filters.toDate==="2026-12-31"&&c.args.p_filters.inactiveDays===7));
  await page.getByRole("button",{name:"Clear filters"}).click();
+ for(const [mode,region] of [["Kanban","Pipeline Kanban"],["Calendar","Lead due-date calendar"],["Timeline","Lead timeline"]]){
+  await page.getByRole("button",{name:mode,exact:true}).click();
+  await page.getByRole("region",{name:region,exact:true}).waitFor();
+  for(const width of [390,768,1440]){
+   await page.setViewportSize({width,height:844});
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),true,mode+" page overflow at "+width);
+  }
+ }
+ await page.getByRole("button",{name:"Calendar",exact:true}).click();
+ await page.getByRole("button",{name:"Next month",exact:true}).click();
+ await page.getByRole("button",{name:"Previous month",exact:true}).click();
+ await page.getByRole("button",{name:"Table",exact:true}).click();
+ await page.getByText("First Lead",{exact:true}).waitFor();
  await page.getByRole("button",{name:"Clients",exact:true}).click();
  await page.getByText("Automation",{exact:true}).waitFor();
  await page.getByRole("columnheader",{name:"Preferred currency"}).waitFor();
+ await page.getByRole("button",{name:"View client Fixture Client"}).click();
+ await page.getByRole("heading",{name:"Fixture Client",exact:true}).waitFor();
+ await page.getByText("Fixture Address",{exact:true}).waitFor();
+ await page.getByRole("region",{name:"Quote value by currency",exact:true}).waitFor();
+ for(const [label,kind] of [["Contacts","contacts"],["Sites","sites"],["Leads","leads"],["Quotes","quotes"],["Purchase orders","purchase-orders"]]){
+  await page.getByRole("navigation",{name:"Client detail sections"}).getByRole("button",{name:label,exact:true}).click();
+  await page.getByText("Fixture "+kind,{exact:true}).waitFor();
+ }
+ await page.getByRole("button",{name:"Back to clients"}).click();
  await page.getByRole("button",{name:"Fixture Client · Filter leads"}).click();
  await page.waitForFunction(()=>window.plFixture.calls.some(c=>c.name==="project_leads_registry_filtered_v1"&&c.args.p_filters.clientId));
  await page.getByRole("button",{name:"Remove client filter"}).click();

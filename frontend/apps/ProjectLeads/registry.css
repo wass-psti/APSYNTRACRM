@@ -7,3 +7,19 @@
 .project-leads-registry th,.project-leads-registry td{text-align:left;padding:10px 12px;border-bottom:1px solid currentColor;white-space:nowrap}
 .project-leads-registry button[aria-pressed=true]{font-weight:700;text-decoration:underline}
 .project-leads-registry .pl-role-editor{min-width:0}
+
+.project-leads-registry .pl-client-actions{display:flex;flex-wrap:wrap;gap:6px}
+.project-leads-registry .pl-view-scroll{max-width:100%;overflow:auto;overscroll-behavior-inline:contain}
+.project-leads-registry .pl-kanban{display:flex;gap:12px;min-width:max-content}
+.project-leads-registry .pl-kanban-column{width:240px;padding:10px;border:1px solid currentColor;border-radius:6px}
+.project-leads-registry .pl-lead-card{display:grid;gap:4px;padding:10px;margin:8px 0;border:1px solid currentColor;border-radius:6px;overflow-wrap:anywhere}
+.project-leads-registry .pl-calendar{display:grid;grid-template-columns:repeat(7,minmax(96px,1fr));gap:5px;min-width:700px}
+.project-leads-registry .pl-calendar-day{min-height:90px;padding:5px;border:1px solid currentColor;border-radius:4px;overflow-wrap:anywhere}
+.project-leads-registry .pl-calendar-lead{padding:4px;margin:4px 0;border:1px solid currentColor;border-radius:4px;font-size:.85em}
+.project-leads-registry .pl-timeline-row{display:grid;grid-template-columns:minmax(100px,1fr) minmax(80px,2fr) minmax(100px,1fr);gap:10px;align-items:center;padding:8px 0;overflow-wrap:anywhere}
+.project-leads-registry .pl-timeline-track{height:12px;position:relative;border:1px solid currentColor;border-radius:12px;overflow:hidden}
+.project-leads-registry .pl-timeline-track span{position:absolute;height:100%;background:currentColor}
+.project-leads-registry .pl-detail-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;overflow-wrap:anywhere}
+.project-leads-registry .pl-detail-fields dt{font-weight:600}
+.project-leads-registry .pl-detail-fields dd{margin:4px 0 12px;white-space:pre-wrap}
+@media(max-width:600px){.project-leads-registry .pl-timeline-row{grid-template-columns:1fr}}

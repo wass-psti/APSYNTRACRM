@@ -52,6 +52,19 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
    const args={p_limit:limit,p_query:query,p_stage:stage,p_cursor_at:cursor?.updatedAt??null,p_cursor_id:cursor?.id??null};
    return Object.keys(selected).length?page("project_leads_registry_filtered_v1",{...args,p_filters:selected},"project-leads-registry-v1"):page("project_leads_registry_v1",args,"project-leads-registry-v1");
   },
+  async clientDetail(clientId){
+   if(!isWorkspaceId(clientId))throw Error("Invalid client identity.");
+   const result=await request("project_leads_client_detail_v1",{p_client_id:clientId},"project-leads-client-detail-v1");
+   if(result.client?.id!==clientId||typeof result.client.name!=="string"||!result.metrics||typeof result.metrics!=="object")throw Error("Invalid client detail response.");
+   return result;
+  },
+  async clientRecords(clientId,kind,{limit=25,cursor=null}={}){
+   pageArgs(limit,"");
+   if(!isWorkspaceId(clientId)||!["contacts","sites","leads","quotes","purchase-orders"].includes(kind)||(cursor&&!isWorkspaceId(cursor.id)))throw Error("Invalid client records request.");
+   const result=await page("project_leads_client_records_v1",{p_client_id:clientId,p_kind:kind,p_limit:limit,p_cursor_id:cursor?.id??null},"project-leads-client-records-v1");
+   if(result.clientId!==clientId||result.kind!==kind)throw Error("Invalid client records scope.");
+   return result;
+  },
   clients({limit=25,query="",cursor=null}={}){
    pageArgs(limit,query);
    if(cursor&&(!isWorkspaceId(cursor.id)||typeof cursor.name!=="string"))throw Error("Invalid client cursor.");
