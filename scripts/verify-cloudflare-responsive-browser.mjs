@@ -199,9 +199,9 @@ try {
           theme + ' ' + width + 'px breadcrumb and top actions must not overlap: ' + JSON.stringify(layout));
         assert.ok(layout.actionsRight <= layout.topbarRight + 1,
           theme + ' ' + width + 'px top actions must remain inside the topbar: ' + JSON.stringify(layout));
-        assert.equal(layout.sessionPillDisplay === 'none', width <= 1000,
+        assert.equal(layout.sessionPillDisplay === 'none', width <= 1100,
           theme + ' ' + width + 'px informational session pill must follow the compact breakpoint');
-        if (width <= 1000) {
+        if (width <= 1100) {
           assert.ok(layout.syncCaptionWidth <= 1 && layout.syncCaptionHeight <= 1 && layout.syncAccessibleLabel,
             theme + ' ' + width + 'px compact synchronization control must retain its accessible label: ' + JSON.stringify(layout));
         } else {
