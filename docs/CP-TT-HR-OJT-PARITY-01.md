@@ -35,7 +35,7 @@ Include signed OJT intern attendance in the existing TimeTracker HR Log, Reports
 | M1 | Role/read-path reconciliation | HR identified as the only role missing the OJT read path; existing RPC contract verified |
 | M2 | HR signed read integration | Exactly one existing shared-read call for a full HR snapshot; no call in Clock-only mode |
 | M3 | Unified attendance projection | HR standard attendance and OJT rows appear together in the common Log row projection used by Reports and exports |
-| M4 | Failure isolation | Failed optional OJT read does not block the existing HR snapshot or hide standard attendance |
+| M4 | Failure isolation | Failed optional OJT read does not block the existing HR snapshot or hide standard attendance; Log, Reports and Calendar show a degraded-data warning |
 | M5 | Regression coverage | HR success/failure, ordinary employee path, System Admin path and unchanged role routing covered |
 | M6 | Release verification | Focused tests, full frontend CI, exact mainline merge, Worker deployment and hosted asset verification pass |
 
