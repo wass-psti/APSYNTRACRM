@@ -41,7 +41,7 @@ jobs:
           done
       - name: Native repository tests and source syntax
         run: |
-          node --test frontend/tests/project-leads-native.test.mjs
+          node --test frontend/tests/project-leads-native.test.mjs scripts/disposable-replay-ports.test.mjs
           node --check frontend/apps/ProjectLeads/Registry.js
   full-replay:
     runs-on: ubuntu-latest

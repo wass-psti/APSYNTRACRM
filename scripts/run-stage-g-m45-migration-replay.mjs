@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { isCatalogFixtureOrderValid } from './m45-replay-catalog-order.mjs';
+import {legacyInventoryPorts,validateReplayPorts} from './disposable-replay-ports.mjs';
 
 const cliVersion = '2.121.0';
 const baselineVersion = '20260916100000';
@@ -30,6 +31,7 @@ const productionRoutineCatalogFixtureVersion = '20261203100002';
 // Inventory uses an explicitly separate disposable stack. Historical callers
 // retain the original project ID and configuration.
 const inventoryReplay = process.env.CP_INV_CRM_02A1_REPLAY === '1';
+const inventoryPorts=inventoryReplay?validateReplayPorts(process.env.CP_INV_CRM_REPLAY_PORTS?JSON.parse(process.env.CP_INV_CRM_REPLAY_PORTS):legacyInventoryPorts):null;
 const projectId = inventoryReplay ? 'cp-inv-crm-02a1-replay' : 'cp-tt-crm-02a8-replay';
 const root = process.cwd();
 const migrationsDir = join(root, 'supabase', 'migrations');
@@ -415,8 +417,8 @@ function createWorkdir(source) {
     '',
     '[db]',
     'major_version = 17',
-    'port = ' + (inventoryReplay ? 56432 : 55432),
-    ...(inventoryReplay ? ['shadow_port = 56420'] : []),
+    'port = ' + (inventoryReplay ? inventoryPorts.db : 55432),
+    ...(inventoryReplay ? ['shadow_port = '+inventoryPorts.shadow] : []),
     '',
     '[db.migrations]',
     'enabled = true',
@@ -427,12 +429,12 @@ function createWorkdir(source) {
     'sql_paths = []',
     '',
     ...(inventoryReplay ? [
-      '[api]', 'port = 56431', '',
-      '[studio]', 'port = 56433', '',
-      '[inbucket]', 'port = 56434', '',
-      '[db.pooler]', 'port = 56439', '',
-      '[analytics]', 'port = 56437', 'vector_port = 56438', '',
-      '[edge_runtime]', 'inspector_port = 56430', '',
+      '[api]', 'port = '+inventoryPorts.api, '',
+      '[studio]', 'port = '+inventoryPorts.studio, '',
+      '[inbucket]', 'port = '+inventoryPorts.inbucket, '',
+      '[db.pooler]', 'port = '+inventoryPorts.pooler, '',
+      '[analytics]', 'port = '+inventoryPorts.analytics, 'vector_port = '+inventoryPorts.vector, '',
+      '[edge_runtime]', 'inspector_port = '+inventoryPorts.inspector, '',
     ] : []),
   ].join('\n'), 'utf8');
 
