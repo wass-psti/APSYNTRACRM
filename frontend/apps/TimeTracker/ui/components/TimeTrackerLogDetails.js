@@ -42,7 +42,9 @@ function LocationEvidence({ row, screen, model }) {
       h("p", { className: "tt-log-gps-error", role: "alert" }, screen.gpsError));
 }
 function RecordActions({ row, screen }) {
-  if (!screen.adminEligible) return null;
+  const ojtAdminEligible = screen.ojtAdminEligible ??
+    ['System Admin', 'IT Administrator'].includes(screen.snapshot?.access?.moduleRole);
+  if (!screen.adminEligible || (row.isOjt && !ojtAdminEligible)) return null;
   const { adminFullAccess, adminCanCreate, adminBusy } = screen;
   const props = { "data-record-id": row.id, disabled: adminBusy };
   return div("tt-log-admin-row-actions",
