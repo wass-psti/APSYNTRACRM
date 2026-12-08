@@ -106,3 +106,26 @@ test("Log uses the existing signed snapshot, React rendering, and delegated cont
     assert.doesNotMatch(source, /dangerouslySetInnerHTML|\.innerHTML\s*=|\.rpc\s*\(|fetch\s*\(/, name);
   }
 });
+
+
+test("stale attendance editors are read-only until reopened", () => {
+  const staleEditor = { mode: "single", records: [record], recordIds: [person.id], stale: true };
+  const html = render({
+    adminEditor: staleEditor,
+    adminError: "Attendance records changed while this editor was open. This editor is now read-only."
+  });
+  assert.match(html, /This editor is now read-only/);
+  assert.match(html, /<fieldset class="tt-admin-editor-fields" disabled="">/);
+  assert.match(html, /<button\b(?=[^>]*type="submit")(?=[^>]*disabled="")[^>]*>Save changes<\/button>/);
+  assert.match(html, /<button type="button" class="secondary" data-action="tt-log-admin-cancel">Cancel<\/button>/);
+  assert.match(html, /aria-label="Close editor">×<\/button>/);
+  assert.doesNotMatch(html, /aria-label="Close editor" disabled/);
+
+  const timeOnly = render({
+    adminEditor: { ...staleEditor, timeOnly: true },
+    adminError: "Attendance records changed while this editor was open."
+  });
+  assert.match(timeOnly, /<fieldset class="tt-admin-editor-fields" disabled="">/);
+  assert.match(timeOnly, /<button\b(?=[^>]*type="submit")(?=[^>]*disabled="")[^>]*>Save time correction<\/button>/);
+});
+

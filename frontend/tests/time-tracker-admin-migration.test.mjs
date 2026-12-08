@@ -117,3 +117,16 @@ test('new forward migration makes the correction note optional while preserving 
  assert.match(forward,/Attendance correction reason exceeds 500 characters/);
  assert.doesNotMatch(forward,/Time correction requires a reason of at least 10 characters/);
 });
+
+
+test('revision conflicts invalidate the captured editor revision and suppress repeat RPC submissions',()=>{
+ const start=app.indexOf('async function saveTimeTrackerAdminEditor(form)');
+ const end=app.indexOf('function deleteTimeTrackerAdminRecords',start);
+ assert.ok(start>=0&&end>start);
+ const save=app.slice(start,end);
+ assert.match(save,/if\(editor\.stale===true\)/);
+ assert.match(save,/if\(state\.ttLogAdminEditor===editor\)state\.ttLogAdminEditor\.stale=true/);
+ assert.ok(save.indexOf('if(editor.stale===true)')<save.indexOf('form.reportValidity()'));
+ assert.ok(save.indexOf('if(editor.stale===true)')<save.indexOf('timeTracker.mutateAttendanceRecords'));
+});
+

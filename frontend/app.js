@@ -7,7 +7,7 @@ import {syncFuelTrans} from './fueltrans-lazy.js';
 import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-02a3';
 import {syncIntracom} from './intracom-host.js?v=cp-intracom-ui-05a-20261208';
 import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01d-batch-20261207';
-import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-crm-fe-mod-01e2-20261207';
+import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-db-cpu-18a1-20261208';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP} from './intracom-route.js';
 import {CHATROOM_SECTION,CHATROOM_ROUTE,CHATROOM_HOST_MARKUP} from './chatroom-route.js';
 import {syncToolTraceability} from './tool-traceability-host.js?v=cp-crm-role-ui-01a4-theme-01';
@@ -6489,8 +6489,12 @@ async function openTimeTrackerAdminEditor(recordIds,mode='single',{timeOnly=fals
 async function saveTimeTrackerAdminEditor(form){
  if(!form||form.id!=='tt-attendance-admin-form'||!timeTrackerAdminLogReady()||
     state.ttLogAdminBusy||!state.ttLogAdminEditor)return;
- if(!form.reportValidity())return;
  const editor=state.ttLogAdminEditor;
+ if(editor.stale===true){
+  state.ttLogAdminError='Attendance records changed while this editor was open. Close and reopen it to load the latest revision.';
+  render();return;
+ }
+ if(!form.reportValidity())return;
  if(editor.mode==='manual'){
   if(!editor.signedCreateReady||editor.uncertain||!TT_ATTENDANCE_MANAGER_ROLES.includes(state.ttAttendance.access.moduleRole)||
      editor.actorId!==auth.userId||editor.workspaceId!==state.context?.workspace_id||
@@ -6631,10 +6635,14 @@ async function saveTimeTrackerAdminEditor(form){
   if(seq===routeSerial&&state.boardId===boardId){
    state.ttLogAdminBusy=false;
    const message=errorMessage(err);
-   state.ttLogAdminError=/REVISION_CONFLICT|serialization|40001/i.test(message)?
-    'Attendance records changed while this editor was open. Close and reopen it to load the latest revision.':
-    /timeout|network|fetch|connection/i.test(message)?
+   if(/REVISION_CONFLICT|serialization|40001/i.test(message)){
+    // A failed compare-and-swap permanently invalidates this editor snapshot.
+    if(state.ttLogAdminEditor===editor)state.ttLogAdminEditor.stale=true;
+    state.ttLogAdminError='Attendance records changed while this editor was open. This editor is now read-only. Close and reopen it to load the latest revision.';
+   }else{
+    state.ttLogAdminError=/timeout|network|fetch|connection/i.test(message)?
      'The save response was not confirmed. Refresh the Log and verify the record before retrying.':message;
+   }
   }
  }finally{
   if(seq===routeSerial&&state.boardId===boardId){state.ttLogAdminBusy=false;render();}
