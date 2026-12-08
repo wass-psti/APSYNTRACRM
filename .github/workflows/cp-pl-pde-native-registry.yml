@@ -1,10 +1,10 @@
 name: CP-PL-PDE-01H-UAT.2A native registry
 on:
   pull_request:
-    paths: ['supabase/migration-candidates/project-leads-*','supabase/tests/project-leads/**','frontend/apps/ProjectLeads/**','frontend/tests/project-leads-native.test.mjs','scripts/run-stage-g-m45-migration-replay.mjs','scripts/project-leads-replay-diagnostics*.mjs','.github/workflows/cp-pl-pde-native-registry.yml']
+    paths: ['supabase/migration-candidates/project-leads-*','supabase/tests/project-leads/**','frontend/apps/ProjectLeads/**','frontend/tests/project-leads-native.test.mjs','frontend/tests/fixtures/project-leads-registry.*','frontend/project-leads-host.js','scripts/build-project-leads-react-host.mjs','scripts/cp-pl-pde-registry-browser.mjs','scripts/run-stage-g-m45-migration-replay.mjs','scripts/project-leads-replay-diagnostics*.mjs','.github/workflows/cp-pl-pde-native-registry.yml']
   push:
     branches: [main]
-    paths: ['supabase/migration-candidates/project-leads-*','supabase/tests/project-leads/**','frontend/apps/ProjectLeads/**','frontend/tests/project-leads-native.test.mjs','scripts/run-stage-g-m45-migration-replay.mjs','scripts/project-leads-replay-diagnostics*.mjs','.github/workflows/cp-pl-pde-native-registry.yml']
+    paths: ['supabase/migration-candidates/project-leads-*','supabase/tests/project-leads/**','frontend/apps/ProjectLeads/**','frontend/tests/project-leads-native.test.mjs','frontend/tests/fixtures/project-leads-registry.*','frontend/project-leads-host.js','scripts/build-project-leads-react-host.mjs','scripts/cp-pl-pde-registry-browser.mjs','scripts/run-stage-g-m45-migration-replay.mjs','scripts/project-leads-replay-diagnostics*.mjs','.github/workflows/cp-pl-pde-native-registry.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -43,6 +43,20 @@ jobs:
         run: |
           node --test frontend/tests/project-leads-native.test.mjs scripts/disposable-replay-ports.test.mjs scripts/project-leads-replay-diagnostics.test.mjs
           node --check frontend/apps/ProjectLeads/Registry.js
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build:project-leads-react
+      - run: node scripts/cp-pl-pde-registry-browser.mjs
   full-replay:
     runs-on: ubuntu-latest
     timeout-minutes: 90

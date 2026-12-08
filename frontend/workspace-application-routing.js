@@ -26,6 +26,7 @@ export const APPLICATION_ICONS = Object.freeze({
   chatroom: "message-circle",
   intracom: "messages-square",
   inventory: "archive",
+  "project-leads": "clipboard-list",
   materials: "package-search",
   "daily-department-activity": "list-checks",
   tools: "wrench",
@@ -106,7 +107,7 @@ export function workspaceApplicationRouteAccess(hash, workspaceId) {
  * Board-backed entries appear only when their canonical board is in the
  * current signed workspace catalog. Native routes retain their existing links.
  */
-export function workspaceApplicationsForNavigation(workspaceId, boards = [], {materialAccess=null}={}) {
+export function workspaceApplicationsForNavigation(workspaceId, boards = [], {materialAccess=null,projectLeadsAccess=false}={}) {
   if (
     !isWorkspaceId(workspaceId) ||
     workspaceId.toLowerCase() !== WORK_MANAGEMENT_WORKSPACE_ID
@@ -125,6 +126,7 @@ export function workspaceApplicationsForNavigation(workspaceId, boards = [], {ma
       // TalkBox is the sole issue-management navigation entry. Keep the
       // Toolbox board registered for its existing data, routes and dependency.
       if (application.id === "toolbox") return false;
+      if (application.id === "project-leads") return projectLeadsAccess === true;
       if (application.id === "materials" && typeof materialAccess === "boolean") return materialAccess;
       if (application.routeKind === "board" || application.id === "orders" || application.id === "materials" || application.id === "tools" || application.id === "evaluation")
         return boardIds.has(application.boardId);

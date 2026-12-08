@@ -1,0 +1,58 @@
+import { PROJECT_LEADS_ENABLED,PROJECT_LEADS_APPLICATION } from "./apps/ProjectLeads/registration.js";
+import { WORK_MANAGEMENT_WORKSPACE_ID } from "./workspace-identity.js";
+
+export const PROJECT_LEADS_SECTION=PROJECT_LEADS_APPLICATION.id;
+export const PROJECT_LEADS_ROUTE=PROJECT_LEADS_APPLICATION.route;
+export const PROJECT_LEADS_HOST_MARKUP='<div id="project-leads-native-host"></div>';
+
+async function loadBundle(container){
+ const doc=container.ownerDocument;
+ const href=new URL("./apps/ProjectLeads/registry.css",import.meta.url).href;
+ let link=doc.querySelector("link[data-project-leads-styles]");
+ if(!link){
+  link=doc.createElement("link");link.rel="stylesheet";link.href=href;link.dataset.projectLeadsStyles="";
+  link.projectLeadsReady=new Promise((resolve,reject)=>{
+   link.addEventListener("load",resolve,{once:true});
+   link.addEventListener("error",()=>{link.remove();reject(Error("Project Leads stylesheet unavailable."));},{once:true});
+  });
+  doc.head.append(link);
+ }
+ if(link.projectLeadsReady)await link.projectLeadsReady;
+ return import("./apps/ProjectLeads/generated/project-leads-react-host.js");
+}
+
+export function createProjectLeadsHostSync({enabled=PROJECT_LEADS_ENABLED,load=loadBundle}={}){
+ let active=null;
+ function dispose(){
+  const previous=active;active=null;
+  previous?.host?.dispose();
+ }
+ return function sync({container,auth,api,workspaceId,isCurrent=()=>true}={}){
+  if(!enabled||!container?.isConnected||!auth?.isSignedIn||!auth.userId||
+     workspaceId!==WORK_MANAGEMENT_WORKSPACE_ID||!isCurrent()){dispose();return Promise.resolve(false);}
+  if(active?.container===container&&active.auth===auth&&active.api===api&&active.userId===auth.userId&&active.workspaceId===workspaceId)return active.ready;
+  dispose();
+  const request={container,auth,api,userId:auth.userId,workspaceId,host:null,ready:null};
+  active=request;
+  const valid=()=>active===request&&container.isConnected&&auth.isSignedIn&&auth.userId===request.userId&&isCurrent();
+  container.textContent="Loading Project Leads…";
+  request.ready=Promise.resolve().then(async()=>{
+   const module=await load(container);
+   if(!valid())return false;
+   const host=module.createProjectLeadsHost({enabled:true});
+   request.host=host;
+   const mounted=host.sync({container,auth,api,workspaceId,isCurrent:valid});
+   if(!mounted)return false;
+   const ready=await mounted.ready;
+   return valid()&&ready===true;
+  }).catch(()=>{
+   if(valid()){
+    dispose();
+    container.textContent="Project Leads could not load. Reopen the application to retry.";
+   }
+   return false;
+  });
+  return request.ready;
+ };
+}
+export const syncProjectLeads=createProjectLeadsHostSync();
