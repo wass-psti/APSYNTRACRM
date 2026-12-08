@@ -71,7 +71,8 @@
     "@supabase/auth-js": "2.119.2",
     "pdfmake": "0.3.14",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "utif": "3.1.0"
   },
   "packageManager": "npm@10.9.9"
 }
