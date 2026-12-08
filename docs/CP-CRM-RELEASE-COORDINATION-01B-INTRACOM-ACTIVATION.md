@@ -1,7 +1,7 @@
 # CP-CRM-RELEASE-COORDINATION-01B — INTRACOM native activation readiness
 
 Status: M1–M5 production backend migrations applied on 2026-12-08. Native frontend activation remains disabled pending exact ordinary posting, department moderator/backup, group moderation, restricted HR/IT and reporting roster decisions.
-Source-alignment branch base: `e22d1b60974186a8eb9cc9a0c283071ca9133425`; the repository remains public.
+Source-alignment branch base: `6ea618b90627371ed755d73473646c806c355de8`; the repository remains public and preserves the intervening Project Leads and responsive top-bar merges.
 The original INTRACOM foundation was integrated via PR #1069 and the React/native UI through CP-INTRACOM-UI-05A. The four ordered backend candidates and the fifth General Administration correction are now recorded in `supabase/migrations` and the production ledger.
 
 | Order | Existing source under supabase/migration-candidates | Bytes | SHA-256                                                          |
