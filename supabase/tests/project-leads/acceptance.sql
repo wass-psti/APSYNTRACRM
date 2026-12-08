@@ -8,6 +8,8 @@ INSERT INTO project_leads.crm_membership SELECT '00000000-0000-4000-8000-0000000
 INSERT INTO project_leads.stage_definitions(id,key,label,"sortOrder","updatedAt") VALUES('40000000-0000-4000-8000-000000000001','new','New',1,now());
 INSERT INTO project_leads.clients(id,name,"normalizedName","updatedAt") SELECT ('50000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid,'Client '||i,'client '||i,now() FROM generate_series(1,3) i;
 INSERT INTO project_leads.leads(id,"leadNo",name,"stageId","clientId","updatedAt") SELECT ('60000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid,'L-'||i,'Lead '||i,'40000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','2026-12-08T00:00:00Z'::timestamptz FROM generate_series(1,3) i;
+UPDATE project_leads.leads SET "designObjectives"='Unique objective' WHERE "leadNo"='L-1';
+UPDATE project_leads.clients SET notes='Unique customer note' WHERE name='Client 1';
 SET ROLE authenticated;
 SELECT set_config('fixture.workspace','00000000-0000-4000-8000-000000000001',false),set_config('fixture.session','active',false);
 DO $$
@@ -22,6 +24,10 @@ BEGIN
   IF jsonb_array_length(p->'items')<>2 OR p->'items'->0 ? 'buyingPrice' OR p->'items'->0 ? 'costTotal' THEN RAISE EXCEPTION 'Projection mismatch'; END IF;
   p2:=public.project_leads_registry_v1(w,2,(p->'nextCursor'->>'updatedAt')::timestamptz,(p->'nextCursor'->>'id')::uuid);
   IF jsonb_array_length(p2->'items')<>1 OR p2->'items'->0->>'id'=p->'items'->1->>'id' OR p2->'nextCursor'<>'null'::jsonb THEN RAISE EXCEPTION 'Registry pagination'; END IF;
+  p:=public.project_leads_registry_v1(w,2,NULL,NULL,'Unique objective');
+  IF jsonb_array_length(p->'items')<>1 OR p->'items'->0->>'leadNo'<>'L-1' OR (p->'items'->0->'completeness'->>'percent')::int<>50 THEN RAISE EXCEPTION 'Engineering search or completeness mismatch'; END IF;
+  p:=public.project_leads_clients_v1(w,2,NULL,NULL,'Unique customer note');
+  IF jsonb_array_length(p->'items')<>1 OR (p->'items'->0->'_count'->>'leads')::int<>3 THEN RAISE EXCEPTION 'Client search or count mismatch'; END IF;
   p:=public.project_leads_clients_v1(w,2);
   p2:=public.project_leads_clients_v1(w,2,(p->'nextCursor'->>'id')::uuid,p->'nextCursor'->>'name');
   IF jsonb_array_length(p->'items')<>2 OR jsonb_array_length(p2->'items')<>1 THEN RAISE EXCEPTION 'Client pagination'; END IF;

@@ -42,7 +42,7 @@ CREATE FUNCTION project_leads.read_context(w uuid) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
  SELECT project_leads.signed_context(w)
 $$;
--- First bounded registry slice. This is not the full legacy search/detail contract.
+-- Bounded registry projection; related-row enrichment runs only for the selected page.
 CREATE FUNCTION project_leads.read_registry(w uuid,n integer,t timestamptz,k uuid,q text,s text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
 DECLARE c jsonb:=project_leads.signed_context(w); data jsonb; cursor_value jsonb;
@@ -52,17 +52,58 @@ BEGIN
   RAISE EXCEPTION 'Invalid registry filter or cursor' USING ERRCODE='22023';
  END IF;
  WITH page AS (
- SELECT l.id,l."leadNo",l.name,l."updatedAt",l."dueDate",l.priority,l.version,
-  jsonb_build_object('key',st.key,'label',st.label,'color',st.color) stage,
-  CASE WHEN cl.id IS NULL THEN NULL ELSE jsonb_build_object('id',cl.id,'name',cl.name) END client
+ SELECT l.*,st.key stage_key,st.label stage_label,st.color stage_color,
+ cl.name client_name
  FROM project_leads.leads l JOIN project_leads.stage_definitions st ON st.id=l."stageId"
  LEFT JOIN project_leads.clients cl ON cl.id=l."clientId"
  WHERE l."archivedAt" IS NULL AND (t IS NULL OR (l."updatedAt",l.id)<(t,k))
  AND (s IS NULL OR st.key=s)
  AND (coalesce(q,'')='' OR strpos(lower(l.name),lower(q))>0 OR strpos(lower(l."leadNo"),lower(q))>0
- OR strpos(lower(cl.name),lower(q))>0)
+ OR strpos(lower(cl.name),lower(q))>0
+ OR strpos(lower(l.description),lower(q))>0 OR strpos(lower(l."designObjectives"),lower(q))>0
+ OR strpos(lower(l."scopeIn"),lower(q))>0 OR strpos(lower(l."scopeOut"),lower(q))>0
+ OR strpos(lower(l.standards),lower(q))>0 OR strpos(lower(cl.industry),lower(q))>0
+ OR strpos(lower(cl.address),lower(q))>0 OR strpos(lower(cl.notes),lower(q))>0
+ OR EXISTS(SELECT 1 FROM project_leads.boq_lines b WHERE b."leadId"=l.id AND
+  (strpos(lower(b.description),lower(q))>0 OR strpos(lower(b."modelPartNo"),lower(q))>0 OR strpos(lower(b.note),lower(q))>0))
+ OR EXISTS(SELECT 1 FROM project_leads.posts p WHERE p."leadId"=l.id AND p."archivedAt" IS NULL AND strpos(lower(p.body),lower(q))>0))
  ORDER BY l."updatedAt" DESC,l.id DESC LIMIT n+1
- ), visible AS (SELECT * FROM page ORDER BY "updatedAt" DESC,id DESC LIMIT n)
+ ), bounded AS (SELECT * FROM page ORDER BY "updatedAt" DESC,id DESC LIMIT n),
+ visible AS (
+ SELECT l.id,l."leadNo",l.name,l."updatedAt",l."dueDate",l.priority,l.version,l."timelineStart",l."timelineEnd",
+ jsonb_build_object('key',l.stage_key,'label',l.stage_label,'color',l.stage_color) stage,
+ CASE WHEN l."clientId" IS NULL THEN NULL ELSE jsonb_build_object('id',l."clientId",'name',l.client_name) END client,
+ CASE WHEN ty.id IS NULL THEN NULL ELSE jsonb_build_object('id',ty.id,'key',ty.key,'label',ty.label) END type,
+ CASE WHEN src.id IS NULL THEN NULL ELSE jsonb_build_object('id',src.id,'key',src.key,'label',src.label) END source,
+ coalesce((SELECT max(p."createdAt") FROM project_leads.posts p WHERE p."leadId"=l.id AND p."archivedAt" IS NULL),l."updatedAt") "lastActivityAt",
+ jsonb_build_object('complete',greatest(0,4+extra.total-base.missing_count-extra.missing_count),
+ 'total',4+extra.total,'percent',round(100.0*(4+extra.total-base.missing_count-extra.missing_count)/(4+extra.total)),
+ 'missing',to_jsonb(base.missing)||to_jsonb(extra.missing)) completeness
+ FROM bounded l
+ LEFT JOIN project_leads.lead_type_definitions ty ON ty.id=l."typeId"
+ LEFT JOIN project_leads.lead_source_definitions src ON src.id=l."sourceId"
+ CROSS JOIN LATERAL (
+ SELECT coalesce(array_agg(label ORDER BY ord) FILTER(WHERE NOT present),ARRAY[]::text[]) missing,
+ count(*) FILTER(WHERE NOT present) missing_count
+ FROM (VALUES (1,'Client',l."clientId" IS NOT NULL),
+ (2,'Assignee',EXISTS(SELECT 1 FROM project_leads.lead_assignees la WHERE la."leadId"=l.id AND la."archivedAt" IS NULL)),
+ (3,'Design objectives',coalesce(l."designObjectives"~'[^[:space:]]',false)),
+ (4,'Timeline dates',l."timelineStart" IS NOT NULL AND l."timelineEnd" IS NOT NULL)) v(ord,label,present)
+ ) base
+ CROSS JOIN LATERAL (
+ SELECT count(*) total,count(*) FILTER(WHERE NOT present) missing_count,
+ coalesce(array_agg(label ORDER BY ord) FILTER(WHERE NOT present),ARRAY[]::text[]) missing
+ FROM (VALUES (1,'scopeIn','Scope in',coalesce(l."scopeIn"~'[^[:space:]]',false)),
+ (2,'scopeOut','Scope out',coalesce(l."scopeOut"~'[^[:space:]]',false)),
+ (3,'dueDate','Due date',l."dueDate" IS NOT NULL),
+ (4,'siteId','Site',l."siteId" IS NOT NULL),
+ (5,'contactId','Client contact',l."contactId" IS NOT NULL),
+ (6,'description','Description',coalesce(l.description~'[^[:space:]]',false)),
+ (7,'standards','Applicable standards',coalesce(l.standards~'[^[:space:]]',false)),
+ (8,'priority','Priority',coalesce(l.priority~'[^[:space:]]',false))) v(ord,field,label,present)
+ WHERE field=ANY(coalesce(ty."requiredFields",ARRAY[]::text[]))
+ ) extra
+ )
  SELECT coalesce((SELECT jsonb_agg(to_jsonb(v) ORDER BY v."updatedAt" DESC,v.id DESC) FROM visible v),'[]'::jsonb),
  CASE WHEN (SELECT count(*) FROM page)>n THEN
  (SELECT jsonb_build_object('updatedAt',v."updatedAt",'id',v.id) FROM visible v ORDER BY v."updatedAt",v.id LIMIT 1) ELSE NULL END
@@ -80,9 +121,18 @@ BEGIN
  SELECT cl.id,cl.name,cl.industry,cl."preferredCurrencyCode",cl."preferredLanguage",cl.version
  FROM project_leads.clients cl WHERE cl."archivedAt" IS NULL
  AND (k IS NULL OR (cl.name,cl.id)>(a,k))
- AND (coalesce(q,'')='' OR strpos(lower(cl.name),lower(q))>0 OR strpos(lower(cl.industry),lower(q))>0)
+ AND (coalesce(q,'')='' OR strpos(lower(cl.name),lower(q))>0 OR strpos(lower(cl.industry),lower(q))>0
+ OR strpos(lower(cl.address),lower(q))>0 OR strpos(lower(cl.notes),lower(q))>0
+ OR strpos(cl."normalizedName",trim(regexp_replace(lower(regexp_replace(normalize(q,NFKD),U&'[\0300-\036f]','','g')),'[^a-z0-9]+',' ','g')))>0)
  ORDER BY cl.name,cl.id LIMIT n+1
- ), visible AS (SELECT * FROM page ORDER BY name,id LIMIT n)
+ ), bounded AS (SELECT * FROM page ORDER BY name,id LIMIT n),
+ visible AS (
+ SELECT cl.*,jsonb_build_object(
+ 'contacts',(SELECT count(*) FROM project_leads.contacts co WHERE co."clientId"=cl.id AND co."archivedAt" IS NULL),
+ 'sites',(SELECT count(*) FROM project_leads.sites si WHERE si."clientId"=cl.id AND si."archivedAt" IS NULL),
+ 'leads',(SELECT count(*) FROM project_leads.leads le WHERE le."clientId"=cl.id AND le."archivedAt" IS NULL)) "_count"
+ FROM bounded cl
+ )
  SELECT coalesce((SELECT jsonb_agg(to_jsonb(v) ORDER BY v.name,v.id) FROM visible v),'[]'::jsonb),
  CASE WHEN (SELECT count(*) FROM page)>n THEN
  (SELECT jsonb_build_object('name',v.name,'id',v.id) FROM visible v ORDER BY v.name DESC,v.id DESC LIMIT 1) ELSE NULL END

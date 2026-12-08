@@ -4,11 +4,14 @@ import { ProjectLeadsRoleEditor,roleLabels } from "./RoleEditor.js";
 const leadColumns=[
  ["Lead no.",row=>row.leadNo],["Lead",row=>row.name],["Client",row=>row.client?.name],
  ["Stage",row=>row.stage?.label],["Priority",row=>row.priority],["Due date",row=>row.dueDate],
- ["Updated",row=>row.updatedAt]
+ ["Updated",row=>row.updatedAt],["Last activity",row=>row.lastActivityAt],
+ ["Type",row=>row.type?.label],["Source",row=>row.source?.label],
+ ["Completeness",row=>row.completeness?row.completeness.percent+"%":null]
 ];
 const clientColumns=[
  ["Client",row=>row.name],["Industry",row=>row.industry],
- ["Preferred currency",row=>row.preferredCurrencyCode],["Preferred language",row=>row.preferredLanguage]
+ ["Preferred currency",row=>row.preferredCurrencyCode],["Preferred language",row=>row.preferredLanguage],
+ ["Contacts",row=>row._count?.contacts],["Sites",row=>row._count?.sites],["Leads",row=>row._count?.leads]
 ];
 const display=value=>value===null||value===undefined||value===""?"—":String(value);
 
@@ -70,7 +73,7 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
     h("form",{className:"pl-controls",onSubmit:e=>{e.preventDefault();setPages([null]);setSearch(query.trim());setReload(value=>value+1);}},
      h("label",null,"Search",h("input",{value:query,maxLength:120,onChange:e=>setQuery(e.target.value)})),
      h("button",{type:"submit"},"Search"),
-     directory==="registry"?(stages?h("label",null,"Stage",h("select",{value:stage,onChange:e=>{setPages([null]);setStage(e.target.value);}},
+     directory==="registry"?(stages?h("label",null,"Stage",h("select",{"aria-label":"Stage",value:stage,onChange:e=>{setPages([null]);setStage(e.target.value);}},
        h("option",{value:""},"All stages"),...stages.map(item=>h("option",{key:item.key,value:item.key},item.label)))):
       h("button",{type:"button",onClick:()=>setStageRequest(value=>value+1)},"Load stage filters")):null),
     stageError?h("p",{role:"alert"},stageError):null,
