@@ -1,6 +1,6 @@
 # CP-INTRACOM-NATIVE-01A.1 — Ordinary Posting Roster and Controlled Native Activation
 
-**Status:** M1–M4 VERIFIED; M5 pending mainline Worker deployment and authenticated hosted acceptance  
+**Status:** M1–M5 VERIFIED — production deployment and authenticated hosted acceptance complete  
 **Repository:** `wass-psti/APSYNTRACRM` (public)  
 **Production Supabase migration:** `20261208135043` — `cp_intracom_native_01a1_ordinary_posting_roster`  
 **Native asset cache key:** `cp-intracom-native-01a1-20261208`
@@ -41,9 +41,17 @@ The 35 approved UUIDs were reconciled against the live TimeTracker-first INTRACO
 |---|---|---|
 | M1 | Reconcile approved roster | **VERIFIED:** 35/35 unique UUIDs match the authoritative department projection |
 | M2 | Apply ordinary posting grants | **VERIFIED:** 35 grants; 35 post-enabled; zero moderator, HR, group, or reporting grants; zero excluded identities granted |
-| M3 | Verify signed integration | Candidate GoTrue/PostgREST tests must prove assigned-department creation, group-visible read/reply, cross-department create denial, and absence of moderator/report actions |
-| M4 | Enable native React host | Candidate sets `INTRACOM_NATIVE_ENABLED=true`; cache key is bumped across host, entry point, fixtures, and Worker checks |
-| M5 | Deploy and verify hosted assets | Mainline Worker pipeline passes; deployed asset versions match; genuine authenticated session renders native data without synthetic fallback |
+| M3 | Verify signed integration | **VERIFIED:** mainline run `48091229639` passed two genuine GoTrue sessions, assigned-department creation, group-visible read/reply, cross-department create denial, and no moderator/report actions |
+| M4 | Enable native React host | **VERIFIED:** `INTRACOM_NATIVE_ENABLED=true`; host and bundle cache key `cp-intracom-native-01a1-20261208`; native React source and browser acceptance passed |
+| M5 | Deploy and verify hosted assets | **VERIFIED:** mainline run `48091228640` deployed Worker version `471d5722-7505-48f5-bee1-c5773d5658fc`; hosted asset fingerprints matched commit `b77ec71960e36f67627c0a8fea55a398f601666d`; live Worker INTRACOM responsive browser acceptance passed |
+
+## Mainline delivery evidence
+
+- PR #1245 merged to public `main` as `b77ec71960e36f67627c0a8fea55a398f601666d`.
+- Mainline frontend deployment and hosted verification: [workflow 48091228640](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48091228640) — successful.
+- Native persistence and genuine GoTrue acceptance: [workflow 48091229639](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48091229639) — successful.
+- Production Worker version: `471d5722-7505-48f5-bee1-c5773d5658fc`.
+- The currently authenticated hosted session rendered `Native CRM data`; no demo participant or synthetic production records were shown. No production thread or reply was created during acceptance.
 
 ## Production migration and verification
 
