@@ -48,6 +48,10 @@ test("native portal is rendered by the shared React host and existing repository
     /item\.id !== "new" \|\| postingDepartments\.length > 0/,
   );
   assert.match(nativePortal, /postingDepartments\.length > 0\s*\?\s*h\(/);
+  assert.match(
+    nativePortal,
+    /actions:\s*postingDepartments\.length > 0\s*\?\s*h\(/,
+  );
 });
 
 test("all existing native lifecycle commands have matching React entry points", () => {

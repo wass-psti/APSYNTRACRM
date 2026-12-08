@@ -1042,12 +1042,15 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
         title: "Discussion Feed",
         description:
           "Find discussions, track active work and keep cross-team actions moving.",
-        actions: h(
-          Button,
-          { variant: "primary", onClick: () => navigate("new") },
-          h(Icon, { name: "plus", size: 16 }),
-          "New thread",
-        ),
+        actions:
+          postingDepartments.length > 0
+            ? h(
+                Button,
+                { variant: "primary", onClick: () => navigate("new") },
+                h(Icon, { name: "plus", size: 16 }),
+                "New thread",
+              )
+            : null,
       }),
       h(
         "nav",
