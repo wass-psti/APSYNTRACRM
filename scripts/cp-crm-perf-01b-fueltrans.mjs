@@ -10,6 +10,14 @@ export function classifyFuelTransRead(url){
   parsed.searchParams.get('limit')==='1'?'ticket-count':'ticket-list';
  return path==='/fueltrans_memberships'?'membership':null;
 }
+export function isFuelTransBadgeCountRead(url){
+ const parsed=new URL(url);
+ const path=parsed.pathname.replace(/^\/rest\/v1/,'');
+ return path==='/fueltrans_tickets'&&
+  parsed.searchParams.get('select')==='id'&&
+  parsed.searchParams.get('limit')==='1'&&
+  parsed.searchParams.get('status')?.startsWith('in.')===true;
+}
 export function createReadObserver(){
  const pending=new Set(),rows=[],requestSamples=new WeakMap();
  return {blockedWrites:0,attach(page){
@@ -60,9 +68,12 @@ export async function runFuelTransPerformance({openActor,actor}){
    const samples={dashboard:[],tickets:[]};
    for(let i=0;i<30;i++)for(const destination of ['tickets','dashboard']){
     const start=performance.now();
+    const badgeRead=page.waitForResponse(response=>isFuelTransBadgeCountRead(response.url()),{timeout:10000});
     await pick('.ft-navigation a[href$="/'+destination+'"]').click({timeout:10000});
     await pick(destination==='dashboard'?'.ft-dashboard-grid':'.ft-list-page.ft-queue-page').waitFor({timeout:15000});
     await twoFrames(page);
+    const badgeResponse=await badgeRead;
+    assert.equal(badgeResponse.status(),200,'Sidebar badge count read must succeed');
     const readyMs=performance.now()-start;
     const reads=await observe.drain();
     const counts=reads.filter(row=>row.operation==='ticket-count').length;
