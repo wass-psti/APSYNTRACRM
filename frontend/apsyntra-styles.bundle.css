@@ -42615,11 +42615,11 @@ html[data-aps-monday-theme="dark"] #app .pdl-crm-portal .pdl-crm-button-secondar
 /* CP-CRM-FE-RESP-01A — global CRM top-bar responsive layout.
  *
  * CP-SHELL-01 applies a high-specificity display:inline-flex rule to the
- * informational session pill after the original <=1000px compact-header
+ * informational session pill after the original compact-header
  * rule. Restore the intended compact behavior without hiding interactive
  * synchronization, activity, notification, account, or role-tab controls.
  */
-@media (max-width: 1000px) {
+@media (max-width: 1100px) {
   html body #app .shell .topbar .top-actions > .top-pill {
     display: none;
   }
