@@ -205,7 +205,9 @@ try{
  assert.ok(replayedRequest,'An ambiguous commit must reuse its exact request ID');
  assert.equal((await s.listThreads({query:'Native browser issue'})).items.length,1);
  console.log('INTRACOM_NATIVE_AMBIGUOUS_COMMIT_RECOVERY_PASS');
- await p.getByRole('button',{name:'New Thread'}).click();
+ const newThreadNavigation=p.locator('.ic-portal__nav-item').filter({hasText:'New Thread'});
+ assert.equal(await newThreadNavigation.count(),1,'The navigation must expose one New Thread destination');
+ await newThreadNavigation.click();
  await p.getByLabel('Title',{exact:true}).fill('Native browser reload recovery');
  await p.getByLabel('Description',{exact:true}).fill('**Reload** persistent browser recovery');
  await p.getByRole('button',{name:'Publish thread'}).click();
