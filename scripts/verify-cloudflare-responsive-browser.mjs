@@ -55,12 +55,15 @@ try {
 
   // CP-CRM-FE-RESP-01A: exercise the real bundled shell styles independently
   // of authentication, using the same topbar structure rendered by app.js.
-  const topbarFixture = (theme, includeRoleTabs) => {
+  const topbarFixture = (theme, includeRoleTabs, includeOjtSwitch) => {
     const roleTabs = includeRoleTabs
       ? '<div class="application-role-tabs" aria-label="Application sections">' +
         '<button type="button" class="application-role-tab" aria-selected="true">Application</button>' +
         '<button type="button" class="application-role-tab" aria-selected="false">Role Configuration</button>' +
         '</div>'
+      : '';
+    const ojtSwitch = includeOjtSwitch
+      ? '<button type="button" class="secondary" data-action="ojt-app-switch" aria-label="Switch intern">Intern · Switch intern</button>'
       : '';
     return '<!doctype html>' +
       '<html lang="en" data-aps-monday-theme="' + theme + '">' +
@@ -81,6 +84,7 @@ try {
       '<span class="top-pill"><span class="online-dot"></span> Secure session</span>' +
       '<button type="button" class="aps-sync" data-sync-state="synchronized" aria-label="Workspace synchronization status" title="Workspace synchronization status">' +
       '<span class="aps-sync-orbit" aria-hidden="true"></span><span class="aps-sync-caption">Synchronized</span></button>' +
+      ojtSwitch +
       '<div class="aps-monday-top-tools">' +
       '<button type="button" class="aps-monday-top-icon" aria-label="Board activity history">A</button>' +
       '<button type="button" class="aps-monday-top-icon" aria-label="Notifications">N</button>' +
@@ -109,7 +113,8 @@ try {
   const topbarWidths = [320, 375, 390, 768, 837, 1024, 1280, 1440];
   for (const theme of topbarThemes) {
     for (const includeRoleTabs of [false, true]) {
-      await shellPage.setContent(topbarFixture(theme, includeRoleTabs), {
+      for (const includeOjtSwitch of [false, true]) {
+      await shellPage.setContent(topbarFixture(theme, includeRoleTabs, includeOjtSwitch), {
         waitUntil: 'networkidle',
       });
       await shellPage.waitForFunction(() =>
@@ -129,11 +134,13 @@ try {
           const syncButton = actions?.querySelector('.aps-sync');
           const syncCaption = syncButton?.querySelector('.aps-sync-caption');
           const syncCaptionRect = syncCaption?.getBoundingClientRect();
+          const ojtSwitch = actions?.querySelector('[data-action="ojt-app-switch"]');
+          const ojtSwitchRect = ojtSwitch?.getBoundingClientRect();
           const topbarRect = topbar?.getBoundingClientRect();
           const actionsRect = actions?.getBoundingClientRect();
           const breadcrumbRect = breadcrumb?.getBoundingClientRect();
           const controls = Array.from(
-            actions?.querySelectorAll('.aps-sync, .aps-monday-top-icon, .top-avatar') ?? []
+            actions?.querySelectorAll('.aps-sync, .aps-monday-top-icon, .top-avatar, [data-action="ojt-app-switch"]') ?? []
           ).map(element => {
             const rect = element.getBoundingClientRect();
             return {
@@ -173,6 +180,9 @@ try {
             syncCaptionWidth: syncCaptionRect?.width ?? 0,
             syncCaptionHeight: syncCaptionRect?.height ?? 0,
             syncAccessibleLabel: Boolean(syncButton?.getAttribute('aria-label') || syncButton?.title),
+            ojtSwitchWidth: ojtSwitchRect?.width ?? 0,
+            ojtSwitchAccessibleLabel: Boolean(ojtSwitch?.getAttribute('aria-label')),
+            ojtSwitchIconContent: ojtSwitch ? getComputedStyle(ojtSwitch, '::before').content : 'missing',
             breadcrumbWidth: breadcrumb?.clientWidth ?? 0,
             breadcrumbRight: breadcrumbRect?.right ?? 0,
             actionsLeft: actionsRect?.left ?? 0,
@@ -208,8 +218,14 @@ try {
           assert.ok(layout.syncCaptionWidth > 1,
             theme + ' ' + width + 'px full synchronization status must remain visible at desktop widths');
         }
-        assert.ok(layout.controls.length === 4 && layout.controls.every(control => control.visible && control.insideTopbar),
+        assert.ok(layout.controls.length === (includeOjtSwitch ? 5 : 4) &&
+          layout.controls.every(control => control.visible && control.insideTopbar),
           theme + ' ' + width + 'px interactive topbar controls must remain visible and contained: ' + JSON.stringify(layout));
+        if (includeOjtSwitch && width <= 600) {
+          assert.ok(layout.ojtSwitchWidth > 0 && layout.ojtSwitchWidth <= 30 &&
+            layout.ojtSwitchAccessibleLabel && layout.ojtSwitchIconContent !== 'none',
+            theme + ' ' + width + 'px OJT switch must remain a compact labeled control: ' + JSON.stringify(layout));
+        }
         if (width <= 600) {
           assert.equal(layout.breadcrumbPrefixVisible, false,
             theme + ' ' + width + 'px workspace prefix should yield to the current route label');
@@ -221,7 +237,9 @@ try {
             theme + ' ' + width + 'px application role tabs must remain reachable: ' + JSON.stringify(layout));
         }
         console.log('PASS global topbar ' + theme + ' ' + width + 'px' +
-          (includeRoleTabs ? ' with application role tabs' : ''));
+          (includeRoleTabs ? ' with application role tabs' : '') +
+          (includeOjtSwitch ? ' with OJT switch' : ''));
+        }
       }
     }
   }
