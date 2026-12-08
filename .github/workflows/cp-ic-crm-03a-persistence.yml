@@ -11,6 +11,7 @@ on:
       - 'scripts/sql/intracom-core-read-test.sql'
       - 'supabase/migration-candidates/intracom-signed-rpc.sql'
       - 'supabase/migration-candidates/intracom-directory-reconciliation.sql'
+      - 'supabase/migration-candidates/intracom-directory-ga-canonical-fix.sql'
       - 'scripts/sql/intracom-directory-*.sql'
       - 'scripts/sql/intracom-signed-rpc-test.sql'
       - 'scripts/intracom-native-gotrue.sh'
