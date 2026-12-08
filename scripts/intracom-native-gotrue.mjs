@@ -552,32 +552,69 @@ try{
  await q.getByText(/0 distinct contributors/).waitFor();
  console.log('INTRACOM_M8_REPORTS_BROWSER_PASS');
 
- const colors=[];for(const theme of ['light','dark']){await q.evaluate(t=>document.documentElement.dataset.apsMondayTheme=t,theme);colors.push(await q.locator('.intracom h1').evaluate(el=>getComputedStyle(el).color));assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
- assert.notEqual(colors[0],colors[1]);
  const viewportMatrix=[
   {name:'desktop',page:p,width:1440,height:900},
   {name:'tablet-portrait',page:tabletPortrait,width:834,height:1112},
   {name:'tablet-landscape',page:tabletLandscape,width:1024,height:768},
   {name:'mobile',page:q,width:390,height:844},
  ];
+ const responsiveSurfaces=[
+  {name:'discussion-feed',heading:'Discussion Feed'},
+  {name:'new-thread',heading:'New Thread',nav:'New Thread'},
+  {name:'thread-detail',heading:'Native browser issue',openThread:true},
+  {name:'department-workspaces',heading:'Department Workspaces',nav:'Department Workspaces'},
+  {name:'daily-toolbox',heading:'Daily Toolbox',nav:'Daily Toolbox'},
+  {name:'management-reports',heading:'Management Reports',nav:'Management Reports'},
+ ];
  for(const item of viewportMatrix){
-  await item.page.setViewportSize({width:item.width,height:item.height});
-  await item.page.goto(origin+'/?actor=eng');
-  await item.page.getByRole('heading',{name:'Discussion Feed'}).waitFor();
-  assert.equal(await item.page.getByText(/Demo participant|synthetic data only/).count(),0,item.name+' synthetic fallback');
-  const portal=item.page.locator('.intracom[data-ic-renderer="react-native"]');
+  const page=item.page;
+  await page.setViewportSize({width:item.width,height:item.height});
+  await page.goto(origin+'/?actor=eng');
+  await page.getByRole('heading',{name:'Discussion Feed'}).waitFor();
+  assert.equal(await page.getByText(/Demo participant|synthetic data only/).count(),0,item.name+' synthetic fallback');
+  const portal=page.locator('.intracom[data-ic-renderer="react-native"]');
   await portal.waitFor();
   assert.equal(await portal.locator('.ic-portal__nav-item').count(),5,item.name+' native navigation');
-  const overflow=await item.page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1);
-  assert.equal(overflow,false,item.name+' horizontal overflow');
-  const themeColors=[];
-  for(const theme of ['light','dark']){
-   await item.page.evaluate(value=>document.documentElement.dataset.apsMondayTheme=value,theme);
-   themeColors.push(await item.page.locator('.ic-portal__content h1').evaluate(el=>getComputedStyle(el).color));
-   assert.equal(await item.page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,item.name+' '+theme+' horizontal overflow');
+  for(const surface of responsiveSurfaces){
+   if(surface.openThread){
+    await page.getByRole('button',{name:/IC-.*Native browser issue/}).click();
+   }else if(surface.nav){
+    await portal.locator('.ic-portal__nav-item').filter({hasText:surface.nav}).click();
+   }
+   await page.getByRole('heading',{name:surface.heading,exact:true}).waitFor();
+   if(surface.name==='department-workspaces'){
+    assert.equal(await page.locator('.ic-department-tile').count(),7,item.name+' department workspace cards');
+   }
+   if(surface.name==='daily-toolbox'){
+    await page.getByRole('button',{name:/Open/}).first().waitFor();
+   }
+   if(surface.name==='management-reports'){
+    await page.getByRole('heading',{name:'Weekly activity',exact:true}).waitFor();
+   }
+   const themeColors=[];
+   for(const theme of ['light','dark']){
+    await page.evaluate(value=>document.documentElement.dataset.apsMondayTheme=value,theme);
+    const metrics=await page.evaluate(()=>({
+     viewport:innerWidth,
+     documentWidth:document.documentElement.scrollWidth,
+     bodyWidth:document.body.scrollWidth,
+     portalRight:document.querySelector('.intracom')?.getBoundingClientRect().right??0,
+     headingColor:getComputedStyle(document.querySelector('.ic-portal__content h1')).color,
+    }));
+    assert.ok(metrics.documentWidth<=metrics.viewport+1,item.name+' '+surface.name+' '+theme+' document horizontal overflow: '+JSON.stringify(metrics));
+    assert.ok(metrics.bodyWidth<=metrics.viewport+1,item.name+' '+surface.name+' '+theme+' body horizontal overflow: '+JSON.stringify(metrics));
+    assert.ok(metrics.portalRight<=metrics.viewport+1,item.name+' '+surface.name+' '+theme+' portal horizontal overflow: '+JSON.stringify(metrics));
+    themeColors.push(metrics.headingColor);
+   }
+   assert.notEqual(themeColors[0],themeColors[1],item.name+' '+surface.name+' light/dark theme parity');
+   if(surface.openThread||surface.name==='management-reports'){
+    await portal.locator('.ic-portal__nav-item').filter({hasText:'Discussion Feed'}).click();
+    await page.getByRole('heading',{name:'Discussion Feed',exact:true}).waitFor();
+   }
   }
-  assert.notEqual(themeColors[0],themeColors[1],item.name+' light/dark theme parity');
+  assert.equal(await portal.locator('.ic-portal__nav-item').count(),5,item.name+' navigation remains mounted');
  }
+ console.log('INTRACOM_M11_RESPONSIVE_ALL_PAGES_PASS · 4 viewports · 6 surfaces · 2 themes');
  assert.equal(expectedInterruptedResponses,1,'Exactly one intentionally interrupted create response must be observed');
  assert.deepEqual(failedResponses,[],'Unexpected HTTP error responses: '+failedResponses.join(', '));
  assert.deepEqual(failedRequests,[],'Unexpected failed network requests: '+failedRequests.join(', '));
