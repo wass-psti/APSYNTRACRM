@@ -2,6 +2,7 @@ import { createElement as h,useEffect,useState } from "react";
 import { ProjectLeadsRoleEditor,roleLabels } from "./RoleEditor.js";
 import { ProjectLeadsShell } from "./ProjectLeadsShell.js";
 import { RegistrySummary } from "./RegistrySummary.js";
+import { LeadDrawer } from "./LeadDrawer.js";
 import { RegistryViews } from "./RegistryViews.js";
 import { ClientDetail } from "./ClientDetail.js";
 import { ClientMasterEditor,canWriteClient } from "./ClientForms.js";
@@ -20,17 +21,18 @@ const clientColumns=[
 ];
 const display=value=>value===null||value===undefined||value===""?"—":String(value);
 
-function RegistryTable({directory,items,onClientFilter,onClientDetail}){
+function RegistryTable({directory,items,onClientFilter,onClientDetail,onLeadDetail}){
  const columns=directory==="registry"?leadColumns:clientColumns;
  return h("div",{className:"pl-table-scroll",tabIndex:0,role:"region","aria-label":directory==="registry"?"Lead registry table":"Client registry table"},
   h("table",{className:"board-table"},
    h("thead",null,h("tr",null,...columns.map(([label])=>h("th",{key:label,scope:"col"},label)))),
-   h("tbody",null,...items.map(row=>h("tr",{key:row.id},...columns.map(([label,value])=>h("td",{key:label},directory==="clients"&&label==="Client"?h("div",{className:"pl-client-actions"},h("button",{type:"button",onClick:()=>onClientDetail(row), "aria-label":"View client "+row.name},row.name),h("button",{type:"button",onClick:()=>onClientFilter(row)},display(value(row))+" · Filter leads")):display(value(row)))))))),
+   h("tbody",null,...items.map(row=>h("tr",{key:row.id},...columns.map(([label,value])=>h("td",{key:label},directory==="clients"&&label==="Client"?h("div",{className:"pl-client-actions"},h("button",{type:"button",onClick:()=>onClientDetail(row), "aria-label":"View client "+row.name},row.name),h("button",{type:"button",onClick:()=>onClientFilter(row)},display(value(row))+" · Filter leads")):directory==="registry"&&label==="Lead"&&onLeadDetail?h("button",{type:"button",className:"pl-lead-card-link",onClick:()=>onLeadDetail(row.id)},display(value(row))):display(value(row)))))))),
   items.length===0?h("p",null,"No records found."):null);
 }
 
-export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,onReady}){
+export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,onReady,lifecycleEnabled=false}){
  const [state,setState]=useState({loading:true,items:[],error:"",cursor:null,actor:null});
+ const [drawer,setDrawer]=useState(null);
  const [directory,setDirectory]=useState("registry");
  const [view,setView]=useState("table");
  const [selectedClient,setSelectedClient]=useState(null);
@@ -70,7 +72,7 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
   }).catch(()=>{if(active)setStageError("Stage filters unavailable. Retry or reopen the application.");});
   return ()=>{active=false;};
  },[repository,stageRequest]);
- function select(value){setCreatingClient(false);setSelectedClient(null);setView("table");setDirectory(value);setPages([null]);setSearch("");setQuery("");setStage("");setFilters({});setClientName("");}
+ function select(value){setDrawer(null);setCreatingClient(false);setSelectedClient(null);setView("table");setDirectory(value);setPages([null]);setSearch("");setQuery("");setStage("");setFilters({});setClientName("");}
  function navigate(value){
   if(value==="pipeline"){
    select("registry");setView("kanban");
@@ -87,6 +89,7 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
   h(ProjectLeadsShell,{actor:state.actor?roleLabels[state.actor.role]:null,active:directory==="registry"&&view==="kanban"?"pipeline":directory,canManageRoles:state.actor?.role==="admin"&&!!accessRepository,onNavigate:navigate},
   roleView&&state.actor?.role==="admin"&&accessRepository?h(ProjectLeadsRoleEditor,{repository:accessRepository,actorUserId}):
    roleView?null:creatingClient?h(ClientMasterEditor,{repository,onSaved:row=>{setCreatingClient(false);setSelectedClient(row);},onCancel:()=>setCreatingClient(false),onOpenClient:row=>{setCreatingClient(false);setSelectedClient(row);}}):selectedClient?h(ClientDetail,{key:selectedClient.id,repository,clientId:selectedClient.id,onBack:()=>{setSelectedClient(null);setReload(v=>v+1);},onOpenClient:setSelectedClient,onFilter:()=>filterClient(selectedClient)}):h("div",null,
+    lifecycleEnabled&&directory==="registry"&&state.actor?.commercial?h("button",{type:"button",className:"pl-add-lead",onClick:()=>setDrawer({id:null})},"Add lead"):null,
     directory==="registry"?h(RegistrySummary,{items:state.items,loading:state.loading,error:state.error}):null,
     directory==="clients"&&canWriteClient(state.actor)?h("button",{type:"button",onClick:()=>setCreatingClient(true)},"Add client"):null,
     h("form",{className:"pl-controls",onSubmit:e=>{e.preventDefault();setPages([null]);setSearch(query.trim());setReload(value=>value+1);}},
@@ -108,10 +111,11 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
     directory==="registry"?h("nav",{className:"pl-controls","aria-label":"Lead presentation"},
       ...[["table","Table"],["kanban","Kanban"],["calendar","Calendar"],["timeline","Timeline"]].map(([key,label])=>h("button",{key,type:"button","aria-pressed":view===key,onClick:()=>{setView(key);if(key==="kanban"&&!configuration)setStageRequest(value=>value+1);}},label))):null,
     stageError?h("p",{role:"alert"},stageError):null,
-    state.error?h("p",{role:"alert"},state.error):state.loading?h("p",{role:"status"},"Loading…"):directory==="registry"&&view!=="table"?h(RegistryViews,{view,items:state.items,stages:configuration?.stages??[]}):h(RegistryTable,{directory,items:state.items,onClientFilter:filterClient,onClientDetail:setSelectedClient}),
+    state.error?h("p",{role:"alert"},state.error):state.loading?h("p",{role:"status"},"Loading…"):directory==="registry"&&view!=="table"?h(RegistryViews,{view,items:state.items,stages:configuration?.stages??[],onLeadDetail:lifecycleEnabled?id=>setDrawer({id}):null}):h(RegistryTable,{directory,items:state.items,onClientFilter:filterClient,onClientDetail:setSelectedClient,onLeadDetail:lifecycleEnabled?id=>setDrawer({id}):null}),
     h("div",{className:"pl-controls"},
      h("button",{type:"button",disabled:state.loading||pages.length===1,onClick:()=>setPages([null])},"First page"),
      h("button",{type:"button",disabled:state.loading||pages.length===1,onClick:()=>setPages(previous=>previous.slice(0,-1))},"Previous page"),
      h("button",{type:"button",disabled:state.loading||!state.cursor,onClick:()=>setPages(previous=>[...previous,state.cursor])},"Next page"),
-     h("button",{type:"button",disabled:state.loading,onClick:()=>setReload(value=>value+1)},"Refresh")))));
+     h("button",{type:"button",disabled:state.loading,onClick:()=>setReload(value=>value+1)},"Refresh")))),
+  lifecycleEnabled&&drawer?h(LeadDrawer,{key:drawer.id??"new",repository,leadId:drawer.id,actor:state.actor,onClose:()=>setDrawer(null),onOpenLead:id=>setDrawer({id}),onChanged:()=>{setPages([null]);setReload(value=>value+1);}}):null);
 }

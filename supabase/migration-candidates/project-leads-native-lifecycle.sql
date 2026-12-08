@@ -140,7 +140,7 @@ BEGIN
  IF target.key='costing' THEN
   IF coalesce(btrim(l."designObjectives"),'')='' THEN missing:=array_append(missing,'Add design objectives'); END IF;
   IF NOT EXISTS(SELECT 1 FROM project_leads.lead_assignees WHERE "leadId"=k AND "archivedAt" IS NULL) THEN missing:=array_append(missing,'Assign at least one person'); END IF;
-  SELECT value INTO review_required FROM project_leads.settings WHERE key='engineering_review_required:'||k::text AND "archivedAt" IS NULL AND "effectiveFrom"<=now() ORDER BY "effectiveFrom" DESC LIMIT 1;
+  SELECT value INTO review_required FROM project_leads.settings WHERE key='engineering_review_required:'||k::text AND "archivedAt" IS NULL AND "effectiveFrom"<=statement_timestamp()::timestamptz(3) ORDER BY "effectiveFrom" DESC,id DESC LIMIT 1;
   IF review_required='true'::jsonb THEN
    SELECT * INTO review_row FROM project_leads.design_deliverables WHERE "leadId"=k AND kind='Technical review' AND "archivedAt" IS NULL ORDER BY "createdAt" DESC,id DESC LIMIT 1;
    IF review_row.status IS DISTINCT FROM 'APPROVED' OR review_row."reviewedById" IS NULL OR review_row."reviewedAt" IS NULL THEN missing:=array_append(missing,'Record technical review sign-off'); END IF;

@@ -4,18 +4,18 @@ function dateKey(date){
  return date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0")+"-"+String(date.getDate()).padStart(2,"0");
 }
 function dateLabel(value){return value?String(value).slice(0,10):"Not scheduled";}
-function LeadCard({lead}){
+function LeadCard({lead,onLeadDetail}){
  const assignees=lead.assignees??[];
  return h("article",{className:"pl-lead-card", "data-stage":lead.stage?.key},
   h("div",{className:"pl-lead-card-head"},h("small",null,lead.leadNo),h("span",{className:"pl-type-chip"},lead.type?.label||"No type")),
-  h("strong",null,lead.name),h("span",{className:"pl-card-client"},lead.client?.name||"Missing client"),
+  onLeadDetail?h("button",{type:"button",className:"pl-lead-card-link",onClick:()=>onLeadDetail(lead.id)},lead.name):h("strong",null,lead.name),h("span",{className:"pl-card-client"},lead.client?.name||"Missing client"),
   h("div",{className:"pl-lead-card-foot"},
    h("span",{className:"pl-avatar-stack",title:assignees.map(item=>item.name).join(", ")||"Unassigned"},
     ...assignees.slice(0,4).map(item=>h("span",{key:item.id,className:"pl-avatar","aria-hidden":true},String(item.name??"").split(/\s+/).filter(Boolean).slice(0,2).map(word=>word[0]).join("").toUpperCase())),
     h("small",null,assignees.length?assignees.map(item=>item.name).join(", "):"Unassigned")),
    h("small",null,lead.completeness?lead.completeness.percent+"% complete":"Completeness unavailable")));
 }
-function Kanban({items,stages}){
+function Kanban({items,stages,onLeadDetail}){
  const groups=new Map(stages.map(stage=>[stage.key,stage]));
  for(const lead of items)if(lead.stage&&!groups.has(lead.stage.key))groups.set(lead.stage.key,lead.stage);
  return h("div",{className:"pl-view-scroll",role:"region","aria-label":"Pipeline Kanban",tabIndex:0},
@@ -23,7 +23,7 @@ function Kanban({items,stages}){
    const leads=items.filter(lead=>lead.stage?.key===stage.key);
    return h("section",{key:stage.key,className:"pl-kanban-column","aria-label":stage.label},
     h("h3",null,stage.label+" · "+leads.length),
-    ...leads.map(lead=>h(LeadCard,{key:lead.id,lead})),
+    ...leads.map(lead=>h(LeadCard,{key:lead.id,lead,onLeadDetail})),
     leads.length===0?h("p",null,"No leads in this stage"):null);
   })));
 }
@@ -58,8 +58,8 @@ function Timeline({items}){
     h("small",null,dateLabel(lead.timelineStart)+" – "+dateLabel(lead.timelineEnd)));
   }));
 }
-export function RegistryViews({view,items,stages}){
+export function RegistryViews({view,items,stages,onLeadDetail}){
  return h("div",null,h("p",null,"Showing the current bounded page · "+items.length+" leads"),
   items.length===0?h("p",null,"No records found."):null,
-  view==="kanban"?h(Kanban,{items,stages}):view==="calendar"?h(Calendar,{items}):h(Timeline,{items}));
+  view==="kanban"?h(Kanban,{items,stages,onLeadDetail}):view==="calendar"?h(Calendar,{items}):h(Timeline,{items}));
 }

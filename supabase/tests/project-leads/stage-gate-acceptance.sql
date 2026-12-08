@@ -3,7 +3,9 @@ BEGIN;
 INSERT INTO project_leads.stage_definitions(id,key,label,"sortOrder","updatedAt") SELECT gen_random_uuid(),key,key,ord::int+10,now() FROM unnest(ARRAY['engineering','costing','quoted','po_received','handed_over']) WITH ORDINALITY v(key,ord) ON CONFLICT(key) DO NOTHING;
 INSERT INTO project_leads.leads(id,"leadNo",name,"stageId","clientId","designObjectives","updatedAt") SELECT '84000000-0000-4000-8000-000000000001','GATE-TEST','Gate test',id,'50000000-0000-4000-8000-000000000001','Engineering review',now() FROM project_leads.stage_definitions WHERE key='new';
 INSERT INTO project_leads.lead_assignees(id,"leadId","userId","updatedAt") VALUES(gen_random_uuid(),'84000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',now());
-INSERT INTO project_leads.settings(id,key,value,"effectiveFrom","updatedAt") VALUES(gen_random_uuid(),'engineering_review_required:84000000-0000-4000-8000-000000000001','true',now(),now());
+INSERT INTO project_leads.settings(id,key,value,"effectiveFrom","updatedAt") VALUES(gen_random_uuid(),'engineering_review_required:84000000-0000-4000-8000-000000000001','true',now()::timestamptz(3),now());
+-- A future setting must never override the currently effective required review.
+INSERT INTO project_leads.settings(id,key,value,"effectiveFrom","updatedAt") VALUES(gen_random_uuid(),'engineering_review_required:84000000-0000-4000-8000-000000000001','false',now()+interval '1 hour',now());
 INSERT INTO project_leads.currencies(id,code,name,"updatedAt") VALUES(gen_random_uuid(),'PHP','Peso',now()) ON CONFLICT(code) DO NOTHING;
 INSERT INTO project_leads.units(id,code,label,"updatedAt") VALUES('84000000-0000-4000-8000-000000000002','gate-unit','Gate unit',now());
 INSERT INTO project_leads.boq_lines(id,"leadId",position,description,quantity,"unitId","updatedAt") VALUES('84000000-0000-4000-8000-000000000003','84000000-0000-4000-8000-000000000001',1,'Gate line',1,'84000000-0000-4000-8000-000000000002',now());

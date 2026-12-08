@@ -1,0 +1,44 @@
+{
+  "checkpoint": "CP-PL-PDE-01H-UAT.2C.1",
+  "source_revision": "4e3b79d3bde403fc23ef3d8d6eea75dc61cbcb00",
+  "qualified_candidate": "3005d64128df50a80f95303546dd6e1b4a232340",
+  "qualification_workflow": 48068589709,
+  "post_merge_workflow": 48069108951,
+  "independently_verified_replay_artifact": 16171267047,
+  "activation_order": [
+    {
+      "version": "20261208132343",
+      "name": "cp_pl_pde_01h_uat_2c1_native_intake",
+      "path": "supabase/migration-candidates/project-leads-native-intake.sql",
+      "git_blob_sha": "0a78ef0c531e95f165e4ba91fc328d1707ccb814",
+      "bytes": 14297,
+      "sha256": "67d723ef976df55cab3df28cdecafe27031ad49bf0d65f4ee8c2135cbe950541",
+      "file": "20261208132343_cp_pl_pde_01h_uat_2c1_native_intake.sql",
+      "production_registered": true
+    },
+    {
+      "version": "20261208132404",
+      "name": "cp_pl_pde_01h_uat_2c1_native_lifecycle",
+      "path": "supabase/migration-candidates/project-leads-native-lifecycle.sql",
+      "git_blob_sha": "92f5e1517e7ed9fb5cc7b111b0a1fcfef883ae2d",
+      "bytes": 18600,
+      "sha256": "ebb9ef94d7867c479fe72adb886fa6a787fb2f263da51c4a8e7937cc4aa59ee6",
+      "file": "20261208132404_cp_pl_pde_01h_uat_2c1_native_lifecycle.sql",
+      "production_registered": true
+    }
+  ],
+  "production_readback": {
+    "ledger_before": 426,
+    "ledger_after": 428,
+    "tables": 57,
+    "public_rpcs_before": 15,
+    "public_rpcs_after": 21,
+    "new_invoker_wrappers_verified": 6,
+    "existing_rpc_md5_before_and_after": "b7c780c86b724354a64314fd31b4c7d2",
+    "existing_memberships": 43,
+    "membership_rows_unchanged": true,
+    "live_leads": 0
+  },
+  "frontend_lifecycle_enabled": false,
+  "hosted_mutation_acceptance": "pending"
+}
