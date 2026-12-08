@@ -29,6 +29,7 @@ export function TimeTrackerLogScreen(screen) {
         error && h("div", { className: "tt-feedback tt-feedback-error", role: "alert" }, error),
         success && h("div", { className: "tt-feedback tt-feedback-success", role: "status" }, success),
         screen.ojtSharedReadUnavailable && h("p", { className: "tt-muted", role: "status" }, "Shared records are unavailable. Only verified personal attendance is available; refresh to retry."),
+        screen.ojtPeerReadUnavailable && h("p", { className: "tt-muted", role: "status" }, "OJT intern attendance is temporarily unavailable. Standard attendance remains available; refresh to retry."),
         snapshot?.clockOnly === true ? h(LogLoading) :
           h(TimeTrackerLogRegister, { key: identityKey || "log", screen,
             inlineDetails: row => h(LogRecordDetails, { row, screen }),
