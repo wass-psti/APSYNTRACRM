@@ -1,12 +1,7 @@
-import {
-  Component,
-  createElement as h,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-import { ErrorState, LoadingState } from "./components.js";
+import { Component, createElement as h, useEffect, useState } from "react";
+import { ErrorState } from "./components.js";
 import { DemoPortal } from "./DemoPortal.js";
+import { NativePortal } from "./NativePortal.js";
 import "./styles/foundation.css";
 
 class PortalErrorBoundary extends Component {
@@ -21,6 +16,7 @@ class PortalErrorBoundary extends Component {
 
   componentDidCatch(error) {
     console.error("[INTRACOM] React portal rendering failed", error);
+    this.props.onReady?.();
   }
 
   componentDidUpdate(previousProps) {
@@ -40,70 +36,33 @@ class PortalErrorBoundary extends Component {
         retryLabel: "Retry INTRACOM",
       });
     }
-
     return this.props.children;
   }
 }
 
-export function IntracomApp({ module, mode, props, onReady }) {
-  const mountRef = useRef(null);
-  const [status, setStatus] = useState("loading");
-  const [error, setError] = useState("");
+export function IntracomApp({ mode, props = {}, onReady }) {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    let disposed = false;
-    let mounted = null;
-
-    async function start() {
-      if (mode === "demo") {
-        setStatus("ready");
-        return;
-      }
-
-      try {
-        const mount = module?.mountNativeIntracom;
-        if (typeof mount !== "function") {
-          throw new Error("The native INTRACOM renderer is unavailable.");
-        }
-
-        mounted = mount(mountRef.current, props);
-        await mounted?.ready;
-
-        if (disposed) return;
-        setError("");
-        setStatus("ready");
-        onReady?.();
-      } catch (cause) {
-        if (disposed) return;
-        console.error(
-          "[INTRACOM] Native renderer initialization failed",
-          cause,
-        );
-        setError(cause?.message || "INTRACOM could not be loaded.");
-        setStatus("error");
-        onReady?.();
-      }
-    }
-
-    void start();
-
-    return () => {
-      disposed = true;
-      mounted?.dispose?.();
-    };
-  }, [module, mode, props, onReady, attempt]);
-
-  useEffect(() => {
-    if (mode === "demo" && status === "ready") {
-      onReady?.();
-    }
-  }, [mode, status, onReady]);
+    if (mode !== "native") onReady?.();
+  }, [mode, onReady]);
 
   function retry() {
-    setError("");
-    setStatus("loading");
     setAttempt((current) => current + 1);
+  }
+
+  let portal;
+  if (mode === "demo") {
+    portal = h(DemoPortal, { accountId: props.accountId || "" });
+  } else if (mode === "native") {
+    portal = h(NativePortal, { ...props, onReady, key: attempt });
+  } else {
+    portal = h(ErrorState, {
+      title: "INTRACOM mode unavailable",
+      description: "The requested INTRACOM application mode is not supported.",
+      onRetry: retry,
+      retryLabel: "Retry INTRACOM",
+    });
   }
 
   return h(
@@ -112,32 +71,12 @@ export function IntracomApp({ module, mode, props, onReady }) {
       className: "ic-react-root",
       "data-ic-react-root": "",
       "data-mode": mode,
-      "aria-busy": status === "loading" ? "true" : "false",
+      "aria-busy": mode === "native" ? undefined : "false",
     },
-    status === "loading"
-      ? h(LoadingState, { label: "Loading INTRACOM…" })
-      : null,
-    status === "error"
-      ? h(ErrorState, {
-          title: "INTRACOM could not load",
-          description: error,
-          onRetry: retry,
-          retryLabel: "Retry INTRACOM",
-        })
-      : null,
-    mode === "demo" && status === "ready"
-      ? h(
-          PortalErrorBoundary,
-          { resetKey: attempt, onRetry: retry },
-          h(DemoPortal, { accountId: props?.accountId || "" }),
-        )
-      : null,
-    mode === "native"
-      ? h("div", {
-          ref: mountRef,
-          className: "ic-native-mount",
-          "data-ic-native-mount": "",
-        })
-      : null,
+    h(
+      PortalErrorBoundary,
+      { resetKey: attempt, onRetry: retry, onReady },
+      portal,
+    ),
   );
 }

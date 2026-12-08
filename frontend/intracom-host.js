@@ -3,8 +3,8 @@ import { WORK_MANAGEMENT_WORKSPACE_ID } from "./workspace-identity.js";
 
 export const INTRACOM_NATIVE_ENABLED = false;
 
-const REACT_STYLESHEET_VERSION = "cp-intracom-ui-04a-20261204";
-const REACT_BUNDLE_VERSION = "cp-intracom-ui-04a-20261204";
+const REACT_STYLESHEET_VERSION = "cp-intracom-ui-05a-20261208";
+const REACT_BUNDLE_VERSION = "cp-intracom-ui-05a-20261208";
 
 async function loadReactStylesheet(container) {
   const doc = container.ownerDocument;
@@ -74,11 +74,11 @@ async function mountReactHost({ container, module, mode, props, onStage }) {
 
 function stageDescription(stage) {
   const descriptions = {
-    "renderer-module": "the INTRACOM renderer module",
+    "react-host": "the INTRACOM React host",
     "react-stylesheet": "the INTRACOM design system stylesheet",
     "react-runtime": "the React runtime bundle",
     "react-root": "the React application mount",
-    "renderer-ready": "the INTRACOM renderer",
+    "renderer-ready": "the INTRACOM React application",
   };
   return descriptions[stage] || "application initialization";
 }
@@ -122,8 +122,7 @@ function renderFailure(container, stage, error, onRetry) {
 
 export function createIntracomHostSync({
   native = INTRACOM_NATIVE_ENABLED,
-  load = () =>
-    native ? import("./apps/Intracom/native-portal.js") : Promise.resolve(null),
+  load = () => Promise.resolve(null),
   mount = mountReactHost,
 } = {}) {
   let active = null;
@@ -172,7 +171,7 @@ export function createIntracomHostSync({
       ...request,
       mounted: null,
       ready: null,
-      stage: "renderer-module",
+      stage: "react-host",
     };
     active = current;
     container.textContent = "Loading INTRACOM…";
@@ -189,7 +188,7 @@ export function createIntracomHostSync({
 
     current.ready = Promise.resolve()
       .then(async () => {
-        current.stage = "renderer-module";
+        current.stage = "react-host";
         const module = await load();
         if (!valid()) return false;
 

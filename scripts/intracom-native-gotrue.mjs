@@ -75,6 +75,7 @@ const viteServer=await createViteServer({server:{middlewareMode:true},appType:'c
 const originServer=createServer(async(req,res)=>{
  try{
    const url=new URL(req.url,'http://127.0.0.1');
+   if(url.pathname==='/favicon.ico'){res.writeHead(204);res.end();return;}
    if(url.pathname==='/'){
      const label=url.searchParams.get('actor'),actor=actors[label];if(!actor){res.writeHead(400);res.end();return;}
      const html='<!doctype html><html lang="en" data-aps-monday-theme="light"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><main id="host"></main><script type="module">import {createIntracomHostSync} from "/frontend/intracom-host.js"; const auth={isSignedIn:true,userId:'+JSON.stringify(actor.id)+'};const api={async rpc(name,args){const response=await fetch("/fixture-rpc/'+label+'/"+name,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(args)});const data=await response.json();if(!response.ok){const error=new Error(data.message);error.code=data.code;error.status=response.status;throw error;}return data;}};const sync=createIntracomHostSync({native:true});await sync({container:document.querySelector("#host"),auth,api,userId:auth.userId,workspaceId:'+JSON.stringify(w)+'});</script></body></html>';
@@ -97,9 +98,19 @@ let browser;
 try{
  await new Promise(r=>originServer.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+originServer.address().port;
  browser=await chromium.launch({headless:true,...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{}),args:['--no-sandbox','--disable-dev-shm-usage']});
- const p=await browser.newPage({viewport:{width:1440,height:900}}),q=await browser.newPage({viewport:{width:390,height:844}});const errors=[];
- for(const page of [p,q])page.on('pageerror',err=>errors.push(err.message));
- await p.goto(origin+'/?actor=sales');await p.getByText('Signed in as Fixture Sales').waitFor();
+ const p=await browser.newPage({viewport:{width:1440,height:900}}),q=await browser.newPage({viewport:{width:1440,height:900}}),tabletPortrait=await browser.newPage({viewport:{width:834,height:1112}}),tabletLandscape=await browser.newPage({viewport:{width:1024,height:768}});const errors=[],failedResponses=[],failedRequests=[];let expectedInterruptedResponses=0;
+ for(const page of [p,q,tabletPortrait,tabletLandscape]){
+  page.on('pageerror',err=>errors.push(err.message));
+  page.on('console',msg=>{if(msg.type()==='error'&&!msg.text().startsWith('Failed to load resource:'))errors.push(msg.text());});
+  page.on('response',response=>{
+   if(response.status()<400)return;
+   const url=new URL(response.url());
+   if(response.status()===503&&url.pathname==='/fixture-rpc/sales/intracom_submit_v1'){expectedInterruptedResponses+=1;return;}
+   failedResponses.push(response.status()+' '+url.pathname);
+  });
+  page.on('requestfailed',request=>failedRequests.push(new URL(request.url()).pathname+': '+(request.failure()?.errorText||'request failed')));
+ }
+ await p.goto(origin+'/?actor=sales');await p.locator('.ic-portal__sidebar-footer').getByText('Fixture Sales',{exact:true}).waitFor();
  assert.equal(await p.getByText(/Demo participant|synthetic data only/).count(),0);
  await p.getByRole('button',{name:'New Thread',exact:true}).click();
  await p.getByLabel('Title',{exact:true}).fill('Native browser issue');
@@ -113,8 +124,9 @@ try{
  assert.equal((await s.listThreads({query:'Native browser issue'})).items.length,1);
  console.log('INTRACOM_NATIVE_AMBIGUOUS_COMMIT_RECOVERY_PASS');
  assert.equal(await p.locator('.ic-formatted strong').textContent(),'Native');
- await q.goto(origin+'/?actor=eng');await q.getByText('Signed in as Fixture Engineering').waitFor();
+ await q.goto(origin+'/?actor=eng');await q.locator('.ic-portal__sidebar-footer').getByText('Fixture Engineering',{exact:true}).waitFor();
  await q.getByRole('button',{name:/IC-.*Native browser issue/}).click();
+ const duplicateIds=await q.locator('#host [id]').evaluateAll(elements=>{const seen=new Set(),duplicates=new Set();for(const element of elements){if(seen.has(element.id))duplicates.add(element.id);seen.add(element.id);}return [...duplicates];});assert.deepEqual(duplicateIds,[],'Native thread detail must not render duplicate form IDs');
  await q.getByLabel('Reply',{exact:true}).fill('Independent mobile reply');await q.getByRole('button',{name:'Post reply'}).click();
  await q.getByText('Independent mobile reply',{exact:true}).first().waitFor();
  await q.getByRole('button',{name:'Refresh',exact:true}).click();
@@ -130,6 +142,34 @@ try{
  await q.getByRole('button',{name:'Daily Toolbox'}).click();await q.getByRole('button',{name:'Open · 2'}).waitFor();
  await q.getByRole('button',{name:'Management Reports'}).click();await q.getByRole('heading',{name:'Weekly activity'}).waitFor();await q.getByText(/2 distinct contributors/).waitFor();
  const colors=[];for(const theme of ['light','dark']){await q.evaluate(t=>document.documentElement.dataset.apsMondayTheme=t,theme);colors.push(await q.locator('.intracom h1').evaluate(el=>getComputedStyle(el).color));assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
- assert.notEqual(colors[0],colors[1]);assert.deepEqual(errors,[]);
- console.log('INTRACOM_REAL_GOTRUE_NATIVE_BROWSER_PASS');
+ assert.notEqual(colors[0],colors[1]);
+ const viewportMatrix=[
+  {name:'desktop',page:p,width:1440,height:900},
+  {name:'tablet-portrait',page:tabletPortrait,width:834,height:1112},
+  {name:'tablet-landscape',page:tabletLandscape,width:1024,height:768},
+  {name:'mobile',page:q,width:390,height:844},
+ ];
+ for(const item of viewportMatrix){
+  await item.page.setViewportSize({width:item.width,height:item.height});
+  await item.page.goto(origin+'/?actor=eng');
+  await item.page.getByRole('heading',{name:'Discussion Feed'}).waitFor();
+  assert.equal(await item.page.getByText(/Demo participant|synthetic data only/).count(),0,item.name+' synthetic fallback');
+  const portal=item.page.locator('.intracom[data-ic-renderer="react-native"]');
+  await portal.waitFor();
+  assert.equal(await portal.locator('.ic-portal__nav-item').count(),5,item.name+' native navigation');
+  const overflow=await item.page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1);
+  assert.equal(overflow,false,item.name+' horizontal overflow');
+  const themeColors=[];
+  for(const theme of ['light','dark']){
+   await item.page.evaluate(value=>document.documentElement.dataset.apsMondayTheme=value,theme);
+   themeColors.push(await item.page.locator('.ic-portal__content h1').evaluate(el=>getComputedStyle(el).color));
+   assert.equal(await item.page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,item.name+' '+theme+' horizontal overflow');
+  }
+  assert.notEqual(themeColors[0],themeColors[1],item.name+' light/dark theme parity');
+ }
+ assert.equal(expectedInterruptedResponses,1,'Exactly one intentionally interrupted create response must be observed');
+ assert.deepEqual(failedResponses,[],'Unexpected HTTP error responses: '+failedResponses.join(', '));
+ assert.deepEqual(failedRequests,[],'Unexpected failed network requests: '+failedRequests.join(', '));
+ assert.deepEqual(errors,[],'Unexpected browser errors: '+errors.join(', '));
+ console.log('INTRACOM_REAL_GOTRUE_NATIVE_BROWSER_PASS · 4 viewports · light/dark · expected receipt retry');
 }finally{await browser?.close();await new Promise(r=>originServer.close(r));await viteServer.close();}
