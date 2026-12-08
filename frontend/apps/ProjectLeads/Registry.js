@@ -1,6 +1,7 @@
 import { createElement as h,useEffect,useState } from "react";
 import { ProjectLeadsRoleEditor,roleLabels } from "./RoleEditor.js";
 import { ProjectLeadsShell } from "./ProjectLeadsShell.js";
+import { RegistrySummary } from "./RegistrySummary.js";
 import { RegistryViews } from "./RegistryViews.js";
 import { ClientDetail } from "./ClientDetail.js";
 import { ClientMasterEditor,canWriteClient } from "./ClientForms.js";
@@ -86,6 +87,7 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
   h(ProjectLeadsShell,{actor:state.actor?roleLabels[state.actor.role]:null,active:directory==="registry"&&view==="kanban"?"pipeline":directory,canManageRoles:state.actor?.role==="admin"&&!!accessRepository,onNavigate:navigate},
   roleView&&state.actor?.role==="admin"&&accessRepository?h(ProjectLeadsRoleEditor,{repository:accessRepository,actorUserId}):
    roleView?null:creatingClient?h(ClientMasterEditor,{repository,onSaved:row=>{setCreatingClient(false);setSelectedClient(row);},onCancel:()=>setCreatingClient(false),onOpenClient:row=>{setCreatingClient(false);setSelectedClient(row);}}):selectedClient?h(ClientDetail,{key:selectedClient.id,repository,clientId:selectedClient.id,onBack:()=>{setSelectedClient(null);setReload(v=>v+1);},onOpenClient:setSelectedClient,onFilter:()=>filterClient(selectedClient)}):h("div",null,
+    directory==="registry"?h(RegistrySummary,{items:state.items,loading:state.loading,error:state.error}):null,
     directory==="clients"&&canWriteClient(state.actor)?h("button",{type:"button",onClick:()=>setCreatingClient(true)},"Add client"):null,
     h("form",{className:"pl-controls",onSubmit:e=>{e.preventDefault();setPages([null]);setSearch(query.trim());setReload(value=>value+1);}},
      h("label",null,"Search",h("input",{value:query,maxLength:120,onChange:e=>setQuery(e.target.value)})),

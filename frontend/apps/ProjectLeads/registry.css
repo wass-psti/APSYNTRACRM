@@ -94,3 +94,24 @@
  .project-leads-registry .pl-original-topbar {min-height:58px;padding:10px 16px}
  .project-leads-registry .pl-original-content {padding:18px 14px 28px}
 }
+
+/* Fontsource 5.3.1, Latin subset, original source lockfile integrity verified; OFL notices in fonts/. */
+@font-face {font-family:"Barlow";font-style:normal;font-weight:400;font-display:swap;src:url("./fonts/barlow-latin-400-normal.woff2") format("woff2");}
+@font-face {font-family:"Barlow";font-style:normal;font-weight:500;font-display:swap;src:url("./fonts/barlow-latin-500-normal.woff2") format("woff2");}
+@font-face {font-family:"Barlow";font-style:normal;font-weight:600;font-display:swap;src:url("./fonts/barlow-latin-600-normal.woff2") format("woff2");}
+@font-face {font-family:"Barlow";font-style:normal;font-weight:700;font-display:swap;src:url("./fonts/barlow-latin-700-normal.woff2") format("woff2");}
+@font-face {font-family:"Barlow Semi Condensed";font-style:normal;font-weight:600;font-display:swap;src:url("./fonts/barlow-semi-condensed-latin-600-normal.woff2") format("woff2");}
+@font-face {font-family:"Barlow Semi Condensed";font-style:normal;font-weight:700;font-display:swap;src:url("./fonts/barlow-semi-condensed-latin-700-normal.woff2") format("woff2");}
+.project-leads-registry .pl-kpi-section {margin-bottom:16px}
+.project-leads-registry .pl-kpi-scope {color:var(--mute);font-size:13px;margin:0 0 8px}
+.project-leads-registry .pl-kpi-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.project-leads-registry .pl-kpi-card {min-height:100px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:14px}
+.project-leads-registry .pl-kpi-label {color:var(--mute);font-size:13px}
+.project-leads-registry .pl-kpi-value {margin-top:10px;font-family:"Barlow Semi Condensed",sans-serif;font-size:27px;font-weight:700;line-height:1;color:var(--ink)}
+.project-leads-registry .pl-lead-card-head,.project-leads-registry .pl-lead-card-foot {display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--mute);font-size:12px}
+.project-leads-registry .pl-type-chip {border-radius:99px;background:var(--accbg);color:var(--acc);padding:3px 8px;font-size:11px}
+.project-leads-registry .pl-card-client {color:var(--mute);font-size:13px}
+.project-leads-registry .pl-avatar-stack {display:flex;align-items:center;flex-wrap:wrap;gap:3px;min-width:0}
+.project-leads-registry .pl-avatar {display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accbg);color:var(--acc);font-size:10px;font-weight:600}
+.project-leads-registry .pl-lead-card[data-stage=stuck] {border-left:3px solid var(--bad)}
+@container(max-width:420px){.project-leads-registry .pl-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.project-leads-registry .pl-kpi-card{padding:12px}}
