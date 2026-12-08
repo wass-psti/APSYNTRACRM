@@ -675,9 +675,11 @@ try {
         buffer: item.buffer,
       });
       await send.click();
-      const row = root
-        .locator(".chatroom-message-row")
-        .filter({ hasText: "Attachment: " + item.name });
+      const row = root.locator(".chatroom-message-row").filter({
+        has: page.getByText("Attachment: " + item.name, { exact: true }),
+      });
+      await row.waitFor();
+      assert.equal(await row.count(), 1);
       await row
         .getByRole("button", { name: "Preview attachment", exact: true })
         .click();
@@ -697,7 +699,19 @@ try {
             /^blob:/,
           );
         }
-      } else await viewer.getByText(item.marker, { exact: true }).waitFor();
+      } else {
+        try {
+          await viewer.getByText(item.marker, { exact: true }).waitFor();
+        } catch (error) {
+          console.error(
+            "Preview fixture failure",
+            item.name,
+            await viewer.allTextContents(),
+            await row.allTextContents(),
+          );
+          throw error;
+        }
+      }
       await viewer
         .getByRole("link", { name: "Download original", exact: true })
         .waitFor();
@@ -715,6 +729,7 @@ try {
         .getByRole("button", { name: "Close preview", exact: true })
         .click();
       await viewer.waitFor({ state: "hidden" });
+      console.log("CP_CHATROOM_01F_DOCUMENT_PASS", item.name, width, theme);
     }
     await imagePicker.setInputFiles({
       name: "fixture.svg",
