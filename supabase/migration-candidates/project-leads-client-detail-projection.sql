@@ -86,7 +86,7 @@ BEGIN
   WHERE kind='purchase-orders' AND l."clientId"=k AND l."archivedAt" IS NULL AND x."archivedAt" IS NULL AND (after_id IS NULL OR x.id>after_id)
   UNION ALL
   SELECT a.id,jsonb_build_object('id',a.id,'name',f."originalName",'category',a.kind,'fileVersion',a."fileVersion",
-   'mimeType',f."mimeType",'sizeBytes',f."sizeBytes",'checksum',f.checksum,'scannedAt',f."scannedAt",'createdAt',a."createdAt")
+   'mimeType',f."mimeType",'sizeBytes',f."sizeBytes",'checksum',f.checksum,'scannedAt',f."scannedAt",'createdAt',a."createdAt",'contentIndexed',f."extractedText" IS NOT NULL)
   FROM project_leads.attachments a JOIN project_leads.stored_files f ON f.id=a."fileId"
   WHERE $3='documents' AND a."ownerType"='library_client' AND a."ownerId"=k AND a."archivedAt" IS NULL
    AND f."archivedAt" IS NULL AND f.status='READY' AND f."scannedAt" IS NOT NULL AND (after_id IS NULL OR a.id>after_id)

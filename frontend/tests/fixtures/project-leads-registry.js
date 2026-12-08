@@ -13,7 +13,7 @@ let actorRole="admin";
 const clients=new Map([[id,{id,name:"Fixture Client",industry:"Automation",address:"Fixture Address",notes:"Client note",preferredCurrencyCode:"PHP",preferredLanguage:"English",version:1}]]);
 const records=new Map();let sequence=10;
 const newId=()=> "20000000-0000-4000-8000-"+String(sequence++).padStart(12,"0");
-function related(client,kind){const key=client+":"+kind;if(!records.has(key))records.set(key,kind==="documents"?[{id:second,name:"Fixture scanned.pdf",category:"OTHER",fileVersion:2,mimeType:"application/pdf",sizeBytes:42,scannedAt:"2026-12-08T00:00:00Z"}]:[{id:second,name:"Fixture "+kind,leadName:"First Lead",grandTotal:"100.0000",amount:"100.0000",currencyCode:"PHP",version:1,...(kind==="contacts"?{isPrimary:true}:kind==="sites"?{latitude:0,longitude:123.1}:kind==="leads"?{assigneeCount:1,assignees:[{userId:second,name:"Fixture Member",roleOnLead:"contributor"}]}:kind==="quotes"?{revision:2}: {})}]);return records.get(key);}
+function related(client,kind){const key=client+":"+kind;if(!records.has(key))records.set(key,kind==="documents"?[{id:second,name:"Fixture scanned.pdf",category:"OTHER",fileVersion:2,mimeType:"application/pdf",sizeBytes:42,scannedAt:"2026-12-08T00:00:00Z",contentIndexed:true}]:[{id:second,name:"Fixture "+kind,leadName:"First Lead",grandTotal:"100.0000",amount:"100.0000",currencyCode:"PHP",version:1,...(kind==="contacts"?{isPrimary:true}:kind==="sites"?{latitude:0,longitude:123.1}:kind==="leads"?{assigneeCount:1,assignees:[{userId:second,name:"Fixture Member",roleOnLead:"contributor"}]}:kind==="quotes"?{revision:2}: {})}]);return records.get(key);}
 
 let row={userId:target,projectUserId:second,name:"Fixture Member",role:"viewer",enabled:false,revision:1};
 let hold=false,release=null;

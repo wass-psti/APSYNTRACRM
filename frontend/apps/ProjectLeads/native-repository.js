@@ -82,7 +82,7 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
    const result=await page("project_leads_client_records_v1",{p_client_id:clientId,p_kind:kind,p_limit:limit,p_cursor_id:cursor?.id??null},"project-leads-client-records-v1");
    if(result.clientId!==clientId||result.kind!==kind)throw Error("Invalid client records scope.");
    if(kind==="leads"&&result.items.some(row=>row.assignees!==undefined&&(!Array.isArray(row.assignees)||row.assignees.length>100||!Number.isSafeInteger(row.assigneeCount)||row.assigneeCount<row.assignees.length||row.assignees.some(a=>!isWorkspaceId(a.userId)||typeof a.name!=="string"||typeof a.roleOnLead!=="string"))))throw Error("Invalid client lead assignments.");
-   if(kind==="documents"&&result.items.some(row=>!Number.isSafeInteger(row.sizeBytes)||row.sizeBytes<0||!Number.isSafeInteger(row.fileVersion)||row.fileVersion<1||typeof row.category!=="string"||typeof row.mimeType!=="string"||typeof row.scannedAt!=="string"))throw Error("Invalid client document metadata.");
+   if(kind==="documents"&&result.items.some(row=>!Number.isSafeInteger(row.sizeBytes)||row.sizeBytes<0||!Number.isSafeInteger(row.fileVersion)||row.fileVersion<1||typeof row.category!=="string"||typeof row.mimeType!=="string"||typeof row.scannedAt!=="string"||typeof row.contentIndexed!=="boolean"))throw Error("Invalid client document metadata.");
    return result;
   },
   async clientDuplicates(name,excludedClientId=null){
