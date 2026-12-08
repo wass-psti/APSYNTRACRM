@@ -19,14 +19,15 @@ const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({
 const validTime=value=>typeof value==='string'&&Number.isFinite(Date.parse(value));
 const safeRows=rows=>Array.isArray(rows)?rows.filter(r=>r&&validTime(r.clockIn)):[];
 
-/** Merge signed OJT and ordinary attendance for authorized admins.
+/** Merge ordinary attendance with the role-appropriate signed OJT read.
  * OJT mutations require a separate signed admin RPC, never normal employee RPCs.
  */
 export function timeTrackerLogRowsForSnapshot(snapshot){
  if(snapshot?.status!=='VERIFIED_READ')return [];
  const standard=snapshot.sharedRead?.log?.rows||snapshot.log?.rows||snapshot.records||[];
  const signed=['System Admin','IT Administrator'].includes(snapshot.access?.moduleRole)?
-  snapshot.ojtAdminAttendance?.records:snapshot.sharedRead?.internAttendance;
+  snapshot.ojtAdminAttendance?.records:
+  snapshot.sharedRead?.internAttendance||snapshot.ojtSharedAttendance;
  if(!Array.isArray(signed))return standard;
  const ojtRows=signed.filter(r=>r&&typeof r.id==='string'&&
   typeof r.internId==='string'&&typeof r.name==='string'&&validTime(r.clockIn)&&
