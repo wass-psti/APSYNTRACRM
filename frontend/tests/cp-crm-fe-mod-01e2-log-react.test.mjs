@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TimeTrackerLogScreen } from "../apps/TimeTracker/ui/components/TimeTrackerLogScreen.js";
+import { LogRecordDetails } from "../apps/TimeTracker/ui/components/TimeTrackerLogDetails.js";
 import { timeTrackerLogModel, renderTimeTrackerLog, timeTrackerLogCsv, timeTrackerLogDetailModel } from "../time-tracker-log.js";
 
 const now = new Date("2026-12-07T14:00:00Z");
@@ -68,6 +69,33 @@ test("record detail preserves role-specific evidence and administrative action b
   assert.match(hr, /Correct log/);
   assert.doesNotMatch(hr, /data-action="tt-log-admin-bulk-edit"|data-action="tt-log-admin-delete"/);
   assert.doesNotMatch(render({ expandedRecordIds: [intern.id], gpsEligible: true, gpsData }), /data-tt-log-detail-dialog[^>]*data-record-id="record-a"/);
+});
+
+test("HR sees OJT sessions without OJT admin actions while standard HR corrections remain available", () => {
+  const hrScreen = {
+    ...base,
+    snapshot: { ...base.snapshot, access: { ...access, moduleRole: "HR" } },
+    adminEligible: true,
+    adminFullAccess: false,
+    adminCanCreate: true,
+    ojtAdminEligible: false
+  };
+  const internDetail = renderToStaticMarkup(h(LogRecordDetails, { row: intern, screen: hrScreen }));
+  const standardDetail = renderToStaticMarkup(h(LogRecordDetails, { row: person, screen: hrScreen }));
+  assert.doesNotMatch(internDetail, /tt-log-admin-row-actions|tt-log-admin-correct-time/);
+  assert.match(standardDetail, /data-action="tt-log-admin-correct-time"/);
+
+  const itScreen = {
+    ...base,
+    snapshot: { ...base.snapshot, access: { ...access, moduleRole: "IT Administrator" } },
+    adminEligible: true,
+    adminFullAccess: false,
+    adminCanCreate: false,
+    ojtAdminEligible: true
+  };
+  const itInternDetail = renderToStaticMarkup(h(LogRecordDetails, { row: intern, screen: itScreen }));
+  assert.match(itInternDetail, /data-action="tt-log-admin-correct-time"/);
+  assert.doesNotMatch(itInternDetail, /data-action="tt-log-admin-edit"|data-action="tt-log-admin-delete"/);
 });
 
 test("all administrative form variants preserve native named field contracts and form identity", () => {
