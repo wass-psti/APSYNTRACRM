@@ -62,6 +62,7 @@ on:
       - "docs/CP-INTRACOM-UI-03A.md"
       - "docs/CP-INTRACOM-UI-04A.md"
       - "docs/CP-INTRACOM-UI-05A.md"
+      - "docs/CP-INTRACOM-NATIVE-01B.md"
       - "docs/intracom-native-backend-contract.md"
       - "docs/CP-CRM-RELEASE-COORDINATION-01B-INTRACOM-ACTIVATION.md"
       - "scripts/intracom-native-gotrue.mjs"
