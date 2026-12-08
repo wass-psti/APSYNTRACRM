@@ -1,9 +1,8 @@
 # CP-CRM-RELEASE-COORDINATION-01B — INTRACOM native activation readiness
 
-Status: NO-GO for production SQL, roster and operational enablement pending exact approval.
-Latest public main baseline before CP-INTRACOM-UI-05A: `84f90a999ab372dce514f26b73a5d9d120285eec`.
-Original INTRACOM foundation was integrated via PR #1069; the directory reconciliation candidate was added through the subsequent 03B work.
-The four existing SQL candidates are intentionally outside the production migration directory. They are proposed ordered activation sources, not applied migrations.
+Status: M1–M5 production backend migrations applied on 2026-12-08. Native frontend activation remains disabled pending exact ordinary posting, department moderator/backup, group moderation, restricted HR/IT and reporting roster decisions.
+Source-alignment branch base: `6ea618b90627371ed755d73473646c806c355de8`; the repository remains public and preserves the intervening Project Leads and responsive top-bar merges.
+The original INTRACOM foundation was integrated via PR #1069 and the React/native UI through CP-INTRACOM-UI-05A. The four ordered backend candidates and the fifth General Administration correction are now recorded in `supabase/migrations` and the production ledger.
 
 | Order | Existing source under supabase/migration-candidates | Bytes | SHA-256                                                          |
 | ----- | --------------------------------------------------- | ----: | ---------------------------------------------------------------- |
@@ -20,9 +19,9 @@ Production catalog reports PostgreSQL 17; public.profiles.id uuid and display_na
 
 Historical 2026-12-03 aggregate: 44 active members, 43 DDA records, 39 matching, five active accounts unmatched. This snapshot is superseded for identity projection by CP-IC-CRM-03B, whose later read-only UUID reconciliation verified 43/43 active Work Management identities. The fourth candidate uses the existing TimeTracker-first UUID projection and canonical INTRACOM-only General Administration department ID `GA`; it does not modify TimeTracker or DDA source rows. Department IDs ENG, FIN, HR, IT, ML, SALES and OJT_PENDING; no Management ID. No active matched DDA department heads found by is_head. Company values in the observed DDA rows are blank. No office column. Do not derive grants from DDA membership/head indicators or fabricate company/office values.
 
-The implementation guide v1.4 dated 2 December 2026 is proposed for implementation. It requires explicit posting membership, moderator/backups, restricted HR/IT membership and HR-approved IT posting, separate group moderation and reporting grants. No approved named roster or exact production activation approval was recovered. No account IDs, names, email addresses or seed data are recorded here.
+The implementation guide v1.4 dated 2 December 2026 remains the operational baseline. The user approved full organizational rollout and the TimeTracker Employees directory as the authoritative identity/department source. That approval does not supply named moderator/backup assignments, an HR-approved HR/IT access roster, group moderator assignments or reporting permission. No grant rows are seeded. Do not infer elevated assignments from DDA supervisor indicators, CRM administrator status, Employee Evaluation supervisors or TimeTracker HR log visibility. No account IDs, names, email addresses or seed data are recorded here.
 
-## Ordered activation procedure — approval required
+## Ordered activation procedure (original release sequence)
 
 1. Pin current main revision and SHA-256 of all four candidates. Confirm exact catalog preconditions, no conflicting intracom schema/RPCs, latest migration ledger and production fingerprint. Confirm the Work Management roster and intended department mapping. Verify updated exact-candidate disposable persistence, signed RPC, concurrent transaction and GoTrue browser workflows, including rejection controls. Do not execute production SQL until the exact migration and roster are approved.
 2. Through the existing migration generation and deployment process, register the four ordered source files as forward migrations with unique production versions. Preserve statement contents and checksums; preserve existing applied-only and compatibility metadata. Verify the generated migration manifest and full replay source. Before approval, present generated versions, SQL diff and rollback/recovery evidence. Do not substitute ad hoc SQL or invent production versions.
@@ -43,3 +42,48 @@ The React native portal and shared host integration are a frontend-only candidat
 The production flag remains `INTRACOM_NATIVE_ENABLED=false`. The UI work does not authorize a roster change, a grant change, a new role, or activation of HR data. The 43/43 UUID directory projection from CP-IC-CRM-03B remains the source of truth for any later controlled activation.
 
 The current mainline disposable baseline workflow 47874176713 passed its PostgreSQL and GoTrue/Chromium jobs before this React migration. CP-INTRACOM-UI-05A must rerun the same disposable acceptance with the React native component before merge.
+
+
+## Production application record — 2026-12-08
+
+### Applied migrations
+
+| Order | Production version | Migration | Result |
+|---|---|---|---|
+| 1 | `20261208021027` | `intracom_core_persistence_cp_intracom_native_01a` | Applied |
+| 2 | `20261208021107` | `intracom_core_read_cp_intracom_native_01a` | Applied |
+| 3 | `20261208024009` | `intracom_signed_rpc_cp_intracom_native_01a` | Applied |
+| 4 | `20261208024123` | `intracom_directory_reconciliation_cp_intracom_native_01a` | Applied |
+| 5 | `20261208024930` | `intracom_ga_canonical_identity_cp_intracom_native_01a` | Applied |
+
+### Production directory projection
+
+- 43 active Work Management identities, all uniquely joined by UUID.
+- 41 TimeTracker department assignments; one DDA fallback; one unassigned identity.
+- Department projection: ENG 21, ML 5, HR 4, IT 3, FIN 3, SALES 2, GA 1, OJT_PENDING 3, unassigned 1.
+- The TimeTracker General Administration catalog entry produces the canonical INTRACOM department ID `GA`.
+- The legacy DDA General Administration UUID row remains unchanged, has zero active people, and is excluded from the INTRACOM view when the TimeTracker catalog provides the canonical GA entry.
+- The DDA fallback path maps a General Administration DDA person to `GA` when the TimeTracker catalog confirms that department. Other DDA fallback mappings remain unchanged.
+- No DDA or TimeTracker source rows were modified. No company or office values were invented.
+
+### Backend contract and grants
+
+- Six private persistence tables and twelve internal read/lifecycle functions from M1–M2.
+- Two INTRACOM grant tables from M3, both RLS-enabled.
+- Six public security-invoker RPC wrappers, executable by authenticated users through the signed CRM session boundary.
+- Two directory views from M4–M5.
+- Zero direct authenticated table privileges on the grant tables.
+- Zero seeded department grants and zero seeded group grants. No department moderator, backup, group moderator, HR/IT restricted-access or reporting grants were inferred.
+- Zero production threads and zero production replies.
+- `INTRACOM_NATIVE_ENABLED=false`; production UI remains in the labelled synthetic demonstration mode pending the separate operational activation gate.
+
+### Verification
+
+- INTRACOM disposable PostgreSQL 17, two-session GoTrue and Chromium workflow `47973724870`: passed.
+- M45 historical replay workflow `47970911095`: passed on the prior source-aligned baseline; rerun against this final migration manifest before merge.
+- Isolated Inventory workflow `47970911087`: passed on the prior source-aligned baseline; rerun against this final migration manifest before merge.
+- No training, gradient descent, model-parameter update or training dependency was introduced.
+
+### Remaining operational activation gate
+
+The signed backend is installed, but ordinary department posting grants remain empty. The minimal next policy is to grant ordinary posting only to active employees whose authoritative TimeTracker-first projection is one of the six group-visible operational departments (ENG, FIN, IT, ML, SALES, GA), without moderation or reporting authority. HR access/posting remains excluded until HR approval; OJT_PENDING and the unassigned identity receive no department posting grant. Department moderators/backups, group moderators and reporting remain separate explicit assignments. Do not enable the React native flag until the approved roster and live-account acceptance are complete.
