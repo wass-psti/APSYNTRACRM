@@ -24,6 +24,9 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
   if(!Array.isArray(result.items)||result.items.length>args.p_limit||result.items.some(row=>!isWorkspaceId(row?.id)||typeof row.name!=="string")||!(result.nextCursor===null||isWorkspaceId(result.nextCursor?.id)))throw Error("Invalid Project Leads page response.");
   return result;
  }
+ function validateMutation(operation,id,version,fields){
+  if(!["create","update","archive"].includes(operation)||!fields||typeof fields!=="object"||Array.isArray(fields)||(operation==="create"?(id!==null||version!==null):(!isWorkspaceId(id)||!Number.isInteger(version)||version<1)))throw Error("Invalid client mutation.");
+ }
  check();
  return {
   close(){closed=true;},
@@ -63,6 +66,31 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
    if(!isWorkspaceId(clientId)||!["contacts","sites","leads","quotes","purchase-orders"].includes(kind)||(cursor&&!isWorkspaceId(cursor.id)))throw Error("Invalid client records request.");
    const result=await page("project_leads_client_records_v1",{p_client_id:clientId,p_kind:kind,p_limit:limit,p_cursor_id:cursor?.id??null},"project-leads-client-records-v1");
    if(result.clientId!==clientId||result.kind!==kind)throw Error("Invalid client records scope.");
+   return result;
+  },
+  async clientDuplicates(name,excludedClientId=null){
+   if(typeof name!=="string"||!name.trim()||name.length>200||(excludedClientId!==null&&!isWorkspaceId(excludedClientId)))throw Error("Invalid client name.");
+   const result=await request("project_leads_client_duplicates_v1",{p_name:name,p_excluded_client_id:excludedClientId},"project-leads-client-duplicates-v1");
+   if(!Array.isArray(result.duplicates)||result.duplicates.length>5||result.duplicates.some(row=>!isWorkspaceId(row.id)||typeof row.name!=="string"))throw Error("Invalid duplicate response.");
+   return result;
+  },
+  async writeClient(operation,{id=null,version=null,fields={}}={}){
+   validateMutation(operation,id,version,fields);
+   const result=await request("project_leads_write_client_v1",{p_operation:operation,p_client_id:id,p_expected_version:version,p_fields:fields},"project-leads-client-mutation-v1");
+   if(!isWorkspaceId(result.clientId)||(id&&result.clientId!==id)||result.version!==(version??0)+1||result.operation!==operation||result.archived!==(operation==="archive"))throw Error("Invalid client mutation response.");
+   return result;
+  },
+  async writeClientChild(clientId,kind,operation,{id=null,version=null,fields={}}={}){
+   validateMutation(operation,id,version,fields);
+   if(!isWorkspaceId(clientId)||!["contact","site"].includes(kind))throw Error("Invalid client record.");
+   const result=await request("project_leads_write_client_child_v1",{p_client_id:clientId,p_kind:kind,p_operation:operation,p_child_id:id,p_expected_version:version,p_fields:fields},"project-leads-client-child-mutation-v1");
+   if(result.clientId!==clientId||result.kind!==kind||!isWorkspaceId(result.id)||(id&&result.id!==id)||result.version!==(version??0)+1||result.operation!==operation||result.archived!==(operation==="archive"))throw Error("Invalid client record mutation response.");
+   return result;
+  },
+  async mergeClients(source,target,sourceVersion,targetVersion){
+   if(!isWorkspaceId(source)||!isWorkspaceId(target)||source===target||![sourceVersion,targetVersion].every(v=>Number.isInteger(v)&&v>0))throw Error("Invalid client merge.");
+   const result=await request("project_leads_merge_clients_v1",{p_source_client_id:source,p_target_client_id:target,p_source_version:sourceVersion,p_target_version:targetVersion},"project-leads-client-merge-v1");
+   if(result.targetClientId!==target||result.archivedSourceClientId!==source)throw Error("Invalid client merge response.");
    return result;
   },
   clients({limit=25,query="",cursor=null}={}){

@@ -117,3 +117,14 @@ test("closed or stale workspace repositories reject subsequent responses",async(
  const a=createProjectLeadsAccessRepository({auth:f.auth,api:f.api,workspaceId});
  a.close();await assert.rejects(a.roleSnapshot(),/context changed/);
 });
+
+test("client writes use scoped revisions and reject unexpected mutation readbacks",async()=>{
+ const f=fixture(),calls=[];
+ let bad=false;
+ const api={rpc:async(name,args)=>{calls.push({name,args});return {workspaceId,crmUserId:user,actor:{id,role:"admin",commercial:true},contract:"project-leads-client-mutation-v1",clientId:id,version:bad?7:2,operation:"update",archived:false};}};
+ const r=createProjectLeadsRepository({...f,api,workspaceId});
+ await r.writeClient("update",{id,version:1,fields:{name:"Revised"}});
+ assert.deepEqual(calls[0],{name:"project_leads_write_client_v1",args:{p_workspace_id:workspaceId,p_operation:"update",p_client_id:id,p_expected_version:1,p_fields:{name:"Revised"}}});
+ await assert.rejects(r.writeClient("update",{id,version:1.5}),/Invalid client mutation/);
+ bad=true;await assert.rejects(r.writeClient("update",{id,version:1}),/Invalid client mutation response/);
+});

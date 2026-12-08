@@ -2,6 +2,7 @@ import { createElement as h,useEffect,useState } from "react";
 import { ProjectLeadsRoleEditor,roleLabels } from "./RoleEditor.js";
 import { RegistryViews } from "./RegistryViews.js";
 import { ClientDetail } from "./ClientDetail.js";
+import { ClientMasterEditor,canWriteClient } from "./ClientForms.js";
 
 const leadColumns=[
  ["Lead no.",row=>row.leadNo],["Lead",row=>row.name],["Client",row=>row.client?.name],
@@ -31,6 +32,7 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
  const [directory,setDirectory]=useState("registry");
  const [view,setView]=useState("table");
  const [selectedClient,setSelectedClient]=useState(null);
+ const [creatingClient,setCreatingClient]=useState(false);
  const [query,setQuery]=useState("");
  const [search,setSearch]=useState("");
  const [stage,setStage]=useState("");
@@ -66,7 +68,7 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
   }).catch(()=>{if(active)setStageError("Stage filters unavailable. Retry or reopen the application.");});
   return ()=>{active=false;};
  },[repository,stageRequest]);
- function select(value){setSelectedClient(null);setView("table");setDirectory(value);setPages([null]);setSearch("");setQuery("");setStage("");setFilters({});setClientName("");}
+ function select(value){setCreatingClient(false);setSelectedClient(null);setView("table");setDirectory(value);setPages([null]);setSearch("");setQuery("");setStage("");setFilters({});setClientName("");}
  function changeFilter(key,value){setPages([null]);setFilters(previous=>({...previous,[key]:value}));}
  function filterClient(row){select("registry");setFilters({clientId:row.id});setClientName(row.name);}
  function selectFilter(label,key,options,optionValue="key"){
@@ -81,7 +83,8 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
    h("button",{type:"button","aria-pressed":directory==="clients",onClick:()=>select("clients")},"Clients"),
    state.actor?.role==="admin"&&accessRepository?h("button",{type:"button",disabled:state.loading,"aria-pressed":roleView,onClick:()=>select("roles")},"Role Configuration"):null),
   roleView&&state.actor?.role==="admin"&&accessRepository?h(ProjectLeadsRoleEditor,{repository:accessRepository,actorUserId}):
-   roleView?null:selectedClient?h(ClientDetail,{key:selectedClient.id,repository,clientId:selectedClient.id,onBack:()=>setSelectedClient(null),onFilter:()=>filterClient(selectedClient)}):h("div",null,
+   roleView?null:creatingClient?h(ClientMasterEditor,{repository,onSaved:row=>{setCreatingClient(false);setSelectedClient(row);},onCancel:()=>setCreatingClient(false),onOpenClient:row=>{setCreatingClient(false);setSelectedClient(row);}}):selectedClient?h(ClientDetail,{key:selectedClient.id,repository,clientId:selectedClient.id,onBack:()=>{setSelectedClient(null);setReload(v=>v+1);},onOpenClient:setSelectedClient,onFilter:()=>filterClient(selectedClient)}):h("div",null,
+    directory==="clients"&&canWriteClient(state.actor)?h("button",{type:"button",onClick:()=>setCreatingClient(true)},"Add client"):null,
     h("form",{className:"pl-controls",onSubmit:e=>{e.preventDefault();setPages([null]);setSearch(query.trim());setReload(value=>value+1);}},
      h("label",null,"Search",h("input",{value:query,maxLength:120,onChange:e=>setQuery(e.target.value)})),
      h("button",{type:"submit"},"Search"),
