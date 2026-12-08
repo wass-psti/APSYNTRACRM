@@ -86,7 +86,7 @@ test('OT metrics and request details remain escaped and accessible',()=>{
   task:'<svg onload=alert(1)>'}],filters:{status:'Submitted'}});
  assert.match(attack,/&lt;img/);
  assert.doesNotMatch(attack,/<img src=x|<svg onload/);
- assert.match(attack,/aria-label="Weekly overtime records"/);
+ assert.match(attack,/aria-label="Overtime records"/);
  assert.match(attack,/aria-label="TimeTracker overtime requests"/);
  assert.match(attack,/aria-pressed="true"/);
  assert.match(attack,/aria-label="Previous week"/);

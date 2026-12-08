@@ -2954,6 +2954,13 @@
       "file": "20261208020000_cp_tt_late_policy_04_ot_start.sql",
       "bytes": 11838,
       "sha256": "9534659e3c2623f841468de0a902d5d1991a155ae9eae42664121f6c90252bc7"
+    },
+    {
+      "version": "20261208030000",
+      "name": "cp_tt_ot_max_12_hours",
+      "file": "20261208030000_cp_tt_ot_max_12_hours.sql",
+      "bytes": 5434,
+      "sha256": "13d884f963eb603e77509cc71281ec95a18aefb01c6747e7925a1561be14f7e3"
     }
   ],
   "applied_only": [

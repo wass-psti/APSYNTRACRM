@@ -15836,6 +15836,13 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-ot-refer
 @media(max-width:1050px){#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-row:not(.tt-ot-reference-labels){grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:560px){#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-row:not(.tt-ot-reference-labels){grid-template-columns:repeat(2,minmax(0,1fr))}}
 
+/* OT date-range filter and left-aligned employee search. */
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-range input[type=date]{min-height:36px}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-range button[type=submit]{border-color:var(--ot-primary);background:var(--ot-primary);color:#fff}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-week-nav strong.is-custom-range{color:var(--ot-primary)}
+#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-filters>.tt-ot-reference-search{order:-1;justify-content:flex-start;padding:0;border:0;flex:0 1 320px}
+@media(max-width:720px){#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-range input[type=date]{flex:1 1 130px}#app .aps-board-shell .tt-native .tt-ot-reference .tt-ot-reference-filters>.tt-ot-reference-search{flex-basis:100%}}
+
 /* frontend/time-tracker-my-hours-command.css */
 /* CP-TT-HOURS-VIS01: Personal My Hours presentation only.
  * Signed self-only data and original 45h credit policy are unchanged.

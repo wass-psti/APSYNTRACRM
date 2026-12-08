@@ -5,7 +5,8 @@ import {timeTrackerOtWeek,timeTrackerOtWeekOffsetForDate,overtimeDurationMinutes
  validateOvertimeDraft,validateDurationOvertimeDraft,validateManualOvertimeDraft,
  validateManualDurationOvertimeDraft,validatePlacedEmployeeOvertimeDraft,validatePlacedManualOvertimeDraft,timeTrackerOtPlacement,canPlaceHistoricalOvertime,validateHistoricalOvertimePlacement,timeTrackerOtMetrics,
  renderTimeTrackerOvertime,timeTrackerOtDurationLabel,updateTimeTrackerOvertimePreview,
- updateTimeTrackerManualOtPreview,timeTrackerOtExistingSummary,TT_OT_WRITES_ACCEPTED}
+ updateTimeTrackerManualOtPreview,timeTrackerOtExistingSummary,TT_OT_WRITES_ACCEPTED,
+ validateTimeTrackerOtRange,timeTrackerOtPeriod,TT_OT_MAX_REQUEST_MINUTES}
  from '../time-tracker-overtime.js';
 import {TimeTrackerNativeClient} from '../time-tracker-native.js';
 
@@ -50,9 +51,9 @@ test('manual OT has no cutoff: past dates, today and the next 7 days, duration o
   'an administrator can file overtime for today');
  assert.equal(validateManualDurationOvertimeDraft({...past,date:'2026-11-09'},directory,now).valid,true);
  assert.equal(validateManualDurationOvertimeDraft({...past,date:'2026-11-10'},directory,now).valid,false);
- for(const durationMinutes of [0,481,30.5,'180'])
+ for(const durationMinutes of [0,721,30.5,'180'])
   assert.equal(validateManualDurationOvertimeDraft({...past,durationMinutes},directory,now).valid,false);
- for(const durationMinutes of [1,45,390,480])
+ for(const durationMinutes of [1,45,390,480,720])
   assert.equal(validateManualDurationOvertimeDraft({...past,durationMinutes},directory,now).valid,true);
  assert.equal(validateManualDurationOvertimeDraft({...past,employeeId:'not-in-directory'},directory,now).valid,false);
  const manualHtml=renderTimeTrackerOvertime({requests:[],access:{manualOtManager:true,
@@ -60,7 +61,7 @@ test('manual OT has no cutoff: past dates, today and the next 7 days, duration o
   now,modalOpen:'manual'});
  assert.match(manualHtml,/id="tt-ot-manual-date" type="date" required max="2026-11-09"/);
  assert.match(manualHtml,/Any past Philippine work date, today, or up to 7 days ahead/);
- assert.match(manualHtml,/id="tt-ot-manual-duration-hours" name="durationHours" type="number" inputmode="numeric" min="0" max="8" step="1" required/);
+ assert.match(manualHtml,/id="tt-ot-manual-duration-hours" name="durationHours" type="number" inputmode="numeric" min="0" max="12" step="1" required/);
  assert.match(manualHtml,/id="tt-ot-manual-duration-minutes" name="durationMinutes" type="number" inputmode="numeric" min="0" max="59" step="1"/);
  assert.match(manualHtml,/Worker One/);
  assert.doesNotMatch(manualHtml,/tt-ot-manual-start|tt-ot-manual-end|Overtime starts|Overtime ends/);
@@ -291,7 +292,7 @@ test('SQL server contract is staged and enforces bootstrap decision gate and aud
  assert.match(app,/tt-ot-open/);
  assert.match(app,/tt-ot-current/);
  assert.match(app,/tt-ot-manual-form/);
- assert.match(app,/tt-ot-week-jump-form/);
+ assert.match(app,/tt-ot-range-form/);
  assert.match(app,/TT_OT_WRITES_ACCEPTED/);
  assert.match(app,/case 'tt-ot-manual-more'/);
  assert.match(app,/ttOtManualVisibleCount/);
@@ -387,7 +388,7 @@ test('employee OT filing collects date, requested hours and reason only',()=>{
  });
  assert.match(html,/id="tt-ot-date"/);
  assert.match(html,/id="tt-ot-duration-hours"/);
- assert.match(html,/id="tt-ot-duration-hours"[^>]*min="0" max="8" step="1"/);
+ assert.match(html,/id="tt-ot-duration-hours"[^>]*min="0" max="12" step="1"/);
  assert.match(html,/id="tt-ot-duration-minutes"[^>]*min="0" max="59" step="1"/);
  assert.match(html,/min="2026-10-03"/);
  assert.match(html,/max="2026-11-09"/);
@@ -418,7 +419,7 @@ test('OT duration preview updates hours, progress, reason count and inline valid
  assert.equal(nodes['[data-tt-ot-duration-value]'].textContent,'2 hr 00 min');
  assert.equal(nodes['[data-tt-ot-duration-progress]'].value,120);
  assert.equal(nodes['[data-tt-ot-duration-message]'].textContent,
-  '6 hr 00 min remaining within the 8-hour maximum.');
+  '10 hr 00 min remaining within the 12-hour maximum.');
  assert.equal(nodes['[data-tt-ot-reason-count]'].textContent,'26 / 500');
  assert.equal(nodes['#tt-ot-duration-hours'].validationMessage,'');
  assert.equal(nodes['#tt-ot-reason'].validationMessage,'');
@@ -428,16 +429,17 @@ test('OT duration preview updates hours, progress, reason count and inline valid
  updateTimeTrackerOvertimePreview(form);
  assert.equal(nodes['[data-tt-ot-duration-value]'].textContent,'—');
  assert.equal(nodes['[data-tt-ot-duration-progress]'].value,0);
- assert.match(nodes['#tt-ot-duration-hours'].validationMessage,/1 minute to 8 hours/);
+ assert.match(nodes['#tt-ot-duration-hours'].validationMessage,/1 minute to 12 hours/);
  assert.match(nodes['#tt-ot-reason'].validationMessage,/at least 10 characters/);
  assert.equal(nodes['[data-tt-ot-reason-count]'].textContent,'5 / 500');
 });
-test('OT duration labels remain readable and bounded by the eight-hour rule',()=>{
+test('OT duration labels remain readable and bounded by the twelve-hour rule',()=>{
  assert.equal(timeTrackerOtDurationLabel(30),'30 min');
  assert.equal(timeTrackerOtDurationLabel(120),'2 hr 00 min');
  assert.equal(timeTrackerOtDurationLabel(390),'6 hr 30 min');
  assert.equal(timeTrackerOtDurationLabel(480),'8 hr 00 min');
- assert.equal(timeTrackerOtDurationLabel(481),'—');
+ assert.equal(timeTrackerOtDurationLabel(720),'12 hr 00 min');
+ assert.equal(timeTrackerOtDurationLabel(721),'—');
  assert.equal(updateTimeTrackerOvertimePreview({id:'other-form'}),false);
 });
 
@@ -455,16 +457,16 @@ test('employee OT modal wiring captures edits, preserves retry drafts and manage
  assert.match(app,/const overtimeDialog=root\.querySelector\('\.tt-ot-modal'\)/);
 });
 
-test('duration OT has no shift-end cutoff: past 30 days through next 7 days, exact minutes up to 8 hours',()=>{
+test('duration OT has no shift-end cutoff: past 30 days through next 7 days, exact minutes up to 12 hours',()=>{
  const valid={date:'2026-11-02',durationMinutes:180,reason:'Additional planned inspection work'};
  assert.equal(validateDurationOvertimeDraft(valid,now).durationMinutes,180);
  assert.equal(validateDurationOvertimeDraft({...valid,durationMinutes:30},now).valid,true);
  assert.equal(validateDurationOvertimeDraft({...valid,date:'2026-11-01'},now).valid,true);
  assert.equal(validateDurationOvertimeDraft({...valid,date:'2026-10-03'},now).valid,true);
- for(const durationMinutes of [1,29,390,480])
+ for(const durationMinutes of [1,29,390,480,720])
   assert.equal(validateDurationOvertimeDraft({...valid,durationMinutes},now).valid,true);
   for(const change of [{date:'2026-11-10'},{date:'2026-10-02'},
-  {durationMinutes:0},{durationMinutes:481},{durationMinutes:30.5},{durationMinutes:'180'}]){
+  {durationMinutes:0},{durationMinutes:721},{durationMinutes:30.5},{durationMinutes:'180'}]){
   assert.equal(validateDurationOvertimeDraft({...valid,...change},now).valid,false);
  }
 });
@@ -530,7 +532,7 @@ test('signed duration contract renders hours-only filing and HR/System Admin rev
   durationOtApprover:true,durationOtHrApprover:true,otContractActive:true};
  const html=renderTimeTrackerOvertime({requests:[durationRow],access,modalOpen:true,now});
  assert.match(html,/id="tt-ot-duration-hours"/);
- assert.match(html,/id="tt-ot-duration-hours"[^>]*min="0" max="8" step="1"/);
+ assert.match(html,/id="tt-ot-duration-hours"[^>]*min="0" max="12" step="1"/);
  assert.match(html,/id="tt-ot-duration-hours"[^>]*value=""/);
  assert.doesNotMatch(html,/tt-ot-start|tt-ot-end|Overtime starts|Overtime ends/);
  assert.match(html,/data-action="tt-ot-approve"/);
@@ -559,7 +561,7 @@ test('duration form converts hour selections to exact payroll minutes',()=>{
  assert.equal(nodes['[data-tt-ot-duration-value]'].textContent,'3 hr 00 min');
  assert.equal(nodes['[data-tt-ot-duration-progress]'].value,180);
  assert.equal(nodes['[data-tt-ot-duration-message]'].textContent,
-  '5 hr 00 min remaining within the 8-hour maximum.');
+  '9 hr 00 min remaining within the 12-hour maximum.');
  nodes['#tt-ot-duration-minutes']=control('45');
  updateTimeTrackerOvertimePreview(form);
  assert.equal(nodes['[data-tt-ot-duration-value]'].textContent,'3 hr 45 min');
@@ -568,7 +570,7 @@ test('duration form converts hour selections to exact payroll minutes',()=>{
  updateTimeTrackerOvertimePreview(form);
  assert.equal(nodes['[data-tt-ot-duration-value]'].textContent,'—');
  assert.equal(nodes['[data-tt-ot-duration-progress]'].value,0);
- assert.match(nodes['[data-tt-ot-duration-message]'].textContent,/1 minute to 8 hours/);
+ assert.match(nodes['[data-tt-ot-duration-message]'].textContent,/1 minute to 12 hours/);
 });
 test('duration OT uses signed employee identity and never transmits start/end',async()=>{
  const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
@@ -803,8 +805,8 @@ test('explicit AM/PM placement preserves the existing exact-minute duration cont
   assert.equal(validatePlacedEmployeeOvertimeDraft({...draft,placementTime:'',durationMinutes},now).valid,true);
   assert.equal(validatePlacedManualOvertimeDraft({...draft,employeeId:worker,date:'2026-11-09',placementTime:'',durationMinutes},directory,now).valid,true);
  }
- for(const durationMinutes of [1,45,425,480])assert.equal(validatePlacedEmployeeOvertimeDraft({...draft,durationMinutes},now).valid,true);
- for(const durationMinutes of [0,481])assert.equal(validatePlacedEmployeeOvertimeDraft({...draft,durationMinutes},now).valid,false);
+ for(const durationMinutes of [1,45,425,480,720])assert.equal(validatePlacedEmployeeOvertimeDraft({...draft,durationMinutes},now).valid,true);
+ for(const durationMinutes of [0,721])assert.equal(validatePlacedEmployeeOvertimeDraft({...draft,durationMinutes},now).valid,false);
  assert.equal(validatePlacedEmployeeOvertimeDraft({...draft,date:'2026-10-03',placementTime:''},now).valid,true);
  assert.equal(validatePlacedEmployeeOvertimeDraft({...draft,date:'2026-10-03'},now).valid,false);
  const placed=validatePlacedEmployeeOvertimeDraft(draft,now);
@@ -814,7 +816,7 @@ test('explicit AM/PM placement preserves the existing exact-minute duration cont
  const markup=renderTimeTrackerOvertime({modalOpen:true,form:draft,now});
  assert.match(markup,/id="tt-ot-placement"/);
  assert.match(markup,/10:00 PM – 02:00 AM \(\+1 day\)/);
- assert.match(markup,/max="8"/);
+ assert.match(markup,/max="12"/);
  assert.doesNotMatch(renderTimeTrackerOvertime({modalOpen:true,form:draft,now,access:{internSessions:[]}}),/id="tt-ot-placement"/);
 });
 test('explicit placement uses existing signed interval RPCs and validates returned instants',async()=>{
@@ -914,4 +916,46 @@ test('signed historical placement checks exact RPC and receipt',async()=>{
  assert.deepEqual(args,{p_board_id:board,p_request_id:id,p_expected_status:'Submitted',p_expected_duration_minutes:425,p_start_time:'22:00'});
  const bad=setup({role:'Employee',snapshot,rpcHandlers:{timetracker_ot_place_request:()=>({...receipt,intervalEndAt:'2026-11-01T21:00:00Z'})}});
  await assert.rejects(()=>bad.placeOvertimeRequest(board,id,'10:00 PM'),/receipt is not verified/);
+});
+
+test('OT maximum request is 12 hours (720 minutes)',()=>{
+ assert.equal(TT_OT_MAX_REQUEST_MINUTES,720);
+ const sql=readFileSync(new URL('../../supabase/migrations/20261208030000_cp_tt_ot_max_12_hours.sql',import.meta.url),'utf8');
+ assert.match(sql,/'BETWEEN 1 AND 480','BETWEEN 1 AND 720'/);
+ assert.match(sql,/'<= 480\)','<= 720\)'/);
+});
+
+test('OT date range: validation, single day, ordering and period selection',()=>{
+ assert.deepEqual(validateTimeTrackerOtRange({}),{valid:true,from:'',to:''});
+ assert.deepEqual(validateTimeTrackerOtRange({from:'2026-11-01',to:'2026-11-30'}),{valid:true,from:'2026-11-01',to:'2026-11-30'});
+ assert.deepEqual(validateTimeTrackerOtRange({from:'2026-11-05'}),{valid:true,from:'2026-11-05',to:'2026-11-05'});
+ assert.deepEqual(validateTimeTrackerOtRange({to:'2026-11-05'}),{valid:true,from:'2026-11-05',to:'2026-11-05'});
+ assert.equal(validateTimeTrackerOtRange({from:'2026-11-30',to:'2026-11-01'}).valid,false);
+ assert.equal(validateTimeTrackerOtRange({from:'2026-02-30',to:'2026-03-01'}).valid,false);
+ assert.equal(validateTimeTrackerOtRange({from:'2000-01-01',to:'2026-01-01'}).valid,false);
+ const week=timeTrackerOtPeriod({},now);
+ assert.equal(week.custom,false);assert.equal(week.start,'2026-11-01');assert.equal(week.end,'2026-11-07');
+ const range=timeTrackerOtPeriod({from:'2026-10-15',to:'2026-11-02'},now);
+ assert.deepEqual([range.custom,range.start,range.end,range.label],[true,'2026-10-15','2026-11-02','Oct 15, 2026 – Nov 2, 2026']);
+});
+
+test('OT date range filters rows across weeks and renders From/To with search on the left',()=>{
+ const base={ownerId:'cloud:'+worker,name:'Worker One',status:'Approved',otPolicy:'duration-v1',durationMinutes:60,task:'Range filter check'};
+ const rangeRows=[{...base,id:'oct',date:'2026-10-20'},{...base,id:'nov',date:'2026-11-03'},{...base,id:'dec',date:'2026-12-10'}];
+ assert.deepEqual(timeTrackerOtMetrics(rangeRows,{},now).all.map(r=>r.id),['nov']);
+ const ranged=timeTrackerOtMetrics(rangeRows,{from:'2026-10-01',to:'2026-11-30'},now);
+ assert.deepEqual(ranged.all.map(r=>r.id).sort(),['nov','oct']);
+ assert.equal(ranged.approvedMinutes,120);
+ const html=renderTimeTrackerOvertime({requests:rangeRows,filters:{from:'2026-10-01',to:'2026-11-30'},now});
+ assert.match(html,/id="tt-ot-range-form"/);
+ assert.match(html,/id="tt-ot-range-from" name="from" type="date" value="2026-10-01"/);
+ assert.match(html,/id="tt-ot-range-to" name="to" type="date" value="2026-11-30"/);
+ assert.match(html,/data-action="tt-ot-range-clear"/);
+ assert.match(html,/Oct 1, 2026 – Nov 30, 2026/);
+ const filters=html.slice(html.indexOf('tt-ot-reference-filters'));
+ assert.ok(filters.indexOf('id="tt-ot-search"')<filters.indexOf('class="tt-ot-tabs"'),'search comes before the status tabs');
+ const plain=renderTimeTrackerOvertime({requests:rangeRows,now});
+ assert.doesNotMatch(plain,/tt-ot-range-clear/);
+ assert.match(plain,/id="tt-ot-range-from" name="from" type="date" value=""/);
+ assert.match(renderTimeTrackerOvertime({requests:[],filters:{from:'2026-10-01',to:'2026-10-02'},now}),/No overtime in this date range/);
 });
