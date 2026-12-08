@@ -88,7 +88,7 @@ BEGIN
   SELECT a.id,jsonb_build_object('id',a.id,'name',f."originalName",'category',a.kind,'fileVersion',a."fileVersion",
    'mimeType',f."mimeType",'sizeBytes',f."sizeBytes",'checksum',f.checksum,'scannedAt',f."scannedAt",'createdAt',a."createdAt")
   FROM project_leads.attachments a JOIN project_leads.stored_files f ON f.id=a."fileId"
-  WHERE kind='documents' AND a."ownerType"='library_client' AND a."ownerId"=k AND a."archivedAt" IS NULL
+  WHERE $3='documents' AND a."ownerType"='library_client' AND a."ownerId"=k AND a."archivedAt" IS NULL
    AND f."archivedAt" IS NULL AND f.status='READY' AND f."scannedAt" IS NOT NULL AND (after_id IS NULL OR a.id>after_id)
  ), page AS (SELECT * FROM related ORDER BY id LIMIT n+1),
  bounded AS (SELECT * FROM page ORDER BY id LIMIT n)
