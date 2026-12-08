@@ -68,7 +68,7 @@ const report=await e.loadParticipation({start:'2020-01-01',end:'2100-01-01'});as
 console.log('INTRACOM_REAL_GOTRUE_TWO_SESSION_RPC_PASS');
 // Exercise the actual operational renderer with real signed RPC responses, in
 // separate browser contexts. Tokens remain server-side in this test-only proxy.
-const actors={sales,eng};let interruptedRequest=null,replayedRequest=false;
+const actors={sales,eng};let interruptedRequest=null,recoveredRequest=false;
 // Use Vite's module pipeline so browser imports of React and ReactDOM resolve
 // exactly as they do in the application instead of serving raw ES modules.
 const viteServer=await createViteServer({server:{middlewareMode:true},appType:'custom',logLevel:'error'});
@@ -81,13 +81,13 @@ const originServer=createServer(async(req,res)=>{
      const html='<!doctype html><html lang="en" data-aps-monday-theme="light"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><main id="host"></main><script type="module">import {createIntracomHostSync} from "/frontend/intracom-host.js"; const auth={isSignedIn:true,userId:'+JSON.stringify(actor.id)+'};const api={async rpc(name,args){const response=await fetch("/fixture-rpc/'+label+'/"+name,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(args)});const data=await response.json();if(!response.ok){const error=new Error(data.message);error.code=data.code;error.status=response.status;throw error;}return data;}};const sync=createIntracomHostSync({native:true});await sync({container:document.querySelector("#host"),auth,api,userId:auth.userId,workspaceId:'+JSON.stringify(w)+'});</script></body></html>';
      res.writeHead(200,{'Content-Type':'text/html'});res.end(html);return;
    }
-   const match=url.pathname.match(/^\/fixture-rpc\/(sales|eng)\/(intracom_(?:directory|list|detail|submit|toolbox|participation)_v1)$/);
+   const match=url.pathname.match(/^\/fixture-rpc\/(sales|eng)\/(intracom_(?:directory|list|detail|submit|toolbox|participation|receipt)_v1)$/);
    if(match&&req.method==='POST'){
      let body='';for await(const chunk of req)body+=chunk;
      const args=JSON.parse(body),result=await call(restBase,'/rpc/'+match[2],{method:'POST',body:args,token:actors[match[1]].token});
+     if(match[1]==='sales'&&match[2]==='intracom_receipt_v1'&&args.p_request_id===interruptedRequest&&result.status===200&&result.data.found===true){recoveredRequest=true;}
      if(match[1]==='sales'&&match[2]==='intracom_submit_v1'&&args.p_action==='create'&&args.p_record?.title==='Native browser issue'&&result.status===200){
        if(!interruptedRequest){interruptedRequest=args.p_request_id;res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({code:'NETWORK_UNAVAILABLE',message:'Fixture response interrupted after commit'}));return;}
-       replayedRequest=args.p_request_id===interruptedRequest&&result.data.replayed===true;
      }
      res.writeHead(result.status,{'Content-Type':'application/json'});res.end(JSON.stringify(result.data));return;
    }
@@ -118,11 +118,11 @@ try{
  await p.getByRole('button',{name:'Publish thread'}).click();
  await p.getByRole('alert').getByText('Fixture response interrupted after commit').waitFor();
  assert.equal(await p.getByLabel('Title',{exact:true}).inputValue(),'Native browser issue');
- await p.getByRole('button',{name:'Publish thread'}).click();
+ await p.reload();
  await p.getByRole('heading',{name:'Native browser issue'}).waitFor();
- assert.ok(replayedRequest,'An ambiguous commit must reuse its exact request ID');
+ assert.ok(recoveredRequest,'A page reload must reconcile the committed receipt with the same request ID');
  assert.equal((await s.listThreads({query:'Native browser issue'})).items.length,1);
- console.log('INTRACOM_NATIVE_AMBIGUOUS_COMMIT_RECOVERY_PASS');
+ console.log('INTRACOM_NATIVE_DURABLE_RECEIPT_RECOVERY_PASS');
  assert.equal(await p.locator('.ic-formatted strong').textContent(),'Native');
  await q.goto(origin+'/?actor=eng');await q.locator('.ic-portal__sidebar-footer').getByText('Fixture Engineering',{exact:true}).waitFor();
  await q.getByRole('button',{name:/IC-.*Native browser issue/}).click();
