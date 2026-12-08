@@ -43,6 +43,11 @@ test("native portal is rendered by the shared React host and existing repository
     /import\("\.\/apps\/Intracom\/native-portal\.js"\)/,
   );
   assert.match(host, /INTRACOM_NATIVE_ENABLED = true/);
+  assert.match(
+    nativePortal,
+    /item\.id !== "new" \|\| postingDepartments\.length > 0/,
+  );
+  assert.match(nativePortal, /postingDepartments\.length > 0\s*\?\s*h\(/);
 });
 
 test("all existing native lifecycle commands have matching React entry points", () => {

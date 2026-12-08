@@ -2330,7 +2330,9 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
       ? { label: "Thread detail" }
       : PAGE_ITEMS.find((item) => item.id === page) || PAGE_ITEMS[0];
   const navItems = PAGE_ITEMS.filter(
-    (item) => item.id !== "reports" || directory?.canReport,
+    (item) =>
+      (item.id !== "reports" || directory?.canReport) &&
+      (item.id !== "new" || postingDepartments.length > 0),
   );
 
   return h(
@@ -2423,17 +2425,19 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
             h(Icon, { name: "rotate-ccw", size: 15 }),
             refreshingLabel(notice),
           ),
-          h(
-            Button,
-            {
-              variant: "primary",
-              size: "small",
-              onClick: () => navigate("new"),
-              disabled: busy,
-            },
-            h(Icon, { name: "plus", size: 15 }),
-            "New thread",
-          ),
+          postingDepartments.length > 0
+            ? h(
+                Button,
+                {
+                  variant: "primary",
+                  size: "small",
+                  onClick: () => navigate("new"),
+                  disabled: busy,
+                },
+                h(Icon, { name: "plus", size: 15 }),
+                "New thread",
+              )
+            : null,
         ),
       ),
       h(
