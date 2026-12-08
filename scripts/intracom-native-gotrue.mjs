@@ -38,15 +38,50 @@ function repository(actor){
  }}});
 }
 await ready(authBase,'/health');await ready(restBase,'/');
-const sales=await login('Sales','SALES','WASS'),eng=await login('Engineering','ENG','PSTI');
-assert.notEqual(sales.id,eng.id);assert.notEqual(sales.token,eng.token);
-sql("insert into public.workspaces values ('"+w+"'); insert into dda.department(workspace_id,id,name) values ('"+w+"','SALES','Sales and Marketing'),('"+w+"','ENG','Engineering'),('"+w+"','HR','HR and Administration'),('"+w+"','OJT_PENDING','OJT placement pending')");
-for(const a of [sales,eng]){
+const sales=await login('Sales','SALES','WASS'),eng=await login('Engineering','ENG','PSTI'),finance=await login('Finance','FINANCE','WAO');
+assert.notEqual(sales.id,eng.id);assert.notEqual(sales.id,finance.id);assert.notEqual(eng.id,finance.id);
+assert.notEqual(sales.token,eng.token);assert.notEqual(sales.token,finance.token);assert.notEqual(eng.token,finance.token);
+sql("insert into public.workspaces values ('"+w+"'); insert into dda.department(workspace_id,id,name) values ('"+w+"','SALES','Sales and Marketing'),('"+w+"','ENG','Engineering'),('"+w+"','FINANCE','Finance'),('"+w+"','IT','Information Technology'),('"+w+"','LOGISTICS','Logistics'),('"+w+"','OPERATIONS','Operations'),('"+w+"','PROCUREMENT','Procurement'),('"+w+"','HR','HR and Administration'),('"+w+"','OJT_PENDING','OJT placement pending')");
+for(const a of [sales,eng,finance]){
  sql("insert into public.profiles values ('"+a.id+"','Fixture "+a.label+"','active'); insert into public.workspace_members values ('"+w+"','"+a.id+"',true); insert into dda.person values ('"+w+"','"+a.id+"','Fixture "+a.label+"','"+a.department+"','"+a.company+"'); insert into intracom.department_grant values ('"+w+"','"+a.id+"','"+a.department+"',true,"+(a===eng)+")");
 }
 sql("insert into intracom.group_grant values ('"+w+"','"+eng.id+"',true,true)");
-const s=repository(sales),e=repository(eng);
-const directory=await s.loadDirectory();assert.equal(directory.actor.id,sales.id);assert.deepEqual(directory.departments.map(x=>x.id).sort(),['ENG','SALES']);assert.equal((await s.listThreads()).items.length,0);
+const departmentIds=['ENG','FINANCE','IT','LOGISTICS','OPERATIONS','PROCUREMENT','SALES'];
+const companyIds=['WASS','PSTI','WAO'];
+const directoryEmployeeRows=[];
+for(let index=1;index<=40;index+=1){
+ const id='00000000-0000-4000-8000-'+String(1000+index).padStart(12,'0');
+ const displayName='Fixture Directory Employee '+String(index).padStart(2,'0');
+ const departmentId=index===39?'HR':index===40?'OJT_PENDING':departmentIds[(index-1)%departmentIds.length];
+ const company=companyIds[(index-1)%companyIds.length];
+ directoryEmployeeRows.push({id,displayName,departmentId,company});
+}
+const profileValues=directoryEmployeeRows.map(x=>"('"+x.id+"','"+x.displayName+"','active')").join(',');
+const membershipValues=directoryEmployeeRows.map(x=>"('"+w+"','"+x.id+"',true)").join(',');
+const personValues=directoryEmployeeRows.map(x=>"('"+w+"','"+x.id+"','"+x.displayName+"','"+x.departmentId+"','"+x.company+"')").join(',');
+sql("insert into public.profiles(id,display_name,status) values "+profileValues+"; insert into public.workspace_members(workspace_id,user_id,active) values "+membershipValues+"; insert into dda.person(workspace_id,id,name,department_id,company) values "+personValues);
+const s=repository(sales),e=repository(eng),financeRepository=repository(finance);
+const directory=await s.loadDirectory();assert.equal(directory.actor.id,sales.id);
+const expectedDepartments=['ENG','FINANCE','IT','LOGISTICS','OPERATIONS','PROCUREMENT','SALES'];
+assert.deepEqual(directory.departments.map(x=>x.id).sort(),expectedDepartments);
+assert.equal(directory.people.length,43,'The disposable directory must contain 43 active employee identities.');
+assert.equal(new Set(directory.people.map(x=>x.id)).size,43,'Directory employee IDs must remain unique.');
+assert.equal(directory.people.filter(x=>x.departmentId!==null).length,41,'All non-HR/non-OJT fixture employees must project to one of the seven departments.');
+assert.equal(directory.people.filter(x=>x.departmentId===null).length,2,'HR and OJT-pending employee department fields must remain unavailable in this fixture.');
+assert.deepEqual([...new Set(directory.people.map(x=>x.company))].sort(),['PSTI','WAO','WASS']);
+const hrEmployee=directory.people.find(x=>x.name==='Fixture Directory Employee 39');
+const ojtEmployee=directory.people.find(x=>x.name==='Fixture Directory Employee 40');
+assert.ok(hrEmployee&&ojtEmployee,'The HR and OJT directory fixtures must exist.');
+assert.equal(hrEmployee.departmentId,null);assert.equal(hrEmployee.hrReadable,false);
+assert.equal(ojtEmployee.departmentId,null);assert.equal(ojtEmployee.hrReadable,false);
+assert.equal(directory.departments.find(x=>x.id==='SALES').canPost,true);
+assert.equal(directory.departments.find(x=>x.id==='ENG').canPost,false);
+assert.equal(directory.departments.find(x=>x.id==='FINANCE').canPost,false);
+const engineeringDirectory=await e.loadDirectory(),financeDirectory=await financeRepository.loadDirectory();
+assert.equal(engineeringDirectory.people.length,43);assert.equal(financeDirectory.people.length,43);
+assert.equal(engineeringDirectory.departments.find(x=>x.id==='ENG').canPost,true);
+assert.equal(financeDirectory.departments.find(x=>x.id==='FINANCE').canPost,true);
+assert.equal((await s.listThreads()).items.length,0);
 await assert.rejects(s.loadParticipation({start:'2026-01-01',end:'2027-01-01'}),err=>err.code==='42501');
 const command={requestId:randomUUID(),action:'create',record:{departmentId:'SALES',type:'Issue',title:'Two-session issue',body:'**Persistent** fixture'}};
 const created=await s.submit(command);assert.equal(created.version,1);assert.equal((await s.submit(command)).replayed,true);
@@ -215,6 +250,73 @@ try{
  console.log('INTRACOM_M6_BROWSER_LIFECYCLE_PASS');
  await q.getByRole('button',{name:'Daily Toolbox'}).click();await q.getByRole('button',{name:'Open · 2'}).waitFor();
  await q.getByRole('button',{name:'Management Reports'}).click();await q.getByRole('heading',{name:'Weekly activity'}).waitFor();await q.getByText(/2 distinct contributors/).waitFor();
+
+ // M7: create disposable department fixtures after the M6 toolbox/report checks.
+ const salesWorkspaceThread=await s.submit({requestId:randomUUID(),action:'create',record:{departmentId:'SALES',type:'Topic',title:'Sales workspace thread',body:'Sales department fixture'}});
+ const engineeringWorkspaceThread=await e.submit({requestId:randomUUID(),action:'create',record:{departmentId:'ENG',type:'Topic',title:'Engineering workspace thread',body:'Engineering department fixture',ownerId:eng.id}});
+ const financeWorkspaceThread=await financeRepository.submit({requestId:randomUUID(),action:'create',record:{departmentId:'FINANCE',type:'Topic',title:'Finance workspace thread',body:'Finance department fixture',ownerId:finance.id}});
+ await e.submit({requestId:randomUUID(),threadId:salesWorkspaceThread.threadId,expectedVersion:1,action:'pin',record:{}});
+ await e.submit({requestId:randomUUID(),threadId:financeWorkspaceThread.threadId,expectedVersion:1,action:'close',record:{outcome:'Resolved',summary:'Closed Finance workspace fixture'}});
+ const salesDepartmentRows=await s.listThreads({departmentId:'SALES'});
+ const engineeringDepartmentRows=await s.listThreads({departmentId:'ENG'});
+ const financeDepartmentRows=await s.listThreads({departmentId:'FINANCE'});
+ assert.equal(salesDepartmentRows.items.length,1);assert.equal(salesDepartmentRows.items[0].id,salesWorkspaceThread.threadId);assert.equal(salesDepartmentRows.items[0].pinned,true);
+ assert.equal(engineeringDepartmentRows.items.length,3);assert.ok(engineeringDepartmentRows.items.some(x=>x.id===engineeringWorkspaceThread.threadId));assert.ok(engineeringDepartmentRows.items.every(x=>x.departmentId==='ENG'));
+ assert.equal(financeDepartmentRows.items.length,1);assert.equal(financeDepartmentRows.items[0].id,financeWorkspaceThread.threadId);assert.equal(financeDepartmentRows.items[0].status,'Closed');
+ assert.equal((await s.listThreads({departmentId:'HR'})).items.length,0);assert.equal((await s.listThreads({departmentId:'OJT_PENDING'})).items.length,0);
+ console.log('INTRACOM_M7_DEPARTMENT_DIRECTORY_AND_FILTER_PASS');
+
+ await p.getByRole('button',{name:'Department Workspaces',exact:true}).click();
+ await p.getByRole('heading',{name:'Department Workspaces'}).waitFor();
+ assert.equal(await p.locator('.ic-department-tile').count(),7,'The signed directory must render seven available department workspaces.');
+ assert.equal(await p.locator('.ic-department-tile').filter({hasText:'HR and Administration'}).count(),0);
+ assert.equal(await p.locator('.ic-department-tile').filter({hasText:'OJT placement pending'}).count(),0);
+ assert.equal(await p.locator('.ic-portal__sidebar-footer').getByText('Native CRM data',{exact:true}).count(),1);
+ const salesTile=p.locator('.ic-department-tile').filter({hasText:'Sales and Marketing'});
+ await salesTile.click();
+ await p.getByRole('heading',{name:'Sales and Marketing'}).waitFor();
+ const salesPinnedCard=p.locator('.ic-ui-card').filter({hasText:'Pinned threads'});
+ await salesPinnedCard.getByText('Sales workspace thread',{exact:true}).waitFor();
+ assert.equal(await salesPinnedCard.locator('.ic-thread').count(),1);
+ assert.equal(await salesPinnedCard.getByText('Sales workspace thread',{exact:true}).count(),1);
+ assert.equal(await p.getByText('Engineering workspace thread',{exact:true}).count(),0);
+ assert.equal(await p.getByText('Finance workspace thread',{exact:true}).count(),0);
+ assert.equal(await p.getByRole('button',{name:'New thread in this department',exact:true}).count(),1);
+ await p.getByRole('button',{name:'New thread in this department',exact:true}).click();
+ await p.getByLabel('Owning workspace',{exact:true}).waitFor();
+ assert.equal(await p.getByLabel('Owning workspace',{exact:true}).inputValue(),'SALES','Department-specific creation must retain the selected workspace.');
+ await p.getByLabel('Title',{exact:true}).fill('Sales workspace posted from department');
+ await p.getByLabel('Description',{exact:true}).fill('Created from the selected department workspace');
+ await p.getByRole('button',{name:'Publish thread',exact:true}).click();
+ await p.getByRole('heading',{name:'Sales workspace posted from department'}).waitFor();
+ const persistedSalesPost=await e.listThreads({departmentId:'SALES',query:'Sales workspace posted from department'});
+ assert.equal(persistedSalesPost.items.length,1);
+ assert.equal(persistedSalesPost.items[0].departmentId,'SALES');
+ await p.getByRole('button',{name:'Department Workspaces',exact:true}).click();
+ await p.getByRole('heading',{name:'Department Workspaces'}).waitFor();
+ await p.locator('.ic-department-tile').filter({hasText:'Sales and Marketing'}).click();
+ await p.getByRole('heading',{name:'Sales and Marketing'}).waitFor();
+ const salesActiveCard=p.locator('.ic-ui-card').filter({hasText:'Active threads'});
+ await salesActiveCard.getByText('Sales workspace posted from department',{exact:true}).waitFor();
+ assert.equal(await salesActiveCard.getByText('Sales workspace posted from department',{exact:true}).count(),1);
+ await p.locator('.ic-department-tile').filter({hasText:'Engineering'}).click();
+ await p.getByRole('heading',{name:'Engineering'}).waitFor();
+ const engineeringActiveCard=p.locator('.ic-ui-card').filter({hasText:'Active threads'});
+ await engineeringActiveCard.getByText('Engineering workspace thread',{exact:true}).waitFor();
+ assert.equal(await engineeringActiveCard.getByText('Engineering workspace thread',{exact:true}).count(),1);
+ assert.equal(await p.getByText('Sales workspace thread',{exact:true}).count(),0);
+ assert.equal(await p.getByText('Finance workspace thread',{exact:true}).count(),0);
+ assert.equal(await p.getByRole('button',{name:'New thread in this department',exact:true}).count(),0,'A read-only department must not show its create action.');
+ await p.locator('.ic-department-tile').filter({hasText:'Finance'}).click();
+ await p.getByRole('heading',{name:'Finance'}).waitFor();
+ const financeClosedCard=p.locator('.ic-ui-card').filter({hasText:'Closed threads'});
+ await financeClosedCard.getByText('Finance workspace thread',{exact:true}).waitFor();
+ assert.equal(await financeClosedCard.getByText('Finance workspace thread',{exact:true}).count(),1);
+ assert.equal(await p.getByText('Sales workspace thread',{exact:true}).count(),0);
+ assert.equal(await p.getByText('Engineering workspace thread',{exact:true}).count(),0);
+ assert.equal(await p.getByRole('button',{name:'New thread in this department',exact:true}).count(),0);
+ console.log('INTRACOM_M7_DEPARTMENT_WORKSPACES_BROWSER_PASS');
+
  const colors=[];for(const theme of ['light','dark']){await q.evaluate(t=>document.documentElement.dataset.apsMondayTheme=t,theme);colors.push(await q.locator('.intracom h1').evaluate(el=>getComputedStyle(el).color));assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
  assert.notEqual(colors[0],colors[1]);
  const viewportMatrix=[
