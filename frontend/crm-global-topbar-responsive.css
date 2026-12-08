@@ -61,6 +61,18 @@
   }
 }
 
+@media (max-width: 1300px) {
+  /* The conditional OJT action is text-heavy; bound it before the other
+     fixed-width controls and application-role tabs compete for header space. */
+  html body #app .shell .topbar .top-actions > [data-action="ojt-app-switch"] {
+    max-width: 96px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 @media (max-width: 600px) {
   html body #app .shell .topbar > .breadcrumb > span {
     display: none;
