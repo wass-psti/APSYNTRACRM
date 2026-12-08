@@ -704,9 +704,70 @@ try {
       });
       await row.waitFor();
       assert.equal(await row.count(), 1);
-      await row
-        .getByRole("button", { name: "Preview attachment", exact: true })
-        .click();
+      const openAttachment = () =>
+        row
+          .getByRole("button", { name: "Preview attachment", exact: true })
+          .click();
+      if (item.name === "report.pdf") {
+        // Deterministically exercise visibility transitions even in headless CI.
+        // A separate real minimized Chromium window reproduced the original timeout.
+        const hide = () =>
+          page.evaluate(() => {
+            Object.defineProperty(document, "visibilityState", {
+              configurable: true,
+              value: "hidden",
+            });
+            document.dispatchEvent(new Event("visibilitychange"));
+          });
+        const show = () =>
+          page.evaluate(() => {
+            Reflect.deleteProperty(document, "visibilityState");
+            document.dispatchEvent(new Event("visibilitychange"));
+          });
+        const pending = async () => {
+          await viewer
+            .getByText("Rendering PDF page…", { exact: true })
+            .waitFor();
+          await page.waitForTimeout(250);
+          assert.equal(
+            await viewer.locator("canvas[data-rendered-page]").count(),
+            0,
+          );
+          assert.equal(
+            await viewer.locator("canvas").getAttribute("hidden"),
+            "",
+          );
+        };
+        try {
+          await hide();
+          await openAttachment();
+          await pending();
+          await viewer
+            .getByRole("button", { name: "Close preview", exact: true })
+            .click();
+          await viewer.waitFor({ state: "hidden" });
+          await show();
+          console.log(
+            "CP_CHATROOM_01F2_PDF_VISIBILITY_CANCEL_PASS",
+            width,
+            theme,
+          );
+          await hide();
+          await openAttachment();
+          await pending();
+          await show();
+          await viewer
+            .locator("canvas[data-rendered-page='1']")
+            .waitFor({ timeout: 35000 });
+          console.log(
+            "CP_CHATROOM_01F2_PDF_VISIBILITY_RESUME_PASS",
+            width,
+            theme,
+          );
+        } finally {
+          await show();
+        }
+      } else await openAttachment();
       if (item.pdf) {
         const rendered = (pageNumber) =>
           viewer.locator("canvas[data-rendered-page='" + pageNumber + "']");
