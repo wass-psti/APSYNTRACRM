@@ -14,6 +14,11 @@ import {
   type MediaDraft,
 } from "./media-contract.ts";
 import { downloadChatroomMedia } from "./media-service.ts";
+import { AttachmentPreview } from "./attachment-preview.ts";
+import {
+  attachmentPreviewFormat,
+  selectedImageKind,
+} from "./preview-contract.ts";
 
 type Capture = {
   recorder: MediaRecorder;
@@ -106,7 +111,10 @@ export function MediaComposer({
     event.target.value = "";
     if (!file) return;
     try {
-      const selected: MediaDraft = { file, kind };
+      const selected: MediaDraft = {
+        file,
+        kind: kind === "image" ? selectedImageKind(file) : kind,
+      };
       validateMediaDraft(selected);
       onDraft(selected);
       onError("");
@@ -245,7 +253,8 @@ export function MediaComposer({
       type: "file",
       hidden: true,
       "aria-label": "Choose image file",
-      accept: "image/jpeg,image/png,image/webp,image/gif,image/avif",
+      accept:
+        "image/jpeg,image/png,image/webp,image/gif,image/avif,image/svg+xml,image/bmp,image/heic,image/heif,image/tiff,.jpg,.jpeg,.png,.gif,.webp,.avif,.svg,.bmp,.heic,.heif,.tif,.tiff",
       onChange: (event: ChangeEvent<HTMLInputElement>) =>
         choose(event, "image"),
     }),
@@ -369,6 +378,12 @@ export function MediaContent({
   const urlRef = useRef("");
   const loadingRef = useRef(false);
   const [url, setUrl] = useState("");
+  const [blob, setBlob] = useState<Blob | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [inlineError, setInlineError] = useState(false);
+  const format = attachmentPreviewFormat(media);
+  const isImage = format.kind === "image";
+  const canPreview = media.kind !== "voice" && format.kind !== "unsupported";
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -395,8 +410,13 @@ export function MediaContent({
         senderId,
       );
       if (!activeRef.current) return;
-      const objectUrl = URL.createObjectURL(blob);
+      const objectUrl = URL.createObjectURL(
+        format.kind === "image"
+          ? new Blob([blob], { type: format.mime })
+          : blob,
+      );
       urlRef.current = objectUrl;
+      setBlob(blob);
       setUrl(objectUrl);
     } catch (error) {
       if (activeRef.current)
@@ -409,7 +429,7 @@ export function MediaContent({
 
   useEffect(() => {
     if (
-      media.kind !== "image" ||
+      !isImage ||
       !hostRef.current ||
       typeof IntersectionObserver === "undefined"
     )
@@ -422,7 +442,7 @@ export function MediaContent({
     });
     observer.observe(hostRef.current);
     return () => observer.disconnect();
-  }, [media.objectPath]);
+  }, [media.objectPath, isImage]);
 
   return h(
     "div",
@@ -435,8 +455,42 @@ export function MediaContent({
       Math.max(1, Math.round(media.sizeBytes / 1024)),
       " KB",
     ),
-    url && media.kind === "image"
-      ? h("img", { src: url, alt: media.name })
+    url && isImage && !inlineError
+      ? h("img", {
+          src: url,
+          alt: media.name,
+          onError: () => setInlineError(true),
+        })
+      : null,
+    inlineError
+      ? h(
+          "span",
+          { role: "status" },
+          "Image cannot be decoded by this browser. Download the original.",
+        )
+      : null,
+    canPreview
+      ? h(
+          "button",
+          {
+            type: "button",
+            disabled: loading,
+            onClick: () => {
+              setPreviewOpen(true);
+              void load();
+            },
+            "aria-label": isImage ? "Enlarge image" : "Preview attachment",
+          },
+          isImage ? "Enlarge image" : "Preview",
+        )
+      : null,
+    previewOpen && blob && url
+      ? h(AttachmentPreview, {
+          media,
+          blob,
+          downloadUrl: url,
+          onClose: () => setPreviewOpen(false),
+        })
       : null,
     url && media.kind === "voice"
       ? h("audio", {
