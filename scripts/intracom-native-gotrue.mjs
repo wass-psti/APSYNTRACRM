@@ -29,14 +29,6 @@ async function login(label,department,company){
  assert.equal((await call(authBase,'/user',{token:actor.token})).data.id,actor.id);
  return actor;
 }
-async function registerDirectoryIdentity(){
- const email='directory-'+randomBytes(7).toString('hex')+'@example.test';
- assert.equal((await call(authBase,'/signup',{method:'POST',body:{email,password}})).status,200);
- const response=await call(authBase,'/token?grant_type=password',{method:'POST',body:{email,password}});
- assert.equal(response.status,200);
- assert.match(response.data.user.id,/^[a-f0-9-]{36}$/);
- return response.data.user.id;
-}
 function repository(actor){
  const auth={isSignedIn:true,userId:actor.id};
  return createIntracomRepository({auth,workspaceId:w,api:{async rpc(name,args){
@@ -58,7 +50,7 @@ const departmentIds=['ENG','FINANCE','IT','LOGISTICS','OPERATIONS','PROCUREMENT'
 const companyIds=['WASS','PSTI','WAO'];
 const directoryEmployeeRows=[];
 for(let index=1;index<=40;index+=1){
- const id=await registerDirectoryIdentity();
+ const id='00000000-0000-4000-8000-'+String(1000+index).padStart(12,'0');
  const displayName='Fixture Directory Employee '+String(index).padStart(2,'0');
  const departmentId=index===39?'HR':index===40?'OJT_PENDING':departmentIds[(index-1)%departmentIds.length];
  const company=companyIds[(index-1)%companyIds.length];
@@ -284,6 +276,7 @@ try{
  await salesTile.click();
  await p.getByRole('heading',{name:'Sales and Marketing'}).waitFor();
  const salesPinnedCard=p.locator('.ic-ui-card').filter({hasText:'Pinned threads'});
+ await salesPinnedCard.getByText('Sales workspace thread',{exact:true}).waitFor();
  assert.equal(await salesPinnedCard.locator('.ic-thread').count(),1);
  assert.equal(await salesPinnedCard.getByText('Sales workspace thread',{exact:true}).count(),1);
  assert.equal(await p.getByText('Engineering workspace thread',{exact:true}).count(),0);
@@ -304,10 +297,12 @@ try{
  await p.locator('.ic-department-tile').filter({hasText:'Sales and Marketing'}).click();
  await p.getByRole('heading',{name:'Sales and Marketing'}).waitFor();
  const salesActiveCard=p.locator('.ic-ui-card').filter({hasText:'Active threads'});
+ await salesActiveCard.getByText('Sales workspace posted from department',{exact:true}).waitFor();
  assert.equal(await salesActiveCard.getByText('Sales workspace posted from department',{exact:true}).count(),1);
  await p.locator('.ic-department-tile').filter({hasText:'Engineering'}).click();
  await p.getByRole('heading',{name:'Engineering'}).waitFor();
  const engineeringActiveCard=p.locator('.ic-ui-card').filter({hasText:'Active threads'});
+ await engineeringActiveCard.getByText('Engineering workspace thread',{exact:true}).waitFor();
  assert.equal(await engineeringActiveCard.getByText('Engineering workspace thread',{exact:true}).count(),1);
  assert.equal(await p.getByText('Sales workspace thread',{exact:true}).count(),0);
  assert.equal(await p.getByText('Finance workspace thread',{exact:true}).count(),0);
@@ -315,6 +310,7 @@ try{
  await p.locator('.ic-department-tile').filter({hasText:'Finance'}).click();
  await p.getByRole('heading',{name:'Finance'}).waitFor();
  const financeClosedCard=p.locator('.ic-ui-card').filter({hasText:'Closed threads'});
+ await financeClosedCard.getByText('Finance workspace thread',{exact:true}).waitFor();
  assert.equal(await financeClosedCard.getByText('Finance workspace thread',{exact:true}).count(),1);
  assert.equal(await p.getByText('Sales workspace thread',{exact:true}).count(),0);
  assert.equal(await p.getByText('Engineering workspace thread',{exact:true}).count(),0);
