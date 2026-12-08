@@ -5,15 +5,10 @@ import {
   isPortableImageMime,
 } from "../apps/Chatroom/ui/portable-image-preview.ts";
 
-test("TIFF conversion is opt-in; existing HEIF and native formats stay unchanged", () => {
-  assert.equal(isPortableImageMime("image/tiff"), true);
-  for (const mime of [
-    "image/heic",
-    "image/heif",
-    "image/png",
-    "image/jpeg",
-    "application/pdf",
-  ])
+test("portable conversion handles TIFF and HEIF without changing native formats", () => {
+  for (const mime of ["image/tiff", "image/heic", "image/heif"])
+    assert.equal(isPortableImageMime(mime), true);
+  for (const mime of ["image/png", "image/jpeg", "application/pdf"])
     assert.equal(isPortableImageMime(mime), false);
 });
 test("invalid and cancelled portable image previews reject before creating a worker", async () => {
@@ -23,10 +18,14 @@ test("invalid and cancelled portable image previews reject before creating a wor
     /file limit/,
   );
   await assert.rejects(
-    createPortableImagePreview(new Blob([1]), "image/heic", controller.signal),
+    createPortableImagePreview(new Blob([1]), "image/jpeg", controller.signal),
     /file limit/,
   );
   controller.abort();
+  await assert.rejects(
+    createPortableImagePreview(new Blob([1]), "image/heic", controller.signal),
+    /Preview closed/,
+  );
   await assert.rejects(
     createPortableImagePreview(new Blob([1]), "image/tiff", controller.signal),
     /Preview closed/,
