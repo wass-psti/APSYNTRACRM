@@ -37,7 +37,7 @@
       "nativeContracts": [
         "project_leads_clients_v1"
       ],
-      "nativeGap": "Bounded keyset list/search; compare all original filters and response semantics."
+      "nativeGap": "Original seven-column presentation, embedded address, source search placeholder and bounded paging qualified in corrected Chromium fixture. Hosted baseline registry readback verified. Exact post-merge release smoke pending; original response semantics and broader parity remain partial."
     },
     {
       "id": "ClientsController_create",
@@ -52,7 +52,7 @@
       "nativeContracts": [
         "project_leads_write_client_v1"
       ],
-      "nativeGap": "Create contract and genuine Admin hosted persistence/audit verified on the labelled UAT client; other role sessions and complete client parity remain outstanding."
+      "nativeGap": "Genuine hosted Admin create of labelled fixtures and attributable audits verified. Original PHP/en-PH create defaults and edit preservation qualified in candidate Chromium; exact release smoke pending. Other role sessions disposable-qualified only."
     },
     {
       "id": "ClientsController_checkDuplicates",
@@ -67,7 +67,7 @@
       "nativeContracts": [
         "project_leads_client_duplicates_v1"
       ],
-      "nativeGap": "Native duplicate check; genuine hosted acceptance outstanding."
+      "nativeGap": "Genuine hosted duplicate review opened the existing client without extra creation. Industry/similarity presentation, stale comparison reset and exact source defaults qualified in Chromium; exact release smoke pending."
     },
     {
       "id": "ClientsController_getById",
@@ -85,7 +85,7 @@
         "project_leads_client_detail_v1",
         "project_leads_client_records_v1"
       ],
-      "nativeGap": "Detail and related records via bounded RPCs; original detail presentation and contract parity outstanding."
+      "nativeGap": "Genuine baseline six-section retrieval and linked lead verified; candidate heading, KPIs, currency amounts and linked lead drawer qualified in Chromium. Missing authoritative all-record tab counts, linked-lead assignee projection, original remaining presentation details and document-library dependency; nonempty commercial records qualified in disposable PostgreSQL and Chromium, not produced in live CRM."
     },
     {
       "id": "ClientsController_update",
@@ -100,7 +100,7 @@
       "nativeContracts": [
         "project_leads_write_client_v1"
       ],
-      "nativeGap": "Edit with version; genuine hosted acceptance outstanding."
+      "nativeGap": "Genuine hosted edit of industry, PHP currency and en-PH language persisted at version 2 with attributable audit; preserved existing edit values qualified in candidate Chromium."
     },
     {
       "id": "ClientsController_archive",
@@ -115,7 +115,7 @@
       "nativeContracts": [
         "project_leads_write_client_v1"
       ],
-      "nativeGap": "Archive with version; no hard delete."
+      "nativeGap": "Genuine hosted controlled destination archive persisted at version 3 with attributable audit after transferred child archival; active-lead denial qualified in disposable signed SQL. No hard deletion."
     },
     {
       "id": "ClientsController_createContact",
@@ -130,7 +130,7 @@
       "nativeContracts": [
         "project_leads_write_client_child_v1"
       ],
-      "nativeGap": "Contact create."
+      "nativeGap": "Genuine hosted contact creation under the controlled client verified, including attributable audit; original en-PH default qualified in Chromium."
     },
     {
       "id": "ClientsController_updateContact",
@@ -145,7 +145,7 @@
       "nativeContracts": [
         "project_leads_write_client_child_v1"
       ],
-      "nativeGap": "Contact edit."
+      "nativeGap": "Genuine hosted role edit persisted at version 2 with attributable audit; signed revision integrity qualified in disposable SQL."
     },
     {
       "id": "ClientsController_archiveContact",
@@ -160,7 +160,7 @@
       "nativeContracts": [
         "project_leads_write_client_child_v1"
       ],
-      "nativeGap": "Contact archive."
+      "nativeGap": "Genuine hosted native confirmation and soft archive persisted at version 3 with attributable audit; no hard deletion."
     },
     {
       "id": "ClientsController_createSite",
@@ -175,7 +175,7 @@
       "nativeContracts": [
         "project_leads_write_client_child_v1"
       ],
-      "nativeGap": "Site create."
+      "nativeGap": "Genuine hosted synthetic site creation and attributable audit verified; original required address qualified in Chromium."
     },
     {
       "id": "ClientsController_updateSite",
@@ -190,7 +190,7 @@
       "nativeContracts": [
         "project_leads_write_client_child_v1"
       ],
-      "nativeGap": "Site edit."
+      "nativeGap": "Genuine hosted address edit persisted at version 2 with attributable audit; signed revision integrity qualified in disposable SQL."
     },
     {
       "id": "ClientsController_archiveSite",
@@ -205,7 +205,7 @@
       "nativeContracts": [
         "project_leads_write_client_child_v1"
       ],
-      "nativeGap": "Site archive."
+      "nativeGap": "Genuine hosted native confirmation and soft archive persisted at version 3 with attributable audit; no hard deletion."
     },
     {
       "id": "ClientsController_merge",
@@ -220,7 +220,7 @@
       "nativeContracts": [
         "project_leads_merge_clients_v1"
       ],
-      "nativeGap": "Atomic merge with versions."
+      "nativeGap": "Genuine hosted controlled merge moved one contact and one site with their identities preserved and revisions advanced, source archived at version 2, target version 2, both audits attributable. Target and moved children subsequently archived; original client/lead untouched. Stale merge and noncommercial denial qualified in disposable signed SQL."
     },
     {
       "id": "LeadsController_list",
@@ -2211,5 +2211,29 @@
     "liveAssetMatches": 26,
     "originalOperationsVerified": 156,
     "fullApplicationParity": false
+  },
+  "latestQualifiedClients": {
+    "checkpoint": "CP-PL-PDE-01H-UAT.2C.2",
+    "candidateRevision": "e7729960a242ab65a199c59f5c8189beca986694",
+    "mergeRevision": "92f34e08187f9aa17ffce4eb04b05582460b7a5f",
+    "pr": 1246,
+    "nativeQualification": 48081689502,
+    "integratedQualification": 48081703286,
+    "postMergeNative": 48082949138,
+    "postMergeProduction": 48082949210,
+    "independentReplayArtifact": 16178126341,
+    "unchangedReplayBlocks": 5114,
+    "hostedTransactionRelease": "previous deployed lifecycle release; post-merge production delivery pending",
+    "hostedRole": "admin",
+    "clientOperationsReconciled": 13,
+    "contactLifecycleAuditEvents": 3,
+    "siteLifecycleAuditEvents": 3,
+    "mergeFixtureSourceArchived": true,
+    "mergeFixtureTargetArchived": true,
+    "transferredContacts": 1,
+    "transferredSites": 1,
+    "originalClientVersion": 2,
+    "originalLeadVersion": 5,
+    "fullOriginalClientParity": false
   }
 }
