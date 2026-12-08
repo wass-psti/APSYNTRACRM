@@ -45,7 +45,7 @@ The Order Intake pull-request workflow builds the React bundle and runs host, pr
 ### M11 — merge and production delivery
 
 - PR #1190 merged into public main; merge commit: e9952d458b3b2f7434cfaa3531d0167cb2b329b3.
-- Current verified main revision: ce0a7df199f06fc80e77bc98c73dcb8c23b58bc6, a descendant of the merge commit.
+- Application release revision deployed: ce0a7df199f06fc80e77bc98c73dcb8c23b58bc6, a descendant of the merge commit.
 - Main production workflow run 47895413235 passed: all seven PostgreSQL jobs and the frontend release job succeeded.
 - The existing apsyntracrm Cloudflare Worker deployment succeeded. Hosted production asset reconciliation passed against the exact checked-out main commit.
 - The release package contained 740 exact public asset fingerprints. The generated Order Intake React host was built at 348,661 bytes and included in the package; the production hosted-asset comparison passed.
