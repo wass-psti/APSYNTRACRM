@@ -55,18 +55,20 @@ try {
 
   // CP-CRM-FE-RESP-01A: exercise the real bundled shell styles independently
   // of authentication, using the same topbar structure rendered by app.js.
-  const topbarFixture = (theme, includeRoleTabs) => {
+  const topbarFixture = (theme, includeRoleTabs, includeOjtSwitch) => {
     const roleTabs = includeRoleTabs
       ? '<div class="application-role-tabs" aria-label="Application sections">' +
         '<button type="button" class="application-role-tab" aria-selected="true">Application</button>' +
         '<button type="button" class="application-role-tab" aria-selected="false">Role Configuration</button>' +
         '</div>'
       : '';
+    const ojtSwitch = includeOjtSwitch
+      ? '<button type="button" class="secondary" data-action="ojt-app-switch" aria-label="Switch intern">Intern · Switch intern</button>'
+      : '';
     return '<!doctype html>' +
       '<html lang="en" data-aps-monday-theme="' + theme + '">' +
       '<head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1">' +
-      '<link rel="icon" href="' + base + '/APSYNTRACRM/frontend/apsyntra-logo.webp" type="image/webp">' +
       '<link rel="stylesheet" href="' + base + '/APSYNTRACRM/frontend/apsyntra-styles.bundle.css">' +
       '</head><body><div id="app"><div class="shell">' +
       '<aside class="aps-sidebar"><div class="sidebar-brand-wrap">' +
@@ -82,6 +84,7 @@ try {
       '<span class="top-pill"><span class="online-dot"></span> Secure session</span>' +
       '<button type="button" class="aps-sync" data-sync-state="synchronized" aria-label="Workspace synchronization status" title="Workspace synchronization status">' +
       '<span class="aps-sync-orbit" aria-hidden="true"></span><span class="aps-sync-caption">Synchronized</span></button>' +
+      ojtSwitch +
       '<div class="aps-monday-top-tools">' +
       '<button type="button" class="aps-monday-top-icon" aria-label="Board activity history">A</button>' +
       '<button type="button" class="aps-monday-top-icon" aria-label="Notifications">N</button>' +
@@ -93,13 +96,14 @@ try {
   const shellPage = await browser.newPage({
     viewport: { width: 1440, height: 900 },
   });
+  // The Worker is mounted under /APSYNTRACRM/ and has no root favicon route.
+  // Intercept Chromium's automatic favicon probe so it cannot pollute the
+  // top-bar fixture's browser-error assertions.
+  await shellPage.route('**/favicon.ico', route => route.fulfill({ status: 204, body: '' }));
   const shellErrors = [];
   shellPage.on('pageerror', error => shellErrors.push(error.message));
   shellPage.on('console', message => {
-    if (message.type() === 'error') {
-      const location = message.location();
-      shellErrors.push(message.text() + (location.url ? ' (' + location.url + ')' : ''));
-    }
+    if (message.type() === 'error') shellErrors.push(message.text());
   });
   shellPage.on('requestfailed', request => {
     if (request.url().includes('apsyntra-styles.bundle.css')) {
@@ -113,106 +117,140 @@ try {
   const topbarWidths = [320, 375, 390, 768, 837, 1024, 1280, 1440];
   for (const theme of topbarThemes) {
     for (const includeRoleTabs of [false, true]) {
-      await shellPage.setContent(topbarFixture(theme, includeRoleTabs), {
-        waitUntil: 'networkidle',
-      });
-      await shellPage.waitForFunction(() =>
-        getComputedStyle(document.querySelector('.topbar')).display !== 'none'
-      );
+      for (const includeOjtSwitch of [false, true]) {
+        await shellPage.setContent(topbarFixture(theme, includeRoleTabs, includeOjtSwitch), {
+          waitUntil: 'networkidle',
+        });
+        await shellPage.waitForFunction(() =>
+          getComputedStyle(document.querySelector('.topbar')).display !== 'none'
+        );
 
-      const widths = includeRoleTabs
-        ? [837, 1024, 1280, 1440]
-        : topbarWidths;
-      for (const width of widths) {
-        await shellPage.setViewportSize({ width, height: 900 });
-        const layout = await shellPage.evaluate(() => {
-          const topbar = document.querySelector('.topbar');
-          const actions = topbar?.querySelector('.top-actions');
-          const breadcrumb = topbar?.querySelector('.breadcrumb');
-          const sessionPill = actions?.querySelector('.top-pill');
-          const topbarRect = topbar?.getBoundingClientRect();
-          const actionsRect = actions?.getBoundingClientRect();
-          const breadcrumbRect = breadcrumb?.getBoundingClientRect();
-          const controls = Array.from(
-            actions?.querySelectorAll('.aps-sync, .aps-monday-top-icon, .top-avatar') ?? []
-          ).map(element => {
-            const rect = element.getBoundingClientRect();
+        const widths = includeRoleTabs
+          ? [837, 1024, 1280, 1440]
+          : topbarWidths;
+        for (const width of widths) {
+          await shellPage.setViewportSize({ width, height: 900 });
+          const layout = await shellPage.evaluate(() => {
+            const topbar = document.querySelector('.topbar');
+            const actions = topbar?.querySelector('.top-actions');
+            const breadcrumb = topbar?.querySelector('.breadcrumb');
+            const sessionPill = actions?.querySelector('.top-pill');
+            const syncButton = actions?.querySelector('.aps-sync');
+            const syncCaption = syncButton?.querySelector('.aps-sync-caption');
+            const syncCaptionRect = syncCaption?.getBoundingClientRect();
+            const ojtSwitch = actions?.querySelector('[data-action="ojt-app-switch"]');
+            const ojtSwitchRect = ojtSwitch?.getBoundingClientRect();
+            const topbarRect = topbar?.getBoundingClientRect();
+            const actionsRect = actions?.getBoundingClientRect();
+            const breadcrumbRect = breadcrumb?.getBoundingClientRect();
+            const controls = Array.from(
+              actions?.querySelectorAll('.aps-sync, .aps-monday-top-icon, .top-avatar, [data-action="ojt-app-switch"]') ?? []
+            ).map(element => {
+              const rect = element.getBoundingClientRect();
+              return {
+                label: element.getAttribute('aria-label') || element.title || element.className,
+                visible: getComputedStyle(element).display !== 'none' && rect.width > 0 && rect.height > 0,
+                insideTopbar: !!topbarRect &&
+                  rect.left >= topbarRect.left - 1 &&
+                  rect.right <= topbarRect.right + 1 &&
+                  rect.top >= topbarRect.top - 1 &&
+                  rect.bottom <= topbarRect.bottom + 1,
+              };
+            });
+            const roleTabs = breadcrumb?.querySelector('.application-role-tabs');
+            let roleTabAccess = null;
+            if (roleTabs) {
+              roleTabs.scrollLeft = roleTabs.scrollWidth;
+              const lastTab = roleTabs.querySelector('.application-role-tab:last-child');
+              const tabsRect = roleTabs.getBoundingClientRect();
+              const lastRect = lastTab?.getBoundingClientRect();
+              roleTabAccess = {
+                width: roleTabs.clientWidth,
+                insideBreadcrumb: !!breadcrumbRect &&
+                  tabsRect.left >= breadcrumbRect.left - 1 &&
+                  tabsRect.right <= breadcrumbRect.right + 1,
+                lastTabReachable: !!lastRect &&
+                  lastRect.left >= tabsRect.left - 1 &&
+                  lastRect.right <= tabsRect.right + 1,
+              };
+            }
             return {
-              label: element.getAttribute('aria-label') || element.title || element.className,
-              visible: getComputedStyle(element).display !== 'none' && rect.width > 0 && rect.height > 0,
-              insideTopbar: !!topbarRect &&
-                rect.left >= topbarRect.left - 1 &&
-                rect.right <= topbarRect.right + 1 &&
-                rect.top >= topbarRect.top - 1 &&
-                rect.bottom <= topbarRect.bottom + 1,
+              viewportWidth: innerWidth,
+              documentWidth: document.documentElement.scrollWidth,
+              bodyWidth: document.body.scrollWidth,
+              topbarWidth: topbar?.clientWidth ?? 0,
+              topbarScrollWidth: topbar?.scrollWidth ?? 0,
+              sessionPillDisplay: sessionPill ? getComputedStyle(sessionPill).display : 'missing',
+              syncCaptionWidth: syncCaptionRect?.width ?? 0,
+              syncCaptionHeight: syncCaptionRect?.height ?? 0,
+              syncAccessibleLabel: Boolean(syncButton?.getAttribute('aria-label') || syncButton?.title),
+              ojtSwitchWidth: ojtSwitchRect?.width ?? 0,
+              ojtSwitchAccessibleLabel: Boolean(ojtSwitch?.getAttribute('aria-label')),
+              ojtSwitchIconContent: ojtSwitch ? getComputedStyle(ojtSwitch, '::before').content : 'missing',
+              breadcrumbWidth: breadcrumb?.clientWidth ?? 0,
+              breadcrumbRight: breadcrumbRect?.right ?? 0,
+              actionsLeft: actionsRect?.left ?? 0,
+              actionsRight: actionsRect?.right ?? 0,
+              topbarRight: topbarRect?.right ?? 0,
+              breadcrumbPrefixVisible: Array.from(breadcrumb?.querySelectorAll(':scope > span') ?? [])
+                .some(element => getComputedStyle(element).display !== 'none'),
+              currentRouteVisible: !!breadcrumb?.querySelector(':scope > strong') &&
+                getComputedStyle(breadcrumb.querySelector(':scope > strong')).display !== 'none',
+              controls,
+              roleTabAccess,
             };
           });
-          const roleTabs = breadcrumb?.querySelector('.application-role-tabs');
-          let roleTabAccess = null;
-          if (roleTabs) {
-            roleTabs.scrollLeft = roleTabs.scrollWidth;
-            const lastTab = roleTabs.querySelector('.application-role-tab:last-child');
-            const tabsRect = roleTabs.getBoundingClientRect();
-            const lastRect = lastTab?.getBoundingClientRect();
-            roleTabAccess = {
-              width: roleTabs.clientWidth,
-              insideBreadcrumb: !!breadcrumbRect &&
-                tabsRect.left >= breadcrumbRect.left - 1 &&
-                tabsRect.right <= breadcrumbRect.right + 1,
-              lastTabReachable: !!lastRect &&
-                lastRect.left >= tabsRect.left - 1 &&
-                lastRect.right <= tabsRect.right + 1,
-            };
-          }
-          return {
-            viewportWidth: innerWidth,
-            documentWidth: document.documentElement.scrollWidth,
-            bodyWidth: document.body.scrollWidth,
-            topbarWidth: topbar?.clientWidth ?? 0,
-            topbarScrollWidth: topbar?.scrollWidth ?? 0,
-            sessionPillDisplay: sessionPill ? getComputedStyle(sessionPill).display : 'missing',
-            breadcrumbWidth: breadcrumb?.clientWidth ?? 0,
-            breadcrumbRight: breadcrumbRect?.right ?? 0,
-            actionsLeft: actionsRect?.left ?? 0,
-            actionsRight: actionsRect?.right ?? 0,
-            topbarRight: topbarRect?.right ?? 0,
-            breadcrumbPrefixVisible: Array.from(breadcrumb?.querySelectorAll(':scope > span') ?? [])
-              .some(element => getComputedStyle(element).display !== 'none'),
-            currentRouteVisible: !!breadcrumb?.querySelector(':scope > strong') &&
-              getComputedStyle(breadcrumb.querySelector(':scope > strong')).display !== 'none',
-            controls,
-            roleTabAccess,
-          };
-        });
 
-        assert.ok(layout.documentWidth <= width + 1,
-          theme + ' ' + width + 'px global shell document overflow: ' + JSON.stringify(layout));
-        assert.ok(layout.bodyWidth <= width + 1,
-          theme + ' ' + width + 'px global shell body overflow: ' + JSON.stringify(layout));
-        assert.ok(layout.topbarScrollWidth <= layout.topbarWidth + 1,
-          theme + ' ' + width + 'px topbar content overflow: ' + JSON.stringify(layout));
-        assert.ok(layout.breadcrumbWidth > 0 && layout.currentRouteVisible,
-          theme + ' ' + width + 'px current route breadcrumb must remain visible');
-        assert.ok(layout.breadcrumbRight <= layout.actionsLeft + 1,
-          theme + ' ' + width + 'px breadcrumb and top actions must not overlap: ' + JSON.stringify(layout));
-        assert.ok(layout.actionsRight <= layout.topbarRight + 1,
-          theme + ' ' + width + 'px top actions must remain inside the topbar: ' + JSON.stringify(layout));
-        assert.equal(layout.sessionPillDisplay === 'none', width <= 1000,
-          theme + ' ' + width + 'px informational session pill must follow the compact breakpoint');
-        assert.ok(layout.controls.length === 4 && layout.controls.every(control => control.visible && control.insideTopbar),
-          theme + ' ' + width + 'px interactive topbar controls must remain visible and contained: ' + JSON.stringify(layout));
-        if (width <= 600) {
-          assert.equal(layout.breadcrumbPrefixVisible, false,
-            theme + ' ' + width + 'px workspace prefix should yield to the current route label');
+          assert.ok(layout.documentWidth <= width + 1,
+            theme + ' ' + width + 'px global shell document overflow: ' + JSON.stringify(layout));
+          assert.ok(layout.bodyWidth <= width + 1,
+            theme + ' ' + width + 'px global shell body overflow: ' + JSON.stringify(layout));
+          assert.ok(layout.topbarScrollWidth <= layout.topbarWidth + 1,
+            theme + ' ' + width + 'px topbar content overflow: ' + JSON.stringify(layout));
+          assert.ok(layout.breadcrumbWidth > 0 && layout.currentRouteVisible,
+            theme + ' ' + width + 'px current route breadcrumb must remain visible');
+          assert.ok(layout.breadcrumbRight <= layout.actionsLeft + 1,
+            theme + ' ' + width + 'px breadcrumb and top actions must not overlap: ' + JSON.stringify(layout));
+          assert.ok(layout.actionsRight <= layout.topbarRight + 1,
+            theme + ' ' + width + 'px top actions must remain inside the topbar: ' + JSON.stringify(layout));
+          assert.equal(layout.sessionPillDisplay === 'none', width <= 1100,
+            theme + ' ' + width + 'px informational session pill must follow the compact breakpoint');
+          if (width <= 1100) {
+            assert.ok(layout.syncCaptionWidth <= 1 && layout.syncCaptionHeight <= 1 && layout.syncAccessibleLabel,
+              theme + ' ' + width + 'px compact synchronization control must retain its accessible label: ' + JSON.stringify(layout));
+          } else {
+            assert.ok(layout.syncCaptionWidth > 1,
+              theme + ' ' + width + 'px full synchronization status must remain visible at desktop widths');
+          }
+          assert.ok(layout.controls.length === (includeOjtSwitch ? 5 : 4) &&
+            layout.controls.every(control => control.visible && control.insideTopbar),
+            theme + ' ' + width + 'px interactive topbar controls must remain visible and contained: ' + JSON.stringify(layout));
+          if (includeOjtSwitch) {
+            assert.ok(layout.ojtSwitchAccessibleLabel && layout.ojtSwitchWidth > 0,
+              theme + ' ' + width + 'px OJT switch must retain its accessible label: ' + JSON.stringify(layout));
+            if (width <= 1300) {
+              assert.ok(layout.ojtSwitchWidth <= 96,
+                theme + ' ' + width + 'px OJT switch must yield width to other topbar controls: ' + JSON.stringify(layout));
+            }
+          }
+          if (includeOjtSwitch && width <= 600) {
+            assert.ok(layout.ojtSwitchWidth <= 30 && layout.ojtSwitchIconContent !== 'none',
+              theme + ' ' + width + 'px OJT switch must remain a compact labeled control: ' + JSON.stringify(layout));
+          }
+          if (width <= 600) {
+            assert.equal(layout.breadcrumbPrefixVisible, false,
+              theme + ' ' + width + 'px workspace prefix should yield to the current route label');
+          }
+          if (layout.roleTabAccess) {
+            assert.ok(layout.roleTabAccess.width > 0 &&
+              layout.roleTabAccess.insideBreadcrumb &&
+              layout.roleTabAccess.lastTabReachable,
+              theme + ' ' + width + 'px application role tabs must remain reachable: ' + JSON.stringify(layout));
+          }
+          console.log('PASS global topbar ' + theme + ' ' + width + 'px' +
+            (includeRoleTabs ? ' with application role tabs' : '') +
+            (includeOjtSwitch ? ' with OJT switch' : ''));
         }
-        if (layout.roleTabAccess) {
-          assert.ok(layout.roleTabAccess.width > 0 &&
-            layout.roleTabAccess.insideBreadcrumb &&
-            layout.roleTabAccess.lastTabReachable,
-            theme + ' ' + width + 'px application role tabs must remain reachable: ' + JSON.stringify(layout));
-        }
-        console.log('PASS global topbar ' + theme + ' ' + width + 'px' +
-          (includeRoleTabs ? ' with application role tabs' : ''));
       }
     }
   }
