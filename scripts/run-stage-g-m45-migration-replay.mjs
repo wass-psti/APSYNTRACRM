@@ -885,6 +885,10 @@ try {
     }
     const functions=readPsql(container,"select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'project_leads_%_v1'",'Verify fifteen new signed RPCs');
     if(functions!=='15') fail('Expected fifteen Project Leads RPCs.');
+    // Certified launch configuration: run twice to prove idempotence, then assert exact source values.
+    for (const file of ['supabase/migration-candidates/project-leads-launch-configuration.sql','supabase/migration-candidates/project-leads-launch-configuration.sql','supabase/tests/project-leads/launch-configuration-acceptance.sql']) {
+      run('docker',['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],'Qualify '+file+' in disposable replay',{stdio:'pipe',input:readFileSync(join(root,file))});
+    }
     // Compare the existing database after removing only the fifteen candidate-created
     // public wrappers in this disposable stack. The private schema is excluded.
     const remove="DROP FUNCTION "+"public.project_leads_context_v1(uuid), public.project_leads_registry_v1(uuid,integer,timestamptz,uuid,text,text), public.project_leads_clients_v1(uuid,integer,uuid,text,text), public.project_leads_configuration_v1(uuid), public.project_leads_access_snapshot_v1(uuid), public.project_leads_set_access_v1(uuid,uuid,boolean,integer), public.project_leads_role_snapshot_v1(uuid), public.project_leads_set_role_v1(uuid,uuid,text,integer), public.project_leads_registry_filtered_v1(uuid,integer,timestamptz,uuid,text,text,jsonb), public.project_leads_client_detail_v1(uuid,uuid), public.project_leads_client_records_v1(uuid,uuid,text,integer,uuid), public.project_leads_client_duplicates_v1(uuid,text,uuid), public.project_leads_write_client_v1(uuid,text,uuid,integer,jsonb), public.project_leads_write_client_child_v1(uuid,uuid,text,text,uuid,integer,jsonb), public.project_leads_merge_clients_v1(uuid,uuid,uuid,integer,integer)"+";";
