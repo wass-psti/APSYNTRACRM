@@ -2968,6 +2968,13 @@
       "file": "20261208040000_cp_tt_ot_max_20_hours.sql",
       "bytes": 5410,
       "sha256": "d41f534c445a44245b6bf75ee7268bb40d052db32f7435e3bf90032baaf2dfa1"
+    },
+    {
+      "version": "20261208050000",
+      "name": "cp_tt_manual_entry_attribution_and_ot",
+      "file": "20261208050000_cp_tt_manual_entry_attribution_and_ot.sql",
+      "bytes": 13451,
+      "sha256": "b6b2373976558e4bcacd9631dea7546ad6ac8e06bca5c3e1da9a147d808979aa"
     }
   ],
   "applied_only": [

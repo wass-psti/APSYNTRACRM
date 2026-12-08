@@ -14011,6 +14011,28 @@ html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-comm
  #app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-grid.tt-record-columns{display:flex;flex-direction:column;gap:12px}
 }
 
+/* CP-TT-MANUAL-ENTRY-01 — logs added on an employee's behalf: row badge and
+   the "Manual attendance entry" card (who added it and why), visible to all. */
+#app .aps-board-shell .tt-native .tt-log-manual-badge{
+ display:inline-flex;align-items:center;max-width:180px;padding:2px 8px;border-radius:999px;
+ background:#ebe8fb;color:#4a3cc4;font-size:11px;font-weight:600;line-height:1.5;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;
+}
+html[data-aps-monday-theme="dark"] #app .aps-board-shell .tt-native .tt-log-manual-badge{background:#39305f;color:#c0b7ff}
+#app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-manual-card{
+ border-left:4px solid var(--record-accent,#4a3cc4);background:var(--record-surface);overflow-wrap:anywhere;
+}
+#app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-manual-by{margin:8px 0 0;color:var(--record-ink);font-size:14px}
+#app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-manual-by small{color:var(--record-muted);font-size:12px;font-weight:500}
+#app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-manual-reason{margin-top:10px}
+#app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-manual-reason small{color:var(--record-muted);font-size:12px}
+#app .aps-board-shell .tt-native .tt-log-details-dialog .tt-record-manual-reason p{
+ margin:4px 0 0;color:var(--record-ink);font-size:15px;line-height:1.55;white-space:pre-wrap;
+}
+#app .aps-board-shell .tt-native .tt-log-manual-note{margin:8px 0 0;overflow-wrap:anywhere}
+/* In the Log row the badge sits under the clock-in time, like the offsite work note. */
+#app .aps-board-shell .tt-native .tt-log-command .tt-log-row-clock .tt-log-manual-badge{display:flex;width:max-content;max-width:100%;margin-top:3px;padding:0 7px;font-size:10px;line-height:16px}
+
 /* frontend/time-tracker-reports-command.css */
 /* TimeTracker Reports command view. Decoration only; all report records, SVG
  * charts, filtering and export remain existing signed native DOM operations.

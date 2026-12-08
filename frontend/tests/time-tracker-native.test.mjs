@@ -874,7 +874,7 @@ test('historical manual attendance uses its separate signed RPC and preserves cl
  };
  const result=await f.client.createHistoricalAttendance(board,entry,2,'33333333-3333-4333-8333-333333333333');
  assert.deepEqual(result,{recordId:autoRecordId,revision:3,clockOutAt:stamp(18),
-  clockOutMethod:'standard_nine_credited_hours',replayed:false});
+  clockOutMethod:'standard_nine_credited_hours',replayed:false,overtimeApplied:[],overtimeSkipped:[]});
  assert.equal(writes,1);
 });
 
