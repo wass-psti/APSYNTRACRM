@@ -1,10 +1,10 @@
 name: CP-PL-PDE-01H-UAT.2A native registry
 on:
   pull_request:
-    paths: ['supabase/migration-candidates/project-leads-*','supabase/tests/project-leads/**','frontend/apps/ProjectLeads/**','frontend/tests/project-leads-native.test.mjs','scripts/run-stage-g-m45-migration-replay.mjs','.github/workflows/cp-pl-pde-native-registry.yml']
+    paths: ['supabase/migration-candidates/project-leads-*','supabase/tests/project-leads/**','frontend/apps/ProjectLeads/**','frontend/tests/project-leads-native.test.mjs','scripts/run-stage-g-m45-migration-replay.mjs','scripts/project-leads-replay-diagnostics*.mjs','.github/workflows/cp-pl-pde-native-registry.yml']
   push:
     branches: [main]
-    paths: ['supabase/migration-candidates/project-leads-*','supabase/tests/project-leads/**','frontend/apps/ProjectLeads/**','frontend/tests/project-leads-native.test.mjs','scripts/run-stage-g-m45-migration-replay.mjs','.github/workflows/cp-pl-pde-native-registry.yml']
+    paths: ['supabase/migration-candidates/project-leads-*','supabase/tests/project-leads/**','frontend/apps/ProjectLeads/**','frontend/tests/project-leads-native.test.mjs','scripts/run-stage-g-m45-migration-replay.mjs','scripts/project-leads-replay-diagnostics*.mjs','.github/workflows/cp-pl-pde-native-registry.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -41,7 +41,7 @@ jobs:
           done
       - name: Native repository tests and source syntax
         run: |
-          node --test frontend/tests/project-leads-native.test.mjs scripts/disposable-replay-ports.test.mjs
+          node --test frontend/tests/project-leads-native.test.mjs scripts/disposable-replay-ports.test.mjs scripts/project-leads-replay-diagnostics.test.mjs
           node --check frontend/apps/ProjectLeads/Registry.js
   full-replay:
     runs-on: ubuntu-latest

@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { describeDumpDifference } from './project-leads-replay-diagnostics.mjs';
 import { isCatalogFixtureOrderValid } from './m45-replay-catalog-order.mjs';
 import {legacyInventoryPorts,validateReplayPorts} from './disposable-replay-ports.mjs';
 
@@ -866,7 +867,12 @@ try {
     const remove="DROP FUNCTION "+"public.project_leads_context_v1(uuid), public.project_leads_registry_v1(uuid,integer,timestamptz,uuid,text,text), public.project_leads_clients_v1(uuid,integer,uuid,text,text), public.project_leads_configuration_v1(uuid), public.project_leads_access_snapshot_v1(uuid), public.project_leads_set_access_v1(uuid,uuid,boolean,integer), public.project_leads_role_snapshot_v1(uuid), public.project_leads_set_role_v1(uuid,uuid,text,integer)"+";";
     readPsql(container,remove,'Remove only candidate wrappers for existing-object comparison');
     const afterSigned=run('docker',args,'Compare existing CRM after signed candidates',{stdio:'pipe'}).stdout.replace(/^\\(?:un)?restrict .*$/gm,'');
+    const signedComparison = describeDumpDifference(before, afterSigned);
+    writeFileSync(join(root, 'artifacts', 'project-leads-signed-replay-comparison.json'),
+      JSON.stringify(signedComparison, null, 2) + '\n', 'utf8');
     if(before!==afterSigned) fail('Signed candidates altered existing CRM schema or records.');
+    resultArtifact.project_leads_signed_replay = { status: 'PASS', comparison: signedComparison };
+    writeFileSync(artifactPath, JSON.stringify(resultArtifact, null, 2) + '\n', 'utf8');
     console.log('PROJECT_LEADS_FULL_SIGNED_REPLAY_PASS');
     console.log('PROJECT_LEADS_FULL_CRM_REPLAY_PASS');
   }
@@ -874,6 +880,11 @@ try {
   console.log('M45 baseline, 19 disposable fixtures, and ' + source.migrationCount + ' replayable production migrations (' + source.productionMigrationCount + ' production ledger versions) replayed.');
   console.log('Production and replay application-schema fingerprints and object identities match.');
 } catch (error) {
+  if (resultArtifact && process.env.CP_PL_PDE_NATIVE_REPLAY === '1') {
+    resultArtifact.project_leads_signed_replay = { status: 'FAILED', error: String(error.message || error) };
+    resultArtifact.status = 'FAILED';
+    writeFileSync(artifactPath, JSON.stringify(resultArtifact, null, 2) + '\n', 'utf8');
+  }
   if (!resultArtifact) {
     resultArtifact = {
       checkpoint: 'CP-TT-CRM-02A.8',
