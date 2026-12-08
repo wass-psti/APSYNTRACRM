@@ -21,6 +21,18 @@ const intracomAppSource = readFileSync(
   new URL("../apps/Intracom/ui/IntracomApp.js", import.meta.url),
   "utf8",
 );
+const nativePortalSource = readFileSync(
+  new URL("../apps/Intracom/ui/NativePortal.js", import.meta.url),
+  "utf8",
+);
+const nativePortalEntrySource = readFileSync(
+  new URL("../apps/Intracom/native-portal.js", import.meta.url),
+  "utf8",
+);
+const sharedContractsSource = readFileSync(
+  new URL("../apps/Intracom/contracts.js", import.meta.url),
+  "utf8",
+);
 const portalCssSource = readFileSync(
   new URL("../apps/Intracom/ui/portal.css", import.meta.url),
   "utf8",
@@ -66,6 +78,28 @@ test("browser acceptance exercises the generated production React bundle", () =>
   assert.match(browserFixtureHtml, /ui\/generated\/intracom-react-host\.css/);
 });
 
+test("native operational mode is a React component over the existing signed repository", () => {
+  assert.match(intracomAppSource, /NativePortal/);
+  assert.match(nativePortalSource, /export function NativePortal/);
+  assert.match(nativePortalSource, /createIntracomRepository/);
+  assert.match(nativePortalSource, /repository\.submit/);
+  assert.match(nativePortalSource, /loadDirectory/);
+  assert.match(nativePortalSource, /listThreads/);
+  assert.match(nativePortalEntrySource, /export \{ NativePortal \}/);
+  assert.match(sharedContractsSource, /export const TYPES/);
+  assert.match(sharedContractsSource, /export const STATUSES/);
+  assert.doesNotMatch(
+    nativePortalSource,
+    /\.innerHTML|dangerouslySetInnerHTML|localStorage|createDemoStorage|DEMO_ACTOR|mountNativeIntracom/,
+  );
+  assert.doesNotMatch(
+    intracomHostSource,
+    /import\("\.\/apps\/Intracom\/native-portal\.js"\)/,
+  );
+  assert.match(intracomHostSource, /load = \(\) => Promise\.resolve\(null\)/);
+  assert.equal(INTRACOM_NATIVE_ENABLED, false);
+});
+
 test("the generated browser bundle does not require Node.js process.env", (t) => {
   if (generatedReactBundle === null) {
     t.skip("generated bundle not built in this job; run build:intracom-react");
@@ -91,16 +125,16 @@ test("production host loads the self-contained React bundle and its stylesheet",
 test("INTRACOM production assets use the React rework cache version", () => {
   assert.match(
     indexHtml,
-    /frontend\/app\.js\?v=[^"]*cp-intracom-ui-04a-20261204/,
+    /frontend\/app\.js\?v=[^"]*cp-intracom-ui-05a-20261208/,
   );
-  assert.match(appSource, /intracom-host\.js\?v=cp-intracom-ui-04a-20261204/);
+  assert.match(appSource, /intracom-host\.js\?v=cp-intracom-ui-05a-20261208/);
   assert.match(
     intracomHostSource,
-    /REACT_BUNDLE_VERSION = "cp-intracom-ui-04a-20261204"/,
+    /REACT_BUNDLE_VERSION = "cp-intracom-ui-05a-20261208"/,
   );
   assert.match(
     intracomHostSource,
-    /REACT_STYLESHEET_VERSION = "cp-intracom-ui-04a-20261204"/,
+    /REACT_STYLESHEET_VERSION = "cp-intracom-ui-05a-20261208"/,
   );
   assert.doesNotMatch(
     intracomHostSource,
@@ -195,18 +229,19 @@ test("demo host uses the React mount adapter and preserves the existing demo mou
   assert.deepEqual(mountedOptions[0].props, { accountId: "demo-user" });
 });
 
-test("native host waits for renderer readiness and leaves native activation disabled", async () => {
+test("native React host waits for component readiness and leaves activation disabled", async () => {
   const ready = deferred();
   const container = makeContainer();
   const auth = makeAuth("native-user");
   const api = { rpc() {} };
-  const module = { mountNativeIntracom() {} };
+  const module = null;
   let disposed = false;
   const sync = createIntracomHostSync({
     native: true,
     load: async () => module,
     mount: async (options) => {
       assert.equal(options.mode, "native");
+      assert.equal(options.module, null);
       assert.deepEqual(options.props, {
         auth,
         api,
@@ -241,7 +276,7 @@ test("native host waits for renderer readiness and leaves native activation disa
   assert.equal(INTRACOM_NATIVE_ENABLED, false);
 });
 
-test("changing the mounted account disposes the previous React and legacy renderer root", async () => {
+test("changing the mounted account disposes the previous shared React root", async () => {
   const disposed = [];
   const sync = createIntracomHostSync({
     native: false,

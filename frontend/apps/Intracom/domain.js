@@ -1,14 +1,17 @@
 // INTRACOM v1.4 frontend prototype. No network or identity API.
+import {
+  TYPES,
+  PRIORITIES,
+  STATUSES,
+  OUTCOMES,
+  QUALIFYING,
+} from "./contracts.js";
+export { TYPES, PRIORITIES, STATUSES, OUTCOMES, QUALIFYING } from "./contracts.js";
 export const DEPARTMENTS = Object.freeze([
   'Management', 'Sales & Marketing', 'Engineering & Technical Services', 'IT',
   'HR & Administration', 'Finance & Accounting', 'Procurement & Logistics'
 ]);
 export const HR = 'HR & Administration';
-export const TYPES = Object.freeze(['Topic', 'Issue', 'Request', 'Decision']);
-export const PRIORITIES = Object.freeze(['Low', 'Normal', 'High']);
-export const STATUSES = Object.freeze(['Open', 'In Progress', 'Waiting for Input', 'Closed']);
-export const OUTCOMES = Object.freeze(['Resolved', 'Decision Recorded', 'Discussion Completed', 'Duplicate', 'Withdrawn']);
-export const QUALIFYING = Object.freeze(OUTCOMES.slice(0, 3));
 export const PEOPLE = Object.freeze([
   {id:'demo-1',name:'Demo Sales',department:DEPARTMENTS[1],company:'Watchdog Automation Sales & Services',office:'Cebu'},
   {id:'demo-2',name:'Demo Engineer',department:DEPARTMENTS[2],company:'PLC Systems Technik, Inc.',office:'Manila'},
