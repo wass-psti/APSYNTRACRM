@@ -2956,6 +2956,20 @@
       "sha256": "9534659e3c2623f841468de0a902d5d1991a155ae9eae42664121f6c90252bc7"
     },
     {
+      "version": "20261208021027",
+      "name": "intracom_core_persistence_cp_intracom_native_01a",
+      "file": "20261208021027_intracom_core_persistence_cp_intracom_native_01a.sql",
+      "bytes": 19779,
+      "sha256": "8d1f8d4d44768ceb7c5c7fef9c23b72a44403038c64845cfeb704d701f40e663"
+    },
+    {
+      "version": "20261208021107",
+      "name": "intracom_core_read_cp_intracom_native_01a",
+      "file": "20261208021107_intracom_core_read_cp_intracom_native_01a.sql",
+      "bytes": 14260,
+      "sha256": "0cdbf192de7d6341316953e20230118a86566754e30ac9ecce4796cd2f55e23e"
+    },
+    {
       "version": "20261208030000",
       "name": "cp_tt_ot_max_12_hours",
       "file": "20261208030000_cp_tt_ot_max_12_hours.sql",
