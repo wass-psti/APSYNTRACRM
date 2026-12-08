@@ -22,6 +22,7 @@ const generatedPaths = [
   "frontend/apps/Chatroom/ui/generated/chatroom-react-host.css",
   "frontend/apps/Chatroom/ui/generated/chatroom-utif-decoder.js",
   "frontend/apps/Chatroom/ui/generated/chatroom-pako-inflate.js",
+  "frontend/apps/Chatroom/ui/generated/chatroom-heif-decoder.js",
   "frontend/apps/Chatroom/ui/generated/chatroom-image-decoder-notices.txt",
   "frontend/apps/MaterialSourcing/ui/generated/material-registry-react-host.js",
   "frontend/apps/FundTracker/ui/generated/fund-tracker-react-host.js",

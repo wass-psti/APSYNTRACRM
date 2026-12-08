@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync, copyFileSync, writeFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { createRequire } from "node:module";
@@ -48,7 +49,32 @@ for (const [source, destination] of [
   [resolve(pakoRoot, "dist/pako_inflate.min.js"), "chatroom-pako-inflate.js"],
 ])
   copyFileSync(source, resolve(output, destination));
+const heifRoot = resolve(root, "third_party/chatroom-heif");
+const heifManifest = JSON.parse(
+  readFileSync(resolve(heifRoot, "manifest.json"), "utf8"),
+);
+assert.equal(heifManifest.libheif, "1.23.7");
+assert.equal(heifManifest.libde265, "1.1.3");
+for (const name of [
+  "libheif.mjs",
+  "libheif-1.23.7.tar.gz",
+  "libde265-1.1.3.tar.gz",
+]) {
+  const bytes = readFileSync(resolve(heifRoot, name));
+  assert.equal(
+    createHash("sha256").update(bytes).digest("hex"),
+    heifManifest.sha256[name],
+    "HEIF decoder provenance mismatch: " + name,
+  );
+}
+copyFileSync(
+  resolve(heifRoot, "libheif.mjs"),
+  resolve(output, "chatroom-heif-decoder.js"),
+);
 const notices = [
+  "libheif 1.23.7 and libde265 1.1.3 (LGPL-3.0). Independently replaceable module; exact corresponding source archives, build recipe, manifest and licenses: https://github.com/wass-psti/APSYNTRACRM/tree/main/third_party/chatroom-heif",
+  readFileSync(resolve(heifRoot, "libheif-COPYING.txt"), "utf8"),
+  readFileSync(resolve(heifRoot, "libde265-COPYING.txt"), "utf8"),
   "UTIF 3.1.0 (MIT): https://github.com/photopea/UTIF.js",
   readFileSync(resolve(utifRoot, "LICENSE"), "utf8"),
   "pako 1.0.11: https://github.com/nodeca/pako",

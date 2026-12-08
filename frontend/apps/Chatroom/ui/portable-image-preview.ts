@@ -1,7 +1,7 @@
 // The worker is served as a separate static asset next to the generated host.
 // No original attachment is rewritten or sent to another service.
 export function isPortableImageMime(mime: string) {
-  return mime === "image/tiff";
+  return ["image/heic", "image/heif", "image/tiff"].includes(mime);
 }
 
 type DecodedImage = {

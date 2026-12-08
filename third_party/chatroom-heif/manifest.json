@@ -1,0 +1,11 @@
+{
+  "libheif": "1.23.7",
+  "libde265": "1.1.3",
+  "emscripten": "3.1.61",
+  "compilerImage": "emscripten/emsdk@sha256:c8c7a4e913d36ea1a46908153cbd992d9251f10a910fb129064ce78a54fbf0c6",
+  "sha256": {
+    "libheif.mjs": "626c9d73f797c350cdf07f271c937999dde2334ddae713a2f7ae4aa9ce15d238",
+    "libheif-1.23.7.tar.gz": "f7483e818503ea6224c8863e4a56ac02c7089021a98472c811c12aa19faf2475",
+    "libde265-1.1.3.tar.gz": "554228bd17788c99a7e63b37ab5634722190e6e2bf60c1dcb01cef328e133905"
+  }
+}
