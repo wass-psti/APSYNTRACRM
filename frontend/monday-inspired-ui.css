@@ -2348,3 +2348,142 @@ html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-create-form inpu
 html[data-aps-monday-theme="dark"] #app .aps-sidebar .board-nav-rename-form input:focus-visible{
  outline-color:#aab2ff
 }
+
+/* CP-CRM-FE-RESP-01A — global CRM top-bar responsive correction. */
+/* CP-CRM-FE-RESP-01A — global CRM top-bar responsive layout.
+ *
+ * CP-SHELL-01 can restore the informational session pill after an earlier
+ * compact rule. Fixed-width action children can also outgrow a shrinking
+ * top-actions flex item. Keep the controls intact and compact only redundant
+ * status text and the conditional OJT switch label at narrow widths.
+ */
+@media (max-width: 1100px) {
+  html body #app .shell .topbar .top-actions > .top-pill {
+    display: none;
+  }
+
+  /* Keep the interactive action group intact; compact only its redundant
+     status caption so fixed-width actions cannot overflow their flex item. */
+  html body #app .shell .topbar .top-actions {
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+
+  html body #app .shell .topbar .top-actions > .aps-sync {
+    width: 36px;
+    min-width: 36px;
+    max-width: 36px;
+    padding: 0;
+    gap: 0;
+    justify-content: center;
+  }
+
+  html body #app .shell .topbar .top-actions > .aps-sync > .aps-sync-caption {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  html body #app .shell .topbar > .breadcrumb {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  html body #app .shell .topbar > .breadcrumb > strong {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  html body #app .shell .topbar > .breadcrumb .application-role-tabs {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 34vw;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+}
+
+@media (max-width: 1300px) {
+  /* The conditional OJT action is text-heavy; bound it before the other
+     fixed-width controls and application-role tabs compete for header space. */
+  html body #app .shell .topbar .top-actions > [data-action="ojt-app-switch"] {
+    max-width: 96px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 600px) {
+  html body #app .shell .topbar > .breadcrumb > span {
+    display: none;
+  }
+
+  html body #app .shell .topbar .top-actions {
+    gap: 3px;
+  }
+
+  html body #app .shell .topbar .top-actions > .aps-sync {
+    width: 29px;
+    min-width: 29px;
+    max-width: 29px;
+  }
+
+  html body #app .shell .topbar .aps-monday-top-tools {
+    padding-left: 3px;
+    margin-left: 0;
+  }
+
+  html body #app .shell .topbar .aps-monday-top-icon {
+    width: 30px;
+    min-width: 30px;
+  }
+
+  /* The optional OJT switch shares the same action row. Preserve the action
+     as a labeled icon on narrow screens instead of allowing it to overflow. */
+  html body #app .shell .topbar:has(.top-actions > [data-action="ojt-app-switch"]) {
+    padding-inline: 6px;
+    gap: 6px;
+  }
+
+  html body #app .shell .topbar .top-actions:has(> [data-action="ojt-app-switch"]) {
+    gap: 2px;
+  }
+
+  html body #app .shell .topbar .top-actions > [data-action="ojt-app-switch"] {
+    width: 29px;
+    min-width: 29px;
+    max-width: 29px;
+    padding: 0;
+    font-size: 0;
+    justify-content: center;
+  }
+
+  html body #app .shell .topbar .top-actions > [data-action="ojt-app-switch"]::before {
+    content: "↔";
+    font-size: 14px;
+    line-height: 1;
+  }
+
+  html body #app .shell .topbar .top-actions:has(> [data-action="ojt-app-switch"]) .aps-monday-top-tools {
+    padding-left: 2px;
+    gap: 2px;
+    margin-left: 0;
+  }
+
+  html body #app .shell .topbar .top-actions:has(> [data-action="ojt-app-switch"]) .aps-monday-top-icon {
+    width: 24px;
+    min-width: 24px;
+  }
+}
