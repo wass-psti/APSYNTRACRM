@@ -83,6 +83,8 @@ export function attachmentPreviewFormat(
       ].includes(mime))
   )
     return { kind: "csv", mime: documentFormats.csv };
+  if (ext === "rtf" && mime === "text/plain")
+    return { kind: "conversion" };
   if (
     mime === "text/plain" ||
     (ext === "txt" && mime === "application/octet-stream")
