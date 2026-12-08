@@ -6,6 +6,7 @@ import { LeadDrawer } from "./LeadDrawer.js";
 import { RegistryViews } from "./RegistryViews.js";
 import { ClientDetail } from "./ClientDetail.js";
 import { ClientMasterEditor,canWriteClient } from "./ClientForms.js";
+import { clientRegistryColumns,clientRegistryValue } from "./ClientPresentation.js";
 
 const leadColumns=[
  ["Lead no.",row=>row.leadNo],["Lead",row=>row.name],["Client",row=>row.client?.name],
@@ -14,11 +15,7 @@ const leadColumns=[
  ["Type",row=>row.type?.label],["Source",row=>row.source?.label],
  ["Completeness",row=>row.completeness?row.completeness.percent+"%":null]
 ];
-const clientColumns=[
- ["Client",row=>row.name],["Industry",row=>row.industry],["Address",row=>row.address],
- ["Preferred currency",row=>row.preferredCurrencyCode],["Preferred language",row=>row.preferredLanguage],
- ["Contacts",row=>row._count?.contacts],["Sites",row=>row._count?.sites],["Leads",row=>row._count?.leads]
-];
+const clientColumns=clientRegistryColumns.map(label=>[label,row=>clientRegistryValue(row,label)]);
 const display=value=>value===null||value===undefined||value===""?"—":String(value);
 
 function RegistryTable({directory,items,onClientFilter,onClientDetail,onLeadDetail}){
@@ -26,7 +23,7 @@ function RegistryTable({directory,items,onClientFilter,onClientDetail,onLeadDeta
  return h("div",{className:"pl-table-scroll",tabIndex:0,role:"region","aria-label":directory==="registry"?"Lead registry table":"Client registry table"},
   h("table",{className:"board-table"},
    h("thead",null,h("tr",null,...columns.map(([label])=>h("th",{key:label,scope:"col"},label)))),
-   h("tbody",null,...items.map(row=>h("tr",{key:row.id},...columns.map(([label,value])=>h("td",{key:label},directory==="clients"&&label==="Client"?h("div",{className:"pl-client-actions"},h("button",{type:"button",onClick:()=>onClientDetail(row), "aria-label":"View client "+row.name},row.name),h("button",{type:"button",onClick:()=>onClientFilter(row)},display(value(row))+" · Filter leads")):directory==="registry"&&label==="Lead"&&onLeadDetail?h("button",{type:"button",className:"pl-lead-card-link",onClick:()=>onLeadDetail(row.id)},display(value(row))):display(value(row)))))))),
+   h("tbody",null,...items.map(row=>h("tr",{key:row.id},...columns.map(([label,value])=>h("td",{key:label},directory==="clients"&&label==="Client"?h("div",{className:"pl-client-cell"},h("button",{className:"pl-client-link",type:"button",onClick:()=>onClientDetail(row),"aria-label":"View client "+row.name},row.name),h("small",null,row.address||"No address recorded"),h("button",{className:"pl-client-filter",type:"button",onClick:()=>onClientFilter(row),"aria-label":"Filter leads for "+row.name},"Filter leads")):directory==="registry"&&label==="Lead"&&onLeadDetail?h("button",{type:"button",className:"pl-lead-card-link",onClick:()=>onLeadDetail(row.id)},display(value(row))):display(value(row)))))))),
   items.length===0?h("p",null,"No records found."):null);
 }
 
@@ -88,12 +85,12 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
  return h("section",{"aria-label":"Project Leads registry",className:"project-leads-registry","data-pl-react-root":""},
   h(ProjectLeadsShell,{actor:state.actor?roleLabels[state.actor.role]:null,active:directory==="registry"&&view==="kanban"?"pipeline":directory,canManageRoles:state.actor?.role==="admin"&&!!accessRepository,onNavigate:navigate},
   roleView&&state.actor?.role==="admin"&&accessRepository?h(ProjectLeadsRoleEditor,{repository:accessRepository,actorUserId}):
-   roleView?null:creatingClient?h(ClientMasterEditor,{repository,onSaved:row=>{setCreatingClient(false);setSelectedClient(row);},onCancel:()=>setCreatingClient(false),onOpenClient:row=>{setCreatingClient(false);setSelectedClient(row);}}):selectedClient?h(ClientDetail,{key:selectedClient.id,repository,clientId:selectedClient.id,onBack:()=>{setSelectedClient(null);setReload(v=>v+1);},onOpenClient:setSelectedClient,onFilter:()=>filterClient(selectedClient)}):h("div",null,
+   roleView?null:creatingClient?h(ClientMasterEditor,{repository,onSaved:row=>{setCreatingClient(false);setSelectedClient(row);},onCancel:()=>setCreatingClient(false),onOpenClient:row=>{setCreatingClient(false);setSelectedClient(row);}}):selectedClient?h(ClientDetail,{key:selectedClient.id,repository,clientId:selectedClient.id,onBack:()=>{setSelectedClient(null);setReload(v=>v+1);},onOpenClient:setSelectedClient,onFilter:()=>filterClient(selectedClient),onOpenLead:lifecycleEnabled?id=>setDrawer({id}):null}):h("div",null,
     lifecycleEnabled&&directory==="registry"&&state.actor?.commercial?h("button",{type:"button",className:"pl-add-lead",onClick:()=>setDrawer({id:null})},"Add lead"):null,
     directory==="registry"?h(RegistrySummary,{items:state.items,loading:state.loading,error:state.error}):null,
-    directory==="clients"&&canWriteClient(state.actor)?h("button",{type:"button",onClick:()=>setCreatingClient(true)},"Add client"):null,
+    directory==="clients"?h("div",{className:"pl-client-heading"},h("p",null,"Maintain client organizations, contacts, sites and linked opportunities."),canWriteClient(state.actor)?h("button",{className:"pl-add-lead",type:"button",onClick:()=>setCreatingClient(true)},"Add client"):null):null,
     h("form",{className:"pl-controls",onSubmit:e=>{e.preventDefault();setPages([null]);setSearch(query.trim());setReload(value=>value+1);}},
-     h("label",null,"Search",h("input",{value:query,maxLength:120,onChange:e=>setQuery(e.target.value)})),
+     h("label",null,"Search",h("input",{value:query,maxLength:120,placeholder:directory==="clients"?"Client name, industry or notes":undefined,onChange:e=>setQuery(e.target.value)})),
      h("button",{type:"submit"},"Search"),
      directory==="registry"?(configuration?h("div",{className:"pl-controls"},
       h("label",null,"Stage",h("select",{"aria-label":"Stage",value:stage,disabled:!!filters.stuck,onChange:e=>{setPages([null]);setStage(e.target.value);}},
