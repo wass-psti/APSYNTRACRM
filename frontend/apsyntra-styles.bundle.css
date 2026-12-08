@@ -42750,6 +42750,12 @@ html[data-aps-monday-theme="dark"] #app .pdl-crm-portal .pdl-crm-button-secondar
   .aps-dk-hv:is(#aps-dk,*):is(#aps-dk,*):is(#aps-dk,*):hover { background-color: var(--x-hover, #1d1f23); }
 }
 
+/* frontend/crm-global-topbar-responsive.css */
+/* CP-CRM-FE-RESP-01A compatibility source.
+ * The active responsive rules are consolidated in frontend/monday-inspired-ui.css.
+ * Keep this source at its established manifest position to preserve CSS order contracts.
+ */
+
 /* frontend/board-overhaul-experience.css */
 /*
  * CP-CRM-BOARDS-OVERHAUL-01
