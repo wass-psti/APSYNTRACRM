@@ -75,6 +75,7 @@ const viteServer=await createViteServer({server:{middlewareMode:true},appType:'c
 const originServer=createServer(async(req,res)=>{
  try{
    const url=new URL(req.url,'http://127.0.0.1');
+   if(url.pathname==='/favicon.ico'){res.writeHead(204);res.end();return;}
    if(url.pathname==='/'){
      const label=url.searchParams.get('actor'),actor=actors[label];if(!actor){res.writeHead(400);res.end();return;}
      const html='<!doctype html><html lang="en" data-aps-monday-theme="light"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><main id="host"></main><script type="module">import {createIntracomHostSync} from "/frontend/intracom-host.js"; const auth={isSignedIn:true,userId:'+JSON.stringify(actor.id)+'};const api={async rpc(name,args){const response=await fetch("/fixture-rpc/'+label+'/"+name,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(args)});const data=await response.json();if(!response.ok){const error=new Error(data.message);error.code=data.code;error.status=response.status;throw error;}return data;}};const sync=createIntracomHostSync({native:true});await sync({container:document.querySelector("#host"),auth,api,userId:auth.userId,workspaceId:'+JSON.stringify(w)+'});</script></body></html>';
@@ -97,8 +98,18 @@ let browser;
 try{
  await new Promise(r=>originServer.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+originServer.address().port;
  browser=await chromium.launch({headless:true,...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{}),args:['--no-sandbox','--disable-dev-shm-usage']});
- const p=await browser.newPage({viewport:{width:1440,height:900}}),q=await browser.newPage({viewport:{width:1440,height:900}}),tabletPortrait=await browser.newPage({viewport:{width:834,height:1112}}),tabletLandscape=await browser.newPage({viewport:{width:1024,height:768}});const errors=[];
- for(const page of [p,q,tabletPortrait,tabletLandscape]){page.on('pageerror',err=>errors.push(err.message));page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text());});}
+ const p=await browser.newPage({viewport:{width:1440,height:900}}),q=await browser.newPage({viewport:{width:1440,height:900}}),tabletPortrait=await browser.newPage({viewport:{width:834,height:1112}}),tabletLandscape=await browser.newPage({viewport:{width:1024,height:768}});const errors=[],failedResponses=[],failedRequests=[];let expectedInterruptedResponses=0;
+ for(const page of [p,q,tabletPortrait,tabletLandscape]){
+  page.on('pageerror',err=>errors.push(err.message));
+  page.on('console',msg=>{if(msg.type()==='error'&&!msg.text().startsWith('Failed to load resource:'))errors.push(msg.text());});
+  page.on('response',response=>{
+   if(response.status()<400)return;
+   const url=new URL(response.url());
+   if(response.status()===503&&url.pathname==='/fixture-rpc/sales/intracom_submit_v1'){expectedInterruptedResponses+=1;return;}
+   failedResponses.push(response.status()+' '+url.pathname);
+  });
+  page.on('requestfailed',request=>failedRequests.push(new URL(request.url()).pathname+': '+(request.failure()?.errorText||'request failed')));
+ }
  await p.goto(origin+'/?actor=sales');await p.locator('.ic-portal__sidebar-footer').getByText('Fixture Sales',{exact:true}).waitFor();
  assert.equal(await p.getByText(/Demo participant|synthetic data only/).count(),0);
  await p.getByRole('button',{name:'New Thread',exact:true}).click();
@@ -156,6 +167,9 @@ try{
   }
   assert.notEqual(themeColors[0],themeColors[1],item.name+' light/dark theme parity');
  }
- assert.deepEqual(errors,[]);
- console.log('INTRACOM_REAL_GOTRUE_NATIVE_BROWSER_PASS · 4 viewports · light/dark');
+ assert.equal(expectedInterruptedResponses,1,'Exactly one intentionally interrupted create response must be observed');
+ assert.deepEqual(failedResponses,[],'Unexpected HTTP error responses: '+failedResponses.join(', '));
+ assert.deepEqual(failedRequests,[],'Unexpected failed network requests: '+failedRequests.join(', '));
+ assert.deepEqual(errors,[],'Unexpected browser errors: '+errors.join(', '));
+ console.log('INTRACOM_REAL_GOTRUE_NATIVE_BROWSER_PASS · 4 viewports · light/dark · expected receipt retry');
 }finally{await browser?.close();await new Promise(r=>originServer.close(r));await viteServer.close();}
