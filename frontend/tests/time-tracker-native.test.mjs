@@ -300,7 +300,7 @@ function hrOjtSharedReadResponse(){
   internId:'71000000-0000-4000-8000-000000000001',name:'Test OJT Intern',
   clockIn:'2026-11-27T00:00:00.000Z',clockOut:null,location:TT_LOCATIONS[0],
   workNote:'Training session'}];
- return {contract:'tt-shared-read-1',actorId:user,workspaceId,boardId,internId:null,
+ return {contract:'tt-shared-read-1',actorId:user,workspaceId:workspace,boardId:board,internId:null,
   directory:[{id:user,status:'active',display_name:'Test HR'}],
   attendance:{version:1,records:[]},internAttendance,overtime:[]};
 }
