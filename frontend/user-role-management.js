@@ -218,7 +218,8 @@ export class UserRoleManagementClient {
    throw Error('Invalid separated FuelTrans membership state');
   const fueltransClientAccessAvailable=fueltransSeparatedAvailable&&fueltransWorkspace.clientAccessAvailable===true;
   const scoped=fueltransWorkspace?.assignments||[];
-  const projectLeadsAccessAvailable=this.projectLeadsEnabled&&workspaceId===WORK_MANAGEMENT_WORKSPACE_ID;
+  // Older signed compatibility clients do not supply the Project Leads auth adapter.
+  const projectLeadsAccessAvailable=this.projectLeadsEnabled&&workspaceId===WORK_MANAGEMENT_WORKSPACE_ID&&this.auth?.isSignedIn===true&&Boolean(this.auth.userId);
   const projectLeadsAssignments=projectLeadsAccessAvailable
    ? (await this.projectLeadsRepository(workspaceId).accessSnapshot()).map(a=>({...a,moduleId:'project-leads',scopedSource:true}))
    : [];
