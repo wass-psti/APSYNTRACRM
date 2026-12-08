@@ -541,14 +541,15 @@ export class TimeTrackerNativeClient{
     otRequests=[...byId.values()];
    }
   }
-  let ojtSharedAttendance=null;
+  let ojtSharedAttendance=null,ojtPeerReadUnavailable=false;
   if(!clockOnly&&ojtPeerReader){
    // A failed intern read never blocks HR's existing full attendance view.
    const reply=await ojtPeerRequest;
+   ojtPeerReadUnavailable=!!reply.error||!Array.isArray(reply.response?.internAttendance);
    ojtSharedAttendance=reply.error?null:reply.response?.internAttendance||null;
   }
   await checkIdentity(this.auth,this.api,access,boardId);
-  return {status:'VERIFIED_READ',clockOnly:clockOnly===true,sharedRead,ojtSharedAttendance,
+  return {status:'VERIFIED_READ',clockOnly:clockOnly===true,sharedRead,ojtSharedAttendance,ojtPeerReadUnavailable,
    access:{...access,...otAccess,
     attendanceWritesAccepted:designatedSharedOjt?false:attendanceWritesAccepted,
     employeeDepartment,employees,departmentCatalog,latePolicy},
