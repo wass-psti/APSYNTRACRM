@@ -2970,6 +2970,27 @@
       "sha256": "0cdbf192de7d6341316953e20230118a86566754e30ac9ecce4796cd2f55e23e"
     },
     {
+      "version": "20261208024009",
+      "name": "intracom_signed_rpc_cp_intracom_native_01a",
+      "file": "20261208024009_intracom_signed_rpc_cp_intracom_native_01a.sql",
+      "bytes": 14828,
+      "sha256": "7caea266ff5481b40688e08a4543ed74eef0a10147a52b942cba86e3d946b4bd"
+    },
+    {
+      "version": "20261208024123",
+      "name": "intracom_directory_reconciliation_cp_intracom_native_01a",
+      "file": "20261208024123_intracom_directory_reconciliation_cp_intracom_native_01a.sql",
+      "bytes": 6351,
+      "sha256": "30f735c3938d9b2bc761ab3deef193a992580a22bd990233db528c54b81c9082"
+    },
+    {
+      "version": "20261208024930",
+      "name": "intracom_ga_canonical_identity_cp_intracom_native_01a",
+      "file": "20261208024930_intracom_ga_canonical_identity_cp_intracom_native_01a.sql",
+      "bytes": 2701,
+      "sha256": "b58936e98329dfc6d315dfe2f7a6237f67138f96e55f0b56ef62f7dbbef5d42c"
+    },
+    {
       "version": "20261208030000",
       "name": "cp_tt_ot_max_12_hours",
       "file": "20261208030000_cp_tt_ot_max_12_hours.sql",
