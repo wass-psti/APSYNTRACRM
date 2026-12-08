@@ -22,7 +22,7 @@ BEGIN
  BEGIN PERFORM public.timetracker_ojt_edit_ot(board,req,'Approved',30,'Wrong expected status'); RAISE EXCEPTION 'stale edit accepted';
  EXCEPTION WHEN SQLSTATE '40001' THEN NULL; END;
  -- validation
- BEGIN PERFORM public.timetracker_ojt_edit_ot(board,req,'Submitted',481,'Too many minutes here'); RAISE EXCEPTION 'over 8h accepted';
+ BEGIN PERFORM public.timetracker_ojt_edit_ot(board,req,'Submitted',721,'Too many minutes here'); RAISE EXCEPTION 'over 12h accepted';
  EXCEPTION WHEN SQLSTATE '22023' THEN NULL; END;
  -- employees/shared login cannot edit or delete
  PERFORM set_config('request.jwt.claim.sub',shared::text,true);

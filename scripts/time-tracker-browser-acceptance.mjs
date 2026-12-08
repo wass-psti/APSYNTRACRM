@@ -164,6 +164,16 @@ try {
     updateTimeTrackerOvertimePreview(otForm);
     const otRecovered =
       otHours.checkValidity() && !otHours.hasAttribute("aria-invalid");
+    otHours.value = "12";
+    otMinutes.value = "0";
+    updateTimeTrackerOvertimePreview(otForm);
+    const otMaximumValid = otHours.checkValidity();
+    const otMaximumProgress = host.querySelector(
+      "[data-tt-ot-duration-progress]",
+    )?.value;
+    otMinutes.value = "1";
+    updateTimeTrackerOvertimePreview(otForm);
+    const otOverMaximumInvalid = !otHours.checkValidity();
     host.innerHTML = renderTimeTrackerAdminEditor({
       timeOnly: true,
       editor: {
@@ -204,6 +214,9 @@ try {
       otValid,
       otInvalid,
       otRecovered,
+      otMaximumValid,
+      otMaximumProgress,
+      otOverMaximumInvalid,
       otDetails,
       otRequestedHours,
       otLegacyDisclosureCount,
@@ -227,10 +240,13 @@ try {
   assert.equal(twelveHour.otIntervalFields, 0);
   assert.equal(twelveHour.otHoursType, "number");
   assert.equal(twelveHour.otHoursValue, "2");
-  assert.deepEqual(twelveHour.otHoursLimits, ["0", "8", "1"]);
+  assert.deepEqual(twelveHour.otHoursLimits, ["0", "12", "1"]);
   assert.equal(twelveHour.otValid, true);
   assert.equal(twelveHour.otInvalid, true);
   assert.equal(twelveHour.otRecovered, true);
+  assert.equal(twelveHour.otMaximumValid, true);
+  assert.equal(twelveHour.otMaximumProgress, 720);
+  assert.equal(twelveHour.otOverMaximumInvalid, true);
   assert.equal(twelveHour.otRequestedHours, "2h");
   assert.equal(twelveHour.otLegacyDisclosureCount, 0);
   assert.deepEqual(twelveHour.otSelfEmployee, {
@@ -727,7 +743,7 @@ try {
   const manualHours = page.locator("#tt-ot-manual-duration-hours");
   assert.deepEqual(
     await manualHours.evaluate((el) => [el.type, el.min, el.max, el.step]),
-    ["number", "0", "8", "1"],
+    ["number", "0", "12", "1"],
   );
   assert.equal(await page.locator("#tt-ot-manual-employee option").count(), 3);
   assert.equal(
@@ -737,7 +753,10 @@ try {
   assert.equal(await page.locator(".tt-ot-manual-badge").count(), 1);
   assert.equal(await page.locator('[data-action="tt-ot-approve"]').count(), 1);
   assert.equal(await page.locator('[data-action="tt-ot-reject"]').count(), 1);
-  assert.equal(await page.locator("#tt-ot-week-jump-form").count(), 1);
+  assert.equal(await page.locator("#tt-ot-week-jump-form").count(), 0);
+  assert.equal(await page.locator("#tt-ot-range-form").count(), 1);
+  assert.equal(await page.locator("#tt-ot-range-from").count(), 1);
+  assert.equal(await page.locator("#tt-ot-range-to").count(), 1);
   await checkAccessibility("System Admin manual OT entry and review fixture");
 
   await page.setViewportSize({ width: 390, height: 844 });

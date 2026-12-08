@@ -3,11 +3,14 @@ import {formatTimeTrackerClock,formatTimeTrackerDateTime,formatTimeTrackerWallCl
 /** OT records use the signed PostgreSQL workflow and existing request table. */
 export const TT_OT_WRITES_ACCEPTED=true;
 export const TT_OT_MAX_WEEK_OFFSET=5200;
-export const TT_OT_DEFAULT_FILTERS=Object.freeze({weekOffset:0,status:'All',search:'',sort:'newest'});
-/** Exact overtime: any whole number of minutes from 1 minute to 8 hours. */
+export const TT_OT_DEFAULT_FILTERS=Object.freeze({weekOffset:0,from:'',to:'',status:'All',search:'',sort:'newest'});
+/** Longest custom date range the OT view accepts (about 10 years), matching the week-navigation history limit. */
+export const TT_OT_MAX_RANGE_DAYS=3660;
+/** Exact overtime: any whole number of minutes from 1 minute to 12 hours. */
 export const TT_OT_MIN_REQUEST_MINUTES=1;
-export const TT_OT_MAX_REQUEST_MINUTES=480;
-export const TT_OT_DURATION_MESSAGE='Enter 1 minute to 8 hours (hours and minutes).';
+export const TT_OT_MAX_REQUEST_MINUTES=720;
+export const TT_OT_MAX_REQUEST_HOURS=TT_OT_MAX_REQUEST_MINUTES/60;
+export const TT_OT_DURATION_MESSAGE='Enter 1 minute to '+TT_OT_MAX_REQUEST_HOURS+' hours (hours and minutes).';
 export const validTimeTrackerOtMinutes=m=>Number.isInteger(m)&&m>=TT_OT_MIN_REQUEST_MINUTES&&m<=TT_OT_MAX_REQUEST_MINUTES;
 /** Read a Hours + Minutes pair (ids '<prefix>-hours' and '<prefix>-minutes'). */
 export function timeTrackerOtFormMinutes(scope,prefix){
@@ -99,6 +102,26 @@ export function timeTrackerOtWeekOffsetForDate(date,at=new Date()){
   throw Error('OT date is outside the supported history range');
  return offset;
 }
+/** Validate a custom From/To filter. One empty side means a single day; both empty clears the range. */
+export function validateTimeTrackerOtRange({from='',to=''}={}){
+ const start=String(from??'').trim(),end=String(to??'').trim();
+ if(!start&&!end)return {valid:true,from:'',to:''};
+ const a=start||end,b=end||start;
+ if(!validDay(a)||!validDay(b))return {valid:false,message:'Select valid From and To dates.'};
+ if(a>b)return {valid:false,message:'The From date must be on or before the To date.'};
+ if((Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/msDay>TT_OT_MAX_RANGE_DAYS)
+  return {valid:false,message:'Choose a date range of 10 years or less.'};
+ return {valid:true,from:a,to:b};
+}
+/** The period the OT table shows: the custom date range when one is set, otherwise the selected week. */
+export function timeTrackerOtPeriod(filters={},at=new Date()){
+ const opts={...TT_OT_DEFAULT_FILTERS,...filters};
+ const range=validateTimeTrackerOtRange(opts);
+ if(range.valid&&range.from)return {start:range.from,end:range.to,custom:true,
+  label:range.from===range.to?fmt(range.from):fmt(range.from)+' – '+fmt(range.to)};
+ const week=timeTrackerOtWeek(opts.weekOffset,at);
+ return {start:week.start,end:week.end,custom:false,label:week.label};
+}
 export function overtimeDurationMinutes(start,end){
  if(!/^\d{2}:\d{2}$/.test(start||'')||!/^\d{2}:\d{2}$/.test(end||''))return null;
  const [h,m]=start.split(':').map(Number),[eh,em]=end.split(':').map(Number);
@@ -187,9 +210,9 @@ export function validateOvertimeRequestEdit({durationMinutes,reason}={}){
 }
 
 /** Explicit intervals retain their existing server contract. Ordinary duration
- * requests remain exact-minute (1–480), without a shift-end cutoff. */
+ * requests remain exact-minute (1–720), without a shift-end cutoff. */
 const placementPattern=/^(0?[1-9]|1[0-2]):[0-5]\d\s*(AM|PM)$/i;
-const intervalMinutesMessage='Placed intervals require 1–480 whole minutes.';
+const intervalMinutesMessage='Placed intervals require 1–'+TT_OT_MAX_REQUEST_MINUTES+' whole minutes.';
 export const legacyPlacedOtMinutes=minutes=>Number.isInteger(minutes)&&minutes>=30&&minutes<=360&&minutes%30===0;
 export function timeTrackerOtPlacement(placementTime,durationMinutes){
  const value=String(placementTime??'').trim();
@@ -252,7 +275,7 @@ function placementLabel(value,minutes){
 function placementControl(id,value,minutes,busy,manual,hidden=false,exact=false){
  const help=manual?'A placed interval must have ended. Leave blank for exact-minute filing, including planned administrative OT.':'Leave blank for exact-minute filing, or enter an AM/PM start for a separate interval.';
  return '<label for="'+id+'"'+(hidden?' hidden':'')+'><span>Overtime placement (optional)</span><input id="'+id+'" name="placementTime" type="text" maxlength="12" placeholder="07:30 PM" value="'+esc(value)+'"'+(busy||hidden?' disabled':'')+' aria-describedby="'+id+'-help">'+
- '<small id="'+id+'-help">'+esc(help+(exact?' Placed intervals support 1–480 whole minutes.':' Placed intervals currently use 30-minute increments, up to 6 hours.'))+'</small>'+
+ '<small id="'+id+'-help">'+esc(help+(exact?' Placed intervals support 1–'+TT_OT_MAX_REQUEST_MINUTES+' whole minutes.':' Placed intervals currently use 30-minute increments, up to 6 hours.'))+'</small>'+
  '<small data-tt-ot-placement-preview aria-live="polite">'+esc(placementLabel(value,minutes))+'</small></label>';
 }
 function updatePlacementPreview(form,minutes,manual){
@@ -322,7 +345,8 @@ export function projectTimeTrackerOtRows(rows=[]){
 }
 export function timeTrackerOtMetrics(rows=[],filters={},at=new Date()){
  const opts={...TT_OT_DEFAULT_FILTERS,...filters},week=timeTrackerOtWeek(opts.weekOffset,at);
- const all=projectTimeTrackerOtRows(rows).filter(r=>r.date>=week.start&&r.date<=week.end);
+ const period=timeTrackerOtPeriod(opts,at);
+ const all=projectTimeTrackerOtRows(rows).filter(r=>r.date>=period.start&&r.date<=period.end);
  const approved=all.filter(r=>r.status==='Approved');
  const rejected=all.filter(r=>r.status==='Rejected');
  const submitted=all.filter(r=>r.status==='Submitted');
@@ -334,7 +358,7 @@ export function timeTrackerOtMetrics(rows=[],filters={},at=new Date()){
  const visible=statusRows.filter(r=>!query||r.searchText.includes(query));
  const owners=new Map();
  for(const r of all)owners.set(r.name,(owners.get(r.name)||0)+1);
- return {week,all,statusRows,visible,search:query,approvedMinutes:minutes,submitted:submitted.length,
+ return {week,period,all,statusRows,visible,search:query,approvedMinutes:minutes,submitted:submitted.length,
   approved:approved.length,rejected:rejected.length,
   pendingMinutes:submitted.reduce((n,r)=>n+(r.durationMinutes||0),0),
   rejectedMinutes:rejected.reduce((n,r)=>n+(r.durationMinutes||0),0),
@@ -402,7 +426,7 @@ function durationInputs(prefix,minutes,busy=false){
  const hours=valid?Math.floor(minutes/60):'',mins=valid?minutes%60:'';
  const dis=busy?' disabled':'';
  return '<div class="tt-ot-duration-fields" role="group" aria-label="Requested overtime (hours and minutes)">'+
-  '<label for="'+prefix+'-hours"><span>Hours</span><input id="'+prefix+'-hours" name="durationHours" type="number" inputmode="numeric" min="0" max="8" step="1" required'+dis+' value="'+esc(hours)+'" aria-label="Requested overtime hours"></label>'+
+  '<label for="'+prefix+'-hours"><span>Hours</span><input id="'+prefix+'-hours" name="durationHours" type="number" inputmode="numeric" min="0" max="'+TT_OT_MAX_REQUEST_HOURS+'" step="1" required'+dis+' value="'+esc(hours)+'" aria-label="Requested overtime hours"></label>'+
   '<label for="'+prefix+'-minutes"><span>Minutes</span><input id="'+prefix+'-minutes" name="durationMinutes" type="number" inputmode="numeric" min="0" max="59" step="1"'+dis+' value="'+esc(mins)+'" placeholder="0" aria-label="Requested overtime minutes"></label></div>';
 }
 function syncDurationValidity(form,prefix){
@@ -427,10 +451,10 @@ export function updateTimeTrackerOvertimePreview(form,requests,ownerId){
  if(duration)duration.textContent=minutes===null?'—':timeTrackerOtDurationLabel(minutes);
  if(progress){
   progress.value=minutes===null?0:minutes;
-  progress.setAttribute('aria-valuetext',minutes===null?'Duration not selected':timeTrackerOtDurationLabel(minutes)+' of 8 hours');
+  progress.setAttribute('aria-valuetext',minutes===null?'Duration not selected':timeTrackerOtDurationLabel(minutes)+' of '+TT_OT_MAX_REQUEST_HOURS+' hours');
  }
  if(message)message.textContent=minutes===null?TT_OT_DURATION_MESSAGE:
-  timeTrackerOtDurationLabel(TT_OT_MAX_REQUEST_MINUTES-minutes)+' remaining within the 8-hour maximum.';
+  timeTrackerOtDurationLabel(TT_OT_MAX_REQUEST_MINUTES-minutes)+' remaining within the '+TT_OT_MAX_REQUEST_HOURS+'-hour maximum.';
  const reasonInput=form.querySelector('#tt-ot-reason');
  const reason=reasonInput?.value||'';
  if(reasonInput){
@@ -472,10 +496,10 @@ function requestForm({date='',reason='',durationMinutes=null,recordId='',placeme
       '<div class="tt-ot-duration-top"><span>Total overtime</span><strong data-tt-ot-duration-value>'+
        esc(amount===null?'—':timeTrackerOtDurationLabel(amount))+'</strong></div>'+
       '<progress data-tt-ot-duration-progress max="'+TT_OT_MAX_REQUEST_MINUTES+'" value="'+(amount===null?0:amount)+
-       '" aria-label="Requested overtime against the eight-hour maximum" aria-valuetext="'+
-       esc(amount===null?'Duration not selected':timeTrackerOtDurationLabel(amount)+' of 8 hours')+'"></progress>'+
-      '<div class="tt-ot-duration-foot"><small>Exact minutes · 8-hour maximum</small><small data-tt-ot-duration-message aria-live="polite">'+
-       esc(amount===null?TT_OT_DURATION_MESSAGE:timeTrackerOtDurationLabel(TT_OT_MAX_REQUEST_MINUTES-amount)+' remaining within the 8-hour maximum.')+
+       '" aria-label="Requested overtime against the twelve-hour maximum" aria-valuetext="'+
+       esc(amount===null?'Duration not selected':timeTrackerOtDurationLabel(amount)+' of '+TT_OT_MAX_REQUEST_HOURS+' hours')+'"></progress>'+
+      '<div class="tt-ot-duration-foot"><small>Exact minutes · '+TT_OT_MAX_REQUEST_HOURS+'-hour maximum</small><small data-tt-ot-duration-message aria-live="polite">'+
+       esc(amount===null?TT_OT_DURATION_MESSAGE:timeTrackerOtDurationLabel(TT_OT_MAX_REQUEST_MINUTES-amount)+' remaining within the '+TT_OT_MAX_REQUEST_HOURS+'-hour maximum.')+
        '</small></div></div></section>'+
     (Array.isArray(internSessions)?'':existingOtNotice(requests,ownerId,selectedDate)+placementControl('tt-ot-placement',placementTime,amount,busy,false,false,exact))+
     '<label class="tt-ot-reason" for="tt-ot-reason"><span>Reason for overtime</span>'+
@@ -581,18 +605,23 @@ export function renderTimeTrackerOvertime({
  metric('Approved',minutesLabel(m.approvedMinutes).trim(),m.approved+' requests')+
  metric('Awaiting approval',minutesLabel(m.pendingMinutes).trim(),m.submitted+' requests','tt-ot-reference-pending')+
  metric('Rejected',minutesLabel(m.rejectedMinutes).trim(),m.rejected+' requests')+'</div>'+
- '<section class="tt-ot-reference-table" aria-label="Weekly overtime records"><div class="tt-ot-reference-week">'+
+ '<section class="tt-ot-reference-table" aria-label="Overtime records"><div class="tt-ot-reference-week">'+
  '<div class="tt-ot-reference-week-nav"><button type="button" data-action="tt-ot-prev" aria-label="Previous week"'+(opts.weekOffset<=-TT_OT_MAX_WEEK_OFFSET?' disabled':'')+'>‹</button>'+
- '<strong>'+esc(m.week.label)+'</strong><button type="button" data-action="tt-ot-next" aria-label="Next week"'+(opts.weekOffset>=TT_OT_MAX_WEEK_OFFSET?' disabled':'')+'>›</button>'+
- '<button type="button" data-action="tt-ot-current">This Week</button></div>'+
- '<form id="tt-ot-week-jump-form"><label for="tt-ot-week-jump">Jump to date</label><input id="tt-ot-week-jump" type="date" required value="'+esc(m.week.start)+'"><button type="submit">View week</button></form></div>'+
- '<div class="tt-ot-reference-filters"><div class="tt-ot-tabs">'+statuses.map(([status,label,count])=>
- '<button type="button" data-action="tt-ot-status" data-status="'+status+'" aria-pressed="'+(opts.status===status)+'"'+(opts.status===status?' class="is-active"':'')+'>'+label+' <span>'+count+'</span></button>').join('')+'</div>'+
- '<div class="tt-ot-reference-search"><input id="tt-ot-search" type="search" aria-label="Search employee or reason" maxlength="120" placeholder="Search employee or reason…" value="'+esc(opts.search)+'"></div></div>'+
+ '<strong data-tt-ot-period'+(m.period.custom?' class="is-custom-range"':'')+'>'+esc(m.period.label)+'</strong><button type="button" data-action="tt-ot-next" aria-label="Next week"'+(opts.weekOffset>=TT_OT_MAX_WEEK_OFFSET?' disabled':'')+'>›</button>'+
+ '<button type="button" data-action="tt-ot-current"'+(!m.period.custom&&opts.weekOffset===0?' aria-pressed="true"':'')+'>This Week</button></div>'+
+ '<form id="tt-ot-range-form" class="tt-ot-reference-range" aria-label="Filter by date range">'+
+  '<label for="tt-ot-range-from">From</label><input id="tt-ot-range-from" name="from" type="date" value="'+esc(m.period.custom?m.period.start:'')+'">'+
+  '<label for="tt-ot-range-to">To</label><input id="tt-ot-range-to" name="to" type="date" value="'+esc(m.period.custom?m.period.end:'')+'">'+
+  '<button type="submit">Apply</button>'+
+  (m.period.custom?'<button type="button" data-action="tt-ot-range-clear">Clear</button>':'')+'</form></div>'+
+ '<div class="tt-ot-reference-filters">'+
+ '<div class="tt-ot-reference-search"><input id="tt-ot-search" type="search" aria-label="Search employee or reason" maxlength="120" placeholder="Search employee…" value="'+esc(opts.search)+'"></div>'+
+ '<div class="tt-ot-tabs">'+statuses.map(([status,label,count])=>
+ '<button type="button" data-action="tt-ot-status" data-status="'+status+'" aria-pressed="'+(opts.status===status)+'"'+(opts.status===status?' class="is-active"':'')+'>'+label+' <span>'+count+'</span></button>').join('')+'</div></div>'+
  '<div class="tt-ot-reference-row tt-ot-reference-labels"><span>Employee</span><button type="button" data-action="tt-ot-sort" aria-label="Sort by date">Date '+(opts.sort==='oldest'?'↑':'↓')+'</button><span>Reason</span><span>Requested Hours</span><span>Filed by</span><span>Approved / Rejected by</span><span>Status</span><span>Actions</span></div>'+
  m.statusRows.map(r=>row(r,access,m.search,expandedRequestIds,access.otContractActive===true)).join('')+
  '<div class="tt-ot-empty" data-tt-ot-empty'+(m.visible.length?' hidden':'')+'><span class="tt-ot-reference-empty-icon" aria-hidden="true">◷</span>'+
- (m.submitted+m.approved+m.rejected===0?'<strong>No overtime this week</strong><p>Overtime requests for this week will appear here.</p><button type="button" class="tt-ot-reference-primary" data-action="'+(canManage?'tt-ot-manual-open':'tt-ot-open')+'"'+disabled(canManage?manualFiling:filing)+'>+ File Overtime</button>':'<strong>No matching requests</strong><p>Try a different week, search or status.</p>')+'</div>'+
+ (m.submitted+m.approved+m.rejected===0?(m.period.custom?'<strong>No overtime in this date range</strong><p>Overtime requests dated '+esc(m.period.label)+' will appear here.</p>':'<strong>No overtime this week</strong><p>Overtime requests for this week will appear here.</p>')+'<button type="button" class="tt-ot-reference-primary" data-action="'+(canManage?'tt-ot-manual-open':'tt-ot-open')+'"'+disabled(canManage?manualFiling:filing)+'>+ File Overtime</button>':'<strong>No matching requests</strong><p>Try a different week, date range, search or status.</p>')+'</div>'+
  '<footer class="tt-ot-reference-footer"><span class="tt-ot-reference-workflow">'+(access.otContractActive===true?'Workflow verified':'Read-only workflow')+'</span><strong>'+m.visible.length+' of '+m.statusRows.length+' total</strong></footer></section>'+
  (modalOpen==='place'?placeRequestForm(projectTimeTrackerOtRows(requests).find(r=>r.id===form.requestId&&canPlaceHistoricalOvertime(r,access,now)),form,busy):
   modalOpen==='edit'?editRequestForm(projectTimeTrackerOtRows(requests).find(r=>r.id===form.requestId&&r.canEditRequest),form,busy):

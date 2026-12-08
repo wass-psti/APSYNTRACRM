@@ -252,7 +252,7 @@ import {applyTimeTrackerOverviewFilters,filterTimeTrackerOverviewRows,syncTimeTr
 import {applyTimeTrackerLogSearch,filterTimeTrackerLogRows,timeTrackerLogCsv,timeTrackerLogRowsForSnapshot,retainTimeTrackerLogDetailIds,TT_LOG_DEFAULT_FILTERS,TT_LOG_INITIAL_FILTERS,startTimeTrackerLogColumnResize} from './time-tracker-log.js';
 import {filterTimeTrackerReportRows,applyTimeTrackerReportSearch,TT_REPORT_DEFAULT_FILTERS} from './time-tracker-reports.js';
 import {timeTrackerCalendarMonth,shiftTimeTrackerCalendarMonth} from './time-tracker-calendar.js';
-import {TT_OT_DEFAULT_FILTERS,TT_OT_WRITES_ACCEPTED,TT_OT_MAX_WEEK_OFFSET,timeTrackerOtWeek,timeTrackerOtWeekOffsetForDate,updateTimeTrackerOvertimePreview,updateTimeTrackerManualOtPreview,timeTrackerOtFilingAvailability,timeTrackerOtFormMinutes,validateOvertimeRequestEdit,canPlaceHistoricalOvertime,validateHistoricalOvertimePlacement} from './time-tracker-overtime.js';
+import {TT_OT_DEFAULT_FILTERS,TT_OT_WRITES_ACCEPTED,TT_OT_MAX_WEEK_OFFSET,timeTrackerOtWeek,timeTrackerOtWeekOffsetForDate,validateTimeTrackerOtRange,updateTimeTrackerOvertimePreview,updateTimeTrackerManualOtPreview,timeTrackerOtFilingAvailability,timeTrackerOtFormMinutes,validateOvertimeRequestEdit,canPlaceHistoricalOvertime,validateHistoricalOvertimePlacement} from './time-tracker-overtime.js';
 import {timeTrackerMyHoursWeek} from './time-tracker-my-hours.js';
 import {timeTrackerTeamCsv,TT_TEAM_ROLES} from './time-tracker-team.js';
 import {probeTimeTrackerMonitor} from './time-tracker-monitor.js';
@@ -13137,6 +13137,7 @@ async function action(name,button){
  case 'tt-ot-current':
  case 'tt-ot-status':
  case 'tt-ot-sort':
+ case 'tt-ot-range-clear':
  case 'tt-ot-open':
  case 'tt-ot-manual-open':
  case 'tt-ot-close':{
@@ -13157,11 +13158,13 @@ async function action(name,button){
    state.ttOtDraft={};state.ttOtModalOpen=manual?'manual':true;
   }
   if(name==='tt-ot-close'){state.ttOtModalOpen=false;state.ttOtDraft={};}
-  if(name==='tt-ot-current')state.ttOtFilters={...state.ttOtFilters,weekOffset:0};
+  // Week navigation leaves any custom date range and returns to whole weeks.
+  if(name==='tt-ot-current')state.ttOtFilters={...state.ttOtFilters,weekOffset:0,from:'',to:''};
+  if(name==='tt-ot-range-clear')state.ttOtFilters={...state.ttOtFilters,from:'',to:''};
   if(name==='tt-ot-prev'||name==='tt-ot-next'){
    const offset=state.ttOtFilters.weekOffset+(name==='tt-ot-prev'?-1:1);
    if(Math.abs(offset)>TT_OT_MAX_WEEK_OFFSET)return;
-   state.ttOtFilters={...state.ttOtFilters,weekOffset:offset};
+   state.ttOtFilters={...state.ttOtFilters,weekOffset:offset,from:'',to:''};
   }
   if(name==='tt-ot-status'&&['All','Submitted','Approved','Rejected'].includes(button.dataset.status))
    state.ttOtFilters={...state.ttOtFilters,status:button.dataset.status};
@@ -16682,16 +16685,17 @@ root.addEventListener('submit',event=>{
  if(event.target.matches('[data-group-inline-form]')){
   event.preventDefault();Promise.resolve(saveGroupInline(event.target)).catch(notice);return;
  }
- if(event.target.id==='tt-ot-week-jump-form'){
+ if(event.target.id==='tt-ot-range-form'){
   event.preventDefault();
   if(state.view!=='board'||state.tab!=='attendance'||state.ttView!=='ot'||
      state.ttAttendance?.status!=='VERIFIED_READ'||state.ttBusy)return;
-  try{
-   const date=root.querySelector('#tt-ot-week-jump')?.value||'';
-   const weekOffset=timeTrackerOtWeekOffsetForDate(date);
-   state.ttOtFilters={...state.ttOtFilters,weekOffset};
-   render();
-  }catch(error){toast(error.message,true);}
+  const range=validateTimeTrackerOtRange({
+   from:root.querySelector('#tt-ot-range-from')?.value||'',
+   to:root.querySelector('#tt-ot-range-to')?.value||''
+  });
+  if(!range.valid){toast(range.message,true);return;}
+  state.ttOtFilters={...state.ttOtFilters,from:range.from,to:range.to};
+  render();
   return;
  }
  if(event.target.id==='tt-ot-place-form'){
@@ -16752,7 +16756,7 @@ root.addEventListener('submit',event=>{
   state.ttOtDraft={...draft};state.ttBusy=true;render();
   Promise.resolve(timeTracker.submitManualOvertime(state.boardId,draft))
    .then(async()=>{
-    state.ttOtFilters={...state.ttOtFilters,weekOffset,status:'All',search:''};
+    state.ttOtFilters={...state.ttOtFilters,weekOffset,from:'',to:'',status:'All',search:''};
     state.ttOtModalOpen=false;state.ttOtDraft={};
     await loadTimeTracker();
     toast('Manual OT submitted for employee review.');
