@@ -76,9 +76,17 @@ try{
  await page.getByRole("heading",{name:"Fixture Client",exact:true}).waitFor();
  await page.getByText("Fixture Address",{exact:true}).waitFor();
  await page.getByRole("region",{name:"Quote value by currency",exact:true}).waitFor();
+ assert.equal(await page.getByRole("button",{name:"Contacts",exact:true}).textContent(),"Contacts · 1");
+ await page.getByRole("button",{name:"Load document library",exact:true}).click();
+ await page.getByText("Fixture scanned.pdf",{exact:false}).waitFor();
+ await page.getByRole("button",{name:"Hide document library",exact:true}).click();
  for(const [label,kind] of [["Contacts","contacts"],["Sites","sites"],["Leads","leads"],["Quotes","quotes"],["Purchase orders","purchase-orders"]]){
   await page.getByRole("navigation",{name:"Client detail sections"}).getByRole("button",{name:label,exact:true}).click();
-  await page.getByText("Fixture "+kind,{exact:true}).waitFor();
+  await page.getByText("Fixture "+kind,{exact:false}).first().waitFor();
+  if(kind==="contacts")await page.getByText("Primary",{exact:true}).waitFor();
+  if(kind==="sites")await page.getByText("0, 123.1",{exact:true}).waitFor();
+  if(kind==="leads")await page.getByText("Fixture Member",{exact:true}).waitFor();
+  if(kind==="quotes")await page.getByText("R2",{exact:true}).waitFor();
   if(kind==="quotes"||kind==="purchase-orders")await page.getByText("100.0000 PHP",{exact:true}).waitFor();
  }
  await page.getByRole("navigation",{name:"Client detail sections"}).getByRole("button",{name:"Overview",exact:true}).click();
@@ -102,10 +110,10 @@ try{
   await page.getByRole("button",{name:"Edit Browser "+kind,exact:true}).click();
   await page.getByLabel(field,{exact:true}).fill("Revised "+kind);
   await page.getByRole("button",{name:"Save "+kind,exact:true}).click();
-  await page.getByText("Revised "+kind,{exact:true}).waitFor();
+  await page.getByText("Revised "+kind,{exact:false}).first().waitFor();
   page.once("dialog",dialog=>dialog.accept());
   await page.getByRole("button",{name:"Archive Revised "+kind,exact:true}).click();
-  await page.getByText("Revised "+kind,{exact:true}).waitFor({state:"detached"});
+  await page.getByRole("button",{name:"Archive Revised "+kind,exact:true}).waitFor({state:"detached"});
  }
  await page.getByRole("button",{name:"Back to clients"}).click();
  await page.getByRole("button",{name:"Add client",exact:true}).click();
