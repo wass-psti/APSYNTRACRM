@@ -666,7 +666,9 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
       setNotice(
         recovered.length === 1
           ? "Recovered a previously committed submission."
-          : "Recovered " + recovered.length + " previously committed submissions.",
+          : "Recovered " +
+              recovered.length +
+              " previously committed submissions.",
       );
     } else if (notCommitted) {
       setNotice(
@@ -678,7 +680,6 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
 
     return true;
   }, [active, recoveryStore, repository]);
-
 
   const departments = directory?.departments || [];
   const people = directory?.people || [];

@@ -82,7 +82,11 @@ test("command recovery rejects invalid identifiers", () => {
 });
 
 test("command recovery degrades safely when browser storage is unavailable", () => {
-  const store = createCommandRecoveryStore({ storage: null, workspaceId, userId });
+  const store = createCommandRecoveryStore({
+    storage: null,
+    workspaceId,
+    userId,
+  });
 
   assert.equal(store.remember(firstRequest), false);
   assert.equal(store.clear(firstRequest), false);

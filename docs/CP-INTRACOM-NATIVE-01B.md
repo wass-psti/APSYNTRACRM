@@ -1,6 +1,6 @@
 # CP-INTRACOM-NATIVE-01B — Durable Command Receipt Recovery
 
-**Status:** Mainline candidate; disposable PostgreSQL and GoTrue/Chromium acceptance passed on source candidate workflow #47982158849. Current-main revalidation is required before merge.  
+**Status:** Current-main disposable PostgreSQL and GoTrue/Chromium acceptance passed in workflow #48082828936. Production native activation remains disabled.  
 **Base:** `d8f8c3ef8e022727ad3e8c29c4b4d4ba2afbb48d`  
 **Production native activation:** Remains disabled — `INTRACOM_NATIVE_ENABLED=false`
 
@@ -19,16 +19,16 @@ Recover a command whose database transaction committed but whose HTTP response d
 
 ## Milestones and measurable acceptance
 
-| Milestone | Deliverable | Acceptance |
-|---|---|---|
-| M1 | Signed receipt RPC | Same advisory lock as submit; own-actor scope; current session and thread visibility; anon and direct table access denied |
-| M2 | Repository adapter | Validates contract, workspace, request ID, thread ID and acknowledgement |
-| M3 | Opaque browser recovery store | Stores only request UUIDs; workspace/user scoped; storage errors degrade safely |
-| M4 | Native portal recovery | Reload and browser-closure recovery; committed command opens the original thread; missing receipt is safe to re-enter |
-| M5 | SQL acceptance | Found/missing receipt, actor isolation, revoked session, revoked HR visibility and RPC execute grants |
-| M6 | GoTrue/Chromium acceptance | Two independent signed users; simulated response loss after commit; page reload recovers the same request; exactly one thread |
-| M7 | Regression and responsive acceptance | Existing native lifecycle, desktop/tablet/mobile, light/dark, no browser errors |
-| M8 | Release certification | Migration replay, manifest parity, public-main merge, Cloudflare deployment and exact hosted asset fingerprints |
+| Milestone | Deliverable                          | Acceptance                                                                                                                                |
+| --------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| M1        | Signed receipt RPC                   | Same advisory lock as submit; own-actor scope; current session and thread visibility; anon and direct table access denied                 |
+| M2        | Repository adapter                   | Validates contract, workspace, request ID, thread ID and acknowledgement                                                                  |
+| M3        | Opaque browser recovery store        | Stores only request UUIDs; workspace/user scoped; storage errors degrade safely                                                           |
+| M4        | Native portal recovery               | Reload and browser-closure recovery; committed command opens the original thread; missing receipt is safe to re-enter                     |
+| M5        | SQL acceptance                       | Found/missing receipt, actor isolation, revoked session, revoked HR visibility, RPC grants, and receipt lookup waiting on the submit lock |
+| M6        | GoTrue/Chromium acceptance           | Two independent signed users; simulated response loss after commit; page reload recovers the same request; exactly one thread             |
+| M7        | Regression and responsive acceptance | Existing native lifecycle, desktop/tablet/mobile, light/dark, no browser errors                                                           |
+| M8        | Release certification                | Migration replay, manifest parity, public-main merge, Cloudflare deployment and exact hosted asset fingerprints                           |
 
 ## Invariants
 
@@ -41,4 +41,4 @@ Recover a command whose database transaction committed but whose HTTP response d
 
 ## Verification evidence
 
-Source candidate workflow `47982158849` passed both disposable PostgreSQL and real GoTrue/Chromium jobs, including the full-page-reload recovery scenario, two independent signed users, one-thread idempotency, four viewport sizes, and light/dark themes. The current-main integration must pass the same checks before merge. The additive `20261208050000` migration is not applied to production; production still exposes the original six signed RPC wrappers. `INTRACOM_NATIVE_ENABLED=false` remains unchanged.
+Current-main workflow `48082828936` passed both disposable PostgreSQL and real GoTrue/Chromium jobs. It verified 11/11 repository/recovery unit tests; signed RPC and session fixtures; directory reconciliation; independent concurrent transactions; receipt lookup waiting on the same advisory lock as an in-flight submit; ambiguous response retry; full-page-reload recovery with exactly one committed thread; four viewport sizes; six native surfaces; and light/dark themes. The additive `20261208050000` migration is not applied to production; production still exposes the original six signed RPC wrappers. `INTRACOM_NATIVE_ENABLED=false` remains unchanged.
