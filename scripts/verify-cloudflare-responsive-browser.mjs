@@ -66,6 +66,7 @@ try {
       '<html lang="en" data-aps-monday-theme="' + theme + '">' +
       '<head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+      '<link rel="icon" href="' + base + '/APSYNTRACRM/frontend/apsyntra-logo.webp" type="image/webp">' +
       '<link rel="stylesheet" href="' + base + '/APSYNTRACRM/frontend/apsyntra-styles.bundle.css">' +
       '</head><body><div id="app"><div class="shell">' +
       '<aside class="aps-sidebar"><div class="sidebar-brand-wrap">' +
@@ -95,7 +96,10 @@ try {
   const shellErrors = [];
   shellPage.on('pageerror', error => shellErrors.push(error.message));
   shellPage.on('console', message => {
-    if (message.type() === 'error') shellErrors.push(message.text());
+    if (message.type() === 'error') {
+      const location = message.location();
+      shellErrors.push(message.text() + (location.url ? ' (' + location.url + ')' : ''));
+    }
   });
   shellPage.on('requestfailed', request => {
     if (request.url().includes('apsyntra-styles.bundle.css')) {
