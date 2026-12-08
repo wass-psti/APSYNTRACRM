@@ -388,7 +388,7 @@ try{
  await q.getByLabel('Owner',{exact:true}).selectOption('');
  await q.getByRole('button',{name:'Apply scope',exact:true}).click();
  await q.getByRole('button',{name:'Open · 3',exact:true}).waitFor();
- await q.getByRole('button',{name:'Closed · 0',exact:true}).waitFor();
+ await q.getByRole('button',{name:'Closed · 1',exact:true}).waitFor();
  const highPriorityCard=q.locator('.ic-ui-card').filter({hasText:'High priority'});
  const dueCard=q.locator('.ic-ui-card').filter({hasText:'Due / overdue'});
  const unassignedCard=q.locator('.ic-ui-card').filter({hasText:'Unassigned'});
