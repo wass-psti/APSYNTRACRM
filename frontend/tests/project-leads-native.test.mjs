@@ -9,7 +9,7 @@ function fixture(){
  const api={rpc:async(name,args)=>{calls.push({name,args});return {contract:name.replaceAll("_","-").replace("project-leads-","project-leads-"),workspaceId,crmUserId:user,actor:{id,role,commercial:["admin","sales_estimator"].includes(role)},items:[],nextCursor:null};}};
  return {auth,api,calls,setRole:r=>role=r};
 }
-test("inactive native registration has exactly four roles",()=>{assert.equal(PROJECT_LEADS_ENABLED,false);assert.deepEqual(PROJECT_LEADS_APPLICATION.roles,["admin","sales_estimator","engineer","viewer"]);});
+test("activated native registration has exactly four roles",()=>{assert.equal(PROJECT_LEADS_ENABLED,true);assert.deepEqual(PROJECT_LEADS_APPLICATION.roles,["admin","sales_estimator","engineer","viewer"]);});
 test("signed registry uses bounded request and no browser actor",async()=>{const f=fixture();const r=createProjectLeadsRepository({...f,workspaceId});await r.registry();assert.deepEqual(f.calls,[{name:"project_leads_registry_v1",args:{p_workspace_id:workspaceId,p_limit:25,p_query:"",p_stage:null,p_cursor_at:null,p_cursor_id:null}}]);assert.throws(()=>r.registry({limit:101}));});
 test("advanced filters use a bounded signed request and preserve legacy unfiltered contract",async()=>{
  const f=fixture();
@@ -63,10 +63,10 @@ test("central signed mapping and bulk dispatch retain roles and integer revision
   }
   throw Error("Unexpected RPC "+name);
  }};
- const inactive=new UserRoleManagementClient(api,{auth:f.auth});
+ const inactive=new UserRoleManagementClient(api,{auth:f.auth,projectLeadsEnabled:false});
  assert.equal((await inactive.snapshot(workspaceId)).projectLeadsAccessAvailable,undefined);
  assert.equal(calls.some(c=>c.name.startsWith("project_leads")),false);
- const client=new UserRoleManagementClient(api,{auth:f.auth,projectLeadsEnabled:true});
+ const client=new UserRoleManagementClient(api,{auth:f.auth});
  const snapshot=await client.snapshot(workspaceId);
  assert.equal(nativeAccessModuleOptions([],snapshot)[0][0],"project-leads");
  const plan=planNativeApplicationBatch(snapshot,{userIds:[target,missing],actorUserId:user,applications:[{moduleId:"project-leads",role:null}],enabled:true});
@@ -93,9 +93,9 @@ test("disabled shell never loads bundle; mounted host is retained and disposed o
  const f=fixture(),container={isConnected:true,textContent:""};let loaded=0,disposed=0,mounted=0;
  const load=async()=>{loaded++;return {createProjectLeadsHost:()=>({sync:()=>{mounted++;return {ready:Promise.resolve(true)};},dispose:()=>{disposed++;}})};};
  const input={container,auth:f.auth,api:f.api,workspaceId};
- assert.equal(await createProjectLeadsHostSync({load})(input),false);
+ assert.equal(await createProjectLeadsHostSync({enabled:false,load})(input),false);
  assert.equal(loaded,0);
- const sync=createProjectLeadsHostSync({enabled:true,load});
+ const sync=createProjectLeadsHostSync({load});
  assert.equal(await sync(input),true);assert.equal(await sync(input),true);
  assert.equal(loaded,1);assert.equal(mounted,1);
  assert.equal(await sync({...input,workspaceId:id}),false);assert.equal(disposed,1);
