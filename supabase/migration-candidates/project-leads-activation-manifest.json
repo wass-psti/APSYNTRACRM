@@ -5,19 +5,49 @@
   "activation_order": [
     {
       "path": "supabase/migration-candidates/project-leads-foundation.sql",
-      "git_blob_sha": "377039b89b4e0b1d583a568a63c38dec9e054b79"
+      "git_blob_sha": "377039b89b4e0b1d583a568a63c38dec9e054b79",
+      "version": "20261208072142",
+      "name": "cp_pl_pde_01h_uat_2b_foundation",
+      "file": "20261208072142_cp_pl_pde_01h_uat_2b_foundation.sql",
+      "bytes": 70699,
+      "sha256": "238f77d146b8a4dcee7fd6d9bda38654cf41a3c837db40682bd0be4ffd69309b",
+      "production_registered": true
     },
     {
       "path": "supabase/migration-candidates/project-leads-signed-registry.sql",
-      "git_blob_sha": "42fd62545c2f2e2de0cad1c1fbd58a4197266b7e"
+      "git_blob_sha": "42fd62545c2f2e2de0cad1c1fbd58a4197266b7e",
+      "version": "20261208072209",
+      "name": "cp_pl_pde_01h_uat_2b_signed_registry",
+      "file": "20261208072209_cp_pl_pde_01h_uat_2b_signed_registry.sql",
+      "bytes": 44824,
+      "sha256": "e5507e251f3fba17088c54ec1915fba8fcf5ce9f94a431f174bbee693b71d474",
+      "production_registered": true
     },
     {
       "path": "supabase/migration-candidates/project-leads-access-management.sql",
-      "git_blob_sha": "f860bfcf9fd1f47e184041b670ea8ee84d6a1a50"
+      "git_blob_sha": "f860bfcf9fd1f47e184041b670ea8ee84d6a1a50",
+      "version": "20261208072227",
+      "name": "cp_pl_pde_01h_uat_2b_access_management",
+      "file": "20261208072227_cp_pl_pde_01h_uat_2b_access_management.sql",
+      "bytes": 9799,
+      "sha256": "acbebd95e38ac46a9d9f90612a79d7edbcbfff01542af739967879dfbdee273f",
+      "production_registered": true
     },
     {
       "path": "supabase/migration-candidates/project-leads-launch-configuration.sql",
-      "qualification": "Exact original seed values; twice-applied disposable acceptance"
+      "qualification": "Exact original seed values; twice-applied disposable acceptance",
+      "git_blob_sha": "96d7b068f8fd25dbbd87c4518c57939c91a321fd",
+      "version": "20261208072246",
+      "name": "cp_pl_pde_01h_uat_2b_launch_configuration",
+      "file": "20261208072246_cp_pl_pde_01h_uat_2b_launch_configuration.sql",
+      "bytes": 15521,
+      "sha256": "471c1dde98a5e62d49bc2952a98cac536a63120e4674a9211ebf7894e2cc876e",
+      "production_registered": true
     }
-  ]
+  ],
+  "certified_candidate": "26e1e08ffa5e1b29f799d485fe4df54df7adc8a4",
+  "qualified_merge": "efca28e24af81cc2d205419ac55fb5457b314303",
+  "qualification_workflow": 48009199526,
+  "activation_ledger_delta": 4,
+  "production_configuration_verified": true
 }
