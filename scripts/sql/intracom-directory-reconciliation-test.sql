@@ -4,7 +4,9 @@
 insert into private.tt_department_catalog values ('00000000-0000-4000-8000-000000000001','General Administration');
 insert into dda.department(workspace_id,id,name) values
  ('00000000-0000-4000-8000-000000000001','IT','Information Technology'),
- ('00000000-0000-4000-8000-000000000001','OJT_PENDING','OJT placement pending');
+ ('00000000-0000-4000-8000-000000000001','OJT_PENDING','OJT placement pending'),
+ ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000099','General Administration'),
+ ('00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000098','General Administration');
 insert into public.profiles values
  ('00000000-0000-4000-8000-000000000021','Fixture Missing DDA','active'),
  ('00000000-0000-4000-8000-000000000022','Fixture Moved OJT','active'),
@@ -13,14 +15,16 @@ insert into public.profiles values
  ('00000000-0000-4000-8000-000000000025','Fixture OJT','active'),
  ('00000000-0000-4000-8000-000000000026','Fixture IT fallback','active'),
  ('00000000-0000-4000-8000-000000000027','Fixture Unassigned','active'),
- ('00000000-0000-4000-8000-000000000028','Fixture Unknown','active');
+ ('00000000-0000-4000-8000-000000000028','Fixture Unknown','active'),
+ ('00000000-0000-4000-8000-000000000029','Fixture DDA GA fallback','active');
 insert into public.workspace_members
-select '00000000-0000-4000-8000-000000000001',id,true from public.profiles where id between '00000000-0000-4000-8000-000000000021' and '00000000-0000-4000-8000-000000000028';
+select '00000000-0000-4000-8000-000000000001',id,true from public.profiles where id between '00000000-0000-4000-8000-000000000021' and '00000000-0000-4000-8000-000000000029';
 insert into dda.person values
  ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000022','Fixture Moved OJT','OJT_PENDING',''),
  ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000023','Fixture Same Name','HR',''),
  ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000026','Fixture IT fallback','IT',''),
- ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000028','Fixture Unknown','ENG','');
+ ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000028','Fixture Unknown','ENG',''),
+ ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000029','Fixture DDA GA fallback','00000000-0000-4000-8000-000000000099','');
 insert into private.tt_employee_departments values
  ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000021','Engineering'),
  ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000022','Engineering'),
@@ -35,13 +39,20 @@ create temporary table before_dda as select * from dda.person;
 create temporary table before_departments as select * from dda.department;
 create temporary table before_tt as select * from private.tt_employee_departments;
 \ir ../../supabase/migration-candidates/intracom-directory-reconciliation.sql
+\ir ../../supabase/migration-candidates/intracom-directory-ga-canonical-fix.sql
 
 do $$
 declare w uuid:='00000000-0000-4000-8000-000000000001';
 begin
  assert (select array_agg(department_id order by id) from intracom.directory_people where workspace_id=w and id between '00000000-0000-4000-8000-000000000021' and '00000000-0000-4000-8000-000000000028') is not distinct from array['ENG','ENG','GA','HR','OJT_PENDING','IT',null,null]::text[];
- assert (select count(*) from intracom.directory_people where workspace_id=w)=11;
+ assert (select count(*) from intracom.directory_people where workspace_id=w)=12;
  assert (select count(*) from intracom.directory_departments where workspace_id=w and id='GA')=1;
+ assert (select count(*) from intracom.directory_departments where workspace_id=w and lower(btrim(name))='general administration')=1;
+ assert (select id from intracom.directory_departments where workspace_id=w and lower(btrim(name))='general administration')='GA';
+ assert exists(select 1 from dda.department where workspace_id=w and id='00000000-0000-4000-8000-000000000099');
+ assert not exists(select 1 from intracom.directory_departments where workspace_id=w and id='00000000-0000-4000-8000-000000000099');
+ assert exists(select 1 from intracom.directory_departments where workspace_id='00000000-0000-4000-8000-000000000002' and id='00000000-0000-4000-8000-000000000098');
+ assert (select department_id from intracom.directory_people where workspace_id=w and id='00000000-0000-4000-8000-000000000029')='GA';
  assert not exists(select 1 from intracom.directory_departments where workspace_id<>w and id='GA');
  assert not exists(select 1 from dda.department where id='GA');
  assert not exists((select * from intracom.department_grant except select * from before_grants) union all (select * from before_grants except select * from intracom.department_grant));
