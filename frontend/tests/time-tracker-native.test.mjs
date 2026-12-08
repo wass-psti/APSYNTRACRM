@@ -333,8 +333,13 @@ test('an unavailable HR OJT read does not block the existing full attendance Log
  assert.equal(snapshot.ojtPeerReadUnavailable,true);
  const rows=timeTrackerLogRowsForSnapshot(snapshot);
  assert.deepEqual(rows.map(row=>row.id),['session-1']);
- const reports=renderTimeTrackerNative({result:snapshot,view:'reports'});
- assert.match(reports,/OJT intern attendance is temporarily unavailable/);
+ for(const view of ['log','reports','calendar']){
+  const rendered=renderTimeTrackerNative({result:snapshot,view,adminEligible:true,adminCanCreate:true});
+  assert.match(rendered,/OJT intern attendance is temporarily unavailable/,view);
+  assert.match(rendered,/Standard attendance remains available/,view);
+ }
+ const clock=renderTimeTrackerNative({result:snapshot,view:'clock'});
+ assert.doesNotMatch(clock,/OJT intern attendance is temporarily unavailable/);
  assert.equal(s.rpcCalls('timetracker_shared_read_snapshot'),1);
 });
 
