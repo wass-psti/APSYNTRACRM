@@ -34,6 +34,13 @@ try{
  await page.getByLabel("Inactive days",{exact:true}).fill("7");
  await page.waitForFunction(()=>window.plFixture.calls.some(c=>c.name==="project_leads_registry_filtered_v1"&&c.args.p_cursor_id===null&&c.args.p_filters.typeKey==="project"&&c.args.p_filters.sourceKey==="email"&&c.args.p_filters.assigneeId&&c.args.p_filters.stuck==="false"&&c.args.p_filters.fromDate==="2026-12-01"&&c.args.p_filters.toDate==="2026-12-31"&&c.args.p_filters.inactiveDays===7));
  await page.getByRole("button",{name:"Clear filters"}).click();
+ await page.getByRole("navigation",{name:"Registry views"}).getByRole("button",{name:"Pipeline",exact:true}).click();
+ await page.getByRole("region",{name:"Pipeline Kanban",exact:true}).waitFor();
+ await page.getByRole("navigation",{name:"Registry views"}).getByRole("button",{name:"All leads",exact:true}).click();
+ await page.getByText("First Lead",{exact:true}).waitFor();
+ assert.equal(await page.locator(".pl-original-sidebar").evaluate(e=>getComputedStyle(e).backgroundColor),"rgb(27, 40, 51)");
+ assert.equal(await page.locator(".pl-original-main").evaluate(e=>getComputedStyle(e).backgroundColor),"rgb(238, 241, 244)");
+ assert.equal(await page.getByRole("navigation",{name:"Registry views"}).locator("[aria-disabled=true]").filter({hasText:"Product catalog"}).count(),1);
  for(const [mode,region] of [["Kanban","Pipeline Kanban"],["Calendar","Lead due-date calendar"],["Timeline","Lead timeline"]]){
   await page.getByRole("button",{name:mode,exact:true}).click();
   await page.getByRole("region",{name:region,exact:true}).waitFor();
@@ -122,7 +129,7 @@ try{
   await page.getByRole("button",{name:"View client Fixture Client"}).click();
   await page.getByRole("region",{name:"Quote value by currency",exact:true}).waitFor();
   assert.equal(await page.getByRole("button",{name:"Edit client",exact:true}).count(),role==="sales_estimator"?1:0);
-  await page.getByRole("navigation",{name:"Registry views",exact:true}).getByRole("button",{name:"Leads",exact:true}).click();
+  await page.getByRole("navigation",{name:"Registry views",exact:true}).getByRole("button",{name:"All leads",exact:true}).click();
   await page.getByText("First Lead",{exact:true}).waitFor();
  }
  for(const width of [390,768,1440]){

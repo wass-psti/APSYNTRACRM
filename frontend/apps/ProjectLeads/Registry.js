@@ -1,5 +1,6 @@
 import { createElement as h,useEffect,useState } from "react";
 import { ProjectLeadsRoleEditor,roleLabels } from "./RoleEditor.js";
+import { ProjectLeadsShell } from "./ProjectLeadsShell.js";
 import { RegistryViews } from "./RegistryViews.js";
 import { ClientDetail } from "./ClientDetail.js";
 import { ClientMasterEditor,canWriteClient } from "./ClientForms.js";
@@ -69,6 +70,12 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
   return ()=>{active=false;};
  },[repository,stageRequest]);
  function select(value){setCreatingClient(false);setSelectedClient(null);setView("table");setDirectory(value);setPages([null]);setSearch("");setQuery("");setStage("");setFilters({});setClientName("");}
+ function navigate(value){
+  if(value==="pipeline"){
+   select("registry");setView("kanban");
+   if(!configuration)setStageRequest(previous=>previous+1);
+  }else select(value);
+ }
  function changeFilter(key,value){setPages([null]);setFilters(previous=>({...previous,[key]:value}));}
  function filterClient(row){select("registry");setFilters({clientId:row.id});setClientName(row.name);}
  function selectFilter(label,key,options,optionValue="key"){
@@ -76,12 +83,7 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
    h("option",{value:""},"All"),...options.map(item=>h("option",{key:item[optionValue],value:item[optionValue]},item.label||item.name))));
  }
  return h("section",{"aria-label":"Project Leads registry",className:"project-leads-registry","data-pl-react-root":""},
-  h("h2",null,"Project Leads Pre-Design Engineering"),
-  h("p",null,state.actor?"Signed in · "+roleLabels[state.actor.role]:"Native registry"),
-  h("nav",{className:"pl-controls","aria-label":"Registry views"},
-   h("button",{type:"button","aria-pressed":directory==="registry",onClick:()=>select("registry")},"Leads"),
-   h("button",{type:"button","aria-pressed":directory==="clients",onClick:()=>select("clients")},"Clients"),
-   state.actor?.role==="admin"&&accessRepository?h("button",{type:"button",disabled:state.loading,"aria-pressed":roleView,onClick:()=>select("roles")},"Role Configuration"):null),
+  h(ProjectLeadsShell,{actor:state.actor?roleLabels[state.actor.role]:null,active:directory==="registry"&&view==="kanban"?"pipeline":directory,canManageRoles:state.actor?.role==="admin"&&!!accessRepository,onNavigate:navigate},
   roleView&&state.actor?.role==="admin"&&accessRepository?h(ProjectLeadsRoleEditor,{repository:accessRepository,actorUserId}):
    roleView?null:creatingClient?h(ClientMasterEditor,{repository,onSaved:row=>{setCreatingClient(false);setSelectedClient(row);},onCancel:()=>setCreatingClient(false),onOpenClient:row=>{setCreatingClient(false);setSelectedClient(row);}}):selectedClient?h(ClientDetail,{key:selectedClient.id,repository,clientId:selectedClient.id,onBack:()=>{setSelectedClient(null);setReload(v=>v+1);},onOpenClient:setSelectedClient,onFilter:()=>filterClient(selectedClient)}):h("div",null,
     directory==="clients"&&canWriteClient(state.actor)?h("button",{type:"button",onClick:()=>setCreatingClient(true)},"Add client"):null,
@@ -109,5 +111,5 @@ export function ProjectLeadsRegistry({repository,accessRepository,actorUserId,on
      h("button",{type:"button",disabled:state.loading||pages.length===1,onClick:()=>setPages([null])},"First page"),
      h("button",{type:"button",disabled:state.loading||pages.length===1,onClick:()=>setPages(previous=>previous.slice(0,-1))},"Previous page"),
      h("button",{type:"button",disabled:state.loading||!state.cursor,onClick:()=>setPages(previous=>[...previous,state.cursor])},"Next page"),
-     h("button",{type:"button",disabled:state.loading,onClick:()=>setReload(value=>value+1)},"Refresh"))));
+     h("button",{type:"button",disabled:state.loading,onClick:()=>setReload(value=>value+1)},"Refresh")))));
 }
