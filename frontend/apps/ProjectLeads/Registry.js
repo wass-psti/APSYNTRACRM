@@ -1,26 +1,24 @@
 import { createElement as h,useEffect,useState } from "react";
-import { createProjectLeadsRepository } from "./native-repository.js";
 
-export function ProjectLeadsRegistry({auth,api,workspaceId,onReady}){
+export function ProjectLeadsRegistry({repository,onReady}){
  const [state,setState]=useState({loading:true,items:[],error:"",cursor:null});
  const [directory,setDirectory]=useState("registry");
  const [query,setQuery]=useState("");
  const [search,setSearch]=useState("");
  const [cursor,setCursor]=useState(null);
  useEffect(()=>{
-  let active=true,repository;
+  let active=true;
   setState({loading:true,items:[],error:"",cursor:null});
   async function load(){
    try{
-    repository=createProjectLeadsRepository({auth,api,workspaceId});
     const result=await repository[directory]({query:search,cursor});
     if(active)setState({loading:false,items:result.items,cursor:result.nextCursor,actor:result.actor,error:""});
    }catch{if(active)setState({loading:false,items:[],cursor:null,error:"Project Leads data unavailable. Reopen the application or retry."});}
    finally{if(active)onReady?.();}
   }
   void load();
-  return ()=>{active=false;repository?.close();};
- },[auth,api,workspaceId,directory,search,cursor,onReady]);
+  return ()=>{active=false;};
+ },[repository,directory,search,cursor,onReady]);
  function select(value){setDirectory(value);setCursor(null);}
  return h("section",{"aria-label":"Project Leads registry",className:"project-leads-registry"},
  h("h2",null,"Project Leads Pre-Design Engineering"),
