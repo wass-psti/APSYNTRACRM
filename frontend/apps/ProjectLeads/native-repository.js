@@ -27,6 +27,19 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
  function validateMutation(operation,id,version,fields){
   if(!["create","update","archive"].includes(operation)||!fields||typeof fields!=="object"||Array.isArray(fields)||(operation==="create"?(id!==null||version!==null):(!isWorkspaceId(id)||!Number.isInteger(version)||version<1)))throw Error("Invalid client mutation.");
  }
+ function leadArgs(id,version){
+  if(!isWorkspaceId(id)||!Number.isInteger(version)||version<1)throw Error("Invalid lead revision.");
+  return {p_lead_id:id,p_expected_version:version};
+ }
+ function fieldsObject(fields){
+  if(!fields||typeof fields!=="object"||Array.isArray(fields))throw Error("Invalid lead fields.");
+  return fields;
+ }
+ async function leadResult(name,args,id=null,versions=null){
+  const result=await request(name,args,"project-leads-lead-overview-v1"),lead=result.lead;
+  if(!isWorkspaceId(lead?.id)||(id&&lead.id!==id)||!Number.isInteger(lead.version)||lead.version<1||typeof lead.name!=="string"||typeof lead.leadNo!=="string"||typeof lead.stage?.key!=="string"||!Array.isArray(lead.assignees)||lead.assignees.some(a=>!isWorkspaceId(a.userId)||typeof a.roleOnLead!=="string")||(versions!==null&&!versions.includes(lead.version)))throw Error("Invalid lead overview response.");
+  return result;
+ }
  check();
  return {
   close(){closed=true;},
@@ -93,6 +106,23 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
    if(result.targetClientId!==target||result.archivedSourceClientId!==source)throw Error("Invalid client merge response.");
    return result;
   },
+  async leadOverview(id){
+   if(!isWorkspaceId(id))throw Error("Invalid lead identity.");
+   return leadResult("project_leads_lead_overview_v1",{p_lead_id:id},id);
+  },
+  async leadDuplicates(clientId,name,excluded=null){
+   if(!isWorkspaceId(clientId)||typeof name!=="string"||!name.trim()||name.length>240||(excluded!==null&&!isWorkspaceId(excluded)))throw Error("Invalid lead duplicate check.");
+   const result=await request("project_leads_lead_duplicates_v1",{p_client_id:clientId,p_name:name,p_excluded_lead_id:excluded},"project-leads-lead-duplicates-v1");
+   if(result.threshold!==0.9||!Array.isArray(result.duplicates)||result.duplicates.length>5||result.duplicates.some(a=>!isWorkspaceId(a.id)||typeof a.name!=="string"))throw Error("Invalid lead duplicate response.");
+   return result;
+  },
+  async createLead(fields){return leadResult("project_leads_create_lead_v1",{p_fields:fieldsObject(fields)},null,[1]);},
+  async updateLead(id,version,fields){return leadResult("project_leads_update_lead_v1",{...leadArgs(id,version),p_fields:fieldsObject(fields)},id,[version+1]);},
+  async replaceLeadAssignees(id,version,assignees,reason=null){
+   if(!Array.isArray(assignees)||!assignees.length||assignees.length>100||new Set(assignees.map(a=>a.userId)).size!==assignees.length||assignees.some(a=>!isWorkspaceId(a.userId)||typeof a.roleOnLead!=="string"||!a.roleOnLead.trim()||a.roleOnLead.length>40))throw Error("Invalid lead assignees.");
+   return leadResult("project_leads_replace_assignees_v1",{...leadArgs(id,version),p_assignees:assignees.map(({userId,roleOnLead})=>({userId,roleOnLead})),p_reason:reason},id,[version+1]);
+  },
+  async changeLeadStage(id,version,fields){return leadResult("project_leads_change_stage_v1",{...leadArgs(id,version),p_fields:fieldsObject(fields)},id,[version,version+1]);},
   clients({limit=25,query="",cursor=null}={}){
    pageArgs(limit,query);
    if(cursor&&(!isWorkspaceId(cursor.id)||typeof cursor.name!=="string"))throw Error("Invalid client cursor.");

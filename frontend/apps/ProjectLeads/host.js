@@ -2,10 +2,10 @@ import { mountReactHost } from "../../react/host/mount-react-host.js";
 import { createProjectLeadsRepository } from "./native-repository.js";
 import { createProjectLeadsAccessRepository } from "./access-repository.js";
 import { ProjectLeadsRegistry } from "./Registry.js";
-import { PROJECT_LEADS_ENABLED } from "./registration.js";
+import { PROJECT_LEADS_ENABLED,PROJECT_LEADS_LIFECYCLE_ENABLED } from "./registration.js";
 import { WORK_MANAGEMENT_WORKSPACE_ID } from "../../workspace-identity.js";
 
-export function createProjectLeadsHost({enabled=PROJECT_LEADS_ENABLED,mount=mountReactHost,createRepository=createProjectLeadsRepository,createAccessRepository=createProjectLeadsAccessRepository}={}){
+export function createProjectLeadsHost({enabled=PROJECT_LEADS_ENABLED,lifecycleEnabled=PROJECT_LEADS_LIFECYCLE_ENABLED,mount=mountReactHost,createRepository=createProjectLeadsRepository,createAccessRepository=createProjectLeadsAccessRepository}={}){
  let active=null;
  function dispose(){
   const previous=active;active=null;
@@ -20,7 +20,7 @@ export function createProjectLeadsHost({enabled=PROJECT_LEADS_ENABLED,mount=moun
   const repository=createRepository({auth,api,workspaceId,isCurrent});
   const accessRepository=createAccessRepository({auth,api,workspaceId,isCurrent});
   try{
-   const mounted=mount(container,ProjectLeadsRegistry,{repository,accessRepository,actorUserId:auth.userId});
+   const mounted=mount(container,ProjectLeadsRegistry,{repository,accessRepository,actorUserId:auth.userId,lifecycleEnabled});
    active={container,auth,api,workspaceId,userId:auth.userId,repository,accessRepository,mounted};
    return mounted;
   }catch(error){repository.close();accessRepository.close();throw error;}

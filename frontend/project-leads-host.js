@@ -1,4 +1,4 @@
-import { PROJECT_LEADS_ENABLED,PROJECT_LEADS_APPLICATION } from "./apps/ProjectLeads/registration.js";
+import { PROJECT_LEADS_ENABLED,PROJECT_LEADS_APPLICATION,PROJECT_LEADS_LIFECYCLE_ENABLED } from "./apps/ProjectLeads/registration.js";
 import { WORK_MANAGEMENT_WORKSPACE_ID } from "./workspace-identity.js";
 
 export const PROJECT_LEADS_SECTION=PROJECT_LEADS_APPLICATION.id;
@@ -21,7 +21,7 @@ async function loadBundle(container){
  return import("./apps/ProjectLeads/generated/project-leads-react-host.js");
 }
 
-export function createProjectLeadsHostSync({enabled=PROJECT_LEADS_ENABLED,load=loadBundle}={}){
+export function createProjectLeadsHostSync({enabled=PROJECT_LEADS_ENABLED,lifecycleEnabled=PROJECT_LEADS_LIFECYCLE_ENABLED,load=loadBundle}={}){
  let active=null;
  function dispose(){
   const previous=active;active=null;
@@ -39,7 +39,7 @@ export function createProjectLeadsHostSync({enabled=PROJECT_LEADS_ENABLED,load=l
   request.ready=Promise.resolve().then(async()=>{
    const module=await load(container);
    if(!valid())return false;
-   const host=module.createProjectLeadsHost({enabled:true});
+   const host=module.createProjectLeadsHost({enabled:true,lifecycleEnabled});
    request.host=host;
    const mounted=host.sync({container,auth,api,workspaceId,isCurrent:valid});
    if(!mounted)return false;
