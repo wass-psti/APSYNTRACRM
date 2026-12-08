@@ -24,7 +24,7 @@ INSERT INTO public.workspace_members VALUES
  ('11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true),
  ('11111111-1111-4111-8111-111111111111','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true);
 
-\i supabase/migrations/20261204140000_cp_shell_04_workspace_app_order.sql
+\i supabase/migrations/20261208024100_cp_shell_04_workspace_app_order.sql
 
 -- expect_denied(sql): the statement must raise.
 CREATE FUNCTION public.expect_denied(statement text) RETURNS void LANGUAGE plpgsql AS $$
