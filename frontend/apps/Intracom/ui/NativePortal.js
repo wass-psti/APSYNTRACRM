@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { createIntracomRepository } from "../native-repository.js";
+import { createBrowserCommandRecoveryStore } from "../command-recovery.js";
 import { PRIORITIES, OUTCOMES, STATUSES, TYPES } from "../contracts.js";
 import {
   Badge,
@@ -560,6 +561,14 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
     () => createIntracomRepository({ auth, api, workspaceId }),
     [auth, api, workspaceId],
   );
+  const recoveryStore = useMemo(
+    () =>
+      createBrowserCommandRecoveryStore({
+        workspaceId,
+        userId: signedUser,
+      }),
+    [workspaceId, signedUser],
+  );
   const readyRef = useRef(false);
   const pendingRef = useRef(null);
   const busyRef = useRef(false);
@@ -591,11 +600,81 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
   const [notice, setNotice] = useState("");
   const [loadError, setLoadError] = useState("");
   const [formErrors, setFormErrors] = useState({});
+  const [recoveryPending, setRecoveryPending] = useState(false);
 
   const active = useCallback(
     () => auth?.isSignedIn === true && auth.userId === signedUser,
     [auth, signedUser],
   );
+
+  const recoverPendingCommands = useCallback(async () => {
+    const pendingRequests = recoveryStore.pending();
+    if (!pendingRequests.length) {
+      setRecoveryPending(false);
+      return true;
+    }
+
+    setRecoveryPending(true);
+    const recovered = [];
+    let notCommitted = 0;
+    let unresolved = 0;
+
+    for (const requestId of pendingRequests) {
+      try {
+        const receipt = await repository.loadReceipt(requestId);
+        if (!active()) return false;
+
+        if (!receipt.found) {
+          recoveryStore.clear(requestId);
+          notCommitted += 1;
+          continue;
+        }
+
+        const value = await repository.loadThread(receipt.response.threadId);
+        if (!active()) return false;
+        recoveryStore.clear(requestId);
+        recovered.push(value);
+      } catch (error) {
+        const code = String(error?.code || "");
+        if (["42501", "28000", "P0002"].includes(code)) {
+          recoveryStore.clear(requestId);
+          setNotice(
+            "A previous submission is no longer available to this account.",
+          );
+        } else {
+          unresolved += 1;
+        }
+      }
+    }
+
+    setRecoveryPending(unresolved > 0);
+    if (unresolved > 0) {
+      setNotice(
+        "A previous submission could not be confirmed. Select Refresh to retry before starting another command.",
+      );
+      return false;
+    }
+
+    if (recovered.length) {
+      setDetail(recovered[recovered.length - 1]);
+      setPage("detail");
+      setNotice(
+        recovered.length === 1
+          ? "Recovered a previously committed submission."
+          : "Recovered " +
+              recovered.length +
+              " previously committed submissions.",
+      );
+    } else if (notCommitted) {
+      setNotice(
+        notCommitted === 1
+          ? "A previous submission did not commit. You can safely submit it again."
+          : "Previous submissions did not commit. You can safely submit them again.",
+      );
+    }
+
+    return true;
+  }, [active, recoveryStore, repository]);
 
   const departments = directory?.departments || [];
   const people = directory?.people || [];
@@ -626,12 +705,15 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
         const nextDirectory = await repository.loadDirectory();
         if (cancelled || !active()) return;
         setDirectory(nextDirectory);
+        const hadPendingCommands = recoveryStore.pending().length > 0;
+        await recoverPendingCommands();
+        if (cancelled || !active()) return;
         const result = await repository.listThreads({ groupOnly: true });
         if (cancelled || !active()) return;
         setItems(result.items);
         setCursor(result.nextCursor);
         setFilter({ groupOnly: true });
-        setNotice("Connected to native CRM data.");
+        if (!hadPendingCommands) setNotice("Connected to native CRM data.");
       } catch (error) {
         if (!cancelled && active()) {
           setLoadError(
@@ -651,7 +733,7 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
     return () => {
       cancelled = true;
     };
-  }, [repository, active, attempt, onReady]);
+  }, [repository, active, attempt, onReady, recoverPendingCommands]);
 
   useEffect(() => {
     if (!rootRef.current || page !== "detail" || !detail || !focusTarget) {
@@ -665,6 +747,12 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
   }, [page, detail, focusTarget]);
 
   function blockPendingNavigation() {
+    if (recoveryPending) {
+      setNotice(
+        "A previous submission is still being checked. Select Refresh to retry.",
+      );
+      return true;
+    }
     if (!pendingRef.current) return false;
     setNotice(
       "Retry the unchanged submission before navigating or starting another command.",
@@ -757,16 +845,19 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
       );
     }
     if (!pendingRef.current) {
-      pendingRef.current = {
-        key,
-        command: {
-          requestId: globalThis.crypto.randomUUID(),
-          threadId: thread?.id ?? null,
-          expectedVersion: thread?.version ?? null,
-          action,
-          record,
-        },
+      const command = {
+        requestId: globalThis.crypto.randomUUID(),
+        threadId: thread?.id ?? null,
+        expectedVersion: thread?.version ?? null,
+        action,
+        record,
       };
+      pendingRef.current = { key, command };
+      if (!recoveryStore.remember(command.requestId)) {
+        setNotice(
+          "This browser could not save the recovery reference. Keep this tab open until the submission is confirmed.",
+        );
+      }
     }
 
     let result;
@@ -778,11 +869,13 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
           String(error?.code || ""),
         )
       ) {
+        recoveryStore.clear(pendingRef.current.command.requestId);
         pendingRef.current = null;
       }
       throw error;
     }
 
+    recoveryStore.clear(pendingRef.current.command.requestId);
     pendingRef.current = null;
     setNotice("Saved to CRM.");
     setFormErrors({});
@@ -977,6 +1070,17 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
   }
 
   function refresh() {
+    if (recoveryPending) {
+      void perform(async () => {
+        const resolved = await recoverPendingCommands();
+        if (!resolved || !active()) return;
+        const nextDirectory = await repository.loadDirectory();
+        if (!active()) return;
+        setDirectory(nextDirectory);
+        await refreshPageData(nextDirectory);
+      });
+      return;
+    }
     if (blockPendingNavigation()) return;
     void perform(async () => {
       const nextDirectory = await repository.loadDirectory();
