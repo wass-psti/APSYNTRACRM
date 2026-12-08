@@ -5,12 +5,12 @@ Latest public main baseline before CP-INTRACOM-UI-05A: `84f90a999ab372dce514f26b
 Original INTRACOM foundation was integrated via PR #1069; the directory reconciliation candidate was added through the subsequent 03B work.
 The four existing SQL candidates are intentionally outside the production migration directory. They are proposed ordered activation sources, not applied migrations.
 
-| Order | Existing source under supabase/migration-candidates | Bytes | SHA-256 |
-| --- | --- | ---: | --- |
-| 1 | intracom-core-persistence.sql | 19685 | 2b612356376d39643c49c5e3db6924195f829d70a929ad74a9137a9a1bd6a9b9 |
-| 2 | intracom-core-read.sql | 14229 | 783cb6f0e042c17827caadc93b368978d226e2d7e6d0971953e3d429ab786688 |
-| 3 | intracom-signed-rpc.sql | 14707 | f819269bbc690387ea149a392710b5b025b5869734d65496a74f5151628d8bfe |
-| 4 | intracom-directory-reconciliation.sql | 6163 | 5eb16470b1ccaacb1c70f7e676e4b12ee5a903ff4865d4d37b6e0fff024a3bae |
+| Order | Existing source under supabase/migration-candidates | Bytes | SHA-256                                                          |
+| ----- | --------------------------------------------------- | ----: | ---------------------------------------------------------------- |
+| 1     | intracom-core-persistence.sql                       | 19685 | 2b612356376d39643c49c5e3db6924195f829d70a929ad74a9137a9a1bd6a9b9 |
+| 2     | intracom-core-read.sql                              | 14229 | 783cb6f0e042c17827caadc93b368978d226e2d7e6d0971953e3d429ab786688 |
+| 3     | intracom-signed-rpc.sql                             | 14707 | f819269bbc690387ea149a392710b5b025b5869734d65496a74f5151628d8bfe |
+| 4     | intracom-directory-reconciliation.sql               |  6163 | 5eb16470b1ccaacb1c70f7e676e4b12ee5a903ff4865d4d37b6e0fff024a3bae |
 
 Disposable evidence: workflow 47030202376 passed both PostgreSQL and GoTrue/Chromium jobs on candidate 76a442376a0ca377f7668fbe57aa5b92523e2876. Its tree exactly matched merge 5dd7f848a8fc77534d9d0438c9eef95801c96399. This is not production acceptance.
 
@@ -35,7 +35,6 @@ Still deferred by the native backend contract: notifications, read/follow state,
 ## 01B.3 replay readiness
 
 Before native activation, the three M45 inventory queries must include the INTRACOM schema when present. The existing historical catalog fixtures remain pinned after the 20261203100000 production anchor; newly registered migrations replay after them. Source manifests, the production ledger, and the production fingerprint/object identity snapshots still require exact reconciliation after authorized SQL application. Do not refresh those snapshots from disposable fixtures or treat a preflight delta as production parity.
-
 
 ## CP-INTRACOM-UI-05A — React/native integration boundary
 
