@@ -6489,12 +6489,12 @@ async function openTimeTrackerAdminEditor(recordIds,mode='single',{timeOnly=fals
 async function saveTimeTrackerAdminEditor(form){
  if(!form||form.id!=='tt-attendance-admin-form'||!timeTrackerAdminLogReady()||
     state.ttLogAdminBusy||!state.ttLogAdminEditor)return;
- if(!form.reportValidity())return;
  const editor=state.ttLogAdminEditor;
  if(editor.stale===true){
   state.ttLogAdminError='Attendance records changed while this editor was open. Close and reopen it to load the latest revision.';
   render();return;
  }
+ if(!form.reportValidity())return;
  if(editor.mode==='manual'){
   if(!editor.signedCreateReady||editor.uncertain||!TT_ATTENDANCE_MANAGER_ROLES.includes(state.ttAttendance.access.moduleRole)||
      editor.actorId!==auth.userId||editor.workspaceId!==state.context?.workspace_id||
