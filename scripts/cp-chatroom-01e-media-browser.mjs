@@ -290,9 +290,11 @@ try {
         conversionRequests.push(metadata.format);
         const fixture = legacyFixtures.find(
           (item) =>
-            item.format === metadata.format && item.buffer.equals(original.bytes),
+            item.format === metadata.format &&
+            item.buffer.equals(original.bytes),
         );
-        if (!fixture) return route.fulfill({ status: 503, body: "Unavailable" });
+        if (!fixture)
+          return route.fulfill({ status: 503, body: "Unavailable" });
         return route.fulfill({
           status: 200,
           contentType: "application/pdf",
@@ -947,7 +949,12 @@ try {
             readFileSync(await derivedDownload.path()),
             item.derived,
           );
-          console.log("CP_CHATROOM_LEGACY_CLIENT_PASS", item.name, width, theme);
+          console.log(
+            "CP_CHATROOM_LEGACY_CLIENT_PASS",
+            item.name,
+            width,
+            theme,
+          );
         } else
           console.log("CP_CHATROOM_01F2_PDF_PASS", item.name, width, theme);
       }
