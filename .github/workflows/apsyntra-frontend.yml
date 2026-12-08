@@ -583,6 +583,9 @@ jobs:
           set -euo pipefail
           BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
+          echo "CP_CRM_FE_RESP_01A1_LIVE_WORKER_MATRIX_START"
+          CHROME_BIN="$BROWSER" node scripts/verify-cloudflare-responsive-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
+          echo "CP_CRM_FE_RESP_01A1_LIVE_WORKER_MATRIX_PASS"
           CHROME_BIN="$BROWSER" node scripts/cp-intracom-ui-03a-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
           CHROME_BIN="$BROWSER" node scripts/cp-intracom-ui-04a-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
           CHROME_BIN="$BROWSER" node scripts/cp-crm-fe-mod-01e1-worker-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
