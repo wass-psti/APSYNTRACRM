@@ -30,7 +30,7 @@ React owns presentation and component lifecycle; the existing signed repository 
 | M9        | Persistence and synchronization | VERIFIED — workflow 47995000382 | Both authenticated users read the same final committed thread snapshot; both browser contexts reload and render the persisted description, replies, activity and resolution                                                |
 | M10       | Concurrency and recovery        | VERIFIED — workflow 47995000382 | Exact receipt replay creates one mutation; mismatched receipt payload and stale revisions return PT409; conflicting writes from two sessions produce one winner; ambiguous commit retries reuse the exact request envelope |
 | M11       | Responsive acceptance           | VERIFIED — workflow 48008290886 | Four viewports, six native portal surfaces and both themes; no document/body/portal horizontal overflow, no browser errors, and both disposable authenticated sessions remain on native data                                                                 |
-| M12       | Release certification           | PENDING                         | Frontend regression, PostgreSQL candidate replay, disposable GoTrue/PostgREST browser tests, production build, Cloudflare deployment and hosted asset verification pass                                                    |
+| M12       | Release certification           | PENDING                         | Full frontend regression and production bundle build pass on the exact candidate; no unintended production deployment, native activation or database mutation; hosted runtime parity is confirmed if no deployable asset changed |
 
 ## M9 — Persistence and synchronization acceptance
 
@@ -70,6 +70,21 @@ The disposable GoTrue/PostgREST/Chromium job passed the complete native portal r
 
 The browser log emitted `INTRACOM_M11_RESPONSIVE_ALL_PAGES_PASS · 4 viewports · 6 surfaces · 2 themes` and `INTRACOM_REAL_GOTRUE_NATIVE_BROWSER_PASS`.
 
+## M12 — Release certification
+
+**Status:** PENDING — full frontend regression on the exact M11 candidate revision.
+
+Required release checks:
+
+- Run the shared `apsyntra-frontend.yml` workflow on the candidate branch, including its disposable PostgreSQL suites, frontend regression tests and production build/package steps.
+- Retain the passing INTRACOM disposable persistence workflow 48008290886 on the exact M11 candidate.
+- Confirm the candidate diff is limited to responsive acceptance tests, test assertions, workflow branch qualification and project documentation. No application runtime source, SQL migration, production record, CRM role, membership or permission is changed.
+- Keep `INTRACOM_NATIVE_ENABLED=false`. The native React portal remains unactivated in production.
+- Do not deploy when the production runtime bundle is unchanged. In that case, verify the existing Cloudflare Worker origin and its hosted asset fingerprints remain at the certified baseline. A production deployment is required only if a deployable runtime asset changes and the existing release-intent mechanism authorizes it.
+- After merge, confirm public repository visibility, mainline CI results, unchanged production activation flag and no new production migration registration.
+
+This release decision avoids a no-op production deployment: the M11 candidate changes test and documentation assets only, not the deployed application runtime.
+
 ## Native functionality boundaries
 
 Implemented UI is limited to the current six signed RPC contracts: Discussion Feed, New Thread, Thread Detail, replies and activity, supported lifecycle commands, Department Workspaces, live Daily Toolbox counts and Management Reports when the signed directory response includes reporting capability.
@@ -96,7 +111,7 @@ All four ordered SQL candidates remain outside `supabase/migrations` as source c
 - `cp-ic-crm-03a-persistence.yml` replays the existing SQL candidates in disposable PostgreSQL 17 and verifies scoped reads, directory reconciliation, transaction behavior and concurrency.
 - INTRACOM disposable persistence workflow 47995000382 passes PostgreSQL 17 and GoTrue/PostgREST/Chromium jobs, including M9 and M10 acceptance markers.
 - M11 workflow 48008290886 passes PostgreSQL 17 and authenticated GoTrue/PostgREST/Chromium jobs; its browser log confirms four viewports × six native surfaces × two themes, no synthetic fallback, no horizontal overflow and no browser/console/network errors.
-- The shared frontend workflow passes on the exact candidate revision.
+- The shared frontend workflow passes on the exact candidate revision; production deployment is conditional on an actual runtime-asset change and the existing release-intent gate.
 - Production native activation remains disabled until its separate release gate is explicitly completed.
 
 ## Release boundaries
