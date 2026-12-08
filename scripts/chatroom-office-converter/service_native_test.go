@@ -65,6 +65,23 @@ func TestNativeHTTP(t *testing.T) {
 	for _, format := range []string{"doc", "xls", "ppt", "rtf"} {
 		t.Run("malformed-"+format, func(t *testing.T) { send(format, []byte("synthetic invalid document"), 422) })
 	}
+	// These pinned upstream test files are genuinely password-encrypted,
+	// not malformed stand-ins. Never supply a password to the converter.
+	for _, format := range []string{"doc", "xls", "ppt"} {
+		t.Run("encrypted-"+format, func(t *testing.T) {
+			path := filepath.Join("/fixtures", "encrypted."+format)
+			input, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			before := sha256.Sum256(input)
+			send(format, input, 422)
+			after, err := os.ReadFile(path)
+			if err != nil || sha256.Sum256(after) != before {
+				t.Fatal("encrypted original fixture changed")
+			}
+		})
+	}
 	send("pdf", []byte("unsupported"), 415)
 	send("doc", nil, 422)
 	send("doc", make([]byte, limit+1), 422)

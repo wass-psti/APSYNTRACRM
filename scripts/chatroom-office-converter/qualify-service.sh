@@ -16,11 +16,17 @@ export GOTOOLCHAIN=local GO111MODULE=off
 go test -race -v "$here/service.go" "$here/service_test.go"
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o "$work/chatroom-office-service" "$here/service.go"
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -tags nativecontainer -c -o "$work/native-service-test" "$here/service_native_test.go"
+# Copy only the existing public test inputs into a disposable fixture root.
+mkdir "$work/fixtures"
+for fixture in word.doc sheet.xls slides.ppt rich.rtf; do
+  cp "$fixtures/$fixture" "$work/fixtures/"
+done
+bash "$here/prepare-encrypted-fixtures.sh" "$work/fixtures"
 cp "$here/Dockerfile" "$here/convert-legacy-office.sh" "$work/"
 docker build --platform linux/amd64 -t "$tag" "$work"
 cid=$(docker run --detach --platform linux/amd64 --network none --read-only \
   --tmpfs /tmp:rw,size=512m,mode=1777 --cpus 2 --memory 2g --pids-limit 128 \
-  --mount "type=bind,src=$fixtures,dst=/fixtures,readonly" \
+  --mount "type=bind,src=$work/fixtures,dst=/fixtures,readonly" \
   --mount "type=bind,src=$work/native-service-test,dst=/native-service-test,readonly" \
   "$tag")
 docker exec "$cid" /native-service-test -test.v -test.timeout=4m
