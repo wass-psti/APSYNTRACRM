@@ -1,0 +1,23 @@
+{
+  "source_repository": "wass-psti/Project-Leads-Pre-Design-Engineering",
+  "source_revision": "0bddf9e00b3038f471d5ad5f09d8a466973957fb",
+  "source_seed_blob": "1dfda428acd3b6e61cc882c08ee76fe2107ae5bb",
+  "activation_order": [
+    {
+      "path": "supabase/migration-candidates/project-leads-foundation.sql",
+      "git_blob_sha": "377039b89b4e0b1d583a568a63c38dec9e054b79"
+    },
+    {
+      "path": "supabase/migration-candidates/project-leads-signed-registry.sql",
+      "git_blob_sha": "42fd62545c2f2e2de0cad1c1fbd58a4197266b7e"
+    },
+    {
+      "path": "supabase/migration-candidates/project-leads-access-management.sql",
+      "git_blob_sha": "f860bfcf9fd1f47e184041b670ea8ee84d6a1a50"
+    },
+    {
+      "path": "supabase/migration-candidates/project-leads-launch-configuration.sql",
+      "qualification": "Exact original seed values; twice-applied disposable acceptance"
+    }
+  ]
+}
