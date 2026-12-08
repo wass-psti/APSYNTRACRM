@@ -88,8 +88,8 @@ export const STYLE_SOURCES=Object.freeze([
  "frontend/dark-workspace-account-completion.css",
  "frontend/dark-simplified-system.css",
  "frontend/board-overhaul-experience.css",
+ "frontend/crm-global-topbar-responsive.css",
  "frontend/fueltrack-v3-all-requests-redesign.css",
  "frontend/fueltrack-v3-new-request-redesign.css",
- "frontend/crm-global-topbar-responsive.css",
 ]);
 export const STYLE_BUNDLE="frontend/apsyntra-styles.bundle.css";
