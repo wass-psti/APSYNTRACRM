@@ -127,7 +127,10 @@ test("INTRACOM production assets use the React rework cache version", () => {
     indexHtml,
     /frontend\/app\.js\?v=[^"]*cp-intracom-native-01a1-20261208/,
   );
-  assert.match(appSource, /intracom-host\.js\?v=cp-intracom-native-01a1-20261208/);
+  assert.match(
+    appSource,
+    /intracom-host\.js\?v=cp-intracom-native-01a1-20261208/,
+  );
   assert.match(
     intracomHostSource,
     /REACT_BUNDLE_VERSION = "cp-intracom-native-01a1-20261208"/,

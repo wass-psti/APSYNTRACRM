@@ -156,22 +156,47 @@ test("the four approved SQL candidates remain byte-for-byte unchanged", () => {
   }
 });
 
-
 test("01A.1 archives exactly 35 ordinary posting grants without moderator or reporting grants", () => {
-  const rows = [...rosterMigration.matchAll(/^\s*\('([0-9a-f-]{36})'::uuid,'(ENG|FIN|GA|IT|ML|SALES)'::text\),?$/gm)];
-  const approvedRoster = new Map(rows.map(([, userId, departmentId]) => [userId, departmentId]));
+  const rows = [
+    ...rosterMigration.matchAll(
+      /^\s*\('([0-9a-f-]{36})'::uuid,'(ENG|FIN|GA|IT|ML|SALES)'::text\),?$/gm,
+    ),
+  ];
+  const approvedRoster = new Map(
+    rows.map(([, userId, departmentId]) => [userId, departmentId]),
+  );
   assert.equal(approvedRoster.size, 35);
   const counts = [...approvedRoster.values()].reduce((result, departmentId) => {
     result[departmentId] = (result[departmentId] || 0) + 1;
     return result;
   }, {});
   assert.deepEqual(counts, { ENG: 21, FIN: 3, GA: 1, IT: 3, ML: 5, SALES: 2 });
-  assert.match(rosterMigration, /can_post,can_moderate\)\s*select v_workspace, approved\.user_id, approved\.department_id, true, false/i);
-  assert.doesNotMatch(rosterMigration, /insert\s+into\s+intracom\.group_grant/i);
-  assert.match(rosterMigration, /where workspace_id=v_workspace and \(not can_post or can_moderate\)/i);
-  const archived = migrationManifest.applied_only.find((entry) => entry.version === "20261208135043");
-  assert.ok(archived, "The production-specific roster migration must be archived as applied-only.");
-  assert.equal(archived.file, "20261208135043_cp_intracom_native_01a1_ordinary_posting_roster.sql");
+  assert.match(
+    rosterMigration,
+    /can_post,can_moderate\)\s*select v_workspace, approved\.user_id, approved\.department_id, true, false/i,
+  );
+  assert.doesNotMatch(
+    rosterMigration,
+    /insert\s+into\s+intracom\.group_grant/i,
+  );
+  assert.match(
+    rosterMigration,
+    /where workspace_id=v_workspace and \(not can_post or can_moderate\)/i,
+  );
+  const archived = migrationManifest.applied_only.find(
+    (entry) => entry.version === "20261208135043",
+  );
+  assert.ok(
+    archived,
+    "The production-specific roster migration must be archived as applied-only.",
+  );
+  assert.equal(
+    archived.file,
+    "20261208135043_cp_intracom_native_01a1_ordinary_posting_roster.sql",
+  );
   assert.equal(Buffer.byteLength(rosterMigration), archived.bytes);
-  assert.equal(createHash("sha256").update(rosterMigration).digest("hex"), archived.sha256);
+  assert.equal(
+    createHash("sha256").update(rosterMigration).digest("hex"),
+    archived.sha256,
+  );
 });

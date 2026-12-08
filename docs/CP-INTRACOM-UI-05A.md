@@ -124,7 +124,6 @@ All four ordered SQL candidates remain outside `supabase/migrations` as source c
 - Use the existing Cloudflare Worker release pipeline only for approved release changes; verify hosted asset fingerprints before declaring deployment acceptance.
 - Do not introduce gradient descent, backpropagation, training, retraining, fine-tuning or model-parameter optimization mechanisms.
 
-
 ## CP-INTRACOM-NATIVE-01A.1 — Controlled ordinary posting activation
 
 The M12 frontend baseline above intentionally retained the disabled native flag. This addendum supersedes that release-state statement after the approved roster prerequisite was applied.
