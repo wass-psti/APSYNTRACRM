@@ -374,12 +374,13 @@ function safeSessionDetails(row,now,{gpsEligible=false,gpsData=null,gpsBusy=fals
  */
 function renderTimeTrackerLogDetailDialog({row,now,gpsEligible=false,gpsData=null,
  gpsBusy=false,gpsError='',gpsErrorRecordId='',mapEnabled=false,mapTheme='map',
- adminEligible=false,adminFullAccess=false,adminCanCreate=false,adminBusy=false,selectedIds=[]}={}){
+ adminEligible=false,adminFullAccess=false,adminCanCreate=false,ojtAdminEligible=adminEligible,adminBusy=false,selectedIds=[]}={}){
  if(!row)return '';
  const details=safeSessionDetails(row,now,{gpsEligible:!row.isOjt&&gpsEligible,
   gpsData:row.isOjt?null:gpsData,gpsBusy,gpsError,gpsErrorRecordId,
   mapEnabled:!row.isOjt&&mapEnabled,mapTheme,
-  adminEligible,adminFullAccess,adminCanCreate,adminBusy,modal:true});
+  adminEligible:row.isOjt?ojtAdminEligible:adminEligible,
+  adminFullAccess,adminCanCreate,adminBusy,modal:true});
  const status=row.status||'Unknown';
  const arrival=row.classification||'Unknown';
  const chip=(value,tone)=>'<span class="tt-record-chip tt-record-chip-'+tone+'">'+esc(value)+'</span>';
@@ -571,7 +572,7 @@ const sessionRow=(r,query='',now=new Date(),gpsOptions={})=>{
    '<span class="tt-log-row-duration" title="Completed work duration; unpaid lunch overlap excluded">'+
     esc(timeTrackerLogWorkDuration(r))+'</span><span class="tt-log-row-status"><span class="tt-log-badge '+(done?'tt-log-badge-done':
     state==='Active'?'tt-log-badge-active':'tt-log-badge-unknown')+'">'+esc(state)+'</span></span>'+
-  '</summary>'+(gpsOptions.expandedRecordIds?.includes(r.id)?'':safeSessionDetails(r,now,gpsOptions))+'</details></td></tr>';
+  '</summary>'+(gpsOptions.expandedRecordIds?.includes(r.id)?'':safeSessionDetails(r,now,r.isOjt&&gpsOptions.ojtAdminEligible!==true?{...gpsOptions,adminEligible:false}:gpsOptions))+'</details></td></tr>';
 };
 export function timeTrackerLogModel({records=[],scope='OWN_ATTENDANCE_ONLY',filters={},now=new Date(),otRequests=[],otContractActive=false,selectedIds=[]}={}){
  const options={...TT_LOG_DEFAULT_FILTERS,...filters};
@@ -600,7 +601,7 @@ export function renderTimeTrackerLog({
  gpsEligible=false,gpsData=null,gpsBusy=false,gpsError='',gpsErrorRecordId='',
  expandedRecordIds=[],mapEnabled=false,mapTheme='map',
  adminEligible=false,adminFullAccess=adminEligible,adminCanCreate=adminFullAccess,adminDirectory=[],adminDepartments=[],selectedIds=[],adminEditor=null,adminDeleteConfirm=null,
- adminBusy=false,adminError='',adminSuccess=''
+ ojtAdminEligible=adminEligible,adminBusy=false,adminError='',adminSuccess=''
 }={}){
  const {options,rows,visible,approvedOtRecords,editableVisible,standardSelected,query,summary,places,scopeLabel,totals,departments,allSelected,someSelected,selectionLabel}=timeTrackerLogModel({records,scope,filters,now,otRequests,otContractActive,selectedIds});
  return '<section class="tt-log tt-log-command" aria-label="'+scopeLabel+'" data-tt-log-reference>'+
@@ -654,7 +655,7 @@ export function renderTimeTrackerLog({
      '<tbody>'+rows.map(r=>sessionRow(r,query,now,{
       gpsEligible:!r.isOjt&&gpsEligible,gpsData:r.isOjt?null:gpsData,gpsBusy,gpsError,gpsErrorRecordId,
       expandedRecordIds,mapEnabled:!r.isOjt&&mapEnabled,mapTheme,
-      adminEligible,adminFullAccess,adminCanCreate,
+      adminEligible,adminFullAccess,adminCanCreate,ojtAdminEligible,
       adminBusy,selectedIds,approvedOtRecords})).join('')+
      '</tbody></table></div></div>':
      '<p class="tt-log-empty">No authorized attendance sessions match these filters.</p>')+
@@ -668,7 +669,7 @@ export function renderTimeTrackerLog({
    '<p class="tt-log-footnote">Daily operations use the current Philippine date. Search narrows records and CSV only. Click any record to view its details in a popup. Authorized standard employee records can be selected in bulk; OJT corrections are individual. Intern attendance is drawn from the latest signed OJT snapshot (up to 100 entries).</p>'+
   '</details>'+(adminEditor||adminDeleteConfirm?'':renderTimeTrackerLogDetailDialog({row:rows.find(r=>expandedRecordIds.includes(r.id))||null,now,
     gpsEligible,gpsData,gpsBusy,gpsError,gpsErrorRecordId,mapEnabled,mapTheme,
-    adminEligible,adminFullAccess,adminCanCreate,adminBusy,selectedIds}))+
+    adminEligible,adminFullAccess,adminCanCreate,ojtAdminEligible,adminBusy,selectedIds}))+
    ((adminFullAccess||adminCanCreate)&&adminEditor?.manualClockout?renderTimeTrackerManualClockOut({editor:adminEditor,busy:adminBusy,error:adminError,now}):(adminFullAccess||adminCanCreate)&&adminEditor?.mode==='manual'?renderManualAttendanceEditor({editor:adminEditor,busy:adminBusy,error:adminError,now}):adminEditor?.ojt?renderTimeTrackerOjtAdminEditor({editor:adminEditor,busy:adminBusy,error:adminError}):
     renderTimeTrackerAdminEditor({editor:adminEditor,directory:adminDirectory,departments:adminDepartments,busy:adminBusy,error:adminEditor?adminError:'',timeOnly:adminEditor?.timeOnly===true}))+
    renderTimeTrackerAdminDeleteDialog({confirmation:adminDeleteConfirm,busy:adminBusy})+'</section>';
