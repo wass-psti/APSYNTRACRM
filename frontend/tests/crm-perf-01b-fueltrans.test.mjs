@@ -37,4 +37,5 @@ test('FuelTrans benchmark waits for a fresh sidebar badge response before measur
  const browser=readFileSync('scripts/cp-crm-perf-01b-fueltrans.mjs','utf8');
  assert.match(browser,/page\.waitForResponse\(response=>isFuelTransBadgeCountRead\(response\.url\(\)\)/);
  assert.match(browser,/const badgeResponse=await badgeRead/);
+ assert.match(browser,/badgeResponse\.ok\(\)/);
 });
