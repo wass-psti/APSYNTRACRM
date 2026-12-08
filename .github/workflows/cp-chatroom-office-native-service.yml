@@ -1,0 +1,26 @@
+name: CP Chatroom private native HTTP service
+on:
+  pull_request:
+    paths:
+      - 'scripts/chatroom-office-converter/**'
+      - '.github/workflows/cp-chatroom-office-native-service.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/chatroom-office-converter/**'
+      - '.github/workflows/cp-chatroom-office-native-service.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  disposable-native-service:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - name: Qualify native HTTP service without production access
+        run: bash scripts/chatroom-office-converter/qualify-service.sh
