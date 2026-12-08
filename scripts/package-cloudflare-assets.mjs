@@ -27,6 +27,7 @@ const generatedPaths = [
   "frontend/apps/MaterialSourcing/ui/generated/material-registry-react-host.js",
   "frontend/apps/FundTracker/ui/generated/fund-tracker-react-host.js",
   "frontend/apps/OrderIntake/ui/generated/order-intake-react-host.js",
+  "frontend/apps/ProjectLeads/generated/project-leads-react-host.js",
 ];
 const rootFiles = new Set(['index.html', '404.html']);
 const extensions = /\.(js|mjs|css|html|webp|png|jpe?g|svg|woff2?|ttf|ico|json|txt)$/i;
@@ -63,6 +64,7 @@ execFileSync(
 execFileSync(process.execPath,[join(root,'scripts/build-material-registry-react-host.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-fund-tracker-react-host.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-order-intake-react-host.mjs')],{cwd:root,stdio:'inherit'});
+execFileSync(process.execPath,[join(root,'scripts/build-project-leads-react-host.mjs')],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,[join(root,'scripts/build-inventory-host.mjs')],{cwd:root,stdio:'inherit'});
 function collectInventory(source, destination) {
   for (const entry of readdirSync(source, {withFileTypes:true})) {

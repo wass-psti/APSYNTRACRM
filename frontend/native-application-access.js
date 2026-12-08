@@ -1,3 +1,4 @@
+import { PROJECT_LEADS_ENABLED } from "./apps/ProjectLeads/registration.js";
 import { WORK_MANAGEMENT_WORKSPACE_ID } from './workspace-identity.js';
 import { WORK_MANAGEMENT_BOARD_IDS } from './workspace-application-ownership.js';
 
@@ -84,7 +85,7 @@ export function nativeApplicationModuleForRoute(hash){
 export function workspaceRouteAllowsBoardCatalogFallback(hash){
  const path=String(hash||'').split('?')[0].replace(/^#\/?/,'');
  const route=path.split('/')[0]||'overview';
- return route==='overview'||route==='fueltrans'||route==='material-sourcing'||nativeApplicationModuleForRoute(hash)!==null;
+ return route==='overview'||route==='fueltrans'||route==='material-sourcing'||(PROJECT_LEADS_ENABLED&&route==='project-leads')||nativeApplicationModuleForRoute(hash)!==null;
 }
 
 export function nativeApplicationModuleForBoardId(boardId){

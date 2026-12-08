@@ -5,6 +5,9 @@ import {TradeLinkRecoveryController} from './tradelink/draft-recovery-controller
 import {captureRecoveryFields} from './tradelink/draft-recovery-state.js';
 import {syncFuelTrans} from './fueltrans-lazy.js';
 import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} from './inventory-host.js?v=cp-inv-crm-02a3';
+import {PROJECT_LEADS_ENABLED} from './apps/ProjectLeads/registration.js';
+import {createProjectLeadsRepository} from './apps/ProjectLeads/native-repository.js';
+import {syncProjectLeads,PROJECT_LEADS_SECTION,PROJECT_LEADS_ROUTE,PROJECT_LEADS_HOST_MARKUP} from './project-leads-host.js';
 import {syncIntracom} from './intracom-host.js?v=cp-intracom-ui-05a-20261208';
 import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01d-batch-20261207';
 import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-db-cpu-18a1-20261208';
@@ -1446,14 +1449,19 @@ function sidebar(){
  </aside>`;
 }
 // One permission-checked application list for the sidebar and the dashboard.
+function currentProjectLeadsNavigation(){
+ const access=state.projectLeadsNavigation;
+ return access?.userId===auth.userId&&access?.workspaceId===state.context?.workspace_id?access:null;
+}
 function navigationApplications(){
+ const projectLeadsAccess=currentProjectLeadsNavigation()?.allowed===true;
  return state.workspaceTransitionPending?[]:state.crmRoleSnapshot?
   workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards,{
-   materialAccess:state.crmRoleSnapshot?.userId===state.context?.user_id&&
+   projectLeadsAccess,materialAccess:state.crmRoleSnapshot?.userId===state.context?.user_id&&
     state.crmRoleSnapshot?.workspaceId===state.context?.workspace_id&&
     state.crmRoleSnapshot?.identityRole===state.context?.profile?.platform_role?
     state.crmRoleSnapshot?.materialAccess??null:null
-  }):workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards);
+  }):workspaceApplicationsForNavigation(state.context?.workspace_id,state.boards,{projectLeadsAccess});
 }
 const appOrderScope=()=>[state.context?.user_id||'anon',state.context?.workspace_id||'none'].join(':');
 /** Signed session-local basemap opt-in. No persisted third-party access consent. */
@@ -1659,10 +1667,10 @@ function shell(body){
  stopAuthVisuals();
  disposeOrderIntakeRegistryReact();
  disposeMaterialRegistryReact();disposeFundTrackerRegistryReact();
- const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===INTRACOM_SECTION?'IntraCom Portal':state.view===CHATROOM_SECTION?'Chatroom':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':state.view===EMPLOYEE_EVALUATION_SECTION?'Employee Evaluation':currentSidebarNavigation()==='talkbox'?'TalkBox':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'Boards':state.view==='fm1'?'FM1 Ticketing':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='role-configuration'?'Role Configuration':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
+ const crumb=applicationRouteRead?.label||(state.ttStandalone?'TimeTracker':state.frtStandalone?'Fund Tracker':state.tlStandalone?'TradeLink':state.fuelTrackStandalone?'FuelTrack+':state.fuelTransStandalone?'FuelTrans Support Portal':state.view==='paseo'?'Paseo de Lomboy':state.view==='order-intake'?'Order Intake':state.view===PROJECT_LEADS_SECTION?'Project Leads Pre-Design Engineering':state.view===INTRACOM_SECTION?'IntraCom Portal':state.view===CHATROOM_SECTION?'Chatroom':state.view===DDA_ROUTE_SECTION?DDA_APPLICATION.label:state.view===TOOL_TRACEABILITY_SECTION?'Tool Traceability':state.view===EMPLOYEE_EVALUATION_SECTION?'Employee Evaluation':currentSidebarNavigation()==='talkbox'?'TalkBox':state.view==='board'&&state.boardId===MATERIAL_SOURCING_BOARD_ID&&state.tab==='sourcing'?'Material Sourcing':state.view==='board'?state.board?.board?.name||'Board':state.view==='overview'?'Overview':state.view==='boards'?'Boards':state.view==='fm1'?'FM1 Ticketing':state.view==='acceptance'?'Pages acceptance':state.view==='foundation'?'12-board foundation':state.view==='security'?'Access acceptance':state.view==='role-configuration'?'Role Configuration':state.view==='user-role-management'?'Teams':state.view==='invitation'?'Workspace invitation':'Settings');
  const identity=[state.context?.user_id,state.context?.workspace_id].join('|');
  const sidebarSignature=JSON.stringify([state.workspaceTransitionPending,state.roleVerified,state.adminVerified,state.boardCatalogError,name(),
-  state.context?.profile?.platform_role,state.crmRoleSnapshot?.effectiveRole,state.crmRoleSnapshot?.materialAccess,
+  state.context?.profile?.platform_role,state.crmRoleSnapshot?.effectiveRole,state.crmRoleSnapshot?.materialAccess,currentProjectLeadsNavigation()?.allowed,
   state.workspaceRelationSnapshot?.relation,workspaceName(),
   state.boards.filter(board=>!isStandaloneApplicationBoard(board)).map(board=>[board.id,board.name]),
   state.boards.map(board=>[board.id,board.name])]);
@@ -1707,6 +1715,10 @@ function shell(body){
   auth.isSignedIn&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
   !!existing.querySelector('#intracom-native-host');
  if(!preserveIntracom)syncIntracom();
+ const preserveProjectLeads=body===PROJECT_LEADS_HOST_MARKUP&&reusable&&shellRoute===route&&
+  auth.isSignedIn&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
+  !!existing.querySelector('#project-leads-native-host');
+ if(!preserveProjectLeads)syncProjectLeads();
  const preserveChatroom=body===CHATROOM_HOST_MARKUP&&reusable&&shellRoute===route&&
   auth.isSignedIn&&state.context?.user_id===auth.userId&&!state.workspaceTransitionPending&&
   !!existing.querySelector('#chatroom-native-host');
@@ -1728,7 +1740,7 @@ function shell(body){
    breadcrumb:crumb,
    avatarMarkup:'<span data-avatar-initials aria-hidden="true">'+e(initials(name()))+'</span><img data-avatar-current alt="" hidden />',
    body,
-   preserveContent:preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveChatroom||preserveLeave||preserveTeams||preserveInventory||preserveTimeTrackerReact
+   preserveContent:preserveProjectLeads||preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveChatroom||preserveLeave||preserveTeams||preserveInventory||preserveTimeTrackerReact
   });
   if(scrollPositions)restoreBoardGroupScroll(existing.querySelector('.main-content'),scrollPositions);
  }else{
@@ -3321,6 +3333,7 @@ function mountOrderIntakePresentation(candidate,scope,snapshot,route){
  }).finally(()=>{for(const event of events)container.removeEventListener(event,retainNative,true);});
 }
 function render(){
+ if(!PROJECT_LEADS_ENABLED||!auth.isSignedIn||state.view!==PROJECT_LEADS_SECTION||state.workspaceTransitionPending||state.context?.user_id!==auth.userId||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID)syncProjectLeads();
  queueTimeTrackerNotificationsApply();
  if(auth.isSignedIn&&state.context?.workspace_id&&ttNotifyScope!==auth.userId+'|'+state.context.workspace_id)
   void refreshTimeTrackerNotifications();
@@ -3411,6 +3424,16 @@ function render(){
   else{
    shell(CHATROOM_HOST_MARKUP);
    void syncChatroom({container:root.querySelector('#chatroom-native-host'),auth,api:db,userId:state.context.user_id,workspaceId:state.context.workspace_id,realtime:platformSync});
+  }
+ }
+ else if(state.view===PROJECT_LEADS_SECTION){
+  if(!PROJECT_LEADS_ENABLED||currentProjectLeadsNavigation()?.allowed===false){syncProjectLeads();shell('<section class="panel"><p role="status">Project Leads access unavailable.</p></section>');}
+  else if(state.workspaceTransitionPending||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId||!auth.isSignedIn){syncProjectLeads();shell(sharedApplicationLoading());}
+  else{
+   shell(PROJECT_LEADS_HOST_MARKUP);
+   const actor=auth.userId,workspaceId=state.context.workspace_id;
+   void syncProjectLeads({container:root.querySelector('#project-leads-native-host'),auth,api:db,workspaceId,
+    isCurrent:()=>state.view===PROJECT_LEADS_SECTION&&!state.workspaceTransitionPending&&state.context?.user_id===actor&&state.context?.workspace_id===workspaceId&&auth.userId===actor});
   }
  }
  else if(state.view===INTRACOM_SECTION){
@@ -4212,6 +4235,22 @@ async function saveWorkspaceAppOrder(routes){
  }
 }
 root.addEventListener('aps:app-order-change',event=>{void saveWorkspaceAppOrder(event.detail?.routes);});
+async function refreshProjectLeadsNavigation({actor,workspace,token,generation}){
+ if(!PROJECT_LEADS_ENABLED)return;
+ const isCurrent=()=>generation===crmRoleReadGeneration&&auth.isSignedIn&&auth.userId===actor&&auth.accessToken===token&&state.context?.user_id===actor&&state.context?.workspace_id===workspace;
+ if(workspace!==WORK_MANAGEMENT_WORKSPACE_ID||!isCurrent())return;
+ let repository;let next={userId:actor,workspaceId:workspace,allowed:false,role:null};
+ try{
+  repository=createProjectLeadsRepository({auth,api:db,workspaceId:workspace,isCurrent});
+  const result=await repository.context();
+  next={...next,allowed:true,role:result.actor.role};
+ }catch{/* Signed denial or unavailable contract never grants application navigation. */}
+ finally{repository?.close();}
+ if(!isCurrent())return;
+ const previous=state.projectLeadsNavigation;
+ state.projectLeadsNavigation=next;
+ if(previous?.userId===actor&&previous?.workspaceId===workspace&&(previous.allowed!==next.allowed||previous.role!==next.role))syncProjectLeads();
+}
 async function refreshSignedCrmRole({force=false}={}){
  const ctx=state.context,actor=ctx?.user_id,workspace=ctx?.workspace_id;
  if(!auth.isSignedIn||!actor||!workspace||auth.userId!==actor)return;
@@ -4229,6 +4268,10 @@ async function refreshSignedCrmRole({force=false}={}){
      state.context?.user_id!==actor||state.context?.workspace_id!==workspace)return;
   const material=Array.isArray(raw.modules)?raw.modules.find(module=>module.moduleId==='material-request-hub'):null;
   state.crmRoleSnapshot={...role,materialAccess:typeof material?.allowed==='boolean'?material.allowed:null};
+  if(force&&PROJECT_LEADS_ENABLED){
+   await refreshProjectLeadsNavigation({actor,workspace,token,generation});
+   if(generation!==crmRoleReadGeneration||!auth.isSignedIn||auth.userId!==actor||auth.accessToken!==token||state.context?.workspace_id!==workspace)return;
+  }
   await refreshWorkspaceAppOrder(workspace);
   void refreshMemberAvatars(workspace);
   // A workspace CRM Admin assignment does not alter profiles.platform_role.
@@ -4270,6 +4313,7 @@ async function refreshWorkspace(){
  const workspaceIdentityChanged=priorIdentity!==state.context?.user_id||
   priorWorkspace!==state.context?.workspace_id;
  if(workspaceIdentityChanged){
+  syncProjectLeads();state.projectLeadsNavigation=null;
   syncDda();
   platformSync.stop();
   syncToolTraceability();
@@ -4368,7 +4412,9 @@ async function loadUserRoleManagement(){
  if(state.adminVerified!==true || !(await roleConfig.adminVerified()))throw new ApiError('CRM administrator role management access denied.',403);
  const ctx=await db.context();
  if(ctx.user_id!==state.context?.user_id||ctx.workspace_id!==state.context?.workspace_id)throw new ApiError('Authoritative workspace changed.',403);
- state.userRoleData=await userRoleManager.snapshot(ctx.workspace_id,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true});
+ const snapshot=await userRoleManager.snapshot(ctx.workspace_id,{includeFuelTrans:true,includeFundTracker:true,includeScopedSix:true,includeCharter:true});
+ if(!auth.isSignedIn||auth.userId!==ctx.user_id||state.context?.user_id!==ctx.user_id||state.context?.workspace_id!==ctx.workspace_id||state.workspaceTransitionPending)throw new ApiError('Authoritative workspace changed.',409);
+ state.userRoleData=snapshot;
  if(state.systemAdminData?.workspaceId!==ctx.workspace_id||state.systemAdminData?.actorId!==ctx.user_id)
   state.systemAdminData=null;
  const batchIdentity=ctx.workspace_id+':'+ctx.user_id;
@@ -7477,12 +7523,12 @@ async function onRoute(){
  closeTradeLinkSavedDocumentOutput();
  syncFuelTrans({container:null});
  if(!state.context||!auth.isSignedIn){syncToolTraceability();syncEmployeeEvaluation();}
- if(!state.context||!auth.isSignedIn){syncDda();syncIntracom();syncInventory();syncChatroom();}
+ if(!state.context||!auth.isSignedIn){syncProjectLeads();syncDda();syncIntracom();syncInventory();syncChatroom();}
  if(!state.context)return;
  if(initialAccountRoleReadPending)return;
  if(isSharedOjtActor()&&!await prepareAppOjtGate())return;
  if(state.workspaceTransitionPending){
-  syncInventory();syncIntracom();syncChatroom();
+  syncProjectLeads();syncInventory();syncIntracom();syncChatroom();
   syncDda();
   syncToolTraceability();
   syncEmployeeEvaluation();
@@ -7503,6 +7549,7 @@ async function onRoute(){
   state.frtFinanceBusy=false;
  }
  if(parts[0]!==INVENTORY_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId)syncInventory();
+ if(parts[0]!==PROJECT_LEADS_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId)syncProjectLeads();
  if(parts[0]!==INTRACOM_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId)syncIntracom();
  if(parts[0]!==CHATROOM_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId)syncChatroom();
  if(parts[0]!==TOOL_TRACEABILITY_SECTION||state.context?.workspace_id!==WORK_MANAGEMENT_WORKSPACE_ID||state.context?.user_id!==auth.userId)syncToolTraceability();
@@ -7586,6 +7633,13 @@ async function onRoute(){
   state.view=CHATROOM_SECTION;state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
   state.boardManage=false;state.edit=false;state.error='';
   render();return;
+ }
+ if(parts[0]===PROJECT_LEADS_SECTION){
+  if(!PROJECT_LEADS_ENABLED){history.replaceState(null,'',location.pathname+location.search+routeHome);approvedRouteHash=routeHome;state.view='overview';render();return;}
+  if(hash!==PROJECT_LEADS_ROUTE)history.replaceState(null,'',location.pathname+location.search+PROJECT_LEADS_ROUTE);
+  if(state.view!==PROJECT_LEADS_SECTION){routeSerial++;stopTimeTrackerClock();}
+  state.view=PROJECT_LEADS_SECTION;state.boardId=null;state.board=null;state.boardUi=null;state.loading=false;
+  state.boardManage=false;state.edit=false;state.error='';render();return;
  }
  if(parts[0]===INTRACOM_SECTION){
   if(hash!==INTRACOM_ROUTE)history.replaceState(null,'',location.pathname+location.search+INTRACOM_ROUTE);

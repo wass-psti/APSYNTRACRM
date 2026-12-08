@@ -65,3 +65,33 @@ test("central signed mapping and bulk dispatch retain roles and integer revision
  assert.equal(refreshed.moduleAssignments[0].role,"engineer");
  assert.equal(refreshed.moduleAssignments[0].enabled,true);
 });
+
+import {createProjectLeadsHostSync} from "../project-leads-host.js";
+test("disabled shell never loads bundle; mounted host is retained and disposed on workspace switch",async()=>{
+ const f=fixture(),container={isConnected:true,textContent:""};let loaded=0,disposed=0,mounted=0;
+ const load=async()=>{loaded++;return {createProjectLeadsHost:()=>({sync:()=>{mounted++;return {ready:Promise.resolve(true)};},dispose:()=>{disposed++;}})};};
+ const input={container,auth:f.auth,api:f.api,workspaceId};
+ assert.equal(await createProjectLeadsHostSync({load})(input),false);
+ assert.equal(loaded,0);
+ const sync=createProjectLeadsHostSync({enabled:true,load});
+ assert.equal(await sync(input),true);assert.equal(await sync(input),true);
+ assert.equal(loaded,1);assert.equal(mounted,1);
+ assert.equal(await sync({...input,workspaceId:id}),false);assert.equal(disposed,1);
+});
+test("obsolete lazy bundle completion cannot mount after navigation",async()=>{
+ const f=fixture();let resolve,mounted=0;
+ const load=()=>new Promise(r=>{resolve=r;});
+ const sync=createProjectLeadsHostSync({enabled:true,load});
+ const pending=sync({container:{isConnected:true,textContent:""},auth:f.auth,api:f.api,workspaceId});
+ await Promise.resolve();await sync();
+ resolve({createProjectLeadsHost:()=>({sync:()=>{mounted++;}})});
+ assert.equal(await pending,false);assert.equal(mounted,0);
+});
+test("closed or stale workspace repositories reject subsequent responses",async()=>{
+ const f=fixture();let current=true;
+ const r=createProjectLeadsRepository({...f,workspaceId,isCurrent:()=>current});
+ const pending=r.registry();current=false;
+ await assert.rejects(pending,/session changed/);
+ const a=createProjectLeadsAccessRepository({auth:f.auth,api:f.api,workspaceId});
+ a.close();await assert.rejects(a.roleSnapshot(),/context changed/);
+});
