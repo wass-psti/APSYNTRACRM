@@ -33,7 +33,7 @@ if [ -e "$output_file" ] || [ -L "$output_file" ]; then
   exit 3
 fi
 umask 077
-work=$(mktemp -d /tmp/chatroom-office.XXXXXXXX)
+work=$(mktemp -d "${TMPDIR:-/tmp}/chatroom-office.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 mkdir -p "$work/input" "$work/output" "$work/profile/user" "$work/home"
 cp -- "$source_file" "$work/input/source.$format"
@@ -60,11 +60,23 @@ cat > "$work/profile/user/registrymodifications.xcu" <<'XML'
 </oor:items>
 XML
 export HOME="$work/home"
-if ! timeout --kill-after=5s 30s soffice \
+# Preserve standalone timeout behavior; service mode owns the process group.
+timeout_args=()
+if [ "${CHATROOM_OFFICE_PRIVATE_SERVICE:-}" = 1 ]; then
+  timeout_args+=(--foreground)
+fi
+if timeout "${timeout_args[@]}" --kill-after=5s 30s soffice \
   "-env:UserInstallation=file://$work/profile" \
   --headless --nologo --nodefault --norestore \
   "--infilter=$filter" --convert-to pdf --outdir "$work/output" \
   "$work/input/source.$format" > "$work/conversion.log" 2>&1; then
+  :
+else
+  status=$?
+  if [ "$status" -eq 124 ] || [ "$status" -eq 137 ]; then
+    echo "Document conversion timed out." >&2
+    exit 5
+  fi
   echo "Document conversion unavailable." >&2
   exit 4
 fi
