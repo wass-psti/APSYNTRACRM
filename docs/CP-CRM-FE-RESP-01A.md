@@ -1,6 +1,6 @@
 # CP-CRM-FE-RESP-01A — Global CRM Top-Bar Responsive Overflow Remediation
 
-**Status:** IMPLEMENTED — follow-up responsive correction locally verified; mainline CI and production acceptance pending  
+**Status:** IMPLEMENTED — responsive correction consolidated into the existing shell stylesheet; final branch CI and production acceptance pending  
 **Implementation branch:** `cp-crm-fe-resp-01a-overflow-followup-20261208`  
 **Starting main revision:** `0689e0bd4da11e3f53628802239de7fc8ed9655a`  
 **Certified application baseline:** `ce0a7df199f06fc80e77bc98c73dcb8c23b58bc6`
@@ -19,7 +19,7 @@ That informational pill occupies horizontal space in the global `.top-actions` g
 
 ## M2 — Responsive correction
 
-Added `frontend/crm-global-topbar-responsive.css` as the final source in the deterministic stylesheet manifest and generated bundle.
+Integrated the responsive correction into the existing `frontend/monday-inspired-ui.css` global shell stylesheet, after its existing top-bar rules. This keeps the certified CSS source manifest order and source count unchanged.
 
 The correction:
 
@@ -35,7 +35,7 @@ The correction:
 
 Synchronization, Board Activity, Notifications, Account, and application role-tab controls remain present, visible, and operable.
 
-Updated the stylesheet manifest, generated CSS bundle, HTML source manifest, and CSS cache-busting revision. No JavaScript, backend, database, authentication, authorization, or dependency changes are included.
+Regenerated the existing CSS bundle from the unchanged stylesheet source manifest. The temporary standalone responsive stylesheet and its manifest/comment entries were removed. The existing cache-busting revision from the initial CP-CRM-FE-RESP-01A merge remains in place. No JavaScript, backend, database, authentication, authorization, or dependency changes are included.
 
 ## M3–M4 — Responsive and theme acceptance
 
@@ -64,7 +64,7 @@ Dashboard and Order Intake regression results will be recorded after the qualifi
 
 ## M7 — Merge and production delivery
 
-**Status:** PENDING — the first mainline validation run stopped at the 837px account-control containment assertion. The follow-up fixes the action-group sizing and extends the compact breakpoint through 1100px. The follow-up must pass the full mainline workflow before deployment.
+**Status:** PENDING — the first mainline validation run stopped at the 837px account-control containment assertion. The follow-up fixed the action-group sizing, extended the compact breakpoint through 1100px, and added coverage for the optional OJT action. A subsequent regression run exposed that adding a standalone CSS source shifted established manifest positions; the responsive rules are now consolidated into the existing global shell stylesheet, restoring the original source count and order. The revised branch validation must pass before merge and production deployment.
 
 Required release evidence:
 
