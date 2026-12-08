@@ -399,6 +399,33 @@ try{
  await q.getByText('Sales workspace thread',{exact:true}).waitFor();
  await q.getByText('Sales workspace posted from department',{exact:true}).waitFor();
  await q.getByText('Sales overdue toolbox fixture',{exact:true}).waitFor();
+ await q.getByRole('button',{name:'In Progress · 1',exact:true}).click();
+ await q.getByText('Sales in-progress toolbox fixture',{exact:true}).waitFor();
+ await q.getByRole('button',{name:'Waiting for Input · 1',exact:true}).click();
+ await q.getByText('Sales waiting toolbox fixture',{exact:true}).waitFor();
+ await q.getByRole('button',{name:'Closed · 1',exact:true}).click();
+ await q.getByText('Sales closed toolbox fixture',{exact:true}).waitFor();
+ await q.getByLabel('Owner',{exact:true}).selectOption(sales.id);
+ await q.getByRole('button',{name:'Apply scope',exact:true}).click();
+ await q.getByRole('button',{name:'Open · 0',exact:true}).waitFor();
+ await q.getByRole('button',{name:'In Progress · 1',exact:true}).waitFor();
+ await q.getByRole('button',{name:'Waiting for Input · 1',exact:true}).waitFor();
+ await q.getByRole('button',{name:'Closed · 1',exact:true}).waitFor();
+ assert.equal(await highPriorityCard.locator('.ic-metric-card__value').textContent(),'0');
+ assert.equal(await dueCard.locator('.ic-metric-card__value').textContent(),'0');
+ assert.equal(await unassignedCard.locator('.ic-metric-card__value').textContent(),'0');
+ await q.getByRole('button',{name:'Waiting for Input · 1',exact:true}).click();
+ await q.getByText('Sales waiting toolbox fixture',{exact:true}).waitFor();
+ await q.getByLabel('Workspace',{exact:true}).selectOption('SALES');
+ await q.getByLabel('Owner',{exact:true}).selectOption('');
+ await q.getByRole('button',{name:'Apply scope',exact:true}).click();
+ await q.getByRole('button',{name:'Closed · 1',exact:true}).waitFor();
+ const refreshProbe=await s.submit({requestId:randomUUID(),action:'create',record:{departmentId:'SALES',type:'Topic',title:'Sales toolbox refresh probe',body:'Committed after the initial toolbox load'}});
+ assert.equal(refreshProbe.version,1);
+ await q.getByRole('button',{name:'Refresh',exact:true}).click();
+ await q.getByRole('button',{name:'Open · 4',exact:true}).waitFor();
+ await q.getByRole('button',{name:'Open · 4',exact:true}).click();
+ await q.getByText('Sales toolbox refresh probe',{exact:true}).waitFor();
 
  await q.getByLabel('Workspace',{exact:true}).selectOption('FINANCE');
  await q.getByLabel('Owner',{exact:true}).selectOption(finance.id);
@@ -427,8 +454,15 @@ try{
  await q.getByText(/1 distinct contributors/).waitFor();
  const salesActiveReport=q.locator('.ic-ui-card').filter({hasText:'Most Active Users'});
  await salesActiveReport.getByText('Fixture Sales',{exact:true}).waitFor();
+ const salesActiveRow=salesActiveReport.locator('tbody tr').filter({hasText:'Fixture Sales'});
+ assert.deepEqual(await salesActiveRow.locator('td').allTextContents(),['Fixture Sales','9','0','9']);
+ const salesWeekly=q.locator('.ic-ui-card').filter({hasText:'Weekly activity'});
+ const salesWeeklyCells=await salesWeekly.locator('tbody tr').first().locator('td').allTextContents();
+ assert.equal(salesWeeklyCells[1],'9');assert.equal(salesWeeklyCells[2],'0');
  const salesDepartmentReport=q.locator('.ic-ui-card').filter({hasText:'Participation by Department'});
  await salesDepartmentReport.getByText('Sales and Marketing',{exact:true}).waitFor();
+ const salesDepartmentRow=salesDepartmentReport.locator('tbody tr').filter({hasText:'Sales and Marketing'});
+ assert.deepEqual(await salesDepartmentRow.locator('td').allTextContents(),['Sales and Marketing','9','0','1']);
  assert.equal(await salesDepartmentReport.getByText('Finance',{exact:true}).count(),0);
 
  await q.getByLabel('Company',{exact:true}).selectOption('PSTI');
@@ -436,6 +470,10 @@ try{
  await q.getByText(/1 distinct contributors/).waitFor();
  const salesReplyReport=q.locator('.ic-ui-card').filter({hasText:'Most Replies'});
  await salesReplyReport.getByText('Fixture Engineering',{exact:true}).waitFor();
+ const engineeringReplyRow=salesReplyReport.locator('tbody tr').filter({hasText:'Fixture Engineering'});
+ assert.deepEqual(await engineeringReplyRow.locator('td').allTextContents(),['Fixture Engineering','0','2','2']);
+ const crossDepartmentRow=q.locator('.ic-ui-card').filter({hasText:'Participation by Department'}).locator('tbody tr').filter({hasText:'Sales and Marketing'});
+ assert.deepEqual(await crossDepartmentRow.locator('td').allTextContents(),['Sales and Marketing','0','2','1']);
 
  await q.getByLabel('Workspace',{exact:true}).selectOption('FINANCE');
  await q.getByLabel('Company',{exact:true}).selectOption('WAO');
@@ -443,6 +481,12 @@ try{
  await q.getByText(/1 distinct contributors/).waitFor();
  const financeActiveReport=q.locator('.ic-ui-card').filter({hasText:'Most Active Users'});
  await financeActiveReport.getByText('Fixture Finance',{exact:true}).waitFor();
+ const financeActiveRow=financeActiveReport.locator('tbody tr').filter({hasText:'Fixture Finance'});
+ assert.deepEqual(await financeActiveRow.locator('td').allTextContents(),['Fixture Finance','1','0','1']);
+ await q.getByLabel('Start',{exact:true}).fill(futureDate);
+ await q.getByLabel('End',{exact:true}).fill('2100-01-01');
+ await q.getByRole('button',{name:'Apply filters',exact:true}).click();
+ await q.getByText(/0 distinct contributors/).waitFor();
  console.log('INTRACOM_M8_REPORTS_BROWSER_PASS');
 
  const colors=[];for(const theme of ['light','dark']){await q.evaluate(t=>document.documentElement.dataset.apsMondayTheme=t,theme);colors.push(await q.locator('.intracom h1').evaluate(el=>getComputedStyle(el).color));assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
