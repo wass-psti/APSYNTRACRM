@@ -144,3 +144,22 @@
 .project-leads-registry .pl-detail-error,.project-leads-registry .pl-detail-warning {border:1px solid var(--line);padding:10px;background:#fff6e5;color:#874500;border-radius:6px}
 .project-leads-registry .pl-lead-card-link {text-align:left;font-weight:600}
 @media(max-width:600px){.project-leads-registry .pl-detail-grid{grid-template-columns:minmax(0,1fr)}.project-leads-registry .pl-detail-body{padding:14px}}
+
+/* Client master: original information hierarchy with bounded native paging. */
+.project-leads-registry .pl-client-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.project-leads-registry .pl-client-heading p{margin:4px 0;color:var(--mute)}
+.project-leads-registry .pl-client-heading small{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+.project-leads-registry .pl-client-heading h2{margin:4px 0}
+.project-leads-registry .pl-client-currency{padding:7px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--mute)}
+.project-leads-registry .pl-client-cell{display:grid;justify-items:start;gap:2px;max-width:320px;white-space:normal;overflow-wrap:anywhere}
+.project-leads-registry .pl-client-cell small,.project-leads-registry .pl-client-duplicate small{color:var(--mute);font-size:12px}
+.project-leads-registry .pl-original-content button.pl-client-link,.project-leads-registry .pl-original-content button.pl-client-filter{border:0;background:transparent;color:var(--acc);padding:2px 0;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.project-leads-registry .pl-client-link{font-weight:600}
+.project-leads-registry .pl-client-filter{font-size:12px}
+.project-leads-registry .pl-client-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));align-items:start;gap:12px;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:8px;min-width:0}
+.project-leads-registry .pl-client-form label{min-width:0}
+.project-leads-registry .pl-client-form input:not([type=checkbox]),.project-leads-registry .pl-client-form select,.project-leads-registry .pl-client-form textarea{width:100%;min-width:0}
+.project-leads-registry .pl-client-form>.pl-controls,.project-leads-registry .pl-client-duplicates{grid-column:1/-1}
+.project-leads-registry .pl-client-duplicates{padding:12px;border:1px solid var(--line);background:var(--warnbg);color:var(--warn);border-radius:6px}
+.project-leads-registry .pl-client-duplicate{display:grid;justify-items:start;gap:4px;margin:8px 0;overflow-wrap:anywhere}
+.project-leads-registry .pl-client-detail .pl-kpi-grid{margin-bottom:16px}
