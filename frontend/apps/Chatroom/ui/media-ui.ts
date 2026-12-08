@@ -490,6 +490,7 @@ export function MediaContent({
     previewOpen && blob && url
       ? h(AttachmentPreview, {
           media,
+          auth,
           blob,
           downloadUrl: url,
           onClose: () => setPreviewOpen(false),

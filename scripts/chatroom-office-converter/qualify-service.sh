@@ -4,7 +4,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 fixtures="$here/../fixtures/chatroom-office"
 work=$(mktemp -d)
-tag="chatroom-office-service-qualification:${GITHUB_RUN_ID:-local}-$"
+tag="chatroom-office-service-qualification:${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}-$$"
 cid=""
 cleanup() {
   if [ -n "$cid" ]; then docker rm -f "$cid" >/dev/null 2>&1 || true; fi
