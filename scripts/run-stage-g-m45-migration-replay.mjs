@@ -842,6 +842,19 @@ try {
 
   if (!comparison.passed || !objectInventoryComparison.passed) fail('Production/replay schema parity mismatch. Fingerprints: ' + JSON.stringify(comparison.differences) + '; object identities: ' + JSON.stringify(objectInventoryComparison));
   if (cumulativeReplay && candidateEvidence.status !== 'PASS') fail('Cumulative forward migration not certified: ' + JSON.stringify(candidateEvidence));
+  if (process.env.CP_PL_PDE_NATIVE_REPLAY === '1') {
+    if (process.env.CI !== 'true' || process.env.GITHUB_ACTIONS !== 'true') fail('Native replay requires disposable GitHub CI.');
+    const sql = readFileSync(join(root, 'supabase/migration-candidates/project-leads-foundation.sql'));
+    if (sha256(sql) !== '238f77d146b8a4dcee7fd6d9bda38654cf41a3c837db40682bd0be4ffd69309b') fail('Project Leads foundation digest mismatch.');
+    const args = ['exec', container, 'pg_dump', '-U', 'postgres', '-d', 'postgres', '--exclude-schema=project_leads'];
+    const before = run('docker', args, 'Capture disposable CRM schema and records', { stdio: 'pipe' }).stdout.replace(/^\\(?:un)?restrict .*$/gm,'');
+    run('docker', ['exec','-i',container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'], 'Apply qualified private foundation on replay only', { stdio:'pipe', input:sql });
+    const after = run('docker', args, 'Verify unchanged disposable CRM schema and records', { stdio:'pipe' }).stdout.replace(/^\\(?:un)?restrict .*$/gm,'');
+    if (before !== after) fail('Project Leads candidate altered existing CRM schema or records.');
+    const tables=readPsql(container,"select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='project_leads' and c.relkind='r' and c.relrowsecurity",'Verify private Project Leads tables');
+    if(tables!=='55') fail('Project Leads private table count mismatch.');
+    console.log('PROJECT_LEADS_FULL_CRM_REPLAY_PASS');
+  }
   console.log('\nCP_TT_CRM_02A_8_REPLAY_PASS');
   console.log('M45 baseline, 19 disposable fixtures, and ' + source.migrationCount + ' replayable production migrations (' + source.productionMigrationCount + ' production ledger versions) replayed.');
   console.log('Production and replay application-schema fingerprints and object identities match.');

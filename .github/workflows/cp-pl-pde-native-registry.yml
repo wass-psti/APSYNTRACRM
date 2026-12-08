@@ -1,0 +1,66 @@
+name: CP-PL-PDE-01H-UAT.2A native registry
+on:
+  pull_request:
+    paths: ['supabase/migration-candidates/project-leads-*','supabase/tests/project-leads/**','frontend/apps/ProjectLeads/**','frontend/tests/project-leads-native.test.mjs','scripts/run-stage-g-m45-migration-replay.mjs','.github/workflows/cp-pl-pde-native-registry.yml']
+  push:
+    branches: [main]
+    paths: ['supabase/migration-candidates/project-leads-*','supabase/tests/project-leads/**','frontend/apps/ProjectLeads/**','frontend/tests/project-leads-native.test.mjs','scripts/run-stage-g-m45-migration-replay.mjs','.github/workflows/cp-pl-pde-native-registry.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  registry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_PASSWORD: disposable-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify exact transferred foundation
+        run: echo '238f77d146b8a4dcee7fd6d9bda38654cf41a3c837db40682bd0be4ffd69309b  supabase/migration-candidates/project-leads-foundation.sql' | sha256sum -c -
+      - name: Signed registry PostgreSQL contract acceptance
+        env:
+          CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          for file in supabase/tests/project-leads/fixture.sql supabase/migration-candidates/project-leads-foundation.sql supabase/migration-candidates/project-leads-signed-registry.sql supabase/tests/project-leads/acceptance.sql; do
+            docker exec -i "$CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1 < "$file"
+          done
+      - name: Native repository tests and source syntax
+        run: |
+          node --test frontend/tests/project-leads-native.test.mjs
+          node --check frontend/apps/ProjectLeads/Registry.js
+  full-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Qualify exact foundation after existing CRM replay
+        run: |
+          node scripts/verify-migration-source-manifest.mjs
+          CP_PL_PDE_NATIVE_REPLAY=1 CP_TT_OT_CUMULATIVE_REPLAY=1 node scripts/run-stage-g-m45-migration-replay.mjs
+      - name: Retain replay evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: project-leads-crm-replay
+          path: artifacts/
+          if-no-files-found: ignore
