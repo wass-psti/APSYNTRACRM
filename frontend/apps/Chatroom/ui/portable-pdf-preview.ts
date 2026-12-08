@@ -1,4 +1,5 @@
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
+import { renderPdfWhileVisible } from "./pdf-render-visibility.ts";
 
 const MAX_INPUT_BYTES = 20 * 1024 * 1024;
 const MAX_PIXELS = 24_000_000;
@@ -110,7 +111,7 @@ export async function openPortablePdf(
 }
 
 // Limit raster resolution, not the number of pages or available zoom controls.
-export async function renderPortablePdfPage(
+async function renderVisiblePdfPage(
   pdf: PortablePdf,
   pageNumber: number,
   zoom: number,
@@ -151,4 +152,18 @@ export async function renderPortablePdfPage(
   } finally {
     guard.dispose();
   }
+}
+
+export function renderPortablePdfPage(
+  pdf: PortablePdf,
+  pageNumber: number,
+  zoom: number,
+  canvas: HTMLCanvasElement,
+  signal: AbortSignal,
+) {
+  if (signal.aborted) return Promise.reject(new Error("Preview closed."));
+  return renderPdfWhileVisible(
+    (attempt) => renderVisiblePdfPage(pdf, pageNumber, zoom, canvas, attempt),
+    signal,
+  );
 }
