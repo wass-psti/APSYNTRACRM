@@ -53,8 +53,8 @@ The browser test exercises:
 - Browser errors and stylesheet request failures.
 
 **Connected-device Chromium diagnostic:** 48/48 scenarios passed across both themes, all eight requested widths, application-role-tab layouts at 837px, 1024px, 1280px and 1440px, and the optional OJT switch action. Document and top-bar horizontal overflow measured zero; all four standard controls and the optional fifth OJT control remained visible and contained.  
-**Mainline CI results:** PENDING — the prior follow-up run reached the responsive assertions but failed on Chromium's automatic root-level favicon 404; the revised fixture intercepts only that unrelated probe.  
-**Production authenticated results:** PENDING
+**Candidate CI results:** PASS — the final candidate workflow run `47970136884` completed successfully, including the responsive browser acceptance step. The full frontend suite passed 4,877 tests (4,875 passed, zero failed, two skipped); deterministic bundle generation and Chromium stylesheet equivalence passed. The mainline production workflow `47970164115` deployed revision `d5036cb07191eed2ed70c223208121d98521e6f8`, verified hosted asset fingerprints against that exact commit, and passed its existing post-deployment runtime checks. The dedicated responsive matrix against the live Worker is added as a post-deployment check in this follow-up.  
+**Production authenticated results:** Not applicable to this CSS-only change; exact hosted asset and existing runtime checks passed. The live Worker responsive matrix is pending this follow-up.
 
 ## M5–M6 — Cross-application regression
 
@@ -64,7 +64,7 @@ Dashboard and Order Intake regression results will be recorded after the qualifi
 
 ## M7 — Merge and production delivery
 
-**Status:** PENDING — the first mainline validation run stopped at the 837px account-control containment assertion. The follow-up fixed the action-group sizing, extended the compact breakpoint through 1100px, and added coverage for the optional OJT action. A subsequent regression run exposed 18 stylesheet-order assertions after the compatibility source was removed. Restoring the path as a comment-only compatibility slot preserved the 91-file manifest order and all 4,877 frontend tests passed (4,875 passed, 0 failed, 2 skipped). The latest-main candidate must repeat validation before merge and production deployment.
+**Status:** IMPLEMENTED — the responsive correction was merged into public `main` by PR #1204 at revision `d5036cb07191eed2ed70c223208121d98521e6f8`. The candidate passed 48/48 responsive preview scenarios and the 4,877-test frontend suite (4,875 passed, zero failed, two skipped). Production deployment and exact hosted asset verification succeeded on run `47970164115`. This follow-up adds the same responsive matrix to the existing post-deployment acceptance step so the live Worker is checked after the next mainline release.
 
 Required release evidence:
 
