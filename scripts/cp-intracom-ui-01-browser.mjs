@@ -100,7 +100,10 @@ try {
   );
   assert.equal(await nativeRoot.locator(".ic-portal__nav-item").count(), 5);
   await nativeRoot.getByRole("heading", { name: "Discussion Feed" }).waitFor();
-  await nativeRoot.locator(".ic-portal__sidebar-footer").getByText("Fixture Employee", { exact: true }).waitFor();
+  await nativeRoot
+    .locator(".ic-portal__sidebar-footer")
+    .getByText("Fixture Employee", { exact: true })
+    .waitFor();
   await nativeRoot.getByText("Native CRM data", { exact: true }).waitFor();
   assert.equal(
     await nativeRoot.getByText(/Demo participant|synthetic data only/).count(),

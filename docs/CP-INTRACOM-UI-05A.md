@@ -17,20 +17,20 @@ This is the smallest complete integration: React owns presentation and component
 
 ## Implementation scope and milestones
 
-| Milestone | Deliverable | Measurable acceptance |
-|---|---|---|
-| M1 | Architecture reconciliation | Current public main, existing repository adapter, six signed RPC contracts and four candidate fingerprints reconciled |
-| M2 | Shared React host | Demo and native modes use one React mount lifecycle; no dynamic import or mount of the legacy imperative native renderer |
-| M3 | Native directory integration | Existing TimeTracker-first UUID projection consumed dynamically; 43/43 reconciled Work Management identities remain authoritative |
-| M4 | React Discussion Feed | Native search, filters, status views, sorting and cursor pagination use the signed list contract |
-| M5 | React Thread Detail | Original post, replies, activity timeline, resolution history and search-result focus targets render from the signed detail contract |
-| M6 | Lifecycle integration | Create, edit, reply, hide reply, update, transfer, request-close, close, request-reopen, reopen and pin use the existing command adapter |
-| M7 | Department Workspaces | Real department projection and department-filtered discussions; no synthetic department fallback |
-| M8 | Daily Toolbox and Reports | Live toolbox counts and existing participation/report RPCs; no simulated scheduled snapshot or office attribution |
-| M9 | Persistence and synchronization | Reload persistence and two distinct disposable authenticated users observe committed changes after refresh |
-| M10 | Concurrency and recovery | Existing request receipts, duplicate prevention, stale-write handling and exact-envelope retry remain intact |
-| M11 | Responsive acceptance | 1440×900, 834×1112, 1024×768 and 390×844 in light and dark themes, with no horizontal overflow |
-| M12 | Release certification | Frontend regression, PostgreSQL candidate replay, disposable GoTrue/PostgREST browser tests, production build, Cloudflare deployment and hosted asset verification pass |
+| Milestone | Deliverable                     | Measurable acceptance                                                                                                                                                   |
+| --------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1        | Architecture reconciliation     | Current public main, existing repository adapter, six signed RPC contracts and four candidate fingerprints reconciled                                                   |
+| M2        | Shared React host               | Demo and native modes use one React mount lifecycle; no dynamic import or mount of the legacy imperative native renderer                                                |
+| M3        | Native directory integration    | Existing TimeTracker-first UUID projection consumed dynamically; 43/43 reconciled Work Management identities remain authoritative                                       |
+| M4        | React Discussion Feed           | Native search, filters, status views, sorting and cursor pagination use the signed list contract                                                                        |
+| M5        | React Thread Detail             | Original post, replies, activity timeline, resolution history and search-result focus targets render from the signed detail contract                                    |
+| M6        | Lifecycle integration           | Create, edit, reply, hide reply, update, transfer, request-close, close, request-reopen, reopen and pin use the existing command adapter                                |
+| M7        | Department Workspaces           | Real department projection and department-filtered discussions; no synthetic department fallback                                                                        |
+| M8        | Daily Toolbox and Reports       | Live toolbox counts and existing participation/report RPCs; no simulated scheduled snapshot or office attribution                                                       |
+| M9        | Persistence and synchronization | Reload persistence and two distinct disposable authenticated users observe committed changes after refresh                                                              |
+| M10       | Concurrency and recovery        | Existing request receipts, duplicate prevention, stale-write handling and exact-envelope retry remain intact                                                            |
+| M11       | Responsive acceptance           | 1440×900, 834×1112, 1024×768 and 390×844 in light and dark themes, with no horizontal overflow                                                                          |
+| M12       | Release certification           | Frontend regression, PostgreSQL candidate replay, disposable GoTrue/PostgREST browser tests, production build, Cloudflare deployment and hosted asset verification pass |
 
 ## Native functionality boundaries
 
@@ -44,12 +44,12 @@ The command receipt supports exact request-envelope retry while the mounted comp
 
 All four SQL candidates remain outside `supabase/migrations` and are unchanged. Their exact source fingerprints are checked by the new frontend regression:
 
-| Order | Candidate | Bytes | SHA-256 |
-|---:|---|---:|---|
-| 1 | `intracom-core-persistence.sql` | 19,685 | `2b612356376d39643c49c5e3db6924195f829d70a929ad74a9137a9a1bd6a9b9` |
-| 2 | `intracom-core-read.sql` | 14,229 | `783cb6f0e042c17827caadc93b368978d226e2d7e6d0971953e3d429ab786688` |
-| 3 | `intracom-signed-rpc.sql` | 14,707 | `f819269bbc690387ea149a392710b5b025b5869734d65496a74f5151628d8bfe` |
-| 4 | `intracom-directory-reconciliation.sql` | 6,163 | `5eb16470b1ccaacb1c70f7e676e4b12ee5a903ff4865d4d37b6e0fff024a3bae` |
+| Order | Candidate                               |  Bytes | SHA-256                                                            |
+| ----: | --------------------------------------- | -----: | ------------------------------------------------------------------ |
+|     1 | `intracom-core-persistence.sql`         | 19,685 | `2b612356376d39643c49c5e3db6924195f829d70a929ad74a9137a9a1bd6a9b9` |
+|     2 | `intracom-core-read.sql`                | 14,229 | `783cb6f0e042c17827caadc93b368978d226e2d7e6d0971953e3d429ab786688` |
+|     3 | `intracom-signed-rpc.sql`               | 14,707 | `f819269bbc690387ea149a392710b5b025b5869734d65496a74f5151628d8bfe` |
+|     4 | `intracom-directory-reconciliation.sql` |  6,163 | `5eb16470b1ccaacb1c70f7e676e4b12ee5a903ff4865d4d37b6e0fff024a3bae` |
 
 ## Required verification
 

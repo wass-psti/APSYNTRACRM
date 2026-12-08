@@ -123,9 +123,7 @@ function FormattedText({ value }) {
       if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
         return h("em", { key: index }, part.slice(1, -1));
       }
-      const link = part.match(
-        /^\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)$/,
-      );
+      const link = part.match(/^\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)$/);
       if (link) {
         const href = safeLink(link[2]);
         if (href) {
@@ -201,14 +199,8 @@ function SelectField({
       emptyLabel ? h("option", { value: "" }, emptyLabel) : null,
       options.map((option) => {
         const item =
-          typeof option === "string"
-            ? { id: option, name: option }
-            : option;
-        return h(
-          "option",
-          { key: item.id, value: item.id },
-          item.name,
-        );
+          typeof option === "string" ? { id: option, name: option } : option;
+        return h("option", { key: item.id, value: item.id }, item.name);
       }),
     ),
   );
@@ -258,9 +250,7 @@ function NativeForm({
       onSubmit,
     },
     children,
-    error
-      ? h("p", { className: "ic-form-error", role: "alert" }, error)
-      : null,
+    error ? h("p", { className: "ic-form-error", role: "alert" }, error) : null,
     h(
       "div",
       { className: "ic-form__actions" },
@@ -296,19 +286,13 @@ function ThreadList({ items, people, departments, onOpen }) {
           h(
             "div",
             { className: "ic-thread-card__eyebrow" },
-            h(
-              "span",
-              { className: "ic-thread-reference" },
-              thread.reference,
-            ),
+            h("span", { className: "ic-thread-reference" }, thread.reference),
             h(
               Badge,
               { tone: thread.priority === "High" ? "warning" : "neutral" },
               thread.priority,
             ),
-            thread.pinned
-              ? h(Badge, { tone: "info" }, "Pinned")
-              : null,
+            thread.pinned ? h(Badge, { tone: "info" }, "Pinned") : null,
           ),
           h(
             Button,
@@ -364,11 +348,7 @@ function ThreadList({ items, people, departments, onOpen }) {
             "div",
             { className: "ic-thread-card__detail" },
             h("span", null, "Owner"),
-            h(
-              "strong",
-              null,
-              personName(thread.ownerId, null, people),
-            ),
+            h("strong", null, personName(thread.ownerId, null, people)),
           ),
           h(
             "div",
@@ -445,9 +425,7 @@ function Timeline({ detail, people }) {
     },
     ...events,
   ].sort((left, right) =>
-    String(left.recordedAt || "").localeCompare(
-      String(right.recordedAt || ""),
-    ),
+    String(left.recordedAt || "").localeCompare(String(right.recordedAt || "")),
   );
 
   return h(
@@ -510,11 +488,7 @@ function Timeline({ detail, people }) {
                 "div",
                 { className: "ic-timeline-item__heading" },
                 h("strong", null, h(EventLabel, { kind: event.kind })),
-                h(
-                  "span",
-                  null,
-                  personName(event.actorId, event.actor, people),
-                ),
+                h("span", null, personName(event.actorId, event.actor, people)),
               ),
               h(
                 "time",
@@ -563,9 +537,7 @@ function Timeline({ detail, people }) {
               ? h(
                   "p",
                   { className: "ic-timeline-item__body" },
-                  event.resolution.outcome +
-                    ": " +
-                    event.resolution.summary,
+                  event.resolution.outcome + ": " + event.resolution.summary,
                 )
               : null,
             event.kind === "edit"
@@ -642,9 +614,7 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
       (person.eligibleDepartments || []).includes(departmentId),
     );
   const mentionPeople = (departmentId) =>
-    people.filter(
-      (person) => departmentId !== "HR" || person.hrReadable,
-    );
+    people.filter((person) => departmentId !== "HR" || person.hrReadable);
 
   useEffect(() => {
     let cancelled = false;
@@ -687,9 +657,9 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
     if (!rootRef.current || page !== "detail" || !detail || !focusTarget) {
       return;
     }
-    const target = [...rootRef.current.querySelectorAll("[data-native-target]")].find(
-      (item) => item.dataset.nativeTarget === focusTarget,
-    );
+    const target = [
+      ...rootRef.current.querySelectorAll("[data-native-target]"),
+    ].find((item) => item.dataset.nativeTarget === focusTarget);
     target?.focus();
     setFocusTarget("");
   }, [page, detail, focusTarget]);
@@ -827,9 +797,7 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
         setPage("feed");
         setItems([]);
         setCursor(null);
-        setNotice(
-          "Saved to CRM. Refresh to load the committed record.",
-        );
+        setNotice("Saved to CRM. Refresh to load the committed record.");
       }
     } finally {
       if (active()) setDetailLoading(false);
@@ -946,7 +914,22 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
   function submitForm(kind, event) {
     event.preventDefault();
     const record = recordFrom(event.currentTarget);
-    if (pendingRef.current && !["create", "reply", "edit", "hide-reply", "update", "transfer", "request-close", "close", "request-reopen", "reopen", "pin"].includes(kind)) {
+    if (
+      pendingRef.current &&
+      ![
+        "create",
+        "reply",
+        "edit",
+        "hide-reply",
+        "update",
+        "transfer",
+        "request-close",
+        "close",
+        "request-reopen",
+        "reopen",
+        "pin",
+      ].includes(kind)
+    ) {
       blockPendingNavigation();
       return;
     }
@@ -1014,8 +997,7 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
         const value = await repository.loadThread(id);
         if (!active()) return;
         setDetail(value);
-        setPage("detail");
-        setFocusTarget(target || "");
+        setPage("detail");        setFocusTarget(target || "");
       } finally {
         if (active()) setDetailLoading(false);
       }
@@ -1068,7 +1050,10 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
       }),
       h(
         "nav",
-        { className: "ic-ui-section-nav", "aria-label": "Discussion feed views" },
+        {
+          className: "ic-ui-section-nav",
+          "aria-label": "Discussion feed views",
+        },
         h(
           "div",
           { className: "ic-ui-section-nav__list" },
@@ -1383,9 +1368,11 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
         ),
       ),
       h(PageHeader, {
-        eyebrow: thread.reference + " / " + departmentName(thread.department_id),
+        eyebrow:
+          thread.reference + " / " + departmentName(thread.department_id),
         title: thread.title,
-        description: "Review the original post, replies and recorded workflow activity.",
+        description:
+          "Review the original post, replies and recorded workflow activity.",
         actions: can("pin")
           ? h(
               Button,
@@ -1434,7 +1421,11 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
           thread.status,
       ),
       closed
-        ? h("p", { className: "ic-audience-note" }, "This thread is closed and read-only.")
+        ? h(
+            "p",
+            { className: "ic-audience-note" },
+            "This thread is closed and read-only.",
+          )
         : null,
       h(
         "div",
@@ -1464,11 +1455,7 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
                 "div",
                 { className: "ic-thread-overview-item" },
                 h("span", null, "Assigned owner"),
-                h(
-                  "strong",
-                  null,
-                  personName(thread.owner_id, null, people),
-                ),
+                h("strong", null, personName(thread.owner_id, null, people)),
               ),
               h(
                 "div",
@@ -1517,9 +1504,7 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
               ? h(
                   "p",
                   { className: "ic-muted-copy" },
-                  "Edited · " +
-                    detail.revisionCount +
-                    " prior revision(s)",
+                  "Edited · " + detail.revisionCount + " prior revision(s)",
                 )
               : null,
           ),
@@ -1602,7 +1587,8 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
                 )
               : h(EmptyState, {
                   title: "No replies yet",
-                  description: "Replies will appear here after they are posted.",
+                  description:
+                    "Replies will appear here after they are posted.",
                 }),
           ),
           can("reply") && !closed
@@ -1788,8 +1774,7 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
                       options: owners(selectedTransferDepartment),
                       value: transferOwner,
                       emptyLabel: "Destination triage queue",
-                      onChange: (event) =>
-                        setTransferOwner(event.target.value),
+                      onChange: (event) => setTransferOwner(event.target.value),
                     }),
                   ),
                 ),
@@ -2011,19 +1996,14 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
           ),
         ),
       ),
-      h(
-        SurfaceCard,
+      h(        SurfaceCard,
         { title: queue + " queue" },
         renderThreadList(),
         cursor
           ? h(
               "div",
               { className: "ic-form__actions" },
-              h(
-                Button,
-                { onClick: loadMore, disabled: busy },
-                "Load more",
-              ),
+              h(Button, { onClick: loadMore, disabled: busy }, "Load more"),
             )
           : null,
       ),
@@ -2275,7 +2255,9 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
                 (left, right) =>
                   right[key] - left[key] ||
                   left.name.localeCompare(right.name) ||
-                  String(left.author_id || "").localeCompare(String(right.author_id || "")),
+                  String(left.author_id || "").localeCompare(
+                    String(right.author_id || ""),
+                  ),
               )
               .map((person) => [
                 person.name,
@@ -2386,8 +2368,7 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
               key: item.id,
               variant: page === item.id ? "secondary" : "ghost",
               className:
-                "ic-portal__nav-item" +
-                (page === item.id ? " is-active" : ""),
+                "ic-portal__nav-item" + (page === item.id ? " is-active" : ""),
               "aria-current": page === item.id ? "page" : undefined,
               onClick: () => navigate(item.id),
               disabled: busy,
@@ -2455,7 +2436,11 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
       ),
       h(
         "div",
-        { className: "ic-portal__notice", role: "status", "aria-live": "polite" },
+        {
+          className: "ic-portal__notice",
+          role: "status",
+          "aria-live": "polite",
+        },
         notice || "Native CRM data · Changes are saved to the CRM.",
       ),
       h(
