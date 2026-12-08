@@ -206,6 +206,7 @@ try{
  assert.ok(lifecycleCalls.some(call=>call.name==="project_leads_change_stage_v1"&&call.args.p_expected_version===3));
  assert.ok(lifecycleCalls.some(call=>call.name==="project_leads_create_lead_v1"&&call.args.p_fields.name==="Duplicate fixture lead"));
  assert.equal(await page.evaluate(()=>window.plFixture.open("viewer")),true);
+ assert.equal(await page.getByRole("button",{name:"Add lead",exact:true}).count(),0);
  await page.getByRole("button",{name:"Edited fixture lead",exact:true}).click();
  assert.equal(await drawer.getByRole("button",{name:"Save lead",exact:true}).count(),0);
  assert.equal(await drawer.getByLabel("Lead name",{exact:true}).isDisabled(),true);

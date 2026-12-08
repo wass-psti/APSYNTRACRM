@@ -16,7 +16,7 @@ export function TextField({label,value,onChange,required=false,disabled=false,ty
  return h("label",{className:"pl-detail-field"},label,type==="textarea"?h("textarea",{...props,rows:3}):h("input",{...props,type}));
 }
 export function SelectField({label,value,onChange,options,required=false,disabled=false,placeholder="Select…"}){
- return h("label",{className:"pl-detail-field"},label,h("select",{value:value??"",required,disabled,onChange:event=>onChange(event.target.value)},
+ return h("label",{className:"pl-detail-field"},label,h("select",{"aria-label":label,value:value??"",required,disabled,onChange:event=>onChange(event.target.value)},
   h("option",{value:""},placeholder),...options.map(item=>h("option",{key:item.value,value:item.value},item.label))));
 }
 export function definitions(items,valueKey="key"){return items.map(item=>({value:item[valueKey],label:item.label??item.name}));}
