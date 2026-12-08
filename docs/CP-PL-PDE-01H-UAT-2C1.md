@@ -20,3 +20,5 @@ Additional qualification covers required technical review, unpriced sent quotati
 
 ## Inactive original lead workspace
 Source-adapted Add Lead and 760px drawer, original overview fields and role choices, signed bounded client/contact/site selectors, duplicate review, stage and assignment controls. Lifecycle release flag remains false until the six candidate RPCs are installed and verified. Other detail tabs remain explicitly unavailable; full original detail fidelity and production acceptance are not certified.
+
+Post-merge workflow 48067325899 and frontend candidate 48068134171 reproduced the opt-in technical-review failure: effectiveFrom is stored at millisecond precision but the original candidate compared against a microsecond transaction timestamp, so a freshly rounded setting could appear future-dated. Match the source's current-time semantics at database column precision and assert that a genuinely future setting does not supersede the active required review. No prerequisite was weakened. Requalify the exact candidate before activation.
