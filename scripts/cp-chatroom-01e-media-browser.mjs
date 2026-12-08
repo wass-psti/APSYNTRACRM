@@ -758,6 +758,29 @@ try {
     await viewer.waitFor({ state: "hidden" });
     const portableImages = [
       {
+        name: "portable.heic",
+        mime: "image/heic",
+        fixture: "sample.heic",
+        width: 64,
+        height: 48,
+      },
+      {
+        name: "portable.heif",
+        mime: "image/heif",
+        fixture: "sample.heic",
+        width: 64,
+        height: 48,
+      },
+      {
+        name: "oriented.heic",
+        mime: "image/heic",
+        fixture: "oriented.heic",
+        width: 48,
+        height: 64,
+      },
+      { name: "malformed.heic", mime: "image/heic", invalid: true },
+
+      {
         name: "portable.tiff",
         mime: "image/tiff",
         fixture: "sample.tiff",
@@ -788,7 +811,7 @@ try {
     ];
     for (const item of portableImages) {
       const buffer = !item.fixture
-        ? Buffer.from("not a TIFF")
+        ? Buffer.from("invalid portable image")
         : readFileSync(
             new URL(
               "./fixtures/chatroom-portable-images/" + item.fixture,

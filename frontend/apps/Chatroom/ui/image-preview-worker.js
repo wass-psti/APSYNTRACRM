@@ -1,4 +1,4 @@
-// Decode only the first TIFF image directory.
+// Decode the HEIF primary image or first TIFF image directory.
 // This same-origin worker is disposable; the caller terminates it on timeout.
 const MAX_PIXELS = 24_000_000;
 function dimensions(width, height) {
@@ -12,6 +12,62 @@ function dimensions(width, height) {
     width * height > MAX_PIXELS
   ) {
     throw new Error("Image exceeds the local preview dimension limit.");
+  }
+}
+async function heif(buffer) {
+  // This independently replaceable module is built from pinned upstream
+  // sources, rather than an npm distribution with an older embedded codec.
+  const { default: buildLibheif } =
+    await import("./generated/chatroom-heif-decoder.js");
+  const lib = await buildLibheif();
+  if (lib.heif_get_version() !== "1.23.7")
+    throw new Error("Unexpected HEIF decoder version.");
+  const decoder = new lib.HeifDecoder();
+  let images = [];
+  try {
+    images = decoder.decode(new Uint8Array(buffer));
+    if (!images.length) throw new Error("No readable HEIF image.");
+    const image = images.find((entry) => entry.is_primary()) || images[0];
+    const width = image.get_width(),
+      height = image.get_height();
+    dimensions(width, height);
+    // Copy only the interleaved RGBA channel while its native image is alive.
+    // The HEIF decoder applies its container rotation/mirroring transforms.
+    const decoded = await lib.heif_js_decode_image2(
+      image.handle,
+      lib.heif_colorspace.heif_colorspace_RGB,
+      lib.heif_chroma.heif_chroma_interleaved_RGBA,
+    );
+    try {
+      if (!decoded || decoded.code || !decoded.image)
+        throw new Error("HEIF decoding failed.");
+      const channel = decoded.channels?.find(
+        (entry) => entry.id === lib.heif_channel.heif_channel_interleaved,
+      );
+      if (
+        !channel ||
+        channel.width !== width ||
+        channel.height !== height ||
+        !Number.isSafeInteger(channel.stride) ||
+        channel.stride < width * 4 ||
+        channel.data.length < channel.stride * height
+      )
+        throw new Error("Invalid HEIF pixels.");
+      const pixels = new ImageData(width, height);
+      for (let row = 0; row < height; row++) {
+        const offset = row * channel.stride;
+        pixels.data.set(
+          channel.data.subarray(offset, offset + width * 4),
+          row * width * 4,
+        );
+      }
+      return { image: pixels, orientation: 1 };
+    } finally {
+      if (decoded?.image) lib.heif_image_release(decoded.image);
+    }
+  } finally {
+    for (const image of images) image.free();
+    if (decoder.decoder) lib.heif_context_free(decoder.decoder);
   }
 }
 async function tiff(buffer) {
@@ -148,7 +204,12 @@ self.onmessage = async ({ data }) => {
       buffer.byteLength > 20 * 1024 * 1024
     )
       throw new Error("Image exceeds the local preview file limit.");
-    const decoded = mime === "image/tiff" ? await tiff(buffer) : null;
+    const decoded =
+      mime === "image/tiff"
+        ? await tiff(buffer)
+        : ["image/heic", "image/heif"].includes(mime)
+          ? await heif(buffer)
+          : null;
     if (!decoded) throw new Error("Unsupported portable image format.");
     const { image, orientation } = decoded;
     self.postMessage(
