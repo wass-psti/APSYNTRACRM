@@ -60,6 +60,7 @@ const server=createServer(async(req,res)=>{
   '/frontend/board/services/manifest.js',
   '/frontend/employee-evaluation-route.js',
   '/frontend/chatroom-route.js',
+  '/frontend/apps/ProjectLeads/registration.js',
   '/frontend/tests/fixtures/board-virtual-browser.html',
   '/frontend/board/presentation/presentation.js','/frontend/board/presentation/window.js',
   '/frontend/styles.css'

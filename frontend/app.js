@@ -1451,7 +1451,7 @@ function sidebar(){
 // One permission-checked application list for the sidebar and the dashboard.
 function currentProjectLeadsNavigation(){
  const access=state.projectLeadsNavigation;
- return access?.userId===auth.userId&&access?.workspaceId===state.context?.workspace_id?access:null;
+ return access&&access.userId===auth.userId&&access.workspaceId===state.context?.workspace_id?access:null;
 }
 function navigationApplications(){
  const projectLeadsAccess=currentProjectLeadsNavigation()?.allowed===true;
@@ -1740,7 +1740,7 @@ function shell(body){
    breadcrumb:crumb,
    avatarMarkup:'<span data-avatar-initials aria-hidden="true">'+e(initials(name()))+'</span><img data-avatar-current alt="" hidden />',
    body,
-   preserveContent:preserveProjectLeads||preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveChatroom||preserveLeave||preserveTeams||preserveInventory||preserveTimeTrackerReact
+   preserveContent:preserveDda||preserveToolTraceability||preserveEmployeeEvaluation||preserveIntracom||preserveChatroom||preserveLeave||preserveTeams||preserveInventory||preserveTimeTrackerReact||preserveProjectLeads
   });
   if(scrollPositions)restoreBoardGroupScroll(existing.querySelector('.main-content'),scrollPositions);
  }else{
@@ -4313,9 +4313,9 @@ async function refreshWorkspace(){
  const workspaceIdentityChanged=priorIdentity!==state.context?.user_id||
   priorWorkspace!==state.context?.workspace_id;
  if(workspaceIdentityChanged){
-  syncProjectLeads();state.projectLeadsNavigation=null;
   syncDda();
   platformSync.stop();
+  syncProjectLeads();state.projectLeadsNavigation=null;
   syncToolTraceability();
   syncEmployeeEvaluation();
   clearOrderIntake();
