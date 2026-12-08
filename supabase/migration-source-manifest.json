@@ -2809,13 +2809,6 @@
       "sha256": "c5e04721d5464a5af7a6945643b2babed07405a091f32af452772749bcf41d56"
     },
     {
-      "version": "20261204140000",
-      "name": "cp_shell_04_workspace_app_order",
-      "file": "20261204140000_cp_shell_04_workspace_app_order.sql",
-      "bytes": 4214,
-      "sha256": "d58a87b4e00b1cf7c3c77e87793d9c5c39b7bf75ca48cc2c3fe4d017e86e9b56"
-    },
-    {
       "version": "20261204143830",
       "name": "cp_ee_crm_04a_scoped_organization",
       "file": "20261204143830_cp_ee_crm_04a_scoped_organization.sql",
@@ -2968,6 +2961,13 @@
       "file": "20261208021107_intracom_core_read_cp_intracom_native_01a.sql",
       "bytes": 14260,
       "sha256": "0cdbf192de7d6341316953e20230118a86566754e30ac9ecce4796cd2f55e23e"
+    },
+    {
+      "version": "20261208024100",
+      "name": "cp_shell_04_workspace_app_order",
+      "file": "20261208024100_cp_shell_04_workspace_app_order.sql",
+      "bytes": 4214,
+      "sha256": "d58a87b4e00b1cf7c3c77e87793d9c5c39b7bf75ca48cc2c3fe4d017e86e9b56"
     },
     {
       "version": "20261208030000",
