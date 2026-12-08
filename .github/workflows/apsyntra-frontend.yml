@@ -373,6 +373,7 @@ jobs:
           set -euo pipefail
           BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           test -n "$BROWSER" || { echo 'BLOCKED: Chrome/Chromium unavailable'; exit 1; }
+          CHROME_BIN="$BROWSER" node scripts/verify-cloudflare-responsive-browser.mjs "https://apsyntracrm.watchdog-521.workers.dev"
           FT_UI07_BROWSER=1 CHROME_BIN="$BROWSER" bash scripts/cp-ft-ui06-gotrue-postgrest.sh
 
       - name: Verify CP-CRM-LOAD-01D in-place application navigation in Chromium
@@ -576,7 +577,7 @@ jobs:
           echo "::error::Hosted production did not match the validated package after three attempts."
           exit 1
 
-      - name: Verify INTRACOM and TimeTracker Clock and Log runtime against the deployed production Worker
+      - name: Verify shared responsive shell, INTRACOM and TimeTracker runtime against the deployed production Worker
         if: github.ref == 'refs/heads/main' && steps.release_intent.outputs.deploy == 'true' && steps.cloudflare_hosted_acceptance.outcome == 'success'
         run: |
           set -euo pipefail
