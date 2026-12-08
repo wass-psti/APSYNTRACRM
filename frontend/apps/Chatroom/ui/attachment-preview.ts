@@ -14,11 +14,13 @@ import {
 import { openPortablePdf, type PortablePdf } from "./portable-pdf-preview.ts";
 import { PdfPreviewPage } from "./pdf-preview-page.ts";
 import type { ChatroomMedia } from "./media-contract.ts";
+import type { AuthClientPort } from "../../../react/platform/contracts.ts";
+import { requestLegacyOfficePreview } from "./legacy-office-preview.ts";
 import { readOfficePreview, type OfficeSection } from "./office-preview.ts";
 
 type Prepared =
   | { kind: "image"; url: string }
-  | { kind: "pdf"; pdf: PortablePdf }
+  | { kind: "pdf"; pdf: PortablePdf; browserUrl?: string }
   | { kind: "text"; text: string; truncated: boolean }
   | { kind: "csv"; rows: string[][]; truncated: boolean }
   | { kind: "office"; sections: OfficeSection[] }
@@ -29,11 +31,13 @@ const unavailable =
 
 export function AttachmentPreview({
   media,
+  auth,
   blob,
   downloadUrl,
   onClose,
 }: {
   media: ChatroomMedia;
+  auth: AuthClientPort;
   blob: Blob;
   downloadUrl: string;
   onClose: () => void;
@@ -81,6 +85,19 @@ export function AttachmentPreview({
             return;
           }
           result = { kind: "pdf", pdf };
+        } else if (format.kind === "conversion") {
+          const converted = await requestLegacyOfficePreview(
+            auth,
+            media,
+            conversion.signal,
+          );
+          const pdf = await openPortablePdf(converted, conversion.signal);
+          if (!active) {
+            pdf.close();
+            return;
+          }
+          previewUrl = URL.createObjectURL(converted);
+          result = { kind: "pdf", pdf, browserUrl: previewUrl };
         } else if (format.kind === "text" || format.kind === "csv") {
           const content = await readPreviewText(blob);
           if (format.kind === "text") result = { kind: "text", ...content };
@@ -114,7 +131,7 @@ export function AttachmentPreview({
       conversion.abort();
       if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
-  }, [blob, name, contentType, kind]);
+  }, [blob, name, contentType, kind, auth, media.objectPath, media.sizeBytes]);
   function shiftZoom(direction: number) {
     setZoom(
       (current) =>
@@ -332,7 +349,7 @@ export function AttachmentPreview({
         ? h(
             "a",
             {
-              href: downloadUrl,
+              href: prepared.browserUrl || downloadUrl,
               target: "_blank",
               rel: "noopener noreferrer",
             },
