@@ -62,6 +62,21 @@ export function createIntracomRepository({auth,api,workspaceId}={}){
         typeof value.replayed==='boolean','INTRACOM server did not acknowledge this command.');
       return value;
     },
+    async loadReceipt(requestId){
+      requireValue(isWorkspaceId(requestId),'Invalid command receipt identifier.');
+      const value=await request('intracom_receipt_v1',{p_request_id:requestId},'intracom-command-receipt-v1');
+      requireValue(value.requestId===requestId&&typeof value.found==='boolean',
+        'Invalid INTRACOM command receipt response.');
+      if(value.found){
+        requireValue(object(value.response)&&value.response.contract==='intracom-command-v1'&&
+          value.response.workspaceId===workspaceId&&value.response.requestId===requestId&&
+          isWorkspaceId(value.response.threadId)&&value.response.replayed===true,
+          'Invalid recovered INTRACOM command acknowledgement.');
+      }else{
+        requireValue(value.response===null,'Invalid missing INTRACOM command receipt response.');
+      }
+      return value;
+    },
     async loadToolbox({departmentId=null,ownerId=null}={}){
       const value=await request('intracom_toolbox_v1',{p_department_id:departmentId,p_owner_id:ownerId},'intracom-toolbox-v1');
       requireValue(object(value.counts)&&['Open','In Progress','Waiting for Input','Closed'].every(
