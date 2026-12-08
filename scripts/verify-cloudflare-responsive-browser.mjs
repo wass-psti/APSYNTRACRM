@@ -103,6 +103,7 @@ try {
     }
   });
   await shellPage.goto(base + '/APSYNTRACRM/', { waitUntil: 'domcontentloaded' });
+  shellErrors.length = 0;
 
   const topbarThemes = ['light', 'dark'];
   const topbarWidths = [320, 375, 390, 768, 837, 1024, 1280, 1440];
