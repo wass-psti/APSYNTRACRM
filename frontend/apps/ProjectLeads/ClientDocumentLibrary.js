@@ -51,7 +51,7 @@ export function ClientDocumentLibrary({transport,clientId,actor,reload}){
     h("button",{type:"submit",disabled:busy||!file},replacement?"Upload new version":"Upload document")):null,
    message?h("p",{role:"status"},message):null,
    failure?h("p",{role:"alert"},failure):null,
-   link?h("p",null,h("a",{href:link.url,target:"_blank",rel:"noopener noreferrer",referrerPolicy:"no-referrer"},(link.preview?"Open preview: ":"Download file: ")+link.filename)," · Link expires in 5 minutes"):null,
+   link?h("p",null,h("a",{href:link.url,target:link.preview?"_blank":undefined,rel:"noopener noreferrer",referrerPolicy:"no-referrer"},(link.preview?"Open preview: ":"Download file: ")+link.filename)," · Link expires in 5 minutes"):null,
    !visible?h("p",{role:"status"},"Loading documents…"):visible.error?h("p",{role:"alert"},visible.error):h("div",null,
     h("div",{className:"pl-table-scroll",role:"region","aria-label":"Document versions",tabIndex:0},h("table",{className:"board-table"},
      h("thead",null,h("tr",null,...["File","Category","Version","Actions"].map(label=>h("th",{scope:"col",key:label},label)))),
