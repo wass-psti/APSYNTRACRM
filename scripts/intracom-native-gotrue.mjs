@@ -234,7 +234,7 @@ const originServer=createServer(async(req,res)=>{
      const html='<!doctype html><html lang="en" data-aps-monday-theme="light"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><main id="host"></main><script type="module">import {createIntracomHostSync} from "/frontend/intracom-host.js"; const auth={isSignedIn:true,userId:'+JSON.stringify(actor.id)+'};const api={async rpc(name,args){const response=await fetch("/fixture-rpc/'+label+'/"+name,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(args)});const data=await response.json();if(!response.ok){const error=new Error(data.message);error.code=data.code;error.status=response.status;throw error;}return data;}};const sync=createIntracomHostSync({native:true});await sync({container:document.querySelector("#host"),auth,api,userId:auth.userId,workspaceId:'+JSON.stringify(w)+'});</script></body></html>';
      res.writeHead(200,{'Content-Type':'text/html'});res.end(html);return;
    }
-   const match=url.pathname.match(/^\/fixture-rpc\/(sales|eng|readonly)\/(intracom_(?:directory|list|detail|submit|toolbox|participation|receipt)_v1)$/);
+   const match=url.pathname.match(/^\/fixture-rpc\/(sales|eng|readonly)\/(intracom_(?:directory|list|detail|submit|toolbox|participation|receipt|announcements|announcement_submit|announcement_read|onboarding|onboarding_submit)_v1)$/);
    if(match&&req.method==='POST'){
      let body='';for await(const chunk of req)body+=chunk;
      const args=JSON.parse(body);
@@ -734,6 +734,8 @@ const viewportMatrix=[
   {name:'department-workspaces',heading:'Department Workspaces',nav:'Department Workspaces'},
   {name:'daily-toolbox',heading:'Daily Toolbox',nav:'Daily Toolbox'},
   {name:'management-reports',heading:'Management Reports',nav:'Management Reports'},
+  {name:'company-announcements',heading:'Company Announcements',nav:'Company Announcements'},
+  {name:'guided-onboarding',heading:'Guided Onboarding',nav:'Guided Onboarding'},
  ];
  for(const item of viewportMatrix){
   const page=item.page;
