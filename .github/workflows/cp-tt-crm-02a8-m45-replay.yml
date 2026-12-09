@@ -3,6 +3,8 @@ name: CP-TT-CRM-02A.8 M45-to-current PostgreSQL 17 replay
 on:
   pull_request:
     paths:
+      - 'supabase/migrations/20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql'
+      - 'supabase/migration-source-manifest.json'
       - '.github/workflows/cp-tt-crm-02a8-m45-replay.yml'
       - 'supabase/baselines/cp-tt-ot-01d4-production-baseline-20261205.json'
       - 'supabase/migrations/20261205153336_cp_tt_ot_cumulative_exact_minutes.sql'

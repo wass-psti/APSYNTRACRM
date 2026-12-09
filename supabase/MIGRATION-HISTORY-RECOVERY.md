@@ -99,3 +99,7 @@ The production intracom schema currently contains eight base tables and two dire
 The dedicated PostgreSQL 17 compatibility workflow verifies fresh Preview ordering, canonical application, already-applied idempotence, exact archive/source hashes, and rejection of unexpected schema drift. The existing INTRACOM disposable persistence workflow is also run on the candidate branch to qualify authenticated native create/read/update behavior.
 
 Hosted desktop/mobile acceptance is retained from the successful production Worker validation run 48223666861 and its release artifact 16246677197. Supabase Preview branch execution remains separate from production activation and requires no changes to production data.
+
+### Chronological replay correction (CP-PL-PDE-01H-UAT.2C.5B-R1)
+
+The actual M45 replay reaches 20261203031632 before 20261203090000 replaces the duration decision RPC. The marker recognizes the exact multiline Bootstrap self-review clause installed by 20261127110000, in addition to the two compact overnight states. Each accepted clause must be unique and mutually exclusive. Unknown drift still aborts. The marker remains validation-only; the original archive and canonical source are untouched. Same-version manifest fixtures replace obsolete cross-version expectations, including explicit rejection of identical and differing cross-version mappings.
