@@ -7,6 +7,9 @@ on:
       - 'frontend/apps/Chatroom/ui/calls/**'
       - 'frontend/tests/chatroom-call*.test.mjs'
       - 'supabase/migration-candidates/cp-chatroom-01g-voice-calls.sql'
+      - 'supabase/migration-candidates/cp-chatroom-01g-voice-signaling.sql'
+      - 'frontend/platform-sync.js'
+      - 'frontend/tests/platform-sync.test.mjs'
       - 'sql/tests/cp-chatroom-01g-*.sql'
       - 'scripts/cp-chatroom-01g-call-state-concurrency.py'
   workflow_dispatch:
@@ -66,3 +69,18 @@ jobs:
             -f sql/tests/cp-chatroom-01g-call-state-acceptance.sql
       - name: Verify concurrent starts in independent PostgreSQL sessions
         run: python3 scripts/cp-chatroom-01g-call-state-concurrency.py
+      - name: Qualify bounded private call signaling
+        run: |
+          psql -X -v ON_ERROR_STOP=1 \
+            -f supabase/migration-candidates/cp-chatroom-01g-voice-signaling.sql \
+            -f sql/tests/cp-chatroom-01g-call-signaling-acceptance.sql
+  transport:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify existing signed transport and call-event isolation
+        run: node --test frontend/tests/platform-sync.test.mjs
