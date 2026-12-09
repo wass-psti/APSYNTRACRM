@@ -3129,6 +3129,13 @@
       "file": "20261209083929_cp_pl_pde_01h_uat_2c6b_boq_line_lifecycle.sql",
       "bytes": 20601,
       "sha256": "cffc0c8a99a15f0075ab4d25d8bdfc46af409b07c76ad825ef5aa7a54c3fd962"
+    },
+    {
+      "version": "20261209160000",
+      "name": "cp_frt_request_optional_payee",
+      "file": "20261209160000_cp_frt_request_optional_payee.sql",
+      "bytes": 8519,
+      "sha256": "5c030a568a0afc7534006bb67cec32f12bf742520d9d8b57b5f7e6136ff1b920"
     }
   ],
   "applied_only": [
