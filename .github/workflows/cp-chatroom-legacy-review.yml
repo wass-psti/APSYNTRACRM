@@ -1,0 +1,36 @@
+name: CP Chatroom lightweight legacy document extraction
+on:
+  pull_request:
+    paths:
+      - 'scripts/chatroom-legacy-review/**'
+      - '.github/workflows/cp-chatroom-legacy-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  disposable-content-extraction:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked toolchain and isolated candidate
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          mkdir -p "$RUNNER_TEMP/ream-review"
+          npm install --prefix "$RUNNER_TEMP/ream-review" --ignore-scripts --save-exact --no-audit --no-fund reamkit@1.36.1
+          npm audit --prefix "$RUNNER_TEMP/ream-review" --omit=dev --audit-level=high
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Verify actual local document content extraction
+        run: node scripts/chatroom-legacy-review/qualify.mjs "$RUNNER_TEMP/ream-review" "$RUNNER_TEMP/legacy-evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: local-legacy-review-evidence
+          path: |
+            ${{ runner.temp }}/legacy-evidence/results.json
+            ${{ runner.temp }}/ream-review/package-lock.json
+          if-no-files-found: ignore
