@@ -3157,6 +3157,13 @@
       "file": "20261209140100_cp_chatroom_01h_retire_calls.sql",
       "bytes": 1734,
       "sha256": "a6b185bcb6adca391a2b3c471006b629c947c0d2ec3855bb3b4ddd2c437d654c"
+    },
+    {
+      "version": "20261209152708",
+      "name": "cp_pl_pde_01h_uat_2c6d_boq_bulk",
+      "file": "20261209152708_cp_pl_pde_01h_uat_2c6d_boq_bulk.sql",
+      "bytes": 18837,
+      "sha256": "d2daccf7025cdd8902fd24baf25aaf35d5613f0779c28acff656153d53500f0c"
     }
   ],
   "applied_only": [
