@@ -1,5 +1,6 @@
 import { openBoundedXmlArchive } from "../../../board/import/import-parse.js";
 import { readRtfPreview } from "./rtf-preview.ts";
+import { readLegacyOfficeContent } from "./legacy-office-content.ts";
 
 export type OfficeSection = {
   title: string;
@@ -166,9 +167,12 @@ function bounded(sections: OfficeSection[]) {
 export async function readOfficePreview(
   blob: Blob,
   filename: string,
+  signal: AbortSignal = new AbortController().signal,
 ): Promise<OfficeSection[]> {
   const extension = filename.toLowerCase().split(".").pop();
   if (extension === "rtf") return readRtfPreview(blob);
+  if (["doc", "xls", "ppt"].includes(extension || ""))
+    return readLegacyOfficeContent(blob, filename, signal);
   const archive = await openBoundedXmlArchive(blob);
   let sections: OfficeSection[] = [];
   if (extension === "docx") {
