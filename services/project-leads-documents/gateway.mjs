@@ -42,10 +42,11 @@ export function createClientDocumentGateway({ database, scanner, storage, extrac
     if (journal) await journal.report({ key, reason });
     else await reconcile({ key, reason });
   }
-  async function cleanup(key) {
+  async function cleanup(key, settle = true) {
     try { await storage.remove(key); }
     catch { await report(key, "storage-cleanup-failed"); return; }
-    if (journal) await journal.complete(key);
+    if (journal && settle) await journal.complete(key);
+    else if (journal) await journal.report({key,reason:"put-outcome-unknown"});
   }
 
   return {
@@ -64,7 +65,7 @@ export function createClientDocumentGateway({ database, scanner, storage, extrac
       try { await storage.put(key, document.bytes, document.mimeType); }
       catch (error) {
         // No metadata transaction was started. A timed-out PUT may still have stored the bytes.
-        await cleanup(key);
+        await cleanup(key, false);
         throw error;
       }
 
