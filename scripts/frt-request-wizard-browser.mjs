@@ -24,7 +24,7 @@ window.__wizardReady=true;
 const server=createServer((req,res)=>{
  const path=new URL(req.url,'http://localhost').pathname;
  if(path==='/'||path==='/index.html'){res.setHeader('Content-Type','text/html');res.end(pageHtml);return;}
- if(!['/frontend/apsyntra-styles.bundle.css','/frontend/frt-request-wizard.js'].includes(path)){
+ if(!['/frontend/apsyntra-styles.bundle.css','/frontend/frt-request-wizard.js','/frontend/frt-request-name.js'].includes(path)){
   res.statusCode=404;res.end('not found');return;
  }
  res.setHeader('Content-Type',extname(path)==='.css'?'text/css':'text/javascript');
@@ -70,38 +70,38 @@ try{
  assert.equal(await page.eval(getStep),1,'empty required step must not advance');
  await page.eval(`(()=>{
   const put=(name,value)=>{const el=document.querySelector('[name="'+name+'"]');el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}))};
-  put('dateNeeded','2026-11-30');put('fundSource','Operating Fund');
-  put('expenseCategory','Materials');put('expenseAmount','120.50');
+  put('companyCode','WASS');put('dateNeeded','2026-11-30');put('fundSource','CASH IN BANK – WASS – BPI');
+  put('expenseCategory','DC Supplies & Materials Expense');put('expenseAmount','120.50');
  })()`);
  await page.eval("document.querySelector('[data-frt-add-expense]').click()");
  assert.equal(await page.eval("document.querySelectorAll('[name=expenseCategory]').length"),2);
- await page.eval(`(()=>{document.querySelectorAll('[name=expenseCategory]')[1].value='Delivery';
+ await page.eval(`(()=>{document.querySelectorAll('[name=expenseCategory]')[1].value='Freight In';
   const el=document.querySelectorAll('[name=expenseAmount]')[1];el.value='85.25';
   el.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.frt-wizard-next').click()})()`);
  assert.equal(await page.eval(getStep),2);
  await page.eval("document.querySelector('.frt-wizard-back').click()");
  assert.equal(await page.eval(getStep),1);
- assert.equal(await page.eval("document.querySelector('[name=expenseCategory]').value"),'Materials');
+ assert.equal(await page.eval("document.querySelector('[name=expenseCategory]').value"),'DC Supplies & Materials Expense');
  await page.eval("document.querySelector('.frt-wizard-next').click()");
  assert.equal(await page.eval(getStep),2);
  await page.eval(`(()=>{
-  document.querySelector('[name=recipientName]').value='Example Supplier';
-  document.querySelector('[name=recipientBank]').value='Example Bank';
+  document.querySelector('[name=recipientName]').value='';
   document.querySelector('[name=recipientAccount]').value='1234567';
   document.querySelector('.frt-wizard-next').click();})()`);
  assert.equal(await page.eval(getStep),3);
  await page.eval(`(()=>{
-  document.querySelector('[name=requestName]').value='Approved test request';
-  document.querySelector('[name=department]').value='Finance';
+  document.querySelector('[name=department]').value='Engineering';
   document.querySelector('[name=description]').value='Two verified expense categories';
   document.querySelector('[name=orderIntakeNo]').value='OI-2026-01';
   document.querySelector('button[type=submit]').click();
  })()`);
  const result=await page.eval('window.__submitted');
  assert.ok(result,'valid form must reach submit handler');
- assert.deepEqual(result.items,[{category:'Materials',amount:'120.50'},{category:'Delivery',amount:'85.25'}]);
- assert.equal(result.recipientName,'Example Supplier');
+ assert.deepEqual(result.items,[{category:'DC Supplies & Materials Expense',amount:'120.50'},{category:'Freight In',amount:'85.25'}]);
+ assert.equal(result.recipientName,'');
  assert.equal(result.companyCode,'WASS');
+ assert.equal(result.title,'DC Supplies & Materials Expense, Freight In - WASS - 205.75');
+ assert.equal(await page.eval("document.querySelector('[name=requestName]').readOnly"),true);
  const bounds=await page.eval(`(()=>{const r=document.querySelector('.frt-wizard-modal').getBoundingClientRect();
   return {width:Math.round(r.width),height:Math.round(r.height),overflow:getComputedStyle(document.querySelector('.frt-wizard-scroll')).overflowY}})()`);
  process.stdout.write('FRT_WIZARD_BOUNDS: '+JSON.stringify(bounds)+'\n');
