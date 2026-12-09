@@ -53,6 +53,16 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
   }
   return result;
  }
+ async function engineeringMutation(kind,id,recordId,version,fields){
+  if(!["register","visit","deliverable"].includes(kind)||!isWorkspaceId(id)||(recordId===null?version!==null:(!isWorkspaceId(recordId)||!Number.isInteger(version)||version<1)))throw Error("Invalid engineering record revision.");
+  const args={p_lead_id:id,p_fields:fieldsObject(fields),...(recordId===null?{}:{p_record_id:recordId,p_expected_version:version})};
+  const result=await engineeringResult("project_leads_"+(recordId===null?"create":"update")+"_engineering_"+kind+"_v1",args,id);
+  const receipt=result.mutation,collection={register:"register",visit:"visits",deliverable:"deliverables"}[kind];
+  if(receipt?.kind!==collection||receipt.leadId!==id||!isWorkspaceId(receipt.id)||(recordId!==null&&receipt.id!==recordId)||receipt.version!==(version??0)+1)throw Error("Invalid engineering mutation receipt. Refresh before retrying.");
+  const row=result[collection].find(item=>item.id===receipt.id);
+  if(row&&row.version!==receipt.version)throw Error("Invalid engineering mutation revision. Refresh before retrying.");
+  return result;
+ }
  check();
  return {
   close(){closed=true;documentTransport?.close();},
@@ -123,6 +133,13 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
    const result=await request("project_leads_merge_clients_v1",{p_source_client_id:source,p_target_client_id:target,p_source_version:sourceVersion,p_target_version:targetVersion},"project-leads-client-merge-v1");
    if(result.targetClientId!==target||result.archivedSourceClientId!==source)throw Error("Invalid client merge response.");
    return result;
+  },
+  writeEngineeringRegister(id,recordId,version,fields){return engineeringMutation("register",id,recordId,version,fields);},
+  writeEngineeringVisit(id,recordId,version,fields){return engineeringMutation("visit",id,recordId,version,fields);},
+  writeEngineeringDeliverable(id,recordId,version,fields){return engineeringMutation("deliverable",id,recordId,version,fields);},
+  saveEngineeringReviewPolicy(id,version,required){
+   if(typeof required!=="boolean")throw Error("Invalid review policy.");
+   return engineeringResult("project_leads_save_engineering_review_policy_v1",{...leadArgs(id,version),p_required:required},id,version+1);
   },
   engineering(id,{limit=25,offset=0}={}){
    if(!isWorkspaceId(id)||!Number.isInteger(limit)||limit<1||limit>100||!Number.isInteger(offset)||offset<0)throw Error("Invalid engineering page.");
