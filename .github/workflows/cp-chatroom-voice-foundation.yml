@@ -1,16 +1,14 @@
-name: CP Chatroom native voice foundation
+name: CP Chatroom calling retirement and voice messaging
 on:
   pull_request:
     paths:
-      - 'scripts/cp-chatroom-01g-webrtc-browser.mjs'
-      - 'scripts/cp-chatroom-01g-peer-browser.mjs'
       - 'scripts/cp-chatroom-01g-signed-browser.mjs'
       - 'frontend/apps/Chatroom/ui/ChatroomApp.ts'
+      - 'supabase/migration-candidates/cp-chatroom-01h-retire-calls.sql'
+      - 'sql/tests/cp-chatroom-01h-retire-calls-acceptance.sql'
       - 'frontend/apps/Chatroom/ui/media-ui.ts'
       - 'frontend/data.js'
       - '.github/workflows/cp-chatroom-voice-foundation.yml'
-      - 'frontend/apps/Chatroom/ui/calls/**'
-      - 'frontend/tests/chatroom-call*.test.mjs'
       - 'supabase/migration-candidates/cp-chatroom-01g-voice-calls.sql'
       - 'supabase/migrations/20261209071044_cp_chatroom_01g_voice_calls.sql'
       - 'supabase/migration-candidates/cp-chatroom-01g-voice-signaling.sql'
@@ -23,27 +21,6 @@ on:
 permissions:
   contents: read
 jobs:
-  native-audio:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Install locked dependencies
-        run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Install browser
-        run: npx playwright install --with-deps chromium
-      - name: Verify bidirectional native audio and cleanup
-        run: node scripts/cp-chatroom-01g-webrtc-browser.mjs
-      - name: Typecheck and qualify calling service
-        run: |
-          npm run typecheck
-          node --experimental-strip-types --test frontend/tests/chatroom-call*.test.mjs
-      - name: Qualify actual peer adapter and cancellation
-        run: node scripts/cp-chatroom-01g-peer-browser.mjs
-
   call-state:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -91,6 +68,9 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 \
             -f supabase/migrations/20261209071108_cp_chatroom_01g_voice_signaling.sql \
             -f sql/tests/cp-chatroom-01g-call-signaling-acceptance.sql
+      - name: Verify retirement preserves historical records and non-calling contracts
+        run: psql -X -v ON_ERROR_STOP=1 -f sql/tests/cp-chatroom-01h-retire-calls-acceptance.sql
+
   transport:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -102,7 +82,7 @@ jobs:
       - name: Verify existing signed transport and call-event isolation
         run: node --test frontend/tests/platform-sync.test.mjs
 
-  signed-calling:
+  signed-voice-messaging:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
@@ -156,11 +136,11 @@ jobs:
           db="$(docker ps --format '{{.ID}} {{.Names}}' | awk '$2 ~ /^supabase_db_/ {print $1; exit}')"
           test -n "$db"
           docker exec "$db" psql -X -U supabase_admin -d postgres -Atqc "SELECT current_user, rolsuper FROM pg_roles WHERE rolname=current_user" | grep -Fx 'supabase_admin|t'
-          for f in sql/tests/cp-chatroom-01g-signed-fixture.sql supabase/migrations/20261207110000_cp_chatroom_01b_persistent_messaging.sql supabase/migrations/20261207150000_cp_chatroom_01c_management.sql supabase/migrations/20261207170000_cp_chatroom_01e_media.sql supabase/migrations/20261209071044_cp_chatroom_01g_voice_calls.sql supabase/migrations/20261209071108_cp_chatroom_01g_voice_signaling.sql; do
+          for f in sql/tests/cp-chatroom-01g-signed-fixture.sql supabase/migrations/20261207110000_cp_chatroom_01b_persistent_messaging.sql supabase/migrations/20261207150000_cp_chatroom_01c_management.sql supabase/migrations/20261207170000_cp_chatroom_01e_media.sql supabase/migrations/20261209071044_cp_chatroom_01g_voice_calls.sql supabase/migrations/20261209071108_cp_chatroom_01g_voice_signaling.sql supabase/migration-candidates/cp-chatroom-01h-retire-calls.sql; do
             docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres < "$f"
           done
           docker exec "$db" psql -X -U supabase_admin -d postgres -c "NOTIFY pgrst, 'reload schema';"
-      - name: Actual two-account authenticated call interface
+      - name: Actual two-account signed voice message and no-calling interface
         run: node scripts/cp-chatroom-01g-signed-browser.mjs
       - name: Stop disposable stack
         if: always() && env.SUPABASE_WORKDIR != ''

@@ -59,7 +59,6 @@ function useDraftUrl(draft: MediaDraft | null) {
 export function MediaComposer({
   draft,
   disabled,
-  voiceDisabled = false,
   onDraft,
   onDiscard,
   onError,
@@ -69,7 +68,6 @@ export function MediaComposer({
   icons?: { file: ReactNode; image: ReactNode; voice: ReactNode };
   draft: MediaDraft | null;
   disabled: boolean;
-  voiceDisabled?: boolean;
   onDraft: (draft: MediaDraft) => void;
   onDiscard: () => void;
   onError: (error: string) => void;
@@ -92,7 +90,7 @@ export function MediaComposer({
       const capture = captureRef.current;
       captureRef.current = null;
       if (capture) stopCapture(capture, true);
-      // Leaving the composer also releases its shared microphone reservation.
+      // Leaving the composer also releases its recording state.
       onRecordingChange(false);
     };
   }, []);
@@ -129,7 +127,7 @@ export function MediaComposer({
   }
 
   async function recordVoice() {
-    if (disabled || voiceDisabled || draft || phase !== "idle") return;
+    if (disabled || draft || phase !== "idle") return;
     if (
       !navigator.mediaDevices?.getUserMedia ||
       typeof MediaRecorder === "undefined"
@@ -292,7 +290,7 @@ export function MediaComposer({
         "button",
         {
           type: "button",
-          disabled: busy || voiceDisabled,
+          disabled: busy,
           "aria-label": "Record voice message",
           onClick: () => void recordVoice(),
         },

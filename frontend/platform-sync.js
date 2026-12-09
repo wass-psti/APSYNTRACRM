@@ -55,7 +55,7 @@ function decodeChatroomBroadcast(raw){
  const decoder=new TextDecoder('utf-8',{fatal:true});
  const topic=decoder.decode(bytes.subarray(5,topicEnd));
  const event=decoder.decode(bytes.subarray(topicEnd,eventEnd));
- if(!topic.startsWith('realtime:chatroom:user:')||!['chatroom-change','chatroom-call'].includes(event))return null;
+ if(!topic.startsWith('realtime:chatroom:user:')||event!=='chatroom-change')return null;
  const payload=JSON.parse(decoder.decode(bytes.subarray(payloadStart)));
  return [null,null,topic,'broadcast',{event,payload}];
 }
@@ -319,11 +319,6 @@ export class PlatformSync {
     try{subscription.onEvent(Object.freeze({
      conversation_id:change.conversation_id,kind:change.kind,sequence:change.sequence
     }));}catch{/* Application owns its refresh/error state. */}
-   }else if(event==='broadcast'&&join.joined&&payload?.event==='chatroom-call'&&
-      UUID.test(change?.call_id||'')&&['call-state','call-signal'].includes(change?.kind)){
-    try{subscription.onEvent(Object.freeze({
-     call_id:change.call_id,kind:change.kind
-    }));}catch{/* Application owns its call refresh/error state. */}
    }
    return;
   }
