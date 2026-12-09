@@ -98,6 +98,25 @@ await assert.rejects(s.submit({...command,record:{...command.record,title:'Confl
 assert.equal((await s.listThreads({query:'Two-session issue'})).items.length,1);
 assert.equal((await s.listThreads({query:'Conflicting request envelope'})).items.length,0);
 const id=created.threadId;
+const authorState=await s.loadUserState([id]);
+const recipientState=await e.loadUserState([id]);
+assert.equal(authorState.items[0].following,true,'The author should automatically follow a newly created thread.');
+assert.equal(authorState.items[0].unread,false,'The author should be read through their own create event.');
+assert.equal(recipientState.items[0].following,false,'Follow state must be independent for each account.');
+assert.equal(recipientState.items[0].unread,true,'A new discussion should be unread for another visible account.');
+assert.equal((await e.setThreadFollowing(id,true)).following,true);
+assert.equal((await e.loadUserState([id])).items[0].following,true);
+const markedRead=await e.markThreadRead(id);
+assert.equal(markedRead.lastReadVersion,1);
+assert.equal((await e.loadUserState([id])).items[0].unread,false);
+assert.equal((await e.setThreadFollowing(id,false)).following,false);
+assert.equal((await e.loadUserState([id])).items[0].following,false);
+assert.equal((await e.setThreadFollowing(id,true)).following,true);
+assert.equal((await readOnlyRepository.setThreadFollowing(id,true)).following,true,
+  'A read-only group participant may follow a discussion without receiving posting rights.');
+assert.equal((await readOnlyRepository.markThreadRead(id)).unread,false,
+  'A read-only group participant may mark a visible discussion read.');
+console.log('INTRACOM_06A1_TWO_ACCOUNT_FOLLOW_AND_READ_STATE_PASS');
 const ordinaryDetail=await s.loadThread(id);
 assert.equal(ordinaryDetail.canReassign,false);
 for(const action of ['close','transfer','pin','hide-reply'])assert.equal(ordinaryDetail.actions.includes(action),false,'Ordinary posting account must not receive '+action+' action.');
@@ -106,9 +125,11 @@ await assert.rejects(s.submit(wrongDepartmentCreate),error=>error.code==='42501'
 assert.equal((await e.loadThread(id)).thread.title,'Two-session issue');
 const edit={requestId:randomUUID(),threadId:id,expectedVersion:1,action:'edit',record:{body:'**Edited** persistent fixture'}};
 assert.equal((await s.submit(edit)).version,2);assert.equal((await s.submit(edit)).replayed,true);
+assert.equal((await e.loadUserState([id])).items[0].unread,true,'A new event after the saved read cursor must become unread again.');
 let detail=await e.loadThread(id);assert.equal(detail.thread.body,'**Edited** persistent fixture');assert.equal(detail.revisionCount,1);
 const reply={requestId:randomUUID(),threadId:id,expectedVersion:2,action:'reply',record:{body:'Cross-company engineering response'}};
 assert.equal((await e.submit(reply)).version,3);
+assert.equal((await s.loadUserState([id])).items[0].unread,true,'A recipient reply must become unread for the original author.');
 assert.equal((await s.loadThread(id)).replies.length,1);
 assert.equal((await e.listThreads({query:'Cross-company engineering response'})).items[0].id,id);
 const staleEdit={requestId:randomUUID(),threadId:id,expectedVersion:2,action:'edit',record:{body:'Stale revision must not overwrite committed reply'}};
@@ -156,6 +177,12 @@ assert.equal((await e.submit({requestId:randomUUID(),threadId:id,expectedVersion
 detail=await e.loadThread(id);assert.equal(detail.thread.status,'Open');assert.equal(detail.thread.pinned,true);assert.equal(detail.resolutions.length,1);
 const expectedActions=['create','edit','reply','hide-reply','reply','transfer',competingEvents[0].kind,'update','pin','request-close','close','request-reopen','reopen'];
 assert.deepEqual(detail.events.map(event=>event.kind),expectedActions);
+assert.equal(Number(sql("select count(*) from intracom.notification_event where workspace_id='"+w+"' and thread_id='"+id+"'")),detail.events.length,
+  'Every committed thread event must have one transactional notification journal row.');
+assert.equal(Number(sql("select count(*) from intracom.notification_event where workspace_id='"+w+"' and thread_id='"+id+"' and thread_version=1")),1);
+assert.equal((await e.loadUserState([id])).items[0].unread,false,'The account that committed the latest event must be read through that version.');
+assert.equal((await s.loadUserState([id])).items[0].unread,true,'Other accounts retain unread state until they open the discussion.');
+console.log('INTRACOM_06A1_TRANSACTIONAL_EVENT_JOURNAL_PASS');
 assert.equal((await e.loadToolbox()).counts.Open,1);
 const report=await e.loadParticipation({start:'2020-01-01',end:'2100-01-01'});assert.equal(report.contributors,2);
 console.log('INTRACOM_01A1_ORDINARY_POSTING_NO_MODERATION_PASS');
@@ -176,7 +203,7 @@ const originServer=createServer(async(req,res)=>{
      const html='<!doctype html><html lang="en" data-aps-monday-theme="light"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><main id="host"></main><script type="module">import {createIntracomHostSync} from "/frontend/intracom-host.js"; const auth={isSignedIn:true,userId:'+JSON.stringify(actor.id)+'};const api={async rpc(name,args){const response=await fetch("/fixture-rpc/'+label+'/"+name,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(args)});const data=await response.json();if(!response.ok){const error=new Error(data.message);error.code=data.code;error.status=response.status;throw error;}return data;}};const sync=createIntracomHostSync({native:true});await sync({container:document.querySelector("#host"),auth,api,userId:auth.userId,workspaceId:'+JSON.stringify(w)+'});</script></body></html>';
      res.writeHead(200,{'Content-Type':'text/html'});res.end(html);return;
    }
-   const match=url.pathname.match(/^\/fixture-rpc\/(sales|eng|readonly)\/(intracom_(?:directory|list|detail|submit|toolbox|participation|receipt)_v1)$/);
+   const match=url.pathname.match(/^\/fixture-rpc\/(sales|eng|readonly)\/(intracom_(?:directory|list|detail|submit|toolbox|participation|receipt|follow|mark_read|user_state)_v1)$/);
    if(match&&req.method==='POST'){
      let body='';for await(const chunk of req)body+=chunk;
      const args=JSON.parse(body);
@@ -246,12 +273,31 @@ try{
  assert.equal(await p.getByLabel('Title',{exact:true}).inputValue(),'Native browser issue');
  await p.getByRole('button',{name:'Publish thread'}).click();
  await p.getByRole('heading',{name:'Native browser issue'}).waitFor();
+ await p.getByRole('button',{name:/Following/}).waitFor();
  assert.ok(replayedRequest,'An ambiguous commit must reuse its exact request ID');
  assert.equal((await s.listThreads({query:'Native browser issue'})).items.length,1);
  console.log('INTRACOM_NATIVE_AMBIGUOUS_COMMIT_RECOVERY_PASS');
  assert.equal(await p.locator('.ic-formatted strong').textContent(),'Native');
 
  await q.goto(origin+'/?actor=eng');await q.locator('.ic-portal__sidebar-footer').getByText('Fixture Engineering',{exact:true}).waitFor();
+ const unreadCard=q.locator('.ic-thread-card').filter({hasText:'Native browser issue'});
+ await unreadCard.getByText('Unread',{exact:true}).waitFor();
+ await unreadCard.getByRole('button',{name:/Follow IC-/}).click();
+ await unreadCard.getByRole('button',{name:/Unfollow IC-/}).waitFor();
+ await q.reload();
+ const persistedFollowCard=q.locator('.ic-thread-card').filter({hasText:'Native browser issue'});
+ await persistedFollowCard.getByText('Unread',{exact:true}).waitFor();
+ await persistedFollowCard.getByRole('button',{name:/Unfollow IC-/}).waitFor();
+ await persistedFollowCard.getByRole('button',{name:/IC-.*Native browser issue/}).click();
+ await q.getByRole('button',{name:/Following/}).waitFor();
+ const browserReadState=(await e.loadUserState([browserThreadId])).items[0];
+ assert.equal(browserReadState.following,true,'Follow state must persist across browser reload.');
+ assert.equal(browserReadState.unread,false,'Opening a discussion must persist its read cursor.');
+ await q.getByRole('button',{name:'Back to discussion feed'}).click();
+ const readCard=q.locator('.ic-thread-card').filter({hasText:'Native browser issue'});
+ await readCard.getByRole('button',{name:/Unfollow IC-/}).waitFor();
+ assert.equal(await readCard.getByText('Unread',{exact:true}).count(),0);
+ console.log('INTRACOM_06A1_BROWSER_FOLLOW_RELOAD_AND_AUTO_READ_PASS');
  await q.getByRole('button',{name:/IC-.*Native browser issue/}).click();
  const duplicateIds=await q.locator('#host [id]').evaluateAll(elements=>{const seen=new Set(),duplicates=new Set();for(const element of elements){if(seen.has(element.id))duplicates.add(element.id);seen.add(element.id);}return [...duplicates];});assert.deepEqual(duplicateIds,[],'Native thread detail must not render duplicate form IDs');
  await q.getByLabel('Reply',{exact:true}).fill('Independent mobile reply');await q.getByRole('button',{name:'Post reply'}).click();
@@ -649,7 +695,13 @@ try{
     await portal.locator('.ic-portal__nav-item').filter({hasText:surface.nav}).click();
    }
    await page.getByRole('heading',{name:surface.heading,exact:true}).waitFor();
-   if(surface.name==='department-workspaces'){
+   if(surface.name==='discussion-feed'){
+     assert.ok(await portal.locator('.ic-thread-follow-button').count()>0,item.name+' follow controls');
+    }
+    if(surface.name==='thread-detail'){
+     assert.equal(await portal.locator('.ic-detail-follow').count(),1,item.name+' detail follow control');
+    }
+    if(surface.name==='department-workspaces'){
     assert.equal(await page.locator('.ic-department-tile').count(),7,item.name+' department workspace cards');
    }
    if(surface.name==='daily-toolbox'){
