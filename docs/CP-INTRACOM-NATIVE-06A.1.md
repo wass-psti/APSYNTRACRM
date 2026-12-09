@@ -64,8 +64,8 @@ The production Worker can safely receive the additive frontend bundle without ca
 
 - Version: `20261209100000`
 - File: `supabase/migrations/20261209100000_intracom_follow_read_state_notifications_cp_intracom_native_06a1.sql`
-- Size: 12,468 bytes
-- SHA-256: `7ad1ba5eefe1d8bf2cc6b42e7cc3928a059e2953f047002fd910fc159574993b`
+- Size: 12,384 bytes
+- SHA-256: `38379d662639fb4c46551915b58742a19564df1fb62aecad419c365fb4b7dc03`
 - Candidate source: `supabase/migration-candidates/intracom-follow-read-state-notifications.sql`
 
 The source is registered in `supabase/migration-source-manifest.json`. It is an additive migration. No production database change has been performed as part of qualification.
