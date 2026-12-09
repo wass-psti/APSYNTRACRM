@@ -161,6 +161,84 @@ try {
   });
   assert.deepEqual(noCandidates,{gathered:true,message:"No WebRTC network candidates were gathered by this browser. Try another supported browser or network.",track:"ended"});
   console.log("CP_CHATROOM_01G_NO_CANDIDATES_PASS");
+
+  // Exercise the real adapter with native SDP while the completion indicator
+  // remains delayed. No production browser settings or ICE servers are changed.
+  const delayedGathering = await a.evaluate(async () => {
+    const {VoicePeer} = await import("/webrtc-peer.ts");
+    const Native = window.RTCPeerConnection;
+    const audio = new AudioContext();
+    const streams = [audio.createMediaStreamDestination().stream, audio.createMediaStreamDestination().stream];
+    const peers = [];
+    const states = ["new", "new"];
+    const tracks = [null, null];
+    try {
+      window.RTCPeerConnection = class extends Native {
+        get iceGatheringState() { return "gathering"; }
+      };
+      for (let i = 0; i < streams.length; i++) {
+        const adapter = new VoicePeer({iceServers:[], capture:async()=>streams[i],
+          onRemote:stream=>{tracks[i]=stream.getAudioTracks()[0];},
+          onState:state=>{states[i]=state;}});
+        peers.push(adapter);
+        await adapter.open();
+      }
+      const start = performance.now();
+      const offer = await peers[0].offer();
+      const offerMs = performance.now() - start;
+      const answer = await peers[1].answer(offer);
+      const answerMs = performance.now() - start - offerMs;
+      await peers[0].acceptAnswer(answer);
+      const deadline = performance.now() + 8000;
+      while (!states.every(s=>s==="connected") && performance.now()<deadline) {
+        await new Promise(resolve=>setTimeout(resolve,100));
+      }
+      return {offerMs,answerMs,offerCandidates:offer.sdp.includes("a=candidate:"),
+        answerCandidates:answer.sdp.includes("a=candidate:"),states,
+        remoteTracks:tracks.map(track=>track?.readyState)};
+    } finally {
+      peers.forEach(peer=>peer.close());
+      streams.forEach(stream=>stream.getTracks().forEach(track=>track.stop()));
+      window.RTCPeerConnection=Native;
+      await audio.close();
+    }
+  });
+  assert.ok(delayedGathering.offerMs>=9900 && delayedGathering.answerMs>=9900);
+  assert.ok(delayedGathering.offerCandidates && delayedGathering.answerCandidates);
+  assert.deepEqual(delayedGathering.states,["connected","connected"]);
+  assert.deepEqual(delayedGathering.remoteTracks,["live","live"]);
+  console.log("CP_CHATROOM_01G_DELAYED_GATHERING_PASS",JSON.stringify(delayedGathering));
+
+  // A delayed completion with no candidates must still fail, even after grace.
+  const timeout = await a.evaluate(async () => {
+    const {VoicePeer} = await import("/webrtc-peer.ts");
+    const Native = window.RTCPeerConnection;
+    const audio = new AudioContext();
+    const stream = audio.createMediaStreamDestination().stream;
+    let adapter;
+    let message = "", elapsed = 0;
+    try {
+      window.RTCPeerConnection = class extends Native {
+        constructor(config) { super({...config,iceServers:[],iceTransportPolicy:"relay"}); }
+        get iceGatheringState() { return "gathering"; }
+      };
+      adapter = new VoicePeer({capture:async()=>stream,onRemote:()=>{},onState:()=>{}});
+      await adapter.open();
+      const start = performance.now();
+      try {await adapter.offer();} catch(error) {message=error.message;}
+      elapsed = performance.now()-start;
+    } finally {
+      adapter?.close();
+      stream.getTracks().forEach(track=>track.stop());
+      window.RTCPeerConnection=Native;
+      await audio.close();
+    }
+    return {message,elapsed,track:stream.getAudioTracks()[0].readyState};
+  });
+  assert.equal(timeout.message,"Network candidate gathering timed out. Try another supported browser or network.");
+  assert.ok(timeout.elapsed>=14900);
+  assert.equal(timeout.track,"ended");
+  console.log("CP_CHATROOM_01G_GATHERING_TIMEOUT_PASS",JSON.stringify(timeout));
   const cancellation = await a.evaluate(async () => {
     const {VoicePeer} = await import("/webrtc-peer.ts");
     const audio = new AudioContext();
