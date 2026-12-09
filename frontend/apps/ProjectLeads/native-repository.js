@@ -40,6 +40,19 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
   if(!isWorkspaceId(lead?.id)||(id&&lead.id!==id)||!Number.isInteger(lead.version)||lead.version<1||typeof lead.name!=="string"||typeof lead.leadNo!=="string"||typeof lead.stage?.key!=="string"||!Array.isArray(lead.assignees)||lead.assignees.some(a=>!isWorkspaceId(a.userId)||typeof a.roleOnLead!=="string")||(versions!==null&&!versions.includes(lead.version)))throw Error("Invalid lead overview response.");
   return result;
  }
+ async function engineeringResult(name,args,id,version=null,offset=0,limit=25){
+  const result=await request(name,args,"project-leads-engineering-v1"),lead=result.lead,overview=result.overview;
+  if(lead?.id!==id||!Number.isInteger(lead.version)||lead.version<1||(version!==null&&lead.version!==version)||
+   overview?.id!==id||overview.version!==lead.version||typeof overview.name!=="string"||!Array.isArray(overview.assignees)||
+   result.offset!==offset||result.limit!==limit||result.progress?.requirementsTotal!==9||
+   !["requirementsComplete","outstandingItems","approvedDeliverables","totalDeliverables","completedVisits"].every(key=>Number.isInteger(result.progress[key])&&result.progress[key]>=0)||
+   result.progress.requirementsComplete>9||typeof result.technicalReview?.required!=="boolean"||typeof result.technicalReview?.signedOff!=="boolean")throw Error("Invalid engineering workspace response.");
+  for(const key of ["templates","register","visits","deliverables"]){
+   if(!Array.isArray(result[key])||result[key].length>limit||!Number.isInteger(result.counts?.[key])||result.counts[key]<result[key].length||
+    result[key].some(row=>!isWorkspaceId(row?.id)||(key!=="templates"&&row.leadId!==id)))throw Error("Invalid engineering records.");
+  }
+  return result;
+ }
  check();
  return {
   close(){closed=true;documentTransport?.close();},
@@ -110,6 +123,17 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
    const result=await request("project_leads_merge_clients_v1",{p_source_client_id:source,p_target_client_id:target,p_source_version:sourceVersion,p_target_version:targetVersion},"project-leads-client-merge-v1");
    if(result.targetClientId!==target||result.archivedSourceClientId!==source)throw Error("Invalid client merge response.");
    return result;
+  },
+  engineering(id,{limit=25,offset=0}={}){
+   if(!isWorkspaceId(id)||!Number.isInteger(limit)||limit<1||limit>100||!Number.isInteger(offset)||offset<0)throw Error("Invalid engineering page.");
+   return engineeringResult("project_leads_engineering_v1",{p_lead_id:id,p_limit:limit,p_offset:offset},id,null,offset,limit);
+  },
+  saveEngineeringBrief(id,version,fields){
+   return engineeringResult("project_leads_save_engineering_brief_v1",{...leadArgs(id,version),p_fields:fieldsObject(fields)},id,version+1);
+  },
+  applyEngineeringTemplate(id,version,templateId){
+   if(!isWorkspaceId(templateId))throw Error("Select an active discipline template.");
+   return engineeringResult("project_leads_apply_engineering_template_v1",{...leadArgs(id,version),p_template_id:templateId},id,version+1);
   },
   async leadOverview(id){
    if(!isWorkspaceId(id))throw Error("Invalid lead identity.");
