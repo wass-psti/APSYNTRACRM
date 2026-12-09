@@ -244,7 +244,7 @@ test('reviewed mutation and read RPC contracts remain disjoint',()=>{
  };
  const reads=new Set(names('BOARD_READ_RPC'));
  const writes=names('BOARD_MUTATION_RPC');
- assert.equal(writes.length,81); // Native TalkBox archive, subtask removal and attachment registration invalidate cached reads.
+ assert.equal(writes.length,83); // Native TalkBox archive, subtask removal and attachment registration invalidate cached reads.
  for(const name of ['toolbox_issues_create_issue','toolbox_issues_update_issue','toolbox_issues_add_update','toolbox_issues_create_subitem','toolbox_issues_update_subitem',
   'toolbox_issues_archive_issue','toolbox_issues_delete_subitem',
   'toolbox_issues_register_attachment',
