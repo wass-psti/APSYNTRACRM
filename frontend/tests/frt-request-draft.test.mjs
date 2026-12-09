@@ -54,6 +54,7 @@ test('request drafts round-trip for 24 hours with only supported non-account fie
   assert.deepEqual(restored.items, draft.items);
   assert.equal(restored.recipientName, 'Example Supplier');
   assert.equal(restored.recipientBank, 'Example Bank');
+  assert.equal('requestName' in restored, false, 'generated titles are recalculated instead of persisted');
   assert.equal('recipientAccount' in restored, false);
   assert.equal('recipientAccountName' in restored, false);
   assert.equal('qrFile' in restored, false);
@@ -95,14 +96,23 @@ test('restoration only applies a company in the signed bootstrap roster and rebu
       });
     }
   };
-  const view = {querySelector: selector =>
-    selector === '#modal-form' ? form :
-      selector === '[data-frt-expenses]' ? host : null};
+  controls.department.tagName = 'SELECT';
+  const view = {
+    querySelector: selector => selector === '#modal-form' ? form :
+      selector === '[data-frt-expenses]' ? host :
+        selector === '[name="companyCode"]' ? controls.companyCode :
+          selector === '[name="requestName"]' ? controls.requestName : null,
+    querySelectorAll: selector => selector === '[name="expenseCategory"]' ?
+      host.children.map(row => row.querySelector('[name="expenseCategory"]')) :
+      selector === '[name="expenseAmount"]' ?
+        host.children.map(row => row.querySelector('[name="expenseAmount"]')) : []
+  };
 
   assert.equal(restoreFRTWizardDraft(view, draft, {companies}), true);
   assert.equal(controls.companyCode.value, 'WASS');
   assert.equal(controls.requestDate.value, '2026-11-17');
-  assert.equal(controls.requestName.value, 'November supplies');
+  assert.equal(controls.requestName.value, 'Office supplies, Fuel - WASS - 430.50');
+  assert.equal(controls.department.value, '', 'obsolete saved department is not reintroduced into the selector');
   assert.equal(controls.recipientName.value, 'Example Supplier');
   assert.equal(host.children.length, 2);
   assert.equal(host.children[0].querySelector('[name="expenseCategory"]').value, 'Office supplies');
@@ -110,7 +120,7 @@ test('restoration only applies a company in the signed bootstrap roster and rebu
   assert.equal(restoreFRTWizardDraft(view, {...draft, companyCode: 'UNLISTED'}, {companies}), false);
 });
 
-test('duplicate warning uses exact decimal totals, company and normalized payee within ten minutes', () => {
+test('duplicate warning skips blank payees and retains exact decimal matching for named suppliers', () => {
   const storage = new MemoryStorage();
   let now = 50_000;
   const guard = createFRTDuplicateGuard({storage, workspaceId, userId, now: () => now});
@@ -119,6 +129,9 @@ test('duplicate warning uses exact decimal totals, company and normalized payee 
     recipientName: '  Example   Supplier ',
     items: [{category: 'Office supplies', amount: '180.50'}, {category: 'Fuel', amount: '250.00'}]
   };
+  const blankPayee = {...payload, recipientName: ''};
+  assert.equal(guard.isRecentDuplicate(blankPayee), false);
+  assert.equal(guard.record(blankPayee), false);
   assert.equal(guard.isRecentDuplicate(payload), false);
   assert.equal(guard.record(payload), true);
   assert.equal(guard.isRecentDuplicate({...payload, recipientName: 'example supplier'}), true);
