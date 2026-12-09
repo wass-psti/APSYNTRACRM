@@ -279,7 +279,9 @@ try{
  console.log('INTRACOM_NATIVE_AMBIGUOUS_COMMIT_RECOVERY_PASS');
  assert.equal(await p.locator('.ic-formatted strong').textContent(),'Native');
 
- await q.goto(origin+'/?actor=eng');await q.locator('.ic-portal__sidebar-footer').getByText('Fixture Engineering',{exact:true}).waitFor();
+ const browserRecipientState=(await e.loadUserState([browserThreadId])).items[0];
+  assert.equal(browserRecipientState.unread,true,'A group-visible thread must appear unread to another visible account.');
+  await q.goto(origin+'/?actor=eng');await q.locator('.ic-portal__sidebar-footer').getByText('Fixture Engineering',{exact:true}).waitFor();
  const unreadCard=q.locator('.ic-thread-card').filter({hasText:'Native browser issue'});
  await unreadCard.getByText('Unread',{exact:true}).waitFor();
  await unreadCard.getByRole('button',{name:/Follow IC-/}).click();
