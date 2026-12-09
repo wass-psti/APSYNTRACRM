@@ -256,5 +256,50 @@ try{
  await drawer.getByRole("button",{name:"Close lead drawer"}).click();
  assert.deepEqual(errors,[]);
  console.log("PROJECT_LEADS_ORIGINAL_DRAWER_FIXTURE_PASS");
+ // Dedicated capability-enabled fixture. Real SQL is separately qualified in registry job.
+ await page.goto("http://127.0.0.1:"+address.port+"/frontend/tests/fixtures/project-leads-registry.html?lifecycle=1&engineering=1");
+ await page.waitForFunction(()=>window.plFixtureReady===true);
+ assert.equal(await page.evaluate(()=>window.plFixture.open("engineer")),true);
+ await page.getByRole("button",{name:"First Lead",exact:true}).click();
+ await drawer.getByRole("button",{name:"Engineering",exact:true}).click();
+ const engineering=drawer.getByRole("region",{name:"Engineering workspace",exact:true});
+ await engineering.getByLabel("Standards",{exact:true}).fill("IEC 61131");
+ await engineering.getByLabel("DI count",{exact:true}).fill("16");
+ await engineering.getByLabel("Protocols (one per line)",{exact:true}).fill("Modbus TCP\nModbus TCP");
+ await engineering.getByRole("button",{name:"Save engineering brief",exact:true}).click();
+ await engineering.getByText("Engineering brief saved.",{exact:true}).waitFor();
+ assert.equal(await engineering.getByLabel("Protocols (one per line)",{exact:true}).inputValue(),"Modbus TCP");
+ await drawer.getByText("Version 2 · Checklist 0/2",{exact:true}).waitFor();
+ assert.equal(await engineering.getByLabel("Discipline template",{exact:true}).locator("option").count(),8);
+ await engineering.getByLabel("Discipline template",{exact:true}).selectOption({label:"PLC upgrade"});
+ await engineering.getByRole("button",{name:"Apply discipline template",exact:true}).click();
+ await engineering.getByText("Discipline template applied.",{exact:true}).waitFor();
+ await engineering.getByRole("heading",{name:"Engineering register · 1",exact:true}).waitFor();
+ await engineering.getByRole("button",{name:"Apply discipline template",exact:true}).click();
+ await drawer.getByText("Version 4 · Checklist 0/2",{exact:true}).waitFor();
+ await engineering.getByRole("heading",{name:"Engineering register · 1",exact:true}).waitFor();
+ for(const width of [390,768,1440]){
+  await page.setViewportSize({width,height:844});
+  assert.equal(await drawer.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true,"engineering drawer overflow at "+width);
+ }
+ await page.evaluate(()=>window.plFixture.bumpLead("20000000-0000-4000-8000-000000000001"));
+ await engineering.getByLabel("Standards",{exact:true}).fill("Stale fixture");
+ await drawer.getByRole("button",{name:"Overview",exact:true}).click();
+ await drawer.getByRole("alert").filter({hasText:"Save or discard engineering brief changes"}).waitFor();
+ assert.equal(await engineering.getByLabel("Standards",{exact:true}).inputValue(),"Stale fixture");
+ await engineering.getByRole("button",{name:"Save engineering brief",exact:true}).click();
+ await engineering.getByRole("alert").filter({hasText:"Lead changed."}).waitFor();
+ await engineering.getByRole("button",{name:"Discard brief changes",exact:true}).click();
+ await engineering.getByRole("button",{name:"Refresh engineering",exact:true}).click();
+ await drawer.getByText("Version 5 · Checklist 0/2",{exact:true}).waitFor();
+ await drawer.getByRole("button",{name:"Overview",exact:true}).click();
+ assert.equal(await drawer.getByLabel("Applicable standards",{exact:true}).inputValue(),"IEC 61131");
+ await drawer.getByRole("button",{name:"Close lead drawer"}).click();
+ assert.equal(await page.evaluate(()=>window.plFixture.open("viewer")),true);
+ await page.getByRole("button",{name:"First Lead",exact:true}).click();
+ assert.equal(await drawer.getByRole("button",{name:"Engineering",exact:true}).count(),0);
+ assert.equal(await drawer.locator('[aria-disabled="true"]').filter({hasText:"Engineering"}).count(),1);
+ assert.deepEqual(errors,[]);
+ console.log("PROJECT_LEADS_ENGINEERING_BROWSER_PASS");
  console.log("PROJECT_LEADS_DISPOSABLE_CHROMIUM_PASS");
 }finally{await browser?.close();await server.close();}
