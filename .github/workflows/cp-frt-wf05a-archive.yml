@@ -7,13 +7,21 @@ on:
       - "frontend/data.js"
       - "frontend/frt-archive*.js"
       - "frontend/frt-request-wizard.js"
+      - "frontend/frt-request-name.js"
+      - "frontend/frt-dropdown-config.js"
       - "frontend/frt-filing-workflow.js"
+      - "frontend/frt-request-draft.js"
+      - "frontend/fund-tracker-native.js"
+      - "index.html"
       - "frontend/frt-board-domain-actions.js"
       - "frontend/frt-finance-ui.js"
       - "frontend/tests/board-cache-channel.test.mjs"
       - "frontend/tests/frt-archive.test.mjs"
       - "frontend/tests/frt-request-wizard.test.mjs"
+      - "frontend/tests/frt-request-name.test.mjs"
+      - "frontend/tests/frt-dropdown-config.test.mjs"
       - "frontend/tests/frt-filing-workflow.test.mjs"
+      - "frontend/tests/frt-request-draft.test.mjs"
       - "frontend/tests/frt-request-draft.test.mjs"
       - "frontend/tests/frt-board-domain-actions.test.mjs"
       - "scripts/cp-frt-wf05a-archive-disposable-acceptance.sh"
@@ -21,6 +29,7 @@ on:
       - "sql/tests/cp-frt-wf05b-voucher-disposable.sql"
       - "supabase/migrations/20261116104500_frt_wf05a_archive_recovery.sql"
       - "supabase/migrations/20261117010000_frt_wf05b_monthly_voucher_and_duplicate_guard.sql"
+      - "supabase/migrations/20261209160000_cp_frt_request_optional_payee.sql"
       - "supabase/migration-source-manifest.json"
       - "docs/CP-FRT-WF-05-FUNCTIONAL-INTEGRATION.md"
       - "package.json"
@@ -29,26 +38,39 @@ on:
     branches:
       - feat/cp-frt-wf05a-archive-recovery-20261116
       - feat/cp-frt-wf05a-archive-recovery-main-20261116
+      - cp-frt-request-optional-payee-v2-20261209
     paths:
       - ".github/workflows/cp-frt-wf05a-archive.yml"
       - "frontend/app.js"
       - "frontend/data.js"
       - "frontend/frt-archive*.js"
       - "frontend/frt-request-wizard.js"
+      - "frontend/frt-request-name.js"
+      - "frontend/frt-dropdown-config.js"
+      - "frontend/frt-filing-workflow.js"
       - "frontend/frt-request-draft.js"
+      - "frontend/fund-tracker-native.js"
+      - "index.html"
       - "frontend/frt-filing-workflow.js"
       - "frontend/tests/frt-request-wizard.test.mjs"
+      - "frontend/tests/frt-request-name.test.mjs"
+      - "frontend/tests/frt-dropdown-config.test.mjs"
       - "frontend/tests/frt-filing-workflow.test.mjs"
+      - "frontend/tests/frt-request-draft.test.mjs"
       - "frontend/tests/frt-request-draft.test.mjs"
       - "sql/tests/cp-frt-wf05b-voucher-disposable.sql"
       - "supabase/migrations/20261117010000_frt_wf05b_monthly_voucher_and_duplicate_guard.sql"
+      - "supabase/migrations/20261209160000_cp_frt_request_optional_payee.sql"
       - "frontend/frt-board-domain-actions.js"
       - "frontend/frt-finance-ui.js"
       - "frontend/tests/board-cache-channel.test.mjs"
       - "frontend/tests/frt-archive.test.mjs"
       - "frontend/tests/frt-board-domain-actions.test.mjs"
       - "scripts/cp-frt-wf05a-archive-disposable-acceptance.sh"
+      - "scripts/frt-request-wizard-browser.mjs"
+      - "scripts/frt-request-wizard-dropdown-browser.mjs"
       - "sql/tests/cp-frt-wf05a-*"
+      - "docs/cp-frt-request-wizard-reference-20261112.md"
       - "supabase/migrations/20261116104500_frt_wf05a_archive_recovery.sql"
       - "supabase/migration-source-manifest.json"
       - "docs/CP-FRT-WF-05-FUNCTIONAL-INTEGRATION.md"
@@ -72,12 +94,18 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
+      - name: Verify migration source manifest
+        run: node scripts/verify-migration-source-manifest.mjs
       - name: Run complete frontend regression suite
         run: npm test
       - name: Verify FRT module syntax
         run: |
           node --check frontend/frt-archive.js
           node --check frontend/frt-request-wizard.js
+          node --check frontend/frt-request-name.js
+          node --check frontend/frt-dropdown-config.js
+          node --check frontend/frt-request-draft.js
+          node --check frontend/fund-tracker-native.js
           node --check frontend/frt-filing-workflow.js
           node --check frontend/frt-archive-ui.js
           node --check frontend/frt-board-domain-actions.js
