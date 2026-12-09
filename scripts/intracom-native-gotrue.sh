@@ -101,7 +101,7 @@ create function public.current_workspace_id(u uuid) returns uuid language sql st
 $$;
 SQL
 docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres < "$ROOT/scripts/sql/intracom-directory-source-fixture.sql"
-for file in intracom-core-persistence intracom-core-read intracom-signed-rpc intracom-directory-reconciliation intracom-directory-ga-canonical-fix intracom-command-receipt-recovery; do
+for file in intracom-core-persistence intracom-core-read intracom-signed-rpc intracom-directory-reconciliation intracom-directory-ga-canonical-fix intracom-command-receipt-recovery intracom-follow-read-state-notifications; do
  docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres < "$ROOT/supabase/migration-candidates/$file.sql"
 done
 docker run -d --network "$NETWORK" --name "$AUTH" \
