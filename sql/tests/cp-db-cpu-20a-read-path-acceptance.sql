@@ -5,6 +5,7 @@ SELECT pg_stat_reset_single_function_counters('public.current_workspace_id(uuid)
 
 CREATE TEMP TABLE active_reference AS
 SELECT public.wm_auth_access_context_reference() AS payload;
+SELECT pg_stat_force_next_flush();
 SELECT pg_stat_clear_snapshot();
 CREATE TEMP TABLE active_reference_calls AS
 SELECT calls FROM pg_stat_user_functions
@@ -15,6 +16,7 @@ SELECT pg_stat_reset_single_function_counters('public.current_workspace_id(uuid)
 
 CREATE TEMP TABLE active_optimized AS
 SELECT public.wm_auth_access_context() AS payload;
+SELECT pg_stat_force_next_flush();
 SELECT pg_stat_clear_snapshot();
 CREATE TEMP TABLE active_optimized_calls AS
 SELECT calls FROM pg_stat_user_functions
