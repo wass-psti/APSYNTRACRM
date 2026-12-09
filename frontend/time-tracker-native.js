@@ -938,7 +938,6 @@ export class TimeTrackerNativeClient{
      (action.includes('delete')?Number(result.deletedCount)!==recordIds.length:
        Number(result.changedCount)!==recordIds.length))
    deny('Attendance management receipt is unverified; refresh before retrying');
-  this.rememberRejectedAttendanceRevision(boardId,expectedRevision);
   await checkIdentity(this.auth,this.api,access,boardId);
   return Object.freeze({action,recordIds:Object.freeze([...recordIds]),
    revision:Number(result.revision),changedCount:Number(result.changedCount||0),
