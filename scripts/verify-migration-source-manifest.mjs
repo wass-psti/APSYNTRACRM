@@ -103,6 +103,19 @@ for (const [version, group] of versionGroups) {
   assert.equal(pair.applied_only_file, appliedOnlyEntry.file);
   assert.equal(pair.replayable_sha256, replayableEntry.sha256);
   assert.equal(pair.applied_only_sha256, appliedOnlyEntry.sha256);
+  if (pair.replay_mode === 'no-op-marker') {
+    assert.equal(replayableEntry.compatibility_marker, true, 'Compatibility marker metadata is required: ' + version);
+    const markerSql = readFileSync(resolve(migrationDir, replayableEntry.file), 'utf8')
+      .replace(/^\s*--.*$/gm, '')
+      .trim();
+    assert.equal(markerSql, 'SELECT 1;', 'Historical compatibility marker must not replay archived SQL: ' + version);
+    const canonical = replayable.find(record => record.kind === 'forward' && record.entry.file === pair.canonical_file)?.entry;
+    assert.ok(canonical, 'No-op marker requires a canonical replayable source: ' + version);
+    assert.notEqual(canonical.version, version);
+    assert.equal(pair.canonical_sha256, canonical.sha256);
+    assert.equal(canonical.sha256, appliedOnlyEntry.sha256, 'Canonical source must remain byte-identical to the applied-only archive: ' + version);
+    assert.equal(canonical.bytes, appliedOnlyEntry.bytes);
+  }
   pairedVersions++;
 }
 
@@ -115,3 +128,4 @@ assert.equal(manifest.files.at(-1).version, '20261115132051');
 console.log('PASS: ' + manifest.files.length + ' recovered baseline and ' + forwardMigrations.length + ' forward migration files match their SHA-256 manifests.');
 console.log('PASS: ' + appliedOnly.length + ' applied-only archive files match their SHA-256 manifests and remain outside replay directory.');
 console.log('PASS: ' + pairedVersions + ' explicit compatibility pair(s); ' + versionGroups.size + ' unique migration versions.');
+console.log('PASS: ' + forwardMigrations.filter(entry => entry.compatibility_marker === true).length + ' no-op compatibility marker(s) preserve applied-only SQL without replay.');
