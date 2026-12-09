@@ -506,7 +506,14 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const [recording, setRecording] = useState(false);
   const recordingRef = useRef(false);
   const callController = useRef<CallController | null>(null);
-  const [callView, setCallView] = useState<CallView>({available:false,call:null,busy:false,muted:false,remote:null,error:""});
+  const [callView, setCallView] = useState<CallView>({
+    available: false,
+    call: null,
+    busy: false,
+    muted: false,
+    remote: null,
+    error: "",
+  });
   const callActive = Boolean(callView.call && isActiveCall(callView.call));
   const callBusy = callView.busy || callActive;
   const [sending, setSending] = useState(false);
@@ -681,9 +688,19 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   }, [hasRuntime, refreshDirectory, refreshConversations]);
 
   useEffect(() => {
-    if (!api || !auth || !realtime || !userId || !workspaceId || !globalThis.crypto?.randomUUID || typeof RTCPeerConnection !== "function" || !globalThis.isSecureContext) return;
+    if (
+      !api ||
+      !auth ||
+      !realtime ||
+      !userId ||
+      !workspaceId ||
+      !globalThis.crypto?.randomUUID ||
+      typeof RTCPeerConnection !== "function" ||
+      !globalThis.isSecureContext
+    )
+      return;
     const controller = new CallController({
-      service: new CallService(api,workspaceId,userId,crypto.randomUUID()),
+      service: new CallService(api, workspaceId, userId, crypto.randomUUID()),
       onChange: setCallView,
       microphoneBusy: () => recordingRef.current,
       isCurrent: () => auth.isSignedIn && auth.userId === userId,
@@ -691,14 +708,21 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     callController.current = controller;
     void controller.initialize();
     const refresh = () => controller.hint();
-    window.addEventListener("online",refresh);
-    window.addEventListener("focus",refresh);
+    window.addEventListener("online", refresh);
+    window.addEventListener("focus", refresh);
     return () => {
-      window.removeEventListener("online",refresh);
-      window.removeEventListener("focus",refresh);
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("focus", refresh);
       controller.dispose();
       callController.current = null;
-      setCallView({available:false,call:null,busy:false,muted:false,remote:null,error:""});
+      setCallView({
+        available: false,
+        call: null,
+        busy: false,
+        muted: false,
+        remote: null,
+        error: "",
+      });
     };
   }, [api, auth, realtime, userId, workspaceId]);
 
@@ -1386,9 +1410,38 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           });
 
   if (section === "calls" && callView.available) {
-    listContent = conversations.filter(c => c.kind === "direct").length
-        ? conversations.filter(c => c.kind === "direct").map(c => h("button", {key:c.id,type:"button",className:"chatroom-conversation-row",disabled:callBusy || recording,onClick:()=>void callController.current?.start(c.id),"aria-label":"Call "+conversationTitle(c)},h(Icon,{name:"phone",size:18}),conversationTitle(c)))
-        : h(EmptyState,{icon:"phone",title:"Start a private conversation",description:"Find a contact to start a voice call.",action:h("button",{type:"button",className:"chatroom-secondary-button",onClick:()=>navigateSection("contacts")},"Find people")});
+    listContent = conversations.filter((c) => c.kind === "direct").length
+      ? conversations
+          .filter((c) => c.kind === "direct")
+          .map((c) =>
+            h(
+              "button",
+              {
+                key: c.id,
+                type: "button",
+                className: "chatroom-conversation-row",
+                disabled: callBusy || recording,
+                onClick: () => void callController.current?.start(c.id),
+                "aria-label": "Call " + conversationTitle(c),
+              },
+              h(Icon, { name: "phone", size: 18 }),
+              conversationTitle(c),
+            ),
+          )
+      : h(EmptyState, {
+          icon: "phone",
+          title: "Start a private conversation",
+          description: "Find a contact to start a voice call.",
+          action: h(
+            "button",
+            {
+              type: "button",
+              className: "chatroom-secondary-button",
+              onClick: () => navigateSection("contacts"),
+            },
+            "Find people",
+          ),
+        });
   }
 
   const threadContent = !isMessagingSection
@@ -1396,10 +1449,14 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         icon: section === "calls" ? "phone" : "circle-dot",
         title:
           section === "calls"
-            ? callView.available ? "Voice calls" : "Calling is not enabled"
+            ? callView.available
+              ? "Voice calls"
+              : "Calling is not enabled"
             : "Stories are not enabled",
         description:
-          section === "calls" && callView.available ? "Choose an existing private conversation to call. You can continue chatting during a call." : "This release focuses on persistent messaging, receipts and real-time conversation updates.",
+          section === "calls" && callView.available
+            ? "Choose an existing private conversation to call. You can continue chatting during a call."
+            : "This release focuses on persistent messaging, receipts and real-time conversation updates.",
       })
     : !selectedConversationId
       ? h(EmptyState, {
@@ -1458,7 +1515,17 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
               h(
                 "div",
                 { className: "chatroom-thread-actions" },
-                callView.available && selectedConversation.kind === "direct" ? h(IconButton,{label:"Start voice call",icon:"phone",disabled:callBusy || recording,onClick:()=>void callController.current?.start(selectedConversation.id)}) : null,
+                callView.available && selectedConversation.kind === "direct"
+                  ? h(IconButton, {
+                      label: "Start voice call",
+                      icon: "phone",
+                      disabled: callBusy || recording,
+                      onClick: () =>
+                        void callController.current?.start(
+                          selectedConversation.id,
+                        ),
+                    })
+                  : null,
                 h(IconButton, {
                   label: "Conversation details",
                   icon: "info",
@@ -1594,7 +1661,10 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   },
                   onDiscard: () => void discardMediaDraft(),
                   onError: setSendError,
-                  onRecordingChange: value => {recordingRef.current = value;setRecording(value);},
+                  onRecordingChange: (value) => {
+                    recordingRef.current = value;
+                    setRecording(value);
+                  },
                 })
               : null,
             h(
@@ -1820,7 +1890,21 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         : null,
     ),
     h("section", { className: "chatroom-thread" }, threadContent),
-    h(CallPanel,{view:callView,controller:callController.current,userId,recording,name:callView.call ? (contacts.find(c=>c.id===(callView.call?.callerId===userId?callView.call?.calleeId:callView.call?.callerId))?.name ?? "CRM account") : "Voice call"}),
+    h(CallPanel, {
+      view: callView,
+      controller: callController.current,
+      userId,
+      recording,
+      name: callView.call
+        ? (contacts.find(
+            (c) =>
+              c.id ===
+              (callView.call?.callerId === userId
+                ? callView.call?.calleeId
+                : callView.call?.callerId),
+          )?.name ?? "CRM account")
+        : "Voice call",
+    }),
     showDetails && selectedConversation
       ? h(
           "aside",
