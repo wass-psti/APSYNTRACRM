@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'scripts/cp-chatroom-01g-webrtc-browser.mjs'
+      - 'scripts/cp-chatroom-01g-peer-browser.mjs'
       - '.github/workflows/cp-chatroom-voice-foundation.yml'
       - 'frontend/apps/Chatroom/ui/calls/**'
       - 'frontend/tests/chatroom-call*.test.mjs'
@@ -30,6 +31,12 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Verify bidirectional native audio and cleanup
         run: node scripts/cp-chatroom-01g-webrtc-browser.mjs
+      - name: Typecheck and qualify calling service
+        run: |
+          npm run typecheck
+          node --experimental-strip-types --test frontend/tests/chatroom-call-service.test.mjs
+      - name: Qualify actual peer adapter and cancellation
+        run: node scripts/cp-chatroom-01g-peer-browser.mjs
 
   call-state:
     runs-on: ubuntu-24.04
