@@ -136,7 +136,6 @@ The M12 frontend baseline above intentionally retained the disabled native flag.
 - The native React host flag is enabled and all INTRACOM assets use cache key `cp-intracom-native-01a1-20261208`.
 - No production thread/reply test records, CRM role changes, TimeTracker/DDA source edits, or training-related code/dependencies were introduced.
 
-
 ## CP-INTRACOM-NATIVE-01B — Subsequent durable receipt recovery
 
 The M12 release certification above preceded the separate durable receipt-recovery workstream. CP-INTRACOM-NATIVE-01B subsequently completed R1–R10:
