@@ -94,6 +94,9 @@ test("06A.1 adds persistent follow/read state and an atomic notification outbox 
   assert.match(nativePortal, /personalState\.isFollowing/);
   assert.match(nativePortal, /personalState\.isUnread/);
   assert.match(nativePortal, /await mutate\("mark-read", \{\}, value\.thread\)/);
+  assert.match(nativeRepository, /value\.personalState===undefined/);
+  assert.match(nativePortal, /detail\.personalState\s*\?/);
+  assert.match(host, /cp-intracom-06a1-20261209/);
   assert.match(personalStateMigration, /create table intracom\.thread_follow/i);
   assert.match(personalStateMigration, /create table intracom\.thread_read_state/i);
   assert.match(personalStateMigration, /create table intracom\.notification_outbox/i);

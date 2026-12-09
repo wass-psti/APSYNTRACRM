@@ -20,6 +20,13 @@ test('native directory and bounded list use the existing signed RPC client witho
   assert.deepEqual(f.calls,[{name:'intracom_directory_v1',args:{p_workspace_id:workspaceId}},
     {name:'intracom_list_v1',args:{p_workspace_id:workspaceId,p_filter:{query:'fixture'},p_limit:10,p_cursor:null}}]);
 });
+test('native repository remains compatible with production payloads until 06A.1 migration activation',async()=>{
+  const f=fixture(name=>name==='intracom_list_v1'
+    ?envelope('intracom-list-v1',{items:[{id:threadId}],nextCursor:null})
+    :envelope('intracom-detail-v1',{thread:{id:threadId,version:1},replies:[],events:[],resolutions:[]}));
+  assert.equal((await f.repository.listThreads()).items[0].id,threadId);
+  assert.equal((await f.repository.loadThread(threadId)).thread.version,1);
+});
 test('native mutations preserve request ID and expected version, validate acknowledgement and reject malformed create',async()=>{
   const f=fixture(()=>envelope('intracom-command-v1',{requestId,threadId,version:5,replayed:false}));
   const command={requestId,threadId,expectedVersion:4,action:'close',record:{outcome:'Resolved',summary:'Done'}};

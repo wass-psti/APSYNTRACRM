@@ -1521,32 +1521,36 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
         actions: h(
           "div",
           { className: "ic-inline-actions" },
-          h(
-            Button,
-            {
-              variant: "secondary",
-              onClick: () =>
-                perform(() =>
-                  mutate(personalState.isFollowing ? "unfollow" : "follow", {}, thread),
-                ),
-              disabled: busy,
-            },
-            h(Icon, { name: "bookmark", size: 15 }),
-            personalState.isFollowing ? "Following" : "Follow",
-          ),
-          h(
-            Button,
-            {
-              variant: "secondary",
-              onClick: () =>
-                perform(() =>
-                  mutate(personalState.isUnread ? "mark-read" : "mark-unread", {}, thread),
-                ),
-              disabled: busy,
-            },
-            h(Icon, { name: personalState.isUnread ? "mail-check" : "mail", size: 15 }),
-            personalState.isUnread ? "Mark read" : "Mark unread",
-          ),
+          detail.personalState
+            ? h(
+                Button,
+                {
+                  variant: "secondary",
+                  onClick: () =>
+                    perform(() =>
+                      mutate(personalState.isFollowing ? "unfollow" : "follow", {}, thread),
+                    ),
+                  disabled: busy,
+                },
+                h(Icon, { name: "bookmark", size: 15 }),
+                personalState.isFollowing ? "Following" : "Follow",
+              )
+            : null,
+          detail.personalState
+            ? h(
+                Button,
+                {
+                  variant: "secondary",
+                  onClick: () =>
+                    perform(() =>
+                      mutate(personalState.isUnread ? "mark-read" : "mark-unread", {}, thread),
+                    ),
+                  disabled: busy,
+                },
+                h(Icon, { name: personalState.isUnread ? "mail-check" : "mail", size: 15 }),
+                personalState.isUnread ? "Mark read" : "Mark unread",
+              )
+            : null,
           can("pin")
             ? h(
                 Button,
