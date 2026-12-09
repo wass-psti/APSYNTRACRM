@@ -37,8 +37,8 @@ async function signup(){
   assert.ok(session.access_token && session.user?.id,"Genuine signed session required");
   return {userId:session.user.id,token:session.access_token};
 }
-async function browser(session,otherUser){
-  const instance=await chromium.launch({args:["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream","--autoplay-policy=no-user-gesture-required"]});
+async function browser(session,otherUser,openCalls=true){
+  const instance=await chromium.launch({args:["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream","--autoplay-policy=document-user-activation-required"]});
   browsers.push(instance);
   const context=await instance.newContext({permissions:["microphone"],viewport:{width:1440,height:900}});
   const page=await context.newPage();
@@ -57,7 +57,17 @@ async function browser(session,otherUser){
     const who=await auth.getVerifiedUser();
     if(who.id!==session.userId)throw Error("Signed identity mismatch");
     await api.rpc("chatroom_open_direct_v1",{p_workspace_id:workspaceId,p_other_user_id:otherUser});
-    const peers=[],tracks=[],hints=[],sockets=[];
+    const peers=[],tracks=[],hints=[],sockets=[],ringContexts=[],tones=[];
+    const NativeAudioContext=window.AudioContext;
+    window.AudioContext=class extends NativeAudioContext{
+      constructor(...args){super(...args);ringContexts.push(this);}
+      createOscillator(){
+        const oscillator=super.createOscillator();
+        const start=oscillator.start.bind(oscillator);
+        oscillator.start=(...args)=>{tones.push(this.state);return start(...args);};
+        return oscillator;
+      }
+    };
     const NativePeer=window.RTCPeerConnection;
     window.RTCPeerConnection=class extends NativePeer{
       constructor(configuration){super({...configuration,iceServers:[]});peers.push(this);}
@@ -73,15 +83,32 @@ async function browser(session,otherUser){
     sync.start({userId:session.userId,workspaceId,boardIds:[]});
     const realtime={subscribePrivateTopic(topic,callback,scope){return sync.subscribePrivateTopic(topic,event=>{hints.push(event.kind);callback(event);},scope);}};
     const mount=mountChatroomReactHost(document.querySelector("#host"),{auth,api,userId:session.userId,workspaceId,realtime});
-    window.qa={sync,peers,tracks,hints,sockets,mount,api};
+    window.qa={sync,peers,tracks,hints,sockets,mount,api,ringContexts,tones};
   },{base:apiUrl.origin,key:apiKey,session,workspaceId,otherUser});
   await page.waitForFunction(()=>window.qa.sync.chatroomJoin?.joined===true,null,{timeout:20000});
-  await page.getByRole("button",{name:"Calls",exact:true}).first().click();
-  await page.getByRole("button",{name:"Call Disposable caller",exact:true}).waitFor({timeout:20000});
+  await page.getByRole("button",{name:"Calls",exact:true}).first().waitFor();
+  if(openCalls){
+    await page.getByRole("button",{name:"Calls",exact:true}).first().click();
+    await page.getByRole("button",{name:"Call Disposable caller",exact:true}).waitFor({timeout:20000});
+  }
   return page;
 }
 const panel=page=>page.getByRole("region",{name:"Voice call controls"});
 async function state(page,pattern){await panel(page).getByRole("status").filter({hasText:pattern}).waitFor({timeout:25000});}
+async function openChat(page){
+  await page.getByRole("button",{name:"Chats",exact:true}).first().click();
+  await page.locator(".chatroom-conversation-row").first().click();
+}
+async function ringing(page){
+  await page.waitForFunction(()=>window.qa.ringContexts.length>0);
+  const evidence=await page.evaluate(()=>({
+    states:window.qa.ringContexts.map(context=>context.state),
+    tones:window.qa.tones
+  }));
+  assert.ok(evidence.tones.includes("running")||evidence.states.includes("suspended"),"Expected real ringtone or browser autoplay suspension");
+  await state(page,/Incoming voice call|Calling/);
+  return evidence;
+}
 async function stats(page){
   return page.evaluate(async()=>{
     const peer=window.qa.peers.at(-1);
@@ -95,17 +122,51 @@ async function stats(page){
 try{
   const a=await signup(),b=await signup();
   assert.notEqual(a.userId,b.userId);
-  const pa=await browser(a,b.userId),pb=await browser(b,a.userId);
+  const pa=await browser(a,b.userId),pb=await browser(b,a.userId,false);
   const start=()=>pa.getByRole("button",{name:"Call Disposable caller",exact:true}).click();
   await start();await state(pb,"Incoming voice call");
+  await pa.waitForFunction(()=>window.qa.tones.includes("running"));
+  const ringEvidence=await ringing(pb);
+  console.log("CP_CHATROOM_01G_RING_PASS",JSON.stringify(ringEvidence));
   await pb.getByRole("button",{name:"Decline call",exact:true}).click();
   await state(pa,"Call declined");
+  for(const page of [pa,pb])await page.waitForFunction(()=>window.qa.ringContexts.every(context=>context.state==="closed"));
   await start();await state(pb,"Incoming voice call");
   await pa.getByRole("button",{name:"Cancel call",exact:true}).click();
   await state(pb,"Call cancelled");
+  await openChat(pb);
+  await pb.getByRole("button",{name:"Record voice message",exact:true}).click();
+  await pb.getByRole("status").filter({hasText:/Recording /}).waitFor();
+  await pb.getByRole("button",{name:"Calls",exact:true}).first().click();
+  await pb.waitForFunction(()=>window.qa.tracks.length===1&&window.qa.tracks.every(track=>track.readyState==="ended"));
+  await pb.getByRole("button",{name:"Call Disposable caller",exact:true}).waitFor();
+  await pb.waitForFunction(()=>!document.querySelector('[aria-label="Call Disposable caller"]').disabled);
+  await openChat(pb);
+  await pb.getByRole("button",{name:"Record voice message",exact:true}).click();
+  await pb.getByRole("status").filter({hasText:/Recording /}).waitFor();
   await start();await state(pb,"Incoming voice call");
-  await pb.getByRole("button",{name:"Accept call",exact:true}).click();
+  const accept=pb.getByRole("button",{name:"Accept call",exact:true});
+  assert.equal(await accept.isDisabled(),true);
+  await pb.getByRole("button",{name:"Cancel recording",exact:true}).click();
+  await pb.waitForFunction(()=>window.qa.tracks.every(track=>track.readyState==="ended"));
+  await accept.click();
+  console.log("CP_CHATROOM_01G_MICROPHONE_COORDINATION_PASS");
   await Promise.all([state(pa,"Connected"),state(pb,"Connected")]);
+  const durationText=async page=>panel(page).getByRole("status").innerText();
+  const parseDuration=text=>{
+    const match=text.match(/Connected · (\d{2}):(\d{2}):(\d{2})/);
+    assert.ok(match,text);
+    return Number(match[1])*3600+Number(match[2])*60+Number(match[3]);
+  };
+  const initialDuration=await Promise.all([pa,pb].map(async page=>parseDuration(await durationText(page))));
+  for(const [i,page] of [pa,pb].entries()){
+    await page.waitForFunction(initial=>{
+      const text=document.querySelector('[aria-label="Voice call controls"] [role="status"]')?.textContent||"";
+      const match=text.match(/Connected · (\d{2}):(\d{2}):(\d{2})/);
+      return match&&Number(match[1])*3600+Number(match[2])*60+Number(match[3])>=initial+2;
+    },initialDuration[i],{timeout:10000});
+  }
+  console.log("CP_CHATROOM_01G_DURATION_PASS",JSON.stringify(await Promise.all([pa,pb].map(async page=>parseDuration(await durationText(page))))));
   const before=await Promise.all([stats(pa),stats(pb)]);
   let after;
   const deadline=Date.now()+10000;
@@ -117,8 +178,8 @@ try{
   await pa.getByRole("button",{name:"Unmute microphone",exact:true}).click();
   assert.equal(await pa.evaluate(()=>window.qa.tracks.at(-1).enabled),true);
   // Verify ordinary signed messaging during an established call.
-  await pa.getByRole("button",{name:"Chats",exact:true}).first().click();
-  await pa.locator(".chatroom-conversation-row").first().click();
+  await openChat(pa);
+  assert.equal(await pa.getByRole("button",{name:"Record voice message",exact:true}).isDisabled(),true);
   await pa.getByRole("textbox",{name:"Message text"}).fill("Disposable concurrent voice-call message");
   await pa.getByRole("button",{name:"Send message",exact:true}).click();
   await pa.getByText("Disposable concurrent voice-call message",{exact:true}).waitFor();
@@ -127,11 +188,20 @@ try{
   for(const page of [pa,pb]){
     const evidence=await page.evaluate(()=>({hints:window.qa.hints,tracks:window.qa.tracks.map(t=>t.readyState),peers:window.qa.peers.map(p=>p.connectionState),sockets:window.qa.sockets.length}));
     assert.ok(evidence.hints.includes("call-state")&&evidence.hints.includes("call-signal"));
-    assert.ok(evidence.tracks.length===1&&evidence.tracks.every(s=>s==="ended"));
+    assert.ok(evidence.tracks.length>=1&&evidence.tracks.every(s=>s==="ended"));
     assert.ok(evidence.peers.every(s=>s==="closed"));
     assert.equal(evidence.sockets,1);
     console.log("CP_CHATROOM_01G_SIGNED_ENDPOINT_PASS",JSON.stringify(evidence));
   }
+  await pa.getByRole("button",{name:"Calls",exact:true}).first().click();
+  await start();await state(pb,"Incoming voice call");
+  await pb.getByRole("button",{name:"Accept call",exact:true}).click();
+  await Promise.all([state(pa,"Connected"),state(pb,"Connected")]);
+  await pa.evaluate(()=>{window.qa.disposedAudio=document.querySelector('[aria-label="Remote call audio"]');window.qa.mount.dispose();});
+  await pa.waitForFunction(()=>window.qa.tracks.every(track=>track.readyState==="ended")&&window.qa.peers.every(peer=>peer.connectionState==="closed")&&window.qa.ringContexts.every(context=>context.state==="closed")&&window.qa.disposedAudio?.srcObject===null&&document.querySelector("#host").childElementCount===0);
+  await pb.getByRole("button",{name:"End call",exact:true}).click();
+  await pb.waitForFunction(()=>window.qa.tracks.every(track=>track.readyState==="ended")&&window.qa.peers.every(peer=>peer.connectionState==="closed"));
+  console.log("CP_CHATROOM_01G_SESSION_DISPOSAL_PASS");
   console.log("CP_CHATROOM_01G_SIGNED_AUDIO_PASS",JSON.stringify(after));
   console.log("CP_CHATROOM_01G_SIGNED_UI_PASS decline cancel accept mute unmute messaging end");
 }finally{

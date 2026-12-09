@@ -92,6 +92,8 @@ export function MediaComposer({
       const capture = captureRef.current;
       captureRef.current = null;
       if (capture) stopCapture(capture, true);
+      // Leaving the composer also releases its shared microphone reservation.
+      onRecordingChange(false);
     };
   }, []);
 

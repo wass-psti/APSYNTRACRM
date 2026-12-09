@@ -76,3 +76,26 @@ After restoration, the repository migration directory contains 346 files. The 34
 Automatic Supabase Preview branching remains disabled. This increment does not create a preview database or incur preview compute charges. Preview-branch execution remains unverified; the source-level reconciliation and repository manifest checks are the available evidence for this increment.
 
 No `migration repair`, `db push`, `db pull`, `db reset`, production DDL, or production data mutation was performed.
+
+
+## CP-INTRACOM-NATIVE-01B.4 — Supabase migration source compatibility and native persistence acceptance
+
+**Scope boundary:** reconcile migration source inventory and verify existing native persistence. Do not execute production DDL, run migration repair, replay historical SQL, alter existing RPC contracts, or activate/reapply the receipt migration.
+
+### Historical duplicate source
+
+Production records both 20261203031632 and canonical 20261203091000 exactly once. Their archived/canonical SQL sources are byte-identical (33a277d31bf0488d14e93b54065bebd506b50a6c5147aeefb8dfa2c72f482cf5). The exact 20261203031632 production source remains in supabase/applied-only/.
+
+The migration inventory now requires a same-version replayable compatibility marker for this archived version. The marker checks the exact original or canonical function definition and performs no DDL or data mutation. The canonical 20261203091000 migration remains the only source that performs the function change during a fresh Preview replay. Unexpected function-definition drift aborts.
+
+### Existing INTRACOM projection and persistence evidence
+
+Read-only production ledger checks confirmed one registration each for 20261208024123 (TimeTracker-first directory projection), 20261208024930 (General Administration projection correction), 20261208135043 (ordinary posting roster), and 20261209000000 (command receipt recovery). The receipt migration is already registered from its separately authorized activation; this increment does not apply, reapply, modify, or roll it back.
+
+The production intracom schema currently contains eight base tables and two directory projection views. Existing signed RPCs, directory data, grants, and production records are outside this increment's mutation scope.
+
+### Validation record
+
+The dedicated PostgreSQL 17 compatibility workflow verifies fresh Preview ordering, canonical application, already-applied idempotence, exact archive/source hashes, and rejection of unexpected schema drift. The existing INTRACOM disposable persistence workflow is also run on the candidate branch to qualify authenticated native create/read/update behavior.
+
+Hosted desktop/mobile acceptance is retained from the successful production Worker validation run 48223666861 and its release artifact 16246677197. Supabase Preview branch execution remains separate from production activation and requires no changes to production data.

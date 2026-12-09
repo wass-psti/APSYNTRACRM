@@ -60,3 +60,13 @@ test("cancellation during delayed media acquisition invalidates late work",async
 test("lost hangup response cannot reopen the local microphone",async()=>{
   const x=fixture({user:b,endpoint:be,initial:base});try{await x.controller.initialize();await x.controller.accept();await until(()=>x.signals.length===1);x.service.action=async()=>{throw Error("network unavailable");};await x.controller.finish();await tick();await x.controller.refresh();assert.equal(x.opens(),1);assert.equal(x.closed(),1);assert.match(x.view().error,/network unavailable/);}finally{x.controller.dispose();}
 });
+
+test("session disposal invalidates pending media and prevents late reads or signaling",async()=>{
+  let resolveOpen;const x=fixture({user:b,endpoint:be,initial:base,open:()=>new Promise(resolve=>{resolveOpen=resolve;})});
+  try{
+    await x.controller.initialize();await x.controller.accept();assert.equal(x.opens(),1);
+    x.controller.dispose();const reads=x.reads.length;const view=x.view();
+    resolveOpen();await tick();x.controller.hint();await x.controller.refresh();
+    assert.equal(x.closed(),1);assert.deepEqual(x.signals,[]);assert.equal(x.reads.length,reads);assert.equal(x.view(),view);
+  }finally{x.controller.dispose();}
+});
