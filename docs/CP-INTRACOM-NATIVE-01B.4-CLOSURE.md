@@ -144,7 +144,7 @@ Read-only checks confirmed:
 - PostgreSQL remains 17.6.1.
 - Each of the four target migration versions listed in M3 is registered exactly once.
 - No new Preview branch was created.
-- No production migration was applied, repaired, replayed or re-registered.
+- No migration was applied to production, and no production ledger row was repaired or re-registered.
 - The receipt migration remains outside this authorization for activation.
 - Repository visibility remains PUBLIC.
 
