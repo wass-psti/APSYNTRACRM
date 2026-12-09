@@ -369,16 +369,19 @@ function ThreadList({
                 { className: "ic-thread-card__actions" },
                 h(
                   Button,
-              {
-                variant: following ? "secondary" : "ghost",
-                className: "ic-thread-follow-button",
-                "aria-label":
-                  (following ? "Unfollow " : "Follow ") + thread.reference,
-                "aria-pressed": following,
-                disabled: followBusyId === thread.id,
-                onClick: () => onToggleFollow(thread.id),
-              },
-              h(Icon, { name: following ? "bell" : "bell-plus", size: 14 }),
+                  {
+                    variant: following ? "secondary" : "ghost",
+                    className: "ic-thread-follow-button",
+                    "aria-label":
+                      (following ? "Unfollow " : "Follow ") + thread.reference,
+                    "aria-pressed": following,
+                    disabled: followBusyId === thread.id,
+                    onClick: () => onToggleFollow(thread.id),
+                  },
+                  h(Icon, {
+                    name: following ? "bell" : "bell-plus",
+                    size: 14,
+                  }),
                   following ? "Following" : "Follow",
                 ),
               )
@@ -879,10 +882,11 @@ export function NativePortal({
     if (page === "detail" && detail?.thread?.id) {
       const threadId = detail.thread.id;
       const value = await repository.loadThread(threadId);
-      const state = followReadStateEnabled
-        ? (await repository.markThreadRead(threadId),
-          await repository.loadUserState([threadId]))
-        : null;
+      let state = null;
+      if (followReadStateEnabled) {
+        await repository.markThreadRead(threadId);
+        state = await repository.loadUserState([threadId]);
+      }
       if (active()) {
         setDetail(value);
         if (state) {
@@ -1220,23 +1224,24 @@ export function NativePortal({
         setPage("detail");
         setFocusTarget(target || "");
 
-        try {
-          if (!followReadStateEnabled) return;
-          await repository.markThreadRead(id);
-          const state = await repository.loadUserState([id]);
-          if (!active()) return;
-          setThreadStates((current) => ({
-            ...current,
-            ...Object.fromEntries(
-              state.items.map((item) => [item.threadId, item]),
-            ),
-          }));
-          setUnreadCount(state.unreadCount);
-        } catch {
-          if (active()) {
-            setNotice(
-              "Discussion opened, but its read state could not be saved. Select Refresh to retry.",
-            );
+        if (followReadStateEnabled) {
+          try {
+            await repository.markThreadRead(id);
+            const state = await repository.loadUserState([id]);
+            if (!active()) return;
+            setThreadStates((current) => ({
+              ...current,
+              ...Object.fromEntries(
+                state.items.map((item) => [item.threadId, item]),
+              ),
+            }));
+            setUnreadCount(state.unreadCount);
+          } catch {
+            if (active()) {
+              setNotice(
+                "Discussion opened, but its read state could not be saved. Select Refresh to retry.",
+              );
+            }
           }
         }
       } finally {
@@ -1328,21 +1333,21 @@ export function NativePortal({
       }),
       followReadStateEnabled
         ? h(
-        "div",
-        { className: "ic-user-state-summary", "aria-live": "polite" },
-        h(
-          Badge,
-          { tone: unreadCount > 0 ? "warning" : "neutral" },
-          unreadCount === 1
-            ? "1 unread discussion"
-            : unreadCount + " unread discussions",
-        ),
-        h(
-          "span",
-          null,
-          "Open a discussion to mark it read. Follow discussions to retain your follow preference.",
-        ),
-      )
+            "div",
+            { className: "ic-user-state-summary", "aria-live": "polite" },
+            h(
+              Badge,
+              { tone: unreadCount > 0 ? "warning" : "neutral" },
+              unreadCount === 1
+                ? "1 unread discussion"
+                : unreadCount + " unread discussions",
+            ),
+            h(
+              "span",
+              null,
+              "Open a discussion to mark it read. Follow discussions to retain your follow preference.",
+            ),
+          )
         : null,
       h(
         "nav",
@@ -1704,25 +1709,24 @@ export function NativePortal({
         ),
         followReadStateEnabled
           ? h(
-          Button,
-          {
-            variant: threadStates[thread.id]?.following ? "secondary" : "ghost",
-            className: "ic-detail-follow",
-            "aria-pressed": threadStates[thread.id]?.following === true,
-            disabled: followBusyId === thread.id,
-            onClick: () => toggleFollow(thread.id),
-          },
-          h(
-            Icon,
-            {
-              name: threadStates[thread.id]?.following ? "bell" : "bell-plus",
-              size: 14,
-            },
-          ),
-          threadStates[thread.id]?.following
-            ? "Following"
-            : "Follow discussion",
-        )
+              Button,
+              {
+                variant: threadStates[thread.id]?.following
+                  ? "secondary"
+                  : "ghost",
+                className: "ic-detail-follow",
+                "aria-pressed": threadStates[thread.id]?.following === true,
+                disabled: followBusyId === thread.id,
+                onClick: () => toggleFollow(thread.id),
+              },
+              h(Icon, {
+                name: threadStates[thread.id]?.following ? "bell" : "bell-plus",
+                size: 14,
+              }),
+              threadStates[thread.id]?.following
+                ? "Following"
+                : "Follow discussion",
+            )
           : null,
       ),
       h(
