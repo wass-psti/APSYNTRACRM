@@ -281,6 +281,15 @@ try{
 
  const browserRecipientState=(await e.loadUserState([browserThreadId])).items[0];
   assert.equal(browserRecipientState.unread,true,'A group-visible thread must appear unread to another visible account.');
+  const browserRecipientFeed=await e.listThreads({groupOnly:true});
+  console.log('INTRACOM_06A1_ENGINEERING_FEED_DIAGNOSTIC',JSON.stringify({
+    threadId:browserThreadId,
+    unread:browserRecipientState.unread,
+    visibleThreadIds:browserRecipientFeed.items.map(item=>item.id),
+    visibleThreadTitles:browserRecipientFeed.items.map(item=>item.title)
+  }));
+  assert.ok(browserRecipientFeed.items.some(item=>item.id===browserThreadId),
+    'The existing Engineering group feed must include a discussion that its actor can read.');
   await q.goto(origin+'/?actor=eng');await q.locator('.ic-portal__sidebar-footer').getByText('Fixture Engineering',{exact:true}).waitFor();
  const unreadCard=q.locator('.ic-thread-card').filter({hasText:'Native browser issue'});
  await unreadCard.getByText('Unread',{exact:true}).waitFor();
