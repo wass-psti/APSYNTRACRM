@@ -232,7 +232,7 @@ import {renderFRTArchive} from './frt-archive-ui.js';
 import {renderFRTVoucherDocument} from './frt-voucher-document.js';
 import {renderFRTCompanyProfileEditor,hydrateFRTCompanyProfileForm} from './frt-company-profile.js';
 import {FRT_BOARD_ID,isFRTBoardReference,frtReferenceColumns,FRT_REFERENCE_STATUS_LABELS,FRT_UNMAPPED_FIELDS} from './frt-board-reference.js';
-import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js';
+import {TimeTrackerNativeClient,captureAttendanceGeo,filterMyAttendancePeriod,TT_LIVE_ATTENDANCE_WRITES_ACCEPTED,TT_DEPARTMENTS,canApplyTimeTrackerBackgroundSnapshot,TT_ATTENDANCE_MANAGER_ROLES,TT_LOG_GPS_ROLES} from './time-tracker-native.js?v=cp-db-cpu-19a-20261209';
 import {recordTimeTrackerGpsDiagnostic,exportTimeTrackerGpsDiagnostics,
  getTimeTrackerGpsDiagnostics,clearTimeTrackerGpsDiagnostics} from './time-tracker-gps-diagnostics.js';
 import {FundTrackerNativeClient} from './fund-tracker-native.js';
@@ -6684,7 +6684,7 @@ async function saveTimeTrackerAdminEditor(form){
   if(seq===routeSerial&&state.boardId===boardId){
    state.ttLogAdminBusy=false;
    const message=errorMessage(err);
-   if(/REVISION_CONFLICT|serialization|40001/i.test(message)){
+   if(err?.code==='TT_ATTENDANCE_REVISION_CONFLICT'||/REVISION_CONFLICT|serialization|40001/i.test(message)){
     // A failed compare-and-swap permanently invalidates this editor snapshot.
     if(state.ttLogAdminEditor===editor)state.ttLogAdminEditor.stale=true;
     state.ttLogAdminError='Attendance records changed while this editor was open. This editor is now read-only. Close and reopen it to load the latest revision.';
@@ -6799,7 +6799,7 @@ async function confirmTimeTrackerAdminDeletion(){
   if(seq===routeSerial&&state.boardId===boardId){
    state.ttLogAdminDeleteConfirm=null;state.ttLogAdminBusy=false;
    const message=errorMessage(err);
-   state.ttLogAdminError=/REVISION_CONFLICT|serialization|40001/i.test(message)?
+   state.ttLogAdminError=(err?.code==='TT_ATTENDANCE_REVISION_CONFLICT'||/REVISION_CONFLICT|serialization|40001/i.test(message))?
     'Attendance records changed before deletion. Refresh the Log and retry with the current selection.':
     /timeout|network|fetch|connection/i.test(message)?
      'The deletion response was not confirmed. Refresh the Log and verify the selected records before retrying.':message;
