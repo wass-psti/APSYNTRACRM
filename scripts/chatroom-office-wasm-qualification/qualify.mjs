@@ -39,8 +39,28 @@ try {
   const context = await browser.newContext();
   const page = await context.newPage();
   const outside = [];
+  let localBlobRequests = 0;
+  // Blob URLs backed by the local origin are in-memory worker resources, not
+  // external network requests. Compare parsed origins, not string prefixes.
+  function classifyRequest(value) {
+    const url = new URL(value);
+    if (url.origin !== origin) return 'outside';
+    if (url.protocol === 'blob:') return 'local-blob';
+    return url.protocol === 'http:' || url.protocol === 'https:' ? 'local-http' : 'outside';
+  }
+  assert.equal(classifyRequest(origin + '/file'), 'local-http');
+  assert.equal(classifyRequest('blob:' + origin + '/worker'), 'local-blob');
+  assert.equal(classifyRequest('blob:https://example.invalid/worker'), 'outside');
+  assert.equal(classifyRequest('https://example.invalid/file'), 'outside');
+  assert.equal(classifyRequest(origin + '0/file'), 'outside');
+  assert.equal(classifyRequest('blob:null/worker'), 'outside');
   context.on('request', (request) => {
-    if (!request.url().startsWith(origin + '/')) outside.push(request.url().split(':')[0]);
+    const classification = classifyRequest(request.url());
+    if (classification === 'local-blob') localBlobRequests++;
+    if (classification === 'outside') {
+      const url = new URL(request.url());
+      outside.push({ protocol: url.protocol, origin: url.origin });
+    }
   });
   page.on('pageerror', (error) => console.log('PAGE ERROR', error.message));
   context.on('response', (response) => {
@@ -94,6 +114,9 @@ try {
     evidence.push(row);
     console.log('CONVERSION_PASS', JSON.stringify(row));
   }
+  const network = { localBlobRequests, outside };
+  await writeFile(join(results, 'network.json'), JSON.stringify(network, null, 2));
+  console.log('NETWORK_EVIDENCE', JSON.stringify(network));
   assert.deepEqual(outside, [], 'Unexpected off-origin network request');
   console.log('PASS all four browser conversions; unchanged inputs; no observed off-origin page requests');
 } finally {
