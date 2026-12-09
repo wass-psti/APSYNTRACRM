@@ -68,6 +68,7 @@ function escapeHtml(value){
 }
 let activePreviewUrl=null;
 const avatarHydrationTokens=new WeakMap();
+const avatarHydrationStates=new WeakMap();
 let avatarHydrationCounter=0;
 function releasePreview(){
  if(activePreviewUrl){URL.revokeObjectURL(activePreviewUrl);activePreviewUrl=null;}
@@ -109,22 +110,40 @@ export async function mountAvatarImages(container,client,path,userId,{loadTimeou
  const pending=[];
  const result={attempted:0,loaded:0,failed:0,stale:0};
  for(const img of nodes){
-  const token=++avatarHydrationCounter;
-  avatarHydrationTokens.set(img,token);
-  img.onload=null;img.onerror=null;
-  img.hidden=true;img.removeAttribute('src');
   const fallback=img.parentElement?.querySelector('[data-avatar-initials]');
-  if(fallback)fallback.hidden=false;
   const avatarPath=img.dataset?.avatarPath||path;
   const avatarUserId=img.dataset?.avatarUserId||userId;
-  if(!avatarPath||!client||!avatarUserId)continue;
+  const key=avatarPath&&avatarUserId?avatarUserId+'\u0000'+avatarPath:null;
+  const previous=avatarHydrationStates.get(img);
+  if(key&&previous?.key===key){
+   if(previous.status==='loading')continue;
+   if(previous.status==='loaded'&&img.complete&&img.naturalWidth>0&&img.src)continue;
+   if(previous.status==='failed'&&previous.retryAfter>Date.now())continue;
+  }
+  const token=++avatarHydrationCounter;
+  avatarHydrationTokens.set(img,token);
+  if(!key||!client){
+   avatarHydrationStates.delete(img);
+   img.onload=null;img.onerror=null;
+   img.hidden=true;img.removeAttribute('src');
+   if(fallback)fallback.hidden=false;
+   continue;
+  }
+  avatarHydrationStates.set(img,{key,status:'loading',retryAfter:0});
+  img.onload=null;img.onerror=null;
+  img.hidden=true;img.removeAttribute('src');
+  if(fallback)fallback.hidden=false;
   result.attempted++;
   const isCurrent=()=>avatarHydrationTokens.get(img)===token&&
    img.isConnected!==false&&container?.isConnected!==false;
+  const releaseStale=()=>{
+   if(avatarHydrationTokens.get(img)===token)avatarHydrationStates.delete(img);
+   result.stale++;
+  };
   pending.push((async()=>{
    try{
     const url=await client.signedUrl(avatarPath,avatarUserId);
-    if(!isCurrent()){result.stale++;return;}
+    if(!isCurrent()){releaseStale();return;}
     await new Promise(resolve=>{
      let settled=false;
      const finish=loaded=>{
@@ -132,12 +151,14 @@ export async function mountAvatarImages(container,client,path,userId,{loadTimeou
       settled=true;
       clearTimeout(timeout);
       img.onload=null;img.onerror=null;
-      if(!isCurrent()){result.stale++;resolve(false);return;}
+      if(!isCurrent()){releaseStale();resolve(false);return;}
       if(loaded){
+       avatarHydrationStates.set(img,{key,status:'loaded',retryAfter:0});
        img.hidden=false;
        if(fallback)fallback.hidden=true;
        result.loaded++;
       }else{
+       avatarHydrationStates.set(img,{key,status:'failed',retryAfter:Date.now()+30000});
        img.hidden=true;
        img.removeAttribute('src');
        if(fallback)fallback.hidden=false;
@@ -153,7 +174,8 @@ export async function mountAvatarImages(container,client,path,userId,{loadTimeou
      if(img.complete)queueMicrotask(()=>finish(img.naturalWidth>0));
     });
    }catch{
-    if(!isCurrent()){result.stale++;return;}
+    if(!isCurrent()){releaseStale();return;}
+    avatarHydrationStates.set(img,{key,status:'failed',retryAfter:Date.now()+30000});
     img.hidden=true;img.removeAttribute('src');
     if(fallback)fallback.hidden=false;
     result.failed++;
