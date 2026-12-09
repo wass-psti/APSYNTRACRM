@@ -131,9 +131,12 @@ BEGIN
   ));
   ASSERT result->'result'->>'status'='active';
   listing:=public.intracom_onboarding_v1(w);
-  ASSERT (SELECT count(*)=1 FROM jsonb_array_elements(listing->'assignments') a,
-    jsonb_array_elements(a->'progress') p WHERE a->>'id'=v_assignment_id::text
-      AND p->>'stepId'=v_step_one::text AND p->>'completedAt' IS NULL);
+  ASSERT (SELECT count(*)=1
+    FROM jsonb_array_elements(listing->'assignments') AS assignments(value),
+      jsonb_array_elements(assignments.value->'progress') AS progress(value)
+    WHERE assignments.value->>'id'=v_assignment_id::text
+      AND progress.value->>'stepId'=v_step_one::text
+      AND progress.value->>'completedAt' IS NULL);
 
   result:=public.intracom_onboarding_submit_v1(w,'complete',jsonb_build_object(
     'assignmentId',v_assignment_id,'stepId',v_step_one
