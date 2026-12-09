@@ -112,14 +112,14 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 		}
 		return c;
 	}
-	function O(e, t, n) {
+	function se(e, t, n) {
 		if (e == null) return e;
 		var r = [], i = 0;
 		return oe(e, r, "", "", function(e) {
 			return t.call(n, e, i++);
 		}), r;
 	}
-	function se(e) {
+	function ce(e) {
 		if (e._status === -1) {
 			var t = e._result, n = t();
 			n.then(function(t) {
@@ -131,7 +131,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 		if (e._status === 1) return e._result.default;
 		throw e._result;
 	}
-	var ce = typeof reportError == "function" ? reportError : function(e) {
+	var le = typeof reportError == "function" ? reportError : function(e) {
 		if (typeof window == "object" && typeof window.ErrorEvent == "function") {
 			var t = new window.ErrorEvent("error", {
 				bubbles: !0,
@@ -146,14 +146,14 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 		}
 		console.error(e);
 	};
-	function le(e) {
+	function O(e) {
 		var t = S.T, n = {};
 		n.types = t === null ? null : t.types, S.T = n;
 		try {
 			var r = e(), i = S.S;
-			i !== null && i(n, r), typeof r == "object" && r && typeof r.then == "function" && r.then(ne, ce);
+			i !== null && i(n, r), typeof r == "object" && r && typeof r.then == "function" && r.then(ne, le);
 		} catch (e) {
-			ce(e);
+			le(e);
 		} finally {
 			t !== null && n.types !== null && (t.types = n.types), S.T = t;
 		}
@@ -163,23 +163,23 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 		if (t !== null) {
 			var n = t.types;
 			n === null ? t.types = [e] : n.indexOf(e) === -1 && n.push(e);
-		} else le(ue.bind(null, e));
+		} else O(ue.bind(null, e));
 	}
 	var de = {
-		map: O,
+		map: se,
 		forEach: function(e, t, n) {
-			O(e, function() {
+			se(e, function() {
 				t.apply(this, arguments);
 			}, n);
 		},
 		count: function(e) {
 			var t = 0;
-			return O(e, function() {
+			return se(e, function() {
 				t++;
 			}), t;
 		},
 		toArray: function(e) {
-			return O(e, function(e) {
+			return se(e, function(e) {
 				return e;
 			}) || [];
 		},
@@ -247,7 +247,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 				_status: -1,
 				_result: e
 			},
-			_init: se
+			_init: ce
 		};
 	}, e.memo = function(e, t) {
 		return {
@@ -255,7 +255,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 			type: e,
 			compare: t === void 0 ? null : t
 		};
-	}, e.startTransition = le, e.unstable_useCacheRefresh = function() {
+	}, e.startTransition = O, e.unstable_useCacheRefresh = function() {
 		return S.H.useCacheRefresh();
 	}, e.use = function(e) {
 		return S.H.use(e);
@@ -589,7 +589,7 @@ var ee = Object.freeze([
 	day: "2-digit"
 }).format(new Date(e)), T = (e) => String(e ?? "").trim(), E = (e, t) => {
 	if (!e) throw Error(t);
-}, D = (e) => w.find((t) => t.id === e), oe = (e) => !e || /^\d{4}-\d{2}-\d{2}$/.test(e) && !Number.isNaN(Date.parse(e)) && new Date(e).toISOString().slice(0, 10) === e, O = (e) => new Date(e).toISOString(), se = (e) => e.department !== ie, ce = (e, t) => se(e) === se(t), le = (e, t, n, r, i = "") => ({
+}, D = (e) => w.find((t) => t.id === e), oe = (e) => !e || /^\d{4}-\d{2}-\d{2}$/.test(e) && !Number.isNaN(Date.parse(e)) && new Date(e).toISOString().slice(0, 10) === e, se = (e) => new Date(e).toISOString(), ce = (e) => e.department !== ie, le = (e, t) => ce(e) === ce(t), O = (e, t, n, r, i = "") => ({
 	id: e.id + ":" + (e.history.length + 1),
 	kind: t,
 	actor: n,
@@ -602,11 +602,11 @@ function ue(e, t, n, r, i, a = {}) {
 		...a,
 		readBy: [n],
 		lastActivity: r,
-		history: [...e.history, le(e, t, n, r, i)]
+		history: [...e.history, O(e, t, n, r, i)]
 	};
 }
 function de(e, { id: t, actor: n, now: r = /* @__PURE__ */ new Date() } = {}) {
-	let i = O(r);
+	let i = se(r);
 	return E(t && D(n), "Select a synthetic author."), E(C.includes(e.department), "Choose an owning workspace."), E(ee.includes(e.type), "Choose a thread type."), E(T(e.title) && T(e.body), "Title and description are required."), E(te.includes(e.priority || "Normal"), "Choose a priority."), E(!e.owner || D(e.owner), "Choose a synthetic owner."), E(oe(e.targetDate), "Enter a valid target date."), ue({
 		id: t,
 		reference: "IC-" + t,
@@ -642,7 +642,7 @@ function de(e, { id: t, actor: n, now: r = /* @__PURE__ */ new Date() } = {}) {
 }
 function fe(e, t, n, r = /* @__PURE__ */ new Date()) {
 	E(e.status !== "Closed", "Closed threads are read-only."), E(D(n) && T(t.body), "Reply text is required."), E(!t.quote || e.replies.some((e) => e.id === t.quote && !e.hidden), "Choose an existing visible reply.");
-	let i = O(r), a = {
+	let i = se(r), a = {
 		id: e.id + ":reply:" + (e.replies.length + 1),
 		author: n,
 		body: T(t.body),
@@ -657,7 +657,7 @@ function fe(e, t, n, r = /* @__PURE__ */ new Date()) {
 }
 function pe(e, t, { actor: n, now: r = /* @__PURE__ */ new Date(), threads: i = [] } = {}) {
 	E(D(n), "Select a synthetic actor.");
-	let a = O(r);
+	let a = se(r);
 	if (t.action === "pin") return ue(e, e.pinned ? "Unpinned" : "Pinned", n, a, "Demo workspace pin changed.", { pinned: !e.pinned });
 	if (t.action === "request-reopen") return E(e.status === "Closed" && T(t.reason), "A closed thread and reopening reason are required."), ue(e, "Reopening requested", n, a, T(t.reason));
 	if (t.action === "reopen") return E(e.status === "Closed", "Only closed threads can reopen."), E(T(t.reason), "A reopening reason is required."), E(!t.owner || D(t.owner), "Choose a synthetic owner."), E(oe(t.targetDate), "Enter a valid target date."), ue(e, "Reopened", n, a, T(t.reason), {
@@ -685,7 +685,7 @@ function pe(e, t, { actor: n, now: r = /* @__PURE__ */ new Date(), threads: i = 
 		hiddenReason: T(t.reason)
 	} : e) });
 	if (t.action === "close") {
-		E(S.includes(t.outcome) && T(t.summary), "Choose an outcome and enter a resolution summary."), t.outcome === "Duplicate" && E(i.some((n) => n.id === t.duplicate && n.id !== e.id && ce(e, n)), "Choose a different canonical thread in the same audience.");
+		E(S.includes(t.outcome) && T(t.summary), "Choose an outcome and enter a resolution summary."), t.outcome === "Duplicate" && E(i.some((n) => n.id === t.duplicate && n.id !== e.id && le(e, n)), "Choose a different canonical thread in the same audience.");
 		let r = re.includes(t.outcome), o = r ? t.credited || e.owner : "";
 		E(!r || D(o), "Choose the employee credited with the outcome."), E(!r || o === e.owner || T(t.overrideReason), "Explain the attribution override.");
 		let s = {
@@ -703,7 +703,7 @@ function pe(e, t, { actor: n, now: r = /* @__PURE__ */ new Date(), threads: i = 
 			resolutions: [...e.resolutions, s]
 		});
 	}
-	if (t.action === "transfer") return E(C.includes(t.department) && ce(e, { department: t.department }), "Choose a destination in the same demo audience."), E(!t.owner || D(t.owner)?.department === t.department, "Choose a destination owner or leave unassigned."), ue(e, "Transferred", n, a, e.department + " → " + t.department, {
+	if (t.action === "transfer") return E(C.includes(t.department) && le(e, { department: t.department }), "Choose a destination in the same demo audience."), E(!t.owner || D(t.owner)?.department === t.department, "Choose a destination owner or leave unassigned."), ue(e, "Transferred", n, a, e.department + " → " + t.department, {
 		department: t.department,
 		owner: t.owner || "",
 		status: "Open",
@@ -731,7 +731,7 @@ function pe(e, t, { actor: n, now: r = /* @__PURE__ */ new Date(), threads: i = 
 function me(e, t = {}) {
 	let n = T(t.query).toLowerCase();
 	return e.filter((e) => {
-		if (t.groupOnly && !se(e)) return !1;
+		if (t.groupOnly && !ce(e)) return !1;
 		for (let n of [
 			"department",
 			"type",
@@ -757,20 +757,20 @@ function me(e, t = {}) {
 		return r.lastActivity.localeCompare(e.lastActivity) || e.id.localeCompare(r.id);
 	});
 }
-function he(e, t = /* @__PURE__ */ new Date()) {
+function k(e, t = /* @__PURE__ */ new Date()) {
 	return {
-		asOf: O(t),
-		rows: structuredClone(e.filter(se))
+		asOf: se(t),
+		rows: structuredClone(e.filter(ce))
 	};
 }
-function ge(e, { department: t = "", owner: n = "" } = {}) {
+function he(e, { department: t = "", owner: n = "" } = {}) {
 	let r = e.rows.filter((e) => (!t || e.department === t) && (!n || e.owner === n)), i = ae(e.asOf), a = (e) => e.targetDate ? e.targetDate < i ? 2 : +(e.targetDate === i) : 0, o = (e) => e.resolutions.at(-1)?.at || e.lastActivity;
 	function s(e, t, n) {
 		return e === "Closed" ? o(n).localeCompare(o(t)) || t.id.localeCompare(n.id) : e === "Open" ? Number(n.priority === "High") - Number(t.priority === "High") || Number(!n.owner) - Number(!t.owner) || n.createdAt.localeCompare(t.createdAt) || t.id.localeCompare(n.id) : e === "Waiting for Input" ? t.waitingSince.localeCompare(n.waitingSince) || t.id.localeCompare(n.id) : a(n) - a(t) || n.lastActivity.localeCompare(t.lastActivity) || t.id.localeCompare(n.id);
 	}
 	return Object.fromEntries(ne.map((e) => [e, r.filter((t) => t.status === e).sort((t, n) => s(e, t, n))]));
 }
-function _e(e, { start: t = "", end: n = "", department: r = "", company: i = "", office: a = "" } = {}) {
+function ge(e, { start: t = "", end: n = "", department: r = "", company: i = "", office: a = "" } = {}) {
 	let o = /* @__PURE__ */ new Map(), s = /* @__PURE__ */ new Set();
 	function c(e, c, l, u, d) {
 		let f = D(c), p = ae(l);
@@ -786,16 +786,16 @@ function _e(e, { start: t = "", end: n = "", department: r = "", company: i = ""
 		};
 		m[d]++, m.total++, o.set(c, m);
 	}
-	for (let t of e.filter(se)) {
+	for (let t of e.filter(ce)) {
 		c(t.id, t.author, t.createdAt, t.publicationDepartment, "threads");
 		for (let e of t.replies.filter((e) => !e.hidden)) c(e.id, e.author, e.at, e.publicationDepartment, "replies");
 	}
 	return [...o.values()].sort((e, t) => t.total - e.total || e.name.localeCompare(t.name) || e.id.localeCompare(t.id));
 }
-function ve(e, t, { finalizedThreadIds: n = [] } = {}) {
+function _e(e, t, { finalizedThreadIds: n = [] } = {}) {
 	let r = t + "-01", i = /* @__PURE__ */ new Date(r + "T00:00:00Z");
 	i.setUTCMonth(i.getUTCMonth() + 1), i.setUTCDate(0);
-	let a = i.toISOString().slice(0, 10), o = _e(e, {
+	let a = i.toISOString().slice(0, 10), o = ge(e, {
 		start: r,
 		end: a
 	}).map((e) => ({
@@ -804,7 +804,7 @@ function ve(e, t, { finalizedThreadIds: n = [] } = {}) {
 		points: e.total,
 		evidence: []
 	}));
-	for (let r of e.filter(se)) {
+	for (let r of e.filter(ce)) {
 		if (n.includes(r.id) || r.history.filter((e) => ae(e.at) <= a).filter((e) => ["Closed", "Reopened"].includes(e.kind)).at(-1)?.kind !== "Closed") continue;
 		let e = r.resolutions.filter((e) => ae(e.at) <= a).at(-1);
 		if (!e || ae(e.at).slice(0, 7) !== t || !re.includes(e.outcome)) continue;
@@ -818,8 +818,8 @@ function ve(e, t, { finalizedThreadIds: n = [] } = {}) {
 	}));
 }
 // frontend/apps/Intracom/fixtures.js
-var ye = "demo-2";
-function k(e = /* @__PURE__ */ new Date()) {
+var A = "demo-2";
+function j(e = /* @__PURE__ */ new Date()) {
 	let t = ae(e), n = /* @__PURE__ */ new Date(t + "T00:00:00+08:00"), r = (e, r, i, a, o, s, c = "", l = "Normal") => de({
 		department: r,
 		type: i,
@@ -834,21 +834,21 @@ function k(e = /* @__PURE__ */ new Date()) {
 		actor: s,
 		now: n
 	}), i = (e, t) => pe(e, t, {
-		actor: ye,
+		actor: A,
 		now: n
 	}), a = (e, t) => {
-		let a = r(e, C[2], "Issue", t, "Synthetic demonstration only.", ye, ye);
-		for (let e = 1; e <= 3; e++) a = fe(a, { body: "Demo progress update " + e }, ye, n);
+		let a = r(e, C[2], "Issue", t, "Synthetic demonstration only.", A, A);
+		for (let e = 1; e <= 3; e++) a = fe(a, { body: "Demo progress update " + e }, A, n);
 		return i(a, {
 			action: "close",
 			outcome: "Resolved",
 			summary: "Sample outcome recorded.",
-			credited: ye
+			credited: A
 		});
 	};
 	return [
 		r("0001", C[1], "Issue", "Site survey information missing", "Sample request for site photos.", "demo-1", "", "High"),
-		i(r("0002", C[2], "Issue", "Prepare installation plan", "Synthetic installation discussion.", "demo-1", ye), {
+		i(r("0002", C[2], "Issue", "Prepare installation plan", "Synthetic installation discussion.", "demo-1", A), {
 			action: "update",
 			status: "In Progress",
 			nextAction: "Review sample drawing"
@@ -865,7 +865,7 @@ function k(e = /* @__PURE__ */ new Date()) {
 	];
 }
 // frontend/apps/Intracom/notifications.js
-function A(e, t, n, { previous: r = null, preferences: i = {} } = {}) {
+function M(e, t, n, { previous: r = null, preferences: i = {} } = {}) {
 	let a = /* @__PURE__ */ new Set(), o = (e) => {
 		e && e !== n && w.some((t) => t.id === e) && a.add(e);
 	}, s = () => w.filter((t) => t.department === e.department).forEach((e) => o(e.id));
@@ -876,105 +876,105 @@ function A(e, t, n, { previous: r = null, preferences: i = {} } = {}) {
 	return (t === "Transferred" || r && r.owner !== e.owner) && (o(e.owner), o(r?.owner), s()), ["Closed", "Reopened"].includes(t) && (o(e.author), o(e.owner)), ["Closure requested", "Reopening requested"].includes(t) && s(), t !== "Published" && e.followers.filter((t) => !e.muted.includes(t) && !i[t]?.mute).forEach(o), [...a].sort();
 }
 // frontend/apps/Intracom/storage.js
-var be = new Set(w.map((e) => e.id));
-function xe(e) {
+var ve = new Set(w.map((e) => e.id));
+function N(e) {
 	return typeof e == "object" && !!e && !Array.isArray(e);
 }
-function j(e, t = "") {
+function ye(e, t = "") {
 	return typeof e == "string" ? e : t;
 }
-function M(e) {
+function P(e) {
 	return Array.isArray(e) ? e.filter((e) => typeof e == "string") : [];
 }
-function N(e) {
-	return M(e).filter((e) => be.has(e));
+function F(e) {
+	return P(e).filter((e) => ve.has(e));
 }
-function P(e) {
+function I(e) {
 	return typeof e == "string" && Number.isFinite(Date.parse(e));
 }
-function Se(e) {
+function be(e) {
 	return e === "" || typeof e == "string" && /^\d{4}-\d{2}-\d{2}$/.test(e) && Number.isFinite(Date.parse(e + "T00:00:00Z"));
 }
-function Ce(e, t, n) {
-	return !xe(e) || typeof e.body != "string" ? null : {
+function xe(e, t, n) {
+	return !N(e) || typeof e.body != "string" ? null : {
 		...e,
-		actor: be.has(e.actor) ? e.actor : t,
-		at: P(e.at) ? e.at : n
+		actor: ve.has(e.actor) ? e.actor : t,
+		at: I(e.at) ? e.at : n
 	};
 }
-function we(e, t, n, r) {
-	return !xe(e) || typeof e.id != "string" || typeof e.body != "string" ? null : {
+function Se(e, t, n, r) {
+	return !N(e) || typeof e.id != "string" || typeof e.body != "string" ? null : {
 		...e,
-		author: be.has(e.author) ? e.author : t,
-		quote: j(e.quote),
-		at: P(e.at) ? e.at : r,
+		author: ve.has(e.author) ? e.author : t,
+		quote: ye(e.quote),
+		at: I(e.at) ? e.at : r,
 		hidden: e.hidden === !0,
-		attachment: j(e.attachment),
-		mentions: N(e.mentions),
+		attachment: ye(e.attachment),
+		mentions: F(e.mentions),
 		publicationDepartment: C.includes(e.publicationDepartment) ? e.publicationDepartment : n
 	};
 }
-function Te(e, t, n, r, i) {
-	return xe(e) ? {
+function Ce(e, t, n, r, i) {
+	return N(e) ? {
 		...e,
 		id: typeof e.id == "string" && e.id ? e.id : r + ":legacy:" + (i + 1),
-		kind: j(e.kind, "Updated"),
-		actor: be.has(e.actor) ? e.actor : t,
-		at: P(e.at) ? e.at : n,
-		detail: j(e.detail)
+		kind: ye(e.kind, "Updated"),
+		actor: ve.has(e.actor) ? e.actor : t,
+		at: I(e.at) ? e.at : n,
+		detail: ye(e.detail)
 	} : null;
 }
-function Ee(e, t, n, r, i) {
-	return xe(e) ? {
+function we(e, t, n, r, i) {
+	return N(e) ? {
 		...e,
 		id: typeof e.id == "string" && e.id ? e.id : r + ":resolution:" + (i + 1),
 		outcome: S.includes(e.outcome) ? e.outcome : "Discussion Completed",
-		summary: j(e.summary),
-		duplicate: j(e.duplicate),
-		credited: be.has(e.credited) ? e.credited : "",
-		overrideReason: j(e.overrideReason),
-		closer: be.has(e.closer) ? e.closer : t,
-		at: P(e.at) ? e.at : n
+		summary: ye(e.summary),
+		duplicate: ye(e.duplicate),
+		credited: ve.has(e.credited) ? e.credited : "",
+		overrideReason: ye(e.overrideReason),
+		closer: ve.has(e.closer) ? e.closer : t,
+		at: I(e.at) ? e.at : n
 	} : null;
 }
-function De(e, t) {
-	if (!xe(e)) return null;
-	let n = C.includes(e.department) ? e.department : null, r = be.has(e.author) ? e.author : null;
+function Te(e, t) {
+	if (!N(e)) return null;
+	let n = C.includes(e.department) ? e.department : null, r = ve.has(e.author) ? e.author : null;
 	if (typeof e.id != "string" || !e.id || typeof e.reference != "string" || !e.reference || !n || !ee.includes(e.type) || !r || typeof e.title != "string" || !e.title.trim() || typeof e.body != "string" || !e.body.trim()) return null;
-	let i = P(e.createdAt) ? e.createdAt : t, a = P(e.lastActivity) ? e.lastActivity : i, o = be.has(e.owner) ? e.owner : "";
+	let i = I(e.createdAt) ? e.createdAt : t, a = I(e.lastActivity) ? e.lastActivity : i, o = ve.has(e.owner) ? e.owner : "";
 	return {
 		...e,
 		publicationDepartment: C.includes(e.publicationDepartment) ? e.publicationDepartment : n,
 		priority: te.includes(e.priority) ? e.priority : "Normal",
-		tags: M(e.tags),
-		related: j(e.related),
-		attachment: j(e.attachment),
-		mentions: N(e.mentions),
-		revisions: Array.isArray(e.revisions) ? e.revisions.map((e) => Ce(e, r, a)).filter(Boolean) : [],
+		tags: P(e.tags),
+		related: ye(e.related),
+		attachment: ye(e.attachment),
+		mentions: F(e.mentions),
+		revisions: Array.isArray(e.revisions) ? e.revisions.map((e) => xe(e, r, a)).filter(Boolean) : [],
 		status: ne.includes(e.status) ? e.status : "Open",
 		author: r,
 		owner: o,
-		targetDate: Se(e.targetDate) ? e.targetDate : "",
-		nextAction: j(e.nextAction),
-		waitingOn: j(e.waitingOn),
-		waitingFor: j(e.waitingFor),
-		waitingSince: P(e.waitingSince) ? e.waitingSince : "",
+		targetDate: be(e.targetDate) ? e.targetDate : "",
+		nextAction: ye(e.nextAction),
+		waitingOn: ye(e.waitingOn),
+		waitingFor: ye(e.waitingFor),
+		waitingSince: I(e.waitingSince) ? e.waitingSince : "",
 		createdAt: i,
 		lastActivity: a,
-		replies: Array.isArray(e.replies) ? e.replies.map((e) => we(e, r, n, a)).filter(Boolean) : [],
-		history: Array.isArray(e.history) ? e.history.map((t, n) => Te(t, r, a, e.id, n)).filter(Boolean) : [],
-		resolutions: Array.isArray(e.resolutions) ? e.resolutions.map((t, n) => Ee(t, r, a, e.id, n)).filter(Boolean) : [],
-		followers: N(e.followers).length ? N(e.followers) : [...new Set([r, o].filter(Boolean))],
-		muted: N(e.muted),
-		readBy: N(e.readBy),
+		replies: Array.isArray(e.replies) ? e.replies.map((e) => Se(e, r, n, a)).filter(Boolean) : [],
+		history: Array.isArray(e.history) ? e.history.map((t, n) => Ce(t, r, a, e.id, n)).filter(Boolean) : [],
+		resolutions: Array.isArray(e.resolutions) ? e.resolutions.map((t, n) => we(t, r, a, e.id, n)).filter(Boolean) : [],
+		followers: F(e.followers).length ? F(e.followers) : [...new Set([r, o].filter(Boolean))],
+		muted: F(e.muted),
+		readBy: F(e.readBy),
 		pinned: e.pinned === !0
 	};
 }
-function Oe(e, t = /* @__PURE__ */ new Date()) {
-	if (!xe(e) || e.version !== 1 || !Array.isArray(e.threads) || !Array.isArray(e.notifications)) return null;
-	let n = t.toISOString(), r = e.threads.map((e) => De(e, n)).filter(Boolean);
+function Ee(e, t = /* @__PURE__ */ new Date()) {
+	if (!N(e) || e.version !== 1 || !Array.isArray(e.threads) || !Array.isArray(e.notifications)) return null;
+	let n = t.toISOString(), r = e.threads.map((e) => Te(e, n)).filter(Boolean);
 	if (e.threads.length > 0 && r.length === 0) return null;
-	let i = e.notifications.filter(xe), a = r.reduce((e, t) => {
+	let i = e.notifications.filter(N), a = r.reduce((e, t) => {
 		let n = Number.parseInt(t.id, 10);
 		return Number.isSafeInteger(n) ? Math.max(e, n) : e;
 	}, 0), o = Number.isSafeInteger(e.nextId) && e.nextId >= 7 ? e.nextId : 7;
@@ -984,17 +984,17 @@ function Oe(e, t = /* @__PURE__ */ new Date()) {
 		threads: r,
 		notifications: i,
 		nextId: Math.max(o, a + 1, 7),
-		drafts: xe(e.drafts) ? e.drafts : {},
-		preferences: xe(e.preferences) ? e.preferences : {}
+		drafts: N(e.drafts) ? e.drafts : {},
+		preferences: N(e.preferences) ? e.preferences : {}
 	};
 }
-function ke(e, t) {
+function De(e, t) {
 	let n = t ? "intracom-demo:v1:" + t : "";
 	return {
 		load() {
 			if (!n) return null;
 			try {
-				return Oe(JSON.parse(e.getItem(n)));
+				return Ee(JSON.parse(e.getItem(n)));
 			} catch {
 				return null;
 			}
@@ -1013,7 +1013,7 @@ function ke(e, t) {
 	};
 }
 // frontend/apps/Intracom/presentation.js
-function Ae(e, t) {
+function Oe(e, t) {
 	let n = String(t ?? "").trim().toLowerCase();
 	return n ? [
 		{
@@ -1050,15 +1050,15 @@ function Ae(e, t) {
 		};
 	}) : [];
 }
-function je(e, t = /* @__PURE__ */ new Date()) {
+function ke(e, t = /* @__PURE__ */ new Date()) {
 	return e.status !== "Waiting for Input" || !e.waitingSince ? 0 : Math.max(0, Math.round((Date.parse(ae(t)) - Date.parse(ae(e.waitingSince))) / 864e5));
 }
-function Me(e, t = /* @__PURE__ */ new Date()) {
+function Ae(e, t = /* @__PURE__ */ new Date()) {
 	if (e.status === "Closed" || !e.targetDate) return "";
 	let n = ae(t);
 	return e.targetDate < n ? "Overdue" : e.targetDate === n ? "Due today" : "";
 }
-function Ne(e, t) {
+function je(e, t) {
 	if (!t.start || !t.end || t.start > t.end) return [];
 	let n = /* @__PURE__ */ new Date(t.start + "T00:00:00Z");
 	if (!Number.isFinite(n.getTime()) || !Number.isFinite(Date.parse(t.end))) return [];
@@ -1067,7 +1067,7 @@ function Ne(e, t) {
 	for (; n.toISOString().slice(0, 10) <= t.end;) {
 		let i = n.toISOString().slice(0, 10);
 		n.setUTCDate(n.getUTCDate() + 6);
-		let a = n.toISOString().slice(0, 10), o = _e(e, {
+		let a = n.toISOString().slice(0, 10), o = ge(e, {
 			...t,
 			start: i < t.start ? t.start : i,
 			end: a > t.end ? t.end : a
@@ -1080,7 +1080,7 @@ function Ne(e, t) {
 	}
 	return r;
 }
-function F(e) {
+function Me(e) {
 	return {
 		pinned: e.filter((e) => e.pinned),
 		active: e.filter((e) => !e.pinned && e.status !== "Closed"),
@@ -1088,7 +1088,7 @@ function F(e) {
 	};
 }
 // frontend/apps/Intracom/ui/DemoPortal.js
-var Pe = [
+var Ne = [
 	{
 		id: "feed",
 		label: "Discussion Feed",
@@ -1124,7 +1124,7 @@ var Pe = [
 		label: "Administration",
 		icon: "settings"
 	}
-], Fe = {
+], Pe = {
 	feed: "Follow discussions, find open work and keep cross-team actions moving.",
 	toolbox: "Review the daily workload and agree on the next actions.",
 	departments: "Browse pinned, active and closed discussions by workspace.",
@@ -1134,33 +1134,33 @@ var Pe = [
 	admin: "Review the prototype directory and workspace configuration.",
 	detail: "Read the discussion, review its history and update the next action."
 };
-function Ie(e) {
+function L(e) {
 	let t = ae(), n = /* @__PURE__ */ new Date(t + "T00:00:00Z");
 	return n.setUTCDate(n.getUTCDate() - e + 1), {
 		start: n.toISOString().slice(0, 10),
 		end: t
 	};
 }
-function Le(e) {
+function Fe(e) {
 	return w.find((t) => t.id === e)?.name || "Unassigned";
 }
-function Re(e) {
+function Ie(e) {
 	return e ? ae(e) : "—";
 }
-function ze(e) {
+function Le(e) {
 	return e ? new Intl.DateTimeFormat("en-PH", {
 		timeZone: "Asia/Manila",
 		dateStyle: "medium",
 		timeStyle: "short"
 	}).format(new Date(e)) : "—";
 }
-function Be(e, t) {
+function Re(e, t) {
 	return (0, r.createElement)("span", { className: "ic-card-heading" }, (0, r.createElement)(l, {
 		name: e,
 		size: 17
 	}), (0, r.createElement)("span", null, t));
 }
-function Ve(e) {
+function ze(e) {
 	return {
 		Published: "file-plus",
 		Reply: "message-square",
@@ -1176,11 +1176,11 @@ function Ve(e) {
 		Unpinned: "pin-off"
 	}[e] || "activity";
 }
-function He(e, t) {
+function Be(e, t) {
 	let n = e.revisions.findIndex((e) => e.actor === t.actor && e.at === t.at);
 	return e.revisions[n + 1]?.body || e.body;
 }
-function I(e) {
+function Ve(e) {
 	try {
 		let t = new URL(e);
 		return ["http:", "https:"].includes(t.protocol) && !t.username && !t.password ? t.href : "";
@@ -1188,13 +1188,13 @@ function I(e) {
 		return "";
 	}
 }
-function Ue({ value: e }) {
+function He({ value: e }) {
 	let t = String(e ?? "").split(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\))/g).map((e, t) => {
 		if (e.startsWith("**") && e.endsWith("**") && e.length > 4) return (0, r.createElement)("strong", { key: t }, e.slice(2, -2));
 		if (e.startsWith("*") && e.endsWith("*") && e.length > 2) return (0, r.createElement)("em", { key: t }, e.slice(1, -1));
 		let n = e.match(/^\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)$/);
 		if (n) {
-			let e = I(n[2]);
+			let e = Ve(n[2]);
 			if (e) return (0, r.createElement)("a", {
 				key: t,
 				href: e,
@@ -1206,7 +1206,7 @@ function Ue({ value: e }) {
 	});
 	return (0, r.createElement)("span", { className: "ic-rich-text ic-formatted" }, ...t);
 }
-function L({ id: e, name: t, label: n, value: i = "", type: a = "text", required: o = !1, hint: s = "", placeholder: c = "", onChange: l }) {
+function Ue({ id: e, name: t, label: n, value: i = "", type: a = "text", required: o = !1, hint: s = "", placeholder: c = "", onChange: l }) {
 	return (0, r.createElement)(x, {
 		id: e,
 		label: n,
@@ -1223,7 +1223,7 @@ function L({ id: e, name: t, label: n, value: i = "", type: a = "text", required
 		placeholder: c
 	}));
 }
-function We({ id: e, name: t, label: n, value: i = "", required: a = !1, hint: o = "", rows: s = 4, placeholder: c = "", onChange: l }) {
+function R({ id: e, name: t, label: n, value: i = "", required: a = !1, hint: o = "", rows: s = 4, placeholder: c = "", onChange: l }) {
 	return (0, r.createElement)(x, {
 		id: e,
 		label: n,
@@ -1240,7 +1240,7 @@ function We({ id: e, name: t, label: n, value: i = "", required: a = !1, hint: o
 		placeholder: c
 	}));
 }
-function R({ id: e, name: t, label: n, options: i = [], value: a = "", emptyLabel: o = "", hint: s = "", onChange: c }) {
+function z({ id: e, name: t, label: n, options: i = [], value: a = "", emptyLabel: o = "", hint: s = "", onChange: c }) {
 	return (0, r.createElement)(x, {
 		id: e,
 		label: n,
@@ -1260,10 +1260,10 @@ function R({ id: e, name: t, label: n, options: i = [], value: a = "", emptyLabe
 		}, n);
 	})));
 }
-function Ge({ children: e, className: t = "" }) {
+function We({ children: e, className: t = "" }) {
 	return (0, r.createElement)("div", { className: ["ic-field-grid", t].filter(Boolean).join(" ") }, e);
 }
-function Ke({ formKey: e, title: t, description: n, submitLabel: i, submitIcon: a = "", onSubmit: o, error: s, children: c, actions: d, className: f = "", onChange: p }) {
+function Ge({ formKey: e, title: t, description: n, submitLabel: i, submitIcon: a = "", onSubmit: o, error: s, children: c, actions: d, className: f = "", onChange: p }) {
 	return (0, r.createElement)(h, {
 		title: t,
 		description: n,
@@ -1285,14 +1285,14 @@ function Ke({ formKey: e, title: t, description: n, submitLabel: i, submitIcon: 
 		size: 16
 	}) : null, i)) : null));
 }
-function qe({ tags: e = [] }) {
+function Ke({ tags: e = [] }) {
 	return e.length ? (0, r.createElement)("div", { className: "ic-tag-list" }, e.map((e) => (0, r.createElement)(d, {
 		key: e,
 		tone: "neutral"
 	}, e))) : null;
 }
-function z({ thread: e, actor: t, query: n = "", onOpen: i, asOf: a = /* @__PURE__ */ new Date() }) {
-	let o = Me(e, a), s = Ae(e, n), c = Le(e.owner);
+function B({ thread: e, actor: t, query: n = "", onOpen: i, asOf: a = /* @__PURE__ */ new Date() }) {
+	let o = Ae(e, a), s = Oe(e, n), c = Fe(e.owner);
 	return (0, r.createElement)("article", { className: "ic-thread ic-thread-card" }, (0, r.createElement)("div", { className: "ic-thread-card__main" }, (0, r.createElement)("div", { className: "ic-thread-card__eyebrow" }, (0, r.createElement)("span", { className: "ic-thread-reference" }, e.reference), (0, r.createElement)(d, { tone: e.priority === "High" ? "warning" : "neutral" }, e.priority), e.pinned ? (0, r.createElement)(d, { tone: "info" }, "Pinned") : null, e.readBy.includes(t) ? null : (0, r.createElement)(d, { tone: "info" }, "Unread")), (0, r.createElement)(u, {
 		variant: "ghost",
 		className: "ic-thread-card__title",
@@ -1304,10 +1304,10 @@ function z({ thread: e, actor: t, query: n = "", onOpen: i, asOf: a = /* @__PURE
 		className: "ic-search-excerpt",
 		"aria-label": "Open matching " + t.label.toLowerCase(),
 		onClick: () => i(e.id, t.target || "")
-	}, (0, r.createElement)("strong", null, t.label + ": "), t.excerpt))) : null, (0, r.createElement)(qe, { tags: e.tags })), (0, r.createElement)("div", { className: "ic-thread-card__side" }, (0, r.createElement)(m, { status: e.status }), (0, r.createElement)("div", { className: "ic-thread-card__detail" }, (0, r.createElement)("span", null, "Owner"), (0, r.createElement)("strong", null, c)), (0, r.createElement)("div", { className: "ic-thread-card__detail" }, (0, r.createElement)("span", null, "Last activity"), (0, r.createElement)("strong", null, Re(e.lastActivity))), (0, r.createElement)("div", { className: "ic-thread-card__detail" }, (0, r.createElement)("span", null, "Due date"), (0, r.createElement)("strong", { className: o ? "ic-due-label" : "" }, (e.targetDate || "—") + (o ? " · " + o : ""))), e.nextAction ? (0, r.createElement)("p", { className: "ic-thread-card__next" }, "Next: " + e.nextAction) : null, e.status === "Waiting for Input" ? (0, r.createElement)("p", { className: "ic-thread-card__waiting" }, "Waiting on " + (e.waitingOn || "—") + " · " + (e.waitingFor || "Input needed") + " · " + je(e, a) + " day(s)") : null, e.status === "Closed" && e.resolutions.at(-1) ? (0, r.createElement)("p", { className: "ic-thread-card__resolution" }, e.resolutions.at(-1).outcome + " · " + e.resolutions.at(-1).summary) : null));
+	}, (0, r.createElement)("strong", null, t.label + ": "), t.excerpt))) : null, (0, r.createElement)(Ke, { tags: e.tags })), (0, r.createElement)("div", { className: "ic-thread-card__side" }, (0, r.createElement)(m, { status: e.status }), (0, r.createElement)("div", { className: "ic-thread-card__detail" }, (0, r.createElement)("span", null, "Owner"), (0, r.createElement)("strong", null, c)), (0, r.createElement)("div", { className: "ic-thread-card__detail" }, (0, r.createElement)("span", null, "Last activity"), (0, r.createElement)("strong", null, Ie(e.lastActivity))), (0, r.createElement)("div", { className: "ic-thread-card__detail" }, (0, r.createElement)("span", null, "Due date"), (0, r.createElement)("strong", { className: o ? "ic-due-label" : "" }, (e.targetDate || "—") + (o ? " · " + o : ""))), e.nextAction ? (0, r.createElement)("p", { className: "ic-thread-card__next" }, "Next: " + e.nextAction) : null, e.status === "Waiting for Input" ? (0, r.createElement)("p", { className: "ic-thread-card__waiting" }, "Waiting on " + (e.waitingOn || "—") + " · " + (e.waitingFor || "Input needed") + " · " + ke(e, a) + " day(s)") : null, e.status === "Closed" && e.resolutions.at(-1) ? (0, r.createElement)("p", { className: "ic-thread-card__resolution" }, e.resolutions.at(-1).outcome + " · " + e.resolutions.at(-1).summary) : null));
 }
-function Je({ threads: e, actor: t, query: n, onOpen: i, asOf: a }) {
-	return e.length ? (0, r.createElement)("div", { className: "ic-thread-list" }, e.map((e) => (0, r.createElement)(z, {
+function qe({ threads: e, actor: t, query: n, onOpen: i, asOf: a }) {
+	return e.length ? (0, r.createElement)("div", { className: "ic-thread-list" }, e.map((e) => (0, r.createElement)(B, {
 		key: e.id,
 		thread: e,
 		actor: t,
@@ -1319,7 +1319,7 @@ function Je({ threads: e, actor: t, query: n, onOpen: i, asOf: a }) {
 		description: "Try another view or adjust the search and filters."
 	});
 }
-function Ye({ label: e, value: t, tone: n = "neutral", onClick: i }) {
+function Je({ label: e, value: t, tone: n = "neutral", onClick: i }) {
 	return (0, r.createElement)("button", {
 		type: "button",
 		className: "ic-metric-card",
@@ -1327,13 +1327,13 @@ function Ye({ label: e, value: t, tone: n = "neutral", onClick: i }) {
 		onClick: i
 	}, (0, r.createElement)("span", { className: "ic-metric-card__label" }, e), (0, r.createElement)("strong", { className: "ic-metric-card__value" }, String(t)), (0, r.createElement)(d, { tone: n }, "View list"));
 }
-function Xe({ columns: e, rows: t, emptyLabel: n = "No activity in this period." }) {
+function Ye({ columns: e, rows: t, emptyLabel: n = "No activity in this period." }) {
 	return t.length ? (0, r.createElement)("div", { className: "ic-table-wrap" }, (0, r.createElement)("table", { className: "ic-data-table" }, (0, r.createElement)("thead", null, (0, r.createElement)("tr", null, e.map((e) => (0, r.createElement)("th", {
 		key: e.key,
 		scope: "col"
 	}, e.label)))), (0, r.createElement)("tbody", null, t.map((t) => (0, r.createElement)("tr", { key: t.id || t.week || t.name }, e.map((e) => (0, r.createElement)("td", { key: e.key }, e.render ? e.render(t) : t[e.key]))))))) : (0, r.createElement)("p", { className: "ic-muted-copy" }, n);
 }
-function Ze({ accountId: e = "" }) {
+function Xe({ accountId: e = "" }) {
 	let [t] = (0, r.useState)(() => {
 		let t;
 		try {
@@ -1341,14 +1341,14 @@ function Ze({ accountId: e = "" }) {
 		} catch {
 			t = null;
 		}
-		let n = ke(t, e), r = n.load(), i = r?.threads || k();
+		let n = De(t, e), r = n.load(), i = r?.threads || j();
 		return {
 			storage: n,
 			saved: r,
 			threads: i,
-			snapshot: he(i)
+			snapshot: k(i)
 		};
-	}), [n, i] = (0, r.useState)(t.threads), [a, o] = (0, r.useState)(t.saved?.notifications || []), [s, c] = (0, r.useState)(t.saved?.nextId || 7), [f, p] = (0, r.useState)(t.saved?.drafts || {}), [y, b] = (0, r.useState)(t.saved?.preferences || {}), [x, re] = (0, r.useState)(ye), [T, E] = (0, r.useState)("feed"), [D, oe] = (0, r.useState)("All Departments"), [O, se] = (0, r.useState)(""), [ce, le] = (0, r.useState)(""), [ue, be] = (0, r.useState)(""), [xe, j] = (0, r.useState)({ sort: "latest" }), [M, N] = (0, r.useState)(t.saved?.drafts?.["demo-2"] || {}), [P, Se] = (0, r.useState)(""), [Ce, we] = (0, r.useState)(""), [Te, Ee] = (0, r.useState)({}), [De, Oe] = (0, r.useState)("Open"), [Ae, je] = (0, r.useState)(!1), [Me, I] = (0, r.useState)(!1), [z, Ze] = (0, r.useState)(() => Ie(30)), [Qe, $e] = (0, r.useState)("Participation"), [et, tt] = (0, r.useState)(ae().slice(0, 7)), [nt, B] = (0, r.useState)(!1), [rt, it] = (0, r.useState)({}), [at, ot] = (0, r.useState)({}), [st, ct] = (0, r.useState)("");
+	}), [n, i] = (0, r.useState)(t.threads), [a, o] = (0, r.useState)(t.saved?.notifications || []), [s, c] = (0, r.useState)(t.saved?.nextId || 7), [f, p] = (0, r.useState)(t.saved?.drafts || {}), [y, b] = (0, r.useState)(t.saved?.preferences || {}), [x, re] = (0, r.useState)(A), [T, E] = (0, r.useState)("feed"), [D, oe] = (0, r.useState)("All Departments"), [se, ce] = (0, r.useState)(""), [le, O] = (0, r.useState)(""), [ue, ve] = (0, r.useState)(""), [N, ye] = (0, r.useState)({ sort: "latest" }), [P, F] = (0, r.useState)(t.saved?.drafts?.["demo-2"] || {}), [I, be] = (0, r.useState)(""), [xe, Se] = (0, r.useState)(""), [Ce, we] = (0, r.useState)({}), [Te, Ee] = (0, r.useState)("Open"), [Oe, ke] = (0, r.useState)(!1), [Ae, Ve] = (0, r.useState)(!1), [B, Xe] = (0, r.useState)(() => L(30)), [Ze, Qe] = (0, r.useState)("Participation"), [$e, et] = (0, r.useState)(ae().slice(0, 7)), [tt, nt] = (0, r.useState)(!1), [rt, it] = (0, r.useState)({}), [at, ot] = (0, r.useState)({}), [st, ct] = (0, r.useState)("");
 	(0, r.useEffect)(() => {
 		t.storage.save({
 			threads: n,
@@ -1367,28 +1367,28 @@ function Ze({ accountId: e = "" }) {
 	]), (0, r.useEffect)(() => {
 		if (T !== "detail" || !ue) return;
 		let e = Array.from(document.querySelectorAll("[data-ic-target]")).find((e) => e.dataset.icTarget === ue);
-		e && (e.focus(), e.scrollIntoView({ block: "nearest" })), be("");
+		e && (e.focus(), e.scrollIntoView({ block: "nearest" })), ve("");
 	}, [
 		T,
-		O,
+		se,
 		ue
 	]);
-	let lt = w.find((e) => e.id === x) || w[0], ut = n.find((e) => e.id === O), dt = a.filter((e) => e.recipient === x), ft = dt.filter((e) => !e.read).length, pt = (0, r.useMemo)(() => me(n.filter((e) => D === "My Department" ? e.department === lt.department : D === "Assigned to Me" ? e.owner === x : D === "Following" ? e.followers.includes(x) : D === "Closed" ? e.status === "Closed" : e.department !== ie), xe), [
+	let lt = w.find((e) => e.id === x) || w[0], ut = n.find((e) => e.id === se), dt = a.filter((e) => e.recipient === x), ft = dt.filter((e) => !e.read).length, pt = (0, r.useMemo)(() => me(n.filter((e) => D === "My Department" ? e.department === lt.department : D === "Assigned to Me" ? e.owner === x : D === "Following" ? e.followers.includes(x) : D === "Closed" ? e.status === "Closed" : e.department !== ie), N), [
 		n,
 		D,
 		lt.department,
 		x,
-		xe
-	]), mt = (0, r.useMemo)(() => _e(n, z), [n, z]), ht = (0, r.useMemo)(() => ve(n, et), [n, et]), gt = Pe.find((e) => e.id === T) || Pe[0];
+		N
+	]), mt = (0, r.useMemo)(() => ge(n, B), [n, B]), ht = (0, r.useMemo)(() => _e(n, $e), [n, $e]), gt = Ne.find((e) => e.id === T) || Ne[0];
 	function V(e, t = "") {
 		let r = n.find((t) => t.id === e);
-		r && (se(e), le(r.department), i((t) => t.map((t) => t.id === e ? {
+		r && (ce(e), O(r.department), i((t) => t.map((t) => t.id === e ? {
 			...t,
 			readBy: [.../* @__PURE__ */ new Set([...t.readBy || [], x])]
-		} : t)), be(t), ct(""), E("detail"), I(!1));
+		} : t)), ve(t), ct(""), E("detail"), Ve(!1));
 	}
 	function _t(e, t, n = null) {
-		let r = e.history.at(-1)?.kind || t, i = A(e, r, x, {
+		let r = e.history.at(-1)?.kind || t, i = M(e, r, x, {
 			previous: n,
 			preferences: y
 		});
@@ -1406,11 +1406,11 @@ function Ze({ accountId: e = "" }) {
 		i((t) => t.map((t) => t.id === e.id ? e : t)), _t(e, t, r);
 	}
 	function yt(e) {
-		e === "new" && T !== "new" && N(f[x] || M), E(e), I(!1), it({});
+		e === "new" && T !== "new" && F(f[x] || P), E(e), Ve(!1), it({});
 	}
 	function bt(e, r = "") {
 		if (e === "page") yt(r);
-		else if (e === "feed") oe(r), j({ sort: "latest" }), E("feed");
+		else if (e === "feed") oe(r), ye({ sort: "latest" }), E("feed");
 		else if (e === "thread") V(r);
 		else if (e === "target") {
 			let [e, t] = JSON.parse(r);
@@ -1419,21 +1419,21 @@ function Ze({ accountId: e = "" }) {
 			actor: x,
 			threads: n
 		}), "pin");
-		else if (e === "department") we(r), E("departments");
+		else if (e === "department") Se(r), E("departments");
 		else if (e === "department-new") {
 			let e = {
-				...M,
+				...P,
 				department: r
 			};
-			N(e), p((t) => ({
+			F(e), p((t) => ({
 				...t,
 				[x]: e
 			})), E("new");
-		} else if (e === "queue") Oe(r);
-		else if (e === "live") je((e) => !e);
-		else if (e === "meeting") I((e) => !e);
-		else if (e === "report-tab") $e(r);
-		else if (e === "report-all") B((e) => !e);
+		} else if (e === "queue") Ee(r);
+		else if (e === "live") ke((e) => !e);
+		else if (e === "meeting") Ve((e) => !e);
+		else if (e === "report-tab") Qe(r);
+		else if (e === "report-all") nt((e) => !e);
 		else if (e === "draft") {
 			let e = t.storage.save({
 				threads: n,
@@ -1442,10 +1442,10 @@ function Ze({ accountId: e = "" }) {
 				drafts: f,
 				preferences: y
 			});
-			Se(e ? "Draft saved in this browser." : "Draft retained in this demo session.");
-		} else if (e === "range") Ze((e) => ({
+			be(e ? "Draft saved in this browser." : "Draft retained in this demo session.");
+		} else if (e === "range") Xe((e) => ({
 			...e,
-			...Ie(Number(r))
+			...L(Number(r))
 		}));
 		else if (e === "notice") {
 			let e = dt.find((e) => String(e.id) === r);
@@ -1471,7 +1471,7 @@ function Ze({ accountId: e = "" }) {
 	}
 	function xt(e) {
 		let t = Object.fromEntries(new FormData(e.currentTarget).entries());
-		N(t), p((e) => ({
+		F(t), p((e) => ({
 			...e,
 			[x]: t
 		}));
@@ -1488,7 +1488,7 @@ function Ze({ accountId: e = "" }) {
 	}
 	function Ct(e) {
 		let t = e.target.value;
-		re(t), N(f[t] || {}), Se(""), E("feed"), j({ sort: "latest" }), it({});
+		re(t), F(f[t] || {}), be(""), E("feed"), ye({ sort: "latest" }), it({});
 	}
 	function wt(e, t) {
 		t.preventDefault();
@@ -1498,14 +1498,14 @@ function Ze({ accountId: e = "" }) {
 			[e]: ""
 		}));
 		try {
-			if (e === "filter") j(r);
-			else if (e === "toolbox") Ee(r);
+			if (e === "filter") ye(r);
+			else if (e === "toolbox") we(r);
 			else if (e === "report") {
 				if (r.start && r.end && r.start > r.end) throw Error("Start must be on or before end.");
-				Ze(r);
+				Xe(r);
 			} else if (e === "month") {
 				if (!/^\d{4}-\d{2}$/.test(r.month)) throw Error("Choose a month.");
-				tt(r.month);
+				et(r.month);
 			} else if (e === "preferences") b((e) => ({
 				...e,
 				[x]: {
@@ -1514,7 +1514,7 @@ function Ze({ accountId: e = "" }) {
 				}
 			}));
 			else if (e === "create") {
-				if (N(r), p((e) => ({
+				if (F(r), p((e) => ({
 					...e,
 					[x]: r
 				})), r.related && !n.some((e) => e.id === r.related && e.department === "HR & Administration" == (r.department === "HR & Administration"))) throw Error("Choose a related thread in the same demo audience.");
@@ -1522,10 +1522,10 @@ function Ze({ accountId: e = "" }) {
 					id: String(s).padStart(4, "0"),
 					actor: x
 				});
-				c((e) => e + 1), i((t) => [...t, e]), _t(e, "Published"), N({}), p((e) => {
+				c((e) => e + 1), i((t) => [...t, e]), _t(e, "Published"), F({}), p((e) => {
 					let t = { ...e };
 					return delete t[x], t;
-				}), Se(""), se(e.id), E("detail");
+				}), be(""), ce(e.id), E("detail");
 			} else if (e === "reply") {
 				if (!ut) throw Error("Open a discussion before posting a reply.");
 				vt(fe(ut, r, x), "Reply"), ot((e) => {
@@ -1554,7 +1554,7 @@ function Ze({ accountId: e = "" }) {
 		}
 	}
 	function Tt(e, t = "", n = /* @__PURE__ */ new Date()) {
-		return (0, r.createElement)(Je, {
+		return (0, r.createElement)(qe, {
 			threads: e,
 			actor: x,
 			query: t,
@@ -1576,7 +1576,7 @@ function Ze({ accountId: e = "" }) {
 		return (0, r.createElement)("div", { className: "ic-page-stack" }, (0, r.createElement)(g, {
 			eyebrow: "INTRACOM / DISCUSSIONS",
 			title: "Discussion Feed",
-			description: Fe.feed,
+			description: Pe.feed,
 			actions: (0, r.createElement)(u, {
 				variant: "primary",
 				onClick: () => yt("new")
@@ -1592,12 +1592,12 @@ function Ze({ accountId: e = "" }) {
 			activeId: D,
 			onSelect: (e) => bt("feed", e),
 			label: "Discussion feed views"
-		}), (0, r.createElement)("div", { className: "ic-metric-row" }, t.map((e) => (0, r.createElement)(Ye, {
+		}), (0, r.createElement)("div", { className: "ic-metric-row" }, t.map((e) => (0, r.createElement)(Je, {
 			key: e.status,
 			label: e.status,
 			value: e.count,
 			tone: e.status === "Closed" ? "success" : e.status === "Waiting for Input" ? "warning" : "neutral",
-			onClick: () => j((t) => ({
+			onClick: () => ye((t) => ({
 				...t,
 				status: t.status === e.status ? "" : e.status
 			}))
@@ -1605,64 +1605,64 @@ function Ze({ accountId: e = "" }) {
 			title: "Find a discussion",
 			description: "Search by reference, title, description, replies or resolution."
 		}, (0, r.createElement)("form", {
-			key: D + ":" + JSON.stringify(xe),
+			key: D + ":" + JSON.stringify(N),
 			className: "ic-form",
 			"data-ic-form": "filter",
 			onSubmit: (e) => wt("filter", e)
-		}, (0, r.createElement)(Ge, null, (0, r.createElement)(L, {
+		}, (0, r.createElement)(We, null, (0, r.createElement)(Ue, {
 			id: "ic-filter-query",
 			name: "query",
 			label: "Search",
-			value: xe.query,
+			value: N.query,
 			placeholder: "Search discussions…"
-		}), (0, r.createElement)(R, {
+		}), (0, r.createElement)(z, {
 			id: "ic-filter-department",
 			name: "department",
 			label: "Department",
 			options: C.filter((e) => e !== ie),
-			value: xe.department,
+			value: N.department,
 			emptyLabel: "All departments"
-		}), (0, r.createElement)(R, {
+		}), (0, r.createElement)(z, {
 			id: "ic-filter-type",
 			name: "type",
 			label: "Type",
 			options: ee,
-			value: xe.type,
+			value: N.type,
 			emptyLabel: "All types"
-		}), (0, r.createElement)(R, {
+		}), (0, r.createElement)(z, {
 			id: "ic-filter-priority",
 			name: "priority",
 			label: "Priority",
 			options: te,
-			value: xe.priority,
+			value: N.priority,
 			emptyLabel: "All priorities"
-		}), (0, r.createElement)(R, {
+		}), (0, r.createElement)(z, {
 			id: "ic-filter-status",
 			name: "status",
 			label: "Status",
 			options: ne,
-			value: xe.status,
+			value: N.status,
 			emptyLabel: "All statuses"
-		}), (0, r.createElement)(R, {
+		}), (0, r.createElement)(z, {
 			id: "ic-filter-owner",
 			name: "owner",
 			label: "Owner",
 			options: w,
-			value: xe.owner,
+			value: N.owner,
 			emptyLabel: "All owners"
-		}), (0, r.createElement)(L, {
+		}), (0, r.createElement)(Ue, {
 			id: "ic-filter-start",
 			name: "start",
 			label: "From",
 			type: "date",
-			value: xe.start
-		}), (0, r.createElement)(L, {
+			value: N.start
+		}), (0, r.createElement)(Ue, {
 			id: "ic-filter-end",
 			name: "end",
 			label: "To",
 			type: "date",
-			value: xe.end
-		}), (0, r.createElement)(R, {
+			value: N.end
+		}), (0, r.createElement)(z, {
 			id: "ic-filter-sort",
 			name: "sort",
 			label: "Sort",
@@ -1673,26 +1673,26 @@ function Ze({ accountId: e = "" }) {
 				id: "relevance",
 				name: "Relevance"
 			}],
-			value: xe.sort || "latest"
+			value: N.sort || "latest"
 		})), (0, r.createElement)("div", { className: "ic-form__actions" }, (0, r.createElement)(u, {
 			type: "submit",
 			variant: "primary"
 		}, "Apply filters"), (0, r.createElement)(u, {
 			type: "button",
 			variant: "ghost",
-			onClick: () => j({ sort: "latest" })
-		}, "Clear")))), (0, r.createElement)("div", { className: "ic-list-heading" }, (0, r.createElement)("h2", null, "Discussions"), (0, r.createElement)("span", { className: "ic-muted-copy" }, pt.length + " result(s)")), Tt(pt, xe.query));
+			onClick: () => ye({ sort: "latest" })
+		}, "Clear")))), (0, r.createElement)("div", { className: "ic-list-heading" }, (0, r.createElement)("h2", null, "Discussions"), (0, r.createElement)("span", { className: "ic-muted-copy" }, pt.length + " result(s)")), Tt(pt, N.query));
 	}
 	function Dt() {
-		let e = M.department || lt.department, t = n.filter((t) => t.department === ie == (e === ie)).map((e) => ({
+		let e = P.department || lt.department, t = n.filter((t) => t.department === ie == (e === ie)).map((e) => ({
 			id: e.id,
 			name: e.reference + " · " + e.title
 		})), i = e === "HR & Administration" ? "Restricted to authorized HR and IT staff (simulated audience only)." : "Visible to all APSGroup users (simulated audience only).";
 		return (0, r.createElement)("div", { className: "ic-page-stack" }, (0, r.createElement)(g, {
 			eyebrow: "INTRACOM / COMPOSE",
 			title: "New Thread",
-			description: Fe.new
-		}), (0, r.createElement)(Ke, {
+			description: Pe.new
+		}), (0, r.createElement)(Ge, {
 			formKey: "create",
 			title: "Thread details",
 			description: "Drafts and published records in this screen use synthetic demo data only.",
@@ -1700,88 +1700,88 @@ function Ze({ accountId: e = "" }) {
 			onSubmit: (e) => wt("create", e),
 			onChange: xt,
 			error: rt.create
-		}, (0, r.createElement)(Ge, null, (0, r.createElement)(R, {
+		}, (0, r.createElement)(We, null, (0, r.createElement)(z, {
 			id: "ic-create-type",
 			name: "type",
 			label: "Type",
 			options: ee,
-			value: M.type || "Topic"
-		}), (0, r.createElement)(R, {
+			value: P.type || "Topic"
+		}), (0, r.createElement)(z, {
 			id: "ic-create-department",
 			name: "department",
 			label: "Owning workspace",
 			options: C,
-			value: M.department || lt.department
-		}), (0, r.createElement)(R, {
+			value: P.department || lt.department
+		}), (0, r.createElement)(z, {
 			id: "ic-create-priority",
 			name: "priority",
 			label: "Priority",
 			options: te,
-			value: M.priority || "Normal"
-		}), (0, r.createElement)(R, {
+			value: P.priority || "Normal"
+		}), (0, r.createElement)(z, {
 			id: "ic-create-owner",
 			name: "owner",
 			label: "Owner (optional)",
 			options: w,
-			value: M.owner,
+			value: P.owner,
 			emptyLabel: "Unassigned"
-		}), (0, r.createElement)(L, {
+		}), (0, r.createElement)(Ue, {
 			id: "ic-create-date",
 			name: "targetDate",
 			label: "Target date",
 			type: "date",
-			value: M.targetDate
-		})), (0, r.createElement)(L, {
+			value: P.targetDate
+		})), (0, r.createElement)(Ue, {
 			id: "ic-create-title",
 			name: "title",
 			label: "Title",
-			value: M.title,
+			value: P.title,
 			required: !0
-		}), (0, r.createElement)(We, {
+		}), (0, r.createElement)(R, {
 			id: "ic-create-body",
 			name: "body",
 			label: "Description",
-			value: M.body,
+			value: P.body,
 			required: !0,
 			hint: "For issues, describe what happened, the affected team or site, the impact and the requested action."
-		}), (0, r.createElement)(Ge, null, (0, r.createElement)(L, {
+		}), (0, r.createElement)(We, null, (0, r.createElement)(Ue, {
 			id: "ic-create-tags",
 			name: "tags",
 			label: "Tags",
-			value: M.tags,
+			value: P.tags,
 			placeholder: "Comma-separated tags"
-		}), (0, r.createElement)(L, {
+		}), (0, r.createElement)(Ue, {
 			id: "ic-create-next-action",
 			name: "nextAction",
 			label: "Next action",
-			value: M.nextAction
-		}), (0, r.createElement)(R, {
+			value: P.nextAction
+		}), (0, r.createElement)(z, {
 			id: "ic-create-mentions",
 			name: "mentions",
 			label: "Mention demo participant",
 			options: w,
-			value: M.mentions,
+			value: P.mentions,
 			emptyLabel: "No mention"
-		}), (0, r.createElement)(R, {
+		}), (0, r.createElement)(z, {
 			id: "ic-create-related",
 			name: "related",
 			label: "Related thread",
 			options: t,
-			value: M.related,
+			value: P.related,
 			emptyLabel: "No related thread"
-		}), (0, r.createElement)(L, {
+		}), (0, r.createElement)(Ue, {
 			id: "ic-create-attachment",
 			name: "attachment",
 			label: "Attachment name",
-			value: M.attachment,
+			value: P.attachment,
 			hint: "Prototype only; this field does not upload a file."
 		})), (0, r.createElement)("div", { className: "ic-form__actions" }, (0, r.createElement)(u, { onClick: () => bt("draft") }, "Save draft")), (0, r.createElement)("p", {
 			className: "ic-audience-note",
 			role: "status"
-		}, i), (0, r.createElement)("p", { className: "ic-muted-copy" }, "Formatting supported in the prototype: **bold**, *italic* and [label](https://example.com)."), P ? (0, r.createElement)("p", {
+		}, i), (0, r.createElement)("p", { className: "ic-muted-copy" }, "Formatting supported in the prototype: **bold**, *italic* and [label](https://example.com)."), I ? (0, r.createElement)("p", {
 			className: "ic-success-note",
 			role: "status"
-		}, P) : null));
+		}, I) : null));
 	}
 	function Ot() {
 		if (!ut) return (0, r.createElement)(v, {
@@ -1827,40 +1827,40 @@ function Ze({ accountId: e = "" }) {
 		}), "Back to discussion feed")), (0, r.createElement)(g, {
 			eyebrow: e.reference + " / " + e.department,
 			title: e.title,
-			description: Fe.detail,
+			description: Pe.detail,
 			actions: f
 		}), (0, r.createElement)("div", { className: "ic-detail-meta" }, (0, r.createElement)(m, { status: e.status }), (0, r.createElement)(d, { tone: e.priority === "High" ? "warning" : "neutral" }, e.priority + " priority"), (0, r.createElement)(d, { tone: "neutral" }, e.type), (0, r.createElement)("span", { className: "ic-detail-meta__item" }, (0, r.createElement)(l, {
 			name: "users",
 			size: 14
-		}), "Author: " + Le(e.author) + " · Owner: " + Le(e.owner)), (0, r.createElement)("span", { className: "ic-detail-meta__item" }, (0, r.createElement)(l, {
+		}), "Author: " + Fe(e.author) + " · Owner: " + Fe(e.owner)), (0, r.createElement)("span", { className: "ic-detail-meta__item" }, (0, r.createElement)(l, {
 			name: "calendar-days",
 			size: 14
 		}), "Due: " + (e.targetDate || "—"))), (0, r.createElement)("p", { className: "ic-thread-detail-summary" }, e.reference + " · " + e.department + " · " + e.type + " · " + e.priority + " · " + e.status), (0, r.createElement)("div", {
 			key: e.id + ":" + e.lastActivity,
 			className: "ic-detail-layout"
-		}, (0, r.createElement)("div", { className: "ic-detail-main" }, (0, r.createElement)(h, { title: Be("file-plus", "Thread overview") }, (0, r.createElement)("div", { className: "ic-thread-overview-grid" }, (0, r.createElement)("div", { className: "ic-thread-overview-item" }, (0, r.createElement)("span", null, "Created"), (0, r.createElement)("strong", null, ze(e.createdAt))), (0, r.createElement)("div", { className: "ic-thread-overview-item" }, (0, r.createElement)("span", null, "Last activity"), (0, r.createElement)("strong", null, ze(e.lastActivity))), (0, r.createElement)("div", { className: "ic-thread-overview-item" }, (0, r.createElement)("span", null, "Assigned owner"), (0, r.createElement)("strong", null, Le(e.owner))), (0, r.createElement)("div", { className: "ic-thread-overview-item" }, (0, r.createElement)("span", null, "Target date"), (0, r.createElement)("strong", null, e.targetDate || "Not set"))), e.revisions.length ? (0, r.createElement)("div", { className: "ic-thread-current-description" }, (0, r.createElement)("strong", null, "Current description"), (0, r.createElement)(Ue, { value: e.body })) : null, e.nextAction ? (0, r.createElement)("p", { className: "ic-next-action ic-inline-icon" }, (0, r.createElement)(l, {
+		}, (0, r.createElement)("div", { className: "ic-detail-main" }, (0, r.createElement)(h, { title: Re("file-plus", "Thread overview") }, (0, r.createElement)("div", { className: "ic-thread-overview-grid" }, (0, r.createElement)("div", { className: "ic-thread-overview-item" }, (0, r.createElement)("span", null, "Created"), (0, r.createElement)("strong", null, Le(e.createdAt))), (0, r.createElement)("div", { className: "ic-thread-overview-item" }, (0, r.createElement)("span", null, "Last activity"), (0, r.createElement)("strong", null, Le(e.lastActivity))), (0, r.createElement)("div", { className: "ic-thread-overview-item" }, (0, r.createElement)("span", null, "Assigned owner"), (0, r.createElement)("strong", null, Fe(e.owner))), (0, r.createElement)("div", { className: "ic-thread-overview-item" }, (0, r.createElement)("span", null, "Target date"), (0, r.createElement)("strong", null, e.targetDate || "Not set"))), e.revisions.length ? (0, r.createElement)("div", { className: "ic-thread-current-description" }, (0, r.createElement)("strong", null, "Current description"), (0, r.createElement)(He, { value: e.body })) : null, e.nextAction ? (0, r.createElement)("p", { className: "ic-next-action ic-inline-icon" }, (0, r.createElement)(l, {
 			name: "flag",
 			size: 15
-		}), "Next action: " + e.nextAction) : null, e.status === "Waiting for Input" ? (0, r.createElement)("p", { className: "ic-audience-note" }, "Waiting on " + e.waitingOn + " for " + e.waitingFor + " · Since " + Re(e.waitingSince)) : null, e.attachment ? (0, r.createElement)("p", { className: "ic-muted-copy ic-inline-icon" }, (0, r.createElement)(l, {
+		}), "Next action: " + e.nextAction) : null, e.status === "Waiting for Input" ? (0, r.createElement)("p", { className: "ic-audience-note" }, "Waiting on " + e.waitingOn + " for " + e.waitingFor + " · Since " + Ie(e.waitingSince)) : null, e.attachment ? (0, r.createElement)("p", { className: "ic-muted-copy ic-inline-icon" }, (0, r.createElement)(l, {
 			name: "paperclip",
 			size: 14
 		}), "Demo attachment reference: " + e.attachment) : null, e.mentions.length ? (0, r.createElement)("p", { className: "ic-muted-copy ic-inline-icon" }, (0, r.createElement)(l, {
 			name: "at-sign",
 			size: 14
-		}), "Mentions: " + e.mentions.map(Le).join(", ")) : null, e.related ? (0, r.createElement)(u, {
+		}), "Mentions: " + e.mentions.map(Fe).join(", ")) : null, e.related ? (0, r.createElement)(u, {
 			variant: "ghost",
 			onClick: () => V(e.related)
 		}, (0, r.createElement)(l, {
 			name: "arrow-up-right",
 			size: 15
-		}), "Open related discussion") : null, (0, r.createElement)(qe, { tags: e.tags })), t && i ? (0, r.createElement)(h, {
+		}), "Open related discussion") : null, (0, r.createElement)(Ke, { tags: e.tags })), t && i ? (0, r.createElement)(h, {
 			title: "Resolution",
 			description: i.outcome
-		}, (0, r.createElement)(Ue, { value: i.summary }), (0, r.createElement)("p", { className: "ic-muted-copy" }, "Closed by " + Le(i.closer) + " · " + Re(i.at) + " · Credited: " + Le(i.credited)), i.duplicate ? (0, r.createElement)(u, {
+		}, (0, r.createElement)(He, { value: i.summary }), (0, r.createElement)("p", { className: "ic-muted-copy" }, "Closed by " + Fe(i.closer) + " · " + Ie(i.at) + " · Credited: " + Fe(i.credited)), i.duplicate ? (0, r.createElement)(u, {
 			variant: "ghost",
 			onClick: () => V(i.duplicate)
 		}, "Open canonical discussion") : null) : null, (0, r.createElement)(h, {
-			title: Be("activity", "Activity timeline"),
+			title: Re("activity", "Activity timeline"),
 			description: e.replies.filter((e) => !e.hidden).length + " visible replies · " + e.history.length + " recorded events"
 		}, e.history.length ? (0, r.createElement)("ol", {
 			className: "ic-activity-timeline",
@@ -1874,29 +1874,29 @@ function Ze({ accountId: e = "" }) {
 				tabIndex: -1,
 				"data-ic-target": t.id
 			}, (0, r.createElement)("span", { className: "ic-timeline-item__marker" }, (0, r.createElement)(l, {
-				name: Ve(t.kind),
+				name: ze(t.kind),
 				size: 16
-			})), (0, r.createElement)("article", { className: "ic-timeline-item__panel" }, (0, r.createElement)("header", { className: "ic-timeline-item__header" }, (0, r.createElement)("div", { className: "ic-timeline-item__heading" }, (0, r.createElement)("strong", null, t.kind === "Published" ? "Thread published" : t.kind), (0, r.createElement)("span", null, Le(t.actor))), (0, r.createElement)("time", { dateTime: t.at }, ze(t.at))), t.kind === "Published" ? (0, r.createElement)("div", { className: "ic-timeline-item__body" }, (0, r.createElement)(Ue, { value: e.revisions[0]?.body || e.body }), e.attachment ? (0, r.createElement)("p", { className: "ic-muted-copy ic-inline-icon" }, (0, r.createElement)(l, {
+			})), (0, r.createElement)("article", { className: "ic-timeline-item__panel" }, (0, r.createElement)("header", { className: "ic-timeline-item__header" }, (0, r.createElement)("div", { className: "ic-timeline-item__heading" }, (0, r.createElement)("strong", null, t.kind === "Published" ? "Thread published" : t.kind), (0, r.createElement)("span", null, Fe(t.actor))), (0, r.createElement)("time", { dateTime: t.at }, Le(t.at))), t.kind === "Published" ? (0, r.createElement)("div", { className: "ic-timeline-item__body" }, (0, r.createElement)(He, { value: e.revisions[0]?.body || e.body }), e.attachment ? (0, r.createElement)("p", { className: "ic-muted-copy ic-inline-icon" }, (0, r.createElement)(l, {
 				name: "paperclip",
 				size: 14
 			}), "Demo attachment reference: " + e.attachment) : null, e.mentions.length ? (0, r.createElement)("p", { className: "ic-muted-copy ic-inline-icon" }, (0, r.createElement)(l, {
 				name: "at-sign",
 				size: 14
-			}), "Mentions: " + e.mentions.map(Le).join(", ")) : null, (0, r.createElement)(qe, { tags: e.tags })) : t.kind === "Edited" ? (0, r.createElement)("div", { className: "ic-timeline-item__body" }, (0, r.createElement)("p", null, t.detail || "Description revised."), (0, r.createElement)("strong", { className: "ic-timeline-item__revision-label" }, "Updated description"), (0, r.createElement)(Ue, { value: He(e, t) })) : t.kind === "Reply" ? n ? (0, r.createElement)("div", {
+			}), "Mentions: " + e.mentions.map(Fe).join(", ")) : null, (0, r.createElement)(Ke, { tags: e.tags })) : t.kind === "Edited" ? (0, r.createElement)("div", { className: "ic-timeline-item__body" }, (0, r.createElement)("p", null, t.detail || "Description revised."), (0, r.createElement)("strong", { className: "ic-timeline-item__revision-label" }, "Updated description"), (0, r.createElement)(He, { value: Be(e, t) })) : t.kind === "Reply" ? n ? (0, r.createElement)("div", {
 				className: "ic-timeline-item__body",
 				tabIndex: -1,
 				"data-ic-target": n.id
-			}, n.hidden ? (0, r.createElement)(d, { tone: "warning" }, "Reply hidden by demo moderator") : (0, r.createElement)("div", { className: "ic-reply__body" }, n.quote ? (0, r.createElement)("blockquote", null, (0, r.createElement)(Ue, { value: e.replies.find((e) => e.id === n.quote && !e.hidden)?.body || "Quoted reply unavailable." })) : null, (0, r.createElement)(Ue, { value: n.body }), n.attachment ? (0, r.createElement)("p", { className: "ic-muted-copy ic-inline-icon" }, (0, r.createElement)(l, {
+			}, n.hidden ? (0, r.createElement)(d, { tone: "warning" }, "Reply hidden by demo moderator") : (0, r.createElement)("div", { className: "ic-reply__body" }, n.quote ? (0, r.createElement)("blockquote", null, (0, r.createElement)(He, { value: e.replies.find((e) => e.id === n.quote && !e.hidden)?.body || "Quoted reply unavailable." })) : null, (0, r.createElement)(He, { value: n.body }), n.attachment ? (0, r.createElement)("p", { className: "ic-muted-copy ic-inline-icon" }, (0, r.createElement)(l, {
 				name: "paperclip",
 				size: 14
 			}), "Demo attachment reference: " + n.attachment) : null, n.mentions.length ? (0, r.createElement)("p", { className: "ic-muted-copy ic-inline-icon" }, (0, r.createElement)(l, {
 				name: "at-sign",
 				size: 14
-			}), "Mentions: " + n.mentions.map(Le).join(", ")) : null), n.hidden ? null : (0, r.createElement)("div", { className: "ic-timeline-item__actions" }, (0, r.createElement)(u, {
+			}), "Mentions: " + n.mentions.map(Fe).join(", ")) : null), n.hidden ? null : (0, r.createElement)("div", { className: "ic-timeline-item__actions" }, (0, r.createElement)(u, {
 				size: "small",
 				variant: "ghost",
 				onClick: () => {
-					St(e.id, x, "quote", n.id), be("ic-reply-composer");
+					St(e.id, x, "quote", n.id), ve("ic-reply-composer");
 				}
 			}, (0, r.createElement)(l, {
 				name: "reply",
@@ -1909,14 +1909,14 @@ function Ze({ accountId: e = "" }) {
 			className: "ic-reply-composer",
 			tabIndex: -1,
 			"data-ic-target": "ic-reply-composer"
-		}, (0, r.createElement)(Ke, {
+		}, (0, r.createElement)(Ge, {
 			formKey: "reply",
-			title: Be("message-square", "Write a reply"),
+			title: Re("message-square", "Write a reply"),
 			submitLabel: "Post reply",
 			submitIcon: "send",
 			onSubmit: (e) => wt("reply", e),
 			error: rt.reply
-		}, (0, r.createElement)(We, {
+		}, (0, r.createElement)(R, {
 			id: "ic-reply-body",
 			name: "body",
 			label: "Reply",
@@ -1928,7 +1928,7 @@ function Ze({ accountId: e = "" }) {
 		}), (0, r.createElement)("div", { className: "ic-reply-composer__toolbar" }, (0, r.createElement)("span", { className: "ic-reply-composer__hint" }, "Formatting: **bold**, *italic* and [link](https://example.com)."), (0, r.createElement)("span", {
 			className: "ic-reply-composer__count",
 			"aria-live": "polite"
-		}, (o.body || "").length + " characters")), (0, r.createElement)(Ge, null, (0, r.createElement)(R, {
+		}, (o.body || "").length + " characters")), (0, r.createElement)(We, null, (0, r.createElement)(z, {
 			id: "ic-reply-quote",
 			name: "quote",
 			label: "Quote reply",
@@ -1939,7 +1939,7 @@ function Ze({ accountId: e = "" }) {
 			value: o.quote || "",
 			onChange: (t) => St(e.id, x, "quote", t.target.value),
 			emptyLabel: "No quote"
-		}), (0, r.createElement)(R, {
+		}), (0, r.createElement)(z, {
 			id: "ic-reply-mention",
 			name: "mentions",
 			label: "Mention demo participant",
@@ -1947,7 +1947,7 @@ function Ze({ accountId: e = "" }) {
 			value: o.mentions || "",
 			onChange: (t) => St(e.id, x, "mentions", t.target.value),
 			emptyLabel: "No mention"
-		}), (0, r.createElement)(L, {
+		}), (0, r.createElement)(Ue, {
 			id: "ic-reply-attachment",
 			name: "attachment",
 			label: "Attachment reference",
@@ -1957,184 +1957,184 @@ function Ze({ accountId: e = "" }) {
 		})))), st ? (0, r.createElement)("p", {
 			className: "ic-success-note",
 			role: "status"
-		}, st) : null, (0, r.createElement)("details", { className: "ic-disclosure" }, (0, r.createElement)("summary", null, "Description revisions and resolution history"), (0, r.createElement)(h, { title: "Description revisions" }, e.revisions.length ? e.revisions.map((e, t) => (0, r.createElement)("p", { key: t }, Re(e.at) + " · " + e.body)) : (0, r.createElement)("p", { className: "ic-muted-copy" }, "No description revisions.")), (0, r.createElement)(h, { title: "Resolution history" }, e.resolutions.length ? e.resolutions.map((e) => (0, r.createElement)("p", {
+		}, st) : null, (0, r.createElement)("details", { className: "ic-disclosure" }, (0, r.createElement)("summary", null, "Description revisions and resolution history"), (0, r.createElement)(h, { title: "Description revisions" }, e.revisions.length ? e.revisions.map((e, t) => (0, r.createElement)("p", { key: t }, Ie(e.at) + " · " + e.body)) : (0, r.createElement)("p", { className: "ic-muted-copy" }, "No description revisions.")), (0, r.createElement)(h, { title: "Resolution history" }, e.resolutions.length ? e.resolutions.map((e) => (0, r.createElement)("p", {
 			key: e.id,
 			tabIndex: -1,
 			"data-ic-target": e.id
 		}, e.outcome + " · " + e.summary)) : (0, r.createElement)("p", { className: "ic-muted-copy" }, "No resolution recorded.")))), (0, r.createElement)("aside", {
 			className: "ic-detail-aside",
 			"aria-label": "Discussion workflow"
-		}, t ? (0, r.createElement)("div", { className: "ic-workflow-forms" }, (0, r.createElement)(Ke, {
+		}, t ? (0, r.createElement)("div", { className: "ic-workflow-forms" }, (0, r.createElement)(Ge, {
 			formKey: "request-reopen",
-			title: Be("rotate-ccw", "Request reopening"),
+			title: Re("rotate-ccw", "Request reopening"),
 			submitLabel: "Request reopening",
 			onSubmit: (e) => wt("request-reopen", e),
 			error: rt["request-reopen"]
-		}, (0, r.createElement)(We, {
+		}, (0, r.createElement)(R, {
 			id: "ic-request-reopen-reason",
 			name: "reason",
 			label: "Reason",
 			required: !0
-		})), (0, r.createElement)(Ke, {
+		})), (0, r.createElement)(Ge, {
 			formKey: "reopen",
-			title: Be("rotate-ccw", "Reopen discussion"),
+			title: Re("rotate-ccw", "Reopen discussion"),
 			submitLabel: "Reopen thread",
 			onSubmit: (e) => wt("reopen", e),
 			error: rt.reopen
-		}, (0, r.createElement)(We, {
+		}, (0, r.createElement)(R, {
 			id: "ic-reopen-reason",
 			name: "reason",
 			label: "Reopening reason",
 			required: !0
-		}), (0, r.createElement)(Ge, null, (0, r.createElement)(R, {
+		}), (0, r.createElement)(We, null, (0, r.createElement)(z, {
 			id: "ic-reopen-owner",
 			name: "owner",
 			label: "Owner",
 			options: w,
 			value: e.owner,
 			emptyLabel: "Keep current owner"
-		}), (0, r.createElement)(L, {
+		}), (0, r.createElement)(Ue, {
 			id: "ic-reopen-date",
 			name: "targetDate",
 			label: "Target date",
 			type: "date",
 			value: e.targetDate
-		})), (0, r.createElement)("p", { className: "ic-muted-copy" }, "Reopening restores the active discussion and preserves previous resolution history."))) : (0, r.createElement)("div", { className: "ic-workflow-forms" }, (0, r.createElement)(Ke, {
+		})), (0, r.createElement)("p", { className: "ic-muted-copy" }, "Reopening restores the active discussion and preserves previous resolution history."))) : (0, r.createElement)("div", { className: "ic-workflow-forms" }, (0, r.createElement)(Ge, {
 			formKey: "update",
 			title: "Update progress",
 			submitLabel: "Save progress",
 			onSubmit: (e) => wt("update", e),
 			error: rt.update
-		}, (0, r.createElement)(Ge, null, (0, r.createElement)(R, {
+		}, (0, r.createElement)(We, null, (0, r.createElement)(z, {
 			id: "ic-update-status",
 			name: "status",
 			label: "Status",
 			options: ne.slice(0, 3),
 			value: e.status
-		}), (0, r.createElement)(R, {
+		}), (0, r.createElement)(z, {
 			id: "ic-update-priority",
 			name: "priority",
 			label: "Priority",
 			options: te,
 			value: e.priority
-		}), (0, r.createElement)(R, {
+		}), (0, r.createElement)(z, {
 			id: "ic-update-owner",
 			name: "owner",
 			label: "Owner",
 			options: w,
 			value: e.owner,
 			emptyLabel: "Unassigned"
-		}), (0, r.createElement)(L, {
+		}), (0, r.createElement)(Ue, {
 			id: "ic-update-date",
 			name: "targetDate",
 			label: "Target date",
 			type: "date",
 			value: e.targetDate
-		}), (0, r.createElement)(L, {
+		}), (0, r.createElement)(Ue, {
 			id: "ic-update-next",
 			name: "nextAction",
 			label: "Next action",
 			value: e.nextAction
-		}), (0, r.createElement)(L, {
+		}), (0, r.createElement)(Ue, {
 			id: "ic-update-waiting-on",
 			name: "waitingOn",
 			label: "Waiting on",
 			value: e.waitingOn
-		}), (0, r.createElement)(L, {
+		}), (0, r.createElement)(Ue, {
 			id: "ic-update-waiting-for",
 			name: "waitingFor",
 			label: "Input needed",
 			value: e.waitingFor
-		}))), (0, r.createElement)(Ke, {
+		}))), (0, r.createElement)(Ge, {
 			formKey: "transfer",
 			title: "Transfer discussion",
 			submitLabel: "Transfer thread",
 			onSubmit: (e) => wt("transfer", e),
 			error: rt.transfer
-		}, (0, r.createElement)(Ge, null, (0, r.createElement)(R, {
+		}, (0, r.createElement)(We, null, (0, r.createElement)(z, {
 			id: "ic-transfer-department",
 			name: "department",
 			label: "Destination workspace",
 			options: C.filter((t) => t === ie == (e.department === ie)),
-			value: ce || e.department,
-			onChange: (e) => le(e.target.value)
-		}), (0, r.createElement)(R, {
+			value: le || e.department,
+			onChange: (e) => O(e.target.value)
+		}), (0, r.createElement)(z, {
 			id: "ic-transfer-owner",
 			name: "owner",
 			label: "Destination owner",
-			options: w.filter((t) => t.department === (ce || e.department)),
+			options: w.filter((t) => t.department === (le || e.department)),
 			value: "",
 			emptyLabel: "Destination triage queue"
-		}))), (0, r.createElement)(Ke, {
+		}))), (0, r.createElement)(Ge, {
 			formKey: "request-close",
 			title: "Request closure",
 			submitLabel: "Request closure",
 			onSubmit: (e) => wt("request-close", e),
 			error: rt["request-close"]
-		}, (0, r.createElement)(R, {
+		}, (0, r.createElement)(z, {
 			id: "ic-request-close-outcome",
 			name: "outcome",
 			label: "Proposed outcome",
 			options: S,
 			emptyLabel: "Choose outcome"
-		}), (0, r.createElement)(We, {
+		}), (0, r.createElement)(R, {
 			id: "ic-request-close-summary",
 			name: "summary",
 			label: "Proposed resolution",
 			required: !0
-		})), (0, r.createElement)(Ke, {
+		})), (0, r.createElement)(Ge, {
 			formKey: "close",
 			title: "Close discussion",
 			submitLabel: "Close thread",
 			onSubmit: (e) => wt("close", e),
 			error: rt.close
-		}, (0, r.createElement)(R, {
+		}, (0, r.createElement)(z, {
 			id: "ic-close-outcome",
 			name: "outcome",
 			label: "Closing outcome",
 			options: S,
 			emptyLabel: "Choose outcome"
-		}), (0, r.createElement)(We, {
+		}), (0, r.createElement)(R, {
 			id: "ic-close-summary",
 			name: "summary",
 			label: "Resolution summary",
 			required: !0
-		}), (0, r.createElement)(R, {
+		}), (0, r.createElement)(z, {
 			id: "ic-close-duplicate",
 			name: "duplicate",
 			label: "Canonical duplicate",
 			options: c,
 			emptyLabel: "Not applicable"
-		}), (0, r.createElement)(R, {
+		}), (0, r.createElement)(z, {
 			id: "ic-close-credited",
 			name: "credited",
 			label: "Credited employee",
 			options: w,
 			value: e.owner,
 			emptyLabel: "Choose employee"
-		}), (0, r.createElement)(L, {
+		}), (0, r.createElement)(Ue, {
 			id: "ic-close-override",
 			name: "overrideReason",
 			label: "Attribution override reason"
-		})), (0, r.createElement)(Ke, {
+		})), (0, r.createElement)(Ge, {
 			formKey: "edit",
 			title: "Edit description",
 			submitLabel: "Save revision",
 			onSubmit: (e) => wt("edit", e),
 			error: rt.edit
-		}, (0, r.createElement)(We, {
+		}, (0, r.createElement)(R, {
 			id: "ic-edit-body",
 			name: "body",
 			label: "Edit description",
 			value: e.body,
 			required: !0
-		})), e.replies.some((e) => !e.hidden) ? (0, r.createElement)(Ke, {
+		})), e.replies.some((e) => !e.hidden) ? (0, r.createElement)(Ge, {
 			formKey: "hide-reply",
 			title: "Moderate a reply",
 			submitLabel: "Hide reply",
 			onSubmit: (e) => wt("hide-reply", e),
 			error: rt["hide-reply"]
-		}, (0, r.createElement)(R, {
+		}, (0, r.createElement)(z, {
 			id: "ic-hide-reply-id",
 			name: "reply",
 			label: "Reply to moderate",
@@ -2143,7 +2143,7 @@ function Ze({ accountId: e = "" }) {
 				name: e.body.slice(0, 72)
 			})),
 			emptyLabel: "Choose reply"
-		}), (0, r.createElement)(We, {
+		}), (0, r.createElement)(R, {
 			id: "ic-hide-reply-reason",
 			name: "reason",
 			label: "Moderation reason",
@@ -2151,51 +2151,51 @@ function Ze({ accountId: e = "" }) {
 		})) : null))));
 	}
 	function kt() {
-		let e = Ae ? he(n) : t.snapshot, i = ge(e, Te), a = i[De] || [], o = ne.map((e) => ({
+		let e = Oe ? k(n) : t.snapshot, i = he(e, Ce), a = i[Te] || [], o = ne.map((e) => ({
 			status: e,
 			count: i[e].length
 		})), s = Object.values(i).flat(), c = s.filter((e) => e.status !== "Closed" && e.priority === "High").length, l = s.filter((t) => t.status !== "Closed" && t.targetDate && t.targetDate <= ae(e.asOf)).length, f = s.filter((e) => e.status !== "Closed" && !e.owner).length;
-		return (0, r.createElement)("div", { className: ["ic-page-stack", Me ? "ic-meeting-mode" : ""].filter(Boolean).join(" ") }, (0, r.createElement)(g, {
+		return (0, r.createElement)("div", { className: ["ic-page-stack", Ae ? "ic-meeting-mode" : ""].filter(Boolean).join(" ") }, (0, r.createElement)(g, {
 			eyebrow: "INTRACOM / DAILY BRIEFING",
 			title: "Daily Toolbox",
-			description: "Status as of " + new Date(e.asOf).toLocaleString("en-PH", { timeZone: "Asia/Manila" }) + " PHT · " + (Te.department || "All Group Workspaces"),
+			description: "Status as of " + new Date(e.asOf).toLocaleString("en-PH", { timeZone: "Asia/Manila" }) + " PHT · " + (Ce.department || "All Group Workspaces"),
 			actions: (0, r.createElement)(u, {
 				variant: "secondary",
 				onClick: () => bt("meeting")
-			}, Me ? "Exit meeting view" : "Meeting view")
-		}), (0, r.createElement)("div", { className: "ic-toolbar-row" }, (0, r.createElement)(d, { tone: Ae ? "success" : "info" }, Ae ? "Live view" : "Entry snapshot"), (0, r.createElement)(u, {
+			}, Ae ? "Exit meeting view" : "Meeting view")
+		}), (0, r.createElement)("div", { className: "ic-toolbar-row" }, (0, r.createElement)(d, { tone: Oe ? "success" : "info" }, Oe ? "Live view" : "Entry snapshot"), (0, r.createElement)(u, {
 			variant: "ghost",
 			onClick: () => bt("live")
-		}, Ae ? "Show snapshot" : "Show live")), (0, r.createElement)(Ke, {
+		}, Oe ? "Show snapshot" : "Show live")), (0, r.createElement)(Ge, {
 			formKey: "toolbox",
 			title: "Briefing scope",
 			submitLabel: "Apply scope",
 			onSubmit: (e) => wt("toolbox", e),
 			error: rt.toolbox
-		}, (0, r.createElement)(Ge, null, (0, r.createElement)(R, {
+		}, (0, r.createElement)(We, null, (0, r.createElement)(z, {
 			id: "ic-toolbox-department",
 			name: "department",
 			label: "Workspace",
 			options: C.filter((e) => e !== ie),
-			value: Te.department,
+			value: Ce.department,
 			emptyLabel: "All Group Workspaces"
-		}), (0, r.createElement)(R, {
+		}), (0, r.createElement)(z, {
 			id: "ic-toolbox-owner",
 			name: "owner",
 			label: "Owner",
 			options: w.filter((e) => e.department !== ie),
-			value: Te.owner,
+			value: Ce.owner,
 			emptyLabel: "All owners"
-		}))), (0, r.createElement)("div", { className: "ic-metric-row ic-metric-row--four" }, o.map((e) => (0, r.createElement)(Ye, {
+		}))), (0, r.createElement)("div", { className: "ic-metric-row ic-metric-row--four" }, o.map((e) => (0, r.createElement)(Je, {
 			key: e.status,
 			label: e.status,
 			value: e.count,
 			tone: e.status === "Closed" ? "success" : e.status === "Waiting for Input" ? "warning" : "neutral",
 			onClick: () => bt("queue", e.status)
-		}))), (0, r.createElement)("div", { className: "ic-briefing-highlights" }, (0, r.createElement)(d, { tone: "warning" }, "High priority · " + c), (0, r.createElement)(d, { tone: l ? "warning" : "neutral" }, "Due / overdue · " + l), (0, r.createElement)(d, { tone: f ? "info" : "neutral" }, "Unassigned · " + f), (0, r.createElement)(d, { tone: "warning" }, "Waiting · " + i["Waiting for Input"].length)), (0, r.createElement)("div", { className: "ic-list-heading" }, (0, r.createElement)("h2", null, De), (0, r.createElement)("span", { className: "ic-muted-copy" }, a.length + " item(s)")), Tt(a, "", e.asOf));
+		}))), (0, r.createElement)("div", { className: "ic-briefing-highlights" }, (0, r.createElement)(d, { tone: "warning" }, "High priority · " + c), (0, r.createElement)(d, { tone: l ? "warning" : "neutral" }, "Due / overdue · " + l), (0, r.createElement)(d, { tone: f ? "info" : "neutral" }, "Unassigned · " + f), (0, r.createElement)(d, { tone: "warning" }, "Waiting · " + i["Waiting for Input"].length)), (0, r.createElement)("div", { className: "ic-list-heading" }, (0, r.createElement)("h2", null, Te), (0, r.createElement)("span", { className: "ic-muted-copy" }, a.length + " item(s)")), Tt(a, "", e.asOf));
 	}
 	function At() {
-		let e = F(me(n, { department: Ce })), t = [
+		let e = Me(me(n, { department: xe })), t = [
 			["Pinned threads", e.pinned],
 			["Active threads", e.active],
 			["Closed threads", e.closed]
@@ -2203,19 +2203,19 @@ function Ze({ accountId: e = "" }) {
 		return (0, r.createElement)("div", { className: "ic-page-stack" }, (0, r.createElement)(g, {
 			eyebrow: "INTRACOM / WORKSPACES",
 			title: "Department Workspaces",
-			description: Fe.departments
+			description: Pe.departments
 		}), (0, r.createElement)("div", { className: "ic-department-grid" }, C.map((e) => {
 			let t = n.filter((t) => t.department === e).length;
 			return (0, r.createElement)(u, {
 				key: e,
-				variant: Ce === e ? "primary" : "secondary",
+				variant: xe === e ? "primary" : "secondary",
 				className: "ic-department-tile",
 				"aria-label": e + " · " + t,
-				onClick: () => we(Ce === e ? "" : e)
+				onClick: () => Se(xe === e ? "" : e)
 			}, (0, r.createElement)("span", null, e), (0, r.createElement)(d, { tone: "neutral" }, String(t)));
-		})), Ce ? (0, r.createElement)("div", { className: "ic-page-stack" }, (0, r.createElement)("div", { className: "ic-list-heading" }, (0, r.createElement)("h2", null, Ce), (0, r.createElement)(u, {
+		})), xe ? (0, r.createElement)("div", { className: "ic-page-stack" }, (0, r.createElement)("div", { className: "ic-list-heading" }, (0, r.createElement)("h2", null, xe), (0, r.createElement)(u, {
 			variant: "primary",
-			onClick: () => bt("department-new", Ce)
+			onClick: () => bt("department-new", xe)
 		}, "New thread")), t.map(([e, t]) => (0, r.createElement)(h, {
 			key: e,
 			title: e + " · " + t.length,
@@ -2244,7 +2244,7 @@ function Ze({ accountId: e = "" }) {
 		}, e.text), (0, r.createElement)("p", { className: "ic-muted-copy" }, e.read ? "Read" : "Unread"))))) : (0, r.createElement)(v, {
 			title: "You're all caught up",
 			description: "New mentions, assignments and discussion activity will appear here in the demo."
-		}), (0, r.createElement)(Ke, {
+		}), (0, r.createElement)(Ge, {
 			formKey: "preferences",
 			title: "Notification preferences",
 			description: "These preferences affect synthetic demo events only.",
@@ -2262,7 +2262,7 @@ function Ze({ accountId: e = "" }) {
 		}), (0, r.createElement)("span", null, "Daily digest preference (demo only)"))));
 	}
 	function Mt() {
-		let e = nt ? mt.length : 10, t = Ne(n, z), i = ht[2], a = ht.filter((e, t) => t < 3 || i && e.points === i.points && e.closures === i.closures && e.total === i.total), o = (e, t) => (0, r.createElement)(Xe, {
+		let e = tt ? mt.length : 10, t = je(n, B), i = ht[2], a = ht.filter((e, t) => t < 3 || i && e.points === i.points && e.closures === i.closures && e.total === i.total), o = (e, t) => (0, r.createElement)(Ye, {
 			columns: [{
 				key: "name",
 				label: "Employee"
@@ -2284,23 +2284,23 @@ function Ze({ accountId: e = "" }) {
 				id: "Monthly Top 3",
 				label: "Monthly Top 3"
 			}],
-			activeId: Qe,
+			activeId: Ze,
 			onSelect: (e) => bt("report-tab", e),
 			label: "Management report views"
-		}), Qe === "Monthly Top 3" ? (0, r.createElement)("div", { className: "ic-page-stack" }, (0, r.createElement)(Ke, {
+		}), Ze === "Monthly Top 3" ? (0, r.createElement)("div", { className: "ic-page-stack" }, (0, r.createElement)(Ge, {
 			formKey: "month",
 			title: "Recognition month",
 			submitLabel: "Apply month",
 			onSubmit: (e) => wt("month", e),
 			error: rt.month
-		}, (0, r.createElement)(L, {
+		}, (0, r.createElement)(Ue, {
 			id: "ic-report-month",
 			name: "month",
 			label: "Month",
 			type: "month",
-			value: et,
+			value: $e,
 			required: !0
-		})), (0, r.createElement)("p", { className: "ic-muted-copy" }, et + (et === ae().slice(0, 7) ? " · Preliminary" : " · Demo historical result")), a.length ? a.map((e) => (0, r.createElement)(h, {
+		})), (0, r.createElement)("p", { className: "ic-muted-copy" }, $e + ($e === ae().slice(0, 7) ? " · Preliminary" : " · Demo historical result")), a.length ? a.map((e) => (0, r.createElement)(h, {
 			key: e.id,
 			title: e.name + " · " + e.points + " points",
 			description: e.department
@@ -2319,46 +2319,46 @@ function Ze({ accountId: e = "" }) {
 			key: e,
 			variant: "secondary",
 			onClick: () => bt("range", e)
-		}, e + " days"))), (0, r.createElement)(Ke, {
+		}, e + " days"))), (0, r.createElement)(Ge, {
 			formKey: "report",
 			title: "Report filters",
 			submitLabel: "Apply filters",
 			onSubmit: (e) => wt("report", e),
 			error: rt.report
-		}, (0, r.createElement)(Ge, null, (0, r.createElement)(L, {
+		}, (0, r.createElement)(We, null, (0, r.createElement)(Ue, {
 			id: "ic-report-start",
 			name: "start",
 			label: "Start",
 			type: "date",
-			value: z.start
-		}), (0, r.createElement)(L, {
+			value: B.start
+		}), (0, r.createElement)(Ue, {
 			id: "ic-report-end",
 			name: "end",
 			label: "End",
 			type: "date",
-			value: z.end
-		}), (0, r.createElement)(R, {
+			value: B.end
+		}), (0, r.createElement)(z, {
 			id: "ic-report-department",
 			name: "department",
 			label: "Workspace",
 			options: C.filter((e) => e !== ie),
-			value: z.department,
+			value: B.department,
 			emptyLabel: "All Group Workspaces"
-		}), (0, r.createElement)(R, {
+		}), (0, r.createElement)(z, {
 			id: "ic-report-company",
 			name: "company",
 			label: "Company",
 			options: [...new Set(w.map((e) => e.company))],
-			value: z.company,
+			value: B.company,
 			emptyLabel: "All companies"
-		}), (0, r.createElement)(R, {
+		}), (0, r.createElement)(z, {
 			id: "ic-report-office",
 			name: "office",
 			label: "Office",
 			options: [...new Set(w.map((e) => e.office))],
-			value: z.office,
+			value: B.office,
 			emptyLabel: "All offices"
-		}))), (0, r.createElement)("p", { className: "ic-muted-copy" }, mt.length + " distinct contributors · " + z.start + " to " + z.end + " · Refreshed " + (/* @__PURE__ */ new Date()).toLocaleString("en-PH", { timeZone: "Asia/Manila" }) + " PHT"), (0, r.createElement)(h, { title: "Weekly activity" }, (0, r.createElement)(Xe, {
+		}))), (0, r.createElement)("p", { className: "ic-muted-copy" }, mt.length + " distinct contributors · " + B.start + " to " + B.end + " · Refreshed " + (/* @__PURE__ */ new Date()).toLocaleString("en-PH", { timeZone: "Asia/Manila" }) + " PHT"), (0, r.createElement)(h, { title: "Weekly activity" }, (0, r.createElement)(Ye, {
 			columns: [
 				{
 					key: "week",
@@ -2382,9 +2382,9 @@ function Ze({ accountId: e = "" }) {
 		})), (0, r.createElement)("div", { className: "ic-list-heading" }, (0, r.createElement)("h2", null, "Participation rankings"), (0, r.createElement)(u, {
 			variant: "ghost",
 			onClick: () => bt("report-all")
-		}, nt ? "Show top 10" : "View all")), (0, r.createElement)(h, { title: "Most Active Users" }, o(mt.slice(0, e), "total")), (0, r.createElement)(h, { title: "Most Thread Creators" }, o([...mt].sort((e, t) => t.threads - e.threads || e.name.localeCompare(t.name) || e.id.localeCompare(t.id)).slice(0, e), "threads")), (0, r.createElement)(h, { title: "Most Replies" }, o([...mt].sort((e, t) => t.replies - e.replies || e.name.localeCompare(t.name) || e.id.localeCompare(t.id)).slice(0, e), "replies")), (0, r.createElement)(h, { title: "Participation by Department" }, C.filter((e) => e !== "HR & Administration" && (!z.department || e === z.department)).map((e) => {
-			let t = _e(n, {
-				...z,
+		}, tt ? "Show top 10" : "View all")), (0, r.createElement)(h, { title: "Most Active Users" }, o(mt.slice(0, e), "total")), (0, r.createElement)(h, { title: "Most Thread Creators" }, o([...mt].sort((e, t) => t.threads - e.threads || e.name.localeCompare(t.name) || e.id.localeCompare(t.id)).slice(0, e), "threads")), (0, r.createElement)(h, { title: "Most Replies" }, o([...mt].sort((e, t) => t.replies - e.replies || e.name.localeCompare(t.name) || e.id.localeCompare(t.id)).slice(0, e), "replies")), (0, r.createElement)(h, { title: "Participation by Department" }, C.filter((e) => e !== "HR & Administration" && (!B.department || e === B.department)).map((e) => {
+			let t = ge(n, {
+				...B,
 				department: e
 			});
 			return (0, r.createElement)("p", { key: e }, e + " · " + t.reduce((e, t) => e + t.total, 0) + " contributions · " + t.length + " contributors");
@@ -2422,7 +2422,7 @@ function Ze({ accountId: e = "" }) {
 	}, "IC"), (0, r.createElement)("div", null, (0, r.createElement)("strong", null, "INTRACOM"), (0, r.createElement)("span", null, "Internal communications"))), (0, r.createElement)("nav", {
 		className: "ic-portal__nav",
 		"aria-label": "Portal sections"
-	}, Pe.map((e) => (0, r.createElement)(u, {
+	}, Ne.map((e) => (0, r.createElement)(u, {
 		key: e.id,
 		variant: T === e.id ? "secondary" : "ghost",
 		className: ["ic-portal__nav-item", T === e.id ? "is-active" : ""].filter(Boolean).join(" "),
@@ -2462,12 +2462,12 @@ Object.freeze({
 	OTHER: "other",
 	UNKNOWN: "unknown"
 });
-var Qe = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-function $e(e) {
-	return typeof e == "string" && Qe.test(e);
+var Ze = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function Qe(e) {
+	return typeof e == "string" && Ze.test(e);
 }
 // frontend/apps/Intracom/native-repository.js
-var et = /* @__PURE__ */ new Set([
+var $e = /* @__PURE__ */ new Set([
 	"create",
 	"edit",
 	"reply",
@@ -2483,20 +2483,20 @@ var et = /* @__PURE__ */ new Set([
 	"unfollow",
 	"mark-read",
 	"mark-unread"
-]), tt = /* @__PURE__ */ new Set([
+]), et = /* @__PURE__ */ new Set([
 	"follow",
 	"unfollow",
 	"mark-read",
 	"mark-unread"
-]), nt = (e) => typeof e == "object" && !!e && !Array.isArray(e);
-function B(e, t) {
+]), tt = (e) => typeof e == "object" && !!e && !Array.isArray(e);
+function nt(e, t) {
 	if (!e) throw Error(t);
 }
 function rt({ auth: e, api: t, workspaceId: n } = {}) {
 	let r = e?.userId;
-	B(e?.isSignedIn && $e(r) && n === "00000000-0000-4000-8000-000000000001" && typeof t?.rpc == "function", "INTRACOM requires the existing signed Work Management session.");
+	nt(e?.isSignedIn && Qe(r) && n === "00000000-0000-4000-8000-000000000001" && typeof t?.rpc == "function", "INTRACOM requires the existing signed Work Management session.");
 	function i() {
-		B(e.isSignedIn && e.userId === r, "INTRACOM session changed.");
+		nt(e.isSignedIn && e.userId === r, "INTRACOM session changed.");
 	}
 	async function a(e, r, a) {
 		i();
@@ -2504,36 +2504,36 @@ function rt({ auth: e, api: t, workspaceId: n } = {}) {
 			p_workspace_id: n,
 			...r
 		});
-		return i(), B(nt(o) && o.contract === a && o.workspaceId === n, "INTRACOM server returned an unexpected contract."), o;
+		return i(), nt(tt(o) && o.contract === a && o.workspaceId === n, "INTRACOM server returned an unexpected contract."), o;
 	}
 	return {
 		async loadDirectory() {
 			let e = await a("intracom_directory_v1", {}, "intracom-directory-v1");
-			return B(e.actor?.id === r && Array.isArray(e.departments) && Array.isArray(e.people) && typeof e.officeAvailable == "boolean", "Invalid INTRACOM directory response."), e;
+			return nt(e.actor?.id === r && Array.isArray(e.departments) && Array.isArray(e.people) && typeof e.officeAvailable == "boolean", "Invalid INTRACOM directory response."), e;
 		},
 		async listThreads(e = {}, { limit: t = 50, cursor: n = null } = {}) {
-			B(nt(e) && Number.isInteger(t) && t >= 1 && t <= 100 && (n === null || nt(n)), "Invalid discussion filter or page size.");
+			nt(tt(e) && Number.isInteger(t) && t >= 1 && t <= 100 && (n === null || tt(n)), "Invalid discussion filter or page size.");
 			let r = await a("intracom_list_v1", {
 				p_filter: e,
 				p_limit: t,
 				p_cursor: n
 			}, "intracom-list-v1");
-			return B(Array.isArray(r.items) && r.items.every((e) => nt(e) ? ![
+			return nt(Array.isArray(r.items) && r.items.every((e) => tt(e) ? ![
 				"isFollowing",
 				"isUnread",
 				"unreadCount",
 				"lastReadVersion"
-			].some((t) => t in e) || typeof e.isFollowing == "boolean" && typeof e.isUnread == "boolean" && Number.isSafeInteger(e.unreadCount) && e.unreadCount >= 0 && Number.isSafeInteger(e.lastReadVersion) && e.lastReadVersion >= 0 : !1) && (r.nextCursor === null || nt(r.nextCursor)), "Invalid INTRACOM discussion list."), r;
+			].some((t) => t in e) || typeof e.isFollowing == "boolean" && typeof e.isUnread == "boolean" && Number.isSafeInteger(e.unreadCount) && e.unreadCount >= 0 && Number.isSafeInteger(e.lastReadVersion) && e.lastReadVersion >= 0 : !1) && (r.nextCursor === null || tt(r.nextCursor)), "Invalid INTRACOM discussion list."), r;
 		},
 		async loadThread(e) {
-			B($e(e), "Invalid discussion identifier.");
+			nt(Qe(e), "Invalid discussion identifier.");
 			let t = await a("intracom_detail_v1", { p_thread_id: e }, "intracom-detail-v1");
-			return B(t.thread?.id === e && Number.isSafeInteger(t.thread.version) && t.thread.version > 0 && Array.isArray(t.replies) && Array.isArray(t.events) && Array.isArray(t.resolutions) && (t.personalState === void 0 || nt(t.personalState) && typeof t.personalState.isFollowing == "boolean" && typeof t.personalState.isUnread == "boolean" && Number.isSafeInteger(t.personalState.unreadCount) && t.personalState.unreadCount >= 0 && Number.isSafeInteger(t.personalState.lastReadVersion) && t.personalState.lastReadVersion >= 0), "Invalid INTRACOM discussion detail."), t;
+			return nt(t.thread?.id === e && Number.isSafeInteger(t.thread.version) && t.thread.version > 0 && Array.isArray(t.replies) && Array.isArray(t.events) && Array.isArray(t.resolutions) && (t.personalState === void 0 || tt(t.personalState) && typeof t.personalState.isFollowing == "boolean" && typeof t.personalState.isUnread == "boolean" && Number.isSafeInteger(t.personalState.unreadCount) && t.personalState.unreadCount >= 0 && Number.isSafeInteger(t.personalState.lastReadVersion) && t.personalState.lastReadVersion >= 0), "Invalid INTRACOM discussion detail."), t;
 		},
 		async submit(e) {
-			B(nt(e) && et.has(e.action) && $e(e.requestId) && nt(e.record), "Invalid INTRACOM command.");
+			nt(tt(e) && $e.has(e.action) && Qe(e.requestId) && tt(e.record), "Invalid INTRACOM command.");
 			let t = e.action === "create";
-			B(t ? e.threadId == null && e.expectedVersion == null : $e(e.threadId) && Number.isSafeInteger(e.expectedVersion) && e.expectedVersion >= 1, "Invalid INTRACOM thread version."), tt.has(e.action) && B(Object.keys(e.record).length === 0, "Personal thread-state commands do not accept a record payload.");
+			nt(t ? e.threadId == null && e.expectedVersion == null : Qe(e.threadId) && Number.isSafeInteger(e.expectedVersion) && e.expectedVersion >= 1, "Invalid INTRACOM thread version."), et.has(e.action) && nt(Object.keys(e.record).length === 0, "Personal thread-state commands do not accept a record payload.");
 			let n = await a("intracom_submit_v1", {
 				p_request_id: e.requestId,
 				p_thread_id: e.threadId ?? null,
@@ -2541,19 +2541,19 @@ function rt({ auth: e, api: t, workspaceId: n } = {}) {
 				p_action: e.action,
 				p_record: e.record
 			}, "intracom-command-v1");
-			return B(n.requestId === e.requestId && $e(n.threadId) && (t || n.threadId === e.threadId) && n.version === (t ? 1 : tt.has(e.action) ? e.expectedVersion : e.expectedVersion + 1) && typeof n.replayed == "boolean", "INTRACOM server did not acknowledge this command."), n;
+			return nt(n.requestId === e.requestId && Qe(n.threadId) && (t || n.threadId === e.threadId) && n.version === (t ? 1 : et.has(e.action) ? e.expectedVersion : e.expectedVersion + 1) && typeof n.replayed == "boolean", "INTRACOM server did not acknowledge this command."), n;
 		},
 		async loadReceipt(e) {
-			B($e(e), "Invalid command receipt identifier.");
+			nt(Qe(e), "Invalid command receipt identifier.");
 			let t = await a("intracom_receipt_v1", { p_request_id: e }, "intracom-command-receipt-v1");
-			return B(t.requestId === e && typeof t.found == "boolean", "Invalid INTRACOM command receipt response."), t.found ? B(nt(t.response) && t.response.contract === "intracom-command-v1" && t.response.workspaceId === n && t.response.requestId === e && $e(t.response.threadId) && t.response.replayed === !0, "Invalid recovered INTRACOM command acknowledgement.") : B(t.response === null, "Invalid missing INTRACOM command receipt response."), t;
+			return nt(t.requestId === e && typeof t.found == "boolean", "Invalid INTRACOM command receipt response."), t.found ? nt(tt(t.response) && t.response.contract === "intracom-command-v1" && t.response.workspaceId === n && t.response.requestId === e && Qe(t.response.threadId) && t.response.replayed === !0, "Invalid recovered INTRACOM command acknowledgement.") : nt(t.response === null, "Invalid missing INTRACOM command receipt response."), t;
 		},
 		async loadToolbox({ departmentId: e = null, ownerId: t = null } = {}) {
 			let n = await a("intracom_toolbox_v1", {
 				p_department_id: e,
 				p_owner_id: t
 			}, "intracom-toolbox-v1");
-			return B(nt(n.counts) && [
+			return nt(tt(n.counts) && [
 				"Open",
 				"In Progress",
 				"Waiting for Input",
@@ -2561,7 +2561,7 @@ function rt({ auth: e, api: t, workspaceId: n } = {}) {
 			].every((e) => Number.isSafeInteger(n.counts[e]) && n.counts[e] >= 0), "Invalid INTRACOM toolbox counts."), n;
 		},
 		async loadParticipation({ start: e, end: t, departmentId: n = null, company: r = null, office: i = null } = {}) {
-			B(/^\d{4}-\d{2}-\d{2}$/.test(e ?? "") && /^\d{4}-\d{2}-\d{2}$/.test(t ?? "") && e <= t, "Select a valid reporting date range.");
+			nt(/^\d{4}-\d{2}-\d{2}$/.test(e ?? "") && /^\d{4}-\d{2}-\d{2}$/.test(t ?? "") && e <= t, "Select a valid reporting date range.");
 			let o = await a("intracom_participation_v1", {
 				p_start: e,
 				p_end: t,
@@ -2569,16 +2569,16 @@ function rt({ auth: e, api: t, workspaceId: n } = {}) {
 				p_company: r,
 				p_office: i
 			}, "intracom-participation-v1");
-			return B(Array.isArray(o.people) && Array.isArray(o.departments) && Array.isArray(o.weekly) && Number.isSafeInteger(o.contributors) && o.contributors >= 0, "Invalid INTRACOM participation response."), o;
+			return nt(Array.isArray(o.people) && Array.isArray(o.departments) && Array.isArray(o.weekly) && Number.isSafeInteger(o.contributors) && o.contributors >= 0, "Invalid INTRACOM participation response."), o;
 		}
 	};
 }
 // frontend/apps/Intracom/command-recovery.js
 function it({ storage: e = null, workspaceId: t, userId: n } = {}) {
-	let r = $e(t) && $e(n) ? "intracom.pending-command:" + t + ":" + n + ":" : "", i = !!r && typeof e?.setItem == "function" && typeof e?.removeItem == "function" && typeof e?.key == "function";
+	let r = Qe(t) && Qe(n) ? "intracom.pending-command:" + t + ":" + n + ":" : "", i = !!r && typeof e?.setItem == "function" && typeof e?.removeItem == "function" && typeof e?.key == "function";
 	return {
 		remember(t) {
-			if (!i || !$e(t)) return !1;
+			if (!i || !Qe(t)) return !1;
 			try {
 				return e.setItem(r + t, "1"), !0;
 			} catch {
@@ -2593,7 +2593,7 @@ function it({ storage: e = null, workspaceId: t, userId: n } = {}) {
 					let i = e.key(n);
 					if (!i || !i.startsWith(r)) continue;
 					let a = i.slice(r.length);
-					$e(a) && t.push(a);
+					Qe(a) && t.push(a);
 				}
 				return [...new Set(t)].sort();
 			} catch {
@@ -2601,7 +2601,7 @@ function it({ storage: e = null, workspaceId: t, userId: n } = {}) {
 			}
 		},
 		clear(t) {
-			if (!i || !$e(t)) return !1;
+			if (!i || !Qe(t)) return !1;
 			try {
 				return e.removeItem(r + t), !0;
 			} catch {
@@ -2873,8 +2873,8 @@ function St({ detail: e, people: t }) {
 		size: 16
 	})), (0, r.createElement)("article", { className: "ic-timeline-item__panel" }, (0, r.createElement)("header", { className: "ic-timeline-item__header" }, (0, r.createElement)("div", { className: "ic-timeline-item__heading" }, (0, r.createElement)("strong", null, (0, r.createElement)(xt, { kind: e.kind })), (0, r.createElement)("span", null, pt(e.actorId, e.actor, t))), (0, r.createElement)("time", { dateTime: e.recordedAt || "" }, ft(e.recordedAt))), e.original ? (0, r.createElement)("p", { className: "ic-timeline-item__body" }, "Initial publication recorded. The current description is shown in the thread overview.") : null, e.kind === "reply" ? e.reply?.hidden ? (0, r.createElement)("p", { className: "ic-timeline-item__body" }, "Reply hidden by moderator.") : e.reply ? (0, r.createElement)("div", { className: "ic-timeline-item__body" }, e.reply.quotedReplyId ? (0, r.createElement)("blockquote", null, i.find((t) => t.id === e.reply.quotedReplyId && !t.hidden)?.body || "Quoted reply unavailable.") : null, (0, r.createElement)(ht, { value: e.reply.body })) : (0, r.createElement)("p", { className: "ic-timeline-item__body" }, "Reply details are unavailable.") : null, e.kind === "close" && e.resolution ? (0, r.createElement)("p", { className: "ic-timeline-item__body" }, e.resolution.outcome + ": " + e.resolution.summary) : null, e.kind === "edit" ? (0, r.createElement)("p", { className: "ic-timeline-item__body" }, "The thread description was updated.") : null)))));
 }
-function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
-	let a = e?.userId, o = (0, r.useMemo)(() => rt({
+function Ct({ auth: e, api: t, workspaceId: n, realtime: i = null, onReady: a }) {
+	let o = e?.userId, s = (0, r.useMemo)(() => rt({
 		auth: e,
 		api: t,
 		workspaceId: n
@@ -2882,27 +2882,31 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 		e,
 		t,
 		n
-	]), s = (0, r.useMemo)(() => at({
+	]), c = (0, r.useMemo)(() => at({
 		workspaceId: n,
-		userId: a
-	}), [n, a]), c = (0, r.useRef)(!1), f = (0, r.useRef)(null), p = (0, r.useRef)(!1), _ = (0, r.useRef)(null), [x, re] = (0, r.useState)(0), [C, ie] = (0, r.useState)(""), [w, ae] = (0, r.useState)(null), [T, E] = (0, r.useState)([]), [D, oe] = (0, r.useState)(null), [O, se] = (0, r.useState)(null), [ce, le] = (0, r.useState)(null), [ue, de] = (0, r.useState)(null), [fe, pe] = (0, r.useState)("feed"), [me, he] = (0, r.useState)("All Departments"), [ge, _e] = (0, r.useState)({ groupOnly: !0 }), [ve, ye] = (0, r.useState)(""), [k, A] = (0, r.useState)("Open"), [be, xe] = (0, r.useState)({
+		userId: o
+	}), [n, o]), f = (0, r.useRef)(!1), p = (0, r.useRef)(null), _ = (0, r.useRef)(!1), x = (0, r.useRef)(null), re = (0, r.useRef)(null), C = (0, r.useRef)({
+		running: !1,
+		pending: !1,
+		latestEvent: null
+	}), [ie, w] = (0, r.useState)(0), [ae, T] = (0, r.useState)(""), [E, D] = (0, r.useState)(null), [oe, se] = (0, r.useState)([]), [ce, le] = (0, r.useState)(null), [O, ue] = (0, r.useState)(null), [de, fe] = (0, r.useState)(null), [pe, me] = (0, r.useState)(null), [k, he] = (0, r.useState)("feed"), [ge, _e] = (0, r.useState)("All Departments"), [A, j] = (0, r.useState)({ groupOnly: !0 }), [M, ve] = (0, r.useState)(""), [N, ye] = (0, r.useState)("Open"), [P, F] = (0, r.useState)({
 		departmentId: null,
 		ownerId: null
-	}), [j, M] = (0, r.useState)(() => ut()), [N, P] = (0, r.useState)(""), [Se, Ce] = (0, r.useState)(""), [we, Te] = (0, r.useState)(""), [Ee, De] = (0, r.useState)(""), [Oe, ke] = (0, r.useState)(""), [Ae, je] = (0, r.useState)(!0), [Me, Ne] = (0, r.useState)(!1), [F, Pe] = (0, r.useState)(!1), [Fe, Ie] = (0, r.useState)(""), [Le, Re] = (0, r.useState)(""), [ze, Be] = (0, r.useState)({}), [Ve, He] = (0, r.useState)(!1), I = (0, r.useCallback)(() => e?.isSignedIn === !0 && e.userId === a, [e, a]), Ue = (0, r.useCallback)(async () => {
-		let e = s.pending();
-		if (!e.length) return He(!1), !0;
-		He(!0);
+	}), [I, be] = (0, r.useState)(() => ut()), [xe, Se] = (0, r.useState)(""), [Ce, we] = (0, r.useState)(""), [Te, Ee] = (0, r.useState)(""), [De, Oe] = (0, r.useState)(""), [ke, Ae] = (0, r.useState)(""), [je, Me] = (0, r.useState)(!0), [Ne, Pe] = (0, r.useState)(!1), [L, Fe] = (0, r.useState)(!1), [Ie, Le] = (0, r.useState)(""), [Re, ze] = (0, r.useState)(""), [Be, Ve] = (0, r.useState)({}), [He, Ue] = (0, r.useState)(!1), R = (0, r.useCallback)(() => e?.isSignedIn === !0 && e.userId === o, [e, o]), z = (0, r.useCallback)(async () => {
+		let e = c.pending();
+		if (!e.length) return Ue(!1), !0;
+		Ue(!0);
 		let t = [], n = 0, r = 0, i = !1;
 		for (let a of e) try {
-			let e = await o.loadReceipt(a);
-			if (!I()) return !1;
+			let e = await s.loadReceipt(a);
+			if (!R()) return !1;
 			if (!e.found) {
-				f.current?.command?.requestId === a && (f.current = null), s.clear(a), n += 1;
+				p.current?.command?.requestId === a && (p.current = null), c.clear(a), n += 1;
 				continue;
 			}
-			let r = await o.loadThread(e.response.threadId);
-			if (!I()) return !1;
-			f.current?.command?.requestId === a && (f.current = null), s.clear(a), t.push(r);
+			let r = await s.loadThread(e.response.threadId);
+			if (!R()) return !1;
+			p.current?.command?.requestId === a && (p.current = null), c.clear(a), t.push(r);
 		} catch (e) {
 			let t = String(e?.code || "");
 			if (["PGRST202", "42883"].includes(t)) {
@@ -2913,101 +2917,159 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 				"42501",
 				"28000",
 				"P0002"
-			].includes(t) && Ie("A previous submission could not be confirmed with the current session or access. Select Refresh after restoring access before submitting another command.");
+			].includes(t) && Le("A previous submission could not be confirmed with the current session or access. Select Refresh after restoring access before submitting another command.");
 		}
-		return He(!1), r > 0 ? (Ie("A previous submission could not be confirmed. Select Refresh to retry before starting another command."), !1) : i ? (He(!1), Ie("A previous submission is awaiting confirmation. Receipt recovery is not deployed yet. Do not submit the same action again; select Refresh after the backend update."), !0) : (t.length ? (se(t[t.length - 1]), pe("detail"), Ie(t.length === 1 ? "Recovered a previously committed submission." : "Recovered " + t.length + " previously committed submissions.")) : n && Ie(n === 1 ? "A previous submission did not commit. You can safely submit it again." : "Previous submissions did not commit. You can safely submit them again."), !0);
+		return Ue(!1), r > 0 ? (Le("A previous submission could not be confirmed. Select Refresh to retry before starting another command."), !1) : i ? (Ue(!1), Le("A previous submission is awaiting confirmation. Receipt recovery is not deployed yet. Do not submit the same action again; select Refresh after the backend update."), !0) : (t.length ? (ue(t[t.length - 1]), he("detail"), Le(t.length === 1 ? "Recovered a previously committed submission." : "Recovered " + t.length + " previously committed submissions.")) : n && Le(n === 1 ? "A previous submission did not commit. You can safely submit it again." : "Previous submissions did not commit. You can safely submit them again."), !0);
 	}, [
-		I,
-		s,
-		o
-	]), L = w?.departments || [], We = w?.people || [], R = w?.actor || null, Ge = L.filter((e) => e.canPost), Ke = N || Ge.find((e) => e.id === R?.departmentId)?.id || Ge[0]?.id || "", qe = Ee, z = (e) => L.find((t) => t.id === e)?.name || e || "—", Je = (e) => We.filter((t) => (t.eligibleDepartments || []).includes(e)), Ye = (e) => We.filter((t) => e !== "HR" || t.hrReadable);
+		R,
+		c,
+		s
+	]), We = E?.departments || [], Ge = E?.people || [], Ke = E?.actor || null, B = We.filter((e) => e.canPost), qe = xe || B.find((e) => e.id === Ke?.departmentId)?.id || B[0]?.id || "", Je = De, Ye = (e) => We.find((t) => t.id === e)?.name || e || "—", Xe = (e) => Ge.filter((t) => (t.eligibleDepartments || []).includes(e)), Ze = (e) => Ge.filter((t) => e !== "HR" || t.hrReadable);
 	(0, r.useEffect)(() => {
 		let e = !1;
-		je(!0), Re("");
+		Me(!0), ze("");
 		async function t() {
 			try {
-				let t = await o.loadDirectory();
-				if (e || !I()) return;
-				ae(t);
-				let n = s.pending().length > 0;
-				if (await Ue(), e || !I()) return;
-				let r = await o.listThreads({ groupOnly: !0 });
-				if (e || !I()) return;
-				E(r.items), oe(r.nextCursor), _e({ groupOnly: !0 }), n || Ie("Connected to native CRM data.");
+				let t = await s.loadDirectory();
+				if (e || !R()) return;
+				D(t);
+				let n = c.pending().length > 0;
+				if (await z(), e || !R()) return;
+				let r = await s.listThreads({ groupOnly: !0 });
+				if (e || !R()) return;
+				se(r.items), le(r.nextCursor), j({ groupOnly: !0 }), n || Le("Connected to native CRM data.");
 			} catch (t) {
-				!e && I() && Re(t?.message || "INTRACOM could not load native CRM data.");
+				!e && R() && ze(t?.message || "INTRACOM could not load native CRM data.");
 			} finally {
-				!e && I() && je(!1), !e && !c.current && (c.current = !0, i?.());
+				!e && R() && Me(!1), !e && !f.current && (f.current = !0, a?.());
 			}
 		}
 		return t(), () => {
 			e = !0;
 		};
 	}, [
-		o,
-		I,
-		x,
-		i,
-		Ue
+		s,
+		R,
+		ie,
+		a,
+		z
 	]), (0, r.useEffect)(() => {
-		_.current && fe === "detail" && O && C && ([..._.current.querySelectorAll("[data-native-target]")].find((e) => e.dataset.nativeTarget === C)?.focus(), ie(""));
+		x.current && k === "detail" && O && ae && ([...x.current.querySelectorAll("[data-native-target]")].find((e) => e.dataset.nativeTarget === ae)?.focus(), T(""));
 	}, [
-		fe,
+		k,
 		O,
-		C
+		ae
 	]);
-	function Xe() {
-		return Ve ? (Ie("A previous submission is still being checked. Select Refresh to retry."), !0) : f.current ? (Ie("Retry the unchanged submission before navigating or starting another command."), !0) : !1;
+	function Qe() {
+		return He ? (Le("A previous submission is still being checked. Select Refresh to retry."), !0) : p.current ? (Le("Retry the unchanged submission before navigating or starting another command."), !0) : !1;
 	}
-	async function Ze(e = ge, t = !1) {
-		let n = await o.listThreads(e, { cursor: t ? D : null });
-		I() && (E((e) => t ? [...e, ...n.items.filter((t) => !e.some((e) => e.id === t.id))] : n.items), oe(n.nextCursor));
+	async function $e(e = A, t = !1) {
+		let n = await s.listThreads(e, { cursor: t ? ce : null });
+		R() && (se((e) => t ? [...e, ...n.items.filter((t) => !e.some((e) => e.id === t.id))] : n.items), le(n.nextCursor));
 	}
-	async function Qe(e = be, t = k) {
-		let n = await o.loadToolbox(e);
-		if (!I()) return;
-		le(n);
+	async function et(e = P, t = N) {
+		let n = await s.loadToolbox(e);
+		if (!R()) return;
+		fe(n);
 		let r = {
 			...e,
 			status: t,
 			groupOnly: !0
 		};
-		_e(r), await Ze(r);
+		j(r), await $e(r);
 	}
-	async function $e(e = j) {
-		let t = await o.loadParticipation(e);
-		I() && de(t);
+	async function tt(e = I) {
+		let t = await s.loadParticipation(e);
+		R() && me(t);
 	}
-	async function et(e = w) {
-		if (fe === "detail" && O?.thread?.id) {
-			let e = await o.loadThread(O.thread.id);
-			I() && se(e);
-		} else if (fe === "feed") await Ze(ge);
-		else if (fe === "departments" && ve) {
+	async function nt(e = E) {
+		if (k === "detail" && O?.thread?.id) {
+			let e = await s.loadThread(O.thread.id);
+			R() && ue(e);
+		} else if (k === "feed") await $e(A);
+		else if (k === "departments" && M) {
 			let e = {
-				departmentId: ve,
+				departmentId: M,
 				groupOnly: !1
 			};
-			_e(e), await Ze(e);
-		} else fe === "toolbox" ? await Qe(be, k) : fe === "reports" && e?.canReport && await $e(j);
+			j(e), await $e(e);
+		} else k === "toolbox" ? await et(P, N) : k === "reports" && e?.canReport && await tt(I);
 	}
-	function tt(e) {
+	re.current = async (e, t) => {
+		if (!t() || !R()) return;
+		if (k === "detail") {
+			if (O?.thread?.id !== e.thread_id) return;
+			let n = await s.loadThread(e.thread_id);
+			if (!t() || !R()) return;
+			ue(n);
+			return;
+		}
+		let n = A;
+		if (k === "departments" && M) n = {
+			departmentId: M,
+			groupOnly: !1
+		};
+		else if (k === "toolbox") {
+			let e = await s.loadToolbox(P);
+			if (!t() || !R()) return;
+			fe(e), n = {
+				...P,
+				status: N,
+				groupOnly: !0
+			};
+		} else if (k !== "feed") return;
+		let r = await s.listThreads(n);
+		t() && R() && (k !== "feed" && j(n), se(r.items), le(r.nextCursor));
+	}, (0, r.useEffect)(() => {
+		if (typeof i?.subscribePrivateTopic != "function" || !o) return;
+		let e = !1, t = i.subscribePrivateTopic("chatroom:user:" + o, (t) => {
+			if (t?.kind !== "intracom" || typeof t.thread_id != "string" || !Number.isSafeInteger(t.event_version) || t.event_version < 1 || !["activity", "personal-state"].includes(t.change_type) || e || !R()) return;
+			let n = C.current;
+			n.latestEvent = t, n.running ? n.pending = !0 : (n.running = !0, (async () => {
+				try {
+					do
+						n.pending = !1, await re.current?.(n.latestEvent, () => !e && R());
+					while (n.pending && !e && R());
+				} catch {
+					!e && R() && Le("A live discussion update could not be loaded. Select Refresh to reconcile.");
+				} finally {
+					n.running = !1;
+				}
+			})());
+		}, {
+			userId: o,
+			workspaceId: n
+		});
+		return () => {
+			e = !0, t?.(), C.current = {
+				running: !1,
+				pending: !1,
+				latestEvent: null
+			};
+		};
+	}, [
+		i,
+		o,
+		n,
+		R
+	]);
+	function it(e) {
 		let t = Object.fromEntries(new FormData(e));
 		return "mentions" in t && (t.mentions = t.mentions ? [t.mentions] : []), "tags" in t && (t.tags = t.tags.split(",").map((e) => e.trim()).filter(Boolean)), t;
 	}
-	async function nt(e, t, n = null) {
+	async function lt(e, t, n = null) {
 		let r = e === "create" ? null : n || O?.thread;
 		if (e !== "create" && !r) throw Error("Open a discussion before updating it.");
-		if (!f.current && s.pending().length > 0) throw Error("A previous submission is awaiting confirmation. Select Refresh after receipt recovery is available before submitting another command.");
+		if (!p.current && c.pending().length > 0) throw Error("A previous submission is awaiting confirmation. Select Refresh after receipt recovery is available before submitting another command.");
 		let i = JSON.stringify([
 			e,
 			r?.id ?? null,
 			r?.version ?? null,
 			t
 		]);
-		if (f.current && f.current.key !== i) throw Error("A previous command has an uncertain outcome. Retry the same submission before making another change.");
-		let a = !!f.current;
-		if (!f.current) {
+		if (p.current && p.current.key !== i) throw Error("A previous command has an uncertain outcome. Retry the same submission before making another change.");
+		let a = !!p.current;
+		if (!p.current) {
 			let n = {
 				requestId: globalThis.crypto.randomUUID(),
 				threadId: r?.id ?? null,
@@ -3015,111 +3077,111 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 				action: e,
 				record: t
 			};
-			f.current = {
+			p.current = {
 				key: i,
 				command: n
-			}, s.remember(n.requestId) || Ie("This browser could not save the recovery reference. Keep this tab open until the submission is confirmed.");
+			}, c.remember(n.requestId) || Le("This browser could not save the recovery reference. Keep this tab open until the submission is confirmed.");
 		}
-		let c;
+		let o;
 		try {
-			c = await o.submit(f.current.command);
+			o = await s.submit(p.current.command);
 		} catch (e) {
-			throw !a && /^(PT409|22[A-Z0-9]{3}|23[A-Z0-9]{3}|42501|P0002|28000)$/.test(String(e?.code || "")) && (s.clear(f.current.command.requestId), f.current = null), e;
+			throw !a && /^(PT409|22[A-Z0-9]{3}|23[A-Z0-9]{3}|42501|P0002|28000)$/.test(String(e?.code || "")) && (c.clear(p.current.command.requestId), p.current = null), e;
 		}
-		s.clear(f.current.command.requestId), f.current = null, Ie({
+		c.clear(p.current.command.requestId), p.current = null, Le({
 			follow: "Following this discussion.",
 			unfollow: "Stopped following this discussion.",
 			"mark-read": "Discussion marked as read.",
 			"mark-unread": "Discussion marked as unread."
-		}[e] || "Saved to CRM."), Be({}), pe("detail"), se(null), Ne(!0);
+		}[e] || "Saved to CRM."), Ve({}), he("detail"), ue(null), Pe(!0);
 		try {
-			let e = await o.loadThread(c.threadId);
-			I() && se(e);
+			let e = await s.loadThread(o.threadId);
+			R() && ue(e);
 		} catch {
-			I() && (pe("feed"), E([]), oe(null), Ie("Saved to CRM. Refresh to load the committed record."));
+			R() && (he("feed"), se([]), le(null), Le("Saved to CRM. Refresh to load the committed record."));
 		} finally {
-			I() && Ne(!1);
+			R() && Pe(!1);
 		}
 	}
-	async function B(e, t = "") {
-		if (!p.current && I()) {
-			p.current = !0, Pe(!0), Ie("");
+	async function mt(e, t = "") {
+		if (!_.current && R()) {
+			_.current = !0, Fe(!0), Le("");
 			try {
 				await e();
 			} catch (e) {
-				if (I()) {
+				if (R()) {
 					let n = String(e?.code || ""), r = e?.message || "INTRACOM request failed.";
 					[
 						"42501",
 						"28000",
 						"P0002"
-					].includes(n) ? (ae(null), se(null), E([]), oe(null), de(null), le(null), pe("feed"), _e({ groupOnly: !0 }), f.current = null, Ie(r)) : t ? Be((e) => ({
+					].includes(n) ? (D(null), ue(null), se([]), le(null), me(null), fe(null), he("feed"), j({ groupOnly: !0 }), p.current = null, Le(r)) : t ? Ve((e) => ({
 						...e,
 						[t]: r
-					})) : Ie(r);
+					})) : Le(r);
 				}
 			} finally {
-				p.current = !1, I() && Pe(!1);
+				_.current = !1, R() && Fe(!1);
 			}
 		}
 	}
-	function it(e, t = "") {
-		Xe() || B(async () => {
-			if (Be({}), pe(e), e === "feed") {
-				he("All Departments");
+	function xt(e, t = "") {
+		Qe() || mt(async () => {
+			if (Ve({}), he(e), e === "feed") {
+				_e("All Departments");
 				let e = { groupOnly: !0 };
-				_e(e), await Ze(e);
-			} else e === "toolbox" ? await Qe(be, k) : e === "departments" ? (ye(""), E([]), oe(null)) : e === "new" ? (t && P(t), Ce(""), Te("")) : e === "reports" && w?.canReport && await $e(j);
+				j(e), await $e(e);
+			} else e === "toolbox" ? await et(P, N) : e === "departments" ? (ve(""), se([]), le(null)) : e === "new" ? (t && Se(t), we(""), Ee("")) : e === "reports" && E?.canReport && await tt(I);
 		});
 	}
-	function lt(e) {
-		Xe() || B(async () => {
-			he(e);
+	function Ct(e) {
+		Qe() || mt(async () => {
+			_e(e);
 			let t = { groupOnly: e === "All Departments" };
 			if (e === "My Department") {
-				if (!R?.departmentId) {
-					_e(t), E([]), oe(null);
+				if (!Ke?.departmentId) {
+					j(t), se([]), le(null);
 					return;
 				}
 				t = {
-					departmentId: R.departmentId,
+					departmentId: Ke.departmentId,
 					groupOnly: !1
 				};
 			} else e === "Assigned to Me" ? t = {
-				ownerId: R?.id || "",
+				ownerId: Ke?.id || "",
 				groupOnly: !1
 			} : e === "Closed" && (t = {
 				status: "Closed",
 				groupOnly: !1
 			});
-			_e(t), await Ze(t);
+			j(t), await $e(t);
 		});
 	}
-	function mt(e) {
-		Xe() || B(async () => {
-			ye(e), pe("departments");
+	function Tt(e) {
+		Qe() || mt(async () => {
+			ve(e), he("departments");
 			let t = {
 				departmentId: e,
 				groupOnly: !1
 			};
-			_e(t), await Ze(t);
+			j(t), await $e(t);
 		});
 	}
-	function xt(e) {
-		Xe() || B(async () => {
-			A(e);
+	function Et(e) {
+		Qe() || mt(async () => {
+			ye(e);
 			let t = {
-				...be,
+				...P,
 				status: e,
 				groupOnly: !0
 			};
-			_e(t), await Ze(t);
+			j(t), await $e(t);
 		});
 	}
-	function Ct(e, t) {
+	function Dt(e, t) {
 		t.preventDefault();
-		let n = tt(t.currentTarget);
-		f.current && ![
+		let n = it(t.currentTarget);
+		p.current && ![
 			"create",
 			"reply",
 			"edit",
@@ -3131,35 +3193,35 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 			"request-reopen",
 			"reopen",
 			"pin"
-		].includes(e) ? Xe() : B(async () => {
+		].includes(e) ? Qe() : mt(async () => {
 			if (e === "filter") {
 				let e = {
 					...n,
-					groupOnly: !n.departmentId && me === "All Departments"
+					groupOnly: !n.departmentId && ge === "All Departments"
 				};
-				if (me === "My Department") {
-					if (!R?.departmentId) {
-						E([]), oe(null);
+				if (ge === "My Department") {
+					if (!Ke?.departmentId) {
+						se([]), le(null);
 						return;
 					}
 					e = {
 						...e,
-						departmentId: R.departmentId
+						departmentId: Ke.departmentId
 					};
-				} else me === "Assigned to Me" ? e = {
+				} else ge === "Assigned to Me" ? e = {
 					...e,
-					ownerId: R?.id || ""
-				} : me === "Closed" && (e = {
+					ownerId: Ke?.id || ""
+				} : ge === "Closed" && (e = {
 					...e,
 					status: "Closed"
 				});
-				_e(e), await Ze(e);
+				j(e), await $e(e);
 			} else if (e === "toolbox") {
 				let e = {
 					departmentId: n.departmentId || null,
 					ownerId: n.ownerId || null
 				};
-				xe(e), await Qe(e, k);
+				F(e), await et(e, N);
 			} else if (e === "report") {
 				let e = {
 					start: n.start,
@@ -3167,63 +3229,63 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 					departmentId: n.departmentId || null,
 					company: n.company || null
 				};
-				M(e), await $e(e);
-			} else await nt(e, n);
+				be(e), await tt(e);
+			} else await lt(e, n);
 		}, e);
 	}
-	function Tt() {
-		Ve || s.pending().length > 0 ? B(async () => {
-			if (!await Ue() || !I()) return;
-			let e = await o.loadDirectory();
-			I() && (ae(e), await et(e));
-		}) : Xe() || B(async () => {
-			let e = await o.loadDirectory();
-			I() && (ae(e), await et(e), Ie("Native CRM data refreshed."));
+	function Ot() {
+		He || c.pending().length > 0 ? mt(async () => {
+			if (!await z() || !R()) return;
+			let e = await s.loadDirectory();
+			R() && (D(e), await nt(e));
+		}) : Qe() || mt(async () => {
+			let e = await s.loadDirectory();
+			R() && (D(e), await nt(e), Le("Native CRM data refreshed."));
 		});
 	}
-	function Et(e, t = "") {
-		Xe() || B(async () => {
-			Ne(!0), De(""), ke("");
+	function kt(e, t = "") {
+		Qe() || mt(async () => {
+			Pe(!0), Oe(""), Ae("");
 			try {
-				let n = await o.loadThread(e);
-				if (!I()) return;
-				se(n), pe("detail"), ie(t || ""), n.personalState?.isUnread && await nt("mark-read", {}, n.thread);
+				let n = await s.loadThread(e);
+				if (!R()) return;
+				ue(n), he("detail"), T(t || ""), n.personalState?.isUnread && await lt("mark-read", {}, n.thread);
 			} finally {
-				I() && Ne(!1);
+				R() && Pe(!1);
 			}
 		});
 	}
-	function Dt() {
-		Xe() || B(async () => {
-			await Ze(ge, !0);
+	function At() {
+		Qe() || mt(async () => {
+			await $e(A, !0);
 		});
 	}
-	function Ot(e) {
-		Ct("toolbox", e);
+	function jt(e) {
+		Dt("toolbox", e);
 	}
-	function kt(e) {
-		Ct("report", e);
+	function Mt(e) {
+		Dt("report", e);
 	}
-	function At(e = T) {
+	function Nt(e = oe) {
 		return (0, r.createElement)(bt, {
 			items: e,
-			people: We,
-			departments: L,
-			onOpen: Et
+			people: Ge,
+			departments: We,
+			onOpen: kt
 		});
 	}
-	function jt() {
+	function Pt() {
 		let e = ne.map((e) => ({
 			status: e,
-			count: T.filter((t) => t.status === e).length
+			count: oe.filter((t) => t.status === e).length
 		}));
 		return (0, r.createElement)("div", { className: "ic-page-stack" }, (0, r.createElement)(g, {
 			eyebrow: "INTRACOM / DISCUSSIONS",
 			title: "Discussion Feed",
 			description: "Find discussions, track active work and keep cross-team actions moving.",
-			actions: Ge.length > 0 ? (0, r.createElement)(u, {
+			actions: B.length > 0 ? (0, r.createElement)(u, {
 				variant: "primary",
-				onClick: () => it("new")
+				onClick: () => xt("new")
 			}, (0, r.createElement)(l, {
 				name: "plus",
 				size: 16
@@ -3233,102 +3295,102 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 			"aria-label": "Discussion feed views"
 		}, (0, r.createElement)("div", { className: "ic-ui-section-nav__list" }, st.map((e) => (0, r.createElement)(u, {
 			key: e,
-			variant: me === e ? "secondary" : "ghost",
+			variant: ge === e ? "secondary" : "ghost",
 			className: "ic-ui-section-nav__item",
-			"aria-current": me === e ? "page" : void 0,
-			onClick: () => lt(e)
+			"aria-current": ge === e ? "page" : void 0,
+			onClick: () => Ct(e)
 		}, e)))), (0, r.createElement)("div", { className: "ic-metric-row" }, e.map((e) => (0, r.createElement)(u, {
 			key: e.status,
-			variant: ge.status === e.status ? "primary" : "secondary",
+			variant: A.status === e.status ? "primary" : "secondary",
 			className: "ic-metric-card",
 			onClick: () => {
-				if (Xe()) return;
+				if (Qe()) return;
 				let t = {
-					...ge,
-					status: ge.status === e.status ? "" : e.status
+					...A,
+					status: A.status === e.status ? "" : e.status
 				};
-				_e(t), B(() => Ze(t));
+				j(t), mt(() => $e(t));
 			}
 		}, (0, r.createElement)("span", { className: "ic-metric-card__label" }, e.status), (0, r.createElement)("strong", { className: "ic-metric-card__value" }, e.count)))), (0, r.createElement)(h, {
 			title: "Find a discussion",
 			description: "Search by reference, title, description, replies or resolution."
 		}, (0, r.createElement)(yt, {
-			key: me + ":" + JSON.stringify(ge),
+			key: ge + ":" + JSON.stringify(A),
 			kind: "filter",
-			onSubmit: (e) => Ct("filter", e),
-			error: ze.filter,
-			busy: F,
+			onSubmit: (e) => Dt("filter", e),
+			error: Be.filter,
+			busy: L,
 			submitLabel: "Apply filters",
 			submitIcon: "activity"
 		}, (0, r.createElement)(vt, null, (0, r.createElement)(gt, {
 			name: "query",
 			label: "Search",
-			value: ge.query || "",
+			value: A.query || "",
 			placeholder: "Search discussions…"
 		}), (0, r.createElement)(V, {
 			name: "departmentId",
 			label: "Department",
-			options: L,
-			value: ge.departmentId || "",
+			options: We,
+			value: A.departmentId || "",
 			emptyLabel: "All departments"
 		}), (0, r.createElement)(V, {
 			name: "type",
 			label: "Type",
 			options: ee,
-			value: ge.type || "",
+			value: A.type || "",
 			emptyLabel: "All types"
 		}), (0, r.createElement)(V, {
 			name: "priority",
 			label: "Priority",
 			options: te,
-			value: ge.priority || "",
+			value: A.priority || "",
 			emptyLabel: "All priorities"
 		}), (0, r.createElement)(V, {
 			name: "status",
 			label: "Status",
 			options: ne,
-			value: ge.status || "",
+			value: A.status || "",
 			emptyLabel: "All statuses"
 		}), (0, r.createElement)(V, {
 			name: "ownerId",
 			label: "Owner",
-			options: We,
-			value: ge.ownerId || "",
+			options: Ge,
+			value: A.ownerId || "",
 			emptyLabel: "All owners"
 		}), (0, r.createElement)(gt, {
 			name: "start",
 			label: "From",
-			value: ge.start || "",
+			value: A.start || "",
 			type: "date"
 		}), (0, r.createElement)(gt, {
 			name: "end",
 			label: "To",
-			value: ge.end || "",
+			value: A.end || "",
 			type: "date"
 		}), (0, r.createElement)(V, {
 			name: "sort",
 			label: "Sort",
 			options: ct,
-			value: ge.sort || "latest"
-		})))), At(), D ? (0, r.createElement)("div", { className: "ic-form__actions" }, (0, r.createElement)(u, {
+			value: A.sort || "latest"
+		})))), Nt(), ce ? (0, r.createElement)("div", { className: "ic-form__actions" }, (0, r.createElement)(u, {
 			variant: "secondary",
-			onClick: Dt,
-			disabled: F
+			onClick: At,
+			disabled: L
 		}, (0, r.createElement)(l, {
 			name: "chevron-right",
 			size: 16
 		}), "Load more")) : null);
 	}
-	function Mt() {
-		return Ke ? (0, r.createElement)("div", { className: "ic-page-stack" }, (0, r.createElement)(g, {
+	function Ft() {
+		return qe ? (0, r.createElement)("div", { className: "ic-page-stack" }, (0, r.createElement)(g, {
 			eyebrow: "INTRACOM / DISCUSSIONS",
 			title: "New Thread",
 			description: "Create a persistent discussion in an available native workspace."
 		}), (0, r.createElement)(h, { title: "Discussion details" }, (0, r.createElement)(yt, {
 			kind: "create",
-			onSubmit: (e) => Ct("create", e),
-			error: ze.create,
-			busy: F,
+			onSubmit: (e) => Dt("create", e),
+			error: Be.create,
+			busy: L,
 			submitLabel: "Publish thread",
 			submitIcon: "send"
 		}, (0, r.createElement)(vt, null, (0, r.createElement)(V, {
@@ -3339,10 +3401,10 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 		}), (0, r.createElement)(V, {
 			name: "departmentId",
 			label: "Owning workspace",
-			options: Ge,
-			value: Ke,
+			options: B,
+			value: qe,
 			onChange: (e) => {
-				P(e.target.value), Ce(""), Te("");
+				Se(e.target.value), we(""), Ee("");
 			}
 		}), (0, r.createElement)(V, {
 			name: "priority",
@@ -3352,10 +3414,10 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 		}), (0, r.createElement)(V, {
 			name: "ownerId",
 			label: "Owner (optional)",
-			options: Je(Ke),
-			value: Se,
+			options: Xe(qe),
+			value: Ce,
 			emptyLabel: "Unassigned",
-			onChange: (e) => Ce(e.target.value)
+			onChange: (e) => we(e.target.value)
 		}), (0, r.createElement)(gt, {
 			name: "targetDate",
 			label: "Target date",
@@ -3376,14 +3438,14 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 		}), (0, r.createElement)(V, {
 			name: "mentions",
 			label: "Mention participant",
-			options: Ye(Ke),
-			value: we,
+			options: Ze(qe),
+			value: Te,
 			emptyLabel: "No mention",
-			onChange: (e) => Te(e.target.value)
+			onChange: (e) => Ee(e.target.value)
 		}), (0, r.createElement)(gt, {
 			name: "relatedThreadId",
 			label: "Related thread ID (optional)"
-		})), (0, r.createElement)("p", { className: "ic-audience-note" }, Ke === "HR" ? "Restricted HR workspace" : "Visible to APSGroup members")))) : (0, r.createElement)("div", { className: "ic-page-stack" }, (0, r.createElement)(g, {
+		})), (0, r.createElement)("p", { className: "ic-audience-note" }, qe === "HR" ? "Restricted HR workspace" : "Visible to APSGroup members")))) : (0, r.createElement)("div", { className: "ic-page-stack" }, (0, r.createElement)(g, {
 			eyebrow: "INTRACOM / DISCUSSIONS",
 			title: "New Thread",
 			description: "Start a discussion in an available workspace."
@@ -3392,13 +3454,13 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 			description: "This account does not have a native posting workspace in the current directory projection."
 		}));
 	}
-	function Nt() {
-		if (Me || !O) return (0, r.createElement)(y, { label: "Loading discussion details…" });
-		let e = O.thread, t = new Set(O.actions || []), n = (e) => t.has(e), i = O.personalState || {}, a = e.status === "Closed", o = O.replies.filter((e) => !e.hidden), s = L.filter((t) => t.id !== e.department_id && t.id === "HR" == (e.department_id === "HR")), c = O.resolutions.at(-1), d = (t) => O.canReassign ? (0, r.createElement)(V, {
+	function It() {
+		if (Ne || !O) return (0, r.createElement)(y, { label: "Loading discussion details…" });
+		let e = O.thread, t = new Set(O.actions || []), n = (e) => t.has(e), i = O.personalState || {}, a = e.status === "Closed", o = O.replies.filter((e) => !e.hidden), s = We.filter((t) => t.id !== e.department_id && t.id === "HR" == (e.department_id === "HR")), c = O.resolutions.at(-1), d = (t) => O.canReassign ? (0, r.createElement)(V, {
 			id: "ic-native-" + t + "-ownerId",
 			name: "ownerId",
 			label: "Owner",
-			options: Je(e.department_id),
+			options: Xe(e.department_id),
 			value: e.owner_id || "",
 			emptyLabel: "Unassigned"
 		}) : null;
@@ -3407,48 +3469,48 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 			key: e.id + ":" + e.version
 		}, (0, r.createElement)("div", { className: "ic-detail-back" }, (0, r.createElement)(u, {
 			variant: "ghost",
-			onClick: () => it("feed")
+			onClick: () => xt("feed")
 		}, (0, r.createElement)(l, {
 			name: "arrow-left",
 			size: 16
 		}), "Back to discussion feed")), (0, r.createElement)(g, {
-			eyebrow: e.reference + " / " + z(e.department_id),
+			eyebrow: e.reference + " / " + Ye(e.department_id),
 			title: e.title,
 			description: "Review the original post, replies and recorded workflow activity.",
 			actions: (0, r.createElement)("div", { className: "ic-inline-actions" }, O.personalState ? (0, r.createElement)(u, {
 				variant: "secondary",
-				onClick: () => B(() => nt(i.isFollowing ? "unfollow" : "follow", {}, e)),
-				disabled: F
+				onClick: () => mt(() => lt(i.isFollowing ? "unfollow" : "follow", {}, e)),
+				disabled: L
 			}, (0, r.createElement)(l, {
 				name: "bookmark",
 				size: 15
 			}), i.isFollowing ? "Following" : "Follow") : null, O.personalState ? (0, r.createElement)(u, {
 				variant: "secondary",
-				onClick: () => B(() => nt(i.isUnread ? "mark-read" : "mark-unread", {}, e)),
-				disabled: F
+				onClick: () => mt(() => lt(i.isUnread ? "mark-read" : "mark-unread", {}, e)),
+				disabled: L
 			}, (0, r.createElement)(l, {
 				name: i.isUnread ? "mail-check" : "mail",
 				size: 15
 			}), i.isUnread ? "Mark read" : "Mark unread") : null, n("pin") ? (0, r.createElement)(u, {
 				variant: "secondary",
-				onClick: () => B(() => nt("pin", {})),
-				disabled: F
+				onClick: () => mt(() => lt("pin", {})),
+				disabled: L
 			}, (0, r.createElement)(l, {
 				name: "pin",
 				size: 15
 			}), e.pinned ? "Unpin thread" : "Pin thread") : null)
-		}), (0, r.createElement)("div", { className: "ic-detail-meta" }, (0, r.createElement)(m, { status: e.status }), (0, r.createElement)("span", { className: "ic-detail-meta__item" }, "Author: " + pt(e.author_id, e.author_snapshot, We)), (0, r.createElement)("span", { className: "ic-detail-meta__item" }, "Owner: " + pt(e.owner_id, null, We)), (0, r.createElement)("span", { className: "ic-detail-meta__item" }, "Due: " + (e.target_date || "—"))), (0, r.createElement)("p", { className: "ic-thread-detail-summary" }, e.reference + " · " + z(e.department_id) + " · " + e.thread_type + " · " + e.priority + " · " + e.status), a ? (0, r.createElement)("p", { className: "ic-audience-note" }, "This thread is closed and read-only.") : null, (0, r.createElement)("div", { className: "ic-detail-layout" }, (0, r.createElement)("div", { className: "ic-detail-main" }, (0, r.createElement)(h, { title: "Thread overview" }, (0, r.createElement)("div", { className: "ic-thread-overview-grid" }, (0, r.createElement)("div", { className: "ic-thread-overview-item" }, (0, r.createElement)("span", null, "Created"), (0, r.createElement)("strong", null, ft(e.created_at))), (0, r.createElement)("div", { className: "ic-thread-overview-item" }, (0, r.createElement)("span", null, "Last activity"), (0, r.createElement)("strong", null, ft(e.last_activity))), (0, r.createElement)("div", { className: "ic-thread-overview-item" }, (0, r.createElement)("span", null, "Assigned owner"), (0, r.createElement)("strong", null, pt(e.owner_id, null, We))), (0, r.createElement)("div", { className: "ic-thread-overview-item" }, (0, r.createElement)("span", null, "Target date"), (0, r.createElement)("strong", null, e.target_date || "Not set"))), (0, r.createElement)("div", { className: "ic-thread-current-description" }, (0, r.createElement)("strong", null, "Current description"), (0, r.createElement)(ht, { value: e.body })), e.related_thread_id ? (0, r.createElement)(u, {
+		}), (0, r.createElement)("div", { className: "ic-detail-meta" }, (0, r.createElement)(m, { status: e.status }), (0, r.createElement)("span", { className: "ic-detail-meta__item" }, "Author: " + pt(e.author_id, e.author_snapshot, Ge)), (0, r.createElement)("span", { className: "ic-detail-meta__item" }, "Owner: " + pt(e.owner_id, null, Ge)), (0, r.createElement)("span", { className: "ic-detail-meta__item" }, "Due: " + (e.target_date || "—"))), (0, r.createElement)("p", { className: "ic-thread-detail-summary" }, e.reference + " · " + Ye(e.department_id) + " · " + e.thread_type + " · " + e.priority + " · " + e.status), a ? (0, r.createElement)("p", { className: "ic-audience-note" }, "This thread is closed and read-only.") : null, (0, r.createElement)("div", { className: "ic-detail-layout" }, (0, r.createElement)("div", { className: "ic-detail-main" }, (0, r.createElement)(h, { title: "Thread overview" }, (0, r.createElement)("div", { className: "ic-thread-overview-grid" }, (0, r.createElement)("div", { className: "ic-thread-overview-item" }, (0, r.createElement)("span", null, "Created"), (0, r.createElement)("strong", null, ft(e.created_at))), (0, r.createElement)("div", { className: "ic-thread-overview-item" }, (0, r.createElement)("span", null, "Last activity"), (0, r.createElement)("strong", null, ft(e.last_activity))), (0, r.createElement)("div", { className: "ic-thread-overview-item" }, (0, r.createElement)("span", null, "Assigned owner"), (0, r.createElement)("strong", null, pt(e.owner_id, null, Ge))), (0, r.createElement)("div", { className: "ic-thread-overview-item" }, (0, r.createElement)("span", null, "Target date"), (0, r.createElement)("strong", null, e.target_date || "Not set"))), (0, r.createElement)("div", { className: "ic-thread-current-description" }, (0, r.createElement)("strong", null, "Current description"), (0, r.createElement)(ht, { value: e.body })), e.related_thread_id ? (0, r.createElement)(u, {
 			variant: "ghost",
-			onClick: () => Et(e.related_thread_id)
+			onClick: () => kt(e.related_thread_id)
 		}, "Open related thread") : null, e.next_action ? (0, r.createElement)("p", { className: "ic-next-action" }, (0, r.createElement)(l, {
 			name: "flag",
 			size: 15
 		}), "Next action: " + e.next_action) : null, e.waiting_on ? (0, r.createElement)("p", { className: "ic-audience-note" }, "Waiting on " + e.waiting_on + " for " + e.waiting_for + " · Since " + dt(e.waiting_since)) : null, O.revisionCount ? (0, r.createElement)("p", { className: "ic-muted-copy" }, "Edited · " + O.revisionCount + " prior revision(s)") : null), c ? (0, r.createElement)(h, { title: "Latest resolution" }, (0, r.createElement)(m, { status: c.outcome }), (0, r.createElement)("p", null, c.summary), c.duplicateThreadId ? (0, r.createElement)(u, {
 			variant: "ghost",
-			onClick: () => Et(c.duplicateThreadId)
+			onClick: () => kt(c.duplicateThreadId)
 		}, "Open canonical discussion") : null) : null, (0, r.createElement)(St, {
 			detail: O,
-			people: We
+			people: Ge
 		}), (0, r.createElement)(h, {
 			title: "Resolution history",
 			description: "Recorded outcomes for this discussion."
@@ -3465,9 +3527,9 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 			description: "Replies will appear here after they are posted."
 		})), n("reply") && !a ? (0, r.createElement)(h, { title: "Post a reply" }, (0, r.createElement)(yt, {
 			kind: "reply",
-			onSubmit: (e) => Ct("reply", e),
-			error: ze.reply,
-			busy: F,
+			onSubmit: (e) => Dt("reply", e),
+			error: Be.reply,
+			busy: L,
 			submitLabel: "Post reply",
 			submitIcon: "send"
 		}, (0, r.createElement)(_t, {
@@ -3485,13 +3547,13 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 		}), (0, r.createElement)(V, {
 			name: "mentions",
 			label: "Mention participant",
-			options: Ye(e.department_id),
+			options: Ze(e.department_id),
 			emptyLabel: "No mention"
 		}))) : null, n("edit") ? (0, r.createElement)(h, { title: "Edit description" }, (0, r.createElement)(yt, {
 			kind: "edit",
-			onSubmit: (e) => Ct("edit", e),
-			error: ze.edit,
-			busy: F,
+			onSubmit: (e) => Dt("edit", e),
+			error: Be.edit,
+			busy: L,
 			submitLabel: "Save revision"
 		}, (0, r.createElement)(_t, {
 			id: "ic-native-edit-body",
@@ -3500,9 +3562,9 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 			value: e.body
 		}))) : null, n("hide-reply") && o.length ? (0, r.createElement)(h, { title: "Moderate reply" }, (0, r.createElement)(yt, {
 			kind: "hide-reply",
-			onSubmit: (e) => Ct("hide-reply", e),
-			error: ze["hide-reply"],
-			busy: F,
+			onSubmit: (e) => Dt("hide-reply", e),
+			error: Be["hide-reply"],
+			busy: L,
 			submitLabel: "Hide reply"
 		}, (0, r.createElement)(V, {
 			name: "replyId",
@@ -3518,9 +3580,9 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 			label: "Moderation reason"
 		}))) : null, n("update") ? (0, r.createElement)(h, { title: "Update workflow" }, (0, r.createElement)(yt, {
 			kind: "update",
-			onSubmit: (e) => Ct("update", e),
-			error: ze.update,
-			busy: F,
+			onSubmit: (e) => Dt("update", e),
+			error: Be.update,
+			busy: L,
 			submitLabel: "Save progress"
 		}, (0, r.createElement)(vt, null, (0, r.createElement)(V, {
 			id: "ic-native-update-status",
@@ -3554,9 +3616,9 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 			value: e.waiting_for || ""
 		})))) : null, n("transfer") ? (0, r.createElement)(h, { title: "Transfer workspace" }, (0, r.createElement)(yt, {
 			kind: "transfer",
-			onSubmit: (e) => Ct("transfer", e),
-			error: ze.transfer,
-			busy: F,
+			onSubmit: (e) => Dt("transfer", e),
+			error: Be.transfer,
+			busy: L,
 			submitLabel: "Transfer thread",
 			submitIcon: "arrow-left-right"
 		}, (0, r.createElement)(vt, null, (0, r.createElement)(V, {
@@ -3564,25 +3626,25 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 			name: "departmentId",
 			label: "Destination workspace",
 			options: s,
-			value: qe,
+			value: Je,
 			emptyLabel: "Choose destination",
 			onChange: (e) => {
-				De(e.target.value), ke("");
+				Oe(e.target.value), Ae("");
 			},
 			required: !0
 		}), (0, r.createElement)(V, {
 			id: "ic-native-transfer-ownerId",
 			name: "ownerId",
 			label: "Destination owner",
-			options: Je(qe),
-			value: Oe,
+			options: Xe(Je),
+			value: ke,
 			emptyLabel: "Destination triage queue",
-			onChange: (e) => ke(e.target.value)
+			onChange: (e) => Ae(e.target.value)
 		})))) : null, n("request-close") ? (0, r.createElement)(h, { title: "Request closure" }, (0, r.createElement)(yt, {
 			kind: "request-close",
-			onSubmit: (e) => Ct("request-close", e),
-			error: ze["request-close"],
-			busy: F,
+			onSubmit: (e) => Dt("request-close", e),
+			error: Be["request-close"],
+			busy: L,
 			submitLabel: "Request closure"
 		}, (0, r.createElement)(V, {
 			id: "ic-native-request-close-outcome",
@@ -3597,9 +3659,9 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 			label: "Proposed resolution"
 		}))) : null, n("close") ? (0, r.createElement)(h, { title: "Close discussion" }, (0, r.createElement)(yt, {
 			kind: "close",
-			onSubmit: (e) => Ct("close", e),
-			error: ze.close,
-			busy: F,
+			onSubmit: (e) => Dt("close", e),
+			error: Be.close,
+			busy: L,
 			submitLabel: "Close thread"
 		}, (0, r.createElement)(V, {
 			id: "ic-native-close-outcome",
@@ -3618,7 +3680,7 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 		}), (0, r.createElement)(V, {
 			name: "creditedId",
 			label: "Credited employee",
-			options: Ye(e.department_id),
+			options: Ze(e.department_id),
 			value: e.owner_id || "",
 			emptyLabel: "Choose employee"
 		}), (0, r.createElement)(gt, {
@@ -3626,9 +3688,9 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 			label: "Attribution override reason"
 		}))) : null, n("request-reopen") ? (0, r.createElement)(h, { title: "Request reopening" }, (0, r.createElement)(yt, {
 			kind: "request-reopen",
-			onSubmit: (e) => Ct("request-reopen", e),
-			error: ze["request-reopen"],
-			busy: F,
+			onSubmit: (e) => Dt("request-reopen", e),
+			error: Be["request-reopen"],
+			busy: L,
 			submitLabel: "Request reopening"
 		}, (0, r.createElement)(_t, {
 			id: "ic-native-request-reopen-reason",
@@ -3636,9 +3698,9 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 			label: "Reason for requesting reopening"
 		}))) : null, n("reopen") ? (0, r.createElement)(h, { title: "Reopen discussion" }, (0, r.createElement)(yt, {
 			kind: "reopen",
-			onSubmit: (e) => Ct("reopen", e),
-			error: ze.reopen,
-			busy: F,
+			onSubmit: (e) => Dt("reopen", e),
+			error: Be.reopen,
+			busy: L,
 			submitLabel: "Reopen thread",
 			submitIcon: "rotate-ccw"
 		}, (0, r.createElement)(_t, {
@@ -3653,8 +3715,8 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 			value: e.target_date || ""
 		}))) : null)));
 	}
-	function Pt() {
-		return ce ? (0, r.createElement)("div", { className: "ic-page-stack" }, (0, r.createElement)(g, {
+	function Lt() {
+		return de ? (0, r.createElement)("div", { className: "ic-page-stack" }, (0, r.createElement)(g, {
 			eyebrow: "INTRACOM / OPERATIONS",
 			title: "Daily Toolbox",
 			description: "Live workload counts from the native discussion repository. Scheduled snapshots are not available."
@@ -3663,91 +3725,91 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 			description: "Filter live counts and the selected status queue."
 		}, (0, r.createElement)(yt, {
 			kind: "toolbox",
-			onSubmit: Ot,
-			error: ze.toolbox,
-			busy: F,
+			onSubmit: jt,
+			error: Be.toolbox,
+			busy: L,
 			submitLabel: "Apply scope",
 			submitIcon: "activity"
 		}, (0, r.createElement)(vt, null, (0, r.createElement)(V, {
 			name: "departmentId",
 			label: "Workspace",
-			options: L.filter((e) => e.id !== "HR"),
-			value: be.departmentId || "",
+			options: We.filter((e) => e.id !== "HR"),
+			value: P.departmentId || "",
 			emptyLabel: "All Group Workspaces"
 		}), (0, r.createElement)(V, {
 			name: "ownerId",
 			label: "Owner",
-			options: We,
-			value: be.ownerId || "",
+			options: Ge,
+			value: P.ownerId || "",
 			emptyLabel: "All owners"
 		})))), (0, r.createElement)("div", { className: "ic-metric-row ic-metric-row--four" }, ne.map((e) => (0, r.createElement)(u, {
 			key: e,
-			variant: k === e ? "primary" : "secondary",
+			variant: N === e ? "primary" : "secondary",
 			className: "ic-metric-card",
-			onClick: () => xt(e),
-			disabled: F
-		}, (0, r.createElement)("span", { className: "ic-metric-card__label" }, e), " · ", (0, r.createElement)("strong", { className: "ic-metric-card__value" }, ce.counts?.[e] ?? 0)))), (0, r.createElement)("div", { className: "ic-metric-row" }, [
-			["High priority", ce.highPriority ?? 0],
-			["Due / overdue", ce.dueOrOverdue ?? 0],
-			["Unassigned", ce.unassigned ?? 0]
+			onClick: () => Et(e),
+			disabled: L
+		}, (0, r.createElement)("span", { className: "ic-metric-card__label" }, e), " · ", (0, r.createElement)("strong", { className: "ic-metric-card__value" }, de.counts?.[e] ?? 0)))), (0, r.createElement)("div", { className: "ic-metric-row" }, [
+			["High priority", de.highPriority ?? 0],
+			["Due / overdue", de.dueOrOverdue ?? 0],
+			["Unassigned", de.unassigned ?? 0]
 		].map(([e, t]) => (0, r.createElement)(h, {
 			key: e,
 			title: e
-		}, (0, r.createElement)("strong", { className: "ic-metric-card__value" }, t)))), (0, r.createElement)(h, { title: k + " queue" }, At(), D ? (0, r.createElement)("div", { className: "ic-form__actions" }, (0, r.createElement)(u, {
-			onClick: Dt,
-			disabled: F
+		}, (0, r.createElement)("strong", { className: "ic-metric-card__value" }, t)))), (0, r.createElement)(h, { title: N + " queue" }, Nt(), ce ? (0, r.createElement)("div", { className: "ic-form__actions" }, (0, r.createElement)(u, {
+			onClick: At,
+			disabled: L
 		}, "Load more")) : null)) : (0, r.createElement)(y, { label: "Loading Daily Toolbox…" });
 	}
-	function Ft() {
+	function Rt() {
 		return (0, r.createElement)("div", { className: "ic-page-stack" }, (0, r.createElement)(g, {
 			eyebrow: "INTRACOM / WORKSPACES",
 			title: "Department Workspaces",
 			description: "Browse real native discussions in the departments available to the signed CRM account."
-		}), (0, r.createElement)("div", { className: "ic-department-grid" }, L.map((e) => (0, r.createElement)(u, {
+		}), (0, r.createElement)("div", { className: "ic-department-grid" }, We.map((e) => (0, r.createElement)(u, {
 			key: e.id,
-			variant: ve === e.id ? "primary" : "secondary",
+			variant: M === e.id ? "primary" : "secondary",
 			className: "ic-department-tile",
-			onClick: () => mt(e.id),
-			disabled: F
+			onClick: () => Tt(e.id),
+			disabled: L
 		}, (0, r.createElement)(l, {
 			name: "building",
 			size: 17
-		}), (0, r.createElement)("span", null, e.name), (0, r.createElement)(d, { tone: e.canPost ? "success" : "neutral" }, e.canPost ? "Can post" : "Read")))), ve ? (0, r.createElement)("div", { className: "ic-page-stack" }, (0, r.createElement)("div", { className: "ic-list-heading" }, (0, r.createElement)("h2", null, z(ve)), Ge.some((e) => e.id === ve) ? (0, r.createElement)(u, {
+		}), (0, r.createElement)("span", null, e.name), (0, r.createElement)(d, { tone: e.canPost ? "success" : "neutral" }, e.canPost ? "Can post" : "Read")))), M ? (0, r.createElement)("div", { className: "ic-page-stack" }, (0, r.createElement)("div", { className: "ic-list-heading" }, (0, r.createElement)("h2", null, Ye(M)), B.some((e) => e.id === M) ? (0, r.createElement)(u, {
 			variant: "primary",
-			onClick: () => it("new", ve)
+			onClick: () => xt("new", M)
 		}, (0, r.createElement)(l, {
 			name: "plus",
 			size: 15
 		}), "New thread in this department") : null), ...[
-			["Pinned threads", T.filter((e) => e.pinned)],
-			["Active threads", T.filter((e) => !e.pinned && e.status !== "Closed")],
-			["Closed threads", T.filter((e) => !e.pinned && e.status === "Closed")]
+			["Pinned threads", oe.filter((e) => e.pinned)],
+			["Active threads", oe.filter((e) => !e.pinned && e.status !== "Closed")],
+			["Closed threads", oe.filter((e) => !e.pinned && e.status === "Closed")]
 		].map(([e, t]) => (0, r.createElement)(h, {
 			key: e,
 			title: e
 		}, (0, r.createElement)(bt, {
 			items: t,
-			people: We,
-			departments: L,
-			onOpen: Et
-		}))), D ? (0, r.createElement)("div", { className: "ic-form__actions" }, (0, r.createElement)(u, {
-			onClick: Dt,
-			disabled: F
+			people: Ge,
+			departments: We,
+			onOpen: kt
+		}))), ce ? (0, r.createElement)("div", { className: "ic-form__actions" }, (0, r.createElement)(u, {
+			onClick: At,
+			disabled: L
 		}, "Load more")) : null) : (0, r.createElement)(v, {
 			title: "Select a department",
 			description: "Choose a department to view its pinned, active and closed discussions."
 		}));
 	}
-	function It(e, t) {
+	function zt(e, t) {
 		return (0, r.createElement)("div", { className: "ic-table-wrap" }, (0, r.createElement)("table", { className: "ic-data-table" }, (0, r.createElement)("thead", null, (0, r.createElement)("tr", null, e.map((e) => (0, r.createElement)("th", { key: e }, e)))), (0, r.createElement)("tbody", null, t.length ? t.map((e, t) => (0, r.createElement)("tr", { key: t }, e.map((e, t) => (0, r.createElement)("td", { key: t }, e ?? "—")))) : (0, r.createElement)("tr", null, (0, r.createElement)("td", { colSpan: e.length }, "No activity in this reporting range.")))));
 	}
-	function Lt() {
-		if (!w?.canReport) return (0, r.createElement)(v, {
+	function Bt() {
+		if (!E?.canReport) return (0, r.createElement)(v, {
 			title: "Management Reports unavailable",
 			description: "The native repository did not provide the reporting capability for this account."
 		});
-		if (!ue) return (0, r.createElement)(y, { label: "Loading Management Reports…" });
-		let e = ue.people || [], t = [
+		if (!pe) return (0, r.createElement)(y, { label: "Loading Management Reports…" });
+		let e = pe.people || [], t = [
 			["Most Active Users", "total"],
 			["Most Thread Creators", "threads"],
 			["Most Replies", "replies"]
@@ -3758,47 +3820,47 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 			description: "Published group activity. HR is excluded; office attribution and Monthly Top 3 finalization are not available."
 		}), (0, r.createElement)(h, { title: "Reporting filters" }, (0, r.createElement)(yt, {
 			kind: "report",
-			onSubmit: kt,
-			error: ze.report,
-			busy: F,
+			onSubmit: Mt,
+			error: Be.report,
+			busy: L,
 			submitLabel: "Apply filters",
 			submitIcon: "activity"
 		}, (0, r.createElement)(vt, null, (0, r.createElement)(gt, {
 			name: "start",
 			label: "Start",
-			value: j.start,
+			value: I.start,
 			type: "date",
 			required: !0
 		}), (0, r.createElement)(gt, {
 			name: "end",
 			label: "End",
-			value: j.end,
+			value: I.end,
 			type: "date",
 			required: !0
 		}), (0, r.createElement)(V, {
 			name: "departmentId",
 			label: "Workspace",
-			options: L.filter((e) => e.id !== "HR"),
-			value: j.departmentId || "",
+			options: We.filter((e) => e.id !== "HR"),
+			value: I.departmentId || "",
 			emptyLabel: "All Group Workspaces"
 		}), (0, r.createElement)(V, {
 			name: "company",
 			label: "Company",
-			options: [...new Set(We.map((e) => e.company).filter(Boolean))],
-			value: j.company || "",
+			options: [...new Set(Ge.map((e) => e.company).filter(Boolean))],
+			value: I.company || "",
 			emptyLabel: "All companies"
-		})))), (0, r.createElement)("p", { className: "ic-report-summary" }, (ue.contributors ?? 0) + " distinct contributors · Refreshed " + ft(ue.refreshedAt)), (0, r.createElement)(h, { title: "Weekly activity" }, It([
+		})))), (0, r.createElement)("p", { className: "ic-report-summary" }, (pe.contributors ?? 0) + " distinct contributors · Refreshed " + ft(pe.refreshedAt)), (0, r.createElement)(h, { title: "Weekly activity" }, zt([
 			"Week starting",
 			"Threads",
 			"Replies"
-		], (ue.weekly || []).map((e) => [
+		], (pe.weekly || []).map((e) => [
 			e.week,
 			e.threads,
 			e.replies
 		]))), t.map(([t, n]) => (0, r.createElement)(h, {
 			key: n,
 			title: t
-		}, It([
+		}, zt([
 			"Employee",
 			"Threads",
 			"Replies",
@@ -3808,43 +3870,43 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 			e.threads,
 			e.replies,
 			e.total
-		])))), (0, r.createElement)(h, { title: "Participation by Department" }, It([
+		])))), (0, r.createElement)(h, { title: "Participation by Department" }, zt([
 			"Department",
 			"Threads",
 			"Replies",
 			"Contributors"
-		], (ue.departments || []).map((e) => [
-			z(e.department_id),
+		], (pe.departments || []).map((e) => [
+			Ye(e.department_id),
 			e.threads,
 			e.replies,
 			e.contributors
 		]))));
 	}
-	function Rt() {
-		return fe === "feed" ? jt() : fe === "toolbox" ? Pt() : fe === "departments" ? Ft() : fe === "new" ? Mt() : fe === "detail" ? Nt() : fe === "reports" ? Lt() : (0, r.createElement)(v, { title: "Page unavailable" });
+	function Vt() {
+		return k === "feed" ? Pt() : k === "toolbox" ? Lt() : k === "departments" ? Rt() : k === "new" ? Ft() : k === "detail" ? It() : k === "reports" ? Bt() : (0, r.createElement)(v, { title: "Page unavailable" });
 	}
-	if (Ae && !w) return (0, r.createElement)("section", {
+	if (je && !E) return (0, r.createElement)("section", {
 		className: "intracom ic-portal",
 		"aria-label": "INTRACOM Portal",
 		"data-ic-renderer": "react-native"
 	}, (0, r.createElement)(y, { label: "Loading native INTRACOM data…" }));
-	if (Le) return (0, r.createElement)("section", {
+	if (Re) return (0, r.createElement)("section", {
 		className: "intracom ic-portal",
 		"aria-label": "INTRACOM Portal",
 		"data-ic-renderer": "react-native"
 	}, (0, r.createElement)(b, {
 		title: "Native INTRACOM could not load",
-		description: Le,
-		onRetry: () => re((e) => e + 1),
+		description: Re,
+		onRetry: () => w((e) => e + 1),
 		retryLabel: "Retry INTRACOM"
 	}));
-	let zt = fe === "detail" ? { label: "Thread detail" } : ot.find((e) => e.id === fe) || ot[0], Bt = ot.filter((e) => (e.id !== "reports" || w?.canReport) && (e.id !== "new" || Ge.length > 0));
+	let Ht = k === "detail" ? { label: "Thread detail" } : ot.find((e) => e.id === k) || ot[0], H = ot.filter((e) => (e.id !== "reports" || E?.canReport) && (e.id !== "new" || B.length > 0));
 	return (0, r.createElement)("section", {
-		ref: _,
+		ref: x,
 		className: "intracom ic-portal",
 		"aria-label": "INTRACOM Portal",
 		"data-ic-renderer": "react-native",
-		"aria-busy": F ? "true" : "false"
+		"aria-busy": L ? "true" : "false"
 	}, (0, r.createElement)("aside", {
 		className: "ic-portal__sidebar",
 		"aria-label": "INTRACOM navigation"
@@ -3854,35 +3916,35 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 	}, "IC"), (0, r.createElement)("div", null, (0, r.createElement)("strong", null, "INTRACOM"), (0, r.createElement)("span", null, "Internal communications"))), (0, r.createElement)("nav", {
 		className: "ic-portal__nav",
 		"aria-label": "Portal sections"
-	}, Bt.map((e) => (0, r.createElement)(u, {
+	}, H.map((e) => (0, r.createElement)(u, {
 		key: e.id,
-		variant: fe === e.id ? "secondary" : "ghost",
-		className: "ic-portal__nav-item" + (fe === e.id ? " is-active" : ""),
-		"aria-current": fe === e.id ? "page" : void 0,
-		onClick: () => it(e.id),
-		disabled: F
+		variant: k === e.id ? "secondary" : "ghost",
+		className: "ic-portal__nav-item" + (k === e.id ? " is-active" : ""),
+		"aria-current": k === e.id ? "page" : void 0,
+		onClick: () => xt(e.id),
+		disabled: L
 	}, (0, r.createElement)("span", {
 		className: "ic-portal__nav-icon",
 		"aria-hidden": "true"
 	}, (0, r.createElement)(l, {
 		name: e.icon,
 		size: 18
-	})), (0, r.createElement)("span", { className: "ic-portal__nav-label" }, e.label)))), (0, r.createElement)("div", { className: "ic-portal__sidebar-footer" }, (0, r.createElement)("span", null, R?.name || "Signed in employee"), (0, r.createElement)(d, { tone: "success" }, "Native CRM data"))), (0, r.createElement)("div", { className: "ic-portal__main" }, (0, r.createElement)("header", { className: "ic-portal__topbar" }, (0, r.createElement)("div", { className: "ic-portal__breadcrumb" }, (0, r.createElement)("span", null, "Work Management"), (0, r.createElement)(l, {
+	})), (0, r.createElement)("span", { className: "ic-portal__nav-label" }, e.label)))), (0, r.createElement)("div", { className: "ic-portal__sidebar-footer" }, (0, r.createElement)("span", null, Ke?.name || "Signed in employee"), (0, r.createElement)(d, { tone: "success" }, "Native CRM data"))), (0, r.createElement)("div", { className: "ic-portal__main" }, (0, r.createElement)("header", { className: "ic-portal__topbar" }, (0, r.createElement)("div", { className: "ic-portal__breadcrumb" }, (0, r.createElement)("span", null, "Work Management"), (0, r.createElement)(l, {
 		name: "chevron-right",
 		size: 14
-	}), (0, r.createElement)("strong", null, zt.label)), (0, r.createElement)("div", { className: "ic-portal__topbar-actions" }, (0, r.createElement)("span", { className: "ic-portal__actor" }, "Signed in as " + (R?.name || "employee")), (0, r.createElement)(u, {
+	}), (0, r.createElement)("strong", null, Ht.label)), (0, r.createElement)("div", { className: "ic-portal__topbar-actions" }, (0, r.createElement)("span", { className: "ic-portal__actor" }, "Signed in as " + (Ke?.name || "employee")), (0, r.createElement)(u, {
 		variant: "secondary",
 		size: "small",
-		onClick: Tt,
-		disabled: F
+		onClick: Ot,
+		disabled: L
 	}, (0, r.createElement)(l, {
 		name: "rotate-ccw",
 		size: 15
-	}), wt(Fe)), Ge.length > 0 ? (0, r.createElement)(u, {
+	}), wt(Ie)), B.length > 0 ? (0, r.createElement)(u, {
 		variant: "primary",
 		size: "small",
-		onClick: () => it("new"),
-		disabled: F
+		onClick: () => xt("new"),
+		disabled: L
 	}, (0, r.createElement)(l, {
 		name: "plus",
 		size: 15
@@ -3890,10 +3952,10 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 		className: "ic-portal__notice",
 		role: "status",
 		"aria-live": "polite"
-	}, Fe || "Native CRM data · Changes are saved to the CRM."), (0, r.createElement)("main", {
+	}, Ie || "Native CRM data · Changes are saved to the CRM."), (0, r.createElement)("main", {
 		className: "ic-portal__content",
 		id: "ic-main-content"
-	}, Rt()), (0, r.createElement)("footer", { className: "ic-portal__footer" }, "INTRACOM Portal · Native repository integration.")));
+	}, Vt()), (0, r.createElement)("footer", { className: "ic-portal__footer" }, "INTRACOM Portal · Native repository integration.")));
 }
 function wt(e) {
 	return e === "Native CRM data refreshed." ? "Refreshed" : "Refresh";
@@ -3930,7 +3992,7 @@ function Et({ mode: e, props: t = {}, onReady: n }) {
 		a((e) => e + 1);
 	}
 	let s;
-	return s = e === "demo" ? (0, r.createElement)(Ze, { accountId: t.accountId || "" }) : e === "native" ? (0, r.createElement)(Ct, {
+	return s = e === "demo" ? (0, r.createElement)(Xe, { accountId: t.accountId || "" }) : e === "native" ? (0, r.createElement)(Ct, {
 		...t,
 		onReady: n,
 		key: i
@@ -4460,21 +4522,21 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		}
 		return null;
 	}
-	var S = Object.assign, re = Symbol.for("react.element"), C = Symbol.for("react.transitional.element"), ie = Symbol.for("react.portal"), w = Symbol.for("react.fragment"), ae = Symbol.for("react.strict_mode"), T = Symbol.for("react.profiler"), E = Symbol.for("react.consumer"), D = Symbol.for("react.context"), oe = Symbol.for("react.forward_ref"), O = Symbol.for("react.suspense"), se = Symbol.for("react.suspense_list"), ce = Symbol.for("react.memo"), le = Symbol.for("react.lazy"), ue = Symbol.for("react.activity"), de = Symbol.for("react.legacy_hidden"), fe = Symbol.for("react.memo_cache_sentinel"), pe = Symbol.for("react.view_transition"), me = Symbol.for("react.recoverable"), he = Symbol.iterator;
-	function ge(e) {
-		return typeof e != "object" || !e ? null : (e = he && e[he] || e["@@iterator"], typeof e == "function" ? e : null);
+	var S = Object.assign, re = Symbol.for("react.element"), C = Symbol.for("react.transitional.element"), ie = Symbol.for("react.portal"), w = Symbol.for("react.fragment"), ae = Symbol.for("react.strict_mode"), T = Symbol.for("react.profiler"), E = Symbol.for("react.consumer"), D = Symbol.for("react.context"), oe = Symbol.for("react.forward_ref"), se = Symbol.for("react.suspense"), ce = Symbol.for("react.suspense_list"), le = Symbol.for("react.memo"), O = Symbol.for("react.lazy"), ue = Symbol.for("react.activity"), de = Symbol.for("react.legacy_hidden"), fe = Symbol.for("react.memo_cache_sentinel"), pe = Symbol.for("react.view_transition"), me = Symbol.for("react.recoverable"), k = Symbol.iterator;
+	function he(e) {
+		return typeof e != "object" || !e ? null : (e = k && e[k] || e["@@iterator"], typeof e == "function" ? e : null);
 	}
-	var _e = Symbol.for("react.client.reference");
-	function ve(e) {
+	var ge = Symbol.for("react.client.reference");
+	function _e(e) {
 		if (e == null) return null;
-		if (typeof e == "function") return e.$$typeof === _e ? null : e.displayName || e.name || null;
+		if (typeof e == "function") return e.$$typeof === ge ? null : e.displayName || e.name || null;
 		if (typeof e == "string") return e;
 		switch (e) {
 			case w: return "Fragment";
 			case T: return "Profiler";
 			case ae: return "StrictMode";
-			case O: return "Suspense";
-			case se: return "SuspenseList";
+			case se: return "Suspense";
+			case ce: return "SuspenseList";
 			case ue: return "Activity";
 			case pe: return "ViewTransition";
 		}
@@ -4485,33 +4547,33 @@ var Dt = /* @__PURE__ */ e(((e) => {
 			case oe:
 				var t = e.render;
 				return e = e.displayName, e ||= (e = t.displayName || t.name || "", e === "" ? "ForwardRef" : "ForwardRef(" + e + ")"), e;
-			case ce: return t = e.displayName || null, t === null ? ve(e.type) || "Memo" : t;
-			case le:
+			case le: return t = e.displayName || null, t === null ? _e(e.type) || "Memo" : t;
+			case O:
 				t = e._payload, e = e._init;
 				try {
-					return ve(e(t));
+					return _e(e(t));
 				} catch {}
 		}
 		return null;
 	}
-	var ye = Array.isArray, k = r.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, A = i.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, be = {
+	var A = Array.isArray, j = r.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, M = i.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, ve = {
 		pending: !1,
 		data: null,
 		method: null,
 		action: null
-	}, xe = [], j = -1;
-	function M(e) {
+	}, N = [], ye = -1;
+	function P(e) {
 		return { current: e };
 	}
-	function N(e) {
-		0 > j || (e.current = xe[j], xe[j] = null, j--);
+	function F(e) {
+		0 > ye || (e.current = N[ye], N[ye] = null, ye--);
 	}
-	function P(e, t) {
-		j++, xe[j] = e.current, e.current = t;
+	function I(e, t) {
+		ye++, N[ye] = e.current, e.current = t;
 	}
-	var Se = M(null), Ce = M(null), we = M(null), Te = M(null);
-	function Ee(e, t) {
-		switch (P(we, t), P(Ce, e), P(Se, null), t.nodeType) {
+	var be = P(null), xe = P(null), Se = P(null), Ce = P(null);
+	function we(e, t) {
+		switch (I(Se, t), I(xe, e), I(be, null), t.nodeType) {
 			case 9:
 			case 11:
 				e = (e = t.documentElement) && (e = e.namespaceURI) ? up(e) : 0;
@@ -4527,34 +4589,34 @@ var Dt = /* @__PURE__ */ e(((e) => {
 				default: e = 0;
 			}
 		}
-		N(Se), P(Se, e);
+		F(be), I(be, e);
 	}
-	function De() {
-		N(Se), N(Ce), N(we);
+	function Te() {
+		F(be), F(xe), F(Se);
 	}
-	function Oe(e) {
+	function Ee(e) {
 		var t = e.memoizedState;
-		t !== null && (sh._currentValue = t.memoizedState, P(Te, e)), t = Se.current;
+		t !== null && (sh._currentValue = t.memoizedState, I(Ce, e)), t = be.current;
 		var n = dp(t, e.type);
-		t !== n && (P(Ce, e), P(Se, n));
+		t !== n && (I(xe, e), I(be, n));
 	}
-	function ke(e) {
-		Ce.current === e && (N(Se), N(Ce)), Te.current === e && (N(Te), sh._currentValue = be);
+	function De(e) {
+		xe.current === e && (F(be), F(xe)), Ce.current === e && (F(Ce), sh._currentValue = ve);
 	}
-	var Ae, je;
-	function Me(e) {
-		if (Ae === void 0) try {
+	var Oe, ke;
+	function Ae(e) {
+		if (Oe === void 0) try {
 			throw Error();
 		} catch (e) {
 			var t = e.stack.trim().match(/\n( *(at )?)/);
-			Ae = t && t[1] || "", je = -1 < e.stack.indexOf("\n    at") ? " (<anonymous>)" : -1 < e.stack.indexOf("@") ? "@unknown:0:0" : "";
+			Oe = t && t[1] || "", ke = -1 < e.stack.indexOf("\n    at") ? " (<anonymous>)" : -1 < e.stack.indexOf("@") ? "@unknown:0:0" : "";
 		}
-		return "\n" + Ae + e + je;
+		return "\n" + Oe + e + ke;
 	}
-	var Ne = !1;
-	function F(e, t) {
-		if (!e || Ne) return "";
-		Ne = !0;
+	var je = !1;
+	function Me(e, t) {
+		if (!e || je) return "";
+		je = !0;
 		var n = Error.prepareStackTrace;
 		Error.prepareStackTrace = void 0;
 		try {
@@ -4625,50 +4687,50 @@ var Dt = /* @__PURE__ */ e(((e) => {
 				}
 			}
 		} finally {
-			Ne = !1, Error.prepareStackTrace = n;
+			je = !1, Error.prepareStackTrace = n;
 		}
-		return (n = e ? e.displayName || e.name : "") ? Me(n) : "";
+		return (n = e ? e.displayName || e.name : "") ? Ae(n) : "";
 	}
-	function Pe(e, t) {
+	function Ne(e, t) {
 		switch (e.tag) {
 			case 26:
 			case 27:
-			case 5: return Me(e.type);
-			case 16: return Me("Lazy");
-			case 13: return e.child !== t && t !== null ? Me("Suspense Fallback") : Me("Suspense");
-			case 19: return Me("SuspenseList");
+			case 5: return Ae(e.type);
+			case 16: return Ae("Lazy");
+			case 13: return e.child !== t && t !== null ? Ae("Suspense Fallback") : Ae("Suspense");
+			case 19: return Ae("SuspenseList");
 			case 0:
-			case 15: return F(e.type, !1);
-			case 11: return F(e.type.render, !1);
-			case 1: return F(e.type, !0);
-			case 31: return Me("Activity");
-			case 30: return Me("ViewTransition");
+			case 15: return Me(e.type, !1);
+			case 11: return Me(e.type.render, !1);
+			case 1: return Me(e.type, !0);
+			case 31: return Ae("Activity");
+			case 30: return Ae("ViewTransition");
 			default: return "";
 		}
 	}
-	function Fe(e) {
+	function Pe(e) {
 		try {
 			var t = "", n = null;
 			do
-				t += Pe(e, n), n = e, e = e.return;
+				t += Ne(e, n), n = e, e = e.return;
 			while (e);
 			return t;
 		} catch (e) {
 			return "\nError generating stack: " + e.message + "\n" + e.stack;
 		}
 	}
-	var Ie = Object.prototype.hasOwnProperty, Le = t.unstable_scheduleCallback, Re = t.unstable_cancelCallback, ze = t.unstable_shouldYield, Be = t.unstable_requestPaint, Ve = t.unstable_now, He = t.unstable_getCurrentPriorityLevel, I = t.unstable_ImmediatePriority, Ue = t.unstable_UserBlockingPriority, L = t.unstable_NormalPriority, We = t.unstable_LowPriority, R = t.unstable_IdlePriority, Ge = t.log, Ke = t.unstable_setDisableYieldValue, qe = null, z = null;
-	function Je(e) {
-		if (typeof Ge == "function" && Ke(e), z && typeof z.setStrictMode == "function") try {
-			z.setStrictMode(qe, e);
+	var L = Object.prototype.hasOwnProperty, Fe = t.unstable_scheduleCallback, Ie = t.unstable_cancelCallback, Le = t.unstable_shouldYield, Re = t.unstable_requestPaint, ze = t.unstable_now, Be = t.unstable_getCurrentPriorityLevel, Ve = t.unstable_ImmediatePriority, He = t.unstable_UserBlockingPriority, Ue = t.unstable_NormalPriority, R = t.unstable_LowPriority, z = t.unstable_IdlePriority, We = t.log, Ge = t.unstable_setDisableYieldValue, Ke = null, B = null;
+	function qe(e) {
+		if (typeof We == "function" && Ge(e), B && typeof B.setStrictMode == "function") try {
+			B.setStrictMode(Ke, e);
 		} catch {}
 	}
-	var Ye = Math.clz32 ? Math.clz32 : Qe, Xe = Math.log, Ze = Math.LN2;
-	function Qe(e) {
-		return e >>>= 0, e === 0 ? 32 : 31 - (Xe(e) / Ze | 0) | 0;
+	var Je = Math.clz32 ? Math.clz32 : Ze, Ye = Math.log, Xe = Math.LN2;
+	function Ze(e) {
+		return e >>>= 0, e === 0 ? 32 : 31 - (Ye(e) / Xe | 0) | 0;
 	}
-	var $e = 256, et = 262144, tt = 4194304;
-	function nt(e) {
+	var Qe = 256, $e = 262144, et = 4194304;
+	function tt(e) {
 		var t = e & 42;
 		if (t !== 0) return t;
 		switch (e & -e) {
@@ -4706,13 +4768,13 @@ var Dt = /* @__PURE__ */ e(((e) => {
 			default: return e;
 		}
 	}
-	function B(e, t, n) {
+	function nt(e, t, n) {
 		var r = e.pendingLanes;
 		if (r === 0) return 0;
 		var i = 0, a = e.suspendedLanes, o = e.pingedLanes;
 		e = e.warmLanes;
 		var s = r & 134217727;
-		return s === 0 ? (s = r & ~a, s === 0 ? o === 0 ? n || (n = r & ~e, n !== 0 && (i = nt(n))) : i = nt(o) : i = nt(s)) : (r = s & ~a, r === 0 ? (o &= s, o === 0 ? n || (n = s & ~e, n !== 0 && (i = nt(n))) : i = nt(o)) : i = nt(r)), i === 0 ? 0 : t !== 0 && t !== i && (t & a) === 0 && (a = i & -i, n = t & -t, a >= n || a === 32 && n & 4194048) ? t : i;
+		return s === 0 ? (s = r & ~a, s === 0 ? o === 0 ? n || (n = r & ~e, n !== 0 && (i = tt(n))) : i = tt(o) : i = tt(s)) : (r = s & ~a, r === 0 ? (o &= s, o === 0 ? n || (n = s & ~e, n !== 0 && (i = tt(n))) : i = tt(o)) : i = tt(r)), i === 0 ? 0 : t !== 0 && t !== i && (t & a) === 0 && (a = i & -i, n = t & -t, a >= n || a === 32 && n & 4194048) ? t : i;
 	}
 	function rt(e, t) {
 		return (e.pendingLanes & ~(e.suspendedLanes & ~e.pingedLanes) & t) === 0;
@@ -4721,7 +4783,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		t & 8 && (t |= t & 32);
 		var n = e.entangledLanes;
 		if (n !== 0) for (e = e.entanglements, n &= t; 0 < n;) {
-			var r = 31 - Ye(n), i = 1 << r;
+			var r = 31 - Je(n), i = 1 << r;
 			t |= e[r], n &= ~i;
 		}
 		return t;
@@ -4763,8 +4825,8 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		}
 	}
 	function ot() {
-		var e = tt;
-		return tt <<= 1, !(tt & 62914560) && (tt = 4194304), e;
+		var e = et;
+		return et <<= 1, !(et & 62914560) && (et = 4194304), e;
 	}
 	function st(e) {
 		for (var t = [], n = 0; 31 > n; n++) t.push(e);
@@ -4778,7 +4840,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		e.pendingLanes = n, e.suspendedLanes = 0, e.pingedLanes = 0, e.warmLanes = 0, e.expiredLanes &= n, e.entangledLanes &= n, e.errorRecoveryDisabledLanes &= n, e.shellSuspendCounter = 0;
 		var s = e.entanglements, c = e.expirationTimes, l = e.hiddenUpdates;
 		for (n = o & ~n; 0 < n;) {
-			var u = 31 - Ye(n), d = 1 << u;
+			var u = 31 - Je(n), d = 1 << u;
 			s[u] = 0, c[u] = -1;
 			var f = l[u];
 			if (f !== null) for (l[u] = null, u = 0; u < f.length; u++) {
@@ -4791,13 +4853,13 @@ var Dt = /* @__PURE__ */ e(((e) => {
 	}
 	function ut(e, t, n) {
 		e.pendingLanes |= t, e.suspendedLanes &= ~t;
-		var r = 31 - Ye(t);
+		var r = 31 - Je(t);
 		e.entangledLanes |= t, e.entanglements[r] = e.entanglements[r] | 1073741824 | n & 261930;
 	}
 	function dt(e, t) {
 		var n = e.entangledLanes |= t;
 		for (e = e.entanglements; n;) {
-			var r = 31 - Ye(n), i = 1 << r;
+			var r = 31 - Je(n), i = 1 << r;
 			i & t | e[r] & t && (e[r] |= t), n &= ~i;
 		}
 	}
@@ -4847,15 +4909,15 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		return e &= -e, 2 < e ? 8 < e ? e & 134217727 ? 32 : 268435456 : 8 : 2;
 	}
 	function ht() {
-		var e = A.p;
+		var e = M.p;
 		return e === 0 ? (e = window.event, e === void 0 ? 32 : Ch(e.type)) : e;
 	}
 	function gt(e, t) {
-		var n = A.p;
+		var n = M.p;
 		try {
-			return A.p = e, t();
+			return M.p = e, t();
 		} finally {
-			A.p = n;
+			M.p = n;
 		}
 	}
 	var V = Math.random().toString(36).slice(2), _t = "__reactFiber$" + V, vt = "__reactProps$" + V, yt = "__reactContainer$" + V, bt = "__reactEvents$" + V, xt = "__reactListeners$" + V, St = "__reactHandles$" + V, Ct = "__reactResources$" + V, wt = "__reactMarker$" + V, Tt = "__reactLoad$" + V;
@@ -4911,7 +4973,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 	}
 	var zt = RegExp("^[:A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD][:A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD\\-.0-9\\u00B7\\u0300-\\u036F\\u203F-\\u2040]*$"), Bt = {}, Vt = {};
 	function Ht(e) {
-		return Ie.call(Vt, e) ? !0 : Ie.call(Bt, e) ? !1 : zt.test(e) ? Vt[e] = !0 : (Bt[e] = !0, !1);
+		return L.call(Vt, e) ? !0 : L.call(Bt, e) ? !1 : zt.test(e) ? Vt[e] = !0 : (Bt[e] = !0, !1);
 	}
 	var H = !1;
 	function Ut() {
@@ -5065,7 +5127,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		if (t == null) {
 			if (r != null) {
 				if (n != null) throw Error(a(92));
-				if (ye(r)) {
+				if (A(r)) {
 					if (1 < r.length) throw Error(a(93));
 					r = r[0];
 				}
@@ -5603,7 +5665,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		if (n.length !== r.length) return !1;
 		for (r = 0; r < n.length; r++) {
 			var i = n[r];
-			if (!Ie.call(t, i) || !Rr(e[i], t[i])) return !1;
+			if (!L.call(t, i) || !Rr(e[i], t[i])) return !1;
 		}
 		return !0;
 	}
@@ -5774,7 +5836,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		var r = e.alternate;
 		r !== null && (r.lanes |= n);
 		for (var i = !1, a = e.return; a !== null;) a.childLanes |= n, r = a.alternate, r !== null && (r.childLanes |= n), a.tag === 22 && (e = a.stateNode, e === null || e._visibility & 1 || (i = !0)), e = a, a = a.return;
-		return e.tag === 3 ? (a = e.stateNode, i && t !== null && (i = 31 - Ye(n), e = a.hiddenUpdates, r = e[i], r === null ? e[i] = [t] : r.push(t), t.lane = n | 536870912), a) : null;
+		return e.tag === 3 ? (a = e.stateNode, i && t !== null && (i = 31 - Je(n), e = a.hiddenUpdates, r = e[i], r === null ? e[i] = [t] : r.push(t), t.lane = n | 536870912), a) : null;
 	}
 	function Ei(e) {
 		if (50 < kd) throw kd = 0, Ad = null, Error(a(185));
@@ -5809,7 +5871,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 	function Ni(e, t, n, r, i, o) {
 		var s = 0;
 		if (r = e, typeof r == "function") Ai(r) && (s = 1);
-		else if (typeof r == "string") s = qm(e, n, Se.current) ? 26 : e === "html" || e === "head" || e === "body" ? 27 : 5;
+		else if (typeof r == "string") s = qm(e, n, be.current) ? 26 : e === "html" || e === "head" || e === "body" ? 27 : 5;
 		else a: switch (r) {
 			case ue: return e = ki(31, n, t, i), e.elementType = ue, e.lanes = o, e;
 			case w: return Pi(n.children, i, o, t);
@@ -5817,8 +5879,8 @@ var Dt = /* @__PURE__ */ e(((e) => {
 				s = 8, i |= 24;
 				break;
 			case T: return e = ki(12, n, t, i | 2), e.elementType = T, e.lanes = o, e;
-			case O: return e = ki(13, n, t, i), e.elementType = O, e.lanes = o, e;
-			case se: return e = ki(19, n, t, i), e.elementType = se, e.lanes = o, e;
+			case se: return e = ki(13, n, t, i), e.elementType = se, e.lanes = o, e;
+			case ce: return e = ki(19, n, t, i), e.elementType = ce, e.lanes = o, e;
 			case de:
 			case pe: return e = i | 32, e = ki(30, n, t, e), e.elementType = pe, e.lanes = o, e.stateNode = {
 				autoName: null,
@@ -5837,10 +5899,10 @@ var Dt = /* @__PURE__ */ e(((e) => {
 					case oe:
 						s = 11;
 						break a;
-					case ce:
+					case le:
 						s = 14;
 						break a;
-					case le:
+					case O:
 						s = 16, r = null;
 						break a;
 				}
@@ -5872,13 +5934,13 @@ var Dt = /* @__PURE__ */ e(((e) => {
 			return n === void 0 ? (t = {
 				value: e,
 				source: t,
-				stack: Fe(t)
+				stack: Pe(t)
 			}, Ri.set(e, t), t) : n;
 		}
 		return {
 			value: e,
 			source: t,
-			stack: Fe(t)
+			stack: Pe(t)
 		};
 	}
 	var Bi = [], Vi = 0, Hi = null, Ui = 0, Wi = [], Gi = 0, Ki = null, qi = 1, Ji = "";
@@ -5889,12 +5951,12 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		Wi[Gi++] = qi, Wi[Gi++] = Ji, Wi[Gi++] = Ki, Ki = e;
 		var r = qi;
 		e = Ji;
-		var i = 32 - Ye(r) - 1;
+		var i = 32 - Je(r) - 1;
 		r &= ~(1 << i), n += 1;
-		var a = 32 - Ye(t) + i;
+		var a = 32 - Je(t) + i;
 		if (30 < a) {
 			var o = i - i % 5;
-			a = (r & (1 << o) - 1).toString(32), r >>= o, i -= o, qi = 1 << 32 - Ye(t) + i | n << i | r, Ji = a + e;
+			a = (r & (1 << o) - 1).toString(32), r >>= o, i -= o, qi = 1 << 32 - Je(t) + i | n << i | r, Ji = a + e;
 		} else qi = 1 << a | n << i | r, Ji = e;
 	}
 	function Zi(e) {
@@ -5984,12 +6046,12 @@ var Dt = /* @__PURE__ */ e(((e) => {
 	function da(e) {
 		na === null ? na = [e] : na.push(e);
 	}
-	var fa = M(null), pa = null, ma = null;
+	var fa = P(null), pa = null, ma = null;
 	function ha(e, t, n) {
-		P(fa, t._currentValue), t._currentValue = n;
+		I(fa, t._currentValue), t._currentValue = n;
 	}
 	function ga(e) {
-		e._currentValue = fa.current, N(fa);
+		e._currentValue = fa.current, F(fa);
 	}
 	function _a(e, t, n) {
 		for (; e !== null;) {
@@ -6047,7 +6109,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 					var c = i.type;
 					Rr(i.pendingProps.value, s.value) || (e === null ? e = [c] : e.push(c));
 				}
-			} else if (i === Te.current) {
+			} else if (i === Ce.current) {
 				if (s = i.alternate, s === null) throw Error(a(387));
 				s.memoizedState.memoizedState !== i.memoizedState.memoizedState && (e === null ? e = [sh] : e.push(sh));
 			}
@@ -6170,9 +6232,9 @@ var Dt = /* @__PURE__ */ e(((e) => {
 			for (r.status = "rejected", r.reason = e, e = 0; e < n.length; e++) (0, n[e])(void 0);
 		}), r;
 	}
-	var Va = k.S;
-	k.S = function(e, t) {
-		if (hd = Ve(), typeof t == "object" && t && typeof t.then == "function" && Ra(e, t), Ma !== null) for (var n = bf; n !== null;) ja(n, Ma), n = n.next;
+	var Va = j.S;
+	j.S = function(e, t) {
+		if (hd = ze(), typeof t == "object" && t && typeof t.then == "function" && Ra(e, t), Ma !== null) for (var n = bf; n !== null;) ja(n, Ma), n = n.next;
 		if (n = e.types, n !== null) {
 			for (var r = bf; r !== null;) ja(r, n), r = r.next;
 			if (Ia !== 0) {
@@ -6185,13 +6247,13 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		}
 		Va !== null && Va(e, t);
 	};
-	var Ha = M(null);
+	var Ha = P(null);
 	function Ua() {
 		var e = Ha.current;
 		return e === null ? $u.pooledCache : e;
 	}
 	function Wa(e, t) {
-		t === null ? P(Ha, Ha.current) : P(Ha, t.pool);
+		t === null ? I(Ha, Ha.current) : I(Ha, t.pool);
 	}
 	function Ga() {
 		var e = Ua();
@@ -6289,7 +6351,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		}
 		function l(e, t, n, r) {
 			var a = n.type;
-			return a === w ? (e = d(e, t, n.props.children, r, n.key), ao(e, n), e) : t !== null && (t.elementType === a || typeof a == "object" && a && a.$$typeof === le && Qa(a) === t.type) ? (t = i(t, n.props), ao(t, n), t.return = e, t) : (t = Ni(n.type, n.key, n.props, null, e.mode, r), ao(t, n), t.return = e, t);
+			return a === w ? (e = d(e, t, n.props.children, r, n.key), ao(e, n), e) : t !== null && (t.elementType === a || typeof a == "object" && a && a.$$typeof === O && Qa(a) === t.type) ? (t = i(t, n.props), ao(t, n), t.return = e, t) : (t = Ni(n.type, n.key, n.props, null, e.mode, r), ao(t, n), t.return = e, t);
 		}
 		function u(e, t, n, r) {
 			return t === null || t.tag !== 4 || t.stateNode.containerInfo !== n.containerInfo || t.stateNode.implementation !== n.implementation ? (t = Li(n, e.mode, r), t.return = e, t) : (t = i(t, n.children || []), t.return = e, t);
@@ -6303,9 +6365,9 @@ var Dt = /* @__PURE__ */ e(((e) => {
 				switch (t.$$typeof) {
 					case C: return n = Ni(t.type, t.key, t.props, null, e.mode, n), ao(n, t), n.return = e, n;
 					case ie: return t = Li(t, e.mode, n), t.return = e, t;
-					case le: return t = Qa(t), f(e, t, n);
+					case O: return t = Qa(t), f(e, t, n);
 				}
-				if (ye(t) || ge(t)) return t = Pi(t, e.mode, n, null), t.return = e, t;
+				if (A(t) || he(t)) return t = Pi(t, e.mode, n, null), t.return = e, t;
 				if (typeof t.then == "function") return f(e, io(t), n);
 				if (t.$$typeof === D) return f(e, Ca(e, t), n);
 				oo(e, t);
@@ -6319,9 +6381,9 @@ var Dt = /* @__PURE__ */ e(((e) => {
 				switch (n.$$typeof) {
 					case C: return n.key === i ? l(e, t, n, r) : null;
 					case ie: return n.key === i ? u(e, t, n, r) : null;
-					case le: return n = Qa(n), p(e, t, n, r);
+					case O: return n = Qa(n), p(e, t, n, r);
 				}
-				if (ye(n) || ge(n)) return i === null ? d(e, t, n, r, null) : null;
+				if (A(n) || he(n)) return i === null ? d(e, t, n, r, null) : null;
 				if (typeof n.then == "function") return p(e, t, io(n), r);
 				if (n.$$typeof === D) return p(e, t, Ca(e, n), r);
 				oo(e, n);
@@ -6334,9 +6396,9 @@ var Dt = /* @__PURE__ */ e(((e) => {
 				switch (r.$$typeof) {
 					case C: return e = e.get(r.key === null ? n : r.key) || null, l(t, e, r, i);
 					case ie: return e = e.get(r.key === null ? n : r.key) || null, u(t, e, r, i);
-					case le: return r = Qa(r), m(e, t, n, r, i);
+					case O: return r = Qa(r), m(e, t, n, r, i);
 				}
-				if (ye(r) || ge(r)) return e = e.get(n) || null, d(t, e, r, i, null);
+				if (A(r) || he(r)) return e = e.get(n) || null, d(t, e, r, i, null);
 				if (typeof r.then == "function") return m(e, t, n, io(r), i);
 				if (r.$$typeof === D) return m(e, t, n, Ca(t, r), i);
 				oo(t, r);
@@ -6396,7 +6458,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 											n(e, r.sibling), c = i(r, o.props.children), ao(c, o), c.return = e, e = c;
 											break a;
 										}
-									} else if (r.elementType === l || typeof l == "object" && l && l.$$typeof === le && Qa(l) === r.type) {
+									} else if (r.elementType === l || typeof l == "object" && l && l.$$typeof === O && Qa(l) === r.type) {
 										n(e, r.sibling), c = i(r, o.props), ao(c, o), c.return = e, e = c;
 										break a;
 									}
@@ -6424,11 +6486,11 @@ var Dt = /* @__PURE__ */ e(((e) => {
 							c = Li(o, e.mode, c), c.return = e, e = c;
 						}
 						return s(e);
-					case le: return o = Qa(o), _(e, r, o, c);
+					case O: return o = Qa(o), _(e, r, o, c);
 				}
-				if (ye(o)) return h(e, r, o, c);
-				if (ge(o)) {
-					if (l = ge(o), typeof l != "function") throw Error(a(150));
+				if (A(o)) return h(e, r, o, c);
+				if (he(o)) {
+					if (l = he(o), typeof l != "function") throw Error(a(150));
 					return o = l.call(o), g(e, r, o, c);
 				}
 				if (typeof o.then == "function") return _(e, r, io(o), c);
@@ -6598,39 +6660,39 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		var n = e.callbacks;
 		if (n !== null) for (e.callbacks = null, e = 0; e < n.length; e++) xo(n[e], t);
 	}
-	var Co = M(null), wo = M(0);
+	var Co = P(null), wo = P(0);
 	function To(e, t) {
-		e = id, P(wo, e), P(Co, t), id = e | t.baseLanes;
+		e = id, I(wo, e), I(Co, t), id = e | t.baseLanes;
 	}
 	function Eo() {
-		P(wo, id), P(Co, Co.current);
+		I(wo, id), I(Co, Co.current);
 	}
 	function Do() {
-		id = wo.current, N(Co), N(wo);
+		id = wo.current, F(Co), F(wo);
 	}
-	var Oo = M(null), ko = null;
+	var Oo = P(null), ko = null;
 	function Ao(e) {
 		var t = e.alternate;
-		P(Fo, Fo.current & 1), P(Oo, e), ko === null && (t === null || Co.current !== null || t.memoizedState !== null) && (ko = e);
+		I(Fo, Fo.current & 1), I(Oo, e), ko === null && (t === null || Co.current !== null || t.memoizedState !== null) && (ko = e);
 	}
 	function jo(e) {
-		P(Fo, Fo.current), P(Oo, e), ko === null && (ko = e);
+		I(Fo, Fo.current), I(Oo, e), ko === null && (ko = e);
 	}
 	function Mo(e) {
-		e.tag === 22 ? (P(Fo, Fo.current), P(Oo, e), ko === null && (ko = e)) : No();
+		e.tag === 22 ? (I(Fo, Fo.current), I(Oo, e), ko === null && (ko = e)) : No();
 	}
 	function No() {
-		P(Fo, Fo.current), P(Oo, Oo.current);
+		I(Fo, Fo.current), I(Oo, Oo.current);
 	}
 	function Po(e) {
-		N(Oo), ko === e && (ko = null), N(Fo);
+		F(Oo), ko === e && (ko = null), F(Fo);
 	}
-	var Fo = M(0);
+	var Fo = P(0);
 	function Io(e, t) {
-		P(Oo, Oo.current), P(Fo, t);
+		I(Oo, Oo.current), I(Fo, t);
 	}
 	function Lo(e) {
-		N(Fo), N(Oo), ko === e && (ko = null);
+		F(Fo), F(Oo), ko === e && (ko = null);
 	}
 	function Ro(e) {
 		for (var t = e; t !== null;) {
@@ -6662,10 +6724,10 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		return !0;
 	}
 	function Xo(e, t, n, r, i, a) {
-		return zo = a, W = t, t.memoizedState = null, t.updateQueue = null, t.lanes = 0, k.H = e === null || e.memoizedState === null ? pc : mc, Uo = !1, a = n(r, i), Uo = !1, Ho && (a = Qo(t, n, r, i)), Zo(e), a;
+		return zo = a, W = t, t.memoizedState = null, t.updateQueue = null, t.lanes = 0, j.H = e === null || e.memoizedState === null ? pc : mc, Uo = !1, a = n(r, i), Uo = !1, Ho && (a = Qo(t, n, r, i)), Zo(e), a;
 	}
 	function Zo(e) {
-		k.H = fc;
+		j.H = fc;
 		var t = G !== null && G.next !== null;
 		if (zo = 0, Bo = G = W = null, Vo = !1, Go = 0, Ko = null, t) throw Error(a(300));
 		e === null || jc || (e = e.dependencies, e !== null && ba(e) && (jc = !0));
@@ -6679,12 +6741,12 @@ var Dt = /* @__PURE__ */ e(((e) => {
 				var o = e.updateQueue;
 				o.lastEffect = null, o.events = null, o.stores = null, o.memoCache != null && (o.memoCache.index = 0);
 			}
-			k.H = hc, o = t(n, r);
+			j.H = hc, o = t(n, r);
 		} while (Ho);
 		return o;
 	}
 	function $o() {
-		var e = k.H, t = e.useState()[0];
+		var e = j.H, t = e.useState()[0];
 		return t = typeof t.then == "function" ? os(t) : t, e = e.useState()[0], (G === null ? null : G.memoizedState) !== e && (W.flags |= 1024), t;
 	}
 	function es() {
@@ -6743,7 +6805,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 	}
 	function os(e) {
 		var t = Go;
-		return Go += 1, Ko === null && (Ko = []), e = Za(Ko, e, t), t = W, (Bo === null ? t.memoizedState : Bo.next) === null && (t = t.alternate, k.H = t === null || t.memoizedState === null ? pc : mc), e;
+		return Go += 1, Ko === null && (Ko = []), e = Za(Ko, e, t), t = W, (Bo === null ? t.memoizedState : Bo.next) === null && (t = t.alternate, j.H = t === null || t.memoizedState === null ? pc : mc), e;
 	}
 	function ss(e) {
 		if (typeof e == "object" && e) {
@@ -6895,11 +6957,11 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		if (typeof e == "function") {
 			var n = e;
 			if (e = n(), Uo) {
-				Je(!0);
+				qe(!0);
 				try {
 					n();
 				} finally {
-					Je(!1);
+					qe(!1);
 				}
 			}
 		}
@@ -6930,21 +6992,21 @@ var Dt = /* @__PURE__ */ e(((e) => {
 					o.listeners.push(e);
 				}
 			};
-			k.T === null ? o.isTransition = !1 : n(!0), r(o), n = t.pending, n === null ? (o.next = t.pending = o, Ss(t, o)) : (o.next = n.next, t.pending = n.next = o);
+			j.T === null ? o.isTransition = !1 : n(!0), r(o), n = t.pending, n === null ? (o.next = t.pending = o, Ss(t, o)) : (o.next = n.next, t.pending = n.next = o);
 		}
 	}
 	function Ss(e, t) {
 		var n = t.action, r = t.payload, i = e.state;
 		if (t.isTransition) {
-			var a = k.T, o = {};
-			o.types = a === null ? null : a.types, k.T = o;
+			var a = j.T, o = {};
+			o.types = a === null ? null : a.types, j.T = o;
 			try {
-				var s = n(i, r), c = k.S;
+				var s = n(i, r), c = j.S;
 				c !== null && c(o, s), Cs(e, t, s);
 			} catch (n) {
 				Ts(e, t, n);
 			} finally {
-				a !== null && o.types !== null && (a.types = o.types), k.T = a;
+				a !== null && o.types !== null && (a.types = o.types), j.T = a;
 			}
 		} else try {
 			a = n(i, r), Cs(e, t, a);
@@ -7136,11 +7198,11 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		var r = n.memoizedState;
 		if (t !== null && Yo(t, r[1])) return r[0];
 		if (r = e(), Uo) {
-			Je(!0);
+			qe(!0);
 			try {
 				e();
 			} finally {
-				Je(!1);
+				qe(!1);
 			}
 		}
 		return n.memoizedState = [r, t], r;
@@ -7152,12 +7214,12 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		return Rr(n, t) ? n : Co.current === null ? !(zo & 106) || zo & 1073741824 && !(Y & 261930) ? (jc = !0, e.memoizedState = n) : (e = Md(), W.lanes |= e, od |= e, t) : (e = Js(e, n, r), Rr(e, t) || (jc = !0), e);
 	}
 	function Xs(e, t, n, r, i) {
-		var a = A.p;
-		A.p = a !== 0 && 8 > a ? a : 8;
-		var o = k.T, s = {};
-		s.types = o === null ? null : o.types, k.T = s, cc(e, !1, t, n);
+		var a = M.p;
+		M.p = a !== 0 && 8 > a ? a : 8;
+		var o = j.T, s = {};
+		s.types = o === null ? null : o.types, j.T = s, cc(e, !1, t, n);
 		try {
-			var c = i(), l = k.S;
+			var c = i(), l = j.S;
 			l !== null && l(s, c), typeof c == "object" && c && typeof c.then == "function" ? sc(e, t, Ba(c, r), jd(e)) : sc(e, t, r, jd(e));
 		} catch (n) {
 			sc(e, t, {
@@ -7166,14 +7228,14 @@ var Dt = /* @__PURE__ */ e(((e) => {
 				reason: n
 			}, jd());
 		} finally {
-			A.p = a, o !== null && s.types !== null && (o.types = s.types), k.T = o;
+			M.p = a, o !== null && s.types !== null && (o.types = s.types), j.T = o;
 		}
 	}
 	function Zs() {}
 	function Qs(e, t, n, r) {
 		if (e.tag !== 5) throw Error(a(476));
 		var i = $s(e).queue;
-		Xs(e, i, t, be, n === null ? Zs : function() {
+		Xs(e, i, t, ve, n === null ? Zs : function() {
 			return ec(e), n(r);
 		});
 	}
@@ -7181,15 +7243,15 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		var t = e.memoizedState;
 		if (t !== null) return t;
 		t = {
-			memoizedState: be,
-			baseState: be,
+			memoizedState: ve,
+			baseState: ve,
 			baseQueue: null,
 			queue: {
 				pending: null,
 				lanes: 0,
 				dispatch: null,
 				lastRenderedReducer: ls,
-				lastRenderedState: be
+				lastRenderedState: ve
 			},
 			next: null
 		};
@@ -7346,11 +7408,11 @@ var Dt = /* @__PURE__ */ e(((e) => {
 			t = t === void 0 ? null : t;
 			var r = e();
 			if (Uo) {
-				Je(!0);
+				qe(!0);
 				try {
 					e();
 				} finally {
-					Je(!1);
+					qe(!1);
 				}
 			}
 			return n.memoizedState = [r, t], r;
@@ -7360,11 +7422,11 @@ var Dt = /* @__PURE__ */ e(((e) => {
 			if (n !== void 0) {
 				var i = n(t);
 				if (Uo) {
-					Je(!0);
+					qe(!0);
 					try {
 						n(t);
 					} finally {
-						Je(!1);
+						qe(!1);
 					}
 				}
 			} else i = t;
@@ -7413,7 +7475,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 			var e = rs(), t = $u.identifierPrefix;
 			if (U) {
 				var n = Ji, r = qi;
-				n = (r & ~(1 << 32 - Ye(r) - 1)).toString(32) + n, t = "_" + t + "R_" + n, n = Wo++, 0 < n && (t += "H" + n.toString(32)), t += "_";
+				n = (r & ~(1 << 32 - Je(r) - 1)).toString(32) + n, t = "_" + t + "R_" + n, n = Wo++, 0 < n && (t += "H" + n.toString(32)), t += "_";
 			} else n = qo++, t = "_" + t + "r_" + n.toString(32) + "_";
 			return e.memoizedState = t;
 		},
@@ -7984,14 +8046,14 @@ var Dt = /* @__PURE__ */ e(((e) => {
 	function ll(e, t, n) {
 		switch (t.tag) {
 			case 3:
-				Ee(t, t.stateNode.containerInfo), ha(t, Oa, e.memoizedState.cache), la();
+				we(t, t.stateNode.containerInfo), ha(t, Oa, e.memoizedState.cache), la();
 				break;
 			case 27:
 			case 5:
-				Oe(t);
+				Ee(t);
 				break;
 			case 4:
-				Ee(t, t.stateNode.containerInfo);
+				we(t, t.stateNode.containerInfo);
 				break;
 			case 10:
 				ha(t, t.type, t.memoizedProps.value);
@@ -8042,7 +8104,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 								t.tag = 11, t = Nc(null, t, e, r, n);
 								break a;
 							}
-							if (i === ce) {
+							if (i === le) {
 								t.tag = 14, t = Pc(null, t, e, r, n);
 								break a;
 							}
@@ -8051,7 +8113,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 								break a;
 							}
 						}
-						throw t = ve(e) || e, Error(a(306, t, ""));
+						throw t = _e(e) || e, Error(a(306, t, ""));
 					}
 				}
 				return t;
@@ -8059,7 +8121,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 			case 1: return r = t.type, i = bc(r, t.pendingProps), Gc(e, t, r, i, n);
 			case 3:
 				a: {
-					if (Ee(t, t.stateNode.containerInfo), e === null) throw Error(a(387));
+					if (we(t, t.stateNode.containerInfo), e === null) throw Error(a(387));
 					r = t.pendingProps;
 					var o = t.memoizedState;
 					i = o.element, po(e, t), bo(t, r, null, n);
@@ -8094,12 +8156,12 @@ var Dt = /* @__PURE__ */ e(((e) => {
 					t = t.child;
 				}
 				return t;
-			case 26: return Hc(e, t), e === null ? (n = Nm(t.type, null, t.pendingProps, null)) ? t.memoizedState = n : U || (t.stateNode = fp(t.type, t.pendingProps, we.current, t)) : t.memoizedState = Nm(t.type, e.memoizedProps, t.pendingProps, e.memoizedState), null;
-			case 27: return Oe(t), e === null && U && (r = t.stateNode = hm(t.type, t.pendingProps, we.current), ea = t, ra = !0, i = ta, Sp(t.type) ? (um = i, ta = lm(r.firstChild)) : ta = i), Mc(e, t, t.pendingProps.children, n), Hc(e, t), e === null && (t.flags |= 4194304), t.child;
-			case 5: return e === null && U && ((i = r = ta) && (r = rm(r, t.type, t.pendingProps, ra), r === null ? i = !1 : (t.stateNode = r, ea = t, ta = lm(r.firstChild), ra = !1, i = !0)), i || aa(t)), Oe(t), i = t.type, o = t.pendingProps, s = e === null ? null : e.memoizedProps, r = o.children, pp(i, o) ? r = null : s !== null && pp(i, s) && (t.flags |= 32), t.memoizedState !== null && (i = Xo(e, t, $o, null, null, n), sh._currentValue = i), Hc(e, t), Mc(e, t, r, n), t.child;
+			case 26: return Hc(e, t), e === null ? (n = Nm(t.type, null, t.pendingProps, null)) ? t.memoizedState = n : U || (t.stateNode = fp(t.type, t.pendingProps, Se.current, t)) : t.memoizedState = Nm(t.type, e.memoizedProps, t.pendingProps, e.memoizedState), null;
+			case 27: return Ee(t), e === null && U && (r = t.stateNode = hm(t.type, t.pendingProps, Se.current), ea = t, ra = !0, i = ta, Sp(t.type) ? (um = i, ta = lm(r.firstChild)) : ta = i), Mc(e, t, t.pendingProps.children, n), Hc(e, t), e === null && (t.flags |= 4194304), t.child;
+			case 5: return e === null && U && ((i = r = ta) && (r = rm(r, t.type, t.pendingProps, ra), r === null ? i = !1 : (t.stateNode = r, ea = t, ta = lm(r.firstChild), ra = !1, i = !0)), i || aa(t)), Ee(t), i = t.type, o = t.pendingProps, s = e === null ? null : e.memoizedProps, r = o.children, pp(i, o) ? r = null : s !== null && pp(i, s) && (t.flags |= 32), t.memoizedState !== null && (i = Xo(e, t, $o, null, null, n), sh._currentValue = i), Hc(e, t), Mc(e, t, r, n), t.child;
 			case 6: return e === null && U && ((e = n = ta) && (n = im(n, t.pendingProps, ra), n === null ? e = !1 : (t.stateNode = n, ea = t, ta = null, e = !0)), e || aa(t)), null;
 			case 13: return Xc(e, t, n);
-			case 4: return Ee(t, t.stateNode.containerInfo), r = t.pendingProps, e === null ? t.child = co(t, null, r, n) : Mc(e, t, r, n), t.child;
+			case 4: return we(t, t.stateNode.containerInfo), r = t.pendingProps, e === null ? t.child = co(t, null, r, n) : Mc(e, t, r, n), t.child;
 			case 11: return Nc(e, t, t.type, t.pendingProps, n);
 			case 7: return r = t.pendingProps, Hc(e, t), Mc(e, t, r, n), t.child;
 			case 8: return Mc(e, t, t.pendingProps.children, n), t.child;
@@ -8182,30 +8244,30 @@ var Dt = /* @__PURE__ */ e(((e) => {
 			case 9:
 			case 14: return gl(t), null;
 			case 1: return gl(t), null;
-			case 3: return n = t.stateNode, r = null, e !== null && (r = e.memoizedState.cache), t.memoizedState.cache !== r && (t.flags |= 2048), ga(Oa), De(), n.pendingContext && (n.context = n.pendingContext, n.pendingContext = null), (e === null || e.child === null) && (ca(t) ? dl(t) : e === null || e.memoizedState.isDehydrated && !(t.flags & 256) || (t.flags |= 1024, ua())), gl(t), null;
+			case 3: return n = t.stateNode, r = null, e !== null && (r = e.memoizedState.cache), t.memoizedState.cache !== r && (t.flags |= 2048), ga(Oa), Te(), n.pendingContext && (n.context = n.pendingContext, n.pendingContext = null), (e === null || e.child === null) && (ca(t) ? dl(t) : e === null || e.memoizedState.isDehydrated && !(t.flags & 256) || (t.flags |= 1024, ua())), gl(t), null;
 			case 26:
 				var i = t.type, o = t.memoizedState;
 				return e === null ? (dl(t), o === null ? (gl(t), fl(t, i, null, r, n)) : (gl(t), pl(t, o))) : o ? o === e.memoizedState ? (gl(t), t.flags &= -16777217) : (dl(t), gl(t), pl(t, o)) : (e = e.memoizedProps, e !== r && dl(t), gl(t), fl(t, i, e, r, n)), null;
 			case 27:
-				if (ke(t), n = we.current, i = t.type, e !== null && t.stateNode != null) e.memoizedProps !== r && dl(t);
+				if (De(t), n = Se.current, i = t.type, e !== null && t.stateNode != null) e.memoizedProps !== r && dl(t);
 				else {
 					if (!r) {
 						if (t.stateNode === null) throw Error(a(166));
 						return gl(t), t.subtreeFlags &= -33554433, null;
 					}
-					e = Se.current, ca(t) ? oa(t, e) : (e = hm(i, r, n), t.stateNode = e, dl(t));
+					e = be.current, ca(t) ? oa(t, e) : (e = hm(i, r, n), t.stateNode = e, dl(t));
 				}
 				return gl(t), t.subtreeFlags &= -33554433, null;
 			case 5:
-				if (ke(t), i = t.type, e !== null && t.stateNode != null) e.memoizedProps !== r && dl(t);
+				if (De(t), i = t.type, e !== null && t.stateNode != null) e.memoizedProps !== r && dl(t);
 				else {
 					if (!r) {
 						if (t.stateNode === null) throw Error(a(166));
 						return gl(t), t.subtreeFlags &= -33554433, null;
 					}
-					if (o = Se.current, ca(t)) oa(t, o);
+					if (o = be.current, ca(t)) oa(t, o);
 					else {
-						var s = lp(we.current);
+						var s = lp(Se.current);
 						switch (o) {
 							case 1:
 								o = s.createElementNS("http://www.w3.org/2000/svg", i);
@@ -8264,7 +8326,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 				if (e && t.stateNode != null) e.memoizedProps !== r && dl(t);
 				else {
 					if (typeof r != "string" && t.stateNode === null) throw Error(a(166));
-					if (e = we.current, ca(t)) {
+					if (e = Se.current, ca(t)) {
 						if (e = t.stateNode, n = t.memoizedProps, r = null, i = ea, i !== null) switch (i.tag) {
 							case 27:
 							case 5: r = i.memoizedProps;
@@ -8300,7 +8362,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 					if (!i) return t.flags & 256 ? (Po(t), t) : (Po(t), null);
 				}
 				return Po(t), t.flags & 128 ? (t.lanes = n, t) : (n = r !== null, e = e !== null && e.memoizedState !== null, n && (r = t.child, i = null, r.alternate !== null && r.alternate.memoizedState !== null && r.alternate.memoizedState.cachePool !== null && (i = r.alternate.memoizedState.cachePool.pool), o = null, r.memoizedState !== null && r.memoizedState.cachePool !== null && (o = r.memoizedState.cachePool.pool), o !== i && (r.flags |= 2048)), n !== e && n && (t.child.flags |= 8192), ml(t, t.updateQueue), gl(t), null);
-			case 4: return De(), e === null && Wf(t.stateNode.containerInfo), t.flags |= 67108864, gl(t), null;
+			case 4: return Te(), e === null && Wf(t.stateNode.containerInfo), t.flags |= 67108864, gl(t), null;
 			case 10: return ga(t.type), gl(t), null;
 			case 19:
 				if (Lo(t), r = t.memoizedState, r === null) return gl(t), null;
@@ -8314,13 +8376,13 @@ var Dt = /* @__PURE__ */ e(((e) => {
 							}
 							e = e.sibling;
 						}
-						r.tail !== null && Ve() > gd && (t.flags |= 128, i = !0, hl(r, !1), t.lanes = 4194304);
+						r.tail !== null && ze() > gd && (t.flags |= 128, i = !0, hl(r, !1), t.lanes = 4194304);
 					}
 				} else {
 					if (!i) {
 						if (e = Ro(o), e !== null) {
 							if (t.flags |= 128, i = !0, e = e.updateQueue, t.updateQueue = e, ml(t, e), hl(r, !0), r.tail === null && r.tailMode !== "collapsed" && r.tailMode !== "visible" && !o.alternate && !U) return gl(t), null;
-						} else 2 * Ve() - r.renderingStartTime > gd && n !== 536870912 && (t.flags |= 128, i = !0, hl(r, !1), t.lanes = 4194304);
+						} else 2 * ze() - r.renderingStartTime > gd && n !== 536870912 && (t.flags |= 128, i = !0, hl(r, !1), t.lanes = 4194304);
 					}
 					r.isBackwards ? (o.sibling = t.child, t.child = o) : (e = r.last, e === null ? t.child = o : e.sibling = o, r.last = o);
 				}
@@ -8336,11 +8398,11 @@ var Dt = /* @__PURE__ */ e(((e) => {
 						}
 						n = !0;
 					}
-					return r.rendering = e, r.tail = e.sibling, r.renderingStartTime = Ve(), e.sibling = null, o = Fo.current, o = i ? o & 1 | 2 : o & 1, r.tailMode === "visible" || r.tailMode === "collapsed" || !n || U ? Io(t, o) : (n = o, P(Oo, t), P(Fo, n), ko === null && (ko = t)), U && Yi(t, r.treeForkCount), e;
+					return r.rendering = e, r.tail = e.sibling, r.renderingStartTime = ze(), e.sibling = null, o = Fo.current, o = i ? o & 1 | 2 : o & 1, r.tailMode === "visible" || r.tailMode === "collapsed" || !n || U ? Io(t, o) : (n = o, I(Oo, t), I(Fo, n), ko === null && (ko = t)), U && Yi(t, r.treeForkCount), e;
 				}
 				return gl(t), null;
 			case 22:
-			case 23: return Po(t), Do(), r = t.memoizedState !== null, e === null ? r && (t.flags |= 8192) : e.memoizedState !== null !== r && (t.flags |= 8192), r ? n & 536870912 && !(t.flags & 128) && (gl(t), t.subtreeFlags & 6 && (t.flags |= 8192)) : gl(t), n = t.updateQueue, n !== null && ml(t, n.retryQueue), n = null, e !== null && e.memoizedState !== null && e.memoizedState.cachePool !== null && (n = e.memoizedState.cachePool.pool), r = null, t.memoizedState !== null && t.memoizedState.cachePool !== null && (r = t.memoizedState.cachePool.pool), r !== n && (t.flags |= 2048), e !== null && N(Ha), null;
+			case 23: return Po(t), Do(), r = t.memoizedState !== null, e === null ? r && (t.flags |= 8192) : e.memoizedState !== null !== r && (t.flags |= 8192), r ? n & 536870912 && !(t.flags & 128) && (gl(t), t.subtreeFlags & 6 && (t.flags |= 8192)) : gl(t), n = t.updateQueue, n !== null && ml(t, n.retryQueue), n = null, e !== null && e.memoizedState !== null && e.memoizedState.cachePool !== null && (n = e.memoizedState.cachePool.pool), r = null, t.memoizedState !== null && t.memoizedState.cachePool !== null && (r = t.memoizedState.cachePool.pool), r !== n && (t.flags |= 2048), e !== null && F(Ha), null;
 			case 24: return n = null, e !== null && (n = e.memoizedState.cache), t.memoizedState.cache !== n && (t.flags |= 2048), ga(Oa), gl(t), null;
 			case 25: return null;
 			case 30: return t.flags |= 33554432, gl(t), null;
@@ -8350,10 +8412,10 @@ var Dt = /* @__PURE__ */ e(((e) => {
 	function vl(e, t) {
 		switch (Qi(t), t.tag) {
 			case 1: return e = t.flags, e & 65536 ? (t.flags = e & -65537 | 128, t) : null;
-			case 3: return ga(Oa), De(), e = t.flags, e & 65536 && !(e & 128) ? (t.flags = e & -65537 | 128, t) : null;
+			case 3: return ga(Oa), Te(), e = t.flags, e & 65536 && !(e & 128) ? (t.flags = e & -65537 | 128, t) : null;
 			case 26:
 			case 27:
-			case 5: return ke(t), null;
+			case 5: return De(t), null;
 			case 31:
 				if (t.memoizedState !== null) {
 					if (Po(t), t.alternate === null) throw Error(a(340));
@@ -8367,10 +8429,10 @@ var Dt = /* @__PURE__ */ e(((e) => {
 				}
 				return e = t.flags, e & 65536 ? (t.flags = e & -65537 | 128, t) : null;
 			case 19: return Lo(t), e = t.flags, e & 65536 ? (t.flags = e & -65537 | 128, e = t.memoizedState, e !== null && (e.rendering = null, e.tail = null), t.flags |= 4, t) : null;
-			case 4: return De(), null;
+			case 4: return Te(), null;
 			case 10: return ga(t.type), null;
 			case 22:
-			case 23: return Po(t), Do(), e !== null && N(Ha), e = t.flags, e & 65536 ? (t.flags = e & -65537 | 128, t) : null;
+			case 23: return Po(t), Do(), e !== null && F(Ha), e = t.flags, e & 65536 ? (t.flags = e & -65537 | 128, t) : null;
 			case 24: return ga(Oa), null;
 			case 25: return null;
 			default: return null;
@@ -8379,15 +8441,15 @@ var Dt = /* @__PURE__ */ e(((e) => {
 	function yl(e, t) {
 		switch (Qi(t), t.tag) {
 			case 3:
-				ga(Oa), De();
+				ga(Oa), Te();
 				break;
 			case 26:
 			case 27:
 			case 5:
-				ke(t);
+				De(t);
 				break;
 			case 4:
-				De();
+				Te();
 				break;
 			case 31:
 				t.memoizedState !== null && Po(t);
@@ -8403,7 +8465,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 				break;
 			case 22:
 			case 23:
-				Po(t), Do(), e !== null && N(Ha);
+				Po(t), Do(), e !== null && F(Ha);
 				break;
 			case 24: ga(Oa);
 		}
@@ -8989,8 +9051,8 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		for (n = n.child; n !== null;) Su(e, t, n), n = n.sibling;
 	}
 	function Su(e, t, n) {
-		if (z && typeof z.onCommitFiberUnmount == "function") try {
-			z.onCommitFiberUnmount(qe, n);
+		if (B && typeof B.onCommitFiberUnmount == "function") try {
+			B.onCommitFiberUnmount(Ke, n);
 		} catch {}
 		switch (n.tag) {
 			case 26:
@@ -9213,7 +9275,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 				Du(t, e, n), Au(e), i & 4 && (t = e.updateQueue, t !== null && (e.updateQueue = null, Eu(e, t)));
 				break;
 			case 13:
-				Du(t, e, n), Au(e), e.child.flags & 8192 && e.memoizedState !== null != (r !== null && r.memoizedState !== null) && (md = Ve()), i & 4 && (t = e.updateQueue, t !== null && (e.updateQueue = null, Eu(e, t)));
+				Du(t, e, n), Au(e), e.child.flags & 8192 && e.memoizedState !== null != (r !== null && r.memoizedState !== null) && (md = ze()), i & 4 && (t = e.updateQueue, t !== null && (e.updateQueue = null, Eu(e, t)));
 				break;
 			case 22:
 				o = e.memoizedState !== null, s = r !== null && r.memoizedState !== null;
@@ -9671,13 +9733,13 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		}
 	}, Qu = typeof WeakMap == "function" ? WeakMap : Map, q = 0, $u = null, J = null, Y = 0, X = 0, ed = null, td = !1, nd = !1, rd = !1, id = 0, ad = 0, od = 0, sd = 0, cd = 0, ld = 0, ud = 0, dd = null, fd = null, pd = !1, md = 0, hd = 0, gd = Infinity, _d = null, vd = null, yd = 0, bd = null, xd = null, Sd = 0, Cd = 0, wd = null, Td = null, Ed = null, Dd = null, Od = null, kd = 0, Ad = null;
 	function jd() {
-		return q & 2 && Y !== 0 ? Y & -Y : k.T === null ? ht() : Pf();
+		return q & 2 && Y !== 0 ? Y & -Y : j.T === null ? ht() : Pf();
 	}
 	function Md() {
 		if (ld === 0) {
 			if (!(Y & 536870912) || U) {
-				var e = et;
-				et <<= 1, !(et & 3932160) && (et = 262144), ld = e;
+				var e = $e;
+				$e <<= 1, !($e & 3932160) && ($e = 262144), ld = e;
 			} else ld = 536870912;
 		}
 		return e = Oo.current, e !== null && (e.flags |= 32), ld;
@@ -9741,8 +9803,8 @@ var Dt = /* @__PURE__ */ e(((e) => {
 						case 5: break;
 						default: throw Error(a(329));
 					}
-					if ((t & 62914560) === t && (i = md + 300 - Ve(), 10 < i)) {
-						if (Rd(r, t, ld, !td), B(r, 0, !0) !== 0) break a;
+					if ((t & 62914560) === t && (i = md + 300 - ze(), 10 < i)) {
+						if (Rd(r, t, ld, !td), nt(r, 0, !0) !== 0) break a;
 						Sd = t, r.timeoutHandle = gp(Id.bind(null, r, n, fd, _d, pd, t, ld, sd, ud, td, o, "Throttled", -0, 0), i);
 						break a;
 					}
@@ -9765,7 +9827,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 			waitingForImages: !0,
 			waitingForViewTransition: !1,
 			unsuspend: hn
-		}, zl = null, Gu(t, a, d), h && (m = d, h = e.containerInfo, h = (h.nodeType === 9 ? h : h.ownerDocument).__reactViewTransition, h != null && (m.count++, m.waitingForViewTransition = !0, m = nh.bind(m), h.finished.then(m, m))), m = (a & 62914560) === a ? md - Ve() : (a & 4194048) === a ? hd - Ve() : 0, m = eh(d, m), m !== null) ? (Sd = a, e.cancelPendingCommit = m(nf.bind(null, e, t, a, n, r, i, o, s, c, l, u, d, null, f, p)), Rd(e, a, o, !l)) : nf(e, t, a, n, r, i, o, s, c, l, u, d);
+		}, zl = null, Gu(t, a, d), h && (m = d, h = e.containerInfo, h = (h.nodeType === 9 ? h : h.ownerDocument).__reactViewTransition, h != null && (m.count++, m.waitingForViewTransition = !0, m = nh.bind(m), h.finished.then(m, m))), m = (a & 62914560) === a ? md - ze() : (a & 4194048) === a ? hd - ze() : 0, m = eh(d, m), m !== null) ? (Sd = a, e.cancelPendingCommit = m(nf.bind(null, e, t, a, n, r, i, o, s, c, l, u, d, null, f, p)), Rd(e, a, o, !l)) : nf(e, t, a, n, r, i, o, s, c, l, u, d);
 	}
 	function Ld(e) {
 		for (var t = e;;) {
@@ -9794,7 +9856,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 	function Rd(e, t, n, r) {
 		t = it(e, t), t &= ~cd, t &= ~sd, e.suspendedLanes |= t, e.pingedLanes &= ~t, r && (e.warmLanes |= t), r = e.expirationTimes;
 		for (var i = t; 0 < i;) {
-			var a = 31 - Ye(i), o = 1 << a;
+			var a = 31 - Je(i), o = 1 << a;
 			r[a] = -1, i &= ~o;
 		}
 		n !== 0 && ut(e, n, t);
@@ -9815,19 +9877,19 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		return n !== -1 && (e.timeoutHandle = -1, _p(n)), n = e.cancelPendingCommit, n !== null && (e.cancelPendingCommit = null, n()), Sd = 0, Bd(), $u = e, J = n = ji(e.current, null), Y = t, X = 0, ed = null, td = !1, nd = rt(e, t), rd = !1, ud = ld = cd = sd = od = ad = 0, fd = dd = null, pd = !1, id = it(e, t), xi(), n;
 	}
 	function Hd(e, t) {
-		W = null, k.H = fc, t === Ka || t === Ja ? (t = eo(), X = 3) : t === qa ? (t = eo(), X = 4) : X = t === Ac ? 8 : typeof t == "object" && t && typeof t.then == "function" ? 6 : 1, ed = t, J === null && (ad = 1, wc(e, zi(t, e.current)));
+		W = null, j.H = fc, t === Ka || t === Ja ? (t = eo(), X = 3) : t === qa ? (t = eo(), X = 4) : X = t === Ac ? 8 : typeof t == "object" && t && typeof t.then == "function" ? 6 : 1, ed = t, J === null && (ad = 1, wc(e, zi(t, e.current)));
 	}
 	function Ud() {
 		var e = Oo.current;
 		return e === null ? !0 : (Y & 4194048) === Y ? ko === null : (Y & 62914560) === Y || Y & 536870912 ? e === ko : !1;
 	}
 	function Wd() {
-		var e = k.H;
-		return k.H = fc, e === null ? fc : e;
+		var e = j.H;
+		return j.H = fc, e === null ? fc : e;
 	}
 	function Gd() {
-		var e = k.A;
-		return k.A = Zu, e;
+		var e = j.A;
+		return j.A = Zu, e;
 	}
 	function Kd() {
 		ad = 4, td || (Y & 4194048) !== Y && Oo.current !== null || (nd = !0), !(od & 134217727) && !(sd & 134217727) || $u === null || Rd($u, Y, ld, !1);
@@ -9866,7 +9928,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 				Hd(e, t);
 			}
 		while (1);
-		return t && e.shellSuspendCounter++, ma = pa = null, q = r, k.H = i, k.A = a, J === null && ($u = null, Y = 0, xi()), o;
+		return t && e.shellSuspendCounter++, ma = pa = null, q = r, j.H = i, j.A = a, J === null && ($u = null, Y = 0, xi()), o;
 	}
 	function Jd() {
 		for (; J !== null;) Zd(J);
@@ -9875,7 +9937,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		var n = q;
 		q |= 2;
 		var r = Wd(), i = Gd();
-		$u !== e || Y !== t ? (_d = null, gd = Ve() + 500, Vd(e, t)) : nd = rt(e, t);
+		$u !== e || Y !== t ? (_d = null, gd = ze() + 500, Vd(e, t)) : nd = rt(e, t);
 		a: do
 			try {
 				if (X !== 0 && J !== null) {
@@ -9939,10 +10001,10 @@ var Dt = /* @__PURE__ */ e(((e) => {
 				Hd(e, t);
 			}
 		while (1);
-		return ma = pa = null, k.H = r, k.A = i, q = n, J === null ? ($u = null, Y = 0, xi(), ad) : 0;
+		return ma = pa = null, j.H = r, j.A = i, q = n, J === null ? ($u = null, Y = 0, xi(), ad) : 0;
 	}
 	function Xd() {
-		for (; J !== null && !ze();) Zd(J);
+		for (; J !== null && !Le();) Zd(J);
 	}
 	function Zd(e) {
 		var t = ul(e.alternate, e, id);
@@ -10030,14 +10092,14 @@ var Dt = /* @__PURE__ */ e(((e) => {
 	}
 	function rf(e, t, n, r, i, a, o) {
 		var s = t.lanes | t.childLanes;
-		if (Cd = s, s |= bi, lt(e, n, s, r, i, a), Dd = null, (n & 335544064) === n ? (Od = Na(e), r = 10262) : (Od = null, r = 10256), (t.subtreeFlags & r) !== 0 || (t.flags & r) !== 0 ? (e.callbackNode = null, e.callbackPriority = 0, yf(L, function() {
+		if (Cd = s, s |= bi, lt(e, n, s, r, i, a), Dd = null, (n & 335544064) === n ? (Od = Na(e), r = 10262) : (Od = null, r = 10256), (t.subtreeFlags & r) !== 0 || (t.flags & r) !== 0 ? (e.callbackNode = null, e.callbackPriority = 0, yf(Ue, function() {
 			return ff(), null;
 		})) : (e.callbackNode = null, e.callbackPriority = 0), Rl = !1, r = !!(t.flags & 13878), t.subtreeFlags & 13878 || r) {
-			r = k.T, k.T = null, i = A.p, A.p = 2, a = q, q |= 4;
+			r = j.T, j.T = null, i = M.p, M.p = 2, a = q, q |= 4;
 			try {
 				fu(e, t, n);
 			} finally {
-				q = a, A.p = i, k.T = r;
+				q = a, M.p = i, j.T = r;
 			}
 		}
 		yd = 1, Rl ? Ed = Mp(o, e.containerInfo, Od, sf, cf, of, lf, ff, af, null, null) : (sf(), cf(), lf());
@@ -10056,9 +10118,9 @@ var Dt = /* @__PURE__ */ e(((e) => {
 			yd = 0;
 			var e = bd, t = xd, n = Sd, r = !!(t.flags & 13878);
 			if (t.subtreeFlags & 13878 || r) {
-				r = k.T, k.T = null;
-				var i = A.p;
-				A.p = 2;
+				r = j.T, j.T = null;
+				var i = M.p;
+				M.p = 2;
 				var a = q;
 				q |= 4;
 				try {
@@ -10093,7 +10155,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 					}
 					gh = !!sp, cp = sp = null;
 				} finally {
-					q = a, A.p = i, k.T = r;
+					q = a, M.p = i, j.T = r;
 				}
 			}
 			e.current = t, yd = 2;
@@ -10104,15 +10166,15 @@ var Dt = /* @__PURE__ */ e(((e) => {
 			yd = 0;
 			var e = bd, t = xd, n = !!(t.flags & 8772);
 			if (t.subtreeFlags & 8772 || n) {
-				n = k.T, k.T = null;
-				var r = A.p;
-				A.p = 2;
+				n = j.T, j.T = null;
+				var r = M.p;
+				M.p = 2;
 				var i = q;
 				q |= 4;
 				try {
 					mu(e, t.alternate, t);
 				} finally {
-					q = i, A.p = r, k.T = n;
+					q = i, M.p = r, j.T = n;
 				}
 			}
 			yd = 3;
@@ -10122,20 +10184,20 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		if (yd === 4 || yd === 3) {
 			yd = 0;
 			var e = Ed;
-			Ed = null, Be();
+			Ed = null, Re();
 			var t = bd, n = xd, r = Sd, i = Td, a = (r & 335544064) === r ? 10262 : 10256;
-			if ((n.subtreeFlags & a) !== 0 || (n.flags & a) !== 0 ? yd = 5 : (yd = 0, xd = bd = null, uf(t, t.pendingLanes)), a = t.pendingLanes, a === 0 && (vd = null), mt(r), n = n.stateNode, z && typeof z.onCommitFiberRoot == "function") try {
-				z.onCommitFiberRoot(qe, n, void 0, (n.current.flags & 128) == 128);
+			if ((n.subtreeFlags & a) !== 0 || (n.flags & a) !== 0 ? yd = 5 : (yd = 0, xd = bd = null, uf(t, t.pendingLanes)), a = t.pendingLanes, a === 0 && (vd = null), mt(r), n = n.stateNode, B && typeof B.onCommitFiberRoot == "function") try {
+				B.onCommitFiberRoot(Ke, n, void 0, (n.current.flags & 128) == 128);
 			} catch {}
 			if (i !== null) {
-				n = k.T, a = A.p, A.p = 2, k.T = null;
+				n = j.T, a = M.p, M.p = 2, j.T = null;
 				try {
 					for (var o = t.onRecoverableError, s = 0; s < i.length; s++) {
 						var c = i[s];
 						o(c.value, { componentStack: c.stack });
 					}
 				} finally {
-					k.T = n, A.p = a;
+					j.T = n, M.p = a;
 				}
 			}
 			if (i = Dd, o = Od, Od = null, i !== null && (Dd = null, o === null && (o = []), e !== null)) for (c = 0; c < i.length; c++) n = (0, i[c])(o), n !== void 0 && e.finished.finally(n);
@@ -10152,18 +10214,18 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		if (yd !== 5) return !1;
 		var e = bd, t = Cd;
 		Cd = 0;
-		var n = mt(Sd), r = k.T, i = A.p;
+		var n = mt(Sd), r = j.T, i = M.p;
 		try {
-			A.p = 32 > n ? 32 : n, k.T = null, n = wd, wd = null;
+			M.p = 32 > n ? 32 : n, j.T = null, n = wd, wd = null;
 			var o = bd, s = Sd;
 			if (yd = 0, xd = bd = null, Sd = 0, q & 6) throw Error(a(331));
 			var c = q;
-			if (q |= 4, Ju(o.current), Bu(o, o.current, s, n), q = c, Df(0, !1), z && typeof z.onPostCommitFiberRoot == "function") try {
-				z.onPostCommitFiberRoot(qe, o);
+			if (q |= 4, Ju(o.current), Bu(o, o.current, s, n), q = c, Df(0, !1), B && typeof B.onPostCommitFiberRoot == "function") try {
+				B.onPostCommitFiberRoot(Ke, o);
 			} catch {}
 			return !0;
 		} finally {
-			A.p = i, k.T = r, uf(e, t);
+			M.p = i, j.T = r, uf(e, t);
 		}
 	}
 	function pf(e, t, n) {
@@ -10197,7 +10259,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 	}
 	function hf(e, t, n) {
 		var r = e.pingCache;
-		r !== null && r.delete(t), e.pingedLanes |= e.suspendedLanes & n, e.warmLanes &= ~n, $u === e && (Y & n) === n && (ad === 4 || ad === 3 && (Y & 62914560) === Y && 300 > Ve() - md ? q & 2 ? cd |= n : Vd(e, 0) : cd |= n, ud === Y && (ud = 0)), Ef(e);
+		r !== null && r.delete(t), e.pingedLanes |= e.suspendedLanes & n, e.warmLanes &= ~n, $u === e && (Y & n) === n && (ad === 4 || ad === 3 && (Y & 62914560) === Y && 300 > ze() - md ? q & 2 ? cd |= n : Vd(e, 0) : cd |= n, ud === Y && (ud = 0)), Ef(e);
 	}
 	function gf(e, t) {
 		t === 0 && (t = ot()), e = wi(e, t), e !== null && (ct(e, t), Ef(e));
@@ -10225,7 +10287,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		r !== null && r.delete(t), gf(e, n);
 	}
 	function yf(e, t) {
-		return Le(e, t);
+		return Fe(e, t);
 	}
 	var bf = null, xf = null, Sf = !1, Cf = !1, wf = !1, Tf = 0;
 	function Ef(e) {
@@ -10242,10 +10304,10 @@ var Dt = /* @__PURE__ */ e(((e) => {
 							if (i === 0) var a = 0;
 							else {
 								var o = r.suspendedLanes, s = r.pingedLanes;
-								a = (1 << 31 - Ye(42 | e) + 1) - 1, a &= i & ~(o & ~s), a = a & 201326741 ? a & 201326741 | 1 : a ? a | 2 : 0;
+								a = (1 << 31 - Je(42 | e) + 1) - 1, a &= i & ~(o & ~s), a = a & 201326741 ? a & 201326741 | 1 : a ? a | 2 : 0;
 							}
 							a !== 0 && (n = !0, Mf(r, a));
-						} else a = Y, a = B(r, r === $u ? a : 0, r.cancelPendingCommit !== null || r.timeoutHandle !== -1), !(a & 3) || rt(r, a) || (n = !0, Mf(r, a));
+						} else a = Y, a = nt(r, r === $u ? a : 0, r.cancelPendingCommit !== null || r.timeoutHandle !== -1), !(a & 3) || rt(r, a) || (n = !0, Mf(r, a));
 					}
 					r = r.next;
 				}
@@ -10260,7 +10322,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		Cf = Sf = !1;
 		var e = 0;
 		Tf !== 0 && hp() && (e = Tf);
-		for (var t = Ve(), n = null, r = bf; r !== null;) {
+		for (var t = ze(), n = null, r = bf; r !== null;) {
 			var i = r.next, a = Af(r, t);
 			a === 0 ? (r.next = null, n === null ? bf = i : n.next = i, i === null && (xf = n)) : (n = r, (e !== 0 || a & 3) && (Cf = !0)), r = i;
 		}
@@ -10268,35 +10330,35 @@ var Dt = /* @__PURE__ */ e(((e) => {
 	}
 	function Af(e, t) {
 		for (var n = e.suspendedLanes, r = e.pingedLanes, i = e.expirationTimes, a = e.pendingLanes & -62914561; 0 < a;) {
-			var o = 31 - Ye(a), s = 1 << o, c = i[o];
+			var o = 31 - Je(a), s = 1 << o, c = i[o];
 			c === -1 ? ((s & n) === 0 || (s & r) !== 0) && (i[o] = at(s, t)) : c <= t && (e.expiredLanes |= s), a &= ~s;
 		}
-		if (t = $u, n = Y, n = B(e, e === t ? n : 0, e.cancelPendingCommit !== null || e.timeoutHandle !== -1), r = e.callbackNode, n === 0 || e === t && (X === 2 || X === 9) || e.cancelPendingCommit !== null) return r !== null && r !== null && Re(r), e.callbackNode = null, e.callbackPriority = 0;
+		if (t = $u, n = Y, n = nt(e, e === t ? n : 0, e.cancelPendingCommit !== null || e.timeoutHandle !== -1), r = e.callbackNode, n === 0 || e === t && (X === 2 || X === 9) || e.cancelPendingCommit !== null) return r !== null && r !== null && Ie(r), e.callbackNode = null, e.callbackPriority = 0;
 		if (!(n & 3) || rt(e, n)) {
 			if (t = n & -n, t === e.callbackPriority) return t;
-			switch (r !== null && Re(r), mt(n)) {
+			switch (r !== null && Ie(r), mt(n)) {
 				case 2:
 				case 8:
-					n = Ue;
+					n = He;
 					break;
 				case 32:
-					n = L;
+					n = Ue;
 					break;
 				case 268435456:
-					n = R;
+					n = z;
 					break;
-				default: n = L;
+				default: n = Ue;
 			}
-			return r = jf.bind(null, e), n = Le(n, r), e.callbackPriority = t, e.callbackNode = n, t;
+			return r = jf.bind(null, e), n = Fe(n, r), e.callbackPriority = t, e.callbackNode = n, t;
 		}
-		return r !== null && r !== null && Re(r), e.callbackPriority = 2, e.callbackNode = null, 2;
+		return r !== null && r !== null && Ie(r), e.callbackPriority = 2, e.callbackNode = null, 2;
 	}
 	function jf(e, t) {
 		if (yd !== 0 && yd !== 5) return e.callbackNode = null, e.callbackPriority = 0, null;
 		var n = e.callbackNode;
 		if (df() && e.callbackNode !== n) return null;
 		var r = Y;
-		return r = B(e, e === $u ? r : 0, e.cancelPendingCommit !== null || e.timeoutHandle !== -1), r === 0 ? null : (Fd(e, r, t), Af(e, Ve()), e.callbackNode != null && e.callbackNode === n ? jf.bind(null, e) : null);
+		return r = nt(e, e === $u ? r : 0, e.cancelPendingCommit !== null || e.timeoutHandle !== -1), r === 0 ? null : (Fd(e, r, t), Af(e, ze()), e.callbackNode != null && e.callbackNode === n ? jf.bind(null, e) : null);
 	}
 	function Mf(e, t) {
 		if (df()) return null;
@@ -10304,13 +10366,13 @@ var Dt = /* @__PURE__ */ e(((e) => {
 	}
 	function Nf() {
 		bp(function() {
-			q & 6 ? Le(I, Of) : kf();
+			q & 6 ? Fe(Ve, Of) : kf();
 		});
 	}
 	function Pf() {
 		if (Tf === 0) {
 			var e = Ia;
-			e === 0 && (e = $e, $e <<= 1, !($e & 261888) && ($e = 256)), Tf = e;
+			e === 0 && (e = Qe, Qe <<= 1, !(Qe & 261888) && (Qe = 256)), Tf = e;
 		}
 		return Tf;
 	}
@@ -11831,8 +11893,8 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		}
 		return e.nodeType === 9 ? e : e.ownerDocument;
 	}
-	var xm = A.d;
-	A.d = {
+	var xm = M.d;
+	M.d = {
 		f: Sm,
 		r: Cm,
 		D: Em,
@@ -11994,7 +12056,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		}
 	}
 	function Nm(e, t, n, r) {
-		var i = (i = we.current) ? bm(i) : null;
+		var i = (i = Se.current) ? bm(i) : null;
 		if (!i) throw Error(a(446));
 		switch (e) {
 			case "meta":
@@ -12250,8 +12312,8 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		$$typeof: D,
 		Provider: null,
 		Consumer: null,
-		_currentValue: be,
-		_currentValue2: be,
+		_currentValue: ve,
+		_currentValue2: ve,
 		_threadCount: 0
 	};
 	function ch(e, t, n, r, i, a, o, s, c) {
@@ -12295,23 +12357,23 @@ var Dt = /* @__PURE__ */ e(((e) => {
 	}
 	var gh = !0;
 	function _h(e, t, n, r) {
-		var i = k.T;
-		k.T = null;
-		var a = A.p;
+		var i = j.T;
+		j.T = null;
+		var a = M.p;
 		try {
-			A.p = 2, yh(e, t, n, r);
+			M.p = 2, yh(e, t, n, r);
 		} finally {
-			A.p = a, k.T = i;
+			M.p = a, j.T = i;
 		}
 	}
 	function vh(e, t, n, r) {
-		var i = k.T;
-		k.T = null;
-		var a = A.p;
+		var i = j.T;
+		j.T = null;
+		var a = M.p;
 		try {
-			A.p = 8, yh(e, t, n, r);
+			M.p = 8, yh(e, t, n, r);
 		} finally {
-			A.p = a, k.T = i;
+			M.p = a, j.T = i;
 		}
 	}
 	function yh(e, t, n, r) {
@@ -12325,14 +12387,14 @@ var Dt = /* @__PURE__ */ e(((e) => {
 					if (a !== null) switch (a.tag) {
 						case 3:
 							if (a = a.stateNode, a.current.memoizedState.isDehydrated) {
-								var o = nt(a.pendingLanes);
+								var o = tt(a.pendingLanes);
 								if (o !== 0) {
 									var s = a;
 									for (s.pendingLanes |= 2, s.entangledLanes |= 2; o;) {
-										var c = 1 << 31 - Ye(o);
+										var c = 1 << 31 - Je(o);
 										s.entanglements[1] |= c, o &= ~c;
 									}
-									Ef(a), !(q & 6) && (gd = Ve() + 500, Df(0, !1));
+									Ef(a), !(q & 6) && (gd = ze() + 500, Df(0, !1));
 								}
 							}
 							break;
@@ -12444,12 +12506,12 @@ var Dt = /* @__PURE__ */ e(((e) => {
 			case "mouseleave":
 			case "pointerenter":
 			case "pointerleave": return 8;
-			case "message": switch (He()) {
-				case I: return 2;
-				case Ue: return 8;
-				case L:
-				case We: return 32;
-				case R: return 268435456;
+			case "message": switch (Be()) {
+				case Ve: return 2;
+				case He: return 8;
+				case Ue:
+				case R: return 32;
+				case z: return 268435456;
 				default: return 32;
 			}
 			default: return 32;
@@ -12656,7 +12718,7 @@ var Dt = /* @__PURE__ */ e(((e) => {
 	};
 	var Kh = r.version;
 	if (Kh !== "19.3.1") throw Error(a(527, Kh, "19.3.1"));
-	A.findDOMNode = function(e) {
+	M.findDOMNode = function(e) {
 		var t = e._reactInternals;
 		if (t === void 0) throw typeof e.render == "function" ? Error(a(188)) : (e = Object.keys(e).join(","), Error(a(268, e)));
 		return e = d(t), e = e === null ? null : f(e), e = e === null ? null : e.stateNode, e;
@@ -12665,13 +12727,13 @@ var Dt = /* @__PURE__ */ e(((e) => {
 		bundleType: 0,
 		version: "19.3.1",
 		rendererPackageName: "react-dom",
-		currentDispatcherRef: k,
+		currentDispatcherRef: j,
 		reconcilerVersion: "19.3.1"
 	};
 	if (typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ < "u") {
 		var Jh = __REACT_DEVTOOLS_GLOBAL_HOOK__;
 		if (!Jh.isDisabled && Jh.supportsFiber) try {
-			qe = Jh.inject(qh), z = Jh;
+			Ke = Jh.inject(qh), B = Jh;
 		} catch {}
 	}
 	e.createRoot = function(e, t) {
