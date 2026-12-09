@@ -140,8 +140,8 @@ The M12 frontend baseline above intentionally retained the disabled native flag.
 
 The M12 release certification above preceded the separate durable receipt-recovery workstream. CP-INTRACOM-NATIVE-01B subsequently completed R1–R10:
 
-- Production migration \`20261209000000_intracom_command_receipt_recovery_cp_intracom_native_01b.sql\` is registered exactly once.
-- The six original signed RPC contracts remain unchanged; \`intracom_receipt_v1\` is the additive seventh endpoint.
+- Production migration `20261209000000_intracom_command_receipt_recovery_cp_intracom_native_01b.sql` is registered exactly once.
+- The six original signed RPC contracts remain unchanged; `intracom_receipt_v1` is the additive seventh endpoint.
 - Receipt recovery uses the existing workspace/actor/request transaction lock and persists only opaque request UUIDs in browser storage.
 - Two-session GoTrue/PostgREST/Chromium acceptance covers exact receipt replay, mismatched-envelope rejection, missing-receipt behavior, ambiguous commit recovery, reload and concurrency.
 - Production read-only acceptance verified the signed receipt lookup contract without inserting a test discussion, command or receipt.
@@ -155,12 +155,12 @@ The authoritative M1–M12 meanings are retained in the milestone table above. I
 
 Production read-only verification on 2026-12-09 established:
 
-- \`INTRACOM_NATIVE_ENABLED=true\`; the signed-in hosted portal displays \`Native CRM data\` and \`Live synced\`.
+- `INTRACOM_NATIVE_ENABLED=true`; the signed-in hosted portal displays `Native CRM data` and `Live synced`.
 - Seven public RPCs are installed: directory, list, detail, submit, toolbox, participation and receipt.
 - The six original RPCs remain present. Authenticated execution is available; anonymous execution is not granted.
 - The ordinary posting roster remains 35: ENG 21, FIN 3, GA 1, IT 3, ML 5 and SALES 2. Moderation grants and group grants remain zero.
 - Production currently has zero threads, replies, thread events, resolutions, revisions and command receipts. No synthetic or disposable discussion records were inserted into production during acceptance. The zero-content state means production employee adoption has not yet been demonstrated.
-- The four-viewport M11 matrix and the current-main production browser acceptance passed without horizontal overflow. The latest mainline validation and delivery workflow is \`48239145971\` on \`e333e476afcf55be715a3a6c8204814f8e520d7b\`; all eight jobs passed, the hosted inventory matched 19/19 assets, and deployment disposition was success.
+- The four-viewport M11 matrix and the current-main production browser acceptance passed without horizontal overflow. The latest mainline validation and delivery workflow is `48239145971` on `e333e476afcf55be715a3a6c8204814f8e520d7b`; all eight jobs passed, the hosted inventory matched 19/19 assets, and deployment disposition was success.
 
 The technical handover is provided in [CP-INTRACOM-UI-05A Operational Handover](CP-INTRACOM-UI-05A-OPERATIONAL-HANDOVER.md). Deferred capabilities and the remaining organizational sign-off boundaries are explicitly listed there.
 
