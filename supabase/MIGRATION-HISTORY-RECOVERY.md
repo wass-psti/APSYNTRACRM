@@ -56,7 +56,6 @@ The production ledger remains unchanged. Future schema changes must be introduce
 
 The manifest `files` array permanently records the 222-migration production recovery baseline. New, separately reviewed migrations are recorded in `forward_migrations` with their SHA-256 digests; the validator checks all committed files and forbids versions preceding the recovered ledger. This avoids rewriting the historical recovery evidence for each legitimate future deployment. Forward migrations now include CP-BOARD-TRASH-PERMANENT-DELETE-01 and CP-TT-AUTO-CLOCKOUT-01, with each SQL file's byte length and SHA-256 digest recorded separately from the 222-migration recovery baseline.
 
-
 ## CP-TL-OPT-02 current production ledger reconciliation — 2026-11-27
 
 A read-only Supabase migration inventory returned 345 applied production versions. Before this follow-up, the repository had 344 files in `supabase/migrations/`, plus one intentionally archived production-only migration under `supabase/applied-only/`.
@@ -76,3 +75,15 @@ After restoration, the repository migration directory contains 346 files. The 34
 Automatic Supabase Preview branching remains disabled. This increment does not create a preview database or incur preview compute charges. Preview-branch execution remains unverified; the source-level reconciliation and repository manifest checks are the available evidence for this increment.
 
 No `migration repair`, `db push`, `db pull`, `db reset`, production DDL, or production data mutation was performed.
+
+## CP-INTRACOM-NATIVE-01B.4 — exact-version source compatibility (2026-12-09)
+
+A read-only comparison of the 431-version production ledger with the repository migration directory identified one remote version without a matching local migration file: `20261203031632`. Its exact applied SQL remains preserved in `supabase/applied-only/20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql` and is byte-identical to canonical replayable version `20261203091000`.
+
+The migration directory now includes a no-op compatibility marker at the exact historical version. The marker executes only `SELECT 1;`; it does not repeat the archived SQL. The canonical `20261203091000` migration remains the sole executable source for the underlying change. The applied-only archive remains byte-for-byte unchanged and is still excluded from replay.
+
+The production receipt migration `20261209000000` and client projection migration `20261209021002` are each registered exactly once, and direct read-only comparison confirms exact stored-SQL equality with their repository sources. This increment does not apply or replay either migration.
+
+Six unrelated forward migrations remain in the repository but are not registered in the production ledger: `20261207130000`, `20261207140000`, `20261208000000`, `20261208010000`, `20261208020000`, and `20261208030000`. They are outside this INTRACOM increment. Because production deployment from `main` is enabled, merging the source-reconciliation change could resume their deployment; do not merge until that consequence is separately authorized or safely isolated.
+
+Automatic Supabase Preview branching remains disabled. The Preview check is skipped and no preview database is created. Preview-branch execution remains pending explicit cost authorization. No production DDL, migration repair, migration replay, or production data mutation was performed.

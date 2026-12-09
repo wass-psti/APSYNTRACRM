@@ -107,6 +107,7 @@ assert.equal((await e.loadThread(id)).thread.title,'Two-session issue');
 const edit={requestId:randomUUID(),threadId:id,expectedVersion:1,action:'edit',record:{body:'**Edited** persistent fixture'}};
 assert.equal((await s.submit(edit)).version,2);assert.equal((await s.submit(edit)).replayed,true);
 let detail=await e.loadThread(id);assert.equal(detail.thread.body,'**Edited** persistent fixture');assert.equal(detail.revisionCount,1);
+console.log('INTRACOM_M5_AUTHENTICATED_CREATE_READ_UPDATE_PASS');
 const reply={requestId:randomUUID(),threadId:id,expectedVersion:2,action:'reply',record:{body:'Cross-company engineering response'}};
 assert.equal((await e.submit(reply)).version,3);
 assert.equal((await s.loadThread(id)).replies.length,1);

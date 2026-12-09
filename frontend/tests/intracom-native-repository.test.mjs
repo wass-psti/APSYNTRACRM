@@ -69,3 +69,81 @@ test('receipt recovery returns only the current actor\'s signed command acknowle
   }));
   await assert.rejects(wrong.repository.loadReceipt(requestId),/receipt response/);
 });
+
+test('native repository create/read/update round-trip stays on the signed RPC contract', async () => {
+  const state = { thread: null };
+  const f = fixture((name, args) => {
+    if (name === 'intracom_submit_v1') {
+      if (args.p_action === 'create') {
+        state.thread = {
+          id: threadId,
+          version: 1,
+          title: args.p_record.title,
+          body: args.p_record.body,
+        };
+        return envelope('intracom-command-v1', {
+          requestId: args.p_request_id,
+          threadId,
+          version: 1,
+          replayed: false,
+        });
+      }
+
+      assert.equal(args.p_action, 'edit');
+      assert.equal(args.p_expected_version, 1);
+      state.thread = {
+        ...state.thread,
+        version: 2,
+        body: args.p_record.body,
+      };
+      return envelope('intracom-command-v1', {
+        requestId: args.p_request_id,
+        threadId,
+        version: 2,
+        replayed: false,
+      });
+    }
+
+    if (name === 'intracom_detail_v1') {
+      return envelope('intracom-detail-v1', {
+        thread: { ...state.thread },
+        replies: [],
+        events: [],
+        resolutions: [],
+      });
+    }
+
+    throw new Error('Unexpected INTRACOM RPC: ' + name);
+  });
+
+  const create = {
+    requestId,
+    action: 'create',
+    record: {
+      departmentId: 'SALES',
+      type: 'Issue',
+      title: 'Native persistence fixture',
+      body: 'Original body',
+    },
+  };
+  const created = await f.repository.submit(create);
+  assert.equal(created.threadId, threadId);
+  assert.equal((await f.repository.loadThread(threadId)).thread.body, 'Original body');
+
+  const updateRequestId = '00000000-0000-4000-8000-000000000202';
+  const updated = await f.repository.submit({
+    requestId: updateRequestId,
+    threadId,
+    expectedVersion: 1,
+    action: 'edit',
+    record: { body: 'Updated body' },
+  });
+  assert.equal(updated.version, 2);
+  assert.equal((await f.repository.loadThread(threadId)).thread.body, 'Updated body');
+  assert.deepEqual(f.calls.map((call) => call.name), [
+    'intracom_submit_v1',
+    'intracom_detail_v1',
+    'intracom_submit_v1',
+    'intracom_detail_v1',
+  ]);
+});
