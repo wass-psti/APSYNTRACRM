@@ -866,6 +866,7 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
         "A previous command has an uncertain outcome. Retry the same submission before making another change.",
       );
     }
+    const retrying = Boolean(pendingRef.current);
     if (!pendingRef.current) {
       const command = {
         requestId: globalThis.crypto.randomUUID(),
@@ -886,7 +887,9 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
     try {
       result = await repository.submit(pendingRef.current.command);
     } catch (error) {
+      // A rejected retry does not establish that the original command failed.
       if (
+        !retrying &&
         /^(PT409|22[A-Z0-9]{3}|23[A-Z0-9]{3}|42501|P0002|28000)$/.test(
           String(error?.code || ""),
         )

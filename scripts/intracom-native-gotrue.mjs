@@ -163,7 +163,7 @@ console.log('INTRACOM_M6_ALL_11_LIFECYCLE_ACTIONS_PASS');
 console.log('INTRACOM_M10_IDEMPOTENCY_AND_CROSS_SESSION_CONCURRENCY_PASS');
 // Exercise the actual operational renderer with real signed RPC responses, in
 // separate browser contexts. Tokens remain server-side in this test-only proxy.
-const actors={sales,eng,readonly:readOnly};let interruptedRequest=null,replayedRequest=false,browserThreadId=null;let refreshRequestId=null,refreshThreadId=null,recoveredRefreshRequest=false;let reloadRequestId=null,reloadThreadId=null,recoveredRequest=false;let receiptEndpointUnavailable=false,receiptLookupFailureCode=null;let preCommitRequestId=null;
+const actors={sales,eng,readonly:readOnly};let interruptedRequest=null,replayedRequest=false,browserThreadId=null;let refreshRequestId=null,refreshThreadId=null,recoveredRefreshRequest=false;let reloadRequestId=null,reloadThreadId=null,recoveredRequest=false;let receiptEndpointUnavailable=false,receiptLookupFailureCode=null;let preCommitRequestId=null;let deniedRetryRequestId=null,denyRetry=false;
 // Use Vite's module pipeline so browser imports of React and ReactDOM resolve
 // exactly as they do in the application instead of serving raw ES modules.
 const viteServer=await createViteServer({server:{middlewareMode:true},appType:'custom',logLevel:'error'});
@@ -193,7 +193,13 @@ const originServer=createServer(async(req,res)=>{
      if(match[1]==='sales'&&match[2]==='intracom_submit_v1'&&args.p_action==='create'&&args.p_record?.title==='Native browser uncommitted draft'&&!preCommitRequestId){
        preCommitRequestId=args.p_request_id;res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({code:'NETWORK_UNAVAILABLE',message:'Fixture response interrupted before commit'}));return;
      }
-          const result=await call(restBase,'/rpc/'+match[2],{method:'POST',body:args,token:actors[match[1]].token});
+     if(match[1]==='sales'&&match[2]==='intracom_submit_v1'&&denyRetry&&args.p_request_id===deniedRetryRequestId){
+       res.writeHead(401,{'Content-Type':'application/json'});res.end(JSON.stringify({code:'28000',message:'Fixture retry session unavailable'}));return;
+     }
+     const result=await call(restBase,'/rpc/'+match[2],{method:'POST',body:args,token:actors[match[1]].token});
+     if(match[1]==='sales'&&match[2]==='intracom_submit_v1'&&args.p_action==='create'&&args.p_record?.title==='Native browser denied retry'&&result.status===200&&!deniedRetryRequestId){
+       deniedRetryRequestId=args.p_request_id;res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({code:'NETWORK_UNAVAILABLE',message:'Fixture response interrupted after commit'}));return;
+     }
      if(match[1]==='sales'&&match[2]==='intracom_receipt_v1'&&args.p_request_id===refreshRequestId&&result.status===200&&result.data.found===true) recoveredRefreshRequest=true;
      if(match[1]==='sales'&&match[2]==='intracom_receipt_v1'&&args.p_request_id===reloadRequestId&&result.status===200&&result.data.found===true) recoveredRequest=true;
      if(match[1]==='sales'&&match[2]==='intracom_submit_v1'&&args.p_action==='create'&&args.p_record?.title==='Native browser issue'&&result.status===200){
@@ -225,6 +231,7 @@ try{
    if(response.status()===503&&url.pathname==='/fixture-rpc/sales/intracom_submit_v1'){expectedInterruptedResponses+=1;return;}
    if(response.status()===404&&receiptEndpointUnavailable&&url.pathname==='/fixture-rpc/sales/intracom_receipt_v1')return;
    if(response.status()===401&&receiptLookupFailureCode&&url.pathname==='/fixture-rpc/sales/intracom_receipt_v1')return;
+   if(response.status()===401&&denyRetry&&url.pathname==='/fixture-rpc/sales/intracom_submit_v1')return;
       failedResponses.push(response.status()+' '+url.pathname);
   });
   page.on('requestfailed',request=>failedRequests.push(new URL(request.url()).pathname+': '+(request.failure()?.errorText||'request failed')));
@@ -774,7 +781,25 @@ try{
   assert.equal((await s.listThreads({query:'Native browser corrected draft'})).items.length,1);
   assert.equal((await s.listThreads({query:'Native browser uncommitted draft'})).items.length,0);
   console.log('INTRACOM_RECEIPT_MISSING_SAME_SESSION_RELEASE_PASS');
-  assert.equal(expectedInterruptedResponses,4,'Exactly four intentionally interrupted create responses must be observed');
+  // A session-denied exact retry cannot prove that the original submit rolled back.
+  await p.getByRole('button',{name:'New Thread',exact:true}).click();
+  await p.getByLabel('Title',{exact:true}).fill('Native browser denied retry');
+  await p.getByLabel('Description',{exact:true}).fill('The original submission committed before its response was lost.');
+  await p.getByRole('button',{name:'Publish thread'}).click();
+  await p.getByRole('alert').getByText('Fixture response interrupted after commit').waitFor();
+  assert.ok(deniedRetryRequestId);
+  denyRetry=true;
+  await p.getByRole('button',{name:'Publish thread'}).click();
+  await p.getByText('Fixture retry session unavailable',{exact:true}).waitFor();
+  assert.equal(await p.evaluate(({workspaceId,userId,requestId})=>localStorage.getItem('intracom.pending-command:'+workspaceId+':'+userId+':'+requestId),{workspaceId:w,userId:sales.id,requestId:deniedRetryRequestId}),'1',
+    'A rejected exact retry must preserve the original unresolved receipt.');
+  denyRetry=false;
+  await p.getByRole('button',{name:'Refresh',exact:true}).click();
+  await p.getByRole('heading',{name:'Native browser denied retry',exact:true}).waitFor();
+  assert.equal((await s.listThreads({query:'Native browser denied retry'})).items.length,1);
+  assert.equal(await p.evaluate(({workspaceId,userId,requestId})=>localStorage.getItem('intracom.pending-command:'+workspaceId+':'+userId+':'+requestId),{workspaceId:w,userId:sales.id,requestId:deniedRetryRequestId}),null);
+  console.log('INTRACOM_REJECTED_RETRY_PRESERVES_PENDING_PASS');
+  assert.equal(expectedInterruptedResponses,5,'Exactly five intentionally interrupted create responses must be observed');
  assert.deepEqual(failedResponses,[],'Unexpected HTTP error responses: '+failedResponses.join(', '));
  assert.deepEqual(failedRequests,[],'Unexpected failed network requests: '+failedRequests.join(', '));
  assert.deepEqual(errors,[],'Unexpected browser errors: '+errors.join(', '));
