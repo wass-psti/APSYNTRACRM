@@ -8,7 +8,7 @@ import {syncInventory,INVENTORY_SECTION,INVENTORY_ROUTE,INVENTORY_HOST_MARKUP} f
 import {PROJECT_LEADS_ENABLED} from './apps/ProjectLeads/registration.js';
 import {createProjectLeadsRepository} from './apps/ProjectLeads/native-repository.js';
 import {syncProjectLeads,PROJECT_LEADS_SECTION,PROJECT_LEADS_ROUTE,PROJECT_LEADS_HOST_MARKUP} from './project-leads-host.js';
-import {syncIntracom} from './intracom-host.js?v=cp-intracom-06a1-realtime-20261209';
+import {syncIntracom} from './intracom-host.js?v=cp-intracom-06a1-20261209-realtime';
 import {syncChatroom} from './chatroom-host.js?v=cp-chatroom-01h-no-live-calls-20261209';
 import {syncTimeTrackerReact,TIMETRACKER_REACT_HOST_MARKUP} from './time-tracker-react-host.js?v=cp-db-cpu-18a1-20261208';
 import {INTRACOM_SECTION,INTRACOM_ROUTE,INTRACOM_HOST_MARKUP} from './intracom-route.js';

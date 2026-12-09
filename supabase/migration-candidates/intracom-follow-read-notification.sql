@@ -70,7 +70,7 @@ set last_read_version = greatest(intracom.thread_read_state.last_read_version, e
     updated_at = greatest(intracom.thread_read_state.updated_at, excluded.updated_at);
 
 create function intracom.on_thread_event_insert() returns trigger
-language plpgsql security invoker set search_path='' as $
+language plpgsql security invoker set search_path='' as $$
 declare
   recipient uuid;
   department text;
@@ -123,7 +123,7 @@ begin
   end if;
 
   return new;
-end $;
+end $$;
 
 create trigger intracom_thread_event_personal_state_outbox
 after insert on intracom.thread_event

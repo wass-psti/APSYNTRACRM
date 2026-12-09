@@ -44,7 +44,7 @@ Deliver persistent per-user follows and read/unread state for native INTRACOM di
 | M5 | Duplicate submissions and interrupted requests recover through the existing receipt contract without duplicate follow, read-state or outbox records. |
 | M6 | Native repository, lifecycle, signed RPC, PostgreSQL 17 and shared Realtime regression tests pass. |
 | M7 | Desktop, tablet and mobile acceptance passes in light and dark themes. |
-| M8 | Production deployment and hosted acceptance are verified after the qualified migration is activated.
+| M8 | Production deployment and hosted acceptance are verified after the qualified migration is activated. |
 
 ## Deployment
 
@@ -52,4 +52,4 @@ The React host remains compatible with the current production RPC payload until 
 
 The M45 replay baseline intentionally retains its captured 438-migration snapshot and latest version `20261209060152`; it is not a live production ledger readback. A fresh read-only production verification on 2026-12-09 found 447 registered migrations, latest `20261209140100`; `20261209064801` remains absent. The proposed `thread_follow`, `thread_read_state` and `notification_outbox` tables, plus all three 06A.1 helper functions, are absent from production. The existing department grants remain unchanged (35 rows, 35 `can_post`, 0 `can_moderate`), and `group_grant` remains empty (0 rows). No production schema change was made.
 
-The registered candidate is 14454 UTF-8 bytes with SHA-256 `8407a36cb5eb49b5d5fd7e56d97e16000421a664c3130235ab12b8fd67671d4a`. The registered migration remains byte-for-byte identical to the candidate. Its version predates the current latest production migration. Any future activation must reconcile the exact remote version set and verify dependency/order compatibility; do not rely on the historical M45 snapshot as the current ledger. Production activation remains a separate explicit approval gate; the migration is not replayed if its version is already registered.
+The registered candidate is 14456 UTF-8 bytes with SHA-256 `76948e78214cff1d93544ca4447d4abfe918310c2e1f7deaf857bb80da3f681a`. The registered migration remains byte-for-byte identical to the candidate. Its version predates the current latest production migration. Any future activation must reconcile the exact remote version set and verify dependency/order compatibility; do not rely on the historical M45 snapshot as the current ledger. Production activation remains a separate explicit approval gate; the migration is not replayed if its version is already registered.

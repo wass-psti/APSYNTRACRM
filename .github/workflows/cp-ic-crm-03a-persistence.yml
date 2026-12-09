@@ -37,7 +37,6 @@ on:
       - 'frontend/platform-sync.js'
       - 'frontend/app.js'
       - 'frontend/tests/platform-sync.test.mjs'
-      - 'frontend/app.js'
       - 'index.html'
       - 'scripts/intracom-core-concurrency.sh'
       - '.github/workflows/cp-ic-crm-03a-persistence.yml'

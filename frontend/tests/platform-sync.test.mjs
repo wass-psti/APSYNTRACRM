@@ -406,7 +406,7 @@ test('INTRACOM receives normalized activity and personal-state invalidations on 
  const socket=x.sockets[0],topic='realtime:chatroom:user:'+uid;
  const activity={thread_id:b2,event_version:3,change_type:'activity'};
  const personal={thread_id:b2,event_version:3,change_type:'personal-state'};
- socket.emit([null,null,topic,'broadcast',{event:'intracom-change',payload:{...activity,body:'not trusted'}]);
+ socket.emit([null,null,topic,'broadcast',{event:'intracom-change',payload:{...activity,body:'not trusted'}}]);
  assert.deepEqual(received,[{kind:'intracom',...activity}]);
  socket.onmessage?.({data:chatroomBinaryFrame(topic,'intracom-change',personal)});
  assert.deepEqual(received,[{kind:'intracom',...activity},{kind:'intracom',...personal}]);

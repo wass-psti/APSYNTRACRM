@@ -177,7 +177,7 @@ end $$;
 reset role;
 
 -- Personal-state changes notify only the acting account's other private sessions.
-do $
+do $$
 declare
   t uuid := current_setting('fixture.personal_thread')::uuid;
   engineering uuid := '00000000-0000-4000-8000-000000000012';
@@ -202,10 +202,10 @@ begin
       and payload->>'thread_id'=t::text
       and (private is not true or jsonb_object_length(payload)<>3)
   );
-end $;
+end $$;
 
 -- Each activity event broadcasts once to every active employee who can already read the discussion.
-do $
+do $$
 declare
   w uuid := '00000000-0000-4000-8000-000000000001';
   t uuid := current_setting('fixture.personal_thread')::uuid;
@@ -246,7 +246,7 @@ begin
       and payload->>'event_version'=v::text
       and (private is not true or jsonb_object_length(payload)<>3)
   );
-end $;
+end $$;
 
 -- The event trigger produces one pending outbox row atomically with the new event.
 do $$
