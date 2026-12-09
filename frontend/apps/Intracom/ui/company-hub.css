@@ -67,7 +67,7 @@
   gap: 0.8rem;
 }
 
-.ic-react-root .ic-hub-form input,
+.ic-react-root .ic-hub-form input:not([type="checkbox"]),
 .ic-react-root .ic-hub-form select,
 .ic-react-root .ic-hub-form textarea,
 .ic-react-root .ic-hub-page select,
