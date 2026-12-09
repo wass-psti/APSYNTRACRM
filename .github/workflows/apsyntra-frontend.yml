@@ -62,6 +62,7 @@ on:
       - "docs/CP-INTRACOM-UI-03A.md"
       - "docs/CP-INTRACOM-UI-04A.md"
       - "docs/CP-INTRACOM-UI-05A.md"
+      - "docs/CP-INTRACOM-PORTAL-06A.md"
       - "docs/CP-INTRACOM-NATIVE-01B.md"
       - "docs/intracom-native-backend-contract.md"
       - "docs/CP-CRM-RELEASE-COORDINATION-01B-INTRACOM-ACTIVATION.md"
@@ -348,7 +349,7 @@ jobs:
           diff -u docs/CP-INTRACOM-NATIVE-01B.md /tmp/intracom-native-doc.prettier.md || true
           npx prettier docs/intracom-native-backend-contract.md > /tmp/intracom-backend-doc.prettier.md
           diff -u docs/intracom-native-backend-contract.md /tmp/intracom-backend-doc.prettier.md || true
-          npx prettier --check frontend/apps/Intracom/ui/IntracomApp.js frontend/apps/Intracom/ui/NativePortal.js frontend/apps/Intracom/ui/CompanyAnnouncements.js frontend/apps/Intracom/ui/GuidedOnboarding.js frontend/apps/Intracom/ui/company-hub.css frontend/apps/Intracom/native-repository.js frontend/tests/intracom-portal-06a.test.mjs frontend/apps/Intracom/command-recovery.js frontend/apps/Intracom/native-portal.js frontend/apps/Intracom/contracts.js frontend/apps/Intracom/ui/portal.css frontend/intracom-host.js frontend/tests/intracom-react-foundation.test.mjs frontend/tests/intracom-ui-05a.test.mjs frontend/tests/intracom-command-recovery.test.mjs frontend/tests/fixtures/intracom-react-foundation.js scripts/build-intracom-react-host.mjs scripts/cp-intracom-ui-01-browser.mjs docs/CP-INTRACOM-UI-05A.md docs/CP-INTRACOM-NATIVE-01B.md docs/intracom-native-backend-contract.md docs/CP-CRM-RELEASE-COORDINATION-01B-INTRACOM-ACTIVATION.md
+          npx prettier --check frontend/apps/Intracom/ui/IntracomApp.js frontend/apps/Intracom/ui/NativePortal.js frontend/apps/Intracom/ui/CompanyAnnouncements.js frontend/apps/Intracom/ui/GuidedOnboarding.js frontend/apps/Intracom/ui/company-hub.css frontend/apps/Intracom/native-repository.js docs/CP-INTRACOM-PORTAL-06A.md frontend/tests/intracom-portal-06a.test.mjs frontend/apps/Intracom/command-recovery.js frontend/apps/Intracom/native-portal.js frontend/apps/Intracom/contracts.js frontend/apps/Intracom/ui/portal.css frontend/intracom-host.js frontend/tests/intracom-react-foundation.test.mjs frontend/tests/intracom-ui-05a.test.mjs frontend/tests/intracom-command-recovery.test.mjs frontend/tests/fixtures/intracom-react-foundation.js scripts/build-intracom-react-host.mjs scripts/cp-intracom-ui-01-browser.mjs docs/CP-INTRACOM-UI-05A.md docs/CP-INTRACOM-NATIVE-01B.md docs/intracom-native-backend-contract.md docs/CP-CRM-RELEASE-COORDINATION-01B-INTRACOM-ACTIVATION.md
       - name: Format-check the shared CRM React platform
         run: npx prettier --check tsconfig.json frontend/react/platform/contracts.ts frontend/react/platform/crm-runtime.ts frontend/react/host/mount-react-host.d.ts frontend/react/host/mount-crm-react-host.ts frontend/tests/react-platform-context.test.js docs/CP-CRM-FE-MOD-01B.md frontend/apps/Chatroom/ui/ChatroomApp.ts frontend/apps/Chatroom/ui/management-dialog.ts frontend/apps/Chatroom/ui/directory-service.ts frontend/apps/Chatroom/ui/mount.ts frontend/apps/Chatroom/ui/styles.css docs/CP-CHATROOM-01A.md frontend/apps/Chatroom/ui/messaging-service.ts frontend/apps/Chatroom/ui/protocol.ts frontend/tests/chatroom-messaging.test.mjs
       - name: Check main HTML entry point
