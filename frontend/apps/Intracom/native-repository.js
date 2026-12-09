@@ -2,7 +2,8 @@
 // The React host remains in demo mode until the separate activation gate opens.
 import {WORK_MANAGEMENT_WORKSPACE_ID,isWorkspaceId} from '../../workspace-identity.js';
 
-const actions=new Set(['create','edit','reply','hide-reply','update','transfer','request-close','close','request-reopen','reopen','pin']);
+const actions=new Set(['create','edit','reply','hide-reply','update','transfer','request-close','close','request-reopen','reopen','pin','follow','unfollow','mark-read','mark-unread']);
+const personalActions=new Set(['follow','unfollow','mark-read','mark-unread']);
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 function requireValue(condition,message){if(!condition)throw new Error(message);}
 
@@ -32,7 +33,11 @@ export function createIntracomRepository({auth,api,workspaceId}={}){
       requireValue(object(filter)&&Number.isInteger(limit)&&limit>=1&&limit<=100&&
         (cursor===null||object(cursor)),'Invalid discussion filter or page size.');
       const value=await request('intracom_list_v1',{p_filter:filter,p_limit:limit,p_cursor:cursor},'intracom-list-v1');
-      requireValue(Array.isArray(value.items)&&(value.nextCursor===null||object(value.nextCursor)),
+      requireValue(Array.isArray(value.items)&&value.items.every(item=>object(item)&&
+        typeof item.isFollowing==='boolean'&&typeof item.isUnread==='boolean'&&
+        Number.isSafeInteger(item.unreadCount)&&item.unreadCount>=0&&
+        Number.isSafeInteger(item.lastReadVersion)&&item.lastReadVersion>=0)&&
+        (value.nextCursor===null||object(value.nextCursor)),
         'Invalid INTRACOM discussion list.');
       return value;
     },
@@ -40,7 +45,11 @@ export function createIntracomRepository({auth,api,workspaceId}={}){
       requireValue(isWorkspaceId(threadId),'Invalid discussion identifier.');
       const value=await request('intracom_detail_v1',{p_thread_id:threadId},'intracom-detail-v1');
       requireValue(value.thread?.id===threadId&&Number.isSafeInteger(value.thread.version)&&value.thread.version>0&&
-        Array.isArray(value.replies)&&Array.isArray(value.events)&&Array.isArray(value.resolutions),
+        Array.isArray(value.replies)&&Array.isArray(value.events)&&Array.isArray(value.resolutions)&&
+        object(value.personalState)&&typeof value.personalState.isFollowing==='boolean'&&
+        typeof value.personalState.isUnread==='boolean'&&Number.isSafeInteger(value.personalState.unreadCount)&&
+        value.personalState.unreadCount>=0&&Number.isSafeInteger(value.personalState.lastReadVersion)&&
+        value.personalState.lastReadVersion>=0,
         'Invalid INTRACOM discussion detail.');
       return value;
     },
@@ -51,6 +60,9 @@ export function createIntracomRepository({auth,api,workspaceId}={}){
       requireValue(creating ? command.threadId==null&&command.expectedVersion==null :
         isWorkspaceId(command.threadId)&&Number.isSafeInteger(command.expectedVersion)&&command.expectedVersion>=1,
         'Invalid INTRACOM thread version.');
+      if(personalActions.has(command.action)){
+        requireValue(Object.keys(command.record).length===0,'Personal thread-state commands do not accept a record payload.');
+      }
       // Caller retains the same requestId on ambiguous transport failures.
       // Never generate a fresh ID or silently retry a stale version here.
       const value=await request('intracom_submit_v1',{
@@ -58,7 +70,8 @@ export function createIntracomRepository({auth,api,workspaceId}={}){
         p_expected_version:command.expectedVersion??null,p_action:command.action,p_record:command.record
       },'intracom-command-v1');
       requireValue(value.requestId===command.requestId&&isWorkspaceId(value.threadId)&&
-        (creating||value.threadId===command.threadId)&&value.version===(creating?1:command.expectedVersion+1)&&
+        (creating||value.threadId===command.threadId)&&value.version===(creating?1:
+          personalActions.has(command.action)?command.expectedVersion:command.expectedVersion+1)&&
         typeof value.replayed==='boolean','INTRACOM server did not acknowledge this command.');
       return value;
     },

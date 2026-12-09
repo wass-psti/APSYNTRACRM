@@ -14,7 +14,7 @@ const envelope=(contract,fields={})=>({contract,workspaceId,...fields});
 test('native directory and bounded list use the existing signed RPC client without caller-supplied authority',async()=>{
   const f=fixture((name)=>name==='intracom_directory_v1'?
     envelope('intracom-directory-v1',{actor:{id:userId},departments:[{id:'ENG'}],people:[],officeAvailable:false}):
-    envelope('intracom-list-v1',{items:[{id:threadId}],nextCursor:null}));
+    envelope('intracom-list-v1',{items:[{id:threadId,isFollowing:false,isUnread:false,unreadCount:0,lastReadVersion:1}],nextCursor:null}));
   assert.equal((await f.repository.loadDirectory()).departments[0].id,'ENG');
   assert.equal((await f.repository.listThreads({query:'fixture'},{limit:10})).items[0].id,threadId);
   assert.deepEqual(f.calls,[{name:'intracom_directory_v1',args:{p_workspace_id:workspaceId}},
@@ -29,6 +29,26 @@ test('native mutations preserve request ID and expected version, validate acknow
   await assert.rejects(f.repository.submit({...command,action:'create'}),/version/);
   const wrong=fixture(()=>envelope('intracom-command-v1',{requestId:'wrong',threadId,version:5,replayed:false}));
   await assert.rejects(wrong.repository.submit(command),/acknowledge/);
+});
+test('personal follow and read actions reuse the existing signed command RPC without changing thread version',async()=>{
+  const f=fixture(()=>envelope('intracom-command-v1',{requestId,threadId,version:4,replayed:false}));
+  for(const action of ['follow','unfollow','mark-read','mark-unread']){
+    const result=await f.repository.submit({requestId,threadId,expectedVersion:4,action,record:{}});
+    assert.equal(result.version,4);
+  }
+  assert.deepEqual(f.calls.map(call=>call.name),[
+    'intracom_submit_v1','intracom_submit_v1','intracom_submit_v1','intracom_submit_v1'
+  ]);
+  assert.ok(f.calls.every(call=>call.args.p_expected_version===4&&call.args.p_record!==undefined));
+  await assert.rejects(
+    f.repository.submit({requestId,threadId,expectedVersion:4,action:'follow',record:{unexpected:true}}),
+    /record payload/
+  );
+  const wrong=fixture(()=>envelope('intracom-command-v1',{requestId,threadId,version:5,replayed:false}));
+  await assert.rejects(
+    wrong.repository.submit({requestId,threadId,expectedVersion:4,action:'mark-read',record:{}}),
+    /acknowledge/
+  );
 });
 test('failed or stale signed response never falls back to synthetic records',async()=>{
   const broken=fixture(()=>{throw Error('RPC unavailable');});

@@ -3,7 +3,7 @@ name: INTRACOM disposable persistence contract
 # The shared frontend workflow also validates this workflow definition on the same candidate revision.
 on:
   push:
-    branches: [main, cp-intracom-native-01b4-migration-compatibility-20261209, cp-intracom-native-01b-mainline-20261208, cp-intracom-native-01a1-ordinary-posting-activation-20261208, cp-crm-release-coordination-01b-regression-plan, cp-ic-crm-03a-backend-foundation, cp-ic-crm-03a1-native-rpc, cp-intracom-ui-01-react-foundation, cp-intracom-ui-01b-production-react-bundle, cp-intracom-ui-05a-react-native-20261208, cp-intracom-ui-05a-m9-m10-persistence-recovery-20261208, cp-intracom-ui-05a-m11-responsive-20261208]
+    branches: [main, cp-intracom-native-01b4-migration-compatibility-20261209, cp-intracom-native-01b-mainline-20261208, cp-intracom-native-01a1-ordinary-posting-activation-20261208, cp-crm-release-coordination-01b-regression-plan, cp-ic-crm-03a-backend-foundation, cp-ic-crm-03a1-native-rpc, cp-intracom-ui-01-react-foundation, cp-intracom-ui-01b-production-react-bundle, cp-intracom-ui-05a-react-native-20261208, cp-intracom-ui-05a-m9-m10-persistence-recovery-20261208, cp-intracom-ui-05a-m11-responsive-20261208, cp-intracom-06a1-follow-read-notifications-20261209]
     paths:
       - 'supabase/migration-source-manifest.json'
       - 'supabase/migrations/20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql'
@@ -18,6 +18,8 @@ on:
       - 'supabase/migration-candidates/intracom-directory-reconciliation.sql'
       - 'supabase/migration-candidates/intracom-directory-ga-canonical-fix.sql'
       - 'supabase/migration-candidates/intracom-command-receipt-recovery.sql'
+      - 'supabase/migration-candidates/intracom-follow-read-notification.sql'
+      - 'scripts/sql/intracom-follow-read-notification-test.sql'
       - 'scripts/sql/intracom-directory-*.sql'
       - 'scripts/sql/intracom-signed-rpc-test.sql'
       - 'scripts/intracom-native-gotrue.sh'
@@ -68,6 +70,8 @@ jobs:
         run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-core-read-test.sql
       - name: Verify signed RPC session fixtures
         run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-signed-rpc-test.sql
+      - name: Verify native follow/read state and transactional notification outbox
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/sql/intracom-follow-read-notification-test.sql
       - name: Verify independent concurrent transactions
         run: bash scripts/intracom-core-concurrency.sh
       - name: Verify reconciled department identities and unchanged grant boundaries

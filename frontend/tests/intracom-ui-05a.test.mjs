@@ -6,6 +6,8 @@ import test from "node:test";
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 const nativePortal = read("../apps/Intracom/ui/NativePortal.js");
+const nativeRepository = read("../apps/Intracom/native-repository.js");
+const personalStateMigration = read("../../supabase/migration-candidates/intracom-follow-read-notification.sql");
 const nativeEntry = read("../apps/Intracom/native-portal.js");
 const contracts = read("../apps/Intracom/contracts.js");
 const app = read("../apps/Intracom/ui/IntracomApp.js");
@@ -84,6 +86,21 @@ test("all existing native lifecycle commands have matching React entry points", 
   assert.doesNotMatch(nativePortal, /submitIcon: "filter"/);
 });
 
+test("06A.1 adds persistent follow/read state and an atomic notification outbox without a new public RPC", () => {
+  for (const action of ["follow", "unfollow", "mark-read", "mark-unread"]) {
+    assert.ok(nativeRepository.includes("'" + action + "'"));
+    assert.ok(nativePortal.includes('mutate("' + action + '"') || nativePortal.includes('"' + action + '"'));
+  }
+  assert.match(nativePortal, /personalState\.isFollowing/);
+  assert.match(nativePortal, /personalState\.isUnread/);
+  assert.match(nativePortal, /await mutate\("mark-read", \{\}, value\.thread\)/);
+  assert.match(personalStateMigration, /create table intracom\.thread_follow/i);
+  assert.match(personalStateMigration, /create table intracom\.thread_read_state/i);
+  assert.match(personalStateMigration, /create table intracom\.notification_outbox/i);
+  assert.match(personalStateMigration, /after insert on intracom\.thread_event/i);
+  assert.doesNotMatch(personalStateMigration, /create function public\.intracom_/i);
+  assert.doesNotMatch(personalStateMigration, /grant execute on function public\.intracom_/i);
+});
 test("production native activation uses the approved shared React host and signed repository", () => {
   assert.match(host, /INTRACOM_NATIVE_ENABLED = true/);
   assert.match(host, /load = \(\) => Promise\.resolve\(null\)/);

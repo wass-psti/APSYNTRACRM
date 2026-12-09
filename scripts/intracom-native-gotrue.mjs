@@ -98,6 +98,24 @@ await assert.rejects(s.submit({...command,record:{...command.record,title:'Confl
 assert.equal((await s.listThreads({query:'Two-session issue'})).items.length,1);
 assert.equal((await s.listThreads({query:'Conflicting request envelope'})).items.length,0);
 const id=created.threadId;
+const initialPersonalState=await e.loadThread(id);
+assert.equal(initialPersonalState.personalState.isFollowing,false);
+assert.equal(initialPersonalState.personalState.isUnread,false);
+const follow={requestId:randomUUID(),threadId:id,expectedVersion:1,action:'follow',record:{}};
+assert.equal((await e.submit(follow)).version,1);
+assert.equal((await e.submit(follow)).replayed,true);
+assert.equal((await e.loadThread(id)).personalState.isFollowing,true);
+assert.equal((await s.loadThread(id)).personalState.isFollowing,false);
+const markUnread={requestId:randomUUID(),threadId:id,expectedVersion:1,action:'mark-unread',record:{}};
+assert.equal((await e.submit(markUnread)).version,1);
+assert.equal((await e.loadThread(id)).personalState.unreadCount,1);
+const markRead={requestId:randomUUID(),threadId:id,expectedVersion:1,action:'mark-read',record:{}};
+assert.equal((await e.submit(markRead)).version,1);
+assert.equal((await e.loadThread(id)).personalState.isUnread,false);
+const unfollow={requestId:randomUUID(),threadId:id,expectedVersion:1,action:'unfollow',record:{}};
+assert.equal((await e.submit(unfollow)).version,1);
+assert.equal((await e.submit(follow)).replayed,true);
+assert.equal((await e.loadThread(id)).personalState.isFollowing,false);
 const ordinaryDetail=await s.loadThread(id);
 assert.equal(ordinaryDetail.canReassign,false);
 for(const action of ['close','transfer','pin','hide-reply'])assert.equal(ordinaryDetail.actions.includes(action),false,'Ordinary posting account must not receive '+action+' action.');
@@ -110,7 +128,16 @@ let detail=await e.loadThread(id);assert.equal(detail.thread.body,'**Edited** pe
 const reply={requestId:randomUUID(),threadId:id,expectedVersion:2,action:'reply',record:{body:'Cross-company engineering response'}};
 assert.equal((await e.submit(reply)).version,3);
 assert.equal((await s.loadThread(id)).replies.length,1);
-assert.equal((await e.listThreads({query:'Cross-company engineering response'})).items[0].id,id);
+const engineeringFeedItem=(await e.listThreads({query:'Cross-company engineering response'})).items[0];
+assert.equal(engineeringFeedItem.id,id);
+assert.equal(engineeringFeedItem.isUnread,false);
+const salesFeedItem=(await s.listThreads({query:'Cross-company engineering response'})).items[0];
+assert.equal(salesFeedItem.isUnread,true);
+assert.equal(salesFeedItem.unreadCount,1);
+await assert.rejects(
+ e.submit({requestId:randomUUID(),threadId:id,expectedVersion:2,action:'follow',record:{}}),
+ error=>error.code==='PT409'
+);
 const staleEdit={requestId:randomUUID(),threadId:id,expectedVersion:2,action:'edit',record:{body:'Stale revision must not overwrite committed reply'}};
 await assert.rejects(s.submit(staleEdit),error=>error.code==='PT409');
 detail=await s.loadThread(id);
@@ -158,6 +185,7 @@ const expectedActions=['create','edit','reply','hide-reply','reply','transfer',c
 assert.deepEqual(detail.events.map(event=>event.kind),expectedActions);
 assert.equal((await e.loadToolbox()).counts.Open,1);
 const report=await e.loadParticipation({start:'2020-01-01',end:'2100-01-01'});assert.equal(report.contributors,2);
+console.log('INTRACOM_06A1_FOLLOW_READ_PERSONAL_STATE_PASS');
 console.log('INTRACOM_01A1_ORDINARY_POSTING_NO_MODERATION_PASS');
 console.log('INTRACOM_M6_ALL_11_LIFECYCLE_ACTIONS_PASS');
 console.log('INTRACOM_M10_IDEMPOTENCY_AND_CROSS_SESSION_CONCURRENCY_PASS');
