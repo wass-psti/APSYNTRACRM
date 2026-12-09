@@ -284,6 +284,9 @@ try{
  }
  await page.evaluate(()=>window.plFixture.bumpLead("20000000-0000-4000-8000-000000000001"));
  await engineering.getByLabel("Standards",{exact:true}).fill("Stale fixture");
+ await drawer.getByRole("button",{name:"Overview",exact:true}).click();
+ await drawer.getByRole("alert").filter({hasText:"Save or discard engineering brief changes"}).waitFor();
+ assert.equal(await engineering.getByLabel("Standards",{exact:true}).inputValue(),"Stale fixture");
  await engineering.getByRole("button",{name:"Save engineering brief",exact:true}).click();
  await engineering.getByRole("alert").filter({hasText:"Lead changed."}).waitFor();
  await engineering.getByRole("button",{name:"Discard brief changes",exact:true}).click();
