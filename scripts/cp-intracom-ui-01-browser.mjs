@@ -98,7 +98,7 @@ try {
     await nativeRoot.locator('[data-ic-renderer="react-native"]').count(),
     1,
   );
-  assert.equal(await nativeRoot.locator(".ic-portal__nav-item").count(), 5);
+  assert.equal(await nativeRoot.locator(".ic-portal__nav-item").count(), 7);
   await nativeRoot.getByRole("heading", { name: "Discussion Feed" }).waitFor();
   await nativeRoot
     .locator(".ic-portal__sidebar-footer")
