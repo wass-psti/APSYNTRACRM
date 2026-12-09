@@ -74,6 +74,13 @@ test("06A.1 exposes persistent follows, unread state and read-on-open behavior",
   );
 });
 
+test("06A.1 production UI stays gated until its database migration is activated", () => {
+  assert.match(host, /INTRACOM_FOLLOW_READ_STATE_ENABLED = false/);
+  assert.match(host, /followReadStateEnabled = INTRACOM_FOLLOW_READ_STATE_ENABLED/);
+  assert.match(gotrue, /createIntracomHostSync\(\{native:true,followReadStateEnabled:true\}\)/);
+  assert.match(nativePortal, /if \(!followReadStateEnabled\) return/);
+});
+
 test("all existing native lifecycle commands have matching React entry points", () => {
   const actions = [
     "create",
