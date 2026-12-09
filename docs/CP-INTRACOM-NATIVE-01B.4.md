@@ -1,51 +1,62 @@
 # CP-INTRACOM-NATIVE-01B.4 — Supabase Migration Source Compatibility and Native Persistence Acceptance
 
-**Status:** Implementation candidate. M1–M3 source and production-ledger reconciliation are ready for CI; M4 Preview integration and M7 closure remain gated.
+**Status:** M1–M3 and M5–M6 VERIFIED on the initial candidate. Current-mainline requalification is running. M4 Preview integration and M7 formal closure remain open.
 **Repository:** `wass-psti/APSYNTRACRM` (public)
-**Base revision:** `48bbb23cb06a5c49b0eed46bf4dfa486423a45ed`
+**Mainline base:** `7985e5b1111faf7f4b7e13cc07a7f770ebf75c95`
+**Current candidate merge:** `82aa549c62f47629f3a880810493a0352d7146ae`
 **Production project:** Existing APSYNTRACRM Supabase project only.
 
 ## Objective
 
-Reconcile the exact production migration versions with the repository inventory, preserve applied-only source history without replaying it, verify the existing client projection and receipt migration identities, and rerun authenticated INTRACOM persistence and responsive acceptance.
+Reconcile exact production migration versions with the repository inventory, preserve applied-only source history without replay, verify receipt and client-projection migration checksums, and qualify authenticated INTRACOM persistence and responsive acceptance.
 
 ## Scope and invariants
 
-- Keep the repository public and merge through the existing mainline review process.
-- Preserve the exact applied-only archive and the canonical replayable migration.
-- Use a no-op compatibility marker for the duplicate historical version; do not replay its archived SQL.
-- Verify the existing receipt and client projection migration source against the production ledger.
+- Keep the repository public.
+- Preserve the exact applied-only archive and canonical replayable migration.
+- Use a no-op compatibility marker for the duplicate historical version; never replay its archived SQL.
+- Verify exact receipt and client projection checksums and single production registrations.
 - Run authenticated create/read/update tests only against disposable PostgreSQL and GoTrue services.
 - Preserve the existing INTRACOM native flag, 35 ordinary department grants, zero group grants, and existing RPC contracts.
 - Do not create production discussion records or modify production data.
 - Do not apply, replay, repair, or otherwise activate the receipt migration under this increment.
 - Do not add gradient descent, model training, fine-tuning, parameter updates, or training dependencies.
 
-## Baseline findings
+## M1 — Historical migration source reconciliation
 
-The production migration ledger contains 431 versions. The repository initially contained 436 migration files. The only remote version without a file in `supabase/migrations/` was `20261203031632`.
+Read-only production inventory returned 431 registered migration versions. The candidate repository contains 437 versioned files under `supabase/migrations/`.
 
-The exact SQL for that production-applied version is preserved in `supabase/applied-only/20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql`. It is byte-identical to the canonical replayable migration `20261203091000_cp_tt_ot_bootstrap_self_review_recovery.sql`. The canonical source is already registered in production.
+- Production versions without a matching migration file: **0**.
+- Local migration versions not yet registered in production: **6**, all outside this INTRACOM increment.
+- The exact-version compatibility file for `20261203031632` contains only `SELECT 1;`.
+- Its archived source remains in `supabase/applied-only/`; the canonical replayable source remains `20261203091000`.
 
-The receipt migration `20261209000000` and client projection migration `20261209021002` are each registered exactly once. Direct read-only comparison confirms that both stored production SQL statements match their committed migration files byte-for-byte.
+The manifest validator on workflow `48229333167` reported 222 recovered baseline and 215 forward migration files matching SHA-256, three applied-only archives matching SHA-256, three compatibility pairs, 437 unique versions, and one no-op compatibility marker.
 
-## Milestones and measurable acceptance
+## M2 — Applied-only archive preservation
 
-| Milestone | Execution                                                                                                        | Acceptance                                                                                                                                           |
-| --------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M1        | Add the exact-version compatibility marker for `20261203031632` and reconcile the manifest                       | Every production migration version has a corresponding file in the migration directory; manifest hashes validate                                     |
-| M2        | Preserve the applied-only archive and keep `20261203091000` as the sole executable source for the historical SQL | Archive SHA-256 remains `33a277d31bf0488d14e93b54065bebd506b50a6c5147aeefb8dfa2c72f482cf5`; marker executes only `SELECT 1;`; no archived SQL replay |
-| M3        | Compare the receipt and client projection migrations with the production ledger                                  | Each version has exactly one registration and exact stored-SQL/source equality                                                                       |
-| M4        | Run the Supabase Preview integration check                                                                       | Supabase Preview check completes successfully against a disposable preview database                                                                  |
-| M5        | Run disposable PostgreSQL and two independent authenticated GoTrue sessions                                      | Authenticated create, read, edit/update, stale-write rejection, receipt recovery and cross-session persistence pass                                  |
-| M6        | Run Chromium responsive acceptance                                                                               | Four viewports, six native portal surfaces, two themes, no horizontal overflow or browser errors                                                     |
-| M7        | Retain all evidence and close the increment                                                                      | M1–M6 verified, safe public-main merge, and production state unchanged                                                                               |
+The applied-only source for `20261203031632` remains 1,463 bytes with SHA-256 `33a277d31bf0488d14e93b54065bebd506b50a6c5147aeefb8dfa2c72f482cf5`. It remains byte-identical to canonical migration `20261203091000`.
 
-## M4 — Preview integration constraint
+The exact-version migration-directory file is a separate no-op marker with SHA-256 `94f6b2e3781d5fb0bfbfa78d6d58ee8738807e386e621b50e2e5a2d21dc127db`. The validator strips SQL comments and asserts that its complete executable content is exactly `SELECT 1;`. The archived SQL is not replayed.
 
-Automatic Supabase Preview branching is currently disabled. The existing Supabase Preview check is skipped on pull requests, and no preview database is created. Enabling preview branching or creating a new Supabase branch can incur compute charges and requires cost approval.
+## M3 — Receipt and projection migration verification
 
-The Supabase production integration is configured to deploy from `main`. Six unrelated forward migrations are present in the repository but are not registered in the production ledger:
+Both migrations are registered exactly once in the production migration ledger. Their stored SQL bytes and SHA-256 digests match the corresponding committed source manifest entries:
+
+| Migration                                 | Bytes | SHA-256                                                            | Production registrations |
+| ----------------------------------------- | ----: | ------------------------------------------------------------------ | -----------------------: |
+| `20261209000000` receipt recovery         | 2,620 | `56204213bb8da8e5728d355785dc4951ecde0e06e318046d7424aa7cf7c6cdc3` |                        1 |
+| `20261209021002` client detail projection | 8,380 | `83e304d5b2852eb11f80059c180499c45c5349dcc9ec681eea2d5392d2dd354e` |                        1 |
+
+No migration was applied or replayed during these checks.
+
+## M4 — Supabase Preview integration
+
+The Supabase Preview check is currently **skipped** because automatic Preview branching is disabled. No Preview database was created.
+
+The Supabase branch-cost estimate returned **US$0.01344 per hour** (approximately US$0.32256 per 24 hours while running). No billable Preview branch was created; explicit cost approval is required before creating one.
+
+The production Supabase project is linked to this public GitHub repository. Six unrelated repository migrations are not yet registered in production:
 
 - `20261207130000` — FuelTrans role configuration
 - `20261207140000` — TimeTracker workspace visibility
@@ -54,23 +65,27 @@ The Supabase production integration is configured to deploy from `main`. Six unr
 - `20261208020000` — TimeTracker overtime start
 - `20261208030000` — TimeTracker 12-hour overtime maximum
 
-These migrations are outside CP-INTRACOM-NATIVE-01B.4. A merge that resumes the production integration could apply them. The INTRACOM source-reconciliation pull request must therefore remain unmerged until the production deployment consequence is separately authorized or safely isolated. No production migration deployment is part of this increment.
+These six migrations are outside this INTRACOM scope. A mainline merge could cause the linked Supabase integration to attempt applying them. Do not merge this increment until that deployment consequence is isolated or separately authorized. No production migration deployment is part of this increment.
 
-## Production verification
+## M5 — Authenticated native persistence
 
-Read-only checks on 2026-12-09 confirmed:
+Workflow `48229335169` passed against disposable PostgreSQL 17 and two independent GoTrue sessions. Evidence includes:
 
-- 431 registered production migrations.
-- Receipt migration `20261209000000`: one registration.
-- Client projection migration `20261209021002`: one registration.
-- Both receipt RPC functions are present.
-- Zero production threads, replies or command receipts.
-- 35 existing ordinary department grants and zero group grants.
+- Authenticated create, read, and update round-trip.
+- Writer-session and second-session read-back after update.
+- Idempotent request replay and conflicting-envelope rejection.
+- Stale-write rejection and optimistic concurrency.
+- Cross-session persistence, all 11 lifecycle actions, and durable receipt recovery.
+- Ambiguous-commit recovery and same-session Refresh recovery.
 
-No production DDL, migration repair, migration replay, or production test-data mutation was performed.
+The current follow-up strengthens the explicit writer-session and reader-session update assertions.
 
-## Evidence and closure
+## M6 — Responsive and hosted acceptance
 
-The prior dedicated workflow `48212626417` passed PostgreSQL and real GoTrue/Chromium acceptance, including two-session create/read/update, lifecycle actions, ambiguous-commit recovery and the responsive matrix. The current candidate reruns are recorded in the associated GitHub Actions workflows.
+Workflow `48229333167` passed Chromium acceptance for four viewports, six INTRACOM surfaces, and light/dark themes, with no browser page errors or horizontal overflow. The run recorded `INTRACOM_M11_RESPONSIVE_ALL_PAGES_PASS`.
 
-M7 remains open until the Preview integration gate and safe mainline deployment disposition are resolved.
+A separate read-only inspection of the hosted CRM confirmed that the IntraCom Portal loads under an authenticated session, reports a native CRM data connection, and renders the Discussion Feed. No production discussion was created.
+
+## M7 — Formal closure
+
+M7 remains open until M4 Preview compatibility is verified and the six unrelated pending production migrations are safely dispositioned. The repository remains public. No production DDL, migration repair, migration replay, or production test-data mutation was performed.
