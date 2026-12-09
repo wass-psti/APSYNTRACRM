@@ -68,3 +68,37 @@ cancellation behavior, full network and failure acceptance, and release checks.
 
 The browser converter remains inactive in CRM. Preserve the existing signed
 attachment read, native transport, original download and portable PDF viewer.
+
+## 10C worker-native feasibility
+
+PR #1254 passed actual Chromium enforcement of the unchanged CRM CSP
+(workflow 48214803999, artifact 16241159029) and merged at
+e0d93790b9c98b1120a212fbe35f9a49be601331. Main-document WASM and eval
+were blocked, as was the original engine frame; a minimal network-loaded
+same-origin worker compiled WASM with JSPI available.
+
+The new worker-binary probe loads only the pinned compressed WASM chunks,
+checks each hash, decompresses and checks the whole binary, and compiles
+it inside a dedicated worker under the unchanged page policy. It inventories
+cooperative imports and checks shared-memory structured cloning without
+cross-origin isolation. It reports binary size and compilation timing, not
+peak memory or actual Office conversion. It terminates the disposable
+worker and does not execute dynamic evaluation or use a service worker.
+
+Alternative assessment: Matbee and Erseco LibreOffice converters require
+cross-origin isolation for threaded memory. Emscripten documents that
+threaded builds cannot automatically fall back to non-threaded builds.
+The single-threaded x2t option in unestgroup/office-wasm-viewer still uses
+the ONLYOFFICE editor frame for layout and PDF drawing-stream generation,
+and has AGPL redistribution obligations. None is an accepted replacement.
+
+References:
+- https://github.com/LibreOffice/core/blob/master/static/README.wasm.md
+- https://emscripten.org/docs/porting/pthreads.html
+- https://github.com/matbeedotcom/libreoffice-document-converter
+- https://erseco.github.io/libreoffice-document-converter/
+- https://github.com/unestgroup/office-wasm-viewer
+
+No production converter is activated. Do not treat compiling the full binary
+as resolving the cooperative runtime imports, or as evidence of PDF fidelity,
+device compatibility, cancellation during conversion, or distribution compliance.
