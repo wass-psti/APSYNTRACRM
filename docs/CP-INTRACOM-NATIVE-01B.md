@@ -1,7 +1,7 @@
 # CP-INTRACOM-NATIVE-01B — Durable Command Receipt Recovery
 
-**Status:** Current-main candidate; the unresolved-receipt mutation guard is included in the final qualification. The existing native portal remains enabled by CP-INTRACOM-NATIVE-01A.1.  
-**Base:** `dfae3282d460548b0c53f39579ac618c1fc27aa3`  
+**Status:** Current-main candidate; the unresolved-receipt mutation guard is included in the final qualification. The existing native portal remains enabled by CP-INTRACOM-NATIVE-01A.1.
+**Base:** `dfae3282d460548b0c53f39579ac618c1fc27aa3`
 **Production native activation:** Existing state preserved — `INTRACOM_NATIVE_ENABLED=true`; the new receipt RPC migration remains unapplied.
 
 ## Objective
@@ -19,16 +19,16 @@ Recover a command whose database transaction committed but whose HTTP response d
 
 ## Milestones and measurable acceptance
 
-| Milestone | Deliverable                          | Acceptance                                                                                                                                |
-| --------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| M1        | Signed receipt RPC                   | Same advisory lock as submit; own-actor scope; current session and thread visibility; anon and direct table access denied                 |
-| M2        | Repository adapter                   | Validates contract, workspace, request ID, thread ID and acknowledgement                                                                  |
-| M3        | Opaque browser recovery store        | Stores only request UUIDs; workspace/user scoped; storage errors degrade safely                                                           |
-| M4        | Native portal recovery               | Reload and browser-closure recovery; committed command opens the original thread; missing receipt is safe to re-enter; unresolved receipt preserves navigation but blocks new mutations; authentication/visibility errors retain the pending ID until definitive reconciliation                     |
-| M5        | SQL acceptance                       | Found/missing receipt, actor isolation, revoked session, revoked HR visibility, RPC grants, and receipt lookup waiting on the submit lock |
-| M6        | GoTrue/Chromium acceptance           | Two independent signed users; simulated response loss after commit; page reload recovers the same request; exactly one thread             |
-| M7        | Regression and responsive acceptance | Existing native lifecycle, desktop/tablet/mobile, light/dark, no browser errors                                                           |
-| M8        | Release certification                | Migration replay, manifest parity, public-main merge, Cloudflare deployment and exact hosted asset fingerprints                           |
+| Milestone | Deliverable                          | Acceptance                                                                                                                                                                                                                                                                      |
+| --------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1        | Signed receipt RPC                   | Same advisory lock as submit; own-actor scope; current session and thread visibility; anon and direct table access denied                                                                                                                                                       |
+| M2        | Repository adapter                   | Validates contract, workspace, request ID, thread ID and acknowledgement                                                                                                                                                                                                        |
+| M3        | Opaque browser recovery store        | Stores only request UUIDs; workspace/user scoped; storage errors degrade safely                                                                                                                                                                                                 |
+| M4        | Native portal recovery               | Reload and browser-closure recovery; committed command opens the original thread; missing receipt is safe to re-enter; unresolved receipt preserves navigation but blocks new mutations; authentication/visibility errors retain the pending ID until definitive reconciliation |
+| M5        | SQL acceptance                       | Found/missing receipt, actor isolation, revoked session, revoked HR visibility, RPC grants, and receipt lookup waiting on the submit lock                                                                                                                                       |
+| M6        | GoTrue/Chromium acceptance           | Two independent signed users; simulated response loss after commit; page reload recovers the same request; exactly one thread                                                                                                                                                   |
+| M7        | Regression and responsive acceptance | Existing native lifecycle, desktop/tablet/mobile, light/dark, no browser errors                                                                                                                                                                                                 |
+| M8        | Release certification                | Migration replay, manifest parity, public-main merge, Cloudflare deployment and exact hosted asset fingerprints                                                                                                                                                                 |
 
 ## Invariants
 
