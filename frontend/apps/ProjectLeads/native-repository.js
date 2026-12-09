@@ -1,6 +1,6 @@
 import { WORK_MANAGEMENT_WORKSPACE_ID, isWorkspaceId } from "../../workspace-identity.js";
 
-export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=>true}={}){
+export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=>true,documentTransport=null}={}){
  const userId=auth?.userId;
  const roles=new Set(["admin","sales_estimator","engineer","viewer"]);
  let actorId=null,role=null,closed=false;
@@ -42,7 +42,8 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
  }
  check();
  return {
-  close(){closed=true;},
+  close(){closed=true;documentTransport?.close();},
+  documents:documentTransport,
   context:()=>request("project_leads_context_v1",{},"project-leads-context-v1"),
   async configuration(){
    const result=await request("project_leads_configuration_v1",{},"project-leads-configuration-v1");
