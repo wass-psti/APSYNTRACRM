@@ -186,6 +186,19 @@ try {
     "same-company",
   );
 
+  const missingDepartmentRestored = await page.evaluate(() =>
+    window.__restoreDraft({
+      companyCode: "PSTI",
+      requestDate: "2026-12-03",
+      dateNeeded: "2026-12-15",
+      fundSource: "PSTI PNB",
+      description: "Older draft without a department field",
+      items: [{ category: "Fuel", amount: "10.00" }],
+    }),
+  );
+  assert.equal(missingDepartmentRestored, true);
+  assert.equal(await page.locator('[name="department"]').inputValue(), "");
+
   await page.setViewportSize({ width: 390, height: 780 });
   const mobile = await page.locator(".frt-wizard-modal").evaluate((element) => {
     const rect = element.getBoundingClientRect();

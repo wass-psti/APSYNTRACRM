@@ -237,13 +237,16 @@ export function restoreFRTWizardDraft(view,draft,{companies=[]}={}){
  const form=view?.querySelector('#modal-form');
  const host=view?.querySelector('[data-frt-expenses]');
  if(!form||!host||!Array.isArray(draft.items)||draft.items.length<1||draft.items.length>100)return false;
- const fields=['companyCode','requestDate','dateNeeded','fundSource','checkNo','department',
+ const departmentControl=form.elements.namedItem('department');
+ if(departmentControl){
+  departmentControl.value=FRT_DEPARTMENT_OPTIONS.includes(draft.department)?draft.department:'';
+ }
+ const fields=['companyCode','requestDate','dateNeeded','fundSource','checkNo',
   'description','orderIntakeNo','recipientName','recipientBank'];
  for(const name of fields){
   const control=form.elements.namedItem(name);
   if(control&&typeof draft[name]==='string'){
    if(control.tagName==='SELECT'){
-    if(name==='department'&&!FRT_DEPARTMENT_OPTIONS.includes(draft[name]))continue;
     if(name!=='department')ensureFRTSelectValue(control,draft[name]);
    }
    control.value=draft[name];
