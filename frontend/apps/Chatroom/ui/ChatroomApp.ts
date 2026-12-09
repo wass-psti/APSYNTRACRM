@@ -670,7 +670,6 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
     void refreshConversations(true);
   }, [hasRuntime, refreshDirectory, refreshConversations]);
 
-
   useEffect(() => {
     if (!realtime || !userId || !workspaceId) {
       return;
@@ -1339,16 +1338,18 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                     "Try another name, department, position or company.",
                 })
         : h(EmptyState, {
-             icon: "circle-dot",
-             title: "Stories are not part of this release",
-             description: "Chatroom supports persistent private and group messaging, including voice messages.",
-           });
+            icon: "circle-dot",
+            title: "Stories are not part of this release",
+            description:
+              "Chatroom supports persistent private and group messaging, including voice messages.",
+          });
 
   const threadContent = !isMessagingSection
     ? h(EmptyState, {
-         icon: "circle-dot",
-         title: "Stories are not enabled",
-         description: "This release focuses on persistent messaging, receipts and real-time conversation updates.",
+        icon: "circle-dot",
+        title: "Stories are not enabled",
+        description:
+          "This release focuses on persistent messaging, receipts and real-time conversation updates.",
       })
     : !selectedConversationId
       ? h(EmptyState, {
