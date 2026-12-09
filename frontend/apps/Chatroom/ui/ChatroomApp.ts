@@ -1307,7 +1307,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           ? "Stories"
           : "Messages";
 
-  let listContent =
+  let listContent: ReactNode =
     section === "chats"
       ? conversationStatus === "loading" && conversations.length === 0
         ? h(
