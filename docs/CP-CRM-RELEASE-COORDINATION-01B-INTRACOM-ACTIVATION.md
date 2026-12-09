@@ -83,6 +83,20 @@ The current mainline disposable baseline workflow 47874176713 passed its Postgre
 - Isolated Inventory workflow `47970911087`: passed on the prior source-aligned baseline; rerun against this final migration manifest before merge.
 - No training, gradient descent, model-parameter update or training dependency was introduced.
 
-### Remaining operational activation gate
+### CP-INTRACOM-NATIVE-01A.1 — Ordinary posting roster and controlled native activation
 
-The signed backend is installed, but ordinary department posting grants remain empty. The minimal next policy is to grant ordinary posting only to active employees whose authoritative TimeTracker-first projection is one of the six group-visible operational departments (ENG, FIN, IT, ML, SALES, GA), without moderation or reporting authority. HR access/posting remains excluded until HR approval; OJT_PENDING and the unassigned identity receive no department posting grant. Department moderators/backups, group moderators and reporting remain separate explicit assignments. Do not enable the React native flag until the approved roster and live-account acceptance are complete.
+**Production database milestones M1–M2: VERIFIED.** The TimeTracker-first Work Management projection matched 35/35 approved unique UUIDs with no department mismatches. Production migration `20261208135043` applied exactly 35 ordinary department grants: ENG 21, FIN 3, GA 1, IT 3, ML 5, SALES 2.
+
+The post-activation readback confirmed:
+
+- 35 department grants with `can_post=true`.
+- Zero department moderator grants.
+- Zero group moderator or Management reporting grants.
+- Zero HR grants.
+- Zero grants for OJT_PENDING or unassigned identities.
+- Zero IT identities with HR read access.
+- No production discussion or reply test records.
+
+The React host release candidate sets `INTRACOM_NATIVE_ENABLED=true` and uses the new cache key `cp-intracom-native-01a1-20261208`. The six signed RPC contracts and existing CRM roles remain unchanged. Disposable GoTrue acceptance now explicitly verifies that an ordinary account can create only in its assigned department, can read/reply to group-visible discussions, and cannot use moderator or reporting actions.
+
+**M3–M5:** Candidate PostgreSQL/GoTrue/Chromium checks and the mainline Cloudflare Worker deployment/hosted asset verification are the remaining release gates. HR/IT restricted cross-access, department moderators/backups, group moderators, and reporting remain separate explicit assignments.

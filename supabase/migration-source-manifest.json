@@ -3045,6 +3045,13 @@
       "file": "20261208132404_cp_pl_pde_01h_uat_2c1_native_lifecycle.sql",
       "bytes": 18600,
       "sha256": "ebb9ef94d7867c479fe72adb886fa6a787fb2f263da51c4a8e7937cc4aa59ee6"
+    },
+    {
+      "version": "20261208135043",
+      "name": "cp_intracom_native_01a1_ordinary_posting_roster",
+      "file": "20261208135043_cp_intracom_native_01a1_ordinary_posting_roster.sql",
+      "bytes": 375,
+      "sha256": "95837bea42cee2146bdef3936a2cfb73f0527ffc2a0e5c8fa807629776b67694"
     }
   ],
   "applied_only": [
@@ -3063,6 +3070,14 @@
       "bytes": 1463,
       "sha256": "33a277d31bf0488d14e93b54065bebd506b50a6c5147aeefb8dfa2c72f482cf5",
       "reason": "The Supabase connector recorded an additional timestamped application of the idempotent Bootstrap OT self-review recovery after the canonical 20261203091000 forward migration. Preserve the exact applied SQL as an applied-only archive; do not replay it."
+    },
+    {
+      "version": "20261208135043",
+      "name": "cp_intracom_native_01a1_ordinary_posting_roster",
+      "file": "20261208135043_cp_intracom_native_01a1_ordinary_posting_roster.sql",
+      "bytes": 8842,
+      "sha256": "d6a546388ac0c3ffae3f59eaa182d53c8fc4bdcd47489fc9a603dd918b1eaa7f",
+      "reason": "Production-specific approved 35-user INTRACOM ordinary posting roster. Exact active Work Management UUIDs and department assignments are tied to the production TimeTracker-first directory; preserve as applied-only so this roster is not replayed into unrelated or disposable environments."
     }
   ],
   "compatibility_pairs": [
@@ -3083,6 +3098,15 @@
       "applied_only_file": "20261203031632_cp_tt_ot_bootstrap_self_review_recovery.sql",
       "applied_only_sha256": "33a277d31bf0488d14e93b54065bebd506b50a6c5147aeefb8dfa2c72f482cf5",
       "reason": "The production ledger records an additional timestamped application of the exact same SQL as canonical migration 20261203091000. Preserve this applied-only archive and replay the canonical SQL once; do not replay the duplicate version."
+    },
+    {
+      "version": "20261208135043",
+      "name": "cp_intracom_native_01a1_ordinary_posting_roster",
+      "replayable_file": "20261208135043_cp_intracom_native_01a1_ordinary_posting_roster.sql",
+      "replayable_sha256": "95837bea42cee2146bdef3936a2cfb73f0527ffc2a0e5c8fa807629776b67694",
+      "applied_only_file": "20261208135043_cp_intracom_native_01a1_ordinary_posting_roster.sql",
+      "applied_only_sha256": "d6a546388ac0c3ffae3f59eaa182d53c8fc4bdcd47489fc9a603dd918b1eaa7f",
+      "reason": "The applied-only archive preserves the exact production-approved 35-user UUID roster. The same-version replayable counterpart is deliberately a no-op: this production-specific membership data must not be seeded in historical, disposable, Preview, or unrelated environments. Cumulative historical replay verifies the mapping and explicitly excludes this post-baseline version."
     }
   ]
 }

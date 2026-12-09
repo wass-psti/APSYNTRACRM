@@ -162,7 +162,14 @@ function validateSource() {
       || !ledger.candidate || ledger.candidate.version <= ledger.latest_version
       || appliedVersions.has(ledger.candidate.version)) fail('Invalid cumulative replay context.');
     const excluded = allMigrationFiles.filter(file => !appliedVersions.has(file.split('_')[0]));
-    const expectedExcluded = [...ledger.unapplied_repository_versions, ledger.candidate.version].sort();
+    const postBaselineAppliedOnlyVersions = (migrationSourceManifest.applied_only || [])
+      .filter(entry => !appliedVersions.has(entry.version))
+      .map(entry => entry.version);
+    const expectedExcluded = [
+      ...ledger.unapplied_repository_versions,
+      ledger.candidate.version,
+      ...postBaselineAppliedOnlyVersions,
+    ].sort();
     if (new Set(expectedExcluded).size !== expectedExcluded.length
       || JSON.stringify(excluded.map(file => file.split('_')[0]).sort()) !== JSON.stringify(expectedExcluded))
       fail('Explicit repository-only migration set changed; refresh the production baseline.');
@@ -233,6 +240,15 @@ function validateSource() {
     }
 
     const ledgerEntry = ledger.migrations.find((entry) => entry.version === appliedOnly.version);
+    if (!appliedVersions.has(appliedOnly.version)) {
+      if (!cumulativeReplay
+          || appliedOnly.version <= ledger.latest_version
+          || replayableVersion !== appliedOnly.version
+          || actualVersions.includes(appliedOnly.version)) {
+        fail('Post-baseline applied-only migration must be explicitly excluded from historical replay: ' + appliedOnly.version);
+      }
+      continue;
+    }
     if (!ledgerEntry || ledgerEntry.name !== appliedOnly.name || !actualVersions.includes(replayableVersion)) {
       fail('Applied-only migration is not represented in the production ledger and replay source: ' + appliedOnly.version);
     }
