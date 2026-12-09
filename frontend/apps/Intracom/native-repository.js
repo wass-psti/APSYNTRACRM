@@ -77,6 +77,49 @@ export function createIntracomRepository({auth,api,workspaceId}={}){
       }
       return value;
     },
+    async setThreadFollowing(threadId,following){
+      requireValue(isWorkspaceId(threadId)&&typeof following==='boolean',
+        'Invalid INTRACOM follow request.');
+      const value=await request('intracom_follow_v1',{
+        p_thread_id:threadId,p_following:following
+      },'intracom-follow-v1');
+      requireValue(value.threadId===threadId&&value.following===following&&
+        typeof value.updatedAt==='string','Invalid INTRACOM follow response.');
+      return value;
+    },
+    async markThreadRead(threadId){
+      requireValue(isWorkspaceId(threadId),'Invalid discussion identifier.');
+      const value=await request('intracom_mark_read_v1',{
+        p_thread_id:threadId
+      },'intracom-read-state-v1');
+      requireValue(value.threadId===threadId&&
+        Number.isSafeInteger(value.threadVersion)&&value.threadVersion>0&&
+        Number.isSafeInteger(value.lastReadVersion)&&value.lastReadVersion>=value.threadVersion&&
+        typeof value.lastReadAt==='string'&&value.unread===false,
+        'Invalid INTRACOM read-state response.');
+      return value;
+    },
+    async loadUserState(threadIds=[]){
+      requireValue(Array.isArray(threadIds)&&threadIds.length<=100&&
+        threadIds.every(isWorkspaceId),'Invalid INTRACOM discussion state request.');
+      const value=await request('intracom_user_state_v1',{
+        p_thread_ids:threadIds
+      },'intracom-user-state-v1');
+      requireValue(Number.isSafeInteger(value.unreadCount)&&value.unreadCount>=0&&
+        Array.isArray(value.items),'Invalid INTRACOM user-state response.');
+      const seen=new Set();
+      for(const item of value.items){
+        requireValue(object(item)&&isWorkspaceId(item.threadId)&&!seen.has(item.threadId)&&
+          typeof item.following==='boolean'&&typeof item.unread==='boolean'&&
+          Number.isSafeInteger(item.threadVersion)&&item.threadVersion>0&&
+          Number.isSafeInteger(item.lastReadVersion)&&item.lastReadVersion>=0&&
+          item.lastReadVersion<=item.threadVersion&&
+          (item.lastReadAt===null||typeof item.lastReadAt==='string'),
+          'Invalid INTRACOM discussion state item.');
+        seen.add(item.threadId);
+      }
+      return value;
+    },
     async loadToolbox({departmentId=null,ownerId=null}={}){
       const value=await request('intracom_toolbox_v1',{p_department_id:departmentId,p_owner_id:ownerId},'intracom-toolbox-v1');
       requireValue(object(value.counts)&&['Open','In Progress','Waiting for Input','Closed'].every(
