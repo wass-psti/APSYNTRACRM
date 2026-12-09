@@ -9,6 +9,9 @@
 DO $compat$
 DECLARE
   definition text;
+  -- Earlier duration RPC, patched by 20261127110000 before overnight replacement.
+  legacy_clause text := $legacy$IF NOT FOUND OR (v_owner=v_actor AND NOT v_bootstrap) THEN
+  RAISE EXCEPTION 'Request unavailable or self-approval prohibited' USING ERRCODE='42501'; END IF;$legacy$;
   old_clause text := $old$IF NOT FOUND OR v_owner=v_actor THEN RAISE EXCEPTION 'Request unavailable or self-approval prohibited' USING ERRCODE='42501';END IF;$old$;
   replacement_clause text := $new$IF NOT FOUND OR (v_owner=v_actor AND NOT v_bootstrap) THEN RAISE EXCEPTION 'Request unavailable or self-approval prohibited' USING ERRCODE='42501';END IF;$new$;
 BEGIN
@@ -16,11 +19,17 @@ BEGIN
     'public.timetracker_ot_decide_duration(uuid,uuid,text)'::regprocedure
   );
 
-  IF pg_catalog.strpos(definition, replacement_clause) > 0
-     AND pg_catalog.strpos(definition, old_clause) = 0 THEN
+  IF pg_catalog.cardinality(pg_catalog.string_to_array(definition, legacy_clause)) = 2
+     AND pg_catalog.strpos(definition, old_clause) = 0
+     AND pg_catalog.strpos(definition, replacement_clause) = 0 THEN
+    RAISE NOTICE 'Historical Bootstrap duration self-review condition verified; overnight migration follows.';
+  ELSIF pg_catalog.cardinality(pg_catalog.string_to_array(definition, replacement_clause)) = 2
+     AND pg_catalog.strpos(definition, old_clause) = 0
+     AND pg_catalog.strpos(definition, legacy_clause) = 0 THEN
     RAISE NOTICE 'Canonical Bootstrap OT self-review condition is already present.';
   ELSIF pg_catalog.cardinality(pg_catalog.string_to_array(definition, old_clause)) = 2
-     AND pg_catalog.strpos(definition, replacement_clause) = 0 THEN
+     AND pg_catalog.strpos(definition, replacement_clause) = 0
+     AND pg_catalog.strpos(definition, legacy_clause) = 0 THEN
     RAISE NOTICE 'Expected precondition verified; canonical migration 20261203091000 applies the change.';
   ELSE
     RAISE EXCEPTION 'Bootstrap OT compatibility source drift' USING ERRCODE='55000';
