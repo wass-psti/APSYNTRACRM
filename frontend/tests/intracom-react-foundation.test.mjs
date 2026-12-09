@@ -234,6 +234,7 @@ test("native React host waits for component readiness under the enabled release 
   const container = makeContainer();
   const auth = makeAuth("native-user");
   const api = { rpc() {} };
+  const realtime = { subscribePrivateTopic() { return () => {}; } };
   const module = null;
   let disposed = false;
   const sync = createIntracomHostSync({
@@ -246,6 +247,7 @@ test("native React host waits for component readiness under the enabled release 
         auth,
         api,
         workspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
+        realtime,
       });
       return {
         ready: ready.promise,
@@ -262,6 +264,7 @@ test("native React host waits for component readiness under the enabled release 
     api,
     userId: "native-user",
     workspaceId: WORK_MANAGEMENT_WORKSPACE_ID,
+    realtime,
   });
   await new Promise((resolve) => setImmediate(resolve));
   let completed = false;

@@ -1,5 +1,7 @@
 \set ON_ERROR_STOP on
 
+\ir intracom-realtime-fixture.sql
+
 -- Capture the existing public RPC signatures, owners and ACLs before applying the additive private-state migration.
 create temporary table intracom_06a1_public_rpc_before as
 select p.proname, pg_get_function_identity_arguments(p.oid) as identity_arguments,
@@ -59,6 +61,7 @@ begin
   assert not has_table_privilege('authenticated','intracom.notification_outbox','select');
   assert not has_function_privilege('authenticated','intracom.thread_personal_state(uuid,uuid,uuid)','execute');
   assert not has_function_privilege('authenticated','intracom.set_thread_personal_state(uuid,uuid,uuid,uuid,bigint,text,jsonb,intracom.thread)','execute');
+  assert not exists (select 1 from realtime.messages where event='intracom-change');
   select id into t from intracom.thread where workspace_id=w and title='Signed sales fixture'
     order by created_at desc limit 1;
   assert t is not null;
@@ -173,6 +176,78 @@ end $$;
 
 reset role;
 
+-- Personal-state changes notify only the acting account's other private sessions.
+do $
+declare
+  t uuid := current_setting('fixture.personal_thread')::uuid;
+  engineering uuid := '00000000-0000-4000-8000-000000000012';
+begin
+  assert (
+    select count(*) from realtime.messages
+    where event='intracom-change'
+      and payload->>'thread_id'=t::text
+      and payload->>'change_type'='personal-state'
+      and topic='chatroom:user:'||engineering::text
+  )=4;
+  assert not exists (
+    select 1 from realtime.messages
+    where event='intracom-change'
+      and payload->>'thread_id'=t::text
+      and payload->>'change_type'='personal-state'
+      and topic<>'chatroom:user:'||engineering::text
+  );
+  assert not exists (
+    select 1 from realtime.messages
+    where event='intracom-change'
+      and payload->>'thread_id'=t::text
+      and (private is not true or jsonb_object_length(payload)<>3)
+  );
+end $;
+
+-- Each activity event broadcasts once to every active employee who can already read the discussion.
+do $
+declare
+  w uuid := '00000000-0000-4000-8000-000000000001';
+  t uuid := current_setting('fixture.personal_thread')::uuid;
+  v bigint := current_setting('fixture.personal_version')::bigint;
+  department text;
+  expected_count bigint;
+  actual_count bigint;
+begin
+  select department_id into department
+  from intracom.thread where workspace_id=w and id=t;
+
+  select count(*) into expected_count
+  from public.workspace_members m
+  join public.profiles p on p.id=m.user_id and p.status='active'
+  where m.workspace_id=w and m.active is true
+    and intracom.can_read(w,m.user_id,department);
+
+  select count(*) into actual_count
+  from realtime.messages
+  where event='intracom-change'
+    and payload->>'thread_id'=t::text
+    and payload->>'event_version'=v::text
+    and payload->>'change_type'='activity';
+
+  assert actual_count=expected_count;
+  assert actual_count>0;
+  assert (
+    select count(distinct topic) from realtime.messages
+    where event='intracom-change'
+      and payload->>'thread_id'=t::text
+      and payload->>'event_version'=v::text
+      and payload->>'change_type'='activity'
+  )=expected_count;
+  assert not exists (
+    select 1 from realtime.messages
+    where event='intracom-change'
+      and payload->>'thread_id'=t::text
+      and payload->>'event_version'=v::text
+      and (private is not true or jsonb_object_length(payload)<>3)
+  );
+end $;
+
 -- The event trigger produces one pending outbox row atomically with the new event.
 do $$
 declare
@@ -280,6 +355,13 @@ begin
   select count(*) into outbox_count from intracom.notification_outbox where workspace_id=w and thread_id=t;
   select count(*) into pending_count from intracom.notification_outbox
     where workspace_id=w and thread_id=t and processed_at is null;
+  assert not exists (
+    select 1 from realtime.messages
+    where event='intracom-change'
+      and payload->>'thread_id'=t::text
+      and payload->>'event_version'='2'
+      and payload->>'change_type'='activity'
+  );
   assert event_count=1;
   assert outbox_count=event_count;
   assert pending_count=1;

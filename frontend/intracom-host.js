@@ -3,8 +3,8 @@ import { WORK_MANAGEMENT_WORKSPACE_ID } from "./workspace-identity.js";
 
 export const INTRACOM_NATIVE_ENABLED = true;
 
-const REACT_STYLESHEET_VERSION = "cp-intracom-06a1-20261209";
-const REACT_BUNDLE_VERSION = "cp-intracom-06a1-20261209";
+const REACT_STYLESHEET_VERSION = "cp-intracom-06a1-realtime-20261209";
+const REACT_BUNDLE_VERSION = "cp-intracom-06a1-realtime-20261209";
 
 async function loadReactStylesheet(container) {
   const doc = container.ownerDocument;
@@ -143,6 +143,7 @@ export function createIntracomHostSync({
     api,
     userId,
     workspaceId,
+    realtime,
   } = {}) {
     if (
       !container ||
@@ -159,14 +160,15 @@ export function createIntracomHostSync({
       active.userId === userId &&
       active.workspaceId === workspaceId &&
       active.auth === auth &&
-      active.api === api
+      active.api === api &&
+      active.realtime === realtime
     ) {
       return active.ready;
     }
 
     dispose();
 
-    const request = { container, auth, api, userId, workspaceId };
+    const request = { container, auth, api, userId, workspaceId, realtime };
     const current = {
       ...request,
       mounted: null,
@@ -197,7 +199,7 @@ export function createIntracomHostSync({
           container,
           module,
           mode: native ? "native" : "demo",
-          props: native ? { auth, api, workspaceId } : { accountId: userId },
+          props: native ? { auth, api, workspaceId, realtime } : { accountId: userId },
           onStage,
         });
 

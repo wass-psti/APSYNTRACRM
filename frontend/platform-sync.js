@@ -42,9 +42,9 @@ export function shouldResumeDeferredReconciliation(status,{blocked=false}={}){
 }
 const noop=()=>{};
 /** Decode only the documented v2 server-side JSON User Broadcast used by Chatroom.
- * Board transport and all existing signed scope / payload checks remain unchanged.
+ * Chatroom and INTRACOM share the existing private per-user topic. Board transport remains unchanged.
  */
-function decodeChatroomBroadcast(raw){
+function decodePrivateUserBroadcast(raw){
  if(!(raw instanceof ArrayBuffer))return null;
  const bytes=new Uint8Array(raw);
  if(bytes.length<5||bytes[0]!==4||bytes[4]!==1)return null;
@@ -55,7 +55,7 @@ function decodeChatroomBroadcast(raw){
  const decoder=new TextDecoder('utf-8',{fatal:true});
  const topic=decoder.decode(bytes.subarray(5,topicEnd));
  const event=decoder.decode(bytes.subarray(topicEnd,eventEnd));
- if(!topic.startsWith('realtime:chatroom:user:')||event!=='chatroom-change')return null;
+ if(!topic.startsWith('realtime:chatroom:user:')||!['chatroom-change','intracom-change'].includes(event))return null;
  const payload=JSON.parse(decoder.decode(bytes.subarray(payloadStart)));
  return [null,null,topic,'broadcast',{event,payload}];
 }
@@ -290,7 +290,7 @@ export class PlatformSync {
  }
  receive(ws,gen,raw){
   if(ws!==this.socket||gen!==this.generation)return;
-  let packet;try{packet=typeof raw==='string'?JSON.parse(raw):decodeChatroomBroadcast(raw);}catch{return;}
+  let packet;try{packet=typeof raw==='string'?JSON.parse(raw):decodePrivateUserBroadcast(raw);}catch{return;}
   if(!Array.isArray(packet)||packet.length!==5)return;
   const [joinRef,ref,topic,event,payload]=packet;
   if(typeof topic!=='string'||typeof event!=='string')return;
@@ -312,13 +312,26 @@ export class PlatformSync {
     if(joinRef===join.joinRef)this.chatroomJoin=null;
     return;
    }
+   if(event!=='broadcast'||!join.joined)return;
    const change=payload?.payload;
-   if(event==='broadcast'&&join.joined&&payload?.event==='chatroom-change'&&
+   let normalized=null;
+   if(payload?.event==='chatroom-change'&&
       UUID.test(change?.conversation_id||'')&&['message','receipt'].includes(change?.kind)&&
       Number.isSafeInteger(change?.sequence)&&change.sequence>=0){
-    try{subscription.onEvent(Object.freeze({
+    normalized={
      conversation_id:change.conversation_id,kind:change.kind,sequence:change.sequence
-    }));}catch{/* Application owns its refresh/error state. */}
+    };
+   }else if(payload?.event==='intracom-change'&&
+      UUID.test(change?.thread_id||'')&&Number.isSafeInteger(change?.event_version)&&
+      change.event_version>0&&['activity','personal-state'].includes(change?.change_type)){
+    normalized={
+     kind:'intracom',thread_id:change.thread_id,
+     event_version:change.event_version,change_type:change.change_type
+    };
+   }
+   if(normalized){
+    try{subscription.onEvent(Object.freeze(normalized));}
+    catch{/* Application owns its refresh/error state. */}
    }
    return;
   }

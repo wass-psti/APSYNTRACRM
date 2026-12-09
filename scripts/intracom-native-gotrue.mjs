@@ -37,6 +37,25 @@ function repository(actor){
    return result.data;
  }}});
 }
+function realtimeMessages(threadId,eventVersion,changeType){
+ assert.match(threadId,/^[a-f0-9-]{36}$/i);
+ assert.ok(Number.isSafeInteger(eventVersion)&&eventVersion>0);
+ assert.ok(['activity','personal-state'].includes(changeType));
+ const query="select coalesce(json_agg(json_build_object('topic',topic,'event',event,'payload',payload,'private',private) order by id),'[]'::json)::text from realtime.messages where event='intracom-change' and payload->>'thread_id'='"+threadId+"' and payload->>'event_version'='"+eventVersion+"' and payload->>'change_type'='"+changeType+"'";
+ return JSON.parse(sql(query)||'[]');
+}
+
+async function deliverRealtimeHint(page,actor,row){
+ assert.equal(row.topic,'chatroom:user:'+actor.id);
+ assert.equal(row.event,'intracom-change');
+ assert.equal(row.private,true);
+ await page.evaluate(({userId,payload})=>{
+  const subscription=window.__intracomRealtimeHandlers?.get(userId);
+  if(!subscription)throw new Error('The native INTRACOM session is not subscribed to its private user topic.');
+  subscription.onEvent({kind:'intracom',...payload});
+ },{userId:actor.id,payload:row.payload});
+}
+
 await ready(authBase,'/health');await ready(restBase,'/');
 const sales=await login('Sales','SALES','WASS'),eng=await login('Engineering','ENG','PSTI'),finance=await login('Finance','FINANCE','WAO'),readOnly=await login('Read Only','OJT_PENDING','WASS');
 assert.notEqual(sales.id,eng.id);assert.notEqual(sales.id,finance.id);assert.notEqual(eng.id,finance.id);assert.notEqual(sales.id,readOnly.id);
@@ -223,7 +242,7 @@ const originServer=createServer(async(req,res)=>{
    if(url.pathname==='/favicon.ico'){res.writeHead(204);res.end();return;}
    if(url.pathname==='/'){
      const label=url.searchParams.get('actor'),actor=actors[label];if(!actor){res.writeHead(400);res.end();return;}
-     const html='<!doctype html><html lang="en" data-aps-monday-theme="light"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><main id="host"></main><script type="module">import {createIntracomHostSync} from "/frontend/intracom-host.js"; const auth={isSignedIn:true,userId:'+JSON.stringify(actor.id)+'};const api={async rpc(name,args){const response=await fetch("/fixture-rpc/'+label+'/"+name,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(args)});const data=await response.json();if(!response.ok){const error=new Error(data.message);error.code=data.code;error.status=response.status;throw error;}return data;}};const sync=createIntracomHostSync({native:true});await sync({container:document.querySelector("#host"),auth,api,userId:auth.userId,workspaceId:'+JSON.stringify(w)+'});</script></body></html>';
+     const html='<!doctype html><html lang="en" data-aps-monday-theme="light"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/frontend/apsyntra-styles.bundle.css"></head><body><main id="host"></main><script type="module">import {createIntracomHostSync} from "/frontend/intracom-host.js"; const auth={isSignedIn:true,userId:'+JSON.stringify(actor.id)+'};const api={async rpc(name,args){const response=await fetch("/fixture-rpc/'+label+'/"+name,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(args)});const data=await response.json();if(!response.ok){const error=new Error(data.message);error.code=data.code;error.status=response.status;throw error;}return data;}};window.__intracomRealtimeHandlers=new Map();const realtime={subscribePrivateTopic(topic,onEvent,scope){const entry={topic,onEvent};window.__intracomRealtimeHandlers.set(scope.userId,entry);return()=>{if(window.__intracomRealtimeHandlers.get(scope.userId)===entry)window.__intracomRealtimeHandlers.delete(scope.userId);};}};const sync=createIntracomHostSync({native:true});await sync({container:document.querySelector("#host"),auth,api,userId:auth.userId,workspaceId:'+JSON.stringify(w)+',realtime});</script></body></html>';
      res.writeHead(200,{'Content-Type':'text/html'});res.end(html);return;
    }
    const match=url.pathname.match(/^\/fixture-rpc\/(sales|eng|readonly)\/(intracom_(?:directory|list|detail|submit|toolbox|participation|receipt)_v1)$/);
@@ -321,13 +340,24 @@ try{
  await q.getByRole('button',{name:'Mark unread',exact:true}).waitFor();
  assert.equal((await e.loadThread(browserThreadId)).personalState.isUnread,false);
  console.log('INTRACOM_06A1_BROWSER_PERSONAL_STATE_CONTROLS_PASS');
+ await p.locator('.ic-portal__nav-item').filter({hasText:'Discussion Feed'}).click();
+ await p.getByRole('heading',{name:'Discussion Feed',exact:true}).waitFor();
+ await p.waitForFunction(userId=>window.__intracomRealtimeHandlers?.has(userId),sales.id);
+ await q.waitForFunction(userId=>window.__intracomRealtimeHandlers?.has(userId),eng.id);
  await q.getByLabel('Reply',{exact:true}).fill('Independent mobile reply');await q.getByRole('button',{name:'Post reply'}).click();
  await q.getByText('Independent mobile reply',{exact:true}).first().waitFor();
- await q.getByRole('button',{name:'Refresh',exact:true}).click();
- await q.getByRole('heading',{name:'Native browser issue'}).waitFor();
- await p.reload();
+ const repliedThread=await e.loadThread(browserThreadId);
+ const activityRows=realtimeMessages(browserThreadId,repliedThread.thread.version,'activity');
+ assert.ok(activityRows.some(row=>row.topic==='chatroom:user:'+sales.id),'The author and receiving employee must receive private invalidations.');
+ assert.ok(activityRows.some(row=>row.topic==='chatroom:user:'+eng.id),'The second signed session must receive its own private invalidation.');
+ assert.ok(activityRows.every(row=>row.private===true&&row.event==='intracom-change'&&Object.keys(row.payload).sort().join(',')==='change_type,event_version,thread_id'));
+ await deliverRealtimeHint(p,sales,activityRows.find(row=>row.topic==='chatroom:user:'+sales.id));
+ await deliverRealtimeHint(q,eng,activityRows.find(row=>row.topic==='chatroom:user:'+eng.id));
  const salesUnreadCard=p.locator('.ic-thread-card').filter({hasText:'Native browser issue'});
  await salesUnreadCard.getByText('Unread · 1',{exact:true}).waitFor();
+ assert.equal((await s.loadThread(browserThreadId)).personalState.isUnread,true,'A distinct signed recipient must see the new unread reply without reloading.');
+ assert.equal((await e.loadThread(browserThreadId)).personalState.isUnread,false,'The author remains read through the event they created.');
+ console.log('INTRACOM_06A1_REALTIME_TWO_SESSION_PASS');
  await p.getByRole('button',{name:/IC-.*Native browser issue/}).click();
  await p.getByRole('heading',{name:'Native browser issue'}).waitFor();
  await p.getByRole('button',{name:'Mark unread',exact:true}).waitFor();

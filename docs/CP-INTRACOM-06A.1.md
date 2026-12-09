@@ -15,11 +15,13 @@ Deliver persistent per-user follows and read/unread state for native INTRACOM di
 - Backfilled existing events as processed to prevent historical notification bursts.
 - Added feed badges, follow/unfollow controls, explicit mark-read/unread controls and automatic read acknowledgement when opening an unread discussion.
 
-## Delivery boundary
+## Realtime delivery boundary
 
-- 06A.1 persists per-user follow/read state and writes the transactional outbox; it does not yet fan out events to recipients or deliver notification inbox items.
-- No new INTRACOM Realtime channel or polling loop is introduced in this phase. Other signed sessions observe persisted state on their next signed refresh/read. Recipient resolution and live inbox delivery belong to 06A.2, where existing department and HR visibility rules can be reused without duplicating audience logic.
-- This keeps the 06A.1 database work bounded and avoids adding polling load to the shared Supabase project.
+- Reuse the existing signed PlatformSync WebSocket and private per-user topic (chatroom:user:<user-id>); no second connection or new Realtime authorization policy is introduced.
+- New discussion activity is broadcast as a minimal invalidation hint to active workspace members who can already read the discussion under intracom.can_read.
+- Follow/unfollow and read/unread changes are broadcast only to the acting user's private topic, synchronizing other signed sessions for that same account.
+- The payload contains only thread_id, event_version and change_type. Discussion content and employee data are re-read through the existing signed native repository.
+- The transactional notification outbox remains the durable source for the 06A.2 inbox and delivery workflow. 06A.1 does not add an inbox or polling loop.
 
 ## Preserved invariants
 
@@ -33,18 +35,16 @@ Deliver persistent per-user follows and read/unread state for native INTRACOM di
 
 ## Measurable acceptance
 
-| ID | Acceptance criterion |
+| Milestone | Measurable acceptance criterion |
 |---|---|
-| M1 | Follow/unfollow persist across signed sessions and are isolated per user/thread. |
-| M2 | Mark-read and mark-unread update the user's read watermark without changing the shared thread version. |
-| M3 | Replaying the same request returns the original receipt; reusing the key with a different envelope returns PT409. |
-| M4 | The signed list and detail responses expose consistent follow/read/unread state. |
-| M5 | Opening an unread discussion marks it read; explicit follow and read controls remain available. |
-| M6 | Every new thread event creates exactly one pending outbox row in the same transaction; historical events are marked processed. |
-| M7 | The event author is marked read atomically with their event. |
-| M8 | PostgreSQL 17 fixture, two real GoTrue sessions, repository tests and responsive browser acceptance pass. |
-| M9 | Existing seven RPC definitions/grants and the 35 production posting grants remain unchanged. |
-| M10 | No training or gradient-descent execution paths, dependencies or processes are introduced. |
+| M1 | Follow/unfollow persist per user and discussion across reloads and signed sessions. |
+| M2 | Read/unread state persists across reloads without changing the shared discussion version. |
+| M3 | Unread counts update correctly after new replies and remain actor-specific. |
+| M4 | Realtime activity and personal-state invalidations synchronize distinct authenticated sessions through the existing private user topic. |
+| M5 | Duplicate submissions and interrupted requests recover through the existing receipt contract without duplicate follow, read-state or outbox records. |
+| M6 | Native repository, lifecycle, signed RPC, PostgreSQL 17 and shared Realtime regression tests pass. |
+| M7 | Desktop, tablet and mobile acceptance passes in light and dark themes. |
+| M8 | Production deployment and hosted acceptance are verified after the qualified migration is activated.
 
 ## Deployment
 
@@ -52,4 +52,4 @@ The React host remains compatible with the current production RPC payload until 
 
 The M45 replay baseline intentionally retains its captured 438-migration snapshot and latest version `20261209060152`; it is not a live production ledger readback. A fresh read-only production verification on 2026-12-09 found 447 registered migrations, latest `20261209140100`; `20261209064801` remains absent. The proposed `thread_follow`, `thread_read_state` and `notification_outbox` tables, plus all three 06A.1 helper functions, are absent from production. The existing department grants remain unchanged (35 rows, 35 `can_post`, 0 `can_moderate`), and `group_grant` remains empty (0 rows). No production schema change was made.
 
-The registered candidate is 12,772 UTF-8 bytes (12,770 characters) with SHA-256 `e3e52609cb168bf55e49fe4f740a737afda476f055239af411bb8c987f562076`. Its version predates the current latest production migration. Any future activation must reconcile the exact remote version set and verify dependency/order compatibility; do not rely on the historical M45 snapshot as the current ledger. Production activation remains a separate explicit approval gate; the migration is not replayed if its version is already registered.
+The registered candidate is 14454 UTF-8 bytes with SHA-256 `8407a36cb5eb49b5d5fd7e56d97e16000421a664c3130235ab12b8fd67671d4a`. The registered migration remains byte-for-byte identical to the candidate. Its version predates the current latest production migration. Any future activation must reconcile the exact remote version set and verify dependency/order compatibility; do not rely on the historical M45 snapshot as the current ledger. Production activation remains a separate explicit approval gate; the migration is not replayed if its version is already registered.

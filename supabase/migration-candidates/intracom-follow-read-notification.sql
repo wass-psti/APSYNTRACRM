@@ -70,7 +70,10 @@ set last_read_version = greatest(intracom.thread_read_state.last_read_version, e
     updated_at = greatest(intracom.thread_read_state.updated_at, excluded.updated_at);
 
 create function intracom.on_thread_event_insert() returns trigger
-language plpgsql security invoker set search_path='' as $$
+language plpgsql security invoker set search_path='' as $
+declare
+  recipient uuid;
+  department text;
 begin
   insert into intracom.notification_outbox
     (workspace_id, thread_id, event_version, created_at)
@@ -86,8 +89,41 @@ begin
   set last_read_version = greatest(intracom.thread_read_state.last_read_version, excluded.last_read_version),
       updated_at = greatest(intracom.thread_read_state.updated_at, excluded.updated_at);
 
+  -- Broadcast only a minimal invalidation hint to active members who can read this discussion.
+  -- Signed list/detail RPCs remain the source of discussion content and unread state.
+  select x.department_id into department
+  from intracom.thread x
+  where x.workspace_id=new.workspace_id and x.id=new.thread_id;
+
+  if department is not null then
+    for recipient in
+      select m.user_id
+      from public.workspace_members m
+      join public.profiles p on p.id=m.user_id and p.status='active'
+      where m.workspace_id=new.workspace_id and m.active is true
+        and intracom.can_read(new.workspace_id,m.user_id,department)
+      order by m.user_id
+    loop
+      begin
+        perform realtime.send(
+          jsonb_build_object(
+            'thread_id',new.thread_id,
+            'event_version',new.version,
+            'change_type','activity'
+          ),
+          'intracom-change',
+          'chatroom:user:'||recipient::text,
+          true
+        );
+      exception when others then
+        raise warning 'INTRACOM activity broadcast failed for thread % (SQLSTATE %)',
+          new.thread_id, SQLSTATE;
+      end;
+    end loop;
+  end if;
+
   return new;
-end $$;
+end $;
 
 create trigger intracom_thread_event_personal_state_outbox
 after insert on intracom.thread_event
@@ -171,6 +207,23 @@ begin
   insert into intracom.command_receipt
     (workspace_id, actor_id, request_id, request, response)
   values (w, u, k, command, result);
+
+  -- Personal-state changes synchronize only the acting user's other signed sessions.
+  begin
+    perform realtime.send(
+      jsonb_build_object(
+        'thread_id',t,
+        'event_version',p_thread.version,
+        'change_type','personal-state'
+      ),
+      'intracom-change',
+      'chatroom:user:'||u::text,
+      true
+    );
+  exception when others then
+    raise warning 'INTRACOM personal-state broadcast failed for thread % (SQLSTATE %)',
+      t, SQLSTATE;
+  end;
 
   return result;
 end $$;

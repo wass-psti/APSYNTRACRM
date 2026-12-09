@@ -559,7 +559,7 @@ function Timeline({ detail, people }) {
   );
 }
 
-export function NativePortal({ auth, api, workspaceId, onReady }) {
+export function NativePortal({ auth, api, workspaceId, realtime = null, onReady }) {
   const signedUser = auth?.userId;
   const repository = useMemo(
     () => createIntracomRepository({ auth, api, workspaceId }),
@@ -577,6 +577,8 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
   const pendingRef = useRef(null);
   const busyRef = useRef(false);
   const rootRef = useRef(null);
+  const realtimeRefreshRef = useRef(null);
+  const realtimeRefreshState = useRef({ running: false, pending: false, latestEvent: null });
 
   const [attempt, setAttempt] = useState(0);
   const [focusTarget, setFocusTarget] = useState("");
@@ -834,6 +836,99 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
       await loadReportPage(reportFilter);
     }
   }
+
+
+  realtimeRefreshRef.current = async (event, isCurrent) => {
+    if (!isCurrent() || !active()) return;
+
+    if (page === "detail") {
+      if (detail?.thread?.id !== event.thread_id) return;
+      const value = await repository.loadThread(event.thread_id);
+      if (!isCurrent() || !active()) return;
+      setDetail(value);
+      return;
+    }
+
+    let nextFilter = filter;
+    if (page === "departments" && department) {
+      nextFilter = { departmentId: department, groupOnly: false };
+    } else if (page === "toolbox") {
+      const value = await repository.loadToolbox(scope);
+      if (!isCurrent() || !active()) return;
+      setToolbox(value);
+      nextFilter = { ...scope, status: queue, groupOnly: true };
+    } else if (page !== "feed") {
+      return;
+    }
+
+    const result = await repository.listThreads(nextFilter);
+    if (!isCurrent() || !active()) return;
+    if (page !== "feed") setFilter(nextFilter);
+    setItems(result.items);
+    setCursor(result.nextCursor);
+  };
+
+  useEffect(() => {
+    if (typeof realtime?.subscribePrivateTopic !== "function" || !signedUser) {
+      return;
+    }
+
+    let cancelled = false;
+    const unsubscribe = realtime.subscribePrivateTopic(
+      "chatroom:user:" + signedUser,
+      (event) => {
+        if (
+          event?.kind !== "intracom" ||
+          typeof event.thread_id !== "string" ||
+          !Number.isSafeInteger(event.event_version) ||
+          event.event_version < 1 ||
+          !["activity", "personal-state"].includes(event.change_type)
+        ) {
+          return;
+        }
+        if (cancelled || !active()) return;
+
+        const state = realtimeRefreshState.current;
+        state.latestEvent = event;
+        if (state.running) {
+          state.pending = true;
+          return;
+        }
+
+        state.running = true;
+        void (async () => {
+          try {
+            do {
+              state.pending = false;
+              await realtimeRefreshRef.current?.(
+                state.latestEvent,
+                () => !cancelled && active(),
+              );
+            } while (state.pending && !cancelled && active());
+          } catch {
+            if (!cancelled && active()) {
+              setNotice(
+                "A live discussion update could not be loaded. Select Refresh to reconcile.",
+              );
+            }
+          } finally {
+            state.running = false;
+          }
+        })();
+      },
+      { userId: signedUser, workspaceId },
+    );
+
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+      realtimeRefreshState.current = {
+        running: false,
+        pending: false,
+        latestEvent: null,
+      };
+    };
+  }, [realtime, signedUser, workspaceId, active]);
 
   function recordFrom(form) {
     const record = Object.fromEntries(new FormData(form));

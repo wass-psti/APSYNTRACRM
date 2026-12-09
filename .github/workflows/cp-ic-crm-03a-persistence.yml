@@ -20,6 +20,7 @@ on:
       - 'supabase/migration-candidates/intracom-command-receipt-recovery.sql'
       - 'supabase/migration-candidates/intracom-follow-read-notification.sql'
       - 'scripts/sql/intracom-follow-read-notification-test.sql'
+      - 'scripts/sql/intracom-realtime-fixture.sql'
       - 'scripts/sql/intracom-directory-*.sql'
       - 'scripts/sql/intracom-signed-rpc-test.sql'
       - 'scripts/intracom-native-gotrue.sh'
@@ -33,6 +34,9 @@ on:
       - 'frontend/tests/fixtures/intracom-react-foundation.html'
       - 'frontend/tests/fixtures/intracom-react-foundation.js'
       - 'frontend/intracom-host.js'
+      - 'frontend/platform-sync.js'
+      - 'frontend/app.js'
+      - 'frontend/tests/platform-sync.test.mjs'
       - 'frontend/app.js'
       - 'index.html'
       - 'scripts/intracom-core-concurrency.sh'
@@ -44,6 +48,7 @@ on:
       - 'supabase/migration-candidates/intracom-follow-read-notification.sql'
       - 'supabase/migrations/20261209064801_intracom_follow_read_notification_cp_intracom_06a1.sql'
       - 'scripts/sql/intracom-follow-read-notification-test.sql'
+      - 'scripts/sql/intracom-realtime-fixture.sql'
       - 'scripts/intracom-native-gotrue.sh'
       - 'scripts/intracom-native-gotrue.mjs'
       - 'frontend/apps/Intracom/**'
@@ -98,7 +103,7 @@ jobs:
           node-version: "22"
       - run: npm ci --no-audit --no-fund
       - name: Verify native repository and durable command recovery unit tests
-        run: node --test frontend/tests/intracom-native-repository.test.mjs frontend/tests/intracom-command-recovery.test.mjs frontend/tests/intracom-ui-05a.test.mjs frontend/tests/intracom-react-foundation.test.mjs
+        run: node --test frontend/tests/platform-sync.test.mjs frontend/tests/intracom-native-repository.test.mjs frontend/tests/intracom-command-recovery.test.mjs frontend/tests/intracom-ui-05a.test.mjs frontend/tests/intracom-react-foundation.test.mjs
       - name: Build self-contained production React host
         run: npm run build:intracom-react
       - name: Upload production React host bundle

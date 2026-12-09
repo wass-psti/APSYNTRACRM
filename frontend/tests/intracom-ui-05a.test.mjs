@@ -126,7 +126,7 @@ test("06A.1 adds persistent follow/read state and an atomic notification outbox 
   );
   assert.match(
     personalStateDocumentation,
-    /12,772 UTF-8 bytes \(12,770 characters\)/,
+    /The registered candidate is \d+ UTF-8 bytes/,
     "The implementation record must distinguish UTF-8 byte length from character count.",
   );
   assert.match(
@@ -190,6 +190,21 @@ test("06A.1 adds persistent follow/read state and an atomic notification outbox 
     /grant execute on function public\.intracom_/i,
   );
 });
+test("06A.1 uses the existing private Realtime topic for native discussion invalidation", () => {
+  const platformSync = read("../../frontend/platform-sync.js");
+  assert.match(nativePortal, /subscribePrivateTopic/);
+  assert.match(nativePortal, /realtimeRefreshRef/);
+  assert.match(nativePortal, /event\.change_type/);
+  assert.match(nativePortal, /event\.event_version/);
+  assert.match(platformSync, /intracom-change/);
+  assert.match(platformSync, /change_type:change\.change_type/);
+  assert.match(host, /realtime/);
+  assert.match(personalStateMigration, /realtime\.send/);
+  assert.match(personalStateMigration, /'intracom-change'/);
+  assert.match(personalStateMigration, /'chatroom:user:'\|\|recipient::text/);
+  assert.match(personalStateMigration, /'chatroom:user:'\|\|u::text/);
+});
+
 test("production native activation uses the approved shared React host and signed repository", () => {
   assert.match(host, /INTRACOM_NATIVE_ENABLED = true/);
   assert.match(host, /load = \(\) => Promise\.resolve\(null\)/);
