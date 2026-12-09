@@ -25,7 +25,7 @@ export class ProfileAvatarClient{
    throw new TypeError('A verified WatchdogWorkspace AuthClient is required.');
   if(typeof fetchImpl!=='function')throw new TypeError('Fetch is unavailable.');
   this.auth=auth;this.fetchImpl=fetchImpl;this.baseUrl=baseUrl.replace(/\/$/,'');this.apiKey=apiKey;this.clock=clock;
-  this.signedUrlCache=new Map();
+  this.signedUrlCache=new Map();this.signedUrlInflight=new Map();this.signedUrlCacheEpoch=0;
  }
  async request(path,{method='GET',body,contentType='application/json',retry=true}={}){
   const execute=async token=>{
@@ -67,7 +67,7 @@ export class ProfileAvatarClient{
    method:'POST',
    body:{p_avatar_path:path,p_expected_avatar_path:expectedPath??null}
   });
-  this.signedUrlCache.clear();
+  this.signedUrlCacheEpoch++;this.signedUrlCache.clear();this.signedUrlInflight.clear();
   return result;
  }
  async removeObject(path,userId){
@@ -76,7 +76,7 @@ export class ProfileAvatarClient{
   await this.request('/storage/v1/object/'+BUCKET,{
    method:'DELETE',body:JSON.stringify({prefixes:[safe]})
   });
-  this.signedUrlCache.delete(safe);
+  this.signedUrlCache.delete(safe);this.signedUrlInflight.delete(safe);
  }
  async save(blob,userId,expectedPath){
   const oldPath=expectedPath?checkedPath(expectedPath,userId):null;
@@ -124,22 +124,33 @@ export class ProfileAvatarClient{
   const safe=checkedPath(path,userId);
   const cached=this.signedUrlCache.get(safe);
   if(cached&&cached.expiresAt>this.clock()+60000)return cached.url;
-  const encoded=safe.split('/').map(encodeURIComponent).join('/');
-  const data=await this.request('/storage/v1/object/sign/'+BUCKET+'/'+encoded,{
-   method:'POST',body:JSON.stringify({expiresIn:3600})
-  });
-  const signed=data?.signedURL||data?.signedUrl;
-  if(typeof signed!=='string'||!signed)throw new Error('Profile picture URL was not returned.');
-  const base=new URL(this.baseUrl);
-  let url=new URL(signed,this.baseUrl);
-  if(url.origin!==base.origin)
-   throw new Error('Profile picture URL failed origin validation.');
-  if(url.pathname.startsWith('/object/sign/')){
-   url=new URL('/storage/v1'+url.pathname+url.search,base);
+  const existing=this.signedUrlInflight.get(safe);
+  if(existing)return existing;
+  const cacheEpoch=this.signedUrlCacheEpoch;
+  const pending=(async()=>{
+   const encoded=safe.split('/').map(encodeURIComponent).join('/');
+   const data=await this.request('/storage/v1/object/sign/'+BUCKET+'/'+encoded,{
+    method:'POST',body:JSON.stringify({expiresIn:3600})
+   });
+   const signed=data?.signedURL||data?.signedUrl;
+   if(typeof signed!=='string'||!signed)throw new Error('Profile picture URL was not returned.');
+   const base=new URL(this.baseUrl);
+   let url=new URL(signed,this.baseUrl);
+   if(url.origin!==base.origin)
+    throw new Error('Profile picture URL failed origin validation.');
+   if(url.pathname.startsWith('/object/sign/')){
+    url=new URL('/storage/v1'+url.pathname+url.search,base);
+   }
+   if(!url.pathname.startsWith('/storage/v1/object/sign/'))
+    throw new Error('Profile picture URL failed path validation.');
+   if(cacheEpoch===this.signedUrlCacheEpoch)
+    this.signedUrlCache.set(safe,{url:url.href,expiresAt:this.clock()+3500000});
+   return url.href;
+  })();
+  this.signedUrlInflight.set(safe,pending);
+  try{return await pending;}
+  finally{
+   if(this.signedUrlInflight.get(safe)===pending)this.signedUrlInflight.delete(safe);
   }
-  if(!url.pathname.startsWith('/storage/v1/object/sign/'))
-   throw new Error('Profile picture URL failed path validation.');
-  this.signedUrlCache.set(safe,{url:url.href,expiresAt:this.clock()+3500000});
-  return url.href;
  }
 }
