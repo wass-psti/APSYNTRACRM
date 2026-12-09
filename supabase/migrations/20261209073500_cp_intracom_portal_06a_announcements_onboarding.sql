@@ -355,9 +355,9 @@ BEGIN
     'assignments',coalesce((
       SELECT jsonb_agg(jsonb_build_object(
         'id',a.id,'templateId',a.template_id,'employeeId',a.employee_id,
-        'employeeName',coalesce(nullif(btrim(p.display_name),''),p.email),
+        'employeeName',coalesce(nullif(btrim(p.display_name),''),p.id::text),
         'assignedBy',a.assigned_by,
-        'assignedByName',coalesce(nullif(btrim(ap.display_name),''),ap.email),
+        'assignedByName',coalesce(nullif(btrim(ap.display_name),''),ap.id::text),
         'dueDate',a.due_date,'status',a.status,'completedAt',a.completed_at,
         'createdAt',a.created_at,'updatedAt',a.updated_at,
         'progress',coalesce((
