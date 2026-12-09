@@ -1,6 +1,6 @@
 # CP-PL-PDE-01H-UAT.2C.5B — production activation
 
-2026-12-09. The owner explicitly authorized activation of the exact 20,660-byte Engineering lifecycle candidate once, conditional on successful post-merge qualification and production delivery. Separate synthetic write acceptance is not authorized.
+2026-12-09. The owner explicitly authorized activation of the exact 20,660-byte Engineering lifecycle candidate once, conditional on successful post-merge qualification and production delivery. At this activation checkpoint, separate synthetic write acceptance was not yet authorized; the later B9 acceptance is recorded below.
 
 ## Release qualification
 - PR #1273 qualified head 06c2c032765f9c4e8f9439bfda8560c1db83f38c, 8/8 jobs passed; merged into public main 86feb8307cd96ef64f73ce01b281722c0d3ed996.
@@ -20,3 +20,19 @@
 
 ## Source reconciliation
 Archive the exact registered SQL blob in supabase/migrations and record its identity in the source manifest. The historical replay baseline's unapplied_repository_versions describes versions outside the pinned historical capture, not present-day production activation status. Include 20261209060152 there because dedicated replay already applies the lifecycle candidate separately; avoid double execution. No historical ledger or fingerprint rewritten. No runtime changes, new infrastructure or model-training mechanisms.
+
+## Final hosted lifecycle acceptance (B9)
+
+2026-12-09 — CP-PL-PDE-01H-UAT.2C.5B-R1.1 is closed at the established nine-milestone acceptance level. The owner subsequently authorized exactly one isolated synthetic acceptance lead. All writes were genuine signed hosted operations in Chromium; production SQL was used only for independent readback.
+
+- B9.1: corrective PR #1279, candidate `05db45d7b2e54ba7a4db5f5f39ae753172853bb4`, passed 24/24 applicable checks (one integration skip), including 5,034 frontend regression passes, zero failures, two established skips, 439 migration-source versions, historical PostgreSQL 17 replay, and signed OT acceptance. Inventory workflow 48242422395 attempt 1 stalled at pinned CLI verification; it was cancelled and unchanged attempt 2 job 148097711211 passed. Merge `21355cdc65c719da860a8e4178129a1e8ec9cedd` passed 14/14 mainline workflows, including 48244317686, 48244317994 and 48244317712 (8/8 jobs; production deployment, exact hosted assets and hosted runtime acceptance). Public release artifact 16255698178. Original archive and canonical SQL digests remained identical; Engineering migration remains 20,660 bytes with the SHA-256 above and exactly one production registration.
+- B9.2: exactly one lead `LD-2026-0003`, `UAT ONLY - CP-PL-PDE-2C5B Engineering Lifecycle Acceptance`, created via signed intake, reused the existing synthetic client, and assigned one existing lead engineer. No new client or employee record.
+- B9.3: one register risk created OPEN v1; resolved v2 with timestamp; a second signed browser view submitted stale v1 and was rejected with the reload-before-saving message. Independent readback retained resolved v2 and two audit rows. Reopened MONITORING v3, resolution timestamp cleared.
+- B9.4: one scheduled visit PLANNED v1 with one open checklist item; COMPLETED v2 with checked item and timestamp; CANCELLED v3 with completion timestamp cleared and checked item preserved.
+- B9.5: one technical-review deliverable revision A DRAFT -> IN_REVIEW -> REJECTED -> IN_REVIEW -> APPROVED v5, with attributed assigned-lead-engineer approval. Revision B reset to DRAFT v6 and cleared reviewer, timestamp and notes; resubmitted and approved v8. Independent production readback confirmed both the reset and the final approval.
+- B9.6: lead-specific policy Optional -> Required -> Optional. Both initial unsigned and revised unsigned costing attempts were rejected with the technical-review sign-off requirement, leaving the lead version unchanged. Signed revision B permitted costing v12; restoring Optional produced final lead v13. No global policy or grant changes.
+- B9.7: 19/19 new audit records attributable, zero outside the isolated lead and its related entities. The original 31 audit records, both original leads, four clients, three original assignee records, five original assignment-history records, three original stage-history records, three original register items, 43 CRM memberships, seven discipline templates, five original settings and seven lifecycle RPC definitions/grants matched all 11 protected fingerprints. BOQ rows remain zero. Exactly one new lead and one each register/visit/deliverable. The two previous leads retain versions 5 and 4.
+- B9.8: after fresh signed hosted reload, LD-2026-0003 remained Costing v13, register MONITORING, visit CANCELLED with completed checklist, revision B APPROVED and technical-review policy Optional with sign-off. B1–B9 9/9 verified. Keep this clearly labelled UAT record for traceability; no deletion or modification of previous leads, no reapplication, no BOQ development, no new authorization restrictions, no training mechanisms.
+
+This closure documents the qualified and deployed reconciliation revision and its signed Engineering acceptance. Concurrent Chatroom and IntraCom work was preserved; their separate release status is not certified by this Engineering closure.
+

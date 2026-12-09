@@ -130,3 +130,34 @@ test('revision conflicts invalidate the captured editor revision and suppress re
  assert.ok(save.indexOf('if(editor.stale===true)')<save.indexOf('timeTracker.mutateAttendanceRecords'));
 });
 
+
+test('CP-DB-CPU-19A returns non-aborting 409 conflicts before row locking and retains the locked CAS',()=>{
+ const migration=readFileSync('supabase/migrations/20261209040000_cp_db_cpu_19a_attendance_revision_conflict_prelock.sql','utf8');
+ const start=migration.indexOf('v_new text := $new$'),end=migration.indexOf('$new$;',start);
+ assert.ok(start>=0&&end>start);
+ const replacement=migration.slice(start,end);
+ assert.ok(replacement.indexOf('SELECT e.revision INTO v_current_revision')<replacement.indexOf('FOR UPDATE;'));
+ assert.equal((replacement.match(/pg_catalog\.set_config\('response\.status','409',true\)/g)||[]).length,2);
+ assert.equal((replacement.match(/TT_ATTENDANCE_REVISION_CONFLICT/g)||[]).length,2);
+ assert.match(migration,/v_matches<>1/);
+ assert.match(migration,/TT_ATTENDANCE_REVISION_CONFLICT expected %/);
+ assert.match(migration,/authenticated=X\/postgres/);
+ assert.match(migration,/has_function_privilege\('anon',v_function,'EXECUTE'\)/);
+});
+
+test('structured attendance conflict codes invalidate both editor and deletion flows',()=>{
+ const saveStart=app.indexOf('async function saveTimeTrackerAdminEditor(form)');
+ const deleteStart=app.indexOf('async function confirmTimeTrackerAdminDeletion');
+ const gpsStart=app.indexOf('/** Privileged attendance Log GPS',deleteStart);
+ assert.ok(saveStart>=0&&deleteStart>saveStart&&gpsStart>deleteStart);
+ const save=app.slice(saveStart,app.indexOf('function deleteTimeTrackerAdminRecords',saveStart));
+ const deletion=app.slice(deleteStart,gpsStart);
+ assert.match(save,/err\?\.code==='TT_ATTENDANCE_REVISION_CONFLICT'/);
+ assert.match(deletion,/err\?\.code==='TT_ATTENDANCE_REVISION_CONFLICT'/);
+});
+
+test('CP-DB-CPU-19A cache-busts the app and TimeTracker native module',()=>{
+ const index=readFileSync('index.html','utf8');
+ assert.match(app,/from '\.\/time-tracker-native\.js\?v=cp-db-cpu-19a-20261209'/);
+ assert.match(index,/frontend\/app\.js\?v=[^"]*cp-db-cpu-19a-20261209/);
+});

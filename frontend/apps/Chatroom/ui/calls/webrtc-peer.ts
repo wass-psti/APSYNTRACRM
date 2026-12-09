@@ -86,7 +86,12 @@ export class VoicePeer {
     const signal = this.abort.signal;
     if (peer.iceGatheringState !== "complete") {
       await new Promise<void>((resolve, reject) => {
+        let timer: ReturnType<typeof setTimeout>;
+        let settled = false;
+        let grace = false;
         const finish = (error?: Error) => {
+          if (settled) return;
+          settled = true;
           clearTimeout(timer);
           peer.removeEventListener("icegatheringstatechange", changed);
           signal.removeEventListener("abort", cancelled);
@@ -94,14 +99,32 @@ export class VoicePeer {
         };
         const changed = () => { if (peer.iceGatheringState === "complete") finish(); };
         const cancelled = () => finish(new Error("Call cancelled."));
-        // Bound negotiation even when a STUN server is unreachable.
-        const timer = setTimeout(() => finish(new Error("Network candidate gathering timed out.")), 10000);
+        const deadline = () => {
+          // A slow STUN transaction must not discard candidates already gathered.
+          // Send only the native SDP snapshot; the existing validator still applies.
+          if (peer.iceGatheringState === "complete" ||
+              peer.localDescription?.sdp.includes("a=candidate:")) {
+            finish();
+          } else if (!grace) {
+            // Keep both endpoints within the existing 45-second acceptance lease.
+            grace = true;
+            timer = setTimeout(deadline, 5000);
+          } else {
+            finish(new Error("Network candidate gathering timed out. Try another supported browser or network."));
+          }
+        };
+        timer = setTimeout(deadline, 10000);
         peer.addEventListener("icegatheringstatechange", changed);
         signal.addEventListener("abort", cancelled, {once: true});
         if (signal.aborted) cancelled(); else changed();
       });
     }
-    return parseVoiceDescription({kind, sdp: this.requirePeer().localDescription?.sdp});
+    const sdp = this.requirePeer().localDescription?.sdp;
+    // Some browsers complete ICE gathering without exposing a usable candidate.
+    // Do not send an empty candidate set or weaken the remote SDP contract.
+    if (sdp && !sdp.includes("a=candidate:"))
+      throw new Error("No WebRTC network candidates were gathered by this browser. Try another supported browser or network.");
+    return parseVoiceDescription({kind, sdp});
   }
 
   setMuted(muted: boolean) {

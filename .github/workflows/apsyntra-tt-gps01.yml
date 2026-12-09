@@ -6,6 +6,19 @@ on:
       - "sql/tests/cp-tt-gps01-*.sql"
       - "scripts/cp-tt-attendance-concurrency.sh"
       - "supabase/migrations/20261116084228_cp_tt_attendance_admin_record_management_01.sql"
+      - "supabase/migrations/20261120120000_cp_tt_employee_departments_and_time_corrections.sql"
+      - "supabase/migrations/20261120183000_cp_tt_optional_attendance_correction_note.sql"
+      - "supabase/migrations/20261209040000_cp_db_cpu_19a_attendance_revision_conflict_prelock.sql"
+      - "supabase/migration-source-manifest.json"
+      - "scripts/cp-tt-attendance-stale-prelock.sh"
+      - "frontend/time-tracker-native.js"
+      - "frontend/app.js"
+      - "frontend/data.js"
+      - "frontend/tests/board-cache-channel.test.mjs"
+      - "frontend/tests/board-session-cache.test.mjs"
+      - "frontend/tests/time-tracker-admin-client.test.mjs"
+      - "frontend/tests/time-tracker-admin-migration.test.mjs"
+      - "index.html"
       - "sql/tests/cp-tt-admin-record-management-disposable-setup.sql"
       - "sql/tests/cp-tt-admin-record-management-disposable-acceptance.sql"
       - ".github/workflows/apsyntra-tt-gps01.yml"
@@ -16,6 +29,19 @@ on:
       - "sql/tests/cp-tt-gps01-*.sql"
       - "scripts/cp-tt-attendance-concurrency.sh"
       - "supabase/migrations/20261116084228_cp_tt_attendance_admin_record_management_01.sql"
+      - "supabase/migrations/20261120120000_cp_tt_employee_departments_and_time_corrections.sql"
+      - "supabase/migrations/20261120183000_cp_tt_optional_attendance_correction_note.sql"
+      - "supabase/migrations/20261209040000_cp_db_cpu_19a_attendance_revision_conflict_prelock.sql"
+      - "supabase/migration-source-manifest.json"
+      - "scripts/cp-tt-attendance-stale-prelock.sh"
+      - "frontend/time-tracker-native.js"
+      - "frontend/app.js"
+      - "frontend/data.js"
+      - "frontend/tests/board-cache-channel.test.mjs"
+      - "frontend/tests/board-session-cache.test.mjs"
+      - "frontend/tests/time-tracker-admin-client.test.mjs"
+      - "frontend/tests/time-tracker-admin-migration.test.mjs"
+      - "index.html"
       - "sql/tests/cp-tt-admin-record-management-disposable-setup.sql"
       - "sql/tests/cp-tt-admin-record-management-disposable-acceptance.sql"
       - ".github/workflows/apsyntra-tt-gps01.yml"
@@ -65,4 +91,13 @@ jobs:
           psql -v ON_ERROR_STOP=1 \
             -f sql/tests/cp-tt-admin-record-management-disposable-setup.sql \
             -f supabase/migrations/20261116084228_cp_tt_attendance_admin_record_management_01.sql \
+            -f supabase/migrations/20261120120000_cp_tt_employee_departments_and_time_corrections.sql \
+            -f supabase/migrations/20261120183000_cp_tt_optional_attendance_correction_note.sql \
+            -f supabase/migrations/20261209040000_cp_db_cpu_19a_attendance_revision_conflict_prelock.sql \
             -f sql/tests/cp-tt-admin-record-management-disposable-acceptance.sql
+          bash scripts/cp-tt-attendance-stale-prelock.sh
+          node --check frontend/time-tracker-native.js
+          node --check frontend/app.js
+          node --check frontend/data.js
+          node --test frontend/tests/time-tracker-admin-client.test.mjs frontend/tests/time-tracker-admin-migration.test.mjs frontend/tests/board-cache-channel.test.mjs frontend/tests/board-session-cache.test.mjs
+          node scripts/verify-migration-source-manifest.mjs

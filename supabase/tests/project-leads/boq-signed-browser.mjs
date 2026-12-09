@@ -1,0 +1,246 @@
+import assert from "node:assert/strict";
+import {randomBytes} from "node:crypto";
+import {spawnSync} from "node:child_process";
+import {createServer} from "vite";
+import {chromium} from "playwright";
+const [authPort,restPort,db]=process.argv.slice(2);
+assert.equal(process.env.CI,"true");
+assert.match(db,/^pl-boq-\d+-pg$/);
+assert.match(authPort,/^\d+$/);assert.match(restPort,/^\d+$/);
+const authUrl="http://127.0.0.1:"+authPort,restUrl="http://127.0.0.1:"+restPort;
+const workspace="00000000-0000-4000-8000-000000000001",leadId="87000000-0000-4000-8000-000000000002",emptyId="87000000-0000-4000-8000-000000000003";
+function psql(query){
+ const result=spawnSync("docker",["exec","-i",db,"psql","-X","-qAt","-U","postgres","-v","ON_ERROR_STOP=1"],{input:query,encoding:"utf8"});
+ assert.equal(result.status,0,result.stderr);return result.stdout.trim();
+}
+async function ready(url){
+ for(let i=0;i<60;i++){
+  try{if((await fetch(url,{signal:AbortSignal.timeout(1000)})).ok)return;}catch{}
+  await new Promise(resolve=>setTimeout(resolve,500));
+ }
+ throw Error("Disposable endpoint unavailable: "+url);
+}
+async function auth(path,body){
+ const r=await fetch(authUrl+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
+ assert.equal(r.status,200,"GoTrue "+path+" failed");
+ return r.json();
+}
+async function signIn(index){
+ const email="boq-"+randomBytes(8).toString("hex")+"@example.test",password=randomBytes(24).toString("base64url")+"Aa1!";
+ await auth("/signup",{email,password});
+ const login=await auth("/token?grant_type=password",{email,password});
+ const userId=login.user.id,token=login.access_token;
+ assert.match(userId,/^[0-9a-f-]{36}$/);assert.ok(token);
+ const projectUserId="20000000-0000-4000-8000-"+String(index).padStart(12,"0");
+ psql("BEGIN; INSERT INTO public.profiles(id,status) VALUES ('"+userId+"','active'); INSERT INTO public.workspace_members VALUES ('"+workspace+"','"+userId+"',true); INSERT INTO project_leads.crm_membership VALUES ('"+workspace+"','"+userId+"','"+projectUserId+"',true); COMMIT;");
+ return {restUrl,token,userId};
+}
+async function rpc(account,name,args){
+ const response=await fetch(restUrl+"/rpc/"+name,{method:"POST",headers:{"content-type":"application/json",...(account?{authorization:"Bearer "+account.token}:{})},body:JSON.stringify(args),signal:AbortSignal.timeout(10000)});
+ return {status:response.status,data:await response.json()};
+}
+const server=await createServer({configFile:false,logLevel:"error",server:{host:"127.0.0.1",port:0}});
+let browser;
+try{
+ await ready(authUrl+"/health");
+ // PostgREST's schema cache is observable through the OpenAPI endpoint.
+ await ready(restUrl+"/");
+ await server.listen();const url="http://127.0.0.1:"+server.httpServer.address().port+"/frontend/tests/fixtures/project-leads-boq-signed.html";
+ browser=await chromium.launch({headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
+ const errors=[];
+ const fingerprintSql="select md5(coalesce(string_agg(to_jsonb(b)::text,'|' order by id),'')) from project_leads.boq_lines b";
+ const before=psql(fingerprintSql);
+ const historyBefore=psql("select md5(coalesce(string_agg(to_jsonb(a)::text,'|' order by id),'')) from project_leads.audit_logs a");
+ const roles=["admin","sales_estimator","engineer","viewer"];
+ const accounts=[];
+ for(const [i,role] of roles.entries()){
+  const account=await signIn(i+1);accounts.push(account);
+  const commercial=i<2,params={p_workspace_id:workspace,p_lead_id:leadId,p_limit:2,p_offset:0};
+  const result=await rpc(account,"project_leads_boq_v1",params);
+  assert.equal(result.status,200);assert.equal(result.data.actor.role,role);
+  assert.equal(result.data.crmUserId,account.userId);
+  assert.equal(result.data.lineCount,5);assert.equal(result.data.lines.length,2);
+  assert.equal(result.data.totals.sellingTotal,"1026.00");
+  assert.equal(Object.hasOwn(result.data.totals,"costTotal"),commercial);
+  assert.equal(Object.hasOwn(result.data.lines[0],"buyingPrice"),commercial);
+  const page=await browser.newPage({viewport:{width:1440,height:900}});
+  page.on("pageerror",error=>errors.push(error.message));
+  await page.goto(url);await page.waitForFunction(()=>window.plBoqFixtureReady===true);
+  assert.equal(await page.evaluate(a=>window.plBoqFixture.open(a),account),true);
+  await page.getByRole("button",{name:"BOQ populated",exact:true}).click();
+  const drawer=page.getByRole("dialog");
+  await drawer.getByRole("button",{name:"BOQ",exact:true}).click();
+  const boq=drawer.getByRole("region",{name:"BOQ workspace"});
+  await boq.getByText("Selling total: 1026.00 PHP",{exact:true}).waitFor();
+  assert.equal(await boq.getByRole("columnheader",{name:"Buying price",exact:true}).count(),commercial?1:0);
+  assert.equal(await boq.getByRole("button",{name:"Commercial configuration",exact:true}).count(),commercial?1:0);
+  if(commercial){
+   await boq.getByRole("button",{name:"Commercial configuration",exact:true}).click();
+   assert.equal(await boq.getByRole("form",{name:"BOQ currency",exact:true}).count(),1);
+   assert.equal(await boq.getByRole("form",{name:"FX rate",exact:true}).count(),role==="admin"?1:0);
+   assert.equal(await boq.getByRole("form",{name:"Pricing setting",exact:true}).count(),role==="admin"?1:0);
+   await boq.getByRole("button",{name:"Close commercial configuration",exact:true}).click();
+  }
+  await boq.getByRole("button",{name:"Revision history",exact:true}).click();
+  await boq.getByRole("button",{name:"View BOQ revision 1",exact:true}).click();
+  await boq.getByText("Selling total: 240.00 PHP",{exact:true}).waitFor();
+  await boq.getByText("Previous local",{exact:true}).waitFor();
+  assert.equal(await boq.getByRole("columnheader",{name:"Buying price",exact:true}).count(),commercial?1:0);
+  await boq.getByRole("button",{name:"Refresh BOQ",exact:true}).click();
+  await boq.getByText("Selling total: 1026.00 PHP",{exact:true}).waitFor();
+  for(const width of [390,768,1440]){
+   await page.setViewportSize({width,height:844});
+   assert.equal(await drawer.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true,"BOQ overflow "+role+" "+width);
+  }
+  await drawer.getByRole("button",{name:"Close lead drawer",exact:true}).click();
+  await page.getByRole("button",{name:"BOQ empty",exact:true}).click();
+  await drawer.getByRole("button",{name:"BOQ",exact:true}).click();
+  await boq.getByText("No BOQ lines recorded.",{exact:true}).waitFor();
+  await boq.getByRole("button",{name:"Revision history",exact:true}).click();
+  await boq.getByText("No BOQ revisions recorded.",{exact:true}).waitFor();
+  await page.close();
+  console.log("PROJECT_LEADS_BOQ_SIGNED_BROWSER_ROLE_PASS",role);
+ }
+ const params={p_workspace_id:workspace,p_lead_id:leadId};
+ const anon=await rpc(null,"project_leads_boq_v1",params);
+ assert.ok([401,403,404].includes(anon.status),"Anonymous BOQ unexpectedly available");
+ const foreign=await rpc(accounts[0],"project_leads_boq_history_v1",{p_workspace_id:workspace,p_lead_id:emptyId,p_revision_id:"87000000-0000-4000-8000-000000000004"});
+ assert.equal(foreign.status,404);
+ assert.equal(psql(fingerprintSql),before);assert.equal(psql("select md5(coalesce(string_agg(to_jsonb(a)::text,\'|\' order by id),\'\')) from project_leads.audit_logs a"),historyBefore);
+ const [admin,sales,engineer,viewer]=accounts;
+ const write=(a,version,op,more={})=>rpc(a,"project_leads_write_boq_v1",{p_workspace_id:workspace,p_lead_id:emptyId,p_expected_version:version,p_operation:op,...more});
+ const fields={description:"Panel",section:"Controls",modelPartNo:"P1",quantity:"2",unit:"boq-fixture",note:"A",buyingPrice:"100",buyingCurrencyCode:"PHP"};
+ // Invalid inputs must not claim a lead revision or create an audit.
+ for(const invalid of [{quantity:"0"},{buyingPrice:"-1"},{unit:"unknown-unit"},{buyingCurrencyCode:"BAD"},{quantity:"1.00001"}]){
+  const rejected=await write(admin,1,"create",{p_fields:{...fields,...invalid}});
+  assert.equal(rejected.status,400,JSON.stringify(rejected.data));
+ }
+ const created=await write(admin,1,"create",{p_fields:fields});
+ assert.equal(created.status,200,JSON.stringify(created.data));assert.equal(created.data.version,2);assert.equal(created.data.totals.sellingTotal,"270.00");
+ const line=created.data.lines[0];assert.equal(line.noteFlag,"LOW_INFORMATION");assert.ok(line.priceRecordedAt);
+ const historical=created.data.mutation.revisionId;
+ const old=await rpc(admin,"project_leads_boq_history_v1",{p_workspace_id:workspace,p_lead_id:emptyId,p_revision_id:historical});
+ assert.equal(old.status,200);assert.equal(old.data.selected.snapshot.lines[0].description,"Panel");
+ assert.equal((await write(viewer,2,"create",{p_fields:fields})).status,403);
+ assert.equal((await write(engineer,2,"update",{p_line_id:line.id,p_line_version:1,p_fields:fields})).status,403);
+ const {buyingPrice,buyingCurrencyCode,...notes}=fields;
+ const edited=await write(engineer,2,"update",{p_line_id:line.id,p_line_version:1,p_fields:{...notes,note:"Checked"}});
+ assert.equal(edited.status,200,JSON.stringify(edited.data));assert.equal(edited.data.version,3);assert.equal(edited.data.lines[0].note,"Checked");assert.equal(Object.hasOwn(edited.data.lines[0],"buyingPrice"),false);
+ const retainedPrice=await rpc(admin,"project_leads_boq_v1",{p_workspace_id:workspace,p_lead_id:emptyId});
+ assert.equal(retainedPrice.data.lines[0].priceRecordedAt,line.priceRecordedAt);
+ assert.equal(retainedPrice.data.lines[0].buyingPrice,"100");
+ const engineerHistory=await rpc(engineer,"project_leads_boq_history_v1",{p_workspace_id:workspace,p_lead_id:emptyId,p_revision_id:edited.data.mutation.revisionId});
+ assert.equal(engineerHistory.status,200);assert.equal(Object.hasOwn(engineerHistory.data.selected.snapshot.lines[0],"buyingPrice"),false);
+ assert.equal((await write(admin,2,"archive",{p_line_id:line.id,p_line_version:1})).status,409);
+ assert.equal((await write(admin,3,"archive",{p_line_id:line.id,p_line_version:1})).status,409);
+ const concurrent=await Promise.all([write(sales,3,"create",{p_fields:{...fields,description:"Second",buyingPrice:"0"}}),write(admin,3,"create",{p_fields:{...fields,description:"Third",buyingPrice:null}})]);
+ assert.deepEqual(concurrent.map(x=>x.status).sort(),[200,409]);const second=concurrent.find(x=>x.status===200).data;assert.equal(second.version,4);assert.equal(second.lineCount,2);
+ const ids=second.lines.map(x=>x.id).reverse();
+ assert.equal((await write(admin,4,"reorder",{p_line_ids:[ids[0],ids[0]]})).status,400);
+ const reordered=await write(admin,4,"reorder",{p_line_ids:ids});assert.equal(reordered.status,200,JSON.stringify(reordered.data));assert.deepEqual(reordered.data.lines.map(x=>x.id),ids);
+ const target=reordered.data.lines.find(x=>x.id===line.id);
+ const changed=await write(sales,5,"update",{p_line_id:line.id,p_line_version:target.version,p_fields:{...fields,description:"Panel revised",buyingPrice:"125"}});
+ assert.equal(changed.status,200,JSON.stringify(changed.data));assert.equal(changed.data.lines.find(x=>x.id===line.id).sellingTotal,"337.50");
+ const original=await rpc(admin,"project_leads_boq_history_v1",{p_workspace_id:workspace,p_lead_id:emptyId,p_revision_id:historical});
+ assert.deepEqual(original.data.selected.snapshot,old.data.selected.snapshot);
+ const page=await browser.newPage({viewport:{width:390,height:844}});page.on("pageerror",e=>errors.push(e.message));
+ await page.goto(url);await page.waitForFunction(()=>window.plBoqFixtureReady===true);await page.evaluate(a=>window.plBoqFixture.open(a),admin);
+ await page.getByRole("button",{name:"BOQ empty",exact:true}).click();
+ const drawer=page.getByRole("dialog");await drawer.getByRole("button",{name:"BOQ",exact:true}).click();
+ const boq=drawer.getByRole("region",{name:"BOQ workspace"});await boq.getByText("Panel revised",{exact:true}).waitFor();
+ await boq.getByRole("button",{name:"Add BOQ line",exact:true}).click();
+ const form=boq.getByRole("form",{name:"BOQ line editor"});await form.getByLabel("Description",{exact:true}).fill("Browser added");
+ await form.getByLabel("Unit",{exact:true}).selectOption("boq-fixture");await form.getByLabel("Section",{exact:true}).fill("Browser section");await form.getByRole("button",{name:"Save BOQ line"}).click();
+ await boq.getByText("Browser added",{exact:true}).waitFor();await boq.getByText("Section: Browser section",{exact:true}).waitFor();
+ await boq.getByRole("button",{name:"Edit Browser added",exact:true}).click();await form.getByLabel("Note",{exact:true}).fill("Browser revised");await form.getByRole("button",{name:"Save BOQ line"}).click();
+ await boq.getByText("Browser revised",{exact:true}).waitFor();
+ await boq.getByRole("button",{name:"Move up Browser added",exact:true}).click();
+ await boq.getByText("Current lead version 9",{exact:false}).waitFor();
+ await boq.getByRole("button",{name:"Archive Browser added",exact:true}).click();await boq.getByRole("button",{name:"Confirm archive",exact:true}).click();
+ await boq.getByText("Browser added",{exact:true}).waitFor({state:"detached"});
+ for(const width of [390,768,1440]){await page.setViewportSize({width,height:844});assert.equal(await drawer.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);}
+ await boq.getByRole("button",{name:"Revision history",exact:true}).click();await boq.getByRole("button",{name:"View BOQ revision 10",exact:true}).waitFor();
+ await page.close();
+ assert.equal(psql("select count(*) from project_leads.audit_logs where \"entityId\"='"+emptyId+"' and action='boq.revision'"),"9");
+ assert.equal(psql("select count(*) from project_leads.boq_lines where \"leadId\"='"+emptyId+"' and \"archivedAt\" is not null"),"1");
+ console.log("PROJECT_LEADS_BOQ_SIGNED_MUTATION_BROWSER_PASS");
+
+ // Reopen a genuine Engineer browser to confirm note-only editing controls.
+ const ordinary=await browser.newPage({viewport:{width:390,height:844}});
+ ordinary.on("pageerror",e=>errors.push(e.message));
+ await ordinary.goto(url);await ordinary.waitForFunction(()=>window.plBoqFixtureReady===true);await ordinary.evaluate(a=>window.plBoqFixture.open(a),engineer);
+ await ordinary.getByRole("button",{name:"BOQ empty",exact:true}).click();const od=ordinary.getByRole("dialog");
+ await od.getByRole("button",{name:"BOQ",exact:true}).click();const ob=od.getByRole("region",{name:"BOQ workspace"});
+ await ob.getByRole("button",{name:"Edit Panel revised",exact:true}).click();const of=ob.getByRole("form",{name:"BOQ line editor"});
+ assert.equal(await of.getByLabel("Description",{exact:true}).isDisabled(),true);assert.equal(await of.getByLabel("Quantity",{exact:true}).isDisabled(),true);
+ assert.equal(await of.getByLabel("Buying price",{exact:true}).count(),0);assert.equal(await ob.getByRole("button",{name:"Add BOQ line",exact:true}).count(),0);
+ await of.getByLabel("Note",{exact:true}).fill("Engineer browser note");await of.getByRole("button",{name:"Save BOQ line"}).click();
+ await ob.getByText("Engineer browser note",{exact:true}).waitFor();await ordinary.close();
+ console.log("PROJECT_LEADS_BOQ_ENGINEER_NOTE_BROWSER_PASS");
+ // B3: genuine signed operations on the original populated disposable fixture.
+ const commercialWrite=(a,op,fields,version=null)=>rpc(a,"project_leads_write_boq_commercial_v1",{p_workspace_id:workspace,p_lead_id:leadId,p_operation:op,p_fields:fields,p_expected_version:version});
+ const day=new Date().toISOString().slice(0,10);
+ const rate={fromCurrencyCode:"EUR",toCurrencyCode:"PHP",rate:"112",effectiveDate:day,source:"Disposable FX acceptance"};
+ const initial=await rpc(admin,"project_leads_boq_history_v1",{...params,p_revision_id:"87000000-0000-4000-8000-000000000004"});
+ assert.equal(initial.status,200);
+ assert.equal((await commercialWrite(engineer,"currency",{currencyCode:"USD"},1)).status,403);
+ assert.equal((await commercialWrite(viewer,"currency",{currencyCode:"USD"},1)).status,403);
+ assert.equal((await commercialWrite(sales,"fx",rate)).status,403);
+ assert.equal((await commercialWrite(sales,"configuration",{key:"markup_pct",value:"50",effectiveDate:day})).status,403);
+ const currency=await commercialWrite(sales,"currency",{currencyCode:"USD"},1);
+ assert.equal(currency.status,200,JSON.stringify(currency.data));assert.equal(currency.data.version,2);
+ assert.equal(currency.data.totals.sellingTotal,"18.32");assert.equal(currency.data.totals.missingFx,1);
+ assert.equal(Object.hasOwn(currency.data,"commercialRegistry"),false);
+ assert.equal((await commercialWrite(admin,"currency",{currencyCode:"PHP"},1)).status,409);
+ const fx=await commercialWrite(admin,"fx",rate);assert.equal(fx.status,200,JSON.stringify(fx.data));
+ assert.equal(fx.data.totals.sellingTotal,"21.02");assert.equal(fx.data.version,2);assert.equal(fx.data.totals.missingFx,0);
+ assert.equal((await commercialWrite(admin,"fx",rate)).status,409);
+ const direct=await commercialWrite(admin,"fx",{...rate,toCurrencyCode:"USD",rate:"3"});
+ assert.equal(direct.status,200,JSON.stringify(direct.data));assert.equal(direct.data.totals.sellingTotal,"22.37");
+ const futureDay=new Date(Date.now()+86400000*2).toISOString().slice(0,10);
+ const simultaneous=await Promise.all([commercialWrite(admin,"fx",{...rate,effectiveDate:futureDay}),commercialWrite(admin,"fx",{...rate,effectiveDate:futureDay})]);
+ assert.deepEqual(simultaneous.map(x=>x.status).sort(),[200,409]);
+ const configPage=await browser.newPage({viewport:{width:390,height:844}});configPage.on("pageerror",e=>errors.push(e.message));
+ await configPage.goto(url);await configPage.waitForFunction(()=>window.plBoqFixtureReady===true);await configPage.evaluate(a=>window.plBoqFixture.open(a),admin);
+ await configPage.getByRole("button",{name:"BOQ populated",exact:true}).click();
+ const cd=configPage.getByRole("dialog");await cd.getByRole("button",{name:"BOQ",exact:true}).click();
+ const cb=cd.getByRole("region",{name:"BOQ workspace"});await cb.getByText("Selling total: 22.37 USD",{exact:true}).waitFor();
+ await cb.getByRole("button",{name:"Commercial configuration",exact:true}).click();
+ const settings=cb.getByRole("form",{name:"Pricing setting"});
+ await settings.getByLabel("Setting value",{exact:true}).fill("50");
+ await settings.getByRole("button",{name:"Save Pricing setting",exact:true}).click();
+ await cb.getByText("Selling total: 24.86 USD",{exact:true}).waitFor();
+ await settings.getByLabel("Pricing setting",{exact:true}).selectOption("boq_stale_price_days");
+ await settings.getByLabel("Setting value",{exact:true}).fill("1");
+ await settings.getByRole("button",{name:"Save Pricing setting",exact:true}).click();
+ await cb.getByText("Currency: USD · Markup: 50% · Price validity: 1 days",{exact:true}).waitFor();
+ for(const width of [390,768,1440]){await configPage.setViewportSize({width,height:844});assert.equal(await cd.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true,"Commercial configuration overflow "+width);}
+ const beforeGlobal=await rpc(admin,"project_leads_boq_history_v1",{...params,p_revision_id:currency.data.commercialMutation.id});
+ assert.equal(beforeGlobal.status,200);assert.equal(beforeGlobal.data.selected.snapshot.totals.sellingTotal,"18.32");
+ const unchanged=await rpc(admin,"project_leads_boq_history_v1",{...params,p_revision_id:"87000000-0000-4000-8000-000000000004"});
+ assert.deepEqual(unchanged.data.selected.snapshot,initial.data.selected.snapshot);
+ const currencyForm=cb.getByRole("form",{name:"BOQ currency",exact:true});
+ await currencyForm.getByLabel("Quote currency",{exact:true}).selectOption("PHP");
+ await currencyForm.getByRole("button",{name:"Save BOQ currency",exact:true}).click();
+ await cb.getByText("Selling total: 1308.00 PHP",{exact:true}).waitFor();
+ const fxForm=cb.getByRole("form",{name:"FX rate",exact:true});
+ await fxForm.getByLabel("From currency",{exact:true}).selectOption("USD");
+ await fxForm.getByLabel("To currency",{exact:true}).selectOption("PHP");
+ await fxForm.getByLabel("Exchange rate",{exact:true}).fill("60");
+ await fxForm.getByLabel("Rate source",{exact:true}).fill("Signed browser fixture");
+ await fxForm.getByRole("button",{name:"Save FX rate",exact:true}).click();
+ await cb.getByText("Selling total: 1368.00 PHP",{exact:true}).waitFor();
+ await cb.getByRole("button",{name:"Close commercial configuration",exact:true}).click();
+ await cb.getByRole("button",{name:"Refresh BOQ",exact:true}).click();
+ await cb.getByText("Selling total: 1368.00 PHP",{exact:true}).waitFor();
+ await configPage.close();
+ console.log("PROJECT_LEADS_BOQ_COMMERCIAL_SIGNED_BROWSER_PASS");
+
+ const account=accounts[0];
+ psql("DELETE FROM auth.sessions WHERE user_id='"+account.userId+"';");
+ const revoked=await rpc(account,"project_leads_boq_v1",params);
+ assert.ok([401,403].includes(revoked.status),"Revoked session unexpectedly available: "+revoked.status);
+
+ assert.deepEqual(errors,[]);
+ console.log("PROJECT_LEADS_BOQ_GOTRUE_POSTGREST_CHROMIUM_PASS");
+}finally{await browser?.close();await server.close();}

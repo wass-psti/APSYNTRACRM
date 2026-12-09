@@ -3075,6 +3075,13 @@
       "sha256": "83e304d5b2852eb11f80059c180499c45c5349dcc9ec681eea2d5392d2dd354e"
     },
     {
+      "version": "20261209040000",
+      "name": "cp_db_cpu_19a_attendance_revision_conflict_prelock",
+      "file": "20261209040000_cp_db_cpu_19a_attendance_revision_conflict_prelock.sql",
+      "bytes": 5208,
+      "sha256": "3748fee815c382163821926cfe601e559773cbea0133b2fbe8a4fa79303729ca"
+    },
+    {
       "version": "20261209051711",
       "name": "cp_pl_pde_01h_uat_2c5a_engineering_foundation",
       "file": "20261209051711_cp_pl_pde_01h_uat_2c5a_engineering_foundation.sql",
@@ -3089,11 +3096,46 @@
       "sha256": "9a849255a764dba08dbcfc276f3c375a3fdead7a51f29e5f23c40b74a2f4c9bf"
     },
     {
+      "version": "20261209063527",
+      "name": "cp_db_cpu_20a_workspace_context_single_resolution",
+      "file": "20261209063527_cp_db_cpu_20a_workspace_context_single_resolution.sql",
+      "bytes": 6003,
+      "sha256": "929bbb78be329858664621455bb620b7b8947219e7d68c86eebf39523fa14b74"
+    },
+    {
       "version": "20261209064801",
       "name": "intracom_follow_read_notification_cp_intracom_06a1",
       "file": "20261209064801_intracom_follow_read_notification_cp_intracom_06a1.sql",
       "bytes": 12696,
       "sha256": "0f0eccad5713427e0c8defc82808ba945f40b1b81e694e776020da1d766eefaf"
+    },
+    {
+      "version": "20261209071044",
+      "name": "cp_chatroom_01g_voice_calls",
+      "file": "20261209071044_cp_chatroom_01g_voice_calls.sql",
+      "bytes": 13545,
+      "sha256": "baa5156ec205ed5ec96975a2f6a7ce72cc7996785feafb42687c03628b6e4180"
+    },
+    {
+      "version": "20261209071108",
+      "name": "cp_chatroom_01g_voice_signaling",
+      "file": "20261209071108_cp_chatroom_01g_voice_signaling.sql",
+      "bytes": 7496,
+      "sha256": "368822e2fb31827d4d9f29a9e30e82151cfb1ba2a87f43c41d060c8c3040b099"
+    },
+    {
+      "version": "20261209072939",
+      "name": "cp_pl_pde_01h_uat_2c6a_boq_read",
+      "file": "20261209072939_cp_pl_pde_01h_uat_2c6a_boq_read.sql",
+      "bytes": 16297,
+      "sha256": "34567d86baf6a8af96137d4ee48fe024ddf7d481c73435b59cdb66567c645636"
+    },
+    {
+      "version": "20261209083929",
+      "name": "cp_pl_pde_01h_uat_2c6b_boq_line_lifecycle",
+      "file": "20261209083929_cp_pl_pde_01h_uat_2c6b_boq_line_lifecycle.sql",
+      "bytes": 20601,
+      "sha256": "cffc0c8a99a15f0075ab4d25d8bdfc46af409b07c76ad825ef5aa7a54c3fd962"
     }
   ],
   "applied_only": [

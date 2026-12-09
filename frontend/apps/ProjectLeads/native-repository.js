@@ -1,5 +1,31 @@
 import { WORK_MANAGEMENT_WORKSPACE_ID, isWorkspaceId } from "../../workspace-identity.js";
 
+function boqPage(id,limit,offset){
+ if(!isWorkspaceId(id)||!Number.isInteger(limit)||limit<1||limit>100||!Number.isInteger(offset)||offset<0||offset>2147483647)throw Error("Invalid BOQ page.");
+}
+const decimal=value=>typeof value==="string"&&/^-?(?:\d+(?:\.\d+)?)(?:e[+-]?\d+)?$/i.test(value);
+const optionalDecimal=value=>value===null||decimal(value);
+const commercialLineKeys=["buyingPrice","buyingCurrencyCode","priceRecordedAt","stalePrice","costTotal","marginTotal","marginPct"];
+function validateBoqSnapshot(snapshot,commercial,limit,offset){
+ const t=snapshot?.totals;
+ if(!Number.isSafeInteger(snapshot?.version)||snapshot.version<1||typeof snapshot.currencyCode!=="string"||
+  typeof snapshot.calculatedAt!=="string"||!Number.isInteger(snapshot.staleDays)||snapshot.staleDays<1||
+  snapshot.limit!==limit||snapshot.offset!==offset||!Number.isSafeInteger(snapshot.lineCount)||snapshot.lineCount<0||
+  !Array.isArray(snapshot.lines)||snapshot.lines.length!==Math.min(limit,Math.max(0,snapshot.lineCount-offset))||
+  !t||!decimal(t.sellingTotal)||!["priced","pending","missingFx"].every(k=>Number.isSafeInteger(t[k])&&t[k]>=0)||
+  t.priced+t.pending+t.missingFx!==snapshot.lineCount||t.ready!==(snapshot.lineCount>0&&t.pending===0&&t.missingFx===0))throw Error("Invalid BOQ snapshot.");
+ if(commercial?(!decimal(snapshot.markupPct)||!["costTotal","marginTotal","marginPct"].every(k=>decimal(t[k]))):
+  (Object.hasOwn(snapshot,"markupPct")||["costTotal","marginTotal","marginPct"].some(k=>Object.hasOwn(t,k))))throw Error("Invalid BOQ commercial projection.");
+ for(const line of snapshot.lines){
+  if(!isWorkspaceId(line?.id)||!Number.isSafeInteger(line.version)||line.version<1||!Number.isInteger(line.position)||
+   typeof line.description!=="string"||!decimal(line.quantity)||!isWorkspaceId(line.unit?.id)||typeof line.unit.label!=="string"||
+   !["PRICED","PENDING_PRICE","MISSING_FX"].includes(line.pricingState)||!optionalDecimal(line.sellingUnitPrice)||!optionalDecimal(line.sellingTotal)||
+   (line.pricingState==="PRICED")!==(line.sellingUnitPrice!==null&&line.sellingTotal!==null))throw Error("Invalid BOQ line.");
+  if(commercial?(!optionalDecimal(line.buyingPrice)||!["costTotal","marginTotal","marginPct"].every(k=>optionalDecimal(line[k]))||typeof line.stalePrice!=="boolean"):
+   commercialLineKeys.some(k=>Object.hasOwn(line,k)))throw Error("Invalid BOQ line commercial projection.");
+ }
+}
+
 export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=>true,documentTransport=null}={}){
  const userId=auth?.userId;
  const roles=new Set(["admin","sales_estimator","engineer","viewer"]);
@@ -151,6 +177,60 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
   applyEngineeringTemplate(id,version,templateId){
    if(!isWorkspaceId(templateId))throw Error("Select an active discipline template.");
    return engineeringResult("project_leads_apply_engineering_template_v1",{...leadArgs(id,version),p_template_id:templateId},id,version+1);
+  },
+  async boq(id,{limit=25,offset=0}={}){
+   boqPage(id,limit,offset);
+   const result=await request("project_leads_boq_v1",{p_lead_id:id,p_limit:limit,p_offset:offset},"project-leads-boq-v1");
+   validateBoqSnapshot(result,result.actor.commercial,limit,offset);
+   if(result.leadId!==id||result.overview?.id!==id||result.overview.version!==result.version||
+    !Array.isArray(result.overview.assignees)||typeof result.overview.name!=="string"||typeof result.locked!=="boolean"||
+    result.commercial!==result.actor.commercial||!Array.isArray(result.suggestedSections)||result.suggestedSections.some(s=>typeof s!=="string")||
+    !Number.isSafeInteger(result.issuedQuotes)||result.issuedQuotes<0)throw Error("Invalid BOQ workspace response.");
+   return result;
+  },
+  async writeBoq(id,version,operation,{lineId=null,lineVersion=null,fields=null,lineIds=null}={}){
+   const args=leadArgs(id,version);
+   if(!["create","update","archive","reorder"].includes(operation))throw Error("Invalid BOQ operation.");
+   if(["update","archive"].includes(operation)&&(!isWorkspaceId(lineId)||!Number.isInteger(lineVersion)||lineVersion<1))throw Error("Invalid BOQ line revision.");
+   if(["create","update"].includes(operation))fieldsObject(fields);
+   if(operation==="reorder"&&(!Array.isArray(lineIds)||lineIds.length>2000||lineIds.some(x=>!isWorkspaceId(x))||new Set(lineIds).size!==lineIds.length))throw Error("Invalid BOQ order.");
+   const result=await request("project_leads_write_boq_v1",{...args,p_operation:operation,p_line_id:lineId,p_line_version:lineVersion,p_fields:fields,p_line_ids:lineIds},"project-leads-boq-v1");
+   validateBoqSnapshot(result,result.actor.commercial,25,0);
+   const m=result.mutation;
+   if(result.leadId!==id||result.version!==version+1||result.overview?.id!==id||result.overview.version!==result.version||!Array.isArray(result.overview.assignees)||m?.leadId!==id||m.version!==result.version||m.operation!==operation||!isWorkspaceId(m.revisionId)||(operation==="reorder"?m.lineId!==null:!isWorkspaceId(m.lineId))||(["update","archive"].includes(operation)&&m.lineId!==lineId))throw Error("Invalid BOQ mutation receipt. Refresh before retrying.");
+   if(!Array.isArray(result.units)||!Array.isArray(result.currencies)||!Array.isArray(result.suggestedSections)||typeof result.locked!=="boolean")throw Error("Invalid BOQ mutation workspace. Refresh before retrying.");
+   return result;
+  },
+  async writeBoqCommercial(id,operation,fields,version=null){
+   boqPage(id,25,0);fieldsObject(fields);
+   if(!["currency","fx","configuration"].includes(operation))throw Error("Invalid BOQ commercial operation.");
+   if(operation==="currency")leadArgs(id,version);
+   const result=await request("project_leads_write_boq_commercial_v1",{p_lead_id:id,p_operation:operation,p_fields:fields,p_expected_version:operation==="currency"?version:null},"project-leads-boq-v1");
+   validateBoqSnapshot(result,result.actor.commercial,25,0);
+   const m=result.commercialMutation;
+   if(result.leadId!==id||result.overview?.id!==id||result.overview.version!==result.version||!Array.isArray(result.overview.assignees)||m?.leadId!==id||m.version!==result.version||m.operation!==operation||!isWorkspaceId(m.id)||(operation==="currency"&&result.version!==version+1))throw Error("Invalid commercial mutation receipt. Refresh before retrying.");
+   if(!Array.isArray(result.units)||!Array.isArray(result.currencies)||!Array.isArray(result.suggestedSections)||typeof result.locked!=="boolean")throw Error("Invalid BOQ workspace. Refresh before retrying.");
+   return result;
+  },
+  async boqHistory(id,{limit=25,offset=0,revisionId=null}={}){
+   boqPage(id,limit,offset);
+   if(revisionId!==null&&!isWorkspaceId(revisionId))throw Error("Invalid BOQ revision identity.");
+   const result=await request("project_leads_boq_history_v1",{p_lead_id:id,p_limit:limit,p_offset:offset,p_revision_id:revisionId},"project-leads-boq-history-v1");
+   if(result.leadId!==id||result.revisionId!==revisionId||result.limit!==limit||result.offset!==offset||
+    !Number.isSafeInteger(result.count)||result.count<0||!Array.isArray(result.items)||result.items.length>limit||
+    result.items.length>Math.max(0,result.count-offset))throw Error("Invalid BOQ history response.");
+   const validate=(entry,n,o)=>{
+    if(!isWorkspaceId(entry?.id)||typeof entry.createdAt!=="string")throw Error("Invalid BOQ revision.");
+    validateBoqSnapshot(entry.snapshot,result.actor.commercial,n,o);
+   };
+   if(revisionId===null){
+    if(result.selected!==null)throw Error("Unexpected selected BOQ revision.");
+    result.items.forEach(entry=>validate(entry,0,0));
+   }else{
+    if(result.items.length||result.selected?.id!==revisionId)throw Error("Invalid BOQ revision scope.");
+    validate(result.selected,limit,offset);
+   }
+   return result;
   },
   async leadOverview(id){
    if(!isWorkspaceId(id))throw Error("Invalid lead identity.");
