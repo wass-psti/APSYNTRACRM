@@ -1257,3 +1257,43 @@
   color: var(--ic-text-secondary);
   font-size: 0.9rem;
 }
+
+
+/* CP-INTRACOM-NATIVE-06A.1 per-user follow and unread indicators. */
+.ic-react-root .ic-user-state-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  color: var(--ic-muted, #64748b);
+  font-size: 0.78rem;
+}
+
+.ic-react-root .ic-thread-card__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.ic-react-root .ic-thread-follow-button {
+  min-height: 2rem;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.76rem;
+}
+
+.ic-react-root .ic-detail-follow {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .ic-react-root .ic-thread-card__actions {
+    justify-content: flex-start;
+  }
+
+  .ic-react-root .ic-detail-follow {
+    margin-left: 0;
+  }
+}
