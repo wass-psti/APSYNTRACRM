@@ -56,7 +56,7 @@ The native operational UI uses the same React application host and shared design
 
 Supported native UI surfaces are limited to the current signed contracts: Discussion Feed, New Thread, Thread Detail, replies and activity, supported lifecycle actions, Department Workspaces, live Daily Toolbox counts, and Management Reports when the signed directory response includes reporting capability. Notifications, read/follow, administrative membership editing, scheduled snapshots, recognition and file storage remain deferred and are not simulated.
 
-The command receipt supports exact request-envelope retries while the mounted component retains the uncertain request. Recovery after a full page reload or browser closure is not provided by the current contract and is not claimed.
+At the CP-INTRACOM-UI-05A release, the native adapter supported exact request-envelope retries only while the mounted component retained the uncertain request. CP-INTRACOM-NATIVE-01B extends that behavior with signed receipt lookup and recovery after a full page reload or browser closure. The browser still stores only opaque request UUIDs, never command envelopes or discussion content. Until the seventh RPC is deployed, unresolved requests remain pending; reads and navigation continue while new mutations are paused.
 
 CP-INTRACOM-UI-05A itself was frontend-only and did not register SQL candidates, seed memberships or enable production native mode. The subsequent CP-INTRACOM-NATIVE-01A.1 activation applied the approved 35 ordinary posting grants and enabled the existing React host; it did not change CRM roles, authentication, RLS policies or the six signed RPC contracts.
 
@@ -69,10 +69,8 @@ CP-INTRACOM-UI-05A itself was frontend-only and did not register SQL candidates,
 - Native React activation is enabled through the existing shared host; demo storage remains isolated to DemoPortal and native mode has no synthetic fallback.
 - No new RPC, CRM role, TimeTracker/DDA row, RLS policy, production thread/reply fixture, or training-related dependency was introduced.
 
-
 ## CP-INTRACOM-NATIVE-01B — unresolved command recovery
 
 The browser stores only opaque request UUIDs for commands whose outcome may be ambiguous. If the receipt RPC is unavailable, the native portal retains those identifiers and continues to allow ordinary reads and navigation, but blocks new mutations until the earlier command can be confirmed. This prevents a second request UUID from creating a duplicate command after a full page reload. Once the signed receipt lookup confirms either a committed acknowledgement or a definitive missing receipt, normal mutations resume. The command envelope and discussion content are never stored in browser storage.
-
 
 A failed receipt lookup caused by session expiry, changed workspace context, revoked visibility, or a transient transport failure is not evidence that the original command did not commit. The portal therefore retains the request UUID, keeps ordinary navigation available, and blocks new mutations until a later signed lookup returns either the committed acknowledgement or a definitive missing receipt.
