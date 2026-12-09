@@ -42,13 +42,18 @@ jobs:
           docker exec -i "$CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1 < supabase/migration-candidates/project-leads-engineering-foundation.sql
           docker exec -i "$CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1 < supabase/tests/project-leads/engineering-foundation-acceptance.sql
           bash supabase/tests/project-leads/concurrent-engineering.sh
+          docker exec -i "$CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1 < supabase/migration-candidates/project-leads-engineering-lifecycle.sql
+          docker exec -i "$CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1 < supabase/tests/project-leads/engineering-lifecycle-acceptance.sql
+          bash supabase/tests/project-leads/concurrent-engineering-lifecycle.sh
           bash supabase/tests/project-leads/concurrent-numbering.sh
       - name: Native repository tests and source syntax
         run: |
-          node --test frontend/tests/project-leads-native.test.mjs frontend/tests/project-leads-lifecycle-repository.test.mjs frontend/tests/project-leads-client-detail.test.mjs frontend/tests/project-leads-engineering.test.mjs scripts/disposable-replay-ports.test.mjs scripts/project-leads-replay-diagnostics.test.mjs
+          node --test frontend/tests/project-leads-native.test.mjs frontend/tests/project-leads-lifecycle-repository.test.mjs frontend/tests/project-leads-client-detail.test.mjs frontend/tests/project-leads-engineering.test.mjs frontend/tests/project-leads-engineering-lifecycle.test.mjs scripts/disposable-replay-ports.test.mjs scripts/project-leads-replay-diagnostics.test.mjs
           node --check frontend/apps/ProjectLeads/Registry.js
           node --check frontend/apps/ProjectLeads/LeadFields.js
           node --check frontend/apps/ProjectLeads/LeadDrawer.js
+          node --check frontend/apps/ProjectLeads/EngineeringWorkspace.js
+          node --check frontend/apps/ProjectLeads/EngineeringRecordEditor.js
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
