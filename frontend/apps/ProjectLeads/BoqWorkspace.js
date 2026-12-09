@@ -19,11 +19,24 @@ function Lines({snapshot,commercial,editable,busy,onEdit,onArchive,onMove}){
   price(line.sellingUnitPrice,snapshot.currencyCode),price(line.sellingTotal,snapshot.currencyCode),
   ...(commercial?[price(line.buyingPrice,line.buyingCurrencyCode??"—"),price(line.costTotal,snapshot.currencyCode),
    price(line.marginTotal,snapshot.currencyCode),line.buyingPrice===null?"—":line.stalePrice?"Stale or unknown":"Current"]:[])];
+ const rows=[];
+ // Group contiguous sections without changing the authoritative row order.
+ for(const [index,line] of snapshot.lines.entries()){
+  if(index===0||line.section!==snapshot.lines[index-1].section){
+   rows.push(h("tr",{key:"section-"+line.id,className:"pl-boq-section"},h("th",{colSpan:columns.length},line.section?"Section: "+line.section:"Ungrouped")));
+  }
+  const action=editable?h("td",{key:"actions"},h("button",{type:"button",disabled:busy,onClick:()=>onEdit(line)},"Edit "+line.description),
+   commercial?h("div",null,
+    h("button",{type:"button",disabled:busy,onClick:()=>onArchive(line)},"Archive "+line.description),
+    h("button",{type:"button",disabled:busy||snapshot.offset+index===0,onClick:()=>onMove(line,-1)},"Move up "+line.description),
+    h("button",{type:"button",disabled:busy||snapshot.offset+index===snapshot.lineCount-1,onClick:()=>onMove(line,1)},"Move down "+line.description)):null):null;
+  rows.push(h("tr",{key:line.id},...values(line).map((value,i)=>h("td",{key:columns[i]},value)),action));
+ }
  return h("section",{className:"pl-detail-panel","aria-label":"BOQ lines"},
   h("h4",null,"BOQ lines · "+snapshot.lineCount),
   snapshot.lines.length?h("div",{className:"pl-table-scroll"},h("table",{className:"pl-registry-table"},
    h("thead",null,h("tr",null,...columns.map(label=>h("th",{key:label,scope:"col"},label)))),
-   h("tbody",null,...snapshot.lines.map(line=>h("tr",{key:line.id},...values(line).map((value,i)=>h("td",{key:columns[i]},value)),editable?h("td",{key:"actions"},h("button",{type:"button",disabled:busy,onClick:()=>onEdit(line)},"Edit "+line.description),commercial?h("div",null,h("button",{type:"button",disabled:busy,onClick:()=>onArchive(line)},"Archive "+line.description),h("button",{type:"button",disabled:busy||snapshot.offset+snapshot.lines.indexOf(line)===0,onClick:()=>onMove(line,-1)},"Move up "+line.description),h("button",{type:"button",disabled:busy||snapshot.offset+snapshot.lines.indexOf(line)===snapshot.lineCount-1,onClick:()=>onMove(line,1)},"Move down "+line.description)):null):null))))):
+   h("tbody",null,...rows))):
   h("p",null,snapshot.lineCount?"No lines on this page.":"No BOQ lines recorded."));
 }
 function PageControls({name,offset,limit,count,busy,load}){

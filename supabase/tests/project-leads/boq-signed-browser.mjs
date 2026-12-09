@@ -102,6 +102,11 @@ try{
  const [admin,sales,engineer,viewer]=accounts;
  const write=(a,version,op,more={})=>rpc(a,"project_leads_write_boq_v1",{p_workspace_id:workspace,p_lead_id:emptyId,p_expected_version:version,p_operation:op,...more});
  const fields={description:"Panel",section:"Controls",modelPartNo:"P1",quantity:"2",unit:"boq-fixture",note:"A",buyingPrice:"100",buyingCurrencyCode:"PHP"};
+ // Invalid inputs must not claim a lead revision or create an audit.
+ for(const invalid of [{quantity:"0"},{buyingPrice:"-1"},{unit:"unknown-unit"},{buyingCurrencyCode:"BAD"},{quantity:"1.00001"}]){
+  const rejected=await write(admin,1,"create",{p_fields:{...fields,...invalid}});
+  assert.equal(rejected.status,400,JSON.stringify(rejected.data));
+ }
  const created=await write(admin,1,"create",{p_fields:fields});
  assert.equal(created.status,200,JSON.stringify(created.data));assert.equal(created.data.version,2);assert.equal(created.data.totals.sellingTotal,"270.00");
  const line=created.data.lines[0];assert.equal(line.noteFlag,"LOW_INFORMATION");assert.ok(line.priceRecordedAt);
@@ -113,6 +118,11 @@ try{
  const {buyingPrice,buyingCurrencyCode,...notes}=fields;
  const edited=await write(engineer,2,"update",{p_line_id:line.id,p_line_version:1,p_fields:{...notes,note:"Checked"}});
  assert.equal(edited.status,200,JSON.stringify(edited.data));assert.equal(edited.data.version,3);assert.equal(edited.data.lines[0].note,"Checked");assert.equal(Object.hasOwn(edited.data.lines[0],"buyingPrice"),false);
+ const retainedPrice=await rpc(admin,"project_leads_boq_v1",{p_workspace_id:workspace,p_lead_id:emptyId});
+ assert.equal(retainedPrice.data.lines[0].priceRecordedAt,line.priceRecordedAt);
+ assert.equal(retainedPrice.data.lines[0].buyingPrice,"100");
+ const engineerHistory=await rpc(engineer,"project_leads_boq_history_v1",{p_workspace_id:workspace,p_lead_id:emptyId,p_revision_id:edited.data.mutation.revisionId});
+ assert.equal(engineerHistory.status,200);assert.equal(Object.hasOwn(engineerHistory.data.selected.snapshot.lines[0],"buyingPrice"),false);
  assert.equal((await write(admin,2,"archive",{p_line_id:line.id,p_line_version:1})).status,409);
  assert.equal((await write(admin,3,"archive",{p_line_id:line.id,p_line_version:1})).status,409);
  const concurrent=await Promise.all([write(sales,3,"create",{p_fields:{...fields,description:"Second",buyingPrice:"0"}}),write(admin,3,"create",{p_fields:{...fields,description:"Third",buyingPrice:null}})]);
@@ -132,19 +142,33 @@ try{
  const boq=drawer.getByRole("region",{name:"BOQ workspace"});await boq.getByText("Panel revised",{exact:true}).waitFor();
  await boq.getByRole("button",{name:"Add BOQ line",exact:true}).click();
  const form=boq.getByRole("form",{name:"BOQ line editor"});await form.getByLabel("Description",{exact:true}).fill("Browser added");
- await form.getByLabel("Unit",{exact:true}).selectOption("boq-fixture");await form.getByRole("button",{name:"Save BOQ line"}).click();
- await boq.getByText("Browser added",{exact:true}).waitFor();
+ await form.getByLabel("Unit",{exact:true}).selectOption("boq-fixture");await form.getByLabel("Section",{exact:true}).fill("Browser section");await form.getByRole("button",{name:"Save BOQ line"}).click();
+ await boq.getByText("Browser added",{exact:true}).waitFor();await boq.getByText("Section: Browser section",{exact:true}).waitFor();
  await boq.getByRole("button",{name:"Edit Browser added",exact:true}).click();await form.getByLabel("Note",{exact:true}).fill("Browser revised");await form.getByRole("button",{name:"Save BOQ line"}).click();
  await boq.getByText("Browser revised",{exact:true}).waitFor();
+ await boq.getByRole("button",{name:"Move up Browser added",exact:true}).click();
+ await boq.getByText("Current lead version 9",{exact:false}).waitFor();
  await boq.getByRole("button",{name:"Archive Browser added",exact:true}).click();await boq.getByRole("button",{name:"Confirm archive",exact:true}).click();
  await boq.getByText("Browser added",{exact:true}).waitFor({state:"detached"});
  for(const width of [390,768,1440]){await page.setViewportSize({width,height:844});assert.equal(await drawer.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);}
- await boq.getByRole("button",{name:"Revision history",exact:true}).click();await boq.getByRole("button",{name:"View BOQ revision 9",exact:true}).waitFor();
+ await boq.getByRole("button",{name:"Revision history",exact:true}).click();await boq.getByRole("button",{name:"View BOQ revision 10",exact:true}).waitFor();
  await page.close();
- assert.equal(psql("select count(*) from project_leads.audit_logs where \"entityId\"='"+emptyId+"' and action='boq.revision'"),"8");
+ assert.equal(psql("select count(*) from project_leads.audit_logs where \"entityId\"='"+emptyId+"' and action='boq.revision'"),"9");
  assert.equal(psql("select count(*) from project_leads.boq_lines where \"leadId\"='"+emptyId+"' and \"archivedAt\" is not null"),"1");
  console.log("PROJECT_LEADS_BOQ_SIGNED_MUTATION_BROWSER_PASS");
 
+ // Reopen a genuine Engineer browser to confirm note-only editing controls.
+ const ordinary=await browser.newPage({viewport:{width:390,height:844}});
+ ordinary.on("pageerror",e=>errors.push(e.message));
+ await ordinary.goto(url);await ordinary.waitForFunction(()=>window.plBoqFixtureReady===true);await ordinary.evaluate(a=>window.plBoqFixture.open(a),engineer);
+ await ordinary.getByRole("button",{name:"BOQ empty",exact:true}).click();const od=ordinary.getByRole("dialog");
+ await od.getByRole("button",{name:"BOQ",exact:true}).click();const ob=od.getByRole("region",{name:"BOQ workspace"});
+ await ob.getByRole("button",{name:"Edit Panel revised",exact:true}).click();const of=ob.getByRole("form",{name:"BOQ line editor"});
+ assert.equal(await of.getByLabel("Description",{exact:true}).isDisabled(),true);assert.equal(await of.getByLabel("Quantity",{exact:true}).isDisabled(),true);
+ assert.equal(await of.getByLabel("Buying price",{exact:true}).count(),0);assert.equal(await ob.getByRole("button",{name:"Add BOQ line",exact:true}).count(),0);
+ await of.getByLabel("Note",{exact:true}).fill("Engineer browser note");await of.getByRole("button",{name:"Save BOQ line"}).click();
+ await ob.getByText("Engineer browser note",{exact:true}).waitFor();await ordinary.close();
+ console.log("PROJECT_LEADS_BOQ_ENGINEER_NOTE_BROWSER_PASS");
  const account=accounts[0];
  psql("DELETE FROM auth.sessions WHERE user_id='"+account.userId+"';");
  const revoked=await rpc(account,"project_leads_boq_v1",params);
