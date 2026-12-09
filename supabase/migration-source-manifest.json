@@ -3131,6 +3131,13 @@
       "sha256": "cffc0c8a99a15f0075ab4d25d8bdfc46af409b07c76ad825ef5aa7a54c3fd962"
     },
     {
+      "version": "20261209094020",
+      "name": "cp_pl_pde_01h_uat_2c6c_boq_commercial",
+      "file": "20261209094020_cp_pl_pde_01h_uat_2c6c_boq_commercial.sql",
+      "bytes": 12501,
+      "sha256": "dbc10246307075b5eef49e31e08d73198dbcaa5cf6313c0e7168263e49197af5"
+    },
+    {
       "version": "20261209094200",
       "name": "cp_frt_request_optional_payee",
       "file": "20261209094200_cp_frt_request_optional_payee.sql",
