@@ -3087,6 +3087,13 @@
       "file": "20261209060152_cp_pl_pde_01h_uat_2c5b_engineering_lifecycle.sql",
       "bytes": 20660,
       "sha256": "9a849255a764dba08dbcfc276f3c375a3fdead7a51f29e5f23c40b74a2f4c9bf"
+    },
+    {
+      "version": "20261209063527",
+      "name": "cp_db_cpu_20a_workspace_context_single_resolution",
+      "file": "20261209063527_cp_db_cpu_20a_workspace_context_single_resolution.sql",
+      "bytes": 6003,
+      "sha256": "929bbb78be329858664621455bb620b7b8947219e7d68c86eebf39523fa14b74"
     }
   ],
   "applied_only": [
