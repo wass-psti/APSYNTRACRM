@@ -51,9 +51,12 @@ declare
   before_events integer;
   after_events integer;
 begin
-  select id,version into t,v from intracom.thread where workspace_id=w and title='Signed sales fixture'
-    order by created_at desc limit 1;
+  select (entry.item->>'id')::uuid into t
+  from jsonb_array_elements(public.intracom_list_v1(w,'{}'::jsonb,50,null)->'items') as entry(item)
+  where entry.item->>'title'='Signed sales fixture';
+  assert t is not null;
   detail := public.intracom_detail_v1(w,t);
+  v := (detail->'thread'->>'version')::bigint;
   assert (detail->'personalState'->>'isFollowing')::boolean=false;
   assert (detail->'personalState'->>'isUnread')::boolean=false;
   assert (detail->'personalState'->>'unreadCount')::integer=0;
@@ -102,9 +105,9 @@ begin
   detail := public.intracom_detail_v1(w,t);
   assert (detail->'personalState'->>'isFollowing')::boolean=false;
   assert (detail->'personalState'->>'unreadCount')::integer=(v-1)::integer;
-  select item into list_item
-  from jsonb_array_elements(public.intracom_list_v1(w,'{}'::jsonb,50,null)->'items') as entries(item)
-  where item->>'id'=t::text;
+  select entry.item into list_item
+  from jsonb_array_elements(public.intracom_list_v1(w,'{}'::jsonb,50,null)->'items') as entry(item)
+  where entry.item->>'id'=t::text;
   assert list_item is not null;
   assert (list_item->>'isFollowing')::boolean=false;
   assert (list_item->>'isUnread')::boolean=true;
