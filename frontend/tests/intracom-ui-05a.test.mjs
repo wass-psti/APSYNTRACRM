@@ -131,7 +131,7 @@ test("06A.1 adds persistent follow/read state and an atomic notification outbox 
   );
   assert.match(
     personalStateDocumentation,
-    /447 registered migrations, latest `20261209140100`/,
+    /448 registered migrations, latest `20261209152708`/,
     "The implementation record must use the current read-only production migration ledger.",
   );
   assert.match(
@@ -224,7 +224,7 @@ test("production native activation uses the approved shared React host and signe
     "mobile",
   ]) {
     assert.ok(
-      gotrue.includes("name:'" + viewport + "'"),
+      new RegExp("name:\\s*['\"]" + viewport + "['\"]").test(gotrue),
       "Missing viewport: " + viewport,
     );
   }
@@ -239,7 +239,7 @@ test("production native activation uses the approved shared React host and signe
     "management-reports",
   ]) {
     assert.ok(
-      gotrue.includes("name:'" + surface + "'"),
+      new RegExp("name:\\s*['\"]" + surface + "['\"]").test(gotrue),
       "Missing responsive acceptance surface: " + surface,
     );
   }
