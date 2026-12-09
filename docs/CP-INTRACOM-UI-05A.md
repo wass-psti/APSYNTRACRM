@@ -1,6 +1,6 @@
 # CP-INTRACOM-UI-05A — React-Native Repository Integration and Operational Workflow Parity
 
-**Status:** M1–M12 verified — mainline workflow 48064266099; production Worker delivery and hosted acceptance passed  
+**Status:** M1–M12 verified; production native activation and durable receipt recovery subsequently completed; technical handover recorded in `docs/CP-INTRACOM-UI-05A-OPERATIONAL-HANDOVER.md`.  
 **Repository:** `wass-psti/APSYNTRACRM` (public)  
 **Implementation baseline:** `10223cfecc3790b6ec1b66770f58718cea5cddce`  
 **Production native activation:** Enabled by CP-INTRACOM-NATIVE-01A.1 — `INTRACOM_NATIVE_ENABLED=true` (hosted release verification tracked by the mainline pipeline)
@@ -82,7 +82,7 @@ Release evidence:
 - The exact main revision passed the release-intent check. The public release package and SHA-256 manifest were retained as artifact `16168489714` (`public-release-0479c14623ed810aee43d2e6e85734bb8d772241-1`, 9,383,727 bytes).
 - Cloudflare Worker version `47e729c8-8b32-41ac-a006-9d0eaff2d785` was deployed. Hosted assets matched the exact mainline build, and live responsive shell, INTRACOM and TimeTracker browser acceptance passed.
 - The isolated rollback-failure simulation passed. Production rollback was not required.
-- `INTRACOM_NATIVE_ENABLED=false` remains unchanged. The five existing INTRACOM production migration versions remain unchanged; this release added no INTRACOM migration, production discussion data, role, membership, permission or authentication changes.
+- At the M12 release point, `INTRACOM_NATIVE_ENABLED=false` remained unchanged. The later CP-INTRACOM-NATIVE-01A.1 addendum below supersedes that historical release-time state. This M12 release added no INTRACOM migration, production discussion data, role, membership, permission or authentication changes.
 - The repository remains public.
 
 A later independent Chatroom enhancement merged as PR #1232 after this M12 deployment. It does not change INTRACOM. Its latest-main validation is tracked by workflow `48065961288`.
@@ -114,12 +114,12 @@ All four ordered SQL candidates remain outside `supabase/migrations` as source c
 - INTRACOM disposable persistence workflow 47995000382 passes PostgreSQL 17 and GoTrue/PostgREST/Chromium jobs, including M9 and M10 acceptance markers.
 - M11 workflow 48008290886 passes PostgreSQL 17 and authenticated GoTrue/PostgREST/Chromium jobs; its browser log confirms four viewports × six native surfaces × two themes, no synthetic fallback, no horizontal overflow and no browser/console/network errors.
 - Candidate full frontend validation `48062059028` and mainline frontend validation/deployment `48064266099` both passed on their exact revisions. The mainline workflow verified the Cloudflare Worker deployment, hosted asset manifest, and live responsive shell, INTRACOM and TimeTracker acceptance.
-- Production native activation remains disabled until its separate release gate is explicitly completed.
+- At the M12 release point, production native activation remained disabled. The separate activation gate was subsequently completed under CP-INTRACOM-NATIVE-01A.1.
 
 ## Release boundaries
 
 - Keep the repository public and merge only after all candidate checks pass.
-- Keep `INTRACOM_NATIVE_ENABLED=false`; production native activation remains a separate milestone.
+- The M12 candidate retained `INTRACOM_NATIVE_ENABLED=false` until the separate activation gate. Current production activation is enabled by CP-INTRACOM-NATIVE-01A.1; the UI-05A closure does not change the roster or permission assignments.
 - Do not register/apply SQL, seed memberships, change CRM roles/grants, change authentication, introduce new migrations or alter production discussion/HR data as part of this M12 release-certification candidate.
 - Use the existing Cloudflare Worker release pipeline only for approved release changes; verify hosted asset fingerprints before declaring deployment acceptance.
 - Do not introduce gradient descent, backpropagation, training, retraining, fine-tuning or model-parameter optimization mechanisms.
@@ -135,3 +135,33 @@ The M12 frontend baseline above intentionally retained the disabled native flag.
 - The existing six signed RPC contracts and React repository adapter are unchanged.
 - The native React host flag is enabled and all INTRACOM assets use cache key `cp-intracom-native-01a1-20261208`.
 - No production thread/reply test records, CRM role changes, TimeTracker/DDA source edits, or training-related code/dependencies were introduced.
+
+## CP-INTRACOM-NATIVE-01B — Subsequent durable receipt recovery
+
+The M12 release certification above preceded the separate durable receipt-recovery workstream. CP-INTRACOM-NATIVE-01B subsequently completed R1–R10:
+
+- Production migration `20261209000000_intracom_command_receipt_recovery_cp_intracom_native_01b.sql` is registered exactly once.
+- The six original signed RPC contracts remain unchanged; `intracom_receipt_v1` is the additive seventh endpoint.
+- Receipt recovery uses the existing workspace/actor/request transaction lock and persists only opaque request UUIDs in browser storage.
+- Two-session GoTrue/PostgREST/Chromium acceptance covers exact receipt replay, mismatched-envelope rejection, missing-receipt behavior, ambiguous commit recovery, reload and concurrency.
+- Production read-only acceptance verified the signed receipt lookup contract without inserting a test discussion, command or receipt.
+- Formal R10 closure is recorded in [CP-INTRACOM-NATIVE-01B](CP-INTRACOM-NATIVE-01B.md).
+
+## Final integration certification and operational closure
+
+**Disposition: CP-INTRACOM-UI-05A M1–M12 COMPLETE.** This closure applies to the defined React-native repository integration scope; it does not claim that every feature in the broader INTRACOM Portal Implementation Guide is implemented.
+
+The authoritative M1–M12 meanings are retained in the milestone table above. In particular, M9 is persistence and synchronization, and M10 is concurrency and recovery. Company Announcements and onboarding are not M9/M10 deliverables in this approved milestone record and are not claimed as completed by this phase.
+
+Production read-only verification on 2026-12-09 established:
+
+- `INTRACOM_NATIVE_ENABLED=true`; the signed-in hosted portal displays `Native CRM data` and `Live synced`.
+- Seven public RPCs are installed: directory, list, detail, submit, toolbox, participation and receipt.
+- The six original RPCs remain present. Authenticated execution is available; anonymous execution is not granted.
+- The ordinary posting roster remains 35: ENG 21, FIN 3, GA 1, IT 3, ML 5 and SALES 2. Moderation grants and group grants remain zero.
+- Production currently has zero threads, replies, thread events, resolutions, revisions and command receipts. No synthetic or disposable discussion records were inserted into production during acceptance. The zero-content state means production employee adoption has not yet been demonstrated.
+- The four-viewport M11 matrix and the current-main production browser acceptance passed without horizontal overflow. The latest mainline validation and delivery workflow is `48239145971` on `e333e476afcf55be715a3a6c8204814f8e520d7b`; all eight jobs passed, the hosted inventory matched 19/19 assets, and deployment disposition was success.
+
+The technical handover is provided in [CP-INTRACOM-UI-05A Operational Handover](CP-INTRACOM-UI-05A-OPERATIONAL-HANDOVER.md). Deferred capabilities and the remaining organizational sign-off boundaries are explicitly listed there.
+
+No additional production migration, discussion fixture, role, grant, membership, moderator, authentication change or training-related execution path is introduced by this closure.
