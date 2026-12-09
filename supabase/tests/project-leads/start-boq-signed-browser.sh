@@ -3,8 +3,8 @@ set -eu
 # CP-PL-PDE-2C6A signed BOQ qualification. All resources are disposable and use an isolated Docker network.
 # No production Supabase credentials, customer tickets, or existing local stack.
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../../.." && pwd)
-test "\${CI:-}" = true
-test "\${GITHUB_ACTIONS:-}" = true
+test "${CI:-}" = true
+test "${GITHUB_ACTIONS:-}" = true
 ID="pl-boq-$$"
 NETWORK="$ID-net"
 DB="$ID-pg"

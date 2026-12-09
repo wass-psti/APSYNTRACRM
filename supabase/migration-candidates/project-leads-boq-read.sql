@@ -119,11 +119,10 @@ BEGIN
  WHERE b."leadId"=k AND b."archivedAt" IS NULL ORDER BY b.position,b.id LOOP
   count_lines:=count_lines+1;
   converted:=NULL; sell_unit:=NULL; cost_line:=NULL; sell_line:=NULL; margin_line:=NULL; margin_pct:=NULL;
-  IF row_data.quantity<=0 THEN RAISE EXCEPTION 'Invalid BOQ quantity' USING ERRCODE='22023'; END IF;
   IF row_data."buyingPrice" IS NULL OR row_data."buyingCurrencyCode" IS NULL THEN
    price_state:='PENDING_PRICE'; pending:=pending+1;
   ELSE
-   IF row_data."buyingPrice"<0 THEN RAISE EXCEPTION 'Invalid BOQ quantity or price' USING ERRCODE='22023'; END IF;
+   IF row_data.quantity<=0 OR row_data."buyingPrice"<0 THEN RAISE EXCEPTION 'Invalid BOQ quantity or price' USING ERRCODE='22023'; END IF;
    converted:=project_leads.boq_convert(row_data."buyingPrice",row_data."buyingCurrencyCode",quote_code,base_code,day);
    IF converted IS NULL THEN price_state:='MISSING_FX'; missing:=missing+1;
    ELSE

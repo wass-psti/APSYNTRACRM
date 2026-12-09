@@ -1,4 +1,7 @@
 \set ON_ERROR_STOP on
+-- Earlier access acceptance deliberately changes the sales-estimator fixture.
+-- Restore its original role only inside this test's enclosing rollback transaction.
+UPDATE project_leads.users SET "roleId"=(SELECT id FROM project_leads.roles WHERE key='sales_estimator') WHERE id='20000000-0000-4000-8000-000000000002';
 SET LOCAL ROLE authenticated;
 SELECT set_config('fixture.workspace','00000000-0000-4000-8000-000000000001',true),set_config('fixture.session','active',true),set_config('fixture.uid','30000000-0000-4000-8000-000000000001',true);
 DO $pl$
