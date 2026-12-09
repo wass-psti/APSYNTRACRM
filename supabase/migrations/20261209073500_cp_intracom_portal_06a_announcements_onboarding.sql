@@ -387,15 +387,15 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='' AS $$
 DECLARE
   actor uuid := intracom.require_actor(p_workspace_id);
   at_time timestamptz := clock_timestamp();
-  template_id uuid;
-  step_id uuid;
-  assignment_id uuid;
-  employee_id uuid;
+  v_template_id uuid;
+  v_step_id uuid;
+  v_assignment_id uuid;
+  v_employee_id uuid;
   template_row intracom.onboarding_template%rowtype;
   step_row intracom.onboarding_step%rowtype;
   assignment_row intracom.onboarding_assignment%rowtype;
-  required_count integer;
-  completed_count integer;
+  v_required_count integer;
+  v_completed_count integer;
   result jsonb;
 BEGIN
   IF p_action IS NULL OR p_record IS NULL OR jsonb_typeof(p_record) IS DISTINCT FROM 'object' THEN
@@ -412,42 +412,42 @@ BEGIN
       ) RETURNING * INTO template_row;
       result:=jsonb_build_object('templateId',template_row.id,'version',template_row.version);
     WHEN 'template-update' THEN
-      template_id:=nullif(p_record->>'templateId','')::uuid;
+      v_template_id:=nullif(p_record->>'templateId','')::uuid;
       SELECT * INTO template_row FROM intracom.onboarding_template
-        WHERE workspace_id=p_workspace_id AND id=template_id FOR UPDATE;
+        WHERE workspace_id=p_workspace_id AND id=v_template_id FOR UPDATE;
       IF NOT FOUND THEN RAISE EXCEPTION 'Onboarding template unavailable' USING ERRCODE='P0002'; END IF;
       UPDATE intracom.onboarding_template SET
         title=CASE WHEN p_record ? 'title' THEN btrim(p_record->>'title') ELSE title END,
         description=CASE WHEN p_record ? 'description' THEN coalesce(p_record->>'description','') ELSE description END,
         active=CASE WHEN p_record ? 'active' THEN (p_record->>'active')::boolean ELSE active END,
         updated_by=actor,updated_at=at_time,version=version+1
-      WHERE workspace_id=p_workspace_id AND id=template_id RETURNING * INTO template_row;
+      WHERE workspace_id=p_workspace_id AND id=v_template_id RETURNING * INTO template_row;
       result:=jsonb_build_object('templateId',template_row.id,'version',template_row.version);
     WHEN 'template-archive' THEN
-      template_id:=nullif(p_record->>'templateId','')::uuid;
+      v_template_id:=nullif(p_record->>'templateId','')::uuid;
       UPDATE intracom.onboarding_template SET active=false,updated_by=actor,
         updated_at=at_time,version=version+1
-      WHERE workspace_id=p_workspace_id AND id=template_id RETURNING * INTO template_row;
+      WHERE workspace_id=p_workspace_id AND id=v_template_id RETURNING * INTO template_row;
       IF NOT FOUND THEN RAISE EXCEPTION 'Onboarding template unavailable' USING ERRCODE='P0002'; END IF;
       result:=jsonb_build_object('templateId',template_row.id,'active',false,'version',template_row.version);
     WHEN 'step-create' THEN
-      template_id:=nullif(p_record->>'templateId','')::uuid;
+      v_template_id:=nullif(p_record->>'templateId','')::uuid;
       PERFORM 1 FROM intracom.onboarding_template
-        WHERE workspace_id=p_workspace_id AND id=template_id AND active FOR UPDATE;
+        WHERE workspace_id=p_workspace_id AND id=v_template_id AND active FOR UPDATE;
       IF NOT FOUND THEN RAISE EXCEPTION 'Active onboarding template required' USING ERRCODE='P0002'; END IF;
       INSERT INTO intracom.onboarding_step(
         workspace_id,template_id,title,description,category,resource_url,sort_order,is_required,created_at,updated_at
       ) VALUES (
-        p_workspace_id,template_id,btrim(p_record->>'title'),coalesce(p_record->>'description',''),
+        p_workspace_id,v_template_id,btrim(p_record->>'title'),coalesce(p_record->>'description',''),
         coalesce(nullif(btrim(p_record->>'category'),''),'Getting Started'),
         nullif(btrim(p_record->>'resourceUrl'),''),coalesce((p_record->>'sortOrder')::integer,0),
         coalesce((p_record->>'required')::boolean,true),at_time,at_time
       ) RETURNING * INTO step_row;
       result:=jsonb_build_object('stepId',step_row.id,'templateId',step_row.template_id);
     WHEN 'step-update' THEN
-      step_id:=nullif(p_record->>'stepId','')::uuid;
+      v_step_id:=nullif(p_record->>'stepId','')::uuid;
       SELECT * INTO step_row FROM intracom.onboarding_step
-        WHERE workspace_id=p_workspace_id AND id=step_id AND archived_at IS NULL FOR UPDATE;
+        WHERE workspace_id=p_workspace_id AND id=v_step_id AND archived_at IS NULL FOR UPDATE;
       IF NOT FOUND THEN RAISE EXCEPTION 'Onboarding step unavailable' USING ERRCODE='P0002'; END IF;
       UPDATE intracom.onboarding_step SET
         title=CASE WHEN p_record ? 'title' THEN btrim(p_record->>'title') ELSE title END,
@@ -457,98 +457,103 @@ BEGIN
         sort_order=CASE WHEN p_record ? 'sortOrder' THEN (p_record->>'sortOrder')::integer ELSE sort_order END,
         is_required=CASE WHEN p_record ? 'required' THEN (p_record->>'required')::boolean ELSE is_required END,
         updated_at=at_time
-      WHERE workspace_id=p_workspace_id AND id=step_id RETURNING * INTO step_row;
+      WHERE workspace_id=p_workspace_id AND id=v_step_id RETURNING * INTO step_row;
       result:=jsonb_build_object('stepId',step_row.id,'templateId',step_row.template_id);
     WHEN 'step-archive' THEN
-      step_id:=nullif(p_record->>'stepId','')::uuid;
+      v_step_id:=nullif(p_record->>'stepId','')::uuid;
       UPDATE intracom.onboarding_step SET archived_at=at_time,updated_at=at_time
-        WHERE workspace_id=p_workspace_id AND id=step_id AND archived_at IS NULL
+        WHERE workspace_id=p_workspace_id AND id=v_step_id AND archived_at IS NULL
         RETURNING * INTO step_row;
       IF NOT FOUND THEN RAISE EXCEPTION 'Onboarding step unavailable' USING ERRCODE='P0002'; END IF;
       result:=jsonb_build_object('stepId',step_row.id,'templateId',step_row.template_id,'archived',true);
     WHEN 'assign' THEN
-      template_id:=nullif(p_record->>'templateId','')::uuid;
-      employee_id:=nullif(p_record->>'employeeId','')::uuid;
+      v_template_id:=nullif(p_record->>'templateId','')::uuid;
+      v_employee_id:=nullif(p_record->>'employeeId','')::uuid;
       IF employee_id IS NULL OR NOT EXISTS(
         SELECT 1 FROM public.workspace_members m JOIN public.profiles p ON p.id=m.user_id
-        WHERE m.workspace_id=p_workspace_id AND m.user_id=employee_id AND m.active AND p.status='active'
+        WHERE m.workspace_id=p_workspace_id AND m.user_id=v_employee_id AND m.active AND p.status='active'
       ) THEN RAISE EXCEPTION 'Select an active employee in this workspace' USING ERRCODE='22023'; END IF;
       IF NOT EXISTS(SELECT 1 FROM intracom.onboarding_template
-        WHERE workspace_id=p_workspace_id AND id=template_id AND active) THEN
+        WHERE workspace_id=p_workspace_id AND id=v_template_id AND active) THEN
         RAISE EXCEPTION 'Active onboarding template required' USING ERRCODE='P0002';
       END IF;
       IF NOT EXISTS(SELECT 1 FROM intracom.onboarding_step
-        WHERE workspace_id=p_workspace_id AND template_id=template_id AND archived_at IS NULL) THEN
+        WHERE workspace_id=p_workspace_id AND template_id=v_template_id AND archived_at IS NULL) THEN
         RAISE EXCEPTION 'Add at least one onboarding step before assigning this template' USING ERRCODE='22023';
       END IF;
       PERFORM pg_advisory_xact_lock(hashtextextended(
-        p_workspace_id::text||template_id::text||employee_id::text,0
+        p_workspace_id::text||v_template_id::text||v_employee_id::text,0
       ));
       INSERT INTO intracom.onboarding_assignment(
         workspace_id,template_id,employee_id,assigned_by,due_date,created_at,updated_at
       ) VALUES (
-        p_workspace_id,template_id,employee_id,actor,nullif(p_record->>'dueDate','')::date,at_time,at_time
+        p_workspace_id,v_template_id,v_employee_id,actor,nullif(p_record->>'dueDate','')::date,at_time,at_time
       ) ON CONFLICT (workspace_id,template_id,employee_id) WHERE status='active' DO NOTHING
       RETURNING * INTO assignment_row;
       IF assignment_row.id IS NULL THEN
         SELECT * INTO assignment_row FROM intracom.onboarding_assignment
-          WHERE workspace_id=p_workspace_id AND template_id=template_id
-            AND employee_id=employee_id AND status='active';
+          WHERE workspace_id=p_workspace_id AND template_id=v_template_id
+            AND employee_id=v_employee_id AND status='active';
       END IF;
       result:=jsonb_build_object('assignmentId',assignment_row.id,'status',assignment_row.status);
     WHEN 'complete' THEN
-      assignment_id:=nullif(p_record->>'assignmentId','')::uuid;
-      step_id:=nullif(p_record->>'stepId','')::uuid;
+      v_assignment_id:=nullif(p_record->>'assignmentId','')::uuid;
+      v_step_id:=nullif(p_record->>'stepId','')::uuid;
       SELECT * INTO assignment_row FROM intracom.onboarding_assignment
-        WHERE workspace_id=p_workspace_id AND id=assignment_id FOR UPDATE;
+        WHERE workspace_id=p_workspace_id AND id=v_assignment_id FOR UPDATE;
       IF NOT FOUND OR assignment_row.status='cancelled' THEN
         RAISE EXCEPTION 'Active onboarding assignment unavailable' USING ERRCODE='P0002';
       END IF;
       IF NOT EXISTS(SELECT 1 FROM intracom.onboarding_step
-        WHERE workspace_id=p_workspace_id AND id=step_id
+        WHERE workspace_id=p_workspace_id AND id=v_step_id
           AND template_id=assignment_row.template_id AND archived_at IS NULL) THEN
         RAISE EXCEPTION 'Onboarding step unavailable' USING ERRCODE='22023';
       END IF;
       INSERT INTO intracom.onboarding_step_progress(
         workspace_id,assignment_id,step_id,completed_by,completed_at,notes
       ) VALUES (
-        p_workspace_id,assignment_id,step_id,actor,at_time,coalesce(p_record->>'notes','')
+        p_workspace_id,v_assignment_id,v_step_id,actor,at_time,coalesce(p_record->>'notes','')
       ) ON CONFLICT (workspace_id,assignment_id,step_id) DO UPDATE SET
         completed_by=EXCLUDED.completed_by,completed_at=EXCLUDED.completed_at,notes=EXCLUDED.notes;
       SELECT count(*) FILTER (WHERE s.is_required),
         count(*) FILTER (WHERE s.is_required AND sp.completed_at IS NOT NULL)
-      INTO required_count,completed_count
+      INTO v_required_count,v_completed_count
       FROM intracom.onboarding_step s
       LEFT JOIN intracom.onboarding_step_progress sp
-        ON sp.workspace_id=s.workspace_id AND sp.step_id=s.id AND sp.assignment_id=assignment_id
+        ON sp.workspace_id=s.workspace_id AND sp.step_id=s.id AND sp.assignment_id=v_assignment_id
       WHERE s.workspace_id=p_workspace_id AND s.template_id=assignment_row.template_id
         AND s.archived_at IS NULL;
       UPDATE intracom.onboarding_assignment SET
-        status=CASE WHEN required_count>0 AND completed_count=required_count THEN 'completed' ELSE 'active' END,
-        completed_at=CASE WHEN required_count>0 AND completed_count=required_count THEN at_time END,
+        status=CASE WHEN v_required_count>0 AND v_completed_count=v_required_count THEN 'completed' ELSE 'active' END,
+        completed_at=CASE WHEN v_required_count>0 AND v_completed_count=v_required_count THEN at_time END,
         updated_at=at_time
-      WHERE workspace_id=p_workspace_id AND id=assignment_id RETURNING * INTO assignment_row;
-      result:=jsonb_build_object('assignmentId',assignment_id,'status',assignment_row.status,
+      WHERE workspace_id=p_workspace_id AND id=v_assignment_id RETURNING * INTO assignment_row;
+      result:=jsonb_build_object('assignmentId',v_assignment_id,'status',assignment_row.status,
         'completedAt',assignment_row.completed_at,'requiredSteps',required_count,'completedRequiredSteps',completed_count);
     WHEN 'reopen-step' THEN
-      assignment_id:=nullif(p_record->>'assignmentId','')::uuid;
-      step_id:=nullif(p_record->>'stepId','')::uuid;
+      v_assignment_id:=nullif(p_record->>'assignmentId','')::uuid;
+      v_step_id:=nullif(p_record->>'stepId','')::uuid;
       SELECT * INTO assignment_row FROM intracom.onboarding_assignment
-        WHERE workspace_id=p_workspace_id AND id=assignment_id FOR UPDATE;
+        WHERE workspace_id=p_workspace_id AND id=v_assignment_id FOR UPDATE;
       IF NOT FOUND OR assignment_row.status='cancelled' THEN
         RAISE EXCEPTION 'Active onboarding assignment unavailable' USING ERRCODE='P0002';
       END IF;
-      DELETE FROM intracom.onboarding_step_progress
-        WHERE workspace_id=p_workspace_id AND assignment_id=assignment_id AND step_id=step_id;
+      IF NOT EXISTS(SELECT 1 FROM intracom.onboarding_step s
+        WHERE s.workspace_id=p_workspace_id AND s.id=v_step_id
+          AND s.template_id=assignment_row.template_id AND s.archived_at IS NULL) THEN
+        RAISE EXCEPTION 'Onboarding step unavailable' USING ERRCODE='22023';
+      END IF;
+      DELETE FROM intracom.onboarding_step_progress sp
+        WHERE sp.workspace_id=p_workspace_id AND sp.assignment_id=v_assignment_id AND sp.step_id=v_step_id;
       UPDATE intracom.onboarding_assignment SET status='active',completed_at=NULL,updated_at=at_time
-        WHERE workspace_id=p_workspace_id AND id=assignment_id RETURNING * INTO assignment_row;
-      result:=jsonb_build_object('assignmentId',assignment_id,'status',assignment_row.status);
+        WHERE workspace_id=p_workspace_id AND id=v_assignment_id RETURNING * INTO assignment_row;
+      result:=jsonb_build_object('assignmentId',v_assignment_id,'status',assignment_row.status);
     WHEN 'cancel-assignment' THEN
-      assignment_id:=nullif(p_record->>'assignmentId','')::uuid;
+      v_assignment_id:=nullif(p_record->>'assignmentId','')::uuid;
       UPDATE intracom.onboarding_assignment SET status='cancelled',completed_at=NULL,updated_at=at_time
-        WHERE workspace_id=p_workspace_id AND id=assignment_id RETURNING * INTO assignment_row;
+        WHERE workspace_id=p_workspace_id AND id=v_assignment_id RETURNING * INTO assignment_row;
       IF NOT FOUND THEN RAISE EXCEPTION 'Onboarding assignment unavailable' USING ERRCODE='P0002'; END IF;
-      result:=jsonb_build_object('assignmentId',assignment_id,'status',assignment_row.status);
+      result:=jsonb_build_object('assignmentId',v_assignment_id,'status',assignment_row.status);
     ELSE
       RAISE EXCEPTION 'Unsupported onboarding action' USING ERRCODE='22023';
   END CASE;
@@ -599,6 +604,11 @@ REVOKE ALL ON FUNCTION intracom.signed_announcements(uuid,text,integer,integer),
 FROM PUBLIC,anon,authenticated,service_role;
 
 GRANT EXECUTE ON FUNCTION
+  intracom.signed_announcements(uuid,text,integer,integer),
+  intracom.signed_announcement_submit(uuid,uuid,bigint,text,jsonb),
+  intracom.signed_announcement_read(uuid,uuid,boolean),
+  intracom.signed_onboarding(uuid),
+  intracom.signed_onboarding_submit(uuid,text,jsonb),
   public.intracom_announcements_v1(uuid,text,integer,integer),
   public.intracom_announcement_submit_v1(uuid,uuid,bigint,text,jsonb),
   public.intracom_announcement_read_v1(uuid,uuid,boolean),
