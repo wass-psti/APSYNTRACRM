@@ -3108,6 +3108,13 @@
       "file": "20261209072939_cp_pl_pde_01h_uat_2c6a_boq_read.sql",
       "bytes": 16297,
       "sha256": "34567d86baf6a8af96137d4ee48fe024ddf7d481c73435b59cdb66567c645636"
+    },
+    {
+      "version": "20261209073500",
+      "name": "cp_intracom_portal_06a_announcements_onboarding",
+      "file": "20261209073500_cp_intracom_portal_06a_announcements_onboarding.sql",
+      "bytes": 33182,
+      "sha256": "03e981dcfb59b51a5b99d08c2c0e3dd1753c5f3656b25ff76f8e821ae201e962"
     }
   ],
   "applied_only": [
