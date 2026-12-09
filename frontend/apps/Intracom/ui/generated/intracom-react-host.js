@@ -2518,12 +2518,17 @@ function rt({ auth: e, api: t, workspaceId: n } = {}) {
 				p_limit: t,
 				p_cursor: n
 			}, "intracom-list-v1");
-			return B(Array.isArray(r.items) && r.items.every((e) => nt(e) && typeof e.isFollowing == "boolean" && typeof e.isUnread == "boolean" && Number.isSafeInteger(e.unreadCount) && e.unreadCount >= 0 && Number.isSafeInteger(e.lastReadVersion) && e.lastReadVersion >= 0) && (r.nextCursor === null || nt(r.nextCursor)), "Invalid INTRACOM discussion list."), r;
+			return B(Array.isArray(r.items) && r.items.every((e) => nt(e) ? ![
+				"isFollowing",
+				"isUnread",
+				"unreadCount",
+				"lastReadVersion"
+			].some((t) => t in e) || typeof e.isFollowing == "boolean" && typeof e.isUnread == "boolean" && Number.isSafeInteger(e.unreadCount) && e.unreadCount >= 0 && Number.isSafeInteger(e.lastReadVersion) && e.lastReadVersion >= 0 : !1) && (r.nextCursor === null || nt(r.nextCursor)), "Invalid INTRACOM discussion list."), r;
 		},
 		async loadThread(e) {
 			B($e(e), "Invalid discussion identifier.");
 			let t = await a("intracom_detail_v1", { p_thread_id: e }, "intracom-detail-v1");
-			return B(t.thread?.id === e && Number.isSafeInteger(t.thread.version) && t.thread.version > 0 && Array.isArray(t.replies) && Array.isArray(t.events) && Array.isArray(t.resolutions) && nt(t.personalState) && typeof t.personalState.isFollowing == "boolean" && typeof t.personalState.isUnread == "boolean" && Number.isSafeInteger(t.personalState.unreadCount) && t.personalState.unreadCount >= 0 && Number.isSafeInteger(t.personalState.lastReadVersion) && t.personalState.lastReadVersion >= 0, "Invalid INTRACOM discussion detail."), t;
+			return B(t.thread?.id === e && Number.isSafeInteger(t.thread.version) && t.thread.version > 0 && Array.isArray(t.replies) && Array.isArray(t.events) && Array.isArray(t.resolutions) && (t.personalState === void 0 || nt(t.personalState) && typeof t.personalState.isFollowing == "boolean" && typeof t.personalState.isUnread == "boolean" && Number.isSafeInteger(t.personalState.unreadCount) && t.personalState.unreadCount >= 0 && Number.isSafeInteger(t.personalState.lastReadVersion) && t.personalState.lastReadVersion >= 0), "Invalid INTRACOM discussion detail."), t;
 		},
 		async submit(e) {
 			B(nt(e) && et.has(e.action) && $e(e.requestId) && nt(e.record), "Invalid INTRACOM command.");
@@ -3410,21 +3415,21 @@ function Ct({ auth: e, api: t, workspaceId: n, onReady: i }) {
 			eyebrow: e.reference + " / " + z(e.department_id),
 			title: e.title,
 			description: "Review the original post, replies and recorded workflow activity.",
-			actions: (0, r.createElement)("div", { className: "ic-inline-actions" }, (0, r.createElement)(u, {
+			actions: (0, r.createElement)("div", { className: "ic-inline-actions" }, O.personalState ? (0, r.createElement)(u, {
 				variant: "secondary",
 				onClick: () => B(() => nt(i.isFollowing ? "unfollow" : "follow", {}, e)),
 				disabled: F
 			}, (0, r.createElement)(l, {
 				name: "bookmark",
 				size: 15
-			}), i.isFollowing ? "Following" : "Follow"), (0, r.createElement)(u, {
+			}), i.isFollowing ? "Following" : "Follow") : null, O.personalState ? (0, r.createElement)(u, {
 				variant: "secondary",
 				onClick: () => B(() => nt(i.isUnread ? "mark-read" : "mark-unread", {}, e)),
 				disabled: F
 			}, (0, r.createElement)(l, {
 				name: i.isUnread ? "mail-check" : "mail",
 				size: 15
-			}), i.isUnread ? "Mark read" : "Mark unread"), n("pin") ? (0, r.createElement)(u, {
+			}), i.isUnread ? "Mark read" : "Mark unread") : null, n("pin") ? (0, r.createElement)(u, {
 				variant: "secondary",
 				onClick: () => B(() => nt("pin", {})),
 				disabled: F
