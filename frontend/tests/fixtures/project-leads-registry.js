@@ -9,6 +9,7 @@ const auth={isSignedIn:true,userId};
 const calls=[];
 const lifecycle=new URLSearchParams(location.search).get("lifecycle")==="1";
 const engineering=new URLSearchParams(location.search).get("engineering")==="1";
+const engineeringLifecycle=new URLSearchParams(location.search).get("engineeringLifecycle")==="1";
 const engineeringRows=new Map();
 const leadRows=new Map([[id,{id,name:"First Lead",leadNo:"LD-2026-0001",version:1,client:{id,name:"Fixture Client"},type:{key:"project",label:"Project"},source:{key:"email",label:"Email"},stage:{key:"open",label:"Open"},priority:"normal",assignees:[{userId:second,name:"Fixture Member",roleOnLead:"contributor"}],checklistCount:2,checklistDoneCount:0}]]);
 let actorRole="admin";
@@ -32,12 +33,32 @@ const api={async rpc(name,args){
   return {...row,contract:"project-leads-membership-change-v1",workspaceId};
  }
  const base={workspaceId,crmUserId:userId,actor:{id,name:"Fixture Actor",role:actorRole,commercial:["admin","sales_estimator"].includes(actorRole)}};
- if(name==="project_leads_configuration_v1")return {...base,contract:"project-leads-configuration-v1",...(engineering?{engineeringWorkspace:true}:{}),stages:[{key:"open",label:"Open"},...(lifecycle?[{key:"engineering",label:"Engineering"},{key:"stuck",label:"Stuck"}]:[])],types:[{key:"project",label:"Project"}],sources:[{key:"email",label:"Email"}],lostReasons:[],currencies:[{code:"PHP"},{code:"USD"}],assignees:[{id:second,name:"Fixture Member"}]};
- if(engineering&&["project_leads_engineering_v1","project_leads_save_engineering_brief_v1","project_leads_apply_engineering_template_v1"].includes(name)){
+ if(name==="project_leads_configuration_v1")return {...base,contract:"project-leads-configuration-v1",...(engineering?{engineeringWorkspace:true,engineeringLifecycle}:{}),stages:[{key:"open",label:"Open"},...(lifecycle?[{key:"engineering",label:"Engineering"},{key:"stuck",label:"Stuck"}]:[])],types:[{key:"project",label:"Project"}],sources:[{key:"email",label:"Email"}],lostReasons:[],currencies:[{code:"PHP"},{code:"USD"}],assignees:[{id:second,name:"Fixture Member"}]};
+ if(engineering&&(["project_leads_engineering_v1","project_leads_save_engineering_brief_v1","project_leads_apply_engineering_template_v1"].includes(name)||(engineeringLifecycle&&/project_leads_(create|update)_engineering_(register|visit|deliverable)_v1|project_leads_save_engineering_review_policy_v1/.test(name)))){
   if(actorRole==="viewer")throw Error("Denied");
   const key=args.p_lead_id,lead=leadRows.get(key);if(!lead)throw Error("Missing lead");
   const templates=Array.from({length:7},(_,i)=>({id:"40000000-0000-4000-8000-"+String(i+1).padStart(12,"0"),label:i===0?"PLC upgrade":"Template "+i,key:i===0?"plc_upgrade":"template_"+i,scopeQuestions:["Inspect existing PLC"],defaultSections:["PLC and I/O"],version:1}));
-  const state=engineeringRows.get(key)??{brief:{},register:[]};
+  const state=engineeringRows.get(key)??{brief:{},register:[],visits:[],deliverables:[],required:false};
+  let mutation;
+  const match=name.match(/^project_leads_(create|update)_engineering_(register|visit|deliverable)_v1$/);
+  if(match){
+   const [,operation,kind]=match,collection={register:"register",visit:"visits",deliverable:"deliverables"}[kind],rows=state[collection],before=rows.find(row=>row.id===args.p_record_id),f=args.p_fields;
+   if(operation==="update"&&before?.version!==args.p_expected_version)throw Error("This record changed. Reload the engineering workspace before saving.");
+   const row={...before,...f,id:before?.id??newId(),leadId:key,version:(before?.version??0)+1};
+   if(kind==="register")row.resolvedAt=["RESOLVED","CLOSED"].includes(row.status)?before?.resolvedAt??new Date().toISOString():null;
+   if(kind==="visit"){row.checklist={items:f.checklist,photoUrls:[...new Set(f.photoUrls)]};row.completedAt=row.status==="COMPLETED"?before?.completedAt??new Date().toISOString():null;}
+   if(kind==="deliverable"){
+    if(before&&(before.kind!==row.kind||before.revision!==row.revision)){row.status="DRAFT";row.reviewNotes=null;}
+    row.reviewedAt=["APPROVED","REJECTED"].includes(row.status)?new Date().toISOString():null;
+    if(!row.reviewedAt)row.reviewedById=null;
+    if(row.kind==="Technical review"||before?.kind==="Technical review")lead.version++;
+   }
+   if(before)rows[rows.indexOf(before)]=row;else rows.push(row);
+   mutation={kind:collection,id:row.id,leadId:key,version:row.version};engineeringRows.set(key,state);
+  }else if(name==="project_leads_save_engineering_review_policy_v1"){
+   if(actorRole!=="admin")throw Error("Denied");if(args.p_expected_version!==lead.version)throw Error("Lead changed. Reload before saving.");
+   state.required=args.p_required;lead.version++;engineeringRows.set(key,state);
+  }else
   if(name!=="project_leads_engineering_v1"){
    if(args.p_expected_version!==lead.version)throw Error("Lead changed. Reload before saving.");
    lead.version++;
@@ -45,11 +66,11 @@ const api={async rpc(name,args){
     const f=args.p_fields;state.brief={...f,siteConditions:{notes:f.siteConditions},powerRatings:{notes:f.powerRatings},environment:{notes:f.environment},protocols:[...new Set(f.protocols)]};lead.standards=f.standards;
    }else{
     state.brief.disciplineTemplateId=args.p_template_id;
-    if(!state.register.length)state.register.push({id:newId(),leadId:key,kind:"OPEN_QUESTION",title:"Inspect existing PLC",status:"OPEN"});
+    if(!state.register.length)state.register.push({id:newId(),leadId:key,kind:"OPEN_QUESTION",title:"Inspect existing PLC",status:"OPEN",version:1});
    }
    engineeringRows.set(key,state);
   }
-  return {...base,contract:"project-leads-engineering-v1",lead:{id:key,version:lead.version,...state.brief},overview:structuredClone(lead),offset:0,limit:25,templates,register:state.register,visits:[],deliverables:[],counts:{templates:7,register:state.register.length,visits:0,deliverables:0},technicalReview:{required:false,signedOff:false},progress:{requirementsComplete:state.brief.standards?6:0,requirementsTotal:9,outstandingItems:state.register.length,approvedDeliverables:0,totalDeliverables:0,completedVisits:0}};
+  return {...base,contract:"project-leads-engineering-v1",lead:{id:key,version:lead.version,...state.brief},overview:structuredClone(lead),offset:0,limit:25,templates,register:state.register,visits:state.visits,deliverables:state.deliverables,counts:{templates:7,register:state.register.length,visits:state.visits.length,deliverables:state.deliverables.length},technicalReview:{required:state.required,signedOff:state.deliverables.some(r=>r.kind==="Technical review"&&r.status==="APPROVED")},progress:{requirementsComplete:state.brief.standards?6:0,requirementsTotal:9,outstandingItems:state.register.filter(r=>!["RESOLVED","CLOSED"].includes(r.status)).length,approvedDeliverables:state.deliverables.filter(r=>r.status==="APPROVED").length,totalDeliverables:state.deliverables.length,completedVisits:state.visits.filter(r=>r.status==="COMPLETED").length},...(mutation?{mutation}:{})};
  }
  if(lifecycle&&["project_leads_lead_overview_v1","project_leads_create_lead_v1","project_leads_update_lead_v1","project_leads_replace_assignees_v1","project_leads_change_stage_v1","project_leads_lead_duplicates_v1"].includes(name)){
   const key=args.p_lead_id;
