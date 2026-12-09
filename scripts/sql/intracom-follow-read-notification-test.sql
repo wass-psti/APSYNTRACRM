@@ -200,7 +200,7 @@ begin
     select 1 from realtime.messages
     where event='intracom-change'
       and payload->>'thread_id'=t::text
-      and (private is not true or jsonb_object_length(payload)<>3)
+      and (private is not true or (select count(*) from jsonb_object_keys(payload))<>3)
   );
 end $$;
 
@@ -244,7 +244,7 @@ begin
     where event='intracom-change'
       and payload->>'thread_id'=t::text
       and payload->>'event_version'=v::text
-      and (private is not true or jsonb_object_length(payload)<>3)
+      and (private is not true or (select count(*) from jsonb_object_keys(payload))<>3)
   );
 end $$;
 
