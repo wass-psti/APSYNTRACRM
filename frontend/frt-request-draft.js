@@ -1,5 +1,5 @@
 /** Local-only FRT request draft recovery and duplicate-warning support. */
-import {restoreFRTWizardDraft} from './frt-request-wizard.js';
+import {restoreFRTWizardDraft} from './frt-request-wizard.js?v=cp-frt-request-optional-payee-20261209';
 
 export const FRT_REQUEST_DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
 export const FRT_REQUEST_DRAFT_SAVE_DELAY_MS = 10 * 1000;
@@ -13,7 +13,6 @@ const safeFields = Object.freeze({
   dateNeeded: 10,
   fundSource: 180,
   checkNo: 180,
-  requestName: 250,
   department: 180,
   description: 2500,
   orderIntakeNo: 180,
@@ -212,7 +211,6 @@ function formDraft(form, step) {
     dateNeeded: String(data.get('dateNeeded') || ''),
     fundSource: String(data.get('fundSource') || ''),
     checkNo: String(data.get('checkNo') || ''),
-    requestName: String(data.get('requestName') || ''),
     department: String(data.get('department') || ''),
     description: String(data.get('description') || ''),
     orderIntakeNo: String(data.get('orderIntakeNo') || ''),
