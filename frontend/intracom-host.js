@@ -199,7 +199,9 @@ export function createIntracomHostSync({
           container,
           module,
           mode: native ? "native" : "demo",
-          props: native ? { auth, api, workspaceId, realtime } : { accountId: userId },
+          props: native
+            ? { auth, api, workspaceId, realtime }
+            : { accountId: userId },
           onStage,
         });
 

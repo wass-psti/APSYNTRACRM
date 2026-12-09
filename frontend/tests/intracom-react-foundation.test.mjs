@@ -234,7 +234,11 @@ test("native React host waits for component readiness under the enabled release 
   const container = makeContainer();
   const auth = makeAuth("native-user");
   const api = { rpc() {} };
-  const realtime = { subscribePrivateTopic() { return () => {}; } };
+  const realtime = {
+    subscribePrivateTopic() {
+      return () => {};
+    },
+  };
   const module = null;
   let disposed = false;
   const sync = createIntracomHostSync({

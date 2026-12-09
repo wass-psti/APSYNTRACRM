@@ -559,7 +559,13 @@ function Timeline({ detail, people }) {
   );
 }
 
-export function NativePortal({ auth, api, workspaceId, realtime = null, onReady }) {
+export function NativePortal({
+  auth,
+  api,
+  workspaceId,
+  realtime = null,
+  onReady,
+}) {
   const signedUser = auth?.userId;
   const repository = useMemo(
     () => createIntracomRepository({ auth, api, workspaceId }),
@@ -578,7 +584,11 @@ export function NativePortal({ auth, api, workspaceId, realtime = null, onReady 
   const busyRef = useRef(false);
   const rootRef = useRef(null);
   const realtimeRefreshRef = useRef(null);
-  const realtimeRefreshState = useRef({ running: false, pending: false, latestEvent: null });
+  const realtimeRefreshState = useRef({
+    running: false,
+    pending: false,
+    latestEvent: null,
+  });
 
   const [attempt, setAttempt] = useState(0);
   const [focusTarget, setFocusTarget] = useState("");
@@ -836,7 +846,6 @@ export function NativePortal({ auth, api, workspaceId, realtime = null, onReady 
       await loadReportPage(reportFilter);
     }
   }
-
 
   realtimeRefreshRef.current = async (event, isCurrent) => {
     if (!isCurrent() || !active()) return;
