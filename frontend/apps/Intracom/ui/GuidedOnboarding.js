@@ -78,8 +78,10 @@ export function GuidedOnboarding({
     try {
       const result = await repository.loadOnboarding();
       setData(result);
+      return result;
     } catch (requestError) {
       setError(requestError?.message || "Onboarding data could not be loaded.");
+      return null;
     } finally {
       setLoading(false);
     }
@@ -112,8 +114,10 @@ export function GuidedOnboarding({
       await repository.submitOnboarding(action, record);
       await loadOnboarding();
       onNotice(successMessage);
+      return true;
     } catch (requestError) {
       setError(requestError?.message || "Onboarding change could not be saved.");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -137,7 +141,8 @@ export function GuidedOnboarding({
     const record = editingTemplateId
       ? { templateId: editingTemplateId, ...templateDraft }
       : templateDraft;
-    await submitCommand(action, record, editingTemplateId ? "Onboarding template updated." : "Onboarding template created.");
+    const saved = await submitCommand(action, record, editingTemplateId ? "Onboarding template updated." : "Onboarding template created.");
+    if (!saved) return;
     setTemplateOpen(false);
     setEditingTemplateId("");
     setTemplateDraft(EMPTY_TEMPLATE);
@@ -168,7 +173,8 @@ export function GuidedOnboarding({
     const record = editingStepId
       ? { stepId: editingStepId, ...stepDraft }
       : { templateId: stepTemplateId, ...stepDraft };
-    await submitCommand(action, record, editingStepId ? "Onboarding step updated." : "Onboarding step added.");
+    const saved = await submitCommand(action, record, editingStepId ? "Onboarding step updated." : "Onboarding step added.");
+    if (!saved) return;
     setStepTemplateId("");
     setEditingStepId("");
     setStepDraft(EMPTY_STEP);
@@ -324,7 +330,7 @@ export function GuidedOnboarding({
                           : null,
                         template.active
                           ? h(Button, { size: "small", variant: "ghost", onClick: () => submitCommand("template-archive", { templateId: template.id }, "Onboarding template archived."), disabled: busy }, "Archive")
-                          : null,
+                          : h(Button, { size: "small", variant: "secondary", onClick: () => submitCommand("template-update", { templateId: template.id, active: true }, "Onboarding template restored."), disabled: busy }, "Restore"),
                       ),
                       stepTemplateId === template.id
                         ? h(
@@ -373,7 +379,7 @@ export function GuidedOnboarding({
                                     onChange: (event) => setEmployeeId(event.target.value),
                                   },
                                   h("option", { value: "" }, "Select employee"),
-                                  sortedPeople.map((person) => h("option", { key: person.id, value: person.id }, person.name)),
+                                  sortedPeople.map((person) => h("option", { key: person.id, value: person.id }, [person.name, person.company, person.departmentId].filter(Boolean).join(" · "))),
                                 ),
                               ),
                               h(
