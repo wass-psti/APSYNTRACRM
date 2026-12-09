@@ -201,6 +201,17 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
    if(!Array.isArray(result.units)||!Array.isArray(result.currencies)||!Array.isArray(result.suggestedSections)||typeof result.locked!=="boolean")throw Error("Invalid BOQ mutation workspace. Refresh before retrying.");
    return result;
   },
+  async writeBoqCommercial(id,operation,fields,version=null){
+   boqPage(id,25,0);fieldsObject(fields);
+   if(!["currency","fx","configuration"].includes(operation))throw Error("Invalid BOQ commercial operation.");
+   if(operation==="currency")leadArgs(id,version);
+   const result=await request("project_leads_write_boq_commercial_v1",{p_lead_id:id,p_operation:operation,p_fields:fields,p_expected_version:operation==="currency"?version:null},"project-leads-boq-v1");
+   validateBoqSnapshot(result,result.actor.commercial,25,0);
+   const m=result.commercialMutation;
+   if(result.leadId!==id||result.overview?.id!==id||result.overview.version!==result.version||!Array.isArray(result.overview.assignees)||m?.leadId!==id||m.version!==result.version||m.operation!==operation||!isWorkspaceId(m.id)||(operation==="currency"&&result.version!==version+1))throw Error("Invalid commercial mutation receipt. Refresh before retrying.");
+   if(!Array.isArray(result.units)||!Array.isArray(result.currencies)||!Array.isArray(result.suggestedSections)||typeof result.locked!=="boolean")throw Error("Invalid BOQ workspace. Refresh before retrying.");
+   return result;
+  },
   async boqHistory(id,{limit=25,offset=0,revisionId=null}={}){
    boqPage(id,limit,offset);
    if(revisionId!==null&&!isWorkspaceId(revisionId))throw Error("Invalid BOQ revision identity.");
