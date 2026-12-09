@@ -273,6 +273,7 @@ function ThreadList({
   threadStates = {},
   onToggleFollow,
   followBusyId = "",
+  followReadStateEnabled = false,
 }) {
   if (!items.length) {
     return h(EmptyState, {
@@ -306,8 +307,12 @@ function ThreadList({
               thread.priority,
             ),
             thread.pinned ? h(Badge, { tone: "info" }, "Pinned") : null,
-            unread ? h(Badge, { tone: "warning" }, "Unread") : null,
-            following ? h(Badge, { tone: "info" }, "Following") : null,
+            followReadStateEnabled && unread
+              ? h(Badge, { tone: "warning" }, "Unread")
+              : null,
+            followReadStateEnabled && following
+              ? h(Badge, { tone: "info" }, "Following")
+              : null,
           ),
           h(
             Button,
@@ -358,11 +363,12 @@ function ThreadList({
         h(
           "div",
           { className: "ic-thread-card__side" },
-          h(
-            "div",
-            { className: "ic-thread-card__actions" },
-            h(
-              Button,
+          followReadStateEnabled
+            ? h(
+                "div",
+                { className: "ic-thread-card__actions" },
+                h(
+                  Button,
               {
                 variant: following ? "secondary" : "ghost",
                 className: "ic-thread-follow-button",
@@ -373,9 +379,10 @@ function ThreadList({
                 onClick: () => onToggleFollow(thread.id),
               },
               h(Icon, { name: following ? "bell" : "bell-plus", size: 14 }),
-              following ? "Following" : "Follow",
-            ),
-          ),
+                  following ? "Following" : "Follow",
+                ),
+              )
+            : null,
           h(StatusBadge, { status: thread.status }),
           h(
             "div",
@@ -587,7 +594,13 @@ function Timeline({ detail, people }) {
   );
 }
 
-export function NativePortal({ auth, api, workspaceId, onReady }) {
+export function NativePortal({
+  auth,
+  api,
+  workspaceId,
+  onReady,
+  followReadStateEnabled = false,
+}) {
   const signedUser = auth?.userId;
   const repository = useMemo(
     () => createIntracomRepository({ auth, api, workspaceId }),
@@ -818,9 +831,9 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
     });
     if (!active()) return;
 
-    const state = await repository.loadUserState(
-      result.items.map((item) => item.id),
-    );
+    const state = followReadStateEnabled
+      ? await repository.loadUserState(result.items.map((item) => item.id))
+      : { items: [], unreadCount: 0 };
     if (!active()) return;
 
     const nextStates = Object.fromEntries(
@@ -866,17 +879,21 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
     if (page === "detail" && detail?.thread?.id) {
       const threadId = detail.thread.id;
       const value = await repository.loadThread(threadId);
-      await repository.markThreadRead(threadId);
-      const state = await repository.loadUserState([threadId]);
+      const state = followReadStateEnabled
+        ? (await repository.markThreadRead(threadId),
+          await repository.loadUserState([threadId]))
+        : null;
       if (active()) {
         setDetail(value);
-        setThreadStates((current) => ({
-          ...current,
-          ...Object.fromEntries(
-            state.items.map((item) => [item.threadId, item]),
-          ),
-        }));
-        setUnreadCount(state.unreadCount);
+        if (state) {
+          setThreadStates((current) => ({
+            ...current,
+            ...Object.fromEntries(
+              state.items.map((item) => [item.threadId, item]),
+            ),
+          }));
+          setUnreadCount(state.unreadCount);
+        }
       }
     } else if (page === "feed") {
       await loadList(filter);
@@ -969,16 +986,20 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
     setDetailLoading(true);
     try {
       const refreshed = await repository.loadThread(result.threadId);
-      const state = await repository.loadUserState([result.threadId]);
+      const state = followReadStateEnabled
+        ? await repository.loadUserState([result.threadId])
+        : null;
       if (active()) {
         setDetail(refreshed);
-        setThreadStates((current) => ({
-          ...current,
-          ...Object.fromEntries(
-            state.items.map((item) => [item.threadId, item]),
-          ),
-        }));
-        setUnreadCount(state.unreadCount);
+        if (state) {
+          setThreadStates((current) => ({
+            ...current,
+            ...Object.fromEntries(
+              state.items.map((item) => [item.threadId, item]),
+            ),
+          }));
+          setUnreadCount(state.unreadCount);
+        }
       }
     } catch {
       if (active()) {
@@ -1200,6 +1221,7 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
         setFocusTarget(target || "");
 
         try {
+          if (!followReadStateEnabled) return;
           await repository.markThreadRead(id);
           const state = await repository.loadUserState([id]);
           if (!active()) return;
@@ -1224,6 +1246,7 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
   }
 
   function toggleFollow(threadId) {
+    if (!followReadStateEnabled) return;
     const current = threadStates[threadId] || {};
     void perform(async () => {
       setFollowBusyId(threadId);
@@ -1276,6 +1299,7 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
       threadStates,
       onToggleFollow: toggleFollow,
       followBusyId,
+      followReadStateEnabled,
     });
   }
 
@@ -1302,7 +1326,8 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
               )
             : null,
       }),
-      h(
+      followReadStateEnabled
+        ? h(
         "div",
         { className: "ic-user-state-summary", "aria-live": "polite" },
         h(
@@ -1317,7 +1342,8 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
           null,
           "Open a discussion to mark it read. Follow discussions to retain your follow preference.",
         ),
-      ),
+      )
+        : null,
       h(
         "nav",
         {
@@ -1676,7 +1702,8 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
           { className: "ic-detail-meta__item" },
           "Due: " + (thread.target_date || "—"),
         ),
-        h(
+        followReadStateEnabled
+          ? h(
           Button,
           {
             variant: threadStates[thread.id]?.following ? "secondary" : "ghost",
@@ -1695,7 +1722,8 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
           threadStates[thread.id]?.following
             ? "Following"
             : "Follow discussion",
-        ),
+        )
+          : null,
       ),
       h(
         "p",
