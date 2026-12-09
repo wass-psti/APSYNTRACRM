@@ -1,6 +1,7 @@
 import {createElement as h,useEffect,useRef,useState} from "react";
 
 import {BoqLineEditor} from "./BoqLineEditor.js";
+import {BoqCommercialSettings} from "./BoqCommercialSettings.js";
 
 const price=(value,currency)=>value===null?"—":value+" "+currency;
 function Totals({snapshot,commercial}){
@@ -43,10 +44,10 @@ function PageControls({name,offset,limit,count,busy,load}){
  return h("div",{className:"pl-controls"},h("button",{type:"button",disabled:busy||offset===0,onClick:()=>load(Math.max(0,offset-limit))},"Previous "+name),
  h("button",{type:"button",disabled:busy||offset+limit>=count,onClick:()=>load(offset+limit)},"Next "+name));
 }
-export function BoqWorkspace({repository,leadId,actor,editable=false,onSnapshot,onBusy}){
+export function BoqWorkspace({repository,leadId,actor,editable=false,commercialConfiguration=false,onSnapshot,onBusy}){
  const [current,setCurrent]=useState(null),[history,setHistory]=useState(null),[selected,setSelected]=useState(null);
  const [view,setView]=useState("current"),[busy,setBusy]=useState(false),[error,setError]=useState("");
- const [editor,setEditor]=useState(null),[archive,setArchive]=useState(null);
+ const [editor,setEditor]=useState(null),[archive,setArchive]=useState(null),[configOpen,setConfigOpen]=useState(false);
  const mounted=useRef(false),locked=useRef(false),callbacks=useRef({onSnapshot,onBusy});
  callbacks.current={onSnapshot,onBusy};
  const commercial=actor?.commercial===true||["admin","sales_estimator"].includes(actor?.role);
@@ -85,12 +86,13 @@ export function BoqWorkspace({repository,leadId,actor,editable=false,onSnapshot,
  useEffect(()=>{mounted.current=true;void loadCurrent();return ()=>{mounted.current=false;};},[repository,leadId]);
  const snapshot=view==="revision"?selected?.snapshot:current;
  const canEdit=editable&&view==="current"&&!!current&&!current.locked&&(commercial||actor?.role==="engineer");
- const editing=!!editor||!!archive;
+ const editing=!!editor||!!archive||configOpen;
+ const canConfigure=commercialConfiguration&&view==='current'&&!!current&&commercial&&(!current.locked||actor?.role==='admin');
  return h("section",{className:"pl-detail-panel","aria-label":"BOQ workspace","aria-busy":busy},
   h("h3",null,"Bill of quantities"),
-  h("p",{className:"pl-detail-muted"},editable?"Native BOQ lines and immutable revision history. Imports and pricing settings remain pending.":"Native read-only workspace. Line editing, imports and pricing settings are pending subsequent integration."),
+  h("p",{className:"pl-detail-muted"},commercialConfiguration?"Native BOQ lines, commercial configuration and immutable revision history. Imports remain pending.":editable?"Native BOQ lines and immutable revision history. Imports and pricing settings remain pending.":"Native read-only workspace. Line editing, imports and pricing settings are pending subsequent integration."),
   h("div",{className:"pl-controls"},
-   h("button",{type:"button",disabled:busy,onClick:()=>{setEditor(null);setArchive(null);void loadCurrent();}},"Refresh BOQ"),
+   h("button",{type:"button",disabled:busy,onClick:()=>{setEditor(null);setArchive(null);setConfigOpen(false);void loadCurrent();}},"Refresh BOQ"),
    h("button",{type:"button",disabled:busy||editing,onClick:()=>void loadHistory()},"Revision history")),
   error?h("p",{role:"alert",className:"pl-detail-error"},error):null,
   busy?h("p",{role:"status"},"Loading BOQ…"):null,
@@ -107,6 +109,8 @@ export function BoqWorkspace({repository,leadId,actor,editable=false,onSnapshot,
      snapshot.locked?h("p",null,"Handover complete — BOQ locked."):null,
      snapshot.suggestedSections.length?h("p",null,"Suggested sections: "+snapshot.suggestedSections.join(", ")):null,
      h("p",null,"Issued quotations: "+snapshot.issuedQuotes)),
+   canConfigure?h("button",{type:"button",disabled:busy||editing,onClick:()=>setConfigOpen(true)},"Commercial configuration"):null,
+   canConfigure&&configOpen?h(BoqCommercialSettings,{key:current.version+"-"+current.calculatedAt,snapshot:current,admin:actor?.role==="admin",busy,onSave:(op,fields)=>run(()=>repository.writeBoqCommercial(leadId,op,fields,current.version),result=>{acceptWrite(result);setConfigOpen(true);}),onCancel:()=>setConfigOpen(false)}):null,
    canEdit&&commercial?h("button",{type:"button",disabled:busy||editing,onClick:()=>setEditor({line:null})},"Add BOQ line"):null,
    canEdit&&editor?h(BoqLineEditor,{key:editor.line?.id??"new",line:editor.line,commercial,units:current.units??[],currencies:current.currencies??[],sections:current.suggestedSections,busy,onSave:saveLine,onCancel:()=>setEditor(null)}):null,
    canEdit&&archive?h("section",{"aria-label":"Archive BOQ line"},h("p",null,"Archive "+archive.description+"?"),h("button",{type:"button",disabled:busy,onClick:archiveLine},"Confirm archive"),h("button",{type:"button",disabled:busy,onClick:()=>setArchive(null)},"Cancel archive")):null,
