@@ -69,3 +69,57 @@ test('receipt recovery returns only the current actor\'s signed command acknowle
   }));
   await assert.rejects(wrong.repository.loadReceipt(requestId),/receipt response/);
 });
+
+
+test('follow, mark-read and per-user state use the additive signed INTRACOM RPCs',async()=>{
+  const state={
+    threadId,
+    following:true,
+    unread:false,
+    threadVersion:5,
+    lastReadVersion:5,
+    lastReadAt:'2026-12-09T09:00:00Z'
+  };
+  const f=fixture((name,args)=>{
+    if(name==='intracom_follow_v1')return envelope('intracom-follow-v1',{
+      threadId,following:args.p_following,updatedAt:'2026-12-09T09:00:00Z'
+    });
+    if(name==='intracom_mark_read_v1')return envelope('intracom-read-state-v1',{
+      threadId,threadVersion:5,lastReadVersion:5,lastReadAt:'2026-12-09T09:00:00Z',unread:false
+    });
+    return envelope('intracom-user-state-v1',{unreadCount:2,items:[state]});
+  });
+  assert.equal((await f.repository.setThreadFollowing(threadId,true)).following,true);
+  assert.equal((await f.repository.markThreadRead(threadId)).unread,false);
+  const snapshot=await f.repository.loadUserState([threadId]);
+  assert.equal(snapshot.unreadCount,2);
+  assert.equal(snapshot.items[0].following,true);
+  assert.deepEqual(f.calls,[
+    {name:'intracom_follow_v1',args:{p_workspace_id:workspaceId,p_thread_id:threadId,p_following:true}},
+    {name:'intracom_mark_read_v1',args:{p_workspace_id:workspaceId,p_thread_id:threadId}},
+    {name:'intracom_user_state_v1',args:{p_workspace_id:workspaceId,p_thread_ids:[threadId]}}
+  ]);
+  await assert.rejects(f.repository.setThreadFollowing(threadId,'yes'),/follow request/);
+  await assert.rejects(f.repository.markThreadRead('not-a-uuid'),/discussion identifier/);
+  await assert.rejects(f.repository.loadUserState(Array(101).fill(threadId)),/state request/);
+});
+
+test('malformed follow and read-state responses are rejected instead of becoming synthetic UI state',async()=>{
+  const badFollow=fixture(()=>envelope('intracom-follow-v1',{threadId,following:false,updatedAt:'now'}));
+  await assert.rejects(badFollow.repository.setThreadFollowing(threadId,true),/follow response/);
+  const badRead=fixture(()=>envelope('intracom-read-state-v1',{
+    threadId,threadVersion:5,lastReadVersion:4,lastReadAt:'now',unread:false
+  }));
+  await assert.rejects(badRead.repository.markThreadRead(threadId),/read-state response/);
+  const badState=fixture(()=>envelope('intracom-user-state-v1',{
+    unreadCount:-1,items:[{threadId,following:false,unread:true,threadVersion:1,lastReadVersion:0,lastReadAt:null}]
+  }));
+  await assert.rejects(badState.repository.loadUserState([threadId]),/user-state response/);
+  const duplicate=fixture(()=>envelope('intracom-user-state-v1',{
+    unreadCount:1,items:[
+      {threadId,following:false,unread:true,threadVersion:1,lastReadVersion:0,lastReadAt:null},
+      {threadId,following:true,unread:false,threadVersion:1,lastReadVersion:1,lastReadAt:'now'}
+    ]
+  }));
+  await assert.rejects(duplicate.repository.loadUserState([threadId]),/state item/);
+});
