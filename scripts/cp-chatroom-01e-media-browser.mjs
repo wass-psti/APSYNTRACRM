@@ -254,20 +254,39 @@ try {
       ["xls", "sheet", "CP-OFFICE-XLS", "CP-XLS-SHEET-TWO", null],
       ["ppt", "slides", "CP-OFFICE-PPT", "CP-PPT-SLIDE-TWO", null],
     ].map(([format, name, marker, next, sameSection]) => ({
-      format, name: name + "." + format, marker, next, sameSection,
-      buffer: readFileSync(new URL("./fixtures/chatroom-office/" + name + "." + format, import.meta.url)),
+      format,
+      name: name + "." + format,
+      marker,
+      next,
+      sameSection,
+      buffer: readFileSync(
+        new URL(
+          "./fixtures/chatroom-office/" + name + "." + format,
+          import.meta.url,
+        ),
+      ),
       localLegacy: true,
     }));
     const conversionRequests = [];
     let legacyWorkerRequests = 0;
     page.on("request", (request) => {
-      if (new URL(request.url()).pathname.endsWith("/generated/chatroom-legacy-office-content.js"))
+      if (
+        new URL(request.url()).pathname.endsWith(
+          "/generated/chatroom-legacy-office-content.js",
+        )
+      )
         legacyWorkerRequests++;
     });
-    await page.route(base + "/APSYNTRACRM/api/chatroom/office-preview", (route) => {
-      conversionRequests.push(route.request().url());
-      return route.fulfill({ status: 503, body: "Unexpected native conversion" });
-    });
+    await page.route(
+      base + "/APSYNTRACRM/api/chatroom/office-preview",
+      (route) => {
+        conversionRequests.push(route.request().url());
+        return route.fulfill({
+          status: 503,
+          body: "Unexpected native conversion",
+        });
+      },
+    );
 
     async function mount(initial = null) {
       await page.goto(url);
@@ -702,7 +721,9 @@ try {
       {
         name: "rich.rtf",
         mimeType: "application/octet-stream",
-        buffer: readFileSync(new URL("./fixtures/chatroom-office/rich.rtf", import.meta.url)),
+        buffer: readFileSync(
+          new URL("./fixtures/chatroom-office/rich.rtf", import.meta.url),
+        ),
         marker: "CP-OFFICE-RTF",
         next: "CP-RTF-PAGE-TWO",
         localRtf: true,
@@ -710,7 +731,6 @@ try {
       ...legacyFixtures.map((f) => ({
         ...f,
         mimeType: "application/octet-stream",
-
       })),
       {
         name: "fixture.doc",
@@ -728,7 +748,12 @@ try {
       },
     ];
     for (const item of documents) {
-      if (item.name === "word.doc") assert.equal(legacyWorkerRequests, 0, "Legacy parser must load only on demand");
+      if (item.name === "word.doc")
+        assert.equal(
+          legacyWorkerRequests,
+          0,
+          "Legacy parser must load only on demand",
+        );
       await filePicker.setInputFiles({
         name: item.name,
         mimeType: item.mimeType,
@@ -888,12 +913,18 @@ try {
           throw error;
         }
       }
-      if (item.sameSection) await viewer.getByText(item.sameSection, { exact: true }).waitFor();
-      if (item.format === "xls") await viewer.getByText("12345", { exact: true }).waitFor();
+      if (item.sameSection)
+        await viewer.getByText(item.sameSection, { exact: true }).waitFor();
+      if (item.format === "xls")
+        await viewer.getByText("12345", { exact: true }).waitFor();
       await viewer
         .getByRole("link", { name: "Download original", exact: true })
         .waitFor();
-      if (item.mimeType === "application/pdf" || item.localLegacy || item.localRtf) {
+      if (
+        item.mimeType === "application/pdf" ||
+        item.localLegacy ||
+        item.localRtf
+      ) {
         const downloadPromise = page.waitForEvent("download");
         await viewer
           .getByRole("link", { name: "Download original", exact: true })
@@ -901,14 +932,22 @@ try {
         const download = await downloadPromise;
         assert.equal(download.suggestedFilename(), item.name);
         assert.deepEqual(readFileSync(await download.path()), item.buffer);
-        console.log(item.localLegacy || item.localRtf ? "CP_CHATROOM_LOCAL_ORIGINAL_PASS" : "CP_CHATROOM_01F2_PDF_PASS", item.name, width, theme);
+        console.log(
+          item.localLegacy || item.localRtf
+            ? "CP_CHATROOM_LOCAL_ORIGINAL_PASS"
+            : "CP_CHATROOM_01F2_PDF_PASS",
+          item.name,
+          width,
+          theme,
+        );
       }
       if (item.next) {
         await viewer
           .getByRole("button", { name: "Next section", exact: true })
           .click();
         await viewer.getByText(item.next, { exact: true }).waitFor();
-        if (item.format === "xls") await viewer.getByText("67890", { exact: true }).waitFor();
+        if (item.format === "xls")
+          await viewer.getByText("67890", { exact: true }).waitFor();
         await viewer
           .getByRole("button", { name: "Previous section", exact: true })
           .click();
@@ -1086,7 +1125,12 @@ try {
     }
     assert.deepEqual(conversionRequests, []);
     assert.ok(legacyWorkerRequests > 0, "Legacy worker was never loaded");
-    console.log("CP_CHATROOM_LOCAL_REVIEW_NO_CONVERSION_PASS", width, theme, legacyWorkerRequests);
+    console.log(
+      "CP_CHATROOM_LOCAL_REVIEW_NO_CONVERSION_PASS",
+      width,
+      theme,
+      legacyWorkerRequests,
+    );
     assert.equal(stored.size, 3 + documents.length + 1 + portableImages.length);
     const saved = await page.evaluate(() => window.cpMediaFixture.state());
     root = await mount(saved);
