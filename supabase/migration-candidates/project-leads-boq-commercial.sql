@@ -74,6 +74,8 @@ BEGIN
  effective_text:=fields->>'effectiveDate';
  IF effective_text IS NULL OR effective_text !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}($|T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,3})?(Z|[+-][0-9]{2}:[0-9]{2})$)' THEN RAISE EXCEPTION 'Enter a valid effective date (ISO with timezone)' USING ERRCODE='22023'; END IF;
  effective_day:=left(effective_text,10)::date;
+ -- Validate a supplied timestamp in full, even for the FX day-granularity contract.
+ effective_at:=CASE WHEN length(effective_text)=10 THEN (effective_day::timestamp AT TIME ZONE 'UTC') ELSE effective_text::timestamptz END;
  IF op='fx' THEN
   from_code:=upper(btrim(fields->>'fromCurrencyCode'));to_code:=upper(btrim(fields->>'toCurrencyCode'));
   IF from_code=to_code OR (SELECT count(*) FROM project_leads.currencies WHERE code IN (from_code,to_code) AND "isActive" AND "archivedAt" IS NULL)<>2 THEN RAISE EXCEPTION 'Select two different active currencies' USING ERRCODE='22023'; END IF;
@@ -96,7 +98,6 @@ BEGIN
    IF value_text::numeric<>trunc(value_text::numeric) OR value_text::numeric NOT BETWEEN 1 AND 3650 THEN RAISE EXCEPTION 'Price age must be 1 to 3650 days' USING ERRCODE='22023'; END IF;
   ELSE RAISE EXCEPTION 'Unknown BOQ setting' USING ERRCODE='22023'; END IF;
   numeric_value:=trim_scale(value_text::numeric);
-  effective_at:=CASE WHEN length(effective_text)=10 THEN (effective_day::timestamp AT TIME ZONE 'UTC') ELSE effective_text::timestamptz END;
   INSERT INTO project_leads.settings(id,key,value,"effectiveFrom","createdById","updatedById","updatedAt")
   VALUES(receipt,setting_key,to_jsonb(numeric_value),effective_at,actor_id,actor_id,stamp)
   ON CONFLICT(key,"effectiveFrom") DO NOTHING RETURNING * INTO setting_row;
