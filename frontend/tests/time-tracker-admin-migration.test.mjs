@@ -139,7 +139,8 @@ test('CP-DB-CPU-19A returns non-aborting 409 conflicts before row locking and re
  assert.ok(replacement.indexOf('SELECT e.revision INTO v_current_revision')<replacement.indexOf('FOR UPDATE;'));
  assert.equal((replacement.match(/pg_catalog\.set_config\('response\.status','409',true\)/g)||[]).length,2);
  assert.equal((replacement.match(/TT_ATTENDANCE_REVISION_CONFLICT/g)||[]).length,2);
- assert.match(migration,/507193100b6f26db42b5dcc966df5b3a/);
+ assert.match(migration,/v_matches<>1/);
+ assert.match(migration,/TT_ATTENDANCE_REVISION_CONFLICT expected %/);
  assert.match(migration,/authenticated=X\/postgres/);
  assert.match(migration,/has_function_privilege\('anon',v_function,'EXECUTE'\)/);
 });
