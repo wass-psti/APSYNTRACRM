@@ -3059,6 +3059,13 @@
       "file": "20261209000000_intracom_command_receipt_recovery_cp_intracom_native_01b.sql",
       "bytes": 2620,
       "sha256": "56204213bb8da8e5728d355785dc4951ecde0e06e318046d7424aa7cf7c6cdc3"
+    },
+    {
+      "version": "20261209021002",
+      "name": "cp_pl_pde_01h_uat_2c3_client_detail_projection",
+      "file": "20261209021002_cp_pl_pde_01h_uat_2c3_client_detail_projection.sql",
+      "bytes": 8380,
+      "sha256": "83e304d5b2852eb11f80059c180499c45c5349dcc9ec681eea2d5392d2dd354e"
     }
   ],
   "applied_only": [
