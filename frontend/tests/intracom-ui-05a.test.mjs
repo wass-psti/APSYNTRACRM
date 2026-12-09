@@ -162,7 +162,7 @@ test("06A.1 adds persistent follow/read state and an atomic notification outbox 
     /with ordinality as entry\(item, ordinality\)/i,
   );
   assert.match(personalStateMigration, /order by entry\.ordinality/i);
-  assert.match(gotrue, /expectedVersion:2,action:'mark-read'/);
+  assert.match(gotrue, /expectedVersion:\s*2,\s*action:\s*['"]mark-read['"]/);
   assert.match(gotrue, /Unread · 1/);
   assert.match(
     gotrue,
