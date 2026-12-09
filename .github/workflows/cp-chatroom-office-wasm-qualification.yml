@@ -35,6 +35,8 @@ jobs:
           env -u CLOUDFLARE_API_TOKEN -u CLOUDFLARE_API_KEY -u CLOUDFLARE_EMAIL -u CLOUDFLARE_ACCOUNT_ID WRANGLER_SEND_METRICS=false npx --yes wrangler@4.166.0 deploy --dry-run --config "$RUNNER_TEMP/wrangler.wasm.json" --outdir "$RUNNER_TEMP/wasm-dry-run"
       - name: Execute actual browser-only legacy conversion
         run: node scripts/chatroom-office-wasm-qualification/qualify.mjs "$RUNNER_TEMP/wasm-static" "$RUNNER_TEMP/wasm-evidence"
+      - name: Qualify exact CRM CSP execution boundaries
+        run: node scripts/chatroom-office-wasm-qualification/qualify-csp.mjs "$RUNNER_TEMP/wasm-static" "$RUNNER_TEMP/wasm-evidence"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
