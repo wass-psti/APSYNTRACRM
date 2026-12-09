@@ -39,15 +39,15 @@ The synthetic `DemoPortal` remains an isolated demonstration mode. Native mode d
 
 The seven production public RPCs are:
 
-| RPC | Purpose |
-|---|---|
-| `intracom_directory_v1` | Signed directory, department and capability projection |
-| `intracom_list_v1` | Filtered, cursor-paginated discussion feed |
-| `intracom_detail_v1` | Thread, replies, events and resolution detail |
-| `intracom_submit_v1` | Idempotent, versioned lifecycle commands |
-| `intracom_toolbox_v1` | Live status/owner counts and queues |
-| `intracom_participation_v1` | Participation and department reporting |
-| `intracom_receipt_v1` | Durable lookup of committed command acknowledgements |
+| RPC                         | Purpose                                                |
+| --------------------------- | ------------------------------------------------------ |
+| `intracom_directory_v1`     | Signed directory, department and capability projection |
+| `intracom_list_v1`          | Filtered, cursor-paginated discussion feed             |
+| `intracom_detail_v1`        | Thread, replies, events and resolution detail          |
+| `intracom_submit_v1`        | Idempotent, versioned lifecycle commands               |
+| `intracom_toolbox_v1`       | Live status/owner counts and queues                    |
+| `intracom_participation_v1` | Participation and department reporting                 |
+| `intracom_receipt_v1`       | Durable lookup of committed command acknowledgements   |
 
 The six original signed RPC definitions and their contracts are preserved. The receipt endpoint is additive. Production catalog inspection confirmed all seven are executable by `authenticated`; anonymous execution is not granted.
 
@@ -55,29 +55,29 @@ The six original signed RPC definitions and their contracts are preserved. The r
 
 The following is a read-only production snapshot taken during the 2026-12-09 certification. No production fixture records were inserted.
 
-| Object | Production rows |
-|---|---:|
-| Ordinary department posting grants | 35 |
-| Moderation grants | 0 |
-| Group grants | 0 |
-| Threads | 0 |
-| Replies | 0 |
-| Thread events | 0 |
-| Resolutions | 0 |
-| Thread revisions | 0 |
-| Command receipts | 0 |
+| Object                             | Production rows |
+| ---------------------------------- | --------------: |
+| Ordinary department posting grants |              35 |
+| Moderation grants                  |               0 |
+| Group grants                       |               0 |
+| Threads                            |               0 |
+| Replies                            |               0 |
+| Thread events                      |               0 |
+| Resolutions                        |               0 |
+| Thread revisions                   |               0 |
+| Command receipts                   |               0 |
 
 The 35 ordinary posting grants remain distributed as follows:
 
-| Department | Ordinary posting grants |
-|---|---:|
-| Engineering (ENG) | 21 |
-| Finance (FIN) | 3 |
-| General Administration (GA) | 1 |
-| Information Technology (IT) | 3 |
-| Materials and Logistics (ML) | 5 |
-| Sales and Marketing (SALES) | 2 |
-| **Total** | **35** |
+| Department                   | Ordinary posting grants |
+| ---------------------------- | ----------------------: |
+| Engineering (ENG)            |                      21 |
+| Finance (FIN)                |                       3 |
+| General Administration (GA)  |                       1 |
+| Information Technology (IT)  |                       3 |
+| Materials and Logistics (ML) |                       5 |
+| Sales and Marketing (SALES)  |                       2 |
+| **Total**                    |                  **35** |
 
 This is an integrated production portal with an empty discussion dataset, not evidence of employee adoption. Disposable records used for persistence, concurrency, lifecycle and responsive acceptance remained in isolated PostgreSQL/GoTrue test environments.
 
@@ -85,14 +85,14 @@ This is an integrated production portal with an empty discussion dataset, not ev
 
 The production INTRACOM migration history includes:
 
-| Version | Migration |
-|---|---|
-| `20261208021027` | `intracom_core_persistence_cp_intracom_native_01a` |
-| `20261208021107` | `intracom_core_read_cp_intracom_native_01a` |
-| `20261208024009` | `intracom_signed_rpc_cp_intracom_native_01a` |
+| Version          | Migration                                                  |
+| ---------------- | ---------------------------------------------------------- |
+| `20261208021027` | `intracom_core_persistence_cp_intracom_native_01a`         |
+| `20261208021107` | `intracom_core_read_cp_intracom_native_01a`                |
+| `20261208024009` | `intracom_signed_rpc_cp_intracom_native_01a`               |
 | `20261208024123` | `intracom_directory_reconciliation_cp_intracom_native_01a` |
-| `20261208024930` | `intracom_ga_canonical_identity_cp_intracom_native_01a` |
-| `20261208135043` | `cp_intracom_native_01a1_ordinary_posting_roster` |
+| `20261208024930` | `intracom_ga_canonical_identity_cp_intracom_native_01a`    |
+| `20261208135043` | `cp_intracom_native_01a1_ordinary_posting_roster`          |
 | `20261209000000` | `intracom_command_receipt_recovery_cp_intracom_native_01b` |
 
 The 01A.1 roster migration is a production-specific applied-only migration. The 01B receipt-recovery migration is registered exactly once. Do not reapply either migration as part of UI-05A maintenance.
@@ -113,19 +113,19 @@ The latest verified current-main run is [48239145971](https://github.com/wass-ps
 
 ## 7. Acceptance evidence
 
-| Scope | Evidence |
-|---|---|
-| M1–M5 shared host, directory, feed and detail | [PR #1192](https://github.com/wass-psti/APSYNTRACRM/pull/1192); native browser acceptance marker in workflow 47995000382 |
-| M6 lifecycle operations | [PR #1215](https://github.com/wass-psti/APSYNTRACRM/pull/1215); 11 lifecycle actions passed |
-| M7 Department Workspaces | [PR #1219](https://github.com/wass-psti/APSYNTRACRM/pull/1219); seven department projections and 43 disposable directory identities |
-| M8 Daily Toolbox and Management Reports | [PR #1220](https://github.com/wass-psti/APSYNTRACRM/pull/1220); live count/filter/report acceptance |
-| M9 persistence and synchronization | [PR #1225](https://github.com/wass-psti/APSYNTRACRM/pull/1225); two-session read/reload parity |
-| M10 concurrency and recovery | [PR #1225](https://github.com/wass-psti/APSYNTRACRM/pull/1225); idempotency, stale-write and concurrent-session acceptance |
-| M11 responsive acceptance | [workflow 48008290886](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48008290886); four viewports, six surfaces, two themes |
-| M12 release certification | [PR #1227](https://github.com/wass-psti/APSYNTRACRM/pull/1227); candidate, post-merge and mainline release checks |
-| Native production activation | [CP-INTRACOM-NATIVE-01A.1](CP-INTRACOM-NATIVE-01A.1.md); production deployment workflow 48091228640 and signed acceptance workflow 48091229639 |
-| Durable receipt recovery | [CP-INTRACOM-NATIVE-01B](CP-INTRACOM-NATIVE-01B.md); R1–R10 closed, production migration and signed receipt lookup verified |
-| Current-main deployment | [workflow 48239145971](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48239145971); 8/8 jobs, hosted parity and browser acceptance passed |
+| Scope                                         | Evidence                                                                                                                                         |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| M1–M5 shared host, directory, feed and detail | [PR #1192](https://github.com/wass-psti/APSYNTRACRM/pull/1192); native browser acceptance marker in workflow 47995000382                         |
+| M6 lifecycle operations                       | [PR #1215](https://github.com/wass-psti/APSYNTRACRM/pull/1215); 11 lifecycle actions passed                                                      |
+| M7 Department Workspaces                      | [PR #1219](https://github.com/wass-psti/APSYNTRACRM/pull/1219); seven department projections and 43 disposable directory identities              |
+| M8 Daily Toolbox and Management Reports       | [PR #1220](https://github.com/wass-psti/APSYNTRACRM/pull/1220); live count/filter/report acceptance                                              |
+| M9 persistence and synchronization            | [PR #1225](https://github.com/wass-psti/APSYNTRACRM/pull/1225); two-session read/reload parity                                                   |
+| M10 concurrency and recovery                  | [PR #1225](https://github.com/wass-psti/APSYNTRACRM/pull/1225); idempotency, stale-write and concurrent-session acceptance                       |
+| M11 responsive acceptance                     | [workflow 48008290886](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48008290886); four viewports, six surfaces, two themes              |
+| M12 release certification                     | [PR #1227](https://github.com/wass-psti/APSYNTRACRM/pull/1227); candidate, post-merge and mainline release checks                                |
+| Native production activation                  | [CP-INTRACOM-NATIVE-01A.1](CP-INTRACOM-NATIVE-01A.1.md); production deployment workflow 48091228640 and signed acceptance workflow 48091229639   |
+| Durable receipt recovery                      | [CP-INTRACOM-NATIVE-01B](CP-INTRACOM-NATIVE-01B.md); R1–R10 closed, production migration and signed receipt lookup verified                      |
+| Current-main deployment                       | [workflow 48239145971](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48239145971); 8/8 jobs, hosted parity and browser acceptance passed |
 
 ## 8. Scope boundaries and deferred capabilities
 
@@ -156,3 +156,5 @@ Company Announcements and guided onboarding are not M9/M10 deliverables in the a
 ## 10. Engineering constraints
 
 This workstream adds no gradient descent, backpropagation, training, retraining, fine-tuning, iterative model-parameter updates or model-training dependencies. The existing inference-only architecture is unchanged.
+
+[executed on device: Mac (7dc33a38-eaac-402f-bd53-f57d7f7dc385)]
