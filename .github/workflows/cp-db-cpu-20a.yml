@@ -1,0 +1,67 @@
+name: CP-DB-CPU-20A - Read-path fan-out acceptance
+on:
+  pull_request:
+    paths:
+      - "frontend/profile-avatar-client.js"
+      - "frontend/tests/profile-avatar-client.test.mjs"
+      - "frontend/tests/cp-db-cpu-20a-migration.test.mjs"
+      - "frontend/app.js"
+      - "index.html"
+      - "supabase/migrations/20261209034747_cp_db_cpu_20a_workspace_context_single_resolution.sql"
+      - "supabase/migration-source-manifest.json"
+      - "sql/tests/cp-db-cpu-20a-disposable-setup.sql"
+      - "sql/tests/cp-db-cpu-20a-read-path-acceptance.sql"
+      - ".github/workflows/cp-db-cpu-20a.yml"
+  push:
+    branches: [main]
+    paths:
+      - "frontend/profile-avatar-client.js"
+      - "frontend/tests/profile-avatar-client.test.mjs"
+      - "frontend/tests/cp-db-cpu-20a-migration.test.mjs"
+      - "frontend/app.js"
+      - "index.html"
+      - "supabase/migrations/20261209034747_cp_db_cpu_20a_workspace_context_single_resolution.sql"
+      - "supabase/migration-source-manifest.json"
+      - "sql/tests/cp-db-cpu-20a-disposable-setup.sql"
+      - "sql/tests/cp-db-cpu-20a-read-path-acceptance.sql"
+      - ".github/workflows/cp-db-cpu-20a.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  read-path-acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify migration source manifest
+        run: node scripts/verify-migration-source-manifest.mjs
+      - name: Run focused frontend regressions
+        run: node --test frontend/tests/profile-avatar-client.test.mjs frontend/tests/cp-db-cpu-20a-migration.test.mjs
+      - name: Run PostgreSQL 17 workspace-context acceptance
+        env:
+          PGPASSWORD: disposable_only
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+          PGDATABASE: postgres
+        run: |
+          psql -v ON_ERROR_STOP=1 -f sql/tests/cp-db-cpu-20a-disposable-setup.sql
+          psql -v ON_ERROR_STOP=1 -f sql/tests/cp-db-cpu-20a-read-path-acceptance.sql
