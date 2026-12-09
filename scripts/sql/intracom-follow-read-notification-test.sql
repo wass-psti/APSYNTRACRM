@@ -1,6 +1,7 @@
 \set ON_ERROR_STOP on
 \ir ../../supabase/migration-candidates/intracom-follow-read-notification.sql
 
+-- Historical activity is backfilled as processed; no old notifications are replayed.
 do $$
 declare
   w uuid := '00000000-0000-4000-8000-000000000001';
@@ -47,8 +48,8 @@ declare
   result jsonb;
   detail jsonb;
   list_item jsonb;
-  before_events bigint;
-  after_events bigint;
+  before_events integer;
+  after_events integer;
 begin
   select id,version into t,v from intracom.thread where workspace_id=w and title='Signed sales fixture'
     order by created_at desc limit 1;
@@ -56,7 +57,7 @@ begin
   assert (detail->'personalState'->>'isFollowing')::boolean=false;
   assert (detail->'personalState'->>'isUnread')::boolean=false;
   assert (detail->'personalState'->>'unreadCount')::integer=0;
-  select count(*) into before_events from intracom.thread_event where workspace_id=w and thread_id=t;
+  before_events := jsonb_array_length(detail->'events');
 
   result := public.intracom_submit_v1(w,k,t,v,'follow','{}'::jsonb);
   assert result->>'contract'='intracom-command-v1';
@@ -92,7 +93,8 @@ begin
   exception when sqlstate 'PT409' then null;
   end;
 
-  select count(*) into after_events from intracom.thread_event where workspace_id=w and thread_id=t;
+  detail := public.intracom_detail_v1(w,t);
+  after_events := jsonb_array_length(detail->'events');
   assert after_events=before_events;
 
   perform set_config('request.jwt.claim.sub',sales::text,false);
@@ -116,20 +118,48 @@ begin
   detail := public.intracom_detail_v1(w,t);
   assert (detail->'personalState'->>'isUnread')::boolean=false;
   assert (detail->'personalState'->>'unreadCount')::integer=0;
+  after_events := jsonb_array_length(detail->'events');
+  assert after_events=before_events+1;
+  perform set_config('fixture.personal_thread',t::text,false);
+  perform set_config('fixture.personal_version',(v+1)::text,false);
+end $$;
+
+reset role;
+
+-- The event trigger produces one pending outbox row atomically with the new event.
+do $$
+declare
+  w uuid := '00000000-0000-4000-8000-000000000001';
+  t uuid := current_setting('fixture.personal_thread')::uuid;
+  event_count bigint;
+  outbox_count bigint;
+  pending_count bigint;
+begin
   select count(*) into event_count from intracom.thread_event where workspace_id=w and thread_id=t;
   select count(*) into outbox_count from intracom.notification_outbox where workspace_id=w and thread_id=t;
   select count(*) into pending_count from intracom.notification_outbox
     where workspace_id=w and thread_id=t and processed_at is null;
   assert outbox_count=event_count;
   assert pending_count=1;
+end $$;
 
-  perform set_config('request.jwt.claim.sub',sales::text,false);
-  perform set_config('request.jwt.claim.session_id','00000000-0000-4000-8000-000000000301',false);
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000011',false);
+select set_config('request.jwt.claim.session_id','00000000-0000-4000-8000-000000000301',false);
+
+do $$
+declare
+  w uuid := '00000000-0000-4000-8000-000000000001';
+  t uuid := current_setting('fixture.personal_thread')::uuid;
+  v bigint := current_setting('fixture.personal_version')::bigint;
+  result jsonb;
+  detail jsonb;
+begin
   detail := public.intracom_detail_v1(w,t);
   assert (detail->'personalState'->>'isUnread')::boolean=true;
-  assert (detail->'personalState'->>'unreadCount')::integer=v;
-  result := public.intracom_submit_v1(w,gen_random_uuid(),t,v+1,'mark-read','{}'::jsonb);
-  assert (result->>'version')::bigint=v+1;
+  assert (detail->'personalState'->>'unreadCount')::integer=(v-1)::integer;
+  result := public.intracom_submit_v1(w,gen_random_uuid(),t,v,'mark-read','{}'::jsonb);
+  assert (result->>'version')::bigint=v;
   detail := public.intracom_detail_v1(w,t);
   assert (detail->'personalState'->>'isUnread')::boolean=false;
 end $$;
