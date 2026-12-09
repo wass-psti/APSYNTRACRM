@@ -236,6 +236,47 @@ try{
  await configPage.close();
  console.log("PROJECT_LEADS_BOQ_COMMERCIAL_SIGNED_BROWSER_PASS");
 
+ // B4: signed preview/import and clone against the disposable target.
+ const beforeBulk=await rpc(admin,"project_leads_boq_v1",{p_workspace_id:workspace,p_lead_id:emptyId});
+ const bulkVersion=beforeBulk.data.version;
+ const bulkCount=beforeBulk.data.lineCount;
+ const paste={p_text:"Item\tQty\tUnit\nBulk panel\t2\tboq-fixture",p_mapping:{description:0,quantity:1,unit:2},p_has_header:true};
+ const bulkPreview=(a)=>rpc(a,"project_leads_boq_import_preview_v1",{p_workspace_id:workspace,p_lead_id:emptyId,...paste});
+ const bulkWrite=(a,v,op,fields)=>rpc(a,"project_leads_write_boq_bulk_v1",{p_workspace_id:workspace,p_lead_id:emptyId,p_expected_version:v,p_operation:op,...fields});
+ assert.equal((await bulkPreview(engineer)).status,403);assert.equal((await bulkPreview(viewer)).status,403);
+ assert.equal((await bulkPreview(sales)).data.count,1);
+ assert.equal((await bulkWrite(viewer,bulkVersion,"import",paste)).status,403);
+ assert.equal((await bulkWrite(engineer,bulkVersion,"clone",{p_source_lead_id:leadId,p_include_prices:true})).status,403);
+ const bulkPage=await browser.newPage({viewport:{width:390,height:844}});bulkPage.on("pageerror",e=>errors.push(e.message));
+ await bulkPage.goto(url);await bulkPage.waitForFunction(()=>window.plBoqFixtureReady===true);await bulkPage.evaluate(a=>window.plBoqFixture.open(a),admin);
+ await bulkPage.getByRole("button",{name:"BOQ empty",exact:true}).click();
+ const bd=bulkPage.getByRole("dialog");await bd.getByRole("button",{name:"BOQ",exact:true}).click();
+ const bw=bd.getByRole("region",{name:"BOQ workspace"});
+ await bw.getByRole("button",{name:"Import BOQ",exact:true}).click();
+ const imp=bw.getByRole("region",{name:"BOQ import"});
+ await imp.getByLabel("Spreadsheet cells",{exact:true}).fill(paste.p_text);
+ await imp.getByLabel("Map Description",{exact:true}).selectOption("0");
+ await imp.getByLabel("Map Quantity",{exact:true}).selectOption("1");
+ await imp.getByLabel("Map Unit",{exact:true}).selectOption("2");
+ await imp.getByRole("button",{name:"Preview import",exact:true}).click();
+ await imp.getByText("1 validated rows",{exact:true}).waitFor();
+ for(const width of [390,768,1440]){await bulkPage.setViewportSize({width,height:844});assert.equal(await bd.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true,"Import overflow "+width);}
+ await imp.getByRole("button",{name:"Import 1 BOQ lines",exact:true}).click();
+ await bw.getByText("Bulk panel",{exact:true}).waitFor();
+ assert.equal((await bulkWrite(admin,bulkVersion,"import",paste)).status,409);
+ await bw.getByRole("button",{name:"Clone BOQ",exact:true}).click();
+ const clone=bw.getByRole("region",{name:"BOQ clone"});
+ await clone.getByLabel("Source lead",{exact:true}).selectOption(leadId);
+ await clone.getByRole("button",{name:"Clone BOQ lines",exact:true}).click();
+ await bw.getByText("BOQ lines · "+(bulkCount+6),{exact:true}).waitFor();
+ const withPrices=await bulkWrite(sales,bulkVersion+2,"clone",{p_source_lead_id:leadId,p_include_prices:true});
+ assert.equal(withPrices.status,200,JSON.stringify(withPrices.data));assert.equal(withPrices.data.lineCount,bulkCount+11);
+ assert.equal(withPrices.data.bulkMutation.added,5);
+ const last=await rpc(admin,"project_leads_boq_history_v1",{p_workspace_id:workspace,p_lead_id:emptyId,p_revision_id:withPrices.data.bulkMutation.revisionId});
+ assert.equal(last.status,200);assert.equal(last.data.selected.snapshot.lineCount,bulkCount+11);
+ await bulkPage.close();
+ console.log("PROJECT_LEADS_BOQ_BULK_SIGNED_BROWSER_PASS");
+
  const account=accounts[0];
  psql("DELETE FROM auth.sessions WHERE user_id='"+account.userId+"';");
  const revoked=await rpc(account,"project_leads_boq_v1",params);
