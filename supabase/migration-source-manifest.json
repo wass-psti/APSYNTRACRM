@@ -3064,8 +3064,8 @@
       "version": "20261209040000",
       "name": "cp_db_cpu_19a_attendance_revision_conflict_prelock",
       "file": "20261209040000_cp_db_cpu_19a_attendance_revision_conflict_prelock.sql",
-      "bytes": 5388,
-      "sha256": "74c3f7779edee0d726c236c6328d0f4b19d626b33ab5bbc8ac9e5e5c88d64624"
+      "bytes": 5208,
+      "sha256": "3748fee815c382163821926cfe601e559773cbea0133b2fbe8a4fa79303729ca"
     }
   ],
   "applied_only": [
