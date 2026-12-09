@@ -3066,6 +3066,13 @@
       "file": "20261209021002_cp_pl_pde_01h_uat_2c3_client_detail_projection.sql",
       "bytes": 8380,
       "sha256": "83e304d5b2852eb11f80059c180499c45c5349dcc9ec681eea2d5392d2dd354e"
+    },
+    {
+      "version": "20261209034747",
+      "name": "cp_db_cpu_20a_workspace_context_single_resolution",
+      "file": "20261209034747_cp_db_cpu_20a_workspace_context_single_resolution.sql",
+      "bytes": 6003,
+      "sha256": "929bbb78be329858664621455bb620b7b8947219e7d68c86eebf39523fa14b74"
     }
   ],
   "applied_only": [
