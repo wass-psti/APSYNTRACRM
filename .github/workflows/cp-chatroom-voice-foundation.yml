@@ -8,6 +8,7 @@ on:
       - 'frontend/tests/chatroom-call*.test.mjs'
       - 'supabase/migration-candidates/cp-chatroom-01g-voice-calls.sql'
       - 'sql/tests/cp-chatroom-01g-*.sql'
+      - 'scripts/cp-chatroom-01g-call-state-concurrency.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -63,3 +64,5 @@ jobs:
             -f sql/tests/cp-chatroom-01c-acceptance.sql \
             -f supabase/migration-candidates/cp-chatroom-01g-voice-calls.sql \
             -f sql/tests/cp-chatroom-01g-call-state-acceptance.sql
+      - name: Verify concurrent starts in independent PostgreSQL sessions
+        run: python3 scripts/cp-chatroom-01g-call-state-concurrency.py
