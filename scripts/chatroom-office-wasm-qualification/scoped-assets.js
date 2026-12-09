@@ -27,7 +27,7 @@ async function serve(name) {
     throw new Error('Decoded asset integrity failure');
   return new Response(decoded, { headers: { 'Content-Type': entry.mime, 'Cache-Control': 'no-store' } });
 }
-const names = new Set(['soffice.js', 'soffice.wasm', 'soffice.data', 'soffice.data.js.metadata', 'soffice.lazy']);
+const names = new Set(['soffice.wasm', 'soffice.data', 'soffice.lazy']);
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) return;

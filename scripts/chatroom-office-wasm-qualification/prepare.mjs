@@ -55,6 +55,16 @@ for (const [name, size, expected] of pin.assets) {
   console.log('PINNED', name, size, 'decoded', original.length, 'parts', parts.length);
 }
 await writeFile(join(site, 'bin', 'manifest.json'), JSON.stringify(entries, null, 2));
+// Small glue and metadata may be shipped directly. Cooperative about:blank
+// iframe realms can issue synchronous XHR outside the service worker's control.
+// Serve the verified glue as an ordinary static file, never as a virtual path.
+for (const name of ['soffice.js', 'soffice.data.js.metadata']) {
+  const entry = entries[name];
+  const parts = await Promise.all(entry.parts.map((part) => readFile(join(site, 'bin', part.name))));
+  const bytes = gunzipSync(Buffer.concat(parts));
+  assert.equal(hash(bytes), entry.sha256);
+  await writeFile(join(site, 'bin', name), bytes);
+}
 await copyFile(join(here, 'scoped-assets.js'), join(site, 'scoped-assets.js'));
 await writeFile(join(site, 'index.html'), '<!doctype html><meta charset="utf-8"><title>Disposable WASM qualification</title>');
 let count = 0, largest = 0, total = 0;

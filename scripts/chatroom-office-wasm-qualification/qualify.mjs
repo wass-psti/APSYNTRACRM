@@ -43,6 +43,9 @@ try {
     if (!request.url().startsWith(origin + '/')) outside.push(request.url().split(':')[0]);
   });
   page.on('pageerror', (error) => console.log('PAGE ERROR', error.message));
+  context.on('response', (response) => {
+    if (response.status() >= 400) console.log('HTTP ERROR', response.status(), new URL(response.url()).pathname);
+  });
   await page.goto(origin + prefix + 'index.html');
   const capabilities = await page.evaluate(() => ({
     jspi: typeof WebAssembly.Suspending === 'function',
