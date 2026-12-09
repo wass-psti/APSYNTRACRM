@@ -162,7 +162,7 @@ begin
     'revision', coalesce(v_revision, now())
   );
 end;
-$function$
+$function$;
 
 
 DO $reference$
