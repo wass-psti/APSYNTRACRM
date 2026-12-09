@@ -84,3 +84,11 @@ test("private listener handles only exact POST route with original bearer and bo
  assert.equal(reply.status,200);assert.equal(reply.headers.get("cache-control"),"no-store");
  assert.equal(received.length,1);assert.equal(received[0].authorization,"Bearer disposable");assert.deepEqual(received[0].body,bytes);
 });
+
+test("timed-out PUT remains reviewable even when the immediate cleanup succeeds",async t=>{
+ const f=await fixture(t,{storage:{put:async()=>{throw Error("PUT outcome unknown");}}});
+ await assert.rejects(f.gateway.upload(owner,"OTHER",0,file),/PUT outcome unknown/);
+ assert.deepEqual(f.calls,["remove"]);
+ const records=await (await createDocumentJournal(f.path)).pending();
+ assert.equal(records.length,1);assert.equal(records[0].reason,"put-outcome-unknown");
+});
