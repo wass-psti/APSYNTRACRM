@@ -1,0 +1,320 @@
+.ic-react-root .ic-hub-page {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 1rem;
+}
+
+.ic-react-root .ic-hub-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.ic-react-root .ic-hub-stat {
+  display: grid;
+  min-width: 0;
+  gap: 0.3rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--ic-border);
+  border-radius: 0.8rem;
+  background: var(--ic-surface);
+}
+
+.ic-react-root .ic-hub-stat span,
+.ic-react-root .ic-hub-muted {
+  color: var(--ic-muted);
+  font-size: 0.76rem;
+}
+
+.ic-react-root .ic-hub-stat strong {
+  color: var(--ic-text);
+  font-size: 1.45rem;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.ic-react-root .ic-hub-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.ic-react-root .ic-hub-form {
+  display: grid;
+  min-width: 0;
+  gap: 0.9rem;
+}
+
+.ic-react-root .ic-hub-form--nested {
+  margin-top: 0.85rem;
+  padding: 0.9rem;
+  border: 1px solid var(--ic-border);
+  border-radius: 0.75rem;
+  background: var(--ic-surface-soft);
+}
+
+.ic-react-root .ic-hub-form--nested h4 {
+  margin: 0;
+  color: var(--ic-text);
+  font-size: 0.86rem;
+}
+
+.ic-react-root .ic-hub-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+
+.ic-react-root .ic-hub-form input,
+.ic-react-root .ic-hub-form select,
+.ic-react-root .ic-hub-form textarea,
+.ic-react-root .ic-hub-page select,
+.ic-react-root .ic-hub-page input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--ic-border-strong);
+  border-radius: 0.6rem;
+  background: var(--ic-input);
+  color: var(--ic-text);
+  font: inherit;
+  font-size: 0.84rem;
+}
+
+.ic-react-root .ic-hub-form textarea {
+  min-height: 6rem;
+  resize: vertical;
+}
+
+.ic-react-root .ic-hub-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  color: var(--ic-text-secondary);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.ic-react-root .ic-hub-checkbox input,
+.ic-react-root .ic-hub-checklist input {
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 auto;
+  margin-top: 0.1rem;
+  accent-color: var(--ic-accent);
+}
+
+.ic-react-root .ic-hub-list {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.ic-react-root .ic-hub-item {
+  display: grid;
+  min-width: 0;
+  gap: 0.7rem;
+  padding: 1rem;
+  border: 1px solid var(--ic-border);
+  border-radius: 0.8rem;
+  background: var(--ic-surface);
+}
+
+.ic-react-root .ic-hub-item__top,
+.ic-react-root .ic-hub-item__labels,
+.ic-react-root .ic-hub-item__meta {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.65rem;
+}
+
+.ic-react-root .ic-hub-item__top {
+  justify-content: space-between;
+}
+
+.ic-react-root .ic-hub-item__top time,
+.ic-react-root .ic-hub-item__top > span {
+  color: var(--ic-muted);
+  font-size: 0.72rem;
+}
+
+.ic-react-root .ic-hub-item__title {
+  margin: 0;
+  color: var(--ic-text);
+  font-size: 1rem;
+  font-weight: 720;
+  line-height: 1.35;
+}
+
+.ic-react-root .ic-hub-item__body {
+  margin: 0;
+  color: var(--ic-text-secondary);
+  font-size: 0.84rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ic-react-root .ic-hub-item__meta {
+  padding-top: 0.2rem;
+  color: var(--ic-muted);
+  font-size: 0.72rem;
+}
+
+.ic-react-root .ic-hub-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.ic-react-root .ic-hub-actions--wrap {
+  padding-top: 0.2rem;
+  border-top: 1px solid var(--ic-border);
+}
+
+.ic-react-root .ic-hub-error {
+  margin: 0;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid color-mix(in srgb, var(--ic-danger) 32%, var(--ic-border));
+  border-radius: 0.65rem;
+  background: var(--ic-surface);
+  color: var(--ic-danger);
+  font-size: 0.8rem;
+}
+
+.ic-react-root .ic-hub-step-list,
+.ic-react-root .ic-hub-checklist {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ic-react-root .ic-hub-step {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0;
+  border-top: 1px solid var(--ic-border);
+}
+
+.ic-react-root .ic-hub-step__copy {
+  display: grid;
+  min-width: 0;
+  gap: 0.18rem;
+}
+
+.ic-react-root .ic-hub-step__copy strong {
+  color: var(--ic-text);
+  font-size: 0.82rem;
+}
+
+.ic-react-root .ic-hub-step__copy span,
+.ic-react-root .ic-hub-step__copy p,
+.ic-react-root .ic-hub-step__copy a {
+  margin: 0;
+  color: var(--ic-muted);
+  font-size: 0.74rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.ic-react-root .ic-hub-step__copy a {
+  color: var(--ic-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ic-react-root .ic-hub-assign {
+  display: grid;
+  gap: 0.7rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--ic-border);
+}
+
+.ic-react-root .ic-hub-assign > strong {
+  color: var(--ic-text);
+  font-size: 0.82rem;
+}
+
+.ic-react-root .ic-hub-progress {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.ic-react-root .ic-hub-progress__label {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  color: var(--ic-muted);
+  font-size: 0.72rem;
+}
+
+.ic-react-root .ic-hub-progress__label strong {
+  color: var(--ic-text);
+}
+
+.ic-react-root .ic-hub-progress__track {
+  height: 0.42rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ic-border);
+}
+
+.ic-react-root .ic-hub-progress__track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ic-accent);
+  transition: width 160ms ease;
+}
+
+.ic-react-root .ic-hub-checklist {
+  padding-top: 0.3rem;
+  border-top: 1px solid var(--ic-border);
+}
+
+.ic-react-root .ic-hub-checklist__item {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--ic-text-secondary);
+  font-size: 0.8rem;
+}
+
+.ic-react-root .ic-hub-checklist__item span {
+  flex: 1 1 auto;
+}
+
+@media (max-width: 900px) {
+  .ic-react-root .ic-hub-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .ic-react-root .ic-hub-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ic-react-root .ic-hub-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ic-react-root .ic-hub-step {
+    flex-direction: column;
+  }
+
+  .ic-react-root .ic-hub-item__top {
+    align-items: flex-start;
+  }
+}
