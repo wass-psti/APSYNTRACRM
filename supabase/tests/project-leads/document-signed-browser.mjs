@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import {randomBytes,createHash} from "node:crypto";
+import {randomBytes,randomUUID,createHash} from "node:crypto";
+import {spawnSync} from "node:child_process";
+import {reviewDocumentRecovery} from "../../../services/project-leads-documents/recovery-review.mjs";
 import {readFile,mkdtemp,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
@@ -231,6 +233,30 @@ try{
  const [counts]=await sql`SELECT (SELECT count(*) FROM project_leads.stored_files)::int files,(SELECT count(*) FROM project_leads.attachments)::int attachments,(SELECT count(*) FROM project_leads.audit_logs)::int audit`;
  assert.deepEqual({...counts},{files:6,attachments:6,audit:6});assert.deepEqual(reconciliation,[]);assert.deepEqual(await journal.pending(),[]);
  console.log("DOCUMENT_BROWSER_PROCESSING_FAILURE_PASS");
+
+ // Recreate the post-PUT / uncertain-commit journal state in an isolated child
+ // and terminate that process abruptly. Review actual database references,
+ // including the previous committed version, without deleting any object.
+ const [stored]=await sql`SELECT "storageKey" FROM project_leads.stored_files WHERE id=${initial.items.find(row=>row.filename==="browser.pdf").fileId}::uuid`;
+ assert.ok(stored?.storageKey);
+ const missingKey="library_client/"+clientA+"/"+randomUUID();
+ const journalModule=new URL("../../../services/project-leads-documents/journal.mjs",import.meta.url).href;
+ const child=spawnSync(process.execPath,["--input-type=module","-e",
+  "const {createDocumentJournal}=await import(process.argv[1]);const j=await createDocumentJournal(process.argv[2]);await j.begin(process.argv[3]);await j.report({key:process.argv[3],reason:'commit-outcome-unknown'});await j.begin(process.argv[4]);process.kill(process.pid,'SIGKILL');",
+  journalModule,journalPath,stored.storageKey,missingKey],{encoding:"utf8",timeout:10000});
+ assert.equal(child.signal,"SIGKILL");
+ const reopened=await createDocumentJournal(journalPath);
+ const reviewed=await reviewDocumentRecovery(reopened,sql);
+ assert.equal(reviewed.length,2);
+ assert.equal(reviewed.find(row=>row.key===stored.storageKey).disposition,"referenced-retain");
+ assert.equal(reviewed.find(row=>row.key===missingKey).disposition,"unreferenced-review-required");
+ assert.equal((await reopened.pending()).length,2);
+ await page.getByRole("button",{name:"Download browser.pdf version 1",exact:true}).click();
+ const retained=await fetch(await page.getByRole("link",{name:"Download file: browser.pdf",exact:true}).getAttribute("href"));
+ assert.deepEqual(Buffer.from(await retained.arrayBuffer()),original);
+ const [afterReview]=await sql`SELECT (SELECT count(*) FROM project_leads.stored_files)::int files,(SELECT count(*) FROM project_leads.attachments)::int attachments,(SELECT count(*) FROM project_leads.audit_logs)::int audit`;
+ assert.deepEqual({...afterReview},{files:6,attachments:6,audit:6});
+ console.log("DOCUMENT_RECOVERY_PROCESS_INTERRUPTION_DATABASE_REFERENCE_PASS");
 
  const viewerContext=await browser.newContext();
  const viewerPage=await open(viewerContext,viewer,origin);
