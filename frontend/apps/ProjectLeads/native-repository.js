@@ -212,6 +212,30 @@ export function createProjectLeadsRepository({auth,api,workspaceId,isCurrent=()=
    if(!Array.isArray(result.units)||!Array.isArray(result.currencies)||!Array.isArray(result.suggestedSections)||typeof result.locked!=="boolean")throw Error("Invalid BOQ workspace. Refresh before retrying.");
    return result;
   },
+  async previewBoqImport(id,{text,mapping,hasHeader}){
+   boqPage(id,25,0);fieldsObject(mapping);
+   if(typeof text!=="string"||text.length>500000||typeof hasHeader!=="boolean")throw Error("Invalid clipboard input.");
+   const result=await request("project_leads_boq_import_preview_v1",{p_lead_id:id,p_text:text,p_mapping:mapping,p_has_header:hasHeader},"project-leads-boq-import-preview-v1");
+   if(!result.actor.commercial||result.leadId!==id||!Number.isSafeInteger(result.version)||result.version<1||!Number.isInteger(result.count)||result.count<1||result.count>200||!Array.isArray(result.rows)||result.rows.length!==result.count||result.rows.some(row=>typeof row.description!=="string"||!decimal(row.quantity)||typeof row.unit!=="string"||!optionalDecimal(row.buyingPrice)))throw Error("Invalid BOQ import preview.");
+   return result;
+  },
+  async writeBoqBulk(id,version,operation,fields){
+   const args=leadArgs(id,version);fieldsObject(fields);
+   let payload;
+   if(operation==="import"){
+    fieldsObject(fields.mapping);
+    if(typeof fields.text!=="string"||fields.text.length>500000||typeof fields.hasHeader!=="boolean")throw Error("Invalid clipboard input.");
+    payload={p_text:fields.text,p_mapping:fields.mapping,p_has_header:fields.hasHeader};
+   }else if(operation==="clone"){
+    if(!isWorkspaceId(fields.sourceLeadId)||fields.sourceLeadId===id||typeof fields.includePrices!=="boolean")throw Error("Choose a different source lead.");
+    payload={p_source_lead_id:fields.sourceLeadId,p_include_prices:fields.includePrices};
+   }else throw Error("Invalid bulk operation.");
+   const result=await request("project_leads_write_boq_bulk_v1",{...args,p_operation:operation,...payload},"project-leads-boq-v1");
+   validateBoqSnapshot(result,result.actor.commercial,25,0);
+   const m=result.bulkMutation;
+   if(!result.actor.commercial||result.leadId!==id||result.version!==version+1||result.overview?.id!==id||result.overview.version!==result.version||!Array.isArray(result.overview.assignees)||m?.leadId!==id||m.version!==result.version||m.operation!==operation||!isWorkspaceId(m.revisionId)||!Number.isSafeInteger(m.added)||m.added<1||(operation==="import"&&m.added>200)||!Array.isArray(result.cloneSources)||!Array.isArray(result.units)||!Array.isArray(result.currencies)||!Array.isArray(result.suggestedSections)||typeof result.locked!=="boolean")throw Error("Invalid BOQ bulk receipt. Refresh before retrying.");
+   return result;
+  },
   async boqHistory(id,{limit=25,offset=0,revisionId=null}={}){
    boqPage(id,limit,offset);
    if(revisionId!==null&&!isWorkspaceId(revisionId))throw Error("Invalid BOQ revision identity.");
