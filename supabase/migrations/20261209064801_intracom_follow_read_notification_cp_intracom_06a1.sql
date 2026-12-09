@@ -188,11 +188,15 @@ begin
   end if;
   result := intracom.list_threads(w,u,allowed,f,n,c);
   select coalesce(
-    jsonb_agg(entry.item || intracom.thread_personal_state(w,u,(entry.item->>'id')::uuid)),
+    jsonb_agg(
+      entry.item || intracom.thread_personal_state(w,u,(entry.item->>'id')::uuid)
+      order by entry.ordinality
+    ),
     '[]'::jsonb
   )
   into items
-  from jsonb_array_elements(coalesce(result->'items','[]'::jsonb)) as entry(item);
+  from jsonb_array_elements(coalesce(result->'items','[]'::jsonb))
+    with ordinality as entry(item, ordinality);
   return result || jsonb_build_object('items',items);
 end $$;
 

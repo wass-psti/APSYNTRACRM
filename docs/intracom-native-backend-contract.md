@@ -6,8 +6,6 @@ The additive 06A.1 implementation adds per-user thread follows, per-user read wa
 
 A trigger writes one outbox row for each newly committed `thread_event` and advances the author’s read watermark in the same transaction. Existing events are backfilled as processed to avoid sending historical notifications. The outbox is the durable source for the next recipient-fan-out and inbox milestone. The implementation adds no public RPC, role, membership, grant, or direct table permission. The original seven signed RPC definitions and their authenticated grants remain unchanged.
 
-
-
 Status: **CP-INTRACOM-NATIVE-01B production activation and R9/R10 acceptance are complete.** The seventh signed wrapper, `intracom_receipt_v1`, is installed through production migration `20261209000000`; the six original signed wrappers remain unchanged. Production retains six private persistence tables, twelve internal read/lifecycle functions, two INTRACOM grant tables, seven signed public invoker RPC wrappers, and two TimeTracker-first directory projection views. The approved Work Management roster contains 35 ordinary posting grants (ENG 21, FIN 3, GA 1, IT 3, ML 5, SALES 2); all have `can_post=true` and `can_moderate=false`. The production `group_grant` table remains empty, HR grant rows remain zero, and OJT_PENDING/unassigned identities have no posting grants. The three IT memberships apply only to the IT department and do not provide HR read access. The six signed RPC contracts, existing CRM roles, and TimeTracker/DDA source rows are unchanged. No production discussion test records were created.
 
 ## Verified upstream contracts (2026-12-03 PHT)

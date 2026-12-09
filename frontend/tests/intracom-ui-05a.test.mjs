@@ -10,6 +10,9 @@ const nativeRepository = read("../apps/Intracom/native-repository.js");
 const personalStateMigration = read(
   "../../supabase/migration-candidates/intracom-follow-read-notification.sql",
 );
+const registeredPersonalStateMigration = read(
+  "../../supabase/migrations/20261209064801_intracom_follow_read_notification_cp_intracom_06a1.sql",
+);
 const nativeEntry = read("../apps/Intracom/native-portal.js");
 const contracts = read("../apps/Intracom/contracts.js");
 const app = read("../apps/Intracom/ui/IntracomApp.js");
@@ -105,6 +108,41 @@ test("06A.1 adds persistent follow/read state and an atomic notification outbox 
   assert.match(nativeRepository, /value\.personalState===undefined/);
   assert.match(nativePortal, /detail\.personalState\s*\?/);
   assert.match(host, /cp-intracom-06a1-20261209/);
+  assert.equal(
+    personalStateMigration,
+    registeredPersonalStateMigration,
+    "The disposable candidate and registered migration must remain byte-for-byte identical.",
+  );
+  const personalStateEntry = migrationManifest.forward_migrations.find(
+    (entry) => entry.version === "20261209064801",
+  );
+  assert.ok(personalStateEntry, "The 06A.1 migration must be registered in the source manifest.");
+  assert.equal(
+    personalStateEntry.bytes,
+    Buffer.byteLength(registeredPersonalStateMigration),
+  );
+  assert.equal(
+    personalStateEntry.sha256,
+    createHash("sha256").update(registeredPersonalStateMigration).digest("hex"),
+  );
+  assert.match(
+    personalStateMigration,
+    /with ordinality as entry\(item, ordinality\)/i,
+  );
+  assert.match(personalStateMigration, /order by entry\.ordinality/i);
+  assert.match(gotrue, /getByRole\('button',\{name:'Follow',exact:true\}\)/);
+  assert.match(
+    gotrue,
+    /getByRole\('button',\{name:'Mark unread',exact:true\}\)/,
+  );
+  assert.match(
+    gotrue,
+    /getByRole\('button',\{name:'Mark read',exact:true\}\)/,
+  );
+  assert.match(
+    gotrue,
+    /Opening unread discussion must acknowledge the displayed events/,
+  );
   assert.match(personalStateMigration, /create table intracom\.thread_follow/i);
   assert.match(
     personalStateMigration,

@@ -15,6 +15,12 @@ Deliver persistent per-user follows and read/unread state for native INTRACOM di
 - Backfilled existing events as processed to prevent historical notification bursts.
 - Added feed badges, follow/unfollow controls, explicit mark-read/unread controls and automatic read acknowledgement when opening an unread discussion.
 
+## Delivery boundary
+
+- 06A.1 persists per-user follow/read state and writes the transactional outbox; it does not yet fan out events to recipients or deliver notification inbox items.
+- No new INTRACOM Realtime channel or polling loop is introduced in this phase. Other signed sessions observe persisted state on their next signed refresh/read. Recipient resolution and live inbox delivery belong to 06A.2, where existing department and HR visibility rules can be reused without duplicating audience logic.
+- This keeps the 06A.1 database work bounded and avoids adding polling load to the shared Supabase project.
+
 ## Preserved invariants
 
 - Repository remains public.
@@ -42,4 +48,8 @@ Deliver persistent per-user follows and read/unread state for native INTRACOM di
 
 ## Deployment
 
-The repository migration is additive and ordered after the existing production ledger head `20261209060152`. The React host remains compatible with the current production RPC payload until migration `20261209064801` is explicitly activated: personal-state controls are hidden when the backend does not yet return the new fields. The production ledger was read-only verified at 438 migrations, latest `20261209060152`, with `20261209064801` absent. Production activation is a separate approval gate; the migration is not replayed if its version is already registered.
+The React host remains compatible with the current production RPC payload until migration `20261209064801` is explicitly activated: personal-state controls are hidden when the backend does not yet return the new fields.
+
+Read-only production verification on 2026-12-09 found 446 registered migrations, latest `20261209094615`; `20261209064801` remains absent. The 35 ordinary department grants remain unchanged (35 `can_post`, 0 `can_moderate`), and the group-grant table remains empty. No production schema change was made.
+
+The registered candidate is 12,772 bytes with SHA-256 `d19b5ead58bf60a90f389095f2d4b62b9fe198cc5b3eb3af787d60d8d23cc057`. Its version predates the current latest production migration. Any future activation must reconcile the exact remote version set and verify dependency/order compatibility; do not rely on the earlier 438-migration/`20261209060152` snapshot. Production activation remains a separate explicit approval gate; the migration is not replayed if its version is already registered.

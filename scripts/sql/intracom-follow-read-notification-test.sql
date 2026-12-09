@@ -1,5 +1,42 @@
 \set ON_ERROR_STOP on
+
+create temporary table intracom_06a1_public_rpc_before as
+select p.proname, pg_get_function_identity_arguments(p.oid) as identity_arguments,
+       pg_get_functiondef(p.oid) as definition,
+       coalesce(p.proacl::text, '<default>') as acl,
+       p.proowner::regrole::text as owner
+from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+where n.nspname='public' and left(p.proname,9)='intracom_';
+
 \ir ../../supabase/migration-candidates/intracom-follow-read-notification.sql
+
+do $
+declare before_count integer; after_count integer;
+begin
+  select count(*) into before_count from intracom_06a1_public_rpc_before;
+  select count(*) into after_count from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public' and left(p.proname,9)='intracom_';
+  if before_count<>7 or after_count<>before_count then
+    raise exception '06A.1 changed the seven existing public INTRACOM RPC count';
+  end if;
+  if exists (
+    select 1 from intracom_06a1_public_rpc_before b
+    full join (
+      select p.proname, pg_get_function_identity_arguments(p.oid) as identity_arguments,
+             pg_get_functiondef(p.oid) as definition,
+             coalesce(p.proacl::text,'<default>') as acl,
+             p.proowner::regrole::text as owner
+      from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+      where n.nspname='public' and left(p.proname,9)='intracom_'
+    ) a using (proname,identity_arguments)
+    where b.proname is null or a.proname is null
+       or b.definition is distinct from a.definition
+       or b.acl is distinct from a.acl
+       or b.owner is distinct from a.owner
+  ) then
+    raise exception '06A.1 changed an existing public INTRACOM RPC definition, owner or grant';
+  end if;
+end $;
 
 -- Historical activity is backfilled as processed; no old notifications are replayed.
 do $$
@@ -161,6 +198,14 @@ begin
   detail := public.intracom_detail_v1(w,t);
   assert (detail->'personalState'->>'isUnread')::boolean=true;
   assert (detail->'personalState'->>'unreadCount')::integer=(v-1)::integer;
+  begin
+    perform public.intracom_submit_v1(w,gen_random_uuid(),t,v-1,'mark-read','{}'::jsonb);
+    raise exception 'Stale mark-read command was accepted' using errcode='PZ001';
+  exception when sqlstate 'PT409' then null;
+  end;
+  detail := public.intracom_detail_v1(w,t);
+  assert (detail->'personalState'->>'isUnread')::boolean=true;
+  assert (detail->'personalState'->>'unreadCount')::integer=(v-1)::integer;
   result := public.intracom_submit_v1(w,gen_random_uuid(),t,v,'mark-read','{}'::jsonb);
   assert (result->>'version')::bigint=v;
   detail := public.intracom_detail_v1(w,t);
@@ -168,4 +213,69 @@ begin
 end $$;
 
 reset role;
+
+-- A newly created thread also creates one pending outbox event and marks its author read.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000011',false);
+select set_config('request.jwt.claim.session_id','00000000-0000-4000-8000-000000000301',false);
+
+do $
+declare
+  w uuid := '00000000-0000-4000-8000-000000000001';
+  result jsonb; t uuid; detail jsonb;
+begin
+  result := public.intracom_submit_v1(
+    w, gen_random_uuid(), null, null, 'create',
+    jsonb_build_object('departmentId','SALES','type','Topic',
+      'title','06A.1 new-thread outbox fixture','body','Disposable creation event')
+  );
+  t := (result->>'threadId')::uuid;
+  if t is null or (result->>'version')::bigint<>1 then
+    raise exception 'The new thread command did not create version one';
+  end if;
+  detail := public.intracom_detail_v1(w,t);
+  assert (detail->'personalState'->>'lastReadVersion')::bigint=1;
+  assert (detail->'personalState'->>'isUnread')::boolean=false;
+  perform set_config('fixture.created_thread',t::text,false);
+end $;
+
+-- A forced rollback after the RPC returns must roll back both event and outbox rows.
+do $
+declare
+  w uuid := '00000000-0000-4000-8000-000000000001';
+  t uuid := current_setting('fixture.created_thread')::uuid;
+  detail jsonb; version_before bigint;
+begin
+  detail := public.intracom_detail_v1(w,t);
+  version_before := (detail->'thread'->>'version')::bigint;
+  begin
+    perform public.intracom_submit_v1(
+      w, gen_random_uuid(), t, version_before, 'reply',
+      jsonb_build_object('body','This event must roll back with its outbox row')
+    );
+    raise exception 'Forced transaction rollback after outbox insert' using errcode='PZ001';
+  exception when sqlstate 'PZ001' then null;
+  end;
+  detail := public.intracom_detail_v1(w,t);
+  assert (detail->'thread'->>'version')::bigint=version_before;
+  assert jsonb_array_length(detail->'events')=1;
+end $;
+
+reset role;
+
+do $
+declare
+  w uuid := '00000000-0000-4000-8000-000000000001';
+  t uuid := current_setting('fixture.created_thread')::uuid;
+  event_count bigint; outbox_count bigint; pending_count bigint;
+begin
+  select count(*) into event_count from intracom.thread_event where workspace_id=w and thread_id=t;
+  select count(*) into outbox_count from intracom.notification_outbox where workspace_id=w and thread_id=t;
+  select count(*) into pending_count from intracom.notification_outbox
+    where workspace_id=w and thread_id=t and processed_at is null;
+  assert event_count=1;
+  assert outbox_count=event_count;
+  assert pending_count=1;
+end $;
+
 \echo INTRACOM_06A1_FOLLOW_READ_NOTIFICATION_OUTBOX_PASS
