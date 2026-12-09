@@ -37,7 +37,7 @@ function clientId(value) {
 // It is supplied only by a trusted server, never constructed from a request actor header.
 // There is deliberately no production listener or client-side commit endpoint in this candidate.
 export function createClientDocumentGateway({ database, scanner, storage, extractText, reconcile, journal = null }) {
-  if (typeof reconcile !== "function") throw new TypeError("A private reconciliation sink is required.");
+  if (!journal && typeof reconcile !== "function") throw new TypeError("A private reconciliation sink is required.");
   async function report(key, reason) {
     if (journal) await journal.report({ key, reason });
     else await reconcile({ key, reason });
