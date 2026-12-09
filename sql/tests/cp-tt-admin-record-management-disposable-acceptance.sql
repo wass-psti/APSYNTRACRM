@@ -102,12 +102,23 @@ BEGIN
     RAISE EXCEPTION 'FAIL: bulk edit did not reconcile linked attendance projections';
   END IF;
 
-  -- A stale editor cannot overwrite a newer revision.
-  BEGIN
-    PERFORM public.timetracker_attendance_admin_mutate(v_board,'delete',ARRAY[v_a],'{}'::jsonb,'',1);
-    RAISE EXCEPTION 'FAIL: stale attendance revision was accepted';
-  EXCEPTION WHEN serialization_failure THEN NULL;
-  END;
+  -- A stale editor receives a non-aborting 409 and leaves state/audit untouched.
+  v_receipt:=public.timetracker_attendance_admin_mutate(v_board,'delete',ARRAY[v_a],'{}'::jsonb,'',1);
+  IF v_receipt->>'mode'<>'CONFLICT'
+     OR v_receipt->>'code'<>'TT_ATTENDANCE_REVISION_CONFLICT'
+     OR v_receipt->>'expectedRevision'<>'1'
+     OR v_receipt->>'currentRevision'<>'3'
+     OR current_setting('response.status',true)<>'409' THEN
+    RAISE EXCEPTION 'FAIL: stale attendance revision did not return structured HTTP 409 metadata';
+  END IF;
+  SELECT revision INTO v_count FROM public.module_state_entries
+  WHERE workspace_id=v_workspace AND module_id='time-tracker'
+    AND state_key='timetracker.attendance.v1' AND scope='shared' AND owner_key='*';
+  IF v_count<>3 THEN RAISE EXCEPTION 'FAIL: stale attendance conflict changed the source revision'; END IF;
+  SELECT count(*) INTO v_count FROM private.tt_attendance_admin_audit
+  WHERE workspace_id=v_workspace AND board_id=v_board AND actor_id=v_admin;
+  IF v_count<>2 THEN RAISE EXCEPTION 'FAIL: stale attendance conflict created an audit row'; END IF;
+  PERFORM pg_catalog.set_config('response.status','',true);
 
   -- Existing signed System Admin gate remains the sole role check.
   PERFORM pg_catalog.set_config('app.tt_admin_test_role','Employee',true);
@@ -187,4 +198,4 @@ END;
 $accept$;
 
 ROLLBACK;
-\echo 'CP-TT-FM1-ARM-01 PASS: System Admin snapshot, individual/bulk edit, employee/time/GPS/status/duration corrections, CAS conflict, role denial, individual/bulk deletion, projections and immutable audit.'
+\echo 'CP-TT-FM1-ARM-01 PASS: System Admin snapshot, individual/bulk edit, employee/time/GPS/status/duration corrections, non-aborting 409 conflict, role denial, individual/bulk deletion, projections and immutable audit.'
