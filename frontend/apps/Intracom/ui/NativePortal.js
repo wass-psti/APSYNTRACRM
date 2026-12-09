@@ -294,7 +294,9 @@ function ThreadList({ items, people, departments, onOpen }) {
               thread.priority,
             ),
             thread.pinned ? h(Badge, { tone: "info" }, "Pinned") : null,
-            thread.isUnread ? h(Badge, { tone: "warning" }, "Unread · " + thread.unreadCount) : null,
+            thread.isUnread
+              ? h(Badge, { tone: "warning" }, "Unread · " + thread.unreadCount)
+              : null,
             thread.isFollowing ? h(Badge, { tone: "info" }, "Following") : null,
           ),
           h(
@@ -848,7 +850,8 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
   }
 
   async function mutate(action, record, threadOverride = null) {
-    const thread = action === "create" ? null : threadOverride || detail?.thread;
+    const thread =
+      action === "create" ? null : threadOverride || detail?.thread;
     if (action !== "create" && !thread) {
       throw new Error("Open a discussion before updating it.");
     }
@@ -1528,7 +1531,11 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
                   variant: "secondary",
                   onClick: () =>
                     perform(() =>
-                      mutate(personalState.isFollowing ? "unfollow" : "follow", {}, thread),
+                      mutate(
+                        personalState.isFollowing ? "unfollow" : "follow",
+                        {},
+                        thread,
+                      ),
                     ),
                   disabled: busy,
                 },
@@ -1543,11 +1550,18 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
                   variant: "secondary",
                   onClick: () =>
                     perform(() =>
-                      mutate(personalState.isUnread ? "mark-read" : "mark-unread", {}, thread),
+                      mutate(
+                        personalState.isUnread ? "mark-read" : "mark-unread",
+                        {},
+                        thread,
+                      ),
                     ),
                   disabled: busy,
                 },
-                h(Icon, { name: personalState.isUnread ? "mail-check" : "mail", size: 15 }),
+                h(Icon, {
+                  name: personalState.isUnread ? "mail-check" : "mail",
+                  size: 15,
+                }),
                 personalState.isUnread ? "Mark read" : "Mark unread",
               )
             : null,
