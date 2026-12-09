@@ -1283,9 +1283,8 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           ? "Stories"
           : "Messages";
 
-  const listContent =
-    section === "calls" && callView.available
-      ? conversations.filter(c => c.kind === "direct").length
+  if (section === "calls" && callView.available) {
+    listContent = conversations.filter(c => c.kind === "direct").length
         ? conversations.filter(c => c.kind === "direct").map(c => h("button", {key:c.id,type:"button",className:"chatroom-conversation-row",disabled:callBusy || recording,onClick:()=>void callController.current?.start(c.id),"aria-label":"Call "+conversationTitle(c)},h(Icon,{name:"phone",size:18}),conversationTitle(c)))
         : h(EmptyState,{icon:"phone",title:"Start a private conversation",description:"Find a contact to start a voice call.",action:h("button",{type:"button",className:"chatroom-secondary-button",onClick:()=>navigateSection("contacts")},"Find people")})
       : section === "chats"
@@ -1387,19 +1386,18 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                 : "Stories are not part of this release",
             description:
               "CP-CHATROOM-01B delivers persistent private and group text messaging. Calls and stories remain outside this implementation.",
-          });
+          });;
+  }
 
-  const threadContent = section === "calls" && callView.available
-    ? h(EmptyState,{icon:"phone",title:"Voice calls",description:"Choose an existing private conversation to call. You can continue chatting during a call."})
-    : !isMessagingSection
+  const threadContent = !isMessagingSection
     ? h(EmptyState, {
         icon: section === "calls" ? "phone" : "circle-dot",
         title:
           section === "calls"
-            ? "Calling is not enabled"
+            ? callView.available ? "Voice calls" : "Calling is not enabled"
             : "Stories are not enabled",
         description:
-          "This release focuses on persistent messaging, receipts and real-time conversation updates.",
+          section === "calls" && callView.available ? "Choose an existing private conversation to call. You can continue chatting during a call." : "This release focuses on persistent messaging, receipts and real-time conversation updates.",
       })
     : !selectedConversationId
       ? h(EmptyState, {
