@@ -243,7 +243,7 @@ export function restoreFRTWizardDraft(view,draft,{companies=[]}={}){
   const control=form.elements.namedItem(name);
   if(control&&typeof draft[name]==='string'){
    if(control.tagName==='SELECT'){
-    if(name==='department'&&!FRT_DEPARTMENT_OPTIONS.includes(draft[name]))continue;
+    if(name==='department'&&!FRT_DEPARTMENT_OPTIONS.includes(draft[name])){control.value='';continue;}
     if(name!=='department')ensureFRTSelectValue(control,draft[name]);
    }
    control.value=draft[name];
