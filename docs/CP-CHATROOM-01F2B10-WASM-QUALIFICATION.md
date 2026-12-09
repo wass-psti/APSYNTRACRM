@@ -43,3 +43,28 @@ genuine original integrity, physical mobile, failure handling and regression
 remain pending. JSPI support, memory pressure, cooperative main-thread
 blocking, cancellation, macro/external link behavior and isolation need
 independent qualification before production. No new subscription is authorized.
+
+## 10A closeout and 10B compatibility probe
+
+PR #1252 qualified four legacy conversions (8 pages, 10 content markers,
+4 original SHA-256 matches), reconstructed 1,886 runtime files, and
+credential-free packaging (19 assets, largest 16 MiB). Workflow 48213987367
+recorded eight same-origin blob requests and zero observed off-origin
+requests; evidence artifact 16242244293. Merge 67d6ded860ae7676b5f1411b0687ff05045d8b4d
+contains only disposable qualification files.
+
+The new probe extracts the exact CSP from index.html and serves it on
+a disposable fixture page. It checks real browser enforcement against
+the upstream engine iframe, main-page WASM compilation and dynamic
+evaluation, and checks a minimal WASM module in a network-loaded same-origin
+dedicated worker (an existing supported browser execution mechanism).
+This does not prove a worker-native Office conversion engine exists or
+that the full application can ship one. It does not change production CSP,
+add a converter route, register a CRM service worker, or introduce a policy
+exception. The worker primitive is not a license to relocate dynamic evaluation
+or iframe execution. Production activation requires a genuinely worker-native
+engine with actual four-format fidelity, suitable licensing, resource and
+cancellation behavior, full network and failure acceptance, and release checks.
+
+The browser converter remains inactive in CRM. Preserve the existing signed
+attachment read, native transport, original download and portable PDF viewer.
