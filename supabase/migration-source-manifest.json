@@ -3103,6 +3103,13 @@
       "sha256": "929bbb78be329858664621455bb620b7b8947219e7d68c86eebf39523fa14b74"
     },
     {
+      "version": "20261209064801",
+      "name": "intracom_follow_read_notification_cp_intracom_06a1",
+      "file": "20261209064801_intracom_follow_read_notification_cp_intracom_06a1.sql",
+      "bytes": 12772,
+      "sha256": "e3e52609cb168bf55e49fe4f740a737afda476f055239af411bb8c987f562076"
+    },
+    {
       "version": "20261209071044",
       "name": "cp_chatroom_01g_voice_calls",
       "file": "20261209071044_cp_chatroom_01g_voice_calls.sql",

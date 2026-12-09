@@ -294,6 +294,10 @@ function ThreadList({ items, people, departments, onOpen }) {
               thread.priority,
             ),
             thread.pinned ? h(Badge, { tone: "info" }, "Pinned") : null,
+            thread.isUnread
+              ? h(Badge, { tone: "warning" }, "Unread · " + thread.unreadCount)
+              : null,
+            thread.isFollowing ? h(Badge, { tone: "info" }, "Following") : null,
           ),
           h(
             Button,
@@ -845,8 +849,9 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
     return record;
   }
 
-  async function mutate(action, record) {
-    const thread = action === "create" ? null : detail?.thread;
+  async function mutate(action, record, threadOverride = null) {
+    const thread =
+      action === "create" ? null : threadOverride || detail?.thread;
     if (action !== "create" && !thread) {
       throw new Error("Open a discussion before updating it.");
     }
@@ -902,7 +907,13 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
 
     recoveryStore.clear(pendingRef.current.command.requestId);
     pendingRef.current = null;
-    setNotice("Saved to CRM.");
+    const personalMessages = {
+      follow: "Following this discussion.",
+      unfollow: "Stopped following this discussion.",
+      "mark-read": "Discussion marked as read.",
+      "mark-unread": "Discussion marked as unread.",
+    };
+    setNotice(personalMessages[action] || "Saved to CRM.");
     setFormErrors({});
     setPage("detail");
     setDetail(null);
@@ -1128,6 +1139,9 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
         setDetail(value);
         setPage("detail");
         setFocusTarget(target || "");
+        if (value.personalState?.isUnread) {
+          await mutate("mark-read", {}, value.thread);
+        }
       } finally {
         if (active()) setDetailLoading(false);
       }
@@ -1461,6 +1475,7 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
     const thread = detail.thread;
     const actions = new Set(detail.actions || []);
     const can = (action) => actions.has(action);
+    const personalState = detail.personalState || {};
     const closed = thread.status === "Closed";
     const visibleReplies = detail.replies.filter((reply) => !reply.hidden);
     const destinationDepartments = departments.filter(
@@ -1506,18 +1521,63 @@ export function NativePortal({ auth, api, workspaceId, onReady }) {
         title: thread.title,
         description:
           "Review the original post, replies and recorded workflow activity.",
-        actions: can("pin")
-          ? h(
-              Button,
-              {
-                variant: "secondary",
-                onClick: () => perform(() => mutate("pin", {})),
-                disabled: busy,
-              },
-              h(Icon, { name: "pin", size: 15 }),
-              thread.pinned ? "Unpin thread" : "Pin thread",
-            )
-          : null,
+        actions: h(
+          "div",
+          { className: "ic-inline-actions" },
+          detail.personalState
+            ? h(
+                Button,
+                {
+                  variant: "secondary",
+                  onClick: () =>
+                    perform(() =>
+                      mutate(
+                        personalState.isFollowing ? "unfollow" : "follow",
+                        {},
+                        thread,
+                      ),
+                    ),
+                  disabled: busy,
+                },
+                h(Icon, { name: "bookmark", size: 15 }),
+                personalState.isFollowing ? "Following" : "Follow",
+              )
+            : null,
+          detail.personalState
+            ? h(
+                Button,
+                {
+                  variant: "secondary",
+                  onClick: () =>
+                    perform(() =>
+                      mutate(
+                        personalState.isUnread ? "mark-read" : "mark-unread",
+                        {},
+                        thread,
+                      ),
+                    ),
+                  disabled: busy,
+                },
+                h(Icon, {
+                  name: personalState.isUnread ? "mail-check" : "mail",
+                  size: 15,
+                }),
+                personalState.isUnread ? "Mark read" : "Mark unread",
+              )
+            : null,
+          can("pin")
+            ? h(
+                Button,
+                {
+                  variant: "secondary",
+                  onClick: () => perform(() => mutate("pin", {})),
+                  disabled: busy,
+                },
+                h(Icon, { name: "pin", size: 15 }),
+                thread.pinned ? "Unpin thread" : "Pin thread",
+              )
+            : null,
+        ),
       }),
       h(
         "div",

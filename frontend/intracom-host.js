@@ -3,8 +3,8 @@ import { WORK_MANAGEMENT_WORKSPACE_ID } from "./workspace-identity.js";
 
 export const INTRACOM_NATIVE_ENABLED = true;
 
-const REACT_STYLESHEET_VERSION = "cp-intracom-native-01a1-20261208";
-const REACT_BUNDLE_VERSION = "cp-intracom-native-01a1-20261208";
+const REACT_STYLESHEET_VERSION = "cp-intracom-06a1-20261209";
+const REACT_BUNDLE_VERSION = "cp-intracom-06a1-20261209";
 
 async function loadReactStylesheet(container) {
   const doc = container.ownerDocument;

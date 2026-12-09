@@ -6,6 +6,17 @@ import test from "node:test";
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 const nativePortal = read("../apps/Intracom/ui/NativePortal.js");
+const nativeRepository = read("../apps/Intracom/native-repository.js");
+const personalStateMigration = read(
+  "../../supabase/migration-candidates/intracom-follow-read-notification.sql",
+);
+const personalStateSqlTest = read(
+  "../../scripts/sql/intracom-follow-read-notification-test.sql",
+);
+const personalStateDocumentation = read("../../docs/CP-INTRACOM-06A.1.md");
+const registeredPersonalStateMigration = read(
+  "../../supabase/migrations/20261209064801_intracom_follow_read_notification_cp_intracom_06a1.sql",
+);
 const nativeEntry = read("../apps/Intracom/native-portal.js");
 const contracts = read("../apps/Intracom/contracts.js");
 const app = read("../apps/Intracom/ui/IntracomApp.js");
@@ -84,6 +95,101 @@ test("all existing native lifecycle commands have matching React entry points", 
   assert.doesNotMatch(nativePortal, /submitIcon: "filter"/);
 });
 
+test("06A.1 adds persistent follow/read state and an atomic notification outbox without a new public RPC", () => {
+  for (const action of ["follow", "unfollow", "mark-read", "mark-unread"]) {
+    assert.ok(nativeRepository.includes("'" + action + "'"));
+    assert.ok(
+      nativePortal.includes('mutate("' + action + '"') ||
+        nativePortal.includes('"' + action + '"'),
+    );
+  }
+  assert.match(nativePortal, /personalState\.isFollowing/);
+  assert.match(nativePortal, /personalState\.isUnread/);
+  assert.match(
+    nativePortal,
+    /await mutate\("mark-read", \{\}, value\.thread\)/,
+  );
+  assert.match(nativeRepository, /value\.personalState===undefined/);
+  assert.match(nativePortal, /detail\.personalState\s*\?/);
+  assert.match(host, /cp-intracom-06a1-20261209/);
+  assert.equal(
+    personalStateMigration,
+    registeredPersonalStateMigration,
+    "The disposable candidate and registered migration must remain byte-for-byte identical.",
+  );
+  const personalStateEntry = migrationManifest.forward_migrations.find(
+    (entry) => entry.version === "20261209064801",
+  );
+  assert.ok(
+    personalStateEntry,
+    "The 06A.1 migration must be registered in the source manifest.",
+  );
+  assert.match(
+    personalStateDocumentation,
+    /12,772 UTF-8 bytes \(12,770 characters\)/,
+    "The implementation record must distinguish UTF-8 byte length from character count.",
+  );
+  assert.match(
+    personalStateDocumentation,
+    /447 registered migrations, latest `20261209140100`/,
+    "The implementation record must use the current read-only production migration ledger.",
+  );
+  assert.match(
+    personalStateDocumentation,
+    /35 rows, 35 `can_post`, 0 `can_moderate`/,
+    "The implementation record must preserve the current department-grant snapshot.",
+  );
+  assert.equal(
+    personalStateEntry.bytes,
+    Buffer.byteLength(registeredPersonalStateMigration),
+  );
+  assert.equal(
+    personalStateEntry.sha256,
+    createHash("sha256").update(registeredPersonalStateMigration).digest("hex"),
+  );
+  assert.doesNotMatch(
+    personalStateSqlTest,
+    /\bdo \$(?!\$)/i,
+    "Every PostgreSQL DO block must use a complete dollar-quote delimiter.",
+  );
+  assert.equal(
+    (personalStateSqlTest.match(/\bdo \$\$/gi) || []).length,
+    (personalStateSqlTest.match(/\bend \$\$;/gi) || []).length,
+    "The PostgreSQL acceptance script must close every DO block.",
+  );
+  assert.match(
+    personalStateMigration,
+    /with ordinality as entry\(item, ordinality\)/i,
+  );
+  assert.match(personalStateMigration, /order by entry\.ordinality/i);
+  assert.match(gotrue, /expectedVersion:2,action:'mark-read'/);
+  assert.match(gotrue, /Unread · 1/);
+  assert.match(
+    gotrue,
+    /Opening the new reply must advance the sales read cursor/,
+  );
+  assert.match(personalStateMigration, /create table intracom\.thread_follow/i);
+  assert.match(
+    personalStateMigration,
+    /create table intracom\.thread_read_state/i,
+  );
+  assert.match(
+    personalStateMigration,
+    /create table intracom\.notification_outbox/i,
+  );
+  assert.match(
+    personalStateMigration,
+    /after insert on intracom\.thread_event/i,
+  );
+  assert.doesNotMatch(
+    personalStateMigration,
+    /create function public\.intracom_/i,
+  );
+  assert.doesNotMatch(
+    personalStateMigration,
+    /grant execute on function public\.intracom_/i,
+  );
+});
 test("production native activation uses the approved shared React host and signed repository", () => {
   assert.match(host, /INTRACOM_NATIVE_ENABLED = true/);
   assert.match(host, /load = \(\) => Promise\.resolve\(null\)/);
