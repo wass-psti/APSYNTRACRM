@@ -17,7 +17,7 @@ const html =
   "<style>#fixture{width:calc(100% - 340px);margin:auto}@media(max-width:768px){#fixture{width:calc(100% - 24px)}}</style>" +
   '</head><body><main id="fixture"></main></body></html>';
 const widths = [1440, 1021, 1020, 820, 681, 680, 390];
-const sections = ["Chats", "Contacts", "Calls", "Stories"];
+const sections = ["Chats", "Contacts", "Stories"];
 let browser;
 let passed = 0;
 try {
@@ -138,6 +138,7 @@ try {
           document.documentElement.setAttribute("data-aps-monday-theme", value),
         theme,
       );
+      assert.equal(await root.locator('[aria-label="Calls"]').count(), 0);
       for (const section of sections) {
         const button = root.getByRole("button", { name: section, exact: true });
         assert.equal(
@@ -166,6 +167,11 @@ try {
         .locator(".chatroom-read-receipt")
         .getByText("Read", { exact: true })
         .waitFor();
+      assert.equal(
+        await root.locator('[aria-label="Start voice call"]').count(),
+        0,
+      );
+      assert.equal(await root.locator(".chatroom-call-panel").count(), 0);
       const composer = root.getByRole("textbox", { name: "Message text" });
       const send = root.getByRole("button", {
         name: "Send message",
