@@ -46,7 +46,7 @@ import {formatTimeTrackerAutoClockoutTime} from './apps/TimeTracker/time-tracker
 import {runPendingTimeTrackerAutoClockout} from './apps/TimeTracker/time-tracker-auto-clockout-execution.js';
 import {readTimeTrackerLocationPreference,saveTimeTrackerLocationPreference,readTimeTrackerViewPreference,saveTimeTrackerViewPreference} from './apps/TimeTracker/time-tracker-preferences.js';
 import {avatarPreviewMarkup,mountAvatarPreview,stopAvatarPreview,mergeProfileAvatarContext} from './profile-avatar.js';
-import {ProfileAvatarClient} from './profile-avatar-client.js';
+import {ProfileAvatarClient} from './profile-avatar-client.js?v=cp-db-cpu-20a-20261209';
 import {mountAvatarImages} from './profile-avatar.js';
 
 import {renderWorkspaceSwitcher,renderWorkspaceInviteLaunch,openWorkspaceSelector,openWorkspaceInvitationDialog,closeWorkspacePanels,WS01_SWITCHING_ENABLED} from './workspace-ui.js?v=cp-crm-wm-invite-flow-01';
