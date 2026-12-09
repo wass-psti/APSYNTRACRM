@@ -98,7 +98,7 @@ jobs:
           node-version: "22"
       - run: npm ci --no-audit --no-fund
       - name: Verify native repository and durable command recovery unit tests
-        run: node --test frontend/tests/intracom-native-repository.test.mjs frontend/tests/intracom-command-recovery.test.mjs frontend/tests/intracom-ui-05a.test.mjs
+        run: node --test frontend/tests/intracom-native-repository.test.mjs frontend/tests/intracom-command-recovery.test.mjs frontend/tests/intracom-ui-05a.test.mjs frontend/tests/intracom-react-foundation.test.mjs
       - name: Build self-contained production React host
         run: npm run build:intracom-react
       - name: Upload production React host bundle
