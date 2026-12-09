@@ -1,0 +1,44 @@
+name: CP Chatroom local document review
+on:
+  pull_request:
+    paths:
+      - 'frontend/apps/Chatroom/**'
+      - 'frontend/tests/chatroom-*.test.mjs'
+      - 'scripts/cp-chatroom-01e-media-browser.mjs'
+      - 'scripts/build-chatroom-react-host.mjs'
+      - 'package*.json'
+      - '.github/workflows/cp-chatroom-document-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  local-document-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build Chatroom and validate focused regression
+        run: |
+          npm run build:chatroom-react
+          npm run typecheck
+          node --experimental-strip-types --test frontend/tests/chatroom-*.test.mjs
+      - name: Install browser
+        run: npx playwright install --with-deps chromium
+      - name: Actual attachment UI in disposable browser
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          ln -s "$GITHUB_WORKSPACE" "$work/APSYNTRACRM"
+          python3 -m http.server 8791 --bind 127.0.0.1 --directory "$work" >/tmp/chatroom-review-http.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; rm -rf "$work"' EXIT
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8791/APSYNTRACRM/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/cp-chatroom-01e-media-browser.mjs http://127.0.0.1:8791
