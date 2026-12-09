@@ -6,13 +6,13 @@ import {SitePhotoStorage} from "./storage.mts";
 import {extractDocumentText} from "./document-text.mts";
 
 // Explicit runtime configuration only. No listener, deployment or production credentials in source.
-export function createPrivateDocumentRuntime({databaseUrl,authUrl,publishableKey,reconcile}){
- if(!databaseUrl||typeof reconcile!=="function")throw Error("Private database and durable reconciliation binding required.");
+export function createPrivateDocumentRuntime({databaseUrl,authUrl,publishableKey,reconcile,journal=null}){
+ if(!databaseUrl||(!journal&&typeof reconcile!=="function"))throw Error("Private database and durable reconciliation binding required.");
  const sql=postgres(databaseUrl,{prepare:false,max:2,idle_timeout:3,connect_timeout:5});
  const handle=createDocumentRequestHandler({
   verifySession:createSessionVerifier({authUrl,publishableKey}),
   databaseFor:(claims,workspace)=>createSignedDocumentDatabase(sql,claims,workspace),
-  scanner:new PhotoScanner(),storage:new SitePhotoStorage(),extractText:extractDocumentText,reconcile
+  scanner:new PhotoScanner(),storage:new SitePhotoStorage(),extractText:extractDocumentText,reconcile,journal
  });
  return {handle,close:()=>sql.end({timeout:5})};
 }

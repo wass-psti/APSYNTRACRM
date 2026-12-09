@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import {randomBytes,createHash} from "node:crypto";
-import {readFile} from "node:fs/promises";
+import {readFile,mkdtemp,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {createDocumentJournal} from "../../../services/project-leads-documents/journal.mjs";
+import {createDocumentListener,documentRoute} from "../../../services/project-leads-documents/listener.mjs";
 import {createRequire} from "node:module";
 import {Readable} from "node:stream";
 import {zipSync,strToU8} from "fflate";
@@ -18,9 +22,11 @@ assert.equal(process.env.S3_ENDPOINT,"http://127.0.0.1:9000");
 const postgres=createRequire(new URL("../../../services/project-leads-documents/package.json",import.meta.url))("postgres");
 const sql=postgres(databaseUrl,{prepare:false,max:2});
 const reconciliation=[];
-const runtime=createPrivateDocumentRuntime({databaseUrl,authUrl,publishableKey:"disposable",reconcile:async entry=>reconciliation.push(entry)});
+const journalPath=await mkdtemp(join(tmpdir(),"pl-doc-browser-journal-"));
+const journal=await createDocumentJournal(journalPath);
+const runtime=createPrivateDocumentRuntime({databaseUrl,authUrl,publishableKey:"disposable",reconcile:async entry=>reconciliation.push(entry),journal});
 const verify=createSessionVerifier({authUrl,publishableKey:"disposable"});
-let browser,server;
+let browser,server,listener;
 const pdfMime="application/pdf",docxMime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",xlsxMime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 function pdf(text) {
   const stream = "BT /F1 12 Tf 20 100 Td (" + text + ") Tj ET\n";
@@ -118,7 +124,7 @@ async function send(req,res,next){
  if(path!=="/__documents"&&path!=="/__document-detail")return next();
  try{
   const request=nodeRequest(req);
-  const response=path==="/__documents"?await runtime.handle(request):new Response(JSON.stringify(await detail(request)),{headers:{"content-type":"application/json"}});
+  const response=path==="/__documents"?await fetch("http://127.0.0.1:"+listener.address().port+documentRoute+new URL(request.url).search,{method:"POST",headers:{"authorization":request.headers.get("authorization")??"","content-type":request.headers.get("content-type")??"application/json"},body:request.body,duplex:"half",redirect:"error"}):new Response(JSON.stringify(await detail(request)),{headers:{"content-type":"application/json"}});
   res.writeHead(response.status,Object.fromEntries(response.headers));res.end(await response.text());
  }catch{res.writeHead(503,{"content-type":"application/json"});res.end('{"message":"Disposable transport failed"}');}
 }
@@ -145,6 +151,8 @@ async function request(origin,actor,operation,body,client=clientA){
 
 try{
  await ready();
+ listener=createDocumentListener(runtime.handle);
+ await new Promise(resolve=>listener.listen(0,"127.0.0.1",resolve));
  const admin=await signIn(1),viewer=await signIn(4);
  assert.notEqual(admin.userId,viewer.userId);
  assert.notEqual(admin.token,viewer.token);
@@ -221,7 +229,7 @@ try{
   await page.getByRole("alert").filter({hasText:"Document service unavailable"}).waitFor();
  }finally{if(port===undefined)delete process.env.CLAMD_PORT;else process.env.CLAMD_PORT=port;}
  const [counts]=await sql`SELECT (SELECT count(*) FROM project_leads.stored_files)::int files,(SELECT count(*) FROM project_leads.attachments)::int attachments,(SELECT count(*) FROM project_leads.audit_logs)::int audit`;
- assert.deepEqual({...counts},{files:6,attachments:6,audit:6});assert.deepEqual(reconciliation,[]);
+ assert.deepEqual({...counts},{files:6,attachments:6,audit:6});assert.deepEqual(reconciliation,[]);assert.deepEqual(await journal.pending(),[]);
  console.log("DOCUMENT_BROWSER_PROCESSING_FAILURE_PASS");
 
  const viewerContext=await browser.newContext();
@@ -239,5 +247,5 @@ try{
  console.log("DOCUMENT_BROWSER_REAL_SESSION_SCOPE_AND_REVOCATION_PASS");
  await context.close();
 }finally{
- await browser?.close();await server?.close();await runtime.close();await sql.end({timeout:5});
+ await browser?.close();await server?.close();if(listener)await new Promise(resolve=>listener.close(resolve));await runtime.close();await sql.end({timeout:5});await rm(journalPath,{recursive:true,force:true});
 }

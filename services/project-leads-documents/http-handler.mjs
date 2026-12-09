@@ -24,7 +24,7 @@ function errorResponse(error){
 }
 // Mounted only by an explicitly configured private runtime. No production route is installed here.
 // Identity comes exclusively from the GoTrue-verified bearer and existing signed SQL context.
-export function createDocumentRequestHandler({verifySession,databaseFor,scanner,storage,extractText,reconcile}){
+export function createDocumentRequestHandler({verifySession,databaseFor,scanner,storage,extractText,reconcile,journal=null}){
  return async request=>{
   try{
    if(request.method!=="POST")return json({message:"Method not allowed"},405);
@@ -33,7 +33,7 @@ export function createDocumentRequestHandler({verifySession,databaseFor,scanner,
    const workspace=params.get("workspace"),client=params.get("client"),operation=params.get("operation");
    if(!uuid.test(workspace??"")||!uuid.test(client??""))fail("Invalid document scope");
    const database=databaseFor(claims,workspace);
-   const gateway=createClientDocumentGateway({database,scanner,storage,extractText,reconcile});
+   const gateway=createClientDocumentGateway({database,scanner,storage,extractText,reconcile,journal});
    let result;
    if(operation==="upload"){
     const expected=params.get("expectedVersion"),filename=params.get("filename"),category=params.get("category");

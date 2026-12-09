@@ -70,7 +70,7 @@ jobs:
       - name: Qualify binary lifecycle
         env:
           CONTAINER: ${{ job.services.postgres.id }}
-        run: node --experimental-strip-types --test services/project-leads-documents/gateway.test.mjs supabase/tests/project-leads/document-lifecycle.test.mjs
+        run: node --experimental-strip-types --test services/project-leads-documents/gateway.test.mjs services/project-leads-documents/journal.test.mjs supabase/tests/project-leads/document-lifecycle.test.mjs
       - name: Remove disposable services
         if: always()
         run: docker rm -fv plpde-ci-s3 plpde-ci-scanner 2>/dev/null || true
@@ -97,5 +97,7 @@ jobs:
       - run: npm ci
       - run: npm ci --prefix services/project-leads-documents --ignore-scripts
       - run: npx playwright install --with-deps chromium
+      - name: Verify exact inactive SQL candidate
+        run: echo '9aa995132f28b800361e74f139aa1e35108097215ecfdef079353170b0d6e9ef  supabase/migration-candidates/project-leads-client-document-gateway.sql' | sha256sum -c -
       - name: Verify real signed browser document lifecycle
         run: bash supabase/tests/project-leads/start-signed-document-browser.sh
