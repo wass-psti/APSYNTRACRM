@@ -102,3 +102,80 @@ References:
 No production converter is activated. Do not treat compiling the full binary
 as resolving the cooperative runtime imports, or as evidence of PDF fidelity,
 device compatibility, cancellation during conversion, or distribution compliance.
+
+## 10D runtime dependency resolution and decision
+
+Workflow 48216042640 passed and PR #1256 merged at
+9710a74448660f7af7a91c8ba4c616715193e5d0 (artifact 16242967002).
+The full binary (157044098 bytes; SHA-256
+3c4f5f7cd390b37564a1fbe1239e9e975967bf0c22d90da545d1c44bb0bc568a)
+compiled in the dedicated worker in 269 ms, with 1525 ms total probe time.
+It exposes 129 imports, including env.memory and coop.notify, coop.wait32,
+coop.wait64. The worker had JSPI and local shared WASM memory but no DOM,
+no exposed SharedArrayBuffer constructor and no cross-origin isolation;
+structured cloning the shared memory buffer raised DataCloneError.
+No off-origin requests were observed in the probe. Prior four-format
+conversion and unchanged CSP checks also passed, in their respective
+disposable environments. No peak runtime memory, worker instantiation,
+or worker-native Office conversion is claimed.
+
+Pinned upstream source review:
+- Wrapper/patch revision ff4178cc8c5e599ffd05eed4d163bfb493a2bcd7.
+- build/coopwait.cjs rewrites blocking atomic waits/notify into cooperative
+  host imports. coop.js implements JSPI suspension and wakeup queues and
+  emulates pthreads with distinct iframe realms sharing one memory object.
+- build/patchglue.cjs implements direct proxied calls and promising entries.
+  This is not a standard interchangeable Web Worker runtime.
+- .github/workflows/build.yml and README.md identify LibreOffice core
+  7528c0d406012e10c6ce34c3f24bf277302ec695 and Emscripten 4.0.10.
+  build/autogen.input selects Calc, Writer and Impress. The documented
+  build takes about four hours on ten cores and 25 GB disk; the upstream
+  CI time-boxes repeated builds. No independent source rebuild executed.
+- Wrapper MIT license excludes the LibreOffice binaries. Retain applicable
+  MPL/third-party source, notices and fonts; production distribution
+  compliance remains unverified.
+
+Decision: do not integrate the existing iframe runtime or replace its
+cooperative workers with ordinary workers as a drop-in change. The
+tested policy and memory-transfer boundary reject those mechanisms.
+A different statically structured cooperative runtime or a source-level
+port could be researched, but no qualified implementation has been
+identified. This is a no-go for the pinned runtime as supplied, not a
+proof that all possible browser ports are impossible.
+
+Alternatives evaluated:
+- Zrimo (MIT/Apache-2.0) advertises DOC/XLS/PPT direct browser viewing but
+  not RTF or four-format PDF export. ShrimpDocViewer provides worker
+  rendering of RTF and OOXML but excludes legacy OLE formats.
+- Office Oxide native Rust supports legacy-to-OOXML conversion, but its
+  documented published WASM API does not expose saveAs. PDF Oxide's
+  published WASM Office constructors accept OOXML; no complete four-format
+  chain is established. A new combined engine would require independent
+  fidelity, licensing, dependency and resource qualification.
+- Existing self-managed native service is the lowest implementation-risk
+  alternative if an authorized, available, company-managed compute host
+  already exists. Cloudflare Containers require Workers Paid; a separately
+  hosted company service may use an appropriately authorized existing
+  protected connection, subject to actual Free-plan quotas and CPU tests.
+  A published Cloudflare Tunnel requires a Cloudflare-managed domain.
+  No host, domain, credentials, route or production activation are assumed.
+  Do not use temporary public tunnels or third-party conversion APIs.
+
+Preserve the existing inactive signed native transport, PDF viewer and
+original-file download. No production CSP, authorization, database,
+Storage, subscription, route, credential or deployment changes are made.
+Stop adding binary-only probes unless they address a concrete unresolved
+runtime requirement. Next decision gate: assess existing company-managed
+host availability and an approved private transport, or explicitly scope
+a new browser source port. Neither is production-qualified.
+
+References:
+- https://github.com/eze-paz/libreoffice-wasm/tree/ff4178cc8c5e599ffd05eed4d163bfb493a2bcd7
+- https://emscripten.org/docs/porting/pthreads.html
+- https://github.com/bnku/zrimo
+- https://github.com/cjo4m06/shrimp-doc-viewer
+- https://github.com/yfedoseev/office_oxide
+- https://pdf.oxide.fyi/rust/docs/creation/office-conversion
+- https://developers.cloudflare.com/containers/
+- https://developers.cloudflare.com/tunnel/get-started/
+- https://developers.cloudflare.com/workers/platform/limits/
