@@ -34,6 +34,19 @@ test('migration does not modify grants or row-level security policies', () => {
 
 
 test('PostgreSQL function counters are flushed before resolver-call measurement', () => {
-  assert.match(acceptance, /CREATE TEMP TABLE active_reference AS[\\s\\S]*?SELECT pg_stat_force_next_flush\\(\\);\\s*SELECT pg_stat_clear_snapshot\\(\\);/);
-  assert.match(acceptance, /CREATE TEMP TABLE active_optimized AS[\\s\\S]*?SELECT pg_stat_force_next_flush\\(\\);\\s*SELECT pg_stat_clear_snapshot\\(\\);/);
+  const referenceFlush = [
+    'CREATE TEMP TABLE active_reference AS',
+    'SELECT public.wm_auth_access_context_reference() AS payload;',
+    'SELECT pg_stat_force_next_flush();',
+    'SELECT pg_stat_clear_snapshot();',
+  ].join('\n');
+  const optimizedFlush = [
+    'CREATE TEMP TABLE active_optimized AS',
+    'SELECT public.wm_auth_access_context() AS payload;',
+    'SELECT pg_stat_force_next_flush();',
+    'SELECT pg_stat_clear_snapshot();',
+  ].join('\n');
+
+  assert.ok(acceptance.includes(referenceFlush), 'Reference function counters must be flushed before reading them');
+  assert.ok(acceptance.includes(optimizedFlush), 'Optimized function counters must be flushed before reading them');
 });
