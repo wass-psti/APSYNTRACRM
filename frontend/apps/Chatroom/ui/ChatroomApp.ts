@@ -36,6 +36,9 @@ import {
 import { MediaComposer, MediaContent } from "./media-ui.ts";
 import { sendChatroomMedia, discardChatroomMedia } from "./media-service.ts";
 import type { MediaDraft } from "./media-contract.ts";
+import { CallService, isActiveCall } from "./calls/call-service.ts";
+import { CallController, type CallView } from "./calls/call-controller.ts";
+import { CallPanel } from "./calls/CallPanel.ts";
 import {
   ManagementDialog,
   type ManagementAction,
@@ -501,6 +504,18 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   const [composer, setComposer] = useState("");
   const [mediaDraft, setMediaDraft] = useState<MediaDraft | null>(null);
   const [recording, setRecording] = useState(false);
+  const recordingRef = useRef(false);
+  const callController = useRef<CallController | null>(null);
+  const [callView, setCallView] = useState<CallView>({
+    available: false,
+    call: null,
+    busy: false,
+    muted: false,
+    remote: null,
+    error: "",
+  });
+  const callActive = Boolean(callView.call && isActiveCall(callView.call));
+  const callBusy = callView.busy || callActive;
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
   const [openContactId, setOpenContactId] = useState<string | null>(null);
@@ -558,6 +573,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         setLoadingOlder(false);
         setComposer("");
         setMediaDraft(null);
+        recordingRef.current = false;
         setRecording(false);
         setSendError("");
         setSending(false);
@@ -672,6 +688,45 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
   }, [hasRuntime, refreshDirectory, refreshConversations]);
 
   useEffect(() => {
+    if (
+      !api ||
+      !auth ||
+      !realtime ||
+      !userId ||
+      !workspaceId ||
+      !globalThis.crypto?.randomUUID ||
+      typeof RTCPeerConnection !== "function" ||
+      !globalThis.isSecureContext
+    )
+      return;
+    const controller = new CallController({
+      service: new CallService(api, workspaceId, userId, crypto.randomUUID()),
+      onChange: setCallView,
+      microphoneBusy: () => recordingRef.current,
+      isCurrent: () => auth.isSignedIn && auth.userId === userId,
+    });
+    callController.current = controller;
+    void controller.initialize();
+    const refresh = () => controller.hint();
+    window.addEventListener("online", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("focus", refresh);
+      controller.dispose();
+      callController.current = null;
+      setCallView({
+        available: false,
+        call: null,
+        busy: false,
+        muted: false,
+        remote: null,
+        error: "",
+      });
+    };
+  }, [api, auth, realtime, userId, workspaceId]);
+
+  useEffect(() => {
     if (!realtime || !userId || !workspaceId) {
       return;
     }
@@ -683,6 +738,10 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           return;
         }
 
+        if (payload.kind === "call-state" || payload.kind === "call-signal") {
+          callController.current?.hint();
+          return;
+        }
         const conversationId = payload.conversation_id;
         if (
           typeof conversationId !== "string" ||
@@ -1248,7 +1307,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
           ? "Stories"
           : "Messages";
 
-  const listContent =
+  let listContent: ReactNode =
     section === "chats"
       ? conversationStatus === "loading" && conversations.length === 0
         ? h(
@@ -1350,15 +1409,54 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
               "CP-CHATROOM-01B delivers persistent private and group text messaging. Calls and stories remain outside this implementation.",
           });
 
+  if (section === "calls" && callView.available) {
+    listContent = conversations.filter((c) => c.kind === "direct").length
+      ? conversations
+          .filter((c) => c.kind === "direct")
+          .map((c) =>
+            h(
+              "button",
+              {
+                key: c.id,
+                type: "button",
+                className: "chatroom-conversation-row",
+                disabled: callBusy || recording,
+                onClick: () => void callController.current?.start(c.id),
+                "aria-label": "Call " + conversationTitle(c),
+              },
+              h(Icon, { name: "phone", size: 18 }),
+              conversationTitle(c),
+            ),
+          )
+      : h(EmptyState, {
+          icon: "phone",
+          title: "Start a private conversation",
+          description: "Find a contact to start a voice call.",
+          action: h(
+            "button",
+            {
+              type: "button",
+              className: "chatroom-secondary-button",
+              onClick: () => navigateSection("contacts"),
+            },
+            "Find people",
+          ),
+        });
+  }
+
   const threadContent = !isMessagingSection
     ? h(EmptyState, {
         icon: section === "calls" ? "phone" : "circle-dot",
         title:
           section === "calls"
-            ? "Calling is not enabled"
+            ? callView.available
+              ? "Voice calls"
+              : "Calling is not enabled"
             : "Stories are not enabled",
         description:
-          "This release focuses on persistent messaging, receipts and real-time conversation updates.",
+          section === "calls" && callView.available
+            ? "Choose an existing private conversation to call. You can continue chatting during a call."
+            : "This release focuses on persistent messaging, receipts and real-time conversation updates.",
       })
     : !selectedConversationId
       ? h(EmptyState, {
@@ -1417,6 +1515,17 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
               h(
                 "div",
                 { className: "chatroom-thread-actions" },
+                callView.available && selectedConversation.kind === "direct"
+                  ? h(IconButton, {
+                      label: "Start voice call",
+                      icon: "phone",
+                      disabled: callBusy || recording,
+                      onClick: () =>
+                        void callController.current?.start(
+                          selectedConversation.id,
+                        ),
+                    })
+                  : null,
                 h(IconButton, {
                   label: "Conversation details",
                   icon: "info",
@@ -1539,6 +1648,7 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   key: selectedConversation.id,
                   draft: mediaDraft,
                   disabled: sending,
+                  voiceDisabled: callBusy,
                   icons: {
                     file: h(Icon, { name: "paperclip", size: 16 }),
                     image: h(Icon, { name: "image", size: 16 }),
@@ -1551,7 +1661,10 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
                   },
                   onDiscard: () => void discardMediaDraft(),
                   onError: setSendError,
-                  onRecordingChange: setRecording,
+                  onRecordingChange: (value) => {
+                    recordingRef.current = value;
+                    setRecording(value);
+                  },
                 })
               : null,
             h(
@@ -1777,6 +1890,21 @@ export function ChatroomApp({ onReady, realtime }: ChatroomAppProps = {}) {
         : null,
     ),
     h("section", { className: "chatroom-thread" }, threadContent),
+    h(CallPanel, {
+      view: callView,
+      controller: callController.current,
+      userId,
+      recording,
+      name: callView.call
+        ? (contacts.find(
+            (c) =>
+              c.id ===
+              (callView.call?.callerId === userId
+                ? callView.call?.calleeId
+                : callView.call?.callerId),
+          )?.name ?? "CRM account")
+        : "Voice call",
+    }),
     showDetails && selectedConversation
       ? h(
           "aside",
