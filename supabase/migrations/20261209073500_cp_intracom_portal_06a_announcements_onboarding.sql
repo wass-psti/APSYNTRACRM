@@ -547,8 +547,20 @@ BEGIN
       END IF;
       DELETE FROM intracom.onboarding_step_progress sp
         WHERE sp.workspace_id=p_workspace_id AND sp.assignment_id=v_assignment_id AND sp.step_id=v_step_id;
-      UPDATE intracom.onboarding_assignment SET status='active',completed_at=NULL,updated_at=at_time
-        WHERE workspace_id=p_workspace_id AND id=v_assignment_id RETURNING * INTO assignment_row;
+      SELECT count(*) FILTER (WHERE s.is_required),
+        count(*) FILTER (WHERE s.is_required AND sp.completed_at IS NOT NULL)
+      INTO v_required_count,v_completed_count
+      FROM intracom.onboarding_step s
+      LEFT JOIN intracom.onboarding_step_progress sp
+        ON sp.workspace_id=s.workspace_id AND sp.step_id=s.id AND sp.assignment_id=v_assignment_id
+      WHERE s.workspace_id=p_workspace_id AND s.template_id=assignment_row.template_id
+        AND s.archived_at IS NULL;
+      UPDATE intracom.onboarding_assignment SET
+        status=CASE WHEN v_required_count>0 AND v_completed_count=v_required_count THEN 'completed' ELSE 'active' END,
+        completed_at=CASE WHEN v_required_count>0 AND v_completed_count=v_required_count
+          THEN coalesce(completed_at,at_time) END,
+        updated_at=at_time
+      WHERE workspace_id=p_workspace_id AND id=v_assignment_id RETURNING * INTO assignment_row;
       result:=jsonb_build_object('assignmentId',v_assignment_id,'status',assignment_row.status);
     WHEN 'cancel-assignment' THEN
       v_assignment_id:=nullif(p_record->>'assignmentId','')::uuid;
