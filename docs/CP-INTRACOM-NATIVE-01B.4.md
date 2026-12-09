@@ -1,9 +1,9 @@
 # CP-INTRACOM-NATIVE-01B.4 — Supabase Migration Source Compatibility and Native Persistence Acceptance
 
-**Status:** M1–M3 and M5 VERIFIED; the restored current-mainline migration inventory is awaiting CI confirmation. M6 responsive acceptance passed on the previous candidate. M4 Preview integration and M7 formal closure remain open.
+**Status:** M1–M3 and M5–M6 VERIFIED on the current candidate. M4 Preview integration and M7 formal closure remain open.
 **Repository:** `wass-psti/APSYNTRACRM` (public)
 **Mainline base:** `7985e5b1111faf7f4b7e13cc07a7f770ebf75c95`
-**Current candidate base:** `03b6f0ae046c7fc7daad91e2bc3d7abb5b63fe4f`
+**Current candidate:** `8d95adedb4e0419c758f99f93415a9ed529007ac`
 **Production project:** Existing APSYNTRACRM Supabase project only.
 
 ## Objective
@@ -32,7 +32,7 @@ Read-only production inventory now returns 432 registered migration versions. Th
 - The exact-version compatibility file for `20261203031632` contains only `SELECT 1;`.
 - Its archived source remains in `supabase/applied-only/`; the canonical replayable source remains `20261203091000`.
 
-The manifest validator on workflow `48229333167` reported 222 recovered baseline and 215 forward migration files matching SHA-256, three applied-only archives matching SHA-256, three compatibility pairs, 437 unique versions, and one no-op compatibility marker. The restored Project Leads source mirror is included in the next current-mainline manifest validation.
+The current-mainline manifest validator on workflow `48235768470` reported 222 recovered baseline and 216 forward migration files matching SHA-256, three applied-only archives matching SHA-256, three compatibility pairs, 438 unique versions, and one no-op compatibility marker. The workflow completed successfully with zero failed checks; Supabase Preview remained skipped.
 
 ## M2 — Applied-only archive preservation
 
@@ -83,7 +83,7 @@ The current follow-up strengthens the explicit writer-session and reader-session
 
 ## M6 — Responsive and hosted acceptance
 
-Workflow `48229333167` passed Chromium acceptance for four viewports, six INTRACOM surfaces, and light/dark themes, with no browser page errors or horizontal overflow. The run recorded `INTRACOM_M11_RESPONSIVE_ALL_PAGES_PASS`.
+Workflow `48229333167` passed Chromium acceptance for four viewports, six INTRACOM surfaces, and light/dark themes, with no browser page errors or horizontal overflow. The run recorded `INTRACOM_M11_RESPONSIVE_ALL_PAGES_PASS`. The current-mainline frontend validation `48235768470` also completed successfully after the source-mirror update.
 
 A separate read-only inspection of the hosted CRM confirmed that the IntraCom Portal loads under an authenticated session, reports a native CRM data connection, and renders the Discussion Feed. No production discussion was created.
 
