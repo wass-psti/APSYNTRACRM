@@ -59,8 +59,16 @@ export function parseCall(value: unknown, userId: string): CallRecord {
 }
 
 export class CallService {
-  constructor(private api: ChatroomApi, readonly workspaceId: string, readonly userId: string, readonly endpointId: string) {
-    uuid(workspaceId); uuid(userId); uuid(endpointId);
+  private api: ChatroomApi;
+  readonly workspaceId: string;
+  readonly userId: string;
+  readonly endpointId: string;
+
+  constructor(api: ChatroomApi, workspaceId: string, userId: string, endpointId: string) {
+    this.api = api;
+    this.workspaceId = uuid(workspaceId);
+    this.userId = uuid(userId);
+    this.endpointId = uuid(endpointId);
   }
 
   private async request(name: string, args: Record<string, unknown> = {}) {
