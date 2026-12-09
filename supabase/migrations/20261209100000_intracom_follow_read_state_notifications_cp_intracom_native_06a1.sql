@@ -241,7 +241,6 @@ set search_path = ''
 as $function$
 declare
   u uuid := intracom.require_actor(w);
-  allowed text[] := intracom.visible_departments(w, u);
   requested uuid[] := coalesce(p_thread_ids, '{}'::uuid[]);
   unread_total bigint;
   state_items jsonb;
@@ -260,7 +259,7 @@ begin
     where e.workspace_id = t.workspace_id and e.thread_id = t.id
   ) latest on true
   where t.workspace_id = w
-    and t.department_id = any(coalesce(allowed, '{}'::text[]))
+    and intracom.can_read(w, u, t.department_id)
     and coalesce(latest.latest_version, 0) > coalesce(r.last_read_version, 0);
 
   select coalesce(jsonb_agg(
@@ -287,7 +286,7 @@ begin
   ) latest on true
   where t.workspace_id = w
     and t.id = any(requested)
-    and t.department_id = any(coalesce(allowed, '{}'::text[]));
+    and intracom.can_read(w, u, t.department_id);
 
   return jsonb_build_object(
     'contract', 'intracom-user-state-v1',
