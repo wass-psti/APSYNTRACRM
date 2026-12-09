@@ -6,6 +6,9 @@ on:
       - '.github/workflows/cp-chatroom-voice-foundation.yml'
       - 'frontend/apps/Chatroom/ui/calls/**'
       - 'frontend/tests/chatroom-call*.test.mjs'
+      - 'supabase/migration-candidates/cp-chatroom-01g-voice-calls.sql'
+      - 'sql/tests/cp-chatroom-01g-*.sql'
+      - 'scripts/cp-chatroom-01g-call-state-concurrency.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,3 +27,42 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Verify bidirectional native audio and cleanup
         run: node scripts/cp-chatroom-01g-webrtc-browser.mjs
+
+  call-state:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: chatroom_voice_disposable
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGDATABASE: chatroom_voice_disposable
+      PGPASSWORD: disposable_only
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Replay existing Chatroom contracts and inactive calling candidate
+        run: |
+          psql -X -v ON_ERROR_STOP=1 \
+            -f sql/tests/cp-chatroom-01b-setup.sql \
+            -f supabase/migrations/20261207110000_cp_chatroom_01b_persistent_messaging.sql \
+            -f sql/tests/cp-chatroom-01b-acceptance.sql \
+            -f supabase/migrations/20261207150000_cp_chatroom_01c_management.sql \
+            -f sql/tests/cp-chatroom-01c-acceptance.sql \
+            -f supabase/migration-candidates/cp-chatroom-01g-voice-calls.sql \
+            -f sql/tests/cp-chatroom-01g-call-state-acceptance.sql
+      - name: Verify concurrent starts in independent PostgreSQL sessions
+        run: python3 scripts/cp-chatroom-01g-call-state-concurrency.py
