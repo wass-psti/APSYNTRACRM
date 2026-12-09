@@ -24,3 +24,7 @@ Before object PUT, fsync a private journal intent. On successful commit or confi
 - Document candidate remains 8641 bytes, SHA-256 9aa995132f28b800361e74f139aa1e35108097215ecfdef079353170b0d6e9ef, blob f8209295790a291abeaf85b0de1b943d6d9b9002. No activation until the exact production host, route, storage and database binding are qualified and approved.
 - Production authenticated UI remains on metadata fallback until explicit binding. Verify existing CSP and release routing in the chosen production topology, without broadening authorization. Complete genuine client-detail acceptance on the existing synthetic record; no fabricated production document records.
 - Desktop Commander returned no connected devices. R7 remains open at 8/9. R8 not started.
+
+## Authoritative recovery review
+
+On the approved host, with uploads quiesced, execute `node services/project-leads-documents/review-recovery.mjs` using the existing private runtime database configuration and persistent journal directory. The review uses a parameterized read-only repeatable-read transaction over all stored-file references, including archived records. It retains the journal, never removes storage objects, and never adds a public endpoint. A missing reference requires operator investigation; it does not establish permission to delete. The disposable browser suite tests an abruptly terminated child process, reopened journal, actual database references, original binary integrity and unchanged metadata/audit counts. Production volume and operator access remain subject to host qualification.
