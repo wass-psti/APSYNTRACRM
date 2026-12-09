@@ -3120,8 +3120,8 @@
       "version": "20261209100000",
       "name": "intracom_follow_read_state_notifications_cp_intracom_native_06a1",
       "file": "20261209100000_intracom_follow_read_state_notifications_cp_intracom_native_06a1.sql",
-      "bytes": 12468,
-      "sha256": "7ad1ba5eefe1d8bf2cc6b42e7cc3928a059e2953f047002fd910fc159574993b"
+      "bytes": 12384,
+      "sha256": "38379d662639fb4c46551915b58742a19564df1fb62aecad419c365fb4b7dc03"
     }
   ],
   "applied_only": [
