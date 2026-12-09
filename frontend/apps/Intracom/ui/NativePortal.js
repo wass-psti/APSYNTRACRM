@@ -776,10 +776,8 @@ export function NativePortal({
         const hadPendingCommands = recoveryStore.pending().length > 0;
         await recoverPendingCommands();
         if (cancelled || !active()) return;
-        const result = await repository.listThreads({ groupOnly: true });
+        await loadList({ groupOnly: true });
         if (cancelled || !active()) return;
-        setItems(result.items);
-        setCursor(result.nextCursor);
         setFilter({ groupOnly: true });
         if (!hadPendingCommands) setNotice("Connected to native CRM data.");
       } catch (error) {
