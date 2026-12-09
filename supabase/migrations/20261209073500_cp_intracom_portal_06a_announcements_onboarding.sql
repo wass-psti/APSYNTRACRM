@@ -156,7 +156,7 @@ DECLARE
   actor uuid := intracom.require_actor(p_workspace_id);
   result jsonb;
 BEGIN
-  IF p_status NOT IN ('all','draft','published','archived')
+  IF p_status IS NULL OR p_status NOT IN ('all','draft','published','archived')
      OR p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100
      OR p_offset IS NULL OR p_offset NOT BETWEEN 0 AND 10000 THEN
     RAISE EXCEPTION 'Invalid announcement filter or page size' USING ERRCODE='22023';
@@ -630,4 +630,5 @@ GRANT EXECUTE ON FUNCTION
   public.intracom_onboarding_submit_v1(uuid,text,jsonb)
 TO authenticated;
 
+NOTIFY pgrst, 'reload schema';
 COMMIT;
