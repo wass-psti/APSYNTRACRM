@@ -4,7 +4,7 @@
 **Repository:** [wass-psti/APSYNTRACRM](https://github.com/wass-psti/APSYNTRACRM) — PUBLIC.
 **Production portal:** https://apsyntracrm.watchdog-521.workers.dev/APSYNTRACRM/
 **Supabase project:** APSYNTRACRM — `jtlusodorfnyzgyuewkz`, PostgreSQL 17.6.1, `ap-southeast-2`.
-**Current main at handover:** `e333e476afcf55be715a3a6c8204814f8e520d7b`.
+**Main revision validated in the current-main delivery run:** `e333e476afcf55be715a3a6c8204814f8e520d7b`.
 **Current-main validation and production delivery:** [workflow 48239145971](https://github.com/wass-psti/APSYNTRACRM/actions/runs/48239145971) — successful, 8/8 jobs, 19/19 hosted assets matched.
 
 ## 1. What is handed over
@@ -117,7 +117,7 @@ The latest verified current-main run is [48239145971](https://github.com/wass-ps
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | M1–M5 shared host, directory, feed and detail | [PR #1192](https://github.com/wass-psti/APSYNTRACRM/pull/1192); native browser acceptance marker in workflow 47995000382                         |
 | M6 lifecycle operations                       | [PR #1215](https://github.com/wass-psti/APSYNTRACRM/pull/1215); 11 lifecycle actions passed                                                      |
-| M7 Department Workspaces                      | [PR #1219](https://github.com/wass-psti/APSYNTRACRM/pull/1219); seven department projections and 43 disposable directory identities              |
+| M7 Department Workspaces                      | [PR #1219](https://github.com/wass-psti/APSYNTRACRM/pull/1219); seven department projections and 43 directory identities observed in the signed production session              |
 | M8 Daily Toolbox and Management Reports       | [PR #1220](https://github.com/wass-psti/APSYNTRACRM/pull/1220); live count/filter/report acceptance                                              |
 | M9 persistence and synchronization            | [PR #1225](https://github.com/wass-psti/APSYNTRACRM/pull/1225); two-session read/reload parity                                                   |
 | M10 concurrency and recovery                  | [PR #1225](https://github.com/wass-psti/APSYNTRACRM/pull/1225); idempotency, stale-write and concurrent-session acceptance                       |
@@ -141,7 +141,7 @@ The current native backend contract explicitly defers:
 - Office attribution.
 - Attachment and file storage.
 
-Management Reports are shown only when the signed directory response includes reporting capability. Production currently has no reporting or moderator grants. The disposable tests verify those role-specific workflows using isolated test identities; they do not create production moderator assignments.
+Management Reports are shown only when the signed directory response includes reporting capability. The current signed-in production session did not expose Management Reports; no moderator grants are present in the ordinary posting roster. The disposable tests verify those role-specific workflows using isolated test identities; they do not create production moderator assignments.
 
 Company Announcements and guided onboarding are not M9/M10 deliverables in the approved UI-05A milestone plan and are not certified by this handover.
 
